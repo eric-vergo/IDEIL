@@ -120,7 +120,7 @@ def run (check : Check) : IO Unit := do
     if hasAnchors then
       check "B7 real site (/tmp/noper5): readyPage" (p3 == some "Ready-to-Prove/index.html")
         s!"{p3}"
-      let n ← Ideil.Project.BlueprintAnchors.findNode "/tmp/noper5" noper "Cayley.Bad"
+      let n ← Ideil.Project.BlueprintAnchors.findNode noper "Cayley.Bad"
       check "B7 real site (/tmp/noper5): Cayley.Bad through data-lean-decls" (n.isSome) s!"{n}"
   -- 3. the manifest fallback
   check "B7 splitHref" (splitHref "chap-a/#x" == ("chap-a/index.html", "x") && splitHref "A/B/#y" ==

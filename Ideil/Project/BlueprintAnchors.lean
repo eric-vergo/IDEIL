@@ -119,7 +119,7 @@ def hasAnchors (dir : System.FilePath) (ps : Array String) : IO Bool := do
   return false
 
 /-- `(page, id)` of the node of declaration `name` in the site `dir` (see the module doc). -/
-def findNode (_root dir : System.FilePath) (name : String) : IO (Option (String × String)) := do
+def findNode (dir : System.FilePath) (name : String) : IO (Option (String × String)) := do
   let ps ← pages dir
   for r in ps do
     let html ← try readFile (dir / r) catch _ => pure ""

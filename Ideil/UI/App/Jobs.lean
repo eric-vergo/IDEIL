@@ -256,9 +256,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         pure (Event.app (.siteServed dir (some srv.url) ""))
       catch e => pure (Event.app (.siteServed dir none s!"{e}"))
     sh := pushEvent sh ev
-  | .findNode root dir name =>
+  | .findNode dir name =>
     let t ← IO.asTask (prio := .dedicated) do
-      let r ← try Ideil.Project.BlueprintAnchors.findNode root dir name catch _ => pure none
+      let r ← try Ideil.Project.BlueprintAnchors.findNode dir name catch _ => pure none
       return Event.app (.revealFound name r)
     sh := { sh with jobs := sh.jobs.push t }
   | .findReadyPage dir =>  -- round 5 B7: Blueprint: Ready to Prove

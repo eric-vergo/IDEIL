@@ -281,6 +281,11 @@ private def project (check : Check) : IO Unit := do
     let ok ← commit ws info fpC #[]
     let v1 ← BlueprintCache.check ws info #[]
     check "B9 check: after a commit → fresh" (ok && v1 == .fresh false) (verdictText v1)
+    -- the status report's path: one fingerprint, then the verdict on it
+    let recW ← load root
+    let vW ← checkWith ws info #[] recW (← compute ws info #[] ((recW.map (·.files)).getD #[]))
+    check "QA9-308 checkWith on a computed fingerprint: the verdict check gives" (vW == v1)
+      (verdictText vW)
     IO.sleep 20
     write (root / "blueprint" / "Ch1.lean")
       "/- a comment -/\nmodule\npublic import VersoBlueprint\nimport Lib.A\n#doc (Manual) \"One\" \

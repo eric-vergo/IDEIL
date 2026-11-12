@@ -284,7 +284,7 @@ def reveal (s : State) : State × Array Cmd :=
   let name := s.declAtCursor
   if name.isEmpty then s.say "No declaration at the cursor" else
   if !s.blueprint.outExists then s.say "No built blueprint yet (Blueprint: Build)" else
-  (s.withMessage s!"Looking for {name} in the blueprint…", #[.io (.findNode s.bpRoot s.blueprint.outDir name)])
+  (s.withMessage s!"Looking for {name} in the blueprint…", #[.io (.findNode s.blueprint.outDir name)])
 
 /-- Blueprint: Build and Serve (round 5 B8): `vbp build`, and the site served in process (at once
 when it exists, else once the build made it). -/
