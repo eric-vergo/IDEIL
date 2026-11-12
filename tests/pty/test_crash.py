@@ -256,11 +256,14 @@ class CrashTest(unittest.TestCase):
             self.assertLess(time.time(), deadline, "no ideil-engine worker")
             time.sleep(0.2)
         old = self.workers(a)
-        time.sleep(1.5)
-        # the loop spins (about one core)
+        # the loop spins: the status shows the elaboration at the `#eval` (line 9), and the worker
+        # uses 1 s of CPU time (within 20 s: a loaded machine gives it only part of a core)
+        a.wait_for(r"\| supervised ⟳ L9\b", timeout=60)
         c0 = self.cpu_seconds(a)
-        time.sleep(2)
-        self.assertGreater(self.cpu_seconds(a) - c0, 1.0, "the #eval loop is not running")
+        deadline = time.time() + 20
+        while self.cpu_seconds(a) - c0 < 1.0:
+            self.assertLess(time.time(), deadline, "the #eval loop is not running")
+            time.sleep(0.2)
         # delete the #eval line (the last one): the old worker keeps spinning
         a.send_keys("<C-End><S-Home><Del>")
         a.wait_for(r"loop\.lean\*")
