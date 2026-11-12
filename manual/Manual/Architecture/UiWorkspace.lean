@@ -243,9 +243,9 @@ with ticks.
 
 Links in the pages lead back into the editor. A `lean:decl/<name>` link asks the shell to find
 the declaration's file; a `lean:source/<path>:<line>:<col>` link resolves a module-relative path,
-with the rules of {ref "arch-sites-links"}[Links into the Editor] deciding what may be opened; the
-toolbar's *Lean* button lists the declarations the page documents. *Reveal in Blueprint* goes the
-other way, from the declaration at the caret to its node's page.
+with the rules of {ref "arch-sites-links"}[Between the Code and the Site] deciding what may be
+opened; the toolbar's *Lean* button lists the declarations the page documents. *Reveal in
+Blueprint* goes the other way, from the declaration at the caret to its node's page.
 
 # Testing
 %%%
