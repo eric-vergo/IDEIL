@@ -39,17 +39,21 @@ type and the same function, so the bar and Find in Files always agree on what ma
 
 ```lean (name := uiFindEx)
 open Ideil.UI in
-#eval
+#eval do
   let ls := #["foo Foo", "fooo"]
-  let ranges (q : SearchQuery) :=
-    (Find.search ls q).1.map fun (a, b) =>
-      (a.line, a.col, b.col)
   let re : SearchQuery := { text := "fo+$", regex := true }
-  (ranges "foo", ranges "Foo", ranges re)
+  let qs : List SearchQuery := ["foo", "Foo", re]
+  for q in qs do
+    let ms := (Find.search ls q).1.map
+      fun ((a, b) : Ideil.Core.Pos × Ideil.Core.Pos) =>
+        s!"{a.line}:{a.col}-{b.col}"
+    IO.println s!"{q.text}: {ms}"
 ```
 
 ```leanOutput uiFindEx
-(#[(0, 0, 3), (0, 4, 7), (1, 0, 3)], #[(0, 4, 7)], #[(0, 4, 7), (1, 0, 4)])
+foo: #[0:0-3, 0:4-7, 1:0-3]
+Foo: #[0:4-7]
+fo+$: #[0:4-7, 1:0-4]
 ```
 
 The matches are recomputed after every event that can change them (`findRefresh`: an edit, an

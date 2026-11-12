@@ -102,14 +102,16 @@ colours may have an alpha channel and a terminal cell cannot blend, so each alph
 
 ```lean (name := uiThemeVsEx)
 open Ideil.UI in
-#eval
-  let rows := ThemeVsCode.dark2026Rows
-  (rows.filter (·.slot == .selection)).map fun r =>
-    (r.slot.key, r.bgKey, r.bg, r.base, r.bgOut)
+#eval do
+  for r in ThemeVsCode.dark2026Rows do
+    if r.slot == .selection then
+      IO.println s!"{r.slot.key}: {r.bgKey} = {r.bg}"
+      IO.println s!"  blended onto {r.base}: {r.bgOut}"
 ```
 
 ```leanOutput uiThemeVsEx
-#[("editor.selection", "editor.selectionBackground", "#276782DD", "#121314", "#245C73")]
+editor.selection: editor.selectionBackground = #276782DD
+  blended onto #121314: #245C73
 ```
 
 The QA suite's `theme-sync` stage regenerates the file from the snapshot and fails on any
