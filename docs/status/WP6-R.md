@@ -240,3 +240,34 @@ third series, run directory removed first.
 The editor's idle CPU is higher than QA-2 measured (0.85 % against 0.25 %; accept's own idle-cpu check of
 `ideil-gui` on `ok.lean`: 10 ms / 10 s in pass 1, 70 ms / 10 s in pass 2, both PASS under its 3 % bound). Not
 investigated further; listed as open.
+
+## Step 1k: the journey, part B — settings, signals, orphans, launch, memory, sizes (bundle of `d00c878`)
+
+`tools/r_signals.sh` on the Rokicki clone (scripted background instances):
+
+| check | result |
+|---|---|
+| settings written on change (QA9-608): Lean: Toggle Math Preview, the config read 5 s later | `mathPreview = off` already in the file |
+| … and on SIGTERM: View: Toggle Sidebar, TERM at once | exit **143** (128 + 15) within 1 s; the file holds `sidebar = off` (the toggle just before) and `mathPreview = off` |
+| no process left after a normal quit (file elaborated, the blueprint open) | children while running: `ideil-engine`; exit 0; none left 3 s after |
+| … after SIGTERM / SIGKILL of the app while the worker elaborates | none left 5 s after either (the worker ends on end of input) |
+
+Launch (`IDEIL_GUI_TRACE=1` launch phases, three launches of the bundle's executable on Rokicki `Defs.lean`, from
+process start): `main` 72–78 ms, window 231–248 ms, menu 232–250 ms, **first frame 453–468 ms** (round 5's R:
+0.93 s warm; QA-2: 0.65 s process total). `mac-menu-check` (an `open` launch): menu bar after 4.0 s in both
+acceptance passes (F-2: 2.65–4.36 s). A launch with `HOME` redirected **and** no `ELAN_HOME` stops in the
+"no toolchain" alert before the first frame (`ideil_gui_cocoa_prelaunch` → `noToolchain` → `NSAlert runModal`); in a
+background instance that alert is not seen, so such a test run waits for ever — an R test-setup error (the
+isolation script keeps `ELAN_HOME`), killed by R.
+
+Memory (`tools/qa2_mem.sh` + `qa2_mem_session.txt`: 200 opens / closes, 50 blueprint reloads, a Markdown preview with
+500 formulas; RSS every 5 s): 124 MB at the start, 247–280 MB while Mathlib's import elaborates (5–20 s), **253 MB
+after the 200 opens (110–116 s), 257 MB after the reloads, 277 MB after the formulas** (`math ready 502 … failed
+0`); no growth over the opens. QA-2: 122 → 207 → 217 → 232 MB (about 45 MB lower at each phase); not investigated.
+
+Sizes: `dist/IDEiL.app` **452 MB** (`MacOS/` 366 MB, `Resources/` 86 MB: the manual 80 MB, the shipped source, 25
+licence texts), `dist/IDEiL-0.0.1-arm64.dmg` **137 MB** (143,524,738 bytes). Round 5: 366 MB / 113 MB. Licences: 25
+files in `Contents/Resources/licenses`, the manual's *Licences* page (`manual/_out/html-multi/Licences`), checked by
+`bundle-app.sh --test` ("licences: PASS … every component named in Credits.html").
+
+Docs build: `docs-build.sh --force` after one Lean source change: 52 s (D4: 171–199 s for a full build).
