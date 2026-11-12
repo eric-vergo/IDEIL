@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Manual.Api.IdeilGui.Backend
+import Manual.Api.IdeilGui.FrameTrace
 import Manual.Api.IdeilGui.Keys
 import Manual.Api.IdeilGui.Loop
 import Manual.Api.IdeilGui.Menu
@@ -33,6 +34,7 @@ shortTitle := "Gui"
 The Gui layer: the macOS shell. Its modules, with the title of each module's docstring:
 
 * {ref "api-IdeilGui.Backend"}[`IdeilGui.Backend`] — The GUI backend interface
+* {ref "api-IdeilGui.FrameTrace"}[`IdeilGui.FrameTrace`] — The frame trace
 * {ref "api-IdeilGui.Keys"}[`IdeilGui.Keys`] — Native key events as editor events
 * {ref "api-IdeilGui.Loop"}[`IdeilGui.Loop`] — The GUI frame loop
 * {ref "api-IdeilGui.Menu"}[`IdeilGui.Menu`] — The macOS menu bar
@@ -48,6 +50,8 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.WebTest"}[`IdeilGui.WebTest`] — Scripted page actions and queries
 
 {include 1 Manual.Api.IdeilGui.Backend}
+
+{include 1 Manual.Api.IdeilGui.FrameTrace}
 
 {include 1 Manual.Api.IdeilGui.Keys}
 

@@ -4,7 +4,8 @@
  * frame (a trackpad tap, an 8 ms click) leave no edge, and it keeps only a frame's last scroll event. Here
  * the button callback queues every edge in order with its event's point and modifiers and the scroll
  * callback sums the offsets; raylib's callbacks still run. Callbacks run inside glfwPollEvents on the main
- * thread; ideil_gui_mouse (c/ideil_gui_input.c) drains them there. C: GLFW callbacks are C function pointers. */
+ * thread; ideil_gui_mouse (c/ideil_gui_input.c) drains them there. Under IDEIL_GUI_TRACE=1 every callback is
+ * stamped and each scroll event logged (c/ideil_gui_trace.c). C: GLFW callbacks are C function pointers. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 typedef struct GLFWwindow GLFWwindow;
@@ -15,6 +16,8 @@ BtnFn glfwSetMouseButtonCallback(GLFWwindow *, BtnFn);
 ScrollFn glfwSetScrollCallback(GLFWwindow *, ScrollFn);
 void glfwGetCursorPos(GLFWwindow *, double *, double *);
 int ideil_gui_event_point(double *x, double *y);  /* c/ideil_gui_inject.m */
+void ideil_gui_stamp_input(int wheel); void ideil_gui_trace_wheel(double dx, double dy);  /* c/ideil_gui_trace.c */
+void ideil_gui_trace_hook(void);
 #define EN 256
 typedef struct { uint32_t hdr; float x, y; } Edge;
 static Edge g_e[EN]; static unsigned g_n = 0;
@@ -26,6 +29,7 @@ static uint32_t mods_of(int mods) {
   return (mods & 1 ? 32u : 0) | (mods & 10 ? 64u : 0) | (mods & 4 ? 128u : 0);
 }
 static void on_btn(GLFWwindow *w, int b, int action, int mods) {  /* queue a press / release, then raylib's */
+  ideil_gui_stamp_input(0);  /* the trace's arrival time (IDEIL_GUI_TRACE=1) */
   if (b >= 0 && b < 3 && (action == 0 || action == 1) && g_n < EN) {
     /* the point of the event being dispatched, not GLFW's cursor: that follows motion events
      * only, and a press at a new point with no motion before it (a tap) brings none */
@@ -36,7 +40,7 @@ static void on_btn(GLFWwindow *w, int b, int action, int mods) {  /* queue a pre
   if (g_rl_btn) g_rl_btn(w, b, action, mods);
 }
 static void on_scroll(GLFWwindow *w, double dx, double dy) {  /* sum the offsets, then raylib's */
-  g_wx += dx; g_wy += dy;
+  g_wx += dx; g_wy += dy; ideil_gui_trace_wheel(dx, dy);  /* stamped and logged when tracing */
   if (g_rl_scroll) g_rl_scroll(w, dx, dy);
 }
 /* After InitWindow (main thread), from ideil_gui_hook_keys. Returns 1 when hooked. */
@@ -45,6 +49,7 @@ int ideil_gui_hook_mouse(void) {
   if (!w) return 0;
   g_rl_btn = glfwSetMouseButtonCallback(w, on_btn);
   g_rl_scroll = glfwSetScrollCallback(w, on_scroll);
+  ideil_gui_trace_hook();  /* the key and char callbacks stamped too (IDEIL_GUI_TRACE=1) */
   g_hooked = 1; return 1;
 }
 int ideil_gui_mouse_hooked(void) { return g_hooked; }  /* 1 once the hooks are installed */
