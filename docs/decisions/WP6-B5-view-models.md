@@ -1,8 +1,31 @@
 # WP6-B5: view models — content plus semantic targets, one hit map per front end
 
-Decision for the whole of B5 (`docs/PLAN-6.md` "B5", corrected by `docs/review/ROUND6-REVIEW.md` §5,
-which governs; the owner accepted the corrected shape, Q1). B5a (this package) lays the foundation;
-B5b–B5i move one surface each onto it, B5j splits the big modules. Status: `docs/status/WP6-B5a.md`.
+Decision for B5 (`docs/PLAN-6.md` "B5", corrected by `docs/review/ROUND6-REVIEW.md` §5, which
+governs; the owner accepted the corrected shape, Q1). B5a laid the foundation, B5b converted the
+first two surfaces as the pilot. Status: `docs/status/WP6-B5a.md`, `docs/status/WP6-B5b.md`.
+
+## 0. Outcome: the unification stops after the pilot (owner decision, 2026-11-11)
+
+The pilot measured that converting a surface does **not** reduce code (B5b: +297 lines, +106 code
+lines for Find and the key reference, §8). The owner accepted that finding: **B5c–B5i are
+cancelled.** What stays:
+
+- **The foundation** (B5a): `VM/Types`, the GUI hit map `VM/Hit` (`Map.of`, one pixel hit path, the
+  frame's layout passed down), the typed frame and title-bar targets; and from B5b the cell hit map
+  `VM/CellHit`, the topmost-hit helpers and `Layer.modal`.
+- **Two surfaces on view models**, the documented pattern: the find bar (`VM/Find`, `CellFind`,
+  `PxFind`) and the key reference (`VM/Help`, `CellHelp`, `PxHelp`).
+- **Everything else stays as it is**: tabs, breadcrumbs, quick pick, context menu, dialog and toast,
+  hover and completion, infoview, panel, side bar, pages, status bar, gutter. Their pixel modules keep
+  their `geo?`/`cellAt?` and answer the hit map through `Layer.ofCellAt`; their cell painters stay in
+  `View.lean` and the `Run*` modules. That is not a defect: both paths go through the one hit map, and
+  the twins compute little twice (§8, "Measured cost").
+- **A surface may still be converted** when it is reworked anyway (a redesign, a bug in its hit
+  rules): follow §3, §7 and the checklist in §8; the cost per surface there is honest.
+- The module splits of the four largest files (`State`, `EngineBridge`, `View`, `App`) — B5j in the
+  plan — are done as a separate package, independent of view models.
+
+Sections 1–7 describe the shape; §8 is the recipe for converting a surface; §9 the cancelled order.
 
 ## 1. What changed from PLAN-6
 
@@ -84,7 +107,8 @@ layout. A painter whose cell view adds a cursor returns it too: `CellFind.cells 
   `(l : Layout := layout s)` as their last argument (B5a gave every pixel painter, hit and target
   function that argument).
 - `PxTitle` is the first surface done this way in B5a (`Target`, `cellOf`, `items`, `hits`, `layer`,
-  `targets`); its `ops` still reads `items` (its view model comes with B5i).
+  `targets`); its `ops` still reads `items` (it has no view model; B5i, which would have added one, is
+  cancelled).
 
 ## 4. Hit testing: one function per front end
 
@@ -168,7 +192,7 @@ for its surface only when all its scenarios stay identical.
   `Option`; no sentinels in new code (`PointHit.offGrid`, not `(cols, rows)`; `cellAt?` keeps the
   sentinel only as the shell's mouse cell).
 
-## 8. Checklist for each of B5b–B5i (refined by the pilot, B5b)
+## 8. Checklist for converting a surface (refined by the pilot, B5b)
 
 1. Before touching code: run `R6B5aHit` (digests unchanged) and save the three suites' sorted check
    names (`IDEIL_TEST_NAMES=1`, digits normalised: `sed -E 's/[0-9]+/N/g'`; take the base names from a
@@ -221,7 +245,7 @@ status, decision notes, night log.
 (the layout and each converted surface's `(vm, hits)`, computed once in `Loop.present` / `Map.of` and
 passed instead of `l`) — today `frame?` runs once per consumer (overlay rects, overlay ops, cursor,
 targets, hit map: five times a frame for the find widget), cheap for Find and Help but not for the
-quick pick or the panel lists; B5c should add it before the second list surface.
+quick pick or the panel lists; whoever converts a list surface should add it first.
 
 **Measured cost (B5b, production Lean, code lines without comments and docstrings):**
 
@@ -238,12 +262,12 @@ per painter by design. Expect +30…+60 code lines per surface (more with docs),
 where the twin re-derives content at length (status items, panel rows re-parsed from text, the quick
 pick's rows). The review's −120 for B5b and the plan's line savings for B5 are not reachable; B5 buys
 one hit path, typed targets and an import order where the reducer sees the painters' rectangles.
-## 9. Order and parallelism
+## 9. Order and parallelism (cancelled)
 
-Order as the review (§5.3): B5b Find + Help (pilot) → B5c Tabs + crumbs → B5d Pick + context menu +
-dialog/toast (`ListView`) → B5e Hover/completion/popups + infoview → B5f Panel → B5g Side bar → B5h Pages
-(`PageBar`) → B5i Title + status + gutter + frame (`StatusVM`) → B5j splits. Every B5x edits
-`VM/Hit.lean` (`Map.of`), `PxTargets.targets` and usually `View.lean`; two at a time are possible only
-on disjoint surfaces **and** with those files' edits (and, since B5b, `VM/CellHit.lean` and `PxChrome`)
-kept to one line each per surface (append-only hunks, a trivial merge): B5f (panel) ∥ B5g (side bar) and B5e ∥ B5h are the candidate pairs; the
-pilot B5b and B5i (frame, status) run alone.
+The planned order was B5b Find + Help (pilot) → B5c Tabs + crumbs → B5d Pick + context menu +
+dialog/toast (`ListView`) → B5e Hover/completion/popups + infoview → B5f Panel → B5g Side bar → B5h
+Pages (`PageBar`) → B5i Title + status + gutter + frame (`StatusVM`) → B5j splits. After the pilot
+B5c–B5i are cancelled (§0); B5j becomes its own package. Should two surfaces ever be converted at the
+same time: every conversion edits `VM/Hit.lean` (`Map.of`), `VM/CellHit.lean`, `PxTargets.targets`,
+`PxChrome` and usually `View.lean`; two at a time work only on disjoint surfaces with those edits kept
+to one line each (append-only hunks, a trivial merge).
