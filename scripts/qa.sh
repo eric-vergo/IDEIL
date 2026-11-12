@@ -10,8 +10,9 @@
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the build stages run first, one after the other;
 # then every test stage at once (scripts/par.py, IDEIL_TEST_JOBS workers; logs as before), the pty suite
 # sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
-# stage (its timing checks are load-sensitive) is run once more alone and reported `unit=ok(retried)`
-# when it then passes. The summary line lists the stages in the order of the serial run.
+# stage, or `gui-test`, `gui-test-home`, `engine-unit` (the test binaries' timing checks are load-sensitive),
+# is run once more alone and reported `<stage>=ok(retried)` when it then passes; their stdout and stderr go
+# to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line). The summary line lists the stages in the order of the serial run.
 # IDEIL_QA_LOG_DIR: where the per-stage logs go. Prints one PASS/FAIL summary line; exits 0 when
 # every stage passed, 1 on any failure, 2 on a bad argument.
 # Shell, not Lean: it is the suite runner around lake, the test binaries, pytest and the other
@@ -118,16 +119,19 @@ if [ ${#T[@]} -gt 0 ]; then
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")
     cmd="$(printf '%q ' "$@")"
     if [ -n "$TIMEOUT" ]; then cmd="$TIMEOUT --foreground -k 10 $secs $cmd"; fi
-    printf '%s\t%s >%q 2>&1\n' "$n" "$cmd" "$LOG_DIR/$n.log" >>"$jobs"
+    # stdout and stderr apart: a child's stderr line cannot split a test binary's PASS / FAIL line
+    printf '%s\t%s >%q 2>%q\n' "$n" "$cmd" "$LOG_DIR/$n.log" "$LOG_DIR/$n.stderr.log" >>"$jobs"
+    printf '%s\n' "$cmd" >"$LOG_DIR/$n.cmd"  # for a retry (bash 3.2 has no associative arrays)
   done
   echo "== ${#names[@]} test stages at once (scripts/par.py): ${names[*]}"
   python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,doc-check,feature-coverage,docs --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
   for n in "${names[@]}"; do
     st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
     log="$LOG_DIR/$n.log"
-    if [ "$st" != ok ] && [ "$n" = unit ]; then  # load-sensitive timings: once more, alone
-      echo "== unit: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/unit.first.log"
-      if run_bounded 120 ./.lake/build/bin/ideil-test >"$log" 2>&1; then st="ok(retried)"; fi
+    case "$n" in unit|gui-test|gui-test-home|engine-unit) retry=1 ;; *) retry=0 ;; esac
+    if [ "$st" != ok ] && [ $retry = 1 ]; then  # the test binaries' timing checks are load-sensitive: once more, alone
+      echo "== $n: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/$n.first.log"
+      if bash -c "$(cat "$LOG_DIR/$n.cmd")" >"$log" 2>"$LOG_DIR/$n.stderr.log"; then st="ok(retried)"; fi
     fi
     echo "== $n"
     if [ "${st%%(*}" = ok ]; then RESULTS+=("$n=$st"); tail -n 3 "$log"

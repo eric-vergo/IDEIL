@@ -104,7 +104,11 @@ def run (check : Check) : IO Unit := do
   -- the port may be taken by another process: then any free port is fine
   let busy ← (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ => pure true)
   let srv ← Ideil.Project.Serve.start "tests/fixtures/web-site" "B7"
-  check "B7 start: on the preferred port (when it was free)" (srv.port == pp || !busy) s!"{srv.port} {pp}"
+  -- round 6 X3: another worktree's test can take the port between the probe and the start (the root, and so
+  -- the port, is the same relative path in every checkout): then it must be taken now
+  let takenNow ← if srv.port == pp || busy then pure true else
+    (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ => pure true)
+  check "B7 start: on the preferred port (when it was free)" (srv.port == pp || busy || takenNow) s!"{srv.port} {pp}"
   Ideil.Project.Serve.stop "B7"
   -- 4. nothing left of the reader and the queue
   let titles := Command.all.map (·.title)

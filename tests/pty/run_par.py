@@ -6,7 +6,8 @@
 
 Discovers exactly what `python3 -m unittest discover -s tests/pty -v` discovers, in the same order,
 splits it into units (one test; or a whole class when it has a setUpClass fixture, which must not be
-built once per worker; or a declared group, GROUPS below), assigns the units to N shards (longest
+built once per worker; or a declared group, GROUPS below; test_crash, POST below, runs after the shards
+in one process of its own), assigns the units to N shards (longest
 first onto the lightest shard, weights from tests/pty/durations.tsv: deterministic for a given file
 and N), and runs each shard as `python3 tests/pty/run_par.py --worker ...` (its own process, its own
 log `<log-dir>/shard-<k>.log`). Every app a test starts is already isolated by the harness (a fresh
@@ -40,9 +41,12 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_WEIGHT = 6.0
-# Units that must stay in one shard, by test id prefix: the Mathlib tests (one multi-GB Mathlib
+# Units that must stay in one shard, by test id prefixes: the Mathlib tests (one multi-GB Mathlib
 # process at a time per run; three worktrees at once would otherwise start six).
-GROUPS = ["test_mathlib.", "test_fr4.SupervisedTabSwitch.test_mathlib"]
+GROUPS = [["test_mathlib.", "test_fr4.SupervisedTabSwitch.test_mathlib"]]
+# Run after all shards, one after the other in one process (34 s): the crash and watchdog tests (aborting
+# fixtures, signals, the stuck-worker timings), which failed in turn on loaded runs.
+POST = ["test_crash."]
 
 
 def flatten(suite):
@@ -75,9 +79,9 @@ def units_of(tests):
     for t in tests:
         tid = t.id()
         key = tid
-        for g in GROUPS:
-            if tid.startswith(g):
-                key = "group:" + GROUPS[0]
+        for k, g in enumerate(GROUPS):
+            if any(tid.startswith(x) for x in g):
+                key = "group:%d" % k
         if key == tid and has_class_fixture(t):
             key = "class:" + tid.rsplit(".", 1)[0]
         if key not in index:
@@ -299,13 +303,18 @@ def main(argv):
     os.makedirs(log_dir, exist_ok=True)
     durations = read_durations(a.durations)
     keep = set(order)
-    units = [[i for i in u if i in keep] for u in units_of(tests)]
+    post = [i for i in order if any(i.startswith(x) for x in POST)] if not a.serial else []
+    units = [[i for i in u if i in keep and i not in post] for u in units_of(tests)]
     units = [u for u in units if u]
     shards, load = assign(units, n, durations)
     sys.stdout.write("pty: %d tests in %d shard(s) (IDEIL_TEST_JOBS=%d%s), logs %s/shard-*.log\n"
                      % (len(order), len(shards), n, ", serial" if a.serial else "", log_dir))
     sys.stdout.flush()
     records, info = run_shards(shards, log_dir, "shard")
+    if post:  # the timing-sensitive group, alone (within this suite) after the shards
+        precs, pinfo = run_shards([post], log_dir, "post")
+        records.update(precs)
+        info += [(len(info) + k, rc, secs, cnt, log) for k, rc, secs, cnt, log in pinfo]
     retried = []
     bad = [i for i in order if records.get(i, {}).get("word", "missing") in ("FAIL", "ERROR", "missing")]
     if bad and not a.serial and len(shards) > 1:

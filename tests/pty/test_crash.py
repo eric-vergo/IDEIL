@@ -111,7 +111,10 @@ class CrashTest(unittest.TestCase):
         self.assertFalse(self.tty_flags(a) & termios.ECHO)  # raw while running
         a.send_keys("-- unsaved")
         a.wait_for(r"s\.lean\*")
-        time.sleep(0.3)  # one tick: the recovery text is handed over after the keys
+        # the recovery text is handed over one tick after the keys; round 6 X3: instead of a 0.3 s sleep
+        # (too short on a loaded machine), wait until a later key's effect is on screen: that tick came after
+        a.send_keys("<Left>")
+        a.wait_for(r"Ln 1, Col 10")
         a.signal(sig)
         self.wait_dead(a)
         self.assert_restored(a)

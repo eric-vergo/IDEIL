@@ -38,6 +38,13 @@ crashpad_off.detach()
 # wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.
 if sys.platform == "darwin" and len(tempfile.gettempdir()) > len("/tmp/"):
     tempfile.tempdir = "/tmp"
+# Round 6 X3: a `lean` started outside any project (the external engine and the eval guard on a standalone
+# test file) resolves elan's default channel over the network on every start (14 s on a slow link; parallel
+# lookups time out); pin it to the repository's toolchain, the one IDEiL is built with, unless the caller
+# chose one. Projects are unaffected: IDEiL runs a project's toolchain by its path (Ideil.Project.binDir).
+if not os.environ.get("ELAN_TOOLCHAIN"):
+    with open(os.path.join(ROOT, "lean-toolchain"), encoding="utf-8") as _f:
+        os.environ["ELAN_TOOLCHAIN"] = _f.read().strip()
 BIN = os.path.join(ROOT, ".lake", "build", "bin", "ideil")
 SHOTS = os.path.join(ROOT, "tests", "pty", "shots")
 
