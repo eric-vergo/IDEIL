@@ -209,6 +209,9 @@ structure Backend where
   setStatusBand : (pt : Nat) → IO Unit := fun _ => pure ()
   /-- The pointer in window points, last known. -/
   pointerPt : IO (Option (Nat × Nat)) := pure none
+  /-- A scripted move put the pointer at this point: `pointerPt` answers it until a real pointer
+  event comes, so the hover stays where the script moved it. -/
+  setPointerPt : Option (Nat × Nat) → IO Unit := fun _ => pure ()
   /-- The window moved or changed size under a still pointer that is now outside its content (no
   motion event comes then); reading clears it. The hover point is dropped. -/
   pointerLeft : IO Bool := pure false

@@ -273,6 +273,32 @@ private def tooltips (check : Check) : IO Unit := do
      (PxTargets.tooltipText "tab:a.lean").isNone && (PxTargets.tooltipText "tab.close:a.lean") ==
      some "Close") ""
 
+/-- A scripted `move @target` keeps the hover (and so the tooltip) where it went, also when the
+backend knows an older point of the real pointer: in a foreground run the real pointer was over the
+window at some time, and the next frame used to put the hover back there. -/
+private def scriptedHover (check : Check) : IO Unit := do
+  let (r, b) ← V3Chrome.pxShell 1440 900
+  let st := guiDocs 1440 900 #["/w/a.lean"]
+  let some sh ← IdeilGui.step b {} { st } | check "V6 scripted hover: shell" false ""; return
+  -- the real pointer, seen in an earlier frame, somewhere over the editor
+  r.ptRef.set (some (700, 400))
+  let some sh ← IdeilGui.step b {} sh | check "V6 scripted hover: frame" false ""; return
+  r.events.set #[.mouse { kind := .drag, button := .none, col := 0, row := 0,
+                          target := "activity:scm" }]
+  let mut cur := sh
+  for _ in [0:4] do
+    let some sh' ← IdeilGui.step b {} cur | check "V6 scripted hover: frames" false ""; return
+    cur := sh'
+  let some t := PxTargets.find? cur.st "activity:scm"
+    | check "V6 scripted hover: target" false ""; return
+  check "QA9-314 a scripted move keeps the hover on its target (an older real pointer point)"
+    (cur.st.hoverPt == some t.centre) s!"{cur.st.hoverPt} {t.centre}"
+  -- a real move after it takes the hover again
+  r.ptRef.set (some (720, 410))
+  let some last ← IdeilGui.step b {} cur | check "V6 scripted hover: last frame" false ""; return
+  check "QA9-314 …and a real pointer move after it moves the hover"
+    (last.st.hoverPt == some (720, 410)) s!"{last.st.hoverPt}"
+
 private def image (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let info : ImageInfo := { w := 2, h := 3, format := "PNG", bytes := 80 }
@@ -387,7 +413,7 @@ def infoTiming (check : Check) : IO Unit := do
 def run (check : Check) : IO Unit := do
   pressNoMove check; infoTiming check
   infoview check; panel check; hoverAbove check; tabThumb check; infoExact check; toasts check;
-      tooltips check; image check
+      tooltips check; scriptedHover check; image check
   themeAndDiff check
 
 end V6Pages

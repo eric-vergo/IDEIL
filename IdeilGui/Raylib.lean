@@ -648,6 +648,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return (w.toNat * 100 / k, h.toNat * 100 / k)
   setStatusBand pt := bandPt.set pt
   pointerPt := pointerPoint.get
+  setPointerPt p := pointerPoint.set p
   pointerLeft := pointerLeftRef.modifyGet fun l => (l, false)
   resolveColor c a fg := do  -- `default` and the 16 colours from the theme's palette
     let p ← paletteRef.get

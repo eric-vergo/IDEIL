@@ -245,6 +245,7 @@ def backend (r : Rec) : Backend where
     return (w * 100 / d, h * 100 / d)
   setStatusBand pt := do r.bandRef.set pt; r.log.modify (·.push s!"ui band {pt}")
   pointerPt := r.ptRef.get
+  setPointerPt p := r.ptRef.set p
   setPalette p := r.palRef.modify (·.push p)
   chromeTilesMark := r.log.modify (·.push "ui tiles-here")
   setTiles ts := r.log.modify (·.push s!"tiles {ts.size / 6}")
