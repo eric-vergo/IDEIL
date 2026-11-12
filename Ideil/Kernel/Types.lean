@@ -1,17 +1,43 @@
 import Lean.Data.Json
+import Lean.Environment
 
 /-!
 # Kernel data
 
 The data types of `Ideil.Kernel.Route` and `Ideil.Kernel.Verify` live here (same fully
 qualified names) so that `Engine.kernelCheck`/`Engine.verify` can name them and the worker
-protocol can serialise them; the functions stay in `Ideil/Kernel/{Route,Verify}.lean`. -/
+protocol can serialise them; the functions stay in `Ideil/Kernel/{Route,Verify}.lean`. So does
+what the kernel checks are given, `ElabResult`: the engine fills it in, the kernel route replays it.
+This module imports no engine module, so the engine layer can sit on top of the kernel's. -/
 
 /-- Checker exit codes on the wire (the toolchain has JSON instances only for `UInt64`). -/
 instance : Lean.ToJson UInt32 := ⟨fun n => Lean.toJson n.toNat⟩
 instance : Lean.FromJson UInt32 := ⟨fun j => do
   let n ← j.getNat?
   if n < UInt32.size then return n.toUInt32 else throw s!"{n} does not fit in UInt32"⟩
+
+namespace Ideil.Kernel
+
+/-- The environment after one command of the elaborated file. -/
+structure CommandEnv where
+  /-- 0-based line where the command starts. -/
+  line : Nat
+  /-- The environment after the command. -/
+  env : Lean.Environment
+
+/-- What an in-process engine elaborated: the imported environment and the
+environment after each command, in order (the input of the kernel checks). -/
+structure ElabResult where
+  /-- The environment after the imports. -/
+  headerEnv : Lean.Environment
+  /-- One entry per command, in order. -/
+  commands : Array CommandEnv
+
+/-- The environment after the last command. -/
+def ElabResult.finalEnv (r : ElabResult) : Lean.Environment :=
+  (r.commands.back?.map (·.env)).getD r.headerEnv
+
+end Ideil.Kernel
 
 namespace Ideil.Kernel.Route
 

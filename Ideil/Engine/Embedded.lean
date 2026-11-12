@@ -262,13 +262,13 @@ def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
 
 /-- The header environment and each command's environment, once the current
 version is fully reported (all snapshot tasks have finished by then). -/
-def elabResult (st : State) : IO (Option ElabResult) := do
+def elabResult (st : State) : IO (Option Kernel.ElabResult) := do
   let some d ← st.doc.get | return none
   let r ← st.report.get
   unless r.done && r.gen == d.gen do return none
   let some parsed := d.snap.result? | return none
   let some hps := parsed.processedSnap.get.result? | return none
-  let mut cmds : Array CommandEnv := #[]
+  let mut cmds : Array Kernel.CommandEnv := #[]
   let mut cur := hps.firstCmdSnap.get
   repeat
     let line := match cur.stx.getPos? with

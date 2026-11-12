@@ -61,7 +61,7 @@ tag := "arch-kernel-route"
   `debug.skipKernelTC := true` and nothing else: nothing checks the declarations, and the status
   bar says `kernel: NONE`, so the choice can never go unnoticed.
 
-The replay works on what the engine elaborated: {name}`Ideil.Engine.ElabResult`, the imported
+The replay works on what the engine elaborated: {name}`Ideil.Kernel.ElabResult`, the imported
 environment and the environment after each command. Only an in-process engine has these, so the
 replay runs inside the embedded engine, or inside the supervised engine's worker (through the
 engine field {name}`Ideil.Engine.Engine.kernelCheck`); the external engine cannot offer it. The

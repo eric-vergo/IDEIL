@@ -1,6 +1,6 @@
 import Lean
 import Lean4Lean.Replay
-import Ideil.Engine.Types
+import Ideil.Kernel.Types
 
 /-!
 # Kernel route (WP-07 B)
@@ -47,7 +47,7 @@ def skipsCpp : Mode → Bool
 
 end Mode
 
--- `Mode`, `KernelError`, `Outcome`: `Ideil/Engine/Types.lean` (E4b, serialised by the worker).
+-- `Mode`, `KernelError`, `Outcome`: `Ideil/Kernel/Types.lean` (serialised by the worker).
 
 /-- The constants of `env` (stage 2: added after the imports) that `mirror` lacks. -/
 def newConstants (mirror : Kernel.Environment) (env : Kernel.Environment) :
@@ -84,7 +84,7 @@ def checkKernelEnvs (header : Kernel.Environment) (cmds : Array (Nat × Kernel.E
       mirror := env
   return { out with ms := (← IO.monoMsNow) - t0 }
 
-def check (r : Engine.ElabResult) : IO Outcome :=
+def check (r : ElabResult) : IO Outcome :=
   checkKernelEnvs r.headerEnv.toKernelEnv (r.commands.map fun c => (c.line, c.env.toKernelEnv))
 
 /-- The status-bar badge for a finished lean4lean run. -/

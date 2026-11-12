@@ -1,6 +1,6 @@
 import Lean
 import LeanExport.Basic
-import Ideil.Engine.Types
+import Ideil.Kernel.Types
 import Ideil.Rt.IO
 
 /-!
@@ -22,7 +22,7 @@ namespace Ideil.Kernel.Verify
 
 open Lean
 
--- `Checker`, `Outcome`, `Verdict`: `Ideil/Engine/Types.lean` (E4b, serialised by the worker).
+-- `Checker`, `Outcome`, `Verdict`: `Ideil/Kernel/Types.lean` (serialised by the worker).
 
 namespace Checker
 
