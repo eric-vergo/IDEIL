@@ -230,6 +230,16 @@ file := "GUI-shims-C-raylib"
   queue is plain memory with a lock. Licence: Apache-2.0. Defines `draw`, `ideil_gui_runq_drain`,
   `ideil_gui_run`.
 
+: `c/ideil_gui_trace.c` (code)
+
+  The frame's end (raylib's EndDrawing in its steps: batch flush, swap, the 60 Hz wait, the event
+  poll) and the frame trace's C side: the stamps of the work's end, the swap, the poll and the
+  first input's GLFW callback, the `ftc` / `fwh` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1). Why not
+  Lean: C: raylib's frame-control calls and GLFW's callbacks are C API, on the main thread.
+  Licence: Apache-2.0. Defines `ideil_gui_now_ns`, `ideil_gui_trace_on`, `ideil_gui_stamp_input`,
+  `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `on_char`, `on_key`,
+  `ideil_gui_trace_hook`, `ideil_gui_end_frame`.
+
 : `c/ideil_gui_tiles.c` (code)
 
   The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each
@@ -784,6 +794,15 @@ file := "Build-bundle-and-gate-scripts"
   `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`,
   `read_jobs`, `main`.
 
+: `scripts/trace-stats.py` (code)
+
+  The frame trace's reader: an `IDEIL_GUI_TRACE`=1 log turned into the parity metrics' figures
+  (live-resize pacing and layout, scroll distance and rate, input to swap, frame work), with a
+  self-test. Why not Lean: Python, not Lean: a test tool reading logs from outside the app, run
+  without a build; nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`,
+  `pct`, `summary`, `bursts`, `pacing`, `input_latency`, `wheel`, `resize`, `stats`, `selftest`,
+  `main`.
+
 : `scripts/preflight.sh` (code)
 
   IDEiL preflight: exercise every capability the overnight build needs, in the order the agents
@@ -951,6 +970,14 @@ file := "QA-and-review-tools"
   Regression QA: CPU of an idle background instance, sampled with ps over a fixed time. Why not
   Lean: Shell, not Lean: it samples another process from outside with ps. Licence: Apache-2.0.
   Defines `cpums`.
+
+: `docs/qa/round8/feel-baseline/run.sh` (code)
+
+  The feel baseline: hidden background instances with the frame trace on, one scenario per run
+  (typing, wheel, taps through the GLFW path, live shrink with the caret near and far), each run's
+  trace and figures. Why not Lean: Shell, not Lean: it launches the built app as a black box
+  through gui-drive.sh and posts lines into its inject file from outside. Licence: Apache-2.0.
+  Defines `take_lock`, `drive`, `taps_lines`, `shrink_lines`, `resize_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 

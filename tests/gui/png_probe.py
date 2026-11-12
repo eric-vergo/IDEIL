@@ -14,6 +14,9 @@
     python3 tests/gui/png_probe.py nearpt <png> <winW> <x0> <y0> <x1> <y1> <r> <g> <b> <tol>
         `ink` / `near` over a rectangle in window points (the window <winW> points wide; the
         composed layout has no uniform cell grid)
+    python3 tests/gui/png_probe.py samept <png> <winW> <x0> <y0> <x1> <y1> <sx> <sy> <tol>
+        `nearpt` with the colour of the pixel at the point (sx, sy) (a page's own colour next to
+        a box that must show the page)
 
 Prints the result. Reads the 8-bit RGB/RGBA non-interlaced PNGs raylib's ExportImage writes (no
 third-party modules: zlib and the five PNG row filters). Test tooling, never shipped. Python because
@@ -95,6 +98,14 @@ def main():
               for x in range(c0 * cw, c1 * cw)]
         ok = sum(1 for p in px if abs(p[0] - r) <= tol and abs(p[1] - g) <= tol and abs(p[2] - b) <= tol)
         print(ok * 1000 // max(1, len(px)))
+    elif mode == "samept":
+        win, x0, y0, x1, y1, sx, sy, tol = map(int, sys.argv[3:11])
+        k = w / win if win > 0 else 2
+        r, g, b = rows[int(sy * k)][int(sx * k) * bpp:int(sx * k) * bpp + 3]
+        px = [tuple(rows[y][x * bpp:x * bpp + 3]) for y in range(int(y0 * k), min(len(rows), int(y1 * k)))
+              for x in range(int(x0 * k), min(w, int(x1 * k)))]
+        ok = sum(1 for p in px if abs(p[0] - r) <= tol and abs(p[1] - g) <= tol and abs(p[2] - b) <= tol)
+        print(ok * 1000 // max(1, len(px)), f"rgb({r},{g},{b})")
     elif mode in ("inkpt", "nearpt"):
         win, x0, y0, x1, y1 = map(int, sys.argv[3:8])
         k = w / win if win > 0 else 2  # 0: a Retina shot (2 pixels per point)

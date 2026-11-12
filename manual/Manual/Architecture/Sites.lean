@@ -150,15 +150,36 @@ tag := "arch-project-serve"
 
 {api}`Ideil.Project.Serve` is a small static web server in IDEiL's own process: no child process, no
 dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files under a directory on
-`http://127.0.0.1:<port>/` until it is stopped:
+`http://127.0.0.1:<port>/<token>/` until it is stopped ({name}`Ideil.Project.Serve.Server.url`):
 
-* One accept loop — a dedicated task polling the listening socket every 200 ms, so a stop takes
-  effect within that time — and one dedicated task per connection, which reads the request head
-  (at most 64 KiB, with ten-second socket timeouts), answers and closes the connection.
-* `GET` and `HEAD`. The path is percent-decoded as UTF-8, the query and the fragment are dropped,
-  `.` segments are skipped, and any `..` segment, NUL or backslash is refused with 403. A directory
+* Who may ask. Loopback alone does not keep other web pages out: a page in any browser on the
+  machine can make its own name resolve to `127.0.0.1` (DNS rebinding) and then read the port as if
+  it were its own site. So a request is answered only when its `Host` is `127.0.0.1:<port>` or
+  `localhost:<port>`, it carries no foreign `Origin` and no `Sec-Fetch-Site: cross-site`, and its
+  path starts with the server's *token* — 32 random hex digits, new for every server
+  ({name}`Ideil.Project.Serve.newToken`), so a site's URL cannot be guessed from its port. Anything
+  else is 403 ({name}`Ideil.Project.Serve.admitted`, {name}`Ideil.Project.Serve.stripToken`). The
+  token does not change a page's origin, so a page's local storage still survives a restart (see
+  the stable port below); Verso's pages resolve their links against their `<base href>` and work
+  unchanged below the prefix.
+* What it serves. `GET` and `HEAD`. The path below the token is percent-decoded as UTF-8, the
+  query and the fragment are dropped, `.` segments are skipped, and any `..` segment, NUL or
+  backslash is refused with 403. Then the file's *real* path, with every symbolic link resolved,
+  must lie inside the real path of the directory served ({name}`Ideil.Project.Serve.locate`,
+  {name}`Ideil.Project.Serve.inside`), or the answer is 403: a link inside a site cannot reach a
+  file or a directory outside it, and the file read is the real path that was checked. A directory
   serves its `index.html`, after a 301 redirect to its `/`-terminated URL so that the page's
   relative links resolve; anything else missing is 404.
+* The file system is a parameter. {name}`Ideil.Project.Serve.respond` reads through a record
+  ({name}`Ideil.Project.Serve.FS`: `realPath`, `stat`, `read`), generic in the monad; the app passes
+  the disk ({name}`Ideil.Project.Serve.FS.disk`), the tests a model in a state monad that logs every
+  read, so "nothing outside the root is read" is a checked property and can become a theorem.
+* How much at once. One accept loop — a dedicated task polling the listening socket every 200 ms,
+  so a stop takes effect within that time — and one dedicated task per connection, at most
+  {name}`Ideil.Project.Serve.maxConns` (32) at a time: the next connection is answered 503 and
+  closed at once. A connection has {name}`Ideil.Project.Serve.deadlineMs` (ten seconds) in all to
+  deliver its request head (at most 64 KiB), however slowly it trickles in; then it is answered and
+  closed.
 * `Range` requests (`bytes=a-b`, `a-`, `-n`) give 206 with `Content-Range`, or 416 when
   unsatisfiable; content types come from the file extension.
 
@@ -270,7 +291,11 @@ tag := "arch-sites-tests"
 
 The server is tested on its pure parts (request heads, paths, ranges, content types) and by running
 a real server against a temporary directory, including two keys at once and a second key that must
-not stop the first (`LeanTests/R6D1Help.lean`). The freshness logic (`LeanTests/B9Fresh.lean`) is
+not stop the first (`LeanTests/R6D1Help.lean`). `LeanTests/ServeHardening.lean` tests who may read
+through it: the checks of `Host`, `Origin` and the token, {name}`Ideil.Project.Serve.respond` over a
+model file system (a link out of the root refused and never read), and a real server with links to
+a file and to a directory outside its root, foreign headers, missing and wrong tokens, 32 idle
+connections and a silent one. The freshness logic (`LeanTests/B9Fresh.lean`) is
 tested on its pure parts — every case of the verdict, the stale chapters, the changed pages — and
 on projects written to a temporary directory: the fingerprint is stable and reads nothing the second
 time, each class of input changes it while unrelated files do not, only the chapter that was edited

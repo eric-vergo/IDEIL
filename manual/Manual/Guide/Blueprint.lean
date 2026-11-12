@@ -39,8 +39,10 @@ click on the status bar's `▤ blueprint`) shows the project's blueprint in a we
 * if it has never been built, IDEiL builds it first (the output in the panel's Build tab) and
   opens it when the build has finished.
 
-The site is served on your machine only (`http://127.0.0.1:<port>/`), by IDEiL itself, so no
-other program needs to run; the blueprint and this manual can be open at the same time.
+The site is served on your machine only (`http://127.0.0.1:<port>/<token>/`, where the token is a
+random string that changes each time IDEiL starts serving the site, so other web pages cannot find
+it), by IDEiL itself, so no other program needs to run; the blueprint and this manual can be open
+at the same time.
 Opening again reuses the blueprint's tab.
 
 :::shot "blueprint" "A built Verso blueprint open in a web tab, the project's files in the Explorer"

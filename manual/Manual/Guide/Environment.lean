@@ -308,10 +308,13 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
   * App: `log` writes the standard error to `$TMPDIR/ideil-gui-stderr-<pid>.log` (removed when
     empty); unset, the app keeps the standard error it inherited (none for a Finder launch).
 * * `IDEIL_GUI_TRACE`
-  * App: `1` logs a line per drawn frame.
+  * App: `1` logs the launch's phases and the frame trace: for every drawn frame its timestamps
+    (the step's start, the end of its work, the swap, the arrival of its first input), the layout
+    as drawn and the wheel events, read by `scripts/trace-stats.py`.
 * * `IDEIL_GUI_LIVE_LOG`
-  * App: `1` logs the frames drawn during a live resize (with the time of each part) and what the
-    title row did with each press on it (a resize left to the system, a control, a window drag).
+  * App: `1` logs the frames drawn during a live resize (with the time of each part and the frame
+    trace's line for each) and what the title row did with each press on it (a resize left to the
+    system, a control, a window drag).
 * * `IDEIL_GUI_BATCH`
   * App: the number of vertex buffers the renderer takes in turn (default 16; `1` is raylib's
     own single buffer, which makes the GPU wait at every rounded shape: a comparison setting).

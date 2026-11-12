@@ -675,7 +675,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_GUI_SHOT_MS` | env | n.a. (test hook: the harnesses themselves set it) | n.a. | n.a. | n.a. | test hook |
 | `IDEIL_GUI_SIZE` | env | n.a. (the initial cell grid: with the pixel chrome the grid follows the window (PxFrame.fitGrid), so it only matters with IDEIL_PX_CHROME=off) | n.a. | n.a. | n.a. | test hook (gui-drive.sh sets the window size) |
 | `IDEIL_GUI_STDERR` | env | n.a. (test hook: the harnesses themselves set it) | n.a. | n.a. | n.a. | test hook |
-| `IDEIL_GUI_TRACE` | env | n.a. (debug output only: it adds a trace / self-check, no user-visible behaviour) | n.a. | n.a. | n.a. | `docs/status/WP6-M2.md` (the keystroke frames) |
+| `IDEIL_GUI_TRACE` | env | none | `FrameTrace: frame trace: the line's head`; `FrameTrace: frame trace: geom's window and cell` | none | none | `docs/status/WP6-M2.md` (the keystroke frames); `docs/qa/round8/feel-baseline/` (the frame trace, `docs/status/WP7-FE1.md`) |
 | `IDEIL_INFOVIEW_AUTO` | env | none | none | `35_infoview_sections`; `67_goal_hover` | `infoview_click`; `targets_mouse` | none |
 | `IDEIL_INTERP` | env | none | none | `test_interp.py::test_interp_line`; `test_interp.py::test_interp_off` | none | none |
 | `IDEIL_INTERP_DEBUG` | env | n.a. (debug output only: it adds a trace / self-check, no user-visible behaviour) | n.a. | n.a. | n.a. | none |

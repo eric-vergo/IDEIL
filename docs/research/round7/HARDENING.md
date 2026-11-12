@@ -22,6 +22,11 @@ probes against this worktree's library, the app build is untouched).
   ≈ 7 minutes for one name). A repository's `.gitignore` is untrusted input and is matched against
   every file name of the tree scan. Fix: the standard two-pointer glob (linear) or memoisation —
   a 15-line change with a property test against the old definition on small inputs.
+  **Fixed in `3a1b1478`, `617bacea`** (TR2): `globName` follows the set of reachable pattern
+  positions (at most (|p|+1)·(|s|+1) steps; a star-free pattern compared place by place, a name
+  refused at once by the pattern's last literal); the old definition kept as `globNameRef` with
+  fuel. 20 stars: 1.5–8.5 µs. Test: `LeanTests/RepoHardening.lean` `globTiming`, `globAgrees`.
+  Proved by: — (TR12).
 - **Unbounded reads from subprocesses**: `Rt/IO.lean:439` `LineReader.next` has no maximum line
   length and re-appends its buffer per read (quadratic on a long line); `Engine/Client.lean:56`
   trusts `Content-Length` with no cap. Inputs come from `lean`, `lake`, `git` — trusted programs,
@@ -81,7 +86,7 @@ output read back.
 | 13 | `Term/Vt.lean` `feed` :830, `oscDispatch` :715 | pty output of any program | U | CSI ≤ 16 params ≤ 65535; OSC ≤ 4096 bytes; scrollback 2000 | `Unit` + 15 pyte-derived fixtures, chunk-split equality | **run in the probe**: whole feed = 3-byte chunk feed on escape-heavy random bytes (grids compared); add size / alt-screen / scroll-region random walks with an invariant check (cursor inside the grid, every row `cols` wide) |
 | 14 | `Term/Input.lean` `decodeString` :413, `Decoder.feed` | terminal stdin (keys, paste) | L | paste buffered; timeout flush | `Unit` (11) | **run in the probe**; add: encode∘decode = id for every key the encoder emits (`Term/Encode`) |
 | 15 | `UI/Git.lean` `parseStatus` :133, `parseHunks` :163 | `git` output in the opened repo | P | guarded indexing | `Unit` | **run in the probe**; add: file names with newline / quote / non-UTF-8 bytes from a real `git` on a scratch repo |
-| 16 | `Project/Ignore.lean` `parse` :42, `globName` :33 | the repo's `.gitignore` | U | **none: exponential** | `F3Round5` (2) | **timed in the probe** (table in §2); oracle for the fix: new = old on all patterns ≤ 6 chars × names ≤ 8 chars |
+| 16 | `Project/Ignore.lean` `parse` :42, `globName` :33 | the repo's `.gitignore` | U | ~~none: exponential~~ position-set matcher, at most (p + 1)·(s + 1) steps for lengths p, s (TR2) | `F3Round5` (2), `RepoHardening` | **timed in the probe** (table in §2); oracle for the fix: new = old on all patterns ≤ 6 chars × names ≤ 8 chars |
 | 17 | `UI/Config.lean`, `UI/SessionText.lean`, `UI/ThemeSpec.lean`, `Project/ThemeFile.lean`, `Core/KeyValue` | own files (L), session (I) | L / I | values clamped; bad session file renamed `.bad` | `W2Session`, `V2Theme`, `Unit`, many | **run in the probe**; add print∘parse = id for `Session` and `UIConfig` (the writer exists) |
 | 18 | `Project/Setup.lean` `parseSetupFile` :79; `Workspace.parseToolchain` :144, `parsePackageName` :83 | `lake setup-file` output (P); `lean-toolchain`, lakefile (U) | P / U | toolchain: one line, `[A-Za-z0-9._:/+-]`, ≤ 200 | `R6F6Fixes`; **`parsePackageName`: no test** | random toolchain strings: never a path outside `~/.elan/toolchains` (also reject `.` and `..` names, see SECURITY S-9) |
 | 19 | `Project/Blueprint{Manifest,Anchors,Cache}.lean` | the built site's JSON and HTML (U: generated from the repo) | U | whole pages read | `B7Ready`, `B8Web`, `B9Fresh` | random HTML around `data-lean-decls="…"`; oracle: every name found is between quotes of that attribute |

@@ -15,6 +15,7 @@ import Ideil.UI.PxFrame
 import Ideil.UI.VM.Hit
 import Ideil.UI.PxTargets
 import IdeilGui.Probe
+import IdeilGui.FrameTrace
 import Ideil.UI.MathView
 
 /-!
@@ -67,6 +68,7 @@ for background work alone (engine progress) come at most every `bgFrameMs`.
 * `docs/decisions/WP6-B5-view-models.md`: the per-frame hit map.
 * `docs/decisions/WP6-M2-renderer.md`: the math renderer the loop feeds (`mathAsk`).
 * `docs/decisions/WP6-F2-launch.md`: the launch phases `launchTrace` logs.
+* `docs/decisions/WP7-FE1-trace.md`: the frame trace (`IdeilGui.FrameTrace`).
 -/
 
 namespace IdeilGui
@@ -489,13 +491,14 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     -- WebKit's run loop, and a page's events wake it).
     let woke ←
       b.idle (if now < sh.activeUntil && now < sh.inputAt + 1000 then 16 else bgIdleMs)
+    FrameTrace.noteWake woke  -- the frame trace's wake time
     return if woke then { sh with needFrame := true } else sh
   -- A frame wanted only by background work (no input for `bgQuietMs`, no fade running) waits
   -- until `bgFrameMs` after the last one: the engine's progress shows at 2 Hz, its messages are
   -- still applied as they come.
   if sh.prev.isSome && !expired && now ≥ sh.inputAt + bgQuietMs && now < sh.frameAt + bgFrameMs &&
       sh.st.sliderFades.isEmpty && sh.st.tabBarFade?.isNone && !(← b.frameWanted) then
-    let _ ← b.idle (sh.frameAt + bgFrameMs - now)  -- input wakes it at once
+    FrameTrace.noteWake (← b.idle (sh.frameAt + bgFrameMs - now))  -- input wakes it at once
     return sh
   let mut sh := { sh with activeUntil := now + 500, frameAt := now }
   -- With pixel chrome: the tab strips' scroll as shown (the active tab revealed from there), the
@@ -539,8 +542,10 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
       (g.winH - min g.winH (fr * g.cellH / 100))
   -- A resize inside `endFrame` draws this state at the new size (`liveResize`).
   liveShown.set (some sh)
+  let tl ← FrameTrace.stamp  -- (the frame trace: the Lean side's end)
   frame b sh.prev scr
   liveShown.set none  -- (not held past the frame: the state stays unshared for the next update)
+  FrameTrace.emitMain sh.st h.l tl
   Probe.record sh.st scr  -- what a script's `expect` / `probe` steps read
   -- The native web views follow the frame, with holes where the pixel overlays are.
   let webSync ←
@@ -566,6 +571,7 @@ event will lay it out (`pxSync`, `fitGrid`, the reducer's pure `closeMenu.resize
 and the engine do not run, and nothing is kept but the web views' positions (`liveAfter`): the
 loop's next frame handles the real resize. -/
 def liveResize (b : Backend) (sh : Shell) : IO Shell := do
+  let t0 ← FrameTrace.liveStamp
   let sh ← pxSync b sh
   let (cols, rows) ← match sh.st.pxGeom with
     | some g => pure (PxFrame.fitGrid sh.st g)
@@ -574,8 +580,11 @@ def liveResize (b : Backend) (sh : Shell) : IO Shell := do
     if cols != sh.st.cols || rows != sh.st.rows then (sh.st.closeMenu.resize cols rows) else sh.st
   let st := st.prepareFrame
   let st := if st.pxGeom.isSome then PxDialog.noteMessage st.syncTabScroll.syncPanePts else st
-  let scr := screenOf st
+  let l := layout st
+  let scr := screenOf st l
+  let tl ← FrameTrace.liveStamp
   frame b none scr (live := true)
+  FrameTrace.emitLive st l t0 tl
   let ws ←
     webSync b st scr sh.webSync (if st.pxGeom.isSome then (PxFrame.webRect st ·) else fun _ => none)
     ((PxChrome.overlayRects st).flatMap fun r => #[r.x, r.y, r.w, r.h]) st.overlay.isSome
@@ -628,6 +637,7 @@ def presentTraced (b : Backend) (sh : Shell) : IO Shell := do
 /-- One frame: size, events (zoom keys taken), update, hooks, draw. `none` when the user
 quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
+  let t0 ← FrameTrace.stamp
   let pf := platformOf b
   -- After live frames the canvas and the web views are as they left them: repaint from there.
   let sh := match ← liveAfter.modifyGet (·, none) with
@@ -638,6 +648,7 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
     | some (w, h) => do b.setWindowPt w h; pure { sh with st := { sh.st with windowWant := none } }
     | none => pure sh
   let (sh, evs) ← readInput b sh
+  FrameTrace.noteStep t0 evs
   -- the time of the last input, for the idle waits
   let sh ← if evs.isEmpty then pure sh else do pure { sh with inputAt := ← IO.monoMsNow }
   let (sh, evs) ← zoomEvents pf sh evs
@@ -673,6 +684,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {})
   b.init cols rows (if cellW == 0 then 10 else cellW) (if cellH == 0 then 20 else cellH)
     (guiTitle st)
   launchTrace "window"
+  FrameTrace.clockLine
   b.buildMenu Menu.encode
   launchTrace "menu"
   let (cols, rows) ← b.size

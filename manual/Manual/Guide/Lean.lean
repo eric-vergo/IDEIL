@@ -382,6 +382,8 @@ and Lake supplies the paths of the file's imports. The supervised and embedded e
 Lean version IDEiL is built with (4.35.0); a project on another version is opened with the
 external engine running the project's `lean`, and IDEiL says so once. Two more rules choose the
 external engine for a file: a file longer than 10,000 lines, and (if you ask for it with
-`IDEIL_EVAL_GUARD=external`) a file with `#eval`.
+`IDEIL_EVAL_GUARD=external`) a file with `#eval`. A `lean-toolchain` that does not name a
+toolchain (more than one line, odd characters, or a name starting with `.` such as `..`) is
+reported, and IDEiL neither builds nor asks Lake anything in that project until it is fixed.
 
 A file outside any Lake project is checked with Lean's own library only.

@@ -55,9 +55,13 @@ tag := "api-Ideil.Project.Workspace-defs"
 
 {apiDecl Ideil.Project.elanDirName}
 
-{apiDecl Ideil.Project.toolchainBin?}
-
 {apiDecl Ideil.Project.parseToolchain}
+
+{apiDecl Ideil.Project.isOneComponent}
+
+{apiDecl Ideil.Project.toolchainDir?}
+
+{apiDecl Ideil.Project.toolchainBin?}
 
 {apiDecl Ideil.Project.Workspace.toolchainProblem?}
 

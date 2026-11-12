@@ -133,7 +133,7 @@ blueprint_build)  # round 4 B1: blueprint build / serve / open / stop on a fake 
 # ELAN_HOME points at a fake `lake`; IDEIL_OPEN_URL logs the browser URL; IDEIL_B1_TAG tags the fake preview server)
 w12="$(mktemp -d /tmp/ideil-b1-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w12" >/dev/null; tag12="ideil-b1-$(basename "$w12")"
 r12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w12/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w12/elan IDEIL_OPEN_URL=$w12/open.sh IDEIL_B1_TAG=$tag12 IDEIL_WEB_TRACE=1" bash scripts/gui-drive.sh tests/gui/blueprint_build_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r12" | grep -q "^shot missing" && res="$res"$'\n'"$r12" || { echo "$r12"; echo "gui-smoke: FAIL (tests/gui/blueprint_build_mouse.txt)"; pkill -f "$tag12" 2>/dev/null; exit 1; }
-grep -q "^http://127.0.0.1:[0-9]*/$" "$w12/opened.txt" 2>/dev/null || { echo "gui-smoke: FAIL (blueprint_build_mouse: Open in Browser did not reach IDEIL_OPEN_URL with the in-process server's URL)"; pkill -f "$tag12" 2>/dev/null; exit 1; }  # round 5 B8
+grep -q "^http://127.0.0.1:[0-9]*/[0-9a-f]\{32\}/$" "$w12/opened.txt" 2>/dev/null || { echo "gui-smoke: FAIL (blueprint_build_mouse: Open in Browser did not reach IDEIL_OPEN_URL with the in-process server's URL)"; pkill -f "$tag12" 2>/dev/null; exit 1; }  # round 5 B8
 if pgrep -f "$tag12" >/dev/null; then pkill -f "$tag12"; echo "gui-smoke: FAIL (blueprint_build_mouse: the fake preview server outlived the app)"; exit 1; fi
 if grep -qE "^web [0-9]+ (nav|fail|done)	1	http://127.0.0.1:[0-9]+/" "$w12/proj/gui.log"; then res="$res"$'\n'"blueprint web tab: the served URL reached the tab"; else echo "gui-smoke: blueprint_build_mouse web tab SKIP (no web event for the served URL in $w12/proj/gui.log)"; fi  # round 5 B8
 [ -e "$w12/proj/.slow" ] && { echo "gui-smoke: FAIL (blueprint_build_mouse: the first vbp build never ran)"; exit 1; }
@@ -214,7 +214,7 @@ wB8="$(mktemp -d /tmp/ideil-b8-web.XXXXXX)"; bash tests/fixtures/blueprint/mkpro
 mkdir -p "$wB8/proj/_out/site"; cp -R tests/fixtures/web-site "$wB8/proj/_out/site/html-multi"; tagB8="ideil-b1-$(basename "$wB8")"
 rB8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wB8/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wB8/elan IDEIL_OPEN_URL=$wB8/open.sh IDEIL_B1_TAG=$tagB8 IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wB8/proj/_out/site/html-multi/Chapter-One/index.html" bash scripts/gui-drive.sh tests/gui/web_tab_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rB8" | grep -q "^shot missing" && res="$res"$'\n'"$rB8" || { echo "$rB8"; echo "gui-smoke: FAIL (tests/gui/web_tab_mouse.txt)"; pkill -f "$tagB8" 2>/dev/null; exit 1; }
 logB8="$wB8/proj/gui.log"
-for patB8 in "show	1	http://127.0.0.1:[0-9]*/	" "done	1	http://127.0.0.1:[0-9]*/" "go	1	reload" "show	2	file://" "detach	2" "dock	2" "close	2"; do
+for patB8 in "show	1	http://127.0.0.1:[0-9]*/[0-9a-f]*/	" "done	1	http://127.0.0.1:[0-9]*/" "go	1	reload" "show	2	file://" "detach	2" "dock	2" "close	2"; do
   grep -q "^web [0-9]* $patB8" "$logB8" || { grep "^web " "$logB8"; echo "gui-smoke: FAIL (web_tab_mouse: no '$patB8' in the trace)"; exit 1; }
 done
 pageB8="$(python3 tests/gui/png_probe.py near "$out/web_tab_open.png" 140 40 40 8 120 30 255 255 255 8)"
@@ -348,8 +348,8 @@ d1_help)  # round 6 D1: the Help menu by mouse, two servers at once
 wD1="$(mktemp -d /tmp/ideil-d1-help.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wD1" >/dev/null; rm -f "$wD1/proj/.slow"
 mkdir -p "$wD1/proj/_out/site"; cp -R tests/fixtures/web-site "$wD1/proj/_out/site/html-multi"; cp -R tests/fixtures/web-site "$wD1/docs"; tagD1="ideil-b1-$(basename "$wD1")"
 rD1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wD1/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wD1/elan IDEIL_OPEN_URL=$wD1/open.sh IDEIL_B1_TAG=$tagD1 IDEIL_WEB_TRACE=1 IDEIL_DOCS=$wD1/docs" bash scripts/gui-drive.sh tests/gui/d1_help_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rD1" | grep -q "^shot missing" && res="$res"$'\n'"$rD1" || { echo "$rD1"; echo "gui-smoke: FAIL (tests/gui/d1_help_mouse.txt)"; pkill -f "$tagD1" 2>/dev/null; exit 1; }
-pD1a="$(sed -n 's|^web [0-9]* show	1	http://127.0.0.1:\([0-9]*\)/	.*|\1|p' "$wD1/proj/gui.log" | head -1)"
-pD1b="$(sed -n 's|^web [0-9]* show	2	http://127.0.0.1:\([0-9]*\)/	.*|\1|p' "$wD1/proj/gui.log" | head -1)"
+pD1a="$(sed -n 's|^web [0-9]* show	1	http://127.0.0.1:\([0-9]*\)/[0-9a-f]*/	.*|\1|p' "$wD1/proj/gui.log" | head -1)"
+pD1b="$(sed -n 's|^web [0-9]* show	2	http://127.0.0.1:\([0-9]*\)/[0-9a-f]*/	.*|\1|p' "$wD1/proj/gui.log" | head -1)"
 { [ -n "$pD1a" ] && [ -n "$pD1b" ] && [ "$pD1a" != "$pD1b" ]; } || { grep "^web " "$wD1/proj/gui.log"; echo "gui-smoke: FAIL (d1_help_mouse: want the blueprint and the manual on two ports, got '$pD1a' '$pD1b')"; exit 1; }
 sideD1="$(python3 tests/gui/png_probe.py near "$out/d1_help_side.png" 140 40 100 8 135 30 255 255 255 8)"
 [ "$sideD1" -gt 500 ] || { echo "gui-smoke: FAIL (d1_help_side.png: the manual's page is not in the shot, white $sideD1/1000)"; exit 1; }

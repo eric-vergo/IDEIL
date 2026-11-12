@@ -20,6 +20,13 @@ and side-by-side diffs. It runs your `git` in the background, never while you ty
 taking git's index lock, so a `git` command of your own in the terminal is never blocked. Without
 git, or outside a repository, these features stay out of the way.
 
+A repository's own settings (its `.git/config`) cannot make these background checks run a program:
+IDEiL turns off git's file system monitor, diff converters and the filters the repository itself
+defines for them, and does not look inside submodules for uncommitted changes (a submodule is
+marked when it is at another commit). Filters from your own git settings, such as a large-file
+extension's, still apply. The commands you choose (commit, stash) run with the repository's
+settings, as `git` in the terminal does.
+
 # Change Marks
 %%%
 tag := "git-marks"
