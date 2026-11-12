@@ -18,7 +18,8 @@ import Ideil.Project.BlueprintCache
 * `IDEIL_TEST_NAMES` (any value): every passing check also prints `PASS: <name>` on stdout, so two
   trees can be compared check by check (`… | grep '^PASS: ' | sort | diff`). Unset (the default),
   the output is what it always was.
-* `disableHomeFiles`: the test mains never read or write the user's files under `~/.config/ideil/`. -/
+* `disableHomeFiles`: the test mains never read or write the user's files under `~/.config/ideil/`.
+-/
 
 namespace LeanTests.Support
 
@@ -43,7 +44,8 @@ def count (r : IO.Ref Result) (name : String) (ok : Bool) (failLine : Unit → S
     IO.eprintln (failLine ())
 
 /-- The same on a `(passed, failed)` pair (the unit test's theme and highlighting blocks). -/
-def countPair (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (failLine : Unit → String) : IO Unit := do
+def countPair (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (failLine : Unit → String) : IO
+  Unit := do
   if ok then
     notePass name
     r.modify fun (p, f) => (p + 1, f)

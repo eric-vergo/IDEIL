@@ -22,6 +22,7 @@ def press (c r : Nat) (b : MouseButton := .left) : Event := mouse .press c r b
 def release (c r : Nat) (b : MouseButton := .left) : Event := mouse .release c r b
 
 /-- Press and release at one cell. -/
-def click (c r : Nat) (b : MouseButton := .left) : List Event := [mouse .press c r b, mouse .release c r b]
+def click (c r : Nat) (b : MouseButton := .left) : List Event :=
+  [mouse .press c r b, mouse .release c r b]
 
 end LeanTests.Support.Mouse

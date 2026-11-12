@@ -17,7 +17,8 @@ open Ideil.Core Ideil.Term Ideil.UI
 
 /-- The GUI state on `docs` (140×40 by default, tree rooted at `/w`, sidebar, command bar and
 chrome on). -/
-def guiDocs (docs : Array EditorDoc) (cols := 140) (rows := 40) (tree : FileTree := FileTree.ofRoot "/w" "/") :
+def guiDocs (docs : Array EditorDoc) (cols := 140) (rows := 40)
+  (tree : FileTree := FileTree.ofRoot "/w" "/") :
     State :=
   let s : State := { docs, cols, rows, isGui := true }
   let s := { s with tree, prefs := { s.prefs with sidebar := true } }.initTheme {}

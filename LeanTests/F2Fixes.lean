@@ -21,7 +21,8 @@ open LeanTests.Support (Check evs)
 def run (check : Check) : IO Unit := do
   -- QA6-205: the GUI layout (sidebar on): a drag that starts in the blank strip left of the
   -- terminal body (under the file tree) selects from the row's first column
-  let g0 : State := { State.ofDoc { buf := Buffer.ofString "def a := 1" } 140 40 with isGui := true }
+  let g0 : State :=
+    { State.ofDoc { buf := Buffer.ofString "def a := 1" } 140 40 with isGui := true }
   let g0 := { g0 with prefs := { g0.prefs with sidebar := true } }
   let (gs, _) := evs g0 [.key (.char '`') { alt := true }, .app (.ptySpawned 1 true ""),
     .app (.ptyOutput 1 ⟨"copy-me-456\r\n$ ".toUTF8⟩)]
@@ -32,16 +33,19 @@ def run (check : Check) : IO Unit := do
     .mouse { kind := .drag, button := .left, col := b.x + 5, row := b.y },
     .mouse { kind := .release, button := .left, col := b.x + 10, row := b.y }]
   check "terminal drag from the strip left of the body selects (QA6-205)"
-    (strip && Terminal.selText sd.term == "copy-me-456") s!"strip={strip} {repr (Terminal.selText sd.term)}"
+    (strip && Terminal.selText sd.term == "copy-me-456")
+      s!"strip={strip} {repr (Terminal.selText sd.term)}"
   let (si, _) := evs gs [.mouse { kind := .press, button := .left, col := b.x + 2, row := b.y },
     .mouse { kind := .drag, button := .left, col := b.x + 6, row := b.y },
     .mouse { kind := .release, button := .left, col := b.x + 6, row := b.y }]
-  check "terminal drag inside the body selects (QA6-205)" (Terminal.selText si.term == "py-me") s!"{repr (Terminal.selText si.term)}"
+  check "terminal drag inside the body selects (QA6-205)" (Terminal.selText si.term == "py-me")
+    s!"{repr (Terminal.selText si.term)}"
   let (_, cc) := update si (.key (.ctrl 'c') { ctrl := true, cmd := true })
   check "terminal Cmd-C copies the drag (QA6-205)" (cc == #[.setClipboard "py-me"]) s!"{repr cc}"
   -- QA6-203: `⤢` with 1, 2 and 10 tabs at 140x40 (command bar, breadcrumbs): the panel fills all
   -- but the tab bar and 3 editor rows, and `⤢` again restores it
-  let tab (n : String) : EditorDoc := { doc := { path := s!"/w/{n}.lean" }, buf := Buffer.ofString "theorem t : True := trivial" }
+  let tab (n : String) : EditorDoc :=
+    { doc := { path := s!"/w/{n}.lean" }, buf := Buffer.ofString "theorem t : True := trivial" }
   for n in [1, 2, 10] do
     let docs := (List.range n).toArray.map fun i => tab s!"f{i}"
     let s0 : State := { docs, cols := 140, rows := 40, isGui := true }
@@ -55,16 +59,22 @@ def run (check : Check) : IO Unit := do
       (h0 > 0 && lm.panel.h ≥ 30 && lm.text.h ≥ 3 && (layout sr).panel.h == h0)
       s!"before {h0}, max {lm.panel.h} (text {lm.text.h}), restored {(layout sr).panel.h}"
   -- QA6-204: path queries in quick open
-  let files := #["Check/Bad.lean", "Check/Basic.lean", "Check/Heavy.lean", "Other/Check.lean", "lakefile.lean"]
+  let files := #["Check/Bad.lean", "Check/Basic.lean", "Check/Heavy.lean", "Other/Check.lean",
+    "lakefile.lean"]
   let names (q : String) := (Fuzzy.rank q files (path := true)).toList.map fun (i, _) => files[i]!
   check "quick open: `Check/` lists the folder's files (QA6-204)"
-    ((names "Check/").length == 3 && (names "Check/").all (·.startsWith "Check/")) s!"{names "Check/"}"
+    ((names "Check/").length == 3 && (names "Check/").all (·.startsWith "Check/"))
+      s!"{names "Check/"}"
   check "quick open: `Check/Ba` and `Ch/Hv` fuzzy inside segments (QA6-204)"
-    (names "Check/Ba" == ["Check/Bad.lean", "Check/Basic.lean"] && names "Ch/Hv" == ["Check/Heavy.lean"])
+    (names "Check/Ba" == ["Check/Bad.lean", "Check/Basic.lean"] && names "Ch/Hv" ==
+      ["Check/Heavy.lean"])
     s!"{names "Check/Ba"} {names "Ch/Hv"}"
-  check "quick open: without `/` unchanged (QA6-204)" ((names "Check").length == 4) s!"{names "Check"}"
+  check "quick open: without `/` unchanged (QA6-204)" ((names "Check").length == 4)
+    s!"{names "Check"}"
   -- the breadcrumb folder opens quick open with the scan (`Cmd.io .scanWorkspace`) and the files
-  let bc : State := { (State.ofDoc { doc := { path := "/w/Check/Lens.lean" }, buf := Buffer.ofString "def a := 1" } 140 40) with
+  let bc : State :=
+    { (State.ofDoc { doc := { path := "/w/Check/Lens.lean" },
+                     buf := Buffer.ofString "def a := 1" } 140 40) with
     isGui := true, scan := some #["Check/Bad.lean", "Check/Lens.lean", "Main.lean"] }
   let bc := { bc with tree := { bc.tree with root := "/w" } }
   let (bq, _) := bc.openQuickOpen "Check/"
@@ -76,7 +86,9 @@ def run (check : Check) : IO Unit := do
   check "breadcrumb folder: quick open lists the folder (QA6-204)"
     (shown.length == 2 && shown.all (·.startsWith "Check/")) s!"{shown}"
   -- QA6-209: `‖` pauses from any focus (the column found in the rendered title row)
-  let iv0 : State := { State.ofDoc { doc := { path := "/w/a.lean" }, buf := Buffer.ofString "theorem t : True := by\n  trivial\n" } 140 40 with isGui := true }
+  let iv0 : State :=
+    { State.ofDoc { doc := { path := "/w/a.lean" },
+                    buf := Buffer.ofString "theorem t : True := by\n  trivial\n" } 140 40 with isGui := true }
   let iv0 := ((iv0.withBar none none).withChrome none)
   let iv0 := { iv0 with prefs := { iv0.prefs with infoview := true } }
   for (focus, fname) in [(Focus.editor, "editor"), (Focus.infoview, "infoview")] do
@@ -87,10 +99,12 @@ def run (check : Check) : IO Unit := do
     match col? with
     | none => check s!"‖ drawn ({fname} focus, QA6-209)" false row
     | some c =>
-      let (sp, _) := update s (.mouse { kind := .press, button := .left, col := c, row := li.infoview.y })
+      let (sp, _) :=
+        update s (.mouse { kind := .press, button := .left, col := c, row := li.infoview.y })
       check s!"‖ click pauses with {fname} focus (QA6-209)" sp.cur.info.paused s!"col {c} row {row}"
   -- QA6-210: `×` twice on a dirty tab closes it
-  let dt : State := { docs := #[{ (tab "a") with doc := { path := "/w/a.lean", dirty := true } }, tab "b"],
+  let dt : State :=
+    { docs := #[{ (tab "a") with doc := { path := "/w/a.lean", dirty := true } }, tab "b"],
                       cols := 140, rows := 40, isGui := true }
   let dt := (dt.withBar none none).withChrome none
   let lt := layout dt
@@ -102,58 +116,80 @@ def run (check : Check) : IO Unit := do
     let (d1, _) := update dt press
     let (d2, _) := update d1 press
     check "tab × twice on a dirty tab closes (QA6-210)"
-      ((d1.mode matches .confirmClose 0) && d2.docs.size == 1 && (d1.message.splitOn "×").length == 2)
+      ((d1.mode matches .confirmClose 0) && d2.docs.size == 1 &&
+        (d1.message.splitOn "×").length == 2)
       s!"{d1.message} / {d2.docs.size}"
   -- QA6-217 / QA6-216: GUI key names in the pin message
   let (pn, _) := RunInfoview.pin { iv0 with focus := .editor }
   check "pin message uses the shell's key names (QA6-217)"
-    ((pn.message.splitOn (if System.Platform.isOSX then "Cmd-K Cmd-P" else "Ctrl-K Ctrl-P")).length == 2) pn.message
+    ((pn.message.splitOn (if System.Platform.isOSX then "Cmd-K Cmd-P" else
+      "Ctrl-K Ctrl-P")).length == 2) pn.message
   -- QA6-211: the mark is on the keyword line (`sel`), not on the docstring the range starts with
   let lines := #["/-- The digits", "of something. -/", "theorem chi4 : True := trivial"]
   let dd : UIDeclStatus := { name := "chi4", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨2, 30⟩,
                              sel := ⟨2, 8⟩, status := .accomplished }
-  let dst : UIDeclStatuses := { decls := #[dd], text := lines, version := 1, coveredThroughLine := 3, complete := true }
+  let dst : UIDeclStatuses :=
+    { decls := #[dd], text := lines, version := 1, coveredThroughLine := 3, complete := true }
   check "decl mark on the theorem line, not the docstring (QA6-211)"
     ((dst.atLine 3 2 lines[2]!).isSome && (dst.atLine 3 0 lines[0]!).isNone) ""
   -- QA6-213: the status bar never cuts an item in the middle; the pid tail goes first
   for (cols, chrome) in [(80, true), (80, false), (100, true), (140, true)] do
-    let st0 : State := { docs := #[tab "Chi4", tab "Heavy"], cols := cols, rows := 40, isGui := true }
-    let st := { st0 with engineLabel := "supervised ✓ (pid 76275) rss=2168M", kernelLabel := "kernel: cpp" }
+    let st0 : State :=
+      { docs := #[tab "Chi4", tab "Heavy"], cols := cols, rows := 40, isGui := true }
+    let st :=
+      { st0 with engineLabel := "supervised ✓ (pid 76275) rss=2168M", kernelLabel := "kernel: cpp" }
     let st := { st with checkLabel := "check: con-leche ✓ 26 (56 ms)" }
     let st := st.withChrome (if chrome then none else some "off")
     let t := statusText st
-    let items := ["supervised ✓", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)", "check: con-leche ✓",
+    let items := ["supervised ✓", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)",
+      "check: con-leche ✓",
       "F1 help", "Lean 4", "LF", "UTF-8", "Spaces: 2", "rss=2168M", "Col 1"]
     let tr := (t.trimAsciiEnd.toString)
     check s!"status at {cols} cols (chrome {chrome}) fits and ends on a whole item (QA6-213)"
-      (t.length ≤ cols && items.any (tr.endsWith ·) && ((t.splitOn "(pid").length == 1 || t.length < cols)) t
+      (t.length ≤ cols && items.any (tr.endsWith ·) &&
+        ((t.splitOn "(pid").length == 1 || t.length < cols)) t
   -- QA6-222: the breadcrumb symbol pick preselects the symbol at the cursor
   let txt := String.intercalate "\n" ((List.range 14).map fun i => s!"-- line {i}")
-  let sym (n : String) (a b : Nat) : UISymbol := { name := n, kind := "declaration", selection := (⟨a, 8⟩, ⟨a, 9⟩), depth := 0, range := (⟨a, 0⟩, ⟨b, 5⟩) }
-  let bs0 : State := { State.ofDoc { doc := { path := "/w/Check/Lens.lean" }, buf := (Buffer.ofString txt).setCursor ⟨10, 2⟩ } 140 40 with isGui := true }
+  let sym (n : String) (a b : Nat) : UISymbol :=
+    { name := n, kind := "declaration", selection := (⟨a, 8⟩, ⟨a, 9⟩), depth := 0,
+      range := (⟨a, 0⟩, ⟨b, 5⟩) }
+  let bs0 : State :=
+    { State.ofDoc { doc := { path := "/w/Check/Lens.lean" },
+                    buf := (Buffer.ofString txt).setCursor ⟨10, 2⟩ } 140 40 with isGui := true }
   let bs0 := (bs0.withBar none none).withChrome none
-  let bs := bs0.modifyDoc fun d => { d with symbols := #[sym "long_err" 0 3, sym "other" 4 7, sym "slow_one" 8 12] }
+  let bs := bs0.modifyDoc fun d =>
+    { d with symbols := #[sym "long_err" 0 3, sym "other" 4 7, sym "slow_one" 8 12] }
   let lb := layout bs
   let ccol := (List.range 140).find? fun c =>
-    c ≥ lb.breadcrumbs.x && (match Chrome.crumbAt bs (c - lb.breadcrumbs.x) with | some (.symbol _) => true | _ => false)
+    c ≥ lb.breadcrumbs.x &&
+      (match Chrome.crumbAt bs (c - lb.breadcrumbs.x) with | some (.symbol _) => true | _ => false)
   match ccol with
   | none => check "breadcrumb symbol segment found (QA6-222)" false (repr lb.breadcrumbs).pretty
   | some c =>
-    let (bp, _) := update bs (.mouse { kind := .press, button := .left, col := c, row := lb.breadcrumbs.y })
+    let (bp, _) := update bs
+      (.mouse { kind := .press, button := .left, col := c, row := lb.breadcrumbs.y })
     let selLabel := match bp.overlay with
       | some (.quickPick q) => ((q.selected?).map PickItem.label).getD "-"
       | _ => "no pick"
-    check "breadcrumb symbol pick selects the current symbol (QA6-222)" (selLabel == "slow_one") selLabel
+    check "breadcrumb symbol pick selects the current symbol (QA6-222)" (selLabel == "slow_one")
+      selLabel
   -- QA6-218: OUTLINE and `[ Restart File ]` without an engine
-  let roBase : State := { iv0 with prefs := { iv0.prefs with sidebar := true, infoview := true }, engineLabel := "supervised ✓" }
+  let roBase : State :=
+    { iv0 with prefs := { iv0.prefs with sidebar := true, infoview := true },
+               engineLabel := "supervised ✓" }
   let ro := roBase.modifyDoc fun d => { d with readOnly := true }
   let ext := { roBase with engineLabel := "external ✓" }
-  let scrText (s : State) : String := "\n".intercalate ((List.range 40).map (render s 140 40).rowText)
+  let scrText (s : State) : String := "\n".intercalate
+    ((List.range 40).map (render s 140 40).rowText)
   let has (s : State) (t : String) : Bool := ((scrText s).splitOn t).length > 1
   -- WP5-O1: the external engine answers symbols (`(no symbols yet)` until then); a read-only tab
   -- says "unavailable" only before its syntactic outline ran (`O1Outline` checks it after)
-  check "OUTLINE: read-only tab before the scan unavailable, external tab waits for symbols (QA6-218, WP5-O1)"
-    (has ro "(symbols unavailable)" && has ext "(no symbols yet)" && !has ext "(symbols unavailable)" && has roBase "(no symbols yet)") s!"{has ro "(symbols unavailable)"} {has ext "(no symbols yet)"} {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
+  check
+    "OUTLINE: read-only tab before the scan unavailable, external tab waits for symbols (QA6-218, \
+    WP5-O1)"
+    (has ro "(symbols unavailable)" && has ext "(no symbols yet)" &&
+      !has ext "(symbols unavailable)" && has roBase "(no symbols yet)")
+      s!"{has ro "(symbols unavailable)"} {has ext "(no symbols yet)"} {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
   check "no [ Restart File ] on a read-only tab (QA6-218)"
     (!has ro "[ Restart File ]" && has roBase "[ Restart File ]") ""
   -- QA6-220: the selected infoview row has one background (spans keep their fg)
@@ -170,14 +206,19 @@ def run (check : Check) : IO Unit := do
   check "selected infoview row: one background (QA6-220)"
     (hrow > 0 && bgs == [th.selection.bg]) s!"row {hrow}: {bgs.length} bgs"
   -- QA6-221: a narrow window: the infoview yields width before the editor gets under 30 columns
-  let nw : State := { iv0 with cols := 50, rows := 15, prefs := { iv0.prefs with infoview := true, infoWidth := 32, sidebar := false } }
+  let nw : State :=
+    { iv0 with cols := 50, rows := 15,
+               prefs := { iv0.prefs with infoview := true, infoWidth := 32, sidebar := false } }
   let ln := layout nw
   check "narrow window: the editor keeps 30 columns next to the infoview (QA6-221)"
     (ln.infoview.w == 20 && ln.gutter.w + ln.text.w == 30) s!"info {ln.infoview.w} text {ln.text.w}"
   -- QA6-219: an error whose start row is cut (`»`) shows its lens on its next row
   let longL := "theorem long_err : " ++ String.ofList (List.replicate 120 'x')
-  let le0 : State := { State.ofDoc { doc := { path := "/w/L.lean" }, buf := Buffer.ofString (longL ++ "\n  by simp\nend") } 80 20 with errorLens := true }
-  let dg : Diag := { start := ⟨0, 8⟩, stop := ⟨1, 9⟩, severity := .error, message := "unsolved goals" }
+  let le0 : State :=
+    { State.ofDoc { doc := { path := "/w/L.lean" },
+                    buf := Buffer.ofString (longL ++ "\n  by simp\nend") } 80 20 with errorLens := true }
+  let dg : Diag :=
+    { start := ⟨0, 8⟩, stop := ⟨1, 9⟩, severity := .error, message := "unsolved goals" }
   let le := le0.modifyDoc fun d => { d with diagnostics := #[dg] }
   let lyl := layout le
   let r0 := (render le 80 20).rowText lyl.text.y
@@ -189,14 +230,16 @@ def run (check : Check) : IO Unit := do
   let ch (c : Char) : Event := .key (.char c) {}
   let (p1, e1) := Keys.undoDeadGrave none 1000 #[ag]
   let (p2, e2) := Keys.undoDeadGrave p1 1200 #[ch 'è', ch 'c', ch 'h', ch 'o']
-  check "Alt-` then è types e (QA6-206)" (e1 == #[ag] && p1 == some 1000 && e2 == #[ch 'e', ch 'c', ch 'h', ch 'o'] && p2.isNone) s!"{repr e2}"
+  check "Alt-` then è types e (QA6-206)" (e1 == #[ag] && p1 == some 1000 && e2 ==
+    #[ch 'e', ch 'c', ch 'h', ch 'o'] && p2.isNone) s!"{repr e2}"
   let (_, e3) := Keys.undoDeadGrave (some 1000) 1300 #[ch '`', ch 'c', ch 'l']
   check "Alt-` then `c types c (QA6-206)" (e3 == #[ch 'c', ch 'l']) s!"{repr e3}"
   let (p6, _) := Keys.undoDeadGrave none 1000 #[ag, ag]
   let (_, e4) := Keys.undoDeadGrave p6 3000 #[ch 'è']
   let (_, e5) := Keys.undoDeadGrave none 3000 #[ch 'è', ch '`']
   let (_, e7) := Keys.undoDeadGrave (some 1000) 9000 #[ch '`']
-  check "è after Alt-` twice or without it stays; a lone backtick (F9 after Alt-`) is dropped (QA6-206)"
+  check
+    "è after Alt-` twice or without it stays; a lone backtick (F9 after Alt-`) is dropped (QA6-206)"
     (p6.isNone && e4 == #[ch 'è'] && e5 == #[ch 'è', ch '`'] && e7.isEmpty) s!"{repr e4} {repr e7}"
 
 end F2Fixes

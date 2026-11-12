@@ -21,12 +21,14 @@ open LeanTests.Support (Check evs)
 private def menuId (c : Command) : Nat :=
   ((Menu.flat.toList.zipIdx.find? fun (e, _) => e.cmd == some c).map (·.2)).getD 0
 
-private def rtrim (t : String) : String := String.ofList (t.toList.reverse.dropWhile (· == ' ')).reverse
+private def rtrim (t : String) : String := String.ofList
+  (t.toList.reverse.dropWhile (· == ' ')).reverse
 
 def run (check : Check) : IO Unit := do
   let gcmd : Mods := { ctrl := true, cmd := System.Platform.isOSX }
   let mk (n : String) (dirty : Bool) : EditorDoc :=
-    { doc := { path := s!"/w/{n}", dirty }, buf := Buffer.ofString "theorem t : True := by\n  trivial" }
+    { doc := { path := s!"/w/{n}", dirty },
+      buf := Buffer.ofString "theorem t : True := by\n  trivial" }
   let dirtyGui : State := { docs := #[mk "a.lean" true], cols := 120, rows := 30, isGui := true }
   -- QA6-101: Cmd-Q goes through the app menu (a key equivalent): it comes back as the key, so
   -- the second one confirms; Quit chosen twice with the mouse quits too; the TUI is unchanged
@@ -34,7 +36,8 @@ def run (check : Check) : IO Unit := do
   check "menu key equivalent Cmd-Q is the key again (QA6-101)"
     (qKey == some (.key (.ctrl 'q') gcmd)) s!"{repr qKey}"
   let (q2, c2) := evs dirtyGui [qKey.get!, qKey.get!]
-  check "GUI: Cmd-Q twice on a dirty tab quits (QA6-101)" (c2.contains .quit) s!"{q2.message} {repr c2}"
+  check "GUI: Cmd-Q twice on a dirty tab quits (QA6-101)" (c2.contains .quit)
+    s!"{q2.message} {repr c2}"
   let mq := Menu.eventOf (menuId .quit)
   let (_, cm) := evs dirtyGui [mq.get!, mq.get!]
   check "GUI: IDEiL > Quit chosen twice quits (QA6-101)"
@@ -44,10 +47,12 @@ def run (check : Check) : IO Unit := do
   check "TUI: Ctrl-Q prompts, Ctrl-Q again quits (unchanged)"
     (t0.mode == .confirmQuit && tc1.contains .quit && t1.mode == .confirmQuit) t0.message
   -- the close prompt: Close Tab again from the menu (mouse) closes
-  let two : State := { docs := #[mk "a.lean" true, mk "b.lean" false], cols := 120, rows := 30, isGui := true }
+  let two : State := { docs := #[mk "a.lean" true, mk "b.lean" false], cols := 120, rows := 30,
+                       isGui := true }
   let mw := Menu.eventOf (menuId .closeTab)
   let (w2, _) := evs two [mw.get!, mw.get!]
-  check "GUI: File > Close Tab twice on a dirty tab closes it (QA6-101)" (w2.docs.size == 1) s!"{w2.docs.size}"
+  check "GUI: File > Close Tab twice on a dirty tab closes it (QA6-101)" (w2.docs.size == 1)
+    s!"{w2.docs.size}"
   -- QA6-105: Cmd-K then Cmd-P (Go to File's key equivalent) pins the infoview
   let pKey := Menu.eventOf (menuId .quickOpen ||| Menu.keyFlag)
   let clean : State := { docs := #[mk "a.lean" false], cols := 120, rows := 30, isGui := true }
@@ -80,13 +85,15 @@ def run (check : Check) : IO Unit := do
   let scr := render sd 80 24
   let selBg := (scr.cells.getD 15 #[]).getD 2 default
   check "terminal selection drawn in the selection colour (QA6-107)"
-    (selBg.style.bg == sd.theme.selection.bg && ((scr.cells.getD 17 #[]).getD 0 default).style.bg != sd.theme.selection.bg) ""
+    (selBg.style.bg == sd.theme.selection.bg && ((scr.cells.getD 17 #[]).getD 0 default).style.bg !=
+      sd.theme.selection.bg) ""
   let (so, _) := update sd (.app (.ptyOutput 1 ⟨"x".toUTF8⟩))
   check "terminal output clears the selection" (Terminal.selRange so.term).isNone ""
   let (sk, _) := update sd (.key (.char 'x') {})
   check "terminal key clears the selection" (Terminal.selRange sk.term).isNone ""
   let (cmS, _) := update sd (.mouse { kind := .press, button := .right, col := 5, row := 18 })
-  let titles := match cmS.overlay with | some (.contextMenu m) => m.items.toList.map (fun (it : MenuItem) => it.title) | _ => []
+  let titles := match cmS.overlay
+    with | some (.contextMenu m) => m.items.toList.map (fun (it : MenuItem) => it.title) | _ => []
   check "terminal context menu: Copy, Paste, Kill Shell (QA6-107)"
     (titles.take 3 == ["Copy", "Paste", "Kill Shell"]) s!"{titles}"
   let (_, cp) := update s (.app (.command .paste))
@@ -120,19 +127,25 @@ def run (check : Check) : IO Unit := do
   -- QA6-114: no check mark beside unsaved edits or errors
   let ck : State := { clean with checkLabel := "check: con-leche ✓ 26 (70 ms)" }
   let ckD : State := ck.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
-  let dg : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "unexpected identifier" }
+  let dg : Diag :=
+    { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "unexpected identifier" }
   let ckE : State := ck.modifyDoc fun d => { d with diagnostics := #[dg] }
   check "check badge: ✓ when clean, not when dirty or with errors (QA6-114)"
     (checkShown ck == ck.checkLabel && checkShown ckD == "check: - (unsaved)" &&
-     checkShown ckE == "check: con-leche partial 26 (70 ms)") s!"{checkShown ckD} / {checkShown ckE}"
+     checkShown ckE == "check: con-leche partial 26 (70 ms)")
+       s!"{checkShown ckD} / {checkShown ckE}"
   -- QA6-116: a wrapped goal continues under its text, right of `⊢ `
-  let g : UIGoal := { hyps := #[], type := "(if Nat.nth Nat.Prime (k + 1) % 4 = 3 then 1 else 0) = 1 ↔ Nat.nth", goalPrefix := "⊢ " }
+  let g : UIGoal :=
+    { hyps := #[], type := "(if Nat.nth Nat.Prime (k + 1) % 4 = 3 then 1 else 0) = 1 ↔ Nat.nth",
+      goalPrefix := "⊢ " }
   let st : Infoview.InfoviewState := { goals := { goals := #[g] } }
-  let rows := (Infoview.build st Theme.dark 40).1.map fun r => rtrim (String.ofList (r.toList.map (·.ch)))
+  let rows := (Infoview.build st Theme.dark 40).1.map fun r =>
+    rtrim (String.ofList (r.toList.map (·.ch)))
   let gi := rows.findIdx? (·.contains '⊢')
   check "wrapped goal indents to the ⊢ text (QA6-116)"
     (match gi with
-     | some i => (rows.getD (i + 1) "").startsWith "       " && !(rows.getD (i + 1) "").startsWith "        "
+     | some i => (rows.getD (i + 1) "").startsWith "       " && !(rows.getD (i + 1) "").startsWith
+                  "        "
      | none => false) s!"{rows}"
   -- QA6-117: temporary directories are not recent files
   check "recent: temp paths dropped (QA6-117)"
@@ -143,10 +156,12 @@ def run (check : Check) : IO Unit := do
      !Ideil.Project.Tree.isTempPath none "/tmpfoo/A.lean") ""
   -- QA6-119: with `›` shown, the active tab's box stops before it
   let manyDocs := (List.range 11).toArray.map (fun i => mk s!"file{i}_long_name.lean" false)
-  let many : State := { docs := manyDocs, active := 10, cols := 60, rows := 30, isGui := true, theme := Theme.gui }
+  let many : State := { docs := manyDocs, active := 10, cols := 60, rows := 30, isGui := true,
+                        theme := Theme.gui }
   let l := layout many
   let (_, more, _) := many.tabBarItems l.tabBar.w
-  let boxes := (decorations many l).filterMap fun | .box x y w _ _ _ _ => if y == l.tabBar.y then some (x + w) else none | _ => none
+  let boxes := (decorations many l).filterMap
+    fun | .box x y w _ _ _ _ => if y == l.tabBar.y then some (x + w) else none | _ => none
   check "active tab box ends before the › marker (QA6-119)"
     (!more || boxes.all (· ≤ l.tabBar.x + l.tabBar.w - 1)) s!"more={more} {boxes} w={l.tabBar.w}"
   let many2 := { many with active := 0 }
@@ -160,13 +175,17 @@ def run (check : Check) : IO Unit := do
   let (b1, bc1) := update busy (.key (.ctrl 'q') gcmd)
   let (_, bc2) := update b1 (.key (.ctrl 'q') gcmd)
   check "quit asks while a terminal command runs (QA6-121)"
-    (b1.mode == .confirmQuit && bc1.isEmpty && (b1.message.splitOn "running in the terminal").length == 2 &&
+    (b1.mode == .confirmQuit && bc1.isEmpty &&
+      (b1.message.splitOn "running in the terminal").length == 2 &&
      bc2.contains .quit) b1.message
   let (nb, nbc) := update (clean.setTerm { clean.term with alive := true }) (.key (.ctrl 'q') gcmd)
-  check "quit without a running command does not ask (QA6-121)" (nbc.contains .quit && nb.mode == .normal) ""
+  check "quit without a running command does not ask (QA6-121)"
+    (nbc.contains .quit && nb.mode == .normal) ""
   -- QA6-122: at a tiny size the message covers no more rows than the editor keeps
-  let tinyDoc : EditorDoc := { (mk "big.lean" false) with buf := Buffer.ofString "a\nb\nc\nd\ne\nf" }
-  let longMsg := "50001 lines > IDEIL_EMBEDDED_MAX_LINES=10000: using the external engine (no kernel check)"
+  let tinyDoc : EditorDoc :=
+    { (mk "big.lean" false) with buf := Buffer.ofString "a\nb\nc\nd\ne\nf" }
+  let longMsg :=
+    "50001 lines > IDEIL_EMBEDDED_MAX_LINES=10000: using the external engine (no kernel check)"
   let tiny : State := { docs := #[tinyDoc], cols := 30, rows := 7, message := longMsg }
   let lt := layout tiny
   let tscr := render tiny 30 7

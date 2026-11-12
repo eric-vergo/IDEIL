@@ -35,7 +35,8 @@ def run (check : Check) : IO Unit := do
     for k in [EngineKind.embedded, .supervised] do
       let (k1, m1) ← EngineBridge.kindFor { kind := k } (other / "P" / "A.lean")
       check s!"kindFor: foreign toolchain, {k.name} → external (QA6-A11)"
-        (k1 == .external && (m1.splitOn "v4.99.0").length > 1 && (m1.splitOn "external engine").length > 1) m1
+        (k1 == .external && (m1.splitOn "v4.99.0").length > 1 &&
+          (m1.splitOn "external engine").length > 1) m1
       let (k2, m2) ← EngineBridge.kindFor { kind := k } (mine / "A.lean")
       check s!"kindFor: IDEiL's toolchain keeps {k.name} (QA6-A11)" (k2 == k && m2 == "") m2
     let (k3, _) ← EngineBridge.kindFor { kind := .external } (other / "P" / "A.lean")
@@ -63,7 +64,9 @@ def run (check : Check) : IO Unit := do
     let nf := tmp / "nav.lean"
     IO.FS.writeFile nf "def a := 1\n"
     let ns ← initialState #[nf] "" 100 24
-    let ns := { ns with isGui := true, theme := Theme.gui, prefs := { ns.prefs with sidebar := true } }.ensureVisible
+    let ns :=
+      { ns with isGui := true, theme := Theme.gui,
+                prefs := { ns.prefs with sidebar := true } }.ensureVisible
     let rec_ ← Stub.new 100 24
     let rb := Stub.backend rec_
     let some sh ← step rb {} { st := ns } | check "A12 step" false ""; return
@@ -74,25 +77,31 @@ def run (check : Check) : IO Unit := do
     let log1 ← Stub.take rec_
     check "Ctrl-B clears the sidebar's edge line (QA6-A12)"
       (log0.any (·.startsWith "deco vline") && log1.contains "deco clear" &&
-       !log1.any (·.startsWith "deco vline")) s!"{log0.filter (·.startsWith "deco")} / {log1.filter (·.startsWith "deco")}"
+       !log1.any (·.startsWith "deco vline"))
+         s!"{log0.filter (·.startsWith "deco")} / {log1.filter (·.startsWith "deco")}"
     -- QA6-A14: the quit prompt names the dirty files (two, then a count) and Ctrl-S saves all;
     -- QA6-A02: the GUI on macOS names Cmd keys
     let mk (n : String) : EditorDoc :=
       { doc := { path := tmp / n, dirty := true }, buf := Buffer.ofString "x" }
-    let qs : State := { docs := #[mk "a.lean", mk "b.lean", mk "c.lean", mk "d.lean"], cols := 120, rows := 24 }
+    let qs : State := { docs := #[mk "a.lean", mk "b.lean", mk "c.lean", mk "d.lean"], cols := 120,
+                        rows := 24 }
     let (q1, _) := update qs (.key (.ctrl 'q') { ctrl := true })
     check "quit prompt names the files (QA6-A14)"
       (q1.mode == .confirmQuit && q1.message ==
-        "Unsaved changes in a.lean, b.lean (+2). Ctrl-Q again discards, Ctrl-S saves all, Esc cancels") q1.message
+        "Unsaved changes in a.lean, b.lean (+2). Ctrl-Q again discards, Ctrl-S saves all, Esc \
+          cancels") q1.message
     let (q2, c2) := update q1 (.key (.ctrl 's') { ctrl := true })
-    check "Ctrl-S in the quit prompt saves all (QA6-A14)" (q2.mode == .normal && c2 == #[.saveAll]) s!"{repr c2}"
+    check "Ctrl-S in the quit prompt saves all (QA6-A14)" (q2.mode == .normal && c2 == #[.saveAll])
+      s!"{repr c2}"
     let gq := (update { qs with isGui := true } (.key (.ctrl 'q') { ctrl := true })).1
     let gw := (update { qs with isGui := true } (.key (.ctrl 'w') { ctrl := true })).1
     let want (k : String) := if System.Platform.isOSX then s!"Cmd-{k}" else s!"Ctrl-{k}"
     check "GUI prompts name Cmd keys on macOS (QA6-A02)"
       ((gq.message.splitOn s!"{want "Q"} again discards, {want "S"} saves all").length == 2 &&
        (gw.message.splitOn s!"{want "W"} again closes").length == 2 &&
-       (State.changedOnDiskMessage { qs with isGui := true }).startsWith s!"File changed on disk since it was opened. {want "S"} again") s!"{gq.message} / {gw.message}"
+       (State.changedOnDiskMessage { qs with isGui := true }).startsWith
+         s!"File changed on disk since it was opened. {want "S"} again")
+         s!"{gq.message} / {gw.message}"
     -- QA6-A13: the sidebar-too-narrow message follows resizes and is never shown as its tail
     let s80 : State := { docs := #[mk "a.lean"], cols := 80, rows := 24 }
     let (t1, _) := update s80 (.key (.ctrl 'b') { ctrl := true })
@@ -113,9 +122,11 @@ def run (check : Check) : IO Unit := do
     frame (Stub.backend pr) (some old) new
     let plog ← Stub.take pr
     check "repaint covers both neighbours of a changed cell (QA6-A03)"
-      (plog.any (·.startsWith "run 0 0 \"a\"") && plog.any (·.startsWith "run 1 0 \" \"") && plog.any (·.startsWith "run 2 0 \"x\"")) s!"{plog}"
+      (plog.any (·.startsWith "run 0 0 \"a\"") && plog.any (·.startsWith "run 1 0 \" \"") &&
+        plog.any (·.startsWith "run 2 0 \"x\"")) s!"{plog}"
     -- usability (PASS-A L7): Ctrl-F reopening on the last query selects it; typing replaces it
-    let fs0 : State := { docs := #[{ doc := { path := tmp / "f.lean" }, buf := Buffer.ofString "exact apply" }],
+    let fs0 : State :=
+      { docs := #[{ doc := { path := tmp / "f.lean" }, buf := Buffer.ofString "exact apply" }],
                          cols := 80, rows := 24, findLast := "exact" }
     let (fs1, _) := update fs0 (.key (.ctrl 'f') { ctrl := true })
     let (fs2, _) := update fs1 (.key (.char 'a') {})
@@ -123,10 +134,12 @@ def run (check : Check) : IO Unit := do
     let (fs4, _) := update fs3 (.key (.char 'X') {})
     check "find: reopened query is selected, typing replaces it (L7)"
       ((fs1.find?.map (·.selectAll)) == some true && (fs2.find?.map (·.query)) == some "a" &&
-       (fs4.find?.map (·.query)) == some "exactX") s!"{fs2.find?.map (·.query)} {fs4.find?.map (·.query)}"
+       (fs4.find?.map (·.query)) == some "exactX")
+         s!"{fs2.find?.map (·.query)} {fs4.find?.map (·.query)}"
     -- usability (PASS-A L11): Enter on an untouched popup whose item is the typed word: newline
     let cb := (Buffer.ofString "Nat").setCursor ⟨0, 3⟩
-    let cbase : State := { docs := #[{ doc := { path := tmp / "c.lean" }, buf := cb }], cols := 80, rows := 24 }
+    let cbase : State := { docs := #[{ doc := { path := tmp / "c.lean" }, buf := cb }], cols := 80,
+                           rows := 24 }
     let cs0 : State := { cbase with
       completion? := CompletionState.make #[{ label := "Nat" }, { label := "Nat.succ" }] ⟨0, 0⟩ cb }
     let (ce, _) := update cs0 (.key .enter {})
@@ -136,6 +149,7 @@ def run (check : Check) : IO Unit := do
     check "completion: Enter on an exact match inserts a newline (L11)"
       (ce.buf.lines == #["Nat", ""] && ce.completion?.isNone) s!"{ce.buf.lines}"
     check "completion: Enter after Down accepts, Tab accepts (L11)"
-      (cd2.buf.lines == #["Nat.succ"] && ct.buf.lines == #["Nat"]) s!"{cd2.buf.lines} {ct.buf.lines}"
+      (cd2.buf.lines == #["Nat.succ"] && ct.buf.lines == #["Nat"])
+        s!"{cd2.buf.lines} {ct.buf.lines}"
 
 end FAFixes

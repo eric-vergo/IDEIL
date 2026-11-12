@@ -34,15 +34,18 @@ private def tdoc (p : String) (text : String := "a\nb\nc") : EditorDoc :=
   { doc := { path := p }, buf := Buffer.ofString text }
 
 /-- The GUI state (140×40, sidebar, command bar and chrome on). -/
-def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (rows := 40) : State :=
-  guiDocs docs cols rows (if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot root "/")
+def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (rows := 40) :
+  State :=
+  guiDocs docs cols rows (if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot
+    root "/")
 
 def run (check : Check) : IO Unit := do
   -- QA7-101: documents sent to the running app
   let s0 := gui #[tdoc "/w/a.lean"] "/w"
   let (o1, oc1) := update s0 (.app (.openPaths #[("/x/proj", true), ("/x/proj/B.lean", false)]))
   check "F1 QA7-101 openPaths: a folder becomes the workspace, then the file opens"
-    (o1.tree.root == "/x/proj" && hasJob oc1 (· matches .recordProject _) && opens oc1 == #["/x/proj/B.lean"])
+    (o1.tree.root == "/x/proj" && hasJob oc1 (· matches .recordProject _) && opens oc1 ==
+      #["/x/proj/B.lean"])
     s!"{o1.tree.root} {opens oc1}"
   let (_, oc2) := update s0 (.app (.openPaths #[("/w/c.lean", false)]))
   check "F1 QA7-101 openPaths: a file alone opens in the current workspace"
@@ -61,7 +64,8 @@ def run (check : Check) : IO Unit := do
   let ctrlBs := Keys.decodeEvents #[92 ||| Keys.ctrlBit]
   let cmdBs := Keys.decodeEvents #[92 ||| Keys.ctrlBit ||| Keys.cmdBit]
   check "F1 QA7-104 Ctrl-\\ and Cmd-\\ decode to .ctrl '\\\\'"
-    (ctrlBs == #[key (.ctrl '\\') { ctrl := true }] && cmdBs == #[key (.ctrl '\\') { ctrl := true, cmd := true }])
+    (ctrlBs == #[key (.ctrl '\\') { ctrl := true }] && cmdBs ==
+      #[key (.ctrl '\\') { ctrl := true, cmd := true }])
     s!"{repr ctrlBs} {repr cmdBs}"
   let t0 := gui #[tdoc "/w/sample.toml"] "/w"
   let (t1, _) := evs t0 ctrlBs.toList
@@ -69,7 +73,8 @@ def run (check : Check) : IO Unit := do
   check "F1 QA7-104 Ctrl-\\ / Cmd-\\ split the editor" (t1.isSplit && t2.isSplit) ""
   -- QA7-103: the typed path
   check "F1 QA7-103 typedPath: an absolute path after the prefilled one starts at /"
-    (typedPath "/private/tmp//tmp/rok" == "/tmp/rok" && typedPath "/private/tmp/rok" == "/private/tmp/rok") ""
+    (typedPath "/private/tmp//tmp/rok" == "/tmp/rok" && typedPath "/private/tmp/rok" ==
+      "/private/tmp/rok") ""
   let (p0, _) := s0.pathPrompt .folder (some "/private/tmp")
   let (p1, _) := evs p0 ("/tmp/rok".toList.map (key ∘ .char))
   let (p2, pc2) := update p1 (key .enter)
@@ -78,12 +83,14 @@ def run (check : Check) : IO Unit := do
   let (p3, _) := update p2 (.app (.pathMissing "/private/tmprok"))
   let q3 := match p3.overlay with | some (.quickPick q) => some q | _ => none
   check "F1 QA7-103 a missing folder: message, the prompt again with the typed path, not recorded"
-    (p3.message == "No such folder: /private/tmprok" && (q3.map (·.query)) == some "/private/tmprok" &&
+    (p3.message == "No such folder: /private/tmprok" && (q3.map (·.query)) ==
+      some "/private/tmprok" &&
      p3.tree.root == "/w" && !p3.recentProjects.contains "/private/tmprok") s!"{p3.message}"
   -- QA7-105: `/` is not a workspace
   let (r1, rc1) := s0.setWorkspace "/"
   check "F1 QA7-105 / is refused (no switch, not recorded)"
-    (r1.tree.root == "/w" && !hasJob rc1 (· matches .recordProject _) && r1.message.startsWith "Not opening /") r1.message
+    (r1.tree.root == "/w" && !hasJob rc1 (· matches .recordProject _) && r1.message.startsWith
+      "Not opening /") r1.message
   -- QA7-113: Open File with no folder; temporary directories
   let n0 := gui #[tdoc "/tmp/x.lean"]
   let (_, nc) := n0.pathPicked .file (.picked "/tmp/qa1/fx/ok.lean")
@@ -92,7 +99,8 @@ def run (check : Check) : IO Unit := do
   let (_, nc2) := s0.pathPicked .file (.picked "/w/b.lean")
   check "F1 QA7-113 with a folder open the file just opens" (opens nc2 == #["/w/b.lean"]) ""
   check "F1 QA7-113 the temporary directories themselves are temporary"
-    (Ideil.Project.Tree.isTempPath none "/private/tmp" && Ideil.Project.Tree.isTempPath none "/tmp" &&
+    (Ideil.Project.Tree.isTempPath none "/private/tmp" && Ideil.Project.Tree.isTempPath none
+      "/tmp" &&
      Ideil.Project.Tree.isTempPath (some "/var/folders/x/T/") "/var/folders/x/T" &&
      !Ideil.Project.Tree.isTempPath none "/private/tmpx") ""
   -- QA7-106: a session file ignored once, kept aside
@@ -106,23 +114,28 @@ def run (check : Check) : IO Unit := do
     let why ← Ideil.Project.Session.takeIgnored
     let again ← Ideil.Project.Session.takeIgnored
     check "F1 QA7-106 loadFrom: ignored, moved to .bad, the reason said once"
-      (l1.isNone && !(← f.pathExists) && (← (tmp / "abc.bad").pathExists) && why.startsWith "version 7" && again.isEmpty) why
+      (l1.isNone && !(← f.pathExists) && (← (tmp / "abc.bad").pathExists) && why.startsWith
+        "version 7" && again.isEmpty) why
     let (m1, _) := update s0 (.app (.sessionIgnored why))
     check "F1 QA7-106 the message" (m1.message == s!"session file ignored: {why}") m1.message
-    -- QA7-107: a restored cursor column does not scroll the GUI's first view (initialState at 0 × 0)
+    -- QA7-107: a restored cursor column does not scroll the GUI's first view (initialState at 0 ×
+    -- 0)
     let proj := tmp / "proj"
     IO.FS.createDirAll proj
     IO.FS.writeFile (proj / "A.lean") ("-- " ++ String.ofList (List.replicate 100 'x') ++ "\n")
     let root ← Ideil.Project.Tree.rootOfDir proj
     let sdir := tmp / "sessions"
-    let sess : Session := { root := root.toString, tabs := #[{ path := (root / "A.lean").toString, line := 0, col := 60 }] }
+    let sess : Session :=
+      { root := root.toString,
+        tabs := #[{ path := (root / "A.lean").toString, line := 0, col := 60 }] }
     discard <| Ideil.Project.Session.saveTo (Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical root.toString)) sess
     Ideil.Project.Session.testDir.set (some sdir)
     try
       let st ← initialState #[] "" 0 0 (root? := some proj)
       let g := ({ st with cols := 140, rows := 40, isGui := true }).ensureVisible
       check "F1 QA7-107 restored at column 60: column 1 stays visible in a wide pane"
-        (st.buf.cursor.col == 60 && g.scrollCol == 0) s!"{st.buf.cursor.col} {st.scrollCol} {g.scrollCol}"
+        (st.buf.cursor.col == 60 && g.scrollCol == 0)
+          s!"{st.buf.cursor.col} {st.scrollCol} {g.scrollCol}"
     finally
       Ideil.Project.Session.testDir.set none
     -- QA7-108: Markdown autolinks
@@ -137,7 +150,8 @@ def run (check : Check) : IO Unit := do
   let (th2, _) := th1.openPicker .fg
   let name0 := th2.themeSpec.name
   let some pk := th2.cur.themeEd.picker | check "F1 QA7-109 picker" false ""; return
-  let some stp := pk.wheel th2.cur.themeEd.flagsCol 3 ColorPicker.hueRow true false | check "F1 QA7-109 wheel" false ""; return
+  let some stp := pk.wheel th2.cur.themeEd.flagsCol 3 ColorPicker.hueRow true
+    false | check "F1 QA7-109 wheel" false ""; return
   let (th3, _) := th2.pickerStep stp
   let some pk3 := th3.cur.themeEd.picker | check "F1 QA7-109 picker 3" false ""; return
   let (th4, _) := th3.pickerStep { picker? := none, flagsCol := 0, style? := some pk3.orig }
@@ -154,17 +168,20 @@ def run (check : Check) : IO Unit := do
     (Chrome.statusRightParts w1 == #[] && Chrome.statusRightParts th1 == #[] &&
      (Chrome.statusRightParts s0).size == 4) s!"{Chrome.statusRightParts w1}"
   -- QA7-112: the 80-column palette keeps `recently used`
-  let pal0 := { (gui #[tdoc "/w/a.lean"] "/w" 80 24) with isGui := false }.withCommandMru true #["save", "findInFiles", "openRecent"]
+  let pal0 := { (gui #[tdoc "/w/a.lean"] "/w" 80 24) with isGui := false }.withCommandMru true
+    #["save", "findInFiles", "openRecent"]
   let (pal1, _) := pal0.menuCommand .palette
   let rowsTxt := (List.range 24).map (render pal1 80 24).rowText
-  let mruRows := rowsTxt.filter fun t => (t.splitOn "Find in Files").length > 1 || (t.splitOn "File: Save").length > 1
+  let mruRows := rowsTxt.filter fun t => (t.splitOn "Find in Files").length > 1 ||
+    (t.splitOn "File: Save").length > 1
   check "F1 QA7-112 each MRU row says `recently used` (or `recent`) at 80 columns"
     (mruRows.length ≥ 2 && mruRows.all fun t => (t.splitOn "recent").length > 1) s!"{mruRows}"
   -- QA7-114: a widened infoview auto-shows narrower when the wide one does not fit
   let lp : LayoutPrefs := { infoWidth := 55, sidebar := true }
   check "F1 QA7-114 autoInfoWidth: 55 does not fit at 140 with the sidebar, a narrower one does"
     (!Layout.infoAutoFits lp 140 && (Layout.autoInfoWidth lp 140).any (fun w => w < 55 && w ≥ 40) &&
-     Layout.autoInfoWidth { lp with infoWidth := 40 } 140 == (if Layout.infoAutoFits { lp with infoWidth := 40 } 140 then some 40 else none))
+     Layout.autoInfoWidth { lp with infoWidth := 40 } 140 ==
+       (if Layout.infoAutoFits { lp with infoWidth := 40 } 140 then some 40 else none))
     s!"{Layout.autoInfoWidth lp 140}"
   -- QA7-115: a press in the unfocused (left) group focuses it in the same update
   let sp0 := gui #[tdoc "/w/sample.toml" "a\nb\nc\nd\ne\nf\ng"] "/w"
@@ -173,13 +190,15 @@ def run (check : Check) : IO Unit := do
   let lx := (if l.text2.isEmpty then l.text else l.text2)
   let (sp2, _) := evs sp1 [press (lx.x + 5) (lx.y + 3), release (lx.x + 5) (lx.y + 3)]
   check "F1 QA7-115 a click into the other group focuses it: status name and title follow"
-    (sp1.cur.untitled && sp2.cur.doc.path.toString == "/w/sample.toml" && guiTitle sp2 == "sample.toml — IDEiL")
+    (sp1.cur.untitled && sp2.cur.doc.path.toString == "/w/sample.toml" && guiTitle sp2 ==
+      "sample.toml — IDEiL")
     s!"{sp2.cur.doc.path} {guiTitle sp2}"
   -- QA7-116: no tab needs an engine once the only Lean tab became TOML
   let e0 := gui #[{ tdoc "/w/lakefile.toml" with lang := .lean }] "/w"
   let (e1, ec1) := RunLang.setLang e0 .toml
   check "F1 QA7-116 a tab changed away from Lean: no tab needs the engine, .docSwitched"
-    (EngineBridge.anyEngineTab e0 && !EngineBridge.anyEngineTab e1 && ec1.any (· matches .docSwitched)) ""
+    (EngineBridge.anyEngineTab e0 && !EngineBridge.anyEngineTab e1 &&
+      ec1.any (· matches .docSwitched)) ""
   -- W1 open issue: the empty sidebar's [Open Folder…]
   let b0 := gui #[tdoc "/tmp/x.lean"]
   let lb := layout b0
