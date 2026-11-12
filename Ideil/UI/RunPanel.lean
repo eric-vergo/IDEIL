@@ -531,12 +531,17 @@ def findPanelMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | some .panel =>
     match s.panel.listPos with
     | none => none
-    | some (sel, sc) =>
+    | some (_, sc) =>
       let n := s.panelListSize
       let body := s.panelBody
       match m.kind with
-      | .wheelUp => some ({ s with panel := s.panel.select (sel - min sel 3) n body }, #[])
-      | .wheelDown => some ({ s with panel := s.panel.select (sel + 3) n body }, #[])
+      | .wheelUp | .wheelDown =>
+        -- the view moves, the selection stays (VS Code's lists)
+        let (d, s) := s.wheelRows .panelList m (s.wheelUnit (some VsM.rowH))
+        -- with pixel chrome the body holds fewer (22 point) rows than cells
+        let shown := match s.pxGeom with
+          | some g => max 1 (body * g.cellH / (VsM.rowH * 100)) | none => body
+        some ({ s with panel := s.panel.scrollList d n shown }, #[])
       | .press =>
         if m.button != .left then none else
         -- the rows start under the button row (Work Queue, Sorries)

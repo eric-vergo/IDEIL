@@ -18,8 +18,8 @@ right after the context menu's `menuMouse`:
 * a right press inside the box closes the pick and opens a context menu: on the anchored input
   row the bar's (`ContextMenu.forBar`), in the command palette `ContextMenu.forPalette`; in other
   picks it is swallowed;
-* the wheel scrolls the list (`QuickPickState.scrollBy`, `wheelLines` rows, the selection kept
-  visible); drags, releases, motion and other presses inside are swallowed;
+* the wheel scrolls the list (`QuickPickState.scrollBy`, `State.wheelRows` rows of the pixel
+  pick's row height), the selection stays where it is; drags, releases, motion and other presses inside are swallowed;
 * a press outside the box returns `none`: the caller replaces the state with
   `quickPickOutside` (Esc's exact state) and handles the press as usual, so a click in the text
   places the cursor.
@@ -100,7 +100,7 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
                            (.quickPick { q with sel := min k (q.filtered.size - 1) }) }, cs)
     | .wheelUp | .wheelDown =>
       if !inside then swallow else
-      let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
+      let (d, s) := s.wheelRows .pick m (s.wheelUnit (some Wheel.pickRowPt))
       some ({ s with overlay := some (.quickPick (q.scrollBy d g.nRows)) }, #[])
     | _ => swallow
 

@@ -40,8 +40,12 @@ void ideil_gui_dyn_unload(void);
 /* c/ideil_gui_keys.c: GLFW char/key hooks, drained by ideil_gui_poll. */
 int ideil_gui_hook_keys(void);
 lean_object *ideil_gui_drain_keys(lean_object *a, uint32_t mods);
-/* c/ideil_gui_mbtn.c: button edges and wheel sums from GLFW, drained by ideil_gui_mouse. */
-int ideil_gui_hook_mouse(void); int ideil_gui_mouse_hooked(void); Vector2 ideil_gui_take_wheel(void);
+/* c/ideil_gui_mbtn.c: button edges and scroll events from GLFW, drained by ideil_gui_mouse (whose
+ * ideil_gui_push3 appends one event's words); c/ideil_gui_wheelinj.c: the wheel's test injection. */
+int ideil_gui_hook_mouse(void); int ideil_gui_mouse_hooked(void);
+lean_object *ideil_gui_drain_wheel(lean_object *a, uint32_t m, uint32_t x, uint32_t y);
+lean_object *ideil_gui_push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y);
+void ideil_gui_wheel_inject_start(void);
 /* c/ideil_gui_inject.m, main thread: the window's frame changed since the last call;
  * the pointer now (content points from the top-left): 1 inside the content, 0 outside */
 int ideil_gui_frame_changed(void); int ideil_gui_pointer_now(double *x, double *y);

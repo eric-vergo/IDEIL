@@ -3,7 +3,8 @@
  * Mouse hooks on GLFW: raylib keeps one state per button per frame, so a press and its release inside one
  * frame (a trackpad tap, an 8 ms click) leave no edge, and it keeps only a frame's last scroll event. Here
  * the button callback queues every edge in order with its event's point and modifiers and the scroll
- * callback sums the offsets; raylib's callbacks still run. Callbacks run inside glfwPollEvents on the main
+ * callback every scroll event with its own offsets (a full queue adds to its last entry: nothing is
+ * dropped); raylib's callbacks still run. Callbacks run inside glfwPollEvents on the main
  * thread; ideil_gui_mouse (c/ideil_gui_input.c) drains them there. Under IDEIL_GUI_TRACE=1 every callback is
  * stamped and each scroll event logged (c/ideil_gui_trace.c). C: GLFW callbacks are C function pointers. */
 #ifdef __APPLE__
@@ -21,7 +22,10 @@ void ideil_gui_trace_hook(void);
 #define EN 256
 typedef struct { uint32_t hdr; float x, y; } Edge;
 static Edge g_e[EN]; static unsigned g_n = 0;
-static double g_wx = 0, g_wy = 0;
+#define WN 128
+typedef struct { double x, y; } Scroll;
+static Scroll g_w[WN]; static unsigned g_nw = 0;
+static GLFWwindow *g_win = 0;
 static BtnFn g_rl_btn = 0; static ScrollFn g_rl_scroll = 0;
 static int g_hooked = 0;
 /* GLFW mods: bit 0 shift, 1 ctrl, 2 alt, 3 super -> IdeilGui.Mouse's bits 5-7. */
@@ -39,8 +43,10 @@ static void on_btn(GLFWwindow *w, int b, int action, int mods) {  /* queue a pre
   }
   if (g_rl_btn) g_rl_btn(w, b, action, mods);
 }
-static void on_scroll(GLFWwindow *w, double dx, double dy) {  /* sum the offsets, then raylib's */
-  g_wx += dx; g_wy += dy; ideil_gui_trace_wheel(dx, dy);  /* stamped and logged when tracing */
+static void on_scroll(GLFWwindow *w, double dx, double dy) {  /* queue the event, then raylib's */
+  if (g_nw < WN) g_w[g_nw++] = (Scroll){dx, dy};
+  else { g_w[WN - 1].x += dx; g_w[WN - 1].y += dy; }
+  ideil_gui_trace_wheel(dx, dy);  /* stamped and logged when tracing */
   if (g_rl_scroll) g_rl_scroll(w, dx, dy);
 }
 /* After InitWindow (main thread), from ideil_gui_hook_keys. Returns 1 when hooked. */
@@ -50,8 +56,10 @@ int ideil_gui_hook_mouse(void) {
   g_rl_btn = glfwSetMouseButtonCallback(w, on_btn);
   g_rl_scroll = glfwSetScrollCallback(w, on_scroll);
   ideil_gui_trace_hook();  /* the key and char callbacks stamped too (IDEIL_GUI_TRACE=1) */
-  g_hooked = 1; return 1;
+  g_win = w; g_hooked = 1; ideil_gui_wheel_inject_start();  /* IDEIL_GUI_INJECT's wheel lines */
+  return 1;
 }
+GLFWwindow *ideil_gui_glfw_window(void) { return g_win; }  /* the hooked window (0 before the hook) */
 int ideil_gui_mouse_hooked(void) { return g_hooked; }  /* 1 once the hooks are installed */
 /* Append the frame's button edges (3 words each, IdeilGui.Mouse) to `a`, positions scaled by `k`
  * (window points -> canvas pixels); `seen` gets bit b set for each button with an edge. */
@@ -66,9 +74,18 @@ lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen) {
   g_n = 0;
   return a;
 }
-/* The frame's summed wheel offsets (and reset). */
-Vector2 ideil_gui_take_wheel(void) {
-  Vector2 v = {(float)g_wx, (float)g_wy}; g_wx = g_wy = 0;
-  return v;
+/* A size in hundredths of a step, rounded (GLFW's 0.1 x points is inexact), at most 16 bits. */
+static uint32_t hund(double v) { double a = v < 0 ? -v : v; return a > 655.35 ? 65535u : (uint32_t)(a * 100 + 0.5); }
+/* Append each queued scroll event (and reset): 3 words per axis it moved (IdeilGui.Mouse), the vertical
+ * first; the second word of an event that moved both axes has bit 25 (the decoder keeps the larger axis). */
+lean_object *ideil_gui_drain_wheel(lean_object *a, uint32_t m, uint32_t x, uint32_t y) {
+  for (unsigned i = 0; i < g_nw; i++) {
+    double wv = g_w[i].y, wh = g_w[i].x; uint32_t ay = hund(wv) << 8, ax = hund(wh) << 8;
+    uint32_t pair = ay && ax ? 1u << 25 : 0;
+    if (ay) a = ideil_gui_push3(a, (wv > 0 ? 3 : 4) | 3u << 3 | m | ay, x, y);
+    if (ax) a = ideil_gui_push3(a, (wh > 0 ? 6 : 7) | 3u << 3 | m | ax | pair, x, y);
+  }
+  g_nw = 0;
+  return a;
 }
 #endif

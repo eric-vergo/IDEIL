@@ -86,7 +86,8 @@ def DRow.item? : DRow → Option Nat
   | .file _ _ f => some f | .item i => some i | .more n => some n
 
 /-- The window: (first display row, rows that fit). It starts at the cell scroll's item (its file
-row when it is the file's first) and moves on to hold the selection. -/
+row when it is the file's first) and moves on to hold the selection, unless the wheel moved the
+view last (`PanelState.listWheel`). -/
 def window (s : State) (p : PxLayout) (ds : Array DRow) : Nat × Nat :=
   let n := (bodyRect p).h / VsM.rowH
   let (sel, sc) := s.panel.listPos.getD (0, 0)
@@ -94,7 +95,8 @@ def window (s : State) (p : PxLayout) (ds : Array DRow) : Nat × Nat :=
   let st0 := at_ sc
   let st0 := if st0 > 0 && (ds[st0 - 1]? matches some (.file ..)) then st0 - 1 else st0
   let sd := at_ sel
-  (if sd ≥ st0 + n then sd + 1 - n else st0, n)
+  -- after the wheel the view is the wheel's, wherever the selection is
+  (if sd ≥ st0 + n && !s.panel.listWheel then sd + 1 - n else st0, n)
 
 /-- The cell row a list item stands for (`none`: outside the cell body's window). -/
 def cellRow? (s : State) (i : Nat) (l : Layout := layout s) : Option Nat :=

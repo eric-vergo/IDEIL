@@ -429,33 +429,35 @@ presses inside are swallowed); `none` elsewhere. Hooked before `navMouseClose`. 
 def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
-  let wheel (k : MouseKind) : Option Int := match k with
-    | .wheelUp => some (-1) | .wheelDown => some 1 | _ => none
+  -- rows of the editor's line height (a terminal: one row a notch, as before)
+  let wheel (sf : Wheel.Surface) : Option (Int × State) :=
+    if WheelState.isWheel m && (m.kind == .wheelUp || m.kind == .wheelDown) then
+      some (s.wheelRows sf m (s.wheelUnit none Wheel.notchCp)) else none
   match s.completion? with
   | some c =>
     let r := completionRect s l c
     if r.isEmpty || !r.contains m.col m.row then none else
-    match m.kind, wheel m.kind with
+    match m.kind, wheel .completion with
     | .press, _ =>
       if m.button == .left then
         some (s.completionAcceptRow c (c.scroll + (m.row - r.y))) else some (s, #[])
-    | _, some d =>
+    | _, some (d, s) =>
+      -- the list moves, the selected row stays (VS Code's suggest widget)
       let n := c.filtered.size
       let rows := max c.rows 1
       let scroll := min (n - min n rows) (Int.toNat (Int.ofNat c.scroll + d))
-      let sel := min (max c.sel scroll) (scroll + rows - 1)
-      some ({ s with completion? := some { c with scroll, sel } }, #[])
+      some ({ s with completion? := some { c with scroll } }, #[])
     | _, _ => some (s, #[])
   | none =>
   match s.hover? with
   | some h =>
     let r := hoverRect s l h
     if r.isEmpty || !r.contains m.col m.row then none else
-    match m.kind, wheel m.kind with
+    match m.kind, wheel .hover with
     | .press, _ =>
       if m.button == .left && h.hasLink && m.row == r.y + r.h - 1 then some (s.hoverLinkRun h)
       else some (s, #[])
-    | _, some d => some ({ s with hover? := some (h.scrollBy d) }, #[])
+    | _, some (d, s) => some ({ s with hover? := some (h.scrollBy d) }, #[])
     -- the pointer may rest on the box
     | .drag, _ => if m.button == .none then some (s, #[]) else none
     | _, _ => some (s, #[])

@@ -29,7 +29,7 @@ the focused group is on (0 left, 1 right); `Layout.compute` puts the focused gro
 
 The same file is never open in both groups: opening it focuses the group that has it.
 
-Also here: the pixel tab strip's scrolling (`wheelPts`, `tabStripScrollPx`, `syncTabScroll`,
+Also here: the pixel tab strip's scrolling (`tabStripScrollPx`, `syncTabScroll`,
 `revealTabTarget`, `tabDragAutoScroll`) and tab reordering by drag.
 
 ## References
@@ -42,12 +42,6 @@ namespace Ideil.UI
 open Ideil.Core Ideil.Term
 
 namespace State
-
-/-- A wheel event's distance in points: a trackpad's precise delta as delivered (a
-tenth of a step per point), a mouse wheel's steps 40 points each; unknown (scripts): one step. -/
-def wheelPts (m : Mouse) : Nat :=
-  if m.amount == 0 then
-    40 else if m.amount % 100 == 0 then m.amount * 40 / 100 else max 1 (m.amount / 10)
 
 /-- Scroll the pixel tab strip by `d` points (the active tab may leave the view). -/
 def tabStripScrollPx (s : State) (d : Int) : State :=

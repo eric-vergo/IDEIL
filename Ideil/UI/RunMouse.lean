@@ -211,14 +211,10 @@ def tabStripMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   let l := layout s
   if l.tabBar.isEmpty || !l.tabBar.contains m.col m.row then none else
   match m.kind with
-  | .wheelUp
-    | .wheelLeft =>
-    some
-      (if s.pxGeom.isSome then
-        s.tabStripScrollPx (-(wheelPts m : Int)) else s.tabStripScroll (-1), #[])
-  | .wheelDown
-    | .wheelRight =>
-    some (if s.pxGeom.isSome then s.tabStripScrollPx (wheelPts m) else s.tabStripScroll 1, #[])
+  | .wheelUp | .wheelLeft | .wheelDown | .wheelRight =>
+    -- the pixel strip by points (one-point rows), the cell strip a tab a notch
+    let (d, s) := s.wheelRows .tabStrip m (s.wheelUnit (some 1) Wheel.notchCp)
+    some (if s.pxGeom.isSome then s.tabStripScrollPx d else s.tabStripScroll d, #[])
   | .press =>
     if m.button == .middle then
       match s.tabAt l.tabBar.x m.col with
@@ -298,8 +294,8 @@ def outlineMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     let n := s.cur.symbols.size
     let mx := n - min n body
     let cur := Chrome.outlineScroll s body
-    let d : Int := if m.kind == .wheelUp then -3 else 3
-    some ({ s with outlineScroll? := some (stepBy d cur mx) }, #[])
+    let (d, s) := s.wheelRows .outline m (s.wheelUnit (some VsM.rowH))
+    some ({ s with outlineScroll? := some (wheelTo cur d mx) }, #[])
   | _ => none
 
 /-! ### The hooks -/
