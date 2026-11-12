@@ -45,14 +45,26 @@ folder's; setting it would only drop settings the user relies on. Hooks: none of
 ## The glob's form
 | option | steps | for | against |
 |---|---|---|---|
-| two-pointer with one remembered star (the plan's wording) | `O(|p|·|s|)` worst, `O(|p|+|s|)` typical | fast on ordinary patterns | its agreement with the recursive definition rests on the greedy-star argument, a fiddly proof for TR12 |
-| memoised recursion | `O(|p|·|s|)` | the old definition's shape | a table in a state monad; termination and the table's invariant both to prove |
-| **the set of reachable pattern positions, one character at a time** (chosen) | exactly `(|p|+1)` cells per character, `(|p|+1)·(|s|+1)` in all | structural recursion only (`globStart`, `globStep`, a `foldl`), so agreement with the reference is an induction on the name and the step bound is the list lengths | slower than two-pointer on long names with short patterns; names and patterns are short (measured below) |
+| two-pointer with one remembered star (the plan's wording) | O(p·s) worst, O(p + s) typical | fast on ordinary patterns | its agreement with the recursive definition rests on the greedy-star argument, a fiddly proof for TR12 |
+| memoised recursion | O(p·s) | the old definition's shape | a table in a state monad; termination and the table's invariant both to prove |
+| **the set of reachable pattern positions, one character at a time** (chosen) | p + 1 cells per character, (p + 1)·(s + 1) in all | structural recursion only (`globStart`, `globStep`, a `foldl`), so agreement with the reference is an induction on the name and the step bound is the list lengths | slower than two-pointer on long names with short patterns; names and patterns are short (measured below) |
 
-The bound is linear in the name for a fixed pattern and linear in the pattern for a fixed name; it is not
-`O(|p|+|s|)`. The backtracking definition stays as `globNameRef` with explicit fuel
+(p and s are the lengths of the pattern and the name.) The bound is linear in the name for a fixed pattern and
+linear in the pattern for a fixed name; it is not O(p + s). Two refusals in front keep ordinary patterns as fast
+as before: a pattern without `*` is compared place by place (`globFixed`, at most p steps), and a pattern whose
+last character is a literal refuses a name that does not end in it (`globLastOk`: `*.olean` against most names). The backtracking definition stays as `globNameRef` with explicit fuel
 (`globNameRef (p.length + s.length + 1)` is its answer, every call shortening one argument), for the tests and
 TR12's equivalence proof.
+
+Measured (compiled `ideil-gui-test`, this Mac, other agents' builds running):
+
+| input | old (`globNameRef`, same algorithm as `6dc01e8c`) | new |
+|---|---|---|
+| `*a` × k + `*b` against `a` × 2k, k = 10 / 13 | 18.6 ms / 1.21 s (on `6dc01e8c` itself: 7.5 ms / 0.46 s) | refused by the last letter, ~1 µs |
+| the same, k = 20 | did not finish in 240 s on `6dc01e8c` | 1.5 µs; `a` × 19 + `b` (every position followed, no match) 5.0 µs; `a` × 40 + `b` (match) 8.5 µs |
+| 222 patterns of 183 real `.gitignore` files (this repository, the test projects under `/tmp`, their `.lake/packages`) × 13,064 distinct names of those trees: 2,900,208 pairs | 1,563 ms, 27,305 matches | 1,574 ms, the same 27,305; no pair differs |
+| quick open's rules over the tree of this repository (2,842 files, 47 rules) | 17.5 ms | 19.3 ms |
+| the same, PrimeNumberTheoremAnd (`/tmp/pnt7`, 281 files, 54 rules) | 7.0 ms | 6.2 ms |
 
 ## References
 - `docs/research/round7/SECURITY.md` S-4, S-9; `HARDENING.md` (the glob); `docs/PLAN-7.md` TR2, TR6, TR12.
