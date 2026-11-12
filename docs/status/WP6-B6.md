@@ -75,6 +75,6 @@ B6's seven call-site changes re-applied) and `373c4fe` (main `a93dbee`: the `lay
 | `lake build --wfail` (all targets) | no warnings (731 jobs) |
 | `style-check.sh --enforce`, `ideil-doc-check --enforce` | PASS (79 / 83 files, 0 violations) |
 | `scripts/accept.sh` | **ACCEPT PASS (13 checks)**, wall 335 s, GUI lock held 115 s: build, qa (incl. `layer` ok 1.9 s), pty 225 OK, engine 301/0, docs-bundle, gui-smoke, gui-regress, mac-free, bundle-test, menu-check, mac-locked, idle-cpu, crashdump 0 new; logs `.lake/accept/20261111-222107` |
-| check names vs main `a93dbee` | 1076 = 1076, 2958 = 2958, 349 = 349: identical |
+| check names vs main `a93dbee` (detached worktree; sorted, digits normalised) | 1076 = 1076, 2958 = 2958, 349 = 349: identical. The raw gui-test diff shows one line, `R6M2 stub: one math render per formula…`, split at a different point by a script's `expect ok` line printed from another task (stdout interleaving, same name both sides). Main's first engine-test run failed 3 checks for lack of a built `ideil-engine` worker in the fresh worktree; after building it, 349/0 and names identical |
 | `R6B5aHit` | full dumps (33 scenes) byte-identical to main's |
 | `layer-check.sh`, `purity-check.sh`, `brand-check.sh` | PASS |
