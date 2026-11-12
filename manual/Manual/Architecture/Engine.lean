@@ -154,8 +154,9 @@ in a module of its own:
 
 : Declaration status (`Embedded.Status`)
 
-  Per declaration: pending, ok, or with errors, warnings or `sorry`, its axioms, and the kernel's
-  verdict when a kernel check ran. The command chain is walked without blocking; a command counts
+  Per declaration, worst first: pending, an error, a `sorry`, a warning, accomplished (the proof
+  carries Lean's goals-accomplished mark) or ok; its axioms; and the kernel's verdict when a
+  kernel check ran. The command chain is walked without blocking; a command counts
   as finished only when its whole subtree of tasks has, and each finished command is classified
   once per version.
 
