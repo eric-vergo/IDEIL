@@ -95,6 +95,8 @@ tag := "api-Ideil.UI.RunWebJump-defs"
 
 {apiDecl Ideil.UI.State.webMouse}
 
+{apiDecl Ideil.UI.State.webJumpFrom}
+
 {apiDecl Ideil.UI.State.webTabEvent}
 
 {apiDecl Ideil.UI.RunWebJump.handle}

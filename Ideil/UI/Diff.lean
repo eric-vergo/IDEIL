@@ -7,6 +7,7 @@ import Ideil.UI.DeclStatus
 import Ideil.UI.Image
 import Ideil.Core.Text
 import Ideil.Core.Url  -- a web page's fragment
+import Ideil.UI.WebPolicy  -- what a page may make IDEiL do
 
 /-!
 # Tab kinds, diff documents and the Comparator audit: pure data
@@ -78,6 +79,11 @@ structure WebTab where
   declsPage : String := ""
   /-- `Lean` was pressed before `decls` were known: the answer acts. -/
   declsWanted : Bool := false
+  /-- The base of the IDEiL site (manual, blueprint) the tab was opened on (`""`: none); its pages
+  show their path in the site (`WebLocation.shown`). -/
+  site : String := ""
+  /-- The page's presses and the jumps and external opens they allowed (`WebGate`). -/
+  gate : WebGate := {}
 deriving Repr, BEq, Inhabited
 
 namespace WebTab
@@ -92,14 +98,16 @@ def fragOf (url : String) : String :=
   | _ => ""
 
 /-- The declarations the toolbar's `Lean` jumps to (`decls` known for this page): the
-node the URL's fragment names, else every node's, in page order, each once. -/
+node the URL's fragment names, else every node's, in page order, each once. A dependency graph's
+node views (ids `node=<label>`) count only when the fragment names one: without a view open the
+graph page documents none. -/
 def leanTargets (w : WebTab) : Array String :=
   if w.declsPage != pageOf w.url then #[] else
   let frag := fragOf w.url
   match w.decls.find? fun (i, _) => !frag.isEmpty && i == frag with
   | some (_, ns) => ns
   | none =>
-    w.decls.foldl (fun acc (_, ns) =>
+    (w.decls.filter fun (i, _) => !i.startsWith "node=").foldl (fun acc (_, ns) =>
       ns.foldl (fun a n => if a.contains n then a else a.push n) acc) #[]
 
 /-- Whether `Lean` is off: the page is known to document no declaration. -/

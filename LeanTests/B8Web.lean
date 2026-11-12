@@ -167,17 +167,20 @@ private def jumpPart (check : Check) : IO Unit := do
   check "B8 nodeUrl" (RunWebJump.nodeUrl "http://h:1/" "Chapter-One/index.html" "thm-alpha" == "http://h:1/Chapter-One/#thm-alpha" &&
     RunWebJump.nodeUrl "http://h:1" "index.html" "x" == "http://h:1/#x") ""
   let (g1, _) := (gui).openWebTab "http://a/" "A"
-  let (j1, jc) := evs g1 [.app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
+  let (j1, jc) := evs g1 [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
   check "B8 jump lean:decl → findDecl job, message"
     (hasJob jc (fun | .findDecl _ n => n == "B8.alpha" | _ => false) &&
     j1.message.startsWith "Looking for B8.alpha") j1.message
-  let (_, jc2) := evs g1 [.app (.webEvent "jump" 1 "lean:source/B8/Alpha.lean:3:0")]
+  let (_, jc2) := evs g1 [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "jump" 1 "lean:source/B8/Alpha.lean:3:0")]
   check "B8 jump lean:source → findSource job"
     (hasJob jc2 (· == .findSource "/w" "B8/Alpha.lean" 3)) s!"{repr jc2}"
   -- split: the jump focuses the other group first
   let (g2, _) := (gui).openWebTab "http://a/" "A" (side := true)
   let grp := g2.activeGroup
-  let (j3, _) := evs g2 [.app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
+  let (j3, _) := evs g2 [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
   check "B8 jump with a split and the web tab focused: the other group gets the focus"
     (j3.activeGroup != grp && !j3.cur.kind.isWeb) ""
   let (j4, _) := evs g1 [.app (.declFound "B8/Alpha.lean" (some ("/w/B8/Alpha.lean", 2)))]
@@ -298,6 +301,32 @@ private def anchorsPart (check : Check) : IO Unit := do
     s!"{Ideil.Project.BlueprintManifest.nodeOf mtext decl}"
   let n4 ← findNode (bp / "_out/site/html-multi") decl
   check "B8 findNode on a site without anchors: the manifest's node" (n4 == want) s!"{decl} {n4}"
+  -- the dependency graph's node views: `Dependency-Graph/#node=<label>` names a node
+  let gd := Ideil.Project.BlueprintManifest.graphNodeDecls mtext
+  check "BP2 graphNodeDecls: each graph node's view id with its statement's declarations"
+    (gd.find? (·.1 == "node=thm_a") == some ("node=thm_a", #["Test.thm_a"])) s!"{gd}"
+  check "BP2 nodeFragment: the label percent-encoded as encodeURIComponent does"
+    (Ideil.Project.BlueprintManifest.nodeFragment "«thm:main» a_b" ==
+      "node=%C2%ABthm%3Amain%C2%BB%20a_b")
+    (Ideil.Project.BlueprintManifest.nodeFragment "«thm:main» a_b")
+  let tmp ← IO.FS.createTempDir
+  IO.FS.createDirAll (tmp / "-verso-data"); IO.FS.createDirAll (tmp / "Dependency-Graph")
+  IO.FS.writeFile (tmp / "-verso-data/blueprint-manifest.json") mtext
+  IO.FS.writeFile (tmp / "Dependency-Graph/index.html")
+    "<main><script type=\"application/json\" class=\"bp-graph-data\">{}</script></main>"
+  IO.FS.writeFile (tmp / "Other.html") "<div id=\"x\" data-lean-decls=\"A.b\"></div>"
+  let pg ← pageDecls (tmp / "Dependency-Graph/index.html")
+  check "BP2 pageDecls on a graph page: the graph's node views" (pg == gd && !pg.isEmpty) s!"{pg}"
+  let po ← pageDecls (tmp / "Other.html")
+  check "BP2 pageDecls on another page: its own anchors only" (po == #[("x", #["A.b"])]) s!"{po}"
+  IO.FS.removeDirAll tmp
+  let w : WebTab := { id := 1, url := "http://h/Dependency-Graph/#node=thm_a",
+                      decls := pg, declsPage := "http://h/Dependency-Graph/" }
+  check "BP2 Lean on a graph page with a node view open: that node's declarations"
+    (w.leanTargets == #["Test.thm_a"]) s!"{w.leanTargets}"
+  let w0 := { w with url := "http://h/Dependency-Graph/" }
+  check "BP2 Lean on a graph page without a node view: none (Lean dimmed)"
+    (w0.leanTargets.isEmpty && w0.leanOff) s!"{w0.leanTargets}"
   let src ← resolveSource root "B8/Alpha.lean"
   check "B8 resolveSource: under the root" (src == some (root / "B8/Alpha.lean")) s!"{src}"
   let src2 ← resolveSource ("tests/fixtures" : System.FilePath) "B8/Alpha.lean"

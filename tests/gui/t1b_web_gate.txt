@@ -1,0 +1,47 @@
+# A web tab's page acts on IDEiL only after a press in it (SECURITY S-5, S-6; tests/gui/t1b.sh flow `gate`: a work
+# folder, IDEIL_WEB_TEST_URL=file://<it>/web-gate.html from tests/fixtures/web, IDEIL_OPEN_URL a script that logs its
+# argument, IDEIL_GUI_INJECT a file the runner appends one tap to). `web 1 eval` is a page script that WebKit runs
+# as a user gesture (evaluateJavaScript): the native side reports its lean: link as `jump` and its link to another
+# site as `open`, and IDEiL acts on neither (no press). `web 1 click` stands for the user's press: the jump lands,
+# and of five pressed links to another site at most three open the browser. Last, a real press: the runner taps
+# the page (an in-process mouse event, AppKit's own path: the page's view reports the press). The `Open in Web View` row of the prompt is at 70 3 (LeanTests/B3Web.lean `scriptRow`).
+resize 140 40
+wait 1500
+menu View Open URL in Web View…
+wait 400
+mouse press 70 3
+mouse release 70 3
+expect 15000 page 1 title = Web gate ready
+expect kind = web 1
+# a page script, no press: no jump, no browser
+web 1 eval (document.getElementById('script').click(), 'clicked')
+web 1 eval (()=>{for(let i=0;i<8;i++)document.getElementById('flood').click();return 8})()
+wait 2500
+# the native side reported both (WebKit counts evaluateJavaScript as a gesture): the refusal is IDEiL's
+expect log jump = true
+expect log open = true
+expect message !~ G.script
+expect message !~ Opening https://example.invalid
+# the user's click: the jump lands
+web 1 click #decl
+expect 15000 message ~ G.clicked was not found
+# five pressed links to another site, apart: three reach the browser, then a message
+web 1 click #ext
+wait 400
+web 1 click #ext
+wait 400
+web 1 click #ext
+wait 400
+web 1 click #ext
+wait 400
+web 1 click #ext
+expect 5000 message ~ too many links
+# a real press in the page: the runner taps it (an in-process mouse event, AppKit's own path) once the address's
+# place is in the log; the page's view reports the press (`focus`). A hidden instance's window is never key, so
+# WebKit does not follow a link on that press; the page's script clicking the link right after it stands in for
+# that: with IDEiL's record of the press, the jump lands
+probe target web:url
+expect 20000 log focus = true
+web 1 eval (document.getElementById('tapped').click(), 'clicked')
+expect 15000 message ~ G.tapped was not found
+quit

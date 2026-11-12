@@ -1,0 +1,136 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Core.Path
+
+/-!
+# What a web tab's page may make IDEiL do, and how its location is shown
+
+Pure decisions for the web tabs (`Ideil.UI.RunWebTab`, `Ideil.UI.RunWebJump`) and the terminal's
+viewer (`IdeilGui.Main.viewerMain`), kept apart so that properties of them can be stated and
+proved without the rest of the editor.
+
+**The gate** (`WebGate`). A page can ask IDEiL for two things: a jump (a `lean:` / `ideil:` link,
+which opens a file in the editor) and an external open (a link to another site, which opens the
+system browser). Each is acted on only when IDEiL itself recorded a pointer press in that page in
+the last `WebGate.pressWindowMs` (`WebGate.press`: the native view's `focus` event, sent for every
+left press that lands in the page, or a scripted run's `web <id> click` step); the press is used
+up by the action it allows, so one press allows one action. External opens are also limited per
+tab: at most `WebGate.openLimit` in any `WebGate.openWindowMs`. Everything else is refused and
+counted (`WebGate.refused`). The native side still drops the lean: navigations WebKit does not
+mark as the user's (`blocked`), and treats an unknown answer as "not the user's"; this gate is
+the decision, so a WebKit that stopped answering cannot make IDEiL act on a page script.
+
+**The location** (`WebLocation.shown`). IDEiL's own sites (the manual and the blueprint, served
+by `Ideil.Project.Serve` at `http://127.0.0.1:<port>/<token>/`) show the page's path in the site
+(`/`, `/Chapter-One/#intro`); any other page shows its whole address. The tab keeps the real
+address: Open in Browser and the history use it.
+
+## References
+
+* `docs/research/round7/SECURITY.md` S-5, S-6; `docs/decisions/WP7-TR3-web-gate.md`.
+-/
+
+namespace Ideil.UI
+
+/-- What a page asks IDEiL to do. -/
+inductive WebAct where
+  /-- A `lean:` / `ideil:` link: open a declaration or a source position in the editor. -/
+  | jump
+  /-- A link to another site: open it in the system browser. -/
+  | openExternal
+deriving Repr, BEq, DecidableEq, Inhabited
+
+/-- The gate's answer to a page's request. -/
+inductive WebVerdict where
+  /-- Act on it. -/
+  | allow
+  /-- No press of IDEiL's own record in the page recently: refused. -/
+  | noPress
+  /-- An external open over the tab's limit: refused. -/
+  | tooMany
+deriving Repr, BEq, DecidableEq, Inhabited
+
+/-- One web tab's (or the viewer's) record of presses and actions, on the shell clock in ms. -/
+structure WebGate where
+  /-- The last press in the page that no action has used yet. -/
+  pressAt? : Option Nat := none
+  /-- When the external opens of the last `openWindowMs` were allowed, newest first. -/
+  opens : List Nat := []
+  /-- How many requests of the page were refused (shown by the scripted runs' `webgate` probe). -/
+  refused : Nat := 0
+deriving Repr, BEq, DecidableEq, Inhabited
+
+namespace WebGate
+
+/-- How long after a press in the page a jump or an external open still counts as the user's
+(ms): a link acts on the release, so a slow click needs some room. -/
+def pressWindowMs : Nat := 2000
+
+/-- At most this many external opens per tab in any `openWindowMs`. -/
+def openLimit : Nat := 3
+
+/-- The window of `openLimit` (ms). -/
+def openWindowMs : Nat := 10000
+
+/-- A press in the page at `now`. -/
+def press (g : WebGate) (now : Nat) : WebGate := { g with pressAt? := some now }
+
+/-- Whether an unused press lies at most `pressWindowMs` before `now` (and not after it). -/
+def recent (g : WebGate) (now : Nat) : Bool :=
+  match g.pressAt? with
+  | some t => t ≤ now && now ≤ t + pressWindowMs
+  | none => false
+
+/-- The external opens that still count against the limit at `now`. -/
+def recentOpens (g : WebGate) (now : Nat) : List Nat :=
+  g.opens.filter fun t => t ≤ now && now < t + openWindowMs
+
+/-- The answer to `a` at `now`, without changing the record. -/
+def verdict (g : WebGate) (a : WebAct) (now : Nat) : WebVerdict :=
+  if !g.recent now then .noPress else
+  match a with
+  | .jump => .allow
+  | .openExternal => if (g.recentOpens now).length < openLimit then .allow else .tooMany
+
+/-- The answer to `a` at `now` and the record after it: an allowed action uses the press up (an
+external open is remembered for the limit); a refusal is counted, and one over the limit uses
+the press up too. -/
+def admit (g : WebGate) (a : WebAct) (now : Nat) : WebVerdict × WebGate :=
+  match g.verdict a now with
+  | .allow =>
+    (.allow, { g with pressAt? := none,
+                      opens := if a == .openExternal then now :: g.recentOpens now else g.opens })
+  | .tooMany => (.tooMany, { g with pressAt? := none, refused := g.refused + 1 })
+  | .noPress => (.noPress, { g with refused := g.refused + 1 })
+
+/-- A request the native side already refused (a lean: navigation WebKit does not mark as the
+user's): only counted. -/
+def blocked (g : WebGate) : WebGate := { g with refused := g.refused + 1 }
+
+/-- Whether a `jump` event's URL comes from the page (a `lean:` / `ideil:` link) rather than
+from a native button (the detached window's `Lean`, which sends the page's own address). -/
+def pageLink (url : String) : Bool :=
+  let u := url.toLower
+  u.startsWith "lean:" || u.startsWith "ideil:"
+
+end WebGate
+
+namespace WebLocation
+
+open Ideil.Core.Path (withSlash)
+
+/-- The location shown for `url` (toolbar, tab name): on one of IDEiL's own sites (`bases`, each
+a server's base `http://127.0.0.1:<port>/<token>/`) the page's path in the site, starting with
+`/`; any other page its whole address. -/
+def shown (url : String) (bases : List String) : String :=
+  match bases.find? fun b => !b.isEmpty && (url ++ "/").startsWith (withSlash b) with
+  | some b =>
+    let b := withSlash b
+    if url.length < b.length then "/" else "/" ++ (url.drop b.length).toString
+  | none => url
+
+end WebLocation
+
+end Ideil.UI

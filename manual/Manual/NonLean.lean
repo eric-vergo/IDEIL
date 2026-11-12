@@ -240,6 +240,14 @@ file := "GUI-shims-C-raylib"
   `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `on_char`, `on_key`,
   `ideil_gui_trace_hook`, `ideil_gui_end_frame`.
 
+: `c/ideil_gui_webq.c` (code)
+
+  The web tabs' event queue: "kind\\tid\\targ" lines pushed by the web views
+  (`c/ideil_gui_webview*.m`, any thread) and drained in order by Lean each frame
+  (`ideil_gui_webview_poll`). Why not Lean: C: plain memory with a lock; the strings arrive as
+  CoreFoundation strings (an NSString is one), read with CoreFoundation's C API. Licence:
+  Apache-2.0. Defines `bulk`, `utf8`, `ideil_webview_push`, `ideil_gui_webview_poll`.
+
 : `c/ideil_gui_tiles.c` (code)
 
   The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each
@@ -405,10 +413,10 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   Web tabs: one WKWebView per tab id, in a host view (`c/ideil_gui_webview3.m`) placed in the
   editor window's content view above the GL view (show: a frame in window points, top-left origin;
   hide: hidden). Why not Lean: Objective-C (ARC): WebKit and AppKit have no C or Lean API. Licence:
-  Apache-2.0. Defines `ideil_webview_push`, `ideil_webview_id`, `ideil_webview_main`,
-  `ideil_webview_get`, `ideil_webview_load`, `ideil_webview_make`, `unfocus`,
-  `ideil_gui_webview_show`, `ideil_gui_webview_hide`, `ideil_webview_forget`,
-  `ideil_gui_webview_load`, `ideil_gui_webview_go`, `ideil_gui_webview_poll`.
+  Apache-2.0. Defines `ideil_webview_id`, `ideil_webview_main`, `ideil_webview_get`,
+  `ideil_webview_load`, `ideil_webview_make`, `unfocus`, `ideil_gui_webview_show`,
+  `ideil_gui_webview_hide`, `ideil_webview_forget`, `ideil_gui_webview_load`,
+  `ideil_gui_webview_go`.
 
 : `c/ideil_gui_webview2.m` (code)
 
@@ -974,10 +982,11 @@ file := "QA-and-review-tools"
 : `docs/qa/round8/feel-baseline/run.sh` (code)
 
   The feel baseline: hidden background instances with the frame trace on, one scenario per run
-  (typing, wheel, taps through the GLFW path, live shrink with the caret near and far), each run's
-  trace and figures. Why not Lean: Shell, not Lean: it launches the built app as a black box
-  through gui-drive.sh and posts lines into its inject file from outside. Licence: Apache-2.0.
-  Defines `take_lock`, `drive`, `taps_lines`, `shrink_lines`, `resize_script`.
+  (typing, wheel, taps through the GLFW path, live shrink with the caret near and far; a grow, a
+  bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
+  Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
+  into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
+  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `resize_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1244,6 +1253,14 @@ file := "Test-suites-and-harness"
   `golden_cmp.py`. Why not Lean: Python because it is PNG decoding and pixel counting in the
   standard library, with no build needed. Licence: Apache-2.0. Defines `read_png`, `column_count`,
   `main`.
+
+: `tests/gui/nodeview_flow.py` (code)
+
+  Fill in `tests/gui/t1b_web_nodeview.txt` for one built blueprint site (`tests/gui/t1b.sh` flow
+  `nodeview`): picks a node with both columns and a Lean-only node from the site's node views. Why
+  not Lean: Python because it reads the site's JSON and rewrites a text template with the standard
+  library, from the shell runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`,
+  `declaring_files`, `layout`, `main`.
 
 : `tests/gui/t1b.sh` (code)
 

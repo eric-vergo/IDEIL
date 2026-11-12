@@ -17,6 +17,7 @@ import Ideil.Core.Path
   (the path is module-relative: under the root, a package directory beside it or
   `.lake/packages/*`); a bare `lean:Name` is a `decl`; any other URL says it is not a
   Lean link. With two editor groups and the web tab focused, the file opens in the other group.
+  A page's link acts only right after a press in that page (`WebGate.admit`, `webTabEvent`).
 * **The toolbar's `Lean`** (`webLean`; the detached window's strip button too): the
   declarations the page documents, read from the built page (`AppJob.pageDecls`, the
   `data-lean-decls` anchors, asked when a site page loads): the node the URL's fragment names (a
@@ -256,7 +257,7 @@ def openSiteAt (s : State) (base : String) (o : SiteOpen) : State × Array Cmd :
     | some (p, a) => RunWebJump.nodeUrl base p a
     | none => base
   if o.browser then (s.withMessage s!"Opening {url} in the browser", #[.openUrl url]) else
-  if s.isGui then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith base))
+  if s.isGui then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith base)) (site := base)
   else (s.withMessage s!"Opening the blueprint viewer: {url}", #[.io (.viewerOpen url)])
 
 /-- Serve the built site (or build it first) and open it then. -/
@@ -408,6 +409,15 @@ def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .drag | .release => some (s, #[])
   | _ => none
 
+/-- A jump the gate let through, from web tab `id` (see `webTabEvent`): a jump from a detached
+page's window brings the main window to the front; the strip's `Lean` sends the page's own URL
+(the page's declarations). -/
+def webJumpFrom (s : State) (id : Nat) (arg : String) : State × Array Cmd :=
+  let (s', c) := match RunWebJump.parse? arg, s.webTab? id with
+    | none, some w => if arg.toLower.startsWith "ideil:" then s.webJump arg else s.webLean w
+    | _, _ => s.webJump arg
+  if (s.webTab? id).any (·.detached) then (s', c.push (.io (.webTabGo id "main"))) else (s', c)
+
 /-- `AppMsg.webEvent kind id arg` for web tabs (`id > 0`) and the terminal's viewer. -/
 def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State × Array Cmd :=
   if kind.startsWith "viewer" then
@@ -424,12 +434,17 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
     | "viewer-closed" => (s.withMessage "Blueprint viewer closed", next)
     | _ => (s, next)
   else if kind == "jump" then
-    -- a jump from a detached page's window brings the main window to the front;
-    -- the strip's `Lean` sends the page's own URL: the page's declarations
-    let (s', c) := match RunWebJump.parse? arg, s.webTab? id with
-      | none, some w => if arg.toLower.startsWith "ideil:" then s.webJump arg else s.webLean w
-      | _, _ => s.webJump arg
-    if (s.webTab? id).any (·.detached) then (s', c.push (.io (.webTabGo id "main"))) else (s', c)
+    -- a page's link acts only after a press in that page (`WebGate`); a tab that is gone has no
+    -- press, so its links do not act
+    let page := WebGate.pageLink arg
+    let gate? : Option (WebVerdict × WebTab) := if !page then none else
+      match s.webTab? id with
+      | some w => let (v, g) := w.gate.admit .jump s.nowMs; some (v, { w with gate := g })
+      | none => some (.noPress, default)
+    match gate? with
+    | some (.allow, w) => s.setWebTab w |>.webJumpFrom id arg
+    | some (_, w) => (if w.id == 0 then s else s.setWebTab w, #[])
+    | none => s.webJumpFrom id arg
   else
     -- a same-page fragment change (`nav`, no load follows) moves the tab's URL; a load (`done`)
     -- asks for the new page's declarations

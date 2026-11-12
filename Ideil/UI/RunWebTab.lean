@@ -26,7 +26,11 @@ the data and the shell (`IdeilGui.WebSync`) tells the native side what changed e
   page shown, `title` events the tab name.
 * The terminal has no web tab: `openWebTab` there opens the browser (`Cmd.openUrl`).
 * A link to another site (`open` event: the native delegate cancelled it, see
-  `c/ideil_gui_webview5.m`) opens in the system browser (`IDEIL_WEB_EXTERNAL=tab`: in the tab);
+  `c/ideil_gui_webview5.m`) opens in the system browser (`IDEIL_WEB_EXTERNAL=tab`: in the tab),
+  only after a press in the page and at most `WebGate.openLimit` at a time (`WebGate`: the
+  `focus` event of a press in the page, or a scripted run's `press`, records it);
+* The toolbar's address is the page's location (`locationOf`): its path on the IDEiL site the
+  tab was opened on (`WebTab.site`), else the whole URL; the tab keeps the real URL;
   `hist` events keep `canBack` / `canForward` (◀ / ▶ dim without history); the toolbar's buttons
   are named targets `web:back` … (`PxWeb.targets`).
 
@@ -46,10 +50,17 @@ namespace RunWebTab
 /-- The pseudo path of web tab `id`. -/
 def pathOf (id : Nat) : System.FilePath := ⟨s!"web:{id}"⟩
 
-/-- The tab name: the page title, else the URL without its scheme (at most 40 characters). -/
+/-- The location the toolbar shows for tab `w`: its page's path on an IDEiL site (the one it
+was opened on, or the served blueprint `site`), else the whole address (`WebLocation.shown`). -/
+def locationOf (w : WebTab) (site? : Option String := none) : String :=
+  WebLocation.shown w.url (w.site :: site?.toList)
+
+/-- The tab name: the page title, else its location (`locationOf`; an address without its
+scheme), at most 40 characters. -/
 def labelOf (w : WebTab) : String :=
+  let loc := locationOf w
   let t := if w.title.trimAscii.isEmpty then
-      (match w.url.splitOn "://" with | [_, r] => r | _ => w.url) else w.title.trimAscii.toString
+      (match loc.splitOn "://" with | [_, r] => r | _ => loc) else w.title.trimAscii.toString
   if t.length > 40 then (t.take 39).toString ++ "…" else t
 
 /-- A web tab toolbar button. -/
@@ -123,6 +134,9 @@ namespace State
 /-- The live web tab `id`. -/
 def webTab? (s : State) (id : Nat) : Option WebTab := s.webTabs.find? (·.id == id)
 
+/-- The location shown for web tab `w` (`RunWebTab.locationOf`, the served blueprint known). -/
+def webLocation (s : State) (w : WebTab) : String := RunWebTab.locationOf w s.site.url?
+
 /-- The active tab's web tab (live copy). -/
 def curWeb? (s : State) : Option WebTab := s.cur.kind.web?.bind fun w =>
     (s.webTab? w.id).orElse fun _ => some w
@@ -159,15 +173,18 @@ def activateWebTab (s : State) (id : Nat) (url? : Option String) : State × Arra
     | none => (s, c0)
 
 /-- Open `url` in a new web tab titled `title` (the other group when `side`); a live tab that
-satisfies `reuse` is activated (and loads `url` when it shows another page) instead. The terminal
-opens the browser. -/
+satisfies `reuse` is activated (and loads `url` when it shows another page) instead. `site`: the
+base of the IDEiL site `url` is on (its pages show their path, `WebTab.site`). The terminal opens
+the browser. -/
 def openWebTab (s : State) (url title : String) (side : Bool := false)
-    (reuse : WebTab → Bool := fun _ => false) : State × Array Cmd :=
+    (reuse : WebTab → Bool := fun _ => false) (site : String := "") : State × Array Cmd :=
   if !s.isGui then (s.withMessage s!"Opening {url} in the browser", #[.openUrl url]) else
   match s.webTabs.find? reuse with
-  | some w => s.activateWebTab w.id (some url)
+  | some w =>
+    let s := if site.isEmpty then s else s.setWebTab { w with site }
+    s.activateWebTab w.id (some url)
   | none =>
-    let w : WebTab := { id := s.webNext, url, title }
+    let w : WebTab := { id := s.webNext, url, title, site }
     let s :=
       { s with webTabs := s.webTabs.push w, webNext := s.webNext + 1, message := s!"Opening {url}" }
     let d := RunWebTab.docOf w
@@ -256,9 +273,22 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
   | "hist", some w =>
     (s.setWebTab
       { w with canBack := arg.startsWith "1", canForward := (arg.drop 1).startsWith "1" }, #[])
+  -- a link to another site: only after a press in the page, at most `WebGate.openLimit` a while
   | "open", some w =>
-    if s.web.externalInTab then (s.loadWebTab w.id arg, #[])
-    else (s.withMessage s!"Opening {arg} in the browser", #[.openUrl arg])
+    match w.gate.admit .openExternal s.nowMs with
+    | (.allow, g) =>
+      let s := s.setWebTab { w with gate := g }
+      if s.web.externalInTab then (s.loadWebTab w.id arg, #[])
+      else (s.withMessage s!"Opening {arg} in the browser", #[.openUrl arg])
+    | (.tooMany, g) =>
+      ({ s.setWebTab { w with gate := g } with
+          message := "This page opened too many links in a short time; the last one was ignored" },
+        #[])
+    | (.noPress, g) => (s.setWebTab { w with gate := g }, #[])
+  -- a lean: navigation WebKit does not mark as the user's (the native side's refusal)
+  | "blocked", some w => (s.setWebTab { w with gate := w.gate.blocked }, #[])
+  -- a press in the page: the native view's (with the focus) or a scripted run's click step
+  | "press", some w => (s.setWebTab { w with gate := w.gate.press s.nowMs }, #[])
   | "fail", some w =>
     let (u, why) := match arg.splitOn "\t" with
       | u :: r => (if u.isEmpty then w.url else u, "\t".intercalate r)
@@ -267,7 +297,7 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
     ({ s.setWebTab { w with url := u, failed := true } with message :=
                               s!"Cannot load {u}{why} (⟳ tries again)" }, #[])
   | "fail", none => s.say s!"Web view: could not load {arg}"
-  | "focus", _ => s.focusWebTab id
+  | "focus", some w => (s.setWebTab { w with gate := w.gate.press s.nowMs }).focusWebTab id
   | "dock", _ => s.dockWebTab id
   | "closed", some w =>  -- its window closed: the tab is gone
     ({ s with webTabs := s.webTabs.filter (·.id != w.id),
@@ -316,11 +346,12 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       let pre := "⚠ Cannot load  "
       scr := scr.putStr a.y (a.x + ux) pre { bar with fg := (th.diag .error).fg, bold := true } uw
       let pw := min uw (Ideil.Term.listWidth pre.toList)
-      scr := scr.putStr a.y (a.x + ux + pw) w.url { bar with fg := (th.diag .error).fg } (uw - pw)
+      scr := scr.putStr a.y (a.x + ux + pw) (s.webLocation w)
+        { bar with fg := (th.diag .error).fg } (uw - pw)
     else
-      scr := scr.putStr a.y (a.x + ux) w.url { bar with fg := th.dim.fg } uw
+      scr := scr.putStr a.y (a.x + ux) (s.webLocation w) { bar with fg := th.dim.fg } uw
   if a.h > 2 then
-    let msg := if w.detached then "This page is in its own window" else w.url
+    let msg := if w.detached then "This page is in its own window" else s.webLocation w
     scr := scr.putStr (a.y + 2) (a.x + 2) msg { th.dim with bg := th.editor.bg } (a.w - min a.w 4)
   return scr
 

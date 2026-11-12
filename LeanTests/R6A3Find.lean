@@ -247,19 +247,22 @@ private def web (check : Check) : IO Unit := do
     ((cellsOff.get a.y (a.x + 1)).style.fg == sh.st.theme.dim.fg &&
         (cellsOn.get a.y (a.x + 1)).style.fg == gh.theme.accent.fg) ""
   -- external links
-  let (go, co) := evs gh [.app (.webEvent "open" 1 "https://github.com/x/y")]
+  let (go, co) := evs gh [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "open" 1 "https://github.com/x/y")]
   check "A3 web: an open event (a link to another site) → the system browser, the tab stays"
     (co.contains (.openUrl "https://github.com/x/y") && (go.webTab? 1).map (·.url) ==
         some "http://127.0.0.1:8000/index.html" &&
      go.message == "Opening https://github.com/x/y in the browser") s!"{repr co}"
   let gt := { gh with web := { gh.web with externalInTab := true } }
-  let (go2, co2) := evs gt [.app (.webEvent "open" 1 "https://github.com/x/y")]
+  let (go2, co2) := evs gt [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "open" 1 "https://github.com/x/y")]
   check "A3 web: IDEIL_WEB_EXTERNAL=tab → loads in the tab, no browser"
     (!co2.any (· matches .openUrl _) && (go2.webTab? 1).map (·.url) ==
         some "https://github.com/x/y" &&
      (go2.webTab? 1).map (·.loadSeq) == ((gt.webTab? 1).map (·.loadSeq + 1))) s!"{repr co2}"
   check "A3 web: jump events still go to the editor (the scheme check first)"
-    ((evs gh [.app (.webEvent "jump" 1 "lean:decl/X")]).2.all fun c => !(c matches .openUrl _)) ""
+    ((evs gh [.app (.webEvent "focus" 1 "page"),
+        .app (.webEvent "jump" 1 "lean:decl/X")]).2.all fun c => !(c matches .openUrl _)) ""
   check "A3 web: tooltips for the history buttons"
       (PxTargets.tooltipText "web:back" == some "Back" &&
     PxTargets.tooltipText "web:forward" == some "Forward") ""

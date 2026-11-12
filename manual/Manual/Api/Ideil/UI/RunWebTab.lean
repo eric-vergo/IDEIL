@@ -38,6 +38,8 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 
 {apiDecl Ideil.UI.RunWebTab.pathOf}
 
+{apiDecl Ideil.UI.RunWebTab.locationOf}
+
 {apiDecl Ideil.UI.RunWebTab.labelOf}
 
 {apiDecl Ideil.UI.RunWebTab.toolbar}
@@ -55,6 +57,8 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 {apiDecl Ideil.UI.RunWebTab.docOf}
 
 {apiDecl Ideil.UI.State.webTab?}
+
+{apiDecl Ideil.UI.State.webLocation}
 
 {apiDecl Ideil.UI.State.curWeb?}
 
