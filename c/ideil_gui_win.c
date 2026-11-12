@@ -42,12 +42,14 @@ LEAN_EXPORT lean_obj_res ideil_gui_shot(b_lean_obj_arg path, uint8_t canvas, lea
       ExportImage(im, lean_string_cstr(path)); UnloadImage(im); });
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* Draw the PNG `over` into the PNG `base` at the pixel rect x y w h (scaled), saved in
- * place: a web tab's page snapshot over a window shot (CPU images only, any thread). 1 = done. */
-LEAN_EXPORT lean_obj_res ideil_gui_shot_overlay(b_lean_obj_arg base, b_lean_obj_arg over, uint32_t x,
-    uint32_t y, uint32_t w, uint32_t h, lean_obj_arg wo) {
+/* Draw the PNG `over` into the PNG `base` at the pixel rect x y w h (scaled), saved in place: a web tab's
+ * page snapshot over a window shot; with `same`, only over's own rect x y w h (the window shot put back
+ * where a page has a hole: the window shows there). CPU images only, any thread. 1 = done. */
+LEAN_EXPORT lean_obj_res ideil_gui_shot_overlay(b_lean_obj_arg base, b_lean_obj_arg over, uint8_t same,
+    uint32_t x, uint32_t y, uint32_t w, uint32_t h, lean_obj_arg wo) {
   Image b = LoadImage(lean_string_cstr(base)), o = LoadImage(lean_string_cstr(over)); int ok = b.data && o.data;
-  if (ok) { ImageDrawImagePro(&b, o, (Rectangle){0, 0, o.width, o.height}, (Rectangle){x, y, w, h}, (Vector2){0, 0}, 0, WHITE);
+  Rectangle d = {x, y, w, h};
+  if (ok) { ImageDrawImagePro(&b, o, same ? d : (Rectangle){0, 0, o.width, o.height}, d, (Vector2){0, 0}, 0, WHITE);
     ok = ExportImage(b, lean_string_cstr(base)); }
   if (b.data) UnloadImage(b); if (o.data) UnloadImage(o);
   return lean_io_result_mk_ok(lean_box(ok));

@@ -1,0 +1,28 @@
+# A docked page's hole under a toast closes when the toast goes while the page is hidden (tests/gui/t1b.sh
+# `holes`, scripts/gui-smoke.sh): the toast comes over the page (its box is a hole in the page's mask), a tab
+# switch hides the page, Esc clears the toast, the page is shown again. Before the fix the hole stayed: the
+# window under the page showed through as an empty dark box at the bottom right of the page. The shots
+# composite the page with its holes as the screen shows them (IdeilGui.Raylib `endFrame`); t1b.sh checks that
+# the toast's box in web_holes_after.png is the page's colour, not the window's. Fake blueprint project with
+# the B8 fixture site, chrome on, Dark 2026 (the default theme).
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 20000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 title = B8 Fixture Blueprint
+expect kind = web 1
+menu View Dark 2026 Theme
+expect 5000 message ~ Color theme
+wait 300
+probe target toast
+shot web_holes_toast.png
+# the page hidden behind the file's tab; the toast cleared there
+key C-1
+expect 10000 kind = text
+key Esc
+expect 5000 message =
+key C-2
+expect 10000 kind = web 1
+wait 800
+shot web_holes_after.png
+quit
