@@ -103,10 +103,12 @@ bar, View > Toggle Sidebar, File > Save, and IDEiL > Quit through real menu clic
 
 The GUI then behaves as documented in `IdeilGui/Main.lean`: `IDEIL_ENGINE`,
 `IDEIL_KERNEL`, `IDEIL_CHECKER`, `IDEIL_GUI_FONT`, `IDEIL_GUI_SIZE` and the `#eval` guard all
-apply (`open --env NAME=value ...` passes them through). When stderr is not a terminal (a
-Finder launch) it goes to `$TMPDIR/ideil-gui-stderr-<pid>.log`, removed at exit when nothing
-was written (the terminal `ideil` keeps `ideil-stderr-<pid>.log` the same way);
-`IDEIL_GUI_STDERR=1` keeps the inherited stderr. Both mains pick the engine with the same
+apply (`open --env NAME=value ...` passes them through). With `IDEIL_GUI_STDERR=log` stderr goes
+to `$TMPDIR/ideil-gui-stderr-<pid>.log`, removed at exit when nothing was written (round 6 F-6:
+no longer by default for a Finder launch; the terminal `ideil` keeps `ideil-stderr-<pid>.log`
+while raw the same way); unset, the inherited stderr stays. The per-process files
+(`ideil-gui-targets-<pid>.txt`, `ideil-gui-geometry-<pid>.txt`) go at every exit, and at start
+those of a dead process older than a day (`Launch.cleanStale`, exact names only). Both mains pick the engine with the same
 rules (`Ideil/UI/Launch.lean`: the `#eval`/line-count guard message, no engine for a single
 unreadable file).
 

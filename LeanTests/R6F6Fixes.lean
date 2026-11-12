@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.App
 import Ideil.UI.EngineBridge
+import Ideil.UI.Launch
 import Ideil.Project.Workspace
 import Ideil.Rt.Sysroot
 import Ideil.Project.Document
@@ -138,8 +139,21 @@ private def gitTests (check : Check) : IO Unit := do
   check "QA9-612 the toast names the reason"
     (s1.message == "Git commit failed: nothing to commit, working tree clean") s1.message
 
+/-! ## IDEiL's per-process files in `$TMPDIR` -/
+
+private def tmpFileTests (check : Check) : IO Unit := do
+  let pid := Ideil.UI.Launch.processFilePid?
+  check "QA9-613 the exact names of IDEiL's per-process files"
+    (pid "ideil-gui-targets-123.txt" == some 123 && pid "ideil-gui-stderr-9.log" == some 9 &&
+     pid "ideil-gui-geometry-77.txt" == some 77 && pid "ideil-stderr-5.log" == some 5) ""
+  check "QA9-613 any other name is never touched"
+    (pid "ideil-gui-targets-12x.txt" == none && pid "ideil-gui-targets-.txt" == none &&
+     pid "ideil-gui-targets-12.txt.bak" == none && pid "my-ideil-gui-targets-1.txt" == none &&
+     pid "ideil-home.abc" == none && pid "ideil-gui-stderr-1.txt" == none) ""
+
 /-- Every check of this file, in order (called by `ideil-gui-test`). -/
 def run (check : Check) : IO Unit := do
+  tmpFileTests check
   gitTests check
   highlightTests check
   toolchainTests check

@@ -36,7 +36,8 @@ def usage : String :=
      IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), \
      IDEIL_GUI_SHOT (window PNG; IDEIL_GUI_SHOT_CANVAS=1: cells only), \
      IDEIL_GUI_SHOT_MS (default 6000), IDEIL_GUI_QUIT_MS (close after, default never),\n\
-     IDEIL_GUI_STDERR=1 (keep stderr; else $TMPDIR/ideil-gui-stderr-<pid>.log when not a terminal)"
+     IDEIL_GUI_STDERR=log (stderr to $TMPDIR/ideil-gui-stderr-<pid>.log; unset: stderr as \
+     inherited)"
 
 /-- `[--engine e] [<folder>] <path>...`: the engine asked for and the paths, one tab per path; no
 path at all is the Welcome tab (no usage message). `none` for an unknown `--` option. -/
@@ -77,6 +78,7 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--help"] then IO.println usage; return 0
   if let "--viewer" :: url :: _ := args then IO.Process.exit (← viewerMain url).toUInt8
   launchTrace "main"  -- the launch's phases with IDEIL_GUI_TRACE=1
+  Launch.cleanStale  -- per-process files of killed instances, a day old
   let some (engine?, args) := parseArgs args
     | IO.eprintln usage; return 2
   let (root?, paths) ← Launch.splitArgs args  -- the first existing folder is the root
@@ -131,4 +133,5 @@ def main (args : List String) : IO UInt32 := do
       pure 1
   -- after an orderly quit on a signal, the shell's conventional status 128 + signal
   let sig ← Ideil.Rt.Signal.pending
+  Raylib.removeProcessFiles
   IO.Process.exit (if sig != 0 then 128 + sig else code).toUInt8

@@ -299,6 +299,8 @@ structure Driver where
   web : (id : Nat) → (tag js : String) → IO Unit := fun _ _ _ => pure ()
   /-- A failed `expect` exits the process (code 3) instead of throwing (the real app). -/
   exitOnFail : Bool := false
+  /-- Run before the process exits on a failed `expect` (the backend's per-process files). -/
+  atExit : IO Unit := pure ()
   /-- A new `expect` step or a page action begins (page answers asked before are stale). -/
   stepBegins : IO Unit := pure ()
 
@@ -371,7 +373,9 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
               -- logged first: the run ends here, exit 3 (the shell's shutdown is skipped, as for a
               -- crash)
               IO.eprintln msg; (← IO.getStderr).flush
-              if d.exitOnFail then IO.Process.exit 3
+              if d.exitOnFail then
+                d.atExit
+                IO.Process.exit 3
               throw (IO.userError msg)
             break
         | .probe key =>

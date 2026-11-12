@@ -73,4 +73,40 @@ def guiFont (env : String) (isFile : Bool) : String × String :=
   if env.isEmpty || isFile then (env, "") else
     ("", s!"IDEIL_GUI_FONT: no font file at {env}; using Menlo")
 
+/-- The pid in the name of one of IDEiL's own per-process files in `$TMPDIR`
+(`ideil-gui-targets-<pid>.txt`, `ideil-gui-geometry-<pid>.txt`, `ideil-gui-stderr-<pid>.log`,
+`ideil-stderr-<pid>.log`); `none` for any other name, so nothing else is ever touched. -/
+def processFilePid? (name : String) : Option Nat := do
+  let forms := [("ideil-gui-targets-", ".txt"), ("ideil-gui-geometry-", ".txt"),
+    ("ideil-gui-stderr-", ".log"), ("ideil-stderr-", ".log")]
+  let (pre, suf) ← forms.find? fun (p, x) => name.startsWith p && name.endsWith x
+  let mid := ((name.drop pre.length).dropEnd suf.length).toString
+  if mid.isEmpty || !mid.all Char.isDigit then none else mid.toNat?
+
+/-- How old a per-process file must be before `cleanStale` removes it, in seconds (a day). -/
+def staleAgeS : Nat := 86400
+
+/-- At start: remove IDEiL's per-process files in `$TMPDIR` (`processFilePid?`) that are older
+than `staleAgeS` and whose process is gone (a killed app leaves them). Errors are ignored. -/
+def cleanStale : IO Unit := do
+  let dir : System.FilePath := ((← IO.getEnv "TMPDIR").filter (!·.isEmpty)).getD "/tmp"
+  -- the wall clock as the file system sees it: a fresh directory's modification time
+  let nowS ← try
+      let d ← Ideil.Rt.IO.createTempDir
+      let t ← Ideil.Rt.IO.mtime? d
+      Ideil.Rt.IO.removeAll d
+      pure ((t.map (·.1)).getD 0)
+    catch _ => pure 0
+  if nowS == 0 then return
+  let names ← try Ideil.Rt.IO.listDir dir catch _ => return
+  for n in names do
+    let some pid := processFilePid? n | continue
+    let p := dir / n
+    let some (secs, _) ← (try Ideil.Rt.IO.mtime? p catch _ => pure none) | continue
+    if secs + staleAgeS > nowS then continue
+    -- kill(pid, 0) fails when no such process exists (or it is not ours: not IDEiL either)
+    if ← (do discard <| Ideil.Rt.IO.sysKill pid.toUInt64 0; pure true : IO Bool) <|> pure false
+    then continue
+    try Ideil.Rt.IO.remove p catch _ => pure ()
+
 end Ideil.UI.Launch

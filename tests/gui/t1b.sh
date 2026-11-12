@@ -5,7 +5,7 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture ownsrc noper fresh infoview chrome search
-#        outline v5 interrupt badtc guard termkeys (default: all)
+#        outline v5 interrupt badtc guard termkeys tmpfiles (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -16,7 +16,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard termkeys}"
+flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -97,6 +97,19 @@ for f in $flows; do
     termkeys)  # round 6 F-6: F1 and Cmd chords reach the app while the terminal panel has the focus
       w="$(mktemp -d /tmp/ideil-t1b-term.XXXXXX)"
       run f6_term_keys "$w" "IDEIL_ENGINE=off IDEIL_SHELL=/bin/cat IDEIL_SHELL_ARGS= IDEIL_GUI_NO_DIALOGS=1" tests/fixtures/ok.lean && rm -rf "$w" ;;
+    tmpfiles)  # round 6 F-6: per-process files in $TMPDIR: none left by a quit or a failed expect; stale ones go (QA9-613)
+      td="${TMPDIR:-/tmp}"; td="${td%/}"; w="$(mktemp -d /tmp/ideil-t1b-tmp.XXXXXX)"
+      # a day-old file of a process that is gone (pid 4000000 > macOS's pid range), and a look-alike name
+      touch -t 202001010000 "$td/ideil-gui-targets-4000000.txt" "$td/ideil-gui-targets-4000000x.txt"
+      before="$(ls "$td" | grep '^ideil' | sort)"
+      run f6_quit "$w" "IDEIL_ENGINE=off" tests/fixtures/ok.lean
+      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/x" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_ENV="IDEIL_ENGINE=off" \
+        bash scripts/gui-drive.sh tests/gui/f6_expect_fail.txt tests/fixtures/ok.lean >/dev/null 2>&1; ec=$?
+      left="$(comm -13 <(echo "$before") <(ls "$td" | grep '^ideil' | sort) | grep -E '^ideil-gui-(targets|geometry|stderr)-[0-9]+\.(txt|log)$')"
+      if [ -e "$td/ideil-gui-targets-4000000.txt" ] || [ ! -e "$td/ideil-gui-targets-4000000x.txt" ] || [ -n "$left" ] || [ "$ec" != 3 ]; then
+        echo "t1b: FAIL (tmpfiles: stale kept=$([ -e "$td/ideil-gui-targets-4000000.txt" ] && echo yes || echo no), look-alike gone=$([ -e "$td/ideil-gui-targets-4000000x.txt" ] && echo no || echo yes), expect exit $ec, left: $left)"; fail=1
+      else summary="$summary tmpfiles:ok"; rm -rf "$w"; fi
+      rm -f "$td/ideil-gui-targets-4000000x.txt" ;;
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done

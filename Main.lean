@@ -58,6 +58,7 @@ def main (args : List String) : IO UInt32 := do
     return code
   let some (flags, args) := parseArgs {} args
     | IO.eprintln usage; return 2
+  Launch.cleanStale  -- per-process files of killed instances, a day old
   let (root?, paths) ← Launch.splitArgs args  -- the first existing folder is the root
   -- precedence: flag, then environment variable, then default
   let requested ← Launch.requested flags.engine?

@@ -307,6 +307,17 @@ def targetsPath : IO String := do
   let dir := (← IO.getEnv "TMPDIR").getD "/tmp"
   let dir := Ideil.Core.Path.withSlash dir
   return s!"{dir}ideil-gui-targets-{← IO.Process.getPID}.txt"
+/-- The geometry file `$TMPDIR/ideil-gui-geometry-<pid>.txt` of scripted runs (`driver`). -/
+def geometryPath : IO String := do
+  let dir := Ideil.Core.Path.withSlash ((← IO.getEnv "TMPDIR").getD "/tmp")
+  return s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt"
+
+/-- This process's files in `$TMPDIR` (the targets and the geometry file) removed: at the
+backend's shutdown, before a failed `expect` exits, and before `main` exits. -/
+def removeProcessFiles : IO Unit := do
+  for p in [← targetsPath, ← geometryPath] do
+    try IO.FS.removeFile p catch _ => pure ()
+
 /-- The theme's palette (`IdeilGui.Palette.ofTheme`; `Palette.legacy` until the loop sets it). -/
 initialize paletteRef : IO.Ref (Array UInt32) ← IO.mkRef Palette.legacy
 /-- The clear colour (the theme's editor background) and the text cursor's colour, both
@@ -542,7 +553,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
         if band > 0 then (h.toNat - min h.toNat band) / max ch 1 + 1 else h.toNat / max ch 1)
   shutdown := do
     rlClose
-    try IO.FS.removeFile (← targetsPath) catch _ => pure ()
+    removeProcessFiles
   pollInput := return Keys.decodeEvents (← rlPoll)
   pollMouse := do
     let (cw, ch) ← cellSize.get
@@ -705,8 +716,6 @@ drawn in (or the canvas with `IDEIL_GUI_SHOT_CANVAS=1`; a relative path is taken
 `web` steps. A failed `expect` exits the process. -/
 def driver : IO Script.Driver := do
   let canvas := (← IO.getEnv "IDEIL_GUI_SHOT_CANVAS") == some "1"
-  let dir := (← IO.getEnv "TMPDIR").getD "/tmp"
-  let dir := Ideil.Core.Path.withSlash dir
   let shotDir := (← IO.getEnv "IDEIL_GUI_SHOT_DIR").getD ""
   let place (p : String) : String :=
     if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString
@@ -715,7 +724,7 @@ def driver : IO Script.Driver := do
     unless canvas do shotPending.set (some p)  -- the web pages are drawn in after `endFrame`
   return { shot := fun p => shot (place p), shotBeforeEnd := !canvas, resize := resizeCells,
            resizePt := fun w h => rlSetWindow w.toUInt32 h.toUInt32,
-           geometry := some (s!"{dir}ideil-gui-geometry-{← IO.Process.getPID}.txt", geometryLine),
+           geometry := some (← geometryPath, geometryLine), atExit := removeProcessFiles,
            probe := Probe.probe fun i tag js => rlWvQuery i.toUInt32 tag js,
            web := fun i tag js => rlWvQuery i.toUInt32 tag js, exitOnFail := true,
            stepBegins := Probe.bump }

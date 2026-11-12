@@ -292,8 +292,8 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
   * App: a file of input lines that the app replays as its own events (used by the real-input
     tests).
 * * `IDEIL_GUI_STDERR`
-  * App: keep the inherited standard error; by default a Finder launch writes it to
-    `$TMPDIR/ideil-gui-stderr-<pid>.log`, removed when empty.
+  * App: `log` writes the standard error to `$TMPDIR/ideil-gui-stderr-<pid>.log` (removed when
+    empty); unset, the app keeps the standard error it inherited (none for a Finder launch).
 * * `IDEIL_GUI_TRACE`
   * App: `1` logs a line per drawn frame.
 * * `IDEIL_GUI_LIVE_LOG`

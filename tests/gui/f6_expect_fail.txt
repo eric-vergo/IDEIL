@@ -1,0 +1,6 @@
+# Round 6 F-6 (QA9-613): an expect that fails (the app exits 3); tests/gui/t1b.sh (flow tmpfiles) checks that
+# the exit removed the run's per-process files.
+resize 140 40
+wait 500
+expect 300 file = no-such-file
+quit
