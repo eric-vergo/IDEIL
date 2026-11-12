@@ -1,0 +1,2 @@
+# R7-S1: no steps after the resize: the app runs unscripted (psmon.sh samples it; the timeout ends it)
+resize 1440 900 pt

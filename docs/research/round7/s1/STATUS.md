@@ -17,6 +17,10 @@ Worktree `../IDEIL-wt-r7s1`, branch `wt-r7s1`, from main `5e60bf79`.
 
 ## Stage 2: campaign (in progress)
 
-- Reference timings (`ref.sh`): running.
+- Reference timings (`ref.txt`): done. Engine 1.3-3.4x `lean` on large files; cause Elab.async off (measured).
+- Search correctness vs `search_truth.py` (`search.txt`): done, correct; `\chapter` -> `χapter` (abbreviations in the box).
+- Idle CPU (qa2_cpu.sh, script ended): 0.25-0.45 %. Scripted runs draw every frame while steps remain (harness).
+- open_za, open_ch2, nav_za, jump (project jump + Back = full re-elaboration), bare_za: done (`runs/`).
+- Pending: type_za (running), build_bp, many, soak, restart, TUI, rok5 comparison.
 
 ## Stage 3: write-up (pending)

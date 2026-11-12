@@ -1,0 +1,379 @@
+# R7-S1: ZetaAppendix.lean (5,805 lines): typing while the engine elaborates, edits near the bottom and the top
+# with their re-elaboration, then scrolling. IDEIL_GUI_TRACE frame lines time each frame (Lean side).
+resize 1440 900 pt
+expect 30000 tab = ZetaAppendix.lean
+expect 120000 screen ~ supervised ⟳
+# phase 1: 30 keystrokes into a new comment line after the last line, while the first elaboration runs
+menu Go Go to Line…
+type 5805:20
+key Enter
+key End
+key Enter
+type --
+wait 300
+probe screen
+type k
+wait 120
+type e
+wait 120
+type y
+wait 120
+type s
+wait 120
+type t
+wait 120
+type r
+wait 120
+type o
+wait 120
+type k
+wait 120
+type e
+wait 120
+type s
+wait 120
+key Space
+wait 120
+type i
+wait 120
+type n
+wait 120
+key Space
+wait 120
+type a
+wait 120
+key Space
+wait 120
+type b
+wait 120
+type i
+wait 120
+type g
+wait 120
+key Space
+wait 120
+type f
+wait 120
+type i
+wait 120
+type l
+wait 120
+type e
+wait 120
+probe line
+# mark: typing done
+expect 1800000 screen ~ supervised ✓
+probe diags
+# phase 2: edit in a proof near the bottom (line 5728): a space at the end, wait for busy and idle
+menu Go Go to Line…
+type 5728:13
+key Enter
+key End
+key Space
+wait 1
+expect 20000 screen ~ supervised ⟳
+expect 1800000 screen ~ supervised ✓
+probe diags
+# phase 3: the same near the top (line 79)
+menu Go Go to Line…
+type 79:26
+key Enter
+key End
+key Space
+wait 1
+expect 20000 screen ~ supervised ⟳
+expect 1800000 screen ~ supervised ✓
+probe diags
+# phase 4: scrolling: 60 wheel steps down, 40 PgDn, 40 PgUp
+menu Go Go to Line…
+type 1:1
+key Enter
+wait 500
+probe cursor
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+mouse wheel 90 20 left 3
+wait 30
+probe cursor
+# mark: wheel done
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+key PgDn
+wait 30
+probe cursor
+# mark: pgdn done
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+key PgUp
+wait 30
+probe cursor
+shot type_end.png
+quit

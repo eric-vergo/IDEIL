@@ -1,0 +1,39 @@
+# R7-S1: (1) the "imports not built: run build (F7)" hint followed on CH2_part1.lean; (2) the Blueprint menu on a
+# project whose blueprint is LaTeX (leanblueprint: blueprint/src/*.tex), not Verso.
+resize 1440 900 pt
+expect 30000 tab = CH2_part1.lean
+expect 300000 screen ~ supervised ✓
+probe message
+menu Lean Build Project
+wait 2000
+probe message
+expect 900000 screen !~ Building
+wait 3000
+probe message
+probe panel
+shot bp_build_project.png
+expect 120000 screen ~ supervised ✓
+probe diags
+probe message
+menu Blueprint Build
+wait 2000
+probe message
+probe freshness
+wait 30000
+probe message
+probe freshness
+probe panel
+shot bp_build.png
+menu Blueprint Open
+wait 20000
+probe message
+probe webtabs
+probe site
+shot bp_open.png
+menu Blueprint Sorry Tracker
+wait 15000
+probe message
+probe kind
+probe tab
+shot bp_sorry.png
+quit

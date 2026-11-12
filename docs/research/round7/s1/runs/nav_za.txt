@@ -1,0 +1,65 @@
+# nav_za: gui.log (ms since launch), frame lines dropped
+      6 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+     31 gui-launch 19422726 main
+     38 gui-launch 19422733 engine
+     38 gui-launch 19422733 run
+     44 gui-launch 19422739 state
+    205 gui-launch 19422900 window
+    206 gui-launch 19422901 menu
+    212 gui-launch 19422907 open
+    401 gui-launch 19423096 first frame
+    401 expect ok: tab = ZetaAppendix.lean
+  62115 expect ok: screen ~ supervised ✓
+  62115 probe diags	25
+  62115 probe math	ready 5 pending 0 failed 0 drawn 6
+  62330 expect ok: goals ~ No goals
+  62546 expect ok: goals ~ ContinuousOn
+  62753 expect ok: goals ~ No goals
+  62977 expect ok: goals ~ hsigma
+  63192 expect ok: goals ~ No goals
+  63441 expect ok: goals !~ No goals
+  63442 probe goals	s : ℂ / hs1 : s ≠ 1 / hsigma : 0 = s.re / a : ℝ / ha : 0 < a / ha' : a.IsHalfInteger / haτ : a > |s.im| / (2 * π) / ϑ : ℝ := s.im / (2 * π * a) / C : ℝ := if ϑ ≠ 0 then ⏎   s.re / 2 * ⏎       ((1 / ⏎             Complex.sin ⏎                 (↑π * ↑ϑ) ^ ⏎               2).re - ⏎ 
+  63652 expect ok: hovertext ~ Riemann zeta
+  63868 expect ok: hovertext ~ Zeta0EqZeta
+  66114 expect ok: message ~ reference
+  66114 probe message	1 reference in this file (Enter jumps); other files: counting…
+  66132 expect ok: overlay ~ pick
+  66132 probe overlay	pick files @
+  66150 expect ok: overlay ~ pick
+  66788 expect ok: search !~ riemannZeta 0
+  66788 probe search	riemannZeta 1341 case=smart word=false regex=false
+  66788 expect ok: search !~ running
+  66788 probe search	riemannZeta 1341 case=smart word=false regex=false
+  66817 expect ok: search ~ regex=true
+  66834 expect ok: overlay ~ pick
+  66851 expect ok: search ~ Zz
+  67416 expect ok: search !~ running
+  67416 probe search	(theorem|lemma)\s+\w*[Zz]eta 265 case=smart word=false regex=true
+  70430 probe message	Git refreshed
+  70430 probe chrome	ZetaAppendix.lean — pnt7-run | Explorer | FKS2Cor24Row9.… | FKS2Cor24Trust… | FKS2TrustedNum… | Goldbach.lean | HadamardLogDer… | Kadiri.lean | KadiriEq11Base.le… | KadiriEq11Reduct… | KadiriEq12Found… | KadiriEq12Helper… | KadiriEq13.lean | KadiriEq14.lean | KadiriEq15.lean | K
+  70583 expect ok: tab = ZetaBounds.lean
+  70583 probe cursor	1399:7
+  70583 expect ok: screen ~ supervised ✓
+  70600 expect ok: tab = ZetaAppendix.lean
+  70672 expect ok: screen ~ supervised ⟳
+  70995 expect ok: screen ~ supervised ✓
+  71227 expect ok: tab = RiemannZeta.lean
+  71227 probe cursor	121:5
+  71228 expect ok: screen ~ supervised ✓
+  71245 expect ok: tab = ZetaAppendix.lean
+  71245 expect ok: screen ~ supervised ✓
+# ps.txt every 5th sample: ms, app RSS MB, app %CPU, children name:pid:RSS MB:%CPU
+6 65 0.0 
+5205 270 19.8 ideil-engine:18326:1917:99.9 
+10399 271 20.0 ideil-engine:18326:2205:100.1 
+15596 271 20.4 ideil-engine:18326:2335:99.4 
+20804 272 19.4 ideil-engine:18326:2425:100.5 
+26003 273 20.6 ideil-engine:18326:2565:100.2 
+31200 247 19.8 ideil-engine:18326:2696:102.7 
+36394 248 18.7 ideil-engine:18326:2870:99.2 
+41585 249 20.3 ideil-engine:18326:3058:101.6 
+46792 251 21.7 ideil-engine:18326:3276:100.7 
+51996 252 23.4 ideil-engine:18326:3407:101.3 
+57208 254 24.6 ideil-engine:18326:3639:101.4 
+62413 257 26.1 ideil-engine:18326:3837:29.5 
+67611 265 32.6 ideil-engine:18326:3893:0.0 

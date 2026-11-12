@@ -1,0 +1,31 @@
+# bare_za: gui.log (ms since launch), frame lines dropped
+      4 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+     29 gui-launch 19537749 main
+     36 gui-launch 19537756 engine
+     36 gui-launch 19537756 run
+     42 gui-launch 19537761 state
+    184 gui-launch 19537904 window
+    186 gui-launch 19537905 menu
+    192 gui-launch 19537912 open
+    385 gui-launch 19538105 first frame
+# ps.txt every 5th sample: ms, app RSS MB, app %CPU, children name:pid:RSS MB:%CPU
+6 65 0.0 
+5192 270 0.3 ideil-engine:20284:2019:100.0 
+10395 271 0.6 ideil-engine:20284:2237:98.9 
+15587 272 0.5 ideil-engine:20284:2349:99.5 
+20779 272 0.6 ideil-engine:20284:2473:99.3 
+25978 273 2.0 ideil-engine:20284:2626:101.0 
+31179 246 1.2 ideil-engine:20284:2748:99.9 
+36362 246 0.5 ideil-engine:20284:2953:100.5 
+41542 248 1.7 ideil-engine:20284:3166:100.2 
+46729 249 1.9 ideil-engine:20284:3374:99.7 
+51935 251 1.0 ideil-engine:20284:3549:99.5 
+57137 251 1.9 ideil-engine:20284:3799:99.6 
+62402 255 0.6 ideil-engine:20284:3835:0.0 
+67705 255 0.8 ideil-engine:20284:3835:0.0 
+73003 255 0.4 ideil-engine:20284:3835:0.0 
+78281 255 0.2 ideil-engine:20284:3835:0.0 
+83552 255 0.7 ideil-engine:20284:3835:0.0 
+88839 255 0.4 ideil-engine:20284:3835:0.0 
+94104 255 0.5 ideil-engine:20284:3835:0.0 
+99356 255 0.3 ideil-engine:20284:3835:0.0 

@@ -1,0 +1,16 @@
+# smoke: gui.log (ms since launch), frame lines dropped
+   2885 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+   2949 gui-launch 17479584 main
+   2950 gui-launch 17479585 engine
+   2950 gui-launch 17479585 run
+   2950 gui-launch 17479586 state
+   3122 gui-launch 17479758 window
+   3123 gui-launch 17479759 menu
+   3124 gui-launch 17479760 open
+   3252 gui-launch 17479887 first frame
+   3252 expect ok: tab ~ .lean
+   6259 probe chrome	ZetaConj.lean — pnt7-run | Explorer | errata | examples | home_page | PrimeNumberTheor… | Backlund | IEANTN | Mathlib | Tactic | Unused | Auxiliary.lean | BorelCaratheodory… | BrunTitchmarsh.lean | Consequences.lean | Defs.lean | EulerMaclaurin.lean | EulerMascheroniB… | Fourier
+   6260 probe screen	 ◀ ▶  ≡                                                                               ZetaConj.lean — pnt7-run                                                                                 ▯ ▭ ▯  ⏎    ▸ errata                  ZetaConj.lean    ×                                
+# ps.txt every 5th sample: ms, app RSS MB, app %CPU, children name:pid:RSS MB:%CPU
+7 0 0.2 
+5210 244 23.7 .ela:25656:66:3.0 

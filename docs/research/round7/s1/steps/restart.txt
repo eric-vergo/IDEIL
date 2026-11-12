@@ -1,0 +1,34 @@
+# R7-S1: Lean > Restart Engine in the middle of the elaboration of ZetaAppendix.lean, then (from outside, by
+# hand: kill -9 of the app's ideil-engine child) a SIGKILL of the worker in the middle of the next one: recovery, messages, time to idle.
+resize 1440 900 pt
+expect 30000 tab = ZetaAppendix.lean
+expect 120000 screen ~ supervised ⟳ L
+wait 20000
+probe chrome
+# mark: restart
+menu Lean Restart Engine
+wait 200
+probe message
+expect 60000 screen ~ supervised ⟳
+expect 1800000 screen ~ supervised ✓
+probe diags
+probe message
+# mark: edit to start a re-elaboration from the top, the worker is killed from outside after 20 s
+menu Go Go to Line…
+type 79:26
+key Enter
+key End
+key Space
+expect 20000 screen ~ supervised ⟳
+wait 20000
+# mark: kill now
+wait 3000
+probe message
+probe chrome
+shot restart_killed.png
+expect 120000 screen ~ supervised ⟳
+expect 1800000 screen ~ supervised ✓
+probe diags
+probe message
+shot restart_end.png
+quit

@@ -1,0 +1,35 @@
+# R7-S1: Go to Definition into another project file and into Mathlib, a short read there, then Back:
+# the cost of leaving and re-entering ZetaAppendix.lean (one worker per editor group).
+resize 1440 900 pt
+expect 30000 tab = ZetaAppendix.lean
+expect 1800000 screen ~ supervised ✓
+menu Go Go to Line…
+type 1789:12
+key Enter
+menu Go Go to Definition
+expect 60000 tab = ZetaBounds.lean
+expect 60000 screen ~ supervised ⟳
+expect 600000 screen ~ supervised ✓
+probe cursor
+wait 3000
+menu Go Back
+expect 20000 tab = ZetaAppendix.lean
+expect 60000 screen ~ supervised ⟳
+expect 1800000 screen ~ supervised ✓
+probe diags
+menu Go Go to Line…
+type 1787:9
+key Enter
+menu Go Go to Definition
+expect 60000 tab = RiemannZeta.lean
+probe readonly
+probe chrome
+expect 60000 screen ~ supervised ⟳
+expect 600000 screen ~ supervised ✓
+probe diags
+wait 3000
+menu Go Back
+expect 20000 tab = ZetaAppendix.lean
+expect 60000 screen ~ supervised ⟳
+expect 1800000 screen ~ supervised ✓
+quit
