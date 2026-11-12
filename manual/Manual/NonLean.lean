@@ -1162,6 +1162,14 @@ tag := "non-lean-test-suites-and-harness"
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `files_under`, `SettingsDirTest`.
 
+: `tests/pty/test_f6_offline.py` (code)
+
+  Terminal tests that a loose file elaborates under every engine while `lean` and `elan` on PATH
+  never answer, and that a missing toolchain is named within seconds. Why not Lean: Python because
+  the tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
+  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
+  Licence: Apache-2.0. Defines `LooseOfflineTest`.
+
 : `tests/pty/test_s5.py` (code)
 
   Terminal tests of resident blueprint builds, on a fake toolchain. Why not Lean: Python because
