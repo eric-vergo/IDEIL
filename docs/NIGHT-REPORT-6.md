@@ -247,7 +247,7 @@ bash scripts/bundle-app.sh --test --dmg          # dist/IDEiL.app and dist/IDEiL
 **`/Applications/IDEiL.app` is the final build** (R step 3, 11:06–11:08): built and installed by
 `bash scripts/bundle-app.sh --dmg --install` from the clean, committed worktree at `4fbab85c`, after acceptance pass 6
 on that same commit ended `ACCEPT PASS (14 checks)`. No IDEiL app from `/Applications` was running. The round-5
-`IDEIL.app` was replaced; `/Applications` holds exactly one IDEiL app. Its `--version`:
+The round-5 app bundle (named in capitals) was replaced; `/Applications` holds exactly one IDEiL app. Its `--version`:
 `IDEiL 0.0.1 (commit 4fbab85c6f14, source 30532769904a, Lean 4.35.0, 2026-11-12)`; `codesign --verify --deep
 --strict`: OK. Launched once with the isolation settings and a scratch `HOME`: menu bar present, Help ▸ Documentation
 opened the manual, quit normally. The home guard around the install and the launch: **no change to your
