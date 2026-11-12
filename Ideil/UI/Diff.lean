@@ -6,11 +6,13 @@ import Ideil.Edit.Diff
 import Ideil.UI.DeclStatus
 import Ideil.UI.Image
 import Ideil.Core.Text
-import Ideil.Core.Url  -- round 6 F-2: a web page's fragment
+import Ideil.Core.Url  -- a web page's fragment
 
 /-!
-# Diff documents and the Comparator audit: pure data (WP3-U7)
+# Tab kinds, diff documents and the Comparator audit: pure data
 
+* `DocKind` is what a tab shows: text, a diff, the theme editor, the Welcome page, an image, a
+  Markdown preview or a web page (`WebTab`, with the native views' last state `WebSync`).
 * `DiffData` is what a side-by-side diff tab shows (`DocKind.diff` on `EditorDoc.kind`); its
   buffer holds the right-hand line of each row (`DiffData.bufferLines`), so scrolling, the
   cursor, `Ln N` and the movement keys work as in a text tab.
@@ -18,9 +20,12 @@ import Ideil.Core.Url  -- round 6 F-2: a web page's fragment
   Challenge declaration must be in the Solution under the same name with the same type, no
   Solution declaration may use `sorry`, and none may use an axiom beyond `propext`,
   `Classical.choice` and `Quot.sound`. The report is a verdict row plus one row per
-  declaration (`PanelTab.audit`).
+  declaration (`PanelTab.audit`). `ComparatorRun` and `AuditCacheEntry` hold an audit in
+  progress and the answers it collected.
 
-See docs/decisions/WP3-U7-diff-audit.md.
+## References
+
+* `docs/decisions/WP3-U7-diff-audit.md`: diff tabs and the audit.
 -/
 
 namespace Ideil.UI
@@ -29,106 +34,117 @@ open Ideil.Core Ideil.Edit
 
 /-- A side-by-side diff: the left and right texts (lines) and their alignment. -/
 structure DiffData where
+  /-- The left side's title. -/
   leftTitle : String
+  /-- The right side's title. -/
   rightTitle : String
+  /-- The left text's lines. -/
   left : Array String
+  /-- The right text's lines. -/
   right : Array String
+  /-- The aligned rows (each names a left and / or a right line). -/
   rows : Array DiffRow
   /-- The middle was too large for the LCS and is aligned line by line. -/
   truncated : Bool := false
 deriving BEq, Inhabited
 
-/-- Round 5 B8: a web tab (`DocKind.web`; `Ideil/UI/RunWebTab.lean`). `id` names its native view
-(`State.webTabs` holds the live copy: the doc's is refreshed on every change); `url` is the page
-shown (followed on `done`), `title` the page's, `detached` while it lives in its own window. A load
-the reducer asks for bumps `loadSeq` with the new `url` (the shell then calls `webViewLoad`). -/
+/-- A web tab (`DocKind.web`; `Ideil/UI/RunWebTab.lean`). `State.webTabs` holds the live copy:
+the doc's is refreshed on every change. -/
 structure WebTab where
+  /-- The id of its native view. -/
   id : Nat
+  /-- The page shown (followed on the view's `done` event). -/
   url : String
+  /-- The page's title. -/
   title : String := ""
+  /-- The page lives in its own window. -/
   detached : Bool := false
+  /-- Bumped, with the new `url`, by every load the reducer asks for (the shell then calls
+  `webViewLoad`). -/
   loadSeq : Nat := 0
-  /-- F-12 (QA8-107): the last load of `url` failed (the view shows an error page; ⟳ loads `url`
+  /-- The last load of `url` failed (the view shows an error page; ⟳ loads `url`
   again instead of reloading that page). -/
   failed : Bool := false
-  -- A3 begin
-  /-- Round 6 A3: the page has back / forward history (the native view's `hist` event); the
-  toolbar dims ◀ / ▶ without it. -/
+  /-- The page has back history (the native view's `hist` event); the toolbar dims ◀ without
+  it. -/
   canBack : Bool := false
+  /-- The page has forward history; the toolbar dims ▶ without it. -/
   canForward : Bool := false
-  -- A3 end
-  -- F2 begin
-  /-- Round 6 F-2: the Lean declarations of page `declsPage` (a URL without its fragment; empty:
-  not known yet): each blueprint node's `id` with its `data-lean-decls` names, in page order. The
-  toolbar's `Lean` jumps to them; it is dimmed on a page without any. -/
+  /-- The Lean declarations of page `declsPage`: each blueprint node's `id` with its
+  `data-lean-decls` names, in page order. The toolbar's `Lean` jumps to them; it is dimmed on a
+  page without any. -/
   decls : Array (String × Array String) := #[]
+  /-- The page `decls` describes (a URL without its fragment; empty: not known yet). -/
   declsPage : String := ""
   /-- `Lean` was pressed before `decls` were known: the answer acts. -/
   declsWanted : Bool := false
-  -- F2 end
 deriving Repr, BEq, Inhabited
 
--- F2 begin
 namespace WebTab
 
-/-- Round 6 F-2: a URL without its fragment. -/
+/-- A URL without its fragment. -/
 def pageOf (url : String) : String := (url.splitOn "#").headD url
 
-/-- Round 6 F-2: a URL's fragment, percent-decoded (`""`: none). -/
+/-- A URL's fragment, percent-decoded (`""`: none). -/
 def fragOf (url : String) : String :=
   match url.splitOn "#" with
   | _ :: f :: _ => (Ideil.Core.Url.percentDecode f).getD f
   | _ => ""
 
-/-- Round 6 F-2: the declarations the toolbar's `Lean` jumps to (`decls` known for this page): the
+/-- The declarations the toolbar's `Lean` jumps to (`decls` known for this page): the
 node the URL's fragment names, else every node's, in page order, each once. -/
 def leanTargets (w : WebTab) : Array String :=
   if w.declsPage != pageOf w.url then #[] else
   let frag := fragOf w.url
   match w.decls.find? fun (i, _) => !frag.isEmpty && i == frag with
   | some (_, ns) => ns
-  | none => w.decls.foldl (fun acc (_, ns) => ns.foldl (fun a n => if a.contains n then a else a.push n) acc) #[]
+  | none =>
+    w.decls.foldl (fun acc (_, ns) =>
+      ns.foldl (fun a n => if a.contains n then a else a.push n) acc) #[]
 
-/-- Round 6 F-2: `Lean` is off: the page is known to document no declaration. -/
+/-- Whether `Lean` is off: the page is known to document no declaration. -/
 def leanOff (w : WebTab) : Bool := w.declsPage == pageOf w.url && w.leanTargets.isEmpty
 
 end WebTab
--- F2 end
 
-/-- Round 5 B8: what the GUI shell last told the native web views (`IdeilGui.WebSync`). -/
+/-- What the GUI shell last told the native web views (`IdeilGui.WebSync`). -/
 structure WebSync where
   /-- Live tabs: (id, detached, loadSeq). -/
   live : Array (Nat × Bool × Nat) := #[]
   /-- Shown this frame: id and rect in window points. -/
   shown : Array (Nat × Nat × Nat × Nat × Nat) := #[]
-  /-- Round 5 V4: the holes each shown view has (overlay boxes in window points, flattened). -/
+  /-- The holes each shown view has (overlay boxes in window points, flattened). -/
   holes : Array (Nat × Array Nat) := #[]
-  /-- Round 5 V4: a modal overlay (menu, quick pick, dialog) was open. -/
+  /-- A modal overlay (menu, quick pick, dialog) was open. -/
   modal : Bool := false
   /-- The window size (points) `shown` was laid out for: after a change every view is shown
-  again (AppKit resizes the docked views with the window meanwhile, QA9-111). -/
+  again (AppKit resizes the docked views with the window meanwhile). -/
   win : Nat × Nat := (0, 0)
 deriving Repr, BEq, Inhabited
 
-/-- What a tab shows: text (every file), a diff (read-only), or the theme editor (WP3-U10b). -/
+/-- What a tab shows. -/
 inductive DocKind where
+  /-- A text file (every file that is not one of the kinds below). -/
   | text
+  /-- A side-by-side diff (read-only). -/
   | diff (d : DiffData)
+  /-- The Color Theme editor. -/
   | themeEditor
-  /-- WP4-W1: the Welcome tab (`Ideil/UI/Welcome.lean`). -/
+  /-- The Welcome tab (`Ideil/UI/Welcome.lean`). -/
   | welcome
-  /-- Round 4 C3: an image (read-only; `Ideil.UI.RunImage`). -/
+  /-- An image (read-only; `Ideil.UI.RunImage`). -/
   | image (info : ImageInfo)
-  /-- Round 4 C2: the Markdown preview of `src` (read-only; `Ideil.UI.RunMarkdown`). -/
+  /-- The Markdown preview of `src` (read-only; `Ideil.UI.RunMarkdown`). -/
   | markdown (src : System.FilePath)
-  /-- Round 5 B8: a web page (read-only; `Ideil.UI.RunWebTab`, the native view in the GUI). -/
+  /-- A web page (read-only; `Ideil.UI.RunWebTab`, the native view in the GUI). -/
   | web (w : WebTab)
 deriving BEq, Inhabited
 
 namespace DiffData
 
 /-- Diff `left` against `right`. -/
-def make (leftTitle rightTitle : String) (left right : Array String) (cap : Nat := 4_000_000) : DiffData :=
+def make (leftTitle rightTitle : String) (left right : Array String) (cap : Nat := 4_000_000) :
+    DiffData :=
   let r := Diff.diffWith left right cap
   { leftTitle, rightTitle, left, right, rows := r.rows, truncated := r.truncated }
 
@@ -140,14 +156,14 @@ def bufferLines (d : DiffData) : Array String :=
 /-- Rows that differ. -/
 def changedRows (d : DiffData) : Nat := (d.rows.filter (·.kind != .equal)).size
 
-/-- F-3 (QA6-308): the first row of every run of differing rows (a "change"). -/
+/-- The first row of every run of differing rows (a "change"). -/
 def changeStarts (d : DiffData) : Array Nat := Id.run do
   let mut out := #[]
   for i in [0:d.rows.size] do
     if d.rows[i]!.kind != .equal && (i == 0 || d.rows[i - 1]!.kind == .equal) then out := out.push i
   return out
 
-/-- F-3 (QA6-308): the change F8 (`fwd`) / Shift-F8 goes to from row `cur`, wrapping:
+/-- The change F8 (`fwd`) / Shift-F8 goes to from row `cur`, wrapping:
 `(index, row)`; `none` without changes. -/
 def changeFrom? (d : DiffData) (cur : Nat) (fwd : Bool) : Option (Nat × Nat) :=
   let cs := d.changeStarts
@@ -158,35 +174,43 @@ def changeFrom? (d : DiffData) (cur : Nat) (fwd : Bool) : Option (Nat × Nat) :=
 
 end DiffData
 
+/-- Whether the tab is a diff. -/
 def DocKind.isDiff : DocKind → Bool
   | .diff _ => true
   | _ => false
 
-/-- Round 4 C3: the image tab's header info. -/
+/-- The image tab's header info. -/
 def DocKind.image? : DocKind → Option ImageInfo
   | .image i => some i
   | _ => none
 
+/-- Whether the tab is an image. -/
 def DocKind.isImage (k : DocKind) : Bool := k.image?.isSome
 
-/-- Round 5 B8: the web tab's data. -/
+/-- The web tab's data. -/
 def DocKind.web? : DocKind → Option WebTab
   | .web w => some w
   | _ => none
 
+/-- Whether the tab is a web page. -/
 def DocKind.isWeb (k : DocKind) : Bool := k.web?.isSome
 
+/-- The diff tab's data. -/
 def DocKind.diff? : DocKind → Option DiffData
   | .diff d => some d
   | _ => none
 
-/-! ## Comparator audit -/
+/-! ### Comparator audit -/
 
 /-- A row of the Audit tab; Enter jumps to `pos` in `path` (the Solution). -/
 structure AuditRow where
+  /-- The row's text. -/
   text : String
+  /-- The row passes (`✓`). -/
   ok : Bool
+  /-- The file Enter jumps to (`""`: none). -/
   path : System.FilePath := ""
+  /-- Where Enter jumps to in `path` (`none`: no jump). -/
   pos : Option Pos := none
 deriving Repr, BEq, Inhabited
 
@@ -209,8 +233,11 @@ def extraAxioms (d : UIAuditDecl) : Array String :=
 def mainOf (chal : Array UIAuditDecl) : Option UIAuditDecl :=
   (chal.filter (·.kind == "theorem")).back?.orElse fun _ => chal.back?
 
+/-- An audit's result. -/
 structure Report where
+  /-- The Solution matches the Challenge. -/
   ok : Bool
+  /-- The verdict line (`✓ Solution matches: …` / `✗ Solution differs: …`). -/
   verdict : String
   /-- The verdict row first, then one row per declaration. -/
   rows : Array AuditRow
@@ -264,7 +291,7 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
   for d in sol do
     if used.contains d.name then continue
     let ax := extraAxioms d
-    -- F (QA6-516): an axiom the Solution declares is not a helper, and is reported once, where
+    -- an axiom the Solution declares is not a helper, and is reported once, where
     -- it is used (below: only an unused one gets its own entry)
     if d.kind == "axiom" then
       newAxioms := newAxioms.push d.name
@@ -275,9 +302,11 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
       rows := rows.push (row d (some d) false "helper uses sorry")
     else if !ax.isEmpty then
       extra := extra.push s!"{", ".intercalate ax.toList} (in {d.name})"
-      rows := rows.push (row d (some d) false s!"helper, extra axioms: {", ".intercalate ax.toList}")
+      rows := rows.push
+        (row d (some d) false s!"helper, extra axioms: {", ".intercalate ax.toList}")
     else rows := rows.push (row d (some d) true "helper")
-  let usedAx := (chal ++ sol).foldl (fun acc d => if d.kind == "axiom" then acc else acc ++ d.axioms) #[]
+  let usedAx :=
+    (chal ++ sol).foldl (fun acc d => if d.kind == "axiom" then acc else acc ++ d.axioms) #[]
   for a in newAxioms do
     unless usedAx.contains a do extra := extra.push s!"{a} (declared, unused)"
   let main? := mainOf chal
@@ -290,8 +319,10 @@ def compare (chal sol : Array UIAuditDecl) (solPath : System.FilePath := "") : R
       let mainName := (main?.map (·.name)).getD "-"
       s!"✓ Solution matches: {chal.size} declarations, 0 sorry, axioms of {mainName}: {axs}"
     else
-      let parts := (if missing.isEmpty then #[] else #[s!"missing: {", ".intercalate missing.toList}"]) ++
-        (if mismatched.isEmpty then #[] else #[s!"type mismatch: {", ".intercalate mismatched.toList}"]) ++
+      let parts :=
+        (if missing.isEmpty then #[] else #[s!"missing: {", ".intercalate missing.toList}"]) ++
+        (if mismatched.isEmpty then #[] else
+          #[s!"type mismatch: {", ".intercalate mismatched.toList}"]) ++
         (if sorries.isEmpty then #[] else
           #[s!"{sorries.size} sorry ({", ".intercalate sorries.toList})"]) ++
         (if extra.isEmpty then #[] else #[s!"extra axioms: {"; ".intercalate extra.toList}"])
@@ -310,9 +341,11 @@ end Ideil.UI
 
 namespace Ideil.UI
 
-/-- WP3-U7: a Comparator audit collecting the two files' declarations (`State.comparator?`). -/
+/-- A Comparator audit collecting the two files' declarations (`State.comparator?`). -/
 structure ComparatorRun where
+  /-- The Challenge file. -/
   challenge : System.FilePath
+  /-- The Solution file. -/
   solution : System.FilePath
   /-- The tab that was active when the audit started (absolute path). -/
   returnTo : System.FilePath
@@ -322,31 +355,34 @@ structure ComparatorRun where
   openAsked : Bool := false
   /-- No engine can list declarations: open the diff only, with this message. -/
   diffOnly? : Option String := none
-  /-- F-3 (QA6-301): the file the audit is waiting for and `nowMs` when the wait began (tab
+  /-- The file the audit is waiting for and `nowMs` when the wait began (tab
   switch or first ask); waiting for an idle engine and an answer is capped at `waitCapMs`. -/
   waitFrom? : Option (System.FilePath × Nat) := none
-  /-- F-3: the pair files this audit opened (`Cmd.openFile`), each asked for once. -/
+  /-- The pair files this audit opened (`Cmd.openFile`), each asked for once. -/
   openedFor : Array System.FilePath := #[]
 deriving Repr, BEq, Inhabited
 
-/-- WP3-U7: an audit answer kept per file and text version (`hash` of the buffer lines). -/
+/-- An audit answer kept per file and text version (`hash` of the buffer lines). -/
 structure AuditCacheEntry where
+  /-- The file. -/
   path : System.FilePath
+  /-- The `hash` of the buffer lines the answer is for. -/
   version : UInt64
+  /-- The file's declarations. -/
   decls : Array UIAuditDecl
-  /-- F-3 (QA6-301): the engine answered with the file fully elaborated (`false`: nothing came
+  /-- The engine answered with the file fully elaborated (`false`: nothing came
   within the wait cap; such an entry only finishes the audit that made it). -/
   ready : Bool := true
-  /-- F-3 (QA6-301): error diagnostics of the file when the answer came. -/
+  /-- The file's error diagnostics when the answer came. -/
   errors : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace Comparator
 
-/-- F-3 (QA6-301): how long the audit waits per file for an idle engine and an answer. -/
+/-- How long the audit waits per file for an idle engine and an answer. -/
 def waitCapMs : Nat := 60000
 
-/-- F-3 (QA6-301): why the two answers cannot give a verdict (`none`: compare them). A ✓
+/-- Why the two answers cannot give a verdict (`none`: compare them). A ✓
 needs a non-empty Challenge and a Solution that elaborated without errors. -/
 def incomplete? (chal sol : AuditCacheEntry) : Option String :=
   if !chal.ready then some "engine answered nothing for Challenge.lean (still elaborating?)"
@@ -355,7 +391,7 @@ def incomplete? (chal sol : AuditCacheEntry) : Option String :=
   else if sol.errors > 0 then some s!"Solution.lean has errors: {sol.errors}"
   else none
 
-/-- F-3: the verdict of an audit that could not compare. -/
+/-- The verdict of an audit that could not compare. -/
 def incompleteVerdict (why : String) : String := s!"✗ Audit incomplete: {why}"
 
 end Comparator
