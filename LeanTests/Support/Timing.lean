@@ -1,7 +1,16 @@
-/-! Round 6 F-2: the CPU time of the test process, for timing checks that must not fail because
-other processes load the machine (a wall-clock bound measured the load: `50k first frame < 150 ms`
-failed at 169 ms under a parallel build and passed at 122 ms alone). Read from `ps -o cputime=`
-(user plus system time, centiseconds on macOS and procps); `none` when `ps` cannot be run. -/
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
+/-!
+# CPU time for timing checks
+
+The CPU time of the test process, for timing checks that must not fail because other processes
+load the machine (a wall-clock bound measured the load: `50k first frame < 150 ms` failed at
+169 ms under a parallel build and passed at 122 ms alone). Read from `ps -o cputime=` (user plus
+system time, centiseconds on macOS and procps); `none` when `ps` cannot be run.
+-/
 
 namespace LeanTests.Support
 
@@ -20,7 +29,8 @@ def parseCpuTime (t : String) : Option Nat := do
 /-- This process's CPU time so far (ms), `none` when unknown. -/
 def cpuMs : IO (Option Nat) := do
   try
-    let out ← IO.Process.output { cmd := "ps", args := #["-o", "cputime=", "-p", toString (← IO.Process.getPID)] }
+    let out ← IO.Process.output
+      { cmd := "ps", args := #["-o", "cputime=", "-p", toString (← IO.Process.getPID)] }
     return if out.exitCode == 0 then parseCpuTime out.stdout else none
   catch _ => return none
 
