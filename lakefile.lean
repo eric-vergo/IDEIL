@@ -523,3 +523,6 @@ test_libs
   | WebGateTests WebGate  -- what a web page may make IDEiL do; the toolbar's location
   -- TR3 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
+  -- FE4 begin
+  | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
+  -- FE4 end
