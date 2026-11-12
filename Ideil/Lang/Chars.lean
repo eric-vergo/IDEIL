@@ -1,7 +1,12 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
 # Character-array helpers for the line scanners
 
-Round 6 B2: the helpers the Lean lexer (`Lex.lean`) and the other scanners (`ScanUtil.lean`, which
+The helpers the Lean lexer (`Lex.lean`) and the other scanners (`ScanUtil.lean`, which
 re-exports them) both need. This module imports nothing, so `Lex` can use it although `ScanUtil`
 imports `Lex`. Every scanner takes its line as an `Array Char`; columns are codepoints.
 

@@ -1,3 +1,8 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
 # Input decoding
 
@@ -15,13 +20,40 @@ through `InputEvent.toKey?`.
 
 namespace Ideil.Term
 
+/-- A decoded key, without its modifiers (see `Mods`). -/
 inductive Key where
+  /-- A printable character. -/
   | char (c : Char)
-  | enter | tab | backspace | delete
-  | up | down | left | right
-  | home | endKey | pageUp | pageDown
-  | ctrlHome | ctrlEnd
-  /-- Insert (`CSI 2~`; WP3-T1). -/
+  /-- Enter. -/
+  | enter
+  /-- Tab. -/
+  | tab
+  /-- Backspace. -/
+  | backspace
+  /-- Delete (forward delete). -/
+  | delete
+  /-- Cursor up. -/
+  | up
+  /-- Cursor down. -/
+  | down
+  /-- Cursor left. -/
+  | left
+  /-- Cursor right. -/
+  | right
+  /-- Home. -/
+  | home
+  /-- End. -/
+  | endKey
+  /-- Page up. -/
+  | pageUp
+  /-- Page down. -/
+  | pageDown
+  /-- Ctrl+Home (also what a Home with the Ctrl modifier folds into, see
+  `InputEvent.toKey?`). -/
+  | ctrlHome
+  /-- Ctrl+End (also what an End with the Ctrl modifier folds into). -/
+  | ctrlEnd
+  /-- Insert (`CSI 2~`). -/
   | insert
   /-- Function key `F<n>`. -/
   | fn (n : Nat)
@@ -29,48 +61,83 @@ inductive Key where
   their own keys; also `' '` (Ctrl-Space, 0x00), `']'` (0x1d), `'/'` (0x1f), `'\\'` (0x1c) and
   `'^'` (0x1e). -/
   | ctrl (c : Char)
+  /-- Escape. -/
   | esc
+  /-- A bracketed paste: the pasted text. -/
   | paste (text : String)
+  /-- A sequence that decodes to no key. -/
   | unknown
 deriving Repr, BEq, Inhabited
 
+/-- The modifier keys held with a key or a mouse event. -/
 structure Mods where
+  /-- Shift was held. -/
   shift : Bool := false
+  /-- Alt (Option) was held. -/
   alt   : Bool := false
+  /-- Ctrl was held. -/
   ctrl  : Bool := false
-  /-- GUI only: the Cmd key was held; `ctrl` is set for both so the key map is unchanged
-  (WP3-T1; the terminal panel passes Cmd chords through). -/
+  /-- GUI only: the Cmd key was held; `ctrl` is set for both so the key map is unchanged (the
+  terminal panel passes Cmd chords through). -/
   cmd   : Bool := false
 deriving Repr, BEq, Inhabited
 
-inductive MouseButton | left | middle | right | none deriving Repr, BEq, Inhabited
-
-inductive MouseKind
-  | press | release | drag | wheelUp | wheelDown
-  /-- Round 4 M1: the horizontal wheel (GUI: GLFW's x-offset; terminal: SGR buttons 66 / 67). -/
-  | wheelLeft | wheelRight
+/-- The mouse button of a press, release or drag. -/
+inductive MouseButton
+  /-- The left button. -/
+  | left
+  /-- The middle button. -/
+  | middle
+  /-- The right button. -/
+  | right
+  /-- No button: wheel events. -/
+  | none
 deriving Repr, BEq, Inhabited
 
+/-- What a mouse event is. -/
+inductive MouseKind
+  /-- A button went down. -/
+  | press
+  /-- A button went up. -/
+  | release
+  /-- The pointer moved with a button held. -/
+  | drag
+  /-- One wheel step up. -/
+  | wheelUp
+  /-- One wheel step down. -/
+  | wheelDown
+  /-- The horizontal wheel, left (GUI: GLFW's x-offset; terminal: SGR button 66). -/
+  | wheelLeft
+  /-- The horizontal wheel, right (terminal: SGR button 67). -/
+  | wheelRight
+deriving Repr, BEq, Inhabited
+
+/-- A mouse event on the cell grid (plus, in the GUI, the pointer in window points). -/
 structure Mouse where
+  /-- What happened. -/
   kind : MouseKind
+  /-- The button involved; `MouseButton.none` for the wheel. -/
   button : MouseButton := .none
-  /-- 0-based screen cell. -/
+  /-- 0-based screen column. -/
   col : Nat
+  /-- 0-based screen row. -/
   row : Nat
+  /-- The modifier keys held. -/
   mods : Mods := {}
-  /-- 1 = single, 2 = double, 3 = triple; filled in by the shell from timestamps, not the decoder. -/
+  /-- 1 = single, 2 = double, 3 = triple; filled in by the shell from timestamps, not the
+  decoder. -/
   clicks : Nat := 1
-  /-- Round 5 V1 (GUI): the pointer in window points, for the pixel chrome's hit tests; `none`
-  from the terminal and from scripted cell events (those keep the cell rules). -/
+  /-- (GUI) The pointer in window points, for the pixel chrome's hit tests; `none` from the
+  terminal and from scripted cell events (those keep the cell rules). -/
   pt : Option (Nat × Nat) := none
-  /-- Round 5 V3 (GUI scripts): a named chrome target (`Ideil.UI.PxTargets`); the GUI shell sends
-  the event at that target's centre (`pt`, and the cell it stands for). Empty: none. -/
+  /-- (GUI scripts) A named chrome target (`Ideil.UI.PxTargets`); the GUI shell sends the event at
+  that target's centre (`pt`, and the cell it stands for). Empty: none. -/
   target : String := ""
-  /-- Round 5 V5 (GUI): a wheel event's size in hundredths of a wheel step as the OS delivered it
-  (a trackpad's precise deltas, momentum included); 0: unknown (one step). -/
+  /-- (GUI) A wheel event's size in hundredths of a wheel step as the OS delivered it (a
+  trackpad's precise deltas, momentum included); 0: unknown (one step). -/
   amount : Nat := 0
-  /-- Round 5 F-3 (QA8-305, GUI): where the pointer is inside its cell, in hundredths of the cell's
-  width (0 from the terminal and scripted cells): a text press rounds to the nearest glyph boundary. -/
+  /-- (GUI) Where the pointer is inside its cell, in hundredths of the cell's width (0 from the
+  terminal and scripted cells): a text press rounds to the nearest glyph boundary. -/
   frac : Nat := 0
 deriving Repr, BEq, Inhabited
 
@@ -104,14 +171,19 @@ def utf8Lossy (bs : List UInt8) : String :=
 
 /-- Outcome of decoding one key (legacy API). -/
 inductive Step where
+  /-- A key was decoded; `rest` is what follows it. -/
   | key (k : Key) (rest : List UInt8)
+  /-- The input ends inside a sequence; more bytes are needed. -/
   | incomplete
 
 /-- Outcome of decoding one event from the front of the input. `skip` consumed
 bytes that mean nothing (e.g. a malformed mouse report). -/
 inductive StepEv where
+  /-- An event was decoded; `rest` is what follows it. -/
   | ev (e : InputEvent) (rest : List UInt8)
+  /-- Bytes that mean nothing were consumed; `rest` is what follows. -/
   | skip (rest : List UInt8)
+  /-- The input ends inside a sequence; more bytes are needed. -/
   | incomplete
 
 private def isParam (b : UInt8) : Bool := b ≥ 0x20 && b ≤ 0x3f
@@ -145,7 +217,9 @@ def sgrMouse (params : String) (final : Char) : Option Mouse :=
       | 0 => .left | 1 => .middle | 2 => .right | _ => .none
     let kind : MouseKind :=
       if b &&& 64 != 0 then
-        (match b &&& 3 with | 0 => .wheelUp | 1 => .wheelDown | 2 => .wheelLeft | _ => .wheelRight)  -- M1: 66 / 67
+        -- buttons 64 / 65 are the vertical wheel, 66 / 67 the horizontal one
+        (match b &&& 3 with
+          | 0 => .wheelUp | 1 => .wheelDown | 2 => .wheelLeft | _ => .wheelRight)
       else if final == 'm' then .release
       else if b &&& 32 != 0 then .drag
       else .press
@@ -181,7 +255,7 @@ private def csiEvent (params : String) (final : Char) : Option InputEvent :=
     | 17 => k (.fn 6) | 18 => k (.fn 7) | 19 => k (.fn 8) | 20 => k (.fn 9) | 21 => k (.fn 10)
     | 23 => k (.fn 11) | 24 => k (.fn 12)
     -- VT220 F13..F20 numbering, which Terminal.app's default profile sends for Shift-F5..F12
-    -- (measured: 25 26 28 29 31 32 33 34; its Shift-F1..F4 send nothing) (QA6-519)
+    -- (measured: 25 26 28 29 31 32 33 34; its Shift-F1..F4 send nothing)
     | 25 => ks (.fn 5) | 26 => ks (.fn 6) | 28 => ks (.fn 7) | 29 => ks (.fn 8)
     | 31 => ks (.fn 9) | 32 => ks (.fn 10) | 33 => ks (.fn 11) | 34 => ks (.fn 12)
     | _ => some (.key .unknown)
@@ -221,7 +295,7 @@ def decodeOneEv (force : Bool) : List UInt8 → StepEv
     | 0x4f :: b :: after => .ev (.key (ss3Key b)) after
     | [0x4f] => if force then .ev (.key .esc) rest else .incomplete
     -- Alt+printable arrives as ESC + char (the pty harness pauses after a bare Esc)
-    -- Alt-Backspace and Alt-Enter (WP2-P1)
+    -- Alt-Backspace and Alt-Enter
     | 0x7f :: after => .ev (.key .backspace { alt := true }) after
     | 0x0d :: after => .ev (.key .enter { alt := true }) after
     | b :: after =>
@@ -230,10 +304,10 @@ def decodeOneEv (force : Bool) : List UInt8 → StepEv
   | b :: rest =>
     if b == 0x0d || b == 0x0a then .ev (.key .enter) rest
     else if b == 0x09 then .ev (.key .tab) rest
-    -- 0x08 is what many terminals send for Backspace / Ctrl-Backspace (QA2-08); Ctrl-H is
-    -- not a key of its own in the terminal (docs/decisions/WP2-P1-ctrl-h.md)
+    -- 0x08 is what many terminals send for Backspace / Ctrl-Backspace; Ctrl-H is not a key of its
+    -- own in the terminal
     else if b == 0x7f || b == 0x08 then .ev (.key .backspace) rest
-    -- Ctrl-Space, Ctrl-], Ctrl-/ (also Ctrl-- and Ctrl-_) (WP2-P1 key map)
+    -- Ctrl-Space, Ctrl-], Ctrl-/ (also Ctrl-- and Ctrl-_)
     else if b == 0x00 then .ev (.key (.ctrl ' ')) rest
     else if b == 0x1d then .ev (.key (.ctrl ']')) rest
     else if b == 0x1f then .ev (.key (.ctrl '/')) rest
@@ -278,10 +352,12 @@ def decodeAll (force : Bool) (bs : List UInt8) : Array Key × List UInt8 :=
 
 /-- Decoder state held by the main loop. -/
 structure Decoder where
+  /-- The undecoded tail: an incomplete trailing sequence, kept until more bytes arrive or a read
+  times out. -/
   pending : List UInt8 := []
-  /-- F-A (QA6-A10): inside a bracketed paste whose end marker has not arrived, the bytes after
-  `ESC [ 2 0 0 ~` so far, kept as a `ByteArray` and only the new chunk scanned for the end:
-  re-decoding the whole `List` pending on every chunk made a 2 MB paste quadratic (30 s). -/
+  /-- Inside a bracketed paste whose end marker has not arrived, the bytes after `ESC [ 2 0 0 ~`
+  so far, kept as a `ByteArray` and only the new chunk scanned for the end: re-decoding the whole
+  `List` pending on every chunk would make a 2 MB paste quadratic. -/
   paste? : Option ByteArray := none
 deriving Inhabited
 
@@ -303,7 +379,7 @@ partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Ar
   match d.paste? with
   | some buf =>
     if chunk.isEmpty then
-      -- as before: a timeout flushes the paste received so far
+      -- a timeout flushes the paste received so far
       ({}, #[.key (.paste (utf8Lossy buf.toList))])
     else
       let start := buf.size - min buf.size (pasteEndMark.size - 1)
