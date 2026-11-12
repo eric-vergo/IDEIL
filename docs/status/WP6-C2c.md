@@ -117,7 +117,7 @@ A string gap (or a hole moved to a `let`) fixes each without changing the value:
 
 `bash scripts/accept.sh` on `11cfff7` (main `d18c977` merged): **ACCEPT PASS (13 checks)**, wall 1,110 s
 (machine under load from other worktrees), GUI lock held 115 s, 0 new crash dumps. An earlier run on
-`ddaee95` (main `913101e` merged) also ended ACCEPT PASS (679 s).
+`017e9fe` (main `913101e` merged) also ended ACCEPT PASS (679 s).
 
 | Check | Result | Seconds | Summary |
 |---|---|---:|---|
