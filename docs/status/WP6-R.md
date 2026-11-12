@@ -127,3 +127,78 @@ Crash dumps: the 7 between the passes ("13 before" → "20 before", `~/Library/A
 08:39–08:41, 16–98 KB each, 1.8 MB in all) are from R's fork suites, which ran in this VS Code terminal without
 `scripts/crashpad_off.py` (subverso's refused 4.8.0 demo binary, verso's test runner). Listed for the overseer; not
 deleted. Memory during the runs: `memory_pressure` 96–97 % free, 0 pages in the compressor.
+
+## Step 1g: the real-project journey, part A (bundled `dist/IDEiL.app` of `7c1e432a`, 09:38–09:47)
+
+Scripted background instances of the bundle's executable (`docs/qa/round7/tools/qa2_run.sh`, QA's isolation settings,
+stamped logs, `QA2=/tmp/r6`), on APFS clones `/tmp/r6/rok` (scratch branch `r6-scratch`), `/tmp/r6/noper`,
+`/tmp/r6/rokbad`, `/tmp/r6/oldtc`; QA-2's journey scripts plus R's `tools/r_*.txt`. Captures `docs/qa/round7/r/`
+(downscaled). Every run quit by its own `quit` step (exit 0) unless noted.
+
+| # | check | result | capture |
+|---|---|---|---|
+| A1 | Rokicki journey 1 (`qa2_rok_journey.txt`, Defs.lean): clean elaboration, Go to Symbol (90:9), goals at 93:5, hover, go to definition into Lean's `Tactics.lean` 913:1 and back, into Mathlib's `Core.lean` (read-only) and back with Control-minus, references (3 rows), completion, an error (2 diagnostics) → Problems → next / previous → 6 undos → clean, sorry tracker, quick open `Chi4`, split / join, Light 2026, theme editor, Dark 2026 | 9 expects ok, 0 failed | `rok_r2_goals`, `rok_r4_def_mathlib`, `rok_r5_refs`, `rok_r6_completion`, `rok_r7_error`, `rok_r9_split` |
+| A2 | **reference highlight** (QA9-605, the rows QA-2 named: `rokickiDigit_le_one` at 79:12) | all three rows highlight the whole name, indented rows included | `rok_refs_highlight_crop` |
+| A3 | Rokicki journey 2 (`qa2_rok_journey2.txt`): Find in Files `oddPrime` 1,352 / whole word 500 / regex 1,352; Replace in Files `oddPrime_(\w+)` → `oddPrime__$1`: 478 in 16 files, confirm dialog; Save All; Git commit of an unchanged file now says why (`Git commit failed: no changes added to commit (use "git add" …)`, QA9-612); terminal `echo` → output; Markdown preview to the side; image tab; typed TeX rendered (`math ready 4 … drawn 3`); Help ▸ Documentation | 9 expects ok, 0 failed | `rok_j1_replaced`, `rok_j3_commit_failed_reason`, `rok_j4_terminal`, `rok_j7_math`, `rok_j9_docs` |
+| A4 | **search highlight** (QA9-606: rows with `χ₄` before the match) | no gap before the highlight | `rok_search_highlight_crop` |
+| A5 | **infoview goal width** (QA9-607, `tools/r_goalwidth.txt`, 93:5) | at the default pane width the goal is laid out for the pane (one engine line break per ~30 columns, nothing wrapped again by the pane); after Infoview: Wider ×6 it is printed again, wider: `this : Nat.nth Nat.Prime (k + 1) % 4 = 1 ∨` / `Nat.nth Nat.Prime (k + 1) % 4 = 3` (probe `goals` before / after). A window resize alone leaves the pane's width (points) and so the goal unchanged, as designed | `r_goal_default`, `r_goal_wider` |
+| A6 | **malformed `lean-toolchain`** (QA9-601, `tools/r_badtc.txt`, a Rokicki clone with `garbage` as its toolchain) | Blueprint ▸ Open: `Blueprint rebuild failed (exit 1): showing the last good build; see the Build panel` (the old site shown); Blueprint ▸ Build: `cannot resolve the toolchain …` on screen, `Build: vbp build: exit 1 in 0.0 s`; an edit after it works; the app quits normally (exit 0). No freeze | `badtc_open`, `badtc_build` |
+| A7 | **loose file, network lookup blocked** (QA9-603, `tools/r_loose.txt`; sleeping fake `lean` / `elan` / `lake` first on `PATH`) | `Loose.lean`'s type error reported **471 ms** after the launch (before the restart: 544 ms) | `loose_offline` |
+| A8 | **regex step budget** (QA9-513, `tools/r_regex.txt`, a 20,000-character line) | find bar `1/54+ (stopped early)`; Find in Files with regex on: tab `Search (56+)`, the short file still searched | `regex_findbar`, `regex_files` |
+| A9 | **the second web tab's toolbar** (QA9-504, `tools/r_web2.txt`: Noperthedron site + the manual side by side) | both toolbars drawn; targets `web:reload`, `web:2:reload`, `web:2:back` present | `web_two_toolbars` |
+| A10 | other toolchain (`tests/fixtures/oldtc`, 4.34.1, `qa2_oldtc_journey.txt` on `Oldtc/Outline.lean`) | external engine, outline, an error (2 diagnostics) and its undo; hover / go to definition: `Not available with the external engine` (the known gap) | `oldtc_outline`, `oldtc_error` |
+| A11 | **Help ▸ Documentation → API page → source link** (`qa2_docs_source.txt`) | the manual (`The IDEiL Manual`), the API page of `Ideil.Core.Buffer`, its `ideil:source` link (a scripted click = a gesture) → `Buffer.lean` read-only from `Contents/Resources/src`; page-script navigations to `ideil:` / `lean:` open nothing; a link to `../../../../etc/hosts` is refused: `… is not a file of IDEiL's source (…/Contents/Resources/src)` | `docs_source_readonly` |
+
+Notes: a first run of `r_web2.txt` waited on `webtabs ~ 2`, which the first tab's port number matched (script error,
+fixed to wait for the manual's title). QA-2's Noperthedron journey (`qa2_noper_journey.txt`) fails its reload check on
+this build twice: the script runs Blueprint ▸ Open right after the rebuild, which (as since round 5's B8,
+`openSiteAt` → `activateWebTab` with the site's root) loads the home page into the reused tab, so the edited
+Introduction text is not on the page it checks; the web trace shows the edited page reloaded first (`keep-reload`).
+It passed for QA-2 only because its Open fell inside the rebuild. Not a regression; the timing measurement below
+(part B) checks the reloaded page itself.
+
+## Step 1h: the VS Code Mac key table by real input (`docs/decisions/WP6-F5-keys.md`; 09:42–09:57)
+
+`tools/r_keys.sh` (and `r_keys2.sh` for re-checks from a fresh state): the bundle's executable started by
+`tools/q.sh` with an in-app probe clock (an `IDEIL_GUI_SCRIPT` of `wait 500` + `probe` lines only: it injects
+nothing; the probes say what each key did), keys only through the guarded `scripts/mac-drive.sh` on the pinned pid
+(`selftest: PASS` first), presses on tabs in-process (`itap`), quit by an in-process press on the red light; under
+the GUI lock. Result tables: `docs/qa/round7/r/keys_run1.tsv`, `keys_run2_before_fix.tsv`, `keys_run3_after_fix.tsv`.
+
+| key (as pressed) | expected (F-5's table) | result |
+|---|---|---|
+| Control-G, `3`, Enter | Go to Line | Ln 3 — pass |
+| Cmd-] / Cmd-[ | Indent / Outdent Line | `  def b := foo` / back — pass |
+| Option-Shift-Down / Option-Shift-Up | Duplicate Line (copy down) / Copy Line Up | 5 → 6 → 7 lines, cursor on the lower / upper copy — pass |
+| Cmd-G / Cmd-Shift-G | Find Next / Previous | 3:1 → 5:10 → 3:10 — pass |
+| Control-minus | Go Back | 5:1 → 3:10 — pass |
+| Cmd-L, Cmd-E, Cmd-D, Cmd-T, F4, F5, F7, F9, F10, Cmd-Shift-D, Control-H | nothing | nothing changed (tab, lines, overlay, panel, infoview, cursor, sidebar) — pass |
+| Cmd-K Cmd-P, Cmd-K Cmd-C, Cmd-K Cmd-U, Cmd-K Cmd-F, Cmd-K O | nothing | nothing; the status line says the chord is not bound — pass (its wording: QA9-702 below) |
+| **Cmd-0** | nothing | **typed `0` into the file** (`def b := foo0`) — **QA9-701, fixed in R**; after the fix: nothing — pass |
+| Cmd-PgDn | (Next Tab moved to Cmd-Option-Right) | no tab change; it moves the cursor as Page Down does (Cmd ignored) — noted, not a binding |
+| Cmd-Option-F | Replace | find widget with the replace row — pass (`keys_02_cmd_option_f_replace`) |
+| Cmd-Option-Right / Left | Next / Previous Tab | A → B → A — pass |
+| Control-R, Cmd-K M, Cmd-K Cmd-T | Open Recent / Change Language Mode / Color Theme pickers | each picker — pass |
+| Cmd-K Cmd-S | Key Reference | the Keyboard Shortcuts overlay with the new keys — pass (`keys_03_key_reference`) |
+| Cmd-N | New File | `untitled-1.lean` tab — pass (run 2; in run 1 the key-reference overlay was still open) |
+| Cmd-Option-S / Cmd-Option-T | Save All / Close Other Tabs | `Saved 1 file`, dirty → clean / one tab left — pass |
+| Cmd-Shift-Enter, Cmd-Shift-M, Cmd-Shift-B | Toggle Infoview, Problems, Build Project | infoview off, Problems panel, Build panel — pass |
+| Cmd-K P | Copy Path | `Copied /tmp/r6/keys/work/A.lean` (this wrote the system pasteboard) — pass |
+| Control-Shift-` | New Terminal | a shell in the terminal panel, focus there — pass (`keys_04_new_terminal`) |
+| F1, Cmd-P with the terminal focused | the palette / Go to File, not the shell (QA9-616) | both reach the app — pass |
+| Cmd-K F | Close Folder | pass (`keys_06_close_folder`) |
+| **messages naming keys**: the chord message | `Cmd-K Cmd-P is not bound` | was `Cmd-K Ctrl-P is not bound` — **QA9-702, fixed in R**; after: `Cmd-K Cmd-P is not bound`, `Cmd-K O is not bound` — pass. Other messages seen: `Cmd-K was pressed; waiting for the second key`, status hint `F1 commands` |
+| Cmd-O | Open File… (native panel) | the native "Open a file in IDEiL" panel — pass |
+| F1 after the Open panel was closed with Esc (F-5's observation) | the palette | **not decidable by agents**: a pid-posted Esc does not reach the panel (its UI is not in IDEiL's process); the app stays in the panel's modal session (the probe clock stops at Cmd-O and never resumes), so F1 / an in-process press do nothing until the instance is killed. Stays on the owner's hand-check list |
+
+### Fixed in R
+
+| row | fix | commit | test |
+|---|---|---|---|
+| QA9-701 (P3) Cmd-0 / Cmd-3…9 / Control-0 typed the digit | the reducer's last step types a character only without Ctrl / Cmd (VS Code types nothing on an unbound chord) | `d00c878` | `LeanTests/R6RFixes.lean` chordCharChecks (fails on the old code); real input after the fix (run 3) |
+| QA9-702 (P4) `Cmd-K Ctrl-P is not bound` | `State.chordKeyName`: Cmd keys as `Cmd-`, a letter in upper case | `d00c878` | R6RFixes chordMessageChecks (2 of 2 fail on the old code); real input (run 3) |
+
+Gates after the fix: gui stub 3,057 / 0 (3,052 + 5), `style-check --enforce` 0 violations in 714 files, doc-check 0
+undocumented in 361 modules, `api-coverage --strict` PASS (7,216 declarations; `Ideil.UI.Update`'s page regenerated),
+layer, feature-coverage PASS; `docs-build.sh --force` PASS in 52 s (362 pages); bundle rebuilt and `--test --dmg` OK,
+identity `0.0.1 (commit d00c878cfcac, source 28446f0a5bee, Lean 4.35.0, 2026-11-12)`.

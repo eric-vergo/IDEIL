@@ -1,0 +1,8 @@
+key	expected	observed	verdict
+Cmd-0	nothing (VS Code: Focus Side Bar; Reset Zoom has no key)	line [def b := foo] → [def b := foo0]	FAIL
+Cmd-K Cmd-F	nothing (no longer Find in Files)	message [Cmd-K Ctrl-F is not bound] (shot keys_07)	PASS
+Cmd-K O	nothing	line [def b := foo] message [Cmd-K o is not bound]	PASS
+Cmd-K Cmd-P message	names the chord as pressed (Cmd-K Cmd-P)	message [Cmd-K Ctrl-P is not bound]	FAIL
+Cmd-N	New File	tabs [A.lean | B.lean | C.md] → [A.lean | B.lean | C.md | untitled-1.lean*] overlay [none] (shot keys_08)	PASS
+F1 after the Open panel closed with Esc (2 s)	the command palette	overlay [none]	FAIL
+F1 after an in-process press on a tab (after the panel)	the command palette	overlay [none]	FAIL
