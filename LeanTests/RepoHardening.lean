@@ -191,19 +191,20 @@ private def leastNs (k : Nat) (f : Unit → Bool) : IO (Nat × Bool) := do
     if i == 0 || t1 - t0 < best then best := t1 - t0
   return (best, r)
 
-/-- The pathological pattern, decided fast, through the matcher and through a whole rule. -/
+/-- The pathological pattern, decided fast: against HARDENING's name (refused by its last
+letter), against names that end in `b` (so every position is followed: one too short to match,
+one that matches), and through a whole rule. -/
 def globTiming (check : Check) : IO Unit := do
   let pat := String.join (List.replicate 20 "*a") ++ "*b"
-  let name := String.ofList (List.replicate 40 'a')
-  let (ns, r) ← leastNs 5 fun _ => Ignore.globName pat.toList name.toList
-  check "TR2 glob: `*a` × 20 + `*b` against 40 letters is decided in under 1 ms"
-    (!r && ns < 1000000) s!"{ns} ns, matched {r}"
+  let as (n : Nat) := String.ofList (List.replicate n 'a')
+  for (name, want) in [(as 40, false), (as 19 ++ "b", false), (as 40 ++ "b", true)] do
+    let (ns, r) ← leastNs 5 fun _ => Ignore.globName pat.toList name.toList
+    check s!"TR2 glob: `*a` × 20 + `*b` against {name.length} letters ending `{name.takeEnd 1}` \
+      is decided ({want}) in under 1 ms" (r == want && ns < 1000000) s!"{ns} ns, matched {r}"
   let rules := Ignore.parse (pat ++ "\n")
-  let (ns, r) ← leastNs 5 fun _ => Ignore.ignored rules ("src/" ++ name) false
+  let (ns, r) ← leastNs 5 fun _ => Ignore.ignored rules ("src/" ++ as 19 ++ "b") false
   check "TR2 glob: the same pattern in a `.gitignore`, one path, under 1 ms"
     (!r && ns < 1000000) s!"{ns} ns, ignored {r}"
-  let (ns, r) ← leastNs 5 fun _ => Ignore.globName pat.toList (name ++ "b").toList
-  check "TR2 glob: and it matches when the name ends in `b`" (r && ns < 1000000) s!"{ns} ns"
 
 /-- The behaviour checks (parts 1 to 3): they need only what existed before the fix. -/
 def behaviour (check : Check) : IO Unit := do

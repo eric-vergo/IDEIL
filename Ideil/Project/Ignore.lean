@@ -66,11 +66,31 @@ def globStep : List Char → List Bool → Char → Bool → Bool → List Bool
   | _, _ :: _, _, adv, star => [adv || star]
   | _, [], _, _, _ => []
 
+/-- A pattern without `*` against a name: the same length, and each pattern character consumes
+the name's character at its place (at most `p.length` steps). -/
+def globFixed : List Char → List Char → Bool
+  | q :: ps, c :: cs => globOne q c && globFixed ps cs
+  | [], [] => true
+  | _, _ => false
+
+/-- Whether the name can match as far as the pattern's last character tells: a last character
+other than `*` and `?` must be the name's last character. A quick refusal only; `globName` decides
+the rest. -/
+def globLastOk (p s : List Char) : Bool :=
+  match p.getLast? with
+  | some q => q == '*' || q == '?' || s.getLast? == some q
+  | none => true
+
 /-- `*` / `?` glob of one name (see the section's docstring): the last position is reachable
-after the whole name. -/
+after the whole name. A pattern without `*` (most lines of a `.gitignore`) is compared place by
+place instead (`globFixed`), and a name whose last character the pattern's refuses is refused at
+once (`globLastOk`: `*.olean` and most names). -/
 def globName (p s : List Char) : Bool :=
-  let final := s.foldl (fun ss c => globStep p ss c false false) (globStart p true)
-  final.getLastD false
+  if !p.contains '*' then globFixed p s
+  else if !globLastOk p s then false
+  else
+    let final := s.foldl (fun ss c => globStep p ss c false false) (globStart p true)
+    final.getLastD false
 
 /-- The backtracking definition `globName` replaced, with `fuel` bounding its recursion depth;
 `globNameRef (p.length + s.length + 1) p s` is that definition's answer (every call shortens the

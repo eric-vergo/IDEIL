@@ -61,7 +61,9 @@ take the editor down with it.
 
   {name}`Ideil.Project.toolchainBin?` resolves the project's `lean-toolchain` to elan's
   toolchain directory, so `lake` and the external engine run the project's own toolchain by full
-  path rather than relying on elan's default. A project on another Lean version than IDEiL's 4.35
+  path rather than relying on elan's default. The directory is one path component under
+  `toolchains/` ({name}`Ideil.Project.toolchainDir?`): a name that starts with `.`, such as `..`,
+  is refused with a message instead of being resolved outside it. A project on another Lean version than IDEiL's 4.35
   is flagged ({name}`Ideil.Project.Workspace.foreignToolchain?`): only the external engine can
   check it ({ref "arch-engine-external"}[The External Engine]).
 
@@ -137,8 +139,12 @@ tree root for a file, keeps the recent-files and recent-projects lists, and move
 Trash. {api}`Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the
 common subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only,
 patterns anchored by an inner `/`, `*` and `?` within one name, a leading `**/` — and the rule that
-the last matching line wins. Quick open leaves out what they ignore, as VS Code does. The rules are
-pure:
+the last matching line wins. Quick open leaves out what they ignore, as VS Code does. A
+`.gitignore` is written by whoever wrote the repository and is matched against every name of the
+scan, so {name}`Ideil.Project.Ignore.globName` follows the set of pattern positions a name's prefix
+can reach, which takes at most (pattern length + 1) × (name length + 1) steps whatever the stars;
+{name}`Ideil.Project.Ignore.globNameRef` keeps the plain backtracking definition, with fuel, as the
+reference the tests compare it with. The rules are pure:
 
 ```lean (name := projectIgnoreEx)
 open Ideil.Project in
@@ -180,6 +186,17 @@ never waits for a password. Paths are passed relative to the root, so `/tmp` aga
 `/private/tmp` on macOS never matters. When `git` is missing, the editor turns the git features off
 for the session once instead of reporting an error on every refresh. Parsing the output is pure and
 lives with the user interface's git model.
+
+A folder can arrive with its own `.git/config`, and that file can name programs for git to run. What
+IDEiL runs on its own — `status`, `rev-parse`, `diff` and `show` — runs none of them:
+{name}`Ideil.Project.Git.guardedArgs` puts `-c core.fsmonitor=false` first, adds `--no-textconv` to
+`diff` and `show` and `--ignore-submodules=dirty` to `status` (so git starts no `status` inside a
+submodule, whose configuration is not looked at), and switches off every filter driver the
+repository's own configuration defines; {name}`Ideil.Project.Git.localFilters` finds those names in
+`git config --show-scope` output, which only reads configuration. Drivers of the user's own global
+configuration keep working. A driver name that `-c` cannot carry means the call is not made. The
+user's own commands (`run`) get only the first option. Both functions are pure, so the tests check
+them directly; workspace trust is the gate above them.
 
 # Settings Files
 %%%
