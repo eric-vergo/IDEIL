@@ -132,3 +132,10 @@ Main.lean
 IdeilGui.lean
 IdeilGui/
 lakefile.lean
+# C2a: the lower layers of the production code
+Ideil/Core/
+Ideil/Edit/
+Ideil/Lang/
+Ideil/Term/
+Ideil/Rt/
+Ideil/Kernel/

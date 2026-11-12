@@ -1,8 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
 # Small numeric helpers
 
-Round 6 B2: the one home of `clampTo`, which `UIConfig.clamp` and the session restore
-(`Ideil/UI/Session.lean`) each carried as a private copy.
+The one home of `clampTo`, shared by `UIConfig.clamp` and the session restore
+(`Ideil/UI/Session.lean`).
 -/
 
 namespace Ideil.Core
