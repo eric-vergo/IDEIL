@@ -47,7 +47,8 @@ blocks (Lean code with Lean's colours) and inline code, emphasis and links; an i
 
   A click on a link (or {kbd}[Enter] on its row) follows it: a web or mail address opens in your
   browser or mail program, a `#heading` link scrolls to that heading, and a relative link opens
-  the file in IDEiL.
+  the file in IDEiL. A link's percent escapes are decoded first, so `My%20Notes.md` opens
+  `My Notes.md`.
 
 : The toolbar
 

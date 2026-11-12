@@ -20,13 +20,20 @@ what you choose explicitly is a command. Everything it remembers lives in small 
 `~/.config/ideil/` that you can read, edit, copy to another machine or delete. For a single run,
 {ref "environment"}[environment variables] override them.
 
+Every file is written whole: IDEiL writes the new text beside the file and renames it over the
+old one, so a crash or a power cut never leaves half a file (a file that is a symbolic link is
+written through the link). Settings are written when they change, not only when IDEiL quits; a
+`kill` (SIGTERM), a closed terminal (SIGHUP) or an interrupt (SIGINT) also makes it write them,
+and the open tabs, before it ends.
+
 # The Settings File
 %%%
 tag := "config-file"
 %%%
 
 `~/.config/ideil/config` holds the window's layout and a few switches, one `key = value` per
-line. IDEiL writes it two seconds after the last change and when it quits; it reads it at start.
+line. IDEiL writes it two seconds after the last change, when it quits and when it is told to
+end (above); it reads it at start.
 Unknown keys and bad values are skipped, so an old or hand-edited file never stops IDEiL from
 starting. A typical file:
 
@@ -97,9 +104,13 @@ tag := "config-dir"
   * next to a file with unsaved changes: its crash-recovery copy ({ref "recovery"}[Crash Recovery])
 :::
 
-Each of these can be moved or turned off with an environment variable (`IDEIL_RECENT`,
-`IDEIL_SESSION`, `IDEIL_SCRATCH_HISTORY`, `IDEIL_THEME`, `IDEIL_RECOVERY`); see
-{ref "environment"}[Environment Variables]. Deleting a file resets what it held.
+The folder itself moves with `IDEIL_HOME=<folder>`: every file of the table but the recovery
+copies is then kept there, and so is the blueprint cache (below); `IDEIL_HOME=off` keeps none
+of them. `IDEIL_CONFIG=<folder>/config` moves the folder the same way: the other files go next to
+that config file. Each file can still be moved or turned off on its own with an environment
+variable (`IDEIL_RECENT`, `IDEIL_SESSION`, `IDEIL_SCRATCH_HISTORY`, `IDEIL_THEME`,
+`IDEIL_RECOVERY`); see {ref "environment"}[Environment Variables]. With `IDEIL_THEME=off` the
+theme editor's {menu}[Save] writes nothing and says so. Deleting a file resets what it held.
 
 # Caches
 %%%
@@ -109,4 +120,5 @@ tag := "caches"
 The blueprint's freshness records — the fingerprints the built sites came from — are kept in
 `~/Library/Caches/ideil/blueprint/` on macOS (elsewhere under `$XDG_CACHE_HOME` or `~/.cache`).
 They are only a cache: deleting them makes the next {cmd}[Blueprint: Open] check the site
-against its sources again. `IDEIL_BLUEPRINT_CACHE` moves them, and `off` keeps them in memory.
+against its sources again. `IDEIL_BLUEPRINT_CACHE` moves them, and `off` keeps them in memory;
+with `IDEIL_HOME` or `IDEIL_CONFIG` set they are kept in `blueprint-cache/` of that folder.

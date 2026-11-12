@@ -641,6 +641,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_CHROME` | env | `Unit: U8 chromeOn: env wins, then config, then the shell` | `M3Menus: M3 barPrefs: the terminal gets the bar at 100+ columns whatever IDEIL_CHROME says` | `93_mouse_targets`; `73_chrome_tui` | `targets_mouse` | none |
 | `IDEIL_COLORS` | env | none | none | `29_highlight_colours`; `QA3_truecolor_env`; `62_theme_light` | none | `docs/qa/round6/PASS-3.md` D.7.8, D.7.9 (QA8-3) |
 | `IDEIL_COMMAND_BAR` | env | none | `M3Menus: M3 barPrefs: the terminal gets the bar at 100+ columns whatever IDEIL_CHROME says`; `M3Menus: M3 pty: the scenario runs at the defaults (unenv IDEIL_COMMAND_BAR) and reads the ≡ row` | `94_tui_menus`; `64_boundaries` | none | none |
+| `IDEIL_HOME` | env | none | `R6F6Home: F6 settings dir: IDEIL_HOME wins over IDEIL_CONFIG; off is none` | `test_f6.py::SettingsDirTest.test_ideil_home_moves_every_file` | none | none |
 | `IDEIL_CONFIG` | env | none | `F4Fixes: QA6-407: config failure names IDEIL_CONFIG's path` | `82_palette_mru`; `T1_config_panes` | `palette_mru_mouse` | none |
 | `IDEIL_DEBOUNCE_MS` | env | none | none | `test_engine_ui.py::test_type_error_then_fix` | none | test hook (the pty harness sets it) |
 | `IDEIL_DOCS_BASE` | env | none | `B4Docs: B4 docsBase (IDEIL_DOCS_BASE) replaces the site` | none | `open_docs_mouse` | none |

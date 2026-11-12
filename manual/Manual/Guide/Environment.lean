@@ -166,9 +166,14 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
 :::table +header
 * * Variable
   * Effect
+* * `IDEIL_HOME`
+  * The folder of every settings file (default `~/.config/ideil`): config, theme, recent files and
+    folders, sessions, command and scratchpad history, and the blueprint cache; `off` keeps none.
+    The web views then keep no website data. Each file's own variable below still wins.
 * * `IDEIL_CONFIG`
-  * The settings file (default `~/.config/ideil/config`). It also moves the blueprint cache next to
-    it, and with a path or `off` the app's web views keep no website data.
+  * The settings file (default `~/.config/ideil/config`). A path also moves the other settings
+    files and the blueprint cache next to it (unless `IDEIL_HOME` is set), and with a path or `off`
+    the app's web views keep no website data.
 * * `IDEIL_SESSION`
   * The folder of the per-project sessions (default `~/.config/ideil/sessions`).
 * * `IDEIL_RECENT`

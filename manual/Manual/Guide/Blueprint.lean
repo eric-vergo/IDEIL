@@ -114,6 +114,8 @@ tag := "blueprint-navigation"
 
   Each node's Lean link opens its declaration in the editor (in the other editor group when the
   editor is split, so the blueprint stays visible); a link to a source position opens that place.
+  A `lean:` link acts only when you click it (a page cannot follow one by itself), and only on
+  files inside the project and its packages: a link to a path outside them does nothing.
 
 These links need the project's VersoBlueprint to write them into its pages; with a site from a
 VersoBlueprint that does not, Reveal still finds nodes through the site's manifest.
