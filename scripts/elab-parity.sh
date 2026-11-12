@@ -100,7 +100,7 @@ median() { sort -g | awk '{a[NR]=$1} END{if(NR%2) print a[(NR+1)/2]; else printf
 # field NAME: the value after NAME on each stdin line.
 field() { awk -v n="$1" '{for(i=1;i<NF;i++) if($i==n) print $(i+1)}'; }
 
-echo "# elab-parity $(date '+%Y-%m-%d %H:%M:%S') engine $eng ($(cd "$here" && git rev-parse --short HEAD 2>/dev/null)) project $proj runs $runs"
+echo "# elab-parity $(date '+%Y-%m-%d %H:%M:%S') engine $eng ($(git -C "$(dirname "$eng")" rev-parse --short HEAD 2>/dev/null)) project $proj runs $runs"
 echo "# machine $(sysctl -n hw.model) $(sysctl -n hw.ncpu) cores; IDEIL_ELAB_ASYNC=${IDEIL_ELAB_ASYNC:-unset} LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-unset}"
 fail=0
 for f in "$@"; do
