@@ -218,3 +218,25 @@ log (save → the marker text on the open page) and `IDEIL_BLUEPRINT_TRACE` (`do
 
 Round 5 (R5 report): second open ≈ 0.16 s; one-chapter rebuild 18–27 s (Noperthedron) / 27–50 s (Rokicki). QA-2 (this
 round): Noperthedron save-to-reload 3.2 s. Captures `bp_noper_reload2/3`, `bp_rok_reload2/3`.
+
+## Step 1j: the journey, part B — CPU and frame time (bundle of `d00c878`)
+
+`tools/qa2_cpu.sh` (the app's own CPU time by `ps` over 20 s after a settle; the worker not counted), background
+instances, 1×. **Method note:** a first series read 40–59 % of a core everywhere: R's hold scripts ended in a long
+`wait`, and a running `IDEIL_GUI_SCRIPT` keeps the frame loop awake (`Script.lean` `frameWanted` while steps remain);
+QA-2's scripts ended. With the scripts ending after their setup (`tools/r_hold*.txt` now) the app idles; a second
+series also read a dead pid (a stale `pid` file of the same run name) and was discarded. The numbers below are the
+third series, run directory removed first.
+
+| measure | QA-2 (`5cb489e`) | R (`d00c878`) |
+|---|---|---|
+| idle, editor (Rokicki `Defs.lean`, 20 s after 40 s; again after 70 s) | 50 ms / 20 s (0.25 %) | 170 ms / 20 s (**0.85 %**), 170 ms after 70 s; a loose file: 90 ms (0.45 %) |
+| idle, infoview showing goals (93:5) | 60 ms (0.30 %) | 220 ms (1.10 %) |
+| idle, web tab in front (Noperthedron site) | 290 ms (1.45 %); QA-3: 2.2 % | **100 ms (0.50 %)** (F-5's QA9-515) |
+| 40k-line file while elaborating (5,000 sections), external / supervised | 5.50 / 5.55 % | **5.20 / 5.35 %** |
+| 50k-line file, external / supervised | (A3: 6.1 / 6.6 %; round 5: 35–66 %) | **5.25 / 5.40 %** |
+| keystroke frame (`IDEIL_GUI_TRACE` frame lines, 840-line file with 420 formulas, 40 keys + 10 Backspaces, engine off, 1×; two runs each) | on 17.02 / p95 17.46 ms, off 16.96 / 17.38 ms | **on 16.86 / p95 16.97–17.27 ms, off 16.82–16.87 / p95 16.95–17.02 ms**; frame interval 17 ms, p95 18 ms (one 60 Hz interval) |
+
+The editor's idle CPU is higher than QA-2 measured (0.85 % against 0.25 %; accept's own idle-cpu check of
+`ideil-gui` on `ok.lean`: 10 ms / 10 s in pass 1, 70 ms / 10 s in pass 2, both PASS under its 3 % bound). Not
+investigated further; listed as open.

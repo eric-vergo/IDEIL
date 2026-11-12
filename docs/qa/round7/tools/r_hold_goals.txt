@@ -8,5 +8,3 @@ menu Go Go to Line…
 type 93:5
 key Enter
 expect 60000 goals ~ ⊢
-wait 200000
-quit

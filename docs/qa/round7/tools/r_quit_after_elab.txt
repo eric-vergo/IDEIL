@@ -1,0 +1,11 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# R (round 6): elaborate a Rokicki file (the supervised worker and its lean), open the blueprint (the in-process
+# server), then quit normally; the driver (r_signals.sh) checks that no child is left.
+resize 1440 900 pt
+wait 2000
+expect 300000 chrome !~ ⟳
+menu Blueprint Open
+expect 120000 page 1 title ~ Rokicki
+wait 3000
+quit

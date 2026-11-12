@@ -5,5 +5,3 @@ resize 1440 900 pt
 wait 2000
 menu Blueprint Open
 expect 120000 page 1 title = Noperthedron
-wait 200000
-quit
