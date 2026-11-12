@@ -49,6 +49,7 @@ void ideil_gui_stamp_take(void) {
   g_take_n += g_n; g_take_nw += g_nw; g_n = g_nw = 0;
 }
 void ideil_gui_stamp_begin(void) { if (ideil_gui_trace_on()) g_b = ideil_gui_now_ns(); }  /* ideil_gui_begin */
+/* on_char, on_key: the stamp, then the callbacks they were chained in front of (c/ideil_gui_keys.c's). */
 static void on_char(GLFWwindow *w, unsigned int cp) { ideil_gui_stamp_input(0); if (g_char) g_char(w, cp); }
 static void on_key(GLFWwindow *w, int k, int sc, int a, int m) { ideil_gui_stamp_input(0); if (g_key) g_key(w, k, sc, a, m); }
 /* After c/ideil_gui_keys.c set its callbacks (c/ideil_gui_mbtn.c's hook): chained in front, stamps only. */
@@ -65,12 +66,12 @@ void ideil_gui_end_frame(void) {
   SwapScreenBuffer(); uint64_t s = ideil_gui_now_ns();
   double el = GetTime() - g_prev_end;
   if (el < FRAME_S) WaitTime(FRAME_S - el);
-  g_prev_end = GetTime();
+  g_prev_end = GetTime(); uint64_t q = ideil_gui_now_ns();
   PollInputEvents();
   if (!ideil_gui_trace_on()) return;
-  fprintf(stderr, "ftc v=1 n=%u b=%llu w=%llu s=%llu p=%llu in=%llu ni=%u nw=%u\n", ++g_frame,
+  fprintf(stderr, "ftc v=1 n=%u b=%llu w=%llu s=%llu p=%llu in=%llu ni=%u nw=%u q=%llu\n", ++g_frame,
     (unsigned long long)g_b, (unsigned long long)w, (unsigned long long)s, (unsigned long long)ideil_gui_now_ns(),
-    (unsigned long long)(g_take_n ? g_take_first : 0), g_take_n, g_take_nw);
+    (unsigned long long)(g_take_n ? g_take_first : 0), g_take_n, g_take_nw, (unsigned long long)q);
   g_take_n = g_take_nw = 0;
 }
 #endif

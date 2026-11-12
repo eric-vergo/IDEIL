@@ -17,7 +17,7 @@ points**. The display refresh is not in the trace (the reader takes it as an arg
 | Line | Printed by | When | Keys |
 |---|---|---|---|
 | `ft-clock` | C (`c/ideil_gui_trace.c`), then Lean (`IdeilGui.FrameTrace.clockLine`) | once each, while the window opens | `v`, `src=c\|lean`, `t` (the two `t` should be within a few tens of ms, Lean after C) |
-| `ftc` | C, at the end of `ideil_gui_end` (main frames only) | every main frame, right before that frame's `ft` | `v`; `n` C frame number; `b` the frame's drawing began (`ideil_gui_begin`); `w` the work ended (composition and the GL batch flushed, before the swap); `s` the swap returned; `p` the frame call ended (after the 60 Hz wait and the event poll); `in` the GLFW callback time of the earliest input drained into this frame (0: none); `ni` inputs drained (key, char, button and scroll callbacks); `nw` scroll callbacks among them |
+| `ftc` | C, at the end of `ideil_gui_end` (main frames only) | every main frame, right before that frame's `ft` | `v`; `n` C frame number; `b` the frame's drawing began (`ideil_gui_begin`); `w` the work ended (composition and the GL batch flushed, before the swap); `s` the swap returned; `p` the frame call ended (after the 60 Hz wait and the event poll); `in` the GLFW callback time of the earliest input drained into this frame (0: none); `ni` inputs drained (key, char, button and scroll callbacks); `nw` scroll callbacks among them; `q` the event poll began (after the wait) |
 | `fwh` | C, in GLFW's scroll callback | each scroll event as GLFW delivers it (inside the event poll) | `v`, `t`, `dx`, `dy`: GLFW's offsets (a mouse notch: ±1 line; precise trackpad deltas: points × 0.1), positive `dy` = up |
 | `ft` | Lean (`IdeilGui.FrameTrace`) | every drawn frame: `k=main` from `Loop.present`, `k=live` from `Loop.liveResize` | see below |
 
@@ -41,7 +41,18 @@ are its own.
 
 ## The reader: `scripts/trace-stats.py`
 
-(see the step log below; the figures it computes and their definitions are in its docstring)
+`python3 -I scripts/trace-stats.py [--refresh HZ] [--json] [--from NS] [--to NS] <log>...` prints, per log: frame
+counts (and frames drawn with no input), the `ft-clock` difference, frame work (`ftc.w − ft.t0`), swap, main-frame
+pacing (rate, share one refresh apart, intervals), input to swap (upper bound, exact for woken frames, lower bound,
+callback to swap, scripted step to swap), wheel (lines and points per event, rate while moving, monotone per
+gesture, raw GLFW events), resize (live-frame pacing; ranges of `tx`, `content_x`, `side`, `info`, `sc`; the side
+bar's changes with the window and editor widths; a track per 100 points of window). `--selftest` checks it on a
+synthetic trace. The definitions are in its docstring; the first frame (the launch's) is left out.
+
+## Baseline
+
+`docs/qa/round8/feel-baseline/` (`run.sh`, a trace and its figures per scenario, `README.md` with the table and
+the Explorer-width answer).
 
 ## Step log
 

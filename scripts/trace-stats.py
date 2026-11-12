@@ -16,17 +16,20 @@ frame, the launch's, is left out):
   interval        between consecutive frames' swaps (main: ftc.s; live: ft.te), in a burst (gaps < 100 ms).
   one refresh     an interval below 1.5 refresh periods (the frame made the next refresh).
   rate            frames per second over a burst: (n - 1) / (last swap - first swap); bursts of 10+ frames.
-  input to swap   a main frame with drained GLFW input (ftc.in > 0): ftc.s - arrival, where arrival is the
-                  last idle wake (ft.tw, gathered by the frame it woke) before the callback, if less than 50 ms (the event woke the loop
-                  but was polled only at the end of the woken frame), else the callback time (ftc.in).
-                  Also reported: callback to swap alone, and for scripted input (ev > 0, ni = 0) step start
-                  to swap (script events enter at the step's start, so that is work and swap only).
+  input to swap   a main frame N with drained GLFW input (ftc.in > 0) got it from the poll at the end of the
+                  frame before, N-1 (GLFW calls back only inside that poll). The event arrived after N-1's step
+                  began (before it, the idle wait would have woken on it: a wake, ft.tw, is then that arrival)
+                  and before N-1's poll began (ftc.q). So: upper = ftc.s(N) - ft.t0(N-1), exact when N-1 was
+                  woken; woken = ftc.s(N) - ft.tw(N-1) for those; lower = ftc.s(N) - ftc.q(N-1); and the
+                  callback to the swap alone. For scripted input (ev > 0, ni = 0): step start to swap (script
+                  events enter at the step's start, so that is work and swap only).
   wheel           per wheel frame: lines moved (the change of ft.sl from the previous frame) per wheel event
                   the reducer got; distance in points = lines x the cell height; frames per second while
                   scrolling = rate over the bursts of frames whose sl changed; monotone = every change in a
                   gesture (frames less than 300 ms apart) has the same sign, where only changes within 200 ms
                   of a frame with wheel events count; fwh: the raw GLFW events.
-  resize          live frames: rate and one-refresh share; the editor text x (tx), side bar width (side),
+  resize          live frames: rate and one-refresh share; the editor text x (tx), where document column 0 is
+                  drawn (content_x = tx - sc x the cell width: what moves on screen), side bar width (side),
                   infoview width (info), scrollCol (sc) over the drag, and the window widths at which side
                   changed (the Explorer-width question).
 Python, not Lean: a test tool that reads logs from outside the app (like tests/gui/a4_probe.py), run without a
@@ -124,22 +127,26 @@ def pacing(ts, refresh):
 
 def input_latency(fs):
     """M3: input to swap over the main frames (see the module docstring)."""
-    eff, cb, scripted, wake = [], [], [], 0
+    upper, lower, woken, cb, scripted, prev = [], [], [], [], [], None
     for f in fs:
         c = f.get("c")
         if not c:
             continue
         s, cin = num(c, "s"), num(c, "in")
-        # the wake is gathered by the frame it woke, the input by a later one
-        wake = num(f, "tw") or wake
-        if cin:
+        if cin and prev is not None:
+            # the input came in the previous frame's poll: it arrived after that frame's step began (earlier,
+            # the idle wait would have woken on it) and before its poll began
             cb.append(s - cin)
-            arrival = wake if wake and wake < cin and cin - wake < 50e6 else cin
-            eff.append(s - arrival)
-            wake = 0
+            upper.append(s - num(prev, "t0"))
+            lower.append(s - (num(prev["c"], "q") or cin))
+            if num(prev, "tw"):
+                woken.append(s - num(prev, "tw"))
         elif num(f, "ev") and not num(c, "ni"):
             scripted.append(s - num(f, "t0"))
-    return {"input_to_swap": summary(eff), "callback_to_swap": summary(cb), "scripted_step_to_swap": summary(scripted)}
+        prev = f
+    return {"input_to_swap_upper": summary(upper), "input_to_swap_lower": summary(lower),
+            "input_to_swap_woken": summary(woken), "callback_to_swap": summary(cb),
+            "scripted_step_to_swap": summary(scripted)}
 
 
 def wheel(fs, refresh):
@@ -191,10 +198,19 @@ def resize(fs, refresh):
         if last is not None and s != last:
             side_changes.append({"win": f.get("win"), "side": [last, s], "editor_w": [last_ed, ed]})
         last, last_ed = s, ed
+    for f in lv:  # where document column 0 is drawn: the text's x less the scrolled-off columns
+        cw = int(f["cell"].split("x")[0]) if "x" in f.get("cell", "") else 0
+        f["content_x"] = str(round(num(f, "tx") - num(f, "sc") * cw / 100))
     rng = lambda k: [min(num(f, k) for f in lv), max(num(f, k) for f in lv)]
+    track, next_w = [], None  # the first frame at or below each multiple of 100 points of window width
+    for f in lv:
+        w = int(f.get("win", "0x0").split("x")[0] or 0) if "x" in f.get("win", "") else 0
+        if next_w is None or w <= next_w:
+            track.append({k: f.get(k) for k in ("win", "tx", "content_x", "ed", "side", "info", "sc", "cc")})
+            next_w = (w - 1) // 100 * 100
     return {"live_frames": len(lv), "pacing": pacing([num(f, "te") for f in lv], refresh),
-            "win_w": [min(widths), max(widths)] if widths else None, "tx": rng("tx"), "side": rng("side"),
-            "info": rng("info"), "sc": rng("sc"), "sl": rng("sl"), "side_changes": side_changes[:40],
+            "win_w": [min(widths), max(widths)] if widths else None, "tx": rng("tx"), "content_x": rng("content_x"), "side": rng("side"),
+            "info": rng("info"), "sc": rng("sc"), "sl": rng("sl"), "side_changes": side_changes[:40], "track": track,
             "frame_ms": summary([num(f, "te") - num(f, "t0") for f in lv])}
 
 
@@ -226,8 +242,8 @@ def selftest():
         if i == 6:
             log.append(f"fwh v=1 t={cin} dx=0 dy=-1.0000")
         log.append(f"ftc v=1 n={i + 1} b={b + ms} w={b + 3 * ms} s={b + 4 * ms} p={b + 8 * ms} in={cin} "
-                   f"ni={1 if cin else 0} nw={1 if cin else 0}")
-        log.append(f"ft v=1 n={i + 2} k=main t0={b} tw={b + 8_333_333 - 3 * ms if i == 5 else 0} tl={b + ms} te={b + 8 * ms} "
+                   f"ni={1 if cin else 0} nw={1 if cin else 0} q={b + 7 * ms}")
+        log.append(f"ft v=1 n={i + 2} k=main t0={b} tw={b if i == 5 else 0} tl={b + ms} te={b + 8 * ms} "
                    f"win=1000x700 grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 "
                    f"sl={max(0, i - 3) * 3} sc=0 cl=0 cc=0 ev={ev} wv={'+0' if ev else '-'} wh=- wrem=-")
     for i in range(10):  # 10 live frames; the side bar narrows at the 7th
@@ -238,7 +254,8 @@ def selftest():
     want = [(r["clock_lean_minus_c_ms"], 2.0), (r["work"]["median"], 3.0), (r["swap"]["median"], 1.0),
             (r["main_pacing"]["one_refresh"], 100.0), (r["wheel"]["lines_per_event"], [3.0]),
             (r["wheel"]["points_per_event"], [54.0]), (r["wheel"]["monotone"], True),
-            (r["latency"]["input_to_swap"]["median"], 7.0), (r["latency"]["callback_to_swap"]["median"], 6.0),
+            (r["latency"]["input_to_swap_upper"]["median"], 12.33), (r["latency"]["input_to_swap_woken"]["n"], 1),
+            (r["latency"]["input_to_swap_lower"]["median"], 5.33), (r["latency"]["callback_to_swap"]["median"], 6.0),
             (r["resize"]["live_frames"], 10), (r["resize"]["side"], [170, 196]),
             (r["resize"]["side_changes"][0]["win"], "900x900"), (r["frames"]["main_without_input"], 4)]
     bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]

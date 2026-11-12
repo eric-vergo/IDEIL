@@ -13,9 +13,10 @@ idle wait before it woke, when the Lean side handed the frame to the backend and
 returned, the layout as drawn (the cell, the editor text's left x, the side bar card's width, the
 infoview's width, the scroll position, the caret) and the wheel events the reducer got. The C
 side adds its own lines (`c/ideil_gui_trace.c`): `ftc` per frame (the work's end, the swap, the
-frame call's end, the arrival of the frame's first input at its GLFW callback), `fwh` per GLFW
-scroll event and `ft-clock` once. `scripts/trace-stats.py` turns a trace into the parity
-metrics' figures (frame rates, input to swap, scroll distances, the resize's layout stability).
+poll's start, the frame call's end, the arrival of the frame's first input at its GLFW
+callback), `fwh` per GLFW scroll event and `ft-clock` once. `scripts/trace-stats.py` turns a
+trace into the parity metrics' figures (frame rates, input to swap, scroll distances, the
+resize's layout stability).
 
 The format, version 1. Each line is a tag and `key=value` words; a reader ignores keys it does not
 know, later versions only add keys at the end of a line. Times are nanoseconds of the monotonic

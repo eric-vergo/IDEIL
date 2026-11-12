@@ -47,7 +47,8 @@ def run (check : Check) : IO Unit := do
   -- 2. the line
   let l := line 7 false p 11 13 "win=1x2"
   check "frame trace: the line's head" (l.startsWith "ft v=1 n=7 k=main t0=9 tw=0 tl=11 te=13 ") l
-  check "frame trace: the line's wheel fields at its end" (l.endsWith "ev=4 wv=+300,-0 wh=+50 wrem=-") l
+  check "frame trace: the line's wheel fields at its end"
+    (l.endsWith "ev=4 wv=+300,-0 wh=+50 wrem=-") l
   check "frame trace: every word after the tag is key=value"
     (((l.splitOn " ").drop 1).all fun w => (w.splitOn "=").length == 2) l
   check "frame trace: a live frame, no wheel events" ((line 1 true {} 0 0 "").startsWith
