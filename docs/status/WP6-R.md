@@ -281,3 +281,11 @@ Docs build: `docs-build.sh --force` after one Lean source change: 52 s (D4: 171�
 | 5 | `052a9d00` (final code) | **ACCEPT PASS (14 checks)** | wall 338 s, lock held 112 s (waited 10 s for the other holder); qa 189 s (unit 1,073, GUI stub 3,057, engine unit 354), pty 241 OK, engine 309 / 0, docs 362 pages, gui-smoke and gui-regress PASS, idle 30 / 40 ms per 10 s, 0 new crash dumps, **home-guard PASS (no change to 602 paths)** |
 
 Logs `.lake/accept/20261112-103337/`, `…-104341/`, `…-105355/`.
+
+## Step 2: report and hand-off
+
+`docs/NIGHT-REPORT-6.md` (verdict, the eight items and the additions with numbers, acceptance and measurements,
+forks, incidents, open items, decisions, round 7), `docs/HANDOFF.md` "Round 6 complete (2026-11-12) — start here",
+a line in `docs/NIGHT-LOG-6.md`. The rule that no third-party vulnerability is described in the repository: two
+passages written by S6 (`docs/status/WP6-S6.md`, `docs/decisions/WP6-S6-manual-dark-theme.md`) are replaced by the
+embargo sentence (the git history still holds the old text).

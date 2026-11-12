@@ -85,8 +85,7 @@ labels visible; the control reads on both the default ToC and blueprint's blue s
   Eric prefers the switch look, verso-blueprint's sidebar CSS can restyle `.theme-toggle` (a
   blueprint change, not a Verso one).
 - No opt-out config for the Manual's dark theme (decision file).
-- `find.js` writes the `name` query parameter with `innerHTML` (script injection via a crafted
-  `find/?name=` link) — found, not fixed, not reported; Eric's call.
+- A private upstream matter noticed here is under embargo and is deliberately not described in this repository (redacted by R, round 6).
 - `/tmp/rok5` not rebuilt on the new `sbs`; `/tmp/noper5` itself still pins verso `304b8561` (only the
   copy was updated). The round's "after each push to a fork's `sbs`" refresh of both test projects is
   the overseer's.

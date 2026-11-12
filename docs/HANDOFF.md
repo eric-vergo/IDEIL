@@ -53,7 +53,66 @@ The night is over: WP-01..WP-16 are merged or ready to merge, and the final regr
 
 The GUI ships as a macOS app: `bash scripts/bundle-app.sh --test --install` builds `dist/IDEiL.app` and copies it to /Applications (docs/MAC-APP.md).
 
-## Round 6 (2026-11-10, in progress) — start here
+## Round 6 complete (2026-11-12) — start here
+
+**State.** Round 6 is merged on `claude/ideil-research-scope-az6yia` and closed by R (`docs/status/WP6-R.md`):
+final code commit `052a9d00` (later commits: docs and status only); two forced acceptance runs plus one after R's fix end `ACCEPT PASS (14 checks)` with the home
+guard clean; fork suites at their baselines; the real-project journey passes on the bundle. `/Applications/IDEiL.app`: see the report's (i). Read
+`docs/NIGHT-REPORT-6.md` first (verdict, your eight items, measurements, forks, incidents, open items, decisions).
+
+**Build, test, accept — one command each.**
+
+```sh
+cd /Users/eric/Github/IDEIL && source scripts/env.sh
+bash scripts/accept.sh              # the whole acceptance (~6–10 min); --force re-runs checks that passed on this tree
+bash scripts/bundle-app.sh --test --dmg            # dist/IDEiL.app + dist/IDEiL-0.0.1-arm64.dmg; --install copies to /Applications
+```
+
+`accept.sh` needs `/tmp/ideil-preflight-mathlib` for its Mathlib checks and `/tmp/noper5` for the real-site web flow;
+read its table as in `docs/QA-GUI.md` "Reading accept.sh". Never start it under `nohup`.
+
+**Where everything is.** Plan `docs/PLAN-6.md`; timeline `docs/NIGHT-LOG-6.md`; status `docs/status/WP6-*.md`;
+decisions `docs/decisions/WP6-*.md`; QA `docs/qa/round7/` (`PASS-*`, `FINDINGS-*`, captures, `tools/`); bugs
+`docs/qa/BUGS.md` (`QA9-*`, none open); the manual `manual/` (built into `manual/_out/html-multi`, shipped in the
+app, opened by Help ▸ Documentation); the code map in the manual's Architecture part; GUI testing `docs/QA-GUI.md`.
+
+**The gates and what each protects** (all run by `scripts/qa.sh` inside `accept.sh`):
+
+| gate | protects |
+|---|---|
+| `lake build --wfail` (with `linter.missingDocs`) | no warning anywhere, every public declaration documented |
+| `scripts/style-check.sh --enforce`, `lake exe ideil-doc-check --enforce` | Mathlib-style headers, module docs, docstrings, 100 columns, no ticket references, in every Lean file |
+| `scripts/api-coverage.sh --strict` | the manual's API reference is current and covers every production declaration |
+| `scripts/docs-build.sh` (+ `docs-coverage.sh`) | the manual builds without warnings, loads nothing from the network, documents every feature row, variable and module |
+| `scripts/layer-check.sh` | the module layering (no upward import; the UI core free of `Lean.*` and direct IO) |
+| `scripts/purity-check.sh` | every non-Lean file is in `docs/PURITY.md` with its reason; C files short and `-Werror` |
+| `scripts/brand-check.sh` | the product name is IDEiL in every current file |
+| `scripts/feature-coverage.sh` | every feature row of `docs/FEATURES.md` has a test |
+| `crashdump` stage, `scripts/crashdump-check.sh` | no test run leaves a crash dump (the disk filled once) |
+| `home-guard` row (`scripts/home_guard.py`) | no run changes your `~/.config/ideil` or `~/Library/*/*ideil*` |
+| golden images (`gui-regress`) | the GUI's look: nine reference states at 0 px (any display, `IDEIL_GUI_SCALE=2`) |
+
+**Test projects** (wiped by every restart): the offline-friendly recipe in `docs/PLAN-6.md` "Test projects"
+(sources: the Rokicki checkout's `.lake/packages`, read / APFS-clone only; the fork clones; `~/.cache/mathlib`).
+Two notes from R's rebuild after today's restart: after cloning the forks `--no-checkout`, run
+`git -C .lake/packages/<pkg> checkout -q -f origin/sbs` for verso, subverso and VersoBlueprint before
+`lake update` (Lake refuses an empty work tree as "local changes"); about 42 MiB in all. **Current fork pins:**
+verso `sbs` `ea2e2ab3`, verso-blueprint `sbs` `01221494`, subverso `sbs` `7202fb62`; Mathlib `v4.35.0` (`56a00585`).
+
+**Hard rules** (unchanged; every brief repeats them):
+
+- **Never restart, shut down, log out or sleep the machine.** Real input only through the guarded
+  `scripts/mac-drive.sh` on a pinned pid under `scripts/gui-lock.sh`; no global event tap; no `osascript` to Finder
+  or System Events.
+- **Never touch `~/.config/ideil/`** (you keep your `theme.conf` there and edit it yourself), `~/Library/Caches/ideil/`,
+  VS Code or its data, your Rokicki checkouts, or processes an agent did not start. Every launch runs with a scratch
+  `HOME` (`scripts/home-isolate.sh`).
+- **Forks are pushed to `origin` (`eric-vergo`) only**; no pull requests or issues upstream.
+- **The embargoed upstream matter is not written down** in this repository, its commits or the forks.
+- Test children detached from crash reporters (`scripts/crashpad-off.sh`); agents never delete anything under
+  VS Code's folders — they list it for the overseer.
+
+## Round 6 (2026-11-10): the plan and rules as dispatched
 
 **State: round 6 dispatched (2026-11-10 ≈ 20:45 EST) from `b902b6b` (round 5's final head).** Plan:
 `docs/PLAN-6.md` (the executable version of `~/.claude/plans/federated-baking-widget.md`): inline LaTeX preview

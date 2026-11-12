@@ -73,7 +73,4 @@ title stays the page's own "Cross-Reference Redirection". Browser test
 `TestFindWithoutName.test_keeps_page_title`. No release note (small fix; an upstream PR body would
 carry `No-Changelog:`).
 
-Noticed, not fixed (outside the brief): `find.js` writes the `name` query parameter into the page
-with `innerHTML` ("Not found: name '…'" and the "Ambiguous" case), so a crafted `find/?name=<img
-onerror=…>` link runs script on any Verso manual site. Should be reported to Verso privately / fixed
-with `textContent`; left for Eric to decide.
+A private upstream matter noticed here is under embargo and is deliberately not described in this repository (redacted by R, round 6).
