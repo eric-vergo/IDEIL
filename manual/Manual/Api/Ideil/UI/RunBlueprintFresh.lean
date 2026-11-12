@@ -52,10 +52,4 @@ tag := "api-Ideil.UI.RunBlueprintFresh-defs"
 
 {apiDecl Ideil.UI.State.bpBanners}
 
-{apiDecl Ideil.UI.State.bpBackgroundBuild}
-
-{apiDecl Ideil.UI.State.bpForce}
-
-{apiDecl Ideil.UI.State.bpCheckedMsg}
-
 {apiDecl Ideil.UI.RunBlueprintFresh.handle}

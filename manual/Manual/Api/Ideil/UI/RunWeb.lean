@@ -36,8 +36,6 @@ tag := "api-Ideil.UI.RunWeb-defs"
 
 {apiDecl Ideil.UI.RunWeb.normalize}
 
-{apiDecl Ideil.UI.RunWeb.jumpHook}
-
 {apiDecl Ideil.UI.RunWeb.openPrompt}
 
 {apiDecl Ideil.UI.RunWeb.handle}

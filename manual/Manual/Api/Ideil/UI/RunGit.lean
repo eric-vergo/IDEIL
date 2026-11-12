@@ -44,10 +44,4 @@ tag := "api-Ideil.UI.RunGit-defs"
 
 {apiDecl Ideil.UI.State.gitCommitPrompt}
 
-{apiDecl Ideil.UI.State.commitFile?}
-
-{apiDecl Ideil.UI.State.gitRoot?}
-
-{apiDecl Ideil.UI.State.gitCommitCmd}
-
 {apiDecl Ideil.UI.RunGit.handle}

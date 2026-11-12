@@ -43,4 +43,4 @@ tag := "api-Ideil.UI.RunDialog-defs"
 
 {apiDecl Ideil.UI.State.helpPointer?}
 
-{apiDecl Ideil.UI.State.m1Pointer?}
+{apiDecl Ideil.UI.State.overlayPointer?}

@@ -41,5 +41,3 @@ tag := "api-Ideil.UI.State.Frame-defs"
 {apiDecl Ideil.UI.State.enclosingScan}
 
 {apiDecl Ideil.UI.State.prepareFrameGroup}
-
-{apiDecl Ideil.UI.State.prepareFrame}

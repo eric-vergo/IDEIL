@@ -33,9 +33,3 @@ tag := "api-Ideil.UI.State.Layout-defs"
 {apiDecl Ideil.UI.State.syncPanePts}
 
 {apiDecl Ideil.UI.State.savedPanes}
-
-{apiDecl Ideil.UI.State.panelTooSmallMsg}
-
-{apiDecl Ideil.UI.State.hitAt}
-
-{apiDecl Ideil.UI.State.tabAt}

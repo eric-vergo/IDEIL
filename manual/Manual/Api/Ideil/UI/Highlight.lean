@@ -51,6 +51,4 @@ tag := "api-Ideil.UI.Highlight-defs"
 
 {apiDecl Ideil.UI.HighlightCache.startOfLean}
 
-{apiDecl Ideil.UI.HighlightCache.startOf}
-
 {apiDecl Ideil.UI.HighlightCache.spansFor?}

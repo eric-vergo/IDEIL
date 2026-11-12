@@ -55,7 +55,7 @@ tag := "api-Ideil.UI.RunPanel-defs"
 
 {apiDecl Ideil.UI.State.findStep}
 
-{apiDecl Ideil.UI.State.replaceCurrent}
+{apiDecl Ideil.UI.State.panelListEnter}
 
 {apiDecl Ideil.UI.PanelTab.ring}
 
@@ -67,6 +67,6 @@ tag := "api-Ideil.UI.RunPanel-defs"
 
 {apiDecl Ideil.UI.State.findBlur}
 
-{apiDecl Ideil.UI.State.p4Mouse}
+{apiDecl Ideil.UI.State.findPanelMouse}
 
 {apiDecl Ideil.UI.RunPanel.handle}

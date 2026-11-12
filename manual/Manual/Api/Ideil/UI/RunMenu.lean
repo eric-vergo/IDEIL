@@ -39,8 +39,6 @@ tag := "api-Ideil.UI.RunMenu-defs"
 
 {apiDecl Ideil.UI.State.openContextMenuAtCursor}
 
-{apiDecl Ideil.UI.State.copyPathText}
-
-{apiDecl Ideil.UI.State.closeOthers}
+{apiDecl Ideil.UI.State.menuMouse}
 
 {apiDecl Ideil.UI.RunMenu.handle}

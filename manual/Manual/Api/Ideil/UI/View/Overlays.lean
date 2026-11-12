@@ -34,8 +34,6 @@ tag := "api-Ideil.UI.View.Overlays-defs"
 
 {apiDecl Ideil.UI.drawDialog}
 
-{apiDecl Ideil.UI.drawPopup}
-
 {apiDecl Ideil.UI.drawHover}
 
 {apiDecl Ideil.UI.drawCompletion}

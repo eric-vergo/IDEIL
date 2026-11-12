@@ -53,9 +53,7 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.vertMove}
 
-{apiDecl Ideil.UI.State.pageLines}
-
-{apiDecl Ideil.UI.State.moveSel}
+{apiDecl Ideil.UI.State.plainKey}
 
 {apiDecl Ideil.UI.State.setAbbrev}
 

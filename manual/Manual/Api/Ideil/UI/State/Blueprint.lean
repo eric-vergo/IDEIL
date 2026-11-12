@@ -30,8 +30,6 @@ tag := "api-Ideil.UI.State.Blueprint-types"
 
 {apiDecl Ideil.UI.BlueprintUpdate}
 
-{apiDecl Ideil.UI.BlueprintPending}
-
 {apiDecl Ideil.UI.BlueprintState}
 
 # Definitions

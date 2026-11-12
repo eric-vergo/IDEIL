@@ -59,7 +59,7 @@ tag := "api-Ideil.UI.ThemeSpec-defs"
 
 {apiDecl Ideil.UI.ThemeSpec.legacyGui}
 
-{apiDecl Ideil.UI.ThemeSpec.v2Extras}
+{apiDecl Ideil.UI.ThemeSpec.extraSlotStyle}
 
 {apiDecl Ideil.UI.ThemeSpec.darkExtras}
 

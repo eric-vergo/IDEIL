@@ -50,8 +50,4 @@ tag := "api-Ideil.UI.RunDiff-defs"
 
 {apiDecl Ideil.UI.State.knownFile?}
 
-{apiDecl Ideil.UI.State.noPairMessage}
-
-{apiDecl Ideil.UI.State.comparatorAudit}
-
 {apiDecl Ideil.UI.RunDiff.handle}

@@ -38,6 +38,6 @@ tag := "api-Ideil.UI.RunSorries-defs"
 
 {apiDecl Ideil.UI.State.sorriesMsg}
 
-{apiDecl Ideil.UI.State.b5Kick}
+{apiDecl Ideil.UI.State.sorriesKick}
 
 {apiDecl Ideil.UI.RunSorries.handle}

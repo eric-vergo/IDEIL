@@ -52,8 +52,4 @@ tag := "api-Ideil.UI.RunTree-defs"
 
 {apiDecl Ideil.UI.State.treeMouse}
 
-{apiDecl Ideil.UI.State.quickLabel}
-
-{apiDecl Ideil.UI.State.fileItems}
-
 {apiDecl Ideil.UI.RunTree.handle}

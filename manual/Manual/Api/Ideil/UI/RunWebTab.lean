@@ -64,8 +64,6 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 
 {apiDecl Ideil.UI.State.activateWebTab}
 
-{apiDecl Ideil.UI.State.openWebTab}
-
 {apiDecl Ideil.UI.RunWebTab.draw}
 
 {apiDecl Ideil.UI.RunWebTab.handle}

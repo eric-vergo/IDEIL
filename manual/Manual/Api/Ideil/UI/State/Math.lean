@@ -63,5 +63,3 @@ tag := "api-Ideil.UI.State.Math-defs"
 {apiDecl Ideil.UI.State.editorCellOff?}
 
 {apiDecl Ideil.UI.State.mathBlockAt?}
-
-{apiDecl Ideil.UI.State.displaySpan?}

@@ -41,5 +41,3 @@ tag := "api-Ideil.UI.Session-defs"
 {apiDecl Ideil.UI.State.tabOfPath?}
 
 {apiDecl Ideil.UI.State.applySession}
-
-{apiDecl Ideil.UI.State.splitRestored}

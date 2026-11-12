@@ -67,6 +67,4 @@ tag := "api-Ideil.UI.RunMarkdown-defs"
 
 {apiDecl Ideil.UI.State.refreshPreviewsGroup}
 
-{apiDecl Ideil.UI.State.refreshPreviews}
-
 {apiDecl Ideil.UI.RunMarkdown.handle}

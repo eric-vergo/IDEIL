@@ -51,8 +51,6 @@ tag := "api-Ideil.UI.Hover-defs"
 
 {apiDecl Ideil.UI.Hover.maxCols}
 
-{apiDecl Ideil.UI.Hover.unescapeMd}
-
 {apiDecl Ideil.UI.Hover.layoutAll}
 
 {apiDecl Ideil.UI.Hover.layoutLines}

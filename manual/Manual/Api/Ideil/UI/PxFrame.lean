@@ -29,10 +29,6 @@ shortTitle := "UI.PxFrame"
 tag := "api-Ideil.UI.PxFrame-defs"
 %%%
 
-{apiDecl Ideil.UI.PxFrame.rowInked}
-
-{apiDecl Ideil.UI.PxFrame.overlayTiles}
-
 {apiDecl Ideil.UI.PxFrame.tiles}
 
 {apiDecl Ideil.UI.PxFrame.rectPt}
@@ -44,8 +40,6 @@ tag := "api-Ideil.UI.PxFrame-defs"
 {apiDecl Ideil.UI.PxFrame.cardOps}
 
 {apiDecl Ideil.UI.PxFrame.borderOps}
-
-{apiDecl Ideil.UI.PxFrame.popupShadows}
 
 {apiDecl Ideil.UI.PxFrame.screen}
 

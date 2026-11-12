@@ -53,10 +53,6 @@ tag := "api-Ideil.UI.RunWebJump-defs"
 
 {apiDecl Ideil.UI.State.bpRoot}
 
-{apiDecl Ideil.UI.State.declFoundMsg}
-
-{apiDecl Ideil.UI.State.toOtherGroupForJump}
-
-{apiDecl Ideil.UI.State.jumpToDecl}
+{apiDecl Ideil.UI.State.webTabEvent}
 
 {apiDecl Ideil.UI.RunWebJump.handle}

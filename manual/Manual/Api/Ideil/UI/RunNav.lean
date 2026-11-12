@@ -50,21 +50,13 @@ tag := "api-Ideil.UI.RunNav-defs"
 
 {apiDecl Ideil.UI.State.openOutline}
 
-{apiDecl Ideil.UI.State.renamePrompt}
-
-{apiDecl Ideil.UI.State.renameNothingMsg}
-
-{apiDecl Ideil.UI.State.mentionsPending}
-
-{apiDecl Ideil.UI.State.mentionsJob}
-
-{apiDecl Ideil.UI.State.mentionsText}
-
 {apiDecl Ideil.UI.cellOf}
 
 {apiDecl Ideil.UI.hoverRect}
 
 {apiDecl Ideil.UI.completionRect}
+
+{apiDecl Ideil.UI.State.popupMouse}
 
 {apiDecl Ideil.UI.State.popupPointer?}
 

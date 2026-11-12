@@ -48,10 +48,4 @@ tag := "api-Ideil.UI.RunSplit-defs"
 
 {apiDecl Ideil.UI.State.splitEditor}
 
-{apiDecl Ideil.UI.State.joinEditors}
-
-{apiDecl Ideil.UI.State.focusOtherGroup}
-
-{apiDecl Ideil.UI.State.focusGroupCmd}
-
 {apiDecl Ideil.UI.RunSplit.handle}

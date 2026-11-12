@@ -51,10 +51,4 @@ tag := "api-Ideil.UI.RunTreeOps-defs"
 
 {apiDecl Ideil.UI.State.treeInlineMsg?}
 
-{apiDecl Ideil.UI.State.treeInlineMouse?}
-
-{apiDecl Ideil.UI.State.treeOpLabel}
-
-{apiDecl Ideil.UI.State.treeOpPrompt}
-
 {apiDecl Ideil.UI.RunTreeOps.handle}

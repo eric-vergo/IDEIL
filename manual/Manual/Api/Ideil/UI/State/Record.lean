@@ -32,10 +32,6 @@ tag := "api-Ideil.UI.State.Record-types"
 
 {apiDecl Ideil.UI.Drag}
 
-{apiDecl Ideil.UI.SidebarState}
-
-{apiDecl Ideil.UI.Popup}
-
 {apiDecl Ideil.UI.Overlay}
 
 {apiDecl Ideil.UI.WebState}
