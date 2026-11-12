@@ -25,7 +25,8 @@
 #      defines the same global, so the manual works offline),
 #      and that every screenshot a page shows is in the site;
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
-#      Command References current; IDEIL_DOCS_COVERAGE=off skips it).
+#      Command References current, every module outside Ideil/UI and IdeilGui described by an
+#      Architecture chapter; IDEIL_DOCS_COVERAGE=off skips it).
 # --fingerprint prints the fingerprint and exits (bundle-app.sh uses it).
 # Not part of `lake build` of the app; scripts/qa.sh runs it as the stage `docs` (IDEIL_QA_DOCS=off
 # skips it). The first build fetches and builds verso (~1 GB under manual/.lake, a few minutes).
@@ -43,7 +44,7 @@ for a in "$@"; do
   case "$a" in
     --force) force=1 ;;
     --fingerprint) printfp=1 ;;
-    -h|--help) sed -n '5,35p' "$0"; exit 0 ;;
+    -h|--help) sed -n '5,36p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--force] [--fingerprint]" >&2; exit 2 ;;
   esac
 done

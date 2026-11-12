@@ -1,0 +1,234 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "The Test System" =>
+%%%
+tag := "arch-testing"
+%%%
+
+IDEiL is tested in layers, from pure functions to the real app driven by a script, and its
+repository is held to a handful of *gates* — checks that fail the build of a release when a rule is
+broken, rather than documents that ask people to follow it. `scripts/qa.sh` runs all of them that
+need no display (about eight minutes); the GUI suites run separately, under a lock, because they
+open windows.
+
+The layering follows from the architecture. Because the editor is a pure reducer
+({ref "arch-overview-reducer"}[The Pure Reducer]), most of its behaviour can be tested by feeding it
+events and comparing states and frames, without a terminal or a window; only what lies outside the
+reducer — the shells, the operating system, the engines' processes, the pixels — needs the slower
+layers.
+
+# The Test Layers
+%%%
+tag := "arch-testing-layers"
+%%%
+
+: Unit — `ideil-test` (`LeanTests/Unit.lean`)
+
+  The core, the lexers, the terminal layer, the runtime's pty calls, the project services' pure
+  parts and the reducer driven by keys: open, type, save, undo, find, the file tree, git, the diff,
+  the terminal emulator against its fixtures.
+
+: Stub — `ideil-gui-test` (`LeanTests/Gui.lean` and the modules it runs)
+
+  The GUI shell's own loop on a *stub backend* (`IdeilGui.Stub`), which records what would be
+  drawn and lets the test inject input: the menus, mouse handling, dialogs, the pixel chrome, the
+  web tabs, math rendering, the find bar, sessions, themes — each in a test module of its own. The
+  stub runs the same code as the real app, and the scripted-GUI step language (below) runs on it
+  too, so a script can be checked without a window.
+
+: Engine — `ideil-engine-test`, `tests/engine/run.sh`
+
+  The engines' pure helpers that need `Lean.*`, then the three engines against fixture files with
+  expected outputs, and the supervised engine against the embedded one directly; the watchdog
+  through `ideil-engine --watch` ({ref "arch-engine-tests"}[The Engines]).
+
+: Runtime, interpreter, kernel — `ideil-rt-test`, `ideil-interp-test`, `tests/kernel/run.sh`
+
+  File and process calls against the real system; the IR interpreter against Lean's own evaluator
+  on a corpus of fifty programs; the kernel checks ({ref "arch-kernel-tests"}[Kernel Checks]).
+
+: Pty — `python3 -m unittest discover -s tests/pty`
+
+  The real terminal editor `ideil`, run in a pseudo-terminal and read through the `pyte` terminal
+  model: 115 *scenarios* in `tests/scenarios/` and Python test modules for the flows that need more
+  (projects and builds, blueprints, crashes and recovery, the engines in the editor, a Mathlib
+  project when `IDEIL_MATHLIB_DIR` is set, a stress run).
+
+: Scripted GUI — `scripts/gui-smoke.sh`, `scripts/gui-regress.sh`
+
+  The real macOS app under a step script, with screenshots, assertions on the app's state, pixel
+  checks and golden images.
+
+Every test executable switches off the user's settings files before it runs (each settings module
+has a `disabled` flag), and the pty suite and the GUI scripts set the corresponding `IDEIL_*`
+variables to `off`, so no test can read or change a user's configuration.
+
+# Scenarios
+%%%
+tag := "arch-testing-scenarios"
+%%%
+
+A scenario is a text file of steps run against the terminal editor in a pseudo-terminal of a given
+size: open a file, type, press keys, wait for text, check a screen row against a regular expression,
+check a file's contents on disk, take a screenshot, wait for the exit code.
+
+```
+open $TMP/new.lean
+expect_row -1 ^IDEiL  .*new\.lean  Ln 1, Col 1
+type theorem t : 1 = 1 := rfl<Enter>-- ∀ x, x = x
+expect Ln 2, Col 14
+key C-s
+expect Saved
+assert_file $TMP/new.lean theorem t : 1 = 1 := rfl\n-- ∀ x, x = x\n
+key C-q
+wait_exit 0
+```
+
+The runner (`tests/pty/harness_py.py`) gives each scenario its own temporary directory, a time
+limit, and the isolation variables. Scenarios are the regression tests of choice for a reported
+bug: the bug's steps become a file, and the file stays.
+
+For interactive investigation, `tests/harness/` drives the same binary from the command line — a
+daemon that runs the app under a pty, an `xterm.js` oracle for the text, cursor and attributes, and
+a headless browser for PNG screenshots of the terminal — so that a person or an agent can explore
+the terminal editor step by step and turn what they find into a scenario.
+
+# Scripted GUI Runs
+%%%
+tag := "arch-testing-gui"
+%%%
+
+The macOS app reads a step script from `IDEIL_GUI_SCRIPT` (`IdeilGui.Script`): `wait`, `key`,
+`type`, `mouse press|release|drag|wheel` at a cell or *at a named target*, `move`, `menu <Menu>
+<Item>`, `resize`, `shot <png>`, `quit`, and two assertion steps, `expect` and `probe`, which read
+the state and the composed screen of the last frame (`IdeilGui.Probe`: the active tab, the cursor,
+the overlay, the panel, the messages, the web tabs, …) and wait until a condition holds or fail the
+run. The script's events are injected into the real event loop at frame boundaries; real input
+still flows.
+
+```
+resize 140 40
+wait 1500
+mouse press @text:bar_:=_1 left 2
+mouse release @text:bar_:=_1
+menu Edit Find
+expect find ~ /5 case=smart word=false regex=false
+mouse click @find.word
+expect find ~ /4 case=smart word=true regex=false
+shot a3_find_word.png
+```
+
+*Named targets* are what make such scripts robust: every clickable part of the pixel chrome — a
+tab, a button, a toggle, a line of text — registers a name with its rectangle, and a step can say
+`@find.word` instead of a pixel position, so a change of layout does not break the script, while a
+target that disappeared does. Each user-visible feature gets a *mouse-only* script (only `wait`,
+`move`, `mouse`, `menu`, `resize`, `shot`, `quit` and assertions), so that everything can be reached
+without a keyboard shortcut. The named targets are part of the user interface's hit testing,
+documented with it ({ref "arch-gui"}[the GUI shell]).
+
+`scripts/gui-smoke.sh` runs a smoke script and the per-feature scripts; `scripts/gui-regress.sh`
+runs regression scripts with pixel checks on their shots, and the *golden-image* comparison
+(`tests/gui/golden.sh`): the chrome's stable states — the empty window, a project, split tabs, the
+problems panel, the palette, a tab menu, the find bar, the rendered math — at a fixed size and
+theme, compared with `tests/gui/golden/*.png` within a small per-channel tolerance, with the
+blinking cursor and the timing-dependent status card masked. Running it with the text renderer
+switched (`GOLDEN_ENV=IDEIL_UI_TEXT=stb`) must make it fail, which shows the comparison is sharp
+enough. Updating the goldens is an explicit flag, and the new images are reviewed before they are
+committed.
+
+A further golden pins the GUI's hit testing without pixels: for a matrix of chrome states, the stub
+suite probes a grid of window points and digests what a press, a drag and a hover at each point
+would do, along with the named targets and the composed frame, and compares the digests with
+`tests/b5/hit-digests.txt`. A refactor of the hit path or the painters must leave every digest
+unchanged; a change that is meant to change them says so and regenerates the file.
+
+Real input — clicking from another app, physical window drags — is checked by hand or with
+`scripts/mac-drive.sh`, which posts events only to a process it started, after checking that the
+window is frontmost and the pointer inside it, from an allow-list of keys.
+
+All GUI suites take a lock (`/tmp/ideil-gui.lock`), so two of them never compete for the screen.
+
+# The Feature Registry
+%%%
+tag := "arch-testing-features"
+%%%
+
+`docs/FEATURES.md` is a matrix with one row per registered feature — every palette command, menu
+entry, key binding, mouse target and setting — and one column per test layer, each cell naming the
+tests that exercise it (by check name, scenario, test method or script). The registry is read from
+the code, not maintained by hand: `ideil-features` (`LeanTests/FeatureDump.lean`) prints the command
+table, the macOS menu bar and the terminal's menu tree, the key map and its chords, and the
+configuration keys, and `scripts/feature-coverage.sh` checks the matrix against it. It fails when a
+feature has no row, when a row names a feature that is gone, and when a row cites a test that does
+not exist. A new command without a test therefore cannot land unnoticed, and a renamed test cannot
+silently orphan its rows.
+
+The manual has the same discipline ({ref "arch-testing-gates"}[Gates]): every row of the matrix must
+map to a section of the User Guide, and the Key and Command References are generated from the same
+registry.
+
+# Gates
+%%%
+tag := "arch-testing-gates"
+%%%
+
+: `build` — `lake build --wfail`
+
+  Every target, test executables included, with warnings as errors; every C and Objective-C object
+  is compiled with `-Werror`.
+
+: `purity` — `scripts/purity-check.sh`
+
+  The toolchain's runtime IO appears only on the allow list of `docs/PURITY.md` and never under
+  `Ideil/Rt/`; every C file is under a hundred lines; every non-Lean file in the repository is in
+  the ledger, with a header comment, a purpose and a comment on every function; and the manual's
+  Non-Lean Surface part matches the ledger ({ref "arch-overview-io"}[Where IO Happens]).
+
+: `brand`
+
+  The product is written *IDEiL* in everything a person reads; environment variables stay
+  `IDEIL_*` and Lean names `Ideil`. The gate has a self-test.
+
+: `feature-coverage`, `docs`
+
+  The feature matrix above; and `scripts/docs-build.sh`, which builds this manual (a warning fails
+  it — a missing docstring, a broken reference, an example whose output changed), checks the site,
+  and runs `scripts/docs-coverage.sh`: every feature row has a User Guide section, every `IDEIL_*`
+  variable is described, the generated references are current, and every module outside the user
+  interface is described by an Architecture chapter.
+
+: `abbrev-sync`, `theme-sync`
+
+  The generated abbreviation table and the VS Code theme tables are regenerated from their vendored
+  sources and must match the committed ones.
+
+: `home-leak`, `crashdump`
+
+  A test executable run with a throwaway home directory must leave it empty; and a QA run must
+  leave no new crash dumps behind (`scripts/crashdump-check.sh`, which only reads the crash
+  folders). Test scripts detach from an inherited crash reporter first, so a child that aborts
+  writes a small report instead of a full memory dump.
+
+The gates are shell or Python, not Lean, on purpose: each must run before anything is built, or
+around binaries from outside, and each says so in its header.
+
+# Modules
+%%%
+tag := "arch-testing-modules"
+%%%
+
+The test code lives outside the `Ideil` library: `LeanTests/` (the test executables' mains and
+modules, and `LeanTests/Support`, the shared helpers: the check callback and counter, event
+builders, mouse helpers, GUI fixtures, temporary directories), `tests/` (fixtures, scenarios, the
+pty suite, the engine and kernel suites, the GUI scripts and goldens, the terminal harness) and
+`scripts/` (the gates and the suite runners). The two production modules written for the tests are
+`IdeilGui.Script` and `IdeilGui.Probe` in the GUI shell, and `IdeilGui.Stub`, the stub backend.

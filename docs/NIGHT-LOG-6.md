@@ -171,3 +171,4 @@ only).
   Stub keystroke frame 4.5 → 3.4 ms, targets file 1.05 → 0.14 ms. qa.sh PASS (584 s, main `fb10f61` merged),
   names = main + 34, gui-smoke, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS; a4_live_check
   fails on main too (1× display). 0 new crash dumps. `docs/status/WP6-B5a.md`.
+- 2026-11-11 19:27 D3a (Opus, `wt-d3a`): Architecture part — 12 chapters + 2 D3b placeholders (~20k words, 35 build-checked Lean examples), docs-coverage module mapping gated 93/93 outside UI/GUI (UI/GUI report-only 11/144); qa.sh PASS 566 s, docs-build PASS (57 pages); captures docs/qa/round7/d3a; `docs/status/WP6-D3a.md`.
