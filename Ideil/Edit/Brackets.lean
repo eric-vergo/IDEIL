@@ -21,7 +21,6 @@ namespace Ideil.Edit.Brackets
 open Ideil.Core Ideil.Lang
 
 /-- The bracket pairs `(open, close)` that `matchAt` recognises. -/
-/-- The bracket pairs  that  recognises. -/
 def pairs : Array (Char × Char) :=
   #[('(', ')'), ('[', ']'), ('{', '}'), ('⟨', '⟩'), ('⦃', '⦄'), ('«', '»')]
 
