@@ -40,9 +40,9 @@ and, for the GUI, one entry in `ideil-gui`'s `moreLinkObjs` or in the archive `i
 Each C file stays under 100 lines (`docs/PURITY.md`).
 
 Lake tracks a source file but not the headers it includes, so `cObj` adds them itself:
-`localHeaders` follows the `#include "…"` lines of the source through `c/`, and the hashes of those
-headers' contents join the object's trace. Editing `c/ideil_gui.h` rebuilds exactly the objects
-that include it; touching a file without changing it rebuilds nothing.
+`localHeaders` follows the `#include "…"` lines of the source and of its headers, and the hashes
+of those headers' contents join the object's trace. Editing `c/ideil_gui.h` rebuilds exactly the
+objects that include it; touching a file without changing it rebuilds nothing.
 
 ## The GUI link
 
@@ -79,9 +79,10 @@ def raylibPrefix : IO String := do
   if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
   return "/opt/homebrew/opt/raylib"
 
-/-- The headers that `file` includes with `#include "…"`, transitively, resolved against `file`'s
-directory; names that do not exist there (system headers) are skipped. Lake does not track headers
-itself, so `cObj` hashes these into the object's trace. -/
+/-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as
+the compiler does for quotes: against the directory of the file that includes it, then against
+`file`'s; names found in neither (system headers) are skipped. Lake does not track headers itself,
+so `cObj` hashes these into the object's trace. -/
 partial def localHeaders (file : System.FilePath) : IO (Array System.FilePath) :=
   go #[file] #[]
 where
@@ -92,7 +93,8 @@ where
     for l in (← IO.FS.readFile f).splitOn "\n" do
       if l.startsWith "#include \"" then
         let name := ((l.drop 10).takeWhile (· != '"')).toString
-        let h := (file.parent.getD ".") / name
+        let near := (f.parent.getD ".") / name
+        let h := if ← near.pathExists then near else (file.parent.getD ".") / name
         if !seen.contains h && (← h.pathExists) then
           seen := seen.push h
           todo := todo.push h

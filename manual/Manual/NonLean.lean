@@ -800,6 +800,13 @@ tag := "non-lean-test-suites-and-harness"
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
   `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`.
 
+: `tests/build/local_headers.sh` (code)
+
+  The lakefile's header tracking (`localHeaders`) on a nested header in a subdirectory
+  (`tests/fixtures/cheaders`). Why not Lean: Shell, not Lean: the function lives in lakefile.lean,
+  which no Lean module can import; the script copies its text into a scratch file and runs it with
+  the toolchain's `lean`. Licence: Apache-2.0.
+
 : `tests/engine/watchdog.sh` (code)
 
   The supervised engine's watchdog, driven through `ideil-engine --watch`. Why not Lean: Shell, not
