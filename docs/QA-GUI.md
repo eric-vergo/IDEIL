@@ -156,7 +156,7 @@ bash scripts/watch.sh status              # on/off, suite, since, the watch slot
   waits for it, that flow runs hidden instead (`watch: <flow> runs hidden (…)`).
 - **Results**: as a hidden run (same flows, checks, logs, summary); a flow that fails watched runs once more
   hidden (`retried hidden`); `accept.sh`'s row starts with `(watched)`.
-- **Cost**: a watched gui-smoke is serial: about 12 minutes against about 70 s hidden (`docs/status/WP6-W1.md`),
+- **Cost**: a watched gui-smoke is serial: about 11 minutes (652 s measured, half of its flows yielded to another runner's lock and ran hidden) against about 70 s hidden (`docs/status/WP6-W1.md`),
   and `accept.sh`'s phase 2 waits for it; a watched golden about the same as hidden (≈ 75 s).
 
 ### Reading accept.sh
