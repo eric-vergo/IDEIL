@@ -39,11 +39,16 @@ esac
 echo "mac-menu-check: launching $app"
 work="$(mktemp -d /tmp/ideil-menu.XXXXXX)"
 cp "$root/tests/fixtures/ok.lean" "$work/ok.lean"
-before="$(bash "$here/mac-drive.sh" pid 2>/dev/null)"
+# round 6 X3: the pid of the app this check opened: a new process of $app's own executable (not "the newest
+# ideil-gui": other worktrees' background test instances run at the same time and are newer)
+# app_pids: the pids of processes running this bundle's executable, sorted.
+app_pids() { ps -axo pid=,command= | awk -v a="$app/Contents/MacOS/IDEiL" 'index($0, a) == 1 || index($0, " " a) { print $1 }' | sort; }
+before="$(app_pids)"
 open -n --env IDEIL_RECOVERY=off --env IDEIL_RECENT=off --env IDEIL_CONFIG=off --env IDEIL_SESSION=off --env IDEIL_GUI_QUIT_MS=40000 -a "$app" "$work/ok.lean"
+pid=""; t=0
+while [ -z "$pid" ] && [ $t -lt 40 ]; do sleep 0.25; t=$((t + 1)); pid="$(comm -13 <(echo "$before") <(app_pids) | tail -1)"; done
 sleep 4
-pid="$(bash "$here/mac-drive.sh" pid 2>/dev/null)"
-if [ -z "$pid" ] || [ "$pid" = "$before" ]; then echo "mac-menu-check: FAIL (the app did not start)"; exit 1; fi
+if [ -z "$pid" ]; then echo "mac-menu-check: FAIL (the app did not start)"; exit 1; fi
 export IDEIL_PID="$pid"
 # round 6 T0: wait for the menu bar (up to 20 s more) instead of trusting the 4 s: on 2026-11-11 it was not
 # there after 4 s twice in a row, and the later steps passed

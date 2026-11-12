@@ -65,7 +65,8 @@ jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 
 # ideil_pid: print the pid to drive: $IDEIL_PID when set, else the newest ideil-gui / IDEiL.app
-# process found with ps (smallest elapsed time); prints nothing when there is none.
+# process found with ps (smallest elapsed time) that is not a background test instance; prints nothing
+# when there is none.
 ideil_pid() {
   if [ -n "${IDEIL_PID:-}" ]; then echo "$IDEIL_PID"; return; fi
   # `ps` (pgrep is unreliable in sandboxed shells); the bundle runs Contents/MacOS/IDEiL (the GUI; WP3-U3b),
@@ -74,7 +75,12 @@ ideil_pid() {
   ps -axo pid=,etime=,comm= | awk 'tolower($3) ~ /(\/ideil-gui|ideil\.app\/contents\/macos\/ideil)$/ {
       t = $2; d = 0; if (t ~ /-/) { split(t, a, "-"); d = a[1]; t = a[2] }
       n = split(t, f, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + f[i]; s += d * 86400
-      print s, $1 }' | sort -n | head -1 | awk '{ print $2 }'
+      print s, $1 }' | sort -n | awk '{ print $2 }' | while read -r c; do
+    # round 6 X3: never a background test instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: other worktrees'
+    # scripted runs, never frontmost); `ps -E` shows a process's environment
+    ps -E -p "$c" -o command= 2>/dev/null | grep -q 'IDEIL_GUI_BACKGROUND=1' && continue
+    echo "$c"; break
+  done
 }
 # need_pid: set the global `pid` from ideil_pid, or die when no IDEiL process is running.
 need_pid() { pid="$(ideil_pid)"; [ -n "$pid" ] || die "no IDEiL process (start the app first)"; }

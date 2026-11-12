@@ -133,7 +133,7 @@ add_rows() {
     local st secs log ta tb
     st="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$d/summary.tsv")"; secs="$(awk -F'\t' -v f="$c" '$1 == f { print $3 }' "$d/summary.tsv")"
     log="$d/$c.log"; tb="$(stat -f %m "$log" 2>/dev/null || echo 0)"; ta="$(python3 -c "print($tb - ${secs:-0})")"
-    local again=""; case " ${RETRIED:-} " in *" $c "*) again="retried alone (failed while the others ran: $d/$c.first.log); " ;; esac
+    local again=""; case " ${RETRIED:-} " in *" $c "*) again="retried (failed once under load: $d/$c.first.log); " ;; esac
     if [ "$st" = ok ]; then row "$c" PASS "${secs%.*}" "$again$(summary "$c" "$log")" "$log" "$ta" "$tb"
       if [ "$c" = bundle-test ]; then bash scripts/tree-stamp.sh write "accept-$c" "$log"  # its key has the bundle
       else IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write "accept-$c" "$log"; fi
@@ -163,6 +163,16 @@ if [ ${#tail[@]} -gt 0 ]; then
   echo "accept: locked tail under the GUI lock: ${tail[*]} ($(bash scripts/gui-lock.sh status | sed 's/^gui-lock: //'))"
   tl0=$(now)
   bash scripts/gui-lock.sh run --why "accept.sh locked tail ($root)" python3 -I scripts/par.py --serial --no-slot '*' --logs "$TL" --title tail "$TJ" >"$TL/par.out" 2>&1
+  # a locked check that failed: once more, under the lock again (load-sensitive AX timings), reported
+  for c in "${tail[@]}"; do
+    [ "$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$TL/summary.tsv")" = ok ] && continue
+    echo "accept: $c failed in the locked tail; once more (first log $TL/$c.first.log)"
+    mv "$TL/$c.log" "$TL/$c.first.log"; cmd="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$TJ")"; t=$(now)
+    if bash scripts/gui-lock.sh run --why "accept.sh: $c once more ($root)" bash -c "$cmd" >"$TL/$c.log" 2>&1; then
+      RETRIED="${RETRIED:-} $c"; secs="$(python3 -c "print(round($(now) - $t, 1))")"
+      awk -F'\t' -v OFS='\t' -v f="$c" -v s="$secs" '$1 == f { $2 = "ok"; $3 = s } { print }' "$TL/summary.tsv" >"$TL/summary.tmp" && mv "$TL/summary.tmp" "$TL/summary.tsv"
+    fi
+  done
   tl1=$(now)
   sum="$(awk -F'\t' '{ s += $3 } END { print s + 0 }' "$TL/summary.tsv" 2>/dev/null)"
   lockheld="$(python3 -c "print(round($sum))")"; lockwait="$(python3 -c "print(max(0, round($tl1 - $tl0 - $sum)))")"

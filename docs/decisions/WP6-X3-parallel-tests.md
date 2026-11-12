@@ -3,8 +3,9 @@
 ## Problem
 Round 6 was bound by its own tests: ~45–60 minutes of suites per package, and every GUI suite serialised across
 all agents by `/tmp/ideil-gui.lock` (introduced when two agents' app windows fought for focus and keys). On
-2026-11-11 19:02–19:53 one agent's gui-smoke → gui-regress → mac-smoke chain held the lock for 51 minutes while
-two others waited.
+2026-11-11 the lock directory stayed taken from 19:02 to 19:53 (another package's gui-smoke, gui-regress and
+mac-smoke back to back) while two other runners polled for it; this package's own tail later waited 858 s and more
+behind such old-style holders.
 
 ## Classification: what each check really needs
 
@@ -81,13 +82,46 @@ no shot name repeats across `tests/gui/*.txt`). What was shared, and how it is s
   `--serial` as before; `--no-pty` / `--no-docs` for accept.sh.
 - `scripts/gui-lock.sh`, `scripts/tree-stamp.sh`, `scripts/accept.sh`: `docs/QA-GUI.md` "Parallel suites…".
 
+## Machine-wide slots
+The first accept.sh run let seven suites start eight workers each: 98 % CPU (36 % user, 62 % system), and the timing
+checks failed (`50k first frame`, `R6M2 … keystroke frame under 9 ms`, `vt feeds 2 MB … under 1 s`, the O1 scanner,
+QA7-311, v7_split's double click). Now every leaf job (a GUI flow, a pty shard, an engine lane, a qa stage) first takes
+one of `IDEIL_TEST_SLOTS` slots (default cores / 2 = 12 here): an exclusive `flock` on `/tmp/ideil-test-slots/slot-<k>`
+held by the runner process, shared by every runner of every worktree, released by the kernel if a runner dies.
+Coordinators (accept.sh's suites, qa.sh's pty stage, the locked tail) take none, so nothing can deadlock. With slots
+the same run averaged 80 % busy and phase 2 took 321 s while other agents also ran; alone on the merged tree 196 s.
+
+## Retries (reported, never silent)
+Three levels, each only for a failure under parallel load and each named in the output: a pty test failing in its
+shard runs once more alone after the shards (`pty: retried alone: <id> …`); an engine lane or a GUI flow likewise
+(`engine: retried alone: <lane> …`, `gui-smoke: retried alone: <flow> …`); accept.sh reruns a whole check that failed
+while the others ran, once, after phase 2 (`retried alone (failed while the others ran: <first log>)` in its row).
+A check passes only when that run passes; a real breakage fails twice (the four deliberate breakages below).
+qa.sh retries its `unit` stage alone the same way (`unit=ok(retried)`).
+
 ## Timing-sensitive checks
 - `50k first frame < 150 ms` and the other `ideil-test` timings: `qa.sh` reruns a failed `unit` stage once alone
   (`unit=ok(retried)`); F-2 (`wt-f2`) moves those checks to CPU time, which makes the retry moot.
 - pty: the paste (< 4 s), resize (< 3 s) and stuck-worker (< 12 s) limits are unchanged; a failure under load is
   retried alone and reported (above).
 - engine: the watchdog lane's respawn timings, the header-cycle RSS check (RSS is not load-sensitive): a failed lane
-  is retried alone and reported.
+  is retried alone and reported (seen once: `watchdog stuck rule: 1 pids, 0 notes`, the spinning worker got about
+  50 % of a core over 3 s, below the rule's 80 %; passed alone).
+- `test_crash.CrashTest.test_supervised_deleted_runaway_eval_respawns` (the overseer's report: 14.5 s of its 15 s
+  alone). Its time is the watchdog's: `IDEIL_WORKER_RSS_POLL_MS` (default 3000 ms) polls, and
+  `Supervised.stuckDecide` replaces the worker only after two hot idle polls in a row (CPU ≥ 80 % of a core over the
+  poll) and `IDEIL_WORKER_STUCK_MS` (5000 ms) after the update; the first idle poll only takes the reference, so it is
+  three polls (9–12 s, plus the update's own elaboration) before the restart, against a 15 s wait and a 12 s assert.
+  The test now runs the same rule at a 1 s poll and a 3 s stuck time (the existing env knobs) and derives its limits
+  from them (max(stuck, 3 polls) + one poll + 8 s = 12 s for the note, + 4 s for the assert): 4.5–4.7 s alone, 3.6–4.8 s
+  with six copies at once. What it guards (the stuck worker is replaced, by the rule, the CPU goes idle) is unchanged.
+  Finding (product, not changed): under a saturated machine the spinning thread may get less than 80 % of a core
+  and the rule then never fires (the engine lane above); a user on a loaded machine would see the runaway worker kept.
+- `v6_pages` step 41 (the Source Control tooltip, F-2: once in six foreground gui-smoke runs): 0 failures in 12
+  background runs (6 at once) and in every gui-smoke of this package. The tooltip waits 1.5 s of rest
+  (`PxTargets.tooltipDelay`); a key, a press, or a new pointer position restarts it (`IdeilGui/Loop.lean`: the
+  backend's `pointerLeft` / `pointerPt`), and a visible foreground window receives the real pointer's enter / leave /
+  move events. Likely the same cause as the old way's golden failure below; not established (no failing trace).
 - The external engine outside any project: `lean` resolves elan's default channel `leanprover/lean4:stable` over
   the network on every start (measured 14 s on the phone hotspot; `lean --version` in `/tmp`). Eight shards doing it
   at once timed out the 20 s idle waits of every `ExternalEngineUI` test and some scenarios (even alone 5 of them
@@ -109,3 +143,31 @@ no shot name repeats across `tests/gui/*.txt`). What was shared, and how it is s
 - The `lakeproj` lane (one `lake build` of the in-repo fixture), the `rok` lane (two Mathlib imports, ~1.5–2.5 min,
   the engine suite's long pole), golden's two math runs, the Mathlib pty tests (one group).
 - Within one checkout the builds stay serial (one `lake build` per target set first; the runners skip theirs).
+
+## Equivalence (old run vs new run, on the same code)
+Old = main `0ba0aff` in a detached worktree (`IDEIL-wt-x3-base`), the serial scripts, foreground windows under the
+lock. New = this branch, parallel, background instances.
+
+| suite | old | new | same? |
+|---|---|---|---|
+| pty | `Ran 225 tests`, `OK`, 225 × ok (IDEIL_MATHLIB_DIR set) | `Ran 225 tests`, `OK`, 225 × ok | identical per test (225 of 225 outcome lines compared) |
+| engine | `engine tests: 301 passed, 0 failed` | `engine tests: 301 passed, 0 failed` (and the same SKIP lines) | yes |
+| gui-smoke | PASS (53 checks incl. t1b); 179 shots | PASS; the same 179 shot names; t1b expect counts web 36, noper 20, fresh 30, infoview 28, chrome 54, search 11, outline 10 + 10, v5 10 (every new run); the old run's per-flow result lines were lost with its log (a shared scratch directory was reused by another agent) | 28 shots byte-identical; 170 of 176 differ only in rows where two new runs also differ from each other (the random temp folder names in the title, tree and status bar); the other 6 show async state at an unasserted shot (engine still busy vs done, a build spinner frame, a toast) — the same run-to-run variance, not the mode |
+| gui-regress probes | qa6_a12 1300 → 2; infoview ink 6953 → 0; v2: 1000 962 896 96 0 920 822 60 | identical numbers | yes |
+| golden (9 images) | **2 FAIL** (v3_4_palette 1600 px, v3_5_tab_menu 1832 px: the split button's hover pill; the visible foreground window gets the real pointer's events) | 0 / N px, all 9, in every run (5 runs) | the new run is the deterministic one |
+
+Deliberate breakage, one per suite (in a copy, reverted): an `expect` of `a3_find_mouse.txt` → `gui-smoke: FAIL
+(a3_find: …; log …/logs/a3_find.log)` (retried alone, still failing), exit 1, every other flow ok; `GOLDEN_ENV=IDEIL_UI_TEXT=stb`
+→ `gui-regress: FAIL (golden; log …)`, all 9 goldens 11–30 ‰; an `expect` of scenario 02 → `FAIL: test_02_undo_redo`
+with both logs, `FAILED (failures=1, skipped=4)`, exit 1; a line added to `axiom.diags.expected` → `FAIL axiom.diags
+[embedded|supervised|external]`, `(lane fx:axiom: log …)`, `engine tests: 297 passed, 3 failed`, exit 1.
+
+## Measured (M2 Ultra, 24 cores, 64 GB; other agents' suites were running at the same time throughout)
+| suite | old (serial) | new, alone | CPU |
+|---|---|---|---|
+| `qa.sh` (incl. pty, docs) | 676 s (pty 520 s) | 273 s (first trial) | old 0.9 cores avg |
+| pty | 520 s | 119–129 s | |
+| `tests/engine/run.sh` | 338 s | 120–145 s | old 0.9 cores, new 4.5 |
+| `gui-smoke.sh` | 741 s | 68 s | old 0.5 cores, new ~3 |
+| `gui-regress.sh` | 206 s (+ the lock) | 70 s (golden is the long pole) | |
+| full acceptance | ≈ 45–60 min + queueing (sum of the above + bundle, menu-check, mac-smoke with its second gui-smoke and bundle test) | `accept.sh`: phase 2 196 s alone; locked tail 2.5–3.5 min; whole run ≈ 7–9 min without waiting for the lock | phase 2 alone ~65 % busy |
