@@ -133,7 +133,8 @@ tag := "env-look"
 * * `IDEIL_COMMAND_BAR`
   * `on` or `off`: the title row; by default always in the app and from 100 columns in the terminal.
 * * `IDEIL_GUI_FONT`
-  * App: a `.ttf` or `.ttc` font for the editor text instead of Menlo.
+  * App: a `.ttf` or `.ttc` font for the editor text instead of Menlo. A path that is not a file
+    keeps Menlo and says so in the status bar (and on the standard error).
 * * `IDEIL_GUI_SIZE`
   * App: the first window's size in character cells, `COLSxROWS` (default `140x40`).
 * * `IDEIL_TITLEBAR`

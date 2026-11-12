@@ -391,10 +391,11 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
 : `c/ideil_gui_webview5.m` (code)
 
-  The web tabs' navigation delegate: lean: / ideil: links become jumps, links to other origins open
-  in the system browser, navigations, loads, history and titles are reported to Lean. Why not Lean:
-  Objective-C (ARC): WebKit's delegate protocols. Licence: Apache-2.0. Defines `originOf`,
-  `ideil_webview_set_home`, `external`, `ideil_webview_delegate`, `IdeilTabDelegate`.
+  The web tabs' navigation delegate: lean: / ideil: links the user follows become jumps (a page
+  script's are only reported), links to other origins open in the system browser, navigations,
+  loads, history and titles are reported to Lean. Why not Lean: Objective-C (ARC): WebKit's
+  delegate protocols. Licence: Apache-2.0. Defines `originOf`, `ideil_webview_set_home`,
+  `external`, `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`.
 
 
 # macOS app shell
@@ -1350,9 +1351,10 @@ tag := "non-lean-documentation"
   reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. Why
   not Lean: Documentation. Licence: Apache-2.0.
 
-: `style_guide.png` (docs)
+: `docs/style_guide.png` (docs)
 
-  A style reference image of an early design round. Why not Lean: An image. Licence: Apache-2.0.
+  A style reference image of an early design round (round 3; moved from the repository root in
+  round 6 F-2). Why not Lean: An image. Licence: Apache-2.0.
 
 : `LICENSE` (docs)
 

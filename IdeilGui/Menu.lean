@@ -96,19 +96,22 @@ private def keyChar (k : String) : Option String :=
 private partial def specGo (l : String) (m : Nat) : String :=
   if l.startsWith "Cmd-" && l.length > 4 then specGo (l.drop 4).toString (m ||| 1)
   else if l.startsWith "Ctrl-" && l.length > 5 then
-    if System.Platform.isOSX then "" else specGo (l.drop 5).toString (m ||| 1)
+    -- round 6 F-2: on macOS a `Ctrl-` label left is the Control key itself (`Binding.control`)
+    specGo (l.drop 5).toString (m ||| (if System.Platform.isOSX then 8 else 1))
   else if l.startsWith "Shift-" && l.length > 6 then specGo (l.drop 6).toString (m ||| 2)
   else if l.startsWith "Alt-" && l.length > 4 then specGo (l.drop 4).toString (m ||| 4)
   else if l.contains ' ' then "" else
   match keyChar l with
-  | some k => toString m ++ k
+  | some k => (Char.ofNat (48 + m)).toString ++ k
   | none => ""
 
-/-- The C side's key spec of a key label: one modifier digit (bit 0 Cmd, bit 1 Shift, bit 2
-Option), then the key equivalent's characters; `""`: no key equivalent. `Ctrl-` counts as Cmd
-off macOS (where `guiKeysFor` keeps it); on macOS a remaining `Ctrl-` is a key macOS owns
-(`KeyMap.macOwned`) and gets none, as do chords and `Esc b`. -/
-def keySpec (label : String) : String := specGo label 0
+/-- The C side's key spec of a key label: one modifier character (`'0'` plus bit 0 Cmd, bit 1
+Shift, bit 2 Option, bit 3 Control), then the key equivalent's characters; `""`: no key
+equivalent. `Ctrl-` counts as Cmd off macOS (where `guiKeysFor` keeps it); on macOS a remaining
+`Ctrl-` is the Control key (round 6 F-2: Go Back's `Ctrl--`), except for a key macOS owns
+(`KeyMap.macOwned`: none), as chords and `Esc b` get none. -/
+def keySpec (label : String) : String :=
+  if System.Platform.isOSX && KeyMap.macOwned label then "" else specGo label 0
 
 /-- The lines for `ideil_gui_menu_build`: `menu\ttitle\tkeyspec\tid`. -/
 def encode : Array String :=
@@ -133,7 +136,7 @@ def eventOf (i : Nat) : Option Event :=
   | some c =>
     let asKey : Option Event := if i < keyFlag then none else
       (KeyMap.guiBindingFor c).map fun b =>
-        let viaCtrl := b.label.startsWith "Ctrl-" && !KeyMap.macOwned b.label
+        let viaCtrl := b.label.startsWith "Ctrl-" && !KeyMap.macOwned b.label && !b.control
         .key b.key (if viaCtrl then { b.mods with ctrl := true, cmd := System.Platform.isOSX } else b.mods)
     asKey.getD (.app (.command c))
 

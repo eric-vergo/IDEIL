@@ -10,7 +10,7 @@ A script is one step per line (`docs/QA-GUI.md`):
 ```
 # comment
 wait <ms>
-key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C-b>, C-=
+key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C-b>, C-=, s-- (Cmd)
 type <text>           the rest of the line, one character event each (`\alpha` stays literal)
 mouse press|release|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
 mouse <kind> @<name> [button] [count]   round 5 V3: at a named chrome target's centre (points)
@@ -94,7 +94,7 @@ def baseKey : String → Option Key
     | 'F' :: ds => ((String.ofList ds).toNat?.filter (fun n => 1 ≤ n && n ≤ 24)).map Key.fn
     | _ => none
 
-/-- A key name with `C-` / `S-` / `A-` prefixes (any order, `<…>` optional) as the event the
+/-- A key name with `C-` / `S-` / `A-` / `s-` (Cmd) prefixes (any order, `<…>` optional) as the event the
 raylib decoder (`IdeilGui.Keys.decodeEvents`) produces for that key: Ctrl+letter is
 `.ctrl c` with `ctrl` set (an upper-case letter adds Shift), Ctrl+Home/End are
 `ctrlHome`/`ctrlEnd`, Ctrl+Space/Slash/`]` are `.ctrl c`, other Ctrl+symbol keys stay characters. -/
@@ -109,6 +109,9 @@ where
     | 'S' :: '-' :: rest@(_ :: _), m => go rest { m with shift := true }
     | 'A' :: '-' :: rest@(_ :: _), m => go rest { m with alt := true }
     | 'M' :: '-' :: rest@(_ :: _), m => go rest { m with alt := true }
+    -- round 6 F-2: `s-` (Emacs's super) is Cmd as the macOS app gets it: `ctrl` and `cmd` set
+    -- (`C-` alone is the Control key, which differs for Control-minus and Control-<digit>)
+    | 's' :: '-' :: rest@(_ :: _), m => go rest { m with ctrl := true, cmd := true }
     | cs, m => finish (String.ofList cs) m
   finish (s : String) (m : Mods) : Option Event := do
     let k ← baseKey s
@@ -390,7 +393,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {}) (shotEnv : Option
 /-- `IDEIL_GUI_DEMO=1`: type a comment at the end of the file with `\alpha` in it (the
 abbreviation turns it into `α`), put the cursor in the proof, open the infoview (F9), hide and
 show the file tree (Ctrl-B twice), open the command palette (F1) and close it (Esc), zoom in and
-out again (Ctrl-=, Ctrl--: the font atlas is rebuilt twice, the layout ends as it started). -/
+out again (Cmd-=, Cmd--: the font atlas is rebuilt twice, the layout ends as it started; Control-minus
+is Go Back on macOS). -/
 def demo : String := "# IDEIL_GUI_DEMO=1 (IdeilGui/Script.lean)
 wait 500
 key C-End
@@ -404,8 +408,8 @@ key C-b
 key C-b
 key F1
 key Esc
-key C-=
-key C--
+key s-=
+key s--
 "
 
 /-- The steps from the environment: `IDEIL_GUI_SCRIPT=<file>` (a parse error is thrown, so the
