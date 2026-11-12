@@ -521,3 +521,6 @@ test_libs
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
   -- FE4 end
+  -- FE5 begin
+  | WheelTests Wheel  -- one size-aware wheel path for every surface
+  -- FE5 end

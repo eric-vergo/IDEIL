@@ -69,7 +69,7 @@ def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
       -- a wheel event's size (bits 8-23, hundredths of a step)
       let amount :=
         if hdr &&& 7 == 3 || hdr &&& 7 == 4 || hdr &&& 7 == 6 || hdr &&& 7 == 7 then
-        (hdr >>> 8).toNat else 0
+        ((hdr >>> 8) &&& 0xFFFF).toNat else 0
       let ev : Mouse := { kind, button, col := x / cw, row := y / ch, mods, amount }
       if pairedAt words i then
         -- one OS event over both axes: its larger axis, the other as `cross`

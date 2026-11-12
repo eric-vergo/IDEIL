@@ -162,13 +162,18 @@ def whole (a : Nat) : Bool := a % 100 == 0
 
 /-- VS Code's `_computeScore`, in quarters: both axes → 4 (a trackpad); else 2, plus 1 for a
 non-integer size, minus 2 when both axes are multiples of the previous event's (each at least one
-step), clamped to 0 … 4. -/
+step), clamped to 0 … 4. One deviation: the multiple rule counts only between two events of whole
+steps (a wheel's deltas are whole). VS Code only picks smooth or immediate scrolling by the
+verdict; here it picks the distance (a step is 50 points or 10), and with the rule as written a
+trackpad delta of a multiple of 10 points after a small one (3.0 steps after 0.1), or a small one
+after it (0.9 after 1.0), would count as a wheel and move five times too far. -/
 def scoreOf (it : Item) (prev? : Option Item) : Nat :=
   if it.x > 0 && it.y > 0 then 4 else
   let s := 2 + (if whole it.x && whole it.y then 0 else 1)
   match prev? with
   | none => s
   | some p =>
+    if !(whole p.x && whole p.y && whole it.x && whole it.y) then s else
     let mnx := max (min it.x p.x) 100
     let mny := max (min it.y p.y) 100
     if (max it.x p.x) % mnx == 0 && (max it.y p.y) % mny == 0 then s - min s 2 else s
