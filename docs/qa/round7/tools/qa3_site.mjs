@@ -15,7 +15,9 @@ import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const PW = "/Users/eric/Github/IDEIL-wt-qa3/tests/harness/node_modules/playwright";
+// Playwright from this checkout's harness (QA3_PLAYWRIGHT overrides the path).
+const PW = process.env.QA3_PLAYWRIGHT ||
+  path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../../../tests/harness/node_modules/playwright");
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript",
   ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2",
   ".ttf": "font/ttf", ".map": "application/json", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".txt": "text/plain" };
