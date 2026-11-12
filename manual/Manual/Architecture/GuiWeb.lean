@@ -132,7 +132,7 @@ position) and `ideil:` (a file of the app's own source, from the manual's API pa
 navigation delegate cancels every such navigation and reports it: as a jump when WebKit marks it a
 *link activation* that the *user* initiated (a WebKit that does not answer that question counts
 as "no"), as `blocked` otherwise — a location change, a synthetic click on a link the script made,
-a new window. The decision is Lean's (`Ideil.UI.WebGate`, pure): a jump acts only when IDEiL itself
+a new window. The decision is Lean's (`WebGate` in `Ideil.UI.WebPolicy`, pure): a jump acts only when IDEiL itself
 recorded a pointer press in that page within the last two seconds, and the press is used up by the
 jump. The press comes from the page's host view, which reports every left press that lands in the
 page (the `focus` event), so WebKit's own judgement is a second check, not the only one. Links to
