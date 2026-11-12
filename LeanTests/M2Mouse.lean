@@ -686,7 +686,7 @@ def part5 (check : Check) : IO Unit := do
   check
       "M2 tree: a deleted folder closes every tab under it (both groups: the split joins, an \
             untitled tab is \
-                  left)" (gD5.docs.size == 1 && gD5.docs[0]!.doc.path == "untitled.lean" &&
+            left)" (gD5.docs.size == 1 && gD5.docs[0]!.doc.path == "untitled.lean" &&
     gD5.other?.isNone) s!"{gD5.docs.map (·.doc.path)}"
   let (gD6, cD6) := cmd gR1 .treeDelete
   check "M2 tree: Explorer: Delete… (the command) asks about the selected row"

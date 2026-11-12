@@ -96,13 +96,13 @@ def run (check : Check) : IO Unit := do
   let mods := syms
       "private noncomputable def a := 1\n@[simp, reducible] protected abbrev b := 2\npartial def c \
             : Nat → Nat := c\nunsafe def d := 3\nscoped instance instE : Inhabited Nat := \
-                  ⟨0⟩\nclass inductive F | mk\ninstance (priority := low) instG : Inhabited Nat := \
-                        ⟨1⟩\nnonrec theorem h : True := trivial\nopaque o : Nat\naxiom ax : \
-                              False\nstructure St where\n  x : Nat\nclass Cl (α : Type) where\n  \
-                                    op : α\ninductive Ind\n  | a | b\nlemma l : True := \
-                                          trivial\nexample : True := trivial\ninstance : Inhabited \
-                                                Bool where\n  default := true\ncoinductive Co : \
-                                                      Prop\n"
+            ⟨0⟩\nclass inductive F | mk\ninstance (priority := low) instG : Inhabited Nat := \
+            ⟨1⟩\nnonrec theorem h : True := trivial\nopaque o : Nat\naxiom ax : \
+            False\nstructure St where\n  x : Nat\nclass Cl (α : Type) where\n  \
+            op : α\ninductive Ind\n  | a | b\nlemma l : True := \
+            trivial\nexample : True := trivial\ninstance : Inhabited \
+            Bool where\n  default := true\ncoinductive Co : \
+            Prop\n"
   check "O1 scanner: declarations with modifiers / attributes, all keywords"
     (mods.map (·.name) ==
         #["a", "b", "c", "d", "instE", "F", "instG", "h", "o", "ax", "St", "Cl", "Ind", "l",

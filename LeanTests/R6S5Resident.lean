@@ -61,7 +61,7 @@ def fakeLake (log : System.FilePath) : String :=
   "  if [ -e SLOW ]; then sleep 30; fi\n" ++
   "  case \"$line\" in prepare*) echo 'vbp resident: Book.Chapter: setup 1 ms, elaboration 2 ms'; \
         echo 'vbp resident: done exit=0 mode=prepare ms=3 chapters=Book.Chapter'; continue ;; \
-              esac\n" ++
+        esac\n" ++
   "  if [ -e FAIL ]; then echo 'error: blueprint/Chapter.lean:2:1: FAIL'; echo 'vbp resident: done \
         exit=1 mode=chapters ms=3 chapters=Book.Chapter'; continue; fi\n" ++
   "  case \"$line\" in\n" ++

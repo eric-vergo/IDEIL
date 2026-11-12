@@ -14,7 +14,7 @@ import LeanTests.Support
 /-!
 # Regression tests for the findings of one QA pass
 
-Regression tests for the bugs of one QA pass (`docs/qa/BUGS.md` QA9-101 … QA9-116,
+Regression tests for the bugs of one QA pass (`docs/qa/BUGS.md`,
 `docs/status/WP6-F1.md`); run from `LeanTests/Gui.lean`'s `main`. One section per bug:
 
 1. TeX typed into a formula of any delimiter is never rewritten by the Unicode abbreviations

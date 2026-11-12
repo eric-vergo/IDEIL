@@ -291,9 +291,9 @@ def run (check : Check) : IO Unit := do
     let src :=
         "# all step kinds\nwait 300\nkey C-s\nkey <F9>\nkey S-F10\nkey A-Grave\nkey Enter\nkey \
               Esc\n\
-      key C-=\nkey C-Home\ntype a \\b\nmouse press 3 4 left 2\nmouse release 3 4\nmouse drag 5 4 \
-            right\n\
-      mouse wheel 1 2 -3\nmove 7 8\nresize 90 20\nshot /tmp/x.png\nquit\n"
+              key C-=\nkey C-Home\ntype a \\b\nmouse press 3 4 left 2\nmouse release 3 4\nmouse drag 5 4 \
+              right\n\
+              mouse wheel 1 2 -3\nmove 7 8\nresize 90 20\nshot /tmp/x.png\nquit\n"
     match Script.parse src with
     | .error e => check "script: parses every step kind (QA-0)" false e
     | .ok steps =>

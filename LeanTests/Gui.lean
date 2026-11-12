@@ -100,24 +100,9 @@ def main : IO UInt32 := do
   let b := Stub.backend rec_
   frame b none scr
   let log ← Stub.take rec_
+  -- a full repaint clears decorations and images, and the chrome
   let want := #["begin", "run 0 0 \"abc\" fg=std 1", "run 3 0 \"de\"", "run 5 0 \"     \"",
-    "run 0 1 \"          \"", "deco clear", "image clear", "ui \
-          \
-                \
-                      \
-                            \
-                                  \
-                                        \
-                                              \
-                                                    \
-                                                          \
-                                                                \
-                                                                      \
-                                                                            \
-                                                                                  \
-                                                                                        \
-                                                                                              \
-                                                                                                    clear", "end"]  -- F-A (QA6-A12): a full repaint clears decorations (C3: and images; V1: the chrome)
+    "run 0 1 \"          \"", "deco clear", "image clear", "ui clear", "end"]
   check r "full frame: runs merged per style" (log == want) s!"{log}"
   -- reverse/bold are part of the style key
   let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z"
