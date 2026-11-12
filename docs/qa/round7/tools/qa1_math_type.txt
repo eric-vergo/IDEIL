@@ -70,9 +70,9 @@ key C-=
 wait 1500
 probe math
 shot qa1_t8_zoom2.png
-key C--
-key C--
-key C--
+key s--
+key s--
+key s--
 wait 1500
 probe math
 shot qa1_t9_zoomout.png

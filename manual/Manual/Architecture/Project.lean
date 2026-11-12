@@ -1,0 +1,282 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.Project.Workspace
+import Ideil.Project.Setup
+import Ideil.Project.SrcPath
+import Ideil.Project.Engines
+import Ideil.Project.Build
+import Ideil.Project.Tree
+import Ideil.Project.Ignore
+import Ideil.Project.Search
+import Ideil.Project.Git
+import Ideil.Project.ConfigDir
+import Ideil.Project.Config
+import Ideil.Project.Session
+import Ideil.Project.ThemeFile
+import Ideil.Project.ScratchFile
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "Project Services" =>
+%%%
+tag := "arch-project"
+%%%
+
+`Ideil.Project` is everything IDEiL knows about the folder it works in: the Lake workspace and its
+toolchain, the search path a Lean file needs, builds, the file tree and quick open, project-wide
+search and replace, git, and the settings and session files. Its modules are the side of the editor
+that touches the file system and runs programs, always through IDEiL's own runtime
+({ref "arch-rt"}[The Runtime Layer]) and always called from a background job, never from the UI
+thread: the editor's reducer asks for the work as a command, and the answer comes back as an event
+({ref "arch-overview-reducer"}[The Pure Reducer]).
+
+The blueprint, the in-process web server, the manual and the web viewer are project services too;
+they have a chapter of their own, {ref "arch-sites"}[Blueprints and Sites].
+
+# Workspaces and Lake
+%%%
+tag := "arch-project-workspace"
+%%%
+
+IDEiL does not link Lake. Everything Lake-specific goes through the `lake` program, so IDEiL works
+with whatever Lake a project's toolchain has, and a Lake bug or a long Lake operation can never
+take the editor down with it.
+
+: Finding the workspace
+
+  {name}`Ideil.Project.find?` walks up from a file to the nearest directory with a
+  `lakefile.lean` or `lakefile.toml` and reads its `lean-toolchain`.
+  {name}`Ideil.Project.engineWorkspace?` then climbs further while the enclosing workspace includes
+  the one found as a package (a path dependency, or a package under `.lake/packages`): that is the
+  workspace Lake and the Lean server use from the root, so a nested package's own manifest is never
+  resolved by mistake.
+
+: The toolchain
+
+  {name}`Ideil.Project.toolchainBin?` resolves the project's `lean-toolchain` to elan's
+  toolchain directory, so `lake` and the external engine run the project's own toolchain by full
+  path rather than relying on elan's default. A project on another Lean version than IDEiL's 4.35
+  is flagged ({name}`Ideil.Project.Workspace.foreignToolchain?`): only the external engine can
+  check it ({ref "arch-engine-external"}[The External Engine]).
+
+: The search path
+
+  {name}`Ideil.Project.searchPath` asks Lake which `.olean` roots a file's imports live in:
+  `lake --no-build setup-file` first (`--no-build` makes it fail at once when an import is out of
+  date, so a project that was never built reports "run build" instead of starting a long build),
+  `lake env printenv LEAN_PATH` when that fails, and always `LEAN_SRC_PATH` for go to definition.
+  The project's own library directories are appended, so that a worker started for a file that
+  imports only Mathlib can still open the project's next file. Results are cached per workspace
+  and file together with the modification times of the lakefile and the manifest; a changed
+  configuration runs Lake again. Every call has a timeout. A workspace whose dependencies are not
+  downloaded runs no Lake at all ({name}`Ideil.Project.missingDeps`): Lake would start downloading,
+  and that is Build's job.
+
+: Sources of other modules
+
+  `Ideil.Project.SrcPath` resolves a module name to its `.lean` file for go to definition, from
+  roots IDEiL chooses ({name}`Ideil.Project.SrcPath.roots`: `LEAN_SRC_PATH`, the workspace's
+  source path, the root and `.lake/packages/*`, the toolchain's sources). The toolchain's own
+  lookup would search next to the running executable — IDEiL's — and lose every toolchain target.
+
+`Ideil.Project.Engines` puts these together to create an engine for a file
+({ref "arch-engine-tool"}[The `ideil-engine` Tool]): the external engine runs in the workspace root
+with the project's `lean`; the embedded and supervised engines get the search path, the dynamic
+libraries and the source roots as arguments, so the worker never runs Lake itself.
+
+# Builds
+%%%
+tag := "arch-project-build"
+%%%
+
+{name}`Ideil.Project.start` runs the workspace toolchain's `lake build` in the root and
+returns at once with a {name}`Ideil.Project.Run`: two background tasks append the output's
+lines as they arrive, a third waits for the exit code, and the editor reads a
+{name}`Ideil.Project.Snapshot` each tick, which only reads references.
+{name}`Ideil.Project.parseLocation` recognises both of the forms in which Lean reports a problem in
+build output (`error: Path/File.lean:6:8: msg` from Lake and `Path/File.lean:6:8: error: msg` from
+`lean`), so build errors appear in the Problems list and in files that are not open.
+
+```lean (name := projectBuildEx)
+open Ideil.Project in
+#eval
+  ["error: Foo/Bar.lean:6:8: unknown identifier 'x'",
+   "Foo/Baz.lean:3:1: warning: unused variable",
+   "✔ [12/40] Built Foo.Qux"].map fun l =>
+    (parseLocation 0 l).map fun e =>
+      (e.file, e.line, e.col, e.isError)
+```
+
+```leanOutput projectBuildEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+[some ("Foo/Bar.lean", 6, 8, true), some ("Foo/Baz.lean", 3,
+ 1, false), none]
+```
+
+{name}`Ideil.Project.startWith` runs any `lake` subcommand the same way; the blueprint
+builds use it. {name}`Ideil.Project.Run.cancel` ends a run and every process below it: the
+child is stopped first, so it cannot start new processes while its tree is listed; then the whole
+tree gets `SIGTERM`, and `SIGKILL` 300 ms later if anything is left. The run then reports exit code
+130 and a last line `cancelled`.
+
+# Files, Quick Open and Search
+%%%
+tag := "arch-project-files"
+%%%
+
+`Ideil.Project.Tree` lists directories for the sidebar, walks the workspace for quick open (skipping
+`.lake`, `.git`, `node_modules` and hidden suffixes, with a cap on the number of files), finds the
+tree root for a file, keeps the recent-files and recent-projects lists, and moves files to the
+Trash. `Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the
+common subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only,
+patterns anchored by an inner `/`, `*` and `?` within one name, a leading `**/` — and the rule that
+the last matching line wins. Quick open leaves out what they ignore, as VS Code does. The rules are
+pure:
+
+```lean (name := projectIgnoreEx)
+open Ideil.Project in
+#eval
+  let rules := Ignore.parse
+    "*.olean\nbuild/\n!keep.olean\n/docs/out"
+  [("A.olean", false), ("keep.olean", false),
+   ("build", true), ("src/build", true),
+   ("docs/out", false), ("x/docs/out", false)].map
+    fun (p, dir) => Ignore.ignored rules p dir
+```
+
+```leanOutput projectIgnoreEx
+[true, false, true, true, true, false]
+```
+
+`Ideil.Project.Search` is the file-system side of project-wide search and replace. It walks the
+workspace and runs the find bar's own search ({ref "arch-regex"}[Regular Expressions] when the
+pattern is a regular expression, compiled once for all files) over every text file — a file over
+the size limit, with a NUL byte in its first 8 KiB, or not valid UTF-8 is skipped — and stops at a
+cap of hits, or early when a newer search has started. Replacing loads each file with
+{name}`Ideil.Core.Document.load` and writes it with `save`, so CRLF line endings and the final
+newline survive a project-wide replace. The same module finds declarations by name for Go to Symbol
+and the `sorry`s of a project for the sorry tracker.
+
+# Git
+%%%
+tag := "arch-project-git"
+%%%
+
+`Ideil.Project.Git` runs `git` in the tree root with a five-second timeout, on a job thread:
+{name}`Ideil.Project.Git.status` (the branch and the marked paths, from
+`status --porcelain=v1 -z -b`), {name}`Ideil.Project.Git.diffU0` (the hunks of the file against
+`HEAD`, for the gutter), `show` (the committed text, for the diff view) and `run` (any other
+command, for commit and the like). Three environment settings make it a good citizen:
+`GIT_OPTIONAL_LOCKS=0`, so `status` never takes the index lock away from a `git` the user is running
+in the terminal panel; `LC_ALL=C`, so its output can be parsed; and `GIT_TERMINAL_PROMPT=0`, so it
+never waits for a password. Paths are passed relative to the root, so `/tmp` against
+`/private/tmp` on macOS never matters. When `git` is missing, the editor turns the git features off
+for the session once instead of reporting an error on every refresh. Parsing the output is pure and
+lives with the user interface's git model.
+
+# Settings Files
+%%%
+tag := "arch-project-config"
+%%%
+
+IDEiL keeps a few files under `~/.config/ideil/`: `config` (the window layout and the editor's
+settings), `commands` (the command palette's ten most recently used commands), `scratch` (the
+scratchpad's history), `theme.conf` (a custom theme), `sessions/` (one file per workspace: the open
+tabs and their cursors), `recent` and `projects` (recently opened files and folders), and the
+blueprint freshness cache elsewhere. Each owning module keeps its own API — `Config.load`,
+`Session.save`, `ThemeFile.load`, `ScratchFile.load`, … — and `Ideil.Project.ConfigDir` holds what
+they share.
+
+*Every file can be redirected or switched off.* Each has an `IDEIL_*` variable: a path uses another
+file, `off` reads and writes nothing. This is what keeps the test suites, which set `off` or a
+temporary path, from ever touching the user's own settings; a gate checks that the test executables
+leave the home directory alone (`scripts/home-leak-check.sh` runs them with a throwaway home
+directory and fails when anything was written there). The rules differ slightly per file and are
+kept apart on purpose ({name}`Ideil.Project.ConfigDir.resolve` takes them as parameters): for most
+files an empty value means the default path, for `recent` it means off, and `IDEIL_THEME` also
+accepts the words `light` and `dark`.
+
+```lean (name := projectConfigEx)
+open Ideil.Project in
+#eval
+  let home := some "/Users/a"
+  let r (e : Option String) n (off := false) :=
+    ConfigDir.resolve e home n (emptyIsOff := off)
+  [r none "config", r (some "off") "config",
+   r (some "") "recent" (off := true),
+   r (some "/tmp/t.conf") "theme.conf"].map
+    (·.map toString)
+```
+
+```leanOutput projectConfigEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+[some "/Users/a/.config/ideil/config", none, none,
+ some "/tmp/t.conf"]
+```
+
+*Every write is atomic.* {name}`Ideil.Project.ConfigDir.writeText` writes the whole file to
+`<file>.tmp` and renames it over the file, so neither another reader nor a crash ever sees half a
+file; a settings file that is a symbolic link is written through the link, so dotfile managers keep
+working. A file that cannot be read gives `none` and the defaults apply; a session file that cannot
+be parsed is moved aside to `.bad` rather than overwritten.
+
+*When they are read and written.* The configuration, the theme and the session are read
+synchronously when IDEiL starts, before the first frame. They are written by background jobs the
+editor's reducer asks for: the configuration two seconds after the last change, the session on
+every change that matters and synchronously right before a quit, the scratchpad history after every
+command. The file names on disk are fixed by their owners (a session file is named by a hash of the
+workspace root's real path) and must not change, since they name existing users' files.
+
+The formats themselves — `key = value` lines — are the user interface's data types (`UIConfig`,
+`Session`, `ThemeSpec`), built on {ref "arch-core-helpers"}[the core's settings format].
+
+# Testing
+%%%
+tag := "arch-project-tests"
+%%%
+
+The project services are tested at three levels. Their pure parts — build-output parsing, the
+ignore rules, the per-file settings rules, `setup-file` output, manifest and lakefile parsing — are
+unit tests (`LeanTests/Unit.lean`, `LeanTests/R6B2Helpers.lean` for the settings plumbing). The
+parts that touch the disk run against temporary directories: project search and replace with CRLF
+files and files without a final newline, the tree and its ignore rules, the settings files with
+their overrides, and every test executable sets the settings files' `disabled` flags so it never
+reads the user's. The parts that run Lake and git are exercised end to end by the pty suite on
+fixture projects (`tests/fixtures/lakeproj`) and, with `IDEIL_MATHLIB_DIR`, on a Mathlib project.
+
+# Modules
+%%%
+tag := "arch-project-modules"
+%%%
+
+: `Ideil.Project.Workspace`, `Ideil.Project.Setup`, `Ideil.Project.SrcPath`
+
+  The workspace and its toolchain; the search path from Lake; module source files.
+
+: `Ideil.Project.Engines`
+
+  Creating an engine for a file of a project.
+
+: `Ideil.Project.Build`
+
+  `lake build` and other `lake` runs, their output and their cancellation; the resident blueprint
+  session ({ref "arch-sites-build"}[Building a Blueprint]).
+
+: `Ideil.Project.Tree`, `Ideil.Project.Ignore`, `Ideil.Project.Search`
+
+  Directory listings, quick open, recent lists, the Trash; `.gitignore` rules; project-wide search,
+  replace, symbols and sorries.
+
+: `Ideil.Project.Git`
+
+  The `git` calls.
+
+: `Ideil.Project.ConfigDir`, `Ideil.Project.Config`, `Ideil.Project.Session`,
+  `Ideil.Project.ThemeFile`, `Ideil.Project.ScratchFile`
+
+  The shared settings-file plumbing; the configuration and command history, session, theme and
+  scratchpad history files.

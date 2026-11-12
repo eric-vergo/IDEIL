@@ -265,6 +265,12 @@ lean_exe «ideil-gui-test» where
 lean_exe «ideil-features» where
   root := `LeanTests.FeatureDump
 
+/-- The docstring coverage check (`docs/STYLE.md` "Docstrings"): every public declaration without
+a docstring, per module, read from the built environment. Not a default target. -/
+lean_exe «ideil-doc-check» where
+  root := `LeanTests.DocCheck
+  supportInterpreter := true
+
 /-! ## Test libraries
 
 `LeanTests` has no library of its own: each module `ideil-gui-test` imports belongs to one of the
@@ -341,6 +347,7 @@ test_libs
   | R6A4Tests R6A4Resize
   | R6D1Tests R6D1Help  -- keyed site servers, the Help menu
   | R6F1Tests R6F1Fixes  -- the QA-1 fixes
+  | R6F2Tests R6F2Keys R6F2Web R6F2Misc  -- the F-2 fixes: the macOS app's keys, the web tab's links, small rows
   | R6M1Tests R6M1Math  -- inline math preview model
   | R6M2Tests R6M2Math  -- rendered math (KaTeX bitmaps)
   | R6S5Tests R6S5Resident  -- resident blueprint build

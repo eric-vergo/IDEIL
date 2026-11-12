@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Generate the manual's Key Reference and Command Reference chapters from IDEiL's registry, so the
 # tables cannot drift from the code.
 #
@@ -15,8 +14,8 @@
 # `KeyMap.chords`), the section map manual/coverage.tsv (which section documents each command), and
 # the section titles of manual/Manual/**/*.lean (their `tag := "…"`).
 # The keys are shown as the app shows them (`KeyMap.guiKeysFor`: the app's own bindings first, then
-# the shared ones, `Ctrl-` written `Cmd-` except for the keys macOS keeps, `KeyMap.macLabel`; `Alt`
-# written `Option`) and as the terminal shows them (`KeyMap.tuiKeysFor`).
+# the shared ones, with the dump's macOS label, `KeyMap.appLabel`; `Alt` written `Option`) and as the
+# terminal shows them (`KeyMap.tuiKeysFor`).
 # Environment: LAKE (default ~/.elan/bin/lake).
 # Exit status: 0 when written (or current under --check), 1 on a failed build or dump or a stale
 # file.
@@ -53,7 +52,7 @@ for line in open(dump, encoding="utf-8").read().splitlines():
     elif f[0] == "menu":
         menus.append({"menu": f[1], "title": f[2], "target": f[3], "shell": f[4]})
     elif f[0] == "key":
-        keys.append({"label": f[1], "cmd": f[2], "scope": f[3], "gui": f[4] == "gui"})
+        keys.append({"label": f[1], "cmd": f[2], "scope": f[3], "gui": f[4] == "gui", "app": f[5], "tui": f[6] == "tui"})
 
 section_of = {}
 for line in open(os.path.join(MANUAL, "coverage.tsv"), encoding="utf-8"):
@@ -86,42 +85,22 @@ for mod in re.findall(r"\{include \d+ Manual\.Guide\.(\w+)\}", open(guide, encod
     chapter_order += new
 
 # ---------------------------------------------------------------- key labels (KeyMap)
-MAC_OWNED = {"Ctrl-H", "Ctrl-Space", "Ctrl-Tab", "Ctrl-`"}
 def mac(label):
-    l = label if label in MAC_OWNED else label.replace("Ctrl-", "Cmd-")
-    return l.replace("Alt-", "Option-")
+    return label.replace("Alt-", "Option-")
 def dedup(xs):
     out = []
     for x in xs:
         if x not in out:
             out.append(x)
     return out
-# The app's macOS text keys (`Update.macTextKey`) run before the key map while the editor has the
-# focus: Cmd-Left / Right / Up / Down (with or without Shift) go to the line's start / end and the
-# file's top / bottom, Cmd-Backspace / Cmd-Delete delete to the line's start / end, Option-Left /
-# Right move by word; and Control-minus / Control-Shift-minus are Go Back / Forward everywhere.
-# A binding with one of those keys does not reach its command in the editor: an editor-only one is
-# left out, any other is marked "(outside the editor)". Keep in step with `macTextKey`.
-MAC_SHADOWED = {f"{m}{k}" for m in ("Cmd-", "Cmd-Shift-") for k in ("Left", "Right", "Up", "Down")} \
-    | {"Cmd-Backspace", "Cmd-Delete"} | {f"{m}{k}" for m in ("Option-", "Option-Shift-") for k in ("Left", "Right")}
-MAC_EXTRA = {"wordLeft": [("Option-Left", "editor")], "wordRight": [("Option-Right", "editor")],
-             "back": [("Ctrl--", "any")], "forward": [("Ctrl-Shift--", "any")]}
+# The app's keys are the dump's app labels (`KeyMap.appLabel`: `Ctrl-` written `Cmd-` except for the
+# keys macOS keeps and the Control-key rows; `-` for a binding the macOS app does not have, where its
+# text keys or Option's composed characters take the key), the app's own bindings first.
 def gui_keys(c):
-    bs = [b for b in keys if b["cmd"] == c]
-    out = []
-    for b in [b for b in bs if b["gui"]] + [b for b in bs if not b["gui"]]:
-        l = mac(b["label"])
-        if l.startswith("Esc "):  # the terminal's encoding of Alt-<letter>, not an app key
-            continue
-        if l in MAC_SHADOWED:
-            if b["scope"] == "editor":
-                continue
-            out.append((l, "outside"))
-        else:
-            out.append((l, b["scope"]))
-    return dedup(out + MAC_EXTRA.get(c, []))
+    bs = [b for b in keys if b["cmd"] == c and b["app"] != "-"]
+    return dedup([(mac(b["app"]), b["scope"]) for b in [b for b in bs if b["gui"]] + [b for b in bs if not b["gui"]]])
 def tui_keys(c):
-    return dedup([(b["label"], b["scope"]) for b in keys if b["cmd"] == c and not b["gui"]])
+    return dedup([(b["label"], b["scope"]) for b in keys if b["cmd"] == c and b["tui"]])
 
 # ---------------------------------------------------------------- Verso text
 def esc(s):
@@ -129,7 +108,7 @@ def esc(s):
 def kbd(label):
     # the {kbd} role's argument is its text; a backslash key is written `\\`, a backtick `` \` ``
     return "{kbd}[" + re.sub(r"([\\`\[\]])", r"\\\1", label) + "]"
-SCOPE = {"editor": " (editor)", "sidebar": " (Explorer)", "any": "", "outside": " (outside the editor)"}
+SCOPE = {"editor": " (editor)", "sidebar": " (Explorer)", "any": ""}
 def keycell(ks):
     return ", ".join(kbd(k) + SCOPE.get(s, "") for k, s in ks) if ks else "—"
 def ref(tag):
@@ -149,9 +128,8 @@ def table(header, rows):
     return "\n".join(out)
 
 HEAD = """/-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta

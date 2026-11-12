@@ -29,7 +29,7 @@ def part1 (check : Check) : IO Unit := do
       let mouseOk := Menu.commandOf i == some c && Menu.eventOf i == some (.app (.command c))
       let keyOk := match Menu.eventOf (i + Menu.keyFlag) with
         | some (.app (.command c')) => c' == c && (KeyMap.guiBindingFor c).isNone
-        | some (.key k m) => foci.any fun f => KeyMap.lookup f (.key k m) == some c
+        | some (.key k m) => foci.any fun f => KeyMap.lookup f (.key k m) (KeyMap.macGui true) == some c
         | _ => false
       if mouseOk && keyOk then none else some e.title
   check "T1 menus: every menu-bar entry's id round-trips to its command (mouse and key equivalent)"

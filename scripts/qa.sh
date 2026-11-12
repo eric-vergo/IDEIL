@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
-# IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, feature matrix, PTY tests (editor, scenarios, stress).
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, style gate, feature matrix, PTY tests (editor, scenarios, stress).
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
 #   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
@@ -21,7 +20,7 @@ QUICK=0
 for a in "$@"; do
   case "$a" in
     --quick) QUICK=1 ;;
-    -h|--help) sed -n '5,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,11p' "$0"; exit 0 ;;
     *) echo "qa.sh: unknown argument $a" >&2; exit 2 ;;
   esac
 done
@@ -75,6 +74,10 @@ if [ $FAILED -eq 0 ]; then
   stage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   stage engine-unit 120 ./.lake/build/bin/ideil-engine-test
+  # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
+  # fails only for the paths listed in scripts/style-enforced.txt
+  stage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
+  stage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
   stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
   stage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
   # QA9-114: mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)

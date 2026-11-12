@@ -11,9 +11,14 @@ import Ideil.Core.Path
 * **Jumps** (`webJump`): a `lean:decl/<Name>` link (percent-decoded) asks
   `AppJob.findDecl` and goes there; `lean:source/<path>:<line>:<col>` asks `AppJob.findSource`
   (the path is module-relative: under the root, a package directory beside it or
-  `.lake/packages/*`); a round-4 style `lean:Name` is a `decl`; any other URL (the toolbar's
-  `Lean` on a page) only says to use a node's Lean link (round 4's manifest lookup went with the
-  reader tab, B7). With two editor groups and the web tab focused, the file opens in the other group.
+  `.lake/packages/*`); a round-4 style `lean:Name` is a `decl`; any other URL says it is not a
+  Lean link. With two editor groups and the web tab focused, the file opens in the other group.
+* **The toolbar's `Lean`** (round 6 F-2, `webLean`; the detached window's strip button too): the
+  declarations the page documents, read from the built page (`AppJob.pageDecls`, the
+  `data-lean-decls` anchors, asked when a site page loads): the node the URL's fragment names (a
+  Reveal, a graph link), else every node of the page; one is a jump, several a pick. A page
+  without any (the graph, the index, a page off the site) dims the button (tooltip: no Lean
+  declaration on this page).
   The links come from the verso-blueprint fork (`docs/decisions/WP5-S3-anchors.md`); every page
   gets `<html data-lean-links>` from the native side so they are shown.
 * **Blueprint: Open** (`openSite`): the built site in a web tab, served by the in-process server
@@ -78,6 +83,25 @@ def parse? (url : String) : Option Jump :=
     let n := pctDecode rest |>.trimAscii |>.toString
     if n.isEmpty then none else some (.decl n)
 
+-- F2 begin
+/-- Round 6 F-2: the page file of `url` on the site served at `base` (relative to the site's
+directory, `index.html` for a directory URL); `none`: not on that site, or a `..` part. -/
+def sitePage? (base url : String) : Option String :=
+  let base := Path.withSlash base
+  let pg := ((WebTab.pageOf url).splitOn "?").headD ""
+  if !pg.startsWith base then none else
+  let rel := pctDecode (pg.drop base.length).toString
+  let rel := if rel.isEmpty || rel.endsWith "/" then rel ++ "index.html" else rel
+  if rel.startsWith "/" || (rel.splitOn "/").contains ".." then none else some rel
+
+/-- Round 6 F-2: the answer of `Lean` on a page that documents no declaration. -/
+def noDeclMsg : String :=
+  "No Lean declaration on this page (a blueprint node with Lean code has its own Lean link)"
+
+/-- Round 6 F-2: the title of the pick of a page's declarations. -/
+def pickTitle : String := "Lean declarations on this page"
+-- F2 end
+
 /-- Round 5 B7: Ready to Prove on a site without the page. -/
 def noReadyMsg : String :=
   "This blueprint has no Ready to Prove page (sites built with the verso-blueprint fork have one when the blueprint uses {blueprint_work_queue})"
@@ -117,16 +141,62 @@ def declFoundMsg (s : State) (name : String) (loc? : Option (System.FilePath × 
 def toOtherGroupForJump (s : State) : State × Array Cmd :=
   if s.isSplit && s.cur.kind.isWeb then s.focusGroup (1 - s.activeGroup) else (s, #[])
 
+/-- Jump to declaration `n` of the project (a `lean:decl/` link, the toolbar's `Lean`). -/
+def jumpToDecl (s : State) (n : String) : State × Array Cmd :=
+  let (s, c) := s.toOtherGroupForJump
+  (s.withMessage s!"Looking for {n} in the project…", c.push (.io (.findDecl s.bpRoot n)))
+
 /-- A jump from web tab `id` (or the viewer) to `url` (see the module doc). -/
 def webJump (s : State) (url : String) : State × Array Cmd :=
   match RunWebJump.parse? url with
-  | some (.decl n) =>
-    let (s, c) := s.toOtherGroupForJump
-    (s.withMessage s!"Looking for {n} in the project…", c.push (.io (.findDecl s.bpRoot n)))
+  | some (.decl n) => s.jumpToDecl n
   | some (.source p l _) =>
     let (s, c) := s.toOtherGroupForJump
     (s.withMessage s!"Opening {p}:{l}…", c.push (.io (.findSource s.bpRoot p l)))
-  | none => s.say "No Lean declaration for this page: click a node's Lean link (lean:decl/…) instead"
+  | none => s.say s!"Not a Lean link: {url}"
+
+-- F2 begin
+/-- Round 6 F-2: ask for the declarations of tab `w`'s page unless they are known; a page that is
+not on the served site documents none. -/
+def webDeclsAsk (s : State) (w : WebTab) : State × Array Cmd :=
+  let page := WebTab.pageOf w.url
+  if w.declsPage == page then (s, #[]) else
+  match s.site.url?.bind (RunWebJump.sitePage? · w.url) with
+  | some rel => (s.setWebTab { w with decls := #[], declsPage := "" }, #[.io (.pageDecls w.id ⟨s.site.dir⟩ rel page)])
+  | none => (s.setWebTab { w with decls := #[], declsPage := page, declsWanted := false }, #[])
+
+/-- Round 6 F-2: the toolbar's `Lean` (and the detached window's strip button) on tab `w`: the
+declaration of the node the URL names, else of the page's nodes (one: the jump; several: a pick);
+none: a message (the button is dimmed then). Unknown yet: asked, and the answer acts. -/
+def webLean (s : State) (w : WebTab) : State × Array Cmd :=
+  let page := WebTab.pageOf w.url
+  if w.declsPage != page then
+    match s.site.url?.bind (RunWebJump.sitePage? · w.url) with
+    | some rel =>
+      ({ s.setWebTab { w with declsPage := "", declsWanted := true } with
+          message := "Looking for the page's Lean declarations…" }, #[.io (.pageDecls w.id ⟨s.site.dir⟩ rel page)])
+    | none => s.say RunWebJump.noDeclMsg
+  else
+  let ns := w.leanTargets
+  if ns.isEmpty then s.say RunWebJump.noDeclMsg else
+  if h : ns.size = 1 then s.jumpToDecl ns[0] else
+  let items := ns.map fun n => ({ label := n, action := .leanDecl s.bpRoot n } : PickItem)
+  let q := ({ mode := .symbols, symbols := items, gui := s.isGui,
+              titleOverride? := some RunWebJump.pickTitle } : QuickPickState).refresh
+  ({ s with overlay := some (.quickPick q) }, #[])
+
+/-- Round 6 F-2: `AppMsg.webDecls`: the page's declarations (dropped when the tab moved on). -/
+def webDeclsMsg (s : State) (id : Nat) (page : String) (ds : Array (String × Array String)) :
+    State × Array Cmd :=
+  match s.webTab? id with
+  | some w =>
+    if WebTab.pageOf w.url != page then (s, #[]) else
+    let w' := { w with decls := ds, declsPage := page, declsWanted := false }
+    let s := s.setWebTab w'
+    let s := if s.message == "Looking for the page's Lean declarations…" then s.clearMessage else s
+    if w.declsWanted then s.webLean w' else (s, #[])
+  | none => (s, #[])
+-- F2 end
 
 /-- Open the site at `base` (`page#anchor` when revealing): a web tab (reused when one shows
 this site), the terminal's viewer, or the browser. -/
@@ -265,7 +335,7 @@ def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     if m.button != .left then none else
     let s := { s with focus := .editor }
     match RunWebTab.buttonAt l m.col m.row with
-    | some .lean => some (s.webJump w.url)
+    | some .lean => some (s.webLean w)  -- F-2: the page's declarations
     | some a => some (s.webAction w a)
     | none => some (s, #[])
   | .drag | .release => some (s, #[])
@@ -287,9 +357,22 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
     | _ => (s, next)
   else if kind == "jump" then
     -- F-12 (QA8-104): a jump from a detached page's window brings the main window to the front
-    let (s', c) := s.webJump arg
+    -- F-2: the strip's `Lean` sends the page's own URL: the page's declarations
+    let (s', c) := match RunWebJump.parse? arg, s.webTab? id with
+      | none, some w => if arg.toLower.startsWith "ideil:" then s.webJump arg else s.webLean w
+      | _, _ => s.webJump arg
     if (s.webTab? id).any (·.detached) then (s', c.push (.io (.webTabGo id "main"))) else (s', c)
-  else s.webTabMsg kind id arg
+  else
+    -- F-2: a same-page fragment change (`nav`, no load follows) moves the tab's URL; a load (`done`)
+    -- asks for the new page's declarations
+    let s := match kind, s.webTab? id with
+      | "nav", some w =>
+        if WebTab.pageOf arg == WebTab.pageOf w.url && arg != w.url then s.setWebTab { w with url := arg } else s
+      | _, _ => s
+    let (s', c) := s.webTabMsg kind id arg
+    match kind, s'.webTab? id with
+    | "done", some w | "nav", some w => let (s2, c2) := s'.webDeclsAsk w; (s2, c ++ c2)
+    | _, _ => (s', c)
 
 end State
 

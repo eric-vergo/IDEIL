@@ -1,0 +1,342 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.Core.Buffer
+import Ideil.Core.Undo
+import Ideil.Core.Document
+import Ideil.Core.Path
+import Ideil.Core.Text
+import Ideil.Core.Hex
+import Ideil.Core.Url
+import Ideil.Core.KeyValue
+import Ideil.Core.Num
+import Ideil.Core.Ident
+import Ideil.Core.Version
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "The Text Core" =>
+%%%
+tag := "arch-core"
+%%%
+
+`Ideil.Core` is the bottom of IDEiL: the text buffer every editor tab holds, its undo history,
+the rules for reading and writing a file, and the small helpers (paths, hex digits, the
+`key = value` settings format, identifier characters) that the layers above share. Apart from
+`Ideil.Core.Document`, which reads and writes files through IDEiL's own runtime, every module
+here is pure Lean with no imports outside the core library, so it can be used in another program
+as it is. The regular-expression engine also lives in this directory; it has a chapter of its
+own, {ref "arch-regex"}[Regular Expressions].
+
+# Positions
+%%%
+tag := "arch-core-pos"
+%%%
+
+A {name}`Ideil.Core.Pos` is a 0-based line and a 0-based *codepoint* column. Codepoints, not
+UTF-8 bytes and not UTF-16 code units, are the one unit of column the whole code base speaks:
+the buffer, the lexers, the math scanner, the regex engine, the engines' answers and the screen
+model all count in codepoints. The conversions to other units happen at the edges and nowhere
+else — the engines turn the language server's UTF-16 positions into codepoints when an answer
+arrives, and the terminal layer turns codepoints into display cells when a line is drawn
+({ref "arch-term"}[The Terminal Layer]).
+
+`Pos` is ordered lexicographically (line first), with `Ord`, `LT` and `LE` instances, so a
+range is simply a pair of positions and `a ≤ b` means "`a` comes first in the text".
+
+# The Buffer
+%%%
+tag := "arch-core-buffer"
+%%%
+
+A {name}`Ideil.Core.Buffer` is an array of lines without their newlines, a cursor and a *goal
+column* — the column vertical motion tries to return to, so that moving down through a short line
+and on to a long one keeps the original column. The invariant is that there is always at least
+one line: {name}`Ideil.Core.Buffer.ofLines` turns an empty array into one empty line, and every
+operation preserves it.
+
+Every operation is *total*. A position out of range is clamped
+({name}`Ideil.Core.Buffer.clamp`) before it is used, so a stale cursor — one left over from before
+the text shrank, or sent by an engine about an older version — can never crash the editor or index
+out of bounds; it lands on the nearest real position instead. The cursor stored in the structure may
+therefore be out of range for a moment; {name}`Ideil.Core.Buffer.cur` is the clamped one, and the
+operations read that.
+
+The operations come in three groups:
+
+: Movement
+
+  {name}`Ideil.Core.Buffer.moveLeft`, `moveRight`, `moveUp`, `moveDown`, `moveHome`, `moveEnd`,
+  `pageUp`, `pageDown`, the document start and end, and the word motions
+  {name}`Ideil.Core.Buffer.wordLeft` / `wordRight`. Left and right cross line boundaries; up and
+  down keep the goal column.
+
+: Editing
+
+  {name}`Ideil.Core.Buffer.insertChar`, {name}`Ideil.Core.Buffer.insertText` (text that may
+  contain newlines), `insertNewline`, {name}`Ideil.Core.Buffer.backspace` and `delete` (both join
+  lines at a line boundary), and {name}`Ideil.Core.Buffer.deleteRange`. Each leaves the cursor
+  where an editor user expects it: after inserted text, at the start of a deleted range.
+
+: Ranges and words
+
+  {name}`Ideil.Core.Buffer.ordered` (a range in text order, clamped),
+  {name}`Ideil.Core.Buffer.textRange` (the text of a half-open range, lines joined by `\n`),
+  {name}`Ideil.Core.Buffer.wordAt` (the run of word or symbol characters around a column) and
+  `selectAll`.
+
+Each function returns a new buffer. In compiled code a buffer that is used only once is updated in
+place — Lean's reference counting sees that the array is unshared — so typing into a long file
+does not copy it. When the old buffer *is* still referenced, by an undo snapshot for instance, the
+first edit copies the array of line pointers once; the line strings themselves are shared.
+
+```lean (name := coreBufferEx)
+open Ideil.Core in
+#eval
+  let b := Buffer.ofString "theorem foo : True"
+  let b := (b.setCursor ⟨0, 8⟩).insertText "my_"
+  (b.toString, b.cur)
+```
+
+```leanOutput coreBufferEx
+("theorem my_foo : True", { line := 0, col := 11 })
+```
+
+The cost model is deliberately simple. An edit within a line rebuilds that line's string, so it is
+linear in the line's length; an edit that adds or removes lines rebuilds the array of line
+pointers, so it is linear in the number of lines. `insertText` rebuilds the array once however many
+lines it inserts, so pasting forty thousand lines is one linear step, not forty thousand of them.
+For source files — thousands, rarely more than a few tens of thousands of lines — this is fast
+enough that IDEiL has no rope or piece table, and in exchange the buffer is a plain structure that
+prints, compares and serialises trivially, which the tests use everywhere.
+
+:::callout "note"
+A *word* has three meanings in IDEiL, each on purpose. Word motions and `wordAt` use
+{name}`Ideil.Core.Buffer.isWordChar`: ASCII letters and digits, `_ ' ! ?`, and every non-ASCII
+character that is not white space or one of a short list of operators (`→ ∀ λ ⟨ ⊢ ∧ …`), so that
+`h₁`, `α'` and `é` are words. Whole-word search uses {name}`Ideil.Core.isIdentChar`, which follows
+Lean's identifiers more strictly (no Latin-1 letters, no `λ Π Σ`). Syntax highlighting uses the
+lexer's own rule, which is Lean's exactly ({ref "arch-lang"}[Languages and Lexers]). Merging them
+would change what users see in at least one place, so each keeps the rule its callers rely on;
+`Ideil.Core.Ident`'s module docstring has the full table of the identifier predicates in the code
+base and who uses each.
+:::
+
+{name}`Ideil.Core.Buffer.identWordAt?` is the identifier under the cursor (the `wordAt` run, if it
+is made of word characters and does not start with a digit); go to definition and the
+documentation lookup both use it.
+
+# Undo and Redo
+%%%
+tag := "arch-core-undo"
+%%%
+
+{name}`Ideil.Core.Undo` is a stack of whole-buffer snapshots, newest first, and a redo stack.
+Snapshots rather than an operation log: because buffers share their line strings, a snapshot costs
+one array of pointers (eight bytes a line) and no text, and undoing is a constant-time swap with no
+inverse operation to get wrong. Two limits keep the history bounded: at most
+`limit` snapshots (1000 by default) and at most `lineBudget` lines summed over all of them (two
+million, about 16 MB of pointer arrays); the newest snapshot is always kept. On a 5000-line file
+that still leaves 400 steps of history.
+
+Each `past` entry also records where the cursor was *after* the edit it precedes. Undo restores the
+text before the edit; redo then puts the cursor after the redone edit, not where it happened to be
+when undo was pressed.
+
+{name}`Ideil.Core.Undo.recordGrouped` merges runs of small edits into one step, as editors do:
+an edit continues the open group when it is of the same kind (typing or deleting; other edits
+never group), comes within `gapMs` (one second) of the previous one, and is contiguous on the same
+line, starting where the previous edit left the cursor — one column to the right for typing, one
+column to the left or none for deleting. Moving the cursor elsewhere therefore ends a group by
+itself; {name}`Ideil.Core.Undo.breakGroup` closes one explicitly, which the editor does after a
+jump, a replacement or a change of split.
+
+```lean (name := coreUndoEx)
+open Ideil.Core in
+#eval Id.run do
+  let mut b := Buffer.ofString ""
+  let mut u : Undo := {}
+  for (c, t) in [('a', 0), ('b', 100), ('c', 200)] do
+    let b' := b.insertChar c
+    u := u.recordGrouped b b'.cur .typing t
+    b := b'
+  let some (_, before) := u.undo b | return ("", 0)
+  return (before.toString, u.past.length)
+```
+
+```leanOutput coreUndoEx
+("", 1)
+```
+
+Three keystrokes within the gap are one undo step, and undoing it restores the empty buffer.
+
+# Files on Disk
+%%%
+tag := "arch-core-document"
+%%%
+
+{name}`Ideil.Core.Document` holds what the editor must remember about a file besides its text, and
+{name}`Ideil.Core.Document.load` and {name}`Ideil.Core.Document.save` apply four rules:
+
+: The final newline
+
+  Loading strips one final `\n` and remembers it (`finalNewline`), so a file of N
+  newline-terminated lines shows N lines, not N plus an empty one; saving adds it back. An empty
+  file has no final newline and stays empty when saved.
+
+: Line endings
+
+  A file whose first line ends in `\r\n` is a CRLF file (`crlf`): `\r\n` becomes `\n` on load,
+  and every `\n` is written back as `\r\n` on save. The buffer itself only ever sees `\n`.
+
+: Changed on disk
+
+  `mtime` is the modification time seen at load or at the last save. `save` refuses to overwrite a
+  file whose modification time has changed since then (it answers
+  {name}`Ideil.Core.Document.SaveResult.changedOnDisk`) unless it is called with `force`, so an
+  edit made by another program is never silently lost.
+
+: Unreadable files
+
+  A file that cannot be read — not UTF-8, a directory, no permission — opens as an empty buffer with
+  `loadError` set, and saving it is refused, so a file IDEiL could not read is never replaced by an
+  empty one.
+
+The pure halves of these rules are separate functions ({name}`Ideil.Core.Document.parse`,
+{name}`Ideil.Core.Document.serialize`, {name}`Ideil.Core.Document.toLf`, `fromLf`,
+{name}`Ideil.Core.Document.detectCrlf`), so they can be tested and reused without a file:
+
+```lean (name := coreDocEx)
+open Ideil.Core in
+#eval
+  let raw := "a\r\nb\r\n"
+  let crlf := Document.detectCrlf raw
+  let (b, nl) := Document.parse (Document.toLf crlf raw)
+  let back := Document.serialize b nl
+  (b.lines, nl, Document.fromLf crlf back == raw)
+```
+
+```leanOutput coreDocEx
+(#["a", "b"], true, true)
+```
+
+The file system calls go through `Ideil.Rt.IO` ({ref "arch-rt"}[The Runtime Layer]), not the
+toolchain's `IO.FS`; this is the one module of the core that imports anything outside it.
+
+# Shared Helpers
+%%%
+tag := "arch-core-helpers"
+%%%
+
+The remaining modules are small, and each exists because several layers needed the same function
+and used to carry private copies that had drifted apart. Each states its contract precisely,
+including the places where two similar-looking functions must stay different.
+
+: `Ideil.Core.Path` — paths as text
+
+  Pure path arithmetic with no file system access, arguments *subject first*
+  (`relTo? p root` is `p` relative to `root`), so dot notation reads
+  naturally. There are two normalisations on purpose: {name}`Ideil.Core.Path.normPath` is purely
+  textual and keeps a `..` it cannot apply (the file tree's rule), while
+  {name}`Ideil.Core.Path.normPathRooted` drops a leading `..` and keeps `..` at the root at the root
+  (project setup's rule). Likewise `relTo?` answers `none` outside the root and at the root itself
+  (git's rule), while {name}`Ideil.Core.Path.relToOr` falls back to the path itself (the file
+  tree's).
+
+: `Ideil.Core.Text` — strings
+
+  Padding, `takeWithin` (the longest prefix whose widths fit a budget, with the width function
+  passed in, so the same code measures terminal cells and GUI points),
+  {name}`Ideil.Core.Text.plural`, `leadingSpaces`, `oneLine`. Lengths are codepoints unless a width
+  function is given.
+
+: `Ideil.Core.Hex` — hexadecimal digits
+
+  {name}`Ideil.Core.Hex.hexVal?` and the formatters. Output case is a per-caller contract: theme
+  files, the colour picker and percent-encoding print upper case
+  ({name}`Ideil.Core.Hex.hexByteUpper`, `rgbHexUpper`); cache file names and test logs print lower
+  case ({name}`Ideil.Core.Hex.hexLower`). Both name files on disk or are compared byte for byte, so
+  neither may change.
+
+: `Ideil.Core.Url` — percent-decoding
+
+  {name}`Ideil.Core.Url.percentDecode` decodes `%HH` as bytes and then the bytes as UTF-8 (so
+  `%E2%80%99` is `’`), and answers `none` for a malformed escape or invalid UTF-8; `+` is not a
+  space. The site server and the Markdown preview's relative links share it.
+
+: `Ideil.Core.KeyValue` — the settings format
+
+  The pieces of the line-based `key = value` format that the configuration, session and theme files
+  share: `#` comments and blank lines skipped, a byte-order mark ignored, booleans written `on` /
+  `off` ({name}`Ideil.Core.KeyValue.parseBool?` also reads `true`/`false`/`1`/`0`). The formats
+  differ in one rule, kept as a parameter of {name}`Ideil.Core.KeyValue.splitKV?`: whether a value
+  may itself contain `=`.
+
+: `Ideil.Core.Num`, `Ideil.Core.Ident`, `Ideil.Core.Version`
+
+  {name}`Ideil.Core.clampTo` (a value clamped to a closed range; the lower bound wins when the range
+  is empty), the identifier predicate {name}`Ideil.Core.isIdentChar` and the identifier under the
+  cursor, and {name}`Ideil.version`, the version string the binaries print.
+
+```lean (name := corePathEx)
+open Ideil.Core in
+#eval
+  let p : System.FilePath := "../a/./b"
+  ((Path.normPath p).toString,
+   (Path.normPathRooted p).toString,
+   Path.relTo? "/w/src/A.lean" "/w",
+   Url.percentDecode "it%E2%80%99s%20here")
+```
+
+```leanOutput corePathEx
+("../a/b", "a/b", some "src/A.lean", some "it’s here")
+```
+
+# Testing
+%%%
+tag := "arch-core-tests"
+%%%
+
+The core is covered by the unit suite (`ideil-test`, `LeanTests/Unit.lean`): buffer editing and
+motions through the reducer, the final-newline and CRLF round trips, an empty file that stays empty,
+and a file that is not text (the editor opens no tab for it); the overwrite dialog that a
+`changedOnDisk` answer opens has stub tests of its own (`LeanTests/M1Dialogs.lean`), and the runtime
+suite checks the UTF-8 error that names the offending byte. The shared helpers have their own suite
+(`LeanTests/R6B2Helpers.lean`), which pins the rules this chapter calls deliberate — both path
+normalisations on the same inputs, both `relTo`s, the output case of every hex formatter, the
+`=`-in-value rule of each settings format — so a future clean-up cannot merge them by accident. See
+{ref "arch-testing"}[The Test System].
+
+# Modules
+%%%
+tag := "arch-core-modules"
+%%%
+
+: `Ideil.Core.Buffer`
+
+  `Pos` and `Buffer`: lines, cursor, goal column; movement, editing, ranges and words.
+
+: `Ideil.Core.Undo`
+
+  The snapshot undo stack, its limits, and edit grouping.
+
+: `Ideil.Core.Document`
+
+  Loading and saving with the final-newline, CRLF, changed-on-disk and unreadable-file rules.
+
+: `Ideil.Core.Path`, `Ideil.Core.Text`, `Ideil.Core.Hex`, `Ideil.Core.Url`
+
+  Textual paths, strings, hexadecimal digits, percent-decoding.
+
+: `Ideil.Core.KeyValue`, `Ideil.Core.Num`, `Ideil.Core.Ident`, `Ideil.Core.Version`
+
+  The `key = value` settings format, clamping, identifier characters, the version string.
+
+: `Ideil.Core.Regex`
+
+  The regular-expression engine: {ref "arch-regex"}[Regular Expressions].

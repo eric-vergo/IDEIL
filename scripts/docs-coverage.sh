@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The manual's coverage gate: every feature of docs/FEATURES.md is documented in a section of the
 # manual, and the generated reference chapters are current.
 #
@@ -16,8 +15,11 @@
 # 2. Every IDEIL_* variable of the Settings rows is named (in backticks) in the User Guide's
 #    Environment Variables chapter (manual/Manual/Guide/Environment.lean).
 # 3. scripts/docs-reference.sh --check: the Key Reference and Command Reference are current.
-# 4. Report only (until the Architecture part is written): the modules of Ideil/ and IdeilGui/
-#    that no page under manual/Manual/Architecture names.
+# 4. Every module of Ideil/ (and the executable root EngineMain) is described by an Architecture
+#    chapter: its name, in backticks (`Ideil.Core.Buffer`), appears in a file under
+#    manual/Manual/Architecture/ (in practice the chapter's "Modules" section). A module of
+#    Ideil/UI/ or IdeilGui/ (and Main) is only reported, until the user-interface and GUI-shell
+#    chapters are written. --list prints each module with the chapter file that names it.
 # scripts/qa.sh runs it in the `docs` stage, after scripts/docs-build.sh.
 # Exit status: 0 on PASS, 1 on a gap, 2 when the repository root cannot be entered.
 # Shell, not Lean: it is a gate that chains python3 and scripts/docs-reference.sh over the sources
@@ -109,11 +111,50 @@ if len(errors) > 60:
 sys.exit(1 if errors else 0)
 PY
 bash scripts/docs-reference.sh --check || fail=1
-# 4. the Architecture part's module coverage (report only)
-mods=0; named=0; arch="$(cat manual/Manual/Architecture.lean manual/Manual/Architecture/*.lean 2>/dev/null)"
-while read -r f; do
-  m="$(echo "${f%.lean}" | tr / .)"; mods=$((mods + 1))
-  case "$arch" in *"$m"*) named=$((named + 1)) ;; esac
-done < <(find Ideil/ IdeilGui/ -name '*.lean' 2>/dev/null | LC_ALL=C sort)
-echo "docs-coverage: modules named by the Architecture part: $named/$mods (report only)"
+# 4. the Architecture part's module coverage: gated outside Ideil/UI and IdeilGui, reported there
+python3 -I - "$@" <<'PY' || fail=1
+import os, re, sys
+listing = "--list" in sys.argv[1:]
+arch = os.path.join("manual", "Manual", "Architecture")
+texts = {}
+for f in sorted(os.listdir(arch)) if os.path.isdir(arch) else []:
+    if f.endswith(".lean"):
+        texts[f] = open(os.path.join(arch, f), encoding="utf-8").read()
+mods = []
+for top in ("Ideil", "IdeilGui"):
+    for dp, _, fs in os.walk(top):
+        for f in fs:
+            if f.endswith(".lean"):
+                mods.append(os.path.join(dp, f)[:-5].replace(os.sep, "."))
+mods += ["Ideil", "IdeilGui", "Main", "EngineMain"]
+mods = sorted(set(m for m in mods if os.path.exists(m.replace(".", os.sep) + ".lean")))
+def gated(m):
+    return not (m.startswith("Ideil.UI.") or m == "IdeilGui" or m.startswith("IdeilGui.") or m in ("Main", "Ideil"))
+def group(m):
+    if m == "EngineMain":
+        return "Ideil.Engine"
+    if m.startswith("IdeilGui"):
+        return "IdeilGui"
+    return ".".join(m.split(".")[:2])
+counts, missing = {}, []
+for m in mods:
+    where = [f for f, t in texts.items() if f"`{m}`" in t]
+    g = group(m)
+    c = counts.setdefault(g, [0, 0, gated(m)])
+    c[1] += 1
+    if where:
+        c[0] += 1
+    elif gated(m):
+        missing.append(m)
+    if listing:
+        print(f"module\t{m}\t{', '.join(where) if where else '-'}{'' if gated(m) else ' (report only)'}")
+g_ok = sum(c[0] for c in counts.values() if c[2]); g_all = sum(c[1] for c in counts.values() if c[2])
+r_ok = sum(c[0] for c in counts.values() if not c[2]); r_all = sum(c[1] for c in counts.values() if not c[2])
+print("docs-coverage: modules described by the Architecture part: " +
+      ", ".join(f"{g} {c[0]}/{c[1]}" for g, c in sorted(counts.items()) if c[2]) +
+      f"; total {g_ok}/{g_all}; report only (UI, GUI shell): {r_ok}/{r_all}")
+for m in missing:
+    print(f"   {m}: no Architecture chapter names it (`{m}` in manual/Manual/Architecture/*.lean)")
+sys.exit(1 if missing else 0)
+PY
 if [ "$fail" = 0 ]; then echo "docs-coverage: PASS"; else echo "docs-coverage: FAIL"; exit 1; fi

@@ -1,6 +1,5 @@
-// Copyright (c) 2026 Eric Vergo. All rights reserved.
 // Released under Apache 2.0 license as described in the file LICENSE.
-// Authors: Eric Vergo
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 // Named-key vocabulary shared by daemon.mjs, cli.mjs and monkey.mjs: the bytes a terminal sends for
 // each key name, and signal-name normalisation.
 // Keep in sync with KEYS in tests/pty/harness_py.py (there the names are written <C-s>).

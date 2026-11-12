@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The terminal UI's tty layer: raw mode, the window size, SIGWINCH, and on a fatal signal the dirty buffer
  * saved and the tty restored. C: termios, ioctl and sigaction have no Lean binding, and a signal handler
  * may run only async-signal-safe C, never Lean. Called from the UI thread. */

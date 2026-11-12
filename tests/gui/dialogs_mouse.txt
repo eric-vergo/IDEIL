@@ -47,8 +47,8 @@ wait 400
 mouse wheel 70 10 2
 wait 200
 shot dialogs_help.png
-mouse press 98 1
-mouse release 98 1
+mouse press 96 1
+mouse release 96 1
 wait 300
 move 58 2
 wait 2500

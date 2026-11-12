@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Find in a web tab's page. WKWebView on macOS has no find bar of its own, so Cmd-F with a page focused runs
  * a script in the page: a small bar (input, "n of m") at the top right; typing marks every match with the
  * CSS Custom Highlight API (the page's DOM and selection untouched), Enter / Shift-Enter go to the next /

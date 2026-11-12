@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Images from memory: a store of straight-alpha RGBA bitmaps by key (the math renderer's formulas,
  * c/ideil_gui_math.m), uploaded as textures on first draw, least recently used evicted past 64 MB or 2048
  * entries; and the frame's keyed draws (Lean's `ImageDraw` with `src = mem key`), replayed after the file

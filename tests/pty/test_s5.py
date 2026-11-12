@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Terminal tests of resident blueprint builds, on a fake toolchain.
 
 The project comes from tests/fixtures/blueprint/mkproj.sh with IDEIL_MKPROJ_RESIDENT=1: its

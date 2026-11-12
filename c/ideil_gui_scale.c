@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * A test hook, the 2x offscreen frame: with IDEIL_GUI_SCALE=2 on a 1x window, the canvas is made at 2
  * pixels per point and the frame is composed into a 2x render texture, then drawn onto the window at half
  * size; shots read that texture, so scripted runs give a Retina display's image on any display. Otherwise

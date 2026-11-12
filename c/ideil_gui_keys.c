@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Keyboard hooks on GLFW (reachable because ideil-gui links raylib statically): raylib's char queue holds
  * 16 code points a frame and drops the rest, so a GLFW char callback keeps every one in a 64 Ki ring; F12 is
  * kept from raylib, whose built-in capture would write screenshotNNN.png; every key press is queued too.

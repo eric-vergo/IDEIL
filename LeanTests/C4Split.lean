@@ -196,7 +196,7 @@ def run (check : Check) : IO Unit := do
      (KeyMap.keysFor .joinEditors).contains "Ctrl-K J" && (KeyMap.keysFor .focusOtherGroup).contains "Ctrl-K O" &&
      (ev s0 (.key (.ctrl '\\'))).isSplit) s!"{KeyMap.keysFor .splitEditor}"
   let k1 := ev (ev s1 (.key (.ctrl 'k'))) (.key (.char '1'))
-  let k2 := ev { s1 with isGui := true } (.key (.char '1') { ctrl := true })
+  let k2 := ev { s1 with isGui := true } (.key (.char '1') { ctrl := true, cmd := true })  -- Cmd-1 (F-2: Control-1 is tab 1)
   check "Ctrl-K 1 (TUI) and Ctrl-1 (GUI) focus the first group (C4)" (k1.activeGroup == 0 && k2.activeGroup == 0) ""
   check "commands: titles, palette, View menu (C4)"
     (Command.splitEditor.title == "View: Split Editor Right" && Command.all.contains .moveTabToOther &&

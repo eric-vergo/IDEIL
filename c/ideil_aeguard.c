@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * A test-only Apple Event guard, linked into no product: tests/gui/mac_tap_check.sh builds it into a dylib
  * and starts its test instance with DYLD_INSERT_LIBRARIES (the binary has no hardened runtime). It
  * interposes AESendMessage: every Apple Event the process would send is logged (class, id, a backtrace) to

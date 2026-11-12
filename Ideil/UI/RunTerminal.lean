@@ -32,8 +32,8 @@ def termCaptures (s : State) : Bool :=
   s.mode == .normal && s.overlay.isNone && s.focus == .panel && s.termVisible
 
 /-- Keys the IDE keeps while the terminal has the focus. -/
-def termPassThrough (_s : State) (k : Key) (m : Mods) : Bool :=
-  m.cmd || (match KeyMap.lookup .panel (.key k m) with
+def termPassThrough (s : State) (k : Key) (m : Mods) : Bool :=
+  m.cmd || (match KeyMap.lookup .panel (.key k m) (KeyMap.macGui s.isGui) with
     | some c => [Command.focusNext, .focusPrev, .quit, .toggleTerminal, .zoomIn, .zoomOut,
         .zoomReset].contains c
     | none => false)

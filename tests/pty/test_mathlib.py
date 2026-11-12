@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Terminal tests against a real Mathlib project, run once per engine.
 
 Skipped unless IDEIL_MATHLIB_DIR points at a built Mathlib project that has the check files created

@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
@@ -382,10 +381,11 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
 : `c/ideil_gui_webview5.m` (code)
 
-  The web tabs' navigation delegate: lean: / ideil: links become jumps, links to other origins open
-  in the system browser, navigations, loads, history and titles are reported to Lean. Why not Lean:
-  Objective-C (ARC): WebKit's delegate protocols. Licence: Apache-2.0. Defines `originOf`,
-  `ideil_webview_set_home`, `external`, `ideil_webview_delegate`, `IdeilTabDelegate`.
+  The web tabs' navigation delegate: lean: / ideil: links the user follows become jumps (a page
+  script's are only reported), links to other origins open in the system browser, navigations,
+  loads, history and titles are reported to Lean. Why not Lean: Objective-C (ARC): WebKit's
+  delegate protocols. Licence: Apache-2.0. Defines `originOf`, `ideil_webview_set_home`,
+  `external`, `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`.
 
 
 # macOS app shell
@@ -670,9 +670,9 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/qa.sh` (code)
 
-  IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, feature matrix, PTY tests
-  (editor, scenarios, stress). Why not Lean: Shell, not Lean: it is the suite runner around lake,
-  the test binaries, pytest and the other gates. Licence: Apache-2.0. Defines `run_bounded`,
+  IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, style gate, feature matrix, PTY
+  tests (editor, scenarios, stress). Why not Lean: Shell, not Lean: it is the suite runner around
+  lake, the test binaries, pytest and the other gates. Licence: Apache-2.0. Defines `run_bounded`,
   `stage`.
 
 : `scripts/purity-doc.py` (code)
@@ -686,6 +686,31 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   `js_definitions`, `py_problems`, `file_problems`, `count_functions`, `top_level_names`,
   `listed_names`, `ledger_rows`, `matches`, `tracked_non_lean`, `code_files`, `ledger_problems`,
   `esc`, `wrap`, `chapter_text`, `chapter`, `totals`, `selftest`, `main`.
+
+: `scripts/style-check.py` (code)
+
+  The style gate's checker for IDEiL's Lean files (`docs/STYLE.md`): header, module docstring, 100
+  columns, no ticket references in comments, whitespace rules; the report per rule and style-pass
+  package, the enforced paths, the safe mechanical fixes, the rule explanations and the self-test.
+  Why not Lean: Python because the gate must run in a second without building anything, and what it
+  needs, a scanner that tells Lean's comments from its string literals, is text processing with the
+  standard library. Licence: Apache-2.0. Defines `scan`, `Violation`, `line_starts`,
+  `header_attempt`, `check_header`, `check_module_doc`, `check_text`, `fix_safe`, `glob_re`,
+  `under`, `package_of`, `lean_files`, `enforced_entries`, `read`, `doc_rows`, `select`, `collect`,
+  `report`, `parse_sels`, `main`, `code_tokens`, `selftest`.
+
+: `scripts/style-check.sh` (code)
+
+  The style gate's entry point (qa.sh's `style` stage, the style-pass agents): runs
+  `scripts/style-check.py` with the same arguments. Why not Lean: Shell, not Lean: the entry point
+  qa.sh and the agents call; the checking is the Python next to it, which runs without building
+  anything. Licence: Apache-2.0.
+
+: `scripts/style-enforced.txt` (config)
+
+  The paths where the style gate and ideil-doc-check fail instead of reporting: one directory, glob
+  or file per line, added as the style pass finishes each package. Why not Lean: A list read by
+  `scripts/style-check.py` and `LeanTests/DocCheck.lean`. Licence: Apache-2.0.
 
 : `scripts/brand-allow.txt` (config)
 
@@ -1277,9 +1302,10 @@ tag := "non-lean-documentation"
   reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. Why
   not Lean: Documentation. Licence: Apache-2.0.
 
-: `style_guide.png` (docs)
+: `docs/style_guide.png` (docs)
 
-  A style reference image of an early design round. Why not Lean: An image. Licence: Apache-2.0.
+  A style reference image of an early design round (round 3; moved from the repository root in
+  round 6 F-2). Why not Lean: An image. Licence: Apache-2.0.
 
 : `LICENSE` (docs)
 

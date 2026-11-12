@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Copyright (c) 2026 Eric Vergo. All rights reserved.
 // Released under Apache 2.0 license as described in the file LICENSE.
-// Authors: Eric Vergo
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 // Command-line client for daemon.mjs: the commands (start, keys, key, tokens, type, text, attrs,
 // expect, shot, resize, signal, proc, status, stop) become HTTP calls to the harness daemon, which
 // runs the TUI under node-pty and reads its screen with xterm-headless. Run
