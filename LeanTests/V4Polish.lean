@@ -20,6 +20,7 @@ namespace V4Polish
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- tabs: packed at their natural widths, every point of a tab on its own cells, never its ×
   let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/bb.lean", "/w/ccc.lean", "/w/dddd.lean"]

@@ -62,16 +62,26 @@ private def selRows (scr : Screen) (th : Theme) (g : PickGeo) (col : Nat) : List
 
 /-- The cells the GUI script `tests/gui/quickpick_mouse.txt` presses (140×40). -/
 structure ScriptCells where
+  /-- The command bar's centre box. -/
   barCentre : Nat × Nat := (70, 0)
+  /-- The quick open list's first row, for the wheel. -/
   quickOpenWheel : Nat × Nat := (70, 1)
+  /-- A cell outside the pick box. -/
   outside : Nat × Nat := (36, 8)
+  /-- The command bar's menu entry for the palette. -/
   barMenuPalette : Nat × Nat := (72, 1)
+  /-- The palette list's first row, for the wheel. -/
   paletteWheel : Nat × Nat := (70, 6)
+  /-- The number of wheel steps the palette test sends. -/
   paletteWheelCount : Nat := 18
+  /-- The palette's `Color Theme` row. -/
   colorThemeRow : Nat × Nat := (70, 9)
+  /-- The palette's Light+ row. -/
   lightRow : Nat × Nat := (70, 5)  -- Light+ is the 5th preset
+  /-- The palette's Dark reset row. -/
   darkResetRow : Nat × Nat := (70, 11)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. geometry == the drawn rows: centred (terminal 80×24) and anchored (GUI 140×40)
   for (name, s0) in [("80x24 centred", tui), ("140x40 anchored", gui)] do

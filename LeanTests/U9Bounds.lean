@@ -37,6 +37,7 @@ private def base (gui : Bool := false) : State :=
 
 private def saves (cs : Array Cmd) : Nat := (cs.filter fun c => c matches .io (.saveConfig _)).size
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. the command bar shifts every rectangle one row down, nothing else changes
   let p : LayoutPrefs := { sidebar := true, infoview := true }

@@ -269,6 +269,7 @@ def output (check : Check) : IO Unit := do
     (ops.any (fun | .text _ _ "P/Bad.lean:6:8" _ c' 1400 _ => c' == c | _ => false) &&
      ops.any (fun | .rect _ _ w 1 c' _ _ => w == r.w && c' == c | _ => false)) ""
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   tree check; split check; image check; search check; sample check; output check
 

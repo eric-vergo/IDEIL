@@ -496,6 +496,7 @@ private def part4 (check : Check) : IO Unit := do
      (scr2.rowText 13).startsWith "                  Scratchpad")
      s!"{scr1.rowText 1}|{scr2.rowText 5}|{scr2.rowText 13}"
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   part1 check; part2 check; part3 check; part4 check
 

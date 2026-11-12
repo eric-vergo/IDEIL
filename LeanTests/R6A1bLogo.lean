@@ -27,6 +27,7 @@ private def images (ops : Array ChromeOp) : Array ChromeOp := ops.filter (· mat
 private def titleX? (ops : Array ChromeOp) : Option Nat :=
   ops.findSome? fun | .text x _ "IDEiL" 26 _ _ _ => some x | _ => none
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let logo := "/b/IDEiL.app/Contents/Resources/logo.png"
   let welcome (w : Nat) (m : UiMetrics) : State :=

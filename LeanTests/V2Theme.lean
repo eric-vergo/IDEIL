@@ -89,6 +89,7 @@ def between (doc tag : String) : Option String :=
     | _ => none
   | _ => none
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. slots: 188, `index` = position in `all`, keys at most 24 characters (the editor's list width)
   let all := ThemeSlot.all

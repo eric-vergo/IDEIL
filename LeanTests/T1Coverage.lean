@@ -275,6 +275,7 @@ def part4 (check : Check) : IO Unit := do
       s!"{repr fwd.focus}"
 
 -- the parts, in order (each later part appends one line here)
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   part1 check
   part2 check

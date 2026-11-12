@@ -55,6 +55,7 @@ def shiftLines (k : Nat) (x : UISymbol) : UISymbol :=
 def fmtRange (r : Pos × Pos) : String :=
   s!"{r.1.line + 1}:{r.1.col + 1}-{r.2.line + 1}:{r.2.col + 1}"
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. the engine's answer for the engine fixture (tests/engine/fixtures/features.symbols.expected:
   -- `  name kind L:C-L:C`; names compared without the trailing blank of an instance signature)

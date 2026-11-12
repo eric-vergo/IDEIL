@@ -313,6 +313,7 @@ def fastProgress (check : Check) : IO Unit := do
     ((Ideil.Engine.External.fastProgress?
           "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{}}").isNone) ""
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   fastProgress check
   progress check

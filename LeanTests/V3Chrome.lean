@@ -41,6 +41,7 @@ def pxShell (w h : Nat) : IO (Stub.Rec × Backend) := do
   r.fontRef.set 12
   return (r, { Stub.backend r with pixelChrome := true, iconsAvailable := pure true })
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. the composed frame: tiles, the cards under them, the cursor at its tile's point
   let s := guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]

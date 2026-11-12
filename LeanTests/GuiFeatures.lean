@@ -37,6 +37,7 @@ private def stepN (b : Backend) (sh : Shell) (n : Nat) : IO (Option Shell) := do
 
 private def ctrlKey (k : Key) : Event := .key k { ctrl := true }
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   withTempDir fun tmp => do
     let file := tmp / "a.lean"

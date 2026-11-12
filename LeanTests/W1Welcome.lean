@@ -49,21 +49,26 @@ script on `gui`. -/
 structure ScriptCells where
   /-- Welcome rows with one tab (text area from row 2): Open Folder… 5, Open File… 6, New File 7. -/
   openFileRow : Nat × Nat := (40, 6)
+  /-- The Welcome tab's New File row (one tab). -/
   newFileRow : Nat × Nat := (40, 7)
   /-- With two tabs the tab bar takes row 2: Open Folder… is row 6. -/
   openFolderRow2 : Nat × Nat := (40, 6)
   /-- The path prompt hangs under the bar's centre box: two title rows, items from row 3. -/
   promptOpenThis : Nat × Nat := (50, 3)
+  /-- The path prompt's parent-folder row. -/
   promptUp : Nat × Nat := (50, 4)
+  /-- The path prompt's project row. -/
   promptProj : Nat × Nat := (50, 5)
   /-- The tree after the switch: the root row 1, `A.lean` row 2. -/
   treeRoot : Nat × Nat := (5, 1)
+  /-- The tree's `A.lean` row. -/
   treeFile : Nat × Nat := (5, 2)
   /-- The tree root's context menu (opened by the right press at `treeRoot`): its second row. -/
   openAsWorkspace : Nat × Nat := (8, 3)
   /-- After Close Folder (three tabs): the Recent projects row and its `×`. -/
   projectClose : Nat × Nat := (105, 11)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. Workspace.find? on a folder with its own lakefile is that folder (it started at its parent)
   withTempDir fun tmp => do

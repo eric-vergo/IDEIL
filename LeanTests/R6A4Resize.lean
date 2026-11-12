@@ -46,6 +46,7 @@ private def same (a b : Screen) : Bool :=
 
 private def resizeTo (r : Stub.Rec) (w h : Nat) : IO Unit := r.pixRef.set (w * 2, h * 2)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]
   -- 1. one live frame

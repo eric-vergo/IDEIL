@@ -276,6 +276,7 @@ def timing (s : State) : IO String := do
         (st.pxGeom.map fun g => (PxFrame.fitGrid st g).1).getD 0
   return s!"compose {compose} µs, targets {targets} µs, pointer cell {pointer} µs, keystroke frame {key} µs"
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let dump? ← IO.getEnv "IDEIL_B5_HIT_DUMP"
   let update? := (← IO.getEnv "IDEIL_B5_HIT_UPDATE").isSome

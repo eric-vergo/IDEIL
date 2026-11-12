@@ -126,6 +126,7 @@ def timeMs (f : Unit → Nat) : IO (Nat × Nat) := do
   let t1 ← IO.monoMsNow
   return (t1 - t0, n)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- the table
   let mut bad : Array String := #[]

@@ -478,6 +478,7 @@ private def viewerMsgChecks (check : Check) : IO Unit := do
   check "F-1 viewer: a blueprint still says Blueprint viewer open"
       (b.message.startsWith "Blueprint viewer open:") b.message
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   viewerMsgChecks check
   overlayFocusChecks check

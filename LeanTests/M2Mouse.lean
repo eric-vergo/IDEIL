@@ -926,6 +926,7 @@ private def part7 (check : Check) : IO Unit := do
     (drc == ⟨47, 17, 26, 5⟩ && dialogButtonCell p8 0 == (55, 20) && dialogButtonCell p8 1 ==
         (64, 20)) s!"{repr drc} {dialogButtonCell p8 0} {dialogButtonCell p8 1}"
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   part1 check; part2 check; part3 check; part4 check; part5 check; part6 check; part7 check
 

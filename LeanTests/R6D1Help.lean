@@ -149,6 +149,7 @@ private def menus (check : Check) : IO Unit := do
       (script.splitOn "menu Help Documentation").length > 1 &&
       (script.splitOn "menu Help Key Reference").length > 1) ""
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   serve check
   docsDir check

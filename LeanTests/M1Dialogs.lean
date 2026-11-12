@@ -49,17 +49,26 @@ private def buttonCell (s : State) (i : Nat) : Nat × Nat :=
 
 /-- The cells `tests/gui/dialogs_mouse.txt` presses (140×40, chrome on, `tests/fixtures/ok.lean`). -/
 structure ScriptCells where
+  /-- The quit dialog's `[Cancel]` button. -/
   quitCancel : Nat × Nat := (77, 19)
+  /-- The close dialog's `[Cancel]` button. -/
   closeCancel : Nat × Nat := (76, 19)
+  /-- The word the double click selects. -/
   wordP : Nat × Nat := (45, 2)
-  -- the find row has the two toggles (whole word, regex) before the next button
+  /-- The find bar's next button (after the two toggles for whole word and regex). -/
   findNext : Nat × Nat := (118, 37)
+  /-- The find bar's match-case toggle. -/
   findCase : Nat × Nat := (122, 37)
+  /-- The find bar's close button. -/
   findClose : Nat × Nat := (137, 37)
+  /-- The key reference's `[×]`. -/
   helpClose : Nat × Nat := (98, 1)
+  /-- The cell the hover box is anchored at. -/
   hoverAnchor : Nat × Nat := (58, 2)
+  /-- The hover box's `Go to Definition` row. -/
   hoverLink : Nat × Nat := (59, 4)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. the dialog's pure parts
   let d : Dialog :=

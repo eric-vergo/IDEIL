@@ -44,6 +44,7 @@ private def overlap (a b : PxRect) : Bool :=
 private def inside (a b : PxRect) : Bool :=
     b.x ≤ a.x && a.x + a.w ≤ b.x + b.w && b.y ≤ a.y && a.y + a.h ≤ b.y + b.h
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. every primitive's stub log line; chrome resent only when it changes
   let r ← Stub.new 10 2

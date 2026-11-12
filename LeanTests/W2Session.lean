@@ -47,15 +47,18 @@ def gui (root : System.FilePath) (docs : Array EditorDoc) : State :=
 structure ScriptCells where
   /-- Run 1, the tree (root row 1): `A.lean` row 2, `B.lean` row 3. -/
   treeA : Nat × Nat := (5, 2)
+  /-- The tree's `B.lean` row. -/
   treeB : Nat × Nat := (5, 3)
   /-- The command bar's infoview glyph (`cols - 2`). -/
   infoGlyph : Nat × Nat := (138, 0)
   /-- The sidebar's border (width 28: column 27), dragged to column 35 (width 36). -/
   border : Nat × Nat := (27, 12)
+  /-- The column the sidebar border is dragged to. -/
   borderTo : Nat × Nat := (35, 12)
   /-- Run 2: the `×` of B's tab (the tab bar on row 1, after the 36-column sidebar). -/
   closeB : Nat × Nat := (54, 1)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. the text: round trip, unknown keys, other versions
   let s1 : Session :=

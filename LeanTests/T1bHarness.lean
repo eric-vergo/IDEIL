@@ -25,6 +25,7 @@ namespace T1bHarness
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. parsing
   check "T1b parse: expect with the default time, a multi-word key, a pattern with spaces"

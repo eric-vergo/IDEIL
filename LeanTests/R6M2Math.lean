@@ -58,6 +58,7 @@ def answer (s : State) : State × Array MathReq :=
 /-- The composed frame. -/
 def frame (s : State) : Screen := PxFrame.screen s (render s s.cols s.rows)
 
+/-- The in-memory image draws of a screen. -/
 def mems (scr : Screen) : Array ImageDraw := scr.images.filter fun d =>
     match d.src with | .mem _ => true | _ => false
 
@@ -359,6 +360,7 @@ private def timing (check : Check) : IO Unit := do
   check "R6M2 timing: a keystroke frame with the bitmaps drawn stays under 9 ms"
       (times.getD 1 0 < 9000) s!"{res}"
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   keyChecks check
   reducerChecks check

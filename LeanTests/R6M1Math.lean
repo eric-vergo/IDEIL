@@ -387,6 +387,7 @@ private def timing (check : Check) : IO Unit := do
   check "R6M1 timing: a keystroke frame with the preview on stays under 9 ms"
       (times.getD 1 0 < 9000) s!"{res}"
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   scanAndApprox check
   mapChecks check

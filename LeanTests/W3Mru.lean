@@ -57,13 +57,20 @@ private def oldItems (gui : Bool) : Array PickItem :=
 /-- The cells `tests/gui/palette_mru_mouse.txt` presses (140×40, chrome on: the palette hangs
 under the command bar). -/
 structure ScriptCells where
+  /-- The palette's first row. -/
   row0 : Nat × Nat := (70, 1)
+  /-- The `Redraw Screen` row. -/
   redrawRow : Nat × Nat := (70, 5)
+  /-- The `×` of the first row. -/
   close0 : Nat × Nat := (97, 1)
+  /-- The right-press menu's `Clear recently used` row. -/
   menuClear : Nat × Nat := (72, 2)
+  /-- The right-press menu's `Forget` row. -/
   menuForget : Nat × Nat := (72, 3)
+  /-- A cell outside the palette. -/
   outside : Nat × Nat := (36, 30)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. keys: unique, round trip, the Repr form
   let keys := Command.all.map (·.key)

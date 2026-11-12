@@ -23,6 +23,7 @@ open LeanTests.Support (Check withTempDir)
 
 private def idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- the table: titled entries run a command or a native selector; every key label resolves
   let bad := Menu.flat.filter fun e =>

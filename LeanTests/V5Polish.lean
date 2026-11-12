@@ -199,6 +199,7 @@ private def fade (check : Check) : IO Unit := do
   check "V5 fade: after 800 ms nothing is drawn"
       (!(PxScroll.ops s3).any (fun | .rect _ _ _ _ _ 4 _ => true | _ => false)) ""
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   popups check; panes check; tabs check; gaps check; fade check
 

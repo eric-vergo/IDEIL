@@ -75,6 +75,7 @@ private def countLines (log : System.FilePath) (pfx : String) : IO Nat := do
   let t ← try Ideil.Rt.IO.readFile log catch _ => pure ""
   return (t.splitOn "\n").filter (·.startsWith pfx) |>.length
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. protocol
   let d? := parseResidentDone? "vbp resident: done exit=0 mode=chapters ms=2230 chapters=A.B,C"

@@ -153,7 +153,9 @@ def timed {α : Type} (act : IO α) : IO (α × Nat) := do
 /-- One direction of a fake pipe: the chunks written and not read yet, and whether the writer
 closed it. A read returns at most one chunk (so a test decides where reads split). -/
 structure FakePipe where
+  /-- The chunks written and not read yet. -/
   chunks : IO.Ref (Array ByteArray)
+  /-- Whether the writer closed the pipe. -/
   closed : IO.Ref Bool
 
 private def FakePipe.new : IO FakePipe := return { chunks := ← IO.mkRef #[], closed := ← IO.mkRef false }

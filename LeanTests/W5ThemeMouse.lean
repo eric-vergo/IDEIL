@@ -59,25 +59,35 @@ structure ScriptCells where
   kwRow : Nat × Nat := (35, 9)
   /-- The action row's `[fg…]`, `[fg=dflt]`, `[bg…]`, `[I]`. -/
   actFg : Nat × Nat := (30, 37)
+  /-- The action row's `[fg=dflt]`. -/
   actFgDflt : Nat × Nat := (36, 37)
+  /-- The action row's `[bg…]`. -/
   actBg : Nat × Nat := (46, 37)
+  /-- The action row's `[I]`. -/
   actI : Nat × Nat := (65, 37)
   /-- The picker (hanging under `token.keyword` on row 9: box at (55, 10)): hue cell 8, the
   `▸` of B, a grid cell, `[OK]`, `[Cancel]`. -/
   hue8 : Nat × Nat := (64, 11)
+  /-- The picker's `▸` of the blue field. -/
   bNudge : Nat × Nat := (78, 21)
+  /-- A cell of the picker's colour grid. -/
   grid : Nat × Nat := (60, 15)
+  /-- The picker's `[OK]`. -/
   ok : Nat × Nat := (57, 23)
+  /-- The picker's `[Cancel]`. -/
   cancel : Nat × Nat := (63, 23)
   /-- The sample's `sorry` (line 13) and `theorem` (line 2). -/
   sorry_ : Nat × Nat := (92, 15)
+  /-- The sample's `theorem`. -/
   theorem_ : Nat × Nat := (98, 4)
   /-- The title's `✗` of the picker opened from the sample (`token.keyword` back in view). -/
   titleX : Nat × Nat := (93, 16)  -- token.keyword sits 3 rows higher once back in view
   /-- `[Reset]`, the theme tab's `×`. -/
   reset : Nat × Nat := (37, 3)
+  /-- The theme tab's `×`. -/
   tabClose : Nat × Nat := (62, 1)
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let s0 := openTE (gui)
   let l0 := layout s0
