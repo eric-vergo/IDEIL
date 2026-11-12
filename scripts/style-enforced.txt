@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+# Paths where the style gate (scripts/style-check.sh) and the docstring check
+# (lake exe ideil-doc-check) fail instead of only reporting. One entry per line: a directory
+# ending in / (everything below it), a glob (* within one path segment, ** across segments) or
+# a file, relative to the repository root; # starts a comment. The style pass adds its package's
+# entries when the package is clean (docs/review/STYLE-WORKLIST.md); entries are only appended.

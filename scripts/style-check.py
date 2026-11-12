@@ -1,0 +1,842 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Eric Vergo. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo
+"""Style gate for IDEiL's Lean files: the text rules of docs/STYLE.md (called by style-check.sh).
+
+    bash scripts/style-check.sh                       report: counts per rule and package; fails
+                                                      only on a violation under scripts/style-enforced.txt
+    bash scripts/style-check.sh --list [SEL...]       every violation as file:line:col: rule: message
+    bash scripts/style-check.sh --enforce [SEL...]    the same, exit 1 on any (default SEL: the
+                                                      entries of scripts/style-enforced.txt)
+    bash scripts/style-check.sh --fix-safe SEL...     apply the mechanical fixes (see --explain)
+    bash scripts/style-check.sh --explain RULE|all    what a rule means and how to fix it
+    bash scripts/style-check.sh --selftest            every rule on generated fixtures
+  options: --doc (also run `lake exe ideil-doc-check --tsv` and add its `doc` rows),
+           --markdown (the report as Markdown tables), --root DIR (check another tree)
+
+SEL is a file, a directory ending in `/` (everything below it), a glob (`*` within one path
+segment, `**` across segments) or `--package NAME` (C2a ... C2f, manual: the style pass's split).
+The files checked are the tracked `.lean` files except the test inputs under `tests/` and the
+vendored code under `vendor/`. Python because the gate must run in a second without building
+anything, and the one thing it needs, a scanner that knows Lean's comments from its string
+literals, is ordinary text processing.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENFORCED = os.path.join("scripts", "style-enforced.txt")
+MAX_COLS = 100
+HEADER = [
+    "/-",
+    "Copyright (c) 2026 Eric Vergo. All rights reserved.",
+    "Released under Apache 2.0 license as described in the file LICENSE.",
+    "Authors: Eric Vergo",
+    "-/",
+]
+# Ticket and history references: work packages (WP6-C1, WP-14), QA bug ids (QA8-303, QA-1), the
+# usability and visual series (USR3, VIS-2, T5-…), fix packages (F-3, F-A, F-12) and "round 5".
+TICKET = re.compile(r"\b(?:WP-?\d[\w-]*|QA\d*-[\w/-]+|USR\d[\w-]*|VIS-\d[\w-]*|T5-[\w-]+"
+                    r"|F-(?:\d+|[A-Z])\b|[Rr]ound[ -]\d+)")
+# A bare package id (A3, E2b, P6, U11, ...; not F, whose digits are function keys) where it can
+# only be a reference: a comment's or docstring's first word followed by `:`, alone in
+# parentheses or at the end of a comment, or a hot-spot block marker (`-- A3 begin`).
+TICKET_BARE = re.compile(r"(?:^|(?<=\()|(?<=-- )|(?<=/-- )|(?<=/-! ))[ABCDEMOPSTUVWX]\d{1,2}[a-d]?"
+                         r"(?=:(?:\s|$)|\)|\s+(?:begin|end)\b|\s*$)")
+HEADER_LINE = re.compile(r"^(?:(?:public\s+)?(?:meta\s+)?import\s|module\s*$|prelude\s*$)")
+URL = re.compile(r"https?://")
+EXCLUDED = ("tests/", "vendor/", ".lake/")
+# The style pass's split (docs/review/STYLE-WORKLIST.md); the first package whose entry matches
+# a file owns it, so C2d is "the rest of Ideil/UI".
+PACKAGES = [
+    ("C2a", ["Ideil/Core/", "Ideil/Edit/", "Ideil/Lang/", "Ideil/Term/", "Ideil/Rt/",
+             "Ideil/Kernel/"]),
+    ("C2b", ["Ideil/Engine/", "Ideil/Engine.lean", "Ideil/Project/", "EngineMain.lean",
+             "Main.lean", "Ideil.lean"]),
+    ("C2c", ["Ideil/UI/Run*.lean", "Ideil/UI/Px*.lean", "Ideil/UI/Theme*.lean",
+             "Ideil/UI/ColorPicker.lean", "Ideil/UI/VM/"]),
+    ("C2d", ["Ideil/UI/"]),
+    ("C2e", ["IdeilGui/", "IdeilGui.lean", "lakefile.lean"]),
+    ("C2f", ["LeanTests/"]),
+    ("manual", ["manual/"]),
+]
+# Rules in report order; True when --fix-safe can fix every violation of the rule (some
+# violations of a rule are fixable and others not: those say so in their message).
+RULES = [
+    ("header", True), ("module-doc", False), ("line-length", False), ("ticket", False),
+    ("trailing-ws", True), ("tab", True), ("final-newline", True), ("crlf", True),
+    ("doc", False),
+]
+
+EXPLAIN = {
+    "header": """header: the file starts with exactly these five lines (docs/STYLE.md "File header"):
+  /-
+  Copyright (c) 2026 Eric Vergo. All rights reserved.
+  Released under Apache 2.0 license as described in the file LICENSE.
+  Authors: Eric Vergo
+  -/
+followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
+and the module docstring when there are no imports. Generated files get it from their generator.
+--fix-safe inserts the block when the file has none; a block that differs (another year or name,
+a stray line) is reported as malformed and must be corrected by hand.""",
+    "module-doc": """module-doc: the first thing after the imports is the module docstring, opening with a
+level-1 Markdown title (docs/STYLE.md "Module docstring"):
+  /-!
+  # Text buffer
+
+  A buffer is an array of lines (never empty) plus a cursor. ...
+
+  ## Main definitions
+  * `Buffer`: ...
+
+  ## Implementation notes
+  ...
+  -/
+Only blank lines may come between the imports and `/-!`; `open`, `namespace`, `set_option` and
+`--` comments come after it. The check is mechanical (`/-!` first, `# ` title first inside);
+what the docstring says is the checklist in docs/STYLE.md. A Verso document (a file with a
+`#doc` command, under manual/) is exempt: its `#doc` title is the module's title.""",
+    "line-length": """line-length: no line is longer than 100 characters (Unicode codepoints, as Lean counts
+columns). A line containing a URL (http:// or https://) and an import line are exempt, as in
+Mathlib. Break after an operator or `:=`, indent continuation lines 4 spaces (2 inside a
+`do` block or a term argument), split long string literals with a string gap (`\\` at the end
+of the line continues the literal on the next, dropping the next line's indentation), and
+rewrap long comments. Never by --fix-safe: rewrapping is a reviewed edit.""",
+    "ticket": """ticket: no internal ticket or history reference in a comment, docstring, module docstring
+or Verso text: WP6-C1, WP-14, QA8-303, QA-1, USR3, VIS-2, T5-..., F-3, F-A, "round 5". Say what
+the code does and why, in present tense; the history stays in docs/decisions and git log.
+  before: -- round 5 F-3 (QA8-302): summed wheel, in order
+  after:  -- The wheel deltas of one frame are summed, in arrival order, so a fast flick
+          -- scrolls as far as the trackpad moved.
+String literals are not checked (test check names keep their ids). In a module docstring
+(only there), a path to a document under docs/ may name its file (`docs/decisions/WP5-V1-...md`)
+in a "References" section. Never by --fix-safe.""",
+    "trailing-ws": """trailing-ws: no space or tab at the end of a line. --fix-safe strips it, except on a line
+that ends inside a string literal, where the whitespace is part of the string's value: rewrite
+that literal by hand (an escape such as `\\x20`, or a string gap).""",
+    "tab": """tab: no tab character. Lean does not accept tabs as indentation, so a tab can only be in a
+comment or a string literal. --fix-safe expands a tab in a comment to spaces (tab stops of 8);
+a tab in a string literal must become the escape `\\t` by hand (it is part of the value).""",
+    "final-newline": """final-newline: the file ends with exactly one newline: none missing, no blank lines after
+the last line. --fix-safe fixes both.""",
+    "crlf": """crlf: lines end with LF, not CRLF. --fix-safe removes the CR outside string literals; one
+inside a string literal is part of its value and is reported for a hand fix.""",
+    "doc": """doc: every public declaration has a docstring (docs/STYLE.md "Docstrings"). Checked by
+`lake exe ideil-doc-check` on the built environment, not by this script; `--doc` merges its rows.
+Public: written in the source and not `private`. Exempt: theorems, instances, `deriving` output,
+recursors and other generated declarations, a structure's `mk`, `extends` projections, `where`
+and `let rec` helpers. Checked: def, abbrev, opaque, partial def, axiom, initialize refs,
+inductive, structure, class, constructors, fields. A one-line docstring is a sentence that says
+what the declaration is or returns, not how:
+  before: def clampTo (lo hi n : Nat) : Nat := ...
+  after:  /-- `n` limited to the range `lo ... hi` (`lo` when the range is empty). -/
+          def clampTo (lo hi n : Nat) : Nat := ...
+Helpers that only their own file uses become `private` instead (and need no docstring).""",
+    "comments": """comments (checklist, not machine-checked): a comment explains the code to a reader who
+knows Lean but not IDEiL's history. It says why (a constraint, an invariant, a platform quirk,
+the case a branch handles), not who changed what when. Present tense; no ticket ids; no
+"now", "new", "used to", "was", "fixed"; no commented-out code. Keep a comment's facts (the
+macOS quirk, the measured number, the reason for an odd order) and drop its history.
+  before: -- WP5-T1b: the scripted GUI's page queries (a test hook)
+  after:  -- Page queries for the scripted GUI tests: a test hook, never called by the editor.
+  before: -- round 6 B4: Lake does not track them itself, so a header-only change used to leave
+          -- stale objects
+  after:  -- Lake does not track `#include`d headers, so they are added to the trace here: a
+          -- change to a header alone rebuilds the objects that include it.""",
+    "naming": """naming (report: `lake exe ideil-doc-check --naming`): types (`inductive`, `structure`,
+`class`, a `def` whose value is a type) are UpperCamelCase; every other `def`, constructor and
+field is lowerCamelCase; theorems are snake_case; `?` suffix for an `Option` result; `is`/`has`
+prefixes for `Bool` predicates (docs/STYLE.md "Naming"). A rename moves every call site: the
+style pass renames only what docs/review/ROUND6-REVIEW.md lists.""",
+}
+EXPLAIN["all"] = "\n\n".join(EXPLAIN[k] for k in EXPLAIN)
+
+# Character classes of the scanner.
+CODE, STRING, COMMENT, DOC, MODDOC, PROSE = range(6)
+IDENT_CHAR = re.compile(r"[\w'!?₀-ₜᵢ-ᵪ]")
+CHAR_LIT = re.compile(r"'(?:\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'")
+RAW_START = re.compile(r"r(#*)\"")
+CODE_STOP = re.compile(r"--|/-|\"|'|r#*\"|[{}]")
+
+
+def scan(text):
+    """A class (CODE, STRING, COMMENT, DOC, MODDOC, PROSE) for every character of a Lean file.
+    Nested block comments, escapes, raw strings, char literals and the `{...}` holes of
+    interpolated strings (`s!"..."`, `m!"..."`, `f!"..."`) are followed; after a Verso `#doc`
+    line everything is PROSE."""
+    n = len(text)
+    cls = bytearray(n)
+    verso = re.search(r"(?m)^#doc\b.*$", text)
+    limit = verso.end() if verso else n
+    if verso:
+        cls[limit:] = bytes([PROSE]) * (n - limit)
+
+    def string(i, interp):
+        """Scans a string literal whose opening quote is at i; returns the index after it."""
+        j = i + 1
+        while j < limit:
+            c = text[j]
+            if c == "\\":
+                j += 2
+                continue
+            if c == '"':
+                cls[i:j + 1] = bytes([STRING]) * (j + 1 - i)
+                return j + 1
+            if c == "{" and interp:
+                cls[i:j + 1] = bytes([STRING]) * (j + 1 - i)
+                j = code(j + 1, stop_brace=True)
+                i = j
+                continue
+            j += 1
+        cls[i:limit] = bytes([STRING]) * (limit - i)
+        return limit
+
+    def code(i, stop_brace=False):
+        """Scans code from i (to the matching `}` of an interpolation hole when stop_brace);
+        returns the index where it stopped."""
+        depth = 0
+        while i < limit:
+            m = CODE_STOP.search(text, i, limit)
+            if not m:
+                return limit
+            j, tok = m.start(), m.group()
+            if tok == "--":
+                e = text.find("\n", j, limit)
+                e = limit if e < 0 else e
+                cls[j:e] = bytes([COMMENT]) * (e - j)
+                i = e
+            elif tok == "/-":
+                kind = DOC if text.startswith("/--", j) else MODDOC if text.startswith("/-!", j) \
+                    else COMMENT
+                k, nest = j + 2, 1
+                while k < limit and nest:
+                    if text.startswith("/-", k):
+                        nest, k = nest + 1, k + 2
+                    elif text.startswith("-/", k):
+                        nest, k = nest - 1, k + 2
+                    else:
+                        k += 1
+                cls[j:k] = bytes([kind]) * (k - j)
+                i = k
+            elif tok == '"':
+                i = string(j, j > 0 and text[j - 1] == "!")
+            elif tok == "'":
+                cm = CHAR_LIT.match(text, j)
+                if cm and not (j > 0 and IDENT_CHAR.match(text[j - 1])):
+                    cls[j:cm.end()] = bytes([STRING]) * (cm.end() - j)
+                    i = cm.end()
+                else:
+                    i = j + 1
+            elif tok.startswith("r"):
+                if j > 0 and IDENT_CHAR.match(text[j - 1]):
+                    i = j + 1
+                    continue
+                close = '"' + "#" * (len(tok) - 2)
+                e = text.find(close, m.end(), limit)
+                e = limit if e < 0 else e + len(close)
+                cls[j:e] = bytes([STRING]) * (e - j)
+                i = e
+            elif tok == "{":
+                depth += 1
+                i = j + 1
+            else:
+                if stop_brace and depth == 0:
+                    cls[j] = STRING
+                    return j + 1
+                depth -= 1
+                i = j + 1
+        return limit
+
+    code(0)
+    return cls
+
+
+class Violation:
+    """One problem: where it is, which rule, what to do, and whether --fix-safe fixes it."""
+
+    def __init__(self, path, line, col, rule, msg, fixable):
+        """A violation of `rule` at 1-based `line` / `col` of `path`."""
+        self.path, self.line, self.col, self.rule, self.msg, self.fixable = \
+            path, line, col, rule, msg, fixable
+
+    def __str__(self):
+        """The `file:line:col: rule: message` form every mode prints."""
+        fix = " [--fix-safe]" if self.fixable else ""
+        return f"{self.path}:{self.line}:{self.col}: {self.rule}: {self.msg}{fix}"
+
+
+def line_starts(text):
+    """The offset of the first character of every line."""
+    starts = [0]
+    for m in re.finditer("\n", text):
+        starts.append(m.end())
+    return starts
+
+
+def check_header(path, lines):
+    """The header rule; returns (violations, index of the first line after the header)."""
+    if lines[:5] == HEADER:
+        return [], 5
+    head = "\n".join(lines[:8])
+    if "Copyright" in head:
+        return [Violation(path, 1, 1, "header", "malformed copyright header (it must be exactly "
+                          "the five lines of --explain header)", False)], 0
+    return [Violation(path, 1, 1, "header", "missing copyright header", True)], 0
+
+
+def check_module_doc(path, text, lines, start):
+    """The module-doc rule: after the header and imports, `/-!` with a `# Title` first."""
+    if re.search(r"(?m)^#doc\b", text):
+        return []
+    i = start
+    if start == 0 and lines and lines[0].startswith("/-") and not lines[0].startswith("/-!"):
+        while i < len(lines) and "-/" not in lines[i]:
+            i += 1
+        i += 1
+    while i < len(lines) and (not lines[i].strip() or HEADER_LINE.match(lines[i])):
+        i += 1
+    if i >= len(lines) or not lines[i].startswith("/-!"):
+        where = i + 1 if i < len(lines) else len(lines)
+        return [Violation(path, where, 1, "module-doc", "no module docstring: the first thing after "
+                          "the imports must be `/-!` with a `# Title`", False)]
+    body = lines[i][3:]
+    j = i
+    while not body.strip() and j + 1 < len(lines):
+        j += 1
+        body = lines[j]
+    if not re.match(r"\s*# \S", body):
+        return [Violation(path, j + 1, 1, "module-doc", "the module docstring does not open with a "
+                          "level-1 title (`# Title`)", False)]
+    return []
+
+
+def check_text(path, text):
+    """Every text rule of one file (all but `doc`), in line order."""
+    out = []
+    cls = scan(text)
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines = lines[:-1]
+    hv, start = check_header(path, lines)
+    out += hv
+    out += check_module_doc(path, text, lines, start)
+    starts = line_starts(text)
+    for ln, line in enumerate(lines):
+        off = starts[ln]
+        body = line[:-1] if line.endswith("\r") else line
+        if line.endswith("\r"):
+            in_str = cls[off + len(line) - 1] == STRING
+            out.append(Violation(path, ln + 1, len(line), "crlf", "CRLF line ending"
+                                 + (" inside a string literal" if in_str else ""), not in_str))
+        if len(body) > MAX_COLS and not URL.search(body) and not HEADER_LINE.match(body):
+            out.append(Violation(path, ln + 1, MAX_COLS + 1, "line-length",
+                                 f"{len(body)} characters (limit {MAX_COLS})", False))
+        stripped = body.rstrip(" \t")
+        if stripped != body:
+            in_str = cls[off + len(body) - 1] == STRING
+            out.append(Violation(path, ln + 1, len(stripped) + 1, "trailing-ws",
+                                 "trailing whitespace" + (" inside a string literal (part of its "
+                                                          "value: fix by hand)" if in_str else ""),
+                                 not in_str))
+        for m in re.finditer("\t", body):
+            in_str = cls[off + m.start()] == STRING
+            out.append(Violation(path, ln + 1, m.start() + 1, "tab",
+                                 "tab in a string literal (write \\t)" if in_str else "tab",
+                                 not in_str))
+            break
+        for m in sorted(list(TICKET.finditer(body)) + list(TICKET_BARE.finditer(body)),
+                        key=lambda m: m.start()):
+            c = cls[off + m.start()]
+            if c not in (COMMENT, DOC, MODDOC, PROSE):
+                continue
+            if c == MODDOC:
+                a = body.rfind(" ", 0, m.start()) + 1
+                b = body.find(" ", m.end())
+                token = body[a:] if b < 0 else body[a:b]
+                if "docs/" in token:
+                    continue
+            out.append(Violation(path, ln + 1, m.start() + 1, "ticket",
+                                 f"ticket reference `{m.group()}` in a "
+                                 + {COMMENT: "comment", DOC: "docstring", MODDOC: "module docstring",
+                                    PROSE: "Verso text"}[c], False))
+    if text and not text.endswith("\n"):
+        out.append(Violation(path, len(lines), 1, "final-newline", "no newline at the end of the file",
+                             True))
+    elif text.endswith("\n\n"):
+        out.append(Violation(path, len(lines), 1, "final-newline", "blank lines at the end of the file",
+                             True))
+    return out
+
+
+def fix_safe(text):
+    """The text with every mechanical fix applied: header inserted when missing, CR / trailing
+    whitespace / tabs removed outside string literals, exactly one final newline. Never
+    touches a character inside a string literal and never moves a token."""
+    cls = scan(text)
+    out = []
+    starts = line_starts(text)
+    lines = text.split("\n")
+    for ln, line in enumerate(lines):
+        off = starts[ln]
+        cr = line.endswith("\r") and cls[off + len(line) - 1] != STRING
+        body = line[:-1] if cr else line
+        stripped = body.rstrip(" \t")
+        if stripped != body and body and cls[off + len(body) - 1] != STRING:
+            body = stripped
+        if "\t" in body:
+            col, buf = 0, []
+            for k, ch in enumerate(body):
+                if ch == "\t" and cls[off + k] != STRING:
+                    pad = 8 - col % 8
+                    buf.append(" " * pad)
+                    col += pad
+                else:
+                    buf.append(ch)
+                    col += 1
+            body = "".join(buf)
+        out.append(body)
+    while len(out) > 1 and out[-1] == "" and out[-2] == "":
+        out.pop()
+    new = "\n".join(out)
+    if new and not new.endswith("\n"):
+        new += "\n"
+    lines = new.split("\n")
+    if lines[:5] != HEADER and "Copyright" not in "\n".join(lines[:8]):
+        first = next((l for l in lines if l.strip()), "")
+        sep = [] if HEADER_LINE.match(first) else [""]
+        while lines and lines[0] == "" and len(lines) > 1:
+            lines.pop(0)
+        new = "\n".join(HEADER + sep + lines)
+    return new
+
+
+def glob_re(pattern):
+    """A regex for a selector glob (`**` any path, `*` within one segment)."""
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile("^" + out + "$")
+
+
+def under(entry, path):
+    """Whether repository path `path` falls under a selector entry (directory, glob, file)."""
+    if entry.endswith("/"):
+        return path.startswith(entry)
+    return bool(glob_re(entry).match(path))
+
+
+def package_of(path):
+    """The style-pass package that owns `path` (first match in PACKAGES), or "other"."""
+    for name, entries in PACKAGES:
+        if any(under(e, path) for e in entries):
+            return name
+    return "other"
+
+
+def lean_files(root):
+    """The checked files of a tree: tracked `.lean` files (every `.lean` file when the tree is
+    not a git work tree), minus tests/ and vendor/."""
+    try:
+        out = subprocess.run(["git", "-C", root, "ls-files", "-z", "--", "*.lean"],
+                             capture_output=True, text=True, check=True).stdout
+        files = [f for f in out.split("\0") if f]
+        if not files and not os.path.isdir(os.path.join(root, ".git")):
+            raise subprocess.CalledProcessError(1, "git")
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        files = []
+        for d, dirs, names in os.walk(root):
+            dirs[:] = [x for x in dirs if not x.startswith(".")]
+            for nm in names:
+                if nm.endswith(".lean"):
+                    files.append(os.path.relpath(os.path.join(d, nm), root).replace(os.sep, "/"))
+    return sorted(f for f in files if not f.startswith(EXCLUDED))
+
+
+def enforced_entries(root):
+    """The entries of scripts/style-enforced.txt (`#` comments and blank lines skipped)."""
+    path = os.path.join(root, ENFORCED)
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        return [l.split("#")[0].strip() for l in fh if l.split("#")[0].strip()]
+
+
+def read(root, path):
+    """A file's text (UTF-8; undecodable bytes replaced, so a broken file is still checked)."""
+    with open(os.path.join(root, path), encoding="utf-8", errors="replace", newline="") as fh:
+        return fh.read()
+
+
+def doc_rows(root):
+    """The `doc` violations from `lake exe ideil-doc-check --tsv` (empty, with a note on stderr,
+    when it cannot run: it needs a build)."""
+    lake = shutil.which("lake") or os.path.expanduser("~/.elan/bin/lake")
+    try:
+        p = subprocess.run([lake, "exe", "ideil-doc-check", "--tsv"], cwd=root,
+                           capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"style-check: --doc: ideil-doc-check did not run ({e})", file=sys.stderr)
+        return []
+    if p.returncode != 0:
+        print(f"style-check: --doc: ideil-doc-check failed: {p.stderr.strip()[-400:]}",
+              file=sys.stderr)
+        return []
+    out = []
+    for row in p.stdout.splitlines()[1:]:
+        f = row.split("\t")
+        if len(f) == 7 and f[5] == "no":
+            out.append(Violation(f[0], int(f[1]), 1, "doc",
+                                 f"undocumented public {f[4]} `{f[3]}`", False))
+    return out
+
+
+def select(files, sels):
+    """The files matching any selector (a path entry or ("package", NAME)); all when none."""
+    if not sels:
+        return files
+    out = []
+    for f in files:
+        for s in sels:
+            if (isinstance(s, tuple) and package_of(f) == s[1]) or \
+                    (not isinstance(s, tuple) and (under(s, f) or f == s.rstrip("/"))):
+                out.append(f)
+                break
+    return out
+
+
+def collect(root, files, with_doc=False):
+    """Every violation of `files` (and the doc-check's, filtered to them, when with_doc)."""
+    out = []
+    for f in files:
+        out += check_text(f, read(root, f))
+    if with_doc:
+        keep = set(files)
+        out += [v for v in doc_rows(root) if v.path in keep]
+    out.sort(key=lambda v: (v.path, v.line, v.col))
+    return out
+
+
+def report(root, files, vs, markdown=False):
+    """Prints counts per rule and package, files with any violation per package, and the files
+    with the most violations."""
+    pkgs = [p for p, _ in PACKAGES] + ["other"]
+    per = {(r, p): 0 for r, _ in RULES for p in pkgs}
+    per_file_rule = {}
+    nfiles = {p: 0 for p in pkgs}
+    for f in files:
+        nfiles[package_of(f)] += 1
+    for v in vs:
+        per[(v.rule, package_of(v.path))] += 1
+        per_file_rule.setdefault(v.path, {}).setdefault(v.rule, 0)
+        per_file_rule[v.path][v.rule] += 1
+    used = [p for p in pkgs if nfiles[p]]
+    rules = [r for r, _ in RULES if r != "doc" or any(v.rule == "doc" for v in vs)]
+    if markdown:
+        print("| rule | " + " | ".join(used) + " | total |")
+        print("|---|" + "---:|" * (len(used) + 1))
+    else:
+        print("== violations per rule and package")
+        print(f"{'rule':<14}" + "".join(f"{p:>8}" for p in used) + f"{'total':>8}")
+    for r in rules:
+        row = [per[(r, p)] for p in used]
+        if markdown:
+            print(f"| {r} | " + " | ".join(str(x) for x in row) + f" | {sum(row)} |")
+        else:
+            print(f"{r:<14}" + "".join(f"{x:>8}" for x in row) + f"{sum(row):>8}")
+    withany = {p: 0 for p in pkgs}
+    for f in per_file_rule:
+        withany[package_of(f)] += 1
+    if markdown:
+        print("| files with any / files | " + " | ".join(f"{withany[p]} / {nfiles[p]}" for p in used)
+              + f" | {len(per_file_rule)} / {len(files)} |")
+    else:
+        print(f"{'files':<14}" + "".join(f"{str(withany[p]) + '/' + str(nfiles[p]):>8}"
+                                         for p in used)
+              + f"{str(len(per_file_rule)) + '/' + str(len(files)):>8}")
+    top = sorted(per_file_rule.items(), key=lambda kv: -sum(kv[1].values()))[:15]
+    print("\n== files with the most violations" if not markdown else "")
+    for f, rs in top:
+        detail = ", ".join(f"{r} {n}" for r, n in sorted(rs.items(), key=lambda x: -x[1]))
+        print(f"{sum(rs.values()):>6}  {f}  ({detail})" if not markdown else
+              f"* `{f}`: {sum(rs.values())} ({detail})")
+
+
+def parse_sels(args):
+    """Splits the selector arguments into path entries and ("package", NAME) pairs."""
+    sels, i = [], 0
+    while i < len(args):
+        if args[i] == "--package":
+            if i + 1 >= len(args) or args[i + 1] not in [p for p, _ in PACKAGES]:
+                raise ValueError("--package needs one of " + ", ".join(p for p, _ in PACKAGES))
+            sels.append(("package", args[i + 1]))
+            i += 2
+        elif args[i].startswith("--"):
+            raise ValueError(f"unknown option {args[i]}")
+        else:
+            sels.append(args[i])
+            i += 1
+    return sels
+
+
+def main(argv, root=ROOT, out=None):
+    """The command line (see the module docstring); returns the exit status."""
+    flags = {"--doc": False, "--markdown": False}
+    args = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in flags:
+            flags[a] = True
+        elif a == "--root":
+            if i + 1 >= len(argv):
+                print("style-check: --root needs a directory", file=sys.stderr)
+                return 2
+            root = os.path.abspath(argv[i + 1])
+            i += 1
+        else:
+            args.append(a)
+        i += 1
+    mode = args[0] if args and args[0] in ("--list", "--enforce", "--fix-safe", "--explain",
+                                           "--selftest", "--report", "-h", "--help") else "--report"
+    rest = args[1:] if args and args[0] == mode else args
+    if mode in ("-h", "--help"):
+        print(__doc__.split("\n\n")[1])
+        return 0
+    if mode == "--explain":
+        if len(rest) != 1 or rest[0] not in EXPLAIN:
+            print("style-check: --explain one of: " + ", ".join(EXPLAIN), file=sys.stderr)
+            return 2
+        print(EXPLAIN[rest[0]])
+        return 0
+    if mode == "--selftest":
+        return selftest()
+    try:
+        sels = parse_sels(rest)
+    except ValueError as e:
+        print(f"style-check: {e}", file=sys.stderr)
+        return 2
+    files = lean_files(root)
+    if mode == "--fix-safe":
+        if not sels:
+            print("style-check: --fix-safe needs a selector (a path or --package NAME)",
+                  file=sys.stderr)
+            return 2
+        changed = 0
+        for f in select(files, sels):
+            old = read(root, f)
+            new = fix_safe(old)
+            if new != old:
+                with open(os.path.join(root, f), "w", encoding="utf-8", newline="") as fh:
+                    fh.write(new)
+                changed += 1
+                print(f"fixed {f}")
+        left = collect(root, select(files, sels))
+        print(f"style-check --fix-safe: {changed} files changed; {len(left)} violations left "
+              f"(none of them mechanical: {sum(v.fixable for v in left)} fixable)")
+        return 0
+    if mode in ("--list", "--enforce"):
+        if mode == "--enforce" and not sels:
+            sels = enforced_entries(root)
+            if not sels:
+                print("style-check --enforce: nothing enforced (scripts/style-enforced.txt is "
+                      "empty); PASS")
+                return 0
+        chosen = select(files, sels)
+        vs = collect(root, chosen, flags["--doc"])
+        for v in vs:
+            print(v)
+        status = "FAIL" if vs and mode == "--enforce" else "PASS"
+        print(f"style-check {mode}: {len(vs)} violations in {len({v.path for v in vs})} of "
+              f"{len(chosen)} files" + (f"; {status}" if mode == "--enforce" else ""))
+        return 1 if status == "FAIL" else 0
+    chosen = select(files, sels)
+    vs = collect(root, chosen, flags["--doc"])
+    report(root, chosen, vs, flags["--markdown"])
+    entries = enforced_entries(root)
+    enforced = select(chosen, entries) if entries else []
+    bad = [v for v in vs if v.path in set(enforced) and v.rule != "doc"]
+    print()
+    for v in bad:
+        print(v)
+    print(f"style-check: {len(vs)} violations in {len({v.path for v in vs})} of {len(chosen)} "
+          f"files ({sum(v.fixable for v in vs)} fixable by --fix-safe); enforced: "
+          f"{len(entries)} entries, {len(enforced)} files, {len(bad)} violations; "
+          + ("FAIL" if bad else "PASS"))
+    return 1 if bad else 0
+
+
+# --- self-test ------------------------------------------------------------------------------
+
+CLEAN = "\n".join(HEADER) + """
+import Ideil.Core.Text
+
+/-!
+# A clean fixture
+
+Nothing here breaks a rule, though it tries: a URL line may be long, strings may hold anything.
+
+## References
+* `docs/decisions/WP6-C1-style-gate.md`: a document path in the module docstring is allowed.
+-/
+
+namespace Fixture
+
+/-- A string holding lookalikes of comments and of ticket ids. -/
+def s : String := "-- not a comment /- nor this WP6-C1 round 5 -/"
+
+/-- Char literals that look like quotes, and an interpolation holding a string. -/
+def t (n : Nat) : String := s!"{'"'} {toString n ++ "}"} {'\\''} {n}"
+
+/-- A raw string. -/
+def u : String := r#"a "quoted" -- part"#
+
+-- Shift-F6 and F12 are keys, an M2 Ultra is a machine, (x) and (F1) are not references.
+-- See https://example.com/a/very/long/path/that/goes/on/and/on/and/on/and/on/and/on/and/on/x
+/- A nested /- block -/ comment. -/
+def v (x' : Nat) : Nat := x' + 1
+
+end Fixture
+"""
+
+DIRTY = {
+    # rule -> (file text, expected rules)
+    "header": ("import Foo\n\n/-!\n# T\n-/\n", {"header"}),
+    "header-malformed": ("/-\nCopyright (c) 2025 Someone. All rights reserved.\n-/\n\n/-!\n# T\n-/\n",
+                         {"header"}),
+    "module-doc": ("\n".join(HEADER) + "\nimport Foo\n\nnamespace X\nend X\n", {"module-doc"}),
+    "module-doc-title": ("\n".join(HEADER) + "\n\n/-! No title here. -/\n", {"module-doc"}),
+    "module-doc-late": ("\n".join(HEADER) + "\nimport Foo\nopen Foo\n/-!\n# T\n-/\n",
+                        {"module-doc"}),
+    "line-length": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x : Nat := " + "1 + " * 30 + "1\n",
+                    {"line-length"}),
+    "ticket-comment": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n-- round 5 F-3: fixed\n",
+                       {"ticket"}),
+    "ticket-doc": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- QA8-303 (WP5-T1b) -/\ndef x := 1\n",
+                   {"ticket"}),
+    "ticket-bare": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n-- A3 begin\n/-- P6: jobs. -/\n"
+                    "def x := 1  -- E2b\n-- spans (E2a) here\n", {"ticket"}),
+    "ticket-moddoc": ("\n".join(HEADER) + "\n\n/-!\n# T (WP6-C1)\n-/\n", {"ticket"}),
+    # a comment after a char literal of a quote, and after an interpolation holding a string
+    "ticket-after-char": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef q := '\"' -- round 5\n",
+                          {"ticket"}),
+    "ticket-after-interp": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n"
+                            "def r := s!\"{f \"x\"}\" -- round 5\n", {"ticket"}),
+    "trailing-ws": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := 1  \n", {"trailing-ws"}),
+    "trailing-ws-string": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := \"a  \nb\"\n",
+                           {"trailing-ws"}),
+    "tab": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n-- a\ttab\n", {"tab"}),
+    "tab-string": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := \"a\tb\"\n", {"tab"}),
+    "final-newline": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := 1", {"final-newline"}),
+    "final-blank": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := 1\n\n\n", {"final-newline"}),
+    "crlf": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := 1\r\n", {"crlf"}),
+}
+# Fixtures --fix-safe must make clean, and one it must leave alone (the string's value).
+FIXABLE = ["header", "trailing-ws", "tab", "final-newline", "final-blank", "crlf"]
+UNFIXABLE = ["trailing-ws-string", "tab-string"]
+VERSO = "\n".join(HEADER) + """
+import VersoManual
+
+open Verso.Genre Manual
+
+#doc (Manual) "A Page" =>
+
+Prose may say "quoted" things -- and a stray dash.
+"""
+
+
+def code_tokens(text):
+    """The non-whitespace characters of a text outside comments, with string literals kept
+    verbatim: what --fix-safe must never change (apart from the header it inserts)."""
+    cls = scan(text)
+    return "".join(c if cls[i] == STRING else ("" if c.isspace() or cls[i] in (COMMENT, DOC, MODDOC)
+                                               else c) for i, c in enumerate(text))
+
+
+def selftest():
+    """Each dirty fixture yields exactly its rule, the clean and the Verso fixture none;
+    --fix-safe fixes the mechanical ones, keeps code and strings intact and is idempotent;
+    --enforce passes on a clean directory and fails on a dirty one. Returns 0 or 1."""
+    fails = []
+
+    def expect(cond, what):
+        """Records a failed expectation."""
+        if not cond:
+            fails.append(what)
+
+    got = check_text("Clean.lean", CLEAN)
+    expect(not got, "clean fixture: " + "; ".join(map(str, got)))
+    got = check_text("manual/Page.lean", VERSO)
+    expect(not got, "Verso fixture: " + "; ".join(map(str, got)))
+    for name, (text, rules) in DIRTY.items():
+        got = {v.rule for v in check_text(name + ".lean", text)}
+        expect(got == rules, f"{name}: rules {sorted(got)}, expected {sorted(rules)}")
+    for name in FIXABLE:
+        text = DIRTY[name][0]
+        fixed = fix_safe(text)
+        left = check_text(name + ".lean", fixed)
+        expect(not [v for v in left if v.rule == DIRTY[name][1].copy().pop()],
+               f"--fix-safe {name}: still " + "; ".join(map(str, left)))
+        expect(fix_safe(fixed) == fixed, f"--fix-safe {name}: not idempotent")
+        body = fixed[len("\n".join(HEADER)):] if name == "header" else fixed
+        expect(code_tokens(body) == code_tokens(text), f"--fix-safe {name}: changed code")
+    for name in UNFIXABLE:
+        text = DIRTY[name][0]
+        expect(fix_safe(text) == text, f"--fix-safe {name}: changed a string literal")
+    expect(fix_safe(CLEAN) == CLEAN, "--fix-safe changed the clean fixture")
+    expect(under("Ideil/Core/", "Ideil/Core/A.lean") and not under("Ideil/Core/", "Ideil/CoreX.lean")
+           and under("Ideil/UI/Run*.lean", "Ideil/UI/RunGit.lean")
+           and not under("Ideil/UI/Run*.lean", "Ideil/UI/VM/RunX.lean")
+           and under("Ideil/**/Run*.lean", "Ideil/UI/VM/RunX.lean"), "selector matching")
+    expect(package_of("Ideil/UI/RunGit.lean") == "C2c" and package_of("Ideil/UI/State.lean") == "C2d"
+           and package_of("Ideil/UI/VM/Hit.lean") == "C2c" and package_of("lakefile.lean") == "C2e",
+           "package split")
+    tmp = tempfile.mkdtemp(prefix="style-selftest-")
+    try:
+        for d, files in (("clean", {"Clean.lean": CLEAN, "Page.lean": VERSO}),
+                         ("dirty", {"Clean.lean": CLEAN, "Bad.lean": DIRTY["ticket-comment"][0]})):
+            for nm, text in files.items():
+                os.makedirs(os.path.join(tmp, d), exist_ok=True)
+                with open(os.path.join(tmp, d, nm), "w", encoding="utf-8", newline="") as fh:
+                    fh.write(text)
+        os.makedirs(os.path.join(tmp, "scripts"))
+        devnull = open(os.devnull, "w")
+        saved, sys.stdout = sys.stdout, devnull
+        try:
+            rc_clean = main(["--enforce", "clean/"], root=tmp)
+            rc_dirty = main(["--enforce", "dirty/"], root=tmp)
+            with open(os.path.join(tmp, ENFORCED), "w") as fh:
+                fh.write("# enforced\nclean/\n")
+            rc_rep_clean = main([], root=tmp)
+            with open(os.path.join(tmp, ENFORCED), "a") as fh:
+                fh.write("dirty/Bad.lean  # the dirty file\n")
+            rc_rep_dirty = main([], root=tmp)
+        finally:
+            sys.stdout = saved
+            devnull.close()
+        expect(rc_clean == 0, f"--enforce on the clean directory: exit {rc_clean}")
+        expect(rc_dirty == 1, f"--enforce on the dirty directory: exit {rc_dirty}")
+        expect(rc_rep_clean == 0, f"report with clean/ enforced: exit {rc_rep_clean}")
+        expect(rc_rep_dirty == 1, f"report with dirty/Bad.lean enforced: exit {rc_rep_dirty}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("selftest FAIL: " + f)
+    n = len(DIRTY) + 2
+    print(f"style-check selftest: {n} fixtures, {len(FIXABLE) + len(UNFIXABLE)} fix cases, "
+          f"4 enforce cases; " + ("PASS" if not fails else f"FAIL ({len(fails)})"))
+    return 0 if not fails else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
