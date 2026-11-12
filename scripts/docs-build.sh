@@ -118,7 +118,7 @@ else
   rm -rf manual/_out
   (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) | tail -3
   glog="$(mktemp /tmp/ideil-docs-gen.XXXXXX)"; code=0
-  (cd manual && ~/.elan/bin/lake exe ideil-manual --output _out) >"$glog" 2>&1 || code=$?
+  (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) >"$glog" 2>&1 || code=$?
   tail -3 "$glog"
   why="$(generator_problems "$code" "$glog")"; rm -f "$glog"
   if [ -n "$why" ]; then
