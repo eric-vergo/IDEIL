@@ -276,7 +276,9 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
   | .references id rs =>
     if !latest id then (s, #[]) else
     if rs.isEmpty then s.say "No references found" else
-    let rows := rs.map fun (a, _) => (s.doc.path, a, (s.buf.getLine a.line).trimAscii.toString)
+    -- the whole line: the position's column counts from its start (the rows trim the
+    -- indentation when they draw it, keeping the highlight on the name)
+    let rows := rs.map fun (a, _) => (s.doc.path, a, s.buf.getLine a.line)
     let n := rs.size
     -- only this file's references; the other files that mention the name are counted
     let name := match rs[0]? with | some (a, b) => s.buf.textRange a b | none => ""

@@ -129,7 +129,7 @@ def Problem.row (p : Problem) : String :=
 bar and the Problems tab). -/
 def RefEntry.row (r : RefEntry) : String :=
   let name := (r.path.fileName).getD r.path.toString
-  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1} {r.text}"
+  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1} {r.text.trimAscii.toString}"
 
 namespace PanelState
 

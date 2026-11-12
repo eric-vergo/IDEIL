@@ -94,8 +94,38 @@ private def keyMessageTests (check : Check) : IO Unit := do
       (msgs.all fun m => ["Ctrl-S", "Ctrl-Z", "Ctrl-R", "Ctrl-Q", "Ctrl-P"].all (!has m ·))
       (" | ".intercalate msgs.toList)
 
+/-! ## The match highlight in reference and search rows -/
+
+private def highlightTests (check : Check) : IO Unit := do
+  -- QA's rows: `rokickiDigit_le_one` at column 12 of a line indented by two spaces
+  let line := "  theorem rokickiDigit_le_one (n : Nat) : rokickiDigit n ≤ 1 := by"
+  let doc : EditorDoc := { buf := Buffer.ofString (line ++ "\n"), doc := { path := "/p/D.lean" } }
+  let s := { State.ofDoc doc 120 40 with
+    navReq? := some { id := 7, kind := .references, pos := ⟨0, 10⟩, path := "/p/D.lean" } }
+  let (s1, _) := s.handleAnswer (.references 7 #[(⟨0, 10⟩, ⟨0, 29⟩)])
+  match s1.panel.refs[0]? with
+  | none => check "QA9-605 a reference row" false ""
+  | some e =>
+    let mt := String.ofList ((e.text.toList.drop e.pos.col).take (PxPanelList.identLen e.text
+      e.pos.col))
+    check "QA9-605 the reference row keeps the whole line: the highlight is the name"
+      (mt == "rokickiDigit_le_one" && e.text == line) s!"{mt} | {e.text}"
+    check "QA9-605 the cell row still shows the line without its indentation"
+      (e.row == "D.lean:1:11 theorem rokickiDigit_le_one (n : Nat) : rokickiDigit n ≤ 1 := by")
+      e.row
+  -- the UI font's table holds every character of QA's search rows (an unmeasured `₄` was drawn
+  -- narrower than measured, a gap before the hit)
+  let rows := ["RokickiConstant.oddPrime", "χ₄_oddPrime", "(ZMod.χ₄ (oddPrime k)",
+    "∑ i ∈ Finset.range n, α₁ ≤ ∏ j, β⁻¹", "a ∘ b ≃ c ∣ d ∈ s ⊆ t ∪ u ∩ v"]
+  check "QA9-606 the measured characters cover subscripts, Greek and operators"
+    (rows.all fun r => r.toList.all fun c => (UiMetrics.indexOf c).isSome)
+    (String.ofList ((rows.foldl (· ++ ·) "").toList.filter fun c => (UiMetrics.indexOf c).isNone))
+  check "QA9-606 the table's order is kept (ASCII, Latin-1, then the chrome's symbols)"
+    (UiMetrics.indexOf 'A' == some 33 && UiMetrics.indexOf '…' == some 191) ""
+
 /-- Every check of this file, in order (called by `ideil-gui-test`). -/
 def run (check : Check) : IO Unit := do
+  highlightTests check
   toolchainTests check
   pseudoSaveTests check
   keyMessageTests check
