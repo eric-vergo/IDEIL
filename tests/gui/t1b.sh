@@ -4,8 +4,8 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture ownsrc noper fresh infoview chrome search
-#        outline v5 interrupt badtc guard termkeys tmpfiles (default: all)
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper fresh infoview chrome
+#        search outline v5 interrupt badtc guard termkeys tmpfiles holes (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -16,7 +16,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes}"
+flows="${*:-web lean gesture gate ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -47,6 +47,22 @@ for f in $flows; do
     lean)  # round 6 F-2: the toolbar's Lean on the fixture site's pages, by mouse (QA9-202)
       w="$(bpproj)"; run f2_web_lean_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+    # TR3 begin
+    gate)  # SECURITY S-5, S-6: a page's lean: links and links to other sites act only after a press in the page
+      w="$(mktemp -d /tmp/ideil-t1b-gate.XXXXXX)"; cp tests/fixtures/web/web-gate.html "$w/"; : >"$w/inject"
+      printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
+      # the tap: once the address's place is in the log, at its middle, 200 points lower (in the page)
+      ( for _ in $(seq 1 600); do
+          xy="$(sed -n 's/^probe target web:url	\([0-9]*\) \([0-9]*\) \([0-9]*\) .*/\1 \2 \3/p' "$w/gui.log" 2>/dev/null | tail -1)"
+          if [ -n "$xy" ]; then set -- $xy; echo "tap $(( $1 + $3 / 2 )) $(( $2 + 200 )) 30" >>"$w/inject"; break; fi
+          sleep 0.1; done ) &
+      if run t1b_web_gate "$w" "IDEIL_ENGINE=off IDEIL_WEB_TEST_URL=file://$w/web-gate.html IDEIL_OPEN_URL=$w/open.sh IDEIL_GUI_INJECT=$w/inject" "$w"; then
+        np="$(grep -c pressed "$w/opened.txt")"; ns="$(grep -c script "$w/opened.txt")"
+        if [ "$np" -ge 1 ] && [ "$np" -le 3 ] && [ "$ns" = 0 ]; then summary="$summary gate:opens=$np"; rm -rf "$w"
+        else echo "t1b: FAIL (gate: browser opens: $np pressed (want 1 to 3), $ns by the page's script (want 0); $w/opened.txt)"; fail=1; fi
+      fi
+      wait ;;
+    # TR3 end
     ownsrc)  # the manual's source links: IDEiL's own source opened read-only, its bounds
       w="$(mktemp -d /tmp/ideil-t1b-ownsrc.XXXXXX)"; mkdir -p "$w/src/Ideil/Core" "$w/src/c" "$w/proj"
       cp Ideil.lean lakefile.lean "$w/src/"; cp Ideil/Core/Buffer.lean "$w/src/Ideil/Core/"; cp c/ideil_sys.c "$w/src/c/"
