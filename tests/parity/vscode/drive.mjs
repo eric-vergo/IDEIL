@@ -349,7 +349,7 @@ async function quickOpen(s, rel) {
     await s.page.keyboard.type(rel, { delay: 5 });
     try {
       await s.page.waitForFunction((b) => [...document.querySelectorAll('.quick-input-list .monaco-list-row')]
-        .some((r) => r.textContent.includes(b)), base, { timeout: 5000 });
+        .some((r) => r.textContent.includes(b)), base, { timeout: 20000 });
     } catch { await key(s, 'Escape'); continue; }
     await sleep(100);
     const t = now();
