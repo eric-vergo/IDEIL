@@ -1244,6 +1244,49 @@ file := "QA-and-review-tools"
   pyte) from outside the process under test, and there is no Lean equivalent. Licence: Apache-2.0.
   Defines `logger`, `run`.
 
+: `docs/qa/round7/tools/qa2_ab.sh` (code)
+
+  Regression QA: `A/B` screenshots of an earlier build against this one on the same files, compared
+  pixel by pixel. Why not Lean: Shell, not Lean: it runs two builds of the app from outside and
+  compares their PNGs. Licence: Apache-2.0. Defines `files`.
+
+: `docs/qa/round7/tools/qa2_atomic.sh` (code)
+
+  Regression QA: settings files are written whole: an instance killed at random moments while it
+  rewrites them, then the files checked. Why not Lean: Shell, not Lean: it starts and kills the app
+  from outside and reads the files it left. Licence: Apache-2.0. Defines `check`.
+
+: `docs/qa/round7/tools/qa2_cpu.sh` (code)
+
+  Regression QA: CPU of an idle background instance, sampled with ps over a fixed time. Why not
+  Lean: Shell, not Lean: it samples another process from outside with ps. Licence: Apache-2.0.
+  Defines `cpums`.
+
+: `docs/qa/round7/tools/qa2_gui_monkey.py` (code)
+
+  Regression QA: writes a randomised `IDEIL_GUI_SCRIPT` for a soak of the GUI on a real project.
+  Why not Lean: Python, not Lean: it only writes a text file for the scripted GUI driver, from
+  outside the app. Licence: Apache-2.0. Defines `step`, `main`.
+
+: `docs/qa/round7/tools/qa2_mem.sh` (code)
+
+  Regression QA: memory over a long scripted session, the app's and its children's RSS sampled
+  every 5 s. Why not Lean: Shell, not Lean: it samples other processes from outside with ps.
+  Licence: Apache-2.0.
+
+: `docs/qa/round7/tools/qa2_openurl.sh` (code)
+
+  Regression QA: the URL opener for test instances (`IDEIL_OPEN_URL`): logs each URL instead of
+  opening it. Why not Lean: Shell, not Lean: the app runs it as an external program in place of
+  `open`. Licence: Apache-2.0.
+
+: `docs/qa/round7/tools/qa2_run.sh` (code)
+
+  Regression QA: run one GUI step script on a background instance of a given IDEiL executable with
+  the QA isolation settings, its stderr stamped with the milliseconds since the launch. Why not
+  Lean: Shell, not Lean: it starts the built app from outside and stamps its output (perl).
+  Licence: Apache-2.0. Defines `start`.
+
 : `docs/review/tools/leandefs.py` (code)
 
   Review helper: declaration index, dead-code candidates and clone finder for IDEiL's Lean sources.

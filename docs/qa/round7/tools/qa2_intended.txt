@@ -1,0 +1,247 @@
+# QA-2: intended changes: Toggle Line Comment per language (B2 Q8), Markdown preview link decoding (B2 Q6),
+# Control-1..9 tab switching and the VS Code Mac text keys (F-2), in /tmp/qa2/ib
+resize 1440 900 pt
+wait 2000
+menu Go Go to File…
+type a.toml
+wait 700
+key Enter
+expect 10000 tab = a.toml
+menu Edit Toggle Line Comment
+wait 200
+probe tab
+probe line
+probe message
+menu Edit Toggle Line Comment
+wait 200
+probe line
+menu Go Go to File…
+type b.py
+wait 700
+key Enter
+expect 10000 tab = b.py
+menu Edit Toggle Line Comment
+wait 200
+probe tab
+probe line
+probe message
+menu Edit Toggle Line Comment
+wait 200
+probe line
+menu Go Go to File…
+type c.json
+wait 700
+key Enter
+expect 10000 tab = c.json
+menu Edit Toggle Line Comment
+wait 200
+probe tab
+probe line
+probe message
+menu Edit Toggle Line Comment
+wait 200
+probe line
+menu Go Go to File…
+type d.md
+wait 700
+key Enter
+expect 10000 tab = d.md
+menu Edit Toggle Line Comment
+wait 200
+probe tab
+probe line
+probe message
+menu Edit Toggle Line Comment
+wait 200
+probe line
+menu Go Go to File…
+type e.lean
+wait 700
+key Enter
+expect 10000 tab = e.lean
+menu Edit Toggle Line Comment
+wait 200
+probe tab
+probe line
+probe message
+menu Edit Toggle Line Comment
+wait 200
+probe line
+menu Go Go to File…
+type f.sh
+wait 700
+key Enter
+expect 10000 tab = f.sh
+menu Edit Toggle Line Comment
+wait 200
+probe tab
+probe line
+probe message
+menu Edit Toggle Line Comment
+wait 200
+probe line
+menu Go Go to File…
+type g.yaml
+wait 700
+key Enter
+expect 10000 tab = g.yaml
+menu Edit Toggle Line Comment
+wait 200
+probe tab
+probe line
+probe message
+menu Edit Toggle Line Comment
+wait 200
+probe line
+menu Go Go to File…
+type h.txt
+wait 700
+key Enter
+expect 10000 tab = h.txt
+menu Edit Toggle Line Comment
+wait 200
+probe tab
+probe line
+probe message
+menu Edit Toggle Line Comment
+wait 200
+probe line
+# links
+menu Go Go to File…
+type links.md
+wait 700
+key Enter
+expect 10000 tab = links.md
+menu View Markdown: Open Preview
+wait 1500
+probe kind
+shot qa2_ib_links.png
+mouse press @text:space
+mouse release @text:space
+wait 1200
+probe tab
+probe kind
+probe message
+menu Go Go to File…
+type links.md
+wait 700
+key Enter
+wait 500
+menu View Markdown: Open Preview
+wait 1200
+mouse press @text:accent
+mouse release @text:accent
+wait 1200
+probe tab
+probe kind
+probe message
+menu Go Go to File…
+type links.md
+wait 700
+key Enter
+wait 500
+menu View Markdown: Open Preview
+wait 1200
+mouse press @text:hash
+mouse release @text:hash
+wait 1200
+probe tab
+probe kind
+probe message
+menu Go Go to File…
+type links.md
+wait 700
+key Enter
+wait 500
+menu View Markdown: Open Preview
+wait 1200
+mouse press @text:anchor
+mouse release @text:anchor
+wait 1200
+probe tab
+probe kind
+probe message
+menu Go Go to File…
+type links.md
+wait 700
+key Enter
+wait 500
+menu View Markdown: Open Preview
+wait 1200
+mouse press @text:bad
+mouse release @text:bad
+wait 1200
+probe tab
+probe kind
+probe message
+menu Go Go to File…
+type links.md
+wait 700
+key Enter
+wait 500
+menu View Markdown: Open Preview
+wait 1200
+mouse press @text:slash
+mouse release @text:slash
+wait 1200
+probe tab
+probe kind
+probe message
+menu Go Go to File…
+type links.md
+wait 700
+key Enter
+wait 500
+menu View Markdown: Open Preview
+wait 1200
+# Control-<digit> and Cmd-<digit>
+probe tabs
+key C-1
+wait 300
+probe tab
+key C-3
+wait 300
+probe tab
+key C-2
+wait 300
+probe tab
+key C-9
+wait 300
+probe tab
+# text keys in e.lean
+menu Go Go to File…
+type e.lean
+wait 700
+key Enter
+expect 10000 tab = e.lean
+key s-Home
+key End
+probe cursor
+key A-Left
+probe cursor
+key s-Left
+probe cursor
+key s-Right
+probe cursor
+key A-BS
+probe line
+key s-z
+key s-BS
+probe line
+key s-z
+key A-Down
+probe lines
+probe line
+key s-Up
+probe line
+key s-z
+key C-Minus
+wait 300
+probe tab
+key C-S-Minus
+wait 300
+probe tab
+key s-Slash
+probe line
+key s-z
+quit
