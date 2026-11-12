@@ -1,0 +1,67 @@
+import Ideil.Core.Document
+import Ideil.Rt.IO
+
+/-!
+# Documents on disk: load and save
+
+`Document.load` and `Document.save` read and write the file behind a buffer through `Ideil.Rt.IO`,
+with the rules of `Ideil.Core.Document` (final newline, CRLF, the modification time that refuses
+to overwrite a file changed on disk, the load error that refuses to save at all). The names stay
+in the `Ideil.Core.Document` namespace, so `d.save b` reads as before; the module is a project
+service because it does IO, which the pure layers below it must not.
+-/
+
+namespace Ideil.Core
+
+namespace Document
+
+/-- The modification time of `path` as `(seconds, nanoseconds)`, `none` when it does not exist. -/
+def mtimeOf (path : System.FilePath) : IO (Option (Nat × Nat)) :=
+  Ideil.Rt.IO.mtime? path
+
+/-- One-line reason for a failed read. -/
+def loadErrorText (path : System.FilePath) (e : IO.Error) : IO String := do
+  if ← Ideil.Rt.IO.isDir path then return "is a directory"
+  let s := toString e
+  if (s.splitOn "UTF-8").length > 1 || (s.splitOn "UTF8").length > 1 then
+    return "not valid UTF-8 text"
+  return s
+
+/-- Load `path`; a missing file yields an empty buffer, an unreadable one an
+empty buffer with `loadError`. -/
+def load (path : System.FilePath) : IO (Document × Buffer) := do
+  let displayName := relativeName (← IO.currentDir) path
+  if ← Ideil.Rt.IO.fileExists path then
+    try
+      if ← Ideil.Rt.IO.isDir path then throw (IO.userError "is a directory")
+      let raw ← Ideil.Rt.IO.readFile path
+      let crlf := detectCrlf raw
+      let (b, nl) := parse (toLf crlf raw)
+      return ({ path, displayName, finalNewline := nl, existed := true, crlf,
+                mtime := ← mtimeOf path }, b)
+    catch e =>
+      return ({ path, displayName, existed := true, loadError := some (← loadErrorText path e) }, {})
+  else
+    return ({ path, displayName }, {})
+
+/-- The outcome of `save` when it did not throw. -/
+inductive SaveResult where
+  /-- Written; `d` is the document with its new modification time, no longer dirty. -/
+  | saved (d : Document)
+  /-- The file was modified on disk since it was loaded or last saved. -/
+  | changedOnDisk
+
+/-- Write the buffer; creates the file if needed. Unless `force`, refuses when
+the file's mtime differs from the one recorded at load / last save. -/
+def save (d : Document) (b : Buffer) (force : Bool := false) : IO SaveResult := do
+  if let some e := d.loadError then
+    throw (IO.userError s!"{d.displayName} was not loaded ({e}); not overwriting it")
+  if !force && d.existed then
+    let now ← mtimeOf d.path
+    if now.isSome && now != d.mtime then return .changedOnDisk
+  Ideil.Rt.IO.writeFile d.path (fromLf d.crlf (serialize b d.finalNewline))
+  return .saved { d with existed := true, dirty := false, mtime := ← mtimeOf d.path }
+
+end Document
+
+end Ideil.Core

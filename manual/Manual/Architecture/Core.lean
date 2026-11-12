@@ -8,6 +8,7 @@ import Manual.Meta
 import Ideil.Core.Buffer
 import Ideil.Core.Undo
 import Ideil.Core.Document
+import Ideil.Project.Document
 import Ideil.Core.Path
 import Ideil.Core.Text
 import Ideil.Core.Hex
@@ -28,10 +29,10 @@ tag := "arch-core"
 
 `Ideil.Core` is the bottom of IDEiL: the text buffer every editor tab holds, its undo history,
 the rules for reading and writing a file, and the small helpers (paths, hex digits, the
-`key = value` settings format, identifier characters) that the layers above share. Apart from
-`Ideil.Core.Document`, which reads and writes files through IDEiL's own runtime, every module
+`key = value` settings format, identifier characters) that the layers above share. Every module
 here is pure Lean with no imports outside the core library, so it can be used in another program
-as it is. The regular-expression engine also lives in this directory; it has a chapter of its
+as it is; the one place that applies the file rules to an actual file, `Ideil.Project.Document`,
+is a project service, since it does IO. The regular-expression engine also lives in this directory; it has a chapter of its
 own, {ref "arch-regex"}[Regular Expressions].
 
 # Positions
@@ -182,7 +183,8 @@ tag := "arch-core-document"
 %%%
 
 {name}`Ideil.Core.Document` holds what the editor must remember about a file besides its text, and
-{name}`Ideil.Core.Document.load` and {name}`Ideil.Core.Document.save` apply four rules:
+{name}`Ideil.Core.Document.load` and {name}`Ideil.Core.Document.save` (defined in
+`Ideil.Project.Document`, which does the IO, under the same names) apply four rules:
 
 : The final newline
 
@@ -327,6 +329,10 @@ tag := "arch-core-modules"
   The snapshot undo stack, its limits, and edit grouping.
 
 : `Ideil.Core.Document`
+
+  The document record; the pure halves of the final-newline and CRLF rules.
+
+: `Ideil.Project.Document` (a project service)
 
   Loading and saving with the final-newline, CRLF, changed-on-disk and unreadable-file rules.
 

@@ -1,8 +1,10 @@
 import Ideil.Core.Buffer
-import Ideil.Rt.IO
 
 /-!
-# Documents on disk
+# Documents
+
+What IDEiL knows about the file behind a buffer, and the pure conversions between file text and
+buffer text. Loading and saving are `Ideil.Project.Document` (`Document.load`, `Document.save`).
 
 Loading strips one final `\n` (remembered in `finalNewline`) so a file of
 N newline-terminated lines shows N lines. Saving adds it back.
@@ -63,6 +65,7 @@ def detectCrlf (text : String) : Bool :=
 def toLf (crlf : Bool) (text : String) : String :=
   if crlf then text.replace "\r\n" "\n" else text
 
+/-- Buffer text as the file has it (`\n` → `\r\n` when `crlf`); the inverse of `toLf`. -/
 def fromLf (crlf : Bool) (text : String) : String :=
   if crlf then text.replace "\n" "\r\n" else text
 
@@ -71,50 +74,6 @@ def relativeName (cwd path : System.FilePath) : String :=
   let pre := cwd.toString ++ "/"
   let p := path.toString
   if p.startsWith pre then String.ofList (p.toList.drop pre.length) else p
-
-def mtimeOf (path : System.FilePath) : IO (Option (Nat × Nat)) :=
-  Ideil.Rt.IO.mtime? path
-
-/-- One-line reason for a failed read. -/
-def loadErrorText (path : System.FilePath) (e : IO.Error) : IO String := do
-  if ← Ideil.Rt.IO.isDir path then return "is a directory"
-  let s := toString e
-  if (s.splitOn "UTF-8").length > 1 || (s.splitOn "UTF8").length > 1 then
-    return "not valid UTF-8 text"
-  return s
-
-/-- Load `path`; a missing file yields an empty buffer, an unreadable one an
-empty buffer with `loadError`. -/
-def load (path : System.FilePath) : IO (Document × Buffer) := do
-  let displayName := relativeName (← IO.currentDir) path
-  if ← Ideil.Rt.IO.fileExists path then
-    try
-      if ← Ideil.Rt.IO.isDir path then throw (IO.userError "is a directory")
-      let raw ← Ideil.Rt.IO.readFile path
-      let crlf := detectCrlf raw
-      let (b, nl) := parse (toLf crlf raw)
-      return ({ path, displayName, finalNewline := nl, existed := true, crlf,
-                mtime := ← mtimeOf path }, b)
-    catch e =>
-      return ({ path, displayName, existed := true, loadError := some (← loadErrorText path e) }, {})
-  else
-    return ({ path, displayName }, {})
-
-inductive SaveResult where
-  | saved (d : Document)
-  /-- The file was modified on disk since it was loaded or last saved. -/
-  | changedOnDisk
-
-/-- Write the buffer; creates the file if needed. Unless `force`, refuses when
-the file's mtime differs from the one recorded at load / last save. -/
-def save (d : Document) (b : Buffer) (force : Bool := false) : IO SaveResult := do
-  if let some e := d.loadError then
-    throw (IO.userError s!"{d.displayName} was not loaded ({e}); not overwriting it")
-  if !force && d.existed then
-    let now ← mtimeOf d.path
-    if now.isSome && now != d.mtime then return .changedOnDisk
-  Ideil.Rt.IO.writeFile d.path (fromLf d.crlf (serialize b d.finalNewline))
-  return .saved { d with existed := true, dirty := false, mtime := ← mtimeOf d.path }
 
 end Document
 

@@ -1,5 +1,5 @@
 import Ideil.Rt.IO
-import Ideil.Core.Document
+import Ideil.Project.Document
 import Ideil.Project.Tree
 import Ideil.UI.Search
 import Ideil.UI.Sorries  -- round 4 B5

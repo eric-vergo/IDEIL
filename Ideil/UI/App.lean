@@ -16,6 +16,7 @@ import Ideil.Project.BlueprintAnchors  -- round 5 B8
 import Ideil.Project.Viewer  -- round 5 B8
 import Ideil.Project.BlueprintCache  -- round 5 B9
 import Ideil.Project.Git
+import Ideil.Project.Document
 
 /-!
 # Main loop
