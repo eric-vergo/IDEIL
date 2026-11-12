@@ -876,7 +876,7 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
       !scratchRunsCode "#reduce 2 + 2" &&
     !scratchRunsCode "#check evaluate -- #eval later" && !scratchRunsCode "#guard_msgs in #check 1"
       && !scratchRunsCode "") ""
-  -- round 6 X3: a file of this run only (concurrent test processes removed each other's copy)
+  -- a file of this run only (concurrent test processes removed each other's copy)
   let f := s!"/tmp/ideil-fv-embedded-guard-{← IO.monoNanosNow}.lean"
   IO.FS.writeFile f "def two := 2\n"
   let (eng, _) ← Ideil.UI.EngineBridge.createEngine {} .embedded f
