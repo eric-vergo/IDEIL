@@ -87,3 +87,11 @@ LeanTests/Support/Mouse.lean
 LeanTests/Support/TempDir.lean
 LeanTests/Support/Timing.lean
 LeanTests/Unit.lean
+
+# C2a: the lower layers of the production code
+Ideil/Core/
+Ideil/Edit/
+Ideil/Lang/
+Ideil/Term/
+Ideil/Rt/
+Ideil/Kernel/
