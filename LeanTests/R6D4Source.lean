@@ -46,7 +46,8 @@ private def jumpChecks (check : Check) : IO Unit := do
   -- the link from a web tab (the manual) asks for the file
   let (s1, _) := state.openWebTab "http://127.0.0.1:9/API-Reference/" "IDEiL Documentation"
   let id := (s1.curWeb?.map (·.id)).getD 0
-  let (_, c2) := evs s1 [.app (.webEvent "jump" id "ideil:source/Ideil/Core/Buffer.lean:23:1")]
+  let (_, c2) := evs s1 [.app (.webEvent "focus" id "page"),
+      .app (.webEvent "jump" id "ideil:source/Ideil/Core/Buffer.lean:23:1")]
   check "D4 an ideil:source link asks for IDEiL's own source (findOwnSource job)"
     (hasJob c2 (· == .findOwnSource "Ideil/Core/Buffer.lean" 23)) s!"{repr c2}"
   -- the answer opens the file read-only at the line

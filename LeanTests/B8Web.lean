@@ -167,17 +167,20 @@ private def jumpPart (check : Check) : IO Unit := do
   check "B8 nodeUrl" (RunWebJump.nodeUrl "http://h:1/" "Chapter-One/index.html" "thm-alpha" == "http://h:1/Chapter-One/#thm-alpha" &&
     RunWebJump.nodeUrl "http://h:1" "index.html" "x" == "http://h:1/#x") ""
   let (g1, _) := (gui).openWebTab "http://a/" "A"
-  let (j1, jc) := evs g1 [.app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
+  let (j1, jc) := evs g1 [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
   check "B8 jump lean:decl → findDecl job, message"
     (hasJob jc (fun | .findDecl _ n => n == "B8.alpha" | _ => false) &&
     j1.message.startsWith "Looking for B8.alpha") j1.message
-  let (_, jc2) := evs g1 [.app (.webEvent "jump" 1 "lean:source/B8/Alpha.lean:3:0")]
+  let (_, jc2) := evs g1 [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "jump" 1 "lean:source/B8/Alpha.lean:3:0")]
   check "B8 jump lean:source → findSource job"
     (hasJob jc2 (· == .findSource "/w" "B8/Alpha.lean" 3)) s!"{repr jc2}"
   -- split: the jump focuses the other group first
   let (g2, _) := (gui).openWebTab "http://a/" "A" (side := true)
   let grp := g2.activeGroup
-  let (j3, _) := evs g2 [.app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
+  let (j3, _) := evs g2 [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
   check "B8 jump with a split and the web tab focused: the other group gets the focus"
     (j3.activeGroup != grp && !j3.cur.kind.isWeb) ""
   let (j4, _) := evs g1 [.app (.declFound "B8/Alpha.lean" (some ("/w/B8/Alpha.lean", 2)))]

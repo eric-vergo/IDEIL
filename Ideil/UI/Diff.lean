@@ -7,6 +7,7 @@ import Ideil.UI.DeclStatus
 import Ideil.UI.Image
 import Ideil.Core.Text
 import Ideil.Core.Url  -- a web page's fragment
+import Ideil.UI.WebPolicy  -- what a page may make IDEiL do
 
 /-!
 # Tab kinds, diff documents and the Comparator audit: pure data
@@ -78,6 +79,11 @@ structure WebTab where
   declsPage : String := ""
   /-- `Lean` was pressed before `decls` were known: the answer acts. -/
   declsWanted : Bool := false
+  /-- The base of the IDEiL site (manual, blueprint) the tab was opened on (`""`: none); its pages
+  show their path in the site (`WebLocation.shown`). -/
+  site : String := ""
+  /-- The page's presses and the jumps and external opens they allowed (`WebGate`). -/
+  gate : WebGate := {}
 deriving Repr, BEq, Inhabited
 
 namespace WebTab

@@ -101,9 +101,10 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     let (pre, col) := if w.failed then ("⚠ Cannot load  ", (th.diag .error).fg) else ("", th.dim.fg)
     let pw := m.widthPt 12 600 pre
     if !pre.isEmpty then out := out.push (.text (bx + 6) (ty 12) pre 12 col 600)
+    -- the location: a page's path on IDEiL's own sites, else the whole address
     out := out.push
-      (.text (bx + 6 + pw) (ty 12) (m.ellipsize 12 400 w.url (bw - min bw (12 + pw))) 12
-        (if w.failed then col else fg))
+      (.text (bx + 6 + pw) (ty 12) (m.ellipsize 12 400 (s.webLocation w) (bw - min bw (12 + pw)))
+        12 (if w.failed then col else fg))
   return out
 
 /-- The toolbar of each group's visible web tab (both groups' when the editor is split). -/

@@ -16,7 +16,10 @@ what `expect page` compares (`IdeilGui.Probe`).
 Actions (`action`), each with what it does and what it answers:
 
 * `click <css>`: scrolls the first match into view and clicks it (a link navigates: `lean:` links
-  become IDEiL jumps); `clicked <tag>` / `missing`.
+  become IDEiL jumps); `clicked <tag>` / `missing`. The step stands for the user's press: the
+  script sends IDEiL a press in the page with it (`pressVerb`), which is what lets a page's
+  `lean:` link or link to another site act (`Ideil.UI.WebGate`); `eval` is a page script and
+  sends none.
 * `clicktext <text>`: the same for the first visible link / button / summary / label whose text
   contains `<text>`.
 * `type <text>`: appends to the focused field (else the find bar's input) and fires `input`; the
@@ -50,6 +53,9 @@ def wrap (body : String) : String :=
 def fieldJs : String :=
   "var d=document,e=d.activeElement;\
     if(!e||e===d.body){var b=d.getElementById('ideil-find');e=b?b.querySelector('input'):null}"
+
+/-- Whether a `web` verb stands for a press of the user's in the page (`click`, `clicktext`). -/
+def pressVerb (verb : String) : Bool := verb == "click" || verb == "clicktext"
 
 /-- The JavaScript (or native `@verb`) of a `web` action; `none` for an unknown verb. -/
 def action (verb arg : String) : Option String :=

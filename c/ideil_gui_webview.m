@@ -2,8 +2,8 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Web tabs: one WKWebView per tab id, in a host view (c/ideil_gui_webview3.m) placed in the editor window's
  * content view above the GL view (show: a frame in window points, top-left origin; hide: hidden); detached
- * tabs live in their own window (c/ideil_gui_webview2.m). Events "kind\tid\targ" for Lean (at most 64,
- * drained by ideil_gui_webview_poll each frame; a push wakes the idle wait): nav / done / fail <url>,
+ * tabs live in their own window (c/ideil_gui_webview2.m). Events "kind\tid\targ" for Lean (queued by
+ * ideil_webview_push, c/ideil_gui_webq.c; drained by ideil_gui_webview_poll each frame): nav / done / fail <url>,
  * title <t>, jump <url> (lean: / ideil: links), open <url>, hist <bf> (the navigation delegate,
  * c/ideil_gui_webview5.m), focus (a click in the page), key <n>. Every page gets `<html data-lean-links>` at
  * document start (it shows the lean: jump links). Main thread, except the event queue (any thread).
@@ -11,10 +11,7 @@
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
-static NSMutableArray<NSString *> *g_evs; static NSMutableDictionary<NSNumber *, WKWebView *> *g_views;
-void ideil_webview_push(NSString *kind, long i, NSString *arg) {  /* queue an event for Lean (any thread) */
-  @synchronized (g_evs) { if (g_evs.count < 64) [g_evs addObject:[NSString stringWithFormat:@"%@\t%ld\t%@", kind, i, arg ?: @""]]; }
-  ideil_gui_wake(); }
+static NSMutableDictionary<NSNumber *, WKWebView *> *g_views;
 long ideil_webview_id(WKWebView *v) { return [g_views allKeysForObject:v].firstObject.longValue; }  /* v's tab, 0 if none */
 NSWindow *ideil_webview_main(void) {  /* the raylib (GLFW) window */
   for (NSWindow *w in NSApp.windows) if ([NSStringFromClass(w.contentView.class) hasPrefix:@"GLFW"]) return w;
@@ -26,7 +23,7 @@ void ideil_webview_load(WKWebView *v, NSString *u) { NSURL *url = [NSURL URLWith
   if (url.isFileURL) [v loadFileURL:url allowingReadAccessToURL:url.URLByDeletingLastPathComponent];
   else if (url) [v loadRequest:[NSURLRequest requestWithURL:url]]; }
 WKWebView *ideil_webview_make(long i, NSString *u) {  /* main thread: tab i's view, made and loading u if new */
-  if (!g_evs) { g_evs = [NSMutableArray array]; g_views = [NSMutableDictionary dictionary]; }
+  if (!g_views) g_views = [NSMutableDictionary dictionary];
   WKWebView *v = g_views[@(i)]; if (v) return v;
   WKWebViewConfiguration *c = [WKWebViewConfiguration new]; c.websiteDataStore = ideil_webview_store();
   [c.userContentController addUserScript:[[WKUserScript alloc] initWithSource:
@@ -75,11 +72,5 @@ LEAN_EXPORT lean_obj_res ideil_gui_webview_go(uint32_t i, b_lean_obj_arg verb, l
     else if ([s isEqualToString:@"focus"] && !v.hidden) [v.window makeFirstResponder:v]; else if ([s isEqualToString:@"main"]) ideil_webview_raise_main();
     else if ([s isEqualToString:@"refocus"]) ideil_webview_refocus(); });
   return lean_io_result_mk_ok(lean_box(0));
-}
-LEAN_EXPORT lean_obj_res ideil_gui_webview_poll(lean_obj_arg wo) {  /* the queued events, in order */
-  lean_object *a = lean_mk_empty_array();
-  if (g_evs) @synchronized (g_evs) { for (NSString *e in g_evs) a = lean_array_push(a, lean_mk_string(e.UTF8String));
-    [g_evs removeAllObjects]; }
-  return lean_io_result_mk_ok(a);
 }
 #endif

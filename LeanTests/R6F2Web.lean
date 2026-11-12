@@ -129,7 +129,8 @@ private def leanButtonChecks (check : Check) : IO Unit := do
   check "QA9-202 an answer for another page is dropped"
       ((s16.curWeb?.getD default).declsPage != url) ""
   -- the detached window's strip button sends the page's own URL
-  let (_, c17) := evs s6 [.app (.webEvent "jump" id (url ++ "#n-rupert--statement"))]
+  let (_, c17) := evs s6 [.app (.webEvent "focus" id "page"),
+      .app (.webEvent "jump" id (url ++ "#n-rupert--statement"))]
   check "QA9-202 the detached strip's Lean: the same jump"
       (hasJob c17 (· == .findDecl "/w" "IsRupert")) s!"{repr c17}"
 

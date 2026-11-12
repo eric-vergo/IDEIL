@@ -72,6 +72,7 @@ import LeanTests.R6A1bLogo
 import LeanTests.R6D1Help
 import LeanTests.ServeHardening
 import LeanTests.RepoHardening
+import LeanTests.WebGate
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -547,6 +548,7 @@ def main : IO UInt32 := do
   -- TR1 end
   -- TR2 begin
   RepoHardening.run ck  -- an opened folder's git config, toolchain name, .gitignore
+  LeanTests.WebGate.run ck  -- what a web page may make IDEiL do; the toolbar's location
   -- TR2 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
