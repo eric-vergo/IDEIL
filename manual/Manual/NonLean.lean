@@ -1325,6 +1325,26 @@ file := "QA-and-review-tools"
   Lean: Shell, not Lean: it samples another process from outside with ps. Licence: Apache-2.0.
   Defines `cpums`.
 
+: `docs/qa/round7/tools/r_keys.sh` (code)
+
+  Final regression (R): every changed binding of the macOS app's key table by guarded real input on
+  the bundled app, judged by an in-app probe clock. Why not Lean: Shell, not Lean: it drives a
+  running app from outside through mac-drive.sh and reads its log. Licence: Apache-2.0. Defines
+  `last`, `tick`, `rec`, `k`.
+
+: `docs/qa/round7/tools/r_keys2.sh` (code)
+
+  Final regression (R): the key checks the first run found wrong or could not judge, each from a
+  fresh state, and F1 after the native Open panel. Why not Lean: Shell, not Lean: it drives a
+  running app from outside through mac-drive.sh and reads its log. Licence: Apache-2.0. Defines
+  `last`, `tick`, `rec`, `k`.
+
+: `docs/qa/round7/tools/r_signals.sh` (code)
+
+  Final regression (R): settings written on change and on SIGTERM, and no process left after a
+  quit, a SIGTERM and a SIGKILL of the app. Why not Lean: Shell, not Lean: it signals and inspects
+  processes from outside the app. Licence: Apache-2.0. Defines `kids`, `alive`, `start`, `waitlog`.
+
 : `docs/qa/round7/tools/qa2_gui_monkey.py` (code)
 
   Regression QA: writes a randomised `IDEIL_GUI_SCRIPT` for a soak of the GUI on a real project.

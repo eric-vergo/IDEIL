@@ -224,11 +224,11 @@ def keyName : Key → String
   | k => (repr k).pretty
 
 /-- The second key of a `Ctrl-K` chord as the user pressed it, for the "is not bound" message:
-with Cmd held (the macOS app reads Cmd as Ctrl) `Cmd-P`, not `Ctrl-P`; a letter in upper case, as
-VS Code writes it. -/
-def chordKeyName (k : Key) (m : Mods) : String :=
+with Cmd held (the macOS app reads Cmd as Ctrl) `Cmd-P`, not `Ctrl-P`; in the macOS app (`mac`) a
+letter in upper case, as VS Code writes it (the terminal keeps `Ctrl-K x`). -/
+def chordKeyName (k : Key) (m : Mods) (mac : Bool := false) : String :=
   let n := match k with
-    | .char c => c.toUpper.toString
+    | .char c => if mac then c.toUpper.toString else c.toString
     | k => keyName k
   if !m.cmd then n
   else if n.startsWith "Ctrl-" then "Cmd-" ++ (n.drop 5).toString
@@ -282,7 +282,8 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     if k == .esc then (s, #[]) else
     match KeyMap.lookupChord s.focus e (KeyMap.macGui s.isGui) with
     | some c => c.run s
-    | none => s.say s!"{s.shellKey "Ctrl-K"} {chordKeyName k m} is not bound"
+    | none =>
+      s.say s!"{s.shellKey "Ctrl-K"} {chordKeyName k m (KeyMap.macGui s.isGui)} is not bound"
   | none =>
     if KeyMap.isChordPrefix e then
       ({ s with chord? := some k,

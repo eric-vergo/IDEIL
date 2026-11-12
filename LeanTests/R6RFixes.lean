@@ -53,11 +53,12 @@ private def chordCharChecks (check : Check) : IO Unit := do
 /-! ## The chord message names the key as pressed -/
 
 private def chordMessageChecks (check : Check) : IO Unit := do
-  check "QA9-702 chordKeyName: Cmd-P with Cmd, Ctrl-P with Control, a letter in upper case"
-    (State.chordKeyName (.ctrl 'p') { ctrl := true, cmd := true } == "Cmd-P" &&
-     State.chordKeyName (.ctrl 'p') { ctrl := true } == "Ctrl-P" &&
-     State.chordKeyName (.char 'o') {} == "O" &&
-     State.chordKeyName (.char '0') { ctrl := true, cmd := true } == "Cmd-0")
+  check "QA9-702 chordKeyName: Cmd-P with Cmd, Ctrl-P with Control, the app's letters in upper case"
+    (State.chordKeyName (.ctrl 'p') { ctrl := true, cmd := true } true == "Cmd-P" &&
+     State.chordKeyName (.ctrl 'p') { ctrl := true } true == "Ctrl-P" &&
+     State.chordKeyName (.char 'o') {} true == "O" &&
+     State.chordKeyName (.char 'o') {} == "o" &&
+     State.chordKeyName (.char '0') { ctrl := true, cmd := true } true == "Cmd-0")
     (State.chordKeyName (.ctrl 'p') { ctrl := true, cmd := true })
   if KeyMap.macGui true then
     let g := { oneFile with chord? := some (.ctrl 'k') }

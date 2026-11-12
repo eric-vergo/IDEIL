@@ -30,6 +30,7 @@ tick() { sleep 1.4; }
 tsv="$out/keys.tsv"; printf 'key\texpected\tobserved\tverdict\n' >"$tsv"
 # rec <key> <expected> <observed> <ok 0/1>
 rec() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$([ "$4" = 1 ] && echo PASS || echo FAIL)" | tee -a "$tsv"; }
+# k <key> [mods]: one guarded key press on the pinned pid, then a short pause
 k() { $q key "$@" >/dev/null || echo "key refused: $*" >&2; sleep 0.25; }
 $q start "$bin" IDEIL_GUI_SCRIPT="$clock" -- "$w" "$w/A.lean" "$w/B.lean" "$w/C.md" || exit 1
 sleep 4; $q activate; sleep 1
