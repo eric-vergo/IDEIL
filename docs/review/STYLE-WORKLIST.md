@@ -2,7 +2,8 @@
 
 What the style gate finds on the tree, cut into the style pass's packages, with the files that carry
 the most work and a recommendation for who does each package. Measured by C1 on 2026-11-11 on
-`wt-c1` (main `0ba0aff` plus the gate itself) with `bash scripts/style-check.sh` (text rules) and
+`wt-c1` (main `0ba0aff` plus the gate itself; the manual row after merging main `5589706`, which
+added D3a's chapters, all clean) with `bash scripts/style-check.sh` (text rules) and
 `lake exe ideil-doc-check --tsv` (docstrings); recount with the same commands, the numbers drift as
 other packages merge. The rules are `docs/STYLE.md`.
 
@@ -16,7 +17,7 @@ other packages merge. The rules are `docs/STYLE.md`.
 | C2d | the rest of `Ideil/UI/` (incl. `Layout/`; + `scripts/gen-codicons.py`) | 58 | 18,409 |
 | C2e | `IdeilGui/`, `IdeilGui.lean`, `lakefile.lean` | 16 | 3,390 |
 | C2f | `LeanTests/` | 73 | 20,567 |
-| manual | `manual/` (Verso chapters, `Main.lean`, `Manual/Meta.lean`, `lakefile.lean`) | 31 | 6,926 |
+| manual | `manual/` (Verso chapters, `Main.lean`, `Manual/Meta.lean`, `lakefile.lean`) | 45 | 10,445 |
 
 `bash scripts/style-check.sh --list --package C2d` lists one package (the first matching row
 owns a file, so C2d is "Ideil/UI minus C2c"). C2d's files: App, AppMsg, BlueprintFresh, BuildPanel,
@@ -51,7 +52,7 @@ something besides the ticket: rewrite. "markers": hot-spot block markers (`-- M2
 | blank-lines | 2 | 0 | 9 | 9 | 1 | 1 | 0 | 22 |
 | tab | 0 | 0 | 0 | 2 (`SessionText` example) | 0 | 0 | 0 | 2 |
 | trailing-ws, final-newline, crlf, syntax | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| comment lines (all) | 1,413 | 1,930 | 3,229 | 4,885 | 1,051 | 2,532 | 238 | 15,278 |
+| comment lines (all, manual before D3a) | 1,413 | 1,930 | 3,229 | 4,885 | 1,051 | 2,532 | 238 | 15,278 |
 | public declarations | 1,084 | 1,119 | 1,714 | 2,777 | 380 | 777 | — | 7,851 |
 | undocumented | 565 | 473 | 740 | 945 | 122 | 453 | — | 3,298 |
 | — def | 205 | 108 | 246 | 160 | 82 | 397 | — | 1,198 |
