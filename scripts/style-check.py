@@ -353,6 +353,19 @@ def check_module_doc(path, text, lines, start):
     if not re.match(r"\s*# \S", body):
         return [Violation(path, j + 1, 1, "module-doc", "the module docstring does not open with a "
                           "level-1 title (`# Title`)", False)]
+    # a second untitled `/-!` right after it is a leftover module docstring (a section block
+    # opens with a `##` / `###` heading)
+    k = i
+    while k < len(lines) and "-/" not in (lines[k][3:] if k == i else lines[k]):
+        k += 1
+    k += 1
+    while k < len(lines) and not lines[k].strip():
+        k += 1
+    if k < len(lines) and lines[k].startswith("/-!"):
+        rest = lines[k][3:].strip()
+        if not rest.startswith("#"):
+            return [Violation(path, k + 1, 1, "module-doc", "a second module docstring: merge it "
+                              "into the first, or give the section a `##` heading", False)]
     return []
 
 
@@ -792,6 +805,8 @@ DIRTY = {
     "module-doc-title": ("\n".join(HEADER) + "\n\n/-! No title here. -/\n", {"module-doc"}),
     "module-doc-late": ("\n".join(HEADER) + "\nimport Foo\nopen Foo\n/-!\n# T\n-/\n",
                         {"module-doc"}),
+    "module-doc-second": ("\n".join(HEADER) + "\n\n/-!\n# T\n\nText.\n-/\n\n/-! Leftover. -/\n",
+                          {"module-doc"}),
     "line-length": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x : Nat := " + "1 + " * 30 + "1\n",
                     {"line-length"}),
     "ticket-comment": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n-- round 5 F-3: fixed\n",

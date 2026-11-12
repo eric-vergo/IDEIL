@@ -83,6 +83,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-test 120 ./.lake/build/bin/ideil-gui-test
   tstage gui-test-home 120 bash scripts/home-leak-check.sh ./.lake/build/bin/ideil-gui-test  # F (QA6-506)
   tstage purity 60 bash scripts/purity-check.sh
+  tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
   tstage layer 60 bash scripts/layer-check.sh  # round 6 B6: imports go down scripts/layers.txt; the UI core imports no Lean.*
   # round 6 A2: the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
   tstage brand-selftest 60 bash scripts/brand-check.sh --selftest

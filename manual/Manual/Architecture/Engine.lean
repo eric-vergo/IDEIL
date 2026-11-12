@@ -256,9 +256,11 @@ open Ideil.Engine.Supervised in
  Ideil.Engine.Supervised.WatchAct.none]
 ```
 
-The same poll replaces a worker that reports itself idle but has kept burning a core since an
-update ({name}`Ideil.Engine.Supervised.stuckDecide`): an interpreted loop in a deleted `#eval`
-never checks for cancellation, and ending the process is the only way to stop it. During a
+The same poll replaces a worker that reports itself idle but has kept using CPU since an update
+({name}`Ideil.Engine.Supervised.stuckDecide`): an interpreted loop in a deleted `#eval` never
+checks for cancellation, and ending the process is the only way to stop it. The rule adds up CPU
+time rather than a share of a core, so a loop that a loaded machine starves is still found, while
+an idle worker, which uses next to no CPU however busy the machine is, never adds up. During a
 scratchpad evaluation the worker is sampled more often, and replaced when it grows by more than a
 cap (8 GB by default). Each replacement leaves a one-line note in the status, so the user learns
 why an answer took longer. The thresholds are environment variables (`IDEIL_WORKER_GROWTH_MB`,

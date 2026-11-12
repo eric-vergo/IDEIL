@@ -91,8 +91,10 @@ them with the generator's output, so the generator emits the header (and wraps i
 
 The first thing after the imports is the module docstring. Only blank lines may come between the
 last import and `/-!`; `open`, `namespace`, `set_option`, `--` comments and everything else come
-after it. Inside, the first non-blank text is a level-1 Markdown title. The machine check stops
-there; the shape, from Mathlib's documentation guide, is:
+after it. Inside, the first non-blank text is a level-1 Markdown title, and a second `/-!` right
+after it (only blank lines between) must open with a `##` / `###` heading (a section), not be a
+leftover second module docstring. The machine check stops there; the shape, from Mathlib's
+documentation guide, is:
 
 ```lean
 /-!

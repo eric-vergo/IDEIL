@@ -72,15 +72,23 @@ else wd_fail "watchdog F-V work rule: $nb pid(s) after the work (want 1), $early
 loop="$out/wd-loop.lean"; fixed="$out/wd-fixed.lean"
 sed 's/^-- #eval loop 0/#eval loop 0/' "$fx/../../fixtures/faults/infinite_loop.lean" >"$loop"
 sed 's/^-- #eval loop 0//' "$fx/../../fixtures/faults/infinite_loop.lean" >"$fixed"
-IDEIL_WORKER_RSS_POLL_MS=1000 \
-  "$bin" --engine supervised --timeout 2000 --watch 10 "$loop" --then "$fixed" >"$out/wd.loop.out" 2>&1
+# The update waits until the worker elaborates the `#eval` line (IDEIL_WATCH_THEN_LINE: on a loaded
+# machine the 2 s idle wait can end before the elaborator reaches it, and then nothing runs away).
+evline=$(grep -n '^#eval loop 0' "$loop" | cut -d: -f1)
+IDEIL_WORKER_RSS_POLL_MS=1000 IDEIL_WATCH_THEN_LINE="$evline" \
+  "$bin" --engine supervised --timeout 2000 --watch 15 "$loop" --then "$fixed" >"$out/wd.loop.out" 2>&1
 pids=$(sed -n 's/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.loop.out" | sort -u | wc -l | tr -d ' ')
 notes=$(grep -c 'note=worker restarted (previous elaboration did not stop)' "$out/wd.loop.out")
-# CPU of the last worker over the last 2 s (8 lines)
-c0=$(tail -9 "$out/wd.loop.out" | head -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
-c1=$(tail -1 "$out/wd.loop.out" | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
-if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$c0" ] && [ -n "$c1" ] && [ $((c1 - c0)) -lt 500 ]; then wd_ok
-else wd_fail "watchdog stuck rule: $pids pids, $notes notes, cpu ${c0:-?}→${c1:-?} ms" "$out/wd.loop.out"; fi
+# CPU of the last worker once it is idle (from its first idle line after its last busy one to the
+# end, at least 2 s): it replays the fixed file first, which takes longer on a loaded machine
+lastpid=$(tail -1 "$out/wd.loop.out" | sed -n 's/.* pid=\([0-9]*\) .*/\1/p')
+idle=$(grep " pid=$lastpid " "$out/wd.loop.out" | awk '/busy=true/{n=0; next} {a[++n]=$0} END{for(i=1;i<=n;i++) print a[i]}')
+c0=$(echo "$idle" | head -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
+c1=$(echo "$idle" | tail -1 | sed -n 's/.* cpu=\([0-9]*\) .*/\1/p')
+n=$(echo "$idle" | grep -c . )
+if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$c0" ] && [ -n "$c1" ] && [ "$n" -ge 8 ] &&
+   [ $((c1 - c0)) -lt 500 ]; then wd_ok
+else wd_fail "watchdog stuck rule: $pids pids, $notes notes, $n idle lines, cpu ${c0:-?}→${c1:-?} ms" "$out/wd.loop.out"; fi
 
 if [ -n "${standalone:-}" ]; then
   echo "watchdog tests: $pass passed, $fail failed"; [ $fail -eq 0 ]

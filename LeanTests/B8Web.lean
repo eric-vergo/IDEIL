@@ -219,7 +219,7 @@ private def bpPart (check : Check) : IO Unit := do
   check "B8 declAtCursor: namespace + declaration" (s.declAtCursor == "B8.alpha") s.declAtCursor
   let (r1, rc) := evs s [.app (.command .blueprintReveal)]
   check "B8 Reveal → findNode job"
-    (hasJob rc (· == .findNode "/w" "/w/_out/site/html-multi" "B8.alpha") && r1.message.startsWith
+    (hasJob rc (· == .findNode "/w/_out/site/html-multi" "B8.alpha") && r1.message.startsWith
     "Looking for B8.alpha") s!"{repr rc}"
   let (r2, rc2) :=
     evs r1 [.app (.revealFound "B8.alpha" (some ("Chapter-One/index.html", "thm-alpha")))]
@@ -279,12 +279,12 @@ private def anchorsPart (check : Check) : IO Unit := do
     some "x1" &&
     idInPage "<div id=\"x1\" data-lean-decls=\"A.b\">" "A" == none) ""
   let root : System.FilePath := fixture
-  let n1 ← findNode root root "B8.alpha_aux"
+  let n1 ← findNode root "B8.alpha_aux"
   check "B8 findNode on the fixture site" (n1 == some ("Chapter-One/index.html", "thm-alpha"))
     s!"{n1}"
-  let n2 ← findNode root root "B8.«beta gamma»"
+  let n2 ← findNode root "B8.«beta gamma»"
   check "B8 findNode: a «…» name" (n2 == some ("Chapter-One/index.html", "lem-beta")) s!"{n2}"
-  let n3 ← findNode root root "B8.nothing"
+  let n3 ← findNode root "B8.nothing"
   check "B8 findNode: an unknown name on an anchored site → none (no manifest fallback)"
     n3.isNone ""
   let bp : System.FilePath := "tests/fixtures/blueprint"
@@ -295,7 +295,7 @@ private def anchorsPart (check : Check) : IO Unit := do
   check "B8 manifest fixture has a declaration"
     (Ideil.Project.BlueprintManifest.nodeOf mtext decl == want)
     s!"{Ideil.Project.BlueprintManifest.nodeOf mtext decl}"
-  let n4 ← findNode bp (bp / "_out/site/html-multi") decl
+  let n4 ← findNode (bp / "_out/site/html-multi") decl
   check "B8 findNode on a site without anchors: the manifest's node" (n4 == want) s!"{decl} {n4}"
   let src ← resolveSource root "B8/Alpha.lean"
   check "B8 resolveSource: under the root" (src == some (root / "B8/Alpha.lean")) s!"{src}"

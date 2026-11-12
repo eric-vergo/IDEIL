@@ -256,11 +256,14 @@ class CrashTest(unittest.TestCase):
             self.assertLess(time.time(), deadline, "no ideil-engine worker")
             time.sleep(0.2)
         old = self.workers(a)
-        time.sleep(1.5)
-        # the loop spins (about one core)
+        # the loop spins: the status shows the elaboration at the `#eval` (line 9), and the worker
+        # uses 1 s of CPU time (within 20 s: a loaded machine gives it only part of a core)
+        a.wait_for(r"\| supervised ⟳ L9\b", timeout=60)
         c0 = self.cpu_seconds(a)
-        time.sleep(2)
-        self.assertGreater(self.cpu_seconds(a) - c0, 1.0, "the #eval loop is not running")
+        deadline = time.time() + 20
+        while self.cpu_seconds(a) - c0 < 1.0:
+            self.assertLess(time.time(), deadline, "the #eval loop is not running")
+            time.sleep(0.2)
         # delete the #eval line (the last one): the old worker keeps spinning
         a.send_keys("<C-End><S-Home><Del>")
         a.wait_for(r"loop\.lean\*")
@@ -293,8 +296,9 @@ class CrashTest(unittest.TestCase):
             src = f.read().replace("-- #eval loop 0", "#eval loop 0")
         with open(path, "w") as f:
             f.write(src)
-        # Round 6 X3: the watchdog's rule (Supervised.stuckDecide: idle, nothing in flight, two hot
-        # polls in a row, IDEIL_WORKER_STUCK_MS after the update) with a 1 s poll instead of the 3 s
+        # The watchdog's rule (Supervised.stuckDecide: idle, nothing in flight, 2 s of worker CPU
+        # time over two or more polls in a row, IDEIL_WORKER_STUCK_MS after the update; CPU time,
+        # so a loop starved by a loaded machine is still found) with a 1 s poll instead of the 3 s
         # default: the default needs 3 polls (9-12 s) and the test then sat at its 15 s timeout even
         # alone (14.5 s); the limits below are derived from the interval, with the same margin for all.
         poll_ms, stuck_ms = 1000, 3000
@@ -306,12 +310,17 @@ class CrashTest(unittest.TestCase):
             self.assertLess(time.time(), deadline, "no ideil-engine worker")
             time.sleep(0.2)
         old = self.workers(a)
-        time.sleep(2)
+        # the runaway must run before it is deleted: the status shows the elaboration at the
+        # `#eval` (line 9); on a loaded machine a fixed 2 s was sometimes before the elaborator got there
+        a.wait_for(r"\| supervised ⟳ L9\b", timeout=60)
+        time.sleep(1)
         a.send_keys("<C-End><S-Home><Del>")
         a.wait_for(r"loop\.lean\*")
         t0 = time.time()
-        # detection: the update's elaboration, then max(stuck, 3 polls) + one poll of phase; 8 s margin
-        limit = max(stuck_ms, 3 * poll_ms) / 1000 + poll_ms / 1000 + 8
+        # detection: the update's elaboration, then max(stuck, 3 polls) + one poll of phase; 8 s
+        # margin; plus the CPU-time rule's 2 s of worker CPU at a starved 20 % of a core (10 s): the
+        # rule counts CPU time, so on a loaded machine it takes longer but still fires
+        limit = max(stuck_ms, 3 * poll_ms) / 1000 + poll_ms / 1000 + 8 + 10
         a.wait_for(r"worker restarted \(previous elaboration did not stop\)", timeout=limit)
         a.wait_for(r"\| supervised ✓", timeout=10)
         sys.stderr.write("\n    [stuck worker replaced %.1f s after the delete]\n" % (time.time() - t0))

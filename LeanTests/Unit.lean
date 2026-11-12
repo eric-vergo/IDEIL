@@ -32,9 +32,8 @@ grouped in sections by subject (abbreviations, selection and clipboard, commands
 cache, find and navigation, infoview, file tree, engine navigation, terminal, themes, git, diff,
 chrome, layout). Each section is a `def` taking the result counter; `main` runs them in order and
 prints the totals. The embedded-engine helpers that need `Lean.*` are in `LeanTests/Engine.lean`.
+Run it with `lake exe ideil-test`.
 -/
-
-/-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
 open Ideil.Core Ideil.Term Ideil.UI
 

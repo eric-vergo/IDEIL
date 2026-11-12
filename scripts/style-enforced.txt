@@ -296,3 +296,9 @@ Ideil/UI/View/Editor.lean
 Ideil/UI/View/Overlays.lean
 Ideil/UI/View/Panes.lean
 Ideil/UI/View/StatusBar.lean
+
+# F-3: the four files C2b left out for their long string literals (now wrapped with string gaps)
+Ideil/Engine/Types.lean
+Ideil/Project/BlueprintCache.lean
+Ideil/Project/Setup.lean
+EngineMain.lean

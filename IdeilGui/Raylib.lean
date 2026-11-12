@@ -305,8 +305,6 @@ def targetsPath : IO String := do
   let dir := (← IO.getEnv "TMPDIR").getD "/tmp"
   let dir := Ideil.Core.Path.withSlash dir
   return s!"{dir}ideil-gui-targets-{← IO.Process.getPID}.txt"
-/-- The editor font's em in points (zoom changes it; the line height follows). -/
-initialize fontPt : IO.Ref Nat ← IO.mkRef editorFontPt
 /-- The theme's palette (`IdeilGui.Palette.ofTheme`; `Palette.legacy` until the loop sets it). -/
 initialize paletteRef : IO.Ref (Array UInt32) ← IO.mkRef Palette.legacy
 /-- The clear colour (the theme's editor background) and the text cursor's colour, both
@@ -578,7 +576,6 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     let k := (← rlDpiScale).toNat
     -- `px` is the em in points; the font is loaded at device pixels.
     let (w, h) ← cellFor px (← rlSetFontSize (px * k / 100).toUInt32)
-    fontPt.set px
     cellSize.set (w, h)
     rlSetCell w.toUInt32 h.toUInt32 0 0 0
     return (w * 100, h * 100)
@@ -651,6 +648,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     return (w.toNat * 100 / k, h.toNat * 100 / k)
   setStatusBand pt := bandPt.set pt
   pointerPt := pointerPoint.get
+  setPointerPt p := pointerPoint.set p
   pointerLeft := pointerLeftRef.modifyGet fun l => (l, false)
   resolveColor c a fg := do  -- `default` and the 16 colours from the theme's palette
     let p ← paletteRef.get

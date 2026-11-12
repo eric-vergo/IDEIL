@@ -324,6 +324,9 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
   * How long `worker-hang-hello` hangs (default 60000 ms).
 * * `IDEIL_WORKER_RSS_FAKE`
   * A file whose number the watchdog reads as the worker's memory in MB.
+* * `IDEIL_WATCH_THEN_LINE`
+  * The `ideil-engine` test tool switches to its second file only once the engine elaborates this
+    line of the first.
 * * `IDEIL_WATCH_THEN_MS`
   * The `ideil-engine` test tool's delay between its two files.
 * * `IDEIL_AEGUARD_LOG`

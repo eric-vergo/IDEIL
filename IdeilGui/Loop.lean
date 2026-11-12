@@ -393,6 +393,9 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
     let known ← b.pointerPt
     let pt := if left && movedTo.isNone then none else
       (movedTo.orElse fun _ => none) <|> known <|> sh.st.hoverPt
+    -- The scripted point becomes the backend's last known one, which otherwise would put the
+    -- hover back at an older real pointer point in the next frame (a foreground run).
+    if movedTo.isSome then b.setPointerPt movedTo
     if pt == sh.st.hoverPt then pure sh else
     -- A move restarts the tooltips' hover delay.
     let st' := { sh.st with hoverPt := pt, hoverSince := sh.st.nowMs, tooltipShown := false }

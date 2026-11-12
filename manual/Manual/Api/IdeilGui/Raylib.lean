@@ -164,8 +164,6 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.targetsPath}
 
-{apiDecl IdeilGui.Raylib.fontPt}
-
 {apiDecl IdeilGui.Raylib.paletteRef}
 
 {apiDecl IdeilGui.Raylib.rlSetColors}

@@ -146,7 +146,7 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
   let p : Pos := ⟨3, 4⟩
   let reqs : List Req := [
     .openDoc "/tmp/a b/ö.lean" "theorem t : 1 = 1 := rfl\n-- \"quoted\" \t tab\n",
-    .update 7 "x\r\ny", .goalsAt p, .waitIdle 60000, .restart, .shutdown, .hoverAt p,
+    .update 7 "x\r\ny", .goalsAt p, .waitIdle 60000, .shutdown, .hoverAt p,
     .definitionAt p, .completionsAt p 200 20, .semanticTokens, .symbols, .referencesAt p,
     .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus,
     .auditDecls, .kernelCheck, .verify .conLeche 30000, .verify .leanchecker 0, .verify .off 5,
@@ -218,7 +218,7 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
                              note? := some "worker restarted at 4100 MB" }
   let notes : List Notify :=
     [.status 3 st, .status 0 { st with progressLine := none, lastError := none, note? := none },
-    .diagnostics 1 2 #[diag, { diag with tag? := none, severity := .error }], .diagnostics 0 0 #[],
+    .diagnostics 1 #[diag, { diag with tag? := none, severity := .error }], .diagnostics 0 #[],
       .hello 1234]
   for n in notes do
     check r s!"Notify round trip: {repr n}" (roundTrip n) (encodeLine n)
@@ -547,12 +547,32 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
      watchDecide cfg { base with rssMb := 15000, worked := true, lastKillMs? := some 50000 } ==
        .rebase 15000)
   -- stuck worker
-  check r "stuck: idle, hot twice, 5 s after an update"
-    (stuckDecide cfg 10000 (some 4000) true false 2 && !stuckDecide cfg 10000 (some 6000) true
-      false 2 &&
-     !stuckDecide cfg 10000 (some 4000) true false 1 && !stuckDecide cfg 10000 none true false 3 &&
-     !stuckDecide cfg 10000 (some 4000) false false 3 && !stuckDecide cfg 10000 (some 4000)
-       true true 3)
+  let hot : StuckRun := { polls := 2, cpuMs := 2400 }
+  check r "stuck: idle, 2 s of CPU over two polls, 5 s after an update"
+    (stuckDecide cfg 10000 (some 4000) true false hot &&
+     !stuckDecide cfg 10000 (some 6000) true false hot &&
+     !stuckDecide cfg 10000 (some 4000) true false { polls := 1, cpuMs := 2400 } &&
+     !stuckDecide cfg 10000 (some 4000) true false { polls := 3, cpuMs := 1900 } &&
+     !stuckDecide cfg 10000 none true false hot &&
+     !stuckDecide cfg 10000 (some 4000) false false hot &&
+     !stuckDecide cfg 10000 (some 4000) true true hot)
+  -- the run adds CPU time: a loop that gets 30 % of a core on a saturated machine
+  -- (measured: 72 busy processes on 24 cores) reaches 2 s of CPU after seven 1 s polls
+  let fold (ps : List (Bool × Bool × Nat × Nat)) : StuckRun :=
+    ps.foldl (fun run (i, f, w, c) => stuckStep cfg run i f w c) {}
+  let starved := List.replicate 7 (true, false, 1000, 300)
+  check r "QA9-302 stuck: a loop starved to 30 % of a core is still found"
+    (fold starved == { polls := 7, cpuMs := 2100 } &&
+     stuckDecide cfg 20000 (some 4000) true false (fold starved) &&
+     !stuckDecide cfg 20000 (some 4000) true false (fold (starved.take 6)))
+  check r "QA9-302 stuck: an idle worker on a busy machine never adds up"
+    (fold (List.replicate 600 (true, false, 3000, 20)) == {} &&
+     -- a short burst (a push, a GC) then quiet ends the run
+     fold [(true, false, 1000, 900), (true, false, 1000, 10)] == {} &&
+     -- busy, a request in flight, or a new worker (wall 0) end it too
+     fold [(true, false, 1000, 900), (false, false, 1000, 900)] == {} &&
+     fold [(true, false, 1000, 900), (true, true, 1000, 900)] == {} &&
+     fold [(true, false, 1000, 900), (true, false, 0, 0)] == {})
   check r "ps time parse"
     (parseCpuTime "0:01.23" == some 1230 && parseCpuTime " 12:00.5\n" == some 720500 &&
      parseCpuTime "1:02:03.45" == some 3723450 && parseCpuTime "1-00:00:00" == some 86400000)
@@ -656,6 +676,36 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
         s!"{repr pt}"
   let off ← eng.codeActionsAt ⟨⟨0, 3⟩, ⟨0, 3⟩⟩
   check r "F-V: off the sorry nothing runs" (!off.any (·.title.startsWith "Try")) s!"{repr off}"
+  -- an unknown identifier: no import suggestion (it needs the language server's module index,
+  -- which this engine does not have; the manual's engine table says so)
+  eng.update 1 "def u : Nat := Nat.sucq 1\n"
+  let _ ← eng.waitIdle 60000
+  let ds ← eng.diagnostics
+  let ua ← eng.codeActionsAt ⟨⟨0, 15⟩, ⟨0, 23⟩⟩
+  check r "QA9-306 an unknown identifier: an error, and no code action for it"
+    (ds.any (fun d => d.severity == .error) && ua.isEmpty) s!"{repr ds} {repr ua}"
+  eng.shutdown
+
+open Ideil.Engine in
+/-- Imports in one process run one at a time: a tab switch (`openDoc`) while the previous
+document still imports starts its own import only after that one ended. Lean's initializer flag
+is process-global and `importModules` clears it when it ends, so an overlapping import failed
+with "`enableInitializersExecution` must be run before calling `importModules`". -/
+def importSerialTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create 60000
+  let a := "/tmp/ideil-f3-import-a.lean"
+  let b := "/tmp/ideil-f3-import-b.lean"
+  let mut bad : Array String := #[]
+  for i in [0:6] do
+    -- the slow import first, then the switch while it runs (a sleep from 0 to 250 ms)
+    eng.openDoc a "import Lean\ndef x : Nat := 1\n"
+    IO.sleep (i * 50).toUInt32
+    eng.openDoc b "def b : Nat := 1\n"
+    let _ ← eng.waitIdle 60000
+    for d in ← eng.diagnostics do
+      if d.severity == .error then bad := bad.push s!"{i}: {d.message}"
+  check r "QA9-301 a tab switch during an import: the next file imports cleanly" bad.isEmpty
+    s!"{bad}"
   eng.shutdown
 
 open Ideil.Engine in
@@ -738,6 +788,25 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
     (!o1.label.endsWith tag && o1.note?.isNone) o1.label
   hung.shutdown
   ok.shutdown
+  -- a worker behind a wrapper that starts it as its own child (no `exec`): after `hello` the
+  -- label and the watchdog name the worker, whose parent is the spawned wrapper
+  let wrap := "/tmp/ideil-f3-wrapper.sh"
+  IO.FS.writeFile wrap s!"#!/bin/sh\n'{exe}' \"$@\"\n"
+  let _ ← IO.Process.output { cmd := "chmod", args := #["+x", wrap] }
+  let w ← Supervised.create wrap args 5000
+  w.openDoc "/tmp/ideil-f3-wrapper.lean" "def one := 1\n"
+  let _ ← w.waitIdle 60000
+  let pidOf (label : String) : Option String :=
+    ((label.splitOn "(pid ").getD 1 "").splitOn ")" |>.head?
+  let wl := (← w.status).label
+  let comm ← match pidOf wl with
+    | some p => do
+      let o ← IO.Process.output { cmd := "ps", args := #["-o", "comm=", "-p", p] }
+      pure o.stdout.trimAscii.toString
+    | none => pure ""
+  check r "QA9-304 the hello's pid: the worker behind a wrapper, not the wrapper"
+    (comm.endsWith "ideil-engine") s!"{wl} {comm}"
+  w.shutdown
 
 open Ideil.Engine in
 /-- a scratch evaluation that does not finish within its budget (two goal
@@ -929,6 +998,7 @@ def main : IO UInt32 := do
   scratchRunawayTests r
   scratchRssCapTests r
   embeddedScratchGuardTests r
+  importSerialTests r
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"

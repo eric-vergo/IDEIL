@@ -36,13 +36,13 @@ Every object is one row of a `c_objects` table: `| <target> "<file>"` compiles `
 `leanc` has no libc headers on Linux), `-O2 -fPIC -Werror` first (a warning fails the build;
 `scripts/purity-check.sh` checks that every row goes through `cObj`), then the flags of the
 table's group from the `CFlags` namespace. A new C file is one row in the table of its flag group
-and, for the GUI, one entry in `ideil-gui`'s `moreLinkObjs` or in the archive `ideil_gui_r6_a`.
+and, for the GUI, one entry in `ideil-gui`'s `moreLinkObjs` or in the archive `ideil_gui_extra_a`.
 Each C file stays under 100 lines (`docs/PURITY.md`).
 
 Lake tracks a source file but not the headers it includes, so `cObj` adds them itself:
-`localHeaders` follows the `#include "…"` lines of the source through `c/`, and the hashes of those
-headers' contents join the object's trace. Editing `c/ideil_gui.h` rebuilds exactly the objects
-that include it; touching a file without changing it rebuilds nothing.
+`localHeaders` follows the `#include "…"` lines of the source and of its headers, and the hashes
+of those headers' contents join the object's trace. Editing `c/ideil_gui.h` rebuilds exactly the
+objects that include it; touching a file without changing it rebuilds nothing.
 
 ## The GUI link
 
@@ -79,9 +79,10 @@ def raylibPrefix : IO String := do
   if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
   return "/opt/homebrew/opt/raylib"
 
-/-- The headers that `file` includes with `#include "…"`, transitively, resolved against `file`'s
-directory; names that do not exist there (system headers) are skipped. Lake does not track headers
-itself, so `cObj` hashes these into the object's trace. -/
+/-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as
+the compiler does for quotes: against the directory of the file that includes it, then against
+`file`'s; names found in neither (system headers) are skipped. Lake does not track headers itself,
+so `cObj` hashes these into the object's trace. -/
 partial def localHeaders (file : System.FilePath) : IO (Array System.FilePath) :=
   go #[file] #[]
 where
@@ -92,7 +93,8 @@ where
     for l in (← IO.FS.readFile f).splitOn "\n" do
       if l.startsWith "#include \"" then
         let name := ((l.drop 10).takeWhile (· != '"')).toString
-        let h := (file.parent.getD ".") / name
+        let near := (f.parent.getD ".") / name
+        let h := if ← near.pathExists then near else (file.parent.getD ".") / name
         if !seen.contains h && (← h.pathExists) then
           seen := seen.push h
           todo := todo.push h
@@ -308,11 +310,11 @@ c_objects objcDepr
 the web navigation delegate, the live resize, and the test hooks `blur`, the resize hooks and the
 background instance). `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaborating
 past 32 entries; `ideil-gui`'s literal holds 32, so further objects go in here. -/
-target ideil_gui_r6_a pkg : System.FilePath := do
+target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
     ← ideil_gui_bg_o.fetch]
-  buildStaticLib (pkg.buildDir / "c" / "libideil_gui_r6.a") os
+  buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
 SDK's TAPI stubs name a target Lean 4.35's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
@@ -339,7 +341,7 @@ def macSdkPath : IO String := do
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
-  -- At most 32 entries (see `ideil_gui_r6_a`); the order is the link order.
+  -- At most 32 entries (see `ideil_gui_extra_a`); the order is the link order.
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o,
     ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
     ideil_gui_mbtn_o, ideil_gui_inject_o,
@@ -355,7 +357,7 @@ lean_exe «ideil-gui» where
     ideil_gui_scale_o,
     ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
-    ideil_gui_r6_a]
+    ideil_gui_extra_a]
   -- `-e`: start at the trampoline in `c/ideil_gui_main.c`, which keeps the main thread for Cocoa.
   -- raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
   -- `c/ideil_gui_keys.c` can call GLFW's public API, which Homebrew's dylib does not export.

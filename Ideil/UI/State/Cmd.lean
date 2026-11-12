@@ -137,7 +137,7 @@ inductive AppJob where
   | serveSite (dir : System.FilePath)
   /-- The blueprint node of declaration `name` in the site `dir` (`data-lean-decls`
   anchors, else the manifest; answer: `AppMsg.revealFound`). -/
-  | findNode (root dir : System.FilePath) (name : String)
+  | findNode (dir : System.FilePath) (name : String)
   /-- Terminal front end: show `url` in the standalone viewer (`ideil-gui --viewer`) when a
   window server is there, else answer `webEvent "unsupported"` (the browser), or `"viewerOff"`
   with `IDEIL_VIEWER=off`. Its jump events come back through `viewerNext`. -/

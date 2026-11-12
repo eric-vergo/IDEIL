@@ -102,6 +102,8 @@ tag := "api-Ideil.Project.BlueprintCache-defs"
 
 {apiDecl Ideil.Project.BlueprintCache.verdictText}
 
+{apiDecl Ideil.Project.BlueprintCache.checkWith}
+
 {apiDecl Ideil.Project.BlueprintCache.check}
 
 {apiDecl Ideil.Project.BlueprintCache.commit}

@@ -518,11 +518,10 @@ def verdictText : BlueprintVerdict → String
   | .stale cs all why => s!"stale [{if all then "all" else ", ".intercalate cs.toList}] ({why})"
   | .failed e => s!"failed ({e})"
 
-/-- Check `ws`'s blueprint site against its sources. An adopted site is recorded at once. -/
-def check (ws : Workspace) (info : BlueprintInfo) (flags : Array String := #[]) :
-    IO BlueprintVerdict := do
-  let rec? ← load ws.root
-  let fp ← compute ws info flags ((rec?.map (·.files)).getD #[])
+/-- `check` on a fingerprint already computed from the record `rec?` (`statusReport` prints
+both, and the fingerprint is the expensive part). -/
+def checkWith (ws : Workspace) (info : BlueprintInfo) (flags : Array String)
+    (rec? : Option Record) (fp : Fingerprint) : IO BlueprintVerdict := do
   let stamp? ← siteStamp info.outDir
   let v := verdict fp stamp? rec?
   -- fresh but files were read (touched, same bytes): refresh the record's stat cache
@@ -531,8 +530,15 @@ def check (ws : Workspace) (info : BlueprintInfo) (flags : Array String := #[]) 
   if let (.fresh true, some stamp) := (v, stamp?) then
     save ws.root { total := fp.total, global := fp.global, top := fp.top,
                    chapters := fp.chapters, site := stamp, flags, files := fp.files }
-  trace s!"check {verdictText v} in {fp.ms} ms: {fp.files.size} files, {fp.stats} stat, {fp.reads} read"
+  trace s!"check {verdictText v} in {fp.ms} ms: {fp.files.size} files, {fp.stats} stat, \
+    {fp.reads} read"
   return v
+
+/-- Check `ws`'s blueprint site against its sources. An adopted site is recorded at once. -/
+def check (ws : Workspace) (info : BlueprintInfo) (flags : Array String := #[]) :
+    IO BlueprintVerdict := do
+  let rec? ← load ws.root
+  checkWith ws info flags rec? (← compute ws info flags ((rec?.map (·.files)).getD #[]))
 
 /-- A build from fingerprint `fp` exited 0: record it with the site as it is now. -/
 def commit (ws : Workspace) (info : BlueprintInfo) (fp : Fingerprint) (flags : Array String) :
@@ -611,13 +617,14 @@ def statusReport (folder : System.FilePath) : IO (String × UInt32) := do
   let flags ← generatorFlags ws
   let rec? ← load ws.root
   let fp ← compute ws info flags ((rec?.map (·.files)).getD #[])
-  let v ← check ws info flags
+  let v ← checkWith ws info flags rec? fp
   let d ← dir
   let lines := #[s!"project   {ws.root}", s!"generator {fp.generator}  document {fp.docModule}",
     s!"flags     {" ".intercalate flags.toList}",
     s!"files     {fp.files.size} ({fp.stats} stat, {fp.reads} read) in {fp.ms} ms",
     s!"total     {fp.total}  global {fp.global}",
-    s!"record    {(rec?.map (·.total)).getD "none"}  (cache {(d.map toString).getD "off (memory only)"})"] ++
+    s!"record    {(rec?.map (·.total)).getD "none"}  \
+      (cache {(d.map toString).getD "off (memory only)"})"] ++
     fp.chapters.map (fun (c, h) => s!"chapter   {c} {h}") ++ #[s!"verdict   {verdictText v}"]
   return ("\n".intercalate lines.toList, match v with | .fresh _ => 0 | _ => 1)
 

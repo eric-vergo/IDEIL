@@ -322,6 +322,11 @@ expect_line "features.hovergoal@18:24 n m : Nat is a const defined in Init/Prelu
   '^def \$SYSROOT/src/lean/Init/Prelude\.lean ' "$out/features.hovergoal.18_24_0_h1_0_0.embedded"
 fi  # post
 if lane misc; then  # round 6 X3 lane: audit, comparator, unavailable modes, scenarios, failures
+# the usage text names every mode the module docstring lists (QA9-307: four were missing)
+"$bin" --no-such-flag >"$out/usage.out" 2>&1
+for m in --diags --watch --then --export --serve --header-cycles --kernel-check --hover-goal; do
+  expect_line "usage names $m" "(^|[^-a-z])$m " "$out/usage.out"
+done
 # WP3-E1b begin: Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
 for g in "$fx"/*.audit.expected; do
   [ -e "$g" ] || continue

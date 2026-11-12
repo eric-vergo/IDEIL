@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
+import Lake.Build.Trace
 
 /-!
 # Docstring coverage check
@@ -59,7 +60,12 @@ moves every call site, and the style pass renames only what the review asked for
 ## Implementation notes
 
 The tracked files come from `git ls-files`; a module whose `.olean` is missing is listed as not
-built (the report goes on; `--enforce` fails for it). The modules are imported in groups: every
+built, and one whose `.olean` was built from another text than the file has now is listed as
+stale (the hash Lake recorded for the source in the module's `.trace` differs from the file's):
+the report goes on, every mode names them, and `--enforce` and the report's enforced count fail
+for them. A module outside the default targets (`IdeilGui`, the test modules, the feature dump)
+is only rebuilt by building a target that imports it, so without this check an old `.olean`
+would be read as if it were the source. The modules are imported in groups: every
 module that does not define `main` in one `importModules` call, and each executable root
 (`Main`, `EngineMain`, the test drivers) on its own, because two roots both declare `main`.
 D4's API-coverage gate reads the same entries through `--tsv`.
@@ -228,6 +234,24 @@ def moduleOfFile (f : String) : Name :=
 def oleanOf (f : String) : System.FilePath :=
   ".lake/build/lib/lean" / ((f.dropEnd 5).toString ++ ".olean")
 
+/-- The source hash recorded in a Lake `.trace`'s `inputs`: the pair `[path, hash]` whose path
+ends with `suffix`. -/
+partial def traceSourceHash (j : Lean.Json) (suffix : String) : Option String :=
+  match j with
+  | .arr #[.str p, .str h] => if p.endsWith suffix then some h else none
+  | .arr xs => xs.findSome? (traceSourceHash · suffix)
+  | _ => none
+
+/-- Whether file `f`'s `.olean` was built from another text than the file has now: the source
+hash in the module's `.trace` differs from `Lake.Hash.ofText` of the file (Lake's own hash). A
+trace that is missing, unreadable or without the source counts as fresh. -/
+def staleOlean (f : String) : IO Bool := do
+  let trace := (oleanOf f).withExtension "trace"
+  let some t ← (try some <$> IO.FS.readFile trace catch _ => pure none) | return false
+  let some j := (Lean.Json.parse t).toOption | return false
+  let some h := traceSourceHash (j.getObjValD "inputs") ("/" ++ f) | return false
+  return h != (Lake.Hash.ofText (← IO.FS.readFile f)).hex
+
 /-- Whether the file's text defines `main` at the top level (an executable root). -/
 def definesMain (text : String) : Bool :=
   (text.splitOn "\n").any fun l =>
@@ -269,8 +293,17 @@ def trackedFiles : IO (Array String) := do
 structure Loaded where
   /-- Every checked declaration, by file. -/
   entries : Array (String × Array Entry) := #[]
-  /-- Files whose module has not been built. -/
+  /-- Files whose module has not been built, or whose `.olean` is stale (`stale`). -/
   unbuilt : Array String := #[]
+  /-- The files of `unbuilt` that have an `.olean` built from an older text. -/
+  stale : Array String := #[]
+
+/-- The line naming a file that cannot be checked: stale or not built. -/
+def unbuiltLine (l : Loaded) (f : String) : String :=
+  if l.stale.contains f then
+    s!"{f}: doc: stale .olean (the file changed after its last build; build a target that \
+      imports it: `lake build`, `lake build ideil-gui-test`, …)"
+  else s!"{f}: doc: not built, cannot be checked (lake build)"
 
 /-- `enableInitializersExecution`, which importing with the extensions loaded needs (the
 instance attribute's state is one of them); unsafe because an initializer can run anything. -/
@@ -316,12 +349,18 @@ def loadGroup (files : Array String) : IO (Array (String × Entry) × Option Str
   return ((out.stdout.splitOn "\n").filterMap Entry.parse? |>.toArray, none)
 
 /-- Loads `files`: the modules without `main` in one group, each executable root on its own;
-the files without a `.olean`, or whose group failed to import, are `unbuilt`. -/
+the files without a `.olean`, with a stale one, or whose group failed to import, are
+`unbuilt`. -/
 def load (files : Array String) : IO Loaded := do
   let mut built := #[]
   let mut unbuilt := #[]
+  let mut stale := #[]
   for f in files do
-    if ← (oleanOf f).pathExists then built := built.push f else unbuilt := unbuilt.push f
+    if !(← (oleanOf f).pathExists) then unbuilt := unbuilt.push f
+    else if ← staleOlean f then
+      unbuilt := unbuilt.push f
+      stale := stale.push f
+    else built := built.push f
   let mut groups := #[#[]]
   for f in built do
     if definesMain (← IO.FS.readFile f) then groups := groups.push #[f]
@@ -336,7 +375,7 @@ def load (files : Array String) : IO Loaded := do
   let entries := built.filterMap fun f =>
     if unbuilt.contains f then none
     else some (f, (rows.filter (·.1 == f)).map (·.2))
-  return { entries, unbuilt }
+  return { entries, unbuilt, stale }
 
 /-! ### Self-test -/
 
@@ -426,6 +465,23 @@ def selftest : IO Bool := do
     if underEntry entry file != want then
       IO.println s!"selftest: {entry} vs {file}: expected {want}"
       pass := false
+  -- stale inputs: a trace in Lake's shape, and this tool's own module, which `lake exe` has just
+  -- built (when run from the repository root)
+  let tr := Lean.Json.parse "{\"inputs\": [[\"deps\", [[\"x\", \"00\"]]], \
+    [\"/r/Ideil/A.lean\", \"0123456789abcdef\"], [\"options\", []]]}"
+  let found := tr.toOption.bind fun j => traceSourceHash (j.getObjValD "inputs") "/Ideil/A.lean"
+  if found != some "0123456789abcdef" then
+    IO.println s!"selftest: the trace's source hash: {found}"
+    pass := false
+  let me := "LeanTests/DocCheck.lean"
+  if ← (oleanOf me).pathExists then
+    if ← staleOlean me then
+      IO.println s!"selftest: {me} reads as stale right after its build"
+      pass := false
+    let t ← IO.FS.readFile me
+    if (Lake.Hash.ofText t).hex == (Lake.Hash.ofText (t ++ "\n")).hex then
+      IO.println "selftest: an edit does not change the source hash"
+      pass := false
   IO.println s!"selftest: {es.size} fixture declarations; {if pass then "PASS" else "FAIL"}"
   return pass
 
@@ -463,12 +519,12 @@ def report (l : Loaded) : IO Unit := do
     let t := fs.foldl (fun a (_, es) => a + es.size) 0
     let withAny := (fs.filter fun (_, es) => es.any (!·.documented)).size
     IO.println s!"{g}: {n} / {t}, {withAny} / {fs.size} files"
-  for f in l.unbuilt do IO.println s!"not built (no .olean; run lake build first): {f}"
+  for f in l.unbuilt do IO.println (unbuiltLine l f)
   let all := l.entries.foldl (fun a (_, es) => a ++ es) #[]
   let missing := (all.filter (!·.documented)).size
   let naming := (all.filter (·.naming?.isSome)).size
   IO.println s!"doc-check: {missing} undocumented of {all.size} public declarations in \
-        {l.entries.size} modules; {l.unbuilt.size} not built; {naming} naming reports"
+        {l.entries.size} modules; {l.unbuilt.size} not built or stale; {naming} naming reports"
 
 /-- Prints every undocumented declaration of `l` as `file:line: <kind> <name>`; returns the
 count. -/
@@ -510,8 +566,12 @@ def run (args : List String) : IO UInt32 := do
     return 0
   let l ← load files
   match mode with
-  | "--list" => discard <| listMissing l; return 0
+  | "--list" =>
+    discard <| listMissing l
+    for f in l.unbuilt do IO.println (unbuiltLine l f)
+    return 0
   | "--tsv" =>
+    for f in l.unbuilt do IO.eprintln (unbuiltLine l f)
     IO.println "file\tline\tmodule\tname\tkind\tdocumented\tnaming"
     for (f, es) in l.entries do
       for e in es do IO.println (e.row f)
@@ -524,10 +584,10 @@ def run (args : List String) : IO UInt32 := do
     return 0
   | "--enforce" =>
     let n ← listMissing l
-    for f in l.unbuilt do IO.println s!"{f}: doc: not built, cannot be checked (lake build)"
+    for f in l.unbuilt do IO.println (unbuiltLine l f)
     let bad := n + l.unbuilt.size
     IO.println s!"doc-check --enforce {" ".intercalate entries}: {n} undocumented in \
-          {l.entries.size} modules, {l.unbuilt.size} not built; \
+          {l.entries.size} modules, {l.unbuilt.size} not built or stale; \
           {if bad == 0 then "PASS" else "FAIL"}"
     return if bad == 0 then 0 else 1
   | _ =>
@@ -538,9 +598,10 @@ def run (args : List String) : IO UInt32 := do
     let inEnforced := l.entries.filter fun (f, _) => enforced.any (underEntry · f)
     let unbuiltEnforced := l.unbuilt.filter fun f => enforced.any (underEntry · f)
     let n ← listMissing { entries := inEnforced }
+    for f in unbuiltEnforced do IO.println (unbuiltLine l f)
     let bad := n + unbuiltEnforced.size
     IO.println s!"doc-check: enforced {enforced.size} entries, {n} undocumented there, \
-          {unbuiltEnforced.size} not built; {if bad == 0 then "PASS" else "FAIL"}"
+          {unbuiltEnforced.size} not built or stale; {if bad == 0 then "PASS" else "FAIL"}"
     return if bad == 0 then 0 else 1
 
 end LeanTests.DocCheck
