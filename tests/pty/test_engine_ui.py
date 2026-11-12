@@ -141,8 +141,8 @@ class _EngineUI:
         log("%s: keystroke to cleared diagnostic %.2f s" % (self.ENGINE, time.time() - t0))
         self.idle(a)
         self.assertNotIn("Type mismatch   \"not", a.row(MSG_ROW))
-        # empty apart from the dim "F1 help" hint (QA2-03), shown when the bar has no room
-        self.assertEqual(a.row(MSG_ROW).replace("F1 help", "").strip(), "")
+        # empty apart from the dim "F1 commands" hint (QA2-03), shown when the bar has no room
+        self.assertEqual(a.row(MSG_ROW).replace("F1 commands", "").strip(), "")
         self.assertNotEqual(a.cell(0, TEXT_COL + 16).fg, "red")
         self.assertEqual(self.marker(a, 2), "E")  # the other error stays
 

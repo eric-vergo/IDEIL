@@ -5,7 +5,7 @@ open $TMP/f.lean
 key C-f
 type foo
 expect_row -3 1/5
-expect_row -2 ^(\s*F1 help)?$
+expect_row -2 ^(\s*F1 commands)?$
 key Enter
 expect_row -3 2/5
-expect_row -2 ^(\s*F1 help)?$
+expect_row -2 ^(\s*F1 commands)?$

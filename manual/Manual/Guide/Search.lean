@@ -84,8 +84,14 @@ tag := "regex"
 %%%
 
 With `.*` on, the query is a regular expression in the syntax of JavaScript (the one VS Code uses),
-matched against each line. IDEiL's engine never backtracks, so no pattern can make it slow: the
-time grows with the length of the line times the size of the pattern. Matches agree with VS
+matched against each line. IDEiL's engine never backtracks, so a pattern such as `(a+)+b` cannot
+blow up the way it does in a backtracking engine: one attempt at a match takes time in proportion
+to the length of the line times the size of the pattern. A line with very many short matches can
+still cost one such attempt per match (for example `a*x|a` on a line of twenty thousand `a`), so
+each line's search has a budget of two million steps. When the budget runs out the search of that
+line stops: the find bar's count then ends in `+` and says *(stopped early)*, and Find in Files
+marks its result as truncated, because matches later in the line may be missing. Matches agree
+with VS
 Code's: leftmost, and among those the one JavaScript would pick (greedy or lazy quantifiers, the
 first alternative first).
 
@@ -130,7 +136,8 @@ and the reason in place of the count, and matches nothing.
 Ignoring case folds ASCII, Latin-1 and Greek letters (`α` matches `Α`). Whole Word with a regular
 expression applies the identifier rule to both ends of the match.
 
-In the replacement, `$1` to `$9` insert what the groups captured, `$&` (or `$0`) the whole match,
+In the replacement, `$1` to `$99` insert what the groups captured (two digits when the pattern
+has that many groups, else one digit and the second is text), `$&` (or `$0`) the whole match,
 and `$$` a dollar sign. For example, with `theorem (\w+)_aux` and the replacement `lemma $1`,
 `theorem foo_aux` becomes `lemma foo`.
 

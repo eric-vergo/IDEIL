@@ -125,7 +125,7 @@ inductive StatusHit
   | check
   /-- `N fixes`: Quick Fix…. -/
   | fixes
-  /-- `F1 help`: the key reference. -/
+  /-- `F1 commands` (`f1Hint`): the command palette, as F1. -/
   | help
   /-- The file name: its menu. -/
   | file
@@ -175,7 +175,7 @@ def sorryItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat)
 
 /-- The status items' ranges in the status text `t` (codepoint indices `[from, to)`), in the order a
 column is tried against them: the language, blueprint and sorry items, the labels both bars carry
-(`| engine ✓ |`, the kernel and check labels, `N fixes`, `F1 help`, the file name), then
+(`| engine ✓ |`, the kernel and check labels, `N fixes`, `F1 commands`, the file name), then
 with `prefs.chrome.statusItems` the position, the problem counts and the branch. Independent of the
 column, so a caller asking many columns computes them once (`PxTargets.statusHits`). -/
 def statusRanges (s : State) (t : String) : Array (StatusHit × Nat × Nat) := Id.run do
@@ -194,7 +194,7 @@ def statusRanges (s : State) (t : String) : Array (StatusHit × Nat × Nat) := I
     found .engine ("| " ++ engShort ++ " |") ++
     found .kernel s.kernelLabel ++ found .check (checkShown s) ++
       found .check (compactCheck (checkShown s)) ++
-    found .fixes s.fixesStatus ++ found .help "F1 help"
+    found .fixes s.fixesStatus ++ found .help f1Hint
   -- the file name: the whole shown path (it may be shortened to `…/dir/File.lean`), from the
   -- double-space boundary before its last component to that component's end, before the `Ln` item
   if s.cur.kind == .text && !s.cur.untitled then
@@ -305,7 +305,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
         (s.showMenu (ContextMenu.forStatusKernel s.kernelLabel s.checkLabel s.isGui) m.col m.row
           .status, #[])
     | some .fixes => some (run .quickFix s)
-    | some .help => some (run .help s)
+    | some .help => some (run .palette s)
     | some .file =>
       some
         (s.showMenu

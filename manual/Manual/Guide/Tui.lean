@@ -75,9 +75,11 @@ tag := "tui-differences"
 
   The {kbd}[≡] at the top left opens the menus; the terminal's menus add {menu}[File ▸ Quit]
   ({kbd}[Ctrl-Q]) and {menu}[View ▸ Redraw Screen] ({kbd}[Ctrl-L]) and leave out what needs a
-  window (zoom, web tabs, scrollbars). The title row is shown when the terminal is at least 100
-  columns wide (`IDEIL_COMMAND_BAR=on` shows it always); without it, a right click on the status
-  bar opens a menu whose first row leads to the menus.
+  window (zoom, web tabs, scrollbars). The terminal's own title (where the terminal application
+  shows one) is `IDEiL - Basic.lean`, with a `*` while the file has unsaved changes. The title
+  row is shown when the terminal is at least 100 columns wide (`IDEIL_COMMAND_BAR=on` shows it
+  always); without it, a right click on the status bar opens a menu whose first row leads to the
+  menus.
 
 : Layout
 

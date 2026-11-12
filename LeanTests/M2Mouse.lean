@@ -343,12 +343,12 @@ private def part3 (check : Check) : IO Unit := do
   let idx (pat : String) : Nat := (RunChrome.findSub t pat).getD 999
   check "M2 status (chrome, 140 cols): the text carries every item"
       (t.contains "| engine" && t.contains "kernel: -" && t.contains "check: -" &&
-        t.contains "F1 help" && t.contains "Main.lean") t
+        t.contains "F1 commands" && t.contains "Main.lean") t
   check "M2 status hits: engine / kernel / check / help / file / branch / Ln / problems"
       (RunChrome.statusHit st (idx "engine" + 1) == some .engine &&
     RunChrome.statusHit st (idx "kernel: -" + 2) == some .kernel &&
     RunChrome.statusHit st (idx "check: -") == some .check &&
-    RunChrome.statusHit st (idx "F1 help" + 3) == some .help &&
+    RunChrome.statusHit st (idx "F1 commands" + 3) == some .help &&
     RunChrome.statusHit st (idx "Main.lean" + 2) == some .file &&
     RunChrome.statusHit st (idx "/p/Main.lean") == some .file &&
     RunChrome.statusHit st (idx "⑂ main" + 2) == some .gitRefresh &&
@@ -366,14 +366,15 @@ private def part3 (check : Check) : IO Unit := do
   check "M2 status hits (plain bar): engine / kernel / check / help / file; no Ln / problems"
       (RunChrome.statusHit plain (pidx "engine" + 1) == some .engine &&
     RunChrome.statusHit plain (pidx "kernel: -") == some .kernel &&
-    RunChrome.statusHit plain (pidx "F1 help") == some .help &&
+    RunChrome.statusHit plain (pidx "F1 commands") == some .help &&
     RunChrome.statusHit plain (pidx "Main.lean") == some .file &&
     RunChrome.statusHit plain (pidx "Ln 1") == none) tp
   let row := (layout st).status.y
   let (_s1, c1) := evs st (click (idx "engine" + 1) row)
   check "M2 status: the engine item restarts the engine" (c1.contains .restartEngine) s!"{repr c1}"
-  let (s2, _) := evs st (click (idx "F1 help") row)
-  check "M2 status: F1 help opens the key reference" (s2.mode == .help) ""
+  let (s2, _) := evs st (click (idx "F1 commands") row)
+  check "M2 status: F1 commands opens the command palette, as F1 does"
+    ((pickQ s2).isSome && s2.mode != .help) ""
   let (s3, _) := evs st (click (idx "Main.lean" + 1) row)
   check "M2 status: the file name opens its menu"
       (menuTitles s3 == some ["Reveal in Sidebar", "Copy Path", "Revert"]) s!"{menuTitles s3}"
@@ -398,7 +399,7 @@ private def part3 (check : Check) : IO Unit := do
   let stG : State := { st with isGui := true }
   let tG := statusText stG
   check "M2 pointer: a hand over the status items (GUI bar)"
-      (shapeAt stG ((RunChrome.findSub tG "F1 help").getD 999 + 1) row == .pointingHand &&
+      (shapeAt stG ((RunChrome.findSub tG "F1 commands").getD 999 + 1) row == .pointingHand &&
     shapeAt stG ((RunChrome.findSub tG "engine").getD 999 + 1) row == .pointingHand) tG
   -- 7. the tab strip: six long tabs overflow at 140 columns
   let tabsDocs :=

@@ -94,13 +94,23 @@ def mentionsWord (line name : String) : Bool := Id.run do
     if !(before.any Ideil.Core.isIdentChar) && !(after.any Ideil.Core.isIdentChar) then return true
   return false
 
-/-- The matches of `q` in `lines` (the find bar's search, `Find.search`), at most `cap`; the flag
-says the cap cut them. `compiled`: `q.compiled?`, passed when one query searches many files. -/
+/-- The matches of `q` in `lines` (the find bar's search, `Find.searchCut`), at most `cap`, with
+whether the cap cut them and whether a regular expression's step budget stopped a line early
+(matches there may be missing). `compiled`: `q.compiled?`, passed when one query searches many
+files. -/
+def inLinesCut (path : System.FilePath) (lines : Array String) (q : SearchQuery)
+    (cap : Nat := cap) (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) :
+    Array SearchHit × Bool × Bool :=
+  let f := Find.searchCut lines q cap compiled
+  (f.hits.map fun (a, b) =>
+    { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, f.capped,
+    f.cutLines > 0)
+
+/-- `inLinesCut` without the step budget's flag: the hits and whether the cap cut them. -/
 def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (cap : Nat := cap)
     (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Array SearchHit × Bool :=
-  let (ms, cut) := Find.search lines q cap compiled
-  (ms.map fun (a, b) =>
-    { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, cut)
+  let (hs, capped, _) := inLinesCut path lines q cap compiled
+  (hs, capped)
 
 /-- Hits ordered by path, then position. -/
 def sortHits (hs : Array SearchHit) : Array SearchHit :=
@@ -116,9 +126,9 @@ def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array S
   let mut out := disk.filter (!isOpen ·.path)
   let mut cut := false
   for (p, lines) in openDocs do
-    let (hs, c) := inLines p lines q cap
+    let (hs, c, short) := inLinesCut p lines q cap
     out := out ++ hs
-    cut := cut || c
+    cut := cut || c || short
   let sorted := sortHits out
   if sorted.size > cap then return (sorted.extract 0 cap, true)
   return (sorted, cut)

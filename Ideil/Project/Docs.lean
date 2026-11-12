@@ -44,8 +44,9 @@ def Missing.message : Missing → String
   | .off => "The documentation is turned off (IDEIL_DOCS=off)"
   | .badEnv d => s!"No documentation at IDEIL_DOCS={d} (no index.html there)"
   | .notBuilt =>
-    "No IDEiL manual found: it comes with IDEiL.app; install the app in /Applications (or next to " ++
-      "this program), or set IDEIL_DOCS to its Contents/Resources/docs/html-multi folder"
+    "No IDEiL manual found: it comes with IDEiL.app; install the app in /Applications " ++
+      "(or next to this program), or set IDEIL_DOCS to its Contents/Resources/docs/html-multi " ++
+      "folder"
 
 /-- The manual inside an app bundle at `app`. -/
 def inApp (app : System.FilePath) : System.FilePath :=

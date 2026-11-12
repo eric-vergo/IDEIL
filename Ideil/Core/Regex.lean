@@ -40,7 +40,8 @@ side, unless the match itself begins (ends) with a non-identifier character, as 
 
 Each line's search is time-boxed (`stepBudget` VM steps): a pattern such as `a*x|a` on a very long
 line of `a`s would otherwise rescan quadratically between its many short matches; past the budget
-the search stops with the matches found so far.
+the search stops with the matches found so far and says so (`scan`'s and `findAll`'s flag), so a
+caller can tell the user that matches may be missing.
 -/
 
 namespace Ideil.Core
@@ -622,9 +623,11 @@ def scan (r : Regex) (cs : Array Char) (limit : Nat := 100000) (budget : Nat := 
     pos := if e == s then e + 1 else e
   return (out, false)
 
-/-- The `(start, stop)` columns of every match in `line`. -/
-def findAll (r : Regex) (line : String) : Array (Nat × Nat) :=
-  (r.scan line.toList.toArray).1.map fun caps => (caps[0]! - 1, caps[1]! - 1)
+/-- The `(start, stop)` columns of every match in `line`, and whether the step budget stopped the
+search before the end of the line (later matches may be missing). -/
+def findAll (r : Regex) (line : String) : Array (Nat × Nat) × Bool :=
+  let (ms, cut) := r.scan line.toList.toArray
+  (ms.map fun caps => (caps[0]! - 1, caps[1]! - 1), cut)
 
 /-- Every match in `line` with its groups' text. -/
 def allMatches (r : Regex) (line : String) : Array Match :=

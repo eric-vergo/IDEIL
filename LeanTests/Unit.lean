@@ -3868,7 +3868,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let stAt (n : Nat) := statusText { sS with cols := n }
   check r "U8 status: left items"
     ((stAt 160).startsWith "IDEiL  ⑂ main  ⊗ 1 ⚠ 0  /w/Ideil/UI/Ex.lean")
-  check r "U8 status: right items" ((stAt 160).endsWith "Spaces: 2  UTF-8  LF  {} Lean 4 | F1 help")
+  check r "U8 status: right items"
+    ((stAt 160).endsWith "Spaces: 2  UTF-8  LF  {} Lean 4 | F1 commands")
   let lens := (List.range 60).map fun k => stAt (150 - k)
   let has (t p : String) : Nat := if (t.splitOn p).length > 1 then 1 else 0
   let order := lens.map fun t => (has t "Spaces", has t "UTF-8", has t "  LF", has t "{} Lean 4")
