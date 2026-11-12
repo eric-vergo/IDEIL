@@ -52,6 +52,7 @@
 # Shell, not Lean: it orchestrates osascript, screencapture and ps to observe and drive the app from
 # outside, and must work with any build of it, installed or not.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 here="$(cd "$(dirname "$0")" && pwd)"
 bundle_id="io.github.eric-vergo.ideil"
 

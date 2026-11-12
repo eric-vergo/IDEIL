@@ -26,13 +26,14 @@
 # driving it from outside as a black box.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -ge 1 ] || { echo "usage: gui-drive.sh <script> [file.lean ...]" >&2; exit 2; }
 script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [ -f "$script" ] || { echo "gui-drive: no script $1" >&2; exit 2; }
 shift
 cd "$root" || exit 2
-export PATH="$HOME/.elan/bin:$PATH"
+export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 prefix="$(lean --print-prefix 2>/dev/null)"; [ -n "$prefix" ] && export PATH="$prefix/bin:$PATH"
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
 bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/ideil-gui}"

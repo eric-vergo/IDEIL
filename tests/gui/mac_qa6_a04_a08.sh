@@ -8,6 +8,7 @@
 # Exit status: 0 on PASS or SKIP (not macOS), 1 on a failure.
 # Shell, not Lean: it types into the built app from outside with real key events (mac-drive.sh).
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = Darwin ] || { echo "mac_qa6_a04_a08: SKIP (not macOS)"; exit 0; }

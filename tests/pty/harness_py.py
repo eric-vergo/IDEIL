@@ -31,8 +31,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 # directly with `python3 -m unittest` rather than through scripts/qa.sh.
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import crashpad_off  # noqa: E402
+import home_isolate  # noqa: E402
 sys.path.pop(0)
 crashpad_off.detach()
+# Round 6 F-6: HOME (and CFFIXED_USER_HOME) is a per-run scratch directory for every app this suite
+# starts, so not even a product bug can write the real ~/.config/ideil (scripts/home_isolate.py).
+home_isolate.isolate()
 # macOS puts tempfile under /var/folders/<two long segments>/T. At 80 columns that path
 # overflows the status bar (QA1-08) and hides the "Ln, Col" and dirty markers the tests
 # wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.

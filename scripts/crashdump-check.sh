@@ -25,10 +25,11 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 settle="${IDEIL_CRASHDUMP_SETTLE:-5}"   # seconds for a handler still writing to create its file
 
 # dirs: print the Crashpad folders to watch, one per line: IDEIL_CRASHPAD_DIRS split on ':', else
-# every ~/Library/Application Support/*/Crashpad that exists.
+# every ~/Library/Application Support/*/Crashpad that exists (the real home: IDEIL_REAL_HOME under
+# scripts/home-isolate.sh's scratch HOME).
 dirs() {
   if [ -n "${IDEIL_CRASHPAD_DIRS:-}" ]; then tr ':' '\n' <<<"$IDEIL_CRASHPAD_DIRS"
-  else for d in "$HOME/Library/Application Support"/*/Crashpad; do [ -d "$d" ] && echo "$d"; done; fi
+  else for d in "${IDEIL_REAL_HOME:-$HOME}/Library/Application Support"/*/Crashpad; do [ -d "$d" ] && echo "$d"; done; fi
 }
 
 # One line per dump: <path>\t<bytes>

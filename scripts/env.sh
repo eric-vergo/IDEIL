@@ -11,7 +11,7 @@
 # Shell, not Lean: it sets the environment variables of the calling shell, which only sourcing can
 # do, before any Lean program can be located.
 if [ "$(uname -s)" = "Darwin" ]; then
-  export PATH="$HOME/.elan/bin:$PATH"
+  export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
   # elan proxies lean/lake but not the bundled checkers (con-leche, leanchecker, leanexport, ...),
   # and its `lean` proxy fails outside a project unless a default toolchain is set. Put the
   # real toolchain bin first so tests that spawn `lean --server` in /tmp and tests that call

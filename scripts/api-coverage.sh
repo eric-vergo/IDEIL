@@ -36,7 +36,7 @@
 # scripts/style-enforced.txt fails the gate (enforced means documented: the entry must go). Every
 # other module (the enforced directories) must be fully documented: this gate fails on an
 # undocumented declaration there too.
-# Environment: LAKE (default ~/.elan/bin/lake). Writes only its scratch directory (mktemp) unless
+# Environment: LAKE (default "${ELAN_HOME:-$HOME/.elan}/bin/lake"). Writes only its scratch directory (mktemp) unless
 # --update, so several worktrees may run it at once.
 # Exit status: 0 when the pages are current (and, with --strict, the allow-list is empty), 1 on a
 # difference or a failure, 2 on a bad option.
@@ -46,7 +46,7 @@ set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
-lake="${LAKE:-$HOME/.elan/bin/lake}"
+lake="${LAKE:-${ELAN_HOME:-$HOME/.elan}/bin/lake}"
 update=0; strict=0
 for a in "$@"; do
   case "$a" in

@@ -17,6 +17,7 @@
 # Shell, not Lean: it launches the built app and observes it from outside with screencapture and a
 # probe.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 n=${1:-20}; live=${2:-on}
 tmp="$(mktemp -d /tmp/ideil-a4-live.XXXXXX)"; inj="$tmp/inject"; : >"$inj"

@@ -32,6 +32,7 @@
 # Shell, not Lean: it orchestrates lake, shasum and grep over the generated site, and must run
 # without a built IDEiL.
 set -eu
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
@@ -68,7 +69,7 @@ else
   echo "== lake build (manual/)"
   t0=$(date +%s)
   log="$(mktemp /tmp/ideil-docs-build.XXXXXX)"
-  if ! (cd manual && ~/.elan/bin/lake build) >"$log" 2>&1; then
+  if ! (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" build) >"$log" 2>&1; then
     grep -v '^✔' "$log" | tail -40; rm -f "$log"; echo "docs-build: FAIL (lake build in manual/)"; exit 1
   fi
   if grep -qE '^(⚠|warning:)' "$log"; then
@@ -77,7 +78,7 @@ else
   rm -f "$log"
   echo "== ideil-manual --output _out"
   rm -rf manual/_out
-  (cd manual && ~/.elan/bin/lake exe ideil-manual --output _out) | tail -3
+  (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" exe ideil-manual --output _out) | tail -3
   echo "$fp" >"$stamp"
   echo "   built in $(( $(date +%s) - t0 )) s"
 fi

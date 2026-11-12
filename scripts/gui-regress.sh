@@ -32,6 +32,7 @@
 # pixel probes, as a black-box regression run.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-regress: SKIP (not macOS)"; exit 0; }
@@ -149,7 +150,7 @@ exit $fail
 }
 
 if [ -n "$one" ]; then flow "$one"; fi
-export PATH="$HOME/.elan/bin:$PATH"
+export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 lake build ideil-gui >/dev/null || { echo "gui-regress: FAIL (build)"; exit 1; }
 export GUI_DRIVE_NOBUILD=1
 all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click"; [ "$idle" = 1 ] && all="$all idle_cpu"

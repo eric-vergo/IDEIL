@@ -21,7 +21,7 @@ OS="$(uname -s)"
 if [ "$OS" = "Darwin" ]; then
   if ! command -v elan >/dev/null 2>&1; then
     curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
-    export PATH="$HOME/.elan/bin:$PATH"
+    export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
   fi
   elan toolchain install "leanprover/lean4:v$VER" || true
   # The external engine spawns `lean --server` in the edited file's directory; outside a Lake

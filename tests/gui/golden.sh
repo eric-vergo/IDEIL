@@ -21,6 +21,7 @@
 # a failed run or a shot of the wrong size.
 # Shell, not Lean: it runs the built app from outside and compares pictures with the Python probes.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "golden: SKIP (not macOS)"; exit 0; }
@@ -29,7 +30,7 @@ for a in "$@"; do [ "$a" = --update-goldens ] && update=1; done
 [ "$out" = --update-goldens ] && out="/tmp/ideil-golden-out.$(basename "$root")"
 mkdir -p "$out"; rm -f "$out"/*.png
 gold="$root/tests/gui/golden"
-export PATH="$HOME/.elan/bin:$PATH"
+export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 [ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
 # base <n>: a fresh, empty `<checkout>.<n>/ideil-golden` directory for run n (printed)

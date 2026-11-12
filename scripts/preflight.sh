@@ -12,6 +12,7 @@
 # and must run before anything of IDEiL is built.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE"
 PASS=0; WARN=0; FAIL=0

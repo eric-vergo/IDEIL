@@ -19,6 +19,7 @@
 # (System Events through mac-drive.sh).
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 allow=0
@@ -44,7 +45,7 @@ cp "$root/tests/fixtures/ok.lean" "$work/ok.lean"
 # launchd: the app may start further processes of the same executable), sorted.
 app_pids() { ps -axo pid=,ppid=,command= | awk -v a="$app/Contents/MacOS/IDEiL" '$2 == 1 && index($0, " " a) { print $1 }' | sort; }
 before="$(app_pids)"
-open -n --env IDEIL_RECOVERY=off --env IDEIL_RECENT=off --env IDEIL_CONFIG=off --env IDEIL_SESSION=off --env IDEIL_GUI_QUIT_MS=40000 -a "$app" "$work/ok.lean"
+open -n ${IDEIL_OPEN_ISOLATE[@]+"${IDEIL_OPEN_ISOLATE[@]}"} --env IDEIL_RECOVERY=off --env IDEIL_RECENT=off --env IDEIL_CONFIG=off --env IDEIL_SESSION=off --env IDEIL_GUI_QUIT_MS=40000 -a "$app" "$work/ok.lean"
 pid=""; t=0
 while [ -z "$pid" ] && [ $t -lt 40 ]; do sleep 0.25; t=$((t + 1)); pid="$(comm -13 <(echo "$before") <(app_pids) | tail -1)"; done
 sleep 4

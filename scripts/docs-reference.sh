@@ -16,7 +16,7 @@
 # The keys are shown as the app shows them (`KeyMap.guiKeysFor`: the app's own bindings first, then
 # the shared ones, with the dump's macOS label, `KeyMap.appLabel`; `Alt` written `Option`) and as the
 # terminal shows them (`KeyMap.tuiKeysFor`).
-# Environment: LAKE (default ~/.elan/bin/lake).
+# Environment: LAKE (default "${ELAN_HOME:-$HOME/.elan}/bin/lake").
 # Exit status: 0 when written (or current under --check), 1 on a failed build or dump or a stale
 # file.
 # Shell, not Lean: it builds the dump with lake and feeds it to an embedded python3 that writes the
@@ -24,7 +24,7 @@
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
-lake="${LAKE:-$HOME/.elan/bin/lake}"
+lake="${LAKE:-${ELAN_HOME:-$HOME/.elan}/bin/lake}"
 "$lake" build --wfail ideil-features >/dev/null 2>&1 \
   || { "$lake" build --wfail ideil-features 2>&1 | tail -20; echo "docs-reference: FAIL (build)"; exit 1; }
 dump="$(mktemp /tmp/ideil-docs-ref.XXXXXX)"

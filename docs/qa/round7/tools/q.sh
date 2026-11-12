@@ -17,6 +17,7 @@
 # Shell, not Lean: it launches and signals processes (open, kill) and calls mac-drive.sh, from
 # outside the app and without anything of IDEiL running.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 Q=${Q:-/tmp/qa1}
 root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 md="$root/scripts/mac-drive.sh"
@@ -37,7 +38,7 @@ case "$cmd" in
     if [ -d "$app" ]; then
       oe=(); for e in "${base[@]}" ${envs[@]+"${envs[@]}"}; do oe+=(--env "$e"); done
       before="$(ps -axo pid=,comm= | awk 'tolower($2) ~ /ideil\.app\/contents\/macos\/ideil$/ {print $1}' | sort -n | tr '\n' ' ')"
-      open -n --stderr "$log" "${oe[@]}" -a "$app" "$@"
+      open -n --stderr "$log" ${IDEIL_OPEN_ISOLATE[@]+"${IDEIL_OPEN_ISOLATE[@]}"} "${oe[@]}" -a "$app" "$@"
       for _ in $(seq 1 40); do
         p="$(ps -axo pid=,comm= | awk -v b=" $before" 'tolower($2) ~ /ideil\.app\/contents\/macos\/ideil$/ && index(b, " " $1 " ") == 0 {print $1}' | tail -1)"
         [ -n "$p" ] && break; sleep 0.25

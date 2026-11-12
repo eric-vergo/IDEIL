@@ -10,6 +10,7 @@
 # Output: /tmp/qa2/ab/<case>/{base,new}/… and one `golden <name>: …` line per shot.
 # Shell, not Lean: it runs two builds of the app from outside and compares their PNGs.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../../../.." && pwd)"
 base="$1"; new="$2"; shift 2
 cases="${*:-doc bad md welcome rok noper}"

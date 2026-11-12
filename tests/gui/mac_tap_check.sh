@@ -11,6 +11,7 @@
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Prints the rates; exit 0 iff 100 %.
 # Shell, not Lean: it launches the built app and drives it from outside as a black-box test.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 proj=$1 dir=$2 fa=$3 fb=$4 n=${5:-20}
 child="$(ls -A "$proj/$dir" | sort -f | head -1)"

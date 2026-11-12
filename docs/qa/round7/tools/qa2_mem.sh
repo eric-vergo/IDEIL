@@ -7,6 +7,7 @@
 #   qa2_mem.sh <name> <script> [app args…]      (BIN, ENV, TIMEOUT as for qa2_run.sh)
 # Shell, not Lean: it samples other processes from outside with ps.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 here="$(cd "$(dirname "$0")" && pwd)"
 name="$1"; script="$2"; shift 2
 d="${QA2:-/tmp/qa2}/runs/$name"

@@ -9,14 +9,15 @@
 #   scripts/feature-coverage.sh            check (exit 1 on any error), print the counts
 #   scripts/feature-coverage.sh --missing  skeleton rows for unregistered features
 #   scripts/feature-coverage.sh --suggest  heuristic rows for every feature (bootstrap; review)
-# Environment: LAKE (default ~/.elan/bin/lake, else `lake` from PATH).
+# Environment: LAKE (default "${ELAN_HOME:-$HOME/.elan}/bin/lake", else `lake` from PATH).
 # Exit status: 0 when the matrix agrees, 1 on a failed build or dump or any error found.
 # Shell, not Lean: it builds the dump with lake and hands it to scripts/feature-coverage.py, which
 # does the text processing of the Markdown matrix.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
-lake="${LAKE:-$HOME/.elan/bin/lake}"
+lake="${LAKE:-${ELAN_HOME:-$HOME/.elan}/bin/lake}"
 command -v "$lake" >/dev/null 2>&1 || lake=lake
 "$lake" build --wfail ideil-features >/dev/null 2>&1 || { "$lake" build --wfail ideil-features 2>&1 | tail -20; echo "feature-coverage: FAIL (build)"; exit 1; }
 dump="$(mktemp /tmp/ideil-features.XXXXXX)"

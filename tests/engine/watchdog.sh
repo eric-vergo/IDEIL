@@ -14,6 +14,7 @@
 set -u
 if [ -z "${bin:-}" ]; then
   source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"  # round 6 X1
+  source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
   cd "$root" || exit 1
   # shellcheck source=/dev/null

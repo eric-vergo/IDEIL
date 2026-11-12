@@ -11,6 +11,7 @@
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
 # from outside through gui-drive.sh.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }

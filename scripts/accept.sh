@@ -11,7 +11,9 @@
 #   3. the short locked tail under the GUI lock /tmp/ideil-gui.lock (scripts/gui-lock.sh): bundle-app's
 #      two launches, mac-menu-check, mac-smoke's locked part (lights-check; gui-smoke and the bundle test
 #      are reused from 2), idle-cpu: the checks that activate an app or need its visible window;
-#   4. the crash-dump check of the whole run.
+#   4. the crash-dump check of the whole run, and the home guard (scripts/home_guard.py): the real
+#      ~/.config/ideil and ~/Library/*/*ideil* must be exactly as before the run (names, sizes, mtimes,
+#      hashes; round 6 F-6). Every check runs with HOME a scratch directory (scripts/home-isolate.sh).
 # Then one table: check, result, seconds, crash dumps that appeared while it ran, its summary line and log.
 # A check that passed on exactly this tree state (scripts/tree-stamp.sh: tree, diff, untracked files,
 # binaries) is not run again: its row says `PASS (reused <time>)`; --force runs everything.
@@ -28,6 +30,7 @@
 # Shell, not Lean: it is the suite runner around lake and the other test runners.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 # shellcheck source=env.sh
@@ -50,6 +53,7 @@ stamp="$(date +%Y%m%d-%H%M%S)"; L="$root/.lake/accept/$stamp"; mkdir -p "$L"; ln
 now() { python3 -c 'import time; print("%.1f" % time.time())'; }  # now: seconds since the epoch, one decimal
 T0=$(now)
 bash scripts/crashdump-check.sh snapshot "$L/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$root"
+python3 -I scripts/home_guard.py snapshot "$L/home.before" >"$L/home-guard.log" 2>&1  # round 6 F-6
 dirty=""; git diff --quiet HEAD 2>/dev/null || dirty=" + uncommitted changes"
 echo "accept: $root at $(git rev-parse --short HEAD)$dirty; IDEIL_TEST_JOBS=$jobs; logs $L"
 
@@ -182,6 +186,9 @@ fi
 bash scripts/crashdump-check.sh compare "$L/crashdump.before" >"$L/crashdump.log" 2>&1; cr=$?
 dumps=(); while IFS= read -r p; do dumps+=("$(stat -f %m "$p" 2>/dev/null || echo 0)"); done < <(grep -oE '/[^ ]+\.dmp[^ ]*' "$L/crashdump.log")
 row crashdump "$([ $cr = 0 ] && echo PASS || echo FAIL)" 5 "$(tail -1 "$L/crashdump.log" | cut -c1-150)" "$L/crashdump.log" 0 0
+# the real home's IDEiL files, unchanged by the whole run (never reused: it is about this run)
+python3 -I scripts/home_guard.py compare "$L/home.before" >>"$L/home-guard.log" 2>&1; hg=$?
+row home-guard "$([ $hg = 0 ] && echo PASS || echo FAIL)" 1 "$(tail -1 "$L/home-guard.log" | cut -c1-150)" "$L/home-guard.log" 0 0
 
 # ------------------------------------------------------------------ the table
 fails=0
@@ -192,6 +199,7 @@ for i in "${!NAMES[@]}"; do
     python3 -c "import sys; a, b, d = map(float, sys.argv[1:]); sys.exit(0 if a <= d <= b + 10 else 1)" "${T_A[$i]}" "${T_B[$i]}" "$d" && n=$((n + 1))
   done
   [ "${NAMES[$i]}" = crashdump ] && n="${#dumps[@]}"
+  [ "${NAMES[$i]}" = home-guard ] && n=0
   printf '| %-12s | %-6s | %7s | %5s | %s\n' "${NAMES[$i]}" "${RES[$i]}" "${SECS[$i]}" "$n" "${NOTE[$i]}"
   printf '| %-12s | %-6s | %7s | %5s |   %s\n' "" "" "" "" "${LOGS[$i]}"
   [ "${RES[$i]}" = FAIL ] && fails=$((fails + 1))

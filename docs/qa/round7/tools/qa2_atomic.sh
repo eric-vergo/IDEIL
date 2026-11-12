@@ -12,6 +12,7 @@
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../../../.." && pwd)"
 source "$root/scripts/crashpad-off.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 n="${1:-40}"; bin="${BIN:-$root/dist/IDEiL.app/Contents/MacOS/IDEiL}"
 w=/tmp/qa2/atomic; mkdir -p "$w/cfg" "$w/sessions" "$w/files"
 cp "$root/tests/fixtures/ok.lean" "$w/files/ok.lean"

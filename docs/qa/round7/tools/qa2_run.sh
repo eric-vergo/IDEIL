@@ -13,13 +13,14 @@
 # Shell, not Lean: it starts the built app from outside and stamps its output (perl).
 set -u
 source "$(cd "$(dirname "$0")/../../../.." && pwd)/scripts/crashpad-off.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 name="$1"; script="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2
 QA2="${QA2:-/tmp/qa2}"; d="$QA2/runs/$name"
 bin="${BIN:-$root/dist/IDEiL.app/Contents/MacOS/IDEiL}"
 [ "${KEEPCFG:-0}" = 1 ] || rm -rf "$d"
 mkdir -p "$d/shots" "$d/cfg" "$d/bpcache" "$d/trash"
-export PATH="$HOME/.elan/bin:$PATH"
+export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 # start(): the app in the background with the isolation settings; its stderr stamped into gui.log,
 # its pid in $d/pid, its exit status in $d/exit
 start() {

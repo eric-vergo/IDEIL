@@ -629,6 +629,30 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   to run another program under a different HOME from outside and look at the files it left behind
   (mktemp, find). Licence: Apache-2.0.
 
+: `scripts/home-isolate.sh` (code)
+
+  Sourced by every script that launches IDEiL or a test executable: HOME and `CFFIXED_USER_HOME`
+  become a per-run scratch directory, with `ELAN_HOME`, the Python user base and the Playwright
+  browsers still naming the real ones, so no test or QA run can write the real home. Why not Lean:
+  Shell, not Lean: it sets the calling shell's environment before any program is started, which
+  only sourcing can do. Licence: Apache-2.0.
+
+: `scripts/home_guard.py` (code)
+
+  Home guard: snapshots the real \~`/.config/ideil` and \~`/Library/*/*ideil*` (names, sizes,
+  mtimes, hashes) before an acceptance run and fails, naming the path, on any change after it; a
+  self-test plants a write in a fake home. Why not Lean: Python, not Lean: it runs around the test
+  suites before anything is built and must work when the Lean build is broken. Licence: Apache-2.0.
+  Defines `guard_home`, `roots`, `digest`, `entry`, `scan`, `diff`, `snapshot`, `compare`,
+  `selftest`, `main`.
+
+: `scripts/home_isolate.py` (code)
+
+  The Python side of home-isolate.sh: the pty and QA suites point HOME at a per-run scratch
+  directory before they start anything. Why not Lean: Python, not Lean: the pty and QA suites are
+  Python and must set their own process environment before they spawn anything. Licence:
+  Apache-2.0. Defines `isolate`.
+
 : `scripts/identity.sh` (code)
 
   The build identity of a bundle (commit, source hash, toolchain, date): the shipped source with
@@ -1129,6 +1153,14 @@ tag := "non-lean-test-suites-and-harness"
   Why not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal
   from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `QA2Test`.
+
+: `tests/pty/test_f6.py` (code)
+
+  Terminal tests that every per-user file follows the settings directory (`IDEIL_CONFIG`'s folder,
+  `IDEIL_HOME`) and that the theme editor's Save writes nothing with `IDEIL_THEME`=off. Why not
+  Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
+  equivalent in this repository. Licence: Apache-2.0. Defines `files_under`, `SettingsDirTest`.
 
 : `tests/pty/test_s5.py` (code)
 

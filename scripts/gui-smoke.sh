@@ -28,6 +28,7 @@
 # gui-drive.sh, and also calls the other scripted GUI checks.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-smoke: SKIP (not macOS)"; exit 0; }
@@ -367,7 +368,7 @@ if [ "$list" = 1 ]; then echo "$all" | tr ' ' '\n'; exit 0; fi
 if [ "$fg" = 1 ] && [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
   exec bash scripts/gui-lock.sh run --why "gui-smoke --foreground ($root)" bash "$0" "$out" --foreground
 fi
-export PATH="$HOME/.elan/bin:$PATH"
+export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 lake build ideil-gui >/dev/null || { echo "gui-smoke: FAIL (build)"; exit 1; }
 stamp="$(bash scripts/tree-stamp.sh key)"  # round 6 X3: a pass is stamped for this tree state (mac-smoke reuses it)
 export GUI_DRIVE_NOBUILD=1
@@ -404,7 +405,8 @@ for f in $all; do
 done
 for f in $retried; do echo "gui-smoke: retried alone: $f (failed in parallel, log $logs/$f.log.first; passed alone)"; done
 grep -h "SKIP" "$logs"/*.log 2>/dev/null | sort -u
-leakF12="$(find "$HOME/Library/WebKit/ideil-gui" "$HOME/Library/Caches/ideil-gui" -newer "$mkF12" -type f 2>/dev/null | head -5)"
+# the scratch HOME the apps ran under (CFFIXED_USER_HOME: a product leak lands there) and the real one
+leakF12="$(for h in "$HOME" "${IDEIL_REAL_HOME:-$HOME}"; do find "$h/Library/WebKit/ideil-gui" "$h/Library/Caches/ideil-gui" -newer "$mkF12" -type f 2>/dev/null; done | head -5)"
 rm -f "$mkF12"
 [ -z "$leakF12" ] || { echo "$leakF12"; echo "gui-smoke: FAIL (QA8-109: an isolated run wrote WebKit data under ~/Library)"; exit 1; }
 echo "gui-smoke: no WebKit data under ~/Library (QA8-109); t1b: flow:expects/seconds$t1b"

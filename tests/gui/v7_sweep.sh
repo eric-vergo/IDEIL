@@ -9,6 +9,7 @@
 # Shell, not Lean: it drives the built app from outside through gui-drive.sh and calls the Python
 # contact-sheet tool.
 set -u
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="${1:?usage: v7_sweep.sh <out-dir> [configs…]}"; shift
 mkdir -p "$out"

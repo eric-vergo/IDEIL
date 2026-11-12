@@ -19,6 +19,7 @@
 # gates.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE" || exit 2
 # shellcheck source=env.sh
@@ -89,6 +90,7 @@ if [ $FAILED -eq 0 ]; then
   tstage brand-selftest 60 bash scripts/brand-check.sh --selftest
   tstage brand 60 bash scripts/brand-check.sh
   tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
+  tstage home-guard-selftest 60 python3 -I scripts/home_guard.py selftest  # round 6 F-6: a planted write fails
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
@@ -146,7 +148,7 @@ fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
-ORD=(build unit-build unit gui-test-build gui-test gui-test-home purity brand-selftest brand crashdump-selftest
+ORD=(build unit-build unit gui-test-build gui-test gui-test-home purity brand-selftest brand crashdump-selftest home-guard-selftest
   engine-unit-build engine-unit style doc-check abbrev-sync theme-sync menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
