@@ -18,6 +18,8 @@ import Manual.Architecture.Sites
 import Manual.Architecture.Ui
 import Manual.Architecture.UiState
 import Manual.Architecture.UiReducer
+import Manual.Architecture.UiEditing
+import Manual.Architecture.UiWorkspace
 import Manual.Architecture.Gui
 import Manual.Architecture.Testing
 
@@ -97,6 +99,10 @@ and the gates.
 {include 1 Manual.Architecture.UiState}
 
 {include 1 Manual.Architecture.UiReducer}
+
+{include 1 Manual.Architecture.UiEditing}
+
+{include 1 Manual.Architecture.UiWorkspace}
 
 {include 1 Manual.Architecture.Gui}
 
