@@ -50,7 +50,7 @@ process layer ({ref "arch-rt-proc"}[Processes]) and never on the UI thread:
 ```
   ideil / ideil-gui ──┬── ideil-engine --serve      the supervised engine's worker
    (one process,      ├── lean --server             the external engine
-    one UI thread)    ├── lake …                    setup-file, env, build, exe vbp build [--resident]
+    one UI thread)    ├── lake …                    setup-file, env, build, exe vbp build
                       ├── git …                     status, diff, show, commit
                       ├── $SHELL on a pty           the terminal panel
                       ├── con-leche, leanchecker    the verified re-check after a save
@@ -98,8 +98,7 @@ The code is a stack of Lean libraries, by directory:
 : `Ideil.Project`
 
   Workspaces and Lake, builds, files and search, git, settings; blueprints, the site server, the
-  viewer. {ref "arch-project"}[Project Services], {ref "arch-sites"}[Blueprints, Sites and the
-  Viewer].
+  viewer. {ref "arch-project"}[Project Services], {ref "arch-sites"}[Blueprints and Sites].
 
 : `Ideil.UI`
 
@@ -229,7 +228,8 @@ IDEiL aims to be Lean all the way down to the system calls, and keeps account of
   the structure of the code — the user interface has its own copies of a few small types, such as
   diagnostic severities, so that it does not need the engine's — rather than by a gate.)
 * *File, process, socket and pty calls* go through `Ideil.Rt` and its three C files of one-syscall
-  wrappers (with a fourth, `c/ideil_term.c`, for the terminal's raw mode and signals) ({ref "arch-rt"}[The Runtime Layer]); the policy is Lean.
+  wrappers, with a fourth, `c/ideil_term.c`, for the terminal's raw mode and signals
+  ({ref "arch-rt"}[The Runtime Layer]); the policy is Lean.
 * The toolchain's own IO (`IO.FS`, `IO.Process`, `Std.Internal`) appears in a handful of named
   places, each with its reason, on the allow list of `docs/PURITY.md`: the external engine's pipes
   to `lean --server` (whose LSP framing the toolchain types on its streams), the terminal's output

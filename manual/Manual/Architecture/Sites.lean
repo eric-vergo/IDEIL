@@ -17,7 +17,7 @@ open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
 open IdeilManual
 
-#doc (Manual) "Blueprints, Sites and the Viewer" =>
+#doc (Manual) "Blueprints and Sites" =>
 %%%
 tag := "arch-sites"
 %%%
@@ -136,7 +136,8 @@ time and the number of files read, which the tests and the real-project checks a
 `ideil --blueprint-status <folder>` prints the same verdict from the command line.
 
 After a rebuild the editor reloads only the open pages whose content changed
-({name}`Ideil.Project.BlueprintCache.pageHashes`, {name}`Ideil.Project.BlueprintCache.changedPages`).
+({name}`Ideil.Project.BlueprintCache.pageHashes`,
+{name}`Ideil.Project.BlueprintCache.changedPages`).
 
 # Serving Sites
 %%%

@@ -247,26 +247,26 @@ buffering, no signals from keys), the window size, and whether a `SIGWINCH` arri
 `VMIN=0, VTIME=1`, so a read of standard input returns after at most 100 ms with or without input;
 the terminal editor's main loop uses that as its clock tick. The shim also installs the signal
 handlers that restore the terminal and write a crash-recovery copy of a modified buffer
-({name}`Ideil.Term.Raw.setRecovery`) if the process is killed — the one place where a signal handler,
-which cannot run Lean code, needs C.
+({name}`Ideil.Term.Raw.setRecovery`) if the process is killed — the one place where a signal
+handler, which cannot run Lean code, needs C.
 
 # Testing
 %%%
 tag := "arch-term-tests"
 %%%
 
-The unit suite checks the screen's wide-glyph invariant, the diff and the escape output
-byte for byte, the colour quantisation, and the decoder on every key form, mouse report,
-focus report, split sequences and long pastes. The emulator is tested against fixtures in
-`tests/fixtures/vt/`: raw program output and the screen it must produce. Some are hand-written for
-the semantics that matter most (scroll regions, the alternate screen, deferred wrap, insert mode,
-device-status replies, colon-separated colours, OSC split across reads); others are recordings of
-real programs (`ls -G`, `git log`, `zsh`, `vim`) whose expected screens come from the `pyte`
-terminal model. `scripts/gen-vt-fixtures.py` writes them; the committed recordings are reused, so
-the fixtures are deterministic. The key encoder is tested by round trip: every key, with every combination of modifiers and in
-both cursor-key modes, must encode to bytes that the decoder reads back as the same key. The pty
-suite (`tests/pty/`) then drives the real terminal editor through a pseudo-terminal, which tests
-this layer end to end.
+The unit suite checks the screen's wide-glyph invariant, the diff and the escape output byte for
+byte, the colour quantisation, and the decoder on every key form, mouse report, focus report, split
+sequences and long pastes. The emulator is tested against fixtures in `tests/fixtures/vt/`: raw
+program output and the screen it must produce. Some are hand-written for the semantics that matter
+most (scroll regions, the alternate screen, deferred wrap, insert mode, device-status replies,
+colon-separated colours, OSC split across reads); others are recordings of real programs (`ls -G`,
+`git log`, `zsh`, `vim`) whose expected screens come from the `pyte` terminal model.
+`scripts/gen-vt-fixtures.py` writes them; the committed recordings are reused, so the fixtures are
+deterministic. The key encoder is tested by round trip: every key, with every combination of
+modifiers and in both cursor-key modes, must encode to bytes that the decoder reads back as the same
+key. The pty suite (`tests/pty/`) then drives the real terminal editor through a pseudo-terminal,
+which tests this layer end to end.
 
 # Modules
 %%%

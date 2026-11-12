@@ -158,14 +158,14 @@ tag := "arch-edit-brackets"
 %%%
 
 {name}`Ideil.Edit.Brackets.matchAt` finds the partner of the bracket just before or under the
-cursor, for the six pairs `()`, `[]`, `{}`, `⟨⟩`, `⦃⦄` and `«»`. Brackets inside comments,
-strings and character literals do not count, on either end; to know which those are, the scan runs
-the Lean lexer ({ref "arch-lang-lex"}[the Lean lexer]) over the lines it crosses. The caller passes
-the lexer state at the start of each line (`startOf`); the editor has these cached for every line
-it has drawn, so a backward scan never re-lexes from the top of the file, and a forward scan
-carries the state along from the cursor's line. The scan stops after {lean}`Ideil.Edit.Brackets.maxLines`
-lines either way, which bounds the cost of a lone bracket in a long file. Only brackets of the same
-pair are counted, as in VS Code.
+cursor, for the six pairs `()`, `[]`, `{}`, `⟨⟩`, `⦃⦄` and `«»`. Brackets inside comments, strings
+and character literals do not count, on either end; to know which those are, the scan runs the Lean
+lexer ({ref "arch-lang-lex"}[the Lean lexer]) over the lines it crosses. The caller passes the lexer
+state at the start of each line (`startOf`); the editor has these cached for every line it has
+drawn, so a backward scan never re-lexes from the top of the file, and a forward scan carries the
+state along from the cursor's line. The scan stops after {lean}`Ideil.Edit.Brackets.maxLines` lines
+either way, which bounds the cost of a lone bracket in a long file. Only brackets of the same pair
+are counted, as in VS Code.
 
 # Line Diff
 %%%

@@ -139,11 +139,11 @@ documented with it ({ref "arch-gui"}[the GUI shell]).
 `scripts/gui-smoke.sh` runs a smoke script and the per-feature scripts; `scripts/gui-regress.sh`
 runs regression scripts with pixel checks on their shots, and the *golden-image* comparison
 (`tests/gui/golden.sh`): the chrome's stable states — the empty window, a project, split tabs, the
-problems panel, the palette, a tab menu, the find bar, the rendered math — at a fixed size and theme,
-compared with `tests/gui/golden/*.png` within a small per-channel tolerance, with the blinking
-cursor and the timing-dependent status card masked. Running it with the text renderer switched
-(`GOLDEN_ENV=IDEIL_UI_TEXT=stb`) must make it fail, which shows the comparison is sharp enough.
-Updating the goldens is an explicit flag, and the new images are reviewed before they are
+problems panel, the palette, a tab menu, the find bar, the rendered math — at a fixed size and
+theme, compared with `tests/gui/golden/*.png` within a small per-channel tolerance, with the
+blinking cursor and the timing-dependent status card masked. Running it with the text renderer
+switched (`GOLDEN_ENV=IDEIL_UI_TEXT=stb`) must make it fail, which shows the comparison is sharp
+enough. Updating the goldens is an explicit flag, and the new images are reviewed before they are
 committed.
 
 A further golden pins the GUI's hit testing without pixels: for a matrix of chrome states, the stub
@@ -229,7 +229,7 @@ tag := "arch-testing-modules"
 
 The test code lives outside the `Ideil` library: `LeanTests/` (the test executables' mains and
 modules, and `LeanTests/Support`, the shared helpers: the check callback and counter, event
-builders, mouse helpers, GUI fixtures, temporary directories), `tests/` (fixtures, scenarios, the pty
-suite, the engine and kernel suites, the GUI scripts and goldens, the terminal harness) and
+builders, mouse helpers, GUI fixtures, temporary directories), `tests/` (fixtures, scenarios, the
+pty suite, the engine and kernel suites, the GUI scripts and goldens, the terminal harness) and
 `scripts/` (the gates and the suite runners). The two production modules written for the tests are
 `IdeilGui.Script` and `IdeilGui.Probe` in the GUI shell, and `IdeilGui.Stub`, the stub backend.

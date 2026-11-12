@@ -304,10 +304,10 @@ tag := "arch-core-tests"
 %%%
 
 The core is covered by the unit suite (`ideil-test`, `LeanTests/Unit.lean`): buffer editing and
-motions through the reducer, the final-newline and CRLF round trips, an empty file that stays
-empty, and a file that is not text (the editor opens no tab for it); the overwrite dialog that a `changedOnDisk` answer
-opens has stub tests of its own (`LeanTests/M1Dialogs.lean`), and the runtime suite checks the
-UTF-8 error that names the offending byte. The shared helpers have their own suite
+motions through the reducer, the final-newline and CRLF round trips, an empty file that stays empty,
+and a file that is not text (the editor opens no tab for it); the overwrite dialog that a
+`changedOnDisk` answer opens has stub tests of its own (`LeanTests/M1Dialogs.lean`), and the runtime
+suite checks the UTF-8 error that names the offending byte. The shared helpers have their own suite
 (`LeanTests/R6B2Helpers.lean`), which pins the rules this chapter calls deliberate — both path
 normalisations on the same inputs, both `relTo`s, the output case of every hex formatter, the
 `=`-in-value rule of each settings format — so a future clean-up cannot merge them by accident. See

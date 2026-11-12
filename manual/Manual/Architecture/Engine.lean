@@ -181,10 +181,10 @@ Lean never frees an imported environment inside a process. Each re-import — a 
 lines, a restart, a second file — therefore adds the whole environment again (for Mathlib,
 gigabytes), and an embedded engine in a long editing session grows without bound. The supervised
 engine solves this by running the embedded engine in a child process and *replacing the process*
-whenever it would import again: on restart, on an `openDoc` after the first (a tab switch), and on an `update`
-whose import header differs ({name}`Ideil.Engine.Protocol.importKey`: the header's words, with
-comments and layout ignored). A new worker is given the current document at its current version,
-so to the editor a respawn looks like a slow update.
+whenever it would import again: on restart, on an `openDoc` after the first (a tab switch), and on
+an `update` whose import header differs ({name}`Ideil.Engine.Protocol.importKey`: the header's
+words, with comments and layout ignored). A new worker is given the current document at its current
+version, so to the editor a respawn looks like a slow update.
 
 The worker (`ideil-engine --serve`, {name}`Ideil.Engine.Worker.serve`) reads one request per line
 on standard input. Mutations run inline on the reader thread, in order; queries run on dedicated

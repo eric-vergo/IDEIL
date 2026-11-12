@@ -38,7 +38,7 @@ thread: the editor's reducer asks for the work as a command, and the answer come
 ({ref "arch-overview-reducer"}[The Pure Reducer]).
 
 The blueprint, the in-process web server, the manual and the web viewer are project services too;
-they have a chapter of their own, {ref "arch-sites"}[Blueprints, Sites and the Viewer].
+they have a chapter of their own, {ref "arch-sites"}[Blueprints and Sites].
 
 # Workspaces and Lake
 %%%
@@ -185,20 +185,21 @@ tag := "arch-project-config"
 %%%
 
 IDEiL keeps a few files under `~/.config/ideil/`: `config` (the window layout and the editor's
-settings), `commands` (the command palette's ten most recently used commands), `scratch` (the scratchpad's
-history), `theme.conf` (a custom theme), `sessions/` (one file per workspace: the open tabs and
-their cursors), `recent` and `projects` (recently opened files and folders), and the blueprint
-freshness cache elsewhere. Each owning module keeps its own API — `Config.load`, `Session.save`,
-`ThemeFile.load`, `ScratchFile.load`, … — and `Ideil.Project.ConfigDir` holds what they share.
+settings), `commands` (the command palette's ten most recently used commands), `scratch` (the
+scratchpad's history), `theme.conf` (a custom theme), `sessions/` (one file per workspace: the open
+tabs and their cursors), `recent` and `projects` (recently opened files and folders), and the
+blueprint freshness cache elsewhere. Each owning module keeps its own API — `Config.load`,
+`Session.save`, `ThemeFile.load`, `ScratchFile.load`, … — and `Ideil.Project.ConfigDir` holds what
+they share.
 
 *Every file can be redirected or switched off.* Each has an `IDEIL_*` variable: a path uses another
 file, `off` reads and writes nothing. This is what keeps the test suites, which set `off` or a
-temporary path, from ever touching the user's own settings; a gate checks that the test
-executables leave the home directory alone (`scripts/home-leak-check.sh` runs them with a
-throwaway home directory and fails when anything was written there). The rules differ slightly per file and are kept apart on
-purpose ({name}`Ideil.Project.ConfigDir.resolve` takes them as parameters): for most files an empty
-value means the default path, for `recent` it means off, and `IDEIL_THEME` also accepts the words
-`light` and `dark`.
+temporary path, from ever touching the user's own settings; a gate checks that the test executables
+leave the home directory alone (`scripts/home-leak-check.sh` runs them with a throwaway home
+directory and fails when anything was written there). The rules differ slightly per file and are
+kept apart on purpose ({name}`Ideil.Project.ConfigDir.resolve` takes them as parameters): for most
+files an empty value means the default path, for `recent` it means off, and `IDEIL_THEME` also
+accepts the words `light` and `dark`.
 
 ```lean (name := projectConfigEx)
 open Ideil.Project in
