@@ -2,13 +2,15 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The unified title bar (unless IDEIL_TITLEBAR=native): a full-size content view under a transparent,
  * title-less title bar, so the GLFW view draws IDEiL's 32 point title row and the traffic lights sit centred
- * over its left end. A local monitor takes presses in the top 32 points first: on an IDEiL control (the
- * rectangles Lean sends) or a traffic light the press goes on as usual; elsewhere it drags the window and a
- * double press zooms or minimises (the user's setting). No inset in full screen. Main thread. Objective-C
- * (ARC): NSWindow style masks, standard buttons and event monitors are AppKit API. */
+ * over its left end. A local monitor takes presses in the top 32 points first: in AppKit's resize margin
+ * (where the frame view's own hit test returns the frame view), on an IDEiL control (the rectangles Lean
+ * sends) or a traffic light the press goes on as usual (a resize, a press); elsewhere it drags the window
+ * and a double press zooms or minimises (the user's setting). No inset in full screen. Main thread.
+ * Objective-C (ARC): NSWindow style masks, standard buttons and event monitors are AppKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <lean/lean.h>
+#include <stdio.h>
 #define ROW 32.0
 #define NRECT 32
 static NSWindow *g_win; static int g_on = 0, g_n = 0;
@@ -30,6 +32,8 @@ static int nodrag(NSPoint p, NSEvent *ev) {  /* 1: p (top-left origin points) is
     if (b && !b.hidden && NSPointInRect([b convertPoint:ev.locationInWindow fromView:nil], b.bounds)) return 1; }
   return 0;
 }
+static void logged(NSPoint p, const char *what) {  /* IDEIL_GUI_LIVE_LOG=1: the title row's decision */
+  const char *e = getenv("IDEIL_GUI_LIVE_LOG"); if (e && e[0] == '1') fprintf(stderr, "title press %.0f %.0f %s\n", p.x, p.y, what); }
 /* After InitWindow (main thread): 1 when the title bar was unified. */
 int ideil_gui_title_unify(void) {
   const char *e = getenv("IDEIL_TITLEBAR");
@@ -46,9 +50,13 @@ int ideil_gui_title_unify(void) {
     [nc addObserverForName:n object:g_win queue:nil usingBlock:^(NSNotification *x) { place(); }];
   [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent *(NSEvent *ev) {
     if (ev.window != g_win || (g_win.styleMask & NSWindowStyleMaskFullScreen)) return ev;
-    NSView *v = g_win.contentView; NSPoint p = [v convertPoint:ev.locationInWindow fromView:nil];
+    NSView *v = g_win.contentView, *fv = v.superview; NSPoint p = [v convertPoint:ev.locationInWindow fromView:nil];
     if (!v.isFlipped) p.y = v.bounds.size.height - p.y;
-    if (p.y >= ROW || p.y < 0 || nodrag(p, ev)) return ev;
+    if (p.y >= ROW || p.y < 0) return ev;
+    /* AppKit's resize margin, as AppKit draws it: the frame view's hit test claims the point for itself */
+    if (fv && [fv hitTest:ev.locationInWindow] == fv) { logged(p, "margin"); return ev; }
+    if (nodrag(p, ev)) { logged(p, "control"); return ev; }
+    logged(p, ev.clickCount == 2 ? "double" : "drag");
     if (ev.clickCount == 2) {
       NSString *a = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"];
       if ([a isEqualToString:@"Minimize"]) [g_win performMiniaturize:nil];
