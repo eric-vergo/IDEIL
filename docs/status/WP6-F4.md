@@ -183,7 +183,33 @@ merger.
 
 ## Acceptance
 
-(see below)
+`bash scripts/accept.sh` on `8ae1be3` (main `db190d8` merged), logs `.lake/accept/20261112-035009/`.
+No stage was retried (F-3's run had `gui-test ok(retried)`):
+
+| check | result | seconds | dumps | summary |
+|---|---|---:|---:|---|
+| build | PASS | 1 | 0 | every target |
+| qa | PASS | 119 | 0 | QA PASS (full): every stage ok, including unit, gui-test, gui-test-home, purity, brand, style, doc-check, layer, feature-coverage, api, local-headers |
+| pty | PASS | 136 | 0 | 225 tests OK |
+| engine | PASS | 178 | 0 | 309 passed, 0 failed |
+| docs-bundle | PASS | 39 | 0 | docs-build PASS (359 pages, 79 MB) |
+| gui-smoke | PASS | 200 | 0 | PASS |
+| gui-regress | PASS | 71 | 0 | golden PASS |
+| mac-free | PASS | 62 | 0 | MAC SMOKE PASS |
+| bundle-test | PASS | 48 | 0 | document, argv, worker PASS |
+| menu-check | PASS | 15 | 0 | PASS |
+| mac-locked | PASS | 14 | 0 | MAC SMOKE PASS |
+| idle-cpu | PASS | 25 | 0 | 20 ms CPU in 10 s idle |
+| crashdump | PASS | 5 | 0 | 0 new crash dumps |
+
+```
+accept: wall 355 s; GUI lock held 103 s, waited 0 s for it; IDEIL_TEST_JOBS=8
+ACCEPT PASS (13 checks)
+```
+
+Also: `style-check.sh` 0 violations, 705 of 705 enforced; `ideil-doc-check --enforce` PASS;
+`api-coverage.sh --strict` PASS; verso `lake test` 769 / 0; the manual and both test-project sites
+build.
 
 ## Left / noticed
 
