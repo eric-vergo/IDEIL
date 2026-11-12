@@ -271,7 +271,8 @@ def gitArgs (check : Check) : IO Unit := do
      s == some #["-c", "core.fsmonitor=false", "show", "--no-textconv", "HEAD:./a"]) s!"{d} {s}"
   check "TR2 guardedArgs: a driver name `-c` cannot carry means no call"
     ((Git.guardedArgs #["a=b"] #["status"]).isNone &&
-     (Git.guardedArgs #["a\x01"] #["status"]).isNone) ""
+     (Git.guardedArgs #["a\x01"] #["status"]).isNone &&
+     (Git.guardedArgs #["a\uFFFD"] #["status"]).isNone) ""
 
 /-- `toolchainDir?`: one component under `toolchains/`, for elan's forms and random names. -/
 def toolchainDirs (check : Check) : IO Unit := do

@@ -69,9 +69,10 @@ def localFilters (out : String) : Array String := Id.run do
   return acc
 
 /-- A driver name that a `-c <key>=<value>` option carries intact: no `=` (git splits the option
-at the first one) and no control character. -/
+at the first one), no control character, and no U+FFFD (the mark of bytes that were not UTF-8 in
+git's output, so the name read is not the name git knows). -/
 def filterNameOk (n : String) : Bool :=
-  n.all fun c => c != '=' && c.toNat ≥ 0x20 && c.toNat != 0x7f
+  n.all fun c => c != '=' && c.toNat ≥ 0x20 && c.toNat != 0x7f && c != '\uFFFD'
 
 /-- The options that switch filter driver `n` off for one call. -/
 def filterOffArgs (n : String) : Array String :=
