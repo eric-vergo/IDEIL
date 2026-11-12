@@ -97,7 +97,11 @@ table; how to read it: "Reading accept.sh" below).
 - **Suites are parallel.** `gui-smoke.sh` (45 flows + each `t1b.sh` flow), `gui-regress.sh` (its checks,
   golden's runs at once), `tests/pty/run_par.py` (the pty suite in shards), `tests/engine/run.sh` (lanes),
   `qa.sh` (test stages at once) run jobs on `IDEIL_TEST_JOBS` workers (default min(8, cores / 3)) through
-  `scripts/par.py`; every job has its own temp dirs, config, work dir and shot names, one log
+  `scripts/par.py`; every job also takes one of the **machine-wide test slots** (`IDEIL_TEST_SLOTS`, default
+  cores / 2 = 12 here; an `flock` on `/tmp/ideil-test-slots/slot-<k>`, shared by every runner of every
+  worktree, so several agents' suites share the machine instead of oversubscribing it); a flow, test, lane or
+  check that fails while others run is run once more alone and named on a `retried alone` line (it passes only
+  when that run passes); every job has its own temp dirs, config, work dir and shot names, one log
   (`<out>/logs/<flow>.log`, `.lake/engine-test-out/par/<lane>.log`, `<log-dir>/shard-<k>.log`); the summary
   lines are the serial run's. `--serial` (and `gui-smoke.sh --foreground`, `qa.sh --serial`,
   `tests/engine/run.sh --serial`, `python3 -m unittest discover -s tests/pty -v`) is the old run, for

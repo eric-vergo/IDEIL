@@ -291,7 +291,13 @@ class CrashTest(unittest.TestCase):
             src = f.read().replace("-- #eval loop 0", "#eval loop 0")
         with open(path, "w") as f:
             f.write(src)
-        a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
+        # Round 6 X3: the watchdog's rule (Supervised.stuckDecide: idle, nothing in flight, two hot
+        # polls in a row, IDEIL_WORKER_STUCK_MS after the update) with a 1 s poll instead of the 3 s
+        # default: the default needs 3 polls (9-12 s) and the test then sat at its 15 s timeout even
+        # alone (14.5 s); the limits below are derived from the interval, with the same margin for all.
+        poll_ms, stuck_ms = 1000, 3000
+        a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None,
+                             "IDEIL_WORKER_RSS_POLL_MS": str(poll_ms), "IDEIL_WORKER_STUCK_MS": str(stuck_ms)})
         a.wait_for(r"\| supervised ⟳", timeout=30)
         deadline = time.time() + 20
         while not self.workers(a):
@@ -302,10 +308,12 @@ class CrashTest(unittest.TestCase):
         a.send_keys("<C-End><S-Home><Del>")
         a.wait_for(r"loop\.lean\*")
         t0 = time.time()
-        a.wait_for(r"worker restarted \(previous elaboration did not stop\)", timeout=15)
+        # detection: the update's elaboration, then max(stuck, 3 polls) + one poll of phase; 8 s margin
+        limit = max(stuck_ms, 3 * poll_ms) / 1000 + poll_ms / 1000 + 8
+        a.wait_for(r"worker restarted \(previous elaboration did not stop\)", timeout=limit)
         a.wait_for(r"\| supervised ✓", timeout=10)
         sys.stderr.write("\n    [stuck worker replaced %.1f s after the delete]\n" % (time.time() - t0))
-        self.assertLess(time.time() - t0, 12)
+        self.assertLess(time.time() - t0, limit + 4)
         new = self.workers(a)
         self.assertTrue(new and not set(new) & set(old), "worker not replaced: %r → %r" % (old, new))
         time.sleep(1)

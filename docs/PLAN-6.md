@@ -236,6 +236,8 @@ TUI, mathlib-check); then, under the GUI lock, the short real-input tail (`bundl
 `mac-menu-check.sh`, mac-smoke's lights-check, idle-cpu); then the crash-dump check; one table, exit 1 on any
 failure. A check that already passed on the same tree state is reused (`--force` re-runs). `--no-mac` / `--no-engine`
 leave the GUI-bundle / engine parts out for packages that do not touch them; `--serial` is the old one-at-a-time run.
+All runners share `IDEIL_TEST_SLOTS` machine-wide slots (default 12): several agents may run `accept.sh` at once;
+leave `IDEIL_TEST_JOBS` / `IDEIL_TEST_SLOTS` at their defaults (WP6-X3 "Recommended settings").
 The suites keep working alone (`qa.sh`, `gui-smoke.sh`, … now parallel inside; `--serial` for the old run). (From A2
 on `qa.sh` also runs `brand-check.sh`, from C1 `style-check.sh`, from E the extended purity gate, from D4 the API
 coverage gate.) Every user-visible feature: a mouse-only GUI script (`tests/gui/<pkg>_mouse.txt`, only `wait move mouse
