@@ -7,6 +7,7 @@ import Ideil.Project.Engines
 import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
 import Ideil.Engine.Embedded.Status
+import Ideil.Core.Version
 
 /-!
 # The `ideil-engine` tool
@@ -726,6 +727,9 @@ def serve (args : List String) : IO UInt32 := do
 
 /-- The entry point: `--serve` runs the worker, anything else one query (`run`). -/
 def main (args : List String) : IO UInt32 := do
+  -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
+  if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
+  if args == ["--help"] then IO.println usage; return 0
   if let "--serve" :: rest := args then return ← serve rest
   match parseArgs {} args with
   | .error e =>

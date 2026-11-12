@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Troubleshooting" =>
 %%%
 tag := "troubleshooting"
+htmlSplit := .never
 %%%
 
 Answers to the questions that come up most, grouped by topic. The notification at the bottom right

@@ -13,10 +13,12 @@ open IdeilManual
 #doc (Manual) "Regular Expressions" =>
 %%%
 tag := "arch-regex"
+htmlSplit := .never
 %%%
 
-`Ideil.Core.Regex` is a regular-expression engine written in Lean, with no dependencies beyond
-the identifier predicate of `Ideil.Core.Ident`. The find bar and project-wide search use it when
+{api}`Ideil.Core.Regex` is a regular-expression engine written in Lean, with no dependencies beyond
+the identifier predicate of {api}`Ideil.Core.Ident`. The find bar and project-wide search use it
+when
 the `.*` toggle is on. It is built for an editor's needs: patterns typed by a person, matched line
 by line against source text, where a slow pattern must never freeze the window. It therefore makes
 a guarantee that the backtracking engines of most languages do not: *the time to search a line is
@@ -248,7 +250,7 @@ seconds, and a regular expression over a 50 000-line file must finish within thr
 tag := "arch-regex-modules"
 %%%
 
-: `Ideil.Core.Regex`
+: {api}`Ideil.Core.Regex`
 
   Parser, compiler and Pike VM; {name}`Ideil.Core.foldCase` and `upperCase`; the whole-word edge
-  tests; replacement expansion. Callers: the find bar and project search (`Ideil.UI.Find`).
+  tests; replacement expansion. Callers: the find bar and project search ({api}`Ideil.UI.Find`).

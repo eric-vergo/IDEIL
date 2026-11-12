@@ -30,27 +30,28 @@ open IdeilManual
 #doc (Manual) "The Engines" =>
 %%%
 tag := "arch-engine"
+htmlSplit := .never
 %%%
 
 An *engine* is what runs Lean for IDEiL: it elaborates one document and answers questions about
 it — diagnostics, goals, hovers, definitions, completions, semantic tokens, the outline,
-references and renames, declaration status, code actions, kernel checks. `Ideil.Engine` defines
+references and renames, declaration status, code actions, kernel checks. {api}`Ideil.Engine` defines
 one interface for this and three implementations of it, and the editor talks to the interface
 only. The three differ in where Lean runs:
 
-: Embedded (`Ideil.Engine.Embedded`)
+: Embedded ({api}`Ideil.Engine.Embedded`)
 
   In IDEiL's own process, through the toolchain's incremental elaboration API. The fastest
   answers and the richest ones (it can look at the elaborated environment directly), at the price
   of sharing the editor's memory with Lean.
 
-: Supervised (`Ideil.Engine.Supervised`, `Ideil.Engine.Worker`)
+: Supervised ({api}`Ideil.Engine.Supervised`, {api}`Ideil.Engine.Worker`)
 
   The embedded engine in a child process, `ideil-engine --serve`, driven over a line-based JSON
   protocol. The same answers as embedded, but its memory can be reclaimed by ending the process.
   This is IDEiL's default.
 
-: External (`Ideil.Engine.External`)
+: External ({api}`Ideil.Engine.External`)
 
   The toolchain's own language server, `lean --server`, driven over LSP. It implements only
   diagnostics, goals and the outline today, but it runs any toolchain, so it is the engine for
@@ -79,7 +80,7 @@ tag := "arch-engine-interface"
 {name}`Ideil.Engine.Engine` is a structure of `IO` functions — a record of closures over the
 implementation's state, not a type class — so the editor can hold one, replace it by another on
 the fly (Restart, a change of engine), and wrap it in tests. Its contract, stated in
-`Ideil.Engine.Types`, is what makes an editor built on it responsive:
+{api}`Ideil.Engine.Types`, is what makes an editor built on it responsive:
 
 * *One document.* {name}`Ideil.Engine.Engine.openDoc` opens (or replaces) the document and
   {name}`Ideil.Engine.Engine.update` replaces its whole text under an increasing version. The
@@ -125,7 +126,8 @@ the same toolchain code the language server uses; `status` and `diagnostics` onl
 reporter has filled in.
 
 The editor's requests run the toolchain's own request handlers in process
-(`Ideil.Engine.Embedded.Requests`): each gets a fresh request context over the current snapshot and
+({api}`Ideil.Engine.Embedded.Requests`): each gets a fresh request context over the current snapshot
+and
 a cancellation token, and a new version cancels the ones still running, which then answer `none`.
 Where the toolchain's handlers do not give what an editor needs, the engine has its own code, each
 in a module of its own:
@@ -200,7 +202,7 @@ parent died) ends the worker.
 tag := "arch-engine-protocol"
 %%%
 
-`Ideil.Engine.Protocol` is the wire format: one compact JSON object per line.
+{api}`Ideil.Engine.Protocol` is the wire format: one compact JSON object per line.
 
 ```
   parent → worker   {"id": n, "req": <Req>}
@@ -304,7 +306,7 @@ load only `.olean` files of IDEiL's own Lean version.
 tag := "arch-engine-client"
 %%%
 
-The two out-of-process engines share their client machinery, `Ideil.Engine.Client`; each keeps
+The two out-of-process engines share their client machinery, {api}`Ideil.Engine.Client`; each keeps
 only what is specific to it (the child process type, the frame format, the message types, its
 document state).
 
@@ -377,7 +379,7 @@ memory tests: `--header-cycles N` toggles the first import N times and prints th
 worker's memory each time, and `--watch` prints the worker's process id, busy flag, CPU time and
 notes every 250 ms. Exit codes: 0 success, 1 usage, 2 engine failure or timeout.
 
-The engines are created for a file by `Ideil.Project.Engines`, which resolves the project's
+The engines are created for a file by {api}`Ideil.Project.Engines`, which resolves the project's
 search path, source roots and toolchain first ({ref "arch-project-workspace"}[Workspaces and
 Lake]); the editor and `ideil-engine` both go through it, so both see a project the same way.
 
@@ -404,39 +406,40 @@ suites produce crashes and stalls on demand.
 tag := "arch-engine-modules"
 %%%
 
-: `Ideil.Engine`, `Ideil.Engine.Types`
+: {api}`Ideil.Engine`, {api}`Ideil.Engine.Types`
 
   The root import; the `Engine` interface, its threading contract and answer types, position
   conversions.
 
-: `Ideil.Engine.Embedded`, `Ideil.Engine.Embedded.Requests`
+: {api}`Ideil.Engine.Embedded`, {api}`Ideil.Engine.Embedded.Requests`
 
   The in-process engine: incremental elaboration, the reporter, goals, `waitIdle`, the scratchpad,
   the `#eval` display; its state and the request plumbing.
 
-: `Ideil.Engine.Embedded.Goals`, `Ideil.Engine.Embedded.Spans`, `Ideil.Engine.Embedded.GoalHover`
+: {api}`Ideil.Engine.Embedded.Goals`, {api}`Ideil.Engine.Embedded.Spans`,
+{api}`Ideil.Engine.Embedded.GoalHover`
 
   Structured goals with their changes, tagged goal text, hover inside goals.
 
-: `Ideil.Engine.Embedded.GoTo`, `Ideil.Engine.Embedded.Completion`,
-  `Ideil.Engine.Embedded.Tokens`, `Ideil.Engine.Embedded.Status`,
-  `Ideil.Engine.Embedded.CodeActions`
+: {api}`Ideil.Engine.Embedded.GoTo`, {api}`Ideil.Engine.Embedded.Completion`,
+  {api}`Ideil.Engine.Embedded.Tokens`, {api}`Ideil.Engine.Embedded.Status`,
+  {api}`Ideil.Engine.Embedded.CodeActions`
 
   Navigation and the outline, completion, semantic tokens, declaration status, code actions.
 
-: `Ideil.Engine.SrcPath`
+: {api}`Ideil.Engine.SrcPath`
 
   Module names to source files for go to definition, from the roots IDEiL chooses
   ({ref "arch-project"}[Project Services] describes the roots).
 
-: `Ideil.Engine.Supervised`, `Ideil.Engine.Worker`, `Ideil.Engine.Protocol`
+: {api}`Ideil.Engine.Supervised`, {api}`Ideil.Engine.Worker`, {api}`Ideil.Engine.Protocol`
 
   The supervised engine and its watchdog; the worker process; the wire format.
 
-: `Ideil.Engine.External`, `Ideil.Engine.Client`
+: {api}`Ideil.Engine.External`, {api}`Ideil.Engine.Client`
 
   The `lean --server` engine; the client core both out-of-process engines share.
 
-: `EngineMain`
+: {api}`EngineMain`
 
   The `ideil-engine` executable: the worker, and the command-line queries the engine suite uses.

@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "The Infoview" =>
 %%%
 tag := "infoview"
+htmlSplit := .never
 %%%
 
 The infoview, at the right of the window, shows what Lean knows at the cursor: the goals of the

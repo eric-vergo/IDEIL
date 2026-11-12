@@ -106,6 +106,9 @@ if [ $FAILED -eq 0 ]; then
   else tstage pty 900 python3 tests/pty/run_par.py --log-dir "$LOG_DIR/pty-shards"; fi
   # round 6 D1: the manual builds without warnings and its site checks out (IDEIL_QA_DOCS=off skips it;
   # the first run builds verso under manual/.lake, later runs only what changed)
+  # the API reference's pages are current (scripts/api-coverage.sh: regenerated into a scratch
+  # directory and compared; it prints the allow-list of modules that may still lack docstrings)
+  tstage api 300 bash scripts/api-coverage.sh
   if [ "${IDEIL_QA_DOCS:-on}" = off ] || [ $DOCS = 0 ]; then RESULTS+=("docs=skip"); echo "== docs: skipped"
   else tstage docs 1800 bash scripts/docs-build.sh; fi
 fi
@@ -113,8 +116,8 @@ fi
 # The targets some stages build themselves (doc-check, feature-coverage) are built first, so no two lake
 # builds run in this workspace at once (a failure here shows again in the stage that needs the target).
 if [ ${#T[@]} -gt 0 ]; then
-  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test"
-  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
+  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui"
+  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
   jobs="$LOG_DIR/stages.tsv"; : >"$jobs"; names=()
   for t in "${T[@]}"; do
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")

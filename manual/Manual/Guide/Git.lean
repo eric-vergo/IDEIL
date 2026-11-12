@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Source Control" =>
 %%%
 tag := "git"
+htmlSplit := .never
 %%%
 
 When the folder is a git repository, IDEiL shows what changed since the last commit: in the

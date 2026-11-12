@@ -140,6 +140,11 @@ Ideil/Term/
 Ideil/Rt/
 Ideil/Kernel/
 
+# The API reference and the source links: the own-source resolver and its tests
+Ideil/Project/OwnSource.lean
+LeanTests/R6D4Source.lean
+manual/Manual/ApiMeta.lean
+
 # C2c: the command handlers, pixel painters, themes and view models (eleven files with string-literal
 # lines over 100 columns are not listed: PxImage, RunBlueprintFresh, RunBounds, RunCore, RunDiff,
 # RunNav, RunSearch, RunTreeOps, RunWebJump, RunWebTab, RunWorkspace)

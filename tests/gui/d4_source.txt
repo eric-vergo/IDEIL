@@ -1,0 +1,38 @@
+# The manual's source links (tests/gui/t1b.sh flow `ownsrc`): IDEIL_SOURCE is a small IDEiL source tree in a temp
+# folder, IDEIL_WEB_TEST_URL the page tests/fixtures/web/d4-source.html, whose links are the API reference's form
+# (ideil:source/<path>:<line>:<col>). A followed link opens the file read-only at the line; the status bar says it
+# is IDEiL's source; a path outside the tree or of another file type opens nothing.
+# The `Open in Web View` row of the prompt is at 70 3 (LeanTests/B3Web.lean `scriptRow`).
+resize 140 40
+wait 1500
+menu View Open URL in Web View…
+wait 400
+mouse press 70 3
+mouse release 70 3
+expect 15000 page 1 title = D4 source links
+expect kind = web 1
+web 1 click #lean
+expect 15000 file ~ Ideil/Core/Buffer.lean
+expect cursor = 23:1
+expect line ~ structure Pos
+expect readonly = true
+expect chrome ~ read-only: IDEiL source
+shot d4_source_lean.png
+menu View Open URL in Web View…
+wait 400
+mouse press 70 3
+mouse release 70 3
+expect 15000 page 1 title = D4 source links
+web 1 click #c
+expect 15000 file ~ c/ideil_sys.c
+expect readonly = true
+menu View Open URL in Web View…
+wait 400
+mouse press 70 3
+mouse release 70 3
+expect 15000 page 1 title = D4 source links
+web 1 click #up
+expect 15000 message ~ ../outside.lean is not a file of IDEiL's source
+web 1 click #txt
+expect 15000 message ~ MANIFEST.lean.txt is not a file of IDEiL's source
+quit

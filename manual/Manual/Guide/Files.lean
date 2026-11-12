@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Files, Tabs and Editor Groups" =>
 %%%
 tag := "files"
+htmlSplit := .never
 %%%
 
 IDEiL works on a *folder*, usually the root of a Lake project, and on the files you open from

@@ -170,6 +170,9 @@ inductive AppJob where
   /-- The Lean declarations of page `rel` of the site `dir` for web tab `id`, whose
   page is `page` (`BlueprintAnchors.pageDecls`; answer: `AppMsg.webDecls`). -/
   | pageDecls (id : Nat) (dir : System.FilePath) (rel page : String)
+  /-- The file of an `ideil:source/<rel>:<line>:<col>` link of the manual, in IDEiL's own source
+  (`Project.OwnSource.locate`, `resolve`; answer: `AppMsg.ownSourceFound`). -/
+  | findOwnSource (rel : String) (line : Nat)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

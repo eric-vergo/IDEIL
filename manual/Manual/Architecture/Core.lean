@@ -24,13 +24,15 @@ open IdeilManual
 #doc (Manual) "The Text Core" =>
 %%%
 tag := "arch-core"
+htmlSplit := .never
 %%%
 
 `Ideil.Core` is the bottom of IDEiL: the text buffer every editor tab holds, its undo history,
 the rules for reading and writing a file, and the small helpers (paths, hex digits, the
 `key = value` settings format, identifier characters) that the layers above share. Every module
 here is pure Lean with no imports outside the core library, so it can be used in another program
-as it is; the one place that applies the file rules to an actual file, `Ideil.Project.Document`,
+as it is; the one place that applies the file rules to an actual file,
+{api}`Ideil.Project.Document`,
 is a project service, since it does IO. The regular-expression engine also lives in this
 directory; it has a chapter of its own, {ref "arch-regex"}[Regular Expressions].
 
@@ -124,7 +126,8 @@ character that is not white space or one of a short list of operators (`→ ∀ 
 Lean's identifiers more strictly (no Latin-1 letters, no `λ Π Σ`). Syntax highlighting uses the
 lexer's own rule, which is Lean's exactly ({ref "arch-lang"}[Languages and Lexers]). Merging them
 would change what users see in at least one place, so each keeps the rule its callers rely on;
-`Ideil.Core.Ident`'s module docstring has the full table of the identifier predicates in the code
+{api}`Ideil.Core.Ident`'s module docstring has the full table of the identifier predicates in the
+code
 base and who uses each.
 :::
 
@@ -183,7 +186,7 @@ tag := "arch-core-document"
 
 {name}`Ideil.Core.Document` holds what the editor must remember about a file besides its text, and
 {name}`Ideil.Core.Document.load` and {name}`Ideil.Core.Document.save` (defined in
-`Ideil.Project.Document`, which does the IO, under the same names) apply four rules:
+{api}`Ideil.Project.Document`, which does the IO, under the same names) apply four rules:
 
 : The final newline
 
@@ -227,8 +230,10 @@ open Ideil.Core in
 (#["a", "b"], true, true)
 ```
 
-`load` and `save` make their file system calls through `Ideil.Rt.IO` ({ref "arch-rt"}[The Runtime
-Layer]), not the toolchain's `IO.FS`; that is why they live in `Ideil.Project.Document`, above the
+`load` and `save` make their file system calls through {api}`Ideil.Rt.IO`
+({ref "arch-rt"}[The Runtime
+Layer]), not the toolchain's `IO.FS`; that is why they live in {api}`Ideil.Project.Document`, above
+the
 runtime, while the record and the rules' pure halves stay here, below everything.
 
 # Shared Helpers
@@ -240,7 +245,7 @@ The remaining modules are small, and each exists because several layers needed t
 and used to carry private copies that had drifted apart. Each states its contract precisely,
 including the places where two similar-looking functions must stay different.
 
-: `Ideil.Core.Path` — paths as text
+: {api}`Ideil.Core.Path` — paths as text
 
   Pure path arithmetic with no file system access, arguments *subject first*
   (`relTo? p root` is `p` relative to `root`), so dot notation reads
@@ -251,14 +256,14 @@ including the places where two similar-looking functions must stay different.
   (git's rule), while {name}`Ideil.Core.Path.relToOr` falls back to the path itself (the file
   tree's).
 
-: `Ideil.Core.Text` — strings
+: {api}`Ideil.Core.Text` — strings
 
   Padding, `takeWithin` (the longest prefix whose widths fit a budget, with the width function
   passed in, so the same code measures terminal cells and GUI points),
   {name}`Ideil.Core.Text.plural`, `leadingSpaces`, `oneLine`. Lengths are codepoints unless a width
   function is given.
 
-: `Ideil.Core.Hex` — hexadecimal digits
+: {api}`Ideil.Core.Hex` — hexadecimal digits
 
   {name}`Ideil.Core.Hex.hexVal?` and the formatters. Output case is a per-caller contract: theme
   files, the colour picker and percent-encoding print upper case
@@ -266,13 +271,13 @@ including the places where two similar-looking functions must stay different.
   case ({name}`Ideil.Core.Hex.hexLower`). Both name files on disk or are compared byte for byte, so
   neither may change.
 
-: `Ideil.Core.Url` — percent-decoding
+: {api}`Ideil.Core.Url` — percent-decoding
 
   {name}`Ideil.Core.Url.percentDecode` decodes `%HH` as bytes and then the bytes as UTF-8 (so
   `%E2%80%99` is `’`), and answers `none` for a malformed escape or invalid UTF-8; `+` is not a
   space. The site server and the Markdown preview's relative links share it.
 
-: `Ideil.Core.KeyValue` — the settings format
+: {api}`Ideil.Core.KeyValue` — the settings format
 
   The pieces of the line-based `key = value` format that the configuration, session and theme files
   share: `#` comments and blank lines skipped, a byte-order mark ignored, booleans written `on` /
@@ -280,7 +285,7 @@ including the places where two similar-looking functions must stay different.
   differ in one rule, kept as a parameter of {name}`Ideil.Core.KeyValue.splitKV?`: whether a value
   may itself contain `=`.
 
-: `Ideil.Core.Num`, `Ideil.Core.Ident`, `Ideil.Core.Version`
+: {api}`Ideil.Core.Num`, {api}`Ideil.Core.Ident`, {api}`Ideil.Core.Version`
 
   {name}`Ideil.Core.clampTo` (a value clamped to a closed range; the lower bound wins when the range
   is empty), the identifier predicate {name}`Ideil.Core.isIdentChar` and the identifier under the
@@ -320,30 +325,31 @@ normalisations on the same inputs, both `relTo`s, the output case of every hex f
 tag := "arch-core-modules"
 %%%
 
-: `Ideil.Core.Buffer`
+: {api}`Ideil.Core.Buffer`
 
   `Pos` and `Buffer`: lines, cursor, goal column; movement, editing, ranges and words.
 
-: `Ideil.Core.Undo`
+: {api}`Ideil.Core.Undo`
 
   The snapshot undo stack, its limits, and edit grouping.
 
-: `Ideil.Core.Document`
+: {api}`Ideil.Core.Document`
 
   The document record; the pure halves of the final-newline and CRLF rules.
 
-: `Ideil.Project.Document` (a project service)
+: {api}`Ideil.Project.Document` (a project service)
 
   Loading and saving with the final-newline, CRLF, changed-on-disk and unreadable-file rules.
 
-: `Ideil.Core.Path`, `Ideil.Core.Text`, `Ideil.Core.Hex`, `Ideil.Core.Url`
+: {api}`Ideil.Core.Path`, {api}`Ideil.Core.Text`, {api}`Ideil.Core.Hex`, {api}`Ideil.Core.Url`
 
   Textual paths, strings, hexadecimal digits, percent-decoding.
 
-: `Ideil.Core.KeyValue`, `Ideil.Core.Num`, `Ideil.Core.Ident`, `Ideil.Core.Version`
+: {api}`Ideil.Core.KeyValue`, {api}`Ideil.Core.Num`, {api}`Ideil.Core.Ident`,
+{api}`Ideil.Core.Version`
 
   The `key = value` settings format, clamping, identifier characters, the version string.
 
-: `Ideil.Core.Regex`
+: {api}`Ideil.Core.Regex`
 
   The regular-expression engine: {ref "arch-regex"}[Regular Expressions].

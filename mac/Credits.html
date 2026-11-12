@@ -3,7 +3,8 @@
      Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
      The Credits panel of About IDEiL (copied to Contents/Resources/Credits.html by
      scripts/bundle-app.sh): the third-party software and data the app bundle contains, with their
-     licences. HTML because AppKit's About panel shows a Credits.html as rich text; no script.
+     licences, and the build identity (scripts/bundle-app.sh writes it between the identity
+     comment markers). HTML because AppKit's About panel shows a Credits.html as rich text; no script.
      Keep it in step with docs/THIRD-PARTY.md. -->
 <html>
 <head>
@@ -16,6 +17,7 @@
 </head>
 <body>
 <p>IDEiL &mdash; a Lean 4 IDE, released under the Apache License 2.0 &mdash; authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic).</p>
+<p>Build: <!--ideil-identity-->development build, not stamped<!--/ideil-identity--> (the source of this build is in the app, <code>Contents/Resources/src</code>; Help &rsaquo; Documentation, &ldquo;This Build&rdquo;)</p>
 <h2>Third-party</h2>
 <ul>
   <li>Lean 4 runtime and libraries &copy; Microsoft Corporation and Lean FRO LLC, Apache 2.0,

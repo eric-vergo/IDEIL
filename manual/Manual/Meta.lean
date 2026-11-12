@@ -20,6 +20,10 @@ menus and commands the same way and the stylesheet (`Manual.Meta.Style`) gives t
   paragraph and a sentence), for the landing page and the part overviews;
 * `:::callout "note"` … `:::` (also `"tip"`, `"warning"`) — an aside that stands out from the
   text;
+* `{api}` with the module name in backticks — a module name linked to its page in the API
+  reference (a module without a page fails the build);
+* `{buildIdentity}` — the build identity of the app showing the page (filled in when the app is
+  bundled);
 * `{moduleDoc Ideil.Project.Serve}` — a module's docstring (`/-! … -/`), rendered as Markdown
   the way `{docstring}` renders a declaration's; the API reference opens each module's page with it.
 
@@ -82,6 +86,15 @@ meta def kbd : RoleExpanderOf Unit
   | (), args => do
     let label ← roleText args
     ``(Inline.other (Inline.kbd $(quote label)) #[Inline.code $(quote label)])
+
+/-- A module name linked to the module's page in the API reference (tag `api-<module>`, the pages
+`scripts/api-coverage.sh` writes): `{api}` followed by the name in backticks. -/
+@[role]
+meta def api : RoleExpanderOf Unit
+  | (), args => do
+    let name ← roleText args
+    ``(Inline.other (Verso.Genre.Manual.Inline.ref $(quote ("api-" ++ name)) none none)
+        #[Inline.code $(quote name)])
 
 /-- A menu path: `{menu}[Help ▸ Documentation]`. -/
 @[role]
@@ -170,6 +183,20 @@ meta def moduleDoc : BlockCommandOf ModuleDocArgs
         | throwErrorAt name "Failed to parse the module docstring of {mod} as Markdown"
       out := out ++ (← ast.blocks.mapM (blockFromMarkdownWithLean []))
     ``(Block.concat #[$out,*])
+
+block_extension Block.buildIdentity where
+  traverse _ _ _ := pure none
+  toTeX := some fun _ _ _ _ _ => pure (.text "development build")
+  toHtml := some fun _ _ _ _ _ => do
+    return .text false ("<p class=\"ideil-identity-line\"><code><!--ideil-identity-->" ++
+      "development build, not stamped<!--/ideil-identity--></code></p>")
+
+/-- The build identity of the app that shows the page: `{buildIdentity}` (the "This Build" page).
+The manual is built unstamped; `scripts/bundle-app.sh` writes the identity between the HTML
+comment markers when it copies the manual into the app (`scripts/identity.sh html`). -/
+@[block_command]
+meta def buildIdentity : BlockCommandOf Unit
+  | () => ``(Block.other Block.buildIdentity #[])
 
 /-- The HTML of a screenshot: a figure with one picture, or a dark and a light one of which the
 stylesheet shows the one that matches the page's theme (`shots/<name>-dark.png`,

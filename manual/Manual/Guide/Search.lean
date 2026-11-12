@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Search and Replace" =>
 %%%
 tag := "search"
+htmlSplit := .never
 %%%
 
 IDEiL searches in two places: the *find bar* searches the active file as you type, and *Find in

@@ -25,6 +25,7 @@ open IdeilManual
 #doc (Manual) "Project Services" =>
 %%%
 tag := "arch-project"
+htmlSplit := .never
 %%%
 
 `Ideil.Project` is everything IDEiL knows about the folder it works in: the Lake workspace and its
@@ -79,13 +80,13 @@ take the editor down with it.
 
 : Sources of other modules
 
-  The engine's `Ideil.Engine.SrcPath` resolves a module name to its `.lean` file for go to
+  The engine's {api}`Ideil.Engine.SrcPath` resolves a module name to its `.lean` file for go to
   definition, from roots IDEiL chooses ({name}`Ideil.Engine.SrcPath.roots`: `LEAN_SRC_PATH`, the
   workspace's source path, the root and `.lake/packages/*`, the toolchain's sources). The
   toolchain's own lookup would search next to the running executable — IDEiL's — and lose every
   toolchain target.
 
-`Ideil.Project.Engines` puts these together to create an engine for a file
+{api}`Ideil.Project.Engines` puts these together to create an engine for a file
 ({ref "arch-engine-tool"}[The `ideil-engine` Tool]): the external engine runs in the workspace root
 with the project's `lean`; the embedded and supervised engines get the search path, the dynamic
 libraries and the source roots as arguments, so the worker never runs Lake itself.
@@ -129,10 +130,11 @@ tree gets `SIGTERM`, and `SIGKILL` 300 ms later if anything is left. The run the
 tag := "arch-project-files"
 %%%
 
-`Ideil.Project.Tree` lists directories for the sidebar, walks the workspace for quick open (skipping
+{api}`Ideil.Project.Tree` lists directories for the sidebar, walks the workspace for quick open
+(skipping
 `.lake`, `.git`, `node_modules` and hidden suffixes, with a cap on the number of files), finds the
 tree root for a file, keeps the recent-files and recent-projects lists, and moves files to the
-Trash. `Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the
+Trash. {api}`Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the
 common subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only,
 patterns anchored by an inner `/`, `*` and `?` within one name, a leading `**/` — and the rule that
 the last matching line wins. Quick open leaves out what they ignore, as VS Code does. The rules are
@@ -153,7 +155,7 @@ open Ideil.Project in
 [true, false, true, true, true, false]
 ```
 
-`Ideil.Project.Search` is the file-system side of project-wide search and replace. It walks the
+{api}`Ideil.Project.Search` is the file-system side of project-wide search and replace. It walks the
 workspace and runs the find bar's own search ({ref "arch-regex"}[Regular Expressions] when the
 pattern is a regular expression, compiled once for all files) over every text file — a file over
 the size limit, with a NUL byte in its first 8 KiB, or not valid UTF-8 is skipped — and stops at a
@@ -167,7 +169,7 @@ and the `sorry`s of a project for the sorry tracker.
 tag := "arch-project-git"
 %%%
 
-`Ideil.Project.Git` runs `git` in the tree root with a five-second timeout, on a job thread:
+{api}`Ideil.Project.Git` runs `git` in the tree root with a five-second timeout, on a job thread:
 {name}`Ideil.Project.Git.status` (the branch and the marked paths, from
 `status --porcelain=v1 -z -b`), {name}`Ideil.Project.Git.diffU0` (the hunks of the file against
 `HEAD`, for the gutter), `show` (the committed text, for the diff view) and `run` (any other
@@ -189,7 +191,8 @@ settings), `commands` (the command palette's ten most recently used commands), `
 scratchpad's history), `theme.conf` (a custom theme), `sessions/` (one file per workspace: the open
 tabs and their cursors), `recent` and `projects` (recently opened files and folders), and the
 blueprint freshness cache elsewhere. Each owning module keeps its own API — `Config.load`,
-`Session.save`, `ThemeFile.load`, `ScratchFile.load`, … — and `Ideil.Project.ConfigDir` holds what
+`Session.save`, `ThemeFile.load`, `ScratchFile.load`, … — and {api}`Ideil.Project.ConfigDir` holds
+what
 they share.
 
 *Every file can be redirected or switched off.* Each has an `IDEIL_*` variable: a path uses another
@@ -253,31 +256,31 @@ fixture projects (`tests/fixtures/lakeproj`) and, with `IDEIL_MATHLIB_DIR`, on a
 tag := "arch-project-modules"
 %%%
 
-: `Ideil.Project.Workspace`, `Ideil.Project.Setup`
+: {api}`Ideil.Project.Workspace`, {api}`Ideil.Project.Setup`
 
   The workspace and its toolchain; the search path from Lake (and the source path the engine's
-  `Ideil.Engine.SrcPath` searches).
+  {api}`Ideil.Engine.SrcPath` searches).
 
-: `Ideil.Project.Engines`
+: {api}`Ideil.Project.Engines`
 
   Creating an engine for a file of a project.
 
-: `Ideil.Project.Build`
+: {api}`Ideil.Project.Build`
 
   `lake build` and other `lake` runs, their output and their cancellation; the resident blueprint
   session ({ref "arch-sites-build"}[Building a Blueprint]).
 
-: `Ideil.Project.Tree`, `Ideil.Project.Ignore`, `Ideil.Project.Search`
+: {api}`Ideil.Project.Tree`, {api}`Ideil.Project.Ignore`, {api}`Ideil.Project.Search`
 
   Directory listings, quick open, recent lists, the Trash; `.gitignore` rules; project-wide search,
   replace, symbols and sorries.
 
-: `Ideil.Project.Git`
+: {api}`Ideil.Project.Git`
 
   The `git` calls.
 
-: `Ideil.Project.ConfigDir`, `Ideil.Project.Config`, `Ideil.Project.Session`,
-  `Ideil.Project.ThemeFile`, `Ideil.Project.ScratchFile`
+: {api}`Ideil.Project.ConfigDir`, {api}`Ideil.Project.Config`, {api}`Ideil.Project.Session`,
+  {api}`Ideil.Project.ThemeFile`, {api}`Ideil.Project.ScratchFile`
 
   The shared settings-file plumbing; the configuration and command history, session, theme and
   scratchpad history files.
