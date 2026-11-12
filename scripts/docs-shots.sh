@@ -22,6 +22,9 @@
 # Opens app windows: run it holding the GUI lock (docs/PLAN-6.md, "GUI-input lock"):
 #   until mkdir /tmp/ideil-gui.lock 2>/dev/null; do sleep 20; done; bash scripts/docs-shots.sh; rmdir /tmp/ideil-gui.lock
 # The script refuses to run when the lock is not held.
+# Round 6 W1: with the owner's watch toggle on for docs-shots (scripts/watch.sh) and the watch slot free,
+# every run is shown on the display (IDEIL_GUI_WATCH=1 through gui-drive.sh, a caption, paced), one after
+# the other as always; the caller's lock covers them.
 # Exit status: 0 on PASS or SKIP (not macOS), 1 when a script or shot failed, 2 when the lock is not
 # held.
 # Shell, not Lean: it drives the built app from outside through gui-drive.sh and resizes the
@@ -40,7 +43,11 @@ if [ ${#names[@]} -eq 0 ]; then
   for f in tests/gui/docs_*.txt; do n="${f#tests/gui/docs_}"; names+=("${n%.txt}"); done
 fi
 tmp="$(cd "$(mktemp -d /tmp/ideil-docs-shots.XXXXXX)" && pwd -P)"  # /private/tmp: the path IDEiL resolves
-trap 'rm -rf "$tmp"' EXIT
+watched=0; total=$(( ${#names[@]} * 2 )); k=0  # round 6 W1: the owner's watch toggle
+if [ -n "$(bash scripts/watch.sh want docs-shots)" ]; then
+  if bash scripts/watch.sh claim docs-shots $$; then watched=1; echo "watch: watched docs-shots on this display ($(basename "$root"))"; fi
+fi
+trap 'rm -rf "$tmp"; [ "$watched" = 1 ] && bash scripts/watch.sh release $$' EXIT
 fail=0; made=0
 for n in "${names[@]}"; do
   script="tests/gui/docs_$n.txt"
@@ -67,6 +74,9 @@ for n in "${names[@]}"; do
     else
       mkdir -p "$proj"; cp -R tests/gui/docs_project/. "$proj/"
     fi
+    k=$((k + 1))
+    [ "$watched" = 1 ] && export IDEIL_GUI_WATCH=1 IDEIL_WATCH_PACEDIR="$tmp/pace" \
+      IDEIL_WATCH_CAPTION="watch: docs-shots · $n ($theme) · $k/$total · $(basename "$root")"
     # the folder is the only argument: the scripts open their files with Go to File (Cmd-P)
     res="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$work" GUI_DRIVE_NOFILE=1 GUI_DRIVE_CWD="$proj" \
       GUI_DRIVE_TIMEOUT="${DOCS_SHOTS_TIMEOUT:-90}" GUI_DRIVE_ENV="$envs" \
@@ -83,4 +93,5 @@ for n in "${names[@]}"; do
   done
 done
 echo "docs-shots: $made pictures in $dest"
+[ "$watched" = 1 ] && bash scripts/watch.sh record docs-shots "$([ "$fail" = 0 ] && echo PASS || echo FAIL) ($k runs)" "$SECONDS"
 [ "$fail" = 0 ] && echo "docs-shots: PASS" || { echo "docs-shots: FAIL"; exit 1; }

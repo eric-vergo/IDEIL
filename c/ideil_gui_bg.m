@@ -9,21 +9,28 @@
  * is parked far off-screen before it is ordered in (and again on each update; AppKit's constraint to a
  * screen is off), the general pasteboard is a private one (another run's copy, or the user's, is never
  * read or overwritten), and App Nap is held off
- * (an inactive app with no visible window would be throttled). Without the variable nothing changes.
+ * (an inactive app with no visible window would be throttled). Round 6 W1: IDEIL_GUI_BACKGROUND=watch is
+ * the same instance shown on the owner's display (scripts/watch.sh): the windows go to c/ideil_gui_watch.m
+ * instead of being parked, and AppKit's constraint to a screen stays. Without the variable nothing changes.
  * Objective-C (ARC): AppKit and the Objective-C runtime's method replacement. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <objc/runtime.h>
 #include <string.h>
-static int g_bg = -1;
-/* 1 when IDEIL_GUI_BACKGROUND=1 (read once). */
+static int g_bg = -1, g_watch = 0;
+/* 1 when IDEIL_GUI_BACKGROUND is 1 or `watch` (read once; `watch` also sets g_watch). */
 int ideil_gui_background(void) {
-  if (g_bg < 0) { const char *e = getenv("IDEIL_GUI_BACKGROUND"); g_bg = e && !strcmp(e, "1"); }
+  if (g_bg < 0) {
+    const char *e = getenv("IDEIL_GUI_BACKGROUND");
+    g_watch = e && !strcmp(e, "watch"); g_bg = e && (!strcmp(e, "1") || g_watch);
+  }
   return g_bg;
 }
+void ideil_gui_watch_show(NSWindow *w);  /* c/ideil_gui_watch.m: a watched instance's window */
 /* The window transparent, click-through, and its frame moved to x, y < -20000 (no screen is there). */
 static void park(NSWindow *w) {
   if (![w isKindOfClass:NSWindow.class]) return;
+  if (g_watch) { ideil_gui_watch_show(w); return; }
   if (w.alphaValue != 0) w.alphaValue = 0;
   if (!w.ignoresMouseEvents) w.ignoresMouseEvents = YES;
   NSRect f = w.frame;
@@ -64,13 +71,14 @@ __attribute__((constructor)) static void ideil_gui_bg_install(void) {
   swap(run, @selector(activateWithOptions:), (IMP)noOpts);
   swap(run, NSSelectorFromString(@"activateFromApplication:options:"), (IMP)noFrom);
   g_policy = (BOOL (*)(id, SEL, NSApplicationActivationPolicy))swap(app, @selector(setActivationPolicy:), (IMP)policy);
-  swap(NSWindow.class, @selector(constrainFrameRect:toScreen:), (IMP)keep);
+  if (!g_watch) swap(NSWindow.class, @selector(constrainFrameRect:toScreen:), (IMP)keep);
   Method pb = class_getClassMethod(NSPasteboard.class, @selector(generalPasteboard)); if (pb) method_setImplementation(pb, (IMP)board);
   g_order = (void (*)(id, SEL, NSWindowOrderingMode, NSInteger))swap(NSWindow.class, @selector(orderWindow:relativeTo:), (IMP)order);
   g_observer = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidUpdateNotification object:nil
     queue:nil usingBlock:^(NSNotification *n) { park(n.object); }];
   g_activity = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep |
     NSActivityLatencyCritical reason:@"IDEiL scripted test run (IDEIL_GUI_BACKGROUND=1)"];
-  fprintf(stderr, "ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen\n");
+  fprintf(stderr, g_watch ? "ideil-gui: watched instance (IDEIL_GUI_BACKGROUND=watch): never active, windows shown\n"
+    : "ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen\n");
 }
 #endif

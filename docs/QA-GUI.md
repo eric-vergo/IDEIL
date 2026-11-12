@@ -129,6 +129,36 @@ table; how to read it: "Reading accept.sh" below).
   built binaries); `mac-smoke.sh` and `accept.sh` report `PASS (reused …)` for a fresh stamp instead of
   running the check again (`MAC_SMOKE_FORCE=1`, `accept.sh --force`).
 
+### Watch mode: one suite on the owner's display (round 6 W1)
+
+`docs/decisions/WP6-W1-watch-mode.md`. The owner's toggle, **off by default**; agents never turn it on or off,
+they honour it.
+
+```
+bash scripts/watch.sh on                  # watch gui-smoke (the default)
+bash scripts/watch.sh on --suite t1b      # or gui-regress, golden, docs-shots, t1b
+bash scripts/watch.sh off
+bash scripts/watch.sh status              # on/off, suite, since, the watch slot, the last 5 watched runs
+```
+
+- **State**: `<git common dir>/ideil-watch` (`/Users/eric/Github/IDEIL/.git/ideil-watch`), one file for every
+  worktree, kept across reboots; no file = off. `IDEIL_WATCH=on|off` overrides it for one run
+  (`IDEIL_WATCH_SUITE` its suite).
+- **What he sees**: the next suite of that name that any agent runs (`gui-smoke.sh` / `gui-regress.sh`, so
+  every `accept.sh`) shows its flows one after the other in an ordinary-size IDEiL window, raised in front once
+  per window but never active (his keystrokes stay with his app; the window is click-through), with a caption
+  below it: `watch: gui-smoke · v5_tabs · 31/61 · IDEIL-wt-w1`. Every other suite stays hidden and parallel.
+  When he brings another app to the front, later windows open without being raised. A short idle pause after
+  each shot and expect, and before quit (`IDEIL_WATCH_PACE_MS`, default 400; 0 = none), only in watched runs.
+- **One at a time, nobody waits**: the first runner to reach its watched suite takes the machine-wide watch
+  slot (`/tmp/ideil-watch.slot`); any other runs that suite hidden and says `watch slot busy`. Each watched flow
+  takes the GUI lock without waiting and gives it back after the flow; when the lock is held or another runner
+  waits for it, that flow runs hidden instead (`watch: <flow> runs hidden (…)`).
+- **Results**: as a hidden run (same flows, checks, logs, summary); a flow that fails watched runs once more
+  hidden (`retried hidden`); `accept.sh`'s row starts with `(watched)`.
+- **Cost**: a watched gui-smoke is serial: about 11 minutes (652 s measured, half of its flows yielded to another runner's lock and ran hidden) against about 70 s hidden (`docs/status/WP6-W1.md`),
+  and `accept.sh`'s phase 2 waits for it; a watched golden about the same as hidden (≈ 75 s).
+
 ### Reading accept.sh
 
 ```

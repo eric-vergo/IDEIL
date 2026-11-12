@@ -1,0 +1,56 @@
+watch: watched gui-regress on this display (one flow at a time, IDEIL_WATCH_PACE_MS=400, IDEIL-wt-w1; slot /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/wd/ideil-watch.slot)
+[1/7] golden ok 68.8 s (watched)
+watch: v2_dark2026 runs hidden (another runner waits for the GUI lock (pid 6877: bash scripts/gui-lock.sh run --why R: launch check of the installed app bash -c \012  q="b))
+[2/7] v2_dark2026 ok 18.1 s (hidden)
+[3/7] qa6_a12 ok 7.5 s (watched)
+[4/7] qa6_a01 ok 3.6 s (watched)
+[5/7] qa6_214 ok 3.9 s (watched)
+[6/7] qa7_403 ok 3.9 s (watched)
+[7/7] infoview_click ok 12.0 s (watched)
+golden v3_0_empty.png: 0 / 1255680 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden v3_1_project.png: 0 / 1255548 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden v3_2_split_tabs.png: 0 / 1255548 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden v3_3_problems.png: 0 / 1255548 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden v3_4_palette.png: 0 / 1255680 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden v3_5_tab_menu.png: 0 / 1255680 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden v3_6_find.png: 0 / 1255680 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden m2_golden_doc.png: 0 / 1255548 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden m2_golden_preview.png: 0 / 1255680 px (0.0‰; worst tile at 0,0 pt: 0 / 4096, 0.0‰) PASS
+golden: PASS
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/v2_editor.png
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/v2_panel.png
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/v2_palette.png
+gui-drive: exit 0
+v2_dark2026: editor-bg = 1000 (want ge 900)
+v2_dark2026: sidebar-bg = 962 (want ge 900)
+v2_dark2026: status-band = 897 (want ge 700)
+v2_dark2026: keyword-ink = 96 (want ge 30)
+v2_dark2026: darkplus-keyword = 0 (want le 5)
+v2_dark2026: palette-bg = 925 (want ge 800)
+v2_dark2026: palette-sel = 822 (want ge 700)
+v2_dark2026: panel-pill = 60 (want ge 3)
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/qa6_a12_start.png
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/qa6_a12_nosidebar.png
+gui-drive: exit 0
+qa6_a12: edge column x=486 had 1300 line pixels, after Ctrl-B 2
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/qa6_a01_glyphs.png
+gui-drive: exit 0
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/qa6_214_nhds.png
+gui-drive: exit 0
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/qa7_403_modifiers.png
+gui-drive: exit 0
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/infoview_click_open.png
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/infoview_click_collapsed.png
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/infoview_click_allmsgs.png
+shot: /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/infoview_click_jump.png
+gui-drive: exit 0
+infoview_click: goal-row ink 6953 before the click, 0 after
+gui-regress: golden ok 68.8 s /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/logs/golden.log (watched)
+gui-regress: v2_dark2026 ok 18.1 s /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/logs/v2_dark2026.log (watched)
+gui-regress: qa6_a12 ok 7.5 s /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/logs/qa6_a12.log (watched)
+gui-regress: qa6_a01 ok 3.6 s /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/logs/qa6_a01.log (watched)
+gui-regress: qa6_214 ok 3.9 s /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/logs/qa6_214.log (watched)
+gui-regress: qa7_403 ok 3.9 s /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/logs/qa7_403.log (watched)
+gui-regress: infoview_click ok 12.0 s /private/tmp/claude-501/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4/scratchpad/w1/gr-watch2/logs/infoview_click.log (watched)
+watch: gui-regress watched: PASS (7 flows), 1 hidden (GUI lock) in 123 s
+gui-regress: PASS

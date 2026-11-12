@@ -16,6 +16,9 @@
 # PASS: every flow exited 0, every shot was written, no WebKit data under ~/Library (QA8-109); the
 # last line lists the shot paths in flow order, as the serial run printed them. A flow that fails in
 # parallel runs once more alone; it passes only when that run passes, and a `retried alone` line names it.
+# Round 6 W1: with the owner's watch toggle on for gui-smoke or t1b (scripts/watch.sh), those flows run one at
+# a time on the display (scripts/watch.sh drive; the others in parallel as usual); a flow that fails watched
+# runs once more hidden (`retried hidden`).
 # Usage: bash scripts/gui-smoke.sh [out-dir] [--serial] [--foreground] [--flow NAME] [--list]
 #   out-dir: default /tmp/ideil-gui-smoke.<checkout name>; per-flow logs in <out-dir>/logs/<flow>.log
 #   --serial: one flow at a time; --foreground: the visible, frontmost windows of before (implies
@@ -385,15 +388,18 @@ jobs="$logs/jobs.tsv"; : >"$jobs"
 for f in $all; do printf '%s\tbash scripts/gui-smoke.sh %q --flow %s\n' "$f" "$out" "$f" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-smoke --first "$(echo $FIRST | tr ' ' ',')")
 [ "$serial" = 1 ] && par+=(--serial)
-"${par[@]}" "$jobs"; pr=$?
+wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-smoke)"  # round 6 W1: the owner's watch toggle
+if [ -n "$wsel" ]; then bash scripts/watch.sh drive "$wsel" -- "${par[@]}" "$jobs"; pr=$?; else "${par[@]}" "$jobs"; pr=$?; fi
 res=""; t1b=""; failed=""; retried=""
 for f in $all; do
   log="$logs/$f.log"
   st="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")"
   if [ "$st" != ok ] && [ "$serial" = 0 ]; then  # once more, alone (a flow's waits are wall-clock: load-sensitive)
-    cp "$log" "$log.first"; echo "gui-smoke: $f failed in parallel ($st), once more alone" >&2
+    how="in parallel"; [ -n "$wsel" ] && grep -q "^$f	" "$logs/watch-summary.tsv" 2>/dev/null && how="while watched"
+    cp "$log" "$log.first"; echo "gui-smoke: $f failed $how ($st), once more alone" >&2
     if bash scripts/gui-smoke.sh "$out" --flow "$f" >"$log" 2>&1; then
-      retried="$retried $f"; sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; pr=0
+      if [ "$how" = "in parallel" ]; then retried="$retried $f"; else rewatched="${rewatched:-} $f"; fi
+      sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; pr=0
     fi
   fi
   res="$res"$'\n'"$(cat "$log" 2>/dev/null)"
@@ -404,6 +410,7 @@ for f in $all; do
   fi
 done
 for f in $retried; do echo "gui-smoke: retried alone: $f (failed in parallel, log $logs/$f.log.first; passed alone)"; done
+for f in ${rewatched:-}; do echo "gui-smoke: retried hidden: $f (failed while watched, log $logs/$f.log.first; passed hidden)"; done
 grep -h "SKIP" "$logs"/*.log 2>/dev/null | sort -u
 # the scratch HOME the apps ran under (CFFIXED_USER_HOME: a product leak lands there) and the real one
 leakF12="$(for h in "$HOME" "${IDEIL_REAL_HOME:-$HOME}"; do find "$h/Library/WebKit/ideil-gui" "$h/Library/Caches/ideil-gui" -newer "$mkF12" -type f 2>/dev/null; done | head -5)"
