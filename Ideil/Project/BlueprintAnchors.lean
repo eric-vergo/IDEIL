@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Project.BlueprintManifest
 import Ideil.Project.ConfigDir  -- round 6 F-2: `canonical` (a `lean:source` path stays in the project)
 import Ideil.Core.Path
