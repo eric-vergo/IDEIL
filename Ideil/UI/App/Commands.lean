@@ -22,6 +22,12 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
   let mut sh := sh
   match cmd with
   | .save =>
+    -- only a text tab is a file (a diff tab carries its file's path, but not its text); the
+    -- dialogs that end in a save (Overwrite, the close prompt) reach this for any active tab
+    if !(sh.st.cur.kind matches .text) || sh.st.readOnly then
+      sh := { sh with st := { sh.st with message := s!"Not saved: {sh.st.cur.tabName} is not a \
+        file you can edit" } }
+      return sh
     try
       match ← sh.st.doc.save sh.st.buf (force := sh.st.overwriteArmed) with
       | .saved doc =>
@@ -52,7 +58,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       let mut odocs := g.docs
       for i in [0:odocs.size] do
         let d := odocs[i]!
-        unless d.doc.dirty && !d.readOnly do continue
+        unless d.doc.dirty && !d.readOnly && d.kind matches .text do continue
         if d.untitled then
           failed := failed.push s!"{d.tabName} (untitled: Save names it)"
           continue
@@ -66,7 +72,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let mut docs := st.docs
     for i in [0:docs.size] do
       let d := docs[i]!
-      unless d.doc.dirty && !d.readOnly do continue
+      unless d.doc.dirty && !d.readOnly && d.kind matches .text do continue
       if d.untitled then  -- Save asks for its path
         failed := failed.push s!"{d.tabName} (untitled: Save names it)"
         continue

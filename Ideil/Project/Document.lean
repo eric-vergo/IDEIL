@@ -56,9 +56,20 @@ inductive SaveResult where
   /-- The file was modified on disk since it was loaded or last saved. -/
   | changedOnDisk
 
+/-- Whether `p` can name a file to write: not empty, not a special tab's pseudo-name
+(`<Welcome>`, `<Color Theme>`: `<…>`) and not a web tab's `web:<n>`. -/
+def isFilePath (p : System.FilePath) : Bool :=
+  let s := p.toString
+  let n := (p.fileName.getD s)
+  !s.isEmpty && !(n.startsWith "<" && n.endsWith ">") && !s.startsWith "web:"
+
 /-- Write the buffer; creates the file if needed. Unless `force`, refuses when
-the file's mtime differs from the one recorded at load / last save. -/
+the file's mtime differs from the one recorded at load / last save. Throws for a path that is
+not a file's (`isFilePath`): whatever the caller, a special tab is never written to disk under
+its pseudo-name. -/
 def save (d : Document) (b : Buffer) (force : Bool := false) : IO SaveResult := do
+  unless isFilePath d.path do
+    throw (IO.userError s!"{d.displayName} is not a file; nothing was written")
   if let some e := d.loadError then
     throw (IO.userError s!"{d.displayName} was not loaded ({e}); not overwriting it")
   if !force && d.existed then

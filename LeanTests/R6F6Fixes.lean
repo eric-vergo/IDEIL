@@ -5,7 +5,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.App
 import Ideil.Project.Workspace
 import Ideil.Rt.Sysroot
+import Ideil.Project.Document
 import LeanTests.Support.Check
+import LeanTests.Support.TempDir
 
 /-!
 # Fixes of the second regression pass
@@ -17,7 +19,7 @@ One section per fixed finding (`docs/qa/round7/FINDINGS-2.md`). Run from
 namespace R6F6Fixes
 
 open Ideil.UI
-open LeanTests.Support (Check)
+open LeanTests.Support (Check withTempDir)
 
 /-! ## A `lean-toolchain` that names no toolchain -/
 
@@ -44,8 +46,26 @@ private def toolchainTests (check : Check) : IO Unit := do
   check "QA9-601 IDEiL's own toolchain name matches the one it is built with"
     (Ideil.Rt.ownToolchain == Ideil.Project.ideilToolchain) Ideil.Rt.ownToolchain
 
+/-! ## A special tab is never written under its pseudo-name -/
+
+private def pseudoSaveTests (check : Check) : IO Unit := do
+  let isFile := Ideil.Core.Document.isFilePath
+  check "QA9-610 isFilePath: pseudo-names and web tabs are no files"
+    (!isFile "<Welcome>" && !isFile "/r/<Color Theme>" && !isFile "web:3" && !isFile "" &&
+     isFile "/r/A.lean" && isFile "a<b>.lean") ""
+  withTempDir fun dir => do
+    for name in ["<Welcome>", "<Color Theme>"] do
+      let d : Ideil.Core.Document := { path := dir / name, displayName := name }
+      let threw ← try
+          discard <| d.save (Ideil.Core.Buffer.ofLines #["typed"]) (force := true)
+          pure false
+        catch _ => pure true
+      check s!"QA9-610 Document.save refuses {name} and writes nothing"
+        (threw && !(← (dir / name).pathExists)) ""
+
 /-- Every check of this file, in order (called by `ideil-gui-test`). -/
 def run (check : Check) : IO Unit := do
   toolchainTests check
+  pseudoSaveTests check
 
 end R6F6Fixes
