@@ -74,3 +74,5 @@ not touched.
   `docs/decisions/WP6-H1-headers.md`, the two gate scripts (fixtures and rule text that test the old
   header), and for the first also the third-party `vendor/codicons/codicon.css`,
   `vendor/patches/lean4lean.patch`, `vendor/vscode-theme/LICENSE`.
+
+Re-merge: main with F-2 merged at the final step (27fba6a); F-2 added no old-header files (nothing to convert), generated chapters check ok, qa.sh QA PASS (714 s), the 50k first-frame test did not flake.
