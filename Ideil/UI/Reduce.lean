@@ -217,13 +217,16 @@ def switchTab (s : State) (i : Nat) (record : Bool := true) : State × Array Cmd
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   ({ s with active := i, focus := .editor }, #[.docSwitched])
 
+/-- The next tab, wrapping to the first (`switchTab`). -/
 def nextTab (s : State) : State × Array Cmd := s.switchTab ((s.active + 1) % s.docs.size)
+/-- The previous tab, wrapping to the last (`switchTab`). -/
 def prevTab (s : State) : State × Array Cmd :=
   s.switchTab ((s.active + s.docs.size - 1) % s.docs.size)
 
 /-- `Document.load` could not decode the file as UTF-8. -/
 def isBinaryLoad (d : Document) : Bool := d.loadError == some "not valid UTF-8 text"
 
+/-- The status message for a file that is not UTF-8 text and so is not opened (`isBinaryLoad`). -/
 def binaryMessage (d : Document) : String :=
   s!"Not opened: {(System.FilePath.mk d.displayName).fileName.getD d.displayName} is not UTF-8 text"
 
@@ -244,6 +247,8 @@ def openDoc (s : State) (d : EditorDoc) : State :=
       { s with docs := s.docs.set! s.active d, focus := .editor } else
     { s with docs := s.docs.push d, active := s.docs.size, focus := .editor }
 
+/-- The message line of the close prompt for the dirty tab `name`; `key` is the shell's spelling
+of Ctrl-W. -/
 def closePrompt (name : String) (key : String := "Ctrl-W") : String :=
   s!"Unsaved changes in {name}. {key} again closes, Esc cancels"
 
@@ -275,6 +280,8 @@ def closeTab (s : State) (i : Nat) : State × Array Cmd :=
 def normalizePaste (t : String) : String :=
   (t.replace "\r\n" "\n").replace "\r" "\n"
 
+/-- Undo the last edit group of the active document (its dirty flag follows the saved text);
+`Nothing to undo` when there is none. -/
 def doUndo (s : State) : State × Array Cmd :=
   match s.undo.undo s.buf with
   | some (u, b) =>
@@ -284,6 +291,8 @@ def doUndo (s : State) : State × Array Cmd :=
      #[.docChanged])
   | none => s.say "Nothing to undo"
 
+/-- Redo the last undone edit group of the active document; `Nothing to redo` when there is none.
+-/
 def doRedo (s : State) : State × Array Cmd :=
   match s.undo.redo s.buf with
   | some (u, b) =>

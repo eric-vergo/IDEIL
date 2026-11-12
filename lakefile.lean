@@ -177,6 +177,8 @@ extern_lib libideil_c pkg := do
 @[default_target]
 lean_lib Ideil where
   roots := #[`Ideil]
+  -- every public declaration documented (`linter.missingDocs` has `ideil-doc-check`'s exemptions)
+  leanOptions := #[⟨`linter.missingDocs, true⟩]
 
 @[default_target]
 lean_exe ideil where
@@ -223,6 +225,7 @@ raylib and the Cocoa frameworks and is not a default target. The C files are wra
 lean_lib IdeilGui where
   roots := #[`IdeilGui]
   globs := #[.andSubmodules `IdeilGui]
+  leanOptions := #[⟨`linter.missingDocs, true⟩]
 
 -- The GUI's C objects with raylib's headers.
 c_objects leanRaylib

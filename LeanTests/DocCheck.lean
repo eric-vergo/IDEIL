@@ -163,8 +163,11 @@ def kindOf? (env : Environment) (n : Name) : Option Kind := Id.run do
       let some (.ctorInfo c) := env.find? p.ctorName | return none
       let parent := isSubobjectField? env c.induct (.mkSimple (lastString n))
       return if parent.isSome then none else some .field
+    -- a helper lies inside its parent's range in the parent's own module (positions in another
+    -- file say nothing: `State.nextTab` in `Reduce.lean` is not inside `State` in `Record.lean`)
     if let some outer := rangesOf? env n.getPrefix then
-      if inside r outer then return none
+      if inside r outer && env.getModuleIdxFor? n == env.getModuleIdxFor? n.getPrefix then
+        return none
     return some .definition
 
 /-- Whether `n` has a non-empty docstring, its own or the one `@[inherit_doc]` points to. -/
@@ -455,6 +458,18 @@ def selftest : IO Bool := do
   if naming != expectedNaming then
     IO.println s!"selftest: naming {naming}, expected {expectedNaming}"
     pass := false
+  -- a declaration in an imported structure's namespace whose lines fall inside that structure's
+  -- range in its own file is not its helper: it is checked (the fixture puts one there)
+  if let some r := rangesOf? env `Prod then
+    let line := r.range.pos.line + 1
+    if line < r.range.endPos.line then
+      let src := String.ofList (List.replicate (line - 1) '\n') ++ "def Prod.crossFile : Nat := 0\n"
+      enableInits  -- the first import cleared Lean's process-global initializer flag
+      let some env2 ← Elab.runFrontend src {} "DocCheckCross.lean" `DocCheckCross
+        | IO.println "selftest: FAIL (the cross-file fixture does not elaborate)"; return false
+      if kindOf? env2 `Prod.crossFile != some .definition then
+        IO.println "selftest: a declaration inside another file's structure range was exempted"
+        pass := false
   let paths : List (String × String × Bool) :=
     [("Ideil/Core/", "Ideil/Core/Buffer.lean", true), ("Ideil/Core/", "Ideil/CoreX.lean", false),
      ("Ideil/UI/Run*.lean", "Ideil/UI/RunGit.lean", true),
