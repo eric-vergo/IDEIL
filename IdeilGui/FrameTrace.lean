@@ -1,0 +1,156 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.App
+
+/-!
+# The frame trace
+
+With `IDEIL_GUI_TRACE=1` every drawn frame of the GUI logs one `ft` line on stderr (live frames
+during a window resize also with `IDEIL_GUI_LIVE_LOG=1`): when the frame's step started, when the
+idle wait before it woke, when the Lean side handed the frame to the backend and when the backend
+returned, the layout as drawn (the editor text's left x, the side bar card's width, the
+infoview's width, the scroll position, the caret) and the wheel events the reducer got. The C
+side adds its own lines (`c/ideil_gui_trace.c`): `ftc` per frame (the work's end, the swap, the
+frame call's end, the arrival of the frame's first input at its GLFW callback), `fwh` per GLFW
+scroll event and `ft-clock` once. `scripts/trace-stats.py` turns a trace into the parity
+metrics' figures (frame rates, input to swap, scroll distances, the resize's layout stability).
+
+The format, version 1. Each line is a tag and `key=value` words; a reader ignores keys it does not
+know, later versions only add keys at the end of a line. Times are nanoseconds of the monotonic
+clock `IO.monoNanosNow` reads (the C side reads the same clock, `CLOCK_MONOTONIC_RAW`); `0` is
+"none"; lengths are window points.
+
+```
+ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> te=<backend done>
+   win=<w>x<h> grid=<cols>x<rows> tx=<text x> ed=<card x>:<card w> side=<side bar w>
+   info=<infoview w> sl=<scrollLine> sc=<scrollCol> cl=<caret line> cc=<caret col> ev=<events>
+   wv=<vertical wheel events> wh=<horizontal> wrem=<remainder>
+```
+
+`wv` and `wh` list the frame's wheel events as signed hundredths of a step (`+` down / right;
+`+0` and `-0`: a step of unknown size, as a scripted `wheel` step sends), `-` for none; `wrem` is
+the wheel accumulator's remainder (`-`: there is no accumulator yet). A main frame's `ftc` line
+comes right before its `ft` line.
+
+## Main definitions
+
+* `geom`, `line`: one frame's fields and line (pure).
+* `noteStep`, `noteWake`, `emitMain`, `emitLive`: what `IdeilGui.Loop` calls.
+
+## References
+
+* `docs/status/WP7-FE1.md`: the format with the C lines and the reader's figures.
+* `docs/decisions/WP7-FE1-trace.md`: why the frame's end was taken apart and which clock.
+-/
+
+namespace IdeilGui.FrameTrace
+
+open Ideil.Core Ideil.Term Ideil.UI
+
+/-- `IDEIL_GUI_TRACE=1`: every drawn frame is traced. -/
+initialize mainOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+/-- `IDEIL_GUI_TRACE=1` or `IDEIL_GUI_LIVE_LOG=1`: the live frames of a resize are traced. -/
+initialize liveOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1" ||
+  (← IO.getEnv "IDEIL_GUI_LIVE_LOG") == some "1"
+
+/-- What the trace gathers between two drawn frames. -/
+structure Pending where
+  /-- The start of the step that draws the frame (ns). -/
+  t0 : Nat := 0
+  /-- The last idle wait's wake since the previous drawn frame (ns; 0: none). -/
+  wake : Nat := 0
+  /-- The events the reducer got since the previous drawn frame. -/
+  events : Nat := 0
+  /-- The vertical wheel events (`wheelToken`). -/
+  wv : Array String := #[]
+  /-- The horizontal wheel events. -/
+  wh : Array String := #[]
+deriving Inhabited
+
+/-- The gathered fields of the next frame. -/
+initialize pending : IO.Ref Pending ← IO.mkRef {}
+/-- The frames traced so far (main and live). -/
+initialize frameNo : IO.Ref Nat ← IO.mkRef 0
+
+/-- A wheel event as `(vertical, signed hundredths of a step)`; `none` for other events. -/
+def wheelToken (e : Event) : Option (Bool × String) :=
+  match e with
+  | .mouse m =>
+    match m.kind with
+    | .wheelDown => some (true, s!"+{m.amount}")
+    | .wheelUp => some (true, s!"-{m.amount}")
+    | .wheelRight => some (false, s!"+{m.amount}")
+    | .wheelLeft => some (false, s!"-{m.amount}")
+    | _ => none
+  | _ => none
+
+/-- `p` with a step's start `t0` and its events. -/
+def Pending.note (p : Pending) (t0 : Nat) (evs : Array Event) : Pending :=
+  evs.foldl (init := { p with t0, events := p.events + evs.size }) fun p e =>
+    match wheelToken e with
+    | some (true, t) => { p with wv := p.wv.push t }
+    | some (false, t) => { p with wh := p.wh.push t }
+    | none => p
+
+/-- The frame's layout fields as drawn: window, grid, the editor text's left x, the editor card,
+the side bar card's width, the infoview's width, the scroll position and the caret. Without pixel
+chrome the point fields are `-` or 0. -/
+def geom (st : State) (l : Layout) : String :=
+  let c := st.buf.cursor
+  let (win, tx, ed, side, info) := match l.px with
+    | some p =>
+      let info := ((p.tiles.find? fun (t : PxTile) => t.name == "infoview").map (p.tileRect · |>.w)).getD 0
+      (s!"{p.geom.winW}x{p.geom.winH}", p.colX l.text.x, s!"{p.editor.x}:{p.editor.w}",
+        p.sidebar.w, info)
+    | none => ("-", 0, "-", 0, 0)
+  s!"win={win} grid={st.cols}x{st.rows} tx={tx} ed={ed} side={side} info={info} \
+    sl={st.scrollLine} sc={st.scrollCol} cl={c.line} cc={c.col}"
+
+/-- A list field: the words joined by commas, `-` when empty. -/
+def listField (ws : Array String) : String := if ws.isEmpty then "-" else ",".intercalate ws.toList
+
+/-- One frame's `ft` line (frame `n`, `live` or main, the gathered `p`, the Lean side's end `tl`,
+the backend's `te`, the layout fields `g`). -/
+def line (n : Nat) (live : Bool) (p : Pending) (tl te : Nat) (g : String) : String :=
+  s!"ft v=1 n={n} k={if live then "live" else "main"} t0={p.t0} tw={p.wake} tl={tl} te={te} {g} \
+    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem=-"
+
+/-- The trace clock when main frames are traced, else 0. -/
+def stamp : IO Nat := if mainOn then IO.monoNanosNow else pure 0
+
+/-- A step began at `t0` and read `evs` (main frames traced only). -/
+def noteStep (t0 : Nat) (evs : Array Event) : IO Unit := do
+  if mainOn then pending.modify (·.note t0 evs)
+
+/-- The idle wait returned; `woke`: an event ended it. -/
+def noteWake (woke : Bool) : IO Unit := do
+  if mainOn && woke then
+    let t ← IO.monoNanosNow
+    pending.modify fun p => { p with wake := t }
+
+/-- A main frame of `st` (layout `l`) was drawn; `tl`: when the Lean side handed it over. -/
+def emitMain (st : State) (l : Layout) (tl : Nat) : IO Unit := do
+  if !mainOn then return
+  let te ← IO.monoNanosNow
+  let p ← pending.modifyGet (·, {})
+  let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
+  IO.eprintln (line n false p tl te (geom st l))
+
+/-- A live frame of `st` (layout `l`) was drawn, started at `t0`, handed over at `tl`. -/
+def emitLive (st : State) (l : Layout) (t0 tl : Nat) : IO Unit := do
+  if !liveOn then return
+  let te ← IO.monoNanosNow
+  let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
+  IO.eprintln (line n true { t0 } tl te (geom st l))
+
+/-- The trace clock when live frames are traced, else 0. -/
+def liveStamp : IO Nat := if liveOn then IO.monoNanosNow else pure 0
+
+/-- The Lean side's clock line, right after the window opened (the C side printed its own while
+opening it; the two should be within a few milliseconds). -/
+def clockLine : IO Unit := do
+  if mainOn then IO.eprintln s!"ft-clock v=1 src=lean t={← IO.monoNanosNow}"
+
+end IdeilGui.FrameTrace

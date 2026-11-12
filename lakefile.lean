@@ -267,6 +267,8 @@ c_objects leanRaylib
   | ideil_gui_uitext_o "ideil_gui_uitext.c"
   -- the editor's cell glyphs from the same CoreText atlas
   | ideil_gui_monotext_o "ideil_gui_monotext.c"
+  -- the frame's end (raylib's EndDrawing in its steps) and the frame trace's timestamps
+  | ideil_gui_trace_o "ideil_gui_trace.c"
 
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
@@ -323,15 +325,17 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Eight of the GUI's objects in one static archive (the math renderer and its in-memory images,
-the web navigation delegate, the live resize, and the test hooks `blur`, the resize hooks, the
-background instance and the watched instance). `moreLinkObjs` takes a `#[…]` literal of targets,
+/-- Ten of the GUI's objects in one static archive (the math renderer and its in-memory images,
+the web navigation delegate, the live resize, the cell run queue, the frame's end with the frame
+trace, and the test hooks `blur`, the resize hooks, the background instance and the watched
+instance). `moreLinkObjs` takes a `#[…]` literal of targets,
 which stops elaborating past 32 entries; `ideil-gui`'s literal holds 32, so further objects go in
 here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
-    ← ideil_gui_bg_o.fetch, ← ideil_gui_watch_o.fetch, ← ideil_gui_runq_o.fetch]
+    ← ideil_gui_bg_o.fetch, ← ideil_gui_watch_o.fetch, ← ideil_gui_runq_o.fetch,
+    ← ideil_gui_trace_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that

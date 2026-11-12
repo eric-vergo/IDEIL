@@ -7,6 +7,7 @@
 #include "ideil_gui.h"
 #include <rlgl.h>
 static int g_cx = -1, g_cy = -1;
+void ideil_gui_stamp_begin(void); void ideil_gui_end_frame(void);  /* c/ideil_gui_trace.c */
 /* Window of cols x rows cells of cw x ch points; the font at fs points x the DPI scale.
  * Lean then reads the metrics and sets the real cell size (c/ideil_gui_win.c). */
 LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t cw, uint32_t ch,
@@ -26,7 +27,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
 /* Returns true when the canvas was (re)created: the caller repaints everything. */
 LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
   __block int lost = 0;
-  MAIN(int sw = ideil_gui_render_w(), sh = ideil_gui_render_h();  /* 2x offscreen under IDEIL_GUI_SCALE=2 */
+  MAIN(ideil_gui_stamp_begin(); int sw = ideil_gui_render_w(), sh = ideil_gui_render_h();  /* 2x offscreen under IDEIL_GUI_SCALE=2 */
     if (ideil_gui_dyn_reload() | ideil_gui_live_taken()) lost = 1;  /* new glyph fonts; a live frame drew */
     if (sw != g_w || sh != g_h) {
       if (g_w) UnloadRenderTexture(g_canvas);
@@ -55,8 +56,10 @@ void ideil_gui_compose(void) {
     rlDrawRenderBatchActive(); Image im = LoadImageFromScreen();
     ExportImage(im, g_shot); UnloadImage(im); g_shot[0] = 0; }
 }
-LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {  /* compose and swap; a resize inside the poll draws live */
-  MAIN(ideil_gui_compose(); ideil_gui_in_poll = 1; EndDrawing(); ideil_gui_in_poll = 0;);
+/* Compose, swap, wait and poll (EndDrawing's steps, stamped: c/ideil_gui_trace.c); a resize inside the poll
+ * draws live. */
+LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
+  MAIN(ideil_gui_compose(); ideil_gui_in_poll = 1; ideil_gui_end_frame(); ideil_gui_in_poll = 0;);
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Events packed as in IdeilGui.Keys: bit 30 char, bit 24 ctrl/cmd, bit 25 shift, 26 alt, 27 cmd. */
