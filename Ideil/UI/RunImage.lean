@@ -137,8 +137,8 @@ def imageMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   match m.kind with
   | .wheelUp | .wheelDown =>
     if !(RunImage.imageRect l).contains m.col m.row then some (s, #[]) else
-    -- one zoom step per notch's worth of travel (`Wheel.notchCp`), Option unscaled
-    let (d, s) := s.wheelRows .image m Wheel.notchCp (fast := false)
+    -- one zoom step per notch's worth of travel (`Wheel.notchU`), Option unscaled
+    let (d, s) := s.wheelRows .image m Wheel.notchU (fast := false)
     let act := if d < 0 then RunImage.Action.zoomIn else .zoomOut
     some ((List.range d.natAbs).foldl (fun (s, c) _ => let (s, c') := s.imageAct act; (s, c ++ c'))
       (s, #[]))

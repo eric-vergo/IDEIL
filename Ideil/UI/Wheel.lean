@@ -13,13 +13,13 @@ tab strip, the key reference, the theme editor's list) turns a wheel event into 
 `WheelState.take`, so a notch scrolls the same distance everywhere and nothing is dropped.
 
 **Distance**, as VS Code's scrollable element computes it: a mouse notch is 50 points
-(`notchCp`), a precise (trackpad) delta is its own size in points, Option (Alt) multiplies by 5,
+(`notchU`), a precise (trackpad) delta is its own size in points, Option (Alt) multiplies by 5,
 and only the event's predominant axis scrolls (the C layer delivers both axes of one OS event,
 `IdeilGui.Mouse.decode` keeps the larger and records the other as `Mouse.cross`). Smooth
 scrolling is off, as in VS Code's editor by default.
 
 **Rows.** Until the surfaces scroll by points, the distance is applied in whole rows of the
-surface's row height (`lineCp`): the remainder is carried to the next event of the same surface
+surface's row height (`lineU`): the remainder is carried to the next event of the same surface
 and axis (`advance`), so N notches travel N × 50 points to within one row, whatever the row
 height. A small event in the direction of travel that would move nothing rounds to one row
 away from zero (VS Code: "otherwise low speed scrolling will never scroll") and the overshoot is
@@ -35,16 +35,17 @@ multiple of the previous delta: likelier a wheel), averaged with weights ½, ¼,
 most ½ is a physical wheel. A delta of unknown size (`Mouse.amount` 0: a terminal's SGR report, a
 scripted `wheel` step) is one notch.
 
-Units: distances in hundredths of a point (`cp`); event sizes in hundredths of a GLFW step
-(`Mouse.amount`: a notch 100, a precise delta of p points 10 × p).
+Units: distances in wheel units of 1/300 point (`unitsPerPt`: a notch, three terminal rows and
+four terminal columns are all whole numbers of them, so nothing drifts); event sizes in
+hundredths of a GLFW step (`Mouse.amount`: a notch 100, a precise delta of p points 10 × p).
 
 ## Main definitions
 
-* `notchCp`, `preciseCp`, `fastFactor`, `cellRowCp`, `cellColCp`: the constants; the pixel
+* `unitsPerPt`, `notchU`, `preciseU`, `fastFactor`, `cellRowU`, `cellColU`: the constants; the pixel
   surfaces' row heights (`pickRowPt` …).
 * `Surface`: the scrollable surfaces, the key of the carried remainder.
 * `Item`, `scoreOf`, `weighted`, `isPhysical`: the classifier.
-* `distanceCp`, `advance`: an event's distance and its rows with the remainder.
+* `distanceU`, `advance`: an event's distance and its rows with the remainder.
 * `WheelState`, `WheelState.accept`, `WheelState.take`: the state the reducer keeps.
 
 ## References
@@ -62,21 +63,24 @@ open Ideil.Term
 
 namespace Wheel
 
-/-- One mouse notch: 50 points (VS Code's `SCROLL_WHEEL_SENSITIVITY`), in hundredths of a point. -/
-def notchCp : Nat := 5000
+/-- Wheel units in a point. -/
+def unitsPerPt : Nat := 300
 
-/-- Hundredths of a point per hundredth of a GLFW step of a precise delta: GLFW multiplies a
-precise delta of p points by 0.1, so p points arrive as 10 × p hundredths of a step. -/
-def preciseCp : Nat := 10
+/-- One mouse notch: 50 points (VS Code's `SCROLL_WHEEL_SENSITIVITY`), in wheel units. -/
+def notchU : Nat := 50 * unitsPerPt
+
+/-- Wheel units per hundredth of a GLFW step of a precise delta: GLFW multiplies a precise
+delta of p points by 0.1, so p points arrive as 10 × p hundredths of a step. -/
+def preciseU : Nat := unitsPerPt / 10
 
 /-- Option (Alt) multiplies the distance (VS Code's `fastScrollSensitivity`). -/
 def fastFactor : Nat := 5
 
 /-- A terminal cell row (no point size): three rows a notch, as the terminal UI always had. -/
-def cellRowCp : Nat := notchCp / 3
+def cellRowU : Nat := notchU / 3
 
 /-- A terminal cell column: four columns a notch (the horizontal wheel). -/
-def cellColCp : Nat := notchCp / 4
+def cellColU : Nat := notchU / 4
 
 /-- The pixel quick pick's row height in points (`PxPick.rowH`; the wheel's module sits below the
 painters, a test keeps the two equal). -/
@@ -185,26 +189,26 @@ def isPhysical (ring : List Item) : Bool :=
 /-! ### Distance and rows -/
 
 /-- The distance of one event of `amount` hundredths of a step (0: one notch), in hundredths of a
-point: a notch is `notchCp` a step, a precise delta its points; `fast` (Option) × 5. -/
-def distanceCp (amount : Nat) (physical fast : Bool) : Nat :=
-  let d := if amount == 0 then notchCp else
-    if physical then amount * notchCp / 100 else amount * preciseCp
+units: a notch is `notchU` a step, a precise delta its points; `fast` (Option) × 5. -/
+def distanceU (amount : Nat) (physical fast : Bool) : Nat :=
+  let d := if amount == 0 then notchU else
+    if physical then amount * notchU / 100 else amount * preciseU
   if fast then d * fastFactor else d
 
-/-- The rows a signed distance `d` moves a surface whose rows are `lineCp` high, given the
+/-- The rows a signed distance `d` moves a surface whose rows are `lineU` high, given the
 remainder `acc` carried so far, and the new remainder. Whole rows of `acc + d`, toward zero; when
 that is none but the total points the way `d` does, one row (rounded away from zero) and the
 overshoot carried. -/
-def advance (acc d : Int) (lineCp : Nat) : Int × Int :=
-  let l : Int := max lineCp 1
+def advance (acc d : Int) (lineU : Nat) : Int × Int :=
+  let l : Int := max lineU 1
   let t := acc + d
   let n := t.tdiv l
   let n := if n == 0 && t * d > 0 then (if d > 0 then 1 else -1) else n
   (n, t - n * l)
 
 /-- The rows and the remainder account for the whole distance. -/
-theorem advance_total (acc d : Int) (lineCp : Nat) :
-    (advance acc d lineCp).1 * max (lineCp : Int) 1 + (advance acc d lineCp).2 = acc + d := by
+theorem advance_total (acc d : Int) (lineU : Nat) :
+    (advance acc d lineU).1 * max (lineU : Int) 1 + (advance acc d lineU).2 = acc + d := by
   simp only [advance]
   omega
 
@@ -217,7 +221,7 @@ structure WheelState where
   ring : List Wheel.Item := []
   /-- The last event came from a physical wheel (`Wheel.isPhysical` after it). -/
   physical : Bool := true
-  /-- The remainder in hundredths of a point (signed: + down / right). -/
+  /-- The remainder in wheel units (signed: + down / right). -/
   acc : Int := 0
   /-- The surface the remainder belongs to. -/
   at? : Option Wheel.Surface := none
@@ -241,19 +245,19 @@ def accept (w : WheelState) (m : Mouse) : WheelState :=
   let ring := (it :: w.ring).take Wheel.ringSize
   { w with ring, physical := Wheel.isPhysical ring }
 
-/-- The event's signed distance in hundredths of a point (+ down / right); `fast` lets Option
+/-- The event's signed distance in wheel units (+ down / right); `fast` lets Option
 multiply it. -/
 def distance (w : WheelState) (m : Mouse) (fast : Bool := true) : Int :=
-  let d : Int := Wheel.distanceCp m.amount (m.amount == 0 || w.physical) (fast && m.mods.alt)
+  let d : Int := Wheel.distanceU m.amount (m.amount == 0 || w.physical) (fast && m.mods.alt)
   if m.kind == .wheelUp || m.kind == .wheelLeft then -d else d
 
-/-- Surface `sf`, whose rows are `lineCp` hundredths of a point high, takes wheel event `m`: the
+/-- Surface `sf`, whose rows are `lineU` wheel units high, takes wheel event `m`: the
 rows to move (signed: + down / right) and the state with the new remainder. `fast := false` for
 a surface where Option keeps its own meaning. -/
-def take (w : WheelState) (sf : Wheel.Surface) (m : Mouse) (lineCp : Nat) (fast : Bool := true) :
+def take (w : WheelState) (sf : Wheel.Surface) (m : Mouse) (lineU : Nat) (fast : Bool := true) :
     Int × WheelState :=
   let acc := if w.at? == some sf then w.acc else 0
-  let (n, rem) := Wheel.advance acc (w.distance m fast) lineCp
+  let (n, rem) := Wheel.advance acc (w.distance m fast) lineU
   (n, { w with acc := rem, at? := some sf })
 
 end WheelState

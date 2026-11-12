@@ -439,7 +439,7 @@ def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms :
     | .wheelUp | .wheelDown =>
       if !inside then some (s, #[]) else
       -- rows of the pixel menu (a terminal: one row a notch, as before)
-      let (d, s) := s.wheelRows .menu ms (s.wheelUnit (some Wheel.menuRowPt) Wheel.notchCp)
+      let (d, s) := s.wheelRows .menu ms (s.wheelUnit (some Wheel.menuRowPt) Wheel.notchU)
       some ({ s with overlay := some (.contextMenu (m.scrollBy d)) }, #[])
     | _ => some (s, #[])
   | _ => none

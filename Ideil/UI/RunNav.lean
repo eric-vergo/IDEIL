@@ -432,7 +432,7 @@ def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   -- rows of the editor's line height (a terminal: one row a notch, as before)
   let wheel (sf : Wheel.Surface) : Option (Int × State) :=
     if WheelState.isWheel m && (m.kind == .wheelUp || m.kind == .wheelDown) then
-      some (s.wheelRows sf m (s.wheelUnit none Wheel.notchCp)) else none
+      some (s.wheelRows sf m (s.wheelUnit none Wheel.notchU)) else none
   match s.completion? with
   | some c =>
     let r := completionRect s l c

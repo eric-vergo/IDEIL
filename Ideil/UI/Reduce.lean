@@ -597,21 +597,23 @@ def pressText (s : State) (m : Mouse) (col : Nat) : State :=
       else ⟨p.line, (s.buf.getLine p.line).length⟩
     (s.setBuf (s.buf.setCursor stop)).setAnchor (some ⟨p.line, 0⟩)
 
-/-- A surface's row height for the wheel, in hundredths of a point: with pixel chrome `rowPt`
-points (`none`: the editor's cell height), in the terminal UI `cell` (`Wheel.cellRowCp`: three
-rows a notch, as before). -/
-def wheelUnit (s : State) (rowPt : Option Nat := none) (cell : Nat := Wheel.cellRowCp) : Nat :=
+/-- A surface's row height for the wheel, in wheel units (`Wheel.unitsPerPt`): with pixel chrome
+`rowPt` points (`none`: the editor's cell height), in the terminal UI `cell` (`Wheel.cellRowU`:
+three rows a notch, as before). -/
+def wheelUnit (s : State) (rowPt : Option Nat := none) (cell : Nat := Wheel.cellRowU) : Nat :=
   match s.pxGeom with
-  | some g => match rowPt with | some p => p * 100 | none => max g.cellH 1
+  | some g => match rowPt with
+    | some p => p * Wheel.unitsPerPt
+    | none => max (g.cellH * Wheel.unitsPerPt / 100) 1
   | none => cell
 
-/-- Surface `sf`, whose rows are `lineCp` hundredths of a point high (`wheelUnit`), takes wheel
+/-- Surface `sf`, whose rows are `lineU` wheel units high (`wheelUnit`), takes wheel
 event `m`: the rows to move (+ down / right) and the state carrying the remainder
 (`WheelState.take`; `fast := false`: Option does not multiply). Every wheel consumer goes
 through here. -/
-def wheelRows (s : State) (sf : Wheel.Surface) (m : Mouse) (lineCp : Nat) (fast : Bool := true) :
+def wheelRows (s : State) (sf : Wheel.Surface) (m : Mouse) (lineU : Nat) (fast : Bool := true) :
     Int × State :=
-  let (n, w) := s.wheel.take sf m lineCp fast
+  let (n, w) := s.wheel.take sf m lineU fast
   (n, { s with wheel := w })
 
 /-- `cur` moved by `d` rows, clamped to `[0, mx]`. -/
@@ -625,9 +627,10 @@ def hscrollBy (s : State) (d : Int) : State :=
   s.setScroll s.scrollLine (min s.maxScrollCol (Int.toNat (Int.ofNat s.scrollCol + d)))
 
 /-- The editor of the focused group takes a horizontal wheel event (the horizontal wheel or
-Shift-wheel): columns of the cell width (`Wheel.cellColCp` in the terminal UI). -/
+Shift-wheel): columns of the cell width (`Wheel.cellColU` in the terminal UI). -/
 def wheelCols (s : State) (m : Mouse) : State :=
-  let unit := match s.pxGeom with | some g => max g.cellW 1 | none => Wheel.cellColCp
+  let unit := match s.pxGeom with
+    | some g => max (g.cellW * Wheel.unitsPerPt / 100) 1 | none => Wheel.cellColU
   let (n, s) := s.wheelRows (.editorCols s.activeGroup) m unit
   s.hscrollBy n
 

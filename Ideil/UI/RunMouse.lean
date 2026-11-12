@@ -213,7 +213,7 @@ def tabStripMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   match m.kind with
   | .wheelUp | .wheelLeft | .wheelDown | .wheelRight =>
     -- the pixel strip by points (one-point rows), the cell strip a tab a notch
-    let (d, s) := s.wheelRows .tabStrip m (s.wheelUnit (some 1) Wheel.notchCp)
+    let (d, s) := s.wheelRows .tabStrip m (s.wheelUnit (some 1) Wheel.notchU)
     some (if s.pxGeom.isSome then s.tabStripScrollPx d else s.tabStripScroll d, #[])
   | .press =>
     if m.button == .middle then

@@ -741,8 +741,8 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     match te.picker, pickerRect s l with
     | some _, some r =>
       if r.contains m.col m.row then
-        -- a spinner: one step per notch's worth of travel (`Wheel.notchCp`), Option unscaled
-        let (d, s) := s.wheelRows .picker m Wheel.notchCp (fast := false)
+        -- a spinner: one step per notch's worth of travel (`Wheel.notchU`), Option unscaled
+        let (d, s) := s.wheelRows .picker m Wheel.notchU (fast := false)
         let one (acc : State × Array Cmd) (_ : Nat) : State × Array Cmd :=
           let (s, c) := acc
           match s.cur.themeEd.picker with

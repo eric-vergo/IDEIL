@@ -331,8 +331,8 @@ def run (check : Check) : IO Unit := do
       (ca.buf.lines == #["abb"] && ca.completion?.isNone && cca.contains .docChanged)
       s!"{ca.buf.lines}"
   let (cw1, _) := evs cb [mouse .wheelDown (crc.x + 2) (crc.y + 1) .none]
-  check "M1 completion: wheel scrolls one row (sel kept in view), clamped"
-      (cw1.completion?.map (·.scroll) == some 1 && cw1.completion?.map (·.sel) == some 1 &&
+  check "M1 completion: wheel scrolls one row (the selection stays), clamped"
+      (cw1.completion?.map (·.scroll) == some 1 && cw1.completion?.map (·.sel) == some 0 &&
     (evs cb (List.replicate 9 (mouse .wheelDown (crc.x + 2) (crc.y + 1) .none))).1.completion?.map
     (·.scroll) == some 2 &&
     (evs cw1 [mouse .wheelUp (crc.x + 2) (crc.y + 1) .none]).1.completion?.map (·.scroll) == some 0)
@@ -478,9 +478,10 @@ def run (check : Check) : IO Unit := do
       (hw1s.scrollCol == 4 && hw2s.scrollCol == 4 &&
         (evs hw2s [mouse .wheelLeft (lw.text.x + 5) lw.text.y .none]).1.scrollCol == 0)
         s!"{hw1s.scrollCol}"
-  check "M1 hwheel: clamped to the widest line in view; nothing outside the text"
-      ((evs wide (List.replicate 100
-            (mouse .wheelRight (lw.text.x + 5) lw.text.y .none))).1.scrollCol == 199 &&
+  check "M1 hwheel: clamped to the widest line's end in view (`maxScrollCol`); nothing outside \
+      the text"
+      (wide.maxScrollCol > 100 && (evs wide (List.replicate 100
+            (mouse .wheelRight (lw.text.x + 5) lw.text.y .none))).1.scrollCol == wide.maxScrollCol &&
     (evs wide [mouse .wheelRight 2 23 .none]).1.scrollCol == 0) ""
   check "M1 hwheel: Shift-wheel over the text scrolls sideways"
       ((evs wide [mouse .wheelDown (lw.text.x + 5) lw.text.y .none
