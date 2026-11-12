@@ -48,6 +48,9 @@ def parseArgs (f : Flags := {}) : List String → Option (Flags × List String)
 
 /-- Runs the editor; the exit code (2 for a usage error). -/
 def main (args : List String) : IO UInt32 := do
+  -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
+  if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
+  if args == ["--help"] then IO.println usage; return 0
   -- the blueprint's freshness (fingerprint, record, verdict) without the editor
   if let ["--blueprint-status", dir] := args then
     let (text, code) ← Ideil.Project.BlueprintCache.statusReport dir
