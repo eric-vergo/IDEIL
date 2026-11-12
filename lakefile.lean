@@ -359,6 +359,10 @@ def macSdkPath : IO String := do
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
+  -- the same options as the `IdeilGui` library, which also builds this root module (globs): Lake keys
+  -- a module's build on the options of the target that asked for it, so differing options would make
+  -- each target rebuild the module the other left behind
+  leanOptions := #[⟨`linter.missingDocs, true⟩]
   -- At most 32 entries (see `ideil_gui_extra_a`); the order is the link order.
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o,
     ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
