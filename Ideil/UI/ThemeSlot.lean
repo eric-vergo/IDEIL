@@ -1,227 +1,419 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
-# Theme slots (WP3-U10a)
+# Theme slots
 
-Every named colour role of the design, grouped as the theme editor (U10b) lists them. A
+Every named colour role of the design, grouped as the theme editor lists them (`group`). A
 `ThemeSpec` (`Ideil/UI/ThemeSpec.lean`) gives each slot a `Style`; `Theme.ofSpec` turns it into
-the `Theme` the views draw with. Slots that only carry a colour use one component: the `bg` of
-`*Bg` slots, `sidebar`, `tabActiveBg`, `tabInactiveBg`; the `fg` of the line / edge colours
-(`borderLine`, `tabUnderline`, `panelEdge`, `findEdge`, `abbrevFg`, `msg*`). Some slots
-(`commandBar`, `accent`, `breadcrumbFg`, `success`, `indentGuide`, `progress`, `info*`, `lens*`,
-`git*`, `diff*`, `borderActive`, `currentLineBorder`) are for later packages; `Theme` does not
-read them yet. `key` is the text-format key (`docs/THEMES.md`).
+the `Theme` the views and the pixel painters draw with. Slots that only carry a colour use one
+component: the `bg` of `*Bg` slots, `sidebar`, `tabActiveBg`, `tabInactiveBg` (`bgOnly`); the `fg`
+of the line / edge colours (`borderLine`, `tabUnderline`, `panelEdge`, `findEdge`, `abbrevFg`,
+`msg*`). Each constructor's docstring says where its colour is drawn; a few VS Code roles are kept
+for a complete theme file although nothing draws them yet ("Not drawn yet.").
 
-Round 5 V2: 114 slots for the VS Code roles IDEiL had none for (activity bar, tab hover / borders,
-lists, inputs, buttons, badges, scrollbar slider states, menus, widgets, notifications, peek, the
-terminal and its 16 ANSI colours, …), each appended at the end of its group (the constructor order
-is `all`'s order, so `index` is the constructor index); the VS Code key behind every slot is in
-`Ideil/UI/ThemeVsCode.lean`. Most are for V3's chrome; the GUI backend reads `cursor`,
-`borderLine`, `editor` and `ansi*` (`IdeilGui.Palette`).
+The constructor order is `all`'s order, so `index` is the constructor index; a slot is appended at
+the end of its group. The VS Code key behind every slot is in `Ideil/UI/ThemeVsCode.lean`; `key`
+is the text-format key (`docs/THEMES.md`).
+
+## Main definitions
+
+* `ThemeSlot`: the slots.
+* `ThemeSlot.all`, `group`, `key`, `ofKey?`, `index`: the editor's order, its headings, the
+  theme file's keys.
+* `ThemeSlot.bgOnly`: the slots whose picker edits the background.
 -/
 
 namespace Ideil.UI
 
+/-- A named colour role of the design (see the module doc). -/
 inductive ThemeSlot where
   -- Editor
+  /-- The editor's text and background; the GUI's default cell colours and clear colour. -/
   | editor
+  /-- The line numbers in the editor's gutter. -/
   | gutter
+  /-- The current line's number in the gutter. -/
   | gutterCurrent
+  /-- The background of the current line; the GUI's code blocks in hovers use it too. -/
   | currentLineBg
+  /-- The background of selected text, in the editor and in the GUI's text fields. -/
   | selection
+  /-- The background of trailing whitespace (not on the current line). -/
   | trailingWsBg
+  /-- The background of the bracket pair around the cursor. -/
   | bracketMatchBg
+  /-- The background of find matches in the editor and of matches in the search results. -/
   | findMatchBg
+  /-- The background of the current find match. -/
   | findCurrentBg
+  /-- A pending unicode abbreviation (`\abc`); links in hovers, the welcome page and web tabs. -/
   | abbrevFg
+  /-- The indent guides (`│`) in the editor and the file tree. -/
   | indentGuide
+  /-- The border of the current line (`editor.lineHighlightBorder`). Not drawn yet. -/
   | currentLineBorder
-  -- round 5 V2
+  /-- The active indent guide (`editorIndentGuide.activeBackground1`). Not drawn yet. -/
   | indentGuideActive
+  /-- The border of the matching bracket pair (`editorBracketMatch.border`). Not drawn yet. -/
   | bracketMatchBorder
+  /-- Other occurrences of the selection (`editor.selectionHighlightBackground`). Not drawn yet. -/
   | selectionHighlightBg
+  /-- Occurrences of the word at the cursor (`editor.wordHighlightBackground`). Not drawn yet. -/
   | wordHighlightBg
+  /-- The selection in an unfocused editor (`editor.inactiveSelectionBackground`). Not drawn yet. -/
   | inactiveSelectionBg
+  /-- The text cursor in the GUI. -/
   | cursor
+  /-- Visible whitespace characters (`editorWhitespace.foreground`). Not drawn yet. -/
   | whitespace
+  /-- The highlight under a hover's word (`editor.hoverHighlightBackground`). Not drawn yet. -/
   | hoverHighlightBg
+  /-- The editor's column rulers (`editorRuler.foreground`). Not drawn yet. -/
   | ruler
+  /-- The code lens text (`editorCodeLens.foreground`). Not drawn yet. -/
   | codeLens
+  /-- A link under the pointer in the GUI: hover links and the Problems panel's file links. -/
   | linkActive
+  /-- The sticky scroll header's background (`editorStickyScroll.background`). Not drawn yet. -/
   | stickyScrollBg
   -- Tokens
+  /-- Keywords (`def`, `theorem`, `by`, …). -/
   | tokKeyword
+  /-- Hash commands (`#check`, `#eval`, …). -/
   | tokHashCommand
+  /-- Line comments (`-- …`) and block comments. -/
   | tokComment
+  /-- Doc comments (`/-- … -/`, `/-! … -/`). -/
   | tokDocComment
+  /-- String literals; also inline code in the Markdown preview. -/
   | tokString
+  /-- Interpolation braces inside a string (`s!"…{x}…"`). -/
   | tokInterp
+  /-- Character literals (`'a'`). -/
   | tokChar
+  /-- Numeric literals. -/
   | tokNumber
+  /-- Attributes and modifiers (`@[simp]`, `private`, …); emphasis in the Markdown preview. -/
   | tokAttribute
+  /-- `sorry`. -/
   | tokSorry
+  /-- Operators and punctuation (the editor's own colours unless the theme sets it). -/
   | tokSymbol
+  /-- Identifiers (the editor's own colours unless the theme sets it). -/
   | tokIdent
+  /-- Plain text the lexer does not classify (the editor's own colours unless set). -/
   | tokText
   -- Semantic
+  /-- Functions and constants, from the semantic overlay and the infoview's goals. -/
   | semFunction
+  /-- Local variables, from the semantic overlay and the infoview's goals. -/
   | semVariable
+  /-- Structure fields (properties), from the semantic overlay. -/
   | semProperty
   -- Chrome
+  /-- The tab strip: inactive tab text and the strip's background. -/
   | tabBar
+  /-- The active tab: its text and background. -/
   | tabActive
+  /-- The background of the active tab; the fallback surface of GUI widgets without a colour. -/
   | tabActiveBg
+  /-- The background of the inactive tabs and the tab strip. -/
   | tabInactiveBg
+  /-- The line on top of the active tab. -/
   | tabUnderline
+  /-- The pane borders in the terminal. -/
   | border
+  /-- The edge lines between panes in the GUI, and the fallback of every border without a slot. -/
   | borderLine
+  /-- A border being dragged, in the terminal. -/
   | borderActive
+  /-- Pane headings: infoview section titles, welcome page and theme editor headings. -/
   | header
+  /-- Dim text: placeholders, hints, inactive labels and unfocused text. -/
   | dim
+  /-- The status bar: its text and background. -/
   | status
+  /-- The message line while a confirmation is pending. -/
   | confirm
+  /-- Popups: completion, menus, quick pick and dialog text and background. -/
   | popup
+  /-- The selected row of a popup or quick pick. -/
   | popupSel
+  /-- The border and title of the prompt boxes in the terminal. -/
   | promptBorder
+  /-- The border of the help box in the terminal. -/
   | helpBorder
+  /-- The command bar's centre box, and its active layout glyphs. -/
   | commandBar
+  /-- The accent colour: dragged borders, active glyphs, links and fallbacks of focus colours. -/
   | accent
+  /-- The text of the breadcrumbs row. -/
   | breadcrumbFg
+  /-- The `Goals accomplished ✓` message and the declaration check marks. -/
   | success
+  /-- The sidebar's background (the file tree). -/
   | sidebar
-  -- round 5 V2
+  /-- The sidebar's text. -/
   | sidebarFg
+  /-- The sidebar's title (`Explorer`). -/
   | sidebarTitle
+  /-- The sidebar's section headers (`sideBarSectionHeader.*`). Not drawn yet. -/
   | sectionHeader
+  /-- The line above a section header in the sidebar, in the GUI. -/
   | sectionHeaderBorder
+  /-- The activity bar: icons and background, in the GUI. -/
   | activityBar
+  /-- The activity bar's inactive icons, in the GUI. -/
   | activityBarInactiveFg
+  /-- The marker beside the active activity bar icon (`activityBar.activeBorder`). Not drawn yet. -/
   | activityBarActiveBorder
+  /-- The background of an active item: the activity bar's icon and enabled toggle buttons. -/
   | activityBarActiveBg
+  /-- The border between the activity bar, the sidebar and the editor, in the GUI. -/
   | activityBarBorder
+  /-- Count badges: the activity bar's and the panel tabs' numbers, in the GUI. -/
   | badge
+  /-- The border between tabs, in the GUI. -/
   | tabBorder
+  /-- The background of the tab strip in the GUI (`editorGroupHeader.connectedTabsBackground`). -/
   | tabBarBorder
+  /-- A tab under the pointer: its text and background, in the GUI. -/
   | tabHover
+  /-- The text of the inactive tabs, in the GUI. -/
   | tabInactiveFg
+  /-- The text of the active tab of an unfocused group, in the GUI. -/
   | tabUnfocusedActiveFg
+  /-- The background of the breadcrumbs row, in the GUI. -/
   | breadcrumbBg
+  /-- The focused breadcrumb's text, in the GUI. -/
   | breadcrumbFocusFg
+  /-- The border above the status bar (`statusBar.border`). Not drawn yet. -/
   | statusBarBorder
+  /-- The background of a status bar item under the pointer, in the GUI. -/
   | statusItemHoverBg
+  /-- A prominent status bar item (`statusBarItem.prominent*`). Not drawn yet. -/
   | statusItemProminent
+  /-- An error status bar item (`statusBarItem.error*`). Not drawn yet. -/
   | statusItemError
+  /-- A warning status bar item (`statusBarItem.warning*`). Not drawn yet. -/
   | statusItemWarning
+  /-- The scrollbar slider at rest, in the GUI. -/
   | scrollbarSliderBg
+  /-- The scrollbar slider under the pointer, in the GUI. -/
   | scrollbarSliderHoverBg
+  /-- The scrollbar slider while dragged, in the GUI. -/
   | scrollbarSliderActiveBg
+  /-- The shadow of a scrolled editor (`scrollbar.shadow`). Not drawn yet. -/
   | scrollbarShadow
+  /-- The border of the focused control (find field, quick pick, dialog), in the GUI. -/
   | focusBorder
+  /-- The background of floating widgets (find bar, dialogs, help, colour picker), in the GUI. -/
   | widget
+  /-- The border of floating widgets (find bar, dialogs, help, quick pick) in the GUI. -/
   | widgetBorder
+  /-- The shadow under the find bar and the quick pick, in the GUI. -/
   | widgetShadow
+  /-- Text fields: the find bar's field background and the text caret, in the GUI. -/
   | input
+  /-- The border of text fields (find bar, dialogs, web address bar, colour picker), in the GUI. -/
   | inputBorder
+  /-- The placeholder text of the quick pick's input, in the GUI. -/
   | inputPlaceholder
+  /-- Dropdown controls (`dropdown.foreground`, `dropdown.background`). Not drawn yet. -/
   | dropdown
+  /-- The border of a dropdown control (`dropdown.border`). Not drawn yet. -/
   | dropdownBorder
+  /-- The primary button (dialogs, theme editor): text and background, in the GUI. -/
   | button
+  /-- The primary button's background under the pointer, in the GUI. -/
   | buttonHoverBg
+  /-- The border of buttons (dialogs, panel buttons, theme editor), in the GUI. -/
   | buttonBorder
+  /-- Secondary buttons: text and background (dialogs, panel, theme editor), in the GUI. -/
   | buttonSecondary
+  /-- The selected row of a focused list (file tree, panel lists): text and background. -/
   | listActiveSel
+  /-- The selected row of an unfocused list, and the active panel tab: text and background. -/
   | listInactiveSel
+  /-- A list row or tab under the pointer: text and background, in the GUI. -/
   | listHover
+  /-- The outline around the focused row of a list, in the GUI. -/
   | listFocusOutline
+  /-- The matched characters in a list (quick pick, completion), in the GUI. -/
   | listHighlight
+  /-- The context menu: text and background, in the GUI. -/
   | menu
+  /-- The selected row of a menu: text and background, in the GUI. -/
   | menuSel
+  /-- The border of a menu, in the GUI. -/
   | menuBorder
+  /-- The separator line between menu groups (`menu.separatorBackground`). Not drawn yet. -/
   | menuSeparator
+  /-- The completion list: text and background, in the GUI. -/
   | suggest
+  /-- The background of the selected completion row, in the GUI. -/
   | suggestSelBg
+  /-- The border of the completion list, in the GUI. -/
   | suggestBorder
+  /-- The matched characters in the completion list, in the GUI. -/
   | suggestHighlight
+  /-- The hover box: text and background, in the GUI. -/
   | hover
+  /-- The border of the hover box, in the GUI. -/
   | hoverBorder
+  /-- The notification toast: text and background, in the GUI. -/
   | notification
+  /-- The border of the notification toast, in the GUI. -/
   | notificationBorder
+  /-- The notification center's header (`notificationCenterHeader.*`). Not drawn yet. -/
   | notificationHeader
+  /-- The border of a peek view (`peekView.border`). Not drawn yet. -/
   | peekBorder
+  /-- The title row of a peek view (`peekViewTitle*`). Not drawn yet. -/
   | peekTitle
+  /-- The editor background of a peek view (`peekViewEditor.background`). Not drawn yet. -/
   | peekEditorBg
+  /-- The result list of a peek view (`peekViewResult.*`). Not drawn yet. -/
   | peekResult
+  /-- Matches in a peek view's editor (`peekViewEditor.matchHighlightBackground`). Not drawn yet. -/
   | peekMatchBg
+  /-- The title bar: text and background, in the GUI. -/
   | titleBar
+  /-- The border below the title bar (`titleBar.border`). Not drawn yet. -/
   | titleBarBorder
+  /-- The border of the command bar's centre box, in the GUI. -/
   | commandBarBorder
+  /-- The border around the editor group, in the GUI. -/
   | editorGroupBorder
+  /-- The colour of toolbar and widget icons (close, infoview and panel buttons), in the GUI. -/
   | iconFg
+  /-- The background of a toolbar button under the pointer, in the GUI. -/
   | toolbarHoverBg
+  /-- The line of a pane divider under the pointer, in the GUI. -/
   | sashHover
+  /-- The group labels in a quick pick (`pickerGroup.foreground`). Not drawn yet. -/
   | pickerGroup
+  /-- The separator line between the groups of a quick pick, in the GUI. -/
   | pickerGroupBorder
   -- Infoview
+  /-- The goal text in the infoview. -/
   | infoGoal
+  /-- The hypothesis names in the infoview. -/
   | infoHyp
+  /-- The turnstile (`⊢`) in the infoview. -/
   | infoTurnstile
+  /-- The case labels in the infoview. -/
   | infoCase
+  /-- Metavariables (`?m.5`) in the infoview's goal text. -/
   | infoStale
   -- Panel
+  /-- The panel's header: text and background (the active panel tab's text in the GUI). -/
   | panelHeader
+  /-- The selected row of the build panel and the Problems list in the terminal. -/
   | panelSel
+  /-- Error lines in the build panel, and the find bar's "No results" in the GUI. -/
   | panelError
+  /-- The top edge of the panel, in the GUI. -/
   | panelEdge
+  /-- The top edge of the find bar, in the GUI. -/
   | findEdge
+  /-- The elaboration progress mark (`▎`) in the gutter. -/
   | progress
-  -- round 5 V2
+  /-- The panel's text and background, in the GUI. -/
   | panel
+  /-- The border around the panel, in the GUI. -/
   | panelBorder
+  /-- The inactive panel tabs' text, in the GUI. -/
   | panelTitleInactive
   -- Diagnostics
+  /-- Error diagnostics in the editor: the underlined text. -/
   | diagError
+  /-- Warning diagnostics in the editor: the underlined text. -/
   | diagWarning
+  /-- Information diagnostics in the editor: the underlined text. -/
   | diagInfo
+  /-- The text of error messages (message line, infoview, dialogs). -/
   | msgError
+  /-- The text of warning messages (message line, infoview, dialogs). -/
   | msgWarning
+  /-- The text of information messages (message line, infoview, dialogs). -/
   | msgInfo
+  /-- The error lens: the error message after a line. -/
   | lensError
+  /-- The error lens: the warning message after a line. -/
   | lensWarning
+  /-- The error lens: the information message after a line. -/
   | lensInfo
-  -- round 5 V2
+  /-- Hint diagnostics (`editorHint.foreground`). Not drawn yet. -/
   | diagHint
   -- Git
+  /-- Added lines: the gutter mark and the tree's added / untracked marks. -/
   | gitAdded
+  /-- Modified lines: the gutter mark, the tree's mark and the diff tab's changed rows. -/
   | gitModified
+  /-- Deleted lines: the gutter mark and the tree's deleted mark. -/
   | gitDeleted
+  /-- The background of added (and changed) lines of the right side of a diff tab. -/
   | diffAddedBg
+  /-- The background of removed (and changed) lines of the left side of a diff tab. -/
   | diffRemovedBg
-  -- round 5 V2
+  /-- Added text inside a diff line (`diffEditor.insertedTextBackground`). Not drawn yet. -/
   | diffAddedTextBg
+  /-- Removed text inside a diff line (`diffEditor.removedTextBackground`). Not drawn yet. -/
   | diffRemovedTextBg
+  /-- An added file's name in the tree (`gitDecoration.addedResourceForeground`). Not drawn yet. -/
   | gitTreeAdded
+  /-- A modified file in the tree (`gitDecoration.modifiedResourceForeground`). Not drawn yet. -/
   | gitTreeModified
+  /-- A deleted file in the tree (`gitDecoration.deletedResourceForeground`). Not drawn yet. -/
   | gitTreeDeleted
+  /-- An untracked file in the tree (`gitDecoration.untrackedResourceForeground`). Not drawn yet. -/
   | gitTreeUntracked
+  /-- An ignored file in the tree (`gitDecoration.ignoredResourceForeground`). Not drawn yet. -/
   | gitTreeIgnored
+  /-- A conflicting file in the tree (`gitDecoration.conflicting*`). Not drawn yet. -/
   | gitTreeConflict
-  -- Terminal (round 5 V2)
+  -- Terminal
+  /-- The terminal panel's text and background (`terminal.foreground`). Not drawn yet. -/
   | terminal
+  /-- The terminal panel's cursor (`terminalCursor.foreground`). Not drawn yet. -/
   | terminalCursor
+  /-- The terminal panel's selection (`terminal.selectionBackground`). Not drawn yet. -/
   | terminalSelectionBg
+  /-- ANSI colour 0 (black) of the GUI's cells (`terminal.ansiBlack`). -/
   | ansiBlack
+  /-- ANSI colour 1 (red) of the GUI's cells (`terminal.ansiRed`). -/
   | ansiRed
+  /-- ANSI colour 2 (green) of the GUI's cells (`terminal.ansiGreen`). -/
   | ansiGreen
+  /-- ANSI colour 3 (yellow) of the GUI's cells (`terminal.ansiYellow`). -/
   | ansiYellow
+  /-- ANSI colour 4 (blue) of the GUI's cells (`terminal.ansiBlue`). -/
   | ansiBlue
+  /-- ANSI colour 5 (magenta) of the GUI's cells (`terminal.ansiMagenta`). -/
   | ansiMagenta
+  /-- ANSI colour 6 (cyan) of the GUI's cells (`terminal.ansiCyan`). -/
   | ansiCyan
+  /-- ANSI colour 7 (white) of the GUI's cells (`terminal.ansiWhite`). -/
   | ansiWhite
+  /-- ANSI colour 8 (bright black) of the GUI's cells (`terminal.ansiBrightBlack`). -/
   | ansiBrightBlack
+  /-- ANSI colour 9 (bright red) of the GUI's cells (`terminal.ansiBrightRed`). -/
   | ansiBrightRed
+  /-- ANSI colour 10 (bright green) of the GUI's cells (`terminal.ansiBrightGreen`). -/
   | ansiBrightGreen
+  /-- ANSI colour 11 (bright yellow) of the GUI's cells (`terminal.ansiBrightYellow`). -/
   | ansiBrightYellow
+  /-- ANSI colour 12 (bright blue) of the GUI's cells (`terminal.ansiBrightBlue`). -/
   | ansiBrightBlue
+  /-- ANSI colour 13 (bright magenta) of the GUI's cells (`terminal.ansiBrightMagenta`). -/
   | ansiBrightMagenta
+  /-- ANSI colour 14 (bright cyan) of the GUI's cells (`terminal.ansiBrightCyan`). -/
   | ansiBrightCyan
+  /-- ANSI colour 15 (bright white) of the GUI's cells (`terminal.ansiBrightWhite`). -/
   | ansiBrightWhite
 deriving Repr, BEq, Inhabited
 
@@ -229,15 +421,41 @@ namespace ThemeSlot
 
 /-- Every slot, in editor order (grouped). -/
 def all : Array ThemeSlot := #[
-  .editor, .gutter, .gutterCurrent, .currentLineBg, .selection, .trailingWsBg, .bracketMatchBg, .findMatchBg, .findCurrentBg, .abbrevFg, .indentGuide, .currentLineBorder, .indentGuideActive, .bracketMatchBorder, .selectionHighlightBg, .wordHighlightBg, .inactiveSelectionBg, .cursor, .whitespace, .hoverHighlightBg, .ruler, .codeLens, .linkActive, .stickyScrollBg,
-  .tokKeyword, .tokHashCommand, .tokComment, .tokDocComment, .tokString, .tokInterp, .tokChar, .tokNumber, .tokAttribute, .tokSorry, .tokSymbol, .tokIdent, .tokText,
+  .editor, .gutter, .gutterCurrent, .currentLineBg, .selection, .trailingWsBg, .bracketMatchBg,
+  .findMatchBg, .findCurrentBg, .abbrevFg, .indentGuide, .currentLineBorder, .indentGuideActive,
+  .bracketMatchBorder, .selectionHighlightBg, .wordHighlightBg, .inactiveSelectionBg, .cursor,
+  .whitespace, .hoverHighlightBg, .ruler, .codeLens, .linkActive, .stickyScrollBg,
+  .tokKeyword, .tokHashCommand, .tokComment, .tokDocComment, .tokString, .tokInterp, .tokChar,
+  .tokNumber, .tokAttribute, .tokSorry, .tokSymbol, .tokIdent, .tokText,
   .semFunction, .semVariable, .semProperty,
-  .tabBar, .tabActive, .tabActiveBg, .tabInactiveBg, .tabUnderline, .border, .borderLine, .borderActive, .header, .dim, .status, .confirm, .popup, .popupSel, .promptBorder, .helpBorder, .commandBar, .accent, .breadcrumbFg, .success, .sidebar, .sidebarFg, .sidebarTitle, .sectionHeader, .sectionHeaderBorder, .activityBar, .activityBarInactiveFg, .activityBarActiveBorder, .activityBarActiveBg, .activityBarBorder, .badge, .tabBorder, .tabBarBorder, .tabHover, .tabInactiveFg, .tabUnfocusedActiveFg, .breadcrumbBg, .breadcrumbFocusFg, .statusBarBorder, .statusItemHoverBg, .statusItemProminent, .statusItemError, .statusItemWarning, .scrollbarSliderBg, .scrollbarSliderHoverBg, .scrollbarSliderActiveBg, .scrollbarShadow, .focusBorder, .widget, .widgetBorder, .widgetShadow, .input, .inputBorder, .inputPlaceholder, .dropdown, .dropdownBorder, .button, .buttonHoverBg, .buttonBorder, .buttonSecondary, .listActiveSel, .listInactiveSel, .listHover, .listFocusOutline, .listHighlight, .menu, .menuSel, .menuBorder, .menuSeparator, .suggest, .suggestSelBg, .suggestBorder, .suggestHighlight, .hover, .hoverBorder, .notification, .notificationBorder, .notificationHeader, .peekBorder, .peekTitle, .peekEditorBg, .peekResult, .peekMatchBg, .titleBar, .titleBarBorder, .commandBarBorder, .editorGroupBorder, .iconFg, .toolbarHoverBg, .sashHover, .pickerGroup, .pickerGroupBorder,
+  .tabBar, .tabActive, .tabActiveBg, .tabInactiveBg, .tabUnderline, .border, .borderLine,
+  .borderActive, .header, .dim, .status, .confirm, .popup, .popupSel, .promptBorder, .helpBorder,
+  .commandBar, .accent, .breadcrumbFg, .success, .sidebar, .sidebarFg, .sidebarTitle,
+  .sectionHeader, .sectionHeaderBorder, .activityBar, .activityBarInactiveFg,
+  .activityBarActiveBorder, .activityBarActiveBg, .activityBarBorder, .badge, .tabBorder,
+  .tabBarBorder, .tabHover, .tabInactiveFg, .tabUnfocusedActiveFg, .breadcrumbBg,
+  .breadcrumbFocusFg, .statusBarBorder, .statusItemHoverBg, .statusItemProminent, .statusItemError,
+  .statusItemWarning, .scrollbarSliderBg, .scrollbarSliderHoverBg, .scrollbarSliderActiveBg,
+  .scrollbarShadow, .focusBorder, .widget, .widgetBorder, .widgetShadow, .input, .inputBorder,
+  .inputPlaceholder, .dropdown, .dropdownBorder, .button, .buttonHoverBg, .buttonBorder,
+  .buttonSecondary, .listActiveSel, .listInactiveSel, .listHover, .listFocusOutline, .listHighlight,
+  .menu, .menuSel, .menuBorder, .menuSeparator, .suggest, .suggestSelBg, .suggestBorder,
+  .suggestHighlight, .hover, .hoverBorder, .notification, .notificationBorder, .notificationHeader,
+  .peekBorder, .peekTitle, .peekEditorBg, .peekResult, .peekMatchBg, .titleBar, .titleBarBorder,
+  .commandBarBorder, .editorGroupBorder, .iconFg, .toolbarHoverBg, .sashHover, .pickerGroup,
+  .pickerGroupBorder,
   .infoGoal, .infoHyp, .infoTurnstile, .infoCase, .infoStale,
-  .panelHeader, .panelSel, .panelError, .panelEdge, .findEdge, .progress, .panel, .panelBorder, .panelTitleInactive,
-  .diagError, .diagWarning, .diagInfo, .msgError, .msgWarning, .msgInfo, .lensError, .lensWarning, .lensInfo, .diagHint,
-  .gitAdded, .gitModified, .gitDeleted, .diffAddedBg, .diffRemovedBg, .diffAddedTextBg, .diffRemovedTextBg, .gitTreeAdded, .gitTreeModified, .gitTreeDeleted, .gitTreeUntracked, .gitTreeIgnored, .gitTreeConflict,
-  .terminal, .terminalCursor, .terminalSelectionBg, .ansiBlack, .ansiRed, .ansiGreen, .ansiYellow, .ansiBlue, .ansiMagenta, .ansiCyan, .ansiWhite, .ansiBrightBlack, .ansiBrightRed, .ansiBrightGreen, .ansiBrightYellow, .ansiBrightBlue, .ansiBrightMagenta, .ansiBrightCyan, .ansiBrightWhite]
+  .panelHeader, .panelSel, .panelError, .panelEdge, .findEdge, .progress, .panel, .panelBorder,
+  .panelTitleInactive,
+  .diagError, .diagWarning, .diagInfo, .msgError, .msgWarning, .msgInfo, .lensError, .lensWarning,
+  .lensInfo, .diagHint,
+  .gitAdded, .gitModified, .gitDeleted, .diffAddedBg, .diffRemovedBg, .diffAddedTextBg,
+  .diffRemovedTextBg, .gitTreeAdded, .gitTreeModified, .gitTreeDeleted, .gitTreeUntracked,
+  .gitTreeIgnored, .gitTreeConflict,
+  .terminal, .terminalCursor, .terminalSelectionBg, .ansiBlack, .ansiRed, .ansiGreen, .ansiYellow,
+  .ansiBlue, .ansiMagenta, .ansiCyan, .ansiWhite, .ansiBrightBlack, .ansiBrightRed,
+  .ansiBrightGreen, .ansiBrightYellow, .ansiBrightBlue, .ansiBrightMagenta, .ansiBrightCyan,
+  .ansiBrightWhite]
 
 /-- Group heading (theme editor). -/
 def group : ThemeSlot → String
@@ -621,15 +839,15 @@ def key : ThemeSlot → String
   | .gitTreeIgnored => "git.treeIgnored"
   | .gitTreeConflict => "git.treeConflict"
 
-/-- F-4 (QA6-410): the slots that only use their background colour (`*Bg`, `sidebar`): Enter
-opens the picker on the background for them. -/
+/-- Whether the slot only uses its background colour (`*Bg`, `sidebar`): the theme editor's
+Enter opens the picker on the background for it. -/
 def bgOnly (sl : ThemeSlot) : Bool := sl.key.endsWith "Bg" || sl == .sidebar
 
 /-- The slot of a text-format key. -/
 def ofKey? (k : String) : Option ThemeSlot := all.find? (·.key == k)
 
-/-- Position in `all` (round 5 V2: the constructor index; `all` lists the constructors in order,
-unit-checked). -/
+/-- The position in `all`: the constructor index (`all` lists the constructors in order, which a
+unit test checks). -/
 def index (sl : ThemeSlot) : Nat := sl.ctorIdx
 
 end ThemeSlot
