@@ -1,22 +1,30 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Rt.IO
 import Ideil.UI.ThemeSpec
 import Ideil.Project.ConfigDir
 
 /-!
-# Theme file (WP3-U10a)
+# Theme file
 
-`~/.config/ideil/theme.conf` holds a `ThemeSpec` in the text format of `ThemeSpec.toLines`
-(`docs/THEMES.md`). `IDEIL_THEME` picks the start theme:
+`~/.config/ideil/theme.conf` holds a `ThemeSpec` in the text format of `ThemeSpec.toLines`.
+`IDEIL_THEME` picks the start theme:
 
 * unset: the file if it exists, else the built-in default theme;
 * `off`: the built-in default theme, no file is read (the pty harness default);
 * `dark` / `light`: that preset (the file, if any, is still offered as "Custom");
 * anything else: a path to read instead of the default file (and to save to).
 
-The built-in default is `none`: each shell then picks its own variant (`State.darkPreset`: Dark 2026
-in the GUI, its terminal variant on a full-colour terminal, Dark+ on a 256-colour one, the 16-colour
-tokens otherwise; round 5 V2 made Dark 2026 the default, Dark+ before). Read synchronously at launch (`initialState`); saved by
-the shell's `Cmd.io (.saveTheme spec)` job.
+The built-in default is `none`: each shell then picks its own variant (`State.darkPreset`: Dark
+2026 in the GUI, its terminal variant on a full-colour terminal, Dark+ on a 256-colour one, the
+16-colour tokens otherwise). Read synchronously at launch (`initialState`); saved by the shell's
+`Cmd.io (.saveTheme spec)` job.
+
+## References
+
+* `docs/THEMES.md`: the theme file format.
 -/
 
 namespace Ideil.Project.ThemeFile
@@ -28,7 +36,7 @@ with `IDEIL_THEME=off` or no `HOME`. -/
 def pathFor (env home : Option String) : Option System.FilePath :=
   ConfigDir.resolve env home "theme.conf" (defaultWords := ["light", "dark"])
 
-/-- F (QA6-506): set by the test executables: the theme file is never read or written (as
+/-- Set by the test executables: the theme file is never read or written (as
 `IDEIL_THEME=off`, and the editor's Save has nowhere to write). -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
 
@@ -37,6 +45,7 @@ def themeEnv : IO (Option String) := do
   if ← disabled.get then return some "off"
   IO.getEnv "IDEIL_THEME"
 
+/-- The theme file in use (`none`: off, or `disabled` is set); see `pathFor`. -/
 def path : IO (Option System.FilePath) := do
   return pathFor (← themeEnv) (← IO.getEnv "HOME")
 
@@ -44,7 +53,7 @@ def path : IO (Option System.FilePath) := do
 def read? (f : System.FilePath) : IO (Option ThemeSpec) := do
   return (← ConfigDir.readText? f).map ThemeSpec.ofText
 
-/-- F-4 (QA6-413): the message about the theme file's ignored lines, once at launch (`none`:
+/-- The message about the theme file's ignored lines, once at launch (`none`:
 no file, or every line read). -/
 def badLinesReport (env home : Option String) : IO (Option String) := do
   let some f := pathFor env home | return none
@@ -55,7 +64,8 @@ def badLinesReport (env home : Option String) : IO (Option String) := do
   catch _ => return none
 
 /-- `(start, custom)` for an `IDEIL_THEME` value: the theme to start with (`none` = the
-built-in Dark+) and the file's spec (the "Custom (theme.conf)" entry). -/
+built-in default, which each shell resolves) and the file's spec (the "Custom (theme.conf)"
+entry). -/
 def choose (env home : Option String) : IO (Option ThemeSpec × Option ThemeSpec) := do
   let file ← match pathFor env home with
     | some f => read? f
@@ -75,7 +85,7 @@ def save (sp : ThemeSpec) : IO (Bool × String) := do
   let some f ← path | return (false, "")
   return (← ConfigDir.writeText f sp.complete.toText, f.toString)
 
-/-- WP3-U10b: the theme editor's Save: `save`, or with `IDEIL_THEME=off` the default file
+/-- The theme editor's Save: `save`, or with `IDEIL_THEME=off` the default file
 `~/.config/ideil/theme.conf` (the editor always has somewhere to write). -/
 def saveHome (sp : ThemeSpec) : IO (Bool × String) := do
   if ← disabled.get then return (false, "")

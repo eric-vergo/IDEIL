@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Rt.IO
 import Ideil.UI.SessionText
 import Ideil.Project.ConfigDir
 
 /-!
-# Session files (round 4 W2)
+# Session files
 
 One file per workspace root under `~/.config/ideil/sessions/` (named by the hex of the root
 string's hash), holding a `Session` (`Ideil/UI/SessionText.lean`). `IDEIL_SESSION=<dir>`
@@ -18,7 +22,8 @@ namespace Ideil.Project.Session
 open Ideil.UI
 
 /-- The sessions directory; `none` with `IDEIL_SESSION=off` or no `HOME`. -/
-def dirFor (env home : Option String) : Option System.FilePath := ConfigDir.resolve env home "sessions"
+def dirFor (env home : Option String) : Option System.FilePath :=
+  ConfigDir.resolve env home "sessions"
 
 /-- Set by the test executables: no session file is read or written. -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
@@ -26,6 +31,8 @@ initialize disabled : IO.Ref Bool ← IO.mkRef false
 /-- Set by a test (never by the apps): this directory, even while `disabled`. -/
 initialize testDir : IO.Ref (Option System.FilePath) ← IO.mkRef none
 
+/-- The sessions directory in use, from the environment (`none`: off, or `disabled` is set;
+`testDir` overrides both). -/
 def dir : IO (Option System.FilePath) := do
   if let some d ← testDir.get then return some d
   if ← disabled.get then return none
@@ -37,10 +44,10 @@ def fileName (root : String) : String := String.ofList (Nat.toDigits 16 root.has
 /-- `root`'s session file in `d`. -/
 def fileIn (d : System.FilePath) (root : String) : System.FilePath := d / fileName root
 
-/-- FV (QA7-501): the spelling a session is keyed on: `root`'s real path (`realpath(3)`, so
-`/tmp/rok4` and `/private/tmp/rok4`, or a symlinked folder and its target, name one session), or
-`root` as given when that fails (a folder that is gone). Sessions written before this under a
-non-canonical spelling are not migrated (their file is keyed on that spelling). -/
+/-- The spelling a session is keyed on: `root`'s real path (`realpath(3)`, so `/tmp/rok4` and
+`/private/tmp/rok4`, or a symlinked folder and its target, name one session), or `root` as given
+when that fails (a folder that is gone). A session file named after a non-canonical spelling is
+not found under the canonical name. -/
 def canonical (root : String) : IO String := ConfigDir.canonical root
 
 /-- `root`'s session file (`none`: sessions off), keyed on `canonical root`. -/
@@ -48,16 +55,17 @@ def fileFor (root : System.FilePath) : IO (Option System.FilePath) := do
   let some d ← dir | return none
   return some (fileIn d (← canonical root.toString))
 
-/-- F-1 (QA7-106): why the last load ignored a session file (`""`: it did not); `takeIgnored`
+/-- Why the last load ignored a session file (`""`: it did not); `takeIgnored`
 reads and clears it. -/
 initialize lastIgnored : IO.Ref String ← IO.mkRef ""
 
+/-- The reason the last load ignored a session file (`""`: it did not), which this call clears. -/
 def takeIgnored : IO String := lastIgnored.modifyGet fun r => (r, "")
 
 /-- The session in `f` for `root` (`none`: absent, unreadable, another version, another root;
-the same folder spelled another way is the same root, `canonical`).
-F-1 (QA7-106): an unreadable file or another version is moved aside to `<file>.bad` (so the next
-save does not overwrite it and the message comes once) and its reason kept in `lastIgnored`. -/
+the same folder spelled another way is the same root, `canonical`). An unreadable file or another
+version is moved aside to `<file>.bad` (so the next save does not overwrite it and the message
+comes once) and its reason kept in `lastIgnored`. -/
 def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
   try
     unless ← Ideil.Rt.IO.fileExists f do return none
@@ -67,7 +75,7 @@ def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
       lastIgnored.set s!"{Session.ignoreReason t} (kept as {f.fileName.getD ""}.bad)"
       return none
     if s.root == root then return some s
-    -- FV (QA7-501): the file was saved under another spelling of the same folder
+    -- the file was saved under another spelling of the same folder
     return if (← canonical s.root) == (← canonical root) then some s else none
   catch _ => return none
 
@@ -75,6 +83,7 @@ def loadFrom (f : System.FilePath) (root : String) : IO (Option Session) := do
 def saveTo (f : System.FilePath) (sess : Session) : IO Bool := do
   ConfigDir.writeText f sess.toText
 
+/-- `root`'s session from the sessions directory (`none`: sessions off, or see `loadFrom`). -/
 def load (root : System.FilePath) : IO (Option Session) := do
   let some f ← fileFor root | return none
   loadFrom f root.toString

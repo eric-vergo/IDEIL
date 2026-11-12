@@ -208,3 +208,7 @@ only).
   pattern for a later conversion. Main `a93dbee` merged: R6B5aHit digests identical to main's, names = main +
   22, accept.sh ACCEPT PASS (13 checks, 348 s), 0 new crash dumps. `docs/status/WP6-B5b.md`.
 
+- 2026-11-11 C2b (Opus, `wt-c2b`): style pass over `Ideil/Engine/`, `Ideil/Project/`, `EngineMain`, `Main`,
+  `Ideil` (41 files): headers, module docstrings, 470 → 0 undocumented, 333 → 0 ticket refs, 147 → 8 long
+  lines (string literals only); token reduction and test names unchanged; 37 files enforced; wrong docstrings
+  corrected (three engines in `Engine.Types`, Serve's backslash, …). `docs/status/WP6-C2b.md`.

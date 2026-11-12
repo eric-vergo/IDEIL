@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Ideil.Engine.Types
 
@@ -8,8 +12,12 @@ import Ideil.Engine.Types
 `IDEIL_SPANS_CHECK`) and returns, per printed line, the `Span`s of that line, read off the
 delaborator's tags: `ppExprWithInfos` gives a tagged `Format` plus the `Elab.Info` of every tag,
 `TaggedText.prettyTagged` lays it out exactly like `Format.pretty` (both run `prettyM w 0`), and
-`flatten` walks the result with the stack of enclosing tags. docs/plan3/engine.md §3.1,
-docs/decisions/WP3-E2a-spans.md.
+`flatten` walks the result with the stack of enclosing tags. `innermostTagAt` finds the tag
+under a character, for hovers inside goals.
+
+## References
+
+* `docs/decisions/WP3-E2a-spans.md`: the design of goal spans.
 -/
 
 namespace Ideil.Engine.Embedded
@@ -27,10 +35,14 @@ constant head (which the delaborator does not tag separately unless `pp.tagAppFn
 so identifier tokens directly inside (`Nat.succ` in `Nat.succ n`, `.x` in `p.x`) become
 `.const head`. -/
 structure TagKind where
+  /-- The kind of the tag's expression. -/
   kind : SpanKind := .other
+  /-- For an `.other` application: its constant head. -/
   head? : Option Name := none
   deriving BEq, Repr, Inhabited
 
+/-- The span kind of an expression: constant, free variable, sort, literal (also a numeral
+`OfNat.ofNat _ n _`), metavariable, else `other`. -/
 def kindOfExpr (e : Expr) : SpanKind :=
   match e.consumeMData with
   | .const n _ => .const n
@@ -48,6 +60,7 @@ def kindOfInfo : Option Elab.Info → SpanKind
   | some (.ofFieldInfo fi) => .const fi.projName
   | _ => .other
 
+/-- The `TagKind` of a tag's info: its kind, plus the head constant when the kind is `other`. -/
 def tagKindOfInfo (i? : Option Elab.Info) : TagKind :=
   let kind := kindOfInfo i?
   let expr? : Option Expr := match i? with
@@ -93,10 +106,15 @@ def classifyToken (tok : String) (inner? : Option TagKind) : SpanKind :=
 
 /-- One token on a line: `[start, stop)`, kind, innermost tag id, blank. -/
 structure SpanSeg where
+  /-- The first codepoint column. -/
   start : Nat
+  /-- The first codepoint column after the token. -/
   stop : Nat
+  /-- The token's kind (`other` for a blank). -/
   kind : SpanKind
+  /-- The id of the innermost enclosing tag, if any. -/
   tag? : Option Nat
+  /-- The token is a run of spaces or tabs. -/
   blank : Bool
   deriving Inhabited
 
@@ -113,6 +131,8 @@ def mergeSegs (segs : Array SpanSeg) : Array Span := Id.run do
     out := out.push ({ start := s.start, stop := s.stop, kind := s.kind }, s.tag?)
   return out.map (·.1)
 
+/-- `flatten`'s walk: appends the tokens of `tt` to the current line's segments, under the
+enclosing tags `stack` (innermost first); the state is the lines so far and the column. -/
 partial def flattenGo (kindOf : Nat → TagKind) (stack : List (Nat × TagKind)) :
     TaggedText (Nat × Nat) → StateM (Array (Array SpanSeg) × Nat) Unit
   | .text s => do
@@ -136,6 +156,8 @@ def flatten (kindOf : Nat → TagKind) (tt : TaggedText (Nat × Nat)) : Array (A
   let ((), (lines, _)) := (flattenGo kindOf [] tt).run (#[#[]], 0)
   lines.map mergeSegs
 
+/-- `innermostTagAt`'s walk: the state is the current line and column and, once found, the
+innermost tag at the target (`some none`: untagged, or the line ended before `col`). -/
 partial def innermostGo (line col : Nat) (stack : List (Nat × Nat)) :
     TaggedText (Nat × Nat) → StateM (Nat × Nat × Option (Option (Nat × Nat))) Unit
   | .text s => do
@@ -149,7 +171,7 @@ partial def innermostGo (line col : Nat) (stack : List (Nat × Nat)) :
   | .append as => as.forM (innermostGo line col stack)
   | .tag t a => innermostGo line col (t :: stack) a
 
-/-- For E2b (hover inside goals): the innermost tag `(id, indent)` around the character at
+/-- For hovers inside goals: the innermost tag `(id, indent)` around the character at
 codepoint `(line, col)` of the printed `tt`; `none` for untagged text or past the line end.
 `id` keys the `infos` map of the same `ppExprWithInfos` call. -/
 def innermostTagAt (tt : TaggedText (Nat × Nat)) (line col : Nat) : Option (Nat × Nat) :=

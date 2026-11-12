@@ -11,8 +11,8 @@ import Ideil.Rt.IO
 `Document.load` and `Document.save` read and write the file behind a buffer through `Ideil.Rt.IO`,
 with the rules of `Ideil.Core.Document` (final newline, CRLF, the modification time that refuses
 to overwrite a file changed on disk, the load error that refuses to save at all). The names stay
-in the `Ideil.Core.Document` namespace, so `d.save b` reads as before; the module is a project
-service because it does IO, which the pure layers below it must not.
+in the `Ideil.Core.Document` namespace, so `d.save b` works on a document; the module is a
+project service because it does IO, which the pure layers below it must not.
 -/
 
 namespace Ideil.Core
