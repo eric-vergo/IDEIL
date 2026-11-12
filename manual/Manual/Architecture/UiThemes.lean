@@ -1,0 +1,176 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.UI.App
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "Themes" =>
+%%%
+tag := "arch-ui-themes"
+htmlSplit := .never
+%%%
+
+Every colour IDEiL draws comes from one value in the state, the theme. A theme is data: a style for
+each of 188 named *slots*, which can be written to a text file, edited in a tab, generated from VS
+Code's own themes, and turned into the record the views draw with. This chapter describes the
+three layers — the record, the slots and specs, the generated VS Code tables — and the theme editor;
+the User Guide's {ref "themes"}[Themes] chapter describes them from the user's side.
+
+# The Theme Record
+%%%
+tag := "arch-ui-themes-record"
+%%%
+
+{name}`Ideil.UI.Theme` is what the views and painters read: a {name}`Ideil.Term.Style` per role
+(the editor text, the selection, the current line, the gutter, each token kind, each semantic kind,
+the diagnostics by severity, the tab bar, the status bar, the panel, the pop-ups, the find matches,
+the chrome's backgrounds and borders, …) and a few functions (the style of a token, of a
+diagnostic, of a message). The state holds one theme for every tab and pane
+(`State.theme`), and switching themes replaces it and asks both shells to repaint everything.
+
+The terminal's default, `Theme.dark`, keeps the terminal's own colours for the editor's text and
+background, so IDEiL looks at home in any terminal, and uses the sixteen ANSI colours for the
+diagnostics, which the terminal tests read back as colour names. Colours are written in 24-bit RGB
+where they come from VS Code, and the terminal layer quantises them to what the terminal can show
+({ref "arch-term-ansi"}[Terminal Output]).
+
+# Slots and Specs
+%%%
+tag := "arch-ui-themes-slots"
+%%%
+
+{name}`Ideil.UI.ThemeSlot` is the list of named colour roles, grouped as the theme editor lists
+them: the editor, tokens, semantic tokens, the chrome, the infoview, the panel, diagnostics, git
+and the terminal panel's sixteen ANSI colours. A {name}`Ideil.UI.ThemeSpec` gives every slot a
+style, a name and the GUI's corner radius; {name}`Ideil.UI.Theme.ofSpec` builds the record from a
+spec for the terminal's capabilities, quantising colours for 16- and 256-colour terminals. Slots
+that only carry a colour use one component (the background of the `*Bg` slots, the foreground of
+the line colours), and the constructor order is the editor's order, so a slot added later is
+appended to its group without renumbering a file.
+
+A spec has a text format ({name}`Ideil.UI.ThemeSpec.toLines`, {name}`Ideil.UI.ThemeSpec.ofLines`):
+one `key = value` per line, a style being colours and flags — `#rrggbb`, `idx:N`, `std:N`,
+`bright:N` or `default`, a bare colour being the foreground, `fg:` and `bg:` for either, and the
+flags `bold italic underline reverse`. Unknown keys and words are ignored and missing slots keep
+the base spec's style, so a theme file written by an older IDEiL, or by hand with three lines,
+still reads. For every complete spec the format round-trips.
+
+```lean (name := uiThemeTextEx)
+open Ideil.UI in
+#eval do
+  let sp := ThemeSpec.ofLines #["name = Mine",
+    "token.keyword = #FF0000 bold", "bogus = 1",
+    "editor.selection = fg:default bg:#264F78"]
+  for (l : String) in sp.toLines do
+    if l.startsWith "token.k" || l.startsWith "name" then
+      IO.println l
+  IO.println (ThemeSpec.ofLines sp.toLines == sp)
+```
+
+```leanOutput uiThemeTextEx
+name = Mine
+token.keyword = #FF0000 bold
+true
+```
+
+The presets are specs: Dark+ (the terminal's default, *projected* from `Theme.dark`, so that
+building the record from the preset gives the hand-written record back field for field), its GUI
+variant, a 16-colour theme, Light+, and three built from VS Code's tables — Dark 2026 (the GUI's
+default), Dark Modern and Light 2026 — plus a terminal variant of Dark 2026 that keeps the
+terminal's own editor colours. Which preset a shell starts with depends on what it can show
+({name}`Ideil.UI.State.darkPreset`): Dark 2026 in the GUI and on a truecolour terminal, Dark+ on
+256 colours, the 16-colour theme on 16. A `theme.conf` file, or `IDEIL_THEME`, names another.
+
+# Generated from VS Code
+%%%
+tag := "arch-ui-themes-vscode"
+%%%
+
+The colours of the VS Code presets are not typed in. `scripts/gen-theme-vscode.py` reads a vendored
+snapshot of VS Code's built-in themes, its colour registry (the defaults of keys a theme does not
+set) and the Lean 4 extension's grammar, and writes {api}`Ideil.UI.ThemeVsCode`: per preset, one
+{name}`Ideil.UI.ThemeVsCode.Row` per slot with the VS Code key behind it (or a TextMate scope for a
+token colour), the value as VS Code writes it, where it came from, and the value IDEiL uses. VS Code
+colours may have an alpha channel and a terminal cell cannot blend, so each alpha colour is
+*pre-blended* onto the slot's base colour:
+
+```lean (name := uiThemeVsEx)
+open Ideil.UI in
+#eval do
+  for (r : ThemeVsCode.Row) in ThemeVsCode.dark2026Rows do
+    if r.slot == ThemeSlot.selection then
+      IO.println s!"{r.slot.key}: {r.bgKey} = {r.bg}"
+      IO.println s!"  blended onto {r.base}: {r.bgOut}"
+```
+
+```leanOutput uiThemeVsEx
+editor.selection: editor.selectionBackground = #276782DD
+  blended onto #121314: #245C73
+```
+
+The QA suite's `theme-sync` stage regenerates the file from the snapshot and fails on any
+difference, so the tables cannot be edited by hand and drift from their source; the colour table
+of `docs/THEMES.md` is generated from the same rows.
+
+# The Theme Editor
+%%%
+tag := "arch-ui-themes-editor"
+%%%
+
+*Preferences: Color Theme Editor* opens a read-only tab whose buffer holds one line per slot, so
+the movement keys, the caret's line and `Ln N` are the selected slot. The left half lists the slots
+under their groups with swatches, hex values and flags; the right half is a *live sample*: a fixed
+Lean file in a throwaway document, lexed by `prepareFrame` and drawn by the editor's own row
+drawing with canned diagnostics, git marks, a selection, a small infoview and a status strip. Since
+the sample is drawn by the same code as the editor, from the same theme, it cannot drift from what
+the theme looks like in use, and every edit shows at once, there and in every other tab.
+
+The colour picker ({name}`Ideil.UI.Picker`) holds a colour as hue, saturation and lightness, so that
+an RGB edit round-trips exactly and a grey keeps its hue: a hue strip, a saturation and lightness
+grid, RGB and hex fields, the style flags and OK, Cancel and Default, by keyboard, mouse and wheel.
+Saving writes `~/.config/ideil/theme.conf`. In the GUI the slot list, the picker and the sample's
+frame are drawn by the pixel chrome over the same cells ({api}`Ideil.UI.PxThemeEd`,
+{api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`), so the editor's cell rules serve both
+front ends.
+
+The GUI backend takes its own palette from the theme — the default text and background, the clear
+colour, the cursor and the sixteen ANSI colours ({ref "arch-gui-render-palette"}[The Palette]).
+
+# Testing
+%%%
+tag := "arch-ui-themes-tests"
+%%%
+
+The unit suite checks the round trip of every preset through the text format, that the projected
+Dark+ equals the hand-written record, the quantisation for small terminals, the blending, the
+picker's colour conversions and its keys, and the generated Markdown table against
+`docs/THEMES.md`. The `theme-sync` gate regenerates the VS Code tables, and GUI scripts check
+colours in real frames.
+
+# Modules
+%%%
+tag := "arch-ui-themes-modules"
+%%%
+
+: {api}`Ideil.UI.Theme`, {api}`Ideil.UI.ThemeSlot`, {api}`Ideil.UI.ThemeSpec`
+
+  The record the views draw with and the severities; the slots, their groups and keys; specs, the
+  presets and the text format.
+
+: {api}`Ideil.UI.ThemeVsCode`
+
+  The generated VS Code tables.
+
+: {api}`Ideil.UI.ThemeEditor`, {api}`Ideil.UI.ColorPicker`, {api}`Ideil.UI.RunTheme`
+
+  The theme editor tab; the colour picker; the theme commands and the shells' default preset.
+
+: {api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`
+
+  The theme editor's slot list, picker and sample in pixels.

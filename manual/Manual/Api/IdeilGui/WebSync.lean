@@ -19,7 +19,8 @@ tag := "api-IdeilGui.WebSync"
 shortTitle := "IdeilGui.WebSync"
 %%%
 
-*Layer:* {ref "api-layer-gui"}[Gui]
+*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
+{ref "arch-gui-native"}[Web Tabs and Native Integration]
 
 {apiModule IdeilGui.WebSync}
 

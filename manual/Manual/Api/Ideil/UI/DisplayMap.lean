@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.DisplayMap"
 shortTitle := "UI.DisplayMap"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-math"}[Math Preview]
 
 {apiModule Ideil.UI.DisplayMap}
 

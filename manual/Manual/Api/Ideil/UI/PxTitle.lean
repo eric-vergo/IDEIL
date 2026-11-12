@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.PxTitle"
 shortTitle := "UI.PxTitle"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]
 
 {apiModule Ideil.UI.PxTitle}
 

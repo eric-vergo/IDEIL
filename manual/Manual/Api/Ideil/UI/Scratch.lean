@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.Scratch"
 shortTitle := "UI.Scratch"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-editing"}[Editing and Navigation]
 
 {apiModule Ideil.UI.Scratch}
 

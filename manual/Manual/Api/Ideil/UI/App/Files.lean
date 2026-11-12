@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.App.Files"
 shortTitle := "UI.App.Files"
 %%%
 
-*Layer:* {ref "api-layer-shell"}[Shell]
+*Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:*
+{ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 {apiModule Ideil.UI.App.Files}
 

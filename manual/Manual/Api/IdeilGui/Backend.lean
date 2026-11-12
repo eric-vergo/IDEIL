@@ -19,7 +19,8 @@ tag := "api-IdeilGui.Backend"
 shortTitle := "IdeilGui.Backend"
 %%%
 
-*Layer:* {ref "api-layer-gui"}[Gui]
+*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:* {ref "arch-gui"}[The GUI Shell],
+{ref "arch-gui-testing"}[Testing the GUI]
 
 {apiModule IdeilGui.Backend}
 

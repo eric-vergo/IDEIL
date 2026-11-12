@@ -20,7 +20,8 @@ tag := "api-Main"
 shortTitle := "ideil"
 %%%
 
-*Layer:* {ref "api-layer-app"}[App]
+*Layer:* {ref "api-layer-app"}[App] · *Architecture:*
+{ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 The program `ideil`, built from the module `Main` (`Main.lean`). A module that defines `main` cannot
 be imported by the manual, whose own `Main.lean` defines one too, so this page is generated from the

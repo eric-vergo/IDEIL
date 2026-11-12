@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.App.Terminal"
 shortTitle := "UI.App.Terminal"
 %%%
 
-*Layer:* {ref "api-layer-shell"}[Shell]
+*Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:*
+{ref "arch-ui-shell"}[The Shell Loop and the Engine Bridge]
 
 {apiModule Ideil.UI.App.Terminal}
 

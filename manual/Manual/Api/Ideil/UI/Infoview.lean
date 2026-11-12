@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.Infoview"
 shortTitle := "UI.Infoview"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-editing"}[Editing and Navigation]
 
 {apiModule Ideil.UI.Infoview}
 

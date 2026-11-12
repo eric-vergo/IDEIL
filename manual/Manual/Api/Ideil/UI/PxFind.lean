@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.PxFind"
 shortTitle := "UI.PxFind"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui"}[The User Interface],
+{ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]
 
 {apiModule Ideil.UI.PxFind}
 

@@ -19,6 +19,7 @@ tag := "api-Ideil.UI.State"
 shortTitle := "UI.State"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-overview"}[The Overall Picture]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui"}[The User Interface],
+{ref "arch-ui-state"}[State and Events]
 
 {apiModule Ideil.UI.State}

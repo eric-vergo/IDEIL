@@ -1,0 +1,324 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.UI.App
+import Ideil.UI.VM.Hit
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "Pixel Chrome and Hit Testing" =>
+%%%
+tag := "arch-ui-chrome"
+htmlSplit := .never
+%%%
+
+The macOS app looks like VS Code: rounded cards on a background, tabs with icons and close
+buttons, a title bar with a command centre, a status bar of icons and labels in a proportional
+font, pop-ups with shadows. None of that is a character grid. Yet the reducer, its mouse rules and
+thousands of tests work in cells, and the terminal editor must stay exactly as it is. The *pixel
+chrome* resolves this with one rule: the reducer keeps its uniform cell grid, and the GUI draws a
+second layer in window points over it, computed by pure functions of the same state, where *every
+point stands for a cell*. A click anywhere in the window is translated to the cell it stands for
+and handled by the cell rules, so the GUI's behaviour is the terminal's.
+
+# Units and the Composed Layout
+%%%
+tag := "arch-ui-chrome-layout"
+%%%
+
+The GUI shell measures the window and the editor font and puts the result in the state before each
+frame ({name}`Ideil.UI.PxGeom`: the window in points, the cell size in hundredths of a point —
+Menlo 12 is 7.22 points wide — the backing scale as a percentage, the status bar's height, the
+title bar's inset). With no geometry the state draws no pixel chrome, which is how the terminal
+and most tests run. Everything else in this chapter is in whole points, and VS Code's metrics are
+named constants (`Ideil.UI.VsM`: the 32-point title bar and tab strips, 22-point breadcrumbs and
+list rows, the 44-point activity bar, 8-point corner radii, 4-point gaps between cards).
+
+{name}`Ideil.UI.Layout.compose` turns the cell layout into a {name}`Ideil.UI.PxLayout`: the
+*cards* (title, activity bar, side bar, editor, panel, status), each a rectangle of the window,
+and the *tiles*, blocks of cells of the grid each drawn at a window point
+({name}`Ideil.UI.PxTile`). The grid itself is still drawn as one canvas; the window shows it piece
+by piece, so the side bar's cells appear inside the side-bar card, the editor's inside the editor
+card, with gaps and headers between them that no cell occupies.
+
+```
+   the reducer's grid                  the window (points)
+  ┌───┬──────────────┐        ┌──┐ ┌────┐ ┌───────────────┐
+  │sid│ tabs         │        │ac│ │side│ │ tabs (32 pt)  │
+  │e  │ text …       │  ──▶   │ti│ │bar │ │ text tile     │
+  │   │              │ tiles  │vi│ │tile│ │               │
+  ├───┴──────────────┤        └──┘ └────┘ └───────────────┘
+  │ status row       │        status bar (22 pt band)
+  └──────────────────┘
+```
+
+{api}`Ideil.UI.PxFrame` is the only module that knows how cells and points meet:
+{name}`Ideil.UI.PxFrame.tiles` lists the tiles, {name}`Ideil.UI.PxLayout.cellPt` places a cell,
+{name}`Ideil.UI.PxFrame.fitGrid` computes the grid that the composed layout fits in a window, and
+{name}`Ideil.UI.PxFrame.screen` composes a frame: the canvas tile by tile, the cards under the
+tiles, the pixel elements over them, and the decorations, images, web views and the cursor moved
+from their cells to the points of the tiles that show those cells.
+
+# The Chrome as Operations
+%%%
+tag := "arch-ui-chrome-ops"
+%%%
+
+The pixel layer is a list of {name}`Ideil.Term.ChromeOp`s — rectangles, rounded rectangles,
+strokes, lines, text in the UI font, icons, images, shadows, clip rectangles, and a marker for what
+goes under the tiles ({ref "arch-term-layers"}[Layers for the GUI]) — carried in the frame's
+`Screen`. {name}`Ideil.UI.PxChrome.ops` gathers every surface's operations for a frame and
+{name}`Ideil.UI.PxChrome.overlayOps` those of the overlays drawn over everything. Each surface has
+a module of its own that draws one VS Code element from the state with VS Code's measurements and
+theme colours (the theme's slots name VS Code's keys, {ref "arch-ui-themes"}[Themes]):
+
+: The window frame
+
+  {api}`Ideil.UI.PxTitle` (the title bar: the `≡` menu, back and forward, the command centre, the
+  layout toggles), {api}`Ideil.UI.PxSide` (the activity bar and the side bar's tree and outline),
+  {api}`Ideil.UI.PxTabs` (the connected tab strips), {api}`Ideil.UI.PxCrumbs` (the breadcrumbs),
+  {api}`Ideil.UI.PxGutter` (diagnostic icons in the gutter), {api}`Ideil.UI.PxScroll` (the overlay
+  sliders and the sashes), the status bar in {api}`Ideil.UI.PxChrome`.
+
+: The panes and pages
+
+  {api}`Ideil.UI.PxPanel` and {api}`Ideil.UI.PxPanelList` (the panel's title and its list tabs),
+  {api}`Ideil.UI.PxInfo` and {api}`Ideil.UI.PxInfoBody` (the infoview's strip and the prose rows of
+  its body), {api}`Ideil.UI.PxWelcome`, {api}`Ideil.UI.PxWeb` (a web tab's toolbar),
+  {api}`Ideil.UI.PxImage` and {api}`Ideil.UI.PxDiff` (the image and diff tabs' chrome).
+
+: The overlays
+
+  {api}`Ideil.UI.PxPick` (the quick pick), {api}`Ideil.UI.PxMenu` (context menus),
+  {api}`Ideil.UI.PxDialog` (dialogs and the notification toasts the message line becomes),
+  {api}`Ideil.UI.PxHover` (the hover and the suggest widget), {api}`Ideil.UI.PxFind` (the find
+  widget), {api}`Ideil.UI.PxHelp` (the key reference).
+
+Most surfaces draw *over* cells that the cell views still fill: the tab strip's tabs are the cell
+tab bar's tabs, each given as many cells as its pixel width needs, so a point over a pixel tab is
+over that tab's cells; a list row of 22 points stands for its cell row; the dialog's buttons stand
+for the cell dialog's buttons. The text and the code stay cells (the editor font is the cell
+font), and the chrome is the frame around them.
+
+Text in the UI font is measured purely. The GUI shell asks the backend once for the advances of a
+fixed character set per size and weight ({name}`Ideil.UI.UiMetrics`), and the backend draws text
+with exactly these advances and no kerning, so a width computed by the layout is the width drawn. A
+character outside the table, or a face that was never measured (the terminal, the stub, the tests),
+gets a fixed rule, 0.55 em and 1 em for a wide character. Icons are Codicons, VS Code's icon font,
+vendored: {api}`Ideil.UI.Codicon` is the table from names to code points, generated from the font's
+CSS; {api}`Ideil.UI.PxIcons` maps file types and symbol kinds to icons and colours;
+{api}`Ideil.UI.IconGap` holds the gaps between an icon and its label, measured from VS Code's
+stylesheets, so that no drawing site has its own constant.
+
+# The Hit Map
+%%%
+tag := "arch-ui-chrome-hit"
+%%%
+
+The opposite direction — from a window point to what it stands for — has one function per frame.
+{name}`Ideil.UI.VM.Hit.Map.of` builds a *hit map* from the state: the layout once, then one *layer*
+per surface in a fixed priority ({name}`Ideil.UI.VM.Surface`, topmost first: the status area, the
+modal dialog and key reference, the title bar, an open menu or quick pick, the find widget, the
+pop-ups, the sliders, the tab strips, the side bar, the breadcrumbs, the pages, the infoview, the
+panel, and last the canvas), the *press actions*, and the named targets. A layer answers a point
+with *pass* (not mine), *gap* (mine, and nothing is under it) or a {name}`Ideil.UI.VM.PointHit`:
+the grid cell the point stands for, or `offGrid` for a point on a surface that no cell stands for.
+The first layer that does not pass decides.
+
+: {name}`Ideil.UI.VM.Hit.Map.pointAt?`, {name}`Ideil.UI.VM.Hit.Map.cellAt?`
+
+  What a pointer at a point stands for; the same as the grid cell of a mouse event, which is what
+  the shell puts into the event before the reducer sees it.
+
+: {name}`Ideil.UI.VM.Hit.Map.actionAt?`
+
+  The few presses that are pixel actions rather than cells: the find widget's replace chevron, the
+  tab strips' split and overflow buttons, the activity bar, the side bar's title actions. Each is a
+  command or a press at a cell ({name}`Ideil.UI.VM.Action`).
+
+: {name}`Ideil.UI.VM.Hit.Map.frac`
+
+  Where inside its text cell a point lies, so that a click on the right half of a character puts
+  the caret after it.
+
+```lean (name := uiHitEx)
+open Ideil.Core Ideil.Term Ideil.UI in
+#eval do
+  let g : PxGeom := { winW := 900, winH := 600,
+                      cellW := 722, cellH := 1800 }
+  let s0 := State.ofDoc { buf := .ofString "x := 1" }
+  let s := { s0 with pxGeom := some g, isGui := true }
+  let (c, r) := PxFrame.fitGrid s g
+  let s := (s.resize c r).withChrome (some "on")
+  IO.println s!"grid {c} × {r}"
+  let h := VM.Hit.Map.of s
+  for (x, y) in [(300, 100), (26, 70), (450, 590)] do
+    let cell := match h.pointAt? x y with
+      | some (.cell c r) => s!"cell ({c}, {r})"
+      | some .offGrid => "off the grid"
+      | none => "a gap"
+    let act := match h.actionAt? x y with
+      | some (.cmd c) => s!", a press runs {c.title}"
+      | _ => ""
+    IO.println s!"({x}, {y}): {cell}{act}"
+```
+
+```leanOutput uiHitEx
+grid 116 × 32
+(300, 100): cell (34, 4)
+(26, 70): cell (0, 2), a press runs Search: Find in Files…
+(450, 590): cell (62, 31)
+```
+
+A point in the editor card stands for a text cell; the activity bar's search icon is a pixel
+action, *Search: Find in Files…*; a point in the status bar stands for a cell of the status row,
+the grid's last. The shell builds one map when it presents a frame (for the pointer's shape, the
+targets file, the title bar's draggable regions, the web views' rectangles) and one for the mouse
+events it reads, so every pointer question of a frame is a lookup, and the twenty surfaces'
+geometry is computed once.
+
+# Named Targets
+%%%
+tag := "arch-ui-chrome-targets"
+%%%
+
+Every clickable item of the chrome has a *name* and the rectangle it occupies this frame,
+computed by the same placement functions the drawing uses ({name}`Ideil.UI.PxTargets.targets`).
+Names are `kind:key` — `card:editor`, `tab:Main.lean`, `tab.close:Main.lean`, `status:gotoLine`,
+`find.case`, `web:reload`, `math:0` — and never change when the code behind an item does. A GUI
+script says `mouse press @status:gotoLine` and the shell turns the name into a real point event at
+the rectangle's centre, so the point-to-cell path is the one exercised
+({ref "arch-gui-testing"}[Testing the GUI]); a test with real input clicks a target by name; and
+the shell writes the list to a *targets file* beside the window, one line per target. Later
+targets are on top of earlier ones: the list is in paint order, which is also the hit order. The
+tooltips are found the same way: once the pointer has rested for a second and a half, the topmost
+target under it is looked up by name in a table of tooltip texts.
+
+# View Models
+%%%
+tag := "arch-ui-chrome-vm"
+%%%
+
+Most surfaces are *twins*: a cell painter in a `View` or `Run` module, a pixel painter in a `Px`
+module, and a pixel module function (`cellAt?`) that maps a point of the pixel surface back to the
+cell of the cell surface. The twins share nothing but the state, so each recomputes what the
+surface shows. Two surfaces — the find bar and the key reference — are built the other way, on a
+*view model*, which is the documented pattern for converting a surface when it is reworked.
+
+A view model carries a surface's *content* and its *semantic targets*, never geometry: for the
+find bar ({name}`Ideil.UI.VM.Find.FindVM`) the two fields with their text and cursor, which is
+active, the match count and whether it is an error, and the buttons with their state, each with a
+terminal label (`[Aa]`) and a codicon. Each painter keeps its own geometry — the terminal's bar
+right-aligns bracketed labels and shortens its hint before its count; VS Code's widget is 419
+points wide with the option toggles inside the input — and returns the rectangles of its targets
+along with its drawing. A shared box model with two projections was considered and rejected: the
+two geometries do not derive from each other, and a common one would be wrong for one painter or
+carry both.
+
+```lean (name := uiVmEx)
+open Ideil.Core Ideil.Term Ideil.UI in
+#eval do
+  let f : FindState :=
+    { query := "foo", regex := true, current := some 1,
+      hits := #[(⟨0, 0⟩, ⟨0, 3⟩), (⟨2, 1⟩, ⟨2, 4⟩)] }
+  let vm := VM.Find.ofFind f
+  IO.println s!"count {vm.count}"
+  for b in vm.buttons do
+    IO.print s!"{b.label}{if b.on then "*" else ""} "
+  IO.println ""
+  let bar : Rect := { x := 0, y := 22, w := 80, h := 1 }
+  for (t, r) in CellFind.cellHits vm bar do
+    IO.print s!"{VM.Named.name t}@{r.x} "
+```
+
+```leanOutput uiVmEx
+count 2/2
+[↑] [↓] [Aa] [ab] [.*]* [×]
+find@0 find.input@0 find.prev@53 find.next@57 find.case@61 find.word@66 find.regex@71 find.close@76
+```
+
+The contract for a converted surface:
+
+* `compute s` builds the view model once per frame (`none`: the surface is not shown); content
+  that depends only on static tables, such as the key reference's rows, is computed once for the
+  whole run.
+* The cell painter (`CellFind`, `CellHelp`) returns its hit rectangles in cells; the pixel painter
+  (`PxFind`, `PxHelp`) first places its targets (`hits`, pure geometry), then draws over them
+  (`ops`), deciding hover by *target* — the topmost target under the pointer — never by a second
+  rectangle test. Hit order is paint order: containers first, what sits on them after.
+* The pixel painter's `hitOf` says which cell each target stands for, taken from the cell
+  painter's rectangles, and its layer joins the hit map; the reducer asks the cell hit map
+  ({name}`Ideil.UI.VM.CellHit.CellMap`) what a cell *is* instead of re-deriving the painter's
+  geometry.
+
+Converting a surface does not make the code shorter — the two surfaces converted so far added
+code, mostly the view model's types and docstrings — and the other surfaces keep their twins by
+decision. What a conversion buys is one hit path with typed targets and an import order in which
+the reducer sees the painters' rectangles. A surface is converted when it is reworked anyway; the
+steps, in order, are: write down what the old point-to-cell function returns for each target,
+including its fall-throughs; add the view model with its `Target` type, whose names reproduce
+today's; add the cell painter and its entry in the cell hit map and point the reducer's mouse rules
+at it; write the pixel painter's `hits`, `ops` and `hitOf`; replace the surface's layer, action and
+targets in the hit map; delete the twins; and prove nothing moved — the hit digests below and the
+three test suites' check names unchanged, the goldens identical to the pixel.
+
+# Testing
+%%%
+tag := "arch-ui-chrome-tests"
+%%%
+
+The chrome is checked at three levels. The stub suite draws frames on a recording backend and
+checks the operations and the named targets. A digest golden pins the hit map: for a matrix of
+chrome states it probes a grid of window points and records what a press, a drag and a hover would
+do there, so a refactor of the hit path must leave every digest unchanged. And golden images of the
+real window compare the composed frames with recorded references to within a small tolerance
+({ref "arch-testing-gui"}[Scripted GUI Runs]).
+
+# Modules
+%%%
+tag := "arch-ui-chrome-modules"
+%%%
+
+: {api}`Ideil.UI.Layout.Px`, {api}`Ideil.UI.PxFrame`, {api}`Ideil.UI.PxChrome`
+
+  The measured geometry, VS Code's metrics, tiles and the composed layout; how cells and points
+  meet; the frame's operations and the status bar.
+
+: {api}`Ideil.UI.PxTitle`, {api}`Ideil.UI.PxSide`, {api}`Ideil.UI.PxTabs`, {api}`Ideil.UI.PxCrumbs`,
+  {api}`Ideil.UI.PxGutter`, {api}`Ideil.UI.PxScroll`
+
+  The window frame's surfaces.
+
+: {api}`Ideil.UI.PxPanel`, {api}`Ideil.UI.PxPanelList`, {api}`Ideil.UI.PxInfo`,
+  {api}`Ideil.UI.PxInfoBody`, {api}`Ideil.UI.PxWelcome`, {api}`Ideil.UI.PxWeb`,
+  {api}`Ideil.UI.PxImage`, {api}`Ideil.UI.PxDiff`
+
+  The panes' and pages' surfaces.
+
+: {api}`Ideil.UI.PxPick`, {api}`Ideil.UI.PxMenu`, {api}`Ideil.UI.PxDialog`, {api}`Ideil.UI.PxHover`,
+  {api}`Ideil.UI.PxFind`, {api}`Ideil.UI.PxHelp`
+
+  The overlays' surfaces.
+
+: {api}`Ideil.UI.UiText`, {api}`Ideil.UI.Codicon`, {api}`Ideil.UI.PxIcons`, {api}`Ideil.UI.IconGap`
+
+  UI font metrics; the generated icon table; file and symbol icons; icon gaps.
+
+: {api}`Ideil.UI.PxTargets`
+
+  Named targets, the targets file and the tooltips.
+
+: {api}`Ideil.UI.VM.Types`, {api}`Ideil.UI.VM.Hit`, {api}`Ideil.UI.VM.CellHit`
+
+  The view models' vocabulary (surfaces, point hits, layers, actions); the GUI's hit map; the cell
+  hit map.
+
+: {api}`Ideil.UI.VM.Find`, {api}`Ideil.UI.VM.Help`, {api}`Ideil.UI.CellFind`,
+  {api}`Ideil.UI.CellHelp`
+
+  The two view models and their cell painters.

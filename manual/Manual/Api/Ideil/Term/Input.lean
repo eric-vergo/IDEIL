@@ -19,7 +19,8 @@ tag := "api-Ideil.Term.Input"
 shortTitle := "Term.Input"
 %%%
 
-*Layer:* {ref "api-layer-term"}[Term] · *Architecture:* {ref "arch-term"}[The Terminal Layer]
+*Layer:* {ref "api-layer-term"}[Term] · *Architecture:* {ref "arch-term"}[The Terminal Layer],
+{ref "arch-ui-state"}[State and Events]
 
 {apiModule Ideil.Term.Input}
 

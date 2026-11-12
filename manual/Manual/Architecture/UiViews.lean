@@ -1,0 +1,233 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.UI.App
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "Layout and Cell Views" =>
+%%%
+tag := "arch-ui-views"
+htmlSplit := .never
+%%%
+
+A frame is a pure function of the state. First the *layout* says where every pane goes, in cells;
+then `prepareFrame` brings the caches a frame needs up to date; then the *views* draw the state
+into a {name}`Ideil.Term.Screen` ({ref "arch-term-screen"}[The Screen]). The terminal shows that
+grid as it is. The GUI shows the same grid, composed with its pixel chrome
+({ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]), so everything in this chapter is drawn by
+both front ends.
+
+# The Layout
+%%%
+tag := "arch-ui-views-layout"
+%%%
+
+{name}`Ideil.UI.Layout.compute` is geometry and nothing else: from the layout preferences
+({name}`Ideil.UI.LayoutPrefs`: which panes are shown and how wide, the panel's height, the command
+bar, the chrome switches), the window size, the number of open documents and the build panel, it
+computes a {name}`Ideil.UI.Layout`, one {name}`Ideil.UI.Rect` per pane:
+
+```
+| command bar (GUI, or IDEIL_COMMAND_BAR)                      |
+| side | tab bar (with 2+ documents)                | infoview |
+| bar  | breadcrumbs                                |          |
+|      | gutter | text …                            |          |
+|      |-- panel (tabs, then the active tab's body) ----------|
+|      | find bar (when open)                                  |
+| message line                                                 |
+| status bar                                                   |
+```
+
+{name}`Ideil.UI.layout` feeds it the state, and every view, every mouse rule and every
+scroll computation reads the same rectangles, so a pane is never drawn in one place and hit in
+another. When space runs out, the panes give way in a fixed order: the panel below twelve rows, the
+side bar below a hundred columns, the infoview when it no longer fits beside a usable editor; a
+window below the minimum shows one line saying so. The terminal tests pin the geometry of a plain
+80 × 24 terminal: the text at column 6, 74 wide and 22 high, the message line on row 22 and the
+status bar on row 23.
+
+```lean (name := uiLayoutEx)
+open Ideil.UI in
+#eval do
+  let p : LayoutPrefs :=
+    { sidebar := true, infoview := true }
+  for cols in [160, 99, 80] do
+    let l := Layout.compute p cols 30 1 {}
+    let (a, b, c) := (l.sidebar.w, l.text.w, l.infoview.w)
+    IO.println s!"{cols}: side {a}, text {b}, infoview {c}"
+```
+
+```leanOutput uiLayoutEx
+160: side 28, text 86, infoview 40
+99: side 0, text 53, infoview 40
+80: side 0, text 34, infoview 40
+```
+
+{name}`Ideil.UI.Layout.hit` answers the other question, which region a cell belongs to — the text,
+the gutter, a border, a tab, a panel row — and is where the reducer's mouse rules start. In the GUI
+a border's hit takes one more cell on each side, since a one-cell border is hard to grab with a
+pointer. With pixel chrome the GUI also keeps each pane's size in points, because a zoom changes
+the cell size and the panes should keep their size on screen; the state keeps the two in step, and
+the layout hands the points to the pixel layout only while the cells shown are the preference's.
+
+# Drawing a Frame
+%%%
+tag := "arch-ui-views-render"
+%%%
+
+{name}`Ideil.UI.render` draws the state into a fresh screen. It paints the panes in a fixed order —
+the tab bar, the breadcrumbs, the side bar, the editor, the split editor's other group, the
+infoview, the panel, the find bar, the message line, the status bar, the command bar — and then the
+overlays on top: the key reference, a dialog, a popup, the quick pick, the context menu, the hover
+and completion pop-ups. It places the cursor (or hides it when an overlay or a special tab has no
+caret) and collects the GUI's layers: the decorations (the panes' edge lines, the tabs' outlines,
+rounded boxes for the overlays, scrollbar thumbs), the images, and the rectangles of the web views.
+
+The cell painters are split by area: the status bar and the message line, the editor area, the
+bars above it, the side panes and the split editor, and the overlays ({api}`Ideil.UI.View` composes
+them). A painter receives the screen, the state and the layout, and returns the screen; it reads
+the theme for every colour ({ref "arch-ui-themes"}[Themes]) and nothing else of the outside world.
+
+```lean (name := uiRenderEx)
+open Ideil.Core Ideil.Term Ideil.UI in
+#eval do
+  let msg := "unknown identifier 'foo'"
+  let d : Diag :=
+    { start := ⟨1, 4⟩, stop := ⟨1, 7⟩, severity := .error,
+      message := msg }
+  let b := Buffer.ofString "def x := 1\ndef foo := bar"
+  let doc : EditorDoc :=
+    { buf := b.setCursor ⟨1, 5⟩, diagnostics := #[d] }
+  let s := (State.ofDoc doc 44 7).prepareFrame
+  let scr := render s 44 7
+  for r in [0:7] do IO.println s!"|{scr.rowText r}|"
+```
+
+```leanOutput uiRenderEx
+|   1  def x := 1                            |
+|   2 Edef foo := bar  unknown identifier 'f…|
+|                                            |
+|                                            |
+|                                            |
+|error: unknown identifier 'foo'             |
+|IDEiL  untitled.lean  Ln 2, Col 6           |
+```
+
+The gutter holds the line numbers and a marker column (the `E`); after the line, the *error lens*
+repeats the diagnostic, cut to the width; the message line shows the diagnostic under the caret
+in full (wrapped onto a few rows when needed); the status bar shows the file and the position, and
+with the chrome on the branch, the problem counts, the blueprint, the engine and the kernel. In the
+GUI the marker cell stays blank and the pixel chrome draws an icon there instead, since a letter
+right before the code would read as part of it.
+
+# The Editor Rows
+%%%
+tag := "arch-ui-views-rows"
+%%%
+
+A text row is drawn in one pass over its *display map* ({ref "arch-ui-math-map"}[The Display
+Map]): the line's buffer columns from the horizontal scroll on, as text segments drawn cell by cell
+and, with the math preview, concealed formulas drawn as their rendered cells. Each cell's style is
+the result of *decoration layers* applied in order, a later layer winning: the syntax colours, the
+semantic tokens, the current line, indent guides, the git marks, the selection, the find matches,
+the bracket pair, the pending Unicode abbreviation, the diagnostics' underlines, the error lens.
+Every layer is keyed by the buffer column, never by the screen column, so wide characters and
+concealed formulas do not shift a decoration onto the wrong text.
+
+The other tab kinds have painters of their own: the two halves of a diff, the image tab's toolbar
+and box, the Markdown preview's laid-out rows, the theme editor, the Welcome page, a web tab's
+toolbar. Display formulas take rows of their own below their line, so a screen row is a pair of a
+buffer line and a sub-row (`State.viewRows`).
+
+# Frame Caches
+%%%
+tag := "arch-ui-views-caches"
+%%%
+
+The views do no lexing and no searching. Everything expensive a frame needs is computed once, by
+{name}`Ideil.UI.State.prepareFrame`, which the shell loop calls before every frame, and cached in
+the tab; the views only read it.
+
+: The highlight cache ({name}`Ideil.UI.HighlightCache`)
+
+  The scanner state at the start of every line ({ref "arch-lang-model"}[The Line-Scanner Model]),
+  valid up to a line. An edit splices the cached states at the changed lines, so the unchanged
+  suffix keeps its states, and lowers the valid mark. The next frame re-lexes from there towards the
+  bottom of the screen and stops early once a re-lexed line's end state equals the stored one and
+  the stored chain after it is consistent, so an edit that does not open or close a comment or a
+  string re-lexes little more than the lines it touched. A buffer changed outside an edit (undo, a
+  reload) is caught by comparing the lines, which for an unchanged line is one pointer comparison.
+
+: The visible rows' spans
+
+  The token spans of the rows on screen, with the semantic overlay applied, and the bracket pair at
+  the caret. They carry the generation of the text they were made for; a view that sees another
+  generation ignores them rather than draw stale colours.
+
+: Semantic tokens ({name}`Ideil.UI.SemLines`)
+
+  The engine's tokens per line, together with the text of each line they were computed for. A
+  line's tokens are used only while its text is unchanged, with a fallback for lines that an
+  insertion or deletion merely moved, so a token never colours text it was not computed for.
+
+: The math spans and the enclosing symbols
+
+  The formulas of the lines down to the bottom of the screen, and the outline symbols around the
+  caret (the breadcrumbs), each recomputed only when the text or the caret moved.
+
+The rule that `prepareFrame` is the only place that lexes keeps the reducer cheap — a key press
+does not lex — and makes a frame's cost proportional to what changed and what is visible.
+
+# Scrollbars
+%%%
+tag := "arch-ui-views-scrollbars"
+%%%
+
+The GUI has scrollbars on the editor, the file tree, the infoview and the panel; the terminal has
+none (the wheel and the keys scroll there). Their geometry is pure and in cells
+({name}`Ideil.UI.Scrollbar.thumb`): a track of one cell at the pane's right edge and a thumb sized
+by the visible fraction. A press on the thumb starts a drag, a press above or below it pages. The
+pixel chrome draws VS Code's overlay sliders over these cells, and a point on a slider stands for
+the track cell of its row, so the cell rules serve the GUI.
+
+# Testing
+%%%
+tag := "arch-ui-views-tests"
+%%%
+
+The layout is tested at many sizes, including the collapse thresholds and the pinned 80 × 24
+geometry; the views by rendering states and comparing rows of text, styles and decorations; the
+highlight cache by comparing incremental results with a full re-lex after random edits. The pty
+suite compares the terminal editor's whole screen with expected text, and the GUI's golden images
+compare the composed frames ({ref "arch-testing-gui"}[Scripted GUI Runs]).
+
+# Modules
+%%%
+tag := "arch-ui-views-modules"
+%%%
+
+: {api}`Ideil.UI.Layout`, {api}`Ideil.UI.Layout.Rect`, {api}`Ideil.UI.Layout.Cells`
+
+  The umbrella; `Rect` in cells and `PxRect` in points; the preferences, `Layout.compute`, the hit
+  regions and the composition into the pixel layout.
+
+: {api}`Ideil.UI.State.Layout`, {api}`Ideil.UI.State.Frame`, {api}`Ideil.UI.State.TabStrip`
+
+  The state's layout, hit testing, scrolling and resize; `prepareFrame` and the decoration hooks;
+  the tab strip's labels and widths, in cells and in points.
+
+: {api}`Ideil.UI.View`, {api}`Ideil.UI.View.StatusBar`, {api}`Ideil.UI.View.Editor`,
+  {api}`Ideil.UI.View.Bars`, {api}`Ideil.UI.View.Panes`, {api}`Ideil.UI.View.Overlays`
+
+  `render` and the decorations; the status bar and message line; the editor area per tab kind; the
+  tab bar, breadcrumbs and command bar; the infoview, side bar, panel and split; the overlays.
+
+: {api}`Ideil.UI.Highlight`, {api}`Ideil.UI.Scrollbar`
+
+  The incremental highlight cache and the semantic tokens; the scrollbars' geometry and state.

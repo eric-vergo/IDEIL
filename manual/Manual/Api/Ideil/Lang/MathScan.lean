@@ -19,7 +19,8 @@ tag := "api-Ideil.Lang.MathScan"
 shortTitle := "Lang.MathScan"
 %%%
 
-*Layer:* {ref "api-layer-lang"}[Lang] · *Architecture:* {ref "arch-lang"}[Languages and Lexers]
+*Layer:* {ref "api-layer-lang"}[Lang] · *Architecture:* {ref "arch-lang"}[Languages and Lexers],
+{ref "arch-ui-math"}[Math Preview]
 
 {apiModule Ideil.Lang.MathScan}
 

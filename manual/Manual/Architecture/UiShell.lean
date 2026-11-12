@@ -1,0 +1,251 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.UI.App
+import Ideil.UI.EngineBridge
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "The Shell Loop and the Engine Bridge" =>
+%%%
+tag := "arch-ui-shell"
+htmlSplit := .never
+%%%
+
+Everything so far was pure. This chapter is about the modules where the effects happen: the loop
+that both front ends run, which reads input, feeds the reducer, carries out its commands and
+presents frames; the jobs that run the reducer's requests on other threads; the terminal front
+end; and the *engine bridge*, which connects the editor to an engine without letting the reducer,
+or the thread it runs on, wait for one. They sit in their own layer above the project services
+({ref "arch-overview-layers"}[The Layers]), and the reducer cannot import them.
+
+# The Loop
+%%%
+tag := "arch-ui-shell-loop"
+%%%
+
+A {name}`Ideil.UI.Shell` is the loop's state around the pure state: the last frame presented
+(`none` forces a full repaint), whether something may have changed since, the running jobs, the
+last press for counting double clicks, the pending crash-recovery write, the terminal panel's
+running shell, and the GUI's own bookkeeping (the title shown, the pointer's shape, the font size).
+One iteration is {name}`Ideil.UI.tickOnce`:
+
+```
+  readInput               the front end's events
+  drainJobs               answers of finished jobs
+  drainTerminal           the terminal panel's output
+  applyEvents             the tick, then each event through
+                          update, and runCmds on its commands
+  (quit?)                 end the panel's shell, remove the
+                          recovery copies, stop
+  afterTick               tell the engine about an edit,
+                          schedule the recovery copy, compare
+                          the active tab with the disk, poll
+                          the engine hooks
+  prepareFrame, present   the caches; the front end draws
+```
+
+{name}`Ideil.UI.runWith` repeats it until quit, as a loop rather than a recursion, so a long
+session does not grow the stack. Everything the two front ends share is here; what differs is a
+{name}`Ideil.UI.Platform` — the clipboard, the title, the crash-recovery hook, the font size, the
+native dialogs, the web tabs — and the two functions passed in to read input and present a frame.
+
+The clock tick goes first in every iteration, so that the reducer sees the time before the events
+of that time. Mouse presses are stamped with their click count on the way in
+({name}`Ideil.UI.stampClicks`): presses on the same cell within 350 ms count up to three, which
+is how the reducer knows a double or triple click without a clock of its own.
+
+```lean (name := uiClicksEx)
+open Ideil.Core Ideil.Term Ideil.UI in
+#eval
+  let sh : Shell := { st := State.ofDoc {} }
+  let m : Mouse := { kind := .press, button := .left,
+                     col := 5, row := 2 }
+  let presses := [(1000, m), (1200, m), (1400, m),
+    (1500, m), (2500, m), (2600, { m with col := 6 })]
+  let step := fun ((sh, out) : Shell × List Nat) (t, m) =>
+    let (sh, m) := stampClicks sh t m
+    (sh, out ++ [m.clicks])
+  (presses.foldl step (sh, [])).2
+```
+
+```leanOutput uiClicksEx
+[1, 2, 3, 1, 1, 1]
+```
+
+# Commands and Jobs
+%%%
+tag := "arch-ui-shell-jobs"
+%%%
+
+{name}`Ideil.UI.runCmds` runs a step's commands in order, stopping at a quit: save through the
+project services, open a file (probing an image's header first), tell the engine hooks about a
+switch, a change, a save or a restart, set the clipboard and the title, compare the tabs with the
+disk, open a URL with the system's handler, and pass `Cmd.io` to {name}`Ideil.UI.runJob`. A paste
+is answered at once by feeding the clipboard's text back through the reducer.
+
+`runJob` has one case per {name}`Ideil.UI.AppJob`. A job that can take time runs in a task
+(`IO.asTask`, with `prio := .dedicated` for those that block in a process or a long walk of the
+file system, so they do not tie up the runtime's thread pool), and the task's result is the one
+event that answers the job; the task joins `Shell.jobs`, and `drainJobs` collects the finished
+ones at the start of each iteration. A job that fails answers nothing rather than crash the loop.
+The synchronous jobs — the small writes that must be on disk before a quit, the native dialogs —
+run before the next command, and their answer is queued the same way. Directory listings, the
+workspace scan, searches, git, file operations, sessions, the site server, page queries: all of
+them reach the reducer only as events.
+
+The shell also does the file work the reducer cannot: the bytes a save writes (line endings and
+the final newline as the document recorded them), the crash-recovery copies (written two seconds
+after the last edit that left a buffer modified, removed on save and on a clean quit), and the
+disk check, which stats the open files and feeds the results to the reducer's pure rule
+({ref "arch-ui-editing-disk"}[Files Changed on Disk]). The terminal panel's shell is started on a
+pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals]) with the editor's environment, and its
+output is read without blocking on every iteration.
+
+# The Terminal Front End
+%%%
+tag := "arch-ui-shell-tui"
+%%%
+
+{api}`Ideil.UI.App` is the terminal's side: {name}`Ideil.UI.initialState` (shared with the GUI: the
+files and folder from the command line, the restored session, the settings, the recent lists, the
+Welcome tab when there is nothing to show) and {name}`Ideil.UI.run`, which turns on raw mode, the
+alternate screen, bracketed paste and mouse and focus reporting, and runs the loop with a
+terminal's input and output. Input waits at most 100 ms for standard input or the terminal panel's
+pty, so a tick comes at least ten times a second and the panel's output is shown as it arrives; the
+bytes go through the incremental decoder, and a lone Esc is delivered after 50 ms without more
+bytes. A frame is drawn only when something changed, as the difference from the last one
+({ref "arch-term-ansi"}[Terminal Output]); a resize signal forces a full repaint. The terminal is
+restored in a `finally`, before the engine is shut down, so a slow shutdown never leaves the user
+in raw mode.
+
+{api}`Main` parses the command line, picks the engine, the kernel route and the checker (flag, then
+environment variable, then default), creates the bridge and runs the editor; {api}`Ideil.UI.Launch`
+holds what both executables decide before the bridge exists: the default engine (the supervised
+worker, {ref "arch-engine"}[The Engines]), the start message of the first tab, and that a single
+unreadable path opens with no engine.
+
+# The Engine Bridge
+%%%
+tag := "arch-ui-shell-bridge"
+%%%
+
+The bridge owns one {name}`Ideil.Engine.Engine` and implements the loop's
+{name}`Ideil.UI.Hooks`: called on open, on every change, save, switch and restart, on a build or
+blueprint command, and once per tick to *poll*. Its rule is that no hook blocks. An engine call that
+can wait — opening a document, sending an edit, a restart, asking for goals, any request — runs on a
+task of its own, and the hooks only record what is wanted and look at what the tasks have left.
+
+: Operations, serialised
+
+  The calls that change the engine's view of the document (create and open, update, restart) are
+  *operations*, at most one in flight, started from `poll` only when the previous one has finished,
+  as the engine interface requires ({ref "arch-engine-interface"}[The Interface]). Every operation
+  ends by advancing an *operation epoch*, also when it failed.
+
+: Requests, single-flight
+
+  Goals at the caret, semantic tokens, declaration statuses, navigation requests, kernel checks:
+  each kind has a busy flag, so at most one of each is in flight, and leaves its answer in a slot
+  with the epoch it was asked at. An answer that describes the text by position (tokens, statuses,
+  goals, rename edits) is dropped if the epoch moved on — an edit, a restart or a tab switch
+  happened since — so it is never applied to text it was not computed for. Goals are also tagged
+  with the caret they were asked for, and a fresh request goes out on the next tick when the caret
+  moved.
+
+: The debounce
+
+  `onDocChanged` only records the buffer; `poll` sends it once 200 ms have passed since the last
+  edit, so typing sends one update per pause, not one per key.
+
+: Following the active tab
+
+  A tab switch resets the bridge's per-document state and starts a switch operation; until it has
+  run, every answer is held back, since the engine still describes the previous tab. Updates carry
+  the path they are about, and the reducer drops document fields meant for another tab
+  ({ref "arch-ui-state-engine"}[Engine Updates]).
+
+`poll` does its steps in a fixed order, numbered in the code: open the active tab, a scheduled
+restart, the debounced edit, the status and the engine's label, the diagnostics, tokens,
+statuses and kernel checks, the answers the tasks left together with the build's output, the goals
+at the caret, the navigation requests. The order is what keeps it correct: the switch and the
+restart must see no operation in flight before an edit may start one; the status decides whether
+the engine is busy, which the next steps need; goals and requests are asked only when the engine
+holds the current text.
+
+The bridge also carries the work that runs beside the engine. *Kernel checks*
+({ref "arch-kernel"}[Kernel Checks]): after a save, and once after open when the file has no
+errors, an idle poll starts a background export and re-check, and with the lean4lean route each
+idle transition replays the file's commands; both are merged purely into the declaration
+statuses, and a worker that was replaced mid-check is asked again. *Builds*: F7 starts `lake
+build` in the workspace's root; its output becomes the Build panel's data while it changes, and
+when a build finishes and the open file had an import error, the engine restarts so that the fresh
+`.olean`s are imported. The *blueprint*'s builds and its `vbp` server share the build slot, and
+the bridge reports their state as the blueprint mirror. Each of these is sent to the reducer only
+when it changed, so an idle tick sends nothing.
+
+Which engine a tab gets is the bridge's decision too ({name}`Ideil.UI.EngineBridge.kindFor`). The
+embedded engine runs in the editor's own process, where a runaway `#eval` cannot be stopped, an
+imported environment is never freed, and only `.olean`s of the editor's own toolchain can be
+imported; so a file that would hit one of these goes to another engine, and a workspace pinned to
+another Lean is given the external server. The supervised engine runs the same code in a worker that
+a restart replaces, so only the toolchain rule applies to it. The conversions from the engine's
+types to the user interface's mirrors are pure ({api}`Ideil.UI.EngineBridge.Convert`), which is how
+the reducer stays free of `Lean.*`.
+
+# Testing
+%%%
+tag := "arch-ui-shell-tests"
+%%%
+
+The loop is exercised by every GUI stub test, which runs the GUI shell's frames over it, and by the
+pty suite, which runs the terminal editor through a pseudo-terminal
+({ref "arch-testing-layers"}[The Test Layers]). The bridge has unit tests with a fake engine for
+the scheduling rules (one operation at a time, the epoch, held-back answers during a switch,
+the debounce), and the engine suite runs it against the three real engines.
+
+# Modules
+%%%
+tag := "arch-ui-shell-modules"
+%%%
+
+: {api}`Ideil.UI.App`, {api}`Main`, {api}`Ideil`
+
+  The terminal front end, `initialState` and the umbrella of the shell's parts; the `ideil`
+  executable; the library's root module, which imports what the executables and tests build on.
+
+: {api}`Ideil.UI.App.Shell`, {api}`Ideil.UI.App.Loop`
+
+  `Hooks`, `Platform`, `Shell`; `applyEvents`, `afterTick`, `drainJobs`, `tickOnce`, `runWith`.
+
+: {api}`Ideil.UI.App.Commands`, {api}`Ideil.UI.App.Jobs`, {api}`Ideil.UI.App.Files`,
+  {api}`Ideil.UI.App.Terminal`
+
+  `runCmds`; `runJob`; recovery copies, save bytes, the disk check and opening URLs; the terminal
+  panel's process.
+
+: {api}`Ideil.UI.Launch`
+
+  The engine choice and start message both executables share.
+
+: {api}`Ideil.UI.EngineBridge`, {api}`Ideil.UI.EngineBridge.Config`,
+  {api}`Ideil.UI.EngineBridge.Types`
+
+  The hooks; the engine kinds, the configuration, the guards and engine creation; the bridge's
+  shared and UI-thread state.
+
+: {api}`Ideil.UI.EngineBridge.Ops`, {api}`Ideil.UI.EngineBridge.Requests`,
+  {api}`Ideil.UI.EngineBridge.Poll`
+
+  The serialised operations and the document hooks; the single-flight requests; the per-tick poll.
+
+: {api}`Ideil.UI.EngineBridge.Kernel`, {api}`Ideil.UI.EngineBridge.Build`,
+  {api}`Ideil.UI.EngineBridge.Convert`
+
+  Kernel checks and declaration statuses; `lake build` and the blueprint; engine data to the user
+  interface's mirrors.

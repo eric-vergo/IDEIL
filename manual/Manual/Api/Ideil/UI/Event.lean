@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.Event"
 shortTitle := "UI.Event"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-term"}[The Terminal Layer]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-term"}[The Terminal Layer],
+{ref "arch-ui-state"}[State and Events]
 
 {apiModule Ideil.UI.Event}
 

@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.State.Math"
 shortTitle := "UI.State.Math"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-math"}[Math Preview]
 
 {apiModule Ideil.UI.State.Math}
 

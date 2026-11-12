@@ -17,8 +17,8 @@ htmlSplit := .never
 IDEiL is tested in layers, from pure functions to the real app driven by a script, and its
 repository is held to a handful of *gates* — checks that fail the build of a release when a rule is
 broken, rather than documents that ask people to follow it. `scripts/qa.sh` runs all of them that
-need no display (about eight minutes); the GUI suites run separately, under a lock, because they
-open windows.
+need no display (about eight minutes); the GUI suites run their windows as background instances,
+and only the few checks that need the visible screen or real input take a lock.
 
 The layering follows from the architecture. Because the editor is a pure reducer
 ({ref "arch-overview-reducer"}[The Pure Reducer]), most of its behaviour can be tested by feeding it
@@ -134,7 +134,7 @@ tab, a button, a toggle, a line of text — registers a name with its rectangle,
 target that disappeared does. Each user-visible feature gets a *mouse-only* script (only `wait`,
 `move`, `mouse`, `menu`, `resize`, `shot`, `quit` and assertions), so that everything can be reached
 without a keyboard shortcut. The named targets are part of the user interface's hit testing,
-documented with it ({ref "arch-gui"}[the GUI shell]).
+documented with it ({ref "arch-ui-chrome-targets"}[Named Targets]).
 
 `scripts/gui-smoke.sh` runs a smoke script and the per-feature scripts; `scripts/gui-regress.sh`
 runs regression scripts with pixel checks on their shots, and the *golden-image* comparison
@@ -156,7 +156,10 @@ Real input — clicking from another app, physical window drags — is checked b
 `scripts/mac-drive.sh`, which posts events only to a process it started, after checking that the
 window is frontmost and the pointer inside it, from an allow-list of keys.
 
-All GUI suites take a lock (`/tmp/ideil-gui.lock`), so two of them never compete for the screen.
+Scripted runs are background instances, which are never active and never on a screen, so many run
+at once; only what activates an app, posts real input or needs the frontmost window takes the GUI
+lock (`/tmp/ideil-gui.lock`), so two such runs never compete for the screen
+({ref "arch-gui-testing-parallel"}[Many Runs on One Machine]).
 
 # The Feature Registry
 %%%

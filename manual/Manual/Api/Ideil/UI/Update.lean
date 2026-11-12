@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.Update"
 shortTitle := "UI.Update"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui"}[The User Interface],
+{ref "arch-ui-reducer"}[The Reducer and Commands]
 
 {apiModule Ideil.UI.Update}
 

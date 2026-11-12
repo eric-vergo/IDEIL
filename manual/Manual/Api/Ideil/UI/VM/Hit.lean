@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.VM.Hit"
 shortTitle := "UI.VM.Hit"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
+{ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]
 
 {apiModule Ideil.UI.VM.Hit}
 

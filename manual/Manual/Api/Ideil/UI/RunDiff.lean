@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.RunDiff"
 shortTitle := "UI.RunDiff"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-workspace"}[Around the Editor]
 
 {apiModule Ideil.UI.RunDiff}
 
