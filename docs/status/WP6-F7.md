@@ -6,7 +6,11 @@ Decision file: `docs/decisions/WP6-F7-resize.md` (to come).
 ## Progress
 
 1. Evidence from the owner's recording (done; below).
-2. Reproduction of the zones by in-process drags: queued under the GUI lock.
+2. Zones reproduced by in-process drags (`docs/qa/round7/f7/zones_pre_7238ebda.txt`): the top edge and the
+   top corners inside AppKit's margin were taken by the title row's monitor (window drag); fixed in
+   `899d0352` (`zones_fix1.txt`).
+3. Pacing: three causes found and fixed (`3819aeed` batch buffers, `5ab5eaa6` run queue + `Screen.set`).
+4. Next: the extended `a4_live_check.sh`, stub tests, docs, acceptance.
 
 ## The recording (owner, 2026-11-12 11:15, 1× display at 120 Hz)
 
