@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * A test hook, the background instance (round 6 X3, docs/decisions/WP6-X3-parallel-tests.md): with
  * IDEIL_GUI_BACKGROUND=1 (the scripted launchers set it) the app never becomes the active or frontmost
  * application and none of its windows is ever on a screen, so scripted runs can go side by side and next

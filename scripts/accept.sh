@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The whole acceptance of a package for this checkout, in the fastest valid order (round 6 X3,
 # docs/decisions/WP6-X3-parallel-tests.md); what agents run before handing a package back:
 #   1. build: every target once (lake build --wfail, the three test executables, ideil-gui, ideil-engine);

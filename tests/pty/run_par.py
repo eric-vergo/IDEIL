@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """The pty suite (tests/pty) in parallel worker processes, with the result of one serial run.
 
     python3 tests/pty/run_par.py [-j N] [--serial] [-k SUBSTRING] [--log-dir DIR] [--durations FILE]

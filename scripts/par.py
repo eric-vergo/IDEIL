@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Run a list of shell jobs on N workers, one log per job, and report them in list order.
 
     python3 -I scripts/par.py [-j N] [--serial] --logs DIR [--title T] [--first A,B,...] [--print-logs] JOBFILE

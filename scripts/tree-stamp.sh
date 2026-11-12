@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Result stamps keyed on the tree state (round 6 X3, docs/decisions/WP6-X3-parallel-tests.md), so a check
 # that passed on exactly this tree is not run a second time (mac-smoke reuses gui-smoke's and the bundle
 # test's pass; scripts/accept.sh reuses any fresh pass unless --force).

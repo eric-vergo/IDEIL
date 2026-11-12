@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The GUI real-input lock /tmp/ideil-gui.lock (round 6 X3, docs/decisions/WP6-X3-parallel-tests.md): one
 # holder at a time for everything that activates an app, posts real input or needs the frontmost window
 # (mac-menu-check, the lights / first-click / live-resize / tap checks, bundle-app --test's launches,

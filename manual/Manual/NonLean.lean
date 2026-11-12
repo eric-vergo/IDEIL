@@ -654,7 +654,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   Menu-bar check of `dist/IDEiL.app` on a copy of ok.lean: the menu bar's menus through System
   Events, View \> Toggle Sidebar, File \> Save reaching the disk, and Quit. Why not Lean: Shell,
   not Lean: it launches the bundled app with open and drives its real menu bar from outside (System
-  Events through mac-drive.sh). Licence: Apache-2.0. Defines `step`.
+  Events through mac-drive.sh). Licence: Apache-2.0. Defines `app_pids`, `step`.
 
 : `scripts/mac-smoke.sh` (code)
 
