@@ -8,17 +8,17 @@ import Ideil.UI.Theme
 import Ideil.Term.Input
 
 /-!
-# Shared dialog (round 4 M1)
+# Shared dialog
 
 `Overlay.prompt` carries a `Dialog`: a title, body lines and a row of buttons, drawn centred over
 the panes (`Dialog.draw`: a box-drawing frame in the terminal, blank frame cells plus a rounded
-`Deco.box` in the GUI, `View.decorations`). The confirmations that used to be message-line prompts
-(quit with unsaved tabs, close a dirty tab, overwrite a file changed on disk, Replace in Files) open
-one; M2's tree `Delete…` uses `DialogAction.deletePath`.
+`Deco.box` in the GUI, `View.decorations`). The confirmations open one (quit with unsaved tabs,
+close a dirty tab, overwrite a file changed on disk, Replace in Files), and so does the file
+tree's `Delete…` (`DialogAction.deletePath`).
 
 Keys (`State.dialogKey`, `Ideil/UI/RunDialog.lean`): Left / Right / Tab move `sel`, Enter runs the
-selected button, Esc the cancel button, and every key in `keys` its button (today's prompt keys:
-Ctrl-Q discards, Ctrl-S saves all, Ctrl-W closes, …). Mouse: a left press on a button runs it, a
+selected button, Esc the cancel button, and every key in `keys` its button (the confirmations'
+one-key answers: Ctrl-Q discards, Ctrl-S saves all, Ctrl-W closes, …). Mouse: a left press on a button runs it, a
 press elsewhere does nothing (the dialog is modal); the GUI pointer is a hand over the buttons.
 
 This file is pure geometry and drawing; it has no `State`.
@@ -31,13 +31,14 @@ open Ideil.Term
 /-- What a dialog button does (`State.dialogRun`). `discard` and `save` act on the tab / quit the
 dialog's `Mode` names (`confirmQuit` → quit without saving, `confirmClose i` → tab `i`). -/
 inductive DialogAction where
+  /-- Close the dialog, nothing else. -/
   | cancel
   /-- Quit: `Cmd.saveAll` (the app stays open; quit again when clean). -/
   | saveAll
   /-- Quit without saving / close the tab without saving. -/
   | discard
-  /-- Close prompt: switch to the tab and `Cmd.save` it; F-3 (QA7-305): the tab closes once the
-  save completed (`EditorDoc.closeAfterSave`), as Ctrl-S then Ctrl-W would. -/
+  /-- Close prompt: switch to the tab and `Cmd.save` it; the tab closes once the save completed
+  (`EditorDoc.closeAfterSave`), as Ctrl-S then Ctrl-W would. -/
   | save
   /-- Overwrite the file that changed on disk. -/
   | overwrite
@@ -47,17 +48,21 @@ inductive DialogAction where
   | replaceAll
   /-- Run a command (the dialog closes first). -/
   | run (c : Command)
-  /-- M2: delete `p` from the tree (M2 wires it). -/
+  /-- Delete `p` (the file tree's `Delete…`). -/
   | deletePath (p : System.FilePath)
 deriving Repr, BEq, Inhabited
 
 /-- A modal dialog: title, body lines, buttons `(label, action)`, the selected button. -/
 structure Dialog where
+  /-- The title, drawn on the top edge. -/
   title : String
+  /-- The body lines. -/
   body : Array String := #[]
+  /-- The buttons, left to right: `(label, action)`. -/
   buttons : Array (String × DialogAction)
+  /-- The selected button, an index into `buttons`. -/
   sel : Nat := 0
-  /-- Extra keys: `(key, button index)` (today's prompt keys, so they keep working). -/
+  /-- Extra keys: `(key, button index)` (the confirmations' one-key answers). -/
   keys : Array (Key × Nat) := #[]
 deriving Repr, BEq, Inhabited
 
@@ -112,7 +117,8 @@ def cancelIdx (d : Dialog) : Nat :=
 def moveSel (d : Dialog) (delta : Int) : Dialog :=
   let n := d.buttons.size
   if n == 0 then d else
-  { d with sel := Int.toNat (((Int.ofNat d.sel + delta) % Int.ofNat n + Int.ofNat n) % Int.ofNat n) }
+  { d with
+    sel := Int.toNat (((Int.ofNat d.sel + delta) % Int.ofNat n + Int.ofNat n) % Int.ofNat n) }
 
 /-- The action of the selected button. -/
 def selected (d : Dialog) : DialogAction := (d.buttons[d.sel]?.map (·.2)).getD .cancel
@@ -131,7 +137,8 @@ def draw (scr : Screen) (d : Dialog) (rc : Rect) (th : Theme) (gui : Bool) : Scr
     scr := scr.fill (rc.y + r) rc.x rc.w { ch := ' ', style := th.popup }
   let border : Style := { th.promptBorder with bg := th.popup.bg }
   if !gui then
-    let horiz (l r : Char) := l.toString ++ String.ofList (List.replicate (rc.w - 2) '─') ++ r.toString
+    let horiz (l r : Char) :=
+      l.toString ++ String.ofList (List.replicate (rc.w - 2) '─') ++ r.toString
     scr := scr.putStr rc.y rc.x (horiz '┌' '┐') border
     scr := scr.putStr (rc.y + rc.h - 1) rc.x (horiz '└' '┘') border
     for i in [1:rc.h - 1] do
@@ -142,7 +149,8 @@ def draw (scr : Screen) (d : Dialog) (rc : Rect) (th : Theme) (gui : Bool) : Scr
     scr := scr.putStr (rc.y + 1 + i) (rc.x + 2) (d.body.getD i "") th.popup (rc.w - 4)
   let ls := d.buttonLabels
   for (i, x, w) in d.buttonCells rc do
-    let st : Style := if i == d.sel then th.popupSel else { th.accent with bg := th.popup.bg, bold := true }
+    let st : Style :=
+      if i == d.sel then th.popupSel else { th.accent with bg := th.popup.bg, bold := true }
     scr := scr.putStr (buttonRow rc) x (ls.getD i "") st w
   return scr
 
