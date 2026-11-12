@@ -29,7 +29,11 @@
 # The Lean toolchain is NOT bundled: the app needs elan with Lean 4.35.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
 # --test   opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv),
-#          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG
+#          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG; round 6 X3: the
+#          assembly runs without the GUI lock, the two launches (they activate the app) under it
+#          (scripts/gui-lock.sh, re-entrant when the caller holds it)
+# --test-only  the --test checks on the existing bundle in --out (no assembly; scripts/accept.sh
+#          assembles in its lock-free phase and tests in its locked tail)
 # --dmg    also writes dist/IDEiL-<version>-arm64.dmg
 # --install copies the app to /Applications (or ~/Applications when that is not writable)
 # --no-docs leaves the manual out (Help ▸ Documentation then says it is not built)
@@ -44,12 +48,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-out=dist; test=0; dmg=0; install=0; docs=1
+out=dist; test=0; dmg=0; install=0; docs=1; only=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) test=1 ;; --dmg) dmg=1 ;; --install) install=1 ;; --no-docs) docs=0 ;;
+    --test-only) test=1; only=1 ;;
     --out) out="$2"; shift ;;
-    *) echo "usage: $0 [--test] [--dmg] [--install] [--no-docs] [--out DIR]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--test] [--test-only] [--dmg] [--install] [--no-docs] [--out DIR]" >&2; exit 2 ;;
   esac; shift
 done
 [ "$(uname -s)" = Darwin ] || { echo "bundle-app: macOS only" >&2; exit 2; }
@@ -58,6 +63,7 @@ out="$(mkdir -p "$out" && cd "$out" && pwd)"
 app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
 sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # F-1 (QA6-102): a stable identity keeps the privacy grants
 
+if [ "$only" = 0 ]; then
 echo "== lake build ideil-gui"
 lake build ideil-gui
 dylib="$(otool -L .lake/build/bin/ideil-gui | awk '/libraylib/ { print $1 }')"
@@ -118,6 +124,13 @@ codesign --force --sign "$sign" "$macos/IDEiL"
 codesign --force --sign "$sign" "$app"
 codesign --verify --deep --strict "$app"
 echo "   $(du -sh "$app" | cut -f1) $app"
+fi  # only
+[ -x "$macos/IDEiL" ] || { echo "bundle-app: no $app to test (run without --test-only first)" >&2; exit 1; }
+if [ "$test" = 1 ] && [ "$only" = 0 ]; then  # round 6 X3: the checks (launches) under the GUI lock
+  nd=(); [ "$docs" = 0 ] && nd=(--no-docs)
+  bash scripts/gui-lock.sh run --why "bundle-app --test ($root)" bash "$0" --test-only --out "$out" ${nd[@]+"${nd[@]}"}
+  test=0
+fi
 
 if [ "$test" = 1 ]; then
   # round 5 V1: the icon font and its attribution ship in the bundle
@@ -158,12 +171,14 @@ if [ "$test" = 1 ]; then
 fi
 
 # E4b: the bundled worker answers for the supervised engine (found next to itself, no PATH)
+[ "$test" = 1 ] && stamp="$(bash scripts/tree-stamp.sh key bundle-test)"  # round 6 X3: a pass is stamped (mac-smoke reuses it)
 if [ "$test" = 1 ]; then
   echo "== test: bundled ideil-engine (supervised worker)"
   [ -x "$macos/ideil-engine" ] || { echo "   FAIL: $macos/ideil-engine missing"; exit 1; }
   if env -u IDEIL_WORKER_EXE "$macos/ideil-engine" --engine supervised --timeout 60000 \
        --goals 3:5 "$work/ok.lean" >"$work/worker.out" 2>&1 && grep -q '⊢' "$work/worker.out"; then
     echo "   worker: PASS (ideil-engine --engine supervised from $macos)"
+    [ "$out" = "$root/dist" ] && IDEIL_STAMP_KEY="$stamp" bash scripts/tree-stamp.sh write bundle-test "$app"
   else echo "   worker: FAIL"; sed 's/^/     /' "$work/worker.out"; exit 1; fi
 fi
 
