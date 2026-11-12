@@ -212,3 +212,8 @@ only).
   `Ideil` (41 files): headers, module docstrings, 470 → 0 undocumented, 333 → 0 ticket refs, 147 → 8 long
   lines (string literals only); token reduction and test names unchanged; 37 files enforced; wrong docstrings
   corrected (three engines in `Engine.Types`, Serve's backslash, …). `docs/status/WP6-C2b.md`.
+
+- 2026-11-11 C2e (Opus, `wt-c2e`): style pass over `IdeilGui/`, `IdeilGui.lean`, `lakefile.lean` (16 files):
+  957 → 0 gate violations (122 → 0 undocumented, 555 → 0 ticket refs, 261 → 0 long lines); every binding
+  documented from its C side, the lakefile explained for newcomers; tokens, test names and the build graph
+  (traces, link files, binaries) unchanged; 16 files enforced. `docs/status/WP6-C2e.md`.
