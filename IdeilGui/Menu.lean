@@ -146,8 +146,10 @@ def eventOf (i : Nat) : Option Event :=
     let asKey : Option Event := if i < keyFlag then none else
       (KeyMap.guiBindingFor c).map fun b =>
         let viaCtrl := b.label.startsWith "Ctrl-" && !KeyMap.macOwned b.label && !b.control
-        .key b.key (if viaCtrl then { b.mods with ctrl := true, cmd := System.Platform.isOSX } else
-            b.mods)
+        -- on macOS a key the menu bar took is the app's (Cmd held): the terminal panel passes
+        -- it on (`State.termPassThrough`), as it does every Cmd chord
+        let cmd := System.Platform.isOSX && !b.control
+        .key b.key (if viaCtrl then { b.mods with ctrl := true, cmd } else { b.mods with cmd })
     asKey.getD (.app (.command c))
 
 end IdeilGui.Menu

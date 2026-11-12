@@ -5,7 +5,7 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture ownsrc noper fresh infoview chrome search
-#        outline v5 interrupt badtc guard (default: all)
+#        outline v5 interrupt badtc guard termkeys (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -16,7 +16,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard}"
+flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard termkeys}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -94,6 +94,9 @@ for f in $flows; do
       w="$(bpproj)"
       run f6_loop_guard "$w/proj" "$(bpenv "$w") IDEIL_FAULT=blueprint-throws" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+    termkeys)  # round 6 F-6: F1 and Cmd chords reach the app while the terminal panel has the focus
+      w="$(mktemp -d /tmp/ideil-t1b-term.XXXXXX)"
+      run f6_term_keys "$w" "IDEIL_ENGINE=off IDEIL_SHELL=/bin/cat IDEIL_SHELL_ARGS= IDEIL_GUI_NO_DIALOGS=1" tests/fixtures/ok.lean && rm -rf "$w" ;;
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done

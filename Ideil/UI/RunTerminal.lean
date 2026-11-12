@@ -39,11 +39,14 @@ def termVisible (s : State) : Bool :=
 def termCaptures (s : State) : Bool :=
   s.mode == .normal && s.overlay.isNone && s.focus == .panel && s.termVisible
 
-/-- Keys the IDE keeps while the terminal has the focus. -/
+/-- Keys the IDE keeps while the terminal has the focus: every Cmd chord (the macOS app's own
+keys, and a key the menu bar took, `IdeilGui.Menu.eventOf`), and the keys of the pane moves,
+quit, the terminal toggle, zoom and the command palette (F1: VS Code's terminal leaves it to the
+app as well); everything else, Control chords included, goes to the shell. -/
 def termPassThrough (s : State) (k : Key) (m : Mods) : Bool :=
   m.cmd || (match KeyMap.lookup .panel (.key k m) (KeyMap.macGui s.isGui) with
     | some c => [Command.focusNext, .focusPrev, .quit, .toggleTerminal, .zoomIn, .zoomOut,
-        .zoomReset].contains c
+        .zoomReset, .palette].contains c
     | none => false)
 
 /-- The working directory for a new shell: the tree's root, else the active file's directory. -/
