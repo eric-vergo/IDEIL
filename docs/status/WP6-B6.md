@@ -63,3 +63,18 @@ machine.
   not moved) left to the style pass; the moved and new modules pass `--enforce` of both checkers.
 * Stale D3a items done: `Kernel/Route.lean` (and `Verify.lean`) comment; the overview's layering
   prose. `WP6-D1-manual.md` §2 left as history.
+
+## Re-merge onto main `a93dbee` (C2f test style pass, X3 test infrastructure)
+
+Merges `c963cbf` (main `75e2c8b`: the three conflicting test files take main's formatted text with
+B6's seven call-site changes re-applied) and `373c4fe` (main `a93dbee`: the `layer` stage and the
+`abbrev-sync` path carried into qa.sh's `tstage` structure; `accept.sh` runs it inside qa).
+
+| Check | Result |
+|---|---|
+| `lake build --wfail` (all targets) | no warnings (731 jobs) |
+| `style-check.sh --enforce`, `ideil-doc-check --enforce` | PASS (79 / 83 files, 0 violations) |
+| `scripts/accept.sh` | **ACCEPT PASS (13 checks)**, wall 335 s, GUI lock held 115 s: build, qa (incl. `layer` ok 1.9 s), pty 225 OK, engine 301/0, docs-bundle, gui-smoke, gui-regress, mac-free, bundle-test, menu-check, mac-locked, idle-cpu, crashdump 0 new; logs `.lake/accept/20261111-222107` |
+| check names vs main `a93dbee` | 1076 = 1076, 2958 = 2958, 349 = 349: identical |
+| `R6B5aHit` | full dumps (33 scenes) byte-identical to main's |
+| `layer-check.sh`, `purity-check.sh`, `brand-check.sh` | PASS |
