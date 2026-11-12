@@ -1445,6 +1445,20 @@ file := "QA-and-review-tools"
   text conversion of a third-party JS data file with the standard library, with no build step.
   Licence: Apache-2.0.
 
+: `docs/research/round7/c/sched/sched.sh` (code)
+
+  Research probe of the robustness study: elaboration time of one file through the engine, idle and
+  next to CPU load at different QoS classes. Why not Lean: Shell, not Lean: it starts the engine
+  and load processes from outside under macOS's taskpolicy. Licence: Apache-2.0. Defines `burn`,
+  `stopburn`, `run`.
+
+: `docs/research/round7/c/sched/sched2.sh` (code)
+
+  Research probe of the robustness study: the engine on efficiency cores, under twice the cores'
+  load, and its worker's thread count. Why not Lean: Shell, not Lean: it starts the engine and load
+  processes from outside under macOS's taskpolicy. Licence: Apache-2.0. Defines `t`, `run`, `burn`,
+  `stopburn`.
+
 
 # Vendored third-party
 %%%
