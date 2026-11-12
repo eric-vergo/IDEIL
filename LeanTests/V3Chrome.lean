@@ -8,10 +8,14 @@ import Ideil.UI.PxTargets
 import IdeilGui.Script
 import LeanTests.Support
 
-/-! Round 5 V3 checks (the chrome rebuilt on the pixel layer, `docs/decisions/WP5-V3-chrome.md`), run
+/-!
+# Pixel chrome tests
+
+Checks of the chrome on the pixel layer (`docs/decisions/WP5-V3-chrome.md`), run
 from `LeanTests/Gui.lean`'s `main`: the composed frame (tiles, cards, the cursor and images at their
 points), the named targets and the scripted `@name` steps through the stub shell, and one block per
-chrome element. -/
+chrome element.
+-/
 
 namespace V3Chrome
 
@@ -173,7 +177,7 @@ def tabs (check : Check) : IO Unit := do
   let names := (List.range 12).toArray.map fun i => s!"/w/a_rather_long_file_name_{i}.lean"
   let so := { (guiDocs 1000 700 names) with active := 11 }
   let sto := (PxTabs.strips so)[0]!
-  -- round 5 V5: the strip scrolls by points (no `‹ ›`): the active tab whole inside the room, the
+  -- The strip scrolls by points (no `‹ ›`): the active tab whole inside the room, the
   -- group actions free (the tabs are clipped under them)
   check
       "V3 tabs: overflow keeps the active tab in view, the tabs inside the strip, the actions free"
@@ -563,7 +567,7 @@ def overlays (check : Check) : IO Unit := do
        (PxDialog.toastOps st).any (· matches .icon _ _ _ 16 _ _)) s!"{repr b}"
   check "V3 toast: errors get the error icon" (PxDialog.severityOf "Error: build failed" == .error)
       ""
-  -- round 5 B9's blueprint item in the packed status bar: one item; a press on it opens its menu
+  -- The blueprint item in the packed status bar: one item; a press on it opens its menu
   let sb := { s with blueprint :=
                        { s.blueprint with detected := true, freshness := .building, freshLabel :=
                                             "rebuilding: Main" } }

@@ -6,10 +6,14 @@ Authors: Eric Vergo
 import LeanTests.V3Chrome
 import LeanTests.Support
 
-/-! Round 5 V4 checks (the visual polish review, `docs/qa/round6/VISUAL.md`), run from
+/-!
+# Visual polish tests
+
+Checks of the visual polish (`docs/qa/round6/VISUAL.md`), run from
 `LeanTests/Gui.lean`'s `main`: packed tab widths and their point → cell mapping, the title row's
 inset and no-drag rectangles, the inactive window's shell, the Problems rows and the Welcome page
-in pixels, the soft shadows. -/
+in pixels, the soft shadows.
+-/
 
 namespace V4Polish
 
@@ -47,17 +51,17 @@ def run (check : Check) : IO Unit := do
         (PxTargets.find? s "title.menu").map (·.x) == some 8) ""
   check "V4 title: the no-drag rectangles are the title row's items and the command center"
     ((PxTitle.noDrag si).size == 4 * ((PxTitle.items si).size + 1)) ""
-  -- the inactive window's shell (VIS-021)
+  -- the inactive window's shell
   let su := { s with pxGeom := some { g with focused := false } }
   check
       "V4 shell: an inactive window's shell is the editor background (titleBar.inactiveBackground)"
     ((PxFrame.cardOps su (layout su).px.get!)[0]? == some (.rect 0 0 1440 900 su.theme.editor.bg))
         ""
-  -- soft shadows (VIS-015): the palette's is one shadow op (xl: 20, 15 %)
+  -- soft shadows: the palette's is one shadow op (xl: 20, 15 %)
   let (s1, _) := update s (.app (.command .palette))
   check "V4 shadows: the palette has one soft shadow (blur 20)"
       ((PxPick.ops s1).any (· matches .shadow _ _ 600 _ _ 8 20 _)) ""
-  -- the Problems rows in pixels (VIS-018)
+  -- the Problems rows in pixels
   let dg : Diag :=
       { start := ⟨2, 4⟩, stop := ⟨2, 5⟩, severity := .error, message := "unknown identifier 'x'" }
   let sp := { s with build := { s.build with visible := true }, panel :=
@@ -74,7 +78,7 @@ def run (check : Check) : IO Unit := do
          ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "error" | _ => false)) ""
       check "V4 problems: a point on row 0 → the cell of the list's first row"
         (PxPanel.cellAt? sp (b.x + 40) (b.y + 5) == some (lp.panel.x + 2, lp.panel.y + 1)) ""
-  -- the Welcome page (VIS-026)
+  -- the Welcome page
   let sw := V3Chrome.guiDocs 1440 900 #[]
   let (sw, _) := sw.openWelcome
   let ops := PxWelcome.ops sw
@@ -91,7 +95,7 @@ def run (check : Check) : IO Unit := do
       ((c.bind fun (_, r) => Welcome.rowAt sw lw r) == some 2) s!"{c}"
   | none => check "V4 welcome: the page is shown" false ""
 
-  -- F-12's hand-overs: overlays over a web page get holes, a failed page shows, the infoview yielding
+  -- Hand-overs: overlays over a web page get holes, a failed page shows, the infoview yielding
   let (sweb, _) :=
       (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]).openWebTab "http://127.0.0.1:9/" "Page"
   let lweb := layout sweb

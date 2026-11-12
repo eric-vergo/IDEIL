@@ -6,8 +6,12 @@ Authors: Eric Vergo
 import LeanTests.V5Polish
 import LeanTests.Support
 
-/-! Round 5 V6 checks (the remaining cell pages on the pixel layer, `docs/status/WP5-V6.md`), run from
-`LeanTests/Gui.lean`'s `main`: op-log geometry, named targets and states per surface. -/
+/-!
+# Cell pages on the pixel layer
+
+Checks of the remaining cell pages on the pixel layer (`docs/status/WP5-V6.md`), run from
+`LeanTests/Gui.lean`'s `main`: op-log geometry, named targets and states per surface.
+-/
 
 namespace V6Pages
 
@@ -282,7 +286,7 @@ def image (check : Check) : IO Unit := do
     (ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "screen-full" | _ => false) &&
      ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "zoom-in" | _ => false) &&
      ops.any (· matches .text _ _ "1:1" 12 _ 600 _) &&
-     -- round 5 V7: the scale and the info are status bar items (VS Code's image preview entries)
+     -- the scale and the info are status bar items (VS Code's image preview entries)
      Chrome.statusRightParts s == #["Whole Image", "2x3", "80B"]) ""
   let some zi := PxTargets.find? s "image.zoomIn" | check "V6 image: zoom target" false ""; return
   let l := layout s

@@ -6,8 +6,12 @@ Authors: Eric Vergo
 import LeanTests.V6Pages
 import LeanTests.Support
 
-/-! Round 5 V7 checks (the last visual / interaction leftovers, `docs/status/WP5-V7.md`), run from
-`LeanTests/Gui.lean`'s `main`. -/
+/-!
+# Visual and interaction leftovers
+
+Checks of the last visual and interaction leftovers (`docs/status/WP5-V7.md`), run from
+`LeanTests/Gui.lean`'s `main`.
+-/
 
 namespace V7Polish
 

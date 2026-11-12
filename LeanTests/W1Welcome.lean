@@ -12,11 +12,15 @@ import Ideil.UI.Launch
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! WP4-W1 checks (the Welcome tab, Open Folder / File / Recent, the workspace switch), run from
+/-!
+# Welcome tab and workspace switch
+
+Checks of the Welcome tab, Open Folder / File / Recent and the workspace switch, run from
 `LeanTests/Gui.lean`'s `main`: `Workspace.find?` on a folder, `initialState` with no file, the
 reducer (`State.setWorkspace`, the path prompt, the recent lists' `×`, Close Folder), the stub
 backend (pointer, the native dialog's answer), the menus, and the cells
-`tests/gui/welcome_mouse.txt` presses (docs/decisions/WP4-W1-welcome-workspace.md). -/
+`tests/gui/welcome_mouse.txt` presses (`docs/decisions/WP4-W1-welcome-workspace.md`).
+-/
 
 namespace W1Welcome
 
@@ -182,7 +186,7 @@ def run (check : Check) : IO Unit := do
         (t1.tree.root == "/w" && hasJob tc1 (· matches .recordProject _)) ""
     -- a typed path with no row: Enter accepts it (acceptPathPick)
     let (a1, _) := evs p3 ("/q/zz".toList.map (key ∘ .char))
-    -- F-1 (QA7-103): the typed folder is checked by the shell first (`checkPath`, answer `openPaths`)
+    -- The typed folder is checked by the shell first (`checkPath`, answer `openPaths`)
     let (a2, ac2) := update a1 (key .enter)
     let (a2, _) := update a2 (.app (.openPaths #[("/q/zz", true)]))
     check "W1 Enter on a typed path with no row opens it (acceptPathPick)"

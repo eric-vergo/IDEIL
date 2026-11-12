@@ -10,13 +10,18 @@ import Ideil.Engine.Supervised
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 
-/-! Checks of the engine client. The core (`Ideil.Engine.Client`) against an in-process fake peer
+/-!
+# Engine client tests
+
+Checks of the engine client. The core (`Ideil.Engine.Client`) against an in-process fake peer
 (byte pipes whose reads return what the test chooses): frames split across reads and several in
-one read, answers out of order, a timeout, a child that dies, the order of a shutdown. Then what `External` and `Supervised` put on the wire and report, each
-driven against a scripted fake child (a small Python or shell program standing in for
-`lean --server` or the worker): request ids, the messages of an orderly shutdown and their order,
-the kill when the child does not exit, status strings of a child that dies, a request to a dead
-child, a timed-out request, an answer to a server-to-client request. Run by `ideil-engine-test`. -/
+one read, answers out of order, a timeout, a child that dies, the order of a shutdown. Then what
+`External` and `Supervised` put on the wire and report, each driven against a scripted fake child
+(a small Python or shell program standing in for `lean --server` or the worker): request ids, the
+messages of an orderly shutdown and their order, the kill when the child does not exit, status
+strings of a child that dies, a request to a dead child, a timed-out request, an answer to a
+server-to-client request. Run by `ideil-engine-test`.
+-/
 
 namespace LeanTests.R6B3Client
 

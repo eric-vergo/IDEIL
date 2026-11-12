@@ -6,9 +6,13 @@ Authors: Eric Vergo
 import LeanTests.V3Chrome
 import LeanTests.Support
 
-/-! Round 5 V5 checks (the polish after the visual review, `docs/status/WP5-V5.md`), run from
-`LeanTests/Gui.lean`'s `main`: the pixel popups (VIS-033), the pane sizes in points (VIS-046), the
-icon gaps (VIS-023), the tab strip scrolling by points (VIS-024/045), the 1 point carets. -/
+/-!
+# Pixel chrome polish tests
+
+Checks of the polish after the visual review (`docs/status/WP5-V5.md`), run from
+`LeanTests/Gui.lean`'s `main`: the pixel popups, the pane sizes in points, the icon gaps, the tab
+strip scrolling by points, the 1 point carets.
+-/
 
 namespace V5Polish
 

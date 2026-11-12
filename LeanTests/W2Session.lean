@@ -10,12 +10,16 @@ import Ideil.Project.Session
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 W2 checks (session restore per project), run from `LeanTests/Gui.lean`'s `main`:
+/-!
+# Session restore per project
+
+Checks of session restore per project, run from `LeanTests/Gui.lean`'s `main`:
 the session text, `Session.ofState`, `State.applySession`, `State.sessionKick` (debounce, the
 save before `.quit`), the workspace hooks, `View: Reopen Session Tabs`, the session files (save /
 load / `fileFor` / `prune`), `initialState` and `IdeilGui.run` on a folder with a session, and
 the cells `tests/gui/session_mouse_1.txt` / `session_mouse_2.txt` press
-(docs/decisions/WP4-W2-session.md). -/
+(`docs/decisions/WP4-W2-session.md`).
+-/
 
 namespace W2Session
 
@@ -188,7 +192,7 @@ def run (check : Check) : IO Unit := do
       { root := rs, active := 1, sidebarWidth := some 36, infoview := some true,
         tabs := #[{ path := (root / "A.lean").toString },
           { path := (root / "B.lean").toString, line := 2 }] }
-    -- FV (QA7-501): the app keys the file on the real path (`/var/folders` → `/private/var/folders`)
+    -- The app keys the file on the real path (`/var/folders` → `/private/var/folders`)
     let f := Ideil.Project.Session.fileIn sdir (← Ideil.Project.Session.canonical rs)
     let ok ← Ideil.Project.Session.saveTo f fsess
     let back ← Ideil.Project.Session.loadFrom f rs

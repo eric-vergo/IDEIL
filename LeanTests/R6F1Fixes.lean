@@ -11,13 +11,24 @@ import LeanTests.V3Chrome
 import LeanTests.R6M2Math
 import LeanTests.Support
 
-/-! Round 6 F-1: the fixes of QA-1's findings (`docs/qa/BUGS.md` QA9-101 … QA9-116,
-`docs/status/WP6-F1.md`); run from `LeanTests/Gui.lean`'s `main`.
+/-!
+# Regression tests for the findings of one QA pass
 
-1. QA9-101: TeX typed into a formula of any delimiter is never rewritten by the Unicode
-   abbreviations (`MathScan.inMathAt`, `Reduce.texAt`): a table on the scanner, then typed
-   scenarios (left to right, with and without a frame between keys) in the terminal and the GUI
-   state, in every context (line / block comments, docstrings, module docs, Markdown, Verso text). -/
+Regression tests for the bugs of one QA pass (`docs/qa/BUGS.md` QA9-101 … QA9-116,
+`docs/status/WP6-F1.md`); run from `LeanTests/Gui.lean`'s `main`. One section per bug:
+
+1. TeX typed into a formula of any delimiter is never rewritten by the Unicode abbreviations
+   (`MathScan.inMathAt`, `Reduce.texAt`): a table on the scanner, then typed scenarios (left to
+   right, with and without a frame between keys) in the terminal and the GUI state, in every
+   context (line / block comments, docstrings, module docs, Markdown, Verso text).
+2. A key in another pane keeps the editor's scroll.
+3. Find in Files turns `.*` on with the query as typed.
+4. The `KaTeX:` prefix appears once; approximation gaps; no hover pill on a disabled ◀ / ▶.
+5. The pixel web toolbar in the other group of a split; `lean:decl` after unsaved edits above the
+   declaration; inline bitmaps at 1× and the slack beside a blank.
+6. After a window size change every docked web view gets its rect again; an overlay opened over a
+   page takes the keys.
+-/
 
 namespace R6F1Fixes
 
@@ -27,7 +38,7 @@ open Ideil.Lang.MathScan
 
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-! ## QA9-101: the scanner's "inside a formula" -/
+/-! ### the scanner's "inside a formula" -/
 
 /-- `inMathAt` on the last line of `lines` at column `col` (the lines before give the states). -/
 def inMath (k : DocLang) (lines : List String) (col : Nat) (typed : String := "\\") : Bool :=
@@ -102,7 +113,7 @@ def scannerChecks (check : Check) : IO Unit := do
     let got := inMath k ls col typed
     check s!"QA9-101 inMathAt: {n}" (got == want) s!"got {got}"
 
-/-! ## QA9-101: typed scenarios -/
+/-! ### typed scenarios -/
 
 def tui (path : String) (txt : String) (on : Bool := true) : State :=
   let d : EditorDoc :=
@@ -189,7 +200,7 @@ def typedChecks (check : Check) : IO Unit := do
   let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "def f := \\(( " true
   check "QA9-101 `\\((` in code is still `⸨`" (has (s.buf.getLine 0) "⸨") (s.buf.getLine 0)
 
-/-! ## QA9-105: a key in another pane keeps the editor's scroll -/
+/-! ### a key in another pane keeps the editor's scroll -/
 
 def scrollChecks (check : Check) : IO Unit := do
   let txt := "\n".intercalate ((List.range 400).map fun i => s!"def d{i} := {i}")
@@ -211,7 +222,7 @@ def scrollChecks (check : Check) : IO Unit := do
     check s!"QA9-105 ({ui}) a key in the editor reveals the caret" (r.scrollLine == 0)
         s!"{r.scrollLine}"
 
-/-! ## QA9-104: Find in Files turns `.*` on with the query as typed -/
+/-! ### Find in Files turns `.*` on with the query as typed -/
 
 def searchChecks (check : Check) : IO Unit := do
   for (ui, gui?) in [("TUI", false), ("GUI", true)] do
@@ -235,7 +246,7 @@ def searchChecks (check : Check) : IO Unit := do
       let (s6, _) := Command.searchToggleRegex.run s5
       check s!"QA9-104 ({ui}) `.*` off and on again keeps `{typed}`" (s6.search.query == typed)
           s6.search.query
-  -- an abbreviation typed on purpose still works with `.*` off (QA6-304)
+  -- an abbreviation typed on purpose still works with `.*` off
   let s0 : State :=
       { docs := #[{ buf := Buffer.ofString "a", doc := { path := "/r/a.lean" } }], cols :=
           120, rows := 30,
@@ -246,7 +257,7 @@ def searchChecks (check : Check) : IO Unit := do
   check "QA9-104 `\\R ` with `.*` off still searches for `ℝ `" (s3.search.query == "ℝ ")
       s3.search.query
 
-/-! ## QA9-108: one `KaTeX:` prefix -/
+/-! ### one `KaTeX:` prefix -/
 
 def katexChecks (check : Check) : IO Unit := do
   let t := State.mathErrorText "KaTeX parse error: Unexpected end of input in a macro argument"
@@ -254,7 +265,7 @@ def katexChecks (check : Check) : IO Unit := do
   check "QA9-108 another message keeps its text" (State.mathErrorText "Unknown" == "KaTeX: Unknown")
       ""
 
-/-! ## QA9-106: approximation gaps -/
+/-! ### approximation gaps -/
 
 def approxCases : Array (String × String) := #[
   ("\\binom{n}{k}", "C(n,k)"), ("\\sqrt[3]{x}", "∛x"), ("\\sqrt[4]{x+1}", "∜(x+1)"),
@@ -269,7 +280,7 @@ def approxChecks (check : Check) : IO Unit := do
     let got := Ideil.Lang.TexUnicode.approx tex
     check s!"QA9-106 approx {tex}" (got == want) got
 
-/-! ## QA9-109: no hover pill on a disabled ◀ / ▶ -/
+/-! ### no hover pill on a disabled ◀ / ▶ -/
 
 /-- The toolbar's rects with a rounded corner at the `web:<n>` target's x (the hover pill). -/
 def pillAt (s : State) (n : String) : Bool :=
@@ -294,7 +305,7 @@ def webHoverChecks (check : Check) : IO Unit := do
   check "QA9-109 ⟳ (always enabled) keeps its pill" (pillAt (hoverOn g1 "web:reload") "web:reload")
       ""
 
-/-! ## QA9-110: the pixel web toolbar in the other group of a split -/
+/-! ### the pixel web toolbar in the other group of a split -/
 
 def webSplitChecks (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
@@ -308,7 +319,7 @@ def webSplitChecks (check : Check) : IO Unit := do
       (sp.isSplit && urlText sp)
     s!"{(PxWeb.ops sp).size}"
 
-/-! ## QA9-112: `lean:decl` after unsaved edits above the declaration -/
+/-! ### `lean:decl` after unsaved edits above the declaration -/
 
 def declJumpChecks (check : Check) : IO Unit := do
   let disk :=
@@ -341,10 +352,10 @@ def declJumpChecks (check : Check) : IO Unit := do
       (some ("/p/Exact.lean", 4))
   check "QA9-112 a clean tab uses the found line" (opensAt c2 4) s!"{repr c2}"
 
-/-! ## QA9-107 and QA9-115: inline bitmaps at 1×, the slack beside a blank -/
+/-! ### inline bitmaps at 1×, the slack beside a blank -/
 
 def inlineChecks (check : Check) : IO Unit := do
-  -- QA9-115: the bitmap sits against the text after it when a blank is before it
+  -- The bitmap sits against the text after it when a blank is before it
   let (s, _) := R6M2Math.answer
       (R6M2Math.gui "def a := 1\n-- the set $\\mathbb{R}^{23}$. ok\n-- (x $y$) and z $w$\n")
   let ms := R6M2Math.mems (R6M2Math.frame s)
@@ -355,7 +366,7 @@ def inlineChecks (check : Check) : IO Unit := do
   let ms2 := R6M2Math.mems (R6M2Math.frame s2)
   check "QA9-115 `($x$ ` text before, blank after: flush left (9)" (ms2.toList.map (·.place) == [9])
       s!"{ms2.map (·.place)}"
-  -- QA9-107: an inline bitmap that would shrink below 70 % of its height at 1× keeps the approximation
+  -- An inline bitmap that would shrink below 70 % of its height at 1× keeps the approximation
   let base := R6M2Math.gui "def a := 1\n-- we have $\\frac{a_{22}}{b+1}$ here\n"
   let sp := (base.cur.math.on 1)[0]!
   let tall (dpi : Nat) : State :=
@@ -374,7 +385,7 @@ def inlineChecks (check : Check) : IO Unit := do
                              (.ready 40 (g.cellH / 100)) }
   check "QA9-107 1×: a bitmap one row high is drawn" ((short.mathReadyKey? sp).isSome) ""
 
-/-! ## QA9-111: after a window size change every docked web view gets its rect again -/
+/-! ### after a window size change every docked web view gets its rect again -/
 
 def webResizeChecks (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
@@ -427,7 +438,7 @@ def quickOpenChecks (check : Check) : IO Unit := do
   check "F-1 quick open: a match from the first segment ranks first" (r.map (·.1) == #[1, 0])
       s!"{r}"
 
-/-! ## QA9-102: an overlay opened over a page takes the keys -/
+/-! ### an overlay opened over a page takes the keys -/
 
 def overlayFocusChecks (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]

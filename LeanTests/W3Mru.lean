@@ -8,11 +8,15 @@ import LeanTests.P1PickMouse
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 W3 checks (recently used commands in the command palette), run from
+/-!
+# Recently used commands
+
+Checks of recently used commands in the command palette, run from
 `LeanTests/Gui.lean`'s `main`: `Command.key`, `QuickPick.commandItems gui mru`, the two record
 points (`quickPickAccept`'s `.command` arm, `menuCommand`), the `×` of an MRU row, the palette's
 right-press menu, `Palette: Clear Recently Used`, the commands file, and the cells
-`tests/gui/palette_mru_mouse.txt` uses (docs/decisions/WP4-W3-palette-mru.md). -/
+`tests/gui/palette_mru_mouse.txt` uses (`docs/decisions/WP4-W3-palette-mru.md`).
+-/
 
 namespace W3Mru
 

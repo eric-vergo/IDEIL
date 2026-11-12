@@ -10,25 +10,29 @@ import LeanTests.V6Pages
 import LeanTests.R6M2Math
 import LeanTests.Support
 
-/-! The pixel hit path and the composed frame, pinned over a matrix of GUI states (run from
+/-!
+# Pixel hit path and composed frame
+
+The pixel hit path and the composed frame, pinned over a matrix of GUI states (run from
 `LeanTests/Gui.lean`'s `main`; `docs/decisions/WP6-B5-view-models.md`, "Zero-diff checks").
 
-Every scene is a pixel-chrome state (window size, zoom, side bar, panel, split, overlays, pages, math
-bitmaps). For each scene the check probes a grid of window points (every `step` points, plus the
-corners and the centre of every named target) and digests, per point, what the GUI shell makes of a
-pointer there: the cell a press stands for (`strict`) and the cell a drag stands for, the pixel action
-of a left press, the point's fraction of its text cell; then the named-target list
-(`PxTargets.lines`), a scripted press at every named target (`resolveTargets`), the composed frame
-(`render` and `PxFrame.screen`: cells, chrome ops, tiles, images, cursor). The digests are compared
-with `tests/b5/hit-digests.txt`, written by the code before the view-model refactor: a refactor of the
-hit path or of the painters must leave every digest as it was.
+Every scene is a pixel-chrome state (window size, zoom, side bar, panel, split, overlays, pages,
+math bitmaps). For each scene the check probes a grid of window points (every `step` points, plus
+the corners and the centre of every named target) and digests, per point, what the GUI shell makes
+of a pointer there: the cell a press stands for (`strict`) and the cell a drag stands for, the
+pixel action of a left press, the point's fraction of its text cell; then the named-target list
+(`PxTargets.lines`), a scripted press at every named target (`resolveTargets`), the composed
+frame (`render` and `PxFrame.screen`: cells, chrome ops, tiles, images, cursor). The digests are
+compared with `tests/b5/hit-digests.txt`, written by the code before the view-model refactor: a
+refactor of the hit path or of the painters must leave every digest as it was.
 
-- `IDEIL_B5_HIT_UPDATE=1` rewrites the digest file (only for a change that is meant to change what a
-  point hits or what a frame shows; say so in the commit).
-- `IDEIL_B5_HIT_DUMP=<dir>` writes every scene's probes as text (`<dir>/<scene>.txt`), to diff two
-  builds when a digest differs.
+- `IDEIL_B5_HIT_UPDATE=1` rewrites the digest file (only for a change that is meant to change what
+  a point hits or what a frame shows; say so in the commit).
+- `IDEIL_B5_HIT_DUMP=<dir>` writes every scene's probes as text (`<dir>/<scene>.txt`), to diff
+  two builds when a digest differs.
 
-It also prints the stub frame times (composition, the named targets, the pointer's cell). -/
+It also prints the stub frame times (composition, the named targets, the pointer's cell).
+-/
 
 namespace R6B5aHit
 

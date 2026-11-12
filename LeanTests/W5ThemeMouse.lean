@@ -8,12 +8,16 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import LeanTests.Support
 
-/-! Round 4 W5 checks (mouse control on the colour theme page), run from `LeanTests/Gui.lean`'s
+/-!
+# Colour theme page by mouse
+
+Checks of mouse control on the colour theme page, run from `LeanTests/Gui.lean`'s
 `main`: the list wheel (`wheelTop?`), the picker's wheel / nudges / buttons / title glyphs, the
 compact box, the slot action row, `slotAtSample` and `ThemeSlot.ofToken`, `clickable`, the
 cells `tests/gui/theme_mouse.txt` presses (`ScriptCells`, 140×40, sidebar, command bar and
-chrome on) and the stub backend (hand pointer, a wheel repaint, `[Cancel]`).
-docs/decisions/WP4-W5-theme-mouse.md. -/
+chrome on) and the stub backend (hand pointer, a wheel repaint, `[Cancel]`); see
+`docs/decisions/WP4-W5-theme-mouse.md`.
+-/
 
 namespace W5ThemeMouse
 
@@ -48,8 +52,8 @@ def kw (s : State) : Style := s.themeSpec.get .tokKeyword
 
 /-- The cells `tests/gui/theme_mouse.txt` uses (140×40). -/
 structure ScriptCells where
-  /-- A list cell for the wheel (×7: the list's first row goes 0 → 21; round 5 V2: ×3 → 9 before
-  the 12 new Editor slots). -/
+  /-- A list cell for the wheel (×7: the list's first row goes 0 → 21, three presses → 9 with the
+  Editor slots in the list). -/
   listWheel : Nat × Nat := (40, 20)
   /-- `token.keyword`'s key cell after the wheel. -/
   kwRow : Nat × Nat := (35, 9)
@@ -69,7 +73,7 @@ structure ScriptCells where
   sorry_ : Nat × Nat := (92, 15)
   theorem_ : Nat × Nat := (98, 4)
   /-- The title's `✗` of the picker opened from the sample (`token.keyword` back in view). -/
-  titleX : Nat × Nat := (93, 16)  -- round 5 V2: token.keyword sits 3 rows higher once back in view
+  titleX : Nat × Nat := (93, 16)  -- token.keyword sits 3 rows higher once back in view
   /-- `[Reset]`, the theme tab's `×`. -/
   reset : Nat × Nat := (37, 3)
   tabClose : Nat × Nat := (62, 1)
@@ -102,7 +106,7 @@ def run (check : Check) : IO Unit := do
   let r := prect p0
   let h0 := (picker p0).map fun p => (ColorPicker.hslNat p.hsl).1
   let ph := evs p0 [wheel (r.x + 1 + 3) (r.y + 1)]
-  -- F-1 (QA7-110): wheel down lowers a value (wheel up raises it)
+  -- Wheel down lowers a value (wheel up raises it)
   check "W5: wheel down on a hue cell → hue −15"
     ((picker ph).map (fun p => (ColorPicker.hslNat p.hsl).1) == h0.map (fun h => (h + 345) % 360))
         s!"{h0}"
@@ -114,7 +118,7 @@ def run (check : Check) : IO Unit := do
   let pG := evs p0 [wheel (r.x + 12) (r.y + ColorPicker.fieldRow)]
   let pGs := evs p0 [wheel (r.x + 12) (r.y + ColorPicker.fieldRow) (up := true) (shift := true)]
   check "W5: wheel down on G −1, Shift-wheel-up +16 (F-1, QA7-110)"
-    -- V2: Dark 2026 #FF7B72
+    -- Dark 2026 #FF7B72
     (g0 == .rgb 255 123 114 && (kw pG).fg == .rgb 255 122 114 && (kw pGs).fg == .rgb 255 139 114)
     s!"{repr (kw pG).fg} {repr (kw pGs).fg}"
   let pB := evs p0 (click (r.x + 23) (r.y + ColorPicker.fieldRow))
@@ -230,7 +234,7 @@ def run (check : Check) : IO Unit := do
       (ThemeEditor.infoSlotAt s0.theme 60 6 6 == some .msgWarning) ""
     -- a press on theorem selects token.keyword; a double press opens its picker
     let sp := evs s0 (click (g.rx + g.gw + 8) (g.ry + 1))
-    check "W5: press on theorem selects token.keyword (Ln 25)"  -- round 5 V2: 12 more Editor slots
+    check "W5: press on theorem selects token.keyword (Ln 25)"  -- the Editor slots are in the list
       (sp.selectedSlot == .tokKeyword && sp.buf.cur.line + 1 == 25 && sp.message ==
           "token.keyword — from the sample") sp.message
     let dp := evs s0
