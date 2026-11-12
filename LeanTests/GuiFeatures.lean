@@ -190,7 +190,8 @@ def run (check : Check) : IO Unit := do
     check "zoom: side panes shrink in columns with the editor (QA5-15)"
       (sh.fontPx == 14 && l1.sidebar.w < l0.sidebar.w && l1.infoview.w < l0.infoview.w &&
        sh.st.prefs.sidebarWidth == 24 && sh.st.prefs.infoWidth == 34)  -- 12 → 14
-      s!"{l0.sidebar.w}/{l0.infoview.w} -> {l1.sidebar.w}/{l1.infoview.w} {sh.st.cols} {repr sh.st.prefs}"
+      s!"{l0.sidebar.w}/{l0.infoview.w} -> {l1.sidebar.w}/{l1.infoview.w} {sh.st.cols} \
+            {repr sh.st.prefs}"
     zr.events.set #[ctrlKey (.char '0')]
     let some sh ← step zb {} sh | check "zoom panes reset" false ""; return
     check "zoom: reset restores the pane widths" (sh.st.prefs.sidebarWidth == 28 &&
@@ -296,7 +297,8 @@ def run (check : Check) : IO Unit := do
     let src :=
         "# all step kinds\nwait 300\nkey C-s\nkey <F9>\nkey S-F10\nkey A-Grave\nkey Enter\nkey \
               Esc\n\
-              key C-=\nkey C-Home\ntype a \\b\nmouse press 3 4 left 2\nmouse release 3 4\nmouse drag 5 4 \
+              key C-=\nkey C-Home\ntype a \\b\nmouse press 3 4 left 2\nmouse release 3 4\nmouse \
+              drag 5 4 \
               right\n\
               mouse wheel 1 2 -3\nmove 7 8\nresize 90 20\nshot /tmp/x.png\nquit\n"
     match Script.parse src with
@@ -421,7 +423,8 @@ def run (check : Check) : IO Unit := do
     check "theme: GUI draw log identical to Theme.gui's (U10a)" ((← logOf gNew) == (← logOf gOld))
         ""
     -- The backend's palette from the theme (stub: `palRef`): Dark 2026's clear colour
-    -- #121314, text #BBBEBF, cursor #BBBEBF, line #2A2B2C, ANSI black #000000; Dark+ the former constants
+    -- #121314, text #BBBEBF, cursor #BBBEBF, line #2A2B2C, ANSI black #000000; Dark+ the former
+    -- constants
     let palOf (s : State) : IO (Array (Array UInt32)) := do
       let tr ← Stub.new 100 30
       let some _ ← step (Stub.backend tr) {} { st := s } | return #[]
@@ -565,7 +568,8 @@ def run (check : Check) : IO Unit := do
     check "U8: a hand over the breadcrumbs"
         (shapeAt u8s (ul.breadcrumbs.x + 2) ul.breadcrumbs.y == .pointingHand) ""
     -- 22. the theme editor's picker on the stub: a hand over the hue strip, a press on
-    -- hue cell 8 (120°) turns #569CD6 green (86 214 86) in the swatch run; the picker has a rounded deco box
+    -- hue cell 8 (120°) turns #569CD6 green (86 214 86) in the swatch run; the picker has a rounded
+    -- deco box
     let tr ← Stub.new 120 40
     let tb := Stub.backend tr
     -- pinned Dark+

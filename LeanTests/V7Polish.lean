@@ -88,7 +88,8 @@ def tree (check : Check) : IO Unit := do
   let (sc, cc) := run1 (typeIn sn "x.lean") (.key .enter {})
   check "V7 tree: Enter creates the file" (sc.overlay.isNone && creates cc "/w/x.lean")
       s!"{cc.size}"
-  -- a press elsewhere: commit (a valid name), then the press acts on the row it shows (a.lean, shown on row 3)
+  -- a press elsewhere: commit (a valid name), then the press acts on the row it shows (a.lean,
+  -- shown on row 3)
   let (sb, cb) := press (typeIn sn "y.lean") (l.sidebar.x + 4) (l.sidebar.y + 3)
   check "V7 tree: a press on another row commits a valid name, then selects the row it shows"
     (sb.overlay.isNone && creates cb "/w/y.lean" && sb.tree.sel == 2) s!"{sb.tree.sel} {cb.size}"
@@ -140,7 +141,8 @@ def split (check : Check) : IO Unit := do
       "V7 split: the left group's cells end before the border, the right group's start one point \
             after it"
     (tl.any fun (a, b) => a.x + a.src.w * p.geom.cellW / 100 ≤ p.splitX && b.x == p.splitX + 1)
-        s!"{repr (ts.map fun t => (t.name, t.x, t.src.x, t.src.w))} {p.splitX} {p.geom.cellW} {p.splitRoom} {s.cols} {repr (layout s).splitBorder}"
+        s!"{repr (ts.map fun t => (t.name, t.x, t.src.x, t.src.w))} {p.splitX} {p.geom.cellW} \
+              {p.splitRoom} {s.cols} {repr (layout s).splitBorder}"
   check "V7 split: the sash target is at the border"
       ((PxTargets.find? s "split.sash").map (·.x) == some (p.splitX - 2)) ""
   -- zoom: a bigger cell, the border stays

@@ -134,7 +134,8 @@ def run (check : Check) : IO Unit := do
   let (s2, _) := update sh.st (.app (.command .palette))
   let some _ ← IdeilGui.step pb {} { sh with st := s2 } | check "T1b probe shell 3" false ""; return
   check "T1b probe: the palette is overlay pick" ((← p "overlay").startsWith "pick") (← p "overlay")
-  -- 5. page answers: an `evalr` line is the answer to its tag; the page is asked again only after 150 ms
+  -- 5. page answers: an `evalr` line is the answer to its tag; the page is asked again only after
+  -- 150 ms
   let n ← IO.mkRef 0
   let ask2 : Nat → String → String → IO Unit := fun _ _ _ => n.modify (· + 1)
   let v0 ← Probe.probe ask2 "page 7 title"
@@ -174,7 +175,11 @@ def statusProblems (check : Check) : IO Unit := do
         (← Probe.probe (fun _ _ _ => pure ()) "panel").startsWith "problems")
     (let c := (PxTargets.find? sh.st "status:problems").map (·.centre)
      let col := c.bind fun (x, y) => PxChrome.statusCol? sh.st x y
-     s!"centre {c} col {col} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} {repr (col.bind (RunChrome.statusHit sh.st))}")
+     s!"centre {c} col {col} hit \
+           {repr (c.bind fun p =>
+               RunChrome.statusHitM sh.st
+                 { kind := .press, button := .left, col := 0, row := 0, pt := some p })} \
+           {repr (col.bind (RunChrome.statusHit sh.st))}")
 
 /-- Session restore around web tabs: a web tab (a blueprint page, documentation) is not part of
 the session (`State.sessionKeeps`: text tabs only, by design: its server is gone at the next
@@ -231,10 +236,16 @@ def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) (diags : Bool 
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:lang" }]
   let some sh ← IdeilGui.step b {} sh | check "T1b lang shell 3" false ""; return
   check
-      s!"T1b status: with the Problems panel open, @status:lang still opens the language picker ({w}x{h}{if diags then ", 2 problems" else ""})"
+      s!"T1b status: with the Problems panel open, @status:lang still opens the language picker \
+            ({w}x{h}{if diags then ", 2 problems" else ""})"
     (sh.st.build.visible && sh.st.overlay.isSome)
     (let c := (PxTargets.find? sh.st "status:lang").map (·.centre)
-     s!"centre {c} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} cell {c.bind fun (x, y) => (VM.Hit.Map.of sh.st).cellAt? x y true} status row {sh.st.rows - 1} focus {repr sh.st.focus} {Probe.overlayText sh.st}")
+     s!"centre {c} hit \
+           {repr (c.bind fun p =>
+               RunChrome.statusHitM sh.st
+                 { kind := .press, button := .left, col := 0, row := 0, pt := some p })} \
+           cell {c.bind fun (x, y) => (VM.Hit.Map.of sh.st).cellAt? x y true} status row \
+           {sh.st.rows - 1} focus {repr sh.st.focus} {Probe.overlayText sh.st}")
 
 /-- The panel's pills by their named targets (they must stay reachable in the scripted GUI). -/
 def panelPills (check : Check) (w : Nat := 1280) (h : Nat := 800) : IO Unit := do
@@ -252,7 +263,8 @@ def panelPills (check : Check) (w : Nat := 1280) (h : Nat := 800) : IO Unit := d
   check s!"T1b panel: a press on @panel.tab:Terminal switches the panel to the terminal ({w}x{h})"
     (sh.st.build.visible && sh.st.panel.tab == .terminal)
     (let c := (PxTargets.find? sh.st "panel.tab:Terminal").map (·.centre)
-     s!"centre {c} cell {c.bind fun (x, y) => (VM.Hit.Map.of sh.st).cellAt? x y true} panel {repr (layout sh.st).panel} tab {repr sh.st.panel.tab} {sh.st.message}")
+     s!"centre {c} cell {c.bind fun (x, y) => (VM.Hit.Map.of sh.st).cellAt? x y true} panel \
+           {repr (layout sh.st).panel} tab {repr sh.st.panel.tab} {sh.st.message}")
 
 /-- The find widget's close button by its named target. -/
 def findClose (check : Check) : IO Unit := do

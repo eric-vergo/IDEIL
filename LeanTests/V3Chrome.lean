@@ -184,7 +184,8 @@ def tabs (check : Check) : IO Unit := do
       "V3 tabs: overflow keeps the active tab in view, the tabs inside the strip, the actions free"
     (!sto.left && !sto.more && sto.tabs.any (·.active) &&
      sto.tabs.all (fun t => !t.active || t.x + t.w ≤ sto.rect.x + PxTabs.roomOf sto))
-     s!"{sto.left} {sto.more} {sto.rect.x} {PxTabs.roomOf sto} {repr (sto.tabs.map fun t => (t.i, t.x, t.w, t.active))}"
+     s!"{sto.left} {sto.more} {sto.rect.x} {PxTabs.roomOf sto} \
+           {repr (sto.tabs.map fun t => (t.i, t.x, t.w, t.active))}"
   -- the shell: a scripted press on @tab.close:a.lean closes it
   let (r, b) ← pxShell 1440 900
   let st0 := { (guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]) with pxGeom := none }

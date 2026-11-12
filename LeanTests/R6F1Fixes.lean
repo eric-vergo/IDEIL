@@ -57,7 +57,8 @@ def inMath (k : DocLang) (lines : List String) (col : Nat) (typed : String := "\
       if k == .markdown then .markdown md else .lean (lex.starts.getD ln .normal)
   return inMathAt k lexSt st ln arr[ln]! col typed
 
-/-- (name, kind, lines, column, typed, expected). The column is where the key goes in the last line. -/
+/-- (name, kind, lines, column, typed, expected). The column is where the key goes in the last
+line. -/
 def inMathCases : Array (String × DocLang × List String × Nat × String × Bool) := #[
   ("after `$` in a line comment", .lean, ["-- a $"], 6, "\\", true),
   ("after `$x ` (unclosed) in a line comment", .lean, ["-- a $x "], 8, "\\", true),
@@ -237,7 +238,8 @@ private def searchChecks (check : Check) : IO Unit := do
       let expanded := s3.search.query
       let (s4, c4) := Command.searchToggleRegex.run s3
       check
-          s!"QA9-104 ({ui}) `{typed}` typed with `.*` off, then `.*` on: the search runs on what was typed"
+          s!"QA9-104 ({ui}) `{typed}` typed with `.*` off, then `.*` on: the search runs on what \
+                was typed"
         (expanded != typed && s4.search.regex && s4.search.query == typed &&
           c4.any fun | .io (.searchFiles _ _ q) => q.regex && q.text == typed | _ => false)
         s!"expanded {expanded} now {s4.search.query} {repr c4}"

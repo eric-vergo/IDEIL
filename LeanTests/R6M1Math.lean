@@ -44,7 +44,8 @@ def showSpans (a : Array (Array MathSpan)) : String :=
   "; ".intercalate <| a.toList.flatMap fun l => l.toList.map fun s =>
     s!"{s.line}:{s.start}-{s.stopLine}:{s.stop}{if s.display then " D" else ""} {s.tex}"
 
-private def scanStr (k : DocLang) (lines : List String) : String := showSpans (scanLines k lines.toArray)
+private def scanStr (k : DocLang) (lines : List String) : String :=
+    showSpans (scanLines k lines.toArray)
 
 /-- (name, kind, lines, expected). -/
 def scanCases : Array (String × DocLang × List String × String) := #[
@@ -225,7 +226,8 @@ private def mapChecks (check : Check) : IO Unit := do
 
 /-! ## The editor -/
 
-private def tui (path : String) (txt : String) (on : Bool := true) (cols : Nat := 80) (rows : Nat := 24) :
+private def tui (path : String) (txt : String) (on : Bool := true) (cols : Nat := 80)
+    (rows : Nat := 24) :
     State :=
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
@@ -233,7 +235,8 @@ private def tui (path : String) (txt : String) (on : Bool := true) (cols : Nat :
 
 private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 
-private def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
+private def key (s : State) (k : Key) (m : Mods := {}) : State :=
+    ((update s (.key k m)).1).prepareFrame
 
 private def textRow (s : State) (scr : Screen) (r : Nat) : String :=
   let t := (layout s).text
@@ -383,7 +386,8 @@ private def timing (check : Check) : IO Unit := do
     times := times.push us
     res := res.push s!"{if on then "on" else "off"} {us} µs"
   IO.println
-      s!"R6M1 keystroke frame (update + prepareFrame + render, 200×60, 2000 lines, ~50 formulas on screen): {", ".intercalate res.toList}"
+      s!"R6M1 keystroke frame (update + prepareFrame + render, 200×60, 2000 lines, ~50 formulas on \
+            screen): {", ".intercalate res.toList}"
   check "R6M1 timing: a keystroke frame with the preview on stays under 9 ms"
       (times.getD 1 0 < 9000) s!"{res}"
 

@@ -79,7 +79,8 @@ def run (check : Check) : IO Unit := do
     let cards := [p.title, p.activity, p.sidebar, p.editor, p.panel, p.status]
     let disjoint := cards.all fun a => cards.all fun b => a == b || !overlap a b
     check
-        s!"V3 compose {w}x{h} @{dpi}%: cards inside the window and apart, tiles in their cards, fitted"
+        s!"V3 compose {w}x{h} @{dpi}%: cards inside the window and apart, tiles in their cards, \
+              fitted"
       (disjoint && cards.all (fun c => c.isEmpty || inside c p.window) && p.fits &&
        p.status == ⟨0, h - 28, w, 28⟩ && p.activity.x == 4 && p.activity.w == 44 &&
        p.tiles.all (fun t => inside (p.tileRect t) p.window) &&
@@ -100,7 +101,8 @@ def run (check : Check) : IO Unit := do
   check "V1 windowFor: cells plus the band"
       (({ winW := 0, winH := 0, cellW := 722, cellH := 1800 } : PxGeom).windowFor 100 31 ==
         (722, 562)) ""
-  -- 3. the mouse in points: at 200 % pixels halve; the band is the status row, the slack the row above
+  -- 3. the mouse in points: at 200 % pixels halve; the band is the status row, the slack the row
+  -- above
   let words : Array UInt32 := #[0, 100, 1700, 0, 100, 1670, 5, 300, 40]
   let ms := Mouse.decodePt 14 36 200 (some (1690, 46)) words
   check "V1 decodePt: band → status row, slack → message row, points"
@@ -236,7 +238,8 @@ def timing (check : Check) : IO Unit := do
   let t5 ← IO.monoNanosNow
   IO.println s!"V3 pixel chrome ops: {(t5 - t4) / 100000} µs per frame ({k / 100} ops)"
   IO.println
-      s!"V3 GUI frame (composed, all chrome in pixels), 50k lines: first frame {t1 - t0} ms ({n1} ops), keystroke frame {t3 - t2} ms ({n2} ops, chrome {scr1.chrome.size})"
+      s!"V3 GUI frame (composed, all chrome in pixels), 50k lines: first frame {t1 - t0} ms ({n1} \
+            ops), keystroke frame {t3 - t2} ms ({n2} ops, chrome {scr1.chrome.size})"
   check "V1 timing: 50k keystroke frame with the pixel status bar < 100 ms"
       (t3 - t2 < 100 && n2 > 0 && scr1.chrome.size > 5) s!"{t3 - t2} ms"
 

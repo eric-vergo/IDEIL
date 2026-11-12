@@ -709,7 +709,8 @@ private def part5 (check : Check) : IO Unit := do
       (gN.message.startsWith "No file or folder selected" && cN.isEmpty) gN.message
 
 private def part6 (check : Check) : IO Unit := do
-  -- 12. the GUI script `tests/gui/targets_mouse.txt` replayed through `update` (its cells pinned here)
+  -- 12. the GUI script `tests/gui/targets_mouse.txt` replayed through `update` (its cells pinned
+  -- here)
   let okText ← IO.FS.readFile "tests/fixtures/ok.lean"
   let teText ← IO.FS.readFile "tests/fixtures/type_error.lean"
   let x0 := gui #[doc "/w/scroll.lean" scrollText, doc "/w/type_error.lean" teText,
@@ -748,7 +749,8 @@ private def part6 (check : Check) : IO Unit := do
         x4.message.startsWith "error:") s!"{x4.cur.tabName} {repr x4.buf.cur}"
   -- the status bar's file name (chrome bar: ` IDEiL  ⊗ 1 ⚠ 0  type_error.lean …`)
   let tx4 := statusText x4
-  -- the item starts right after `⚠ 0  ` (whatever the shown path is: the app shows the work dir's path)
+  -- the item starts right after `⚠ 0  ` (whatever the shown path is: the app shows the work dir's
+  -- path)
   let fileCol := (RunChrome.findSub tx4 "⚠ 0  ").getD 999 + 6
   pin "the status bar's file name" s!"mouse press {fileCol} {lx.status.y}"
   let (x5, _) := evs x4 (click fileCol lx.status.y)
@@ -803,7 +805,8 @@ private def part6 (check : Check) : IO Unit := do
                        (click (lp.panel.x + 10) (lp.panel.y + 1))
   check "M2 script: the Problems row jumps" (x14.buf.cur == dE.start && x14.focus == .editor)
       s!"{repr x14.buf.cur}"
-  -- the Terminal tab by its header label (no Terminal menu until M3; before the Build summary widens the labels), then [+]
+  -- the Terminal tab by its header label (no Terminal menu until M3; before the Build summary
+  -- widens the labels), then [+]
   let termLabel? := (x14.panel.tabLabels x14.build x14.problems.size).find? fun (t, _, _, _) =>
       t == PanelTab.terminal
   let termLabelX := lp.panel.x + (termLabel?.map fun (_, _, a, _) => a + 2).getD 0
@@ -878,7 +881,8 @@ private def part6 (check : Check) : IO Unit := do
       ""
 
 private def part7 (check : Check) : IO Unit := do
-  -- 13. the pty scenario `tests/scenarios/93_mouse_targets.txt`: the cells it clicks (120×40, chrome on)
+  -- 13. the pty scenario `tests/scenarios/93_mouse_targets.txt`: the cells it clicks (120×40,
+  -- chrome on)
   let p0 := tui #[doc "/p/Main.lean" "def main : IO Unit := pure ()\n"]
   let tp0 := statusText p0
   let fileIdx := (RunChrome.findSub tp0 "Main.lean").getD 999

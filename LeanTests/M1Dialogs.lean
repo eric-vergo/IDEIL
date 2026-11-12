@@ -47,7 +47,8 @@ private def buttonCell (s : State) (i : Nat) : Nat × Nat :=
     | some (_, x, _) => (x + 1, Dialog.buttonRow rc) | none => (0, 0)
   | none => (0, 0)
 
-/-- The cells `tests/gui/dialogs_mouse.txt` presses (140×40, chrome on, `tests/fixtures/ok.lean`). -/
+/-- The cells `tests/gui/dialogs_mouse.txt` presses (140×40, chrome on,
+`tests/fixtures/ok.lean`). -/
 structure ScriptCells where
   /-- The quit dialog's `[Cancel]` button. -/
   quitCancel : Nat × Nat := (77, 19)
@@ -157,7 +158,8 @@ def run (check : Check) : IO Unit := do
       ((evs w (click b1.1 b1.2)).1.docs.size == 1 && (evs w (click b1.1 b1.2)).1.mode == .normal) ""
   check "M1 close: click [Cancel]"
       ((evs w (click b2.1 b2.2)).1.docs.size == 2 && (evs w (click b2.1 b2.2)).1.overlay.isNone) ""
-  -- Save from the other tab: Ctrl-W asked about tab 1 while tab 0 is active? (the × on a non-active tab)
+  -- Save from the other tab: Ctrl-W asked about tab 1 while tab 0 is active? (the × on a non-active
+  -- tab)
   let (w0, _) := (keys { two with active := 0 } []).1.closeTab 1 |> fun (s, _) => (s, ())
   let (w0s, c0s) := keys w0 [.enter]
   check "M1 close: Save on another tab switches to it first" (w0s.active == 1 && c0s.contains .save)
@@ -179,7 +181,8 @@ def run (check : Check) : IO Unit := do
     check "M1 close: the other tab's × is swallowed while the dialog is up"
         (g3.docs.size == 2 && (dialogOf g3).isSome) ""
   | _ => check "M1 close: two tab × cells" false s!"{xs}"
-  -- 4. the overwrite flow (`State.overwriteDialog`, opened by the shell's `.save` on `.changedOnDisk`)
+  -- 4. the overwrite flow (`State.overwriteDialog`, opened by the shell's `.save` on
+  -- `.changedOnDisk`)
   let ov := (tuiDirty.setOverwriteArmed true).openDialog (State.overwriteDialog "a.lean")
   check "M1 overwrite: Cancel selected, three buttons"
       ((dialogOf ov).map (·.sel) == some 2 && (dialogOf ov).map (·.buttons.map (·.1)) ==

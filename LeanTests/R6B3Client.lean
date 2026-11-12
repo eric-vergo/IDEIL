@@ -158,7 +158,8 @@ structure FakePipe where
   /-- Whether the writer closed the pipe. -/
   closed : IO.Ref Bool
 
-private def FakePipe.new : IO FakePipe := return { chunks := ← IO.mkRef #[], closed := ← IO.mkRef false }
+private def FakePipe.new : IO FakePipe :=
+    return { chunks := ← IO.mkRef #[], closed := ← IO.mkRef false }
 
 private def FakePipe.push (f : FakePipe) (b : ByteArray) : IO Unit := f.chunks.modify (·.push b)
 

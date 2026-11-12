@@ -58,7 +58,8 @@ def scene (w h : Nat) (paths : Array String) (cw : Nat := 722) (ch : Nat := 1800
     (text : String := "") : State :=
   let g : PxGeom := { winW := w, winH := h, cellW := cw, cellH := ch, dpi := 200 }
   let body := if text.isEmpty then
-      "\n".intercalate ((List.range 60).map fun i => s!"theorem t{i} (n : Nat) : n + {i} = {i} + n := by omega")
+      "\n".intercalate ((List.range 60).map fun i => s!"theorem t{i} (n : Nat) : n + {i} = {i} + n \
+            := by omega")
     else text
   let docs : Array EditorDoc := paths.map fun p =>
     ({ doc := { path := (System.FilePath.mk p) }, buf := Buffer.ofString body } :
@@ -263,7 +264,8 @@ def perCall (n : Nat) (f : Nat → Nat) : IO Nat := do
   return (t1 - t0) / n / 1000
 
 /-- The stub frame's parts for state `s` (µs): the composed frame (`screenOf`), the named targets
-(`PxTargets.lines`), the pointer's cell, a keystroke frame (update, prepare, compose, targets, grid). -/
+(`PxTargets.lines`), the pointer's cell, a keystroke frame (update, prepare, compose, targets,
+grid). -/
 def timing (s : State) : IO String := do
   let v (i : Nat) : State := { s with nowMs := s.nowMs + (if i == 1000000000 then 1 else 0) }
   let compose ← perCall 50 fun i => (screenOf (v i)).chrome.size
@@ -274,7 +276,8 @@ def timing (s : State) : IO String := do
     let st := ((update (v i) (.key (.char 'x') {})).1).prepareFrame
     (screenOf st).chrome.size + (PxTargets.lines st).size +
         (st.pxGeom.map fun g => (PxFrame.fitGrid st g).1).getD 0
-  return s!"compose {compose} µs, targets {targets} µs, pointer cell {pointer} µs, keystroke frame {key} µs"
+  return s!"compose {compose} µs, targets {targets} µs, pointer cell {pointer} µs, keystroke frame \
+        {key} µs"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

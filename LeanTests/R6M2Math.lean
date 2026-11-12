@@ -68,7 +68,8 @@ private def textRow (s : State) (scr : Screen) (r : Nat) : String :=
 
 private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 
-private def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
+private def key (s : State) (k : Key) (m : Mods := {}) : State :=
+    ((update s (.key k m)).1).prepareFrame
 
 private def keyChecks (check : Check) : IO Unit := do
   let k := MathImg.key "x^2" false 12 (.rgb 1 2 3) 200
@@ -188,7 +189,8 @@ private def reducerChecks (check : Check) : IO Unit := do
   let (mf3, _) := update mf2 (.tick 12_000)
   check "R6M2 hover: over a formula after an engine hover request"
     (mf3.hover?.any (·.sig == "$x^2$"))
-        s!"req {me2.navReq?.isSome} rest {mf.mouseRest?} asked {mf3.mouseHoverAsked} hover {mf3.hover?.map (·.sig)}"
+        s!"req {me2.navReq?.isSome} rest {mf.mouseRest?} asked {mf3.mouseHoverAsked} hover \
+              {mf3.hover?.map (·.sig)}"
   -- keystrokes in code ask for nothing; typing in a formula asks for the new one
   let (k1, rk1) := (key (at' s2 ⟨0, 10⟩) (.char '2')).mathRequests
   check "R6M2 keystroke: an edit outside the formulas asks for none" rk1.isEmpty
@@ -292,7 +294,8 @@ private def miscChecks (check : Check) : IO Unit := do
   let o1 := key (at' one ⟨0, 2⟩) .down
   check "R6M2 down onto a line holding only a display formula: into its source at the column"
       (o1.buf.cur == ⟨1, 2⟩) s!"{repr o1.buf.cur}"
-  -- typing TeX in a formula: no abbreviation (`\sum` stays); outside a formula and with the preview off it still expands
+  -- typing TeX in a formula: no abbreviation (`\sum` stays); outside a formula and with the preview
+  -- off it still expands
   let ty (st : State) (txt : String) : State := txt.foldl (fun st c => key st (.char c)) st
   let tx := ty (at' (gui "-- see \n") ⟨0, 7⟩) "$\\sum_i$ \\to "
   check "R6M2 typing TeX: no abbreviation inside `$…$` in a comment, one after it"
@@ -346,7 +349,8 @@ private def timing (check : Check) : IO Unit := do
     let us := (t1 - t0) / n / 1000
     times := times.push us
     res := res.push s!"{if on then "on" else "off"} {us} µs ({drawn} bitmaps)"
-  -- the named targets (set every frame, `Backend.setTargets`) with the formulas' `math:<i>` among them
+  -- the named targets (set every frame, `Backend.setTargets`) with the formulas' `math:<i>` among
+  -- them
   for on in [false, true] do
     let (s, _) := answer (gui txt (on := on))
     let s := at' s ⟨21, 5⟩
@@ -356,7 +360,8 @@ private def timing (check : Check) : IO Unit := do
     let t1 ← IO.monoNanosNow
     res := res.push s!"targets {if on then "on" else "off"} {(t1 - t0) / 20 / 1000} µs"
   IO.println
-      s!"R6M2 keystroke frame (update + prepareFrame + requests + render + composition, 1200×800 pt, 2000 lines, drawn formulas): {", ".intercalate res.toList}"
+      s!"R6M2 keystroke frame (update + prepareFrame + requests + render + composition, 1200×800 \
+            pt, 2000 lines, drawn formulas): {", ".intercalate res.toList}"
   check "R6M2 timing: a keystroke frame with the bitmaps drawn stays under 9 ms"
       (times.getD 1 0 < 9000) s!"{res}"
 

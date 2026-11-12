@@ -528,7 +528,8 @@ def run (args : List String) : IO UInt32 := do
     for f in l.unbuilt do IO.println s!"{f}: doc: not built, cannot be checked (lake build)"
     let bad := n + l.unbuilt.size
     IO.println s!"doc-check --enforce {" ".intercalate entries}: {n} undocumented in \
-          {l.entries.size} modules, {l.unbuilt.size} not built; {if bad == 0 then "PASS" else "FAIL"}"
+          {l.entries.size} modules, {l.unbuilt.size} not built; \
+          {if bad == 0 then "PASS" else "FAIL"}"
     return if bad == 0 then 0 else 1
   | _ =>
     report l

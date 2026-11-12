@@ -141,7 +141,8 @@ def run (check : Check) : IO Unit := do
     let ovr := root / "vbp-override"
     vbpMain ovr "| \"--reproducible\", args => …"
     Ideil.Rt.IO.writeFile (root / ".lake" / "package-overrides.json")
-      s!"\{\"version\": \"1.3.0\", \"packages\": [\{\"type\": \"path\", \"name\": \"VersoBlueprint\", \"dir\": \"{ovr}\"}]}"
+      s!"\{\"version\": \"1.3.0\", \"packages\": \
+            [\{\"type\": \"path\", \"name\": \"VersoBlueprint\", \"dir\": \"{ovr}\"}]}"
     check "S5 detect: override without --resident" (!(← BlueprintCache.residentAvailable ws)) ""
     vbpMain ovr "| \"--resident\", args => …"
     check "S5 detect: override with --resident" (← BlueprintCache.residentAvailable ws) ""

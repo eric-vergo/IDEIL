@@ -222,7 +222,8 @@ private def web (check : Check) : IO Unit := do
   let some sh ← IdeilGui.step b {} sh | check "A3 web shell 2" false ""; return
   let log ← Stub.take r
   check "A3 web: a press on @web:back → webview go 1 back" (log.contains "webview go 1 back")
-    s!"{log.filter (·.startsWith "webview")} {(PxTargets.targets sh.st).filter (·.1.startsWith "web") |>.map (·.1)}"
+    s!"{log.filter (·.startsWith "webview")} \
+          {(PxTargets.targets sh.st).filter (·.1.startsWith "web") |>.map (·.1)}"
   r.events.set #[.mouse
       { kind := .press, button := .left, col := 0, row := 0, target := "web:forward" },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "web:forward" }]
@@ -311,7 +312,8 @@ def fastProgress (check : Check) : IO Unit := do
      !Ideil.Engine.External.busyProgress "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":null}".toUTF8) b1
   check "A3 QA8-318 fastProgress?: other messages go to the JSON parser"
     ((Ideil.Engine.External.fastProgress?
-          "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{}}").isNone) ""
+          "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{}\
+                }").isNone) ""
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

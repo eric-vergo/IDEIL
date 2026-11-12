@@ -66,7 +66,8 @@ def run (check : Check) : IO Unit := do
   let theirs := (linesOf exp).toList.map fun l =>
     let ws := (l.splitOn " ").filter (· != "")
     let ind := (l.toList.takeWhile (· == ' ')).length
-    s!"{"".pushn ' ' ind}{" ".intercalate (ws.take (ws.length - 2))} {ws.getD (ws.length - 2) ""} {ws.getD (ws.length - 1) ""}"
+    s!"{"".pushn ' ' ind}{" ".intercalate (ws.take (ws.length - 2))} {ws.getD (ws.length - 2) ""} \
+          {ws.getD (ws.length - 1) ""}"
   check "O1 scanner: features.lean gives the engine's outline (names, kinds, depths, ranges)"
     (mine == theirs) s!"{mine}\nvs\n{theirs}"
   -- 2. nesting, named / anonymous sections, `end` matching
@@ -215,15 +216,29 @@ def run (check : Check) : IO Unit := do
   let bs := Outline.symbols .lean big
   let t1 ← IO.monoMsNow
   IO.println s!"O1 syntactic Lean outline: 50k lines, {bs.size} symbols in {t1 - t0} ms"
-  -- 150 ms: the M2 Ultra convention for a full pass over 50k lines (docs/decisions/mac-m2-ultra-timing.md)
+  -- 150 ms: the M2 Ultra convention for a full pass over 50k lines
+  -- (docs/decisions/mac-m2-ultra-timing.md)
   check "O1 scanner: 50k lines < 150 ms" (t1 - t0 < 150 && bs.size == (big.size + 1) / 2)
       s!"{t1 - t0} ms, {bs.size} symbols"
   -- 8. the external engine's answer decoding
   let fm := Lean.FileMap.ofString "namespace A\ndef x := 1\nend A\n"
   let hier := Lean.Json.parse
-      "[{\"name\":\"A\",\"kind\":3,\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":2,\"character\":5}},\"selectionRange\":{\"start\":{\"line\":0,\"character\":10},\"end\":{\"line\":0,\"character\":11}},\"children\":[{\"name\":\"x\",\"kind\":6,\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":10}},\"selectionRange\":{\"start\":{\"line\":1,\"character\":4},\"end\":{\"line\":1,\"character\":5}}}]},{\"name\":\"<section>\",\"kind\":3,\"range\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":5}},\"selectionRange\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":5}}}]"
+      "[{\"name\":\"A\",\"kind\":3,\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"li\
+            ne\":2,\"character\":5}},\"selectionRange\":{\"start\":{\"line\":0,\"character\":10},\
+                  \"end\":{\"line\":0,\"character\":11}},\"children\":[{\"name\":\"x\",\"kind\":6,\
+                        \"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"ch\
+                              aracter\":10}},\"selectionRange\":{\"start\":{\"line\":1,\"character\
+                                    \":4},\"end\":{\"line\":1,\"character\":5}}}]},{\"name\":\"<se\
+                                          ction>\",\"kind\":3,\"range\":{\"start\":{\"line\":2,\"c\
+                                                haracter\":0},\"end\":{\"line\":2,\"character\":5}\
+                                                      },\"selectionRange\":{\"start\":{\"line\":2,\
+                                                            \"character\":0},\"end\":{\"line\":2,\
+                                                                  \"character\":5}}}]"
   let flat := Lean.Json.parse
-      "[{\"name\":\"x\",\"kind\":12,\"location\":{\"uri\":\"file:///a.lean\",\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":10}}}},{\"name\":\"A\",\"kind\":3,\"location\":{\"uri\":\"file:///a.lean\",\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":2,\"character\":5}}}}]"
+      "[{\"name\":\"x\",\"kind\":12,\"location\":{\"uri\":\"file:///a.lean\",\"range\":{\"start\":\
+            {\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":10}}}},{\"name\":\"A\",\
+                  \"kind\":3,\"location\":{\"uri\":\"file:///a.lean\",\"range\":{\"start\":{\"line\
+                        \":0,\"character\":0},\"end\":{\"line\":2,\"character\":5}}}}]"
   let dec (j : Except String Lean.Json) := match j with
     | .ok j => (Ideil.Engine.External.symbolsOfJson fm j).toList.map fun x =>
       (x.name, EngineBridge.symbolKindName x.kind, x.depth, x.selection.start.col)

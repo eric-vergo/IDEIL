@@ -167,7 +167,8 @@ private def part1 (check : Check) : IO Unit := do
     (List.range ts.size).all (fun i => !(ts[i]? == some "" && ts[i + 1]? == some "")) &&
     (ts.filter (· != "")).toList.eraseDups.length == (ts.filter (· != "")).size
   check "M3 bar menus: no leading / trailing / double separators, unique titles" tidy ""
-  -- the terminal's rows: no separators, no GUI-only commands, Quit / Redraw Screen there (and not in the GUI's)
+  -- the terminal's rows: no separators, no GUI-only commands, Quit / Redraw Screen there (and not
+  -- in the GUI's)
   check "M3 ≡ File ends with Quit (TUI), the bar's does not"
       ((tuiTitles "File").back? == some "Quit" && !(tuiTitles "File").contains "" &&
     !((MenuTree.items true "File").map (·.title)).contains "Quit") s!"{tuiTitles "File"}"
@@ -263,7 +264,8 @@ private def part2 (check : Check) : IO Unit := do
       ((scr1.rowText 1).startsWith "   1   File" &&
         ((scr1.rowText 8).splitOn "Terminal").length > 1 &&
     (scr1.get 0 6).ch == '≡' && (scr1.get 0 6).style != (scr.get 0 6).style) (scr1.rowText 1)
-  -- the Lean row opens its submenu beside the parent (x 17, from row 5), the parent kept with Lean selected
+  -- the Lean row opens its submenu beside the parent (x 17, from row 5), the parent kept with Lean
+  -- selected
   let leanCell := menuCell m1 "Lean"
   check "M3 ≡ Lean row cell (8, 5)" (leanCell == (8, 5)) s!"{leanCell}"
   let (m2, _) := evs m1 (click leanCell.1 leanCell.2)
@@ -306,7 +308,8 @@ private def part2 (check : Check) : IO Unit := do
   let (m7, _) := evs m2 (click 60 20)
   check "M3 a press outside closes the menu (the press acts: the cursor moved)"
       (m7.overlay.isNone && m7.buf.cur != t.buf.cur) ""
-  -- keys: Down ×4, Right opens Lean, Down ×2, Enter runs; Left goes back; Right from a plain row: the next menu; Esc closes
+  -- keys: Down ×4, Right opens Lean, Down ×2, Enter runs; Left goes back; Right from a plain row:
+  -- the next menu; Esc closes
   let (k1, _) := keys m1 [.down, .down, .down, .down]
   check "M3 keys: Down ×4 selects Lean" (menuSel k1 == 4 && (menu? k1).any (·.parent?.isNone))
       s!"{menuSel k1}"
@@ -460,7 +463,8 @@ private def part4 (check : Check) : IO Unit := do
     w.isEmpty || w.startsWith "#" ||
     ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w)
     (match Script.parse script with | .ok st => s!"{st.size} steps" | .error e => e)
-  -- 8. the pty scenario `tests/scenarios/94_tui_menus.txt` (120×40, the defaults): its 1-based cells
+  -- 8. the pty scenario `tests/scenarios/94_tui_menus.txt` (120×40, the defaults): its 1-based
+  -- cells
   let scn ← IO.FS.readFile "tests/scenarios/94_tui_menus.txt"
   let hasL (step : String) : Bool := (scn.splitOn ("\n" ++ step ++ "\n")).length > 1
   let pinS (name : String) (step : String) : IO Unit :=

@@ -91,7 +91,8 @@ def between (doc tag : String) : Option String :=
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  -- 1. slots: 188, `index` = position in `all`, keys at most 24 characters (the editor's list width)
+  -- 1. slots: 188, `index` = position in `all`, keys at most 24 characters (the editor's list
+  -- width)
   let all := ThemeSlot.all
   check "V2: 188 slots, index = position in all" (all.size == 188 &&
     (List.range all.size).all fun i => all[i]!.index == i) s!"{all.size}"
@@ -102,7 +103,8 @@ def run (check : Check) : IO Unit := do
     ((all.map (·.group)).toList.eraseDups ==
       ["Editor", "Tokens", "Semantic", "Chrome", "Infoview", "Panel", "Diagnostics", "Git",
         "Terminal"]) ""
-  -- 2. the generated tables: one row per slot, in order; every alpha colour blended as the generator did
+  -- 2. the generated tables: one row per slot, in order; every alpha colour blended as the
+  -- generator did
   for (n, rows) in tables do
     check s!"V2: table {n}: one row per slot, in slot order" (rows.map (·.slot) == all)
         s!"{rows.size}"
@@ -202,7 +204,8 @@ def run (check : Check) : IO Unit := do
       if contrast f b < 4.5 then some sl else none
     check s!"V2: {n}: text roles ≥ 4.5:1 except VS Code's own {exc.map (·.key)}" (low.toList == exc)
       s!"{low.map (·.key)}"
-  -- 6. the older presets keep their colours; their V2 slots: VS Code Dark+ / Light+, the GUI's former cursor and ANSI
+  -- 6. the older presets keep their colours; their V2 slots: VS Code Dark+ / Light+, the GUI's
+  -- former cursor and ANSI
   check "V2: an old 74-slot theme.conf (Dark+) still loads, the V2 slots from Dark+"
     (let v2 := (ThemeVsCode.dark2026Rows.filter (·.new)).map (·.slot.key)
      let old := ThemeSpec.darkPlusGui.toLines.filter fun l =>
@@ -260,7 +263,8 @@ def run (check : Check) : IO Unit := do
      | _ => false) ""
   check "V2: presets: Dark 2026 first" (ThemeSpec.presets.map (·.name) ==
     #["Dark 2026", "Dark Modern", "Dark+", "Dark (16 colours)", "Light+", "Light 2026"]) ""
-  -- 9. the GUI frame in Dark 2026: every cell painted (no terminal-default colour), the clear colour = editor bg
+  -- 9. the GUI frame in Dark 2026: every cell painted (no terminal-default colour), the clear
+  -- colour = editor bg
   let gf := { g with cols := 100, rows := 30 }.ensureVisible
   let scr := render gf.prepareFrame 100 30
   check "V2: the Dark 2026 GUI frame has no default-coloured cell"

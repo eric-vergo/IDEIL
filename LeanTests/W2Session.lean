@@ -74,7 +74,8 @@ def run (check : Check) : IO Unit := do
   check "W2 Session.ofText: another version or no root is none"
     ((Session.ofText "version = 2\nroot = /r\n").isNone && (Session.ofText "version = 1\n").isNone)
         ""
-  -- 2. ofState: text tabs with a path only; a dirty one by path; untitled/diff/theme/welcome/image/markdown preview out
+  -- 2. ofState: text tabs with a path only; a dirty one by path;
+  -- untitled/diff/theme/welcome/image/markdown preview out
   let base := gui "/w/proj" #[]
   let dirtyB := { tdoc "/w/proj/B.lean" with doc := { path := "/w/proj/B.lean", dirty := true } }
   let docs : Array EditorDoc :=
@@ -138,7 +139,8 @@ def run (check : Check) : IO Unit := do
     (qi.isSome && si.isSome && si.getD 99 < qi.getD 0) s!"{repr qc}"
   let (_, oc) := (gui "/w/proj" #[tdoc "/w/proj/A.lean"]).sessionKick true
   check "W2 sessionKick: nothing while sessions are off" oc.isEmpty ""
-  -- 5. the workspace hooks: setWorkspace saves the old root and loads the new; Close Folder saves first
+  -- 5. the workspace hooks: setWorkspace saves the old root and loads the new; Close Folder saves
+  -- first
   let (w1, wc1) := on.setWorkspace "/w/other"
   check "W2 setWorkspace: the old root's session saved, then .io (.loadSession root)"
     (hasJob wc1 (fun | .saveSession x => x.root == "/w/proj" | _ => false) &&
@@ -234,7 +236,8 @@ def run (check : Check) : IO Unit := do
       let l2 := layout g2
       check "W2 script 2: the tab bar row, B's × under its cell"
         (l2.tabBar.y == sc.closeB.2 && g2.tabAt l2.tabBar.x sc.closeB.1 == some (1, true))
-        s!"{l2.tabBar.y} {(List.range 140).filter fun c => g2.tabAt l2.tabBar.x c == some (1, true)}"
+        s!"{l2.tabBar.y} \
+              {(List.range 140).filter fun c => g2.tabAt l2.tabBar.x c == some (1, true)}"
       let (g3, _) := evs g2 (click sc.closeB.1 sc.closeB.2)
       let (_, gc4) := update g3 (.app (.command .restoreSession))
       check "W2 script 2: × closes B, Reopen Session Tabs opens it again"

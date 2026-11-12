@@ -380,7 +380,8 @@ def infoTiming (check : Check) : IO Unit := do
   for _ in [0:20] do k := k + (PxInfoBody.ops s).size
   let t2 ← IO.monoNanosNow
   IO.println
-      s!"V6 infoview, 200 hypotheses: composed frame {(t1 - t0) / 20000} µs ({n / 20} chrome ops), the body's pixel ops {(t2 - t1) / 20000} µs ({k / 20} ops)"
+      s!"V6 infoview, 200 hypotheses: composed frame {(t1 - t0) / 20000} µs ({n / 20} chrome ops), \
+            the body's pixel ops {(t2 - t1) / 20000} µs ({k / 20} ops)"
   check "V6 infoview: 200 hypotheses redraw under 40 ms" ((t1 - t0) / 20 < 40_000_000) ""
 
 /-- Runs the checks of this module, reporting each through `check`. -/
