@@ -68,5 +68,5 @@ the Explorer-width answer).
 
 Run 1 (after the merge): ACCEPT FAIL on two rows: `style` (two package ids in the Gui chapter, mine: fixed in
 `edaa5574`) and `home-guard` (`~/Library/Preferences/org.ideil.harness.vscode.plist` changed at 16:03 during
-the run: written by FE3's VS Code harness, not by this package). Run 2: see the hand-back.
+the run: written by FE3's VS Code harness, not by this package). Run 2 (`edaa5574`): FAIL on `mac-locked` only (live-resize: one zoom capture stretched in the first attempt, pacing 74 / s in the retry, load average 27); run 1 had passed that row at 119 / s. Run 3 (`2181fc65`, main `8072ccf9` merged): **ACCEPT PASS (14 checks)**, wall 574 s.
 
