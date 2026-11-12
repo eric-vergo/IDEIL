@@ -402,7 +402,8 @@ characters in one burst and presses F12 / Shift-F12 (QA6-A04, QA6-A08).
 
 The GL framebuffer has no native views, so a scripted `shot` (`IDEIL_GUI_SHOT`, `gui-drive.sh`) takes
 each shown web tab's page with `takeSnapshotWithConfiguration` after the frame and draws it into the
-PNG at the tab's rect (`IdeilGui.Raylib` `endFrame`, `ideil_gui_shot_overlay`). The script steps
+PNG at the tab's rect (`IdeilGui.Raylib` `endFrame`, `ideil_gui_shot_overlay`), except at the holes the
+page's mask was last given (an overlay's box: the window shows there, as on screen; round 7 BP1). The script steps
 cannot click inside a page (they feed IDEiL's own events, not WebKit's); toolbar buttons, menus and
 tabs work. `tests/gui/png_probe.py near` measures how much of a cell rect is near a colour (gui-smoke
 checks the fixture page's white). Real clicks in pages: `scripts/mac-drive.sh click` (Accessibility).
