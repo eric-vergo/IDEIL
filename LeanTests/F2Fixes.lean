@@ -88,7 +88,8 @@ def run (check : Check) : IO Unit := do
   -- QA6-209: `‖` pauses from any focus (the column found in the rendered title row)
   let iv0 : State :=
     { State.ofDoc { doc := { path := "/w/a.lean" },
-                    buf := Buffer.ofString "theorem t : True := by\n  trivial\n" } 140 40 with isGui := true }
+                    buf := Buffer.ofString "theorem t : True := by\n  trivial\n" } 140 40
+      with isGui := true }
   let iv0 := ((iv0.withBar none none).withChrome none)
   let iv0 := { iv0 with prefs := { iv0.prefs with infoview := true } }
   for (focus, fname) in [(Focus.editor, "editor"), (Focus.infoview, "infoview")] do
@@ -189,7 +190,8 @@ def run (check : Check) : IO Unit := do
     WP5-O1)"
     (has ro "(symbols unavailable)" && has ext "(no symbols yet)" &&
       !has ext "(symbols unavailable)" && has roBase "(no symbols yet)")
-      s!"{has ro "(symbols unavailable)"} {has ext "(no symbols yet)"} {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
+      s!"{has ro "(symbols unavailable)"} {has ext "(no symbols yet)"} \
+        {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
   check "no [ Restart File ] on a read-only tab (QA6-218)"
     (!has ro "[ Restart File ]" && has roBase "[ Restart File ]") ""
   -- QA6-220: the selected infoview row has one background (spans keep their fg)
@@ -216,7 +218,8 @@ def run (check : Check) : IO Unit := do
   let longL := "theorem long_err : " ++ String.ofList (List.replicate 120 'x')
   let le0 : State :=
     { State.ofDoc { doc := { path := "/w/L.lean" },
-                    buf := Buffer.ofString (longL ++ "\n  by simp\nend") } 80 20 with errorLens := true }
+                    buf := Buffer.ofString (longL ++ "\n  by simp\nend") } 80 20
+      with errorLens := true }
   let dg : Diag :=
     { start := ⟨0, 8⟩, stop := ⟨1, 9⟩, severity := .error, message := "unsolved goals" }
   let le := le0.modifyDoc fun d => { d with diagnostics := #[dg] }

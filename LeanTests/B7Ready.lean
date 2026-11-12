@@ -83,7 +83,10 @@ def run (check : Check) : IO Unit := do
       range := (⟨2, 0⟩, ⟨3, 4⟩) }]
   let sd :=
     (g.modifyDoc fun d =>
-    { d with buf := Buffer.ofString "namespace RC\nsection Bounded\ntheorem t : True := by\n  trivial\nend Bounded\nend RC\n", symbols := syms }).setCursorAt ⟨3, 2⟩
+    { d with
+      buf := Buffer.ofString
+        "namespace RC\nsection Bounded\ntheorem t : True := by\n  trivial\nend Bounded\nend RC\n",
+      symbols := syms }).setCursorAt ⟨3, 2⟩
   check "B7 declAtCursor: a section is not part of the name" (sd.declAtCursor == "RC.t")
     sd.declAtCursor
   -- a web tab has no infoview (it had one beside the page: "Plain Text file; no engine")
@@ -117,9 +120,12 @@ def run (check : Check) : IO Unit := do
     ("A/B/index.html", "y") &&
     splitHref "#z" == ("index.html", "z") && splitHref "./p.html#a#b" == ("p.html", "a#b")) ""
   let m :=
-    "{\"previews\":[{\"facet\":\"proof\",\"kind\":\"theorem\",\"href\":\"wrong/#p\",\"codeData\":{\"externalDecls\":[{\"canonical\":\"X.t\"}]}}," ++
-    "{\"facet\":\"statement\",\"kind\":\"theorem\",\"href\":\"Ch/#t\",\"codeData\":{\"externalDecls\":[{\"written\":\"X.t\"}]}}," ++
-    "{\"facet\":\"statement\",\"kind\":\"definition\",\"href\":\"Ch/Sub/#d\",\"codeData\":{\"literateDeclarations\":{\"definedDefs\":[{\"name\":\"X.d\"}]}}}]}"
+    "{\"previews\":[{\"facet\":\"proof\",\"kind\":\"theorem\",\"href\":\"wrong/#p\",\
+      \"codeData\":{\"externalDecls\":[{\"canonical\":\"X.t\"}]}}," ++
+    "{\"facet\":\"statement\",\"kind\":\"theorem\",\"href\":\"Ch/#t\",\
+      \"codeData\":{\"externalDecls\":[{\"written\":\"X.t\"}]}}," ++
+    "{\"facet\":\"statement\",\"kind\":\"definition\",\"href\":\"Ch/Sub/#d\",\
+      \"codeData\":{\"literateDeclarations\":{\"definedDefs\":[{\"name\":\"X.d\"}]}}}]}"
   check "B7 nodeOf: statement entries only, `written` when no `canonical`"
     (nodeOf m "X.t" == some ("Ch/index.html", "t")) s!"{nodeOf m "X.t"}"
   check "B7 nodeOf: literate declarations, sub-pages"

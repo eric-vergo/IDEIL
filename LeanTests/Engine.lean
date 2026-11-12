@@ -750,9 +750,8 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
   eng.openDoc "/tmp/ideil-f2-runaway.lean" "def two := 2\n"
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
-  let some pid0 :=
-    pidOf
-    st0.label | check r "QA7-202: the worker's pid in the label" false st0.label; eng.shutdown; return
+  let some pid0 := pidOf st0.label
+    | check r "QA7-202: the worker's pid in the label" false st0.label; eng.shutdown; return
   let t0 ← IO.monoMsNow
   let ds ← eng.evalScratch
     "#eval Id.run do\n  let mut i := 0\n  while i < 10 ^ 18 do\n    i := i + 1\n  pure i"
@@ -810,9 +809,8 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   eng.openDoc "/tmp/ideil-f3-rss.lean" "def two := 2\n"
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
-  let some pid0 :=
-    pidOf
-    st0.label | check r "QA7-311: the worker's pid in the label" false st0.label; eng.shutdown; return
+  let some pid0 := pidOf st0.label
+    | check r "QA7-311: the worker's pid in the label" false st0.label; eng.shutdown; return
   let t0 ← IO.monoMsNow
   -- a list of 10^9 boxed naturals: gigabytes if it ran to the end (QA's 44 GB spike)
   let ds ← eng.evalScratch "#eval (List.range 1000000000).length"

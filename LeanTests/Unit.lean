@@ -477,7 +477,9 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   check r ":42 jumps" (q1.buf.cur == ⟨41, 0⟩ && q1.overlay.isNone)
   let (q2, _) := feed big [.ctrl 'p', .char '>', .char 'r', .char 'e', .char 'd', .char 'r']
   check r "> switches to commands" (match q2.overlay with
-    | some (.quickPick q) => q.effMode == .commands && (q.selected?.map (·.label)) == some "Redraw Screen" | _ => false)
+    | some (.quickPick q) =>
+      q.effMode == .commands && (q.selected?.map (·.label)) == some "Redraw Screen"
+    | _ => false)
   let (q3, _) := feed big [.ctrl 't']
   check r "outline asks for symbols (P7)" (match q3.overlay with
     | some (.quickPick q) => q.effMode == .symbols && q.emptyText == "Loading symbols…" &&
@@ -1339,7 +1341,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   let s0 := State.ofDoc { buf := (Buffer.ofLines #["#check Nat"]).setCursor ⟨0, 10⟩ } 80 24
   let (s1, _) := feed s0 [.char '.']
   check r "auto completion after `.`" (match s1.navReq?, s1.completionPending? with
-    | some q, some (i, st) => q.kind == .completion && q.auto && i == q.id && st == ⟨0, 11⟩ | _, _ => false)
+    | some q, some (i, st) => q.kind == .completion && q.auto && i == q.id && st == ⟨0, 11⟩
+    | _, _ => false)
   let id1 := s1.navReqId
   let (s2, _) := feed s1 [.char 's']
   check r "a waiting request follows the typing"
@@ -1407,7 +1410,9 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   -- nav stack unit
   let n := (NavStack.push {} ⟨"a", ⟨1, 0⟩⟩).push ⟨"a", ⟨2, 0⟩⟩
   check r "nav stack" (match n.goBack ⟨"a", ⟨3, 0⟩⟩ with
-    | some (l, n') => l.pos == ⟨2, 0⟩ && (n'.goForward ⟨"a", ⟨2, 0⟩⟩).map (·.1.pos) == some ⟨3, 0⟩ | none => false)
+    | some (l, n') =>
+      l.pos == ⟨2, 0⟩ && (n'.goForward ⟨"a", ⟨2, 0⟩⟩).map (·.1.pos) == some ⟨3, 0⟩
+    | none => false)
   -- hover: placement below / above, box closes on a key
   let t : Rect := ⟨6, 0, 70, 20⟩
   check r "hover below" (Hover.place t 10 3 30 5 == ⟨10, 4, 30, 5⟩)
@@ -2866,8 +2871,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let rows := st.render th 40
   -- rows: 0 title, 1 Tactic state, 2 goal 1, 3 `n m : Nat`, 4 `h : n = m`, 5 `⊢ n = m`
   chk r "E2b rows unchanged by spans" (rowStrings rows == rowStrings (({} : InfoviewState).apply
-    { goals := spanGoals.goals.map fun g => { g with typeSpans := #[],
-                                                     hyps := g.hyps.map ({ · with typeSpans := #[] }) } }
+    { goals := spanGoals.goals.map fun g =>
+        { g with typeSpans := #[], hyps := g.hyps.map ({ · with typeSpans := #[] }) } }
     ⟨1, 3⟩ #[] |>.render th 40)) s!"{rowStrings rows}"
   match colOf rows 3 "Nat" with
   | some c =>
@@ -3080,14 +3085,18 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- F-3: the query step first (pre-filled)
   let (s, _) := evs s [.key (.ctrl 'h') { ctrl := true, shift := true }, enter, k 'y', enter]
   check r s!"U5: confirm prompt {s.message}" (match s.overlay with  -- round 4 M1: a dialog
-    | some (.prompt d) => d.body == #["Replace \"x\" → \"y\": 5 matches in 3 files?"] && d.buttons.map (·.1) == #["Replace 5", "Cancel"] | _ => false)
+    | some (.prompt d) =>
+      d.body == #["Replace \"x\" → \"y\": 5 matches in 3 files?"] &&
+        d.buttons.map (·.1) == #["Replace 5", "Cancel"]
+    | _ => false)
   let undo0 := s.docs.map (·.undo.past.length)
   let (s, cR) := evs s [enter]
   check r s!"U5: buffers replaced {repr (s.docs.map (·.buf.lines))}"
     (s.docs[0]!.buf.lines == #["y one", "y"] && s.docs[1]!.buf.lines == #["two y"] && s.active == 1)
   check r "U5: one undo step per doc" (s.docs.map (·.undo.past.length) == undo0.map (· + 1))
   check r s!"U5: the disk job gets c.lean only {repr cR}" (match replaceJobs cR with
-    | #[.io (.replaceInFiles 3 es "y" _)] => es.size == 2 && es.all (·.path == "/r/c.lean") | _ => false)
+    | #[.io (.replaceInFiles 3 es "y" _)] => es.size == 2 && es.all (·.path == "/r/c.lean")
+    | _ => false)
   let (sD, cD) := evs s [.app (.replacedOnDisk 9 1 2)]
   check r "U5: stale replace answer dropped" (cD.isEmpty && sD.search.pendingReplace.isSome)
   let (s, cD) := evs s [.app (.replacedOnDisk 3 1 2)]
@@ -3315,7 +3324,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     if ok.any (·.exitCode == 0) then
       Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nb\nc\n"
       discard <| Ideil.Project.Git.git tmp #["add", "-A"]
-      discard <| Ideil.Project.Git.git tmp #["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "-m", "i"]
+      discard <| Ideil.Project.Git.git tmp
+        #["-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "-m", "i"]
       Ideil.Rt.IO.writeFile (tmp / "a.lean") "a\nB\nc\n"
       Ideil.Rt.IO.writeFile (tmp / "u.lean") "u\n"
       let st ← Ideil.Project.Git.status tmp
@@ -3673,7 +3683,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- Alt-Enter before the answer: asks now, opens the pick when the answer comes (F-3, QA7-309:
   -- with an engine; the default label `engine: off` answers at once)
   let w :=
-    { (st0 #[]).modifyDoc (fun d => { d with codeActions := none }) with engineLabel := "embedded ✓" }
+    { (st0 #[]).modifyDoc (fun d => { d with codeActions := none }) with
+      engineLabel := "embedded ✓" }
   let (w1, _) := update w (.key .enter { alt := true })
   check r "E3: Alt-Enter without an answer asks" (navKind? w1 == some (.codeActions 1) &&
     !(w1.navReq?.any (·.auto)) &&
@@ -3897,7 +3908,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- infoview: title `Ex.lean:4:3  ⌖ ‖`, `n goals`, `[ Restart File ]`
   let sInf := { s with prefs := { s.prefs with infoview := true } }
   let sInf := sInf.modifyDoc fun d =>
-    { d with info := d.info.apply { goals := #[{ type := "True" }, { type := "False" }] } ⟨3, 2⟩ #[] }
+    { d with info :=
+      d.info.apply { goals := #[{ type := "True" }, { type := "False" }] } ⟨3, 2⟩ #[] }
   let li := layout sInf
   let rowsI := Infoview.rowStrings (sInf.infoState.render sInf.theme sInf.infoWidth)
   check r "U8 infoview: title with ⌖ ‖" ((rowsI.getD 0 "") == " Ex.lean:4:3  ⌖ ‖")
@@ -4118,7 +4130,8 @@ def main : IO UInt32 := do
     (pl "error: build failed").isNone)
   let sf :=
     "info: \
-    x\n{\"dynlibs\":[],\"importArts\":{\"Lakeproj.A\":[[\"/p/.lake/build/lib/lean/Lakeproj/A.olean\"]]},\"name\":\"Lakeproj.B\"}"
+    x\n{\"dynlibs\":[],\"importArts\":{\"Lakeproj.A\":\
+    [[\"/p/.lake/build/lib/lean/Lakeproj/A.olean\"]]},\"name\":\"Lakeproj.B\"}"
   check r "setup-file json" ((Ideil.Project.parseSetupFile sf).toOption.map (·.searchPath) ==
     some #[("/p/.lake/build/lib/lean" : System.FilePath)])
   check r "F7 builds" ((feed s0 [.fn 7]).2 == #[Cmd.build])

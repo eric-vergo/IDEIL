@@ -85,7 +85,8 @@ editor text (the stub shell's frame = one `pollInput` batch, as the raylib backe
 def tapTargets (check : Check) : IO Unit := do
   let base := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
   let base :=
-    { base with tree := (base.tree.setChildren "/w" #[("src", true), ("a.lean", false), ("b.lean", false)]).1 }
+    { base with tree :=
+      (base.tree.setChildren "/w" #[("src", true), ("a.lean", false), ("b.lean", false)]).1 }
   let tap (st : State) (t : String) : IO (Option State) := do
     let (r, b) ← V3Chrome.pxShell 1440 900
     let some sh ← IdeilGui.step b {} { st := { st with pxGeom := none } } | return none
@@ -185,7 +186,8 @@ def treeFocus (check : Check) : IO Unit := do
     IO.FS.writeFile (tmp / "b.lean") "def b := 2\n"
     let s0 := V3Chrome.guiDocs 1440 900 #[(tmp / "a.lean").toString]
     let s0 :=
-      { s0 with tree := ((FileTree.ofRoot tmp tmp).setChildren tmp #[("a.lean", false), ("b.lean", false)]).1 }
+      { s0 with tree :=
+        ((FileTree.ofRoot tmp tmp).setChildren tmp #[("a.lean", false), ("b.lean", false)]).1 }
     let (r, b) ← V3Chrome.pxShell 1440 900
     let some sh ← IdeilGui.step b {}
       { st := { s0 with pxGeom := none } } | check "QA8-313 shell" false ""; return
@@ -362,7 +364,8 @@ def gearMenu (check : Check) : IO Unit := do
       (hl.size == 1) s!"{hl.size}"
   check "QA8-304 the gear's Manage menu: Command Palette… first, its box in the window's lower-left"
     ((match s1.overlay
-      with | some (.contextMenu m) => (m.items[0]?.map (·.title)) == some "Command Palette…" | _ => false) &&
+      with | some (.contextMenu m) => (m.items[0]?.map (·.title)) == some "Command Palette…"
+           | _ => false) &&
      (boxes[0]?.any fun b => b.box.x < 400 && b.box.y > 900 / 2))
        s!"{boxes.map fun b => (b.box.x, b.box.y)}"
 

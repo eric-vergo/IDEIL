@@ -185,7 +185,8 @@ def run (check : Check) : IO Unit := do
   check "B1 shapeAt: hand over the status item" (IdeilGui.shapeAt (running m1) sc.1 sc.2 ==
     .pointingHand) ""
   let plainHit :=
-    { plain with prefs := { plain.prefs with chrome := { plain.prefs.chrome with statusItems := false } } }
+    { plain with prefs :=
+      { plain.prefs with chrome := { plain.prefs.chrome with statusItems := false } } }
   let pt := statusText plainHit
   let pIdx := (RunChrome.findSubLast pt "| blueprint").getD 0
   check "B1 statusHit (plain bar): | blueprint" (RunChrome.statusHit plainHit (pIdx + 4) ==

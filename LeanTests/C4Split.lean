@@ -131,13 +131,16 @@ def run (check : Check) : IO Unit := do
     ((layout r1).text2.isEmpty && r1.isSplit && !(layout r2).text2.isEmpty) ""
   -- 7. both groups count
   let d :=
-    { s1 with other? := s1.other?.map fun (g : EditorGroup) => { g with docs := g.docs.modify 1 fun (x : EditorDoc) => { x with doc := { x.doc with dirty := true } } } }
+    { s1 with other? := s1.other?.map fun (g : EditorGroup) =>
+      { g with docs := g.docs.modify 1 fun (x : EditorDoc) =>
+        { x with doc := { x.doc with dirty := true } } } }
   check "anyDirty sees the inactive group (C4)" (d.anyDirty && !s1.anyDirty) ""
   let q := ev d (.key (.ctrl 'q'))
   check "a dirty doc in the inactive group blocks quit (C4)"
     (q.mode == .confirmQuit && q.message.contains "b.lean") q.message
   let pd :=
-    { s1 with other? := s1.other?.map fun (g : EditorGroup) => { g with docs := g.docs.modify 0 fun (x : EditorDoc) =>
+    { s1 with other? := s1.other?.map fun (g : EditorGroup) =>
+      { g with docs := g.docs.modify 0 fun (x : EditorDoc) =>
     { x with diagnostics := #[{ start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error,
                                 message := "boom" }] } } }
   check "problems sees the inactive group (C4)" (pd.problems.any (·.message == "boom")) ""

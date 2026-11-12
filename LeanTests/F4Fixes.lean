@@ -23,7 +23,8 @@ def docAt (path text : String) : EditorDoc :=
 /-- The GUI's default window (140 × 40 by default): command bar, chrome, sidebar and infoview on. -/
 def guiState (cols : Nat := 140) (rows : Nat := 40) : State :=
   let s :=
-    { (State.ofDoc (docAt "/p/goalhover.lean" "theorem t : True := trivial\n") cols rows) with isGui := true }
+    { (State.ofDoc (docAt "/p/goalhover.lean" "theorem t : True := trivial\n") cols rows) with
+      isGui := true }
   let s := (s.withBar none none).withChrome none
   let s := { s with prefs := { s.prefs with sidebar := true, infoview := true } }
   (s.initTheme {}).setTheme .darkPlusGui  -- round 5 V2: these checks pin Dark+ (the pre-V2 default)
@@ -259,7 +260,8 @@ def miscTests (check : Check) : IO Unit := do
   -- QA6-417: the hover wraps at the pane width
   let h : UIHover :=
     { signature := "Nat : Type",
-      doc := String.join (List.replicate 12 "The natural numbers, used by both the kernel and with an efficient representation. ") }
+      doc := String.join (List.replicate 12
+        "The natural numbers, used by both the kernel and with an efficient representation. ") }
   let hs := Hover.ofAnswer h ⟨0, 0⟩ false 40
   check "QA6-417: rows fit a 40-column pane" (hs.lines.all fun l => Ideil.Term.listWidth l.toList ≤
     38 && Hover.boxWidth hs.lines ≤ 40)

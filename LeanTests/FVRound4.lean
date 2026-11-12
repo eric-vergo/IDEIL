@@ -104,7 +104,8 @@ def run (check : Check) : IO Unit := do
     let (g2, _) := evs g1 (click bc l1.tabBar.y .middle)
     check "QA7-503 middle press on G1's b.lean while G2 is focused: closed, a and c stay"
       (g2.isSplit && g2.activeGroup == 0 && g2.docs.map (·.tabName) == #["a.lean", "c.lean"])
-      s!"{g2.activeGroup} {g2.docs.map (·.tabName)} {(g2.other?.map fun o => o.docs.map (·.tabName))}"
+      s!"{g2.activeGroup} {g2.docs.map (·.tabName)} \
+        {(g2.other?.map fun o => o.docs.map (·.tabName))}"
     -- the focused group's middle press still closes there (M2)
     let (g3, _) := evs g1f (click bc l1f.tabBar.y .middle)
     check "QA7-503 the focused group's middle press is unchanged"

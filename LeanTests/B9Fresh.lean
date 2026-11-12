@@ -92,7 +92,8 @@ def pure1 (check : Check) : IO Unit := do
       "/- c -/\nmodule -- x\npublic import A.B\nmeta import all C\nimport «D.E»\nprivate import \
       F\n\nopen A\nimport NotHeader\n"
       == #["A.B", "C", "D.E", "F"])
-        s!"{parseImports "/- c -/\nmodule\npublic import A.B\nmeta import all C\nimport «D.E»\nprivate import F\nopen A\nimport X\n"}"
+        s!"{parseImports "/- c -/\nmodule\npublic import A.B\nmeta import all C\n\
+          import «D.E»\nprivate import F\nopen A\nimport X\n"}"
   check "B9 parseImports: prelude, nested comments, none"
     (parseImports "prelude\n/- a /- b -/ c -/\nimport Init.Core\ndef x := 1\n" == #["Init.Core"] &&
     parseImports "def x := 1\n" == #[]) ""

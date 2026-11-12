@@ -243,7 +243,8 @@ def run (check : Check) : IO Unit := do
     (layout gSrc).tabBar.contains scriptTab.1 scriptTab.2) s!"{repr (layout gSrc).tabBar}"
   let gMenu := gSrc.openContextMenu scriptTab.1 scriptTab.2
   let side? := match gMenu.overlay with
-    | some (.contextMenu m) => (m.rowAt scriptSide.1 scriptSide.2).bind (m.items[·]?) |>.map (·.title)
+    | some (.contextMenu m) =>
+      (m.rowAt scriptSide.1 scriptSide.2).bind (m.items[·]?) |>.map (·.title)
     | _ => none
   check "script cells: the tab menu's Open Preview to the Side (C2)"
     (side? == some "Open Preview to the Side")

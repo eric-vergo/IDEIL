@@ -256,7 +256,9 @@ def run (check : Check) : IO Unit := do
     c3b.contains .docSwitched) s!"{s3b.doc.path} {repr s3b.buf.cur}"
   -- a save: the buffers are merged again at once, the disk is scanned again
   let fixed := { s2 with focus := .editor }.modifyDoc fun d =>
-    { d with buf := Buffer.ofString "theorem a1 : True := by\n  trivial\n-- sorry\ndef a2 : Nat := sorry\n", doc := { d.doc with dirty := true } }
+    { d with
+      buf := Buffer.ofString "theorem a1 : True := by\n  trivial\n-- sorry\ndef a2 : Nat := sorry\n",
+      doc := { d.doc with dirty := true } }
   let (s4, c4) := evs fixed [.key (.ctrl 's')]
   check "B5 Ctrl-S: rows recomputed (3) and a scan job"
     (c4.contains .save && hasJob c4 (· == .scanSorries "/w") && s4.sorries.pending &&
