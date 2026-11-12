@@ -11,7 +11,10 @@ import Ideil.Project.Docs
 import LeanTests.B8Web
 import LeanTests.Support
 
-/-! Round 6 D1, run from `LeanTests/Gui.lean`'s `main`:
+/-!
+# Help menu and the documentation server
+
+Run from `LeanTests/Gui.lean`'s `main`:
 
 1. `Project.Serve` with keys: two sites at once (the manual and a blueprint), a second key does not
    stop the first, the same key and root reuse the server, the same key with another root replaces
@@ -22,11 +25,12 @@ import LeanTests.Support
    (GUI; a second answer reuses it, a served blueprint keeps its URL) or the viewer (terminal); no
    manual → the reason as the message; Help: About IDEiL; Key Reference under its Help name;
 4. the menus: `Help` in the shared tree (Documentation, Key Reference, —, About IDEiL; Key
-   Reference no longer in View), the macOS bar ends `Window, Help`, the Help ids run their
+   Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
    commands, About IDEiL there is the native About panel; the palette lists the commands; the
    mouse script `tests/gui/d1_help_mouse.txt` is mouse-only and uses the Help menu.
 
-Status: `docs/status/WP6-D1.md`. -/
+See `docs/status/WP6-D1.md`.
+-/
 
 namespace R6D1Help
 

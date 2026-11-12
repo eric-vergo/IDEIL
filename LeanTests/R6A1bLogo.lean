@@ -7,11 +7,15 @@ import LeanTests.V3Chrome
 import IdeilGui.Loop
 import LeanTests.Support
 
-/-! Round 6 A1b checks (the logo mark on the Welcome page, `docs/decisions/WP6-A1b-logo-applied.md`),
-run from `LeanTests/Gui.lean`'s `main`: with a logo the page has exactly one image op, the bundled
+/-!
+# Welcome page logo mark
+
+Checks of the logo mark on the Welcome page (`docs/decisions/WP6-A1b-logo-applied.md`), run from
+`LeanTests/Gui.lean`'s `main`: with a logo the page has exactly one image op, the bundled
 path, `PxWelcome.logoPt` square, left of the title, which moves right while every row keeps its
 place; without one (or on a narrow page) no image and the title where it was; the op reaches the
-backend (`IdeilGui.drawChrome`) and the shell's metrics carry the backend's `logoPath`. -/
+backend (`IdeilGui.drawChrome`) and the shell's metrics carry the backend's `logoPath`.
+-/
 
 namespace R6A1bLogo
 

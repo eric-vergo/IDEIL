@@ -5,9 +5,11 @@ Authors: Eric Vergo
 -/
 import Ideil.Rt.IO
 
-/-! `ideil-rt-test`: `Ideil.Rt.IO` checks (files, directories, processes). The differential test of
-`Ideil.Rt.Bignum` that was here went with that module (round 6 B4,
-`docs/decisions/WP6-B4-remove-research-slices.md`). -/
+/-!
+# Runtime IO test
+
+`ideil-rt-test`: `Ideil.Rt.IO` checks (files, directories, processes).
+-/
 
 open Ideil Ideil.Rt
 

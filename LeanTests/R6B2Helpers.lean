@@ -20,10 +20,14 @@ import Ideil.Project.Tree
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 
-/-! Round 6 B2: the shared helpers (`Ideil/Core/Hex`, …) and, for every cluster merged into one
-home, the edge cases where the old copies differed or could have differed — pinned through the
-callers' public functions before the merge, so a later change that alters a caller's output
-fails here. Run from `LeanTests/Gui.lean`'s `main` (`lake exe ideil-gui-test`). -/
+/-!
+# Shared helper tests
+
+The shared helpers (`Ideil/Core/Hex`, …) and, for every cluster merged into one home, the edge
+cases where the old copies differed or could have differed, pinned through the callers' public
+functions before the merge, so a later change that alters a caller's output fails here. Run from
+`LeanTests/Gui.lean`'s `main` (`lake exe ideil-gui-test`).
+-/
 
 namespace R6B2Helpers
 

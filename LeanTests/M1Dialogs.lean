@@ -11,13 +11,17 @@ import IdeilGui.Mouse
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 M1: dialogs, popups, find bar (mouse parity), run from `LeanTests/Gui.lean`'s `main`:
+/-!
+# Dialogs, popups and the find bar by mouse
+
+Dialogs, popups and the find bar (mouse parity), run from `LeanTests/Gui.lean`'s `main`:
 the shared dialog (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`: geometry, keys, mouse, the
 quit / close / overwrite / replace-all flows button by button and key by key), the key reference's
 `[×]` / wheel / outside press, the completion popup (click, wheel), the hover box (wheel, `Go to
 Definition`), the find bar buttons, drag-select auto-scroll on the tick, the horizontal wheel
 (decoders, reducer), the stub backend (pointer, `deco box`), and the cells of
-`tests/gui/dialogs_mouse.txt`. docs/status/WP4-M1.md. -/
+`tests/gui/dialogs_mouse.txt`.
+-/
 
 namespace M1Dialogs
 
@@ -48,7 +52,8 @@ structure ScriptCells where
   quitCancel : Nat × Nat := (77, 19)
   closeCancel : Nat × Nat := (76, 19)
   wordP : Nat × Nat := (45, 2)
-  findNext : Nat × Nat := (118, 37)  -- A3: two toggles more on the find row
+  -- the find row has the two toggles (whole word, regex) before the next button
+  findNext : Nat × Nat := (118, 37)
   findCase : Nat × Nat := (122, 37)
   findClose : Nat × Nat := (137, 37)
   helpClose : Nat × Nat := (98, 1)
@@ -148,7 +153,7 @@ def run (check : Check) : IO Unit := do
   let (w0s, c0s) := keys w0 [.enter]
   check "M1 close: Save on another tab switches to it first" (w0s.active == 1 && c0s.contains .save)
       ""
-  -- the F-2 exception: the dirty tab's × while its close dialog is up closes it (chrome on, 120 cols)
+  -- the exception: the dirty tab's × while its close dialog is up closes it (chrome on, 120 cols)
   let twoG : State := { two with cols := 120, rows := 30, isGui := true }
   let twoG := (twoG.withChrome (some "on")).ensureVisible
   let lG := layout twoG

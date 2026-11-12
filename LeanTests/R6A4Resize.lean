@@ -8,18 +8,23 @@ import IdeilGui.Loop
 import LeanTests.V3Chrome
 import LeanTests.Support
 
-/-! Round 6 A4 (QA8-308, `docs/decisions/WP6-A4-resize.md`), run from `LeanTests/Gui.lean`'s `main`:
-the live frame `IdeilGui.liveResize` (drawn from inside a window resize) through the stub shell.
+/-!
+# Live resize frame
 
-1. it lays the shown state out at the window's new size and ends with `drawOnly` (`live frame <w> <h>`,
-   no `end`), reads no input (a queued key stays queued) and runs no update (no command, no math
-   request; the state handed to it is not changed);
-2. live frames at successive sizes draw what a normal frame at the last size draws (the same `Screen`
-   as the loop's own frame after the resize event, and the same as a fresh layout at that size);
+The live frame `IdeilGui.liveResize` (drawn from inside a window resize) through the stub shell,
+run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP6-A4-resize.md`):
+
+1. it lays the shown state out at the window's new size and ends with `drawOnly`
+   (`live frame <w> <h>`, no `end`), reads no input (a queued key stays queued) and runs no
+   update (no command, no math request; the state handed to it is not changed);
+2. live frames at successive sizes draw what a normal frame at the last size draws (the same
+   `Screen` as the loop's own frame after the resize event, and the same as a fresh layout at that
+   size);
 3. the loop's next frame repaints everything (`liveAfter`: the canvas is the live frame's);
-4. a web tab's native view follows the live frame (`webview show` at the new rect), and the loop's next
-   frame at that size does not move it again;
-5. without pixel chrome (cells) the live frame resizes the grid as the reducer's resize would. -/
+4. a web tab's native view follows the live frame (`webview show` at the new rect), and the
+   loop's next frame at that size does not move it again;
+5. without pixel chrome (cells) the live frame resizes the grid as the reducer's resize would.
+-/
 
 namespace R6A4Resize
 

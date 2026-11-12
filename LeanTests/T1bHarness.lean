@@ -10,11 +10,15 @@ import IdeilGui.Probe
 import IdeilGui.WebTest
 import LeanTests.Support
 
-/-! WP5-T1b checks of the scripted-GUI assertion harness (`docs/decisions/WP5-T1b-harness.md`), run from
-`LeanTests/Gui.lean`'s `main`: the `expect` / `probe` / `web` steps parse, `expect` waits for a frame
-without injected events and for the value (fake clock), fails with the value it saw after its time;
-`IdeilGui.Probe` reads the state and screen the shell recorded; `IdeilGui.WebTest` builds the page
-scripts; page answers come back through the `evalr` event lines. -/
+/-!
+# Scripted-GUI assertion harness tests
+
+Checks of the scripted-GUI assertion harness (`docs/decisions/WP5-T1b-harness.md`), run from
+`LeanTests/Gui.lean`'s `main`: the `expect` / `probe` / `web` steps parse, `expect` waits for a
+frame without injected events and for the value (fake clock), fails with the value it saw after
+its time; `IdeilGui.Probe` reads the state and screen the shell recorded; `IdeilGui.WebTest`
+builds the page scripts; page answers come back through the `evalr` event lines.
+-/
 
 namespace T1bHarness
 
@@ -154,8 +158,8 @@ def run (check : Check) : IO Unit := do
   check "T1b page: an unknown query says so"
       ((← Probe.probe ask2 "page 7 fly").startsWith "(unknown page query") ""
 
-/-- WP5-T1b: the status bar's problems item by its named target through the stub shell (the press the
-`⊗ N ⚠ N` row of docs/FEATURES.md needs; no test pressed it before). -/
+/-- The status bar's problems item by its named target through the stub shell (the press the
+`⊗ N ⚠ N` row of docs/FEATURES.md needs). -/
 def statusProblems (check : Check) : IO Unit := do
   let (r, b) ← V3Chrome.pxShell 1440 900
   let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
@@ -171,8 +175,9 @@ def statusProblems (check : Check) : IO Unit := do
      let col := c.bind fun (x, y) => PxChrome.statusCol? sh.st x y
      s!"centre {c} col {col} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} {repr (col.bind (RunChrome.statusHit sh.st))}")
 
-/-- WP5-T1b: session restore around web tabs: a web tab (a blueprint page, documentation) is not part of
-the session (`State.sessionKeeps`: text tabs only, by design: its server is gone at the next start), the
+/-- Session restore around web tabs: a web tab (a blueprint page, documentation) is not part of
+the session (`State.sessionKeeps`: text tabs only, by design: its server is gone at the next
+start), the
 text tabs beside it are, and the active web tab leaves the active index on a text tab. -/
 def sessionWeb (check : Check) : IO Unit := do
   let w : WebTab := { id := 1, url := "http://127.0.0.1:1/Chapter-One/", title := "Chapter One" }
@@ -192,7 +197,7 @@ def sessionWeb (check : Check) : IO Unit := do
   check "T1b session: restoring it opens the text tabs (no web tab, no error message)"
     (s2.webTabs.isEmpty && !(s2.message.contains "rror")) s2.message
 
-/-- WP5-T1b: the status bar's language item by its named target: the language picker. -/
+/-- The status bar's language item by its named target: the language picker. -/
 def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) (diags : Bool := false) : IO
     Unit := do
   let (r, b) ← V3Chrome.pxShell w h
@@ -230,7 +235,7 @@ def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) (diags : Bool 
     (let c := (PxTargets.find? sh.st "status:lang").map (·.centre)
      s!"centre {c} hit {repr (c.bind fun p => RunChrome.statusHitM sh.st { kind := .press, button := .left, col := 0, row := 0, pt := some p })} cell {c.bind fun (x, y) => (VM.Hit.Map.of sh.st).cellAt? x y true} status row {sh.st.rows - 1} focus {repr sh.st.focus} {Probe.overlayText sh.st}")
 
-/-- WP5-T1b: the panel's pills by their named targets (T5-02: lost in the scripted GUI). -/
+/-- The panel's pills by their named targets (they must stay reachable in the scripted GUI). -/
 def panelPills (check : Check) (w : Nat := 1280) (h : Nat := 800) : IO Unit := do
   let (r, b) ← V3Chrome.pxShell w h
   let st := { (V3Chrome.guiDocs w h #["/w/a.lean"]) with pxGeom := none }
@@ -248,7 +253,7 @@ def panelPills (check : Check) (w : Nat := 1280) (h : Nat := 800) : IO Unit := d
     (let c := (PxTargets.find? sh.st "panel.tab:Terminal").map (·.centre)
      s!"centre {c} cell {c.bind fun (x, y) => (VM.Hit.Map.of sh.st).cellAt? x y true} panel {repr (layout sh.st).panel} tab {repr sh.st.panel.tab} {sh.st.message}")
 
-/-- WP5-T1b: the find widget's close button by its named target. -/
+/-- The find widget's close button by its named target. -/
 def findClose (check : Check) : IO Unit := do
   let (r, b) ← V3Chrome.pxShell 1280 800
   let st := { (V3Chrome.guiDocs 1280 800 #["/w/a.lean"]) with pxGeom := none }

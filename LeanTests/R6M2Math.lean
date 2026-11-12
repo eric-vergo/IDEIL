@@ -10,21 +10,28 @@ import LeanTests.V1Pixel
 import LeanTests.V3Chrome
 import LeanTests.Support
 
-/-! Rendered math in the GUI (round 6 M2, `docs/decisions/WP6-M2-renderer.md`; run from
+/-!
+# Rendered math in the GUI
+
+Rendered math in the GUI (`docs/decisions/WP6-M2-renderer.md`; run from
 `LeanTests/Gui.lean`'s `main`), on the stub backend (its renderer answers deterministically,
 `Stub.stubMath`):
-1. `MathImg`: the key (stable, one per TeX / display / size / colour / scale), the result lines, cells
-   and rows from points.
+
+1. `MathImg`: the key (stable, one per TeX / display / size / colour / scale), the result lines,
+   cells and rows from points.
 2. The reducer with bitmaps: requests once per distinct key (none on a keystroke that changes no
-   formula), answers → the bitmap's cells (blank) and an `image mem` draw at the span, display blocks
-   of the bitmap's rows, a theme change → new keys, `lost` → asked again; an error → the source with
-   the error squiggle (not while the caret is inside) and KaTeX's message in the hover and the block row;
-   the hover over a concealed span shows its source.
-3. The stub shell (`Loop.step`): `math render` lines once per key, `image mem` lines after the answers.
-4. The Markdown preview: bitmaps in its rows (`math` / `mathBlock` spans), the approximation before.
-5. `IDEIL_MATH_PREVIEW` is a run override (the config keeps the stored value); up / down landing on a
-   formula keep the column of its source; Page Down counts block rows.
-6. The keystroke frame with 50 drawn formulas (printed; ≤ 9 ms). -/
+   formula), answers → the bitmap's cells (blank) and an `image mem` draw at the span, display
+   blocks of the bitmap's rows, a theme change → new keys, `lost` → asked again; an error → the
+   source with the error squiggle (not while the caret is inside) and KaTeX's message in the hover
+   and the block row; the hover over a concealed span shows its source.
+3. The stub shell (`Loop.step`): `math render` lines once per key, `image mem` lines after the
+   answers.
+4. The Markdown preview: bitmaps in its rows (`math` / `mathBlock` spans), the approximation
+   before.
+5. `IDEIL_MATH_PREVIEW` is a run override (the config keeps the stored value); up / down landing
+   on a formula keep the column of its source; Page Down counts block rows.
+6. The keystroke frame with 50 drawn formulas (printed; ≤ 9 ms).
+-/
 
 namespace R6M2Math
 

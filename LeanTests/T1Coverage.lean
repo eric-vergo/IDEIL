@@ -9,12 +9,16 @@ import IdeilGui.Menu
 import IdeilGui.Script
 import LeanTests.Support
 
-/-! WP5-T1 gap-filling checks (the feature matrix `docs/FEATURES.md`), run from
+/-!
+# Feature matrix gap tests
+
+Gap-filling checks for the feature matrix `docs/FEATURES.md`, run from
 `LeanTests/Gui.lean`'s `main`. Part 1 (registry-wide): every macOS menu-bar entry's id
 round-trips to its command (mouse choice and key-equivalent choice), every row of the terminal's
 `≡` menu runs its entry's command, every `Ctrl-K` chord dispatches through `lookupChord`. The
-later parts pin behaviour the round-5 chrome and blueprint packages leave alone (state and text,
-never chrome cells or colours): see the section comments. -/
+later parts pin behaviour the pixel chrome and blueprint code leave alone (state and text,
+never chrome cells or colours): see the section comments.
+-/
 
 namespace T1Coverage
 
@@ -172,7 +176,7 @@ def part3 (check : Check) : IO Unit := do
   check "T1 theme.conf: missing slots come from the given base (Light+)"
     (l.get .tokKeyword == { fg := .rgb 255 0 0 } && l.get .tokComment ==
         ThemeSpec.light.get .tokComment) ""
-  -- a file saved by an editor that writes a byte-order mark: the BOM is skipped (T5-01, fixed by B7)
+  -- a file saved by an editor that writes a byte-order mark: the BOM is skipped
   let (m, mb) := ThemeSpec.ofTextReport "\uFEFFname = Bom\ntoken.keyword = #FF0000\n"
   check "T1 theme.conf: a UTF-8 BOM is skipped, the first line is read (T5-01)"
     (m.name == "Bom" && mb.isEmpty && (ThemeSpec.ofText "\uFEFFname = Bom\n").name == "Bom")

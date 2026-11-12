@@ -8,7 +8,11 @@ import Ideil.Project.BlueprintCache
 import Ideil.UI.EngineBridge
 import LeanTests.Support
 
-/-! Resident blueprint builds (`vbp build --resident`), run from `LeanTests/Gui.lean`'s `main`.
+/-!
+# Resident blueprint builds
+
+Resident blueprint builds (`vbp build --resident`), run from `LeanTests/Gui.lean`'s `main`.
+
 1. The protocol's pure parts: the `done` line (`parseResidentDone?`), the restart line, the
    session's arguments and request lines, progress lines dimmed in the Build panel.
 2. Feature detection on a project written to a temporary directory: a VersoBlueprint checkout or a
@@ -22,7 +26,9 @@ import LeanTests.Support
    code; `vbp resident: restart` starts a new session that serves the pending request; Cancel ends
    the session (exit 130) and the next request starts a new one; a request for another workspace
    ends the session.
-`docs/decisions/WP6-S5-incremental.md`. -/
+
+See `docs/decisions/WP6-S5-incremental.md`.
+-/
 
 namespace R6S5Resident
 
@@ -204,7 +210,7 @@ def run (check : Check) : IO Unit := do
     check "S5 another workspace: its own session" (c8 == some 0 && m8 == "resident (new session)" &&
       (← countLines log "start") == 4) s!"{c8} {m8}"
     stopResident
-    -- F-1: the idle timeout ends a session nobody asked anything for a while; its stdin is closed
+    -- The idle timeout ends a session nobody asked anything for a while; its stdin is closed
     -- once (the next session's pipe may reuse the number)
     residentIdleTest.set (some (some 600))
     let (r9, m9) ← startResidentBuild root lake args false

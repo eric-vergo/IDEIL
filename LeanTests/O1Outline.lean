@@ -9,7 +9,10 @@ import Ideil.UI.EngineBridge
 import Ideil.Engine.External
 import LeanTests.Support
 
-/-! WP5-O1 checks (the Lean outline everywhere), run from `LeanTests/Gui.lean`'s `main`:
+/-!
+# Lean outline
+
+The Lean outline everywhere, run from `LeanTests/Gui.lean`'s `main`:
 
 * the syntactic Lean scanner (`Outline.symbols .lean`): the engine's answer for
   `tests/engine/fixtures/features.lean` reproduced, nesting and `end` matching, modifiers and
@@ -20,11 +23,12 @@ import LeanTests.Support
 * the state: the syntactic outline at once (also read-only and under the external engine), the
   engine request still made, replaced by a non-empty engine answer, kept on an empty one, no
   change on an equivalent one, Ctrl-T listing it before the answer, the OUTLINE texts;
-* WP5-O1b: the merge (`Outline.mergeLean`): declarations only the scanner finds (inside
+* the merge (`Outline.mergeLean`): declarations only the scanner finds (inside
   `mutual`, Mathlib's `lemma`) stay when the engine's answer arrives, in source order, at the
   depth of the enclosing engine namespace / section, without duplicates; in the state and Ctrl-T.
 
-See docs/decisions/WP5-O1-outline.md. -/
+See `docs/decisions/WP5-O1-outline.md`.
+-/
 
 namespace O1Outline
 
@@ -41,7 +45,7 @@ def syms (txt : String) : Array UISymbol := Outline.symbols .lean (linesOf txt)
 def shape (ss : Array UISymbol) : List (String × String × Nat) :=
   ss.toList.map fun x => (x.name, x.kind, x.depth)
 
-/-- WP5-O1b: the symbol `k` lines further down (an engine answer for an older text). -/
+/-- The symbol `k` lines further down (an engine answer for an older text). -/
 def shiftLines (k : Nat) (x : UISymbol) : UISymbol :=
   let mv (p : Pos) : Pos := ⟨p.line + k, p.col⟩
   { x with selection := (mv x.selection.1, mv x.selection.2), range :=
@@ -136,7 +140,7 @@ def run (check : Check) : IO Unit := do
           ("after", "declaration", 1)] &&
      (mu[0]!).range.2 == ⟨10, 5⟩ && (mu[1]!).range.2 == ⟨4, 18⟩)
      s!"{shape mu} {mu.map (fmtRange ·.range)}"
-  -- 5b. WP5-O1b: merging the scanner's declarations into the engine's answer
+  -- 5b. merging the scanner's declarations into the engine's answer
   -- (the server lists nothing inside `mutual` and not Mathlib's `lemma`; the engine rows below
   -- are what Lean 4.35's server answers for these texts)
   let muEng := mu.filter fun x => x.name != "even" && x.name != "odd"
@@ -189,7 +193,7 @@ def run (check : Check) : IO Unit := do
      (uc[0]!).range.2 == ⟨0, 49⟩ && (uc[1]!).range.2 == ⟨3, 21⟩) s!"{repr uc}"
   check "O1 scanner: empty input, no commands"
       ((syms "").isEmpty && (syms "-- only a comment\n  x + y\n").isEmpty) ""
-  -- WP5-O1b: the server's range of `u` starts at `open Nat in`
+  -- The server's range of `u` starts at `open Nat in`
   let earlier := uc.map fun x =>
       if x.name == "u" then { x with range := (⟨1, 0⟩, x.range.2) } else x
   check "O1b merge: an engine range starting at `open … in` still matches"
@@ -262,19 +266,19 @@ def run (check : Check) : IO Unit := do
       #[{ name := "fromEngine", kind := "declaration", selection := (⟨2, 4⟩, ⟨2, 7⟩), depth :=
             0, range := (⟨2, 0⟩, ⟨2, 18⟩) }]
   let (s3b, _) := update (s2.applyEngineUpdate { symbols := some (id, other) }) (.tick 3)
-  -- WP5-O1b: the engine's rows win (`fromEngine` on `one`'s line), scanner-only declarations stay
+  -- The engine's rows win (`fromEngine` on `one`'s line), scanner-only declarations stay
   let otherM := other.push { (s1.cur.symbols[2]!) with depth := 0 }
   check
       "O1b state: a different engine answer: its rows plus the declarations only the scanner found"
     (s3b.cur.symbols == otherM && !s3b.cur.symbolsSyn && has s3b "ƒ fromEngine" &&
         has s3b "ƒ one_eq")
     s!"{shape s3b.cur.symbols}"
-  -- an edit after the engine answered: the engine's outline stays until the next answer (F-12,
-  -- QA8-101: as far as the current text still has its rows; `fromEngine` above would go)
+  -- an edit after the engine answered: the engine's outline stays until the next answer, as far as
+  -- the current text still has its rows (`fromEngine` above would go)
   let (s4, _) := update (s3.modifyDoc fun d => { d with editGen := d.editGen + 1 }) (.tick 4)
   check "O1 state: after an edit the engine's outline stays (no syntactic flicker)"
     (s4.cur.symbols == eng && !s4.cur.symbolsSyn) s!"{shape s4.cur.symbols}"
-  -- WP5-O1b: an answer without a declaration the scanner lists (a `lemma`, one inside `mutual`)
+  -- An answer without a declaration the scanner lists (a `lemma`, one inside `mutual`)
   -- keeps that row at the depth of the engine's namespace: the screen does not change
   let noLemma := eng.filter (·.name != "one_eq")
   let (s5, _) := update (s2.applyEngineUpdate { symbols := some (id, noLemma) }) (.tick 3)

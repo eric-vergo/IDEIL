@@ -10,10 +10,14 @@ import IdeilGui.WebSync
 import Ideil.UI.PxFrame
 import LeanTests.Support
 
-/-! Round 5 V1 checks (pixel chrome foundation, `docs/decisions/WP5-V1-pixel-chrome.md`), run from
+/-!
+# Pixel chrome foundation tests
+
+Checks of the pixel chrome foundation (`docs/decisions/WP5-V1-pixel-chrome.md`), run from
 `LeanTests/Gui.lean`'s `main`: the stub's log line for every primitive, `PxLayout` invariants at
 1280×800, 1920×1200 and HiDPI 200 %, the mouse in points, the status bar's pieces, ops and hit
-targets (in points = in cells), the pixel status bar through the reducer and the stub shell. -/
+targets (in points = in cells), the pixel status bar through the reducer and the stub shell.
+-/
 
 namespace V1Pixel
 
@@ -26,7 +30,7 @@ def guiPx (w h : Nat) (dpi : Nat := 200) (m : UiMetrics := {}) : State :=
   let g : PxGeom := { winW := w, winH := h, cellW := 722, cellH := 1800, dpi }
   let s := guiDoc "/w/a.lean" "def a := 1\ndef b := 2\n" g.cols g.rows
   let s := { s with pxGeom := some g, uiMetrics := m }
-  -- round 5 V3: the grid the composed layout fits in the window
+  -- the grid the composed layout fits in the window
   let (cols, rows) := PxFrame.fitGrid s g
   { s with cols, rows }
 
@@ -65,7 +69,7 @@ def run (check : Check) : IO Unit := do
   -- the measuring defaults (stub, terminal): the fixed rule
   check "V1 stub: measureUiText / uiAdvances default rule"
     ((← b.measureUiText "ab" 12 400) == 1320 && (← b.uiAdvances "a" 12 400) == #[1440, 660]) ""
-  -- 2. the composed layout (round 5 V3): the cards inside the window and apart, each tile inside
+  -- 2. the composed layout: the cards inside the window and apart, each tile inside
   -- its card, the status area the bottom 28 points, the grid fitted
   for (w, h, dpi) in [(1280, 800, 100), (1920, 1200, 100), (1280, 800, 200), (1440, 900, 200)] do
     let s := guiPx w h dpi
@@ -150,7 +154,7 @@ def run (check : Check) : IO Unit := do
   check "V1 pointer shape: a hand over an item in points"
       (shapeAt s 0 (s.rows - 1) (some ((segs.find? (·.text.startsWith "Ln ")).get!.x + 2, 890)) ==
         .pointingHand) ""
-  -- packed placement (V3): increasing, measured, hit → the item's first column
+  -- packed placement: increasing, measured, hit → the item's first column
   let pk := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW .packed
   let (lg, rg) := PxChrome.groups (PxChrome.pieces (statusText s))
   check
@@ -161,7 +165,7 @@ def run (check : Check) : IO Unit := do
      (fun i => pk[i]!.x + pk[i]!.w + 6 == pk[i + 1]!.x) &&
      (pk.back?.any fun g => g.x + g.w + 15 == 1440) && (rg[0]?.any (·.2.2.startsWith "Ln ")) &&
      pk.all (fun g => PxChrome.hitCol pk .packed 722 0 (g.x + 1) == some g.col)) s!"{repr pk}"
-  -- round 5 V3: the hovered item gets `statusBarItem.hoverBackground` behind its label box
+  -- the hovered item gets `statusBarItem.hoverBackground` behind its label box
   let g0 := pk[1]!
   let hovOps := PxChrome.statusOps { s with hoverPt := some (g0.x + 2, 885) }
   let hov := (s.theme.get .statusItemHoverBg).bg
@@ -192,7 +196,7 @@ def run (check : Check) : IO Unit := do
         sh.st.uiMetrics.faces.size == 6 &&
      log.any (· == "ui tiles-here") && log.any (·.startsWith "tiles ") &&
      log.any (·.startsWith "ui text")) s!"{log.filter (·.startsWith "ui")}"
-  -- 9. web view rects: the cell → point conversion follows the tile (V3)
+  -- 9. web view rects: the cell → point conversion follows the tile
   let sw := guiPx 1440 900 200
   let lw := layout sw
   let pw := lw.px.get!
@@ -212,7 +216,7 @@ def timing (check : Check) : IO Unit := do
   let s0 := (s0.setCursorAt ⟨49999, 0⟩).ensureVisible
   let frameOf (s : State) (prev : Option Screen) : Screen × Nat :=
     let scr := render s s.cols s.rows
-    let scr := PxFrame.screen s scr  -- round 5 V3: the composed frame
+    let scr := PxFrame.screen s scr  -- the composed frame
     (scr, (IdeilGui.plan prev scr).size)
   let t0 ← IO.monoMsNow
   let s1 := s0.prepareFrame

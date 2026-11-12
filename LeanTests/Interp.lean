@@ -7,8 +7,9 @@ import Lean
 import Ideil.Rt.Interp
 
 /-!
-# `ideil-interp-test`: `Ideil.Rt.Interp` against `Lean.Environment.evalConst` (WP-11)
+# Interpreter differential test
 
+`ideil-interp-test`: `Ideil.Rt.Interp` against `Lean.Environment.evalConst`.
 Elaborates `tests/interp/corpus.lean` with the frontend, then for every `pNN : String`
 evaluates it with Lean's evaluator and with ours, and prints a table and `interp: N/50 match`.
 Exit code 1 when fewer than 45 match. `--ir NAME` dumps the IR of one declaration.

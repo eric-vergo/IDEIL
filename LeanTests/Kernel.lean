@@ -8,6 +8,8 @@ import Ideil.Kernel.Route
 import Ideil.Kernel.Verify
 
 /-!
+# Kernel replay test
+
 `ideil-kernel-test`: the lean4lean replay path (`Ideil.Kernel.Route`) on
 hand-built declarations, against the imported `Init` environment.
 
@@ -61,7 +63,7 @@ def main : IO UInt32 := do
   let cmd3 ← addUnchecked cmd2 two
   let o ← Route.checkKernelEnvs header #[(0, cmd1), (4, cmd2), (7, cmd3)]
   let ok := o.errors.size == 1 && (o.errors[0]?.map (·.line)) == some 4 && o.checked == 2 &&
-    o.okLines == #[0, 7]  -- E1b
+    o.okLines == #[0, 7]
   report "error located, later commands checked" ok
     s!"errors={(o.errors.map (·.line))} checked={o.checked}"
   if ok then pass := pass + 1 else fail := fail + 1
@@ -75,7 +77,6 @@ def main : IO UInt32 := do
         "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, \
               fold position 302] (--verified) t=0.1s" ==
       "not implemented yet: use of the sorryAx axiom in value of bad" &&
-    -- E1b
     Verify.parseFailingDecl?
         "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, \
               fold position 302] (--verified) t=0.1s" == some `bad

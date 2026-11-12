@@ -12,12 +12,16 @@ import Ideil.UI.MenuTree
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 M3: menus everywhere, run from `LeanTests/Gui.lean`'s `main`: the macOS bar's layout
+/-!
+# Menus by mouse and key
+
+Menus everywhere, run from `LeanTests/Gui.lean`'s `main`: the macOS bar's layout
 (`IdeilGui/Menu.lean` from `Ideil/UI/MenuTree.lean`), the coverage rule (every `Command` is in a
 menu or a context menu, or on the exemption list below), the terminal's command-bar default, the
 `≡` button and its two-level menu (geometry, mouse, keys, the parent level, the small-screen clip),
 the status bar's right-press panel menu, and the cells of `tests/gui/menus_mouse.txt` and
-`tests/scenarios/94_tui_menus.txt`. docs/status/WP4-M3.md. -/
+`tests/scenarios/94_tui_menus.txt`.
+-/
 
 namespace M3Menus
 
@@ -46,7 +50,7 @@ private def titlesOf (name : String) : Array String := (MenuTree.guiEntries name
 private def tuiTitles (name : String) : Array String := (MenuTree.items false name).map (·.title)
 
 /-- The terminal at its defaults (no `IDEIL_COMMAND_BAR`, no `IDEIL_CHROME`): the bar is on at 100+
-columns (round 4 M3). A project `/p` with `Main.lean` (the scenario's file). -/
+columns. A project `/p` with `Main.lean` (the scenario's file). -/
 def tui (cols := 120) (rows := 40) : State :=
   let s : State := { docs := #[doc "/p/Main.lean" "def main : IO Unit := pure ()\n"], cols, rows }
   let s := { s with tree := FileTree.ofRoot "/p" "/" }
@@ -77,7 +81,7 @@ def ctxCommands : Array Command :=
 /-- The commands with no menu entry, each with its one-word reason: `cursor` / `editing` (the
 word motions and deletions: typing's own), `focus` (a click on a pane), `drag` (a border drag),
 `mouse` (the right button itself), `hidden` (a prompt's accept, `Command.hidden`), `button` (a
-panel's or the theme editor's own button). docs/decisions/WP4-M3-menus.md. -/
+panel's or the theme editor's own button). -/
 def exempt : Array (Command × String) := #[
   (.manageMenu, "the activity bar gear's menu itself (round 5 F-3, QA8-304)"),
   (.wordLeft, "cursor"), (.wordRight, "cursor"), (.deleteWordLeft, "editing"),
@@ -89,9 +93,8 @@ def exempt : Array (Command × String) := #[
   (.acceptPathPick, "hidden"), (.treeOpAccept, "hidden"),
   (.scratchRun, "button"), (.scratchClear, "button"), (.scratchHistory, "button"),
   (.resetTheme, "button"),
-  -- round 5 B9
   (.blueprintAutoRebuildToggle, "palette; the blueprint status item's menu while stale"),
-  -- A3: the Search tab's header
+  -- the Search tab's header
   (.searchToggleCase, "button"), (.searchToggleWord, "button"), (.searchToggleRegex, "button"),
   (.toggleMathPreview, "palette (an experimental setting until the QA pass)")]
 
@@ -339,7 +342,7 @@ def part2 (check : Check) : IO Unit := do
   let small := tui 120 12
   let (s1, _) := evs small (click 6 0)
   let (s2, _) := evs s1 (click (menuCell s1 "View").1 (menuCell s1 "View").2)
-  -- F-3 (QA7-302): the box is clipped to the screen but keeps every item: it scrolls
+  -- The box is clipped to the screen but keeps every item: it scrolls
   check
       "M3 120×12: the View submenu is clipped to the screen (12 rows from row 0) and scrolls (F-3)"
       ((menuRect s2) == ⟨17, 0, (menuRect s2).w, 12⟩ &&
@@ -411,7 +414,7 @@ def part3 (check : Check) : IO Unit := do
   let small := tui 80 24
   let (r1, _) := evs small (click 10 23 .right)
   let (r2, _) := evs r1 (click (menuCell r1 "Problems").1 (menuCell r1 "Problems").2)
-  -- F-3 (QA7-303): without the bar the menu gains a first row `Menu ▸` (the menu tree)
+  -- Without the bar the menu has a first row `Menu ▸` (the menu tree)
   check "M3 80×24 (no bar): the status menu is the mouse path to the panel"
       (menuTitles r1 == "Menu" :: menuTitles p1 && r2.build.visible && r2.panel.tab == .problems)
       s!"{menuTitles r1}"

@@ -12,10 +12,13 @@ import Ideil.Engine.External
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 6 A3, run from `LeanTests/Gui.lean`'s `main`:
+/-!
+# Find, regular expressions, project search and web tabs
+
+Run from `LeanTests/Gui.lean`'s `main`:
 
 1. the find bar: whole word on Lean identifiers (`_`, `'`, `.`), regular expressions (find,
-   replace with `$1` / `$&`, an invalid pattern), the `[ab]` / `[.*]` buttons, Alt-W / Alt-R in
+   replace with `` / `$&`, an invalid pattern), the `[ab]` / `[.*]` buttons, Alt-W / Alt-R in
    the bar, Cmd-Option-C / W / R (GUI), the menu entries and the pixel widget's toggles;
 2. project search: `Search.inLines` with the options, the Search tab's toggles (header buttons,
    commands; the job carries the query's options), a regex replace on buffers and on disk
@@ -24,7 +27,8 @@ import LeanTests.Support.Mouse
    `hist` dims ◀ ▶, an `open` event (a link to another site) → the system browser, or the tab
    with `IDEIL_WEB_EXTERNAL=tab`.
 
-Status: `docs/status/WP6-A3.md`. -/
+See `docs/status/WP6-A3.md`.
+-/
 
 namespace R6A3Find
 
@@ -256,7 +260,7 @@ def web (check : Check) : IO Unit := do
       (PxTargets.tooltipText "web:back" == some "Back" &&
     PxTargets.tooltipText "web:forward" == some "Forward") ""
 
-/-- QA8-318: the breadcrumbs' enclosing-symbol scan (binary search) agrees with a full scan, and is
+/-- The breadcrumbs' enclosing-symbol scan (binary search) agrees with a full scan, and is
 fast on a 50 000-line outline. -/
 def progress (check : Check) : IO Unit := do
   let lines := (Array.range 5000).foldl (init := #[]) fun acc i =>
@@ -280,7 +284,7 @@ def progress (check : Check) : IO Unit := do
   check s!"A3 QA8-318 enclosingScan: 2000 lookups on 50k lines in {t1 - t0} ms (< 200)"
       (t1 - t0 < 200 && n > 0) ""
 
-/-- QA8-318: the external engine's reader takes `$/lean/fileProgress` without a JSON parse; the
+/-- The external engine's reader takes `$/lean/fileProgress` without a JSON parse; the
 fields agree with the full parse on the bodies `lean --server` writes (`Json.compress`). -/
 def fastProgress (check : Check) : IO Unit := do
   let mk (procs : Array Lean.Lsp.LeanFileProgressProcessingInfo) (v : Option Nat) : String :=

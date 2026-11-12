@@ -8,12 +8,16 @@ import IdeilGui.Loop
 import IdeilGui.Palette
 import LeanTests.Support
 
-/-! Round 5 V2 checks (Dark 2026 as the GUI default, `docs/decisions/WP5-V2-dark-2026.md`), run
+/-!
+# Dark 2026 theme tests
+
+Checks of Dark 2026 as the GUI default (`docs/decisions/WP5-V2-dark-2026.md`), run
 from `LeanTests/Gui.lean`'s `main`: the generated VS Code tables (one row per slot, in slot order;
 the alpha blend of every row), the presets built from them and the documented VS Code values,
 `docs/THEMES.md`'s table = `ThemeVsCode.markdown`, contrast of the text roles, the text format
 round trip (also an old 74-slot `theme.conf`), the terminal's Dark 2026, the start themes, the
-pick and the commands. -/
+pick and the commands.
+-/
 
 namespace V2Theme
 
@@ -72,7 +76,7 @@ disabled text; Dark Modern's line numbers `#6E7681`, disabled text, the registry
 def contrastExceptions : List (String × List ThemeSlot) :=
   [("dark2026", [.statusItemProminent, .inputPlaceholder, .infoStale]),
    ("darkModern", [.gutter, .infoStale, .gitTreeDeleted]),
-   -- round 5 V6: the Lean 4 extension's light infoview colours (`lean4.infoView.hypothesisName` #CC7A00,
+   -- the Lean 4 extension's light infoview colours (`lean4.infoView.hypothesisName` #CC7A00,
    -- `turnstile` #367CB6) are its own
    ("light2026", [.statusItemProminent, .inputPlaceholder, .infoHyp, .infoTurnstile, .infoStale,
        .lensWarning, .diagWarning, .gitTreeIgnored])]

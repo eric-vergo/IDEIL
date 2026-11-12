@@ -8,9 +8,13 @@ import IdeilGui.Loop
 import IdeilGui.Menu
 import LeanTests.Support
 
-/-! WP3-U3 checks (macOS menu bar, docs/decisions/WP3-U3-mac-menus.md), run from
+/-!
+# macOS menu bar tests
+
+Checks of the macOS menu bar (`docs/decisions/WP3-U3-mac-menus.md`), run from
 `LeanTests/Gui.lean`'s `main`: the menu table, `keySpec`, `encode`, the `AppMsg.command`
-reducer arm and the stub backend's `buildMenu` / `pollMenu`. -/
+reducer arm and the stub backend's `buildMenu` / `pollMenu`.
+-/
 
 namespace U3Menus
 
@@ -27,13 +31,13 @@ def run (check : Check) : IO Unit := do
       !(e.label.contains ' ') && !(System.Platform.isOSX && e.label.startsWith "Ctrl-"))
   check "menus: every entry has a title and an action, every key resolves" bad.isEmpty
     s!"{bad.map (·.title)}"
-  -- round 4 B1: Blueprint; M3: Lean, Git, Terminal
   check "menus: App, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help"
     (Menu.menus.map (·.1) ==
         #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window",
           "Help"]) ""
-  -- WP4-W1: the File menu's layout (Open File / Folder / Recent, Close Folder; Go keeps Go to File…); round 4 M3:
-  -- Revert File, the Explorer group, Copy Path / Reveal in Sidebar, Close Other Tabs (Quit is the TUI's only)
+  -- The File menu's layout (Open File / Folder / Recent, Close Folder; Go keeps Go to File…),
+  -- Revert File, the Explorer group, Copy Path / Reveal in Sidebar, Close Other Tabs (Quit is the
+  -- TUI's only)
   let fileTitles :=
       ((Menu.menus.find? (·.1 == "File")).map fun (_, es) => es.map (·.title)).getD #[]
   check "menus: File = New File, Open File…, Open Folder…, Open Recent…, Close Folder, —, Save, …"

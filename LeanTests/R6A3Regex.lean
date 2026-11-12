@@ -6,9 +6,13 @@ Authors: Eric Vergo
 import Ideil.Core.Regex
 import LeanTests.Support
 
-/-! Round 6 A3: the regular-expression engine (`Ideil/Core/Regex.lean`): a table of patterns
-against lines (match columns), the replacement expansion, the errors, and the time bounds of the
-patterns that make a backtracking engine blow up. Run from `LeanTests/Gui.lean`'s `main`. -/
+/-!
+# Regular-expression engine tests
+
+The regular-expression engine (`Ideil/Core/Regex.lean`): a table of patterns against lines (match
+columns), the replacement expansion, the errors, and the time bounds of the patterns that make a
+backtracking engine blow up. Run from `LeanTests/Gui.lean`'s `main`.
+-/
 
 namespace R6A3Regex
 

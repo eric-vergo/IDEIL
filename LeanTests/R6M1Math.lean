@@ -8,21 +8,27 @@ import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import LeanTests.Support
 
-/-! Inline math preview, the pure model (run from `LeanTests/Gui.lean`'s `main`):
-1. `MathScan.scanLines`: a table of Lean / Markdown / Verso cases (each delimiter, escapes, nested
-   comments, `$` in strings and code, Markdown code spans and fences, Verso roles, multi-line
-   display blocks), and the fixture `tests/fixtures/math/`.
+/-!
+# Inline math preview: the pure model
+
+Inline math preview, the pure model (run from `LeanTests/Gui.lean`'s `main`):
+
+1. `MathScan.scanLines`: a table of Lean / Markdown / Verso cases (each delimiter, escapes,
+   nested comments, `$` in strings and code, Markdown code spans and fences, Verso roles,
+   multi-line display blocks), and the fixture `tests/fixtures/math/`.
 2. `TexUnicode.approx`: a table.
-3. `LineMap`: the identity map equals the old inline formulas; round trips `toBuffer (toDisplay c)
-   = c` on every text column with concealed spans and wide glyphs; a cell of a concealed span gives
-   its start or end by `frac`.
+3. `LineMap`: the identity map equals the old inline formulas; round trips
+   `toBuffer (toDisplay c) = c` on every text column with concealed spans and wide glyphs; a cell
+   of a concealed span gives its start or end by `frac`.
 4. The reducer and the view with `mathPreview` on: the approximation drawn in place, the source
-   back with the caret / a selection / a diagnostic in the span, display blocks on rows of their own
-   (`ViewRows`), the caret and clicks through the map, up / down keeping the display column,
+   back with the caret / a selection / a diagnostic in the span, display blocks on rows of their
+   own (`ViewRows`), the caret and clicks through the map, up / down keeping the display column,
    `ensureVisible` over block rows; the setting, its command and its config key; nothing changes
    with it off.
 5. The keystroke frame time with the setting on and off (printed).
-`docs/decisions/WP6-M1-display-map.md`. -/
+
+See `docs/decisions/WP6-M1-display-map.md`.
+-/
 
 namespace R6M1Math
 
@@ -326,7 +332,8 @@ def editorChecks (check : Check) : IO Unit := do
       (g1.mathPreview && has g1.message "Math preview on" &&
     Command.toggleMathPreview.title == "Lean: Toggle Math Preview" &&
     Command.all.contains .toggleMathPreview) g1.message
-  -- F-1: the default is on (`State.mathPreviewDefault`); a value is written once toggled away from it
+  -- The default is on (`State.mathPreviewDefault`); a value is written once toggled away
+  -- from it
   let (gOff, _) := update (tui "/tmp/m1/A.lean" src) (.app (.command .toggleMathPreview))
   check "R6M1 config: default on, written once toggled off, read back"
     (State.mathPreviewDefault && (tui "a.lean" "").uiConfig.mathPreview == none &&

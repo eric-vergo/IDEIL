@@ -11,14 +11,17 @@ import IdeilGui.Mouse
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 M2: scrollbars, gutter, status bar, tab strip, breadcrumbs, panel, tree, outline by
-mouse, run from `LeanTests/Gui.lean`'s `main`: the scrollbar geometry (`Ideil/UI/Scrollbar.lean`)
+/-!
+# Scrollbars, gutter, tabs and panels by mouse
+
+Scrollbars, gutter, status bar, tab strip, breadcrumbs, panel, tree and outline by mouse, run from
+`LeanTests/Gui.lean`'s `main`: the scrollbar geometry (`Ideil/UI/Scrollbar.lean`)
 at three sizes and the thumb drag math, the gutter hit table, the status hit table, the tab
 strip's wheel / middle press / reorder / `‹ ›`, the breadcrumbs' file menu, the panel's single
 click and header buttons, the tree's New / Rename / Delete through fake jobs (the open tab
 re-pointed, the Delete dialog), the outline's wheel, the stub backend (`deco fill`, the hand
 pointer) and the cells of `tests/gui/targets_mouse.txt` (the script replayed through `update`).
-docs/status/WP4-M2.md. -/
+-/
 
 namespace M2Mouse
 
@@ -455,7 +458,7 @@ def part3 (check : Check) : IO Unit := do
     some ["Close", "Close Others", "Save", "Open to the Side", "Move to Other Group", "Copy Path",
       "Reveal in Sidebar", "Revert", "Diff with HEAD", "Compare With…",
       "Close to the Right", "Close Saved", "Close \
-            All"]) s!"{menuTitles gT7}"  -- F-3 (QA8-319): the three last
+            All"]) s!"{menuTitles gT7}"
   let (gT8, cT8) :=
       evs gT7 (click (menuCell gT7 "Diff with HEAD").1 (menuCell gT7 "Diff with HEAD").2)
   check "M2 tabs: Diff with HEAD from the menu acts on that tab"
@@ -511,7 +514,7 @@ def part4 (check : Check) : IO Unit := do
       (txt == " [⟳]" && cellsB.size == 1 && (cellsB[0]!).1 + (cellsB[0]!).2.1 == lB.panel.w - 4 &&
     (cellsB[0]!).2.2 == .build && Panel.headerButtons .build true == #[] &&
     (Panel.headerButtons .terminal).map (·.label) == #["+"] &&
-    -- A3: the toggles
+    -- the search tab's three toggles
     (Panel.headerButtons .search).map (·.cmd) ==
     #[.searchToggleCase, .searchToggleWord, .searchToggleRegex, .searchAgain] &&
     (Panel.headerButtons .audit).map (·.cmd) == #[.comparatorAudit] &&
