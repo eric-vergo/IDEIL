@@ -15,7 +15,7 @@
 # 2. Every IDEIL_* variable of the Settings rows is named (in backticks) in the User Guide's
 #    Environment Variables chapter (manual/Manual/Guide/Environment.lean).
 # 3. scripts/docs-reference.sh --check: the Key Reference and Command Reference are current.
-# 4. Every module of Ideil/ and IdeilGui/ (and the roots Ideil, IdeilGui, Main, EngineMain) is
+# 4. Every module of Ideil/ and IdeilGui/ (and the roots `Ideil`, `IdeilGui`, `Main`, `EngineMain`) is
 #    described by an Architecture chapter: its name, in backticks (`Ideil.Core.Buffer`, also as
 #    {api}`Ideil.Core.Buffer`), appears in a file under manual/Manual/Architecture/ (in practice the
 #    chapter's "Modules" section). --list prints each module with the chapter file that names it.
