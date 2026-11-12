@@ -180,3 +180,11 @@ only).
   Main `0ba0aff` merged; R6B5aHit digests key-reference + theme-editor regenerated. qa.sh PASS (639 s), engine run.sh
   300/0, home-leak clean, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS, gui-smoke 3 in a row green
   (one earlier v6_pages tooltip flake). 0 new crash dumps. `docs/status/WP6-F2.md`.
+- 2026-11-11 22:20 B6 (Opus, `wt-b6`): module layering made real and gated — 8 upward imports + 2 layer cycles at
+  `5589706` fixed by moves, 0 exceptions (`docs/review/LAYERING.md`, decision `WP6-B6-layering`): Kernel.Types gets
+  ElabResult, SrcPath → Engine, AbbrevTable → Lang, Edit.Run → UI.RunEdit, Core.Document IO half → Project.Document,
+  decoder → Term.InputEvent / Event → UI.Event; UI core placed below Project, shell (App, EngineBridge, Launch) above.
+  `scripts/layer-check.sh` = qa stage `layer` (self-test, no Lean.* in the UI core, lean --deps-json cross-check).
+  Head `69fa7ef` + status (main `03bd063` merged): qa.sh PASS 604 s, names identical (1076/2958/349), R6B5aHit dumps
+  identical, engine 300/0, home-leak clean, gui-smoke, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS.
+  0 new crash dumps. `docs/status/WP6-B6.md`.
