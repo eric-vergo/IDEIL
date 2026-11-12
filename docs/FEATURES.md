@@ -454,7 +454,7 @@ and the command row says whether the behaviour is tested.
 | Area | Target | Action | unit | stub | pty | gui script | real QA |
 |---|---|---|---|---|---|---|---|
 | 1 Overlays | Quick pick | click a row accepts | none | `P1PickMouse: P1 press: a row runs its command`; `P1PickMouse: P1 stub: a press on a row runs it; the palette is gone, the frame shows its effect` | `78_quickpick_mouse` | `quickpick_mouse` | PASS-3 t07-t11 |
-| 1 Overlays | Quick pick | wheel scrolls | none | `P1PickMouse: P1 wheel: down scrolls by 3, sel visible` | `78_quickpick_mouse` | `quickpick_mouse` | PASS-3 t08 |
+| 1 Overlays | Quick pick | wheel scrolls | none | `P1PickMouse: P1 wheel: down scrolls by a notch's rows, the selection stays (tui)` | `78_quickpick_mouse` | `quickpick_mouse` | PASS-3 t08 |
 | 1 Overlays | Quick pick | press outside cancels | none | `P1PickMouse: P1 press outside: closes and places the cursor` | `78_quickpick_mouse` | `quickpick_mouse` | PASS-3 t09 |
 | 1 Overlays | Quick pick (palette) | `×` on a recently-used row; right-press menu | none | `W3Mru: W3 ×: forgets the row's key, keeps the pick open, saves`; `W3Mru: W3 right press on an MRU row: Clear recently used` | none | `palette_mru_mouse` | none |
 | 1 Overlays | Quick pick `.input` modes | an accept button | none | `F3Round4: F3 QA7-304 [Search] row cell`; `F3Round4: F3 QA7-304 [Rename] row cell`; `F3Round4: F3 QA7-304 [Save] row cell` | none | `input_picks_mouse` | PASS-3 t73-t75 |
@@ -466,7 +466,7 @@ and the command row says whether the behaviour is tested.
 | 1 Overlays | Key Reference | `[×]`, wheel, press outside | none | `M1Dialogs: M1 help: click on [×] closes`; `M1Dialogs: M1 help: wheel scrolls 3 rows, back up, clamped`; `M1Dialogs: M1 help: click outside closes, inside stays` | `92_dialogs_mouse` | `dialogs_mouse` | PASS-3 t44-t46 |
 | 1 Overlays | Context menus | press a row, motion, press outside | `Unit: U2 left press on a row runs it (Select All)`; `Unit: U2 motion over the menu moves the selection`; `Unit: U2 press outside closes and places the cursor` | none | `51_context_menu` | `menus_mouse` | none |
 | 1 Overlays | Hover box | Go to Definition link, wheel | none | `M1Dialogs: M1 hover: click on Go to Definition asks for it at the anchor`; `M1Dialogs: M1 hover: wheel scrolls the rows` | n.a. (no rest hover in the terminal) | `dialogs_mouse` | none |
-| 1 Overlays | Completion popup | click an item, wheel | none | `M1Dialogs: M1 completion: click on row 1 accepts`; `M1Dialogs: M1 completion: wheel scrolls one row (sel kept in view), clamped` | none | none | VERIFY V 7f |
+| 1 Overlays | Completion popup | click an item, wheel | none | `M1Dialogs: M1 completion: click on row 1 accepts`; `M1Dialogs: M1 completion: wheel scrolls one row (the selection stays), clamped` | none | none | VERIFY V 7f |
 | 1 Overlays | `Overlay.popup` | — | n.a. (dead code) | n.a. (dead code) | n.a. (dead code) | n.a. (dead code) | n.a. (dead code) |
 | 2 Command bar | `◀ ▶` | back / forward (`@title.back`) | none | `M3Menus: M3 bar hits: ◀ 0..2, ▶ 3..4, ≡ 5..7, the box from its x`; `U9Bounds: U9 bar: back, quick open, sidebar / panel / infoview toggles` | none | `t1b_chrome` | none |
 | 2 Command bar | Centre box | press → quick open (`@title.centre`) | none | `P1PickMouse: P1 script: quick open; the wheel cell is in its box, the outside cell is not` | none | `quickpick_mouse`; `chrome_v3_mouse`; `t1b_chrome` | PASS-3 t10 |
@@ -486,6 +486,9 @@ and the command row says whether the behaviour is tested.
 | 4 Editor and gutter | Text | drag-select auto-scroll past the edge | none | `M1Dialogs: M1 drag: three ticks scroll three more lines and extend the selection` | none | none | VERIFY V 12d |
 | 4 Editor and gutter | Vertical scrollbar | thumb drag, track paging | none | `M2Mouse: M2 state: the drag moves the editor (thumb offset 16`; `M2Mouse: M2 state: a press below the thumb pages down` | n.a. (no scrollbars in the terminal, decision 5) | `targets_mouse` | VERIFY V 6c |
 | 4 Editor and gutter | Horizontal scroll | trackpad / horizontal wheel / Shift-wheel | none | `M1Dialogs: M1 hwheel: right scrolls 4 columns, left back`; `M1Dialogs: M1 hwheel: Shift-wheel over the text scrolls sideways` | `92_dialogs_mouse` | none | VERIFY V 6d |
+<!-- FE5 begin -->
+| 4 Editor and gutter | Wheel distance (every surface) | a notch 50 pt, a trackpad delta its points, Option × 5, the remainder carried; the view moves, the selection stays | none | `Wheel: wheel: five notches in one frame`; `Wheel: wheel: a hundred 0.1-step precise events`; `Wheel: classifier:`; `Wheel: decode: one event per OS scroll event`; `Wheel: wheel consumer` | `92_dialogs_mouse` | none | none |
+<!-- FE5 end -->
 | 4 Editor and gutter | Gutter line number | press places the cursor | none | `M2Mouse: M2 gutter: the marker cell is the gutter's last column; the hit table` | none | `targets_mouse` | none |
 | 4 Editor and gutter | Declaration marks | press → status / Problems | none | `M2Mouse: M2 gutter: the decl marks are hit on the leading cells`; `M2Mouse: M2 gutter: ✓✓ → the status in the message line`; `M2Mouse: M2 gutter: ✗ → the Problems tab on the declaration's row` | none | none | none |
 | 4 Editor and gutter | Diagnostic marker `E/W/I` | press → message / Quick Fix | none | `M2Mouse: M2 gutter: a press on the E mark puts the cursor on the diagnostic and shows its message`; `M2Mouse: M2 script: the E mark puts the cursor on the error` | none | `targets_mouse` | none |

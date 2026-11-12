@@ -247,6 +247,25 @@ To update: `python3 -I scripts/gen-theme-vscode.py --refresh` (writes `vscode-<v
 the slot changes against the product); moving the product to it is a decision (set `PRODUCT`,
 regenerate the Lean file and the goldens); update the version, commit and date here.
 
+<!-- FE5 begin -->
+## VS Code layout and scrolling logic (ported)
+
+- Modules: `Ideil/UI/Wheel.lean` (the wheel's distance and the notch / trackpad classifier).
+- Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
+  `src/vs/base/browser/ui/scrollbar/scrollableElement.ts` (`MouseWheelClassifier`,
+  `SCROLL_WHEEL_SENSITIVITY`, `_onMouseWheel`: 50 per wheel unit, `fastScrollSensitivity` 5,
+  `scrollPredominantAxis`, fractions rounded away from zero) and `src/vs/base/browser/mouseEvent.ts`
+  (`StandardWheelEvent`'s units); checked against the shipped VS Code 1.145.3 workbench (the scratch
+  copy of the parity harness).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; the classifier scored in integer quarters and hundredths of a
+  step; its "multiple of the previous delta" rule counts only between whole steps (the verdict picks
+  the distance here, not only the animation: `docs/decisions/WP7-FE5-wheel.md`); a remainder carried in
+  whole rows until the surfaces scroll by points.
+- Ships in: `ideil` / `ideil-gui` (compiled).
+<!-- FE5 end -->
+
 ## Codicons (VS Code icon font)
 
 - Files: `vendor/codicons/codicon.ttf` and `vendor/codicons/codicon.css` (unchanged copies), converted by
