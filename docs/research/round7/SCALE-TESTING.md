@@ -170,7 +170,7 @@ match). The scratch rule of 20 GB per agent would need raising for this package,
 at a time with cleanup.
 
 **Never on the hotspot**: `lake exe cache get` is the bulk of the cost. A plan that works on any
-connection: one project per day, at its own toolchain, deleted after its run (keep only the
+connection: one project at a time, at its own toolchain, deleted after its run (keep only the
 failure catalogue and the numbers).
 
 ## 4. Failure-catalogue method

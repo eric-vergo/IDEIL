@@ -3,7 +3,7 @@
 Research document of round 7, exploration agent C (robustness), 2026-11-12, main `fb090bb9`.
 What can be stated and proved in Lean about the code IDEiL runs, ranked by value and
 tractability; what blocks proofs today (with counts); the refactors that unblock them; where the
-proofs live; how they reach the manual; a first tranche for one round. Calibrated by a proof
+proofs live; how they reach the manual; a first tranche. Calibrated by a proof
 spike: [`c/proofs/IdeilProofs.lean`](c/proofs/IdeilProofs.lean), a separate Lake package that
 `require`s IDEiL by path and proves facts about the unchanged definitions the app runs.
 
@@ -11,7 +11,7 @@ spike: [`c/proofs/IdeilProofs.lean`](c/proofs/IdeilProofs.lean), a separate Lake
 
 - **The spike worked, and it was cheap.** Eight theorems about the definitions the app runs, no
   `sorry`, only the standard axioms (`propext`, `Classical.choice`, `Quot.sound`), 104 lines,
-  builds in under a second, about 25 minutes of agent time including the failed attempts:
+  builds in under a second, and was small work (size S) including the failed attempts:
   - undo right after `record` returns exactly the recorded buffer; redo right after undo returns
     the buffer that was current; the history never holds more than `max limit 1` snapshots;
   - a clamped cursor is on a line of the buffer; clamping is idempotent;
@@ -30,7 +30,7 @@ spike: [`c/proofs/IdeilProofs.lean`](c/proofs/IdeilProofs.lean), a separate Lake
   Lean's kernel, the compiler (the theorem is about the definition, the binary is what the
   compiler made of it), and `String` / `Array` primitives with `@[extern]` implementations in the
   runtime.
-- **A first tranche fits one round**: about 25–35 theorems (§4) — buffer invariants for every
+- **A first tranche of moderate size (M–L in all)**: about 25–35 theorems (§4) — buffer invariants for every
   edit, the full undo / redo laws, server containment over a file-system model, the two source-link
   guards, percent-encoding and the JS string escaper as round trips, `Rect` hit-testing — with
   three small refactors (loops to structural recursion in four functions).
@@ -54,27 +54,28 @@ spike: [`c/proofs/IdeilProofs.lean`](c/proofs/IdeilProofs.lean), a separate Lake
 ## 1. Candidates, ranked
 
 Value: what a failure would cost (security, data loss, visible wrongness) and how hard it is to
-test exhaustively. Tractability: from the spike and the code's shape today. Effort in agent-hours.
+test exhaustively. Tractability: from the spike and the code's shape today. Size: S (like the
+spike), M (several such pieces), L (a project of its own); relative, not a time estimate.
 
-| # | Property | Code | Value | Tractability today | Effort | Blocker |
+| # | Property | Code | Value | Tractability today | Size | Blocker |
 |---|---|---|---|---|---|---|
-| 1 | **Server never serves a path outside its root** | `Serve.resolvePath` (done: no `..`), `respond` | security | `resolvePath` part **proved**; containment needs a file-system model | 3–5 h | `respond` calls `stat` / `readBytes` directly; symlinks (SECURITY S-2) — the theorem is only true after the realpath fix |
-| 2 | **`lean:source` / `ideil:source` stay in the project / source tree** | `BlueprintAnchors.sourceRelOk`, `resolveSource`, `OwnSource.relOk`, `resolve`, `within` | security | pure guards easy; the realpath part over a model | 2–4 h | same model as 1 |
-| 3 | **Undo / redo laws**: undo∘record = recorded; redo∘undo = current; undo∘redo = undone; history bounds; grouping never loses the first snapshot | `Core/Undo.lean` | data loss | **3 of 5 proved** | 1–2 h | none (structural code) |
-| 4 | **Buffer invariant**: every edit keeps `lines.size ≥ 1`; `cur` always in range; `insertText t` then `deleteRange` over it restores the buffer | `Core/Buffer.lean` | data loss / crash | clamp part **proved**; edits need `Array.extract`/`set!` lemmas (core has them) and `String.splitOn` facts (weak in core) | 4–8 h | `splitOn` lemmas (Batteries) for `ofString`/`insertText` |
-| 5 | `Buffer.ofString ∘ toString = id` (on the invariant), `toString ∘ ofString = id` | `Core/Buffer.lean` | correctness of save / load | `intercalate` / `splitOn` round trip | 3–6 h | `String.splitOn` lemmas; likely Batteries |
-| 6 | **Percent-encoding round trip**: `percentDecode (encodeSegment s) = some s` (the fuzz oracle, which passed 20,000 cases) | `Core/Url.lean`, `Serve.encodeSegment` | correctness | UTF-8 encode / decode lemmas | 4–8 h | `String.fromUTF8?` / `toUTF8` lemmas in core are partial; `percentDecode` is one `while` loop (`Core/Url.lean:21`): rewrite as recursion on the character list first |
-| 7 | **The JS string escaper is safe**: `jsStr s` is a JS string literal whose value is `s` and contains no raw `"`, `\`, newline, `<` | `RunBlueprintFresh.jsStr` | security (script injection into the page) | a fold over `toList`: easy for the "no raw char" half; the "value is `s`" half needs a small JS-literal semantics | 2–3 h | none for the first half |
-| 8 | **Hit equals paint** for the cell views: the rectangle a press hits is the one the frame drew | `UI/VM/Hit.lean`, `CellHit` | visible wrongness (clicks one row off) | `Rect.contains` facts easy; the frame-wide statement needs the view-model build to be a function of one record | 6–12 h | the B5 view-model unification was stopped after its pilot; only the pilot surfaces (find bar, key reference) have one record |
-| 9 | **Layout rectangles tile the window without overlap** | `layout`, `UI/Layout/*`, `PxFrame` | visible wrongness | statement easy, proof long (many cases: sidebar, infoview, panel, two groups, chrome) | 8–16 h | `layout` is large and uses `min`/`-` on `Nat` everywhere; `omega` handles each case, the case split is the work |
-| 10 | **Display map round trip**: `toBuffer (toDisplay c) = c` on text segments; monotone | `UI/DisplayMap.lean` | caret placement with math concealment | `for` loops over arrays (provable with `Array.forIn` lemmas) | 4–6 h | `Id.run do` + `for` reasoning is verbose; rewrite as folds |
-| 11 | **Reducer never yields an out-of-range cursor or selection** | `UI/Reduce.lean` and the `Run*` modules | crash / wrong edit | follows from 4 if every reducer path goes through `Buffer` operations; but 77 loops in `Ideil/UI` and the size of the state make a whole-reducer theorem a project | 20+ h | size; partial helpers |
-| 12 | **Lexers total, spans in bounds, ordered, partitioning the line** (with the gaps typed as whitespace) | `Lang/Lex.lean` and the six other lexers | visible wrongness | statement clear (the fuzz oracle); 59 `while` loops in `Ideil/Lang` | 10–20 h after refactor | `while` → structural recursion on the remaining input |
-| 13 | **Regex VM agrees with a declarative semantics; steps ≤ k · |prog| · |input|** | `Core/Regex.lean` | correctness of find / replace; the linear bound is a DoS guarantee | the classic Pike VM proof is known but long; 7 `partial` parser functions and 6 VM loops | 30+ h | partial parser (refactor to fuel or well-founded recursion on the remaining input), VM loops |
-| 14 | parse ∘ print = id for session, UI config, theme files | `UI/SessionText`, `UI/Config`, `UI/ThemeSpec`, `Core/KeyValue` | data loss of settings | `splitOn "\n"` / `splitOn "="` round trips | 4–8 h each | `splitOn` lemmas |
-| 15 | LSP framing: `parse (frame m) = m`, any chunking gives the same messages | `Engine/Client.lean` | engine reliability | the decoder is interleaved with IO (`readLspBody`) | 6–10 h after refactor | split a pure `Framer` state machine out of the reader |
-| 16 | VT emulator: chunked feed = whole feed (the fuzz oracle), cursor always in the grid | `Term/Vt.lean` | terminal correctness | no `partial`, 2 loops; but a large state machine | 15–25 h | size |
-| 17 | `Ignore.globName` (after the linear rewrite) agrees with the old definition | `Project/Ignore.lean` | DoS fix correctness | both small; old one is `partial` | 3–5 h | old definition `partial`: state it on a fuel version |
+| 1 | **Server never serves a path outside its root** | `Serve.resolvePath` (done: no `..`), `respond` | security | `resolvePath` part **proved**; containment needs a file-system model | M | `respond` calls `stat` / `readBytes` directly; symlinks (SECURITY S-2) — the theorem is only true after the realpath fix |
+| 2 | **`lean:source` / `ideil:source` stay in the project / source tree** | `BlueprintAnchors.sourceRelOk`, `resolveSource`, `OwnSource.relOk`, `resolve`, `within` | security | pure guards easy; the realpath part over a model | S | same model as 1 |
+| 3 | **Undo / redo laws**: undo∘record = recorded; redo∘undo = current; undo∘redo = undone; history bounds; grouping never loses the first snapshot | `Core/Undo.lean` | data loss | **3 of 5 proved** | S | none (structural code) |
+| 4 | **Buffer invariant**: every edit keeps `lines.size ≥ 1`; `cur` always in range; `insertText t` then `deleteRange` over it restores the buffer | `Core/Buffer.lean` | data loss / crash | clamp part **proved**; edits need `Array.extract`/`set!` lemmas (core has them) and `String.splitOn` facts (weak in core) | M | `splitOn` lemmas (Batteries) for `ofString`/`insertText` |
+| 5 | `Buffer.ofString ∘ toString = id` (on the invariant), `toString ∘ ofString = id` | `Core/Buffer.lean` | correctness of save / load | `intercalate` / `splitOn` round trip | M | `String.splitOn` lemmas; likely Batteries |
+| 6 | **Percent-encoding round trip**: `percentDecode (encodeSegment s) = some s` (the fuzz oracle, which passed 20,000 cases) | `Core/Url.lean`, `Serve.encodeSegment` | correctness | UTF-8 encode / decode lemmas | M | `String.fromUTF8?` / `toUTF8` lemmas in core are partial; `percentDecode` is one `while` loop (`Core/Url.lean:21`): rewrite as recursion on the character list first |
+| 7 | **The JS string escaper is safe**: `jsStr s` is a JS string literal whose value is `s` and contains no raw `"`, `\`, newline, `<` | `RunBlueprintFresh.jsStr` | security (script injection into the page) | a fold over `toList`: easy for the "no raw char" half; the "value is `s`" half needs a small JS-literal semantics | S | none for the first half |
+| 8 | **Hit equals paint** for the cell views: the rectangle a press hits is the one the frame drew | `UI/VM/Hit.lean`, `CellHit` | visible wrongness (clicks one row off) | `Rect.contains` facts easy; the frame-wide statement needs the view-model build to be a function of one record | M | the B5 view-model unification was stopped after its pilot; only the pilot surfaces (find bar, key reference) have one record |
+| 9 | **Layout rectangles tile the window without overlap** | `layout`, `UI/Layout/*`, `PxFrame` | visible wrongness | statement easy, proof long (many cases: sidebar, infoview, panel, two groups, chrome) | L | `layout` is large and uses `min`/`-` on `Nat` everywhere; `omega` handles each case, the case split is the work |
+| 10 | **Display map round trip**: `toBuffer (toDisplay c) = c` on text segments; monotone | `UI/DisplayMap.lean` | caret placement with math concealment | `for` loops over arrays (provable with `Array.forIn` lemmas) | M | `Id.run do` + `for` reasoning is verbose; rewrite as folds |
+| 11 | **Reducer never yields an out-of-range cursor or selection** | `UI/Reduce.lean` and the `Run*` modules | crash / wrong edit | follows from 4 if every reducer path goes through `Buffer` operations; but 77 loops in `Ideil/UI` and the size of the state make a whole-reducer theorem a project | L | size; partial helpers |
+| 12 | **Lexers total, spans in bounds, ordered, partitioning the line** (with the gaps typed as whitespace) | `Lang/Lex.lean` and the six other lexers | visible wrongness | statement clear (the fuzz oracle); 59 `while` loops in `Ideil/Lang` | L after refactor | `while` → structural recursion on the remaining input |
+| 13 | **Regex VM agrees with a declarative semantics; steps ≤ k · |prog| · |input|** | `Core/Regex.lean` | correctness of find / replace; the linear bound is a DoS guarantee | the classic Pike VM proof is known but long; 7 `partial` parser functions and 6 VM loops | L | partial parser (refactor to fuel or well-founded recursion on the remaining input), VM loops |
+| 14 | parse ∘ print = id for session, UI config, theme files | `UI/SessionText`, `UI/Config`, `UI/ThemeSpec`, `Core/KeyValue` | data loss of settings | `splitOn "\n"` / `splitOn "="` round trips | M each | `splitOn` lemmas |
+| 15 | LSP framing: `parse (frame m) = m`, any chunking gives the same messages | `Engine/Client.lean` | engine reliability | the decoder is interleaved with IO (`readLspBody`) | M after refactor | split a pure `Framer` state machine out of the reader |
+| 16 | VT emulator: chunked feed = whole feed (the fuzz oracle), cursor always in the grid | `Term/Vt.lean` | terminal correctness | no `partial`, 2 loops; but a large state machine | L | size |
+| 17 | `Ignore.globName` (after the linear rewrite) agrees with the old definition | `Project/Ignore.lean` | DoS fix correctness | both small; old one is `partial` | M | old definition `partial`: state it on a fuel version |
 
 ## 2. What blocks proofs today, with numbers
 
@@ -110,27 +111,26 @@ test exhaustively. Tractability: from the spike and the code's shape today. Effo
   docs ↔ code tie (DOCS-CODE-PROVENANCE-BUILDS) then covers the proofs too: the build identity
   names the source hash the theorems were checked against.
 
-## 4. A first tranche for one round
+## 4. A first tranche
 
-| Group | Theorems | Refactor needed | Effort |
+| Group | Theorems | Refactor needed | Size |
 |---|---|---|---|
-| Undo | the 3 proved + undo∘redo, grouping keeps the group's first snapshot, `keepWithin` keeps a prefix | none | 2 h |
-| Buffer | invariant `lines.size ≥ 1` kept by `insertInline`, `insertNewline`, `insertText`, `backspace`, `delete`, `deleteRange`, `setCursor`, movement; `cur` in range; `deleteRange` after `insertText` restores the lines (single-line case first) | none for most; `splitOn` facts for `insertText` | 6–8 h |
-| Server | `resolvePath`: no `..` (done), no `.`, no empty, no `\`, no NUL segment; `parseRange` spans inside the file; containment over a file-system model after the realpath fix | `respond` takes `FS` | 4–6 h |
-| Source links | `sourceRelOk` / `relOk` imply no `..`, relative, `.lean`; `resolveSource` result `within` the root in the model | the same `FS` record | 2–3 h |
-| Escaping | `jsStr` output has no raw `"`, `\`, CR, LF, `<`; `Serve.encodeSegment` output is in the unreserved set plus `%XX` | none | 2 h |
-| Rect | `contains` ↔ coordinates inside; `isEmpty` → contains nothing; a split's two halves are disjoint and cover the parent (for the split helpers that layout uses) | none | 2–3 h |
-| Mouse / key packing | `decode ∘ encode = id` for the GUI's packed event words (`bv_decide`) | the packing is done in C (`c/ideil_gui_input.c`); a Lean model of the packer is needed to state the round trip | 2–3 h |
+| Undo | the 3 proved + undo∘redo, grouping keeps the group's first snapshot, `keepWithin` keeps a prefix | none | S |
+| Buffer | invariant `lines.size ≥ 1` kept by `insertInline`, `insertNewline`, `insertText`, `backspace`, `delete`, `deleteRange`, `setCursor`, movement; `cur` in range; `deleteRange` after `insertText` restores the lines (single-line case first) | none for most; `splitOn` facts for `insertText` | M |
+| Server | `resolvePath`: no `..` (done), no `.`, no empty, no `\`, no NUL segment; `parseRange` spans inside the file; containment over a file-system model after the realpath fix | `respond` takes `FS` | M |
+| Source links | `sourceRelOk` / `relOk` imply no `..`, relative, `.lean`; `resolveSource` result `within` the root in the model | the same `FS` record | S |
+| Escaping | `jsStr` output has no raw `"`, `\`, CR, LF, `<`; `Serve.encodeSegment` output is in the unreserved set plus `%XX` | none | S |
+| Rect | `contains` ↔ coordinates inside; `isEmpty` → contains nothing; a split's two halves are disjoint and cover the parent (for the split helpers that layout uses) | none | S |
+| Mouse / key packing | `decode ∘ encode = id` for the GUI's packed event words (`bv_decide`) | the packing is done in C (`c/ideil_gui_input.c`); a Lean model of the packer is needed to state the round trip | S |
 
-About 25–35 theorems, 20–30 agent-hours, one package. Calibration from the spike: the
+About 25–35 theorems in one package, size M–L in all. Calibration from the spike: the
 structural facts (undo, clamp) were one-liners after `simp`/`omega`; the server theorem needed
-one round of adjusting `split`/`simp` to the shape of the compiled `if`/`match` (about 15
-minutes). The risk is the `String.splitOn` facts: if core lacks them, use Batteries in the proofs
+one round of adjusting `split`/`simp` to the shape of the compiled `if`/`match`. The risk is the `String.splitOn` facts: if core lacks them, use Batteries in the proofs
 package.
 
 ## Not verified
 
-- Effort figures beyond the spike's eight theorems are estimates.
+- Sizes beyond the spike's eight theorems are judgements, not measurements.
 - Whether core Lean 4.35.0 has enough `String.splitOn` / UTF-8 lemmas for items 4–6 and 14 was not
   checked lemma by lemma; Batteries may be needed.
 - Whether the manual (Verso) can import the proofs package cleanly next to the app's library was
