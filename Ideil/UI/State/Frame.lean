@@ -1,0 +1,143 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.State.Layout
+
+/-!
+# Frame preparation
+
+The step before each frame and the decoration hooks it serves: the find matches and the current
+match, the pending unicode abbreviation, the symbols enclosing the cursor (`enclosingScan`,
+`EditorDoc.enclosingSyms`, `EditorDoc.refreshEnc`), and `prepareFrame`, which brings the
+highlight data of both editor groups up to date for the next `render`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+namespace State
+
+-- P3 begin: decorations hooks and the per-frame highlight step
+
+/-- Find matches to highlight (layer 7): those on the visible rows, while the bar is open and
+its matches are for the active document (P4). -/
+def findMatches? (s : State) : Option (Array (Pos × Pos)) :=
+  s.find?.bind fun f =>
+    if f.query.isEmpty || f.forPath != s.doc.path then none
+    else some (Find.visible f.hits s.scrollLine (layout s).text.h)
+
+/-- The current find match (layer 7, `findCurrentBg`; P4). -/
+def findCurrent? (s : State) : Option (Pos × Pos) :=
+  s.find?.bind fun f => if f.forPath != s.doc.path then none else f.currentMatch?
+
+/-- Round 4 C1: unicode abbreviations apply in the active tab (enabled, and its language keeps
+them: Lean, Markdown). The quick pick's abbreviations stay global. -/
+def abbrevOn (s : State) : Bool := s.abbrevEnabled && s.cur.lang.abbrevs
+
+/-- A pending unicode abbreviation: start of the `\` and its length in codepoints (layer 9).
+P2b fills this from `EditorDoc.abbrev?`. -/
+def pendingAbbrev? (s : State) : Option (Pos × Nat) :=
+  match s.cur.abbrev? with
+  | some p => if s.abbrevOn && p.valid s.buf then some (p.start, p.len) else none
+  | none => none
+
+/-- Round 5 F-3 (QA8-318): a cheap fingerprint of a symbol array (its size and five spread rows). -/
+def symbolsFp (ss : Array UISymbol) : UInt64 := Id.run do
+  let n := ss.size
+  let mut h : UInt64 := hash n
+  for i in [0, n / 4, n / 2, 3 * n / 4, n - min n 1] do
+    if let some x := ss[i]? then
+      h := mixHash h (mixHash (hash x.name) (mixHash (hash x.range.1.line) (mixHash (hash x.range.2.line) (hash x.depth))))
+  return h
+
+/-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
+whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it).
+A3 (QA8-318): the symbols are in preorder, so sorted by their start: a binary search finds the
+last one starting at or before `p`, the walk goes back from there and stops at a top-level
+symbol that ends before `p` (no earlier symbol can contain it then). -/
+def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol := Id.run do
+  let mut out : Array UISymbol := #[]
+  let mut depth : Option Nat := none
+  let mut lo := 0
+  let mut hi := ss.size
+  while lo < hi do
+    let mid := (lo + hi) / 2
+    if decide (ss[mid]!.range.1 ≤ p) then lo := mid + 1 else hi := mid
+  let mut i := lo
+  while i > 0 do
+    i := i - 1
+    let x := ss[i]!
+    if !(decide (x.range.1 ≤ p) && decide (p < x.range.2)) then
+      if x.depth == 0 && decide (x.range.2 ≤ p) then break
+      continue
+    match depth with
+    | none => out := out.push x; depth := some x.depth
+    | some d => if x.depth < d then out := out.push x; depth := some x.depth
+    if depth == some 0 then break
+  return out.reverse
+
+/-- `enclosingScan` of the cursor, from the frame's cache when it is current. -/
+def _root_.Ideil.UI.EditorDoc.enclosingSyms (d : EditorDoc) : Array UISymbol :=
+  match d.encCache with
+  | some (p, fp, xs) => if p == d.buf.cur && fp == symbolsFp d.symbols then xs else enclosingScan d.symbols d.buf.cur
+  | none => enclosingScan d.symbols d.buf.cur
+
+/-- Recompute the cache when the cursor or the symbols changed. -/
+def _root_.Ideil.UI.EditorDoc.refreshEnc (d : EditorDoc) : EditorDoc :=
+  let fp := symbolsFp d.symbols
+  match d.encCache with
+  | some (p, f, _) => if p == d.buf.cur && f == fp then d else { d with encCache := some (d.buf.cur, fp, enclosingScan d.symbols d.buf.cur) }
+  | none => { d with encCache := some (d.buf.cur, fp, enclosingScan d.symbols d.buf.cur) }
+
+/-- Bring the active document's highlight data up to date for the next `render`: lex the
+lines up to the last visible row (and the cursor line), compute the visible rows' spans with
+the semantic overlay, and the matching bracket pair at the cursor. The only place that lexes;
+both shells call it right before `render` (`App.tickOnce`). -/
+def prepareFrameGroup (s : State) : State :=
+  (s.modifyDoc fun d =>
+    let d := d.refreshEnc  -- F-3 (QA8-318)
+    -- Round 4 C1: a language change starts the cache over
+    let d := if d.hl.lang != d.lang then { d with hl := HighlightCache.forLang d.lang } else d
+    let lines := d.buf.lines
+    let n := lines.size
+    let h := (layout s).text.h
+    let first := min d.scrollLine n
+    let stop := min (d.scrollLine + h) n
+    let cur := d.buf.cur
+    let hl := d.hl.ensure lines (max (stop - 1) cur.line)
+    let vis := (Array.range (stop - first)).map fun r =>
+      let l := first + r
+      let text := lines[l]!
+      let sp := (Ideil.Lang.Scan.scanLine d.lang (hl.startState l) text).1
+      match d.semTokens with
+      | some t => if d.lang.hasEngine then Ideil.Lang.Lex.overlay sp (t.forLine n l text) else sp
+      | none => sp
+    let key := some (hl.gen, cur)
+    let (bracket?, bracketKey) := if hl.bracketKey == key then (hl.bracket?, key)
+      else (Ideil.Edit.Brackets.matchAt lines hl.startOfLean cur, key)
+    -- math preview: the spans of the lines lexed above
+    let kind := if s.mathPreview && d.kind == .text then Ideil.Lang.MathScan.DocLang.ofLang d.lang
+      else .none
+    let math := if kind == .none && d.math.kind == .none then d.math
+      else d.math.ensure kind hl.gen lines hl.startState (max (stop - 1) cur.line)
+    { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey }, math })
+  |> fun s' =>
+    -- math preview: an edit can change the block rows above the caret; keep the caret on screen
+    if !s'.mathActive || s'.cur.math.gen == s.cur.math.gen then s' else
+    let p := s'.buf.cur
+    let h := (layout s').text.h
+    if p.line < s'.scrollLine || p.line ≥ s'.scrollLine + h || ((s'.viewRows h).rowOf? p.line).isSome then s'
+    else s'.ensureVisible
+
+/-- `prepareFrameGroup` for the focused group and (round 4 C4) the other group's visible tab. -/
+def prepareFrame (s : State) : State :=
+  let s := s.prepareFrameGroup
+  if s.isSplit then s.swapped.prepareFrameGroup.swapped else s
+
+-- P3 end
+
+end State
+
+end Ideil.UI
