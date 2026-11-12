@@ -259,6 +259,15 @@ root, a package beside it, or `.lake/packages`
 ({name}`Ideil.Project.BlueprintAnchors.resolveSource`). The fork's "Ready to Prove" page is found
 for the editor's shortcut to it ({name}`Ideil.Project.BlueprintAnchors.readyPage`).
 
+The fork's dependency graph opens a node's *view* when the node is clicked: its informal
+statement beside its Lean declarations, or the Lean side alone when the node has no prose. The
+page names the open view in its URL fragment, `#node=<label>`, through a same-document navigation
+the web tab follows, so the toolbar's *Lean* can target it: on a graph page
+{name}`Ideil.Project.BlueprintAnchors.pageDecls` adds every graph node from the site's manifest
+under the id `node=<label>` ({name}`Ideil.Project.BlueprintManifest.graphNodeDecls`), and those
+count only while the fragment names one, so the graph page without an open view still documents
+none.
+
 The manual has links of the same kind into IDEiL's own code: every module and declaration of its
 API reference carries `ideil:source/<path>:<line>:<col>`, which the editor opens read-only from
 the source the app ships (`Contents/Resources/src`) or the checkout a binary was built in

@@ -1,0 +1,61 @@
+# The dependency graph's node view on a real blueprint site, in IDEiL's web view (WebKit) (tests/gui/t1b.sh flow
+# `nodeview`; a template: the runner fills in @BOTH@ — a node with an informal statement and Lean —, @BOTHFRAG@ —
+# its `#node=` fragment, percent-encoded — and @BOTHFILE@ / @BOTHNAME@ — its first declaration's file and the last
+# part of its name — from the site's -verso-data/blueprint-node-views.json; @LEAN@ / @LEANFILE@ / @LEANNAME@ for a
+# node without prose,
+# whose steps it drops when the site has none). A copy of the project without .lake, a fake toolchain, engine off,
+# as t1b_web_noper. A click on a node opens its view: the statement beside the Lean source (light, then dark through
+# Verso's own control); the view's `lean:` link opens the declaration in the editor; the URL names the node and the
+# toolbar's Lean follows it; a node without prose shows Lean alone at full width, its `lean:` link works too. The
+# blueprint is the first tab (the project is opened as a folder, no file), so C-1 goes back to it. `#PICK` lines
+# stay when the node has several declarations (Lean then offers a pick; its first row is the first declaration).
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 60000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
+web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')
+web 1 clicktext Dependency Graph
+expect 20000 page 1 url ~ Dependency-Graph
+expect 30000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+# a click on a node with prose: its view, both columns side by side, in the light theme
+web 1 eval (()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@BOTH@');const p=d.variants[0].previewKeyByNodeId.find(p=>p[1]===n.previewKey);document.getElementById(p[0]).dispatchEvent(new MouseEvent('click',{bubbles:true}));return p[0]})()
+expect 20000 page 1 attr data-bp-node-view-layout .bp_graph_preview .bp_node_view = both
+expect page 1 js (()=>{const v=document.querySelector('.bp_graph_preview .bp_node_view');const a=v.querySelector('.bp_sbs_informal').getBoundingClientRect(),b=v.querySelector('.bp_sbs_formal').getBoundingClientRect();return b.left>=a.right-1&&a.width>100&&b.width>100})() = true
+expect page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_formal .hl.lean [data-verso-hover]').length>0 = true
+expect page 1 attr data-theme html = light
+expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_graph_preview .bp_sbs_grid')).backgroundColor.match(/\d+/g).slice(0,3).map(Number);return c[0]+c[1]+c[2]>600?'light':'dark'})() = light
+# the URL names the node (a same-document navigation IDEiL follows)
+expect 10000 webtabs ~ #@BOTHFRAG@
+shot nodeview_both_light.png
+# Verso's own light / dark control turns the view dark
+web 1 click [data-verso-theme-toggle] [data-theme-choice="dark"]
+expect page 1 attr data-theme html = dark
+expect 5000 page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_graph_preview .bp_sbs_grid')).backgroundColor.match(/\d+/g).slice(0,3).map(Number);return c[0]+c[1]+c[2]>600?'light':'dark'})() = dark
+shot nodeview_both_dark.png
+# the view's lean: link (open in editor) jumps to the declaration's source
+web 1 click .bp_graph_preview .bp_node_view a.bp_lean_jump
+expect 30000 file ~ @BOTHFILE@
+expect line ~ @BOTHNAME@
+# the cursor moved away, back to the page: the toolbar's Lean follows the node the URL names
+key C-End
+key C-1
+expect 10000 kind = web 1
+expect 10000 page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @BOTH@
+mouse click @web:lean
+#PICK expect 10000 overlay ~ Lean declarations on this page
+#PICK mouse click @pick.row:0
+expect 30000 file ~ @BOTHFILE@
+expect line ~ @BOTHNAME@
+key C-1
+expect 10000 kind = web 1
+#LEAN # a node without prose: Lean alone, full width, no informal column
+#LEAN web 1 eval (()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@LEAN@');const p=d.variants[0].previewKeyByNodeId.find(p=>p[1]===n.previewKey);document.getElementById(p[0]).dispatchEvent(new MouseEvent('click',{bubbles:true}));return p[0]})()
+#LEAN expect 20000 page 1 attr data-bp-node-view-layout .bp_graph_preview .bp_node_view = lean
+#LEAN expect page 1 count .bp_graph_preview .bp_sbs_informal = 0
+#LEAN expect page 1 js (()=>{const v=document.querySelector('.bp_graph_preview .bp_node_view');return v.querySelector('.bp_sbs_formal').getBoundingClientRect().width>v.querySelector('.bp_sbs_grid').getBoundingClientRect().width*0.9})() = true
+#LEAN shot nodeview_lean_dark.png
+#LEAN web 1 click .bp_graph_preview .bp_node_view a.bp_lean_jump
+#LEAN expect 30000 file ~ @LEANFILE@
+#LEAN expect line ~ @LEANNAME@
+quit

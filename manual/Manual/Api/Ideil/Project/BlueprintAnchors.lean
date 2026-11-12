@@ -37,6 +37,10 @@ tag := "api-Ideil.Project.BlueprintAnchors-defs"
 
 {apiDecl Ideil.Project.BlueprintAnchors.declsInPage}
 
+{apiDecl Ideil.Project.BlueprintAnchors.isGraphPage}
+
+{apiDecl Ideil.Project.BlueprintAnchors.siteOfPage}
+
 {apiDecl Ideil.Project.BlueprintAnchors.pageDecls}
 
 {apiDecl Ideil.Project.BlueprintAnchors.pages}

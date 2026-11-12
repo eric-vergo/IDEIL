@@ -4,8 +4,8 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper fresh infoview chrome
-#        search outline v5 interrupt badtc guard termkeys tmpfiles holes (default: all)
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
+#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -16,13 +16,14 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
   local name="$1" work="$2" env="$3"; shift 3
-  local t0 r code n; t0=$(date +%s)
-  r="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-150}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 $env" bash scripts/gui-drive.sh "tests/gui/$name.txt" "$@")"; code=$?
+  local t0 r code n script="tests/gui/$name.txt"; t0=$(date +%s)
+  [ -f "$work/$name.txt" ] && script="$work/$name.txt"  # a script the flow generated (nodeview)
+  r="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-150}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 $env" bash scripts/gui-drive.sh "$script" "$@")"; code=$?
   n="$(grep -c '^expect ok' "$work/gui.log" 2>/dev/null)"
   if [ "$code" -ne 0 ]; then
     echo "$r" | grep -v evalr | tail -12; grep -E 'expect failed|^uncaught' "$work/gui.log" | tail -3
@@ -78,6 +79,20 @@ for f in $flows; do
         bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain: a stale check rebuilds with the fake lake
         run t1b_web_noper "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan" "$w/noper" && rm -rf "$w"
       else echo "t1b: noper SKIP (no built site at /tmp/noper5/_out/site)"; fi ;;
+    nodeview)  # the dependency graph's node view on the real sites (WebKit): statement beside Lean, Lean alone,
+      # lean: links, the toolbar's Lean on #node=, light and dark; T1B_NODEVIEW_PROJECTS (default /tmp/rok5 /tmp/noper5)
+      for pj in ${T1B_NODEVIEW_PROJECTS:-/tmp/rok5 /tmp/noper5}; do
+        nm="$(basename "$pj")"
+        if [ ! -f "$pj/_out/site/html-multi/-verso-data/blueprint-node-views.json" ]; then
+          echo "t1b: nodeview $nm SKIP (no node views in $pj/_out/site)"; continue; fi
+        w="$(mktemp -d /tmp/ideil-t1b-nodeview.XXXXXX)"; rsync -a --exclude .lake --exclude .git "$pj/" "$w/proj/"
+        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+        mkdir -p "$w/work"
+        if picked="$(python3 -I tests/gui/nodeview_flow.py "$w/proj/_out/site/html-multi" tests/gui/t1b_web_nodeview.txt "$w/work/t1b_web_nodeview.txt" "$nm")"; then
+          echo "t1b: nodeview $nm: $(echo $picked)"
+          run t1b_web_nodeview "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan" "$w/proj" && rm -rf "$w"
+        else echo "t1b: FAIL (nodeview $nm: $picked)"; fail=1; fi
+      done ;;
     fresh)  # stale → banner → rebuild → reload of the changed page only, fresh → no build, force, rebuild on save, failure
       w="$(bpproj)"; sleep 1
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"

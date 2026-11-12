@@ -119,6 +119,14 @@ tag := "blueprint-navigation"
   A `lean:` link acts only when you click it (a page cannot follow one by itself), and only on
   files inside the project and its packages: a link to a path outside them does nothing.
 
+: From the dependency graph
+
+  A click on a node of the *Dependency Graph* page opens the node's view over the graph: its
+  informal statement on the left and its Lean declarations on the right, with their source,
+  hovers and status; a node without a statement shows its Lean side alone, at full width. Its
+  links go to the nodes it uses and that use it. The page's address names the open node, so the
+  web tab's *Lean* button opens that node's declaration, and its *open in editor* link does too.
+
 These links need the project's VersoBlueprint to write them into its pages; with a site from a
 VersoBlueprint that does not, Reveal still finds nodes through the site's manifest.
 
