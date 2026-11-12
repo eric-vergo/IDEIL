@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Lean4Lean.Replay
 import Ideil.Kernel.Types
 
 /-!
-# Kernel route (WP-07 B)
+# Kernel route
 
 `--kernel cpp|lean4lean|skip` (env `IDEIL_KERNEL`) chooses who type-checks the
 declarations of the open file in the embedded engine:
@@ -29,11 +33,13 @@ open Lean
 
 namespace Mode
 
+/-- The name used on the command line and in `IDEIL_KERNEL`. -/
 def name : Mode → String
   | .cpp => "cpp"
   | .lean4lean => "lean4lean"
   | .skip => "skip"
 
+/-- The mode named `s`, `none` for an unknown name. -/
 def parse? : String → Option Mode
   | "cpp" => some .cpp
   | "lean4lean" => some .lean4lean
@@ -84,6 +90,7 @@ def checkKernelEnvs (header : Kernel.Environment) (cmds : Array (Nat × Kernel.E
       mirror := env
   return { out with ms := (← IO.monoMsNow) - t0 }
 
+/-- Replays the new constants of every command of `r` through lean4lean, in order. -/
 def check (r : ElabResult) : IO Outcome :=
   checkKernelEnvs r.headerEnv.toKernelEnv (r.commands.map fun c => (c.line, c.env.toKernelEnv))
 

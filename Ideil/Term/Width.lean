@@ -1,3 +1,8 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
 # Display width of characters
 
@@ -53,9 +58,9 @@ def listColAtWidth (cs : List Char) (x : Nat) : Nat := Id.run do
     i := i + 1
   return i + (x - acc)
 
-/-- Round 5 F-3 (QA8-305): the caret index nearest to cell position `x100` (hundredths of a cell):
-the glyph under it (wide glyphs: both cells), or the one after it when the position is on the
-glyph's right half, past its zero-width marks (combining marks stay with their base). -/
+/-- The caret index nearest to cell position `x100` (hundredths of a cell): the glyph under it
+(wide glyphs: both cells), or the one after it when the position is on the glyph's right half,
+past its zero-width marks (combining marks stay with their base). -/
 def listColNearest (cs : List Char) (x100 : Nat) : Nat := Id.run do
   let mut acc := 0
   let mut i := 0

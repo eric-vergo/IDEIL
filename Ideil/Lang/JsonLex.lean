@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Lang.ScanUtil
 
 /-!
-# JSON line scanner (round 4 C1)
+# JSON line scanner
 
 Object keys → `property`; other strings → `string`; numbers → `number`; `true false null` →
 `keyword`; `{ } [ ]` → `symbol`. Stateless (JSON strings cannot span lines).
@@ -12,10 +16,14 @@ namespace Ideil.Lang.JsonLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- JSON has no multi-line tokens, so the state never changes. -/
 inductive State where
+  /-- The only state. -/
   | normal
 deriving BEq, DecidableEq, Repr, Inhabited
 
+/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
+sorted, non-overlapping) and the state the next line starts in. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   let cs := chars line
   let n := cs.size

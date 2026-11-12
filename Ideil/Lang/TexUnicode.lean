@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Lang.AbbrevTable
 
 /-!
@@ -14,10 +18,12 @@ math, and the GUI's placeholder until the KaTeX bitmap is ready
 * `^x` / `^{…}` and `_x` / `_{…}` become super- / subscript characters when every character has
   one, else `^(…)` / `_(…)`.
 * `\frac{a}{b}` → `a⁄b` (parenthesised parts when longer than one symbol), `\sqrt{x}` → `√x`
-  (`\sqrt[3]{x}` → `∛x`, `\sqrt[n]{x}` → `ⁿ√x`), `\binom{n}{k}` → `C(n,k)`, `\pmod{n}` → ` (mod n)`,
-  accents precomposed where Unicode has the letter (`\hat{a}` → `â`, `\bar{x}` → `x‾`, `\vec{v}` → `→v`),
-  `\mathbb{R}` → `ℝ`, `\mathcal{C}` → `𝒞`; `\text`, `\mathrm`, `\operatorname`, `\mathbf`, … keep
-  their argument; `\left` / `\right` vanish; braces group; runs of blanks become one space.
+  (`\sqrt[3]{x}` → `∛x`, `\sqrt[n]{x}` → `ⁿ√x`), `\binom{n}{k}` → `C(n,k)`,
+  `\pmod{n}` → ` (mod n)`,
+  accents precomposed where Unicode has the letter (`\hat{a}` → `â`, `\bar{x}` → `x‾`,
+  `\vec{v}` → `→v`), `\mathbb{R}` → `ℝ`, `\mathcal{C}` → `𝒞`; `\text`, `\mathrm`, `\operatorname`,
+  `\mathbf`, … keep their argument; `\left` / `\right` vanish; braces group; runs of blanks
+  become one space.
 -/
 
 namespace Ideil.Lang.TexUnicode
@@ -60,8 +66,9 @@ def textCmds : Array String :=
 private def lookupTex (k : String) : Option String :=
   (texTable.find? (·.1 == k)).map (·.2)
 
-/-- The Lean input abbreviation for key `k` (binary search in the sorted table). The same search as
-`Ideil.Edit.Abbrev.lowerBound`, kept here because `Lang` sits below `Edit` (`scripts/layers.txt`). -/
+/-- The Lean input abbreviation for key `k` (binary search in the sorted table). The same search
+as `Ideil.Edit.Abbrev.lowerBound`, kept here because `Lang` sits below `Edit`
+(`scripts/layers.txt`). -/
 private def lookupAbbrev (k : String) : Option String := Id.run do
   let t := Ideil.Lang.Abbrev.table
   let mut lo := 0
@@ -111,7 +118,8 @@ def letterFont (bb : Bool) (c : Char) : Char :=
   if !(c.isUpper) then c else
   let specials : List (Char × Char) := if bb then
       [('C', 'ℂ'), ('H', 'ℍ'), ('N', 'ℕ'), ('P', 'ℙ'), ('Q', 'ℚ'), ('R', 'ℝ'), ('Z', 'ℤ')]
-    else [('B', 'ℬ'), ('E', 'ℰ'), ('F', 'ℱ'), ('H', 'ℋ'), ('I', 'ℐ'), ('L', 'ℒ'), ('M', 'ℳ'), ('R', 'ℛ')]
+    else [('B', 'ℬ'), ('E', 'ℰ'), ('F', 'ℱ'), ('H', 'ℋ'), ('I', 'ℐ'), ('L', 'ℒ'), ('M', 'ℳ'),
+      ('R', 'ℛ')]
   match specials.lookup c with
   | some d => d
   | none => Char.ofNat ((if bb then 0x1D538 else 0x1D49C) + (c.toNat - 'A'.toNat))
@@ -136,9 +144,9 @@ private def squash (s : String) : String := Id.run do
 /-- The accent commands and their precomposed letters (`\hat{a}` → `â`); a letter with none
 takes the fallback mark after it (`\hat{x}` → `x^`: the terminal draws no combining marks). -/
 private def accents : List (String × List (Char × Char) × String) :=
-  [("hat", [('a', 'â'), ('e', 'ê'), ('i', 'î'), ('o', 'ô'), ('u', 'û'), ('c', 'ĉ'), ('g', 'ĝ'), ('h', 'ĥ'),
-     ('j', 'ĵ'), ('s', 'ŝ'), ('w', 'ŵ'), ('y', 'ŷ'), ('z', 'ẑ'), ('A', 'Â'), ('E', 'Ê'), ('I', 'Î'),
-     ('O', 'Ô'), ('U', 'Û')], "^"),
+  [("hat", [('a', 'â'), ('e', 'ê'), ('i', 'î'), ('o', 'ô'), ('u', 'û'), ('c', 'ĉ'), ('g', 'ĝ'),
+     ('h', 'ĥ'), ('j', 'ĵ'), ('s', 'ŝ'), ('w', 'ŵ'), ('y', 'ŷ'), ('z', 'ẑ'), ('A', 'Â'), ('E', 'Ê'),
+     ('I', 'Î'), ('O', 'Ô'), ('U', 'Û')], "^"),
    ("widehat", [], "^"),
    ("bar", [('a', 'ā'), ('e', 'ē'), ('i', 'ī'), ('o', 'ō'), ('u', 'ū'), ('y', 'ȳ'), ('g', 'ḡ'),
      ('A', 'Ā'), ('E', 'Ē'), ('I', 'Ī'), ('O', 'Ō'), ('U', 'Ū'), ('Y', 'Ȳ')], "‾"),

@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
 # Hexadecimal digits
 
-One home (round 6 B2) for the hex-digit parsers and formatters that theme files, the colour
-picker, Markdown entities, regex escapes, percent-decoding, cache keys and stub logs each used
-to carry.
+The hex-digit parsers and formatters shared by theme files, the colour picker, Markdown
+entities, regex escapes, percent-decoding, cache keys and stub logs.
 
 Output **case is per caller and must not change**: theme files, the colour picker, GUI palette
 logs and percent-encoding print upper case (`hexByteUpper`, `rgbHexUpper`); cache keys
