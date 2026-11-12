@@ -1,11 +1,15 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.Buffer
 import Ideil.Core.Text
 
 /-!
-# Line comments (WP2-P2b)
+# Line comments
 
 `toggleComment`: over lines `lo..hi`, if every non-blank line starts with the comment prefix
-(`--` in Lean, `#` in TOML, YAML, shell and Python: `Lang.commentPrefix`, round 6 B2) after its
+(`--` in Lean, `#` in TOML, YAML, shell and Python: `Lang.commentPrefix`) after its
 indent, strip `-- ` (or `--`); otherwise insert `-- ` at the minimum indent of the non-blank
 lines (blank lines are left alone, unless every line is blank). Files without line comments
 (JSON, Markdown, plain text) are left alone (`Ideil.UI.RunEdit.handle` says so).
@@ -23,9 +27,9 @@ indent. -/
 def isCommented (l : String) (pfx : String := "--") : Bool :=
   (l.toList.drop (leadingSpaces l)).take pfx.length == pfx.toList
 
-/-- Toggle `pfx ` (the file's line comment, `--` for Lean; round 6 B2, owner decision Q8) on lines
-`lo..hi` (clamped). Returns the buffer (cursor mapped) and the map that moves any other position
-(the selection anchor) along with the text. -/
+/-- Toggle `pfx ` (the file's line comment, `--` for Lean) on lines `lo..hi` (clamped). Returns
+the buffer (cursor mapped) and the map that moves any other position (the selection anchor) along
+with the text. -/
 def toggleComment (b : Buffer) (lo hi : Nat) (pfx : String := "--") : Buffer × (Pos → Pos) :=
   let hi := min hi (b.lineCount - 1)
   let lo := min lo hi
@@ -41,7 +45,9 @@ def toggleComment (b : Buffer) (lo hi : Nat) (pfx : String := "--") : Buffer × 
     let l := b.getLine i
     if strip then
       let c := leadingSpaces l
-      let n := if (l.toList.drop c).take (pfx.length + 1) == pfx.toList ++ [' '] then pfx.length + 1 else pfx.length
+      let n :=
+        if (l.toList.drop c).take (pfx.length + 1) == pfx.toList ++ [' '] then pfx.length + 1
+        else pfx.length
       some (c, true, n)
     else some (minInd, false, pfx.length + 1)
   let lines := idx.foldl (fun (ls : Array String) i =>

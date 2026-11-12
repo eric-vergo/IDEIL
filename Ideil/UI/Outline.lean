@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.Nav
 import Ideil.Lang.Scan
 import Ideil.UI.OutlineLean
 
 /-!
-# Outline of a file without an engine (round 4 C1)
+# Outline of a file without an engine
 
 `Outline.symbols lang lines` computes the OUTLINE / breadcrumbs symbols purely for languages
 that have no engine (`RunChrome.kick` fills `EditorDoc.symbols` with them):
@@ -13,9 +17,8 @@ that have no engine (`RunChrome.kick` fills `EditorDoc.symbols` with them):
 * TOML: `[a.b]` / `[[require]]` tables (`kind := "table"`, depth = number of dots);
 * Python: `def` / `class` (depth by indentation);
 * Shell: `name()` and `function name` (`kind := "function"`);
-* YAML: top-level keys (`kind := "key"`).
-
-* Lean (WP5-O1, `Ideil/UI/OutlineLean.lean`): namespaces, sections and declarations, shown until
+* YAML: top-level keys (`kind := "key"`);
+* Lean (`Ideil/UI/OutlineLean.lean`): namespaces, sections and declarations, shown until
   the engine's answer replaces them.
 
 JSON and plain text give `#[]`.
@@ -180,7 +183,7 @@ def symbols (lang : Lang) (lines : Array String) : Array UISymbol :=
   | .python => python lines
   | .shell => shell lines
   | .yaml => yaml lines
-  | .lean => leanSymbols lines  -- WP5-O1
+  | .lean => leanSymbols lines
   | _ => #[]
 
 end Outline

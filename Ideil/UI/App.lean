@@ -56,26 +56,26 @@ def tuiPlatform (out : IO.FS.Stream) : Platform where
   setRecovery p t := Raw.setRecovery p t
 
 /-- Load `paths` into tabs (the first one active), with the open message of the first.
-WP4-W1: `root?` is a folder argument (`Launch.splitArgs`): the workspace root is its Lake
+`root?` is a folder argument (`Launch.splitArgs`): the workspace root is its Lake
 workspace (`Tree.rootOfDir`); with no paths the tab is the Welcome page and the root the working
 directory, except `/` (a Finder launch: no folder until one is opened). -/
 def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows : Nat)
     (root? : Option System.FilePath := none) : IO State := do
-  -- P6: the file tree's root (Lake workspace, else the first file's directory), recent files
+  -- the file tree's root (Lake workspace, else the first file's directory), recent files
   let cwd ← IO.currentDir
-  let root : System.FilePath ← match root? with  -- WP4-W1
+  let root : System.FilePath ← match root? with
     | some d => Ideil.Project.Tree.rootOfDir d
     | none =>
       if !paths.isEmpty then Ideil.Project.Tree.rootFor paths[0]?
       else pure (if cwd.toString == "/" then "" else cwd)
-  -- round 4 W2: the root's session (missing files dropped)
+  -- the root's session (missing files dropped)
   let sessionOn := (← Ideil.Project.Session.dir).isSome
   let (sess?, missing) ← if sessionOn && !root.toString.isEmpty then
       (try Ideil.Project.Session.loadPruned root catch _ => pure (none, 0)) else pure (none, 0)
   let mut docs : Array EditorDoc := #[]
   let mut message := ""
   for p in paths do
-    if Image.isImagePath p then  -- round 4 C3: an image tab (an unreadable header: no tab)
+    if Image.isImagePath p then  -- an image tab (an unreadable header: no tab)
       let (info?, bytes) ← probeImage p
       let name := p.fileName.getD p.toString
       if docs.isEmpty then
@@ -84,18 +84,22 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
           | none => s!"Not opened: {name} is not a readable image"
       if let some i := info? then
         unless docs.any (·.doc.path == p) do
-          docs := docs.push (State.imageDoc p { i with bytes } (Document.relativeName (← IO.currentDir) p))
+          docs := docs.push
+            (State.imageDoc p { i with bytes } (Document.relativeName (← IO.currentDir) p))
       continue
     let (doc, buf) ← Document.load p
     if docs.isEmpty then message ← openMessage doc startMsg
-    if docs.isEmpty && p.toString.toLower.endsWith ".svg" && doc.loadError.isNone then  -- C3
-      message := if message.isEmpty then "SVG preview is not supported" else s!"{message}; SVG preview is not supported"
-    unless docs.any (·.doc.path == doc.path) do docs := docs.push ({ buf, doc } : EditorDoc).withLang  -- C1
-  -- round 4 W2: the session's tabs first (cursor, scroll), then the given files not among them;
+    if docs.isEmpty && p.toString.toLower.endsWith ".svg" && doc.loadError.isNone then
+      message := if message.isEmpty then "SVG preview is not supported" else
+        s!"{message}; SVG preview is not supported"
+    unless docs.any (·.doc.path == doc.path) do
+      docs :=
+        docs.push ({ buf, doc } : EditorDoc).withLang
+  -- the session's tabs first (cursor, scroll), then the given files not among them;
   -- the first given file is active, else the session's active tab
   let mut active := 0
   let mut restored : Array EditorDoc := #[]
-  let mut rightPaths : Array System.FilePath := #[]  -- F-3 (QA8-317): the right group's tabs
+  let mut rightPaths : Array System.FilePath := #[]  -- the right group's tabs
   if let some sess := sess? then
     let mut restoredActive := 0
     for i in [0:sess.tabs.size] do
@@ -104,7 +108,9 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       if doc.loadError.isSome || State.isBinaryLoad doc then continue
       if i ≤ sess.active then restoredActive := restored.size
       let buf := buf.setCursor ⟨t.line, t.col⟩
-      restored := restored.push ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } : EditorDoc).withLang
+      restored :=
+        restored.push
+          ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } : EditorDoc).withLang
       if t.group == 1 then rightPaths := rightPaths.push doc.path
     let absOf (d : EditorDoc) := Path.absOf d.doc.path cwd
     let given := docs
@@ -117,47 +123,59 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     let m := State.missingMessage missing
     unless m.isEmpty do message := if message.isEmpty then m else s!"{message}; {m}"
   if docs.isEmpty then docs := #[{}]
-  let why ← Ideil.Project.Session.takeIgnored  -- F-1 (QA7-106)
+  -- a session file that was not used says why
+  let why ← Ideil.Project.Session.takeIgnored
   unless why.isEmpty do
     message := (if message.isEmpty then "" else s!"{message}; ") ++ s!"session file ignored: {why}"
   let mut recent ← Ideil.Project.Tree.readRecent
-  let mut recentProjects ← Ideil.Project.Tree.readProjects  -- WP4-W1
+  let mut recentProjects ← Ideil.Project.Tree.readProjects
   unless root.toString.isEmpty || Ideil.Project.Tree.isTempPath (← IO.getEnv "TMPDIR") root do
     recentProjects ← Ideil.Project.Tree.addProject recentProjects root
   for d in docs.reverse do
     if paths.isEmpty || d.doc.loadError.isSome then continue
     recent ← Ideil.Project.Tree.addRecent recent (Path.absOf d.doc.path cwd)
-  let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load  -- WP3-U10a: IDEIL_THEME / theme.conf
-  let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"  -- WP3-U4
-  let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }  -- WP3-U6
-  -- F-4 (QA6-413): a theme file with bad lines says so once
-  let bad? ← Ideil.Project.ThemeFile.badLinesReport (← Ideil.Project.ThemeFile.themeEnv) (← IO.getEnv "HOME")
+  -- IDEIL_THEME / theme.conf
+  let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load
+  let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"
+  let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }
+  -- a theme file with bad lines says so once
+  let bad? ←
+    Ideil.Project.ThemeFile.badLinesReport (← Ideil.Project.ThemeFile.themeEnv) (← IO.getEnv "HOME")
   if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
   let tree := if root.toString.isEmpty then ({ cwd } : FileTree) else FileTree.ofRoot root cwd
-  let st := ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, errorLens, git, recentProjects,
-                mathPreview := State.mathPreviewDefault } : State).withConfig (← Ideil.Project.Config.load)  -- WP3-U9
+  let st :=
+    ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, errorLens, git,
+       recentProjects, mathPreview := State.mathPreviewDefault } : State).withConfig
+      (← Ideil.Project.Config.load)
   -- math preview: `IDEIL_MATH_PREVIEW=on|off` overrides the setting for this run
   let st := match (← IO.getEnv "IDEIL_MATH_PREVIEW") with
-    | some "on" => { st with mathPreview := true, mathOverride := true }  -- round 6 M2: not saved
+    | some "on" => { st with mathPreview := true, mathOverride := true }  -- not saved
     | some "off" => { st with mathPreview := false, mathOverride := true }
     | _ => st
-  -- round 4 W2: the session's layout over the UI config's
+  -- the session's layout over the UI config's
   let st := match sess? with
-    | some sess => { st.applySessionPrefs sess with active, sessionSaved := some sess, sessionRestored? := some sess }
+    | some sess =>
+      { st.applySessionPrefs sess with
+        active, sessionSaved := some sess, sessionRestored? := some sess }
     | none => st
-  let st := { st with sessionOn, homeDir := (← IO.getEnv "HOME").getD "", trashOn := ← Ideil.Project.Tree.trashAvailable }  -- F (QA7-404); F-3
-  -- F-3 (QA8-317): the session's right group again (the active tab's group focused)
+  -- `$HOME` for a `~` in the path prompt; whether deletes can go to the Trash
+  let st :=
+    { st with
+      sessionOn, homeDir := (← IO.getEnv "HOME").getD "",
+      trashOn := ← Ideil.Project.Tree.trashAvailable }
+  -- the session's right group again (the active tab's group focused)
   let st := State.splitRestored st rightPaths
-  -- WP4-W1: no file: the Welcome tab, and the folder's tree in the sidebar
+  -- no file: the Welcome tab, and the folder's tree in the sidebar
   let st := if !paths.isEmpty || !restored.isEmpty then st else
     let st := { st with docs := #[Welcome.doc st], active := 0 }
     if root.toString.isEmpty then st else { st with prefs := { st.prefs with sidebar := true } }
-  -- F-1 (QA7-107): with no size yet (the GUI passes 0 × 0) a one-cell view would scroll a
+  -- with no size yet (the GUI passes 0 × 0) a one-cell view would scroll a
   -- restored cursor's column (and line) to the edge; the GUI makes it visible at its real size
   let st := if cols == 0 then st else st.ensureVisible
-  let st := { st with scratch := { st.scratch with on := (← Ideil.Project.ScratchFile.path).isSome } }  -- round 4 B6
+  let st :=
+    { st with scratch := { st.scratch with on := (← Ideil.Project.ScratchFile.path).isSome } }
   return (st.initTheme {}).withCommandMru (← Ideil.Project.Config.commandsPath).isSome
-    (← Ideil.Project.Config.loadCommands)  -- round 4 W3
+    (← Ideil.Project.Config.loadCommands)
 
 /-- Run the editor on `paths` (one tab each) until the user quits. -/
 def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String := "")
@@ -169,10 +187,10 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   let caps ← Ansi.Caps.detect
   let (cols, rows) ← termSize
   let st ← initialState paths startMsg cols rows root?
-  let st := st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")  -- WP3-U9
-  let st := st.withChrome (← IO.getEnv "IDEIL_CHROME")  -- WP3-U8
-  -- P3: hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey);
-  -- WP3-U10a: the start theme (`IDEIL_THEME`, theme.conf) quantised for `caps`
+  let st := st.withBar (← IO.getEnv "IDEIL_COMMAND_BAR") (← IO.getEnv "IDEIL_CHROME")
+  let st := st.withChrome (← IO.getEnv "IDEIL_CHROME")
+  -- hand-picked token colours on a 16-colour terminal (quantised Dark+ is mostly grey);
+  -- the start theme (`IDEIL_THEME`, theme.conf) quantised for `caps`
   let st := st.initTheme caps
   hooks.onOpen st
   Raw.enableRaw
@@ -183,23 +201,25 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
     let dec ← IO.mkRef (({} : Input.Decoder), (0 : Nat))
     let readInput (sh : Shell) : IO (Array Event) := do
       let (cols, rows) ← termSize
-      let resize := if cols != sh.st.cols || rows != sh.st.rows then #[Event.resize cols rows] else #[]
-      -- WP3-T1: wait up to 100 ms for stdin or any wake fd (the terminal panel's pty master)
+      let resize := if cols != sh.st.cols || rows != sh.st.rows then #[Event.resize cols rows] else
+        #[]
+      -- wait up to 100 ms for stdin or any wake fd (the terminal panel's pty master)
       let ready ← Ideil.Rt.poll (#[(⟨0⟩, .input)] ++ sh.wakeFds.map (·, .input)) 100
       -- one read(2) on fd 0, not the stream's fread: fread keeps reading until its buffer is
-      -- full or the 100 ms VTIME timeout hits, so every keystroke waited a whole tick (QA2-04)
+      -- full or the 100 ms VTIME timeout hits, so every keystroke waited a whole tick
       let chunk ← if ready[0]! then Ideil.Rt.IO.Fd.readSome ⟨0⟩ 4096 else pure .empty
       let now ← Ideil.Rt.IO.monoMs
       let evs ← dec.modifyGet fun (d, last) =>
         if !chunk.isEmpty then let (d', es) := d.feedEvents chunk; (es.map Event.ofInput, (d', now))
         -- an empty chunk flushes a pending bare Esc; only after 50 ms of stdin silence, so a
         -- wake fd firing between the two writes of a split `ESC [ A` does not flush it early
-        else if now ≥ last + 50 then let (d', es) := d.feedEvents chunk; (es.map Event.ofInput, (d', last))
+        else if now ≥ last + 50 then
+          let (d', es) := d.feedEvents chunk; (es.map Event.ofInput, (d', last))
         else (#[], (d, last))
       return resize ++ evs
     let present (sh : Shell) : IO Shell := do
       let mut sh := sh
-      -- any SIGWINCH forces a full repaint, even when the size ended up unchanged (QA1-12)
+      -- any SIGWINCH forces a full repaint, even when the size ended up unchanged
       if ← Raw.winched then sh := { sh with prev := none }
       if sh.needFrame || sh.prev.isNone then
         let scr := render sh.st sh.st.cols sh.st.rows
@@ -210,7 +230,8 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   finally
     let (_, r) ← termSize
     let tail := if noAlt then Ansi.cup (r - 1) 0 ++ "\r\n" else Ansi.altScreenOff
-    Ansi.write out (Ansi.sgr0 ++ (if mouse then Ansi.focusOff ++ Ansi.mouseOff else "") ++ Ansi.pasteOff ++ Ansi.cursorShow ++ tail)
+    Ansi.write out (Ansi.sgr0 ++ (if mouse then Ansi.focusOff ++ Ansi.mouseOff else "") ++
+      Ansi.pasteOff ++ Ansi.cursorShow ++ tail)
     Raw.disableRaw
     -- after the terminal is restored: engine shutdown may take a moment
     try hooks.onQuit catch _ => pure ()

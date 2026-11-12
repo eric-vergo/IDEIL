@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.Hex
 import Ideil.Core.Ident
 /-!
@@ -92,29 +96,44 @@ deriving Repr, BEq, Inhabited
 
 /-- The parsed pattern. -/
 inductive Node
+  /-- The empty pattern; matches without consuming. -/
   | empty
+  /-- A literal character. -/
   | char (c : Char)
+  /-- `.`: any character. -/
   | any
+  /-- A character class; `neg` negates it. -/
   | cls (items : Array ClassItem) (neg : Bool)
+  /-- A zero-width test. -/
   | assert (a : Assert)
   /-- A group; `some k` captures as group `k`. -/
   | group (idx : Option Nat) (n : Node)
+  /-- Concatenation: the nodes in order. -/
   | cat (ns : Array Node)
+  /-- Alternation: the first alternative is preferred. -/
   | alt (ns : Array Node)
+  /-- Repetition of `n` between `min` and `max` times (`none`: unbounded); `greedy` false is the
+  lazy form. -/
   | rep (n : Node) (min : Nat) (max : Option Nat) (greedy : Bool)
 deriving Repr, Inhabited
 
 /-- A VM instruction. -/
 inductive Inst
+  /-- Consume the character `c`. -/
   | char (c : Char)
+  /-- Consume any character. -/
   | any
+  /-- Consume a character that is in the class (`neg`: not in it). -/
   | cls (items : Array ClassItem) (neg : Bool)
   /-- Fork: `x` is preferred over `y`. -/
   | split (x y : Nat)
+  /-- Jump to instruction `x`. -/
   | jmp (x : Nat)
   /-- Record the position in capture slot `k`. -/
   | save (k : Nat)
+  /-- A zero-width test; the thread dies when it fails. -/
   | assert (a : Assert)
+  /-- The match is complete. -/
   | done
 deriving Repr, Inhabited
 
@@ -124,9 +143,12 @@ end Regex
 structure Regex where
   /-- The source text. -/
   src : String
+  /-- The compiled instructions; execution starts at 0. -/
   prog : Array Regex.Inst
   /-- The number of capturing groups. -/
   ngroups : Nat
+  /-- Whether letters are compared as written (otherwise both sides are folded with
+  `foldCase`). -/
   caseSensitive : Bool
   /-- A run of characters every match contains (folded unless `caseSensitive`): a line without
   it is skipped without running the VM. -/
@@ -138,8 +160,11 @@ namespace Regex
 /-- One match: its codepoint columns and the text of each group (index 0: the whole match;
 `none`: the group did not take part). -/
 structure Match where
+  /-- The 0-based codepoint column where the match starts. -/
   start : Nat
+  /-- The 0-based codepoint column just after the match (exclusive). -/
   stop : Nat
+  /-- The text of each group; index 0 is the whole match. -/
   groups : Array (Option String)
 deriving Repr, BEq, Inhabited
 
@@ -490,7 +515,8 @@ def compile (src : String) (caseSensitive : Bool) (wholeWord : Bool := false) :
   let pre : Array Inst := #[.save 0] ++ (if wholeWord then #[.assert .edgeL] else #[])
   let p ← emit caseSensitive n pre
   let p := (if wholeWord then p.push (.assert .edgeR) else p) |>.push (.save 1) |>.push .done
-  return { src, prog := p, ngroups := st.ngroups, caseSensitive, lit := requiredLit caseSensitive n }
+  return { src, prog := p, ngroups := st.ngroups, caseSensitive,
+           lit := requiredLit caseSensitive n }
 
 /-- Whether `src` names an uppercase letter outside an escape (smart case for patterns: `\W`
 or `ꯍ` do not count). -/

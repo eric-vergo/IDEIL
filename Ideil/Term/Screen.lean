@@ -1,13 +1,26 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Term.Width
 
 /-!
 # Cell grid
 
-A `Screen` is a grid of styled cells. `Screen.diff` computes the runs of
-cells that differ between two frames; `Ideil.Term.Ansi` turns them into
-escape sequences. A wide glyph (`charWidth = 2`) takes its cell and a `cont`
-cell to its right; zero-width characters are dropped
-(see `docs/decisions/WP2-D-wide-chars.md`).
+A `Screen` is a grid of styled cells. `Screen.diff` computes the runs of cells that differ between
+two frames; `Ideil.Term.Ansi` turns them into escape sequences. A wide glyph (`charWidth = 2`)
+takes its cell and a `cont` cell to its right; zero-width characters are dropped (see
+`docs/decisions/WP2-D-wide-chars.md`).
+
+The GUI-only parts of a `Screen` (`Deco`, `ImageDraw`, `WebDraw`, `ChromeOp`, `tiles`,
+`cursorPt`) are drawing hints the GUI replays over the cell canvas; the terminal renderer and
+`Screen.diff` ignore them.
+
+## References
+
+* `docs/decisions/WP3-U1-decorations.md`: the decorations.
+* `docs/decisions/WP5-V1-pixel-chrome.md`: the pixel chrome.
+* `docs/decisions/WP6-M2-renderer.md`: the in-memory formula images.
 -/
 
 namespace Ideil.Term
@@ -16,56 +29,91 @@ namespace Ideil.Term
 256-colour index, or 24-bit RGB. `Ansi` quantises `idx`/`rgb` for terminals with fewer
 colours (`Ansi.Caps`). -/
 inductive Color where
+  /-- The terminal's default foreground or background. -/
   | default
+  /-- One of the 8 standard ANSI colours, `n` in `0..7`. -/
   | std (n : Nat)
+  /-- One of the 8 bright ANSI colours, `n` in `0..7`. -/
   | bright (n : Nat)
   /-- xterm 256-colour index. -/
   | idx (n : Nat)
+  /-- A 24-bit colour. -/
   | rgb (r g b : UInt8)
 deriving Repr, BEq, Inhabited
 
 namespace Color
+/-- ANSI colour 0. -/
 def black : Color := .std 0
+/-- ANSI colour 1. -/
 def red : Color := .std 1
+/-- ANSI colour 2. -/
 def green : Color := .std 2
+/-- ANSI colour 3. -/
 def yellow : Color := .std 3
+/-- ANSI colour 4. -/
 def blue : Color := .std 4
+/-- ANSI colour 5. -/
 def magenta : Color := .std 5
+/-- ANSI colour 6. -/
 def cyan : Color := .std 6
+/-- ANSI colour 7. -/
 def white : Color := .std 7
+/-- Bright black, the usual dim grey. -/
 def gray : Color := .bright 0
 end Color
 
+/-- The text attributes of a cell. -/
 structure Style where
+  /-- The foreground colour. -/
   fg : Color := .default
+  /-- The background colour. -/
   bg : Color := .default
+  /-- Bold. -/
   bold : Bool := false
+  /-- Underlined. -/
   underline : Bool := false
+  /-- Foreground and background swapped. -/
   reverse : Bool := false
+  /-- Italic. -/
   italic : Bool := false
 deriving Repr, BEq, Inhabited
 
+/-- One cell of the grid: a character and its style. -/
 structure Cell where
+  /-- The character shown in the cell. -/
   ch : Char := ' '
+  /-- The cell's text attributes. -/
   style : Style := {}
   /-- Continuation: the right half of the wide glyph in the cell to the left. Renderers emit
   nothing for it (the terminal already advanced two columns). -/
   cont : Bool := false
 deriving Repr, BEq, Inhabited
 
+/-- A space with the default style. -/
 def Cell.blank : Cell := {}
 
-/-- Which edge of a cell a decoration line sits on (WP3-U1). -/
-inductive Edge | top | bottom | left | right
+/-- Which edge of a cell a decoration line sits on. -/
+inductive Edge
+  /-- The top edge. -/
+  | top
+  /-- The bottom edge. -/
+  | bottom
+  /-- The left edge. -/
+  | left
+  /-- The right edge. -/
+  | right
 deriving Repr, BEq, Inhabited
 
 /-- Rounded corners of a `Deco.box`: all four, or only the top two (a lifted tab). -/
-inductive Corners | all | top
+inductive Corners
+  /-- All four corners rounded. -/
+  | all
+  /-- Only the top two corners rounded. -/
+  | top
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only drawing hints in cell units (WP3-U1); the terminal ignores them. Lines are 1 pt
-thick (2 when `thick`). The GUI draws them in window points on top of the cell canvas
-(`docs/decisions/WP3-U1-decorations.md`). -/
+/-- GUI-only drawing hints in cell units; the terminal ignores them. Lines are 1 pt thick (2 when
+`thick`). The GUI draws them in window points on top of the cell canvas. -/
 inductive Deco where
   /-- `len` cells of row `row` from column `col`, on the cells' `edge` (`top`/`bottom`). -/
   | hline (row col len : Nat) (edge : Edge) (color : Color) (thick : Bool := false)
@@ -77,30 +125,38 @@ inductive Deco where
   | boxFill (x y w h : Nat) (color : Color) (radius : Nat := 0)
 deriving Repr, BEq, Inhabited
 
-/-- Round 6 M2: where an image's pixels come from: a file, or the GUI's in-memory store by key (a
-rendered formula, `docs/decisions/WP6-M2-renderer.md`). -/
+/-- Where an image's pixels come from: a file, or the GUI's in-memory store by key (a rendered
+formula). -/
 inductive ImageSrc where
+  /-- The image file at `path`. -/
   | file (path : String)
+  /-- The in-memory image stored under `key`. -/
   | mem (key : String)
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only (round 4, C3): the image `src` drawn over the cell canvas inside the cell
-rectangle `x y w h`, centred; `scalePct` 0 = fit with the aspect kept, else percent of its pixel
-size. The terminal ignores it. -/
+/-- GUI-only: the image `src` drawn over the cell canvas inside the cell rectangle `x y w h`,
+centred; `scalePct` 0 = fit with the aspect kept, else percent of its pixel size. The terminal
+ignores it. -/
 structure ImageDraw where
+  /-- Where the pixels come from. -/
   src : ImageSrc
+  /-- The rectangle's left edge (cells, or window points when `pt`). -/
   x : Nat
+  /-- The rectangle's top edge (cells, or window points when `pt`). -/
   y : Nat
+  /-- The rectangle's width (cells, or window points when `pt`). -/
   w : Nat
+  /-- The rectangle's height (cells, or window points when `pt`). -/
   h : Nat
+  /-- 0: fit the rectangle with the aspect kept; otherwise the percentage of the pixel size. -/
   scalePct : Nat := 0
-  /-- Round 5 V3: `x y w h` are window points (the composed layout), not cells. -/
+  /-- `x y w h` are window points (the composed layout), not cells. -/
   pt : Bool := false
-  /-- Round 6 M2 (`mem` images, drawn at their own pixel size): `1` inline math (centred in its
-  cells, on the row's text baseline; `5` / `9`: flush right / left in its cells), `2` a display
-  block (at the left, centred vertically). -/
+  /-- For `mem` images, drawn at their own pixel size: `1` inline math (centred in its cells, on
+  the row's text baseline; `5` / `9`: flush right / left in its cells), `2` a display block (at
+  the left, centred vertically). -/
   place : Nat := 0
-  /-- Round 6 M2: the rectangle the drawing is clipped to (the units of `x y w h`); `none`: its own. -/
+  /-- The rectangle the drawing is clipped to (the units of `x y w h`); `none`: its own. -/
   clip : Option (Nat × Nat × Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
@@ -109,75 +165,89 @@ def ImageDraw.path (d : ImageDraw) : String := match d.src with
   | .file p => p
   | .mem _ => ""
 
-/-- GUI-only (round 5 B8): web tab `id`'s native page covers the cell rectangle `x y w h` this
-frame (the shell turns it into window points); `url` is what a new view loads. The terminal
-ignores it. -/
+/-- GUI-only: web tab `id`'s native page covers the cell rectangle `x y w h` this frame (the shell
+turns it into window points); `url` is what a new view loads. The terminal ignores it. -/
 structure WebDraw where
+  /-- The web tab's id. -/
   id : Nat
+  /-- The address a new view loads. -/
   url : String
+  /-- The rectangle's left column. -/
   x : Nat
+  /-- The rectangle's top row. -/
   y : Nat
+  /-- The rectangle's width in cells. -/
   w : Nat
+  /-- The rectangle's height in cells. -/
   h : Nat
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only (round 5 V1, `docs/decisions/WP5-V1-pixel-chrome.md`): a drawing op of the pixel
-chrome, in window points (top-left origin; HiDPI scaling is the backend's). Colours carry an
-`alpha` (255 opaque). The GUI replays the ops after the cells, decorations and images; the terminal
-ignores them. -/
+/-- GUI-only: a drawing op of the pixel chrome, in window points (top-left origin; HiDPI scaling
+is the backend's). Colours carry an `alpha` (255 opaque). The GUI replays the ops after the cells,
+decorations and images; the terminal ignores them. -/
 inductive ChromeOp where
   /-- A filled rectangle, corners rounded by `radius` points. -/
   | rect (x y w h : Nat) (color : Color) (radius : Nat := 0) (alpha : Nat := 255)
   /-- A rectangle's outline `thick` points wide (inside the rect), corners rounded by `radius`. -/
-  | stroke (x y w h : Nat) (color : Color) (thick : Nat := 1) (radius : Nat := 0) (alpha : Nat := 255)
+  | stroke (x y w h : Nat) (color : Color) (thick : Nat := 1) (radius : Nat := 0)
+      (alpha : Nat := 255)
   /-- A line from (x0, y0) to (x1, y1), `thick` points wide (centred on the line). -/
   | line (x0 y0 x1 y1 : Nat) (color : Color) (thick : Nat := 1) (alpha : Nat := 255)
   /-- `text` in the UI font at em `size` points, its line box's top-left at (x, y) (box height:
   `UiMetrics.lineBox size`); `weight` ≥ 600 is bold. -/
-  | text (x y : Nat) (text : String) (size : Nat) (color : Color) (weight : Nat := 400) (alpha : Nat := 255)
+  | text (x y : Nat) (text : String) (size : Nat) (color : Color) (weight : Nat := 400)
+      (alpha : Nat := 255)
   /-- Codicon `cp` (`Ideil.UI.Codicon`), `size` points square, its top-left at (x, y). -/
   | icon (cp x y size : Nat) (color : Color) (alpha : Nat := 255)
-  /-- Clip the following ops to this rectangle (intersected with the clip in force) until `unclip`. -/
+  /-- Clip the following ops to this rectangle (intersected with the clip in force) until
+  `unclip`. -/
   | clip (x y w h : Nat)
+  /-- End the clip started by the matching `clip`. -/
   | unclip
-  /-- Round 5 V3: the cell tiles (`Screen.tiles`) are drawn here: the ops before it go under them
-  (the cards' backgrounds), the ops after it over them. Without it every op is over the cells. -/
+  /-- The cell tiles (`Screen.tiles`) are drawn here: the ops before it go under them (the cards'
+  backgrounds), the ops after it over them. Without it every op is over the cells. -/
   | tiles
-  /-- Round 5 V4: a soft shadow of the rounded rectangle (x, y, w, h, corner `radius`): CSS's
+  /-- A soft shadow of the rounded rectangle (x, y, w, h, corner `radius`): CSS's
   `box-shadow: 0 0 blur color` (`blur` points: the Gaussian's 2σ), drawn around and under it. -/
   | shadow (x y w h : Nat) (color : Color) (radius blur : Nat) (alpha : Nat := 255)
-  /-- Round 6 A1b: the PNG file `path` stretched into the rectangle (x, y, w, h), mipmapped so a
-  picture of 2ⁿ times the size stays sharp (the Welcome page's logo mark); nothing when it does not
-  load. Unlike `Screen.images` (an image tab's picture, under the chrome) it is drawn in op order. -/
+  /-- The PNG file `path` stretched into the rectangle (x, y, w, h), mipmapped so a picture of 2ⁿ
+  times the size stays sharp (the Welcome page's logo mark); nothing when it does not load. Unlike
+  `Screen.images` (an image tab's picture, under the chrome) it is drawn in op order. -/
   | image (path : String) (x y w h : Nat)
 deriving Repr, BEq, Inhabited
 
+/-- A frame: a grid of cells, the cursor, and the GUI-only drawing hints. -/
 structure Screen where
+  /-- The width in cells. -/
   cols : Nat
+  /-- The height in cells. -/
   rows : Nat
+  /-- The cells, row by row (`rows` arrays of `cols` cells). -/
   cells : Array (Array Cell)
   /-- Cursor as (row, col), or `none` to hide it. -/
   cursor : Option (Nat × Nat) := none
-  /-- WP3-U1: GUI decorations; `Screen.diff` and `Ansi` ignore them. -/
+  /-- GUI decorations; `Screen.diff` and `Ansi` ignore them. -/
   decos : Array Deco := #[]
-  /-- Round 4 C3: GUI images, drawn over the cells after the decorations. -/
+  /-- GUI images, drawn over the cells after the decorations. -/
   images : Array ImageDraw := #[]
-  /-- Round 5 B8: the web tabs shown this frame (native views over the cells). -/
+  /-- The web tabs shown this frame (native views over the cells). -/
   webs : Array WebDraw := #[]
-  /-- Round 5 V1: the pixel chrome (GUI), drawn over everything but the cursor. -/
+  /-- The pixel chrome (GUI), drawn over everything but the cursor. -/
   chrome : Array ChromeOp := #[]
-  /-- Round 5 V3 (GUI): the canvas drawn tile by tile, 6 numbers each: the source cells (col, row,
-  cols, rows) and the window point of their top-left corner; empty: the whole canvas at the origin. -/
+  /-- (GUI) The canvas drawn tile by tile, 6 numbers each: the source cells (col, row, cols, rows)
+  and the window point of their top-left corner; empty: the whole canvas at the origin. -/
   tiles : Array Nat := #[]
-  /-- Round 5 V3 (GUI): the cursor at a window point (top-left), replacing `cursor`'s cell. -/
+  /-- (GUI) The cursor at a window point (top-left), replacing `cursor`'s cell. -/
   cursorPt : Option (Nat × Nat) := none
 deriving Inhabited
 
 namespace Screen
 
+/-- An empty frame of `cols` × `rows` blank cells. -/
 def blank (cols rows : Nat) : Screen :=
   { cols, rows, cells := Array.replicate rows (Array.replicate cols Cell.blank) }
 
+/-- The cell at row `r`, column `c` (0-based); a blank outside the grid. -/
 def get (s : Screen) (r c : Nat) : Cell := (s.cells.getD r #[]).getD c Cell.blank
 
 /-- Set one cell; out-of-range writes are ignored. Overwriting half of a wide glyph with

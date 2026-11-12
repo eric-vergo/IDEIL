@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Lang.ScanUtil
 
 /-!
-# TOML line scanner (round 4 C1)
+# TOML line scanner
 
 `[table]` / `[[array]]` headers → `keyword`; keys before `=` → `property`; strings (basic,
 literal, multi-line carried across lines) → `string`; numbers and dates → `number`;
@@ -13,7 +17,9 @@ namespace Ideil.Lang.TomlLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- The scanner state carried between lines: inside a multi-line string or not. -/
 inductive State where
+  /-- Not inside a multi-line string. -/
   | normal
   /-- Inside a `"""` (`basic`) or `'''` string. -/
   | mlString (basic : Bool)
@@ -36,6 +42,8 @@ private def keyEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
     else return none
   return none
 
+/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
+sorted, non-overlapping) and the state the next line starts in. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   let cs := chars line
   let n := cs.size

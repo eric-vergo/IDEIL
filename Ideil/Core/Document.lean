@@ -26,7 +26,10 @@ The rules the record carries:
 
 namespace Ideil.Core
 
+/-- What IDEiL knows about the file behind a buffer: its path, line-ending and final-newline
+conventions, modification time and load error. -/
 structure Document where
+  /-- The file's path. -/
   path : System.FilePath
   /-- Name shown in the status bar (path relative to the cwd when inside it). -/
   displayName : String := path.toString
@@ -34,6 +37,7 @@ structure Document where
   finalNewline : Bool := true
   /-- Whether the file existed when loaded. -/
   existed : Bool := false
+  /-- Whether the buffer has unsaved changes. -/
   dirty : Bool := false
   /-- Line endings are `\r\n` (decided by the first line ending of the file). -/
   crlf : Bool := false

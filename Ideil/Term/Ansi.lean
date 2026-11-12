@@ -1,45 +1,62 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Term.Screen
 import Ideil.Term.Base64
 
 /-!
 # ANSI output
 
-Only a conservative subset is emitted: CUP, SGR 0/1/3/4/7 with 30-37/90-97
-foreground and 40-47 background, 38;5/48;5 and 38;2/48;2 when `Caps` allow them (else
-quantised), EL, alt screen, cursor show/hide,
-bracketed paste, mouse and focus reporting, OSC 52 clipboard and OSC 2 title. A frame is built as one `String` and written with a
-single `putStr` followed by `flush`.
+Only a conservative subset is emitted: CUP, SGR 0/1/3/4/7 with 30-37/90-97 foreground and 40-47
+background, 38;5/48;5 and 38;2/48;2 when `Caps` allow them (else quantised), EL, alt screen,
+cursor show/hide, bracketed paste, mouse and focus reporting, OSC 52 clipboard and OSC 2 title. A
+frame is built as one `String` and written with a single `putStr` followed by `flush`.
 -/
 
 namespace Ideil.Term.Ansi
 
+/-- The control sequence introducer, `ESC [`. -/
 def esc : String := "\x1b["
 
+/-- Move the cursor to the 0-based `row` and `col` (written 1-based). -/
 def cup (row col : Nat) : String := s!"{esc}{row + 1};{col + 1}H"
+/-- Erase from the cursor to the end of the line. -/
 def el : String := s!"{esc}K"
+/-- Reset all text attributes. -/
 def sgr0 : String := s!"{esc}0m"
+/-- Switch to the alternate screen. -/
 def altScreenOn : String := s!"{esc}?1049h"
+/-- Switch back to the main screen. -/
 def altScreenOff : String := s!"{esc}?1049l"
+/-- Hide the cursor. -/
 def cursorHide : String := s!"{esc}?25l"
+/-- Show the cursor. -/
 def cursorShow : String := s!"{esc}?25h"
+/-- Turn on bracketed paste. -/
 def pasteOn : String := s!"{esc}?2004h"
+/-- Turn off bracketed paste. -/
 def pasteOff : String := s!"{esc}?2004l"
 /-- Mouse reporting: clicks (1000), drags (1002), SGR coordinates (1006). -/
 def mouseOn : String := s!"{esc}?1000h{esc}?1002h{esc}?1006h"
+/-- Turn mouse reporting off (the inverse of `mouseOn`). -/
 def mouseOff : String := s!"{esc}?1006l{esc}?1002l{esc}?1000l"
 /-- Focus in/out reports (`CSI I` / `CSI O`). -/
 def focusOn : String := s!"{esc}?1004h"
+/-- Turn focus reporting off. -/
 def focusOff : String := s!"{esc}?1004l"
 
 /-- OSC 52: put `text` on the system clipboard (terminals that allow it). -/
 def osc52 (text : String) : String := "\x1b]52;c;" ++ Base64.encode text.toUTF8 ++ "\x07"
 /-- OSC 2: window title. Control characters are dropped so the title cannot end the sequence. -/
 def osc2 (title : String) : String :=
-  "\x1b]2;" ++ String.ofList (title.toList.filter fun c => c.toNat ≥ 0x20 && c.toNat != 0x7f) ++ "\x07"
+  "\x1b]2;" ++ String.ofList (title.toList.filter fun c => c.toNat ≥ 0x20 && c.toNat != 0x7f) ++
+    "\x07"
 
 /-- What the terminal can show: 24-bit colour, the xterm 256 palette, or only the 16 ANSI
 colours. `idx`/`rgb` are quantised down to `colors`; `std`/`bright` always pass through. -/
 structure Caps where
+  /-- Whether 24-bit colour is available. -/
   truecolor : Bool := true
   /-- 24, 256 or 16. -/
   colors : Nat := 24
@@ -50,7 +67,9 @@ namespace Caps
 def full (c : Caps) : Bool := c.truecolor || c.colors == 24
 /-- At least the xterm 256 palette. -/
 def has256 (c : Caps) : Bool := c.full || c.colors ≥ 256
+/-- A terminal with the xterm 256 palette but no 24-bit colour. -/
 def c256 : Caps := { truecolor := false, colors := 256 }
+/-- A terminal with only the 16 ANSI colours. -/
 def c16 : Caps := { truecolor := false, colors := 16 }
 
 /-- `IDEIL_COLORS` (`16`, `256`, `24`/`truecolor`) wins; else `COLORTERM` ∈ {truecolor, 24bit}
@@ -65,6 +84,7 @@ def ofEnv (ideilColors colorterm term : Option String) : Caps :=
     else if ((term.getD "").splitOn "256color").length > 1 then c256
     else c16
 
+/-- The capabilities for the current process: `ofEnv` on `IDEIL_COLORS`, `COLORTERM` and `TERM`. -/
 def detect : IO Caps :=
   return ofEnv (← IO.getEnv "IDEIL_COLORS") (← IO.getEnv "COLORTERM") (← IO.getEnv "TERM")
 end Caps
@@ -97,7 +117,8 @@ def nearest256 (c : Nat × Nat × Nat) : Nat :=
   let lvl (v : Nat) : Nat := Id.run do
     let mut best := 0
     for i in [1:6] do
-      if dist2 (v, 0, 0) (cubeLevels[i]!, 0, 0) < dist2 (v, 0, 0) (cubeLevels[best]!, 0, 0) then best := i
+      if dist2 (v, 0, 0) (cubeLevels[i]!, 0, 0) < dist2 (v, 0, 0) (cubeLevels[best]!, 0, 0) then
+        best := i
     return best
   let cube := 16 + 36 * lvl r + 6 * lvl g + lvl b
   let avg := (r + g + b) / 3
@@ -133,7 +154,8 @@ def fgCode (caps : Caps) (c : Color) : List Nat :=
   | .idx n => [38, 5, n % 256]
   | .rgb r g b => [38, 2, r.toNat, g.toNat, b.toNat]
 
-/-- Background parameters. Bright backgrounds are not in the subset; they map to the normal ones. -/
+/-- Background parameters. Bright backgrounds are not in the subset; they map to the normal
+ones. -/
 def bgCode (caps : Caps) (c : Color) : List Nat :=
   match quantize caps c with
   | .default => []

@@ -1,19 +1,35 @@
-/-!
-# Open Folder / Open File (WP4-W1)
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 
-What a path pick asks for, below `AppMsg` (its answer), `State` (`AppJob.pickPath`) and
-`QuickPick` (the path prompt). See `Ideil/UI/RunWorkspace.lean`.
+/-!
+# Path pick kinds (Open Folder, Open File)
+
+What a path pick asks for and what the native dialog answers. On its own, below `AppMsg` (which
+carries the answer), `State` (`AppJob.pickPath`) and `QuickPick` (the path prompt), so all three
+can name it. The effects are in `Ideil/UI/RunWorkspace.lean`.
 -/
 
 namespace Ideil.UI
 
 /-- `Open Folder…` or `Open File…`. -/
-inductive PickKind | folder | file
+inductive PickKind
+  /-- Open Folder…: a directory, which becomes the workspace. -/
+  | folder
+  /-- Open File…: one file, opened in a tab. -/
+  | file
 deriving Repr, BEq, Inhabited
 
 /-- The answer of a native dialog (`Platform.pickPath`): a path, the user cancelled, or the
 shell has no dialog (the terminal, `IDEIL_GUI_NO_DIALOGS=1`): the path prompt is used instead. -/
-inductive PickResult | picked (p : System.FilePath) | cancelled | unsupported
+inductive PickResult
+  /-- The user chose the path `p`. -/
+  | picked (p : System.FilePath)
+  /-- The user closed the dialog without choosing. -/
+  | cancelled
+  /-- The shell has no native dialog; the path prompt opens instead. -/
+  | unsupported
 deriving Repr, BEq, Inhabited
 
 end Ideil.UI

@@ -1,14 +1,19 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.Buffer
 import Ideil.Lang.Lex
 import Ideil.Lang.Scan
 import Ideil.Edit.Brackets
 
 /-!
-# Syntax-highlight cache (P3)
+# Syntax-highlight cache
 
-`docs/plan2/editor.md` section 1. Pure; one `HighlightCache` lives in every `EditorDoc`.
+Pure; one `HighlightCache` lives in every `EditorDoc`.
 
-* `lex.starts[i]` is the lexer state at the start of line `i` (`Ideil.Lang.Lex.LexCache`).
+* `lex.starts[i]` is the scanner state at the start of line `i` (`Ideil.Lang.Scan.Cache`, per
+  language: `lang`).
   Lines `[0, valid)` have exact end states; the rest is a stale copy kept for early
   convergence: once a re-lexed line's end state equals the stored one *and* the stored chain
   from there on is consistent (`i ≥ dirtyEnd`), every later line is valid again.
@@ -26,6 +31,10 @@ import Ideil.Edit.Brackets
 Semantic tokens: `SemLines` holds the engine's tokens per line together with the text of each
 line they were computed for. A line's tokens are used only while its text is unchanged
 (`SemLines.forLine`), with a line-shift fallback for lines moved by an insertion/deletion.
+
+## References
+
+* `docs/plan2/editor.md` section 1: the incremental lexing design.
 -/
 
 namespace Ideil.UI
@@ -34,17 +43,20 @@ open Ideil.Core Ideil.Lang
 
 /-- Semantic tokens of one document version, per line, with the text they describe. -/
 structure SemLines where
+  /-- The tokens of each line (index: 0-based line of `text`). -/
   toks : Array (Array Lex.SemTok) := #[]
   /-- Line texts of the version the tokens were computed for (`toks.size` entries). -/
   text : Array String := #[]
+  /-- The document version the tokens describe. -/
   version : Nat := 0
+  /-- The whole file was elaborated, so the tokens cover all of it. -/
   complete : Bool := false
 deriving Inhabited
 
 /-- The index into `text` (the line texts an engine answer was computed for) of current line
 `line` (text `cur`, `n` lines in the buffer), or none when the line changed since. A line whose
 text differs is tried at its shifted index when the line count changed by `k` (lines below an
-insertion/deletion). Shared by `SemLines.forLine` and `UIDeclStatuses.atLine` (E1b). -/
+insertion/deletion). Shared by `SemLines.forLine` and `UIDeclStatuses.atLine`. -/
 def StaleLines.index? (text : Array String) (n line : Nat) (cur : String) : Option Nat :=
   if text[line]? == some cur then some line else
   if n == text.size then none else
@@ -60,8 +72,10 @@ def SemLines.forLine (t : SemLines) (n line : Nat) (cur : String) : Array Lex.Se
   | some j => t.toks.getD j #[]
   | none => #[]
 
+/-- A document's syntax-highlight state: the scanner states per line, which of them are exact,
+and the frame data `State.prepareFrame` fills. -/
 structure HighlightCache where
-  /-- Round 4 C1: per-language scanner states (`Ideil.Lang.Scan.Cache`; was `Lex.LexCache`). -/
+  /-- Per-language scanner states at each line's start (`Ideil.Lang.Scan.Cache`). -/
   lex : Scan.Cache := {}
   /-- Lines `[0, valid)` have exact end states (`lex.starts[0..valid]` are exact). -/
   valid : Nat := 0
@@ -72,17 +86,20 @@ structure HighlightCache where
   snap : Array String := #[]
   /-- Bumped by every change of `snap`. -/
   gen : Nat := 0
-  /-- Frame data (`State.prepareFrame`): spans of lines `[visFrom, visFrom + vis.size)`. -/
+  /-- Frame data (`State.prepareFrame`): the first line `vis` holds. -/
   visFrom : Nat := 0
+  /-- Frame data: the spans of lines `[visFrom, visFrom + vis.size)`, with the semantic overlay
+  applied. -/
   vis : Array (Array Lex.Span) := #[]
   /-- `gen` when `vis` was computed. -/
   visGen : Nat := 0
   /-- Matching bracket pair at the cursor, for `bracketKey = (gen, cursor)`. -/
   bracket? : Option (Pos × Pos) := none
+  /-- The `(gen, cursor)` `bracket?` was computed for. -/
   bracketKey : Option (Nat × Pos) := none
   /-- Lines lexed by the last `ensure` (tests, profiling). -/
   lastLexed : Nat := 0
-  /-- Round 4 C1: the language `lex` was scanned with (`State.prepareFrame` resets the cache
+  /-- The language `lex` was scanned with (`State.prepareFrame` resets the cache
   when the document's language changes). -/
   lang : Lang := .lean
 deriving Inhabited
@@ -144,7 +161,7 @@ def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat) : HighlightC
   if i ≥ n then valid := n; dirtyEnd := 0
   return { c with lex := { starts }, valid, dirtyEnd, lastLexed := count }
 
-/-- Round 4 C1: a fresh cache for `lang`. -/
+/-- A fresh cache for `lang`. -/
 def forLang (lang : Lang) : HighlightCache := { lang, lex := { starts := #[Scan.initState lang] } }
 
 /-- Scanner state at the start of line `l` (exact for `l ≤ valid`). -/
@@ -156,7 +173,8 @@ inner state in Markdown; `.normal` elsewhere). -/
 def startOfLean (c : HighlightCache) (l : Nat) : Lex.State :=
   (c.startState l).leanState?.getD .normal
 
-/-- Start state of line `l` as a Lean lexer state (kept for the P3 callers: `startOfLean`). -/
+/-- Start state of line `l` as a Lean lexer state: another name of `startOfLean`, which its
+older callers use. -/
 def startOf (c : HighlightCache) (l : Nat) : Lex.State := c.startOfLean l
 
 /-- Spans of buffer line `l` for drawing, when the frame data is current. -/

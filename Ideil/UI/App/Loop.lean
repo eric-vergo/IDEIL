@@ -44,11 +44,13 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
     | .resize .. => sh := { sh with prev := none, needFrame := true }
     | _ => sh := { sh with needFrame := true }
     let (st, cmds) := update sh.st e
-    -- round 4 C2: a Markdown preview re-renders on the tick its debounce ends
-    if e matches .tick _ && sh.st.allDocs.any (·.md.dueAt.isSome) then sh := { sh with needFrame := true }
+    -- a Markdown preview re-renders on the tick its debounce ends
+    if e matches .tick _ && sh.st.allDocs.any (·.md.dueAt.isSome) then
+      sh :=
+        { sh with needFrame := true }
     sh ← runCmds hooks pf { sh with st } cmds
     if sh.quit then break
-    -- F (QA6-502): the window came back to the front: every tab is compared with the disk
+    -- the window came back to the front: every tab is compared with the disk
     if e matches .focus true then sh ← checkDisk hooks sh true false
   return sh
 
@@ -61,14 +63,16 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     -- what the crash handler writes if the process dies before the next save
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures)
     if sh.st.dirty && (← IO.getEnv "IDEIL_RECOVERY") != some "off" then
-      unless sh.st.readOnly || sh.st.cur.untitled do pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
-      -- WP2-P8: and the shell's own copy, `recoveryMs` after the last dirty edit
+      unless sh.st.readOnly || sh.st.cur.untitled do
+        pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
+      -- and the shell's own copy, `recoveryMs` after the last dirty edit
       sh := { sh with recoverDue := some ((← IO.monoMsNow) + sh.recoveryMs) }
     sh := { sh with changed := false }
   let now ← IO.monoMsNow
   sh ← syncRecovery sh now
-  -- F (QA6-502): the active tab changed, or `RunDisk.pollMs` passed: compare it with the disk
-  if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) || now ≥ sh.diskCheckAt + RunDisk.pollMs then
+  -- the active tab changed, or `RunDisk.pollMs` passed: compare it with the disk
+  if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) ||
+    now ≥ sh.diskCheckAt + RunDisk.pollMs then
     sh ← checkDisk hooks sh false false
   if pollMs == 0 || now ≥ sh.lastPoll + pollMs then
     sh := { sh with lastPoll := now }
@@ -76,7 +80,7 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
       sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
   return sh
 
-/-- P6: the answers of the finished `Cmd.io` jobs (the shared loop's inbox). -/
+/-- The answers of the finished `Cmd.io` jobs (the shared loop's inbox). -/
 def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
   if sh.jobs.isEmpty then return (sh, #[])
   let mut done : Array Event := #[]
@@ -95,16 +99,16 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
     (present : Shell → IO Shell) (pollMs : Nat) (sh : Shell) : IO (Option Shell) := do
   let evs ← readInput sh
   let (sh, done) ← drainJobs sh
-  let (sh, termEvs) ← drainTerminal sh  -- WP3-T3: shell output, after the jobs' answers
+  let (sh, termEvs) ← drainTerminal sh  -- shell output, after the jobs' answers
   let sh ← applyEvents hooks pf sh (evs ++ done ++ termEvs)
   if sh.quit then
-    -- WP3-T3: the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
+    -- the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
     discard <| closeTerminal sh
-    -- WP2-P8: a clean quit leaves no recovery copy behind (the user chose to quit)
+    -- a clean quit leaves no recovery copy behind (the user chose to quit)
     discard <| clearRecovery sh (all := true)
     return none
   let sh ← afterTick hooks pf sh pollMs
-  -- P3: lex the visible rows, bracket pair, semantic overlay (the only place that lexes)
+  -- lex the visible rows, bracket pair, semantic overlay (the only place that lexes)
   return some (← present { sh with st := sh.st.prepareFrame })
 
 /-- Iterate `tickOnce` until quit. A `repeat` loop, so a long session does not grow the stack. -/

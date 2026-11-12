@@ -12,6 +12,17 @@ The math preview's view of the active tab: whether it applies (`mathActive`), wh
 caret, the selection and the diagnostics reveal, the rendered bitmaps, their keys and errors, and
 the display map (`lineMap`, `viewRows`, `editorCellOff?`, `mathBlockAt?`, `displaySpan?`) that
 turns buffer lines into screen rows when display math takes rows of its own.
+
+## Implementation notes
+
+Without bitmaps (the terminal, or the GUI before KaTeX answered) a concealed span shows a Unicode
+approximation (`placeholderCells` wide, one block row for display math); a span with a bitmap
+takes the bitmap's cells and rows; a span KaTeX failed on shows its source.
+
+## References
+
+* `docs/decisions/WP6-M1-display-map.md`: the display map.
+* `docs/decisions/WP6-M2-renderer.md`: the bitmap renderer.
 -/
 
 namespace Ideil.UI
@@ -19,8 +30,6 @@ namespace Ideil.UI
 open Ideil.Core
 
 namespace State
-
--- math preview begin
 
 /-- The math preview applies to the active tab: the setting is on and the tab is a text tab of a
 language with math (Lean, Markdown). -/
@@ -40,12 +49,13 @@ diagnostics, find match and horizontal scroll). -/
 def revealed (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Bool :=
   spanRevealed sp s.buf.cur s.selection? s.mathTouch s.scrollCol
 
--- math renderer begin
+/-! ### Bitmaps -/
 
 /-- Bitmaps are drawn for this state: the renderer is there and the window has pixel geometry. -/
 def mathBitmaps (s : State) : Bool := s.mathRender && s.pxGeom.isSome
 
-/-- The key of span `sp`'s bitmap: the editor font's size and foreground, the backing scale. -/
+/-- The key of the bitmap of formula `tex` (`display`: display math): it includes the editor
+font's size and foreground and the backing scale, so a change of any redraws it. -/
 def mathKeyOf (s : State) (tex : String) (display : Bool) : String :=
   let g := s.pxGeom.getD { winW := 0, winH := 0, cellW := 0, cellH := 0 }
   MathImg.key tex display g.fontPt s.theme.editor.fg g.dpi
@@ -56,7 +66,7 @@ def mathImg? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option MathImg :=
 
 /-- An inline bitmap `h` points high that would have to shrink below 70 % to fit its row (the
 renderer fits an inline formula into the row and a quarter row above and below) on a 1× display:
-too small to read there (a fraction is 6 pixels high; QA9-107), so the span keeps the Unicode
+too small to read there (a fraction is 6 pixels high), so the span keeps the Unicode
 approximation. At 2× the shrunk bitmap stays readable and is drawn. -/
 def mathTooTall (s : State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool :=
   match s.pxGeom with
@@ -76,17 +86,19 @@ def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :
   | _ => none
 
 /-- KaTeX's message as the hover and the block row show it: `KaTeX: ` once (KaTeX's own messages
-start with `KaTeX parse error: `; QA9-108). -/
+start with `KaTeX parse error: `). -/
 def mathErrorText (e : String) : String :=
   let e := (e.dropPrefix? "KaTeX parse error: ").map (·.toString) |>.getD e
   let e := (e.dropPrefix? "KaTeX: ").map (·.toString) |>.getD e
   s!"KaTeX: {e}"
 
-/-- The cells a concealed span takes: its bitmap's width once drawn, else M1's placeholder. -/
+/-- The cells a concealed span takes: its bitmap's width once drawn, else the Unicode
+approximation's (`placeholderCells`). -/
 def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   if sp.display then 0 else
   match s.mathImg?  sp, s.pxGeom with
-  | some (.ready w h), some g => if s.mathTooTall sp h then placeholderCells sp else MathImg.cellsFor w g.cellW
+  | some (.ready w h), some g =>
+    if s.mathTooTall sp h then placeholderCells sp else MathImg.cellsFor w g.cellW
   | _, _ => placeholderCells sp
 
 /-- The block rows a display span takes below its line: its bitmap's height once drawn, else one. -/
@@ -95,11 +107,11 @@ def mathBlockRows (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   | some (.ready _ h), some g => MathImg.rowsFor h g.cellH
   | _, _ => 1
 
--- math renderer end
+/-! ### The display map -/
 
-/-- The display map of buffer line `line` shown from buffer column `origin`: the identity unless the
-math preview is active and the line ends spans. Round 6 M2: a span KaTeX failed on shows its source;
-a drawn one takes its bitmap's cells. `also` is revealed too (a vertical move landing in it). -/
+/-- The display map of buffer line `line` shown from buffer column `origin`: the identity unless
+the math preview is active and the line ends spans. A span KaTeX failed on shows its source; a
+drawn one takes its bitmap's cells. `also` is revealed too (a vertical move landing in it). -/
 def lineMapAt (s : State) (line origin : Nat) (also : Option Ideil.Lang.MathScan.MathSpan := none) :
     LineMap :=
   let text := s.buf.getLine line
@@ -149,8 +161,6 @@ def mathBlockAt? (s : State) (l k : Nat) : Option (Ideil.Lang.MathScan.MathSpan 
 /-- The display span shown on block row `k` (from 1) below line `l`. -/
 def displaySpan? (s : State) (l k : Nat) : Option Ideil.Lang.MathScan.MathSpan :=
   (s.mathBlockAt? l k).map (·.1)
-
--- math preview end
 
 end State
 
