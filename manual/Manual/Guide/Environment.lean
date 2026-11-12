@@ -302,7 +302,8 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     front; set by `scripts/watch.sh` once another app has been brought to the front.
 * * `IDEIL_GUI_INJECT`
   * App: a file of input lines that the app replays as its own events (used by the real-input
-    tests).
+    tests); `wheel <x> <y> l|p <ms> <dx>,<dy> …` lines hand scroll events to the windowing
+    library's own scroll input (`l` notches, `p` trackpad points; `ms` apart, 0 for one frame).
 * * `IDEIL_GUI_STDERR`
   * App: `log` writes the standard error to `$TMPDIR/ideil-gui-stderr-<pid>.log` (removed when
     empty); unset, the app keeps the standard error it inherited (none for a Finder launch).

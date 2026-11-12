@@ -166,8 +166,8 @@ file := "GUI-shims-C-raylib"
 
   The GUI's mouse events, pointer shape, clipboard, window title and DPI scale. Why not Lean: C:
   raylib returns Vector2 by value and must be called on the main thread. Licence: Apache-2.0.
-  Defines `push3`, `ideil_gui_mouse`, `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`,
-  `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
+  Defines `ideil_gui_push3`, `ideil_gui_mouse`, `ideil_gui_clipboard_get`,
+  `ideil_gui_clipboard_set`, `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
 
 : `c/ideil_gui_keys.c` (code)
 
@@ -189,7 +189,7 @@ file := "GUI-shims-C-raylib"
   inside one frame (a trackpad tap, an 8 ms click) leave no edge, and it keeps only a frame's last
   scroll event. Why not Lean: C: GLFW callbacks are C function pointers. Licence: Apache-2.0.
   Defines `mods_of`, `on_btn`, `on_scroll`, `ideil_gui_hook_mouse`, `ideil_gui_mouse_hooked`,
-  `ideil_gui_drain_edges`, `ideil_gui_take_wheel`.
+  `ideil_gui_glfw_window`, `ideil_gui_drain_edges`, `hund`, `ideil_gui_drain_wheel`.
 
 : `c/ideil_gui_monotext.c` (code)
 
@@ -239,6 +239,15 @@ file := "GUI-shims-C-raylib"
   Licence: Apache-2.0. Defines `ideil_gui_now_ns`, `ideil_gui_trace_on`, `ideil_gui_stamp_input`,
   `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `on_char`, `on_key`,
   `ideil_gui_trace_hook`, `ideil_gui_end_frame`.
+
+: `c/ideil_gui_wheelinj.c` (code)
+
+  Test hook: the `wheel` lines of `IDEIL_GUI_INJECT` move GLFW's pointer and hand each delta to
+  `_glfwInputScroll`, the call GLFW's `scrollWheel:` ends in (precise deltas × 0.1 as it does), so
+  the scroll callback and the whole wheel path run as for an OS event; `ms` 0 delivers a line's
+  deltas in one frame. Why not Lean: C: GLFW's input functions are C, and no new Objective-C is
+  wanted. Licence: Apache-2.0. Defines `parse`, `deliver`, `follow`,
+  `ideil_gui_wheel_inject_start`.
 
 : `c/ideil_gui_tiles.c` (code)
 
