@@ -8,6 +8,7 @@ import Manual.Meta
 import Ideil.Kernel.Types
 import Ideil.Kernel.Route
 import Ideil.Kernel.Verify
+import Ideil.Engine.Types
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean

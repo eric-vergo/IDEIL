@@ -32,8 +32,8 @@ the rules for reading and writing a file, and the small helpers (paths, hex digi
 `key = value` settings format, identifier characters) that the layers above share. Every module
 here is pure Lean with no imports outside the core library, so it can be used in another program
 as it is; the one place that applies the file rules to an actual file, `Ideil.Project.Document`,
-is a project service, since it does IO. The regular-expression engine also lives in this directory; it has a chapter of its
-own, {ref "arch-regex"}[Regular Expressions].
+is a project service, since it does IO. The regular-expression engine also lives in this
+directory; it has a chapter of its own, {ref "arch-regex"}[Regular Expressions].
 
 # Positions
 %%%
@@ -228,8 +228,9 @@ open Ideil.Core in
 (#["a", "b"], true, true)
 ```
 
-The file system calls go through `Ideil.Rt.IO` ({ref "arch-rt"}[The Runtime Layer]), not the
-toolchain's `IO.FS`; this is the one module of the core that imports anything outside it.
+`load` and `save` make their file system calls through `Ideil.Rt.IO` ({ref "arch-rt"}[The Runtime
+Layer]), not the toolchain's `IO.FS`; that is why they live in `Ideil.Project.Document`, above the
+runtime, while the record and the rules' pure halves stay here, below everything.
 
 # Shared Helpers
 %%%

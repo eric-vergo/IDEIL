@@ -82,8 +82,9 @@ take the editor down with it.
 
   The engine's `Ideil.Engine.SrcPath` resolves a module name to its `.lean` file for go to
   definition, from roots IDEiL chooses ({name}`Ideil.Engine.SrcPath.roots`: `LEAN_SRC_PATH`, the
-  workspace's source path, the root and `.lake/packages/*`, the toolchain's sources). The toolchain's own
-  lookup would search next to the running executable — IDEiL's — and lose every toolchain target.
+  workspace's source path, the root and `.lake/packages/*`, the toolchain's sources). The
+  toolchain's own lookup would search next to the running executable — IDEiL's — and lose every
+  toolchain target.
 
 `Ideil.Project.Engines` puts these together to create an engine for a file
 ({ref "arch-engine-tool"}[The `ideil-engine` Tool]): the external engine runs in the workspace root

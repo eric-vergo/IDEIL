@@ -66,60 +66,93 @@ and serves sites over loopback HTTP from inside its own process
 tag := "arch-overview-layers"
 %%%
 
-The code is a stack of Lean libraries, by directory:
+The code is a stack of layers, one directory each (the user interface's directory holds two):
 
-: `Ideil.Core`, `Ideil.Edit`
+```
+                Main · EngineMain · IdeilGui.Main        the executables
+                              │
+                          IdeilGui                       the macOS shell
+                              │
+     Ideil.UI.App · Ideil.UI.EngineBridge · …Launch      the shell loop
+                              │
+                        Ideil.Project                    project services
+                ┌─────────────┴────────────┐
+          Ideil.UI (core)             Ideil.Engine
+                │                          │
+           Ideil.Edit                 Ideil.Kernel
+           ┌────┴────┐                     │
+      Ideil.Lang  Ideil.Term           Ideil.Rt
+           └────┬────┘                     │
+           Ideil.Core ◀────────────────────┘
+```
 
-  The text buffer, undo, files, small shared helpers, the regular-expression engine; editing
-  operations, Unicode abbreviations, the line diff.
-  {ref "arch-core"}[The Text Core], {ref "arch-regex"}[Regular Expressions],
-  {ref "arch-edit"}[Editing Operations].
+: `Ideil.Core`
 
-: `Ideil.Lang`
+  The text buffer, undo, the document record and its file rules, small shared helpers, the
+  regular-expression engine. {ref "arch-core"}[The Text Core], {ref "arch-regex"}[Regular
+  Expressions].
 
-  Languages, the Lean lexer and six others, declaration heads, the math scanner, TeX as Unicode.
-  {ref "arch-lang"}[Languages and Lexers].
+: `Ideil.Lang`, `Ideil.Term`
 
-: `Ideil.Term`
+  Languages, the Lean lexer and six others, declaration heads, the math scanner, TeX as Unicode,
+  the abbreviation table; the screen model and its GUI layers, display width, terminal output, keys
+  and input decoding, the terminal emulator. {ref "arch-lang"}[Languages and Lexers],
+  {ref "arch-term"}[The Terminal Layer].
 
-  The screen model and its GUI layers, display width, terminal output and input, the terminal
-  emulator. {ref "arch-term"}[The Terminal Layer].
+: `Ideil.Edit`
+
+  Editing operations on buffers: Unicode abbreviations, indentation, comments, line and word
+  operations, bracket matching, the line diff. {ref "arch-edit"}[Editing Operations].
+
+: `Ideil.UI`, the core
+
+  The editor: its state, the reducer and its command handlers, commands and key maps, the views and
+  the pixel chrome. Pure. {ref "arch-ui"}[The User Interface].
 
 : `Ideil.Rt`
 
   IDEiL's own runtime calls over small C shims, and the IR interpreter.
   {ref "arch-rt"}[The Runtime Layer].
 
-: `Ideil.Engine`, `Ideil.Kernel`
+: `Ideil.Kernel`, `Ideil.Engine`
 
-  The engine interface and its three implementations; the kernel route and the verified re-check.
-  {ref "arch-engine"}[The Engines], {ref "arch-kernel"}[Kernel Checks].
+  The kernel route and the verified re-check; the engine interface and its three implementations,
+  which hand the kernel what they elaborated. {ref "arch-kernel"}[Kernel Checks],
+  {ref "arch-engine"}[The Engines].
 
 : `Ideil.Project`
 
-  Workspaces and Lake, builds, files and search, git, settings; blueprints, the site server, the
-  viewer. {ref "arch-project"}[Project Services], {ref "arch-sites"}[Blueprints and Sites].
+  Workspaces and Lake, builds, files and search, git, settings, sessions and themes on disk;
+  blueprints, the site server, the viewer. {ref "arch-project"}[Project Services],
+  {ref "arch-sites"}[Blueprints and Sites].
 
-: `Ideil.UI`
+: The shell loop: `Ideil.UI.App`, `Ideil.UI.EngineBridge`, `Ideil.UI.Launch`
 
-  The editor: its state, the reducer, commands and key maps, the views and the pixel chrome, and the
-  shell loop the terminal and the GUI share. {ref "arch-ui"}[The User Interface].
+  The loop the terminal and the GUI share, which carries out the reducer's commands with the
+  project services, and the engine bridge. {ref "arch-ui"}[The User Interface].
 
 : `IdeilGui`
 
   The macOS shell: the backend over raylib and AppKit, the frame loop, menus, web views.
   {ref "arch-gui"}[The GUI Shell].
 
-The direction of dependency is, by and large, down this list: the core knows nothing of terminals,
-the lexers nothing of engines, the engines nothing of the user interface. The exceptions are few
-and worth knowing if you reuse a part. The decoder's `Event` type in `Ideil.Term.Input` carries the
-user interface's message type, so it imports `Ideil.UI.AppMsg`, and with it `Ideil.Edit.Abbrev`,
-which uses its `Key`. `Ideil.Edit.Run` is a command handler and imports the reducer's state.
-`Ideil.Core.Document` reads and writes files through `Ideil.Rt.IO`. Several modules of
-`Ideil.Project` read and write files whose formats are user-interface data types (`UIConfig`,
-`Session`, `ThemeSpec`, the file tree's entries). `Ideil.Engine` and `Ideil.Kernel` refer to each
-other's types (`Ideil.Kernel.Types` exists so that the engine can name the kernel's results without
-a cycle). The chapters point these out where they matter.
+The rule is that a module imports only modules of its own layer and of the layers below it along
+the lines of the picture: no import goes upwards, and no two layers import each other. The left
+column is pure Lean (the terminal layer's raw mode aside), so the user interface's core can be built
+and tested with no runtime, engine or file system in it; the right column is where IDEiL meets the
+operating system and the elaborator; the project services may use both, since they read and write
+the user interface's own formats (settings, sessions, themes, the search's hits), and the shell
+loop on top joins the reducer to them. The table of layers is `scripts/layers.txt` and the gate is
+`scripts/layer-check.sh`, a stage of the QA suite: it fails on an upward import, a cycle between
+layers, a module the table does not place, and an import of the `Lean` library anywhere in the user
+interface's core. The table has no exceptions.
+
+Two names do not follow their module, so that their many users did not have to change: the
+reducer's {name}`Ideil.Term.Event` is defined in the user interface's `Ideil.UI.Event`, since one
+of its cases carries the user interface's message type (the terminal's decoder produces the
+narrower {name}`Ideil.Term.InputEvent`); and {name}`Ideil.Core.Document.load` and `save` are
+defined in `Ideil.Project.Document`, since they do IO. The chapters point these out where they
+matter.
 
 # The Pure Reducer
 %%%
@@ -226,9 +259,11 @@ tag := "arch-overview-io"
 IDEiL aims to be Lean all the way down to the system calls, and keeps account of where it is not.
 
 * The *reducer and the views* do no IO at all, and import neither `Lean.*` nor the engines: their
-  import closure is the core library, `Std`, and IDEiL's own pure modules. (This rule is kept by
-  the structure of the code — the user interface has its own copies of a few small types, such as
-  diagnostic severities, so that it does not need the engine's — rather than by a gate.)
+  import closure is the core library, `Std`, and IDEiL's own pure modules. The layer gate checks
+  it: the user interface's core may import only the pure layers, and nothing it imports,
+  transitively, may come from the `Lean` library or from the runtime, kernel, engine and project
+  layers. (The user interface has its own copies of a few small types, such as diagnostic
+  severities, so that it does not need the engine's.)
 * *File, process, socket and pty calls* go through `Ideil.Rt` and its three C files of one-syscall
   wrappers, with a fourth, `c/ideil_term.c`, for the terminal's raw mode and signals
   ({ref "arch-rt"}[The Runtime Layer]); the policy is Lean.
