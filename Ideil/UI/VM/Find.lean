@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.State
 import Ideil.UI.KeyMap
 import Ideil.UI.Codicon
@@ -41,13 +45,16 @@ deriving Repr, BEq, Inhabited
 
 instance : Named Target where
   name
-    | .box => "find" | .input => "find.input" | .toggle => "find.toggle" | .replaceInput => "find.replaceInput"
+    | .box => "find" | .input => "find.input" | .toggle => "find.toggle"
+    | .replaceInput => "find.replaceInput"
     | .button b => "find." ++ match b with
       | .prev => "prev" | .next => "next" | .matchCase => "case" | .close => "close"
-      | .replaceOne => "replace" | .replaceAll => "replaceAll" | .wholeWord => "word" | .regex => "regex"
+      | .replaceOne => "replace" | .replaceAll => "replaceAll" | .wholeWord => "word"
+      | .regex => "regex"
 
 /-- One of the bar's text fields. -/
 structure FieldVM where
+  /-- The field's text. -/
   text : String
   /-- The text cursor (a codepoint index) while this field is the active one, else 0. -/
   cursor : Nat
@@ -59,6 +66,7 @@ deriving Repr, BEq, Inhabited
 
 /-- One of the bar's buttons. -/
 structure ButtonVM where
+  /-- Which button it is. -/
   button : FindButton
   /-- On the replace row (else the find row). -/
   replaceRow : Bool
@@ -74,7 +82,9 @@ deriving Repr, BEq, Inhabited
 
 /-- The find bar as both painters show it. -/
 structure FindVM where
+  /-- The find field. -/
   find : FieldVM
+  /-- The replace field. -/
   replace : FieldVM
   /-- The replace row is open. -/
   showReplace : Bool
@@ -92,13 +102,16 @@ structure FindVM where
   replaceKey : String
 deriving Repr, Inhabited
 
-/-- The buttons of a find bar (`on` all false): `[↑] [↓] [Aa] [ab] [.*] [×]`, then `[Replace] [All]`. -/
+/-- The buttons of a find bar (`on` all false): `[↑] [↓] [Aa] [ab] [.*] [×]`, then
+`[Replace] [All]`. -/
 def buttonTable : Array ButtonVM :=
-  let b (button : FindButton) (label icon : String) (option := false) (replaceRow := false) : ButtonVM :=
+  let b (button : FindButton) (label icon : String) (option := false) (replaceRow := false) :
+      ButtonVM :=
     { button, replaceRow, option, on := false, label, icon := Codicon.cp icon }
   #[b .prev "[↑]" "arrow-up", b .next "[↓]" "arrow-down", b .matchCase "[Aa]" "case-sensitive" true,
     b .wholeWord "[ab]" "whole-word" true, b .regex "[.*]" "regex" true, b .close "[×]" "close",
-    b .replaceOne "[Replace]" "replace" (replaceRow := true), b .replaceAll "[All]" "replace-all" (replaceRow := true)]
+    b .replaceOne "[Replace]" "replace" (replaceRow := true),
+    b .replaceAll "[All]" "replace-all" (replaceRow := true)]
 
 /-- The view model of find state `f` (`replaceKey`: the key named in the terminal's hint). -/
 def ofFind (f : FindState) (replaceKey : String := "Ctrl-F") : FindVM :=
@@ -109,7 +122,8 @@ def ofFind (f : FindState) (replaceKey : String := "Ctrl-F") : FindVM :=
   let buttons := (if f.showReplace then buttonTable else buttonTable.filter (!·.replaceRow)).map
     fun b => { b with on := on b.button }
   { find := field f.query (f.field == .find), replace := field f.replacement (f.field == .replace),
-    showReplace := f.showReplace, focused := f.focused, count := f.countText, empty := f.query.isEmpty,
+    showReplace := f.showReplace, focused := f.focused, count := f.countText,
+    empty := f.query.isEmpty,
     countIsError := f.hits.isEmpty && !f.query.isEmpty, buttons, replaceKey }
 
 /-- The find bar of state `s` (`none`: closed). The GUI names its own replace key. -/

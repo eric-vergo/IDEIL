@@ -1,20 +1,25 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.VM.Find
 
 /-!
 # The find bar in cells
 
-The cell painter of the find bar (`VM.Find.FindVM`; the terminal, and the GUI's canvas under the pixel
-widget): one or two rows right above the message line (`Layout.find`), the label column (` Find:`,
-` Replace:`), the field, the count and a hint, and the buttons right-aligned one cell from the edge.
-The right part shortens first: the hint, then the count. On a bar too narrow for the buttons the hints
-name the keys instead.
+The cell painter of the find bar (`VM.Find.FindVM`; the terminal, and the GUI's canvas under the
+pixel widget): one or two rows right above the message line (`Layout.find`), the label column
+(` Find:`, ` Replace:`), the field, the count and a hint, and the buttons right-aligned one cell
+from the edge. The right part shortens first: the hint, then the count. On a bar too narrow for the
+buttons the hints name the keys instead.
 
 ```
 | Find:    query                       3/12  Ctrl-F replace [↑] [↓] [Aa] [ab] [.*] [×] |
 | Replace: text                                     Alt-Enter all  [Replace] [All]     |
 ```
 
-`cells` draws the bar and returns its hit rectangles (`cellHits`): the box, the field rows, the buttons.
+`cells` draws the bar and returns its hit rectangles (`cellHits`): the box, the field rows, the
+buttons.
 -/
 
 namespace Ideil.UI.CellFind
@@ -36,7 +41,8 @@ button's cells (right-aligned one cell from the edge; none on a row too narrow f
 def cellHits (vm : FindVM) (rc : Rect) : CellHits Target := Id.run do
   if rc.isEmpty then return #[]
   let mut out : CellHits Target := #[(.box, rc), (.input, { rc with h := 1 })]
-  if vm.showReplace && rc.h ≥ 2 then out := out.push (.replaceInput, { rc with y := rc.y + 1, h := 1 })
+  if vm.showReplace && rc.h ≥ 2 then
+    out := out.push (.replaceInput, { rc with y := rc.y + 1, h := 1 })
   for (r, replaceRow) in #[(0, false), (1, true)] do
     let bs := vm.row replaceRow
     if bs.isEmpty || r ≥ rc.h then continue
@@ -80,7 +86,8 @@ def cells (scr : Screen) (vm : FindVM) (rc : Rect) (th : Theme) :
     let bw := if btns.isEmpty then 0 else buttonsW (btns.map (·.1)) + 1
     -- the right part shrinks first: hint, then the count
     let room := rc.w - min rc.w (labelW + bw)
-    let right := if right.length + 12 ≤ room then right else if count.length + 12 ≤ room then count else ""
+    let right := if right.length + 12 ≤ room then right
+      else if count.length + 12 ≤ room then count else ""
     let rx := rc.x + rc.w - bw - right.length - (if right.isEmpty then 0 else 1)
     let fieldW := rx - (rc.x + labelW) - (if right.isEmpty then 0 else 1)
     let cs := fv.text.toList
@@ -97,7 +104,8 @@ def cells (scr : Screen) (vm : FindVM) (rc : Rect) (th : Theme) :
       let bst : Style := if b.on then { th.panelSel with bold := true }
         else { th.accent with bg := th.tabBar.bg, bold := true }
       scr := scr.putStr y br.x b.label bst br.w
-    let c := if fv.active && vm.focused then some (y, rc.x + labelW + listWidth ((cs.drop off).take (cur - off)))
+    let c := if fv.active && vm.focused then
+        some (y, rc.x + labelW + listWidth ((cs.drop off).take (cur - off)))
       else none
     return (scr, c)
   let r1 := if count.isEmpty then hint1 else if hint1.isEmpty then count else s!"{count}  {hint1}"

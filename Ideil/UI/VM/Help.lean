@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.State
 import Ideil.UI.KeyMap
 import Ideil.UI.VM.Types
@@ -13,7 +17,8 @@ What the key reference (`Mode.help`, F1, Help ▸ Key Reference) shows, for both
 
 The two views differ on purpose in how a row reads: the terminal shows its text line (`keys`
 padded to 22 columns, then the title; a legend line as written), the GUI a title on the left and the
-keys as key caps on the right (the line split at its first run of two spaces). Each row carries both.
+keys as key caps on the right (the line split at its first run of two spaces). Each row carries
+both.
 The rows depend only on the key map and the front end, so they are computed once (`guiRows`,
 `tuiRows`).
 -/
@@ -47,6 +52,7 @@ deriving Repr, BEq, Inhabited
 structure HelpVM where
   /-- The title line (the terminal's first row). -/
   title : String
+  /-- The command rows, then the legend rows. -/
   rows : Array Row
   /-- The first row shown (`State.helpScroll`). -/
   scroll : Nat
@@ -62,15 +68,16 @@ def split (l : String) : String × String :=
   | [t] => ("", t.trimAscii.toString)
   | k :: rest => (k.trimAscii.toString, (String.intercalate "  " rest).trimAscii.toString)
 
-/-- The rows of the reference of the GUI (`gui`) or the terminal: the commands' (keys, title) from the
-key map itself (the text lines lose the split when the keys are longer than their 22 columns), then
-the legend lines. -/
+/-- The rows of the reference of the GUI (`gui`) or the terminal: the commands' (keys, title) from
+the key map itself (the text lines lose the split when the keys are longer than their 22
+columns), then the legend lines. -/
 def rowsOf (gui : Bool) : Array Row :=
   let lines := KeyMap.helpLines gui
   let refs := Command.all.filterMap fun c =>
     let ks := ", ".intercalate (KeyMap.shellKeysFor gui c).toList
     if ks.isEmpty then none else some (ks, c.title)
-  let cmds := refs.mapIdx fun i (keys, title) => { keys, title, line := lines.getD (i + 1) "", legend := false }
+  let cmds := refs.mapIdx fun i (keys, title) =>
+    { keys, title, line := lines.getD (i + 1) "", legend := false }
   let legend := (lines.extract (1 + refs.size) lines.size).map fun line =>
     let (keys, title) := split line
     { keys, title, line, legend := true }
