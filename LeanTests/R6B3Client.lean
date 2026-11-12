@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
 import Lean.Data.Lsp.Communication
 import Ideil.Engine.Client
 import Ideil.Engine.External
@@ -137,7 +142,6 @@ def timed {α : Type} (act : IO α) : IO (α × Nat) := do
   let t0 ← IO.monoMsNow
   let a ← act
   return (a, (← IO.monoMsNow) - t0)
-
 
 /-! ## The core, against an in-process fake peer -/
 
