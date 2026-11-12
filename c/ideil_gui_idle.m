@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The GUI's idle wait: when nothing changed, IdeilGui.Loop skips the frame (no BeginDrawing / EndDrawing,
  * so raylib neither swaps nor polls) and waits here, on the main thread, up to `ms` for a Cocoa event. The
  * event is only peeked (dequeue:NO), so raylib's next PollInputEvents takes it with its edges intact. Also

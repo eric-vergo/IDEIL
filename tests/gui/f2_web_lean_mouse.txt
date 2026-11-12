@@ -1,0 +1,29 @@
+# Round 6 F-2 (QA9-202): the web toolbar's Lean on blueprint pages, by mouse (tests/gui/t1b.sh flow `lean`: the
+# fake blueprint project of tests/fixtures/blueprint/mkproj.sh with the B8 fixture site as its built site and the
+# site's B8/Alpha.lean). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and T1b steps (`web 1 clicktext`
+# follows a link inside the page; `expect`).
+resize 140 40
+wait 1500
+menu Blueprint Open
+expect 20000 page 1 title = B8 Fixture Blueprint
+# the home page documents one node (B8.home, not in the project's files): Lean looks for it
+mouse click @web:lean
+expect 15000 message ~ B8.home was not found
+# a chapter of two nodes, four declarations: a pick; its first row opens B8.alpha
+web 1 clicktext Chapter One
+expect 15000 page 1 title = Chapter One
+expect 15000 webtabs ~ Chapter-One
+mouse click @web:lean
+expect 10000 overlay ~ Lean declarations on this page
+shot f2_web_lean_pick.png
+mouse click @pick.row:0
+expect 15000 file ~ B8/Alpha.lean
+expect line ~ theorem alpha
+# Reveal in Blueprint puts the node in the URL: Lean opens that node's first declaration's pick (two)
+menu Blueprint Reveal in Blueprint
+expect 15000 page 1 url ~ #thm-alpha
+mouse click @web:lean
+expect 10000 overlay ~ Lean declarations on this page
+mouse click @pick.row:1
+expect 15000 line ~ theorem alpha_aux
+quit

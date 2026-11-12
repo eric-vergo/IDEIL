@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The supervised engine's watchdog, driven through `ideil-engine --watch`.
 #   1. RSS (faked with IDEIL_WORKER_RSS_FAKE): no respawn below baseline + growth, one respawn on
 #      growth (note `worker restarted at N MB (baseline M MB)`), none again inside the gap.

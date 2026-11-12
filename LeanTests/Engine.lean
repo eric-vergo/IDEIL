@@ -695,6 +695,9 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
     if (← Supervised.sample pid0 none).isNone then gone := true; break
     IO.sleep 100
   check r "QA7-311: the previous worker process has exited (its memory released)" gone s!"pid {pid0} still listed"
+  -- round 6 F-2 (flake under load): the new worker replays the document first; an evaluation started
+  -- meanwhile counted the replay's import loading as its own growth (RSS 115 MB) and was stopped
+  let _ ← eng.waitIdle 60000
   let ds2 ← eng.evalScratch "#eval two + 2"
   check r "QA7-311: the next scratch command answers in the new worker" (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
   let st2 ← eng.status

@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Terminal tests of settings whose effect is on the raw output stream, not on the screen.
 
 `IDEIL_NO_ALT_SCREEN=1` keeps the main screen (no `ESC [?1049h`), `IDEIL_NO_MOUSE=1` never turns

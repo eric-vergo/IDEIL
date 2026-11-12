@@ -765,6 +765,11 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       | none => return Event.app (.webEvent "viewerEnded" 0 "")
     sh := { sh with jobs := sh.jobs.push t }
   | .io .stopSite => Ideil.Project.Serve.stop (← Ideil.Project.Session.canonical sh.st.bpRoot.toString)
+  | .io (.pageDecls id dir rel page) =>  -- round 6 F-2: the web toolbar's Lean
+    let t ← IO.asTask (prio := .dedicated) do
+      let ds ← try Ideil.Project.BlueprintAnchors.pageDecls (dir / rel) catch _ => pure #[]
+      return Event.app (.webDecls id page ds)
+    sh := { sh with jobs := sh.jobs.push t }
   | .io (.findSource root rel line) =>
     let t ← IO.asTask (prio := .dedicated) do
       let p? ← try Ideil.Project.BlueprintAnchors.resolveSource root rel catch _ => pure none

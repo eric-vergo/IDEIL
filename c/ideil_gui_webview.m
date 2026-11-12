@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Web tabs: one WKWebView per tab id, in a host view (c/ideil_gui_webview3.m) placed in the editor window's
  * content view above the GL view (show: a frame in window points, top-left origin; hide: hidden); detached
  * tabs live in their own window (c/ideil_gui_webview2.m). Events "kind\tid\targ" for Lean (at most 64,

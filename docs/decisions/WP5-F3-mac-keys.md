@@ -20,3 +20,7 @@ Unchanged: Option-Backspace / Option-Delete (word delete), Cmd-Home / Cmd-End, C
 the title bar's arrows. Alt-Left / Alt-Right still go back / forward outside the editor and in
 the terminal `ideil`. These keys are not `KeyMap.table` rows (a binding cannot tell Cmd from Ctrl),
 so they have no `docs/FEATURES.md` rows of their own; the stub checks are `F3Round5` "QA8-312 …".
+
+Round 6 F-2 (QA9-201): the key map now has the macOS GUI's own rows (Option-Left / Right word moves,
+Control-minus Go Back), the shadowed `Ctrl-` rows are left out of the app's menus, palette and key
+reference, and `macTextKey` keeps only the text keys: `docs/decisions/WP6-F2-keys.md`.

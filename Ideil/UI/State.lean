@@ -185,6 +185,11 @@ inductive AppJob where
   `Project.Serve` key `docs`, beside any blueprint server; answer: `AppMsg.docsServed`). -/
   | serveDocs
   -- D1 end
+  -- F2 begin
+  /-- Round 6 F-2: the Lean declarations of page `rel` of the site `dir` for web tab `id`, whose
+  page is `page` (`BlueprintAnchors.pageDecls`; answer: `AppMsg.webDecls`). -/
+  | pageDecls (id : Nat) (dir : System.FilePath) (rel page : String)
+  -- F2 end
 deriving Repr, BEq, Inhabited
 
 /-- Round 4 B1: what `Cmd.blueprint` asks the engine bridge to do. -/

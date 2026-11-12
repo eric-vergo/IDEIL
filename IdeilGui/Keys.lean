@@ -61,8 +61,10 @@ where
     | 48 => some (.char '0')   -- KEY_ZERO
     | 49 => some (.char '1')   -- KEY_ONE (round 4 C4: Cmd-1 focuses the first editor group)
     | 50 => some (.char '2')   -- KEY_TWO
+
     | 46 => some (.char '.')   -- KEY_PERIOD (E3: Ctrl-. / Cmd-. quick fix)
-    | _ => none
+    -- round 6 F-2: KEY_THREE..KEY_NINE (Control-<digit> switches tabs in the macOS GUI)
+    | n => if 51 ≤ n && n ≤ 57 then some (.char (Char.ofNat n)) else none
 
 /-- Decode one frame's events with their modifiers. Character events while Ctrl/Cmd is
 held are dropped: the key event already produced `.ctrl c`. Characters never carry

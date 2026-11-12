@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * UI text without CoreText (IDEIL_UI_TEXT=stb; else c/ideil_gui_uitext.c): SF Pro, bold Helvetica Neue Bold,
  * glyphs it lacks from the editor's chain, drawn and measured with the same advances (so Lean's `UiMetrics` is
  * exact); and TrueType helpers for stb_truetype. Main thread. C: raylib's Font and Vector2 pass by value. */

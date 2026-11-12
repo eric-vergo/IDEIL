@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """End-to-end editor tests over a pseudo-terminal.
 
 The editor core runs with the engine off, so the status bar is deterministic: typing, saving and

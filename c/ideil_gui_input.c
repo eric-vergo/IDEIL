@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The GUI's mouse events, pointer shape, clipboard, window title and DPI scale. Every raylib call runs on the
  * main thread via MAIN (c/ideil_gui_main.c); decoding (pixels to cells, kinds, modifiers) is Lean
  * (IdeilGui.Mouse). C: raylib returns Vector2 by value and must be called on the main thread. */

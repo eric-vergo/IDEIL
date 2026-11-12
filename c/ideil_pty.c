@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Pseudo-terminals for the integrated terminal: openpt + fork/setsid/TIOCSCTTY/execve, TIOCSWINSZ,
  * tcgetpgrp, poll(2); any thread. Policy (argv/env, PATH lookup, write queue, EOF/EIO, close/kill) is
  * Lean (Ideil/Rt/Pty.lean). C: no Lean binding, and posix_spawn cannot give the child a controlling tty. */

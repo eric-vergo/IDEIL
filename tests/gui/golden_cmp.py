@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Golden-image comparison for scripts/gui-regress.sh and tests/gui/golden.sh.
 
     python3 tests/gui/golden_cmp.py <golden.png> <actual.png> <diff.png> [mask ...]

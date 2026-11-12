@@ -83,10 +83,14 @@ def sampleGoals : UIGoals := { goals := #[{
   typeSpans := #[#[{ start := 0, stop := 1, kind := "local" }, { start := 4, stop := 5, kind := "literal" },
                    { start := 8, stop := 9, kind := "local" }]] }] }
 
+/-- Round 6 F-2 (QA9-203): the sample document's path; `View` draws its gutter marks as the
+editor's (blank cells with pixel chrome, the codicons from `PxThemeSample`). -/
+def samplePath : System.FilePath := "theme_sample.lean"
+
 /-- The throwaway sample document. -/
 def sampleDoc : EditorDoc :=
   { buf := (Buffer.ofLines sampleLines).setCursor ⟨8, 10⟩, anchor := some ⟨8, 4⟩,
-    doc := { path := "theme_sample.lean", displayName := "theme_sample.lean" },
+    doc := { path := samplePath, displayName := "theme_sample.lean" },
     readOnly := true, diagnostics := sampleDiags,
     gitHunks := some #[{ newStart := 9, newCount := 1, oldCount := 1 }, { newStart := 10, newCount := 1, oldCount := 0 }] }
 
@@ -283,6 +287,11 @@ def sampleGeo (a : Rect) : Option SampleGeo :=
          rule := if g.side then ⟨sr.x, sr.y, 1, sr.h⟩ else ⟨sr.x, sr.y, sr.w, 1⟩,
          status := if rh > 0 then ⟨rx, ry + rh - 1, rw, 1⟩ else {} }
 
+/-- Round 6 F-2: the layout the sample's rows are drawn in: its gutter and text inside the
+window layout `l` (`draw`; `PxThemeSample` draws the gutter's marks on it). -/
+def sampleLayout (l : Layout) (g : SampleGeo) : Layout :=
+  { l with gutter := ⟨g.rx, g.ry, g.gw, g.sh⟩, text := ⟨g.rx + g.gw, g.ry, g.rw - min g.rw g.gw, g.sh⟩ }
+
 /-- The mini infoview's state. -/
 def sampleIv : Infoview.InfoviewState :=
   { goals := sampleGoals, pos := ⟨1, 0⟩, messagesAt := #[sampleDiags[0]!] }
@@ -457,13 +466,13 @@ def draw (scr : Screen) (s : State) (l : Layout) (drawRow : Screen → State →
       scr := scr.putStr (actionRow a) (a.x + bx) act.label st bw
   -- the sample: on the right, or under the list (F-4, QA6-401)
   if let some g := sampleGeo a then
-    let (rx, ry, rw, rh, sh, gw, ivH) := (g.rx, g.ry, g.rw, g.rh, g.sh, g.gw, g.ivH)
+    let (rx, ry, rw, rh, sh, ivH) := (g.rx, g.ry, g.rw, g.rh, g.sh, g.ivH)
     let dimSt : Style := { th.dim with bg := th.editor.bg }
     if g.side then
       for r in [0:g.rule.h] do scr := scr.set (g.rule.y + r) g.rule.x { ch := '│', style := dimSt }
     else scr := scr.fill g.rule.y g.rule.x g.rule.w { ch := '─', style := dimSt }
     let ss := sampleState s
-    let sl : Layout := { l with gutter := ⟨rx, ry, gw, sh⟩, text := ⟨rx + gw, ry, rw - min rw gw, sh⟩ }
+    let sl := sampleLayout l g
     for r in [0:min sh sampleLines.size] do scr := drawRow scr ss sl r
     -- mini infoview
     if ivH > 0 then
