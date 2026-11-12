@@ -1,19 +1,28 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
 import LeanTests.Support
 
-/-! WP3-U3 checks (macOS menu bar, docs/decisions/WP3-U3-mac-menus.md), run from
+/-!
+# macOS menu bar tests
+
+Checks of the macOS menu bar (`docs/decisions/WP3-U3-mac-menus.md`), run from
 `LeanTests/Gui.lean`'s `main`: the menu table, `keySpec`, `encode`, the `AppMsg.command`
-reducer arm and the stub backend's `buildMenu` / `pollMenu`. -/
+reducer arm and the stub backend's `buildMenu` / `pollMenu`.
+-/
 
 namespace U3Menus
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check withTempDir)
 
-def idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
+private def idOf (c : Command) : Nat := (Menu.flat.findIdx? (·.cmd == some c)).getD 0
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- the table: titled entries run a command or a native selector; every key label resolves
   let bad := Menu.flat.filter fun e =>
@@ -22,15 +31,21 @@ def run (check : Check) : IO Unit := do
       !(e.label.contains ' ') && !(System.Platform.isOSX && e.label.startsWith "Ctrl-"))
   check "menus: every entry has a title and an action, every key resolves" bad.isEmpty
     s!"{bad.map (·.title)}"
-  check "menus: App, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help"  -- round 4 B1: Blueprint; M3: Lean, Git, Terminal
-    (Menu.menus.map (·.1) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window", "Help"]) ""
-  -- WP4-W1: the File menu's layout (Open File / Folder / Recent, Close Folder; Go keeps Go to File…); round 4 M3:
-  -- Revert File, the Explorer group, Copy Path / Reveal in Sidebar, Close Other Tabs (Quit is the TUI's only)
-  let fileTitles := ((Menu.menus.find? (·.1 == "File")).map fun (_, es) => es.map (·.title)).getD #[]
+  check "menus: App, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help"
+    (Menu.menus.map (·.1) ==
+        #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint", "Terminal", "Window",
+          "Help"]) ""
+  -- The File menu's layout (Open File / Folder / Recent, Close Folder; Go keeps Go to File…),
+  -- Revert File, the Explorer group, Copy Path / Reveal in Sidebar, Close Other Tabs (Quit is the
+  -- TUI's only)
+  let fileTitles :=
+      ((Menu.menus.find? (·.1 == "File")).map fun (_, es) => es.map (·.title)).getD #[]
   check "menus: File = New File, Open File…, Open Folder…, Open Recent…, Close Folder, —, Save, …"
     (fileTitles == #["New File", "Open File…", "Open Folder…", "Open Recent…", "Close Folder", "",
-      "Save", "Save All", "Revert File", "", "Explorer: New File…", "Explorer: New Folder…", "Explorer: Rename…", "Explorer: Delete…", "Explorer: Refresh", "",
-      "Copy Path", "Reveal in Sidebar", "", "Restore from Recovery Copy", "", "Close Tab", "Close Other Tabs"] &&
+      "Save", "Save All", "Revert File", "", "Explorer: New File…", "Explorer: New \
+            Folder…", "Explorer: Rename…", "Explorer: Delete…", "Explorer: Refresh", "",
+      "Copy Path", "Reveal in Sidebar", "", "Restore from Recovery Copy", "", "Close Tab", "Close \
+            Other Tabs"] &&
      (Menu.flatWithMenu.any fun (m, e) => m == "Go" && e.cmd == some .quickOpen)) s!"{fileTitles}"
   check "menus: Quit runs Command.quit (IDEiL's confirmation), not terminate:"
     ((Menu.flat.find? (·.title == "Quit IDEiL")).bind (·.cmd) == some .quit) ""
@@ -41,7 +56,8 @@ def run (check : Check) : IO Unit := do
     ("Cmd-Alt-H", "5h")]
   let wrong := ks.filter fun (l, w) => Menu.keySpec l != w
   check "keySpec renders labels" wrong.isEmpty s!"{wrong.map fun (l, _) => (l, Menu.keySpec l)}"
-  check "keySpec: keys macOS owns get none" (!System.Platform.isOSX || Menu.keySpec "Ctrl-H" == "") ""
+  check "keySpec: keys macOS owns get none" (!System.Platform.isOSX || Menu.keySpec "Ctrl-H" == "")
+      ""
   if System.Platform.isOSX then
     check "keyEquiv: Save is Cmd-S, Replace Cmd-Alt-F, Palette Cmd-Shift-P"
       (Menu.keyEquiv .save == "Cmd-S" && Menu.keyEquiv .findReplace == "Cmd-Alt-F" &&
@@ -54,7 +70,8 @@ def run (check : Check) : IO Unit := do
      saveLine == s!"File\tSave\t{Menu.keySpec (Menu.keyEquiv .save)}\t{idOf .save}" &&
      enc.any (·.endsWith "\thide:")) saveLine
   -- the reducer: AppMsg.command saves; with the palette open it closes it first
-  let ed : EditorDoc := { doc := { path := "/tmp/u3-a.lean", dirty := true }, buf := Buffer.ofString "x" }
+  let ed : EditorDoc :=
+      { doc := { path := "/tmp/u3-a.lean", dirty := true }, buf := Buffer.ofString "x" }
   let dirty : State := { docs := #[ed], cols := 120, rows := 30 }
   let (_, c1) := update dirty (.app (.command .save))
   check "AppMsg.command .save saves" (c1.contains .save) s!"{repr c1}"
@@ -82,6 +99,7 @@ def run (check : Check) : IO Unit := do
     check "pollMenu: Toggle Sidebar from the menu (unknown ids ignored)" (!sh.st.prefs.sidebar) ""
     r.menuRef.set #[idOf .zoomIn]
     let some sh ← step b {} sh | check "menu zoom step" false ""; return
-    check "pollMenu: View > Zoom In reloads the font" (sh.fontPx == 13 && (← r.fontRef.get) == 13) s!"{sh.fontPx}"
+    check "pollMenu: View > Zoom In reloads the font" (sh.fontPx == 13 && (← r.fontRef.get) == 13)
+        s!"{sh.fontPx}"
 
 end U3Menus

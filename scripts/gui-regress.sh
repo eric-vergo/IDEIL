@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # GUI regressions for fixes that need the real raylib app (scripted input via
 # scripts/gui-drive.sh, docs/QA-GUI.md), with pixel checks on the window shots.
 #   tests/gui/qa6_a12_ctrl_b.txt  on nav.lean   Ctrl-B leaves no sidebar edge line

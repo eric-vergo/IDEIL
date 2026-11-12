@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The Open Folder / Open File panel and the documents sent to the running app (`open -a IDEiL x`, a Dock or
  * Finder drop, Open With). After launch GLFW's application delegate has no application:openFiles:, so AppKit
  * would hand the event to NSDocumentController, whose error alert would run modally inside a main-thread job

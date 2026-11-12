@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The golden-image comparison of the chrome's stable states (scripts/gui-regress.sh; docs/QA-GUI.md
 # "Golden images"). Runs tests/gui/golden_mouse.txt (the reference state, scripts/v3-shots.sh's
 # steps) on a copy of tests/fixtures/v3review at a FIXED folder name (<base>/review, <base> =

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--test] [--dmg] [--install] [--no-docs] [--out DIR]

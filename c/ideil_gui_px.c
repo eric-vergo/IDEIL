@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Pixel chrome: a store of drawing ops in window points (Lean's `ChromeOp`, packed by IdeilGui.Raylib):
  * filled / stroked / anti-aliased rounded rectangles (c/ideil_gui_shape.c), lines, UI text, Codicons, images,
  * clip rectangles (a stack, each intersected with the one below). Replaced when Lean's ops change, replayed

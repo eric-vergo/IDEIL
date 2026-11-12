@@ -33,7 +33,7 @@ merges its rows, so it needs a build (`lake build`, and for `LeanTests/` the tes
 Every violation line has the same shape, which is what an agent reads:
 
 ```
-Ideil/Core/Buffer.lean:1:1: header: missing copyright header [--fix-safe]
+Ideil/Core/Buffer.lean:1:1: header: missing header [--fix-safe]
 Ideil/UI/State.lean:201:3: ticket: ticket reference `WP2-C` in a docstring
 Ideil/Core/Buffer.lean:25: doc: undocumented public structure `Ideil.Core.Buffer`
 ```
@@ -47,7 +47,7 @@ package's entries when the package is clean, and from then on a violation there 
 
 | Rule | Checked by | `--fix-safe` | In short |
 |---|---|---|---|
-| `header` | style-check | inserts it when missing | the five-line Apache header, exactly |
+| `header` | style-check | inserts it when missing | the four-line header (licence and authors, no copyright line), exactly |
 | `module-doc` | style-check | no | `/-!` with a `# Title` first after the imports |
 | `line-length` | style-check | no | ≤ 100 codepoints (URL and import lines exempt) |
 | `ticket` | style-check | no | no WP…/QA…/F-…/round N/package ids in comments, docstrings, Verso text |
@@ -66,13 +66,12 @@ package's entries when the package is clean, and from then on a violation there 
 
 ## File header (`header`)
 
-Every file starts with exactly these five lines, then the imports:
+Every file starts with exactly these four lines, then the imports:
 
 ```lean
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Text
 import Ideil.Core.KeyValue
@@ -80,8 +79,10 @@ import Ideil.Core.KeyValue
 
 A file without imports has a blank line, then the module docstring. A file using the module system
 (`manual/Manual/Meta.lean`) has `module` on the line after the header, as in Mathlib. The header is
-literal: the gate compares the five lines, so a different year, a second author or a stray line is
-"malformed" and fixed by hand. `--fix-safe` inserts the block into a file that has none. Generated
+literal: the gate compares the four lines, so a different name or a stray line is "malformed" and
+fixed by hand. There is no copyright line: the header names the licence (the `LICENSE` file) and the
+authors (`docs/decisions/WP6-H1-headers.md`). `--fix-safe` inserts the block into a file that has
+none and rewrites the former header, the one with a copyright line, into it. Generated
 files (`Ideil/Edit/AbbrevTable.lean`, `Ideil/UI/ThemeVsCode.lean`, `Ideil/UI/Codicon.lean`,
 `manual/Manual/NonLean.lean`) are checked too, but `--fix-safe` skips them: their sync stages compare
 them with the generator's output, so the generator emits the header (and wraps its lines).
@@ -401,7 +402,7 @@ docstring of the markup it defines).
 | `fun x ↦` preferred | `fun x =>` (2,500 uses) and `↦` both fine | Lean core writes `=>`; converting is churn with no gain for readers. |
 | No empty lines inside declarations (linter) | allowed | IDEiL's long `do` blocks (reducers, effect runners) use blank lines to separate steps. |
 | Imports sorted within groups | order not checked | Order has no meaning to Lean; a sort over 300 files is churn. |
-| Copyright line lists the authors of each file | one fixed header | One author; the gate checks a literal, which needs no judgement. |
+| Copyright line lists the authors of each file | no copyright line; one fixed header naming licence and authors | One author; the gate checks a literal, which needs no judgement. |
 | `snake_case` theorem names drive most naming | `def`-heavy: lowerCamelCase / UpperCamelCase per Lean 4 | An application names functions and types; the theorem rule applies where there are theorems. |
 | Long-file linter (1,500 lines) | not adopted | Module size is the refactor's concern (`ROUND6-REVIEW.md` §4); `State.lean` is 1,963 lines on purpose until it is split. |
 | Unicode allow-list linter | not adopted | IDEiL's tables are Unicode data (abbreviations, box drawing, icons, terminal glyphs). |

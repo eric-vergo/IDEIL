@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * On-demand fallback glyphs: a code point no fixed font of c/ideil_gui_font.c has (CJK, Hangul, ₖ, ...) is
  * remembered, and the next frame (ideil_gui_begin) loads small fonts holding exactly those code points, then
  * asks Lean for a full repaint, so atlases stay small. Colour emoji (an sbix .ttc) stay `?`. Main thread

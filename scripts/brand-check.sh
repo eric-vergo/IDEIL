@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Brand gate: the product is "IDEiL" in everything a person reads. Exits 0 iff no tracked
 # text file (git ls-files; binaries skipped) has
 #   1. the token IDEIL (word-bounded, case-sensitive), except
@@ -144,7 +143,7 @@ EOF
 
 case "${1:-}" in
   --selftest) selftest ;;
-  -h|--help) sed -n '5,22p' "$0" ;;
+  -h|--help) sed -n '4,21p' "$0" ;;
   "") check "$(cd "${BRAND_ROOT:-$here/..}" && pwd)" ;;
   *) echo "brand-check: unknown argument $1" >&2; exit 2 ;;
 esac

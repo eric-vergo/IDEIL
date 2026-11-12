@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Stub
 import IdeilGui.Menu
 import IdeilGui.Script
@@ -6,7 +10,10 @@ import Ideil.Project.Docs
 import LeanTests.B8Web
 import LeanTests.Support
 
-/-! Round 6 D1, run from `LeanTests/Gui.lean`'s `main`:
+/-!
+# Help menu and the documentation server
+
+Run from `LeanTests/Gui.lean`'s `main`:
 
 1. `Project.Serve` with keys: two sites at once (the manual and a blueprint), a second key does not
    stop the first, the same key and root reuse the server, the same key with another root replaces
@@ -17,11 +24,12 @@ import LeanTests.Support
    (GUI; a second answer reuses it, a served blueprint keeps its URL) or the viewer (terminal); no
    manual → the reason as the message; Help: About IDEiL; Key Reference under its Help name;
 4. the menus: `Help` in the shared tree (Documentation, Key Reference, —, About IDEiL; Key
-   Reference no longer in View), the macOS bar ends `Window, Help`, the Help ids run their
+   Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
    commands, About IDEiL there is the native About panel; the palette lists the commands; the
    mouse script `tests/gui/d1_help_mouse.txt` is mouse-only and uses the Help menu.
 
-Status: `docs/status/WP6-D1.md`. -/
+See `docs/status/WP6-D1.md`.
+-/
 
 namespace R6D1Help
 
@@ -29,16 +37,18 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check cmd evs)
 
 private def tui : State :=
-  { docs := #[{ buf := Buffer.ofString "a\n", doc := { path := "/w/f.lean" } }], cols := 100, rows := 24 }
+  { docs := #[{ buf := Buffer.ofString "a\n", doc := { path := "/w/f.lean" } }], cols :=
+      100, rows := 24 }
 
 open Ideil.Project.Serve in
-def serve (check : Check) : IO Unit := do
+private def serve (check : Check) : IO Unit := do
   let fx ← IO.FS.realPath B8Web.fixture
   let other ← IO.FS.realPath (fx / "Chapter-One")
   let docs ← start other docsKey
   let bp ← start fx "/w/project"
   try
-    check "D1 serve: two keys, two servers, two ports" (docs.port != bp.port) s!"{docs.port} {bp.port}"
+    check "D1 serve: two keys, two servers, two ports" (docs.port != bp.port)
+        s!"{docs.port} {bp.port}"
     let (c1, b1) ← B8Web.curl #[docs.url]
     let (c2, b2) ← B8Web.curl #[bp.url]
     check "D1 serve: both answer at once (the manual's root, the blueprint's root)"
@@ -59,7 +69,7 @@ def serve (check : Check) : IO Unit := do
     stopAll
 
 open Ideil.Project.Docs in
-def docsDir (check : Check) : IO Unit := do
+private def docsDir (check : Check) : IO Unit := do
   let c := candidates "/A/IDEiL.app/Contents/MacOS/IDEiL"
   check "D1 docs: the bundle's resources first, then the source tree"
     (c.map (·.toString) == ["/A/IDEiL.app/Contents/MacOS/../Resources/docs/html-multi",
@@ -70,7 +80,7 @@ def docsDir (check : Check) : IO Unit := do
     ((Missing.off.message.splitOn "IDEIL_DOCS=off").length > 1 &&
       (Missing.notBuilt.message.splitOn "scripts/docs-build.sh").length > 1) ""
 
-def reducer (check : Check) : IO Unit := do
+private def reducer (check : Check) : IO Unit := do
   let g := B8Web.gui
   let (g1, c1) := cmd g .helpDocs
   check "D1 Help: Documentation → serveDocs, a message" (c1.contains (.io .serveDocs) &&
@@ -85,14 +95,16 @@ def reducer (check : Check) : IO Unit := do
   let (g3, _) := evs g2 [.app (.docsServed (some url) "")]
   check "D1 docsServed again: the same tab is reused" (g3.webTabs.size == g2.webTabs.size) ""
   let (g4, c4) := evs g [.app (.docsServed none "The documentation is turned off (IDEIL_DOCS=off)")]
-  check "D1 docsServed none: the reason, no tab" (g4.message.startsWith "The documentation is turned off" &&
+  check "D1 docsServed none: the reason, no tab"
+      (g4.message.startsWith "The documentation is turned off" &&
     g4.webTabs.isEmpty && !c4.any (· matches .openUrl _ | .io (.viewerOpen _))) g4.message
   let (t1, tc) := evs tui [.app (.docsServed (some url) "")]
   check "D1 docsServed (terminal): the standalone viewer (else the browser, B8's fallback)"
     (tc.contains (.io (.viewerOpen url)) && t1.webTabs.isEmpty) s!"{repr tc}"
   let (a, _) := cmd g .helpAbout
   check "D1 Help: About IDEiL → the product line and the version"
-    ((a.message.splitOn "IDEiL").length > 1 && (a.message.splitOn Ideil.version).length > 1) a.message
+    ((a.message.splitOn "IDEiL").length > 1 && (a.message.splitOn Ideil.version).length > 1)
+        a.message
   let (k, _) := cmd g .helpKeys
   check "D1 Help: Key Reference (helpKeys = help) opens the key reference" (k.mode == .help &&
     Command.helpKeys == Command.help) ""
@@ -100,15 +112,18 @@ def reducer (check : Check) : IO Unit := do
     Command.helpAbout.title == "Help: About IDEiL" && Command.all.contains .helpDocs &&
     Command.all.contains .helpAbout && !Command.helpDocs.guiOnly) ""
 
-def menus (check : Check) : IO Unit := do
+private def menus (check : Check) : IO Unit := do
   let help := (MenuTree.entries "Help").map (·.title)
   check "D1 tree: Help = Documentation, Key Reference, —, About IDEiL"
-    (help == #["Documentation", "Key Reference", "", "About IDEiL"] && MenuTree.names.back? == some "Help") s!"{help}"
+    (help == #["Documentation", "Key Reference", "", "About IDEiL"] && MenuTree.names.back? ==
+        some "Help") s!"{help}"
   check "D1 tree: Key Reference left the View menu"
     (!(MenuTree.entries "View").any (·.cmd == some .help)) ""
   check "D1 bar: … Terminal, Window, Help (macOS order)"
-    ((Menu.menus.map (·.1)).toList.drop 8 == ["Terminal", "Window", "Help"]) s!"{Menu.menus.map (·.1)}"
-  let ids := Menu.flatWithMenu.zipIdx.filterMap fun ((m, e), i) => if m == "Help" then some (e, i) else none
+    ((Menu.menus.map (·.1)).toList.drop 8 == ["Terminal", "Window", "Help"])
+        s!"{Menu.menus.map (·.1)}"
+  let ids := Menu.flatWithMenu.zipIdx.filterMap fun ((m, e), i) =>
+      if m == "Help" then some (e, i) else none
   let docsId := (ids.find? (·.1.title == "Documentation")).map (·.2)
   let keysId := (ids.find? (·.1.title == "Key Reference")).map (·.2)
   let about := ids.find? (·.1.title == "About IDEiL")
@@ -116,18 +131,24 @@ def menus (check : Check) : IO Unit := do
     ((docsId.bind Menu.eventOf) == some (.app (.command .helpDocs)) &&
       (keysId.bind Menu.eventOf) == some (.app (.command .help))) s!"{docsId} {keysId}"
   check "D1 bar: About IDEiL in Help is AppKit's About panel"
-    ((about.map (·.1.native)) == some "orderFrontStandardAboutPanel:" && (about.bind (·.1.cmd)).isNone) ""
-  check "D1 encode: the Help menu's lines" ((Menu.encode.filter (·.startsWith "Help\t")).size == 4) ""
+    ((about.map (·.1.native)) == some "orderFrontStandardAboutPanel:" &&
+        (about.bind (·.1.cmd)).isNone) ""
+  check "D1 encode: the Help menu's lines" ((Menu.encode.filter (·.startsWith "Help\t")).size == 4)
+      ""
   let tuiRows := (MenuTree.items false "Help").map (·.title)
-  check "D1 terminal ≡ menu: Help with its three commands" (tuiRows == #["Documentation", "Key Reference", "About IDEiL"]) s!"{tuiRows}"
+  check "D1 terminal ≡ menu: Help with its three commands"
+      (tuiRows == #["Documentation", "Key Reference", "About IDEiL"]) s!"{tuiRows}"
   let script ← IO.FS.readFile "tests/gui/d1_help_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
   check "D1 script: parses, mouse-only steps, Help ▸ Documentation and Key Reference"
     (steps.size ≥ 4 && (script.splitOn "\n").all (fun ln =>
       let w := (ln.trimAscii.toString.splitOn " ").head!
-      w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit", "expect"].contains w) &&
-      (script.splitOn "menu Help Documentation").length > 1 && (script.splitOn "menu Help Key Reference").length > 1) ""
+      w.isEmpty || w.startsWith "#" ||
+      ["wait", "move", "mouse", "menu", "resize", "shot", "quit", "expect"].contains w) &&
+      (script.splitOn "menu Help Documentation").length > 1 &&
+      (script.splitOn "menu Help Key Reference").length > 1) ""
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   serve check
   docsDir check

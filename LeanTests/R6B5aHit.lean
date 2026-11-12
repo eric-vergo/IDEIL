@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Loop
 import Ideil.UI.PxTargets
 import LeanTests.V5Polish
@@ -5,25 +9,29 @@ import LeanTests.V6Pages
 import LeanTests.R6M2Math
 import LeanTests.Support
 
-/-! The pixel hit path and the composed frame, pinned over a matrix of GUI states (run from
+/-!
+# Pixel hit path and composed frame
+
+The pixel hit path and the composed frame, pinned over a matrix of GUI states (run from
 `LeanTests/Gui.lean`'s `main`; `docs/decisions/WP6-B5-view-models.md`, "Zero-diff checks").
 
-Every scene is a pixel-chrome state (window size, zoom, side bar, panel, split, overlays, pages, math
-bitmaps). For each scene the check probes a grid of window points (every `step` points, plus the
-corners and the centre of every named target) and digests, per point, what the GUI shell makes of a
-pointer there: the cell a press stands for (`strict`) and the cell a drag stands for, the pixel action
-of a left press, the point's fraction of its text cell; then the named-target list
-(`PxTargets.lines`), a scripted press at every named target (`resolveTargets`), the composed frame
-(`render` and `PxFrame.screen`: cells, chrome ops, tiles, images, cursor). The digests are compared
-with `tests/b5/hit-digests.txt`, written by the code before the view-model refactor: a refactor of the
-hit path or of the painters must leave every digest as it was.
+Every scene is a pixel-chrome state (window size, zoom, side bar, panel, split, overlays, pages,
+math bitmaps). For each scene the check probes a grid of window points (every `step` points, plus
+the corners and the centre of every named target) and digests, per point, what the GUI shell makes
+of a pointer there: the cell a press stands for (`strict`) and the cell a drag stands for, the
+pixel action of a left press, the point's fraction of its text cell; then the named-target list
+(`PxTargets.lines`), a scripted press at every named target (`resolveTargets`), the composed
+frame (`render` and `PxFrame.screen`: cells, chrome ops, tiles, images, cursor). The digests are
+compared with `tests/b5/hit-digests.txt`, written by the code before the view-model refactor: a
+refactor of the hit path or of the painters must leave every digest as it was.
 
-- `IDEIL_B5_HIT_UPDATE=1` rewrites the digest file (only for a change that is meant to change what a
-  point hits or what a frame shows; say so in the commit).
-- `IDEIL_B5_HIT_DUMP=<dir>` writes every scene's probes as text (`<dir>/<scene>.txt`), to diff two
-  builds when a digest differs.
+- `IDEIL_B5_HIT_UPDATE=1` rewrites the digest file (only for a change that is meant to change what
+  a point hits or what a frame shows; say so in the commit).
+- `IDEIL_B5_HIT_DUMP=<dir>` writes every scene's probes as text (`<dir>/<scene>.txt`), to diff
+  two builds when a digest differs.
 
-It also prints the stub frame times (composition, the named targets, the pointer's cell). -/
+It also prints the stub frame times (composition, the named targets, the pointer's cell).
+-/
 
 namespace R6B5aHit
 
@@ -45,13 +53,16 @@ def settle (s : State) : State :=
 
 /-- A pixel-chrome GUI state on `docs` (Lean, Markdown, image names) in a `w × h` point window with
 cells of `cw × ch` hundredths of a point. -/
-def scene (w h : Nat) (paths : Array String) (cw : Nat := 722) (ch : Nat := 1800) (text : String := "") : State :=
+def scene (w h : Nat) (paths : Array String) (cw : Nat := 722) (ch : Nat := 1800)
+    (text : String := "") : State :=
   let g : PxGeom := { winW := w, winH := h, cellW := cw, cellH := ch, dpi := 200 }
   let body := if text.isEmpty then
-      "\n".intercalate ((List.range 60).map fun i => s!"theorem t{i} (n : Nat) : n + {i} = {i} + n := by omega")
+      "\n".intercalate ((List.range 60).map fun i => s!"theorem t{i} (n : Nat) : n + {i} = {i} + n \
+            := by omega")
     else text
   let docs : Array EditorDoc := paths.map fun p =>
-    ({ doc := { path := (System.FilePath.mk p) }, buf := Buffer.ofString body } : EditorDoc).withLang
+    ({ doc := { path := (System.FilePath.mk p) }, buf := Buffer.ofString body } :
+        EditorDoc).withLang
   let s := LeanTests.Support.guiDocs docs g.cols g.rows
   let s := { s with pxGeom := some g, uiMetrics := { icons := true } }
   let (cols, rows) := PxFrame.fitGrid s g
@@ -66,26 +77,30 @@ def runE (s : State) (es : List Event) : State := settle (evs s es).1
 /-- Key presses. -/
 def typeIn (s : State) (t : String) : State := runE s (t.toList.map fun c => .key (.char c) {})
 
-def withCompletion (s : State) : State :=
+private def withCompletion (s : State) : State :=
   let s := s.setBuf ((Buffer.ofString "Nat.su").setCursor ⟨0, 6⟩)
-  let items : Array UICompletionItem := #[{ label := "sub", kind := "function", detail? := some "Nat → Nat → Nat" },
-    { label := "succ", kind := "function" }, { label := "sub_eq", kind := "theorem", detail? := some "x.sub y = x - y" }]
+  let items : Array UICompletionItem :=
+      #[{ label := "sub", kind := "function", detail? := some "Nat → Nat → Nat" },
+    { label := "succ", kind := "function" },
+    { label := "sub_eq", kind := "theorem", detail? := some "x.sub y = x - y" }]
   match CompletionState.make items ⟨0, 4⟩ s.buf with
   | some c => settle { s with completion? := some c }
   | none => s
 
-def imageScene (s : State) : State :=
+private def imageScene (s : State) : State :=
   let info : ImageInfo := { w := 64, h := 48, format := "PNG", bytes := 191 }
-  settle (s.modifyDoc fun d => { d with kind := .image info, doc := { d.doc with path := "/w/alpha.png" } })
+  settle (s.modifyDoc fun d =>
+      { d with kind := .image info, doc := { d.doc with path := "/w/alpha.png" } })
 
-def diffScene (s : State) : State :=
+private def diffScene (s : State) : State :=
   let dd := DiffData.make "a" "b" #["x", "y", "z"] #["x", "Y", "z", "w"]
   settle (s.modifyDoc fun d => { d with kind := .diff dd })
 
 /-- The math scene: inline and display formulas with their bitmaps (the stub renderer's answers). -/
 def mathScene (w h : Nat) : State :=
   let txt := "\n".intercalate ((List.range 40).map fun i =>
-    if i % 4 == 0 then s!"-- $\\alpha_\{{i}} + x^2$ and $\\beta$" else if i % 4 == 1 then "/-- $$\\sum_i i^2$$ -/" else s!"def d{i} : Nat := {i}")
+    if i % 4 == 0 then s!"-- $\\alpha_\{{i}} + x^2$ and $\\beta$" else if i % 4 ==
+    1 then "/-- $$\\sum_i i^2$$ -/" else s!"def d{i} : Nat := {i}")
   let s := R6M2Math.gui txt
   let s := { s with pxGeom := s.pxGeom.map fun g => { g with winW := w, winH := h } }
   let (s, _) := R6M2Math.answer (settle s)
@@ -95,7 +110,8 @@ def mathScene (w h : Nat) : State :=
 def scenes : Array (String × State) := Id.run do
   let two := scene 1440 900 #["/w/a.lean", "/w/b.md"]
   let three := let s := scene 1440 900 #["/w/a.lean", "/w/b.md", "/w/c.lean"]
-    settle { s with active := 1, docs := s.docs.modify 2 fun d => { d with doc := { d.doc with dirty := true } } }
+    settle { s with active := 1, docs := s.docs.modify 2 fun d =>
+                      { d with doc := { d.doc with dirty := true } } }
   let small := scene 1200 800 #["/w/a.lean"]
   let mut out : Array (String × State) := #[]
   out := out.push ("base-1440", two)
@@ -107,7 +123,8 @@ def scenes : Array (String × State) := Id.run do
   out := out.push ("panel-terminal", run1 small .toggleTerminal)
   out := out.push ("infoview", run1 small .toggleInfoview)
   out := out.push ("split", run1 three .splitEditor)
-  out := out.push ("split-panel-infoview", run1 (run1 (run1 three .splitEditor) .problems) .toggleInfoview)
+  out := out.push
+      ("split-panel-infoview", run1 (run1 (run1 three .splitEditor) .problems) .toggleInfoview)
   out := out.push ("find", typeIn (run1 small .find) "omega")
   out := out.push ("find-replace", typeIn (run1 small .findReplace) "Nat")
   out := out.push ("palette", typeIn (run1 two .palette) "tog")
@@ -117,14 +134,20 @@ def scenes : Array (String × State) := Id.run do
   out := out.push ("key-reference", run1 small .help)
   out := out.push ("hover", settle (V5Polish.withHover small))
   out := out.push ("completion", withCompletion small)
-  out := out.push ("toast", settle (PxDialog.noteMessage { small with message := "Error: something failed", nowMs := 1000 }))
+  out := out.push
+      ("toast", settle
+        (PxDialog.noteMessage { small with message := "Error: something failed", nowMs := 1000 }))
   out := out.push ("web", settle (two.openWebTab "http://127.0.0.1:9/" "Blueprint").1)
-  out := out.push ("web-side", settle (two.openWebTab "http://127.0.0.1:9/" "Docs" (side := true)).1)
+  out := out.push
+      ("web-side", settle (two.openWebTab "http://127.0.0.1:9/" "Docs" (side := true)).1)
   out := out.push ("image", imageScene small)
   out := out.push ("diff", diffScene small)
   out := out.push ("welcome", run1 small .showWelcome)
   out := out.push ("theme-editor", run1 small .openThemeEditor)
-  out := out.push ("markdown", run1 (scene 1200 800 #["/w/b.md"] (text := "# Title\n\nSome *text* and `code`.\n\n- a\n- b\n")) .mdPreview)
+  out := out.push
+      ("markdown", run1
+        (scene 1200 800 #["/w/b.md"] (text := "# Title\n\nSome *text* and `code`.\n\n- a\n- b\n"))
+        .mdPreview)
   out := out.push ("search-side", run1 two .findInFiles)
   out := out.push ("tree-new-file", run1 two .treeNewFile)
   out := out.push ("math", mathScene 1200 800)
@@ -154,7 +177,8 @@ def queries (s : State) : Queries :=
   let h := VM.Hit.Map.of s
   { cellAt := fun x y strict => h.cellAt? x y strict
     -- (as text under the type's name when the digests were written, `PxFrame.Action`)
-    actionAt := fun x y => (h.actionAt? x y).map fun a => (reprStr a).replace "VM.Action." "PxFrame.Action."
+    actionAt := fun x y => (h.actionAt? x y).map fun a =>
+      (reprStr a).replace "VM.Action." "PxFrame.Action."
     frac := fun x c r => h.frac x c r
     lines := h.lines
     targets := h.targets.get }
@@ -186,7 +210,9 @@ def pointLine (q : Queries) (x y : Nat) : String :=
 /-- The scripted press at every named target, as the events the shell hands the reducer. -/
 def targetLines (s : State) (q : Queries) : Array String :=
   q.targets.map fun (n, _) =>
-    let (es, bad) := resolveTargets s #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := n }]
+    let (es, bad) :=
+        resolveTargets s
+        #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := n }]
     let es := es.map fun e => match e with
       | .mouse m => s!"mouse {repr m.kind} {repr m.button} {m.col} {m.row} {m.pt} {m.frac}"
       | e => match e with | .app (.command c) => s!"command {repr c}" | _ => "other"
@@ -197,13 +223,15 @@ def frameLines (s : State) : Array String :=
   let scr := render s s.cols s.rows
   let cells := scr.cells.map fun row => reprStr row
   let px := PxFrame.screen s scr
-  cells ++ #[reprStr px.chrome, reprStr px.tiles, reprStr px.images, reprStr px.cursorPt, reprStr px.decos]
+  cells ++ #[reprStr px.chrome, reprStr px.tiles, reprStr px.images, reprStr px.cursorPt,
+      reprStr px.decos]
 
 /-- A scene's probe lines: points, targets, presses, frame. -/
 def probe (s : State) (step : Nat) : Array String :=
   let q := queries s
   let ps := points s q step
-  #[s!"grid {s.cols} {s.rows}"] ++ ps.map (fun (x, y) => pointLine q x y) ++ q.lines ++ targetLines s q ++ frameLines s
+  #[s!"grid {s.cols} {s.rows}"] ++ ps.map (fun (x, y) => pointLine q x y) ++ q.lines ++
+      targetLines s q ++ frameLines s
 
 /-- The probe lines' digest (16 hex digits). -/
 def digest (ls : Array String) : String :=
@@ -211,7 +239,7 @@ def digest (ls : Array String) : String :=
   let d := Nat.toDigits 16 h.toNat
   String.ofList (List.replicate (16 - min 16 d.length) '0' ++ d)
 
-def goldenPath : System.FilePath := "tests/b5/hit-digests.txt"
+private def goldenPath : System.FilePath := "tests/b5/hit-digests.txt"
 
 /-- The grid step in points (a scene's every `step`-th point in both directions). -/
 def step : Nat := 6
@@ -235,17 +263,22 @@ def perCall (n : Nat) (f : Nat → Nat) : IO Nat := do
   return (t1 - t0) / n / 1000
 
 /-- The stub frame's parts for state `s` (µs): the composed frame (`screenOf`), the named targets
-(`PxTargets.lines`), the pointer's cell, a keystroke frame (update, prepare, compose, targets, grid). -/
+(`PxTargets.lines`), the pointer's cell, a keystroke frame (update, prepare, compose, targets,
+grid). -/
 def timing (s : State) : IO String := do
   let v (i : Nat) : State := { s with nowMs := s.nowMs + (if i == 1000000000 then 1 else 0) }
   let compose ← perCall 50 fun i => (screenOf (v i)).chrome.size
   let targets ← perCall 50 fun i => (PxTargets.lines (v i)).size
-  let pointer ← perCall 200 fun i => ((((VM.Hit.Map.of (v i)).cellAt? 700 400 true).map (·.1)).getD 0)
+  let pointer ← perCall 200 fun i =>
+      ((((VM.Hit.Map.of (v i)).cellAt? 700 400 true).map (·.1)).getD 0)
   let key ← perCall 50 fun i =>
     let st := ((update (v i) (.key (.char 'x') {})).1).prepareFrame
-    (screenOf st).chrome.size + (PxTargets.lines st).size + (st.pxGeom.map fun g => (PxFrame.fitGrid st g).1).getD 0
-  return s!"compose {compose} µs, targets {targets} µs, pointer cell {pointer} µs, keystroke frame {key} µs"
+    (screenOf st).chrome.size + (PxTargets.lines st).size +
+        (st.pxGeom.map fun g => (PxFrame.fitGrid st g).1).getD 0
+  return s!"compose {compose} µs, targets {targets} µs, pointer cell {pointer} µs, keystroke frame \
+        {key} µs"
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   let dump? ← IO.getEnv "IDEIL_B5_HIT_DUMP"
   let update? := (← IO.getEnv "IDEIL_B5_HIT_UPDATE").isSome
@@ -260,7 +293,8 @@ def run (check : Check) : IO Unit := do
       IO.FS.writeFile (System.FilePath.mk dir / s!"{name}.txt") ("\n".intercalate ls.toList ++ "\n")
     if !update? then
       let want := (gold.find? (·.1 == name)).map (·.2)
-      check s!"R6B5a hit and frame digest unchanged: {name}" (want == some d) s!"digest {d}, file {want}"
+      check s!"R6B5a hit and frame digest unchanged: {name}" (want == some d)
+          s!"digest {d}, file {want}"
   if update? then
     IO.FS.createDirAll "tests/b5"
     IO.FS.writeFile goldenPath ("\n".intercalate rows.toList ++ "\n")

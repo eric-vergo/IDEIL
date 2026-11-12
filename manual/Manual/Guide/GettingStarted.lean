@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
@@ -41,8 +40,8 @@ tag := "install"
 %%%
 
 The app comes as a disk image, `IDEiL-<version>-arm64.dmg`. Open it and drag *IDEiL.app* onto the
-Applications folder beside it. The app is not notarised: the first time, open it with a right click and
-{menu}[Open], and confirm.
+Applications folder beside it. The app is not notarised: the first time, open it with a right
+click and {menu}[Open], and confirm.
 
 To build the app yourself from a clone of the repository:
 

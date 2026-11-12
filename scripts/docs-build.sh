@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Build the IDEiL manual and check it (the docs gate).
 #
 #   bash scripts/docs-build.sh [--force] [--fingerprint]
@@ -44,7 +43,7 @@ for a in "$@"; do
   case "$a" in
     --force) force=1 ;;
     --fingerprint) printfp=1 ;;
-    -h|--help) sed -n '5,36p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,35p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--force] [--fingerprint]" >&2; exit 2 ;;
   esac
 done

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Copyright (c) 2026 Eric Vergo. All rights reserved.
 // Released under Apache 2.0 license as described in the file LICENSE.
-// Authors: Eric Vergo
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 // IDEiL harness daemon: runs one app under node-pty and exposes it over a local HTTP API.
 //
 //   pty output --> @xterm/headless Terminal   (text/attribute oracle: GET /text, /attrs)

@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Declarations shared by the raylib C files of ideil-gui (c/ideil_gui*.c); the Objective-C files use
  * c/ideil_gui_mac.h, since raylib.h clashes with AppKit. The main-thread macro, the globals of the canvas
  * and the cross-file functions (each documented where it is defined); no code but `ideil_gui_dpi`. C

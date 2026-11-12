@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Anti-aliased rounded rectangles (raylib's corners are hard-edged triangle fans): a fragment shader
  * evaluates the rounded box's signed distance d per device pixel; fill: coverage of d < 0; stroke: of
  * -thick < d < 0, inside the rect as CSS borders are; a shadow (`thick` < 0): CSS's `box-shadow: 0 0 blur`,

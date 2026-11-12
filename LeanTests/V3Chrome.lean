@@ -1,12 +1,20 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import LeanTests.V1Pixel
 import Ideil.UI.PxTargets
 import IdeilGui.Script
 import LeanTests.Support
 
-/-! Round 5 V3 checks (the chrome rebuilt on the pixel layer, `docs/decisions/WP5-V3-chrome.md`), run
+/-!
+# Pixel chrome tests
+
+Checks of the chrome on the pixel layer (`docs/decisions/WP5-V3-chrome.md`), run
 from `LeanTests/Gui.lean`'s `main`: the composed frame (tiles, cards, the cursor and images at their
 points), the named targets and the scripted `@name` steps through the stub shell, and one block per
-chrome element. -/
+chrome element.
+-/
 
 namespace V3Chrome
 
@@ -14,9 +22,12 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
 /-- `V1Pixel.guiPx` with documents `paths` (the first active). -/
-def guiDocs (w h : Nat) (paths : Array String) (dpi : Nat := 200) (m : UiMetrics := { icons := true }) : State :=
+def guiDocs (w h : Nat) (paths : Array String) (dpi : Nat := 200)
+    (m : UiMetrics := { icons := true }) : State :=
   let s := V1Pixel.guiPx w h dpi m
-  let docs : Array EditorDoc := paths.map fun p => { doc := { path := (System.FilePath.mk p) }, buf := Buffer.ofString "def a := 1\ndef b := 2\n" }
+  let docs : Array EditorDoc := paths.map fun p =>
+      { doc := { path := (System.FilePath.mk p) }, buf :=
+          Buffer.ofString "def a := 1\ndef b := 2\n" }
   let s := { s with docs := if docs.isEmpty then s.docs else docs, active := 0 }
   let (cols, rows) := PxFrame.fitGrid s s.pxGeom.get!
   { s with cols, rows }
@@ -29,32 +40,41 @@ def pxShell (w h : Nat) : IO (Stub.Rec × Backend) := do
   r.fontRef.set 12
   return (r, { Stub.backend r with pixelChrome := true, iconsAvailable := pure true })
 
+/-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. the composed frame: tiles, the cards under them, the cursor at its tile's point
   let s := guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]
   let l := layout s
   let p := l.px.get!
   let scr := PxFrame.screen s (render s s.cols s.rows)
-  check "V3 frame: tiles = the layout's (6 numbers each), a tiles marker after the cards, no cell decorations"
+  check
+      "V3 frame: tiles = the layout's (6 numbers each), a tiles marker after the cards, no cell \
+            decorations"
     (scr.tiles.size == 6 * (PxFrame.tiles s false).size && scr.decos.isEmpty &&
-     (scr.chrome.findIdx? (· == .tiles)).any (· ≥ 2) && scr.chrome[0]? == some (.rect 0 0 1440 900 (s.theme.get .titleBar).bg)) ""
+     (scr.chrome.findIdx? (· == .tiles)).any (· ≥ 2) && scr.chrome[0]? ==
+     some (.rect 0 0 1440 900 (s.theme.get .titleBar).bg)) ""
   check "V3 frame: the cursor at its cell's point in the text tile"
     (scr.cursorPt == some (p.colX l.text.x, p.textTop)) s!"{scr.cursorPt}"
   -- 2. named targets: the status items by what they do, inside the item band
   let ts := PxTargets.targets s
   check "V3 targets: status:gotoLine and status:problems inside the status items' band; cards named"
     ((PxTargets.find? s "status:gotoLine").any (fun r => r.y == p.statusItems.y && r.h == 22) &&
-     (PxTargets.find? s "status:problems").isSome && (PxTargets.find? s "card:editor") == some p.editor &&
+     (PxTargets.find? s "status:problems").isSome && (PxTargets.find? s "card:editor") ==
+     some p.editor &&
      ts.all (fun (n, _) => !n.contains ' ')) s!"{ts.map (·.1)}"
   -- 3. scripts: `@name` steps parse to target events
   check "V3 script: mouse press @name / move @name"
-    ((Script.parseLine "mouse press @status:gotoLine") matches .ok (some (.input #[.mouse { kind := .press, target := "status:gotoLine", .. }])) &&
-     (Script.parseLine "move @status:problems") matches .ok (some (.input #[.mouse { kind := .drag, button := .none, target := "status:problems", .. }]))) ""
+    ((Script.parseLine "mouse press @status:gotoLine") matches .ok
+        (some (.input #[.mouse { kind := .press, target := "status:gotoLine", .. }])) &&
+     (Script.parseLine "move @status:problems") matches .ok
+     (some (.input #[.mouse { kind := .drag, button := .none, target := "status:problems", .. }])))
+     ""
   -- 4. the shell resolves a scripted target to its point and the reducer acts on it
   let (r, b) ← pxShell 1440 900
   let st := { (guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
   let some sh ← IdeilGui.step b {} { st } | check "V3 shell" false ""; return
-  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "status:gotoLine" },
+  r.events.set #[.mouse
+      { kind := .press, button := .left, col := 0, row := 0, target := "status:gotoLine" },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:gotoLine" }]
   let some sh ← IdeilGui.step b {} sh | check "V3 shell 2" false ""; return
   check "V3 shell: a scripted press on @status:gotoLine opens Go to Line (point → status row)"
@@ -62,32 +82,46 @@ def run (check : Check) : IO Unit := do
   let _ ← Stub.take r
   -- the grid follows the window: the composed fit, not the backend's size
   let g := sh.st.pxGeom.get!
-  check "V3 shell: the grid is the composed fit of the window" ((sh.st.cols, sh.st.rows) == PxFrame.fitGrid sh.st g) ""
+  check "V3 shell: the grid is the composed fit of the window"
+      ((sh.st.cols, sh.st.rows) == PxFrame.fitGrid sh.st g) ""
   -- 5. real mouse events in points become the cell they stand for
   let lm := layout sh.st
   let pm := lm.px.get!
-  let m : Mouse := { kind := .press, button := .left, col := 0, row := 0, pt := some (pm.colX lm.text.x + 3, pm.textTop + 20) }
+  let m : Mouse :=
+      { kind := .press, button := .left, col := 0, row := 0, pt :=
+          some (pm.colX lm.text.x + 3, pm.textTop + 20) }
   let m' := remapMouse (VM.Hit.Map.of sh.st) m
   let s1 := guiDocs 1440 900 #["/w/a.lean"]
   let l1 := layout s1
-  let lm1 := (legacyCell s1 { kind := .press, button := .left, col := l1.text.x + 2, row := l1.text.y }).row
-  check "V3 legacy cells: a scripted round-4 cell in the editor (no strip with one document) moves one row down; the status row stays"
-    (lm1 == l1.text.y + 1 && (legacyCell s1 { kind := .press, col := 3, row := s1.rows - 1 }).row == s1.rows - 1) s!"{lm1}"
+  let lm1 := (legacyCell s1
+      { kind := .press, button := .left, col := l1.text.x + 2, row := l1.text.y }).row
+  check
+      "V3 legacy cells: a scripted round-4 cell in the editor (no strip with one document) moves \
+            one row down; the status row stays"
+    (lm1 == l1.text.y + 1 && (legacyCell s1 { kind := .press, col := 3, row := s1.rows - 1 }).row ==
+        s1.rows - 1) s!"{lm1}"
   check "V3 remap: a press in the text tile → its cell; in a gap → outside the grid"
     (m'.col == lm.text.x && m'.row == lm.text.y + 1 &&
-     (remapMouse (VM.Hit.Map.of sh.st) { m with pt := some (2, 300) }).col == sh.st.cols) s!"{m'.col} {m'.row}"
+     (remapMouse (VM.Hit.Map.of sh.st) { m with pt := some (2, 300) }).col == sh.st.cols)
+     s!"{m'.col} {m'.row}"
 
 /-- The tab strip (element 3). -/
 def tabs (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean", "/w/b.md", "/w/c.png"]
   let s := { s with active := 1 }
-  let s := { s with docs := s.docs.modify 2 fun d => { d with doc := { d.doc with dirty := true } } }
+  let s := { s with docs := s.docs.modify 2 fun d =>
+                      { d with doc := { d.doc with dirty := true } } }
   let l := layout s
   let p := l.px.get!
   let st := (PxTabs.strips s)[0]!
-  check "V3 tabs: the strip is 32 high on the tab row, one tab per document, each its cells' width, side by side"
-    (st.rect == ⟨p.edX, 33, l.tabBar.w * 722 / 100, 32⟩ && st.tabs.size == 3 && st.tabs[0]!.x == p.edX &&
-     (List.range 2).all (fun k => st.tabs[k]!.x + st.tabs[k]!.w ≤ st.tabs[k + 1]!.x + 1 && st.tabs[k + 1]!.x ≤ st.tabs[k]!.x + st.tabs[k]!.w + 1) &&
+  check
+      "V3 tabs: the strip is 32 high on the tab row, one tab per document, each its cells' width, \
+            side by side"
+    (st.rect == ⟨p.edX, 33, l.tabBar.w * 722 / 100, 32⟩ && st.tabs.size == 3 && st.tabs[0]!.x ==
+        p.edX &&
+     (List.range 2).all
+     (fun k => st.tabs[k]!.x + st.tabs[k]!.w ≤ st.tabs[k + 1]!.x + 1 &&
+       st.tabs[k + 1]!.x ≤ st.tabs[k]!.x + st.tabs[k]!.w + 1) &&
      st.tabs.all (fun t => t.w ≥ State.pxTabWidth s.uiMetrics (s.docs[t.i]!))) s!"{repr st.tabs}"
   -- the label cells and `tabAt` agree with the pixel tabs
   let ok := st.tabs.all fun t =>
@@ -103,87 +137,126 @@ def tabs (check : Check) : IO Unit := do
   let ops := PxTabs.ops s
   let ed := s.theme.editor.bg
   let t1 := st.tabs[1]!
-  check "V4 tabs: the active tab connected (editor background, caps and shoulders of 7, 1 point outline), × on it, ● on the dirty one, no × on the clean inactive"
+  check
+      "V4 tabs: the active tab connected (editor background, caps and shoulders of 7, 1 point \
+            outline), × on it, ● on the dirty one, no × on the clean inactive"
     (ops.any (fun | .rect x 32 w _ c 7 _ => x == t1.x && w == t1.w && c == ed | _ => false) &&
-     ops.any (fun | .stroke x 32 w _ c 1 7 _ => x == t1.x && w == t1.w && c == s.theme.borderLine | _ => false) &&
+     ops.any (fun | .stroke x 32 w _ c 1 7 _ =>
+                    x == t1.x && w == t1.w && c == s.theme.borderLine | _ => false) &&
      ops.any (fun | .stroke x _ 14 21 _ 1 7 _ => x + 13 == t1.x | _ => false) &&
      ops.any (· matches .icon _ _ _ 16 _ _) &&
      ops.any (fun | .icon c x _ _ _ _ => c == PxTabs.cpDirty && x == cb.x + 2 | _ => false) &&
-     ops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == (PxTabs.closeBox t1 st.rect).x + 2 | _ => false) &&
-     !ops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == (PxTabs.closeBox st.tabs[0]! st.rect).x + 2 | _ => false)) ""
+     ops.any (fun | .icon c x _ _ _ _ =>
+                    c == PxIcons.cpClose && x == (PxTabs.closeBox t1 st.rect).x + 2 | _ => false) &&
+     !ops.any (fun | .icon c x _ _ _ _ =>
+                     c == PxIcons.cpClose && x ==
+                     (PxTabs.closeBox st.tabs[0]! st.rect).x + 2 | _ => false)) ""
   let sh := { s with hoverPt := some (cb.x + 10, cb.y + 10) }
   let hops := PxTabs.ops sh
   check "V3 tabs: hovering the dirty tab's button: × instead of ●, the button's hover background"
     (hops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == cb.x + 2 | _ => false) &&
      hops.any (fun | .rect x y 20 20 _ 4 _ => x == cb.x && y == cb.y | _ => false)) ""
   check "V3 tabs: file icons by type (lean code, markdown, image)"
-    (ops.any (fun | .icon c _ _ _ col _ => c == PxIcons.cpFileCode && col == PxIcons.blue | _ => false) &&
+    (ops.any (fun | .icon c _ _ _ col _ =>
+                    c == PxIcons.cpFileCode && col == PxIcons.blue | _ => false) &&
      ops.any (fun | .icon c _ _ _ _ _ => c == PxIcons.cpMedia | _ => false)) ""
   -- group actions
   let (sp, spb) := (PxTabs.actionBoxes st)[0]!
   check "V3 tabs: the split action at the strip's right → Split Editor"
-    (sp == PxTabs.cpSplit && PxTabs.actionAt? s (spb.x + 5) (spb.y + 5) == some (.inl .splitEditor) &&
+    (sp == PxTabs.cpSplit && PxTabs.actionAt? s (spb.x + 5) (spb.y + 5) ==
+        some (.inl .splitEditor) &&
      spb.x + spb.w ≤ st.rect.x + st.rect.w) ""
   check "V3 tabs: targets tab:<name>, tab.close:<name>, tabs.split"
-    ((PxTargets.find? s "tab:b.md").isSome && PxTargets.find? s "tab.close:c.png" == some cb && (PxTargets.find? s "tabs.split").isSome) ""
+    ((PxTargets.find? s "tab:b.md").isSome && PxTargets.find? s "tab.close:c.png" == some cb &&
+        (PxTargets.find? s "tabs.split").isSome) ""
   -- one document: the strip is still there (VS Code)
   let s1 := guiDocs 1440 900 #["/w/a.lean"]
-  check "V3 tabs: one document still has its strip" ((PxTabs.strips s1).size == 1 && !(layout s1).tabBar.isEmpty) ""
+  check "V3 tabs: one document still has its strip"
+      ((PxTabs.strips s1).size == 1 && !(layout s1).tabBar.isEmpty) ""
   -- overflow: 12 long names: the strip shows the active one, `›`/`‹` cells mapped
   let names := (List.range 12).toArray.map fun i => s!"/w/a_rather_long_file_name_{i}.lean"
   let so := { (guiDocs 1000 700 names) with active := 11 }
   let sto := (PxTabs.strips so)[0]!
-  -- round 5 V5: the strip scrolls by points (no `‹ ›`): the active tab whole inside the room, the
+  -- The strip scrolls by points (no `‹ ›`): the active tab whole inside the room, the
   -- group actions free (the tabs are clipped under them)
-  check "V3 tabs: overflow keeps the active tab in view, the tabs inside the strip, the actions free"
+  check
+      "V3 tabs: overflow keeps the active tab in view, the tabs inside the strip, the actions free"
     (!sto.left && !sto.more && sto.tabs.any (·.active) &&
-     sto.tabs.all (fun t => !t.active || t.x + t.w ≤ sto.rect.x + PxTabs.roomOf sto)) s!"{sto.left} {sto.more} {sto.rect.x} {PxTabs.roomOf sto} {repr (sto.tabs.map fun t => (t.i, t.x, t.w, t.active))}"
+     sto.tabs.all (fun t => !t.active || t.x + t.w ≤ sto.rect.x + PxTabs.roomOf sto))
+     s!"{sto.left} {sto.more} {sto.rect.x} {PxTabs.roomOf sto} \
+           {repr (sto.tabs.map fun t => (t.i, t.x, t.w, t.active))}"
   -- the shell: a scripted press on @tab.close:a.lean closes it
   let (r, b) ← pxShell 1440 900
   let st0 := { (guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]) with pxGeom := none }
   let some sh ← IdeilGui.step b {} { st := st0 } | check "V3 tabs shell" false ""; return
-  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "tab.close:a.lean" },
+  r.events.set #[.mouse
+      { kind := .press, button := .left, col := 0, row := 0, target := "tab.close:a.lean" },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "tab.close:a.lean" }]
   let some sh ← IdeilGui.step b {} sh | check "V3 tabs shell 2" false ""; return
-  check "V3 tabs shell: a press on @tab.close:a.lean closes a.lean" (sh.st.docs.size == 1) s!"{sh.st.docs.size}"
-  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "tabs.split" }]
+  check "V3 tabs shell: a press on @tab.close:a.lean closes a.lean" (sh.st.docs.size == 1)
+      s!"{sh.st.docs.size}"
+  r.events.set #[.mouse
+      { kind := .press, button := .left, col := 0, row := 0, target := "tabs.split" }]
   let some sh ← IdeilGui.step b {} sh | check "V3 tabs shell 3" false ""; return
-  check "V3 tabs shell: @tabs.split splits the editor" ((layout sh.st).splitBorder.isEmpty == false || sh.st.other?.isSome) ""
+  check "V3 tabs shell: @tabs.split splits the editor"
+      ((layout sh.st).splitBorder.isEmpty == false || sh.st.other?.isSome) ""
 
 /-- The activity bar and the side bar (element 4). -/
 def side (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
-  let s := { s with tree := (s.tree.setChildren "/w" #[("src", true), ("a.lean", false), ("README.md", false)]).1 }
+  let s := { s with tree :=
+                      (s.tree.setChildren "/w"
+                        #[("src", true), ("a.lean", false), ("README.md", false)]).1 }
   let l := layout s
   let p := l.px.get!
   let its := PxSide.items p
   check "V3 activity: 5 items 44 apart from the card's top, the gear at the bottom"
-    (its.size == 5 && its[0]!.2 == ⟨4, 32, 44, 44⟩ && its[1]!.2.y == 76 && its[4]!.2.y + 44 == p.activity.y + p.activity.h) ""
+    (its.size == 5 && its[0]!.2 == ⟨4, 32, 44, 44⟩ && its[1]!.2.y == 76 && its[4]!.2.y + 44 ==
+        p.activity.y + p.activity.h) ""
   let aops := PxSide.activityOps s p
   check "V3 activity: Explorer active (side bar shown): its rounded background, 24 point icons"
-    (aops.any (· == .rect 10 38 32 32 (s.theme.get .listInactiveSel).bg 4) && aops.any (· matches .icon _ _ _ 24 _ _)) s!"{repr (aops.extract 0 3)}"
-  let sg := { s with git := { s.git with marks := #[("/w/a.lean", .modified), ("/w/README.md", .untracked)] } }
+    (aops.any (· == .rect 10 38 32 32 (s.theme.get .listInactiveSel).bg 4) &&
+        aops.any (· matches .icon _ _ _ 24 _ _)) s!"{repr (aops.extract 0 3)}"
+  let sg := { s with git :=
+                       { s.git with marks :=
+                                      #[("/w/a.lean", .modified), ("/w/README.md", .untracked)] } }
   check "V3 activity: the Source Control badge counts the changed files"
     ((PxSide.activityOps sg p).any (· matches .text _ _ "2" 9 _ 600 _)) ""
-  check "V3 activity: Explorer toggles the side bar, Search is Find in Files, the gear the Manage menu (F-3 QA8-304)"
-    (PxSide.actionAt? s 20 50 none == some (.cmd .toggleSidebar) && PxSide.actionAt? s 20 95 none == some (.cmd .findInFiles) &&
+  check
+      "V3 activity: Explorer toggles the side bar, Search is Find in Files, the gear the Manage \
+            menu (F-3 QA8-304)"
+    (PxSide.actionAt? s 20 50 none == some (.cmd .toggleSidebar) && PxSide.actionAt? s 20 95 none ==
+        some (.cmd .findInFiles) &&
      PxSide.actionAt? s 20 (its[4]!.2.y + 5) none == some (.cmd .manageMenu)) ""
   -- the side bar: 22 point rows under the 35 title, each the cell of its row
   check "V3 side bar: the reducer's rows cut to the 22 point rows of the card"
-    (l.sidebar.h == Layout.sidebarRowsPx l p.geom || l.sidebar.h < Layout.sidebarRowsPx l p.geom) s!"{l.sidebar.h}"
+    (l.sidebar.h == Layout.sidebarRowsPx l p.geom || l.sidebar.h < Layout.sidebarRowsPx l p.geom)
+        s!"{l.sidebar.h}"
   let r1 := PxSide.rowRectS s p 1
-  check "V4 side bar: row 1 at 32 + 1 + 35 + 28 (the folder's 28 point header), its point → the cell of row sidebar.y + 1; the title → no cell"
-    (r1.y == 96 && (VM.Hit.Map.of s).cellAt? (r1.x + 30) (r1.y + 5) true == some (l.sidebar.x + (r1.x + 30 - r1.x) * 100 / 722, l.sidebar.y + 1) &&
-     (VM.Hit.Map.of s).cellAt? (r1.x + 30) 50 true == some (s.cols, s.rows)) s!"{(VM.Hit.Map.of s).cellAt? (r1.x + 30) (r1.y + 5) true}"
+  check
+      "V4 side bar: row 1 at 32 + 1 + 35 + 28 (the folder's 28 point header), its point → the cell \
+            of row sidebar.y + 1; the title → no cell"
+    (r1.y == 96 && (VM.Hit.Map.of s).cellAt? (r1.x + 30) (r1.y + 5) true ==
+        some (l.sidebar.x + (r1.x + 30 - r1.x) * 100 / 722, l.sidebar.y + 1) &&
+     (VM.Hit.Map.of s).cellAt? (r1.x + 30) 50 true == some (s.cols, s.rows))
+     s!"{(VM.Hit.Map.of s).cellAt? (r1.x + 30) (r1.y + 5) true}"
   let rows := PxSide.rows s l
-  check "V4 side bar: the root as a 12 point semibold header, folders with twisties and folder icons, files with their icons"
-    (rows[0]!.header && rows[0]!.label == "w" && rows[0]!.weight == 600 && rows[1]!.twistie == some false && rows[1]!.icon.map (·.1) == some PxIcons.cpFolder &&
-     rows[2]!.icon.map (·.1) == some PxIcons.cpFileCode && rows[3]!.icon.map (·.1) == some PxIcons.cpMarkdown) s!"{rows.map (·.label)}"
+  check
+      "V4 side bar: the root as a 12 point semibold header, folders with twisties and folder \
+            icons, files with their icons"
+    (rows[0]!.header && rows[0]!.label == "w" && rows[0]!.weight == 600 && rows[1]!.twistie ==
+        some false && rows[1]!.icon.map (·.1) == some PxIcons.cpFolder &&
+     rows[2]!.icon.map (·.1) == some PxIcons.cpFileCode && rows[3]!.icon.map (·.1) ==
+     some PxIcons.cpMarkdown) s!"{rows.map (·.label)}"
   let rg := PxSide.rows sg l
-  check "V3 side bar: git letters coloured (M, U for untracked)" (rg[2]!.right == "M" && rg[3]!.right == "U") s!"{rg.map (·.right)}"
+  check "V3 side bar: git letters coloured (M, U for untracked)"
+      (rg[2]!.right == "M" && rg[3]!.right == "U") s!"{rg.map (·.right)}"
   let sops := PxSide.sidebarOps s p
-  check "V4 side bar: the Explorer title at 12 points semibold (modern UI), rows' labels at 13, the active file's row in the inactive selection"
-    (sops.any (· matches .text _ _ "Explorer" 12 _ 600 _) && sops.any (· matches .text _ _ "a.lean" 13 _ _ _) &&
+  check
+      "V4 side bar: the Explorer title at 12 points semibold (modern UI), rows' labels at 13, the \
+            active file's row in the inactive selection"
+    (sops.any (· matches .text _ _ "Explorer" 12 _ 600 _) &&
+        sops.any (· matches .text _ _ "a.lean" 13 _ _ _) &&
      sops.any (· == .rect r1.x (r1.y + 22) r1.w 22 (s.theme.get .listInactiveSel).bg)) ""
   let sf := { s with focus := .sidebar, tree := { s.tree with sel := 2 } }
   let fops := PxSide.sidebarOps sf p
@@ -191,17 +264,23 @@ def side (check : Check) : IO Unit := do
     (fops.any (· == .rect r1.x (r1.y + 22) r1.w 22 (s.theme.get .listActiveSel).bg) &&
      fops.any (fun | .stroke x y _ 22 _ 1 0 _ => x == r1.x && y == r1.y + 22 | _ => false)) ""
   let sh := { s with hoverPt := some (r1.x + 10, r1.y + 22 + 30) }
-  check "V3 side bar: hover background on the row under the pointer, the title actions while over the side bar"
-    ((PxSide.sidebarOps sh p).any (· == .rect r1.x (r1.y + 44) r1.w 22 (s.theme.get .listHover).bg) &&
-     (PxSide.sidebarOps sh p).any (fun | .icon c _ _ 16 _ _ => c == PxSide.cpNewFile | _ => false)) ""
+  check
+      "V3 side bar: hover background on the row under the pointer, the title actions while over \
+            the side bar"
+    ((PxSide.sidebarOps sh p).any
+        (· == .rect r1.x (r1.y + 44) r1.w 22 (s.theme.get .listHover).bg) &&
+     (PxSide.sidebarOps sh p).any (fun | .icon c _ _ 16 _ _ => c == PxSide.cpNewFile | _ => false))
+     ""
   check "V3 side bar targets: tree:<label>, activity:explorer, side.action:newFile"
-    ((PxTargets.find? s "tree:a.lean") == some (PxSide.rowRectS s p 2) && (PxTargets.find? s "activity:explorer").isSome &&
+    ((PxTargets.find? s "tree:a.lean") == some (PxSide.rowRectS s p 2) &&
+        (PxTargets.find? s "activity:explorer").isSome &&
      (PxTargets.find? s "side.action:newFile").isSome) ""
   -- the shell: @activity:explorer hides the side bar
   let (r, b) ← pxShell 1440 900
   let st0 := { s with pxGeom := none }
   let some sh ← IdeilGui.step b {} { st := st0 } | check "V3 side shell" false ""; return
-  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "activity:explorer" }]
+  r.events.set #[.mouse
+      { kind := .press, button := .left, col := 0, row := 0, target := "activity:explorer" }]
   let some sh ← IdeilGui.step b {} sh | check "V3 side shell 2" false ""; return
   check "V3 side shell: a press on @activity:explorer hides the side bar" (!sh.st.prefs.sidebar) ""
 
@@ -212,8 +291,10 @@ def crumbs (check : Check) : IO Unit := do
   let p := l.px.get!
   let b := (PxCrumbs.bars s)[0]!
   check "V3 crumbs: the 22 point row under the tab strip, segments from 20 in, 16 point separators"
-    (b.rect == ⟨p.edX, 65, l.breadcrumbs.w * 722 / 100, 22⟩ && b.segs.size ≥ 2 && b.segs[0]!.x == p.edX + 20 &&
-     (List.range (b.segs.size - 1)).all (fun i => b.segs[i]!.x + b.segs[i]!.w + 16 == b.segs[i + 1]!.x)) s!"{b.segs.map (·.text)}"
+    (b.rect == ⟨p.edX, 65, l.breadcrumbs.w * 722 / 100, 22⟩ && b.segs.size ≥ 2 && b.segs[0]!.x ==
+        p.edX + 20 &&
+     (List.range (b.segs.size - 1)).all
+     (fun i => b.segs[i]!.x + b.segs[i]!.w + 16 == b.segs[i + 1]!.x)) s!"{b.segs.map (·.text)}"
   let ok := b.segs.all fun g =>
     match (VM.Hit.Map.of s).cellAt? (g.x + 1) 70 true with
     | some (c, _) => Chrome.crumbAt s (c - l.breadcrumbs.x) == some g.crumb
@@ -222,40 +303,54 @@ def crumbs (check : Check) : IO Unit := do
   let ops := PxCrumbs.ops s
   check "V3 crumbs: the file with its icon, chevrons between, 13 point text"
     (ops.any (fun | .icon c _ _ 16 _ _ => c == PxCrumbs.cpSep | _ => false) &&
-     ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpFileCode | _ => false) && ops.any (· matches .text _ _ "a.lean" 13 _ _ _)) ""
+     ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpFileCode | _ => false) &&
+     ops.any (· matches .text _ _ "a.lean" 13 _ _ _)) ""
   check "V3 crumbs targets" ((PxTargets.find? s "crumb:0").isSome) ""
 
 /-- The panel header (element 6). -/
 def panel (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
-  let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems } }
+  let s := { s with build := { s.build with visible := true }, panel :=
+                      { s.panel with tab := .problems } }
   let l := layout s
   let p := l.px.get!
   let ps := PxPanel.pills s p
   let h := PxPanel.header p
   check "V3 panel: the card under the editor card 4 apart, the 35 header, the body tile under it"
     (!p.panel.isEmpty && p.panel.y == p.editor.y + p.editor.h + 4 && h.h == 35 &&
-     p.tiles.any (fun t => t.name == "panel" && t.y == p.panel.y + 36)) s!"{repr p.panel} {repr p.editor}"
+     p.tiles.any (fun t => t.name == "panel" && t.y == p.panel.y + 36))
+     s!"{repr p.panel} {repr p.editor}"
   check "V3 panel: pills from 5 in, 24 high, 4 apart, title case labels"
     (ps.size ≥ 4 && ps[0]!.box.x == h.x + 5 && ps[0]!.box.h == 24 &&
-     (List.range (ps.size - 1)).all (fun i => ps[i]!.box.x + ps[i]!.box.w + 4 == ps[i + 1]!.box.x) &&
+     (List.range (ps.size - 1)).all
+     (fun i => ps[i]!.box.x + ps[i]!.box.w + 4 == ps[i + 1]!.box.x) &&
      ps.any (·.label == "Problems") && ps.any (·.label == "Terminal")) s!"{ps.map (·.label)}"
   let ok := ps.all fun pl =>
     match (VM.Hit.Map.of s).cellAt? (pl.box.x + 2) (pl.box.y + 5) true with
-    | some (c, r) => r == l.panel.y && s.panel.tabAt s.build s.problems.size (c - l.panel.x) == some pl.tab
+    | some (c, r) =>
+        r == l.panel.y && s.panel.tabAt s.build s.problems.size (c - l.panel.x) == some pl.tab
     | none => false
   check "V3 panel: a pill's point → its tab's cell (`Panel.tabAt`)" ok ""
   let ops := PxPanel.ops s
   let act := ps.find? (·.tab == .problems) |>.get!
-  check "V3 panel: the active tab on its pill (list.inactiveSelectionBackground, radius 4), the close / maximize icons"
+  check
+      "V3 panel: the active tab on its pill (list.inactiveSelectionBackground, radius 4), the \
+            close / maximize icons"
     (ops.any (· == .rect act.box.x act.box.y act.box.w 24 (s.theme.get .listInactiveSel).bg 4) &&
      ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpClose | _ => false) &&
      ops.any (fun | .icon c _ _ 16 _ _ => c == PxPanel.cpMax | _ => false)) ""
   let (_, cb, _) := (PxPanel.actions s p)[0]!
-  check "V3 panel: the close icon → the × cell (`panelButtonAt` false), the sash → a free header cell"
-    (((VM.Hit.Map.of s).cellAt? (cb.x + 5) (cb.y + 5) true).bind (fun (c, _) => RunChrome.panelButtonAt s l c) == some false &&
-     ((VM.Hit.Map.of s).cellAt? (p.panel.x + 300) (p.panel.y - 2) true).any (fun (c, r) => r == l.panel.y && (s.panel.tabAt s.build s.problems.size (c - l.panel.x)).isNone)) ""
-  check "V3 panel targets" ((PxTargets.find? s "panel.tab:Problems").isSome && (PxTargets.find? s "panel.action:close").isSome && (PxTargets.find? s "panel.sash").isSome) ""
+  check
+      "V3 panel: the close icon → the × cell (`panelButtonAt` false), the sash → a free header cell"
+    (((VM.Hit.Map.of s).cellAt? (cb.x + 5) (cb.y + 5) true).bind
+        (fun (c, _) => RunChrome.panelButtonAt s l c) == some false &&
+     ((VM.Hit.Map.of s).cellAt? (p.panel.x + 300) (p.panel.y - 2) true).any
+     (fun (c, r) =>
+       r == l.panel.y && (s.panel.tabAt s.build s.problems.size (c - l.panel.x)).isNone)) ""
+  check "V3 panel targets"
+      ((PxTargets.find? s "panel.tab:Problems").isSome &&
+        (PxTargets.find? s "panel.action:close").isSome && (PxTargets.find? s "panel.sash").isSome)
+        ""
 
 /-- Scrollbars and sashes (element 7). -/
 def scroll (check : Check) : IO Unit := do
@@ -271,22 +366,34 @@ def scroll (check : Check) : IO Unit := do
     let txt := (p.tiles.find? (·.name == "editor")).get!
     let right := (p.tileRect txt).x + (p.tileRect txt).w
     check "V3 scroll: the editor's slider 14 wide at the text tile's right edge, from its top"
-      (sl.thumb.w == 14 && sl.thumb.x + 14 == right && sl.band.y == p.textTop && sl.thumb.h ≥ 10) s!"{repr sl.thumb} {right}"
+      (sl.thumb.w == 14 && sl.thumb.x + 14 == right && sl.band.y == p.textTop && sl.thumb.h ≥ 10)
+          s!"{repr sl.thumb} {right}"
     let c := (VM.Hit.Map.of s).cellAt? (sl.thumb.x + 2) (sl.thumb.y + 3) true
     check "V3 scroll: a point on the slider → the track's cell (`scrollbarAt` finds the thumb)"
       ((c.bind fun (col, row) => s.scrollbarAt col row).any (·.2.2 matches .thumb _)) s!"{c}"
     let hops := PxScroll.ops { s with hoverPt := some (sl.thumb.x + 2, sl.thumb.y + 3) }
     check "V4 scroll: the hover colour under the pointer, the active one while dragged (r4)"
-      (hops.any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderHoverBg).bg s.theme.editor.bg) 4 133) &&
-       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 4 133) &&
+      (hops.any (· ==
+            .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h
+            (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderHoverBg).bg s.theme.editor.bg) 4
+            133) &&
+       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any
+       (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h
+         (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 4
+         133) &&
        !(PxScroll.ops { s with hoverPt := some (5, 5) }).any (· matches .rect _ _ 14 _ _ _ _)) ""
-    check "V3 scroll: the slider shows only while the pointer is over its pane (VS Code's auto visibility)"
-      ((PxScroll.ops { s with hoverPt := some (sl.band.x - 300, sl.band.y + 40) }).any (· matches .rect _ _ 14 _ _ _ 133)) ""
+    check
+        "V3 scroll: the slider shows only while the pointer is over its pane (VS Code's auto \
+              visibility)"
+      ((PxScroll.ops { s with hoverPt := some (sl.band.x - 300, sl.band.y + 40) }).any
+          (· matches .rect _ _ 14 _ _ _ 133)) ""
   -- the side bar's sash: the gap → the border cell (a wide-border hit); highlighted while dragged
   let ss := PxScroll.sideSash p
   check "V3 sash: the side bar's 4 point gap → its border, the sash colour while dragged"
-    (ss.w == 4 && (((VM.Hit.Map.of s).cellAt? (ss.x + 1) 300 true).bind fun (c, r) => l.hit c r true) == some .sidebarBorder &&
-     (PxScroll.ops { s with drag := some .sidebarBorder }).any (· == .rect ss.x ss.y ss.w ss.h (s.theme.get .sashHover).fg)) s!"{repr ss}"
+    (ss.w == 4 && (((VM.Hit.Map.of s).cellAt? (ss.x + 1) 300 true).bind fun (c, r) =>
+          l.hit c r true) == some .sidebarBorder &&
+     (PxScroll.ops { s with drag := some .sidebarBorder }).any
+     (· == .rect ss.x ss.y ss.w ss.h (s.theme.get .sashHover).fg)) s!"{repr ss}"
 
 /-- The quick pick (element 8). -/
 def pick (check : Check) : IO Unit := do
@@ -296,34 +403,45 @@ def pick (check : Check) : IO Unit := do
   | none => check "V3 pick: the palette open has a pixel widget" false s!"{s1.overlay.isSome}"
   | some G =>
     check "V3 pick: 600 wide, centred, under the title bar, the input 26, rows 22"
-      (G.box.w == 600 && G.box.x == 420 && G.box.y == 32 && G.input.h == 26 && G.rows.size == G.g.nRows &&
+      (G.box.w == 600 && G.box.x == 420 && G.box.y == 32 && G.input.h == 26 && G.rows.size ==
+          G.g.nRows &&
        G.rows.all (·.h == 22) && G.rows[0]!.y == G.input.y + 30) s!"{repr G.box}"
     let ops := PxPick.ops s1
-    check "V4 pick: radius 8 (modern UI), the input with the focus border, the focused row on quickInputList.focusBackground"
+    check
+        "V4 pick: radius 8 (modern UI), the input with the focus border, the focused row on \
+              quickInputList.focusBackground"
       (ops.any (· == .rect 420 32 600 G.box.h (s.theme.get .popup).bg 8) &&
        ops.any (· == .stroke G.input.x G.input.y G.input.w 26 (s.theme.get .focusBorder).fg 1 6) &&
-       ops.any (· == .rect G.rows[0]!.x G.rows[0]!.y G.rows[0]!.w 22 (s.theme.get .popupSel).bg 3)) ""
-    check "V3 pick: key caps on the rows (11 point text in a 1 point box)" (ops.any (· matches .stroke _ _ _ 18 _ 1 3 _)) ""
+       ops.any (· == .rect G.rows[0]!.x G.rows[0]!.y G.rows[0]!.w 22 (s.theme.get .popupSel).bg 3))
+       ""
+    check "V3 pick: key caps on the rows (11 point text in a 1 point box)"
+        (ops.any (· matches .stroke _ _ _ 18 _ 1 3 _)) ""
     check "V4 pick: the first alternative's caps in macOS's order; menus show macOS glyphs"
-      (PxPick.caps "Cmd-Shift-M, F10" == #["⇧", "⌘", "M"] && PxPick.macKeys "Cmd-Shift-P" == "⇧⌘P" && PxPick.isKeys "Cmd-Shift-Z, Cmd-Y" && !PxPick.isKeys "recently used") ""
+      (PxPick.caps "Cmd-Shift-M, F10" == #["⇧", "⌘", "M"] && PxPick.macKeys "Cmd-Shift-P" ==
+          "⇧⌘P" && PxPick.isKeys "Cmd-Shift-Z, Cmd-Y" && !PxPick.isKeys "recently used") ""
     let c := (VM.Hit.Map.of s1).cellAt? (G.rows[2]!.x + 30) (G.rows[2]!.y + 5) true
     check "V3 pick: a point on row 2 → the cell of item row 2 (`rowAt`)"
       ((c.bind fun (col, row) => G.q.rowAt G.g col row) == some (G.q.scroll + 2, false)) s!"{c}"
-    check "V3 pick: the cursor in the input (V5: a 1 point caret op)" (let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
-      sc.cursorPt == none && (PxPick.cursor? s1).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) ""
+    check "V3 pick: the cursor in the input (V5: a 1 point caret op)"
+        (let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
+      sc.cursorPt == none && (PxPick.cursor? s1).any fun (cx, _) =>
+      sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) ""
     let (s2, _) := update s1 (.key (.char 's') {})
     let (s2, _) := update s2 (.key (.char 'a') {})
     let ops2 := PxPick.ops s2
     check "V3 pick: the matched characters bold in list.highlightForeground"
-      (PxPick.matchIdx "sa" "File: Save" == #[6, 7] && ops2.any (· matches .text _ _ _ 13 _ 700 _)) ""
+      (PxPick.matchIdx "sa" "File: Save" == #[6, 7] && ops2.any (· matches .text _ _ _ 13 _ 700 _))
+          ""
   -- the shell: press @pick.row:0 runs the first command, the pick closes
   let (r, b) ← pxShell 1440 900
   let st0 := { s1 with pxGeom := none }
   let some sh ← IdeilGui.step b {} { st := st0 } | check "V3 pick shell" false ""; return
-  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "pick.input" }]
+  r.events.set #[.mouse
+      { kind := .press, button := .left, col := 0, row := 0, target := "pick.input" }]
   let some sh ← IdeilGui.step b {} sh | check "V3 pick shell 2" false ""; return
   check "V3 pick shell: a press on the input keeps the pick open" (sh.st.overlay.isSome) ""
-  r.events.set #[.mouse { kind := .press, button := .left, col := 0, row := 0, target := "card:status" }]
+  r.events.set #[.mouse
+      { kind := .press, button := .left, col := 0, row := 0, target := "card:status" }]
   let some sh ← IdeilGui.step b {} sh | check "V3 pick shell 3" false ""; return
   check "V3 pick shell: a press outside the widget closes it" (sh.st.overlay.isNone) ""
 
@@ -332,29 +450,41 @@ def menus (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]
   let l := layout s
   -- a right press on the first tab: its menu
-  let (s1, _) := update s (.mouse { kind := .press, button := .right, col := l.tabBar.x + 2, row := l.tabBar.y })
+  let (s1, _) :=
+      update s (.mouse
+        { kind := .press, button := .right, col := l.tabBar.x + 2, row := l.tabBar.y })
   let bs := PxMenu.boxes s1
   match bs[0]?, s1.overlay with
   | some b, some (.contextMenu m) =>
-    check "V3 menu: one box at the press's point, rows 24, padding 4, at least 160 wide, inside the window"
+    check
+        "V3 menu: one box at the press's point, rows 24, padding 4, at least 160 wide, inside the \
+              window"
       (bs.size == 1 && b.box.h == 8 + b.cells.h * 24 && b.box.w ≥ 160 && b.box.x + b.box.w ≤ 1440 &&
        b.box.y + b.box.h ≤ (layout s1).px.get!.status.y) s!"{repr b.box}"
     let r1 := PxMenu.rowRect b 1
     let c := (VM.Hit.Map.of s1).cellAt? (r1.x + 30) (r1.y + 5) true
-    check "V3 menu: a point on row 1 → the cell of item 1 (`rowAt`)" ((c.bind fun (col, row) => m.rowAt col row) == some 1) s!"{c}"
+    check "V3 menu: a point on row 1 → the cell of item 1 (`rowAt`)"
+        ((c.bind fun (col, row) => m.rowAt col row) == some 1) s!"{c}"
     let ops := PxMenu.ops s1
-    check "V3 menu: radius 8, the selected row on menu.selectionBackground (radius 6), 13 point titles"
+    check
+        "V3 menu: radius 8, the selected row on menu.selectionBackground (radius 6), 13 point \
+              titles"
       (ops.any (· == .rect b.box.x b.box.y b.box.w b.box.h (s.theme.get .menu).bg 8) &&
-       ops.any (· == .rect (PxMenu.rowRect b 0).x (PxMenu.rowRect b 0).y (PxMenu.rowRect b 0).w 24 (s.theme.get .menuSel).bg 6) &&
+       ops.any (· == .rect (PxMenu.rowRect b 0).x (PxMenu.rowRect b 0).y (PxMenu.rowRect b 0).w 24
+         (s.theme.get .menuSel).bg 6) &&
        ops.any (· matches .text _ _ _ 13 _ _ _)) ""
-    check "V3 menu targets: menu.item:<title>" ((PxTargets.targets s1).any (·.1.startsWith "menu.item:")) ""
+    check "V3 menu targets: menu.item:<title>"
+        ((PxTargets.targets s1).any (·.1.startsWith "menu.item:")) ""
   | _, _ => check "V3 menu: the tab menu opens" false ""
   -- the ≡ menu: a submenu beside its parent
-  let (s2, _) := update s (.mouse { kind := .press, button := .left, col := Layout.barMenuCol, row := l.commandBar.y })
+  let (s2, _) :=
+      update s (.mouse
+        { kind := .press, button := .left, col := Layout.barMenuCol, row := l.commandBar.y })
   let (s3, _) := update s2 (.key .right {})
   let bs3 := PxMenu.boxes s3
   check "V3 menu: the ≡ tree's submenu beside its parent (overlapping by 4)"
-    (bs3.size == 2 && bs3[1]!.box.x + 4 == bs3[0]!.box.x + bs3[0]!.box.w) s!"{bs3.size} {bs3.map (·.box.x)}"
+    (bs3.size == 2 && bs3[1]!.box.x + 4 == bs3[0]!.box.x + bs3[0]!.box.w)
+        s!"{bs3.size} {bs3.map (·.box.x)}"
 
 /-- The find widget (element 10). -/
 def find (check : Check) : IO Unit := do
@@ -367,21 +497,27 @@ def find (check : Check) : IO Unit := do
     let p := l.px.get!
     let ed := p.tileRect ((p.tiles.find? (·.name == "editor")).get!)
     check "V4 find: 419 × 34, 4 under the editor's top right (14 in), the input 24"
-      (G.box.w == 419 && G.box.h == 34 && G.box.x + G.box.w + 14 == ed.x + ed.w && G.box.y == ed.y + 4 && G.input.h == 24) s!"{repr G.box} {repr ed}"
+      (G.box.w == 419 && G.box.h == 34 && G.box.x + G.box.w + 14 == ed.x + ed.w && G.box.y ==
+          ed.y + 4 && G.input.h == 24) s!"{repr G.box} {repr ed}"
     let ok := G.buttons.all fun (_, r, b) =>
-      (((VM.Hit.Map.of s1).cellAt? (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.f.buttonAt l.find c rw) == some b
+      (((VM.Hit.Map.of s1).cellAt? (r.x + 5) (r.y + 5) true).bind fun (c, rw) =>
+          G.f.buttonAt l.find c rw) == some b
     check "V3 find: every button's point → its cell (`FindState.buttonAt`)" ok ""
     check "V3 find: the cursor in the focused input, the chevron is Replace"
       ((let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
-        sc.cursorPt == none && (PxFind.cursor? s1).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) &&
-       (VM.Hit.Map.of s1).actionAt? (G.toggle.x + 3) (G.toggle.y + 3) == some (.cmd .findReplace)) ""
+        sc.cursorPt == none && (PxFind.cursor? s1).any fun (cx, _) =>
+        sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) &&
+       (VM.Hit.Map.of s1).actionAt? (G.toggle.x + 3) (G.toggle.y + 3) == some (.cmd .findReplace))
+       ""
     check "V4 find: the widget's ops (radius 8, a soft shadow, the focused input's border)"
       ((PxFind.ops s1).any (· == .rect G.box.x G.box.y 419 34 (s.theme.get .widget).bg 8) &&
        (PxFind.ops s1).any (· matches .shadow _ _ 419 34 _ 8 12 _) &&
-       (PxFind.ops s1).any (· == .stroke G.input.x G.input.y G.input.w 24 (s.theme.get .focusBorder).fg 1 2)) ""
+       (PxFind.ops s1).any
+       (· == .stroke G.input.x G.input.y G.input.w 24 (s.theme.get .focusBorder).fg 1 2)) ""
   let (s2, _) := update s1 (.app (.command .findReplace))
   check "V4 find: the replace row: 64 high, its input and buttons"
-    ((PxFind.geo? s2).any fun G => G.box.h == 64 && G.replace.isSome && G.buttons.any (·.2.2 == .replaceAll)) ""
+    ((PxFind.geo? s2).any fun G =>
+        G.box.h == 64 && G.replace.isSome && G.buttons.any (·.2.2 == .replaceAll)) ""
 
 /-- The title bar, dialogs, the toast (element 11). -/
 def overlays (check : Check) : IO Unit := do
@@ -391,22 +527,33 @@ def overlays (check : Check) : IO Unit := do
   let ok := its.all fun (k, _, b, _) =>
     let hit := ((VM.Hit.Map.of s).cellAt? (b.x + 5) (b.y + 5) true).bind fun (c, r) => l.barHit? c r
     match VM.Named.name k with
-    | "title.back" => hit == some .back | "title.forward" => hit == some .forward | "title.menu" => hit == some .menu
-    | "title.sidebar" => hit == some .sidebar | "title.panel" => hit == some .panel | "title.infoview" => hit == some .infoview
+    | "title.back" => hit == some .back
+    | "title.forward" => hit == some .forward | "title.menu" => hit == some .menu
+    | "title.sidebar" => hit == some .sidebar
+    | "title.panel" => hit == some .panel | "title.infoview" => hit == some .infoview
     | _ => false
-  check "V3 title: every item's point → its bar cell (`barHit?`), the command center → quick open's box"
-    (ok && its.size == 6 && ((PxTitle.centre s).bind fun c => ((VM.Hit.Map.of s).cellAt? (c.x + 10) (c.y + 5) true).bind fun (cc, r) => l.barHit? cc r) == some .centre) s!"{its.map fun i => VM.Named.name i.1}"
+  check
+      "V3 title: every item's point → its bar cell (`barHit?`), the command center → quick open's \
+            box"
+    (ok && its.size == 6 &&
+        ((PxTitle.centre s).bind fun c =>
+          ((VM.Hit.Map.of s).cellAt? (c.x + 10) (c.y + 5) true).bind fun (cc, r) =>
+          l.barHit? cc r) == some .centre) s!"{its.map fun i => VM.Named.name i.1}"
   -- a dialog: close a dirty tab
-  let sd := { s with docs := s.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
+  let sd := { s with docs := s.docs.modify 0 fun d =>
+                       { d with doc := { d.doc with dirty := true } } }
   let (s1, _) := update sd (.app (.command .closeTab))
   match PxDialog.geo? s1 with
   | none => check "V3 dialog: the close prompt is a pixel dialog" false s!"{s1.overlay.isSome}"
   | some G =>
-    check "V3 dialog: 480 wide, centred, buttons 26 high at the bottom right, the selected one primary"
+    check
+        "V3 dialog: 480 wide, centred, buttons 26 high at the bottom right, the selected one \
+              primary"
       (G.box.w == 480 && G.box.x == 480 && G.buttons.all (·.2.h == 26) &&
        (PxDialog.dialogOps s1).any (· matches .rect _ _ _ 26 _ 4 _)) s!"{repr G.box}"
     let ok := G.buttons.all fun (i, r) =>
-      (((VM.Hit.Map.of s1).cellAt? (r.x + 5) (r.y + 5) true).bind fun (c, rw) => G.d.buttonAt G.cells c rw) == some i
+      (((VM.Hit.Map.of s1).cellAt? (r.x + 5) (r.y + 5) true).bind fun (c, rw) =>
+          G.d.buttonAt G.cells c rw) == some i
     check "V3 dialog: each button's point → its cell (`Dialog.buttonAt`); elsewhere no cell"
       (ok && (VM.Hit.Map.of s1).cellAt? 5 5 true == some (s1.cols, s1.rows)) ""
   -- the toast
@@ -416,17 +563,26 @@ def overlays (check : Check) : IO Unit := do
   | some (b, ls) =>
     let p := l.px.get!
     check "V3 toast: 450 wide at the bottom right above the status bar, the message, an info icon"
-      (b.w == 450 && b.x + b.w + 7 == 1440 && b.y + b.h + 7 == p.status.y && ls == #["Saved /w/a.lean"] &&
+      (b.w == 450 && b.x + b.w + 7 == 1440 && b.y + b.h + 7 == p.status.y && ls ==
+          #["Saved /w/a.lean"] &&
        (PxDialog.toastOps st).any (· matches .icon _ _ _ 16 _ _)) s!"{repr b}"
-  check "V3 toast: errors get the error icon" (PxDialog.severityOf "Error: build failed" == .error) ""
-  -- round 5 B9's blueprint item in the packed status bar: one item; a press on it opens its menu
-  let sb := { s with blueprint := { s.blueprint with detected := true, freshness := .building, freshLabel := "rebuilding: Main" } }
+  check "V3 toast: errors get the error icon" (PxDialog.severityOf "Error: build failed" == .error)
+      ""
+  -- The blueprint item in the packed status bar: one item; a press on it opens its menu
+  let sb := { s with blueprint :=
+                       { s.blueprint with detected := true, freshness := .building, freshLabel :=
+                                            "rebuilding: Main" } }
   match PxTargets.find? sb "status:blueprint" with
   | none => check "V3 status: the B9 blueprint item is a packed item" false (statusText sb)
   | some r =>
-    let (sb1, _) := update sb (.mouse { kind := .press, button := .left, col := 0, row := sb.rows - 1, pt := some r.centre })
-    check "V3 status: a press on the B9 item (· rebuilding: …) opens its menu, drawn as a pixel menu above the status bar"
+    let (sb1, _) :=
+        update sb (.mouse
+          { kind := .press, button := .left, col := 0, row := sb.rows - 1, pt := some r.centre })
+    check
+        "V3 status: a press on the B9 item (· rebuilding: …) opens its menu, drawn as a pixel menu \
+              above the status bar"
       ((match sb1.overlay with | some (.contextMenu _) => true | _ => false) &&
-       (PxMenu.boxes sb1).all (fun b => b.box.y + b.box.h ≤ (layout sb1).px.get!.status.y)) s!"{repr r}"
+       (PxMenu.boxes sb1).all (fun b => b.box.y + b.box.h ≤ (layout sb1).px.get!.status.y))
+       s!"{repr r}"
 
 end V3Chrome

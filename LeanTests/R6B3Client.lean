@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean.Data.Lsp.Communication
 import Ideil.Engine.Client
 import Ideil.Engine.External
@@ -5,13 +9,18 @@ import Ideil.Engine.Supervised
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 
-/-! Checks of the engine client. The core (`Ideil.Engine.Client`) against an in-process fake peer
+/-!
+# Engine client tests
+
+Checks of the engine client. The core (`Ideil.Engine.Client`) against an in-process fake peer
 (byte pipes whose reads return what the test chooses): frames split across reads and several in
-one read, answers out of order, a timeout, a child that dies, the order of a shutdown. Then what `External` and `Supervised` put on the wire and report, each
-driven against a scripted fake child (a small Python or shell program standing in for
-`lean --server` or the worker): request ids, the messages of an orderly shutdown and their order,
-the kill when the child does not exit, status strings of a child that dies, a request to a dead
-child, a timed-out request, an answer to a server-to-client request. Run by `ideil-engine-test`. -/
+one read, answers out of order, a timeout, a child that dies, the order of a shutdown. Then what
+`External` and `Supervised` put on the wire and report, each driven against a scripted fake child
+(a small Python or shell program standing in for `lean --server` or the worker): request ids, the
+messages of an orderly shutdown and their order, the kill when the child does not exit, status
+strings of a child that dies, a request to a dead child, a timed-out request, an answer to a
+server-to-client request. Run by `ideil-engine-test`.
+-/
 
 namespace LeanTests.R6B3Client
 
@@ -138,20 +147,22 @@ def timed {α : Type} (act : IO α) : IO (α × Nat) := do
   let a ← act
   return (a, (← IO.monoMsNow) - t0)
 
-
 /-! ## The core, against an in-process fake peer -/
 
 /-- One direction of a fake pipe: the chunks written and not read yet, and whether the writer
 closed it. A read returns at most one chunk (so a test decides where reads split). -/
 structure FakePipe where
+  /-- The chunks written and not read yet. -/
   chunks : IO.Ref (Array ByteArray)
+  /-- Whether the writer closed the pipe. -/
   closed : IO.Ref Bool
 
-def FakePipe.new : IO FakePipe := return { chunks := ← IO.mkRef #[], closed := ← IO.mkRef false }
+private def FakePipe.new : IO FakePipe :=
+    return { chunks := ← IO.mkRef #[], closed := ← IO.mkRef false }
 
-def FakePipe.push (f : FakePipe) (b : ByteArray) : IO Unit := f.chunks.modify (·.push b)
+private def FakePipe.push (f : FakePipe) (b : ByteArray) : IO Unit := f.chunks.modify (·.push b)
 
-def FakePipe.close (f : FakePipe) : IO Unit := f.closed.set true
+private def FakePipe.close (f : FakePipe) : IO Unit := f.closed.set true
 
 /-- The next bytes (at most `n`, at most one chunk), waiting for a chunk; empty once closed and
 drained. -/
@@ -160,7 +171,8 @@ partial def FakePipe.read (f : FakePipe) (n : Nat) : IO ByteArray := do
   let got ← f.chunks.modifyGet fun cs =>
     if h : 0 < cs.size then
       let c := cs[0]
-      if c.size ≤ n then (some c, cs.eraseIdx 0) else (some (c.extract 0 n), cs.set 0 (c.extract n c.size))
+      if c.size ≤ n then (some c, cs.eraseIdx 0) else (some (c.extract 0 n),
+          cs.set 0 (c.extract n c.size))
     else (none, cs)
   if let some b := got then return b
   if ← f.closed.get then
@@ -210,7 +222,7 @@ partial def bodiesOf (chunks : Array ByteArray) : IO (Array String) := do
     | none => return acc
   go #[]
 
-def framingTests (check : Check) : IO Unit := do
+private def framingTests (check : Check) : IO Unit := do
   -- the same bytes as the toolchain's writer
   let msg : Lean.JsonRpc.Message := .request (.num 7) "textDocument/hover" (some (.obj {}))
   let buf ← IO.mkRef ({} : IO.FS.Stream.Buffer)
@@ -259,7 +271,7 @@ def readAnswers (cl : Client.Client Nat Nat) (out : FakePipe) (atEnd : IO Unit) 
       if let (.ok id, .ok r) := (j.getObjValAs? Nat "id", j.getObjValAs? Nat "result") then
         cl.resolve id (.ok r)) atEnd ()
 
-def requestTests (check : Check) : IO Unit := do
+private def requestTests (check : Check) : IO Unit := do
   -- ids
   let c0 ← Client.Client.new (Id := Nat) (Resp := Nat) 0
   let c1 ← Client.Client.new (Id := Nat) (Resp := Nat) 1
@@ -329,7 +341,7 @@ def requestTests (check : Check) : IO Unit := do
   check "engine client: the stderr tail keeps the last 20 lines"
     (tail.size == 20 && tail[0]? == some "l5" && tail.back? == some "l24") ""
 
-def lifetimeTests (check : Check) : IO Unit := do
+private def lifetimeTests (check : Check) : IO Unit := do
   check "engine client: exit reports"
     (Client.exitReport "worker" (some 3) "boom" == "worker exited (exit code 3): boom" &&
      Client.exitReport "lean --server" none "" == "lean --server exited") ""
@@ -408,7 +420,7 @@ def lifetimeTests (check : Check) : IO Unit := do
 
 /-! ## External (`lean --server`) -/
 
-def externalTests (check : Check) (dir : System.FilePath) : IO Unit := do
+private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := do
   let fake ← writePy dir "fake-lean" fakeLspPy
   -- a session: open, diagnostics, a goal request that times out, an orderly shutdown
   let log := dir / "lsp.log"
@@ -434,7 +446,8 @@ def externalTests (check : Check) (dir : System.FilePath) : IO Unit := do
   let lines ← logLines log
   check "engine client: external messages, ids and their order"
     (lines == ["initialize 0", "initialized", "textDocument/didOpen",
-      "textDocument/waitForDiagnostics 1", "response r1 null", "$/lean/plainGoal 2", "$/cancelRequest",
+      "textDocument/waitForDiagnostics 1", "response r1 null", "$/lean/plainGoal \
+            2", "$/cancelRequest",
       "shutdown 3", "exit", "bye"]) s!"{lines}"
   check "engine client: external orderly shutdown needs no kill" (ms < 1500) s!"{ms} ms"
   -- a server that ignores `exit`: killed once the exit wait is over
@@ -464,7 +477,7 @@ def externalTests (check : Check) (dir : System.FilePath) : IO Unit := do
 
 /-! ## Supervised (the worker) -/
 
-def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit := do
+private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit := do
   let fake ← writePy dir "fake-worker" fakeWorkerPy
   let log := dir / "worker.log"
   let eng ← Supervised.create fake #[log.toString, "normal"] 300

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Drive the real IDEiL app with real input (docs/QA-GUI.md). bash + osascript (AppleScript
 # for System Events, JXA scripts/mac-drive.js for Quartz windows and mouse events); no C.
 # Needs the terminal to have Accessibility (System Events, CGEventPost) and Screen Recording
@@ -225,7 +224,7 @@ key() {
   fi
 }
 
-cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '5,33p' "$0"; exit 2; }
+cmd="${1:-}"; [ -n "$cmd" ] || { sed -n '4,32p' "$0"; exit 2; }
 shift
 case "$cmd" in
   pid) need_pid; echo "$pid" ;;

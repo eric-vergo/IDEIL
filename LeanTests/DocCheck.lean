@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
 
@@ -469,7 +468,7 @@ def report (l : Loaded) : IO Unit := do
   let missing := (all.filter (!·.documented)).size
   let naming := (all.filter (·.naming?.isSome)).size
   IO.println s!"doc-check: {missing} undocumented of {all.size} public declarations in \
-    {l.entries.size} modules; {l.unbuilt.size} not built; {naming} naming reports"
+        {l.entries.size} modules; {l.unbuilt.size} not built; {naming} naming reports"
 
 /-- Prints every undocumented declaration of `l` as `file:line: <kind> <name>`; returns the
 count. -/
@@ -528,7 +527,8 @@ def run (args : List String) : IO UInt32 := do
     for f in l.unbuilt do IO.println s!"{f}: doc: not built, cannot be checked (lake build)"
     let bad := n + l.unbuilt.size
     IO.println s!"doc-check --enforce {" ".intercalate entries}: {n} undocumented in \
-      {l.entries.size} modules, {l.unbuilt.size} not built; {if bad == 0 then "PASS" else "FAIL"}"
+          {l.entries.size} modules, {l.unbuilt.size} not built; \
+          {if bad == 0 then "PASS" else "FAIL"}"
     return if bad == 0 then 0 else 1
   | _ =>
     report l
@@ -540,7 +540,7 @@ def run (args : List String) : IO UInt32 := do
     let n ← listMissing { entries := inEnforced }
     let bad := n + unbuiltEnforced.size
     IO.println s!"doc-check: enforced {enforced.size} entries, {n} undocumented there, \
-      {unbuiltEnforced.size} not built; {if bad == 0 then "PASS" else "FAIL"}"
+          {unbuiltEnforced.size} not built; {if bad == 0 then "PASS" else "FAIL"}"
     return if bad == 0 then 0 else 1
 
 end LeanTests.DocCheck

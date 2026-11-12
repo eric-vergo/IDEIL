@@ -1,8 +1,53 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Paths where the style gate (scripts/style-check.sh) and the docstring check
 # (lake exe ideil-doc-check) fail instead of only reporting. One entry per line: a directory
 # ending in / (everything below it), a glob (* within one path segment, ** across segments) or
 # a file, relative to the repository root; # starts a comment. The style pass adds its package's
 # entries when the package is clean (docs/review/STYLE-WORKLIST.md); entries are only appended.
+
+# C2f-2: LeanTests G-Z and the manual's leftovers
+LeanTests/DocCheck.lean
+LeanTests/Gui.lean
+LeanTests/GuiFeatures.lean
+LeanTests/Interp.lean
+LeanTests/Kernel.lean
+LeanTests/M1Dialogs.lean
+LeanTests/M2Mouse.lean
+LeanTests/M3Menus.lean
+LeanTests/O1Outline.lean
+LeanTests/P1PickMouse.lean
+LeanTests/R6A1bLogo.lean
+LeanTests/R6A3Find.lean
+LeanTests/R6A3Regex.lean
+LeanTests/R6A4Resize.lean
+LeanTests/R6B2Helpers.lean
+LeanTests/R6B3Client.lean
+LeanTests/R6B5aHit.lean
+LeanTests/R6D1Help.lean
+LeanTests/R6F1Fixes.lean
+LeanTests/R6F2Keys.lean
+LeanTests/R6F2Misc.lean
+LeanTests/R6F2Web.lean
+LeanTests/R6M1Math.lean
+LeanTests/R6M2Math.lean
+LeanTests/R6S5Resident.lean
+LeanTests/Rt.lean
+LeanTests/Support.lean
+LeanTests/T1Coverage.lean
+LeanTests/T1bHarness.lean
+LeanTests/U3Menus.lean
+LeanTests/U9Bounds.lean
+LeanTests/V1Pixel.lean
+LeanTests/V2Theme.lean
+LeanTests/V3Chrome.lean
+LeanTests/V4Polish.lean
+LeanTests/V5Polish.lean
+LeanTests/V6Pages.lean
+LeanTests/V7Polish.lean
+LeanTests/W1Welcome.lean
+LeanTests/W2Session.lean
+LeanTests/W3Mru.lean
+LeanTests/W5ThemeMouse.lean
+manual/lakefile.lean
+manual/Manual/Guide/GettingStarted.lean

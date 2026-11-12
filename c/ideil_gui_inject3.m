@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Test hooks: the lines of $IDEIL_GUI_INJECT (c/ideil_gui_inject.m) that are not taps; nothing leaves the
  * process. `drag <x> <y> <dx> <dy> <steps> <ms>`: a left press at content point (x, y) (top-left origin; also
  * outside the content, e.g. on the resize edge), `steps` drags `ms` apart to (x+dx, y+dy), a release.

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Purity gate, documentation and ledger part (called by scripts/purity-check.sh).
 
     python3 -I scripts/purity-doc.py check [FILE...]   # header + per-function comments (default: the ledger's code files)
@@ -11,7 +10,7 @@
     python3 -I scripts/purity-doc.py totals            # non-Lean lines by group, and the Lean share
 
 A file written for IDEiL (C, Objective-C, shell, Python, JavaScript, HTML, plist) starts with the Apache
-header (the three lines of COPYRIGHT) followed by a comment saying what it is for, and every function in
+header (the two lines of HEADER: licence and authors, no copyright line) followed by a comment saying what it is for, and every function in
 it has a comment: on the line(s) directly above, at the end of its first line, or (for a run of short
 definitions with no blank line between them) a comment above the run that names it. Python docstrings
 count. Python because the parsing (Python's own `ast`, the ledger's Markdown table) is ordinary text
@@ -31,11 +30,11 @@ warnings.simplefilter("ignore", SyntaxWarning)  # the files checked are not ours
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, "docs", "PURITY.md")
-COPYRIGHT = (
-    "Copyright (c) 2026 Eric Vergo. All rights reserved.",
+HEADER = (
     "Released under Apache 2.0 license as described in the file LICENSE.",
-    "Authors: Eric Vergo",
+    "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)",
 )
+OLD_COPYRIGHT = "Copyright (c) 2026 Eric Vergo. All rights reserved."  # the former first line
 LANG = {".c": "c", ".h": "c", ".m": "c", ".sh": "sh", ".py": "py", ".js": "js", ".mjs": "js",
         ".html": "markup", ".plist": "markup"}
 
@@ -97,17 +96,20 @@ def leading_comment(lang, lines):
 
 
 def header_problems(lang, lines):
-    """What the file's header lacks: the three copyright lines, a purpose comment after them."""
+    """What the file's header lacks: the two header lines, a purpose comment after them; and the
+    former copyright line must be gone."""
     text = leading_comment(lang, lines)
     flat = re.sub(r"\s+", " ", re.sub(r"(^|\n)\s*(\*|//|#)", " ", text))
-    missing = [c for c in COPYRIGHT if c not in flat]
+    missing = [c for c in HEADER if c not in flat]
     if missing:
         return ["no Apache header (" + "; ".join(missing) + ")"]
+    if OLD_COPYRIGHT in flat:
+        return ["the header carries a copyright line (docs/decisions/WP6-H1-headers.md)"]
     rest = flat
-    for c in COPYRIGHT:
+    for c in HEADER:
         rest = rest.replace(c, " ")
     if words(rest) < 8:
-        return ["the header says nothing about the file (a purpose comment after the copyright lines)"]
+        return ["the header says nothing about the file (a purpose comment after the header lines)"]
     return []
 
 
@@ -413,9 +415,8 @@ def ledger_problems(files=None):
 
 CHAPTER = os.path.join(ROOT, "manual", "Manual", "NonLean.lean")
 CHAPTER_HEAD = """/-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
@@ -564,10 +565,13 @@ def selftest():
     with tempfile.TemporaryDirectory() as d:
         ROOT = d
         for lang, (name, tmpl) in SELFTEST.items():
-            hdr = (" ".join(COPYRIGHT) if lang in ("c", "m") else
-                   "\n# ".join(COPYRIGHT) if lang in ("sh", "py") else "\n// ".join(COPYRIGHT))
+            hdr = (" ".join(HEADER) if lang in ("c", "m") else
+                   "\n# ".join(HEADER) if lang in ("sh", "py") else "\n// ".join(HEADER))
+            old = (OLD_COPYRIGHT + " " if lang in ("c", "m") else
+                   OLD_COPYRIGHT + ("\n# " if lang in ("sh", "py") else "\n// ")) + hdr
             cases = {"documented": (tmpl.format(H=hdr, DOC=DOCS[lang]), False),
                      "undocumented function": (tmpl.format(H=hdr, DOC=""), True),
+                     "former header with a copyright line": (tmpl.format(H=old, DOC=DOCS[lang]), True),
                      "no header": (tmpl.format(H="(c) someone", DOC=DOCS[lang]), True)}
             for what, (src, should_fail) in cases.items():
                 open(os.path.join(d, name), "w").write(src)

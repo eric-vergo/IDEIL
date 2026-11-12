@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Decoder of IDEiL's window-size probe in window captures, for the live-resize check.
 
 IDEiL draws a probe (IDEIL_GUI_LIVE_MARK=1) that encodes the canvas size a frame was drawn for. In

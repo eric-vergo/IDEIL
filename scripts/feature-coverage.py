@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Checker that keeps docs/FEATURES.md (the feature by test-layer matrix) complete and honest.
 
 Run by scripts/feature-coverage.sh (which builds `ideil-features` first and pipes its dump in) and
@@ -45,6 +44,12 @@ SECTIONS = OrderedDict([
     ("Commands", "command"), ("Menu items", "menu"), ("Key bindings", "key"),
     ("Mouse targets", "mouse"), ("Settings and environment", "setting"), ("Pending", "pending"),
 ])
+
+
+def join_string_gaps(text):
+    """`text` with every string gap (a `\\` at the end of a line and the next line's indentation)
+    joined, so a check name broken over lines for the 100-column limit reads as one string."""
+    return re.sub(r"(?<!\\)((?:\\\\)*)\\\n[ \t]*", r"\1", text)
 
 
 def read(p):
@@ -182,7 +187,7 @@ class Tests:
         d = os.path.join(ROOT, "LeanTests")
         for fn in os.listdir(d):
             if fn.endswith(".lean"):
-                self.lean[fn[:-5]] = read(os.path.join(d, fn))
+                self.lean[fn[:-5]] = join_string_gaps(read(os.path.join(d, fn)))
         self.engine = read(os.path.join(ROOT, "tests", "engine", "run.sh"))
         # WP5-T1b: what runs the gui scripts, and their text (for the stricter checks)
         self.runners = ""

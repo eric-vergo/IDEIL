@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * IDEiL.app's start-up, on the main thread before the Lean thread (from ideil_gui_entry, c/ideil_gui_main.c).
  * Outside a .app: nothing. Inside: the elan check, the Lean toolchain on PATH (as scripts/env.sh), and with no
  * argument NSApp runs until launching finished (a document Apple Event comes first): then chdir to the first

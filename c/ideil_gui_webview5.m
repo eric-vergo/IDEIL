@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The web tabs' navigation delegate (shared by every tab):
  * - lean: / ideil: links are cancelled and pushed as `jump <url>` when the user followed them (`userNav`), else
  *   as `blocked <url>` (a page script's navigation; Lean only traces it);

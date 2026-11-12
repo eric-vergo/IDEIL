@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
@@ -568,9 +567,9 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   Checker that keeps `docs/FEATURES.md` (the feature by test-layer matrix) complete and honest. Why
   not Lean: Python because it is text processing over Markdown tables, Lean test sources and shell
   scripts with the standard library, and the gate must run without building anything. Licence:
-  Apache-2.0. Defines `read`, `load_registry`, `strip_code`, `split_row`, `load_matrix`,
-  `split_refs`, `Tests`, `asserting`, `check_cells`, `check_matrix`, `harness_tokens`,
-  `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`, `main`.
+  Apache-2.0. Defines `read`, `join_string_gaps`, `load_registry`, `strip_code`, `split_row`,
+  `load_matrix`, `split_refs`, `Tests`, `asserting`, `check_cells`, `check_matrix`,
+  `harness_tokens`, `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`, `main`.
 
 : `scripts/feature-coverage.sh` (code)
 
