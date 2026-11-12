@@ -184,7 +184,7 @@ def txt (ks : List Key) : String := (run ks).1.toString
 
 end AbbrevT
 
-open Ideil.Edit.Abbrev in
+open Ideil.Edit.Abbrev Ideil.Lang.Abbrev in
 open AbbrevT in
 def abbrevTests (r : IO.Ref Result) : IO Unit := do
   let p0 : Pending := Pending.begin ⟨0, 0⟩
