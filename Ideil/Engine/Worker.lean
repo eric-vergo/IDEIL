@@ -96,8 +96,6 @@ structure Out where
   sentStatus : IO.Ref (Option (Nat × EngineStatus))
   /-- The last diagnostics pushed, with their `seq`. -/
   sentDiags : IO.Ref (Option (Nat × Array Diagnostic))
-  /-- The number of diagnostics pushes so far (`Notify.diagnostics`' `rev`). -/
-  rev : IO.Ref Nat
   /-- When the last diagnostics push went out (`IO.monoMsNow`). -/
   lastDiagMs : IO.Ref Nat
   /-- Ends the process with an exit code (given by the caller). -/
@@ -121,8 +119,7 @@ def pushState (o : Out) (eng : Engine) (force : Bool) : IO Unit := do
   if (← o.sentDiags.get) != some (s1, ds) then
     let now ← IO.monoMsNow
     if force || !st.busy || now ≥ (← o.lastDiagMs.get) + 100 then
-      let rev ← o.rev.modifyGet fun r => (r + 1, r + 1)
-      writeMsg o (.notify (.diagnostics s1 rev ds))
+      writeMsg o (.notify (.diagnostics s1 ds))
       o.sentDiags.set (some (s1, ds))
       o.lastDiagMs.set now
 
@@ -167,7 +164,6 @@ partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit :=
     seq := ← IO.mkRef 0
     sentStatus := ← IO.mkRef none
     sentDiags := ← IO.mkRef none
-    rev := ← IO.mkRef 0
     lastDiagMs := ← IO.mkRef 0
     exit
   }

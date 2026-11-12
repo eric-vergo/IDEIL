@@ -178,9 +178,8 @@ applied when it read the state. -/
 inductive Notify where
   /-- Whenever `busy`/`progressLine`/`lastError` (or `seq`) change; polled every 50 ms. -/
   | status (seq : Nat) (s : EngineStatus)
-  /-- Whenever the diagnostics (or `seq`) change; at most 10/s while busy. `rev` counts the
-  diagnostics pushes, starting at 1. -/
-  | diagnostics (seq rev : Nat) (ds : Array Diagnostic)
+  /-- Whenever the diagnostics (or `seq`) change; at most 10/s while busy. -/
+  | diagnostics (seq : Nat) (ds : Array Diagnostic)
   /-- The worker's first line, sent once its engine exists: it is up and responding, with its
   process id. -/
   | hello (pid : Nat)

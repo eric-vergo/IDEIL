@@ -80,6 +80,10 @@ structure Conn extends Client.Link where
   idleRef : IO.Ref (Option Nat)
   /-- The worker said `hello` (it started). -/
   hello : IO.Ref Bool
+  /-- The worker's process id: the spawned child's until `hello`, then the one `hello` reports.
+  They differ when `IDEIL_WORKER_EXE` is a wrapper that starts the worker as its own child, and
+  the watchdog must sample the worker, not the wrapper. -/
+  pid : IO.Ref Nat
 
 /-- The supervisor's state, shared by the UI thread, the reader and stderr tasks of the current
 worker and the watchdog. -/
@@ -112,8 +116,6 @@ structure State where
   workerError : IO.Ref (Option String)
   /-- The worker's diagnostics, from its latest current push (`Engine.diagnostics`). -/
   diags : IO.Ref (Array Diagnostic)
-  /-- `rev` of the latest diagnostics push. -/
-  diagRev : IO.Ref Nat
   /-- Supervisor-level failure (worker died, spawn failed). -/
   lastError : IO.Ref (Option String)
   /-- The one-shot note for `EngineStatus.note?` (why the worker was replaced). -/
@@ -196,11 +198,12 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     st.busy.set s.busy
     st.progressLine.set s.progressLine
     st.workerError.set s.lastError
-  | .notify (.diagnostics seq rev ds) => do
+  | .notify (.diagnostics seq ds) => do
     if seq < (← c.seq.get) then return
     st.diags.set ds
-    st.diagRev.set rev
-  | .notify (.hello _) => c.hello.set true
+  | .notify (.hello pid) => do
+    c.pid.set pid
+    c.hello.set true
 
 /-- How long the reader waits, once the worker's output ended, for its exit code and the rest of
 its stderr (the crash report) before reporting the exit (ms). -/
@@ -271,7 +274,7 @@ def spawn (st : State) : IO Unit := do
   let c : Conn := { toLink := ← Client.Link.new gen, child, stdin, seq := ← IO.mkRef 0,
                     hasDoc := ← IO.mkRef false, spawnedMs := ← IO.monoMsNow,
                     baseline := ← IO.mkRef none, idleRef := ← IO.mkRef none,
-                    hello := ← IO.mkRef false }
+                    hello := ← IO.mkRef false, pid := ← IO.mkRef child.pid.toNat }
   st.helloWarned.set false
   st.conn.set (some c)
   st.busy.set false
@@ -486,7 +489,7 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
     waited := 0
     let some c ← st.conn.get | continue
     unless ← c.alive.get do continue
-    let some (mb, cpu) ← sample c.child.pid.toNat fake? | continue
+    let some (mb, cpu) ← sample (← c.pid.get) fake? | continue
     unless ← isCurrent st c do continue
     st.rssMb.set (some mb)
     let now ← IO.monoMsNow
@@ -577,7 +580,6 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     progressLine := ← IO.mkRef none
     workerError := ← IO.mkRef none
     diags := ← IO.mkRef #[]
-    diagRev := ← IO.mkRef 0
     lastError := ← IO.mkRef none
     note := ← IO.mkRef none
     rssMb := ← IO.mkRef none
@@ -627,7 +629,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         st.updateSentMs.set (some (← IO.monoMsNow))
     status := do
       let (pid, alive) ← match ← st.conn.get with
-        | some c => pure (s!" (pid {c.child.pid})", ← c.alive.get)
+        | some c => pure (s!" (pid {← c.pid.get})", ← c.alive.get)
         | none => pure ("", false)
       let rss := match ← st.rssMb.get with | some mb => s!" rss={mb}M" | none => ""
       let lastError := (← st.lastError.get) <|> (← st.workerError.get)
@@ -729,7 +731,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
         st.mutLock.atomically (m := IO) (respawn st)
         st.note.set (some s!"worker restarted ({why})")
       let (id, p) ← request st (.evalScratch t)
-      let pid? ← (← st.conn.get).mapM fun c => pure c.child.pid.toNat
+      let pid? ← (← st.conn.get).mapM fun c => c.pid.get
       let startMb? ← match st.scratchRssCapMb, pid? with
         | some _, some pid => pure ((← sample pid none).map (·.1))
         | _, _ => pure none

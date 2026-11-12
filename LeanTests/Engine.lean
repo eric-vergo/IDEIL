@@ -218,7 +218,7 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
                              note? := some "worker restarted at 4100 MB" }
   let notes : List Notify :=
     [.status 3 st, .status 0 { st with progressLine := none, lastError := none, note? := none },
-    .diagnostics 1 2 #[diag, { diag with tag? := none, severity := .error }], .diagnostics 0 0 #[],
+    .diagnostics 1 #[diag, { diag with tag? := none, severity := .error }], .diagnostics 0 #[],
       .hello 1234]
   for n in notes do
     check r s!"Notify round trip: {repr n}" (roundTrip n) (encodeLine n)
@@ -780,6 +780,25 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
     (!o1.label.endsWith tag && o1.note?.isNone) o1.label
   hung.shutdown
   ok.shutdown
+  -- a worker behind a wrapper that starts it as its own child (no `exec`): after `hello` the
+  -- label and the watchdog name the worker, whose parent is the spawned wrapper
+  let wrap := "/tmp/ideil-f3-wrapper.sh"
+  IO.FS.writeFile wrap s!"#!/bin/sh\n'{exe}' \"$@\"\n"
+  let _ ← IO.Process.output { cmd := "chmod", args := #["+x", wrap] }
+  let w ← Supervised.create wrap args 5000
+  w.openDoc "/tmp/ideil-f3-wrapper.lean" "def one := 1\n"
+  let _ ← w.waitIdle 60000
+  let pidOf (label : String) : Option String :=
+    ((label.splitOn "(pid ").getD 1 "").splitOn ")" |>.head?
+  let wl := (← w.status).label
+  let comm ← match pidOf wl with
+    | some p => do
+      let o ← IO.Process.output { cmd := "ps", args := #["-o", "comm=", "-p", p] }
+      pure o.stdout.trimAscii.toString
+    | none => pure ""
+  check r "QA9-304 the hello's pid: the worker behind a wrapper, not the wrapper"
+    (comm.endsWith "ideil-engine") s!"{wl} {comm}"
+  w.shutdown
 
 open Ideil.Engine in
 /-- a scratch evaluation that does not finish within its budget (two goal
