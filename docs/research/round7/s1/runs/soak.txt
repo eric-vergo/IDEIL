@@ -1,0 +1,119 @@
+# soak: gui.log (ms since launch), frame lines dropped
+      6 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+     32 gui-launch 20385230 main
+     37 gui-launch 20385235 engine
+     39 gui-launch 20385237 run
+     43 gui-launch 20385241 state
+    194 gui-launch 20385392 window
+    196 gui-launch 20385394 menu
+    201 gui-launch 20385399 open
+    342 gui-launch 20385540 first frame
+    342 expect ok: tab = Wiener.lean
+  33684 expect ok: screen ~ supervised ✓
+  48136 expect ok: lines !~ ZZZZnever
+  48136 probe cursor	3426:6
+  64630 expect ok: lines !~ ZZZZnever
+  64630 probe cursor	3433:18
+  82702 expect ok: lines !~ ZZZZnever
+  82703 probe cursor	222:25
+ 100012 expect ok: lines !~ ZZZZnever
+ 100012 probe cursor	999:1
+ 114000 expect ok: lines !~ ZZZZnever
+ 114000 probe cursor	4141:1
+ 129390 expect ok: lines !~ ZZZZnever
+ 129390 probe cursor	1:1
+ 147095 expect ok: lines !~ ZZZZnever
+ 147095 probe cursor	4391:3
+ 165596 expect ok: lines !~ ZZZZnever
+ 165596 probe cursor	4391:3
+ 183014 expect ok: lines !~ ZZZZnever
+ 183014 probe cursor	497:16
+ 201682 expect ok: lines !~ ZZZZnever
+ 201682 probe cursor	3507:25
+ 218609 expect ok: lines !~ ZZZZnever
+ 218609 probe cursor	1655:29
+ 236043 expect ok: lines !~ ZZZZnever
+ 236043 probe cursor	2471:1
+ 254242 expect ok: lines !~ ZZZZnever
+ 254242 probe cursor	4300:24
+ 271922 expect ok: lines !~ ZZZZnever
+ 271922 probe cursor	1:1
+ 289049 expect ok: lines !~ ZZZZnever
+ 289049 probe cursor	1894:27
+ 304873 expect ok: lines !~ ZZZZnever
+ 304873 probe cursor	1283:13
+ 322619 expect ok: lines !~ ZZZZnever
+ 322619 probe cursor	3011:15
+ 337324 expect ok: lines !~ ZZZZnever
+ 337324 probe cursor	2279:22
+ 350138 expect ok: lines !~ ZZZZnever
+ 350138 probe cursor	2165:1
+ 369378 expect ok: lines !~ ZZZZnever
+ 369378 probe cursor	1935:27
+ 381167 expect ok: lines !~ ZZZZnever
+ 381167 probe cursor	2316:2
+ 396201 expect ok: lines !~ ZZZZnever
+ 396201 probe cursor	1914:1
+ 413942 expect ok: lines !~ ZZZZnever
+ 413942 probe cursor	1:1
+ 430607 expect ok: lines !~ ZZZZnever
+ 430607 probe cursor	3275:2
+ 451217 expect ok: lines !~ ZZZZnever
+ 451217 probe cursor	2660:26
+ 467247 expect ok: lines !~ ZZZZnever
+ 467247 probe cursor	618:6
+ 482382 expect ok: lines !~ ZZZZnever
+ 482382 probe cursor	4391:3
+ 498304 expect ok: lines !~ ZZZZnever
+ 498304 probe cursor	2028:15
+ 511940 expect ok: lines !~ ZZZZnever
+ 511940 probe cursor	4096:12
+ 529092 expect ok: lines !~ ZZZZnever
+ 529092 probe cursor	1677:28
+ 547298 expect ok: lines !~ ZZZZnever
+ 547298 probe cursor	2106:13
+ 564812 expect ok: lines !~ ZZZZnever
+ 564812 probe cursor	1652:12
+ 579632 expect ok: lines !~ ZZZZnever
+ 579632 probe cursor	2005:27
+ 595461 expect ok: lines !~ ZZZZnever
+ 595461 probe cursor	4391:3
+ 608375 expect ok: lines !~ ZZZZnever
+ 608375 probe cursor	4350:1
+ 624293 expect ok: lines !~ ZZZZnever
+ 624293 probe cursor	963:16
+ 641000 expect ok: lines !~ ZZZZnever
+ 641000 probe cursor	2813:1
+ 655710 expect ok: lines !~ ZZZZnever
+ 655710 probe cursor	4391:3
+ 673714 expect ok: lines !~ ZZZZnever
+ 673714 probe cursor	3826:10
+ 690239 expect ok: lines !~ ZZZZnever
+ 690239 probe cursor	893:3
+ 703932 expect ok: lines !~ ZZZZnever
+ 703932 probe cursor	2832:24
+ 703932 probe diags	2
+# ps.txt every 30th sample
+6 64 0.0 
+31215 275 21.1 ideil-engine:34224:3013:106.6 
+62427 261 44.3 ideil-engine:34224:3189:0.3 
+93647 265 28.6 ideil-engine:34224:3189:0.0 
+124772 268 57.5 ideil-engine:34224:3189:0.1 
+155889 269 31.1 ideil-engine:34224:3189:0.0 
+187000 269 21.9 ideil-engine:34224:3190:0.0 
+218123 269 38.1 ideil-engine:34224:3190:0.0 
+249344 269 27.5 ideil-engine:34224:3190:0.0 
+280505 270 39.0 ideil-engine:34224:3190:0.0 
+311698 270 24.0 ideil-engine:34224:3190:0.0 
+342965 270 39.5 ideil-engine:34224:3190:0.2 
+374240 271 35.2 ideil-engine:34224:3190:0.0 
+405546 271 42.0 ideil-engine:34224:3190:0.0 
+436793 272 30.4 ideil-engine:34224:3190:0.0 
+468060 273 33.7 ideil-engine:34224:3190:0.0 
+499393 273 45.3 ideil-engine:34224:3191:0.0 
+530675 273 46.2 ideil-engine:34224:3191:0.1 
+561958 273 41.0 ideil-engine:34224:3191:0.0 
+593275 273 38.6 ideil-engine:34224:3191:0.0 
+624642 273 34.3 ideil-engine:34224:3191:0.0 
+655941 273 33.4 ideil-engine:34224:3191:0.0 
+687192 274 29.9 ideil-engine:34224:3191:0.0 

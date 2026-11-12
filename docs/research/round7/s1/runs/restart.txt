@@ -1,0 +1,58 @@
+# restart: gui.log (ms since launch), frame lines dropped; SIGKILL of worker 48115 at 104287 ms (by hand)
+      5 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+     31 gui-launch 21201542 main
+     38 gui-launch 21201549 engine
+     38 gui-launch 21201549 run
+     44 gui-launch 21201554 state
+    188 gui-launch 21201699 window
+    190 gui-launch 21201700 menu
+    196 gui-launch 21201706 open
+    399 gui-launch 21201909 first frame
+    399 expect ok: tab = ZetaAppendix.lean
+   3482 expect ok: screen ~ supervised ⟳ L
+  23496 probe chrome	ZetaAppendix.lean — pnt7-run | Explorer | FKS2Cor24Row9.… | FKS2Cor24Trust… | FKS2TrustedNum… | Goldbach.lean | HadamardLogDer… | Kadiri.lean | KadiriEq11Base.le… | KadiriEq11Redu
+  23699 probe message	Restarting engine
+  23700 expect ok: screen ~ supervised ⟳
+  83616 expect ok: screen ~ supervised ✓
+  83616 probe diags	25
+  83616 probe message	
+  83718 expect ok: screen ~ supervised ⟳
+ 106734 probe message	
+ 106734 probe chrome	ZetaAppendix.lean — pnt7-run | Explorer | FKS2Cor24Row9.… | FKS2Cor24Trust… | FKS2TrustedNum… | Goldbach.lean | HadamardLogDer… | Kadiri.lean | KadiriEq11Base.le… | KadiriEq11Redu
+ 106985 expect ok: screen ~ supervised ⟳
+ 164246 expect ok: screen ~ supervised ✓
+ 164246 probe diags	24
+ 164246 probe message	
+# ps.txt every 5th sample
+6 64 0.0 
+5190 271 20.1 ideil-engine:47739:1898:99.7 
+10372 272 20.2 ideil-engine:47739:2199:99.5 
+15549 273 20.2 ideil-engine:47739:2326:100.3 
+20731 274 19.7 ideil-engine:47739:2422:101.7 
+25912 276 22.0 ideil-engine:48115:2033:99.5 
+31087 248 21.6 ideil-engine:48115:2217:100.6 
+36269 248 22.7 ideil-engine:48115:2337:99.0 
+41449 248 21.6 ideil-engine:48115:2423:100.5 
+46638 249 23.0 ideil-engine:48115:2561:98.6 
+51827 250 22.5 ideil-engine:48115:2687:100.4 
+57008 252 22.4 ideil-engine:48115:2856:100.8 
+62194 252 20.9 ideil-engine:48115:3030:101.0 
+67381 253 21.0 ideil-engine:48115:3233:100.3 
+72567 253 21.0 ideil-engine:48115:3378:100.3 
+77754 254 20.0 ideil-engine:48115:3555:100.1 
+82942 255 22.0 ideil-engine:48115:3807:104.8 
+88129 259 17.7 ideil-engine:48115:3952:100.0 
+93310 259 18.4 ideil-engine:48115:4073:100.3 
+98499 259 17.7 ideil-engine:48115:4174:99.7 
+103686 259 19.3 ideil-engine:48115:4305:100.2 
+108878 400 20.0 ideil-engine:49862:2090:100.9 
+114054 401 19.5 ideil-engine:49862:2272:100.1 
+119225 401 20.0 ideil-engine:49862:2360:100.3 
+124410 302 22.1 ideil-engine:49862:2483:100.9 
+129592 302 20.9 ideil-engine:49862:2646:100.7 
+134777 263 20.6 ideil-engine:49862:2745:100.8 
+139963 263 21.6 ideil-engine:49862:2943:100.0 
+145152 264 21.0 ideil-engine:49862:3100:100.8 
+150337 264 21.3 ideil-engine:49862:3326:100.8 
+155524 264 21.5 ideil-engine:49862:3483:100.6 
+160705 264 21.6 ideil-engine:49862:3685:100.3 
