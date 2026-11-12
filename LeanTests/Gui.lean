@@ -70,6 +70,7 @@ import LeanTests.R6A1bLogo
 import LeanTests.R6D1Help
 import LeanTests.R6B2Helpers
 import LeanTests.R6B5aHit
+import LeanTests.R6B5bVM
 
 /-!
 # GUI slice tests
@@ -533,6 +534,8 @@ def main : IO UInt32 := do
   R6B2Helpers.run ck  -- the shared production helpers
   -- the hit path and the frame, pinned over a matrix of states
   R6B5aHit.run ck
+  -- the find bar's and the key reference's view models
+  R6B5bVM.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
