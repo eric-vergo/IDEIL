@@ -6,14 +6,15 @@ import Ideil.Rt.Net
 import Std.Data.HashMap
 import Ideil.Core.Hex
 import Ideil.Core.Url
+import Ideil.Core.Path
 
 /-!
 # In-process static site server
 
 `Serve.listen root port?` serves the files under `root` (a built blueprint site,
-`_out/site/html-multi`, or the bundled manual) on `http://127.0.0.1:<port>/` until `Server.stop`:
-no child process (unlike a `vbp build --serve` preview, which runs a server process tree).
-Loopback only. Used by the Blueprint viewer and Help: Documentation.
+`_out/site/html-multi`, or the bundled manual) on `http://127.0.0.1:<port>/<token>/` until
+`Server.stop`: no child process (unlike a `vbp build --serve` preview, which runs a server process
+tree). Loopback only. Used by the Blueprint viewer and Help: Documentation.
 
 Several sites at once, one per *key*: `Serve.start root key` returns the running server of `key`
 when it serves `root`, else replaces it; `Serve.stop key`, `Serve.stopAll`. The keys in use are
@@ -23,32 +24,47 @@ are served side by side.
 
 ## Main definitions
 
-* `listen`, `Server.stop`: one server on a port, unregistered.
+* `listen`, `Server.stop`, `Server.url`: one server on a port, unregistered.
 * `start`, `get?`, `stop`, `stopAll`: the keyed servers of the process.
-* `parseRequest`, `resolvePath`, `parseRange`, `respond`: the pure request handling.
+* `parseRequest`, `admitted`, `stripToken`, `resolvePath`, `parseRange`: the pure request handling.
+* `FS`, `FS.disk`, `locate`, `respond`: the answer, over a file system given as a record (the disk
+  in the app, a model in proofs and tests).
 
 ## Implementation notes
 
-* One accept loop (a dedicated task polling the listening socket every 200 ms, so `stop` ends it)
-  and one dedicated task per connection: read the request head (≤ 64 KiB, 10 s socket timeouts in
-  `c/ideil_net.c`), answer, close (`Connection: close`).
-* `GET` and `HEAD`; the path is percent-decoded (UTF-8: `%E2%80%99`, `'`, spaces), query and
-  fragment dropped; `.` segments skipped, any `..` segment refused (403), as is a NUL or a
-  backslash anywhere in the path; a directory serves its `index.html`, and is first redirected
-  (301) to its `/`-terminated URL so the page's relative links resolve; anything else missing is
-  404.
-* `Range: bytes=a-b | a- | -n` gives 206 with `Content-Range` (unsatisfiable: 416); content types
-  by extension (`contentType`).
+* Who may ask. The server answers only requests whose `Host` is `127.0.0.1:<port>` or
+  `localhost:<port>` (a page that reaches the port under another name, by DNS rebinding, is
+  refused), that carry no foreign `Origin` and no `Sec-Fetch-Site: cross-site`, and whose path
+  starts with the server's token: 32 hex digits, random per server (`newToken`), so the URL of a
+  site cannot be guessed from its port. Anything else is 403.
+* What it serves. The path below the token is percent-decoded (UTF-8: `%E2%80%99`, `'`, spaces),
+  query and fragment dropped; `.` segments skipped, any `..` segment refused (403), as is a NUL or
+  a backslash anywhere in the path. The file's *real* path (links resolved) must lie inside the
+  root's real path (`inside`), else 403: a symbolic link in the site cannot reach a file or a
+  directory outside it, and the file read is the real path checked. A directory serves its
+  `index.html`, and is first redirected (301) to its `/`-terminated URL so the page's relative
+  links resolve; anything else missing is 404.
+* How much at once. One accept loop (a dedicated task polling the listening socket every 200 ms,
+  so `stop` ends it) and one dedicated task per connection, at most `maxConns` (32) at a time: the
+  next connection gets 503 and is closed at once. A connection must deliver its request head
+  (≤ 64 KiB) within `deadlineMs` (10 s) in all, however slowly it trickles in; then it is answered
+  and closed (`Connection: close`).
+* `GET` and `HEAD`; `Range: bytes=a-b | a- | -n` gives 206 with `Content-Range` (unsatisfiable:
+  416); content types by extension (`contentType`).
 
-The request parsing and the path resolution are pure (`parseRequest`, `resolvePath`, `parseRange`)
-and unit-tested; `LeanTests` also run a real server against a temporary directory.
+`LeanTests/ServeHardening.lean` tests the checks over a model and against a real server (links out
+of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/B8Web.lean` the rest.
+
+## References
+
+* `docs/research/round7/SECURITY.md` S-2 and S-3; `docs/decisions/WP7-TR1-path-token.md`.
 -/
 
 namespace Ideil.Project.Serve
 
 open Ideil.Rt Ideil.Rt.IO
 
-/-- A parsed request: method, the raw target, the `Range` header. -/
+/-- A parsed request: method, the raw target, the headers the server reads. -/
 structure Request where
   /-- The method (`GET`, `HEAD`, …). -/
   method : String
@@ -56,9 +72,26 @@ structure Request where
   target : String
   /-- The `Range` header's value, if any. -/
   range? : Option String := none
+  /-- The `Host` header's value, if any. -/
+  host? : Option String := none
+  /-- The `Origin` header's value, if any. -/
+  origin? : Option String := none
+  /-- The `Sec-Fetch-Site` header's value, if any. -/
+  fetchSite? : Option String := none
 deriving Repr, BEq, Inhabited
 
-/-- The request line and the `Range` header of a request head (`none`: not HTTP). -/
+/-- The value of the first header line `name: value` among `lines` (`name` in lower case; the
+header's name is compared without case), trimmed. -/
+def headerValue? (lines : List String) (name : String) : Option String :=
+  lines.findSome? fun l =>
+    match l.splitOn ":" with
+    | k :: vs =>
+      if k.trimAscii.toString.toLower == name then some (":".intercalate vs).trimAscii.toString
+      else none
+    | [] => none
+
+/-- The request line and the headers the server reads (`Range`, `Host`, `Origin`,
+`Sec-Fetch-Site`) of a request head (`none`: not HTTP). -/
 def parseRequest (head : String) : Option Request :=
   let lines := (head.splitOn "\r\n").map (·.trimAscii.toString)
   match lines with
@@ -66,16 +99,50 @@ def parseRequest (head : String) : Option Request :=
     match first.splitOn " " with
     | [m, t, v] =>
       if !v.startsWith "HTTP/" then none else
-      let range? := rest.findSome? fun l =>
-        match l.splitOn ":" with
-        | k :: vs =>
-          if k.trimAscii.toString.toLower == "range" then
-            some (":".intercalate vs).trimAscii.toString
-          else none
-        | [] => none
-      some { method := m, target := t, range? }
+      some { method := m, target := t, range? := headerValue? rest "range",
+             host? := headerValue? rest "host", origin? := headerValue? rest "origin",
+             fetchSite? := headerValue? rest "sec-fetch-site" }
     | _ => none
   | [] => none
+
+/-- What a server serves: the root's real path (links resolved), the port it listens on (for the
+`Host` and `Origin` checks) and its path token. -/
+structure Site where
+  /-- The real path of the directory served. -/
+  root : System.FilePath
+  /-- The loopback port. -/
+  port : Nat
+  /-- The token every path starts with (`/<token>/…`); never empty for a running server. -/
+  token : String
+deriving Repr, BEq, Inhabited
+
+/-- A `Host` header naming this server: `127.0.0.1:<port>` or `localhost:<port>` (the name in any
+case). Any other name is a page that reached the port under a name of its own (DNS rebinding). -/
+def hostOk (port : Nat) (h : String) : Bool :=
+  let h := h.toLower
+  h == s!"127.0.0.1:{port}" || h == s!"localhost:{port}"
+
+/-- An `Origin` header of this server's own pages (`http://127.0.0.1:<port>`,
+`http://localhost:<port>`); `null` and every other origin are foreign. -/
+def originOk (port : Nat) (o : String) : Bool :=
+  let o := o.toLower
+  o == s!"http://127.0.0.1:{port}" || o == s!"http://localhost:{port}"
+
+/-- Whether `req` may be answered at all: a `Host` of this server (required), no foreign `Origin`,
+no `Sec-Fetch-Site: cross-site`. -/
+def admitted (site : Site) (req : Request) : Bool :=
+  req.host?.any (hostOk site.port) && req.origin?.all (originOk site.port) &&
+    req.fetchSite?.all (·.toLower != "cross-site")
+
+/-- The request target below the token prefix: `some "/…"` for a target `/<token>/…`, `some ""`
+for exactly `/<token>` (redirected to `/<token>/`), `none` without the token (and always `none`
+for an empty token). -/
+def stripToken (token target : String) : Option String :=
+  let pre := "/" ++ token
+  if token.isEmpty then none
+  else if target == pre then some ""
+  else if target.startsWith (pre ++ "/") then some (target.drop pre.length).toString
+  else none
 
 /-- What a request path resolves to. -/
 inductive Resolved where
@@ -151,7 +218,8 @@ def head (code : Nat) (reason : String) (headers : List (String × String)) : St
   s!"HTTP/1.1 {code} {reason}\r\n" ++ String.join (headers.map fun (k, v) => s!"{k}: {v}\r\n") ++
     "Connection: close\r\nServer: ideil\r\n\r\n"
 
-private def textResponse (code : Nat) (reason : String) (method : String) : ByteArray :=
+/-- A short plain-text answer `<code> <reason>` (no body for `HEAD`). -/
+def textResponse (code : Nat) (reason : String) (method : String) : ByteArray :=
   let body := s!"{code} {reason}\n"
   (head code reason [("Content-Type", "text/plain; charset=utf-8"),
       ("Content-Length", toString body.utf8ByteSize)]).toUTF8 ++
@@ -166,95 +234,197 @@ def encodeSegment (s : String) : String :=
     if ok b then acc.push (Char.ofNat b.toNat)
     else acc ++ "%" ++ Ideil.Core.Hex.hexByteUpper b.toNat
 
-/-- The response to `req` for the site at `root`. -/
-def respond (root : System.FilePath) (req : Request) : IO ByteArray := do
+/-- The file system `respond` sees, as a record so that a model can stand in for the disk (tests,
+proofs): `realPath` resolves every link (`none`: no such path), `stat` says what a real path is
+(`none`: nothing there), `read` reads a file. The app's instance is `FS.disk`. -/
+structure FS (m : Type → Type) where
+  /-- The real path of `p` (`realpath(3)`), `none` when it does not exist. -/
+  realPath : System.FilePath → m (Option System.FilePath)
+  /-- What `p` is, `none` when it cannot be stat'ed. -/
+  stat : System.FilePath → m (Option Kind)
+  /-- The bytes of the file `p`. -/
+  read : System.FilePath → m ByteArray
+
+/-- The disk. -/
+def FS.disk : FS IO where
+  realPath p := do try return some (← IO.FS.realPath p) catch _ => return none
+  stat p := do try return some (← Ideil.Rt.IO.stat p).kind catch _ => return none
+  read := readBytes
+
+/-- Whether the real path `p` lies inside the real root `root` (the root itself included):
+textual, on paths whose links are already resolved (`Path.withSlash`, so `/site2` is not inside
+`/site`). -/
+def inside (root p : System.FilePath) : Bool :=
+  p == root || p.toString.startsWith (Ideil.Core.Path.withSlash root.toString)
+
+/-- Where a path below the root lands, links resolved. -/
+inductive Located where
+  /-- A regular file at this real path, inside the root. -/
+  | file (real : System.FilePath)
+  /-- A directory inside the root. -/
+  | dir
+  /-- Its real path is outside the root (a link out of the site): refused (403). -/
+  | outside
+  /-- Nothing there, or neither a file nor a directory (404). -/
+  | missing
+deriving Repr, BEq, Inhabited
+
+/-- Resolve `p` with `fs` and check that its real path is inside `root`. -/
+def locate {m : Type → Type} [Monad m] (fs : FS m) (root p : System.FilePath) : m Located := do
+  match ← fs.realPath p with
+  | none => return .missing
+  | some rp =>
+    if !inside root rp then return .outside
+    match ← fs.stat rp with
+    | some .file => return .file rp
+    | some .dir => return .dir
+    | _ => return .missing
+
+/-- The answer with the bytes `data` of the file `name` (its content type), honouring `Range` and
+`HEAD`. -/
+def fileResponse (req : Request) (name : String) (data : ByteArray) : ByteArray :=
+  let ct := contentType name
+  let body := if req.method == "HEAD" then ByteArray.empty else data
+  match req.range?.bind (parseRange · data.size) with
+  | some none =>
+    (head 416 "Range Not Satisfiable"
+      [("Content-Range", s!"bytes */{data.size}"), ("Content-Length", "0")]).toUTF8
+  | some (some (a, b)) =>
+    let part := if req.method == "HEAD" then ByteArray.empty else data.extract a (b + 1)
+    (head 206 "Partial Content"
+      [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
+       ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"),
+       ("Cache-Control", "no-cache")]).toUTF8 ++ part
+  | none =>
+    (head 200 "OK"
+      [("Content-Type", ct), ("Content-Length", toString data.size),
+       ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")]).toUTF8 ++ body
+
+/-- A 301 to `loc`. -/
+def redirect (loc : String) : ByteArray :=
+  (head 301 "Moved Permanently" [("Location", loc), ("Content-Length", "0")]).toUTF8
+
+/-- The response to `req` for `site`, reading through `fs`. Refused (403) unless `admitted` and
+below the token; a file is read only at a real path `inside` the root. -/
+def respond {m : Type → Type} [Monad m] (fs : FS m) (site : Site) (req : Request) :
+    m ByteArray := do
+  if !admitted site req then return textResponse 403 "Forbidden" req.method
   if req.method != "GET" && req.method != "HEAD" then
     return textResponse 405 "Method Not Allowed" req.method
+  let some target := stripToken site.token req.target
+    | return textResponse 403 "Forbidden" req.method
+  if target.isEmpty then return redirect s!"/{site.token}/"
   let file (segs : List String) : System.FilePath :=
-    segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
-  let (segs, redirect) ← match resolvePath req.target with
-    | .forbidden => return textResponse 403 "Forbidden" req.method
-    | .bad => return textResponse 400 "Bad Request" req.method
-    | .dir segs _ => pure (segs ++ ["index.html"], false)
-    | .file segs =>
-      if ← isDir (file segs) then pure (segs ++ ["index.html"], true) else pure (segs, false)
-  let p := file segs
-  let st ← try some <$> stat p catch _ => pure none
-  match st with
-  | some st =>
-    if st.kind != .file then return textResponse 404 "Not Found" req.method
-    if redirect then
-      let loc := "/" ++ "/".intercalate ((segs.dropLast).map encodeSegment) ++ "/"
-      return (head 301 "Moved Permanently" [("Location", loc), ("Content-Length", "0")]).toUTF8
-    let data ← readBytes p
-    let ct := contentType (segs.getLast?.getD "")
-    let body := if req.method == "HEAD" then ByteArray.empty else data
-    match req.range?.bind (parseRange · data.size) with
-    | some none =>
-      return (head 416 "Range Not Satisfiable"
-        [("Content-Range", s!"bytes */{data.size}"), ("Content-Length", "0")]).toUTF8
-    | some (some (a, b)) =>
-      let part := if req.method == "HEAD" then ByteArray.empty else data.extract a (b + 1)
-      return (head 206 "Partial Content"
-        [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
-         ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"),
-         ("Cache-Control", "no-cache")]).toUTF8 ++ part
-    | none =>
-      return (head 200 "OK"
-        [("Content-Type", ct), ("Content-Length", toString data.size),
-         ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")]).toUTF8 ++ body
-  | none => return textResponse 404 "Not Found" req.method
+    segs.foldl (fun (p : System.FilePath) (x : String) => p / x) site.root
+  let serve (segs : List String) : m ByteArray := do
+    match ← locate fs site.root (file segs) with
+    | .file rp => return fileResponse req (segs.getLast?.getD "") (← fs.read rp)
+    | .outside => return textResponse 403 "Forbidden" req.method
+    | _ => return textResponse 404 "Not Found" req.method
+  match resolvePath target with
+  | .forbidden => return textResponse 403 "Forbidden" req.method
+  | .bad => return textResponse 400 "Bad Request" req.method
+  | .dir segs _ => serve (segs ++ ["index.html"])
+  | .file segs =>
+    match ← locate fs site.root (file segs) with
+    | .dir =>
+      return redirect ("/" ++ site.token ++ "/" ++ "/".intercalate (segs.map encodeSegment) ++ "/")
+    | .file rp => return fileResponse req (segs.getLast?.getD "") (← fs.read rp)
+    | .outside => return textResponse 403 "Forbidden" req.method
+    | .missing => return textResponse 404 "Not Found" req.method
 
-/-- Serve one connection: read the head, answer, close. -/
-partial def serveConn (root : System.FilePath) (c : Fd) : IO Unit := do
+/-- The most connections served at once; the next one gets 503 and is closed. -/
+def maxConns : Nat := 32
+
+/-- The time a connection has to deliver its whole request head, in milliseconds. -/
+def deadlineMs : Nat := 10000
+
+/-- The request head of connection `c` (≤ 64 KiB, or what came before the peer closed), `none`
+when it was not complete within `ms` milliseconds, however slowly it trickled in. -/
+partial def readHead (c : Fd) (ms : Nat := deadlineMs) : IO (Option ByteArray) := do
+  let deadline := (← monoMs) + ms
+  let rec go (acc : ByteArray) : IO (Option ByteArray) := do
+    if acc.size > 65536 then return some acc
+    let s := String.fromUTF8? acc |>.getD ""
+    if (s.splitOn "\r\n\r\n").length > 1 then return some acc
+    let now ← monoMs
+    if now ≥ deadline then return none
+    let ready ← Rt.poll #[(c, .input)] (deadline - now)
+    if !ready.any id then return none
+    let b ← c.readSome 8192
+    if b.isEmpty then return some acc else go (acc ++ b)
+  go .empty
+
+/-- Serve one connection: read the head (within `ms` milliseconds), answer, close (a head not
+complete in time: closed without an answer). -/
+def serveConn (site : Site) (c : Fd) (ms : Nat := deadlineMs) : IO Unit := do
   try
-    let rec readHead (acc : ByteArray) : IO ByteArray := do
-      if acc.size > 65536 then return acc
-      let s := String.fromUTF8? acc |>.getD ""
-      if (s.splitOn "\r\n\r\n").length > 1 then return acc
-      let b ← c.readSome 8192
-      if b.isEmpty then return acc else readHead (acc ++ b)
-    let raw ← readHead .empty
-    let txt := (String.fromUTF8? raw).getD ""
-    let headTxt := (txt.splitOn "\r\n\r\n").headD ""
-    let out ← match parseRequest headTxt with
-      | some req => respond root req
-      | none => pure (textResponse 400 "Bad Request" "GET")
-    c.writeAll out
+    if let some raw ← readHead c ms then
+      let txt := (String.fromUTF8? raw).getD ""
+      let headTxt := (txt.splitOn "\r\n\r\n").headD ""
+      let out ← match parseRequest headTxt with
+        | some req => respond FS.disk site req
+        | none => pure (textResponse 400 "Bad Request" "GET")
+      c.writeAll out
   catch _ => pure ()
   c.close
 
+/-- A fresh path token: 16 random bytes as 32 lower-case hex digits. -/
+def newToken : IO String := do
+  let b ← IO.getRandomBytes 16
+  return (b.foldl (fun acc x => acc ++ Ideil.Core.Hex.hexByteUpper x.toNat) "").toLower
+
 /-- A running server. -/
 structure Server where
-  /-- The directory served. -/
+  /-- The directory served, as given to `listen`. -/
   root : System.FilePath
   /-- The loopback port it listens on. -/
   port : Nat
+  /-- The path token every URL of the site starts with. -/
+  token : String
   /-- The listening socket (closed by the accept loop once `stopRef` is set). -/
   listenFd : Fd
   /-- Set by `Server.stop`; the accept loop checks it every 200 ms. -/
   stopRef : IO.Ref Bool
+  /-- The connections being served (at most `maxConns`). -/
+  active : IO.Ref Nat
   /-- The accept loop's task. -/
   loop : Task (Except IO.Error Unit)
 
-/-- `http://127.0.0.1:<port>/`. -/
-def Server.url (s : Server) : String := s!"http://127.0.0.1:{s.port}/"
+/-- `http://127.0.0.1:<port>/<token>/`: the base of every URL of the site. -/
+def Server.url (s : Server) : String := s!"http://127.0.0.1:{s.port}/{s.token}/"
 
-/-- Serve `root` on `127.0.0.1:port` (`none`: a free port). Not registered under a key: the caller
-stops it (`Server.stop`). -/
-def listen (root : System.FilePath) (port? : Option Nat := none) : IO Server := do
+/-- Take a connection slot (`false`: all `maxConns` are in use). -/
+private def takeSlot (active : IO.Ref Nat) : IO Bool :=
+  active.modifyGet fun n => if n < maxConns then (true, n + 1) else (false, n)
+
+/-- Serve `root` on `127.0.0.1:port` (`none`: a free port) under a fresh token, each connection
+given `deadline` milliseconds for its request head (tests shorten it). Not registered under a key:
+the caller stops it (`Server.stop`). Fails when `root` does not exist. -/
+def listen (root : System.FilePath) (port? : Option Nat := none) (deadline : Nat := deadlineMs) :
+    IO Server := do
+  let some real ← FS.disk.realPath root | throw (IO.userError s!"no such directory: {root}")
+  let token ← newToken
   let (fd, port) ← Net.listen (port?.getD 0)
+  let site : Site := { root := real, port, token }
   let stopRef ← IO.mkRef false
+  let active ← IO.mkRef 0
   let loop ← IO.asTask (prio := .dedicated) do
     while !(← stopRef.get) do
       let ready ← Rt.poll #[(fd, .input)] 200
       if ready.any id then
         repeat
           match ← Net.accept fd with
-          | some c => discard <| IO.asTask (prio := .dedicated) (serveConn root c)
+          | some c =>
+            if ← takeSlot active then
+              discard <| IO.asTask (prio := .dedicated) do
+                try serveConn site c deadline finally active.modify (· - 1)
+            else
+              try c.writeAll (textResponse 503 "Service Unavailable" "GET") catch _ => pure ()
+              c.close
           | none => break
     fd.close
-  return { root, port, listenFd := fd, stopRef, loop }
+  return { root, port, token, listenFd := fd, stopRef, active, loop }
 
 /-- Stop accepting (the loop closes the socket within 200 ms; connections in flight finish). -/
 def Server.stop (s : Server) : IO Unit := s.stopRef.set true

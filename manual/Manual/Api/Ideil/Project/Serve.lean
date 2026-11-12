@@ -31,7 +31,13 @@ tag := "api-Ideil.Project.Serve-types"
 
 {apiDecl Ideil.Project.Serve.Request}
 
+{apiDecl Ideil.Project.Serve.Site}
+
 {apiDecl Ideil.Project.Serve.Resolved}
+
+{apiDecl Ideil.Project.Serve.FS}
+
+{apiDecl Ideil.Project.Serve.Located}
 
 {apiDecl Ideil.Project.Serve.Server}
 
@@ -40,7 +46,17 @@ tag := "api-Ideil.Project.Serve-types"
 tag := "api-Ideil.Project.Serve-defs"
 %%%
 
+{apiDecl Ideil.Project.Serve.headerValue?}
+
 {apiDecl Ideil.Project.Serve.parseRequest}
+
+{apiDecl Ideil.Project.Serve.hostOk}
+
+{apiDecl Ideil.Project.Serve.originOk}
+
+{apiDecl Ideil.Project.Serve.admitted}
+
+{apiDecl Ideil.Project.Serve.stripToken}
 
 {apiDecl Ideil.Project.Serve.resolvePath}
 
@@ -50,11 +66,31 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.head}
 
+{apiDecl Ideil.Project.Serve.textResponse}
+
 {apiDecl Ideil.Project.Serve.encodeSegment}
+
+{apiDecl Ideil.Project.Serve.FS.disk}
+
+{apiDecl Ideil.Project.Serve.inside}
+
+{apiDecl Ideil.Project.Serve.locate}
+
+{apiDecl Ideil.Project.Serve.fileResponse}
+
+{apiDecl Ideil.Project.Serve.redirect}
 
 {apiDecl Ideil.Project.Serve.respond}
 
+{apiDecl Ideil.Project.Serve.maxConns}
+
+{apiDecl Ideil.Project.Serve.deadlineMs}
+
+{apiDecl Ideil.Project.Serve.readHead}
+
 {apiDecl Ideil.Project.Serve.serveConn}
+
+{apiDecl Ideil.Project.Serve.newToken}
 
 {apiDecl Ideil.Project.Serve.Server.url}
 

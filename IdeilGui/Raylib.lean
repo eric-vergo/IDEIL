@@ -257,10 +257,11 @@ synchronized queue; any thread. -/
 loop for `ms` milliseconds, starting the application on the first call. Main thread. -/
 @[extern "ideil_gui_webview_pump"] opaque rlWvPump (ms : UInt32) : IO Unit
 /-- Draws the PNG `over` into the PNG `base` at the rectangle `x y w h` (device pixels, scaled),
-saved in place: a web page's snapshot over a window shot. CPU images only; any thread. `true` when
-done. -/
-@[extern "ideil_gui_shot_overlay"] opaque rlShotOverlay (base over : @& String) (x y w h : UInt32) :
-    IO Bool
+saved in place: a web page's snapshot over a window shot; with `same`, only `over`'s own rectangle
+`x y w h` (the window shot put back where a page has a hole). CPU images only; any thread. `true`
+when done. -/
+@[extern "ideil_gui_shot_overlay"]
+opaque rlShotOverlay (base over : @& String) (same : Bool) (x y w h : UInt32) : IO Bool
 /-- Appends one cell decoration (at most 4096), as `packDeco` packs a `Deco`. Main thread. -/
 @[extern "ideil_gui_deco"]
 opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
@@ -275,6 +276,9 @@ or points with `scale` bit 15) at `scale` percent (bits 0–14). Main thread. -/
 /-- The web views shown in the main window (id, then x y w h in points), for the scripted shots'
 composite. -/
 initialize webShown : IO.Ref (Array (Nat × Nat × Nat × Nat × Nat)) ← IO.mkRef #[]
+/-- The holes each docked web view's mask was last given (id, then x y w h in points, flattened),
+for the scripted shots' composite: the window shows through them, as on screen. -/
+initialize webHoles : IO.Ref (Array (Nat × Array Nat)) ← IO.mkRef #[]
 /-- A full-window shot requested this frame, by path; the shown web pages are drawn into it after
 `endFrame`. -/
 initialize shotPending : IO.Ref (Option String) ← IO.mkRef none
@@ -530,13 +534,27 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     -- not contain the native views.
     if let some p ← shotPending.modifyGet (·, none) then
       let k := (← rlDpiScale).toNat
-      for (i, x, y, w, h) in ← webShown.get do
+      let px (v : Nat) : UInt32 := (v * k / 100).toUInt32
+      -- the window shot as drawn, for the pages' holes (an overlay's box: the window shows there)
+      let gl := s!"{p}.gl.png"
+      let holes ← webHoles.get
+      let shown ← webShown.get
+      let anyHole := holes.any fun (i, hs) => !hs.isEmpty && shown.any (·.1 == i)
+      if anyHole then try IO.FS.writeBinFile gl (← IO.FS.readBinFile p) catch _ => pure ()
+      for (i, x, y, w, h) in shown do
         let tmp := s!"{p}.web{i}.png"
         if ← rlWvSnapshot i.toUInt32 tmp then
-          discard <|
-            rlShotOverlay p tmp (x * k / 100).toUInt32 (y * k / 100).toUInt32
-              (w * k / 100).toUInt32 (h * k / 100).toUInt32
+          discard <| rlShotOverlay p tmp false (px x) (px y) (px w) (px h)
           try IO.FS.removeFile tmp catch _ => pure ()
+          let hs := ((holes.find? (·.1 == i)).map (·.2)).getD #[]
+          for j in [0:hs.size / 4] do
+            -- the hole's part inside the page
+            let (hx, hy) := (max x hs[4 * j]!, max y hs[4 * j + 1]!)
+            let (ex, ey) := (min (x + w) (hs[4 * j]! + hs[4 * j + 2]!),
+              min (y + h) (hs[4 * j + 1]! + hs[4 * j + 3]!))
+            if hx < ex && hy < ey then
+              discard <| rlShotOverlay p gl true (px hx) (px hy) (px (ex - hx)) (px (ey - hy))
+      if anyHole then try IO.FS.removeFile gl catch _ => pure ()
   drawOnly := rlPresentOnly
   setLiveHook := rlLiveSet
   frameWanted := rlDynPending
@@ -622,9 +640,12 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     rlWvShow i.toUInt32 url x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
   webViewHide i :=
     do webTrace s!"hide\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvHide i.toUInt32
-  webViewHoles i hs m := rlWvHoles i.toUInt32 hs (if m then 1 else 0)
-  webViewClose i :=
-    do webTrace s!"close\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
+  webViewHoles i hs m := do
+    webHoles.modify fun a => (a.filter (·.1 != i)).push (i, hs)
+    rlWvHoles i.toUInt32 hs (if m then 1 else 0)
+  webViewClose i := do
+    webTrace s!"close\t{i}"; webShown.modify (·.filter (·.1 != i))
+    webHoles.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
   webViewLoad i url := do webTrace s!"load\t{i}\t{url}"; rlWvLoad i.toUInt32 url
   webViewGo i v := do webTrace s!"go\t{i}\t{v}"; rlWvGo i.toUInt32 v
   webViewDetach i t url :=

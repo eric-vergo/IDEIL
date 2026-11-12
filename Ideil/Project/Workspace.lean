@@ -19,8 +19,8 @@ subprocess (`Ideil.Project.Setup`, `Ideil.Project.Build`).
 
 * `Workspace`, `find?`: a Lake workspace and its detection.
 * `toolchainBin?`, `binDir`: the `bin/` of the toolchain a workspace asks for.
-* `parseToolchain`, `Workspace.toolchainProblem?`: a `lean-toolchain` that names no usable
-  toolchain.
+* `parseToolchain`, `toolchainDir?`, `Workspace.toolchainProblem?`: a `lean-toolchain` that names
+  no usable toolchain, and the one directory under `toolchains/` of one that does.
 * `Workspace.blueprint?`: the workspace's Verso blueprint, if any.
 
 ## Toolchain
@@ -131,16 +131,10 @@ def elanHome : IO System.FilePath := do
 def elanDirName (t : String) : String :=
   (t.replace "/" "--").replace ":" "---"
 
-/-- `bin/` of the toolchain the workspace asks for, if installed. -/
-def toolchainBin? (w : Workspace) : IO (Option System.FilePath) := do
-  let some t := w.toolchain? | return none
-  let bin := (← elanHome) / "toolchains" / elanDirName t / "bin"
-  if ← (bin / "lean").pathExists then return some bin
-  return none
-
 /-- The toolchain a `lean-toolchain` file names (its text, trimmed), or why it names none: one
 line of letters, digits and `._:/+-` (elan's forms: `leanprover/lean4:v4.35.0`, `v4.35.0`,
-`stable`, `nightly-2026-01-01`, a linked name). -/
+`stable`, `nightly-2026-01-01`, a linked name), not starting with `.`: such a name (`.`, `..`)
+would make elan's directory for it a path out of `toolchains/` rather than a directory in it. -/
 def parseToolchain (text : String) : Except String String :=
   let t := text.trimAscii.toString
   let ok (c : Char) := c.isAlphanum || "._:/+-".contains c
@@ -148,7 +142,32 @@ def parseToolchain (text : String) : Except String String :=
   else if t.contains '\n' then .error "lean-toolchain has more than one line"
   else if t.length > 200 || !t.all ok then
     .error s!"lean-toolchain does not name a toolchain: `{(t.take 40).toString}`"
+  else if t.startsWith "." then
+    .error s!"lean-toolchain names a path, not a toolchain: `{(t.take 40).toString}`"
   else .ok t
+
+/-- Whether `d` is one path component that stays where it is put: not empty, not `.` or `..`, no
+`/` and no NUL. -/
+def isOneComponent (d : String) : Bool :=
+  !d.isEmpty && d != "." && d != ".." && !d.contains '/' && !d.contains '\u0000'
+
+/-- The directory under elan's `toolchains/` for the text of a `lean-toolchain` file: `none`
+unless `parseToolchain` accepts it and its `elanDirName` is one path component. -/
+def toolchainDir? (text : String) : Option String :=
+  match parseToolchain text with
+  | .error _ => none
+  | .ok t =>
+    let d := elanDirName t
+    if isOneComponent d then some d else none
+
+/-- `bin/` of the toolchain the workspace asks for, if its `lean-toolchain` names one
+(`toolchainDir?`) and it is installed. -/
+def toolchainBin? (w : Workspace) : IO (Option System.FilePath) := do
+  let some t := w.toolchain? | return none
+  let some d := toolchainDir? t | return none
+  let bin := (← elanHome) / "toolchains" / d / "bin"
+  if ← (bin / "lean").pathExists then return some bin
+  return none
 
 /-- Why the workspace's toolchain cannot be used (`none`: it can: no `lean-toolchain`, IDEiL's
 own, or installed under elan): the file is malformed, or names a toolchain that is not

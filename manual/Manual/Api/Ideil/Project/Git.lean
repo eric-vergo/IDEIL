@@ -30,6 +30,18 @@ tag := "api-Ideil.Project.Git-defs"
 
 {apiDecl Ideil.Project.Git.missing}
 
+{apiDecl Ideil.Project.Git.baseArgs}
+
+{apiDecl Ideil.Project.Git.localFilters}
+
+{apiDecl Ideil.Project.Git.filterNameOk}
+
+{apiDecl Ideil.Project.Git.filterOffArgs}
+
+{apiDecl Ideil.Project.Git.guardedArgs}
+
+{apiDecl Ideil.Project.Git.spawn}
+
 {apiDecl Ideil.Project.Git.git}
 
 {apiDecl Ideil.Project.Git.status}

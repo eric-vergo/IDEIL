@@ -21,7 +21,9 @@ what changed since the last call (`Shell.webSync` remembers what it was told):
    overlay, the group closed): `webViewHide`;
 4. a modal overlay opening while a page has the keys: the main window takes them (`main`); when
    it closes over the focused web tab, the page takes them back (`refocus`);
-5. the holes in each shown view where the pixel overlays are (`webViewHoles`), when they change.
+5. the holes in each shown view where the pixel overlays are (`webViewHoles`), when they differ
+   from the mask the view still has (a hidden view keeps its mask; a view being detached loses it
+   first).
 
 Every call is one stub log line, so the order above is what the tests pin.
 -/
@@ -50,6 +52,9 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
   for w in st.webTabs do
     match prev.live.find? (·.1 == w.id) with
     | some (_, det, seq) =>
+      -- the view takes its mask along into its own window: the main window's holes go first
+      if w.detached && !det && prev.holes.any (fun (i, hs) => i == w.id && !hs.isEmpty) then
+        b.webViewHoles w.id #[] false
       if w.detached && !det then b.webViewDetach w.id (RunWebTab.labelOf w) w.url
       if !w.detached && det then b.webViewDock w.id
       if w.loadSeq != seq then b.webViewLoad w.id w.url
@@ -81,8 +86,12 @@ def webSync (b : Backend) (st : State) (scr : Screen) (prev : WebSync)
   -- backend knows whether it had them)
   if !modal && prev.modal && !shown.isEmpty && st.cur.kind.isWeb && st.focus == .editor then
     if let some w := st.webTabs[0]? then b.webViewGo w.id "refocus"
-  -- holes where the pixel overlays are (each view: the boxes that meet it)
-  let mut holes := #[]
+  -- holes where the pixel overlays are (each view: the boxes that meet it). A docked view that
+  -- is hidden keeps the mask it was last given (only its host is hidden), so its entry stays:
+  -- shown again, it is compared with the holes it still has, and a toast's hole left from
+  -- before a tab switch is closed instead of showing the window under the page
+  let mut holes := prev.holes.filter fun (id, hs) =>
+    !hs.isEmpty && !shown.any (·.1 == id) && live.any fun (i, det, _) => i == id && !det
   for (id, x, y, w, h) in shown do
     let mut hs : Array Nat := #[]
     for k in [0:overlays.size / 4] do
