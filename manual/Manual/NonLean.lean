@@ -1206,6 +1206,22 @@ tag := "non-lean-qa-and-review-tools"
   `typing`, `fixtures`, `approx`, `long_doc`, `toggle`, `abbrev`, `mouse`, `verso_and_config`,
   `diag`.
 
+: `docs/qa/round7/tools/qa3_site.mjs` (code)
+
+  QA tool for built static sites (the manual, blueprint sites): links and anchors, offline
+  requests, overflow at three widths in light and dark, the search box. Why not Lean: Node, not
+  Lean: it drives a headless browser (Playwright) over built static sites from outside IDEiL.
+  Licence: Apache-2.0. Defines `parseArgs`, `walk`, `startServer`, `relOf`, `urlOf`, `slugOf`,
+  `staticScan`, `decodeEnt`, `resolveFile`, `modeLinks`, `modeOffline`, `modeRender`, `modeSearch`,
+  `main`.
+
+: `docs/qa/round7/tools/qa3_tui_docs.py` (code)
+
+  QA driver: the terminal `ideil` opening the documentation (browser fallback, viewer). Why not
+  Lean: Python because it drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and
+  pyte) from outside the process under test, and there is no Lean equivalent. Licence: Apache-2.0.
+  Defines `logger`, `run`.
+
 : `docs/review/tools/leandefs.py` (code)
 
   Review helper: declaration index, dead-code candidates and clone finder for IDEiL's Lean sources.

@@ -1,0 +1,37 @@
+# QA-3: the manual beside a real blueprint (an APFS copy of /tmp/rok5, the folder argument), on the bundled app:
+# two in-process servers, the docs tab moved to the other group, detached to its own window, browsed there,
+# docked back; light theme; quit with a session file (IDEIL_SESSION=<dir>) for the restore run (qa3_docs_restore.txt).
+resize 180 50
+wait 2500
+menu Blueprint Open
+expect 90000 webtabs ~ 1 http://127.0.0.1:
+expect 30000 page 1 count body != 0
+menu Help Documentation
+expect 20000 webtabs ~ 2 http://127.0.0.1:
+expect 20000 page 2 title ~ IDEiL
+probe webtabs
+probe site
+shot qa3_bp_docs.png
+menu View Move Tab to Other Group
+wait 1500
+probe tabs
+probe tabs2
+probe group
+shot qa3_bp_docs_split.png
+menu View Move Web Page to New Window
+expect webtabs ~ detached
+expect page 2 win ~ win=ideil.webtab visible=1
+web 2 eval location.href='/Architecture/'
+expect 10000 page 2 url ~ Architecture
+web 2 button Dock
+expect webtabs !~ detached
+expect page 2 url ~ Architecture
+expect page 2 win ~ win=main
+probe webtabs
+shot qa3_docs_docked.png
+menu View Light 2026 Theme
+wait 2000
+shot qa3_bp_docs_light.png
+probe tabs
+probe tabs2
+quit
