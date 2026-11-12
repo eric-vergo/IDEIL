@@ -10,14 +10,17 @@ import Ideil.Project.Session
 import Ideil.Project.ScratchFile
 import Ideil.Project.BlueprintCache
 
-/-! Round 6 B4: what every test module and test main shares for checking.
+/-!
+# Shared checking helpers
+
+What every test module and test main shares for checking.
 
 * `Check`: the callback a test module's `run` receives (`name`, `ok`, `detail`).
 * `Result` and `count`: the pass/fail counter of the test mains (`ideil-test`, `ideil-gui-test`,
   `ideil-engine-test`); each main keeps its own failure line format.
 * `IDEIL_TEST_NAMES` (any value): every passing check also prints `PASS: <name>` on stdout, so two
   trees can be compared check by check (`… | grep '^PASS: ' | sort | diff`). Unset (the default),
-  the output is what it always was.
+  only the counts and failures are printed.
 * `disableHomeFiles`: the test mains never read or write the user's files under `~/.config/ideil/`.
 -/
 
@@ -58,14 +61,14 @@ format). -/
 def failIndented (name detail : String) : String :=
   s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
 
-/-- The test mains never touch the user's settings files (WP3-U9, F QA6-506, round 4 W2/B6,
-round 5 B9): config, recent list, theme, sessions, scratch history, blueprint fingerprints. -/
+/-- The test mains never touch the user's settings files: config, recent list, theme, sessions,
+scratch history, blueprint fingerprints. -/
 def disableHomeFiles : IO Unit := do
-  Ideil.Project.Config.disabled.set true  -- WP3-U9: never the user's ~/.config/ideil/config
-  Ideil.Project.Tree.recentDisabled.set true  -- F (QA6-506): nor its recent list
-  Ideil.Project.ThemeFile.disabled.set true  -- F (QA6-506): nor its theme.conf
-  Ideil.Project.Session.disabled.set true  -- round 4 W2: nor its sessions/
-  Ideil.Project.ScratchFile.disabled.set true  -- round 4 B6: nor its scratch history
-  Ideil.Project.BlueprintCache.disabled.set true  -- round 5 B9: nor blueprint fingerprint records
+  Ideil.Project.Config.disabled.set true  -- never the user's ~/.config/ideil/config
+  Ideil.Project.Tree.recentDisabled.set true  -- nor its recent list
+  Ideil.Project.ThemeFile.disabled.set true  -- nor its theme.conf
+  Ideil.Project.Session.disabled.set true  -- nor its sessions/
+  Ideil.Project.ScratchFile.disabled.set true  -- nor its scratch history
+  Ideil.Project.BlueprintCache.disabled.set true  -- nor blueprint fingerprint records
 
 end LeanTests.Support

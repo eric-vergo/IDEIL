@@ -12,12 +12,19 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 C1 (per-type languages) checks, run from `LeanTests/Gui.lean`'s `main`: `Lang.ofPath`,
-the six scanners over `tests/fixtures/lang/*` (per-line kinds, state back to the initial one at
-EOF), `MarkdownLex.inlines`, `Outline.symbols`, `noEngineFor`, `abbrevOn`, the status item,
+/-!
+# Per-type language tests
+
+Checks for the per-type languages, run from `LeanTests/Gui.lean`'s `main`: `Lang.ofPath`, the six
+scanners over `tests/fixtures/lang/*` (per-line kinds, state back to the initial one at EOF),
+`MarkdownLex.inlines`, `Outline.symbols`, `noEngineFor`, `abbrevOn`, the status item,
 `prepareFrame` per language, the pick (`Change Language Mode`), the project-config notice, the
 stub (status run, click, pick `TOML`), and the cells `tests/gui/lang_mouse.txt` clicks.
-See docs/decisions/WP4-C1-languages.md. -/
+
+## References
+
+* `docs/decisions/WP4-C1-languages.md`
+-/
 
 namespace C1Lang
 
@@ -218,7 +225,7 @@ def run (check : Check) : IO Unit := do
      (Outline.symbols .shell sh).map (·.name) == #["greet", "cleanup"] &&
      (Outline.symbols .yaml ym).map (·.name) == #["name", "on", "defaults", "jobs", "env"] &&
      (Outline.symbols .json js).isEmpty) ""
-  -- WP5-O1: Lean has a syntactic outline too (details in LeanTests/O1Outline.lean)
+  -- Lean has a syntactic outline too (details in LeanTests/O1Outline.lean)
   check "C1 outline lean: syntactic (WP5-O1)"
     ((Outline.symbols .lean #["namespace N", "def a := 1", "end N"]).map
       (fun x => (x.name, x.kind, x.depth)) ==

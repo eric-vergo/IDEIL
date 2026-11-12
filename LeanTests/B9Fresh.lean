@@ -9,7 +9,12 @@ import Ideil.UI.EngineBridge
 import Ideil.Project.BlueprintCache
 import LeanTests.Support
 
-/-! Round 5 B9: blueprint freshness, run from `LeanTests/Gui.lean`'s `main`.
+/-!
+# Blueprint freshness tests
+
+Checks for blueprint freshness (whether the built site is stale), run from `LeanTests/Gui.lean`'s
+`main`.
+
 1. The fingerprint's pure parts: Lean headers (`parseImports`), `%doc`, `srcDir`s, path packages,
    `verdict` for every case, `staleChapters`, `changedPages`, the cache directory rule (`dirFor`).
 2. The fingerprint on a project written to a temporary directory: stable across runs, nothing read
@@ -20,13 +25,16 @@ import LeanTests.Support
    cleared); `disabled` / `off` write nothing.
 3. The pure debounce / queue rules (`BpAuto`, time injected).
 4. The reducer: Open asks a check; fresh → no build; stale → a background build (no Build panel),
-   the status item and the banner; the build's end reloads only the tabs whose page changed and puts
-   their scroll back on the next load; failure / cancel; rebuild on save (2 s debounce, queued
-   during a build); Rebuild (force); the toggle and its config key; the status item's menu.
+   the status item and the banner; the build's end reloads only the tabs whose page changed and
+   puts their scroll back on the next load; failure / cancel; rebuild on save (2 s debounce,
+   queued during a build); Rebuild (force); the toggle and its config key; the status item's menu.
 5. The real projects (`/tmp/noper5`, `/tmp/rok5`) when they are there: the fingerprint is computed
-in
-   well under a second and a second computation reads no file (skipped otherwise).
-docs/decisions/WP5-B9-freshness.md. -/
+   in well under a second and a second computation reads no file (skipped otherwise).
+
+## References
+
+* `docs/decisions/WP5-B9-freshness.md`
+-/
 
 namespace B9Fresh
 

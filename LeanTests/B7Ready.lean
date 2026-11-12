@@ -12,20 +12,27 @@ import Ideil.Project.BlueprintAnchors
 import Ideil.Project.Serve
 import LeanTests.Support
 
-/-! Round 5 B7: what is left of the non-HTML blueprint, run from `LeanTests/Gui.lean`'s `main`.
-1. Blueprint: Ready to Prove (the round-4 Work Queue's entry point): the `findReadyPage` job, the
-   site opened at the page (web tab in the GUI, served first when no server runs), the message
-   for a site without the page, the unbuilt / no-blueprint messages, the terminal (viewer).
+/-!
+# Blueprint "Ready to Prove" tests
+
+What is left of the non-HTML blueprint feature, run from `LeanTests/Gui.lean`'s `main`.
+
+1. Blueprint: Ready to Prove: the `findReadyPage` job, the site opened at the page (web tab in the
+   GUI, served first when no server runs), the message for a site without the page, the unbuilt /
+   no-blueprint messages, the terminal (viewer).
 2. `BlueprintAnchors.readyPage` / `isReadyPage` on the B1 fixture (`Ready-to-Prove/index.html` in
    the fork's markup), on a site without the page, and on the real Noperthedron site under
    `/tmp/noper5` when it is there (skipped otherwise).
 3. `BlueprintManifest` (Reveal's fallback): `splitHref`, `nodeOf` (literate declarations, unknown
    names, bad JSON).
 4. Nothing of the reader / work queue is left: no such menu rows, commands or panel tab.
-5. The site server's stable port (`Serve.preferredPort`: the page's origin, and so its stored light
-/
-   dark choice, survives a restart).
-docs/decisions/WP5-B7-removal.md. -/
+5. The site server's stable port (`Serve.preferredPort`: the page's origin, and so its stored
+   light / dark choice, survives a restart).
+
+## References
+
+* `docs/decisions/WP5-B7-removal.md`
+-/
 
 namespace B7Ready
 

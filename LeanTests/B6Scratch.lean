@@ -12,7 +12,10 @@ import Ideil.Project.ScratchFile
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 B6: the scratchpad (`Ideil/UI/Scratch.lean`, `Ideil/UI/RunScratch.lean`,
+/-!
+# Scratchpad tests
+
+Checks for the scratchpad (`Ideil/UI/Scratch.lean`, `Ideil/UI/RunScratch.lean`,
 `Ideil/Project/ScratchFile.lean`), run from `LeanTests/Gui.lean`'s `main`: the pure state
 (input editing, history push / dedupe / cap, Up / Down with the draft, submit, answers as ✓ / ✗
 rows, clear, scroll), the history file (parse, render, a temp-file round trip, `disabled`), the
@@ -20,7 +23,12 @@ reducer (open / toggle, Enter → `NavKind.scratch` request, the answer through
 `applyEngineUpdate` → tick → rows, Up, Ctrl-L, Esc, refusals, the `[Run] [Clear] [History]`
 buttons by mouse, the history pick, a click on an output row, the history file jobs, drawing and
 the cursor), commands / menu / panel tab plumbing, the stub, and the cells of
-`tests/gui/scratchpad_mouse.txt`. docs/status/WP4-B6.md. -/
+`tests/gui/scratchpad_mouse.txt`.
+
+## References
+
+* `docs/status/WP4-B6.md`
+-/
 
 namespace B6Scratch
 
@@ -384,7 +392,7 @@ def run (check : Check) : IO Unit := do
       .scratchpad == #[]) ""
   let bp : Option (Array String) := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) =>
     es.map (·.title)
-  -- round 4 M3: Scratchpad moved to the Lean menu's last group (docs/decisions/WP4-M3-menus.md)
+  -- Scratchpad is in the Lean menu's last group
   let ln : Option (Array String) := (Menu.menus.find? (·.1 == "Lean")).map fun (_, es) =>
     es.map (·.title)
   check "B6 Lean menu ends with | Scratchpad (M3); Blueprint ends with Work Queue, Sorry Tracker"

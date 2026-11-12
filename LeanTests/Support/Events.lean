@@ -5,9 +5,12 @@ Authors: Eric Vergo
 -/
 import Ideil.UI.App
 
-/-! Round 6 B4: driving the reducer from a test. Each helper is the body that was copied into the
-test files (the round-6 review counted 30 `evs`, 7 `cmd`, 10 `hasJob`, 7 `frame`, 4 `keys`,
-4 `typed`, 2 `typeStr`); files whose copy differed keep their own. -/
+/-!
+# Reducer-driving helpers for tests
+
+Helpers for driving the reducer from a test: `evs`, `cmd`, `hasJob`, `frame`, `keys`, `typed` and
+`typeStr`. Test files whose own copy differs keep it.
+-/
 
 namespace LeanTests.Support
 

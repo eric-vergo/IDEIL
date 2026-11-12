@@ -10,8 +10,16 @@ import IdeilGui.Menu
 import IdeilGui.Render
 import LeanTests.Support
 
-/-! F-1 regression checks (QA-1 fix pass, docs/decisions/WP3-F1-fixes.md), run from
-`LeanTests/Gui.lean`'s `main` on pure state (the reducer, the menu decoding, the key decoder). -/
+/-!
+# QA fixes: first pass of the third round
+
+Regression checks for the fixes of the first QA pass of the third round, run from
+`LeanTests/Gui.lean`'s `main` on pure state (the reducer, the menu decoding, the key decoder).
+
+## References
+
+* `docs/decisions/WP3-F1-fixes.md`
+-/
 
 namespace F1Fixes
 
@@ -30,7 +38,7 @@ def run (check : Check) : IO Unit := do
     { doc := { path := s!"/w/{n}", dirty },
       buf := Buffer.ofString "theorem t : True := by\n  trivial" }
   let dirtyGui : State := { docs := #[mk "a.lean" true], cols := 120, rows := 30, isGui := true }
-  -- QA6-101: Cmd-Q goes through the app menu (a key equivalent): it comes back as the key, so
+  -- Cmd-Q goes through the app menu (a key equivalent): it comes back as the key, so
   -- the second one confirms; Quit chosen twice with the mouse quits too; the TUI is unchanged
   let qKey := Menu.eventOf (menuId .quit ||| Menu.keyFlag)
   check "menu key equivalent Cmd-Q is the key again (QA6-101)"
@@ -53,7 +61,7 @@ def run (check : Check) : IO Unit := do
   let (w2, _) := evs two [mw.get!, mw.get!]
   check "GUI: File > Close Tab twice on a dirty tab closes it (QA6-101)" (w2.docs.size == 1)
     s!"{w2.docs.size}"
-  -- QA6-105: Cmd-K then Cmd-P (Go to File's key equivalent) pins the infoview
+  -- Cmd-K then Cmd-P (Go to File's key equivalent) pins the infoview
   let pKey := Menu.eventOf (menuId .quickOpen ||| Menu.keyFlag)
   let clean : State := { docs := #[mk "a.lean" false], cols := 120, rows := 30, isGui := true }
   let (k2, _) := evs clean [.key (.ctrl 'k') gcmd, pKey.get!]
@@ -63,13 +71,13 @@ def run (check : Check) : IO Unit := do
   check "GUI: Cmd-P alone still opens Go to File" (k3.overlay.isSome) ""
   let (k4, _) := evs { clean with isGui := false } [.key (.ctrl 'k'), .key (.ctrl 'p')]
   check "TUI: Ctrl-K Ctrl-P pins (unchanged)" k4.cur.info.pinned.isSome k4.message
-  -- QA6-103: Option-` (key event with Alt) and its dead-key backtick in the same frame: one toggle
+  -- Option-` (key event with Alt) and its dead-key backtick in the same frame: one toggle
   let ag := Keys.decodeEvents #[96 ||| Keys.altBit, 96 ||| Keys.charBit]
   check "Alt-` drops the composed backtick of the same frame (QA6-103)"
     (ag == #[.key (.char '`') { alt := true }]) s!"{repr ag}"
   let plain := Keys.decodeEvents #[96 ||| Keys.charBit]
   check "a plain backtick still types" (plain == #[.key (.char '`') {}]) s!"{repr plain}"
-  -- QA6-107: drag-select in the terminal body, Cmd-C copies, output clears, menu Copy / Paste
+  -- drag-select in the terminal body, Cmd-C copies, output clears, menu Copy / Paste
   let s0 : State := { State.ofDoc { buf := Buffer.ofString "def a := 1" } 80 24 with isGui := true }
   let (s, _) := evs s0 [.key (.char '`') { alt := true }, .app (.ptySpawned 1 true ""),
     .app (.ptyOutput 1 ⟨"copyme  \r\nsecond line\r\n$ ".toUTF8⟩)]
@@ -104,12 +112,12 @@ def run (check : Check) : IO Unit := do
   let (sh, _) := evs s [.mouse { kind := .press, button := .left, col := 3, row := 14 },
     .mouse { kind := .drag, button := .left, col := 3, row := 16 }]
   check "terminal: a header drag selects nothing (QA6-107)" (Terminal.selRange sh.term).isNone ""
-  -- QA6-109: the GUI key reference shows the GUI keys
+  -- the GUI key reference shows the GUI keys
   let gl := KeyMap.helpLines true
   let want := if System.Platform.isOSX then "Cmd-S" else "Ctrl-S"
   check "GUI key reference lists GUI keys (QA6-109)"
     (gl.any (·.startsWith want) && KeyMap.helpLines.any (·.startsWith "Ctrl-S")) ""
-  -- QA6-110: Ctrl-Alt-Left / Right change the infoview width
+  -- Ctrl-Alt-Left / Right change the infoview width
   check "Ctrl-Alt-Left / Right bound to the infoview width (QA6-110)"
     (KeyMap.lookup .editor (.key .left { ctrl := true, alt := true }) == some .infoviewWider &&
      KeyMap.lookup .editor (.key .right { ctrl := true, alt := true }) == some .infoviewNarrower) ""
@@ -119,12 +127,12 @@ def run (check : Check) : IO Unit := do
   check "infoview wider / narrower by 2 (QA6-110)"
     (iw.prefs.infoWidth == iv.prefs.infoWidth + 2 && inn.prefs.infoWidth + 2 == iv.prefs.infoWidth)
     s!"{iv.prefs.infoWidth} {iw.prefs.infoWidth} {inn.prefs.infoWidth}"
-  -- QA6-113: a read-only tab's infoview title follows the cursor
+  -- a read-only tab's infoview title follows the cursor
   let roDoc : EditorDoc := { (mk "Function.lean" false) with readOnly := true }
   let roDoc := { roDoc with buf := (Buffer.ofString "a\nb\nc").setCursor ⟨2, 1⟩ }
   let ro : State := { docs := #[roDoc], cols := 120, rows := 30 }
   check "read-only tab: infoview title at the cursor (QA6-113)" (ro.infoState.pos == ⟨2, 1⟩) ""
-  -- QA6-114: no check mark beside unsaved edits or errors
+  -- no check mark beside unsaved edits or errors
   let ck : State := { clean with checkLabel := "check: con-leche ✓ 26 (70 ms)" }
   let ckD : State := ck.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
   let dg : Diag :=
@@ -134,7 +142,7 @@ def run (check : Check) : IO Unit := do
     (checkShown ck == ck.checkLabel && checkShown ckD == "check: - (unsaved)" &&
      checkShown ckE == "check: con-leche partial 26 (70 ms)")
        s!"{checkShown ckD} / {checkShown ckE}"
-  -- QA6-116: a wrapped goal continues under its text, right of `⊢ `
+  -- a wrapped goal continues under its text, right of `⊢ `
   let g : UIGoal :=
     { hyps := #[], type := "(if Nat.nth Nat.Prime (k + 1) % 4 = 3 then 1 else 0) = 1 ↔ Nat.nth",
       goalPrefix := "⊢ " }
@@ -147,14 +155,14 @@ def run (check : Check) : IO Unit := do
      | some i => (rows.getD (i + 1) "").startsWith "       " && !(rows.getD (i + 1) "").startsWith
                   "        "
      | none => false) s!"{rows}"
-  -- QA6-117: temporary directories are not recent files
+  -- temporary directories are not recent files
   check "recent: temp paths dropped (QA6-117)"
     (Ideil.Project.Tree.isTempPath none "/tmp/ideil-app.Ftl2eE/ok.lean" &&
      Ideil.Project.Tree.isTempPath none "/private/tmp/qa7/lp/A.lean" &&
      Ideil.Project.Tree.isTempPath (some "/var/folders/xy/T/") "/var/folders/xy/T/a.lean" &&
      !Ideil.Project.Tree.isTempPath (some "/var/folders/xy/T/") "/Users/me/proj/A.lean" &&
      !Ideil.Project.Tree.isTempPath none "/tmpfoo/A.lean") ""
-  -- QA6-119: with `›` shown, the active tab's box stops before it
+  -- with `›` shown, the active tab's box stops before it
   let manyDocs := (List.range 11).toArray.map (fun i => mk s!"file{i}_long_name.lean" false)
   let many : State := { docs := manyDocs, active := 10, cols := 60, rows := 30, isGui := true,
                         theme := Theme.gui }
@@ -170,7 +178,7 @@ def run (check : Check) : IO Unit := do
     | .box x y w _ _ _ _ => if y == (layout many2).tabBar.y then some (x + w) else none | _ => none
   check "first tab active, › shown: the box stops before it (QA6-119)"
     (more2 && boxes2.all (· ≤ (layout many2).tabBar.x + (layout many2).tabBar.w - 1)) s!"{boxes2}"
-  -- QA6-121: a running command makes Quit ask, and the prompt says so
+  -- a running command makes Quit ask, and the prompt says so
   let busy := clean.setTerm { clean.term with alive := true, busy := true }
   let (b1, bc1) := update busy (.key (.ctrl 'q') gcmd)
   let (_, bc2) := update b1 (.key (.ctrl 'q') gcmd)
@@ -181,7 +189,7 @@ def run (check : Check) : IO Unit := do
   let (nb, nbc) := update (clean.setTerm { clean.term with alive := true }) (.key (.ctrl 'q') gcmd)
   check "quit without a running command does not ask (QA6-121)"
     (nbc.contains .quit && nb.mode == .normal) ""
-  -- QA6-122: at a tiny size the message covers no more rows than the editor keeps
+  -- at a tiny size the message covers no more rows than the editor keeps
   let tinyDoc : EditorDoc :=
     { (mk "big.lean" false) with buf := Buffer.ofString "a\nb\nc\nd\ne\nf" }
   let longMsg :=

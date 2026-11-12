@@ -10,8 +10,16 @@ import IdeilGui.Render
 import Ideil.UI.EngineBridge
 import LeanTests.Support
 
-/-! F-A regression checks (QA6-A fix pass, docs/decisions/WP3-FA-fixes.md), run from
-`LeanTests/Gui.lean`'s `main` on the recording backend. -/
+/-!
+# QA fixes: pass A of the third round
+
+Regression checks for the fixes of QA pass A of the third round, run from `LeanTests/Gui.lean`'s
+`main` on the recording backend.
+
+## References
+
+* `docs/decisions/WP3-FA-fixes.md`
+-/
 
 namespace FAFixes
 
@@ -20,7 +28,7 @@ open LeanTests.Support (Check withTempDir)
 
 def run (check : Check) : IO Unit := do
   withTempDir fun tmp => do
-    -- QA6-A11: a project on another toolchain goes to the external engine for embedded and
+    -- a project on another toolchain goes to the external engine for embedded and
     -- supervised; on IDEiL's own toolchain nothing changes
     let other := tmp / "other"
     IO.FS.createDirAll (other / "P")
@@ -41,8 +49,8 @@ def run (check : Check) : IO Unit := do
       check s!"kindFor: IDEiL's toolchain keeps {k.name} (QA6-A11)" (k2 == k && m2 == "") m2
     let (k3, _) ← EngineBridge.kindFor { kind := .external } (other / "P" / "A.lean")
     check "kindFor: external stays external (QA6-A11)" (k3 == .external) ""
-    -- QA6-A05: Replace is Ctrl-Alt-F (Cmd-Alt-F) in the GUI, the first key the find bar names;
-    -- QA6-A07: completion is shown as Ctrl-Space, never Cmd-Space; QA6-A09: F5 from the editor
+    -- Replace is Ctrl-Alt-F (Cmd-Alt-F) in the GUI, the first key the find bar names;
+    -- completion is shown as Ctrl-Space, never Cmd-Space; F5 from the editor
     let dec := Keys.decodeEvents
     let ctrlAltF := dec #[70 ||| Keys.ctrlBit ||| Keys.altBit]
     check "Ctrl-Alt-F decodes to Replace (QA6-A05)"
@@ -60,7 +68,7 @@ def run (check : Check) : IO Unit := do
     check "F5 refreshes from the editor and the infoview (QA6-A09)"
       (f5.map (KeyMap.lookup .editor) == #[some .refreshTree] &&
        f5.map (KeyMap.lookup .infoview) == #[some .refreshTree]) s!"{repr f5}"
-    -- QA6-A12: Ctrl-B with one tab and no infoview drops the sidebar's edge line
+    -- Ctrl-B with one tab and no infoview drops the sidebar's edge line
     let nf := tmp / "nav.lean"
     IO.FS.writeFile nf "def a := 1\n"
     let ns ← initialState #[nf] "" 100 24
@@ -79,8 +87,8 @@ def run (check : Check) : IO Unit := do
       (log0.any (·.startsWith "deco vline") && log1.contains "deco clear" &&
        !log1.any (·.startsWith "deco vline"))
          s!"{log0.filter (·.startsWith "deco")} / {log1.filter (·.startsWith "deco")}"
-    -- QA6-A14: the quit prompt names the dirty files (two, then a count) and Ctrl-S saves all;
-    -- QA6-A02: the GUI on macOS names Cmd keys
+    -- the quit prompt names the dirty files (two, then a count) and Ctrl-S saves all;
+    -- the GUI on macOS names Cmd keys
     let mk (n : String) : EditorDoc :=
       { doc := { path := tmp / n, dirty := true }, buf := Buffer.ofString "x" }
     let qs : State := { docs := #[mk "a.lean", mk "b.lean", mk "c.lean", mk "d.lean"], cols := 120,
@@ -102,7 +110,7 @@ def run (check : Check) : IO Unit := do
        (State.changedOnDiskMessage { qs with isGui := true }).startsWith
          s!"File changed on disk since it was opened. {want "S"} again")
          s!"{gq.message} / {gw.message}"
-    -- QA6-A13: the sidebar-too-narrow message follows resizes and is never shown as its tail
+    -- the sidebar-too-narrow message follows resizes and is never shown as its tail
     let s80 : State := { docs := #[mk "a.lean"], cols := 80, rows := 24 }
     let (t1, _) := update s80 (.key (.ctrl 'b') { ctrl := true })
     let (t2, _) := update t1 (.resize 140 40)
@@ -115,7 +123,7 @@ def run (check : Check) : IO Unit := do
       (t3.message == "Sidebar needs at least 100 columns (now 40)" &&
        rowsTxt.any (·.startsWith "Sidebar needs"))
       s!"{rowsTxt}"
-    -- QA6-A03: a repainted cell also repaints its right neighbour (the old glyph's overhang)
+    -- a repainted cell also repaints its right neighbour (the old glyph's overhang)
     let old := (Screen.blank 10 1).putStr 0 0 "a●x" {}
     let new := (Screen.blank 10 1).putStr 0 0 "a x" {}
     let pr ← Stub.new 10 1

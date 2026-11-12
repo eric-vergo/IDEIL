@@ -15,11 +15,12 @@ import LeanTests.Support.Check
 import LeanTests.R6B3Client
 
 /-!
-`ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
-(so they cannot live in `LeanTests/Unit.lean`): `classify`, `declsOfStx` on parsed
-commands, `tagOf` on hand-built messages (WP3-E1a); worker protocol JSON round trips,
-`WireTokens`, `importKey` (WP3-E4a); spans: `flatten`, `ppExprSpans` (WP3-E2a). Run:
-`lake exe ideil-engine-test`.
+# Engine unit tests
+
+`ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*` (so they
+cannot live in `LeanTests/Unit.lean`): `classify`, `declsOfStx` on parsed commands, `tagOf` on
+hand-built messages; worker protocol JSON round trips, `WireTokens`, `importKey`; spans:
+`flatten`, `ppExprSpans`. Run with `lake exe ideil-engine-test`.
 -/
 
 open Lean Ideil.Engine Ideil.Engine.Embedded
@@ -113,7 +114,7 @@ def tagTests (r : IO.Ref Result) : IO Unit := do
     (tagOf (msg (.tagged `hasSorry (.tagged `goalsAccomplished m!"x"))) == some .goalsAccomplished)
   check r "tagOf: untagged" (tagOf (msg m!"plain")).isNone
 
-/-- WP3-E1b: the declaration a con-leche reject/decline names. -/
+/-- the declaration a con-leche reject/decline names. -/
 def failingDeclTests (r : IO.Ref Result) : IO Unit := do
   let p := Ideil.Kernel.Verify.parseFailingDecl?
   check r "parseFailingDecl?: theorem"
@@ -146,7 +147,7 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     .definitionAt p, .completionsAt p 200 20, .semanticTokens, .symbols, .referencesAt p,
     .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus,
     .auditDecls, .kernelCheck, .verify .conLeche 30000, .verify .leanchecker 0, .verify .off 5,
-    .evalScratch "#eval two + two\n#check Nat.add_comm"]  -- B6
+    .evalScratch "#eval two + two\n#check Nat.add_comm"]
   for q in reqs do
     check r s!"Req round trip: {repr q}" (roundTrip q) (encodeLine q)
     check r s!"ReqMsg round trip: {repr q}" (roundTrip ({ id := 42, req := q } : ReqMsg))
@@ -198,7 +199,6 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
       (some { goals := #[goal], isTermGoal := true, termRange? := some (rg 1 1 1 5),
               accomplished := true }),
     .declStatus none, .declStatus (some ds), .error "boom",
-    -- E4b
     .audit none, .audit (some #[]),
       .audit (some #[audit, { audit with hasSorry := false, axioms := #[] }]),
     .kernel none, .kernel (some {}), .kernel (some route),
@@ -206,7 +206,6 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
       .verdict (some { outcome := .accepted, code := some 0, accepted := 26, ms := 12 }),
     .verdict (some verdict),
       .verdict (some { verdict with outcome := .timeout, code := none, checker := .leanchecker }),
-    -- B6
     .scratch #[], .scratch #[diag, Ideil.Engine.scratchError Ideil.Engine.scratchNotReadyMsg]]
   for x in resps do
     check r s!"Resp round trip: {repr x}" (roundTrip x) (encodeLine x)
@@ -375,7 +374,8 @@ def ppSpansTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
 
 end Spans
 
--- E2b begin (hover inside goals)
+/-! ### Hover inside goals -/
+
 def goalHoverTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   for part in [GoalPart.target, .hyp 3, .value 0] do
     check r s!"GoalPart JSON round trip {repr part}"
@@ -445,10 +445,10 @@ def uiGoalsOfTests (r : IO.Ref Result) : IO Unit := do
   check r "uiGoalsOf: not accomplished" (!u.accomplished)
   check r "uiGoalsOf: accomplished"
     (Ideil.UI.EngineBridge.uiGoalsOf { goals := #[], accomplished := true }).accomplished
--- E2b end
 
--- E3 begin (code actions)
-/-- F-2 (QA6-212): a `sorry` that only comes from an errored declaration of the file is `ok`. -/
+/-! ### Code actions -/
+
+/-- a `sorry` that only comes from an errored declaration of the file is `ok`. -/
 def dependentSorryTests (r : IO.Ref Result) : IO Unit := do
   let rng (a b : Nat) : Range := ⟨⟨a, 0⟩, ⟨b, 0⟩⟩
   let d (n : String) (a b : Nat) (st : DeclState) : DeclStatus :=
@@ -467,12 +467,12 @@ def dependentSorryTests (r : IO.Ref Result) : IO Unit := do
       #[.sorry, .sorry]) ""
 
 open Ideil.Engine.Supervised in
-/-- F-2 (QA6-201/202/208): the supervised watchdog's rule on made-up samples. -/
+/-- the supervised watchdog's rule on made-up samples. -/
 def watchdogTests (r : IO.Ref Result) : IO Unit := do
   let cfg : WatchCfg := { growthMb := 2048, hardMb := 14000, graceMs := 5000, minGapMs := 60000 }
   let base : WatchSample := { nowMs := 100000, rssMb := 5500, idle := true, spawnedMs := 0,
                               baseline? := some 5500 }
-  -- QA6-201: a Mathlib worker idles at 5.5 GB: that is its baseline, not a kill
+  -- a Mathlib worker idles at 5.5 GB: that is its baseline, not a kill
   check r "watch: first idle sets the baseline"
     (watchDecide cfg { base with baseline? := none } == .setBaseline 5500)
   check r "watch: steady RSS at the baseline is kept" (watchDecide cfg base == .none)
@@ -480,7 +480,7 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
     (watchDecide cfg { base with rssMb := 5500 + 2048 } == .none)
   check r "watch: growth over baseline + growth respawns"
     (watchDecide cfg { base with rssMb := 7600 } == .kill 7600 5500)
-  -- QA6-202: never during a request (the kernel check exports in the worker)
+  -- never during a request (the kernel check exports in the worker)
   check r "watch: no kill with a request in flight"
     (watchDecide cfg { base with rssMb := 9000, inFlight := true } == .none)
   check r "watch: no kill while elaborating"
@@ -500,7 +500,7 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
     (watchLimit { cfg with hardMb := 1500 } 2080 == 4128 &&
      watchDecide { cfg with hardMb := 1500 } { base with rssMb := 2200, baseline? := some 2080 } ==
        .none)
-  -- F-V (QA6-520): V's trace. `import Mathlib` idles at 5557 MB (baseline); the edit
+  -- V's trace. `import Mathlib` idles at 5557 MB (baseline); the edit
   -- `sorry` → `exact?` elaborates to 7630 MB (library-search cache); the first idle poll after
   -- it re-measures instead of killing; growth while idle still kills, the hard cap still holds
   let replay (cfg : WatchCfg) (trace : List (Nat × Nat × Bool × Bool × Bool)) : List WatchAct :=
@@ -540,7 +540,7 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
       .rebase 9000 &&
      watchDecide cfg { base with rssMb := 15000, worked := true, lastKillMs? := some 50000 } ==
        .rebase 15000)
-  -- QA6-208: stuck worker
+  -- stuck worker
   check r "stuck: idle, hot twice, 5 s after an update"
     (stuckDecide cfg 10000 (some 4000) true false 2 && !stuckDecide cfg 10000 (some 6000) true
       false 2 &&
@@ -619,10 +619,9 @@ def codeActionTests (r : IO.Ref Result) : IO Unit := do
   check r "external: no message for the automatic request"
     (Ideil.UI.EngineBridge.unavailableAnswer { req with auto := true }).message.isNone
   check r "NavKind.codeActions tag 7" ((Ideil.UI.NavKind.codeActions 3).tag == 7)
--- E3 end
 
 open Ideil.Engine in
-/-- F-V (QA6-522): `Try exact? here` on the embedded engine: listed for the whole line (no
+/-- `Try exact? here` on the embedded engine: listed for the whole line (no
 search), run for the empty range on the `sorry`; `runAt?` survives the worker's JSON. -/
 def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   let ca : CodeAction :=
@@ -653,7 +652,7 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   eng.shutdown
 
 open Ideil.Engine in
-/-- Round 4 B6: `Engine.evalScratch` on the embedded engine: the file's definitions are in scope,
+/-- `Engine.evalScratch` on the embedded engine: the file's definitions are in scope,
 `#check` prints the signature, an unknown identifier is an error positioned in the scratch text,
 the header state serves an empty file, and the external engine's default answers `#[]`. -/
 def scratchTests (r : IO.Ref Result) : IO Unit := do
@@ -690,7 +689,7 @@ def scratchTests (r : IO.Ref Result) : IO Unit := do
     (scratchTimeoutMsg 3000).startsWith "scratch evaluation did not finish in 3000 ms") ""
 
 open Ideil.Engine in
-/-- F-4 (QA6-102): a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
+/-- a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
 is reported as not responding: the label tag, the note once; a normal worker is not. -/
 def helloTests (r : IO.Ref Result) : IO Unit := do
   let tag := Supervised.noAnswerTag
@@ -704,7 +703,7 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
   let some exe := exe? | check r "QA6-102: ideil-engine worker found" false; return
   let args := ({} : Worker.Args).toList
-  -- F-12 (flake under load): the normal worker first, the hung one's fresh status right after its
+  -- The normal worker first, the hung one's fresh status right after its
   -- creation, then poll for the report (no fixed sleep); the normal worker proves its hello by
   -- answering a document before its status is read
   let ok ← Supervised.create exe args 5000 (helloMs? := some 400)
@@ -734,7 +733,7 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
   ok.shutdown
 
 open Ideil.Engine in
-/-- F-2 (QA7-202): a scratch evaluation that does not finish within its budget (two goal
+/-- a scratch evaluation that does not finish within its budget (two goal
 timeouts) is answered with the "restarted" wording, the supervised worker that ran it is
 replaced at once (new pid, the old process gone, so its memory is released) with a note, and
 the next scratch command runs in the new worker without a manual restart. -/
@@ -771,7 +770,7 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
     IO.sleep 100
   check r "QA7-202: the previous worker process has exited" gone s!"pid {pid0} still listed"
   -- the next command runs in the new worker (the document was replayed), no Ctrl-R needed;
-  -- F-12 (flake under load): once the replayed document is elaborated, not after a fixed delay
+  -- once the replayed document is elaborated, not after a fixed delay
   let _ ← eng.waitIdle 60000
   let ds2 ← eng.evalScratch "#eval two + 2"
   check r "QA7-202: the next scratch command answers in the new worker"
@@ -786,10 +785,10 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
       (scratchError scratchNotReadyMsg)) ""
 
 open Ideil.Engine in
-/-- F-3 (QA7-311): a scratch evaluation whose worker grows by more than the cap (here 64 MB
+/-- a scratch evaluation whose worker grows by more than the cap (here 64 MB
 over its RSS at the start; `IDEIL_SCRATCH_RSS_MB`) is stopped well before the time budget: the
 worker is replaced (new pid, the old process gone), the row names the cap and the RSS, the
-note says so, and the next command runs in the new worker. A cap of `none` keeps F-2's
+note says so, and the next command runs in the new worker. A cap of `none` keeps the
 time-based rule only. -/
 def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
@@ -851,7 +850,7 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
     some 8192 || (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").isSome) ""
 
 open Ideil.Engine in
-/-- FV (QA7-502): the app's embedded engine (`EngineBridge.createEngine .embedded`) refuses a
+/-- The app's embedded engine (`EngineBridge.createEngine .embedded`) refuses a
 scratch command that runs code at once (V's runaway grew the app ≈ 5 GB/s and nothing in the
 process can stop it), and still answers `#check` / `#reduce`; the engine CLI's embedded engine
 (`Project.createEmbedded`, a short-lived process) keeps `#eval`. -/
@@ -912,12 +911,12 @@ def main : IO UInt32 := do
   codeActionTests r
   watchdogTests r
   sorryActionTests r
-  scratchTests r  -- B6
+  scratchTests r
   dependentSorryTests r
   helloTests r
-  scratchRunawayTests r  -- F-2 (QA7-202)
-  scratchRssCapTests r  -- F-3 (QA7-311)
-  embeddedScratchGuardTests r  -- FV (QA7-502)
+  scratchRunawayTests r
+  scratchRssCapTests r
+  embeddedScratchGuardTests r
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"

@@ -10,14 +10,22 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! F-3 of round 4 (QA-3 fix pass, `docs/qa/BUGS.md` QA7-301..311), run from `LeanTests/Gui.lean`'s
-`main`: the Close Tab placeholder stays writable across a workspace switch (301), menus taller
-than the screen scroll (302), the status bar's panel menu opens the menu tree when the bar is
-hidden (303), the `.input` prompts' accept rows (304), the Close Tab dialog's `[Save]` closes the
-tab once saved (305), the placeholder's breadcrumbs (306), the panel's size message counts the
-bar (307), the scratchpad's hint on a non-Lean tab and the split placeholder's language (308),
-Quick Fix… without an engine (309), the path prompt's start (310). The scratch memory cap (311)
-is `scratchRssCapTests` in `LeanTests/Engine.lean`. docs/decisions/WP4-F3-fixes.md. -/
+/-!
+# QA fixes: third pass of the fourth round
+
+Regression checks for the fixes of the third QA pass of the fourth round (the rows of
+`docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`: the Close Tab placeholder stays
+writable across a workspace switch, menus taller than the screen scroll, the status bar's panel
+menu opens the menu tree when the bar is hidden, the `.input` prompts' accept rows, the Close Tab
+dialog's `[Save]` closes the tab once saved, the placeholder's breadcrumbs, the panel's size
+message counts the bar, the scratchpad's hint on a non-Lean tab and the split placeholder's
+language, Quick Fix… without an engine, the path prompt's start. The scratch memory cap is
+`scratchRssCapTests` in `LeanTests/Engine.lean`.
+
+## References
+
+* `docs/decisions/WP4-F3-fixes.md`
+-/
 
 namespace F3Round4
 
@@ -67,7 +75,7 @@ private def buttonCell (s : State) (i : Nat) : Nat × Nat :=
   | none => (0, 0)
 
 def part1 (check : Check) : IO Unit := do
-  -- QA7-301: the Close Tab placeholder across a workspace switch
+  -- the Close Tab placeholder across a workspace switch
   let ph : EditorDoc := {}  -- what `closeTabNow` leaves (`untitled.lean`, never on disk)
   check
     "F3 QA7-301 isUntitled: the placeholder, New File's tab; not a loaded file nor a saved-as one"
@@ -94,7 +102,7 @@ def part1 (check : Check) : IO Unit := do
   check "F3 QA7-301 a clean tab outside the root is still read-only"
     ((s4.docs[1]!).readOnly && has s4.message "1 tab outside it is read-only") s4.message
 
-  -- QA7-306: the placeholder's breadcrumbs in the GUI
+  -- the placeholder's breadcrumbs in the GUI
   let g0 := gui #[tdoc "/tmp/x/ok.lean" "a\n"] "" (cwd := "/Users/x/IDEiL")
   let (g1, _) := update g0 (.key (.char 'z') {})
   let (g2, _) := Command.closeTab.run g1
@@ -108,7 +116,7 @@ def part1 (check : Check) : IO Unit := do
   check "F3 QA7-306 no `Users › x` on screen"
     (!(List.range g3.rows).any fun r => has (scr.rowText r) "Users ›") ""
 
-  -- QA7-310: where the path prompt starts
+  -- where the path prompt starts
   check "F3 QA7-310 pickStartDir: the root first"
     ((tui #[tdoc "/w/Main.lean"] "/w" (cwd := "/Users/x/IDEiL")).pickStartDir == "/w") ""
   check "F3 QA7-310 pickStartDir: no root → the active file's folder"
@@ -126,7 +134,7 @@ def part1 (check : Check) : IO Unit := do
     ""
 
 def part2 (check : Check) : IO Unit := do
-  -- QA7-302: the View menu on a 24-row terminal scrolls
+  -- the View menu on a 24-row terminal scrolls
   let t := tui #[tdoc "/w/Main.lean"] "/w" (rows := 24)
   let (m1, _) := evs t (click 6 0)
   let (m2, _) := evs m1 (click (menuCell m1 "View").1 (menuCell m1 "View").2)
@@ -161,7 +169,7 @@ def part2 (check : Check) : IO Unit := do
   check "F3 QA7-302 a press on `▼` scrolls by one (nothing runs, the menu stays)"
     (menuScroll m8 == 3 && (menu? m8).isSome) ""
   -- the hidden tail is reachable: wheel to the end, click Redraw Screen's row
-  -- round 5 V2: 3 more theme items
+  -- 3 more theme items
   let (m9, _) := evs m2 (List.replicate (n - 22 + 2) (mouse .wheelDown 20 10))
   let rc := menuCell m9 "Redraw Screen"
   check "F3 QA7-302 after enough notches `Redraw Screen` is on the last body row"
@@ -188,7 +196,7 @@ def part2 (check : Check) : IO Unit := do
     (((menu? f1).map (·.overflow)) == some false && has ((render f1 120 24).rowText 1) "File" &&
     !has ((render f1 120 24).rowText 1) "▲") ""
 
-  -- QA7-303: 80×24, no bar: the status menu's `Menu ▸` opens the menu tree
+  -- 80×24, no bar: the status menu's `Menu ▸` opens the menu tree
   let small := tui #[tdoc "/w/Main.lean"] "/w" (cols := 80) (rows := 24)
   check "F3 QA7-303 80 columns: no command bar" ((layout small).commandBar.isEmpty) ""
   let (r1, _) := evs small (click 10 23 .right)
@@ -217,7 +225,7 @@ def part2 (check : Check) : IO Unit := do
     ((menuTitles gb1).head? == some "Problems") ""
 
 def part3 (check : Check) : IO Unit := do
-  -- QA7-304: the `.input` prompts' accept rows
+  -- the `.input` prompts' accept rows
   let base := gui #[tdoc "/w/ok.lean" "theorem t : True := trivial\n"] "/w"
   let rowOf (s : State) : Option (String × Nat × Nat) := do
     let (q, g) ← s.pickGeo?
@@ -295,7 +303,7 @@ def part3 (check : Check) : IO Unit := do
     ((rowOf (typed ti "a")).map (·.1) == some "[Search]") ""
 
 def part4 (check : Check) : IO Unit := do
-  -- QA7-305: [Save] on the Close Tab dialog saves then closes
+  -- [Save] on the Close Tab dialog saves then closes
   let two := tui #[tdoc "/w/Main.lean", tdoc "/w/B.lean"] "/w"
   let (d1, _) := update two (.key (.char 'x') {})
   let (d2, _) := Command.closeTab.run d1
@@ -343,7 +351,7 @@ def part4 (check : Check) : IO Unit := do
   check "F3 QA7-305 …Overwrite keeps it (the save then closes)"
     (d9.cur.closeAfterSave && cs9.contains .save) ""
 
-  -- QA7-307: the panel's size message at 12 rows
+  -- the panel's size message at 12 rows
   let g12 := gui #[tdoc "/w/ok.lean"] "/w" (cols := 40) (rows := 12)
   check "F3 QA7-307 40×12 GUI: the bar is shown, the panel cannot"
     (!(layout g12).commandBar.isEmpty &&
@@ -368,7 +376,7 @@ def part4 (check : Check) : IO Unit := do
     g13p.message
 
 def part5 (check : Check) : IO Unit := do
-  -- QA7-308: the scratchpad on a non-Lean tab; the split placeholder's language
+  -- the scratchpad on a non-Lean tab; the split placeholder's language
   let toml : EditorDoc := { tdoc "/w/lakefile.toml" "name = \"w\"\n" with lang := .toml }
   let sT := { tui #[toml] "/w" with engineLabel := "engine: -" }
   check
@@ -389,7 +397,7 @@ def part5 (check : Check) : IO Unit := do
     (has (spScr.rowText 39) "Lean 4" || !has (spScr.rowText 39) "Plain Text") (spScr.rowText 39)
 
 def part6 (check : Check) : IO Unit := do
-  -- QA7-311 follow-up (M2 deviation 5): the split's other group has a scrollbar too
+  -- the split's other group has a scrollbar too
   let long := String.intercalate "\n" ((List.range 200).map fun i => s!"def x{i} : Nat := {i}") ++
     "\n"
   let sp0 := gui #[tdoc "/w/scroll.lean" long, tdoc "/w/ok.lean" "a\n"] "/w" (cols := 300)
@@ -429,7 +437,7 @@ def part6 (check : Check) : IO Unit := do
   let (sp7, _) := Command.joinEditors.run sp4
   check "F3 QA7-311 no split: no second track" ((sp7.scrollTrack? .editor2).isNone) ""
 
-  -- QA7-309: Quick Fix… without an engine answers at once
+  -- Quick Fix… without an engine answers at once
   let qOff := { tui #[tdoc "/w/Main.lean"] "/w" with engineLabel := "engine: off" }
   let (q1, _) := Command.quickFix.run qOff
   check "F3 QA7-309 engine off: `No code actions (engine off)`, no request"
@@ -455,7 +463,7 @@ def part7 (check : Check) : IO Unit := do
     let lbl ← q.inputRow?
     let k ← q.filtered.findIdx? fun (i, _) => (q.items[i]?.map (·.label)) == some lbl
     pure (g.box.x + 2, g.firstItem + k)
-  -- final fix round (QA7-407): the script first presses `t` (Rename Symbol refuses `theorem`)
+  -- the script first presses `t` (Rename Symbol refuses `theorem`)
   let (r1, _) := Command.rename.run (g.setBuf (g.buf.setCursor ⟨0, 8⟩))
   check "F3 script: Rename Symbol opens the prompt with `[Rename]`"
     (((pick? r1).bind (·.inputRow?)) == some "[Rename]" && ((pick? r1).map (·.query)) == some "t")

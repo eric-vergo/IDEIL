@@ -10,12 +10,20 @@ import IdeilGui.Script
 import IdeilGui.Menu
 import LeanTests.Support
 
-/-! Round 4 C2 (Markdown preview, hover markdown) checks, run from `LeanTests/Gui.lean`'s `main`:
+/-!
+# Markdown preview tests
+
+Checks for the Markdown preview and the hover markdown, run from `LeanTests/Gui.lean`'s `main`:
 the `renderPlain` dumps of `tests/fixtures/md/*.md` (width 60, and 30 for `basic`), the styles of
 `render`, folding, `headingToggles`, the preview tab (open, live refresh after 300 ms, Enter on
 headings and links, Esc, the commands' messages), the context menus, the hover box (rows and the
 `mdCode` cell), the stub (`deco hline` under the H1 row, `[Edit source]` switches tabs) and the
-cells `tests/gui/markdown_mouse.txt` clicks. See docs/decisions/WP4-C2-markdown.md. -/
+cells `tests/gui/markdown_mouse.txt` clicks.
+
+## References
+
+* `docs/decisions/WP4-C2-markdown.md`
+-/
 
 namespace C2Markdown
 
@@ -170,7 +178,7 @@ def run (check : Check) : IO Unit := do
   check "mdPreview on a .lean tab → message (C2)" ((Command.run .mdPreview sLean).1.message ==
     "Markdown: Open Preview: the active tab is not a Markdown file" &&
       (Command.run .mdPreview sLean).1.docs.size == 1) ""
-  -- round 4 C4: to the side = the other editor group (a second tab when too narrow to split)
+  -- to the side = the other editor group (a second tab when too narrow to split)
   check "mdPreviewSide opens the preview in the other group (C2, C4)"
     ((Command.run .mdPreviewSide s0).1.isSplit &&
     (Command.run .mdPreviewSide s0).1.cur.kind.isMarkdown &&

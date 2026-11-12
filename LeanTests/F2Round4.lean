@@ -10,12 +10,19 @@ import Ideil.UI.EngineBridge
 import Ideil.Project.Build
 import LeanTests.Support
 
-/-! F-2 of round 4 (QA-2 fix pass, `docs/qa/BUGS.md` QA7-201..208), run from `LeanTests/Gui.lean`'s
-`main`: the manifest's realpath respelled under the workspace root and the shell's "same file
-never open twice" across spellings (201), a blueprint run's dependency warnings and progress
-lines kept out of Problems (203), the panel header hint cut before the right-hand buttons (205),
-an untitled tab's breadcrumbs (207).
-docs/decisions/WP4-F2-fixes.md. -/
+/-!
+# QA fixes: second pass of the fourth round
+
+Regression checks for the fixes of the second QA pass of the fourth round (the rows of
+`docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`: the manifest's realpath respelled
+under the workspace root and the shell's "same file never open twice" across spellings, a
+blueprint run's dependency warnings and progress lines kept out of Problems, the panel header hint
+cut before the right-hand buttons, an untitled tab's breadcrumbs.
+
+## References
+
+* `docs/decisions/WP4-F2-fixes.md`
+-/
 
 namespace F2Round4
 
@@ -78,7 +85,7 @@ def run (check : Check) : IO Unit := do
       check "F2 QA7-201 openFile: another file still opens a tab" (sh.st.allDocs.size == 2)
         s!"{sh.st.allDocs.map (·.doc.path)}"
 
-    -- QA7-203: a blueprint run's output: dependency warnings and progress lines are not problems
+    -- a blueprint run's output: dependency warnings and progress lines are not problems
     let vbpLines : Array String := #[
       "$ lake exe vbp build --verbose",
       "warning: src/VersoBlueprint/Data.lean:443:0: `instFromJsonExcept_versoBlueprint.fromJson`: \
@@ -119,7 +126,7 @@ def run (check : Check) : IO Unit := do
       (((({ s0 with build := { data := dB, visible := true } } : State).problems).map (·.label)) ==
         #["blueprint/Chapter.lean"]) ""
 
-    -- QA7-205: the header hint stops before the right-hand buttons
+    -- the header hint stops before the right-hand buttons
     check "F2 QA7-205 fitHint: whole, cut to `…`, dropped under the minimum"
       (Panel.fitHint "(F7 rebuild, Esc hides)" 40 == "(F7 rebuild, Esc hides)" &&
        Panel.fitHint "(F7 rebuild, Esc hides)" 12 == "(F7 rebuild…" && Panel.fitHint
@@ -168,7 +175,7 @@ def run (check : Check) : IO Unit := do
     let hp := hintRow plain
     check "F2 QA7-205 chrome off: nothing reserved" (!hp.endsWith " ⤢ ×") hp
 
-    -- QA7-207: an untitled tab's breadcrumbs are its name (the cwd is another directory)
+    -- an untitled tab's breadcrumbs are its name (the cwd is another directory)
     let sw := gui #[tdoc "/w/A.lean"] "/w" (cwd := "/Users/eric/Github/proj")
     let (sp, _) := sw.splitEditor
     let crumbs := Chrome.breadcrumbParts sp

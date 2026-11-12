@@ -10,14 +10,21 @@ import IdeilGui.Script
 import IdeilGui.Menu
 import LeanTests.Support
 
-/-! Round 4 C4 (split editor) checks, run from `LeanTests/Gui.lean`'s `main`: split / focus /
-join / move, the layout invariants, the terminal's `│` border, one file never open twice, the
-last tab of a group closing it, F6 over both groups, the 80-column rule and the resize, the dirty
-and problem sets over both groups (quit, Save All), the config's `splitWidth`, the mouse (other
-group focus with re-dispatch, border drag and reset, tab drag-and-drop), Markdown's preview to
-the side, the stub (`deco vline`, the two tab boxes, `thick`, `cursor-shape resize-ew`) and the
-cells `tests/gui/split_mouse.txt` uses (the whole script replayed through `update`). See
-docs/decisions/WP4-C4-split.md. -/
+/-!
+# Split editor tests
+
+Checks for the split editor, run from `LeanTests/Gui.lean`'s `main`: split / focus / join / move,
+the layout invariants, the terminal's `│` border, one file never open twice, the last tab of a
+group closing it, F6 over both groups, the 80-column rule and the resize, the dirty and problem
+sets over both groups (quit, Save All), the config's `splitWidth`, the mouse (other group focus
+with re-dispatch, border drag and reset, tab drag-and-drop), Markdown's preview to the side, the
+stub (`deco vline`, the two tab boxes, `thick`, `cursor-shape resize-ew`) and the cells
+`tests/gui/split_mouse.txt` uses (the whole script replayed through `update`).
+
+## References
+
+* `docs/decisions/WP4-C4-split.md`
+-/
 
 namespace C4Split
 

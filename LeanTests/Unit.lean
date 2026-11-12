@@ -19,10 +19,20 @@ import Ideil.Term.Vt
 import Ideil.Term.Encode
 import Ideil.Rt.Pty
 import Ideil.Project.ThemeFile
-import Ideil.Project.ScratchFile  -- round 4 B6
-import Ideil.Project.BlueprintCache  -- round 5 B9
+import Ideil.Project.ScratchFile
+import Ideil.Project.BlueprintCache
 import Ideil.Project.Search
 import Ideil.Project.Git
+
+/-!
+# Unit tests
+
+The `ideil-test` executable: unit tests of the pure editor, UI, terminal and project modules,
+grouped in sections by subject (abbreviations, selection and clipboard, commands, editing, highlight
+cache, find and navigation, infoview, file tree, engine navigation, terminal, themes, git, diff,
+chrome, layout). Each section is a `def` taking the result counter; `main` runs them in order and
+prints the totals. The embedded-engine helpers that need `Lean.*` are in `LeanTests/Engine.lean`.
+-/
 
 /-! Reducer, decoder and view unit tests. Run: `lake exe ideil-test`. -/
 
@@ -165,7 +175,7 @@ def lexTests (r : IO.Ref Result) : IO Unit := do
   IO.println s!"lex: 10k lines ({spans} spans) in {t1 - t0} ms"
   check r "lex 10k lines < 200 ms" (t1 - t0 < 200 && endSt == .normal && spans > 100000)
 
-/-! WP2-P2a: unicode abbreviations (`Ideil.Edit.Abbrev`), pure, on a bare `Buffer`. -/
+/-! ### Unicode abbreviations (`Ideil.Edit.Abbrev`), pure, on a bare `Buffer`. -/
 
 namespace AbbrevT
 open Ideil.Edit.Abbrev
@@ -256,7 +266,7 @@ def abbrevTests (r : IO.Ref Result) : IO Unit := do
   let t1 ← IO.monoMsNow
   IO.println s!"abbrev: 10k lookups ({hits} hits) in {t1 - t0} ms"
   check r "abbrev 10k lookups < 50 ms" (t1 - t0 < 50 && hits ≥ 8000)
-/-! WP2-C: selection, clipboard, undo grouping, tabs, per-path engine updates. -/
+/-! ### Selection, clipboard, undo grouping, tabs, per-path engine updates. -/
 
 def ev (s : State) (es : List Event) : State × Array Cmd :=
   es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
@@ -401,7 +411,7 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   check r "selection painted" ((rs.get 0 6).style.bg == Theme.dark.selection.bg &&
     (rs.get 0 9).style.bg == .default)
 
-/-! WP2-P1: commands, key map, quick pick. -/
+/-! ### Commands, key map, quick pick. -/
 
 /-- Every event the key map could bind: the keys with every modifier combination. -/
 def allKeyEvents : Array Event := Id.run do
@@ -504,7 +514,7 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   check r "alt-backspace deletes a word"
     ((update sw (.key .backspace { alt := true })).1.buf.lines == #["foo "])
   check r "esc b moves a word" ((update sw (.key (.char 'b') { alt := true })).1.buf.cur == ⟨0, 4⟩)
-/-! WP2-P2b: editing operations and the abbreviation wiring, through `update`. -/
+/-! ### Editing operations and the abbreviation wiring, through `update`. -/
 
 namespace P2bT
 
@@ -635,7 +645,7 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
     (ln (typeStr (feed (typeStr s0 "\\alph") [.backspace]).1 "ha") == #["α"] &&
     (feed (typeStr s0 "\\alph") [.backspace]).1.pendingAbbrev? == some (⟨0, 0⟩, 4))
 
-/-! P3: highlight cache, layered `drawEditorRow`, brackets, semantic overlay, frame timing. -/
+/-! ### Highlight cache, layered `drawEditorRow`, brackets, semantic overlay, frame timing. -/
 
 namespace HighlightTests
 open Ideil.Lang
@@ -805,7 +815,7 @@ def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
   IO.println
     s!"highlight: 50k lines, cursor at end: first frame {t1 - t0} ms, frame after a \
     keystroke {t3 - t2} ms"
-  -- 150 ms: 85 ms on the round-3 M4 Pro, 118–126 ms on the M2 Ultra
+  -- 150 ms: 85 ms on an M4 Pro, 118–126 ms on the M2 Ultra
   -- (docs/decisions/mac-m2-ultra-timing.md)
   checkH r "50k first frame < 150 ms" (t1 - t0 < 150 && (scrBig.get 0 0).ch != '\x00')
     s!"{t1 - t0} ms"
@@ -816,7 +826,7 @@ where
 
 end HighlightTests
 
-/-! WP2-P4: find bar, panel tabs, diagnostics navigation, navigation stack. -/
+/-! ### Find bar, panel tabs, diagnostics navigation, navigation stack. -/
 
 def kev (s : State) (es : List (Key × Mods)) : State × Array Cmd :=
   es.foldl (fun (s, cs) (k, m) => let (s', c) := s.keyEvent k m; (s', cs ++ c)) (s, #[])
@@ -842,7 +852,7 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   let s0 : State := State.ofDoc { buf := (Buffer.ofString "ab x\nab ab\nzz ab").setCursor ⟨1, 1⟩ }
   let (f1, _) := feed s0 [.ctrl 'f', .char 'a', .char 'b']
   check r "find opens and searches" ((findOf f1).hits.size == 4 && (findOf f1).current == some 2 &&
-    -- F1b (QA5-13): the count is on the bar only
+    -- the count is on the bar only
     f1.buf.cur == ⟨1, 3⟩ && f1.message == "" && (findOf f1).countText == "3/4")
   check r "find bar shrinks the editor" (f1.editorRows == 21 && (layout f1).find == ⟨0, 21, 80, 1⟩)
   let (f2, _) := feed f1 [.enter]
@@ -908,7 +918,7 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   let (pp, _) := feed sp [.fn 10]
   check r "F10 shows problems" (pp.build.visible && pp.panel.tab == .problems &&
     pp.problems.size == 4 &&
-    -- F1b (QA5-03): place first, 1-based
+    -- place first, 1-based
     (pp.problems[3]!).message == "bad thing" && (pp.problems[3]!).row ==
       "Other.lean:3:5 error: bad thing")
   let rp := render pp 80 24
@@ -944,7 +954,7 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   let big := (List.range 150).foldl (fun (n : NavStack) i => n.push ⟨"a", ⟨i, 0⟩⟩) {}
   check r "nav cap" (big.back.size == 100 && big.back[0]!.pos.line == 50)
 
-/-! WP2-P5: the infoview. -/
+/-! ### The infoview. -/
 
 namespace InfoviewTests
 open Infoview
@@ -1085,7 +1095,7 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end InfoviewTests
 
-/-! WP3-U11: infoview mouse interactions (press on toggles and message rows, Left/Right). -/
+/-! ### Infoview mouse interactions (press on toggles and message rows, Left/Right). -/
 
 namespace InfoviewMouseTests
 open Infoview InfoviewTests
@@ -1188,7 +1198,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     sN.cur.info.collapsed)
 
 end InfoviewMouseTests
-/-! WP2-P6: file tree, quick open files mode. -/
+/-! ### File tree, quick open files mode. -/
 
 def treeLabels (t : FileTree) : List String := t.rows.toList.map fun r =>
   s!"{r.depth}:{r.node.name}"
@@ -1282,7 +1292,7 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   check r "tree draw" ((scr.rowText 0).startsWith " ▾ w" && (scr.rowText 1).startsWith
     "   ▸ alpha" &&
     (scr.rowText 4).startsWith "     b.lean ●" && (scr.get 0 27).ch == '│')
-  -- WP3-U1: box-drawing borders in the terminal, no decorations there
+  -- box-drawing borders in the terminal, no decorations there
   let sI := (feed (State.ofDoc { buf := Buffer.ofString "def a := 1" } 100 30) [.fn 9]).1
   let scrI := render sI 100 30
   check r "U1 infoview border │" ((layout { sI with cols := 100, rows := 30 }).infoview.x == 60 &&
@@ -1313,7 +1323,7 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
     (Ideil.Project.Tree.pushRecent ((Array.range 25).map fun i => (s!"/{i}" : System.FilePath))
       "/x").size == 20)
 
-/-! WP2-P7: engine-backed navigation (requests, answers, popups). -/
+/-! ### Engine-backed navigation (requests, answers, popups). -/
 
 /-- Deliver an engine update for the active document, then the tick that handles it. -/
 def answer (s : State) (u : EngineUpdate) : State × Array Cmd :=
@@ -1421,7 +1431,7 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   let (lines, sig) := Hover.layoutLines
     { signature := "double (n : Nat) : Nat", doc := "Doubles a number." }
   check r "hover lines" (lines == #["double (n : Nat) : Nat", "Doubles a number."] && sig == 1)
-  -- C2: Markdown paragraphs
+  -- Markdown paragraphs
   let (lines2, _) := Hover.layoutLines
     { signature := "x", doc := "\n\n".intercalate ((List.range 20).map toString) }
   check r "hover at most 8 rows" (lines2.size == 8 && lines2[7]!.endsWith "…")
@@ -1465,7 +1475,7 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   let (o2, _) := answer o1 { symbols := some (o1.navReqId, #[
     { name := "Foo", kind := "namespace", selection := (⟨0, 0⟩, ⟨0, 3⟩), depth := 0 },
     { name := "bar", kind := "declaration", selection := (⟨1, 4⟩, ⟨1, 5⟩), depth := 1 }]) }
-  -- WP5-O1b: `def a` (line 0) is in the text but not in this made-up answer, so it is merged in
+  -- `def a` (line 0) is in the text but not in this made-up answer, so it is merged in
   -- after the engine's rows (their ranges are empty: no enclosing namespace, depth 0)
   check r "outline lists symbols indented" (match o2.overlay with
     | some (.quickPick q) => (q.items.map (·.label)) == #["Foo", "  bar", "a"] | _ => false)
@@ -1486,11 +1496,10 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "mouse rest asks for the hover" (g2.navReq?.isNone && match g3.navReq? with
     | some q => q.kind == .hover && q.auto && q.pos == ⟨1, 9⟩ | none => false)
 
--- F1b begin: fix round 3, UI side (docs/qa/BUGS.md QA4-01..03, QA5-03..16)
 def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "F1b ellipsize" (ellipsize "abcdef" 4 == "abc…" && ellipsize "abc" 3 == "abc" &&
     ellipsize "漢字漢字" 5 == "漢字…")
-  -- QA4-01: a binary gets no tab; the tree and the scan skip binaries and recovery copies
+  -- a binary gets no tab; the tree and the scan skip binaries and recovery copies
   let s0 := State.ofDoc { buf := Buffer.ofLines #["abc"] } 80 24
   let sb := s0.openDoc { doc := { path := "docs/pic.jpg", displayName := "docs/pic.jpg",
                                   loadError := some "not valid UTF-8 text" } }
@@ -1501,11 +1510,11 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
     FileTree.hiddenFile "IDEiL.ICNS" && FileTree.hiddenFile "x.ilean" && !FileTree.hiddenFile
       "A.lean" &&
     !FileTree.hiddenFile "README.md")
-  -- round 4 C3: images are shown (image tabs); the app icon stays hidden
+  -- images are shown (image tabs); the app icon stays hidden
   check r "QA4-01 sortEntries drops them"
     (FileTree.sortEntries #[("a.icns", false), ("b.lean", false),
     ("img.png", true)] == #[("img.png", true), ("b.lean", false)])
-  -- QA4-02: five tabs, one with a 40-character name, at 60 columns: the active (last) tab shows
+  -- five tabs, one with a 40-character name, at 60 columns: the active (last) tab shows
   let long := "a_rather_long_file_name_for_tab_overflow.lean"
   let mk (n : String) : EditorDoc := { doc := { path := n, displayName := n } }
   let st : State :=
@@ -1521,14 +1530,14 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
     (dx.any fun x => (st.tabAt 0 (x + 1)).map (·.1) == some 4)
   let st0 := { st with active := 0 }
   check r "QA4-02 right marker" (((render st0 60 24).rowText 0).trimAsciiEnd.toString.endsWith "›")
-  -- QA4-03: clip markers
+  -- clip markers
   let sl := State.ofDoc { buf := Buffer.ofLines #[String.ofList (List.replicate 100 'a'), "short"] }
     80 24
   let rl := render sl 80 24
   check r "QA4-03 » on a clipped line" ((rl.get 0 79).ch == '»' && (rl.get 1 79).ch == ' ')
   let rl2 := render (sl.setScroll 0 10) 80 24
   check r "QA4-03 « when scrolled" ((rl2.get 0 State.textLeft).ch == '«')
-  -- QA5-03: relative names; a long row ends in …
+  -- relative names; a long row ends in …
   let sp : State :=
     { State.ofDoc { doc := { path := "/w/src/A.lean", displayName := "/w/src/A.lean" } } 80 24 with
                       tree := FileTree.ofRoot "/w" "/w" }
@@ -1544,7 +1553,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   let prow := rpp.rowText 15
   check r "QA5-03 problems row" (prow.startsWith " src/A.lean:1:5 error: type mismatch" &&
     prow.trimAsciiEnd.toString.endsWith "…" && !((prow.splitOn "second").length > 1))
-  -- QA5-05: the tab counter goes before the check label
+  -- the tab counter goes before the check label
   let s5 : State := { docs := #[mk "/private/tmp/claude-501/q/ok.lean", mk "b.lean", mk "c.lean"],
                       cols := 80,
                       engineLabel := "embedded ✓", kernelLabel := "kernel: cpp",
@@ -1554,20 +1563,20 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
     (t5.length ≤ 80 && (t5.splitOn "check: con-leche ✓").length == 2)
   check r "QA5-05 counter kept when it fits"
     (((statusText { s5 with cols := 120 }).splitOn "[1/3]").length == 2)
-  -- QA5-06: a pre-filled input is selected; typing replaces it, Left keeps it
+  -- a pre-filled input is selected; typing replaces it, Left keeps it
   let sr := s0.openQuickPick (.input "Rename to" fun _ => none) (query := "double")
   let qOf (s : State) : String := match s.overlay with | some (.quickPick q) => q.query | _ => "?"
   check r "QA5-06 typing replaces" (qOf (feed sr [.char 't', .char 'w']).1 == "tw")
   check r "QA5-06 Left keeps" (qOf (feed sr [.left, .char 'x']).1 == "doublex")
   check r "QA5-06 Backspace clears" (qOf (feed sr [.backspace]).1 == "")
-  -- QA5-07: back to the saved text is clean
+  -- back to the saved text is clean
   let (d1, _) := feed s0 [.char 'x']
   let (d2, _) := feed d1 [.backspace]
   let (d3, _) := feed d1 [.ctrl 'z']
   let (d4, _) := feed d3 [.ctrl 'y']
   check r "QA5-07 edit back to saved is clean" (d1.dirty && !d2.dirty && !d2.anyDirty)
   check r "QA5-07 undo to saved is clean, redo dirty" (!d3.dirty && d4.dirty)
-  -- QA5-08: jumps centre, movement does not
+  -- jumps centre, movement does not
   let big := State.ofDoc { buf := Buffer.ofLines ((Array.range 200).map toString) } 80 24
   let (j1, _) := feed big [.ctrl 'g', .char '1', .char '5', .char '0', .enter]
   check r "QA5-08 Ctrl-G centres" (j1.buf.cur.line == 149 && j1.scrollLine ==
@@ -1576,10 +1585,9 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "QA5-08 Down scrolls one line" (j2.scrollLine == 1)
   let (j3, _) := feed big [.ctrl 'g', .char '2', .char '0', .char '0', .enter]
   check r "QA5-08 centring clamps at the end" (j3.scrollLine == 200 - j3.editorRows)
-  -- QA5-09
   check r "QA5-09 auto infoview needs 60 editor columns" (!Layout.infoAutoFits {} 80 &&
     Layout.infoAutoFits {} 100 && Layout.infoFits {} 80)
-  -- QA5-10: palette per shell
+  -- palette per shell
   let titles (gui : Bool) := (QuickPick.commandItems gui).map (·.label)
   check r "QA5-10 TUI palette hides zoom" (!(titles false).contains "View: Zoom In" &&
     (titles true).contains "View: Zoom In")
@@ -1592,19 +1600,18 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   let (o1, _) := feed s0 [.ctrl 't']
   check r "QA5-10 outline says Loading until the answer" (match o1.overlay with
     | some (.quickPick q) => q.emptyText == "Loading symbols…" | _ => false)
-  -- QA5-11
   check r "QA5-11 references 1-based"
     (({ path := "a/nav.lean", pos := ⟨1, 4⟩, text := "x" } : RefEntry).row == "nav.lean:2:5 x")
-  -- QA5-12: long tree names end in …
+  -- long tree names end in …
   let (tr, _) := (FileTree.ofRoot "/r" "/r").setChildren "/r"
     #[("a_rather_long_file_name_for_tab_overflow.lean", false)]
   let scrT := FileTree.draw (Screen.blank 20 5) tr Theme.dark ⟨0, 0, 20, 5⟩ #[] none false
   check r "QA5-12 tree name ellipsis" (scrT.rowText 1 == "     a_rather_long…│")
-  -- QA5-13: one count; the replace key is a parameter
+  -- one count; the replace key is a parameter
   let ff : FindState := { query := "ab" }
   let (scrF, _) := ff.draw (Screen.blank 80 1) ⟨0, 0, 80, 1⟩ Theme.dark "Cmd-H"
   check r "QA5-13 GUI replace key" (((scrF.rowText 0).splitOn "Cmd-H replace").length == 2)
-  -- QA5-14: gutter width by line count, 6 columns under 1000 lines
+  -- gutter width by line count, 6 columns under 1000 lines
   check r "QA5-14 gutter widths" (Layout.gutterColsFor 999 == 6 && Layout.gutterColsFor 1000 == 7 &&
     Layout.gutterColsFor 0 == 6 && (layout big).text.x == State.textLeft)
   let g4 := (State.ofDoc { buf := Buffer.ofLines ((Array.range 1500).map toString) } 80
@@ -1622,7 +1629,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
     (((Command.restoreRecovery.run s0).2).contains (.io (.readRecovery "untitled.lean")))
 -- F1b end
 
-/-! WP3-E1b: kernel merge, `UIDeclStatuses.atLine`, decl status / progress line / audit updates. -/
+/-! ### Kernel merge, `UIDeclStatuses.atLine`, decl status / progress line / audit updates. -/
 def e1bDecl (name : String) (startLine stopLine : Nat) (constants : Array String := #[name])
     (status : UIDeclState := .ok) : UIDeclStatus :=
   { name, kind := "theorem", constants, start := ⟨startLine, 0⟩, stop := ⟨stopLine, 5⟩,
@@ -1686,7 +1693,7 @@ def e1bTests (r : IO.Ref Result) : IO Unit := do
     ((s4.applyEngineUpdate { path := some "a.lean", progressLine := some (some 1) }).cur.audit ==
     some (7, #[au]))
 
-/-! WP3-U4: the elaboration progress bar in the gutter and the error lens. -/
+/-! ### The elaboration progress bar in the gutter and the error lens. -/
 
 def u4Tests (r : IO.Ref Result) : IO Unit := do
   let lines := #["theorem foo : 1 = 1 := by", "  skip", "def x := 1", "def y := 2", "def z := 3"]
@@ -1769,7 +1776,7 @@ def u4Tests (r : IO.Ref Result) : IO Unit := do
     (((statusText { s0 with engineLabel := "supervised ⟳ L42" }).splitOn
     "supervised ⟳ L42").length == 2)
 
-/-! WP3-T2: the VT emulator (`Ideil.Term.Vt`): fixtures in every chunking, semantics, throughput. -/
+/-! ### The VT emulator (`Ideil.Term.Vt`): fixtures in every chunking, semantics, throughput. -/
 
 namespace VtT
 open Ideil.Term.Vt
@@ -1938,13 +1945,13 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   check r "vt takeReplies" (rep == "\x1b[0n".toUTF8 && dsr.pendingReplies.size == 0)
   -- resize
   let rs := (vfeed (VtScreen.new 10 5) "abcdefgh\x1b[2;4r\x1b[5;5H").resize 5 3
-  -- F-1 (QA6-104): the cursor was on row 4 of 5, so the 2 top rows went to scrollback
+  -- the cursor was on row 4 of 5, so the 2 top rows went to scrollback
   check r "vt resize keeps the cursor row (top rows to scrollback)"
     (rs.rowText 0 == "" && rs.rows == 3 &&
     rs.cols == 5 && rs.scrollback.size == 2 && ((rs.render 2).getD 0 #[]).size == 5 &&
     rs.cur.row == 2 && rs.cur.col == 4 && rs.scrollTop == 0 && rs.scrollBottom == 2 &&
     rs.tabStops.size == 5 && rs.grid.all (·.size == 5))
-  -- QA6-104 repro: 8 lines and a prompt in 10 rows, shrink to 4: the last lines stay, the rest is
+  -- regression: 8 lines and a prompt in 10 rows, shrink to 4: the last lines stay, the rest is
   -- scrollback; grow back to 10: they return from scrollback in order
   let eight := vfeed (VtScreen.new 20 10)
     "line1\r\nline2\r\nline3\r\nline4\r\nline5\r\nline6\r\nline7\r\nline8\r\n$ "
@@ -1956,7 +1963,7 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   check r "vt grow pulls rows back from scrollback (QA6-104)"
     (gr.rowText 0 == "line1" && gr.rowText 7 == "line8" && gr.rowText 8 == "$" && gr.cur.row == 8 &&
      gr.scrollback.size == 0)
-  -- F-1 (QA6-108): emulator throughput: `seq 1 300000` (about 2 MB) in 64 KB chunks under 1 s
+  -- emulator throughput: `seq 1 300000` (about 2 MB) in 64 KB chunks under 1 s
   let seqOut := Id.run do
     let mut b := ByteArray.empty
     for i in [1:300001] do b := b ++ (toString i ++ "\r\n").toUTF8
@@ -2005,7 +2012,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   throughput r
 
 end VtT
-/-! WP3-U2: context menus (`Ideil/UI/ContextMenu.lean`, `Ideil/UI/RunMenu.lean`). -/
+/-! ### Context menus (`Ideil/UI/ContextMenu.lean`, `Ideil/UI/RunMenu.lean`). -/
 namespace ContextMenuTests
 
 def titles (items : Array MenuItem) : List String := items.toList.map (·.title)
@@ -2022,13 +2029,12 @@ def run (r : IO.Ref Result) : IO Unit := do
     (titles (ContextMenu.forText true true false true) ==
     ["Cut", "Copy", "Paste", "Go to Definition", "Show Hover", "Find All References",
       "Rename Symbol",
-     "Open Documentation", "Toggle Line Comment", "Select All"])  -- round 4 B4: Open Documentation
+     "Open Documentation", "Toggle Line Comment", "Select All"])  -- Open Documentation
   check r "U2 text items: no selection, no identifier, writable"
     (titles (ContextMenu.forText false false false true) ==
     ["Paste", "Toggle Line Comment", "Select All"])
   check r "U2 text items: read-only with a selection and an identifier"
     (titles (ContextMenu.forText true true false false) ==
-      -- round 4 B4
       ["Copy", "Go to Definition", "Show Hover", "Find All References", "Open Documentation",
         "Select All"])
   check r "U2 text items: keys from the key map (TUI)"
@@ -2037,14 +2043,12 @@ def run (r : IO.Ref Result) : IO Unit := do
      ((ContextMenu.forText true true false true).find? (·.title == "Go to Definition")).map
        (·.keys) == some "F12")
   check r "U2 tree items" (titles (ContextMenu.forTree "/w/a.lean" false) ==
-    -- round 4 M2
     ["Open", "New File…", "New Folder…", "Rename…", "Delete…", "Reveal in Sidebar", "Copy Path",
       "Refresh"] &&
     (ContextMenu.forTree "/w/a.lean" false)[6]!.action == .copyPath "/w/a.lean" &&
     (ContextMenu.forTree "/w/a.lean" false)[1]!.action == .treeNew "/w" false)
   check r "U2 tab items" (titles (ContextMenu.forTab 2 false) ==
     ["Close", "Close Others", "Save", "Open to the Side", "Move to Other Group",
-      -- round 4 C4, M2; F-3
       "Revert", "Diff with HEAD", "Compare With…", "Close to the Right", "Close Saved", "Close All"]
         &&
     (ContextMenu.forTab 2 false)[1]!.action == .closeOthers 2 &&
@@ -2066,7 +2070,6 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U2 identifier menu" ((m1.map (titles ·.items)) == some
     ["Paste", "Go to Definition", "Show Hover", "Find All References", "Rename Symbol",
       "Open Documentation",
-     -- round 4 B4
      "Toggle Line Comment", "Select All"] && (m1.map (·.«from»)) == some .text &&
        (m1.map (·.rect.y)) == some 3)
   -- in a comment: no identifier commands
@@ -2099,7 +2102,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     (i4.anchor.isNone && i4.buf.cur == ⟨2, 1⟩)
   -- a left press on a row runs it; a press outside closes the menu and acts as usual
   let some m1' := m1 | check r "U2 menu opened" false; return
-  let selAllRow := m1'.rect.y + 7  -- round 4 B4: one more row
+  let selAllRow := m1'.rect.y + 7  -- one more row
   let (l1, _) := update o1
     (.mouse { kind := .press, button := .left, col := m1'.rect.x + 1, row := selAllRow })
   check r "U2 left press on a row runs it (Select All)"
@@ -2116,12 +2119,12 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (f1, _) := update (s0.setBuf (s0.buf.setCursor ⟨2, 1⟩)) (.key (.fn 10) { shift := true })
   check r "U2 Shift-F10 opens at the cursor" ((menu? f1).map (·.rect.y) == some 3 &&
     (menu? f1).map (·.rect.x) == some (x0 + 1))
-  -- read-only: no Cut / Paste / Rename / comment; F-1 (QA6-113): no engine, so no identifier items
+  -- read-only: no Cut / Paste / Rename / comment; no engine, so no identifier items
   let sRo := State.ofDoc { buf := Buffer.ofLines #["foo"], readOnly := true } 100 30
   let (ro, _) := rpress sRo (x0 + 1) 0
   check r "U2 read-only text menu (QA6-113)"
     ((menu? ro).map (titles ·.items) == some ["Select All"])
-  -- F-1 (QA6-115): keywords and (semantic) tactics are not symbols
+  -- keywords and (semantic) tactics are not symbols
   let sKw := State.ofDoc { buf := Buffer.ofLines #["def foo := by", "  constructor"] } 100 30
   let (kw, _) := rpress sKw (x0 + 1) 0
   check r "context menu: no symbol items on a keyword (QA6-115)"
@@ -2135,9 +2138,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (tac, _) := rpress sTac (x0 + 4) 1
   check r "context menu: no symbol items on a semantic tactic keyword (QA6-115)"
     ((menu? tac).map (fun m => (titles m.items).contains "Go to Definition") == some false)
-  -- F-1 (QA6-113): no Save on a read-only tab
+  -- no Save on a read-only tab
   check r "tab menu: no Save on a read-only tab (QA6-113)"
-    -- round 4 C4, M2; F-3
     ((ContextMenu.forTab 0 true false false).map (·.title) ==
       #["Close", "Close Others", "Open to the Side", "Move to Other Group", "Diff with HEAD",
       "Compare With…", "Close to the Right", "Close Saved", "Close All"] &&
@@ -2151,7 +2153,6 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U2 right press on a tab"
     ((menu? t1).map (titles ·.items) == some ["Close", "Close Others", "Save", "Open to the Side",
     "Move to Other Group",
-      -- round 4 C4, M2; F-3
       "Copy Path", "Reveal in Sidebar", "Revert", "Diff with HEAD", "Compare With…",
         "Close to the Right", "Close Saved", "Close All"] &&
     (menu? t1).map (·.«from») == some .tabBar)
@@ -2179,7 +2180,7 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end ContextMenuTests
 
-/-! WP3-T1: the terminal key encoder (`Ideil.Term.Encode`), checked by round trips through the
+/-! ### The terminal key encoder (`Ideil.Term.Encode`), checked by round trips through the
 decoder. -/
 namespace EncodeT
 open Ideil.Term
@@ -2249,7 +2250,7 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end EncodeT
 
-/-! WP3-T1: `Ideil.Rt.Pty` against real programs. Every spawned child is closed (and reaped). -/
+/-! ### `Ideil.Rt.Pty` against real programs. Every spawned child is closed (and reaped). -/
 namespace PtyT
 open Ideil.Rt Ideil.Rt.IO
 
@@ -2278,7 +2279,7 @@ partial def waitExit (p : Pty) (ms : Nat) : IO (Option UInt32) := do
 
 def withPty (prog : String) (args : Array String) (cols rows : Nat) (k : Pty → IO Unit) : IO
   Unit := do
-  -- R (QA6-517): HISTFILE empty, so the interactive `/bin/sh -i` below writes no ~/.bash_history
+  -- HISTFILE empty, so the interactive `/bin/sh -i` below writes no ~/.bash_history
   let p ← Pty.spawn prog args (((← environ).filter (·.1 != "HISTFILE")).push ("HISTFILE", "")) ""
     cols rows
   try k p finally discard <| p.close 100
@@ -2293,7 +2294,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     let st ← waitExit p 2000
     IO.println s!"pty echo: {repr out} eof={eof} exit={st}"
     check r "pty echo hi" (out == "hi\r\n" && eof && st == some 0)
-  -- F-1 (QA6-118): the child keeps only 0, 1, 2: three files the test opens (no close-on-exec)
+  -- the child keeps only 0, 1, 2: three files the test opens (no close-on-exec)
   -- must not be open in the shell
   let fs ← (List.range 3).mapM fun _ => Ideil.Rt.IO.Fd.openRead "/dev/null"
   let script :=
@@ -2321,7 +2322,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     let st ← p.tryWait
     IO.println s!"pty close: {code}"
     check r "pty close reaps" (st == some code)
-  -- F-1 (QA6-121): `busy` while an interactive shell runs a command, not while it waits
+  -- `busy` while an interactive shell runs a command, not while it waits
   withPty "/bin/sh" #["-i"] 80 24 fun p => do
     discard <| collect p 1500 (·.contains '$')
     let idle ← p.busy
@@ -2368,7 +2369,7 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end PtyT
 
-/-! WP3-U10a: theme slots, specs, presets, the text format, the theme file, live apply.
+/-! ### Theme slots, specs, presets, the text format, the theme file, live apply.
 `ThemeTests.run` returns (passed, failed). -/
 
 namespace ThemeTests
@@ -2393,9 +2394,9 @@ def themeDiff (a b : Theme) : List String :=
     ("panelError", a.panelError, b.panelError), ("helpBorder", a.helpBorder, b.helpBorder)] ++
     kinds.map (fun k => (s!"token {repr k}", a.token k, b.token k)) ++
     sevs.map (fun v => (s!"diag {repr v}", a.diag v, b.diag v)) ++
-    [("progress", a.progress, b.progress)] ++  -- WP3-U4
-    [("success", a.success, b.success), ("infoStale", a.infoStale, b.infoStale)] ++  -- WP3-E2b
-    [("gitAdded", a.gitAdded, b.gitAdded), ("gitModified", a.gitModified, b.gitModified),  -- WP3-U6
+    [("progress", a.progress, b.progress)] ++
+    [("success", a.success, b.success), ("infoStale", a.infoStale, b.infoStale)] ++
+    [("gitAdded", a.gitAdded, b.gitAdded), ("gitModified", a.gitModified, b.gitModified),
      ("gitDeleted", a.gitDeleted, b.gitDeleted)] ++
     sevs.map (fun v => (s!"lens {repr v}", a.lens v, b.lens v))
   let co : List (String × Color × Color) := [
@@ -2505,9 +2506,9 @@ def run : IO (Nat × Nat) := do
   let sd := (stOf sample).initTheme {}
   let scrD := frame sd
   check "dark leaves default cells" ((scrD.get 0 (State.textLeft + 8)).style == {} &&
-    (scrD.get 0 State.textLeft).style.fg == .rgb 0xFF 0x7B 0x72)  -- round 5 V2: Dark 2026's keyword
+    (scrD.get 0 State.textLeft).style.fg == .rgb 0xFF 0x7B 0x72)  -- Dark 2026's keyword
   check "16-colour start is dark16" (((stOf sample).initTheme Ansi.Caps.c16).themeSpec == .dark16 &&
-    ({ stOf sample with isGui := true }.initTheme {}).themeSpec == .dark2026 &&  -- round 5 V2
+    ({ stOf sample with isGui := true }.initTheme {}).themeSpec == .dark2026 &&
     ((stOf sample).initTheme {}).themeSpec == .dark2026Term &&
     ((stOf sample).initTheme Ansi.Caps.c256).themeSpec == .darkPlus)
   -- the theme file: write, read back
@@ -2524,7 +2525,7 @@ def run : IO (Nat × Nat) := do
   check "themeLight applies + full repaint" (s1.themeSpec == .light && c1 == #[.redraw] &&
     (s1.theme.token .keyword).fg == .rgb 0 0 255)
   let (s2, c2) := Command.run .resetThemeDark s1
-  check "resetThemeDark" (s2.themeSpec == .dark2026Term && c2 == #[.redraw] &&  -- round 5 V2
+  check "resetThemeDark" (s2.themeSpec == .dark2026Term && c2 == #[.redraw] &&
     (themeDiff s2.theme (Theme.ofSpec .dark2026Term {})).isEmpty)
   let (s2p, _) := Command.run .themeDarkPlus s1
   check "themeDarkPlus" (s2p.themeSpec == .darkPlus && (themeDiff s2p.theme Theme.dark).isEmpty)
@@ -2532,21 +2533,21 @@ def run : IO (Nat × Nat) := do
   check "color theme pick" (match s3.overlay with
     | some (.quickPick q) => q.items.size == 7 && q.title.startsWith "Color Theme" &&
         q.items[0]!.label == "Dark 2026" && q.items[2]!.label == "Dark+" &&
-        q.items[2]!.detail == "current"  -- round 5 V2: `stOf` keeps State's darkPlus
+        q.items[2]!.detail == "current"  -- `stOf` keeps State's darkPlus
     | _ => false)
   let (s4, _) := Command.run .colorTheme { s0 with themeCustom? := some .light }
   check "color theme pick custom" (match s4.overlay with
     | some (.quickPick q) => q.items.size == 8 && q.items[6]!.label == "Custom (theme.conf)" &&
         q.items[7]!.label == "Edit theme…" | _ => false)
   -- Enter on "Light+" in the pick
-  -- round 5 V2: from Dark+ (current, 3rd) to Light+ (5th)
+  -- from Dark+ (current, 3rd) to Light+ (5th)
   let (s5, c5) := feedKeys s3 [.down, .down, .enter]
   check "pick Light+ applies" (s5.themeSpec == .light && c5.contains .redraw && s5.overlay.isNone)
   let (s6, c6) := Command.run .saveTheme s1
   check "saveTheme job" (c6 == #[.io (.saveTheme .light)])
   let (s7, _) := update s6 (.app (.themeSaved true))
   check "themeSaved" (s7.themeCustom? == some .light && s7.message.startsWith "Theme saved")
-  -- F-12 (QA8-110): the command reads the file again; its answer without a file says so
+  -- the command reads the file again; its answer without a file says so
   check "themeCustom without file" ((Command.run .themeCustom s0).2 == #[.io .readThemeFile] &&
     (update s0 (.app (.themeRead none "/x/theme.conf"))).1.message.startsWith "No theme.conf")
   check "theme commands in palette"
@@ -2558,7 +2559,7 @@ where
     ks.foldl (fun (s, cs) k => let (s', c) := updateKey s k; (s', cs ++ c)) (s, #[])
 
 end ThemeTests
-/-! WP3-U10b: the theme editor tab and the colour picker. -/
+/-! ### The theme editor tab and the colour picker. -/
 namespace ThemeEdT
 
 def ev (s : State) (e : Event) : State × Array Cmd := update s e
@@ -2596,7 +2597,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (s2, _) := Command.run .openThemeEditor { s with active := 0 }
   check r "U10b: open again switches" (s2.docs.size == 2 && s2.active == 1)
   -- Down to token.keyword, Enter, ff0000, Enter
-  let (s, _) := keys s (List.replicate ThemeSlot.tokKeyword.index .down)  -- round 5 V2: 24
+  let (s, _) := keys s (List.replicate ThemeSlot.tokKeyword.index .down)  -- 24
   check r "U10b: cursor on token.keyword" (s.selectedSlot == .tokKeyword)
   let (s, _) := keys s [.enter]
   check r "U10b: Enter opens the fg picker" (s.cur.themeEd.picker.any fun p => p.slot == .tokKeyword
@@ -2692,8 +2693,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     ([Command.openThemeEditor, .resetTheme].all Command.all.contains)
 
 end ThemeEdT
-/-! WP3-T3: the terminal panel (reducer and drawing; the shell side runs in the pty scenarios
-61-63). -/
+/-! ### The terminal panel (reducer and drawing; the shell side runs in the pty scenarios). -/
 namespace TermT
 
 private def rtrim (t : String) : String := String.ofList
@@ -2832,7 +2832,8 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end TermT
 
--- E2b begin: coloured goal spans, span cursor, goal hover (docs/decisions/WP3-E2b-goal-hover.md)
+/-! ### Coloured goal spans, span cursor, goal hover -/
+
 namespace GoalHoverTests
 open Infoview InfoviewTests
 
@@ -2917,7 +2918,6 @@ def run (r : IO.Ref Result) : IO Unit := do
   let rR := sR.render th 40
   let c := (colOf rR 3 "Nat").getD 0
   let hlOk := (rowCells rR 3)[c]!.style.underline && !(rowCells rR 3)[c]!.style.reverse &&
-    -- F-2 (QA6-220)
     ((rowCells rR 3)[1]!.style.reverse || (rowCells rR 3)[1]!.style.bg == th.selection.bg)
   chk r "E2b the selected span is highlighted (underlined, not reversed)" (c > 0 && hlOk)
   chk r "E2b Right again stays on the last span" ((sR.update .right 40 20).spanSel == some 0)
@@ -2989,9 +2989,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     !RunInfoview.clickable sA (rc.x + 2) (rc.y + 3))
 
 end GoalHoverTests
--- E2b end
 
-/-! WP3-U5: find / replace in files. -/
+/-! ### Find / replace in files. -/
 namespace SearchT
 
 private def evs (s : State) (es : List Event) : State × Array Cmd :=
@@ -3082,9 +3081,9 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r s!"U5: Enter on c.lean opens it {repr cO}"
     (cO.contains (.openFile "/r/c.lean" false (some ⟨0, 0⟩)))
   -- replace: prompt, confirm text, then edits (open docs) + a job (c.lean)
-  -- F-3: the query step first (pre-filled)
+  -- the query step first (pre-filled)
   let (s, _) := evs s [.key (.ctrl 'h') { ctrl := true, shift := true }, enter, k 'y', enter]
-  check r s!"U5: confirm prompt {s.message}" (match s.overlay with  -- round 4 M1: a dialog
+  check r s!"U5: confirm prompt {s.message}" (match s.overlay with  -- a dialog
     | some (.prompt d) =>
       d.body == #["Replace \"x\" → \"y\": 5 matches in 3 files?"] &&
         d.buttons.map (·.1) == #["Replace 5", "Cancel"]
@@ -3146,7 +3145,7 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end SearchT
 
-/-! WP3-U6: git marks (parsers, gutter, tree suffix, status bar, the reducer's jobs). -/
+/-! ### Git marks (parsers, gutter, tree suffix, status bar, the reducer's jobs). -/
 namespace GitT
 
 private def statusJobs (cs : Array Cmd) : Array Cmd := cs.filter
@@ -3282,12 +3281,12 @@ def run (r : IO.Ref Result) : IO Unit := do
     ((update s5 (.app (.gitDone "commit" 0 "[main 1234567] second\n"))).1.message ==
     "Committed: 1234567 second")
   -- commit prompt then the job
-  -- F (QA6-508): only the active file is committed (`add -- f`, then `commit -m msg -- f`)
+  -- only the active file is committed (`add -- f`, then `commit -m msg -- f`)
   let s5 := s5.modifyDoc fun d => { d with doc := { d.doc with existed := true } }
   let (sp, _) := Command.run .gitCommit s5
   check r "U6: commit asks for the message" (match sp.overlay with
     | some (.quickPick q) => q.title == State.gitCommitPrompt s5.cur.tabName | _ => false)
-  -- F-3 (QA8-316): a tracked file is committed with `--only` (no add: the index stays as it was)
+  -- a tracked file is committed with `--only` (no add: the index stays as it was)
   let (_, ct) := Command.run .gitCommit { s5 with pickAccepted? := some "msg" }
   check r s!"U6: a tracked file: commit --only, no add (QA8-316) {repr ct}"
     (ct == #[.io (.gitRun "/r" #["commit", "--only", "-m", "msg", "--", "/r/a.lean"] "commit")])
@@ -3344,7 +3343,7 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end GitT
 
-/-! WP3-U7: the line diff, diff tabs, Compare…, Git: Diff with HEAD, the Comparator audit. -/
+/-! ### The line diff, diff tabs, Compare…, Git: Diff with HEAD, the Comparator audit. -/
 namespace DiffT
 
 open Ideil.Edit in
@@ -3424,7 +3423,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- Git: Diff with HEAD: the HEAD text arrives as `gitShown`
   let sg := { s0 with git := { enabled := true, root? := some "/r" } }
   let (sg1, cg1) := Command.gitDiffHead.run sg
-  -- F: re-read first (QA6-502)
+  -- the file is re-read first
   check r "U7: gitDiffHead asks for HEAD"
     (cg1 == #[.checkDisk true, .io (.gitShow "/r" "/r/a.lean")])
   let (sg2, _) := sg1.update
@@ -3494,7 +3493,7 @@ def run (r : IO.Ref Result) : IO Unit := do
     { (State.ofDoc ch 100 30) with docs := #[ch, sl], active := 1, engineLabel := "embedded ✓" }
   let (sa1, _) := Command.comparatorAudit.run sa
   let (sa2, ca2) := sa1.update (.tick 1)
-  -- F-3 (audit speed): the active Solution is asked first, without a tab switch
+  -- the active Solution is asked first, without a tab switch
   check r "U7: audit asks the active Solution first"
     (sa2.active == 1 && !ca2.contains .docSwitched &&
     (sa2.navReq?.map (·.kind)) == some .audit)
@@ -3543,7 +3542,8 @@ def run (r : IO.Ref Result) : IO Unit := do
       (Theme.ofSpec .darkPlus {}).diffAddedBg == Theme.dark.diffAddedBg)
 
 end DiffT
--- E3 begin (code actions)
+/-! ### Code actions -/
+
 namespace CodeActionsT
 
 def ca (t : String) (pref : Bool := false) (why? : Option String := none)
@@ -3680,8 +3680,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     (.key .enter { alt := true })
   check r "E3: Alt-Enter with the replace row open is Replace All" (match fr2.overlay with
     | some (.quickPick _) => false | _ => true)
-  -- Alt-Enter before the answer: asks now, opens the pick when the answer comes (F-3, QA7-309:
-  -- with an engine; the default label `engine: off` answers at once)
+  -- Alt-Enter before the answer: asks now, opens the pick when the answer comes (with an
+  -- engine; the default label `engine: off` answers at once)
   let w :=
     { (st0 #[]).modifyDoc (fun d => { d with codeActions := none }) with
       engineLabel := "embedded ✓" }
@@ -3705,9 +3705,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     !(ContextMenu.forText false false false true).any (·.title == "Quick Fix…"))
 
 end CodeActionsT
--- E3 end
 
-/-! WP3-U8: VS Code chrome (breadcrumbs, tab ×, status items, outline, indent guides, infoview
+/-! ### VS Code chrome (breadcrumbs, tab ×, status items, outline, indent guides, infoview
 and panel buttons) and the declaration marks in the gutter. -/
 namespace ChromeT
 
@@ -3992,7 +3991,7 @@ def main : IO UInt32 := do
   check r "page down" (sb.buf.cur.line == 20 && sb.scrollLine == 11)
   let (sb, _) := feed sb [.ctrlEnd]
   check r "ctrl-end" (sb.buf.cur.line == 99 && sb.scrollLine == 90)
-  -- help / goals toggles (WP2-P1: the key reference is a palette entry; F9 = infoview)
+  -- help / goals toggles (the key reference is a palette entry; F9 = infoview)
   let (sh, _) := feed s0 [.fn 1]
   check r "F1 opens the palette" (match sh.overlay with
     | some (.quickPick q) => q.mode == .commands | _ => false)
@@ -4013,7 +4012,7 @@ def main : IO UInt32 := do
   let (d, k3) := ({} : Input.Decoder).feed "\x1b[200~x\ny".toUTF8
   let (_, k4) := d.feed "\x1b[201~z".toUTF8
   check r "paste across chunks" (k3.isEmpty && k4 == #[.paste "x\ny", .char 'z'])
-  -- F-A (QA6-A10): a 2 MB (40 000-line) bracketed paste in 4 KB chunks, decoded, applied and
+  -- a 2 MB (40 000-line) bracketed paste in 4 KB chunks, decoded, applied and
   -- rendered < 1 s
   let bigPaste := String.join
     ((List.range 40000).map fun i => s!"def p{i} := {i} -- padding padding padding\n")
@@ -4035,7 +4034,7 @@ def main : IO UInt32 := do
   check r
     s!"2 MB paste < 1 s (QA6-A10): decode {t1 - t0} ms, apply {t2 - t1} ms, render {t3 - t2} ms"
     (ok && t3 - t0 < 1000)
-  -- WP2-A: events with modifiers, SGR mouse, focus, Alt; the key view is unchanged
+  -- events with modifiers, SGR mouse, focus, Alt; the key view is unchanged
   let evs (t : String) : Array Event := (({} : Input.Decoder).feedEvents t.toUTF8).2
   check r "shift-up: key view" (Input.decodeString "\x1b[1;2A" == #[.up])
   check r "shift-up: event" (evs "\x1b[1;2A" == #[.key .up { shift := true }])
@@ -4064,7 +4063,7 @@ def main : IO UInt32 := do
     Base64.encode "fo".toUTF8 == "Zm8=" && Base64.encode "foo".toUTF8 == "Zm9v" &&
     Base64.encode "foobar".toUTF8 == "Zm9vYmFy" && Base64.encode "é".toUTF8 == "w6k=")
   check r "osc52" (Ansi.osc52 "hi" == "\x1b]52;c;aGk=\x07" && Ansi.osc2 "a\x07b" == "\x1b]2;ab\x07")
-  -- WP2-A: the event reducer
+  -- the event reducer
   let sd0 := typeStr s0 "x"
   let (sc1, cc1) := update sd0 .closeRequest
   check r "close on dirty asks" (sc1.mode == .confirmQuit && !cc1.contains .quit)
@@ -4100,7 +4099,7 @@ def main : IO UInt32 := do
     ((scr.rowText 23).startsWith "IDEiL  untitled.lean  Ln 1, Col 1  | engine: off")
   let su := sd.applyEngineUpdate { checkLabel := some "check: ok", goalsText := some #["⊢ True"] }
   check r "engine update" (su.checkLabel == "check: ok" && su.goalsText == #["⊢ True"])
-  -- WP-03: stale diagnostics follow line inserts/joins and in-line edits
+  -- stale diagnostics follow line inserts/joins and in-line edits
   let sh := (feed (sd.setBuf (sd.buf.setCursor ⟨0, 0⟩)) [.enter]).1
   check r "shift on newline"
     (sh.diagnostics[0]!.start == ⟨1, 9⟩ && sh.diagnostics[1]!.start == ⟨2, 0⟩)
@@ -4119,7 +4118,7 @@ def main : IO UInt32 := do
   check r "diff empty" (Screen.diff scr scr).isEmpty
   let scr2 := scr.set 5 10 { ch := 'Z' }
   check r "diff one" ((Screen.diff scr scr2).size == 1)
-  -- WP-05: build output parsing, setup-file JSON, build panel keys
+  -- build output parsing, setup-file JSON, build panel keys
   let pl := Ideil.Project.parseLocation 0
   check r "lake error line" ((pl "error: Lakeproj/Bad.lean:6:8: Unknown identifier `x`").map
     (fun e => (e.file, e.line, e.col, e.isError)) == some ("Lakeproj/Bad.lean", 6, 8, true))
@@ -4135,7 +4134,7 @@ def main : IO UInt32 := do
   check r "setup-file json" ((Ideil.Project.parseSetupFile sf).toOption.map (·.searchPath) ==
     some #[("/p/.lake/build/lib/lean" : System.FilePath)])
   check r "F7 builds" ((feed s0 [.fn 7]).2 == #[Cmd.build])
-  -- round 4 B1: the blueprint's `lake exe vbp build` output
+  -- the blueprint's `lake exe vbp build` output
   check r "B1 vbpArgs" (Ideil.Project.vbpArgs .blueprintServe ==
     #["exe", "vbp", "build", "--verbose", "--serve"] &&
     Ideil.Project.vbpArgs .blueprint == #["exe", "vbp", "build", "--verbose"])
@@ -4155,7 +4154,7 @@ def main : IO UInt32 := do
   check r "ctrl-e jumps" (sj.buf.cur == ⟨1, 1⟩ && sj.build.sel == some 0)
   let (sh, _) := feed sj [.esc]
   check r "esc hides panel" (!sh.build.visible && sh.editorRows == 22)
-  -- WP-08: CRLF, empty file, path shortening, redo cursor, narrow Ctrl-G
+  -- CRLF, empty file, path shortening, redo cursor, narrow Ctrl-G
   check r "crlf detect" (Document.detectCrlf "a\r\nb\r\n" && !Document.detectCrlf "a\nb\r\n" &&
     !Document.detectCrlf "one line")
   let crlfText := "def a := 1\r\ndef b := 2\r\n"
@@ -4167,7 +4166,7 @@ def main : IO UInt32 := do
   check r "shorten path" (shortenPath "MyProj/Analysis/Normed.lean" 22 ==
     "…/Analysis/Normed.lean" &&
     shortenPath "short.lean" 20 == "short.lean")
-  -- WP-13 (QA2-01): long check verdicts are cut to the verdict and shown in full once
+  -- long check verdicts are cut to the verdict and shown in full once
   check r "compact check label" (compactCheck "check: declined: use of sorryAx" ==
     "check: declined" &&
     compactCheck "check: con-leche ✓ 1279 (452 ms)" == "check: con-leche ✓" &&
@@ -4176,7 +4175,7 @@ def main : IO UInt32 := do
     { checkLabel := some "check: declined: use of sorryAx" }
   check r "declined verdict replaces Saved" (sv.message == "check: declined: use of sorryAx" &&
     (s0.applyEngineUpdate { checkLabel := some "check: declined: x" }).message == s0.message)
-  -- WP-13 (QA2-06): undo keeps snapshots within a line budget, the newest always
+  -- undo keeps snapshots within a line budget, the newest always
   let big : Buffer := { lines := Array.replicate 10 "x" }
   let ub := (List.range 50).foldl (fun (u : Undo) _ => u.record big) { lineBudget := 100 }
   let u1 := ({ lineBudget := 5 } : Undo).record big
@@ -4186,7 +4185,7 @@ def main : IO UInt32 := do
   check r "redo cursor after edit" (su.buf.lines == #["abc"] && su.buf.cur == ⟨0, 3⟩)
   let sg := (feed { s0 with cols := 50, rows := 20 } [.fn 9]).1
   check r "narrow goals message" ((sg.message.splitOn "57 columns").length == 2)
-  -- WP2-B: layout
+  -- layout
   let l80 := layout s0
   check r "layout 80x24" (l80.text == ⟨6, 0, 74, 22⟩ && l80.message.y == 22 && l80.status.y == 23 &&
     l80.tabBar.h == 0 && l80.gutter == ⟨0, 0, 6, 22⟩ && l80.infoview.w == 0 && l80.sidebar.w == 0 &&
@@ -4197,7 +4196,7 @@ def main : IO UInt32 := do
     l100.text == ⟨6, 0, 54, 28⟩ && sI.goalsVisible && sI.editorCols == 60)
   check r "layout 50x20 collapses infoview"
     ((layout { sI with cols := 50, rows := 20 }).infoview.w == 0 &&
-    -- F-2 (QA6-221): at 57 columns the infoview yields to keep the editor 30 columns
+    -- at 57 columns the infoview yields to keep the editor 30 columns
     (layout { sI with cols := 57 }).infoview.w == 27 &&
       (layout { sI with cols := 56 }).infoview.w == 0 &&
     (layout { sI with cols := 80 }).infoview.w == 40)
@@ -4229,7 +4228,7 @@ def main : IO UInt32 := do
     sS.message == "Sidebar needs at least 100 columns (now 80)" &&
     (State.toggleSidebar { s0 with cols := 120 }).1.message == "" &&
     (layout (State.toggleSidebar { s0 with cols := 120 }).1).sidebar.w == 28)
-  -- WP2-B: colour
+  -- colour
   check r "sgr rgb italic" (Ansi.sgr { fg := .rgb 1 2 3, italic := true } ==
     "\x1b[0;3;38;2;1;2;3m" &&
     Ansi.sgr { fg := .idx 236, bg := .rgb 9 8 7 } == "\x1b[0;38;5;236;48;2;9;8;7m" &&
@@ -4255,7 +4254,7 @@ def main : IO UInt32 := do
       "\x1b[0;91mx").length == 2)
   check r "theme dark" (Theme.dark.editor == {} && (Theme.dark.diag .error).fg == Color.red &&
     Theme.dark.messageFg .error == Color.bright 1 && (Theme.dark.token .comment).italic)
-  -- WP2-B: focus and panes
+  -- focus and panes
   let lines10 := (Array.range 10).map fun i => s!"{i}123456789abcdef"
   let sB : State := State.ofDoc { buf := Buffer.ofLines lines10 }
   check r "F6 alone stays in editor" ((feed sB [.fn 6]).1.focus == .editor)
@@ -4274,7 +4273,7 @@ def main : IO UInt32 := do
   let (sE, _) := feed sD [.esc, .down]
   check r "esc returns to editor" (sE.focus == .editor && sE.buf.cur == ⟨1, 0⟩)
   check r "hidden pane drops focus" ((feed sG1 [.fn 9]).1.focus == .editor)
-  -- P5: 60 plain goal lines (an external engine's pseudo-goal) under the title and the header
+  -- 60 plain goal lines (an external engine's pseudo-goal) under the title and the header
   let plain60 : UIGoal :=
     { type := "\n".intercalate ((List.range 60).map toString), goalPrefix := "" }
   let sW := sG.applyEngineUpdate { goals := some ({ goals := #[plain60] }, ⟨0, 0⟩) }
@@ -4308,8 +4307,8 @@ def main : IO UInt32 := do
   let (sPn3, _) := feed sPn1 [.pageUp]
   check r "panel scroll" (sPn.build.firstLine 7 == 23 && sPn3.build.scroll == some 17 &&
     (feed sPn3 [.endKey]).1.build.scroll == none)
-  -- WP2-B: overlays (round 4 M1: `Overlay.prompt` is the shared dialog; LeanTests/M1Dialogs.lean
-  -- has the full dialog checks)
+  -- overlays (`Overlay.prompt` is the shared dialog; LeanTests/M1Dialogs.lean has the full
+  -- dialog checks)
   let dg : Dialog :=
     { title := "Go", body := #["Body line"],
       buttons := #[("A", .cancel), ("B", .cancel), ("C", .cancel)] }
@@ -4336,7 +4335,7 @@ def main : IO UInt32 := do
   check r "popup above when no room" (sLow.popupRect ppLow == ⟨9, 7, 10, 2⟩ &&
     (update sLow
       (.mouse { kind := .press, button := .left, col := 30, row := 2 })).1.overlay.isNone)
-  -- WP2-D: wide characters (QA1-13)
+  -- wide characters
   check r "charWidth" (charWidth '漢' == 2 && charWidth 'α' == 1 && charWidth '∀' == 1 &&
     charWidth (Char.ofNat 0x301) == 0 && charWidth '⊢' == 1 && charWidth 'ℕ' == 1 &&
     charWidth '⟨' == 1 && charWidth 'a' == 1 && charWidth 'テ' == 2 && charWidth '🙂' == 2 &&
@@ -4399,32 +4398,32 @@ def main : IO UInt32 := do
   p2bTests r
   InfoviewTests.run r
   InfoviewMouseTests.run r
-  GoalHoverTests.run r  -- E2b
-  ContextMenuTests.run r  -- WP3-U2
+  GoalHoverTests.run r
+  ContextMenuTests.run r
   p6Tests r
   p7Tests r
   f1bTests r  -- F1b
-  e1bTests r  -- E1b
-  u4Tests r  -- WP3-U4
-  VtT.run r  -- WP3-T2
-  EncodeT.run r  -- WP3-T1
-  -- WP3-U10a: theme data
+  e1bTests r
+  u4Tests r
+  VtT.run r
+  EncodeT.run r
+  -- theme data
   let (tp, tf) ← ThemeTests.run
   r.modify fun x => { x with passed := x.passed + tp, failed := x.failed + tf }
-  TermT.run r  -- WP3-T3
-  SearchT.run r  -- WP3-U5
-  GitT.run r  -- WP3-U6
-  DiffT.run r  -- WP3-U7
-  ThemeEdT.run r  -- WP3-U10b
-  CodeActionsT.run r  -- E3
-  ChromeT.run r  -- WP3-U8
+  TermT.run r
+  SearchT.run r
+  GitT.run r
+  DiffT.run r
+  ThemeEdT.run r
+  CodeActionsT.run r
+  ChromeT.run r
 
-  -- P3: highlighting and decorations
+  -- highlighting and decorations
   let hr ← IO.mkRef ((0, 0) : Nat × Nat)
   HighlightTests.run hr
   let (hp, hf) ← hr.get
   r.modify fun x => { x with passed := x.passed + hp, failed := x.failed + hf }
-  -- WP3-T1, last: fork()ing children leaves the parent's pages copy-on-write for a while, which
+  -- last: fork()ing children leaves the parent's pages copy-on-write for a while, which
   -- slowed the 50k-line first-frame timing above by ~15 ms
   PtyT.run r
   let res ← r.get

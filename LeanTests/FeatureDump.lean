@@ -6,9 +6,12 @@ Authors: Eric Vergo
 import IdeilGui.Menu
 import Ideil.UI.Config
 
-/-! WP5-T1: the feature registry as data, for `scripts/feature-coverage.sh` (`lake exe
-ideil-features`). One tab-separated line per registered feature, read straight from the tables
-that dispatch them, so the coverage matrix (`docs/FEATURES.md`) cannot drift from the code:
+/-!
+# Feature registry dump
+
+The feature registry as data, for `scripts/feature-coverage.sh` (`lake exe ideil-features`). One
+tab-separated line per registered feature, read straight from the tables that dispatch them, so
+the coverage matrix (`docs/FEATURES.md`) cannot drift from the code:
 
 * `command <key> <title> <flags>`: every `Command.all` entry (`Command.key`, the palette title;
   flags `gui` = `Command.guiOnly`, `hidden` = `Command.hidden`, `-` otherwise);
@@ -20,7 +23,8 @@ that dispatch them, so the coverage matrix (`docs/FEATURES.md`) cannot drift fro
   (chord labels already carry the `Ctrl-K` prefix), deduplicated on label and command;
 * `config <key>`: every key `UIConfig.toLines` writes for a config with every optional field set.
 
-Not a default target (only the coverage script builds it). -/
+Not a default target (only the coverage script builds it).
+-/
 
 open Ideil.UI
 
@@ -58,9 +62,8 @@ def main : IO Unit := do
     { base with panelRows := some 1, sidebar := some true, infoview := some true }
   let full : UIConfig := { full with chrome := some true, splitWidth := 1 }
   let full : UIConfig := { full with webFrame := some (0, 0, 1, 1) }
-  let full : UIConfig := { full with blueprintAutoRebuild := some true }  -- round 5 B9
+  let full : UIConfig := { full with blueprintAutoRebuild := some true }
   let full : UIConfig := { full with mathPreview := some true }
-  -- round 5 V5
   let full : UIConfig :=
     { full with panePts := { sidebar := some 1, info := some 1, panel := some 1, split := some 1 } }
   for l in full.toLines do

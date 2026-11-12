@@ -10,8 +10,16 @@ import IdeilGui.Menu
 import IdeilGui.Render
 import LeanTests.Support
 
-/-! F-2 regression checks (QA-2 fix pass, docs/decisions/WP3-F2-fixes.md), run from
-`LeanTests/Gui.lean`'s `main` on pure state and the stub backend. -/
+/-!
+# QA fixes: second pass of the third round
+
+Regression checks for the fixes of the second QA pass of the third round, run from
+`LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
+
+## References
+
+* `docs/decisions/WP3-F2-fixes.md`
+-/
 
 namespace F2Fixes
 
@@ -19,7 +27,7 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs)
 
 def run (check : Check) : IO Unit := do
-  -- QA6-205: the GUI layout (sidebar on): a drag that starts in the blank strip left of the
+  -- the GUI layout (sidebar on): a drag that starts in the blank strip left of the
   -- terminal body (under the file tree) selects from the row's first column
   let g0 : State :=
     { State.ofDoc { buf := Buffer.ofString "def a := 1" } 140 40 with isGui := true }
@@ -42,7 +50,7 @@ def run (check : Check) : IO Unit := do
     s!"{repr (Terminal.selText si.term)}"
   let (_, cc) := update si (.key (.ctrl 'c') { ctrl := true, cmd := true })
   check "terminal Cmd-C copies the drag (QA6-205)" (cc == #[.setClipboard "py-me"]) s!"{repr cc}"
-  -- QA6-203: `⤢` with 1, 2 and 10 tabs at 140x40 (command bar, breadcrumbs): the panel fills all
+  -- `⤢` with 1, 2 and 10 tabs at 140x40 (command bar, breadcrumbs): the panel fills all
   -- but the tab bar and 3 editor rows, and `⤢` again restores it
   let tab (n : String) : EditorDoc :=
     { doc := { path := s!"/w/{n}.lean" }, buf := Buffer.ofString "theorem t : True := trivial" }
@@ -58,7 +66,7 @@ def run (check : Check) : IO Unit := do
     check s!"panel ⤢ with {n} tab(s) keeps the panel (QA6-203)"
       (h0 > 0 && lm.panel.h ≥ 30 && lm.text.h ≥ 3 && (layout sr).panel.h == h0)
       s!"before {h0}, max {lm.panel.h} (text {lm.text.h}), restored {(layout sr).panel.h}"
-  -- QA6-204: path queries in quick open
+  -- path queries in quick open
   let files := #["Check/Bad.lean", "Check/Basic.lean", "Check/Heavy.lean", "Other/Check.lean",
     "lakefile.lean"]
   let names (q : String) := (Fuzzy.rank q files (path := true)).toList.map fun (i, _) => files[i]!
@@ -85,7 +93,7 @@ def run (check : Check) : IO Unit := do
     | _ => []
   check "breadcrumb folder: quick open lists the folder (QA6-204)"
     (shown.length == 2 && shown.all (·.startsWith "Check/")) s!"{shown}"
-  -- QA6-209: `‖` pauses from any focus (the column found in the rendered title row)
+  -- `‖` pauses from any focus (the column found in the rendered title row)
   let iv0 : State :=
     { State.ofDoc { doc := { path := "/w/a.lean" },
                     buf := Buffer.ofString "theorem t : True := by\n  trivial\n" } 140 40
@@ -103,7 +111,7 @@ def run (check : Check) : IO Unit := do
       let (sp, _) :=
         update s (.mouse { kind := .press, button := .left, col := c, row := li.infoview.y })
       check s!"‖ click pauses with {fname} focus (QA6-209)" sp.cur.info.paused s!"col {c} row {row}"
-  -- QA6-210: `×` twice on a dirty tab closes it
+  -- `×` twice on a dirty tab closes it
   let dt : State :=
     { docs := #[{ (tab "a") with doc := { path := "/w/a.lean", dirty := true } }, tab "b"],
                       cols := 140, rows := 40, isGui := true }
@@ -120,12 +128,12 @@ def run (check : Check) : IO Unit := do
       ((d1.mode matches .confirmClose 0) && d2.docs.size == 1 &&
         (d1.message.splitOn "×").length == 2)
       s!"{d1.message} / {d2.docs.size}"
-  -- QA6-217 / QA6-216: GUI key names in the pin message
+  -- GUI key names in the pin message
   let (pn, _) := RunInfoview.pin { iv0 with focus := .editor }
   check "pin message uses the shell's key names (QA6-217)"
     ((pn.message.splitOn (if System.Platform.isOSX then "Cmd-K Cmd-P" else
       "Ctrl-K Ctrl-P")).length == 2) pn.message
-  -- QA6-211: the mark is on the keyword line (`sel`), not on the docstring the range starts with
+  -- the mark is on the keyword line (`sel`), not on the docstring the range starts with
   let lines := #["/-- The digits", "of something. -/", "theorem chi4 : True := trivial"]
   let dd : UIDeclStatus := { name := "chi4", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨2, 30⟩,
                              sel := ⟨2, 8⟩, status := .accomplished }
@@ -133,7 +141,7 @@ def run (check : Check) : IO Unit := do
     { decls := #[dd], text := lines, version := 1, coveredThroughLine := 3, complete := true }
   check "decl mark on the theorem line, not the docstring (QA6-211)"
     ((dst.atLine 3 2 lines[2]!).isSome && (dst.atLine 3 0 lines[0]!).isNone) ""
-  -- QA6-213: the status bar never cuts an item in the middle; the pid tail goes first
+  -- the status bar never cuts an item in the middle; the pid tail goes first
   for (cols, chrome) in [(80, true), (80, false), (100, true), (140, true)] do
     let st0 : State :=
       { docs := #[tab "Chi4", tab "Heavy"], cols := cols, rows := 40, isGui := true }
@@ -149,7 +157,7 @@ def run (check : Check) : IO Unit := do
     check s!"status at {cols} cols (chrome {chrome}) fits and ends on a whole item (QA6-213)"
       (t.length ≤ cols && items.any (tr.endsWith ·) &&
         ((t.splitOn "(pid").length == 1 || t.length < cols)) t
-  -- QA6-222: the breadcrumb symbol pick preselects the symbol at the cursor
+  -- the breadcrumb symbol pick preselects the symbol at the cursor
   let txt := String.intercalate "\n" ((List.range 14).map fun i => s!"-- line {i}")
   let sym (n : String) (a b : Nat) : UISymbol :=
     { name := n, kind := "declaration", selection := (⟨a, 8⟩, ⟨a, 9⟩), depth := 0,
@@ -174,7 +182,7 @@ def run (check : Check) : IO Unit := do
       | _ => "no pick"
     check "breadcrumb symbol pick selects the current symbol (QA6-222)" (selLabel == "slow_one")
       selLabel
-  -- QA6-218: OUTLINE and `[ Restart File ]` without an engine
+  -- OUTLINE and `[ Restart File ]` without an engine
   let roBase : State :=
     { iv0 with prefs := { iv0.prefs with sidebar := true, infoview := true },
                engineLabel := "supervised ✓" }
@@ -183,7 +191,7 @@ def run (check : Check) : IO Unit := do
   let scrText (s : State) : String := "\n".intercalate
     ((List.range 40).map (render s 140 40).rowText)
   let has (s : State) (t : String) : Bool := ((scrText s).splitOn t).length > 1
-  -- WP5-O1: the external engine answers symbols (`(no symbols yet)` until then); a read-only tab
+  -- the external engine answers symbols (`(no symbols yet)` until then); a read-only tab
   -- says "unavailable" only before its syntactic outline ran (`O1Outline` checks it after)
   check
     "OUTLINE: read-only tab before the scan unavailable, external tab waits for symbols (QA6-218, \
@@ -194,7 +202,7 @@ def run (check : Check) : IO Unit := do
         {has roBase "(no symbols yet)"} {has roBase "OUTLINE"}"
   check "no [ Restart File ] on a read-only tab (QA6-218)"
     (!has ro "[ Restart File ]" && has roBase "[ Restart File ]") ""
-  -- QA6-220: the selected infoview row has one background (spans keep their fg)
+  -- the selected infoview row has one background (spans keep their fg)
   let th := Theme.gui
   let sp : UISpan := { start := 0, stop := 12, kind := "const", name? := some "rokickiDigit" }
   let hy : UIHyp := { names := #["h"], type := "rokickiDigit k = 1", typeSpans := #[#[sp]] }
@@ -207,14 +215,14 @@ def run (check : Check) : IO Unit := do
   let bgs := ((rows.getD hrow #[]).toList.map (·.style.bg)).eraseDups
   check "selected infoview row: one background (QA6-220)"
     (hrow > 0 && bgs == [th.selection.bg]) s!"row {hrow}: {bgs.length} bgs"
-  -- QA6-221: a narrow window: the infoview yields width before the editor gets under 30 columns
+  -- a narrow window: the infoview yields width before the editor gets under 30 columns
   let nw : State :=
     { iv0 with cols := 50, rows := 15,
                prefs := { iv0.prefs with infoview := true, infoWidth := 32, sidebar := false } }
   let ln := layout nw
   check "narrow window: the editor keeps 30 columns next to the infoview (QA6-221)"
     (ln.infoview.w == 20 && ln.gutter.w + ln.text.w == 30) s!"info {ln.infoview.w} text {ln.text.w}"
-  -- QA6-219: an error whose start row is cut (`»`) shows its lens on its next row
+  -- an error whose start row is cut (`»`) shows its lens on its next row
   let longL := "theorem long_err : " ++ String.ofList (List.replicate 120 'x')
   let le0 : State :=
     { State.ofDoc { doc := { path := "/w/L.lean" },
@@ -228,7 +236,7 @@ def run (check : Check) : IO Unit := do
   let r1 := (render le 80 20).rowText (lyl.text.y + 1)
   check "error lens on the first uncut row of the error (QA6-219)"
     ((r0.splitOn "»").length == 2 && (r1.splitOn "unsolved goals").length == 2) s!"{r0} / {r1}"
-  -- QA6-206: the dead key Alt-` leaves pending is undone on the next character
+  -- the dead key Alt-` leaves pending is undone on the next character
   let ag : Event := .key (.char '`') { alt := true }
   let ch (c : Char) : Event := .key (.char c) {}
   let (p1, e1) := Keys.undoDeadGrave none 1000 #[ag]

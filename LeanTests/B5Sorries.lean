@@ -11,16 +11,23 @@ import Ideil.Project.Search
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 B5: the project-wide sorry tracker (`Ideil/UI/Sorries.lean`,
-`Ideil/UI/RunSorries.lean`, `Project.Search.sorryHits`), run from
-`LeanTests/Gui.lean`'s `main`: the scanner (comments, strings, block / nested / doc comments,
-`sorry_lemma`, `sorryAx`, `.sorry`, columns), `sorryHits` on a temp tree (`.lake` and non-Lean files
-skipped, declaration names), `declBefore`, `mergeSorries` (an open buffer wins over its stale disk
-hits, the engine's sorry declarations), the status item (text, hidden until a scan, both bars, the
-hit, the click), the reducer (list + scan job, the answer, Enter jumps, save / F5 / `[Refresh]`
-re-scan), the panel plumbing (labels, nextTab, session names, buttons, drawing under the button
-row), the commands and the Blueprint menu, and the cells `tests/gui/sorry_tracker_mouse.txt` clicks.
-docs/status/WP4-B5.md. -/
+/-!
+# Sorry tracker tests
+
+Checks for the project-wide sorry tracker (`Ideil/UI/Sorries.lean`, `Ideil/UI/RunSorries.lean`,
+`Project.Search.sorryHits`), run from `LeanTests/Gui.lean`'s `main`: the scanner (comments, strings,
+block / nested / doc comments, `sorry_lemma`, `sorryAx`, `.sorry`, columns), `sorryHits` on a temp
+tree (`.lake` and non-Lean files skipped, declaration names), `declBefore`, `mergeSorries` (an open
+buffer wins over its stale disk hits, the engine's sorry declarations), the status item (text,
+hidden until a scan, both bars, the hit, the click), the reducer (list + scan job, the answer,
+Enter jumps, save / F5 / `[Refresh]` re-scan), the panel plumbing (labels, nextTab, session names,
+buttons, drawing under the button row), the commands and the Blueprint menu, and the cells
+`tests/gui/sorry_tracker_mouse.txt` clicks.
+
+## References
+
+* `docs/status/WP4-B5.md`
+-/
 
 namespace B5Sorries
 
@@ -257,7 +264,8 @@ def run (check : Check) : IO Unit := do
   -- a save: the buffers are merged again at once, the disk is scanned again
   let fixed := { s2 with focus := .editor }.modifyDoc fun d =>
     { d with
-      buf := Buffer.ofString "theorem a1 : True := by\n  trivial\n-- sorry\ndef a2 : Nat := sorry\n",
+      buf := Buffer.ofString
+        "theorem a1 : True := by\n  trivial\n-- sorry\ndef a2 : Nat := sorry\n",
       doc := { d.doc with dirty := true } }
   let (s4, c4) := evs fixed [.key (.ctrl 's')]
   check "B5 Ctrl-S: rows recomputed (3) and a scan job"
@@ -321,7 +329,7 @@ def run (check : Check) : IO Unit := do
     fun (_, es) => es.map fun e => (e.title, e.cmd)
   let bpTail : Option (Array (String × Option Command)) := bp.map fun ts => ts.extract
     (ts.size - 3) ts.size
-  -- round 4 M3: Scratchpad in Lean
+  -- Scratchpad in Lean
   let want : Array (String × Option Command) :=
     #[("", none), ("Ready to Prove", some .blueprintWorkQueue),
     ("Sorry Tracker", some .sorryTracker)]

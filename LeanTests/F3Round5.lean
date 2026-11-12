@@ -13,16 +13,24 @@ import LeanTests.V3Chrome
 import Ideil.Project.Tree
 import LeanTests.Support
 
-/-! Round 5 F-3: the fixes of the QA-3 real-input pass (`docs/qa/round6/FINDINGS-3.md`, the
-`QA8-3xx` rows of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`.
-Status: `docs/status/WP5-F3.md`. -/
+/-!
+# QA fixes: third pass of the fifth round
+
+Regression checks for the fixes of the third real-input QA pass of the fifth round
+(`docs/qa/round6/FINDINGS-3.md` and the matching rows of `docs/qa/BUGS.md`), run from
+`LeanTests/Gui.lean`'s `main`.
+
+## References
+
+* `docs/status/WP5-F3.md`
+-/
 
 namespace F3Round5
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check withTempDir)
 
-/-- QA8-301: manifest names → Lake's package directories, on Rokicki's and Noperthedron's
+/-- manifest names → Lake's package directories, on Rokicki's and Noperthedron's
 manifests (`tests/fixtures/manifests`, copies of `/tmp/rok5` / `/tmp/noper5`). -/
 def packageDirs (check : Check) : IO Unit := do
   check "QA8-301 lakePackageDirName: guillemets dropped, plain names kept"
@@ -79,7 +87,7 @@ def packageDirs (check : Check) : IO Unit := do
     let m3 ← Ideil.Project.missingDeps ws
     check "QA8-301 missingDeps: an unreadable manifest never blocks the engine" m3.isEmpty s!"{m3}"
 
-/-- QA8-302: a press and its release in ONE frame (a trackpad tap) act, on every kind of target:
+/-- a press and its release in ONE frame (a trackpad tap) act, on every kind of target:
 tabs, a tab's ×, a tree row, a status item, a panel pill, the activity bar, a title button and the
 editor text (the stub shell's frame = one `pollInput` batch, as the raylib backend's edge queue). -/
 def tapTargets (check : Check) : IO Unit := do
@@ -121,7 +129,7 @@ def tapTargets (check : Check) : IO Unit := do
   check "QA8-302 tap on the editor text: the caret on that line" (s8.buf.cursor.line == 1)
     s!"{s8.buf.cursor.line}"
 
-/-- QA8-311: the side bar keeps its rows beside a tall (maximised) panel: the panel spans under the
+/-- the side bar keeps its rows beside a tall (maximised) panel: the panel spans under the
 editor area only (VS Code's `workbench.panel.alignment` = center), the Explorer's tree and the
 Outline section keep the side bar's full height. -/
 def sidebarBesidePanel (check : Check) : IO Unit := do
@@ -146,7 +154,7 @@ def sidebarBesidePanel (check : Check) : IO Unit := do
       ((PxSide.rows s l).any (·.label == "Outline") && p.panel.x ≥ p.sidebar.x + p.sidebar.w &&
         p.sidebar.y + p.sidebar.h ≥ p.panel.y + p.panel.h) ""
 
-/-- QA8-305: a press on the right half of a glyph puts the caret after it (nearest boundary), for
+/-- a press on the right half of a glyph puts the caret after it (nearest boundary), for
 wide glyphs and combining marks too. -/
 def caretRounding (check : Check) : IO Unit := do
   let n := Ideil.Term.listColNearest
@@ -178,7 +186,7 @@ def caretRounding (check : Check) : IO Unit := do
     (s75.buf.cursor.col == 2 && s25.buf.cursor.col == 1)
       s!"{s75.buf.cursor.col} {s25.buf.cursor.col}"
 
-/-- QA8-313: a single press on a file in the Explorer opens it and keeps the keyboard focus in the
+/-- a single press on a file in the Explorer opens it and keeps the keyboard focus in the
 tree (F2 then renames the file); a double press moves the focus to the editor. -/
 def treeFocus (check : Check) : IO Unit := do
   withTempDir fun tmp => do
@@ -207,7 +215,7 @@ def treeFocus (check : Check) : IO Unit := do
     check "QA8-313 F2 in the tree: V7's inline rename input on the row"
       ((PxTargets.find? sh2.st "tree.input").isSome) ""
 
-/-- QA8-307: the terminal's Ctrl-T on a Lean file whose header fails (the engine answers no
+/-- the terminal's Ctrl-T on a Lean file whose header fails (the engine answers no
 symbols): the syntactic outline, never `No symbols`. -/
 def terminalOutline (check : Check) : IO Unit := do
   let txt := "import Mathlib\n\ntheorem a : True := trivial\n\ntheorem b : True := trivial\n"
@@ -221,7 +229,7 @@ def terminalOutline (check : Check) : IO Unit := do
     "QA8-307 terminal Ctrl-T: the scanner's two theorems at once and after an empty engine answer"
     (!base.isGui && n s1 == 2 && n s2 == 2) s!"{n s1} {n s2}"
 
-/-- QA8-312: the macOS text-navigation keys in the GUI editor (VS Code's defaults on macOS); the
+/-- the macOS text-navigation keys in the GUI editor (VS Code's defaults on macOS); the
 terminal keeps its keys. -/
 def macKeys (check : Check) : IO Unit := do
   let txt := "def a := 1\n  def bb := 22\ndef c := 3\n"
@@ -253,7 +261,7 @@ def macKeys (check : Check) : IO Unit := do
   check "QA8-312 the terminal keeps Alt-Left (Go Back, not word left)"
     (p (k t .left { alt := true }) == (1, 8)) s!"{p (k t .left { alt := true })}"
 
-/-- QA8-319: Cmd-J toggles the panel (its tab kept); the tab menu's Close to the Right / Close
+/-- Cmd-J toggles the panel (its tab kept); the tab menu's Close to the Right / Close
 Saved / Close All (unsaved tabs stay). -/
 def parity (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean", "/w/c.lean", "/w/d.lean"]
@@ -287,7 +295,7 @@ def parity (check : Check) : IO Unit := do
   check "QA8-319 Close All keeps only the unsaved tab"
     (a.docs.map (·.doc.path.toString) == #["/w/d.lean"]) s!"{a.docs.map (·.doc.path)}"
 
-/-- QA8-317: the session keeps each tab's editor group and the window size; a restore splits the
+/-- the session keeps each tab's editor group and the window size; a restore splits the
 editor again (the first right-group tab to arrive) and asks for the window size. -/
 def sessionGroups (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1300 850 #["/w/a.lean", "/w/b.lean", "/w/c.lean"]
@@ -326,7 +334,7 @@ def sessionGroups (check : Check) : IO Unit := do
     (r1.isSplit && r1.cur.doc.path.toString == "/w/c.lean" &&
       ((r1.other?.map (·.docs.map (·.doc.path.toString))).getD #[]).contains "/w/a.lean") ""
 
-/-- QA8-306: quick open leaves out what the root's `.gitignore` ignores, and `_out` / `.lake`. -/
+/-- quick open leaves out what the root's `.gitignore` ignores, and `_out` / `.lake`. -/
 def quickOpenIgnore (check : Check) : IO Unit := do
   let gi := ".lake/\n/build/\n*.olean\n/_out/\n.vscode/*\n!.vscode/extensions.json\ndocs/**/tmp\n"
   let rs := Ideil.Project.Ignore.parse gi
@@ -349,7 +357,7 @@ def quickOpenIgnore (check : Check) : IO Unit := do
        !qo.any (·.endsWith ".html") && !qo.contains "R/x.log" && !qo.contains "blue/_out/k.lean")
          s!"{qo}"
 
-/-- QA8-304: the gear opens a Manage menu beside it (bottom-left), not the ≡ menu at the top. -/
+/-- the gear opens a Manage menu beside it (bottom-left), not the ≡ menu at the top. -/
 def gearMenu (check : Check) : IO Unit := do
   let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
   let s1 := (Command.run .manageMenu s).1
@@ -369,7 +377,7 @@ def gearMenu (check : Check) : IO Unit := do
      (boxes[0]?.any fun b => b.box.x < 400 && b.box.y > 900 / 2))
        s!"{boxes.map fun b => (b.box.x, b.box.y)}"
 
-/-- QA8-314: a scrolled tab's target is cut to the strip (it never reaches under the side bar). -/
+/-- a scrolled tab's target is cut to the strip (it never reaches under the side bar). -/
 def tabClip (check : Check) : IO Unit := do
   let names := (List.range 30).toArray.map fun i => s!"/w/File_{i}.lean"
   let s := V3Chrome.guiDocs 1000 700 names
@@ -381,7 +389,7 @@ def tabClip (check : Check) : IO Unit := do
     (ts.all fun (_, r) => r.x ≥ st.rect.x || r.x + r.w ≤ st.rect.x)
       s!"{ts.map fun (n, r) => (n, r.x, r.w)} strip {st.rect.x}"
 
-/-- QA8-319: Explorer delete moves to the Trash (`IDEIL_TRASH=<dir>` here), with VS Code's wording.
+/-- Explorer delete moves to the Trash (`IDEIL_TRASH=<dir>` here), with VS Code's wording.
 -/
 def trash (check : Check) : IO Unit := do
   let s := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with trashOn := true }
@@ -430,7 +438,7 @@ def quickOpenRows (check : Check) : IO Unit := do
     (texts.contains "Basic.lean" && texts.contains "Review" && !texts.contains "Review/Basic.lean")
       s!"{texts}"
 
-/-- Round 5 R (FINDINGS-3 V-4, the stale hover pill): the window moved / resized under a still
+/-- The stale hover pill: the window moved / resized under a still
 pointer now outside it (`c/ideil_gui_input.c` marks it, `Mouse.takeLeft` reads it) → the hover goes.
 -/
 def hoverAfterMove (check : Check) : IO Unit := do

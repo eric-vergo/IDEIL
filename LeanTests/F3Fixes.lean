@@ -11,8 +11,16 @@ import IdeilGui.Render
 import Ideil.Project.Setup
 import LeanTests.Support
 
-/-! F-3 regression checks (QA-3 fix pass, docs/decisions/WP3-F3-fixes.md), run from
-`LeanTests/Gui.lean`'s `main` on pure state and the stub backend. -/
+/-!
+# QA fixes: third pass of the third round
+
+Regression checks for the fixes of the third QA pass of the third round, run from
+`LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
+
+## References
+
+* `docs/decisions/WP3-F3-fixes.md`
+-/
 
 namespace F3Fixes
 
@@ -108,12 +116,12 @@ def auditTests (check : Check) : IO Unit := do
   let sk := run (pairState) chal chal
   check "QA6-301: complete answers still give the ✓ and the diff"
     (sk.message.startsWith "✓ Solution matches: 2 declarations" && sk.cur.kind.isDiff) sk.message
-  -- QA6-303: the Challenge is missing (scan) / opened but not on disk
+  -- the Challenge is missing (scan) / opened but not on disk
   let sol := docAt "/w/C/Solution.lean" "theorem t : True := trivial\n"
   let sp0 := { (State.ofDoc sol 120 40) with engineLabel := "supervised ✓" }
   let sp := { sp0 with tree := FileTree.ofRoot "/w" "/w", scan := some #["C/Solution.lean"] }
   let (sp1, cp1) := Command.comparatorAudit.run sp
-  -- F: `checkDisk` first (QA6-502)
+  -- `checkDisk` first
   check "QA6-303: no Challenge.lean in the scan → no-pair message"
     (sp1.message == "Comparator: no Challenge.lean next to Solution.lean" && sp1.comparator?.isNone
       && (cp1.filter (· != .checkDisk true)).isEmpty) sp1.message
@@ -205,7 +213,7 @@ def inputTests (check : Check) : IO Unit := do
     (queryOf sh.st)
 
 def p3Tests (check : Check) : IO Unit := do
-  -- QA6-305: at the default 140-column GUI window with the chrome status items the `1 fix`
+  -- at the default 140-column GUI window with the chrome status items the `1 fix`
   -- part stays (Spaces / UTF-8 / LF / `{} lean4` go first)
   let ca : UICodeAction :=
     { title := "Try this: exact Nat.add_comm a b", kind? := some "quickfix", isPreferred := true,
@@ -222,7 +230,7 @@ def p3Tests (check : Check) : IO Unit := do
   let st := statusText g
   check "QA6-305: `1 fix (Cmd-.)` kept in a 140-column chrome status bar"
     ((st.splitOn "1 fix (Cmd-.)").length > 1 && st.length ≤ 140) st
-  -- QA6-306: the commit summary
+  -- the commit summary
   check "QA6-306: commit summary" (State.commitSummary "[main c170035] qa9 commit from IDEiL" ==
     "c170035 qa9 commit from IDEiL" &&
     State.commitSummary "[main (root-commit) 1a2b3c4] first" == "1a2b3c4 first" &&
@@ -234,7 +242,7 @@ def p3Tests (check : Check) : IO Unit := do
     (.app (.gitDone "commit" 0 "[main c170035] qa9 commit from IDEiL\n 1 file changed\n"))
   check "QA6-306: `Committed: <sha> <subject>`"
     (gc.message == "Committed: c170035 qa9 commit from IDEiL") gc.message
-  -- QA6-307: a terminal command finishing (pty busy → idle) and a tab switch ask for a status
+  -- a terminal command finishing (pty busy → idle) and a tab switch ask for a status
   let statusJobs (cs : Array Cmd) := cs.filter fun | .io (.gitStatus ..) => true | _ => false
   let (_, cb) := update gs (.app (.ptyBusy 0 false))
   let (_, cb2) := update gs (.app (.ptyBusy 0 true))
@@ -244,7 +252,7 @@ def p3Tests (check : Check) : IO Unit := do
   let (_, ct) := gt.switchTab 1 |> fun (s, c) => let (s', c') := s.gitKick (.tick 0)
                                                   c; (s', c ++ c')
   check "QA6-307: a tab switch asks for a git status" ((statusJobs ct).size == 1) s!"{repr ct}"
-  -- QA6-308: F8 / Shift-F8 in a diff tab; `N changes` in the status
+  -- F8 / Shift-F8 in a diff tab; `N changes` in the status
   let left := (List.range 30).toArray.map (s!"l{·}")
   let right := (left.set! 5 "changed5").set! 20 "changed20"
   let dd := DiffData.make "HEAD" "a.lean" left right
@@ -263,14 +271,14 @@ def p3Tests (check : Check) : IO Unit := do
        s!"{s1.buf.cur.line} {s2.buf.cur.line} {s3.buf.cur.line} {s4.buf.cur.line} {s1.message}"
   check "QA6-308: `2 changes` in the status" (((statusText sd).splitOn "2 changes").length > 1)
     (statusText sd)
-  -- QA6-309: a diff tab's breadcrumbs are its title
+  -- a diff tab's breadcrumbs are its title
   let crumbs := (Chrome.breadcrumbParts sd).map (·.1)
   check "QA6-309: diff tab breadcrumb" (crumbs == #["a.lean ⇄ HEAD"]) s!"{crumbs}"
   let (sc, _) := gs.compareDiff "/r/a.lean" #["z"] "B2.lean" "/private/tmp/qa9/gr/B2.lean"
   check "QA6-309: compare breadcrumb" ((Chrome.breadcrumbParts sc).map (·.1) ==
     #["a.lean ⇄ B2.lean"])
     s!"{(Chrome.breadcrumbParts sc).map (·.1)}"
-  -- QA6-310: a capped search ends with a truncation row
+  -- a capped search ends with a truncation row
   let hits := (List.range 3).toArray.map fun i =>
     ({ path := "/r/a.lean", pos := ⟨i, 0⟩, len := 1, text := "e" } : SearchHit)
   let sst : SearchState := { query := "e", hits, truncated := true, root := "/r" }

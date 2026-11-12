@@ -12,14 +12,22 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! F-1 of round 4 (QA-1 fix pass, `docs/qa/BUGS.md` QA7-101..116), run from `LeanTests/Gui.lean`'s
-`main`: documents sent to the running app (`Backend.pollOpen` → `AppMsg.openPaths`), the raw
-Ctrl-\ / Cmd-\ key events, the path prompt's typed folder (`typedPath`, `checkPath`,
-`pathMissing`), `/` refused, temporary directories, Open File with no folder, the session file
-ignored once, the restored horizontal scroll, Markdown autolinks, the theme name after Cancel, the
-picker wheel's direction, the status items of special tabs, the 80-column palette's tag, the
-infoview auto-show width, a press in the other group, the engine with no Lean tab, the empty
-sidebar's `[Open Folder…]`. docs/decisions/WP4-F1-fixes.md. -/
+/-!
+# QA fixes: first pass of the fourth round
+
+Regression checks for the fixes of the first QA pass of the fourth round (the rows of
+`docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`: documents sent to the running app
+(`Backend.pollOpen` → `AppMsg.openPaths`), the raw Ctrl-\ / Cmd-\ key events, the path prompt's
+typed folder (`typedPath`, `checkPath`, `pathMissing`), `/` refused, temporary directories, Open
+File with no folder, the session file ignored once, the restored horizontal scroll, Markdown
+autolinks, the theme name after Cancel, the picker wheel's direction, the status items of special
+tabs, the 80-column palette's tag, the infoview auto-show width, a press in the other group, the
+engine with no Lean tab, the empty sidebar's `[Open Folder…]`.
+
+## References
+
+* `docs/decisions/WP4-F1-fixes.md`
+-/
 
 namespace F1Round4
 
@@ -40,7 +48,7 @@ def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (r
     root "/")
 
 def run (check : Check) : IO Unit := do
-  -- QA7-101: documents sent to the running app
+  -- documents sent to the running app
   let s0 := gui #[tdoc "/w/a.lean"] "/w"
   let (o1, oc1) := update s0 (.app (.openPaths #[("/x/proj", true), ("/x/proj/B.lean", false)]))
   check "F1 QA7-101 openPaths: a folder becomes the workspace, then the file opens"
@@ -60,7 +68,7 @@ def run (check : Check) : IO Unit := do
   let ps ← openPathsOf "" #[(fx / "ok.lean").toString]
   check "F1 QA7-101 openPathsOf: a file with no folder open brings its folder first"
     (ps.size == 2 && ps[0]!.2 && !ps[1]!.2 && ps[1]!.1 == fx / "ok.lean") s!"{repr ps}"
-  -- QA7-104: the raw GLFW key events (KEY_BACKSLASH 92 with Ctrl, with Cmd) split
+  -- the raw GLFW key events (KEY_BACKSLASH 92 with Ctrl, with Cmd) split
   let ctrlBs := Keys.decodeEvents #[92 ||| Keys.ctrlBit]
   let cmdBs := Keys.decodeEvents #[92 ||| Keys.ctrlBit ||| Keys.cmdBit]
   check "F1 QA7-104 Ctrl-\\ and Cmd-\\ decode to .ctrl '\\\\'"
@@ -71,7 +79,7 @@ def run (check : Check) : IO Unit := do
   let (t1, _) := evs t0 ctrlBs.toList
   let (t2, _) := evs t0 cmdBs.toList
   check "F1 QA7-104 Ctrl-\\ / Cmd-\\ split the editor" (t1.isSplit && t2.isSplit) ""
-  -- QA7-103: the typed path
+  -- the typed path
   check "F1 QA7-103 typedPath: an absolute path after the prefilled one starts at /"
     (typedPath "/private/tmp//tmp/rok" == "/tmp/rok" && typedPath "/private/tmp/rok" ==
       "/private/tmp/rok") ""
@@ -86,12 +94,12 @@ def run (check : Check) : IO Unit := do
     (p3.message == "No such folder: /private/tmprok" && (q3.map (·.query)) ==
       some "/private/tmprok" &&
      p3.tree.root == "/w" && !p3.recentProjects.contains "/private/tmprok") s!"{p3.message}"
-  -- QA7-105: `/` is not a workspace
+  -- `/` is not a workspace
   let (r1, rc1) := s0.setWorkspace "/"
   check "F1 QA7-105 / is refused (no switch, not recorded)"
     (r1.tree.root == "/w" && !hasJob rc1 (· matches .recordProject _) && r1.message.startsWith
       "Not opening /") r1.message
-  -- QA7-113: Open File with no folder; temporary directories
+  -- Open File with no folder; temporary directories
   let n0 := gui #[tdoc "/tmp/x.lean"]
   let (_, nc) := n0.pathPicked .file (.picked "/tmp/qa1/fx/ok.lean")
   check "F1 QA7-113 Open File with no folder asks for the file's project first"
@@ -103,7 +111,7 @@ def run (check : Check) : IO Unit := do
       "/tmp" &&
      Ideil.Project.Tree.isTempPath (some "/var/folders/x/T/") "/var/folders/x/T" &&
      !Ideil.Project.Tree.isTempPath none "/private/tmpx") ""
-  -- QA7-106: a session file ignored once, kept aside
+  -- a session file ignored once, kept aside
   check "F1 QA7-106 ignoreReason"
     (Session.ignoreReason "version = 7\nroot = /x\n" == "version 7 (this IDEiL reads version 1)" &&
      Session.ignoreReason "garbage" == "unreadable (no version line)") ""
@@ -118,7 +126,7 @@ def run (check : Check) : IO Unit := do
         "version 7" && again.isEmpty) why
     let (m1, _) := update s0 (.app (.sessionIgnored why))
     check "F1 QA7-106 the message" (m1.message == s!"session file ignored: {why}") m1.message
-    -- QA7-107: a restored cursor column does not scroll the GUI's first view (initialState at 0 ×
+    -- a restored cursor column does not scroll the GUI's first view (initialState at 0 ×
     -- 0)
     let proj := tmp / "proj"
     IO.FS.createDirAll proj
@@ -139,13 +147,13 @@ def run (check : Check) : IO Unit := do
           s!"{st.buf.cursor.col} {st.scrollCol} {g.scrollCol}"
     finally
       Ideil.Project.Session.testDir.set none
-    -- QA7-108: Markdown autolinks
+    -- Markdown autolinks
   check "F1 QA7-108 <http://…> is a link, <span> stays HTML"
     (Ideil.Lang.MarkdownLex.inlines "open <http://localhost:8000>." ==
        #[.text "open ", .link "http://localhost:8000" "http://localhost:8000", .text "."] &&
      Ideil.Lang.MarkdownLex.inlines "<span>x" == #[.html "<span>", .text "x"] &&
      Ideil.Lang.MarkdownLex.isAutolink "a@b.org" && !Ideil.Lang.MarkdownLex.isAutolink "a b:c") ""
-  -- QA7-109: Cancel with the colour unchanged gives the theme its name back
+  -- Cancel with the colour unchanged gives the theme its name back
   let th0 := (gui #[tdoc "/w/a.lean"] "/w")
   let (th1, _) := Command.run .openThemeEditor th0
   let (th2, _) := th1.openPicker .fg
@@ -159,16 +167,16 @@ def run (check : Check) : IO Unit := do
   check "F1 QA7-109 Cancel: the style and the name (no `(edited)`) come back"
     (th3.themeSpec.name.endsWith "(edited)" && th4.themeSpec.name == name0 &&
      th4.themeSpec == th2.themeSpec) s!"{th3.themeSpec.name} → {th4.themeSpec.name}"
-  -- QA7-110: the wheel raises a value
+  -- the wheel raises a value
   let fieldX := ((ColorPicker.fieldCells.find? (·.1 == .r)).map (·.2.1)).getD 0 + 2
   let rUp := (pk.wheel 0 fieldX ColorPicker.fieldRow true false).bind (·.picker?) |>.map (·.rgb.1)
   check "F1 QA7-110 wheel up on R raises it" (rUp == some (pk.rgb.1 + 1)) s!"{pk.rgb.1} {rUp}"
-  -- QA7-111: special tabs have no text items
+  -- special tabs have no text items
   let (w1, _) := s0.openWelcome
   check "F1 QA7-111 Welcome / theme tab: no Spaces / UTF-8 / LF / {} item"
     (Chrome.statusRightParts w1 == #[] && Chrome.statusRightParts th1 == #[] &&
      (Chrome.statusRightParts s0).size == 4) s!"{Chrome.statusRightParts w1}"
-  -- QA7-112: the 80-column palette keeps `recently used`
+  -- the 80-column palette keeps `recently used`
   let pal0 := { (gui #[tdoc "/w/a.lean"] "/w" 80 24) with isGui := false }.withCommandMru true
     #["save", "findInFiles", "openRecent"]
   let (pal1, _) := pal0.menuCommand .palette
@@ -177,14 +185,14 @@ def run (check : Check) : IO Unit := do
     (t.splitOn "File: Save").length > 1
   check "F1 QA7-112 each MRU row says `recently used` (or `recent`) at 80 columns"
     (mruRows.length ≥ 2 && mruRows.all fun t => (t.splitOn "recent").length > 1) s!"{mruRows}"
-  -- QA7-114: a widened infoview auto-shows narrower when the wide one does not fit
+  -- a widened infoview auto-shows narrower when the wide one does not fit
   let lp : LayoutPrefs := { infoWidth := 55, sidebar := true }
   check "F1 QA7-114 autoInfoWidth: 55 does not fit at 140 with the sidebar, a narrower one does"
     (!Layout.infoAutoFits lp 140 && (Layout.autoInfoWidth lp 140).any (fun w => w < 55 && w ≥ 40) &&
      Layout.autoInfoWidth { lp with infoWidth := 40 } 140 ==
        (if Layout.infoAutoFits { lp with infoWidth := 40 } 140 then some 40 else none))
     s!"{Layout.autoInfoWidth lp 140}"
-  -- QA7-115: a press in the unfocused (left) group focuses it in the same update
+  -- a press in the unfocused (left) group focuses it in the same update
   let sp0 := gui #[tdoc "/w/sample.toml" "a\nb\nc\nd\ne\nf\ng"] "/w"
   let (sp1, _) := update sp0 (.app (.command .splitEditor))
   let l := layout sp1
@@ -194,7 +202,7 @@ def run (check : Check) : IO Unit := do
     (sp1.cur.untitled && sp2.cur.doc.path.toString == "/w/sample.toml" && guiTitle sp2 ==
       "sample.toml — IDEiL")
     s!"{sp2.cur.doc.path} {guiTitle sp2}"
-  -- QA7-116: no tab needs an engine once the only Lean tab became TOML
+  -- no tab needs an engine once the only Lean tab became TOML
   let e0 := gui #[{ tdoc "/w/lakefile.toml" with lang := .lean }] "/w"
   let (e1, ec1) := RunLang.setLang e0 .toml
   check "F1 QA7-116 a tab changed away from Lean: no tab needs the engine, .docSwitched"

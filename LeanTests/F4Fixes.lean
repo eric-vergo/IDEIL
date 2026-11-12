@@ -9,8 +9,16 @@ import IdeilGui.Loop
 import IdeilGui.Render
 import LeanTests.Support
 
-/-! F-4 regression checks (QA-4 fix pass, docs/decisions/WP3-F4-fixes.md), run from
-`LeanTests/Gui.lean`'s `main` on pure state and the stub backend. -/
+/-!
+# QA fixes: fourth pass of the third round
+
+Regression checks for the fixes of the fourth QA pass of the third round, run from
+`LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
+
+## References
+
+* `docs/decisions/WP3-F4-fixes.md`
+-/
 
 namespace F4Fixes
 
@@ -27,7 +35,7 @@ def guiState (cols : Nat := 140) (rows : Nat := 40) : State :=
       isGui := true }
   let s := (s.withBar none none).withChrome none
   let s := { s with prefs := { s.prefs with sidebar := true, infoview := true } }
-  (s.initTheme {}).setTheme .darkPlusGui  -- round 5 V2: these checks pin Dark+ (the pre-V2 default)
+  (s.initTheme {}).setTheme .darkPlusGui  -- these checks pin Dark+ (the pre-V2 default)
 
 def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 def has (scr : Screen) (t : String) : Bool := (rows scr).any fun r => (r.splitOn t).length > 1
@@ -51,7 +59,7 @@ def pickerDesc (s : State) : String :=
   s!"{repr (ThemeEditor.pickerRect s (layout s))} area {repr (ThemeEditor.area (layout s))}"
 
 def themeTests (check : Check) : IO Unit := do
-  -- QA6-401: the default window with the infoview open: the sample and whole slot names
+  -- the default window with the infoview open: the sample and whole slot names
   let g := guiState
   check "QA6-401: the infoview is shown on the file tab" (!(layout g).infoview.isEmpty) ""
   let t := openTE g
@@ -77,7 +85,7 @@ def themeTests (check : Check) : IO Unit := do
   check "QA6-401: 100 × 50 (area 72 columns): the sample under the list"
     ((ThemeEditor.geo (ThemeEditor.area (layout n))).side == false &&
     has fn "theorem add_zero'" && has fn "editor.currentLineBorder") s!"{rows fn}"
-  -- QA6-402: the picker fits at 140 × 40 with the panel open (a high row and a low row)
+  -- the picker fits at 140 × 40 with the panel open (a high row and a low row)
   let p1 := keys (selectSlot tp 5) [.enter]
   let f1 := frame p1
   check "QA6-402: 140×40 + panel: picker on editor.trailingWsBg fits" (pickerFits p1)
@@ -97,7 +105,7 @@ def themeTests (check : Check) : IO Unit := do
   check "QA6-402: 100×24: picker fits" (pickerFits sm2) (pickerDesc sm2)
   let fs := frame sm2
   check "QA6-402: 100×24: the hex field shows" (has fs "#569CD6") s!"{rows fs}"
-  -- QA6-410: Enter on a background-only slot picks the background
+  -- Enter on a background-only slot picks the background
   check "QA6-410: Enter on editor.trailingWsBg → background"
     ((p1.cur.themeEd.picker.map (·.field)) == some .bg) ""
   let pk := keys (selectSlot t ThemeSlot.tokKeyword.index) [.enter]
@@ -106,7 +114,7 @@ def themeTests (check : Check) : IO Unit := do
   check "QA6-410: bgOnly" (ThemeSlot.trailingWsBg.bgOnly && ThemeSlot.sidebar.bgOnly &&
     ThemeSlot.tabActiveBg.bgOnly &&
     !ThemeSlot.tokKeyword.bgOnly && !ThemeSlot.borderLine.bgOnly) ""
-  -- QA6-409: pure red from the grid (hue 0, right column, 50 % row)
+  -- pure red from the grid (hue 0, right column, 50 % row)
   let pr := (Picker.ofColor .tokKeyword .fg {} (0, 0, 255)).setHue 0
   let hit := pr.press 0 (1 + 2 * 15) (ColorPicker.gridRow + 3)
   check "QA6-409: grid right column, 50 % row = #FF0000"
@@ -117,7 +125,7 @@ def themeTests (check : Check) : IO Unit := do
   let pure_ (h : Float) := ((pr.setHue h).setSL (ColorPicker.gridS 15) (ColorPicker.gridL 3)).rgb
   check "QA6-409: green and blue reachable" (pure_ 120 == (0, 255, 0) && pure_ 240 == (0, 0, 255))
     ""
-  -- QA6-411: the hex field refuses visibly
+  -- the hex field refuses visibly
   let kw0 := (pk.themeSpec.get .tokKeyword).fg
   let h1 := typeStr pk "G"
   let hp (s : State) := s.cur.themeEd.picker.getD default
@@ -140,7 +148,7 @@ def themeTests (check : Check) : IO Unit := do
   let h6 := typeStr h5 "#12"
   check "QA6-411: a leading # is accepted" ((hp h6).hexInput == "12" && (hp h6).hexErr.isEmpty)
     (hp h6).hexInput
-  -- QA6-412: an edited theme is renamed, and the pick marks it current
+  -- an edited theme is renamed, and the pick marks it current
   check "QA6-412: edited theme renamed" (h2.themeSpec.name == "Dark+ (edited)") h2.themeSpec.name
   let h7 := typeStr h2 "654321"
   check "QA6-412: renamed once" (h7.themeSpec.name == "Dark+ (edited)") h7.themeSpec.name
@@ -155,13 +163,13 @@ def themeTests (check : Check) : IO Unit := do
     | some (.quickPick q) => (q.items[q.sel]?.map (·.label)) == some "Light+"
     | _ => false
   check "QA6-412: the pick's cursor starts on the theme in use (Light+)" ltOk ""
-  -- QA6-415: the theme tab's breadcrumb
+  -- the theme tab's breadcrumb
   check "QA6-415: breadcrumb `Color Theme`" ((Chrome.breadcrumbParts t).map (·.1) ==
     #["Color Theme"])
     s!"{(Chrome.breadcrumbParts t).map (·.1)}"
 
 def themeFileTests (check : Check) : IO Unit := do
-  -- QA6-413: bad lines are ignored as a whole and reported once
+  -- bad lines are ignored as a whole and reported once
   let base := ThemeSpec.light.complete.toText
   let txt := base ++
     "token.keyword = #GGGGGG bold\ntoken.string = #12345\ntoken.number = idx:999\nthis is not a \
@@ -182,7 +190,7 @@ def themeFileTests (check : Check) : IO Unit := do
     some s!"theme.conf: 5 lines ignored (first: line {n0 + 1})")
       s!"{ThemeSpec.badLinesMessage "theme.conf" bad}"
   check "QA6-413: a good file says nothing" ((ThemeSpec.ofTextReport base).2.isEmpty) ""
-  -- QA6-414: Light+ on 16 colours: the borders differ from the pane background
+  -- Light+ on 16 colours: the borders differ from the pane background
   let l16 := Theme.ofSpec .light Ideil.Term.Ansi.Caps.c16
   check "QA6-414: Light+ 16: borders visible" (l16.border.fg != l16.editor.bg && l16.borderLine !=
     l16.editor.bg &&
@@ -190,7 +198,7 @@ def themeFileTests (check : Check) : IO Unit := do
       s!"{repr l16.border} {repr l16.editor}"
   let d16 := Theme.ofSpec .dark16 Ideil.Term.Ansi.Caps.c16
   check "QA6-414: Dark 16 borders unchanged" (d16.border == (Theme.ofSpec .dark16 {}).border) ""
-  -- QA6-407: the messages name the path written
+  -- the messages name the path written
   let s := guiState
   let (s1, _) := s.configSavedMsg false "/tmp/qa10/config"
   check "QA6-407: config failure names IDEIL_CONFIG's path"
@@ -202,7 +210,7 @@ def themeFileTests (check : Check) : IO Unit := do
   check "QA6-407: through update" (s3.message == "Theme saved to /x/t.conf") s3.message
 
 def layoutTests (check : Check) : IO Unit := do
-  -- QA6-406: values clamped on load, re-saved clamped
+  -- values clamped on load, re-saved clamped
   let raw := UIConfig.ofText
     "version = 1\nsidebarWidth = -5\ninfoWidth = 99999\npanelRows = abc\nsidebar = maybe\ninfoview \
     = on\ngarbage line\n"
@@ -219,7 +227,7 @@ def layoutTests (check : Check) : IO Unit := do
   check "QA6-406: the clamped config is written back" (c1.isEmpty && (saved.map (·.infoWidth)) ==
     #[300]) s!"{repr c2}"
   let _ := s2
-  -- QA6-404: dragging the infoview border to the left edge keeps the tree
+  -- dragging the infoview border to the left edge keeps the tree
   let g := guiState
   let l := layout g
   let gd := { g with drag := some .infoBorder }
@@ -231,7 +239,7 @@ def layoutTests (check : Check) : IO Unit := do
   let k := (List.range 40).foldl (fun s _ => (Command.run .infoviewWider s).1) g
   check "QA6-404: Ctrl-Alt-Left keeps the tree" (!(layout k).sidebar.isEmpty)
     s!"{k.prefs.infoWidth}"
-  -- QA6-405: a bar glyph on a pane collapsed for size
+  -- a bar glyph on a pane collapsed for size
   let w := { guiState 40 12 with prefs := { (guiState 40 12).prefs with sidebar := true } }
   let wl := layout w
   let (_, _, cs, _, ci) := wl.barCols
@@ -244,7 +252,7 @@ def layoutTests (check : Check) : IO Unit := do
   let (g1, _) :=
     update g (.mouse { kind := .press, button := .left, col := (layout g).barCols.2.2.1, row := 0 })
   check "QA6-405: a visible sidebar still toggles" (!g1.prefs.sidebar) ""
-  -- QA6-408: an auto-shown infoview is not saved as on
+  -- an auto-shown infoview is not saved as on
   let a0 := { guiState with prefs := { (guiState).prefs with infoview := false }, configOn := true }
   let a1 := a0.applyEngineUpdate
     { path := some a0.doc.path, goals := some (ThemeEditor.sampleGoals, ⟨0, 0⟩) }
@@ -257,7 +265,7 @@ def layoutTests (check : Check) : IO Unit := do
     s!"{repr a3.uiConfig.infoview}"
 
 def miscTests (check : Check) : IO Unit := do
-  -- QA6-417: the hover wraps at the pane width
+  -- the hover wraps at the pane width
   let h : UIHover :=
     { signature := "Nat : Type",
       doc := String.join (List.replicate 12
@@ -268,7 +276,7 @@ def miscTests (check : Check) : IO Unit := do
     s!"{hs.lines}"
   let wide := Hover.boxWidth (Hover.ofAnswer h ⟨0, 0⟩ false 200).lines
   check "QA6-417: wide panes keep the 60-column box" (wide > 50 && wide ≤ Hover.maxCols) s!"{wide}"
-  -- QA6-418: file switches are in the back history
+  -- file switches are in the back history
   let a := docAt "/p/ok.lean" "a\n"
   let b := docAt "/p/unsolved.lean" "b\n"
   let c := docAt "/p/theme_sample.lean" "c\n"
@@ -286,7 +294,7 @@ def miscTests (check : Check) : IO Unit := do
   let o2 := o.recordNav.openDoc b
   let (o3, _) := Command.run .back o2
   check "QA6-418: back from a newly opened file" (o3.active == 0) s!"{o3.active}"
-  -- QA-4 note: the Replace in Files box is titled so
+  -- the Replace in Files box is titled so
   let r := { State.ofDoc a 120 40 with isGui := true }
   let (r1, _) := Command.run .replaceInFiles r
   let title := match r1.overlay with | some (.quickPick q) => q.title | _ => ""

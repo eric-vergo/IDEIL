@@ -10,11 +10,18 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! The final fix round of round 4 (pass F, `docs/qa/BUGS.md` QA7-401..407), run from
-`LeanTests/Gui.lean`'s `main`: `≡` menu picks in the palette MRU (401), the modifier-letter fallback
-font (403), relative and `~` paths in the path prompt (404), a Lean → Markdown → Lean switch keeps
-the engine's document (405), untitled tabs get no engine (406), Rename Symbol on a keyword (407).
-docs/decisions/WP4-F-fixes.md. -/
+/-!
+# QA fixes: final fix round of the fourth round
+
+Regression checks for the final fix round of the fourth round (the rows of `docs/qa/BUGS.md`), run
+from `LeanTests/Gui.lean`'s `main`: `≡` menu picks in the palette MRU, the modifier-letter
+fallback font, relative and `~` paths in the path prompt, a Lean → Markdown → Lean switch keeps
+the engine's document, untitled tabs get no engine, Rename Symbol on a keyword.
+
+## References
+
+* `docs/decisions/WP4-F-fixes.md`
+-/
 
 namespace FRound4
 
@@ -59,7 +66,7 @@ private def menuPick (s : State) (menu item : String) : State × Array Cmd :=
   evs m2 (click c.1 c.2)
 
 def part1 (check : Check) : IO Unit := do
-  -- QA7-401: `≡` picks are recorded in the palette's recently used list
+  -- `≡` picks are recorded in the palette's recently used list
   let g := gui #[tdoc "/w/ok.lean"] "/w"
   let (g1, c1) := menuPick g "View" "Toggle Sidebar"
   check "F QA7-401 GUI ≡ ▸ View ▸ Toggle Sidebar runs (the sidebar hides)" (!g1.prefs.sidebar) ""
@@ -80,7 +87,7 @@ def part1 (check : Check) : IO Unit := do
   let (t2, _) := menuPick t "View" "Command Palette…"
   check "F QA7-401 ≡ ▸ View ▸ Command Palette… is not (noMru)"
     (t2.commandMru.isEmpty && (pick? t2).isSome) s!"{t2.commandMru}"
-  -- a context-menu row is a mouse shortcut for a key: not recorded (W3)
+  -- a context-menu row is a mouse shortcut for a key: not recorded
   let (k1, _) := evs t (click 20 5 .right)
   let rows := ((menu? k1).map fun m => m.items.toList.map (·.title)).getD []
   match rows.find? (fun r => r.startsWith "Select All" || r.startsWith "Copy" || r.startsWith
@@ -92,7 +99,7 @@ def part1 (check : Check) : IO Unit := do
   | none => check "F QA7-401 the text context menu opened" false s!"{rows}"
 
 def part2 (check : Check) : IO Unit := do
-  -- QA7-403: the fallback list (the C file is the table; read it as the script pins are)
+  -- the fallback list (the C file is the table; read it as the script pins are)
   let src ← IO.FS.readFile "c/ideil_gui_glyphs.c"
   check "F QA7-403 the on-demand fonts include Courier New (U+1D00-1DBF)"
     (has src "\"/System/Library/Fonts/Supplemental/Courier New.ttf\"") ""
@@ -107,7 +114,7 @@ def part2 (check : Check) : IO Unit := do
   check "F QA7-403 the fixed ranges keep U+2070-209F and the math alphanumerics"
     (has font "{0x2070, 0x209f}" && has font "{0x1d400, 0x1d7ff}") ""
 
-  -- QA7-404: relative and `~` paths typed in the path prompt
+  -- relative and `~` paths typed in the path prompt
   check
     "F QA7-404 resolveTypedDir: `../sB/` under the listed folder, `~/x/` under HOME, absolute kept"
     (State.resolveTypedDir "/tmp/q/sA" "/Users/h" "../sB/" == some "/tmp/q/sB" &&
@@ -140,7 +147,7 @@ def part2 (check : Check) : IO Unit := do
       some (some ("/tmp/q/sB" : System.FilePath), "/tmp/q/sB/")) ""
 
 def part3 (check : Check) : IO Unit := do
-  -- QA7-405: the switch predicate and the shutdown predicate
+  -- the switch predicate and the shutdown predicate
   let root : Option System.FilePath := some "/m"
   check "F QA7-405 switchKeepsDoc: back to the engine's own document (same kind, same workspace)"
     (EngineBridge.switchKeepsDoc (some (.supervised, root)) (some "/m/QaDocs.lean") .supervised root
@@ -164,7 +171,7 @@ def part3 (check : Check) : IO Unit := do
   check "F QA7-405 only Markdown tabs: shut down as F-1 (QA7-116)"
     (!EngineBridge.anyEngineTab (tui #[md])) ""
 
-  -- QA7-406: the split placeholder (and every untitled tab) has no engine until saved
+  -- the split placeholder (and every untitled tab) has no engine until saved
   let s := gui #[tdoc "/w/A.lean", tdoc "/w/B.lean"] "/w"
   let (sp, _) := s.splitEditor
   check "F QA7-406 the split's focused group is the untitled placeholder"
@@ -180,7 +187,7 @@ def part3 (check : Check) : IO Unit := do
   check "F QA7-406 Save As names it: the engine attaches (`.docSwitched`)"
     (!EngineBridge.noEngineFor sa && EngineBridge.anyEngineTab sa) sa.doc.path.toString
 
-  -- QA7-407: Rename Symbol on a keyword
+  -- Rename Symbol on a keyword
   let okText :=
     "theorem t (p q : Prop) (hp : p) (hq : q) : p ∧ q := by\n  constructor\n  · exact hp\n  · \
     exact hq\n\ndef double (n : Nat) : Nat := 2 * n\n"

@@ -9,10 +9,18 @@ import IdeilGui.Loop
 import Ideil.UI.EngineBridge
 import LeanTests.Support
 
-/-! F-V (fix pass for the end-of-round verification V) regression checks for QA6-519..523
-(docs/decisions/WP3-FV-fixes.md), run from `LeanTests/Gui.lean`'s `main` on pure state and the
-stub backend. The engine side (the `Try exact? here` search, the watchdog rule) is in
-`LeanTests/Engine.lean` and `tests/engine/run.sh`. -/
+/-!
+# QA fixes: end-of-round verification of the third round
+
+Regression checks for the fixes after the end-of-round verification of the third round (the rows
+of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
+The engine side (the `Try exact? here` search, the watchdog rule) is in `LeanTests/Engine.lean`
+and `tests/engine/run.sh`.
+
+## References
+
+* `docs/decisions/WP3-FV-fixes.md`
+-/
 
 namespace FVFixes
 
@@ -22,7 +30,7 @@ open LeanTests.Support (Check)
 def keyOf (s : String) : Option Event := (Input.decodeStringEv s)[0]?
 
 def run (check : Check) : IO Unit := do
-  -- QA6-519: Terminal.app's Shift-F5..F12 (VT220 F13..F20 numbering, measured with `cat -v`)
+  -- Terminal.app's Shift-F5..F12 (VT220 F13..F20 numbering, measured with `cat -v`)
   let esc := "\x1b["
   let shifted := [(25, 5), (26, 6), (28, 7), (29, 8), (31, 9), (32, 10), (33, 11), (34, 12)]
   for (code, n) in shifted do
@@ -53,7 +61,7 @@ def run (check : Check) : IO Unit := do
     (match s1.overlay with | some (.contextMenu _) => true | _ => false)
       s!"{repr (s1.overlay.isSome)}"
 
-  -- QA6-522: `Try exact? here` on a `sorry`
+  -- `Try exact? here` on a `sorry`
   let text := "theorem t (a b : Nat) : a + b = b + a := by sorry\n"
   let place : UICodeAction :=
     { title := CodeActions.tryExactTitle, kind? := some "quickfix", runAt? := some ⟨0, 44⟩ }
@@ -118,7 +126,7 @@ def run (check : Check) : IO Unit := do
       log.any fun l => (l.splitOn "Try exact? here").length > 1)
     s!"{labels sh.st}"
 
-  -- QA6-521: F5 (tree refresh) scans the workspace again for quick open; a first save joins it
+  -- F5 (tree refresh) scans the workspace again for quick open; a first save joins it
   let td : EditorDoc := { buf := Buffer.ofString "x\n", doc := { path := "/w/A.lean" } }
   let q0 : State := { docs := #[td], cols := 120, rows := 30, tree := { root := "/w", cwd := "/w" },
                       scan := some #["A.lean"] }
@@ -135,7 +143,7 @@ def run (check : Check) : IO Unit := do
   check "QA6-521: a file outside the root is not added"
     ((q0.markSaved { path := "/elsewhere/B.lean" }).scan == some #["A.lean"]) ""
 
-  -- QA6-523: markdown escapes in hover docstrings
+  -- markdown escapes in hover docstrings
   let raw :=
     "The `k`-th binary digit \\(indexed from `k = 0`\\) of \\[x\\] \\*bold\\* a\\_b; `\\(code\\)` \
     c:\\\\ d"

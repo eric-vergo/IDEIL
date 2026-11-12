@@ -13,13 +13,16 @@ import Ideil.Project.BlueprintAnchors
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 5 B8: web tabs in the main window, run from `LeanTests/Gui.lean`'s `main`.
+/-!
+# Web tab tests
+
+Checks for web tabs in the main window, run from `LeanTests/Gui.lean`'s `main`.
 
 1. The stub's `webview …` lines: a tab shows its view once (cells → points), a tab switch hides it,
    an overlay hides it and its close shows it again, two in a split, detach / dock (`dock` event),
    a load, the tab closed (`webview close`), a detached window's `closed`.
 2. Toolbar geometry and clicks, focus events, the jump URLs (`lean:decl/…`, `lean:source/…`, the
-   round-4 `lean:Name`), the jump to the other group, the terminal viewer's events.
+   older `lean:Name`), the jump to the other group, the terminal viewer's events.
 3. Blueprint: Open and Reveal (`siteServed`, `findNode`, `revealFound`), the declaration at the
    cursor, the context menu row, the menus.
 4. `Project.BlueprintAnchors` on `tests/fixtures/web-site` (anchors, `«…»` names, source paths)
@@ -28,7 +31,10 @@ import LeanTests.Support.Mouse
    (GET, 404, `..` refused, a percent-encoded unicode and apostrophe path, ranges, HEAD, the
    directory redirect).
 
-docs/decisions/WP5-B8-webview-embed.md. -/
+## References
+
+* `docs/decisions/WP5-B8-webview-embed.md`
+-/
 
 namespace B8Web
 
@@ -60,8 +66,8 @@ def stubPart (check : Check) : IO Unit := do
   let r ← Stub.new 140 40
   let b := Stub.backend r
   let webLines : IO (Array String) := do return (← Stub.take r).filter (·.startsWith "webview")
-  -- open: the tab and one show (cells → points: the stub's cell is 8 × 15 at 100 %, round 5 V1's 12
-  -- pt)
+  -- open: the tab and one show (cells → points: the stub's cell is 8 × 15 at 100 %, the pixel
+  -- chrome's cell is 12 pt)
   let (s1, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
   let some sh ← step b {} { st := s1 } | check "B8 step" false ""; return
   let l1 ← webLines

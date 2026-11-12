@@ -10,13 +10,20 @@ import IdeilGui.Script
 import Ideil.UI.EngineBridge
 import LeanTests.Support
 
-/-! Round 4 B3, updated by round 5 B8: Open URL in Web View now opens a web tab (the round-4 window,
-`c/ideil_gui_web.m`, is gone). Run from `LeanTests/Gui.lean`'s `main`: the prompt, the tab through
-the
-stub (`webview show 1 https://example.org/ …`), Close Web View (the tab closes, `webview close 1`), the
+/-!
+# Web view command tests
+
+Checks for Open URL in Web View, which opens a web tab, and Close Web View, run from
+`LeanTests/Gui.lean`'s `main`: the prompt, the tab through the stub
+(`webview show 1 https://example.org/ …`), Close Web View (the tab closes, `webview close 1`), the
 UI config's `webFrame` kept as read, the terminal's browser fallback, the prompt's clickable row,
-the menu entries and the mouse-only script. docs/decisions/WP4-B3-web-window.md,
-docs/decisions/WP5-B8-webview-embed.md. -/
+the menu entries and the mouse-only script.
+
+## References
+
+* `docs/decisions/WP4-B3-web-window.md`
+* `docs/decisions/WP5-B8-webview-embed.md`
+-/
 
 namespace B3Web
 

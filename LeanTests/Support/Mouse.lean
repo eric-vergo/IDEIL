@@ -5,10 +5,13 @@ Authors: Eric Vergo
 -/
 import Ideil.UI.App
 
-/-! Round 6 B4: mouse events on cells, the shapes most test files copied (`mouse` ×10, `press` /
-`release` / `click` built on it). A separate namespace: `press` and `click` also name other
-things in some test files (a key press, a press+release list, a state step), which keep theirs and
-do not open this one. -/
+/-!
+# Mouse event helpers for tests
+
+Mouse events on cells: `mouse`, and `press` / `release` / `click` built on it. They live in a
+separate namespace: `press` and `click` also name other things in some test files (a key press,
+a press+release list, a state step), which keep theirs and do not open this one.
+-/
 
 namespace LeanTests.Support.Mouse
 

@@ -12,9 +12,17 @@ import Ideil.Project.Setup
 import Ideil.Project.ThemeFile
 import LeanTests.Support
 
-/-! Round 5 F-12: the fixes of the QA-1 + QA-2 pass (`docs/qa/round6/FINDINGS-12.md`, the
-`QA8-1xx` / `QA8-2xx` rows of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`.
-Status: `docs/status/WP5-F12.md`. -/
+/-!
+# QA fixes: first two real-input passes of the fifth round
+
+Regression checks for the fixes of the first two real-input QA passes of the fifth round
+(`docs/qa/round6/FINDINGS-12.md` and the matching rows of `docs/qa/BUGS.md`), run from
+`LeanTests/Gui.lean`'s `main`.
+
+## References
+
+* `docs/status/WP5-F12.md`
+-/
 
 namespace F12Round5
 
@@ -34,7 +42,7 @@ def gui (cols := 140) (rows := 40) (infoview := true) : State :=
              prefs := { s.prefs with sidebar := true, infoview } }.initTheme {}
   ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
 
-/-- QA8-103: the blueprint page beside the code survives focus on the Lean side. -/
+/-- the blueprint page beside the code survives focus on the Lean side. -/
 def splitInfoview (check : Check) : IO Unit := do
   -- the QA repro: 140 × 40, sidebar on, the infoview on, the page in the other group
   let (s1, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint" (side := true)
@@ -93,7 +101,7 @@ def splitInfoview (check : Check) : IO Unit := do
   let g := cmd (gui) .toggleInfoview |> (cmd · .toggleInfoview)
   check "QA8-103 no split: the infoview shows as before" ((layout g).infoview.w > 0) ""
 
-/-- QA8-112: the engine's workspace for a file of a path package is the enclosing root's. -/
+/-- the engine's workspace for a file of a path package is the enclosing root's. -/
 def nestedWorkspace (check : Check) : IO Unit := do
   let fx ← Ideil.Project.absolutize "tests/fixtures/nestedpkg"
   check "QA8-112 normPath / isUnder" (Path.normPathRooted "/a/./b/../c" == "/a/c" &&
@@ -138,7 +146,7 @@ def nestedWorkspace (check : Check) : IO Unit := do
       ((wp.map (·.root)) == some (tmp / ".lake" / "out" / "p") && (wq.map (·.root)) == some tmp)
       s!"{repr (wp.map (·.root))} {repr (wq.map (·.root))}"
 
-/-- QA8-101: rows of an engine answer for an older text follow the current text at once. -/
+/-- rows of an engine answer for an older text follow the current text at once. -/
 def outlineStale (check : Check) : IO Unit := do
   let sym (n : String) (l : Nat) : UISymbol :=
     { name := n, kind := "declaration", selection := (⟨l, 4⟩, ⟨l, 4 + n.length⟩), depth := 0,
@@ -172,7 +180,7 @@ def outlineStale (check : Check) : IO Unit := do
     #[sym "a" 0, sym "b" 1, { sym "inst" 1 with name := "instReprB" }]
   check "QA8-101 an answer for the current text: unchanged" (m4.size == 3) s!"{m4.map (·.name)}"
 
-/-- QA8-107: a failed load keeps the URL, says why, and ⟳ loads it again; QA8-104: a jump from a
+/-- a failed load keeps the URL, says why, and ⟳ loads it again; a jump from a
 detached page raises the main window. -/
 def webFail (check : Check) : IO Unit := do
   let (s1, _) := (gui).openWebTab "https://127.0.0.1:9/nothing" "Web View"
@@ -202,7 +210,7 @@ def webFail (check : Check) : IO Unit := do
   let (_, c6) := s5.webAction ((s5.webTab? 1).getD w3) .reload
   check "QA8-107 ⟳ on a loaded page is a reload"
     (c6.any fun | .io (.webTabGo 1 "reload") => true | _ => false) ""
-  -- QA8-104: the detached page's jump
+  -- the detached page's jump
   let (d1, _) := s5.detachWebTab 1
   let (_, cj) := evs d1 [.app (.webEvent "jump" 1 "lean:decl/t")]
   check "QA8-104 a jump from a detached page brings the main window forward (webTabGo id main)"
@@ -211,7 +219,7 @@ def webFail (check : Check) : IO Unit := do
   check "QA8-104 a jump from a docked page does not"
     (!cj2.any fun | .io (.webTabGo _ "main") => true | _ => false) ""
 
-/-- QA8-110: View ▸ Custom Theme reads the theme file again each time. -/
+/-- View ▸ Custom Theme reads the theme file again each time. -/
 def themeReread (check : Check) : IO Unit := do
   let g := { (gui) with themeCustom? := some ThemeSpec.light }
   let (_, c) := Command.run .themeCustom g
@@ -234,7 +242,7 @@ def themeReread (check : Check) : IO Unit := do
       (s3.message == "No gone.conf (Preferences: Save Theme writes one)" && s3.themeCustom?.isNone)
       s3.message
 
-/-- QA8-102 / QA8-108 / QA8-111 and the stale-message rough edges. -/
+/-- Several small fixes: the stale-message rough edges and a few one-line cases. -/
 def smallOnes (check : Check) : IO Unit := do
   let (w, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
   check "QA8-102 OUTLINE on a web tab: nothing (no `(symbols unavailable)`)"
@@ -263,7 +271,7 @@ def smallOnes (check : Check) : IO Unit := do
   check "QA8-108 right press on the web tab: no Diff with HEAD / Compare With…"
     (!shown.isEmpty && !shown.contains "Diff with HEAD" && !shown.contains "Compare With…" &&
       shown.contains "Move to New Window") s!"{shown}"
-  -- QA8-111: Reveal on a non-Lean tab
+  -- Reveal on a non-Lean tab
   let (r1, c1) := w.reveal
   check
     "QA8-111 Reveal in Blueprint on a non-Lean tab: says it needs a Lean declaration, looks \

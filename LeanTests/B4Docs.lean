@@ -11,12 +11,16 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 B4: Mathlib docs lookup (`Ideil/UI/DocsUrl.lean`, `Ideil/UI/RunDocs.lean`), run from
+/-!
+# Mathlib documentation lookup tests
+
+Checks for the Mathlib docs lookup (`Ideil/UI/DocsUrl.lean`, `Ideil/UI/RunDocs.lean`), run from
 `LeanTests/Gui.lean`'s `main`: the path → module page table (8 cases: Mathlib, Batteries, Init,
 Std, Lean, Lake, project-local, a realpath-prefixed root), `fullNameOfSignature`, the reducer on
 `EngineUpdate.docs` (GUI → `webOpen`, terminal → `openUrl`, project-local → message), the
 command, key, palette title, Go menu and context-menu entries, the stub backend's `web open
-https://…#Nat.add_comm`, and the cells of `tests/gui/open_docs_mouse.txt`. -/
+https://…#Nat.add_comm`, and the cells of `tests/gui/open_docs_mouse.txt`.
+-/
 
 namespace B4Docs
 

@@ -12,13 +12,21 @@ import Ideil.Project.Build
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 4 B1: blueprint build / serve / cancel (`Ideil/Project/Build.lean`,
+/-!
+# Blueprint build, serve and cancel tests
+
+Checks for the blueprint build / serve / cancel feature (`Ideil/Project/Build.lean`,
 `Ideil/Project/Workspace.lean`, `Ideil/UI/RunBlueprint.lean`, the panel button row), run from
 `LeanTests/Gui.lean`'s `main`: the `vbp` arguments, the Preview URL and progress parsing,
 `parseOutput` on a vbp error, `Workspace.blueprint?` per marker on temp dirs, the reducer (commands
 → `Cmd.blueprint`, the mirror, the pending open), the status item (text, hit, hand), the `[Cancel]`
 button (`Panel.buttons` / `buttonAt`, the click, the hand), the Blueprint menu, the hook through the
-stub and the mouse-only script's pinned cells. docs/status/WP4-B1.md. -/
+stub and the mouse-only script's pinned cells.
+
+## References
+
+* `docs/status/WP4-B1.md`
+-/
 
 namespace B1Blueprint
 
@@ -191,7 +199,7 @@ def run (check : Check) : IO Unit := do
   let pIdx := (RunChrome.findSubLast pt "| blueprint").getD 0
   check "B1 statusHit (plain bar): | blueprint" (RunChrome.statusHit plainHit (pIdx + 4) ==
     some .blueprint && RunChrome.statusHit plainHit (pIdx + 1) == none) s!"{pIdx} {pt}"
-  -- 6. Blueprint: Open and the pending open (round 5 B8: a web tab over the in-process server)
+  -- 6. Blueprint: Open and the pending open (a web tab over the in-process server)
   let (p1, pc) := cmd g .blueprintOpen  -- no _out: build first
   check "B1 Blueprint: Open with no site builds first (B8: site.pending?)"
     (pc.contains (.blueprint .build) &&
@@ -260,7 +268,7 @@ def run (check : Check) : IO Unit := do
     (!kc2.contains (.blueprint .cancelBuild)) ""
   -- a dimmed progress line in the Build panel
   let cell := scr.get (l.panel.y + 3) l.panel.x
-  -- round 5 V2: Dark 2026 paints default backgrounds
+  -- Dark 2026 paints default backgrounds
   check "B1 progress line dimmed" ((rowAt (l.panel.y + 3)).startsWith "Blueprint: starting" &&
     cell.style.fg == rs.theme.dim.fg &&
     (cell.style.bg == rs.theme.dim.bg || rs.theme.dim.bg == .default))
@@ -276,15 +284,15 @@ def run (check : Check) : IO Unit := do
       !Command.blueprintOpenBrowser.guiOnly &&
     Command.all.contains .buildCancel && Command.all.contains .blueprintOpen) ""
   let bp := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) => es.map (·.title)
-  -- round 5 B8: Reveal  -- round 4 B5: the last group (M3: Scratchpad moved to Lean)
+  -- Reveal: the last group (Scratchpad is in the Lean menu)
   check "B1 Blueprint menu between Git and Terminal"
     (bp == some #["Build", "Rebuild (force)", "Build and Serve", "Stop Server", "", "Open",
     "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Ready to Prove",
     "Sorry Tracker"] &&
-    -- round 4 M3: the bar
+    -- the bar
     (Menu.menus.map (·.1)) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint",
       "Terminal", "Window", "Help"]) s!"{repr bp}"
-  -- round 4 M3: moved from View
+  -- moved from View
   check "B1 Lean menu: Cancel Build" ((Menu.menus.find? (·.1 == "Lean")).any fun (_, its) =>
     its.any (·.title == "Cancel Build")) ""
   check "B1 Script.parse: menu Blueprint Build and Serve"
@@ -302,7 +310,7 @@ def run (check : Check) : IO Unit := do
   let some _ ← step b hooks { sh with st := running sh.st } | check "B1 step 2" false ""; return
   check "B1 stub: the [Cancel] click → onBlueprint .cancelBuild"
     ((← ops.get) == #[.build, .cancelBuild]) s!"{repr (← ops.get)}"
-  -- terminal (round 5 B8): Blueprint: Open asks for the standalone viewer
+  -- terminal: Blueprint: Open asks for the standalone viewer
   let tserved := { served with isGui := false }
   let (_, tc) := cmd tserved .blueprintOpen
   check "B1 terminal: Blueprint: Open → viewerOpen url" (hasJob tc (· == .viewerOpen "http://127.0.0.1:8124/")) s!"{repr tc}"
@@ -318,7 +326,7 @@ def run (check : Check) : IO Unit := do
     (script.splitOn s!"mouse press {sc.1} {sc.2}").length > 1) s!"cancel {cc} status {sc}"
   check "B1 script: every Blueprint menu item and Lean ▸ Cancel Build"
     (["menu Blueprint Build\n", "menu Blueprint Build and Serve", "menu Blueprint Stop Server",
-    -- round 4 M3: Lean menu
+    -- Lean menu
     "menu Blueprint Open in Web View", "menu Blueprint Open in Browser", "menu Lean Cancel Build",
       "menu View Close Web View"].all fun m => (script.splitOn m).length > 1) ""
 

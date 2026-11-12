@@ -11,9 +11,16 @@ import Ideil.UI.EngineBridge
 import Ideil.Project.Search
 import LeanTests.Support
 
-/-! F (round-3 final fix round) regression checks for QA6-501..516
-(docs/decisions/WP3-F5-fixes.md), run from `LeanTests/Gui.lean`'s `main` on pure state and the
-stub backend. -/
+/-!
+# QA fixes: final fix round of the third round
+
+Regression checks for the final fix round of the third round (the rows of `docs/qa/BUGS.md`), run
+from `LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
+
+## References
+
+* `docs/decisions/WP3-F5-fixes.md`
+-/
 
 namespace F5Fixes
 
@@ -25,7 +32,7 @@ def docAt (path text : String) : EditorDoc :=
 def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
 def run (check : Check) : IO Unit := do
-  -- QA6-501: documented / attributed / private declarations get their mark on the keyword line
+  -- documented / attributed / private declarations get their mark on the keyword line
   -- (the ranges and selections are those of `tests/engine/fixtures/docdecl.status.expected`)
   let src :=
     "/-- A documented theorem. -/\ntheorem a1 : 1 = 1 := rfl\n\ntheorem a2 : 2 = 2 := rfl\n\n/-- \
@@ -54,7 +61,7 @@ def run (check : Check) : IO Unit := do
   let st := { st with docs := st.docs.modify 0 fun d => { d with declStatus := some ds } }
   check "declMark ✓✓ on a1 (QA6-501)" ((Chrome.declMark st 1).map (·.1) == some "✓✓")
     s!"{repr ((Chrome.declMark st 1).map (·.1))}"
-  -- QA6-504: input prompts in the command bar show their title (both shells)
+  -- input prompts in the command bar show their title (both shells)
   for gui in [false, true] do
     let r0 :=
       { State.ofDoc (docAt "/w/a.lean" "theorem t : True := trivial") 120 40 with isGui := gui }
@@ -70,7 +77,7 @@ def run (check : Check) : IO Unit := do
     check s!"replace confirmation shows its match count (gui {gui}) (QA6-504)"
       ((txt2.splitOn "8 matches in 2 files?").length == 2 && (txt2.splitOn "Esc cancels)").length ==
         2) txt2
-  -- QA6-505: a declined check naming a `sorry` theorem is not a kernel failure (`?`, not `✗`)
+  -- a declined check naming a `sorry` theorem is not a kernel failure (`?`, not `✗`)
   let vd (o : Ideil.Kernel.Verify.Outcome) : Ideil.Kernel.Verify.Verdict :=
     { outcome := o, failingDecl? := some `todo }
   let fd := EngineBridge.kernelFacts none (some (1, vd .declined)) 1
@@ -82,7 +89,7 @@ def run (check : Check) : IO Unit := do
     (Chrome.declGlyph { todo with kernel := kernelStateOf f 9 9 todo.constants }).map (·.1)
   check "declined check: sorry theorem keeps `?` (QA6-505)" (gl fd == some "?") s!"{gl fd}"
   check "rejected check: the named theorem is `✗` (QA6-505)" (gl fr == some "✗") s!"{gl fr}"
-  -- QA6-502: the reload rule (pure part)
+  -- the reload rule (pure part)
   let clean : EditorDoc :=
     { buf := Buffer.ofString "a\nb\nc",
       doc := { path := "/w/x.lean", existed := true, mtime := some (10, 5) } }
@@ -111,7 +118,7 @@ def run (check : Check) : IO Unit := do
   let (_, fc) := Command.run .refreshTree (State.ofDoc clean 100 30)
   check "disk: audit and F5 re-read the tabs first (QA6-502)"
     (rc[0]? == some (.checkDisk true) && fc[0]? == some (.checkDisk true)) s!"{repr rc} {repr fc}"
-  -- QA6-507: File > New File: an untitled tab, Save asks for the path
+  -- File > New File: an untitled tab, Save asks for the path
   let nf0 :=
     { State.ofDoc (docAt "/w/a.lean" "def a := 1") 100 30 with tree := FileTree.ofRoot "/w" "/w" }
   let (nf1, nc1) := Command.run .newFile nf0
@@ -131,7 +138,7 @@ def run (check : Check) : IO Unit := do
     (ns2.cur.doc.path.toString == "/w/sub/new.lean" && !ns2.cur.untitled && sc2 ==
       #[.save, .docSwitched])
     s!"{ns2.cur.doc.path} {repr sc2}"
-  -- QA6-503: rename / references are file-local and say so; other files are counted textually
+  -- rename / references are file-local and say so; other files are counted textually
   check "mentionsWord: whole identifiers only (QA6-503)"
     (Search.mentionsWord "exact chi4_natCast x" "chi4_natCast" && Search.mentionsWord
       "(Foo.chi4_natCast)" "chi4_natCast" &&
@@ -148,7 +155,7 @@ def run (check : Check) : IO Unit := do
     Ideil.Rt.IO.writeFile (mt / "C.lean") "example : True := chi4'\n"
     let nm ← Ideil.Project.Search.filesMentioning mt "chi4" (mt / "A.lean")
     check "filesMentioning counts the other .lean files (QA6-503)" (nm == 1) s!"{nm}"
-  -- QA6-516: an axiom the Solution declares is listed once, where it is used, and not as a helper
+  -- an axiom the Solution declares is listed once, where it is used, and not as a helper
   let ad (n k : String) (l : Nat) (ax : Array String := #[]) : UIAuditDecl :=
     { name := n, kind := k, line := l, typeText := "T", hasSorry := false, axioms := ax }
   let rep := Comparator.compare #[ad "rho_irrational" "theorem" 0]
@@ -163,7 +170,7 @@ def run (check : Check) : IO Unit := do
     #[ad "qa_ax" "axiom" 0 #["qa_ax"], ad "t" "theorem" 1]
   check "audit: an unused declared axiom still fails the audit (QA6-516)"
     (rep2.verdict == "✗ Solution differs: extra axioms: qa_ax (declared, unused)") rep2.verdict
-  -- QA6-511: a diff tab drops the infoview (the preference is kept)
+  -- a diff tab drops the infoview (the preference is kept)
   let dv0 := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with }
   let dv0 := dv0.setShowGoals true
   let dd := DiffData.make "a.lean" "HEAD" #["def a := 1"] #["def a := 2"]
@@ -171,11 +178,11 @@ def run (check : Check) : IO Unit := do
   check "diff tab: no infoview, preference kept (QA6-511)"
     (dv.cur.kind.isDiff && (layout dv).infoview.isEmpty && !(layout dv0).infoview.isEmpty &&
       dv.prefs.infoview) ""
-  -- QA6-513: the GUI status bar starts one cell in
+  -- the GUI status bar starts one cell in
   let g := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 120 40 with isGui := true }
   check "GUI status bar: one cell of padding (QA6-513)" ((statusText g).startsWith " IDEiL" &&
     (statusText { g with isGui := false }).startsWith "IDEiL") (statusText g)
-  -- QA6-515: undo of an edit while the Search tab lists hits searches again
+  -- undo of an edit while the Search tab lists hits searches again
   let su0 :=
     { State.ofDoc (docAt "/w/a.lean" "def foo := 1") 100 30 with tree := FileTree.ofRoot "/w" "/w" }
   let (su1, _) := su0.startSearch "foo"
@@ -186,13 +193,13 @@ def run (check : Check) : IO Unit := do
   check "undo with the Search tab open searches again (QA6-515)"
     (su4.search.running.isSome && cu4.any (fun | .io (.searchFiles ..) => true | _ => false))
       s!"{repr cu4}"
-  -- QA6-112: the title bar follows the theme (light for Light+)
+  -- the title bar follows the theme (light for Light+)
   let tg := { State.ofDoc (docAt "/w/a.lean" "def a := 1") 100 30 with isGui := true }
   let (tl, _) := Command.run .themeLight tg
   let (td, _) := Command.run .resetThemeDark tl
   check "theme lightness for the title bar (QA6-112)"
     (themeIsLight tl.theme && !themeIsLight td.theme && !themeIsLight tg.theme) ""
-  -- QA6-509: the quit finds the app's descendants (grandchildren too) and kills them
+  -- the quit finds the app's descendants (grandchildren too) and kills them
   let sh ← Ideil.Rt.IO.spawn { cmd := "sh", args := #["-c", "sleep 30 & wait"], stdout := .null,
                                stderr := .null }
   IO.sleep 300
@@ -205,7 +212,7 @@ def run (check : Check) : IO Unit := do
   let after ← Ideil.Rt.IO.descendants sh.pid.toNat
   discard <| sh.wait
   check "killAll: no child left (QA6-509)" after.isEmpty s!"{after}"
-  -- QA6-111: the GUI key reference has the rounded outline, no `+--+` frame
+  -- the GUI key reference has the rounded outline, no `+--+` frame
   let gh := { g with mode := .help }
   let hr := helpRect gh.cols gh.rows true
   let hasBox := (decorations gh (layout gh)).any fun
@@ -216,12 +223,12 @@ def run (check : Check) : IO Unit := do
   let th := rows (frame { gh with isGui := false })
   check "TUI Key Reference keeps its frame (QA6-111)"
     (th.any fun r => (r.splitOn "+---").length > 1) ""
-  -- QA6-510: `ƒ` (U+0192) is in the GUI font's fixed glyph ranges
+  -- `ƒ` (U+0192) is in the GUI font's fixed glyph ranges
   if ← System.FilePath.pathExists "c/ideil_gui_font.c" then
     let src ← IO.FS.readFile "c/ideil_gui_font.c"
     check "GUI font ranges include U+0192 ƒ (QA6-510)" ((src.splitOn "{0x192, 0x192}").length == 2)
       ""
-  -- QA6-506: the test executables never touch the user's ~/.config/ideil (main sets the flags)
+  -- the test executables never touch the user's ~/.config/ideil (main sets the flags)
   let rf ← Ideil.Project.Tree.recentFile
   let tf ← Ideil.Project.ThemeFile.path
   let (saved, _) ← Ideil.Project.ThemeFile.saveHome Ideil.UI.ThemeSpec.darkPlus

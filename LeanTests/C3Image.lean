@@ -9,11 +9,18 @@ import IdeilGui.Render
 import IdeilGui.Script
 import LeanTests.Support
 
-/-! Round 4 C3 (image viewer) checks, run from `LeanTests/Gui.lean`'s `main`: header probes on
-the fixtures `tests/fixtures/img/*` (`scripts/gen-img-fixtures.py`), the image tab (open, keys,
-mouse, zoom steps, Esc), the terminal box, `View.images`, the stub's `image …` lines (resent only
-on change), the pointer over the toolbar, and the cells `tests/gui/image_mouse.txt` clicks.
-See docs/decisions/WP4-C3-image.md. -/
+/-!
+# Image viewer tests
+
+Checks for the image viewer, run from `LeanTests/Gui.lean`'s `main`: header probes on the fixtures
+`tests/fixtures/img/*` (`scripts/gen-img-fixtures.py`), the image tab (open, keys, mouse, zoom
+steps, Esc), the terminal box, `View.images`, the stub's `image …` lines (resent only on change),
+the pointer over the toolbar, and the cells `tests/gui/image_mouse.txt` clicks.
+
+## References
+
+* `docs/decisions/WP4-C3-image.md`
+-/
 
 namespace C3Image
 

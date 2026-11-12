@@ -11,11 +11,18 @@ import LeanTests.C4Split
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Pass F-V of round 4 (fixes for the real-input verification V, `docs/qa/BUGS.md` QA7-501..505),
-run from `LeanTests/Gui.lean`'s `main`: one session per folder whatever its spelling (501), the
-embedded engine's scratch guard (502; the engine side is `embeddedScratchGuardTests` in
-`LeanTests/Engine.lean`), a middle press on the unfocused group's tab (503), the chrome status
-bar's file label slot (505). QA7-504 is `scripts/mac-menu-check.sh`. docs/decisions/WP4-FV-fixes.md.
+/-!
+# QA fixes: real-input verification of the fourth round
+
+Regression checks for the fixes after the real-input verification of the fourth round (the rows
+of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`: one session per folder whatever its
+spelling, the embedded engine's scratch guard (the engine side is `embeddedScratchGuardTests` in
+`LeanTests/Engine.lean`), a middle press on the unfocused group's tab, the chrome status bar's
+file label slot. The macOS menu fix is covered by `scripts/mac-menu-check.sh`.
+
+## References
+
+* `docs/decisions/WP4-FV-fixes.md`
 -/
 
 namespace FVRound4
@@ -24,7 +31,7 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Project
 open LeanTests.Support (Check evs withTempDir)
 open LeanTests.Support.Mouse (click mouse)
 
-/-- QA7-505: a rok4-like GUI state (chrome on): `RokickiConstant/Defs.lean`, three tabs, `⑂ main`.
+/-- a rok4-like GUI state (chrome on): `RokickiConstant/Defs.lean`, three tabs, `⑂ main`.
 -/
 def rok (cols : Nat) (eng : String) : State :=
   let d : EditorDoc := { doc := { path := "/tmp/rok4/RokickiConstant/Defs.lean", existed := true,
@@ -43,7 +50,7 @@ def hitRow (s : State) : String := String.ofList ((List.range s.cols).map fun c 
   | some .lang => 'l' | some _ => '?' | none => '.')
 
 def run (check : Check) : IO Unit := do
-  -- QA7-501: one session per folder, whatever its spelling
+  -- one session per folder, whatever its spelling
   withTempDir fun tmp => do
     let proj := tmp / "proj"
     IO.FS.createDirAll proj
@@ -77,7 +84,7 @@ def run (check : Check) : IO Unit := do
         ((← Session.loadFrom (sdir / Session.fileName real) "/elsewhere").isNone) ""
     finally
     Session.testDir.set none
-  -- QA7-502: the guard in front of the embedded engine's scratch evaluation
+  -- the guard in front of the embedded engine's scratch evaluation
   let called ← IO.mkRef 0
   let fake : String → IO (Array Ideil.Engine.Diagnostic) := fun _ =>
     do called.modify (· + 1); pure #[]
@@ -87,7 +94,7 @@ def run (check : Check) : IO Unit := do
     (ds.size == 1 && ds[0]!.message == Ideil.Engine.embeddedEvalRefusedMsg && ds2.isEmpty &&
       (← called.get) == 1)
     s!"{repr ds} {← called.get}"
-  -- QA7-503: a middle press on a tab of the unfocused group closes it (C4's refocus + re-dispatch)
+  -- a middle press on a tab of the unfocused group closes it (C4's refocus + re-dispatch)
   let g0 := C4Split.guiState (C4Split.three 140 36) 140 36
   let g1 := C4Split.cmd g0 .splitEditor  -- G2 focused (blank), G1 = a b c
   let g1f := (g1.focusGroup 0).1
@@ -106,7 +113,7 @@ def run (check : Check) : IO Unit := do
       (g2.isSplit && g2.activeGroup == 0 && g2.docs.map (·.tabName) == #["a.lean", "c.lean"])
       s!"{g2.activeGroup} {g2.docs.map (·.tabName)} \
         {(g2.other?.map fun o => o.docs.map (·.tabName))}"
-    -- the focused group's middle press still closes there (M2)
+    -- the focused group's middle press still closes there
     let (g3, _) := evs g1f (click bc l1f.tabBar.y .middle)
     check "QA7-503 the focused group's middle press is unchanged"
       (g3.activeGroup == 0 && g3.docs.map (·.tabName) == #["a.lean", "c.lean"])
@@ -131,7 +138,7 @@ def run (check : Check) : IO Unit := do
       (h1.isSplit && h1.activeGroup == 1 && !h2.isSplit && h2.docs.map (·.tabName) == #["b.lean"])
       s!"{h1.isSplit} {h1.activeGroup} {h1.docs.map (·.tabName)} \
         → {h2.isSplit} {h2.docs.map (·.tabName)} {h2.message}"
-  -- QA7-505: the file label keeps its slot as the engine text changes length
+  -- the file label keeps its slot as the engine text changes length
   let engs := ["external ✓", "external ◦ L1 [v4.34.1]", "external ◦ L1 [v4.34.1] (updating…)"]
   for cols in [120, 140, 160] do
     let rows := engs.map fun e => hitRow (rok cols e)
