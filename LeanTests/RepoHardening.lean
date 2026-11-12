@@ -28,8 +28,9 @@ Three inputs that arrive with a folder someone else wrote, run from `LeanTests/G
 
 Parts 1 to 3 (`behaviour`) use only `Git.status` / `diffU0` / `show`, `parseToolchain`,
 `toolchainProblem?`, `binDir`, `Ignore.parse` / `ignored` / `globName`, which existed before the
-fix, so they run unchanged against the parent commit, where they fail. Part 4 (`pureChecks`) checks the
-pure functions the fix added (`guardedArgs`, `localFilters`, `toolchainDir?`, `globNameRef`).
+fix, so they run unchanged against the parent commit, where they fail. Part 4 (`pureChecks`)
+checks the pure functions the fix added (`guardedArgs`, `localFilters`, `toolchainDir?`,
+`globNameRef`).
 -/
 
 namespace RepoHardening

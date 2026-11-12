@@ -63,9 +63,9 @@ take the editor down with it.
   toolchain directory, so `lake` and the external engine run the project's own toolchain by full
   path rather than relying on elan's default. The directory is one path component under
   `toolchains/` ({name}`Ideil.Project.toolchainDir?`): a name that starts with `.`, such as `..`,
-  is refused with a message instead of being resolved outside it. A project on another Lean version than IDEiL's 4.35
-  is flagged ({name}`Ideil.Project.Workspace.foreignToolchain?`): only the external engine can
-  check it ({ref "arch-engine-external"}[The External Engine]).
+  is refused with a message instead of being resolved outside it. A project on another Lean
+  version than IDEiL's 4.35 is flagged ({name}`Ideil.Project.Workspace.foreignToolchain?`): only
+  the external engine can check it ({ref "arch-engine-external"}[The External Engine]).
 
 : The search path
 
