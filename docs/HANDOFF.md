@@ -55,8 +55,9 @@ The GUI ships as a macOS app: `bash scripts/bundle-app.sh --test --install` buil
 
 ## Round 6 complete (2026-11-12) — start here
 
-**Round 7 plan: `docs/PLAN-7.md`** (the owner's 22 decisions, packages per track, order for five slots, round rules,
-open points); written 2026-11-12, not yet dispatched. Round 6's state below is still the code's state.
+**Round 7 plan: `docs/PLAN-7.md`**, approved by the owner on 2026-11-12 (31 decisions, packages per track including the
+scale-test packages from `docs/research/round7/SCALE-PNT.md`, order for five slots, round rules; three open points
+left, all about EN6 and FE15); not yet dispatched. Round 6's state below is still the code's state.
 
 **State.** Round 6 is merged on `claude/ideil-research-scope-az6yia` and closed by R (`docs/status/WP6-R.md`):
 final code commit `052a9d00` (later commits: docs and status only); two forced acceptance runs plus one after R's fix end `ACCEPT PASS (14 checks)` with the home

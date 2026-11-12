@@ -1,12 +1,14 @@
 # IDEiL round 7: feel parity, trust, and reach
 
-Approved decisions: `~/.claude/plans/federated-baking-widget.md`, top section "Round 7 — decisions from the
-down-select" (Eric, 2026-11-12). This file is the executable version, written from main `ffad17ac` on the
-research of `docs/research/round7/` (starting point `ROUND7-OPPORTUNITIES.md`). Every package is meant to be
-runnable by an agent that has this file, `docs/AGENT-RULES.md`, the code and the documents it names. Where this file
-and the decisions disagree, **the decisions win** and the overseer is told; where `ROUND7-OPPORTUNITIES.md`
-recommends something the decisions changed (lean-beam instead of plain LSP, a first-open prompt, test hooks this
-round, books bundled, no new Objective-C), this file follows the decisions.
+**Approved by the owner on 2026-11-12.** The open points in section 8 are the only undecided items; everything
+else in this file is decided. The approved overseer plan is `~/.claude/plans/federated-baking-widget.md` (its
+sections "IDEiL Round 7 — plan for approval" and "Round 7 — decisions from the down-select", items 1–30); this file
+is the executable version, written from main `ffad17ac` on the research of `docs/research/round7/` (starting point
+`ROUND7-OPPORTUNITIES.md`) and brought in line with the owner's final answers and the first scale-test findings
+(section 3.8). Every package is meant to be runnable by an agent that has this file, `docs/AGENT-RULES.md`, the code
+and the documents it names. Where this file and the decisions disagree, **the decisions win** and the overseer is
+told; where `ROUND7-OPPORTUNITIES.md` recommends something the decisions changed (lean-beam instead of plain LSP, a
+first-open prompt, test hooks this round, books bundled, no new Objective-C), this file follows the decisions.
 
 The standing rules are `docs/AGENT-RULES.md`; section 5 lists only what this round adds or changes. File and line
 references are from `ffad17ac`; lines drift, re-check before editing.
@@ -24,7 +26,7 @@ The three are **Feel** (VS Code parity in layout, scrolling, pacing and latency,
 provenance a reader can check). The budget: "You can have new agents run after the others complete. The budget is
 for agents at a single time" — **five agents at once, each with one subagent**, follow-on packages queued.
 
-### The 22 decisions, compactly
+### The decisions, compactly (1–22 from the down-select, 23–31 the answers to the plan's open points)
 
 | # | Decision | What it means here |
 |---|---|---|
@@ -35,11 +37,11 @@ for agents at a single time" — **five agents at once, each with one subagent**
 | 5 | VS Code scroll and pacing defaults (50 pt a notch, Option × 5, smooth scrolling off, 120 Hz while moving, idle at zero CPU), **but no new Objective-C**; trackpad momentum may stay approximate | FE5, FE6, FE12; section 3.1 "Without new Objective-C" |
 | 6 | External engine via the FRO's lean-beam (4.36+ toolchains); older toolchains stay limited, with a clear message | EN1–EN4 |
 | 7 | Toolchain bump to 4.36 only after 4.36.0 stable, String-ordering audit first; for lean-beam work now, install the 4.36 toolchain via elan plus a small non-Mathlib 4.36 test project | EN1; nothing bumps IDEiL's own toolchain |
-| 8 | Bundle the Apache-licensed books (Theorem Proving in Lean, the Language Reference); the rest via a download Library, Mathematics in Lean first; FPIL waits on the author; Mechanics of Proof and the Hitchhiker's Guide are links; games user-download only | LB1–LB4 |
-| 9 | The TeX renderer in its own private repository (working name TexMath) | TX1–TX8; section 3.5 "The repository" |
+| 8 | Bundle the Apache-licensed books (Theorem Proving in Lean, the Language Reference); the rest via a download Library, Mathematics in Lean first; FPIL waits on the author; Mechanics of Proof and the Hitchhiker's Guide are links; games user-download only (narrowed by 31) | LB1–LB4; section 3.6 licence table |
+| 9 | The TeX renderer in its own private repository (named by 27) | TX1–TX9; section 3.5 "The repository" |
 | 10 | Tooling stays Python and shell; no porting of gates or generators | no G-packages |
 | 11 | GMP / LGPL left to the release audit | out |
-| 12 | The pinned VS Code copy may be fetched now (scratch folder, own data dirs, never the installed one); the full scale campaign waits | FE3; SC1 is triage only |
+| 12 | The pinned VS Code copy may be fetched now (scratch folder, own data dirs, never the installed one); the full scale campaign waits | FE3; the PrimeNumberTheoremAnd test is folded in (section 3.8) and re-run by SC1 |
 | 13 | Narrow umbrella imports (`lake shake`) and rename round-numbered tests, both as the last package | CL1 |
 | 14 | The manual's source / issue link points at the private repository | PV5 |
 | 15 | Separate product build (no test hooks) and test build this round; acceptance tests both | TR9 |
@@ -50,10 +52,21 @@ for agents at a single time" — **five agents at once, each with one subagent**
 | 20 | Theme fold: not ready; Eric will say when | out until he says |
 | 21 | Installs into `/Applications` on request only | section 5 |
 | 22 | Watch mode on, golden suite only (toggled by the overseer at his request) | section 5 |
+| 23 | Native code: no new Objective-C; new plain C is allowed (100-line rule, ledger) | FE6, FE7, TX4, EN6; section 5 |
+| 24 | Allowed fetches besides the VS Code copy and the 4.36 toolchain with its small non-Mathlib project: KaTeX 0.19.1 source with its test corpus; shallow sources of Theorem Proving in Lean and the Language Reference (report to the overseer first if a fetch exceeds about 500 MB); Mathematics in Lean once. Nothing else large | TX1, LB1, LB4; section 5 |
+| 25 | Resize: VS Code's rule in both directions (scroll kept and clamped; the caret may leave the view) | FE4 |
+| 26 | Workspace trust and existing recent projects: **no migration** — each prompts on its next open | TR7 |
+| 27 | The renderer and its repository are named **LeAnTeX**: a private repository `eric-vergo/LeAnTeX`, created by the TX1 agent with `gh repo create --private` (approved), required by IDEiL as a dependency | TX1–TX9; section 3.5 |
+| 28 | LeAnTeX is **made public early**, once its parser and layout core pass the differential tests, so the public forks can depend on it; publishing is outward-facing: the package that reaches that point stops and the overseer asks the owner; the MIT notices for the KaTeX-derived parts are in place first. Until then fork work for build-time HTML stays on local branches | TX3, TX7; section 3.5 |
+| 29 | Latency: gates use the app's own traces; the owner confirms feel by hand; no capture tool | FE1–FE3, FE6 |
+| 30 | The plan is approved (2026-11-12) | this file |
+| 31 | Games: links only this round | LB3 |
 
 **Implied and uncontested:** the fix-regardless security set (SECURITY S-2 to S-6, S-8, S-9, S-11; HARDENING's
 linear glob and input caps); QoS classes for IDEiL's processes; the Documentation button; the node page for real
-blueprints now; credit Code-OSS; the last step of the round updates `.claude/agents/` and `docs/AGENT-RULES.md`.
+blueprints now; credit Code-OSS; the last step of the round updates `.claude/agents/` and `docs/AGENT-RULES.md`. The
+scale-test packages of section 3.8 (EN5–EN8, FE15, FE16, BP7, TX9) fix what the PrimeNumberTheoremAnd test measured
+and serve the decided goal of performance parity; they add no new scope.
 
 ### Explicitly out of round 7
 
@@ -62,7 +75,8 @@ blueprints now; credit Code-OSS; the last step of the round updates `.claude/age
 - The 4.36 toolchain bump for IDEiL itself, before 4.36.0 stable and the String-ordering audit.
 - A plain-LSP fallback that gives older toolchains hover, definition and the rest: they stay limited (decision 6).
 - The full scale campaign (FLT, Sphere Eversion, Mathlib, other-toolchain projects) until the connection allows;
-  only the scale test already running is folded in (SC1).
+  only the PrimeNumberTheoremAnd test is folded in (section 3.8) and re-run at the end (SC1).
+- The native game player and any game data in the bundle: games are links only (decision 31).
 - The theme fold until Eric says so.
 - GMP / LGPL, `USE_GMP=OFF` experiments: the release audit decides.
 - The release-rights audit itself: it is **the gate after this round**, not a package in it (section 6).
@@ -82,7 +96,8 @@ edits them while it runs), and the **acceptance** (a gate or a measured number).
   `ideil-research`, `ideil-review`, `ideil-forks`). Every dispatch names its model explicitly; the default is Opus.
 - **Sonnet**: *yes* — a Sonnet agent can run the whole package; *helper* — Opus runs it and its one Sonnet
   subagent does the mechanical part; *no* — judgement throughout.
-- **After**: packages that must be merged first. **From**: the candidate id in `ROUND7-OPPORTUNITIES.md` §4.
+- **After**: packages that must be merged first. **From**: the candidate id in `ROUND7-OPPORTUNITIES.md` §4, or a
+  catalogue id of `SCALE-PNT.md` (SCALE-PNT-n).
 
 Shared ledgers that many packages append to (one marked block per package, union-merged by the overseer, as in
 round 6): `docs/FEATURES.md`, `docs/PURITY.md`, `docs/THIRD-PARTY.md`, `mac/Credits.html`, `lakefile.lean` rows,
@@ -117,8 +132,14 @@ the same Mac, file and window). "VS Code" below means the pinned copy of FE3 wit
 | M8 memory | 124 → 277 MB over a long session | ≤ VS Code's sum over its processes, same files open |
 | M9 idle CPU | 0.5–1.1 % of a core | ≤ 1 % and ≤ VS Code |
 | M10 typing and goals under a concurrent build | goal 3.5 s idle, 4.9 s beside 24 default-QoS processes | goal latency under 24 default-QoS burners ≤ 1.2 × idle; keystroke p95 unchanged by a concurrent build |
+| M11 elaboration of a large file (scale test) | 3.3–3.4 × `lake env lean` on large files (62–69 s against 17.6–21 s; 29 s against 8.8 s); 1.04–1.21 × on Rokicki's files of at most 300 lines | ≤ 1.1 × `lake env lean` (SCALE-TESTING §1's budget) on EN5's large reference files and ≤ 1.2 × on its small ones, same diagnostics at the same positions; first full diagnostics ≤ VS Code's on the same file (FE3) |
+| M12 return to an elaborated file (scale test) | a tab or group switch, and Back after a jump into another project file, re-elaborate the whole file (in the test: 24 s for a jump target, then 60 s again on Back) | ≤ 1 s to the finished state, no re-elaboration, while the file's worker is kept (EN6) |
 
-**Without new Objective-C (decision 5), and what it costs.** No new Objective-C is written anywhere this round;
+M11 and M12 come from the PrimeNumberTheoremAnd test (section 3.8), not from `PERF-PARITY.md`; they are
+prerequisites for parity on any real project, because every other row is measured with a file that is checked.
+Their gates are measured on a copy of `/tmp/pnt7` by EN5's script and EN6's scripts, and FE2 reports them as rows.
+
+**Without new Objective-C (decisions 5 and 23), and what it costs.** No new Objective-C is written anywhere this round;
 existing Objective-C files may lose lines or change a constant, nothing more. What this costs:
 
 - *No `NSEvent` precise / phase / momentum flags* (VSCODE-PARITY 2b is dropped). GLFW passes only the delta (it
@@ -136,10 +157,13 @@ existing Objective-C files may lose lines or change a constant, nothing more. Wh
   stays possible; M2's frames-per-second gate measures whether it matters.
 - *Early input poll in C*: raylib's event poll is called at the start of the frame from the existing C loop; the
   idle wait in `c/ideil_gui_idle.m` keeps its peek unchanged.
-- *TexMath glyphs* are drawn through the existing C text path (`c/ideil_gui_uitext.c`) or as bitmaps through the
+- *LeAnTeX glyphs* are drawn through the existing C text path (`c/ideil_gui_uitext.c`) or as bitmaps through the
   existing in-memory image store; no CoreText additions.
 
-New C stays allowed inside the 100-line rule (open point 6 asks Eric to confirm).
+New plain C is allowed (decision 23): every new file under 100 lines, in the lakefile's object table and the ledger.
+
+Latency (decision 29): every latency gate reads IDEiL's own traces (FE1) and, for the VS Code column, its own
+tracing (FE3); there is no screen-capture tool; the owner confirms the feel by hand on a build the overseer names.
 
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
@@ -157,6 +181,8 @@ New C stays allowed inside the 100-line rule (open point 6 asks Eric to confirm)
 | FE12 | Pixel scrolling in the editor | M | FE5, FE11 | ideil-worker | no | F9 |
 | FE13 | Pixel scrolling in panes and lists | M | FE12 | ideil-worker | helper | F9 |
 | FE14 | Documentation button and the Welcome logo above the title | S | — | ideil-worker | yes | P1, R6 (g) |
+| FE15 | Search box and pickers at scale: input as typed, streamed results, VS Code's cap, Go to File race | M | FE5 | ideil-worker | helper | SCALE-PNT-7, 10, 11 |
+| FE16 | Go to Symbol in Workspace | M | EN8 | ideil-worker | no | SCALE-PNT-10 |
 
 **FE1 — Per-frame instrumentation.** Extend `IDEIL_GUI_LIVE_LOG` and `IDEIL_GUI_TRACE` so every frame logs: the
 editor text's left x, the side bar card width, the infoview width, `scrollCol` / `scrollLine` (later the pixel
@@ -174,9 +200,16 @@ metrics need: a timestamped goal-latency probe (`expect goals` with arrival time
 fixture generated at run time for M6, `ps` sampling of the GUI, every worker and the web content processes for
 M8. Output: one JSON per run and a Markdown table. `accept.sh` gets a `parity` row: report-only first, each
 metric switched to failing when the package that owns it lands (M2 with FE5/FE6, M3 with FE6, M10 with FE7, M1 with
-FE9). Owns: `scripts/parity.sh`, `tests/parity/` (new), the `parity` block of **`scripts/accept.sh`**. Acceptance:
-the table on today's main with every metric filled or marked "probe missing" with the reason; the gate's
-self-test fails a planted regression.
+FE9). M11 and M12 are reported as rows from EN5's and EN6's scripts when a copy of `/tmp/pnt7` exists (they are not
+`accept.sh` gates, because `/tmp` does not survive a reboot). Two harness faults the scale test found are fixed
+here: scripted runs request a frame on every loop while steps remain (`IdeilGui/Script.lean`, `frameWanted`), which
+distorts idle-CPU numbers — a script step `idle <ms>` stops those requests while it runs, and M9 is measured only
+inside such a step or after the script ends; and `qa2_cpu.sh` reads a stale pid file when a run name is reused — the
+pid file is written per launch and checked against the live process. Owns: `scripts/parity.sh`, `tests/parity/`
+(new), the `parity` block of **`scripts/accept.sh`**, the `frameWanted` block of **`IdeilGui/Script.lean`** (before
+TR9), `docs/qa/round7/tools/qa2_cpu.sh`. Acceptance: the table on today's main with every metric filled or marked "probe missing" with
+the reason; the gate's self-test fails a planted regression; idle CPU inside an `idle` step of a scripted instance
+within 0.2 % of a core of a script-less instance; a reused run name reads the new pid (test).
 
 **FE3 — VS Code side-by-side harness.** The only large download of the Feel track: a pinned VS Code `darwin-arm64`
 zip and a pinned lean4 extension `.vsix`, into a scratch folder outside every checkout (section 5), launched with
@@ -184,20 +217,22 @@ zip and a pinned lean4 extension `.vsix`, into a scratch folder outside every ch
 scratch `HOME`, under `crashpad-off`, never `/Applications/Visual Studio Code.app` and never Eric's profile. A home
 guard row checks `~/Library/Application Support/Code` and `~/.vscode` before and after. The driver uses the
 installed Playwright (Electron over CDP) from `tests/harness/node_modules`: wheel events with pixel deltas, key
-events, Tracing for frame and input events, `ps` for memory and CPU, the same files and window size as FE2. The
-photon rig is not built this round (open point 5): comparisons are app-level (input dispatch to frame or swap) on
-both sides. Output: `docs/qa/round8/parity/VSCODE.md` with each M-row's VS Code number, which become FE2's targets.
+events, Tracing for frame and input events, `ps` for memory and CPU, the same files and window size as FE2. There is
+no capture tool (decision 29): comparisons are app-level (input dispatch to frame or swap) on both sides, and the
+owner confirms the feel by hand. When a copy of `/tmp/pnt7` exists, M11's VS Code column (time to the first full
+diagnostics of EN5's reference files under the lean4 extension) and M8 with those files open are measured too. Output: `docs/qa/round8/parity/VSCODE.md` with each M-row's VS Code number, which become FE2's targets.
 Owns: `tests/parity/vscode/`, the scratch folder. Acceptance: every M-row has a VS Code number or a stated reason;
 the home guard is clean; nothing written under Eric's VS Code folders.
 
 **FE4 — Keep scroll on resize.** `State.resize` (`Ideil/UI/State/Layout.lean`, `resize` around L244) stops resetting
 `scrollCol` to 0 and stops calling `ensureVisible`; both scroll positions are kept and clamped to the new maximum,
-as VS Code does (open point 3 confirms the vertical half). The clamp needs "the widest visible line", computed
-cheaply from the lines on screen; the docstring's old intent (text that fits after the window grew is shown from
-its start) is kept by that clamp. Live frames (`IdeilGui/Loop.lean` `liveResize`) go through the same path. Owns:
-**`Ideil/UI/State/Layout.lean`** (`resize`, `ensureVisible`). Acceptance: stub checks (1000 → 990 → 1000 pt with the
-caret at column 200 leaves `scrollCol` unchanged; clamp at the new maximum); M1's text-x row passes for scroll; the
-goldens unchanged.
+as VS Code does, **in both directions** (decision 25): the caret may leave the view on a resize and is not brought
+back. The clamp needs "the widest visible line", computed cheaply from the lines on screen; the docstring's old
+intent (text that fits after the window grew is shown from its start) is kept by that clamp. Live frames
+(`IdeilGui/Loop.lean` `liveResize`) go through the same path. Owns: **`Ideil/UI/State/Layout.lean`** (`resize`,
+`ensureVisible`). Acceptance: stub checks (1000 → 990 → 1000 pt with the caret at column 200 leaves `scrollCol`
+unchanged; a height shrink with the caret on the last visible row leaves `scrollLine` unchanged and the caret below
+the view; clamp at the new maximum in both axes); M1's text-x row passes for scroll; the goldens unchanged.
 
 **FE5 — One size-aware wheel path.** A pure module (`Ideil/UI/Wheel.lean`): a signed accumulator in points per
 scrollable surface; notches → `steps × 50 pt`, precise deltas → their points (undoing GLFW's 0.1), Option × 5,
@@ -223,12 +258,14 @@ FE2's M3 gate switched on.
 **FE7 — QoS classes and worker spawn attributes.** Give every thread and process a class: the Lean UI thread
 user-interactive (`pthread_set_qos_class_self_np`), the active file's worker user-initiated, background builds and
 blueprint builds utility (or background), set at spawn with `posix_spawnattr_set_qos_class_np` in `c/ideil_sys.c`;
-a worker whose file stops being active is told to lower its own class over its protocol. In the same spawn call,
+a worker whose file stops being active is told to lower its own class over its protocol (EN6 then keeps such
+workers alive at the lower class instead of replacing them). In the same spawn call,
 **product workers detach from a hosting terminal's crash reporter** (exception ports reset, as
 `scripts/crashpad_off.py` does for the tests), so running IDEiL from a terminal inside VS Code cannot fill Eric's
 disk. Owns: **`c/ideil_sys.c`**, the spawn block of **`Ideil/Rt/IO.lean`** (never concurrently with TR4, which owns
 its `LineReader` block), the spawn sites in `Ideil/Engine/Supervised.lean` and `Ideil/Project/Build.lean`.
-Acceptance: M10 — goal latency beside 24 default-QoS burners ≤ 1.2 × idle (the probe of FE2, five runs, median);
+Acceptance: M10 — goal latency beside 24 default-QoS burners ≤ 1.2 × idle (the probe of FE2, five runs, median;
+re-measured after EN5, because asynchronous elaboration changes how many threads the worker keeps busy);
 a test that a deliberately aborting child of the product build leaves no dump in a watched crash folder;
 `ps -o qos` (or `taskinfo`) shows each class.
 
@@ -256,7 +293,7 @@ a reader for old session files. Owns: `Ideil/UI/Layout/Cells.lean`, **`Ideil/UI/
 **`Ideil/UI/SessionText.lean`**. Acceptance: pty suite byte-identical where the layout is unchanged (differences
 listed and justified); old session files load; the dead cell-first code removed.
 
-**FE11 — Sub-point primitive.** Designed once for pixel scrolling and TexMath: a fractional origin per tile and
+**FE11 — Sub-point primitive.** Designed once for pixel scrolling and LeAnTeX: a fractional origin per tile and
 fractional glyph and rule operations in the `ChromeOp` family (`Ideil/Term/Screen.lean`), drawn by the raylib
 backend at device-pixel positions (C), ignored or rounded by the stub and the terminal. Owns: **`Ideil/Term/Screen.lean`**
 (`ChromeOp`), **`IdeilGui/Backend.lean`**, **`IdeilGui/Raylib.lean`**, **`IdeilGui/Stub.lean`**,
@@ -280,6 +317,30 @@ Acceptance: M2's rows for each surface; the setting off by default and covered b
 equivalent). Owns: `PxSide.lean`, `PxWelcome.lean`, the Welcome golden (one commit, reason stated). Acceptance: a
 stub and a mouse-only GUI script open the docs by the button; FEATURES rows; the Welcome golden re-baselined once.
 
+**FE15 — Search box and pickers at scale (SCALE-PNT-7, -10, -11).** Three faults the scale test measured on a
+233-module project. (1) The Unicode-abbreviation input rewrites a Find in Files query (`\chapter` → `χapter`: 0 hits,
+no hint; the truth is 10 hits in `blueprint/src/blueprint.tex`); the treatment is open point 3 (recommended: search
+and picker inputs take text as typed, as in VS Code). (2) Results are not streamed — the first hit appears only when
+the search finishes — and the cap is 2,000 hits (`Ideil/UI/Search.lean` `cap`): results arrive in batches per
+frame while the search runs, the tab counter grows, and the cap becomes VS Code's `search.maxResults` default of
+20,000 with a "results cut at 20,000" row. (3) In Go to File, a query and Enter arriving in the same frame close the
+picker without opening anything: the reducer applies the query before Enter acts, so Enter opens the top match of
+the query as typed. Owns: **`Ideil/UI/RunSearch.lean`**, **`Ideil/UI/Search.lean`**, the query and accept arms of
+**`Ideil/UI/RunPick.lean`** and `Ideil/UI/QuickPick.lean` (after FE5, which owns their wheel arms). Acceptance, on a
+copy of `/tmp/pnt7`, against `docs/research/round7/s1/search_truth.py`: `\chapter` finds 10 hits in 1 file (under
+open point 3's answer); `^theorem\s` (regular expression) reports all 3,954 hits in 195 files, not 2,000; the first
+hit of a whole-project `simp` search (9,636 hits) is drawn before the search has done a tenth of its files (trace);
+a script that types a Go to File query and Enter in one frame opens the file in 10 runs of 10; the counts of every
+other query of `search.txt` unchanged.
+
+**FE16 — Go to Symbol in Workspace (SCALE-PNT-10).** VS Code's workspace symbol search (its `Cmd-T`): a picker
+over every declaration of the project, from the `.ilean` files of built modules through EN8's reader, merged with
+the open documents' live outlines; fuzzy match as Go to File's; Enter opens the declaration at its line; unbuilt
+modules named in a row ("12 modules not built: their symbols are missing"). Owns: `Ideil/UI/RunSymbols.lean` (new),
+the command and key rows. Acceptance, on a copy of `/tmp/pnt7`: a query for a declaration in a file that was never
+opened lands on its line; results for a query within 200 ms once the index is loaded, with the load time reported;
+the missing-modules row matches `unbuilt-modules.txt`; a stub test on a small fixture; FEATURES row.
+
 ### 3.2 Trust
 
 The fix-regardless set first (small, in the project and runtime layers, beside the Feel work without collisions),
@@ -295,7 +356,7 @@ split, then the proofs of exactly those fixes and a fuzz stage. IDEiL's own find
 | TR4 | Logs, recovery copies, input caps, C1 controls | S | — | ideil-worker | no | S-8, S-11, H2, S-14 |
 | TR5 | Tests independent of `elan default` | S–M | EN1 | ideil-worker | helper | decision 17 |
 | TR6 | Workspace trust: model, store, chokepoint, restricted mode | M | TR2 | ideil-worker | no | S-1 |
-| TR7 | Trust prompt, banner and migration | M | TR6 | ideil-worker | no | S-1 |
+| TR7 | Trust prompt and banner; recent projects prompt on next open | M | TR6 | ideil-worker | no | S-1 |
 | TR8 | Every suite migrated; marker fixtures; trust switched on | M | TR7 | ideil-worker | helper | S-1 |
 | TR9 | Product build without test hooks, and a test build | M | TR8 | ideil-worker | no | S-12 |
 | TR10 | Fuzz stage | M | — | ideil-worker | helper | H3 |
@@ -359,13 +420,15 @@ predicate over every `Cmd`; with the switch on in a test, the marker fixture (a 
 elaborated) leaves no marker after open, tree, search and preview, and no `lake`, `git` or worker process is
 started (process list); trusted mode writes it.
 
-**TR7 — Trust prompt, banner, migration.** On the first open of a folder that is not trusted, a dialog drawn by
+**TR7 — Trust prompt and banner.** On the first open of a folder that is not trusted, a dialog drawn by
 IDEiL (no new Objective-C): "This folder can run code when IDEiL checks it" with **Trust** and **Stay restricted**;
 the restricted state shown by a banner with a Trust action; loose files the same per file; the terminal UI asks in
-its message line. Trust starts the engine and git at once. A one-time migration for Eric's existing recent projects
-(open point 4). The prompt also gates a Library "Get" (LB3). Owns: the dialog and banner surfaces, `RunWorkspace`
-open path, the migration. Acceptance: mouse-only GUI script and pty scenario for both answers; the migration runs
-once and says so; stub tests for each state.
+its message line. Trust starts the engine and git at once. **No migration** (decision 26): projects already in the
+recent list are treated like any new folder and each prompts on its next open; nothing writes a trust record
+without an answer. The prompt also gates a Library "Get" (LB3). Owns: the dialog and banner surfaces, `RunWorkspace`
+open path. Acceptance: mouse-only GUI script and pty scenario for both answers; a scratch home whose recent list
+names a project prompts on that project's next open and has no trust record before the answer; stub tests for each
+state.
 
 **TR8 — Every suite migrated; marker fixtures; trust on.** The harness opts test projects in: the isolated
 `IDEIL_HOME` of every suite gets a trust file listing its fixture roots (written by the suite's set-up, the
@@ -420,11 +483,27 @@ zero-width and similar characters (U+200B–200F, U+FEFF) drawn as visible marke
 `editor.unicodeHighlight` does, with a Problems row per file. Queued: it runs when a slot is free after TR9.
 Acceptance: a Trojan-Source fixture shows the markers in both UIs and one Problems row; goldens unchanged.
 
-### 3.3 Engine — lean-beam for 4.36+
+### 3.3 Engine — elaboration parity, kept workers, and lean-beam for 4.36+
 
 Projects on 4.36 or newer get hover, definition, references, completion and goals through the FRO's lean-beam;
 4.35 projects keep IDEiL's own engines; older toolchains stay limited, with a clear message. **Nothing bumps IDEiL's
 own toolchain**: `lean-toolchain`, the lakefiles, the manifests and the forks stay on 4.35.0.
+
+**Engine parity first (SCALE-PNT-1 to -4, -9).** The PrimeNumberTheoremAnd test showed that on a real 4.35 project
+IDEiL's own engine is the largest gap to VS Code: elaboration of large files takes 3.3–3.4 × `lake env lean`, and
+one engine for the whole app re-elaborates a file on every tab or group switch and on Back after a jump. Every
+project today is on 4.35 or older, so lean-beam (4.36+ only) does not close this gap; EN5–EN8 do, on IDEiL's own
+engines, and they are prerequisites for "performance parity": M5–M8, M10, M11 and M12 are only meaningful once a
+file is elaborated as fast as `lean` and stays elaborated. How they relate to the rest:
+
+- *lean-beam (EN1–EN4).* Beam runs Lean's own server, which already elaborates asynchronously and keeps one worker
+  per open file. EN5's measurement script and gate are reused by EN2 on `beam436` (Beam within the same budget), and
+  EN6's document pool is the interface EN2 plugs into: a Beam project is one pool member per project (Beam manages its
+  file workers itself), an IDEiL-engine project one per document. EN5–EN8 do not wait for EN1–EN4, nor the reverse.
+- *QoS (FE7).* EN5 turns on asynchronous elaboration, which spreads a file's work over many threads; FE7's classes
+  apply per process, so the active file's worker gets user-initiated and EN6's kept, inactive workers are lowered to
+  utility by FE7's protocol message, so a kept worker never competes with the visible one. FE7's M10 gate is
+  re-measured after EN5. EN6 follows FE7 (it owns the spawn sites EN6 builds on).
 
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
@@ -432,6 +511,14 @@ own toolchain**: `lean-toolchain`, the lakefiles, the manifests and the forks st
 | EN2 | lean-beam engine: lifecycle, diagnostics, goals, routing | M | EN1 | ideil-worker | no | decision 6 |
 | EN3 | Navigation and completion over lean-beam | M | EN2 | ideil-worker | no | decision 6 |
 | EN4 | Limited mode for older toolchains, with a clear message | S | EN2 | ideil-worker | yes | decision 6 |
+| EN5 | Elaboration parity with `lean`, as a measured gate | M | — | ideil-worker | no | SCALE-PNT-1 |
+| EN6 | Per-document workers kept across tab and group switches, with a memory policy | L | EN5, FE7, open points 1–2 | ideil-worker | no | SCALE-PNT-2, -9 |
+| EN7 | Worker memory within reach of `lean` | M | EN5 | ideil-worker | no | SCALE-PNT-3 |
+| EN8 | Find All References: never "none" while checking; project-wide from `.ilean` | M | — | ideil-worker | no | SCALE-PNT-4 |
+
+All four acceptances are measured on an APFS copy of `/tmp/pnt7` (PrimeNumberTheoremAnd at `938912b`, toolchain
+4.35.0, built, kept on disk; section 5 "The scale fixture"), never on `/tmp/pnt7` itself, with the machine's load
+average recorded beside every timing.
 
 **EN1 — 4.36 toolchain, test project, lean-beam probe.** Install the newest 4.36 toolchain that ships lean-beam
 (4.36.0 if stable by then, else the newest release candidate) with `elan toolchain install` — **never `elan default`,
@@ -448,8 +535,10 @@ for projects whose toolchain is 4.36 or newer: start in the project with its too
 TR6's chokepoint once it lands), restart, diagnostics, goals, progress, shutdown; the QoS class of FE7; the
 `Content-Length` cap of H2 in `Engine/Client.lean` if Beam reuses that framing. Routing in
 `Ideil/Project/Engines.lean`: 4.35 → today's engines, ≥ 4.36 → Beam, older → the limited external engine. Owns:
-`Ideil/Engine/Beam*.lean` (new), **`Ideil/Engine/Client.lean`**, **`Ideil/Project/Engines.lean`**. Acceptance:
-engine-suite rows on `beam436` (diagnostics, goals at a position, restart after a kill); the 4.35 rows unchanged.
+`Ideil/Engine/Beam*.lean` (new), **`Ideil/Engine/Client.lean`**, **`Ideil/Project/Engines.lean`**. If EN6 is merged
+first, Beam projects enter its document pool as one member per project; otherwise EN6 adds them. Acceptance:
+engine-suite rows on `beam436` (diagnostics, goals at a position, restart after a kill); elaboration of the
+fixture's largest module within 1.2 × `lean` by EN5's script (the fixture is small); the 4.35 rows unchanged.
 
 **EN3 — Navigation and completion over lean-beam.** Hover, go to definition, find references, completion (and
 rename / code actions where Beam has them), wired to the same UI paths the embedded engine uses. Acceptance: engine
@@ -462,6 +551,82 @@ and what does not (hover, definition, references, completion), with a link to a 
 "Toolchains and engines". Acceptance: stub and pty checks on the existing 4.34.1 fixture; the manual section builds;
 FEATURES row.
 
+**EN5 — Elaboration parity with `lean` (SCALE-PNT-1, high).** The embedded engine, and so the supervised
+worker, elaborates with `Elab.async` off unless `IDEIL_ELAB_ASYNC=1` (`Ideil/Engine/Embedded.lean` `elabOpts`; the
+choice dates from `docs/decisions/WP-02-embedded-setup.md`, for deterministic snapshot trees and message order).
+Measured: 62–69 s against 17.6–21 s for `lake env lean` on `IEANTN/ZetaAppendix.lean`, 29 s against 8.8 s on
+`Wiener.lean`; with `IDEIL_ELAB_ASYNC=1` still 1.75 × (31.1 s against 17.8 s) with very high system time (99 s
+against 50 s for `lean`); on Rokicki's files of at most 300 lines 1.04–1.21 ×. The package: (1) asynchronous elaboration on by default, as
+in the language server, with the tests that relied on snapshot or message order rewritten to compare by position
+(the old order stays available behind `IDEIL_ELAB_ASYNC=0` for a test that needs it); (2) find and remove the rest of
+the gap — compare every option and environment setting with `lean`'s and the server's (thread pool size, the
+`Task` priority of the elaboration, `Elab.inServer`, info-tree and snapshot reporting work, the worker's own polling
+and progress traffic), with `sample` / `/usr/bin/time` profiles in the decision file; (3) a script
+`scripts/elab-parity.sh` (from `docs/research/round7/s1/ref.sh`) that runs `lake env lean <file>` and
+`ideil-engine --engine supervised --diags <file>` three times each on the reference files and prints the medians,
+ratios, user and system times and the diagnostic positions. Reference files (paths in the project):
+`ZetaConj.lean`, `Mathlib/Analysis/SpecialFunctions/Gamma/StripBounds.lean`, `Wiener.lean`, `IEANTN/Erdos392.lean`,
+`IEANTN/ZetaAppendix.lean`, `IEANTN/CH2/CH2_part1.lean`. Owns: **`Ideil/Engine/Embedded.lean`** (`elabOpts`, the
+reporting loop), the option and thread set-up of **`Ideil/Engine/Worker.lean`**, `scripts/elab-parity.sh` (new),
+`docs/decisions/WP7-EN5-elab-parity.md`. Acceptance: on the copy, `Wiener.lean`, `IEANTN/Erdos392.lean` and `IEANTN/ZetaAppendix.lean` ≤ 1.1 ×
+`lean`'s median wall time (SCALE-TESTING §1's budget) and the three smaller reference files ≤ 1.2 ×; user + system time ≤ 1.3 × `lean`'s on `ZetaAppendix.lean`; the same diagnostics at the same positions as
+`lean` (16 errors on `ZetaAppendix.lean`); the engine suite and the stub suite green; M11's row in FE2's table.
+
+**EN6 — Per-document workers kept across switches (SCALE-PNT-2 and -9, high and low).** Today the app owns one
+engine (`Ideil/UI/EngineBridge.lean`: "Owns one `Ideil.Engine.Engine`") and the supervised engine respawns its
+worker for a second document (`Ideil/Engine/Supervised.lean`, `openDoc`). Measured: every switch to another project
+file — a tab, the other editor group, Go to Definition into the project and Back — re-elaborates from scratch (in
+the jump test: 24 s for the target `ZetaBounds.lean`, then 60 s again for `ZetaAppendix.lean` on Back); 20 files
+opened in turn started 23 workers, never more than one live; with Wiener in the second group, focus back to the
+first ended Wiener's worker. (Dependency files such as Mathlib's open read-only with no engine and keep the
+current worker; that stays.) The package, SCALE-PNT's second recommendation: a document pool
+(`Ideil/Engine/Pool.lean`, new) behind IDEiL's engine interface — one worker per open file, created on open,
+routed to by path on every request, so a switch, a jump and Back, or focus moving between split groups reach the
+worker that already holds the elaborated file; a worker whose document stops being visible is *parked*: lowered to
+utility QoS (FE7's message) and kept; the active file's worker is never parked or stopped by the policy; closing a
+tab stops its worker; past the policy (open points 1 and 2) the least recently used parked worker is stopped, and
+its file shows "re-checking: its worker was released to save memory" when it comes back. A worker that dies is
+replaced for its document only, and (SCALE-PNT-9) its document keeps its last diagnostics, marked stale, until the
+new worker reports, with a status message that the worker stopped and was restarted — today the status bar shows
+0 errors / 0 warnings for the whole re-elaboration and nothing says the worker died (the 1.4 s respawn and the kept
+unsaved edit stay as they are). The existing `IDEIL_EMBEDDED_MAX_IMPORTS` switch to the external engine stays per
+worker. Trust: the pool's spawn path is the engine start path TR6 guards; EN6 and TR6 never run at the same time,
+and whichever lands second keeps the chokepoint on the pool's spawn. Owns: **`Ideil/UI/EngineBridge.lean`**,
+**`Ideil/Engine/Supervised.lean`** (document lifecycle, after FE7's spawn change), `Ideil/Engine/Pool.lean`, the
+policy's settings row. Acceptance, on the copy, with the scale test's GUI scripts (`docs/research/round7/s1/steps/`,
+re-pointed): after `ZetaAppendix.lean` is checked, jump to `ZetaBounds.lean`, wait for it, Back —
+`ZetaAppendix.lean` shows its finished state within 1 s and no worker elaborates it again (today 60 s); a switch
+between two checked tabs within 1 s (today a full re-elaboration); two split groups with different files keep both
+workers through ten focus changes; the 20-file script starts exactly one worker per opened file and no respawn,
+and its memory stays within the policy (`ps` sampling); with the policy set low by its override, the least recently
+used parked worker is stopped and its return shows the note; a SIGKILL of the worker 20 s into a re-elaboration
+(`s1/steps/restart.txt`) keeps the 16 / 9 diagnostics marked stale, says the worker was restarted, and respawns
+within 2 s with the unsaved edit kept; the engine, stub and pty suites green; M12's row in FE2's table.
+
+**EN7 — Worker memory within reach of `lean` (SCALE-PNT-3, medium).** The supervised worker's peak memory is
+34–38 % above `lean`'s on the same file (`Wiener.lean` 3.07 GB against 2.30 GB, `ZetaAppendix.lean` 3.83 GB against
+2.87 GB). EN6 keeps several workers alive, so each one's size sets how many fit in the budget. The package measures
+where the difference is (info trees kept for goals — `internal.cmdlineSnapshots` is off on purpose — the request
+state and caches of `Ideil/Engine/Embedded/*`, reporting buffers, the kernel route), removes what is not needed for
+hover, goals and references, and records the rest with numbers in `docs/decisions/WP7-EN7-worker-memory.md`. After
+EN5 (asynchronous elaboration changes the profile). Owns: `Ideil/Engine/Embedded/*.lean` (request state), the
+memory-related part of **`Ideil/Engine/Embedded.lean`** (after EN5). Acceptance, on the copy: peak RSS ≤ 1.1 ×
+`lean`'s (SCALE-TESTING §1's budget of 10 %) on `Wiener.lean`, `IEANTN/Erdos392.lean` and `IEANTN/ZetaAppendix.lean`, and the resident size once the
+file is checked reported; goals, hover and references unchanged (engine suite).
+
+**EN8 — Find All References (SCALE-PNT-4, medium).** During a re-elaboration Find All References says "No
+references found" (`Ideil/UI/RunNav.lean`, the `.references` arm), and references are searched only within the
+current file. The package: while the file is not yet checked up to the position, the request waits for that
+snapshot (with "Finding references when the file is checked…" in the status) instead of answering empty; then the
+live result of the current file is merged with the uses in every other built module, read from the project's and
+the packages' `.ilean` files by a reader `Ideil/Project/Ilean.lean` (new; FE16 and BP3 reuse it), grouped by file in
+the References list, files edited since their build marked stale. Owns: the references arm of
+**`Ideil/UI/RunNav.lean`** (never beside FE5 or FE13, which own its wheel arm), `Ideil/Project/Ilean.lean`, the
+references panel rows. Acceptance, on the copy: for three declarations used across files (chosen by the agent and
+counted from the `.ilean` files by a script committed with the package), every use in a built module is listed with
+the right file and line; a request made during re-elaboration returns the full list once the file is checked, never
+"No references found" (stub test with a slow fake engine, and a GUI script on the copy); the in-file rows unchanged.
+
 ### 3.4 Blueprint
 
 | Id | Package | Size | After | Agent | Sonnet | From |
@@ -470,8 +635,9 @@ FEATURES row.
 | BP2 | Node page for real blueprints: LaTeX beside Lean, Lean always | M | BP1 | ideil-forks | no | P2 |
 | BP3 | Auto-blueprint extractor in the supervised worker, behind trust | M | TR8, FE7 | ideil-worker | no | B1 |
 | BP4 | Generated blueprint site for any built project | M | BP2, BP3 | ideil-forks | no | B2 |
-| BP5 | LaTeX column for generated sites | M | BP4 | ideil-forks | no | B3 |
+| BP5 | LaTeX column for generated sites | M | BP4, BP7 | ideil-forks | no | B3 |
 | BP6 | Scaffold a real verso-blueprint package from code | M | BP4 | ideil-forks | helper | B4 |
+| BP7 | Recognise leanblueprint folders; honest build and import messages | S–M | TR2 | ideil-worker | yes | SCALE-PNT-6, -8 |
 
 **BP1 — The black box.** Eric opened the graph page directly, so the search bar is ruled out. Reproduce in
 **IDEiL's own web view** (a hidden background instance with a web tab on the Noperthedron and Rokicki
@@ -510,8 +676,28 @@ with no blueprint (the PNT copy if SC1's agent left it, else a fixture), opened 
 freshness after an edit and build.
 
 **BP5 — LaTeX column for generated sites.** From a blueprint manifest, from leanblueprint TeX (`\lean{…}`,
-`\uses{…}` scanned), or from math in the docstring; rendered by the site's KaTeX until TX7 lands. Acceptance: a
-leanblueprint fixture and a docstring-math fixture show the column; nodes without LaTeX stay Lean only.
+`\uses{…}` scanned, in the folder BP7 recognises), or from math in the docstring; rendered by the site's KaTeX until
+TX7 lands. Acceptance: a leanblueprint fixture and a docstring-math fixture show the column; nodes without LaTeX
+stay Lean only; on a copy of `/tmp/pnt7` the column shows the statements of its `blueprint/src/` TeX.
+
+**BP7 — leanblueprint folders and honest messages (SCALE-PNT-6 and -8).** Belongs with the node-page work:
+before a LaTeX column (BP5) or a generated site (BP4) can use a project's LaTeX blueprint, IDEiL has to recognise
+it. Today any `blueprint/` folder counts as a Verso blueprint (`Ideil/Project/Workspace.lean`, the blueprint
+detection), so on PrimeNumberTheoremAnd's leanblueprint folder Build runs `lake exe vbp` and fails with "unknown
+executable vbp", and the status reads "exit 1 … 0 errors". The package: (1) a `blueprint/` folder is a Verso
+blueprint only with `BlueprintMain.lean` / `VbpMain.lean` or a manifest naming `VersoBlueprint`; a folder with
+leanblueprint's layout (`src/web.tex`, `src/plastex.cfg` or `src/content.tex`; `\lean{…}` macros) is recorded as a LaTeX blueprint —
+Blueprint ▸ Build then says "This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it" and, once
+BP4 lands, offers the generated site, whose LaTeX column BP5 fills from that TeX; (2) a failing build whose output
+has no parsed error shows its last error line instead of "0 errors" (`Ideil/Project/Build.lean`, the status line);
+(3) the "imports not built: run build (F7)" warning (`Ideil/Project/Setup.lean`) names the first missing module and,
+when that module is outside the default target, says `lake build <Module>` instead of F7, which would not build it.
+Owns: the blueprint detection of **`Ideil/Project/Workspace.lean`** (after TR2, never beside TR6), the status line of
+`Ideil/Project/Build.lean` (never beside FE7, which owns its spawn site), `Ideil/Project/Setup.lean`. Acceptance, on a
+copy of `/tmp/pnt7`: Blueprint ▸ Build starts no `lake` process and shows the leanblueprint message; opening a file
+that imports one of the modules of `docs/research/round7/s1/unbuilt-modules.txt` names that module and the
+`lake build` command; a fixture whose `lake build` fails without a Lean error shows its error line; Rokicki and
+Noperthedron still detected and built as Verso blueprints; stub tests for the three detections.
 
 **BP6 — Scaffold (Create from Code).** Writes a verso-blueprint package next to the user's library (never inside
 it) from the same structure: lakefile requiring the project by path and the fork pin, one chapter per module or
@@ -519,45 +705,52 @@ chosen cluster, nodes with `(lean := …)`, docstrings as statements, proof stub
 statements carried over. Acceptance: the scaffold of a fixture builds with IDEiL's blueprint build and opens; the
 user's files unchanged (hash before and after).
 
-### 3.5 TeX — TexMath, a pure-Lean renderer at KaTeX parity
+### 3.5 TeX — LeAnTeX, a pure-Lean renderer at KaTeX parity
 
-**The repository.** TexMath lives in its own repository, never inside IDEiL's tree, and nothing about it is
-published:
+**The repository** (decisions 27 and 28). The renderer is named **LeAnTeX** and lives in its own repository, never
+inside IDEiL's tree:
 
-1. TX1 creates it **locally**: `/Users/eric/Github/TexMath`, `git init`, Apache-2.0 `LICENSE`, KaTeX's MIT notice for
-   the ported algorithms, tables and fonts (`LICENSE-KaTeX`), a `lakefile.lean` and `lean-toolchain` v4.35.0, and
-   **no remote**. Agents commit there on branches and never push. Imports `Init` and `Std` only, so the UI core can
-   use it.
-2. A GitHub repository on Eric's account is created **only with his explicit go-ahead at that moment** (the
-   overseer asks when TX3 is merged, or earlier if Eric wants the backup): then, and only then,
-   `gh repo create eric-vergo/TexMath --private` and a push of the main branch. No public repository, no package
-   registry entry, no mention in public forks until Eric decides.
-3. IDEiL **requires** TexMath only from TX4 on: during development by path (`require texmath from
-   "../TexMath"` resolves to the same sibling folder from the main checkout and from every
-   `/Users/eric/Github/IDEIL-wt-*` worktree); once the private remote exists, by git at a pinned revision (Lake clones
-   with Eric's own git credentials on this machine). The bundle build needs nothing else.
-4. Work on TexMath runs in worktrees of that repository (`git -C /Users/eric/Github/TexMath worktree add -b
-   wt-<pkg> ../TexMath-wt-<pkg>`); the agent's status file still lives in an IDEiL worktree
+1. TX1 creates it: `gh repo create eric-vergo/LeAnTeX --private` (approved by the owner; the only repository an
+   agent creates this round), cloned to `/Users/eric/Github/LeAnTeX`, with an Apache-2.0 `LICENSE`, KaTeX's MIT notice
+   for the ported algorithms, tables and fonts (`LICENSE-KaTeX`, and a *References* line in each derived module's
+   docstring), a `lakefile.lean` (package `leantex`, library `LeAnTeX`) and `lean-toolchain` v4.35.0. It imports
+   `Init` and `Std` only, so the UI core can use it. Agents commit on branches in worktrees of that repository and
+   never push; the overseer merges into its main and pushes to the private remote, as for IDEiL.
+2. IDEiL **requires** LeAnTeX as a dependency from TX4 on: during development by path (`require leantex from
+   "../LeAnTeX"` resolves to the same sibling folder from the main checkout and from every
+   `/Users/eric/Github/IDEIL-wt-*` worktree); on merged main by git at a pinned revision of the private remote (Lake
+   clones with Eric's own git credentials on this machine). The bundle build needs nothing else.
+3. **Made public early.** Once the parser and the layout core pass the differential tests (TX1–TX3 merged, their
+   parity reports at zero mismatches on what they claim), the package that reaches that point (TX3, normally) stops
+   before anything outward-facing and hands back; the overseer asks the owner, and only on his word does the
+   repository become public. The MIT notices for every KaTeX-derived part must be in place first (TX3's acceptance
+   checks them). Public forks may then depend on it, and TX7's branches are pushed and merged into `sbs`. Until
+   then, fork work for build-time HTML stays on local branches, and nothing public names LeAnTeX.
+4. Work on LeAnTeX runs in worktrees of that repository (`git -C /Users/eric/Github/LeAnTeX worktree add -b
+   wt-<pkg> ../LeAnTeX-wt-<pkg>`); the agent's status file still lives in an IDEiL worktree
    (`docs/status/WP7-<pkg>.md`).
 
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
-| TX1 | TexMath repository, differential harness, parser and macro expander | M | open point 1 | ideil-worker | no | T1 |
+| TX1 | LeAnTeX repository, differential harness, parser and macro expander | M | — | ideil-worker | no | T1 |
 | TX2 | Layout core I: symbols, fonts, spacing, styles, scripts, fractions, big operators | M | TX1 | ideil-worker | no | T2 |
-| TX3 | Layout core II: accents, delimiters, `\sqrt`, colour, text, phantoms, kerns, rules | M | TX2 | ideil-worker | no | T2 |
+| TX3 | Layout core II: accents, delimiters, `\sqrt`, colour, text, phantoms, kerns, rules; stop for publication | M | TX2 | ideil-worker | no | T2 |
 | TX4 | Editor and Markdown-preview back end, replacing the bitmap path | M | TX3, FE11, FE12 | ideil-worker | no | T3 |
 | TX5 | Layout rest: arrays and environments, stretchy pieces, the rest of the list | M | TX3 | ideil-worker | helper | T4 |
 | TX6 | Math in hovers and the infoview | M | TX4, TX5 | ideil-worker | no | T4 |
-| TX7 | Build-time HTML in the Verso forks | M | TX3, open point 2 | ideil-forks | no | T5 |
+| TX7 | Build-time HTML in the Verso forks (pushed only once LeAnTeX is public) | M | TX3 | ideil-forks | no | T5 |
 | TX8 | Remove the web-view math renderer | S | TX6, QA-TX | ideil-worker | yes | T6 |
+| TX9 | Math preview in docstrings inside attributes | S | — | ideil-worker | no | SCALE-PNT-5 |
 
 **TX1 — Harness and parser (stage 1).** The differential harness from the spike (`docs/research/round7/b/texspike/`)
 grown to the corpora (KaTeX's screenshotter cases and parse / error tests, the support table's examples, the 752
 formulas of the two blueprint sites with their preludes, the `$…$` of Mathlib's docstrings in the test project's
 packages, IDEiL's own manual and tests), run with KaTeX 0.19.1 in Node; expected values recorded into fixture files
 so the Lean suite needs no browser; then the lexer, macro expander and parser of the whole function list with
-KaTeX's exact error messages; the parity list generated from KaTeX's sources and gated. Needs KaTeX 0.19.1's source
-and test corpus (open point 1). Acceptance: the parity report (accepted / rejected as KaTeX does / mismatched, per
+KaTeX's exact error messages; the parity list generated from KaTeX's sources and gated. Fetches KaTeX 0.19.1's
+source and test corpus (allowed, decision 24) into a scratch folder outside every checkout; only the expected
+values and the cases' text enter the LeAnTeX repository. Acceptance: the private repository exists with its
+licence files; the parity report (accepted / rejected as KaTeX does / mismatched, per
 corpus), mismatches 0 on acceptance and error messages; "no mismatch on a formula that matched before" as a gate.
 
 **TX2 / TX3 — Layout core (stage 2).** Box-and-glue layout per KaTeX's rules (TeXbook Appendix G as KaTeX
@@ -566,7 +759,9 @@ implements it), fixed point at 2⁻¹⁶ em, KaTeX's metric tables generated, to
 `\binom` / `\genfrac`, big operators and limits. TX3: accents, `\left…\right` and sized delimiters, `\sqrt` as a
 path, colour, `\text`, `\operatorname`, phantoms, kerns, rules. Acceptance: height, depth and width within 1e-3 em
 of KaTeX on every formula the stage claims, per corpus, in the parity report; a worst-case formula (10 × 10 matrix
-after TX5) lays out in ≤ 1 ms.
+after TX5) lays out in ≤ 1 ms. TX3 also checks that every KaTeX-derived module names its source in *References*
+and that `LICENSE-KaTeX` covers them, then **stops** and hands back for the publication question (section 3.5,
+point 3); it does not make anything public.
 
 **TX4 — Editor back end (stage 3).** `prepareFrame` lays out each formula on screen synchronously (cached by
 source, display, size), so `MathImg`'s pending state, placeholder phase and late re-layout go; `DisplayMap` keeps its
@@ -580,7 +775,7 @@ at the display's rate (8.3 ms at 120 Hz); 2× pixel comparisons against KaTeX in
 screenshot corpus; math goldens re-baselined once with the reason.
 
 **TX5 — Layout rest (stage 4a).** Arrays and environments, stretchy arrows and braces, `\xrightarrow`, `\cancel`,
-`\boxed`, `\tag`, `CD`, the rest of the parity list. TexMath repository only, so it can run before TX4. Acceptance:
+`\boxed`, `\tag`, `CD`, the rest of the parity list. LeAnTeX repository only, so it can run before TX4. Acceptance:
 the parity report reaches the corpora in full, or the remaining rows are listed.
 
 **TX6 — Hovers and the infoview (stage 4b).** `MathScan` over hover and infoview Markdown; formulas as inline boxes in
@@ -589,10 +784,23 @@ hit testing of links in hovers kept. Acceptance: a docstring with `$…$` render
 (stub + GUI script); clicks on hover links still land.
 
 **TX7 — Build-time HTML in the forks (stage 5).** In the verso and verso-blueprint forks, math rendered at site build
-time into KaTeX-compatible HTML, KaTeX's CSS and fonts only, no script; formulas TexMath rejects keep the client path
-with an error class; blueprint preludes become the expander's macro environment. Because the forks are public and
-TexMath is private, the branches stay local until Eric decides (open point 2). Acceptance: the manual and both test
-sites build with no KaTeX script; a pixel comparison of a sample against today's pages.
+time into KaTeX-compatible HTML, KaTeX's CSS and fonts only, no script; formulas LeAnTeX rejects keep the client path
+with an error class; blueprint preludes become the expander's macro environment. The forks are public, so the
+branches stay local until LeAnTeX is public (decision 28); then they are pushed to `origin` and merged into `sbs`,
+requiring LeAnTeX by git at a pinned revision. Acceptance: the manual and both test sites build with no KaTeX
+script; a pixel comparison of a sample against today's pages; no pushed fork branch names LeAnTeX before it is
+public.
+
+**TX9 — Math preview in docstrings inside attributes (SCALE-PNT-5).** The lexer makes a whole `@[…]` one
+`attribute` span (`Ideil/Lang/Lex.lean`, the attribute scan and its continuation state), so the math preview never
+sees a docstring inside it — LeanArchitect's `@[blueprint (statement := /-- … -/)]`, 1,598 of them in 54 files of
+PrimeNumberTheoremAnd, most of its mathematics — and does not colour it as a comment either. The attribute scan emits a nested `docComment` token for each `/-- … -/` inside the brackets
+(over several lines too), coloured as a comment, and the math scanner (`MathScan.commentRegions`) treats it as any
+docstring; highlighting of the rest of the attribute is unchanged. It lands on today's KaTeX path and LeAnTeX's back end inherits it. Owns: **`Ideil/Lang/Lex.lean`** (the
+attribute scan). Acceptance: `docs/research/round7/s1/math_attr_repro.txt` as a stub test (theorems `d` and `e`
+preview their formulas); on a copy of `/tmp/pnt7`, a count over the project of docstrings inside attributes that the
+math scanner sees equals the 1,598 found by the scale test (or the difference explained); TR10's lexer properties
+(spans in bounds and ordered) green if TR10 is merged, else a property test in the package; goldens unchanged.
 
 **TX8 — Remove the web-view renderer (stage 6).** After TX6 and its QA pass: `c/ideil_gui_math.m`,
 `vendor/katex/page.html`, `katex.min.js` and `MathImg`'s pending protocol removed; ledger and credits updated.
@@ -604,48 +812,58 @@ Acceptance: accept green; the bundle 600 KB smaller; one Objective-C file fewer 
 
 | Item | Licence as the files say | Treatment this round |
 |---|---|---|
-| Theorem Proving in Lean 4 | Apache-2.0 (prose not stated separately: flagged for the audit) | **bundled**, built by IDEiL's Verso pipeline; licence text shipped; attribution in THIRD-PARTY, Credits, the licences chapter |
-| Lean Language Reference (4.35.0) | Apache-2.0 (same flag) | **bundled**, same |
-| Mathematics in Lean | Apache-2.0 (same flag) | **download Library**, first item; licence shown and accepted on Get; trust recorded on Get |
-| Functional Programming in Lean | no `LICENSE`; README names CC BY 4.0 for the original, the FRO's changes unclear | **not offered** until its author confirms; a link at most |
-| The Mechanics of Proof; Hitchhiker's Guide to Logical Verification | no licence file | **links only** |
-| Games (Natural Number Game and others) | content mostly Apache / MIT; GameServer and lean4game GPL-3.0 | **user-download only**; nothing GPL in the bundle; the native player is not in this round (open point 7) |
+| Theorem Proving in Lean 4 | Apache-2.0 at repository level; the prose is not stated separately | treated as Apache-2.0 with notices: **bundled**, built by IDEiL's Verso pipeline; licence text shipped; attribution in THIRD-PARTY, Credits, the licences chapter; listed for the release-rights audit |
+| Lean Language Reference (4.35.0) | same | same: **bundled**; listed for the audit |
+| Mathematics in Lean | same | same: **download Library**, first item; licence shown and accepted on Get; trust recorded on Get; listed for the audit |
+| Metaprogramming in Lean 4 | same | treated as Apache-2.0; **link only** this round (not among the decided items); listed for the audit |
+| Functional Programming in Lean | the original is CC BY 4.0 (Microsoft, 2023); the later modifications carry a copyright line for the Lean FRO and no stated licence; the published site shows no licence | **not bundled and not offered for download** until its author answers (the owner asks); a link only |
+| The Mechanics of Proof | site footer "All rights reserved"; no licence file | **link only** |
+| Hitchhiker's Guide to Logical Verification | no licence | **link only** |
+| Formalising Mathematics 2026 | an MIT file naming an unrelated holder: unclear | **link only** |
+| Games (Natural Number Game and others); lean4game and GameServer | lean4game and GameServer GPL-3.0; game content mostly Apache / MIT | **links only this round** (decision 31); lean4game and GameServer **never in the bundle**; no native player this round |
 
 Rules for every item: the source URL, the pinned commit or tag, the toolchain and the licence are recorded with
 it; the UI says "Lean books (community)" and each book's own title and authors, never "official"; an item whose
-licence is unclear is never bundled. The overseer's licence follow-up named in the P7 brief was not found in
-`ROUND7-OPPORTUNITIES.md` at `ffad17ac`; the overseer adds it to the LB briefs.
+licence is unclear is never bundled or offered for download. Every item above is a row of the release-rights audit
+after the round, with its licence as found here.
 
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
-| LB1 | Build TPIL and the Reference (4.35.0) with IDEiL's Verso pipeline | M | open point 1 | ideil-forks | no | O3 |
+| LB1 | Build TPIL and the Reference (4.35.0) with IDEiL's Verso pipeline | M | — | ideil-forks | no | O3 |
 | LB2 | Bundle the two books, with notices and a place in Help | S–M | LB1, PV3 | ideil-worker | helper | O3 |
 | LB3 | Library page: Get, Update, Remove, licence gating, trust on Get | M | TR8 | ideil-worker | no | O1 |
 | LB4 | Mathematics in Lean: book tab, exercises in the editor, solutions | M | LB3 | ideil-worker | no | O2 |
 
-**LB1 — Build the books.** Shallow sources of TPIL and the Reference at their 4.35.0-compatible revisions (open
-point 1), built with the forks' Verso and IDEiL's pipeline (`scripts/books-build.sh`, freshness reuse as for the
+**LB1 — Build the books.** Shallow sources of TPIL and the Reference at their 4.35.0-compatible revisions (allowed,
+decision 24; if a fetch would exceed about 500 MB, stop before it and report to the overseer), built with the forks' Verso and IDEiL's pipeline (`scripts/books-build.sh`, freshness reuse as for the
 manual), loading nothing from the network; "Open in Scratchpad" on each code block (a fork feature or a build-time
 link to IDEiL's `lean:` scheme). Built sizes measured and reported. Acceptance: both sites build offline; the
 sizes; a code block opens in IDEiL's scratchpad (GUI script).
 
 **LB2 — Bundle the books.** `bundle-app.sh` copies the built sites; Help ▸ Documentation's tab (and the FE14 button's
 page) lists the manual and the two books; served multi-root by `Serve`; licence texts in the bundle and the notices in
-THIRD-PARTY, Credits and the licences chapter. Owns: the books block of **`scripts/bundle-app.sh`** (after PV3).
+THIRD-PARTY, Credits and the licences chapter, each saying that the books are Apache-2.0 at repository level and
+the prose is not licensed separately (the audit's row). Nothing else from the licence table enters the bundle.
+Owns: the books block of **`scripts/bundle-app.sh`** (after PV3).
 Acceptance: the bundle opens each book offline in a web tab (accept's web flow extended); bundle size delta stated.
 
 **LB3 — Library page.** A Library tab: items with title, authors, licence, source and size; **Get** (shows the
 licence and asks for acceptance, fetches the pinned revision, records trust for the folder through TR7), **Update**
 (the tag matching IDEiL's toolchain), **Remove**; caches under `~/Library/Caches/ideil/library` with an
 `IDEIL_LIBRARY=<dir>|off` override (test default off, home-guard coverage); links-only items open in the browser.
-Tests use a local `file://` git repository as the source, so no suite touches the network. Acceptance: stub and GUI
-scripts for Get / Update / Remove on the local source; a refused licence fetches nothing; restricted mode until
-trusted.
+The catalogue follows the licence table: Mathematics in Lean has Get; Functional Programming in Lean is a link with
+"waiting for its author's licence answer" and no Get; The Mechanics of Proof, the Hitchhiker's Guide, Formalising
+Mathematics 2026 and Metaprogramming in Lean 4 are links; games are links only (decision 31), with no Get and no
+GPL code fetched or run by IDEiL. The catalogue is data in the bundle, so a later answer from an author changes a
+row, not code. Tests use a local `file://` git repository as the source, so no suite touches the network.
+Acceptance: stub and GUI scripts for Get / Update / Remove on the local source; a refused licence fetches nothing;
+restricted mode until trusted; a stub test that no link-only row offers Get.
 
 **LB4 — Mathematics in Lean.** The book's static HTML in a web tab, the exercise files opened as a project (it shares
 IDEiL's Mathlib pin `56a00585`), "Show solution" opening the matching `solutions/` file beside the exercise.
 Acceptance: on the local test source, open a chapter, open its exercise, show its solution (GUI script); the
-real item fetched once by the overseer on Eric's word, not by a suite.
+real item fetched once (allowed, decision 24) by this package's agent for one hand-run check, never by a suite;
+its licence notice (Apache-2.0 at repository level) shown on Get.
 
 ### 3.7 Provenance
 
@@ -689,20 +907,47 @@ difference named.
 repository (the checkout's `origin` URL and its issues page); the page says the repository is private.
 Acceptance: the docs build; the links on a built page.
 
-### 3.8 Scale-test findings (placeholder)
+### 3.8 Scale-test findings (PrimeNumberTheoremAnd)
 
-`SCALE-PNT.md` (the scale test on PrimeNumberTheoremAnd, worktree `IDEIL-wt-r7s1`) is still being written; the
-agent's status names early signals only (the supervised engine slower than `lean` on large files, with asynchronous
-elaboration off; a project jump and Back re-elaborating the whole file; abbreviation expansion inside the search
-box). They are not a catalogue and nothing here is planned on them.
+`docs/research/round7/SCALE-PNT.md` ran IDEiL on PrimeNumberTheoremAnd (`/tmp/pnt7`: shallow clone at `938912b`,
+toolchain 4.35.0, Mathlib `56a00585`, 233 modules and 172,000 lines, 103 modules in the default target; built,
+kept on disk), with timings against `lake env lean` and scripted GUI runs on hidden background instances; evidence
+under `docs/research/round7/s1/`. Everything interactive met its budget at this size (goals, hover and definition
+0.2–0.25 s, Find in Files 0.6 s and correct on ten kinds of query, 17–20 ms frames while typing during elaboration,
+a 10-minute soak without memory growth). Its failure catalogue, with the document's ids and ranks, and where each
+item goes:
+
+| Id | Rank | Finding | Home |
+|---|---|---|---|
+| SCALE-PNT-1 | high | Elaboration 3.3–3.4 × `lean` on large files (budget 1.1 ×): ZetaAppendix 62–69 s against 18–21 s, Wiener 29 s against 9 s; `Elab.async` off unless `IDEIL_ELAB_ASYNC=1`; with it on still 1.75 × with high system time | **EN5**; M11 |
+| SCALE-PNT-2 | high | Any switch to another project file re-elaborates from scratch: tabs, the other group, Go to Definition into the project and Back (24 s + 60 s); one engine per app | **EN6**; M12; open points 1–2 |
+| SCALE-PNT-3 | medium | Worker RSS 34–38 % above `lean` on large files (budget 10 %) | **EN7**; M8 |
+| SCALE-PNT-4 | medium | Find All References during a re-elaboration: "No references found"; also file-local only | **EN8** |
+| SCALE-PNT-5 | medium | Math preview never renders docstrings inside an attribute: 1,598 `statement` / `proof` docstrings in 54 files; the same text is not coloured as a comment either | **TX9** |
+| SCALE-PNT-6 | medium | A LaTeX (leanblueprint) `blueprint/` folder is taken for a Verso blueprint: Blueprint ▸ Build → `unknown executable vbp`, "exit 1 … 0 errors", "rebuild failed: stale all" | **BP7** |
+| SCALE-PNT-7 | medium | Unicode abbreviations rewrite the Find in Files query: `\chapter` → `χapter`, 0 hits, no hint | **FE15**; open point 3 |
+| SCALE-PNT-8 | low–medium | "imports not built: run build (F7)" when the import is outside the default target: F7 builds the default target, reports success, the error stays | **BP7** |
+| SCALE-PNT-9 | low | Diagnostics vanish (0 / 0) while a respawned worker re-elaborates; the worker's death is not mentioned (respawn 1.4 s, unsaved edit kept) | **EN6** |
+| SCALE-PNT-10 | low | No workspace symbol search; search results not streamed (first hit = all); cap 2,000 | **FE16** (symbols), **FE15** (streaming, cap) |
+| SCALE-PNT-11 | low | Go to File: the query and Enter in the same frame close the picker without opening anything | **FE15** |
+| SCALE-PNT-12 | — (project) | 104 of 233 modules do not build on the pinned Mathlib, outside the default target | none in IDEiL: the project's own breakage; BP7's message names such a module |
+| harness notes | — | Scripted instances draw every frame while steps remain (idle CPU read 25 % until the scripts ended); `qa2_cpu.sh` reads a stale pid file when a run name is reused | **FE2** |
+
+SCALE-PNT's top recommendations are followed: `Elab.async` on and the remaining 1.75 × found (EN5, M), a worker per
+open file with a cap and parking (EN6, L), and the full campaign only after those two (it stays out of this round,
+section 1; nothing in the catalogue waits for it). Code locations in the specs are from the test's main and drift;
+re-check before editing.
 
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
-| SC1 | **Fold in the scale-test findings** | S | `SCALE-PNT.md` merged | ideil-research | no | Q-rows |
+| SC1 | Scale re-run on PrimeNumberTheoremAnd: the same scripts against this catalogue | M | EN5–EN8, FE15, FE16, BP7, TX9 | ideil-qa | no | SCALE-PNT §5 |
 
-**SC1.** Read the failure catalogue; map each item to an existing package (as an added acceptance row) or a new fix
-package (`FX-SCn`, sized, with owner files and acceptance) in this file, and say which wait for the full campaign.
-Acceptance: every catalogue item has a home or a stated reason; PLAN-7 updated in one commit.
+**SC1 — Scale re-run.** The QA pass of the "Scale" milestone (section 3.9). On a fresh APFS copy of `/tmp/pnt7`,
+with merged main: `scripts/elab-parity.sh` on EN5's reference files, the scale test's GUI scripts (open, navigate,
+jump and Back, 20 files, typing, search, Blueprint ▸ Build, math), memory and idle-CPU sampling; each catalogue row
+re-measured and marked fixed, improved (with the number) or open. Output `docs/qa/round8/PASS-SC1.md`, bug rows for
+what regressed. Acceptance: every row has a new number or a stated reason; M11 and M12 at their targets, or
+FX-SC opened with the gap.
 
 ### 3.9 QA, review and fix packages
 
@@ -716,9 +961,10 @@ writes `docs/review/<id>.md`. Findings that are security matters in IDEiL's own 
 | Feel 1 | FE2, FE3, FE4–FE7, FE14 | QA-FE1 | RV-FE1 | FX-FE1 | M2, M3, M9, M10 on IDEiL against VS Code's numbers; wheel on every surface; hand-check list for Eric (wheel, trackpad, momentum) |
 | Feel 2 | FE8–FE13 | QA-FE2 | RV-FE2 | FX-FE2 | M1 and M2 in full; layout on every resize path; sessions; the whole M-table against VS Code |
 | Trust 1 | TR1–TR5 | QA-TR1 | RV-TR1 | FX-TR1 | each fix attacked as its finding describes; regressions on web tabs, git, logs |
-| Trust 2 | TR6–TR10 | QA-TR2 | RV-TR2 | FX-TR2 | restricted and trusted flows in both UIs, migration, the product bundle, the fuzz stage |
+| Trust 2 | TR6–TR10 | QA-TR2 | RV-TR2 | FX-TR2 | restricted and trusted flows in both UIs, recent projects prompting on next open, the product bundle, the fuzz stage |
 | Proofs | TR11–TR13 | — | RV-PF | FX-PF | statements say what SECURITY / the code claim; axioms; no vacuous hypotheses |
 | Engine | EN2–EN4 | QA-EN | RV-EN | FX-EN | 4.36 fixture journeys; limited-mode messages; 4.35 unchanged |
+| Scale | EN5–EN8, FE15, FE16, BP7, TX9 | SC1 | RV-SC | FX-SC | the PrimeNumberTheoremAnd catalogue re-measured (section 3.8): M11, M12, worker memory, references, search, blueprint detection, attribute math |
 | Blueprint 1 | BP1, BP2 | QA-BP1 | — | FX-BP1 | both sites, both themes, in IDEiL's web view |
 | Blueprint 2 | BP3–BP6 | QA-BP2 | RV-BP | FX-BP2 | auto-blueprint on built projects, trust refusal, freshness, scaffold |
 | TeX | TX4, TX6 | QA-TX | RV-TX | FX-TX | math in editor, preview, hovers, infoview; parity report; pixel samples (TX1–TX3 and TX5 are reviewed through RV-TX's reading of the parity reports) |
@@ -746,11 +992,13 @@ Noperthedron, the 4.36 fixture, the parity table against VS Code with every M-ro
 
 **CL3** is the round's last step: the agent definitions and `docs/AGENT-RULES.md` gain the new gates (parity, proofs,
 fuzz, trust rows, product bundle, elan-default check, excerpt ratchet), the trust opt-in for test projects, the
-product / test build, the no-new-Objective-C rule if it stays, the TexMath repository's rules; retired items removed.
+product / test build, the no-new-Objective-C rule if it stays, the LeAnTeX repository's rules (and whether it is
+public by then), the scale fixture and `scripts/elab-parity.sh`; retired items removed.
 
 **After the round, not inside it: the release-rights audit** (`RELEASE-RIGHTS.md`) is the gate before any public
 release. It now also covers the two new MIT derivative works (the Code-OSS layout and scrolling logic, the KaTeX
-port), the bundled books, the TexMath repository, and GMP / LGPL.
+port), the bundled books and every row of the Library licence table (section 3.6), the LeAnTeX repository, and GMP /
+LGPL.
 
 ---
 
@@ -766,19 +1014,25 @@ Feel        FE1 ─┬─ FE4 ─────────────┐
             FE3 (VS Code numbers → FE2 targets)
             FE8 ───────────────── FE9 ─ FE10
                                    └─ FE11 (also TR4) ─ FE12 (also FE5) ─ FE13
-            FE7, FE14 (free-standing)
+            FE7, FE14 (free-standing) ;  FE5 ─ FE15 ;  EN8 ─ FE16
 Trust       TR1, TR2, TR3, TR4 (free-standing) ;  EN1 ─ TR5
             TR2 ─ TR6 ─ TR7 ─ TR8 ─ TR9 ─ TR14
             TR11 ─ TR12 (also TR1, TR2, TR3, TR6) ;  TR11 ─ TR13 (also FE5, FE8) ;  TR10 free-standing
-Engine      EN1 ─ EN2 ─ EN3 ;  EN2 ─ EN4
+Engine      EN5 ─┬─ EN7
+                 └─ EN6 (also FE7, open points 1–2; never beside TR6)
+            EN8 free-standing
+            EN1 ─ EN2 ─ EN3 ;  EN2 ─ EN4
 Blueprint   BP1 ─ BP2 ─┐
-            TR8 + FE7 ─ BP3 ─ BP4 ─ BP5 ;  BP4 ─ BP6
-TeX         (open point 1) TX1 ─ TX2 ─ TX3 ─┬─ TX5 ─┐
-                                            ├─ TX4 (also FE11, FE12) ─ TX6 ─ QA-TX ─ TX8
-                                            └─ TX7 (open point 2)
-Library     (open point 1) LB1 ─ LB2 (also PV3) ;  TR8 ─ LB3 ─ LB4
+            TR8 + FE7 ─ BP3 ─ BP4 ─ BP5 (also BP7) ;  BP4 ─ BP6
+            TR2 ─ BP7
+TeX         TX1 ─ TX2 ─ TX3 ─ (owner: make LeAnTeX public) ─ TX7 pushed
+                        TX3 ─┬─ TX5 ─┐
+                             ├─ TX4 (also FE11, FE12) ─ TX6 ─ QA-TX ─ TX8
+                             └─ TX7 (local branches until public)
+            TX9 free-standing
+Library     LB1 ─ LB2 (also PV3) ;  TR8 ─ LB3 ─ LB4
 Provenance  PV1 ─ PV2 ;  TR9 ─ PV3 ─ PV4 ;  PV5 free-standing
-Scale       SCALE-PNT.md ─ SC1
+Scale       EN5–EN8, FE15, FE16, BP7, TX9 ─ SC1 ─ RV-SC ─ FX-SC
 Close       everything ─ CL1 ─ CL2 ─ CL3
 ```
 
@@ -793,12 +1047,19 @@ Two packages that own the same hot file never run at the same time. Beyond the l
 | `Ideil/UI/Reduce.lean` wheel arm, the `Run*` wheel arms | FE5 → FE13 |
 | `Ideil/Term/Screen.lean`, `IdeilGui/Backend.lean`, `Raylib.lean`, `Stub.lean` | TR4 (one line) → FE11 → TX4 |
 | `Ideil/Rt/IO.lean` | TR4 (`LineReader`) and FE7 (spawn): never concurrently |
-| `c/ideil_sys.c`, `Engine/Supervised.lean` spawn | FE7 → BP3 |
+| `c/ideil_sys.c`, `Engine/Supervised.lean` | FE7 (spawn) → EN6 (document lifecycle) → BP3 |
+| `Ideil/Engine/Embedded.lean`, `Embedded/*`, `Engine/Worker.lean` | EN5 → EN7 |
+| `Ideil/UI/RunNav.lean` | FE5 (wheel arm), EN8 (references arm), FE13: one at a time |
+| `Ideil/UI/RunSearch.lean`, `Search.lean`, `RunPick.lean`, `QuickPick.lean` | FE5 (wheel arms) → FE15 → FE13 (pixel lists) |
+| `Ideil/Project/Ilean.lean` (new) | EN8 → FE16; BP3 reads it |
+| `Ideil/Lang/Lex.lean` | TX9 alone (TR10 tests it, does not edit it) |
+| `Ideil/Project/Build.lean`, `Setup.lean` | FE7 (spawn site) and BP7 (status line, warning): one at a time |
+| `IdeilGui/Script.lean` | FE2 (`idle` step) → TR9 |
 | `Ideil/Project/Serve.lean`, `c/ideil_net.c` | TR1 → LB2 (multi-root listing) |
-| `Ideil/Project/Git.lean`, `Workspace.lean`, `Ignore.lean` | TR2 → TR6 |
+| `Ideil/Project/Git.lean`, `Workspace.lean`, `Ignore.lean` | TR2 → TR6 and BP7 (`Workspace.lean` blueprint detection), one at a time |
 | `c/ideil_gui_webview*.m`, `RunWebTab.lean`, `RunWebJump.lean` | TR3 → BP2's IDEiL side → BP4 |
 | `Ideil/UI/App/Files.lean` | TR4 → TR9 |
-| `Ideil/UI/App/Jobs.lean`, `Ideil/UI/EngineBridge.lean` | TR6 → TR7 → BP3 (EN2 uses neither: its routing is in `Engines.lean`) |
+| `Ideil/UI/App/Jobs.lean`, `Ideil/UI/EngineBridge.lean` | EN6 (`EngineBridge.lean`) and TR6, never concurrently (EN6 first if both are ready) → TR7 → BP3 (EN2 uses neither: its routing is in `Engines.lean`) |
 | `Ideil/Engine/Client.lean`, `Ideil/Project/Engines.lean` | EN2 → EN3 → EN4 |
 | `Ideil/Engine/Protocol.lean`, `EngineMain.lean` | FE7 (QoS message) → BP3 |
 | `Ideil/UI/MathImg.lean`, `DisplayMap.lean` | TX4 → TX6 → TX8 |
@@ -806,9 +1067,10 @@ Two packages that own the same hot file never run at the same time. Beyond the l
 | `scripts/bundle-app.sh`, `scripts/identity.sh`, `lakefile.lean` flags and targets | TR9 → PV3 → LB2 → TX8 |
 | `scripts/accept.sh` structure | TR9 alone; others add rows in marked blocks (FE2, TR5, TR8) but not while TR9 runs |
 | golden references | one re-baselining package at a time (FE9, FE14, TX4), each in one commit with the reason |
+| the copies of `/tmp/pnt7` | one per package (`/tmp/pnt7-<pkg>`); timing gates (EN5, EN6, EN7, SC1) not beside another package's timing run on the copies |
 | `manual/Manual/Meta.lean`, docs gate scripts | PV1 → PV2; TR11 and EN4 add chapters through the chapter list only |
 | the forks | one fork package at a time per fork (BP1, BP2, LB1, BP4–BP6, TX7) |
-| the TexMath repository | TX1 → TX2 → TX3 → TX5 (TX4 and TX6 work in IDEiL) |
+| the LeAnTeX repository | TX1 → TX2 → TX3 → TX5 (TX4, TX6 and TX9 work in IDEiL) |
 
 ### 4.3 The first wave of five
 
@@ -816,12 +1078,20 @@ Two packages that own the same hot file never run at the same time. Beyond the l
 |---|---|---|---|
 | 1 | **FE1** instrumentation | ideil-worker (Opus) | every Feel gate reads its trace |
 | 2 | **TR1** server hardening | ideil-worker (Opus) | the most exposed finding; no overlap with Feel |
-| 3 | **EN1** 4.36 toolchain and lean-beam probe | ideil-research (Opus) | unblocks EN2 and TR5; its downloads are allowed now |
+| 3 | **EN5** elaboration parity with `lean` | ideil-worker (Opus) | the largest measured gap on a real project (SCALE-PNT-1); it changes the numbers FE3, FE7 and every M-row with a checked file measure; no open point blocks it |
 | 4 | **BP1** black box | ideil-forks (Opus) | Eric's ask; small; opens the fork lane for BP2 |
 | 5 | **FE3** VS Code harness | ideil-qa (Opus) | gives the targets before any Feel change lands; its download is allowed now |
 
-No two of these share a file: FE1 owns the GUI loop's trace path, TR1 the server, EN1 a fixture and a decision file,
-BP1 the fork and capture folder, FE3 `tests/parity/vscode/` and its scratch folder.
+**What changed and why.** EN5 takes slot 3 in place of EN1. EN1 (the 4.36 toolchain and the lean-beam probe)
+unblocks EN2 and TR5, but nothing on the critical path waits for it early: every project today is on 4.35 or older,
+4.36.0 is not stable, and TR5 sits late in lane 5. EN5 fixes a measured 3.3–3.4 × on the projects users open now,
+and its result belongs in the baselines the first wave records. EN1 follows EN5 in lane 3. The other High item,
+EN6, cannot be first: it needs FE7's spawn change and the owner's answers to open points 1 and 2.
+
+No two of these share a file: FE1 owns the GUI loop's trace path, TR1 the server, EN5 `Ideil/Engine/Embedded.lean`
+and the worker's option set-up with its own script and decision file (no file of FE1's, TR1's or FE3's), BP1 the
+fork and capture folder, FE3 `tests/parity/vscode/` and its scratch folder. EN5's timing runs on a copy of
+`/tmp/pnt7` and FE3's VS Code runs are both timing work: the overseer keeps them from running at the same moment.
 
 ### 4.4 What each slot picks up next
 
@@ -833,17 +1103,25 @@ first.
 |---|---|
 | 1 — Feel frame path | FE1 → FE4 → FE5 → FE6 → FE9 → FE10 → FE11 → FE12 → FE13 |
 | 2 — Trust | TR1 → TR2 → TR3 → TR4 → TR6 → TR7 → TR8 → TR9 → BP3 → LB3 → LB4 → TR14 |
-| 3 — Engine, then TeX | EN1 → EN2 → EN3 → EN4 → TX1 → TX2 → TX3 → TX5 → TX4 → TX6 → TX8 |
-| 4 — Forks | BP1 → BP2 → LB1 → BP4 → BP5 → BP6 → TX7 → LB2 |
-| 5 — Measurement, pure code, proofs, provenance | FE3 → FE14 → FE8 → FE7 → FE2 → TR11 → TR10 → TR5 → TR12 → PV5 → PV1 → PV3 → PV4 → PV2 → TR13 → SC1 (when its input lands) |
+| 3 — Engine | EN5 → EN1 → EN7 → EN6 → EN8 → FE16 → EN2 → EN3 → EN4 → TX4 → TX6 → TX8 |
+| 4 — Forks, blueprint and LeAnTeX | BP1 → BP2 → BP7 → LB1 → TX1 → TX2 → TX3 (stop: publication question) → BP4 → BP5 → BP6 → TX5 → TX7 → LB2 |
+| 5 — Measurement, pure code, proofs, provenance | FE3 → FE7 → FE14 → FE8 → FE2 → TR11 → TR10 → TR5 → TR12 → PV5 → PV1 → PV3 → PV4 → PV2 → TR13 |
 
-**Shared queue** (by priority): the QA / RV / FX packages as milestones close; SC1; any lane package whose
-dependencies are met. Concurrency checks the overseer makes before each dispatch: the hot-file table above; FE7 not
-beside TR4; TR9 not beside a package adding `accept.sh` rows; TX4 only after FE12 merged; one golden re-baseline at a
-time; one package per fork. CL1 waits until every other code package is merged and runs alone; CL2 and CL3 follow.
+Changes against the first version of this table: lane 3 starts with the engine-parity packages (EN5–EN8, then
+FE16, which needs EN8's reader) before lean-beam, because they serve every 4.35 project; FE7 moves up in lane 5
+because EN6 needs it (FE7 still never runs beside TR4); the LeAnTeX stages TX1–TX3 move to lane 4, which waits for
+BP3 (lane 2) before BP4 and so has room exactly there; TX4 and TX6 stay at the end of lane 3, because they need
+FE12 anyway. EN6 waits for the owner's answers to open points 1 and 2; until then lane 3 goes on to EN8.
 
-If open point 1 is not settled when slot 3 reaches TX1 or slot 4 reaches LB1, those slots take from the shared queue
-and the TeX / Library lanes shift later; if open point 2 is "defer", TX7 drops out of slot 4.
+**Shared queue** (by priority): the QA / RV / FX packages as milestones close; FE15 (after FE5) and TX9
+(free-standing, S); SC1 once its packages are merged; any lane package whose dependencies are met. Concurrency
+checks the overseer makes before each dispatch: the hot-file table above; FE7 not beside TR4; EN6 not beside TR6;
+TR9 not beside a package adding `accept.sh` rows; TX4 only after FE12 merged; one golden re-baseline at a time; one
+package per fork; no two timing runs (EN5, EN6, EN7, SC1, FE3) at the same moment. CL1 waits until every other code
+package is merged and runs alone; CL2 and CL3 follow.
+
+When TX3 is merged, the overseer asks the owner whether to make LeAnTeX public (section 3.5, point 3); until he
+says yes, TX7 is developed on local branches only and LB2, which follows it in lane 4, does not wait for it.
 
 ---
 
@@ -859,19 +1137,26 @@ and the TeX / Library lanes shift later; if open point 2 is "defer", TX7 drops o
   extension `.vsix` for FE3, into a scratch folder outside every checkout (recommended `/Users/eric/ideil-scratch/`, kept
   across reboots so it is fetched once), launched only with its own data and extensions folders and a scratch
   `HOME`; never the installed VS Code, its profile or its folders; (2) the 4.36 toolchain via `elan toolchain install`
-  (EN1). The small 4.36 test project is made locally with that toolchain's `lake new`, not downloaded. Anything else
-  (KaTeX source, book sources, Mathematics in Lean, a Mathlib cache, a scale-campaign project) waits for Eric's word
-  (open point 1). Free disk below 100 GiB: stop and report.
+  (EN1), with a small non-Mathlib test project made locally with that toolchain's `lake new`; (3) KaTeX 0.19.1's
+  source with its test corpus (TX1); (4) shallow sources of Theorem Proving in Lean and the Language Reference (LB1)
+  — if a fetch would exceed about 500 MB, stop before it and report to the overseer; (5) Mathematics in Lean, once
+  (LB4) (decision 24). Fetched sources go into scratch folders outside every checkout. Nothing else large: no
+  Mathlib cache, no scale-campaign project. Free disk below 100 GiB: stop and report.
+- **The scale fixture**: `/tmp/pnt7` (PrimeNumberTheoremAnd at `938912b`, built; recipe in
+  `docs/research/round7/SCALE-PNT.md` §1) stays on disk and is never written to: each package runs on its own APFS
+  copy (`cp -c -R /tmp/pnt7 /tmp/pnt7-<pkg>`), with `~/.elan/bin/lake` only, never `lake update`, and deletes its copy
+  when done. A reboot wipes `/tmp`: if `/tmp/pnt7` is gone, stop and tell the overseer before re-creating it (its
+  three small package fetches need his word).
 - **Toolchains**: never `elan default`, never `elan override` outside a scratch folder, never a change to IDEiL's
   `lean-toolchain`, lakefiles or manifests toward 4.36; TR5's scratch `ELAN_HOME` is the only place a different default
   exists.
 - **No new Objective-C** anywhere this round; existing Objective-C files may only lose lines or change a constant. New
-  C stays within the 100-line rule and the ledger (open point 6).
+  plain C is allowed within the 100-line rule, the lakefile's object table and the ledger (decision 23).
 - **Watch mode is on, for the golden suite only, at Eric's request.** Agents honour it (a golden run shows in the
   watch window), never turn it on or off, and expect the golden suite to run visibly.
 - **Installs into `/Applications` only when Eric asks**, through the overseer; CL2 does not install by default.
 - **The embargo**: the embargoed upstream matter is not written down anywhere — not in this repository, its
-  commits, the forks, TexMath, issues or web searches. Fork work stays clear of the area it concerns unless the
+  commits, the forks, LeAnTeX, issues or web searches. Fork work stays clear of the area it concerns unless the
   overseer clears it. Anything that might touch it goes to the overseer in one line.
 - **No time estimates** of any kind in documents, status files, reports or hand-backs; relative size only.
 - **Security findings in IDEiL's own code** are written up in `docs/research/round7/SECURITY.md` (or
@@ -886,10 +1171,16 @@ and the TeX / Library lanes shift later; if open point 2 is "defer", TX7 drops o
   migrates suites in bulk; later packages add their own fixtures to the list.
 - **Product and test builds** (from TR9): suites run on the test build; product-only checks are static plus one
   launch under the GUI lock. A test hook added later exists in the test flavour only.
-- **TexMath**: local repository without a remote until Eric's explicit go-ahead; agents never create a GitHub
-  repository, never push TexMath, and never push a fork branch that depends on it until Eric decides (open point 2).
+- **LeAnTeX** (decisions 27 and 28): the private repository `eric-vergo/LeAnTeX` is created by TX1 with
+  `gh repo create --private` (approved; no other agent creates a repository). Agents commit on branches in its
+  worktrees and never push it; the overseer merges and pushes to the private remote. Making it public is the owner's
+  call, asked by the overseer when the parser and layout core pass the differential tests, with the KaTeX MIT notices
+  in place first; no agent changes its visibility. Until it is public, no fork branch that depends on it is pushed and
+  nothing public names it.
 - **Code-OSS and KaTeX ports**: the credit goes in the module docstring's *References* and `docs/THIRD-PARTY.md`
   from the first commit (the four-line file header stays as the style gate wants it); logic is ported, not text.
+- **Latency** (decision 29): gates read the app's own traces; no screen-capture tool is built; the owner's hand
+  check confirms the feel.
 - **QA passes** test a pinned main commit and report against it; merges may continue meanwhile. Real-input checks
   only under the GUI lock through the guarded tools; Eric's hand checks are listed in the pass file, not performed
   for him.
@@ -902,11 +1193,12 @@ and the TeX / Library lanes shift later; if open point 2 is "defer", TX7 drops o
 
 | Track | Done when |
 |---|---|
-| Feel | M1–M10 measured on IDEiL and VS Code on the same Mac, file and window; every IDEiL gate at or within its target in `accept.sh`; FX-FE2 merged; Eric's hand checks (wheel, trackpad, momentum, resize) listed with results |
+| Feel | M1–M12 measured on IDEiL and VS Code on the same Mac, file and window; every IDEiL gate at or within its target in `accept.sh`; FX-FE2 merged; Eric's hand checks (wheel, trackpad, momentum, resize) listed with results |
 | Trust | TR1–TR4 findings closed with tests; workspace trust on by default with the prompt; every suite migrated; the product bundle without hooks; TR12's theorems in the `proofs` stage; the fuzz stage green; SECURITY.md rows updated with "fixed in" and "proved by" |
-| Engine | the 4.36 fixture has diagnostics, goals and every request lean-beam answers, through engine rows and a GUI script; older toolchains show the limited message; 4.35 unchanged; IDEiL's toolchain files untouched |
+| Engine | elaboration within 1.1 × `lean` on the large PrimeNumberTheoremAnd files (M11) and worker memory within 1.1 × (EN5, EN7); a worker per open file kept across switches under the owner's policy (M12, EN6); references never "none" while checking and project-wide (EN8); the 4.36 fixture has diagnostics, goals and every request lean-beam answers, through engine rows and a GUI script; older toolchains show the limited message; 4.35 unchanged; IDEiL's toolchain files untouched |
+| Scale | SC1's re-run marks every SCALE-PNT row fixed, improved with its number, or open with a reason; FX-SC merged |
 | Blueprint | the black box gone in IDEiL's web view; node pages on both real blueprints; any built project gets a generated site behind trust; the scaffold builds |
-| TeX | TexMath parity reports at every stage; the editor, preview, hovers and infoview draw math without the web view (`auto`), within the performance budget; the web-view renderer removed; TX7 per open point 2 |
+| TeX | LeAnTeX parity reports at every stage; the editor, preview, hovers and infoview draw math without the web view (`auto`), within the performance budget; docstrings inside attributes previewed (TX9); the web-view renderer removed; TX7 pushed if the owner made LeAnTeX public, else on local branches |
 | Library | TPIL and the Reference open offline from the bundle; the Library page gets, updates and removes on a local source with licence gating and trust; Mathematics in Lean's flow works |
 | Provenance | excerpts and checked roles in every Architecture chapter with the ratchet; manifests in the bundle; Verify This Build reports "matches"; the two-folder GUI rebuild compared; the source link points at the private repository |
 | Close | imports narrowed and tests renamed with behaviour unchanged; CL2's full run green; the report and hand-off written; agent definitions and AGENT-RULES current |
@@ -925,7 +1217,9 @@ and the TeX / Library lanes shift later; if open point 2 is "defer", TX7 drops o
 | `qa.sh` | `fuzz` stage (fixed seed, fixed count) | TR10 |
 | `qa.sh` / docs gate | excerpt and role checks, ratchet | PV1 |
 | engine suite | `beam436` rows; limited-mode rows on the 4.34.1 fixture | EN2–EN4 |
-| TexMath | parity report and "no regression" gate in its own test run; IDEiL's math rows for `IDEIL_MATH_ENGINE` | TX1–TX4 |
+| LeAnTeX | parity report and "no regression" gate in its own test run; IDEiL's math rows for `IDEIL_MATH_ENGINE` | TX1–TX4 |
+| engine suite | a worker kept across a tab switch and Back on a small fixture; stale diagnostics kept after a worker kill | EN6 |
+| `scripts/elab-parity.sh` | M11 on a copy of `/tmp/pnt7` (not in `accept.sh`: `/tmp` does not survive a reboot); run by EN5, EN7, SC1 and CL2 | EN5 |
 | home guard | VS Code scratch copy leaves Eric's VS Code folders unchanged; library and auto-blueprint caches isolated | FE3, LB3, BP3 |
 
 After the round, before any public release: the release-rights audit, then a decision on GMP / LGPL.
@@ -939,67 +1233,56 @@ After the round, before any public release: the release-rights audit, then a dec
 | The point-first layout breaks many stub tests and every golden at once | FE8 lands the pure core with properties first; FE9 re-baselines goldens once in one commit; FE10 is separate; revert rather than patch on an unexplained diff |
 | Momentum and precise scrolling without `NSEvent` flags feel wrong | the classifier is tested on recorded sequences; M2's distance gates hold regardless; Eric's hand check in QA-FE1; a later round can revisit the Objective-C rule with evidence |
 | 120 Hz drawing raises idle or thermal load | display rate only while something moves; M9 idle gate stays; FE1's trace records frames drawn while idle |
-| Workspace trust breaks suites or annoys on every project | behind a switch until TR8 migrates every suite; the migration of recent projects (open point 4); the marker fixture proves restricted mode runs nothing |
+| Workspace trust breaks suites or annoys on every project | behind a switch until TR8 migrates every suite; recent projects prompt once each on their next open, no migration (decision 26); the marker fixture proves restricted mode runs nothing |
 | A security fix regresses web tabs, blueprint jumps or git | each TR package keeps accept's web and git flows; QA-TR1 attacks and regresses both |
 | Proofs drift from the code they are about | the `proofs` stage fails with the theorem's name; the author fixes proof or statement in the same commit |
 | lean-beam's interfaces change (beta) | EN1's contract file pins the version; EN2 isolates Beam behind IDEiL's engine interface; older toolchains are unaffected |
 | The 4.36 toolchain or Beam leaks into IDEiL's own build | toolchain files diffed in EN1–EN4 acceptance; TR5's scratch `ELAN_HOME` only |
-| TexMath's long tail swallows a lane | stages ship one at a time behind `auto` with KaTeX as fallback; the parity report is the progress measure; TX8 only after QA-TX |
-| TexMath leaks into public forks | TX7 branches stay local (open point 2); no remote without Eric's go-ahead |
+| LeAnTeX's long tail swallows a lane | stages ship one at a time behind `auto` with KaTeX as fallback; the parity report is the progress measure; TX8 only after QA-TX |
+| LeAnTeX reaches the public before it is ready, or without its notices | TX7 branches stay local until the owner makes it public; TX3 stops for the question and checks the KaTeX MIT notices first; no agent changes its visibility |
 | Auto-blueprint runs project code | only in the supervised worker, only for trusted folders, refused in restricted mode (test) |
 | Book builds fail on the forks' Verso or are large | LB1 measures and reports sizes before LB2 bundles anything; a book that does not build stays out of the bundle |
 | Library items bring licences IDEiL cannot honour | the gating table; nothing with an unclear licence bundled; the release audit after the round |
 | Hot-file collisions between five slots | the ownership table in 4.2; append-only ledgers union-merged; the overseer's dispatch checks |
-| Downloads on a metered connection | only the two allowed downloads; everything else waits for Eric (open point 1); no suite touches the network (Library tests use a local source) |
-| The scale test changes priorities | SC1 maps its catalogue into packages when it lands; nothing in the first waves depends on it |
+| Downloads on a metered connection | only the fetches of decision 24; a book fetch above about 500 MB stops for the overseer; no suite touches the network (Library tests use a local source) |
+| Asynchronous elaboration breaks tests or behaviour that relied on message order (WP-02's reason) | tests compare by position; `IDEIL_ELAB_ASYNC=0` keeps the old order for a test that needs it; EN5's decision file records each change |
+| Kept workers exhaust memory (3–4.5 GB each on PrimeNumberTheoremAnd) | the policy of open points 1–2, the active worker never stopped, parked workers at utility QoS, EN7 shrinking each worker, M8 against VS Code |
+| EN6 and TR6 both change the engine start path | never concurrently; the second keeps the chokepoint on the pool's spawn, with TR6's tests in its acceptance |
+| The scale fixture is lost on a reboot, or timings are disturbed by other agents' load | copies only, never the original; recreating it waits for the overseer; load average recorded beside every timing; no two timing runs at once |
 | Machine and owner safety | AGENT-RULES "Never" unchanged: no restart, shutdown, logout or sleep; no global input; hidden background instances; crash-dump guards; watch mode honoured |
 
 ---
 
 ## 8. Open points for Eric
 
-Each is a choice; the recommended option is first.
+These are the only undecided items. Each is a choice; the recommended option is first. All three come from the
+scale test; until they are answered, EN6 waits (lane 3 goes on) and FE15 leaves the abbreviation part for last.
 
-1. **Small source fetches beyond the two allowed downloads** (KaTeX 0.19.1's source and test corpus for TX1; shallow
-   sources of Theorem Proving in Lean and the Language Reference at their 4.35-compatible revisions for LB1; Mathematics
-   in Lean once, for LB4's real check).
-   - (a) **Allow these named shallow fetches** — recommended; TeX and Library start as soon as a slot reaches them.
-   - (b) KaTeX now, the books later.
-   - (c) None this round: TX1–TX8 and LB1–LB2, LB4 wait.
-2. **TexMath and the public forks.** TX7 makes the verso and verso-blueprint forks depend on the private TexMath.
-   - (a) **Develop and test TX7 locally; push and merge into `sbs` only when TexMath is made public** — recommended.
-   - (b) Push the fork branches now (the forks then name a private repository and carry its glue code in public).
-   - (c) Defer TX7 to a later round.
-3. **Scroll position on resize, vertical half.** VS Code keeps both scroll positions on resize (the caret may leave
-   the view); IDEiL today keeps the caret visible vertically.
-   - (a) **VS Code's rule in both directions** — recommended (parity).
-   - (b) VS Code's rule horizontally, IDEiL's caret-visible rule vertically.
-4. **Workspace trust for the projects you already use.**
-   - (a) **Trust your current recent projects once, by migration, with a notice** — recommended.
-   - (b) Prompt for each of them on its next open, like any new folder.
-5. **End-to-end (photon) latency measurement.** It needs a small screen-capture test tool, which would be new
-   Objective-C or Swift outside the product.
-   - (a) **App-level comparisons only this round (input dispatch to frame / swap on both apps), plus your hand
-     check** — recommended.
-   - (b) Allow a small capture tool in the test tooling only, never shipped.
-6. **Scope of "no new Objective-C".**
-   - (a) **No new Objective-C anywhere; new C allowed within the 100-line rule** (pacing, QoS, glyph drawing in C) —
-     recommended.
-   - (b) No new native code at all (C included): FE6, FE7 and TX4 then use only existing native entry points, and
-     their targets may not all be reachable.
-7. **Games in the Library.**
-   - (a) **Links and user-download instructions only this round; the native game player in a later round** —
-     recommended.
-   - (b) Add the data-format check now (small), the player later.
-   - (c) The native player this round (large; adds a lane).
+1. **Which document workers stay alive** (EN6; a worker on PrimeNumberTheoremAnd holds 3–4.5 GB).
+   - (a) **Every open tab keeps its worker, like Lean's server under VS Code, while the memory budget of point 2
+     allows; past it the least recently used parked worker is stopped and its file re-checks when shown again, with
+     a note** — recommended: parity in behaviour, bounded memory, the active file never affected.
+   - (b) The documents visible in the editor groups plus the three most recently used.
+   - (c) Only the visible documents (at most one per group); every other switch re-checks.
+2. **The memory budget for kept workers** (EN6).
+   - (a) **Parked workers together at most 40 % of physical memory, adjustable in Settings, and released early when
+     macOS reports memory pressure (a small new C file)** — recommended: scales with the machine and backs off
+     under pressure.
+   - (b) A fixed number of parked workers (for example four), whatever their size.
+   - (c) No budget: memory grows with the open tabs, as under VS Code.
+3. **Unicode abbreviations in search and picker inputs** (FE15; `\chapter` became `χapter`).
+   - (a) **Inputs take text as typed, as in VS Code; abbreviations stay in the editor only** — recommended: TeX
+     commands become searchable in LaTeX-heavy projects, and a Unicode name can still be pasted or typed in the editor.
+   - (b) Keep abbreviations, but expand only on space or Tab as in the editor, and show "searched for χapter; search
+     for \chapter as typed?" with its count.
+   - (c) Keep today's behaviour and add only that hint.
 
 ---
 
-## Inputs not available when this plan was written
+## Inputs and their state
 
-- `SCALE-PNT.md` (`/Users/eric/Github/IDEIL-wt-r7s1/docs/research/round7/SCALE-PNT.md`) did not exist; SC1 is the
-  placeholder.
-- The overseer's licence follow-up named in the P7 brief is not in `ROUND7-OPPORTUNITIES.md` at `ffad17ac`; the
-  Library gating above follows decision 8 and `OFFLINE-LEARNING.md`.
-- Every number in the M-table's "today" column comes from the research documents (round 6 R, F-7, PERF-PARITY);
-  none was re-measured for this plan.
+- `docs/research/round7/SCALE-PNT.md` is on main; section 3.8 uses its ids (SCALE-PNT-1 to -12) and wording, with
+  evidence under `docs/research/round7/s1/`.
+- The Library licence follow-up is in section 3.6 and the LB specs.
+- Every number in the M-table's "today" column comes from the research documents (round 6 R, F-7, PERF-PARITY,
+  SCALE-PNT); none was re-measured for this plan.
