@@ -1,8 +1,12 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.Image
 
 /-!
-# Image tabs: open, zoom, keys and mouse (round 4, C3)
+# Image tabs: open, zoom, keys and mouse
 
 * `openImageDoc` opens a read-only tab of kind `DocKind.image info` (buffer: one empty line, no
   engine, no git marks); the shells probe the header first (`Image.probe?` over
@@ -15,7 +19,9 @@ import Ideil.UI.Image
   them to the reducer on an image tab), `imageFit`, `imageActual`, the toolbar, the wheel over
   the image, and the keys `+`/`=` `-` `1` `f` (Esc closes the tab). Steps: `Image.steps`.
 
-See docs/decisions/WP4-C3-image.md.
+## References
+
+* `docs/decisions/WP4-C3-image.md`: the image tab's design.
 -/
 
 namespace Ideil.UI
@@ -31,7 +37,16 @@ def area (l : Layout) : Rect := ⟨l.gutter.x, l.text.y, l.gutter.w + l.text.w, 
 def imageRect (l : Layout) : Rect :=
   if l.text.h < 3 || l.text.w == 0 then {} else ⟨l.text.x, l.text.y + 1, l.text.w, l.text.h - 2⟩
 
-inductive Action | fit | actual | zoomIn | zoomOut
+/-- A zoom action of the toolbar, the keys and the wheel. -/
+inductive Action
+  /-- Fit the image to the area. -/
+  | fit
+  /-- Actual size (100 %). -/
+  | actual
+  /-- One zoom step in (`Image.steps`). -/
+  | zoomIn
+  /-- One zoom step out. -/
+  | zoomOut
 deriving Repr, BEq, Inhabited
 
 /-- The toolbar: (column offset from `l.text.x`, label, action). -/
@@ -45,7 +60,8 @@ def indicatorCol : Nat := 21
 def buttonAt (l : Layout) (col row : Nat) : Option Action :=
   if row != l.text.y || col < l.text.x || l.text.h == 0 then none else
   (buttons.find? fun (bx, label, _) =>
-    l.text.x + bx ≤ col && col < l.text.x + bx + label.length && bx + label.length ≤ l.text.w).map (·.2.2)
+    l.text.x + bx ≤ col && col < l.text.x + bx + label.length && bx + label.length ≤ l.text.w).map
+      (·.2.2)
 
 /-- The scale after `a` from `pct`. -/
 def scaleAfter (a : Action) (pct : Nat) : Nat :=
@@ -80,24 +96,28 @@ def openImageDoc (s : State) (path : System.FilePath) (info? : Option ImageInfo)
     let info := { info with bytes }
     let message := imageMessage path info
     let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
-    let s := (s.toGroupWith (·.doc.path == path)).1  -- round 4 C4: open in the other group
+    -- the group that already shows the image, if any
+    let s := (s.toGroupWith (·.doc.path == path)).1
     match s.docs.findIdx? (·.doc.path == path) with
     | some i => ({ s with active := i, focus := .editor, message }, #[.docSwitched])
     | none =>
-      -- round 4 C4: a split group's blank tab gives its place
+      -- a split group's blank tab gives its place
       if s.isSplit && s.docs.size == 1 && s.cur.isBlank then
-        ({ s with docs := #[imageDoc path info displayName], active := 0, focus := .editor, message }, #[.docSwitched]) else
+        ({ s with docs := #[imageDoc path info displayName], active := 0, focus := .editor,
+                  message }, #[.docSwitched]) else
       ({ s with docs := s.docs.push (imageDoc path info displayName), active := s.docs.size,
                 focus := .editor, message }, #[.docSwitched])
 
 /-- Set the active image tab's zoom. -/
 def imageAct (s : State) (a : RunImage.Action) : State × Array Cmd :=
-  (s.modifyDoc fun d => { d with img := { d.img with scalePct := RunImage.scaleAfter a d.img.scalePct } }, #[])
+  (s.modifyDoc fun d =>
+    { d with img := { d.img with scalePct := RunImage.scaleAfter a d.img.scalePct } }, #[])
 
 /-- Keys on an image tab: `+`/`=` zoom in, `-` out, `1` actual size, `f` fit, Esc closes the
 tab. `none`: not an image tab, or a key left to the usual handling. -/
 def imageKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
-  if s.focus != .editor || !s.cur.kind.isImage || s.overlay.isSome || s.mode != .normal then none else
+  if s.focus != .editor || !s.cur.kind.isImage || s.overlay.isSome || s.mode != .normal then
+    none else
   if m.ctrl || m.alt then none else
   match k with
   | .esc => some (s.closeTabNow s.active)
@@ -115,8 +135,10 @@ def imageMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if !(RunImage.area l).contains m.col m.row then none else
   let s := { s with focus := .editor }
   match m.kind with
-  | .wheelUp => some (if (RunImage.imageRect l).contains m.col m.row then s.imageAct .zoomIn else (s, #[]))
-  | .wheelDown => some (if (RunImage.imageRect l).contains m.col m.row then s.imageAct .zoomOut else (s, #[]))
+  | .wheelUp =>
+    some (if (RunImage.imageRect l).contains m.col m.row then s.imageAct .zoomIn else (s, #[]))
+  | .wheelDown =>
+    some (if (RunImage.imageRect l).contains m.col m.row then s.imageAct .zoomOut else (s, #[]))
   | .press =>
     match (if m.button == .left then RunImage.buttonAt l m.col m.row else none) with
     | some a => some (s.imageAct a)
@@ -142,7 +164,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .zoomOut, s => if s.cur.kind.isImage then some (s.imageAct .zoomOut) else none
   | .zoomReset, s => if s.cur.kind.isImage then some (s.imageAct .fit) else none
   | .imageFit, s => some (if s.cur.kind.isImage then s.imageAct .fit else s.say "Not an image tab")
-  | .imageActual, s => some (if s.cur.kind.isImage then s.imageAct .actual else s.say "Not an image tab")
+  | .imageActual, s =>
+    some (if s.cur.kind.isImage then s.imageAct .actual else s.say "Not an image tab")
   | _, _ => none
 
 end RunImage

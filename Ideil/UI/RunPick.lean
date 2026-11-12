@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunMenu
 
 /-!
-# The quick pick and the mouse (WP4-P1)
+# The quick pick and the mouse
 
 `State.quickPickMouse` takes the mouse while a quick pick (palette, quick open, go to
 symbol / line, Color Theme, Quick Fix, the input prompts) is open. `Update.updateCore` calls it
@@ -35,20 +39,23 @@ namespace State
 def pickGeo? (s : State) : Option (QuickPickState × PickGeo) :=
   match s.overlay with
   | some (.quickPick q) =>
-    -- round 5 V7: the Explorer's name prompt drawn in the tree has no box (`treeInline?`)
-    if s.treeInline?.isSome then none else (q.geometry s.cols s.rows (layout s).barAnchor?).map (q, ·)
+    -- the Explorer's name prompt, drawn in the tree, has no box (`treeInline?`)
+    if s.treeInline?.isSome then
+      none else (q.geometry s.cols s.rows (layout s).barAnchor?).map (q, ·)
   | _ => none
 
 /-- Esc's state: the go-to-line preview undone (`restore` is `State.restorePreview`), the pick
 and a pending Compare With closed. -/
-def pickClosed (restore : State → QuickPickState → State) (s : State) (q : QuickPickState) : State :=
-  { (restore s q).clearCloseAfterSave with overlay := none, compareFrom? := none }  -- F-3 (QA7-305)
+def pickClosed (restore : State → QuickPickState → State) (s : State) (q : QuickPickState) :
+    State :=
+  { (restore s q).clearCloseAfterSave with overlay := none, compareFrom? := none }
 
 /-- The mouse while a quick pick is open (see the module doc); `none`: no pick, a press outside
 its box, or a mode that captures the input. `accept` is `State.quickPickAccept`, `restore`
 `State.restorePreview`. -/
 def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
-    (restore : State → QuickPickState → State) (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+    (restore : State → QuickPickState → State) (s : State) (m : Mouse) : Option
+      (State × Array Cmd) :=
   if s.mode != .normal then none else
   match s.pickGeo? with
   | none => none
@@ -60,13 +67,18 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
       if !inside then none else
       if m.button == .right then
         if (layout s).barAnchor?.isSome && m.row == g.inputRow then
-          some ((s.pickClosed restore q).openMenuWith (ContextMenu.forBar s.isGui) m.col m.row .commandBar, #[])
+          some
+            ((s.pickClosed restore q).openMenuWith (ContextMenu.forBar s.isGui) m.col m.row
+              .commandBar, #[])
         else if q.effMode == .commands then
-          -- round 4 W3: `Forget "<title>"` when the press is on a recently used row
-          let forget? := (q.rowAt g m.col m.row).bind fun (k, _) => (q.filtered[k]?).bind fun (i, _) =>
+          -- `Forget "<title>"` when the press is on a recently used row
+          let forget? := (q.rowAt g m.col m.row).bind fun (k, _) =>
+            (q.filtered[k]?).bind fun (i, _) =>
             (q.items[i]?).bind fun it => match it.closeAction with
               | some (.forgetMru key) => some (it.label, key) | _ => none
-          some ((s.pickClosed restore q).openMenuWith (ContextMenu.forPalette forget?) m.col m.row .text, #[])
+          some
+            ((s.pickClosed restore q).openMenuWith (ContextMenu.forPalette forget?) m.col m.row
+              .text, #[])
         else swallow
       else if m.button != .left then swallow else
       match q.rowAt g m.col m.row with
@@ -80,9 +92,12 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
           match (q.items[i]?.bind (·.closeAction)) with
           | none => swallow
           | some a =>
-            let (s', cs) := accept s { q with sel := k, items := q.items.modify i fun it => { it with action := a } }
+            let (s', cs) := accept s
+              { q with sel := k, items := q.items.modify i fun it => { it with action := a } }
             if s'.overlay.isSome then some (s', cs) else
-            some ({ s' with overlay := some (.quickPick { q with sel := min k (q.filtered.size - 1) }) }, cs)
+            some
+              ({ s' with overlay := some
+                           (.quickPick { q with sel := min k (q.filtered.size - 1) }) }, cs)
     | .wheelUp | .wheelDown =>
       if !inside then swallow else
       let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
