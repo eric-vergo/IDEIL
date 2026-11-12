@@ -351,10 +351,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   loc := loc'
   if bp?.isSome then out := { out with blueprint := bp? }
   -- 5. goals: accept a fresh answer, then ask again if the key moved. The position is
-  -- the pinned one when the infoview is pinned; the width is the infoview's hypothesis width.
+  -- the pinned one when the infoview is pinned; the width is the infoview's text width (the
+  -- engine prints each part at that width less its row's lead).
   -- While the pane is hidden goals are still asked for until the document's auto-show fired.
   let gpos := s.cur.info.pinned.getD s.buf.cur
-  let gwidth := max 20 (s.infoWidth - 6)
+  let gwidth := max 28 s.infoWidth
   let key := (gpos, ← br.sh.opEpoch.get, gwidth)
   if let some (id, g) ← br.sh.goalsAnswer.swap none then
     if id == loc.goalsReq && loc.goalsKey == some key && !busy then

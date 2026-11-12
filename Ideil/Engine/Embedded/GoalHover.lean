@@ -31,32 +31,34 @@ open Lean Lean.Meta Lean.Server Lean.Widget
 /-- The hypotheses of the goal in the current local context as `goalToPlain` groups them:
 one `(type, value?)` per printed bundle, with the same filters (`pp.auxDecls`,
 `pp.implementationDetailHyps`) and the same `instantiateMVars`. -/
-def goalHypExprs (lctx : LocalContext) : MetaM (Array (Expr × Option Expr)) := do
+def goalHypExprs (lctx : LocalContext) : MetaM (Array (Expr × Option Expr × Nat)) := do
   let ppAuxDecls := pp.auxDecls.get (← getOptions)
   let ppImplDetailHyps := pp.implementationDetailHyps.get (← getOptions)
-  let mut out : Array (Expr × Option Expr) := #[]
-  let mut pending := false
+  -- each bundle with the length of its names as printed (`a b c`), for `hypWidth`
+  let mut out : Array (Expr × Option Expr × Nat) := #[]
+  let mut names : Array String := #[]
   let mut prevType? : Option Expr := none
+  let len (ns : Array String) : Nat := (" ".intercalate ns.toList).length
   for localDecl in lctx do
     if !ppAuxDecls && localDecl.isAuxDecl ||
         !ppImplDetailHyps && localDecl.isImplementationDetail then
       continue
     match localDecl with
-    | LocalDecl.cdecl _ _ _ type ..
-    | LocalDecl.ldecl _ _ _ type (nondep := true) .. =>
+    | LocalDecl.cdecl _ _ n type ..
+    | LocalDecl.ldecl _ _ n type (nondep := true) .. =>
       let type ← instantiateMVars type
       if prevType? == none || prevType? == some type then
-        pending := true
+        names := names.push (toString n)
       else
-        if pending then if let some t := prevType? then out := out.push (t, none)
-        pending := true
+        if !names.isEmpty then if let some t := prevType? then out := out.push (t, none, len names)
+        names := #[toString n]
       prevType? := some type
-    | LocalDecl.ldecl _ _ _ type val (nondep := false) .. =>
-      if pending then if let some t := prevType? then out := out.push (t, none)
-      out := out.push (← instantiateMVars type, some (← instantiateMVars val))
-      pending := false
+    | LocalDecl.ldecl _ _ n type val (nondep := false) .. =>
+      if !names.isEmpty then if let some t := prevType? then out := out.push (t, none, len names)
+      out := out.push (← instantiateMVars type, some (← instantiateMVars val), (toString n).length)
+      names := #[]
       prevType? := none
-  if pending then if let some t := prevType? then out := out.push (t, none)
+  if !names.isEmpty then if let some t := prevType? then out := out.push (t, none, len names)
   return out
 
 /-- The span of `spans[line]` that contains codepoint `col`. -/
@@ -121,16 +123,18 @@ def goalPartHover (width : Nat) (mvarId : MVarId) (part : GoalPart) (line col : 
     MetaM (Option (GoalTermHover × Array RawTarget)) :=
   Widget.withGoalCtx mvarId fun lctx mvarDecl => do
     let tactic := mvarDecl.kind.isSyntheticOpaque
+    -- each part at the width `goalToPlain` printed it at
     let e? ← match part with
-      | .target => pure (some (← instantiateMVars mvarDecl.type))
-      | .hyp i => pure ((← goalHypExprs lctx)[i]?.map (·.1))
+      | .target => pure (some (← instantiateMVars mvarDecl.type, targetWidth width))
+      | .hyp i => pure ((← goalHypExprs lctx)[i]?.map fun (t, _, n) => (t, hypWidth width n))
       | .value i =>
         match (← goalHypExprs lctx)[i]? with
-        | some (_, some v) =>
-          if ← ppGoal.shouldShowLetValue tactic v then pure (some v) else pure none
+        | some (_, some v, n) =>
+          if ← ppGoal.shouldShowLetValue tactic v then pure (some (v, hypWidth width n))
+          else pure none
         | _ => pure none
-    let some e := e? | return none
-    hoverInExpr e width line col
+    let some (e, w) := e? | return none
+    hoverInExpr e w line col
 
 /-- `Engine.hoverGoalTerm` (see the module docstring); each lookup waits up to the goal
 timeout. -/

@@ -687,6 +687,32 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   eng.shutdown
 
 open Ideil.Engine in
+/-- Goals printed for the pane's width: every hypothesis line, after its `     <names> : ` lead,
+and every target line, after `     ⊢ `, fits the width asked for, so the infoview never wraps a
+printed line again. -/
+def goalWidthTests (r : IO.Ref Result) : IO Unit := do
+  let eng ← Embedded.create 5000
+  -- a list literal: Lean's formatter breaks it at the commas within the width
+  let l := s!"[{", ".intercalate ((List.range 30).map toString)}]"
+  let text := s!"theorem t (this : {l}.length = 30) (h2 : {l}.length = 30) : {l}.length = 30 := \
+    by\n  exact this\n"
+  eng.openDoc "/tmp/ideil-f6-width.lean" text
+  let _ ← eng.waitIdle 60000
+  for w in [40, 60] do
+    match ← eng.goalsStructuredAt ⟨1, 2⟩ w with
+    | none => check r s!"QA9-607 goals at width {w}" false "no goals"
+    | some gs =>
+      let fits := gs.goals.all fun g =>
+        (g.hyps.all fun h =>
+          let lead := (" ".intercalate h.names.toList).length + 8
+          (h.type.splitOn "\n").all (lead + ·.length ≤ w)) &&
+        (g.type.splitOn "\n").all (7 + ·.length ≤ w)
+      let broken := gs.goals.any fun g => g.hyps.any fun h => (h.type.splitOn "\n").length > 1
+      check r s!"QA9-607 goals for a {w}-column pane fit it after their leads"
+        (fits && broken && !gs.goals.isEmpty) s!"{repr gs.goals}"
+  eng.shutdown
+
+open Ideil.Engine in
 /-- Imports in one process run one at a time: a tab switch (`openDoc`) while the previous
 document still imports starts its own import only after that one ended. Lean's initializer flag
 is process-global and `importModules` clears it when it ends, so an overlapping import failed
@@ -999,6 +1025,7 @@ def main : IO UInt32 := do
   scratchRssCapTests r
   embeddedScratchGuardTests r
   importSerialTests r
+  goalWidthTests r
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"

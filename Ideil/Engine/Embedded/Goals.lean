@@ -11,7 +11,8 @@ import Ideil.Engine.Embedded.Spans
 # Embedded engine: structured goals
 
 `goalToPlain` is a clone of `Lean.Widget.goalToInteractive` that prints with
-`Meta.ppExpr` + `Format.pretty width` instead of tagged code at 120 columns,
+`Meta.ppExpr` + `Format.pretty` for the pane's `width` (each part at that width less its row's
+lead: `hypWidth`, `targetWidth`) instead of tagged code at 120 columns,
 and marks hypotheses/goals that are new in (`isInserted`) or gone after
 (`isRemoved`) the tactic, following `Lean.Widget.diffInteractiveGoals`.
 `goalsStructuredAt` uses the same lookup as `goalsAt` (`findGoalsAt?`, then the
@@ -25,6 +26,13 @@ term goal).
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Meta Lean.Server
+
+/-- The width a hypothesis type (and its `let` value) is printed at when the pane is `width`
+columns: the infoview draws it after `     <names> : ` (`Infoview.goalLines`). At least 20. -/
+def hypWidth (width namesLen : Nat) : Nat := max 20 (width - min width (namesLen + 8))
+
+/-- The width the target is printed at in a pane of `width` columns (after `     ⊢ `). -/
+def targetWidth (width : Nat) : Nat := max 20 (width - min width 7)
 
 /-- `e` printed at `width`, with its spans when `spans` (E2a; otherwise `#[]`). -/
 def ppAt (width : Nat) (spans : Bool) (e : Expr) : MetaM (String × Array (Array Span)) := do
@@ -58,8 +66,10 @@ def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
         | none => false
         | some ctx₀ => ids.any fun (n, fv) =>
           !ctx₀.contains fv && (ctx₀.findFromUserName? (.mkSimple n)).isNone
-      let (typeStr, typeSpans) ← ppAt width spans type
-      let v? ← value?.mapM (ppLetValue width tactic (spans := spans))
+      -- the pane's width less the row's lead, so the infoview never wraps a printed line again
+      let w := hypWidth width (" ".intercalate (ids.map Prod.fst).toList).length
+      let (typeStr, typeSpans) ← ppAt w spans type
+      let v? ← value?.mapM (ppLetValue w tactic (spans := spans))
       return {
         names := ids.map Prod.fst
         type := typeStr
@@ -107,7 +117,7 @@ def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
     let userName? := match mvarDecl.userName with
       | Name.anonymous => none
       | name => some <| toString name.eraseMacroScopes
-    let (type, typeSpans) ← ppAt width spans goalTp
+    let (type, typeSpans) ← ppAt (targetWidth width) spans goalTp
     return {
       userName?
       hyps
