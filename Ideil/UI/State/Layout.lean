@@ -1,0 +1,248 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.State.Math
+import Ideil.UI.State.TabStrip
+
+/-!
+# State layout and scrolling
+
+The state's geometry: `layout` (every pane's rectangle for the window size and the tab's kind),
+the pixel panes' sizes (`syncPanePts`, `savedPanes`), hit-testing a cell (`hitAt`, `tabAt`), the
+editor's rows and columns, `ensureVisible`, `resize` and `popupRect`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+/-- Where every pane goes for the state's window size. -/
+def layout (s : State) : Layout :=
+  -- F-4 (QA6-401): the Color Theme tab has no engine, so no infoview: its room goes to the
+  -- editor's live sample (the preference is kept; other tabs show the infoview again)
+  -- F (QA6-511): a diff tab (read-only, no engine) too, so both sides get the width
+  -- WP4-W1: the Welcome tab too; round 4 C2: a Markdown preview too
+  -- round 4 C4: the inactive group's drawing takes the rule from the focused group's tab
+  let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
+  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then { s.prefs with infoview := false } else s.prefs  -- round 5 B7: a web tab too
+  let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p  -- round 5 V3: VS Code's strip, always shown
+  -- round 5 V5: VS Code's Welcome page has no breadcrumbs (no resource); the terminal keeps its row
+  -- round 5 V6: nor the Color Theme editor (no resource: VS Code's settings-like pages have none)
+  let p := if s.pxGeom.isSome && (k == .welcome || k == .themeEditor) then { p with chrome := { p.chrome with breadcrumbs := false } } else p
+  -- round 5 V5 (VIS-046): the automatic panel height in points (a third of the window at the
+  -- default editor font's 18 point rows, at most 10 rows: `BuildPanel.height`), so a zoom keeps it
+  let p := match s.pxGeom with
+    | some g => if p.panelRows.isNone && s.build.visible then
+        let head := 2 + VsM.paneTitleH
+        let auto := head + (min 10 (g.winH / 18 / 3) - 1) * 18
+        { p with panelRows := some (max 2 (1 + (auto - head) * 100 / max g.cellH 1)), panelPt := auto }
+      else p
+    | none => p
+  let go (p : LayoutPrefs) := Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
+    s.buf.lineCount  -- F1b (QA5-14): the gutter follows the line count
+    (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))  -- round 4 C4
+    ((s.otherCur?.map (·.buf.lineCount)).getD 0)
+  let l := go p
+  -- F-12 (QA8-103): the infoview yields to a split that would not fit beside it (the user's
+  -- groups stay; the preference is kept, so the infoview shows again once both fit)
+  let l := if s.other?.isSome && p.infoview && l.splitBorder.isEmpty then
+      let l' := go { p with infoview := false }
+      if l'.splitBorder.isEmpty then l else l'
+    else l
+  -- round 5 V5 (VIS-046): the side bar's and the panel's cards in points when the cells shown are
+  -- the preference's (not clamped by the window)
+  let l := match s.pxGeom with
+    | none => l
+    | some g =>
+      let sidePt := if l.sidebar.w > 0 && p.sidebarPt > 0 && l.sidebar.w == Layout.sidebarWidthFor p s.cols then p.sidebarPt else 0
+      let panelPt := if l.panel.h > 0 && p.panelPt > 0 && p.panelRows == some l.panel.h &&
+          p.panelPt ≥ 2 + VsM.paneTitleH + (l.panel.h - 1) * g.cellH / 100 then p.panelPt else 0
+      -- round 5 V6: the infoview's width in points when its cells are the preference's
+      let infoPt := if l.infoview.w > 0 && p.infoPt > 0 && l.infoview.w == p.infoWidth then p.infoPt else 0
+      -- round 5 V7: the split in points when its cells are the preference's (or the even split)
+      let edEnd := if l.infoview.w > 0 then l.infoview.x else s.cols
+      let rw := edEnd - min edEnd l.splitBorder.x
+      let splitPt := if l.splitBorder.isEmpty || p.splitWidth == 0 || p.splitPt == 0 || rw != p.splitWidth then 0 else p.splitPt
+      let splitEven := !l.splitBorder.isEmpty && p.splitWidth == 0
+      { l with sidePt, panelPt, infoPt, splitPt, splitEven }
+  l.pxSidebar s.pxGeom  -- round 5 V3: 22 point tree rows
+    |>.withPx s.pxGeom  -- round 5 V1
+
+/-- Round 5 V5 (VIS-046): the pane sizes made the points' (GUI with pixel chrome). After a zoom (the
+cell size changed since the last sync) the cells follow the points; otherwise a change of the cells
+(a key, a drag, a double click, the config, the session) sets the points (`n` cells: `n × cell`), and
+points not known yet (an old config) come from the cells. -/
+def State.syncPanePts (s : State) : State := Id.run do
+  let some g := s.pxGeom | return s
+  let cw := max g.cellW 1
+  let ch := max g.cellH 1
+  let cellsOf (pt : Nat) : Nat := (pt * 100 + cw / 2) / cw
+  let ptOf (c : Nat) : Nat := c * cw / 100
+  let head := 2 + VsM.paneTitleH
+  let rowsOf (pt : Nat) : Nat := 1 + (pt - min pt head) * 100 / ch
+  let ptOfRows (r : Nat) : Nat := head + (r - min r 1) * ch / 100
+  let zoom := s.paneCell != (0, 0) && s.paneCell != (g.cellW, g.cellH)
+  let mut p := s.prefs
+  if zoom then
+    if p.sidebarPt > 0 then p := { p with sidebarWidth := max Layout.minSidebarWidth (cellsOf p.sidebarPt) }
+    -- round 5 V6: the infoview's cells are those that fit in its points (floor; its tile is point-exact)
+    if p.infoPt > 0 then p := { p with infoWidth := max Layout.minInfoWidth (p.infoPt * 100 / cw) }
+    -- round 5 V7: the split's cells are those that fit in its points (floor; the border is point-exact)
+    if p.splitPt > 0 && p.splitWidth > 0 then p := { p with splitWidth := Layout.splitCellsOf p.splitPt cw }
+    if p.panelPt > 0 && p.panelRows.isSome then p := { p with panelRows := some (max 2 (rowsOf p.panelPt)) }
+  else
+    if p.sidebarPt == 0 || cellsOf p.sidebarPt != p.sidebarWidth then p := { p with sidebarPt := ptOf p.sidebarWidth }
+    if p.infoPt == 0 || p.infoPt * 100 / cw != p.infoWidth then p := { p with infoPt := (p.infoWidth * cw + 99) / 100 }
+    if p.splitWidth == 0 then p := { p with splitPt := 0 }
+    else if p.splitPt == 0 || Layout.splitCellsOf p.splitPt cw != p.splitWidth then p := { p with splitPt := Layout.splitPtOf p.splitWidth cw }  -- V7
+    match p.panelRows with
+    | none => p := { p with panelPt := 0 }
+    | some r => if p.panelPt == 0 || rowsOf p.panelPt != r then p := { p with panelPt := ptOfRows r }
+  if p == s.prefs && s.paneCell == (g.cellW, g.cellH) then return s
+  return { s with prefs := p, paneCell := (g.cellW, g.cellH) }
+
+/-- Round 5 V5: the pane sizes to save: the points, and the cells at the default editor font
+(Menlo 12: what a terminal or an older build reads), so the cells written do not depend on the zoom
+in force. -/
+def State.savedPanes (s : State) : LayoutPrefs × PanePts :=
+  let p := s.prefs
+  match s.pxGeom with
+  | none => (p, { sidebar := (some p.sidebarPt).filter (· > 0), info := (some p.infoPt).filter (· > 0),
+                  panel := (some p.panelPt).filter (· > 0), split := (some p.splitPt).filter (· > 0) })
+  | some g =>
+    -- the cell size at 12 points (Menlo's advance and line height scale with the size)
+    let cw := max 1 (g.cellW * 12 / max g.fontPt 1)
+    let ch := max 1 (g.cellH * 12 / max g.fontPt 1)
+    let cellsOf (pt : Nat) : Nat := (pt * 100 + cw / 2) / cw
+    let head := 2 + VsM.paneTitleH
+    let p := { p with
+      sidebarWidth := if p.sidebarPt > 0 then max Layout.minSidebarWidth (cellsOf p.sidebarPt) else p.sidebarWidth
+      infoWidth := if p.infoPt > 0 then max Layout.minInfoWidth (cellsOf p.infoPt) else p.infoWidth
+      splitWidth := if p.splitPt > 0 && p.splitWidth > 0 then cellsOf p.splitPt else p.splitWidth
+      panelRows := if p.panelPt > 0 then p.panelRows.map fun _ => max 2 (1 + (p.panelPt - min p.panelPt head) * 100 / ch) else p.panelRows }
+    (p, { sidebar := (some p.sidebarPt).filter (· > 0), info := (some p.infoPt).filter (· > 0),
+          panel := (some p.panelPt).filter (· > 0), split := (some p.splitPt).filter (· > 0) })
+
+/-- F-3 (QA7-307): the message of a panel that cannot show: `Layout.panelHeight` needs 12 rows
+under the command bar, so with the bar shown the window needs 13. -/
+def State.panelTooSmallMsg (s : State) : String :=
+  let need := if (layout s).commandBar.isEmpty then 12 else 13
+  s!"The panel needs at least {need} rows (now {s.rows})"
+
+/-- WP3-U9: the region under a cell with the GUI's wide border hits (`Layout.hit … wide`). -/
+def State.hitAt (s : State) (col row : Nat) : Option Region := (layout s).hit col row s.isGui
+
+namespace State
+
+/-- The tab whose label covers screen column `col` of the tab bar (starting at `x0`), as
+`tabBarItems` lays the bar out (F1b, QA4-02). -/
+def tabAt (s : State) (x0 col : Nat) : Option (Nat × Bool) :=
+  let (_, _, items) := s.tabBarItems (layout s).tabBar.w
+  (items.find? fun (_, x, l) => x0 + x ≤ col && col < x0 + x + Ideil.Term.listWidth l.toList).map
+    fun (i, x, l) =>
+      -- WP3-U8: the label's last two cells (`× `) are the close button
+      let w := Ideil.Term.listWidth l.toList
+      (i, s.prefs.chrome.tabClose && x0 + x + w ≤ col + 2)
+
+end State
+
+namespace State
+
+/-- Rows for buffer text (minus message line, status bar, tab bar and build panel). -/
+def editorRows (s : State) : Nat := (layout s).text.h - (if s.cur.kind.isMarkdown then 1 else 0)  -- C2: toolbar row
+
+/-- Columns of the editor area, including gutter. -/
+def editorCols (s : State) : Nat := let l := layout s; l.gutter.w + l.text.w
+
+/-- Whether the goals pane is actually drawn (needs enough width). -/
+def goalsVisible (s : State) : Bool := (layout s).infoview.w > 0
+
+def textCols (s : State) : Nat := (layout s).text.w
+
+def dirty (s : State) : Bool := s.doc.dirty
+
+/-- Scroll so the cursor is visible. -/
+def ensureVisible (s : State) : State :=
+  let p := s.buf.cur
+  let h := max s.editorRows 1
+  let w := max s.textCols 1
+  let off := p.line < s.scrollLine || p.line ≥ s.scrollLine + h
+  -- F1b (QA5-08): a jump to an off-screen line centres it (clamped to the last full screen)
+  let sl := if s.centerJump && off then
+      min (p.line - h / 2) (s.buf.lineCount - min s.buf.lineCount h)
+    else if p.line < s.scrollLine then p.line
+    else if p.line ≥ s.scrollLine + h then p.line + 1 - h else s.scrollLine
+  -- math preview: display blocks take rows, so the caret's row is counted from the top
+  let sl := if !s.mathActive || p.line < sl then sl else Id.run do
+    let mut sl := sl
+    let mut rows := (List.range (p.line - sl)).foldl (fun n i => n + 1 + s.mathExtraRows (sl + i)) 0
+    while rows ≥ h && sl < p.line do
+      rows := rows - (1 + s.mathExtraRows sl)
+      sl := sl + 1
+    return sl
+  -- horizontal scroll in cells (WP2-D): advance `scrollCol` (a codepoint index) until the
+  -- cells from it to the cursor leave room for the cursor's own cell
+  let sc := if p.col < s.scrollCol then p.col
+    else if s.mathActive && !(s.lineMap p.line).isIdentity then Id.run do
+      -- math preview: the cells through the map at each candidate scroll
+      let mut sc := s.scrollCol
+      while sc < p.col && (s.lineMapAt p.line sc).toDisplay p.col ≥ w do sc := sc + 1
+      return sc
+    else Id.run do
+    let seg := ((s.buf.getLine p.line).toList.drop s.scrollCol).take (p.col - s.scrollCol)
+    let mut sc := s.scrollCol
+    -- columns past the end of the line count one cell each
+    let mut width := Ideil.Term.listWidth seg + (p.col - s.scrollCol - seg.length)
+    let mut rest := seg
+    while width ≥ w do
+      match rest with
+      | c :: cs => width := width - Ideil.Term.charWidth c; rest := cs
+      | [] => width := width - 1
+      sc := sc + 1
+    return sc
+  s.setScroll sl sc
+
+/-- Narrowest terminal that shows the goals pane. -/
+def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
+
+/-- A resize recomputes the horizontal scroll from column 0, so text that fits
+after the window grew is shown from its start (QA1-11). -/
+def resize (s : State) (cols rows : Nat) : State :=
+  let s' := ensureVisible ({ s with cols, rows }.setScroll s.scrollLine 0)
+  -- round 4 C4: the "Split needs at least N editor columns" message follows the size too
+  let s' := if !s'.message.startsWith "Split needs at least " then s' else
+    let l := layout s'
+    if s'.isSplit && !l.splitBorder.isEmpty then s'.clearMessage
+    else s'.withMessage s!"Split needs at least {Layout.splitMinCols} editor columns (now {cols - l.sidebar.w - l.infoview.w})"
+  -- F-A (QA6-A13): the "Sidebar needs at least N columns (now M)" message follows the size:
+  -- gone once the sidebar fits, else with the new width
+  if !s'.message.startsWith "Sidebar needs at least " then s' else
+  if (layout s').sidebar.w > 0 || !s'.prefs.sidebar then s'.clearMessage
+  else s'.withMessage s!"Sidebar needs at least {Layout.sidebarMinCols} columns (now {cols})"
+
+/-- Screen rectangle of a popup: below its anchor when there is room, else above, clipped to
+the text area. Empty when the anchor is scrolled out of view. -/
+def popupRect (s : State) (p : Popup) : Rect :=
+  let t := (layout s).text
+  if p.anchor.line < s.scrollLine || p.anchor.col < s.scrollCol then {} else
+  -- math preview: through the display map (the anchor's own cell and row)
+  let off := if !s.mathActive then some (p.anchor.col - s.scrollCol, p.anchor.line - s.scrollLine)
+    else s.editorCellOff? t.h p.anchor
+  match off with
+  | none => {}
+  | some (dx, dy) =>
+  let ay := t.y + dy
+  let ax := t.x + dx
+  if ay ≥ t.y + t.h || ax ≥ t.x + t.w then {} else
+  let w := min (max p.width 1) t.w
+  let x := min ax (t.x + t.w - w)
+  let want := max p.lines.size 1
+  let below := t.y + t.h - (ay + 1)
+  let above := ay - t.y
+  if want ≤ below || below ≥ above then ⟨x, ay + 1, w, min want below⟩
+  else ⟨x, ay - min want above, w, min want above⟩
+
+end State
+
+end Ideil.UI

@@ -1,0 +1,208 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Core.Document
+import Ideil.Core.Undo
+import Ideil.Edit.Abbrev
+import Ideil.UI.ColorPicker
+import Ideil.UI.Git
+import Ideil.UI.MarkdownState
+import Ideil.UI.State.Blueprint
+import Ideil.UI.State.Nav
+
+/-!
+# Documents and engine updates
+
+`EngineUpdate`, the engine bridge's partial update of the UI (the fields for one document, the
+engine, kernel and check labels, build and blueprint data, navigation answers); `EditorDoc`, one
+open tab (buffer, undo, the document on disk, scroll, diagnostics, goals, infoview and the tab's
+engine results); and `EditorGroup`, the tabs of the editor group that is not focused.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+/-- Partial update from the engine; `none` fields are left unchanged. -/
+structure EngineUpdate where
+  /-- The document the doc-level fields (`diagnostics`, `goalsText`) are for; they are dropped
+  when it is not the active tab's path (`none`: the active document). -/
+  path : Option System.FilePath := none
+  engineLabel : Option String := none
+  kernelLabel : Option String := none
+  checkLabel : Option String := none
+  diagnostics : Option (Array Diag) := none
+  goalsText : Option (Array String) := none
+  /-- Transient message for the message line (engine errors). -/
+  message : Option String := none
+  /-- Build output (WP-05); shows the build panel. -/
+  build : Option BuildData := none
+  -- P3 begin
+  /-- Semantic tokens of the finished prefix, with the line texts they describe (doc-level). -/
+  semTokens : Option SemLines := none
+  -- P3 end
+  -- P5 begin
+  /-- Infoview goals (doc-level) and the position they are for (WP2-P5). -/
+  goals : Option (UIGoals × Pos) := none
+  /-- The engine went busy (`true`) since the goals were computed (doc-level). -/
+  infoStale : Option Bool := none
+  -- P5 end
+  -- P7 begin: answers to `State.navReq?`, keyed by the request id (doc-level)
+  hover : Option (Nat × Option UIHover) := none
+  definitions : Option (Nat × Array UILocation) := none
+  completions : Option (Nat × Array UICompletionItem) := none
+  references : Option (Nat × Array (Pos × Pos)) := none
+  renameEdits : Option (Nat × Option (Array UITextEdit)) := none
+  symbols : Option (Nat × Array UISymbol) := none
+  -- P7 end
+  -- E1b begin (doc-level)
+  /-- Per-declaration status with the kernel merged in, and the line texts it describes. -/
+  declStatus : Option UIDeclStatuses := none
+  /-- The engine's progress line changed: `some none` when it is idle or does not know. -/
+  progressLine : Option (Option Nat) := none
+  /-- Answer to `NavKind.audit`: request id and the file's constants. -/
+  audit : Option (Nat × Array UIAuditDecl) := none
+  /-- F-3 (QA6-301): with `audit`: `false` when the engine had no answer (the file was not fully
+  elaborated), so an empty list is not "no declarations". -/
+  auditReady : Option Bool := none
+  -- E1b end
+  /-- E2b: answer to `NavKind.goalHover` (request id, hover). -/
+  goalHover : Option (Nat × Option UIGoalTermHover) := none
+  /-- E3: answer to `NavKind.codeActions` (request id, actions). -/
+  codeActions : Option (Nat × Array UICodeAction) := none
+  /-- Round 4 B1: the blueprint's detection / server / build state changed (not doc-level). -/
+  blueprint : Option BlueprintUpdate := none
+  -- B4 begin
+  /-- Round 4 B4: answer to `NavKind.docs` (request id, definition location, full name). -/
+  docs : Option (Nat × Option UILocation × String) := none
+  -- B4 end
+  -- B6 begin
+  /-- Round 4 B6: answer to `NavKind.scratch` (request id, the messages as diagnostics). -/
+  scratch : Option (Nat × Array Diag) := none
+  -- B6 end
+deriving Inhabited
+
+/-- One open document (a tab). -/
+structure EditorDoc where
+  buf : Buffer := {}
+  undo : Undo := {}
+  doc : Document := { path := "untitled.lean" }
+  /-- First buffer line / codepoint column shown in the editor area. -/
+  scrollLine : Nat := 0
+  scrollCol : Nat := 0
+  /-- Selection anchor; the selection is `[min anchor cur, max anchor cur)`. -/
+  anchor : Option Pos := none
+  diagnostics : Array Diag := #[]
+  /-- Goals pane lines (a stale snapshot while the tab is inactive). -/
+  goalsText : Array String := #[]
+  /-- Opened read-only (toolchain / package source): no edits, no engine. -/
+  readOnly : Bool := false
+  /-- The last Ctrl-S found the file changed on disk; the next Ctrl-S overwrites it. -/
+  overwriteArmed : Bool := false
+  -- P3 begin
+  /-- Lexer cache and frame spans (`State.prepareFrame`). -/
+  hl : HighlightCache := {}
+  /-- Last semantic tokens from the engine (lines whose text changed since are ignored). -/
+  semTokens : Option SemLines := none
+  -- P3 end
+  -- P2 begin
+  /-- A pending unicode abbreviation (`\` typed; `Ideil.Edit.Abbrev`), WP2-P2b. -/
+  abbrev? : Option Ideil.Edit.Abbrev.Pending := none
+  -- P2 end
+  -- P5 begin
+  /-- Infoview state of this document: goals, pin, collapsed sections, scroll (WP2-P5). -/
+  info : Infoview.InfoviewState := {}
+  -- P5 end
+  -- E1b begin
+  /-- Last declaration statuses (`UIDeclStatuses.atLine` for a buffer line). -/
+  declStatus : Option UIDeclStatuses := none
+  /-- 0-based line elaboration is at while the engine is busy (U4 draws the bar). -/
+  progressLine : Option Nat := none
+  /-- Last audit answer (request id, constants); the Comparator caches it per tab. -/
+  audit : Option (Nat × Array UIAuditDecl) := none
+  /-- F-3 (QA6-301): the last audit answer came from a fully elaborated file. -/
+  auditReady : Bool := true
+  -- E1b end
+  /-- F1b (QA5-07): the buffer lines as last loaded or saved, recorded by the first edit (or
+  undo) after a clean state; an edit, undo or redo that comes back to them clears `dirty`. -/
+  savedLines : Option (Array String) := none
+  /-- WP3-U6: `git diff -U0 HEAD` hunks of the file as last saved (`none`: not known yet; stale
+  while the buffer is dirty, recomputed after a save). -/
+  gitHunks : Option (Array Hunk) := none
+  /-- WP3-U7: a text tab, a side-by-side diff (read-only), or the theme editor (WP3-U10b). -/
+  kind : DocKind := .text
+  /-- WP3-U10b: the theme editor tab's picker state (`kind = .themeEditor`). -/
+  themeEd : ThemeEditorState := {}
+  -- E3 begin
+  /-- Code actions of (line, edit generation); shown only while both are the cursor's. -/
+  codeActions : Option (Nat × Nat × Array UICodeAction) := none
+  /-- Bumped by every change of the text (`State.codeActionsKick` sees `Cmd.docChanged`). -/
+  editGen : Nat := 0
+  caTrack : CodeActionTrack := {}
+  -- E3 end
+  -- WP3-U8 begin
+  /-- The outline (sidebar section, breadcrumbs) from the last symbol answer for this tab. -/
+  symbols : Array UISymbol := #[]
+  /-- The automatic symbols request: (request id, `editGen` it was asked for, when, ms). -/
+  symbolsAsk : Option (Nat × Nat × Nat) := none
+  /-- The `editGen` the cached `symbols` were answered for. -/
+  symbolsGot : Option Nat := none
+  -- WP3-U8 end
+  /-- F (QA6-502): the disk mtime the "changed on disk" notice was shown for (once each). -/
+  diskNoticed : Option (Nat × Nat) := none
+  /-- F (QA6-507): a File > New File buffer (`untitled-N.lean`): Save asks for a path first. -/
+  untitled : Bool := false
+  /-- WP4-W1: the workspace rule governs this tab's `readOnly` (`State.setWorkspace`): a clean
+  tab outside the root became read-only (writable again inside a later root); a modified one
+  stays writable until `markSaved` re-applies the rule. -/
+  roByWorkspace : Bool := false
+  /-- Round 4 C3: an image tab's zoom (`kind = .image _`). -/
+  img : ImageView := {}
+  /-- Round 4 C1: the tab's language (`EditorDoc.withLang` at open / Save As; `Change Language
+  Mode`): highlighting, engine, abbreviations, outline. -/
+  lang : Ideil.Lang.Lang := .lean
+  /-- Round 4 C2: a Markdown preview tab's source file (`kind = .markdown src`). -/
+  previewOf : Option System.FilePath := none
+  /-- Round 4 C2: a Markdown preview tab's rendering (`Ideil/UI/RunMarkdown.lean`). -/
+  md : MarkdownView := {}
+  /-- F-3 (QA7-305): the Close Tab dialog's `[Save]`: close this tab once its save completed
+  (`State.closeAfterSaved`); cleared when the save is cancelled (`State.clearCloseAfterSave`). -/
+  closeAfterSave : Bool := false
+  -- WP5-O1 begin
+  /-- `symbols` is the syntactic outline (`Outline.symbols .lean`, `RunChrome.kick`), shown
+  until a non-empty engine answer replaces it (`RunNav`). -/
+  symbolsSyn : Bool := false
+  /-- The `editGen` the syntactic outline was computed for, and when (ms). -/
+  symbolsSynAt : Option (Nat × Nat) := none
+  /-- Round 5 F-3 (QA8-318): the symbols around the cursor (`enclosingSyms`), for (cursor, a
+  fingerprint of `symbols`): refreshed once per frame by `prepareFrame` instead of a scan of every
+  symbol each time the breadcrumbs, the outline section and the targets ask. -/
+  encCache : Option (Pos × UInt64 × Array UISymbol) := none
+  -- WP5-O1 end
+  -- math preview begin
+  /-- The math spans of the tab (`State.prepareFrame`; `docs/decisions/WP6-M1-display-map.md`). -/
+  math : Ideil.Lang.MathScan.Cache := {}
+  /-- The display column up / down keep with the math preview on, for the caret position the last
+  vertical move left (any other caret change makes it stale). -/
+  goalDisp : Option (Pos × Nat) := none
+  -- math preview end
+deriving Inhabited
+
+/-- F-3 (QA7-301/306): a tab with no file behind it: File > New File's `untitled-N.lean`
+(`untitled`), or the placeholder `untitled.lean` left when the last tab closes (the default
+`EditorDoc`, never loaded from disk). Such a tab has no directory: it is not resolved against
+the process's cwd (breadcrumbs, the pick start) and the workspace rule leaves it writable. -/
+def EditorDoc.isUntitled (d : EditorDoc) : Bool :=
+  d.untitled || (d.kind == .text && !d.doc.existed && d.doc.path.toString == "untitled.lean")
+
+/-- Round 4 C4: an editor group that is not focused: its tabs and its active index
+(`State.other?`; `State.docs`/`active` are always the focused group's). -/
+structure EditorGroup where
+  docs : Array EditorDoc := #[{}]
+  active : Nat := 0
+  /-- Round 5 V5: the group's pixel tab strip scroll (`State.tabScrollPx?`). -/
+  tabScrollPx? : Option (Nat × Nat) := none
+deriving Inhabited
+
+end Ideil.UI

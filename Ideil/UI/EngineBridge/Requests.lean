@@ -1,0 +1,176 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.DocsUrl
+import Ideil.UI.EngineBridge.Convert
+import Ideil.UI.EngineBridge.Kernel
+import Ideil.UI.FileTree
+
+/-!
+# Engine requests
+
+The single-flight requests `poll` starts on background tasks: the goals at the cursor
+(`startGoals`), the semantic tokens of the finished prefix (`startSemTokens`) and the
+navigation requests (`startNav`: hover, definition, completion, references, symbols, rename,
+goal hover, code actions, ...), with the location helpers their answers need (`isUnder`,
+`readOnlyTarget`, `uiLocation`) and `unavailableAnswer`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+namespace EngineBridge
+
+/-- Goals at `p` for the infoview: `goalsStructuredAt` at `width`, falling back to the plain
+`goalsAt` text when it answers `none` (external engine, or nothing at the position). -/
+def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : Nat) :
+    IO Unit := do
+  br.sh.goalsBusy.set true
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      let ep : Engine.Pos := ⟨p.line, p.col⟩
+      let g ← match ← eng.goalsStructuredAt ep width (spans := true) with
+        | some g => pure (uiGoalsOf g)
+        | none => do pure (plainGoalsOf (← eng.goalsAt ep))
+      br.sh.goalsAnswer.set (some (id, g))
+    catch _ =>
+      br.sh.goalsAnswer.set (some (id, plainGoalsOf none))
+    finally
+      br.sh.goalsBusy.set false
+
+/-- Ask for the semantic tokens of the finished prefix in a background task (single-flight). -/
+def startSemTokens (br : Bridge) (eng : Engine.Engine) (epoch : Nat)
+    (lines : Array String) : IO Unit := do
+  br.sh.semBusy.set true
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      br.sh.semAnswer.set (some (epoch, lines, ← eng.semanticTokens))
+    catch _ =>
+      br.sh.semAnswer.set (some (epoch, lines, none))
+    finally
+      br.sh.semBusy.set false
+-- P3 end
+
+/-- `p` is `root` or below it (both spellings: as given and after `realPath`). -/
+def isUnder (root p : System.FilePath) : IO Bool := do
+  let under (r q : System.FilePath) := q == r || q.toString.startsWith (r.toString ++ "/")
+  return under root p || under (← realOr root) (← realOr p)
+
+/-- F1a (QA5-02): a definition target is opened read-only (no engine, no recovery copy, no
+edits) when it is outside the workspace root `root` or below a `.lake` directory inside it
+(Lake dependencies such as Mathlib in `.lake/packages`, build outputs): library sources are
+not the user's code. A plain path test; `uiLocation` also tries the `realPath` spellings. -/
+def readOnlyTarget (root p : System.FilePath) : Bool :=
+  FileTree.readOnlyUnder root p  -- WP4-W1: one implementation
+
+/-- A definition target for the UI: the document's own path for this file (so the reducer
+compares tab paths directly), read-only when outside the workspace root (`Project.find?`, else
+the document's directory) or inside one of its `.lake` directories (`readOnlyTarget`). -/
+def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation := do
+  let module? := l.module?.map toString
+  let selection := uiRange l.selection
+  if l.path.toString.isEmpty then return { path := "", selection, module? }
+  let me ← Project.absolutize docPath
+  if l.path == me || l.path == docPath || (← realOr l.path) == (← realOr me) then
+    return { path := docPath, selection, module? }
+  let root ← match ← Project.find? docPath with
+    | some ws => pure ws.root
+    | none => pure (me.parent.getD ".")
+  -- writable when either spelling (as given, after `realPath`) is in the root and not in `.lake`
+  let ro := readOnlyTarget root l.path && readOnlyTarget (← realOr root) (← realOr l.path)
+  return { path := l.path, selection, module?, readOnly := ro }
+
+/-- The answer when the engine cannot run the request (external engine). WP5-O1: the external
+engine answers the outline (`textDocument/documentSymbol`), so `.symbols` no longer comes here;
+its branch stays for a caller that refuses it. -/
+def unavailableAnswer (r : NavRequest) : EngineUpdate :=
+  { message := if r.auto then none else some "Not available with the external engine",
+    symbols := if r.kind == .symbols then some (r.id, #[]) else none
+    audit := if r.kind == .audit then some (r.id, #[]) else none
+    goalHover := if r.kind.tag == 6 then some (r.id, none) else none  -- E2b
+    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none  -- E3
+    scratch := if r.kind.tag == 10 then some (r.id, #[convertDiag (Engine.scratchError "Scratchpad needs the embedded or supervised engine")]) else none }  -- B6
+
+/-- Run request `r` on the engine in a background task (single-flight per kind); the answer
+goes to `navAnswers` with the op epoch it was asked at. -/
+def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
+    (goalWidth : Nat := 120) : IO Unit := do
+  let tag := r.kind.tag
+  br.sh.navBusy.modify (·.push tag)
+  let docPath := r.path
+  let _ ← IO.asTask (prio := .dedicated) do
+    let empty : EngineUpdate := match r.kind with
+      | .hover => { hover := some (r.id, none) }
+      | .definition => { definitions := some (r.id, #[]) }
+      | .completion => { completions := some (r.id, #[]) }
+      | .references => { references := some (r.id, #[]) }
+      | .symbols => { symbols := some (r.id, #[]) }
+      | .rename _ => { renameEdits := some (r.id, some #[]) }
+      | .audit => { audit := some (r.id, #[]), auditReady := some false }  -- F-3
+      | .goalHover .. => { goalHover := some (r.id, none) }  -- E2b
+      | .codeActions _ => { codeActions := some (r.id, #[]) }  -- E3
+      | .docs => { docs := some (r.id, none, "") }  -- B4
+      | .scratch _ => { scratch := some (r.id, #[]) }  -- B6
+    try
+      let ep : Engine.Pos := ⟨r.pos.line, r.pos.col⟩
+      let u : EngineUpdate ← match r.kind with
+        | .hover => do
+          let h ← eng.hoverAt ep
+          pure { hover := some (r.id, h.map fun h => { signature := h.signature, doc := h.doc }) }
+        | .definition => do
+          let ls ← eng.definitionAt ep
+          pure { definitions := some (r.id, ← ls.mapM (uiLocation docPath)) }
+        | .completion => do
+          let c ← eng.completionsAt ep Completion.maxItems 20
+          pure { completions := some (r.id, ((c.map (·.items)).getD #[]).map uiCompletion) }
+        | .references => do
+          pure { references := some (r.id, (← eng.referencesAt ep).map uiRange) }
+        | .symbols => do
+          -- WP5-O1: while the engine elaborates its outline is partial (embedded: the finished
+          -- prefix) or not there (external: the server waits for the whole file); answer
+          -- "none yet" (asked again in `RunChrome.retryMs`) and keep the syntactic outline
+          let ss ← if (← eng.status).busy then pure #[] else eng.symbols
+          pure { symbols := some (r.id, ss.map fun x =>
+            { name := x.name, kind := symbolKindName x.kind, selection := uiRange x.selection,
+              depth := x.depth, range := uiRange x.range }) }  -- WP3-U8: range
+        | .rename n => do
+          let es ← eng.renameAt ep n
+          pure { renameEdits := some (r.id, es.map (·.map fun e =>
+            { start := uiPos e.range.start, stop := uiPos e.range.stop, newText := e.newText })) }
+        | .audit => do  -- E1b
+          let ds? ← eng.auditDecls
+          -- F-3 (QA6-301): `none` (not fully elaborated yet) is not "no declarations"
+          pure { audit := some (r.id, (ds?.getD #[]).map uiAuditOf), auditReady := some ds?.isSome }
+        | .goalHover g part line col _ => do  -- E2b: same width as the goals request
+          let h? ← eng.hoverGoalTerm ep g (uiGoalPartOf part) line col goalWidth
+          let h? ← h?.mapM fun h => do
+            let defOf? ← h.defOf?.mapM (uiLocation docPath)
+            pure ({ kind := h.kind, name? := h.name?, typeText := h.typeText, doc? := h.doc?,
+                    defOf? } : UIGoalTermHover)
+          pure { goalHover := some (r.id, h?) }
+        | .codeActions line => do  -- E3: the whole line up to the request's position (its end)
+          -- F-V (QA6-522): a point request (`Try exact? here` chosen) asks the empty range
+          let cas ← eng.codeActionsAt (if r.point then ⟨ep, ep⟩ else ⟨⟨line, 0⟩, ep⟩)
+          pure { codeActions := some (r.id, cas.map uiCodeActionOf) }
+        | .docs => do  -- B4: the definition's file (its module page) and the hover's full name
+          let ls ← eng.definitionAt ep
+          let loc? ← ls[0]?.mapM (uiLocation docPath)
+          let h? ← eng.hoverAt ep
+          pure { docs := some (r.id, loc?, (h?.map fun h => DocsUrl.fullNameOfSignature h.signature).getD "") }
+        | .scratch t => do  -- B6: the commands after the file's last command
+          pure { scratch := some (r.id, (← eng.evalScratch t).map convertDiag) }
+      br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
+    catch e =>
+      let msg := s!"engine error: {e}"
+      let empty := if r.kind.tag == 10 then { empty with scratch := some (r.id, #[convertDiag (Engine.scratchError msg)]) } else empty  -- B6
+      let u : EngineUpdate := { empty with path := some docPath, message := some msg }
+      br.sh.navAnswers.modify (·.push (epoch, u))
+    finally
+      br.sh.navBusy.modify (·.filter (· != tag))
+-- P7 end
+
+end EngineBridge
+
+end Ideil.UI

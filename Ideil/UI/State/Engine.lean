@@ -1,0 +1,181 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.State.Layout
+
+/-!
+# Applying engine updates
+
+How the engine bridge's `EngineUpdate`s reach the state: the active document's infoview
+(`infoWidth`, `infoBodyRows`, `infoState`, `setInfo`, `applyInfoUpdate`), the queued navigation
+answers (`queueNavAnswers`) and `applyEngineUpdate`; and the diagnostics helpers (`diagsOnLine`,
+`mapPos`, `shiftDiags`) that keep stale diagnostics aligned while the engine catches up.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+namespace State
+
+-- P5 begin
+/-- Text width of the infoview (its rectangle minus the border column); the pref when hidden. -/
+def infoWidth (s : State) : Nat :=
+  let w := (layout s).infoview.w
+  (if w == 0 then s.prefs.infoWidth else w) - 1
+
+/-- Body rows of the infoview (below its title row). -/
+def infoBodyRows (s : State) : Nat := (layout s).infoview.h - 1
+
+/-- The active document's infoview with the message sections for the cursor line (or the
+pinned line) and the focus flag: what `render`, `rowToggles` and the pane keys see. -/
+def infoState (s : State) : Infoview.InfoviewState :=
+  let st := s.cur.info
+  let l := (st.pinned.map (·.line)).getD s.buf.cur.line
+  -- F-1 (QA6-113): a read-only tab has no engine to answer, so its title follows the cursor
+  let pos := if s.readOnly then st.pinned.getD s.buf.cur else st.pos
+  let st := { st.withDiags s.diagnostics l with focused := s.focus == Focus.infoview, pos }
+  { st with buttons := s.prefs.chrome.infoButtons, file := s.cur.tabName,  -- WP3-U8
+            restart := !s.readOnly && s.cur.lang.hasEngine,  -- F-2 (QA6-218), C1
+            gui := s.pxGeom.isSome }  -- round 5 V6: the pixel GUI's infoview colours
+
+/-- WP3-U8: goal requests are allowed (not while the infoview is paused with `‖`). -/
+def goalsAllowed (s : State) : Bool := !s.cur.info.paused
+
+def setInfo (s : State) (st : Infoview.InfoviewState) : State :=
+  s.modifyDoc fun d => { d with info := { st with focused := false } }
+
+/-- Doc-level infoview fields of an engine update (already checked to be for the active
+document). Auto-show: the first non-empty goals of a document show the hidden pane once,
+when the window is wide enough. -/
+def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
+  let s := match u.infoStale with
+    | some b => s.modifyDoc fun d => { d with info := { d.info with stale := b } }
+    | none => s
+  match u.goals with
+  | none => s
+  | some (g, pos) =>
+    let s := s.modifyDoc fun d => { d with info := d.info.apply g pos d.diagnostics,
+                                           goalsText := g.toLines }
+    -- U11: rows that disappeared (fewer goals, "No goals") take `sel` / `scroll` with them
+    let s := s.setInfo (s.infoState.clampRows s.infoWidth s.infoBodyRows)
+    let info := s.cur.info
+    if info.autoShown then s
+    else if s.showGoals then s.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
+    -- F1b (QA5-09): only when the editor keeps `Layout.autoInfoMinEditor` columns
+    -- round 4 C4: never when it would hide a shown split
+    -- F-1 (QA7-114): a widened infoview that no longer fits shows narrower (`autoInfoWidth`)
+    else match (if g.goals.isEmpty then none else Layout.autoInfoWidth s.prefs s.cols) with
+    | none => s
+    | some w =>
+      let s' := { s with prefs := { s.prefs with infoWidth := w } }
+      -- F-12 (QA8-103): nor when it would not show (it yields to the split): it fires later
+      let l' := layout (s'.setShowGoals true)
+      if (!s'.isSplit || (layout s').splitBorder.isEmpty || !l'.splitBorder.isEmpty) && l'.infoview.w > 0 then
+        { (s'.setShowGoals true) with infoAuto := true }.modifyDoc fun d => { d with info := { d.info with autoShown := true } }
+      else s
+-- P5 end
+
+-- P7 begin
+/-- Queue the navigation answers of an update (for the active document) for the next tick. -/
+def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
+  let a : Array NavAnswer :=
+    (u.hover.map fun (i, h) => NavAnswer.hover i h).toArray ++
+    (u.definitions.map fun (i, l) => NavAnswer.definitions i l).toArray ++
+    (u.completions.map fun (i, c) => NavAnswer.completions i c).toArray ++
+    (u.references.map fun (i, r) => NavAnswer.references i r).toArray ++
+    (u.renameEdits.map fun (i, e) => NavAnswer.renameEdits i e).toArray ++
+    (u.symbols.map fun (i, x) => NavAnswer.symbols i x).toArray ++
+    (u.goalHover.map fun (i, h) => NavAnswer.goalHover i h).toArray ++  -- E2b
+    (u.codeActions.map fun (i, c) => NavAnswer.codeActions i c).toArray ++  -- E3
+    (u.docs.map fun (i, l, n) => NavAnswer.docs i l n).toArray ++  -- B4
+    (u.scratch.map fun (i, d) => NavAnswer.scratch i d).toArray  -- B6
+  if a.isEmpty then s else { s with navInbox := s.navInbox ++ a }
+-- P7 end
+
+/-- Merge an engine update into the state. -/
+def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
+  -- a new negative verdict after a save replaces "Saved …" with its full text: the status
+  -- bar may only have room for `check: declined` (QA2-01). Not otherwise: the message row
+  -- also shows the diagnostic under the cursor, which a late verdict must not hide.
+  let verdict := match u.checkLabel with
+    | some l => if l != s.checkLabel && u.message.isNone && s.message.startsWith "Saved " &&
+        ["check: declined", "check: rejected", "check: invalid"].any (fun (p : String) => l.startsWith p) then some l else none
+    | none => none
+  let s := match verdict with | some l => s.withMessage l | none => s
+  -- F-12 (stale message): "Restarting engine" goes once the engine reports itself idle and fine (`✓`)
+  let s := if s.message == "Restarting engine" && u.engineLabel.any (·.contains '✓') then s.clearMessage else s
+  -- doc-level fields only for the document they were computed for: a late answer for a tab
+  -- that is no longer active is dropped (WP2-C)
+  let forActive := match u.path with | some p => p == s.doc.path | none => true
+  let s := if forActive then
+      (s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
+                                     goalsText := u.goalsText.getD d.goalsText,
+                                     semTokens := u.semTokens.orElse fun _ => d.semTokens,
+                                     declStatus := u.declStatus.orElse fun _ => d.declStatus,  -- E1b
+                                     progressLine := u.progressLine.getD d.progressLine,  -- E1b
+                                     audit := u.audit.orElse fun _ => d.audit,  -- E1b
+                                     auditReady := u.auditReady.getD d.auditReady })  -- F-3
+      |>.applyInfoUpdate u |>.queueNavAnswers u  -- P7
+    else s
+  { s with
+    engineLabel := u.engineLabel.getD s.engineLabel
+    kernelLabel := u.kernelLabel.getD s.kernelLabel
+    checkLabel := u.checkLabel.getD s.checkLabel
+    message := u.message.getD s.message
+    build := match u.build with
+      | some d =>
+        -- a new run (fewer lines than before) clears the jump selection
+        let sel := if d.lines.size < s.build.data.lines.size then none else s.build.sel
+        -- round 5 B9: a background blueprint rebuild leaves the panel as it was
+        { data := d, visible := s.build.visible || !s.bpAuto.background, sel }
+      | none => s.build
+    blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint }  -- round 4 B1
+  |> fun s' => if u.build.isSome then s'.ensureVisible else s'
+
+/-- Last line a diagnostic visibly touches: a range ending at column 0 of a
+later line does not cover that line. -/
+def _root_.Ideil.UI.Diag.lastLine (d : Diag) : Nat :=
+  if d.stop.col == 0 && d.stop.line > d.start.line then d.stop.line - 1 else d.stop.line
+
+/-- Diagnostics touching buffer line `l`, most severe first. -/
+def diagsOnLine (s : State) (l : Nat) : Array Diag :=
+  let ds := s.diagnostics.filter fun d => d.start.line ≤ l && l ≤ d.lastLine
+  let rank : Severity → Nat := fun | .error => 0 | .warning => 1 | .info => 2
+  ds.qsort fun a b => rank a.severity < rank b.severity
+
+/--
+Keep stale diagnostics aligned while the engine catches up. An edit moved the
+cursor from `o` to `n`, changed the line count by `delta` (at most one line is
+removed per edit: Backspace/Delete join two lines), and, when `delta = 0`,
+changed the length of line `o.line` by `lenDelta`. Positions after the edit
+point move with their text.
+-/
+def mapPos (o n : Pos) (delta lenDelta : Int) (p : Pos) : Pos :=
+  let add (x : Nat) (d : Int) : Nat := (Int.ofNat x + d).toNat
+  if delta > 0 then
+    -- text inserted at `o`; the rest of `o`'s line now ends up on `n.line`
+    if p.line == o.line && p.col ≥ o.col then ⟨n.line, p.col - o.col + n.col⟩
+    else if p.line > o.line then { p with line := add p.line delta }
+    else p
+  else if delta < 0 then
+    -- line `j` was joined onto the end of line `n.line` (at column `n.col`)
+    let j := if n.line < o.line then o.line else o.line + 1
+    if p.line == j then ⟨n.line, n.col + p.col - (if j == o.line then o.col else 0)⟩
+    else if p.line > j then { p with line := add p.line delta }
+    else p
+  else if p.line != o.line || lenDelta == 0 then p
+  else if lenDelta > 0 then
+    if p.col ≥ o.col then { p with col := add p.col lenDelta } else p
+  else
+    if p.col ≥ n.col + lenDelta.natAbs then { p with col := add p.col lenDelta } else p
+
+def shiftDiags (ds : Array Diag) (o n : Pos) (delta lenDelta : Int) : Array Diag :=
+  if delta == 0 && lenDelta == 0 then ds else
+  let mv := mapPos o n delta lenDelta
+  ds.map fun d => { d with start := mv d.start, stop := mv d.stop }
+
+end State
+
+end Ideil.UI

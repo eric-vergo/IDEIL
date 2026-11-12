@@ -1,0 +1,156 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.Document
+import Ideil.UI.App.Shell
+import Ideil.UI.RunDisk
+
+/-!
+# Shell file work
+
+What the shell does with files outside the reducer: the crash-recovery copies
+(`recoveryPath`, `syncRecovery`, `clearRecovery`), the bytes a save writes (`diskText`,
+`docDiskText`), the message and image probe for a file being opened (`openMessage`,
+`probeImage`), the check of the open tabs against their files on disk (`checkDisk`),
+`sameOpenFile` (a tab that holds the same file under another spelling), and `openUrl`, which
+hands a URL to the system's handler.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+/-- Where a dirty buffer is written if IDEiL dies from a signal (QA1-01/03). -/
+def recoveryPath (p : System.FilePath) : System.FilePath := p.toString ++ ".ideil-recover"
+
+/-- The bytes a save would write. -/
+def diskText (s : State) : String :=
+  Document.fromLf s.doc.crlf (Document.serialize s.buf s.doc.finalNewline)
+
+/-- Round 4 C3: an image file's header (`Image.probe?` over its first `Image.probeBytes`) and its
+size on disk; `(none, 0)` when it cannot be read. `Ideil.Rt.IO` only. -/
+def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
+  try
+    let size := (← Ideil.Rt.IO.stat path).size
+    let head ← Ideil.Rt.IO.withFd (Ideil.Rt.IO.Fd.openRead path) fun f => do
+      let mut acc := ByteArray.empty
+      for _ in [0:64] do
+        if acc.size ≥ Image.probeBytes then break
+        let chunk ← f.readSome (Image.probeBytes - acc.size)
+        if chunk.isEmpty then break
+        acc := acc ++ chunk
+      return acc
+    return ((Image.probe? head).map fun (w, h, format) => { w, h, format, bytes := size }, size)
+  catch _ => return (none, 0)
+
+/-- Round 4 C2: open `url` with the system's handler (`/usr/bin/open` on macOS, `xdg-open`
+elsewhere) through `Ideil.Rt.IO`; the child is reaped by a task. -/
+def openUrl (url : String) : IO Unit := do
+  try
+    -- round 4 B1 (tests): `IDEIL_OPEN_URL=<program>` receives the URL instead of the system opener
+    let cmd ← match ← IO.getEnv "IDEIL_OPEN_URL" with
+      | some c => if c.isEmpty then pure (if System.Platform.isOSX then "/usr/bin/open" else "xdg-open") else pure c
+      | none => pure (if System.Platform.isOSX then "/usr/bin/open" else "xdg-open")
+    let c ← Ideil.Rt.IO.spawn { cmd, args := #[url], stdout := .null, stderr := .null }
+    discard <| IO.asTask (do discard <| c.wait)
+  catch _ => pure ()
+
+/-- Message shown on open: load error, leftover recovery copy, then `extra`. -/
+def openMessage (doc : Document) (extra : String) : IO String := do
+  let mut parts : Array String := #[]
+  if let some e := doc.loadError then
+    parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
+  let rp := recoveryPath doc.path
+  if ← rp.pathExists then
+    parts := parts.push s!"Recovery copy from a crash: {rp.fileName.getD rp.toString} (compare, then delete it)"
+  unless extra.isEmpty do parts := parts.push extra
+  return "; ".intercalate parts.toList
+
+/-- The bytes a save of tab `d` would write. -/
+def docDiskText (d : EditorDoc) : String :=
+  Document.fromLf d.doc.crlf (Document.serialize d.buf d.doc.finalNewline)
+
+/-- WP2-P8: remove the recovery files this shell wrote whose tab is clean now (`all`: every
+one, on quit). -/
+def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
+  if sh.recoverWritten.isEmpty then return sh
+  let mut keep := #[]
+  for p in sh.recoverWritten do
+    let dirty := sh.st.allDocs.any fun d => d.doc.dirty && recoveryPath d.doc.path == p  -- round 4 C4
+    if dirty && !all then keep := keep.push p
+    else try Ideil.Rt.IO.remove p catch _ => pure ()
+  return { sh with recoverWritten := keep }
+
+/-- WP2-P8: when due, write `<file>.ideil-recover` for every dirty tab with a path (both
+shells; covers SIGKILL, which the terminal's signal handler cannot), and drop the ones of
+tabs that are clean again. -/
+def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
+  let some due := sh.recoverDue | return sh
+  if now < due then return sh
+  let mut sh := { sh with recoverDue := none }
+  if (← IO.getEnv "IDEIL_RECOVERY") == some "off" then return sh
+  for d in sh.st.allDocs do  -- round 4 C4: both editor groups
+    -- F1a (QA5-02): never for a read-only tab (library sources under `.lake/`, outside the root)
+    unless d.doc.dirty && !d.readOnly && !d.untitled && !d.doc.path.toString.isEmpty && d.doc.loadError.isNone do continue
+    let p := recoveryPath d.doc.path
+    try
+      Ideil.Rt.IO.writeFile p (docDiskText d)
+      unless sh.recoverWritten.contains p do sh := { sh with recoverWritten := sh.recoverWritten.push p }
+    catch _ => pure ()
+  clearRecovery sh
+
+/-- F (QA6-502): compare the open tabs (`all`) or the active one with their files on disk
+(`RunDisk.decide`): reload unmodified tabs whose file changed, show the notice once for a
+modified one; `force` reloads the active tab even when modified (Revert File). A reloaded
+active tab is sent to the engine at once (so an audit that follows sees the new text). -/
+def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
+  let mut st := sh.st
+  let mut changedActive := false
+  let mut notices : Array String := #[]
+  let mut reloaded : Array String := #[]
+  -- round 4 C4: with `all` the other editor group's tabs too (a second pass on the swapped state)
+  for pass in [0:(if all && st.isSplit then 2 else 1)] do
+   if pass == 1 then st := st.swapped
+   for i in [0:st.docs.size] do
+    unless all || i == st.active do continue
+    let d := st.docs[i]!
+    let now ← try Document.mtimeOf d.doc.path catch _ => pure none
+    match RunDisk.decide d now (force && i == st.active && pass == 0) with
+    | .keep => pure ()
+    | .notice =>
+      notices := notices.push (RunDisk.noticeText d)
+      st := { st with docs := st.docs.set! i { d with diskNoticed := now } }
+    | .reload =>
+      try
+        let (doc, buf) ← Document.load d.doc.path
+        if doc.loadError.isNone then
+          st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
+          reloaded := reloaded.push d.tabName
+          if i == st.active && pass == 0 then changedActive := true
+      catch _ => pure ()
+   if pass == 1 then st := st.swapped
+  if !reloaded.isEmpty then
+    st := { (st.setGit fun g => { g with want := true }) with
+      message := s!"Reloaded from disk: {", ".intercalate reloaded.toList}" }
+  if let some n := notices.back? then st := st.withMessage n
+  let now ← IO.monoMsNow
+  let sh := { sh with st, needFrame := sh.needFrame || !reloaded.isEmpty || !notices.isEmpty,
+                      diskCheckAt := now, diskCheckFor := (st.active, st.doc.path.toString) }
+  if changedActive then hooks.onDocChanged sh.st
+  return sh
+
+/-- F-2 (QA7-201): the predicate "tab `d` shows `path`": the normalised spellings agree, or
+their real paths do (`/tmp/x` and `/private/tmp/x`; a symlinked folder). The real paths are
+computed once here (IO), so the reducer's predicate stays pure. -/
+def sameOpenFile (cwd : System.FilePath) (st : State) (path : System.FilePath) : IO (EditorDoc → Bool) := do
+  let abs := Path.absOf path cwd
+  let realOr (p : System.FilePath) : IO System.FilePath := try IO.FS.realPath p catch _ => pure p
+  let rp ← realOr abs
+  let mut aliases : Array System.FilePath := #[]
+  for d in st.allDocs do
+    let a := Path.absOf d.doc.path cwd
+    if a != abs && (← realOr a) == rp then aliases := aliases.push d.doc.path
+  return fun d => Path.absOf d.doc.path cwd == abs || aliases.contains d.doc.path
+
+end Ideil.UI

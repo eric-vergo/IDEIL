@@ -217,3 +217,10 @@ only).
   957 → 0 gate violations (122 → 0 undocumented, 555 → 0 ticket refs, 261 → 0 long lines); every binding
   documented from its C side, the lakefile explained for newcomers; tokens, test names and the build graph
   (traces, link files, binaries) unchanged; 16 files enforced. `docs/status/WP6-C2e.md`.
+- 2026-11-11 B5j (Opus, `wt-b5j`): the four largest UI modules split by responsibility, pure moves —
+  `State` → 13 parts under `UI/State/` (re-export), `EngineBridge` → 8 (+ hooks), `View` → 5 cell-painter
+  parts (+ composition), `App` → 6 (+ terminal front end); minimal per-part imports (a DAG); `poll` moved
+  whole, `runCmd`'s 49 `.io` arms extracted verbatim as `runJob`; 5 helpers lose `private`. Declaration
+  dump identical to the base except `runCmd`/`runJob`; names 1076/2980/349 identical; R6B5aHit identical;
+  layer PASS, 2 Shell rows. Build time unchanged within noise (importers still use the umbrellas). Main
+  `569a842` merged: accept.sh ACCEPT PASS (13 checks, 407 s), 0 new crash dumps. `docs/status/WP6-B5j.md`.

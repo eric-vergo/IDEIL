@@ -40,7 +40,9 @@ module Ideil.Engine.*   Engine
 module Ideil.Project.*  Project
 module Ideil.UI.*       UI
 module Ideil.UI.App     Shell
+module Ideil.UI.App.*   Shell
 module Ideil.UI.EngineBridge Shell
+module Ideil.UI.EngineBridge.* Shell
 module Ideil.UI.Launch  Shell
 module IdeilGui.*       Gui
 module Ideil            App

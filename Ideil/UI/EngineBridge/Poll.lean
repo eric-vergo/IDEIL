@@ -1,0 +1,395 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.EngineBridge.Build
+import Ideil.UI.EngineBridge.Ops
+import Ideil.UI.EngineBridge.Requests
+import Ideil.UI.State.Engine
+
+/-!
+# Engine poll
+
+`poll`, the bridge's work on every tick of the UI thread, in the order of its numbered
+comments: open the active tab (0), a scheduled restart (1), the debounced edit (2), the status,
+error and engine label (3), the diagnostics, semantic tokens, declaration status and kernel
+checks (4), the answers the background tasks left and the Lake build and blueprint mirror, the
+goals at the cursor (5) and the navigation requests (6), merged into `EngineUpdate`s.
+`pollNoEngine` is its counterpart for a tab without an engine.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+namespace EngineBridge
+
+private def firstLine (s : String) : String :=
+  match s.splitOn "\n" with
+  | l :: _ => l
+  | [] => s
+
+/-- `poll` for a tab without an engine: say so once. -/
+def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdate) := do
+  -- F-1 (QA7-116): no tab needs the engine any more (a tab's language changed away from Lean):
+  -- it is shut down (its worker exits); a Lean tab later creates a new one (`switchOp`)
+  if !anyEngineTab s && !(← br.sh.opBusy.get) && (← br.sh.engine.get).isSome then
+    runOp br fun eng? => do
+      if let some e := eng? then e.shutdown
+      br.sh.engine.set none
+      br.sh.engineTag.set none
+      br.sh.engineDoc.set none
+  -- P7: a navigation request on a read-only tab gets an answer at once
+  let mut loc := loc
+  let mut nav : Array EngineUpdate := #[]
+  if let some r := s.navReq? then
+    if r.id != loc.navSeen then
+      loc := { loc with navSeen := r.id }
+      br.loc.set loc
+      if !r.auto then
+        let what := if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})"  -- C1
+          else if s.cur.isUntitled then "(untitled: save it first)" else "(read-only)"  -- F (QA7-406)
+        nav := #[{ path := some loc.path, message := some s!"No engine for this file {what}",
+                   symbols := if r.kind == .symbols then some (r.id, #[]) else none,
+                   codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none }]  -- E3
+  if loc.noEngineShown then return nav
+  br.loc.set { loc with noEngineShown := true }
+  let why := if !s.cur.lang.hasEngine then s!"{s.cur.lang.name}"  -- round 4 C1
+    else if s.cur.isUntitled then "untitled" -- final fix round (QA7-406): attached once saved
+    else if s.readOnly then "read-only" else "unreadable"
+  let label := if !s.cur.lang.hasEngine then "engine: -" else s!"engine: - ({why})"
+  return #[{ path := some loc.path, engineLabel := some label,
+             kernelLabel := some "kernel: -", checkLabel := some "check: -", diagnostics := some #[],
+             goalsText := some #[s!"({why} file; no engine)"],
+             goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }] ++ nav
+
+/-- WP3-U4: the label's ` L42` (1-based) while elaboration is at 0-based line 41; nothing when
+idle, when the line is unknown or after an error. -/
+def progressTagOf (progress? : Option Nat) (errored : Bool) : String :=
+  match progress?, errored with
+  | some l, false => s!" L{l + 1}"
+  | _, _ => ""
+
+/-- E4b: ` (pid N) rss=NM` from the supervised engine's label `supervised (pid N) rss=NM`. -/
+def supervisedDetail (label : String) : String :=
+  match label.splitOn " (pid " with
+  | _ :: rest :: _ => s!" (pid {rest}"
+  | _ => ""
+
+/-- F-4 (QA6-102): how long a supervised engine may take to start before the status says it
+is not responding. -/
+def stallMs : Nat := 10000
+
+/-- F-4 (QA6-102): the supervised engine is not responding: its worker never said `hello`
+(the status label ends in `Supervised.noAnswerTag`), or it is still being created after
+`stallMs` (`creatingStalled`). -/
+def supervisedStalled (kind : EngineKind) (label? : Option String) (creatingStalled : Bool) : Bool :=
+  kind == .supervised && (creatingStalled || label?.any (·.endsWith Engine.Supervised.noAnswerTag))
+
+def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
+  let now ← IO.monoMsNow
+  let cfg := br.cfg
+  let mut loc ← br.loc.get
+  if loc.noEngine then
+    let base ← pollNoEngine br s loc
+    -- round 4 B1: the Build panel and the blueprint mirror also for tabs without an engine
+    let loc0 ← br.loc.get
+    let (loc1, d?, firstDone) ← pollBuild br s loc0
+    let (loc2, bp?) ← pollBlueprint br s loc1
+    br.loc.set loc2
+    if firstDone then if let some r ← br.sh.build.get then Project.invalidate r.root
+    let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
+    return base ++ (if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else #[])
+  let mut out : EngineUpdate := {}
+  -- F1a (QA5-17): too many imports in this process; move this tab to the external engine
+  if loc.kind == .embedded && !loc.switchWanted then
+    let maxI ← maxImports
+    let n ← Ideil.Engine.Embedded.importCount.get
+    if maxI > 0 && n > maxI then
+      loc := { loc with kind := .external, switchWanted := true, switchMsg := importGuardMessage n,
+                        label := "" }
+      br.loc.set loc
+  -- 0. the active tab changed (WP2-C): open it once no op is in flight
+  if loc.switchWanted && !(← br.sh.opBusy.get) then
+    let epoch ← br.sh.opEpoch.get
+    loc := { loc with switchWanted := false, pending := none, version := 0, switchEpoch := epoch + 1,
+                      sentLines := s.buf.lines }
+    if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
+    runOp br (switchOp br loc.kind loc.path (stateText s))
+  let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
+  -- 1. scheduled or forced restart
+  if let some t := loc.restartAt then
+    if now ≥ t && !(← br.sh.opBusy.get) && !switching then
+      -- unsent edits ride along with the restart
+      let edited := loc.pending.isSome
+      let v := loc.version + 1
+      -- `shownError` stays: the old error is still in the refs until the restart
+      -- op clears it, and must not be re-announced as a new one (QA1-10)
+      loc := { loc with restartAt := none, pending := none, version := v, sentLines := s.buf.lines }
+      let text := stateText s
+      runOp br fun eng? => do
+        match eng? with
+        | some e =>
+          e.restart
+          if edited then e.update v text
+        | none => openOp br loc.kind loc.path text none
+  -- 2. debounced edit
+  let eng? ← br.sh.engine.get
+  if let some (buf, fnl) := loc.pending then
+    if let some eng := eng? then
+      if now - loc.lastEditMs ≥ cfg.debounceMs && !(← br.sh.opBusy.get) && !switching then
+        let v := loc.version + 1
+        loc := { loc with pending := none, version := v, sentLines := buf.lines }
+        let text := textOf buf fnl
+        runOp br fun _ => eng.update v text
+  -- E4b: the supervised engine could not be started; this tab runs embedded
+  if let some (some m) ← br.sh.supervisedFailed.get then
+    br.sh.supervisedFailed.set (some none)
+    if loc.kind == .supervised then loc := { loc with kind := .embedded, label := "" }
+    out := { out with message := some m }
+  -- 3. status, errors, label
+  let opBusy ← br.sh.opBusy.get
+  let st? ← eng?.mapM (·.status)
+  -- E4b: one-shot engine note (`worker restarted at N MB`)
+  if let some n := st?.bind (·.note?) then
+    if out.message.isNone then out := { out with message := some n }
+  let err := (st?.bind (·.lastError)) <|> (← br.sh.opError.get)
+  let busy := opBusy || switching || loc.pending.isSome || (st?.map (·.busy)).getD false
+  if busy && !loc.wasBusy then
+    loc := { loc with busySinceMs := now }
+    -- P5: the infoview shows `(updating…)` until fresh goals arrive
+    out := { out with infoStale := some true }
+    -- lean4lean errors belong to the previous version
+    if !loc.kernelDiags.isEmpty then
+      loc := { loc with kernelDiags := #[] }
+      out := { out with diagnostics := some (loc.lastDiags.map convertDiag) }
+    if loc.kind != .external && cfg.kernel == .lean4lean then
+      out := { out with kernelLabel := some "kernel: lean4lean ⟳" }
+  if !loc.kernelLabelSent then
+    loc := { loc with kernelLabelSent := true }
+    out := { out with kernelLabel := some (initialKernelLabel cfg loc.kind) }
+    if cfg.checker == .off then out := { out with checkLabel := some "check: off" }
+    else if loc.kind == .external then out := { out with checkLabel := some "check: n/a (external)" }
+    else out := { out with checkLabel := some "check: -" }
+  if err != loc.shownError then
+    -- recovered: drop the stale "engine error" message (QA1-10)
+    if err.isNone && s.message.startsWith "engine error" then
+      out := { out with message := some "" }
+    loc := { loc with shownError := err }
+    if let some e := err then
+      -- E4b: a dead worker or `lean --server` restarts once by itself; an embedded error does not
+      let auto := loc.kind != .embedded && loc.armed && loc.restartAt.isNone
+      if auto then
+        loc := { loc with armed := false, restartAt := some (now + cfg.autoRestartDelayMs) }
+      let hint := if auto then " (restarting in 1 s)" else " (Ctrl-R restarts)"
+      -- F-2 (QA6-215): the goals will not be updated by this engine: no `(updating…)`
+      out := { out with message := some s!"engine error: {firstLine e}{hint}", infoStale := some false }
+  let mark := if err.isSome then "✗" else if busy then "⟳" else "✓"
+  -- E1b: `embedded ⟳ L42` while busy with a known progress line (1-based)
+  let progress? := if busy && !switching then st?.bind (·.progressLine) else none
+  let progressTag := progressTagOf progress? err.isSome
+  -- E4b: the worker's pid and RSS after the label (`View.statusText` drops them when the bar
+  -- is narrow)
+  let detail := if loc.kind == .supervised then (st?.map fun st => supervisedDetail st.label).getD "" else ""
+  -- F-4 (QA6-102): a supervised engine that is still being created after `stallMs` (its
+  -- `lake` children or the worker blocked, e.g. by a macOS permission prompt), or a worker
+  -- that never said `hello`: `supervised ○ (worker not responding: …)` and one message
+  let creatingStalled := loc.kind == .supervised && opBusy && eng?.isNone &&
+    now ≥ (← br.sh.opSinceMs.get) + stallMs
+  let stalled := err.isNone && supervisedStalled loc.kind (st?.map (·.label)) creatingStalled
+  let (mark, detail) := if stalled then ("○", s!" ({Engine.Supervised.stalledNote})")
+    else (mark, (detail.splitOn Engine.Supervised.noAnswerTag).head!)
+  if creatingStalled && !loc.stallShown && out.message.isNone then
+    out := { out with message := some s!"Engine: {Engine.Supervised.stalledNote}" }
+  loc := { loc with stallShown := creatingStalled }
+  let label := s!"{loc.kind.name} {mark}{progressTag}{loc.toolchainTag}{detail}"
+  if label != loc.label then
+    loc := { loc with label }
+    out := { out with engineLabel := some label }
+  -- 4. diagnostics: on every idle transition, then on change
+  if let some eng := (if switching then none else eng?) then
+    let finished := loc.wasBusy && !busy
+    if finished && err.isNone then loc := { loc with armed := true }
+    let due := if busy then now - loc.busySinceMs ≥ cfg.progressiveAfterMs
+      else finished || now - loc.lastDiagPollMs ≥ cfg.idlePollMs
+    if due then
+      let ds ← eng.diagnostics
+      loc := { loc with lastDiagPollMs := now }
+      if finished || ds != loc.lastDiags then
+        loc := { loc with lastDiags := ds }
+        out := { out with diagnostics := some ((ds ++ loc.kernelDiags).map convertDiag) }
+    -- 4a. semantic tokens (P3): on the idle transition and every `progressiveAfterMs` while
+    -- busy; only when the engine holds `sentLines` (no op in flight), single-flight
+    -- A3 (QA8-318): on a big file the progressive refreshes (each a full token / status list over
+    -- the worker's JSON, then a highlight rebuild) come less often: every `progressiveAfterMs` per
+    -- 5000 lines (10 s on a 50 000-line file); the idle transition still refreshes at once
+    let every := cfg.progressiveAfterMs * max 1 (loc.sentLines.size / 5000)
+    let semDue := finished || (busy && now - loc.lastSemMs ≥ every)
+    if semDue && err.isNone && !opBusy && !(← br.sh.semBusy.get) then
+      loc := { loc with lastSemMs := now }
+      startSemTokens br eng (← br.sh.opEpoch.get) loc.sentLines
+    -- 4a'. declaration status (E1b): the same schedule as the semantic tokens
+    let declDue := finished || (busy && now - loc.lastDeclMs ≥ every)
+    if declDue && err.isNone && !opBusy && loc.kind != .external && !(← br.sh.declBusy.get) then
+      loc := { loc with lastDeclMs := now }
+      startDeclStatus br eng (← br.sh.opEpoch.get) loc.sentLines
+    -- 4b. kernel checks (WP-07): embedded and supervised (E4b: `kernelCheck`/`verify`)
+    if finished && err.isNone && loc.kind != .external then
+      if !loc.openCheckDone then
+        let clean := !loc.lastDiags.any (·.severity == .error)
+        loc := { loc with openCheckDone := true,
+                          checkWanted := loc.checkWanted || (clean && cfg.checker != .off) }
+      if cfg.kernel == .lean4lean then loc := { loc with routeWanted := true }
+    -- F-2 (QA6-202): a check / replay lost to a worker respawn runs again (twice at most)
+    if ← br.sh.checkLost.swap false then
+      if loc.kernelRetries < 2 then
+        loc := { loc with checkWanted := true, kernelRetries := loc.kernelRetries + 1 }
+        out := { out with checkLabel := some "check: pending" }
+      else out := { out with checkLabel := some s!"check: n/a ({loc.kind.name})" }
+    if ← br.sh.routeLost.swap false then
+      if loc.kernelRetries < 2 then
+        loc := { loc with routeWanted := true, kernelRetries := loc.kernelRetries + 1 }
+    let quiet := !busy && err.isNone && loc.pending.isNone
+    if quiet && loc.checkWanted && !(← br.sh.checkBusy.get) then
+      loc := { loc with checkWanted := false }
+      out := { out with checkLabel := some "check: running" }
+      let ep ← br.sh.opEpoch.get
+      loc := { loc with checkRunEpoch? := some ep }
+      startCheck br eng ep
+    if quiet && loc.routeWanted && !(← br.sh.routeBusy.get) then
+      let ep ← br.sh.opEpoch.get
+      loc := { loc with routeWanted := false, routeRunEpoch? := some ep }
+      startRoute br eng ep
+  if let some (epoch, lines, toks?) ← br.sh.semAnswer.swap none then
+    -- an answer from before the latest op (edit, restart, switch) is dropped
+    if epoch == (← br.sh.opEpoch.get) && !switching then
+      if let some toks := toks? then
+        out := { out with semTokens := some (semLinesOf toks lines) }
+  if let some (p, label) ← br.sh.checkAnswer.swap none then
+    -- F-A (QA6-A06): a check of the previous tab's document finishing after a switch is dropped
+    if p == loc.path then out := { out with checkLabel := some label }
+  -- E1b: declaration statuses and kernel results, merged and re-sent when either changes
+  let mut declChanged := false
+  if let some v ← br.sh.verdictAnswer.swap none then
+    loc := { loc with lastVerdict? := some v }
+    declChanged := true
+  if let some (epoch, o) ← br.sh.routeAnswer.swap none then
+    loc := { loc with lastRoute? := some (epoch, o) }
+    declChanged := true
+    if epoch == (← br.sh.opEpoch.get) && !busy then
+      loc := { loc with kernelDiags := o.errors.map kernelDiag }
+      out := { out with kernelLabel := some o.label,
+                        diagnostics := some ((loc.lastDiags ++ loc.kernelDiags).map convertDiag) }
+  -- E1b begin
+  let curEpoch ← br.sh.opEpoch.get
+  if let some (epoch, lines, ds?) ← br.sh.declAnswer.swap none then
+    if epoch == curEpoch && !switching then
+      if let some ds := ds? then
+        loc := { loc with lastDecl? := some (epoch, lines, ds) }
+        declChanged := true
+  let kernelRunning := ((← br.sh.routeBusy.get) && loc.routeRunEpoch? == some curEpoch) ||
+    ((← br.sh.checkBusy.get) && loc.checkRunEpoch? == some curEpoch)
+  if kernelRunning != loc.kernelRunning then
+    loc := { loc with kernelRunning }
+    declChanged := true
+  if declChanged && !switching then
+    if let some (epoch, lines, ds) := loc.lastDecl? then
+      if epoch == curEpoch then
+        let merged := mergeKernel ds loc.lastRoute? loc.lastVerdict? epoch kernelRunning
+        out := { out with declStatus := some (uiDeclStatusesOf (demoteDependentSorry merged loc.lastDiags) lines) }
+  -- progress line, sent when it changes (`none` while idle)
+  if !switching && loc.lastProgress != some progress? then
+    loc := { loc with lastProgress := some progress? }
+    out := { out with progressLine := some progress? }
+  -- E1b end
+  loc := { loc with wasBusy := busy }
+  -- 4c. Lake project (WP-05): warning, toolchain tag, build output
+  if !loc.projectShown then
+    if let some info ← br.sh.project.get then
+      loc := { loc with projectShown := true, projectWarning := info.warning?.isSome,
+                        toolchainTag := (info.toolchainTag?.map (" [" ++ · ++ "]")).getD "" }
+      if let some w := info.warning? then
+        if out.message.isNone then out := { out with message := some s!"project: {w}" }
+  if let some r ← br.sh.build.get then
+    let (loc', d?, firstDone) ← pollBuild br s loc  -- round 4 B1: shared with the no-engine path
+    loc := loc'
+    if let some d := d? then
+      out := { out with build := some d }
+      if firstDone then
+        if out.message.isNone then out := { out with message := some s!"Build: {d.summary}" }
+        Project.invalidate r.root
+        let importErr := loc.lastDiags.any fun d => d.severity == .error && d.range.start.line == 0
+        if (loc.projectWarning || importErr) && eng?.isSome && loc.restartAt.isNone then
+          loc := { loc with projectWarning := false, restartAt := some now }
+  -- round 4 B1: the blueprint mirror
+  let (loc', bp?) ← pollBlueprint br s loc
+  loc := loc'
+  if bp?.isSome then out := { out with blueprint := bp? }
+  -- 5. goals (P5): accept a fresh answer, then ask again if the key moved. The position is
+  -- the pinned one when the infoview is pinned; the width is the infoview's hypothesis width.
+  -- While the pane is hidden goals are still asked for until the document's auto-show fired.
+  let gpos := s.cur.info.pinned.getD s.buf.cur
+  let gwidth := max 20 (s.infoWidth - 6)
+  let key := (gpos, ← br.sh.opEpoch.get, gwidth)
+  if let some (id, g) ← br.sh.goalsAnswer.swap none then
+    if id == loc.goalsReq && loc.goalsKey == some key && !busy then
+      out := { out with goals := some (g, gpos) }
+  let autoShow ← match loc.autoShow? with
+    | some b => pure b
+    | none => do
+      let b := (← IO.getEnv "IDEIL_INFOVIEW_AUTO") != some "off"
+      loc := { loc with autoShow? := some b }
+      pure b
+  let wanted := (s.showGoals ||
+    (autoShow && !s.cur.info.autoShown && Layout.infoFits s.prefs s.cols)) && s.goalsAllowed  -- WP3-U8: ‖
+  if let some eng := eng? then
+    if wanted && !busy && err.isNone && loc.goalsKey != some key
+        && !(← br.sh.goalsBusy.get) then
+      let id := loc.goalsReq + 1
+      loc := { loc with goalsReq := id, goalsKey := some key }
+      startGoals br eng id gpos gwidth
+  let mut navOut0 : Array EngineUpdate := #[]  -- E2b: unavailable goal hovers
+  -- 6. navigation requests (P7): start the latest one once the engine holds the current text
+  -- (completion 150 ms after it first appeared); the external engine answers "not available"
+  if let some r := s.navReq? then
+    if r.id != loc.navSeen then
+      if r.path != loc.path || switching then
+        if r.path != loc.path then loc := { loc with navSeen := r.id }
+      else if loc.kind == .external && r.kind != .symbols then  -- WP5-O1: symbols run below
+        loc := { loc with navSeen := r.id }
+        let u := unavailableAnswer r
+        out := { out with message := u.message.orElse fun _ => out.message, symbols := u.symbols,
+                          audit := u.audit }
+        if u.goalHover.isSome then navOut0 := navOut0.push { goalHover := u.goalHover }  -- E2b
+        if u.codeActions.isSome then navOut0 := navOut0.push { codeActions := u.codeActions }  -- E3
+        if u.scratch.isSome then navOut0 := navOut0.push { scratch := u.scratch }  -- B6
+      else
+        let first := match loc.navFirstSeen with
+          | some (i, t) => if i == r.id then t else now
+          | none => now
+        loc := { loc with navFirstSeen := some (r.id, first) }
+        let waited := r.kind != .completion || now ≥ first + 150
+        let ready := waited && !(← br.sh.opBusy.get) && loc.pending.isNone && err.isNone
+        if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
+          if let some eng := eng? then
+            loc := { loc with navSeen := r.id }
+            startNav br eng r (← br.sh.opEpoch.get) (goalWidth := gwidth)
+  let mut navOut : Array EngineUpdate := navOut0.map ({ · with path := some loc.path })
+  for (epoch, u) in ← br.sh.navAnswers.swap #[] do
+    -- rename edits are positions in the text they were computed for
+    if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending.isSome) then
+      navOut := navOut.push { path := u.path, message := some "Rename cancelled: the file changed" }
+    else navOut := navOut.push u
+  br.loc.set loc
+  let empty := out.engineLabel.isNone && out.diagnostics.isNone && out.goalsText.isNone &&
+    out.goals.isNone && out.infoStale.isNone &&
+    out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone &&
+    out.semTokens.isNone && out.symbols.isNone &&
+    out.declStatus.isNone && out.progressLine.isNone && out.audit.isNone &&  -- E1b
+    out.blueprint.isNone  -- round 4 B1
+  -- the document these answers are for: the reducer drops doc-level fields for another tab
+  return (if empty then #[] else #[{ out with path := some loc.path }]) ++ navOut
+
+end EngineBridge
+
+end Ideil.UI
