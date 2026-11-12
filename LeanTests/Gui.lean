@@ -70,10 +70,13 @@ import LeanTests.R6A3Find
 import LeanTests.R6A4Resize
 import LeanTests.R6A1bLogo
 import LeanTests.R6D1Help
+import LeanTests.ServeHardening
+import LeanTests.RepoHardening
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
 import LeanTests.R6F7Resize
+import LeanTests.FrameTrace
 import LeanTests.R6RFixes
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
@@ -539,6 +542,12 @@ def main : IO UInt32 := do
   R6D4Source.run ck  -- links into IDEiL's own source, the build identity
   R6F2Misc.run ck  -- the small rows
   R6D1Help.run ck  -- keyed servers, the Help menu
+  -- TR1 begin
+  ServeHardening.run ck  -- who may read through the site server (LeanTests/ServeHardening.lean)
+  -- TR1 end
+  -- TR2 begin
+  RepoHardening.run ck  -- an opened folder's git config, toolchain name, .gitignore
+  -- TR2 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
@@ -548,6 +557,7 @@ def main : IO UInt32 := do
   R6B5aHit.run ck
   -- the find bar's and the key reference's view models
   R6B5bVM.run ck
+  FrameTraceTests.run ck  -- the frame trace's lines
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

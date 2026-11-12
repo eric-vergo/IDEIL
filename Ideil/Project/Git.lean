@@ -14,6 +14,28 @@ timeout, on a job thread (`App.runCmd`), never on the UI thread. `GIT_OPTIONAL_L
 `git` missing or not a repository → `none`; a missing `git` also sets `missing`, and the reducer
 turns git off for the session (one quiet disable, no message storm). Paths are passed relative to
 the root, so `/tmp` vs `/private/tmp` (macOS) never matters.
+
+## What a repository's own configuration may not start
+
+A folder can arrive with its own `.git/config` (an archive, a shared drive, a copied folder), and
+that file can name programs for git to run. What IDEiL starts on its own — `status`, `rev-parse`,
+`diff` and `show` for the tree marks and the gutter, without any user action — runs none of them:
+
+* every call gets `-c core.fsmonitor=false` (no file system monitor program or daemon);
+* `diff` and `show` get `--no-textconv` (and `diff` keeps `--no-ext-diff`): no diff driver program;
+* `status` gets `--ignore-submodules=dirty`, so git starts no `status` inside a submodule, whose
+  own configuration is not looked at;
+* every filter driver that the repository's configuration (scope `local` or `worktree`) defines
+  is switched off for the call (`-c filter.<name>.clean=` and the same for `smudge`, `process`,
+  and `required=false`): its names come from `git config --show-scope --name-only --get-regexp`,
+  which only reads configuration. A name that `-c` cannot carry (one with `=` or a control
+  character) means the call is not made at all.
+
+Filters defined in the user's own (global or system) configuration, such as a large-file
+extension's, are left alone. The user's own commands (`run`: commit, stash, add, reset) get the
+first item only. `guardedArgs` and `localFilters` are pure, so the tests (and proofs) state these
+properties directly. The real gate for an untrusted folder is workspace trust; this is defence in
+depth beneath it.
 -/
 
 namespace Ideil.Project.Git
@@ -23,10 +45,58 @@ open Ideil.UI
 /-- `git` could not be started (not installed / not on `PATH`). -/
 initialize missing : IO.Ref Bool ← IO.mkRef false
 
-/-- Run `git args` in `root`; `none` when it could not be started or timed out. -/
-def git (root : System.FilePath) (args : Array String) : IO (Option Ideil.Rt.IO.Output) := do
+/-- The options every call starts with: no file system monitor. -/
+def baseArgs : Array String := #["-c", "core.fsmonitor=false"]
+
+/-- The filter driver names that the repository's own configuration defines, from the output of
+`git config -z --show-scope --name-only --get-regexp ^filter\.` (`scope NUL name NUL` pairs, a
+name being `filter.<driver>.<key>`): the drivers of the `local` and `worktree` entries, once each,
+in order. -/
+def localFilters (out : String) : Array String := Id.run do
+  let fields := out.splitOn "\u0000"
+  let mut acc : Array String := #[]
+  for i in [0:fields.length / 2] do
+    let scope := fields.getD (2 * i) ""
+    let name := fields.getD (2 * i + 1) ""
+    if scope != "local" && scope != "worktree" then continue
+    if !name.startsWith "filter." then continue
+    let rest := (name.drop 7).toString
+    -- the driver is everything before the last `.` (a driver name may itself contain dots)
+    let parts := rest.splitOn "."
+    if parts.length < 2 then continue
+    let driver := ".".intercalate parts.dropLast
+    if !driver.isEmpty && !acc.contains driver then acc := acc.push driver
+  return acc
+
+/-- A driver name that a `-c <key>=<value>` option carries intact: no `=` (git splits the option
+at the first one), no control character, and no U+FFFD (the mark of bytes that were not UTF-8 in
+git's output, so the name read is not the name git knows). -/
+def filterNameOk (n : String) : Bool :=
+  n.all fun c => c != '=' && c.toNat ≥ 0x20 && c.toNat != 0x7f && c != '\uFFFD'
+
+/-- The options that switch filter driver `n` off for one call. -/
+def filterOffArgs (n : String) : Array String :=
+  #["-c", s!"filter.{n}.clean=", "-c", s!"filter.{n}.smudge=", "-c", s!"filter.{n}.process=",
+    "-c", s!"filter.{n}.required=false"]
+
+/-- The full arguments of a call IDEiL makes on its own (`args` starts with the subcommand),
+given the repository's filter drivers (`localFilters`); `none` when a driver's name cannot be
+switched off, and then the call is not made. See the module docstring for what is added. -/
+def guardedArgs (filters : Array String) (args : Array String) : Option (Array String) :=
+  if !filters.all filterNameOk then none
+  else
+    let sub := args.getD 0 ""
+    let extra : Array String :=
+      if sub == "diff" || sub == "show" then #["--no-textconv"]
+      else if sub == "status" then #["--ignore-submodules=dirty"]
+      else #[]
+    let cmd := if args.isEmpty then #[] else #[sub] ++ extra ++ args.extract 1 args.size
+    some (baseArgs ++ filters.flatMap filterOffArgs ++ cmd)
+
+/-- Start `git` with exactly `argv` in `root`; `none` when it could not be started or timed out. -/
+def spawn (root : System.FilePath) (argv : Array String) : IO (Option Ideil.Rt.IO.Output) := do
   let o? ← try
-      Ideil.Rt.IO.run { cmd := "git", args, cwd := some root,
+      Ideil.Rt.IO.run { cmd := "git", args := argv, cwd := some root,
                         env := #[("GIT_OPTIONAL_LOCKS", some "0"), ("LC_ALL", some "C"),
                                  ("GIT_TERMINAL_PROMPT", some "0")] } (timeoutMs? := some 5000)
     catch _ =>
@@ -35,6 +105,20 @@ def git (root : System.FilePath) (args : Array String) : IO (Option Ideil.Rt.IO.
   if let some o := o? then
     if o.exitCode == 127 then missing.set true; return none
   return o?
+
+/-- Run `git args` in `root` as a call IDEiL makes on its own (`guardedArgs`): first the
+repository's filter drivers are read (configuration only), then the call is made with them
+switched off. `none` when git could not be started, timed out, the drivers could not be read, or
+one of them cannot be switched off. -/
+def git (root : System.FilePath) (args : Array String) : IO (Option Ideil.Rt.IO.Output) := do
+  let some c ← spawn root
+      (baseArgs ++ #["config", "-z", "--show-scope", "--name-only", "--get-regexp", "^filter\\."])
+    | return none
+  -- 1: no filter entry at all; anything else but 0 is a failure, and then nothing runs
+  if c.exitCode != 0 && c.exitCode != 1 then return none
+  let filters := if c.exitCode == 0 then localFilters c.stdout else #[]
+  let some argv := guardedArgs filters args | return none
+  spawn root argv
 
 /-- `git status --porcelain=v1 -z -b` in `root`: the branch (`HEAD@abc1234` when detached) and
 the marked paths below `root` (absolute). `none`: not a repository, or git failed. -/
@@ -73,9 +157,10 @@ def «show» (root path : System.FilePath) : IO (Option String) := do
   if o.exitCode != 0 then return none
   return some o.stdout
 
-/-- `git <args>` in `root` (commit, stash): exit code and the output (stdout, then stderr). -/
+/-- `git <args>` in `root` (commit, stash, add, reset: the user's own commands, with `baseArgs`):
+exit code and the output (stdout, then stderr). -/
 def run (root : System.FilePath) (args : Array String) : IO (Option (Nat × String)) := do
-  let some o ← git root args | return none
+  let some o ← spawn root (baseArgs ++ args) | return none
   return some (o.exitCode.toNat, o.stdout ++ o.stderr)
 
 end Ideil.Project.Git

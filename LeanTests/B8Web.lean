@@ -348,7 +348,7 @@ private def servePart (check : Check) : IO Unit := do
     parseRange "bytes=-4" 10 == some (some (6, 9)) && parseRange "bytes=20-30" 10 == some none &&
       parseRange "items=1-2" 10 == none) ""
   check "B8 parseRequest" (parseRequest "GET /x HTTP/1.1\r\nHost: h\r\nRange: bytes=1-2" ==
-    some { method := "GET", target := "/x", range? := some "bytes=1-2" } &&
+    some { method := "GET", target := "/x", range? := some "bytes=1-2", host? := some "h" } &&
     parseRequest "garbage" == none) ""
   check "B8 contentType" (contentType "a.html" == "text/html; charset=utf-8" && contentType
     "x.woff2" == "font/woff2" && contentType "x.bin" == "application/octet-stream") ""

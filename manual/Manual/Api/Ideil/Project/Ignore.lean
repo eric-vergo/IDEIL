@@ -35,7 +35,19 @@ tag := "api-Ideil.Project.Ignore-types"
 tag := "api-Ideil.Project.Ignore-defs"
 %%%
 
+{apiDecl Ideil.Project.Ignore.globOne}
+
+{apiDecl Ideil.Project.Ignore.globStart}
+
+{apiDecl Ideil.Project.Ignore.globStep}
+
+{apiDecl Ideil.Project.Ignore.globFixed}
+
+{apiDecl Ideil.Project.Ignore.globLastOk}
+
 {apiDecl Ideil.Project.Ignore.globName}
+
+{apiDecl Ideil.Project.Ignore.globNameRef}
 
 {apiDecl Ideil.Project.Ignore.parse}
 

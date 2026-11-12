@@ -123,11 +123,13 @@ class B1BlueprintTest(unittest.TestCase):
         port = re.search(r"\| blueprint :(\d+)", a.text()).group(1)
         # 3. Open in Browser goes to IDEIL_OPEN_URL
         self.palette(a, "Blueprint: Open in Browser")
-        a.wait_for(r"Opening http://127\.0\.0\.1:%s/ in the browser" % port)
+        # the site's URL carries the server's path token (Ideil/Project/Serve.lean)
+        a.wait_for(r"Opening http://127\.0\.0\.1:%s/[0-9a-f]{32}/ in the browser" % port)
+        url = re.search(r"Opening (http://127\.0\.0\.1:%s/[0-9a-f]{32}/) in" % port, a.text()).group(1)
         opened = os.path.join(self.tmp, "opened.txt")
-        a.wait_until(lambda x: os.path.exists(opened) and ("http://127.0.0.1:%s/" % port) in open(opened).read(), "opened.txt")
+        a.wait_until(lambda x: os.path.exists(opened) and url in open(opened).read(), "opened.txt")
         # the in-process server answers
-        body = urllib.request.urlopen("http://127.0.0.1:%s/" % port, timeout=5).read().decode()
+        body = urllib.request.urlopen(url, timeout=5).read().decode()
         self.assertIn("fake blueprint", body)
         # 4. Open: the viewer (off here: no window server) → the browser
         self.palette(a, "Blueprint: Open")
@@ -138,7 +140,7 @@ class B1BlueprintTest(unittest.TestCase):
         a.wait_for(r"\| blueprint ")
         time.sleep(0.5)
         with self.assertRaises(Exception):
-            urllib.request.urlopen("http://127.0.0.1:%s/" % port, timeout=2).read()
+            urllib.request.urlopen(url, timeout=2).read()
         # 6. Build: Cancel with nothing running
         self.palette(a, "Build: Cancel")
         a.wait_for(r"No build running")
