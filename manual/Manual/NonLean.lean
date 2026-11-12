@@ -264,6 +264,15 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
   a Cocoa event. Why not Lean: Objective-C (ARC): the AppKit event queue has no C or Lean API.
   Licence: Apache-2.0. Defines `ideil_gui_idle`, `ideil_gui_wake`, `ideil_gui_set_appearance`.
 
+: `c/ideil_gui_bg.m` (code)
+
+  A test hook, the background instance (round 6 X3): with `IDEIL_GUI_BACKGROUND`=1 the app never
+  becomes the active or frontmost application and none of its windows is ever on a screen, so
+  scripted runs can go side by side and next to a real-input run. Why not Lean: Objective-C (ARC):
+  AppKit and the Objective-C runtime's method replacement. Licence: Apache-2.0. Defines
+  `ideil_gui_background`, `park`, `order`, `policy`, `keep`, `noArg`, `noBool`, `noOpts`, `noFrom`,
+  `board`, `swap`, `ideil_gui_bg_install`.
+
 : `c/ideil_gui_inject.m` (code)
 
   The pointer seen by AppKit, and in-process test input. Why not Lean: Objective-C (ARC): NSEvent
@@ -474,6 +483,14 @@ tag := "non-lean-generators"
 tag := "non-lean-build-bundle-and-gate-scripts"
 %%%
 
+: `scripts/accept.sh` (code)
+
+  The whole acceptance of a package for this checkout, in the fastest valid order (round 6 X3): one
+  build, every lock-free check at once, the short locked real-input tail, the crash-dump check, one
+  table. Why not Lean: Shell, not Lean: it is the suite runner around lake and the other test
+  runners. Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `job`,
+  `add_rows`, `tjob`.
+
 : `scripts/bootstrap.sh` (code)
 
   Bootstrap IDEiL: the Lean toolchain, the test tooling and the vendored kernel checker. Why not
@@ -568,12 +585,20 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   the app, bounds it with a timeout and collects its shots, driving it from outside as a black box.
   Licence: Apache-2.0.
 
+: `scripts/gui-lock.sh` (code)
+
+  The GUI real-input lock `/tmp/ideil-gui.lock` (round 6 X3): one holder at a time for everything
+  that activates an app, posts real input or needs the frontmost window; owner record, stale
+  detection, bounded wait, re-entrant run. Why not Lean: Shell, not Lean: it is part of the test
+  runners (mkdir is the atomic step older worktrees use too). Licence: Apache-2.0. Defines `field`,
+  `started`, `holder`, `stale`, `try_take`, `release`, `acquire`.
+
 : `scripts/gui-regress.sh` (code)
 
   GUI regressions for fixes that need the real raylib app (scripted input via
   `scripts/gui-drive.sh`, `docs/QA-GUI.md`), with pixel checks on the window shots. Why not Lean:
   Shell, not Lean: it drives the built app from outside through gui-drive.sh and calls the Python
-  pixel probes, as a black-box regression run. Licence: Apache-2.0. Defines `isnum`, `run`.
+  pixel probes, as a black-box regression run. Licence: Apache-2.0. Defines `isnum`, `run`, `flow`.
 
 : `scripts/gui-session-check.sh` (code)
 
@@ -584,9 +609,10 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 : `scripts/gui-smoke.sh` (code)
 
   GUI smoke test (macOS with a display): ideil-gui under the step scripts of `tests/gui` through
-  `scripts/gui-drive.sh`, with full-window shots and their checks. Why not Lean: Shell, not Lean:
-  it is the suite runner around the built app, driven from outside through gui-drive.sh, and also
-  calls the other scripted GUI checks. Licence: Apache-2.0.
+  `scripts/gui-drive.sh`, with full-window shots and their checks; round 6 X3: each flow a parallel
+  job of background instances. Why not Lean: Shell, not Lean: it is the suite runner around the
+  built app, driven from outside through gui-drive.sh, and also calls the other scripted GUI
+  checks. Licence: Apache-2.0. Defines `flow`.
 
 : `scripts/home-leak-check.sh` (code)
 
@@ -645,7 +671,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   Menu-bar check of `dist/IDEiL.app` on a copy of ok.lean: the menu bar's menus through System
   Events, View \> Toggle Sidebar, File \> Save reaching the disk, and Quit. Why not Lean: Shell,
   not Lean: it launches the bundled app with open and drives its real menu bar from outside (System
-  Events through mac-drive.sh). Licence: Apache-2.0. Defines `step`.
+  Events through mac-drive.sh). Licence: Apache-2.0. Defines `app_pids`, `step`.
 
 : `scripts/mac-smoke.sh` (code)
 
@@ -654,7 +680,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   each step timed, then a `PASS/FAIL/SKIP` table. Why not Lean: Shell, not Lean: it is the suite
   runner that chains lake, the harness, the other scripts and the built app, and it must work when
   a build is broken. Licence: Apache-2.0. Defines `now`, `record`, `elapsed`, `have`, `section`,
-  `step`.
+  `free`, `locked`, `step`, `reuse`.
 
 : `scripts/mac-window-shot.sh` (code)
 
@@ -669,6 +695,13 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   Why not Lean: Shell, not Lean: it orchestrates lake, the engine and the Node harness around a
   Mathlib project and times them, from outside the app. Licence: Apache-2.0. Defines `now`,
   `since`, `say`, `det`, `fail`, `dump`, `rss_mb`, `open_file`, `no_import_error`.
+
+: `scripts/par.py` (code)
+
+  Run a list of shell jobs on N workers, one log per job, and report them in list order (round 6
+  X3). Why not Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on
+  macOS has no `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`,
+  `give_slot`, `read_jobs`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -690,7 +723,13 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, style gate, feature matrix, PTY
   tests (editor, scenarios, stress). Why not Lean: Shell, not Lean: it is the suite runner around
   lake, the test binaries, pytest and the other gates. Licence: Apache-2.0. Defines `run_bounded`,
-  `stage`.
+  `stage`, `tstage`.
+
+: `scripts/tree-stamp.sh` (code)
+
+  Result stamps keyed on the tree state (round 6 X3), so a check that passed on exactly this tree
+  is not run a second time. Why not Lean: Shell, not Lean: it combines git and shasum output for
+  the shell test runners. Licence: Apache-2.0. Defines `key`.
 
 : `scripts/purity-doc.py` (code)
 
@@ -759,7 +798,7 @@ tag := "non-lean-test-suites-and-harness"
   `tests/engine/fixtures`, diffs against \*.expected (whitespace-normalised) and diffs embedded vs
   `supervised/external` output directly (supervised is the. Why not Lean: Shell, not Lean: it is
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
-  `norm`, `check`, `run_one`, `feature_flag`, `expect_line`, `expect_proj`.
+  `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`.
 
 : `tests/engine/watchdog.sh` (code)
 
@@ -807,7 +846,8 @@ tag := "non-lean-test-suites-and-harness"
 
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
-  outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `run`, `cmp1`.
+  outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
+  `math`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 
@@ -929,6 +969,14 @@ tag := "non-lean-test-suites-and-harness"
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `App`, `unescape`, `ScenarioError`, `Scenario`.
+
+: `tests/pty/run_par.py` (code)
+
+  The pty suite (`tests/pty`) in parallel worker processes, with the result of one serial run
+  (round 6 X3). Why not Lean: Python, not Lean: it is the runner around the Python unittest suite
+  and must speak its API. Licence: Apache-2.0. Defines `flatten`, `discover`, `has_class_fixture`,
+  `units_of`, `read_durations`, `assign`, `Tee`, `Recorder`, `pin_toolchain`, `worker`,
+  `default_jobs`, `run_shards`, `main`.
 
 : `tests/pty/test_b1.py` (code)
 

@@ -3,9 +3,10 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The golden-image comparison of the chrome's stable states (scripts/gui-regress.sh; docs/QA-GUI.md
 # "Golden images"). Runs tests/gui/golden_mouse.txt (the reference state, scripts/v3-shots.sh's
-# steps) on a copy of tests/fixtures/v3review at a FIXED path (/tmp/ideil-golden/review: no random
-# folder name in the side bar, the title or the status bar) and tests/gui/golden_empty_mouse.txt
-# (the empty window, cwd /tmp/ideil-golden),
+# steps) on a copy of tests/fixtures/v3review at a FIXED folder name (<base>/review, <base> =
+# /tmp/ideil-golden.<checkout name>/ideil-golden: no random folder name in the side bar, the title or the
+# status bar; round 6 X3: one base per checkout, so worktrees can compare at the same time) and
+# tests/gui/golden_empty_mouse.txt (the empty window, cwd <base>),
 # 1440 x 900 points, Dark 2026, engine off; then compares each shot with tests/gui/golden/<name>.png
 # (tests/gui/golden_cmp.py: per channel ±8, ≤ 0.5 % of the unmasked pixels at point resolution). Masked: the text
 # cursor (blink), the status bar card (`@card:status`: the check's timing). The math scripts run
@@ -15,25 +16,28 @@
 #   bash tests/gui/golden.sh [out-dir]                    compare (exit 1 on a difference; diff PNGs in out-dir)
 #   bash tests/gui/golden.sh [out-dir] --update-goldens   rewrite tests/gui/golden/*.png from this run
 #   GOLDEN_ENV: extra "K=V …" settings for the app (a mutation check: GOLDEN_ENV=IDEIL_UI_TEXT=stb must fail).
-# Hold the GUI lock. Exit status: 0 on PASS, SKIP (not macOS) or after an update, 1 on a difference,
+# Round 6 X3: background instances (IDEIL_GUI_BACKGROUND=1, never active, off-screen): no GUI lock needed;
+# GUI_FOREGROUND=1 gives the visible window (hold scripts/gui-lock.sh then). Exit status: 0 on PASS, SKIP (not macOS) or after an update, 1 on a difference,
 # a failed run or a shot of the wrong size.
 # Shell, not Lean: it runs the built app from outside and compares pictures with the Python probes.
 set -u
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "golden: SKIP (not macOS)"; exit 0; }
-out="${1:-/tmp/ideil-golden-out}"; update=0
+out="${1:-/tmp/ideil-golden-out.$(basename "$root")}"; update=0
 for a in "$@"; do [ "$a" = --update-goldens ] && update=1; done
-[ "$out" = --update-goldens ] && out=/tmp/ideil-golden-out
+[ "$out" = --update-goldens ] && out="/tmp/ideil-golden-out.$(basename "$root")"
 mkdir -p "$out"; rm -f "$out"/*.png
 gold="$root/tests/gui/golden"
 export PATH="$HOME/.elan/bin:$PATH"
-lake build ideil-gui >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
-base=/tmp/ideil-golden
-# run <script> <log> [args…]: the app as scripts/v3-shots.sh runs it, from $base
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
+bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
+# base <n>: a fresh, empty `<checkout>.<n>/ideil-golden` directory for run n (printed)
+base() { local b="/tmp/ideil-golden.$(basename "$root").$1/ideil-golden"; rm -rf "$b"; mkdir -p "$b"; echo "$b"; }
+# run <script> <log> <base> [args…]: the app as scripts/v3-shots.sh runs it, from <base>
 run() {
-  local script="$1" log="$2"; shift 2
-  (cd "$base" && env IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$base/ui.conf" IDEIL_THEME=off IDEIL_GIT=off \
+  local script="$1" log="$2" base="$3"; shift 3
+  (cd "$base" && env IDEIL_GUI_BACKGROUND=$bg IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$base/ui.conf" IDEIL_THEME=off IDEIL_GIT=off \
     IDEIL_TRASH=off IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
     IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$root/tests/gui/$script" IDEIL_GUI_SHOT_DIR="$out" \
     IDEIL_GUI_SCALE=2 ${GOLDEN_ENV:-} "$root/.lake/build/bin/ideil-gui" "$@" >"$log" 2>&1) &
@@ -44,15 +48,27 @@ run() {
   pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
   [ "$code" -eq 0 ] || { grep -E "expect failed|no target|error" "$log" | head -3; echo "golden: FAIL ($script: exit $code)"; return 1; }
 }
-rm -rf "$base"; mkdir -p "$base"; cp -R tests/fixtures/v3review "$base/review"
-run golden_mouse.txt "$out/golden.log" "$base/review" "$base/review/Review/Basic.lean" || exit 1
-rm -rf "$base"; mkdir -p "$base"
-run golden_empty_mouse.txt "$out/golden_empty.log" || exit 1
-rm -rf "$base"; mkdir -p "$base"; cp tests/fixtures/math/Doc.lean tests/fixtures/math/Notes.md "$base/"
-# round 6 M2: rendered math (KaTeX from vendor/katex), the preview on
-GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_mouse.txt "$out/golden_math.log" "$base/Doc.lean" || exit 1
-GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_md_mouse.txt "$out/golden_math_md.log" "$base/Notes.md" || exit 1
-rm -rf "$base"
+# round 6 X3: the runs at once, each on its own base, except that the Markdown run follows the Lean math run
+# in the same folder, as before (its tree shows the ui.conf that run leaves); in the foreground one after the other
+b1="$(base 1)"; cp -R tests/fixtures/v3review "$b1/review"; b2="$(base 2)"
+b3="$(base 3)"; cp tests/fixtures/math/Doc.lean tests/fixtures/math/Notes.md "$b3/"
+# math: the two math runs in order (round 6 M2: rendered math, KaTeX from vendor/katex, the preview on)
+math() {
+  GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_mouse.txt "$out/golden_math.log" "$b3" "$b3/Doc.lean" &&
+    GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_md_mouse.txt "$out/golden_math_md.log" "$b3" "$b3/Notes.md"
+}
+bad=0
+if [ "$bg" = 1 ]; then
+  run golden_mouse.txt "$out/golden.log" "$b1" "$b1/review" "$b1/review/Review/Basic.lean" & p1=$!
+  run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" & p2=$!
+  math & p3=$!
+  for p in $p1 $p2 $p3; do wait "$p" || bad=1; done
+else
+  run golden_mouse.txt "$out/golden.log" "$b1" "$b1/review" "$b1/review/Review/Basic.lean" &&
+    run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" && math || bad=1
+fi
+rm -rf "$(dirname "$b1")" "$(dirname "$b2")" "$(dirname "$b3")"
+[ "$bad" = 0 ] || exit 1
 # the cursor points, in shot order, per log
 shots=(v3_1_project v3_2_split_tabs v3_3_problems v3_4_palette v3_5_tab_menu v3_6_find)
 cur1=(); while IFS= read -r l; do cur1+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden.log")

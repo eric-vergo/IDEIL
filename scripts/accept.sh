@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The whole acceptance of a package for this checkout, in the fastest valid order (round 6 X3,
+# docs/decisions/WP6-X3-parallel-tests.md); what agents run before handing a package back:
+#   1. build: every target once (lake build --wfail, the three test executables, ideil-gui, ideil-engine);
+#   2. lock-free, all at once (scripts/par.py): qa.sh (all stages but pty and docs), the pty suite
+#      (tests/pty/run_par.py), the engine suite (tests/engine/run.sh), docs-build + the bundle's assembly,
+#      gui-smoke and gui-regress (background GUI instances: never active, off-screen), mac-smoke's
+#      lock-free part (environment, TUI, mathlib-check);
+#   3. the short locked tail under the GUI lock /tmp/ideil-gui.lock (scripts/gui-lock.sh): bundle-app's
+#      two launches, mac-menu-check, mac-smoke's locked part (lights-check; gui-smoke and the bundle test
+#      are reused from 2), idle-cpu: the checks that activate an app or need its visible window;
+#   4. the crash-dump check of the whole run.
+# Then one table: check, result, seconds, crash dumps that appeared while it ran, its summary line and log.
+# A check that passed on exactly this tree state (scripts/tree-stamp.sh: tree, diff, untracked files,
+# binaries) is not run again: its row says `PASS (reused <time>)`; --force runs everything.
+# Usage: bash scripts/accept.sh [--force] [--serial] [--no-mac] [--no-engine] [--only CHECK,...]
+#   --serial  every check one after the other, each suite serial (the run before X3, for debugging)
+#   --no-mac  leave out the bundle, mac-menu-check, mac-smoke and idle-cpu (non-GUI packages)
+#   --no-engine  leave out tests/engine/run.sh
+#   --only    run just these checks (names as in the table)
+# Environment: IDEIL_TEST_JOBS (workers per suite; default min(8, cores / 3)), IDEIL_MATHLIB_DIR (default
+# /tmp/ideil-preflight-mathlib when it exists), IDEIL_GUI_LOCK_WAIT (seconds to wait for the lock).
+# Logs: .lake/accept/<date-time>/ (.lake/accept/latest links the last run).
+# Exit status: 0 when every check passed, 1 when any failed (the table names it and its log), 2 on a
+# bad argument.
+# Shell, not Lean: it is the suite runner around lake and the other test runners.
+set -u
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root" || exit 2
+# shellcheck source=env.sh
+source "$root/scripts/env.sh"
+force=0; serial=0; mac=1; engine=1; only=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --force) force=1 ;; --serial) serial=1 ;; --no-mac) mac=0 ;; --no-engine) engine=0 ;;
+    --only) only=",$2,"; shift ;;
+    -h|--help) sed -n '5,29p' "$0"; exit 0 ;;
+    *) echo "accept: unknown argument $1 (--help)" >&2; exit 2 ;;
+  esac
+  shift
+done
+[ -z "${IDEIL_MATHLIB_DIR:-}" ] && [ -f /tmp/ideil-preflight-mathlib/lake-manifest.json ] && export IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib
+jobs="${IDEIL_TEST_JOBS:-$(python3 -c 'import os; print(max(1, min(8, (os.cpu_count() or 3) // 3)))')}"
+[ "$serial" = 1 ] && jobs=1
+export IDEIL_TEST_JOBS="$jobs"
+stamp="$(date +%Y%m%d-%H%M%S)"; L="$root/.lake/accept/$stamp"; mkdir -p "$L"; ln -sfn "$stamp" "$root/.lake/accept/latest"
+now() { python3 -c 'import time; print("%.1f" % time.time())'; }  # now: seconds since the epoch, one decimal
+T0=$(now)
+bash scripts/crashdump-check.sh snapshot "$L/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$root"
+dirty=""; git diff --quiet HEAD 2>/dev/null || dirty=" + uncommitted changes"
+echo "accept: $root at $(git rev-parse --short HEAD)$dirty; IDEIL_TEST_JOBS=$jobs; logs $L"
+
+NAMES=(); RES=(); SECS=(); NOTE=(); LOGS=(); T_A=(); T_B=()
+# row <name> <result> <secs> <note> <log> <start> <end>: one line of the final table.
+row() { NAMES+=("$1"); RES+=("$2"); SECS+=("$3"); NOTE+=("$4"); LOGS+=("$5"); T_A+=("$6"); T_B+=("$7"); }
+# want <check>: succeed when the check is part of this run (--only, --no-mac, --no-engine).
+want() {
+  [ -n "$only" ] && { case "$only" in *",$1,"*) ;; *) return 1 ;; esac; }
+  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu) [ "$mac" = 1 ] ;; *) return 0 ;; esac
+}
+# reused <check>: succeed (and add its row) when <check> passed on this tree state and --force is off.
+reused() {
+  local st; [ "$force" = 1 ] && return 1
+  st="$(bash scripts/tree-stamp.sh fresh "accept-$1")" || return 1
+  row "$1" "PASS" 0 "reused: passed on this tree state at ${st% *}" "${st##* }" 0 0
+}
+# summary <check> <log>: the line of a suite's log that says how it went.
+summary() {
+  local pat
+  case "$1" in
+    qa) pat='^QA (PASS|FAIL)' ;; pty) pat='^(Ran [0-9]+ tests|OK|FAILED|pty: retried)' ;; engine) pat='^engine(:| tests:)' ;;
+    docs-bundle) pat='^(docs-build:|bundle-app:)' ;; gui-smoke) pat='^gui-smoke: (PASS|FAIL)' ;;
+    gui-regress) pat='^gui-regress: (PASS|FAIL)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
+    bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
+    idle-cpu) pat='^idle-cpu: ' ;; build) pat='Build completed|error' ;;
+  esac
+  grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
+}
+
+# ------------------------------------------------------------------ 1. build
+ta=$(now)
+if lake build --wfail >"$L/build.log" 2>&1 && lake build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test >>"$L/build.log" 2>&1; then
+  row build PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary build "$L/build.log")" "$L/build.log" "$ta" "$(now)"; built=1
+else
+  row build FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(grep -m3 -E 'error' "$L/build.log" | tr '\n' ' ' | cut -c1-150)" "$L/build.log" "$ta" "$(now)"; built=0
+fi
+
+KEY="$(bash scripts/tree-stamp.sh key)"  # the state this run checks (a pass is stamped with it)
+# ------------------------------------------------------------------ 2. lock-free, at once
+P="$L/par"; mkdir -p "$P"; J="$P/jobs.tsv"; : >"$J"; free=()
+# job <check> <cmd>: queue a lock-free check (unless excluded or reused).
+job() { want "$1" || return 0; reused "$1" && return 0; printf '%s\tcd %q && %s\n' "$1" "$root" "$2" >>"$J"; free+=("$1"); }
+ser=""; [ "$serial" = 1 ] && ser=" --serial"
+if [ "$built" = 1 ]; then
+  job qa "bash scripts/qa.sh --no-pty --no-docs$ser"
+  if [ "$serial" = 1 ]; then job pty "python3 -m unittest discover -s tests/pty -v"
+  else job pty "python3 tests/pty/run_par.py --log-dir $(printf %q "$L/pty")"; fi
+  job engine "bash tests/engine/run.sh$ser"
+  if [ "$mac" = 1 ]; then job docs-bundle "bash scripts/docs-build.sh && bash scripts/bundle-app.sh"
+  else job docs-bundle "bash scripts/docs-build.sh"; fi
+  job gui-smoke "bash scripts/gui-smoke.sh $(printf %q "$L/gui-smoke")$ser"
+  job gui-regress "bash scripts/gui-regress.sh $(printf %q "$L/gui-regress") --no-idle$ser"
+  job mac-free "MAC_SMOKE_LOG=$(printf %q "$L/mac-free") bash scripts/mac-smoke.sh --part free"
+  if [ ${#free[@]} -gt 0 ]; then
+    echo "accept: lock-free checks at once: ${free[*]}"
+    # the suites are coordinators: their own jobs take the machine-wide test slots (scripts/par.py)
+    pj=(python3 -I scripts/par.py --logs "$P" --title accept --first pty,engine,gui-smoke,mac-free,qa --no-slot qa,pty,engine,gui-smoke,gui-regress)
+    [ "$serial" = 1 ] && pj+=(--serial)
+    IDEIL_QA_LOG_DIR="$L/qa" "${pj[@]}" "$J" >"$P/par.out" 2>&1
+    # a check that failed while the others ran: once more, alone (timing checks are load-sensitive); it
+    # passes only when that run passes, and its row says so
+    if [ "$serial" = 0 ]; then
+      for c in "${free[@]}"; do
+        [ "$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$P/summary.tsv")" = ok ] && continue
+        echo "accept: $c failed while the others ran; once more, alone (first log $P/$c.log)"
+        mv "$P/$c.log" "$P/$c.first.log"; cmd="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$J")"; t=$(now)
+        if IDEIL_QA_LOG_DIR="$L/qa" bash -c "$cmd" >"$P/$c.log" 2>&1; then
+          RETRIED="${RETRIED:-} $c"; secs="$(python3 -c "print(round($(now) - $t, 1))")"
+          awk -F'\t' -v OFS='\t' -v f="$c" -v s="$secs" '$1 == f { $2 = "ok"; $3 = s } { print }' "$P/summary.tsv" >"$P/summary.tmp" && mv "$P/summary.tmp" "$P/summary.tsv"
+        fi
+      done
+    fi
+  fi
+fi
+# add_rows <dir> <checks...>: the table rows of finished par.py jobs (stamping each pass).
+add_rows() {
+  local d=$1; shift
+  for c in "$@"; do
+    local st secs log ta tb
+    st="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$d/summary.tsv")"; secs="$(awk -F'\t' -v f="$c" '$1 == f { print $3 }' "$d/summary.tsv")"
+    log="$d/$c.log"; tb="$(stat -f %m "$log" 2>/dev/null || echo 0)"; ta="$(python3 -c "print($tb - ${secs:-0})")"
+    local again=""; case " ${RETRIED:-} " in *" $c "*) again="retried (failed once under load: $d/$c.first.log); " ;; esac
+    if [ "$st" = ok ]; then row "$c" PASS "${secs%.*}" "$again$(summary "$c" "$log")" "$log" "$ta" "$tb"
+      if [ "$c" = bundle-test ]; then bash scripts/tree-stamp.sh write "accept-$c" "$log"  # its key has the bundle
+      else IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write "accept-$c" "$log"; fi
+    else row "$c" "FAIL" "${secs%.*}" "$(summary "$c" "$log")" "$log" "$ta" "$tb"; fi
+  done
+}
+[ ${#free[@]} -gt 0 ] && add_rows "$P" "${free[@]}"
+# the bundle test and mac-smoke's locked part need a bundle of this tree: assembled above, or reused
+for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = docs-bundle ] && [ "${RES[$i]}" = FAIL ] && bundle_bad=1; done
+
+# ------------------------------------------------------------------ 3. the locked tail
+TL="$L/tail"; mkdir -p "$TL"; TJ="$TL/jobs.tsv"; : >"$TJ"; tail=()
+# tjob <check> <cmd>: queue a check of the locked tail.
+tjob() { want "$1" || return 0; reused "$1" && return 0; printf '%s\tcd %q && %s\n' "$1" "$root" "$2" >>"$TJ"; tail+=("$1"); }
+if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ]; then
+  tjob bundle-test "bash scripts/bundle-app.sh --test-only"
+  tjob menu-check "bash scripts/mac-menu-check.sh dist/IDEiL.app $(printf %q "$L/menu-shots")"
+  # mac-smoke's gui-smoke and bundle test are this run's (phase 2 above, the tail's bundle-test before it)
+  given=""; for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = gui-smoke ] && given="MAC_SMOKE_GIVEN_gui_smoke=$(printf %q "${RES[$i]} ${LOGS[$i]}") "; done
+  bl="$L/tail/bundle-test.log"; bt="if grep -q 'worker: PASS' $(printf %q "$bl"); then bt=PASS; else bt=FAIL; fi;"
+  for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = bundle-test ] && bt="bt=PASS; bl=$(printf %q "${LOGS[$i]}");"; done  # reused
+  tjob mac-locked "bl=$(printf %q "$bl"); $bt ${given}MAC_SMOKE_GIVEN_bundle_test=\"\$bt \$bl\" MAC_SMOKE_LOG=$(printf %q "$L/mac-locked") bash scripts/mac-smoke.sh --part locked"
+  tjob idle-cpu "bash tests/gui/idle_cpu.sh"
+fi
+lockwait=0; lockheld=0
+if [ ${#tail[@]} -gt 0 ]; then
+  echo "accept: locked tail under the GUI lock: ${tail[*]} ($(bash scripts/gui-lock.sh status | sed 's/^gui-lock: //'))"
+  tl0=$(now)
+  bash scripts/gui-lock.sh run --why "accept.sh locked tail ($root)" python3 -I scripts/par.py --serial --no-slot '*' --logs "$TL" --title tail "$TJ" >"$TL/par.out" 2>&1
+  # a locked check that failed: once more, under the lock again (load-sensitive AX timings), reported
+  for c in "${tail[@]}"; do
+    [ "$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$TL/summary.tsv")" = ok ] && continue
+    echo "accept: $c failed in the locked tail; once more (first log $TL/$c.first.log)"
+    mv "$TL/$c.log" "$TL/$c.first.log"; cmd="$(awk -F'\t' -v f="$c" '$1 == f { print $2 }' "$TJ")"; t=$(now)
+    if bash scripts/gui-lock.sh run --why "accept.sh: $c once more ($root)" bash -c "$cmd" >"$TL/$c.log" 2>&1; then
+      RETRIED="${RETRIED:-} $c"; secs="$(python3 -c "print(round($(now) - $t, 1))")"
+      awk -F'\t' -v OFS='\t' -v f="$c" -v s="$secs" '$1 == f { $2 = "ok"; $3 = s } { print }' "$TL/summary.tsv" >"$TL/summary.tmp" && mv "$TL/summary.tmp" "$TL/summary.tsv"
+    fi
+  done
+  tl1=$(now)
+  sum="$(awk -F'\t' '{ s += $3 } END { print s + 0 }' "$TL/summary.tsv" 2>/dev/null)"
+  lockheld="$(python3 -c "print(round($sum))")"; lockwait="$(python3 -c "print(max(0, round($tl1 - $tl0 - $sum)))")"
+  add_rows "$TL" "${tail[@]}"
+fi
+
+# ------------------------------------------------------------------ 4. crash dumps
+bash scripts/crashdump-check.sh compare "$L/crashdump.before" >"$L/crashdump.log" 2>&1; cr=$?
+dumps=(); while IFS= read -r p; do dumps+=("$(stat -f %m "$p" 2>/dev/null || echo 0)"); done < <(grep -oE '/[^ ]+\.dmp[^ ]*' "$L/crashdump.log")
+row crashdump "$([ $cr = 0 ] && echo PASS || echo FAIL)" 5 "$(tail -1 "$L/crashdump.log" | cut -c1-150)" "$L/crashdump.log" 0 0
+
+# ------------------------------------------------------------------ the table
+fails=0
+printf '\n| %-12s | %-6s | %7s | %5s | %s\n' check result seconds dumps "summary (log)"
+printf '|%s|%s|%s|%s|%s\n' "--------------" "--------" "---------" "-------" "--------"
+for i in "${!NAMES[@]}"; do
+  n=0; for d in ${dumps[@]+"${dumps[@]}"}; do
+    python3 -c "import sys; a, b, d = map(float, sys.argv[1:]); sys.exit(0 if a <= d <= b + 10 else 1)" "${T_A[$i]}" "${T_B[$i]}" "$d" && n=$((n + 1))
+  done
+  [ "${NAMES[$i]}" = crashdump ] && n="${#dumps[@]}"
+  printf '| %-12s | %-6s | %7s | %5s | %s\n' "${NAMES[$i]}" "${RES[$i]}" "${SECS[$i]}" "$n" "${NOTE[$i]}"
+  printf '| %-12s | %-6s | %7s | %5s |   %s\n' "" "" "" "" "${LOGS[$i]}"
+  [ "${RES[$i]}" = FAIL ] && fails=$((fails + 1))
+done
+wall="$(python3 -c "print(round($(now) - $T0))")"
+echo
+echo "accept: wall ${wall} s; GUI lock held ${lockheld} s, waited ${lockwait} s for it; IDEIL_TEST_JOBS=$jobs; logs $L"
+if [ "$fails" = 0 ]; then echo "ACCEPT PASS (${#NAMES[@]} checks)"; exit 0; fi
+echo "ACCEPT FAIL ($fails of ${#NAMES[@]} checks failed: $(for i in "${!NAMES[@]}"; do [ "${RES[$i]}" = FAIL ] && printf '%s ' "${NAMES[$i]}"; done))"
+exit 1

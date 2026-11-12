@@ -39,7 +39,9 @@ static unsigned g_ring[RING], g_head = 0, g_tail = 0;
 }
 @end
 static IdeilMenuTarget *g_target;
-void ideil_gui_cocoa_activate(void) {  /* main thread: a regular Dock app, frontmost */
+int ideil_gui_background(void);  /* c/ideil_gui_bg.m (round 6 X3): a test instance that never activates */
+void ideil_gui_cocoa_activate(void) {  /* main thread: a regular Dock app, frontmost (never under IDEIL_GUI_BACKGROUND=1) */
+  if (ideil_gui_background()) return;
   [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
   [NSApp activateIgnoringOtherApps:YES];
 }

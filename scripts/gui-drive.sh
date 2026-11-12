@@ -6,7 +6,7 @@
 # use scripts/mac-drive.sh.
 # Usage: bash scripts/gui-drive.sh <script> [file.lean ...]
 #   The files are copied into a temp dir first (the app edits them); none: an empty scratch.lean.
-#   GUI_DRIVE_OUT: where relative shot paths land (default /tmp/ideil-gui-drive).
+#   GUI_DRIVE_OUT: where relative shot paths land (default /tmp/ideil-gui-drive.<checkout name>).
 #   GUI_DRIVE_TIMEOUT: seconds before the app is killed (default 120).
 #   GUI_DRIVE_ENV: extra "K=V K=V" settings for the app (e.g. IDEIL_GUI_SHOT_CANVAS=1).
 #   GUI_DRIVE_NOFILE=1: launch with no file argument (no scratch.lean either).
@@ -15,6 +15,10 @@
 #   GUI_DRIVE_WORK=<dir>: copy into (and keep) this work directory instead of a fresh temp one
 #     (two runs on the same files, e.g. session restore).
 #   A directory argument is passed through unchanged (the folder argument), not copied.
+#   Round 6 X3: the app runs as a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: never
+#     active or frontmost, its windows off-screen), so no GUI lock is needed and runs can go in parallel;
+#     GUI_FOREGROUND=1 gives the visible, frontmost window of before (hold scripts/gui-lock.sh then).
+#   GUI_DRIVE_NOBUILD=1: skip `lake build ideil-gui` (the suite runners build once first).
 # Exit code: the app's (124 when the timeout killed it); 2 on a usage error; 1 when the build fails.
 # Shell, not Lean: it builds and launches the app, bounds it with a timeout and collects its shots,
 # driving it from outside as a black box.
@@ -29,8 +33,8 @@ cd "$root" || exit 2
 export PATH="$HOME/.elan/bin:$PATH"
 prefix="$(lean --print-prefix 2>/dev/null)"; [ -n "$prefix" ] && export PATH="$prefix/bin:$PATH"
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
-lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
-out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive}"
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
+out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive.$(basename "$root")}"
 case "$out" in /*) ;; *) out="$root/$out" ;; esac
 mkdir -p "$out"
 if [ -n "${GUI_DRIVE_WORK:-}" ]; then work="$GUI_DRIVE_WORK"; mkdir -p "$work"; rm -f "$work/timeout"; else work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"; fi
@@ -51,8 +55,10 @@ log="$work/gui.log"
 [ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }  # WP4-W1
 # WP3-U8: the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on).
 # Round 6 T0: IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/decisions/WP6-T0-display.md).
+# Round 6 X3: a background instance unless GUI_FOREGROUND=1 (GUI_DRIVE_ENV can still override it).
+bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
 # shellcheck disable=SC2086
-env IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
+env IDEIL_GUI_BACKGROUND=$bg IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
   IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$root/.lake/build/bin/ideil-gui" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
 # WP5-T1b: the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
