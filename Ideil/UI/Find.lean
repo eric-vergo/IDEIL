@@ -7,15 +7,19 @@ import Ideil.Core.Regex
 import Ideil.Term.Input
 
 /-!
-# Find / replace bar (WP2-P4)
+# Find / replace bar
 
 The state and the pure pieces of the find bar: single-line, smart-case search (`Find.search`:
 literal, or a regular expression from `Ideil/Core/Regex.lean`, optionally whole word), the
-current-match bookkeeping and text-field editing. The bar sits on the row(s) right above the message
-line (`Layout.find`); the editor shrinks by one row, two with the replace row. What it shows is its
-view model (`Ideil/UI/VM/Find.lean`), drawn in cells by `CellFind` and in pixels by `PxFind`. The
-reducer side (keys, replace, keeping the matches current) is in `Ideil/UI/RunPanel.lean`, which can
-see `State`; `State.findMatches?`/`findCurrent?` hand the visible matches to `drawEditorRow`'s layer 7.
+current-match bookkeeping and text-field editing. The bar sits on the row(s) right above the
+message line (`Layout.find`); the editor shrinks by one row, two with the replace row. What it
+shows is its view model (`Ideil/UI/VM/Find.lean`), drawn in cells by `CellFind` and in pixels by
+`PxFind`. The reducer side (keys, replace, keeping the matches current) is in
+`Ideil/UI/RunPanel.lean`, which can see `State`; `State.findMatches?`/`findCurrent?` hand the
+visible matches to `drawEditorRow`'s layer 7.
+
+`SearchQuery` is shared with the project-wide search (`Ideil/UI/Search.lean`), so both match the
+same way.
 
 ```
 | editor ...                                                           |
@@ -30,23 +34,47 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-inductive FindField | find | replace
+/-- The bar's text field that has the cursor. -/
+inductive FindField
+  /-- The query. -/
+  | find
+  /-- The replacement. -/
+  | replace
 deriving Repr, BEq, Inhabited
 
-/-- Round 4 M1: the bar's buttons: `[↑] [↓] [Aa] [ab] [.*] [×]` on the find row (previous, next,
-match case, whole word, regular expression, close), `[Replace] [All]` on the replace row. -/
-inductive FindButton | prev | next | matchCase | close | replaceOne | replaceAll
-  | wholeWord | regex
+/-- The bar's buttons: `[↑] [↓] [Aa] [ab] [.*] [×]` on the find row, `[Replace] [All]` on the
+replace row. -/
+inductive FindButton
+  /-- `[↑]`: the previous match. -/
+  | prev
+  /-- `[↓]`: the next match. -/
+  | next
+  /-- `[Aa]`: match case. -/
+  | matchCase
+  /-- `[×]`: close the bar. -/
+  | close
+  /-- `[Replace]`: replace the current match. -/
+  | replaceOne
+  /-- `[All]`: replace every match. -/
+  | replaceAll
+  /-- `[ab]`: whole word. -/
+  | wholeWord
+  /-- `[.*]`: regular expression. -/
+  | regex
 deriving Repr, BEq, Inhabited
 
--- A3 begin: the query shared by the find bar and project search
+/-! ### The query shared by the find bar and project search -/
 
 /-- What to search for: the text, the case rule (`none`: smart case, a capital letter matches
 case), whole word (Lean identifier edges), and whether the text is a regular expression. -/
 structure SearchQuery where
+  /-- The text or pattern. -/
   text : String := ""
+  /-- Match case forced on / off; `none`: smart case. -/
   matchCase : Option Bool := none
+  /-- Matches must start and end at identifier edges. -/
   wholeWord : Bool := false
+  /-- `text` is a regular expression. -/
   regex : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -56,7 +84,8 @@ namespace SearchQuery
 
 /-- The effective case rule: forced, else smart case (for a pattern, capitals outside escapes). -/
 def caseOn (q : SearchQuery) : Bool :=
-  q.matchCase.getD (if q.regex then Ideil.Core.Regex.hasUpperLiteral q.text else q.text.any Char.isUpper)
+  q.matchCase.getD
+    (if q.regex then Ideil.Core.Regex.hasUpperLiteral q.text else q.text.any Char.isUpper)
 
 /-- The compiled pattern (regex mode only). -/
 def compiled? (q : SearchQuery) : Option (Except String Ideil.Core.Regex) :=
@@ -74,17 +103,21 @@ def tag (q : SearchQuery) : String :=
 
 end SearchQuery
 
--- A3 end
+/-! ### The find bar -/
 
+/-- The find bar's state. -/
 structure FindState where
+  /-- The query. -/
   query : String := ""
+  /-- The replacement. -/
   replacement : String := ""
   /-- The replace row is shown (second Ctrl-F, GUI Ctrl-H). -/
   showReplace : Bool := false
+  /-- The field with the cursor. -/
   field : FindField := .find
   /-- Codepoint index into the active field. -/
   cursor : Nat := 0
-  /-- F-A: the query is selected (the bar reopened on the last query or the selection): the
+  /-- The query is selected (the bar reopened on the last query or the selection): the
   first typed character replaces it, as in VS Code. Any field key clears it. -/
   selectAll : Bool := false
   /-- The bar takes the keys; `false` after a click in the text (the bar stays open). -/
@@ -93,28 +126,28 @@ structure FindState where
   hits : Array (Pos × Pos) := #[]
   /-- More than `Find.cap` matches exist. -/
   capped : Bool := false
+  /-- The current match, an index into `hits`. -/
   current : Option Nat := none
   /-- Cursor and scroll when the bar opened: Esc goes back there unless Enter was pressed. -/
   origin : Pos := ⟨0, 0⟩
+  /-- The scroll (line, column) when the bar opened. -/
   originScroll : Nat × Nat := (0, 0)
   /-- Enter / F3 / a replace was used: Esc keeps the cursor where it is. -/
   navigated : Bool := false
-  /-- What `hits` was computed for (path, buffer lines, query). -/
+  /-- The document `hits` was computed for. -/
   forPath : System.FilePath := ""
+  /-- The buffer lines `hits` was computed for. -/
   forLines : Array String := #[]
+  /-- The query `hits` was computed for, after its options' tag (`caseTag`). -/
   forQuery : String := ""
-  -- M1 begin
-  /-- Round 4 M1: match case forced on / off (`[Aa]`, Alt-C in the bar); `none`: smart case. -/
+  /-- Match case forced on / off (`[Aa]`, Alt-C in the bar); `none`: smart case. -/
   matchCase : Option Bool := none
-  -- M1 end
-  -- A3 begin
   /-- Whole word (`[ab]`, Alt-W in the bar, Alt-Cmd-W in the GUI). -/
   wholeWord : Bool := false
   /-- The query is a regular expression (`[.*]`, Alt-R, Alt-Cmd-R). -/
   regex : Bool := false
   /-- The query's error when it is an invalid regular expression (it then matches nothing). -/
   error : Option String := none
-  -- A3 end
 deriving Inhabited
 
 namespace Find
@@ -128,8 +161,8 @@ directly (whole word: identifier edges, `Regex.wordEdgeL` / `wordEdgeR`); a regu
 through `Ideil.Core.Regex` (an invalid one matches nothing, see `SearchQuery.error?`). `compiled`
 is `q.compiled?`; a caller searching many files with one query passes it, compiled once. -/
 def search (lines : Array String) (q : SearchQuery) (limit : Nat := cap)
-    (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Array (Pos × Pos) × Bool :=
-  Id.run do
+    (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) :
+    Array (Pos × Pos) × Bool := Id.run do
   if q.text.isEmpty then return (#[], false)
   if q.regex then
     let some (.ok r) := compiled | return (#[], false)
@@ -139,7 +172,7 @@ def search (lines : Array String) (q : SearchQuery) (limit : Nat := cap)
         if out.size ≥ limit then return (out, true)
         out := out.push (⟨li, a⟩, ⟨li, b⟩)
     return (out, false)
-  let cs := q.caseOn  -- M1: `[Aa]` forces it
+  let cs := q.caseOn  -- `[Aa]` forces it
   let norm : Char → Char := if cs then id else Ideil.Core.foldCase
   let qa := (q.text.toList.map norm).toArray
   let qn := qa.size
@@ -238,13 +271,14 @@ def rows (f : FindState) : Nat := if f.showReplace then 2 else 1
 /-- The active field's text. -/
 def text (f : FindState) : String := if f.field == .find then f.query else f.replacement
 
+/-- `f` with the active field's text set to `t` (the cursor unchanged). -/
 def setText (f : FindState) (t : String) : FindState :=
   if f.field == .find then { f with query := t } else { f with replacement := t }
 
 /-- `3/12`, `?/12` (no current), `No results`, with `10000+` past the cap. -/
 def countText (f : FindState) : String :=
   if f.query.isEmpty then "" else
-  if let some e := f.error then s!"Error: {e}" else  -- A3
+  if let some e := f.error then s!"Error: {e}" else
   if f.hits.isEmpty then "No results" else
   let total := if f.capped then s!"{Find.cap}+" else toString f.hits.size
   match f.current with
@@ -254,15 +288,15 @@ def countText (f : FindState) : String :=
 /-- The current match. -/
 def currentMatch? (f : FindState) : Option (Pos × Pos) := f.current.bind (f.hits[·]?)
 
-/-- A3: the bar's query with its options. -/
+/-- The bar's query with its options. -/
 def toQuery (f : FindState) : SearchQuery :=
   { text := f.query, matchCase := f.matchCase, wholeWord := f.wholeWord, regex := f.regex }
 
-/-- M1: `forQuery` prefix naming the options (A3: whole word, regex too), so a toggle makes the
+/-- `forQuery`'s prefix naming the options (match case, whole word, regex), so a toggle makes the
 hits stale. -/
 def caseTag (f : FindState) : String := f.toQuery.tag ++ "|"
 
-/-- M1: the effective case rule. -/
+/-- The effective case rule. -/
 def caseOn (f : FindState) : Bool := f.toQuery.caseOn
 
 /-- Recompute `hits` for `lines` (keeps `current` on the match at/after `near`). -/
@@ -273,7 +307,7 @@ def recompute (f : FindState) (path : System.FilePath) (lines : Array String) (n
   { f with hits := ms, capped, current := Find.firstAtOrAfter ms near, error := q.error?,
            forPath := path, forLines := lines, forQuery := f.caseTag ++ f.query }
 
-/-- A3: the replacement text of each of `ms` (`$1`, `$&` expanded when regex is on). -/
+/-- The replacement text of each of `ms` (`$1`, `$&` expanded when regex is on). -/
 def replacementsFor (f : FindState) (lines : Array String) (ms : Array (Pos × Pos)) :
     Array String :=
   Find.replacements lines ms f.toQuery f.replacement
@@ -284,7 +318,7 @@ def stale (f : FindState) (path : System.FilePath) (lines : Array String) : Bool
 
 /-- Text-field editing on the active field: `none` when `k` is not a field key. -/
 def editKey (f : FindState) (k : Key) : Option FindState :=
-  -- F-A: typing, a paste or a delete replaces a selected query; movement keys deselect
+  -- typing, a paste or a delete replaces a selected query; movement keys deselect
   let f := if !f.selectAll then f else
     match k with
     | .char _ | .paste _ | .backspace | .delete =>
@@ -292,7 +326,8 @@ def editKey (f : FindState) (k : Key) : Option FindState :=
     | _ => { f with selectAll := false }
   let cs := f.text.toList
   let cur := min f.cursor cs.length
-  let put (cs' : List Char) (c : Nat) : FindState := { f.setText (String.ofList cs') with cursor := c }
+  let put (cs' : List Char) (c : Nat) : FindState :=
+    { f.setText (String.ofList cs') with cursor := c }
   match k with
   | .char c => some (put (cs.take cur ++ [c] ++ cs.drop cur) (cur + 1))
   | .paste t =>
@@ -307,8 +342,7 @@ def editKey (f : FindState) (k : Key) : Option FindState :=
   | .endKey => some { f with cursor := cs.length }
   | _ => none
 
--- F2 begin
-/-- Round 6 F-2: the macOS text-field keys on the active field, as in every Mac text field (and
+/-- The macOS text-field keys on the active field, as in every Mac text field (and
 VS Code's find input): Cmd-Left / Right the start / end, Option-Left / Right by word,
 Cmd-Backspace / Cmd-Delete delete to the start / end, Option-Backspace / Option-Delete a word.
 A selected query (`selectAll`) is deleted whole, a move deselects it. `none`: not one of them. -/
@@ -327,7 +361,8 @@ def macFieldKey (f : FindState) (k : Key) (m : Mods) : Option FindState :=
     while i < cs.size && isW cs[i]! do i := i + 1
     return i
   let cut (a b : Nat) : FindState :=
-    { f.setText (String.ofList (cs.toList.take a ++ cs.toList.drop b)) with cursor := a, selectAll := false }
+    { f.setText (String.ofList (cs.toList.take a ++ cs.toList.drop b)) with
+      cursor := a, selectAll := false }
   let move (c : Nat) : FindState := { f with cursor := c, selectAll := false }
   let del (a b : Nat) : FindState := if f.selectAll then cut 0 cs.size else cut a b
   if m.cmd && !m.alt && !m.shift then
@@ -341,7 +376,6 @@ def macFieldKey (f : FindState) (k : Key) (m : Mods) : Option FindState :=
     | .backspace => some (del wordL cur) | .delete => some (del cur wordR)
     | _ => none
   else none
--- F2 end
 
 end FindState
 
