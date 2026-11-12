@@ -21,11 +21,27 @@ shortTitle := "UI.App.Jobs"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.App.Jobs +pending}
+{apiModule Ideil.UI.App.Jobs}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.App.Jobs-defs"
 %%%
 
-{apiDecl Ideil.UI.runJob +pending}
+{apiDecl Ideil.UI.runJob}
+
+{apiDecl Ideil.UI.runJob}
+
+{apiDecl Ideil.UI.runJob}
+
+{apiDecl Ideil.UI.runJob}
+
+{apiDecl Ideil.UI.runJob}
+
+{apiDecl Ideil.UI.runJob}
+
+{apiDecl Ideil.UI.runJob}
+
+{apiDecl Ideil.UI.runJob}
+
+{apiDecl Ideil.UI.runJob}

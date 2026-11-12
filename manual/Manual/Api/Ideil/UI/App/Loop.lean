@@ -21,21 +21,21 @@ shortTitle := "UI.App.Loop"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.App.Loop +pending}
+{apiModule Ideil.UI.App.Loop}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.App.Loop-defs"
 %%%
 
-{apiDecl Ideil.UI.stampClicks +pending}
+{apiDecl Ideil.UI.stampClicks}
 
-{apiDecl Ideil.UI.applyEvents +pending}
+{apiDecl Ideil.UI.applyEvents}
 
-{apiDecl Ideil.UI.afterTick +pending}
+{apiDecl Ideil.UI.afterTick}
 
-{apiDecl Ideil.UI.drainJobs +pending}
+{apiDecl Ideil.UI.drainJobs}
 
-{apiDecl Ideil.UI.tickOnce +pending}
+{apiDecl Ideil.UI.tickOnce}
 
-{apiDecl Ideil.UI.runWith +pending}
+{apiDecl Ideil.UI.runWith}

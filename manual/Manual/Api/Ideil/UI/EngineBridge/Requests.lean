@@ -21,23 +21,23 @@ shortTitle := "UI.EngineBridge.Requests"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.EngineBridge.Requests +pending}
+{apiModule Ideil.UI.EngineBridge.Requests}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Requests-defs"
 %%%
 
-{apiDecl Ideil.UI.EngineBridge.startGoals +pending}
+{apiDecl Ideil.UI.EngineBridge.startGoals}
 
-{apiDecl Ideil.UI.EngineBridge.startSemTokens +pending}
+{apiDecl Ideil.UI.EngineBridge.startSemTokens}
 
-{apiDecl Ideil.UI.EngineBridge.isUnder +pending}
+{apiDecl Ideil.UI.EngineBridge.isUnder}
 
-{apiDecl Ideil.UI.EngineBridge.readOnlyTarget +pending}
+{apiDecl Ideil.UI.EngineBridge.readOnlyTarget}
 
-{apiDecl Ideil.UI.EngineBridge.uiLocation +pending}
+{apiDecl Ideil.UI.EngineBridge.uiLocation}
 
-{apiDecl Ideil.UI.EngineBridge.unavailableAnswer +pending}
+{apiDecl Ideil.UI.EngineBridge.unavailableAnswer}
 
-{apiDecl Ideil.UI.EngineBridge.startNav +pending}
+{apiDecl Ideil.UI.EngineBridge.startNav}

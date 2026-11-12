@@ -21,15 +21,15 @@ shortTitle := "UI.EngineBridge"
 
 *Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:* {ref "arch-overview"}[The Overall Picture]
 
-{apiModule Ideil.UI.EngineBridge +pending}
+{apiModule Ideil.UI.EngineBridge}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge-defs"
 %%%
 
-{apiDecl Ideil.UI.EngineBridge.hooks +pending}
+{apiDecl Ideil.UI.EngineBridge.hooks}
 
-{apiDecl Ideil.UI.EngineBridge.pollOff +pending}
+{apiDecl Ideil.UI.EngineBridge.pollOff}
 
-{apiDecl Ideil.UI.EngineBridge.offHooks +pending}
+{apiDecl Ideil.UI.EngineBridge.offHooks}

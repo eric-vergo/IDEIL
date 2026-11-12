@@ -21,35 +21,35 @@ shortTitle := "UI.State.Groups"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Groups +pending}
+{apiModule Ideil.UI.State.Groups}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Groups-defs"
 %%%
 
-{apiDecl Ideil.UI.State.isSplit +pending}
+{apiDecl Ideil.UI.State.isSplit}
 
-{apiDecl Ideil.UI.State.allDocs +pending}
+{apiDecl Ideil.UI.State.allDocs}
 
-{apiDecl Ideil.UI.State.swapped +pending}
+{apiDecl Ideil.UI.State.swapped}
 
-{apiDecl Ideil.UI.State.otherCur? +pending}
+{apiDecl Ideil.UI.State.otherCur?}
 
-{apiDecl Ideil.UI.State.focusGroup +pending}
+{apiDecl Ideil.UI.State.focusGroup}
 
-{apiDecl Ideil.UI.State.mapAllDocs +pending}
+{apiDecl Ideil.UI.State.mapAllDocs}
 
-{apiDecl Ideil.UI.State.toGroupWith +pending}
+{apiDecl Ideil.UI.State.toGroupWith}
 
-{apiDecl Ideil.UI.State.dropFocusedGroup +pending}
+{apiDecl Ideil.UI.State.dropFocusedGroup}
 
-{apiDecl Ideil.UI.State.inactiveLook +pending}
+{apiDecl Ideil.UI.State.inactiveLook}
 
-{apiDecl Ideil.UI.EditorDoc.isBlank +pending}
+{apiDecl Ideil.UI.EditorDoc.isBlank}
 
-{apiDecl Ideil.UI.State.anyDirty +pending}
+{apiDecl Ideil.UI.State.anyDirty}
 
-{apiDecl Ideil.UI.EditorDoc.withLang +pending}
+{apiDecl Ideil.UI.EditorDoc.withLang}
 
-{apiDecl Ideil.UI.State.title +pending}
+{apiDecl Ideil.UI.State.title}

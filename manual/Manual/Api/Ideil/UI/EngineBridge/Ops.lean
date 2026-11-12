@@ -21,43 +21,43 @@ shortTitle := "UI.EngineBridge.Ops"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.EngineBridge.Ops +pending}
+{apiModule Ideil.UI.EngineBridge.Ops}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 %%%
 
-{apiDecl Ideil.UI.EngineBridge.textOf +pending}
+{apiDecl Ideil.UI.EngineBridge.textOf}
 
-{apiDecl Ideil.UI.EngineBridge.stateText +pending}
+{apiDecl Ideil.UI.EngineBridge.stateText}
 
-{apiDecl Ideil.UI.EngineBridge.runOp +pending}
+{apiDecl Ideil.UI.EngineBridge.runOp}
 
-{apiDecl Ideil.UI.EngineBridge.openOp +pending}
+{apiDecl Ideil.UI.EngineBridge.openOp}
 
-{apiDecl Ideil.UI.EngineBridge.switchKeepsDoc +pending}
+{apiDecl Ideil.UI.EngineBridge.switchKeepsDoc}
 
-{apiDecl Ideil.UI.EngineBridge.switchOp +pending}
+{apiDecl Ideil.UI.EngineBridge.switchOp}
 
-{apiDecl Ideil.UI.EngineBridge.new +pending}
+{apiDecl Ideil.UI.EngineBridge.new}
 
-{apiDecl Ideil.UI.EngineBridge.noEngineFor +pending}
+{apiDecl Ideil.UI.EngineBridge.noEngineFor}
 
-{apiDecl Ideil.UI.EngineBridge.anyEngineTab +pending}
+{apiDecl Ideil.UI.EngineBridge.anyEngineTab}
 
-{apiDecl Ideil.UI.EngineBridge.effKind +pending}
+{apiDecl Ideil.UI.EngineBridge.effKind}
 
-{apiDecl Ideil.UI.EngineBridge.onOpen +pending}
+{apiDecl Ideil.UI.EngineBridge.onOpen}
 
-{apiDecl Ideil.UI.EngineBridge.onDocSwitched +pending}
+{apiDecl Ideil.UI.EngineBridge.onDocSwitched}
 
-{apiDecl Ideil.UI.EngineBridge.onDocChanged +pending}
+{apiDecl Ideil.UI.EngineBridge.onDocChanged}
 
-{apiDecl Ideil.UI.EngineBridge.initialKernelLabel +pending}
+{apiDecl Ideil.UI.EngineBridge.initialKernelLabel}
 
-{apiDecl Ideil.UI.EngineBridge.onSaved +pending}
+{apiDecl Ideil.UI.EngineBridge.onSaved}
 
-{apiDecl Ideil.UI.EngineBridge.onRestart +pending}
+{apiDecl Ideil.UI.EngineBridge.onRestart}
 
-{apiDecl Ideil.UI.EngineBridge.onQuit +pending}
+{apiDecl Ideil.UI.EngineBridge.onQuit}

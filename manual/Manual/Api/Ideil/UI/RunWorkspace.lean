@@ -52,4 +52,12 @@ tag := "api-Ideil.UI.RunWorkspace-defs"
 
 {apiDecl Ideil.UI.State.pathShow +pending}
 
+{apiDecl Ideil.UI.State.pathPrompt +pending}
+
+{apiDecl Ideil.UI.State.pathDescend +pending}
+
+{apiDecl Ideil.UI.State.resolveTypedDir +pending}
+
+{apiDecl Ideil.UI.State.pathKick +pending}
+
 {apiDecl Ideil.UI.RunWorkspace.handle +pending}

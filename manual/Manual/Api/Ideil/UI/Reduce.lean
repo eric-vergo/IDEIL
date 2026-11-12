@@ -21,75 +21,77 @@ shortTitle := "UI.Reduce"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Reduce +pending}
+{apiModule Ideil.UI.Reduce}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Reduce-defs"
 %%%
 
-{apiDecl Ideil.UI.State.shellKey +pending}
+{apiDecl Ideil.UI.State.shellKey}
 
-{apiDecl Ideil.UI.State.quitPromptFor +pending}
+{apiDecl Ideil.UI.State.quitPromptFor}
 
-{apiDecl Ideil.UI.State.quitDialog +pending}
+{apiDecl Ideil.UI.State.quitDialog}
 
-{apiDecl Ideil.UI.State.closeDialogFor +pending}
+{apiDecl Ideil.UI.State.closeDialogFor}
 
-{apiDecl Ideil.UI.State.overwriteDialog +pending}
+{apiDecl Ideil.UI.State.overwriteDialog}
 
-{apiDecl Ideil.UI.State.readOnlyMessage +pending}
+{apiDecl Ideil.UI.State.readOnlyMessage}
 
-{apiDecl Ideil.UI.State.dirtyAfter +pending}
+{apiDecl Ideil.UI.State.dirtyAfter}
 
-{apiDecl Ideil.UI.State.edit +pending}
+{apiDecl Ideil.UI.State.edit}
 
-{apiDecl Ideil.UI.State.editText +pending}
+{apiDecl Ideil.UI.State.editText}
 
-{apiDecl Ideil.UI.State.editDelete +pending}
+{apiDecl Ideil.UI.State.editDelete}
 
-{apiDecl Ideil.UI.State.move +pending}
+{apiDecl Ideil.UI.State.move}
 
-{apiDecl Ideil.UI.State.vertMove +pending}
+{apiDecl Ideil.UI.State.vertMove}
 
-{apiDecl Ideil.UI.State.plainKey +pending}
+{apiDecl Ideil.UI.State.pageLines}
 
-{apiDecl Ideil.UI.State.setAbbrev +pending}
+{apiDecl Ideil.UI.State.moveSel}
 
-{apiDecl Ideil.UI.State.texAt +pending}
+{apiDecl Ideil.UI.State.setAbbrev}
 
-{apiDecl Ideil.UI.State.typingTex +pending}
+{apiDecl Ideil.UI.State.texAt}
 
-{apiDecl Ideil.UI.State.abbrevFresh +pending}
+{apiDecl Ideil.UI.State.typingTex}
 
-{apiDecl Ideil.UI.State.abbrevPending +pending}
+{apiDecl Ideil.UI.State.abbrevFresh}
 
-{apiDecl Ideil.UI.State.normalKey +pending}
+{apiDecl Ideil.UI.State.abbrevPending}
 
-{apiDecl Ideil.UI.State.dropStaleAbbrev +pending}
+{apiDecl Ideil.UI.State.normalKey}
 
-{apiDecl Ideil.UI.State.placeCursorOn +pending}
+{apiDecl Ideil.UI.State.dropStaleAbbrev}
 
-{apiDecl Ideil.UI.State.placeCursor +pending}
+{apiDecl Ideil.UI.State.placeCursorOn}
 
-{apiDecl Ideil.UI.State.pressText +pending}
+{apiDecl Ideil.UI.State.placeCursor}
 
-{apiDecl Ideil.UI.State.wheelLines +pending}
+{apiDecl Ideil.UI.State.pressText}
 
-{apiDecl Ideil.UI.State.hwheelCols +pending}
+{apiDecl Ideil.UI.State.wheelLines}
 
-{apiDecl Ideil.UI.State.hscrollBy +pending}
+{apiDecl Ideil.UI.State.hwheelCols}
 
-{apiDecl Ideil.UI.State.dragAutoScroll +pending}
+{apiDecl Ideil.UI.State.hscrollBy}
 
-{apiDecl Ideil.UI.State.mouseEvent +pending}
+{apiDecl Ideil.UI.State.dragAutoScroll}
 
-{apiDecl Ideil.UI.State.modKey +pending}
+{apiDecl Ideil.UI.State.mouseEvent}
 
-{apiDecl Ideil.UI.State.clearCloseAfterSave +pending}
+{apiDecl Ideil.UI.State.modKey}
 
-{apiDecl Ideil.UI.State.closeAfterSaved +pending}
+{apiDecl Ideil.UI.State.clearCloseAfterSave}
 
-{apiDecl Ideil.UI.State.markSaved +pending}
+{apiDecl Ideil.UI.State.closeAfterSaved}
 
-{apiDecl Ideil.UI.State.changedOnDiskMessage +pending}
+{apiDecl Ideil.UI.State.markSaved}
+
+{apiDecl Ideil.UI.State.changedOnDiskMessage}

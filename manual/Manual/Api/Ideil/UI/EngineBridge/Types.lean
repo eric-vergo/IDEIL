@@ -21,17 +21,17 @@ shortTitle := "UI.EngineBridge.Types"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.EngineBridge.Types +pending}
+{apiModule Ideil.UI.EngineBridge.Types}
 
 # Types
 %%%
 tag := "api-Ideil.UI.EngineBridge.Types-types"
 %%%
 
-{apiDecl Ideil.UI.EngineBridge.BpRun +pending}
+{apiDecl Ideil.UI.EngineBridge.BpRun}
 
-{apiDecl Ideil.UI.EngineBridge.Shared +pending}
+{apiDecl Ideil.UI.EngineBridge.Shared}
 
-{apiDecl Ideil.UI.EngineBridge.Local +pending}
+{apiDecl Ideil.UI.EngineBridge.Local}
 
-{apiDecl Ideil.UI.EngineBridge.Bridge +pending}
+{apiDecl Ideil.UI.EngineBridge.Bridge}

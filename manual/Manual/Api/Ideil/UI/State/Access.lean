@@ -21,77 +21,77 @@ shortTitle := "UI.State.Access"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Access +pending}
+{apiModule Ideil.UI.State.Access}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Access-defs"
 %%%
 
-{apiDecl Ideil.UI.State.mathPreviewDefault +pending}
+{apiDecl Ideil.UI.State.mathPreviewDefault}
 
-{apiDecl Ideil.UI.State.openDialog +pending}
+{apiDecl Ideil.UI.State.openDialog}
 
-{apiDecl Ideil.UI.State.dialog? +pending}
+{apiDecl Ideil.UI.State.dialog?}
 
-{apiDecl Ideil.UI.State.cur +pending}
+{apiDecl Ideil.UI.State.cur}
 
-{apiDecl Ideil.UI.State.modifyDoc +pending}
+{apiDecl Ideil.UI.State.modifyDoc}
 
-{apiDecl Ideil.UI.State.buf +pending}
+{apiDecl Ideil.UI.State.buf}
 
-{apiDecl Ideil.UI.State.undo +pending}
+{apiDecl Ideil.UI.State.undo}
 
-{apiDecl Ideil.UI.State.doc +pending}
+{apiDecl Ideil.UI.State.doc}
 
-{apiDecl Ideil.UI.State.scrollLine +pending}
+{apiDecl Ideil.UI.State.scrollLine}
 
-{apiDecl Ideil.UI.State.scrollCol +pending}
+{apiDecl Ideil.UI.State.scrollCol}
 
-{apiDecl Ideil.UI.State.anchor +pending}
+{apiDecl Ideil.UI.State.anchor}
 
-{apiDecl Ideil.UI.State.diagnostics +pending}
+{apiDecl Ideil.UI.State.diagnostics}
 
-{apiDecl Ideil.UI.State.goalsText +pending}
+{apiDecl Ideil.UI.State.goalsText}
 
-{apiDecl Ideil.UI.State.overwriteArmed +pending}
+{apiDecl Ideil.UI.State.overwriteArmed}
 
-{apiDecl Ideil.UI.State.readOnly +pending}
+{apiDecl Ideil.UI.State.readOnly}
 
-{apiDecl Ideil.UI.State.setBuf +pending}
+{apiDecl Ideil.UI.State.setBuf}
 
-{apiDecl Ideil.UI.State.setDoc +pending}
+{apiDecl Ideil.UI.State.setDoc}
 
-{apiDecl Ideil.UI.State.setScroll +pending}
+{apiDecl Ideil.UI.State.setScroll}
 
-{apiDecl Ideil.UI.State.setScrollLine +pending}
+{apiDecl Ideil.UI.State.setScrollLine}
 
-{apiDecl Ideil.UI.State.setAnchor +pending}
+{apiDecl Ideil.UI.State.setAnchor}
 
-{apiDecl Ideil.UI.State.setDiagnostics +pending}
+{apiDecl Ideil.UI.State.setDiagnostics}
 
-{apiDecl Ideil.UI.State.setGoalsText +pending}
+{apiDecl Ideil.UI.State.setGoalsText}
 
-{apiDecl Ideil.UI.State.setOverwriteArmed +pending}
+{apiDecl Ideil.UI.State.setOverwriteArmed}
 
-{apiDecl Ideil.UI.State.ofDoc +pending}
+{apiDecl Ideil.UI.State.ofDoc}
 
-{apiDecl Ideil.UI.State.withMessage +pending}
+{apiDecl Ideil.UI.State.withMessage}
 
-{apiDecl Ideil.UI.State.say +pending}
+{apiDecl Ideil.UI.State.say}
 
-{apiDecl Ideil.UI.State.clearMessage +pending}
+{apiDecl Ideil.UI.State.clearMessage}
 
-{apiDecl Ideil.UI.State.addMessage +pending}
+{apiDecl Ideil.UI.State.addMessage}
 
-{apiDecl Ideil.UI.State.selection? +pending}
+{apiDecl Ideil.UI.State.selection?}
 
-{apiDecl Ideil.UI.State.gutterWidth +pending}
+{apiDecl Ideil.UI.State.gutterWidth}
 
-{apiDecl Ideil.UI.State.textLeft +pending}
+{apiDecl Ideil.UI.State.textLeft}
 
-{apiDecl Ideil.UI.State.docCount +pending}
+{apiDecl Ideil.UI.State.docCount}
 
-{apiDecl Ideil.UI.State.showGoals +pending}
+{apiDecl Ideil.UI.State.showGoals}
 
-{apiDecl Ideil.UI.State.setShowGoals +pending}
+{apiDecl Ideil.UI.State.setShowGoals}

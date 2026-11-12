@@ -21,17 +21,21 @@ shortTitle := "UI.State.Layout"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Layout +pending}
+{apiModule Ideil.UI.State.Layout}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Layout-defs"
 %%%
 
-{apiDecl Ideil.UI.layout +pending}
+{apiDecl Ideil.UI.layout}
 
-{apiDecl Ideil.UI.State.syncPanePts +pending}
+{apiDecl Ideil.UI.State.syncPanePts}
 
-{apiDecl Ideil.UI.State.savedPanes +pending}
+{apiDecl Ideil.UI.State.savedPanes}
 
-{apiDecl Ideil.UI.State.panelTooSmallMsg +pending}
+{apiDecl Ideil.UI.State.panelTooSmallMsg}
+
+{apiDecl Ideil.UI.State.hitAt}
+
+{apiDecl Ideil.UI.State.tabAt}

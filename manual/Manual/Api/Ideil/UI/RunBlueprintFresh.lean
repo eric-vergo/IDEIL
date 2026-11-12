@@ -54,4 +54,10 @@ tag := "api-Ideil.UI.RunBlueprintFresh-defs"
 
 {apiDecl Ideil.UI.State.bpBackgroundBuild +pending}
 
+{apiDecl Ideil.UI.State.bpForce +pending}
+
+{apiDecl Ideil.UI.State.bpCheckedMsg +pending}
+
+{apiDecl Ideil.UI.State.bpToggleAuto +pending}
+
 {apiDecl Ideil.UI.RunBlueprintFresh.handle +pending}

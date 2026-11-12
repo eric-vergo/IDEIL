@@ -21,82 +21,82 @@ shortTitle := "UI.Layout.Px"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Layout.Px +pending}
+{apiModule Ideil.UI.Layout.Px}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Layout.Px-types"
 %%%
 
-{apiDecl Ideil.UI.PxGeom +pending}
+{apiDecl Ideil.UI.PxGeom}
 
-{apiDecl Ideil.UI.PxTile +pending}
+{apiDecl Ideil.UI.PxTile}
 
-{apiDecl Ideil.UI.PxLayout +pending}
+{apiDecl Ideil.UI.PxLayout}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Layout.Px-defs"
 %%%
 
-{apiDecl Ideil.UI.VsM.titleH +pending}
+{apiDecl Ideil.UI.VsM.titleH}
 
-{apiDecl Ideil.UI.VsM.gap +pending}
+{apiDecl Ideil.UI.VsM.gap}
 
-{apiDecl Ideil.UI.VsM.actX +pending}
+{apiDecl Ideil.UI.VsM.actX}
 
-{apiDecl Ideil.UI.VsM.actW +pending}
+{apiDecl Ideil.UI.VsM.actW}
 
-{apiDecl Ideil.UI.VsM.actItemH +pending}
+{apiDecl Ideil.UI.VsM.actItemH}
 
-{apiDecl Ideil.UI.VsM.tabH +pending}
+{apiDecl Ideil.UI.VsM.tabH}
 
-{apiDecl Ideil.UI.VsM.bcH +pending}
+{apiDecl Ideil.UI.VsM.bcH}
 
-{apiDecl Ideil.UI.VsM.paneTitleH +pending}
+{apiDecl Ideil.UI.VsM.paneTitleH}
 
-{apiDecl Ideil.UI.VsM.rowH +pending}
+{apiDecl Ideil.UI.VsM.rowH}
 
-{apiDecl Ideil.UI.VsM.panelPad +pending}
+{apiDecl Ideil.UI.VsM.panelPad}
 
-{apiDecl Ideil.UI.VsM.statusAreaH +pending}
+{apiDecl Ideil.UI.VsM.statusAreaH}
 
-{apiDecl Ideil.UI.VsM.statusItemH +pending}
+{apiDecl Ideil.UI.VsM.statusItemH}
 
-{apiDecl Ideil.UI.VsM.radius +pending}
+{apiDecl Ideil.UI.VsM.radius}
 
-{apiDecl Ideil.UI.VsM.radiusSmall +pending}
+{apiDecl Ideil.UI.VsM.radiusSmall}
 
-{apiDecl Ideil.UI.PxGeom.cols +pending}
+{apiDecl Ideil.UI.PxGeom.cols}
 
-{apiDecl Ideil.UI.PxGeom.gridRows +pending}
+{apiDecl Ideil.UI.PxGeom.gridRows}
 
-{apiDecl Ideil.UI.PxGeom.rows +pending}
+{apiDecl Ideil.UI.PxGeom.rows}
 
-{apiDecl Ideil.UI.PxGeom.windowFor +pending}
+{apiDecl Ideil.UI.PxGeom.windowFor}
 
-{apiDecl Ideil.UI.PxGeom.composedCols +pending}
+{apiDecl Ideil.UI.PxGeom.composedCols}
 
-{apiDecl Ideil.UI.PxLayout.colX +pending}
+{apiDecl Ideil.UI.PxLayout.colX}
 
-{apiDecl Ideil.UI.Layout.splitCellsOf +pending}
+{apiDecl Ideil.UI.Layout.splitCellsOf}
 
-{apiDecl Ideil.UI.Layout.splitPtOf +pending}
+{apiDecl Ideil.UI.Layout.splitPtOf}
 
-{apiDecl Ideil.UI.PxLayout.spanW +pending}
+{apiDecl Ideil.UI.PxLayout.spanW}
 
-{apiDecl Ideil.UI.PxLayout.rowBand +pending}
+{apiDecl Ideil.UI.PxLayout.rowBand}
 
-{apiDecl Ideil.UI.PxLayout.tileRect +pending}
+{apiDecl Ideil.UI.PxLayout.tileRect}
 
-{apiDecl Ideil.UI.PxLayout.tilePt +pending}
+{apiDecl Ideil.UI.PxLayout.tilePt}
 
-{apiDecl Ideil.UI.PxLayout.tileOf? +pending}
+{apiDecl Ideil.UI.PxLayout.tileOf?}
 
-{apiDecl Ideil.UI.PxLayout.cellPt +pending}
+{apiDecl Ideil.UI.PxLayout.cellPt}
 
-{apiDecl Ideil.UI.PxLayout.bandCell +pending}
+{apiDecl Ideil.UI.PxLayout.bandCell}
 
-{apiDecl Ideil.UI.PxLayout.cellAt? +pending}
+{apiDecl Ideil.UI.PxLayout.cellAt?}
 
-{apiDecl Ideil.UI.PxLayout.cellAt +pending}
+{apiDecl Ideil.UI.PxLayout.cellAt}

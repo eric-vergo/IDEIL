@@ -21,110 +21,110 @@ shortTitle := "UI.Layout.Cells"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Layout.Cells +pending}
+{apiModule Ideil.UI.Layout.Cells}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Layout.Cells-types"
 %%%
 
-{apiDecl Ideil.UI.Focus +pending}
+{apiDecl Ideil.UI.Focus}
 
-{apiDecl Ideil.UI.ChromePrefs +pending}
+{apiDecl Ideil.UI.ChromePrefs}
 
-{apiDecl Ideil.UI.LayoutPrefs +pending}
+{apiDecl Ideil.UI.LayoutPrefs}
 
-{apiDecl Ideil.UI.Layout +pending}
+{apiDecl Ideil.UI.Layout}
 
-{apiDecl Ideil.UI.Region +pending}
+{apiDecl Ideil.UI.Region}
 
-{apiDecl Ideil.UI.Layout.BarHit +pending}
+{apiDecl Ideil.UI.Layout.BarHit}
 
-{apiDecl Ideil.UI.Layout.ScrollPane +pending}
+{apiDecl Ideil.UI.Layout.ScrollPane}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Layout.Cells-defs"
 %%%
 
-{apiDecl Ideil.UI.ellipsize +pending}
+{apiDecl Ideil.UI.ellipsize}
 
-{apiDecl Ideil.UI.ChromePrefs.all +pending}
+{apiDecl Ideil.UI.ChromePrefs.all}
 
-{apiDecl Ideil.UI.Layout.gutterWidth +pending}
+{apiDecl Ideil.UI.Layout.gutterWidth}
 
-{apiDecl Ideil.UI.Layout.gutterCols +pending}
+{apiDecl Ideil.UI.Layout.gutterCols}
 
-{apiDecl Ideil.UI.Layout.gutterWidthFor +pending}
+{apiDecl Ideil.UI.Layout.gutterWidthFor}
 
-{apiDecl Ideil.UI.Layout.gutterColsFor +pending}
+{apiDecl Ideil.UI.Layout.gutterColsFor}
 
-{apiDecl Ideil.UI.Layout.sidebarMinCols +pending}
+{apiDecl Ideil.UI.Layout.sidebarMinCols}
 
-{apiDecl Ideil.UI.Layout.infoReserve +pending}
+{apiDecl Ideil.UI.Layout.infoReserve}
 
-{apiDecl Ideil.UI.Layout.minSidebarWidth +pending}
+{apiDecl Ideil.UI.Layout.minSidebarWidth}
 
-{apiDecl Ideil.UI.Layout.minSidebarPt +pending}
+{apiDecl Ideil.UI.Layout.minSidebarPt}
 
-{apiDecl Ideil.UI.Layout.minSidebarCellsFor +pending}
+{apiDecl Ideil.UI.Layout.minSidebarCellsFor}
 
-{apiDecl Ideil.UI.Layout.sidebarWidthFor +pending}
+{apiDecl Ideil.UI.Layout.sidebarWidthFor}
 
-{apiDecl Ideil.UI.Layout.minInfoWidth +pending}
+{apiDecl Ideil.UI.Layout.minInfoWidth}
 
-{apiDecl Ideil.UI.Layout.splitMinCols +pending}
+{apiDecl Ideil.UI.Layout.splitMinCols}
 
-{apiDecl Ideil.UI.Layout.splitMinGroup +pending}
+{apiDecl Ideil.UI.Layout.splitMinGroup}
 
-{apiDecl Ideil.UI.Layout.splitRightWidth +pending}
+{apiDecl Ideil.UI.Layout.splitRightWidth}
 
-{apiDecl Ideil.UI.Layout.infoFits +pending}
+{apiDecl Ideil.UI.Layout.infoFits}
 
-{apiDecl Ideil.UI.Layout.autoInfoMinEditor +pending}
+{apiDecl Ideil.UI.Layout.autoInfoMinEditor}
 
-{apiDecl Ideil.UI.Layout.infoAutoFits +pending}
+{apiDecl Ideil.UI.Layout.infoAutoFits}
 
-{apiDecl Ideil.UI.Layout.autoInfoWidth +pending}
+{apiDecl Ideil.UI.Layout.autoInfoWidth}
 
-{apiDecl Ideil.UI.Layout.sidebarFits +pending}
+{apiDecl Ideil.UI.Layout.sidebarFits}
 
-{apiDecl Ideil.UI.Layout.maxInfoWidth +pending}
+{apiDecl Ideil.UI.Layout.maxInfoWidth}
 
-{apiDecl Ideil.UI.Layout.panelHeight +pending}
+{apiDecl Ideil.UI.Layout.panelHeight}
 
-{apiDecl Ideil.UI.Layout.computeBase +pending}
+{apiDecl Ideil.UI.Layout.computeBase}
 
-{apiDecl Ideil.UI.Rect.down +pending}
+{apiDecl Ideil.UI.Rect.down}
 
-{apiDecl Ideil.UI.Layout.barShown +pending}
+{apiDecl Ideil.UI.Layout.barShown}
 
-{apiDecl Ideil.UI.Layout.compute +pending}
+{apiDecl Ideil.UI.Layout.compute}
 
-{apiDecl Ideil.UI.Layout.wideBorder? +pending}
+{apiDecl Ideil.UI.Layout.wideBorder?}
 
-{apiDecl Ideil.UI.Layout.hit +pending}
+{apiDecl Ideil.UI.Layout.hit}
 
-{apiDecl Ideil.UI.Layout.compose +pending}
+{apiDecl Ideil.UI.Layout.compose}
 
-{apiDecl Ideil.UI.PxLayout.fits +pending}
+{apiDecl Ideil.UI.PxLayout.fits}
 
-{apiDecl Ideil.UI.Layout.hitPt +pending}
+{apiDecl Ideil.UI.Layout.hitPt}
 
-{apiDecl Ideil.UI.Layout.sidebarRowsPx +pending}
+{apiDecl Ideil.UI.Layout.sidebarRowsPx}
 
-{apiDecl Ideil.UI.Layout.pxSidebar +pending}
+{apiDecl Ideil.UI.Layout.pxSidebar}
 
-{apiDecl Ideil.UI.Layout.withPx +pending}
+{apiDecl Ideil.UI.Layout.withPx}
 
-{apiDecl Ideil.UI.Layout.barMenuCol +pending}
+{apiDecl Ideil.UI.Layout.barMenuCol}
 
-{apiDecl Ideil.UI.Layout.barBox +pending}
+{apiDecl Ideil.UI.Layout.barBox}
 
-{apiDecl Ideil.UI.Layout.barAnchor? +pending}
+{apiDecl Ideil.UI.Layout.barAnchor?}
 
-{apiDecl Ideil.UI.Layout.barCols +pending}
+{apiDecl Ideil.UI.Layout.barCols}
 
-{apiDecl Ideil.UI.Layout.barHit? +pending}
+{apiDecl Ideil.UI.Layout.barHit?}
 
-{apiDecl Ideil.UI.Layout.scrollbars +pending}
+{apiDecl Ideil.UI.Layout.scrollbars}

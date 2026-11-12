@@ -43,3 +43,9 @@ tag := "api-Ideil.UI.MathView-defs"
 {apiDecl Ideil.UI.State.mathSource}
 
 {apiDecl Ideil.UI.State.mathHover?}
+
+{apiDecl Ideil.UI.State.mdLook}
+
+{apiDecl Ideil.UI.State.mathCellRects}
+
+{apiDecl Ideil.UI.State.mathCounts}

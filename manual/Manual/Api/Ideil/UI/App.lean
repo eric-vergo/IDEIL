@@ -21,15 +21,15 @@ shortTitle := "UI.App"
 
 *Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:* {ref "arch-overview"}[The Overall Picture]
 
-{apiModule Ideil.UI.App +pending}
+{apiModule Ideil.UI.App}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.App-defs"
 %%%
 
-{apiDecl Ideil.UI.tuiPlatform +pending}
+{apiDecl Ideil.UI.tuiPlatform}
 
-{apiDecl Ideil.UI.initialState +pending}
+{apiDecl Ideil.UI.initialState}
 
-{apiDecl Ideil.UI.run +pending}
+{apiDecl Ideil.UI.run}

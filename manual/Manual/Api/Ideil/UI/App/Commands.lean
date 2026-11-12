@@ -21,11 +21,11 @@ shortTitle := "UI.App.Commands"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.App.Commands +pending}
+{apiModule Ideil.UI.App.Commands}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.App.Commands-defs"
 %%%
 
-{apiDecl Ideil.UI.runCmds +pending}
+{apiDecl Ideil.UI.runCmds}

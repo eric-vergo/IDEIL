@@ -21,25 +21,25 @@ shortTitle := "UI.View.Editor"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.View.Editor +pending}
+{apiModule Ideil.UI.View.Editor}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.View.Editor-defs"
 %%%
 
-{apiDecl Ideil.UI.drawMathCells +pending}
+{apiDecl Ideil.UI.drawMathCells}
 
-{apiDecl Ideil.UI.drawLens +pending}
+{apiDecl Ideil.UI.drawLens}
 
-{apiDecl Ideil.UI.drawDiffRow +pending}
+{apiDecl Ideil.UI.drawDiffRow}
 
-{apiDecl Ideil.UI.drawImage +pending}
+{apiDecl Ideil.UI.drawImage}
 
-{apiDecl Ideil.UI.images +pending}
+{apiDecl Ideil.UI.images}
 
-{apiDecl Ideil.UI.splitImages +pending}
+{apiDecl Ideil.UI.splitImages}
 
-{apiDecl Ideil.UI.drawMarkdown +pending}
+{apiDecl Ideil.UI.drawMarkdown}
 
-{apiDecl Ideil.UI.drawEditor +pending}
+{apiDecl Ideil.UI.drawEditor}

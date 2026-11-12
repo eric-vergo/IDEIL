@@ -21,21 +21,21 @@ shortTitle := "UI.App.Terminal"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.App.Terminal +pending}
+{apiModule Ideil.UI.App.Terminal}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.App.Terminal-defs"
 %%%
 
-{apiDecl Ideil.UI.termEnvDropped +pending}
+{apiDecl Ideil.UI.termEnvDropped}
 
-{apiDecl Ideil.UI.termEnv +pending}
+{apiDecl Ideil.UI.termEnv}
 
-{apiDecl Ideil.UI.termCommand +pending}
+{apiDecl Ideil.UI.termCommand}
 
-{apiDecl Ideil.UI.spawnTermPty +pending}
+{apiDecl Ideil.UI.spawnTermPty}
 
-{apiDecl Ideil.UI.closeTerminal +pending}
+{apiDecl Ideil.UI.closeTerminal}
 
-{apiDecl Ideil.UI.drainTerminal +pending}
+{apiDecl Ideil.UI.drainTerminal}

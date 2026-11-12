@@ -21,19 +21,19 @@ shortTitle := "UI.View.Bars"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.View.Bars +pending}
+{apiModule Ideil.UI.View.Bars}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.View.Bars-defs"
 %%%
 
-{apiDecl Ideil.UI.drawTabBar +pending}
+{apiDecl Ideil.UI.drawTabBar}
 
-{apiDecl Ideil.UI.drawBreadcrumbs +pending}
+{apiDecl Ideil.UI.drawBreadcrumbs}
 
-{apiDecl Ideil.UI.barAnchor +pending}
+{apiDecl Ideil.UI.barAnchor}
 
-{apiDecl Ideil.UI.quickPickRect +pending}
+{apiDecl Ideil.UI.quickPickRect}
 
-{apiDecl Ideil.UI.drawCommandBar +pending}
+{apiDecl Ideil.UI.drawCommandBar}

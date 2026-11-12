@@ -21,28 +21,28 @@ shortTitle := "UI.Layout.Rect"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Layout.Rect +pending}
+{apiModule Ideil.UI.Layout.Rect}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Layout.Rect-types"
 %%%
 
-{apiDecl Ideil.UI.Rect +pending}
+{apiDecl Ideil.UI.Rect}
 
-{apiDecl Ideil.UI.PxRect +pending}
+{apiDecl Ideil.UI.PxRect}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Layout.Rect-defs"
 %%%
 
-{apiDecl Ideil.UI.Rect.isEmpty +pending}
+{apiDecl Ideil.UI.Rect.isEmpty}
 
-{apiDecl Ideil.UI.Rect.contains +pending}
+{apiDecl Ideil.UI.Rect.contains}
 
-{apiDecl Ideil.UI.PxRect.isEmpty +pending}
+{apiDecl Ideil.UI.PxRect.isEmpty}
 
-{apiDecl Ideil.UI.PxRect.contains +pending}
+{apiDecl Ideil.UI.PxRect.contains}
 
-{apiDecl Ideil.UI.PxRect.centre +pending}
+{apiDecl Ideil.UI.PxRect.centre}

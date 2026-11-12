@@ -21,56 +21,56 @@ shortTitle := "UI.Git"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Git +pending}
+{apiModule Ideil.UI.Git}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Git-types"
 %%%
 
-{apiDecl Ideil.UI.GitMark +pending}
+{apiDecl Ideil.UI.GitMark}
 
-{apiDecl Ideil.UI.Hunk +pending}
+{apiDecl Ideil.UI.Hunk}
 
-{apiDecl Ideil.UI.GutterMark +pending}
+{apiDecl Ideil.UI.GutterMark}
 
-{apiDecl Ideil.UI.GitAnswer +pending}
+{apiDecl Ideil.UI.GitAnswer}
 
-{apiDecl Ideil.UI.GitState +pending}
+{apiDecl Ideil.UI.GitState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Git-defs"
 %%%
 
-{apiDecl Ideil.UI.GitMark.glyph +pending}
+{apiDecl Ideil.UI.GitMark.glyph}
 
-{apiDecl Ideil.UI.GitMark.style +pending}
+{apiDecl Ideil.UI.GitMark.style}
 
-{apiDecl Ideil.UI.GitMark.diffable +pending}
+{apiDecl Ideil.UI.GitMark.diffable}
 
-{apiDecl Ideil.UI.GitMark.ofXY +pending}
+{apiDecl Ideil.UI.GitMark.ofXY}
 
-{apiDecl Ideil.UI.GutterMark.glyph +pending}
+{apiDecl Ideil.UI.GutterMark.glyph}
 
-{apiDecl Ideil.UI.GutterMark.style +pending}
+{apiDecl Ideil.UI.GutterMark.style}
 
-{apiDecl Ideil.UI.Git.branchOf +pending}
+{apiDecl Ideil.UI.Git.branchOf}
 
-{apiDecl Ideil.UI.Git.parseStatus +pending}
+{apiDecl Ideil.UI.Git.parseStatus}
 
-{apiDecl Ideil.UI.Git.parseHunks +pending}
+{apiDecl Ideil.UI.Git.parseHunks}
 
-{apiDecl Ideil.UI.Git.gutterMark +pending}
+{apiDecl Ideil.UI.Git.gutterMark}
 
-{apiDecl Ideil.UI.Git.hunkAt +pending}
+{apiDecl Ideil.UI.Git.hunkAt}
 
-{apiDecl Ideil.UI.Git.oldStart +pending}
+{apiDecl Ideil.UI.Git.oldStart}
 
-{apiDecl Ideil.UI.Git.hunkSummary +pending}
+{apiDecl Ideil.UI.Git.hunkSummary}
 
-{apiDecl Ideil.UI.Git.revertHunk +pending}
+{apiDecl Ideil.UI.Git.revertHunk}
 
-{apiDecl Ideil.UI.Git.dirsOf +pending}
+{apiDecl Ideil.UI.Git.dirsOf}
 
-{apiDecl Ideil.UI.GitState.markOf +pending}
+{apiDecl Ideil.UI.GitState.markOf}

@@ -21,4 +21,4 @@ shortTitle := "UI.Layout"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Layout +pending}
+{apiModule Ideil.UI.Layout}

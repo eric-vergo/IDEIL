@@ -50,3 +50,11 @@ tag := "api-Ideil.UI.RunMouse-defs"
 {apiDecl Ideil.UI.State.declMarkPress +pending}
 
 {apiDecl Ideil.UI.State.gutterMouse +pending}
+
+{apiDecl Ideil.UI.State.tabFirstShown +pending}
+
+{apiDecl Ideil.UI.State.tabStripScroll +pending}
+
+{apiDecl Ideil.UI.State.tabArrowAt +pending}
+
+{apiDecl Ideil.UI.State.reorderTab +pending}

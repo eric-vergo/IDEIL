@@ -21,23 +21,25 @@ shortTitle := "UI.Session"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Session +pending}
+{apiModule Ideil.UI.Session}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Session-defs"
 %%%
 
-{apiDecl Ideil.UI.panelTabName +pending}
+{apiDecl Ideil.UI.panelTabName}
 
-{apiDecl Ideil.UI.panelTabOf? +pending}
+{apiDecl Ideil.UI.panelTabOf?}
 
-{apiDecl Ideil.UI.State.sessionKeeps +pending}
+{apiDecl Ideil.UI.State.sessionKeeps}
 
-{apiDecl Ideil.UI.Session.ofState +pending}
+{apiDecl Ideil.UI.Session.ofState}
 
-{apiDecl Ideil.UI.State.applySessionPrefs +pending}
+{apiDecl Ideil.UI.State.applySessionPrefs}
 
-{apiDecl Ideil.UI.State.tabOfPath? +pending}
+{apiDecl Ideil.UI.State.tabOfPath?}
 
-{apiDecl Ideil.UI.State.applySession +pending}
+{apiDecl Ideil.UI.State.applySession}
+
+{apiDecl Ideil.UI.State.splitRestored}

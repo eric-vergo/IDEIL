@@ -52,4 +52,14 @@ tag := "api-Ideil.UI.RunTree-defs"
 
 {apiDecl Ideil.UI.State.treeMouse +pending}
 
+{apiDecl Ideil.UI.State.quickLabel +pending}
+
+{apiDecl Ideil.UI.State.fileItems +pending}
+
+{apiDecl Ideil.UI.State.recentItems +pending}
+
+{apiDecl Ideil.UI.State.updateQuickFiles +pending}
+
+{apiDecl Ideil.UI.State.requestScan +pending}
+
 {apiDecl Ideil.UI.RunTree.handle +pending}

@@ -21,25 +21,25 @@ shortTitle := "UI.EngineBridge.Build"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.EngineBridge.Build +pending}
+{apiModule Ideil.UI.EngineBridge.Build}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Build-defs"
 %%%
 
-{apiDecl Ideil.UI.EngineBridge.onBuild +pending}
+{apiDecl Ideil.UI.EngineBridge.onBuild}
 
-{apiDecl Ideil.UI.EngineBridge.blueprintWs +pending}
+{apiDecl Ideil.UI.EngineBridge.blueprintWs}
 
-{apiDecl Ideil.UI.EngineBridge.startBlueprintBuild +pending}
+{apiDecl Ideil.UI.EngineBridge.startBlueprintBuild}
 
-{apiDecl Ideil.UI.EngineBridge.bpFinished +pending}
+{apiDecl Ideil.UI.EngineBridge.bpFinished}
 
-{apiDecl Ideil.UI.EngineBridge.onBlueprint +pending}
+{apiDecl Ideil.UI.EngineBridge.onBlueprint}
 
-{apiDecl Ideil.UI.EngineBridge.buildData +pending}
+{apiDecl Ideil.UI.EngineBridge.buildData}
 
-{apiDecl Ideil.UI.EngineBridge.pollBuild +pending}
+{apiDecl Ideil.UI.EngineBridge.pollBuild}
 
-{apiDecl Ideil.UI.EngineBridge.pollBlueprint +pending}
+{apiDecl Ideil.UI.EngineBridge.pollBlueprint}

@@ -18,13 +18,13 @@ open Ideil.Core Ideil.Term
 
 open Ideil.Core.Text (padLeft oneLine)
 
-/-- Tab bar (shown from 2 open documents, WP2-C): one label per document (` name* ` when
+/-- Tab bar (shown from 2 open documents): one label per document (` name* ` when
 dirty, `EditorDoc.tabLabel`), the active one in `tabActive`. -/
 def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.tabBar
   if r.isEmpty then return scr
   let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := s.theme.tabBar }
-  -- F1b (QA4-02): labels cut to 24 cells, the bar scrolled so the active tab shows, `‹` / `›`
+  -- labels cut to 24 cells, the bar scrolled so the active tab shows, `‹` / `›`
   -- when tabs are hidden on that side (`State.tabBarItems`)
   let (left, more, items) := s.tabBarItems r.w
   let active := s.active
@@ -38,7 +38,7 @@ def drawTabBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if more && r.w > 0 then scr := scr.set r.y (r.x + r.w - 1) { ch := '›', style := mark }
   return scr
 
-/-- WP3-U8: the breadcrumbs row: `dir › dir › File.lean › Ns › decl` in `breadcrumbFg`, the
+/-- The breadcrumbs row: `dir › dir › File.lean › Ns › decl` in `breadcrumbFg`, the
 file and the symbols in the editor's colour (the file bold). -/
 def drawBreadcrumbs (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.breadcrumbs
@@ -54,13 +54,15 @@ def drawBreadcrumbs (scr : Screen) (s : State) (l : Layout) : Screen := Id.run d
     | _ =>
       for x in [a:b] do
         if x < r.w then
-          scr := scr.modifyStyle r.y (r.x + x) fun st => { st with fg := th.editor.fg, bold := c == .file }
+          scr := scr.modifyStyle r.y (r.x + x) fun st =>
+            { st with fg := th.editor.fg, bold := c == .file }
   return scr
 
--- WP3-U9 begin: the command bar, the dragged border, the quick pick's box
+/-! ### The command bar and the quick pick's box -/
 
-/-- The command bar's centre box as the quick pick's anchor (`none`: the bar is off). -/
-def barAnchor (l : Layout) : Option (Nat × Nat × Nat) := l.barAnchor?  -- WP4-P1: moved to `Layout`
+/-- The command bar's centre box as the quick pick's anchor (`none`: the bar is off);
+`Layout.barAnchor?`. -/
+def barAnchor (l : Layout) : Option (Nat × Nat × Nat) := l.barAnchor?
 
 /-- The quick pick's box: hung under the bar when it is shown, else centred. -/
 def quickPickRect (s : State) (l : Layout) (q : QuickPickState) : Rect :=
@@ -77,18 +79,23 @@ def drawCommandBar (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if r.isEmpty then return scr
   let th := s.theme
   let base : Style := if s.isGui then { bg := th.tabInactiveBg } else {}
-  let on (b : Bool) : Style := if b then { th.accent with bg := base.bg } else { base with fg := th.dim.fg }
+  let on (b : Bool) : Style := if b then { th.accent with bg := base.bg } else
+    { base with fg := th.dim.fg }
   let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := base }
   let (cb, cf, cs, cp, ci) := l.barCols
   let arrow (b : Bool) : Style := if b then base else { base with fg := th.dim.fg }
   scr := scr.set r.y cb { ch := '◀', style := arrow !s.nav.back.isEmpty }
   scr := scr.set r.y cf { ch := '▶', style := arrow !s.nav.fwd.isEmpty }
   let b := l.barBox
-  -- round 4 M3: the `≡` button (the menu tree); in `accent` while its menu is open
+  -- the `≡` button (the menu tree); in `accent` while its menu is open
   let menuOpen : Bool := match s.overlay with
-    | some (.contextMenu m) => m.«from» == .commandBar && (m.parent?.isSome || m.items.any fun it => match it.action with | .submenu _ => true | _ => false)
+    | some (.contextMenu m) => m.«from» == .commandBar &&
+      (m.parent?.isSome || m.items.any fun it =>
+        match it.action with | .submenu _ => true | _ => false)
     | _ => false
-  if Layout.barMenuCol < b.x then scr := scr.set r.y Layout.barMenuCol { ch := '≡', style := if menuOpen then on true else base }
+  if Layout.barMenuCol < b.x then
+    scr :=
+      scr.set r.y Layout.barMenuCol { ch := '≡', style := if menuOpen then on true else base }
   if b.w ≥ 4 then
     scr := scr.fill b.y b.x b.w { ch := ' ', style := th.commandBar }
     let ws := s.tree.root.fileName.getD ""

@@ -21,43 +21,43 @@ shortTitle := "UI.State.TabStrip"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.TabStrip +pending}
+{apiModule Ideil.UI.State.TabStrip}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.TabStrip-defs"
 %%%
 
-{apiDecl Ideil.UI.State.tabLabelMax +pending}
+{apiDecl Ideil.UI.State.tabLabelMax}
 
-{apiDecl Ideil.UI.EditorDoc.tabLabel +pending}
+{apiDecl Ideil.UI.EditorDoc.tabLabel}
 
-{apiDecl Ideil.UI.State.pxTabPadL +pending}
+{apiDecl Ideil.UI.State.pxTabPadL}
 
-{apiDecl Ideil.UI.State.pxTabIcon +pending}
+{apiDecl Ideil.UI.State.pxTabIcon}
 
-{apiDecl Ideil.UI.State.pxTabIconGap +pending}
+{apiDecl Ideil.UI.State.pxTabIconGap}
 
-{apiDecl Ideil.UI.State.pxTabActions +pending}
+{apiDecl Ideil.UI.State.pxTabActions}
 
-{apiDecl Ideil.UI.State.pxTabLabelMax +pending}
+{apiDecl Ideil.UI.State.pxTabLabelMax}
 
-{apiDecl Ideil.UI.State.pxTabMin +pending}
+{apiDecl Ideil.UI.State.pxTabMin}
 
-{apiDecl Ideil.UI.State.pxGroupActionsW +pending}
+{apiDecl Ideil.UI.State.pxGroupActionsW}
 
-{apiDecl Ideil.UI.EditorDoc.pxTabName +pending}
+{apiDecl Ideil.UI.EditorDoc.pxTabName}
 
-{apiDecl Ideil.UI.State.pxTabWidth +pending}
+{apiDecl Ideil.UI.State.pxTabWidth}
 
-{apiDecl Ideil.UI.State.pxTabCells +pending}
+{apiDecl Ideil.UI.State.pxTabCells}
 
-{apiDecl Ideil.UI.State.pxActionCells +pending}
+{apiDecl Ideil.UI.State.pxActionCells}
 
-{apiDecl Ideil.UI.State.fitCells +pending}
+{apiDecl Ideil.UI.State.fitCells}
 
-{apiDecl Ideil.UI.State.pxTabRoom +pending}
+{apiDecl Ideil.UI.State.pxTabRoom}
 
-{apiDecl Ideil.UI.State.pxTabScroll +pending}
+{apiDecl Ideil.UI.State.pxTabScroll}
 
-{apiDecl Ideil.UI.State.tabBarItems +pending}
+{apiDecl Ideil.UI.State.tabBarItems}

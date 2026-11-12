@@ -21,15 +21,63 @@ shortTitle := "UI.State.Cmd"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Cmd +pending}
+{apiModule Ideil.UI.State.Cmd}
 
 # Types
 %%%
 tag := "api-Ideil.UI.State.Cmd-types"
 %%%
 
-{apiDecl Ideil.UI.AppJob +pending}
+{apiDecl Ideil.UI.AppJob}
 
-{apiDecl Ideil.UI.BlueprintOp +pending}
+{apiDecl Ideil.UI.BlueprintOp}
 
-{apiDecl Ideil.UI.Cmd +pending}
+{apiDecl Ideil.UI.Cmd}
+
+{apiDecl Ideil.UI.AppJob}
+
+{apiDecl Ideil.UI.BlueprintOp}
+
+{apiDecl Ideil.UI.Cmd}
+
+{apiDecl Ideil.UI.AppJob}
+
+{apiDecl Ideil.UI.BlueprintOp}
+
+{apiDecl Ideil.UI.Cmd}
+
+{apiDecl Ideil.UI.AppJob}
+
+{apiDecl Ideil.UI.BlueprintOp}
+
+{apiDecl Ideil.UI.Cmd}
+
+{apiDecl Ideil.UI.AppJob}
+
+{apiDecl Ideil.UI.BlueprintOp}
+
+{apiDecl Ideil.UI.Cmd}
+
+{apiDecl Ideil.UI.AppJob}
+
+{apiDecl Ideil.UI.BlueprintOp}
+
+{apiDecl Ideil.UI.Cmd}
+
+{apiDecl Ideil.UI.AppJob}
+
+{apiDecl Ideil.UI.BlueprintOp}
+
+{apiDecl Ideil.UI.Cmd}
+
+{apiDecl Ideil.UI.AppJob}
+
+{apiDecl Ideil.UI.BlueprintOp}
+
+{apiDecl Ideil.UI.Cmd}
+
+{apiDecl Ideil.UI.AppJob}
+
+{apiDecl Ideil.UI.BlueprintOp}
+
+{apiDecl Ideil.UI.Cmd}

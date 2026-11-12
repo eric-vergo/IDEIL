@@ -54,13 +54,15 @@ tag := "api-Ideil.UI.RunPanel-defs"
 
 {apiDecl Ideil.UI.State.findStep +pending}
 
+{apiDecl Ideil.UI.State.replaceCurrent +pending}
+
+{apiDecl Ideil.UI.State.replaceAllMatches +pending}
+
 {apiDecl Ideil.UI.PanelTab.ring +pending}
 
 {apiDecl Ideil.UI.PanelTab.step +pending}
 
 {apiDecl Ideil.UI.PanelState.nextTab +pending}
-
-{apiDecl Ideil.UI.State.panelKey +pending}
 
 {apiDecl Ideil.UI.State.findBlur +pending}
 

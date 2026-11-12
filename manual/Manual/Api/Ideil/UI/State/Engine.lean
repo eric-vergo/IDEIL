@@ -21,27 +21,31 @@ shortTitle := "UI.State.Engine"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Engine +pending}
+{apiModule Ideil.UI.State.Engine}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Engine-defs"
 %%%
 
-{apiDecl Ideil.UI.State.infoWidth +pending}
+{apiDecl Ideil.UI.State.infoWidth}
 
-{apiDecl Ideil.UI.State.infoBodyRows +pending}
+{apiDecl Ideil.UI.State.infoBodyRows}
 
-{apiDecl Ideil.UI.State.infoState +pending}
+{apiDecl Ideil.UI.State.infoState}
 
-{apiDecl Ideil.UI.State.goalsAllowed +pending}
+{apiDecl Ideil.UI.State.goalsAllowed}
 
-{apiDecl Ideil.UI.State.setInfo +pending}
+{apiDecl Ideil.UI.State.setInfo}
 
-{apiDecl Ideil.UI.State.applyInfoUpdate +pending}
+{apiDecl Ideil.UI.State.applyInfoUpdate}
 
-{apiDecl Ideil.UI.State.queueNavAnswers +pending}
+{apiDecl Ideil.UI.State.queueNavAnswers}
 
-{apiDecl Ideil.UI.State.applyEngineUpdate +pending}
+{apiDecl Ideil.UI.State.applyEngineUpdate}
 
-{apiDecl Ideil.UI.Diag.lastLine +pending}
+{apiDecl Ideil.UI.Diag.lastLine}
+
+{apiDecl Ideil.UI.State.diagsOnLine}
+
+{apiDecl Ideil.UI.State.mapPos}

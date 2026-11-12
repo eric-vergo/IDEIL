@@ -21,23 +21,23 @@ shortTitle := "UI.View.Panes"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.View.Panes +pending}
+{apiModule Ideil.UI.View.Panes}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.View.Panes-defs"
 %%%
 
-{apiDecl Ideil.UI.borderGlyph +pending}
+{apiDecl Ideil.UI.borderGlyph}
 
-{apiDecl Ideil.UI.drawInfoview +pending}
+{apiDecl Ideil.UI.drawInfoview}
 
-{apiDecl Ideil.UI.drawSidebar +pending}
+{apiDecl Ideil.UI.drawSidebar}
 
-{apiDecl Ideil.UI.drawPanelHeaderButtons +pending}
+{apiDecl Ideil.UI.drawPanelHeaderButtons}
 
-{apiDecl Ideil.UI.drawPanel +pending}
+{apiDecl Ideil.UI.drawPanel}
 
-{apiDecl Ideil.UI.drawDragHighlight +pending}
+{apiDecl Ideil.UI.drawDragHighlight}
 
-{apiDecl Ideil.UI.drawSplit +pending}
+{apiDecl Ideil.UI.drawSplit}

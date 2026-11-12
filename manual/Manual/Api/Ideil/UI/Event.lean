@@ -21,20 +21,20 @@ shortTitle := "UI.Event"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-term"}[The Terminal Layer]
 
-{apiModule Ideil.UI.Event +pending}
+{apiModule Ideil.UI.Event}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Event-types"
 %%%
 
-{apiDecl Ideil.Term.Event +pending}
+{apiDecl Ideil.Term.Event}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Event-defs"
 %%%
 
-{apiDecl Ideil.Term.Event.ofInput +pending}
+{apiDecl Ideil.Term.Event.ofInput}
 
-{apiDecl Ideil.Term.Event.toKey? +pending}
+{apiDecl Ideil.Term.Event.toKey?}

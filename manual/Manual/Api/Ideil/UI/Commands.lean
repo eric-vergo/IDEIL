@@ -21,34 +21,34 @@ shortTitle := "UI.Commands"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Commands +pending}
+{apiModule Ideil.UI.Commands}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Commands-types"
 %%%
 
-{apiDecl Ideil.UI.Command +pending}
+{apiDecl Ideil.UI.Command}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Commands-defs"
 %%%
 
-{apiDecl Ideil.UI.Command.all +pending}
+{apiDecl Ideil.UI.Command.all}
 
-{apiDecl Ideil.UI.Command.guiOnly +pending}
+{apiDecl Ideil.UI.Command.guiOnly}
 
-{apiDecl Ideil.UI.Command.hidden +pending}
+{apiDecl Ideil.UI.Command.hidden}
 
-{apiDecl Ideil.UI.Command.title +pending}
+{apiDecl Ideil.UI.Command.title}
 
-{apiDecl Ideil.UI.Command.key +pending}
+{apiDecl Ideil.UI.Command.key}
 
-{apiDecl Ideil.UI.Command.ofKey? +pending}
+{apiDecl Ideil.UI.Command.ofKey?}
 
-{apiDecl Ideil.UI.Command.noMru +pending}
+{apiDecl Ideil.UI.Command.noMru}
 
-{apiDecl Ideil.UI.Command.helpKeys +pending}
+{apiDecl Ideil.UI.Command.helpKeys}
 
-{apiDecl Ideil.UI.Command.notAvailable +pending}
+{apiDecl Ideil.UI.Command.notAvailable}

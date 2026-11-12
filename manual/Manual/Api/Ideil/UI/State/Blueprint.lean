@@ -21,24 +21,24 @@ shortTitle := "UI.State.Blueprint"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Blueprint +pending}
+{apiModule Ideil.UI.State.Blueprint}
 
 # Types
 %%%
 tag := "api-Ideil.UI.State.Blueprint-types"
 %%%
 
-{apiDecl Ideil.UI.BlueprintUpdate +pending}
+{apiDecl Ideil.UI.BlueprintUpdate}
 
-{apiDecl Ideil.UI.BlueprintPending +pending}
+{apiDecl Ideil.UI.BlueprintPending}
 
-{apiDecl Ideil.UI.BlueprintState +pending}
+{apiDecl Ideil.UI.BlueprintState}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Blueprint-defs"
 %%%
 
-{apiDecl Ideil.UI.BlueprintState.apply +pending}
+{apiDecl Ideil.UI.BlueprintState.apply}
 
-{apiDecl Ideil.UI.BlueprintState.port? +pending}
+{apiDecl Ideil.UI.BlueprintState.port?}

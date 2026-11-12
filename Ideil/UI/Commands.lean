@@ -1,147 +1,367 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
-# Commands (WP2-P1)
+# Commands
 
 The closed list of editor commands. Every key binding (`Ideil.UI.KeyMap`), the command palette
 and the key reference name a `Command`; what a command does is `Command.run`
-(`Ideil/UI/Run.lean`, which tries the handlers of `Ideil/UI/RunCore.lean` and of the later
-packages in turn). This file has no dependencies so that `State` can mention commands
+(`Ideil/UI/Run.lean`, which tries the handlers of `Ideil/UI/RunCore.lean` and of the other
+`Run*` modules in turn). This file has no dependencies so that `State` can mention commands
 (`QuickPick.Mode.input`'s `onAccept`).
 -/
 
 namespace Ideil.UI
 
+/-- An editor command. Each constructor's docstring is its palette title (`Command.title`); the
+comments above a group say what the group does. -/
 inductive Command where
-  | save | quit | undo | redo | redraw | restartEngine | build
-  | cut | copy | paste | selectAll
-  | find | findReplace | findNext | findPrev | replaceOne | replaceAll
-  | gotoLine | palette | quickOpen | outline | help
-  | toggleComment | duplicateLine | moveLineUp | moveLineDown
-  | wordLeft | wordRight | deleteWordLeft | deleteWordRight
-  | nextDiag | prevDiag | problems | toggleSidebar | focusNext | toggleInfoview | pinInfoview
-  | gotoDefinition | back | forward | hover | references | rename | completion
-  | newFile | closeTab | nextTab | prevTab
-  | revealInSidebar | refreshTree | zoomIn | zoomOut | zoomReset | toggleAbbrev
-  /- WP2-P1 additions (docs/decisions/WP2-P1-keymap.md): `Cmd.saveAll` (WP2-C) needed a
-  command, Shift-F6 cycles the focus backwards, Ctrl-Shift-Left/Right change the sidebar width. -/
-  | saveAll | focusPrev | sidebarNarrower | sidebarWider
-  /-- F1b: replace the buffer with its crash-recovery copy `<file>.ideil-recover`. -/
+  /-- File: Save. -/
+  | save
+  /-- Quit. -/
+  | quit
+  /-- Undo. -/
+  | undo
+  /-- Redo. -/
+  | redo
+  /-- Redraw Screen. -/
+  | redraw
+  /-- Lean: Restart Engine. -/
+  | restartEngine
+  /-- Lean: Build Project (lake build). -/
+  | build
+  /-- Cut. -/
+  | cut
+  /-- Copy. -/
+  | copy
+  /-- Paste. -/
+  | paste
+  /-- Select All. -/
+  | selectAll
+  /-- Find. -/
+  | find
+  /-- Replace. -/
+  | findReplace
+  /-- Find Next. -/
+  | findNext
+  /-- Find Previous. -/
+  | findPrev
+  /-- Replace One. -/
+  | replaceOne
+  /-- Replace All. -/
+  | replaceAll
+  /-- Go to Line… -/
+  | gotoLine
+  /-- Show All Commands. -/
+  | palette
+  /-- Go to File… -/
+  | quickOpen
+  /-- Go to Symbol in File… -/
+  | outline
+  /-- Help: Key Reference. -/
+  | help
+  /-- Toggle Line Comment. -/
+  | toggleComment
+  /-- Duplicate Line. -/
+  | duplicateLine
+  /-- Move Line Up. -/
+  | moveLineUp
+  /-- Move Line Down. -/
+  | moveLineDown
+  /-- Cursor Word Left. -/
+  | wordLeft
+  /-- Cursor Word Right. -/
+  | wordRight
+  /-- Delete Word Left. -/
+  | deleteWordLeft
+  /-- Delete Word Right. -/
+  | deleteWordRight
+  /-- Next Problem. -/
+  | nextDiag
+  /-- Previous Problem. -/
+  | prevDiag
+  /-- View: Problems. -/
+  | problems
+  /-- View: Toggle Sidebar. -/
+  | toggleSidebar
+  /-- Focus Next Pane. -/
+  | focusNext
+  /-- Lean: Toggle Infoview. -/
+  | toggleInfoview
+  /-- Infoview: Pin/Unpin. -/
+  | pinInfoview
+  /-- Go to Definition. -/
+  | gotoDefinition
+  /-- Go Back. -/
+  | back
+  /-- Go Forward. -/
+  | forward
+  /-- Show Hover. -/
+  | hover
+  /-- Find All References. -/
+  | references
+  /-- Rename Symbol. -/
+  | rename
+  /-- Trigger Completion. -/
+  | completion
+  /-- File: New File. -/
+  | newFile
+  /-- Close Tab. -/
+  | closeTab
+  /-- Next Tab. -/
+  | nextTab
+  /-- Previous Tab. -/
+  | prevTab
+  /-- Reveal in Sidebar. -/
+  | revealInSidebar
+  /-- Sidebar: Refresh. -/
+  | refreshTree
+  /-- View: Zoom In. -/
+  | zoomIn
+  /-- View: Zoom Out. -/
+  | zoomOut
+  /-- View: Reset Zoom. -/
+  | zoomReset
+  /-- Toggle Unicode Abbreviations. -/
+  | toggleAbbrev
+  -- Save all (`Cmd.saveAll`), the focus backwards (Shift-F6), the sidebar's width
+  -- (Ctrl-Shift-Left / Right).
+  /-- File: Save All. -/
+  | saveAll
+  /-- Focus Previous Pane. -/
+  | focusPrev
+  /-- Sidebar: Narrower. -/
+  | sidebarNarrower
+  /-- Sidebar: Wider. -/
+  | sidebarWider
+  /-- Replace the buffer with its crash-recovery copy `<file>.ideil-recover`. -/
   | restoreRecovery
-  /-- WP3-U2: the context menu at the cursor (Shift-F10), close the other tabs, copy the active
-  file's path. -/
-  | contextMenu | closeOtherTabs | copyPath
-  /-- WP3-U10a: the Color Theme quick pick, save the theme file, the presets (Dark+ is the
-  shell's own variant, `State.darkPreset`), the theme file's spec. -/
-  | colorTheme | saveTheme | resetThemeDark | themeLight | themeDark16 | themeCustom
-  /-- WP3-T3: show / hide (and focus) the terminal panel; kill its shell. -/
-  | toggleTerminal | killTerminal
-  /-- F-1 (QA6-110): the infoview's width from the keyboard (Ctrl-Alt-Left / Right). -/
-  | infoviewWider | infoviewNarrower
-  /-- WP3-U4: show / hide the error lens (palette only). -/
+  -- The context menu at the cursor (Shift-F10), close the other tabs, copy the active file's path.
+  /-- Show Context Menu. -/
+  | contextMenu
+  /-- Close Other Tabs. -/
+  | closeOtherTabs
+  /-- File: Copy Path. -/
+  | copyPath
+  -- The Color Theme quick pick, save the theme file, the presets (Dark+ is the shell's own variant,
+  -- `State.darkPreset`), the theme file's spec.
+  /-- Preferences: Color Theme… -/
+  | colorTheme
+  /-- Preferences: Save Theme. -/
+  | saveTheme
+  /-- Preferences: Dark 2026 Theme (Reset). -/
+  | resetThemeDark
+  /-- Preferences: Light Theme. -/
+  | themeLight
+  /-- Preferences: Dark 16-Colour Theme. -/
+  | themeDark16
+  /-- Preferences: Custom Theme (theme.conf). -/
+  | themeCustom
+  -- Show / hide (and focus) the terminal panel; kill its shell.
+  /-- View: Toggle Terminal. -/
+  | toggleTerminal
+  /-- Terminal: Kill Shell. -/
+  | killTerminal
+  -- The infoview's width from the keyboard (Ctrl-Alt-Left / Right).
+  /-- Infoview: Wider. -/
+  | infoviewWider
+  /-- Infoview: Narrower. -/
+  | infoviewNarrower
+  /-- Show / hide the error lens (palette only). -/
   | toggleErrorLens
-  /-- Round 5 F-3 (QA8-319): View: Toggle Panel (VS Code's Cmd-J): hide the panel, or show it on its tab. -/
+  /-- View: Toggle Panel (VS Code's Cmd-J): hide the panel, or show it on its tab. -/
   | togglePanel
-  /-- Round 5 F-3 (QA8-304): the activity bar gear's Manage menu, beside the gear (VS Code's). -/
+  /-- The activity bar gear's Manage menu, beside the gear (VS Code's). -/
   | manageMenu
-  /-- WP3-U5: project-wide search and replace (the panel's Search tab). -/
-  | findInFiles | replaceInFiles
-  /-- WP3-U6: git (palette only). -/
-  | gitCommit | gitStash | gitRefresh
-  /-- WP3-U7: the side-by-side diff against HEAD / another file, the Comparator audit. -/
-  | gitDiffHead | compareWith | comparatorAudit
-  /-- WP3-U10b: the theme editor tab; reset the theme to the shell's Dark+ (from the editor). -/
-  | openThemeEditor | resetTheme
-  /-- E3: the code actions of the cursor line (Alt-Enter; GUI Ctrl-. / Cmd-.). -/
+  -- Project-wide search and replace (the panel's Search tab).
+  /-- Search: Find in Files… -/
+  | findInFiles
+  /-- Search: Replace in Files… -/
+  | replaceInFiles
+  -- Git (palette only).
+  /-- Git: Commit… -/
+  | gitCommit
+  /-- Git: Stash. -/
+  | gitStash
+  /-- Git: Refresh. -/
+  | gitRefresh
+  -- The side-by-side diff against HEAD / another file, the Comparator audit.
+  /-- Git: Diff with HEAD. -/
+  | gitDiffHead
+  /-- Compare: Active File with… -/
+  | compareWith
+  /-- Comparator: Audit Challenge vs Solution. -/
+  | comparatorAudit
+  -- The theme editor tab; reset the theme to the shell's Dark+ (from the editor).
+  /-- Preferences: Color Theme Editor. -/
+  | openThemeEditor
+  /-- Preferences: Reset Theme. -/
+  | resetTheme
+  /-- The code actions of the cursor line (Alt-Enter; GUI Ctrl-. / Cmd-.). -/
   | quickFix
-  /-- F (QA6-502): reload the active file from disk, dropping its changes. -/
+  /-- Reload the active file from disk, dropping its changes. -/
   | revertFile
-  /-- WP4-W1: Open Folder / Open File (native dialog, else the path prompt), the recent
-  projects and files, the Welcome tab, close the workspace folder; `acceptPathPick` is the path
-  prompt's Enter (palette-hidden, `hidden`). -/
-  | openFolder | openFileDialog | openRecent | showWelcome | closeWorkspace | acceptPathPick
-  /-- Round 4 C3: an image tab's zoom: fit to the area, 1:1. -/
-  | imageFit | imageActual
-  /-- Round 4 C1: the language pick (`RunLang`); `setLanguage n` is its accept (the language's
-  `Lang.name`; not in the palette). -/
-  | changeLanguage | setLanguage (name : String)
-  /-- Round 4 W3: forget the palette's recently used commands (`State.commandMru`). -/
+  -- Open Folder / Open File (native dialog, else the path prompt), the recent projects and files,
+  -- the Welcome tab, close the workspace folder; `acceptPathPick` is the path prompt's Enter
+  -- (palette-hidden, `hidden`).
+  /-- File: Open Folder… -/
+  | openFolder
+  /-- File: Open File… -/
+  | openFileDialog
+  /-- File: Open Recent… -/
+  | openRecent
+  /-- View: Welcome. -/
+  | showWelcome
+  /-- File: Close Folder. -/
+  | closeWorkspace
+  /-- Open Path. -/
+  | acceptPathPick
+  -- An image tab's zoom: fit to the area, 1:1.
+  /-- Image: Fit to Window. -/
+  | imageFit
+  /-- Image: Actual Size. -/
+  | imageActual
+  -- The language pick (`RunLang`); `setLanguage n` is its accept (the language's `Lang.name`; not
+  -- in the palette).
+  /-- Change Language Mode. -/
+  | changeLanguage
+  /-- Change Language Mode: <language>. -/
+  | setLanguage (name : String)
+  /-- Forget the palette's recently used commands (`State.commandMru`). -/
   | clearCommandMru
-  /-- Round 4 C2: the Markdown preview of the active Markdown tab (`RunMarkdown`). -/
-  | mdPreview | mdPreviewSide
-  /-- Round 4 C4: the split editor (`RunSplit`): split right, join, focus a group, move the
-  active tab to the other group, open the active tab to the side. -/
-  | splitEditor | joinEditors | focusGroup1 | focusGroup2 | focusOtherGroup | moveTabToOther | openToSide
-  /-- Round 4 W2: reopen the tabs of the current folder's session (`RunSession`). -/
+  -- The Markdown preview of the active Markdown tab (`RunMarkdown`).
+  /-- Markdown: Open Preview. -/
+  | mdPreview
+  /-- Markdown: Open Preview to the Side. -/
+  | mdPreviewSide
+  -- The split editor (`RunSplit`): split right, join, focus a group, move the active tab to the
+  -- other group, open the active tab to the side.
+  /-- View: Split Editor Right. -/
+  | splitEditor
+  /-- View: Join Editors. -/
+  | joinEditors
+  /-- View: Focus First Editor Group. -/
+  | focusGroup1
+  /-- View: Focus Second Editor Group. -/
+  | focusGroup2
+  /-- View: Focus Other Editor Group. -/
+  | focusOtherGroup
+  /-- View: Move Tab to Other Group. -/
+  | moveTabToOther
+  /-- View: Open to the Side. -/
+  | openToSide
+  /-- Reopen the tabs of the current folder's session (`RunSession`). -/
   | restoreSession
-  /-- Round 4 B3: the GUI's web window (`RunWeb`): a URL prompt that opens it, close it. -/
-  | openUrlInWebView | closeWebView
-  /-- Round 4 B1: the Verso blueprint (`RunBlueprint`): build, build and serve, stop the server,
-  open (the reader tab, B2), open the served site in the web window (B3) or the browser; cancel
-  the running build. -/
-  | blueprintBuild | blueprintServe | blueprintStop | blueprintOpen | blueprintOpenWeb
-  | blueprintOpenBrowser | buildCancel
-  -- B4 begin
-  /-- Round 4 B4: the hosted documentation page of the identifier at the cursor (`RunDocs`). -/
+  -- Web views (`RunWeb`): a URL prompt that opens the URL in a new web tab; close the active
+  -- web tab.
+  /-- View: Open URL in Web View… -/
+  | openUrlInWebView
+  /-- View: Close Web View. -/
+  | closeWebView
+  -- The Verso blueprint (`RunBlueprint`): build, build and serve, stop the server, open (the reader
+  -- tab), open the served site in a web tab or the browser; cancel the running build.
+  /-- Blueprint: Build. -/
+  | blueprintBuild
+  /-- Blueprint: Build and Serve. -/
+  | blueprintServe
+  /-- Blueprint: Stop Server. -/
+  | blueprintStop
+  /-- Blueprint: Open. -/
+  | blueprintOpen
+  /-- Blueprint: Open in Web View. -/
+  | blueprintOpenWeb
+  /-- Blueprint: Open in Browser. -/
+  | blueprintOpenBrowser
+  /-- Build: Cancel. -/
+  | buildCancel
+  /-- The hosted documentation page of the identifier at the cursor (`RunDocs`). -/
   | openDocs
-  -- B4 end
-  -- B6 begin
-  /-- Round 4 B6: the scratchpad panel (`RunScratch`): show it, run / clear / pick from the history
-  (the panel's `[Run] [Clear] [History]` buttons); `scratchFill t` is the history pick's accept
-  (puts `t` in the input; not in the palette). -/
-  | scratchpad | scratchRun | scratchClear | scratchHistory | scratchFill (text : String)
-  -- B6 end
-  -- M1 begin
-  /-- Round 4 M1: the find bar's `[Aa]` (match case on / off / smart; Alt-C in the bar). -/
+  -- The scratchpad panel (`RunScratch`): show it, run / clear / pick from the history (the panel's
+  -- `[Run] [Clear] [History]` buttons); `scratchFill t` is the history pick's accept (puts `t` in
+  -- the input; not in the palette).
+  /-- Lean: Scratchpad. -/
+  | scratchpad
+  /-- Scratchpad: Run. -/
+  | scratchRun
+  /-- Scratchpad: Clear. -/
+  | scratchClear
+  /-- Scratchpad: History… -/
+  | scratchHistory
+  /-- Scratchpad: Use <text>. -/
+  | scratchFill (text : String)
+  /-- The find bar's `[Aa]` (match case on / off / smart; Alt-C in the bar). -/
   | findToggleCase
-  -- M1 end
-  -- M2 begin
-  /-- Round 4 M2: the Explorer's New File… / New Folder… / Rename… / Delete… (the selected tree row,
-  else the active file; `RunTreeOps`); `treeOpAccept` is the name prompt's Enter (hidden). -/
-  | treeNewFile | treeNewFolder | treeRename | treeDelete | treeOpAccept
-  /-- Round 4 M2: the panel header's `[+]` (a fresh shell) and `[⟳]` on the Search tab (the last
-  search again). -/
-  | newTerminal | searchAgain
-  -- M2 end
-  -- B5 begin
-  /-- Round 4 B5: `blueprintWorkQueue` (round 5 B7: "Blueprint: Ready to Prove", the site's own
-  page in the web tab; round 4's panel queue is gone) and the project-wide sorry tracker (the
-  Sorries tab; the command re-scans, so it is also its `[Refresh]`). -/
-  | blueprintWorkQueue | sorryTracker
-  -- B5 end
-  -- M3 begin
-  /-- Round 4 M3: show / hide the GUI scrollbars (`ChromePrefs.scrollbars`; View menu). -/
+  -- The Explorer's New File… / New Folder… / Rename… / Delete… (the selected tree row, else the
+  -- active file; `RunTreeOps`); `treeOpAccept` is the name prompt's Enter (hidden).
+  /-- Explorer: New File… -/
+  | treeNewFile
+  /-- Explorer: New Folder… -/
+  | treeNewFolder
+  /-- Explorer: Rename… -/
+  | treeRename
+  /-- Explorer: Delete… -/
+  | treeDelete
+  /-- Explorer: Accept Name. -/
+  | treeOpAccept
+  -- The panel header's `[+]` (a fresh shell) and `[⟳]` on the Search tab (the last search again).
+  /-- Terminal: New Shell. -/
+  | newTerminal
+  /-- Search: Run Last Search Again. -/
+  | searchAgain
+  -- `blueprintWorkQueue` ("Blueprint: Ready to Prove": the site's own page in a web tab) and the
+  -- project-wide sorry tracker (the Sorries tab; the command re-scans, so it is also its
+  -- `[Refresh]`).
+  /-- Blueprint: Ready to Prove. -/
+  | blueprintWorkQueue
+  /-- Lean: Sorry Tracker. -/
+  | sorryTracker
+  /-- Show / hide the GUI scrollbars (`ChromePrefs.scrollbars`; View menu). -/
   | toggleScrollbars
-  -- M3 end
-  -- B8 begin
-  /-- Round 5 B8: web tabs (`RunWebTab`): move the active web page into its own window / dock the
-  last one back; `blueprintReveal`: the blueprint node of the declaration at the cursor
-  (`RunWebJump`). -/
-  | webDetach | webDock | blueprintReveal
-  -- B8 end
-  -- V2 begin
-  /-- Round 5 V2: the other VS Code presets (`resetThemeDark` is the built-in default: Dark 2026
-  in the GUI and on a truecolour terminal). -/
-  | themeDarkPlus | themeDarkModern | themeLight2026
-  -- V2 end
-  -- B9 begin
-  /-- Round 5 B9: build the blueprint whatever its fingerprint says (`RunBlueprintFresh`);
-  turn rebuild-on-save (the `blueprintAutoRebuild` setting) on or off. -/
-  | blueprintRebuildForce | blueprintAutoRebuildToggle
-  -- B9 end
-  -- A3 begin
-  /-- Round 6 A3: the find bar's `[ab]` (whole word) and `[.*]` (regular expression); the same
-  three toggles for Find in Files (the Search tab's header; the search runs again). -/
-  | findToggleWord | findToggleRegex | searchToggleCase | searchToggleWord | searchToggleRegex
-  -- A3 end
-  -- math preview begin
+  -- Web tabs (`RunWebTab`): move the active web page into its own window / dock the last one back;
+  -- `blueprintReveal`: the blueprint node of the declaration at the cursor (`RunWebJump`).
+  /-- View: Move Web Page to New Window. -/
+  | webDetach
+  /-- View: Dock Web Page. -/
+  | webDock
+  /-- Blueprint: Reveal in Blueprint. -/
+  | blueprintReveal
+  -- The other VS Code presets (`resetThemeDark` is the built-in default: Dark 2026 in the GUI and
+  -- on a truecolour terminal).
+  /-- Preferences: Dark+ Theme. -/
+  | themeDarkPlus
+  /-- Preferences: Dark Modern Theme. -/
+  | themeDarkModern
+  /-- Preferences: Light 2026 Theme. -/
+  | themeLight2026
+  -- Build the blueprint whatever its fingerprint says (`RunBlueprintFresh`); turn rebuild-on-save
+  -- (the `blueprintAutoRebuild` setting) on or off.
+  /-- Blueprint: Rebuild (force). -/
+  | blueprintRebuildForce
+  /-- Blueprint: Toggle Rebuild on Save. -/
+  | blueprintAutoRebuildToggle
+  -- The find bar's `[ab]` (whole word) and `[.*]` (regular expression); the same three toggles for
+  -- Find in Files (the Search tab's header; the search runs again).
+  /-- Find: Toggle Whole Word. -/
+  | findToggleWord
+  /-- Find: Toggle Regular Expression. -/
+  | findToggleRegex
+  /-- Search: Toggle Match Case. -/
+  | searchToggleCase
+  /-- Search: Toggle Whole Word. -/
+  | searchToggleWord
+  /-- Search: Toggle Regular Expression. -/
+  | searchToggleRegex
   /-- Turn the inline math preview (the `mathPreview` setting) on or off. -/
   | toggleMathPreview
-  -- math preview end
-  -- D1 begin
-  /-- The Help menu: the IDEiL manual in a web tab (`RunHelp`; the terminal: the standalone viewer,
-  else the browser), and the product line with the version. The key reference is `help`
-  (`helpKeys`). -/
-  | helpDocs | helpAbout
-  -- D1 end
+  -- The Help menu: the IDEiL manual in a web tab (`RunHelp`; the terminal: the standalone viewer,
+  -- else the browser), and the product line with the version. The key reference is `help`
+  -- (`helpKeys`).
+  /-- Help: Documentation. -/
+  | helpDocs
+  /-- Help: About IDEiL. -/
+  | helpAbout
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -161,55 +381,56 @@ def all : Array Command := #[
   saveAll, focusPrev, sidebarNarrower, sidebarWider, restoreRecovery,
   contextMenu, closeOtherTabs, copyPath,
   colorTheme, saveTheme, resetThemeDark, themeLight, themeDark16, themeCustom,
-  toggleTerminal, killTerminal,  -- WP3-T3
-  infoviewWider, infoviewNarrower,  -- F-1
-  toggleErrorLens,  -- WP3-U4
-  togglePanel, manageMenu,  -- round 5 F-3
-  findInFiles, replaceInFiles,  -- WP3-U5
-  gitCommit, gitStash, gitRefresh,  -- WP3-U6
-  gitDiffHead, compareWith, comparatorAudit,  -- WP3-U7
-  openThemeEditor, resetTheme,  -- WP3-U10b
-  quickFix,  -- E3
-  revertFile,  -- F (QA6-502)
-  openFolder, openFileDialog, openRecent, showWelcome, closeWorkspace, acceptPathPick,  -- WP4-W1
-  imageFit, imageActual,  -- round 4 C3
-  changeLanguage,  -- round 4 C1
-  clearCommandMru,  -- round 4 W3
-  mdPreview, mdPreviewSide,  -- round 4 C2
-  splitEditor, joinEditors, focusGroup1, focusGroup2, focusOtherGroup, moveTabToOther, openToSide,  -- round 4 C4
-  restoreSession,  -- round 4 W2
-  openUrlInWebView, closeWebView,  -- round 4 B3
-  blueprintBuild, blueprintServe, blueprintStop, blueprintOpen, blueprintOpenWeb, blueprintOpenBrowser, buildCancel,  -- round 4 B1
-  openDocs,  -- round 4 B4
-  scratchpad, scratchRun, scratchClear, scratchHistory,  -- round 4 B6
-  findToggleCase,  -- round 4 M1
-  treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,  -- round 4 M2
-  blueprintWorkQueue, sorryTracker,  -- round 4 B5
-  toggleScrollbars,  -- round 4 M3
-  webDetach, webDock, blueprintReveal,  -- round 5 B8
-  themeDarkPlus, themeDarkModern, themeLight2026,  -- round 5 V2
-  blueprintRebuildForce, blueprintAutoRebuildToggle,  -- round 5 B9
-  findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,  -- A3
+  toggleTerminal, killTerminal,
+  infoviewWider, infoviewNarrower,
+  toggleErrorLens,
+  togglePanel, manageMenu,
+  findInFiles, replaceInFiles,
+  gitCommit, gitStash, gitRefresh,
+  gitDiffHead, compareWith, comparatorAudit,
+  openThemeEditor, resetTheme,
+  quickFix,
+  revertFile,
+  openFolder, openFileDialog, openRecent, showWelcome, closeWorkspace, acceptPathPick,
+  imageFit, imageActual,
+  changeLanguage,
+  clearCommandMru,
+  mdPreview, mdPreviewSide,
+  splitEditor, joinEditors, focusGroup1, focusGroup2, focusOtherGroup, moveTabToOther, openToSide,
+  restoreSession,
+  openUrlInWebView, closeWebView,
+  blueprintBuild, blueprintServe, blueprintStop, blueprintOpen, blueprintOpenWeb,
+    blueprintOpenBrowser, buildCancel,
+  openDocs,
+  scratchpad, scratchRun, scratchClear, scratchHistory,
+  findToggleCase,
+  treeNewFile, treeNewFolder, treeRename, treeDelete, treeOpAccept, newTerminal, searchAgain,
+  blueprintWorkQueue, sorryTracker,
+  toggleScrollbars,
+  webDetach, webDock, blueprintReveal,
+  themeDarkPlus, themeDarkModern, themeLight2026,
+  blueprintRebuildForce, blueprintAutoRebuildToggle,
+  findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,
   toggleMathPreview,
-  helpDocs, helpAbout]  -- D1
+  helpDocs, helpAbout]
 
-/-- F1b (QA5-10): commands only the GUI shell can carry out (the palette hides them in the
+/-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
 def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
-  | openUrlInWebView | closeWebView => true  -- round 4 B3
-  | blueprintOpenWeb => true  -- round 4 B1
-  | toggleScrollbars => true  -- round 4 M3: the terminal draws no scrollbars
-  | webDetach | webDock => true  -- round 5 B8: web tabs are GUI only
-  | manageMenu => true  -- round 5 F-3: the activity bar's gear
+  | openUrlInWebView | closeWebView => true
+  | blueprintOpenWeb => true
+  | toggleScrollbars => true  -- the terminal draws no scrollbars
+  | webDetach | webDock => true  -- web tabs are GUI only
+  | manageMenu => true  -- the activity bar's gear
   | _ => false
 
-/-- WP4-W1: commands the palette never lists (internal steps of a prompt). -/
+/-- Commands the palette never lists (internal steps of a prompt). -/
 def hidden : Command → Bool
   | acceptPathPick => true
-  | setLanguage _ => true  -- round 4 W3: a pick's accept (C1), never in the palette or its MRU
-  | scratchFill _ => true  -- round 4 B6: the history pick's accept
-  | treeOpAccept => true  -- round 4 M2: the name prompt's accept
+  | setLanguage _ => true  -- a pick's accept, never in the palette or its MRU
+  | scratchFill _ => true  -- the history pick's accept
+  | treeOpAccept => true  -- the name prompt's accept
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -278,95 +499,94 @@ def title : Command → String
   | copyPath => "File: Copy Path"
   | colorTheme => "Preferences: Color Theme…"
   | saveTheme => "Preferences: Save Theme"
-  | resetThemeDark => "Preferences: Dark 2026 Theme (Reset)"  -- round 5 V2: the new default
+  | resetThemeDark => "Preferences: Dark 2026 Theme (Reset)"  -- the built-in default
   | themeLight => "Preferences: Light Theme"
   | themeDark16 => "Preferences: Dark 16-Colour Theme"
   | themeCustom => "Preferences: Custom Theme (theme.conf)"
-  | toggleTerminal => "View: Toggle Terminal"  -- WP3-T3
+  | toggleTerminal => "View: Toggle Terminal"
   | killTerminal => "Terminal: Kill Shell"
   | infoviewWider => "Infoview: Wider"
   | infoviewNarrower => "Infoview: Narrower"
-  | toggleErrorLens => "View: Toggle Error Lens"  -- WP3-U4
-  | togglePanel => "View: Toggle Panel"  -- round 5 F-3
-  | manageMenu => "Manage…"  -- round 5 F-3
-  | findInFiles => "Search: Find in Files…"  -- WP3-U5
+  | toggleErrorLens => "View: Toggle Error Lens"
+  | togglePanel => "View: Toggle Panel"
+  | manageMenu => "Manage…"
+  | findInFiles => "Search: Find in Files…"
   | replaceInFiles => "Search: Replace in Files…"
-  | gitCommit => "Git: Commit…"  -- WP3-U6
+  | gitCommit => "Git: Commit…"
   | gitStash => "Git: Stash"
   | gitRefresh => "Git: Refresh"
-  | gitDiffHead => "Git: Diff with HEAD"  -- WP3-U7
+  | gitDiffHead => "Git: Diff with HEAD"
   | compareWith => "Compare: Active File with…"
   | comparatorAudit => "Comparator: Audit Challenge vs Solution"
-  | openThemeEditor => "Preferences: Color Theme Editor"  -- WP3-U10b
+  | openThemeEditor => "Preferences: Color Theme Editor"
   | resetTheme => "Preferences: Reset Theme"
-  | quickFix => "Quick Fix…"  -- E3
-  | revertFile => "File: Revert File"  -- F (QA6-502)
-  | openFolder => "File: Open Folder…"  -- WP4-W1
+  | quickFix => "Quick Fix…"
+  | revertFile => "File: Revert File"
+  | openFolder => "File: Open Folder…"
   | openFileDialog => "File: Open File…"
   | openRecent => "File: Open Recent…"
   | showWelcome => "View: Welcome"
   | closeWorkspace => "File: Close Folder"
   | acceptPathPick => "Open Path"
-  | imageFit => "Image: Fit to Window"  -- round 4 C3
+  | imageFit => "Image: Fit to Window"
   | imageActual => "Image: Actual Size"
-  | changeLanguage => "Change Language Mode"  -- round 4 C1
+  | changeLanguage => "Change Language Mode"
   | setLanguage n => s!"Change Language Mode: {n}"
-  | clearCommandMru => "Palette: Clear Recently Used"  -- round 4 W3
-  | mdPreview => "Markdown: Open Preview"  -- round 4 C2
+  | clearCommandMru => "Palette: Clear Recently Used"
+  | mdPreview => "Markdown: Open Preview"
   | mdPreviewSide => "Markdown: Open Preview to the Side"
-  | splitEditor => "View: Split Editor Right"  -- round 4 C4
+  | splitEditor => "View: Split Editor Right"
   | joinEditors => "View: Join Editors"
   | focusGroup1 => "View: Focus First Editor Group"
   | focusGroup2 => "View: Focus Second Editor Group"
   | focusOtherGroup => "View: Focus Other Editor Group"
   | moveTabToOther => "View: Move Tab to Other Group"
   | openToSide => "View: Open to the Side"
-  | restoreSession => "View: Reopen Session Tabs"  -- round 4 W2
-  | openUrlInWebView => "View: Open URL in Web View…"  -- round 4 B3
+  | restoreSession => "View: Reopen Session Tabs"
+  | openUrlInWebView => "View: Open URL in Web View…"
   | closeWebView => "View: Close Web View"
-  | blueprintBuild => "Blueprint: Build"  -- round 4 B1
+  | blueprintBuild => "Blueprint: Build"
   | blueprintServe => "Blueprint: Build and Serve"
   | blueprintStop => "Blueprint: Stop Server"
   | blueprintOpen => "Blueprint: Open"
   | blueprintOpenWeb => "Blueprint: Open in Web View"
   | blueprintOpenBrowser => "Blueprint: Open in Browser"
   | buildCancel => "Build: Cancel"
-  | openDocs => "Go: Open Documentation"  -- round 4 B4
-  | scratchpad => "Lean: Scratchpad"  -- round 4 B6
+  | openDocs => "Go: Open Documentation"
+  | scratchpad => "Lean: Scratchpad"
   | scratchRun => "Scratchpad: Run"
   | scratchClear => "Scratchpad: Clear"
   | scratchHistory => "Scratchpad: History…"
   | scratchFill t => s!"Scratchpad: Use {t}"
-  | findToggleCase => "Find: Toggle Match Case"  -- round 4 M1
-  | treeNewFile => "Explorer: New File…"  -- round 4 M2
+  | findToggleCase => "Find: Toggle Match Case"
+  | treeNewFile => "Explorer: New File…"
   | treeNewFolder => "Explorer: New Folder…"
   | treeRename => "Explorer: Rename…"
   | treeDelete => "Explorer: Delete…"
   | treeOpAccept => "Explorer: Accept Name"
   | newTerminal => "Terminal: New Shell"
   | searchAgain => "Search: Run Last Search Again"
-  | blueprintWorkQueue => "Blueprint: Ready to Prove"  -- round 4 B5; round 5 B7: the site's page
+  | blueprintWorkQueue => "Blueprint: Ready to Prove"  -- the site's page
   | sorryTracker => "Lean: Sorry Tracker"
-  | toggleScrollbars => "View: Toggle Scrollbars"  -- round 4 M3
-  | webDetach => "View: Move Web Page to New Window"  -- round 5 B8
-  | themeDarkPlus => "Preferences: Dark+ Theme"  -- round 5 V2
+  | toggleScrollbars => "View: Toggle Scrollbars"
+  | webDetach => "View: Move Web Page to New Window"
+  | themeDarkPlus => "Preferences: Dark+ Theme"
   | themeDarkModern => "Preferences: Dark Modern Theme"
   | themeLight2026 => "Preferences: Light 2026 Theme"
   | webDock => "View: Dock Web Page"
   | blueprintReveal => "Blueprint: Reveal in Blueprint"
-  | blueprintRebuildForce => "Blueprint: Rebuild (force)"  -- round 5 B9
+  | blueprintRebuildForce => "Blueprint: Rebuild (force)"
   | blueprintAutoRebuildToggle => "Blueprint: Toggle Rebuild on Save"
-  | findToggleWord => "Find: Toggle Whole Word"  -- A3
+  | findToggleWord => "Find: Toggle Whole Word"
   | findToggleRegex => "Find: Toggle Regular Expression"
   | searchToggleCase => "Search: Toggle Match Case"
   | searchToggleWord => "Search: Toggle Whole Word"
   | searchToggleRegex => "Search: Toggle Regular Expression"
   | toggleMathPreview => "Lean: Toggle Math Preview"
-  | helpDocs => "Help: Documentation"  -- D1
+  | helpDocs => "Help: Documentation"
   | helpAbout => "Help: About IDEiL"
 
-
-/-- Round 4 W3: the command's stable name for `~/.config/ideil/commands`: its constructor name
+/-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments
 (`setLanguage "Lean 4"`) keeps only its name. Unique over `all` (pinned by a unit test). -/
 def key (c : Command) : String :=
@@ -374,24 +594,25 @@ def key (c : Command) : String :=
   let head := (r.splitOn " ").headD r
   (head.splitOn ".").getLastD head
 
-/-- Round 4 W3: the command of `key` among `all` (`none`: unknown or not listable). -/
+/-- The command of `key` among `all` (`none`: unknown or not listable). -/
 def ofKey? (k : String) : Option Command := all.find? (·.key == k)
 
-/-- Round 4 W3: commands that never enter the recently used list: the ones that carry an
+/-- Commands that never enter the recently used list: the ones that carry an
 argument (`setLanguage`: a pick's accept, not in `all`), `clearCommandMru` itself, and the
 two that would always top the list from the menu bar without being worth repeating (`palette`:
 View ▸ Command Palette…; `quit`). W1's `hidden` commands are excluded too. -/
 def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
-  | scratchFill _ | scratchRun | scratchClear | scratchHistory => true  -- round 4 B6: panel buttons, a pick's accept
-  | treeOpAccept => true  -- round 4 M2
+  -- panel buttons, a pick's accept
+  | scratchFill _ | scratchRun | scratchClear | scratchHistory => true
+  | treeOpAccept => true
   | _ => false
 
 /-- The Help menu's Key Reference (the key reference overlay, `Mode.help`): the same command as
 `help`, under the Help menu's name. -/
 @[match_pattern] abbrev helpKeys : Command := help
 
-/-- The message of a command that has no implementation yet (later packages add them). -/
+/-- The message of a command no handler of `Command.handlers` takes. -/
 def notAvailable (c : Command) : String := "Not available yet: " ++ c.title
 
 end Command

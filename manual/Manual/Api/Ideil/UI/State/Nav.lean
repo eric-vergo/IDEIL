@@ -21,21 +21,21 @@ shortTitle := "UI.State.Nav"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Nav +pending}
+{apiModule Ideil.UI.State.Nav}
 
 # Types
 %%%
 tag := "api-Ideil.UI.State.Nav-types"
 %%%
 
-{apiDecl Ideil.UI.NavKind +pending}
+{apiDecl Ideil.UI.NavKind}
 
-{apiDecl Ideil.UI.UIGoalTermHover +pending}
+{apiDecl Ideil.UI.UIGoalTermHover}
 
-{apiDecl Ideil.UI.UICodeAction +pending}
+{apiDecl Ideil.UI.UICodeAction}
 
-{apiDecl Ideil.UI.CodeActionTrack +pending}
+{apiDecl Ideil.UI.CodeActionTrack}
 
-{apiDecl Ideil.UI.NavRequest +pending}
+{apiDecl Ideil.UI.NavRequest}
 
-{apiDecl Ideil.UI.NavAnswer +pending}
+{apiDecl Ideil.UI.NavAnswer}

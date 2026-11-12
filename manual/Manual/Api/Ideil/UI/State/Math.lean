@@ -21,43 +21,47 @@ shortTitle := "UI.State.Math"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Math +pending}
+{apiModule Ideil.UI.State.Math}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Math-defs"
 %%%
 
-{apiDecl Ideil.UI.State.mathActive +pending}
+{apiDecl Ideil.UI.State.mathActive}
 
-{apiDecl Ideil.UI.State.mathTouch +pending}
+{apiDecl Ideil.UI.State.mathTouch}
 
-{apiDecl Ideil.UI.State.revealed +pending}
+{apiDecl Ideil.UI.State.revealed}
 
-{apiDecl Ideil.UI.State.mathBitmaps +pending}
+{apiDecl Ideil.UI.State.mathBitmaps}
 
-{apiDecl Ideil.UI.State.mathKeyOf +pending}
+{apiDecl Ideil.UI.State.mathKeyOf}
 
-{apiDecl Ideil.UI.State.mathImg? +pending}
+{apiDecl Ideil.UI.State.mathImg?}
 
-{apiDecl Ideil.UI.State.mathTooTall +pending}
+{apiDecl Ideil.UI.State.mathTooTall}
 
-{apiDecl Ideil.UI.State.mathReadyKey? +pending}
+{apiDecl Ideil.UI.State.mathReadyKey?}
 
-{apiDecl Ideil.UI.State.mathError? +pending}
+{apiDecl Ideil.UI.State.mathError?}
 
-{apiDecl Ideil.UI.State.mathErrorText +pending}
+{apiDecl Ideil.UI.State.mathErrorText}
 
-{apiDecl Ideil.UI.State.mathCells +pending}
+{apiDecl Ideil.UI.State.mathCells}
 
-{apiDecl Ideil.UI.State.mathBlockRows +pending}
+{apiDecl Ideil.UI.State.mathBlockRows}
 
-{apiDecl Ideil.UI.State.lineMapAt +pending}
+{apiDecl Ideil.UI.State.lineMapAt}
 
-{apiDecl Ideil.UI.State.lineMap +pending}
+{apiDecl Ideil.UI.State.lineMap}
 
-{apiDecl Ideil.UI.State.mathExtraRows +pending}
+{apiDecl Ideil.UI.State.mathExtraRows}
 
-{apiDecl Ideil.UI.State.viewRows +pending}
+{apiDecl Ideil.UI.State.viewRows}
 
-{apiDecl Ideil.UI.State.editorCellOff? +pending}
+{apiDecl Ideil.UI.State.editorCellOff?}
+
+{apiDecl Ideil.UI.State.mathBlockAt?}
+
+{apiDecl Ideil.UI.State.displaySpan?}

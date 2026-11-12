@@ -21,21 +21,21 @@ shortTitle := "UI.Launch"
 
 *Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:* {ref "arch-overview"}[The Overall Picture]
 
-{apiModule Ideil.UI.Launch +pending}
+{apiModule Ideil.UI.Launch}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Launch-defs"
 %%%
 
-{apiDecl Ideil.UI.Launch.unreadable +pending}
+{apiDecl Ideil.UI.Launch.unreadable}
 
-{apiDecl Ideil.UI.Launch.defaultEngine +pending}
+{apiDecl Ideil.UI.Launch.defaultEngine}
 
-{apiDecl Ideil.UI.Launch.requested +pending}
+{apiDecl Ideil.UI.Launch.requested}
 
-{apiDecl Ideil.UI.Launch.chooseEngine +pending}
+{apiDecl Ideil.UI.Launch.chooseEngine}
 
-{apiDecl Ideil.UI.Launch.splitArgs +pending}
+{apiDecl Ideil.UI.Launch.splitArgs}
 
-{apiDecl Ideil.UI.Launch.guiFont +pending}
+{apiDecl Ideil.UI.Launch.guiFont}

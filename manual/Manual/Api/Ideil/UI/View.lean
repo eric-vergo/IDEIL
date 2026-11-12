@@ -21,15 +21,15 @@ shortTitle := "UI.View"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.View +pending}
+{apiModule Ideil.UI.View}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.View-defs"
 %%%
 
-{apiDecl Ideil.UI.tabDecos +pending}
+{apiDecl Ideil.UI.tabDecos}
 
-{apiDecl Ideil.UI.decorations +pending}
+{apiDecl Ideil.UI.decorations}
 
-{apiDecl Ideil.UI.render +pending}
+{apiDecl Ideil.UI.render}

@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.State
 import Ideil.Term.Input
 import Ideil.Edit.Indent
@@ -8,70 +12,75 @@ import Ideil.Edit.LineOps
 
 The pure pieces `Ideil.UI.Update` dispatches to: edits and movements, tabs, focus and pane
 scrolling, prompts, the text-editing keys (`normalKey`), mouse handling and the selection
-keys (`modKey`). They were the body of `Update.lean` until WP2-P1 split the key dispatch
-(`KeyMap` → `Command.run` → these) into `Update.lean`, so that command handlers
-(`Ideil/UI/RunCore.lean` and the later packages' `Run*.lean`) can use them.
+keys (`modKey`). The key dispatch (`KeyMap` → `Command.run` → these) is in `Update.lean`;
+these are separate so that the command handlers (`Ideil/UI/RunCore.lean` and the other
+`Run*.lean`) can use them.
+
+## References
+
+* `docs/decisions/WP6-F1-tex-guard.md`: a backslash typed inside a formula is TeX.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-
-/-- F-A (QA6-A02): a key name as the shell shows it: `Ctrl-` is `Cmd-` in the macOS GUI (which
+/-- A key name as the shell shows it: `Ctrl-` is `Cmd-` in the macOS GUI (which
 reads Cmd as Ctrl; these keys are not ones macOS keeps, see `KeyMap.macLabel`). -/
 def State.shellKey (s : State) (l : String) : String :=
   if s.isGui && System.Platform.isOSX then l.replace "Ctrl-" "Cmd-" else l
 
-/-- F-A (QA6-A14): the quit confirmation names the unsaved files (two, then a count) and offers
+/-- The quit confirmation names the unsaved files (two, then a count) and offers
 Save All (`Ctrl-S` while it is shown). -/
 def State.quitPromptFor (s : State) : String :=
-  let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)  -- round 4 C4
+  let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
-  -- F-1 (QA6-121): a command running in the terminal panel is named too (quitting ends it)
+  -- a command running in the terminal panel is named too (quitting ends it)
   let term := if s.term.busy && s.term.alive then "A command is running in the terminal. " else ""
   if names.isEmpty then s!"{term}{s.shellKey "Ctrl-Q"} again quits and ends it, Esc cancels" else
   s!"{term}Unsaved changes in {shown}{more}. {s.shellKey "Ctrl-Q"} again discards, {s.shellKey "Ctrl-S"} saves all, Esc cancels"
 
--- M1 begin: the confirmations as dialogs (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`)
+-- the confirmations as dialogs (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`)
 
-/-- Round 4 M1: the quit dialog shown with `Mode.confirmQuit`: `[Save All] [Discard] [Cancel]`
+/-- The quit dialog shown with `Mode.confirmQuit`: `[Save All] [Discard] [Cancel]`
 (`[Quit] [Cancel]` when only the terminal's command is in the way); Ctrl-Q discards and Ctrl-S
 saves all, as the message-line prompt's keys did. -/
 def State.quitDialog (s : State) : Dialog :=
   let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
-  let term := if s.term.busy && s.term.alive then #["A command is running in the terminal; quitting ends it."] else #[]
+  let term := if s.term.busy && s.term.alive then
+    #["A command is running in the terminal; quitting ends it."] else #[]
   if names.isEmpty then
-    { title := "Quit", body := term, buttons := #[("Quit", .discard), ("Cancel", .cancel)], sel := 1,
+    { title := "Quit", body := term, buttons := #[("Quit", .discard), ("Cancel", .cancel)], sel :=
+      1,
       keys := #[(.ctrl 'q', 0)] }
   else
     { title := "Quit", body := #[s!"Unsaved changes in {shown}{more}."] ++ term,
       buttons := #[("Save All", .saveAll), ("Discard", .discard), ("Cancel", .cancel)],
       keys := #[(.ctrl 's', 0), (.ctrl 'q', 1)] }
 
-/-- Round 4 M1: the close dialog of a dirty tab (`Mode.confirmClose i`): `[Save] [Discard]
+/-- The close dialog of a dirty tab (`Mode.confirmClose i`): `[Save] [Discard]
 [Cancel]`; Ctrl-W discards (closes), as before. -/
 def State.closeDialogFor (name : String) : Dialog :=
   { title := "Close Tab", body := #[s!"Unsaved changes in {name}."],
-    buttons := #[("Save", .save), ("Discard", .discard), ("Cancel", .cancel)], keys := #[(.ctrl 'w', 1)] }
+    buttons := #[("Save", .save), ("Discard", .discard), ("Cancel", .cancel)], keys :=
+      #[(.ctrl 'w', 1)] }
 
-/-- Round 4 M1: the dialog of a save that found the file changed on disk: `[Overwrite] [Revert]
+/-- The dialog of a save that found the file changed on disk: `[Overwrite] [Revert]
 [Cancel]`, Cancel selected; Ctrl-S overwrites, as before. -/
 def State.overwriteDialog (name : String) : Dialog :=
   { title := "File Changed on Disk", body := #[s!"{name} changed on disk since it was opened."],
     buttons := #[("Overwrite", .overwrite), ("Revert", .revert), ("Cancel", .cancel)], sel := 2,
     keys := #[(.ctrl 's', 0)] }
 
--- M1 end
-
 namespace State
 
+/-- The message for an edit on a read-only tab. -/
 def readOnlyMessage : String := "Read-only file: edits are disabled"
 
-/-- F1b (QA5-07): `dirty` and `savedLines` after the buffer of `d` becomes `b`. A clean document's
+/-- `dirty` and `savedLines` after the buffer of `d` becomes `b`. A clean document's
 current lines are its saved text (recorded here, so the shell's load and save need no hook);
 coming back to them (an edit, undo or redo) makes the document clean again. Unchanged lines
 share pointers, so the comparison is cheap. (The shell drops the recovery copy of a tab that is
@@ -87,10 +96,12 @@ cursor. The comparison is cheap: unchanged lines share pointers. Read-only tabs 
 def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State × Array Cmd :=
   if s.readOnly then s.say readOnlyMessage else
   let b := f s.buf
-  if b.lines == s.buf.lines then (s.modifyDoc fun d => { d with buf := b, anchor := none }, #[]) else
+  if b.lines == s.buf.lines then
+    (s.modifyDoc fun d => { d with buf := b, anchor := none }, #[]) else
   let o := s.buf.cur
   let delta : Int := Int.ofNat b.lineCount - Int.ofNat s.buf.lineCount
-  let lenDelta : Int := Int.ofNat (b.getLine o.line).length - Int.ofNat (s.buf.getLine o.line).length
+  let lenDelta : Int :=
+    Int.ofNat (b.getLine o.line).length - Int.ofNat (s.buf.getLine o.line).length
   let diagnostics := shiftDiags s.diagnostics o b.cur delta lenDelta
   -- line splits and joins are their own undo steps
   let kind := if delta != 0 then .other else kind
@@ -99,7 +110,7 @@ def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State
     let (dirty, savedLines) := dirtyAfter d b
     { d with buf := b, undo := d.undo.recordGrouped d.buf b.cur kind now,
              doc := { d.doc with dirty }, savedLines, diagnostics, anchor := none,
-             hl := d.hl.invalidateFrom b.lines },  -- P3: lexer cache
+             hl := d.hl.invalidateFrom b.lines },  -- lexer cache
    #[.docChanged])
 
 /-- An inserting edit: replaces the selection first (one undo step). -/
@@ -132,7 +143,7 @@ def vertMove (s : State) (down : Bool) : State × (Buffer → Buffer) :=
   let len := (s.buf.getLine t).length
   let m := s.lineMapAt t 0
   let c := min (m.toBuffer goal 0) len
-  -- round 6 M2 (`docs/decisions/WP6-M2-renderer.md`): landing on a concealed formula reveals it, so
+  -- landing on a concealed formula reveals it, so
   -- the caret goes to the goal column of its source (where it will be drawn), not to the formula's
   -- edge; a line holding only a one-line display formula (empty on screen) likewise
   let landed := (s.cur.math.on t).find? fun sp => sp.start ≤ c && c ≤ sp.stop &&
@@ -143,7 +154,7 @@ def vertMove (s : State) (down : Bool) : State × (Buffer → Buffer) :=
   let q : Pos := ⟨t, c⟩
   (s.modifyDoc fun d => { d with goalDisp := some (q, goal) }, fun b => b.setCursor q)
 
-/-- Round 6 M2: the lines Page Up / Down move with the math preview on: as many as fill `page`
+/-- The lines Page Up / Down move with the math preview on: as many as fill `page`
 rows, display blocks counted (at least one); `page` otherwise. -/
 def pageLines (s : State) (down : Bool) (page : Nat) : Nat := Id.run do
   if !s.mathActive then return page
@@ -184,21 +195,21 @@ def selectAll (s : State) : State :=
     let (a, b) := d.buf.selectAll
     { d with anchor := some a, buf := b, undo := d.undo.breakGroup }
 
-/-! ## Tabs (WP2-C) -/
+/-! ## Tabs -/
 
-/-- F-4 (QA6-418): where the cursor is, for the back / forward history (`none` in an
+/-- Where the cursor is, for the back / forward history (`none` in an
 untitled tab). -/
 def navHere? (s : State) : Option NavLoc :=
   if s.doc.path.toString.isEmpty then none else some ⟨s.doc.path, s.buf.cur⟩
 
-/-- Remember the current place in the back history (F-4, QA6-418: a file switch is a jump). -/
+/-- Remember the current place in the back history (a file switch counts as a jump). -/
 def recordNav (s : State) : State :=
   match s.navHere? with
   | some l => { s with nav := s.nav.push l }
   | none => s
 
-/-- Make tab `i` active (emits `docSwitched`; no-op for the active tab). `record` (F-4, QA6-418): the place left goes to the back history (off
-for back / forward themselves). -/
+/-- Make tab `i` active (emits `docSwitched`; no-op for the active tab). `record`: the place left
+goes to the back history (off for back / forward themselves). -/
 def switchTab (s : State) (i : Nat) (record : Bool := true) : State × Array Cmd :=
   if i ≥ s.docs.size || i == s.active then (s, #[]) else
   let s := if record then s.recordNav else s
@@ -209,7 +220,7 @@ def nextTab (s : State) : State × Array Cmd := s.switchTab ((s.active + 1) % s.
 def prevTab (s : State) : State × Array Cmd :=
   s.switchTab ((s.active + s.docs.size - 1) % s.docs.size)
 
-/-- F1b (QA4-01): `Document.load` could not decode the file as UTF-8. -/
+/-- `Document.load` could not decode the file as UTF-8. -/
 def isBinaryLoad (d : Document) : Bool := d.loadError == some "not valid UTF-8 text"
 
 def binaryMessage (d : Document) : String :=
@@ -218,16 +229,16 @@ def binaryMessage (d : Document) : String :=
 /-- Open `d` in a new tab and make it active; a document with the same path already open is
 focused instead. The caller tells the engine (`Cmd.docSwitched` / `Hooks.onDocSwitched`). -/
 def openDoc (s : State) (d : EditorDoc) : State :=
-  -- F1b (QA4-01): a file that is not UTF-8 text (an image, an `.olean`) gets no tab
+  -- a file that is not UTF-8 text (an image, an `.olean`) gets no tab
   if isBinaryLoad d.doc then s.withMessage (binaryMessage d.doc) else
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
-  -- round 4 C4: a file open in the other group focuses that group (never open twice)
+  -- a file open in the other group focuses that group (never open twice)
   let s := (s.toGroupWith (·.doc.path == d.doc.path)).1
   match s.docs.findIdx? (·.doc.path == d.doc.path) with
   | some i => { s with active := i, focus := .editor }
   | none =>
-    -- WP4-W1: the active Welcome tab gives its place to the document opened from it
-    -- round 4 C4: so does a split group's only, blank tab
+    -- the active Welcome tab gives its place to the document opened from it
+    -- so does a split group's only, blank tab
     if s.cur.kind == .welcome || (s.isSplit && s.docs.size == 1 && s.cur.isBlank) then
       { s with docs := s.docs.set! s.active d, focus := .editor } else
     { s with docs := s.docs.push d, active := s.docs.size, focus := .editor }
@@ -238,8 +249,9 @@ def closePrompt (name : String) (key : String := "Ctrl-W") : String :=
 /-- Close tab `i` without asking. The last tab is replaced by an empty untitled document. -/
 def closeTabNow (s : State) (i : Nat) : State × Array Cmd :=
   if i ≥ s.docs.size then (s, #[]) else
-  -- round 4 C4: the last tab of a group closes the group (the other one is the only one left)
-  if s.docs.size == 1 && s.isSplit then ({ s.dropFocusedGroup with mode := .normal }, #[.docSwitched]) else
+  -- the last tab of a group closes the group (the other one is the only one left)
+  if s.docs.size == 1 && s.isSplit then
+    ({ s.dropFocusedGroup with mode := .normal }, #[.docSwitched]) else
   let docs := s.docs.extract 0 i ++ s.docs.extract (i + 1) s.docs.size
   let (docs, active) :=
     if docs.isEmpty then (#[({} : EditorDoc)], 0)
@@ -253,8 +265,9 @@ def closeTab (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s, #[])
   | some d =>
     if d.doc.dirty && !d.readOnly then
-      ({ s with mode := .confirmClose i, message := closePrompt d.tabName (s.shellKey "Ctrl-W") }.openDialog
-        (State.closeDialogFor d.tabName), #[])  -- M1: with the dialog
+      ({ s with mode := .confirmClose i,
+                message := closePrompt d.tabName (s.shellKey "Ctrl-W") }.openDialog
+        (State.closeDialogFor d.tabName), #[])  -- with the dialog
     else s.closeTabNow i
 
 /-- Normalise pasted line endings to `\n`. -/
@@ -265,7 +278,7 @@ def doUndo (s : State) : State × Array Cmd :=
   match s.undo.undo s.buf with
   | some (u, b) =>
     (s.modifyDoc fun d =>
-      let (dirty, savedLines) := dirtyAfter d b  -- F1b (QA5-07)
+      let (dirty, savedLines) := dirtyAfter d b
       { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none },
      #[.docChanged])
   | none => s.say "Nothing to undo"
@@ -274,13 +287,13 @@ def doRedo (s : State) : State × Array Cmd :=
   match s.undo.redo s.buf with
   | some (u, b) =>
     (s.modifyDoc fun d =>
-      let (dirty, savedLines) := dirtyAfter d b  -- F1b (QA5-07)
+      let (dirty, savedLines) := dirtyAfter d b
       { d with buf := b, undo := u, doc := { d.doc with dirty }, savedLines, anchor := none },
      #[.docChanged])
   | none => s.say "Nothing to redo"
 
 /-- Select build entry `i` and move there when it is in the open file, otherwise name its
-`file:line:col` (WP-05). -/
+`file:line:col`. -/
 def jumpToBuildEntry (s : State) (i : Nat) : State × Array Cmd :=
   let b := { s.build with visible := true, sel := some i, scroll := none }
   let n := b.data.entries.size
@@ -295,16 +308,16 @@ def jumpToBuildEntry (s : State) (i : Nat) : State × Array Cmd :=
       if e.inOpenFile then (goHere (s.withMessage msg), #[])
       else s.say s!"{msg} (not the open file)"
     else
-      -- WP2-C: an open tab is switched to; another file is opened in a new tab
-      let s := (s.toGroupWith (·.doc.path.toString == e.file)).1  -- round 4 C4 (the switch tells the engine)
+      -- an open tab is switched to; another file is opened in a new tab
+      let s := (s.toGroupWith (·.doc.path.toString == e.file)).1
       match s.docs.findIdx? (·.doc.path.toString == e.file) with
       | some j =>
         let (s', cs) := s.switchTab j
         (goHere (s'.withMessage msg), cs)
       | none => (s.withMessage msg, #[.openFile e.file false (some pos)])
 
-/-- Ctrl-E / F8 (`nextDiag` until P4): select the next build error; move there when it is in the open
-file, otherwise name its `file:line:col` (WP-05). -/
+/-- Select the next build error; move there when it is in the open file, otherwise name its
+`file:line:col`. -/
 def nextBuildError (s : State) : State × Array Cmd :=
   let b := { s.build with visible := true }
   match b.nextEntry with
@@ -324,7 +337,7 @@ def visiblePanes (s : State) : Array Focus :=
 
 /-- F6 (`forward`) / Shift-F6. -/
 def cycleFocus (s : State) (forward : Bool) : State :=
-  -- round 4 C4: with a visible split both groups are stops (left, right), the group as the
+  -- with a visible split both groups are stops (left, right), the group as the
   -- second component; the callers emit `.docSwitched` when the group changed
   let ed : Array (Focus × Nat) := if s.isSplit && !(layout s).splitBorder.isEmpty
     then #[(.editor, 0), (.editor, 1)] else #[(.editor, s.activeGroup)]
@@ -341,14 +354,14 @@ def normalizeFocus (s : State) : State :=
 
 /-- The build panel's body rows and its first shown line. -/
 private def panelView (s : State) : Nat × Nat :=
-  let body := (layout s).panel.h - 1 - Panel.buttonRows s.panel.tab s.build.data.running  -- round 4 B1
+  let body := (layout s).panel.h - 1 - Panel.buttonRows s.panel.tab s.build.data.running
   (body, s.build.firstLine body)
 
 /-- Scroll pane `p` with `f cur max` giving the new first row. -/
 def scrollPaneBy (s : State) (p : Focus) (f : Nat → Nat → Nat) : State :=
   match p with
   | .infoview => s.setInfo (s.infoState.scrollBy s.infoWidth s.infoBodyRows f)
-  -- placeholder pane: nothing to scroll yet (P6 fills the tree)
+  -- the cell sidebar's scroll (vestigial: the file tree scrolls itself)
   | .sidebar => { s with sidebar := { s.sidebar with scroll := f s.sidebar.scroll 0 } }
   | .panel =>
     let (body, cur) := s.panelView
@@ -356,7 +369,8 @@ def scrollPaneBy (s : State) (p : Focus) (f : Nat → Nat → Nat) : State :=
     let mx := n - min body n
     let v := f cur mx
     -- back at the tail with no selected entry: follow new output again
-    { s with build := { s.build with scroll := if v ≥ mx && s.build.sel.isNone then none else some v } }
+    { s with
+      build := { s.build with scroll := if v ≥ mx && s.build.sel.isNone then none else some v } }
   | .editor =>
     let mx := s.buf.lineCount - 1
     s.setScrollLine (f s.scrollLine mx)
@@ -386,7 +400,7 @@ def paneKey (normalKey : State → Key → State × Array Cmd) (s : State) (k : 
     State × Array Cmd :=
   let p := s.focus
   let pg : Int := Int.ofNat (s.panePage p)
-  -- P5: in the infoview the movement keys move its selected row; Enter toggles the section
+  -- in the infoview the movement keys move its selected row; Enter toggles the section
   -- or goal on it
   let infoKey := p == .infoview && [Key.up, .down, .pageUp, .pageDown, .home, .ctrlHome, .endKey,
     .ctrlEnd, .enter].contains k
@@ -407,9 +421,9 @@ def paneKey (normalKey : State → Key → State × Array Cmd) (s : State) (k : 
 
 /-! ## Overlays -/
 
--- M1: `Overlay.prompt` is the shared dialog now (`Ideil/UI/RunDialog.lean`); the old text prompt is gone.
+-- `Overlay.prompt` is the shared dialog (`Ideil/UI/RunDialog.lean`).
 
-/-- Show or hide the sidebar (bound by P6). Below 100 columns it stays hidden, with a message. -/
+/-- Show or hide the sidebar. Below 100 columns it stays hidden, with a message. -/
 def toggleSidebar (s : State) : State × Array Cmd :=
   let s' := { s with prefs := { s.prefs with sidebar := !s.prefs.sidebar } }
   let message := if s'.prefs.sidebar && (layout s').sidebar.w == 0 then
@@ -418,7 +432,7 @@ def toggleSidebar (s : State) : State × Array Cmd :=
 
 /-- The text-editing keys of the editor without the abbreviation pre-dispatch. Enter
 auto-indents, Tab and Backspace work in 2-column stops inside the leading whitespace, Home
-toggles between the first non-blank column and column 0 (WP2-P2b). -/
+toggles between the first non-blank column and column 0. -/
 def plainKey (s : State) (k : Key) : State × Array Cmd :=
   let page := max s.editorRows 1
   match k with
@@ -434,27 +448,29 @@ def plainKey (s : State) (k : Key) : State × Array Cmd :=
   | .down => let (s, f) := s.vertMove true; s.move f
   | .home => s.move Ideil.Edit.LineOps.homeToggle
   | .endKey => s.move (·.moveEnd)
-  | .pageUp => s.move (·.pageUp (s.pageLines false page))  -- round 6 M2: rows with the math preview
+  | .pageUp => s.move (·.pageUp (s.pageLines false page))  -- rows with the math preview
   | .pageDown => s.move (·.pageDown (s.pageLines true page))
   | .ctrlHome => s.move (·.moveDocStart)
   | .ctrlEnd => s.move (·.moveDocEnd)
   | .esc =>
     if s.selection?.isSome then (s.setAnchor none, #[])
-    else if s.build.visible then ({ s with message := "", build := { s.build with visible := false } }, #[])
+    else if s.build.visible then
+      ({ s with message := "", build := { s.build with visible := false } }, #[])
     else (s.clearMessage, #[])
   | _ => (s, #[])
 
--- P2 begin: unicode abbreviation pre-dispatch (WP2-P2b, `Ideil.Edit.Abbrev` module docstring)
+/-! ### Unicode abbreviation pre-dispatch (`Ideil.Edit.Abbrev`'s module docstring) -/
 
+/-- `s` with the active document's pending abbreviation `p`. -/
 def setAbbrev (s : State) (p : Option Ideil.Edit.Abbrev.Pending) : State :=
   s.modifyDoc fun d => { d with abbrev? := p }
 
 /-- With the math preview on, whether `typed` inserted at `p` (in the text before the key, `s`)
 lands inside a formula (`MathScan.inMathAt`: a span of the line, or an opener of any delimiter
 not yet closed, also on the inner lines of an open display block; in comments, docstrings,
-module docs, Markdown and Verso text). A backslash typed there is TeX, not an abbreviation
-(`docs/decisions/WP6-F1-tex-guard.md`). The scanner states come from the caches brought up to
-date here, so keys faster than frames see the current text. -/
+module docs, Markdown and Verso text). A backslash typed there is TeX, not an abbreviation.
+The scanner states come from the caches brought up to date here, so keys faster than frames see
+the current text. -/
 def texAt (s : State) (p : Pos) (typed : String := "\\") : Bool :=
   if !s.mathActive then false else
   let kind := Ideil.Lang.MathScan.DocLang.ofLang s.cur.lang
@@ -462,7 +478,8 @@ def texAt (s : State) (p : Pos) (typed : String := "\\") : Bool :=
   let hl := s.cur.hl.ensure lines p.line
   let mc := s.cur.math.ensure kind hl.gen lines hl.startState p.line
   let st := mc.starts.getD p.line (Ideil.Lang.MathScan.MState.init kind)
-  Ideil.Lang.MathScan.inMathAt kind (hl.startState p.line) st p.line (s.buf.getLine p.line) p.col typed
+  Ideil.Lang.MathScan.inMathAt kind (hl.startState p.line) st p.line (s.buf.getLine p.line) p.col
+    typed
 
 /-- The backslash typed at `p` is TeX (`texAt`). -/
 def typingTex (s : State) (p : Pos) : Bool := s.texAt p
@@ -471,7 +488,7 @@ def typingTex (s : State) (p : Pos) : Bool := s.texAt p
 def abbrevFresh (s : State) (k : Key) : State × Array Cmd :=
   let (s', cs) := s.plainKey k
   if !(s.abbrevOn && Ideil.Edit.Abbrev.startsPending k) then (s', cs) else
-  if s.typingTex s.buf.cur then (s', cs) else  -- round 6 M2: TeX in a formula
+  if s.typingTex s.buf.cur then (s', cs) else  -- TeX in a formula
   let c := s'.buf.cur
   if c.col > 0 && (s'.buf.getLine c.line).toList[c.col - 1]? == some '\\' then
     (s'.setAbbrev (some (Ideil.Edit.Abbrev.Pending.begin ⟨c.line, c.col - 1⟩)), cs)
@@ -523,15 +540,13 @@ def dropStaleAbbrev (s : State) : State :=
   | some p => if s.abbrevOn && s.selection?.isNone && p.valid s.buf then s else s.setAbbrev none
   | none => s
 
--- P2 end
-
 /-! ## Mouse -/
 
 /-- Put the cursor on line `line` under screen column `col` of the text area. -/
 def placeCursorOn (s : State) (line col : Nat) (frac : Nat) : State :=
   let t := (layout s).text
-  -- screen cells to a codepoint index: a click on either half of a wide glyph lands on it (WP2-D);
-  -- F-3 (QA8-305): with the point inside the cell (GUI), the nearest glyph boundary; math preview:
+  -- screen cells to a codepoint index: a click on either half of a wide glyph lands on it;
+  -- with the point inside the cell (GUI), the nearest glyph boundary; math preview:
   -- through the display map (a concealed formula: its start or its end)
   let c := (s.lineMap line).toBuffer (col - t.x) frac
   { s.setBuf (s.buf.setCursor ⟨line, c⟩) with focus := .editor }
@@ -572,7 +587,7 @@ def pressText (s : State) (m : Mouse) (col : Nat) : State :=
 /-- Wheel scroll step. -/
 def wheelLines : Nat := 3
 
--- M1 begin: horizontal wheel, drag-select auto-scroll
+-- horizontal wheel, drag-select auto-scroll
 
 /-- Columns one horizontal wheel step scrolls. -/
 def hwheelCols : Nat := 4
@@ -603,55 +618,68 @@ def dragAutoScroll (s : State) : State :=
     else s
   | _, _ => s
 
--- M1 end
-
 private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
   let l := layout s
   let region := l.hit m.col m.row
   match m.kind with
-  | .release => ({ s with drag := none, dragAt? := none }, #[])  -- M1: auto-scroll ends
+  | .release => ({ s with drag := none, dragAt? := none }, #[])  -- auto-scroll ends
   | .drag =>
     match s.drag with
     | some .sidebarBorder =>
       let hi := s.cols - l.infoview.w - Layout.gutterCols - 20
       let w := max Layout.minSidebarWidth (min (m.col + 1) hi)
-      -- round 5 V5 (VIS-046): with pixel chrome the card follows the pointer by points
+      -- with pixel chrome the card follows the pointer by points
       match s.pxGeom, m.pt with
       | some g, some (x, _) =>
         let cw := max g.cellW 1
-        let pt := max Layout.minSidebarPt (min (x - min x (VsM.actX + VsM.actW)) (hi * cw / 100))  -- F-3: VS Code's 170
-        ({ s with prefs := { s.prefs with sidebarPt := pt, sidebarWidth := max Layout.minSidebarWidth ((pt * 100 + cw / 2) / cw) } }.ensureVisible, #[])
+        -- VS Code's 170
+        let pt := max Layout.minSidebarPt (min (x - min x (VsM.actX + VsM.actW)) (hi * cw / 100))
+        ({ s with
+           prefs :=
+             { s.prefs with
+               sidebarPt := pt,
+               sidebarWidth :=
+                 max Layout.minSidebarWidth ((pt * 100 + cw / 2) / cw) } }.ensureVisible,
+          #[])
       | _, _ =>
       ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[])
     | some .infoBorder =>
-      -- F-4 (QA6-404): stops where the shown sidebar still fits
-      let w := max Layout.minInfoWidth (min (s.cols - m.col) (Layout.maxInfoWidth s.cols l.sidebar.w))
+      -- stops where the shown sidebar still fits
+      let w :=
+        max Layout.minInfoWidth (min (s.cols - m.col) (Layout.maxInfoWidth s.cols l.sidebar.w))
       ({ s with prefs := { s.prefs with infoWidth := w } }.ensureVisible, #[])
     | some .panelHeader =>
-      -- round 5 V5 (VIS-046): with pixel chrome the card follows the pointer by points
+      -- with pixel chrome the card follows the pointer by points
       match s.pxGeom, m.pt with
       | some g, some (_, y) =>
         let bottom := g.winH - min g.winH (VsM.statusAreaH + VsM.gap)
         let head := 2 + VsM.paneTitleH
         let pt := max (head + 2 * g.cellH / 100) (bottom - min bottom y)
         let rows := 1 + (pt - min pt head) * 100 / max g.cellH 1
-        ({ s with prefs := { s.prefs with panelPt := pt, panelRows := some (max 2 rows) } }.ensureVisible, #[])
+        ({ s with
+           prefs := { s.prefs with panelPt := pt, panelRows := some (max 2 rows) } }.ensureVisible,
+          #[])
       | _, _ =>
-      ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible, #[])
+      ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible,
+        #[])
     | some .select =>
       let a := s.anchor.getD s.buf.cur
-      -- M1: the cell is kept; past the text's edge the tick keeps scrolling (`dragAutoScroll`)
-      ({ ((s.placeCursor (max m.col l.text.x) m.row (if m.col < l.text.x then 0 else m.frac)).setAnchor (some a)).ensureVisible with
+      -- the cell is kept; past the text's edge the tick keeps scrolling (`dragAutoScroll`)
+      ({ ((s.placeCursor (max m.col l.text.x) m.row (if m.col < l.text.x then 0 else
+        m.frac)).setAnchor (some a)).ensureVisible with
          dragAt? := some (m.col, m.row) }, #[])
-    | _ => (s, #[])  -- round 4 C4: `splitBorder` / `tab` are `RunSplit.splitMouse`'s
-  -- M1: the horizontal wheel (GUI x-offset; SGR 66/67) and Shift-wheel scroll the editor sideways
+    | _ => (s, #[])  -- `splitBorder` / `tab` are `RunSplit.splitMouse`'s
+  -- the horizontal wheel (GUI x-offset; SGR 66/67) and Shift-wheel scroll the editor sideways
   | .wheelLeft | .wheelRight =>
     match region with
-    | some .text | some .gutter => (s.hscrollBy (if m.kind == .wheelLeft then -(Int.ofNat hwheelCols) else Int.ofNat hwheelCols), #[])
+    | some .text | some .gutter =>
+      (s.hscrollBy (if m.kind == .wheelLeft then -(Int.ofNat hwheelCols) else Int.ofNat hwheelCols),
+      #[])
     | _ => (s, #[])
   | .wheelUp | .wheelDown =>
     if m.mods.shift && (region == some .text || region == some .gutter) then
-      (s.hscrollBy (if m.kind == .wheelUp then -(Int.ofNat hwheelCols) else Int.ofNat hwheelCols), #[]) else
+      (s.hscrollBy (if m.kind == .wheelUp then -(Int.ofNat hwheelCols) else Int.ofNat hwheelCols),
+        #[]) else
     let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
     let pane? : Option Focus := match region with
       | some .text | some .gutter => some .editor
@@ -670,11 +698,12 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some .tabBar =>
       match s.tabAt l.tabBar.x m.col with
       | some (i, close) =>
-        if !close then s.switchTab i else  -- WP3-U8: `×`
-        -- F-2 (QA6-210): the prompt names the click (`mouseEvent` closes on the second one)
+        if !close then s.switchTab i else  -- `×`
+        -- the prompt names the click (`mouseEvent` closes on the second one)
         let (s', c) := s.closeTab i
         (if s'.mode == .confirmClose i then
-           s'.withMessage (closePrompt (s.docs[i]?.map (·.tabName) |>.getD "") s!"{s.shellKey "Ctrl-W"} or ×")
+           s'.withMessage
+             (closePrompt (s.docs[i]?.map (·.tabName) |>.getD "") s!"{s.shellKey "Ctrl-W"} or ×")
          else s', c)
       | none => (s, #[])
     | some .sidebar => ({ s with focus := .sidebar }, #[])
@@ -688,9 +717,9 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
 /-- Mouse events: a left press focuses the pane under it (and places the cursor in the
 text); a press on a border or the panel header starts a resize drag; the wheel scrolls the
 pane under the mouse by 3 rows, whichever pane has the focus. A press outside an open popup
-closes it; an open prompt ignores the mouse. Messages are left alone (WP2-A). -/
+closes it; an open prompt ignores the mouse. Messages are left alone. -/
 def mouseEvent (s : State) (m : Mouse) : State × Array Cmd :=
-  -- F-2 (QA6-210): the close prompt's tab: its `×` again closes it
+  -- the close prompt's tab: its `×` again closes it
   if let .confirmClose i := s.mode then
     let l := layout s
     if m.kind == .press && m.button == .left && l.tabBar.contains m.col m.row &&
@@ -702,16 +731,17 @@ def mouseEvent (s : State) (m : Mouse) : State × Array Cmd :=
   if s.mode != .normal then (s, #[]) else
   match s.overlay with
   | some (.prompt _) | some (.quickPick _) => (s, #[])
-  | some (.contextMenu _) => (s, #[])  -- WP3-U2: `Update` hands it to `menuMouse` first
+  | some (.contextMenu _) => (s, #[])  -- `Update` hands it to `menuMouse` first
   | some (.popup p) =>
     if m.kind == .press && !(s.popupRect p).contains m.col m.row then
       mouseIn { s with overlay := none } m
     else (s, #[])
   | none => mouseIn s m
 
-/-- Keys whose modifiers mean something (WP2-C): Shift extends the selection with the
+/-- Keys whose modifiers mean something: Shift extends the selection with the
 movement keys, Ctrl-Shift-Left/Right select by words (when the sidebar is hidden; see
-`RunCore`), Alt-1..9 switch tabs (Ctrl-PgUp/PgDn and Ctrl-Left/Right are in `KeyMap`). `none`: the key goes the old way (modifiers dropped). -/
+`RunCore`), Alt-1..9 switch tabs (Ctrl-PgUp/PgDn and Ctrl-Left/Right are in `KeyMap`). `none`:
+the key goes through the plain dispatch (modifiers dropped). -/
 def modKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let page := max s.editorRows 1
@@ -738,12 +768,12 @@ def modKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
     | .pageDown, false, true => some (s.moveSel true (·.pageDown (s.pageLines true page)))
     | _, _, _ => none
 
-/-- F-3 (QA7-305): the active tab's `closeAfterSave` is dropped (a save that did not happen:
+/-- The active tab's `closeAfterSave` is dropped (a save that did not happen:
 the Save As prompt or the overwrite dialog cancelled, a revert). -/
 def clearCloseAfterSave (s : State) : State :=
   if s.cur.closeAfterSave then s.modifyDoc fun d => { d with closeAfterSave := false } else s
 
-/-- F-3 (QA7-305): after the shell saved the active tab (`markSaved`): the Close Tab dialog's
+/-- After the shell saved the active tab (`markSaved`): the Close Tab dialog's
 `[Save]` asked for the tab to close once saved. -/
 def closeAfterSaved (s : State) : State × Array Cmd :=
   if s.cur.closeAfterSave && !s.doc.dirty then s.closeTabNow s.active else (s, #[])
@@ -751,7 +781,7 @@ def closeAfterSaved (s : State) : State × Array Cmd :=
 /-- Called by the shell after a successful save. -/
 def markSaved (s : State) (doc : Document) : State :=
   let n := s.buf.lineCount
-  -- F-V (QA6-521): a file saved under the root for the first time joins quick open's list
+  -- a file saved under the root for the first time joins quick open's list
   let root := s.tree.root.toString
   let p := doc.path.toString
   let s := match s.scan with
@@ -761,19 +791,21 @@ def markSaved (s : State) (doc : Document) : State :=
         if ps.contains rel then s else { s with scan := some (ps.push rel) }
       else s
     | none => s
-  -- WP4-W1: a tab the workspace rule governs follows it once saved (outside the root: read-only)
+  -- a tab the workspace rule governs follows it once saved (outside the root: read-only)
   let s := if !s.cur.roByWorkspace || s.tree.root.toString.isEmpty then s else
     let abs := Path.absOf doc.path s.tree.cwd
     let ro := FileTree.readOnlyUnder s.tree.root abs
     s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
   let s := { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
-  -- Round 4 C1: saving lakefile / manifest / toolchain changes the engine's search path
+  -- saving lakefile / manifest / toolchain changes the engine's search path
   if Ideil.Lang.Lang.isProjectConfig doc.path && !s.projectConfigNoticed then
     { s with projectConfigNoticed := true,
-             message := s!"project config changed: Restart Engine ({s.shellKey "Ctrl-R"}) to reload the search path" }
+             message :=
+               s!"project config changed: Restart Engine ({s.shellKey "Ctrl-R"}) to reload the search path" }
   else s
 
+/-- The message when a save finds the file changed on disk (the keys in the shell's spelling). -/
 def changedOnDiskMessage (s : State := {}) : String :=
   s!"File changed on disk since it was opened. {s.shellKey "Ctrl-S"} again overwrites it; {s.shellKey "Ctrl-Q"}, then reopen, reloads"
 

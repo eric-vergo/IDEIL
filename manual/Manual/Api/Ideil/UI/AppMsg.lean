@@ -21,13 +21,45 @@ shortTitle := "UI.AppMsg"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-overview"}[The Overall Picture]
 
-{apiModule Ideil.UI.AppMsg +pending}
+{apiModule Ideil.UI.AppMsg}
 
 # Types
 %%%
 tag := "api-Ideil.UI.AppMsg-types"
 %%%
 
-{apiDecl Ideil.UI.Bytes +pending}
+{apiDecl Ideil.UI.Bytes}
 
-{apiDecl Ideil.UI.AppMsg +pending}
+{apiDecl Ideil.UI.AppMsg}
+
+{apiDecl Ideil.UI.Bytes}
+
+{apiDecl Ideil.UI.AppMsg}
+
+{apiDecl Ideil.UI.Bytes}
+
+{apiDecl Ideil.UI.AppMsg}
+
+{apiDecl Ideil.UI.Bytes}
+
+{apiDecl Ideil.UI.AppMsg}
+
+{apiDecl Ideil.UI.Bytes}
+
+{apiDecl Ideil.UI.AppMsg}
+
+{apiDecl Ideil.UI.Bytes}
+
+{apiDecl Ideil.UI.AppMsg}
+
+{apiDecl Ideil.UI.Bytes}
+
+{apiDecl Ideil.UI.AppMsg}
+
+{apiDecl Ideil.UI.Bytes}
+
+{apiDecl Ideil.UI.AppMsg}
+
+{apiDecl Ideil.UI.Bytes}
+
+{apiDecl Ideil.UI.AppMsg}

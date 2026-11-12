@@ -65,4 +65,10 @@ tag := "api-Ideil.UI.RunMarkdown-defs"
 
 {apiDecl Ideil.UI.State.mdWidth +pending}
 
+{apiDecl Ideil.UI.State.refreshPreviewsGroup +pending}
+
+{apiDecl Ideil.UI.State.refreshPreviews +pending}
+
+{apiDecl Ideil.UI.State.openPreview +pending}
+
 {apiDecl Ideil.UI.RunMarkdown.handle +pending}

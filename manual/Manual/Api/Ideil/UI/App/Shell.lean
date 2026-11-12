@@ -21,30 +21,30 @@ shortTitle := "UI.App.Shell"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.App.Shell +pending}
+{apiModule Ideil.UI.App.Shell}
 
 # Types
 %%%
 tag := "api-Ideil.UI.App.Shell-types"
 %%%
 
-{apiDecl Ideil.UI.Hooks +pending}
+{apiDecl Ideil.UI.Hooks}
 
-{apiDecl Ideil.UI.Platform +pending}
+{apiDecl Ideil.UI.Platform}
 
-{apiDecl Ideil.UI.TermConn +pending}
+{apiDecl Ideil.UI.TermConn}
 
-{apiDecl Ideil.UI.Shell +pending}
+{apiDecl Ideil.UI.Shell}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.App.Shell-defs"
 %%%
 
-{apiDecl Ideil.UI.scaleCols +pending}
+{apiDecl Ideil.UI.scaleCols}
 
-{apiDecl Ideil.UI.zoomPanes +pending}
+{apiDecl Ideil.UI.zoomPanes}
 
-{apiDecl Ideil.UI.multiClickMs +pending}
+{apiDecl Ideil.UI.multiClickMs}
 
-{apiDecl Ideil.UI.pushEvent +pending}
+{apiDecl Ideil.UI.pushEvent}

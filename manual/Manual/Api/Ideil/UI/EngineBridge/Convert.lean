@@ -21,37 +21,37 @@ shortTitle := "UI.EngineBridge.Convert"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.EngineBridge.Convert +pending}
+{apiModule Ideil.UI.EngineBridge.Convert}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Convert-defs"
 %%%
 
-{apiDecl Ideil.UI.EngineBridge.convertDiag +pending}
+{apiDecl Ideil.UI.EngineBridge.convertDiag}
 
-{apiDecl Ideil.UI.EngineBridge.uiSpanOf +pending}
+{apiDecl Ideil.UI.EngineBridge.uiSpanOf}
 
-{apiDecl Ideil.UI.EngineBridge.uiSpansOf +pending}
+{apiDecl Ideil.UI.EngineBridge.uiSpansOf}
 
-{apiDecl Ideil.UI.EngineBridge.uiGoalPartOf +pending}
+{apiDecl Ideil.UI.EngineBridge.uiGoalPartOf}
 
-{apiDecl Ideil.UI.EngineBridge.uiGoalsOf +pending}
+{apiDecl Ideil.UI.EngineBridge.uiGoalsOf}
 
-{apiDecl Ideil.UI.EngineBridge.plainGoalsOf +pending}
+{apiDecl Ideil.UI.EngineBridge.plainGoalsOf}
 
-{apiDecl Ideil.UI.EngineBridge.semKindOf +pending}
+{apiDecl Ideil.UI.EngineBridge.semKindOf}
 
-{apiDecl Ideil.UI.EngineBridge.semLinesOf +pending}
+{apiDecl Ideil.UI.EngineBridge.semLinesOf}
 
-{apiDecl Ideil.UI.EngineBridge.uiCodeActionOf +pending}
+{apiDecl Ideil.UI.EngineBridge.uiCodeActionOf}
 
-{apiDecl Ideil.UI.NavKind.tag +pending}
+{apiDecl Ideil.UI.NavKind.tag}
 
-{apiDecl Ideil.UI.EngineBridge.uiPos +pending}
+{apiDecl Ideil.UI.EngineBridge.uiPos}
 
-{apiDecl Ideil.UI.EngineBridge.uiRange +pending}
+{apiDecl Ideil.UI.EngineBridge.uiRange}
 
-{apiDecl Ideil.UI.EngineBridge.symbolKindName +pending}
+{apiDecl Ideil.UI.EngineBridge.symbolKindName}
 
-{apiDecl Ideil.UI.EngineBridge.uiCompletion +pending}
+{apiDecl Ideil.UI.EngineBridge.uiCompletion}

@@ -46,4 +46,8 @@ tag := "api-Ideil.UI.RunGit-defs"
 
 {apiDecl Ideil.UI.State.commitFile? +pending}
 
+{apiDecl Ideil.UI.State.gitRoot? +pending}
+
+{apiDecl Ideil.UI.State.gitCommitCmd +pending}
+
 {apiDecl Ideil.UI.RunGit.handle +pending}

@@ -21,29 +21,29 @@ shortTitle := "UI.App.Files"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.App.Files +pending}
+{apiModule Ideil.UI.App.Files}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.App.Files-defs"
 %%%
 
-{apiDecl Ideil.UI.recoveryPath +pending}
+{apiDecl Ideil.UI.recoveryPath}
 
-{apiDecl Ideil.UI.diskText +pending}
+{apiDecl Ideil.UI.diskText}
 
-{apiDecl Ideil.UI.probeImage +pending}
+{apiDecl Ideil.UI.probeImage}
 
-{apiDecl Ideil.UI.openUrl +pending}
+{apiDecl Ideil.UI.openUrl}
 
-{apiDecl Ideil.UI.openMessage +pending}
+{apiDecl Ideil.UI.openMessage}
 
-{apiDecl Ideil.UI.docDiskText +pending}
+{apiDecl Ideil.UI.docDiskText}
 
-{apiDecl Ideil.UI.clearRecovery +pending}
+{apiDecl Ideil.UI.clearRecovery}
 
-{apiDecl Ideil.UI.syncRecovery +pending}
+{apiDecl Ideil.UI.syncRecovery}
 
-{apiDecl Ideil.UI.checkDisk +pending}
+{apiDecl Ideil.UI.checkDisk}
 
-{apiDecl Ideil.UI.sameOpenFile +pending}
+{apiDecl Ideil.UI.sameOpenFile}

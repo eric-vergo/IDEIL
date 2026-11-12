@@ -21,64 +21,64 @@ shortTitle := "UI.KeyMap"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.KeyMap +pending}
+{apiModule Ideil.UI.KeyMap}
 
 # Types
 %%%
 tag := "api-Ideil.UI.KeyMap-types"
 %%%
 
-{apiDecl Ideil.UI.Scope +pending}
+{apiDecl Ideil.UI.Scope}
 
-{apiDecl Ideil.UI.Binding +pending}
+{apiDecl Ideil.UI.Binding}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.KeyMap-defs"
 %%%
 
-{apiDecl Ideil.UI.KeyMap.chordPrefix +pending}
+{apiDecl Ideil.UI.KeyMap.chordPrefix}
 
-{apiDecl Ideil.UI.KeyMap.table +pending}
+{apiDecl Ideil.UI.KeyMap.table}
 
-{apiDecl Ideil.UI.KeyMap.chords +pending}
+{apiDecl Ideil.UI.KeyMap.chords}
 
-{apiDecl Ideil.UI.Scope.allows +pending}
+{apiDecl Ideil.UI.Scope.allows}
 
-{apiDecl Ideil.UI.Binding.matches +pending}
+{apiDecl Ideil.UI.Binding.matches}
 
-{apiDecl Ideil.UI.KeyMap.macGui +pending}
+{apiDecl Ideil.UI.KeyMap.macGui}
 
-{apiDecl Ideil.UI.Binding.inShell +pending}
+{apiDecl Ideil.UI.Binding.inShell}
 
-{apiDecl Ideil.UI.KeyMap.normalize +pending}
+{apiDecl Ideil.UI.KeyMap.normalize}
 
-{apiDecl Ideil.UI.KeyMap.lookup +pending}
+{apiDecl Ideil.UI.KeyMap.lookup}
 
-{apiDecl Ideil.UI.KeyMap.lookupChord +pending}
+{apiDecl Ideil.UI.KeyMap.lookupChord}
 
-{apiDecl Ideil.UI.KeyMap.isChordPrefix +pending}
+{apiDecl Ideil.UI.KeyMap.isChordPrefix}
 
-{apiDecl Ideil.UI.KeyMap.keysFor +pending}
+{apiDecl Ideil.UI.KeyMap.keysFor}
 
-{apiDecl Ideil.UI.KeyMap.tuiKeysFor +pending}
+{apiDecl Ideil.UI.KeyMap.tuiKeysFor}
 
-{apiDecl Ideil.UI.KeyMap.macOwned +pending}
+{apiDecl Ideil.UI.KeyMap.macOwned}
 
-{apiDecl Ideil.UI.KeyMap.macLabel +pending}
+{apiDecl Ideil.UI.KeyMap.macLabel}
 
-{apiDecl Ideil.UI.KeyMap.appLabel +pending}
+{apiDecl Ideil.UI.KeyMap.appLabel}
 
-{apiDecl Ideil.UI.KeyMap.guiKeysFor +pending}
+{apiDecl Ideil.UI.KeyMap.guiKeysFor}
 
-{apiDecl Ideil.UI.KeyMap.guiBindingFor +pending}
+{apiDecl Ideil.UI.KeyMap.guiBindingFor}
 
-{apiDecl Ideil.UI.KeyMap.shellKeysFor +pending}
+{apiDecl Ideil.UI.KeyMap.shellKeysFor}
 
-{apiDecl Ideil.UI.KeyMap.referenceLines +pending}
+{apiDecl Ideil.UI.KeyMap.referenceLines}
 
-{apiDecl Ideil.UI.KeyMap.helpLines +pending}
+{apiDecl Ideil.UI.KeyMap.helpLines}
 
-{apiDecl Ideil.UI.KeyMap.helpMaxScrollOf +pending}
+{apiDecl Ideil.UI.KeyMap.helpMaxScrollOf}
 
-{apiDecl Ideil.UI.KeyMap.helpMaxScroll +pending}
+{apiDecl Ideil.UI.KeyMap.helpMaxScroll}

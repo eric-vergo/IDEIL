@@ -21,4 +21,4 @@ shortTitle := "UI.State"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-overview"}[The Overall Picture]
 
-{apiModule Ideil.UI.State +pending}
+{apiModule Ideil.UI.State}

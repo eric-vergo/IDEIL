@@ -38,4 +38,12 @@ tag := "api-Ideil.UI.RunMenu-defs"
 
 {apiDecl Ideil.UI.State.openContextMenuAtCursor +pending}
 
+{apiDecl Ideil.UI.State.copyPathText +pending}
+
+{apiDecl Ideil.UI.State.closeOthers +pending}
+
+{apiDecl Ideil.UI.State.closeWhere +pending}
+
+{apiDecl Ideil.UI.State.hidePanel +pending}
+
 {apiDecl Ideil.UI.RunMenu.handle +pending}

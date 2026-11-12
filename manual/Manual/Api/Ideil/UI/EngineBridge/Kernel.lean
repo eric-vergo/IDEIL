@@ -21,33 +21,33 @@ shortTitle := "UI.EngineBridge.Kernel"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.EngineBridge.Kernel +pending}
+{apiModule Ideil.UI.EngineBridge.Kernel}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Kernel-defs"
 %%%
 
-{apiDecl Ideil.UI.EngineBridge.startCheck +pending}
+{apiDecl Ideil.UI.EngineBridge.startCheck}
 
-{apiDecl Ideil.UI.EngineBridge.startRoute +pending}
+{apiDecl Ideil.UI.EngineBridge.startRoute}
 
-{apiDecl Ideil.UI.EngineBridge.kernelDiag +pending}
+{apiDecl Ideil.UI.EngineBridge.kernelDiag}
 
-{apiDecl Ideil.UI.EngineBridge.kernelFacts +pending}
+{apiDecl Ideil.UI.EngineBridge.kernelFacts}
 
-{apiDecl Ideil.UI.EngineBridge.engineKernelState +pending}
+{apiDecl Ideil.UI.EngineBridge.engineKernelState}
 
-{apiDecl Ideil.UI.EngineBridge.mergeKernel +pending}
+{apiDecl Ideil.UI.EngineBridge.mergeKernel}
 
-{apiDecl Ideil.UI.EngineBridge.uiDeclState +pending}
+{apiDecl Ideil.UI.EngineBridge.uiDeclState}
 
-{apiDecl Ideil.UI.EngineBridge.uiKernelState +pending}
+{apiDecl Ideil.UI.EngineBridge.uiKernelState}
 
-{apiDecl Ideil.UI.EngineBridge.demoteDependentSorry +pending}
+{apiDecl Ideil.UI.EngineBridge.demoteDependentSorry}
 
-{apiDecl Ideil.UI.EngineBridge.uiDeclStatusesOf +pending}
+{apiDecl Ideil.UI.EngineBridge.uiDeclStatusesOf}
 
-{apiDecl Ideil.UI.EngineBridge.uiAuditOf +pending}
+{apiDecl Ideil.UI.EngineBridge.uiAuditOf}
 
-{apiDecl Ideil.UI.EngineBridge.startDeclStatus +pending}
+{apiDecl Ideil.UI.EngineBridge.startDeclStatus}

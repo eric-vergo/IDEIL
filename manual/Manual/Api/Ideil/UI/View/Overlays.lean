@@ -21,29 +21,29 @@ shortTitle := "UI.View.Overlays"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.View.Overlays +pending}
+{apiModule Ideil.UI.View.Overlays}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.View.Overlays-defs"
 %%%
 
-{apiDecl Ideil.UI.drawFind +pending}
+{apiDecl Ideil.UI.drawFind}
 
-{apiDecl Ideil.UI.helpRect? +pending}
+{apiDecl Ideil.UI.helpRect?}
 
-{apiDecl Ideil.UI.drawDialog +pending}
+{apiDecl Ideil.UI.drawDialog}
 
-{apiDecl Ideil.UI.drawPopup +pending}
+{apiDecl Ideil.UI.drawPopup}
 
-{apiDecl Ideil.UI.drawHover +pending}
+{apiDecl Ideil.UI.drawHover}
 
-{apiDecl Ideil.UI.drawCompletion +pending}
+{apiDecl Ideil.UI.drawCompletion}
 
-{apiDecl Ideil.UI.contextMenuRect +pending}
+{apiDecl Ideil.UI.contextMenuRect}
 
-{apiDecl Ideil.UI.drawContextMenu +pending}
+{apiDecl Ideil.UI.drawContextMenu}
 
-{apiDecl Ideil.UI.clipDecos +pending}
+{apiDecl Ideil.UI.clipDecos}
 
-{apiDecl Ideil.UI.drawNavPopups +pending}
+{apiDecl Ideil.UI.drawNavPopups}

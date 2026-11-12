@@ -21,21 +21,21 @@ shortTitle := "UI.EngineBridge.Poll"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.EngineBridge.Poll +pending}
+{apiModule Ideil.UI.EngineBridge.Poll}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 %%%
 
-{apiDecl Ideil.UI.EngineBridge.pollNoEngine +pending}
+{apiDecl Ideil.UI.EngineBridge.pollNoEngine}
 
-{apiDecl Ideil.UI.EngineBridge.progressTagOf +pending}
+{apiDecl Ideil.UI.EngineBridge.progressTagOf}
 
-{apiDecl Ideil.UI.EngineBridge.supervisedDetail +pending}
+{apiDecl Ideil.UI.EngineBridge.supervisedDetail}
 
-{apiDecl Ideil.UI.EngineBridge.stallMs +pending}
+{apiDecl Ideil.UI.EngineBridge.stallMs}
 
-{apiDecl Ideil.UI.EngineBridge.supervisedStalled +pending}
+{apiDecl Ideil.UI.EngineBridge.supervisedStalled}
 
-{apiDecl Ideil.UI.EngineBridge.poll +pending}
+{apiDecl Ideil.UI.EngineBridge.poll}

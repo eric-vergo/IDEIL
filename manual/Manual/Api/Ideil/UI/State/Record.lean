@@ -21,33 +21,225 @@ shortTitle := "UI.State.Record"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Record +pending}
+{apiModule Ideil.UI.State.Record}
 
 # Types
 %%%
 tag := "api-Ideil.UI.State.Record-types"
 %%%
 
-{apiDecl Ideil.UI.Mode +pending}
+{apiDecl Ideil.UI.Mode}
 
-{apiDecl Ideil.UI.Drag +pending}
+{apiDecl Ideil.UI.Drag}
 
-{apiDecl Ideil.UI.SidebarState +pending}
+{apiDecl Ideil.UI.SidebarState}
 
-{apiDecl Ideil.UI.Popup +pending}
+{apiDecl Ideil.UI.Popup}
 
-{apiDecl Ideil.UI.Overlay +pending}
+{apiDecl Ideil.UI.Overlay}
 
-{apiDecl Ideil.UI.WebState +pending}
+{apiDecl Ideil.UI.WebState}
 
-{apiDecl Ideil.UI.SiteOpen +pending}
+{apiDecl Ideil.UI.SiteOpen}
 
-{apiDecl Ideil.UI.SiteState +pending}
+{apiDecl Ideil.UI.SiteState}
 
-{apiDecl Ideil.UI.TreeOpKind +pending}
+{apiDecl Ideil.UI.TreeOpKind}
 
-{apiDecl Ideil.UI.TreeOp +pending}
+{apiDecl Ideil.UI.TreeOp}
 
-{apiDecl Ideil.UI.SorryState +pending}
+{apiDecl Ideil.UI.SorryState}
 
-{apiDecl Ideil.UI.State +pending}
+{apiDecl Ideil.UI.State}
+
+{apiDecl Ideil.UI.Mode}
+
+{apiDecl Ideil.UI.Drag}
+
+{apiDecl Ideil.UI.SidebarState}
+
+{apiDecl Ideil.UI.Popup}
+
+{apiDecl Ideil.UI.Overlay}
+
+{apiDecl Ideil.UI.WebState}
+
+{apiDecl Ideil.UI.SiteOpen}
+
+{apiDecl Ideil.UI.SiteState}
+
+{apiDecl Ideil.UI.TreeOpKind}
+
+{apiDecl Ideil.UI.TreeOp}
+
+{apiDecl Ideil.UI.SorryState}
+
+{apiDecl Ideil.UI.State}
+
+{apiDecl Ideil.UI.Mode}
+
+{apiDecl Ideil.UI.Drag}
+
+{apiDecl Ideil.UI.SidebarState}
+
+{apiDecl Ideil.UI.Popup}
+
+{apiDecl Ideil.UI.Overlay}
+
+{apiDecl Ideil.UI.WebState}
+
+{apiDecl Ideil.UI.SiteOpen}
+
+{apiDecl Ideil.UI.SiteState}
+
+{apiDecl Ideil.UI.TreeOpKind}
+
+{apiDecl Ideil.UI.TreeOp}
+
+{apiDecl Ideil.UI.SorryState}
+
+{apiDecl Ideil.UI.State}
+
+{apiDecl Ideil.UI.Mode}
+
+{apiDecl Ideil.UI.Drag}
+
+{apiDecl Ideil.UI.SidebarState}
+
+{apiDecl Ideil.UI.Popup}
+
+{apiDecl Ideil.UI.Overlay}
+
+{apiDecl Ideil.UI.WebState}
+
+{apiDecl Ideil.UI.SiteOpen}
+
+{apiDecl Ideil.UI.SiteState}
+
+{apiDecl Ideil.UI.TreeOpKind}
+
+{apiDecl Ideil.UI.TreeOp}
+
+{apiDecl Ideil.UI.SorryState}
+
+{apiDecl Ideil.UI.State}
+
+{apiDecl Ideil.UI.Mode}
+
+{apiDecl Ideil.UI.Drag}
+
+{apiDecl Ideil.UI.SidebarState}
+
+{apiDecl Ideil.UI.Popup}
+
+{apiDecl Ideil.UI.Overlay}
+
+{apiDecl Ideil.UI.WebState}
+
+{apiDecl Ideil.UI.SiteOpen}
+
+{apiDecl Ideil.UI.SiteState}
+
+{apiDecl Ideil.UI.TreeOpKind}
+
+{apiDecl Ideil.UI.TreeOp}
+
+{apiDecl Ideil.UI.SorryState}
+
+{apiDecl Ideil.UI.State}
+
+{apiDecl Ideil.UI.Mode}
+
+{apiDecl Ideil.UI.Drag}
+
+{apiDecl Ideil.UI.SidebarState}
+
+{apiDecl Ideil.UI.Popup}
+
+{apiDecl Ideil.UI.Overlay}
+
+{apiDecl Ideil.UI.WebState}
+
+{apiDecl Ideil.UI.SiteOpen}
+
+{apiDecl Ideil.UI.SiteState}
+
+{apiDecl Ideil.UI.TreeOpKind}
+
+{apiDecl Ideil.UI.TreeOp}
+
+{apiDecl Ideil.UI.SorryState}
+
+{apiDecl Ideil.UI.State}
+
+{apiDecl Ideil.UI.Mode}
+
+{apiDecl Ideil.UI.Drag}
+
+{apiDecl Ideil.UI.SidebarState}
+
+{apiDecl Ideil.UI.Popup}
+
+{apiDecl Ideil.UI.Overlay}
+
+{apiDecl Ideil.UI.WebState}
+
+{apiDecl Ideil.UI.SiteOpen}
+
+{apiDecl Ideil.UI.SiteState}
+
+{apiDecl Ideil.UI.TreeOpKind}
+
+{apiDecl Ideil.UI.TreeOp}
+
+{apiDecl Ideil.UI.SorryState}
+
+{apiDecl Ideil.UI.State}
+
+{apiDecl Ideil.UI.Mode}
+
+{apiDecl Ideil.UI.Drag}
+
+{apiDecl Ideil.UI.SidebarState}
+
+{apiDecl Ideil.UI.Popup}
+
+{apiDecl Ideil.UI.Overlay}
+
+{apiDecl Ideil.UI.WebState}
+
+{apiDecl Ideil.UI.SiteOpen}
+
+{apiDecl Ideil.UI.SiteState}
+
+{apiDecl Ideil.UI.TreeOpKind}
+
+{apiDecl Ideil.UI.TreeOp}
+
+{apiDecl Ideil.UI.SorryState}
+
+{apiDecl Ideil.UI.State}
+
+{apiDecl Ideil.UI.Mode}
+
+{apiDecl Ideil.UI.Drag}
+
+{apiDecl Ideil.UI.SidebarState}
+
+{apiDecl Ideil.UI.Popup}
+
+{apiDecl Ideil.UI.Overlay}
+
+{apiDecl Ideil.UI.WebState}
+
+{apiDecl Ideil.UI.SiteOpen}
+
+{apiDecl Ideil.UI.SiteState}
+
+{apiDecl Ideil.UI.TreeOpKind}
+
+{apiDecl Ideil.UI.TreeOp}
+
+{apiDecl Ideil.UI.SorryState}
+
+{apiDecl Ideil.UI.State}

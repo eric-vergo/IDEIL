@@ -21,23 +21,153 @@ shortTitle := "UI.Update"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Update +pending}
+{apiModule Ideil.UI.Update}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Update-defs"
 %%%
 
-{apiDecl Ideil.UI.State.baseKey +pending}
+{apiDecl Ideil.UI.State.baseKey}
 
-{apiDecl Ideil.UI.State.restorePreview +pending}
+{apiDecl Ideil.UI.State.baseKey}
 
-{apiDecl Ideil.UI.State.previewLine +pending}
+{apiDecl Ideil.UI.State.baseKey}
 
-{apiDecl Ideil.UI.State.quickPickAccept +pending}
+{apiDecl Ideil.UI.State.baseKey}
 
-{apiDecl Ideil.UI.State.quickPickKeyPlain +pending}
+{apiDecl Ideil.UI.State.baseKey}
 
-{apiDecl Ideil.UI.State.updateCore +pending}
+{apiDecl Ideil.UI.State.baseKey}
 
-{apiDecl Ideil.UI.State.update +pending}
+{apiDecl Ideil.UI.State.baseKey}
+
+{apiDecl Ideil.UI.State.baseKey}
+
+{apiDecl Ideil.UI.State.baseKey}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.restorePreview}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.previewLine}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickAccept}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyPlain}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.updateCore}
+
+{apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.update}
+
+{apiDecl Ideil.UI.State.update}

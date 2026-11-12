@@ -21,25 +21,25 @@ shortTitle := "UI.State.Frame"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Frame +pending}
+{apiModule Ideil.UI.State.Frame}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Frame-defs"
 %%%
 
-{apiDecl Ideil.UI.State.findMatches? +pending}
+{apiDecl Ideil.UI.State.findMatches?}
 
-{apiDecl Ideil.UI.State.findCurrent? +pending}
+{apiDecl Ideil.UI.State.findCurrent?}
 
-{apiDecl Ideil.UI.State.abbrevOn +pending}
+{apiDecl Ideil.UI.State.abbrevOn}
 
-{apiDecl Ideil.UI.State.pendingAbbrev? +pending}
+{apiDecl Ideil.UI.State.pendingAbbrev?}
 
-{apiDecl Ideil.UI.State.symbolsFp +pending}
+{apiDecl Ideil.UI.State.symbolsFp}
 
-{apiDecl Ideil.UI.State.enclosingScan +pending}
+{apiDecl Ideil.UI.State.enclosingScan}
 
-{apiDecl Ideil.UI.EditorDoc.enclosingSyms +pending}
+{apiDecl Ideil.UI.State.prepareFrameGroup}
 
-{apiDecl Ideil.UI.State.prepareFrameGroup +pending}
+{apiDecl Ideil.UI.State.prepareFrame}

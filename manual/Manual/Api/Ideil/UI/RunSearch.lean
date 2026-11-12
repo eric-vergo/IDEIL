@@ -54,4 +54,8 @@ tag := "api-Ideil.UI.RunSearch-defs"
 
 {apiDecl Ideil.UI.State.replaceConfirmText +pending}
 
+{apiDecl Ideil.UI.State.replaceInBufs +pending}
+
+{apiDecl Ideil.UI.State.doReplace +pending}
+
 {apiDecl Ideil.UI.RunSearch.handle +pending}

@@ -21,15 +21,15 @@ shortTitle := "UI.State.Problems"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Problems +pending}
+{apiModule Ideil.UI.State.Problems}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Problems-defs"
 %%%
 
-{apiDecl Ideil.UI.State.problemLabel +pending}
+{apiDecl Ideil.UI.State.problemLabel}
 
-{apiDecl Ideil.UI.State.problems +pending}
+{apiDecl Ideil.UI.State.problems}
 
-{apiDecl Ideil.UI.State.outlineEmptyText +pending}
+{apiDecl Ideil.UI.State.outlineEmptyText}

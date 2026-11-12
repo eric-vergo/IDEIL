@@ -21,42 +21,42 @@ shortTitle := "UI.EngineBridge.Config"
 
 *Layer:* {ref "api-layer-shell"}[Shell]
 
-{apiModule Ideil.UI.EngineBridge.Config +pending}
+{apiModule Ideil.UI.EngineBridge.Config}
 
 # Types
 %%%
 tag := "api-Ideil.UI.EngineBridge.Config-types"
 %%%
 
-{apiDecl Ideil.UI.EngineKind +pending}
+{apiDecl Ideil.UI.EngineKind}
 
-{apiDecl Ideil.UI.EngineBridge.Config +pending}
+{apiDecl Ideil.UI.EngineBridge.Config}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Config-defs"
 %%%
 
-{apiDecl Ideil.UI.EngineKind.name +pending}
+{apiDecl Ideil.UI.EngineKind.name}
 
-{apiDecl Ideil.UI.EngineKind.parse? +pending}
+{apiDecl Ideil.UI.EngineKind.parse?}
 
-{apiDecl Ideil.UI.EngineBridge.hasEval +pending}
+{apiDecl Ideil.UI.EngineBridge.hasEval}
 
-{apiDecl Ideil.UI.EngineBridge.evalWarnMessage +pending}
+{apiDecl Ideil.UI.EngineBridge.evalWarnMessage}
 
-{apiDecl Ideil.UI.EngineBridge.maxImports +pending}
+{apiDecl Ideil.UI.EngineBridge.maxImports}
 
-{apiDecl Ideil.UI.EngineBridge.importGuardMessage +pending}
+{apiDecl Ideil.UI.EngineBridge.importGuardMessage}
 
-{apiDecl Ideil.UI.EngineBridge.foreignToolchainMessage? +pending}
+{apiDecl Ideil.UI.EngineBridge.foreignToolchainMessage?}
 
-{apiDecl Ideil.UI.EngineBridge.guardEngine +pending}
+{apiDecl Ideil.UI.EngineBridge.guardEngine}
 
-{apiDecl Ideil.UI.EngineBridge.kindFor +pending}
+{apiDecl Ideil.UI.EngineBridge.kindFor}
 
-{apiDecl Ideil.UI.EngineBridge.createEngine +pending}
+{apiDecl Ideil.UI.EngineBridge.createEngine}
 
-{apiDecl Ideil.UI.EngineBridge.supervisedFallbackMessage +pending}
+{apiDecl Ideil.UI.EngineBridge.supervisedFallbackMessage}
 
-{apiDecl Ideil.UI.EngineBridge.realOr +pending}
+{apiDecl Ideil.UI.EngineBridge.realOr}

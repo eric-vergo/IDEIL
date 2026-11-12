@@ -21,78 +21,78 @@ shortTitle := "UI.Diff"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Diff +pending}
+{apiModule Ideil.UI.Diff}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Diff-types"
 %%%
 
-{apiDecl Ideil.UI.DiffData +pending}
+{apiDecl Ideil.UI.DiffData}
 
-{apiDecl Ideil.UI.WebTab +pending}
+{apiDecl Ideil.UI.WebTab}
 
-{apiDecl Ideil.UI.WebSync +pending}
+{apiDecl Ideil.UI.WebSync}
 
-{apiDecl Ideil.UI.DocKind +pending}
+{apiDecl Ideil.UI.DocKind}
 
-{apiDecl Ideil.UI.AuditRow +pending}
+{apiDecl Ideil.UI.AuditRow}
 
-{apiDecl Ideil.UI.Comparator.Report +pending}
+{apiDecl Ideil.UI.Comparator.Report}
 
-{apiDecl Ideil.UI.ComparatorRun +pending}
+{apiDecl Ideil.UI.ComparatorRun}
 
-{apiDecl Ideil.UI.AuditCacheEntry +pending}
+{apiDecl Ideil.UI.AuditCacheEntry}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Diff-defs"
 %%%
 
-{apiDecl Ideil.UI.WebTab.pageOf +pending}
+{apiDecl Ideil.UI.WebTab.pageOf}
 
-{apiDecl Ideil.UI.WebTab.fragOf +pending}
+{apiDecl Ideil.UI.WebTab.fragOf}
 
-{apiDecl Ideil.UI.WebTab.leanTargets +pending}
+{apiDecl Ideil.UI.WebTab.leanTargets}
 
-{apiDecl Ideil.UI.WebTab.leanOff +pending}
+{apiDecl Ideil.UI.WebTab.leanOff}
 
-{apiDecl Ideil.UI.DiffData.make +pending}
+{apiDecl Ideil.UI.DiffData.make}
 
-{apiDecl Ideil.UI.DiffData.bufferLines +pending}
+{apiDecl Ideil.UI.DiffData.bufferLines}
 
-{apiDecl Ideil.UI.DiffData.changedRows +pending}
+{apiDecl Ideil.UI.DiffData.changedRows}
 
-{apiDecl Ideil.UI.DiffData.changeStarts +pending}
+{apiDecl Ideil.UI.DiffData.changeStarts}
 
-{apiDecl Ideil.UI.DiffData.changeFrom? +pending}
+{apiDecl Ideil.UI.DiffData.changeFrom?}
 
-{apiDecl Ideil.UI.DocKind.isDiff +pending}
+{apiDecl Ideil.UI.DocKind.isDiff}
 
-{apiDecl Ideil.UI.DocKind.image? +pending}
+{apiDecl Ideil.UI.DocKind.image?}
 
-{apiDecl Ideil.UI.DocKind.isImage +pending}
+{apiDecl Ideil.UI.DocKind.isImage}
 
-{apiDecl Ideil.UI.DocKind.web? +pending}
+{apiDecl Ideil.UI.DocKind.web?}
 
-{apiDecl Ideil.UI.DocKind.isWeb +pending}
+{apiDecl Ideil.UI.DocKind.isWeb}
 
-{apiDecl Ideil.UI.DocKind.diff? +pending}
+{apiDecl Ideil.UI.DocKind.diff?}
 
-{apiDecl Ideil.UI.Comparator.stdAxioms +pending}
+{apiDecl Ideil.UI.Comparator.stdAxioms}
 
-{apiDecl Ideil.UI.Comparator.key +pending}
+{apiDecl Ideil.UI.Comparator.key}
 
-{apiDecl Ideil.UI.Comparator.extraAxioms +pending}
+{apiDecl Ideil.UI.Comparator.extraAxioms}
 
-{apiDecl Ideil.UI.Comparator.mainOf +pending}
+{apiDecl Ideil.UI.Comparator.mainOf}
 
-{apiDecl Ideil.UI.Comparator.compare +pending}
+{apiDecl Ideil.UI.Comparator.compare}
 
-{apiDecl Ideil.UI.Comparator.needsEngine +pending}
+{apiDecl Ideil.UI.Comparator.needsEngine}
 
-{apiDecl Ideil.UI.Comparator.waitCapMs +pending}
+{apiDecl Ideil.UI.Comparator.waitCapMs}
 
-{apiDecl Ideil.UI.Comparator.incomplete? +pending}
+{apiDecl Ideil.UI.Comparator.incomplete?}
 
-{apiDecl Ideil.UI.Comparator.incompleteVerdict +pending}
+{apiDecl Ideil.UI.Comparator.incompleteVerdict}

@@ -21,22 +21,22 @@ shortTitle := "UI.State.Doc"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.State.Doc +pending}
+{apiModule Ideil.UI.State.Doc}
 
 # Types
 %%%
 tag := "api-Ideil.UI.State.Doc-types"
 %%%
 
-{apiDecl Ideil.UI.EngineUpdate +pending}
+{apiDecl Ideil.UI.EngineUpdate}
 
-{apiDecl Ideil.UI.EditorDoc +pending}
+{apiDecl Ideil.UI.EditorDoc}
 
-{apiDecl Ideil.UI.EditorGroup +pending}
+{apiDecl Ideil.UI.EditorGroup}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Doc-defs"
 %%%
 
-{apiDecl Ideil.UI.EditorDoc.isUntitled +pending}
+{apiDecl Ideil.UI.EditorDoc.isUntitled}

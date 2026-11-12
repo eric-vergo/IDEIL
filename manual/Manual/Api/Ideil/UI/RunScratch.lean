@@ -68,4 +68,8 @@ tag := "api-Ideil.UI.RunScratch-defs"
 
 {apiDecl Ideil.UI.State.scratchKey +pending}
 
+{apiDecl Ideil.UI.State.scratchRerun +pending}
+
+{apiDecl Ideil.UI.State.scratchMouse +pending}
+
 {apiDecl Ideil.UI.RunScratch.handle +pending}

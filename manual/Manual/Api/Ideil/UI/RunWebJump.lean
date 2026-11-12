@@ -51,4 +51,14 @@ tag := "api-Ideil.UI.RunWebJump-defs"
 
 {apiDecl Ideil.UI.RunWebJump.nodeUrl +pending}
 
+{apiDecl Ideil.UI.State.bpRoot +pending}
+
+{apiDecl Ideil.UI.State.declFoundMsg +pending}
+
+{apiDecl Ideil.UI.State.toOtherGroupForJump +pending}
+
+{apiDecl Ideil.UI.State.jumpToDecl +pending}
+
+{apiDecl Ideil.UI.State.webJump +pending}
+
 {apiDecl Ideil.UI.RunWebJump.handle +pending}

@@ -21,136 +21,136 @@ shortTitle := "UI.Infoview"
 
 *Layer:* {ref "api-layer-ui"}[UI]
 
-{apiModule Ideil.UI.Infoview +pending}
+{apiModule Ideil.UI.Infoview}
 
 # Types
 %%%
 tag := "api-Ideil.UI.Infoview-types"
 %%%
 
-{apiDecl Ideil.UI.Diag +pending}
+{apiDecl Ideil.UI.Diag}
 
-{apiDecl Ideil.UI.UISpan +pending}
+{apiDecl Ideil.UI.UISpan}
 
-{apiDecl Ideil.UI.UIGoalPart +pending}
+{apiDecl Ideil.UI.UIGoalPart}
 
-{apiDecl Ideil.UI.SpanRef +pending}
+{apiDecl Ideil.UI.SpanRef}
 
-{apiDecl Ideil.UI.UIHyp +pending}
+{apiDecl Ideil.UI.UIHyp}
 
-{apiDecl Ideil.UI.UIGoal +pending}
+{apiDecl Ideil.UI.UIGoal}
 
-{apiDecl Ideil.UI.UIGoals +pending}
+{apiDecl Ideil.UI.UIGoals}
 
-{apiDecl Ideil.UI.Infoview.Section +pending}
+{apiDecl Ideil.UI.Infoview.Section}
 
-{apiDecl Ideil.UI.Infoview.Toggle +pending}
+{apiDecl Ideil.UI.Infoview.Toggle}
 
-{apiDecl Ideil.UI.Infoview.InfoviewState +pending}
+{apiDecl Ideil.UI.Infoview.InfoviewState}
 
-{apiDecl Ideil.UI.Infoview.LineRole +pending}
+{apiDecl Ideil.UI.Infoview.LineRole}
 
-{apiDecl Ideil.UI.Infoview.Line +pending}
+{apiDecl Ideil.UI.Infoview.Line}
 
-{apiDecl Ideil.UI.Infoview.Built +pending}
+{apiDecl Ideil.UI.Infoview.Built}
 
 # Definitions
 %%%
 tag := "api-Ideil.UI.Infoview-defs"
 %%%
 
-{apiDecl Ideil.UI.wrapItems +pending}
+{apiDecl Ideil.UI.wrapItems}
 
-{apiDecl Ideil.UI.wrapLine +pending}
+{apiDecl Ideil.UI.wrapLine}
 
-{apiDecl Ideil.UI.UISpan.hoverable +pending}
+{apiDecl Ideil.UI.UISpan.hoverable}
 
-{apiDecl Ideil.UI.UIGoals.toLines +pending}
+{apiDecl Ideil.UI.UIGoals.toLines}
 
-{apiDecl Ideil.UI.Infoview.targetStyle +pending}
+{apiDecl Ideil.UI.Infoview.targetStyle}
 
-{apiDecl Ideil.UI.Infoview.insertedStyle +pending}
+{apiDecl Ideil.UI.Infoview.insertedStyle}
 
-{apiDecl Ideil.UI.Infoview.removedStyle +pending}
+{apiDecl Ideil.UI.Infoview.removedStyle}
 
-{apiDecl Ideil.UI.Infoview.severityStyle +pending}
+{apiDecl Ideil.UI.Infoview.severityStyle}
 
-{apiDecl Ideil.UI.Infoview.slotFg +pending}
+{apiDecl Ideil.UI.Infoview.slotFg}
 
-{apiDecl Ideil.UI.Infoview.hypStyle +pending}
+{apiDecl Ideil.UI.Infoview.hypStyle}
 
-{apiDecl Ideil.UI.Infoview.turnstileStyle +pending}
+{apiDecl Ideil.UI.Infoview.turnstileStyle}
 
-{apiDecl Ideil.UI.Infoview.caseStyle +pending}
+{apiDecl Ideil.UI.Infoview.caseStyle}
 
-{apiDecl Ideil.UI.Infoview.goalStyle +pending}
+{apiDecl Ideil.UI.Infoview.goalStyle}
 
-{apiDecl Ideil.UI.Infoview.isCollapsed +pending}
+{apiDecl Ideil.UI.Infoview.isCollapsed}
 
-{apiDecl Ideil.UI.Infoview.titleBase +pending}
+{apiDecl Ideil.UI.Infoview.titleBase}
 
-{apiDecl Ideil.UI.Infoview.titleLine +pending}
+{apiDecl Ideil.UI.Infoview.titleLine}
 
-{apiDecl Ideil.UI.Infoview.titleButtonAt +pending}
+{apiDecl Ideil.UI.Infoview.titleButtonAt}
 
-{apiDecl Ideil.UI.Infoview.spanStyle +pending}
+{apiDecl Ideil.UI.Infoview.spanStyle}
 
-{apiDecl Ideil.UI.Infoview.spanSegs +pending}
+{apiDecl Ideil.UI.Infoview.spanSegs}
 
-{apiDecl Ideil.UI.Infoview.segsLen +pending}
+{apiDecl Ideil.UI.Infoview.segsLen}
 
-{apiDecl Ideil.UI.Infoview.lineSegs +pending}
+{apiDecl Ideil.UI.Infoview.lineSegs}
 
-{apiDecl Ideil.UI.Infoview.goalLines +pending}
+{apiDecl Ideil.UI.Infoview.goalLines}
 
-{apiDecl Ideil.UI.Infoview.messageLines +pending}
+{apiDecl Ideil.UI.Infoview.messageLines}
 
-{apiDecl Ideil.UI.Infoview.lines +pending}
+{apiDecl Ideil.UI.Infoview.lines}
 
-{apiDecl Ideil.UI.Infoview.cellsOf +pending}
+{apiDecl Ideil.UI.Infoview.cellsOf}
 
-{apiDecl Ideil.UI.Infoview.wrapLineCellsSpans +pending}
+{apiDecl Ideil.UI.Infoview.wrapLineCellsSpans}
 
-{apiDecl Ideil.UI.Infoview.layoutLines +pending}
+{apiDecl Ideil.UI.Infoview.layoutLines}
 
-{apiDecl Ideil.UI.Infoview.buildAll +pending}
+{apiDecl Ideil.UI.Infoview.buildAll}
 
-{apiDecl Ideil.UI.Infoview.build +pending}
+{apiDecl Ideil.UI.Infoview.build}
 
-{apiDecl Ideil.UI.Infoview.rowSpans +pending}
+{apiDecl Ideil.UI.Infoview.rowSpans}
 
-{apiDecl Ideil.UI.Infoview.selectedSpan? +pending}
+{apiDecl Ideil.UI.Infoview.selectedSpan?}
 
-{apiDecl Ideil.UI.Infoview.spanAtCell? +pending}
+{apiDecl Ideil.UI.Infoview.spanAtCell?}
 
-{apiDecl Ideil.UI.Infoview.render +pending}
+{apiDecl Ideil.UI.Infoview.render}
 
-{apiDecl Ideil.UI.Infoview.rowToggles +pending}
+{apiDecl Ideil.UI.Infoview.rowToggles}
 
-{apiDecl Ideil.UI.Infoview.rowTargets +pending}
+{apiDecl Ideil.UI.Infoview.rowTargets}
 
-{apiDecl Ideil.UI.Infoview.rowStrings +pending}
+{apiDecl Ideil.UI.Infoview.rowStrings}
 
-{apiDecl Ideil.UI.Infoview.maxScroll +pending}
+{apiDecl Ideil.UI.Infoview.maxScroll}
 
-{apiDecl Ideil.UI.Infoview.toggle +pending}
+{apiDecl Ideil.UI.Infoview.toggle}
 
-{apiDecl Ideil.UI.Infoview.clampSel +pending}
+{apiDecl Ideil.UI.Infoview.clampSel}
 
-{apiDecl Ideil.UI.Infoview.update +pending}
+{apiDecl Ideil.UI.Infoview.update}
 
-{apiDecl Ideil.UI.Infoview.rowAt +pending}
+{apiDecl Ideil.UI.Infoview.rowAt}
 
-{apiDecl Ideil.UI.Infoview.clampRows +pending}
+{apiDecl Ideil.UI.Infoview.clampRows}
 
-{apiDecl Ideil.UI.Infoview.press +pending}
+{apiDecl Ideil.UI.Infoview.press}
 
-{apiDecl Ideil.UI.Infoview.scrollBy +pending}
+{apiDecl Ideil.UI.Infoview.scrollBy}
 
-{apiDecl Ideil.UI.Infoview.messagesOn +pending}
+{apiDecl Ideil.UI.Infoview.messagesOn}
 
-{apiDecl Ideil.UI.Infoview.withDiags +pending}
+{apiDecl Ideil.UI.Infoview.withDiags}
 
-{apiDecl Ideil.UI.Infoview.apply +pending}
+{apiDecl Ideil.UI.Infoview.apply}
 
-{apiDecl Ideil.UI.Infoview.togglePin +pending}
+{apiDecl Ideil.UI.Infoview.togglePin}
