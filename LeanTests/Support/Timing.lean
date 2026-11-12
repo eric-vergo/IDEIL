@@ -44,4 +44,15 @@ def timed {α : Type} (act : IO α) : IO (α × Nat × Nat) := do
   let cpu := match c0, c1 with | some x, some y => y - x | _, _ => w1 - w0
   return (a, cpu, w1 - w0)
 
+/-- Evaluate `f ()`; its CPU time (ms) when known, else its wall time, with the wall time. A
+thunk, so the work happens between the two readings. -/
+def timedPure {α : Type} (f : Unit → α) : IO (α × Nat × Nat) := do
+  let c0 ← cpuMs
+  let w0 ← IO.monoMsNow
+  let a := f ()
+  let w1 ← IO.monoMsNow
+  let c1 ← cpuMs
+  let cpu := match c0, c1 with | some x, some y => y - x | _, _ => w1 - w0
+  return (a, cpu, w1 - w0)
+
 end LeanTests.Support

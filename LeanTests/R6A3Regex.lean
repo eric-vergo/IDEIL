@@ -118,12 +118,11 @@ def errors : Array (String × String) := #[
 private def showE (e : Except String Regex) : String :=
   match e with | .ok _ => "ok" | .error m => m
 
-/-- Milliseconds `f` takes (forced through its result's size). -/
+/-- The CPU milliseconds `f` takes (forced through its result's size), so a loaded machine does
+not fail a bound; the wall time when the CPU time is unknown. -/
 def timeMs (f : Unit → Nat) : IO (Nat × Nat) := do
-  let t0 ← IO.monoMsNow
-  let n := f ()
-  let t1 ← IO.monoMsNow
-  return (t1 - t0, n)
+  let (n, ms, _) ← LeanTests.Support.timedPure f
+  return (ms, n)
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

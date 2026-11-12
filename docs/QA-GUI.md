@@ -84,6 +84,10 @@ for the shutdown dialog). Built into the tools; every agent inherits it:
 acceptance (one build, every lock-free check at once, the short locked tail, the crash-dump check, one
 table; how to read it: "Reading accept.sh" below).
 
+- **Never start `accept.sh` or `qa.sh` under `nohup`**: the children inherit an ignored SIGHUP, and
+  the pty suite's SIGHUP test (`test_crash`) then fails. Run them in the foreground, or in the
+  background without `nohup` (a tool's background job, `setsid`).
+
 - **Scripted runs need no lock.** `gui-drive.sh`, `v3-shots.sh` and `golden.sh` start the app with
   `IDEIL_GUI_BACKGROUND=1` (`c/ideil_gui_bg.m`): it never becomes the active or frontmost application
   (NSApplication's activation methods do nothing, the policy is Accessory: no Dock tile, no menu bar), every

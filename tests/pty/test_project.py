@@ -101,7 +101,8 @@ class _Project:
         """
         a = App(path, cols, ROWS, env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_DEBOUNCE_MS": "0"})
         self.apps.append(a)
-        a.wait_for(r"IDEiL  ")
+        # the first screen (a cold start on a loaded machine took over 10 s)
+        a.wait_for(r"IDEiL  ", timeout=30)
         return a
 
     def idle(self, a, timeout=40):

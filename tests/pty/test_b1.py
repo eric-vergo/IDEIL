@@ -79,7 +79,9 @@ class B1BlueprintTest(unittest.TestCase):
             env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + os.environ.get("PATH", "")
         a = App(os.path.join(self.proj, "A.lean"), cols, rows, env=env)  # 160 cols: the check label leaves room for `| blueprint :8123`
         self.apps.append(a)
-        a.wait_for(r"Ln 1, Col 1")
+        # the first screen: a cold start (the first test of a shard on a loaded machine) took over
+        # 10 s; this waits on the screen, and the blueprint checks keep their own bounds
+        a.wait_for(r"Ln 1, Col 1", timeout=30)
         return a
 
     def palette(self, a, title):

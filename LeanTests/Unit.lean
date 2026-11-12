@@ -169,11 +169,10 @@ def lexTests (r : IO.Ref Result) : IO Unit := do
     "#eval ['a', '\\n'].length + r#\"raw \"q\"\"#.length",
     "  have : ∀ x : Nat, x = x := fun x => rfl"]
   let big := (Array.range (10000 + t)).map fun i => tmpl[i % tmpl.size]!
-  let t0 ← IO.monoMsNow
-  let (spans, endSt) ← lexAll big
-  let t1 ← IO.monoMsNow
-  IO.println s!"lex: 10k lines ({spans} spans) in {t1 - t0} ms"
-  check r "lex 10k lines < 200 ms" (t1 - t0 < 200 && endSt == .normal && spans > 100000)
+  -- CPU time, so a loaded machine does not fail it
+  let ((spans, endSt), ms, wall) ← LeanTests.Support.timed (lexAll big)
+  IO.println s!"lex: 10k lines ({spans} spans) in {ms} ms CPU ({wall} ms wall)"
+  check r "lex 10k lines < 200 ms" (ms < 200 && endSt == .normal && spans > 100000)
 
 /-! ### Unicode abbreviations (`Ideil.Edit.Abbrev`), pure, on a bare `Buffer`. -/
 
@@ -262,11 +261,10 @@ def abbrevTests (r : IO.Ref Result) : IO Unit := do
   let ks := (Array.range (10000 + t)).map fun i =>
     let j := (i * 7919 + 13) % n
     if i % 5 == 0 then table[j]!.1 ++ "#" else table[j]!.1
-  let t0 ← IO.monoMsNow
-  let hits := ks.foldl (fun acc k => if (lookup k).isSome then acc + 1 else acc) 0
-  let t1 ← IO.monoMsNow
-  IO.println s!"abbrev: 10k lookups ({hits} hits) in {t1 - t0} ms"
-  check r "abbrev 10k lookups < 50 ms" (t1 - t0 < 50 && hits ≥ 8000)
+  let (hits, ms, wall) ← LeanTests.Support.timedPure fun _ =>
+    ks.foldl (fun acc k => if (lookup k).isSome then acc + 1 else acc) 0
+  IO.println s!"abbrev: 10k lookups ({hits} hits) in {ms} ms CPU ({wall} ms wall)"
+  check r "abbrev 10k lookups < 50 ms" (ms < 50 && hits ≥ 8000)
 /-! ### Selection, clipboard, undo grouping, tabs, per-path engine updates. -/
 
 private def ev (s : State) (es : List Event) : State × Array Cmd :=
@@ -2007,14 +2005,15 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
     let mut b := ByteArray.empty
     for i in [1:300001] do b := b ++ (toString i ++ "\r\n").toUTF8
     return b
-  let t0 ← IO.monoMsNow
-  let mut vtp := VtScreen.new 120 12
-  let mut off := 0
-  while off < seqOut.size do
-    vtp := (vtp.feed (seqOut.extract off (off + 65536))).takeReplies.1
-    off := off + 65536
-  let dt := (← IO.monoMsNow) - t0
-  IO.println s!"vt throughput: {seqOut.size} bytes in {dt} ms"
+  let feedAll (_ : Unit) : VtScreen := Id.run do
+    let mut vtp := VtScreen.new 120 12
+    let mut off := 0
+    while off < seqOut.size do
+      vtp := (vtp.feed (seqOut.extract off (off + 65536))).takeReplies.1
+      off := off + 65536
+    return vtp
+  let (vtp, dt, wall) ← LeanTests.Support.timedPure feedAll
+  IO.println s!"vt throughput: {seqOut.size} bytes in {dt} ms CPU ({wall} ms wall)"
   check r "vt feeds 2 MB of seq output under 1 s (QA6-108)"
     (dt < 1000 && vtp.rowText 10 == "300000")
   let few := (vfeed (VtScreen.new 10 5) "ab").resize 10 2
@@ -2038,12 +2037,10 @@ private def throughput (r : IO.Ref Result) : IO Unit := do
       b := b ++ s!"\x1b[3{(i + j) % 8}m word{j} \x1b[0m".toUTF8
     b := b ++ "\r\n".toUTF8
     i := i + 1
-  let t0 ← IO.monoMsNow
-  let vt := (VtScreen.new 80 24).feed b
-  let n := vt.scrollback.size
-  let t1 ← IO.monoMsNow
-  IO.println s!"vt: {b.size} bytes fed in {t1 - t0} ms"
-  check r "vt 1 MB < 500 ms" (t1 - t0 < 500 && n ≥ 2000 && n ≤ 2256)
+  let (n, ms, wall) ← LeanTests.Support.timedPure fun _ =>
+    ((VtScreen.new 80 24).feed b).scrollback.size
+  IO.println s!"vt: {b.size} bytes fed in {ms} ms CPU ({wall} ms wall)"
+  check r "vt 1 MB < 500 ms" (ms < 500 && n ≥ 2000 && n ≤ 2256)
 
 /-- The VT emulator checks. -/
 def run (r : IO.Ref Result) : IO Unit := do

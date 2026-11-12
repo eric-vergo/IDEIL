@@ -225,10 +225,10 @@ def timing (check : Check) : IO Unit := do
   let (scr1, n1) := frameOf s1 none
   let t1 ← IO.monoMsNow
   let (s2, _) := update s1 (.key (.char 'x'))
-  let t2 ← IO.monoMsNow
-  let s2 := s2.prepareFrame
-  let (_, n2) := frameOf s2 (some scr1)
-  let t3 ← IO.monoMsNow
+  -- the keystroke frame in CPU time, so a loaded machine does not fail it
+  let ((s2, n2), kms, kwall) ← LeanTests.Support.timedPure fun _ =>
+    let s2 := s2.prepareFrame
+    (s2, (frameOf s2 (some scr1)).2)
   -- the status bar's own share: its ops 100 times on the same state
   let t4 ← IO.monoNanosNow
   let mut k := 0
@@ -238,8 +238,9 @@ def timing (check : Check) : IO Unit := do
   IO.println s!"V3 pixel chrome ops: {(t5 - t4) / 100000} µs per frame ({k / 100} ops)"
   IO.println
       s!"V3 GUI frame (composed, all chrome in pixels), 50k lines: first frame {t1 - t0} ms ({n1} \
-            ops), keystroke frame {t3 - t2} ms ({n2} ops, chrome {scr1.chrome.size})"
+            ops), keystroke frame {kms} ms CPU ({kwall} ms wall; {n2} ops, chrome \
+            {scr1.chrome.size})"
   check "V1 timing: 50k keystroke frame with the pixel status bar < 100 ms"
-      (t3 - t2 < 100 && n2 > 0 && scr1.chrome.size > 5) s!"{t3 - t2} ms"
+      (kms < 100 && n2 > 0 && scr1.chrome.size > 5) s!"{kms} ms CPU"
 
 end V1Pixel
