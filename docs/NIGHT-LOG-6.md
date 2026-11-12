@@ -171,3 +171,9 @@ only).
   Stub keystroke frame 4.5 → 3.4 ms, targets file 1.05 → 0.14 ms. qa.sh PASS (584 s, main `fb10f61` merged),
   names = main + 34, gui-smoke, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS; a4_live_check
   fails on main too (1× display). 0 new crash dumps. `docs/status/WP6-B5a.md`.
+- 2026-11-11 20:40  F-2 done in `wt-f2` (not merged): QA9-201 … 208 (keys: VS Code's macOS bindings in the key map, menus /
+  palette / references agree; web Lean button; theme sample marks; lean: links need a user gesture, lean:source bounded;
+  five flakes; launch 9 s → 2.7 s (elan's channel lookup); leftovers; a4 live check at 1×, live resize verified at 1×).
+  Main `0ba0aff` merged; R6B5aHit digests key-reference + theme-editor regenerated. qa.sh PASS (639 s), engine run.sh
+  300/0, home-leak clean, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS, gui-smoke 3 in a row green
+  (one earlier v6_pages tooltip flake). 0 new crash dumps. `docs/status/WP6-F2.md`.
