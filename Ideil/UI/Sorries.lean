@@ -1,8 +1,12 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.State
 import Ideil.Lang.LeanDecl
 
 /-!
-# Project-wide sorry tracker: the pure side (round 4 B5)
+# Project-wide sorry tracker: the pure side
 
 The panel's Sorries tab lists every `sorry` of the workspace. The disk half runs on a job
 (`Ideil.Project.Search.sorryHits`, `AppJob.scanSorries` → `AppMsg.sorriesScanned`) over the
@@ -21,7 +25,11 @@ The panel's Sorries tab lists every `sorry` of the workspace. The disk half runs
   panel's `AuditRow`s sorted by path, line and column. `sorryCount` is their number.
 
 Rows read `? <rel>:<line>:<col>  <decl>` (1-based like the status bar); the `?` is the gutter's
-sorry glyph. The jump goes to `AuditRow.pos`. See `docs/status/WP4-B5.md`.
+sorry glyph. The jump goes to `AuditRow.pos`.
+
+## References
+
+* `docs/status/WP4-B5.md`: the sorry tracker.
 -/
 
 namespace Ideil.UI
@@ -46,7 +54,8 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
         else if c == '/' && i + 1 < n && cs[i + 1]! == '-' then depth := depth + 1; i := i + 2
         else i := i + 1
       else if c == '"' then
-        -- a string literal: to its closing quote (escapes skipped); an unterminated one ends the line
+        -- a string literal: to its closing quote (escapes skipped); an unterminated one ends the
+        -- line
         i := i + 1
         while i < n do
           let d := cs[i]!
@@ -62,7 +71,8 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
       else if c == '/' && i + 1 < n && cs[i + 1]! == '-' then
         depth := depth + 1; i := i + 2
       else if c == 's' && i + 5 ≤ n && (List.range 5).all (fun j => cs[i + j]! == word[j]!) &&
-          (i == 0 || !Ideil.Core.isIdentChar cs[i - 1]!) && (i + 5 == n || !Ideil.Core.isIdentChar cs[i + 5]!) then
+          (i == 0 || !Ideil.Core.isIdentChar cs[i - 1]!) &&
+          (i + 5 == n || !Ideil.Core.isIdentChar cs[i + 5]!) then
         out := out.push (li, i)
         i := i + 5
       else i := i + 1
@@ -94,7 +104,8 @@ def rowText (rel : String) (line col : Nat) (decl : String) (note : String := ""
   s!"? {rel}:{line + 1}:{col + 1}{d}{n}"
 
 /-- The row of a hit in `path` (absolute) whose text is `lines`. -/
-def rowOf (root : System.FilePath) (path : System.FilePath) (lines : Array String) (line col : Nat) : AuditRow :=
+def rowOf (root : System.FilePath) (path : System.FilePath) (lines : Array String)
+    (line col : Nat) : AuditRow :=
   { text := rowText (Path.relToOr path root) line col (declBefore lines line), ok := false, path,
     pos := some ⟨line, col⟩ }
 
@@ -110,16 +121,20 @@ def diskRows (root : System.FilePath) (hits : Array SorryHit) : Array AuditRow :
     { text := rowText (Path.relToOr h.path root) h.line h.col h.decl, ok := false,
       path := h.path, pos := some ⟨h.line, h.col⟩ }
 
-/-- An open text tab inside `root`: its absolute path and buffer. -/
-def openLeanDocs (root cwd : System.FilePath) (docs : Array EditorDoc) : Array (System.FilePath × EditorDoc) :=
+/-- The open `.lean` text tabs strictly under `root` (paths resolved against `cwd`, `<…>` tabs
+skipped): each one's absolute path and document. -/
+def openLeanDocs (root cwd : System.FilePath) (docs : Array EditorDoc) :
+    Array (System.FilePath × EditorDoc) :=
   docs.filterMap fun d =>
-    if d.kind != .text || !d.doc.path.toString.endsWith ".lean" || d.doc.path.toString.startsWith "<" then none else
+    if d.kind != .text || !d.doc.path.toString.endsWith ".lean" ||
+      d.doc.path.toString.startsWith "<" then none else
     let abs := Path.absOf d.doc.path cwd
     if Path.isStrictlyUnder abs root then some (abs, d) else none
 
 /-- The disk hits with every open buffer's own hits in place of its file's, plus the engine's
 sorry declarations with no textual hit (see the module doc); sorted. -/
-def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Array EditorDoc) : Array AuditRow := Id.run do
+def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Array EditorDoc) :
+    Array AuditRow := Id.run do
   let opened := openLeanDocs root cwd docs
   let isOpen (p : System.FilePath) := opened.any (·.1 == p)
   let mut out := diskRows root (disk.filter (!isOpen ·.path))
@@ -134,8 +149,9 @@ def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Ar
         if x.status != .sorry then continue
         if ds.text.getD x.sel.line "" != lines.getD x.sel.line "" then continue
         if hits.any fun (l, _) => x.start.line ≤ l && l ≤ x.stop.line then continue
-        out := out.push { text := rowText (Path.relToOr abs root) x.sel.line x.sel.col x.name "(engine)", ok := false,
-                          path := abs, pos := some x.sel }
+        out := out.push
+          { text := rowText (Path.relToOr abs root) x.sel.line x.sel.col x.name "(engine)",
+            ok := false, path := abs, pos := some x.sel }
   return sortRows out
 
 /-- The number of rows. -/

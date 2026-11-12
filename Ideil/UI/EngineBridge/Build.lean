@@ -12,6 +12,14 @@ The workspace jobs the bridge runs beside the engine: `lake build` (`onBuild`, `
 `pollBuild`: its output as the Build panel's data) and the Verso blueprint (`onBlueprint`,
 `startBlueprintBuild`, `bpFinished`, `pollBlueprint`: build, serve, stop, cancel and the mirror
 the reducer reads).
+
+## Implementation notes
+
+`lake build` and a blueprint build share one slot, `Shared.build`, which the Build panel shows;
+only one runs at a time. A `vbp build --serve` run has a slot of its own, `Shared.serve`, and
+also sits in the build slot while nothing else builds, so its output shows in the panel. Each
+poll sends the panel's data or the blueprint mirror only when it changed (`Local.buildSent`,
+`Local.bpSent`), so an idle tick sends nothing.
 -/
 
 namespace Ideil.UI
@@ -20,13 +28,14 @@ open Ideil.Core
 
 namespace EngineBridge
 
-/-- Ctrl-B (WP-05): start `lake build` in the workspace root. Only spawns the
+/-- F7: start `lake build` in the workspace root. Only spawns the
 process; output is collected by background tasks and read in `poll`. -/
 def onBuild (br : Bridge) (s : State) : IO Unit := do
   if let some r ← br.sh.build.get then
     if ← r.running then return
   let path := s.doc.path
-  match ← Project.engineWorkspace? path with  -- F-12 (QA8-112): the package's workspace
+  -- the workspace of the file's package
+  match ← Project.engineWorkspace? path with
   | none =>
     br.sh.build.set none
     br.loc.modify fun l => { l with buildSent := none }
@@ -36,18 +45,19 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
     br.sh.build.set (some r)
   | some ws =>
     let r ← Project.start ws
-    if s.dirty then r.lines.modify (·.push "(unsaved changes in the editor are not built; Ctrl-S first)")
+    if s.dirty then
+      r.lines.modify (·.push "(unsaved changes in the editor are not built; Ctrl-S first)")
     br.sh.build.set (some r)
     br.loc.modify fun l => { l with buildSent := none }
 
-/-- Round 4 B1: the Lake workspace a blueprint operation runs in: the open folder's, else the
+/-- The Lake workspace a blueprint operation runs in: the open folder's, else the
 active document's. -/
 def blueprintWs (s : State) : IO (Option Project.Workspace) := do
   if !s.tree.root.toString.isEmpty then
     if let some ws ← Project.find? s.tree.root then return some ws
   Project.find? s.doc.path
 
-/-- Round 5 B9: start a blueprint build in the build slot. The fingerprint of the inputs is
+/-- Start a blueprint build in the build slot. The fingerprint of the inputs is
 taken first (`BlueprintCache.compute`, a few ms: an mtime + size prefilter, nothing read when
 nothing changed); when the site is up to date with it and `force` is off, no `vbp` runs: the
 Build panel says so (a finished run, exit 0, `skipped`). Otherwise `lake exe vbp build --verbose`
@@ -59,7 +69,9 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
   let flags ← try Project.BlueprintCache.generatorFlags ws catch _ => pure #[]
   let rec? ← try Project.BlueprintCache.load ws.root catch _ => pure none
   let fp? ← match info? with
-    | some info => try some <$> Project.BlueprintCache.compute ws info flags ((rec?.map (·.files)).getD #[]) catch _ => pure none
+    | some info => try some <$>
+      Project.BlueprintCache.compute ws info flags ((rec?.map (·.files)).getD #[]) catch _ =>
+      pure none
     | none => pure none
   let stamp? ← match info? with
     | some info => Project.BlueprintCache.siteStamp info.outDir
@@ -69,12 +81,15 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
     | some (.fresh _) => true
     | _ => false
   if fresh && !force then
-    let r ← Project.Run.message ws.root #[s!"$ lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList}",
+    let r ←
+      Project.Run.message ws.root
+      #[s!"$ lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList}",
       s!"The blueprint is up to date: its sources, packages and flags are those of the last build (fingerprint {(fp?.map (·.total)).getD ""}); nothing to build.",
       "Blueprint: Rebuild (force) builds anyway."] .blueprint 0
     br.sh.build.set (some r)
     br.sh.bpRun.set (some { seq, run? := none, ws, info?, fp?, flags, pages := #[] })
-    Project.BlueprintCache.trace s!"build {seq} skipped: fresh (no vbp) in {(← Ideil.Rt.IO.monoMs) - t0} ms"
+    Project.BlueprintCache.trace
+      s!"build {seq} skipped: fresh (no vbp) in {(← Ideil.Rt.IO.monoMs) - t0} ms"
   else
     let pages ← match info? with
       | some info => try Project.BlueprintCache.pageHashes info.outDir catch _ => pure #[]
@@ -83,10 +98,11 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
     let (r, mode) ← Project.startBlueprint ws flags resident (full := force)
     br.sh.build.set (some r)
     br.sh.bpRun.set (some { seq, run? := some r, ws, info?, fp?, flags, pages })
-    Project.BlueprintCache.trace s!"build {seq} start{if force then " (force)" else ""}: lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages) mode {mode}"
+    Project.BlueprintCache.trace
+      s!"build {seq} start{if force then " (force)" else ""}: lake {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages) mode {mode}"
   br.loc.modify fun l => { l with buildSent := none }
 
-/-- Round 5 B9: the last blueprint build's report once it ended (computed once: the commit of its
+/-- The last blueprint build's report once it ended (computed once: the commit of its
 fingerprint on exit 0, the pages whose bytes changed). -/
 def bpFinished (br : Bridge) : IO (Option BlueprintFinished) := do
   let some b ← br.sh.bpRun.get | return none
@@ -101,18 +117,20 @@ def bpFinished (br : Bridge) : IO (Option BlueprintFinished) := do
       let committed ← try Project.BlueprintCache.commit b.ws info fp b.flags catch _ => pure false
       let after ← try Project.BlueprintCache.pageHashes info.outDir catch _ => pure #[]
       f := { f with committed, pages := Project.BlueprintCache.changedPages b.pages after }
-  Project.BlueprintCache.trace s!"build {b.seq} ended: exit {code}, {f.pages.size} pages changed{if f.committed then ", recorded" else ""}"
+  Project.BlueprintCache.trace
+    s!"build {b.seq} ended: exit {code}, {f.pages.size} pages changed{if f.committed then ", recorded" else ""}"
   br.sh.bpRun.set (some { b with finished? := some f })
   return some f
 
-/-- Round 4 B1: `Cmd.blueprint op`. A build takes the lake build slot (single-flight with `lake
+/-- `Cmd.blueprint op`. A build takes the lake build slot (single-flight with `lake
 build`; a serve run sitting in the slot is replaced, it keeps running in `serve`); a serve run
 has its own slot and also shows in the Build panel while nothing else builds; stop cancels the
 server, cancel the build slot's run (descendants included, `Project.Run.cancel`). -/
 def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
   let noProject (kind : Project.BuildKind) : IO Unit := do
     let r ← Project.Run.message (← Project.fileDir s.doc.path)
-      #["no Lake project: open a folder with a lakefile (and a BlueprintMain.lean / blueprint/)"] kind
+      #["no Lake project: open a folder with a lakefile (and a BlueprintMain.lean / blueprint/)"]
+        kind
     br.sh.build.set (some r)
     br.loc.modify fun l => { l with buildSent := none }
   match op with
@@ -150,21 +168,23 @@ private def sameFile (a b : System.FilePath) : IO Bool := do
   -- macOS file systems are usually case-insensitive (tests/ vs Tests/)
   return System.Platform.isOSX && ra.toString.toLower == rb.toString.toLower
 
-/-- Build output as panel data, entries resolved against every open tab (WP2-C): `file` is
+/-- Build output as panel data, entries resolved against every open tab: `file` is
 the tab's exact `doc.path` when the file is open, else its absolute path; `inOpenFile`
 says it is the active tab. -/
 def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO BuildData := do
   let me ← Project.absolutize s.doc.path
   let mut entries := #[]
-  for e in Project.parseOutputFor r.kind snap.lines do  -- F-2 (QA7-203): no progress lines
+  -- the problems of the output (not its progress lines)
+  for e in Project.parseOutputFor r.kind snap.lines do
     let f : System.FilePath := e.file
     let f := if f.isAbsolute then f else r.root / f
-    -- F-2 (QA7-203): `lake exe vbp` replays the lint warnings of the Lake packages it builds
+    -- `lake exe vbp` replays the lint warnings of the Lake packages it builds
     -- (`src/VersoBlueprint/Data.lean:443:0`, a path relative to that package, twice per run):
     -- not this project's problems. A blueprint run only reports files that exist under the root.
     if r.kind != .lake && !(← Ideil.Rt.IO.fileExists f) then continue
     let mut file := f.toString
-    for d in s.allDocs do  -- round 4 C4: both editor groups
+    -- both editor groups' tabs
+    for d in s.allDocs do
       if ← sameFile f (← Project.absolutize d.doc.path) then
         file := d.doc.path.toString
         break
@@ -173,9 +193,10 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
       isError := e.isError, inOpenFile := ← sameFile f me, outLine := e.outLine, file : BuildEntry }
   let secs (ms : Nat) : String := s!"{ms / 1000}.{(ms % 1000) / 100} s"
   let nErr := (entries.filter (·.isError)).size
-  -- round 4 B1: `vbp build: …` / `vbp serve: …`; a serving run says `serving :<port>`
+  -- `vbp build: …` / `vbp serve: …`; a serving run says `serving :<port>`
   let (kind, pfx) : BuildKind × String := match r.kind with
-    | .lake => (.lake, "") | .blueprint => (.blueprint, "vbp build: ") | .blueprintServe => (.blueprintServe, "vbp serve: ")
+    | .lake => (.lake, "") | .blueprint => (.blueprint, "vbp build: ") | .blueprintServe =>
+      (.blueprintServe, "vbp serve: ")
   let summary := match snap.exitCode? with
     | none => match r.kind, snap.url? with
       | .blueprintServe, some u => s!"{pfx}serving :{(Project.previewPort? u).getD 0}"
@@ -185,7 +206,7 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
       s!"{pfx}exit {c} in {secs snap.elapsedMs}, {errs}"
   return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary, kind }
 
-/-- Round 4 B1: the build slot's output as panel data when it changed since the last poll
+/-- The build slot's output as panel data when it changed since the last poll
 (`buildSent`); `firstDone` on the poll that sees the run end. A serving run with its URL known
 no longer changes with the clock (no repaint every tick). -/
 def pollBuild (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BuildData × Bool) := do
@@ -199,10 +220,11 @@ def pollBuild (br : Bridge) (s : State) (loc : Local) : IO (Local × Option Buil
   let d ← buildData s r snap
   return ({ loc with buildSent := some key }, some d, firstDone)
 
-/-- Round 4 B1: the blueprint mirror (`EngineUpdate.blueprint`): detection once per workspace
+/-- The blueprint mirror (`EngineUpdate.blueprint`): detection once per workspace
 root (`Workspace.blueprint?`), the serve run's URL and life, the build slot's blueprint run,
 the site's existence; sent when anything changed. -/
-def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BlueprintUpdate) := do
+def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BlueprintUpdate) :=
+  do
   let mut loc := loc
   let rootKey := if s.tree.root.toString.isEmpty then none else some s.tree.root.toString
   if (← br.sh.blueprintRoot.get) != rootKey || (← br.sh.blueprintInfo.get).isNone then
@@ -232,18 +254,22 @@ def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option 
           | some c => (false, some c))
     | none => pure (false, none)
   -- the site may have appeared: a build ended, or the server printed its URL
-  if (loc.bpWasBuilding && !building) || (url?.isSome && (loc.bpSent.map (·.2.2.1)).getD none != url?) then
-    if let some i := info? then loc := { loc with bpOutExists := ← Ideil.Rt.IO.fileExists (i.outDir / "index.html") }
+  if (loc.bpWasBuilding && !building) ||
+    (url?.isSome && (loc.bpSent.map (·.2.2.1)).getD none != url?) then
+    if let some i := info? then
+      loc :=
+        { loc with bpOutExists := ← Ideil.Rt.IO.fileExists (i.outDir / "index.html") }
   loc := { loc with bpWasBuilding := building }
   let outDir := (info?.map (·.outDir.toString)).getD ""
-  let fin? ← if building then pure none else bpFinished br  -- round 5 B9
+  let fin? ← if building then pure none else bpFinished br
   let key := (info?.isSome, outDir, url?, serving, building, exit?, loc.bpOutExists)
   let finSeq := (fin?.map (·.seq)).getD 0
   if loc.bpSent == some key && loc.bpFinSent == finSeq then return (loc, none)
   loc := { loc with bpSent := some key, bpFinSent := finSeq }
-  return (loc, some { detected? := some info?.isSome, outDir? := some outDir, url? := some url?, serving? := some serving,
-                      building? := some building, exit? := some exit?, outExists? := some loc.bpOutExists,
-                      finished? := fin? })
+  return (loc,
+    some { detected? := some info?.isSome, outDir? := some outDir, url? := some url?,
+           serving? := some serving, building? := some building, exit? := some exit?,
+           outExists? := some loc.bpOutExists, finished? := fin? })
 
 end EngineBridge
 

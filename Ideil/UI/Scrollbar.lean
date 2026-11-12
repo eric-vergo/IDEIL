@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunPanel
 import Ideil.UI.Chrome
 import Ideil.UI.RunTerminal
 
 /-!
-# Scrollbars (round 4 M2)
+# Scrollbars
 
 GUI only, with the chrome on (`ChromePrefs.scrollbars`): a 1-cell track at the right edge of the
 editor's text, the file tree (the column left of the sidebar's border), the infoview's body and the
@@ -13,8 +17,8 @@ draws none: the wheel and the keys scroll there). A press on the thumb starts a 
 (`Drag.scrollbar`), a press in the track above / below it pages; the GUI pointer is a hand over the
 thumb.
 
-The geometry (`Scrollbar.thumb`, `topFor`, `hit`) is pure and tested at several sizes; the state side
-(`State.scrollInfo`, `setScrollTop`, `scrollTracks`, `scrollThumbs`) maps each pane's scroll
+The geometry (`Scrollbar.thumb`, `topFor`, `hit`) is pure and tested at several sizes; the state
+side (`State.scrollInfo`, `setScrollTop`, `scrollTracks`, `scrollThumbs`) maps each pane's scroll
 position to a thumb and back. The mouse side is `Ideil/UI/RunMouse.lean`.
 -/
 
@@ -61,7 +65,8 @@ def hit (total visible top height row : Nat) : Option Hit :=
   match thumb total visible top height with
   | none => none
   | some (off, len) =>
-    if row < off then some .above else if row < off + len then some (.thumb (row - off)) else some .below
+    if row < off then some .above
+    else if row < off + len then some (.thumb (row - off)) else some .below
 
 /-- The position after a page up (`up`) or down from `top`. -/
 def page (total visible top : Nat) (up : Bool) : Nat :=
@@ -72,8 +77,11 @@ end Scrollbar
 
 /-- What a pane shows: `total` rows of content, `visible` of them, from `top`. -/
 structure ScrollInfo where
+  /-- The content's rows. -/
   total : Nat
+  /-- The rows the pane shows. -/
   visible : Nat
+  /-- The first row shown (0-based). -/
   top : Nat
 deriving Repr, BEq, Inhabited
 
@@ -112,13 +120,16 @@ def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
   | .editor =>
     if l.text.isEmpty then none else
     -- math preview: block rows count (those of the lines scanned so far)
-    some { total := s.buf.lineCount + s.mathRowsBefore s.buf.lineCount, visible := max 1 s.editorRows,
+    some { total := s.buf.lineCount + s.mathRowsBefore s.buf.lineCount,
+           visible := max 1 s.editorRows,
            top := s.scrollLine + s.mathRowsBefore s.scrollLine }
-  | .editor2 =>  -- F-3 (QA7-311 follow-up): the other group's active tab in `text2`
+  | .editor2 =>  -- the other group's active tab, in `text2`
     match s.otherCur? with
     | some d =>
       if l.text2.isEmpty || d.kind != .text then none else
-      some { total := d.buf.lineCount, visible := max 1 (l.text2.h - (if d.kind.isMarkdown then 1 else 0)), top := d.scrollLine }
+      some { total := d.buf.lineCount,
+             visible := max 1 (l.text2.h - (if d.kind.isMarkdown then 1 else 0)),
+             top := d.scrollLine }
     | none => none
   | .tree =>
     if l.sidebar.isEmpty then none else
@@ -137,7 +148,8 @@ def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
     | .terminal =>
       let mx := s.term.vt.maxScroll
       some { total := mx + body, visible := body, top := mx - min mx s.term.scroll }
-    | .build => some { total := s.build.data.lines.size, visible := body, top := s.build.firstLine body }
+    | .build =>
+      some { total := s.build.data.lines.size, visible := body, top := s.build.firstLine body }
     | .scratch => none
     | _ =>
       match s.panel.listPos with
@@ -150,7 +162,7 @@ def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
   | .editor =>
     let mx := s.buf.lineCount - min s.buf.lineCount 1
     s.setScrollLine (min (s.lineAtRow top) mx)
-  | .editor2 =>  -- F-3: the other group's active tab scrolls in place (the focus stays)
+  | .editor2 =>  -- the other group's active tab scrolls in place (the focus stays)
     { s with other? := s.other?.map fun g => { g with docs := g.docs.modify g.active fun d =>
         let mx := d.buf.lineCount - min d.buf.lineCount 1
         { d with scrollLine := min top mx } } }
@@ -170,7 +182,8 @@ def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
       let n := s.build.data.lines.size
       let mx := n - min body n
       let v := min top mx
-      { s with build := { s.build with scroll := if v ≥ mx && s.build.sel.isNone then none else some v } }
+      { s with build :=
+          { s.build with scroll := if v ≥ mx && s.build.sel.isNone then none else some v } }
     | .scratch => s
     | t =>
       let n := s.panelListSize
@@ -210,7 +223,8 @@ overflows. -/
 def scrollThumbs (s : State) : Array (Layout.ScrollPane × Rect × Nat × Nat) :=
   s.scrollTracks.filterMap fun (p, r) =>
     match s.scrollInfo p with
-    | some i => (Scrollbar.thumb i.total i.visible i.top r.h).map fun (off, len) => (p, r, off, len)
+    | some i =>
+      (Scrollbar.thumb i.total i.visible i.top r.h).map fun (off, len) => (p, r, off, len)
     | none => none
 
 /-- The thumbs as filled rounded boxes over the cells (GUI; `View.decorations`). -/
@@ -221,7 +235,8 @@ def scrollbarDecosView (s : State) : Array Ideil.Term.Deco :=
 
 /-- The scrollbar part under screen cell (col, row): the pane and what was hit; `none` off the
 tracks (or on a track without a thumb, which lets the press fall through to the pane). -/
-def scrollbarAt (s : State) (col row : Nat) : Option (Layout.ScrollPane × Rect × Scrollbar.Hit) :=
+def scrollbarAt (s : State) (col row : Nat) :
+    Option (Layout.ScrollPane × Rect × Scrollbar.Hit) :=
   s.scrollTracks.findSome? fun (p, r) =>
     if !r.contains col row then none else
     match s.scrollInfo p with

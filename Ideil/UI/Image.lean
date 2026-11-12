@@ -1,20 +1,32 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
-# Images: header probing and the zoom state (round 4, C3)
+# Images: header probing and the zoom state
 
 Pure. `Image.probe?` reads the width, height and format from the first bytes of a PNG, GIF, BMP
 or JPEG file (no decoding: the GUI's raylib loads the texture, `c/ideil_gui_image.c`). An image
 tab is a read-only `EditorDoc` of kind `DocKind.image info` (`Ideil.UI.RunImage`); its zoom is
-`EditorDoc.img`. See docs/decisions/WP4-C3-image.md.
+`EditorDoc.img`.
+
+## References
+
+* `docs/decisions/WP4-C3-image.md`: image tabs.
 -/
 
 namespace Ideil.UI
 
 /-- What the header says about an image file, and its size on disk. -/
 structure ImageInfo where
+  /-- The width in pixels. -/
   w : Nat
+  /-- The height in pixels. -/
   h : Nat
   /-- `PNG`, `GIF`, `BMP` or `JPEG`. -/
   format : String
+  /-- The file's size on disk in bytes. -/
   bytes : Nat := 0
 deriving Repr, BEq, Inhabited
 
@@ -22,8 +34,9 @@ deriving Repr, BEq, Inhabited
 structure ImageView where
   /-- 0 = fit to the area (aspect kept); else percent of the image's pixel size. -/
   scalePct : Nat := 0
-  /-- Reserved for panning (not built). -/
+  /-- Reserved for panning (not built): the horizontal offset. -/
   offX : Int := 0
+  /-- Reserved for panning (not built): the vertical offset. -/
   offY : Int := 0
 deriving Repr, BEq, Inhabited
 
@@ -32,6 +45,7 @@ namespace Image
 /-- The suffixes opened as images (lowercased). -/
 def suffixes : List String := [".png", ".jpg", ".jpeg", ".gif", ".bmp"]
 
+/-- Whether `p` ends in one of `suffixes`, ignoring case. -/
 def isImagePath (p : System.FilePath) : Bool :=
   let l := p.toString.map Char.toLower
   suffixes.any (l.endsWith ·)

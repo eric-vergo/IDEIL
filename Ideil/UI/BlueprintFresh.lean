@@ -1,5 +1,10 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
 /-!
-# Blueprint freshness: the reducer's data (round 5 B9)
+# Blueprint freshness: the reducer's data
 
 What the pure reducer keeps about whether the built blueprint site is up to date. The
 fingerprint itself (hashing the sources, the cache file) is `Ideil/Project/BlueprintCache.lean`;
@@ -8,7 +13,10 @@ the reducer only asks (`AppJob.blueprintCheck`) and hears a `BlueprintVerdict` b
 (`BlueprintFinished`: exit code, the pages whose bytes changed). The behaviour is in
 `Ideil/UI/RunBlueprintFresh.lean`; this file holds the types and the pure debounce / queue rules
 (time injected: the reducer's `nowMs`), so `State` can hold them and the tests can drive them.
-Design: `docs/decisions/WP5-B9-freshness.md`.
+
+## References
+
+* `docs/decisions/WP5-B9-freshness.md`: the freshness design.
 -/
 
 namespace Ideil.UI
@@ -36,10 +44,14 @@ inductive CheckWhy where
   | auto
 deriving Repr, BEq, Inhabited
 
-/-- `BlueprintState.freshness` (PLAN-5 interface contract). -/
+/-- Whether the blueprint site shown is up to date (`BlueprintState.freshness`; the status item,
+the banner on the blueprint tabs). -/
 inductive Freshness where
+  /-- No verdict yet (or the check failed). -/
   | unknown
+  /-- The site was built from the current inputs. -/
   | fresh
+  /-- Inputs changed since the build: the chapter modules affected. -/
   | stale (chapters : Array String)
   /-- A rebuild runs (the last stale chapters stay in `BpAuto.stale`). -/
   | building
@@ -49,6 +61,7 @@ deriving Repr, BEq, Inhabited
 structure BlueprintFinished where
   /-- Counts the bridge's blueprint runs (the reducer acts once per run). -/
   seq : Nat
+  /-- The build's exit code (0: success). -/
   exit : UInt32
   /-- Site pages (relative to the site directory, `Ch/index.html`) whose bytes changed, or that
   were added or removed, between the build's start and its end. -/
@@ -73,16 +86,19 @@ structure BpAuto where
   checking : Bool := false
   /-- The last `BlueprintFinished.seq` acted on. -/
   seenSeq : Nat := 0
-  /-- The chapters of the last stale verdict (shown while rebuilding), `allStale`: every one. -/
+  /-- The chapters of the last stale verdict (shown while rebuilding). -/
   stale : Array String := #[]
+  /-- The last stale verdict affected every chapter. -/
   allStale : Bool := false
   /-- The last rebuild failed with this exit code (the site shown is older than the sources). -/
   failedExit? : Option UInt32 := none
-  /-- The current build was started by B9 in the background (no Build panel pop-up). -/
+  /-- The current build was started by the freshness rules in the background (no Build panel
+  pop-up). -/
   background : Bool := false
   /-- Web tabs reloaded after a build whose scroll position is restored on their next load. -/
   restore : Array Nat := #[]
-  /-- Round 6 S5: the last `.lean` document a `prepare` hint was sent for (one per switch). -/
+  /-- The last `.lean` document a `prepare` hint was sent to the blueprint session for (one per
+  switch of the active document; a finished build clears it). -/
   preparedPath : String := ""
 deriving Repr, BEq, Inhabited
 
@@ -108,6 +124,7 @@ def tick (a : BpAuto) (now : Nat) (building : Bool) : BpAuto × Bool :=
 
 /-- What to do when a build ended. -/
 inductive AfterBuild where
+  /-- Nothing was queued. -/
   | nothing
   /-- A save came in during the build: check again (and rebuild when stale). -/
   | check

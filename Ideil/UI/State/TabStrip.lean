@@ -12,6 +12,12 @@ The tab bar's labels and widths in both units: the cell label (`EditorDoc.tabLab
 `pxTabRoom`, `pxTabScroll`, `fitCells`) and `tabBarItems`, which tabs a strip of a given width
 shows and where. Read by the cell tab bar, the pixel tabs (`Ideil.UI.PxTabs`) and the tab
 reducer.
+
+## Implementation notes
+
+The pixel strip is measured in points, the cell strip in cells; with pixel chrome a tab still
+takes whole cells of the grid (`pxTabCells`, rounded up), so the cell hit-testing and the pixel
+drawing agree on which tab is where. A `PxGeom` cell size is in points × 100.
 -/
 
 namespace Ideil.UI
@@ -20,27 +26,34 @@ open Ideil.Core
 
 namespace State
 
-/-- Most cells a tab label takes (F1b, QA4-02). -/
+/-- Most cells a tab label takes. -/
 def tabLabelMax : Nat := 24
 
 /-- Tab bar label of a document: ` name ` or ` name* ` when dirty; a long name is cut with `…`
-so the label takes at most `tabLabelMax` cells (F1b, QA4-02). -/
+so the label takes at most `tabLabelMax` cells. -/
 def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) (close : Bool := false) : String :=
   let star := if d.doc.dirty then "*" else ""
-  -- WP3-U8: ` name × ` with the close button (`prefs.chrome.tabClose`)
+  -- ` name × ` with the close button (`prefs.chrome.tabClose`)
   let x := if close then "× " else ""
-  -- WP3-U7: a diff tab (`A.lean ⇄ B.lean`) may take up to 40 cells
+  -- a diff tab (`A.lean ⇄ B.lean`) may take up to 40 cells
   let mx := if d.kind.isDiff then 40 else Ideil.UI.State.tabLabelMax
   " " ++ ellipsize d.tabName (mx - 2 - star.length - x.length) ++ star ++ " " ++ x
 
--- round 5 V3 begin: the pixel tab strip's widths (`Ideil/UI/PxTabs.lean` draws it)
+/-! ### The pixel tab strip's widths (`Ideil/UI/PxTabs.lean` draws it) -/
+
 /-- VS Code's tab (connected tabs, `sizing-fit`, measured on the reference capture): padding 8, the
-file icon 16 and 6, the label (13 points, at most `pxTabLabelMax`), the actions slot 28. -/
+file icon 16 and 6, the label (13 points, at most `pxTabLabelMax`), the actions slot 28. This is
+the left padding, in points. -/
 def pxTabPadL : Nat := 8
+/-- The file icon's width in a pixel tab, in points. -/
 def pxTabIcon : Nat := 16
+/-- The gap between the file icon and the label, in points. -/
 def pxTabIconGap : Nat := 6
+/-- The actions slot (the close button) at a pixel tab's right, in points. -/
 def pxTabActions : Nat := 28
+/-- The widest a pixel tab's label gets, in points. -/
 def pxTabLabelMax : Nat := 220
+/-- The narrowest pixel tab, in points. -/
 def pxTabMin : Nat := 80
 /-- The group actions (split, more) at the right of each strip: 2 × 26 points and 4. -/
 def pxGroupActionsW : Nat := 56
@@ -50,7 +63,8 @@ def _root_.Ideil.UI.EditorDoc.pxTabName (d : EditorDoc) : String := d.tabName
 
 /-- The natural width in points of a document's pixel tab. -/
 def pxTabWidth (m : UiMetrics) (d : EditorDoc) : Nat :=
-  max pxTabMin (pxTabPadL + pxTabIcon + pxTabIconGap + min pxTabLabelMax (m.widthPt 13 400 d.pxTabName) + pxTabActions)
+  max pxTabMin (pxTabPadL + pxTabIcon + pxTabIconGap +
+    min pxTabLabelMax (m.widthPt 13 400 d.pxTabName) + pxTabActions)
 
 /-- The cells a pixel tab takes (its width rounded up to whole cells). -/
 def pxTabCells (m : UiMetrics) (g : PxGeom) (d : EditorDoc) : Nat :=
@@ -64,16 +78,18 @@ had them (the close button's cells). -/
 def fitCells (l : String) (n : Nat) : String :=
   let w := Ideil.Term.listWidth l.toList
   if w == n then l else if w < n then
-    (if l.endsWith "× " then (l.dropEnd 2).toString ++ String.ofList (List.replicate (n - w) ' ') ++ "× "
+    (if l.endsWith "× " then
+       (l.dropEnd 2).toString ++ String.ofList (List.replicate (n - w) ' ') ++ "× "
      else l ++ String.ofList (List.replicate (n - w) ' '))
-  else if l.endsWith "× " && n ≥ 3 then ellipsize (l.dropEnd 2).toString (n - 2) ++ "× " else ellipsize l n
--- round 5 V3 end
+  else if l.endsWith "× " && n ≥ 3 then ellipsize (l.dropEnd 2).toString (n - 2) ++ "× "
+  else ellipsize l n
 
-/-- Round 5 V5: the pixel strip's room for tabs in a strip of `w` cells (points): the strip less the
+/-- The pixel strip's room for tabs in a strip of `w` cells, in points: the strip less the
 group actions pinned at its right (the tabs are clipped under them). -/
-def pxTabRoom (g : PxGeom) (w : Nat) : Nat := w * g.cellW / 100 - min (w * g.cellW / 100) pxGroupActionsW
+def pxTabRoom (g : PxGeom) (w : Nat) : Nat :=
+  w * g.cellW / 100 - min (w * g.cellW / 100) pxGroupActionsW
 
-/-- Round 5 V5: the pixel strip's scroll (points) in a room `room` wide: the stored offset while
+/-- The pixel strip's scroll (points) in a room `room` wide: the stored offset while
 the active tab is the one it was set for (the user scrolled; the active tab may be out of view),
 else the least change of it that shows the active tab whole (VS Code reveals the active tab);
 clamped to the strip's overflow. -/
@@ -90,15 +106,14 @@ def pxTabScroll (s : State) (room : Nat) : Nat := Id.run do
     else if x + w > off + room then off := x + w - min (x + w) room
   return min off (total - room)
 
-/-- F1b (QA4-02): what the tab bar shows in `w` cells: whether tabs are hidden on the left
+/-- What the tab bar shows in `w` cells: whether tabs are hidden on the left
 (`‹`) and on the right (`›`), and the visible tabs as (index, x offset, label). The bar scrolls
 so the active tab is always on it; each marker takes one cell. -/
 def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × String) := Id.run do
   let labels := s.docs.map (·.tabLabel s.prefs.chrome.tabClose)
-  -- round 5 V3: with pixel chrome each tab takes the cells its pixel tab needs (`pxTabCells`), its
-  -- label padded / cut to them, and the group actions keep their cells at the right
-  -- round 5 V5: the pixel strip scrolls by points (`pxTabScroll`): the tabs from the first one in
-  -- view (a cell per point's worth, rounded down, so every tab in view has its cells), no `‹ ›`
+  -- With pixel chrome the strip scrolls by points (`pxTabScroll`): the tabs from the first one in
+  -- view, each taking the cells of its part in view (rounded down, at least 3), its label padded
+  -- or cut to them; the group actions keep their cells at the right; no `‹ ›`.
   if let some g := s.pxGeom then
     let ws := s.docs.map (pxTabWidth s.uiMetrics)
     let room := pxTabRoom g w
@@ -120,7 +135,9 @@ def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × Str
     return (false, false, out)
   let (labels, w) := match s.pxGeom with
     | none => (labels, w)
-    | some g => ((s.docs.zip labels).map fun (d, l) => fitCells l (pxTabCells s.uiMetrics g d), w - min w (pxActionCells g))
+    | some g =>
+      ((s.docs.zip labels).map fun (d, l) => fitCells l (pxTabCells s.uiMetrics g d),
+        w - min w (pxActionCells g))
   let ws := labels.map fun l => Ideil.Term.listWidth l.toList
   let n := labels.size
   let total := ws.foldl (· + ·) 0
@@ -135,7 +152,7 @@ def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × Str
     while first < act &&
         (if first > 0 then 1 else 0) + sumW first (act + 1) + (if act + 1 < n then 1 else 0) > w do
       first := first + 1
-    -- round 4 M2: the wheel / `‹ ›` scrolled the strip (while the active tab is the one it was
+    -- the wheel / `‹ ›` scrolled the strip (while the active tab is the one it was
     -- scrolled for; the active tab may then be out of view)
     if let some (f, a) := s.tabFirst? then
       if a == s.active then first := min f (n - 1)

@@ -12,6 +12,14 @@ The `State` accessors the rest of the UI is written against: the active document
 `doc`, scroll, anchor, diagnostics, goals text, read-only) and its setters, `ofDoc`, the dialog
 overlay (`openDialog`, `dialog?`), the status-line message (`withMessage`, `say`, `addMessage`,
 `clearMessage`), the selection, the gutter widths and the infoview preference.
+
+The active document is `docs[active]`; every accessor here reads it and every setter replaces it
+through `modifyDoc`, so a reducer written against `s.buf`, `s.doc`, `s.scrollLine` never indexes
+`docs` itself.
+
+## References
+
+* `docs/decisions/WP6-F1-math-default.md`: why the math preview is on by default.
 -/
 
 namespace Ideil.UI
@@ -20,41 +28,63 @@ open Ideil.Core
 
 namespace State
 
-/-- The math preview's default when the UI config does not say (on since QA-1:
-`docs/decisions/WP6-F1-math-default.md`; `IDEIL_MATH_PREVIEW=off` turns it off for a run). -/
+/-- The math preview's default when the UI config does not say: on (`IDEIL_MATH_PREVIEW=off`
+turns it off for a run). -/
 def mathPreviewDefault : Bool := true
 
-/-- Round 4 M1: show a dialog (`Overlay.prompt`). -/
+/-- Show a dialog (`Overlay.prompt`). -/
 def openDialog (s : State) (d : Dialog) : State := { s with overlay := some (.prompt d) }
 
-/-- Round 4 M1: the open dialog, if any. -/
-def dialog? (s : State) : Option Dialog := match s.overlay with | some (.prompt d) => some d | _ => none
+/-- The open dialog, if any. -/
+def dialog? (s : State) : Option Dialog :=
+  match s.overlay with | some (.prompt d) => some d | _ => none
 
-/-! ## Documents (WP2-C) -/
+/-! ### Documents -/
 
-/-- The active document. -/
+/-- The active document (the default `EditorDoc` if `active` is out of range). -/
 def cur (s : State) : EditorDoc := s.docs.getD s.active default
+/-- `s` with `f` applied to the active document. -/
 def modifyDoc (s : State) (f : EditorDoc → EditorDoc) : State :=
   { s with docs := s.docs.modify s.active f }
+/-- The active document's buffer. -/
 def buf (s : State) : Buffer := s.cur.buf
+/-- The active document's undo history. -/
 def undo (s : State) : Undo := s.cur.undo
+/-- The active document's file. -/
 def doc (s : State) : Document := s.cur.doc
+/-- The active document's first shown line. -/
 def scrollLine (s : State) : Nat := s.cur.scrollLine
+/-- The active document's first shown codepoint column. -/
 def scrollCol (s : State) : Nat := s.cur.scrollCol
+/-- The active document's selection anchor. -/
 def anchor (s : State) : Option Pos := s.cur.anchor
+/-- The active document's diagnostics. -/
 def diagnostics (s : State) : Array Diag := s.cur.diagnostics
+/-- The active document's goals pane lines. -/
 def goalsText (s : State) : Array String := s.cur.goalsText
+/-- The next save of the active document overwrites a file changed on disk. -/
 def overwriteArmed (s : State) : Bool := s.cur.overwriteArmed
+/-- The active document is read-only. -/
 def readOnly (s : State) : Bool := s.cur.readOnly
+/-- `s` with the active document's buffer `b`. -/
 def setBuf (s : State) (b : Buffer) : State := s.modifyDoc fun d => { d with buf := b }
+/-- `s` with the active document's file `doc`. -/
 def setDoc (s : State) (doc : Document) : State := s.modifyDoc fun d => { d with doc }
+/-- `s` with the active document scrolled to `line` and `col`. -/
 def setScroll (s : State) (line col : Nat) : State :=
   s.modifyDoc fun d => { d with scrollLine := line, scrollCol := col }
-def setScrollLine (s : State) (line : Nat) : State := s.modifyDoc fun d => { d with scrollLine := line }
+/-- `s` with the active document scrolled to `line` (the column kept). -/
+def setScrollLine (s : State) (line : Nat) : State :=
+  s.modifyDoc fun d => { d with scrollLine := line }
+/-- `s` with the active document's selection anchor `a`. -/
 def setAnchor (s : State) (a : Option Pos) : State := s.modifyDoc fun d => { d with anchor := a }
+/-- `s` with the active document's diagnostics `ds`. -/
 def setDiagnostics (s : State) (ds : Array Diag) : State :=
   s.modifyDoc fun d => { d with diagnostics := ds }
-def setGoalsText (s : State) (g : Array String) : State := s.modifyDoc fun d => { d with goalsText := g }
+/-- `s` with the active document's goals pane lines `g`. -/
+def setGoalsText (s : State) (g : Array String) : State :=
+  s.modifyDoc fun d => { d with goalsText := g }
+/-- `s` with the active document's overwrite armed or disarmed. -/
 def setOverwriteArmed (s : State) (b : Bool) : State :=
   s.modifyDoc fun d => { d with overwriteArmed := b }
 
@@ -62,7 +92,8 @@ def setOverwriteArmed (s : State) (b : Bool) : State :=
 def ofDoc (d : EditorDoc) (cols : Nat := 80) (rows : Nat := 24) : State :=
   { docs := #[d], cols, rows }
 
--- B2 begin: the status-line message (round 6 B2, B1 §1.8)
+/-! ### The status-line message -/
+
 /-- `s` with the status-line message `m`. -/
 def withMessage (s : State) (m : String) : State := { s with message := m }
 
@@ -75,7 +106,6 @@ def clearMessage (s : State) : State := { s with message := "" }
 /-- Append `m` to the message line (`; ` between; an empty `m` changes nothing). -/
 def addMessage (s : State) (m : String) : State :=
   if m.isEmpty then s else s.withMessage (if s.message.isEmpty then m else s!"{s.message}; {m}")
--- B2 end
 
 /-- The selection as an ordered half-open range, when it is not empty. -/
 def selection? (s : State) : Option (Pos × Pos) :=
@@ -85,17 +115,20 @@ def selection? (s : State) : Option (Pos × Pos) :=
     if x == y then none else some (x, y)
   | none => none
 
-/-- Width of the line-number gutter (number + space) under 1000 lines (`Layout.gutterWidthFor`). -/
+/-- Width of the line-number gutter (number + space) under 1000 lines
+(`Layout.gutterWidthFor`). -/
 def gutterWidth : Nat := Layout.gutterWidth
 /-- Gutter plus the 1-column diagnostic marker. -/
 def textLeft : Nat := Layout.gutterCols
 
-/-- Open documents (one until multi-document support, WP-C). The tab bar shows from 2. -/
+/-- The number of open documents in the focused group. The cell tab bar shows from 2. -/
 def docCount (s : State) : Nat := s.docs.size
 
 /-- The goals pane / infoview is requested (a projection of `prefs.infoview`). -/
 def showGoals (s : State) : Bool := s.prefs.infoview
-def setShowGoals (s : State) (b : Bool) : State := { s with prefs := { s.prefs with infoview := b } }
+/-- `s` with the infoview requested or not. -/
+def setShowGoals (s : State) (b : Bool) : State :=
+  { s with prefs := { s.prefs with infoview := b } }
 
 end State
 

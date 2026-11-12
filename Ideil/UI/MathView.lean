@@ -1,20 +1,29 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.State
 import Ideil.UI.Markdown
 
 /-!
 # Rendered math: requests, answers, hovers
 
-`docs/decisions/WP6-M2-renderer.md`. Pure; the GUI shell (`IdeilGui.Loop`) calls `mathRequests` before
-each frame it draws (the formulas on screen without a bitmap, which it hands to `Backend.mathRender`)
-and `mathResults` with what `Backend.mathPoll` returned. A keystroke that changes no formula on screen
-asks for nothing; a key already known is never asked again (the backend's cache answers a key it still
+Pure; the GUI shell (`IdeilGui.Loop`) calls `mathRequests` before each frame it draws (the
+formulas on screen without a bitmap, which it hands to `Backend.mathRender`) and `mathResults`
+with what `Backend.mathPoll` returned. A keystroke that changes no formula on screen asks for
+nothing; a key already known is never asked again (the backend's cache answers a key it still
 holds without rendering).
 
-* `mathRequests`: the editor's visible formulas (both groups) and the Markdown previews' (`md.math`);
-* `mathResults`: `ready`, `failed`, or forgotten (`lost`);
+* `mathRequests`: the editor's visible formulas (both groups) and the Markdown previews'
+  (`md.math`).
+* `mathResults`: `ready`, `failed`, or forgotten (`lost`).
 * `mathSpanAtCell?` / `mathHover?`: the formula under a screen cell, and the hover a resting mouse
-  shows over it (its source; KaTeX's message when it failed);
+  shows over it (its source; KaTeX's message when it failed).
 * `mathCounts`: ready / pending / failed (the scripted GUI's `math` probe).
+
+## References
+
+* `docs/decisions/WP6-M2-renderer.md`: the math renderer.
 -/
 
 namespace Ideil.UI
@@ -76,7 +85,8 @@ def mathResults (s : State) (rs : Array MathResult) : State := Id.run do
   if !s'.mathActive then return s'
   let p := s'.buf.cur
   let h := (layout s').text.h
-  if p.line < s'.scrollLine || p.line ≥ s'.scrollLine + h || ((s'.viewRows h).rowOf? p.line).isSome then s'
+  if p.line < s'.scrollLine || p.line ≥ s'.scrollLine + h ||
+      ((s'.viewRows h).rowOf? p.line).isSome then s'
   else s'.ensureVisible
 
 /-- The formula under screen cell (`col`, `row`) of the editor: a concealed one, one KaTeX failed
@@ -106,7 +116,8 @@ def mathSpanAtCell? (s : State) (col row : Nat) : Option MathSpan := do
 
 /-- The source of span `sp` as written (its lines joined). -/
 def mathSource (s : State) (sp : MathSpan) : String :=
-  if sp.singleLine then String.ofList (((s.buf.getLine sp.line).toList.drop sp.start).take (sp.stop - sp.start))
+  if sp.singleLine then
+    String.ofList (((s.buf.getLine sp.line).toList.drop sp.start).take (sp.stop - sp.start))
   else
     let first := String.ofList ((s.buf.getLine sp.line).toList.drop sp.start)
     let mid := (List.range (sp.stopLine - sp.line - 1)).map fun i => s.buf.getLine (sp.line + 1 + i)
@@ -130,11 +141,12 @@ def mdLook (s : State) : Option Markdown.MathLook :=
   if !s.mathPreview then none else some fun tex display =>
     let key := s.mathKeyOf tex display
     match s.mathBitmaps, s.mathImgs[key]?, s.pxGeom with
-    | true, some (.ready w h), some g => some (key, MathImg.cellsFor w g.cellW, MathImg.rowsFor h g.cellH)
+    | true, some (.ready w h), some g =>
+      some (key, MathImg.cellsFor w g.cellW, MathImg.rowsFor h g.cellH)
     | _, _, _ => none
 
-/-- The cell rectangles (x, y, w, h) of the drawn formulas of the editor, in screen order: concealed
-inline spans, then display blocks (the scripted GUI's `math:<i>` targets). -/
+/-- The cell rectangles (x, y, w, h) of the drawn formulas of the editor, in screen order:
+concealed inline spans, then display blocks (the scripted GUI's `math:<i>` targets). -/
 def mathCellRects (s : State) : Array (Nat × Nat × Nat × Nat) := Id.run do
   if !s.mathActive then return #[]
   let t := (layout s).text
@@ -149,11 +161,13 @@ def mathCellRects (s : State) : Array (Nat × Nat × Nat × Nat) := Id.run do
         | .conceal _ n =>
           if n > 0 && x < t.w then out := out.push (t.x + x, t.y + r, min n (t.w - x), 1)
           x := x + n
-        | .text a b => x := x + Ideil.Term.listWidth (((s.lineMap line).chars.extract a b).toList)
+        | .text a b =>
+          x := x + Ideil.Term.listWidth (((s.lineMap line).chars.extract a b).toList)
     else if let some (sp, 0) := s.mathBlockAt? line k then
       let lead := ((s.buf.getLine sp.line).toList.takeWhile (· == ' ')).length + 2
       if lead ≥ s.scrollCol && lead - s.scrollCol < t.w then
-        out := out.push (t.x + lead - s.scrollCol, t.y + r, t.w - (lead - s.scrollCol), s.mathBlockRows sp)
+        out := out.push
+          (t.x + lead - s.scrollCol, t.y + r, t.w - (lead - s.scrollCol), s.mathBlockRows sp)
   return out
 
 /-- Bitmaps known: ready, pending, failed. -/
