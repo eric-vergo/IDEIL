@@ -53,8 +53,19 @@ namespace UiMetrics
 def faceKeys : Array (Nat × Nat) :=
   #[(11, 400), (11, 700), (12, 400), (12, 700), (13, 400), (13, 700)]
 
-/-- Symbols the chrome shows besides ASCII and Latin-1. -/
-def extraChars : String := "…•·⑂⊗⚠▤✓✗◦×‹›↑↓←→▸▾▴◂⟳⤢‖⌖⊢∀∃λ→↦≤≥≠∧∨¬ℕℤℝ⟨⟩▶◀▯▭─│"
+/-- Symbols the chrome shows besides ASCII and Latin-1, then what Lean source shows in the
+lists drawn in the UI font (search and reference rows, the outline): Greek, sub- and
+superscripts, the common operators. A character outside the table is measured by
+`defaultAdvance` but drawn with its real advance, so every character a row can hold should be
+here (a missing `₄` left a gap before a search hit). -/
+def extraChars : String := "…•·⑂⊗⚠▤✓✗◦×‹›↑↓←→▸▾▴◂⟳⤢‖⌖⊢∀∃λ→↦≤≥≠∧∨¬ℕℤℝ⟨⟩▶◀▯▭─│" ++ leanChars
+
+where
+  /-- Greek, sub- and superscripts and the operators of Lean and Mathlib source. -/
+  leanChars : String :=
+    "αβγδεζηθικμνξοπρςστυφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ" ++
+    "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₕₖₗₘₙₚₛₜᵢⱼ⁰⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿᵀ" ++
+    "∑∏∫∘≃≅≈≡∣∈∉⊆⊂⊇⊃∪∩⊓⊔⊤⊥∞↔⇒⇔⇐∅∂∇√⋯⬝∖≪≫ℚℂℓ∙⊕⊗′″†"
 
 /-- The characters measured, in table order: ASCII 32..126, Latin-1 160..255, `extraChars`. -/
 def chars : Array Char :=
