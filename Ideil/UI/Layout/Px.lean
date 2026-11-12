@@ -141,9 +141,10 @@ structure PxLayout where
   statusItems : PxRect := {}
   /-- The side bar's width in cell columns (0: hidden). -/
   sideW : Nat := 0
-  /-- The x of the editor area's first column (the editor card's inner left edge). -/
+  /-- The x in points of the editor area's first column (the editor card's inner left edge, one
+  point inside its border). -/
   edX : Nat := 0
-  /-- The y of the first text row. -/
+  /-- The y in points of the first text row (below the tab strip and the breadcrumbs). -/
   textTop : Nat := 0
   /-- Every grid row's band `(y, h)` in the editor column (`(0, 0)`: none, as for the overlay
   rows). -/

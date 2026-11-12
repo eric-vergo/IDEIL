@@ -313,11 +313,14 @@ it. -/
 structure ResidentDone where
   /-- The exit code of the build. -/
   exit : UInt32
-  /-- How the session built: `full`, `chapters`, `unchanged` (or `prepare` for a hint's reply). -/
+  /-- How the session built: `full` (a Lake build and a reload), `chapters` (the changed chapters
+  elaborated in the session), `unchanged` (nothing changed; the generator ran again), or
+  `prepare` (the reply to a `prepare` hint, which builds nothing). -/
   mode : String
   /-- The build time the session reports, in milliseconds. -/
   ms : Nat
-  /-- The names of the chapters it rebuilt (empty when it names none). -/
+  /-- The chapter modules it elaborated again (for `prepare`, the one it prepared); empty when it
+  names none. -/
   chapters : Array String
   deriving Repr, BEq, Inhabited
 

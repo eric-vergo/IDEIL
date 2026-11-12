@@ -52,7 +52,8 @@ inductive Surface
   | crumbs
   /-- The Welcome tab. -/
   | welcome
-  /-- The theme editor's slot list and colour picker. -/
+  /-- The theme editor's slot list and its buttons (a point on the colour picker falls through to
+  the cell grid). -/
   | themeEditor
   /-- The infoview's header strip. -/
   | infoStrip

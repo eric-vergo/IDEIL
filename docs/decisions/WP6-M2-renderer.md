@@ -1,5 +1,7 @@
 # WP6-M2: the math renderer (KaTeX bitmaps in the GUI)
 
+> Superseded in part: the math preview is on by default (`docs/decisions/WP6-F1-math-default.md`), not off as below.
+
 Package M2 of round 6 (`docs/PLAN-6.md` "M2 — Math renderer"), on top of M1's model
 (`docs/decisions/WP6-M1-display-map.md`). 2026-11-11.
 

@@ -457,7 +457,7 @@ panel and the reducer's cell box. -/
 structure SuggestGeo where
   /-- The list's box in points. -/
   box : PxRect
-  /-- The first row's top; rows `itemH` apart. -/
+  /-- A row's height in points: row `i` starts `1 + i * itemH` below the box's top. -/
   itemH : Nat
   /-- The number of visible rows. -/
   rows : Nat

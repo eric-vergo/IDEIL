@@ -61,7 +61,7 @@ structure Parser where
   colon : Array Bool := #[]
   /-- The param being read was introduced by `:`. -/
   curColon : Bool := false
-  /-- `?` lead byte (`lead` records `<`, `=`, `>`, `?`). -/
+  /-- The lead byte is `?` (a DEC private sequence, e.g. `ESC [ ? 25 h`). -/
   priv : Bool := false
   /-- The private-parameter lead byte of the sequence (`<`, `=`, `>` or `?`), 0 when there is none.
   -/

@@ -27,8 +27,8 @@ import Ideil.UI.Scrollbar
   entry jumps to it;
 * **outline**: the wheel scrolls the OUTLINE section (`State.outlineScroll?`).
 
-`State.hunkTreeMsg` (the `.app` chain) applies `Revert hunk` once the HEAD text arrived and takes the
-tree operations' answers (`RunTreeOps.treeMsg`). `State.barsPointer?` is the GUI pointer rule
+`State.hunkTreeMsg` (the `.app` chain) applies `Revert hunk` once the HEAD text arrived and takes
+the tree operations' answers (`RunTreeOps.treeMsg`). `State.barsPointer?` is the GUI pointer rule
 (`IdeilGui.Loop.shapeAt`), `State.scrollbarDecosView` the thumbs (`View.decorations`).
 -/
 
@@ -78,9 +78,10 @@ inductive GutterMarker
   | diag (d : Diag)
   /-- The Quick Fix lightbulb. -/
   | bulb
-  /-- The elaboration progress bar. -/
+  /-- The elaboration progress bar (from the line still being elaborated to the end of the
+  file; a press on it does nothing). -/
   | progress
-  /-- A git change bar. -/
+  /-- A git change bar (added, modified or deleted lines; a press opens the hunk menu). -/
   | git
 deriving Repr, BEq, Inhabited
 

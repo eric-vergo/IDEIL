@@ -30,12 +30,13 @@ recording a log line, so nothing here runs under test.
 ## Implementation notes
 
 **Threads.** Cocoa and so raylib need the process's main thread, but Lean's runtime runs the Lean
-`main` on a second thread (`c/ideil_gui_main.c`). Every binding is called from that Lean thread;
-a C function that touches raylib or AppKit runs that part as a job on the main thread and waits
-for it, so the calls stay in program order. A few calls touch only C state and run on the calling
-thread (`rlCursor`, `rlDynPending`, `rlTiles`, `rlMenuPoll`, `rlOpenPoll`, `rlWvPoll`,
-`rlShotOverlay`). During a live window resize the main thread asks the waiting Lean thread for a
-frame (`rlLiveSet`), so Lean objects never leave the Lean thread.
+`main` on a second thread (`c/ideil_gui_main.c`). Every binding is called from that Lean thread; a C
+function that touches raylib or AppKit runs that part as a job on the main thread and waits for it,
+so the calls stay in program order. A few calls touch only C state and run on the calling thread
+(`rlCursor`, `rlDynPending`, `rlTiles`, `rlMenuPoll`, `rlWvPoll`, `rlShotOverlay`, and `rlOpenPoll`
+after its first call, which installs the open-documents handler on the main thread). During a live
+window resize the main thread asks the waiting Lean thread for a frame (`rlLiveSet`), so Lean
+objects never leave the Lean thread.
 
 **Units.** The canvas, the cells and the mouse's raw positions are in device pixels (render
 pixels: points × the DPI scale, `rlDpiScale`); the window, the pixel chrome, the web views and
@@ -91,8 +92,9 @@ run `f`; its own raylib calls then run on the main thread as usual. Called from 
 that runs the loop; the closure is kept. -/
 @[extern "ideil_gui_live_set"] opaque rlLiveSet (f : IO Unit) : IO Unit
 /-- Waits up to `ms` milliseconds for a Cocoa event without taking it from the queue
-(`c/ideil_gui_idle.m`), so the next frame's poll still sees it; `true` when one is waiting. Main
-thread; a call from another thread to the main thread wakes the wait early. -/
+(`c/ideil_gui_idle.m`), so the next frame's poll still sees it; `true` when one is waiting. The
+wait runs on the main thread (`ideil_gui_on_main`); another thread's main-thread call, a web view's
+or the math renderer's event and a live-resize request (`ideil_gui_wake`) end it early. -/
 @[extern "ideil_gui_idle"] opaque rlIdle (ms : UInt32) : IO Bool
 /-- The application's appearance, light (Aqua) or dark (Dark Aqua), so the title bar follows the
 theme (`c/ideil_gui_idle.m`). Main thread. -/

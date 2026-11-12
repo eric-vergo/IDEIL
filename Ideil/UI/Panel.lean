@@ -218,8 +218,8 @@ namespace Panel
 A tab may show a row of buttons as its first body row (`[Cancel]` on the Build tab while a run
 is in progress, `[Refresh]` on Sorries, `[Run] [Clear] [History]` on the Scratchpad). The labels
 start at column 1 with two spaces between them; `buttonAt` maps a column to the button's
-command, `findPanelMouse` / `RunChrome.mouse` run it on a left press and the GUI shows a hand over it.
--/
+command, `findPanelMouse` / `RunChrome.mouse` run it on a left press and the GUI shows a hand
+over it. -/
 
 /-- A button of the panel: its label (drawn in brackets) and the command a press runs. -/
 structure PanelButton where

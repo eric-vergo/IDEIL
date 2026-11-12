@@ -373,7 +373,7 @@ def _root_.Ideil.UI.cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × N
   | some (cx, ry) => if cx ≥ l.text.w then none else some (l.text.x + cx, l.text.y + ry)
   | none => none
 
-/-- The hover box's rectangle (empty when its anchor is not visible); M1: one more row for the
+/-- The hover box's rectangle (empty when its anchor is not visible), with one more row for the
 `Go to Definition` link when there is one. -/
 def _root_.Ideil.UI.hoverRect (s : State) (l : Layout) (h : HoverState) : Rect :=
   let rows := max h.lines.size 1 + (if h.hasLink then 1 else 0)

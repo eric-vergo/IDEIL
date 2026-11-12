@@ -209,7 +209,7 @@ def treeNewPrompt (s : State) (dir : System.FilePath) (isDir : Bool) : State :=
 def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
   s.treeOpPrompt { kind := .rename, path := p } (p.fileName.getD "")
 
-/-- `Delete…` of `p`: M1's dialog, `[Delete] [Cancel]` with Cancel selected. -/
+/-- `Delete…` of `p`: the shared dialog, `[Delete] [Cancel]` with Cancel selected. -/
 def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
   let name := p.fileName.getD p.toString
   -- with a Trash (`trashOn`), VS Code's wording and the item goes there

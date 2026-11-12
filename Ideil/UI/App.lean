@@ -14,9 +14,10 @@ import Ideil.UI.App.Loop
 # Main loop
 
 The IO shell around the pure reducer: raw mode + alt screen, read events,
-`update`, render, diff, write. Each stdin read returns within 100 ms
-(`VTIME=1`), which is the tick: the window size and `Hooks.poll` are checked
-once per tick. The terminal is restored in a `finally`.
+`update`, render, diff, write. Each tick polls stdin and the terminal panel's pty (the wake fds)
+for at most 100 ms, then makes one `read(2)` of what stdin has; the window size and `Hooks.poll`
+are checked once per tick. A lone Esc is sent on after 50 ms of stdin silence (so a split
+`ESC [ A` is not cut). The terminal is restored in a `finally`.
 
 The command dispatch (`runCmds`), the event feed (`applyEvents`), the per-tick
 engine work (`afterTick`) and the loop (`runWith`) are shared with the GUI shell

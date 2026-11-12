@@ -204,7 +204,8 @@ def entryFor (root : System.FilePath) (rel : String) (old : Std.HashMap String F
 structure Fingerprint where
   /-- The hash of the format tag, the flags and every source file, as 16 hex digits. -/
   total : String
-  /-- One entry per chapter module: its name and the hash of its files. -/
+  /-- One entry per chapter module (an import of the document module, else of the generator): its
+  name and the hash of the files of its import closure in the workspace. -/
   chapters : Array (String × String)
   /-- The global inputs alone (toolchain, manifest, lakefiles, flags). -/
   global : String

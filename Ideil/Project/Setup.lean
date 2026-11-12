@@ -45,8 +45,9 @@ open Lean
 structure SetupResult where
   /-- Directories to put before the sysroot on the search path. -/
   searchPath : Array System.FilePath := #[]
-  /-- The shared libraries `setup-file` lists (the project's `precompileModules` libraries), for
-  the embedded engine to load. -/
+  /-- The shared libraries `setup-file` lists for the file's imports (the libraries of precompiled
+  modules and the extern libraries they need), which the engine loads before it elaborates
+  (`--dynlib` for the worker). -/
   dynlibs : Array System.FilePath := #[]
   /-- `setup-file` / `printenv` / `none`. -/
   source : String := "none"

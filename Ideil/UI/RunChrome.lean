@@ -112,15 +112,16 @@ inductive StatusHit
   | problems
   /-- The branch: the git menu. -/
   | gitRefresh
-  /-- The language item (`{} Markdown`, or the plain bar's `| Markdown`). -/
+  /-- The language item (`{} Markdown`, or the plain bar's `| Markdown`): Change Language Mode. -/
   | lang
-  /-- The blueprint item (`▤ blueprint [:port]`, or the plain bar's `| blueprint`). -/
+  /-- The blueprint item (`▤ blueprint [:port]`, or the plain bar's `| blueprint`): the stale
+  menu on its freshness suffix (`bpStatusClick?`), else Blueprint: Open. -/
   | blueprint
   /-- The engine label (both bars): Restart Engine. -/
   | engine
-  /-- The kernel label: its menu. -/
+  /-- The kernel label: the kernel and check menu. -/
   | kernel
-  /-- The check label: its menu. -/
+  /-- The check label: the same kernel and check menu. -/
   | check
   /-- `N fixes`: Quick Fix…. -/
   | fixes

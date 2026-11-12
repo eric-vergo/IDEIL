@@ -95,7 +95,8 @@ structure Shared where
   routeAnswer : IO.Ref (Option (Nat × Kernel.Route.Outcome))
   /-- The Lake project of the current engine's document, set by `createEngine`. -/
   project : IO.Ref (Option Project.ProjectInfo)
-  /-- Current or last `lake build` (or blueprint build, which uses the same slot). -/
+  /-- The current or last build run: `lake build`, a blueprint build, or a `vbp --serve` run when
+  no build held the slot. -/
   build : IO.Ref (Option Project.Run)
   /-- A `semanticTokens` request is in flight (single-flight, like `goalsBusy`). -/
   semBusy : IO.Ref Bool
@@ -188,9 +189,11 @@ structure Local where
   kernelLabelSent : Bool := false
   /-- The project info was shown (warning message, toolchain tag). -/
   projectShown : Bool := false
-  /-- ` [toolchain]` after the engine label for a project on another toolchain (or `""`). -/
+  /-- ` [<toolchain>]` after the engine label when the project pins another toolchain than IDEiL's
+  (`Workspace.shortToolchain`); `""` otherwise. -/
   toolchainTag : String := ""
-  /-- The project had a setup warning: the next finished build restarts the engine. -/
+  /-- The project's setup had a warning (a failed setup, missing dependencies): the next finished
+  build restarts the engine, as an import error on line 1 does. -/
   projectWarning : Bool := false
   /-- Last build output sent (line count, finished, elapsed tenths of a second). -/
   buildSent : Option (Nat × Bool × Nat) := none

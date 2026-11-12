@@ -131,7 +131,9 @@ def objc : FetchM (Array String) := return #["-fobjc-arc"]
 /-- Objective-C with ARC and Lean's headers. -/
 def objcLean : FetchM (Array String) := return (← objc) ++ (← leanInc)
 /-- Objective-C with ARC, deprecation warnings off: the menu bar, the open panel and the start-up
-call `activateIgnoringOtherApps:`, which macOS 14 deprecates. -/
+call `activateIgnoringOtherApps:`, which the SDK marks `API_TO_BE_DEPRECATED`. That does not warn
+with the SDK 27 command line tools (the web-view files make the same call under `objcLean`); the
+flag keeps a later SDK's deprecation from failing these files' `-Werror` build. -/
 def objcDepr : FetchM (Array String) := return (← objc) ++ #["-Wno-deprecated-declarations"]
 /-- Objective-C with ARC and Lean's headers, deprecation warnings off. -/
 def objcDeprLean : FetchM (Array String) := return (← objcDepr) ++ (← leanInc)

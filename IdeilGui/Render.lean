@@ -7,13 +7,15 @@ import IdeilGui.Backend
 /-!
 # A screen as backend calls
 
-How a frame reaches the backend. `Screen.diff` (shared with the terminal's `Ansi.frame`) gives
-the changed runs of each row; each run is split at style changes, so one `drawRun` call covers a
-maximal stretch of equal style. A run with `eol` (clear to end of line) is followed by a blank run
-up to the right edge. The stored layers (decorations, images, pixel chrome, tiles) are sent whole,
-a clear and then every item, only when they differ from the previous frame's (on a repaint:
-always; the tiles when there are any). `plan` is pure, so the stub tests pin the calls; `frame`
-makes them.
+How a frame reaches the backend. `Screen.diff` (shared with the terminal's `Ansi.frame`) gives the
+changed runs of each row; each run is split at style changes, so one `drawRun` call covers a maximal
+stretch of equal style. A run with `eol` (clear to end of line) is followed by a blank run up to the
+right edge. In a diff `plan` also repaints the unchanged cell on each side of a changed run (the
+left one, and the right one when the run does not clear to the end of the line): a glyph's ink can
+overhang its cell (`●`, wide symbols), and the old sliver must go. The stored layers (decorations,
+images, pixel chrome, tiles) are sent whole, a clear and then every item, only when they differ from
+the previous frame's (on a repaint: always; the tiles when there are any). `plan` is pure, so the
+stub tests pin the calls; `frame` makes them.
 -/
 
 namespace IdeilGui

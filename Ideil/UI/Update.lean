@@ -11,12 +11,17 @@ import Ideil.UI.Run
 (`Ideil.UI.App`). It can be tested without a terminal. `updateKey` is the key-only entry (and
 what the older tests drive); both go through `keyEvent`.
 
-Key dispatch, in order:
-1. the modes that capture keys (`confirmQuit`, `confirmClose`, the key reference `help`);
-2. an open overlay (quick pick, prompt, popup, context menu);
-3. a pending `Ctrl-K` chord, then `KeyMap.lookup` for the focused pane → `Command.run`;
-4. `modKey` (Shift-selection, Alt-1..9);
-5. the text-editing keys (`normalKey`, or `paneKey` when a pane has the focus). An unbound
+Key dispatch (`keyEvent`), in order:
+1. an open dialog takes every key, before the modes;
+2. the modes that capture keys (`confirmQuit`, `confirmClose`, the key reference `help`);
+3. `dispatchKey`: an open overlay (quick pick, context menu); else the focused terminal
+   (`termKey`), the focused scratchpad's input (`scratchKey`), the completion popup and hover box
+   (`navPopupKey`), the find bar while it has the focus;
+4. `commandKey`: a pending `Ctrl-K` chord; the special tabs' keys (theme editor, image, Markdown
+   preview, Welcome); the macOS GUI's text keys (`macTextKey`); `KeyMap.lookup` for the focused
+   pane → `Command.run`;
+5. `modKey` (Shift-selection, Alt-1..9);
+6. the text-editing keys (`baseKey`: `normalKey`, or the focused pane's keys). An unbound
    Alt+char is replayed as Esc then the char (what a terminal sends for it).
 The building blocks live in `Ideil/UI/Reduce.lean`.
 -/
@@ -419,8 +424,9 @@ def updateKey (s : State) (k : Key) : State × Array Cmd := s.keyEvent k {}
 
 /-- The event reducer without the title bookkeeping (see `update`). Keys go to `keyEvent`
 (Shift-Tab does nothing); `.closeRequest` is Ctrl-Q (confirm when dirty); `.resize` is
-`State.resize`; `.tick` only records the clock; mouse events go to `mouseEvent`. Focus and
-app messages have no handler yet. -/
+`State.resize`; `.tick` records the clock and runs the navigation tick (engine answers, the
+mouse-rest hover); mouse events go through the dialog, menu, quick pick, bar, split and pane
+handlers; app messages (the shell's answers) go to their handlers; `.focus` does nothing. -/
 def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   match e with
   -- CSI Z

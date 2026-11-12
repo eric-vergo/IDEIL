@@ -154,7 +154,8 @@ structure Row where
   weight : Nat := 400
   /-- The label's text size (points). -/
   size : Nat := 13
-  /-- The right-hand mark (the git letter); `""` for none. -/
+  /-- The right-hand marks: the git letter (`•` on a folder with changes), then `●` for a file
+  with unsaved edits; `""` for none. -/
   right : String := ""
   /-- The right-hand mark's colour. -/
   rightFg : Color := .default

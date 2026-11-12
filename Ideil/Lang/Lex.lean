@@ -47,11 +47,11 @@ inductive Kind where
   | ident
   /-- An operator or punctuation character. -/
   | symbol
-  /-- A variable (semantic overlay kind). -/
+  /-- A variable: only from the engine's semantic tokens (`overlay`), never from the lexer. -/
   | variable
-  /-- A structure field or property (semantic overlay kind). -/
+  /-- A structure field or property: only from the engine's semantic tokens, never the lexer. -/
   | property
-  /-- A function (semantic overlay kind). -/
+  /-- A function: only from the engine's semantic tokens, never from the lexer. -/
   | function
   deriving BEq, DecidableEq, Repr, Inhabited
 

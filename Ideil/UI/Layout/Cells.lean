@@ -115,8 +115,9 @@ structure LayoutPrefs where
   /-- The panel card's height in points (its border, the 35 point header and the body; 0: not
   known yet). -/
   panelPt : Nat := 0
-  /-- The split's right group width in points (its border column included; 0: not known yet,
-  or an even split). -/
+  /-- The split's right group width in points (its border column included), set with
+  `splitWidth` by a border drag or a session; used while `splitWidth` is the right group's cell
+  width. 0: none (the split is by cells, or even when `splitWidth` is 0). -/
   splitPt : Nat := 0
 deriving Repr, BEq, Inhabited
 
