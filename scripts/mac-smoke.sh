@@ -15,8 +15,9 @@
 #
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): `--part free` runs the steps that need no GUI
 # lock (environment, build, TUI, mathlib-check), `--part locked` the others (gui-smoke, the bundle test,
-# lights-check, the bundled worker); the default `all` runs both and takes the GUI lock
-# (scripts/gui-lock.sh) only around the steps that activate an app (bundle test, lights-check). gui-smoke
+# lights-check, the live-resize check, the bundled worker); the default `all` runs both and takes the GUI
+# lock (scripts/gui-lock.sh) only around the steps that activate an app (bundle test, lights-check, live
+# resize). gui-smoke
 # and the bundle test are not run again when they passed on this tree state (scripts/tree-stamp.sh): the
 # row says `PASS (reused ...)`; MAC_SMOKE_FORCE=1 runs them anyway; MAC_SMOKE_GIVEN_gui_smoke /
 # MAC_SMOKE_GIVEN_bundle_test="PASS|FAIL <log>" (scripts/accept.sh) give the result of this run's own check. mathlib-check holds
@@ -162,6 +163,9 @@ fi
 # round 5 F-3 (QA8-309, QA8-302): the traffic lights (in-process presses + AXPress on the pinned pid) and short
 # presses through AppKit (in-process, nothing posted to the system: docs/QA-GUI.md "Safety")
 TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights.log" "${lock[@]}" bash tests/gui/mac_lights_check.sh tests/fixtures/ok.lean
+# round 6 F-7 (QA9-801, QA9-802): AppKit's live resize from all eight zones, the title row's window drag, the
+# frame pacing during a drag and the frames shown during drags, zoom and full screen (in-process presses)
+TAIL=8 KEY='^pacing: (OK|FAIL)' step "live-resize (8 zones, pacing)" "$LOG/live-resize.log" "${lock[@]}" bash tests/gui/a4_live_check.sh 8
 # E4b: the supervised engine (the default) needs its worker inside the bundle
 section "bundle ships ideil-engine"
 if [ -x dist/IDEiL.app/Contents/MacOS/ideil-engine ] && [ "$bundled" = 1 ]; then

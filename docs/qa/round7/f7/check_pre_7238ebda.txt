@@ -1,0 +1,21 @@
+zone l  press (1,350) -40 +0: 580,256 1000x700 -> 540,256 1040x700 -> 580,256 1000x700  RESIZE
+zone r  press (1038,350) +40 +0: 580,256 1000x700 -> 580,256 1040x700 -> 580,256 1000x700  RESIZE
+zone t  press (500,1) +0 -40: 580,256 1000x700 -> 580,256 1000x700 -> 580,256 1000x700  FAIL (size 1000x700, wanted 1000x740; no live resize)
+zone b  press (500,738) +0 +40: 580,256 1000x700 -> 580,256 1000x740 -> 580,256 1000x700  RESIZE
+zone tl press (1,1) -40 -40: 580,256 1000x700 -> 580,256 1000x700 -> 580,256 1000x700  FAIL (size 1000x700, wanted 1040x740; no live resize)
+zone tr press (998,1) +40 -40: 580,256 1000x700 -> 580,256 1000x700 -> 580,256 1000x700  FAIL (size 1000x700, wanted 1040x740; no live resize)
+zone bl press (1,738) -40 +40: 580,256 1000x700 -> 540,256 1040x740 -> 580,256 1000x700  RESIZE
+zone br press (1038,738) +40 +40: 580,256 1000x700 -> 580,256 1040x740 -> 580,256 1000x700  RESIZE
+zone min: top-left +150 +150 from 580,256 700x480 -> 580,256 700x480: FAIL
+zone title: press (750,16): no window drag logged or the size changed (1000x700): FAIL
+zones: 6 of 11 OK
+pacing: 310 live frames, 72.6 per second; intervals median 13.0 ms, p90 17.0, max 24.0; in 120 Hz refreshes {1: 87, 2: 216, 3: 5} (28 % at one)
+pacing: per frame median Lean side 2.7 ms, compose 0.0, swap 0.0, whole 11.9 (p90 13.2)
+pacing: FAIL (72.6 per second, bound 80)
+display scale: 1 (capture pixels per window point)
+shrink: summary: 20 matching, 0 one resize step apart (<= 8 px), 0 stretched, of 20
+grow: summary: 19 matching, 1 one resize step apart (<= 8 px), 0 stretched, of 20
+zoom: summary: 8 matching, 0 one resize step apart (<= 8 px), 0 stretched, of 8
+fullscreen: summary: 8 matching, 0 one resize step apart (<= 8 px), 0 stretched, of 8
+live frames: 560, inside AppKit's live resize: 560
+a4-live-check: FAIL
