@@ -595,6 +595,23 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   to run another program under a different HOME from outside and look at the files it left behind
   (mktemp, find). Licence: Apache-2.0.
 
+: `scripts/layer-check.sh` (code)
+
+  Layer gate: the production Lean modules import only downwards in the layer table
+  `scripts/layers.txt`, and the UI core imports nothing of the `Lean` library. Why not Lean: Shell,
+  not Lean: it is a gate that must run without building anything; the work is in
+  `scripts/layer_check.py`. Licence: Apache-2.0.
+
+: `scripts/layer_check.py` (code)
+
+  Layer gate: the import graph of the production Lean modules against the layer table (upward
+  imports, cycles between layers, unassigned modules, forbidden imports of the UI core),
+  cross-checked with `lean --deps-json`. Why not Lean: Python, not Lean: it is a gate that must run
+  before (and without) a build, over plain source text. Licence: Apache-2.0. Defines
+  `strip_comments`, `tokens`, `parse_header`, `Table`, `parse_table`, `reach`, `module_files`,
+  `read_graph`, `lean_graph`, `match_score`, `assign`, `layer_cycles`, `forbidden`, `check`,
+  `load`, `cross_check`, `selftest`, `main`.
+
 : `scripts/mac-drive.js` (code)
 
   Helper for `scripts/mac-drive.sh` (JXA: `osascript -l JavaScript mac-drive.js <cmd> ...`): window
@@ -691,6 +708,12 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
   The brand gate's allow list: files and occurrences where the old spelling stays, each with its
   reason. Why not Lean: A list read by `scripts/brand-check.sh`. Licence: Apache-2.0.
+
+: `scripts/layers.txt` (config)
+
+  The layer table: the layers bottom first, which layers each may import, which modules belong to
+  each, the accepted exceptions with their reasons, and what the UI core must not import. Why not
+  Lean: A table read by `scripts/layer_check.py`. Licence: Apache-2.0.
 
 : `scripts/v3-shots.sh` (code)
 
