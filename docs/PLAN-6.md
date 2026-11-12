@@ -165,6 +165,8 @@ brief repeats the bold ones.
   /Users/eric/Github/IDEIL/tests/harness/node_modules tests/harness/node_modules`; **never `git add` either
   symlink**; `source scripts/env.sh`; `git merge --ff-only <main>` before starting if behind. **Agents commit in
   their worktree and never push, and never merge to main**; the overseer merges.
+- **Watch toggle (W1).** The watch toggle is the owner's: agents never turn it on or off; they honour it
+  (`bash scripts/watch.sh status` says whether a suite of theirs will be shown; `docs/QA-GUI.md` "Watch mode").
 - **Isolation (manual launches only).** Every IDEiL run an agent starts by hand runs under a scratch `HOME`
   (`source scripts/home-isolate.sh` first; F-6, `docs/QA-GUI.md` "Isolation") and with `IDEIL_CONFIG=/tmp/<pkg>/config
   IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off
