@@ -260,8 +260,8 @@ Per-package exclusions are listed under each package ("Conflicts").
 
 Three projects under `/tmp`: `/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`. `/tmp` is wiped by a
 restart (2026-11-10 16:28, 2026-11-11), so every package that needs one checks first and recreates it. Pins:
-Mathlib `v4.35.0` (`56a00585`), verso `sbs` `af43fa3d`, verso-blueprint `sbs` `01221494`, subverso `sbs`
-`7202fb62`. **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
+Mathlib `v4.35.0` (`56a00585`), verso `sbs` `ea2e2ab3`, verso-blueprint `sbs` `fad89488` (round 7
+BP2: the graph's node views), subverso `sbs` `7202fb62`. **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
 11 min; `docs/status/WP6-T0.md`): no Mathlib clone and no olean download. The package checkouts come from
 local git clones, the oleans from `~/.cache/mathlib` (`lake exe cache get` printed `No files to download`).
 

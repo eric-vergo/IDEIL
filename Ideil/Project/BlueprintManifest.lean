@@ -70,4 +70,42 @@ def findNode (dir : System.FilePath) (name : String) : IO (Option (String × Str
   unless ← Ideil.Rt.IO.fileExists p do return none
   return nodeOf (← Ideil.Rt.IO.readFile p) name
 
+/-- JavaScript's `encodeURIComponent` (UTF-8 percent-encoding; `A–Z a–z 0–9 - _ . ! ~ * ' ( )`
+kept), as the dependency graph writes a node's label into its URL. -/
+def uriComponent (s : String) : String := Id.run do
+  let keep (b : UInt8) : Bool :=
+    (b ≥ 65 && b ≤ 90) || (b ≥ 97 && b ≤ 122) || (b ≥ 48 && b ≤ 57) ||
+      "-_.!~*'()".toUTF8.toList.contains b
+  let hex := "0123456789ABCDEF".toList.toArray
+  let mut out := ""
+  for b in s.toUTF8.toList do
+    if keep b then out := out.push (Char.ofNat b.toNat)
+    else out := ((out.push '%').push hex[(b / 16).toNat]!).push hex[(b % 16).toNat]!
+  return out
+
+/-- The URL fragment of a node's view on the dependency graph page (the fork's graph opens the
+node's view when the page is loaded with it): `node=<label>`, the label percent-encoded. -/
+def nodeFragment (label : String) : String := "node=" ++ uriComponent label
+
+/-- `nodeFragment` as the web tab reads a fragment (percent-decoded): `node=<label>`. -/
+def nodeViewId (label : String) : String := "node=" ++ label
+
+/-- Every node of the manifest's dependency graphs (`graphs[].nodes[]`) with the declarations of
+its statement entry, as `(nodeViewId label, names)` in graph order, each node once; nodes
+without declarations are left out. -/
+def graphNodeDecls (manifest : String) : Array (String × Array String) := Id.run do
+  let some j := (Json.parse manifest).toOption | return #[]
+  let previews := arr j "previews"
+  let mut out : Array (String × Array String) := #[]
+  for g in arr j "graphs" do
+    for n in arr g "nodes" do
+      let label := str n "label"
+      let frag := nodeViewId label
+      if label.isEmpty || out.any (·.1 == frag) then continue
+      let names := match previews.find? (str · "key" == str n "previewKey") with
+        | some e => declNames e
+        | none => #[]
+      unless names.isEmpty do out := out.push (frag, names)
+  return out
+
 end Ideil.Project.BlueprintManifest
