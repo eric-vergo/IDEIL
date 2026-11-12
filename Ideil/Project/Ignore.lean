@@ -12,6 +12,8 @@ and its `search.exclude` defaults. IDEiL reads the workspace root's `.gitignore`
 `!` re-includes, a trailing `/` matches directories only, a pattern with a `/` before its end is
 anchored at the root, otherwise it matches a name at any depth; `*` and `?` within one name, a
 leading `**/` (any depth). Later rules win, as in git. Pure, so the stub tests cover it.
+Matching a name takes time bounded by the product of the pattern's and the name's lengths
+(`globName`).
 -/
 
 namespace Ideil.Project.Ignore
@@ -29,14 +31,58 @@ structure Rule where
   anchored : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- `*` / `?` glob of one name. -/
-partial def globName (p s : List Char) : Bool :=
-  match p, s with
-  | [], [] => true
-  | '*' :: p', _ => globName p' s || (match s with | _ :: s' => globName p s' | [] => false)
-  | '?' :: p', _ :: s' => globName p' s'
-  | c :: p', d :: s' => c == d && globName p' s'
-  | _, _ => false
+/-! ## Matching one name
+
+`globName` decides whether a pattern of one path component (`*` any run of characters, `?` any one
+character, every other character itself) matches a name. It follows the set of pattern positions
+the name's prefix can have reached, one character at a time, so it takes at most
+`(p.length + 1) * (s.length + 1)` cell updates whatever the pattern: a repository's `.gitignore`
+is input from whoever wrote the repository, matched against every name of the tree scan, and a
+backtracking matcher takes time exponential in the number of stars. `globNameRef` is the plain
+recursive definition it replaces, kept with explicit fuel as the reference that the tests (and
+proofs) compare it with. -/
+
+/-- Whether pattern character `q` consumes character `c` without staying (`?`, or itself; a `*`
+never does: it stays, see `globStep`). -/
+def globOne (q c : Char) : Bool :=
+  q == '?' || (q != '*' && q == c)
+
+/-- The positions reachable before any character is read, closed over stars: position `0`, and
+every position after a run of leading stars. `v` is whether the current position is reachable. -/
+def globStart : List Char → Bool → List Bool
+  | q :: ps, v => v :: globStart ps (v && q == '*')
+  | [], v => [v]
+
+/-- One character `c` of the name: from the reachable positions `ss` (one per pattern position,
+`p.length + 1` of them) to the next ones, closed over stars. `adv`: the previous position was
+reachable and its pattern character consumed `c`; `star`: the previous position is reachable after
+`c` and holds a `*`, which may match nothing. -/
+def globStep : List Char → List Bool → Char → Bool → Bool → List Bool
+  | q :: ps, s :: ss, c, adv, star =>
+    -- reachable after `c`: by consuming it at the previous position, by a `*` here consuming it
+    -- and staying, or by skipping the previous position's `*`
+    let v := adv || (s && q == '*') || star
+    v :: globStep ps ss c (s && globOne q c) (v && q == '*')
+  | _, _ :: _, _, adv, star => [adv || star]
+  | _, [], _, _, _ => []
+
+/-- `*` / `?` glob of one name (see the section's docstring): the last position is reachable
+after the whole name. -/
+def globName (p s : List Char) : Bool :=
+  let final := s.foldl (fun ss c => globStep p ss c false false) (globStart p true)
+  final.getLastD false
+
+/-- The backtracking definition `globName` replaced, with `fuel` bounding its recursion depth;
+`globNameRef (p.length + s.length + 1) p s` is that definition's answer (every call shortens the
+pattern or the name). Not used by the app: the tests compare `globName` with it. -/
+def globNameRef : Nat → List Char → List Char → Bool
+  | 0, _, _ => false
+  | _ + 1, [], [] => true
+  | n + 1, '*' :: p', s =>
+    globNameRef n p' s || (match s with | _ :: s' => globNameRef n ('*' :: p') s' | [] => false)
+  | n + 1, '?' :: p', _ :: s' => globNameRef n p' s'
+  | n + 1, c :: p', d :: s' => c == d && globNameRef n p' s'
+  | _ + 1, _, _ => false
 
 /-- The rules of a `.gitignore` text. -/
 def parse (text : String) : Array Rule := Id.run do

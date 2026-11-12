@@ -508,3 +508,6 @@ test_libs
   -- TR1 begin
   | ServeHardeningTests ServeHardening  -- who may read through the site server
   -- TR1 end
+  -- TR2 begin
+  | RepoHardeningTests RepoHardening  -- what an opened folder's own files may not make IDEiL do
+  -- TR2 end

@@ -71,6 +71,7 @@ import LeanTests.R6A4Resize
 import LeanTests.R6A1bLogo
 import LeanTests.R6D1Help
 import LeanTests.ServeHardening
+import LeanTests.RepoHardening
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -543,6 +544,9 @@ def main : IO UInt32 := do
   -- TR1 begin
   ServeHardening.run ck  -- who may read through the site server (LeanTests/ServeHardening.lean)
   -- TR1 end
+  -- TR2 begin
+  RepoHardening.run ck  -- an opened folder's git config, toolchain name, .gitignore
+  -- TR2 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
