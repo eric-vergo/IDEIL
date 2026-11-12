@@ -1,7 +1,8 @@
 # WP6-C2c status: style pass over the command handlers, pixel painters, themes and view models
 
 Branch `wt-c2c` (worktree `/Users/eric/Github/IDEIL-wt-c2c`), cut from main `2502f77`; main `913101e`
-(C2a) merged before the final checks (it touched none of these files). Opus, with one Sonnet subagent
+(C2a) and `d18c977` (C2d-A, C2d-B) merged before the final checks (they touched none of these
+files; `style-enforced.txt` and the night log merged keep-both). Opus, with one Sonnet subagent
 at a time for the mechanical parts: the 188 `ThemeSlot` constructor docstrings, the rewrap of long
 code lines (Px*, VM, Theme*, ColorPicker, then Run*), tag-only deletions, and the one-line docstrings
 of the Px* / VM declarations. Every line it wrote was reviewed (token check, build, a listing of each
@@ -114,21 +115,25 @@ A string gap (or a hole moved to a `let`) fixes each without changing the value:
 
 ## Acceptance
 
-`bash scripts/accept.sh` on `017e9fe` (main `913101e` merged): **ACCEPT PASS (13 checks)**, wall 679 s, GUI
-lock held 111 s (waited 131 s), 0 new crash dumps.
+`bash scripts/accept.sh` on `11cfff7` (main `d18c977` merged): **ACCEPT PASS (13 checks)**, wall 1,110 s
+(machine under load from other worktrees), GUI lock held 115 s, 0 new crash dumps. An earlier run on
+`ddaee95` (main `913101e` merged) also ended ACCEPT PASS (679 s).
 
 | Check | Result | Seconds | Summary |
 |---|---|---:|---|
-| build | PASS | — | every target (801 jobs) |
-| qa | PASS | 287 | QA PASS (full), every stage ok incl. `style`, `doc-check`, `theme-sync` |
-| pty | PASS | 163 | 225 tests OK |
-| engine | PASS | 372 | 301 passed, 0 failed |
-| docs-bundle | PASS | 41 | docs-build PASS (57 pages) |
-| gui-smoke | PASS | 211 | PASS |
-| gui-regress | PASS | 171 | golden failed once in parallel (`v3_2_split_tabs` 2.0‰), passed alone (0 px), as the runner's retry rule allows |
-| mac-free | PASS | 91 | MAC SMOKE PASS |
-| bundle-test | PASS | 35 | document, argv, worker PASS |
-| menu-check | PASS | 14 | PASS |
+| build | PASS | 5 | every target (801 jobs) |
+| qa | PASS | 172 | QA PASS (full), every stage ok incl. `style`, `doc-check`, `theme-sync` |
+| pty | PASS | 866 | 225 tests OK; `test_qa6_a10_big_paste_is_fast` (a timing test) failed in its shard, passed alone |
+| engine | PASS | 536 | 301 passed, 0 failed |
+| docs-bundle | PASS | 75 | docs-build PASS (57 pages) |
+| gui-smoke | PASS | 69 | failed once under load, passed when retried |
+| gui-regress | PASS | 352 | golden PASS (0 px) |
+| mac-free | PASS | 169 | MAC SMOKE PASS |
+| bundle-test | PASS | 38 | document, argv, worker PASS |
+| menu-check | PASS | 16 | PASS |
 | mac-locked | PASS | 35 | MAC SMOKE PASS |
-| idle-cpu | PASS | 25 | failed once under load, retried: 20 ms CPU in 10 s idle |
+| idle-cpu | PASS | 25 | 30 ms CPU in 10 s idle |
 | crashdump | PASS | 5 | 0 new dumps |
+
+In the first run, gui-regress's golden failed once in parallel (`v3_2_split_tabs` 2.0‰) and passed
+alone (0 px), and idle-cpu passed on its retry.
