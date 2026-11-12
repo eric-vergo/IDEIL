@@ -16,6 +16,8 @@
 #   resize-bottom      the caret on the last visible row, the window at 1500 x 900 shrunk by its bottom edge
 #            to 500 and grown back (the vertical scroll and the caret's row)
 #   resize-split       two editor groups, the caret at column 200 in both, shrunk by the right edge
+#   FEEL_SETTLE=<s>: seconds from launch to the first resize step (default 4; more on a loaded machine,
+#            so the script has placed the caret first); the resize runs' timeouts grow with it.
 #   FEEL_PKG=<id>: the package id written into the timing lock's owner file (default FE1).
 # Each run leaves <out>/<name>.trace (the trace lines of its stderr) and <out>/<name>.json
 # (python3 -I scripts/trace-stats.py --json). The machine-wide timing lock /tmp/ideil-timing.lock is held for
@@ -57,7 +59,7 @@ drive() {
   local name="$1" script="$2" file="$3" producer="${4:-}" work="$scratch/$1"
   mkdir -p "$work"; : > "$work/inject.txt"
   [ -n "$producer" ] && { "$producer" "$work/inject.txt" & }
-  (cd "$root" && GUI_DRIVE_BIN="$bin" GUI_DRIVE_TIMEOUT="${TIMEOUT:-40}" GUI_DRIVE_WORK="$work" \
+  (cd "$root" && GUI_DRIVE_BIN="$bin" GUI_DRIVE_TIMEOUT="$(( ${TIMEOUT:-40} + ${FEEL_SETTLE:-4} - 4 ))" GUI_DRIVE_WORK="$work" \
     GUI_DRIVE_ENV="$env_base IDEIL_GUI_INJECT=$work/inject.txt" bash scripts/gui-drive.sh "$script" "$file" \
     >"$work/drive.out" 2>&1)
   wait
@@ -76,11 +78,11 @@ printf 'wait 1000\nkey C-Home\n' > "$scratch/idle.txt"  # then the loop idles: n
 # taps_lines <file>: 12 taps on text rows, 600 ms apart, after the app settled.
 taps_lines() { sleep 3; for y in 150 170 190 210 230 250 270 290 310 330 350 370; do echo "tap 420 $y 8 1" >> "$1"; sleep 0.6; done; }
 # shrink_lines <file>: the right edge from 1500 towards 600 points in 90 steps 8 ms apart.
-shrink_lines() { sleep 4; echo "anim -900 0 90 8" >> "$1"; }
+shrink_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim -900 0 90 8" >> "$1"; }
 # grow_lines <file>: the right edge from 900 to 1500 points in 60 steps 8 ms apart.
-grow_lines() { sleep 4; echo "anim 600 0 60 8" >> "$1"; }
+grow_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim 600 0 60 8" >> "$1"; }
 # bottom_lines <file>: the bottom edge from 900 to 500 points and back, 40 steps each way, 8 ms apart.
-bottom_lines() { sleep 4; echo "anim 0 -400 40 8" >> "$1"; sleep 1; echo "anim 0 400 40 8" >> "$1"; }
+bottom_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim 0 -400 40 8" >> "$1"; sleep 1; echo "anim 0 400 40 8" >> "$1"; }
 resize_script() {  # resize_script <col> <infoview 0|1>: the window, the caret, then idle
   echo "wait 1000"; echo "resize 1500 900 pt"; echo "wait 500"; echo "key C-Home"
   if [ "$1" -gt 100 ]; then echo "key End"; for i in $(seq 1 60); do echo "key Left"; done
