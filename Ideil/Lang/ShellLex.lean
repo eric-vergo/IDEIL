@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Lang.ScanUtil
 
 /-!
-# Shell line scanner (round 4 C1)
+# Shell line scanner
 
 Keywords → `keyword`; `$VAR`, `${…}`, `$1`, `$@` → `variable` (also inside double quotes);
 strings → `string`; `#` comments → `comment`; `name()` / `function name` → `function`;
@@ -17,10 +17,13 @@ namespace Ideil.Lang.ShellLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- The scanner is stateless: the state never changes. -/
 inductive State where
+  /-- The only state. -/
   | normal
 deriving BEq, DecidableEq, Repr, Inhabited
 
+/-- The shell keywords highlighted as `keyword`. -/
 def keywords : Array String := #["if", "then", "else", "elif", "fi", "for", "in", "do", "done",
   "case", "esac", "while", "until", "function", "export", "local", "return", "readonly", "set",
   "unset", "shift", "exit", "break", "continue", "source", "declare", "select"]
@@ -36,6 +39,8 @@ private def varEnd? (cs : Array Char) (i : Nat) : Option Nat :=
   else if c.isDigit || "@*#?$!-".contains c then some (i + 2)
   else none
 
+/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
+sorted, non-overlapping) and the state the next line starts in. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   let cs := chars line
   let n := cs.size

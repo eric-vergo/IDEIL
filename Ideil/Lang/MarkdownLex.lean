@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Lang.ScanUtil
 
 /-!
-# Markdown line scanner (round 4 C1)
+# Markdown line scanner
 
 ATX headings → `keyword` (whole line); `**bold**` → `attribute`; `*em*` / `_em_` → `variable`;
 code spans → `string`; links `[t](u)`: `[t]` → `function`, `(u)` → `comment`; `> ` quotes →
@@ -13,8 +13,8 @@ code spans → `string`; links `[t](u)`: `[t]` → `function`, `(u)` → `commen
 `Lex.scanLine` with the inner `Lex.State` carried, other fences → `string`; HTML tags →
 `comment`. TeX `$…$` stays plain text.
 
-`inlines` exposes the same inline tokenizer as values (C2's renderer uses it, so highlighting
-and preview agree).
+`inlines` exposes the same inline tokenizer as values (the preview renderer uses it, so
+highlighting and preview agree).
 -/
 
 namespace Ideil.Lang.MarkdownLex
@@ -22,32 +22,47 @@ namespace Ideil.Lang.MarkdownLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- The scanner state carried between lines: in ordinary text, or inside a fenced code block. -/
 inductive State where
+  /-- Ordinary text, outside any fence. -/
   | text
   /-- Inside a fenced block opened by `len` × `marker`; `inner` is the Lean lexer state when the
   info string is `lean` / `lean4`. -/
   | fence (info : String) (marker : Char) (len : Nat) (inner : Option Lex.State)
 deriving BEq, DecidableEq, Repr, Inhabited
 
+/-- One inline Markdown element, with its decoded text. -/
 inductive Inline where
+  /-- Plain text, backslash escapes resolved. -/
   | text (s : String)
+  /-- A code span: its body, without the backticks. -/
   | code (s : String)
+  /-- Strong emphasis (`**s**` or `__s__`): the text inside. -/
   | bold (s : String)
+  /-- Emphasis (`*s*` or `_s_`): the text inside. -/
   | em (s : String)
+  /-- A link, `[text](url)` or an autolink `<url>`. -/
   | link (text url : String)
+  /-- An image, `![alt](url)`. -/
   | image (alt url : String)
+  /-- An HTML tag, verbatim. -/
   | html (s : String)
 deriving BEq, DecidableEq, Repr, Inhabited
 
 /-- One inline token: columns `[start, stop)`, `mid` splits a link into `[text]` / `(url)`. -/
 structure Tok where
+  /-- The 0-based codepoint column where the token starts. -/
   start : Nat
+  /-- The column just after the token (exclusive). -/
   stop : Nat
+  /-- For a link or image, the column where its `(url)` part starts (just after the `]`; the
+  token's `stop` for an autolink); otherwise 0. -/
   mid : Nat := 0
+  /-- The element. -/
   inl : Inline
 deriving Inhabited
 
-/-- F-1 (QA7-108): CommonMark autolink text: `scheme:rest` (a scheme of 2+ letters, digits, `+.-`,
+/-- CommonMark autolink text: `scheme:rest` (a scheme of 2+ letters, digits, `+.-`,
 no spaces or `<`) or an e-mail address `a@b.c`. -/
 def isAutolink (t : String) : Bool :=
   let cs := t.toList
@@ -171,16 +186,17 @@ def inlineToks (cs : Array Char) (from_ : Nat := 0) : Array Tok := Id.run do
       if d.isAlpha || d == '/' || d == '!' then
         if let some e := findSeq cs (i+1) ">" then
           out := flush out txtStart i txt; txt := ""
-          -- F-1 (QA7-108): an autolink `<https://…>` / `<a@b.c>` is a link, not HTML
+          -- an autolink `<https://…>` / `<a@b.c>` is a link, not HTML
           let inner := strOf cs (i+1) e
-          out := out.push (if isAutolink inner then { start := i, stop := e + 1, mid := e + 1, inl := .link inner inner }
+          out := out.push (if isAutolink inner then
+              { start := i, stop := e + 1, mid := e + 1, inl := .link inner inner }
             else { start := i, stop := e + 1, inl := .html (strOf cs i (e+1)) })
           i := e + 1; continue
     if txt.isEmpty then txtStart := i
     txt := txt.push c; i := i + 1
   return flush out txtStart n txt
 
-/-- The inline Markdown of `s` as values (shared with C2's renderer). -/
+/-- The inline Markdown of `s` as values (shared with the preview renderer). -/
 def inlines (s : String) : Array Inline := (inlineToks (chars s)).map (·.inl)
 
 /-- Spans of the inline tokens. -/
@@ -228,6 +244,8 @@ private def listMarker? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
       (isWs (at? cs (j+1)) || j + 1 == cs.size) then return some (j + 1)
   return none
 
+/-- Scan one line of Markdown starting in state `st`: the highlight spans (codepoint columns,
+half-open) and the state the next line starts in. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   let cs := chars line
   let n := cs.size

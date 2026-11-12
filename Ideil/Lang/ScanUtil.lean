@@ -6,7 +6,7 @@ import Ideil.Lang.Lex
 import Ideil.Lang.Chars
 
 /-!
-# Helpers shared by the non-Lean line scanners (round 4 C1)
+# Helpers shared by the non-Lean line scanners
 
 Every scanner takes the line as an `Array Char` and emits `Lex.Span`s (codepoint columns,
 half-open, sorted, non-overlapping) of the existing `Lex.Kind`s.
@@ -18,10 +18,11 @@ open Ideil.Lang.Lex (Span Kind)
 
 export Ideil.Lang.Chars (at? isWs chars strOf skipWs matchAt)
 
+/-- Whether `c` can start an identifier in the non-Lean scanners: an ASCII letter or `_`. -/
 @[inline] def isIdStart (c : Char) : Bool := c.isAlpha || c == '_'
 
-/-- ASCII identifier characters (letters, digits, `_`): the non-Lean scanners' rule; the Lean rule is
-`Lex.isIdRest`, see `Ideil/Core/Ident.lean`. -/
+/-- ASCII identifier characters (letters, digits, `_`): the non-Lean scanners' rule; the Lean
+rule is `Lex.isIdRest`, see `Ideil/Core/Ident.lean`. -/
 @[inline] def isAsciiIdRest (c : Char) : Bool := c.isAlphanum || c == '_'
 
 /-- First column `≥ i` where `pat` occurs. -/
@@ -51,7 +52,8 @@ def quotedEnd (cs : Array Char) (i : Nat) (q : Char) (escapes : Bool := true) : 
   return (cs.size, false)
 
 /-- Find the end of `close` from `i` (skipping `\` escapes when `escapes`): the column past it. -/
-def closeEnd? (cs : Array Char) (i : Nat) (close : String) (escapes : Bool) : Option Nat := Id.run do
+def closeEnd? (cs : Array Char) (i : Nat) (close : String) (escapes : Bool) :
+    Option Nat := Id.run do
   let k := (chars close).size
   let mut j := i
   while j < cs.size do

@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Lang.ScanUtil
 
 /-!
-# Python line scanner (round 4 C1)
+# Python line scanner
 
 Keywords → `keyword`; the names after `def` / `class` → `function`; strings (prefixes `r b f u`,
 triple-quoted strings carried across lines) → `string`; `#` → `comment`; decorators `@x.y` →
@@ -17,12 +17,15 @@ namespace Ideil.Lang.PythonLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- The scanner state carried between lines: inside a triple-quoted string or not. -/
 inductive State where
+  /-- Not inside a triple-quoted string. -/
   | normal
   /-- Inside a triple-quoted string opened with `quote`. -/
   | triple (quote : Char)
 deriving BEq, DecidableEq, Repr, Inhabited
 
+/-- The Python keywords (and soft keywords `match`, `case`) highlighted as `keyword`. -/
 def keywords : Array String := #["False", "None", "True", "and", "as", "assert", "async", "await",
   "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from",
   "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise",
@@ -37,6 +40,8 @@ private def prefixedQuote? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
   if j > i && (at? cs j == '"' || at? cs j == '\'') then return some j
   return none
 
+/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
+sorted, non-overlapping) and the state the next line starts in. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   let cs := chars line
   let n := cs.size

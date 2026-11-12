@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Lang.ScanUtil
 
 /-!
-# YAML line scanner (round 4 C1)
+# YAML line scanner
 
 `key:` → `property`; sequence markers `- ` and document markers → `symbol`; quoted strings →
 `string`; `|` / `>` block scalars → `string`, carried while lines are indented deeper than the
@@ -18,7 +18,9 @@ namespace Ideil.Lang.YamlLex
 open Ideil.Lang.Lex (Span Kind)
 open Ideil.Lang.ScanUtil
 
+/-- The scanner state carried between lines: inside a block scalar or not. -/
 inductive State where
+  /-- Not inside a block scalar. -/
   | normal
   /-- Inside a block scalar whose key sits at column `indent`. -/
   | blockScalar (indent : Nat)
@@ -90,6 +92,8 @@ private def scanValue (cs : Array Char) (i0 : Nat) (out : Array Span) (keyCol : 
     i := e
   return (out, .normal)
 
+/-- Scan one line starting in state `st`: the highlight spans (codepoint columns, half-open,
+sorted, non-overlapping) and the state the next line starts in. -/
 def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   let cs := chars line
   let n := cs.size

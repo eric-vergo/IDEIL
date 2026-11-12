@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Hex
 import Ideil.Lang.Chars
 /-!
-# Lean 4 lexer for syntax highlighting (WP-L1)
+# Lean 4 lexer for syntax highlighting
 
 Pure and dependency free (no `Lean.*` import) so the view, the GUI stub tests and the reducer can
 use it. Design: `docs/plan2/engine.md` section 3.
@@ -19,27 +19,64 @@ lays the engine's semantic tokens over the lexer spans.
 
 namespace Ideil.Lang.Lex
 
+/-- The kind of a highlighted span; the view maps each kind to a theme colour. -/
 inductive Kind where
-  | text | comment | docComment | string
-  | interp   -- the `{` / `}` delimiters of a hole inside `s!"…"` / `m!"…"` / `f!"…"`
-  | char | number | keyword | hashCommand | attribute | sorry | ident | symbol
-  | variable | property | function                   -- semantic overlay kinds
+  /-- Plain text: whitespace and anything no other kind covers. -/
+  | text
+  /-- A line or block comment. -/
+  | comment
+  /-- A doc comment (`/-- … -/`) or module doc (`/-! … -/`). -/
+  | docComment
+  /-- A string literal (or the characters of an interpolated one). -/
+  | string
+  /-- The `{` / `}` delimiters of a hole inside `s!"…"`, `m!"…"` or `f!"…"`. -/
+  | interp
+  /-- A character literal. -/
+  | char
+  /-- A number literal. -/
+  | number
+  /-- A keyword from `keywords`. -/
+  | keyword
+  /-- A `#command` at the start of a line. -/
+  | hashCommand
+  /-- An attribute, `@[…]`. -/
+  | attribute
+  /-- `sorry`, `admit` or `stop`. -/
+  | sorry
+  /-- An identifier. -/
+  | ident
+  /-- An operator or punctuation character. -/
+  | symbol
+  /-- A variable (semantic overlay kind). -/
+  | variable
+  /-- A structure field or property (semantic overlay kind). -/
+  | property
+  /-- A function (semantic overlay kind). -/
+  | function
   deriving BEq, DecidableEq, Repr, Inhabited
 
+/-- The lexer state carried from one line to the next. -/
 inductive State where
+  /-- In code. -/
   | normal
+  /-- Inside a block comment at nesting `depth`; `doc` for a doc comment or module doc. -/
   | blockComment (depth : Nat) (doc : Bool)
   /-- Inside a string literal. `holeDepth = 0`: string characters; `holeDepth > 0`: code inside an
   interpolation hole (brace nesting depth). -/
   | string (interp : Bool) (holeDepth : Nat)
+  /-- Inside a raw string literal closed by `"` followed by `hashes` `#`s. -/
   | rawString (hashes : Nat)
-  | attribute (bracketDepth : Nat)        -- `@[` … `]` across lines
+  /-- Inside an attribute `@[` … `]` that continues over lines, at bracket depth `bracketDepth`. -/
+  | attribute (bracketDepth : Nat)
   deriving BEq, DecidableEq, Repr, Inhabited
 
 /-- Codepoint columns, half-open. -/
 structure Span where
+  /-- The 0-based codepoint column where the span starts. -/
   start : Nat
+  /-- The column just after the span (exclusive). -/
   stop : Nat
+  /-- What the span is. -/
   kind : Kind
   deriving BEq, DecidableEq, Repr, Inhabited
 
@@ -49,34 +86,51 @@ Copied from the Lean 4.35.0 toolchain, `src/lean/Init/Meta/Defs.lean` (`Lean.isL
 `Lean.isNumericSubscript`, `Lean.isSubScriptAlnum`, `Lean.isIdFirst`, `Lean.isIdRest`), so this
 module does not depend on the `Lean` namespace's parser definitions. -/
 
+/-- Lean's `isLetterLike`: Greek (but `λ`, `Π`, `Σ`), Coptic, polytonic Greek, letter-like symbols,
+script and double-struck letters, and the Latin-1 and Latin Extended-A letters. -/
 def isLetterLike (c : Char) : Bool :=
-  (0x3b1  ≤ c.val && c.val ≤ 0x3c9 && c.val ≠ 0x3bb) ||                     -- Lower greek, but lambda
-  (0x391  ≤ c.val && c.val ≤ 0x3A9 && c.val ≠ 0x3A0 && c.val ≠ 0x3A3) ||    -- Upper greek, but Pi and Sigma
-  (0x3ca  ≤ c.val && c.val ≤ 0x3fb) ||                                      -- Coptic letters
-  (0x1f00 ≤ c.val && c.val ≤ 0x1ffe) ||                                     -- Polytonic Greek Extended
-  (0x2100 ≤ c.val && c.val ≤ 0x214f) ||                                     -- Letter like block
-  (0x1d49c ≤ c.val && c.val ≤ 0x1d59f) ||                                   -- Script, Double-struck, Fraktur
-  (0x00c0 ≤ c.val && c.val ≤ 0x00ff && c.val ≠ 0x00d7 && c.val ≠ 0x00f7) || -- Latin-1 letters but × and ÷
-  (0x0100 ≤ c.val && c.val ≤ 0x017f)                                        -- Latin Extended-A
+  -- Lower greek, but lambda
+  (0x3b1  ≤ c.val && c.val ≤ 0x3c9 && c.val ≠ 0x3bb) ||
+  -- Upper greek, but Pi and Sigma
+  (0x391  ≤ c.val && c.val ≤ 0x3A9 && c.val ≠ 0x3A0 && c.val ≠ 0x3A3) ||
+  -- Coptic letters
+  (0x3ca  ≤ c.val && c.val ≤ 0x3fb) ||
+  -- Polytonic Greek Extended
+  (0x1f00 ≤ c.val && c.val ≤ 0x1ffe) ||
+  -- Letter like block
+  (0x2100 ≤ c.val && c.val ≤ 0x214f) ||
+  -- Script, Double-struck, Fraktur
+  (0x1d49c ≤ c.val && c.val ≤ 0x1d59f) ||
+  -- Latin-1 letters but × and ÷
+  (0x00c0 ≤ c.val && c.val ≤ 0x00ff && c.val ≠ 0x00d7 && c.val ≠ 0x00f7) ||
+  -- Latin Extended-A
+  (0x0100 ≤ c.val && c.val ≤ 0x017f)
 
+/-- A subscript digit `₀`–`₉`. -/
 @[inline] def isNumericSubscript (c : Char) : Bool :=
   0x2080 ≤ c.val && c.val ≤ 0x2089
 
+/-- A subscript digit or one of the subscript letters Lean accepts in identifiers. -/
 def isSubScriptAlnum (c : Char) : Bool :=
   isNumericSubscript c ||
   (0x2090 ≤ c.val && c.val ≤ 0x209c) ||
   (0x1d62 ≤ c.val && c.val ≤ 0x1d6a) ||
   c.val == 0x2c7c
 
+/-- Whether `c` can start a Lean identifier: a letter, `_` or a letter-like symbol. -/
 @[inline] def isIdFirst (c : Char) : Bool :=
   c.isAlpha || c = '_' || isLetterLike c
 
+/-- Whether `c` can continue a Lean identifier: a letter or digit, `_ ' ! ?`, a letter-like
+symbol or a subscript. -/
 @[inline] def isIdRest (c : Char) : Bool :=
-  c.isAlphanum || c = '_' || c = '\'' || c == '!' || c == '?' || isLetterLike c || isSubScriptAlnum c
+  c.isAlphanum || c = '_' || c = '\'' || c == '!' || c == '?' || isLetterLike c ||
+    isSubScriptAlnum c
 
 /-! ## Keywords -/
 
-/-- The static keyword list (engine.md §3). Tactic names are left to the semantic `keyword` token. -/
+/-- The static keyword list (`docs/plan2/engine.md` section 3). Tactic names are left to the
+semantic `keyword` token. -/
 def keywords : Array String := #[
   -- commands
   "theorem", "lemma", "def", "abbrev", "instance", "structure", "class", "inductive",
@@ -91,8 +145,10 @@ def keywords : Array String := #[
   "for", "in", "unless", "break", "continue", "try", "catch", "finally", "at", "calc", "Type",
   "Sort", "Prop", "forall", "∀", "∃", "exists"]
 
+/-- The words highlighted as `Kind.sorry`. -/
 def sorryWords : Array String := #["sorry", "admit", "stop"]
 
+/-- Whether `s` is in `keywords`. -/
 def isKeyword (s : String) : Bool := keywords.contains s
 
 /-! ## Scanner helpers (all take the line as an `Array Char`) -/
@@ -112,10 +168,14 @@ private def scanComment (cs : Array Char) (j depth : Nat) : Nat × Nat := Id.run
     else j := j + 1
   return (j, d)
 
+/-- How the scan of string characters stopped. -/
 inductive StrEnd where
-  | closed   -- the closing `"` was consumed
-  | hole     -- stopped at a `{` that opens an interpolation hole (not consumed)
-  | eol      -- the string continues on the next line
+  /-- The closing `"` was consumed. -/
+  | closed
+  /-- It stopped at a `{` that opens an interpolation hole (not consumed). -/
+  | hole
+  /-- The string continues on the next line. -/
+  | eol
   deriving BEq
 
 /-- Scan string characters from `j`. -/
@@ -197,7 +257,8 @@ private def charEnd? (cs : Array Char) (i : Nat) : Option Nat := Id.run do
 private def numberEnd (cs : Array Char) (i : Nat) : Nat := Id.run do
   let n := cs.size
   let c1 := at? cs (i+1)
-  if cs[i]! == '0' && (c1 == 'x' || c1 == 'X' || c1 == 'b' || c1 == 'B' || c1 == 'o' || c1 == 'O') then
+  if cs[i]! == '0' &&
+      (c1 == 'x' || c1 == 'X' || c1 == 'b' || c1 == 'B' || c1 == 'o' || c1 == 'O') then
     let ok : Char → Bool :=
       if c1 == 'x' || c1 == 'X' then fun c => Ideil.Core.Hex.isHexDigit c || c == '_'
       else if c1 == 'b' || c1 == 'B' then fun c => c == '0' || c == '1' || c == '_'
@@ -299,7 +360,7 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
             else go := false
           let e := (comps.back?.getD (i, i + 1)).2
           if e ≥ 1 && cs[e-1]! == '!' && at? cs e == '"' then
-            -- `s!"…"`: interpolated string (plain inside a hole, see the open issues)
+            -- `s!"…"`: interpolated string (inside a hole the string is not interpolated)
             let interp := hole == 0
             let (j, r) := scanStrBody cs (e + 1) interp
             out := out.push ⟨i, j, .string⟩
@@ -346,6 +407,7 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
 
 /-- `starts[i]` is the lexer state at the start of line `i`; `starts.size = lines.size + 1`. -/
 structure LexCache where
+  /-- The lexer state at the start of every line, plus the state after the last line. -/
   starts : Array State := #[.normal]
   deriving BEq, Repr, Inhabited
 
@@ -390,17 +452,33 @@ def LexCache.deleteLines (c : LexCache) (ln k : Nat) : LexCache :=
 
 /-! ## Semantic overlay -/
 
+/-- The kind of a semantic token from the engine, reduced to what the highlighting uses. -/
 inductive SemKind where
-  | keyword | variable | property | function | sorryLike | other
+  /-- A keyword. -/
+  | keyword
+  /-- A variable. -/
+  | variable
+  /-- A structure field or property. -/
+  | property
+  /-- A function. -/
+  | function
+  /-- A `sorry`-like token. -/
+  | sorryLike
+  /-- Any other token type; it does not recolour anything. -/
+  | other
   deriving BEq, DecidableEq, Repr, Inhabited
 
 /-- A semantic token on one line (codepoint columns); the UI maps engine tokens to this. -/
 structure SemTok where
+  /-- The 0-based codepoint column where the token starts. -/
   col : Nat
+  /-- The length in codepoints (a token of length 0 is ignored). -/
   len : Nat
+  /-- The token's kind. -/
   kind : SemKind
   deriving BEq, Repr, Inhabited
 
+/-- The lexer kind a semantic kind recolours to; `none` for `other`. -/
 def SemKind.toKind? : SemKind → Option Kind
   | .keyword => some .keyword
   | .variable => some .variable

@@ -4,13 +4,13 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Lean declaration heads (round 6 B2)
+# Lean declaration heads
 
 One table of the words that start a Lean declaration and of the modifiers before them, shared by
 project search's Go to Symbol (`Search.declaredName?`), the Sorries tab (`Sorries.declName?`) and
 the outline's byte scanner (`Outline.leanSymbols`, which keeps its own scanner and takes the
-tables from here). Before round 6 B2 each carried its own lists, and they disagreed (owner decision
-Q2: unify; the changes are listed in `docs/decisions/WP6-B2-decl-heads.md`).
+tables from here). They share one list so that they agree on what a declaration is (the
+changes from their former separate lists are in `docs/decisions/WP6-B2-decl-heads.md`).
 
 `head?` reads one line the word-split way Search and Sorries always did: attributes `@[…]` (also
 over several words) and modifiers are skipped, then a declaration keyword must follow; `class

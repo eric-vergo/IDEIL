@@ -13,7 +13,7 @@ import Ideil.Lang.PythonLex
 import Ideil.Lang.Chars
 
 /-!
-# Per-language line scanning (round 4 C1)
+# Per-language line scanning
 
 `scanLine lang st line` dispatches to the language's scanner with its carried state.
 `Cache` mirrors `Lex.LexCache` (the start state of every line) for any language.
@@ -21,15 +21,28 @@ import Ideil.Lang.Chars
 
 namespace Ideil.Lang.Scan
 
+/-- The scanner state carried from one line to the next: one case per language, holding that
+language's lexer state (for the stateless ones, nothing). -/
 inductive LineState where
+  /-- Lean: the lexer state (inside a block comment, a string, ...). -/
   | lean (st : Lex.State)
+  /-- Markdown: the Markdown lexer state (inside a fence, ...). -/
   | markdown (st : MarkdownLex.State)
+  /-- TOML: the TOML lexer state. -/
   | toml (st : TomlLex.State)
+  /-- YAML: the YAML lexer state. -/
   | yaml (st : YamlLex.State)
+  /-- Python: the Python lexer state. -/
   | python (st : PythonLex.State)
-  | shell | json | text
+  /-- Shell: no state is carried between lines. -/
+  | shell
+  /-- JSON: no state is carried between lines. -/
+  | json
+  /-- Plain text: no state. -/
+  | text
 deriving BEq, DecidableEq, Repr, Inhabited
 
+/-- The state in which a document of the language starts, at line 0. -/
 def initState : Lang → LineState
   | .lean => .lean .normal
   | .markdown => .markdown .text
@@ -65,9 +78,11 @@ def LineState.leanState? : LineState → Option Lex.State
 
 /-- `starts[i]` is the scanner state at the start of line `i`; `starts.size = lines.size + 1`. -/
 structure Cache where
+  /-- The start state of every line, plus the state after the last line. -/
   starts : Array LineState := #[.lean .normal]
 deriving BEq, Repr, Inhabited
 
+/-- The cache of `lines`, scanned from the start. -/
 def Cache.build (lang : Lang) (lines : Array String) : Cache := Id.run do
   let mut starts : Array LineState := Array.mkEmpty (lines.size + 1)
   let mut st := initState lang
