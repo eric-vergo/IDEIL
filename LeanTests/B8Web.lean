@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Menu
@@ -8,13 +12,16 @@ import Ideil.Project.BlueprintAnchors
 import LeanTests.Support
 import LeanTests.Support.Mouse
 
-/-! Round 5 B8: web tabs in the main window, run from `LeanTests/Gui.lean`'s `main`.
+/-!
+# Web tab tests
+
+Checks for web tabs in the main window, run from `LeanTests/Gui.lean`'s `main`.
 
 1. The stub's `webview …` lines: a tab shows its view once (cells → points), a tab switch hides it,
    an overlay hides it and its close shows it again, two in a split, detach / dock (`dock` event),
    a load, the tab closed (`webview close`), a detached window's `closed`.
 2. Toolbar geometry and clicks, focus events, the jump URLs (`lean:decl/…`, `lean:source/…`, the
-   round-4 `lean:Name`), the jump to the other group, the terminal viewer's events.
+   older `lean:Name`), the jump to the other group, the terminal viewer's events.
 3. Blueprint: Open and Reveal (`siteServed`, `findNode`, `revealFound`), the declaration at the
    cursor, the context menu row, the menus.
 4. `Project.BlueprintAnchors` on `tests/fixtures/web-site` (anchors, `«…»` names, source paths)
@@ -23,7 +30,10 @@ import LeanTests.Support.Mouse
    (GET, 404, `..` refused, a percent-encoded unicode and apostrophe path, ranges, HEAD, the
    directory redirect).
 
-docs/decisions/WP5-B8-webview-embed.md. -/
+## References
+
+* `docs/decisions/WP5-B8-webview-embed.md`
+-/
 
 namespace B8Web
 
@@ -37,11 +47,14 @@ private def key (k : Key) (m : Mods := {}) : Event := .key k m
 def gui (cols := 140) (rows := 40) : State :=
   guiDoc "/w/a.lean" "a\nb\n" cols rows
 
+/-- The fixture site (`tests/fixtures/web-site`). -/
 def fixture : String := "tests/fixtures/web-site"
 
 /-- `curl` against the test server: (status line code, body). -/
 def curl (args : Array String) : IO (String × String) := do
-  let c ← Ideil.Rt.IO.spawn { cmd := "/usr/bin/curl", args := #["-s", "-i", "--path-as-is", "--max-time", "5"] ++ args, stderr := .null }
+  let c ← Ideil.Rt.IO.spawn
+    { cmd := "/usr/bin/curl", args := #["-s", "-i", "--path-as-is", "--max-time", "5"] ++ args,
+      stderr := .null }
   let out ← match c.stdout? with | some f => f.readToEnd | none => pure .empty
   discard <| c.wait
   let t := Ideil.Rt.IO.decodeLossy out
@@ -49,18 +62,20 @@ def curl (args : Array String) : IO (String × String) := do
   let body := ((t.splitOn "\r\n\r\n").drop 1 |> "\r\n\r\n".intercalate)
   return (code, body)
 
-def stubPart (check : Check) : IO Unit := do
+private def stubPart (check : Check) : IO Unit := do
   let r ← Stub.new 140 40
   let b := Stub.backend r
   let webLines : IO (Array String) := do return (← Stub.take r).filter (·.startsWith "webview")
-  -- open: the tab and one show (cells → points: the stub's cell is 8 × 15 at 100 %, round 5 V1's 12 pt)
+  -- open: the tab and one show (cells → points: the stub's cell is 8 × 15 at 100 %, the pixel
+  -- chrome's cell is 12 pt)
   let (s1, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
   let some sh ← step b {} { st := s1 } | check "B8 step" false ""; return
   let l1 ← webLines
   let pr := RunWebTab.pageRect (layout sh.st)
   check "B8 stub: a new web tab → one show at its page rect in points"
     (l1 == #[s!"webview show 1 http://127.0.0.1:9/ {pr.x * 8} {pr.y * 15} {pr.w * 8} {pr.h * 15}"]) s!"{l1}"
-  check "B8 the page rect: the editor area below the toolbar row" (pr.y == (layout sh.st).text.y + 1 && pr.x == (layout sh.st).gutter.x) ""
+  check "B8 the page rect: the editor area below the toolbar row"
+    (pr.y == (layout sh.st).text.y + 1 && pr.x == (layout sh.st).gutter.x) ""
   let some sh ← step b {} sh | check "B8 step 2" false ""; return
   check "B8 stub: nothing again while nothing moved" (← webLines).isEmpty ""
   -- events: done / title; a load bumps loadSeq → webview load
@@ -81,13 +96,15 @@ def stubPart (check : Check) : IO Unit := do
   let sh := { sh with st := (sh.st.switchTab 0).1 }
   let some sh ← step b {} sh | check "B8 step 7" false ""; return
   check "B8 another tab active: webview hide 1" ((← webLines) == #["webview hide 1"]) ""
-  let some sh ← step b {} { sh with st := (sh.st.switchTab 1).1 } | check "B8 step 8" false ""; return
+  let some sh ← step b {}
+    { sh with st := (sh.st.switchTab 1).1 } | check "B8 step 8" false ""; return
   check "B8 back on the web tab: shown" ((← webLines).any (·.startsWith "webview show 1 ")) ""
   -- a split: a second web tab in the other group, both shown
   let (s2, _) := sh.st.openWebTab "https://example.org/" "Docs" (side := true)
   let some sh ← step b {} { sh with st := s2 } | check "B8 step 9" false ""; return
   let l9 ← webLines
-  check "B8 split: the second tab in the other group, both views shown (two rects)" (sh.st.isSplit &&
+  check "B8 split: the second tab in the other group, both views shown (two rects)"
+    (sh.st.isSplit &&
     l9.any (·.startsWith "webview show 2 https://example.org/ ") && l9.any (·.startsWith "webview show 1 ")) s!"{l9}"
   -- toolbar: the history buttons → webTabGo; Detach → the view moves into a window
   let l := layout sh.st
@@ -96,15 +113,18 @@ def stubPart (check : Check) : IO Unit := do
   check "B8 toolbar ◀ → webTabGo 2 back" (hasJob c3 (· == .webTabGo 2 "back")) s!"{repr c3}"
   let detachX := ((RunWebTab.toolbar a.w).find? (·.2.2 == .detach)).map (·.1) |>.getD 0
   let (s4, _) := evs s3 [press (a.x + detachX + 1) a.y]
-  check "B8 toolbar ⧉ Detach: the tab leaves the group, webTabs keeps it detached" (s4.webTabs.any fun w => w.id == 2 && w.detached) s!"{repr s4.webTabs}"
+  check "B8 toolbar ⧉ Detach: the tab leaves the group, webTabs keeps it detached"
+    (s4.webTabs.any fun w => w.id == 2 && w.detached) s!"{repr s4.webTabs}"
   let some sh ← step b {} { sh with st := s4 } | check "B8 step 10" false ""; return
   let l10 ← webLines
-  check "B8 stub: webview detach 2 Docs (no hide: it moved)" (l10.contains "webview detach 2 Docs" && !l10.contains "webview hide 2") s!"{l10}"
+  check "B8 stub: webview detach 2 Docs (no hide: it moved)"
+    (l10.contains "webview detach 2 Docs" && !l10.contains "webview hide 2") s!"{l10}"
   -- Dock (the window's button): `dock` event → a tab again, the view docked and shown
   r.wvRef.set #["dock\t2\t"]
   let some sh ← step b {} sh | check "B8 step 11" false ""; return
   let l11 ← webLines
-  check "B8 dock event: webview dock 2, then shown in the main window" (l11.contains "webview dock 2" &&
+  check "B8 dock event: webview dock 2, then shown in the main window"
+    (l11.contains "webview dock 2" &&
     l11.any (·.startsWith "webview show 2 ") && (sh.st.curWeb?.map (·.id)) == some 2) s!"{l11}"
   -- the detached window closed by its red button: the tab is gone
   let (s5, _) := sh.st.detachWebTab 2
@@ -112,150 +132,206 @@ def stubPart (check : Check) : IO Unit := do
   discard webLines
   r.wvRef.set #["closed\t2\t"]
   let some sh ← step b {} sh | check "B8 step 13" false ""; return
-  check "B8 closed (its window): webTabs drops it, webview close 2" (!sh.st.webTabs.any (·.id == 2) && (← webLines).contains "webview close 2") ""
+  check "B8 closed (its window): webTabs drops it, webview close 2"
+    (!sh.st.webTabs.any (·.id == 2) && (← webLines).contains "webview close 2") ""
   -- Cmd-W on the web tab: the tab and the view close
   let i := (sh.st.webDocIdx? 1).getD 0
-  let some sh ← step b {} { sh with st := (sh.st.switchTab i).1 } | check "B8 step 14" false ""; return
+  let some sh ← step b {}
+    { sh with st := (sh.st.switchTab i).1 } | check "B8 step 14" false ""; return
   discard webLines
   let (s6, _) := evs sh.st [.app (.command .closeTab)]
   let some sh ← step b {} { sh with st := s6 } | check "B8 step 15" false ""; return
-  check "B8 Close Tab on the web tab: webview close 1, no web tab left" ((← webLines).contains "webview close 1" && sh.st.webTabs.isEmpty) ""
+  check "B8 Close Tab on the web tab: webview close 1, no web tab left"
+    ((← webLines).contains "webview close 1" && sh.st.webTabs.isEmpty) ""
   -- a reopened doc with a web kind re-registers (prune adds it back)
   let w : WebTab := { id := 7, url := "http://x/" }
   let s7 := ({ gui with docs := #[RunWebTab.docOf w], active := 0 } : State).pruneWebTabs
-  check "B8 pruneWebTabs: a web doc missing from webTabs is registered" (s7.webTabs.any (·.id == 7)) ""
+  check "B8 pruneWebTabs: a web doc missing from webTabs is registered"
+    (s7.webTabs.any (·.id == 7)) ""
   -- focus event: a click in the page focuses its group and tab
   let (g1, _) := (gui).openWebTab "http://a/" "A"
   let (g2, _) := g1.openWebTab "http://b/" "B" (side := true)
   let (g3, _) := evs g2 [.app (.webEvent "focus" 1 "")]
-  check "B8 focus event: the page's group and tab become focused" ((g3.curWeb?.map (·.id)) == some 1) s!"{repr (g3.curWeb?.map (·.id))}"
+  check "B8 focus event: the page's group and tab become focused"
+    ((g3.curWeb?.map (·.id)) == some 1) s!"{repr (g3.curWeb?.map (·.id))}"
 
-def jumpPart (check : Check) : IO Unit := do
-  check "B8 parse lean:decl/<pct>" (RunWebJump.parse? "lean:decl/B8.%C2%ABbeta%20gamma%C2%BB" == some (.decl "B8.«beta gamma»")) ""
-  check "B8 parse lean:source/<path>:<line>:<col>" (RunWebJump.parse? "lean:source/Cayley/X.lean:12:4" == some (.source "Cayley/X.lean" 12 4)) ""
-  check "B8 parse lean:Name (round 4) and non-lean URLs" (RunWebJump.parse? "lean:Test.other" == some (.decl "Test.other") &&
+private def jumpPart (check : Check) : IO Unit := do
+  check "B8 parse lean:decl/<pct>" (RunWebJump.parse? "lean:decl/B8.%C2%ABbeta%20gamma%C2%BB" ==
+    some (.decl "B8.«beta gamma»")) ""
+  check "B8 parse lean:source/<path>:<line>:<col>"
+    (RunWebJump.parse? "lean:source/Cayley/X.lean:12:4" == some (.source "Cayley/X.lean" 12 4)) ""
+  check "B8 parse lean:Name (round 4) and non-lean URLs" (RunWebJump.parse? "lean:Test.other" ==
+    some (.decl "Test.other") &&
     RunWebJump.parse? "http://x/#a" == none && RunWebJump.parse? "lean:" == none) ""
   check "B8 nodeUrl" (RunWebJump.nodeUrl "http://h:1/" "Chapter-One/index.html" "thm-alpha" == "http://h:1/Chapter-One/#thm-alpha" &&
     RunWebJump.nodeUrl "http://h:1" "index.html" "x" == "http://h:1/#x") ""
   let (g1, _) := (gui).openWebTab "http://a/" "A"
   let (j1, jc) := evs g1 [.app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
-  check "B8 jump lean:decl → findDecl job, message" (hasJob jc (fun | .findDecl _ n => n == "B8.alpha" | _ => false) &&
+  check "B8 jump lean:decl → findDecl job, message"
+    (hasJob jc (fun | .findDecl _ n => n == "B8.alpha" | _ => false) &&
     j1.message.startsWith "Looking for B8.alpha") j1.message
   let (_, jc2) := evs g1 [.app (.webEvent "jump" 1 "lean:source/B8/Alpha.lean:3:0")]
-  check "B8 jump lean:source → findSource job" (hasJob jc2 (· == .findSource "/w" "B8/Alpha.lean" 3)) s!"{repr jc2}"
+  check "B8 jump lean:source → findSource job"
+    (hasJob jc2 (· == .findSource "/w" "B8/Alpha.lean" 3)) s!"{repr jc2}"
   -- split: the jump focuses the other group first
   let (g2, _) := (gui).openWebTab "http://a/" "A" (side := true)
   let grp := g2.activeGroup
   let (j3, _) := evs g2 [.app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
-  check "B8 jump with a split and the web tab focused: the other group gets the focus" (j3.activeGroup != grp && !j3.cur.kind.isWeb) ""
+  check "B8 jump with a split and the web tab focused: the other group gets the focus"
+    (j3.activeGroup != grp && !j3.cur.kind.isWeb) ""
   let (j4, _) := evs g1 [.app (.declFound "B8/Alpha.lean" (some ("/w/B8/Alpha.lean", 2)))]
-  check "B8 declFound after a source jump: the file at the line" (j4.cur.doc.path.toString == "/w/B8/Alpha.lean" ||
+  check "B8 declFound after a source jump: the file at the line"
+    (j4.cur.doc.path.toString == "/w/B8/Alpha.lean" ||
     (j4.message.length > 0)) j4.message
   -- the Lean toolbar button on a page without a lean: URL: message
   let a := RunWebTab.area (layout g1)
   let leanX := ((RunWebTab.toolbar a.w).find? (·.2.2 == .lean)).map (·.1) |>.getD 0
   let (j5, _) := evs g1 [press (a.x + leanX) a.y]
-  check "B8 toolbar Lean on a plain page: a message" (j5.message == RunWebJump.noDeclMsg) j5.message  -- F-2 (QA9-202)
+  check "B8 toolbar Lean on a plain page: a message"
+    (j5.message == RunWebJump.noDeclMsg) j5.message
   -- the terminal viewer's events
   let t := { gui with isGui := false }
   let (_, vc) := evs t [.app (.webEvent "viewerOpened" 0 "http://h/")]
   check "B8 viewerOpened → the next line job" (hasJob vc (· == .viewerNext)) ""
   let (_, vc2) := evs t [.app (.webEvent "viewer-jump" 1 "lean:decl/B8.alpha")]
-  check "B8 viewer-jump → findDecl + the next line" (hasJob vc2 (· matches .findDecl _ _) && hasJob vc2 (· == .viewerNext)) s!"{repr vc2}"
+  check "B8 viewer-jump → findDecl + the next line" (hasJob vc2 (· matches .findDecl _ _) &&
+    hasJob vc2 (· == .viewerNext)) s!"{repr vc2}"
   let (_, vc3) := evs t [.app (.webEvent "viewerEnded" 0 "")]
   check "B8 viewerEnded → no more reads" (!hasJob vc3 (· == .viewerNext)) ""
   let (_, vc4) := evs t [.app (.webEvent "unsupported" 0 "http://h/")]
   check "B8 terminal without a window server → the browser" (vc4.contains (.openUrl "http://h/")) ""
 
-def bpPart (check : Check) : IO Unit := do
-  let g := { gui with blueprint := { detected := true, outDir := "/w/_out/site/html-multi", outExists := true },
+private def bpPart (check : Check) : IO Unit := do
+  let g :=
+    { gui with blueprint := { detected := true, outDir := "/w/_out/site/html-multi",
+                              outExists := true },
                       site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
   -- Reveal: the declaration at the cursor (outline symbols with their namespace)
-  let syms : Array UISymbol := #[{ name := "B8", kind := "namespace", selection := (⟨0, 0⟩, ⟨0, 2⟩), depth := 0, range := (⟨0, 0⟩, ⟨9, 0⟩) },
-    { name := "alpha", kind := "theorem", selection := (⟨2, 8⟩, ⟨2, 13⟩), depth := 1, range := (⟨2, 0⟩, ⟨3, 9⟩) }]
-  let s := g.modifyDoc fun d => { d with buf := Buffer.ofString "namespace B8\n\ntheorem alpha : True := by\n  trivial\n", symbols := syms }
+  let syms : Array UISymbol :=
+    #[{ name := "B8", kind := "namespace", selection := (⟨0, 0⟩, ⟨0, 2⟩), depth := 0,
+        range := (⟨0, 0⟩, ⟨9, 0⟩) },
+    { name := "alpha", kind := "theorem", selection := (⟨2, 8⟩, ⟨2, 13⟩), depth := 1,
+      range := (⟨2, 0⟩, ⟨3, 9⟩) }]
+  let s := g.modifyDoc fun d =>
+    { d with buf := Buffer.ofString "namespace B8\n\ntheorem alpha : True := by\n  trivial\n",
+             symbols := syms }
   let s := s.setCursorAt ⟨3, 3⟩
   check "B8 declAtCursor: namespace + declaration" (s.declAtCursor == "B8.alpha") s.declAtCursor
   let (r1, rc) := evs s [.app (.command .blueprintReveal)]
-  check "B8 Reveal → findNode job" (hasJob rc (· == .findNode "/w" "/w/_out/site/html-multi" "B8.alpha") && r1.message.startsWith "Looking for B8.alpha") s!"{repr rc}"
-  let (r2, rc2) := evs r1 [.app (.revealFound "B8.alpha" (some ("Chapter-One/index.html", "thm-alpha")))]
+  check "B8 Reveal → findNode job"
+    (hasJob rc (· == .findNode "/w" "/w/_out/site/html-multi" "B8.alpha") && r1.message.startsWith
+    "Looking for B8.alpha") s!"{repr rc}"
+  let (r2, rc2) :=
+    evs r1 [.app (.revealFound "B8.alpha" (some ("Chapter-One/index.html", "thm-alpha")))]
   check "B8 revealFound → the blueprint tab at the node" ((r2.curWeb?.map (·.url)) == some "http://127.0.0.1:9/Chapter-One/#thm-alpha" &&
     rc2.contains .docSwitched) s!"{repr r2.curWeb?}"
-  let (r3, rc3) := evs (r2.switchTab 0).1 [.app (.revealFound "B8.beta" (some ("Chapter-One/index.html", "lem-beta")))]
+  let (r3, rc3) := evs (r2.switchTab 0).1
+    [.app (.revealFound "B8.beta" (some ("Chapter-One/index.html", "lem-beta")))]
   check "B8 a second Reveal reuses the blueprint tab and loads the node" (r3.webTabs.size == 1 &&
     (r3.curWeb?.map fun w => (w.url, w.loadSeq)) == some ("http://127.0.0.1:9/Chapter-One/#lem-beta", 1)) s!"{repr rc3}"
   let (r4, _) := evs r1 [.app (.revealFound "B8.nope" none)]
-  check "B8 revealFound none → message" (r4.message == "B8.nope is not in the blueprint (no node names it)") r4.message
-  let (r5, _) := evs { s with blueprint := { s.blueprint with outExists := false } } [.app (.command .blueprintReveal)]
-  check "B8 Reveal without a built site → message" (r5.message.startsWith "No built blueprint") r5.message
+  check "B8 revealFound none → message"
+    (r4.message == "B8.nope is not in the blueprint (no node names it)") r4.message
+  let (r5, _) := evs { s with blueprint := { s.blueprint with outExists := false } }
+    [.app (.command .blueprintReveal)]
+  check "B8 Reveal without a built site → message" (r5.message.startsWith "No built blueprint")
+    r5.message
   -- the context menu row on a Lean tab of a workspace with a blueprint
   let items := ContextMenu.forText false true true true (reveal := true)
-  check "B8 forText: Reveal in Blueprint row when asked" (items.any (·.title == "Reveal in Blueprint")) ""
-  check "B8 forText: no row by default" (!(ContextMenu.forText false true true true).any (·.title == "Reveal in Blueprint")) ""
+  check "B8 forText: Reveal in Blueprint row when asked"
+    (items.any (·.title == "Reveal in Blueprint")) ""
+  check "B8 forText: no row by default"
+    (!(ContextMenu.forText false true true true).any (·.title == "Reveal in Blueprint")) ""
   -- commands and menus
-  check "B8 commands: titles, guiOnly, in all" (Command.webDetach.title == "View: Move Web Page to New Window" &&
-    Command.webDock.title == "View: Dock Web Page" && Command.blueprintReveal.title == "Blueprint: Reveal in Blueprint" &&
+  check "B8 commands: titles, guiOnly, in all"
+    (Command.webDetach.title == "View: Move Web Page to New Window" &&
+    Command.webDock.title == "View: Dock Web Page" && Command.blueprintReveal.title ==
+      "Blueprint: Reveal in Blueprint" &&
     Command.webDetach.guiOnly && Command.webDock.guiOnly && !Command.blueprintReveal.guiOnly &&
     Command.all.contains .webDock) ""
-  check "B8 View menu: Move Web Page to New Window, Dock Web Page" ((Menu.menus.find? (·.1 == "View")).any fun (_, its) =>
+  check "B8 View menu: Move Web Page to New Window, Dock Web Page"
+    ((Menu.menus.find? (·.1 == "View")).any fun (_, its) =>
     its.any (·.title == "Move Web Page to New Window") && its.any (·.title == "Dock Web Page")) ""
   let (d1, _) := evs gui [.app (.command .webDetach)]
-  check "B8 webDetach on a text tab: message" (d1.message == "The active tab is not a web page") d1.message
+  check "B8 webDetach on a text tab: message" (d1.message == "The active tab is not a web page")
+    d1.message
   let (d2, _) := evs gui [.app (.command .webDock)]
-  check "B8 webDock with none detached: message" (d2.message == "No web page is in its own window") d2.message
+  check "B8 webDock with none detached: message" (d2.message == "No web page is in its own window")
+    d2.message
   -- the breadcrumbs of a web tab: its title only
   let (w1, _) := (gui).openWebTab "http://a/" "A"
-  check "B8 breadcrumbs: one crumb, the tab's name" ((Chrome.breadcrumbParts w1).map (·.1) == #["A"]) s!"{(Chrome.breadcrumbParts w1).map (·.1)}"
+  check "B8 breadcrumbs: one crumb, the tab's name" ((Chrome.breadcrumbParts w1).map (·.1) ==
+    #["A"]) s!"{(Chrome.breadcrumbParts w1).map (·.1)}"
   -- the screen: toolbar labels drawn, the page rect blank, no cursor
   let scr := render w1 w1.cols w1.rows
   let l := layout w1
-  check "B8 toolbar drawn: ◀ ▶ ⟳ … Open in Browser … ⧉ Detach" ((((scr.rowText l.text.y).splitOn "Open in Browser").length > 1) &&
+  check "B8 toolbar drawn: ◀ ▶ ⟳ … Open in Browser … ⧉ Detach"
+    ((((scr.rowText l.text.y).splitOn "Open in Browser").length > 1) &&
     ((scr.rowText l.text.y).splitOn "Detach").length > 1) (scr.rowText l.text.y)
-  check "B8 render: Screen.webs carries the tab's page rect; no text cursor" (scr.webs.size == 1 && scr.cursor.isNone) ""
+  check "B8 render: Screen.webs carries the tab's page rect; no text cursor"
+    (scr.webs.size == 1 && scr.cursor.isNone) ""
 
 open Ideil.Project.BlueprintAnchors in
-def anchorsPart (check : Check) : IO Unit := do
-  check "B8 splitNames: «…» keeps its spaces" (splitNames "B8.«beta gamma» B8.beta" == #["B8.«beta gamma»", "B8.beta"]) ""
-  check "B8 idInPage" (idInPage "<div class=\"n\" id=\"x1\" data-lean-decls=\"A.b C.d\">" "C.d" == some "x1" &&
+private def anchorsPart (check : Check) : IO Unit := do
+  check "B8 splitNames: «…» keeps its spaces" (splitNames "B8.«beta gamma» B8.beta" ==
+    #["B8.«beta gamma»", "B8.beta"]) ""
+  check "B8 idInPage" (idInPage "<div class=\"n\" id=\"x1\" data-lean-decls=\"A.b C.d\">" "C.d" ==
+    some "x1" &&
     idInPage "<div id=\"x1\" data-lean-decls=\"A.b\">" "A" == none) ""
   let root : System.FilePath := fixture
   let n1 ← findNode root root "B8.alpha_aux"
-  check "B8 findNode on the fixture site" (n1 == some ("Chapter-One/index.html", "thm-alpha")) s!"{n1}"
+  check "B8 findNode on the fixture site" (n1 == some ("Chapter-One/index.html", "thm-alpha"))
+    s!"{n1}"
   let n2 ← findNode root root "B8.«beta gamma»"
   check "B8 findNode: a «…» name" (n2 == some ("Chapter-One/index.html", "lem-beta")) s!"{n2}"
   let n3 ← findNode root root "B8.nothing"
-  check "B8 findNode: an unknown name on an anchored site → none (no manifest fallback)" n3.isNone ""
+  check "B8 findNode: an unknown name on an anchored site → none (no manifest fallback)"
+    n3.isNone ""
   let bp : System.FilePath := "tests/fixtures/blueprint"
   let mtext ← IO.FS.readFile (bp / "_out/site/html-multi/-verso-data/blueprint-manifest.json")
-  let want : Option (String × String) := some ("chap-a/index.html", "--informal-preview-thm_a--statement")
+  let want : Option (String × String) :=
+    some ("chap-a/index.html", "--informal-preview-thm_a--statement")
   let decl := "Test.thm_a"
-  check "B8 manifest fixture has a declaration" (Ideil.Project.BlueprintManifest.nodeOf mtext decl == want) s!"{Ideil.Project.BlueprintManifest.nodeOf mtext decl}"
+  check "B8 manifest fixture has a declaration"
+    (Ideil.Project.BlueprintManifest.nodeOf mtext decl == want)
+    s!"{Ideil.Project.BlueprintManifest.nodeOf mtext decl}"
   let n4 ← findNode bp (bp / "_out/site/html-multi") decl
   check "B8 findNode on a site without anchors: the manifest's node" (n4 == want) s!"{decl} {n4}"
   let src ← resolveSource root "B8/Alpha.lean"
   check "B8 resolveSource: under the root" (src == some (root / "B8/Alpha.lean")) s!"{src}"
   let src2 ← resolveSource ("tests/fixtures" : System.FilePath) "B8/Alpha.lean"
-  check "B8 resolveSource: under a top-level directory (a package beside the root)" (src2 == some (("tests/fixtures" : System.FilePath) / "web-site" / "B8/Alpha.lean")) s!"{src2}"
-  check "B8 resolveSource: .. refused" ((← resolveSource root "../web-site/B8/Alpha.lean").isNone) ""
+  check "B8 resolveSource: under a top-level directory (a package beside the root)"
+    (src2 == some (("tests/fixtures" : System.FilePath) / "web-site" / "B8/Alpha.lean")) s!"{src2}"
+  check "B8 resolveSource: .. refused" ((← resolveSource root "../web-site/B8/Alpha.lean").isNone)
+    ""
 
 open Ideil.Project.Serve in
-def servePart (check : Check) : IO Unit := do
-  check "B8 percentDecode" (Ideil.Core.Url.percentDecode "/It's%20%C3%BC%20dir/page%20%C3%A9.html" == some "/It's ü dir/page é.html" &&
+private def servePart (check : Check) : IO Unit := do
+  check "B8 percentDecode"
+    (Ideil.Core.Url.percentDecode "/It's%20%C3%BC%20dir/page%20%C3%A9.html" ==
+    some "/It's ü dir/page é.html" &&
     Ideil.Core.Url.percentDecode "%zz" == none) ""
-  check "B8 resolvePath: query, fragment, . segments" (resolvePath "/a/./b.html?x=1#y" == .file ["a", "b.html"] &&
+  check "B8 resolvePath: query, fragment, . segments"
+    (resolvePath "/a/./b.html?x=1#y" == .file ["a", "b.html"] &&
     resolvePath "/Chapter/" == .dir ["Chapter"] false) ""
-  check "B8 resolvePath: .. and encoded .. refused" (resolvePath "/../etc/passwd" == .forbidden && resolvePath "/a/%2E%2E/b" == .forbidden &&
+  check "B8 resolvePath: .. and encoded .. refused" (resolvePath "/../etc/passwd" == .forbidden &&
+    resolvePath "/a/%2E%2E/b" == .forbidden &&
     resolvePath "/a%00b" == .forbidden && resolvePath "x" == .bad) ""
-  check "B8 parseRange" (parseRange "bytes=0-3" 10 == some (some (0, 3)) && parseRange "bytes=5-" 10 == some (some (5, 9)) &&
-    parseRange "bytes=-4" 10 == some (some (6, 9)) && parseRange "bytes=20-30" 10 == some none && parseRange "items=1-2" 10 == none) ""
-  check "B8 parseRequest" (parseRequest "GET /x HTTP/1.1\r\nHost: h\r\nRange: bytes=1-2" == some { method := "GET", target := "/x", range? := some "bytes=1-2" } &&
+  check "B8 parseRange" (parseRange "bytes=0-3" 10 == some (some (0, 3)) && parseRange "bytes=5-"
+    10 == some (some (5, 9)) &&
+    parseRange "bytes=-4" 10 == some (some (6, 9)) && parseRange "bytes=20-30" 10 == some none &&
+      parseRange "items=1-2" 10 == none) ""
+  check "B8 parseRequest" (parseRequest "GET /x HTTP/1.1\r\nHost: h\r\nRange: bytes=1-2" ==
+    some { method := "GET", target := "/x", range? := some "bytes=1-2" } &&
     parseRequest "garbage" == none) ""
-  check "B8 contentType" (contentType "a.html" == "text/html; charset=utf-8" && contentType "x.woff2" == "font/woff2" && contentType "x.bin" == "application/octet-stream") ""
+  check "B8 contentType" (contentType "a.html" == "text/html; charset=utf-8" && contentType
+    "x.woff2" == "font/woff2" && contentType "x.bin" == "application/octet-stream") ""
   let srv ← listen (← IO.FS.realPath fixture)
   try
     let base := srv.url
     let (c1, b1) ← curl #[base]
-    check "B8 serve: GET / → 200, the index page" (c1 == "200" && (b1.splitOn "B8 FIXTURE BLUEPRINT").length > 1) c1
+    check "B8 serve: GET / → 200, the index page"
+      (c1 == "200" && (b1.splitOn "B8 FIXTURE BLUEPRINT").length > 1) c1
     let (c2, _) ← curl #[base ++ "nope.html"]
     check "B8 serve: missing → 404" (c2 == "404") c2
     let (c3, _) ← curl #[base ++ "../../etc/passwd"]
@@ -263,7 +339,8 @@ def servePart (check : Check) : IO Unit := do
     let (c3b, _) ← curl #[base ++ "%2e%2e/%2e%2e/etc/passwd"]
     check "B8 serve: encoded traversal → 403" (c3b == "403") c3b
     let (c4, b4) ← curl #[base ++ "It's%20%C3%BC%20dir/page%20%C3%A9.html"]
-    check "B8 serve: unicode and apostrophe path → 200" (c4 == "200" && (b4.splitOn "UNICODE APOSTROPHE PAGE").length > 1) c4
+    check "B8 serve: unicode and apostrophe path → 200"
+      (c4 == "200" && (b4.splitOn "UNICODE APOSTROPHE PAGE").length > 1) c4
     let (c5, b5) ← curl #["-r", "2-4", base ++ "ten.txt"]
     check "B8 serve: Range 2-4 → 206 cde" (c5 == "206" && b5 == "cde") s!"{c5} {b5}"
     let (c6, _) ← curl #["-r", "50-60", base ++ "ten.txt"]
@@ -273,7 +350,8 @@ def servePart (check : Check) : IO Unit := do
     let (c8, b8) ← curl #[base ++ "Chapter-One"]
     check "B8 serve: a directory without / → 301 to it" (c8 == "301") s!"{c8} {b8}"
     let (c9, b9) ← curl #[base ++ "Chapter-One/"]
-    check "B8 serve: a directory → its index.html" (c9 == "200" && (b9.splitOn "CHAPTER ONE").length > 1) c9
+    check "B8 serve: a directory → its index.html"
+      (c9 == "200" && (b9.splitOn "CHAPTER ONE").length > 1) c9
     let (c10, _) ← curl #["-X", "POST", base]
     check "B8 serve: POST → 405" (c10 == "405") c10
   finally
@@ -285,7 +363,7 @@ def reloadCell : Nat × Nat :=
   let a := RunWebTab.area (layout s)
   (a.x + 7, a.y)
 
-def scriptPart (check : Check) : IO Unit := do
+private def scriptPart (check : Check) : IO Unit := do
   let (s, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
   let (_, c) := evs s [press reloadCell.1 reloadCell.2]
   check "B8 reloadCell is the ⟳ button" (hasJob c (· == .webTabGo 1 "reload")) s!"{reloadCell}"
@@ -293,11 +371,16 @@ def scriptPart (check : Check) : IO Unit := do
   let steps := (Script.parse script).toOption.getD #[]
   check "B8 script: mouse-only steps" (steps.size > 10 && (script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
-  check "B8 script: clicks the pinned ⟳ cell" ((script.splitOn s!"mouse press {reloadCell.1} {reloadCell.2}").length > 1) s!"{reloadCell}"
-  check "B8 script: the menu rows exist" (["Move Web Page to New Window", "Dock Web Page", "Close Web View", "Move Tab to Other Group"].all fun t =>
+    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
+      "quit"].contains w) ""
+  check "B8 script: clicks the pinned ⟳ cell"
+    ((script.splitOn s!"mouse press {reloadCell.1} {reloadCell.2}").length > 1) s!"{reloadCell}"
+  check "B8 script: the menu rows exist"
+    (["Move Web Page to New Window", "Dock Web Page", "Close Web View",
+    "Move Tab to Other Group"].all fun t =>
     (Menu.menus.find? (·.1 == "View")).any fun (_, its) => its.any (·.title == t)) ""
 
+/-- The web tab checks. -/
 def run (check : Check) : IO Unit := do
   stubPart check
   jumpPart check
