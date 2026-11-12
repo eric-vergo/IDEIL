@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxTargets
 import Ideil.UI.VM.Types
 
@@ -6,10 +10,10 @@ import Ideil.UI.VM.Types
 
 One hit-testing path for the pixel GUI (`docs/decisions/WP6-B5-view-models.md`, "Hit testing"). The
 shell builds one `Map` per frame state (`Map.of`): the layout once, then every surface's layer in a
-fixed priority (topmost first: the status area, the modal dialog and key reference, the title bar, an
-open menu or quick pick, the find widget, the popups, the sliders, the tab strips, the side bar, the
-breadcrumbs, the pages, the infoview, the panel; last the canvas), the press actions, and the named
-targets. Every pointer question of the frame is a lookup in it:
+fixed priority (topmost first: the status area, the modal dialog and key reference, the title bar,
+an open menu or quick pick, the find widget, the popups, the sliders, the tab strips, the side bar,
+the breadcrumbs, the pages, the infoview, the panel; last the canvas), the press actions, and the
+named targets. Every pointer question of the frame is a lookup in it:
 
 - `pointAt?`: what a pointer at a window point stands for (`none`: a gap between the cards);
 - `cellAt?`: the same as the grid cell of a mouse event (no cell: the cell just outside the grid);
@@ -19,9 +23,9 @@ targets. Every pointer question of the frame is a lookup in it:
 - `targets`, `find?`, `lines`: the named targets (`PxTargets`).
 
 A surface on its view model contributes a layer made from its painter's hit rectangles
-(`VM.Layer.ofHits`, `VM.Layer.modal`: the title bar, the find widget, the key reference do); the others still answer through their own point-to-cell
-functions (`VM.Layer.ofCellAt`), with the frame's layout handed to them.
--/
+(`VM.Layer.ofHits`, `VM.Layer.modal`: the title bar, the find widget, the key reference do); the
+others still answer through their own point-to-cell functions (`VM.Layer.ofCellAt`), with the
+frame's layout handed to them. -/
 
 namespace Ideil.UI.VM.Hit
 
@@ -44,11 +48,12 @@ structure Map where
 `find`). -/
 def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTabs.Strip))
     (find : Option (Find.FindVM × Hits Find.Target)) : Array Layer := Id.run do
-  let cells (sf : Surface) (f : Nat → Nat → Option (Nat × Nat)) : Layer := Layer.ofCellAt sf s.cols s.rows f
+  let cells (sf : Surface) (f : Nat → Nat → Option (Nat × Nat)) : Layer :=
+    Layer.ofCellAt sf s.cols s.rows f
   let ts := PxFrame.tiles s (l := l)
   let inCard (x y : Nat) : Bool := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
-  -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles, else
-  -- the bands (the chrome rows drawn in pixels stand for their cells)
+  -- strict: a gap between the cards (and the activity bar) is no cell; inside a card the tiles,
+  -- else the bands (the chrome rows drawn in pixels stand for their cells)
   let plain (x y : Nat) (strict : Bool) : Option (Nat × Nat) :=
     if strict && !inCard x y then none else p.cellAt? ts x y false
   let answerOf : Option (Nat × Nat) → Answer
@@ -75,40 +80,57 @@ def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTa
       .hit (.cell (min (l.status.w - min l.status.w 1) (x * 100 / max p.geom.cellW 1)) l.status.y)
     else .pass
   out := out.push { surface := .status, answer := fun x y _ => statusCell x y }
-  out := out.push (cells .dialog fun x y => PxDialog.cellAt? s x y l dialog)  -- round 5 V3: a dialog is modal
-  if let some (vm, hs) := help then out := out.push (PxHelp.layer vm s hs)  -- round 5 V5: the key reference is modal
+  -- a dialog is modal
+  out := out.push (cells .dialog fun x y => PxDialog.cellAt? s x y l dialog)
+  -- the key reference is modal
+  if let some (vm, hs) := help then out := out.push (PxHelp.layer vm s hs)
   if let some t := PxTitle.layer s l then out := out.push t
   -- an open menu, then an open quick pick, take every point (outside their boxes the cell under the
   -- point unless their own cells are there)
   if !menu.isEmpty then
-    out := out.push { surface := .menu, answer := fun x y strict => answerOf (PxMenu.cellAt? s x y (plain x y strict) l menu) }
+    out := out.push
+      { surface := .menu,
+        answer := fun x y strict => answerOf (PxMenu.cellAt? s x y (plain x y strict) l menu) }
   if pick.isSome then
-    out := out.push { surface := .pick, answer := fun x y strict => answerOf (PxPick.cellAt? s x y (plain x y strict) l pick) }
+    out := out.push
+      { surface := .pick,
+        answer := fun x y strict => answerOf (PxPick.cellAt? s x y (plain x y strict) l pick) }
   if let some ly := find.bind fun (vm, hs) => PxFind.layer vm l hs then out := out.push ly
-  -- round 5 V5: the hover and the suggest widget (over the editor's cells)
-  out := out.push (cells .hover fun x y => PxHover.cellAt? s x y (p.cellAt? ts x y false) l hover.get.1 hover.get.2)
-  out := out.push (cells .scroll fun x y => PxScroll.cellAt? s x y l sliders.get)  -- a slider, the side bar's sash
-  out := out.push (cells .tabs fun x y => PxTabs.cellAt? s x y l strips.get)  -- a tab's close button
-  out := out.push (cells .side fun x y => PxSide.cellAt? s x y l sideRows.get)  -- the side bar's 22 point rows
+  -- the hover and the suggest widget (over the editor's cells)
+  out := out.push
+    (cells .hover fun x y => PxHover.cellAt? s x y (p.cellAt? ts x y false) l hover.get.1
+      hover.get.2)
+  -- a slider, the side bar's sash
+  out := out.push (cells .scroll fun x y => PxScroll.cellAt? s x y l sliders.get)
+  -- a tab's close button
+  out := out.push (cells .tabs fun x y => PxTabs.cellAt? s x y l strips.get)
+  -- the side bar's 22 point rows
+  out := out.push (cells .side fun x y => PxSide.cellAt? s x y l sideRows.get)
   out := out.push (cells .crumbs fun x y => PxCrumbs.cellAt? s x y l bars.get)
-  out := out.push (cells .welcome fun x y => PxWelcome.cellAt? s x y l welcome.get)  -- round 5 V4
-  out := out.push (cells .themeEditor fun x y => PxThemeEd.cellAt? s x y l themeEd.get)  -- round 5 V5
+  out := out.push (cells .welcome fun x y => PxWelcome.cellAt? s x y l welcome.get)
+  out := out.push (cells .themeEditor fun x y => PxThemeEd.cellAt? s x y l themeEd.get)
   out := out.push (cells .infoStrip fun x y => PxInfo.cellAt? s x y l infoStrip.get)
-  out := out.push (cells .infoBody fun x y => PxInfoBody.cellAt? s x y l infoRows.get)  -- round 5 V6: the restart button
-  out := out.push (cells .panelList fun x y => PxPanelList.cellAt? s x y l)  -- round 5 V6: the list tabs' rows
-  out := out.push (cells .image fun x y => PxImage.cellAt? s x y l image.get)  -- round 5 V6: the image tab's controls
-  out := out.push (cells .panel fun x y => PxPanel.cellAt? s x y l)  -- the panel header and its sash
+  -- the restart button
+  out := out.push (cells .infoBody fun x y => PxInfoBody.cellAt? s x y l infoRows.get)
+  -- the list tabs' rows
+  out := out.push (cells .panelList fun x y => PxPanelList.cellAt? s x y l)
+  -- the image tab's controls
+  out := out.push (cells .image fun x y => PxImage.cellAt? s x y l image.get)
+  -- the panel header and its sash
+  out := out.push (cells .panel fun x y => PxPanel.cellAt? s x y l)
   out := out.push { surface := .canvas, answer := fun x y strict => answerOf (plain x y strict) }
   return out
 
 /-- The press actions of state `s` (layout `l`, tab strips `strips`, the find widget `find`);
 `gitPt`: where Source Control's press goes. -/
 def actionsOf (s : State) (l : Layout) (strips : Thunk (Array PxTabs.Strip))
-    (find : Option (Find.FindVM × Hits Find.Target)) (gitPt : Unit → Option (Nat × Nat)) : Array ActionLayer :=
+    (find : Option (Find.FindVM × Hits Find.Target)) (gitPt : Unit → Option (Nat × Nat)) : Array
+      ActionLayer :=
   #[{ surface := .find, action? := fun x y =>  -- the chevron: Replace
         find.bind fun (vm, hs) => PxFind.toggleAction? vm hs x y },
     { surface := .tabs, action? := fun x y =>
-        (PxTabs.actionAt? s x y l strips.get).map fun | .inl c => .cmd c | .inr (c, r) => .rightCell c r },
+        (PxTabs.actionAt? s x y l strips.get).map
+          fun | .inl c => .cmd c | .inr (c, r) => .rightCell c r },
     { surface := .side, action? := fun x y =>
         (PxSide.actionAt? s x y (gitPt ()) l).map fun
           | .cmd c => .cmd c | .pressPt a b => .pressPt a b | .pressCell c r => .pressCell c r }]
@@ -121,7 +143,9 @@ def Map.of (s : State) : Map :=
   let strips := Thunk.mk fun _ => PxTabs.strips s l
   let find := PxFind.frame? s l
   match l.px with
-  | some p => { s, l, layers := layersOf s l p strips find, actions := actionsOf s l strips find gitPt, targets }
+  | some p =>
+    { s, l, layers := layersOf s l p strips find, actions := actionsOf s l strips find gitPt,
+      targets }
   | none => { s, l, layers := #[], actions := #[], targets }
 
 namespace Map
@@ -145,7 +169,7 @@ def cellAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat)
 def actionAt? (h : Map) (x y : Nat) : Option Action :=
   h.actions.findSome? (·.action? x y)
 
-/-- Round 5 F-3 (QA8-305): where point `x` lies inside text cell (`c`, `r`), in hundredths of the
+/-- Where point `x` lies inside text cell (`c`, `r`), in hundredths of the
 cell's width (1..99; 0 outside the editor text, where the cell rules stay). -/
 def frac (h : Map) (x c r : Nat) : Nat := Id.run do
   let l := h.l
