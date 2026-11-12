@@ -1,10 +1,14 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.SearchHit
 import Ideil.UI.Find
 import Ideil.UI.FileTree
 import Ideil.Lang.LeanDecl
 
 /-!
-# Project-wide search and replace: the pure side (WP3-U5)
+# Project-wide search and replace: the pure side
 
 The search runs on the shell's job thread (`Ideil/Project/Search.lean`, job
 `AppJob.searchFiles`) over the files on disk; its answer (`AppMsg.searchDone`) is merged here with
@@ -12,7 +16,13 @@ the open buffers (`Search.merge`: an open file's unsaved text wins over its disk
 matching is the find bar's (`Find.search` on a `SearchQuery`: literal or regular expression,
 single line, smart case, whole word on request). The panel's Search
 tab lists the hits as `relPath:line:col  text`; the reducer side is `Ideil/UI/RunSearch.lean`.
-See `docs/decisions/WP3-U5-search.md`.
+
+The module also finds where a file declares a name (`Search.declLine?`), for the blueprint's
+`lean:decl` jumps and `Project.Search.findDecl`.
+
+## References
+
+* `docs/decisions/WP3-U5-search.md`: project-wide search.
 -/
 
 namespace Ideil.UI
@@ -22,14 +32,22 @@ open Ideil.Core
 /-- Where the Find / Replace in Files prompts are (`RunSearch`): the next accepted prompt text is
 the query (`thenReplace`: Replace in Files asked for it), the replacement, or the confirmation. -/
 inductive SearchPhase where
+  /-- No prompt of the search is open. -/
   | idle
+  /-- The prompt asks for the query; `thenReplace`: the replacement is asked next. -/
   | askQuery (thenReplace : Bool)
+  /-- The prompt asks for the replacement. -/
   | askReplacement
+  /-- The replace waits for its confirmation. -/
   | confirm
 deriving Repr, BEq, Inhabited
 
+/-- The project search: the last query and replacement, its hits, the job in flight, the
+prompts' phase and the Search tab's options. -/
 structure SearchState where
+  /-- The last query. -/
   query : String := ""
+  /-- The last replacement text. -/
   replacement : String := ""
   /-- Sorted by path, then position; at most `Search.cap`. -/
   hits : Array SearchHit := #[]
@@ -37,24 +55,26 @@ structure SearchState where
   truncated : Bool := false
   /-- The id of the search job in flight; answers with another id are stale and dropped. -/
   running : Option Nat := none
+  /-- The id the next search job gets. -/
   nextId : Nat := 1
   /-- The directory searched (rows show paths relative to it). -/
   root : System.FilePath := ""
+  /-- Where the Find / Replace in Files prompts are. -/
   phase : SearchPhase := .idle
   /-- A disk replace in flight: its job id and the matches / files already replaced in buffers. -/
   pendingReplace : Option (Nat × Nat × Nat) := none
-  -- A3 begin
-  /-- Round 6 A3: the Search tab's `Aa` (`none`: smart case), `ab` (whole word), `.*` (regex). -/
+  /-- The Search tab's `Aa`: match case (`none`: smart case). -/
   matchCase : Option Bool := none
+  /-- The Search tab's `ab`: whole word. -/
   wholeWord : Bool := false
+  /-- The Search tab's `.*`: regular expression. -/
   regex : Bool := false
-  -- A3 end
   /-- The query as typed in the prompt when abbreviations changed it (`QuickPickState.typed?`):
-  turning `.*` on searches for it instead (QA9-104). -/
+  turning `.*` on searches for it instead (an abbreviation would otherwise eat a regex's `\`). -/
   typed? : Option String := none
 deriving Repr, Inhabited
 
-/-- A3: the search's query with the tab's options. -/
+/-- The search's query with the tab's options. -/
 def SearchState.toQuery (st : SearchState) : SearchQuery :=
   { text := st.query, matchCase := st.matchCase, wholeWord := st.wholeWord, regex := st.regex }
 
@@ -63,7 +83,7 @@ namespace Search
 /-- At most this many hits are listed. -/
 def cap : Nat := 2000
 
-/-- F (QA6-503): `name` occurs in `line` as a whole identifier component (`X.name` and
+/-- Whether `name` occurs in `line` as a whole identifier component (`X.name` and
 `name.foo` count, `myname` and `name₂` do not). -/
 def mentionsWord (line name : String) : Bool := Id.run do
   if name.isEmpty then return false
@@ -79,17 +99,19 @@ says the cap cut them. `compiled`: `q.compiled?`, passed when one query searches
 def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (cap : Nat := cap)
     (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Array SearchHit × Bool :=
   let (ms, cut) := Find.search lines q cap compiled
-  (ms.map fun (a, b) => { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, cut)
+  (ms.map fun (a, b) =>
+    { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, cut)
 
 /-- Hits ordered by path, then position. -/
 def sortHits (hs : Array SearchHit) : Array SearchHit :=
   hs.qsort fun a b =>
     a.path.toString < b.path.toString || (a.path == b.path && decide (a.pos < b.pos))
 
-/-- The disk hits with every open buffer's own matches in place of its file's disk hits (`openDocs`:
-absolute path and the buffer's lines). Sorted; at most `cap`, the flag set when cut. -/
-def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array String)) (q : SearchQuery)
-    (cap : Nat := cap) : Array SearchHit × Bool := Id.run do
+/-- The disk hits with every open buffer's own matches in place of its file's disk hits
+(`openDocs`: absolute path and the buffer's lines). Sorted; at most `cap`, the flag set when
+cut. -/
+def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array String))
+    (q : SearchQuery) (cap : Nat := cap) : Array SearchHit × Bool := Id.run do
   let isOpen (p : System.FilePath) := openDocs.any (·.1 == p)
   let mut out := disk.filter (!isOpen ·.path)
   let mut cut := false
@@ -103,7 +125,8 @@ def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array S
 
 /-- The number of distinct files of `hs`. -/
 def fileCount (hs : Array SearchHit) : Nat :=
-  (hs.foldl (fun (acc : Array System.FilePath) h => if acc.contains h.path then acc else acc.push h.path) #[]).size
+  (hs.foldl (fun (acc : Array System.FilePath) h =>
+    if acc.contains h.path then acc else acc.push h.path) #[]).size
 
 /-- The hits grouped by file, in order. -/
 def byFile (hs : Array SearchHit) : Array (System.FilePath × Array SearchHit) := Id.run do
@@ -114,12 +137,13 @@ def byFile (hs : Array SearchHit) : Array (System.FilePath × Array SearchHit) :
     | none => out := out.push (h.path, #[h])
   return out
 
-/-- `lines` with the hits (of one file) replaced by `r` (A3: with `$1` / `$&` expanded when `q` is
+/-- `lines` with the hits (of one file) replaced by `r` (with `$1` / `$&` expanded when `q` is
 a regular expression). A hit whose line no longer reads `text` (the file changed since the
 search) is skipped. Returns the new lines and the count. -/
-def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String) (q : SearchQuery := {}) :
-    Array String × Nat :=
-  let ok := (sortHits hs).filter fun h => lines.getD h.pos.line "" == h.text && h.pos.line < lines.size
+def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String)
+    (q : SearchQuery := {}) : Array String × Nat :=
+  let ok := (sortHits hs).filter fun h =>
+    lines.getD h.pos.line "" == h.text && h.pos.line < lines.size
   let ms := ok.map fun h => (h.pos, ({ h.pos with col := h.pos.col + h.len } : Pos))
   (Find.replaceAllWith lines (ms.zip (Find.replacements lines ms q r)), ok.size)
 
@@ -143,13 +167,14 @@ def label (st : SearchState) : String :=
   if st.running.isSome then "Search"
   else s!"Search ({st.hits.size}{if st.truncated then "+" else ""})"
 
-/-! ## Where a file declares a name -/
+/-! ### Where a file declares a name -/
 
 /-- The identifier declared by `line` (`theorem foo.bar ...` → `foo.bar`), if it declares one and
 names it (`Ideil.Lang.LeanDecl.head?`: one table with Sorries and the outline). -/
-def declaredName? (line : String) : Option String := (Ideil.Lang.LeanDecl.head? line).bind (·.2)
+def declaredName? (line : String) : Option String :=
+  (Ideil.Lang.LeanDecl.head? line).bind (·.2)
 
-/-- The namespace a `namespace X` / `end X` / `section` line opens or closes. -/
+/-- The namespace a `namespace X` or `end X` line opens (`true`) or closes. -/
 private def nsChange (line : String) : Option (Bool × String) :=
   let ws := (line.trimAscii.toString.splitOn " ").filter (!·.isEmpty)
   match ws with
@@ -160,7 +185,7 @@ private def nsChange (line : String) : Option (Bool × String) :=
 /-- Where `lines` (one file) declare `name` (fully qualified): a line declaring `name` itself, or
 its last components inside the matching `namespace` nesting (`(line, true)`); failing that, the
 first line declaring its last component (`(line, false)`). Pure: `Project.Search.findDecl` on the
-files on disk, the blueprint's `lean:decl` jump on an open buffer (QA9-112). -/
+files on disk, the blueprint's `lean:decl` jump on an open buffer. -/
 def declLine? (lines : Array String) (name : String) : Option (Nat × Bool) := Id.run do
   if name.isEmpty then return none
   let last := (name.splitOn ".").getLast!

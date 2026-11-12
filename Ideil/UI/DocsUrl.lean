@@ -1,6 +1,10 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Core.Path
 /-!
-# Hosted documentation URLs (round 4 B4)
+# Hosted documentation URLs
 
 Pure: from the source file a definition lives in (as the engine's go-to-definition resolves it)
 to the page of the Mathlib documentation site that documents it, with the declaration's full
@@ -116,7 +120,8 @@ where
     | c :: cs, acc, inQuote =>
       if inQuote then go cs (c :: acc) (c != '»')
       else if c == '«' then go cs (c :: acc) true
-      else if nameStop c || (c == '.' && cs.head? == some '{') then String.ofList acc.reverse  -- `.{u, v}`
+      -- `.{u, v}`: the universe parameters end the name
+      else if nameStop c || (c == '.' && cs.head? == some '{') then String.ofList acc.reverse
       else go cs (c :: acc) false
 
 /-- The declaration's full name in a hover signature: the first non-blank line, `@[…]`

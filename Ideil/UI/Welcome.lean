@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunTree
 
 /-!
-# The Welcome tab (WP4-W1)
+# The Welcome tab
 
 What IDEiL shows when it starts with no file (both shells, `initialState`), after
 `File: Close Folder`, and on `View: Welcome`: a read-only tab of kind `DocKind.welcome` labelled
@@ -11,8 +15,9 @@ files (`State.recent`). So Up/Down, PgUp/PgDn and `Ln N` move the selection for 
 cursor line is the selected row, the ThemeEditor idiom); Enter activates it, Esc closes the tab
 (when another one exists). Every recent row ends in a ` ×` cell that forgets the entry.
 
-The drawing (`draw`) is the whole editor area (gutter and text): the product line, a `Start`
-header with the actions, the two recent lists under their headers, a hint row. The reducer side
+The cell drawing (`draw`) is the whole editor area (gutter and text): the product line, a `Start`
+header with the actions, the two recent lists under their headers, a hint row; the GUI's pixel
+page is `Ideil/UI/PxWelcome.lean`. The reducer side
 (activation, keys, mouse, `setWorkspace`) is `Ideil/UI/RunWorkspace.lean`.
 -/
 
@@ -24,25 +29,36 @@ namespace Welcome
 
 /-- One drawn row of the page. -/
 inductive Row where
-  | title | blank
+  /-- The product line. -/
+  | title
+  /-- An empty row. -/
+  | blank
+  /-- A section header (`Start`, `Recent projects`, `Recent files`). -/
   | header (t : String)
+  /-- A dimmed note (an empty list's, the hint row). -/
   | note (t : String)
+  /-- An action (selectable). -/
   | action (c : Command)
+  /-- A recent project (selectable). -/
   | project (p : System.FilePath)
+  /-- A recent file (selectable). -/
   | file (p : System.FilePath)
 deriving BEq, Inhabited
 
+/-- The page's first row. -/
 def productLine : String := "IDEiL — an IDE for Lean, in Lean"
 
 /-- The actions, in order (`Down Down Enter` from the top is `New File`). -/
 def actions : Array Command := #[.openFolder, .openFileDialog, .newFile]
 
+/-- An action row's text. -/
 def actionLabel : Command → String
   | .openFolder => "Open Folder…"
   | .openFileDialog => "Open File…"
   | .newFile => "New File"
   | c => c.title
 
+/-- Whether a row can be selected (an action or a recent entry). -/
 def selectable : Row → Bool
   | .action _ | .project _ | .file _ => true
   | _ => false
@@ -52,16 +68,19 @@ def rows (s : State) : Array Row := Id.run do
   let mut out : Array Row := #[.title, .blank, .header "Start"]
   out := out ++ actions.map .action
   out := out ++ #[.blank, .header "Recent projects"]
-  out := if s.recentProjects.isEmpty then out.push (.note "No recent projects: Open Folder… adds one")
+  out := if s.recentProjects.isEmpty then
+      out.push (.note "No recent projects: Open Folder… adds one")
     else out ++ s.recentProjects.map .project
   out := out ++ #[.blank, .header "Recent files"]
   out := if s.recent.isEmpty then out.push (.note "No recent files")
     else out ++ s.recent.map .file
-  return out ++ #[.blank, .note "Up/Down select, Enter opens, × forgets a recent entry, Esc closes"]
+  return out ++
+    #[.blank, .note "Up/Down select, Enter opens, × forgets a recent entry, Esc closes"]
 
 /-- The selectable rows in order; buffer line `i` is `items[i]`. -/
 def items (s : State) : Array Row := (rows s).filter selectable
 
+/-- A recent entry's shown name: the last path component. -/
 def name (p : System.FilePath) : String := p.fileName.getD p.toString
 
 /-- A row's text (the buffer line of a selectable row). -/
@@ -165,7 +184,8 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     | .header t => scr := scr.putStr y x0 t (on th.header) w
     | .note t => scr := scr.putStr y (x0 + 2) t (on th.dim) (w - 2)
     | .action c =>
-      let st : Style := if isSel then { base with bold := true } else { on th.accent with bold := true }
+      let st : Style :=
+        if isSel then { base with bold := true } else { on th.accent with bold := true }
       scr := scr.putStr y (x0 + 2) (actionLabel c) st (w - 2)
     | .project p | .file p =>
       let n := name p
@@ -176,8 +196,10 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
         | _ => p.toString
       if 2 + nw + 2 < w - 2 then
         let dst : Style := if isSel then base else on th.dim
-        scr := scr.putStr y (x0 + 2 + nw + 2) (ellipsize dir (w - 2 - (2 + nw + 2))) dst (w - 2 - (2 + nw + 2))
-      scr := scr.set y (closeCol a) { ch := '×', style := if isSel then { base with bold := true } else on th.dim }
+        scr := scr.putStr y (x0 + 2 + nw + 2) (ellipsize dir (w - 2 - (2 + nw + 2))) dst
+          (w - 2 - (2 + nw + 2))
+      scr := scr.set y (closeCol a)
+        { ch := '×', style := if isSel then { base with bold := true } else on th.dim }
     if selectable row then k := k + 1
   return scr
 
@@ -197,12 +219,13 @@ def refreshWelcome (s : State) : State :=
 /-- Open the Welcome tab, or switch to it (`ThemeEditor.openThemeEditor` pattern). -/
 def openWelcome (s : State) : State × Array Cmd :=
   let s := s.refreshWelcome
-  let (s, c0) := s.toGroupWith (·.kind == .welcome)  -- round 4 C4: in the group that has it
+  let (s, c0) := s.toGroupWith (·.kind == .welcome)  -- in the group that has it
   match s.docs.findIdx? (·.kind == .welcome) with
   | some i => let (s, c) := s.switchTab i; ({ s with focus := .editor }, c0 ++ c)
   | none =>
     let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
-    ({ s with docs := s.docs.push (Welcome.doc s), active := s.docs.size, focus := .editor }, #[.docSwitched])
+    ({ s with docs := s.docs.push (Welcome.doc s), active := s.docs.size, focus := .editor },
+     #[.docSwitched])
 
 /-- Forget a recent file (the Welcome row's `×`, the recent pick's `×`). -/
 def forgetRecent (s : State) (p : System.FilePath) : State × Array Cmd :=
@@ -213,7 +236,8 @@ def forgetRecent (s : State) (p : System.FilePath) : State × Array Cmd :=
 /-- Forget a recent project. -/
 def forgetProject (s : State) (p : System.FilePath) : State × Array Cmd :=
   let recentProjects := s.recentProjects.filter (· != p)
-  ({ s with recentProjects, message := s!"Removed {Welcome.name p} from the recent projects" }.refreshWelcome,
+  ({ s with recentProjects,
+             message := s!"Removed {Welcome.name p} from the recent projects" }.refreshWelcome,
    #[.io (.saveProjects recentProjects)])
 
 end State

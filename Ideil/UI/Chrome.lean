@@ -1,12 +1,16 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.State
 import Ideil.UI.DeclStatus
 import Ideil.UI.FileTree
-import Ideil.UI.Sorries  -- round 4 B5
+import Ideil.UI.Sorries
 
 /-!
-# VS Code chrome: the pure parts (WP3-U8)
+# VS Code chrome: the pure parts
 
-`docs/plan3/ui.md` §U8, `docs/decisions/WP3-U8-chrome.md`. Everything here is a function of the
+The parts of the editor's chrome that mirror VS Code's. Everything here is a function of the
 state; `View` draws it, `RunChrome` reacts to presses on it.
 
 * **Declaration marks** (not gated): `declMark` reads the last `EngineUpdate.declStatus`
@@ -14,7 +18,12 @@ state; `View` draws it, `RunChrome` reacts to presses on it.
 * **Breadcrumbs** (`prefs.chrome.breadcrumbs`): `breadcrumbParts`.
 * **Outline section** (`prefs.chrome.outlineSection`): `outlineRows`, `outlineRect`.
 * **Indent guides** (`prefs.chrome.indentGuides`): `indentGuideCols`.
-* **Status items** (`prefs.chrome.statusItems`): `statusLeft`, `statusRightParts`.
+* **Status items** (`prefs.chrome.statusItems`): `statusLeft` (branch, problem counts, the
+  blueprint and the sorry tracker), `statusRightParts`.
+
+## References
+
+* `docs/plan3/ui.md` §U8 and `docs/decisions/WP3-U8-chrome.md`: the chrome.
 -/
 
 namespace Ideil.UI
@@ -23,10 +32,20 @@ open Ideil.Core Ideil.Term
 
 namespace Chrome
 
-/-! ## Declaration marks -/
+/-! ### Declaration marks -/
 
 /-- What a gutter mark says (its colour comes from the theme). -/
-inductive MarkKind | proved | sorry | warning | failed | pending
+inductive MarkKind
+  /-- Accomplished, or verified by the kernel. -/
+  | proved
+  /-- Uses `sorry`. -/
+  | sorry
+  /-- Has a warning. -/
+  | warning
+  /-- Has an error, or the kernel rejected it. -/
+  | failed
+  /-- Still elaborating. -/
+  | pending
 deriving Repr, BEq, Inhabited
 
 /-- The mark of a declaration, most severe first: `✗` an error or a kernel failure, `?` sorry,
@@ -48,7 +67,7 @@ declaration clears its mark until the next status; only the first 400 lines are 
 def declAt (ds : UIDeclStatuses) (b : Buffer) (line : Nat) : Option UIDeclStatus := do
   let n := b.lineCount
   let d ← ds.atLine n line (b.getLine line)
-  -- F (QA6-501): `line` is the keyword line (`d.sel`), so the lines below it are compared with
+  -- `line` is the name's line (`d.sel`), so the lines below it are compared with
   -- `d.sel.line + k` (not `d.start.line + k`: `start` is a docstring / attribute line above)
   let len := min (d.stop.line - d.sel.line) 400
   for k in [1:len + 1] do
@@ -62,18 +81,21 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let ds ← s.cur.declStatus
   declGlyph (← declAt ds s.buf line)
 
+/-- The style of a mark: proved in the success colour, sorry and warning in the warning
+colour, failed in the error colour (all bold), pending dimmed. -/
 def markStyle (th : Theme) : MarkKind → Style
   | .proved => { th.success with bold := true }
   | .sorry | .warning => { fg := (th.diag .warning).fg, bold := true }
   | .failed => { fg := (th.diag .error).fg, bold := true }
   | .pending => th.dim
 
-/-! ## Breadcrumbs -/
+/-! ### Breadcrumbs -/
 
 /-- What a breadcrumb segment does when pressed. -/
 inductive Crumb where
   /-- A directory: quick open with this prefix (`Ideil/UI/`). -/
   | dir (pfx : String)
+  /-- The file name (and the one segment of a tab without a path): nothing. -/
   | file
   /-- A symbol: the outline. -/
   | symbol (p : Pos)
@@ -84,19 +106,21 @@ def sep : String := " › "
 
 /-- The symbols around `p`, outermost first: the innermost symbol (preorder: the last one)
 whose range contains `p`, and its ancestors (earlier symbols of smaller depth containing it). -/
-def enclosingSymbols (ss : Array UISymbol) (p : Pos) : Array UISymbol := State.enclosingScan ss p
+def enclosingSymbols (ss : Array UISymbol) (p : Pos) : Array UISymbol :=
+  State.enclosingScan ss p
 
 /-- The breadcrumb segments of the active document: the directories of its path relative to
 the workspace root, the file name, then the symbols around the cursor. -/
 def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
-  -- F-3 (QA6-309): a diff tab's path is a pseudo path (`<right> ⇄ <left title>`): its one crumb
-  -- is the tab's title (`A.lean ⇄ B.lean`, left first)
+  -- a diff tab's path is a pseudo path (`<right> ⇄ <left title>`): its one crumb is the tab's
+  -- title (`A.lean ⇄ B.lean`, left first)
   if s.cur.kind.isDiff then return #[(s.doc.displayName, .file)]
-  -- F-4 (QA6-415): the Color Theme tab's path is a pseudo path too
-  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isWeb then return #[(s.doc.displayName, .file)]  -- WP4-W1; B8
-  -- F-2 (QA7-207): an untitled tab (`untitled-N.lean`, no file yet) has no directory: its
-  -- relative name must not be resolved against the process's cwd. F-3 (QA7-306): the Close Tab
-  -- placeholder `untitled.lean` too (`EditorDoc.isUntitled`)
+  -- the Color Theme, Welcome and web tabs' paths are pseudo paths too
+  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isWeb then
+    return #[(s.doc.displayName, .file)]
+  -- an untitled tab (`untitled-N.lean`, no file yet) has no directory: its relative name must
+  -- not be resolved against the process's cwd; nor has the Close Tab placeholder `untitled.lean`
+  -- (`EditorDoc.isUntitled`)
   if s.cur.isUntitled then return #[(s.cur.tabName, .file)]
   let path := s.doc.path
   let rel := if s.tree.root.toString.isEmpty then s.doc.displayName
@@ -111,7 +135,7 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
       pfx := pfx ++ p ++ "/"
       out := out.push (p, .dir pfx)
   if out.isEmpty then out := out.push (s.cur.tabName, .file)
-  for x in s.cur.enclosingSyms do  -- F-3 (QA8-318): the frame's cache
+  for x in s.cur.enclosingSyms do  -- the frame's cache
     out := out.push (x.name, .symbol x.selection.1)
   return out
 
@@ -132,7 +156,7 @@ def breadcrumbLayout (s : State) : String × Array (Nat × Nat × Crumb) := Id.r
 def crumbAt (s : State) (dx : Nat) : Option Crumb :=
   ((breadcrumbLayout s).2.find? fun (a, b, _) => a ≤ dx && dx < b).map (·.2.2)
 
-/-! ## Outline section -/
+/-! ### Outline section -/
 
 /-- Rows the sidebar's OUTLINE section takes (header included; 0 when off or the sidebar is
 too short): folded 1, else the header and one row per symbol, at most half the sidebar. -/
@@ -150,13 +174,13 @@ def outlineRect (s : State) (l : Layout) : Rect :=
 /-- The symbol the cursor is in (the innermost), as an index into `symbols`. -/
 def currentSymbol? (s : State) : Option Nat :=
   let ss := s.cur.symbols
-  match s.cur.enclosingSyms.back? with  -- F-3 (QA8-318): the frame's cache
+  match s.cur.enclosingSyms.back? with  -- the frame's cache
   | some x => ss.findIdx? (· == x)
   | none => none
 
 /-- The first symbol row shown: the current symbol stays visible. -/
 def outlineScroll (s : State) (body : Nat) : Nat :=
-  -- round 4 M2: the wheel's position wins while set (clamped)
+  -- the wheel's position wins while set (clamped)
   match s.outlineScroll? with
   | some k => let n := s.cur.symbols.size; min k (n - min n body)
   | none =>
@@ -172,10 +196,10 @@ def symbolRow (x : UISymbol) : String :=
     | _ => "ƒ"
   String.ofList (List.replicate (2 * x.depth) ' ') ++ g ++ " " ++ x.name
 
-/-! ## Indent guides -/
+/-! ### Indent guides -/
 
-/-- Columns of the indent guides of buffer line `line`: `2k` for `k ≥ 1` inside the line's
-leading spaces (`2k < indent`); a blank line takes the indent of the next non-blank line. -/
+/-- The indent (leading spaces) of buffer line `line`; a blank line takes the indent of the next
+non-blank line within 200 lines (0 when there is none). -/
 def indentOf (b : Buffer) (line : Nat) : Nat := Id.run do
   let lead (t : String) : Nat := (t.toList.takeWhile (· == ' ')).length
   let t := b.getLine line
@@ -187,6 +211,8 @@ def indentOf (b : Buffer) (line : Nat) : Nat := Id.run do
     return ind
   else return lead t
 
+/-- Columns of the indent guides of buffer line `line`: `2k` for `k ≥ 1` inside the line's
+leading spaces (`2k < indentOf b line`). -/
 def indentGuideCols (b : Buffer) (line : Nat) : Array Nat := Id.run do
   let indent := indentOf b line
   let mut out := #[]
@@ -196,7 +222,7 @@ def indentGuideCols (b : Buffer) (line : Nat) : Array Nat := Id.run do
     c := c + 2
   return out
 
-/-! ## Status items -/
+/-! ### Status items -/
 
 /-- Error and warning counts of the Problems list. -/
 def problemCounts (s : State) : Nat × Nat :=
@@ -206,59 +232,70 @@ def problemCounts (s : State) : Nat × Nat :=
     | .warning => (e, w + 1)
     | .info => (e, w)
 
-/-- Round 5 B8: the blueprint state the status item shows: the in-process server's URL when it serves. -/
+/-- The blueprint state the status item shows: the in-process server's URL when it serves. -/
 def bpOf (s : State) : BlueprintState :=
-  { s.blueprint with url? := s.site.url?.orElse fun _ => s.blueprint.url?, serving := s.blueprint.serving || s.site.url?.isSome }
+  { s.blueprint with url? := s.site.url?.orElse fun _ => s.blueprint.url?,
+                     serving := s.blueprint.serving || s.site.url?.isSome }
 
-/-- Round 4 B1: the blueprint item of the chrome bar: `▤ blueprint`, `▤ blueprint :8123` while
-served; empty when the workspace has none. Round 5 B9: then ` · stale: Cayley, Main` /
-` · rebuilding` (`BlueprintState.freshLabel`). -/
+/-- The blueprint item of the chrome bar: `▤ blueprint`, `▤ blueprint :8123` while served,
+then the freshness (` · stale: Cayley, Main`, ` · rebuilding`: `BlueprintState.freshLabel`);
+empty when the workspace has none. -/
 def blueprintItem (b : BlueprintState) : String :=
   if !b.detected && !b.serving then "" else
-  let fr := if b.freshLabel.isEmpty then "" else s!" · {b.freshLabel}"  -- round 5 B9
+  let fr := if b.freshLabel.isEmpty then "" else s!" · {b.freshLabel}"
   match b.port? with
   | some p => s!"▤ blueprint :{p}{fr}"
-  | none => (if b.serving then "▤ blueprint :…" else if b.building then "▤ blueprint ⟳" else "▤ blueprint") ++ fr
+  | none =>
+    (if b.serving then "▤ blueprint :…"
+     else if b.building then "▤ blueprint ⟳" else "▤ blueprint") ++ fr
 
-/-- Round 4 B1: the plain (terminal) bar's item: `blueprint` / `blueprint :8123`; empty when none. -/
+/-- The plain (terminal) bar's blueprint item: `blueprint` / `blueprint :8123` and the
+freshness; empty when none. -/
 def blueprintPlain (b : BlueprintState) : String :=
   if !b.detected && !b.serving then "" else
-  let fr := if b.freshLabel.isEmpty then "" else s!" · {b.freshLabel}"  -- round 5 B9
+  let fr := if b.freshLabel.isEmpty then "" else s!" · {b.freshLabel}"
   match b.port? with
   | some p => s!"blueprint :{p}{fr}"
-  | none => (if b.serving then "blueprint :…" else if b.building then "blueprint ⟳" else "blueprint") ++ fr
+  | none =>
+    (if b.serving then "blueprint :…" else if b.building then "blueprint ⟳" else "blueprint") ++ fr
 
-/-- Round 4 B5: the sorry tracker's item: `? 4 sorries` (`? 1 sorry`); empty until a scan ran
+/-- The sorry tracker's item: `? 4 sorries` (`? 1 sorry`); empty until a scan ran
 when nothing was found. The plain bar shows the same text after ` | `. -/
 def sorryItem (st : SorryState) : String := Sorries.statusItem st.rows st.scanned
 
-/-- The left items: `⑂ main  ⊗ 2 ⚠ 0` (the branch when git knows it); round 4 B1: then
-`▤ blueprint [:port]` when the workspace has a blueprint; round 4 B5: then `? N sorries`. -/
+/-- The left items: `⑂ main  ⊗ 2 ⚠ 0` (the branch when git knows it), then `▤ blueprint [:port]`
+when the workspace has a blueprint, then `? N sorries`. -/
 def statusLeft (s : State) : String :=
   let (e, w) := problemCounts s
   let br := if s.git.branch.isEmpty then "" else s!"⑂ {s.git.branch}  "
-  let bp := blueprintItem (bpOf s)  -- B8
-  let so := sorryItem s.sorries  -- round 4 B5
-  s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp) ++ (if so.isEmpty then "" else "  " ++ so)
+  let bp := blueprintItem (bpOf s)
+  let so := sorryItem s.sorries
+  s!"{br}⊗ {e} ⚠ {w}" ++ (if bp.isEmpty then "" else "  " ++ bp) ++
+    (if so.isEmpty then "" else "  " ++ so)
 
-/-- Round 5 V7: VS Code's `ByteSize.formatSize`: `75B`, `1.23KB`, `4.50MB`. -/
+/-- A file size as VS Code's `ByteSize.formatSize`: `75B`, `1.23KB`, `4.50MB`. -/
 def vsFileSize (n : Nat) : String :=
   let two (num den : Nat) : String :=
     let c := (num * 100 + den / 2) / den
     let f := toString (c % 100)
     s!"{c / 100}.{if f.length < 2 then "0" ++ f else f}"
   if n < 1024 then s!"{n}B" else if n < 1024 * 1024 then two n 1024 ++ "KB"
-  else if n < 1024 * 1024 * 1024 then two n (1024 * 1024) ++ "MB" else two n (1024 * 1024 * 1024) ++ "GB"
+  else if n < 1024 * 1024 * 1024 then two n (1024 * 1024) ++ "MB"
+  else two n (1024 * 1024 * 1024) ++ "GB"
 
 /-- The right items in drop order (the first is dropped first): `Spaces: 2`, `UTF-8`, the line
-ending, `{} <language>` (round 4 C1: `{} Lean 4`, `{} Markdown`, …). -/
+ending, `{} <language>` (`{} Lean 4`, `{} Markdown`, …). An image tab in the GUI's pixel chrome
+shows VS Code's image preview entries instead (zoom, dimensions, file size); another tab that is
+not text shows none. -/
 def statusRightParts (s : State) : Array String :=
-  -- round 5 V7: an image tab in the GUI's pixel chrome: VS Code's image preview entries (zoom,
-  -- dimensions, file size: `mediaPreviewStatusBar`)
+  -- an image tab in the GUI's pixel chrome: VS Code's image preview entries (zoom, dimensions,
+  -- file size: `mediaPreviewStatusBar`)
   match s.cur.kind, s.pxGeom with
-  | .image info, some _ => #[if s.cur.img.scalePct == 0 then "Whole Image" else s!"{s.cur.img.scalePct}%", s!"{info.w}x{info.h}", vsFileSize info.bytes]
+  | .image info, some _ =>
+    #[if s.cur.img.scalePct == 0 then "Whole Image" else s!"{s.cur.img.scalePct}%",
+      s!"{info.w}x{info.h}", vsFileSize info.bytes]
   | _, _ =>
-  -- F-1 (QA7-111): a tab that is not text (Welcome, image, Color Theme, preview, diff) has none
+  -- a tab that is not text (Welcome, image, Color Theme, preview, diff) has none
   if s.cur.kind != .text then #[] else
   #["Spaces: 2", "UTF-8", if s.doc.crlf then "CRLF" else "LF", "{} " ++ s.cur.lang.name]
 

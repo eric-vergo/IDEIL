@@ -1,14 +1,19 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.Nav
 import Ideil.Lang.Lex
 import Ideil.Lang.LeanDecl
 
 /-!
-# Syntactic Lean outline (WP5-O1)
+# Syntactic Lean outline
 
 `Outline.leanSymbols lines` is the OUTLINE / breadcrumbs / Ctrl-T list of a Lean file computed
 without an engine: shown at once for every Lean tab (read-only tabs and `engine: off` included)
 and replaced by the engine's answer when a non-empty one arrives (`RunChrome.kick`, `RunNav`).
-Design: `docs/decisions/WP5-O1-outline.md`.
+`mergeLean` adds to that answer what only the scanner finds, `reanchorLean` keeps an answer for an
+older text usable.
 
 What it recognises, mirroring the server's `handleDocumentSymbol` so the kinds (and so the
 glyphs) agree with the engine's answer:
@@ -36,6 +41,10 @@ file). Columns are codepoints, as in the buffer.
 
 Speed: one pass over the UTF-8 bytes of every line (no `Array Char`, no spans); strings are
 built only for the first word of a line and for names.
+
+## References
+
+* `docs/decisions/WP5-O1-outline.md`: the syntactic outline.
 -/
 
 namespace Ideil.UI
@@ -46,6 +55,7 @@ namespace Outline
 
 namespace LeanScan
 
+/-- The byte at index `i` of `s`'s UTF-8 encoding; 0 past the end. -/
 @[inline] def byteAt (s : String) (i : Nat) : UInt8 :=
   if h : (⟨i⟩ : String.Pos.Raw) < s.rawEndPos then s.getUTF8Byte ⟨i⟩ h else 0
 
@@ -57,7 +67,8 @@ def charAt (s : String) (i : Nat) : Char × Nat :=
   else if b0 &&& 0xE0 == 0xC0 then (Char.ofNat (((b0 &&& 0x1F).toNat <<< 6) ||| cont 1), 2)
   else if b0 &&& 0xF0 == 0xE0 then
     (Char.ofNat (((b0 &&& 0x0F).toNat <<< 12) ||| (cont 1 <<< 6) ||| cont 2), 3)
-  else (Char.ofNat (((b0 &&& 0x07).toNat <<< 18) ||| (cont 1 <<< 12) ||| (cont 2 <<< 6) ||| cont 3), 4)
+  else (Char.ofNat (((b0 &&& 0x07).toNat <<< 18) ||| (cont 1 <<< 12) ||| (cont 2 <<< 6) |||
+    cont 3), 4)
 
 /-- Codepoint column of byte `b` in `s`. -/
 def cpCol (s : String) (b : Nat) : Nat := Id.run do
@@ -66,12 +77,15 @@ def cpCol (s : String) (b : Nat) : Nat := Id.run do
     if (byteAt s i) &&& 0xC0 != 0x80 then n := n + 1
   return n
 
+/-- Whether byte `b` is a space, a tab or a carriage return. -/
 @[inline] def isWsB (b : UInt8) : Bool := b == 32 || b == 9 || b == 13
 
+/-- Whether ASCII byte `b` can continue an identifier (letters, digits, `_`, `'`, `!`, `?`). -/
 @[inline] def isAsciiIdRest (b : UInt8) : Bool :=
   (b ≥ 97 && b ≤ 122) || (b ≥ 65 && b ≤ 90) || (b ≥ 48 && b ≤ 57) || b == 95 || b == 39 ||
   b == 33 || b == 63
 
+/-- Whether ASCII byte `b` can start an identifier (letters, `_`). -/
 @[inline] def isAsciiIdFirst (b : UInt8) : Bool :=
   (b ≥ 97 && b ≤ 122) || (b ≥ 65 && b ≤ 90) || b == 95
 
@@ -111,11 +125,13 @@ def nameEnd (s : String) (i : Nat) : Nat × Nat := Id.run do
     k := k + 1
   return (e, k)
 
+/-- The first byte index at or after `i` that is not whitespace (`isWsB`). -/
 def skipWs (s : String) (i : Nat) : Nat := Id.run do
   let mut j := i
   while j < s.utf8ByteSize && isWsB (byteAt s j) do j := j + 1
   return j
 
+/-- The bytes `[a, b)` of `s` as a string (`a`, `b` at character boundaries). -/
 def extract (s : String) (a b : Nat) : String := String.Pos.Raw.extract s ⟨a⟩ ⟨b⟩
 
 /-- The ASCII word at `i` (letters, digits, `_`), at most 24 bytes; `""` otherwise. -/
@@ -136,16 +152,22 @@ def otherCommands : Array String := #["open", "export", "universe", "variable", 
 
 /-- Lexer mode carried across lines. -/
 inductive Mode where
+  /-- Code. -/
   | normal
+  /-- Inside `depth` nested block comments. -/
   | block (depth : Nat)
+  /-- Inside a string literal. -/
   | str
+  /-- Inside a raw string literal opened with `hashes` `#`s. -/
   | raw (hashes : Nat)
 deriving BEq, Inhabited
 
 /-- An open namespace / section (`idx`: its symbol) or `mutual` block (`idx = none`) and the
 number of name components `end` has to close. -/
 structure Entry where
+  /-- The index of the namespace's or section's symbol; `none` for `mutual`. -/
   idx : Option Nat
+  /-- The name components `end` has to close. -/
   comps : Nat
 deriving Inhabited
 
@@ -327,8 +349,8 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
             atStart := false
             let isOther := (i == 0 && otherCommands.contains w) ||
               (w == "deriving" && (wordAt s (skipWs s we)).1 == "instance")
-            let isCmd := Ideil.Lang.LeanDecl.declKeywords.contains w || w == "namespace" || w == "section" ||
-              w == "end" || w == "mutual" || isOther
+            let isCmd := Ideil.Lang.LeanDecl.declKeywords.contains w || w == "namespace" ||
+              w == "section" || w == "end" || w == "mutual" || isOther
             if isCmd then
               -- the previous declaration ends at the last code token before this command
               if let some k := openDecl then
@@ -340,7 +362,8 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
             if Ideil.Lang.LeanDecl.declKeywords.contains w then
               let mut j := skipWs s we
               if w == "class" && (wordAt s j).1 == "inductive" then j := skipWs s (wordAt s j).2
-              if w == "instance" && byteAt s j == 40 && (wordAt s (skipWs s (j + 1))).1 == "priority" then
+              if w == "instance" && byteAt s j == 40 &&
+                  (wordAt s (skipWs s (j + 1))).1 == "priority" then
                 let mut d := 0
                 let mut k := j
                 while k < n do
@@ -367,7 +390,8 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
                   let sig := if w.length < a.length || a.length < rest.length then raw
                     else raw.trimAsciiEnd.toString
                   let cut := raw.trimAsciiEnd.toString
-                  some (if cut.isEmpty then "instance" else "instance " ++ sig, j, j + cut.utf8ByteSize)
+                  some (if cut.isEmpty then "instance" else "instance " ++ sig, j,
+                    j + cut.utf8ByteSize)
                 else none
               if let some (name, a, e) := sym? then
                 let p := pos (start.1) (start.2)
@@ -428,8 +452,9 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
     if let some x := en.idx then out := out.modify x fun y => { y with range := (y.range.1, eof) }
   return out
 
--- WP5-O1b begin
-/-- WP5-O1b: the engine's outline `eng` plus the declarations only the scanner found in `syn`
+/-! ### Merging with the engine's outline -/
+
+/-- The engine's outline `eng` plus the declarations only the scanner found in `syn`
 (`leanSymbols` of the current text). Lean's server lists nothing inside `mutual … end` and not
 Mathlib's `lemma`, so without this those rows would vanish when the answer arrives.
 
@@ -444,7 +469,8 @@ def mergeLean (eng syn : Array UISymbol) (byLine : Bool := true) : Array UISymbo
   let decls := eng.filter (·.kind == "declaration")
   let listed (x : UISymbol) : Bool := decls.any fun e =>
     if byLine then
-      e.selection.1.line == x.selection.1.line || (e.name == x.name && e.range.1.line == x.range.1.line)
+      e.selection.1.line == x.selection.1.line ||
+        (e.name == x.name && e.range.1.line == x.range.1.line)
     else e.name == x.name
   let extra := syn.filter fun x => x.kind == "declaration" && !listed x
   if extra.isEmpty then return eng
@@ -465,7 +491,7 @@ def mergeLean (eng syn : Array UISymbol) (byLine : Bool := true) : Array UISymbo
     out := out.push { x with depth := depthOf x }
   return out
 
-/-- F-12 (QA8-101): engine rows `eng` answered for an older text, checked against the current
+/-- Engine rows `eng` answered for an older text, checked against the current
 `lines` and its scan `syn`: a row whose name still stands at its `selection` start is kept; else
 it takes the position of the scanner row of the same name and kind; else it is dropped (the
 declaration was deleted or undone). The scanner's own declarations are then merged in. -/
@@ -482,7 +508,6 @@ def reanchorLean (eng syn : Array UISymbol) (lines : Array String) : Array UISym
     else (syn.find? fun x => x.kind == e.kind && short x.name == short e.name).map fun x =>
       { e with selection := x.selection, range := x.range }
   mergeLean kept syn
--- WP5-O1b end
 
 end Outline
 
