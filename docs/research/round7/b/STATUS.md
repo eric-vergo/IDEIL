@@ -8,7 +8,7 @@ Branch `wt-r7b` from main `fb090bb9`. Documents under `docs/research/round7/`.
 | AUTO-BLUEPRINT.md | done |
 | NON-LEAN-PORTING.md | done |
 | PORTING.md | done |
-| DOCS-CODE-PROVENANCE-LITERATE.md | not started |
+| DOCS-CODE-PROVENANCE-LITERATE.md | done |
 
 ## Log
 - start: purity totals regenerated (`purity-doc.py totals`, read-only): product 94.8 % Lean (68,183 / 3,744 lines, 50 files).
@@ -17,3 +17,4 @@ Branch `wt-r7b` from main `fb090bb9`. Documents under `docs/research/round7/`.
 - AUTO-BLUEPRINT.md written; black box = Verso search-highlight bar (?terms=), reproduced in Chromium.
 - PORTING.md written.
 - NON-LEAN-PORTING.md written (lean --run 0.19 s / 0.63 s measured; USE_GMP option checked).
+- DOCS-CODE-PROVENANCE-LITERATE.md written. All five documents done.
