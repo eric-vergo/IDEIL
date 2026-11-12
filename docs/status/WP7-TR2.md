@@ -26,4 +26,5 @@ Branch `wt-tr2` in `../IDEIL-wt-tr2`, from `6dc01e8c`. Model: Opus.
       glob check did not finish (killed at 240 s; 13 stars took 0.46 s there). All pass on the branch.
 - [x] 4. Docs: SECURITY.md S-4 / S-9 rows, HARDENING glob rows, BUGS rows, architecture chapter (Project:
       git, ignore, toolchain), guide (Source Control, Lean), decision file
-- [ ] 5. Gates (`api-coverage --update`, qa), main merged, `accept.sh`
+- [x] 5. Gates (`api-coverage --update`, style), U+FFFD driver names refused (`bfbb1404`); main still
+      `6dc01e8c` (nothing to merge); `accept.sh` → ACCEPT PASS at `bfbb1404` (14 checks, home guard clean)
