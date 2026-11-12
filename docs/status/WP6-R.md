@@ -81,3 +81,21 @@ network step under a byte guard on `en1`.
 | `/tmp/rok5`: `lake build` | 150 KiB | 18 s | 9,056 jobs |
 | `/tmp/noper5`: `git clone` + `git submodule update --init --recursive` | 387 KiB + 18,098 KiB | | `3071cda` |
 | `/tmp/ideil-preflight-mathlib`: `lake update` + `lake build` | 543 KiB + 13 KiB | 22 s | 128 jobs |
+| `/tmp/noper5`: packages = APFS clone of `/tmp/rok5`'s; `lake update VersoBlueprint verso subverso` | 198 KiB | 28 s | same fork pins |
+| `/tmp/noper5`: `lake build`; `lake exe vbp build --output _out/site --reproducible` | 280 KiB; 66 KiB | 101 s; 75 s | 6,149 jobs; site exit 0 |
+| `/tmp/rok5`: `lake exe vbp build --output _out/site --reproducible` | 19,598 KiB (the counter is the whole interface's: other traffic of the machine included; the build log shows no download) | 196 s | site exit 0 |
+
+Local-only edits as in PLAN-6: the three fork `require`s in place of upstream VersoBlueprint; `(sideBySide := true)` and
+the sidebar links in `BlueprintMain.lean` / `Main.lean`; `{blueprint_work_queue}` before `{blueprint_graph}`.
+In all about 42 MiB received (18 MiB of it Noperthedron's submodules).
+
+## Step 1e: the sites built from the forks, and the manual: offline and links (`docs/qa/round7/tools/qa3_site.mjs`)
+
+| site | pages | offline (every non-local request refused) | link crawl |
+|---|---|---|---|
+| Rokicki (`/tmp/rok5/_out/site`) | 25 | 25 / 25 loaded, 1,307 requests, **0 remote**, 0 errors | 2,202 links, **0 broken anchors**; browser sample 1,473 hrefs, 0 broken |
+| Noperthedron (`/tmp/noper5/_out/site`) | 16 | 16 / 16, 832 requests, **0 remote**, 0 errors | 2,400 links, **0 broken anchors**; browser sample 1,705 hrefs, 0 broken |
+| the manual (`manual/_out/html-multi`, the bundled copy) | 362 | 362 / 362, 10,873 requests, **0 remote**, 0 errors (242 s) | 84,238 links (79,891 internal), **0 broken anchors**; browser sample 8,499 hrefs, 0 broken |
+
+Each crawl's static parse names one "broken file", `find/index.html -> ${x[`: a template literal inside Verso's
+search page script, not a link (the false positive F-5 noted); the browser samples find nothing broken.
