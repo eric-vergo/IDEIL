@@ -191,10 +191,14 @@ brief repeats the bold ones.
   `mac-drive.sh itap`); **no global HID event tap** (`IDEIL_DRIVE_POST=hid` is not to be used), no other input
   tool. To quit a test instance: in-process press on the red light (`tap 17 16 30 1`) or `kill` of the pid you
   started.
-- **GUI-input lock.** Every GUI suite (`gui-smoke`, `gui-regress`, `mac-smoke`, `mac-menu-check`, `v3-shots`, the
-  t1b flows, `bundle-app.sh --test`) and every real-input stretch runs holding `/tmp/ideil-gui.lock`:
-  `until mkdir /tmp/ideil-gui.lock 2>/dev/null; do sleep 20; done; <run>; rmdir /tmp/ideil-gui.lock`. Never
-  chain a run after a failed `mkdir` with `;`, never remove a lock you did not take.
+- **GUI-input lock** (round 6 X3, `docs/decisions/WP6-X3-parallel-tests.md`). Scripted GUI runs (`gui-smoke`,
+  `gui-regress`, `v3-shots`, golden, the t1b flows, anything through `gui-drive.sh`) are background instances
+  (`IDEIL_GUI_BACKGROUND=1`: never active, windows off-screen) and take **no** lock. Only what activates an app,
+  posts real input or needs the visible frontmost window holds `/tmp/ideil-gui.lock`, through
+  `bash scripts/gui-lock.sh run --why "<what>" <cmd…>`: `mac-menu-check`, the lights / first-click / live-resize /
+  tap checks, `idle_cpu.sh`, `bundle-app.sh --test`'s launches (it takes the lock itself), every `mac-drive.sh`
+  stretch, any `GUI_FOREGROUND=1` run. The tool records the holder, removes a stale lock, waits with a message;
+  never remove a lock you did not take (an old-style `until mkdir …` holder is still respected).
 - **Forks.** `/Users/eric/Github/{verso,subverso,verso-blueprint}` (`origin` = `eric-vergo`, `upstream` =
   `leanprover`; `docs/decisions/WP5-forks.md`). Work on feature branches `feat/<slug>` / `fix/<slug>` off `sbs`,
   merged into `sbs`, pushed **to `origin` only** (the fork agent pushes its fork branches; that is the one push
@@ -223,14 +227,18 @@ brief repeats the bold ones.
   valid result; numbers are measured, not estimated; a skipped check is named with its reason. A package that
   cannot reach its acceptance stops and reports instead of weakening the test.
 
-**Common acceptance (IDEiL packages)**: `lake build --wfail && lake exe ideil-test && lake exe ideil-gui-test &&
-lake exe ideil-engine-test && bash scripts/purity-check.sh && bash scripts/home-leak-check.sh` (for the three test
-executables) `&& pty suite (IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib) && bash scripts/feature-coverage.sh`,
-then under the GUI lock `bash scripts/gui-smoke.sh && bash scripts/gui-regress.sh`; + `bash tests/engine/run.sh`
-for engine packages; + `bash scripts/bundle-app.sh --test && bash scripts/mac-menu-check.sh && bash
-scripts/mac-smoke.sh` for GUI/menu/bundle packages. (`scripts/qa.sh` wraps the non-GUI part, ~8 min; from A2 on it
-also runs `brand-check.sh`, from C1 `style-check.sh`, from E the extended purity gate, from D4 the API coverage
-gate.) Every user-visible feature: a mouse-only GUI script (`tests/gui/<pkg>_mouse.txt`, only `wait move mouse
+**Common acceptance (IDEiL packages)** — from round 6 X3 on, **one command: `bash scripts/accept.sh`** (~10–15 min
+on this machine instead of 45–60; `docs/QA-GUI.md` "Reading accept.sh"). It builds once, then runs at once, with no
+lock: `scripts/qa.sh` (build, unit / GUI stub / engine unit tests, purity, brand, home-leak, feature-coverage, …),
+the pty suite (`tests/pty/run_par.py`, `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`), `tests/engine/run.sh`,
+docs-build + the bundle's assembly, `gui-smoke.sh`, `gui-regress.sh`, mac-smoke's lock-free part (environment,
+TUI, mathlib-check); then, under the GUI lock, the short real-input tail (`bundle-app.sh --test`'s launches,
+`mac-menu-check.sh`, mac-smoke's lights-check, idle-cpu); then the crash-dump check; one table, exit 1 on any
+failure. A check that already passed on the same tree state is reused (`--force` re-runs). `--no-mac` / `--no-engine`
+leave the GUI-bundle / engine parts out for packages that do not touch them; `--serial` is the old one-at-a-time run.
+The suites keep working alone (`qa.sh`, `gui-smoke.sh`, … now parallel inside; `--serial` for the old run). (From A2
+on `qa.sh` also runs `brand-check.sh`, from C1 `style-check.sh`, from E the extended purity gate, from D4 the API
+coverage gate.) Every user-visible feature: a mouse-only GUI script (`tests/gui/<pkg>_mouse.txt`, only `wait move mouse
 menu resize shot quit` steps + T1b assertions) and FEATURES rows (`feature-coverage.sh` fails otherwise).
 
 **Hot spots** (append-only, one marked block per package; two packages that both edit one of these never run at

@@ -22,7 +22,7 @@ more alone after all shards finished (load-sensitive timings: a paste under 4 s,
 12 s, resizes in 3 s); it counts as passed only when that retry passes, and the summary names every
 retried test and its first log ("retried alone"). `--serial`: one process, no retry (today's run).
 `IDEIL_TEST_JOBS` sets the default N (else min(8, cores / 3)). `--write-durations` rewrites the
-durations file from this run. Exit status 0 when every test passed or was skipped, 1 otherwise, 2 on
+durations file from this run (every run writes `<log-dir>/durations.tsv`). Exit status 0 when every test passed or was skipped, 1 otherwise, 2 on
 a bad argument.
 
 Python, not Lean: it is the runner around the Python unittest suite and must speak its API.
@@ -337,8 +337,8 @@ def main(argv):
         out.write("pty shard %d: %d tests, %.1f s, exit %d, %s\n" % (k, cnt, secs, rc, log))
     for i, w, first, again in retried:
         out.write("pty: retried alone: %s (%s in its shard, log %s; passed alone, log %s)\n" % (i, w, first, again))
-    if a.write_durations:
-        with open(a.durations, "w", encoding="utf-8") as f:
+    for path in [os.path.join(log_dir, "durations.tsv")] + ([a.durations] if a.write_durations else []):
+        with open(path, "w", encoding="utf-8") as f:
             f.write("# seconds per test of one run (tests/pty/run_par.py --write-durations); shard weights\n")
             for i in order:
                 f.write("%s\t%.1f\n" % (i, records[i].get("secs", DEFAULT_WEIGHT)))

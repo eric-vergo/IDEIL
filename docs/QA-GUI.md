@@ -78,6 +78,68 @@ for the shutdown dialog). Built into the tools; every agent inherits it:
 7. The global HID tap is not used (`IDEIL_DRIVE_POST=hid` is a guarded override that is not to be
    used while the incident's mechanism is unexplained).
 
+## Parallel suites, background instances and the GUI lock (round 6 X3)
+
+`docs/decisions/WP6-X3-parallel-tests.md`. **Agents run `bash scripts/accept.sh`** for a package's
+acceptance (one build, every lock-free check at once, the short locked tail, the crash-dump check, one
+table; how to read it: "Reading accept.sh" below).
+
+- **Scripted runs need no lock.** `gui-drive.sh`, `v3-shots.sh` and `golden.sh` start the app with
+  `IDEIL_GUI_BACKGROUND=1` (`c/ideil_gui_bg.m`): it never becomes the active or frontmost application
+  (NSApplication's activation methods do nothing, the policy is Accessory: no Dock tile, no menu bar), every
+  window is transparent, click-through and parked at x, y < -20000 before it is ordered in (AppKit's
+  constraint to a screen off), the general pasteboard is a private one, App Nap is held off. The scripted
+  steps, shots (the offscreen frame), probes, web tabs (WKWebView snapshots), the math view and the
+  in-process servers work as before: every golden 0 px, the same expects and probes (the decision file has
+  the comparison). So scripted runs from any number of worktrees go side by side, and next to another
+  agent's real-input run, without taking its focus, keys, pasteboard or window place.
+  `GUI_FOREGROUND=1` gives the visible, frontmost window of before (take the lock then).
+- **Suites are parallel.** `gui-smoke.sh` (45 flows + each `t1b.sh` flow), `gui-regress.sh` (its checks,
+  golden's runs at once), `tests/pty/run_par.py` (the pty suite in shards), `tests/engine/run.sh` (lanes),
+  `qa.sh` (test stages at once) run jobs on `IDEIL_TEST_JOBS` workers (default min(8, cores / 3)) through
+  `scripts/par.py`; every job has its own temp dirs, config, work dir and shot names, one log
+  (`<out>/logs/<flow>.log`, `.lake/engine-test-out/par/<lane>.log`, `<log-dir>/shard-<k>.log`); the summary
+  lines are the serial run's. `--serial` (and `gui-smoke.sh --foreground`, `qa.sh --serial`,
+  `tests/engine/run.sh --serial`, `python3 -m unittest discover -s tests/pty -v`) is the old run, for
+  debugging. `gui-smoke.sh --flow <name>` / `gui-regress.sh --flow <name>` run one flow; `--list` names them.
+- **Default output directories are per checkout**: `/tmp/ideil-gui-smoke.<checkout>`,
+  `/tmp/ideil-gui-regress.<checkout>`, `/tmp/ideil-gui-drive.<checkout>`, `/tmp/ideil-v3-shots.<checkout>`,
+  `/tmp/ideil-golden-out.<checkout>`; golden.sh's fixed folder name is `/tmp/ideil-golden.<checkout>.<n>/ideil-golden`.
+- **The lock is for real input only**: `scripts/gui-lock.sh run [--why TEXT] <cmd…>` around anything that
+  activates an app, posts real input or needs the visible frontmost window: `mac-menu-check.sh`,
+  `tests/gui/mac_lights_check.sh`, `a3_firstclick_check.sh`, `a4_live_check.sh`, `mac_tap_check.sh`,
+  `mac_qa6_a04_a08.sh`, `idle_cpu.sh`, `bundle-app.sh --test`'s two launches (it takes the lock itself),
+  every `mac-drive.sh` stretch and any `GUI_FOREGROUND=1` run. It keeps the directory `/tmp/ideil-gui.lock`
+  (older worktrees' `until mkdir …; rmdir` still interoperate: an empty directory is their holder and is
+  waited for, never removed), writes `owner` inside (pid, the pid's start time, worktree, start, why),
+  removes a stale lock (holder dead or its pid reused) with a message, prints the holder every minute
+  while waiting, gives up after `IDEIL_GUI_LOCK_WAIT` seconds (default 5400; exit 75), and is re-entrant
+  (a `run` inside a `run` of the same holder runs at once). `gui-lock.sh status` says who holds it.
+  Never remove a lock you did not take; the input guards (this file's "Safety") are unchanged.
+- **Results are reused, not repeated**: a pass of `gui-smoke`, the bundle test and each `accept.sh` check is
+  stamped with the tree state (`scripts/tree-stamp.sh`: the commit's tree, the diff, untracked files, the
+  built binaries); `mac-smoke.sh` and `accept.sh` report `PASS (reused …)` for a fresh stamp instead of
+  running the check again (`MAC_SMOKE_FORCE=1`, `accept.sh --force`).
+
+### Reading accept.sh
+
+```
+| check        | result | seconds | dumps | summary (log)
+| build        | PASS   |      40 |     0 | Build completed successfully (...)
+| qa           | PASS   |     ... |     0 | QA PASS (full, ...s): build=ok unit=ok ... pty=skip docs=skip crashdump=ok
+| pty          | PASS   |     ... |     0 | Ran 225 tests in ...s  OK
+...
+accept: wall ... s; GUI lock held ... s, waited ... s for it; IDEIL_TEST_JOBS=8; logs .lake/accept/<date>
+ACCEPT PASS (14 checks)
+```
+
+One row per check: `result` PASS / FAIL / `PASS` with `reused: …` in the summary; `seconds` its wall time;
+`dumps` the new crash dumps that appeared while it ran (the `crashdump` row: the run's total, which fails the
+run); the summary is the check's own result line (`QA PASS …`, `Ran N tests …`, `engine tests: N passed …`,
+`gui-smoke: PASS …`, …) and the next line its log. A `FAIL` row: open that log (each suite names the failed
+flow / test / lane and its own log inside it). `ACCEPT FAIL (n of m checks failed: …)` and exit 1 on any
+failure. A status file quotes the table and the last two lines.
+
 ## Disk and crash dumps (round 6 X1)
 
 On 2026-11-11 the disk filled: `~/Library/Application Support/Code/Crashpad` held 589 GiB in 465 dumps
@@ -161,16 +223,17 @@ the file tree. Example from the QA-0 run: window `164 98 1120 832`, geometry
 
 ```
 bash scripts/gui-drive.sh tests/gui/qa_smoke.txt tests/fixtures/ok.lean
-shot: /tmp/ideil-gui-drive/qa_smoke_palette.png
-shot: /tmp/ideil-gui-drive/qa_smoke.png
+shot: /tmp/ideil-gui-drive.IDEIL/qa_smoke_palette.png
+shot: /tmp/ideil-gui-drive.IDEIL/qa_smoke.png
 gui-drive: exit 0
 ```
 
-`gui-drive.sh` builds `ideil-gui`, copies the files into a temp dir (the app edits them; that
+`gui-drive.sh` builds `ideil-gui` (not with `GUI_DRIVE_NOBUILD=1`), runs it as a background instance
+(round 6 X3: `IDEIL_GUI_BACKGROUND=1`, no lock needed; `GUI_FOREGROUND=1` for a visible window), copies the files into a temp dir (the app edits them; that
 dir also holds `gui.log`, the app's stderr, so the file tree shows `gui.log` then the files), runs
 the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`, `IDEIL_RECENT=off`, prints every PNG
 the script's `shot` steps wrote and exits with the app's code (124 after `GUI_DRIVE_TIMEOUT`,
-default 120 s). Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive`;
+default 120 s). Relative shot paths land in `GUI_DRIVE_OUT` (default `/tmp/ideil-gui-drive.<checkout name>`;
 the app reads it as `IDEIL_GUI_SHOT_DIR`). `GUI_DRIVE_ENV="K=V ..."` passes more settings.
 WP4-P1: the app always runs with `IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off` too (no native file
 panels, no session file). `GUI_DRIVE_NOFILE=1` launches with no file argument (no
@@ -251,7 +314,8 @@ success in the exit code.
   user is never that fast, but very quick chords could hit the same thing (worth a QA-A look).
 - **Focus stealing.** Real input goes to the frontmost app. Run `activate` before input, and
   do not touch the machine. Other agents' IDEiL windows (and `bundle-app.sh --test`, which opens
-  two app instances) can take focus or be the "newest" process: pass `IDEIL_PID`.
+  two app instances) can take focus or be the "newest" process: pass `IDEIL_PID`. Background
+  instances (round 6 X3, `IDEIL_GUI_BACKGROUND=1`) never take focus and have no window on a screen.
 - **Points vs pixels.** Clicks and `window` are in points; PNGs, the cell size and the render
   size are pixels (2x on Retina). The title bar (32 pt on macOS 26) is inside the window frame
   but not inside the content; `mac-drive.sh cell` accounts for both.
@@ -341,8 +405,10 @@ focused page (Cmd-F, Cmd-C) is native and stays real-input QA.
 
 `scripts/gui-regress.sh` ends with `tests/gui/golden.sh`: `tests/gui/golden_mouse.txt` (the V3/V4 reference state
 of `scripts/v3-shots.sh`, with an `expect` before each shot so a golden never catches a half-drawn frame) on a copy
-of `tests/fixtures/v3review` at the fixed path `/tmp/ideil-golden/review` (no random folder name anywhere on
-screen), and `golden_empty_mouse.txt` (the empty window). Seven states: `v3_0_empty` … `v3_6_find`, stored in
+of `tests/fixtures/v3review` at a fixed folder name `…/ideil-golden/review` (no random folder name anywhere on
+screen; round 6 X3: under `/tmp/ideil-golden.<checkout>.<n>/`, one per run, so worktrees compare at once), and
+`golden_empty_mouse.txt` (the empty window); the runs go at once (the Markdown math run after the Lean math run in
+the same folder: its tree shows the `ui.conf` that run leaves). Seven states: `v3_0_empty` … `v3_6_find`, stored in
 `tests/gui/golden/` at point resolution (1440 × 900, the Retina shot averaged over 2 × 2 pixels: 40–120 KB each).
 `tests/gui/golden_cmp.py` compares: per channel ±8, at most 0.5 % of the unmasked pixels; masks: the status bar
 card (`@card:status`, from the run's `probe targetrects`: the check's timing, and V5's spacing changes there) and
