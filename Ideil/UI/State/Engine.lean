@@ -147,7 +147,9 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
         { data := d, visible := s.build.visible || !s.bpAuto.background, sel }
       | none => s.build
     blueprint := match u.blueprint with | some b => s.blueprint.apply b | none => s.blueprint }
-  |> fun s' => if u.build.isSome then s'.ensureVisible else s'
+  -- build output (the panel opening or growing) keeps the editor's scroll, as a resize does
+  -- (`State.resize`): the caret may leave the view
+  |> fun s' => if u.build.isSome then s'.clampScroll else s'
 
 /-! ### Diagnostics -/
 

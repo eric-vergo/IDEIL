@@ -10,7 +10,7 @@ import Ideil.UI.State.TabStrip
 
 The state's geometry: `layout` (every pane's rectangle for the window size and the tab's kind),
 the pixel panes' sizes (`syncPanePts`, `savedPanes`), hit-testing a cell (`hitAt`, `tabAt`), the
-editor's rows and columns, `ensureVisible` and `resize`.
+editor's rows and columns, `ensureVisible`, and `resize` with its clamp (`clampScroll`).
 
 ## Implementation notes
 
@@ -239,10 +239,53 @@ def ensureVisible (s : State) : State :=
 /-- Narrowest terminal that shows the goals pane. -/
 def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
 
-/-- A resize recomputes the horizontal scroll from column 0, so text that fits
-after the window grew is shown from its start. -/
+/-- The cells the text may scroll past the end of the widest line: VS Code's
+`editor.scrollBeyondLastColumn` (4 columns), and with pixel chrome the editor's overlay scrollbar
+(14 points, as VS Code adds `verticalScrollbarWidth` to the content width). -/
+def scrollBeyondCols (s : State) : Nat :=
+  4 + match s.pxGeom with
+    | some g => (1400 + g.cellW - 1) / max g.cellW 1
+    | none => 0
+
+/-- The largest horizontal scroll (a codepoint index, as `scrollCol`) the lines on screen allow:
+the first column from which the widest of them, with `scrollBeyondCols` after its end, still
+fills the text area's width. 0 when every line on screen fits. As VS Code's maximum
+`scrollLeft` after a layout (its widest line is re-measured from the lines it renders). -/
+def maxScrollCol (s : State) : Nat :=
+  let h := max s.editorRows 1
+  let room := max s.textCols 1 - min (max s.textCols 1) s.scrollBeyondCols
+  let room := max room 1
+  -- per line: drop codepoints from the start until the rest fits in `room`
+  let need (cs : List Char) : Nat := Id.run do
+    let mut width := Ideil.Term.listWidth cs
+    let mut n := 0
+    let mut rest := cs
+    while width > room do
+      match rest with
+      | c :: tl => width := width - Ideil.Term.charWidth c; rest := tl; n := n + 1
+      | [] => width := 0
+    return n
+  let last := min (s.scrollLine + h) s.buf.lineCount
+  (List.range (last - min last s.scrollLine)).foldl
+    (fun m i => max m (need (s.buf.getLine (s.scrollLine + i)).toList)) 0
+
+/-- The scroll of the shown text kept and only clamped to the new maximum, in both axes: the
+vertical one to the last line (the wheel's maximum), the horizontal one to `maxScrollCol`.
+Other tab kinds (a diff, a preview, an image) keep theirs unchanged. -/
+def clampScroll (s : State) : State :=
+  if s.cur.kind != .text then s else
+  let sl := min s.scrollLine (s.buf.lineCount - min s.buf.lineCount 1)
+  let s := if sl == s.scrollLine then s else s.setScrollLine sl
+  let sc := min s.scrollCol s.maxScrollCol
+  if sc == s.scrollCol then s else s.setScroll s.scrollLine sc
+
+/-- A resize keeps both scroll positions of both editor groups, clamped to the new maximum
+(`clampScroll`), as VS Code's editor does on a layout: the caret may leave the view and is not
+brought back, and text that fits after the window grew is shown from its start (the clamp). -/
 def resize (s : State) (cols rows : Nat) : State :=
-  let s' := ensureVisible ({ s with cols, rows }.setScroll s.scrollLine 0)
+  let s1 := { s with cols, rows }
+  let s1 := if s1.isSplit then s1.swapped.clampScroll.swapped else s1
+  let s' := s1.clampScroll
   -- the "Split needs at least N editor columns" message follows the size
   let s' := if !s'.message.startsWith "Split needs at least " then s' else
     let l := layout s'

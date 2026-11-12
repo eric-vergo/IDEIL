@@ -12,6 +12,11 @@
 #            the window at 1500 x 900 points shrunk by its right edge towards 600 (AppKit stops at the 640
 #            minimum) in 90 steps 8 ms apart (`anim`, inside the event dispatch like AppKit's own resize);
 #            the caret at column 5, at column 200 of 260-column lines, and at column 5 with the infoview open
+#   resize-grow-c200   the caret at column 200, the window at 900 x 900 grown by its right edge to 1500
+#   resize-bottom      the caret on the last visible row, the window at 1500 x 900 shrunk by its bottom edge
+#            to 500 and grown back (the vertical scroll and the caret's row)
+#   resize-split       two editor groups, the caret at column 200 in both, shrunk by the right edge
+#   FEEL_PKG=<id>: the package id written into the timing lock's owner file (default FE1).
 # Each run leaves <out>/<name>.trace (the trace lines of its stderr) and <out>/<name>.json
 # (python3 -I scripts/trace-stats.py --json). The machine-wide timing lock /tmp/ideil-timing.lock is held for
 # the runs (one agent's timing run at a time). Usage:
@@ -37,7 +42,7 @@ take_lock() {
     fi
     echo "feel-baseline: waiting for the timing lock ($(cat "$lock/owner" 2>/dev/null))"; sleep 10
   done
-  held=1; echo "FE1 $$ feel-baseline $(date +%s)" > "$lock/owner"
+  held=1; echo "${FEEL_PKG:-FE1} $$ feel-baseline $(date +%s)" > "$lock/owner"
 }
 held=0
 trap '[ "$held" = 1 ] && rm -rf "$lock"; rm -rf "$scratch"' EXIT
@@ -72,6 +77,10 @@ printf 'wait 1000\nkey C-Home\n' > "$scratch/idle.txt"  # then the loop idles: n
 taps_lines() { sleep 3; for y in 150 170 190 210 230 250 270 290 310 330 350 370; do echo "tap 420 $y 8 1" >> "$1"; sleep 0.6; done; }
 # shrink_lines <file>: the right edge from 1500 towards 600 points in 90 steps 8 ms apart.
 shrink_lines() { sleep 4; echo "anim -900 0 90 8" >> "$1"; }
+# grow_lines <file>: the right edge from 900 to 1500 points in 60 steps 8 ms apart.
+grow_lines() { sleep 4; echo "anim 600 0 60 8" >> "$1"; }
+# bottom_lines <file>: the bottom edge from 900 to 500 points and back, 40 steps each way, 8 ms apart.
+bottom_lines() { sleep 4; echo "anim 0 -400 40 8" >> "$1"; sleep 1; echo "anim 0 400 40 8" >> "$1"; }
 resize_script() {  # resize_script <col> <infoview 0|1>: the window, the caret, then idle
   echo "wait 1000"; echo "resize 1500 900 pt"; echo "wait 500"; echo "key C-Home"
   if [ "$1" -gt 100 ]; then echo "key End"; for i in $(seq 1 60); do echo "key Left"; done
@@ -80,6 +89,13 @@ resize_script() {  # resize_script <col> <infoview 0|1>: the window, the caret, 
   echo "wait 300"
 }
 resize_script 5 0 > "$scratch/r5.txt"; resize_script 200 0 > "$scratch/r200.txt"; resize_script 5 1 > "$scratch/ri.txt"
+resize_script 200 0 | sed 's/^resize 1500 900 pt$/resize 900 900 pt/' > "$scratch/rg.txt"
+# the caret on the last visible row of the 900-point window (row 37 of the editor's 38)
+{ echo "wait 1000"; echo "resize 1500 900 pt"; echo "wait 500"; echo "key C-Home"
+  for i in $(seq 1 37); do echo "key Down"; done; echo "wait 300"; } > "$scratch/rb.txt"
+# two groups: the caret at column 200 in the left one, split, the same in the right one
+{ resize_script 200 0; echo "menu View Split Editor Right"; echo "wait 300"; echo "key C-Home"; echo "key End"
+  for i in $(seq 1 60); do echo "key Left"; done; echo "wait 300"; } > "$scratch/rs.txt"
 
 take_lock
 uptime | sed 's/^/feel-baseline: load: /'
@@ -91,6 +107,9 @@ for s in $want; do
     resize-c5) TIMEOUT=9 drive resize-c5 "$scratch/r5.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-c200) TIMEOUT=9 drive resize-c200 "$scratch/r200.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-info) TIMEOUT=9 drive resize-info "$scratch/ri.txt" "$scratch/wide.lean" shrink_lines ;;
+    resize-grow-c200) TIMEOUT=9 drive resize-grow-c200 "$scratch/rg.txt" "$scratch/wide.lean" grow_lines ;;
+    resize-bottom) TIMEOUT=10 drive resize-bottom "$scratch/rb.txt" "$scratch/wide.lean" bottom_lines ;;
+    resize-split) TIMEOUT=9 drive resize-split "$scratch/rs.txt" "$scratch/wide.lean" shrink_lines ;;
     *) echo "feel-baseline: unknown scenario $s"; exit 2 ;;
   esac
 done

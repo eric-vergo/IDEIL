@@ -516,3 +516,6 @@ test_libs
   | RepoHardeningTests RepoHardening  -- what an opened folder's own files may not make IDEiL do
   -- TR2 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
+  -- FE4 begin
+  | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
+  -- FE4 end
