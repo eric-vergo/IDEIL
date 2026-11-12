@@ -1,8 +1,8 @@
 # WP6-D3b status: the Architecture part's user-interface and GUI-shell chapters
 
 2026-11-12, Opus agent; no subagent used. Branch `wt-d3b` (worktree `/Users/eric/Github/IDEIL-wt-d3b`),
-cut from main `d18c977`; main merged twice (C2c's style pass, then `e5563c0` with D4's API reference)
-and before the final run (no newer commits). `.lake` and `manual/.lake` APFS clones of the main
+cut from main `d18c977`; main merged three times (C2c's style pass; `e5563c0` with D4's API reference;
+`575b419` with F3). `.lake` and `manual/.lake` APFS clones of the main
 checkout's.
 
 ## What landed
@@ -57,7 +57,8 @@ total 277/277, all gated** (was 93/93 gated + 15/183 report-only). FEATURES rows
 |---|---|
 | `bash scripts/docs-build.sh` (final tree, under `scripts/crashpad_off.py`) | PASS, no warnings: 359 pages, 79 MB, coverage PASS (277/277 gated) |
 | `bash scripts/api-coverage.sh` | PASS |
-| `bash scripts/accept.sh` | see below |
+| `bash scripts/accept.sh` (on `ec0b238`, before the last merge of main) | **ACCEPT PASS (13 checks)**, wall 392 s: build, qa (QA PASS 151 s), pty (225 OK), engine (301), docs-bundle, gui-smoke, gui-regress (golden PASS), mac-free, bundle-test, menu-check, mac-locked, idle-cpu (0 %), crashdump (0 new). The first run failed only `qa` → `brand` (a bare `Ideil` in the new header of `docs-coverage.sh`), fixed |
+| after merging main (F3, `575b419`; no conflict but the night log) | docs-build PASS again (359 pages), api-coverage PASS; accept.sh not re-run (F3's own run passed) |
 
 ## Read-through
 
