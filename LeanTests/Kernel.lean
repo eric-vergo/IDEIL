@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
 import Ideil.Kernel.Route
@@ -18,10 +17,10 @@ Run by `tests/kernel/run.sh`. Exit code 0 when every check passes.
 
 open Lean Ideil.Kernel
 
-def mkThm (name : Name) (type value : Expr) : Declaration :=
+private def mkThm (name : Name) (type value : Expr) : Declaration :=
   .thmDecl { name, levelParams := [], type, value, all := [name] }
 
-def mkDefn (name : Name) (type value : Expr) : Declaration :=
+private def mkDefn (name : Name) (type value : Expr) : Declaration :=
   .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe, all :=
                 [name] }
 
@@ -32,6 +31,7 @@ def addUnchecked (env : Kernel.Environment) (d : Declaration) : IO Kernel.Enviro
   | .ok e => pure e
   | .error _ => throw <| .userError "addDeclWithoutChecking failed"
 
+/-- Runs the replay checks; exit code 0 when every check passes. -/
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   let env ← importModules #[{ module := `Init }] {} (trustLevel := 1024)

@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
 import Ideil.Rt.Interp
@@ -17,7 +16,7 @@ Exit code 1 when fewer than 45 match. `--ir NAME` dumps the IR of one declaratio
 
 open Lean Ideil.Rt
 
-def elabFile (path : System.FilePath) : IO (Environment × MessageLog) := do
+private def elabFile (path : System.FilePath) : IO (Environment × MessageLog) := do
   let src ← IO.FS.readFile path
   let inputCtx := Parser.mkInputContext src path.toString
   let (header, parserState, messages) ← Parser.parseHeader inputCtx
@@ -25,17 +24,18 @@ def elabFile (path : System.FilePath) : IO (Environment × MessageLog) := do
   let s ← Elab.IO.processCommands inputCtx parserState (Elab.Command.mkState env messages {})
   return (s.commandState.env, s.commandState.messages)
 
-unsafe def leanEval (env : Environment) (n : Name) : IO (Except String String) := do
+private unsafe def leanEval (env : Environment) (n : Name) : IO (Except String String) := do
   match env.evalConst String {} n with
   | .ok s => return .ok s
   | .error e => return .error e
 
-def pad (s : String) (n : Nat) : String := s ++ "".pushn ' ' (n - s.length)
+private def pad (s : String) (n : Nat) : String := s ++ "".pushn ' ' (n - s.length)
 
-def ms (ns : Nat) : String :=
+private def ms (ns : Nat) : String :=
   let us := ns / 1000
   s!"{us / 1000}.{toString (us % 1000 / 100)}{toString (us % 100 / 10)}"
 
+/-- Runs the comparison and prints the table; exit code 1 when fewer than 45 declarations match. -/
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution

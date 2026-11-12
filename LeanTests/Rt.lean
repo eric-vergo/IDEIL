@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026 Eric Vergo. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Eric Vergo
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Rt.IO
 
@@ -13,10 +12,14 @@ import Ideil.Rt.IO
 
 open Ideil Ideil.Rt
 
+/-- The number of passed and failed checks. -/
 structure Tally where
+  /-- Checks that passed. -/
   passed : Nat := 0
+  /-- Checks that failed. -/
   failed : Nat := 0
 
+/-- Runs the `Ideil.Rt.IO` checks; exit code 0 when every check passes. -/
 def main : IO UInt32 := do
   let io ← IO.mkRef ({} : Tally)
   let cio (name : String) (ok : Bool) (detail : String := "") : IO Unit := do

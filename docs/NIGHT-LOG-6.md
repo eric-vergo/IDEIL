@@ -180,3 +180,4 @@ only).
   Main `0ba0aff` merged; R6B5aHit digests key-reference + theme-editor regenerated. qa.sh PASS (639 s), engine run.sh
   300/0, home-leak clean, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS, gui-smoke 3 in a row green
   (one earlier v6_pages tooltip flake). 0 new crash dumps. `docs/status/WP6-F2.md`.
+- 2026-11-11 C2f2 (Sonnet, `wt-c2f2`): style pass over LeanTests G–Z (42 files) + manual leftovers — header/module-doc/line-length/ticket/doc all 0, names and counts of the three test binaries identical to main (1076 / 2958 / 349); entries appended to style-enforced.txt; `docs/status/WP6-C2f2.md`.

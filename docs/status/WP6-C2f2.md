@@ -1,12 +1,12 @@
 # WP6-C2f2 status: style pass over `LeanTests/` G to Z, and the manual's leftover
 
-Branch `wt-c2f2` (worktree `/Users/eric/Github/IDEIL-wt-c2f2`), cut from main `87f9b66`; main had not
-moved when the work ended. Sonnet. Rulebook: `docs/STYLE.md`. Formatting, comments and docstrings
+Branch `wt-c2f2` (worktree `/Users/eric/Github/IDEIL-wt-c2f2`), cut from main `87f9b66`; main
+`03bd063` (H1, F-2) merged at the end and the name baseline re-taken from it (2958 gui checks). Sonnet. Rulebook: `docs/STYLE.md`. Formatting, comments and docstrings
 only: no check name, expected value, test logic or order changed.
 
 ## Files
 
-All 39 files `LeanTests/[G-Z]*.lean` (`Gui`, `GuiFeatures`, `Interp`, `Kernel`, `M1Dialogs`,
+All 42 files `LeanTests/[G-Z]*.lean` (39 at the start; `R6F2Keys`, `R6F2Web`, `R6F2Misc` arrived with main's F-2 and were done after the merge) (`Gui`, `GuiFeatures`, `Interp`, `Kernel`, `M1Dialogs`,
 `M2Mouse`, `M3Menus`, `O1Outline`, `P1PickMouse`, the `R6*` files, `Rt`, `Support`, `T1Coverage`,
 `T1bHarness`, `U3Menus`, `U9Bounds`, `V1Pixel` .. `V7Polish`, `W1Welcome`, `W2Session`, `W3Mru`,
 `W5ThemeMouse`) plus `LeanTests/DocCheck.lean`, and `manual/lakefile.lean` and
@@ -17,7 +17,7 @@ are C2f-1's.
 
 | Rule | Before | After |
 |---|---|---|
-| header | 38 | 38 (old-form header written by `--fix-safe`; the new owner header is H1's `--fix-safe`, run after merging H1) |
+| header | 38 | 0 (after merging H1 and `--fix-safe`) |
 | module-doc | 37 | 0 |
 | line-length | 1,712 | 0 |
 | ticket | 265 | 0 |
@@ -52,7 +52,7 @@ batch; sorted `PASS:` lines and the count lines compared:
 | Binary | Before | After |
 |---|---|---|
 | `ideil-test` | 1076 passed, 0 failed | identical |
-| `ideil-gui-test` | 2898 passed, 0 failed | identical |
+| `ideil-gui-test` | 2958 passed, 0 failed (merged main) | identical |
 | `ideil-engine-test` | 349 passed, 0 failed | identical |
 
 Only lines with timings (`2 MB paste`, `A3 regex`) and the temp-dir path of `U5` differ between
@@ -63,9 +63,10 @@ reported 2 failures; rerun alone it passes).
 
 ## Left
 
-* `scripts/style-enforced.txt` entries: not added; the header form is changing (H1). After merging
-  H1 and running `--fix-safe` once, append the 39 files and the two manual files.
-* Nothing else.
+* Nothing. The 42 files and the two manual files are appended to `scripts/style-enforced.txt`;
+  `style-check --enforce` and `ideil-doc-check --enforce` pass.
+* Also touched for the string gaps: `scripts/feature-coverage.py` joins gaps before matching check
+  names (and `docs/PURITY.md`'s ledger row lists the new function).
 
 ## Possible test issues noticed
 
