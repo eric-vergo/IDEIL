@@ -1,0 +1,46 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# Source this right after scripts/crashpad-off.sh in every script that launches IDEiL or a test
+# executable:
+#   source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"             # from scripts/
+#   source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"   # from tests/<x>/
+# It points HOME (and CFFIXED_USER_HOME, which AppKit and Foundation read instead of HOME:
+# NSHomeDirectory, the Caches and Application Support folders, WebKit's data store) at a fresh
+# per-run scratch directory /tmp/ideil-home.<random>, so that even a product bug cannot write the
+# real ~/.config/ideil, ~/Library/Caches/ideil or the like (docs/decisions/WP6-F6-home-isolation.md).
+# What still needs the real home is passed explicitly: ELAN_HOME (and its bin on PATH: elan and
+# Lake find the toolchain), PYTHONUSERBASE (pyte lives in the user site), PLAYWRIGHT_BROWSERS_PATH.
+# IDEIL_REAL_HOME keeps the real home for the tools that only read it (crashdump-check.sh,
+# home-guard.sh). Nested scripts (IDEIL_REAL_HOME already set) keep the scratch home they got.
+# `open -n` does not pass the shell's environment to the app it starts: IDEIL_OPEN_ISOLATE holds
+# the `--env` arguments for it (`open -n ${IDEIL_OPEN_ISOLATE[@]+"${IDEIL_OPEN_ISOLATE[@]}"} …`;
+# the `+` form because bash 3.2 calls an empty array unbound under `set -u`).
+# NSUserDefaults cannot be redirected this way (cfprefsd writes the real ~/Library/Preferences
+# whatever HOME says); scripts/home-guard.sh checks that folder instead.
+# There is deliberately no switch to turn it off.
+# Exit status: none of its own (it is sourced).
+# Shell, not Lean: it sets the calling shell's environment before any program is started, which only
+# sourcing can do.
+if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
+  export IDEIL_REAL_HOME="$HOME"
+  export ELAN_HOME="${ELAN_HOME:-$HOME/.elan}"
+  case ":$PATH:" in *":$ELAN_HOME/bin:"*) ;; *) export PATH="$ELAN_HOME/bin:$PATH" ;; esac
+  if [ -z "${PYTHONUSERBASE:-}" ]; then
+    _hi_ub="$(python3 -c 'import site; print(site.getuserbase())' 2>/dev/null || true)"
+    [ -n "$_hi_ub" ] && export PYTHONUSERBASE="$_hi_ub"
+    unset _hi_ub
+  fi
+  if [ "$(uname -s)" = Darwin ] && [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] \
+      && [ -d "$HOME/Library/Caches/ms-playwright" ]; then
+    export PLAYWRIGHT_BROWSERS_PATH="$HOME/Library/Caches/ms-playwright"
+  fi
+  # scratch homes of earlier runs: removed after a day (only this exact name pattern, own ones)
+  find /tmp/ -maxdepth 1 -name 'ideil-home.*' -type d -mtime +0 -user "$(id -u)" \
+    -exec rm -rf {} + 2>/dev/null || true
+  _hi_h="$(mktemp -d /tmp/ideil-home.XXXXXX)"
+  export HOME="$_hi_h" CFFIXED_USER_HOME="$_hi_h"
+  unset _hi_h
+fi
+export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"
+IDEIL_OPEN_ISOLATE=(--env "HOME=$HOME" --env "CFFIXED_USER_HOME=$CFFIXED_USER_HOME"
+  --env "ELAN_HOME=$ELAN_HOME" --env "IDEIL_REAL_HOME=$IDEIL_REAL_HOME" --env "PATH=$PATH")

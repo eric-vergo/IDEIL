@@ -8,13 +8,14 @@
 #import <QuartzCore/QuartzCore.h>
 #include <stdlib.h>
 #include <lean/lean.h>
-/* Every web view's data store: non-persistent in an isolated run (IDEIL_CONFIG set, as tests and QA do), so
- * nothing lands in ~/Library/WebKit or ~/Library/Caches (WebKit has no public API for a store in a chosen
- * directory on macOS); WebKit's default persistent store otherwise. */
+/* Every web view's data store: non-persistent in an isolated run (IDEIL_CONFIG or IDEIL_HOME set, as tests and
+ * QA do: the settings directory moved, Ideil/Project/ConfigDir.lean), so nothing lands in ~/Library/WebKit or
+ * ~/Library/Caches (WebKit has no public API for a store in a chosen directory on macOS); WebKit's default
+ * persistent store otherwise. */
 WKWebsiteDataStore *ideil_webview_store(void) {
   static WKWebsiteDataStore *s;
-  if (!s) { const char *c = getenv("IDEIL_CONFIG");
-    s = (c && *c) ? [WKWebsiteDataStore nonPersistentDataStore] : [WKWebsiteDataStore defaultDataStore]; }
+  if (!s) { const char *c = getenv("IDEIL_CONFIG"), *h = getenv("IDEIL_HOME");
+    s = ((c && *c) || (h && *h)) ? [WKWebsiteDataStore nonPersistentDataStore] : [WKWebsiteDataStore defaultDataStore]; }
   return s; }
 static NSString *esc(NSString *t) {  /* t escaped for HTML text */
   return [[[t stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"]

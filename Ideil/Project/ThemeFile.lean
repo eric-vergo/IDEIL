@@ -31,8 +31,12 @@ namespace Ideil.Project.ThemeFile
 
 open Ideil.UI
 
-/-- The file to read and save: `IDEIL_THEME`'s path, else `~/.config/ideil/theme.conf`; `none`
-with `IDEIL_THEME=off` or no `HOME`. -/
+/-- The file to read and save: `IDEIL_THEME`'s path, else `theme.conf` in the settings
+directory `dir` (`ConfigDir.dir`); `none` with `IDEIL_THEME=off` or no directory. -/
+def pathIn (env : Option String) (dir : Option System.FilePath) : Option System.FilePath :=
+  ConfigDir.resolveIn env dir "theme.conf" (defaultWords := ["light", "dark"])
+
+/-- `pathIn` in the default directory of `$HOME` (`~/.config/ideil/theme.conf`). -/
 def pathFor (env home : Option String) : Option System.FilePath :=
   ConfigDir.resolve env home "theme.conf" (defaultWords := ["light", "dark"])
 
@@ -47,7 +51,7 @@ def themeEnv : IO (Option String) := do
 
 /-- The theme file in use (`none`: off, or `disabled` is set); see `pathFor`. -/
 def path : IO (Option System.FilePath) := do
-  return pathFor (← themeEnv) (← IO.getEnv "HOME")
+  return pathIn (← themeEnv) (← ConfigDir.dir)
 
 /-- The spec in `f`, if it can be read. -/
 def read? (f : System.FilePath) : IO (Option ThemeSpec) := do
@@ -55,8 +59,9 @@ def read? (f : System.FilePath) : IO (Option ThemeSpec) := do
 
 /-- The message about the theme file's ignored lines, once at launch (`none`:
 no file, or every line read). -/
-def badLinesReport (env home : Option String) : IO (Option String) := do
-  let some f := pathFor env home | return none
+def badLinesReport (env : Option String) (dir : Option System.FilePath) :
+    IO (Option String) := do
+  let some f := pathIn env dir | return none
   try
     unless ← Ideil.Rt.IO.fileExists f do return none
     let (_, bad) := ThemeSpec.ofTextReport (← Ideil.Rt.IO.readFile f)
@@ -66,8 +71,9 @@ def badLinesReport (env home : Option String) : IO (Option String) := do
 /-- `(start, custom)` for an `IDEIL_THEME` value: the theme to start with (`none` = the
 built-in default, which each shell resolves) and the file's spec (the "Custom (theme.conf)"
 entry). -/
-def choose (env home : Option String) : IO (Option ThemeSpec × Option ThemeSpec) := do
-  let file ← match pathFor env home with
+def choose (env : Option String) (dir : Option System.FilePath) :
+    IO (Option ThemeSpec × Option ThemeSpec) := do
+  let file ← match pathIn env dir with
     | some f => read? f
     | none => pure none
   match env with
@@ -77,7 +83,7 @@ def choose (env home : Option String) : IO (Option ThemeSpec × Option ThemeSpec
 
 /-- `choose` with the process environment. -/
 def load : IO (Option ThemeSpec × Option ThemeSpec) := do
-  choose (← themeEnv) (← IO.getEnv "HOME")
+  choose (← themeEnv) (← ConfigDir.dir)
 
 /-- Write `sp` to the theme file; `false` when there is none (`IDEIL_THEME=off`) or the write
 failed. -/
@@ -85,15 +91,10 @@ def save (sp : ThemeSpec) : IO (Bool × String) := do
   let some f ← path | return (false, "")
   return (← ConfigDir.writeText f sp.complete.toText, f.toString)
 
-/-- The theme editor's Save: `save`, or with `IDEIL_THEME=off` the default file
-`~/.config/ideil/theme.conf` (the editor always has somewhere to write). -/
-def saveHome (sp : ThemeSpec) : IO (Bool × String) := do
-  if ← disabled.get then return (false, "")
-  let home ← IO.getEnv "HOME"
-  let f? := match pathFor (← IO.getEnv "IDEIL_THEME") home with
-    | some f => some f
-    | none => pathFor none home
-  let some f := f? | return (false, "")
-  return (← ConfigDir.writeText f sp.complete.toText, f.toString)
+/-- The theme editor's Save: exactly `save` (the file of `path`; with `IDEIL_THEME=off`, or
+while `disabled`, nothing is written and the answer is `(false, "")`, which the status line
+reports as "Theme not saved (no theme file …)"). It used to fall back to the default file with
+`IDEIL_THEME=off`, which wrote the real home of an isolated run. -/
+def saveHome (sp : ThemeSpec) : IO (Bool × String) := save sp
 
 end Ideil.Project.ThemeFile

@@ -27,7 +27,8 @@ The text area (gutter included) splits at `w / 2` (at least 44 columns on the le
 Keys on the slot list: Enter opens the picker (`ColorPicker.lean`) on the foreground, `b` on
 the background, `i` / `u` toggle italic / underline, `d` sets the foreground to the terminal
 default, Ctrl-S (and `saveTheme` while this tab is active, and `[Save]`) writes the theme
-file (`AppJob.saveThemeHome`: `~/.config/ideil/theme.conf` even with `IDEIL_THEME=off`).
+file (`AppJob.saveThemeHome`: the theme file in use; with `IDEIL_THEME=off` nothing is written and
+the status line says so).
 `resetTheme` / `[Reset]` restore `State.darkPreset`, `[Light+]` applies Light+.
 Mouse: a press on a slot row selects it (double-click, or a press on a swatch, opens the
 picker), on a flag letter toggles it; in the picker a press on the hue strip / grid sets the

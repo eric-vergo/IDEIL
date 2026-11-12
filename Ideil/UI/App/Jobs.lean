@@ -83,7 +83,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       | none => return Event.app (.themeRead none "")
       | some f => return Event.app (.themeRead (← Ideil.Project.ThemeFile.read? f) f.toString)
     sh := { sh with jobs := sh.jobs.push t }
-  -- the theme editor's Save (the default file even with IDEIL_THEME=off)
+  -- the theme editor's Save (the theme file in use; none with IDEIL_THEME=off)
   | .saveThemeHome sp =>
     let t ← IO.asTask do
       let (ok, f) ← Ideil.Project.ThemeFile.saveHome sp

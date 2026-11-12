@@ -21,7 +21,13 @@ namespace Ideil.Project.Session
 
 open Ideil.UI
 
-/-- The sessions directory; `none` with `IDEIL_SESSION=off` or no `HOME`. -/
+/-- The sessions directory in the settings directory `dir` (`ConfigDir.dir`); `none` with
+`IDEIL_SESSION=off` or no directory. -/
+def dirIn (env : Option String) (dir : Option System.FilePath) : Option System.FilePath :=
+  ConfigDir.resolveIn env dir "sessions"
+
+/-- The sessions directory in the default directory of `$HOME`; `none` with `IDEIL_SESSION=off`
+or no `HOME`. -/
 def dirFor (env home : Option String) : Option System.FilePath :=
   ConfigDir.resolve env home "sessions"
 
@@ -36,7 +42,7 @@ initialize testDir : IO.Ref (Option System.FilePath) ← IO.mkRef none
 def dir : IO (Option System.FilePath) := do
   if let some d ← testDir.get then return some d
   if ← disabled.get then return none
-  return dirFor (← IO.getEnv "IDEIL_SESSION") (← IO.getEnv "HOME")
+  return dirIn (← IO.getEnv "IDEIL_SESSION") (← ConfigDir.dir)
 
 /-- The file name of `root`'s session: the hex digits of `root.hash` (a `UInt64`). -/
 def fileName (root : String) : String := String.ofList (Nat.toDigits 16 root.hash.toNat)

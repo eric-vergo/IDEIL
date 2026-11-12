@@ -49,6 +49,7 @@ otherwise `stale` with the chapters whose hash differs (`all` when a global inpu
 
 Storage: JSON per project in the cache directory, keyed on the project's realpath
 (`Session.canonical`): `IDEIL_BLUEPRINT_CACHE=<dir>` or `off` (memory only); unset:
+`IDEIL_HOME=<dir>` → `<dir>/blueprint-cache/` (`off` → off), else
 `IDEIL_CONFIG=off` → off, `IDEIL_CONFIG=<file>` → `<its directory>/blueprint-cache/`, else
 `~/Library/Caches/ideil/blueprint/` (macOS) / `$XDG_CACHE_HOME/ideil/blueprint/` /
 `~/.cache/ideil/blueprint/`. The test executables set `disabled` (memory only). Records live in
@@ -396,14 +397,21 @@ def siteStamp (outDir : System.FilePath) : IO (Option (Nat × Nat × Nat)) := do
 /-- Set by the test executables: records stay in memory, no file is read or written. -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
 
-/-- The cache directory (`none`: memory only); see the module doc. -/
-def dirFor (env config home xdg : Option String) (mac : Bool) : Option System.FilePath :=
+/-- The cache directory (`none`: memory only); see the module doc. `ideilHome` is
+`IDEIL_HOME` (`ConfigDir.dirFor`): a directory takes the cache with it, `off` turns it off. -/
+def dirFor (env config home xdg : Option String) (mac : Bool) (ideilHome : Option String := none) :
+    Option System.FilePath :=
   match env with
   | some "off" => none
   | some d => if d.isEmpty then fallback else some d
   | none => fallback
 where
   fallback : Option System.FilePath :=
+    match ideilHome with
+    | some "off" => none
+    | some h => if h.isEmpty then fromConfig else some ((h : System.FilePath) / "blueprint-cache")
+    | none => fromConfig
+  fromConfig : Option System.FilePath :=
     match config with
     | some "off" => none
     | some c =>
@@ -426,6 +434,7 @@ def dir : IO (Option System.FilePath) := do
   if ← disabled.get then return none
   return dirFor (← IO.getEnv "IDEIL_BLUEPRINT_CACHE") (← IO.getEnv "IDEIL_CONFIG")
     (← IO.getEnv "HOME") (← IO.getEnv "XDG_CACHE_HOME") System.Platform.isOSX
+    (← IO.getEnv "IDEIL_HOME")
 
 /-- The record file of a (canonical) root in `d`. -/
 def fileIn (d : System.FilePath) (canon : String) : System.FilePath :=

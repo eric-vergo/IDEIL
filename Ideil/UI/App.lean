@@ -141,7 +141,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }
   -- a theme file with bad lines says so once
   let bad? ←
-    Ideil.Project.ThemeFile.badLinesReport (← Ideil.Project.ThemeFile.themeEnv) (← IO.getEnv "HOME")
+    Ideil.Project.ThemeFile.badLinesReport (← Ideil.Project.ThemeFile.themeEnv)
+      (← Ideil.Project.ConfigDir.dir)
   if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
   let tree := if root.toString.isEmpty then ({ cwd } : FileTree) else FileTree.ofRoot root cwd
   let st :=

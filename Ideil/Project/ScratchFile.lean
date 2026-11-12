@@ -18,7 +18,13 @@ the test bundle default); the test executables set `disabled`. Read by the shell
 
 namespace Ideil.Project.ScratchFile
 
-/-- The file to read and save; `none` with `IDEIL_SCRATCH_HISTORY=off` or no `HOME`. -/
+/-- The file in the settings directory `dir` (`ConfigDir.dir`); `none` with
+`IDEIL_SCRATCH_HISTORY=off` or no directory. -/
+def pathIn (env : Option String) (dir : Option System.FilePath) : Option System.FilePath :=
+  ConfigDir.resolveIn env dir "scratch"
+
+/-- The file to read and save in the default directory of `$HOME`; `none` with
+`IDEIL_SCRATCH_HISTORY=off` or no `HOME`. -/
 def pathFor (env home : Option String) : Option System.FilePath :=
   ConfigDir.resolve env home "scratch"
 
@@ -29,7 +35,7 @@ initialize disabled : IO.Ref Bool ← IO.mkRef false
 /-- The history file in use, from the environment (`none`: off, or `disabled` is set). -/
 def path : IO (Option System.FilePath) := do
   if ← disabled.get then return none
-  return pathFor (← IO.getEnv "IDEIL_SCRATCH_HISTORY") (← IO.getEnv "HOME")
+  return pathIn (← IO.getEnv "IDEIL_SCRATCH_HISTORY") (← ConfigDir.dir)
 
 /-- Entries kept (the newest). -/
 def histMax : Nat := 200

@@ -26,7 +26,13 @@ namespace Ideil.Project.Config
 
 open Ideil.UI
 
-/-- The file to read and save; `none` with `IDEIL_CONFIG=off` or no `HOME`. -/
+/-- The file in the settings directory `dir` (`ConfigDir.dir`); `none` with `IDEIL_CONFIG=off`
+or no directory. -/
+def pathIn (env : Option String) (dir : Option System.FilePath) : Option System.FilePath :=
+  ConfigDir.resolveIn env dir "config"
+
+/-- The file to read and save in the default directory of `$HOME`; `none` with
+`IDEIL_CONFIG=off` or no `HOME`. -/
 def pathFor (env home : Option String) : Option System.FilePath :=
   ConfigDir.resolve env home "config"
 
@@ -37,7 +43,7 @@ initialize disabled : IO.Ref Bool ← IO.mkRef false
 /-- The config file in use, from the environment (`none`: off, or `disabled` is set). -/
 def path : IO (Option System.FilePath) := do
   if ← disabled.get then return none
-  return pathFor (← IO.getEnv "IDEIL_CONFIG") (← IO.getEnv "HOME")
+  return pathIn (← IO.getEnv "IDEIL_CONFIG") (← ConfigDir.dir)
 
 /-- `none`: no config file in use (`off`); `some none`: in use but absent or unreadable. -/
 def load : IO (Option (Option UIConfig)) := do

@@ -70,6 +70,8 @@ import LeanTests.R6A4Resize
 import LeanTests.R6A1bLogo
 import LeanTests.R6D1Help
 import LeanTests.R6B2Helpers
+import LeanTests.R6F6Home
+import LeanTests.R6F6Fixes
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
 
@@ -534,6 +536,8 @@ def main : IO UInt32 := do
   R6F2Misc.run ck  -- the small rows
   R6D1Help.run ck  -- keyed servers, the Help menu
   R6B2Helpers.run ck  -- the shared production helpers
+  R6F6Home.run ck  -- one settings directory for every per-user file
+  R6F6Fixes.run ck  -- the second QA pass's fixes
   -- the hit path and the frame, pinned over a matrix of states
   R6B5aHit.run ck
   -- the find bar's and the key reference's view models

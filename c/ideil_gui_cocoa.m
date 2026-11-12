@@ -10,7 +10,7 @@
 #import <Cocoa/Cocoa.h>
 #include <unistd.h>
 
-static NSString *g_lean; static NSArray<NSString *> *g_files;  /* ~/.elan/bin/lean; the document */
+static NSString *g_lean; static NSArray<NSString *> *g_files;  /* $ELAN_HOME/bin/lean; the document */
 
 /* The trimmed standard output of running `cmd args` ("" when it cannot start or runs past `limit` seconds:
  * elan resolving a channel such as `stable` outside a project asks the network, 8-11 s on a slow link). */
@@ -72,7 +72,8 @@ static void __attribute__((noreturn)) noToolchain(void) {
 char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
   @autoreleasepool {
     if (![NSBundle.mainBundle.bundlePath hasSuffix:@".app"]) return argv;
-    g_lean = [NSHomeDirectory() stringByAppendingPathComponent:@".elan/bin/lean"];
+    const char *eh = getenv("ELAN_HOME");  /* elan's own variable, else ~/.elan (a test's HOME is a scratch one) */
+    g_lean = eh && *eh ? [@(eh) stringByAppendingPathComponent:@"bin/lean"] : [NSHomeDirectory() stringByAppendingPathComponent:@".elan/bin/lean"];
     if (access(g_lean.fileSystemRepresentation, X_OK) != 0) noToolchain();
     NSMutableArray<NSString *> *args = [NSMutableArray array];
     for (int i = 1; i < *argc; i++) if (strncmp(argv[i], "-psn_", 5) != 0) [args addObject:@(argv[i])];

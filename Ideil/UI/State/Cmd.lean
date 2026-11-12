@@ -40,7 +40,8 @@ inductive AppJob where
   | setFontSize (px : Nat)
   /-- Read the recovery copy `<path>.ideil-recover` (answer: `AppMsg.recoveryLoaded`). -/
   | readRecovery (path : System.FilePath)
-  /-- Write the theme file, `~/.config/ideil/theme.conf` (answer: `AppMsg.themeSaved`). -/
+  /-- Write the theme file, `theme.conf` in the settings directory (answer:
+  `AppMsg.themeSaved`). -/
   | saveTheme (spec : ThemeSpec)
   /-- Write the UI config, `~/.config/ideil/config` (synchronous; answer: `AppMsg.configSaved`). -/
   | saveConfig (cfg : UIConfig)
@@ -74,8 +75,8 @@ inductive AppJob where
   | gitRun (root : System.FilePath) (args : Array String) (what : String)
   /-- Read `path` as text for a diff (answer: `AppMsg.fileRead path`). -/
   | readFile (path : System.FilePath)
-  /-- The theme editor's Save: the theme file, or `~/.config/ideil/theme.conf` even
-  with `IDEIL_THEME=off` (answer: `AppMsg.themeSaved`). -/
+  /-- The theme editor's Save: the theme file in use, as `saveTheme` (nothing with
+  `IDEIL_THEME=off`; answer: `AppMsg.themeSaved`). -/
   | saveThemeHome (spec : ThemeSpec)
   /-- A native Open Folder / Open File dialog starting in `startDir` (synchronous in the
   GUI; answer: `AppMsg.pathPicked`). -/

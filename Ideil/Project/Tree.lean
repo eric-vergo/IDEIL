@@ -113,10 +113,15 @@ disable it (unlike the other settings files, `Project/ConfigDir.lean`). -/
 def recentFileFor (env home : Option String) : Option System.FilePath :=
   ConfigDir.resolve env home "recent" (emptyIsOff := true)
 
+/-- `recentFileFor` in the settings directory `dir` (`ConfigDir.dir`). -/
+def recentFileIn (env : Option String) (dir : Option System.FilePath) :
+    Option System.FilePath :=
+  ConfigDir.resolveIn env dir "recent" (emptyIsOff := true)
+
 /-- `IDEIL_RECENT` overrides the file (`off` disables it, as the pty harness does). -/
 def recentFile : IO (Option System.FilePath) := do
   if ← recentDisabled.get then return none
-  return recentFileFor (← IO.getEnv "IDEIL_RECENT") (← IO.getEnv "HOME")
+  return recentFileIn (← IO.getEnv "IDEIL_RECENT") (← ConfigDir.dir)
 
 /-- Whether `p` is in a temporary directory (`$TMPDIR`, `/tmp`, `/private/tmp`,
 `/var/folders`): test runs and scratch copies, not worth a "recent" entry. -/
@@ -172,7 +177,8 @@ def projectsFileFor (env home : Option String) : Option System.FilePath :=
 /-- The recent-projects file in use (`none`: off, or `recentDisabled` is set). -/
 def projectsFile : IO (Option System.FilePath) := do
   if ← recentDisabled.get then return none
-  return projectsFileFor (← IO.getEnv "IDEIL_RECENT") (← IO.getEnv "HOME")
+  return (recentFileIn (← IO.getEnv "IDEIL_RECENT") (← ConfigDir.dir)).map fun f =>
+    (f.parent.getD ".") / "projects"
 
 /-- The recent projects of earlier sessions: existing directories only, no temporary paths, at
 most `recentMax`. -/

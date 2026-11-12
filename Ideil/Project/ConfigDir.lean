@@ -7,26 +7,41 @@ import Ideil.Rt.IO
 /-!
 # Settings-file plumbing
 
-The settings files under `~/.config/ideil/` (`config`, `commands`, `scratch`, `theme.conf`,
-`sessions/`, `recent`, `projects`) each take an `IDEIL_*` override, can be switched `off`, and are
-read and written the same way. Each owning module keeps its own API (`Config.load`,
-`Session.save`, …) and its `disabled` ref (set by the test mains); the shared parts live here.
+The settings files (in the default settings directory `~/.config/ideil/`: `config`, `commands`,
+`scratch`, `theme.conf`, `sessions/`, `recent`, `projects`) each take an `IDEIL_*` override, can
+be switched `off`, and are read and written the same way. Each owning module keeps its own API
+(`Config.load`, `Session.save`, …) and its `disabled` ref (set by the test mains); the shared
+parts live here.
+
+**One settings directory.** Every per-user file derives from one directory (`dir`, `dirFor`):
+
+1. `IDEIL_HOME=<dir>`: that directory; `IDEIL_HOME=off`: none (no per-user file at all, unless
+   its own variable names a path);
+2. else `IDEIL_CONFIG=<file>` (a path): that file's directory, so an isolated config takes every
+   other file with it (`IDEIL_CONFIG=/tmp/x/config` → `/tmp/x/theme.conf`, `/tmp/x/sessions/`, …);
+3. else `~/.config/ideil` (`$HOME`; no `HOME`: none).
+
+Each file's own variable still overrides its path (a path) or switches it off (`off`):
 
 **The per-file rules** (pinned by tests; do not unify them):
 
 | File | Variable | `off` | empty value | other words |
 |---|---|---|---|---|
-| `config` | `IDEIL_CONFIG` | none | the default path | — |
+| `config` | `IDEIL_CONFIG` | none | the directory's | — |
 | `commands` | (beside `config`) | with `config` | with `config` | — |
-| `scratch` | `IDEIL_SCRATCH_HISTORY` | none | the default path | — |
-| `sessions/` | `IDEIL_SESSION` | none | the default path | — |
-| `theme.conf` | `IDEIL_THEME` | none | the default path | `light`, `dark`: the default path |
+| `scratch` | `IDEIL_SCRATCH_HISTORY` | none | the directory's | — |
+| `sessions/` | `IDEIL_SESSION` | none | the directory's | — |
+| `theme.conf` | `IDEIL_THEME` | none | the directory's | `light`, `dark`: the directory's |
 | `recent` | `IDEIL_RECENT` | none | **off** | — |
 | `projects` | (beside `recent`) | with `recent` | **off** | — |
 | blueprint cache | `IDEIL_BLUEPRINT_CACHE` | none | see below | — |
 
-The blueprint cache directory (`BlueprintCache.dirFor`) for an empty value is `IDEIL_CONFIG`'s
-sibling `blueprint-cache/`, else the platform cache directory.
+`IDEIL_CONFIG=off` switches only the config file (and `commands`) off; the directory is then
+`IDEIL_HOME`'s or `~/.config/ideil`. The pure `pathFor env home` functions of the owners are the
+rules for the default directory (`$HOME/.config/ideil`); `pathIn env dir` takes the directory.
+
+The blueprint cache directory (`BlueprintCache.dirFor`) is `<dir>/blueprint-cache` when the
+settings directory was moved (rule 1 or 2), else the platform cache directory.
 
 File **names on disk** are fixed by the owners: `Session.fileName` (the unpadded hex of the root
 string's hash, no extension) and `BlueprintCache.fileIn` (16 hex digits of another hash, `.json`)
@@ -47,17 +62,42 @@ namespace Ideil.Project.ConfigDir
 /-- `~/.config/ideil` for the home directory `home`. -/
 def configHome (home : System.FilePath) : System.FilePath := home / ".config" / "ideil"
 
-/-- The settings file `name` for an override value `env` and `$HOME` (`none`: off, or no `HOME`
-for the default): `off` is off; an empty value is the default path (`emptyIsOff`: off instead);
-a value in `defaultWords` is the default path; anything else is the path itself. -/
-def resolve (env home : Option String) (name : String) (emptyIsOff : Bool := false)
-    (defaultWords : List String := []) : Option System.FilePath :=
-  let dflt := home.map fun h => configHome h / name
+/-- The settings directory for `IDEIL_HOME`, `IDEIL_CONFIG` and `$HOME` (`none`: no per-user
+files); see the module doc. -/
+def dirFor (ideilHome config home : Option String) : Option System.FilePath :=
+  match ideilHome with
+  | some "off" => none
+  | some v => if v.isEmpty then fromConfig else some v
+  | none => fromConfig
+where
+  /-- Rule 2, else rule 3. -/
+  fromConfig : Option System.FilePath :=
+    match config with
+    | some c =>
+      if c.isEmpty || c == "off" then home.map configHome
+      else some ((c : System.FilePath).parent.getD ".")
+    | none => home.map configHome
+
+/-- The settings directory of this process (`dirFor` of the environment). -/
+def dir : IO (Option System.FilePath) := do
+  return dirFor (← IO.getEnv "IDEIL_HOME") (← IO.getEnv "IDEIL_CONFIG") (← IO.getEnv "HOME")
+
+/-- The settings file `name` for an override value `env` in the settings directory `dir`
+(`none`: off, or no directory): `off` is off; an empty value is `dir / name` (`emptyIsOff`: off
+instead); a value in `defaultWords` is `dir / name`; anything else is the path itself. -/
+def resolveIn (env : Option String) (dir : Option System.FilePath) (name : String)
+    (emptyIsOff : Bool := false) (defaultWords : List String := []) : Option System.FilePath :=
+  let dflt := dir.map (· / name)
   match env with
   | some "off" => none
   | some v => if v.isEmpty then (if emptyIsOff then none else dflt)
               else if defaultWords.contains v then dflt else some v
   | none => dflt
+
+/-- `resolveIn` in the default directory `~/.config/ideil` of `$HOME` (`home`). -/
+def resolve (env home : Option String) (name : String) (emptyIsOff : Bool := false)
+    (defaultWords : List String := []) : Option System.FilePath :=
+  resolveIn env (home.map configHome) name emptyIsOff defaultWords
 
 /-- `p`'s real path (`realpath(3)`: symlinks resolved, `/tmp/…` and `/private/tmp/…` one
 spelling), or `p` as given when that fails (a path that does not exist). -/

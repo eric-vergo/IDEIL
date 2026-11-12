@@ -313,3 +313,5 @@ IdeilGui.lean
 Main.lean
 EngineMain.lean
 lakefile.lean
+LeanTests/R6F6Home.lean
+LeanTests/R6F6Fixes.lean
