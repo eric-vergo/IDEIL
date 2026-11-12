@@ -19,7 +19,7 @@ targets. Every pointer question of the frame is a lookup in it:
 - `targets`, `find?`, `lines`: the named targets (`PxTargets`).
 
 A surface on its view model contributes a layer made from its painter's hit rectangles
-(`VM.Layer.ofHits`: the title bar does); the others still answer through their own point-to-cell
+(`VM.Layer.ofHits`, `VM.Layer.modal`: the title bar, the find widget, the key reference do); the others still answer through their own point-to-cell
 functions (`VM.Layer.ofCellAt`), with the frame's layout handed to them.
 -/
 
@@ -40,8 +40,10 @@ structure Map where
   /-- The named targets (`PxTargets.targets`), computed on first use. -/
   targets : Thunk (Array (String × PxRect))
 
-/-- The layers of a pixel layout `p` of state `s` (layout `l`, tab strips `strips`). -/
-def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTabs.Strip)) : Array Layer := Id.run do
+/-- The layers of a pixel layout `p` of state `s` (layout `l`, tab strips `strips`, the find widget
+`find`). -/
+def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTabs.Strip))
+    (find : Option (Find.FindVM × Hits Find.Target)) : Array Layer := Id.run do
   let cells (sf : Surface) (f : Nat → Nat → Option (Nat × Nat)) : Layer := Layer.ofCellAt sf s.cols s.rows f
   let ts := PxFrame.tiles s (l := l)
   let inCard (x y : Nat) : Bool := [p.title, p.sidebar, p.editor, p.panel].any (·.contains x y)
@@ -58,10 +60,9 @@ def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTa
   let bars := Thunk.mk fun _ => PxCrumbs.bars s l
   let infoRows := Thunk.mk fun _ => PxInfoBody.rows? s l
   let dialog := PxDialog.geo? s l
-  let help := PxHelp.geo? s l
+  let help := PxHelp.frame? s l
   let menu := PxMenu.boxes s l
   let pick := PxPick.geo? s l
-  let find := PxFind.geo? s l
   let hover := Thunk.mk fun _ => (PxHover.suggestGeo? s l, PxHover.hoverGeo? s l)
   let welcome := Thunk.mk fun _ => PxWelcome.area? s l
   let themeEd := Thunk.mk fun _ => PxThemeEd.geo? s l
@@ -75,7 +76,7 @@ def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTa
     else .pass
   out := out.push { surface := .status, answer := fun x y _ => statusCell x y }
   out := out.push (cells .dialog fun x y => PxDialog.cellAt? s x y l dialog)  -- round 5 V3: a dialog is modal
-  out := out.push (cells .help fun x y => PxHelp.cellAt? s x y l help)  -- round 5 V5: the key reference is modal
+  if let some (vm, hs) := help then out := out.push (PxHelp.layer vm s hs)  -- round 5 V5: the key reference is modal
   if let some t := PxTitle.layer s l then out := out.push t
   -- an open menu, then an open quick pick, take every point (outside their boxes the cell under the
   -- point unless their own cells are there)
@@ -83,7 +84,7 @@ def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTa
     out := out.push { surface := .menu, answer := fun x y strict => answerOf (PxMenu.cellAt? s x y (plain x y strict) l menu) }
   if pick.isSome then
     out := out.push { surface := .pick, answer := fun x y strict => answerOf (PxPick.cellAt? s x y (plain x y strict) l pick) }
-  out := out.push (cells .find fun x y => PxFind.cellAt? s x y l find)
+  if let some ly := find.bind fun (vm, hs) => PxFind.layer vm l hs then out := out.push ly
   -- round 5 V5: the hover and the suggest widget (over the editor's cells)
   out := out.push (cells .hover fun x y => PxHover.cellAt? s x y (p.cellAt? ts x y false) l hover.get.1 hover.get.2)
   out := out.push (cells .scroll fun x y => PxScroll.cellAt? s x y l sliders.get)  -- a slider, the side bar's sash
@@ -100,13 +101,12 @@ def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTa
   out := out.push { surface := .canvas, answer := fun x y strict => answerOf (plain x y strict) }
   return out
 
-/-- The press actions of state `s` (layout `l`, tab strips `strips`); `gitPt`: where Source Control's
-press goes. -/
-def actionsOf (s : State) (l : Layout) (strips : Thunk (Array PxTabs.Strip)) (gitPt : Unit → Option (Nat × Nat)) :
-    Array ActionLayer :=
-  let find := Thunk.mk fun _ => PxFind.geo? s l
+/-- The press actions of state `s` (layout `l`, tab strips `strips`, the find widget `find`);
+`gitPt`: where Source Control's press goes. -/
+def actionsOf (s : State) (l : Layout) (strips : Thunk (Array PxTabs.Strip))
+    (find : Option (Find.FindVM × Hits Find.Target)) (gitPt : Unit → Option (Nat × Nat)) : Array ActionLayer :=
   #[{ surface := .find, action? := fun x y =>  -- the chevron: Replace
-        if PxFind.toggleAt? s x y l find.get then some (.cmd .findReplace) else none },
+        find.bind fun (vm, hs) => PxFind.toggleAction? vm hs x y },
     { surface := .tabs, action? := fun x y =>
         (PxTabs.actionAt? s x y l strips.get).map fun | .inl c => .cmd c | .inr (c, r) => .rightCell c r },
     { surface := .side, action? := fun x y =>
@@ -119,8 +119,9 @@ def Map.of (s : State) : Map :=
   let targets := Thunk.mk fun _ => PxTargets.targets s l
   let gitPt := fun _ => (PxTargets.findIn? targets.get "status:gitRefresh").map (·.centre)
   let strips := Thunk.mk fun _ => PxTabs.strips s l
+  let find := PxFind.frame? s l
   match l.px with
-  | some p => { s, l, layers := layersOf s l p strips, actions := actionsOf s l strips gitPt, targets }
+  | some p => { s, l, layers := layersOf s l p strips find, actions := actionsOf s l strips find gitPt, targets }
   | none => { s, l, layers := #[], actions := #[], targets }
 
 namespace Map

@@ -107,22 +107,22 @@ def dialogPointer? (s : State) (col row : Nat) : Option Bool :=
 the wheel scrolls it; everything else is swallowed. -/
 def helpMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .help then none else
-  let r := KeyMap.helpRect s.cols s.rows s.isGui
   let scrollTo (n : Nat) : State × Array Cmd :=
     ({ s with helpScroll := min n (KeyMap.helpMaxScroll s.rows s.isGui) }, #[])
   match m.kind with
   | .press =>
     if m.button != .left then some (s, #[]) else
-    if KeyMap.helpCloseAt s.cols s.rows s.isGui m.col m.row || !r.contains m.col m.row then
-      some ({ s with mode := .normal, helpScroll := 0 }, #[])
-    else some (s, #[])
+    -- `[×]` or outside the box closes; inside, the press is swallowed
+    if (VM.CellHit.CellMap.of s).targetAt? m.col m.row == some (.help .box) then some (s, #[])
+    else some ({ s with mode := .normal, helpScroll := 0 }, #[])
   | .wheelUp => some (scrollTo (s.helpScroll - min s.helpScroll wheelLines))
   | .wheelDown => some (scrollTo (s.helpScroll + wheelLines))
   | _ => some (s, #[])
 
 /-- The GUI pointer over the key reference: a hand on `[×]`. -/
 def helpPointer? (s : State) (col row : Nat) : Option Bool :=
-  if s.mode != .help then none else some (KeyMap.helpCloseAt s.cols s.rows s.isGui col row)
+  if s.mode != .help then none else
+  some ((VM.CellHit.CellMap.of s).targetAt? col row == some (.help .close))
 
 /-- M1's pointer rule for `IdeilGui.Loop.shapeAt`: the dialog, the key reference, the popups, the
 find bar's buttons (`some true` = hand). -/

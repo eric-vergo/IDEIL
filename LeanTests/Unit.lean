@@ -1645,7 +1645,8 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "QA5-12 tree name ellipsis" (scrT.rowText 1 == "     a_rather_long…│")
   -- one count; the replace key is a parameter
   let ff : FindState := { query := "ab" }
-  let (scrF, _) := ff.draw (Screen.blank 80 1) ⟨0, 0, 80, 1⟩ Theme.dark "Cmd-H"
+  let (scrF, _) :=
+    CellFind.cells (Screen.blank 80 1) (VM.Find.ofFind ff "Cmd-H") ⟨0, 0, 80, 1⟩ Theme.dark
   check r "QA5-13 GUI replace key" (((scrF.rowText 0).splitOn "Cmd-H replace").length == 2)
   -- gutter width by line count, 6 columns under 1000 lines
   check r "QA5-14 gutter widths" (Layout.gutterColsFor 999 == 6 && Layout.gutterColsFor 1000 == 7 &&

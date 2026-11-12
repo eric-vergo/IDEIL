@@ -73,8 +73,32 @@ deriving Repr, BEq, Inhabited
 /-- A pixel painter's hit rectangles, keyed by semantic target (later entries are on top). -/
 abbrev Hits (τ : Type) := Array (τ × PxRect)
 
-/-- A cell painter's hit rectangles, keyed by semantic target. -/
+/-- A cell painter's hit rectangles, keyed by semantic target (later entries are on top). -/
 abbrev CellHits (τ : Type) := Array (τ × Rect)
+
+/-- The topmost target whose rectangle holds window point (x, y). -/
+def Hits.at? {τ : Type} (hs : Hits τ) (x y : Nat) : Option τ :=
+  (hs.findRev? (·.2.contains x y)).map (·.1)
+
+/-- The rectangle of target `t` (its first entry). -/
+def Hits.get? {τ : Type} [BEq τ] (hs : Hits τ) (t : τ) : Option PxRect :=
+  (hs.find? (·.1 == t)).map (·.2)
+
+/-- The topmost target under the pointer `pt` (a painter's hover: `hits.hover? s.hoverPt`). -/
+def Hits.hover? {τ : Type} (hs : Hits τ) (pt : Option (Nat × Nat)) : Option τ :=
+  pt.bind fun (x, y) => hs.at? x y
+
+/-- The topmost target whose cells hold (`col`, `row`). -/
+def CellHits.at? {τ : Type} (hs : CellHits τ) (col row : Nat) : Option τ :=
+  (hs.findRev? (·.2.contains col row)).map (·.1)
+
+/-- The cells of target `t` (its first entry). -/
+def CellHits.get? {τ : Type} [BEq τ] (hs : CellHits τ) (t : τ) : Option Rect :=
+  (hs.find? (·.1 == t)).map (·.2)
+
+/-- Cell hits as the targets of a wider type (a surface's targets inside the cell map's sum). -/
+def CellHits.lift {τ σ : Type} (f : τ → σ) (hs : CellHits τ) : CellHits σ :=
+  hs.map fun (t, r) => (f t, r)
 
 /-- A semantic target's name: its scripted-GUI `@name` and its targets-file line. -/
 class Named (τ : Type) where
@@ -92,17 +116,28 @@ structure Layer where
 
 namespace Layer
 
-/-- A layer from a painter's hit rectangles: the first rectangle (in order) holding the point gives
-its target's hit; elsewhere inside `region` `inside` (by default the point stands for no cell);
-outside `region` the next layer answers. -/
+/-- A layer from a painter's hit rectangles: the topmost rectangle (the last in order) holding the
+point gives its target's hit; elsewhere inside `region` `inside` (by default the point stands for no
+cell); outside `region` the next layer answers. -/
 def ofHits {τ : Type} (surface : Surface) (region : PxRect) (hits : Hits τ) (hitOf : τ → PointHit)
     (inside : Answer := .hit .offGrid) : Layer where
   surface
   answer x y _ :=
     if !region.contains x y then .pass else
-    match hits.find? (·.2.contains x y) with
-    | some (t, _) => .hit (hitOf t)
+    match hits.at? x y with
+    | some t => .hit (hitOf t)
     | none => inside
+
+/-- A modal layer from a painter's hit rectangles: it answers every point, the topmost rectangle
+holding it with its target's hit, any other point with `outside` (by default no cell: a press there
+lands outside the grid). -/
+def modal {τ : Type} (surface : Surface) (hits : Hits τ) (hitOf : τ → PointHit)
+    (outside : Answer := .hit .offGrid) : Layer where
+  surface
+  answer x y _ :=
+    match hits.at? x y with
+    | some t => .hit (hitOf t)
+    | none => outside
 
 /-- A layer from a surface's point-to-cell function in the shape the pixel modules had before their
 view models (`none`: not this surface's point; the cell `(cols, rows)`: no cell). -/

@@ -1,5 +1,6 @@
 import Ideil.UI.Reduce
 import Ideil.UI.KeyMap
+import Ideil.UI.VM.CellHit
 
 /-!
 # Find bar, panel tabs, diagnostics navigation, back / forward (WP2-P4)
@@ -84,7 +85,7 @@ def findShow (s : State) (f : FindState) (keep : Bool := false) : State :=
     | none => if keep || f.navigated then s else s.setCursorAt f.origin
   -- F1b (QA5-13): the count shows once: on the bar, or on the message line when the bar is
   -- too narrow for it
-  s.withMessage (if f.barShowsCount s.cols then "" else f.countText)
+  s.withMessage (if CellFind.showsCount f.countText s.cols then "" else f.countText)
 
 
 /-- Ctrl-F / Ctrl-H. Closed: open the bar with the selection (one line) or the last query.
@@ -237,9 +238,9 @@ def findButtonRun (s : State) (b : FindButton) : State × Array Cmd :=
 
 /-- Round 4 M1: the bar button under a cell (the GUI pointer is a hand there). -/
 def findButtonAt (s : State) (col row : Nat) : Option FindButton :=
-  match s.find? with
-  | some f => let l := layout s; if l.find.isEmpty then none else f.buttonAt l.find col row
-  | none => none
+  match (VM.CellHit.CellMap.of s).targetAt? col row with
+  | some (.find (.button b)) => some b
+  | _ => none
 
 -- M1 end
 
@@ -480,10 +481,10 @@ def p4Mouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     match s.find?, m.kind, m.button with
     | some f, .press, .left =>
       -- M1: the buttons first
-      match f.buttonAt l.find m.col m.row with
-      | some b => some (s.findButtonRun b)
-      | none =>
-      let field := if m.row == l.find.y || !f.showReplace then FindField.find else .replace
+      match (VM.CellHit.CellMap.of s l).targetAt? m.col m.row with
+      | some (.find (.button b)) => some (s.findButtonRun b)
+      | hit =>
+      let field := if hit == some (.find .replaceInput) then FindField.replace else .find
       let f := { f with focused := true, field }
       some (s.setFind { f with cursor := f.text.length }, #[])
     | _, _, _ => some (s, #[])
