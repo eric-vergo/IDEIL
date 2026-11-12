@@ -19,7 +19,9 @@
 # scripts/par.py on IDEIL_TEST_JOBS workers; the scripted ones are background instances
 # (IDEIL_GUI_BACKGROUND=1: never active, off-screen) without the GUI lock; idle_cpu takes the lock
 # itself (scripts/gui-lock.sh; re-entrant when the caller holds it); --no-idle leaves it out (a caller
-# that runs it in its own locked tail).
+# that runs it in its own locked tail). Round 6 W1: with the owner's watch toggle on for gui-regress or golden
+# (scripts/watch.sh), those flows run one at a time on the display (scripts/watch.sh drive); a flow that
+# fails watched runs once more hidden (`retried hidden`).
 # Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens] [--serial] [--no-idle] [--flow NAME]
 #   out-dir: default /tmp/ideil-gui-regress.<checkout name>; per-flow logs in <out-dir>/logs/<flow>.log
 #   --update-goldens: rewrite tests/gui/golden/*.png from this run (review them before committing)
@@ -157,14 +159,17 @@ all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click"; [ "$idl
 logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$jobs"
 for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f" "$out" "$f" "${GUI_REGRESS_UPDATE_GOLDENS:+ --update-goldens}" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)
-"${par[@]}" "$jobs" || fail=1
+wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-regress)"  # round 6 W1: the owner's watch toggle
+if [ -n "$wsel" ]; then bash scripts/watch.sh drive "$wsel" -- "${par[@]}" "$jobs" || fail=1; else "${par[@]}" "$jobs" || fail=1; fi
 if [ $fail = 1 ] && [ "$serial" = 0 ]; then  # a flow that failed in parallel: once more, alone
   fail=0
   for f in $all; do
     [ "$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")" = ok ] && continue
     cp "$logs/$f.log" "$logs/$f.log.first"
     if bash scripts/gui-regress.sh "$out" --flow "$f" ${GUI_REGRESS_UPDATE_GOLDENS:+--update-goldens} >"$logs/$f.log" 2>&1; then
-      sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; echo "gui-regress: retried alone: $f (failed in parallel, log $logs/$f.log.first; passed alone)"
+      w1=alone; [ -n "$wsel" ] && grep -q "^$f	" "$logs/watch-summary.tsv" 2>/dev/null && w1=hidden  # round 6 W1
+      how="failed in parallel"; [ "$w1" = hidden ] && how="failed while watched"
+      sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; echo "gui-regress: retried $w1: $f ($how, log $logs/$f.log.first; passed $w1)"
     else fail=1; fi
   done
 fi

@@ -34,6 +34,7 @@ args=("$work/review" "$work/review/Review/Basic.lean")
 [ "${V3_SHOTS_EMPTY:-0}" = 1 ] && args=()
 # shellcheck disable=SC2086
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
+[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }  # round 6 W1: watched (scripts/watch.sh)
 (cd "$work" && env IDEIL_GUI_BACKGROUND=$bg IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$cfg" IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=on \
   IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_GUI_STDERR=1 \
   IDEIL_GUI_SCRIPT="$script" IDEIL_GUI_SHOT_DIR="$out" IDEIL_GUI_SCALE=2 ${V3_SHOTS_ENV:-} \

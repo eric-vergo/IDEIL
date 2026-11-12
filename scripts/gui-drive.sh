@@ -18,6 +18,9 @@
 #   Round 6 X3: the app runs as a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: never
 #     active or frontmost, its windows off-screen), so no GUI lock is needed and runs can go in parallel;
 #     GUI_FOREGROUND=1 gives the visible, frontmost window of before (hold scripts/gui-lock.sh then).
+#   Round 6 W1: IDEIL_GUI_WATCH=1 (set by scripts/watch.sh drive for a watched flow, under the GUI lock): the
+#     background instance shown on the display (IDEIL_GUI_BACKGROUND=watch, c/ideil_gui_watch.m) on a paced
+#     copy of the script (scripts/watch.sh pace: idle time after shot / expect, before quit).
 #   GUI_DRIVE_NOBUILD=1: skip `lake build ideil-gui` (the suite runners build once first).
 #   GUI_DRIVE_BIN=<path>: run this executable instead of .lake/build/bin/ideil-gui (the bundled app's
 #     Contents/MacOS/IDEiL, which finds its manual and source in the bundle; implies no build).
@@ -61,6 +64,7 @@ log="$work/gui.log"
 # Round 6 T0: IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/decisions/WP6-T0-display.md).
 # Round 6 X3: a background instance unless GUI_FOREGROUND=1 (GUI_DRIVE_ENV can still override it).
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
+[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }  # round 6 W1
 # shellcheck disable=SC2086
 env IDEIL_GUI_BACKGROUND=$bg IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
   IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$bin" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
