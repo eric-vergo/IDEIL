@@ -31,6 +31,8 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.shellKey}
 
+{apiDecl Ideil.UI.State.keyOf}
+
 {apiDecl Ideil.UI.State.quitPromptFor}
 
 {apiDecl Ideil.UI.State.quitDialog}

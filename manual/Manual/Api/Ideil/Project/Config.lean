@@ -28,6 +28,8 @@ shortTitle := "Project.Config"
 tag := "api-Ideil.Project.Config-defs"
 %%%
 
+{apiDecl Ideil.Project.Config.pathIn}
+
 {apiDecl Ideil.Project.Config.pathFor}
 
 {apiDecl Ideil.Project.Config.disabled}

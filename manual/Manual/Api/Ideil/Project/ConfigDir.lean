@@ -30,6 +30,12 @@ tag := "api-Ideil.Project.ConfigDir-defs"
 
 {apiDecl Ideil.Project.ConfigDir.configHome}
 
+{apiDecl Ideil.Project.ConfigDir.dirFor}
+
+{apiDecl Ideil.Project.ConfigDir.dir}
+
+{apiDecl Ideil.Project.ConfigDir.resolveIn}
+
 {apiDecl Ideil.Project.ConfigDir.resolve}
 
 {apiDecl Ideil.Project.ConfigDir.canonical}

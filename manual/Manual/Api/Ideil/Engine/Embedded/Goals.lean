@@ -28,6 +28,10 @@ shortTitle := "Engine.Embedded.Goals"
 tag := "api-Ideil.Engine.Embedded.Goals-defs"
 %%%
 
+{apiDecl Ideil.Engine.Embedded.hypWidth}
+
+{apiDecl Ideil.Engine.Embedded.targetWidth}
+
 {apiDecl Ideil.Engine.Embedded.ppAt}
 
 {apiDecl Ideil.Engine.Embedded.ppLetValue}

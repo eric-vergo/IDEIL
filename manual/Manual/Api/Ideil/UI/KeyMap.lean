@@ -76,6 +76,12 @@ tag := "api-Ideil.UI.KeyMap-defs"
 
 {apiDecl Ideil.UI.KeyMap.shellKeysFor}
 
+{apiDecl Ideil.UI.KeyMap.keyName}
+
+{apiDecl Ideil.UI.KeyMap.shellLiteral}
+
+{apiDecl Ideil.UI.KeyMap.keyNames}
+
 {apiDecl Ideil.UI.KeyMap.referenceLines}
 
 {apiDecl Ideil.UI.KeyMap.helpLines}

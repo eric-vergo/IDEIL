@@ -28,6 +28,8 @@ shortTitle := "Project.ThemeFile"
 tag := "api-Ideil.Project.ThemeFile-defs"
 %%%
 
+{apiDecl Ideil.Project.ThemeFile.pathIn}
+
 {apiDecl Ideil.Project.ThemeFile.pathFor}
 
 {apiDecl Ideil.Project.ThemeFile.disabled}

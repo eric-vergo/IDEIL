@@ -28,6 +28,8 @@ shortTitle := "Project.Session"
 tag := "api-Ideil.Project.Session-defs"
 %%%
 
+{apiDecl Ideil.Project.Session.dirIn}
+
 {apiDecl Ideil.Project.Session.dirFor}
 
 {apiDecl Ideil.Project.Session.disabled}

@@ -44,6 +44,8 @@ tag := "api-Ideil.Project.Tree-defs"
 
 {apiDecl Ideil.Project.Tree.recentFileFor}
 
+{apiDecl Ideil.Project.Tree.recentFileIn}
+
 {apiDecl Ideil.Project.Tree.recentFile}
 
 {apiDecl Ideil.Project.Tree.isTempPath}

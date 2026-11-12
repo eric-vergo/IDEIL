@@ -57,6 +57,10 @@ tag := "api-Ideil.Project.Workspace-defs"
 
 {apiDecl Ideil.Project.toolchainBin?}
 
+{apiDecl Ideil.Project.parseToolchain}
+
+{apiDecl Ideil.Project.Workspace.toolchainProblem?}
+
 {apiDecl Ideil.Project.binDir}
 
 {apiDecl Ideil.Project.blueprintOutDir}

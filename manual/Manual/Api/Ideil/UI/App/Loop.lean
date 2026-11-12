@@ -31,11 +31,17 @@ tag := "api-Ideil.UI.App.Loop-defs"
 
 {apiDecl Ideil.UI.stampClicks}
 
+{apiDecl Ideil.UI.eventWhat}
+
+{apiDecl Ideil.UI.reportFault}
+
 {apiDecl Ideil.UI.applyEvents}
 
 {apiDecl Ideil.UI.afterTick}
 
 {apiDecl Ideil.UI.drainJobs}
+
+{apiDecl Ideil.UI.signalQuit}
 
 {apiDecl Ideil.UI.tickOnce}
 

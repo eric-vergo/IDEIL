@@ -74,3 +74,5 @@ tag := "api-Ideil.UI.Git-defs"
 {apiDecl Ideil.UI.Git.dirsOf}
 
 {apiDecl Ideil.UI.GitState.markOf}
+
+{apiDecl Ideil.UI.Git.failReason}

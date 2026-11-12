@@ -28,6 +28,8 @@ shortTitle := "Project.ScratchFile"
 tag := "api-Ideil.Project.ScratchFile-defs"
 %%%
 
+{apiDecl Ideil.Project.ScratchFile.pathIn}
+
 {apiDecl Ideil.Project.ScratchFile.pathFor}
 
 {apiDecl Ideil.Project.ScratchFile.disabled}

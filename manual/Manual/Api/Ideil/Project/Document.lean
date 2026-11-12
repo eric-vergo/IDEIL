@@ -41,4 +41,6 @@ tag := "api-Ideil.Project.Document-defs"
 
 {apiDecl Ideil.Core.Document.load}
 
+{apiDecl Ideil.Core.Document.isFilePath}
+
 {apiDecl Ideil.Core.Document.save}

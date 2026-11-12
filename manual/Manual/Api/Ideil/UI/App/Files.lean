@@ -31,6 +31,8 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.recoveryPath}
 
+{apiDecl Ideil.UI.dropRecoveryOf}
+
 {apiDecl Ideil.UI.diskText}
 
 {apiDecl Ideil.UI.probeImage}

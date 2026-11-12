@@ -40,3 +40,9 @@ tag := "api-Ideil.UI.Launch-defs"
 {apiDecl Ideil.UI.Launch.splitArgs}
 
 {apiDecl Ideil.UI.Launch.guiFont}
+
+{apiDecl Ideil.UI.Launch.processFilePid?}
+
+{apiDecl Ideil.UI.Launch.staleAgeS}
+
+{apiDecl Ideil.UI.Launch.cleanStale}

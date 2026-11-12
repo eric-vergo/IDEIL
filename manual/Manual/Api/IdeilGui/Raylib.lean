@@ -164,6 +164,10 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.targetsPath}
 
+{apiDecl IdeilGui.Raylib.geometryPath}
+
+{apiDecl IdeilGui.Raylib.removeProcessFiles}
+
 {apiDecl IdeilGui.Raylib.paletteRef}
 
 {apiDecl IdeilGui.Raylib.rlSetColors}
