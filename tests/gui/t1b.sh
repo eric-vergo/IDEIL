@@ -5,7 +5,7 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture ownsrc noper fresh infoview chrome search
-#        outline v5 (default: all)
+#        outline v5 interrupt (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -15,7 +15,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5}"
+flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5 interrupt}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -80,6 +80,9 @@ for f in $flows; do
         w="$(mktemp -d /tmp/ideil-t1b-outline.XXXXXX)"
         run t1b_outline "$w" "IDEIL_ENGINE=$eng IDEIL_INFOVIEW_AUTO=off" tests/fixtures/nav.lean && rm -rf "$w"
       done ;;
+    interrupt)  # a reload overtaken by a navigation is not a failed load (the manual's stand-in: the fixture site)
+      w="$(mktemp -d /tmp/ideil-t1b-interrupt.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
+      run f5_web_interrupt "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs" tests/fixtures/ok.lean && rm -rf "$w" ;;
     v5)  # V5's pixel pages and popups (key reference, suggest, hover)
       w="$(mktemp -d /tmp/ideil-t1b-v5.XXXXXX)"; run t1b_v5 "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/ok.lean && rm -rf "$w" ;;
     *) echo "t1b: unknown flow $f"; fail=1 ;;

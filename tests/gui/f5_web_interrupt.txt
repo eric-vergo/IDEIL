@@ -1,0 +1,45 @@
+# A reload overtaken by a navigation is not a failed load (tests/gui/t1b.sh flow `interrupt`): the manual
+# (IDEIL_DOCS: a copy of the fixture site) in a web tab; ⟳ and, 0 to 60 ms later, a page script's navigation
+# to another page (the two race; whichever wins, its page shows). After each: no tab is marked failed and the
+# page is not the error page.
+resize 140 40
+wait 1500
+menu Help Documentation
+expect 20000 page 1 title ~ Fixture
+wait 1000
+mouse click @web:reload
+web 1 eval location.href='/Chapter-One/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+mouse click @web:reload
+wait 10
+web 1 eval location.href='/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+mouse click @web:reload
+wait 20
+web 1 eval location.href='/Chapter-One/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+mouse click @web:reload
+wait 30
+web 1 eval location.href='/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+mouse click @web:reload
+wait 45
+web 1 eval location.href='/Chapter-One/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+mouse click @web:reload
+wait 60
+web 1 eval location.href='/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+quit

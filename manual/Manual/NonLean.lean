@@ -401,7 +401,7 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
   script's are only reported), links to other origins open in the system browser, navigations,
   loads, history and titles are reported to Lean. Why not Lean: Objective-C (ARC): WebKit's
   delegate protocols. Licence: Apache-2.0. Defines `originOf`, `ideil_webview_set_home`,
-  `external`, `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`.
+  `external`, `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
 
 
 # macOS app shell
