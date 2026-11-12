@@ -1,0 +1,9 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# R (round 6): idle CPU with a web tab (the Noperthedron site) in front
+resize 1440 900 pt
+wait 2000
+menu Blueprint Open
+expect 120000 page 1 title = Noperthedron
+wait 200000
+quit

@@ -1,0 +1,47 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# R (round 6): blueprint on rok: first open, Close Web View, second open (fresh; the stamped log times it), then three
+# prose edits of the Introduction chapter in the other group, each saved: the resident rebuild, the open page reloads
+# (save -> the marker on the page; IDEIL_BLUEPRINT_TRACE / IDEIL_WEB_TRACE give the steps).
+resize 1440 900 pt
+wait 2000
+menu Blueprint Open
+expect 900000 page 1 title ~ Rokicki
+probe freshness
+menu View Close Web View
+expect 10000 webtabs !~ http
+menu Blueprint Open
+expect 60000 page 2 title ~ Rokicki
+probe freshness
+web 2 eval location.href = location.origin + '/Introduction/'
+expect 20000 page 2 url ~ Introduction
+menu Go Go to File…
+type blueprint/RokickiBlueprint/Introduction.lean
+wait 1500
+key Enter
+expect 20000 tab = Introduction.lean
+menu View Move Tab to Other Group
+wait 1500
+probe tabs
+probe tabs2
+menu Go Go to Line…
+type 25:1
+key Enter
+type RsixMARKone
+key s-s
+expect 10000 dirty = false
+expect 900000 page 2 js document.body.innerText.includes('RsixMARKone') = true
+probe freshness
+wait 8000
+type RsixMARKtwo
+key s-s
+expect 10000 dirty = false
+expect 900000 page 2 js document.body.innerText.includes('RsixMARKtwo') = true
+shot r_rok_reload2.png
+wait 8000
+type RsixMARKthree
+key s-s
+expect 10000 dirty = false
+expect 900000 page 2 js document.body.innerText.includes('RsixMARKthree') = true
+shot r_rok_reload3.png
+quit

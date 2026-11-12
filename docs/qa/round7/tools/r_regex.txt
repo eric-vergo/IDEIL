@@ -1,0 +1,27 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# R (round 6): the regex step budget is visible: the find bar's count and Find in Files' tab (QA9-513), on a
+# file with a 20,000-character line; the folder has a second short file.
+resize 1440 900 pt
+wait 1500
+menu Edit Find
+wait 300
+key s-A-r
+type a*x|a
+wait 2500
+probe screen
+shot r_regex_findbar.png
+key Esc
+menu View Command Palette…
+wait 300
+type Search: Toggle Regular Expression
+wait 400
+key Enter
+menu Edit Find in Files…
+type a*x|a
+key Enter
+wait 5000
+probe search
+probe screen
+shot r_regex_files.png
+quit

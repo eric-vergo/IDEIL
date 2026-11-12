@@ -1,0 +1,10 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# R (round 6): a loose file (no lean-toolchain) elaborates although lean / elan first on PATH never answer
+# (QA9-603); run with ENV="PATH=<dir of sleeping fakes>:/usr/bin:/bin".
+resize 1440 900 pt
+expect 40000 diags != 0
+probe diags
+probe chrome
+shot r_loose_offline.png
+quit
