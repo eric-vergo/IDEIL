@@ -19,18 +19,19 @@ size as IDEiL's runner (FE2), with a pinned copy of VS Code that is separate fro
 
 Run: `bash tests/parity/vscode/fetch.sh` once (again after a reboot only if the scratch folder is gone), then
 `bash tests/parity/vscode/run.sh <prepare|launch|feel|large|lean|pnt> [--runs 5] [--project DIR]`. Results:
-`/Users/eric/ideil-scratch/vscode/results/<date>/<session>.json`; the summary is `docs/qa/round8/parity/VSCODE.md`.
+`$VSCODE_SCRATCH/results/<date>/<session>.json` (default `/tmp/ideil-vscode`); the summary is `docs/qa/round8/parity/VSCODE.md`.
 
 ## Decisions
 
-1. **The scratch folder is `/Users/eric/ideil-scratch/vscode/`**, not `/tmp`: PLAN-7 §5 recommends a folder that
-   survives a reboot so the 356 MB copy is fetched once. It is outside every checkout and `/Applications`, has a
-   `.metadata_never_index` marker, and holds the archive, the app, the extensions, the profile template, the run
-   profiles and the results.
+1. **The scratch folder is `/tmp/ideil-vscode`** (`VSCODE_SCRATCH` overrides it; no user path in any script):
+   outside the home folder, every checkout and `/Applications`. A reboot empties it; `fetch.sh` re-creates it from
+   the pinned URLs and SHA-256s (about 361 MB of downloads) and `run.sh prepare` re-creates the profile template.
+   (The first sessions used a folder in the home directory, which was not agreed; it was moved, see the status file.)
 2. **The copy gets its own identity.** After Microsoft's signature is verified on the unpacked archive, its
    `Info.plist` gets the bundle id `local.parityharness.code` (no product prefix that a home guard watches), loses its
    URL schemes, document types and type declarations (Launch Services can never offer it as a handler), and is
-   re-signed ad hoc. Its name stays `Code`: Electron finds its helper apps by that name (a renamed bundle crashed at
+   re-signed ad hoc. The extension is unpacked from the pinned `.vsix` and indexed by hand: the copy's CLI
+   would also fetch the extension's pack member (`tombi-toml.tombi`) from the Marketplace. Its name stays `Code`: Electron finds its helper apps by that name (a renamed bundle crashed at
    start). After every session `lsregister -u` is run on the copy's path only.
 3. **Every process of the copy runs inside a seatbelt fence** (`sandbox-exec`, `drive.mjs` `fence`): no preferences
    write at all (cfprefsd writes an app's defaults to the real `~/Library/Preferences` whatever `HOME` and

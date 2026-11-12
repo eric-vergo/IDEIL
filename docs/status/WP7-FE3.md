@@ -1,14 +1,15 @@
 # WP7-FE3 status: the VS Code side-by-side harness
 
-Branch `wt-fe3` (worktree `/Users/eric/Github/IDEIL-wt-fe3`), cut from `ae46c73d`. Model: Opus, role `ideil-qa`.
+Branch `wt-fe3` (worktree `../IDEIL-wt-fe3`), cut from `ae46c73d`. Model: Opus, role `ideil-qa`.
 Spec: `docs/PLAN-7.md` §3.1 FE3. Decision file: `docs/decisions/WP7-FE3-vscode-harness.md`.
 
 ## Pins and scratch folder
 
 - VS Code 1.145.3 (`dcd3ad6e`), darwin-arm64 zip from Microsoft's host, 356,157,412 bytes, SHA-256 in
   `tests/parity/vscode/pins.txt`; lean4 extension 0.0.241 from Open VSX, 5,571,991 bytes.
-- Scratch folder `/Users/eric/ideil-scratch/vscode/` (outside every checkout and `/Applications`; kept across reboots;
-  `.metadata_never_index`). Re-fetch: `bash tests/parity/vscode/fetch.sh`.
+- Scratch folder `/tmp/ideil-vscode` (`VSCODE_SCRATCH`; outside the home folder, every checkout and `/Applications`;
+  `.metadata_never_index`). After a reboot: `bash tests/parity/vscode/fetch.sh` (re-fetches and verifies), then
+  `bash tests/parity/vscode/run.sh prepare`.
 
 ## Step log
 
@@ -57,3 +58,22 @@ HOME (it left no file of its own in the real home: checked below).
 (`Code/User/globalStorage`, `agent-host-config.json`) and system files (`ContextStoreAgent.plist`,
 `com.apple.corespotlightui.plist`, `com.apple.spaces.plist`, the sharedfilelist folder above); no new file named for
 the copy anywhere under `~/Library` (`find ~/Library -maxdepth 3 -iname '*parityharness*'`: none), no new crash report.
+
+## Downloads, and the scratch folder's first place (overseer's request)
+
+| What | Size | Host | SHA-256 |
+|---|---|---|---|
+| `VSCode-darwin-arm64.zip` 1.145.3 | 356,157,412 bytes (stated before the fetch; under the 400 MB limit) | `vscode.download.prss.microsoft.com` (via `update.code.visualstudio.com`) | `c81d0770…aa945167` (pins.txt; Microsoft's API value, matched) |
+| `leanprover.lean4-0.0.241.vsix` | 5,571,991 bytes | `open-vsx.org` → `openvsx.eclipsecontent.org` | `874950b4…9985f2c0` (computed at the first fetch; Open VSX published none) |
+| `tombi-toml.tombi` 1.11.2 darwin-arm64 — **not planned** | 22 MB unpacked (download size not logged) | the VS Code Marketplace, fetched by the copy's CLI during `--install-extension` because lean4 0.0.241 lists it in its `extensionPack` | not recorded |
+| JSON metadata queries | a few KB | `update.code.visualstudio.com` (`/api/releases/stable`, `/api/versions/…`, `/api/update/…/latest`), `open-vsx.org/api/leanprover/lean4/…` | — |
+
+The tombi extension was moved out of the extensions folder (to `/tmp/ideil-vscode/removed/`): the measured setup is
+lean4 alone, and `fetch.sh` now unpacks the vsix itself, so a re-fetch downloads only the two pinned files.
+
+The scratch folder was first `~/ideil-scratch/vscode` (created 15:32; 1.6 GB: the unpacked app 956 MB, the
+two downloads 345 MB, run profiles and traces 318 MB, extensions 35 MB, profile template 22 MB, the CLI's data folder
+10 MB). At 17:23 it was moved with `mv` (same volume) to `/tmp/ideil-vscode`; **the empty folder
+`~/ideil-scratch` is left in the home directory** for the owner to remove. Other folders this package made outside
+the repository: `/tmp/rok5-fe3` and `/tmp/pnt7-fe3` (APFS copies of the fixtures; removed at the end of the package),
+`/tmp/ideil-home.*` scratch homes (home-isolate's own clean-up).
