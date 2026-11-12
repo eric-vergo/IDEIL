@@ -1,7 +1,8 @@
 # WP6-B5b status: the find bar and the key reference on view models (the B5 pilot)
 
 Branch `wt-b5b` (worktree `/Users/eric/Github/IDEIL-wt-b5b`), cut from the local head `0ba0aff` (B3 + B5a merged); main
-`03bd063` (F-2, C1, D3a, H1) merged before the acceptance run.
+`03bd063` (F-2, C1, D3a, H1) and `a93dbee` (X3, the `LeanTests/` style pass) merged before the final
+acceptance run.
 Briefs: `docs/decisions/WP6-B5-view-models.md` (governing; its §3, §7 and §8 refined here),
 `docs/status/WP6-B5a.md`, `docs/review/ROUND6-REVIEW.md` §5.2 (the twin rows for Find and Key reference).
 New checks: `LeanTests/R6B5bVM.lean` (22, run by `ideil-gui-test`).
@@ -105,14 +106,36 @@ The owner accepted the finding above: **B5c–B5i are cancelled** (decision §0)
 
 ## Acceptance
 
-On `wt-b5b` (main unchanged at `0ba0aff`, so the merge is a no-op).
+Final: `scripts/accept.sh` on `4ffeb1b` (main `a93dbee` merged): **ACCEPT PASS (13 checks)**, wall 348 s, GUI
+lock held 118 s, 0 new crash dumps.
 
-| Check | Result |
-|---|---|
-| `scripts/qa.sh` (full, `IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib`) | **QA PASS** (757 s): unit 1076/0, gui stub 2920/0, engine-unit 349/0, pty 225 OK, purity, brand, feature coverage, docs, crashdump 0 new |
-| `home-leak-check.sh` × 3 test executables | nothing written under HOME |
-| `lake build --wfail` (default + test executables + `ideil-gui`, `ideil-features`) | no warnings |
-| `gui-smoke.sh`, `gui-regress.sh`, `bundle-app.sh --test`, `mac-menu-check.sh`, `mac-smoke.sh` | **not finished at hand-back**: queued on `/tmp/ideil-gui.lock` (held by another agent), runner `scratchpad/gui-suites.sh`, one suite at a time with a crash-dump snapshot each |
+| check | result | seconds | summary |
+|---|---|---|---|
+| build | PASS | 7 | default + every test, GUI and doc-check executable |
+| qa | PASS | 114 | QA PASS (full) incl. purity, brand, style, doc-check, feature coverage, docs, crashdump |
+| pty | PASS | 207 | 225 tests OK |
+| engine | PASS | 187 | engine tests 301 / 0 |
+| docs-bundle | PASS | 39 | docs-build 57 pages; bundle-app OK |
+| gui-smoke | PASS | 89 | gui-smoke PASS |
+| gui-regress | PASS | 105 | goldens 0 px |
+| mac-free | PASS | 90 | MAC SMOKE PASS |
+| bundle-test | PASS | 37 | document, argv, worker PASS |
+| menu-check | PASS | 18 | mac-menu-check PASS |
+| mac-locked | PASS | 36 | MAC SMOKE PASS |
+| idle-cpu | PASS | 25 | 10 ms in 10 s idle (0 %) |
+| crashdump | PASS | 5 | 0 new crash dumps |
+
+Package checks on the same tree against a build of main `a93dbee`: check names (`IDEIL_TEST_NAMES=1`,
+sorted, digits normalised) unit 1076 = 1076, engine 349 = 349, gui-test 2980 = main 2958 + the 22 `B5b …`
+checks, none lost; `R6B5aHit` 33 digests identical and `tests/b5/hit-digests.txt` byte-identical to main's
+(F-2's regenerated `key-reference` and `theme-editor` digests reproduced without regeneration); stub
+keystroke frame alternated three times, main 3933 / 3898 / 3802 µs, B5b 3823 / 3690 / 3989 µs (median
+3898 → 3823). Lines against main `a93dbee`: 57,410 → 57,749 (+339), code 39,892 → 40,008 (+116; the H1
+headers and 100-column wrapping of the new files add to the +297 / +106 measured at `0ba0aff`).
+
+Earlier runs: `qa.sh` PASS on `0ba0aff` (757 s) and on the `03bd063` merge (661 s, with style and
+doc-check); the serial `gui-smoke`, `gui-regress` (0 px), `bundle-app.sh --test` and `mac-menu-check` passed
+on the `03bd063` merge; the serial `mac-smoke` run was stopped on the overseer's request for `accept.sh`.
 
 ## Open notes
 

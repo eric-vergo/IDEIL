@@ -193,3 +193,10 @@ only).
   deliberate breakages reported. Three worktrees at once: all phase-2 checks pass; menu-check's newest-pid
   interference found and fixed. Fixed-path / port races in the unit tests (C4, Engine, B7) fixed; test_crash serial
   post-pass. `docs/status/WP6-X3.md`, `docs/decisions/WP6-X3-parallel-tests.md`.
+- 2026-11-11 B5b (Opus, `wt-b5b`): the B5 pilot — find bar and key reference on view models (`VM/Find`,
+  `VM/Help`), cell painters `CellFind`/`CellHelp` returning their hits, the cell hit map `VM/CellHit` asked by
+  the reducer, `PxFind`/`PxHelp` as `hits` + `ops`, layers `ofHits`/`modal`; the twins deleted. +297 lines /
+  +106 code lines: no reduction per surface, so B5c–B5i are cancelled (owner); the decision documents the
+  pattern for a later conversion. Main `a93dbee` merged: R6B5aHit digests identical to main's, names = main +
+  22, accept.sh ACCEPT PASS (13 checks, 348 s), 0 new crash dumps. `docs/status/WP6-B5b.md`.
+
