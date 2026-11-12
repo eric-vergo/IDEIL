@@ -3,8 +3,9 @@
  * Pixel chrome: a store of drawing ops in window points (Lean's `ChromeOp`, packed by IdeilGui.Raylib):
  * filled / stroked / anti-aliased rounded rectangles (c/ideil_gui_shape.c), lines, UI text, Codicons, images,
  * clip rectangles (a stack, each intersected with the one below). Replaced when Lean's ops change, replayed
- * every frame inside ideil_gui_end's MAIN. Colours are 0xRRGGBBAA. Main thread. C: raylib's Rectangle,
- * Vector2 and Color pass by value. */
+ * every frame inside ideil_gui_end's MAIN. Colours are 0xRRGGBBAA. The store is written by the Lean thread
+ * with no hand-off and read on the main thread only inside a job that thread waits for (compose), so the
+ * two never meet. C: raylib's Rectangle, Vector2 and Color pass by value. */
 #ifdef __APPLE__
 #include <string.h>
 #include "ideil_gui.h"
@@ -18,30 +19,30 @@ typedef struct { uint8_t kind; uint16_t a, b, c, d, e, f; uint32_t color, s; } O
 static Op g_ops[NOPS]; static int g_nops = 0;
 static char g_pool[NPOOL]; static int g_npool = 0;
 LEAN_EXPORT lean_obj_res ideil_gui_px_clear(lean_obj_arg w) {  /* empty the store and the text pool */
-  MAIN(g_nops = 0; g_npool = 0;); return lean_io_result_mk_ok(lean_box(0));
+  g_nops = 0; g_npool = 0; return lean_io_result_mk_ok(lean_box(0));
 }
 /* Append one op (fields as above; dropped when the store is full). */
 LEAN_EXPORT lean_obj_res ideil_gui_px_op(uint32_t kind, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
     uint32_t e, uint32_t f, uint32_t color, uint32_t s, lean_obj_arg w) {
-  MAIN(if (g_nops < NOPS) g_ops[g_nops++] = (Op){kind, a, b, c, d, e, f, color, s};);
+  if (g_nops < NOPS) g_ops[g_nops++] = (Op){kind, a, b, c, d, e, f, color, s};
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Append a text op: the UTF-8 text into the 64 KiB pool, at (x, y) points, size in points, weight. */
 LEAN_EXPORT lean_obj_res ideil_gui_px_text(uint32_t x, uint32_t y, b_lean_obj_arg text, uint32_t size,
     uint32_t weight, uint32_t color, lean_obj_arg w) {
   const char *t = lean_string_cstr(text); size_t n = strlen(t);
-  MAIN(if (g_nops < NOPS && g_npool + (int)n + 1 <= NPOOL) {
-      memcpy(g_pool + g_npool, t, n + 1);
-      g_ops[g_nops++] = (Op){3, x, y, size, weight, 0, 0, color, (uint32_t)g_npool}; g_npool += (int)n + 1; });
+  if (g_nops < NOPS && g_npool + (int)n + 1 <= NPOOL) {
+    memcpy(g_pool + g_npool, t, n + 1);
+    g_ops[g_nops++] = (Op){3, x, y, size, weight, 0, 0, color, (uint32_t)g_npool}; g_npool += (int)n + 1; }
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Append an image op: the file's path into the pool, stretched into (x, y, w, h) points. */
 LEAN_EXPORT lean_obj_res ideil_gui_px_image(b_lean_obj_arg path, uint32_t x, uint32_t y, uint32_t w,
     uint32_t h, lean_obj_arg wo) {
   const char *t = lean_string_cstr(path); size_t n = strlen(t);
-  MAIN(if (g_nops < NOPS && g_npool + (int)n + 1 <= NPOOL) {
-      memcpy(g_pool + g_npool, t, n + 1);
-      g_ops[g_nops++] = (Op){9, x, y, w, h, 0, 0, 0, (uint32_t)g_npool}; g_npool += (int)n + 1; });
+  if (g_nops < NOPS && g_npool + (int)n + 1 <= NPOOL) {
+    memcpy(g_pool + g_npool, t, n + 1);
+    g_ops[g_nops++] = (Op){9, x, y, w, h, 0, 0, 0, (uint32_t)g_npool}; g_npool += (int)n + 1; }
   return lean_io_result_mk_ok(lean_box(0));
 }
 static Rectangle meet(Rectangle a, Rectangle b) {  /* the intersection of two rectangles */

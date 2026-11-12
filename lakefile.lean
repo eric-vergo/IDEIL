@@ -261,6 +261,8 @@ c_objects leanRaylib
   | ideil_gui_scale_o "ideil_gui_scale.c"
   -- anti-aliased rounded rectangles
   | ideil_gui_shape_o "ideil_gui_shape.c"
+  -- the canvas's cell runs, queued for the main thread
+  | ideil_gui_runq_o "ideil_gui_runq.c"
   -- UI text from CoreText glyphs (the atlas in C, the raster in `c/ideil_gui_ct.m`)
   | ideil_gui_uitext_o "ideil_gui_uitext.c"
   -- the editor's cell glyphs from the same CoreText atlas
@@ -326,7 +328,7 @@ past 32 entries; `ideil-gui`'s literal holds 32, so further objects go in here. 
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
-    ← ideil_gui_bg_o.fetch]
+    ← ideil_gui_bg_o.fetch, ← ideil_gui_runq_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that

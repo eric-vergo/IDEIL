@@ -30,7 +30,7 @@ static int g_argc; static char **g_argv;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER;
 static void (^g_job)(void) = NULL; static unsigned long g_done = 0;
 static void *run_lean_main(void *unused) { (void)unused; exit(main(g_argc, g_argv)); }  /* the Lean thread */
-void ideil_gui_wake(void);  /* c/ideil_gui_idle.m */
+void ideil_gui_wake(void); void ideil_gui_runq_drain(void);  /* c/ideil_gui_idle.m, c/ideil_gui_runq.c */
 /* Live resize (c/ideil_gui_live.m): a frame asked by the main thread from inside a resize (g_live 1),
  * drawn by the Lean thread (2) while it waits here; that frame's jobs go through g_inner. */
 static void (^g_inner)(void) = NULL; static int g_live = 0; static void (*g_live_fn)(void); static pthread_t g_lean;
@@ -70,7 +70,7 @@ int ideil_gui_live_serve(int ms) {
   if (r) { g_live = 1; pthread_cond_broadcast(&g_cv); }
   while (r) {
     if (g_inner != NULL) {
-      void (^j)(void) = g_inner; pthread_mutex_unlock(&g_mu); j(); pthread_mutex_lock(&g_mu);
+      void (^j)(void) = g_inner; pthread_mutex_unlock(&g_mu); ideil_gui_runq_drain(); j(); pthread_mutex_lock(&g_mu);
       g_inner = NULL; pthread_cond_broadcast(&g_cv);
     } else if (g_live == 0) break;
     else if (g_live == 2) pthread_cond_wait(&g_cv, &g_mu);
@@ -89,7 +89,7 @@ int ideil_gui_entry(int argc, char **argv) {
   for (;;) {  /* never returns: the Lean thread calls exit */
     while (g_job == NULL) pthread_cond_wait(&g_cv, &g_mu);
     void (^job)(void) = g_job;
-    pthread_mutex_unlock(&g_mu); job(); pthread_mutex_lock(&g_mu);
+    pthread_mutex_unlock(&g_mu); ideil_gui_runq_drain(); job(); pthread_mutex_lock(&g_mu);  /* queued runs first */
     g_job = NULL; g_done++; pthread_cond_broadcast(&g_cv);
   }
 }

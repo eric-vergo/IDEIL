@@ -108,10 +108,10 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui.c` (code)
 
-  The GUI's frame: window, cell canvas, text runs, composition onto the window, keyboard poll. Why
-  not Lean: C: raylib takes structs by value. Licence: Apache-2.0. Defines `ideil_gui_init`,
-  `ideil_gui_begin`, `ideil_gui_run`, `ideil_gui_cursor`, `ideil_gui_compose`, `ideil_gui_end`,
-  `ideil_gui_poll`, `ideil_gui_should_close`, `ideil_gui_close`.
+  The GUI's frame: window, cell canvas, composition onto the window, keyboard poll (the text runs:
+  `c/ideil_gui_runq.c`). Why not Lean: C: raylib takes structs by value. Licence: Apache-2.0.
+  Defines `ideil_gui_init`, `ideil_gui_begin`, `ideil_gui_cursor`, `ideil_gui_compose`,
+  `ideil_gui_end`, `ideil_gui_poll`, `ideil_gui_should_close`, `ideil_gui_close`.
 
 : `c/ideil_gui.h` (code)
 
@@ -218,9 +218,17 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_shape.c` (code)
 
   Anti-aliased rounded rectangles, filled, stroked inside or as a soft outside shadow, through a
-  fragment shader evaluating the rounded box's signed distance per device pixel. Why not Lean: C:
-  raylib's Shader, Rectangle and Color pass by value; the GLSL is a string. Licence: Apache-2.0.
-  Defines `ready`, `ideil_gui_shape`, `ideil_gui_shape_unload`.
+  fragment shader evaluating the rounded box's signed distance per device pixel; rlgl's
+  multi-buffered batch (each shape flushes it). Why not Lean: C: raylib's Shader, Rectangle and
+  Color pass by value; the GLSL is a string. Licence: Apache-2.0. Defines `ready`,
+  `ideil_gui_shape`, `ideil_gui_batch_init`, `ideil_gui_shape_unload`.
+
+: `c/ideil_gui_runq.c` (code)
+
+  The canvas's cell runs queued on the Lean thread and drawn on the main thread before its next job
+  (one hand-off per frame instead of one per run). Why not Lean: C: raylib draws the glyphs; the
+  queue is plain memory with a lock. Licence: Apache-2.0. Defines `draw`, `ideil_gui_runq_drain`,
+  `ideil_gui_run`.
 
 : `c/ideil_gui_tiles.c` (code)
 
@@ -352,7 +360,7 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   transparent, title-less title bar, so the GLFW view draws IDEiL's 32 point title row and the
   traffic lights sit centred over its left end. Why not Lean: Objective-C (ARC): NSWindow style
   masks, standard buttons and event monitors are AppKit API. Licence: Apache-2.0. Defines `place`,
-  `nodrag`, `ideil_gui_title_unify`, `ideil_gui_title_inset`, `ideil_gui_window_focused`,
+  `nodrag`, `logged`, `ideil_gui_title_unify`, `ideil_gui_title_inset`, `ideil_gui_window_focused`,
   `ideil_gui_title_nodrag`.
 
 : `c/ideil_gui_webeval.m` (code)

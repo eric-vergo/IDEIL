@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's frame: window, cell canvas, text runs, composition onto the window, keyboard poll. Every raylib
+ * The GUI's frame: window, cell canvas, composition onto the window, keyboard poll. Every raylib
  * call runs on the main thread via MAIN (c/ideil_gui_main.c). The canvas and the cells are in render
  * (device) pixels; the window's coordinates are points. C: raylib takes structs by value. */
 #ifdef __APPLE__
@@ -36,25 +36,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_begin(lean_obj_arg w) {
   g_cx = g_cy = -1;
   return lean_io_result_mk_ok(lean_box(lost));
 }
-/* A run of cells at (col, row) on the canvas: background bg, text fg (0xRRGGBBAA); flags 1 bold, 2 underline,
- * 8 one wide character over two cells. Glyphs from the CoreText atlas, else the raylib fonts. */
-LEAN_EXPORT lean_obj_res ideil_gui_run(uint32_t col, uint32_t row, b_lean_obj_arg text,
-    uint32_t fg, uint32_t bg, uint32_t flags, lean_obj_arg w) {
-  MAIN(const char *p = lean_string_cstr(text); int x = col * g_cw, y = row * g_ch, n = 0, sz;
-    for (const char *q = p; *q; q += sz) { GetCodepointNext(q, &sz); n++; }
-    Color f = GetColor(fg);
-    DrawRectangle(x, y, n * g_cw, g_ch, GetColor(bg));
-    for (int i = 0; *p; p += sz, i++) {
-      int cp = GetCodepointNext(p, &sz);
-      if (cp == ' ') continue;
-      int cells = flags & 8 ? 2 : 1;  /* a lone wide (CJK) character spans two cells */
-      if (ideil_gui_mono_draw(cp, (float)(x + i * g_cw), (float)y, f, cells, flags & 1)) continue;
-      ideil_gui_draw_cp(cp, (float)(x + i * g_cw), (float)y, f, cells);
-      if (flags & 1) ideil_gui_draw_cp(cp, (float)(x + i * g_cw + 1), (float)y, f, cells);
-    }
-    if (flags & 2) DrawRectangle(x, y + g_ch - 2, n * g_cw, 1, f););
-  return lean_io_result_mk_ok(lean_box(0));
-}
+/* The cell runs (ideil_gui_run): c/ideil_gui_runq.c. */
 LEAN_EXPORT lean_obj_res ideil_gui_cursor(uint32_t col, uint32_t row, lean_obj_arg w) { g_cx = col; g_cy = row; return lean_io_result_mk_ok(lean_box(0)); }  /* the cell cursor, drawn by compose */
 /* The canvas, the stored layers and the cursor onto the window (main thread, not swapped yet); also
  * the live-resize frame's (ideil_gui_present_only in c/ideil_gui_live.m). */

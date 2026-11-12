@@ -55,9 +55,9 @@ void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp) {
   else DrawRectangleRec(r, c);
   EndShaderMode();
 }
+static rlRenderBatch g_batch; static int g_nb = 0;
 /* After InitWindow: the batch. raylib's own has one buffer, refilled at every flush (each shape, each clip)
  * while the GPU may still read it, so each flush waited for the GPU (9 ms a frame at 1000 points wide). */
-static rlRenderBatch g_batch; static int g_nb = 0;
 void ideil_gui_batch_init(void) {
   const char *e = getenv("IDEIL_GUI_BATCH"); int n = e && atoi(e) > 0 ? atoi(e) : 16;
   if (n > 1) { g_batch = rlLoadRenderBatch(n, 4096); rlSetRenderBatchActive(&g_batch); g_nb = n; }

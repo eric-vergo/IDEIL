@@ -257,13 +257,18 @@ def set (s : Screen) (r c : Nat) (cell : Cell) : Screen := Id.run do
   let some row := s.cells[r]? | return s
   if c ≥ row.size then return s
   let old := row[c]!
+  -- The row is taken out of the grid (and the grid out of `s`) first, so that both are unshared
+  -- and the writes below happen in place: a shared row was copied on every write.
+  let mut cells := s.cells
+  let s := { s with cells := #[] }
+  cells := cells.set! r #[]
   let mut row := row
   if !cell.cont && old.cont && c > 0 then
     row := row.set! (c - 1) { ch := ' ', style := row[c - 1]!.style }
   if !old.cont && charWidth old.ch == 2 && !(charWidth cell.ch == 2 && !cell.cont) &&
       c + 1 < row.size && row[c + 1]!.cont then
     row := row.set! (c + 1) { ch := ' ', style := row[c + 1]!.style }
-  return { s with cells := s.cells.set! r (row.set! c cell) }
+  return { s with cells := cells.set! r (row.set! c cell) }
 
 /-- Write `text` at (r, c) with `style`, clipped to `maxCols` cells and the screen edge.
 Control characters are shown as spaces. Each character advances by `charWidth`: a wide
