@@ -18,6 +18,7 @@ repository.
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -80,6 +81,73 @@ class F6SignalTest(unittest.TestCase):
         a.wait_until(lambda x: not os.path.exists(copy), "the copy removed", 5)
         with open(self.path) as f:
             self.assertEqual(f.read(), "def a := 2\n")
+
+    def check_settings_on_signal(self, sig):
+        """A setting toggled just before `sig` (well inside the 2 s debounce) is in the config."""
+        cfg = os.path.join(self.tmp, "config")
+        a = self.open({"IDEIL_CONFIG": cfg})
+        a.send_keys("<F1>Toggle Math Preview<Enter>")
+        a.wait_for(r"[Mm]ath preview")
+        a.signal(sig)
+        self.wait_dead(a)
+        self.assertTrue(os.path.exists(cfg), "the config was written")
+        with open(cfg) as f:
+            self.assertIn("mathPreview = off", f.read())
+        self.assertEqual(a.proc.wait() if a.proc.isalive() else a.proc.exitstatus, 128 + sig)
+
+    def test_settings_written_on_sigterm(self):
+        """QA9-608: SIGTERM writes the changed settings before the app ends."""
+        self.check_settings_on_signal(signal.SIGTERM)
+
+    def test_settings_written_on_sighup(self):
+        """QA9-608: SIGHUP writes the changed settings before the app ends."""
+        self.check_settings_on_signal(signal.SIGHUP)
+
+    def check_worker_ends(self, end, env=None):
+        """The supervised engine's worker is gone within 5 s of `end(app)` ending the app."""
+        a = self.open(dict({"IDEIL_ENGINE": "supervised"}, **(env or {})))
+        a.wait_until(lambda x: any(c.startswith("ideil-engine") for _, c in x.descendants()),
+                     "the worker started", 20)
+        kids = [p for p, _ in a.descendants()]
+        end(a)
+        self.wait_dead(a)
+        deadline = time.time() + 5
+        while any(alive(p) for p in kids) and time.time() < deadline:
+            time.sleep(0.1)
+        self.assertEqual([p for p in kids if alive(p)], [], "children left: %s" % kids)
+
+    def test_no_child_after_quit(self):
+        """QA9-604: a normal quit leaves no child."""
+        self.check_worker_ends(lambda a: a.send_keys("<C-q>"))
+
+    def test_no_child_after_sigterm(self):
+        """QA9-604: SIGTERM leaves no child."""
+        self.check_worker_ends(lambda a: a.signal(signal.SIGTERM))
+
+    def test_no_child_after_sighup(self):
+        """QA9-604: SIGHUP leaves no child."""
+        self.check_worker_ends(lambda a: a.signal(signal.SIGHUP))
+
+    def test_no_child_after_sigint(self):
+        """QA9-604: SIGINT leaves no child."""
+        self.check_worker_ends(lambda a: a.signal(signal.SIGINT))
+
+    def test_worker_ends_after_sigkill(self):
+        """QA9-604: after `kill -9` of the app the worker sees its input close and exits."""
+        self.check_worker_ends(lambda a: a.signal(signal.SIGKILL))
+
+    def test_no_child_after_quit_slow_elan(self):
+        """QA9-604 (a): a loose file while elan never answers (a fake `lean` that sleeps first
+        on PATH, no ELAN_TOOLCHAIN): the worker never waits on elan, and nothing outlives a quit."""
+        fake = os.path.join(self.tmp, "fakebin")
+        os.makedirs(fake)
+        lean = os.path.join(fake, "lean")
+        with open(lean, "w") as f:
+            f.write("#!/bin/sh\nsleep 60\n")
+        os.chmod(lean, os.stat(lean).st_mode | stat.S_IEXEC)
+        env = {"ELAN_TOOLCHAIN": None, "LEAN_SYSROOT": None,
+               "PATH": fake + os.pathsep + os.environ.get("PATH", "")}
+        self.check_worker_ends(lambda a: a.send_keys("<C-q>"), env)
 
 
 if __name__ == "__main__":

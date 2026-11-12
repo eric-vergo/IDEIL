@@ -119,6 +119,8 @@ structure Shell where
   recoveryMs : Nat := 2000
   /-- Recovery files this shell wrote and has not removed yet. -/
   recoverWritten : Array System.FilePath := #[]
+  /-- The quit came from a signal (`Loop.signalQuit`): the recovery copies stay. -/
+  sigQuit : Bool := false
   /-- GUI: the editor font size in points (`Platform.setFontSize`); 12 is Menlo 12, the
   backend's default (`IdeilGui.Backend.editorFontPt`). -/
   fontPx : Nat := 12

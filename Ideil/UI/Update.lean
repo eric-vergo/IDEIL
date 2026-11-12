@@ -514,6 +514,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     | none => let (s', c) := s.mouseEvent m; (s'.findRefresh.dropStaleAbbrev, c)
   | .app (.command c) => s.menuCommand c  -- the macOS menu bar
   | .app (.themeSaved ok f) => s.themeSavedMsg ok f  -- names the path written
+  | .app (.signalQuit sig) => ({ s with message := s!"Quitting on signal {sig}" }, #[.quit])
   | .app (.configSaved ok f) => s.configSavedMsg ok f
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n
   | .app (.sessionIgnored why) => s.say s!"session file ignored: {why}"

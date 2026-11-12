@@ -137,6 +137,10 @@ inductive AppMsg where
   /-- `AppJob.findOwnSource`: the file of IDEiL's own source under `root` (empty: no source
   tree) and the 0-based line, or `none` when the link names no such file. -/
   | ownSourceFound (rel : String) (root : String) (loc? : Option (System.FilePath × Nat))
+  /-- The shell got quit signal `sig` (SIGTERM, SIGHUP, SIGINT; `Ideil.Rt.Signal`): quit now,
+  without the unsaved-changes prompt (the dirty tabs' recovery copies are written first); the
+  quit writes the settings and the session as a normal quit does. -/
+  | signalQuit (sig : Nat)
 
 deriving Repr, BEq, Inhabited
 

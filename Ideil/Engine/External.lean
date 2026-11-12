@@ -6,6 +6,7 @@ import Lean.Data.Lsp
 import Std.Sync.Mutex
 import Ideil.Engine.Types
 import Ideil.Engine.Client
+import Ideil.Rt.Signal
 
 /-!
 # External engine
@@ -335,7 +336,12 @@ def spawn (st : State) : IO Unit := do
   let c : Conn := { toLink := ← Client.Link.new gen, child,
                     stdin := IO.FS.Stream.ofHandle child.stdin }
   st.conn.set (some c)
-  c.watchExit child.wait
+  -- ended with the app (`Ideil.Rt.Signal`), forgotten once reaped
+  Ideil.Rt.Signal.track child.pid.toUInt64
+  c.watchExit (do
+    let r ← child.wait
+    Ideil.Rt.Signal.untrack child.pid.toUInt64
+    pure r)
   st.client.stderrTail.set #[]
   Client.background (readerLoop st c stdout)
   Client.background (stderrLoop st child.stderr)

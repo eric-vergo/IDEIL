@@ -1,0 +1,32 @@
+round 1 sig 9 after 3275 ms: commands ok (2 lines); config absent; sessions ok; leftover .tmp 0; 
+round 2 sig 9 after 1817 ms: commands ok (2 lines); config absent; sessions ok; leftover .tmp 0; 
+round 3 sig 15 after 3460 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 4 sig 9 after 2444 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 5 sig 9 after 2960 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 6 sig 15 after 1562 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 7 sig 9 after 1893 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 8 sig 9 after 4621 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 9 sig 15 after 2626 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 10 sig 9 after 2726 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 11 sig 9 after 2738 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 12 sig 15 after 1379 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 13 sig 9 after 3382 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 14 sig 9 after 3734 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 15 sig 15 after 2528 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 16 sig 9 after 3110 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 17 sig 9 after 1568 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 18 sig 15 after 1427 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 19 sig 9 after 4120 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 20 sig 9 after 2646 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = on 
+round 21 sig 15 after 4621 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 22 sig 9 after 3927 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 23 sig 9 after 1522 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 24 sig 15 after 2088 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 25 sig 9 after 4479 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 26 sig 9 after 4964 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 27 sig 15 after 1202 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 28 sig 9 after 3856 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 29 sig 9 after 4332 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+round 30 sig 15 after 4679 ms: commands ok (2 lines); config ok; sessions ok; leftover .tmp 0; mathPreview = off 
+qa2_atomic: 30 rounds, 0 with a cut file, 0 leftover .tmp files
+48989 48977 10:27:20 /Users/eric/Github/IDEIL-wt-c2f2/.lake/build/bin/ideil-engine --serve --interp --goal-timeout 5000

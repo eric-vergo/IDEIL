@@ -87,6 +87,9 @@ def main (args : List String) : IO UInt32 := do
       -- the terminal is restored by `run`'s own `finally`; then exit explicitly (below)
       IO.eprintln s!"ideil: stopped by an internal error: {e}"
       pure 1
+  -- after an orderly quit on a signal, the shell's conventional status 128 + signal
+  let sig ← Ideil.Rt.Signal.pending
+  let code := if sig != 0 then 128 + sig else code
   -- Exit right away: a still-running embedded elaboration task (e.g. a long
   -- `#eval`) would otherwise delay process teardown.
   IO.Process.exit code.toUInt8

@@ -44,6 +44,15 @@ tag := "non-lean-terminal-and-system-shims-c"
   (`c/ideil_pty.c`). Why not Lean: C: the socket calls have no Lean binding. Licence: Apache-2.0.
   Defines `fail`, `ideil_net_listen`, `ideil_net_accept`.
 
+: `c/ideil_signal.c` (code)
+
+  Quit signals and the children of the process (Ideil.Rt.Signal): SIGTERM, SIGHUP and SIGINT set a
+  flag the shells poll for an orderly quit, with a 3 s fallback to the previous handler; tracked
+  children get SIGTERM (then SIGKILL) at exit. Why not Lean: C: sigaction, alarm and kill in a
+  signal handler, which may run only async-signal-safe C. Licence: Apache-2.0. Defines `kill_kids`,
+  `any_kid`, `fallback`, `on_quit`, `on_alarm`, `at_exit`, `ideil_sig_install`,
+  `ideil_sig_pending`, `ideil_sig_track`, `ideil_sig_untrack`.
+
 : `c/ideil_pty.c` (code)
 
   Pseudo-terminals for the integrated terminal: openpt + `fork/setsid/TIOCSCTTY/execve`,
@@ -248,8 +257,8 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
   IDEiL.app's start-up, on the main thread before the Lean thread (from `ideil_gui_entry`,
   `c/ideil_gui_main.c`). Why not Lean: Objective-C (ARC): the open-document event and the alert are
   Cocoa API, and LaunchServices delivers the document to the process it started. Licence:
-  Apache-2.0. Defines `output`, `setupPath`, `noToolchain`, `ideil_gui_cocoa_prelaunch`,
-  `IdeilLaunch`.
+  Apache-2.0. Defines `output`, `governed`, `setupPath`, `noToolchain`,
+  `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
 
 : `c/ideil_gui_ct.m` (code)
 

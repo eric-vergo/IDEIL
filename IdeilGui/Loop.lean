@@ -701,6 +701,7 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {})
   b.setLiveHook do
     if let some sh ← liveShown.get then
       try discard <| liveResize b sh catch _ => pure ()
+  Ideil.Rt.Signal.install  -- SIGTERM / SIGHUP / SIGINT: an orderly quit (`Loop.signalQuit`)
   try
     loop b hooks { st, recentOn := true, shownTitle := guiTitle st }
   finally

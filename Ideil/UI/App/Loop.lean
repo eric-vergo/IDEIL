@@ -110,19 +110,30 @@ def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
     else rest := rest.push t
   return ({ sh with jobs := rest }, done)
 
-/-- One iteration of a shell: read, `applyEvents` (input, then finished jobs), `afterTick`,
-present. `none` on quit. -/
+/-- A quit signal (`Ideil.Rt.Signal.pending`): the dirty tabs' recovery copies are written at
+once, then the reducer quits (`AppMsg.signalQuit`, which writes the settings and the session as
+a normal quit does), without the unsaved-changes prompt. -/
+def signalQuit (hooks : Hooks) (pf : Platform) (sh : Shell) (sig : UInt32) : IO Shell := do
+  let sh ← syncRecovery { sh with recoverDue := some 0 } 1
+  let sh ← try applyEvents hooks pf { sh with sigQuit := true } #[.app (.signalQuit sig.toNat)]
+    catch e => reportFault sh "the quit signal" e
+  return { sh with quit := true, sigQuit := true }
+
+/-- One iteration of a shell: a pending quit signal first (`signalQuit`), then read,
+`applyEvents` (input, then finished jobs), `afterTick`, present. `none` on quit. -/
 def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Event))
     (present : Shell → IO Shell) (pollMs : Nat) (sh : Shell) : IO (Option Shell) := do
-  let evs ← readInput sh
+  let sig ← Ideil.Rt.Signal.pending
+  let (sh, evs) ← if sig != 0 then pure (← signalQuit hooks pf sh sig, #[])
+    else pure (sh, ← readInput sh)
   let (sh, done) ← drainJobs sh
   let (sh, termEvs) ← drainTerminal sh  -- shell output, after the jobs' answers
   let sh ← applyEvents hooks pf sh (evs ++ done ++ termEvs)
   if sh.quit then
     -- the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
     discard <| closeTerminal sh
-    -- a clean quit leaves no recovery copy behind (the user chose to quit)
-    discard <| clearRecovery sh (all := true)
+    -- a clean quit leaves no recovery copy behind (the user chose to quit); a signal keeps them
+    unless sh.sigQuit do discard <| clearRecovery sh (all := true)
     return none
   let sh ← try afterTick hooks pf sh pollMs
     catch err => reportFault sh "the engine poll" err
@@ -132,6 +143,7 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
 /-- Iterate `tickOnce` until quit. A `repeat` loop, so a long session does not grow the stack. -/
 def runWith (hooks : Hooks) (pf : Platform) (initial : State) (readInput : Shell → IO (Array Event))
     (present : Shell → IO Shell) (pollMs : Nat := 0) : IO Unit := do
+  Ideil.Rt.Signal.install  -- after the terminal's own handlers (`Raw.enableRaw`)
   let mut sh : Shell := { st := initial, recentOn := true }
   repeat
     match ← tickOnce hooks pf readInput present pollMs sh with

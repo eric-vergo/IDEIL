@@ -9,7 +9,6 @@
 #ifdef __APPLE__
 #import <Cocoa/Cocoa.h>
 #include <unistd.h>
-
 static NSString *g_lean; static NSArray<NSString *> *g_files;  /* $ELAN_HOME/bin/lean; the document */
 
 /* The trimmed standard output of running `cmd args` ("" when it cannot start or runs past `limit` seconds:
@@ -21,26 +20,31 @@ static NSString *output(NSString *cmd, NSArray<NSString *> *args, NSTimeInterval
   if (![t launchAndReturnError:nil]) return @"";
   NSDate *end = [NSDate dateWithTimeIntervalSinceNow:limit];
   while (t.running && end.timeIntervalSinceNow > 0) usleep(20000);
-  if (t.running) {
-    [t terminate]; fprintf(stderr, "ideil: %s timed out; PATH without the toolchain's bin\n", cmd.UTF8String);
-    return @"";
-  }
+  if (t.running) { [t terminate]; fprintf(stderr, "ideil: %s timed out; PATH without the toolchain's bin\n", cmd.UTF8String); return @""; }
   NSData *d = [p.fileHandleForReading readDataToEndOfFile]; [t waitUntilExit];
   return [[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
 }
-
-/* PATH: the real toolchain bin (con-leche, lean --server), ~/.elan/bin, Homebrew, then the old PATH. Asked in
- * the document's folder (its lean-toolchain pins the toolchain without the network), at most 2 s. */
+/* Whether a lean-toolchain file is in the working directory or above it. */
+static BOOL governed(void) {
+  NSString *d = NSFileManager.defaultManager.currentDirectoryPath;
+  for (; d.length > 1; d = d.stringByDeletingLastPathComponent)
+    if ([NSFileManager.defaultManager fileExistsAtPath:[d stringByAppendingPathComponent:@"lean-toolchain"]]) return YES;
+  return NO;
+}
+/* PATH: the real toolchain bin (con-leche, lean --server), ~/.elan/bin, Homebrew, then the old PATH. In a project
+ * elan is asked in the document's folder (its lean-toolchain pins the toolchain without the network), at most 2 s;
+ * outside one IDEiL's own toolchain directory is used and nothing runs (elan's default channel can mean the network,
+ * and a lookup child would outlive a kill of the app). */
 static void setupPath(void) {
   NSMutableArray *p = [NSMutableArray array];
-  NSString *prefix = output(g_lean, @[@"--print-prefix"], 2.0);
+  NSString *own = [g_lean.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"toolchains/" IDEIL_TOOLCHAIN_DIR];
+  NSString *prefix = governed() ? output(g_lean, @[@"--print-prefix"], 2.0)
+    : ([NSFileManager.defaultManager fileExistsAtPath:[own stringByAppendingPathComponent:@"bin/lean"]] ? own : @"");
   if (prefix.length) [p addObject:[prefix stringByAppendingPathComponent:@"bin"]];
   [p addObjectsFromArray:@[g_lean.stringByDeletingLastPathComponent, @"/opt/homebrew/bin", @"/usr/local/bin"]];
-  const char *old = getenv("PATH");
-  [p addObject:old ? @(old) : @"/usr/bin:/bin:/usr/sbin:/sbin"];
+  const char *old = getenv("PATH"); [p addObject:old ? @(old) : @"/usr/bin:/bin:/usr/sbin:/sbin"];
   setenv("PATH", [p componentsJoinedByString:@":"].UTF8String, 1);
 }
-
 /* No elan: the install hint on stderr and, for a Finder launch, in an alert; then exit 1. */
 static void __attribute__((noreturn)) noToolchain(void) {
   NSString *msg = @"IDEiL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.35.0";

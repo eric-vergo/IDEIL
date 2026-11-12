@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Rt.Signal
 
 /-!
 # `Ideil.Rt.IO`: files, directories, processes and the clock over POSIX
@@ -383,6 +384,7 @@ def spawn (a : SpawnArgs) : IO Child := do
       for p in parent do if let some f := p then f.close
       throw e
   for f in toClose do f.close
+  Ideil.Rt.Signal.track pid  -- ended with this process (`Ideil.Rt.Signal`)
   return { pid, stdin? := parent[0]!, stdout? := parent[1]!, stderr? := parent[2]!,
            status := ← IO.mkRef none }
 
@@ -395,6 +397,7 @@ def tryWait (c : Child) : IO (Option UInt32) := do
   if r == 0 then return none
   let s := (r - 1).toUInt32
   c.status.set (some s)
+  Ideil.Rt.Signal.untrack c.pid
   return some s
 
 /-- Wait for the child to exit; its exit code (128 + signal when killed). -/
@@ -402,6 +405,7 @@ def wait (c : Child) : IO UInt32 := do
   if let some s ← c.status.get then return s
   let s := ((← sysWait c.pid false) - 1).toUInt32
   c.status.set (some s)
+  Ideil.Rt.Signal.untrack c.pid
   return s
 
 /-- Send `sig` (default SIGKILL) unless the child was already reaped. -/
