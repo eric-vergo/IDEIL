@@ -23,4 +23,6 @@ build a server URL by hand (`http://127.0.0.1:<port>/…`) must take the base fr
 - [x] 4. Docs: SECURITY.md rows, module docstring, architecture chapter, guide, decision file
       `docs/decisions/WP7-TR1-path-token.md`, BUGS rows (`a9dab21f`); URL patterns in
       `scripts/gui-smoke.sh`, scenarios 96–98 and `tests/pty/test_b1.py` take the token
-- [ ] 5. main merged (main still `ae46c73d`), `accept.sh` → ACCEPT PASS
+- [x] 5. main merged (main still `ae46c73d`), `accept.sh` → ACCEPT PASS at `294cc23f` (14 checks; first
+      run: pty `test_b8` viewer pattern fixed; second: home-guard tripped by FE3's
+      `org.ideil.harness.vscode.plist` written at 16:03:39, the re-run's guard window clean)
