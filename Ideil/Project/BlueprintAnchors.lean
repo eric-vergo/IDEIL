@@ -98,9 +98,32 @@ def declsInPage (html : String) : Array (String × Array String) := Id.run do
     | none => out := out.push (id, names)
   return out
 
-/-- `declsInPage` of the page file `path` (`#[]` when it cannot be read). -/
+/-- Whether a page holds a dependency graph (verso-blueprint's graph data script). -/
+def isGraphPage (html : String) : Bool :=
+  (html.splitOn "class=\"bp-graph-data\"").length > 1
+
+/-- The site directory of page file `path`: the nearest directory above it that has
+`-verso-data/blueprint-manifest.json` (at most four levels up). -/
+def siteOfPage (path : System.FilePath) : IO (Option System.FilePath) := do
+  let mut d := path.parent
+  for _ in [0:4] do
+    match d with
+    | some dir =>
+      if ← fileExists (dir / "-verso-data" / "blueprint-manifest.json") then return some dir
+      d := dir.parent
+    | none => return none
+  return none
+
+/-- `declsInPage` of the page file `path` (`#[]` when it cannot be read). On a dependency graph
+page, also every graph node's view (`BlueprintManifest.graphNodeDecls`: the id is the view's URL
+fragment `node=<label>`), so the toolbar's `Lean` follows the node view the URL names. -/
 def pageDecls (path : System.FilePath) : IO (Array (String × Array String)) := do
-  return declsInPage (← try readFile path catch _ => pure "")
+  let html ← try readFile path catch _ => pure ""
+  let own := declsInPage html
+  if !isGraphPage html then return own
+  let some site ← siteOfPage path | return own
+  let m ← try readFile (site / "-verso-data" / "blueprint-manifest.json") catch _ => pure ""
+  return own ++ Ideil.Project.BlueprintManifest.graphNodeDecls m
 
 /-- The `.html` pages under `dir` (relative, `/`-separated), sorted. -/
 partial def pages (dir : System.FilePath) (rel : String := "") : IO (Array String) := do

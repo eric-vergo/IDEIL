@@ -1026,6 +1026,14 @@ file := "Test-suites-and-harness"
   standard library, with no build needed. Licence: Apache-2.0. Defines `read_png`, `column_count`,
   `main`.
 
+: `tests/gui/nodeview_flow.py` (code)
+
+  Fill in `tests/gui/t1b_web_nodeview.txt` for one built blueprint site (`tests/gui/t1b.sh` flow
+  `nodeview`): picks a node with both columns and a Lean-only node from the site's node views. Why
+  not Lean: Python because it reads the site's JSON and rewrites a text template with the standard
+  library, from the shell runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`,
+  `declaring_files`, `layout`, `main`.
+
 : `tests/gui/t1b.sh` (code)
 
   Scripted GUI flows that assert on behaviour: every check is an `expect` step in the script (the
@@ -1486,10 +1494,11 @@ file := "QA-and-review-tools"
 : `docs/qa/round8/feel-baseline/run.sh` (code)
 
   The feel baseline: hidden background instances with the frame trace on, one scenario per run
-  (typing, wheel, taps through the GLFW path, live shrink with the caret near and far), each run's
-  trace and figures. Why not Lean: Shell, not Lean: it launches the built app as a black box
-  through gui-drive.sh and posts lines into its inject file from outside. Licence: Apache-2.0.
-  Defines `take_lock`, `drive`, `taps_lines`, `shrink_lines`, `resize_script`.
+  (typing, wheel, taps through the GLFW path, live shrink with the caret near and far; a grow, a
+  bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
+  Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
+  into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
+  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `resize_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 

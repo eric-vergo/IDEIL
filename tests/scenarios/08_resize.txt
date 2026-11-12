@@ -1,17 +1,20 @@
-# Shrink and grow the terminal; the status bar stays on the last row and the cursor
-# line stays visible.
+# Shrink and grow the terminal; the status bar stays on the last row. The view keeps its
+# scroll, as VS Code's editor does (docs/decisions/WP7-FE4-resize-scroll.md): the first line
+# shown stays, and the cursor's line may leave the view until the cursor moves.
 open $FIXTURES/big5k.lean 120x40
 key C-End
 expect Ln 5001, Col 23
+expect_row 0 ^ 4964  -- line 4964
 resize 80 24
 expect_row -1 ^IDEiL  .*Ln 5001, Col 23
-expect_row 21 ^ 5001  def last : Nat := 5000
+expect_row 0 ^ 4964  -- line 4964
+expect_not def last : Nat := 5000
 # the status bar is cut at exactly 40 columns: proves the repaint at the new width
 resize 40 10
 # (WP-08: the path is shortened to the file name before the labels are cut)
 # (F-2, QA6-213: the labels that do not fit are dropped whole)
 expect_row -1 ^IDEiL  …big5k\.lean  Ln 5001, Col 23 *$
-expect_row 7 ^ 5001  def last : Nat := 5000$
+expect_row 0 ^ 4964  -- line 4964
 resize 160 50
 expect_row -1 ^IDEiL  .*Ln 5001, Col 23
 expect def last : Nat := 5000

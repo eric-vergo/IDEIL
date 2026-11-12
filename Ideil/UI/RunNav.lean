@@ -505,6 +505,7 @@ def navMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 /-- Each tick: handle the queued answers; ask for the hover under a resting mouse (GUI). -/
 def navTick (s : State) : State × Array Cmd := Id.run do
   let inbox := s.navInbox
+  let s0 := s
   let mut s := { s with navInbox := #[] }
   let mut cmds : Array Cmd := #[]
   for a in inbox do
@@ -515,7 +516,10 @@ def navTick (s : State) : State × Array Cmd := Id.run do
   -- the shell only repaints after a tick when something asks it to: an answer changed the
   -- screen after the frame that followed its arrival, so ask for one (`Cmd.redraw`)
   if !inbox.isEmpty then
-    s := s.ensureVisible
+    -- an answer that moved the caret (a definition in this file) scrolls to it; one that left
+    -- it where it was (a hover, highlights) keeps the scroll the wheel gave the view
+    if s.buf.cur != s0.buf.cur || s.active != s0.active || s.activeGroup != s0.activeGroup then
+      s := s.ensureVisible
     cmds := cmds.push .redraw
   if let some (c, r, t) := s.mouseRest? then
     if !s.mouseHoverAsked && s.nowMs ≥ t + hoverRestMs && s.overlay.isNone && s.mode == .normal then

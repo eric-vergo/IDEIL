@@ -92,14 +92,16 @@ def fragOf (url : String) : String :=
   | _ => ""
 
 /-- The declarations the toolbar's `Lean` jumps to (`decls` known for this page): the
-node the URL's fragment names, else every node's, in page order, each once. -/
+node the URL's fragment names, else every node's, in page order, each once. A dependency graph's
+node views (ids `node=<label>`) count only when the fragment names one: without a view open the
+graph page documents none. -/
 def leanTargets (w : WebTab) : Array String :=
   if w.declsPage != pageOf w.url then #[] else
   let frag := fragOf w.url
   match w.decls.find? fun (i, _) => !frag.isEmpty && i == frag with
   | some (_, ns) => ns
   | none =>
-    w.decls.foldl (fun acc (_, ns) =>
+    (w.decls.filter fun (i, _) => !i.startsWith "node=").foldl (fun acc (_, ns) =>
       ns.foldl (fun a n => if a.contains n then a else a.push n) acc) #[]
 
 /-- Whether `Lean` is off: the page is known to document no declaration. -/

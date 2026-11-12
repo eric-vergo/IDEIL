@@ -36,3 +36,11 @@ tag := "api-Ideil.Project.BlueprintManifest-defs"
 {apiDecl Ideil.Project.BlueprintManifest.nodeOf}
 
 {apiDecl Ideil.Project.BlueprintManifest.findNode}
+
+{apiDecl Ideil.Project.BlueprintManifest.uriComponent}
+
+{apiDecl Ideil.Project.BlueprintManifest.nodeFragment}
+
+{apiDecl Ideil.Project.BlueprintManifest.nodeViewId}
+
+{apiDecl Ideil.Project.BlueprintManifest.graphNodeDecls}
