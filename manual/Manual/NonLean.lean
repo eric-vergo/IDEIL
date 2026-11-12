@@ -788,7 +788,7 @@ file := "Build-bundle-and-gate-scripts"
   IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, style gate, feature matrix, PTY
   tests (editor, scenarios, stress). Why not Lean: Shell, not Lean: it is the suite runner around
   lake, the test binaries, pytest and the other gates. Licence: Apache-2.0. Defines `run_bounded`,
-  `stage`, `tstage`.
+  `stage`, `tstage`, `first_failures`.
 
 : `scripts/tree-stamp.sh` (code)
 
@@ -876,6 +876,12 @@ file := "Test-suites-and-harness"
   (`tests/fixtures/cheaders`). Why not Lean: Shell, not Lean: the function lives in lakefile.lean,
   which no Lean module can import; the script copies its text into a scratch file and runs it with
   the toolchain's `lean`. Licence: Apache-2.0.
+
+: `tests/build/qa_first_failures.sh` (code)
+
+  `scripts/qa.sh` names the checks a retried stage failed on its first attempt: its
+  `first_failures` function on planted logs. Why not Lean: Shell, not Lean: it tests a shell
+  function of a shell script on files. Licence: Apache-2.0. Defines `names`.
 
 : `tests/engine/watchdog.sh` (code)
 

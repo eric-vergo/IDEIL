@@ -74,6 +74,11 @@ stage build 600 lake build --wfail
 if [ $FAILED -eq 0 ]; then
   stage unit-build 600 lake build --wfail ideil-test
 fi
+# first_failures LOG...: the names of the failed checks in a test binary's logs (its `FAIL: <name>` lines),
+# at most three, `; `-separated, each cut to 70 characters ("" when none is named).
+first_failures() {
+  cat "$@" 2>/dev/null | sed -n 's/^FAIL: //p' | cut -c1-70 | head -3 | paste -sd ';' - | sed 's/;/; /g'
+}
 # the test stages: name, timeout, command (in the serial run's order; between them the build stages)
 T=()
 # tstage <name> <secs> <cmd...>: queue a test stage (the serial run runs it at once).
@@ -91,6 +96,7 @@ if [ $FAILED -eq 0 ]; then
   tstage brand 60 bash scripts/brand-check.sh
   tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
   tstage home-guard-selftest 60 python3 -I scripts/home_guard.py selftest  # round 6 F-6: a planted write fails
+  tstage qa-retry-selftest 60 bash tests/build/qa_first_failures.sh  # round 6 F-6: a retry names the failed checks
   tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
   tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
@@ -139,7 +145,14 @@ if [ ${#T[@]} -gt 0 ]; then
     case "$n" in unit|gui-test|gui-test-home|engine-unit) retry=1 ;; *) retry=0 ;; esac
     if [ "$st" != ok ] && [ $retry = 1 ]; then  # the test binaries' timing checks are load-sensitive: once more, alone
       echo "== $n: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/$n.first.log"
-      if bash -c "$(cat "$LOG_DIR/$n.cmd")" >"$log" 2>"$LOG_DIR/$n.stderr.log"; then st="ok(retried)"; fi
+      # round 6 F-6: the first attempt's stderr (the test binaries' FAIL lines) is kept too, and the
+      # checks that failed are named in the result
+      cp "$LOG_DIR/$n.stderr.log" "$LOG_DIR/$n.first.stderr.log" 2>/dev/null
+      firstfail="$(first_failures "$LOG_DIR/$n.first.log" "$LOG_DIR/$n.first.stderr.log")"
+      [ -n "$firstfail" ] && echo "   first attempt failed: $firstfail (logs $n.first.log, $n.first.stderr.log)"
+      if bash -c "$(cat "$LOG_DIR/$n.cmd")" >"$log" 2>"$LOG_DIR/$n.stderr.log"; then
+        st="ok(retried${firstfail:+; first run failed: $firstfail})"
+      fi
     fi
     echo "== $n"
     if [ "${st%%(*}" = ok ]; then RESULTS+=("$n=$st"); tail -n 3 "$log"
@@ -149,7 +162,7 @@ fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
-ORD=(build unit-build unit gui-test-build gui-test gui-test-home purity brand-selftest brand crashdump-selftest home-guard-selftest docs-selftest
+ORD=(build unit-build unit gui-test-build gui-test gui-test-home purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest docs-selftest
   engine-unit-build engine-unit style doc-check abbrev-sync theme-sync menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
