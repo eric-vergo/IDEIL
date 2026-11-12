@@ -227,7 +227,7 @@ inductive Command where
   -- in the palette).
   /-- Change Language Mode. -/
   | changeLanguage
-  /-- Change Language Mode: <language>. -/
+  /-- Change Language Mode: `<language>`. -/
   | setLanguage (name : String)
   /-- Forget the palette's recently used commands (`State.commandMru`). -/
   | clearCommandMru
@@ -289,7 +289,7 @@ inductive Command where
   | scratchClear
   /-- Scratchpad: History… -/
   | scratchHistory
-  /-- Scratchpad: Use <text>. -/
+  /-- Scratchpad: Use `<text>`. -/
   | scratchFill (text : String)
   /-- The find bar's `[Aa]` (match case on / off / smart; Alt-C in the bar). -/
   | findToggleCase

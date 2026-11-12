@@ -95,10 +95,12 @@ ROOT_TITLES = {"ideil": "the terminal editor", "ideil-engine": "the engine and i
 TYPES = ("inductive", "structure", "class")
 
 # ---------------------------------------------------------------- inputs
-rows = []
+rows, seen = [], set()
 for line in open(os.path.join(scratch, "decls.tsv"), encoding="utf-8").read().splitlines()[1:]:
     f = line.split("\t")
-    if len(f) == 7:
+    # `git ls-files` lists a file with a merge conflict once per stage: one row per declaration
+    if len(f) == 7 and (f[0], f[3]) not in seen:
+        seen.add((f[0], f[3]))
         rows.append({"file": f[0], "line": int(f[1]), "module": f[2], "name": f[3], "kind": f[4],
                      "doc": f[5] == "yes"})
 

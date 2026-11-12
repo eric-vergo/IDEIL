@@ -30,270 +30,30 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.severityMarker}
 
-{apiDecl Ideil.UI.severityMarker}
-
-{apiDecl Ideil.UI.severityMarker}
-
-{apiDecl Ideil.UI.severityMarker}
-
-{apiDecl Ideil.UI.severityMarker}
-
-{apiDecl Ideil.UI.severityMarker}
-
-{apiDecl Ideil.UI.severityMarker}
-
-{apiDecl Ideil.UI.severityMarker}
-
-{apiDecl Ideil.UI.severityMarker}
-
 {apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.Diag.covers}
-
-{apiDecl Ideil.UI.shortenPath}
-
-{apiDecl Ideil.UI.shortenPath}
-
-{apiDecl Ideil.UI.shortenPath}
-
-{apiDecl Ideil.UI.shortenPath}
-
-{apiDecl Ideil.UI.shortenPath}
-
-{apiDecl Ideil.UI.shortenPath}
-
-{apiDecl Ideil.UI.shortenPath}
-
-{apiDecl Ideil.UI.shortenPath}
 
 {apiDecl Ideil.UI.shortenPath}
 
 {apiDecl Ideil.UI.compactCheck}
 
-{apiDecl Ideil.UI.compactCheck}
-
-{apiDecl Ideil.UI.compactCheck}
-
-{apiDecl Ideil.UI.compactCheck}
-
-{apiDecl Ideil.UI.compactCheck}
-
-{apiDecl Ideil.UI.compactCheck}
-
-{apiDecl Ideil.UI.compactCheck}
-
-{apiDecl Ideil.UI.compactCheck}
-
-{apiDecl Ideil.UI.compactCheck}
-
 {apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.checkShown}
-
-{apiDecl Ideil.UI.statusLangPart}
-
-{apiDecl Ideil.UI.statusLangPart}
-
-{apiDecl Ideil.UI.statusLangPart}
-
-{apiDecl Ideil.UI.statusLangPart}
-
-{apiDecl Ideil.UI.statusLangPart}
-
-{apiDecl Ideil.UI.statusLangPart}
-
-{apiDecl Ideil.UI.statusLangPart}
-
-{apiDecl Ideil.UI.statusLangPart}
 
 {apiDecl Ideil.UI.statusLangPart}
 
 {apiDecl Ideil.UI.statusPlain}
 
-{apiDecl Ideil.UI.statusPlain}
-
-{apiDecl Ideil.UI.statusPlain}
-
-{apiDecl Ideil.UI.statusPlain}
-
-{apiDecl Ideil.UI.statusPlain}
-
-{apiDecl Ideil.UI.statusPlain}
-
-{apiDecl Ideil.UI.statusPlain}
-
-{apiDecl Ideil.UI.statusPlain}
-
-{apiDecl Ideil.UI.statusPlain}
-
 {apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeEngineReserve}
-
-{apiDecl Ideil.UI.chromeNameSlot}
-
-{apiDecl Ideil.UI.chromeNameSlot}
-
-{apiDecl Ideil.UI.chromeNameSlot}
-
-{apiDecl Ideil.UI.chromeNameSlot}
-
-{apiDecl Ideil.UI.chromeNameSlot}
-
-{apiDecl Ideil.UI.chromeNameSlot}
-
-{apiDecl Ideil.UI.chromeNameSlot}
-
-{apiDecl Ideil.UI.chromeNameSlot}
 
 {apiDecl Ideil.UI.chromeNameSlot}
 
 {apiDecl Ideil.UI.statusChrome}
 
-{apiDecl Ideil.UI.statusChrome}
-
-{apiDecl Ideil.UI.statusChrome}
-
-{apiDecl Ideil.UI.statusChrome}
-
-{apiDecl Ideil.UI.statusChrome}
-
-{apiDecl Ideil.UI.statusChrome}
-
-{apiDecl Ideil.UI.statusChrome}
-
-{apiDecl Ideil.UI.statusChrome}
-
-{apiDecl Ideil.UI.statusChrome}
-
 {apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.statusText}
-
-{apiDecl Ideil.UI.maxMessageRows}
-
-{apiDecl Ideil.UI.maxMessageRows}
-
-{apiDecl Ideil.UI.maxMessageRows}
-
-{apiDecl Ideil.UI.maxMessageRows}
-
-{apiDecl Ideil.UI.maxMessageRows}
-
-{apiDecl Ideil.UI.maxMessageRows}
-
-{apiDecl Ideil.UI.maxMessageRows}
-
-{apiDecl Ideil.UI.maxMessageRows}
 
 {apiDecl Ideil.UI.maxMessageRows}
 
 {apiDecl Ideil.UI.messageFg}
 
-{apiDecl Ideil.UI.messageFg}
-
-{apiDecl Ideil.UI.messageFg}
-
-{apiDecl Ideil.UI.messageFg}
-
-{apiDecl Ideil.UI.messageFg}
-
-{apiDecl Ideil.UI.messageFg}
-
-{apiDecl Ideil.UI.messageFg}
-
-{apiDecl Ideil.UI.messageFg}
-
-{apiDecl Ideil.UI.messageFg}
-
 {apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawMessage}
-
-{apiDecl Ideil.UI.drawStatus}
-
-{apiDecl Ideil.UI.drawStatus}
-
-{apiDecl Ideil.UI.drawStatus}
-
-{apiDecl Ideil.UI.drawStatus}
-
-{apiDecl Ideil.UI.drawStatus}
-
-{apiDecl Ideil.UI.drawStatus}
-
-{apiDecl Ideil.UI.drawStatus}
-
-{apiDecl Ideil.UI.drawStatus}
 
 {apiDecl Ideil.UI.drawStatus}

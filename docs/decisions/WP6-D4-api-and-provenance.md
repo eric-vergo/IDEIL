@@ -49,13 +49,15 @@ page, as before; `scripts/docs-reference.sh` writes it into the two generated ch
 ## 2. Allow-list for directories still in their style pass
 
 `manual/api-allow.txt`: one line per style package, `<package> <selector>...` (the selector forms
-of `scripts/style-enforced.txt`). Today: `C2c`, `C2d-A`, `C2d-B` — all of `Ideil/UI` (166
-modules, 1,653 undocumented declarations). `Ideil/{Core,Edit,Lang,Term,Rt,Kernel}` (C2a, merged),
-`Ideil/Engine`, `Ideil/Project`, `IdeilGui` and the roots are enforced: no exceptions. The C2d split
-is the one of `docs/review/STYLE-WORKLIST.md` (C2d-A: `State`, `EngineBridge`, `App`, `AppMsg`,
-`Update`, `Reduce`, `Commands`, `View`, `Layout` and their new subdirectories; C2d-B: the other
-`Ideil/UI/*.lean` files, listed one by one so that deleting C2c's or C2d-A's line can never leave a
-file covered by a catch-all).
+of `scripts/style-enforced.txt`). It started with three lines — `C2c`, `C2d-A`, `C2d-B`, all of
+`Ideil/UI` (166 modules, 1,653 undocumented declarations); C2d-A and C2d-B finished while this
+package ran, and their lines went when main was merged (their modules are documented; the gate
+said "delete this line"). Left: **`C2c`** (`Ideil/UI/Run*.lean`, `Px*.lean`, `Theme*.lean`,
+`ColorPicker.lean`, `VM/`: 73 modules, 717 undocumented declarations). `Ideil/{Core,Edit,Lang,Term,
+Rt,Kernel}` (C2a), `Ideil/Engine`, `Ideil/Project`, `IdeilGui`, the rest of `Ideil/UI` and the roots
+are enforced: no exceptions. A file both on the list and in `scripts/style-enforced.txt` fails the
+gate (enforced means documented), so a package that appends its files to the style gate's list
+cannot forget its line here.
 
 A listed module's declarations are `{apiDecl N +pending}`: when something is undocumented the
 block is shown with what it has (Verso's block with `allowMissing` for this call only, its warnings

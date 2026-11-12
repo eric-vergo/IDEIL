@@ -31,35 +31,3 @@ tag := "api-Ideil.UI.AppMsg-types"
 {apiDecl Ideil.UI.Bytes}
 
 {apiDecl Ideil.UI.AppMsg}
-
-{apiDecl Ideil.UI.Bytes}
-
-{apiDecl Ideil.UI.AppMsg}
-
-{apiDecl Ideil.UI.Bytes}
-
-{apiDecl Ideil.UI.AppMsg}
-
-{apiDecl Ideil.UI.Bytes}
-
-{apiDecl Ideil.UI.AppMsg}
-
-{apiDecl Ideil.UI.Bytes}
-
-{apiDecl Ideil.UI.AppMsg}
-
-{apiDecl Ideil.UI.Bytes}
-
-{apiDecl Ideil.UI.AppMsg}
-
-{apiDecl Ideil.UI.Bytes}
-
-{apiDecl Ideil.UI.AppMsg}
-
-{apiDecl Ideil.UI.Bytes}
-
-{apiDecl Ideil.UI.AppMsg}
-
-{apiDecl Ideil.UI.Bytes}
-
-{apiDecl Ideil.UI.AppMsg}

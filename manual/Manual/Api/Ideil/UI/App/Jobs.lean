@@ -29,19 +29,3 @@ tag := "api-Ideil.UI.App.Jobs-defs"
 %%%
 
 {apiDecl Ideil.UI.runJob}
-
-{apiDecl Ideil.UI.runJob}
-
-{apiDecl Ideil.UI.runJob}
-
-{apiDecl Ideil.UI.runJob}
-
-{apiDecl Ideil.UI.runJob}
-
-{apiDecl Ideil.UI.runJob}
-
-{apiDecl Ideil.UI.runJob}
-
-{apiDecl Ideil.UI.runJob}
-
-{apiDecl Ideil.UI.runJob}
