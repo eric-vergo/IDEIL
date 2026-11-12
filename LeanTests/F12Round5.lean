@@ -298,6 +298,7 @@ def smallOnes (check : Check) : IO Unit := do
     (r.message == "Restarting engine" && r2.message == "Restarting engine" && r3.message.isEmpty)
       r3.message
 
+/-- The regression checks of the first two real-input QA passes of the fifth round. -/
 def run (check : Check) : IO Unit := do
   smallOnes check
   themeReread check

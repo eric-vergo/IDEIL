@@ -32,9 +32,9 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Lang
 open LeanTests.Support (Check evs)
 open LeanTests.Support.Mouse (press release)
 
-def fix : System.FilePath := "tests/fixtures/lang"
+private def fix : System.FilePath := "tests/fixtures/lang"
 
-def linesOf (txt : String) : Array String :=
+private def linesOf (txt : String) : Array String :=
   let ls := (txt.splitOn "\n").toArray
   if ls.back? == some "" then ls.pop else ls
 
@@ -98,8 +98,9 @@ def gui (txt : String) (cols := 140) (rows := 40) : State :=
 /-- `tests/gui/lang_mouse.txt`'s cells (140 × 40): the status bar's `{} Markdown` item and the
 language pick's `TOML` row. -/
 def scriptLang : Nat × Nat := (132, 39)
-def scriptToml : Nat × Nat := (70, 3)
+private def scriptToml : Nat × Nat := (70, 3)
 
+/-- The per-type language checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. Lang
   let table : List (String × Lang) :=

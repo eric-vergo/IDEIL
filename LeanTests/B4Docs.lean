@@ -42,14 +42,17 @@ def tui (text : String) : State :=
 `Nat` on line 5 (`def double (n : Nat) …`, column 16) and the `Open Documentation` row of the text
 menu that a right press there opens. -/
 structure ScriptCells where
+  /-- The cell of `Nat` on line 5 of the fixture: (column, row). -/
   nat : Nat × Nat := (50, 7)
+  /-- The cell of the `Open Documentation` row of the text menu: (column, row). -/
   docsRow : Nat × Nat := (52, 13)
 
-def mathlibSrc : String := "/w/.lake/packages/mathlib/Mathlib/Data/Nat/Defs.lean"
-def initSrc : String :=
+private def mathlibSrc : String := "/w/.lake/packages/mathlib/Mathlib/Data/Nat/Defs.lean"
+private def initSrc : String :=
   "/Users/u/.elan/toolchains/leanprover--lean4---v4.35.0/src/lean/Init/Data/Nat/Basic.lean"
-def natAddComm : String := "https://leanprover-community.github.io/mathlib4_docs/Init/Data/Nat/Basic.html#Nat.add_comm"
+private def natAddComm : String := "https://leanprover-community.github.io/mathlib4_docs/Init/Data/Nat/Basic.html#Nat.add_comm"
 
+/-- The Mathlib documentation lookup checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. the path → module page table
   let cases : Array (String × String × Option String) := #[

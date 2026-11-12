@@ -27,8 +27,9 @@ namespace FVFixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-def keyOf (s : String) : Option Event := (Input.decodeStringEv s)[0]?
+private def keyOf (s : String) : Option Event := (Input.decodeStringEv s)[0]?
 
+/-- The regression checks of the end-of-round verification of the third round. -/
 def run (check : Check) : IO Unit := do
   -- Terminal.app's Shift-F5..F12 (VT220 F13..F20 numbering, measured with `cat -v`)
   let esc := "\x1b["

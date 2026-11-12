@@ -27,10 +27,11 @@ namespace F5Fixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check frame withTempDir)
 
-def docAt (path text : String) : EditorDoc :=
+private def docAt (path text : String) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := path } }
-def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
+private def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
+/-- The regression checks of the final fix round of the third round. -/
 def run (check : Check) : IO Unit := do
   -- documented / attributed / private declarations get their mark on the keyword line
   -- (the ranges and selections are those of `tests/engine/fixtures/docdecl.status.expected`)

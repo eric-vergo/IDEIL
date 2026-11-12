@@ -76,14 +76,14 @@ def mkProject (root : System.FilePath) : IO Unit := do
   write (root / "Other.lean") "theorem other : True := trivial\n"
   write (root / "README.md") "readme\n"
 
-def mkSite (root : System.FilePath) : IO Unit := do
+private def mkSite (root : System.FilePath) : IO Unit := do
   let out := root / "_out" / "site" / "html-multi"
   write (out / "index.html") "<html>home</html>\n"
   write (out / "One" / "index.html") "<html>one</html>\n"
   write (out / "Two" / "index.html") "<html>two</html>\n"
   write (out / "-verso-data" / "blueprint-manifest.json") "{}\n"
 
-def state (gui : Bool) : State :=
+private def state (gui : Bool) : State :=
   let s : State :=
     { docs := #[{ doc := { path := "/w/blueprint/Ch1.lean" }, buf := Buffer.ofString "a\n" }],
       cols := 140, rows := 40, isGui := gui }
@@ -91,7 +91,7 @@ def state (gui : Bool) : State :=
   { s with blueprint := { detected := true, outDir := "/w/_out/site/html-multi",
                           outExists := true } }
 
-def pure1 (check : Check) : IO Unit := do
+private def pure1 (check : Check) : IO Unit := do
   -- headers
   check
     "B9 parseImports: module, public / meta / all, comments; the header ends at the first other \
@@ -173,7 +173,7 @@ def pure1 (check : Check) : IO Unit := do
     RunBlueprintFresh.pageOf "http://127.0.0.1:9/" "http://127.0.0.1:9/A%20B/x.html?q=1" == some "A B/x.html" &&
     RunBlueprintFresh.pageOf "http://127.0.0.1:9/" "https://example.org/" == none) ""
 
-def project (check : Check) : IO Unit := do
+private def project (check : Check) : IO Unit := do
   let root ← Ideil.Rt.IO.createTempDir
   try
     mkProject root
@@ -349,7 +349,7 @@ def project (check : Check) : IO Unit := do
     forget root
     Ideil.Rt.IO.removeAll root
 
-def auto (check : Check) : IO Unit := do
+private def auto (check : Check) : IO Unit := do
   let a : BpAuto := {}
   let a1 := a.noteSave 1000 true
   check "B9 BpAuto: a save schedules the check 2 s later" (a1.due? == some 3000) ""
@@ -387,7 +387,7 @@ def served : State × Nat × Nat :=
   let id2 := g.webNext - 1
   (g, id1, id2)
 
-def reducer (check : Check) : IO Unit := do
+private def reducer (check : Check) : IO Unit := do
   let (g, home, two) := served
   -- Open
   let (o1, oc1) := evs { g with webTabs := #[], docs := (state true).docs }
@@ -556,6 +556,7 @@ def real (check : Check) : IO Unit := do
         s!"cold {c.ms} ms ({c.files.size} files), warm {w.ms} ms {w.reads} read"
     forget ws.root
 
+/-- The blueprint freshness checks. -/
 def run (check : Check) : IO Unit := do
   pure1 check
   project check

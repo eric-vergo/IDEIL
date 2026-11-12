@@ -47,6 +47,7 @@ def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (r
   guiDocs docs cols rows (if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot
     root "/")
 
+/-- The regression checks of the first QA pass of the fourth round. -/
 def run (check : Check) : IO Unit := do
   -- documents sent to the running app
   let s0 := gui #[tdoc "/w/a.lean"] "/w"

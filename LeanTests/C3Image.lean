@@ -27,11 +27,11 @@ namespace C3Image
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
-def has (scr : Screen) (needle : String) : Bool := (rows scr).any fun r =>
+private def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
+private def has (scr : Screen) (needle : String) : Bool := (rows scr).any fun r =>
   (r.splitOn needle).length > 1
 
-def img : System.FilePath := "tests/fixtures/img"
+private def img : System.FilePath := "tests/fixtures/img"
 
 /-- The state `IdeilGui.run` builds for `gui-drive.sh` (100 × 32 cells, command bar on, chrome
 off, the file tree shown). -/
@@ -44,11 +44,12 @@ def guiState (st : State) (cols rows : Nat) : State :=
 /-- `tests/gui/image_mouse.txt`'s cells (window 100 × 32, tabs ok.lean and a.png, a.png active):
 the tree row of a.png, the toolbar's `[Fit]`, `[1:1]`, `[+]`, a cell of the image. -/
 def scriptTree : Nat × Nat := (5, 2)
-def scriptFit : Nat × Nat := (35, 2)
-def scriptActual : Nat × Nat := (41, 2)
-def scriptPlus : Nat × Nat := (47, 2)
-def scriptImage : Nat × Nat := (60, 15)
+private def scriptFit : Nat × Nat := (35, 2)
+private def scriptActual : Nat × Nat := (41, 2)
+private def scriptPlus : Nat × Nat := (47, 2)
+private def scriptImage : Nat × Nat := (60, 15)
 
+/-- The image viewer checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. probes: every fixture is 2 × 3
   for (f, fmt) in [("a.png", "PNG"), ("a.gif", "GIF"), ("a.bmp", "BMP"), ("a.jpg", "JPEG"),

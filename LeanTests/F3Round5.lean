@@ -461,6 +461,7 @@ def hoverAfterMove (check : Check) : IO Unit := do
   check "R V-4 the window moved away from under the pointer: no hover point (no stale pill)"
     gone.st.hoverPt.isNone s!"{gone.st.hoverPt}"
 
+/-- The regression checks of the third real-input QA pass of the fifth round. -/
 def run (check : Check) : IO Unit := do
   hoverAfterMove check
   quickOpenRows check

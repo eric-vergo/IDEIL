@@ -31,18 +31,22 @@ namespace C4Split
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-def rowsOf (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
+private def rowsOf (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
+/-- An open document `p.lean` with the text `def p := 1`, `dirty` as given. -/
 def tab (p : String) (dirty : Bool := false) : EditorDoc :=
   { buf := Buffer.ofString s!"def {p} := 1\n", doc := { path := s!"/d/{p}.lean", dirty } }
 
+/-- A `cols` × `rows` state with the three tabs `a`, `b` and `c`. -/
 def three (cols rows : Nat) : State := { docs := #[tab "a", tab "b", tab "c"], cols, rows }
 
-def ev (s : State) (e : Event) : State := (update s e).1
-def mouse (s : State) (kind : MouseKind) (col row : Nat) (button : MouseButton := .left) : State :=
+private def ev (s : State) (e : Event) : State := (update s e).1
+private def mouse (s : State) (kind : MouseKind) (col row : Nat) (button : MouseButton := .left) :
+  State :=
   ev s (.mouse { kind, button, col, row })
-def click (s : State) (col row : Nat) (button : MouseButton := .left) : State :=
+private def click (s : State) (col row : Nat) (button : MouseButton := .left) : State :=
   mouse (mouse s .press col row button) .release col row button
+/-- The state after running the command `c`. -/
 def cmd (s : State) (c : Command) : State := (Command.run c s).1
 
 /-- The state `IdeilGui.run` builds for `gui-drive.sh` with `IDEIL_CHROME=on` (command bar,
@@ -55,15 +59,16 @@ def guiState (st : State) (cols rows : Nat) : State :=
 
 /-- `tests/gui/split_mouse.txt` (140 × 36, chrome on, a.lean b.lean c.lean): the cells it uses. -/
 def sTabB : Nat × Nat := (40, 1)      -- b.lean in the left group's tab bar (right press)
-def sSide : Nat × Nat := (44, 5)      -- the tab menu's `Open to the Side`
-def sLeft : Nat × Nat := (60, 10)     -- inside the left group's text
-def sBorder : Nat × Nat := (84, 10)   -- the split border (half of 112 editor columns)
-def sBorderTo : Nat × Nat := (74, 10) -- 10 cells left
-def sTabA : Nat × Nat := (30, 1)      -- a.lean in the left group's tab bar
-def sDrop : Nat × Nat := (100, 12)    -- inside the right group's text
-def sCloseA : Nat × Nat := (93, 1)    -- `×` of a.lean in the right group
-def sCloseB : Nat × Nat := (83, 1)    -- `×` of b.lean in the right group (its last tab)
+private def sSide : Nat × Nat := (44, 5)      -- the tab menu's `Open to the Side`
+private def sLeft : Nat × Nat := (60, 10)     -- inside the left group's text
+private def sBorder : Nat × Nat := (84, 10)   -- the split border (half of 112 editor columns)
+private def sBorderTo : Nat × Nat := (74, 10) -- 10 cells left
+private def sTabA : Nat × Nat := (30, 1)      -- a.lean in the left group's tab bar
+private def sDrop : Nat × Nat := (100, 12)    -- inside the right group's text
+private def sCloseA : Nat × Nat := (93, 1)    -- `×` of a.lean in the right group
+private def sCloseB : Nat × Nat := (83, 1)    -- `×` of b.lean in the right group (its last tab)
 
+/-- The split editor checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. split / focus
   let s0 := three 120 30

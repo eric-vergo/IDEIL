@@ -48,6 +48,7 @@ private def key (k : Key) (m : Mods := {}) : Event := .key k m
 def gui (cols := 140) (rows := 40) : State :=
   guiDoc "/w/a.lean" "a\nb\n" cols rows
 
+/-- The fixture site (`tests/fixtures/web-site`). -/
 def fixture : String := "tests/fixtures/web-site"
 
 /-- `curl` against the test server: (status line code, body). -/
@@ -62,7 +63,7 @@ def curl (args : Array String) : IO (String × String) := do
   let body := ((t.splitOn "\r\n\r\n").drop 1 |> "\r\n\r\n".intercalate)
   return (code, body)
 
-def stubPart (check : Check) : IO Unit := do
+private def stubPart (check : Check) : IO Unit := do
   let r ← Stub.new 140 40
   let b := Stub.backend r
   let webLines : IO (Array String) := do return (← Stub.take r).filter (·.startsWith "webview")
@@ -155,7 +156,7 @@ def stubPart (check : Check) : IO Unit := do
   check "B8 focus event: the page's group and tab become focused"
     ((g3.curWeb?.map (·.id)) == some 1) s!"{repr (g3.curWeb?.map (·.id))}"
 
-def jumpPart (check : Check) : IO Unit := do
+private def jumpPart (check : Check) : IO Unit := do
   check "B8 parse lean:decl/<pct>" (RunWebJump.parse? "lean:decl/B8.%C2%ABbeta%20gamma%C2%BB" ==
     some (.decl "B8.«beta gamma»")) ""
   check "B8 parse lean:source/<path>:<line>:<col>"
@@ -201,7 +202,7 @@ def jumpPart (check : Check) : IO Unit := do
   let (_, vc4) := evs t [.app (.webEvent "unsupported" 0 "http://h/")]
   check "B8 terminal without a window server → the browser" (vc4.contains (.openUrl "http://h/")) ""
 
-def bpPart (check : Check) : IO Unit := do
+private def bpPart (check : Check) : IO Unit := do
   let g :=
     { gui with blueprint := { detected := true, outDir := "/w/_out/site/html-multi",
                               outExists := true },
@@ -272,7 +273,7 @@ def bpPart (check : Check) : IO Unit := do
     (scr.webs.size == 1 && scr.cursor.isNone) ""
 
 open Ideil.Project.BlueprintAnchors in
-def anchorsPart (check : Check) : IO Unit := do
+private def anchorsPart (check : Check) : IO Unit := do
   check "B8 splitNames: «…» keeps its spaces" (splitNames "B8.«beta gamma» B8.beta" ==
     #["B8.«beta gamma»", "B8.beta"]) ""
   check "B8 idInPage" (idInPage "<div class=\"n\" id=\"x1\" data-lean-decls=\"A.b C.d\">" "C.d" ==
@@ -306,7 +307,7 @@ def anchorsPart (check : Check) : IO Unit := do
     ""
 
 open Ideil.Project.Serve in
-def servePart (check : Check) : IO Unit := do
+private def servePart (check : Check) : IO Unit := do
   check "B8 percentDecode"
     (Ideil.Core.Url.percentDecode "/It's%20%C3%BC%20dir/page%20%C3%A9.html" ==
     some "/It's ü dir/page é.html" &&
@@ -363,7 +364,7 @@ def reloadCell : Nat × Nat :=
   let a := RunWebTab.area (layout s)
   (a.x + 7, a.y)
 
-def scriptPart (check : Check) : IO Unit := do
+private def scriptPart (check : Check) : IO Unit := do
   let (s, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
   let (_, c) := evs s [press reloadCell.1 reloadCell.2]
   check "B8 reloadCell is the ⟳ button" (hasJob c (· == .webTabGo 1 "reload")) s!"{reloadCell}"
@@ -380,6 +381,7 @@ def scriptPart (check : Check) : IO Unit := do
     "Move Tab to Other Group"].all fun t =>
     (Menu.menus.find? (·.1 == "View")).any fun (_, its) => its.any (·.title == t)) ""
 
+/-- The web tab checks. -/
 def run (check : Check) : IO Unit := do
   stubPart check
   jumpPart check

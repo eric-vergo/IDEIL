@@ -21,7 +21,9 @@ open Ideil.Core Ideil.Term Ideil.UI
 def mouse (k : MouseKind) (c r : Nat) (b : MouseButton := .left) (mods : Mods := {}) : Event :=
   .mouse { kind := k, button := b, col := c, row := r, mods }
 
+/-- A button press at cell (`c`, `r`). -/
 def press (c r : Nat) (b : MouseButton := .left) : Event := mouse .press c r b
+/-- A button release at cell (`c`, `r`). -/
 def release (c r : Nat) (b : MouseButton := .left) : Event := mouse .release c r b
 
 /-- Press and release at one cell. -/

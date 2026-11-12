@@ -29,8 +29,11 @@ namespace LeanTests.Support
 /-- A test module's check callback: the check's name, whether it held, a detail shown on failure. -/
 abbrev Check := String → Bool → String → IO Unit
 
+/-- The pass / fail counters of a test main. -/
 structure Result where
+  /-- The number of checks that passed. -/
   passed : Nat := 0
+  /-- The number of checks that failed. -/
   failed : Nat := 0
 
 /-- `PASS: <name>` on stdout when `IDEIL_TEST_NAMES` is set. -/

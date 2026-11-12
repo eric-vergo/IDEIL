@@ -34,12 +34,12 @@ private def tdoc (p : String) (text : String := "def a : Nat := 1\n") : EditorDo
   { doc := { path := p, existed := true, displayName := p }, buf := Buffer.ofString text }
 private def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 
-def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (rows := 40) :
+private def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (rows := 40) :
   State :=
   guiDocs docs cols rows (if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot
     root "/")
 
-def tui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 120) (rows := 40) :
+private def tui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 120) (rows := 40) :
   State :=
   let s : State := { docs, cols, rows }
   let s :=
@@ -65,7 +65,7 @@ private def menuPick (s : State) (menu item : String) : State × Array Cmd :=
   let c := menuCell m2 item
   evs m2 (click c.1 c.2)
 
-def part1 (check : Check) : IO Unit := do
+private def part1 (check : Check) : IO Unit := do
   -- `≡` picks are recorded in the palette's recently used list
   let g := gui #[tdoc "/w/ok.lean"] "/w"
   let (g1, c1) := menuPick g "View" "Toggle Sidebar"
@@ -98,7 +98,7 @@ def part1 (check : Check) : IO Unit := do
       s!"{k2.commandMru}"
   | none => check "F QA7-401 the text context menu opened" false s!"{rows}"
 
-def part2 (check : Check) : IO Unit := do
+private def part2 (check : Check) : IO Unit := do
   -- the fallback list (the C file is the table; read it as the script pins are)
   let src ← IO.FS.readFile "c/ideil_gui_glyphs.c"
   check "F QA7-403 the on-demand fonts include Courier New (U+1D00-1DBF)"
@@ -146,7 +146,7 @@ def part2 (check : Check) : IO Unit := do
       (((pick? a1).map fun q => (q.pathDir?, q.query)) ==
       some (some ("/tmp/q/sB" : System.FilePath), "/tmp/q/sB/")) ""
 
-def part3 (check : Check) : IO Unit := do
+private def part3 (check : Check) : IO Unit := do
   -- the switch predicate and the shutdown predicate
   let root : Option System.FilePath := some "/m"
   check "F QA7-405 switchKeepsDoc: back to the engine's own document (same kind, same workspace)"
@@ -231,6 +231,7 @@ def part4 (check : Check) : IO Unit := do
   check "F QA7-407 script: Rename Symbol asks for `t`'s new name"
     (((pick? r1).map (·.query)) == some "t") r1.message
 
+/-- The regression checks of the final fix round of the fourth round. -/
 def run (check : Check) : IO Unit := do
   part1 check
   part2 check

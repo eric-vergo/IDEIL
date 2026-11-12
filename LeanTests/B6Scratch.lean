@@ -62,9 +62,13 @@ def tui (text : String) : State :=
 /-- The cells `tests/gui/scratchpad_mouse.txt` presses (140×40, chrome on): the panel's button row
 (`[Run] [Clear] [History]`) and the first row of the history pick. -/
 structure ScriptCells where
+  /-- The cell of the `[Run]` button: (column, row). -/
   run : Nat × Nat := (31, 29)
+  /-- The cell of the `[Clear]` button: (column, row). -/
   clear : Nat × Nat := (38, 29)
+  /-- The cell of the `[History]` button: (column, row). -/
   history : Nat × Nat := (47, 29)
+  /-- The cell of the first row of the history pick: (column, row). -/
   histRow : Nat × Nat := (45, 2)
 
 /-- The script's state after `Lean: Scratchpad` (the panel shown and focused). -/
@@ -75,6 +79,7 @@ def buttonCells (s : State) : Array (Nat × Nat) :=
   let l := layout s
   (Panel.buttonCells .scratch).2.map fun (a, _, _) => (l.panel.x + a + 2, l.panel.y + 1)
 
+/-- The scratchpad checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. the pure state: input editing
   let st0 : ScratchState := {}

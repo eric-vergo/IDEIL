@@ -38,10 +38,10 @@ prints the totals. The embedded-engine helpers that need `Lean.*` are in `LeanTe
 
 open Ideil.Core Ideil.Term Ideil.UI
 
-def feed (s : State) (ks : List Key) : State × Array Cmd :=
+private def feed (s : State) (ks : List Key) : State × Array Cmd :=
   ks.foldl (fun (s, cs) k => let (s', c) := updateKey s k; (s', cs ++ c)) (s, #[])
 
-def typeStr (s : State) (t : String) : State := (feed s (t.toList.map Key.char)).1
+private def typeStr (s : State) (t : String) : State := (feed s (t.toList.map Key.char)).1
 
 open LeanTests.Support (Result count countPair failIndented disableHomeFiles withTempDir
   withRtTempDir)
@@ -53,11 +53,11 @@ def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit :=
 /-! WP-L1: the Lean lexer (`Ideil.Lang.Lex`). -/
 
 open Ideil.Lang in
-def lexSpans (line : String) (st : Lex.State := .normal) : Array Lex.Span :=
+private def lexSpans (line : String) (st : Lex.State := .normal) : Array Lex.Span :=
   (Lex.scanLine st line).1
 
 open Ideil.Lang in
-def lexKinds (line : String) (st : Lex.State := .normal) : List Lex.Kind :=
+private def lexKinds (line : String) (st : Lex.State := .normal) : List Lex.Kind :=
   (lexSpans line st).toList.map (·.kind)
 
 open Ideil.Lang in
@@ -72,6 +72,7 @@ open Ideil.Lang in
   return (n, st)
 
 open Ideil.Lang Lex in
+/-- The checks of the Lean lexer: line scanning, token kinds and nested comment state. -/
 def lexTests (r : IO.Ref Result) : IO Unit := do
   -- nested block comment across three lines
   let (s1, e1) := scanLine .normal "/- a /- b"
@@ -201,13 +202,14 @@ def run (ks : List Key) (b : Buffer := {}) : Buffer × Option Pending :=
         (match k? with | some k' => plain b k' | none => b, none)
       | .cancel k' => (plain b k', none)) (b, none)
 
-def keys (t : String) : List Key := t.toList.map Key.char
-def txt (ks : List Key) : String := (run ks).1.toString
+private def keys (t : String) : List Key := t.toList.map Key.char
+private def txt (ks : List Key) : String := (run ks).1.toString
 
 end AbbrevT
 
 open Ideil.Edit.Abbrev in
 open AbbrevT in
+/-- The checks of the Unicode abbreviations. -/
 def abbrevTests (r : IO.Ref Result) : IO Unit := do
   let p0 : Pending := Pending.begin ⟨0, 0⟩
   check r "abbrev \\a keeps pending" (step p0 "" (.char 'a') == .keep { p0 with len := 2 } &&
@@ -268,14 +270,15 @@ def abbrevTests (r : IO.Ref Result) : IO Unit := do
   check r "abbrev 10k lookups < 50 ms" (t1 - t0 < 50 && hits ≥ 8000)
 /-! ### Selection, clipboard, undo grouping, tabs, per-path engine updates. -/
 
-def ev (s : State) (es : List Event) : State × Array Cmd :=
+private def ev (s : State) (es : List Event) : State × Array Cmd :=
   es.foldl (fun (s, cs) e => let (s', c) := update s e; (s', cs ++ c)) (s, #[])
 
-def shiftKey (k : Key) : Event := .key k { shift := true }
+private def shiftKey (k : Key) : Event := .key k { shift := true }
 
-def docOf (path text : String) : EditorDoc :=
+private def docOf (path text : String) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := path } }
 
+/-- The checks of selection, clipboard, undo grouping, tabs and per-path engine updates. -/
 def multiDocTests (r : IO.Ref Result) : IO Unit := do
   let s0 : State := State.ofDoc { buf := Buffer.ofString "hello world" }
   -- Shift-Right x3 then typing replaces the three characters
@@ -427,6 +430,7 @@ def allKeyEvents : Array Event := Id.run do
         out.push (Event.key k { shift := b % 2 == 1, alt := (b / 2) % 2 == 1, ctrl := b / 4 == 1 })
   return out
 
+/-- The checks of the commands, the key map and the quick pick. -/
 def p1Tests (r : IO.Ref Result) : IO Unit := do
   check r "every command has a title" (Command.all.all fun c => !c.title.isEmpty)
   check r "Command.all has no duplicates"
@@ -518,17 +522,18 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
 
 namespace P2bT
 
-def st (lines : Array String) (cur : Pos := ⟨0, 0⟩) : State :=
+private def st (lines : Array String) (cur : Pos := ⟨0, 0⟩) : State :=
   State.ofDoc { buf := (Buffer.ofLines lines).setCursor cur }
 
-def keysOf (t : String) : List Key := t.toList.map Key.char
+private def keysOf (t : String) : List Key := t.toList.map Key.char
 
-def ln (s : State) : Array String := s.buf.lines
+private def ln (s : State) : Array String := s.buf.lines
 
 end P2bT
 
 open P2bT in
 open Ideil.Edit in
+/-- The checks of the editing operations and the abbreviation wiring. -/
 def p2bTests (r : IO.Ref Result) : IO Unit := do
   -- Indent
   check r "opensBlock openers" (Indent.opensBlock "theorem t : p := by" && Indent.opensBlock
@@ -650,17 +655,19 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
 namespace HighlightTests
 open Ideil.Lang
 
-def checkH (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
+private def checkH (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (detail : String := "") :
+  IO Unit :=
   countPair r name ok fun _ => failIndented name detail
 
-def stOf (lines : Array String) (cur : Pos := ⟨0, 0⟩) (cols : Nat := 80) (rows : Nat := 24) :
+private def stOf (lines : Array String) (cur : Pos := ⟨0, 0⟩) (cols : Nat := 80)
+  (rows : Nat := 24) :
   State :=
   (State.ofDoc { buf := (Buffer.ofLines lines).setCursor cur } cols rows).ensureVisible
 
 /-- `prepareFrame` then `render`. -/
 def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 
-def cellAt (scr : Screen) (row col : Nat) : Cell := scr.get row (State.textLeft + col)
+private def cellAt (scr : Screen) (row col : Nat) : Cell := scr.get row (State.textLeft + col)
 
 /-- The cache after `ensure` everywhere agrees with a fresh `LexCache.build`. -/
 def cacheExact (s : State) : Bool :=
@@ -668,9 +675,10 @@ def cacheExact (s : State) : Bool :=
   s.cur.hl.lex.starts == (Ideil.Lang.Scan.Cache.build .lean s.buf.lines).starts && s.cur.hl.valid ==
     s.buf.lineCount
 
-def typeStr (s : State) (t : String) : State :=
+private def typeStr (s : State) (t : String) : State :=
   t.toList.foldl (fun s c => (updateKey s (.char c)).1) s
 
+/-- The checks of the highlight cache, the layered row drawing and frame timing. -/
 def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
   let r := res
   let kw := (Theme.dark.token .keyword)
@@ -828,11 +836,12 @@ end HighlightTests
 
 /-! ### Find bar, panel tabs, diagnostics navigation, navigation stack. -/
 
-def kev (s : State) (es : List (Key × Mods)) : State × Array Cmd :=
+private def kev (s : State) (es : List (Key × Mods)) : State × Array Cmd :=
   es.foldl (fun (s, cs) (k, m) => let (s', c) := s.keyEvent k m; (s', cs ++ c)) (s, #[])
 
-def findOf (s : State) : FindState := s.find?.getD {}
+private def findOf (s : State) : FindState := s.find?.getD {}
 
+/-- The checks of the find bar, panel tabs, diagnostics navigation and the navigation stack. -/
 def p4Tests (r : IO.Ref Result) : IO Unit := do
   -- search: literal, smart case, non-overlapping, cap
   let ls := #["foo Foo FOO", "xfoofoo", "nothing"]
@@ -959,7 +968,7 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
 namespace InfoviewTests
 open Infoview
 
-def twoGoals : UIGoals := { goals := #[
+private def twoGoals : UIGoals := { goals := #[
   { userName? := some "left", type := "p", hyps := #[
       { names := #["p", "q"], type := "Prop" },
       { names := #["inst"], type := "Decidable p", isInstance := true },
@@ -967,12 +976,12 @@ def twoGoals : UIGoals := { goals := #[
       { names := #["h"], type := "a very long hypothesis type that wraps around" }] },
   { type := "q", hyps := #[{ names := #["hq"], type := "q", isRemoved := true }] }] }
 
-def diag1 : Diag := { start := ⟨11, 0⟩, stop := ⟨11, 10⟩, severity := .error,
-                      message := "unsolved goals\ncase left" }
+private def diag1 : Diag :=
+  { start := ⟨11, 0⟩, stop := ⟨11, 10⟩, severity := .error, message := "unsolved goals\ncase left" }
 
-def st0 : InfoviewState := ({} : InfoviewState).apply twoGoals ⟨11, 4⟩ #[diag1]
+private def st0 : InfoviewState := ({} : InfoviewState).apply twoGoals ⟨11, 4⟩ #[diag1]
 
-def golden : Array String := #[
+private def golden : Array String := #[
   " Infoview  Ln 12, Col 5",
   " ▾ Tactic state (2 goals)",
   "   ▾ case left",
@@ -990,8 +999,10 @@ def golden : Array String := #[
   "     case left",
   " ▸ All messages (1)"]
 
-def strs (st : InfoviewState) (w : Nat := 40) : Array String := rowStrings (st.render Theme.dark w)
+private def strs (st : InfoviewState) (w : Nat := 40) : Array String := rowStrings
+  (st.render Theme.dark w)
 
+/-- The checks of the infoview. -/
 def run (r : IO.Ref Result) : IO Unit := do
   let rows := st0.render Theme.dark 40
   check r "infoview golden" (rowStrings rows == golden)
@@ -1100,6 +1111,7 @@ end InfoviewTests
 namespace InfoviewMouseTests
 open Infoview InfoviewTests
 
+/-- The checks of the infoview's mouse interactions. -/
 def run (r : IO.Ref Result) : IO Unit := do
   let s0 : State := State.ofDoc
     { buf := Buffer.ofLines #["theorem t : True := by", "  trivial", "  simp", ""] } 100 30
@@ -1200,9 +1212,10 @@ def run (r : IO.Ref Result) : IO Unit := do
 end InfoviewMouseTests
 /-! ### File tree, quick open files mode. -/
 
-def treeLabels (t : FileTree) : List String := t.rows.toList.map fun r =>
+private def treeLabels (t : FileTree) : List String := t.rows.toList.map fun r =>
   s!"{r.depth}:{r.node.name}"
 
+/-- The checks of the file tree and quick open's files mode. -/
 def p6Tests (r : IO.Ref Result) : IO Unit := do
   -- sort and filter: dirs first, case-insensitive, ignored names dropped
   let es := #[("b.lean", false), (".git", true), ("Zed", true), ("A.lean", false), (".lake", true),
@@ -1329,6 +1342,7 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
 def answer (s : State) (u : EngineUpdate) : State × Array Cmd :=
   (s.applyEngineUpdate u).updateCore (.tick (s.nowMs + 100))
 
+/-- The checks of engine-backed navigation (requests, answers, popups). -/
 def p7Tests (r : IO.Ref Result) : IO Unit := do
   -- completion: client-side filter and accept
   let items : Array UICompletionItem :=
@@ -1496,6 +1510,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "mouse rest asks for the hover" (g2.navReq?.isNone && match g3.navReq? with
     | some q => q.kind == .hover && q.auto && q.pos == ⟨1, 9⟩ | none => false)
 
+/-- The checks of UI fixes of the third round: ellipsis, tab counter, palette per shell, gutter
+width and more. -/
 def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "F1b ellipsize" (ellipsize "abcdef" 4 == "abc…" && ellipsize "abc" 3 == "abc" &&
     ellipsize "漢字漢字" 5 == "漢字…")
@@ -1630,11 +1646,12 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
 -- F1b end
 
 /-! ### Kernel merge, `UIDeclStatuses.atLine`, decl status / progress line / audit updates. -/
-def e1bDecl (name : String) (startLine stopLine : Nat) (constants : Array String := #[name])
+private def e1bDecl (name : String) (startLine stopLine : Nat) (constants : Array String := #[name])
     (status : UIDeclState := .ok) : UIDeclStatus :=
   { name, kind := "theorem", constants, start := ⟨startLine, 0⟩, stop := ⟨stopLine, 5⟩,
     sel := ⟨startLine, 8⟩, status }
 
+/-- The checks of the kernel merge, the declaration statuses and the audit updates. -/
 def e1bTests (r : IO.Ref Result) : IO Unit := do
   -- mergeKernel on synthetic data: `a` (line 0), mutual `m1`/`m2` (command at 2, members 3, 4),
   -- `bad` (6-7), `ex` (an example without constants, 9)
@@ -1695,6 +1712,7 @@ def e1bTests (r : IO.Ref Result) : IO Unit := do
 
 /-! ### The elaboration progress bar in the gutter and the error lens. -/
 
+/-- The checks of the elaboration progress bar and the error lens. -/
 def u4Tests (r : IO.Ref Result) : IO Unit := do
   let lines := #["theorem foo : 1 = 1 := by", "  skip", "def x := 1", "def y := 2", "def z := 3"]
   let base := State.ofDoc (docOf "a.lean" ("\n".intercalate lines.toList ++ "\n")) 80 24
@@ -1781,21 +1799,22 @@ def u4Tests (r : IO.Ref Result) : IO Unit := do
 namespace VtT
 open Ideil.Term.Vt
 
-def vfeed (vt : VtScreen) (s : String) : VtScreen := vt.feed s.toUTF8
+private def vfeed (vt : VtScreen) (s : String) : VtScreen := vt.feed s.toUTF8
 
-def chunked (vt : VtScreen) (b : ByteArray) (n : Nat) : VtScreen := Id.run do
+private def chunked (vt : VtScreen) (b : ByteArray) (n : Nat) : VtScreen := Id.run do
   let mut vt := vt
   for k in [0:(b.size + n - 1) / n] do vt := vt.feed (b.extract (k * n) (k * n + n))
   return vt
 
-def texts (vt : VtScreen) : Array String := (Array.range vt.rows).map vt.rowText
+private def texts (vt : VtScreen) : Array String := (Array.range vt.rows).map vt.rowText
 
-def cellAt (vt : VtScreen) (r c : Nat) : Cell := (vt.grid.getD r #[]).getD c {}
+private def cellAt (vt : VtScreen) (r c : Nat) : Cell := (vt.grid.getD r #[]).getD c {}
 
-def same (a b : VtScreen) : Bool :=
+private def same (a b : VtScreen) : Bool :=
   a.render 0 == b.render 0 && a.cur == b.cur && a.title == b.title &&
     a.pendingReplies == b.pendingReplies && a.scrollback == b.scrollback && a.modes == b.modes
 
+/-- The VT emulator checks over the fixtures in `tests/fixtures/vt`. -/
 def fixtureTests (r : IO.Ref Result) : IO Unit := do
   let dir : System.FilePath := "tests/fixtures/vt"
   let entries ← dir.readDir
@@ -1834,6 +1853,7 @@ def fixtureTests (r : IO.Ref Result) : IO Unit := do
       line := line ++ s!" reply:{if ok then "ok" else "FAIL"}"
     IO.println line
 
+/-- The VT emulator's semantic checks. -/
 def semanticTests (r : IO.Ref Result) : IO Unit := do
   let v0 := VtScreen.new 10 3
   -- deferred wrap: the last column sets wrapPending; CR and CUP clear it; a printable wraps
@@ -1990,7 +2010,7 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   check r "vt resize on alt keeps main" (ra.rowText 0 == "main" && ra.grid.size == 4 && ra.grid.all
     (·.size == 20))
 
-def throughput (r : IO.Ref Result) : IO Unit := do
+private def throughput (r : IO.Ref Result) : IO Unit := do
   let t := (← IO.monoMsNow) % 2   -- keeps the input a runtime value
   let mut b : ByteArray := .empty
   let mut i := t
@@ -2006,6 +2026,7 @@ def throughput (r : IO.Ref Result) : IO Unit := do
   IO.println s!"vt: {b.size} bytes fed in {t1 - t0} ms"
   check r "vt 1 MB < 500 ms" (t1 - t0 < 500 && n ≥ 2000 && n ≤ 2256)
 
+/-- The VT emulator checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   fixtureTests r
   semanticTests r
@@ -2015,14 +2036,15 @@ end VtT
 /-! ### Context menus (`Ideil/UI/ContextMenu.lean`, `Ideil/UI/RunMenu.lean`). -/
 namespace ContextMenuTests
 
-def titles (items : Array MenuItem) : List String := items.toList.map (·.title)
+private def titles (items : Array MenuItem) : List String := items.toList.map (·.title)
 
-def menu? (s : State) : Option ContextMenu :=
+private def menu? (s : State) : Option ContextMenu :=
   match s.overlay with | some (.contextMenu m) => some m | _ => none
 
-def rpress (s : State) (col row : Nat) : State × Array Cmd :=
+private def rpress (s : State) (col row : Nat) : State × Array Cmd :=
   update s (.mouse { kind := .press, button := .right, col, row })
 
+/-- The context menu checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   -- items per context
   check r "U2 text items: selection, identifier, writable"
@@ -2185,17 +2207,18 @@ decoder. -/
 namespace EncodeT
 open Ideil.Term
 
-def dec (b : ByteArray) : Array Event := Input.decodeStringEv (String.fromUTF8! b)
+private def dec (b : ByteArray) : Array Event := Input.decodeStringEv (String.fromUTF8! b)
 
 /-- `Encode.key k m` decodes back to exactly `.key k m`. -/
 def rt (k : Key) (m : Mods) (modes : TermModes := {}) : Bool :=
   dec (Encode.key k m modes) == #[.key k m]
 
-def allMods : List Mods :=
+private def allMods : List Mods :=
   [{}, { shift := true }, { alt := true }, { ctrl := true }, { shift := true, alt := true },
    { shift := true, ctrl := true }, { alt := true, ctrl := true },
    { shift := true, alt := true, ctrl := true }]
 
+/-- The terminal key encoder checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   -- keys with a CSI form carry every modifier
   let csiKeys : List Key := [.up, .down, .left, .right, .home, .endKey, .delete, .insert, .pageUp,
@@ -2269,7 +2292,7 @@ partial def collect (p : Pty) (ms : Nat) (done : String → Bool := fun _ => fal
     | some b => go (acc ++ b)
   go .empty
 
-partial def waitExit (p : Pty) (ms : Nat) : IO (Option UInt32) := do
+private partial def waitExit (p : Pty) (ms : Nat) : IO (Option UInt32) := do
   let deadline := (← monoMs) + ms
   let rec go : IO (Option UInt32) := do
     if let some s ← p.tryWait then return some s
@@ -2277,13 +2300,14 @@ partial def waitExit (p : Pty) (ms : Nat) : IO (Option UInt32) := do
     IO.sleep 5; go
   go
 
-def withPty (prog : String) (args : Array String) (cols rows : Nat) (k : Pty → IO Unit) : IO
+private def withPty (prog : String) (args : Array String) (cols rows : Nat) (k : Pty → IO Unit) : IO
   Unit := do
   -- HISTFILE empty, so the interactive `/bin/sh -i` below writes no ~/.bash_history
   let p ← Pty.spawn prog args (((← environ).filter (·.1 != "HISTFILE")).push ("HISTFILE", "")) ""
     cols rows
   try k p finally discard <| p.close 100
 
+/-- The checks of `Ideil.Rt.Pty` against real programs. -/
 def run (r : IO.Ref Result) : IO Unit := do
   check r "pty resolveProgram" ((← Pty.resolveProgram "sh") == some "/bin/sh" &&
     (← Pty.resolveProgram "/bin/cat") == some "/bin/cat" &&
@@ -2374,11 +2398,11 @@ end PtyT
 
 namespace ThemeTests
 
-def kinds : List Ideil.Lang.Lex.Kind :=
+private def kinds : List Ideil.Lang.Lex.Kind :=
   [.text, .comment, .docComment, .string, .interp, .char, .number, .keyword, .hashCommand,
    .attribute, .sorry, .ident, .symbol, .variable, .property, .function]
 
-def sevs : List Severity := [.error, .warning, .info]
+private def sevs : List Severity := [.error, .warning, .info]
 
 /-- Every field of two themes, the function-valued ones at every `Lex.Kind` / `Severity`;
 the names of the fields that differ. -/
@@ -2415,11 +2439,12 @@ def themeDiff (a b : Theme) : List String :=
     (·.1) ++
     (if a.radiusPx != b.radiusPx then ["radiusPx"] else [])
 
-def stOf (lines : Array String) (cols : Nat := 80) (rows : Nat := 24) : State :=
+private def stOf (lines : Array String) (cols : Nat := 80) (rows : Nat := 24) : State :=
   (State.ofDoc { buf := Buffer.ofLines lines } cols rows).ensureVisible
 
-def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+private def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 
+/-- The theme checks; returns (passed, failed). -/
 def run : IO (Nat × Nat) := do
   let r ← IO.mkRef ((0, 0) : Nat × Nat)
   let check (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
@@ -2562,11 +2587,11 @@ end ThemeTests
 /-! ### The theme editor tab and the colour picker. -/
 namespace ThemeEdT
 
-def ev (s : State) (e : Event) : State × Array Cmd := update s e
-def keys (s : State) (ks : List Key) : State × Array Cmd :=
+private def ev (s : State) (e : Event) : State × Array Cmd := update s e
+private def keys (s : State) (ks : List Key) : State × Array Cmd :=
   ks.foldl (fun (s, cs) k => let (s', c) := updateKey s k; (s', cs ++ c)) (s, #[])
-def typeStr (s : State) (t : String) : State × Array Cmd := keys s (t.toList.map Key.char)
-def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+private def typeStr (s : State) (t : String) : State × Array Cmd := keys s (t.toList.map Key.char)
+private def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 
 /-- The cell where `word` starts in row `r` (from column `from`). -/
 def cellOf? (scr : Screen) (r : Nat) (word : String) (from_ : Nat := 0) : Option Cell := Id.run do
@@ -2576,12 +2601,13 @@ def cellOf? (scr : Screen) (r : Nat) (word : String) (from_ : Nat := 0) : Option
     if (row.extract c (c + w.length)).toList == w then return some (scr.get r c)
   return none
 
-def opened : State :=
+private def opened : State :=
   let s :=
     ({ docs := #[{ buf := Buffer.ofLines #["theorem t : True := trivial", ""] }], cols := 120,
        rows := 40 } : State).initTheme {}
   (Command.run .openThemeEditor s).1
 
+/-- The theme editor and colour picker checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   let s := opened
   check r "U10b: theme tab opened" (s.cur.kind == .themeEditor && s.cur.readOnly &&
@@ -2712,6 +2738,7 @@ private def spawns (cs : Array Cmd) : Array Cmd := cs.filter
   fun | .io (.spawnShell ..) => true | _ => false
 private def toggle : Event := .key (.char '`') { alt := true }
 
+/-- The terminal panel checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   let s0 : State := State.ofDoc { buf := Buffer.ofString "def a := 1" } 80 24
   -- Alt-`: the Terminal tab, focused, a shell of the body size (80x24: panel rows 14..21)
@@ -2837,7 +2864,7 @@ end TermT
 namespace GoalHoverTests
 open Infoview InfoviewTests
 
-def natSpan : UISpan := { start := 0, stop := 3, kind := "const", name? := some "Nat" }
+private def natSpan : UISpan := { start := 0, stop := 3, kind := "const", name? := some "Nat" }
 
 /-- `n m : Nat`, `h : n = m`, `⊢ n = m` with E2a-style spans. -/
 def spanGoals : UIGoals := { goals := #[
@@ -2860,10 +2887,12 @@ def colOf (rows : Array (Array Cell)) (i : Nat) (w : String) : Option Nat :=
   let n := w.length
   (List.range cs.size).find? fun c => (cs.extract c (c + n)).toList == w.toList
 
-def chk (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
+private def chk (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO
+  Unit := do
   check r name ok
   if !ok && !detail.isEmpty then IO.eprintln s!"  {detail}"
 
+/-- The checks of coloured goal spans, the span cursor and goal hover. -/
 def run (r : IO.Ref Result) : IO Unit := do
   let th := Theme.dark
   let fnFg := (th.token .function).fg
@@ -3004,6 +3033,7 @@ private def replaceJobs (cs : Array Cmd) : Array Cmd := cs.filter
 private def doc (p : String) (t : String) : EditorDoc :=
   { buf := Buffer.ofString t, doc := { path := p, existed := true } }
 
+/-- The find / replace in files checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   -- smart case (the find bar's rule)
   let lines := #["Foo foo FOO", "  fooBar"]
@@ -3153,6 +3183,7 @@ private def statusJobs (cs : Array Cmd) : Array Cmd := cs.filter
 private def diffJobs (cs : Array Cmd) : Array Cmd := cs.filter
   fun | .io (.gitDiff ..) => true | _ => false
 
+/-- The git mark checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   -- parseStatus: branch header, modified, renamed (`-z` double entry), untracked dir, conflict
   let out :=
@@ -3347,23 +3378,24 @@ end GitT
 namespace DiffT
 
 open Ideil.Edit in
-def kinds (rows : Array DiffRow) : List String :=
+private def kinds (rows : Array DiffRow) : List String :=
   rows.toList.map fun r => match r.kind with
     | .equal => "=" | .added => "+" | .removed => "-" | .changed => "~"
 
-def decl (name kind : String) (line : Nat) (ty : String) (sorry_ : Bool := false)
+private def decl (name kind : String) (line : Nat) (ty : String) (sorry_ : Bool := false)
     (axioms : Array String := #[]) : UIAuditDecl :=
   { name, kind, line, typeText := ty, hasSorry := sorry_, axioms }
 
-def chal : Array UIAuditDecl := #[decl "double" "definition" 2 "Nat → Nat",
+private def chal : Array UIAuditDecl := #[decl "double" "definition" 2 "Nat → Nat",
   decl "double_eq" "theorem" 4 "∀ (n : Nat), double n = 2 * n" true #["sorryAx"],
   decl "double_even" "theorem" 6 "∀ (n : Nat), double n % 2 = 0" true #["sorryAx"]]
 
-def solOk : Array UIAuditDecl := #[decl "double" "definition" 3 "Nat → Nat",
+private def solOk : Array UIAuditDecl := #[decl "double" "definition" 3 "Nat → Nat",
   decl "double_eq" "theorem" 5 "∀ (n : Nat), double n = 2 * n" false #["Quot.sound", "propext"],
   decl "double_even" "theorem" 8 "∀ (n : Nat), double n % 2 = 0" false #["Quot.sound", "propext"]]
 
 open Ideil.Edit in
+/-- The line diff, diff tab, Compare… and Comparator audit checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   -- diffLines: empty sides, identical, all changed, an insertion, changed pairing, the cap
   check r "U7: diff of two empty files" ((Diff.diffLines #[] #[]).isEmpty)
@@ -3546,11 +3578,11 @@ end DiffT
 
 namespace CodeActionsT
 
-def ca (t : String) (pref : Bool := false) (why? : Option String := none)
+private def ca (t : String) (pref : Bool := false) (why? : Option String := none)
     (es : Array UITextEdit := #[]) : UICodeAction :=
   { title := t, kind? := some "quickfix", isPreferred := pref, unavailable? := why?, edits := es }
 
-def tryThis : UICodeAction :=
+private def tryThis : UICodeAction :=
   ca "Try this: exact Nat.add_comm a b"
     (es := #[{ start := ⟨1, 2⟩, stop := ⟨1, 8⟩, newText := "exact Nat.add_comm a b" }])
 
@@ -3560,15 +3592,16 @@ def st0 (cas : Array UICodeAction := #[tryThis]) (cols := 120) : State :=
   let d := { d with buf := d.buf.setCursor ⟨1, 0⟩, codeActions := some (1, 0, cas) }
   State.ofDoc d cols 24
 
-def navKind? (s : State) : Option NavKind := s.navReq?.map (·.kind)
+private def navKind? (s : State) : Option NavKind := s.navReq?.map (·.kind)
 
-def answer (s : State) (id : Nat) (cas : Array UICodeAction) (msg : Option String := none) :
+private def answer (s : State) (id : Nat) (cas : Array UICodeAction) (msg : Option String := none) :
   State :=
   (update
     (s.applyEngineUpdate
     { path := some "/t/a.lean", codeActions := some (id, cas), message := msg })
     (.tick (s.nowMs + 1))).1
 
+/-- The code action checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   -- lightbulb: only on the cursor line, only when the marker cell is free
   let s := st0
@@ -3710,15 +3743,16 @@ end CodeActionsT
 and panel buttons) and the declaration marks in the gutter. -/
 namespace ChromeT
 
-def text : String :=
+private def text : String :=
   "namespace Foo\n\ntheorem fine : 1 + 1 = 2 := by\n  decide\n\ndef plain : Nat :=\n    3\nend \
   Foo\n"
 
-def decl (name : String) (a b : Nat) (status : UIDeclState) (kernel : UIKernelState := .notRun) :
+private def decl (name : String) (a b : Nat) (status : UIDeclState)
+  (kernel : UIKernelState := .notRun) :
   UIDeclStatus :=
   { name, kind := "theorem", start := ⟨a, 0⟩, stop := ⟨b, 5⟩, sel := ⟨a, 8⟩, status, kernel }
 
-def syms : Array UISymbol := #[
+private def syms : Array UISymbol := #[
   { name := "Foo", kind := "namespace", selection := (⟨0, 10⟩, ⟨0, 13⟩), depth := 0,
     range := (⟨0, 0⟩, ⟨7, 7⟩) },
   { name := "fine", kind := "declaration", selection := (⟨2, 8⟩, ⟨2, 12⟩), depth := 1,
@@ -3737,11 +3771,12 @@ def st0 (chrome := true) (cols := 120) (rows := 30) : State :=
   let s : State := { docs := #[d], cols, rows, tree := { root := "/w", cwd := "/w" } }
   { s with prefs := { s.prefs with chrome := ChromePrefs.all chrome } }
 
-def press (s : State) (col row : Nat) : State × Array Cmd :=
+private def press (s : State) (col row : Nat) : State × Array Cmd :=
   update s (.mouse { kind := .press, button := .left, col, row })
 
-def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
+private def frame (s : State) : Screen := render s.prepareFrame s.cols s.rows
 
+/-- The VS Code chrome checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   -- geometry: every part but the breadcrumbs leaves the layout alone; with the breadcrumbs the
   -- editor starts one row lower; 80x24 with chrome off is today's
@@ -3949,6 +3984,7 @@ def run (r : IO.Ref Result) : IO Unit := do
 
 end ChromeT
 
+/-- Runs every unit test group and prints the totals; the exit code is 1 on any failure. -/
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)

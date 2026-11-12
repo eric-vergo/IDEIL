@@ -49,6 +49,7 @@ def hitRow (s : State) : String := String.ofList ((List.range s.cols).map fun c 
   | some .check => 'C' | some .problems => 'P' | some .gitRefresh => 'G' | some .help => 'H'
   | some .lang => 'l' | some _ => '?' | none => '.')
 
+/-- The regression checks of the real-input verification of the fourth round. -/
 def run (check : Check) : IO Unit := do
   -- one session per folder, whatever its spelling
   withTempDir fun tmp => do

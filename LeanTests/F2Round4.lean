@@ -48,6 +48,7 @@ def tui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 120) (r
 
 private def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 
+/-- The regression checks of the second QA pass of the fourth round. -/
 def run (check : Check) : IO Unit := do
   let tmpRoot : System.FilePath := s!"/tmp/ideil-f2r4-{← IO.monoNanosNow}"
   try

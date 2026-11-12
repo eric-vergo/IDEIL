@@ -32,6 +32,7 @@ private def menuId (c : Command) : Nat :=
 private def rtrim (t : String) : String := String.ofList
   (t.toList.reverse.dropWhile (· == ' ')).reverse
 
+/-- The regression checks of the first QA pass of the third round. -/
 def run (check : Check) : IO Unit := do
   let gcmd : Mods := { ctrl := true, cmd := System.Platform.isOSX }
   let mk (n : String) (dirty : Bool) : EditorDoc :=

@@ -26,6 +26,7 @@ namespace F2Fixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs)
 
+/-- The regression checks of the second QA pass of the third round. -/
 def run (check : Check) : IO Unit := do
   -- the GUI layout (sidebar on): a drag that starts in the blank strip left of the
   -- terminal body (under the file tree) selects from the row's first column

@@ -74,7 +74,7 @@ private def buttonCell (s : State) (i : Nat) : Nat × Nat :=
     | some (_, x, _) => (x + 1, Dialog.buttonRow rc) | none => (0, 0)
   | none => (0, 0)
 
-def part1 (check : Check) : IO Unit := do
+private def part1 (check : Check) : IO Unit := do
   -- the Close Tab placeholder across a workspace switch
   let ph : EditorDoc := {}  -- what `closeTabNow` leaves (`untitled.lean`, never on disk)
   check
@@ -133,7 +133,7 @@ def part1 (check : Check) : IO Unit := do
   check "F3 QA7-310 …also with the placeholder active" (((pick? pp2).map (·.query)) == some "/w/")
     ""
 
-def part2 (check : Check) : IO Unit := do
+private def part2 (check : Check) : IO Unit := do
   -- the View menu on a 24-row terminal scrolls
   let t := tui #[tdoc "/w/Main.lean"] "/w" (rows := 24)
   let (m1, _) := evs t (click 6 0)
@@ -224,7 +224,7 @@ def part2 (check : Check) : IO Unit := do
   check "F3 QA7-303 GUI with the chrome bar: no `Menu` row"
     ((menuTitles gb1).head? == some "Problems") ""
 
-def part3 (check : Check) : IO Unit := do
+private def part3 (check : Check) : IO Unit := do
   -- the `.input` prompts' accept rows
   let base := gui #[tdoc "/w/ok.lean" "theorem t : True := trivial\n"] "/w"
   let rowOf (s : State) : Option (String × Nat × Nat) := do
@@ -302,7 +302,7 @@ def part3 (check : Check) : IO Unit := do
   check "F3 QA7-304 the terminal's prompt has the row too"
     ((rowOf (typed ti "a")).map (·.1) == some "[Search]") ""
 
-def part4 (check : Check) : IO Unit := do
+private def part4 (check : Check) : IO Unit := do
   -- [Save] on the Close Tab dialog saves then closes
   let two := tui #[tdoc "/w/Main.lean", tdoc "/w/B.lean"] "/w"
   let (d1, _) := update two (.key (.char 'x') {})
@@ -375,7 +375,7 @@ def part4 (check : Check) : IO Unit := do
   check "F3 QA7-307 40×13 GUI: the panel shows" ((layout g13p).panel.h > 1 && g13p.message.isEmpty)
     g13p.message
 
-def part5 (check : Check) : IO Unit := do
+private def part5 (check : Check) : IO Unit := do
   -- the scratchpad on a non-Lean tab; the split placeholder's language
   let toml : EditorDoc := { tdoc "/w/lakefile.toml" "name = \"w\"\n" with lang := .toml }
   let sT := { tui #[toml] "/w" with engineLabel := "engine: -" }
@@ -396,7 +396,7 @@ def part5 (check : Check) : IO Unit := do
   check "F3 QA7-308 …the status bar reads `Lean 4`, not `Plain Text`"
     (has (spScr.rowText 39) "Lean 4" || !has (spScr.rowText 39) "Plain Text") (spScr.rowText 39)
 
-def part6 (check : Check) : IO Unit := do
+private def part6 (check : Check) : IO Unit := do
   -- the split's other group has a scrollbar too
   let long := String.intercalate "\n" ((List.range 200).map fun i => s!"def x{i} : Nat := {i}") ++
     "\n"
@@ -482,6 +482,7 @@ def part7 (check : Check) : IO Unit := do
   check "F3 script: an empty query's `[Search]` says so and closes"
     (f2.overlay.isNone && f2.message == "Nothing to search for") f2.message
 
+/-- The regression checks of the third QA pass of the fourth round. -/
 def run (check : Check) : IO Unit := do
   part1 check
   part2 check

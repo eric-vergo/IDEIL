@@ -37,9 +37,9 @@ open LeanTests.Support.Mouse (click)
 
 private def row (text : String) : AuditRow := { text, ok := false, path := "", pos := none }
 
-def textA : String :=
+private def textA : String :=
   "theorem a1 : True := by\n  sorry\n-- sorry in a comment\ndef a2 : Nat := sorry\n"
-def textB : String := "/- sorry in a block -/\ntheorem b1 : 1 = 1 := sorry\n"
+private def textB : String := "/- sorry in a block -/\ntheorem b1 : 1 = 1 := sorry\n"
 
 /-- The GUI state of `tests/gui/sorry_tracker_mouse.txt` (140×40, sidebar, command bar and chrome
 on, no engine, two tabs `/w/A.lean`, `/w/B.lean`). -/
@@ -63,8 +63,11 @@ def tui (root : String := "/w") (text : String := textA) : State :=
 (the button row is body row 0), `[Refresh]` is two cells into its label, the status item two cells
 in. -/
 structure ScriptCells where
+  /-- The cell of the `[Refresh]` button: (column, row). -/
   soRefresh : Nat × Nat := (31, 29)
+  /-- The cell of the second list row: (column, row). -/
   soRow2 : Nat × Nat := (32, 32)
+  /-- The cell of the status item: (column, row). -/
   soStatus : Nat × Nat := (19, 39)
 
 /-- The cells from a state whose panel shows a list tab with the button row. -/
@@ -79,6 +82,7 @@ def statusCellOf (s : State) : Nat × Nat :=
   | some (i, _) => (Ideil.Term.prefixWidth t i + 2, (layout s).status.y)
   | none => (0, (layout s).status.y)
 
+/-- The sorry tracker checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. the scanner
   let lines : Array String := #[

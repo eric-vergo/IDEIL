@@ -28,9 +28,10 @@ Not a default target (only the coverage script builds it).
 
 open Ideil.UI
 
-def scopeName : Scope → String
+private def scopeName : Scope → String
   | .any => "any" | .editor => "editor" | .sidebar => "sidebar"
 
+/-- Prints the registry, one tab-separated line per feature. -/
 def main : IO Unit := do
   for c in Command.all do
     let flags := if c.hidden then "hidden" else if c.guiOnly then "gui" else "-"

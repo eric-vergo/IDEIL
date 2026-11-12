@@ -64,6 +64,7 @@ def statusCell : Nat × Nat :=
   | some (i, _) => (Ideil.Term.prefixWidth t i + 5, (layout s).status.y)
   | none => (0, (layout s).status.y)
 
+/-- The blueprint build / serve / cancel checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. Project.Build: arguments, URL, progress, a vbp error line
   check "B1 vbpArgs" (Ideil.Project.vbpArgs .blueprint == #["exe", "vbp", "build", "--verbose"] &&

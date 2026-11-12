@@ -30,13 +30,13 @@ namespace C2Markdown
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-def fix : System.FilePath := "tests/fixtures/md"
+private def fix : System.FilePath := "tests/fixtures/md"
 
-def linesOf (txt : String) : Array String :=
+private def linesOf (txt : String) : Array String :=
   let ls := (txt.splitOn "\n").toArray
   if ls.back? == some "" then ls.pop else ls
 
-def rowsOf (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
+private def rowsOf (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
 /-- The style of the first character of `needle` in the logical lines `ls` (segment walk). -/
 def styleOf (ls : Array Infoview.Line) (needle : String) : Option Style :=
@@ -54,10 +54,11 @@ def guiState (st : State) (cols rows : Nat) : State :=
 the preview, `[Edit source]`, the source tab in the tab bar, the tab menu's `Open Preview to the
 Side` row. -/
 def scriptHeading : Nat × Nat := (40, 3)
-def scriptEdit : Nat × Nat := (55, 2)
-def scriptTab : Nat × Nat := (33, 1)
-def scriptSide : Nat × Nat := (38, 6)
+private def scriptEdit : Nat × Nat := (55, 2)
+private def scriptTab : Nat × Nat := (33, 1)
+private def scriptSide : Nat × Nat := (38, 6)
 
+/-- The Markdown preview checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. dumps
   for (f, w, exp) in [("basic", 60, "basic.expected.txt"), ("basic", 30, "basic.30.expected.txt"),

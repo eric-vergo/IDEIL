@@ -26,6 +26,7 @@ namespace FAFixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check withTempDir)
 
+/-- The regression checks of QA pass A of the third round. -/
 def run (check : Check) : IO Unit := do
   withTempDir fun tmp => do
     -- a project on another toolchain goes to the external engine for embedded and

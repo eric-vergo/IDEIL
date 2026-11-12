@@ -27,16 +27,16 @@ namespace F3Fixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs)
 
-def docAt (path text : String) (existed : Bool := true) : EditorDoc :=
+private def docAt (path text : String) (existed : Bool := true) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := path, existed } }
 
-def decl (name kind : String) (line : Nat) (ty : String) : UIAuditDecl :=
+private def decl (name kind : String) (line : Nat) (ty : String) : UIAuditDecl :=
   { name, kind, line, typeText := ty, hasSorry := false, axioms := #["propext"] }
 
-def chal : Array UIAuditDecl := #[decl "double" "definition" 2 "Nat → Nat",
+private def chal : Array UIAuditDecl := #[decl "double" "definition" 2 "Nat → Nat",
   decl "double_eq" "theorem" 4 "∀ (n : Nat), double n = 2 * n"]
 
-def errDiag : Diag :=
+private def errDiag : Diag :=
   { start := ⟨5, 0⟩, stop := ⟨5, 3⟩, severity := .error, message := "unknown module prefix" }
 
 /-- Two tabs (Challenge active), the embedded engine. -/
@@ -53,6 +53,8 @@ def answer (s : State) (ds : Array UIAuditDecl) (ready : Bool := true)
     { path := some s.doc.path, audit := some (s.navReqId, ds), auditReady := some ready,
                         diagnostics := diags? }
 
+/-- The checks of the Comparator audit: the incomplete reasons, when it is asked, and the no-pair
+messages. -/
 def auditTests (check : Check) : IO Unit := do
   let e (ds : Array UIAuditDecl) (ready := true) (errors := 0) : AuditCacheEntry :=
     { path := "", version := 0, decls := ds, ready, errors }
@@ -141,6 +143,7 @@ def auditTests (check : Check) : IO Unit := do
       sq4.comparator?.isNone &&
      sq4.docs.size == 1 && !sq4.cur.kind.isDiff) s!"{sq4.message} {sq4.docs.size}"
 
+/-- The checks of the Lake manifest's package directories. -/
 def setupTests (check : Check) : IO Unit := do
   let m := "{\"version\": \"1.3.0\", \"packagesDir\": \".lake/packages\", \"packages\": [" ++
     "{\"type\": \"git\", \"name\": \"mathlib\", \"subDir\": null}," ++
@@ -155,14 +158,15 @@ def setupTests (check : Check) : IO Unit := do
     ((Ideil.Project.appendNew #["/a", "/b"] #["/b", "/c"]).map (·.toString) == #["/a", "/b", "/c"])
       ""
 
-def queryOf (s : State) : String :=
+private def queryOf (s : State) : String :=
   match s.overlay with
   | some (.quickPick q) => q.query
   | _ => "<closed>"
 
-def keys (s : State) (ks : List Key) : State :=
+private def keys (s : State) (ks : List Key) : State :=
   ks.foldl (fun s k => (s.updateKey k).1) s
 
+/-- The checks of paste and abbreviations in the Find in Files box and the palette. -/
 def inputTests (check : Check) : IO Unit := do
   let g0 : State :=
     { (State.ofDoc { buf := Buffer.ofString "def a := 1" } 140 40) with isGui := true }
@@ -212,6 +216,8 @@ def inputTests (check : Check) : IO Unit := do
   check "QA6-304: GUI loop: Ctrl-V pastes the clipboard into Find in Files" (queryOf sh.st == "∑ x")
     (queryOf sh.st)
 
+/-- The checks of the status bar's fix part, the commit summary, the git status jobs, change
+navigation, diff breadcrumbs and truncation rows. -/
 def p3Tests (check : Check) : IO Unit := do
   -- at the default 140-column GUI window with the chrome status items the `1 fix`
   -- part stays (Spaces / UTF-8 / LF / `{} lean4` go first)
@@ -291,6 +297,7 @@ def p3Tests (check : Check) : IO Unit := do
     rows.any fun t => (t.splitOn "Search (3+)").length > 1) s!"{rows}"
   check "QA6-310: the row is reachable" (ss.panelListSize == 4) ""
 
+/-- The regression checks of the third QA pass of the third round. -/
 def run (check : Check) : IO Unit := do
   auditTests check
   setupTests check

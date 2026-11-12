@@ -31,9 +31,10 @@ open LeanTests.Support (Result count)
 def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
   count r name ok fun _ => s!"FAIL: {name}{if detail.isEmpty then "" else s!" ({detail})"}"
 
-def diag (sev : Severity) (tag? : Option DiagTag := none) : Diagnostic :=
+private def diag (sev : Severity) (tag? : Option DiagTag := none) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 1⟩⟩, severity := sev, message := "m", tag? }
 
+/-- The checks of `classify`. -/
 def classifyTests (r : IO.Ref Result) : IO Unit := do
   let err := diag .error
   let warn := diag .warning
@@ -49,9 +50,10 @@ def classifyTests (r : IO.Ref Result) : IO Unit := do
   check r "classify: nothing is ok" (classify true #[] #[] #[] == .ok)
   check r "classify: DeclState order is worst first" (compare DeclState.pending DeclState.ok == .lt)
 
-def parseCmd (env : Environment) (src : String) : Except String Syntax :=
+private def parseCmd (env : Environment) (src : String) : Except String Syntax :=
   Parser.runParserCategory env `command src
 
+/-- The checks of `declsOfStx` on parsed commands. -/
 def declsTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   let mutualSrc := "mutual\n  def isEven : Nat → Bool | 0 => true | n + 1 => isOdd n\n  \
     def isOdd : Nat → Bool | 0 => false | n + 1 => isEven n\nend"
@@ -93,9 +95,10 @@ def declsTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   | .ok stx => check r "declsOfStx: #check has no declaration"
                 (declsOfStx "#check Nat".toFileMap stx).isEmpty
 
-def msg (data : MessageData) (severity := MessageSeverity.warning) : Message :=
+private def msg (data : MessageData) (severity := MessageSeverity.warning) : Message :=
   { fileName := "<test>", pos := ⟨1, 0⟩, data, severity }
 
+/-- The checks of `tagOf` on hand-built messages. -/
 def tagTests (r : IO.Ref Result) : IO Unit := do
   check r "tagOf: hasSorry" (tagOf (msg (.tagged `hasSorry m!"declaration uses `sorry`")) ==
     some .hasSorry)
@@ -133,12 +136,13 @@ def failingDeclTests (r : IO.Ref Result) : IO Unit := do
 section Protocol
 open Ideil.Engine.Protocol
 
-def roundTrip {α : Type} [ToJson α] [FromJson α] [BEq α] (a : α) : Bool :=
+private def roundTrip {α : Type} [ToJson α] [FromJson α] [BEq α] (a : α) : Bool :=
   let line := encodeLine a
   !line.contains '\n' && (decodeLine (α := α) line).toOption == some a
 
-def rg (l c l' c' : Nat) : Range := ⟨⟨l, c⟩, ⟨l', c'⟩⟩
+private def rg (l c l' c' : Nat) : Range := ⟨⟨l, c⟩, ⟨l', c'⟩⟩
 
+/-- The worker protocol JSON round trips, `WireTokens` and `importKey`. -/
 def protocolTests (r : IO.Ref Result) : IO Unit := do
   let p : Pos := ⟨3, 4⟩
   let reqs : List Req := [
@@ -251,8 +255,9 @@ end Protocol
 section Spans
 open Lean.Widget
 
-def sp (s e : Nat) (k : SpanKind) : Span := { start := s, stop := e, kind := k }
+private def sp (s e : Nat) (k : SpanKind) : Span := { start := s, stop := e, kind := k }
 
+/-- The checks of the span `flatten`. -/
 def flattenTests (r : IO.Ref Result) : IO Unit := do
   -- "a fun x\n  y z": `a` untagged, tag 1 (other) holds `fun x\n  ` and tag 2 (local) `y`
   let tt : TaggedText (Nat × Nat) := .append #[.text "a ",
@@ -317,6 +322,7 @@ def withBody {α : Type} (env : Environment) (src : String) (k : Expr → MetaM 
       return .ok a
     catch e => return .error (toString e)
 
+/-- The checks of `ppExprSpans`. -/
 def ppSpansTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   -- features.lean's `pair` goal (`⊢ q ∧ n + m = m + n` with `p q : Prop`, `n m : Nat`), and a
   -- longer one that wraps at width 40
@@ -376,6 +382,7 @@ end Spans
 
 /-! ### Hover inside goals -/
 
+/-- The checks of the hover inside goals. -/
 def goalHoverTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   for part in [GoalPart.target, .hyp 3, .value 0] do
     check r s!"GoalPart JSON round trip {repr part}"
@@ -551,6 +558,7 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
     (parseCpuTime "0:01.23" == some 1230 && parseCpuTime " 12:00.5\n" == some 720500 &&
      parseCpuTime "1:02:03.45" == some 3723450 && parseCpuTime "1-00:00:00" == some 86400000)
 
+/-- The checks of the code actions. -/
 def codeActionTests (r : IO.Ref Result) : IO Unit := do
   let text := "abcdef\nghijkl\n".toFileMap
   let uri : Lsp.DocumentUri := "file:///x/A.lean"
@@ -894,6 +902,7 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   cli.shutdown
   IO.FS.removeFile f
 
+/-- Runs every engine test group and prints the totals; the exit code is 1 on any failure. -/
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution

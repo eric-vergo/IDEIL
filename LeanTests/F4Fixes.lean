@@ -25,7 +25,7 @@ namespace F4Fixes
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check frame)
 
-def docAt (path text : String) : EditorDoc :=
+private def docAt (path text : String) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := path } }
 
 /-- The GUI's default window (140 × 40 by default): command bar, chrome, sidebar and infoview on. -/
@@ -37,14 +37,15 @@ def guiState (cols : Nat := 140) (rows : Nat := 40) : State :=
   let s := { s with prefs := { s.prefs with sidebar := true, infoview := true } }
   (s.initTheme {}).setTheme .darkPlusGui  -- these checks pin Dark+ (the pre-V2 default)
 
-def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
-def has (scr : Screen) (t : String) : Bool := (rows scr).any fun r => (r.splitOn t).length > 1
-def keys (s : State) (ks : List Key) : State := ks.foldl (fun s k => (updateKey s k).1) s
-def typeStr (s : State) (t : String) : State := keys s (t.toList.map Key.char)
-def openTE (s : State) : State := (Command.run .openThemeEditor s).1
+private def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
+private def has (scr : Screen) (t : String) : Bool := (rows scr).any fun r =>
+  (r.splitOn t).length > 1
+private def keys (s : State) (ks : List Key) : State := ks.foldl (fun s k => (updateKey s k).1) s
+private def typeStr (s : State) (t : String) : State := keys s (t.toList.map Key.char)
+private def openTE (s : State) : State := (Command.run .openThemeEditor s).1
 /-- Select slot `i` of `ThemeSlot.all` on the theme tab. -/
 def selectSlot (s : State) (i : Nat) : State := (s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none
-def withPanel (s : State) : State := { s with build := { s.build with visible := true } }
+private def withPanel (s : State) : State := { s with build := { s.build with visible := true } }
 
 /-- The picker's box lies inside the theme tab's area and is a whole or a compact box. -/
 def pickerFits (s : State) : Bool :=
@@ -55,9 +56,11 @@ def pickerFits (s : State) : Bool :=
       (r.h == ColorPicker.boxH || r.h == ColorPicker.compactH || r.h == a.h)
   | none => false
 
-def pickerDesc (s : State) : String :=
+private def pickerDesc (s : State) : String :=
   s!"{repr (ThemeEditor.pickerRect s (layout s))} area {repr (ThemeEditor.area (layout s))}"
 
+/-- The theme editor checks: layout with the infoview and the panel, the colour picker, hex input
+and the edited theme's name. -/
 def themeTests (check : Check) : IO Unit := do
   -- the default window with the infoview open: the sample and whole slot names
   let g := guiState
@@ -168,6 +171,7 @@ def themeTests (check : Check) : IO Unit := do
     #["Color Theme"])
     s!"{(Chrome.breadcrumbParts t).map (·.1)}"
 
+/-- The theme file checks: bad lines, 16-colour borders and the save messages. -/
 def themeFileTests (check : Check) : IO Unit := do
   -- bad lines are ignored as a whole and reported once
   let base := ThemeSpec.light.complete.toText
@@ -209,6 +213,7 @@ def themeFileTests (check : Check) : IO Unit := do
   let (s3, _) := update s (.app (.themeSaved true "/x/t.conf"))
   check "QA6-407: through update" (s3.message == "Theme saved to /x/t.conf") s3.message
 
+/-- The checks of the clamped UI config and the sidebar resize. -/
 def layoutTests (check : Check) : IO Unit := do
   -- values clamped on load, re-saved clamped
   let raw := UIConfig.ofText
@@ -264,6 +269,7 @@ def layoutTests (check : Check) : IO Unit := do
   check "QA6-408: a user toggle is saved" (a3.uiConfig.infoview == some true && !a3.infoAuto)
     s!"{repr a3.uiConfig.infoview}"
 
+/-- The remaining checks of the fourth QA pass (hover wrapping, dialog titles). -/
 def miscTests (check : Check) : IO Unit := do
   -- the hover wraps at the pane width
   let h : UIHover :=
@@ -300,6 +306,7 @@ def miscTests (check : Check) : IO Unit := do
   let title := match r1.overlay with | some (.quickPick q) => q.title | _ => ""
   check "QA-4 note: Replace in Files box title" (title.startsWith "Replace in Files") title
 
+/-- The regression checks of the fourth QA pass of the third round. -/
 def run (check : Check) : IO Unit := do
   themeTests check
   themeFileTests check

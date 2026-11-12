@@ -39,6 +39,7 @@ def gui (cols := 140) (rows := 40) : State :=
 /-- The cell the script clicks: the prompt's `Open in Web View` row (140×40, chrome on). -/
 def scriptRow : Nat × Nat := (70, 3)
 
+/-- The web view command checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. the prompt: prefilled, with its row; Enter opens the window (stub `web open`)
   let s0 := { gui with web := { testUrl := "https://example.org/" } }
