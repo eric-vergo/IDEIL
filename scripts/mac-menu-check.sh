@@ -40,8 +40,9 @@ work="$(mktemp -d /tmp/ideil-menu.XXXXXX)"
 cp "$root/tests/fixtures/ok.lean" "$work/ok.lean"
 # round 6 X3: the pid of the app this check opened: a new process of $app's own executable (not "the newest
 # ideil-gui": other worktrees' background test instances run at the same time and are newer)
-# app_pids: the pids of processes running this bundle's executable, sorted.
-app_pids() { ps -axo pid=,command= | awk -v a="$app/Contents/MacOS/IDEiL" 'index($0, a) == 1 || index($0, " " a) { print $1 }' | sort; }
+# app_pids: the pids of the app processes LaunchServices started from this bundle's executable (parent
+# launchd: the app may start further processes of the same executable), sorted.
+app_pids() { ps -axo pid=,ppid=,command= | awk -v a="$app/Contents/MacOS/IDEiL" '$2 == 1 && index($0, " " a) { print $1 }' | sort; }
 before="$(app_pids)"
 open -n --env IDEIL_RECOVERY=off --env IDEIL_RECENT=off --env IDEIL_CONFIG=off --env IDEIL_SESSION=off --env IDEIL_GUI_QUIT_MS=40000 -a "$app" "$work/ok.lean"
 pid=""; t=0
