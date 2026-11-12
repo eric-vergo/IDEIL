@@ -1170,6 +1170,14 @@ tag := "non-lean-test-suites-and-harness"
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `LooseOfflineTest`.
 
+: `tests/pty/test_f6_signals.py` (code)
+
+  Terminal tests of recovery copies after a restore and save, settings written before SIGTERM /
+  SIGHUP, and no child left after a signal or a quit. Why not Lean: Python because the tests drive
+  the real `ideil` binary through a pseudo-terminal from outside the process under test, and
+  Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence:
+  Apache-2.0. Defines `alive`, `F6SignalTest`.
+
 : `tests/pty/test_s5.py` (code)
 
   Terminal tests of resident blueprint builds, on a fake toolchain. Why not Lean: Python because

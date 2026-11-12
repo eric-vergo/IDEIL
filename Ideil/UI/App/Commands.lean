@@ -34,6 +34,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         sh := { sh with st := sh.st.markSaved doc }
         pf.setRecovery "" ""
         sh ← clearRecovery sh
+        dropRecoveryOf doc.path
         for u in ← hooks.onSaved sh.st do
           sh := { sh with st := sh.st.applyEngineUpdate u }
         -- the Close Tab dialog's `[Save]` closes the tab once saved
@@ -64,8 +65,10 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
           continue
         try
           match ← d.doc.save d.buf with
-          | .saved doc => odocs := odocs.set! i { d with doc, overwriteArmed := false }; saved :=
-            saved + 1
+          | .saved doc =>
+            odocs := odocs.set! i { d with doc, overwriteArmed := false }
+            saved := saved + 1
+            dropRecoveryOf doc.path
           | .changedOnDisk => failed := failed.push s!"{d.tabName} (changed on disk)"
         catch e => failed := failed.push s!"{d.tabName} ({e})"
       other? := some { g with docs := odocs }
@@ -78,8 +81,10 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
         continue
       try
         match ← d.doc.save d.buf with
-        | .saved doc => docs := docs.set! i { d with doc, overwriteArmed := false }; saved :=
-          saved + 1
+        | .saved doc =>
+          docs := docs.set! i { d with doc, overwriteArmed := false }
+          saved := saved + 1
+          dropRecoveryOf doc.path
         | .changedOnDisk => failed := failed.push s!"{d.tabName} (changed on disk)"
       catch e => failed := failed.push s!"{d.tabName} ({e})"
     let message := if failed.isEmpty then s!"Saved {saved} file{if saved == 1 then "" else "s"}"

@@ -24,6 +24,14 @@ open Ideil.Core Ideil.Term
 /-- Where a dirty buffer is written if IDEiL dies from a signal. -/
 def recoveryPath (p : System.FilePath) : System.FilePath := p.toString ++ ".ideil-recover"
 
+/-- After `p` was saved: its recovery copy goes, whoever wrote it (this session's, or an earlier
+session's that File ▸ Restore from Recovery Copy brought back): the saved file is newer, and a
+stale copy would be offered over it next time. -/
+def dropRecoveryOf (p : System.FilePath) : IO Unit := do
+  let r := recoveryPath p
+  if ← Ideil.Rt.IO.fileExists r then
+    try Ideil.Rt.IO.remove r catch _ => pure ()
+
 /-- The bytes a save would write. -/
 def diskText (s : State) : String :=
   Document.fromLf s.doc.crlf (Document.serialize s.buf s.doc.finalNewline)
