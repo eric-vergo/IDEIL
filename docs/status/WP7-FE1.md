@@ -59,3 +59,14 @@ the Explorer-width answer).
 | Step | Commit | What |
 |---|---|---|
 | 1 | `99536f6f` | `c/ideil_gui_trace.c` (new): `ideil_gui_end_frame` (EndDrawing's steps), stamps, `ftc` / `fwh` / `ft-clock`; `c/ideil_gui.c`, `_input.c`, `_mbtn.c` call it; `IdeilGui/FrameTrace.lean` (new) and `Loop.lean`: `ft` lines |
+| 2 | `90f12e04` | `scripts/trace-stats.py` with `--selftest`; `cell` in `ft` |
+| 3 | `8b4d9bd6` | `LeanTests/FrameTrace.lean` (11 stub checks, library `FrameTraceTests`) |
+| 4 | `5526ff32` | `q` in `ftc` (input-to-swap bounds), `docs/qa/round8/feel-baseline/` (run.sh, traces, figures, README), decision file, manual (Gui chapter, Environment guide), PURITY rows, FEATURES row, BUGS QA10-FE101 |
+| 5 | `401c43b8`, `7263e8a8`, `edaa5574` | API pages; main `8072ccf9` merged (clean); the Gui chapter without package ids (style gate) |
+
+## Acceptance
+
+Run 1 (after the merge): ACCEPT FAIL on two rows: `style` (two package ids in the Gui chapter, mine: fixed in
+`edaa5574`) and `home-guard` (`~/Library/Preferences/org.ideil.harness.vscode.plist` changed at 16:03 during
+the run: written by FE3's VS Code harness, not by this package). Run 2: see the hand-back.
+
