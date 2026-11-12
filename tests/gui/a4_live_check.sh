@@ -147,11 +147,12 @@ echo "drag $((w - 2)) $((h - 2)) 300 220 120 25" >>"$inj"; shots "$tmp/grow" "$n
 (shots "$tmp/zoom" 8 &); sleep 0.1; echo zoom >>"$inj"; sleep 2; echo zoom >>"$inj"; sleep 2
 # round 6 F-2: full screen on and off (AppKit's animation), captured the same way
 (shots "$tmp/fullscreen" 8 &); sleep 0.1; echo fullscreen >>"$inj"; sleep 3; echo fullscreen >>"$inj"; sleep 3
-# full screen: AppKit's transition scales the window while it resizes it (--animated)
+# zoom: AppKit's large steps (--animated); full screen: AppKit's own scaled snapshot while it animates,
+# the last capture after it must match (--transition)
 for d in shrink grow zoom fullscreen; do
-  a=(); [ "$d" = fullscreen ] && a=(--animated)
-  python3 -I tests/gui/a4_probe.py "${a[@]}" "$k" "$tmp/$d"/*.png | tail -1 | sed "s/^/$d: /"
-  python3 -I tests/gui/a4_probe.py "${a[@]}" "$k" "$tmp/$d"/*.png >/dev/null || res=1
+  a=(); [ "$d" = zoom ] && a=(--animated); [ "$d" = fullscreen ] && a=(--transition)
+  python3 -I tests/gui/a4_probe.py ${a[@]+"${a[@]}"} "$k" "$tmp/$d"/*.png | tail -1 | sed "s/^/$d: /"
+  python3 -I tests/gui/a4_probe.py ${a[@]+"${a[@]}"} "$k" "$tmp/$d"/*.png >/dev/null || res=1
 done
 [ -n "${A4_KEEP:-}" ] && mkdir -p "$A4_KEEP" && cp -R "$tmp/shrink" "$tmp/grow" "$tmp/zoom" "$tmp/fullscreen" "$tmp/out" "$A4_KEEP/"
 inlive=$(grep -c '^live .* 1 t=' "$tmp/out"); all=$(grep -c '^live ' "$tmp/out")

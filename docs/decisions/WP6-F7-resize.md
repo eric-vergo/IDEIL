@@ -90,11 +90,15 @@ context made current there: AppKit calls (web views) must stay on the main threa
 ## What is left to the window server (A4's residual, unchanged)
 
 The new frame's swap and the window's new size can reach the screen separately, so a capture can show a frame
-one resize step before its window size: 0–1 of 20 captures per drag (≤ 8 px). During the full-screen transition
-the app now draws the intermediate sizes (before, it was too slow to draw any), and two effects of AppKit's
-transition show in captures: the window shown at a uniform scale of the frame (the animation scales it), and one
-transition step (about 60 points) apart; `tests/gui/a4_probe.py --animated` counts both apart for the
-full-screen captures only.
+one resize step before its window size: 0–2 of 20 captures per drag (≤ 8 px). With faster live frames AppKit's
+zoom now shows more of its intermediate sizes, in steps of tens of points, so the probe's `--animated` mode
+(zoom only) allows one such step (6 % of the size); a stale or stretched frame still fails (the
+`IDEIL_GUI_LIVE=off` baseline: 15 of 16 drag captures stretched; its zoom captures matched in that run, so zoom
+is the weaker signal). The full-screen transition is AppKit's own animation of a scaled snapshot of the window
+(a capture during it showed the 700 × 480 frame, traffic lights in the title row, stretched to 928 × 583; the
+content is resized once, at the end), so `--transition` counts mismatches during it apart and requires the last
+capture, after it, to match. Seen on the fixed build only because capture timing decides which captures land in
+the animation.
 
 ## The check
 
