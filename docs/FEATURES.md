@@ -687,6 +687,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_UI_TEXT` | env | none | none | n.a. (GUI only) | `v3_reference_mouse` | none (`stb`: V1's text path, for comparison); `docs/qa/round6/PASS-3.md` B.11 (QA8-3) |
 | `IDEIL_PX_CHROME` | env | none | `V1Pixel: V1 status ops: none without pixel geometry` | n.a. (GUI only) | none | `docs/decisions/WP5-V1-pixel-chrome.md`; `docs/qa/round6/PASS-3.md` B.11 (QA8-3) |
 | `IDEIL_VIEWER` | env | none | none | `test_b8.py::test_viewer_jump_back`; `96_blueprint_viewer_tui` | none | `docs/status/WP5-B8.md` (real-input table: terminal viewer) |
+| `IDEIL_WATCH_THEN_LINE` | env | n.a. (test hook of the `ideil-engine --watch` tool: `tests/engine/watchdog.sh` sets it) | n.a. | n.a. | n.a. | test hook |
 | `IDEIL_WATCH_THEN_MS` | env | n.a. (tuning knob of the engine workers: its default runs in every engine test, changing it is a measurement, not a feature) | n.a. | n.a. | n.a. | none |
 | `IDEIL_WEB_TEST_URL` | env | none | `B3Web: B3 prompt: prefilled from IDEIL_WEB_TEST_URL, one row` | none | `web_view_mouse` | test hook |
 | `IDEIL_WEB_TRACE` | env | none | none | none | `open_docs_mouse` | test hook |
