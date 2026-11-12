@@ -74,7 +74,7 @@ def ctxItems (isGui : Bool) : Array MenuItem :=
   ContextMenu.forStatusKernel "k" "c" isGui ++ ContextMenu.forGitHunk 0 isGui ++
   ContextMenu.forCrumbFile "/w/a.lean" #[] isGui ++ ContextMenu.forStatusPanel isGui
 
-def ctxCommands : Array Command :=
+private def ctxCommands : Array Command :=
   (ctxItems true ++ ctxItems false).filterMap fun it =>
     match it.action with | .command c => some c | .tabThen _ c => some c | _ => none
 
@@ -98,7 +98,7 @@ def exempt : Array (Command × String) := #[
   (.searchToggleCase, "button"), (.searchToggleWord, "button"), (.searchToggleRegex, "button"),
   (.toggleMathPreview, "palette (an experimental setting until the QA pass)")]
 
-def part1 (check : Check) : IO Unit := do
+private def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree
   check "M3 bar: IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help"
     (Menu.menus.map (·.1) ==
@@ -225,7 +225,7 @@ def part1 (check : Check) : IO Unit := do
       (t1.message.startsWith "Scrollbars are drawn in the GUI only" && t1.prefs.chrome ==
         tui.prefs.chrome) t1.message
 
-def part2 (check : Check) : IO Unit := do
+private def part2 (check : Check) : IO Unit := do
   -- 4. the terminal's command-bar default
   check
       "M3 barPrefs: the terminal gets the bar at 100+ columns whatever IDEIL_CHROME says; off \
@@ -358,7 +358,7 @@ def part2 (check : Check) : IO Unit := do
       ((menuTitles g2).contains "Zoom In" && !(menuTitles g2).contains "Redraw Screen" &&
         (menuRect g2).x == 17) s!"{menuTitles g2}"
 
-def part3 (check : Check) : IO Unit := do
+private def part3 (check : Check) : IO Unit := do
   -- 6. the status bar's right press: the panel menu, both bars
   let t := tui
   let (p1, _) := evs t (click 9 39 .right)
@@ -423,7 +423,7 @@ def part3 (check : Check) : IO Unit := do
   check "M3 a left press on the chrome bar's items keeps its own meaning"
       (menuTitles u1 != menuTitles p1) ""
 
-def part4 (check : Check) : IO Unit := do
+private def part4 (check : Check) : IO Unit := do
   -- 7. the GUI script `tests/gui/menus_mouse.txt` (140×40): its cells, replayed through `update`
   let script ← IO.FS.readFile "tests/gui/menus_mouse.txt"
   let has (step : String) : Bool := (script.splitOn ("\n" ++ step ++ "\n")).length > 1

@@ -24,15 +24,15 @@ def treeState : State :=
   let t := (s.tree.setChildren "/w" #[("src", true), ("a.lean", false), ("README.md", false)]).1
   { s with tree := { t with sel := 2 } }
 
-def run1 (s : State) (e : Event) : State × Array Cmd := s.update e
+private def run1 (s : State) (e : Event) : State × Array Cmd := s.update e
 def cmd (s : State) (c : Command) : State × Array Cmd := s.update (.app (.command c))
-def typeIn (s : State) (t : String) : State :=
+private def typeIn (s : State) (t : String) : State :=
     t.toList.foldl (fun s c => (s.update (.key (.char c) {})).1) s
 def press (s : State) (col row : Nat) (b : MouseButton := .left) : State × Array Cmd :=
   let (s, c) := s.update (.mouse { kind := .press, button := b, col, row })
   let (s, c2) := s.update (.mouse { kind := .release, button := b, col, row })
   (s, c ++ c2)
-def creates (cs : Array Cmd) (p : String) : Bool :=
+private def creates (cs : Array Cmd) (p : String) : Bool :=
     cs.any fun | .io (.createFile q) => q.toString == p | _ => false
 
 /-- Item 1: the Explorer's inline name input. -/

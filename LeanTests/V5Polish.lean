@@ -169,7 +169,7 @@ def tabs (check : Check) : IO Unit := do
   check "V5 wheel: the backend's size bits decode"
       ((IdeilGui.Mouse.decode 10 10 #[(3 + 24 + 64000 : UInt32), 5, 5])[0]!.amount == 250) ""
 
-def gaps (check : Check) : IO Unit := do
+private def gaps (check : Check) : IO Unit := do
   let m : UiMetrics := { icons := true }
   check "V5 gaps: one table (tabs / tree / crumbs 6, a symbol crumb 1 + 16 + 6)"
     (IconGap.labelX m .label 0 == 22 && IconGap.labelX m .symbolCrumb 0 == 23 &&

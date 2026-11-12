@@ -37,7 +37,7 @@ def guiPx (w h : Nat) (dpi : Nat := 200) (m : UiMetrics := {}) : State :=
 /-- Areas of rectangles that must tile the window. -/
 def area (r : PxRect) : Nat := r.w * r.h
 
-def overlap (a b : PxRect) : Bool :=
+private def overlap (a b : PxRect) : Bool :=
   !a.isEmpty && !b.isEmpty && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h &&
       b.y < a.y + a.h
 

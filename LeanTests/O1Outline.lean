@@ -39,7 +39,7 @@ def linesOf (txt : String) : Array String :=
   let ls := (txt.splitOn "\n").toArray
   if ls.back? == some "" then ls.pop else ls
 
-def syms (txt : String) : Array UISymbol := Outline.symbols .lean (linesOf txt)
+private def syms (txt : String) : Array UISymbol := Outline.symbols .lean (linesOf txt)
 
 /-- `name kind depth` per symbol. -/
 def shape (ss : Array UISymbol) : List (String × String × Nat) :=

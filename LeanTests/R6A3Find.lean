@@ -43,7 +43,7 @@ private def hits (s : State) : Array (Pos × Pos) := (s.find?.map (·.hits)).get
 private def cols (s : State) : Array (Nat × Nat × Nat) := (hits s).map fun (a, b) =>
     (a.line, a.col, b.col)
 
-def findBar (check : Check) : IO Unit := do
+private def findBar (check : Check) : IO Unit := do
   let text := "foo_bar foo' x.foo foo\nlet foo := Foo.foo\nt1 t22 t333"
   -- whole word
   let s := typed (keys (tui text) [.ctrl 'f']).1 "foo"
@@ -140,7 +140,7 @@ def findBar (check : Check) : IO Unit := do
          !(PxFind.ops gf).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false)
      | none => false) ""
 
-def projectSearch (check : Check) : IO Unit := do
+private def projectSearch (check : Check) : IO Unit := do
   let lines := #["theorem foo_bar : t1", "def foo := t22", "x.foo t333"]
   let q (t : String) (w r : Bool := false) : SearchQuery :=
       { text := t, wholeWord := w, regex := r }

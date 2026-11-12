@@ -44,7 +44,7 @@ def showSpans (a : Array (Array MathSpan)) : String :=
   "; ".intercalate <| a.toList.flatMap fun l => l.toList.map fun s =>
     s!"{s.line}:{s.start}-{s.stopLine}:{s.stop}{if s.display then " D" else ""} {s.tex}"
 
-def scanStr (k : DocLang) (lines : List String) : String := showSpans (scanLines k lines.toArray)
+private def scanStr (k : DocLang) (lines : List String) : String := showSpans (scanLines k lines.toArray)
 
 /-- (name, kind, lines, expected). -/
 def scanCases : Array (String × DocLang × List String × String) := #[
@@ -114,7 +114,7 @@ def approxCases : Array (String × String) := #[
   ("\\unknown{x}", "\\unknown x"), ("x'", "x′"), ("\\{1, 2\\}", "{1, 2}"), ("a \\times b", "a × b"),
   ("\\sin x", "sin x"), ("\\Gamma", "Γ")]
 
-def scanAndApprox (check : Check) : IO Unit := do
+private def scanAndApprox (check : Check) : IO Unit := do
   let mut ok := 0
   for (name, k, lines, want) in scanCases do
     let got := scanStr k lines
@@ -155,11 +155,11 @@ def oldDisp (text : String) (origin col : Nat) : Nat :=
   let seg := (text.toList.drop origin).take (col - origin)
   listWidth seg + (col - origin - seg.length)
 
-def oldBuf (text : String) (origin x frac : Nat) : Nat :=
+private def oldBuf (text : String) (origin x frac : Nat) : Nat :=
   let cs := text.toList.drop origin
   origin + (if frac == 0 then listColAtWidth cs x else listColNearest cs (x * 100 + min frac 99))
 
-def mapChecks (check : Check) : IO Unit := do
+private def mapChecks (check : Check) : IO Unit := do
   let texts := #["", "abc", "-- 漢字 and é́ x", "\tcontrol\x01 ok", "αβγ ⊢ ℕ 😀 end"]
   let mut same := true
   let mut bad := ""
@@ -225,21 +225,21 @@ def mapChecks (check : Check) : IO Unit := do
 
 /-! ## The editor -/
 
-def tui (path : String) (txt : String) (on : Bool := true) (cols : Nat := 80) (rows : Nat := 24) :
+private def tui (path : String) (txt : String) (on : Bool := true) (cols : Nat := 80) (rows : Nat := 24) :
     State :=
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
   { State.ofDoc d cols rows with mathPreview := on }
 
-def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
+private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 
 def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
 
-def textRow (s : State) (scr : Screen) (r : Nat) : String :=
+private def textRow (s : State) (scr : Screen) (r : Nat) : String :=
   let t := (layout s).text
   String.ofList ((scr.rowText (t.y + r)).toList.drop t.x)
 
-def editorChecks (check : Check) : IO Unit := do
+private def editorChecks (check : Check) : IO Unit := do
   let src :=
       "def a := 1\n-- the square $x^2$ here\n/-- $$\\sum_i i$$ -/\ndef b := 2\n-- \
             1234567890123456789012345"

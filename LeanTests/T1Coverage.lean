@@ -25,7 +25,7 @@ namespace T1Coverage
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check withTempDir)
 
-def foci : List Focus := [.editor, .sidebar, .infoview, .panel]
+private def foci : List Focus := [.editor, .sidebar, .infoview, .panel]
 
 /-- Part 1: the registry (menus, chords). -/
 def part1 (check : Check) : IO Unit := do
@@ -73,7 +73,7 @@ def part1 (check : Check) : IO Unit := do
     (s0.infoState.pinned.isNone && s2.infoState.pinned.isSome && s3.infoState.pinned.isNone)
         s!"{s2.message}"
 
-def tdoc (p : String) (text : String := "a\nb\nc\nd") : EditorDoc :=
+private def tdoc (p : String) (text : String := "a\nb\nc\nd") : EditorDoc :=
   { doc := { path := p }, buf := Buffer.ofString text }
 
 def opens (cs : Array Cmd) : Array String :=

@@ -77,7 +77,7 @@ def runE (s : State) (es : List Event) : State := settle (evs s es).1
 /-- Key presses. -/
 def typeIn (s : State) (t : String) : State := runE s (t.toList.map fun c => .key (.char c) {})
 
-def withCompletion (s : State) : State :=
+private def withCompletion (s : State) : State :=
   let s := s.setBuf ((Buffer.ofString "Nat.su").setCursor ⟨0, 6⟩)
   let items : Array UICompletionItem :=
       #[{ label := "sub", kind := "function", detail? := some "Nat → Nat → Nat" },
@@ -87,12 +87,12 @@ def withCompletion (s : State) : State :=
   | some c => settle { s with completion? := some c }
   | none => s
 
-def imageScene (s : State) : State :=
+private def imageScene (s : State) : State :=
   let info : ImageInfo := { w := 64, h := 48, format := "PNG", bytes := 191 }
   settle (s.modifyDoc fun d =>
       { d with kind := .image info, doc := { d.doc with path := "/w/alpha.png" } })
 
-def diffScene (s : State) : State :=
+private def diffScene (s : State) : State :=
   let dd := DiffData.make "a" "b" #["x", "y", "z"] #["x", "Y", "z", "w"]
   settle (s.modifyDoc fun d => { d with kind := .diff dd })
 
@@ -239,7 +239,7 @@ def digest (ls : Array String) : String :=
   let d := Nat.toDigits 16 h.toNat
   String.ofList (List.replicate (16 - min 16 d.length) '0' ++ d)
 
-def goldenPath : System.FilePath := "tests/b5/hit-digests.txt"
+private def goldenPath : System.FilePath := "tests/b5/hit-digests.txt"
 
 /-- The grid step in points (a scene's every `step`-th point in both directions). -/
 def step : Nat := 6

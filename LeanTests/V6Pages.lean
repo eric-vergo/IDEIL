@@ -150,7 +150,7 @@ def panel (check : Check) : IO Unit := do
      (p.tiles.find? (·.name == "panel")).any (·.x == p.colX (layout sc).panel.x + VsM.panelPad) &&
      (Terminal.bodyRect (layout sc)).w + 2 == (layout sc).panel.w) ""
 
-def hoverAbove (check : Check) : IO Unit := do
+private def hoverAbove (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let s := s.setBuf
       (Buffer.ofString (String.intercalate "\n" ((List.range 40).map fun i => s!"def a{i} := {i}")))
@@ -170,7 +170,7 @@ def hoverAbove (check : Check) : IO Unit := do
     ((PxHover.place ⟨0, 0, 800, 600⟩ 10 300 18 100 100).y == 318 &&
         (PxHover.place ⟨0, 0, 800, 600⟩ 10 300 18 100 100 true).y == 200) ""
 
-def tabThumb (check : Check) : IO Unit := do
+private def tabThumb (check : Check) : IO Unit := do
   let names := (List.range 12).toArray.map fun i => s!"/w/a_rather_long_file_name_{i}.lean"
   let s := guiDocs 1000 700 names
   let some tb := PxTargets.find? s "tabs.thumb" | check "V6 tab thumb: target" false ""; return
@@ -205,7 +205,7 @@ def infoX (s : State) (g : PxGeom) : State × Nat :=
   let s := { s with cols := c, rows := r }
   (s, (((layout s).px.get!.tiles.find? (·.name == "infoview")).map (·.x)).getD 0)
 
-def infoExact (check : Check) : IO Unit := do
+private def infoExact (check : Check) : IO Unit := do
   let s := withGoals (guiDocs 1440 900 #["/w/a.lean"])
   let s := { s with prefs := { s.prefs with infoWidth := 41 } }.syncPanePts
   let g := s.pxGeom.get!
@@ -257,7 +257,7 @@ def toasts (check : Check) : IO Unit := do
   check "V6 toasts: the reducer clearing its message clears the stack (the old behaviour)"
       ((PxDialog.toasts s5).isEmpty) ""
 
-def tooltips (check : Check) : IO Unit := do
+private def tooltips (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let some r := PxTargets.find? s "activity:search" | check "V6 tooltips: target" false ""; return
   let at_ := { s with hoverPt := some r.centre, hoverSince := 5000 }
@@ -294,7 +294,7 @@ def image (check : Check) : IO Unit := do
     (((VM.Hit.Map.of s).cellAt? zi.centre.1 zi.centre.2 true).any fun (c, r) =>
         RunImage.buttonAt l c r == some .zoomIn) ""
 
-def themeAndDiff (check : Check) : IO Unit := do
+private def themeAndDiff (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let te := (Command.run .openThemeEditor s).1
   let (tp, _) := te.openPicker .fg
@@ -340,7 +340,7 @@ def pressCold (st : State) (n : String) : IO (Option State) := do
   let some sh ← IdeilGui.step b {} sh | return none
   return some sh.st
 
-def pressNoMove (check : Check) : IO Unit := do
+private def pressNoMove (check : Check) : IO Unit := do
   let base := guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]
   let panel := { base with build := { base.build with visible := true }, panel :=
                              { base.panel with tab := .problems } }

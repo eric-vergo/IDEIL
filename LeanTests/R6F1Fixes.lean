@@ -108,14 +108,14 @@ def inMathCases : Array (String × DocLang × List String × Nat × String × Bo
   ("no math kind", .none, ["$"], 1, "\\", false)
 ]
 
-def scannerChecks (check : Check) : IO Unit := do
+private def scannerChecks (check : Check) : IO Unit := do
   for (n, k, ls, col, typed, want) in inMathCases do
     let got := inMath k ls col typed
     check s!"QA9-101 inMathAt: {n}" (got == want) s!"got {got}"
 
 /-! ### typed scenarios -/
 
-def tui (path : String) (txt : String) (on : Bool := true) : State :=
+private def tui (path : String) (txt : String) (on : Bool := true) : State :=
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
   { State.ofDoc d 100 30 with mathPreview := on }
@@ -126,7 +126,7 @@ def gui (path : String) (txt : String) (on : Bool := true) : State :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
   { s with docs := #[d], active := 0, mathPreview := on, mathRender := true }
 
-def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
+private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 
 /-- Type `txt` key by key (`\n` = Enter), with a frame after every key or none at all. -/
 def typeIn (s : State) (txt : String) (frames : Bool) : State :=
@@ -168,7 +168,7 @@ def typedCases : Array (String × String × String × Pos × String × List Stri
 def linesFrom (s : State) (l n : Nat) : List String := (List.range n).map fun i =>
     s.buf.getLine (l + i)
 
-def typedChecks (check : Check) : IO Unit := do
+private def typedChecks (check : Check) : IO Unit := do
   for (n, path, txt, p, typed, want) in typedCases do
     for (ui, mk) in [("TUI", tui), ("GUI", gui)] do
       for frames in [true, false] do
@@ -202,7 +202,7 @@ def typedChecks (check : Check) : IO Unit := do
 
 /-! ### a key in another pane keeps the editor's scroll -/
 
-def scrollChecks (check : Check) : IO Unit := do
+private def scrollChecks (check : Check) : IO Unit := do
   let txt := "\n".intercalate ((List.range 400).map fun i => s!"def d{i} := {i}")
   for (ui, mk) in [("TUI", tui), ("GUI", gui)] do
     let s := (at' (mk "/w/Long.lean" txt) ⟨0, 0⟩)
@@ -224,7 +224,7 @@ def scrollChecks (check : Check) : IO Unit := do
 
 /-! ### Find in Files turns `.*` on with the query as typed -/
 
-def searchChecks (check : Check) : IO Unit := do
+private def searchChecks (check : Check) : IO Unit := do
   for (ui, gui?) in [("TUI", false), ("GUI", true)] do
     let s0 : State :=
         { docs := #[{ buf := Buffer.ofString "a", doc := { path := "/r/a.lean" } }], cols :=
@@ -259,7 +259,7 @@ def searchChecks (check : Check) : IO Unit := do
 
 /-! ### one `KaTeX:` prefix -/
 
-def katexChecks (check : Check) : IO Unit := do
+private def katexChecks (check : Check) : IO Unit := do
   let t := State.mathErrorText "KaTeX parse error: Unexpected end of input in a macro argument"
   check "QA9-108 KaTeX's prefix once" (t == "KaTeX: Unexpected end of input in a macro argument") t
   check "QA9-108 another message keeps its text" (State.mathErrorText "Unknown" == "KaTeX: Unknown")
@@ -267,7 +267,7 @@ def katexChecks (check : Check) : IO Unit := do
 
 /-! ### approximation gaps -/
 
-def approxCases : Array (String × String) := #[
+private def approxCases : Array (String × String) := #[
   ("\\binom{n}{k}", "C(n,k)"), ("\\sqrt[3]{x}", "∛x"), ("\\sqrt[4]{x+1}", "∜(x+1)"),
   ("\\sqrt[n]{x}", "ⁿ√x"),
   ("\\hat{x} + \\bar{y} + \\vec{v}", "x^ + ȳ + →v"), ("\\hat{a}", "â"), ("\\bar{x}", "x‾"),
@@ -275,7 +275,7 @@ def approxCases : Array (String × String) := #[
   ("\\overline{AB}", "AB‾"),
   ("a \\equiv b \\pmod{n}", "a ≡ b (mod n)"), ("a \\bmod n", "a mod n"), ("\\sqrt{x}", "√x")]
 
-def approxChecks (check : Check) : IO Unit := do
+private def approxChecks (check : Check) : IO Unit := do
   for (tex, want) in approxCases do
     let got := Ideil.Lang.TexUnicode.approx tex
     check s!"QA9-106 approx {tex}" (got == want) got
@@ -288,7 +288,7 @@ def pillAt (s : State) (n : String) : Bool :=
   | some (_, r) => (PxWeb.ops s).any fun | .rect x _ _ _ _ rad => x == r.x && rad > 0 | _ => false
   | none => false
 
-def webHoverChecks (check : Check) : IO Unit := do
+private def webHoverChecks (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
   let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
   let g1 := g1.prepareFrame
@@ -307,7 +307,7 @@ def webHoverChecks (check : Check) : IO Unit := do
 
 /-! ### the pixel web toolbar in the other group of a split -/
 
-def webSplitChecks (check : Check) : IO Unit := do
+private def webSplitChecks (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
   let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
   let (sp, _) := Command.splitEditor.run g1.prepareFrame
@@ -321,7 +321,7 @@ def webSplitChecks (check : Check) : IO Unit := do
 
 /-! ### `lean:decl` after unsaved edits above the declaration -/
 
-def declJumpChecks (check : Check) : IO Unit := do
+private def declJumpChecks (check : Check) : IO Unit := do
   let disk :=
       "/-! Module doc -/\n\nnamespace Exact\n\ntheorem c1_norm_one : True := trivial\n\nend Exact\n"
   -- the file as on disk, then a line inserted in the module doc (unsaved)
@@ -354,7 +354,7 @@ def declJumpChecks (check : Check) : IO Unit := do
 
 /-! ### inline bitmaps at 1×, the slack beside a blank -/
 
-def inlineChecks (check : Check) : IO Unit := do
+private def inlineChecks (check : Check) : IO Unit := do
   -- The bitmap sits against the text after it when a blank is before it
   let (s, _) := R6M2Math.answer
       (R6M2Math.gui "def a := 1\n-- the set $\\mathbb{R}^{23}$. ok\n-- (x $y$) and z $w$\n")
@@ -387,7 +387,7 @@ def inlineChecks (check : Check) : IO Unit := do
 
 /-! ### after a window size change every docked web view gets its rect again -/
 
-def webResizeChecks (check : Check) : IO Unit := do
+private def webResizeChecks (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
   let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
   let st := g1.prepareFrame
@@ -407,7 +407,7 @@ def webResizeChecks (check : Check) : IO Unit := do
 
 /-! ## The editor's scrollbar counts display-math rows (M2's leftover) -/
 
-def thumbChecks (check : Check) : IO Unit := do
+private def thumbChecks (check : Check) : IO Unit := do
   let txt := "\n".intercalate
       ((List.range 100).map fun i =>
         if i % 4 == 0 then s!"-- $$x_\{{i}}$$" else s!"def d{i} := {i}")
@@ -427,7 +427,7 @@ def thumbChecks (check : Check) : IO Unit := do
 
 /-! ## Quick open: a path query from a later segment (S5's scripts' Go to File… step) -/
 
-def quickOpenChecks (check : Check) : IO Unit := do
+private def quickOpenChecks (check : Check) : IO Unit := do
   check
       "F-1 quick open: `RokickiBlueprint/PartialSums` finds \
             blueprint/RokickiBlueprint/PartialSums.lean"
@@ -440,7 +440,7 @@ def quickOpenChecks (check : Check) : IO Unit := do
 
 /-! ### an overlay opened over a page takes the keys -/
 
-def overlayFocusChecks (check : Check) : IO Unit := do
+private def overlayFocusChecks (check : Check) : IO Unit := do
   let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
   let (g1, _) := g.openWebTab "http://127.0.0.1:8000/index.html" "Site"
   let st := g1.prepareFrame
@@ -466,7 +466,7 @@ def overlayFocusChecks (check : Check) : IO Unit := do
 
 /-! ## D1 note: the terminal viewer names what it opened -/
 
-def viewerMsgChecks (check : Check) : IO Unit := do
+private def viewerMsgChecks (check : Check) : IO Unit := do
   let s := tui "/w/A.lean" "x"
   let (d, _) := { s with message :=
                            "Opening the documentation viewer: http://127.0.0.1:1/" }.webTabEvent

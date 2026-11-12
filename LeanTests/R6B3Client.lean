@@ -156,11 +156,11 @@ structure FakePipe where
   chunks : IO.Ref (Array ByteArray)
   closed : IO.Ref Bool
 
-def FakePipe.new : IO FakePipe := return { chunks := ← IO.mkRef #[], closed := ← IO.mkRef false }
+private def FakePipe.new : IO FakePipe := return { chunks := ← IO.mkRef #[], closed := ← IO.mkRef false }
 
-def FakePipe.push (f : FakePipe) (b : ByteArray) : IO Unit := f.chunks.modify (·.push b)
+private def FakePipe.push (f : FakePipe) (b : ByteArray) : IO Unit := f.chunks.modify (·.push b)
 
-def FakePipe.close (f : FakePipe) : IO Unit := f.closed.set true
+private def FakePipe.close (f : FakePipe) : IO Unit := f.closed.set true
 
 /-- The next bytes (at most `n`, at most one chunk), waiting for a chunk; empty once closed and
 drained. -/
@@ -220,7 +220,7 @@ partial def bodiesOf (chunks : Array ByteArray) : IO (Array String) := do
     | none => return acc
   go #[]
 
-def framingTests (check : Check) : IO Unit := do
+private def framingTests (check : Check) : IO Unit := do
   -- the same bytes as the toolchain's writer
   let msg : Lean.JsonRpc.Message := .request (.num 7) "textDocument/hover" (some (.obj {}))
   let buf ← IO.mkRef ({} : IO.FS.Stream.Buffer)
@@ -269,7 +269,7 @@ def readAnswers (cl : Client.Client Nat Nat) (out : FakePipe) (atEnd : IO Unit) 
       if let (.ok id, .ok r) := (j.getObjValAs? Nat "id", j.getObjValAs? Nat "result") then
         cl.resolve id (.ok r)) atEnd ()
 
-def requestTests (check : Check) : IO Unit := do
+private def requestTests (check : Check) : IO Unit := do
   -- ids
   let c0 ← Client.Client.new (Id := Nat) (Resp := Nat) 0
   let c1 ← Client.Client.new (Id := Nat) (Resp := Nat) 1
@@ -339,7 +339,7 @@ def requestTests (check : Check) : IO Unit := do
   check "engine client: the stderr tail keeps the last 20 lines"
     (tail.size == 20 && tail[0]? == some "l5" && tail.back? == some "l24") ""
 
-def lifetimeTests (check : Check) : IO Unit := do
+private def lifetimeTests (check : Check) : IO Unit := do
   check "engine client: exit reports"
     (Client.exitReport "worker" (some 3) "boom" == "worker exited (exit code 3): boom" &&
      Client.exitReport "lean --server" none "" == "lean --server exited") ""
@@ -418,7 +418,7 @@ def lifetimeTests (check : Check) : IO Unit := do
 
 /-! ## External (`lean --server`) -/
 
-def externalTests (check : Check) (dir : System.FilePath) : IO Unit := do
+private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := do
   let fake ← writePy dir "fake-lean" fakeLspPy
   -- a session: open, diagnostics, a goal request that times out, an orderly shutdown
   let log := dir / "lsp.log"
@@ -475,7 +475,7 @@ def externalTests (check : Check) (dir : System.FilePath) : IO Unit := do
 
 /-! ## Supervised (the worker) -/
 
-def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit := do
+private def supervisedTests (check : Check) (dir : System.FilePath) : IO Unit := do
   let fake ← writePy dir "fake-worker" fakeWorkerPy
   let log := dir / "worker.log"
   let eng ← Supervised.create fake #[log.toString, "normal"] 300

@@ -71,7 +71,7 @@ def fakeLake (log : System.FilePath) : String :=
   "  esac\n" ++
   "done\n"
 
-def countLines (log : System.FilePath) (pfx : String) : IO Nat := do
+private def countLines (log : System.FilePath) (pfx : String) : IO Nat := do
   let t ← try Ideil.Rt.IO.readFile log catch _ => pure ""
   return (t.splitOn "\n").filter (·.startsWith pfx) |>.length
 

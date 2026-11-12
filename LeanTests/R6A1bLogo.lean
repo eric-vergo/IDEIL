@@ -24,7 +24,7 @@ open LeanTests.Support (Check)
 
 def images (ops : Array ChromeOp) : Array ChromeOp := ops.filter (· matches .image ..)
 
-def titleX? (ops : Array ChromeOp) : Option Nat :=
+private def titleX? (ops : Array ChromeOp) : Option Nat :=
   ops.findSome? fun | .text x _ "IDEiL" 26 _ _ _ => some x | _ => none
 
 def run (check : Check) : IO Unit := do

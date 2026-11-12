@@ -24,15 +24,15 @@ namespace V2Theme
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check)
 
-def tables : List (String × Array ThemeVsCode.Row) :=
+private def tables : List (String × Array ThemeVsCode.Row) :=
   [("dark2026", ThemeVsCode.dark2026Rows), ("darkModern", ThemeVsCode.darkModernRows),
    ("light2026", ThemeVsCode.light2026Rows), ("darkPlusVs", ThemeVsCode.darkPlusVsRows),
    ("lightPlusVs", ThemeVsCode.lightPlusVsRows)]
 
-def rgbOf? (c : Color) : Option (Nat × Nat × Nat) :=
+private def rgbOf? (c : Color) : Option (Nat × Nat × Nat) :=
   match c with | .rgb r g b => some (r.toNat, g.toNat, b.toNat) | _ => none
 
-def hexOf (h : String) : Color :=
+private def hexOf (h : String) : Color :=
   match ThemeSpec.hexBytes? h with
   | some #[r, g, b] => .rgb r.toUInt8 g.toUInt8 b.toUInt8
   | _ => .default
@@ -44,7 +44,7 @@ def lum (c : Nat × Nat × Nat) : Float :=
     if x ≤ 0.04045 then x / 12.92 else Float.pow ((x + 0.055) / 1.055) 2.4
   0.2126 * ch c.1 + 0.7152 * ch c.2.1 + 0.0722 * ch c.2.2
 
-def contrast (a b : Nat × Nat × Nat) : Float :=
+private def contrast (a b : Nat × Nat × Nat) : Float :=
   let (x, y) := (lum a, lum b)
   (max x y + 0.05) / (min x y + 0.05)
 

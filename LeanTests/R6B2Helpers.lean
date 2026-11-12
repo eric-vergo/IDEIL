@@ -36,7 +36,7 @@ open LeanTests.Support (Check withTempDir)
 
 /-! ## Hex digits and colour text (B1 §1.4) -/
 
-def hexTests (check : Check) : IO Unit := do
+private def hexTests (check : Check) : IO Unit := do
   -- upper case: theme files, the colour picker, the GUI palette log, percent-encoding
   check "hex: colour picker #RRGGBB upper case" (ColorPicker.hexOf (0xab, 0x0c, 0xff) == "#AB0CFF")
       ""
@@ -88,7 +88,7 @@ def hexTests (check : Check) : IO Unit := do
 
 /-! ## `key = value` files and clamping (B1 §1.5, §1.17) -/
 
-def kvTests (check : Check) : IO Unit := do
+private def kvTests (check : Check) : IO Unit := do
   -- UIConfig refuses a value with `=`; the session and theme files split at the first `=`
   let c := UIConfig.ofText "sidebarWidth = 33 = 4\ninfoWidth=41\n"
   check "kv: UIConfig ignores a line with two ="
@@ -129,7 +129,7 @@ def kvTests (check : Check) : IO Unit := do
 
 /-! ## Text: the two ellipsize rules (B1 §1.3) -/
 
-def textTests (check : Check) : IO Unit := do
+private def textTests (check : Check) : IO Unit := do
   -- cells: one cell is kept for `…`, so width 1 is `…` alone; width 0 is empty
   let e := Ideil.UI.ellipsize
   check "text: cell ellipsize at 0, 1, 2, exact fit"
@@ -161,7 +161,7 @@ def textTests (check : Check) : IO Unit := do
 
 /-! ## Identifier predicates and the word under the cursor (B1 §1.6) -/
 
-def identTests (check : Check) : IO Unit := do
+private def identTests (check : Check) : IO Unit := do
   -- three different predicates on purpose (Q3: whole-word find keeps `isIdentChar`)
   check "ident: Latin-1 letters: lexer yes, whole-word find no, word motions yes"
     (Ideil.Lang.Lex.isIdRest 'é' && !isIdentChar 'é' && Buffer.isWordChar 'é') ""
@@ -186,7 +186,7 @@ def identTests (check : Check) : IO Unit := do
 
 /-! ## Path helpers: the two normalisations and the two `relTo`s (B1 §1.2, Q4) -/
 
-def pathTests (check : Check) : IO Unit := do
+private def pathTests (check : Check) : IO Unit := do
   let ft (p : String) : String := (Path.normPath p).toString
   let st (p : String) : String := (Path.normPathRooted p).toString
   -- the tree's rule is textual: a leading `..` survives, `""` is `.`
@@ -222,7 +222,7 @@ def pathTests (check : Check) : IO Unit := do
 /-! ## Settings files: the path rules per file and the writes (B1 §1.7, Q5) -/
 
 open Ideil.Project in
-def settingsTests (check : Check) : IO Unit := do
+private def settingsTests (check : Check) : IO Unit := do
   let h := some "/h"
   let s (p : Option System.FilePath) : String := (p.map (·.toString)).getD "none"
   -- `IDEIL_X=""` means the default path for config, scratch, session, theme
@@ -295,7 +295,7 @@ def settingsTests (check : Check) : IO Unit := do
 The lines below are where the three old tables disagreed; the expected values are the unified
 behaviour (`docs/decisions/WP6-B2-decl-heads.md` lists the old ones). -/
 
-def declLines : Array String := #[
+private def declLines : Array String := #[
   "meta def foo := 1",                     -- 0: `meta` was a modifier only for the outline
   "local instance bar : C := ⟨⟩",          -- 1: `local` was missing in Search
   "coinductive Stream' (α : Type) where",  -- 2: `coinductive` was missing in Search and Sorries
@@ -307,7 +307,7 @@ def declLines : Array String := #[
   "example : True := trivial",             -- 8: unchanged
   "open Nat in"]                           -- 9: unchanged (no declaration)
 
-def declTests (check : Check) : IO Unit := do
+private def declTests (check : Check) : IO Unit := do
   let se := declLines.map Search.declaredName?
   check "decl: Search.declaredName? on the unified table"
     (se == #[some "foo", some "bar", some "Stream'", some "baz", some "Q", some "inst", some "t",
@@ -331,7 +331,7 @@ def declTests (check : Check) : IO Unit := do
 
 /-! ## The debounced-save rule (B1 §1.14) -/
 
-def debounceTests (check : Check) : IO Unit := do
+private def debounceTests (check : Check) : IO Unit := do
   let d (saved : Bool) (p : Option (Nat × Nat)) (cur now : Nat) (q : Bool := false) :=
     Ideil.UI.Debounce.decide saved p cur now 2000 q
   check "debounce: saved value: idle, or forget the pending one"
@@ -345,7 +345,7 @@ def debounceTests (check : Check) : IO Unit := do
 
 /-! ## The panel's tab ring (B1 §1.15) -/
 
-def panelRingTests (check : Check) : IO Unit := do
+private def panelRingTests (check : Check) : IO Unit := do
   -- the old `nextPanelTab'` match, as a table of (tab, forward, expected)
   let old : Array (PanelTab × Bool × PanelTab) :=
       #[(.search, true, .audit), (.audit, true, .sorries),
@@ -360,7 +360,7 @@ def panelRingTests (check : Check) : IO Unit := do
 
 /-! ## Q6: the Markdown preview's links are percent-decoded -/
 
-def linkTests (check : Check) : IO Unit := do
+private def linkTests (check : Check) : IO Unit := do
   let s := State.ofDoc { buf := Buffer.ofString "x" }
   let open1 (url : String) : Array Cmd := (s.followLink "/d/a.md" url).2
   check "Q6: %20, %23 and UTF-8 escapes in a relative link"
@@ -375,12 +375,12 @@ def linkTests (check : Check) : IO Unit := do
 
 /-! ## Q8: Toggle Line Comment uses the file's comment syntax -/
 
-def toggleIn (path text : String) : State :=
+private def toggleIn (path text : String) : State :=
   let s := State.ofDoc
       ({ buf := Buffer.ofString text, doc := { path := path } } : EditorDoc).withLang
   ((Ideil.Edit.Run.handle .toggleComment s).map (·.1)).getD s
 
-def commentTests (check : Check) : IO Unit := do
+private def commentTests (check : Check) : IO Unit := do
   check "Q8: Lean files unchanged: -- on, -- off"
     ((toggleIn "a.lean" "  x := 1").buf.lines == #["  -- x := 1"] &&
         (toggleIn "a.lean" "  -- x := 1").buf.lines == #["  x := 1"] &&

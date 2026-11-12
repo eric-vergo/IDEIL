@@ -61,7 +61,7 @@ def frame (s : State) : Screen := PxFrame.screen s (render s s.cols s.rows)
 def mems (scr : Screen) : Array ImageDraw := scr.images.filter fun d =>
     match d.src with | .mem _ => true | _ => false
 
-def textRow (s : State) (scr : Screen) (r : Nat) : String :=
+private def textRow (s : State) (scr : Screen) (r : Nat) : String :=
   let t := (layout s).text
   String.ofList ((scr.rowText (t.y + r)).toList.drop t.x)
 
@@ -69,7 +69,7 @@ def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareF
 
 def key (s : State) (k : Key) (m : Mods := {}) : State := ((update s (.key k m)).1).prepareFrame
 
-def keyChecks (check : Check) : IO Unit := do
+private def keyChecks (check : Check) : IO Unit := do
   let k := MathImg.key "x^2" false 12 (.rgb 1 2 3) 200
   check "R6M2 key: stable and 17 characters"
       (k == MathImg.key "x^2" false 12 (.rgb 1 2 3) 200 && k.length == 17 && k.startsWith "m") k
@@ -94,7 +94,7 @@ def src : String :=
     "def a := 1\n-- the square $x^2$ here\n/-- $$\\sum_i i$$ -/\ndef b := 2\n-- bad $\\frac{1$ \
           end\n"
 
-def reducerChecks (check : Check) : IO Unit := do
+private def reducerChecks (check : Check) : IO Unit := do
   let s := gui src
   let (s1, rq) := s.mathRequests
   check "R6M2 requests: one per formula on screen, marked pending" (rq.size == 3 &&
@@ -210,7 +210,7 @@ def reducerChecks (check : Check) : IO Unit := do
       ((textRow s1 (render s1 s1.cols s1.rows) 1).startsWith "-- the square x² here") ""
   check "R6M2 counts" (s2.mathCounts == (2, 0, 1)) s!"{s2.mathCounts}"
 
-def shellChecks (check : Check) : IO Unit := do
+private def shellChecks (check : Check) : IO Unit := do
   let (r, b0) ← V3Chrome.pxShell 1200 800
   r.mathOn.set true
   let b := b0
@@ -241,7 +241,7 @@ def shellChecks (check : Check) : IO Unit := do
   check "R6M2 stub: the renderer off → no `math` lines, M1's placeholder"
       (!log4.any (·.startsWith "math") && !log4.any (·.startsWith "image mem")) ""
 
-def markdownChecks (check : Check) : IO Unit := do
+private def markdownChecks (check : Check) : IO Unit := do
   let th := Theme.gui
   let md := "Inline $e^{i\\pi}$ here.\n\n$$\n\\sum_k k\n$$\n\nCode `$x$` stays.\n"
   let look : Markdown.MathLook := fun tex d =>
@@ -266,7 +266,7 @@ def markdownChecks (check : Check) : IO Unit := do
   check "R6M2 preview: formulas listed for the requests"
       ((Markdown.formulas (md.splitOn "\n").toArray).size == 2) ""
 
-def miscChecks (check : Check) : IO Unit := do
+private def miscChecks (check : Check) : IO Unit := do
   -- the run override is not saved
   let s := gui src
   let ov := { s with mathPreview := true, mathOverride := true, configSaved :=

@@ -116,7 +116,7 @@ def errors : Array (String × String) := #[
   ("\\xZZ", "bad \\x escape"), ("^*", "nothing to repeat"), ("{2}", "nothing to repeat"),
   ("(?x)", "bad (? group"), ("((a{1000}){1000}){1000}", "pattern too large")]
 
-def showE (e : Except String Regex) : String :=
+private def showE (e : Except String Regex) : String :=
   match e with | .ok _ => "ok" | .error m => m
 
 /-- Milliseconds `f` takes (forced through its result's size). -/

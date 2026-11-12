@@ -44,11 +44,11 @@ def gui (cols : Nat := 140) (rows : Nat := 40) : State :=
   let s := { s with prefs := { s.prefs with sidebar := true } }.initTheme {}
   ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
 
-def openTE (s : State) : State := (Command.run .openThemeEditor s).1
-def kwIdx : Nat := (ThemeSlot.all.findIdx? (· == .tokKeyword)).getD 0
-def picker (s : State) : Option Picker := s.cur.themeEd.picker
-def prect (s : State) : Rect := (ThemeEditor.pickerRect s (layout s)).getD {}
-def kw (s : State) : Style := s.themeSpec.get .tokKeyword
+private def openTE (s : State) : State := (Command.run .openThemeEditor s).1
+private def kwIdx : Nat := (ThemeSlot.all.findIdx? (· == .tokKeyword)).getD 0
+private def picker (s : State) : Option Picker := s.cur.themeEd.picker
+private def prect (s : State) : Rect := (ThemeEditor.pickerRect s (layout s)).getD {}
+private def kw (s : State) : Style := s.themeSpec.get .tokKeyword
 
 /-- The cells `tests/gui/theme_mouse.txt` uses (140×40). -/
 structure ScriptCells where

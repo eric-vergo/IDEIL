@@ -70,7 +70,7 @@ def serve (check : Check) : IO Unit := do
     stopAll
 
 open Ideil.Project.Docs in
-def docsDir (check : Check) : IO Unit := do
+private def docsDir (check : Check) : IO Unit := do
   let c := candidates "/A/IDEiL.app/Contents/MacOS/IDEiL"
   check "D1 docs: the bundle's resources first, then the source tree"
     (c.map (·.toString) == ["/A/IDEiL.app/Contents/MacOS/../Resources/docs/html-multi",

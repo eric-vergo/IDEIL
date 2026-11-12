@@ -78,13 +78,13 @@ def tui (docs : Array EditorDoc) (cols := 120) (rows := 40) : State :=
 
 /-- The type_error.lean fixture's text and its diagnostic (as the engine reports it). -/
 def textE : String := "def x : Nat := \"not a number\"\n\nexample : 1 + 1 = 3 := rfl\n"
-def dE : Diag :=
+private def dE : Diag :=
     { start := ⟨0, 15⟩, stop := ⟨0, 29⟩, severity := .error, message :=
         "type mismatch\n  \"not a number\"" }
-def ca : UICodeAction := { title := "Try this: 42", kind? := some "quickfix" }
-def longName (i : Nat) : String := s!"/w/very_long_tab_name_number_{i}.lean"
+private def ca : UICodeAction := { title := "Try this: 42", kind? := some "quickfix" }
+private def longName (i : Nat) : String := s!"/w/very_long_tab_name_number_{i}.lean"
 
-def part1 (check : Check) : IO Unit := do
+private def part1 (check : Check) : IO Unit := do
   -- 1. the scrollbar geometry at three sizes
   check "M2 thumb: none when everything fits"
       (Scrollbar.thumb 10 20 0 20 == none && Scrollbar.thumb 20 20 0 20 == none &&
@@ -225,7 +225,7 @@ def part1 (check : Check) : IO Unit := do
     log2.any (·.startsWith s!"deco fill {track.x} {track.y + 6} 1 6") && sh2.st.scrollLine ==
     lg.text.h) s!"{log2.filter (·.startsWith "deco")} {sh2.st.scrollLine}"
 
-def part2 (check : Check) : IO Unit := do
+private def part2 (check : Check) : IO Unit := do
   -- 5. the gutter: the hit table and the presses
   let ge := (gui #[doc "/w/type_error.lean" textE]).setDiagnostics #[dE]
   let le := layout ge
@@ -336,7 +336,7 @@ def part2 (check : Check) : IO Unit := do
       (gm2.message == "def y: error" && gm2.build.visible && gm2.panel.tab == .problems &&
         gm2.panel.probSel == 0) gm2.message
 
-def part3 (check : Check) : IO Unit := do
+private def part3 (check : Check) : IO Unit := do
   -- 6. the status bar: the hit table (plain and chrome bars) and the presses
   let st0 := tui #[doc "/p/Main.lean" "def a := 1\n"] (cols := 140)
   let st : State := { st0 with git := { enabled := true, root? := some "/p", branch := "main" } }
@@ -479,7 +479,7 @@ def part3 (check : Check) : IO Unit := do
   check "M2 breadcrumbs: a sibling row switches to its tab"
       (gC2.cur.tabName == "ok.lean" && cC2.contains .docSwitched) gC2.cur.tabName
 
-def part4 (check : Check) : IO Unit := do
+private def part4 (check : Check) : IO Unit := do
   -- 9. the panel: single click jumps, the Build rows, the header buttons
   let gP := (gui #[doc "/w/type_error.lean" textE]).setDiagnostics #[dE]
   let (gP1, _) := cmd gP .problems
@@ -569,7 +569,7 @@ def part4 (check : Check) : IO Unit := do
       evs gO1 [mouse .wheelUp (orc.x + 3) (orc.y + 2), mouse .wheelUp (orc.x + 3) (orc.y + 2)]
   check "M2 outline: wheel up clamps at 0" (gO3.outlineScroll? == some 0) ""
 
-def part5 (check : Check) : IO Unit := do
+private def part5 (check : Check) : IO Unit := do
   -- 11. the tree: New File / New Folder / Rename / Delete through fake jobs
   let gW := gui #[doc "/w/ok.lean" "def o := 1\n"]
   let lW := layout gW
@@ -708,7 +708,7 @@ def part5 (check : Check) : IO Unit := do
   check "M2 tree: with no folder and an untitled tab the commands say so"
       (gN.message.startsWith "No file or folder selected" && cN.isEmpty) gN.message
 
-def part6 (check : Check) : IO Unit := do
+private def part6 (check : Check) : IO Unit := do
   -- 12. the GUI script `tests/gui/targets_mouse.txt` replayed through `update` (its cells pinned here)
   let okText ← IO.FS.readFile "tests/fixtures/ok.lean"
   let teText ← IO.FS.readFile "tests/fixtures/type_error.lean"
@@ -877,7 +877,7 @@ def part6 (check : Check) : IO Unit := do
       (["menu View Problems", "menu Lean Build Project"].all fun m => (script.splitOn m).length > 1)
       ""
 
-def part7 (check : Check) : IO Unit := do
+private def part7 (check : Check) : IO Unit := do
   -- 13. the pty scenario `tests/scenarios/93_mouse_targets.txt`: the cells it clicks (120×40, chrome on)
   let p0 := tui #[doc "/p/Main.lean" "def main : IO Unit := pure ()\n"]
   let tp0 := statusText p0
