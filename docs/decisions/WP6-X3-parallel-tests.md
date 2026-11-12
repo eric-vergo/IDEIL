@@ -173,12 +173,6 @@ Searched every `/tmp` literal, port and helper of `LeanTests/` (59 `/tmp` litera
 - golden.sh's Markdown math run depends on the Lean math run before it in the same folder (its golden shows the
   `ui.conf` that run leaves): kept in order, the other runs go at once.
 
-## Not parallelised, and why
-- The locked tail (bundle launches, mac-menu-check, lights-check, idle-cpu): ~1–2 minutes under the lock.
-- The `lakeproj` lane (one `lake build` of the in-repo fixture), the `rok` lane (two Mathlib imports, ~1.5–2.5 min,
-  the engine suite's long pole), golden's two math runs, the Mathlib pty tests (one group).
-- Within one checkout the builds stay serial (one `lake build` per target set first; the runners skip theirs).
-
 ## Equivalence (old run vs new run, on the same code)
 Old = main `0ba0aff` in a detached worktree (`IDEIL-wt-x3-base`), the serial scripts, foreground windows under the
 lock. New = this branch, parallel, background instances.
@@ -206,3 +200,17 @@ with both logs, `FAILED (failures=1, skipped=4)`, exit 1; a line added to `axiom
 | `gui-smoke.sh` | 741 s | 68 s | old 0.5 cores, new ~3 |
 | `gui-regress.sh` | 206 s (+ the lock) | 70 s (golden is the long pole) | |
 | full acceptance | ≈ 45–60 min + queueing (sum of the above + bundle, menu-check, mac-smoke with its second gui-smoke and bundle test) | `accept.sh`: phase 2 196 s alone; locked tail 2.5–3.5 min; whole run ≈ 7–9 min without waiting for the lock | phase 2 alone ~65 % busy |
+| three worktrees' `accept.sh` at once | — | phase 2 812–818 s each (back to back would be 3 × 196 = 588 s); the whole runs 1084 / 1200 / 1449 s including 151 / 251 / 508 s waiting for the lock | ~80 % busy (36 % user, 44 % system) |
+
+## Recommended settings
+`IDEIL_TEST_SLOTS` is machine-wide (default 12 = cores / 2), so it is one number whatever the number of agents: the
+slots divide the machine between them (1 agent: all 12; 3 agents: ~4 each; 6 agents: ~2 each). `IDEIL_TEST_JOBS`
+(workers per suite, default 8) can stay at 8 for 1, 3 and 6 agents: a suite only runs as many jobs as it holds slots.
+Under contention three agents took 1.4× the back-to-back time (system CPU 44 %): `IDEIL_TEST_SLOTS=8` may give more
+throughput then; not measured.
+
+## Not parallelised (and why)
+The locked tail (activation, AX, LaunchServices launches, the visible window's idle CPU); within a suite: golden's
+two math runs (the second shows the first's `ui.conf`), the `lakeproj` and `rok` engine lanes (one build / two
+Mathlib imports each), the Mathlib pty tests (one group: one Mathlib process per run), `test_crash.py` (serial
+post-pass); per checkout the builds (one `lake build` of every target first, the runners skip theirs).

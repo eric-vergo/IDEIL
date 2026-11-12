@@ -182,3 +182,14 @@ only).
   (one earlier v6_pages tooltip flake). 0 new crash dumps. `docs/status/WP6-F2.md`.
 - 2026-11-11 C2f2 (Sonnet, `wt-c2f2`): style pass over LeanTests G–Z (42 files) + manual leftovers — header/module-doc/line-length/ticket/doc all 0, names and counts of the three test binaries identical to main (1076 / 2958 / 349); entries appended to style-enforced.txt; `docs/status/WP6-C2f2.md`.
 - 2026-11-11 21:00 C2f-1 (Sonnet, `wt-c2f1`): style pass over LeanTests Unit, Engine, [A-F]* and Support (35 files): 2,088 long lines, 464 ticket lines, 235 undocumented, 35 module docs -> 0; 149 helpers private; names/counts of the three test binaries identical to main 03bd063 (1,076 / 2,958 / 349); entries appended to style-enforced.txt. `docs/status/WP6-C2f1.md`.
+- 2026-11-11 22:05 X3 (Opus, `wt-x3`, not merged): the acceptance suites run in parallel — `scripts/accept.sh` (one
+  build, every lock-free check at once, the short real-input tail under `/tmp/ideil-gui.lock`, crash dumps, one
+  table); scripted GUI runs are background instances (`IDEIL_GUI_BACKGROUND=1`, `c/ideil_gui_bg.m`: never active,
+  windows off-screen) and need no lock; `scripts/par.py` with machine-wide `IDEIL_TEST_SLOTS`; sharded pty
+  (`tests/pty/run_par.py`), engine lanes, qa.sh stages at once; `scripts/gui-lock.sh` (owner, stale detection);
+  tree-state stamps (mac-smoke reuses gui-smoke / bundle test). Old → new: gui-smoke 741 → 68 s, pty 520 → 129 s,
+  engine 338 → ~150 s, gui-regress 206 → 70 s; accept.sh alone ~5.5 min of work (phase 2 ~3.2 min, lock held ~2 min).
+  Equivalence: pty 225/225 outcomes, engine 301/0, goldens 0 px (the old foreground run failed 2 on a hover), four
+  deliberate breakages reported. Three worktrees at once: all phase-2 checks pass; menu-check's newest-pid
+  interference found and fixed. Fixed-path / port races in the unit tests (C4, Engine, B7) fixed; test_crash serial
+  post-pass. `docs/status/WP6-X3.md`, `docs/decisions/WP6-X3-parallel-tests.md`.
