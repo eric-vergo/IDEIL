@@ -6,66 +6,89 @@ import IdeilGui.Backend
 import Ideil.Core.Hex
 
 /-!
-# Recording backend
+# The recording backend
 
-Every call is appended to a log as a line of text, e.g. `run 6 0 "def" fg=std 4`.
-`keys` feeds `pollEvents`; `events` adds events to `pollInput` (after the keys);
-`mouseRef` feeds `pollMouse`; `clipRef` is the clipboard; `sizeRef` is what `size`
-reports; setting `lostRef` makes the next `beginFrame` report a reset canvas;
-`closeRef` is the close button (edge-triggered, like raylib: reading clears it).
-Clipboard writes log `clip set "…"`, titles log `title …`. WP2-P8: `fontRef` is the font
-size in points (`setFontSize px` logs `font px` and recomputes `size` from the window's pixel
-size `pixRef` and the new cell, 0.6 × 1.25 em × `dpiRef`%), `pointerRef` the cell under the
-mouse, pointer shapes log `cursor-shape ibeam`. WP3-U1: decorations log `deco clear` and `decoStr`. WP3-U3: `menuRef` feeds `pollMenu`, `buildMenu`
-logs `menu build N`. Round 4 C3: images log `image clear` and `image <path> <x> <y> <w> <h> s<scale>`.
+The `Backend` the tests run the GUI shell on (`ideil-gui-test`): no window and no native code.
+Every drawing call is appended to a log as a line of text (`run 6 0 "def" fg=std 4`,
+`deco clear`, `ui rect …`, `webview show …`), so a test asserts on the calls a frame makes; the
+input calls read what the test put in the record's refs.
+
+## Main definitions
+
+* `Rec`: the log and the refs a test feeds (keys, events, mouse, clipboard, size, close button,
+  menu ids, panel answers, documents, web events, the pointer).
+* `new`: a fresh record for a `cols × rows` window.
+* `backend`: the `Backend` over a record; `take`: the log so far, cleared.
+
+## Implementation notes
+
+The stub's cell is 0.6 × 1.25 em of the font size (`metricsAt`), × the DPI scale; `setFontSize`
+recomputes `size` from the window's pixel size `pixRef` and that cell, and marks the canvas lost.
+The close button is edge-triggered like raylib's: reading it clears it. `pixelChrome` and
+`hasDialogs` keep their defaults (off); a test that needs them overrides the field.
 -/
 
 namespace IdeilGui.Stub
 
 open Ideil.Term
 
+/-- The stub's log and the refs that feed its input calls. -/
 structure Rec where
+  /-- The log, one line per drawing call (`take` returns and clears it). -/
   log : IO.Ref (Array String)
+  /-- The keys `pollEvents` returns, and `pollInput` before `events`. -/
   keys : IO.Ref (Array Key)
+  /-- What `size` reports, in cells. -/
   sizeRef : IO.Ref (Nat × Nat)
+  /-- Set: the next `beginFrame` reports a reset canvas (logged `begin lost`). -/
   lostRef : IO.Ref Bool
+  /-- The close button: set, the next `shouldClose` is `true` and clears it. -/
   closeRef : IO.Ref Bool
+  /-- Events `pollInput` returns after the keys. -/
   events : IO.Ref (Array Event)
+  /-- The mouse events `pollMouse` returns. -/
   mouseRef : IO.Ref (Array Mouse)
+  /-- The clipboard; `setClipboard` sets it and logs `clip set "…"`. -/
   clipRef : IO.Ref (Option String)
+  /-- The font size in points (`setFontSize px` sets it and logs `font <px>`). -/
   fontRef : IO.Ref Nat
+  /-- The DPI scale in percent. -/
   dpiRef : IO.Ref Nat
+  /-- The window's size in pixels (`windowPt` is this ÷ the DPI scale). -/
   pixRef : IO.Ref (Nat × Nat)
+  /-- The cell under the mouse (`pointer`). -/
   pointerRef : IO.Ref (Option (Nat × Nat))
-  /-- WP3-U3: menu ids `pollMenu` returns (as if chosen in the menu bar); `buildMenu` logs
+  /-- Menu ids `pollMenu` returns (as if chosen in the menu bar); `buildMenu` logs
   `menu build N` (N entries). -/
   menuRef : IO.Ref (Array Nat)
-  /-- WP4-W1: what the Open Folder / Open File panel answers (`none`: cancelled); `pickPath`
-  logs `pick folder <dir>` / `pick file <dir>`. The stub has no dialogs unless a test sets
+  /-- What the Open Folder / Open File panel answers (`none`: cancelled); `pickPath` logs
+  `pick folder <dir>` / `pick file <dir>`. The stub has no dialogs unless a test sets
   `hasDialogs := pure true` on the backend. -/
   pickRef : IO.Ref (Option String)
-  /-- F-1 (QA7-101): the paths `pollOpen` returns (as if sent with `open -a`). -/
+  /-- The paths `pollOpen` returns (as if sent with `open -a`). -/
   openRef : IO.Ref (Array String)
-  /-- Round 5 B8: the web tabs' event lines `webViewPoll` returns (`kind\tid\targ`); the
-  `webView*` calls log `webview show <id> <url> <x> <y> <w> <h>`, `webview hide <id>`, … -/
+  /-- The web tabs' event lines `webViewPoll` returns (`kind\tid\targ`); the `webView*` calls log
+  `webview show <id> <url> <x> <y> <w> <h>`, `webview hide <id>`, … -/
   wvRef : IO.Ref (Array String)
-  /-- Round 5 V1: the pointer in window points (`pointerPt`) and the status band (`setStatusBand`
-  logs `ui band <pt>`). The chrome calls log `ui clear`, `ui text <x> <y> <size> <weight> <color> "…"`,
-  `ui rect <x> <y> <w> <h> <color>`, `ui round …  r<radius>`, `ui stroke … r<radius> t<thick>`,
+  /-- The pointer in window points (`pointerPt`). The chrome calls log `ui clear`,
+  `ui text <x> <y> <size> <weight> <color> "…"`, `ui rect <x> <y> <w> <h> <color>`,
+  `ui round …  r<radius>`, `ui stroke … r<radius> t<thick>`,
   `ui line <x0> <y0> <x1> <y1> t<thick> <color>`, `ui icon <hex code point> <x> <y> <size> <color>`,
   `ui clip <x> <y> <w> <h>`, `ui unclip` (colours as 8 hex digits). -/
   ptRef : IO.Ref (Option (Nat × Nat))
+  /-- The status band's height in points (`setStatusBand` sets it and logs `ui band <pt>`). -/
   bandRef : IO.Ref Nat
-  /-- Round 5 V2: every palette `setPalette` was given (not logged, so the draw logs stay as they
-  were; `IdeilGui.Palette` layout). -/
+  /-- Every palette `setPalette` was given (not logged, so the draw logs do not depend on the
+  theme; `IdeilGui.Palette` layout). -/
   palRef : IO.Ref (Array (Array UInt32))
-  /-- Round 6 M2: the math renderer is there (`mathAvailable`; off unless a test sets it) and the
-  formulas queued since the last `mathPoll` (key, TeX, display). `mathRender` logs
+  /-- The math renderer is there (`mathAvailable`; off unless a test sets it). `mathRender` logs
   `math render <key> <display> <size>`; `mathPoll` answers each queued key deterministically
   (`stubMath`); `mem` images log `image mem <key> <x> <y> <w> <h> p<place>`. -/
   mathOn : IO.Ref Bool
+  /-- The formulas queued since the last `mathPoll`: key, TeX, display. -/
   mathQ : IO.Ref (Array (String × String × Bool))
 
+/-- A colour as the log writes it (`std 4`, `rgb 1 2 3`). -/
 def colorStr : Color → String
   | .default => "default"
   | .std n => s!"std {n}"
@@ -73,6 +96,7 @@ def colorStr : Color → String
   | .idx n => s!"idx {n}"
   | .rgb r g b => s!"rgb {r} {g} {b}"
 
+/-- A style as the log writes it: the non-default parts, space-separated (`fg=std 4 bold`). -/
 def styleStr (s : Style) : String :=
   let parts := (if s.fg != .default then [s!"fg={colorStr s.fg}"] else []) ++
     (if s.bg != .default then [s!"bg={colorStr s.bg}"] else []) ++
@@ -81,11 +105,12 @@ def styleStr (s : Style) : String :=
     (if s.reverse then ["reverse"] else [])
   " ".intercalate parts
 
+/-- An edge as the log writes it. -/
 def edgeStr : Edge → String
   | .top => "top" | .bottom => "bottom" | .left => "left" | .right => "right"
 
-/-- WP3-U1: `deco hline <row> <col> <len> <edge> <color>` (`thick` appended when set),
-`deco vline <col> <row> <len> …`, `deco box <x> <y> <w> <h> <color> r<radius> <all|top>`,
+/-- A decoration's log line: `deco hline <row> <col> <len> <edge> <color>` (`thick` appended when
+set), `deco vline <col> <row> <len> …`, `deco box <x> <y> <w> <h> <color> r<radius> <all|top>`,
 `deco fill <x> <y> <w> <h> <color> r<radius>`. -/
 def decoStr : Deco → String
   | .hline r c n e col t =>
@@ -93,38 +118,42 @@ def decoStr : Deco → String
   | .vline c r n e col t =>
       s!"deco vline {c} {r} {n} {edgeStr e} {colorStr col}" ++ (if t then " thick" else "")
   | .box x y w h col rad cs =>
-    s!"deco box {x} {y} {w} {h} {colorStr col} \
-      r{rad} " ++ (match cs with | .all => "all" | .top => "top")
+    s!"deco box {x} {y} {w} {h} {colorStr col} r{rad} " ++
+      (match cs with | .all => "all" | .top => "top")
   | .boxFill x y w h col rad => s!"deco fill {x} {y} {w} {h} {colorStr col} r{rad}"
 
+/-- A fresh record for a `cols × rows` window at the default font size and a 1x scale. -/
 def new (cols rows : Nat) : IO Rec := do
   return { log := ← IO.mkRef #[], keys := ← IO.mkRef #[], sizeRef := ← IO.mkRef (cols, rows),
            lostRef := ← IO.mkRef false, closeRef := ← IO.mkRef false, events := ← IO.mkRef #[],
-           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none, fontRef := ←
-             IO.mkRef editorFontPt,
-           dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 8, rows * 15),  -- V1: 12 pt cells
+           mouseRef := ← IO.mkRef #[], clipRef := ← IO.mkRef none,
+           fontRef := ← IO.mkRef editorFontPt,
+           -- the 12 point cell: 8 × 15 pixels
+           dpiRef := ← IO.mkRef 100, pixRef := ← IO.mkRef (cols * 8, rows * 15),
            pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none,
-           openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none, bandRef :=
-             ← IO.mkRef 0,
+           openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none,
+           bandRef := ← IO.mkRef 0,
            palRef := ← IO.mkRef #[], mathOn := ← IO.mkRef false, mathQ := ← IO.mkRef #[] }
 
-/-- Round 5 V1: `0xRRGGBBAA` as 8 hex digits. -/
+/-- `0xRRGGBBAA` as 8 hex digits. -/
 def hex8 (c : UInt32) : String :=
   Ideil.Core.Hex.hexLower c.toNat 8
 
 /-- The stub's font metrics (× 100 pixels) at `px` points and `dpi`%: 0.6 em wide, 1.25 em high. -/
 def metricsAt (px dpi : Nat) : Nat × Nat := (px * 60 * dpi / 100, px * 125 * dpi / 100)
 
-/-- Round 6 M2: the stub renderer's answer for a formula: an error (`KaTeX parse error: …`) when its
-braces do not balance, else 5 points per character + 4 wide, 14 high inline / 36 as a display block. -/
+/-- The stub renderer's answer for a formula: an error (`KaTeX parse error: …`) when its braces do
+not balance, else 5 points per character + 4 wide, 14 high inline / 36 as a display block. -/
 def stubMath (key tex : String) (display : Bool) : Ideil.UI.MathResult :=
   let bal :=
-    tex.toList.foldl (fun (d : Int) c => if d < 0 then d else if c == '{' then d + 1 else if c ==
-    '}' then d - 1 else d) 0
+    tex.toList.foldl
+      (fun (d : Int) c =>
+        if d < 0 then d else if c == '{' then d + 1 else if c == '}' then d - 1 else d) 0
   if bal != 0 then
     { key, ok := false, err := "KaTeX parse error: Expected '}', got 'EOF' at end of input" }
   else { key, ok := true, w := 5 * tex.length + 4, h := if display then 36 else 14 }
 
+/-- The recording backend over `r`. -/
 def backend (r : Rec) : Backend where
   init cols rows cw ch title := r.log.modify (·.push s!"init {cols} {rows} {cw} {ch} {title}")
   beginFrame := do
@@ -174,8 +203,7 @@ def backend (r : Rec) : Backend where
   imageClear := r.log.modify (·.push "image clear")
   drawImage d := r.log.modify (·.push <| match d.src with
     | .file p => s!"image {p} {d.x} {d.y} {d.w} {d.h} s{d.scalePct}"
-    | .mem k => s!"image mem {k} {d.x} {d.y} {d.w} {d.h} p{d.place}")  -- round 6 M2
-  -- round 6 M2: the math renderer
+    | .mem k => s!"image mem {k} {d.x} {d.y} {d.w} {d.h} p{d.place}")
   mathAvailable := r.mathOn.get
   mathRender k t d size _ := do
     r.log.modify (·.push s!"math render {k} {d} {size}")
@@ -183,10 +211,9 @@ def backend (r : Rec) : Backend where
   mathPoll := do
     let q ← r.mathQ.modifyGet fun q => (q, #[])
     return q.map fun (k, t, d) => stubMath k t d
-  -- round 5 B8: web tabs (`wvRef` feeds `webViewPoll`)
   webViewShow i url x y w h := r.log.modify (·.push s!"webview show {i} {url} {x} {y} {w} {h}")
   webViewHide i := r.log.modify (·.push s!"webview hide {i}")
-  webViewHoles i hs m := r.log.modify (·.push s!"webview holes {i} {hs} {m}")  -- round 5 V4
+  webViewHoles i hs m := r.log.modify (·.push s!"webview holes {i} {hs} {m}")
   webViewClose i := r.log.modify (·.push s!"webview close {i}")
   webViewLoad i url := r.log.modify (·.push s!"webview load {i} {url}")
   webViewGo i v := r.log.modify (·.push s!"webview go {i} {v}")
@@ -194,8 +221,7 @@ def backend (r : Rec) : Backend where
   webViewDock i := r.log.modify (·.push s!"webview dock {i}")
   webViewSnapshot i p := do r.log.modify (·.push s!"webview snapshot {i} {p}"); return false
   webViewPoll := r.wvRef.modifyGet fun l => (l, #[])
-  webViewEval i tag _ := r.log.modify (·.push s!"webview eval {i} {tag}")  -- round 5 B9
-  -- round 5 V1: pixel chrome (`pixelChrome` stays false: a test turns it on)
+  webViewEval i tag _ := r.log.modify (·.push s!"webview eval {i} {tag}")
   chromeClear := r.log.modify (·.push "ui clear")
   drawUiText x y t size col wt :=
     r.log.modify (·.push s!"ui text {x} {y} {size} {wt} {hex8 col} {repr t}")
@@ -205,26 +231,25 @@ def backend (r : Rec) : Backend where
   strokeRectPx x y w h rad t col :=
     r.log.modify (·.push s!"ui stroke {x} {y} {w} {h} {hex8 col} r{rad} t{t}")
   shadowPx x y w h rad bl col :=
-    r.log.modify (·.push s!"ui shadow {x} {y} {w} {h} {hex8 col} r{rad} b{bl}")  -- round 5 V4
+    r.log.modify (·.push s!"ui shadow {x} {y} {w} {h} {hex8 col} r{rad} b{bl}")
   drawLinePx x0 y0 x1 y1 t col :=
     r.log.modify (·.push s!"ui line {x0} {y0} {x1} {y1} t{t} {hex8 col}")
   drawIcon cp x y size col :=
     r.log.modify (·.push s!"ui icon {String.ofList (Nat.toDigits 16 cp)} {x} {y} {size} {hex8 col}")
   clipPx x y w h := r.log.modify (·.push s!"ui clip {x} {y} {w} {h}")
   unclipPx := r.log.modify (·.push "ui unclip")
-  drawImagePx p x y w h := r.log.modify (·.push s!"ui image {x} {y} {w} {h} {p}")  -- round 6 A1b
+  drawImagePx p x y w h := r.log.modify (·.push s!"ui image {x} {y} {w} {h} {p}")
   windowPt := do
     let (w, h) ← r.pixRef.get
     let d := max (← r.dpiRef.get) 1
     return (w * 100 / d, h * 100 / d)
   setStatusBand pt := do r.bandRef.set pt; r.log.modify (·.push s!"ui band {pt}")
   pointerPt := r.ptRef.get
-  setPalette p := r.palRef.modify (·.push p)  -- round 5 V2
-  -- round 5 V3: the composed window
+  setPalette p := r.palRef.modify (·.push p)
   chromeTilesMark := r.log.modify (·.push "ui tiles-here")
   setTiles ts := r.log.modify (·.push s!"tiles {ts.size / 6}")
   drawCursorPt x y := r.log.modify (·.push s!"cursor-pt {x} {y}")
-  -- round 6 A4: a live frame ends with `live frame <w> <h>` (the window in points), not `end`
+  -- A live frame ends with `live frame <w> <h>` (the window in points), not `end`.
   drawOnly := do
     let (w, h) ← r.pixRef.get
     let d := max (← r.dpiRef.get) 1
