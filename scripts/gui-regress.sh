@@ -14,11 +14,21 @@
 #   tests/gui/v2_dark2026_mouse.txt on theme_sample.lean  Dark 2026's key roles in the editor, sidebar,
 #                                               status band, palette and panel
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
-# Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens]   (default /tmp/ideil-gui-regress)
+#   tests/gui/idle_cpu.sh         the idle GUI sleeps (a visible, frontmost window: under the GUI lock)
+#   tests/gui/golden.sh           the golden images of the chrome's stable states
+# Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): each check is a flow (the arms of `flow`) run by
+# scripts/par.py on IDEIL_TEST_JOBS workers; the scripted ones are background instances
+# (IDEIL_GUI_BACKGROUND=1: never active, off-screen) without the GUI lock; idle_cpu takes the lock
+# itself (scripts/gui-lock.sh; re-entrant when the caller holds it); --no-idle leaves it out (a caller
+# that runs it in its own locked tail).
+# Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens] [--serial] [--no-idle] [--flow NAME]
+#   out-dir: default /tmp/ideil-gui-regress.<checkout name>; per-flow logs in <out-dir>/logs/<flow>.log
 #   --update-goldens: rewrite tests/gui/golden/*.png from this run (review them before committing)
-# Environment: GUI_REGRESS_TIMEOUT (seconds per script), GUI_REGRESS_UPDATE_GOLDENS=1 (as the flag).
-# Exit status: 0 on PASS or SKIP (not macOS), 1 when a script, shot or pixel check failed, 2 when
-# the repository cannot be entered.
+#   --serial: one flow at a time; --flow NAME: run that flow here and print its lines
+# Environment: GUI_REGRESS_TIMEOUT (seconds per script), GUI_REGRESS_UPDATE_GOLDENS=1 (as the flag),
+# IDEIL_TEST_JOBS (workers).
+# Exit status: 0 on PASS or SKIP (not macOS), 1 when a script, shot or pixel check failed (each failed
+# flow named with its log), 2 when the repository cannot be entered or on a bad argument.
 # Shell, not Lean: it drives the built app from outside through gui-drive.sh and calls the Python
 # pixel probes, as a black-box regression run.
 set -u
@@ -26,9 +36,19 @@ source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-regress: SKIP (not macOS)"; exit 0; }
-[ "${1:-}" = --update-goldens ] && { GUI_REGRESS_UPDATE_GOLDENS=1; shift; }
-[ "${2:-}" = --update-goldens ] && GUI_REGRESS_UPDATE_GOLDENS=1
-out="${1:-/tmp/ideil-gui-regress}"
+out=""; serial=0; one=""; idle=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --update-goldens) GUI_REGRESS_UPDATE_GOLDENS=1 ;;
+    --serial) serial=1 ;;
+    --no-idle) idle=0 ;;
+    --flow) one="$2"; shift ;;
+    -*) echo "gui-regress: unknown option $1" >&2; exit 2 ;;
+    *) out="$1" ;;
+  esac
+  shift
+done
+out="${out:-/tmp/ideil-gui-regress.$(basename "$root")}"
 mkdir -p "$out"
 fail=0
 
@@ -44,6 +64,10 @@ run() {  # run <script> <fixture>   (RUN_ENV: extra "K=V" settings for the app)
   if echo "$res" | grep -q "^shot missing"; then echo "FAIL $1: a shot is missing"; fail=1; fi
 }
 
+# flow <name>: one check in this process; prints its lines and exits 1 when it failed.
+flow() {
+case "$1" in
+qa6_a12)  # QA6-A12: Ctrl-B leaves no sidebar edge line
 # QA6-A12: the sidebar's edge (`chrome.borderLine`: round 5 V2 Dark 2026 #2A2B2C, Dark+ #474747
 # before) is the column with the most such pixels before Ctrl-B; afterwards that column must not
 # carry the line any more
@@ -56,13 +80,19 @@ if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
   if ! isnum "$en" "$after"; then echo "FAIL qa6_a12: the pixel probe gave no number"; fail=1
   elif [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL qa6_a12: sidebar line left after Ctrl-B"; fail=1; fi
 fi
-
+;;
+qa6_a01)  # QA6-A01: CJK / subscripts / Hangul drawn (shot for the eye)
 run qa6_a01_glyphs.txt wide.lean
+;;
+qa6_214)  # F-3 (QA6-214): math alphanumerics (shot for the eye)
 # F-3 (QA6-214): 𝓝 and the other math alphanumerics from STIX Two Math (shot for the eye)
 run qa6_214_nhds.txt wide.lean
+;;
+qa7_403)  # QA7-403: modifier letters (shot for the eye)
 # final fix round (QA7-403): the modifier letters from Courier New (shot for the eye)
 run qa7_403_modifiers.txt wide.lean
-
+;;
+infoview_click)  # U11: a click on Tactic state collapses the goals
 # U11: at 100x30 cells the goal rows are cells 61-99 x 4-12 of the infoview (WP3-U9: one row below the
 # command bar); a click on the Tactic state row (64, 2) collapses them: text there before, none after.
 # Round 5 V3: the composed layout puts the infoview's body (cells 60-99 from row 2) in its tile at
@@ -76,7 +106,8 @@ if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.
   if ! isnum "$before" "$after"; then echo "FAIL infoview_click: the pixel probe gave no number"; fail=1
   elif [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
 fi
-
+;;
+v2_dark2026)  # round 5 V2: Dark 2026's key roles
 # Round 5 V2: Dark 2026, the GUI default (tests/gui/v2_dark2026_mouse.txt on theme_sample.lean, chrome
 # on): per mille of the pixels near a role's colour (`nearpt`). Round 5 V3: the window is 1200 x 800
 # points and the rectangles are points of the composed layout: the editor background #121314 right
@@ -106,12 +137,28 @@ if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
   v2check panel-pill "$(v2near "$out/v2_panel.png" 1200 250 380 800 790 44 45 46 2)" ge 3
   if [ $v2fail -ne 0 ]; then echo "FAIL v2_dark2026: a Dark 2026 role has the wrong colour"; fail=1; fi
 fi
-
-# F-2 (QA6-207): the idle GUI sleeps (< 3 % CPU over 10 s on ok.lean)
-if ! bash tests/gui/idle_cpu.sh 2>/dev/null; then echo "FAIL idle_cpu"; fail=1; fi
-
-# WP5-T1b: the golden images of the chrome's stable states (tests/gui/golden.sh; `--update-goldens` rewrites them)
+;;
+idle_cpu)  # F-2 (QA6-207): the idle GUI sleeps (< 3 % CPU over 10 s on ok.lean); a visible frontmost window, so under the GUI lock
+if ! bash scripts/gui-lock.sh run --why "gui-regress idle_cpu ($root)" bash tests/gui/idle_cpu.sh; then echo "FAIL idle_cpu"; fail=1; fi
+;;
+golden)  # WP5-T1b: the golden images of the chrome's stable states (tests/gui/golden.sh; `--update-goldens` rewrites them)
 if ! bash tests/gui/golden.sh "$out/golden" ${GUI_REGRESS_UPDATE_GOLDENS:+--update-goldens}; then echo "FAIL golden images"; fail=1; fi
+;;
+*) echo "gui-regress: no flow $1"; exit 2 ;;
+esac
+exit $fail
+}
 
-if [ $fail -eq 0 ]; then echo "gui-regress: PASS"; else echo "gui-regress: FAIL"; fi
+if [ -n "$one" ]; then flow "$one"; fi
+export PATH="$HOME/.elan/bin:$PATH"
+lake build ideil-gui >/dev/null || { echo "gui-regress: FAIL (build)"; exit 1; }
+export GUI_DRIVE_NOBUILD=1
+all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click"; [ "$idle" = 1 ] && all="$all idle_cpu"
+logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$jobs"
+for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f" "$out" "$f" "${GUI_REGRESS_UPDATE_GOLDENS:+ --update-goldens}" >>"$jobs"; done
+par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)
+"${par[@]}" "$jobs" || fail=1
+if [ $fail -eq 0 ]; then echo "gui-regress: PASS"; else
+  for f in $all; do [ "$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")" = ok ] || echo "gui-regress: FAIL ($f; log $logs/$f.log)"; done
+  echo "gui-regress: FAIL"; fi
 exit $fail

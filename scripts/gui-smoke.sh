@@ -9,11 +9,21 @@
 # shots (LoadImageFromScreen at the end of the frame: cells, pane lines, tab box, cursor), then the
 # close button (the dirty buffer asks) confirmed with Ctrl-Q, so a 0 exit means the
 # closeRequest -> confirm -> quit path ran. The window title is asserted on the stub backend
-# (LeanTests/GuiFeatures.lean, "demo: title shows dirty").
-# PASS: exit 0 and every shot written; the shot paths are printed.
-# Usage: bash scripts/gui-smoke.sh [out-dir]   (default /tmp/ideil-gui-smoke)
-# Environment: GUI_SMOKE_TIMEOUT (seconds per run of the app, default 60).
-# Exit status: 0 on PASS or SKIP (not macOS), 1 on any failed run, missing shot or other check.
+# (LeanTests/GuiFeatures.lean, "demo: title shows dirty"). Then every other scripted flow (the
+# `flow` arms below, and each tests/gui/t1b.sh flow) with its own checks.
+# Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the flows are independent jobs (each its own
+# temp dirs, unique shot names, its own background app: IDEIL_GUI_BACKGROUND=1, never active, windows
+# off-screen) run by scripts/par.py on IDEIL_TEST_JOBS workers without the GUI lock; one build first.
+# PASS: every flow exited 0, every shot was written, no WebKit data under ~/Library (QA8-109); the
+# last line lists the shot paths in flow order, as the serial run printed them.
+# Usage: bash scripts/gui-smoke.sh [out-dir] [--serial] [--foreground] [--flow NAME] [--list]
+#   out-dir: default /tmp/ideil-gui-smoke.<checkout name>; per-flow logs in <out-dir>/logs/<flow>.log
+#   --serial: one flow at a time; --foreground: the visible, frontmost windows of before (implies
+#   --serial and takes the GUI lock, scripts/gui-lock.sh); --flow NAME: run that one flow here and
+#   print its lines; --list: print the flow names.
+# Environment: GUI_SMOKE_TIMEOUT (seconds per run of the app, default 60), IDEIL_TEST_JOBS (workers).
+# Exit status: 0 on PASS or SKIP (not macOS), 1 on any failed flow, missing shot or other check (each
+# failed flow is named with its log), 2 on a bad argument.
 # Shell, not Lean: it is the suite runner around the built app, driven from outside through
 # gui-drive.sh, and also calls the other scripted GUI checks.
 set -u
@@ -21,43 +31,90 @@ source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-smoke: SKIP (not macOS)"; exit 0; }
-out="${1:-/tmp/ideil-gui-smoke}"
-mkF12="$(mktemp /tmp/ideil-f12-mark.XXXXXX)"  # F-12 (QA8-109): WebKit data written after this is a leak
+out=""; serial=0; fg=0; one=""; list=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --serial) serial=1 ;;
+    --foreground) fg=1; serial=1 ;;
+    --flow) one="$2"; shift ;;
+    --list) list=1 ;;
+    -*) echo "gui-smoke: unknown option $1" >&2; exit 2 ;;
+    *) out="$1" ;;
+  esac
+  shift
+done
+out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
+mkdir -p "$out"
+# the flows in report order (the serial run's order); FIRST: the longest, started first
+FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme a3_find a3_web d1_help"
+T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
+FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
+
+# flow <name>: run one flow in this process; prints its lines (shot paths, results), exits 1 on a failed check.
+flow() {
+res=""
+case "$1" in
+qa_smoke)  # tests/gui/qa_smoke.txt: tree clicks, typing, F9, Ctrl-B, palette, the close button and its dialog
 res="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" \
   bash scripts/gui-drive.sh tests/gui/qa_smoke.txt tests/fixtures/ok.lean)"; code=$?
-echo "$res"
-if [ "$code" -ne 0 ]; then echo "gui-smoke: FAIL (exit code $code)"; exit 1; fi
-if echo "$res" | grep -q "^shot missing"; then echo "gui-smoke: FAIL (a shot is missing)"; exit 1; fi
-# WP4-P1: mouse-only scripts (`*_mouse.txt`) may use only wait move mouse menu resize shot quit
-for m in tests/gui/*_mouse.txt; do
-  [ -e "$m" ] || continue
-  bad="$(grep -nE '^[[:space:]]*(key|type)( |$)' "$m")"
-  if [ -n "$bad" ]; then echo "gui-smoke: FAIL ($m is mouse-only but has: $bad)"; exit 1; fi
-done
+if [ "$code" -ne 0 ]; then echo "$res"; echo "gui-smoke: FAIL (exit code $code)"; exit 1; fi
+if echo "$res" | grep -q "^shot missing"; then echo "$res"; echo "gui-smoke: FAIL (a shot is missing)"; exit 1; fi
+;;
+quickpick)  # WP4-P1: the quick pick by mouse
 # WP4-P1: the quick pick by mouse (chrome on: the command bar's centre box opens it)
 res2="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" \
   bash scripts/gui-drive.sh tests/gui/quickpick_mouse.txt tests/fixtures/ok.lean)"; code=$?
 echo "$res2"
 if [ "$code" -ne 0 ]; then echo "gui-smoke: FAIL (quickpick_mouse exit code $code)"; exit 1; fi
 if echo "$res2" | grep -q "^shot missing"; then echo "gui-smoke: FAIL (a quickpick_mouse shot is missing)"; exit 1; fi
-res="$res
-$res2"
+;;
+image)  # round 4 C3: an image tab
 r2="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/gui-drive.sh tests/gui/image_mouse.txt tests/fixtures/ok.lean tests/fixtures/img/a.png)" && ! echo "$r2" | grep -q "^shot missing" && res="$res"$'\n'"$r2" || { echo "$r2"; echo "gui-smoke: FAIL (tests/gui/image_mouse.txt)"; exit 1; }  # round 4 C3
+;;
+lang)  # round 4 C1: languages
 r3="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/lang_mouse.txt tests/fixtures/lang/sample.md)" && ! echo "$r3" | grep -q "^shot missing" && res="$res"$'\n'"$r3" || { echo "$r3"; echo "gui-smoke: FAIL (tests/gui/lang_mouse.txt)"; exit 1; }  # round 4 C1
+;;
+m1_math)  # round 6 M1: the math preview without KaTeX
 rm1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on IDEIL_KATEX=off" bash scripts/gui-drive.sh tests/gui/m1_math_mouse.txt tests/fixtures/math/Doc.lean)" && ! echo "$rm1" | grep -q "^shot missing" && res="$res"$'\n'"$rm1" || { echo "$rm1"; echo "gui-smoke: FAIL (tests/gui/m1_math_mouse.txt)"; exit 1; }  # math preview
+;;
+m2_math)  # round 6 M2: KaTeX bitmaps in Lean
 rm2a="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/m2_math_mouse.txt tests/fixtures/math/Doc.lean)" && ! echo "$rm2a" | grep -q "^shot missing" && res="$res"$'\n'"$rm2a" || { echo "$rm2a"; echo "gui-smoke: FAIL (tests/gui/m2_math_mouse.txt)"; exit 1; }  # round 6 M2: KaTeX bitmaps
+;;
+m2_markdown)  # round 6 M2: KaTeX bitmaps in Markdown
 rm2b="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/m2_markdown_mouse.txt tests/fixtures/math/Notes.md)" && ! echo "$rm2b" | grep -q "^shot missing" && res="$res"$'\n'"$rm2b" || { echo "$rm2b"; echo "gui-smoke: FAIL (tests/gui/m2_markdown_mouse.txt)"; exit 1; }  # round 6 M2: KaTeX bitmaps
+;;
+m2_verso)  # round 6 M2: KaTeX bitmaps in Verso
 rm2c="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/m2_verso_mouse.txt tests/fixtures/math/Chapter.lean)" && ! echo "$rm2c" | grep -q "^shot missing" && res="$res"$'\n'"$rm2c" || { echo "$rm2c"; echo "gui-smoke: FAIL (tests/gui/m2_verso_mouse.txt)"; exit 1; }  # round 6 M2: KaTeX bitmaps
+;;
+m2_error)  # round 6 M2: a formula that does not typeset
 rm2d="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on" bash scripts/gui-drive.sh tests/gui/m2_error_mouse.txt tests/fixtures/math/Bad.lean)" && ! echo "$rm2d" | grep -q "^shot missing" && res="$res"$'\n'"$rm2d" || { echo "$rm2d"; echo "gui-smoke: FAIL (tests/gui/m2_error_mouse.txt)"; exit 1; }  # round 6 M2: KaTeX bitmaps
+;;
+a4_resize)  # round 6 A4: the layout follows the window
 rA4="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/a4_resize_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rA4" | grep -q "^shot missing" && res="$res"$'\n'"$rA4" || { echo "$rA4"; echo "gui-smoke: FAIL (tests/gui/a4_resize_mouse.txt)"; exit 1; }  # round 6 A4: the layout follows the window
+;;
+welcome)  # WP4-W1: the Welcome tab by mouse
 w1="$(mktemp -d /tmp/ideil-welcome.XXXXXX)"; mkdir -p "$w1/start" "$w1/proj"; cp tests/fixtures/ok.lean "$w1/proj/A.lean"  # WP4-W1
 r4="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_NOFILE=1 GUI_DRIVE_WORK="$w1" GUI_DRIVE_CWD="$w1/start" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/welcome_mouse.txt)" && ! echo "$r4" | grep -q "^shot missing" && res="$res"$'\n'"$r4" && rm -rf "$w1" || { echo "$r4"; echo "gui-smoke: FAIL (tests/gui/welcome_mouse.txt)"; exit 1; }
+;;
+palette_mru)  # round 4 W3: the palette MRU
 w3work="$(mktemp -d /tmp/ideil-w3-mru.XXXXXX)"; r5="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w3work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_CONFIG=$w3work/config" bash scripts/gui-drive.sh tests/gui/palette_mru_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r5" | grep -q "^shot missing" && res="$res"$'\n'"$r5" && rm -rf "$w3work" || { echo "$r5"; echo "gui-smoke: FAIL (tests/gui/palette_mru_mouse.txt)"; exit 1; }  # round 4 W3
+;;
+markdown)  # round 4 C2: Markdown
 r6="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/gui-drive.sh tests/gui/markdown_mouse.txt tests/fixtures/md/basic.md)" && ! echo "$r6" | grep -q "^shot missing" && res="$res"$'\n'"$r6" || { echo "$r6"; echo "gui-smoke: FAIL (tests/gui/markdown_mouse.txt)"; exit 1; }  # round 4 C2
+;;
+session)  # round 4 W2: session restore (scripts/gui-session-check.sh)
 r7="$(GUI_SMOKE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/gui-session-check.sh "$out")" && res="$res"$'\n'"$r7" || { echo "$r7"; echo "gui-smoke: FAIL (scripts/gui-session-check.sh)"; exit 1; }  # round 4 W2
+;;
+theme)  # round 4 W5: the theme editor
 r9="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/theme_mouse.txt tests/fixtures/theme_sample.lean)" && ! echo "$r9" | grep -q "^shot missing" && res="$res"$'\n'"$r9" || { echo "$r9"; echo "gui-smoke: FAIL (tests/gui/theme_mouse.txt)"; exit 1; }  # round 4 W5
+;;
+split)  # round 4 C4: the split editor
 r8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/split_mouse.txt tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean)" && ! echo "$r8" | grep -q "^shot missing" && res="$res"$'\n'"$r8" || { echo "$r8"; echo "gui-smoke: FAIL (tests/gui/split_mouse.txt)"; exit 1; }  # round 4 C4
+;;
+chrome_v3)  # round 5 V3: the pixel chrome by named targets
 rV3="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/chrome_v3_mouse.txt tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean)" && ! echo "$rV3" | grep -q "^shot missing" && res="$res"$'\n'"$rV3" || { echo "$rV3"; echo "gui-smoke: FAIL (tests/gui/chrome_v3_mouse.txt)"; exit 1; }  # round 5 V3: the pixel chrome by named targets
+;;
+web_view)  # round 4 B3 / round 5 B8: the web view in a tab
 # round 4 B3: the web window by mouse (the fixture copied to /tmp: never a page under ~/Documents);
 # IDEIL_WEB_TRACE=1 logs its events, which must show the page loaded and the window closed
 w11="$(mktemp -d /tmp/ideil-b3-web.XXXXXX)"; cp tests/fixtures/web/*.html "$w11/"; r11="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w11" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$w11/hello.html" bash scripts/gui-drive.sh tests/gui/web_view_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r11" | grep -q "^shot missing" && res="$res"$'\n'"$r11" || { echo "$r11"; echo "gui-smoke: FAIL (tests/gui/web_view_mouse.txt)"; exit 1; }  # round 4 B3
@@ -66,6 +123,8 @@ if grep -q "^web [0-9]* done	1	file://$w11/hello.html" "$w11/gui.log"; then
   grep -q "^web [0-9]* close	1" "$w11/gui.log" || { grep "^web " "$w11/gui.log"; echo "gui-smoke: FAIL (web_view_mouse: the tab's view was not closed)"; exit 1; }
   res="$res"$'\n'"web tab: $(grep -c '^web ' "$w11/gui.log") events, page loaded, closed"; rm -rf "$w11"
 else echo "gui-smoke: web_view_mouse SKIP (the web tab did not load under gui-drive; see $w11/gui.log)"; fi
+;;
+blueprint_build)  # round 4 B1: blueprint build / serve / open / stop on a fake toolchain
 # round 4 B1: blueprint build / cancel / serve / open / stop by mouse on a fake toolchain (tests/fixtures/blueprint/mkproj.sh:
 # ELAN_HOME points at a fake `lake`; IDEIL_OPEN_URL logs the browser URL; IDEIL_B1_TAG tags the fake preview server)
 w12="$(mktemp -d /tmp/ideil-b1-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w12" >/dev/null; tag12="ideil-b1-$(basename "$w12")"
@@ -75,6 +134,8 @@ if pgrep -f "$tag12" >/dev/null; then pkill -f "$tag12"; echo "gui-smoke: FAIL (
 if grep -qE "^web [0-9]+ (nav|fail|done)	1	http://127.0.0.1:[0-9]+/" "$w12/proj/gui.log"; then res="$res"$'\n'"blueprint web tab: the served URL reached the tab"; else echo "gui-smoke: blueprint_build_mouse web tab SKIP (no web event for the served URL in $w12/proj/gui.log)"; fi  # round 5 B8
 [ -e "$w12/proj/.slow" ] && { echo "gui-smoke: FAIL (blueprint_build_mouse: the first vbp build never ran)"; exit 1; }
 rm -rf "$w12"
+;;
+open_docs)  # round 4 B4: Open Documentation by mouse
 # round 4 B4: Open Documentation by mouse (right press on `Nat` → the text menu's row); the docs site is
 # replaced by a local copy (IDEIL_DOCS_BASE, a page per module the script reaches), so no network is
 # needed; the trace must show the page Init/Prelude.html#Nat requested (the engine resolved `Nat` to the
@@ -85,6 +146,8 @@ if grep -q "^web [0-9]* \(nav\|done\|show\)	1	file://$w13/docs/Init/Prelude.html
   grep -q "^web [0-9]* close	1" "$w13/gui.log" || { grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: the tab's view was not closed)"; exit 1; }
   res="$res"$'\n'"open docs: Init/Prelude.html#Nat requested ($(grep -c '^web ' "$w13/gui.log") web events), closed"; rm -rf "$w13"
 else grep "^web " "$w13/gui.log"; echo "gui-smoke: FAIL (open_docs_mouse: the docs page was not requested; see $w13/gui.log)"; exit 1; fi
+;;
+scratchpad)  # round 4 B6: the scratchpad by mouse
 # round 4 B6: the scratchpad by mouse (Blueprint ▸ Scratchpad, [History] → a row fills the input, [Run] evaluates
 # `#eval 2 + 2` in the file's context with the supervised engine (FV, QA7-502: the embedded engine refuses
 # `#eval` in the scratchpad), [Clear]); the history file is a seeded temp file
@@ -93,9 +156,13 @@ w14="$(mktemp -d /tmp/ideil-b6-scratch.XXXXXX)"; printf '#check Nat.add_comm\n#e
 r14="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w14" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=$w14/scratch" bash scripts/gui-drive.sh tests/gui/scratchpad_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r14" | grep -q "^shot missing" && res="$res"$'\n'"$r14" || { echo "$r14"; echo "gui-smoke: FAIL (tests/gui/scratchpad_mouse.txt)"; exit 1; }  # round 4 B6
 grep -qx '#eval 2 + 2' "$w14/scratch" || { echo "gui-smoke: FAIL (scratchpad_mouse: the history file lost '#eval 2 + 2')"; cat "$w14/scratch"; exit 1; }
 res="$res"$'\n'"scratchpad: history file kept $(wc -l <"$w14/scratch" | tr -d ' ') commands"; rm -rf "$w14"
+;;
+dialogs)  # round 4 M1: dialogs, find bar buttons, key reference, hover link
 # round 4 M1: dialogs, the find bar's buttons, the key reference's [×], the hover box's link by mouse (embedded
 # engine for the hover; the final close button brings the quit dialog, confirmed by the driver's Ctrl-Q)
 r15="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded" bash scripts/gui-drive.sh tests/gui/dialogs_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r15" | grep -q "^shot missing" && res="$res"$'\n'"$r15" || { echo "$r15"; echo "gui-smoke: FAIL (tests/gui/dialogs_mouse.txt)"; exit 1; }  # round 4 M1
+;;
+targets)  # round 4 M2: scrollbars, gutter, status items, tab strip, tree New/Delete
 # round 4 M2: scrollbars, gutter, status items, tab strip, breadcrumbs, panel buttons, tree New/Delete by mouse (embedded
 # engine for the E mark; IDEIL_INFOVIEW_AUTO=off keeps the layout fixed; a work dir with scroll.lean = 200 defs + fixtures + long names)
 w19="$(mktemp -d /tmp/ideil-m2-targets.XXXXXX)"; for i in $(seq 1 200); do echo "def x$i : Nat := $i"; done >"$w19/scroll.lean"
@@ -103,12 +170,18 @@ for i in 1 2 3; do echo "def l$i := $i" >"$w19/very_long_tab_name_number_$i.lean
 r19="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w19/work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/targets_mouse.txt "$w19/scroll.lean" tests/fixtures/type_error.lean tests/fixtures/ok.lean "$w19/very_long_tab_name_number_1.lean" "$w19/very_long_tab_name_number_2.lean" "$w19/very_long_tab_name_number_3.lean")" && ! echo "$r19" | grep -q "^shot missing" && res="$res"$'\n'"$r19" || { echo "$r19"; echo "gui-smoke: FAIL (tests/gui/targets_mouse.txt)"; exit 1; }  # round 4 M2
 [ -e "$w19/work/new-folder" ] && { echo "gui-smoke: FAIL (targets_mouse: new-folder was not deleted)"; exit 1; }
 res="$res"$'\n'"targets: new-folder created and deleted by mouse"; rm -rf "$w19"
+;;
+menus)  # round 4 M3: the menus by mouse
 # round 4 M3: the menus by mouse (the bar's `≡` two-level menu → Lean ▸ Restart Engine, the menu-bar steps Git ▸ Refresh and
 # Terminal ▸ New Shell, the status bar's right-press panel menu → Build; embedded engine so Restart Engine restarts one)
 r20="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/menus_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r20" | grep -q "^shot missing" && res="$res"$'\n'"$r20" || { echo "$r20"; echo "gui-smoke: FAIL (tests/gui/menus_mouse.txt)"; exit 1; }  # round 4 M3
+;;
+input_picks)  # round 4 F-3: the .input prompts by mouse
 # round 4 F-3 (QA7-304): the `.input` prompts' accept rows by mouse (Lean ▸ Rename Symbol → `[Rename]`, Edit ▸ Find in
 # Files… → `[Search]`; embedded engine for the rename request; the cells are pinned by LeanTests/F3Round4.lean part 7)
 r21="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/input_picks_mouse.txt tests/fixtures/ok.lean)" && ! echo "$r21" | grep -q "^shot missing" && res="$res"$'\n'"$r21" || { echo "$r21"; echo "gui-smoke: FAIL (tests/gui/input_picks_mouse.txt)"; exit 1; }  # round 4 F-3
+;;
+sorry_tracker)  # round 4 B5: the sorry tracker by mouse
 # round 4 B5: the sorry tracker by mouse (two files with three sorry, engine off: Blueprint ▸ Sorry Tracker, a
 # click on the third row jumps into B.lean, [Refresh], the status item `? 3 sorries`). (Round 4 B2's reader and B5's
 # work queue scripts went with B7.)
@@ -117,6 +190,8 @@ printf 'theorem a1 : True := by\n  sorry\n-- sorry in a comment\ndef a2 : Nat :=
 printf '/- sorry in a block -/\ntheorem b1 : 1 = 1 := sorry\n' >"$w18/src/B.lean"
 r18="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w18/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/sorry_tracker_mouse.txt "$w18/src/A.lean" "$w18/src/B.lean")" && ! echo "$r18" | grep -q "^shot missing" && res="$res"$'\n'"$r18" || { echo "$r18"; echo "gui-smoke: FAIL (tests/gui/sorry_tracker_mouse.txt)"; exit 1; }
 rm -rf "$w18"
+;;
+outline_external)  # WP5-O1: the outline under the external engine
 # WP5-O1: the OUTLINE under the external engine (tests/fixtures/oldtc, pinned to 4.34.1, copied to a path with a space
 # and an apostrophe; the default engine falls back to external): the syntactic outline while the server is busy, then the
 # server's documentSymbol answer (shots outline_external_syntactic.png / outline_external_engine.png)
@@ -125,6 +200,8 @@ if elan toolchain list 2>/dev/null | grep -q 'v4.34.1'; then
   rO1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$pO1/Oldtc" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/outline_external_mouse.txt tests/fixtures/oldtc/Oldtc/Slow.lean)" && ! echo "$rO1" | grep -q "^shot missing" && res="$res"$'\n'"$rO1" || { echo "$rO1"; echo "gui-smoke: FAIL (tests/gui/outline_external_mouse.txt)"; exit 1; }  # WP5-O1
   rm -rf "$wO1"
 else echo "gui-smoke: outline_external_mouse SKIP (leanprover/lean4:v4.34.1 not installed)"; fi
+;;
+web_tab)  # round 5 B8: web tabs by mouse
 # round 5 B8: web tabs by mouse (tests/gui/web_tab_mouse.txt): the fake blueprint project with the B8 fixture site as its
 # built site; Blueprint ▸ Open serves it in process into a web tab, the toolbar's ⟳, two pages in a split, detach,
 # dock, close. The shots composite the page snapshot: the page area must be white (the editor is dark). The trace
@@ -142,6 +219,9 @@ twoB8="$(python3 tests/gui/png_probe.py near "$out/web_tab_two.png" 140 40 100 8
 [ "$twoB8" -gt 500 ] || { echo "gui-smoke: FAIL (web_tab_two.png: the right page is not in the shot, white $twoB8/1000)"; exit 1; }
 if pgrep -f "$tagB8" >/dev/null; then pkill -f "$tagB8"; echo "gui-smoke: FAIL (web_tab_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"web tabs: $(grep -c '^web ' "$logB8") web events; page white $pageB8/1000 in web_tab_open.png, $twoB8/1000 right in web_tab_two.png"
+rm -rf "$wB8"
+;;
+split_blueprint)  # round 5 F-12: the page beside the code
 # round 5 F-12 (QA8-103): the page beside the code by mouse (tests/gui/split_blueprint_mouse.txt): infoview on, the page
 # moved to the right group, a click into the Lean group: the page must stay (white right half, its last view event a show)
 wF12="$(mktemp -d /tmp/ideil-f12-split.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wF12" >/dev/null; rm -f "$wF12/proj/.slow"
@@ -153,15 +233,17 @@ pageF12="$(python3 tests/gui/png_probe.py near "$out/split_blueprint_g1.png" 140
 [ "$pageF12" -gt 500 ] || { echo "gui-smoke: FAIL (split_blueprint_g1.png: the page's group is gone after the click into the Lean group, white $pageF12/1000)"; exit 1; }
 if pgrep -f "$tagF12" >/dev/null; then pkill -f "$tagF12"; echo "gui-smoke: FAIL (split_blueprint_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"split + infoview: the page stays beside the focused Lean group (white $pageF12/1000)"; rm -rf "$wF12"
+;;
+web_fail)  # round 5 F-12: an unreachable URL in a web tab (the QA8-109 leak check runs after all flows)
 # round 5 F-12 (QA8-107): an unreachable URL in a web tab (tests/gui/web_fail_mouse.txt): the trace shows the failure with
 # the URL kept and ⟳ loading it again; the error page is in the shot. QA8-109: with IDEIL_CONFIG set (gui-drive: off) the
 # web views use a non-persistent store: nothing under WebKit's per-app directories changed during any web script so far.
 wF12b="$(mktemp -d /tmp/ideil-f12-fail.XXXXXX)"
 rF12b="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wF12b" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=http://127.0.0.1:9/nothing" bash scripts/gui-drive.sh tests/gui/web_fail_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rF12b" | grep -q "^shot missing" && res="$res"$'\n'"$rF12b" || { echo "$rF12b"; echo "gui-smoke: FAIL (tests/gui/web_fail_mouse.txt)"; exit 1; }
 grep -q "^web [0-9]* load	1	http://127.0.0.1:9/nothing" "$wF12b/gui.log" || { grep "^web " "$wF12b/gui.log"; echo "gui-smoke: FAIL (web_fail_mouse: ⟳ did not load the failed URL again)"; exit 1; }
-leakF12="$(find "$HOME/Library/WebKit/ideil-gui" "$HOME/Library/Caches/ideil-gui" -newer "$mkF12" -type f 2>/dev/null | head -5)"
-[ -z "$leakF12" ] || { echo "$leakF12"; echo "gui-smoke: FAIL (QA8-109: an isolated run wrote WebKit data under ~/Library)"; exit 1; }
-res="$res"$'\n'"web fail: URL kept, ⟳ reloads it; no WebKit data under ~/Library"; rm -rf "$wF12b" "$mkF12"
+res="$res"$'\n'"web fail: URL kept, ⟳ reloads it"; rm -rf "$wF12b"
+;;
+blueprint_fresh)  # round 5 B9: blueprint freshness by mouse
 # round 5 B9: blueprint freshness by mouse (tests/gui/blueprint_fresh_mouse.txt): the B8 fixture site, then the chapter
 # edited (the site is stale); Blueprint ▸ Open shows it at once, rebuilds in the background (one `vbp`), banner, reload
 # keeping the scroll, banner gone; a second Open runs no `vbp`.
@@ -179,7 +261,8 @@ nB9="$(grep -c 'exe vbp build' "$wB9/lake.log" 2>/dev/null)"
 grep -q '^check fresh' "$wB9/trace.txt" || { cat "$wB9/trace.txt"; echo "gui-smoke: FAIL (blueprint_fresh_mouse: the second Open was not fresh)"; exit 1; }
 res="$res"$'\n'"blueprint freshness: 1 vbp build, banner + keep-reload + restore-scroll in the trace"
 rm -rf "$wB9"
-rm -rf "$wB8"
+;;
+v5_popups)  # round 5 V5: the pixel popups (hover, suggest)
 # round 5 V5: the pixel popups (hover, suggest), the tab strip by points, the zoom keeping the panes,
 # the key reference and theme editor pages; probes: the hover / suggest boxes are drawn (their
 # background #202122 over the editor), the side bar's right edge is the same at three zooms
@@ -188,7 +271,15 @@ for f in v5_hover v5_completion; do
   n="$(python3 tests/gui/png_probe.py nearpt "$out/$f.png" 1440 300 100 1200 700 32 33 34 2)"
   [ "${n:-0}" -ge 5 ] || { echo "gui-smoke: FAIL ($f: no popup box drawn, $n per mille near #202122)"; exit 1; }
 done
-for t in v5_tabs_mouse v5_zoom_mouse v5_pages_mouse; do
+;;
+v5_tabs)  # round 5 V5: tests/gui/v5_tabs_mouse.txt on the reference state (scripts/v3-shots.sh)
+for t in v5_tabs_mouse; do
+  # the reference state's folder and file (scripts/v3-shots.sh: a fresh copy of tests/fixtures/v3review)
+  rT="$(V3_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/v3-shots.sh "tests/gui/$t.txt" "$out")" && ! echo "$rT" | grep -q "^shot missing\|no target\|timeout" && res="$res"$'\n'"$rT" || { echo "$rT"; echo "gui-smoke: FAIL (tests/gui/$t.txt)"; exit 1; }
+done
+;;
+v5_zoom)  # round 5 V5: tests/gui/v5_zoom_mouse.txt on the reference state (scripts/v3-shots.sh)
+for t in v5_zoom_mouse; do
   # the reference state's folder and file (scripts/v3-shots.sh: a fresh copy of tests/fixtures/v3review)
   rT="$(V3_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/v3-shots.sh "tests/gui/$t.txt" "$out")" && ! echo "$rT" | grep -q "^shot missing\|no target\|timeout" && res="$res"$'\n'"$rT" || { echo "$rT"; echo "gui-smoke: FAIL (tests/gui/$t.txt)"; exit 1; }
 done
@@ -197,30 +288,56 @@ for z in v5_zoom_p3 v5_zoom_m2; do
   zn="$(python3 tests/gui/png_probe.py nearpt "$out/$z.png" 1440 240 600 246 840 42 43 44 3)"
   [ "$zn" = "$z0" ] || { echo "gui-smoke: FAIL ($z: the side bar's edge moved with the zoom: $zn vs $z0)"; exit 1; }
 done
+;;
+v5_pages)  # round 5 V5: tests/gui/v5_pages_mouse.txt on the reference state (scripts/v3-shots.sh)
+for t in v5_pages_mouse; do
+  # the reference state's folder and file (scripts/v3-shots.sh: a fresh copy of tests/fixtures/v3review)
+  rT="$(V3_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/v3-shots.sh "tests/gui/$t.txt" "$out")" && ! echo "$rT" | grep -q "^shot missing\|no target\|timeout" && res="$res"$'\n'"$rT" || { echo "$rT"; echo "gui-smoke: FAIL (tests/gui/$t.txt)"; exit 1; }
+done
+;;
+v6_infoview)  # round 5 V6: the infoview on the pixel layer
 # round 5 V6: the cell pages on the pixel layer (docs/status/WP5-V6.md); probes per surface
 rV6="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v6_infoview.txt tests/fixtures/v6/Goals.lean)" && ! echo "$rV6" | grep -q "^shot missing" && res="$res"$'\n'"$rV6" || { echo "$rV6"; echo "gui-smoke: FAIL (tests/gui/v6_infoview.txt)"; exit 1; }
 nV6="$(python3 tests/gui/png_probe.py nearpt "$out/v6_infoview.png" 1440 1150 60 1440 860 41 122 160 3)"
 [ "${nV6:-0}" -ge 5 ] || { echo "gui-smoke: FAIL (v6_infoview: no Restart File button, $nV6 per mille near #297AA0)"; exit 1; }
+;;
+v6_pages)  # round 5 V6: the cell pages on the pixel layer
 rV6p="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v6_pages.txt tests/fixtures/v6/Goals.lean tests/fixtures/nav.lean)" && ! echo "$rV6p" | grep -q "^shot missing" && res="$res"$'\n'"$rV6p" || { echo "$rV6p"; echo "gui-smoke: FAIL (tests/gui/v6_pages.txt)"; exit 1; }
+;;
+v6_1x)  # round 5 V6: 1x rendering (IDEIL_GUI_SCALE=1)
 # round 5 V6: 1x rendering (IDEIL_GUI_SCALE=1): the shot at one pixel per point, ink in the tree
 r1x="$(V3_SHOTS_ENV="IDEIL_GUI_SCALE=1" V3_SHOTS_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/v3-shots.sh tests/gui/v6_1x.txt "$out")" && ! echo "$r1x" | grep -q "^shot missing\|no target\|timeout" && res="$res"$'\n'"$r1x" || { echo "$r1x"; echo "gui-smoke: FAIL (tests/gui/v6_1x.txt)"; exit 1; }
 w1x="$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(struct.unpack(">I",d[16:20])[0])' "$out/v6_1x.png")"
 [ "$w1x" = 1440 ] || { echo "gui-smoke: FAIL (v6_1x: the shot is $w1x pixels wide, want 1440 at 1x)"; exit 1; }
 i1x="$(python3 tests/gui/png_probe.py inkpt "$out/v6_1x.png" 1440 60 90 230 300)"
 [ "${i1x:-0}" -ge 200 ] || { echo "gui-smoke: FAIL (v6_1x: no ink in the tree, $i1x)"; exit 1; }
+;;
+v7_tree)  # round 5 V7: the tree by named targets
 # round 5 V7: the last leftovers (docs/status/WP5-V7.md): each surface asserted by its named targets (expect)
 rV7t="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v7_tree.txt tests/fixtures/nav.lean tests/fixtures/ok.lean)" && ! echo "$rV7t" | grep -q "^shot missing" && res="$res"$'\n'"$rV7t" || { echo "$rV7t"; echo "gui-smoke: FAIL (tests/gui/v7_tree.txt)"; exit 1; }
+;;
+v7_split)  # round 5 V7: the split by named targets
 rV7s="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v7_split.txt tests/fixtures/nav.lean tests/fixtures/ok.lean)" && ! echo "$rV7s" | grep -q "^shot missing" && res="$res"$'\n'"$rV7s" || { echo "$rV7s"; echo "gui-smoke: FAIL (tests/gui/v7_split.txt)"; exit 1; }
+;;
+v7_image)  # round 5 V7: the image tab by named targets
 rV7i="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v7_image.txt tests/fixtures/ok.lean tests/fixtures/img/alpha.png)" && ! echo "$rV7i" | grep -q "^shot missing" && res="$res"$'\n'"$rV7i" || { echo "$rV7i"; echo "gui-smoke: FAIL (tests/gui/v7_image.txt)"; exit 1; }
 nV7i="$(python3 tests/gui/png_probe.py nearpt "$out/v7_image_fit.png" 1440 760 100 1140 700 20 20 20 0)"
 [ "${nV7i:-0}" -ge 5 ] || { echo "gui-smoke: FAIL (v7_image: no transparency grid, $nV7i per mille near rgb 20)"; exit 1; }
+;;
+v7_theme)  # round 5 V7: the theme editor by named targets
 rV7m="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/v7_theme.txt tests/fixtures/ok.lean)" && ! echo "$rV7m" | grep -q "^shot missing" && res="$res"$'\n'"$rV7m" || { echo "$rV7m"; echo "gui-smoke: FAIL (tests/gui/v7_theme.txt)"; exit 1; }
+;;
+a3_find)  # round 6 A3: the find / Search toggles by mouse
 # A3 begin: round 6 A3, the find / Search toggles by mouse; the web toolbar's history buttons and a link to another
 # site (IDEIL_OPEN_URL logs the URL the system browser would get); each check is an `expect` step
 wA3f="$(mktemp -d /tmp/ideil-a3-find.XXXXXX)"; rA3f="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wA3f" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off" bash scripts/gui-drive.sh tests/gui/a3_find_mouse.txt tests/fixtures/a3/find.lean)" && ! echo "$rA3f" | grep -q "^shot missing" && res="$res"$'\n'"$rA3f" && rm -rf "$wA3f" || { echo "$rA3f"; grep -E 'expect failed' "$wA3f/gui.log" | tail -3; echo "gui-smoke: FAIL (tests/gui/a3_find_mouse.txt)"; exit 1; }
+;;
+a3_web)  # round 6 A3: the web toolbar history buttons, an external link
 wA3w="$(mktemp -d /tmp/ideil-a3-web.XXXXXX)"; cp tests/fixtures/web/a3-*.html "$wA3w/"; printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$wA3w" >"$wA3w/open.sh"; chmod +x "$wA3w/open.sh"
 rA3w="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wA3w" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-90}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wA3w/a3-one.html IDEIL_OPEN_URL=$wA3w/open.sh A3_OPEN_LOG=$wA3w/opened.txt" bash scripts/gui-drive.sh tests/gui/a3_web_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rA3w" | grep -q "^shot missing" && res="$res"$'\n'"$rA3w" && rm -rf "$wA3w" || { echo "$rA3w"; grep -E 'expect failed' "$wA3w/gui.log" | tail -3; echo "gui-smoke: FAIL (tests/gui/a3_web_mouse.txt)"; exit 1; }
 # A3 end
+;;
+d1_help)  # round 6 D1: the Help menu by mouse, two servers at once
 # D1 begin: round 6 D1, the Help menu by mouse (tests/gui/d1_help_mouse.txt): the B8 fake blueprint project served in a web
 # tab, then Help ▸ Documentation on a stand-in manual (IDEIL_DOCS: a copy of the fixture site) in a second tab, beside it;
 # the trace must show both pages on two different ports (two servers at once), and both pages white in the shot.
@@ -235,8 +352,58 @@ sideD1="$(python3 tests/gui/png_probe.py near "$out/d1_help_side.png" 140 40 100
 if pgrep -f "$tagD1" >/dev/null; then pkill -f "$tagD1"; echo "gui-smoke: FAIL (d1_help_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"help: blueprint on :$pD1a, manual on :$pD1b, manual page white $sideD1/1000 in d1_help_side.png"; rm -rf "$wD1"
 # D1 end
-# WP5-T1b: the behaviour-asserting flows (tests/gui/t1b.sh: the viewer on the fixture site and, when built, on
-# /tmp/noper5; freshness; the infoview checklist; every chrome target; search): each check is an `expect` step
-rT1b="$(bash tests/gui/t1b.sh "$out")" && res="$res"$'\n'"$(echo "$rT1b" | tail -1)" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh)"; exit 1; }
+;;
+t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)
+rT1b="$(bash tests/gui/t1b.sh "$out" "${1#t1b_}")" && res="$rT1b" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh ${1#t1b_})"; exit 1; }
+;;
+*) echo "gui-smoke: no flow $1 (--list names them)"; exit 2 ;;
+esac
+echo "$res"
+}
+
+if [ -n "$one" ]; then flow "$one"; exit $?; fi
+all="$FLOWS"; for f in $T1B; do all="$all t1b_$f"; done
+if [ "$list" = 1 ]; then echo "$all" | tr ' ' '\n'; exit 0; fi
+if [ "$fg" = 1 ] && [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
+  exec bash scripts/gui-lock.sh run --why "gui-smoke --foreground ($root)" bash "$0" "$out" --foreground
+fi
+export PATH="$HOME/.elan/bin:$PATH"
+lake build ideil-gui >/dev/null || { echo "gui-smoke: FAIL (build)"; exit 1; }
+stamp="$(bash scripts/tree-stamp.sh key)"  # round 6 X3: a pass is stamped for this tree state (mac-smoke reuses it)
+export GUI_DRIVE_NOBUILD=1
+[ "$fg" = 1 ] && export GUI_FOREGROUND=1
+mkF12="$(mktemp /tmp/ideil-f12-mark.XXXXXX)"  # F-12 (QA8-109): WebKit data written after this is a leak
+# WP4-P1: mouse-only scripts (`*_mouse.txt`) may use only wait move mouse menu resize shot quit
+for m in tests/gui/*_mouse.txt; do
+  [ -e "$m" ] || continue
+  bad="$(grep -nE '^[[:space:]]*(key|type)( |$)' "$m")"
+  if [ -n "$bad" ]; then echo "gui-smoke: FAIL ($m is mouse-only but has: $bad)"; exit 1; fi
+done
+logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"
+jobs="$logs/jobs.tsv"; : >"$jobs"
+for f in $all; do printf '%s\tbash scripts/gui-smoke.sh %q --flow %s\n' "$f" "$out" "$f" >>"$jobs"; done
+par=(python3 -I scripts/par.py --logs "$logs" --title gui-smoke --first "$(echo $FIRST | tr ' ' ',')")
+[ "$serial" = 1 ] && par+=(--serial)
+"${par[@]}" "$jobs"; pr=$?
+res=""; t1b=""; failed=""
+for f in $all; do
+  log="$logs/$f.log"
+  res="$res"$'\n'"$(cat "$log" 2>/dev/null)"
+  case "$f" in t1b_*) t1b="$t1b$(sed -n 's/^t1b: PASS (flow:expects\/seconds\(.*\))$/\1/p' "$log")" ;; esac
+  st="$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")"
+  if [ "$st" != ok ]; then
+    failed="$failed $f"; echo "---- $f ($st): $log"; tail -15 "$log" | sed 's/^/   /'
+  fi
+done
+grep -h "SKIP" "$logs"/*.log 2>/dev/null | sort -u
+leakF12="$(find "$HOME/Library/WebKit/ideil-gui" "$HOME/Library/Caches/ideil-gui" -newer "$mkF12" -type f 2>/dev/null | head -5)"
+rm -f "$mkF12"
+[ -z "$leakF12" ] || { echo "$leakF12"; echo "gui-smoke: FAIL (QA8-109: an isolated run wrote WebKit data under ~/Library)"; exit 1; }
+echo "gui-smoke: no WebKit data under ~/Library (QA8-109); t1b: flow:expects/seconds$t1b"
+if [ -n "$failed" ] || [ "$pr" -ne 0 ]; then
+  for f in $failed; do echo "gui-smoke: FAIL ($f: $(grep -h 'FAIL' "$logs/$f.log" | tail -1); log $logs/$f.log)"; done
+  exit 1
+fi
 echo "gui-smoke: PASS (exit 0; window shots $(echo "$res" | sed -n 's/^shot: //p' | tr '\n' ' '))"
+IDEIL_STAMP_KEY="$stamp" bash scripts/tree-stamp.sh write gui-smoke "$out"
 exit 0
