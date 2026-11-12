@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Layer gate: the production Lean modules import only downwards in the layer table
 # scripts/layers.txt (stage `layer` of scripts/qa.sh). Exits 0 iff
 #   1. the self-test passes: a planted upward import, a cycle between layers, a module missing from
