@@ -202,3 +202,19 @@ Gates after the fix: gui stub 3,057 / 0 (3,052 + 5), `style-check --enforce` 0 v
 undocumented in 361 modules, `api-coverage --strict` PASS (7,216 declarations; `Ideil.UI.Update`'s page regenerated),
 layer, feature-coverage PASS; `docs-build.sh --force` PASS in 52 s (362 pages); bundle rebuilt and `--test --dmg` OK,
 identity `0.0.1 (commit d00c878cfcac, source 28446f0a5bee, Lean 4.35.0, 2026-11-12)`.
+
+## Step 1i: the journey, part B — blueprint times (bundle of `d00c878`; `tools/r_bp_noper.txt`, `r_bp_rok.txt`)
+
+Fresh blueprint cache per run (`IDEIL_BLUEPRINT_CACHE` in the run's directory), the site already built in the clone;
+the chapter edited in the other editor group with the site's Introduction page open beside it; times from the stamped
+log (save → the marker text on the open page) and `IDEIL_BLUEPRINT_TRACE` (`docs/qa/round7/r/bp_*.trace`).
+
+| | Noperthedron | Rokicki |
+|---|---|---|
+| first Blueprint ▸ Open (launch → page) | 2.74 s after the launch; `check fresh (adopted) in 33 ms: 66 files` | 2.91 s, shown at once with the rebuild banner: `check stale [all] (no record of the last build)` (R's `git checkout` of the chapters after journey 2 had made them newer than the site), full resident build 45.6 s in the background |
+| **second open** (Close Web View → Open → page) | **0.26 s** (`check fresh in 1 ms … 0 read`) | **0.26 s** |
+| first edit of a session (save → reload) | 28.7 s (new resident session; its build 26.5 s) | 41.8 s (the full rebuild above, then the chapter) |
+| **edit → reload, prepared session** | **3.73 s, 3.88 s** (builds 1.50 s, 1.55 s; the 2 s save debounce) | **3.25 s, 3.10 s** (builds 0.93 s, 0.88 s) |
+
+Round 5 (R5 report): second open ≈ 0.16 s; one-chapter rebuild 18–27 s (Noperthedron) / 27–50 s (Rokicki). QA-2 (this
+round): Noperthedron save-to-reload 3.2 s. Captures `bp_noper_reload2/3`, `bp_rok_reload2/3`.

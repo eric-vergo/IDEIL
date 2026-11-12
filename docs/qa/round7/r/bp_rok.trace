@@ -1,0 +1,20 @@
+check stale [all] (no record of the last build) in 7 ms: 19 files, 66 stat, 19 read @2703444
+build 1 start: lake exe vbp build --verbose --reproducible (17 ms before the spawn, 25 pages) mode resident (new session) @2703467
+commit 6d3eac1ea4bd4e5f @2749111
+build 1 ended: exit 0, 9 pages changed, recorded @2749116
+check stale [RokickiBlueprint.Introduction] (1 chapter changed) in 1 ms: 19 files, 66 stat, 1 read @2749130
+prepare /tmp/r6/rok/blueprint/RokickiBlueprint/Introduction.lean: sent to the resident session @2749146
+build 2 start: lake exe vbp build --verbose --reproducible (20 ms before the spawn, 25 pages) mode resident @2749166
+commit ec28768bd1aa7d2b @2752188
+build 2 ended: exit 0, 0 pages changed, recorded @2752193
+prepare /tmp/r6/rok/blueprint/RokickiBlueprint/Introduction.lean: sent to the resident session @2752223
+check stale [RokickiBlueprint.Introduction] (1 chapter changed) in 1 ms: 19 files, 66 stat, 1 read @2759398
+build 3 start: lake exe vbp build --verbose --reproducible (5 ms before the spawn, 25 pages) mode resident @2759419
+commit 48e36b54a45af89e @2760350
+build 3 ended: exit 0, 1 pages changed, recorded @2760355
+prepare /tmp/r6/rok/blueprint/RokickiBlueprint/Introduction.lean: sent to the resident session @2760386
+check stale [RokickiBlueprint.Introduction] (1 chapter changed) in 1 ms: 19 files, 66 stat, 1 read @2771234
+build 4 start: lake exe vbp build --verbose --reproducible (6 ms before the spawn, 25 pages) mode resident @2771256
+commit aabba3fb8690f0a9 @2772139
+build 4 ended: exit 0, 1 pages changed, recorded @2772144
+prepare /tmp/r6/rok/blueprint/RokickiBlueprint/Introduction.lean: sent to the resident session @2772175
