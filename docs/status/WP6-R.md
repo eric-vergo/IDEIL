@@ -99,3 +99,31 @@ In all about 42 MiB received (18 MiB of it Noperthedron's submodules).
 
 Each crawl's static parse names one "broken file", `find/index.html -> ${x[`: a template literal inside Verso's
 search page script, not a link (the false positive F-5 noted); the browser samples find nothing broken.
+
+## Step 1f: acceptance pass 2 (`bash scripts/accept.sh --force`, worktree `34012656` = `7c1e432a` + this status file, 09:31, after the restart)
+
+Logs: `.lake/accept/20261112-093129/`.
+
+| check | result | seconds | dumps | summary |
+|---|---|---|---|---|
+| build | PASS | 1 | 0 | Build completed successfully (574 jobs). Build completed successfully (816 jobs). (nothing to rebuild) |
+| qa | PASS | 158 | 0 | QA PASS (full, 158s): every stage ok (unit 1073/0, gui stub 3052/0, engine-unit 354/0, …) |
+| pty | PASS | 142 | 0 | Ran 241 tests in 142.634s OK (skipped=3) |
+| engine | PASS | 189 | 0 | engine tests: 309 passed, 0 failed (nothing retried) |
+| docs-bundle | PASS | 45 | 0 | docs-build: fresh (fingerprint unchanged since pass 1's build) PASS (362 pages, 80M); bundle-app: OK |
+| gui-smoke | PASS | 193 | 0 | gui-smoke: PASS |
+| gui-regress | PASS | 54 | 0 | golden: PASS gui-regress: PASS |
+| mac-free | PASS | 99 | 0 | MAC SMOKE PASS |
+| bundle-test | PASS | 35 | 0 | document: PASS argv: PASS worker: PASS |
+| menu-check | PASS | 11 | 0 | mac-menu-check: PASS |
+| mac-locked | PASS | 14 | 0 | MAC SMOKE PASS |
+| idle-cpu | PASS | 51 | 0 | 70 ms of CPU in 10 s idle, editor (0 %); 60 ms, web tab in front (0 %) |
+| crashdump | PASS | 5 | 0 | 0 new crash dumps from this checkout (0 from elsewhere; 20 before) |
+| home-guard | PASS | 1 | 0 | home-guard: PASS (no change to 602 paths: ~/.config/ideil and ~/Library/*/*ideil* under /Users/eric) |
+
+`accept: wall 321 s; GUI lock held 112 s, waited 0 s for it; IDEIL_TEST_JOBS=8` — `ACCEPT PASS (14 checks)`.
+
+Crash dumps: the 7 between the passes ("13 before" → "20 before", `~/Library/Application Support/Code/Crashpad/completed`,
+08:39–08:41, 16–98 KB each, 1.8 MB in all) are from R's fork suites, which ran in this VS Code terminal without
+`scripts/crashpad_off.py` (subverso's refused 4.8.0 demo binary, verso's test runner). Listed for the overseer; not
+deleted. Memory during the runs: `memory_pressure` 96–97 % free, 0 pages in the compressor.
