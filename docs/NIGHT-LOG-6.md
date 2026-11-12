@@ -201,3 +201,10 @@ only).
   Head `69fa7ef` + status (main `03bd063` merged): qa.sh PASS 604 s, names identical (1076/2958/349), R6B5aHit dumps
   identical, engine 300/0, home-leak clean, gui-smoke, gui-regress 0 px, bundle --test, mac-menu-check, mac-smoke PASS.
   0 new crash dumps. `docs/status/WP6-B6.md`.
+- 2026-11-11 B5b (Opus, `wt-b5b`): the B5 pilot — find bar and key reference on view models (`VM/Find`,
+  `VM/Help`), cell painters `CellFind`/`CellHelp` returning their hits, the cell hit map `VM/CellHit` asked by
+  the reducer, `PxFind`/`PxHelp` as `hits` + `ops`, layers `ofHits`/`modal`; the twins deleted. +297 lines /
+  +106 code lines: no reduction per surface, so B5c–B5i are cancelled (owner); the decision documents the
+  pattern for a later conversion. Main `a93dbee` merged: R6B5aHit digests identical to main's, names = main +
+  22, accept.sh ACCEPT PASS (13 checks, 348 s), 0 new crash dumps. `docs/status/WP6-B5b.md`.
+

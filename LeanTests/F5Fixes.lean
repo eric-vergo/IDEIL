@@ -214,7 +214,7 @@ def run (check : Check) : IO Unit := do
   check "killAll: no child left (QA6-509)" after.isEmpty s!"{after}"
   -- the GUI key reference has the rounded outline, no `+--+` frame
   let gh := { g with mode := .help }
-  let hr := helpRect gh.cols gh.rows true
+  let hr := (helpRect? gh).getD {}
   let hasBox := (decorations gh (layout gh)).any fun
     | .box x y w h .. => x == hr.x && y == hr.y && w == hr.w && h == hr.h | _ => false
   let hrows := rows (frame gh)

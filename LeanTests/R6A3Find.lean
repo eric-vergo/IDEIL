@@ -35,6 +35,10 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check cmd evs keys typed)
 open LeanTests.Support.Mouse (click mouse)
 
+/-- The pixel find widget's ops of state `s` (none while closed). -/
+private def findOps (s : State) : Array ChromeOp :=
+  ((PxFind.frame? s).map fun (vm, hs) => PxFind.ops vm s hs).getD #[]
+
 private def tui (text : String) : State :=
   { docs := #[{ buf := Buffer.ofString text, doc := { path := "/w/f.lean" } }], cols := 100, rows :=
       24 }
@@ -87,9 +91,9 @@ private def findBar (check : Check) : IO Unit := do
   let f := (s.find?).get!
   let lf := layout s
   let cellOfB (b : FindButton) : Nat × Nat :=
-    match (f.buttonCells lf.find.w).find? (·.1 == b) with | some (_, r, x, _) =>
-                                                            (lf.find.x + x + 1,
-                                                              lf.find.y + r) | none => (0, 0)
+    match (CellFind.cellHits (VM.Find.ofFind f) lf.find).get? (.button b) with
+    | some r => (r.x + 1, r.y)
+    | none => (0, 0)
   check "A3 find bar: [↑] [↓] [Aa] [ab] [.*] [×]"
       (((render s 100 24).rowText lf.find.y).endsWith "[↑] [↓] [Aa] [ab] [.*] [×] ") ""
   let (sb1, _) := evs s (click (cellOfB .wholeWord).1 (cellOfB .wholeWord).2)
@@ -135,8 +139,8 @@ private def findBar (check : Check) : IO Unit := do
   check "A3 pixel find widget: the regex toggle has the active background while on"
     (match ts.find? (·.1 == "find.regex") with
      | some (_, r) =>
-       (PxFind.ops gr).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false) &&
-         !(PxFind.ops gf).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false)
+       (findOps gr).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false) &&
+         !(findOps gf).any (fun | .rect x y _ _ _ _ => x == r.x && y == r.y | _ => false)
      | none => false) ""
 
 private def projectSearch (check : Check) : IO Unit := do

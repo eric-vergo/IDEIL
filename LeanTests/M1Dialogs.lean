@@ -36,6 +36,22 @@ private def doc (p : String) (text : String) (dirty : Bool := false) : EditorDoc
 def gui (text : String) (cols := 140) (rows := 40) : State :=
   guiDoc "/w/ok.lean" text cols rows
 
+/-- The find bar buttons' cells (`CellFind.cellHits`) of find state `f` drawn in `rc`. -/
+def buttonHits (f : FindState) (rc : Rect) : Array (FindButton × Rect) :=
+  (CellFind.cellHits (VM.Find.ofFind f) rc).filterMap fun
+    | (.button b, r) => some (b, r)
+    | _ => none
+
+/-- The cell a click on find button `b` of find state `f` in `rc` presses (`(0, 0)`: none). -/
+def findCell (f : FindState) (rc : Rect) (b : FindButton) : Nat × Nat :=
+  match (buttonHits f rc).find? (·.1 == b) with
+  | some (_, r) => (r.x + 1, r.y)
+  | none => (0, 0)
+
+/-- The `[×]` cells of the key reference box `r`: `(x, width)`. -/
+def helpClose (r : Rect) : Nat × Nat :=
+  (((CellHelp.cellHits r).get? .close).map fun c => (c.x, c.w)).getD (0, 0)
+
 /-- A terminal state (80×24) with one dirty tab. -/
 def tuiDirty : State := { docs := #[doc "/w/a.lean" "x\n" true], cols := 80, rows := 24 }
 
@@ -272,8 +288,8 @@ def run (check : Check) : IO Unit := do
   let (h1, _) := evs (cmd g0 .help).1 []
   check "M1 help: F1 is the palette; `help` opens the reference"
       (h0.overlay.isSome && h1.mode == .help) ""
-  let hr := KeyMap.helpRect 140 40 true
-  let (hx, hw) := KeyMap.helpCloseCells hr
+  let hr := (helpRect? h1).getD {}
+  let (hx, hw) := helpClose hr
   let scrH := render h1 140 40
   check "M1 help: [×] drawn on the title row"
       (((scrH.rowText (hr.y + 1)).drop hx).take hw == "[×]" && hx + hw == hr.x + hr.w - 2)
@@ -294,8 +310,8 @@ def run (check : Check) : IO Unit := do
     IdeilGui.shapeAt h1 (hr.x + 5) (hr.y + 5) == .default) ""
   -- TUI too (80×24, scrolled reference)
   let (th, _) := cmd tuiDirty .help
-  let tr := KeyMap.helpRect 80 24 false
-  let (tx, _) := KeyMap.helpCloseCells tr
+  let tr := (helpRect? th).getD {}
+  let (tx, _) := helpClose tr
   check "M1 help TUI: [×] closes, wheel scrolls"
       ((evs th (click (tx + 1) (tr.y + 1))).1.mode == .normal &&
     (evs th [mouse .wheelDown (tr.x + 3) (tr.y + 3) .none]).1.helpScroll == 3) ""
@@ -376,12 +392,9 @@ def run (check : Check) : IO Unit := do
   let f1 := typed (keys fb [.ctrl 'f']).1 "ab"
   let lf := layout f1
   let fs := f1.find?.get!
-  let cellOfB (b : FindButton) : Nat × Nat :=
-    match (fs.buttonCells lf.find.w).find? (·.1 == b) with | some (_, r, x, _) =>
-                                                             (lf.find.x + x + 1,
-                                                               lf.find.y + r) | none => (0, 0)
+  let cellOfB := findCell fs lf.find
   check "M1 find: six buttons on the find row (A3: [ab] [.*]), drawn"
-      ((fs.buttonCells lf.find.w).size == 6 &&
+      ((buttonHits fs lf.find).size == 6 &&
     ((render f1 80 24).rowText lf.find.y).endsWith "[↑] [↓] [Aa] [ab] [.*] [×] " && fs.hits.size ==
     3 && fs.current == some 0) s!"{(render f1 80 24).rowText lf.find.y}"
   let (fn, _) := evs f1 (click (cellOfB .next).1 (cellOfB .next).2)
@@ -410,10 +423,8 @@ def run (check : Check) : IO Unit := do
   let f2 := typed (keys f1 [.ctrl 'f']).1 "Z"
   let lf2 := layout f2
   let fs2 := f2.find?.get!
-  let cellOfB2 (b : FindButton) : Nat × Nat :=
-    match (fs2.buttonCells lf2.find.w).find?
-        (·.1 == b) with | some (_, r, x, _) => (lf2.find.x + x + 1, lf2.find.y + r) | none => (0, 0)
-  check "M1 find: replace row has [Replace] [All]" ((fs2.buttonCells lf2.find.w).size == 8 &&
+  let cellOfB2 := findCell fs2 lf2.find
+  check "M1 find: replace row has [Replace] [All]" ((buttonHits fs2 lf2.find).size == 8 &&
     ((render f2 80 24).rowText (lf2.find.y + 1)).endsWith "[Replace] [All] ")
     s!"{(render f2 80 24).rowText (lf2.find.y + 1)}"
   let (fr1, _) := evs f2 (click (cellOfB2 .replaceOne).1 (cellOfB2 .replaceOne).2)
@@ -423,9 +434,9 @@ def run (check : Check) : IO Unit := do
       s!"{fr1.buf.lines} {fra.buf.lines}"
   -- a narrow bar drops the buttons and keeps the old hints
   let fnar : FindState := { query := "ab" }
-  let (scrN, _) := fnar.draw (Screen.blank 30 1) ⟨0, 0, 30, 1⟩ Theme.dark
+  let (scrN, _) := CellFind.cells (Screen.blank 30 1) (VM.Find.ofFind fnar) ⟨0, 0, 30, 1⟩ Theme.dark
   check "M1 find: no buttons on a 30-column bar"
-      ((fnar.buttonCells 30).isEmpty && !(scrN.rowText 0).contains "[↓]") ""
+      ((buttonHits fnar ⟨0, 0, 30, 1⟩).isEmpty && !(scrN.rowText 0).contains "[↓]") ""
   -- 12. drag-select auto-scroll on the tick
   let big : State :=
       State.ofDoc { buf :=
@@ -523,15 +534,14 @@ def run (check : Check) : IO Unit := do
   let (sf, _) := cmd sw .find
   let lsf := layout sf
   let fsf := sf.find?.get!
-  let fcell (b : FindButton) : Nat × Nat :=
-    match (fsf.buttonCells lsf.find.w).find?
-        (·.1 == b) with | some (_, r, x, _) => (lsf.find.x + x + 1, lsf.find.y + r) | none => (0, 0)
+  let fcell := findCell fsf lsf.find
   check "M1 script: double click selects `p`, Edit ▸ Find takes it; the button cells"
       (fsf.query == "p" && fsf.hits.size ≥ 3 &&
     fcell .next == sc.findNext && fcell .matchCase == sc.findCase && fcell .close == sc.findClose)
     s!"{fsf.query} {fcell .next} {fcell .matchCase} {fcell .close}"
   check "M1 script: the key reference's [×] cell"
-      (KeyMap.helpCloseAt 140 40 true sc.helpClose.1 sc.helpClose.2) ""
+      ((VM.CellHit.CellMap.of (cmd s0 .help).1).targetAt? sc.helpClose.1 sc.helpClose.2 ==
+        some (.help .close)) ""
   let hpAnchor : Pos := ⟨0, ((okText.splitOn "\n")[0]!.splitOn "(hp")[0]!.length + 1⟩
   let hsP := { Hover.ofAnswer { signature := "hp : p", doc :=
                                   "" } hpAnchor true (layout s0).text.w with gotoAnchor := true }
