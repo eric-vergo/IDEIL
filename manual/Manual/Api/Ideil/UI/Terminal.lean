@@ -19,8 +19,7 @@ tag := "api-Ideil.UI.Terminal"
 shortTitle := "UI.Terminal"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
-{ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-workspace"}[Around the Editor]
 
 {apiModule Ideil.UI.Terminal}
 

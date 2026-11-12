@@ -10,7 +10,7 @@ open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
 open IdeilManual
 
-#doc (Manual) "Panels, Tabs and the Workspace" =>
+#doc (Manual) "Around the Editor" =>
 %%%
 tag := "arch-ui-workspace"
 htmlSplit := .never

@@ -109,7 +109,7 @@ The code is a stack of layers, one directory each (the user interface's director
   The editor: its state and events ({ref "arch-ui-state"}[State and Events]), the reducer and its
   command handlers, commands and key maps ({ref "arch-ui-reducer"}[The Reducer and Commands]), the
   features ({ref "arch-ui-editing"}[Editing and Navigation],
-  {ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]), the views
+  {ref "arch-ui-workspace"}[Around the Editor]), the views
   ({ref "arch-ui-views"}[Layout and Cell Views]), the pixel chrome and hit testing
   ({ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]), themes and the math preview. Pure.
   {ref "arch-ui"}[The User Interface] is the map.

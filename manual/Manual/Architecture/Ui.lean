@@ -70,7 +70,7 @@ tag := "arch-ui-parts"
   menus, context menus and the quick pick.
 
 : {ref "arch-ui-editing"}[Editing and Navigation],
-  {ref "arch-ui-workspace"}[Panels, Tabs and the Workspace]
+  {ref "arch-ui-workspace"}[Around the Editor]
 
   The editor's features one by one, each a small piece of pure state and the reducer code around
   it: find, diagnostics, the engine-backed navigation, the infoview; the file tree, git, search,
