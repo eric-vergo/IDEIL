@@ -17,6 +17,14 @@ import * as d from './drive.mjs';
 
 const { sleep, now, stats } = d;
 
+// `p`, or null after `ms` (a frame that went away must not stall a session).
+function within(p, ms) {
+  return Promise.race([p.catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
+}
+
+// A progress line on stderr (the session log says where a session spent its time).
+function step(what) { console.error(`[${new Date().toISOString().slice(11, 23)}] ${what}`); }
+
 // The Lean server log, read incrementally: every fileProgress line with its arrival time.
 class LeanLog {
   // Starts polling the log folder of session `s` every 10 ms.
@@ -196,6 +204,7 @@ async function restoreSidebar(s, w = 300) {
 
 // M2: wheel distance per delta, N notches in one frame, small steps, trace replay, rate while moving.
 async function m2(o, s, res) {
+  step('M2');
   const at = await editorCentre(s);
   await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
   const per = {};
@@ -266,6 +275,7 @@ async function m2(o, s, res) {
 
 // M3: 40 keystrokes 60 ms apart at the end of big5k.lean; key to presented frame, key to drawn frame.
 async function m3(o, s, res) {
+  step('M3');
   const runs = [];
   for (let r = 0; r < o.runs; r++) {
     await d.key(s, 'Meta+ArrowDown'); await d.key(s, 'End'); await d.key(s, 'Enter');
@@ -303,6 +313,7 @@ async function m3(o, s, res) {
 
 // M1: window width steps 1500 -> 600 pt over CDP with the caret at column 5 and at column 200.
 async function m1(o, s, res) {
+  step('M1');
   if (!s.windowId) { res.M1 = { error: s.windowError || 'no window id' }; return; }
   const out = {};
   for (const col of [5, 200]) {
@@ -393,6 +404,7 @@ async function launchRuns(o, res) {
 
 // M5: Quick Open of a Lean file to its text and to the end of its elaboration, N times.
 async function m5(o, s, res, log, file, firstLine) {
+  step('M5');
   const runs = [];
   for (let r = 0; r < o.runs; r++) {
     const before = log.count(file);
@@ -411,13 +423,16 @@ async function m5(o, s, res, log, file, firstLine) {
 
 // M7: cursor Down / Up between two lines with different goals; key to the infoview showing the change.
 async function m7(o, s, res, key = 'M7') {
-  await d.gotoLine(s, 53, 3); await sleep(1500);
+  step('M7');
+  await d.gotoLine(s, 60, 3); await sleep(1500);
   const info = await infoviewFrame(s);
   if (!info) { res[key] = { error: 'infoview frame not found' }; return; }
   const runs = [];
   for (let r = 0; r < o.runs * 2; r++) {
     const want = r % 2 === 0; // Down: hN appears; Up: it goes
-    const p = info.evaluate((want) => new Promise((ok) => {
+    const before = await within(info.evaluate(() => document.body.innerText.includes('hN :')), 2000);
+    if (before === want) { runs.push({ dom: null, skipped: 'already in the target state' }); await d.key(s, want ? 'ArrowDown' : 'ArrowUp'); await sleep(800); continue; }
+    const p = within(info.evaluate((want) => new Promise((ok) => {
       const has = () => document.body.innerText.includes('hN :');
       const t0 = performance.now();
       const tick = () => {
@@ -426,17 +441,17 @@ async function m7(o, s, res, key = 'M7') {
         requestAnimationFrame(tick);
       };
       tick();
-    }), want);
+    }), want), 25000);
     await sleep(30);
     const keyAt = d.inPage(s, () => new Promise((ok) => window.addEventListener('keydown', (e) => ok(performance.timeOrigin + e.timeStamp), { capture: true, once: true })));
     await sleep(20);
     await d.key(s, want ? 'ArrowDown' : 'ArrowUp');
-    const [k, seen] = await Promise.all([keyAt, p]);
+    const [k, seen] = await Promise.all([within(keyAt, 5000), p]);
     runs.push(seen ? { dom: Math.round(seen.dom - k), frame: Math.round(seen.frame - k) } : { dom: null });
     await sleep(400);
   }
   res[key] = { runs, dom: stats(runs.map((r) => r.dom)), frame: stats(runs.map((r) => r.frame)),
-    method: 'cursor Down / Up (CDP key) between PartialSums.lean lines 53 and 54, which differ by the hypothesis hN; keydown timeStamp in the workbench to the animation frame after the infoview webview\'s DOM shows (or stops showing) hN',
+    method: 'cursor Down / Up (CDP key) between PartialSums.lean lines 60 and 61 (column 3), which differ by the hypothesis hN; keydown timeStamp in the workbench to the animation frame after the infoview webview\'s DOM shows (or stops showing) hN',
     sees: 'the round trip editor -> extension host -> Lean server -> infoview webview -> its DOM and the next frame',
     blind: 'the compositing of the webview frame into the window (OOPIF presentation, not traced) and the display',
   };
@@ -448,7 +463,7 @@ async function infoviewFrame(s, timeoutMs = 20000) {
   while (now() - t0 < timeoutMs) {
     for (const f of s.page.frames()) {
       try {
-        const ok = await f.evaluate(() => !!document.querySelector('#react_root') || /Tactic state|No info found|goals?/.test(document.body?.innerText || ''));
+        const ok = await within(f.evaluate(() => !!document.querySelector('#react_root') || /Tactic state|No info found|goals?/.test(document.body?.innerText || '')), 2000);
         if (ok && f !== s.page.mainFrame()) return f;
       } catch { /* detached */ }
     }
@@ -459,6 +474,7 @@ async function infoviewFrame(s, timeoutMs = 20000) {
 
 // M8 and M9: memory of the tree by role, and CPU over five 10 s windows of idling.
 async function m8m9(o, s, res, label) {
+  step(`M8 M9 ${label}`);
   const mem = d.treeUsage(s);
   res[`M8${label}`] = { ...mem, method: 'ps rss of the copy\'s whole process tree (main, renderer, GPU, utility and plugin helpers, extension host, lake serve, the Lean watchdog and file workers), summed and per role',
     sees: 'resident memory per process, as for IDEiL', blind: 'shared pages are counted once per process (RSS); no footprint / compressed memory' };
@@ -474,18 +490,19 @@ async function m8m9(o, s, res, label) {
 
 // M10: goal after reopening a file and keystroke latency, idle and beside 24 default-QoS burners.
 async function m10(o, s, res, log) {
+  step('M10');
   const phase = async () => {
     const goals = [];
     for (let r = 0; r < o.runs; r++) {
       await d.key(s, 'Meta+W'); await sleep(2000);
-      const info = await infoviewFrame(s);
+      step(`M10 reopen ${r}`);
       const t = await d.quickOpen(s, 'PartialSums.lean');
-      const f = info || await infoviewFrame(s);
-      const seen = f ? await f.evaluate(() => new Promise((ok) => {
+      const f = await infoviewFrame(s);
+      const seen = f ? await within(f.evaluate(() => new Promise((ok) => {
         const t0 = performance.now();
         const tick = () => { if (document.body.innerText.includes('hN :')) return ok(performance.timeOrigin + performance.now()); if (performance.now() - t0 > 120000) return ok(null); requestAnimationFrame(tick); };
         tick();
-      })) : null;
+      })), 125000) : null;
       goals.push(seen ? Math.round(seen - t) : null);
       await log.done('PartialSums.lean', 0, 1);
     }
@@ -496,18 +513,19 @@ async function m10(o, s, res, log) {
     for (let i = 0; i < 20; i++) await s.page.keyboard.press('Backspace');
     return { goals, goal: stats(goals), keys: stats((tr.lat.KEY_PRESSED || []).map((x) => x.ms)) };
   };
-  await d.gotoLine(s, 54, 3);
+  await d.gotoLine(s, 61, 3);
   const idle = await phase();
   const burners = Array.from({ length: 24 }, () => spawn('/usr/bin/yes', [], { stdio: 'ignore' }));
   let loaded;
-  try { await sleep(1000); await d.gotoLine(s, 54, 3); loaded = await phase(); } finally { for (const b of burners) b.kill('SIGKILL'); }
+  try { await sleep(1000); await d.gotoLine(s, 61, 3); loaded = await phase(); } finally { for (const b of burners) b.kill('SIGKILL'); }
   res.M10 = { idle, loaded, goalRatio: idle.goal && loaded.goal ? Math.round(loaded.goal.median / idle.goal.median * 100) / 100 : null,
-    method: 'close and reopen PartialSums.lean (cursor restored at 54:3): Quick Open Enter to the infoview showing hN (elaboration up to the cursor); then 20 keys 60 ms apart (trace EventLatency); idle, then beside 24 /usr/bin/yes at default QoS',
+    method: 'close and reopen PartialSums.lean (cursor restored at 61:3): Quick Open Enter to the infoview showing hN (elaboration up to the cursor); then 20 keys 60 ms apart (trace EventLatency); idle, then beside 24 /usr/bin/yes at default QoS',
     sees: 'how much a saturated machine slows the Lean server and the editor under VS Code', blind: 'QoS of VS Code\'s own threads is VS Code\'s; nothing is changed' };
 }
 
 // M11 and M12 on a PrimeNumberTheoremAnd copy: elaboration to done; return to an elaborated tab.
 async function pnt(o, s, res, log) {
+  step('M11');
   const files = [['ZetaAppendix.lean', 'IEANTN/ZetaAppendix.lean'], ['Wiener.lean', 'PrimeNumberTheoremAnd/Wiener.lean']];
   const m11 = {};
   for (const [name, rel] of files) {

@@ -232,13 +232,13 @@ async function inPage(s, fn, arg) {
   return s.page.evaluate(fn, arg);
 }
 
-// Waits until the active editor shows `text`; returns the wall-clock ms of that animation frame.
+// Waits until an editor shows `text`; returns the wall-clock ms of that animation frame.
 async function waitText(s, text, timeoutMs = 60000) {
   return inPage(s, ({ text, timeoutMs }) => new Promise((res) => {
     const t0 = performance.now();
     const tick = () => {
-      const ed = document.querySelector('.editor-group-container.active .monaco-editor .view-lines');
-      if (ed && ed.textContent.includes(text)) return res(performance.timeOrigin + performance.now());
+      const eds = [...document.querySelectorAll('.monaco-editor .view-lines')];
+      if (eds.some((ed) => ed.textContent.replace(/\u00a0/g, ' ').includes(text))) return res(performance.timeOrigin + performance.now());
       if (performance.now() - t0 > timeoutMs) return res(null);
       requestAnimationFrame(tick);
     };
