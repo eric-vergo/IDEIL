@@ -1648,6 +1648,12 @@ file := "Documentation"
   reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. Why
   not Lean: Documentation. Licence: Apache-2.0.
 
+: `.claude/agents/**` (docs)
+
+  Definitions of the worker agents that develop this repository (implementer, tester,
+  documentation, research, review, forks); their standing brief is `docs/AGENT-RULES.md`. Why not
+  Lean: Documentation. Licence: Apache-2.0.
+
 : `docs/style_guide.png` (docs)
 
   A style reference image from an early design stage of the interface. Why not Lean: An image.

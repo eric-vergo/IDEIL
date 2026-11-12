@@ -297,6 +297,7 @@ cells.
 | `tests/harness/.gitignore` | config | Test suites and harness | Keeps node_modules and shots out of git. | git's format. | Apache-2.0 | — |
 | `tests/harness/README.md` | docs | Test suites and harness | How to run the Node harness. | Documentation. | Apache-2.0 | — |
 | `docs/**` | docs | Documentation | Plans, decisions, status files, QA records and their screenshots, reviews, the night logs and reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. | Documentation. | Apache-2.0 | — |
+| `.claude/agents/**` | docs | Documentation | Definitions of the worker agents that develop this repository (implementer, tester, documentation, research, review, forks); their standing brief is `docs/AGENT-RULES.md`. | Documentation. | Apache-2.0 | — |
 | `docs/style_guide.png` | docs | Documentation | A style reference image from an early design stage of the interface. | An image. | Apache-2.0 | — |
 | `LICENSE` | docs | Documentation | The Apache License 2.0 that IDEiL is released under. | Licence text. | Apache-2.0 | — |
 | `.gitignore` | config | Configuration | What git does not track (build output, cloned dependencies, scratch files). | git's format. | Apache-2.0 | — |

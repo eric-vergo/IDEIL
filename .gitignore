@@ -34,7 +34,9 @@ docs/qa/**/*.png
 !docs/qa/round6/qa3/*.png
 *.ndjson
 __pycache__/
-.claude/
+# session state stays local; the agent definitions are tracked
+.claude/*
+!.claude/agents/
 vendor/*.log
 tests/pty/shots/
 .DS_Store
