@@ -106,22 +106,26 @@ release() {
 # lockdir: the GUI lock's directory (as scripts/gui-lock.sh resolves it).
 lockdir() { echo "${IDEIL_GUI_LOCK_DIR:-/tmp/ideil-gui.lock}"; }
 # lock_busy: print why the GUI lock cannot be taken now (held by someone, or another runner waits for it);
-# nothing when it is free. A waiter is a top-level `gui-lock.sh run` for the same lock that is not its holder.
+# nothing when it is free. A waiter is a `gui-lock.sh run` process for the GUI lock that is not its holder.
 lock_busy() {
   local L h p e; L="$(lockdir)"
   if [ -d "$L" ]; then echo "GUI lock held: $(bash "$here/gui-lock.sh" status | sed 's/^gui-lock: [^:]*: //')"; return; fi
   h="$(sed -n 's/^pid=//p' "$L/owner" 2>/dev/null)"
   for p in $(ps -axo pid=,command= | awk '$2 ~ /bash$/ && $3 ~ /gui-lock\.sh$/ && $4 == "run" { print $1 }'); do
     [ "$p" = "$h" ] && continue
-    e="$(ps -E -p "$p" -o command= 2>/dev/null)"; [ -n "$e" ] || continue
-    case "$e" in *IDEIL_GUI_LOCK_TOKEN=*) continue ;; esac
-    if [ "$(echo "$e" | sed -n 's/.*IDEIL_GUI_LOCK_DIR=\([^ ]*\).*/\1/p')" = "${IDEIL_GUI_LOCK_DIR:-}" ]; then
-      echo "another runner waits for the GUI lock (pid $p: $(ps -p "$p" -o command= | cut -c1-90))"; return
-    fi
+    # macOS does not show another process's environment (ps -E), so the lock a waiter is for is told by its
+    # caller: mac-smoke.sh's mathlib-check is the one run of gui-lock.sh on another lock (/tmp/ideil-mathlib.lock)
+    e="$(ps -ww -p "$p" -o command= 2>/dev/null)"; [ -n "$e" ] || continue
+    case "$e" in *mathlib-check*) continue ;; esac
+    echo "another runner waits for the GUI lock (pid $p: $(echo "$e" | cut -c1-90))"; return
   done
 }
-# front: the display name of the frontmost application (empty when unknown).
-front() { lsappinfo info -only name "$(lsappinfo front 2>/dev/null)" 2>/dev/null | sed -n 's/.*"LSDisplayName"="\(.*\)"/\1/p'; }
+# front: the display name of the frontmost application (empty when unknown); an IDEiL test instance in front
+# (another runner's locked real-input check) counts as unknown, so it is never taken for the owner's choice.
+front() {
+  local n; n="$(lsappinfo info -only name "$(lsappinfo front 2>/dev/null)" 2>/dev/null | sed -n 's/.*"LSDisplayName"="\(.*\)"/\1/p')"
+  case "$n" in IDEiL|ideil-gui) n="" ;; esac; echo "$n"
+}
 # pace_ms: the pace of a watched run in milliseconds.
 pace_ms() { local p="${IDEIL_WATCH_PACE_MS:-400}"; case "$p" in ''|*[!0-9]*) p=400 ;; esac; echo "$p"; }
 # pace <script>: print a copy of the step script with `wait <pace>` after each shot / expect and before quit.
@@ -159,13 +163,14 @@ drive() {
   done <"$jf"
   local hp=""; cmd[$((${#cmd[@]} - 1))]="$hjf"
   [ -s "$hjf" ] && { "${cmd[@]}" & hp=$!; }
-  local ws="$logs/watch-summary.tsv" n=${#sel[@]} k noraise=0 f0 t0 t rc why log st secs bad=0 hid=0
+  local ws="$logs/watch-summary.tsv" n=${#sel[@]} k noraise=0 f0 fn t0 t rc why log st secs bad=0 hid=0
   : >"$ws"; f0="$(front)"; t0=$(date +%s)
   for ((k = 0; k < n; k++)); do
     name="${sel[$k]}"; log="$logs/$name.log"; why="$(lock_busy)"; t=$(python3 -c 'import time; print(time.time())')
     if [ -z "$why" ]; then
-      if [ "$noraise" = 0 ] && [ -n "$f0" ] && [ "$(front)" != "$f0" ]; then
-        noraise=1; echo "watch: $(front) came to the front (was $f0): the watched windows stay where they open, unraised" >&2
+      fn="$(front)"; [ -z "$f0" ] && f0="$fn"
+      if [ "$noraise" = 0 ] && [ -n "$f0" ] && [ -n "$fn" ] && [ "$fn" != "$f0" ]; then
+        noraise=1; echo "watch: $fn came to the front (was $f0): the watched windows stay where they open, unraised" >&2
       fi
       IDEIL_GUI_WATCH=1 IDEIL_WATCH_CAPTION="watch: $s · $name · $((k + 1))/$n · $wt" IDEIL_WATCH_NORAISE=$noraise \
         IDEIL_WATCH_PACE_MS="$p" IDEIL_WATCH_PACEDIR="$logs/watch-pace" \
