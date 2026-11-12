@@ -9,7 +9,7 @@
 # subverso at `sbs`, pinned in manual/lake-manifest.json; it requires IDEiL itself by path for the
 # docstrings of the API reference). This script
 #   1. computes the fingerprint of its inputs: every manual/**/*.lean, the screenshots in
-#      manual/static/, manual/lakefile.lean,
+#      manual/static/, the licence texts in vendor/licenses/, manual/lakefile.lean,
 #      manual/lake-manifest.json, manual/lean-toolchain, mac/logo.png, and IDEiL's Lean sources
 #      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API
 #      reference shows; shasum of the sorted (path, content hash) list;
@@ -88,6 +88,7 @@ fingerprint() {
   {
     find manual -name '*.lean' -not -path 'manual/.lake/*' -not -path 'manual/_out/*'
     find manual/static -type f 2>/dev/null
+    find vendor/licenses -type f
     printf '%s\n' manual/lakefile.lean manual/lake-manifest.json manual/lean-toolchain mac/logo.png
     find Ideil/ IdeilGui/ -name '*.lean'
     ls ./*.lean | sed 's|^\./||'
@@ -134,7 +135,7 @@ echo "== checks ($site)"
 fail=0
 for f in index.html User-Guide/index.html User-Guide/Getting-Started/index.html Architecture/index.html \
          API-Reference/index.html Non-Lean-Surface/index.html -verso-data/ideil-logo.png -verso-data/marked.min.js \
-         theme-toggle.js book.css; do
+         theme-toggle.js book.css Licences/index.html licenses/README.md licenses/IDEiL-Apache-2.0.txt; do
   [ -s "$site/$f" ] || { echo "   FAIL: $f missing"; fail=1; }
 done
 grep -q 'data-theme="dark"' "$site/book.css" || { echo "   FAIL: book.css has no dark theme (verso fork without the Manual dark theme?)"; fail=1; }

@@ -35,6 +35,7 @@ past the limit. The third-party notices are in `docs/THIRD-PARTY.md` and in the 
 # Terminal and system shims (C)
 %%%
 tag := "non-lean-terminal-and-system-shims-c"
+file := "Terminal-and-system-shims-C"
 %%%
 
 : `c/ideil_net.c` (code)
@@ -79,6 +80,7 @@ tag := "non-lean-terminal-and-system-shims-c"
 # Test-only native code (C)
 %%%
 tag := "non-lean-test-only-native-code-c"
+file := "Test-only-native-code-C"
 %%%
 
 : `c/ideil_aeguard.c` (code)
@@ -92,6 +94,7 @@ tag := "non-lean-test-only-native-code-c"
 # GUI shims (C, raylib)
 %%%
 tag := "non-lean-gui-shims-c-raylib"
+file := "GUI-shims-C-raylib"
 %%%
 
 : `c/ideil_gui.c` (code)
@@ -247,6 +250,7 @@ tag := "non-lean-gui-shims-c-raylib"
 # GUI shims (Objective-C, AppKit and WebKit)
 %%%
 tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
+file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 %%%
 
 : `c/ideil_gui_cocoa.m` (code)
@@ -407,6 +411,7 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 # macOS app shell
 %%%
 tag := "non-lean-macos-app-shell"
+file := "macOS-app-shell"
 %%%
 
 : `mac/Credits.html` (code)
@@ -435,6 +440,7 @@ tag := "non-lean-macos-app-shell"
 # Generators
 %%%
 tag := "non-lean-generators"
+file := "Generators"
 %%%
 
 : `scripts/gen-abbrev.py` (code)
@@ -488,6 +494,7 @@ tag := "non-lean-generators"
 # Build, bundle and gate scripts
 %%%
 tag := "non-lean-build-bundle-and-gate-scripts"
+file := "Build-bundle-and-gate-scripts"
 %%%
 
 : `scripts/accept.sh` (code)
@@ -523,7 +530,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   Build `dist/IDEiL.app` (macOS, Apple Silicon): the raylib editor as a double-clickable app. Why
   not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign, hdiutil, open and
   cp to assemble a bundle, and must work before any IDEiL binary exists. Licence: Apache-2.0.
-  Defines `unstamped_pages`.
+  Defines `unstamped_pages`, `licence_problems`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -818,6 +825,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 # Test suites and harness
 %%%
 tag := "non-lean-test-suites-and-harness"
+file := "Test-suites-and-harness"
 %%%
 
 : `tests/engine/run.sh` (code)
@@ -1195,6 +1203,7 @@ tag := "non-lean-test-suites-and-harness"
 # QA and review tools
 %%%
 tag := "non-lean-qa-and-review-tools"
+file := "QA-and-review-tools"
 %%%
 
 : `docs/qa/round7/tools/q.sh` (code)
@@ -1255,6 +1264,7 @@ tag := "non-lean-qa-and-review-tools"
 # Vendored third-party
 %%%
 tag := "non-lean-vendored-third-party"
+file := "Vendored-third-party"
 %%%
 
 : `vendor/katex/katex.min.js` (third-party)
@@ -1315,6 +1325,18 @@ tag := "non-lean-vendored-third-party"
 
   VS Code's MIT licence text. Why not Lean: Licence text. Licence: MIT.
 
+: `vendor/licenses/*.txt` (third-party)
+
+  The licence texts and notices of IDEiL and of every third-party component the app contains,
+  shipped as `Contents/Resources/licenses/` and in the manual's Licences page
+  (`vendor/licenses/README.md` lists each with its source). Why not Lean: Licence texts. Licence:
+  various (each file's own).
+
+: `vendor/licenses/README.md` (docs)
+
+  The index of `vendor/licenses/`: each file's component, where it ships and where its text comes
+  from; shipped with the texts. Why not Lean: Documentation. Licence: Apache-2.0.
+
 : `vendor/vscode-lean4-abbreviations.json` (third-party)
 
   vscode-lean4's Unicode input abbreviations, converted by `scripts/gen-abbrev.py` into
@@ -1340,6 +1362,7 @@ tag := "non-lean-vendored-third-party"
 # Manual
 %%%
 tag := "non-lean-manual"
+file := "Manual"
 %%%
 
 : `manual/lake-manifest.json` (config)
@@ -1372,6 +1395,7 @@ tag := "non-lean-manual"
 # Test data
 %%%
 tag := "non-lean-test-data"
+file := "Test-data"
 %%%
 
 : `tests/fixtures/**` (fixture)
@@ -1416,6 +1440,7 @@ tag := "non-lean-test-data"
 # Documentation
 %%%
 tag := "non-lean-documentation"
+file := "Documentation"
 %%%
 
 : `docs/**` (docs)
@@ -1438,6 +1463,7 @@ tag := "non-lean-documentation"
 # Configuration
 %%%
 tag := "non-lean-configuration"
+file := "Configuration"
 %%%
 
 : `.gitignore` (config)

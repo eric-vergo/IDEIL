@@ -5,6 +5,7 @@ vendor/*/
 !vendor/codicons/
 !vendor/katex/
 !vendor/vscode-theme/
+!vendor/licenses/
 tests/harness/node_modules/
 tests/harness/shots/
 docs/qa/**/*.png
@@ -50,5 +51,6 @@ vendor/lean4lean
 !docs/qa/round7/s6/*.png
 # F-2: real-input key shots and the 1x live-resize captures (WP6-F2)
 !docs/qa/round7/f2/*.png
+!docs/qa/round7/f5/*.png
 # D1: the manual's build output (scripts/docs-build.sh)
 manual/_out/

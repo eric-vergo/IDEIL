@@ -1,0 +1,60 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import VersoManual
+import Manual.Meta
+
+open Verso.Genre Manual
+open IdeilManual
+
+#doc (Manual) "Licences" =>
+%%%
+tag := "licences"
+file := "Licences"
+htmlSplit := .never
+%%%
+
+IDEiL is released under the Apache License 2.0. The app contains third-party software and data
+under their own licences; their texts are in the app, in `IDEiL.app/Contents/Resources/licenses`,
+and here, one file each (the same files). The About panel ({menu}[IDEiL ▸ About IDEiL]) names
+every component; `docs/THIRD-PARTY.md` in IDEiL's source repository says where each comes from and
+what IDEiL uses it for.
+
+* [`IDEiL-Apache-2.0.txt`](licenses/IDEiL-Apache-2.0.txt): IDEiL.
+* [`Lean-4-Apache-2.0.txt`](licenses/Lean-4-Apache-2.0.txt): Lean 4 runtime and libraries.
+* [`Lean-4-bundled-LICENSES.txt`](licenses/Lean-4-bundled-LICENSES.txt): what the Lean toolchain
+  bundles, among it GMP's GNU LGPL v3.
+* [`GNU-GPL-3.0.txt`](licenses/GNU-GPL-3.0.txt): the GNU GPL v3, which the LGPL v3 (GMP) refers
+  to.
+* [`mimalloc-MIT.txt`](licenses/mimalloc-MIT.txt): mimalloc (the Lean runtime's allocator).
+* [`libuv-MIT.txt`](licenses/libuv-MIT.txt): libuv (the Lean runtime's event loop).
+* [`lean4lean-Apache-2.0.txt`](licenses/lean4lean-Apache-2.0.txt): lean4lean.
+* [`raylib-zlib.txt`](licenses/raylib-zlib.txt): raylib 6.2.
+* [`GLFW-zlib.txt`](licenses/GLFW-zlib.txt): GLFW (in raylib).
+* [`stb-MIT-or-public-domain.txt`](licenses/stb-MIT-or-public-domain.txt): stb_image,
+  stb_image_write, stb_image_resize, stb_rect_pack, stb_truetype (in raylib).
+* [`QOI-MIT.txt`](licenses/QOI-MIT.txt): QOI image format (in raylib).
+* [`sdefl-sinfl-MIT-or-public-domain.txt`](licenses/sdefl-sinfl-MIT-or-public-domain.txt): sdefl /
+  sinfl (in raylib).
+* [`rprand-zlib.txt`](licenses/rprand-zlib.txt): rprand (in raylib).
+* [`Codicons-CC-BY-4.0.txt`](licenses/Codicons-CC-BY-4.0.txt): Codicons icon font.
+* [`Codicons-code-MIT.txt`](licenses/Codicons-code-MIT.txt): Codicons code and CSS.
+* [`KaTeX-MIT.txt`](licenses/KaTeX-MIT.txt): KaTeX 0.19.1 (math in the app); KaTeX 0.16.22 in the
+  manual is under the same MIT licence.
+* [`VS-Code-MIT.txt`](licenses/VS-Code-MIT.txt): Visual Studio Code's theme colours.
+* [`vscode-lean4-Apache-2.0.txt`](licenses/vscode-lean4-Apache-2.0.txt): vscode-lean4 (Unicode
+  abbreviations, infoview colours).
+* [`Verso-Apache-2.0.txt`](licenses/Verso-Apache-2.0.txt): Verso (the manual's generator and page
+  assets).
+* [`marked-MIT.txt`](licenses/marked-MIT.txt): marked (the manual's hovers).
+* [`Popper-MIT.txt`](licenses/Popper-MIT.txt): Popper (the manual's hovers).
+* [`Tippy-MIT.txt`](licenses/Tippy-MIT.txt): Tippy.js (the manual's hovers).
+* [`elasticlunr-MIT.txt`](licenses/elasticlunr-MIT.txt): elasticlunr (the manual's search).
+* [`Verso-search-box.txt`](licenses/Verso-search-box.txt): fuzzysort and the W3C combobox example
+  (the manual's search box).
+
+The Lean toolchain's `LICENSES` file covers what the Lean runtime links in, including the GNU
+Multiple Precision Arithmetic Library (GMP) under the GNU Lesser General Public License version 3,
+which in turn refers to the GNU General Public License version 3 (the separate file above). The
+manual's own search box carries its licence notices in `-verso-search/licenses.md` as well.

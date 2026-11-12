@@ -1,0 +1,40 @@
+# Licence texts shipped with IDEiL
+
+The licence texts and notices of IDEiL and of the third-party software and data the app bundle
+contains, as files. `scripts/bundle-app.sh` copies this folder to `IDEiL.app/Contents/Resources/licenses/`,
+and the manual's site carries it as `licenses/` (`manual/Main.lean`), where the manual's *Licences*
+page links each file. `bundle-app.sh --test` checks that both copies are complete and that every
+file here is still identical to its source when that source is in this repository.
+`docs/THIRD-PARTY.md` says what each component is, where it comes from and what it is used for; this
+folder only holds the texts. The texts are reproduced unchanged; a short heading line says where an
+excerpt comes from when the text is a notice taken out of a source file.
+
+| File | Component | Ships in | Source of the text |
+|---|---|---|---|
+| `IDEiL-Apache-2.0.txt` | IDEiL | everything | `LICENSE` of this repository (checked identical) |
+| `Lean-4-Apache-2.0.txt` | Lean 4 runtime and libraries | `IDEiL`, `ideil-engine` | the toolchain's `LICENSE` (Lean v4.35.0) |
+| `Lean-4-bundled-LICENSES.txt` | what the Lean toolchain bundles, among it GMP's GNU LGPL v3 | `IDEiL`, `ideil-engine` | the toolchain's `LICENSES` (Lean v4.35.0) |
+| `GNU-GPL-3.0.txt` | the GNU GPL v3, which the LGPL v3 (GMP) refers to | — | <https://www.gnu.org/licenses/gpl-3.0.txt>, 2026-11-12 |
+| `mimalloc-MIT.txt` | mimalloc (the Lean runtime's allocator) | `IDEiL`, `ideil-engine` | <https://github.com/microsoft/mimalloc> `LICENSE` (master), 2026-11-12 |
+| `libuv-MIT.txt` | libuv (the Lean runtime's event loop) | `IDEiL`, `ideil-engine` | <https://github.com/libuv/libuv> `LICENSE` (v1.x), 2026-11-12 |
+| `lean4lean-Apache-2.0.txt` | lean4lean | `IDEiL`, `ideil-engine` | `vendor/lean4lean/LICENSE` (checked identical when present) |
+| `raylib-zlib.txt` | raylib 6.2 | `IDEiL` | Homebrew's raylib 6.2 `LICENSE` |
+| `GLFW-zlib.txt` | GLFW (in raylib) | `IDEiL` | raylib 6.2 `src/external/glfw/LICENSE.md` |
+| `stb-MIT-or-public-domain.txt` | stb_image, stb_image_write, stb_image_resize, stb_rect_pack, stb_truetype (in raylib) | `IDEiL` | raylib 6.2 `src/external/stb_image.h`, its licence block |
+| `QOI-MIT.txt` | QOI image format (in raylib) | `IDEiL` | raylib 6.2 `src/external/qoi.h` notice; <https://github.com/phoboslab/qoi> `LICENSE` |
+| `sdefl-sinfl-MIT-or-public-domain.txt` | sdefl / sinfl (in raylib) | `IDEiL` | raylib 6.2 `src/external/sdefl.h`, its licence section |
+| `rprand-zlib.txt` | rprand (in raylib) | `IDEiL` | raylib 6.2 `src/external/rprand.h`, its licence notice |
+| `Codicons-CC-BY-4.0.txt` | Codicons icon font | `Contents/Resources/codicon.ttf` | `vendor/codicons/LICENSE` (checked identical) |
+| `Codicons-code-MIT.txt` | Codicons code and CSS | (the icon names in IDEiL's table) | `vendor/codicons/LICENSE-CODE` (checked identical) |
+| `KaTeX-MIT.txt` | KaTeX 0.19.1 (math in the app); KaTeX 0.16.22 in the manual is under the same MIT licence | `Contents/Resources/katex/`, the manual | `vendor/katex/LICENSE` (checked identical) |
+| `VS-Code-MIT.txt` | Visual Studio Code's theme colours | `IDEiL` (compiled presets) | `vendor/vscode-theme/LICENSE` (checked identical) |
+| `vscode-lean4-Apache-2.0.txt` | vscode-lean4 (Unicode abbreviations, infoview colours) | `IDEiL`, `ideil` | the Apache 2.0 text quoted in `docs/THIRD-PARTY.md` |
+| `Verso-Apache-2.0.txt` | Verso (the manual's generator and page assets) | the manual | Verso's `LICENSE` (the `eric-vergo` fork, `sbs`) |
+| `marked-MIT.txt` | marked (the manual's hovers) | the manual | Verso `vendored-js/marked/LICENSE.md` |
+| `Popper-MIT.txt` | Popper (the manual's hovers) | the manual | Verso `vendored-js/popper/LICENSE.md` |
+| `Tippy-MIT.txt` | Tippy.js (the manual's hovers) | the manual | Verso `vendored-js/tippy/LICENSE` |
+| `elasticlunr-MIT.txt` | elasticlunr (the manual's search) | the manual | Verso `vendored-js/elasticlunr/elasticlunr.js`, its notice |
+| `Verso-search-box.txt` | fuzzysort and the W3C combobox example (the manual's search box) | the manual | the site's `-verso-search/licenses.md`, as Verso writes it |
+
+To update: copy the new text over the file (or re-extract the excerpt), update the date or version
+above and in `docs/THIRD-PARTY.md`, and run `bash scripts/bundle-app.sh --test`.

@@ -9,6 +9,7 @@ import Manual.Architecture
 import Manual.Api
 import Manual.NonLean
 import Manual.ThisBuild
+import Manual.Licences
 
 open Verso.Genre Manual
 open IdeilManual
@@ -81,3 +82,5 @@ declarations by name.
 {include 1 Manual.NonLean}
 
 {include 1 Manual.ThisBuild}
+
+{include 1 Manual.Licences}
