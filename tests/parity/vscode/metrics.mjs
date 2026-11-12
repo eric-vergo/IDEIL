@@ -73,19 +73,20 @@ class LeanLog {
   stop() { clearInterval(this.timer); }
 }
 
-// Sets the window to 1440 x 900 points at a fixed place (Browser.setWindowBounds over CDP).
+// Sets the window to 1440 x 900 points at a fixed place (window.resizeTo / moveTo in the page:
+// Electron's DevTools endpoint has no Browser.setWindowBounds).
 async function windowSize(s, w = 1440, h = 900, left = 400, top = 200) {
-  try {
-    const { windowId } = await s.cdp.send('Browser.getWindowForTarget');
-    s.windowId = windowId;
-    await s.cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
-    await s.cdp.send('Browser.setWindowBounds', { windowId, bounds: { left, top, width: w, height: h } });
-    await sleep(400);
-    return true;
-  } catch (e) {
-    s.windowError = String(e);
-    return false;
-  }
+  await d.inPage(s, ({ w, h, left, top }) => { window.moveTo(left, top); window.resizeTo(w, h); }, { w, h, left, top });
+  await sleep(400);
+  const g = await d.inPage(s, () => [window.outerWidth, window.outerHeight]);
+  s.windowId = g[0] === w && g[1] === h ? 'page' : null;
+  if (!s.windowId) s.windowError = `window is ${g[0]} x ${g[1]} after resizeTo(${w}, ${h})`;
+  return { ok: !!s.windowId, outer: g };
+}
+
+// Resizes the window from the page (one CDP round trip).
+async function resizeTo(s, w, h = 900) {
+  await d.inPage(s, ({ w, h }) => window.resizeTo(w, h), { w, h });
 }
 
 // Waits until the workbench is up and the lean4 extension has had time to settle.
@@ -153,6 +154,46 @@ function tracedRate(tr, t0, t1) {
     interval: stats(iv) };
 }
 
+// Precise (trackpad-like) scrolling: CDP Input.synthesizeScrollGesture, which Chromium turns into
+// precise-delta wheel events with phases; distance per gesture and the frame rate of a long one.
+async function gestures(o, s, at) {
+  const dist = {};
+  for (const px of [100, 400]) {
+    const runs = [];
+    for (let r = 0; r < o.runs; r++) {
+      const a = await toTop(s);
+      await s.cdp.send('Input.synthesizeScrollGesture', { x: at.x, y: at.y, xDistance: 0, yDistance: -px, speed: 800, gestureSourceType: 'mouse', preventFling: true });
+      runs.push((await scrollTopAfter(s, 400)) - a);
+    }
+    dist[px] = { runs, ...stats(runs) };
+  }
+  const long = [];
+  for (let r = 0; r < o.runs; r++) {
+    await toTop(s);
+    await d.traceStart(s);
+    const raf = await d.rafDuring(s, 1500, () => s.cdp.send('Input.synthesizeScrollGesture',
+      { x: at.x, y: at.y, xDistance: 0, yDistance: -2400, speed: 2000, gestureSourceType: 'mouse', preventFling: true }));
+    const tr = d.traceStats(await d.traceStop(s));
+    const moved = raf.filter((x, i) => i > 0 && (x[1] !== raf[i - 1][1] || x[2] !== raf[i - 1][2])).map((x) => x[0]);
+    long.push({ raf: rafRate(moved), types: Object.fromEntries(Object.entries(tr.lat).map(([k, v]) => [k, v.length])),
+      toSwap: stats(Object.values(tr.lat).flat().map((x) => x.toSwap)) });
+  }
+  return { distance: dist, long: long, fps: stats(long.map((l) => l.raf.fps)),
+    note: 'gestureSourceType mouse, speed 800 / 2000 px/s; preventFling (no momentum)' };
+}
+
+// Drags the side bar's sash over CDP mouse events until the side bar is `w` px wide.
+async function restoreSidebar(s, w = 300) {
+  const g = await d.inPage(s, () => { const r = document.querySelector('.part.sidebar').getBoundingClientRect(); return { x: r.right, y: r.top + r.height / 2, left: r.left }; });
+  const to = g.left + w;
+  await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: g.x, y: g.y });
+  await s.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: g.x, y: g.y, button: 'left', clickCount: 1 });
+  for (let i = 1; i <= 10; i++) await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: g.x + (to - g.x) * i / 10, y: g.y, button: 'left', buttons: 1 });
+  await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: to, y: g.y, button: 'left', clickCount: 1 });
+  await sleep(300);
+  return d.inPage(s, () => document.querySelector('.part.sidebar').getBoundingClientRect().width);
+}
+
 // M2: wheel distance per delta, N notches in one frame, small steps, trace replay, rate while moving.
 async function m2(o, s, res) {
   const at = await editorCentre(s);
@@ -206,14 +247,17 @@ async function m2(o, s, res) {
     let mono = true; for (let i = 1; i < tops.length; i++) if (tops[i] > tops[i - 1] + 0.5 && raf[i][2] === raf[i - 1][2]) mono = false;
     const first = tr.presented.length ? tr.presented[0] : 0;
     moving.push({ raf: rafRate(ts.slice(1, -1)), traced: tracedRate(tr, first, first + 1.2e6),
-      wheelLatency: stats((tr.lat.MOUSE_WHEEL || tr.lat.WHEEL || tr.lat.GESTURE_SCROLL_UPDATE || []).map((x) => x.ms)),
+      wheelLatency: stats((tr.lat.MOUSE_WHEEL || []).map((x) => x.ms)),
+      wheelToSwap: stats((tr.lat.MOUSE_WHEEL || []).map((x) => x.toSwap)),
       latencyTypes: Object.fromEntries(Object.entries(tr.lat).map(([k, v]) => [k, v.length])), monotone: mono });
   }
   res.M2 = {
     perDelta: per, burst, small100x4: { runs: small, ...stats(small) },
     replay: { trace: 'synthetic fling: 60 deltas 30 px x 0.93^k', sum: Math.round(flingSum * 100) / 100, ...replay },
     moving: { runs: moving, rafFps: stats(moving.map((m) => m.raf.fps)), tracedFps: stats(moving.map((m) => m.traced.fps)),
-      wheelToPresentMs: stats(moving.flatMap((m) => (m.wheelLatency ? [m.wheelLatency.median] : []))) },
+      wheelToPresentMs: stats(moving.flatMap((m) => (m.wheelLatency ? [m.wheelLatency.median] : []))),
+      wheelToSwapMs: stats(moving.flatMap((m) => (m.wheelToSwap ? [m.wheelToSwap.median] : []))) },
+    precise: await gestures(o, s, at),
     method: 'CDP Input.dispatchMouseEvent mouseWheel (pixel deltas) over the editor; distance from the line-number gutter positions; frames from requestAnimationFrame in the page and PipelineReporter in the Chromium trace',
     sees: 'how VS Code maps a delivered delta to distance (no lost events, sub-line), frame production and presentation while scrolling, wheel event to presented frame',
     blind: 'the macOS input path (NSEvent phases, momentum, precise flag: CDP events carry none), the compositor and the panel after presentation; what a physical notch delivers (a hand check)',
@@ -242,12 +286,14 @@ async function m3(o, s, res) {
     const tr = d.traceStats(ev);
     const keys = await d.inPage(s, () => window.__fe3keys);
     runs.push({ keyToPresented: stats((tr.lat.KEY_PRESSED || tr.lat.CHAR || []).map((x) => x.ms)),
+      keyToSwap: stats((tr.lat.KEY_PRESSED || []).map((x) => x.toSwap)),
       keyToDrawnFrame: stats(keys.map((k) => k[1] - k[0])), n: keys.length,
       latencyTypes: Object.fromEntries(Object.entries(tr.lat).map(([k, v]) => [k, v.length])) });
     await d.key(s, 'Meta+Z'); await sleep(200);
   }
   res.M3 = { runs, keyToPresentedMedian: stats(runs.map((r) => r.keyToPresented?.median)),
     keyToPresentedP95: stats(runs.map((r) => r.keyToPresented?.p95)),
+    keyToSwapMedian: stats(runs.map((r) => r.keyToSwap?.median)), keyToSwapP95: stats(runs.map((r) => r.keyToSwap?.p95)),
     keyToDrawnFrameMedian: stats(runs.map((r) => r.keyToDrawnFrame?.median)),
     method: 'CDP Input.dispatchKeyEvent (Playwright keyboard) into the focused editor; Chromium trace EventLatency (event creation to presentation feedback) and, in the page, keydown timeStamp to the requestAnimationFrame of the frame whose DOM holds the character',
     sees: 'app-level latency from the injected key to the presented frame, including the renderer, compositor and GPU process up to the swap acknowledgement',
@@ -262,8 +308,9 @@ async function m1(o, s, res) {
   for (const col of [5, 200]) {
     const runs = [];
     for (let r = 0; r < o.runs; r++) {
-      await s.cdp.send('Browser.setWindowBounds', { windowId: s.windowId, bounds: { left: 200, top: 200, width: 1500, height: 900 } });
+      await resizeTo(s, 1500);
       await sleep(500);
+      const side0 = await restoreSidebar(s, 300);
       await d.gotoLine(s, 10, col); await sleep(300);
       await d.inPage(s, () => {
         window.__fe3rs = [];
@@ -283,20 +330,22 @@ async function m1(o, s, res) {
       const t0 = performance.now();
       for (let i = 0, w = 1500; w >= 600; i++, w -= 10) {
         while (performance.now() - t0 < i * 8.333) await new Promise((r2) => setImmediate(r2));
-        await s.cdp.send('Browser.setWindowBounds', { windowId: s.windowId, bounds: { width: w } });
+        await resizeTo(s, w);
       }
       await sleep(300);
       const ev = await d.traceStop(s, r === 0 && col === 5 ? path.join(s.dir, 'm1-resize.trace.json') : null);
       const fr = await d.inPage(s, () => { window.__fe3stop = true; return window.__fe3rs; });
       const moving = fr.filter((f, i) => i > 0 && f[1] !== fr[0][1] && f[1] > 600);
       const stale = moving.filter((f) => f[2] !== null && Math.abs(f[2] - f[1]) > 0.5).length;
-      const xs = fr.map((f) => f[3]).filter((x) => x !== null);
+      const full = fr.filter((f) => Math.abs(f[4] - side0) < 0.5);
+      const xs = full.map((f) => f[3]).filter((x) => x !== null);
       const side = fr.map((f) => f[4]);
+      const shrink = fr.find((f) => f[4] < side0 - 0.5);
       const tr = d.traceStats(ev);
       runs.push({ raf: rafRate(moving.map((f) => f[0])), staleShare: moving.length ? Math.round(stale / moving.length * 1000) / 10 : null,
         textXRange: xs.length ? Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10 : null,
         sidebarRange: [Math.min(...side), Math.max(...side)],
-        sidebarShrinkAtEditorW: (() => { const f = fr.find((g) => g[4] < fr[0][4] - 0.5); return f ? Math.round(f[5]) : null; })(),
+        sidebarStart: Math.round(side0), sidebarShrinkAt: shrink ? { windowW: shrink[1], editorW: Math.round(shrink[5]) } : null,
         tracedFrames: tr.presented.length, steps: 91 });
     }
     out[`col${col}`] = { runs, fps: stats(runs.map((r) => r.raf.fps)), staleShare: stats(runs.map((r) => r.staleShare)),
@@ -304,7 +353,8 @@ async function m1(o, s, res) {
   }
   await windowSize(s);
   res.M1 = { ...out,
-    method: 'CDP Browser.setWindowBounds: 91 width steps 1500 -> 600 pt, one per 8.3 ms; per animation frame the window width, the workbench width, the first text span x, the side bar and editor widths',
+    method: 'window.resizeTo from the page over CDP: 91 width steps 1500 -> 600 pt, one per 8.3 ms; per animation frame the window width, the workbench width, the first text span x, the side bar and editor widths',
+    textX: 'range of the first text span\'s x over the frames in which the side bar still had its starting width (the editor above its minimum)',
     sees: 'layout stability (text x, side bar width, where the side bar starts to shrink) and frame production while the window size changes programmatically',
     blind: 'a real live resize (AppKit live-resize mode, the user dragging the edge, the window server); the rate here is bounded by the CDP round trip per step, not by a drag',
   };
@@ -564,7 +614,7 @@ async function main() {
         await m8m9({ ...o, runs: 1 }, s, res, 'large');
       }
       if (session === 'lean') {
-        await m5(o, s, res, log, 'PartialSums.lean', 'Copyright (c) 2026 Eric Vergo');
+        await m5(o, s, res, log, 'PartialSums.lean', 'Partial sums of eventually periodic');
         await m7(o, s, res);
         await m8m9(o, s, res, '');
         await m10(o, s, res, log);

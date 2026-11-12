@@ -116,7 +116,7 @@ function settings(o, leanLog) {
     'extensions.ignoreRecommendations': true, 'workbench.enableExperiments': false,
     'workbench.settings.enableNaturalLanguageSearch': false, 'workbench.startupEditor': 'none',
     'workbench.tips.enabled': false, 'workbench.welcomePage.walkthroughs.openOnInstall': false,
-    'security.workspace.trust.enabled': false, 'chat.disableAIFeatures': true,
+    'security.workspace.trust.enabled': false, 'workbench.secondarySideBar.defaultVisibility': 'hidden', 'chat.disableAIFeatures': true,
     'settingsSync.keybindingsPerPlatform': true, 'window.restoreWindows': 'none',
     'window.newWindowDimensions': 'default', 'files.hotExit': 'off', 'git.autofetch': false,
     'git.openRepositoryInParentFolders': 'never', 'npm.autoDetect': 'off',
@@ -311,25 +311,33 @@ async function traceStop(s, file) {
   return s.traceEvents;
 }
 
-// From trace events: EventLatency durations (ms) per event type, and presented-frame times (µs).
+// From trace events: per EventLatency (by event type) the ms from the event's creation to its
+// presentation (`ms`) and to the end of the swap (`toSwap`: the LatchToSwapEnd stage's end), and
+// the start times (µs) of presented and dropped frames (PipelineReporter).
 function traceStats(ev) {
-  const open = new Map(); const lat = {}; const presented = []; const dropped = [];
+  const byId = new Map(); const presented = []; let dropped = 0;
+  const idOf = (e) => e.id2?.local || e.id2?.global || e.id;
   for (const e of ev) {
-    if (e.name === 'EventLatency' && (e.ph === 'b' || e.ph === 'e')) {
-      const id = e.id2?.local || e.id2?.global || e.id;
-      if (e.ph === 'b') open.set(id, e);
-      else if (open.has(id)) {
-        const b = open.get(id); open.delete(id);
-        const t = b.args?.event_latency?.event_type || b.args?.data?.event_type || 'unknown';
-        (lat[t] ||= []).push({ ms: (e.ts - b.ts) / 1000, ts: b.ts });
-      }
+    if ((e.ph === 'b' || e.ph === 'e') && e.cat && e.cat.includes('input') || e.name === 'EventLatency') {
+      const id = idOf(e);
+      if (id === undefined) continue;
+      if (!byId.has(id)) byId.set(id, {});
+      const r = byId.get(id);
+      if (e.name === 'EventLatency' && e.ph === 'b') { r.b = e.ts; r.type = e.args?.event_latency?.event_type || 'unknown'; }
+      if (e.name === 'EventLatency' && e.ph === 'e') r.e = e.ts;
+      if (e.name === 'LatchToSwapEnd' && e.ph === 'e') r.swap = e.ts;
     }
     if (e.name === 'PipelineReporter' && e.ph === 'b') {
       const st = e.args?.chrome_frame_reporter?.state;
-      (st && /DROPPED/.test(st) ? dropped : presented).push(e.ts);
+      if (st && /DROPPED/.test(st)) dropped++; else presented.push(e.ts);
     }
   }
-  return { lat, presented: presented.sort((a, b) => a - b), dropped: dropped.length,
+  const lat = {};
+  for (const r of byId.values()) {
+    if (r.b === undefined || r.e === undefined) continue;
+    (lat[r.type] ||= []).push({ ms: (r.e - r.b) / 1000, toSwap: r.swap ? (r.swap - r.b) / 1000 : null, ts: r.b });
+  }
+  return { lat, presented: presented.sort((a, b) => a - b), dropped,
     names: [...new Set(ev.map((e) => e.name))].length };
 }
 
@@ -354,35 +362,6 @@ async function gotoLine(s, line, col) {
   await s.page.keyboard.type(`${line}:${col}`);
   await key(s, 'Enter');
   await sleep(250);
-}
-
-// Waits until the Lean server log shows the file fully processed; returns the wall ms seen.
-async function waitLeanDone(s, fileName, sinceMs, timeoutMs = 600000) {
-  const t0 = now();
-  while (now() - t0 < timeoutMs) {
-    for (const f of fs.existsSync(s.leanLog) ? fs.readdirSync(s.leanLog) : []) {
-      const txt = fs.readFileSync(path.join(s.leanLog, f), 'utf8');
-      const re = /"method"\s*:\s*"\$\/lean\/fileProgress"[^\n]*/g;
-      let m; let last = null;
-      while ((m = re.exec(txt))) if (m[0].includes(fileName)) last = m[0];
-      if (last && /"processing"\s*:\s*\[\s*\]/.test(last)) {
-        const st = fs.statSync(path.join(s.leanLog, f)).mtimeMs;
-        if (st >= sinceMs) return { seen: now(), logMtime: st };
-      }
-    }
-    await sleep(20);
-  }
-  return null;
-}
-
-// Count of fileProgress notifications for a file in the Lean log (re-elaboration evidence).
-function leanProgressCount(s, fileName) {
-  let n = 0;
-  for (const f of fs.existsSync(s.leanLog) ? fs.readdirSync(s.leanLog) : []) {
-    const txt = fs.readFileSync(path.join(s.leanLog, f), 'utf8');
-    for (const l of txt.split('\n')) if (l.includes('$/lean/fileProgress') && l.includes(fileName)) n++;
-  }
-  return n;
 }
 
 // Memory (RSS MiB) and CPU time of the session's tree, summed per role.
@@ -423,4 +402,4 @@ function fixtures(o) {
 
 export { fence, options, stats, freePort, psTable, tree, role, checkHome, settings, launch, workbenchPage,
   sampleOpenFiles, quit, inPage, waitText, geometry, rafDuring, traceStart, traceStop, traceStats,
-  key, quickOpen, gotoLine, waitLeanDone, leanProgressCount, treeUsage, fixtures, sleep, now };
+  key, quickOpen, gotoLine, treeUsage, fixtures, sleep, now };
