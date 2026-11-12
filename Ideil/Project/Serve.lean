@@ -1,27 +1,42 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Rt.Net
 import Std.Data.HashMap
 import Ideil.Core.Hex
 import Ideil.Core.Url
 
 /-!
-# In-process static site server (round 5 B8)
+# In-process static site server
 
 `Serve.listen root port?` serves the files under `root` (a built blueprint site,
 `_out/site/html-multi`, or the bundled manual) on `http://127.0.0.1:<port>/` until `Server.stop`:
-no child process (the round-4 `vbp build --serve` preview ran a server process tree). Loopback only.
+no child process (unlike a `vbp build --serve` preview, which runs a server process tree).
+Loopback only. Used by the Blueprint viewer and Help: Documentation.
 
-Several sites at once, one per *key*: `Serve.start root key` returns the running server
-of `key` when it serves `root`, else replaces it; `Serve.stop key`, `Serve.stopAll`. The keys in use
-are `docsKey` (the IDEiL manual, Help: Documentation) and, for a blueprint, the realpath of its
-project root (`Ideil.Project.Session.canonical`, in `Ideil.UI.App`), so a blueprint and the manual are served side by side.
+Several sites at once, one per *key*: `Serve.start root key` returns the running server of `key`
+when it serves `root`, else replaces it; `Serve.stop key`, `Serve.stopAll`. The keys in use are
+`docsKey` (the IDEiL manual, Help: Documentation) and, for a blueprint, the realpath of its
+project root (`Ideil.Project.Session.canonical`, in `Ideil.UI.App`), so a blueprint and the manual
+are served side by side.
+
+## Main definitions
+
+* `listen`, `Server.stop`: one server on a port, unregistered.
+* `start`, `get?`, `stop`, `stopAll`: the keyed servers of the process.
+* `parseRequest`, `resolvePath`, `parseRange`, `respond`: the pure request handling.
+
+## Implementation notes
 
 * One accept loop (a dedicated task polling the listening socket every 200 ms, so `stop` ends it)
   and one dedicated task per connection: read the request head (≤ 64 KiB, 10 s socket timeouts in
   `c/ideil_net.c`), answer, close (`Connection: close`).
 * `GET` and `HEAD`; the path is percent-decoded (UTF-8: `%E2%80%99`, `'`, spaces), query and
-  fragment dropped; `.` segments skipped, any `..` segment refused (403), as is a NUL; a directory
-  serves its `index.html`, and is first redirected (301) to its `/`-terminated URL so the page's
-  relative links resolve; anything else missing is 404.
+  fragment dropped; `.` segments skipped, any `..` segment refused (403), as is a NUL or a
+  backslash anywhere in the path; a directory serves its `index.html`, and is first redirected
+  (301) to its `/`-terminated URL so the page's relative links resolve; anything else missing is
+  404.
 * `Range: bytes=a-b | a- | -n` gives 206 with `Content-Range` (unsatisfiable: 416); content types
   by extension (`contentType`).
 
@@ -53,7 +68,10 @@ def parseRequest (head : String) : Option Request :=
       if !v.startsWith "HTTP/" then none else
       let range? := rest.findSome? fun l =>
         match l.splitOn ":" with
-        | k :: vs => if k.trimAscii.toString.toLower == "range" then some (":".intercalate vs).trimAscii.toString else none
+        | k :: vs =>
+          if k.trimAscii.toString.toLower == "range" then
+            some (":".intercalate vs).trimAscii.toString
+          else none
         | [] => none
       some { method := m, target := t, range? }
     | _ => none
@@ -72,7 +90,8 @@ inductive Resolved where
 deriving Repr, BEq, Inhabited
 
 /-- The segments of a request target: query and fragment dropped, percent-decoded, `.` and empty
-segments skipped; `..` or a NUL is `forbidden`. (`dir` vs `file` is decided against the disk.) -/
+segments skipped; a `..` segment, a NUL or a backslash is `forbidden`. (`dir` vs `file` is decided
+against the disk.) -/
 def resolvePath (target : String) : Resolved :=
   let path := ((target.splitOn "?").headD "").splitOn "#" |>.headD ""
   if !path.startsWith "/" then .bad else
@@ -94,8 +113,12 @@ def parseRange (h : String) (size : Nat) : Option (Option (Nat × Nat)) :=
   | [a, b] =>
     match a.trimAscii.toString.toNat?, b.trimAscii.toString.toNat? with
     | some x, some y => some (if x ≤ y && x < size then some (x, min y (size - 1)) else none)
-    | some x, none => if b.trimAscii.isEmpty then some (if x < size then some (x, size - 1) else none) else none
-    | none, some n => if a.trimAscii.isEmpty then some (if n > 0 && size > 0 then some (size - min n size, size - 1) else none) else none
+    | some x, none =>
+      if b.trimAscii.isEmpty then some (if x < size then some (x, size - 1) else none) else none
+    | none, some n =>
+      if a.trimAscii.isEmpty then
+        some (if n > 0 && size > 0 then some (size - min n size, size - 1) else none)
+      else none
     | none, none => none
   | _ => none
 
@@ -130,20 +153,25 @@ def head (code : Nat) (reason : String) (headers : List (String × String)) : St
 
 private def textResponse (code : Nat) (reason : String) (method : String) : ByteArray :=
   let body := s!"{code} {reason}\n"
-  (head code reason [("Content-Type", "text/plain; charset=utf-8"), ("Content-Length", toString body.utf8ByteSize)]).toUTF8 ++
+  (head code reason [("Content-Type", "text/plain; charset=utf-8"),
+      ("Content-Length", toString body.utf8ByteSize)]).toUTF8 ++
     (if method == "HEAD" then .empty else body.toUTF8)
 
 /-- Percent-encoding of a path segment for a `Location` header. -/
 def encodeSegment (s : String) : String :=
-  let ok (b : UInt8) : Bool := (b ≥ 0x30 && b ≤ 0x39) || (b ≥ 0x41 && b ≤ 0x5A) || (b ≥ 0x61 && b ≤ 0x7A) ||
-    b == 0x2D || b == 0x2E || b == 0x5F || b == 0x7E
+  let ok (b : UInt8) : Bool :=
+    (b ≥ 0x30 && b ≤ 0x39) || (b ≥ 0x41 && b ≤ 0x5A) || (b ≥ 0x61 && b ≤ 0x7A) ||
+      b == 0x2D || b == 0x2E || b == 0x5F || b == 0x7E
   s.toUTF8.foldl (init := "") fun acc b =>
-    if ok b then acc.push (Char.ofNat b.toNat) else acc ++ "%" ++ Ideil.Core.Hex.hexByteUpper b.toNat
+    if ok b then acc.push (Char.ofNat b.toNat)
+    else acc ++ "%" ++ Ideil.Core.Hex.hexByteUpper b.toNat
 
 /-- The response to `req` for the site at `root`. -/
 def respond (root : System.FilePath) (req : Request) : IO ByteArray := do
-  if req.method != "GET" && req.method != "HEAD" then return textResponse 405 "Method Not Allowed" req.method
-  let file (segs : List String) : System.FilePath := segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
+  if req.method != "GET" && req.method != "HEAD" then
+    return textResponse 405 "Method Not Allowed" req.method
+  let file (segs : List String) : System.FilePath :=
+    segs.foldl (fun (p : System.FilePath) (x : String) => p / x) root
   let (segs, redirect) ← match resolvePath req.target with
     | .forbidden => return textResponse 403 "Forbidden" req.method
     | .bad => return textResponse 400 "Bad Request" req.method
@@ -163,14 +191,18 @@ def respond (root : System.FilePath) (req : Request) : IO ByteArray := do
     let body := if req.method == "HEAD" then ByteArray.empty else data
     match req.range?.bind (parseRange · data.size) with
     | some none =>
-      return (head 416 "Range Not Satisfiable" [("Content-Range", s!"bytes */{data.size}"), ("Content-Length", "0")]).toUTF8
+      return (head 416 "Range Not Satisfiable"
+        [("Content-Range", s!"bytes */{data.size}"), ("Content-Length", "0")]).toUTF8
     | some (some (a, b)) =>
       let part := if req.method == "HEAD" then ByteArray.empty else data.extract a (b + 1)
-      return (head 206 "Partial Content" [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
-        ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")]).toUTF8 ++ part
+      return (head 206 "Partial Content"
+        [("Content-Type", ct), ("Content-Length", toString (b + 1 - a)),
+         ("Content-Range", s!"bytes {a}-{b}/{data.size}"), ("Accept-Ranges", "bytes"),
+         ("Cache-Control", "no-cache")]).toUTF8 ++ part
     | none =>
-      return (head 200 "OK" [("Content-Type", ct), ("Content-Length", toString data.size), ("Accept-Ranges", "bytes"),
-        ("Cache-Control", "no-cache")]).toUTF8 ++ body
+      return (head 200 "OK"
+        [("Content-Type", ct), ("Content-Length", toString data.size),
+         ("Accept-Ranges", "bytes"), ("Cache-Control", "no-cache")]).toUTF8 ++ body
   | none => return textResponse 404 "Not Found" req.method
 
 /-- Serve one connection: read the head, answer, close. -/
@@ -233,7 +265,7 @@ initialize servers : IO.Ref (Std.HashMap String Server) ← IO.mkRef {}
 /-- The key of the IDEiL manual's server (Help: Documentation). -/
 def docsKey : String := "docs"
 
-/-- Round 5 B7: the port tried first for `root`, the same in every run (41000–48999, below macOS's
+/-- The port tried first for `root`, the same in every run (41000–48999, below macOS's
 ephemeral range): a page's origin, and so its `localStorage` (the blueprint's light / dark choice,
 its sidebar state), stays the same across restarts. -/
 def preferredPort (root : System.FilePath) : Nat := 41000 + (hash root.toString).toNat % 8000

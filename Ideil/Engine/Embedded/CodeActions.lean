@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Lean.Server.CodeActions
@@ -7,7 +11,7 @@ import Ideil.Engine.Embedded.Requests
 import Ideil.Engine.Embedded.GoTo
 
 /-!
-# Embedded engine: code actions (E3)
+# Embedded engine: code actions
 
 `codeActionsAt st range` runs the toolchain's `handleCodeAction` (every registered provider:
 core's `Try this`, `#guard_msgs`, hole/command providers, and Mathlib/Batteries ones through the
@@ -15,8 +19,12 @@ environment), resolves lazy actions with `handleCodeActionResolve` in the same r
 adds `handleUnknownIdentifierCodeAction` when an unknown-identifier error intersects the range,
 and appends IDEiL's own unused-variable fix (core 4.35 has none). Every LSP action is
 `normalise`d to this document's codepoint `TextEdit`s, sorted descending; actions that touch
-another file or carry overlapping edits stay in the list with `unavailable?` set.
-docs/plan3/engine.md §4, docs/decisions/WP3-E3-code-actions.md.
+another file or carry overlapping edits stay in the list with `unavailable?` set. IDEiL also
+offers `Try exact? here` on every `sorry` (the section of that name below).
+
+## References
+
+* `docs/decisions/WP3-E3-code-actions.md`: the design of code actions.
 -/
 
 namespace Ideil.Engine.Embedded
@@ -50,7 +58,8 @@ def sortEditsDesc (edits : Array TextEdit) : Array TextEdit × Bool := Id.run do
 own-URI edits only (both `changes?` and `documentChanges?`), codepoints, sorted descending.
 Another URI → `edits another file`; overlapping edits → `overlapping edits`; a provider's
 `disabled?` reason is kept; no edit at all → `no edits` (command-only actions). -/
-def normalise (uri : Lsp.DocumentUri) (text : FileMap) (ca : Lsp.CodeAction) : CodeAction := Id.run do
+def normalise (uri : Lsp.DocumentUri) (text : FileMap) (ca : Lsp.CodeAction) :
+    CodeAction := Id.run do
   let base : CodeAction :=
     { title := ca.title, kind? := ca.kind?, isPreferred := ca.isPreferred?.getD false }
   if let some d := ca.disabled? then return { base with unavailable? := some d.reason }
@@ -89,10 +98,11 @@ def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range :
       isPreferred := true, edits := #[{ range := ⟨d.range.start, d.range.start⟩, newText := "_" }] }
   return out
 
+/-- `d` is an "unknown identifier" error. -/
 def isUnknownIdentifier (d : Diagnostic) : Bool :=
   d.severity == .error && (d.message.toLower.splitOn "unknown identifier").length > 1
 
-/-! ## `Try exact? here` (F-V, QA6-522)
+/-! ### `Try exact? here`
 
 Every `sorry` (tactic or term, written in the source, not from a macro) whose range meets the
 request gives the action. For a range that spans more than the cursor (the bridge asks for the
@@ -103,18 +113,23 @@ edit, and its `Try this` suggestions (the `TryThisInfo` leaves the run pushes, t
 Lean's own `exact?` gives) are the answer. Nothing found: the action stays, unavailable with
 `exact? found nothing`. -/
 
+/-- The title of the `Try exact? here` action. -/
 def tryExactTitle : String := "Try exact? here"
 
 /-- A `sorry` in the source: its context and info (tactic or term) and range (codepoints). -/
 structure SorrySite where
+  /-- The context the `sorry` was elaborated in. -/
   ci : Elab.ContextInfo
+  /-- Its tactic or term info. -/
   info : Elab.Info
+  /-- Its range, in codepoints. -/
   range : Range
 
 /-- The `sorry` sites of an info tree (tactic sites first wins over the term `sorry` the tactic
 expands to: same range). -/
 partial def sorrySites (text : FileMap) (t : Elab.InfoTree) : Array SorrySite := Id.run do
-  let rec go (ctx? : Option Elab.ContextInfo) (acc : Array SorrySite) : Elab.InfoTree → Array SorrySite
+  let rec go (ctx? : Option Elab.ContextInfo) (acc : Array SorrySite) :
+      Elab.InfoTree → Array SorrySite
     | .context pc t => go (pc.mergeIntoOuter? ctx?) acc t
     | .node i cs =>
       let acc := match ctx?, i with
@@ -165,8 +180,8 @@ partial def envBefore (snap : Lean.Language.Lean.InitialSnapshot) (pos : String.
 
 /-- Runs `exact?` at `site` (in its command's final context, with the document's `FileMap` so
 the suggestion's edit has the `sorry`'s range); its `Try this` (title, edit) pairs. -/
-def runExactAt (text : FileMap) (env? : Option Environment) (site : SorrySite) (tk : IO.CancelToken) :
-    IO (Array (String × Lsp.TextEdit)) := do
+def runExactAt (text : FileMap) (env? : Option Environment) (site : SorrySite)
+    (tk : IO.CancelToken) : IO (Array (String × Lsp.TextEdit)) := do
   let ci := site.ci
   let stx := site.info.stx
   let run : MetaM Unit := match site.info with
@@ -199,7 +214,8 @@ def runExactAt (text : FileMap) (env? : Option Environment) (site : SorrySite) (
 /-- The sites of the command at `range.start` (waits for its snapshot up to `timeoutMs`). -/
 def sorrySitesAt (d : DocState) (range : Range) (timeoutMs : Nat) : IO (Array SorrySite) := do
   let text := d.dmeta.text
-  let t := Language.Lean.findInfoTreeAtPos d.snap text (range.start.toUtf8 text) (includeStop := true)
+  let t :=
+    Language.Lean.findInfoTreeAtPos d.snap text (range.start.toUtf8 text) (includeStop := true)
   let some (some tree) ← waitTimeout t timeoutMs | return #[]
   return (sorrySites text tree).filter (rangesMeet ·.range range)
 
@@ -211,10 +227,12 @@ def exactActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   for site in sites do
     let inside := range.start == range.stop && rangesMeet site.range range
     if !inside then
-      out := out.push { title := tryExactTitle, kind? := some "quickfix", runAt? := some site.range.start }
+      out := out.push
+        { title := tryExactTitle, kind? := some "quickfix", runAt? := some site.range.start }
       continue
     let tk ← IO.CancelToken.new
-    let task ← IO.asTask (prio := .dedicated) (runExactAt d.dmeta.text (envBefore d.snap (site.range.start.toUtf8 d.dmeta.text)) site tk)
+    let task ← IO.asTask (prio := .dedicated)
+      (runExactAt d.dmeta.text (envBefore d.snap (site.range.start.toUtf8 d.dmeta.text)) site tk)
     let bound := exactTimeoutMs st.goalTimeoutMs
     let mut waited := 0
     let mut res : Option (Array (String × Lsp.TextEdit)) := none
@@ -228,7 +246,8 @@ def exactActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
     if res.isNone then tk.set
     match res with
     | none =>
-      let why := if (← st.doc.get).any (·.gen == d.gen) then "exact? timed out" else "the text changed"
+      let why :=
+        if (← st.doc.get).any (·.gen == d.gen) then "exact? timed out" else "the text changed"
       out := out.push { title := tryExactTitle, kind? := some "quickfix", unavailable? := some why }
     | some found =>
       if found.isEmpty then
@@ -236,9 +255,14 @@ def exactActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
                           unavailable? := some "exact? found nothing" }
       for (title, e) in found do
         out := out.push { title, kind? := some "quickfix", isPreferred := true,
-                          edits := #[{ range := Range.ofLsp d.dmeta.text e.range, newText := e.newText }] }
+                          edits := #[{ range := Range.ofLsp d.dmeta.text e.range,
+                                       newText := e.newText }] }
   return out
 
+/-- `Engine.codeActionsAt`: the toolchain's providers (lazy ones resolved) normalised to this
+document, IDEiL's unused-variable fix, and `Try exact? here` on the `sorry`s in `range`. Waits
+up to the goal timeout for the providers; an empty range on a `sorry` runs `exact?`, up to
+`exactTimeoutMs`. -/
 def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   let diags := (← st.report.get).diags
   let unknownId := diags.any fun d => isUnknownIdentifier d && rangesMeet d.range range
@@ -260,16 +284,17 @@ def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
             | .error _ => out := out.push ca
           else out := out.push ca
         if unknownId then
-          -- needs the watchdog's `$/lean/queryModule`, which the embedded engine does not
-          -- have: answers `#[]` today (docs/decisions/WP3-E3-code-actions.md)
+          -- this needs the watchdog's `$/lean/queryModule`, which the embedded engine does not
+          -- have, so it answers `#[]`
           try
             let rr := text.lspRangeToUtf8Range params.range
-            out := out ++ (← FileWorker.handleUnknownIdentifierCodeAction (.num 0) params rr "quickfix")
+            out := out ++
+              (← FileWorker.handleUnknownIdentifierCodeAction (.num 0) params rr "quickfix")
           catch _ => pure ()
         return out
   let some d ← st.doc.get | return #[]
   let lsp := (r.getD #[]).map (normalise d.dmeta.uri d.dmeta.text)
-  let exact ← exactActionsAt st range  -- F-V (QA6-522)
+  let exact ← exactActionsAt st range
   return lsp ++ unusedVariableActionsOf d.dmeta.text diags range ++ exact
 
 end Ideil.Engine.Embedded

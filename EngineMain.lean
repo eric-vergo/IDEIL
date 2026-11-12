@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Engine
 import Ideil.Project.Engines
 import Ideil.Kernel.Verify
@@ -5,52 +9,69 @@ import Ideil.Kernel.Route
 import Ideil.Engine.Embedded.Status
 
 /-!
-`ideil-engine`: exercises an `Ideil.Engine.Engine` without any UI.
+# The `ideil-engine` tool
 
-    ideil-engine [--engine embedded|external] [--timeout MS] --diags FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --goals L:C FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --hover L:C FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --goals-structured L:C FILE [--width W] [--spans]
-    ideil-engine [--engine embedded|external] [--timeout MS] --def L:C FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --refs L:C FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --rename L:C NEW FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --symbols FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --tokens FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --complete L:C FILE [--top N]
-    ideil-engine [--engine embedded|external] [--timeout MS] --decl-status FILE
-    ideil-engine [--engine embedded|external] [--timeout MS] --audit FILE
-    ideil-engine [--engine embedded|supervised|external] [--timeout MS] --code-actions L:C FILE
-    ideil-engine [--engine embedded|supervised|external] [--timeout MS] --scratch TEXT FILE
+The `ideil-engine` executable. With `--serve` it is the supervised engine's worker
+(`Ideil.Engine.Worker`: newline-delimited JSON on stdin/stdout, see `Ideil.Engine.Protocol`).
+Otherwise it runs one query against a file through an `Ideil.Engine.Engine`, without any UI,
+and prints the answer in a stable text form that `tests/engine/run.sh` diffs against expected
+output.
+
+    ideil-engine [--engine E] [--timeout MS] [--verbose] --diags FILE
+    ideil-engine [--engine E] [--timeout MS] --goals L:C FILE
+    ideil-engine [--engine E] [--timeout MS] --hover L:C FILE
+    ideil-engine [--engine E] [--timeout MS] --goals-structured L:C FILE [--width W] [--spans]
+    ideil-engine [--engine E] [--timeout MS] --def L:C FILE
+    ideil-engine [--engine E] [--timeout MS] --refs L:C FILE
+    ideil-engine [--engine E] [--timeout MS] --rename L:C NEW FILE
+    ideil-engine [--engine E] [--timeout MS] --symbols FILE
+    ideil-engine [--engine E] [--timeout MS] --tokens FILE
+    ideil-engine [--engine E] [--timeout MS] --complete L:C FILE [--top N]
+    ideil-engine [--engine E] [--timeout MS] --decl-status FILE
+    ideil-engine [--engine E] [--timeout MS] --audit FILE
+    ideil-engine [--engine E] [--timeout MS] --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE
+    ideil-engine [--engine E] [--timeout MS] --code-actions L:C FILE
+    ideil-engine [--engine E] [--timeout MS] --scratch TEXT FILE
+    ideil-engine [--engine E] [--timeout MS] --scenario FILE
     ideil-engine [--engine embedded|supervised] [--checker con-leche|leanchecker] --check FILE
     ideil-engine [--engine embedded|supervised] --kernel-check FILE
-    ideil-engine [--engine embedded|supervised|external] --header-cycles N FILE
+    ideil-engine [--engine E] --header-cycles N FILE
     ideil-engine [--engine supervised] [--timeout MS] --watch N FILE [--then FILE2]
     ideil-engine --export FILE
-    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc] [--interp] [--goal-timeout MS]
+    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
+                         [--interp] [--goal-timeout MS]
 
-`--engine supervised` (E4a) runs the embedded engine in an `ideil-engine --serve` worker
-spawned from this executable's own path (`Ideil.Engine.Supervised`); its output is the
-embedded engine's. `--serve` is that worker (`Ideil.Engine.Worker`): newline-delimited JSON
-on stdin/stdout, see `Ideil.Engine.Protocol`.
+`E` is `embedded` (the default), `supervised` or `external`. `--engine supervised` runs the
+embedded engine in an `ideil-engine --serve` worker spawned from this executable's own path
+(`Ideil.Engine.Supervised`); its output is the embedded engine's. The engine is created by
+`Ideil.Project.Engines`, as in the editor: inside a Lake workspace the external server runs in
+the root with the project's toolchain and the embedded engine gets Lake's search path; outside
+one, the server runs next to the file and the embedded engine uses the sysroot.
 
-`--check` elaborates FILE in-process, exports the file's own constants and runs
-the checker on them (WP-07); it prints the verdict line and exits with the
-checker's code (0 accept, 1 reject, 2 decline, 3 error, 4 timeout).
-`--export` prints the NDJSON that `--check` would check (embedded only: it needs the
-environment in this process).
-Both go through `Engine.verify`/`Engine.kernelCheck` (E4b), so `--engine supervised` runs
-them in the worker; any other engine name uses the in-process embedded engine, as before.
-`--header-cycles N` (E4b memory check) opens FILE, then N times comments out or restores its
+## Kernel and memory modes
+
+`--check` elaborates FILE, exports the file's own constants and runs the checker on them; it
+prints the verdict line and exits with the checker's code (0 accept, 1 reject, 2 decline,
+3 error, 4 timeout). `--export` prints the NDJSON that `--check` would check (always the
+in-process embedded engine: it needs the environment in this process). `--kernel-check`
+elaborates with `debug.skipKernelTC` and replays every command through lean4lean; it prints the
+outcome and exits 0 (accepted) or 1. These go through `Engine.verify` / `Engine.kernelCheck`, so
+`--engine supervised` runs them in the worker; any other engine name uses the in-process embedded
+engine.
+
+`--header-cycles N` (the memory check) opens FILE, then N times comments out or restores its
 first `import` line and waits for idle, printing
 `cycle i: parentRss=<MB> workerPid=<pid> workerRss=<MB>` (`ps`; `-` without a worker).
-`--watch N FILE [--then FILE2]` (F-2 watchdog test) opens FILE, waits for idle (at most the
+`--watch N FILE [--then FILE2]` (the watchdog test) opens FILE, waits for idle (at most the
 timeout, then goes on), replaces the text by FILE2's if given (after `IDEIL_WATCH_THEN_MS`
-ms, default 0), and prints every 250 ms for N
-seconds `t=<ms> pid=<worker pid> busy=<bool> cpu=<worker CPU ms> note=<one-shot note or ->`.
-`--then FILE2` with any other query (F-3) opens FILE, waits for idle, opens FILE2 in the same
-engine (as a tab switch does) and answers the query for FILE2.
-`--kernel-check` elaborates with `debug.skipKernelTC` and replays every command
-through lean4lean; it prints the outcome and exits 0 (accepted) or 1.
+ms, default 0), and prints every 250 ms for N seconds
+`t=<ms> pid=<worker pid> busy=<bool> cpu=<worker CPU ms> note=<one-shot note or ->`.
+`--then FILE2` with any other query opens FILE, waits for idle, opens FILE2 in the same
+engine (as a tab switch does) and answers the query for FILE2. `--scenario` runs a fixed
+sequence (an edit, its revert, a header change, its revert, a restart) and prints the state
+after each step.
+
+## Output of the queries
 
 `--hover` prints the hovered range `L:C-L:C`, the signature lines, a `---`
 line and the docstring lines (or `none`). `--goals-structured` prints, per goal,
@@ -59,10 +80,13 @@ line and the docstring lines (or `none`). `--goals-structured` prints, per goal,
 `⊢ type` line; a `[+] ` / `[-] ` prefix marks hypotheses and goals that are
 new in / gone after the tactic; goals are separated by `---`, term goals start
 with an `expected type: L:C-L:C` line; an `accomplished` line follows when there are no
-goals and the enclosing declaration carries Lean's `goalsAccomplished` (E1).
-With `--spans` (E2a) every hypothesis/target line is followed by one indented
+goals and the enclosing declaration carries Lean's `goalsAccomplished`.
+With `--spans` every hypothesis/target line is followed by one indented
 `  @<k>: s-e kind[(name)] …` line per printed line `k` of the type (`@v<k>:` for a
 `let` value); `k`, `s`, `e` are 0-based codepoints into the type text, `[s, e)`.
+`--hover-goal` prints the kind and name of the term at `LINE:COL` (0-based, as in the `@<k>`
+lines) of part `t` (the target), `h<i>` (hypothesis bundle `i`) or `v<i>` (its `let` value) of
+goal `G`, its type, `---`, its docstring and a `def <location>` line (or `none`).
 
 `--def` prints one line per target, `<path> L:C-L:C sel L:C-L:C [module] [fallback]`
 (the module when the target is in another file; `fallback` for the elaborator
@@ -79,16 +103,16 @@ token (length in codepoints), then `covered=<line> complete=<bool>` (`covered`
 (`--top N`, default 20; these are also the resolved ones). `--decl-status` prints one
 `L:C-L:C sel L:C-L:C <kind> <name> <status>[ kernel=<state>][ axioms=a,b][ consts=x,y]`
 line per declaration (`kernel=` only when it ran), then `covered=<line> complete=<bool>`.
-`--audit` (E1b) prints `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type`
+`--audit` prints `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type`
 per constant of the file (1-based line, type newlines as `⏎`).
-`--code-actions` (E3) prints `title<TAB>kind<TAB>preferred=<bool>[<TAB>unavailable: why]` per
+`--code-actions` prints `title<TAB>kind<TAB>preferred=<bool>[<TAB>unavailable: why]` per
 action at the cursor, then `  L:C-L:C -> text` per edit (descending), or `none`.
-`--scratch TEXT` (round 4 B6) elaborates TEXT (`#eval`, `#check`, … ; real newlines separate the
+`--scratch TEXT` elaborates TEXT (`#eval`, `#check`, … ; real newlines separate the
 commands) after FILE's last command (`Engine.evalScratch`) and prints one `L:C severity: message`
 line per message (1-based positions in TEXT, newlines in the message as `⏎`), or `none`.
-All of these but `--symbols` are embedded-only features: with
-`--engine external` they print `unavailable` and exit 0 (`--symbols` asks the server for
-`textDocument/documentSymbol`, WP5-O1).
+All of these but `--symbols` are features the embedded and supervised engines have and the
+external one does not: with `--engine external` they print `unavailable` and exit 0
+(`--symbols` asks the server for `textDocument/documentSymbol`).
 
 Positions are 1-based (line and codepoint column) on the command line and in
 the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout.
@@ -96,50 +120,77 @@ the output. Exit codes: 0 success, 1 usage error, 2 engine failure/timeout.
 
 open Ideil.Engine
 
+/-- The parsed command line (everything but `--serve`). -/
 structure Args where
+  /-- `--engine`: `embedded`, `supervised` or `external`. -/
   engine : String := "embedded"
+  /-- `--timeout`: the goal timeout and the wait for idle (ms). -/
   timeoutMs : Nat := 60000
+  /-- `--diags`: print the diagnostics. -/
   diags : Bool := false
+  /-- `--goals L:C`: print the plain goals there. -/
   goals? : Option Pos := none
+  /-- The file the query is about. -/
   file? : Option System.FilePath := none
+  /-- `--verbose`: timings and the engine's label on stderr. -/
   verbose : Bool := false
+  /-- `--scenario`: run the edit / header change / restart sequence. -/
   scenario : Bool := false
+  /-- `--check`: run `checker` on the file's exported constants. -/
   check : Bool := false
+  /-- `--checker`: the external checker for `--check`. -/
   checker : Ideil.Kernel.Verify.Checker := .conLeche
+  /-- `--kernel-check`: the lean4lean replay. -/
   kernelCheck : Bool := false
+  /-- `--export`: print the NDJSON export. -/
   exportOnly : Bool := false
+  /-- `--hover L:C`. -/
   hover? : Option Pos := none
+  /-- `--goals-structured L:C`. -/
   goals2? : Option Pos := none
+  /-- `--width`: the width structured goals are printed at (at least 10). -/
   width : Nat := 120
-  spans : Bool := false  -- E2a
+  /-- `--spans`: print the spans of structured goals. -/
+  spans : Bool := false
+  /-- `--def L:C`. -/
   def? : Option Pos := none
+  /-- `--refs L:C`. -/
   refs? : Option Pos := none
+  /-- `--rename L:C NEW`. -/
   rename? : Option (Pos × String) := none
+  /-- `--symbols`. -/
   symbols : Bool := false
+  /-- `--tokens`. -/
   tokens : Bool := false
+  /-- `--complete L:C`. -/
   complete? : Option Pos := none
+  /-- `--top`: how many completion items are resolved and printed. -/
   top : Nat := 20
+  /-- `--decl-status`. -/
   declStatus : Bool := false
-  -- E1b
+  /-- `--audit`. -/
   audit : Bool := false
-  -- E4b
+  /-- `--header-cycles N`. -/
   headerCycles? : Option Nat := none
-  -- F-2: `--watch N FILE [--then FILE2]`
+  /-- `--watch N`: seconds to watch the worker. -/
   watch? : Option Nat := none
+  /-- `--then FILE2`: the second file (see the module docstring). -/
   then? : Option System.FilePath := none
-  -- E2b: `--hover-goal L:C G P LINE:COL`
+  /-- `--hover-goal L:C G P LINE:COL`: position, goal index, part, line and column. -/
   hoverGoal? : Option (Pos × Nat × GoalPart × Nat × Nat) := none
-  -- E3: `--code-actions L:C`
+  /-- `--code-actions L:C`. -/
   codeActions? : Option Pos := none
-  -- B6: `--scratch TEXT`
+  /-- `--scratch TEXT`. -/
   scratch? : Option String := none
 
+/-- The usage line printed on a usage error. -/
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
    (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] [--spans] | \
    --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | --code-actions L:C FILE | --scratch TEXT FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
    [--checker con-leche|leanchecker]"
 
+/-- A 1-based `L:C` as a 0-based `Pos`; `none` unless both are numbers ≥ 1. -/
 def parsePos (s : String) : Option Pos := do
   match s.splitOn ":" with
   | [l, c] =>
@@ -149,24 +200,26 @@ def parsePos (s : String) : Option Pos := do
     return ⟨l - 1, c - 1⟩
   | _ => none
 
-/-- E2b: `t` | `h<i>` | `v<i>`. -/
+/-- A goal part: `t` | `h<i>` | `v<i>`. -/
 def parseGoalPart? (s : String) : Option GoalPart :=
   if s == "t" then some .target
   else if s.startsWith "h" then (s.drop 1).toString.toNat?.map .hyp
   else if s.startsWith "v" then (s.drop 1).toString.toNat?.map .value
   else none
 
-/-- E2b: `LINE:COL`, 0-based codepoints into the part's printed text (the `@<k>: s-e`
+/-- `LINE:COL`, 0-based codepoints into the part's printed text (the `@<k>: s-e`
 coordinates of `--goals-structured --spans`). -/
 def parseLineCol? (s : String) : Option (Nat × Nat) := do
   match s.splitOn ":" with
   | [l, c] => return (← l.toNat?, ← c.toNat?)
   | _ => none
 
+/-- `a` updated by the arguments; an error names the first bad one. -/
 partial def parseArgs (a : Args) : List String → Except String Args
   | [] => .ok a
   | "--engine" :: e :: rest =>
-    if e == "embedded" || e == "external" || e == "supervised" then parseArgs { a with engine := e } rest
+    if e == "embedded" || e == "external" || e == "supervised" then
+      parseArgs { a with engine := e } rest
     else .error s!"unknown engine '{e}'"
   | "--timeout" :: t :: rest =>
     match t.toNat? with
@@ -176,7 +229,8 @@ partial def parseArgs (a : Args) : List String → Except String Args
   | "--scenario" :: f :: rest => parseArgs { a with scenario := true, file? := some f } rest
   | "--check" :: f :: rest => parseArgs { a with check := true, file? := some f } rest
   | "--export" :: f :: rest => parseArgs { a with exportOnly := true, file? := some f } rest
-  | "--kernel-check" :: f :: rest => parseArgs { a with kernelCheck := true, file? := some f } rest
+  | "--kernel-check" :: f :: rest =>
+    parseArgs { a with kernelCheck := true, file? := some f } rest
   | "--checker" :: c :: rest =>
     match Ideil.Kernel.Verify.Checker.parse? c with
     | some ch => parseArgs { a with checker := ch } rest
@@ -208,14 +262,15 @@ partial def parseArgs (a : Args) : List String → Except String Args
     | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
   | "--symbols" :: f :: rest => parseArgs { a with symbols := true, file? := some f } rest
   | "--tokens" :: f :: rest => parseArgs { a with tokens := true, file? := some f } rest
-  | "--decl-status" :: f :: rest => parseArgs { a with declStatus := true, file? := some f } rest
-  | "--audit" :: f :: rest => parseArgs { a with audit := true, file? := some f } rest  -- E1b
-  | "--watch" :: n :: f :: rest =>  -- F-2
+  | "--decl-status" :: f :: rest =>
+    parseArgs { a with declStatus := true, file? := some f } rest
+  | "--audit" :: f :: rest => parseArgs { a with audit := true, file? := some f } rest
+  | "--watch" :: n :: f :: rest =>
     match n.toNat? with
     | some k => parseArgs { a with watch? := some k, file? := some f } rest
     | none => .error s!"bad --watch '{n}'"
   | "--then" :: f :: rest => parseArgs { a with then? := some f } rest
-  | "--header-cycles" :: n :: f :: rest =>  -- E4b
+  | "--header-cycles" :: n :: f :: rest =>
     match n.toNat? with
     | some k => parseArgs { a with headerCycles? := some k, file? := some f } rest
     | none => .error s!"bad --header-cycles '{n}'"
@@ -227,39 +282,46 @@ partial def parseArgs (a : Args) : List String → Except String Args
     match n.toNat? with
     | some k => parseArgs { a with top := k } rest
     | none => .error s!"bad --top '{n}'"
-  | "--hover-goal" :: p :: g :: part :: lc :: f :: rest =>  -- E2b
+  | "--hover-goal" :: p :: g :: part :: lc :: f :: rest =>
     match parsePos p, g.toNat?, parseGoalPart? part, parseLineCol? lc with
     | some pos, some gi, some gp, some (l, c) =>
       parseArgs { a with hoverGoal? := some (pos, gi, gp, l, c), file? := some f } rest
-    | _, _, _, _ => .error s!"bad --hover-goal arguments (expected L:C G t|h<i>|v<i> LINE:COL FILE)"
-  | "--spans" :: rest => parseArgs { a with spans := true } rest  -- E2a
-  | "--code-actions" :: p :: f :: rest =>  -- E3
+    | _, _, _, _ =>
+      .error s!"bad --hover-goal arguments (expected L:C G t|h<i>|v<i> LINE:COL FILE)"
+  | "--spans" :: rest => parseArgs { a with spans := true } rest
+  | "--code-actions" :: p :: f :: rest =>
     match parsePos p with
     | some pos => parseArgs { a with codeActions? := some pos, file? := some f } rest
     | none => .error s!"bad position '{p}' (expected L:C, 1-based)"
-  | "--scratch" :: t :: f :: rest => parseArgs { a with scratch? := some t, file? := some f } rest  -- B6
+  | "--scratch" :: t :: f :: rest => parseArgs { a with scratch? := some t, file? := some f } rest
   | "--width" :: w :: rest =>
     match w.toNat? with
-    | some n => if n ≥ 10 then parseArgs { a with width := n } rest else .error s!"bad width '{w}'"
+    | some n =>
+      if n ≥ 10 then parseArgs { a with width := n } rest else .error s!"bad width '{w}'"
     | none => .error s!"bad width '{w}'"
   | x :: _ => .error s!"unexpected argument '{x}'"
 
+/-- `p` as 1-based `L:C`. -/
 def fmtPos (p : Pos) : String := s!"{p.line + 1}:{p.col + 1}"
 
+/-- `L:C-L:C severity: message`, newlines in the message as `⏎`. -/
 def fmtDiag (d : Diagnostic) : String :=
   let msg := d.message.replace "\n" "⏎"
   s!"{fmtPos d.range.start}-{fmtPos d.range.stop} {d.severity}: {msg}"
 
+/-- `r` as 1-based `L:C-L:C`. -/
 def fmtRange (r : Range) : String := s!"{fmtPos r.start}-{fmtPos r.stop}"
 
+/-- `--hover`'s output (see the module docstring). -/
 def fmtHover (h : HoverInfo) : String :=
   "\n".intercalate ([fmtRange h.range] ++ (if h.signature.isEmpty then [] else [h.signature]) ++
     ["---"] ++ (if h.doc.isEmpty then [] else [h.doc]))
 
+/-- The `[+] ` / `[-] ` prefix of an inserted / removed hypothesis or goal. -/
 def marks (ins rem : Bool) : String :=
   if ins then "[+] " else if rem then "[-] " else ""
 
-/-- E2a: `kind[(name)]`. -/
+/-- A span kind as `kind[(name)]`. -/
 def fmtSpanKind : SpanKind → String
   | .const n => s!"const({n})"
   | .local => "local"
@@ -269,12 +331,14 @@ def fmtSpanKind : SpanKind → String
   | .mvar => "mvar"
   | .other => "other"
 
-/-- E2a: one `  @<k>: s-e kind …` line per printed line (`pre` = `""` for types, `"v"` for
+/-- One `  @<k>: s-e kind …` line per printed line (`pre` = `""` for types, `"v"` for
 values); `k`, `s`, `e` are 0-based codepoints into the type/value string, `[s, e)`. -/
 def fmtSpans (pre : String) (lines : Array (Array Span)) : Array String :=
   lines.mapIdx fun k sps =>
-    s!"  @{pre}{k}:" ++ String.join (sps.toList.map fun sp => s!" {sp.start}-{sp.stop} {fmtSpanKind sp.kind}")
+    s!"  @{pre}{k}:" ++
+      String.join (sps.toList.map fun sp => s!" {sp.start}-{sp.stop} {fmtSpanKind sp.kind}")
 
+/-- One structured goal as `--goals-structured` prints it. -/
 def fmtGoal (g : Goal) (spans := false) : String := Id.run do
   let mut ls : Array String := #[]
   if let some n := g.userName? then ls := ls.push s!"case {n}"
@@ -288,6 +352,7 @@ def fmtGoal (g : Goal) (spans := false) : String := Id.run do
   if spans then ls := ls ++ fmtSpans "" g.typeSpans
   return "\n".intercalate ls.toList
 
+/-- `--goals-structured`'s output (see the module docstring). -/
 def fmtStructuredGoals (gs : StructuredGoals) (spans := false) : String :=
   let body := if gs.goals.isEmpty then "no goals" else
     "\n---\n".intercalate (gs.goals.map (fmtGoal · spans)).toList
@@ -303,14 +368,17 @@ def substPath (subst : List (String × String)) (path : String) : String :=
   | some (dir, name) => name ++ (path.drop dir.length).toString
   | none => path
 
+/-- A definition target as `--def` prints it, paths substituted by `subst`. -/
 def fmtLocation (subst : List (String × String)) (l : Location) : String :=
   let m := match l.module? with | some m => s!" {m}" | none => ""
   let fb := if l.isFallback then " fallback" else ""
   s!"{substPath subst l.path.toString} {fmtRange l.range} sel {fmtRange l.selection}{m}{fb}"
 
+/-- An outline entry as `--symbols` prints it. -/
 def fmtSymbol (s : Symbol) : String :=
   "".pushn ' ' (2 * s.depth) ++ s!"{s.name} {s.kind.name} {fmtRange s.range}"
 
+/-- A semantic token as `--tokens` prints it. -/
 def fmtToken (t : Token) : String :=
   s!"{t.line + 1}:{t.col + 1}+{t.len} {t.kind.name}"
 
@@ -320,24 +388,28 @@ def completionKindName : CompletionKind → String
   | .theorem | .constant => "other"
   | k => k.name
 
+/-- A completion item as `--complete` prints it. -/
 def fmtCompletion (c : CompletionItem) : String :=
   s!"{c.label}\t{completionKindName c.kind}\t{(c.detail?.getD "").replace "\n" "⏎"}"
 
+/-- A declaration's status as `--decl-status` prints it. -/
 def fmtDeclStatus (d : DeclStatus) : String :=
   let names (ns : Array Lean.Name) := ",".intercalate (ns.map toString).toList
-  let kernel := if d.kernel == .notRun then "" else s!" kernel={Embedded.KernelState.name d.kernel}"
+  let kernel :=
+    if d.kernel == .notRun then "" else s!" kernel={Embedded.KernelState.name d.kernel}"
   let axioms := if d.axioms.isEmpty then "" else s!" axioms={names d.axioms}"
   let consts := if d.constants.isEmpty then "" else s!" consts={names d.constants}"
   s!"{fmtRange d.range} sel {fmtRange d.selection} {Embedded.DeclKind.name d.kind} {d.name} \
     {Embedded.DeclState.name d.status}{kernel}{axioms}{consts}"
 
-/-- E1b: `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type` (1-based line,
+/-- An audit entry: `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type` (1-based line,
 newlines in the type as `⏎`). -/
 def fmtAuditDecl (d : AuditDecl) : String :=
   let axioms := ",".intercalate (d.axioms.map toString).toList
   s!"{d.name}\t{Embedded.DeclKind.name d.kind}\t{d.line + 1}\tsorry={d.hasSorry}\taxioms={axioms}\t\
     {d.typeText.replace "\n" "⏎"}"
 
+/-- Prints each line, or `none` when there are none. -/
 def printLines (ls : Array String) : IO Unit :=
   if ls.isEmpty then IO.println "none" else for l in ls do IO.println l
 
@@ -366,7 +438,7 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
   return ok
 
 /-- `--check`, `--kernel-check` and `--export`. The in-process embedded engine unless
-`--engine supervised` (E4b: then `verify`/`kernelCheck` run in the worker; `--export` needs the
+`--engine supervised` (then `verify`/`kernelCheck` run in the worker; `--export` needs the
 environment here and stays embedded). -/
 def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   let text ← IO.FS.readFile file
@@ -425,12 +497,12 @@ def toggleImport (text : String) : String := Id.run do
   let l' := if l.startsWith "-- " then (l.drop 3).toString else "-- " ++ l
   return "\n".intercalate (ls.set i l')
 
-/-- F-2: `--watch N FILE [--then FILE2]`, the watchdog test of `tests/engine/run.sh`. -/
+/-- `--watch N FILE [--then FILE2]`, the watchdog test of `tests/engine/run.sh`. -/
 def watch (eng : Engine) (a : Args) (n : Nat) : IO UInt32 := do
   let _ ← eng.waitIdle a.timeoutMs
   if let some f := a.then? then
-    -- F-V (QA6-520 test): `IDEIL_WATCH_THEN_MS` waits before the update, so the watchdog has
-    -- taken its baseline on FILE first
+    -- `IDEIL_WATCH_THEN_MS` waits before the update, so the watchdog has taken its baseline on
+    -- FILE first
     let d := ((← IO.getEnv "IDEIL_WATCH_THEN_MS").bind String.toNat?).getD 0
     if d > 0 then IO.sleep d.toUInt32
     eng.update 1 (← IO.FS.readFile f)
@@ -448,7 +520,7 @@ def watch (eng : Engine) (a : Args) (n : Nat) : IO UInt32 := do
   eng.shutdown
   return 0
 
-/-- E4b: `--header-cycles N FILE`, the memory check of `tests/engine/run.sh`. Every header
+/-- `--header-cycles N FILE`, the memory check of `tests/engine/run.sh`. Every header
 change imports again; the supervised engine does it in a new worker, so the parent's RSS
 stays flat. Exit 2 when a cycle does not reach idle. -/
 def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32 := do
@@ -469,25 +541,26 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
   eng.shutdown
   return if ok then 0 else 2
 
+/-- Runs the query `a` against `file` and prints the answer; the exit code. -/
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
-  -- editor features are embedded-only (PLAN-2): the external engine has none but `--symbols`
-  -- (WP5-O1: `textDocument/documentSymbol`)
+  -- the external engine has none of the editor features but `--symbols`
+  -- (`textDocument/documentSymbol`)
   let feature := a.hover?.isSome || a.goals2?.isSome || a.def?.isSome || a.refs?.isSome ||
     a.rename?.isSome || a.tokens || a.complete?.isSome || a.declStatus || a.audit ||
-    a.hoverGoal?.isSome || a.codeActions?.isSome || a.scratch?.isSome  -- B6
+    a.hoverGoal?.isSome || a.codeActions?.isSome || a.scratch?.isSome
   if a.engine == "external" && feature then
     IO.println "unavailable"
     return 0
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
-  -- WP-05: inside a Lake workspace the external server runs in the root with
-  -- the project's toolchain, and the embedded engine gets Lake's search path;
-  -- outside one, the server runs next to the file and embedded uses the sysroot
+  -- inside a Lake workspace the external server runs in the root with the project's toolchain,
+  -- and the embedded engine gets Lake's search path; outside one, the server runs next to the
+  -- file and embedded uses the sysroot
   let (eng, info) ← if a.engine == "external" then
       Ideil.Project.createExternal file (goalTimeoutMs := a.timeoutMs)
     else if a.engine == "supervised" then
-      -- E4a: same as embedded, in a worker; the CLI's embedded engine has no `#eval` display
+      -- same as embedded, in a worker; the tool's embedded engine has no `#eval` display
       Ideil.Project.createSupervised file (goalTimeoutMs := a.timeoutMs) (interp := false)
     else
       Ideil.Project.createEmbedded file (goalTimeoutMs := a.timeoutMs)
@@ -510,7 +583,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     IO.eprintln s!"engine timeout after {a.timeoutMs} ms"
     eng.shutdown
     return 2
-  -- F-3 (QA6-302): `--then FILE2` without `--watch` opens FILE2 next in the same engine (a tab
+  -- `--then FILE2` without `--watch` opens FILE2 next in the same engine (a tab
   -- switch: the supervised engine respawns its worker with the search path computed for FILE)
   -- and every query below is about FILE2
   let file ← match a.then?, a.watch? with
@@ -593,14 +666,11 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
     | some ds =>
       for d in ds.decls do IO.println ((fmtDeclStatus d).replace uri "$URI")
       IO.println s!"covered={ds.coveredThroughLine} complete={ds.complete}"
-  -- E1b begin
   if a.audit then
     let uri := toString (← pathToUri file)
     match ← eng.auditDecls with
     | none => IO.println "none"
     | some ds => printLines (ds.map fun d => (fmtAuditDecl d).replace uri "$URI")
-  -- E1b end
-  -- E2b begin
   if let some (pos, g, part, l, c) := a.hoverGoal? then
     match ← eng.hoverGoalTerm pos g part l c a.width with
     | none => IO.println "none"
@@ -614,7 +684,8 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
         ps.flatMapM fun (d, n) => do
           let r : System.FilePath ← (IO.FS.realPath d <|> pure d)
           return if r.toString == d then [(d, n)] else [(d, n), (r.toString, n)]
-      let subst ← withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
+      let subst ←
+        withReal ([(sys.toString, "$SYSROOT")] ++ rootSubst ++ [(dir.toString, "$DIR")])
       IO.println (h.kind ++ (h.name?.map (" " ++ ·)).getD "")
       IO.println h.typeText
       IO.println "---"
@@ -623,8 +694,6 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
         let l ← if l.path.toString.isEmpty || l.path.isAbsolute then pure l
           else pure { l with path := ← Ideil.Project.absolutize l.path }
         IO.println s!"def {fmtLocation subst l}"
-  -- E2b end
-  -- E3 begin
   if let some pos := a.codeActions? then
     let cas ← eng.codeActionsAt ⟨pos, pos⟩
     if cas.isEmpty then IO.println "none"
@@ -632,12 +701,10 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
       let un := (ca.unavailable?.map (s!"\tunavailable: " ++ ·)).getD ""
       IO.println s!"{ca.title}\t{ca.kind?.getD "-"}\tpreferred={ca.isPreferred}{un}"
       for e in ca.edits do IO.println s!"  {fmtRange e.range} -> {e.newText.replace "\n" "⏎"}"
-  -- E3 end
-  -- B6 begin
   if let some t := a.scratch? then
     let ds ← eng.evalScratch t
-    printLines (ds.map fun d => s!"{fmtPos d.range.start} {d.severity}: {d.message.replace "\n" "⏎"}")
-  -- B6 end
+    printLines (ds.map fun d =>
+      s!"{fmtPos d.range.start} {d.severity}: {d.message.replace "\n" "⏎"}")
   if feature then
     if let some e := (← eng.status).lastError then
       IO.eprintln s!"engine error: {e}"
@@ -646,7 +713,7 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   eng.shutdown
   return 0
 
-/-- E4a: `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
+/-- `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
 the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). -/
 def serve (args : List String) : IO UInt32 := do
   match Ideil.Engine.Worker.parseArgs {} args with
@@ -657,6 +724,7 @@ def serve (args : List String) : IO UInt32 := do
     Ideil.Engine.Worker.serve wa (← IO.Process.getPID).toNat (fun c => IO.Process.exit c)
     return 0
 
+/-- The entry point: `--serve` runs the worker, anything else one query (`run`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--serve" :: rest := args then return ← serve rest
   match parseArgs {} args with

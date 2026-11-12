@@ -1,8 +1,12 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Ideil.Engine.Embedded.Requests
 
 /-!
-# Embedded engine: message tags and declaration status (E1a)
+# Embedded engine: message tags, declaration status and the audit
 
 `tagOf` reads the tag IDEiL cares about straight from a `Lean.Message` (the LSP
 conversion maps `hasSorry` to nothing and drops silent messages), and
@@ -15,15 +19,21 @@ of its subtree has (`treeFinished`; the `goalsAccomplished` task is a child that
 after the main one). Declarations come from the command syntax (`declsOfStx`, a port of
 the declaration case of `handleDocumentSymbol` plus `mutual`); a finished command's
 diagnostics, new constants and their axioms are computed once per `(gen, command index)`
-(`State.statusCache`) and classified by `classify`. See docs/plan3/engine.md §2.1 and
-docs/decisions/WP3-E1a-decl-status.md.
+(`State.statusCache`) and classified by `classify`.
+
+`auditDecls` lists the file's own constants with their types and axioms once the version is
+fully elaborated (the Comparator audit).
+
+## References
+
+* `docs/decisions/WP3-E1a-decl-status.md`: the design of the declaration status.
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Language Lean.Server
 
-/-! ## Tags -/
+/-! ### Tags -/
 
 /-- goalsAccomplished > hasSorry > `Tactic.unsolvedGoals` > unused variable > deprecated. -/
 def tagOf (m : Message) : Option DiagTag :=
@@ -54,7 +64,7 @@ def convertMessages (text : FileMap) (log : MessageLog) :
         visible := visible.push d
   return (visible, silent)
 
-/-! ## Snapshot helpers -/
+/-! ### Snapshot helpers -/
 
 /-- Every task of the subtree has finished (never blocks). -/
 partial def treeFinished (t : SnapshotTree) : BaseIO Bool := do
@@ -75,16 +85,22 @@ partial def treeDiags (text : FileMap) (t : SnapshotTree) :
     s := s ++ s'
   return (v, s)
 
-/-! ## Declarations of a command -/
+/-! ### Declarations of a command -/
 
 /-- A declaration as written, before status. -/
 structure RawDecl where
+  /-- The name as written (`DeclStatus.name`). -/
   name : String
+  /-- What kind of command it is. -/
   kind : DeclKind
+  /-- The whole declaration command. -/
   range : Range
+  /-- The name's syntax (or the instance's type, or the keyword of an `example`). -/
   selection : Range
   deriving BEq, Repr, Inhabited
 
+/-- The declaration kind of a `Lean.Parser.Command` node kind (`classInductive` and
+`coinductive` count as `inductive`). -/
 def declKindOf (k : SyntaxNodeKind) : DeclKind :=
   if k == `Lean.Parser.Command.«theorem» then .theorem
   else if k == `Lean.Parser.Command.definition then .definition
@@ -98,18 +114,22 @@ def declKindOf (k : SyntaxNodeKind) : DeclKind :=
   else if k == `Lean.Parser.Command.«opaque» then .opaque
   else .other
 
+/-- The kind's name (the constructor's), as `ideil-engine --decl-status` prints it. -/
 def DeclKind.name : DeclKind → String
   | .theorem => "theorem" | .definition => "definition" | .abbrev => "abbrev"
   | .example => "example" | .instance => "instance" | .inductive => "inductive"
   | .structure => "structure" | .axiom => "axiom" | .opaque => "opaque" | .other => "other"
 
+/-- The state's name (the constructor's). -/
 def DeclState.name : DeclState → String
   | .pending => "pending" | .error => "error" | .sorry => "sorry" | .warning => "warning"
   | .accomplished => "accomplished" | .ok => "ok"
 
+/-- The kernel state's name (the constructor's). -/
 def KernelState.name : KernelState → String
   | .notRun => "notRun" | .pending => "pending" | .verified => "verified" | .failed => "failed"
 
+/-- The codepoint range of `stx`; `none` for syntax without position. -/
 def stxRange (text : FileMap) (stx : Syntax) : Option Range := do
   let r ← stx.getRange?
   return ⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩
@@ -138,7 +158,7 @@ partial def declsOfStx (text : FileMap) (stx : Syntax) : Array RawDecl :=
       | none => #[]
   else #[]
 
-/-! ## Classification -/
+/-! ### Classification -/
 
 /-- `inside`: visible diagnostics starting within the declaration; `silent`: tagged silent
 ones there; `axioms`: of its constants. Worst first, see `DeclState`. -/
@@ -151,7 +171,7 @@ def classify (finished : Bool) (inside : Array Diagnostic) (silent : Array Diagn
   else if silent.any (·.tag? == some .goalsAccomplished) then .accomplished
   else .ok
 
-/-! ## Constants of a command -/
+/-! ### Constants of a command -/
 
 /-- Constants in `env` that are not in `prev` (the previous command's environment). -/
 def newConstNames (prev env : Environment) : Array Name :=
@@ -165,11 +185,14 @@ def isUserConst (env : Environment) (n : Name) : Bool :=
   !(privateToUserName n).isInternalDetail && !isAuxRecursor env n && !isNoConfusion env n &&
     !isRecCore env n
 
+/-- `ns` sorted by their string form, duplicates removed. -/
 def sortNames (ns : Array Name) : Array Name :=
   (ns.qsort fun a b => a.toString < b.toString).toList.eraseDups.toArray
 
-def computeCmd (text : FileMap) (prev env : Environment) (elabSnap : Language.Lean.CommandElaboratingSnapshot) :
-    IO CmdData := do
+/-- The data of one finished command: its subtree's diagnostics and the user constants it added
+(`env` against `prev`), with selection start and axioms. -/
+def computeCmd (text : FileMap) (prev env : Environment)
+    (elabSnap : Language.Lean.CommandElaboratingSnapshot) : IO CmdData := do
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
   let names := sortNames ((newConstNames prev env).filter (isUserConst env))
   let ctx : Core.Context := { fileName := "<ideil-status>", fileMap := text }
@@ -196,13 +219,15 @@ def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := 
 def statusesOf (raws : Array RawDecl) (data? : Option CmdData) : Array DeclStatus :=
   match data? with
   | none => raws.map fun r =>
-    { name := r.name, kind := r.kind, range := r.range, selection := r.selection, status := .pending }
+    { name := r.name, kind := r.kind, range := r.range, selection := r.selection,
+      status := .pending }
   | some data => Id.run do
     -- attach each constant: selection containment, else range containment (`where`
     -- helpers, generated instances), else the only declaration of the command
     let owner (sel? : Option Pos) : Option Nat :=
       match sel? with
-      | some p => raws.findIdx? (·.selection.containsPos p) <|> raws.findIdx? (·.range.containsPos p)
+      | some p =>
+        raws.findIdx? (·.selection.containsPos p) <|> raws.findIdx? (·.range.containsPos p)
       | none => none
     let mut consts : Array (Array (Name × Array Name)) := raws.map fun _ => #[]
     for (n, sel?, ax) in data.consts do
@@ -268,6 +293,8 @@ def declsOfDoc (st : State) (d : DocState) : IO (Array DeclStatus × Nat × Bool
   let decls := out.qsort fun a b => compare a.range.start b.range.start == .lt
   return (decls, covered?.getD endLine, complete)
 
+/-- `Engine.declStatus`: after the processor hand-off (up to the goal timeout), the statuses of
+the latest version as far as it is elaborated; never waits for elaboration. -/
 def declStatus (st : State) : IO (Option DeclStatuses) := do
   -- make sure the latest `update` has reached the processor
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
@@ -279,7 +306,7 @@ def declStatus (st : State) : IO (Option DeclStatuses) := do
     st.lastError.set (some s!"declStatus: {e}")
     return none
 
-/-! ## Audit (E1b) -/
+/-! ### Audit -/
 
 /-- Audit kind of a constant: from its `ConstantInfo`; instances via `isInstanceCore`,
 `abbrev` via reducibility, structures via `isStructure`. -/
@@ -339,7 +366,8 @@ def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
     return out
   try
     let (ds, _, _) ← act.toIO ctx { env }
-    return some (ds.qsort fun a b => a.line < b.line || (a.line == b.line && a.name.toString < b.name.toString))
+    return some (ds.qsort fun a b =>
+      a.line < b.line || (a.line == b.line && a.name.toString < b.name.toString))
   catch e =>
     st.lastError.set (some s!"auditDecls: {e}")
     return none

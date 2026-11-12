@@ -1,14 +1,18 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Std.Sync.Mutex
 import Ideil.Engine.Embedded
 import Ideil.Engine.Protocol
 import Ideil.Rt.IO
 
 /-!
-# Engine worker (`ideil-engine --serve`, E4a)
+# Engine worker
 
-Runs today's embedded engine in its own process so that the parent (`Ideil.Engine.Supervised`)
-can reclaim its memory by killing it: imported environments are never freed in-process
-(docs/decisions/WP2-F1a-memory.md).
+The worker process of the supervised engine (`ideil-engine --serve`): it runs the embedded engine
+in its own process so that the parent (`Ideil.Engine.Supervised`) can reclaim its memory by
+ending it, since imported environments are never freed inside a process.
 
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
                          [--interp] [--goal-timeout MS]
@@ -20,27 +24,45 @@ under one mutex. A poller pushes `Notify.status` and `Notify.diagnostics` when t
 (every 50 ms; diagnostics at most 10/s while busy), and the same push runs, forced, right
 before each response: a `waitIdle` answer therefore always follows the final diagnostics.
 
-EOF on stdin (the parent died) and `shutdown` end the process with exit code 0.
-`IDEIL_FAULT=worker-exit-on-goals` exits with code 3 on the first `goalsAt` (crash test);
+EOF on stdin (the parent died), a failed write to stdout and `shutdown` end the process with
+exit code 0. Two fault hooks let the tests produce failures on demand:
+`IDEIL_FAULT=worker-exit-on-goals` exits with code 3 on the first `goalsAt` (a crash), and
 `IDEIL_FAULT=worker-hang-hello` sleeps `IDEIL_FAULT_HANG_MS` (default 60 000) before it starts
-and says `hello` (F-4, QA6-102: a worker frozen by a macOS permission prompt).
+and says `hello` (a worker frozen, as by a macOS permission prompt).
+
+## Implementation notes
+
 Process exit and the pid come from the caller (`EngineMain`), which keeps this module free of
-the toolchain's process API (docs/PURITY.md).
+the toolchain's process API.
+
+## References
+
+* `docs/decisions/WP2-F1a-memory.md`: why imported environments are never freed in-process.
+* `docs/PURITY.md`: which modules may use the toolchain's process API.
 -/
 
 namespace Ideil.Engine.Worker
 
 open Ideil.Engine.Protocol Ideil.Rt.IO
 
+/-- The worker's command line (everything after `--serve`). -/
 structure Args where
+  /-- The `.olean` search path (`--search-path`, repeatable). -/
   searchPath : Array System.FilePath := #[]
+  /-- Shared libraries to load before elaborating (`--dynlib`, repeatable). -/
   dynlibs : Array System.FilePath := #[]
+  /-- Source roots for go to definition (`--src-root`, repeatable; `Ideil.Engine.SrcPath`). -/
   srcRoots : Array System.FilePath := #[]
+  /-- Skip the kernel's type check of declarations (`--skip-kernel-tc`). -/
   skipKernelTC : Bool := false
+  /-- Turn on the `#eval` display through IDEiL's IR interpreter (`--interp`,
+  `Embedded.interpDisplay`). -/
   interp : Bool := false
+  /-- The embedded engine's goal timeout, in ms (`--goal-timeout`). -/
   goalTimeoutMs : Nat := 5000
   deriving Inhabited
 
+/-- `a` updated by the worker arguments; an error names the first bad one. -/
 def parseArgs (a : Args) : List String → Except String Args
   | [] => .ok a
   | "--search-path" :: p :: rest => parseArgs { a with searchPath := a.searchPath.push p } rest
@@ -64,14 +86,21 @@ def Args.toList (a : Args) : Array String := Id.run do
   if a.interp then out := out.push "--interp"
   out ++ #["--goal-timeout", toString a.goalTimeoutMs]
 
+/-- The worker's output side, shared by the reader thread, the query tasks and the poller. -/
 structure Out where
+  /-- Held for every line written to stdout, so lines never interleave. -/
   lock : Std.Mutex Unit
   /-- Mutations applied so far (`Notify.*.seq`). -/
   seq : IO.Ref Nat
+  /-- The last status pushed, with its `seq`. -/
   sentStatus : IO.Ref (Option (Nat × EngineStatus))
+  /-- The last diagnostics pushed, with their `seq`. -/
   sentDiags : IO.Ref (Option (Nat × Array Diagnostic))
+  /-- The number of diagnostics pushes so far (`Notify.diagnostics`' `rev`). -/
   rev : IO.Ref Nat
+  /-- When the last diagnostics push went out (`IO.monoMsNow`). -/
   lastDiagMs : IO.Ref Nat
+  /-- Ends the process with an exit code (given by the caller). -/
   exit : UInt8 → IO Unit
 
 /-- Writes one line; a dead parent ends the worker. Call under `o.lock`. -/
@@ -97,6 +126,7 @@ def pushState (o : Out) (eng : Engine) (force : Bool) : IO Unit := do
       o.sentDiags.set (some (s1, ds))
       o.lastDiagMs.set now
 
+/-- Sends the answer `r` to request `id`, after a forced push of the status and diagnostics. -/
 def respond (o : Out) (eng : Engine) (id : Nat) (r : Resp) : IO Unit :=
   o.lock.atomically (m := IO) do
     pushState o eng true
@@ -118,11 +148,14 @@ def query (eng : Engine) : Req → IO Resp
   | .auditDecls => return .audit (← eng.auditDecls)
   | .kernelCheck => return .kernel (← eng.kernelCheck)
   | .verify checker t => return .verdict (← eng.verify checker t)
-  | .hoverGoalTerm pos g part line col w => return .goalHover (← eng.hoverGoalTerm pos g part line col w)
+  | .hoverGoalTerm pos g part line col w =>
+    return .goalHover (← eng.hoverGoalTerm pos g part line col w)
   | .codeActionsAt r => return .codeActions (← eng.codeActionsAt r)
-  | .evalScratch t => return .scratch (← eng.evalScratch t)  -- B6
+  | .evalScratch t => return .scratch (← eng.evalScratch t)
   | r => return .error s!"not a query: {repr r}"
 
+/-- The worker's main loop: creates the embedded engine, says `hello` with `pid`, starts the
+50 ms poller and serves requests from stdin until EOF or `shutdown`; then calls `exit 0`. -/
 partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit := do
   if (← IO.getEnv "IDEIL_FAULT") == some "worker-hang-hello" then
     IO.sleep (((← IO.getEnv "IDEIL_FAULT_HANG_MS").bind String.toNat?).getD 60000).toUInt32

@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean.Data.Lsp
 import Std.Sync.Mutex
 import Ideil.Engine.Types
@@ -15,15 +19,33 @@ on the pipe:
 * `textDocument/publishDiagnostics` and `$/lean/fileProgress` are folded into refs,
 * `textDocument/waitForDiagnostics` implements `waitIdle`,
 * `$/lean/plainGoal` (falling back to `$/lean/plainTermGoal`) implements `goalsAt`,
-* `textDocument/documentSymbol` implements `symbols` (WP5-O1).
+* `textDocument/documentSymbol` implements `symbols`.
 
-A dead child is reported through `status.lastError`; `restart` respawns it.
+The other `Engine` fields stay at their defaults. A dead child is reported through
+`status.lastError`; `restart` respawns it. A request that times out is cancelled with
+`$/cancelRequest`; a request to a dead server is sent into nothing and times out.
+
+## Implementation notes
+
+The server's positions are UTF-16 and refer to the version they were computed for, so the
+engine keeps the texts of the last eight versions (`State.texts`) and converts each late
+message against its own version's text.
+
+The server sends a `$/lean/fileProgress` notification for every command it elaborates
+(thousands a second on a long file of short declarations), so the reader recognises one from its
+bytes without parsing the JSON (`fastProgressBytes?`) and drops busy ones that arrive within
+`progressEveryMs` of the last one it handled; the newest dropped one is kept and read by
+`status`, and the final one (nothing processing) is always read.
+
+For a project on another toolchain the engine runs that toolchain's `lean` by full path
+(`leanCmd`); the server's file worker then runs `lake setup-file` itself.
 -/
 
 namespace Ideil.Engine.External
 
 open Lean Lean.Lsp Lean.JsonRpc
 
+/-- All three of the server's standard streams are pipes. -/
 def stdioCfg : IO.Process.StdioConfig where
   stdin := .piped
   stdout := .piped
@@ -32,36 +54,55 @@ def stdioCfg : IO.Process.StdioConfig where
 /-- The connection to one `lean --server`: its `Client.Link` (generation, liveness, exit code),
 the child and its stdin. -/
 structure Conn extends Client.Link where
+  /-- The server process. -/
   child : IO.Process.Child stdioCfg
+  /-- The server's stdin, where frames are written (under the client's write lock). -/
   stdin : IO.FS.Stream
 
+/-- The open document as the server knows it. -/
 structure DocInfo where
+  /-- The document's path. -/
   path : System.FilePath
+  /-- Its `file://` URI (`pathToUri`), which names it in every message. -/
   uri : DocumentUri
+  /-- The version last sent (`didOpen` is version 0). -/
   version : Nat
+  /-- The text of that version, for position conversions. -/
   text : FileMap
+  /-- The same text as a string, with `\r\n` normalised to `\n` (what is sent). -/
   raw : String
 
+/-- The engine's state, shared by the UI thread, the reader and the stderr task. -/
 structure State where
+  /-- The current server; `none` before the first spawn and after a kill. -/
   conn : IO.Ref (Option Conn)
   /-- Ids (from 0), pending requests, the write lock, generations and the stderr tail. -/
   client : Client.Client RequestID Json
+  /-- The open document; `none` before `openDoc`. -/
   doc : IO.Ref (Option DocInfo)
   /-- Texts of recent versions, to convert UTF-16 positions of late messages. -/
   texts : IO.Ref (Array (Nat × FileMap))
   /-- Merged raw diagnostics and the version they belong to. -/
   diagParams : IO.Ref (Option (Nat × PublishDiagnosticsParams))
+  /-- `diagParams` converted and sorted (`Engine.diagnostics`). -/
   diags : IO.Ref (Array Diagnostic)
+  /-- Set by `didOpen` / `didChange`; cleared by an idle or fatal progress, `waitIdle` and
+  the server's exit. -/
   busy : IO.Ref Bool
+  /-- The line being elaborated, from the latest progress. -/
   progressLine : IO.Ref (Option Nat)
-  /-- A3 (QA8-318): the newest busy `fileProgress` body the reader dropped unread (rate limit);
+  /-- The newest busy `fileProgress` body the reader dropped unread (rate limit);
   `status` reads it, so the last progress before a quiet spell (a `fatalError`, too) is not lost. -/
   pendingProgress : IO.Ref (Option ByteArray)
+  /-- The last engine-level failure (exit report, crashed file worker, write or parse error). -/
   lastError : IO.Ref (Option String)
+  /-- How long a goal or outline request waits (ms). -/
   goalTimeoutMs : Nat
+  /-- The server's working directory (the project root). -/
   cwd : Option System.FilePath
+  /-- Arguments after `--server`. -/
   serverArgs : Array String
-  /-- The `lean` executable (WP-05: a Lake project's toolchain, by full path). -/
+  /-- The `lean` executable (for a Lake project, its toolchain's, by full path). -/
   leanCmd : String := "lean"
 
 /-- Writes one LSP message to the server (nothing without a live server). -/
@@ -71,6 +112,7 @@ def send (st : State) (msg : JsonRpc.Message) : IO Unit := do
     (do c.stdin.putStr (Client.lspFrame (toJson msg).compress); c.stdin.flush)
     fun e => st.lastError.set (some s!"write to lean --server failed: {e}")
 
+/-- Sends a notification. -/
 def notify {α : Type} [ToJson α] (st : State) (method : String) (params : α) : IO Unit :=
   send st (Notification.mk method params)
 
@@ -86,9 +128,13 @@ def await (st : State) (id : RequestID) (p : IO.Promise (Except String Json))
     (timeoutMs : Nat) : IO (Option (Except String Json)) :=
   st.client.await id p timeoutMs (notify st "$/cancelRequest" (CancelParams.mk id))
 
+/-- The remembered text of version `v`, if it is among the last eight. -/
 def textForVersion (st : State) (v : Nat) : IO (Option FileMap) := do
   return (← st.texts.get).findSome? fun (v', t) => if v == v' then some t else none
 
+/-- Folds a `publishDiagnostics` for the open document into the state: stale versions are
+dropped, those of the same version merged (the server publishes incrementally); the result is
+converted against its own version's text. -/
 def handleDiagnostics (st : State) (p : PublishDiagnosticsParams) : IO Unit := do
   let some d ← st.doc.get | return
   if p.uri != d.uri then return
@@ -104,6 +150,7 @@ def handleDiagnostics (st : State) (p : PublishDiagnosticsParams) : IO Unit := d
   let some text ← textForVersion st v | return
   st.diags.set <| sortDiagnostics <| merged.diagnostics.filterMap (Diagnostic.ofLsp? text)
 
+/-- `lastError` while the server's file worker is crashed (a `fatalError` progress). -/
 def workerCrashedMsg : String :=
   "Lean worker crashed (likely a stack overflow or a bug)"
 
@@ -114,9 +161,9 @@ def handleProgressOf (st : State) (uri : String) (version? : Option Nat) (fatal 
     (first? : Option Nat) : IO Unit := do
   let some d ← st.doc.get | return
   if uri != d.uri then return
-  -- The watchdog reports a crashed `lean --worker` as one `fatalError` range
-  -- (and restarts the worker only on the next `didChange`). Surface it as an
-  -- error instead of "busy" forever (QA1-05, WP-08); any version.
+  -- The server's watchdog reports a crashed `lean --worker` as one `fatalError` range (and
+  -- restarts the worker only on the next `didChange`). Surface it as an error instead of
+  -- "busy" forever; any version.
   if fatal then
     st.lastError.set (some workerCrashedMsg)
     st.busy.set false
@@ -128,14 +175,17 @@ def handleProgressOf (st : State) (uri : String) (version? : Option Nat) (fatal 
   st.busy.set first?.isSome
   st.progressLine.set first?
 
+/-- Folds a parsed `$/lean/fileProgress` into the state (`handleProgressOf`). -/
 def handleProgress (st : State) (p : LeanFileProgressParams) : IO Unit :=
   handleProgressOf st p.textDocument.uri p.textDocument.version?
     (p.processing.any (·.kind == .fatalError)) (p.processing[0]?.map (·.range.start.line))
 
-/-! A3 (QA8-318): `$/lean/fileProgress` comes for every command the worker elaborates; reading it
-with a full JSON parse was most of the reader thread's time on a big file. The reader takes each
-message's body as bytes and reads these few fields straight from them (byte search, the first
-range only); anything it cannot read (and every other message) goes through `Json.parse`. -/
+/-! ### Progress without a JSON parse
+
+`$/lean/fileProgress` comes for every command the server elaborates; a full JSON parse of each
+would take most of the reader thread's time on a big file. The reader takes each message's body
+as bytes and reads these few fields straight from them (byte search, the first range only);
+anything it cannot read (and every other message) goes through `Json.parse`. -/
 
 /-- The index just after the first `pat` in `b` at or after `i`. -/
 private def findAfter (b pat : ByteArray) (i : Nat := 0) : Option Nat := Id.run do
@@ -180,6 +230,8 @@ def fastProgressBytes? (b : ByteArray) : Option (String × Option Nat × Bool ×
 def fastProgress? (body : String) : Option (String × Option Nat × Bool × Option Nat) :=
   fastProgressBytes? body.toUTF8
 
+/-- Handles one parsed message: an answer resolves its request; diagnostics and progress are
+folded into the state; a request from the server is acknowledged with `null`. -/
 def handleMessage (st : State) (msg : JsonRpc.Message) : IO Unit := do
   match msg with
   | .response id result => st.client.resolve id (.ok result)
@@ -208,7 +260,7 @@ def busyProgress (b : ByteArray) : Bool := Id.run do
     if b[i]! != progressPrefix[i]! then return false
   return b[n]! != 93  -- not `]`
 
-/-- A3 (QA8-318): a busy `fileProgress` less than this many ms after the last one handled is
+/-- A busy `fileProgress` less than this many ms after the last one handled is
 dropped unread (the worker sends one per command, thousands a second on a big file of short
 declarations): only the newest progress is shown, and the last one (nothing processing, so not
 `busyProgress`) is always read. -/
@@ -238,7 +290,8 @@ def exitReportMs : Nat := 500
 then the exit report. -/
 def readerLoop (st : State) (c : Conn) (stdout : IO.FS.Stream) : IO Unit :=
   let isCurrent : IO Bool := return (← st.conn.get).map (·.gen) == some c.gen
-  Client.readLoop (Client.readLspBody stdout.getLine stdout.read) (s := 0) (fun lastProgMs body => do
+  Client.readLoop (Client.readLspBody stdout.getLine stdout.read) (s := 0)
+    (fun lastProgMs body => do
       let current ← isCurrent
       let now ← IO.monoMsNow
       let busyP := busyProgress body
@@ -297,9 +350,11 @@ def spawn (st : State) : IO Unit := do
   | some (.error e) => st.lastError.set (some s!"initialize failed: {(← st.lastError.get).getD e}")
   | none => st.lastError.set (some "initialize timed out")
 
+/-- Remembers the text of `version`, keeping the last eight. -/
 def rememberText (st : State) (version : Nat) (text : FileMap) : IO Unit :=
   st.texts.modify fun a => (if a.size ≥ 8 then a.eraseIdxIfInBounds 0 else a).push (version, text)
 
+/-- Sends `didOpen` for the open document and marks the engine busy. -/
 def sendOpen (st : State) : IO Unit := do
   let some d ← st.doc.get | return
   st.busy.set true
@@ -307,6 +362,8 @@ def sendOpen (st : State) : IO Unit := do
     ({ textDocument := { uri := d.uri, languageId := "lean", version := d.version, text := d.raw } }
       : DidOpenTextDocumentParams)
 
+/-- `Engine.goalsAt`: `$/lean/plainGoal`, else `$/lean/plainTermGoal` (a term goal); each waits
+up to the goal timeout. -/
 def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
   let some d ← st.doc.get | return none
   let td : TextDocumentIdentifier := { uri := d.uri }
@@ -315,13 +372,13 @@ def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
   let some (.ok j) ← await st id p st.goalTimeoutMs | return none
   if let .ok (g : PlainGoal) := fromJson? j then
     return some { goals := g.goals }
-  let (id, p) ← request st "$/lean/plainTermGoal" ({ textDocument := td, position } : PlainTermGoalParams)
+  let (id, p) ← request st "$/lean/plainTermGoal"
+    ({ textDocument := td, position } : PlainTermGoalParams)
   let some (.ok j) ← await st id p st.goalTimeoutMs | return none
   if let .ok (g : PlainTermGoal) := fromJson? j then
     return some { goals := #[g.goal], isTermGoal := true }
   return none
 
--- WP5-O1 begin
 /-- The engine's symbol kind for an LSP one, as `Embedded.flattenSymbols` maps it: Lean reports
 namespaces and sections as `namespace` (an anonymous section is named `<section>`), every
 declaration as `method`. -/
@@ -381,8 +438,10 @@ def symbols (st : State) : IO (Array Symbol) := do
     ({ textDocument := { uri := d.uri } } : DocumentSymbolParams)
   let some (.ok j) ← await st id p st.goalTimeoutMs | return #[]
   return symbolsOfJson d.text j
--- WP5-O1 end
 
+/-- `Engine.waitIdle`: `textDocument/waitForDiagnostics` for the current version; on its answer
+the engine is idle unless a newer version was sent meanwhile. True when the server answered in
+time. -/
 def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
   let some d ← st.doc.get | return true
   let (id, p) ← request st "textDocument/waitForDiagnostics"
@@ -406,7 +465,8 @@ def shutdown (st : State) : IO Unit := do
     (kill st)
 
 /--
-`cwd`: working directory of the server. The server runs `lake setup-file` when
+The external engine: spawns `lean --server` and performs the `initialize` handshake (waiting up
+to 30 s for it). `cwd`: working directory of the server. The server runs `lake setup-file` when
 it finds a Lake project there, so pass the project root (or a directory without
 a lakefile for standalone files). `leanCmd`: the `lean` to spawn; inside a
 Lake project the full path of the project's toolchain (see
@@ -434,7 +494,8 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
       let raw := text.crlfToLf
       let fm := raw.toFileMap
       if let some old ← st.doc.get then
-        notify st "textDocument/didClose" ({ textDocument := { uri := old.uri } } : DidCloseTextDocumentParams)
+        notify st "textDocument/didClose"
+          ({ textDocument := { uri := old.uri } } : DidCloseTextDocumentParams)
       st.doc.set (some { path, uri := ← pathToUri path, version := 0, text := fm, raw })
       st.texts.set #[]
       rememberText st 0 fm
@@ -452,7 +513,7 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
         ({ textDocument := { uri := d.uri, version? := some version },
            contentChanges := #[.fullChange raw] } : DidChangeTextDocumentParams)
     status := do
-      -- A3 (QA8-318): a progress the reader dropped for the rate limit, read now
+      -- a progress the reader dropped for the rate limit is read here
       if let some b ← st.pendingProgress.swap none then handleBody st b
       let pid ← match ← st.conn.get with
         | some c => pure s!" (pid {c.child.pid})"
@@ -464,7 +525,7 @@ def create (cwd : Option System.FilePath := none) (serverArgs : Array String := 
                lastError := ← st.lastError.get, label := s!"lean --server{pid}" }
     diagnostics := st.diags.get
     goalsAt := goalsAt st
-    symbols := symbols st  -- WP5-O1
+    symbols := symbols st
     waitIdle := waitIdle st
     restart := do
       st.lastError.set none

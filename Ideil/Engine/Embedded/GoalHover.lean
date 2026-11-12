@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Lean.Server.FileWorker.RequestHandling
 import Ideil.Engine.Embedded.Requests
@@ -6,7 +10,7 @@ import Ideil.Engine.Embedded.Goals
 import Ideil.Engine.Embedded.GoTo
 
 /-!
-# Embedded engine: hover inside goals (E2b)
+# Embedded engine: hover inside goals
 
 `hoverGoalTerm st pos goalIdx part line col width` recomputes the goals at `pos` exactly as
 `goalsStructuredAt` does (same lookup, same order, same `width`), takes goal `goalIdx`, re-prints
@@ -14,7 +18,10 @@ the chosen part with `ppExprWithInfos` + `prettyTagged`, finds the span and the 
 codepoint `(line, col)` of that part's printed text, and answers with the term's kind, its type
 (`inferType` + `ppExpr`), the docstring and, for constants, the definition location (resolved
 like `definitionAt`). Lazy: nothing here runs on cursor moves, only on an explicit hover.
-docs/plan3/engine.md §3.2, docs/decisions/WP3-E2b-goal-hover.md.
+
+## References
+
+* `docs/decisions/WP3-E2b-goal-hover.md`: the design of hovers inside goals.
 -/
 
 namespace Ideil.Engine.Embedded
@@ -31,7 +38,8 @@ def goalHypExprs (lctx : LocalContext) : MetaM (Array (Expr × Option Expr)) := 
   let mut pending := false
   let mut prevType? : Option Expr := none
   for localDecl in lctx do
-    if !ppAuxDecls && localDecl.isAuxDecl || !ppImplDetailHyps && localDecl.isImplementationDetail then
+    if !ppAuxDecls && localDecl.isAuxDecl ||
+        !ppImplDetailHyps && localDecl.isImplementationDetail then
       continue
     match localDecl with
     | LocalDecl.cdecl _ _ _ type ..
@@ -55,6 +63,7 @@ def goalHypExprs (lctx : LocalContext) : MetaM (Array (Expr × Option Expr)) := 
 def spanAt? (spans : Array (Array Span)) (line col : Nat) : Option Span :=
   (spans[line]?.getD #[]).find? fun s => s.start ≤ col && col < s.stop
 
+/-- The span kind's name as `GoalTermHover.kind` carries it (the constructor's). -/
 def spanKindName : SpanKind → String
   | .const _ => "const" | .local => "local" | .keyword => "keyword" | .sort => "sort"
   | .literal => "literal" | .mvar => "mvar" | .other => "other"
@@ -117,12 +126,14 @@ def goalPartHover (width : Nat) (mvarId : MVarId) (part : GoalPart) (line col : 
       | .hyp i => pure ((← goalHypExprs lctx)[i]?.map (·.1))
       | .value i =>
         match (← goalHypExprs lctx)[i]? with
-        | some (_, some v) => if ← ppGoal.shouldShowLetValue tactic v then pure (some v) else pure none
+        | some (_, some v) =>
+          if ← ppGoal.shouldShowLetValue tactic v then pure (some v) else pure none
         | _ => pure none
     let some e := e? | return none
     hoverInExpr e width line col
 
-/-- E2b: see the module docstring. -/
+/-- `Engine.hoverGoalTerm` (see the module docstring); each lookup waits up to the goal
+timeout. -/
 def hoverGoalTerm (st : State) (pos : Pos) (goalIdx : Nat) (part : GoalPart) (line col : Nat)
     (width : Nat) : IO (Option GoalTermHover) := do
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
@@ -138,7 +149,8 @@ def hoverGoalTerm (st : State) (pos : Pos) (goalIdx : Nat) (part : GoalPart) (li
       | some rs =>
         let mut all : Array (Elab.ContextInfo × MVarId) := #[]
         for { ctxInfo := ci, tacticInfo := ti, useAfter, .. } in rs do
-          let ci := if useAfter then { ci with mctx := ti.mctxAfter } else { ci with mctx := ti.mctxBefore }
+          let ci := if useAfter then { ci with mctx := ti.mctxAfter }
+            else { ci with mctx := ti.mctxBefore }
           let gs := if useAfter then ti.goalsAfter else ti.goalsBefore
           all := all ++ gs.toArray.map (ci, ·)
         let some (ci, g) := all[goalIdx]? | return none
@@ -149,7 +161,8 @@ def hoverGoalTerm (st : State) (pos : Pos) (goalIdx : Nat) (part : GoalPart) (li
         let text := d.dmeta.text
         let t := Language.Lean.findInfoTreeAtPos d.snap text hoverPos (includeStop := true)
         let some (some infoTree) ← waitTimeout t st.goalTimeoutMs | return none
-        let some { ctx := ci, info := i@(Elab.Info.ofTermInfo ti), .. } := infoTree.termGoalAt? hoverPos
+        let some { ctx := ci, info := i@(Elab.Info.ofTermInfo ti), .. } :=
+            infoTree.termGoalAt? hoverPos
           | return none
         let ty ← ci.runMetaM i.lctx do
           instantiateMVars <| ti.expectedType?.getD (← Meta.inferType ti.expr)
