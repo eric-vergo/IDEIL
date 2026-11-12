@@ -89,7 +89,9 @@ class B8ViewerTest(unittest.TestCase):
         a.send_keys("<Enter>")
         a.wait_for(r"Blueprint viewer open: http://127\.0\.0\.1:\d+/", timeout=15)
         args = os.path.join(self.tmp, "viewer-args.txt")
-        a.wait_until(lambda x: os.path.exists(args), "the fake viewer ran")
+        # 30 s: in the first seconds of three accept runs at once the viewer's shell took over the
+        # default 10 s to start (all three copies); the condition, not a sleep, ends the wait
+        a.wait_until(lambda x: os.path.exists(args), "the fake viewer ran", timeout=30)
         self.assertRegex(open(args).read(), r"^--viewer http://127\.0\.0\.1:\d+/\s*$")
         # the jump line: the declaration's file and line
         open(os.path.join(self.tmp, "go"), "w").close()
