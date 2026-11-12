@@ -211,8 +211,17 @@ meta instance : FromArgs ApiModuleArgs DocElabM where
   fromArgs := ApiModuleArgs.mk <$> .positional `name .ident "the module's name" <*>
     .flag `pending false
 
+/-- Whether a module doc comment is only a heading (`/-! ## Requests -/`): a section title of the
+source file, which says nothing on the module's page without the code under it. -/
+meta def headingOnly (doc : String) : Bool :=
+  match (doc.splitOn "\n").filter (fun l => !l.trimAscii.toString.isEmpty) with
+  | [l] => l.trimAscii.toString.startsWith "#"
+  | _ => false
+
 /-- A module page's opening: the module's file as a source location, then its module docstring
-(as `moduleDoc` renders it). A missing module docstring fails the build unless `pending`. -/
+(as `moduleDoc` renders it), then the module's later doc comments that say more than a section
+title (`headingOnly` ones are left out). A missing module docstring fails the build unless
+`pending`. -/
 @[block_command]
 meta def apiModule : BlockCommandOf ApiModuleArgs
   | ⟨name, pending⟩ => do
@@ -221,7 +230,8 @@ meta def apiModule : BlockCommandOf ApiModuleArgs
     match Lean.getModuleDoc? (← Lean.getEnv) mod with
     | some docs =>
       let mut out : Array Lean.Term := #[src]
-      for d in docs do
+      for d in docs.toList.zipIdx.filterMap fun (d, i) =>
+          if i > 0 && headingOnly d.doc then none else some d do
         let some ast := MD4Lean.parse (escapeRawTags d.doc)
           | throwErrorAt name "Failed to parse the module docstring of {mod} as Markdown"
         out := out ++ (← ast.blocks.mapM (blockFromMarkdownWithLean []))

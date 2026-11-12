@@ -142,6 +142,18 @@ table.tabular {
 }
 table.tabular td { overflow-wrap: break-word; }
 
+/* A long dotted name in running text
+   (`Lean.Server.locationLinksFromInstanceProjection.extractInstances`) wraps instead of widening
+   the page. */
+main p code.hl.lean.inline { overflow-wrap: anywhere; }
+
+/* The table of contents: a long dotted module name (`Engine.Embedded.CodeActions`) wraps inside
+   the column instead of being cut off by the panel's hidden overflow. */
+#toc .split-toc td:not(.num), #toc .split-toc > ol { overflow-wrap: anywhere; }
+
+/* The header's title, squeezed between the logo and the search box in a narrow window (a web tab
+   in IDEiL), shows only its first letters' strokes: hide it there. */
+@container header-title (width < 7rem) { .header-title { visibility: hidden; } }
 table.tabular th, table.tabular td {
   padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--ideil-border); font-size: 0.93em;
 }
