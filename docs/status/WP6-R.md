@@ -271,3 +271,13 @@ files in `Contents/Resources/licenses`, the manual's *Licences* page (`manual/_o
 `bundle-app.sh --test` ("licences: PASS … every component named in Credits.html").
 
 Docs build: `docs-build.sh --force` after one Lean source change: 52 s (D4: 171–199 s for a full build).
+
+## Step 1l: acceptance after R's fixes (passes 3–5, `--force`)
+
+| pass | tree | result | what failed and what R did |
+|---|---|---|---|
+| 3 | `5b6cf54e` (QA9-701 / 702 fix) | ACCEPT FAIL (qa) | R's own regressions: the terminal's unit check `chord unbound` (R had made the chord message's letter upper case in both UIs: now only in the macOS app, the terminal keeps `Ctrl-K x`) and the purity ledger (R's three tool scripts needed their own rows; Non-Lean Surface chapter regenerated). Commit `14109d8f` |
+| 4 | `14109d8f` | ACCEPT FAIL (gui-smoke, mac-locked) | the `tmpfiles` flow, alone too: it counted the per-process files of **another worktree's running instance** (`IDEIL-wt-w1`: a `gui-smoke --flow markdown` loop under `gui-lock.sh … --why "watch: gui-smoke markdown"`, started from this session's scratchpad, i.e. not R's) as left behind by its own runs → **QA9-703**, fixed in `tests/gui/t1b.sh` (files of a live process are not counted; 4 of 5 alone runs failed before, 4 of 4 passed after). Commit `052a9d00`. (`gui-test` passed on its retry: `R6M2 timing` under that load) |
+| 5 | `052a9d00` (final code) | **ACCEPT PASS (14 checks)** | wall 338 s, lock held 112 s (waited 10 s for the other holder); qa 189 s (unit 1,073, GUI stub 3,057, engine unit 354), pty 241 OK, engine 309 / 0, docs 362 pages, gui-smoke and gui-regress PASS, idle 30 / 40 ms per 10 s, 0 new crash dumps, **home-guard PASS (no change to 602 paths)** |
+
+Logs `.lake/accept/20261112-103337/`, `…-104341/`, `…-105355/`.
