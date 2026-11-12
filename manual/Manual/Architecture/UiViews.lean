@@ -156,12 +156,12 @@ the tab; the views only read it.
 
 : The highlight cache ({name}`Ideil.UI.HighlightCache`)
 
-  The scanner state at the start of every line ({ref "arch-lang-model"}[The Line-Scanner
-  Model]), valid up to a line. An edit splices the cached states at the changed lines, so the
-  unchanged suffix keeps its states, and lowers the valid mark. The next frame re-lexes from there
-  towards the bottom of the screen and stops early once a re-lexed line's end state equals the
-  stored one and the stored chain after it is consistent, so an edit that does not open or close a
-  comment or a string re-lexes only the lines it touched. A buffer changed outside an edit (undo, a
+  The scanner state at the start of every line ({ref "arch-lang-model"}[The Line-Scanner Model]),
+  valid up to a line. An edit splices the cached states at the changed lines, so the unchanged
+  suffix keeps its states, and lowers the valid mark. The next frame re-lexes from there towards the
+  bottom of the screen and stops early once a re-lexed line's end state equals the stored one and
+  the stored chain after it is consistent, so an edit that does not open or close a comment or a
+  string re-lexes little more than the lines it touched. A buffer changed outside an edit (undo, a
   reload) is caught by comparing the lines, which for an unchanged line is one pointer comparison.
 
 : The visible rows' spans
