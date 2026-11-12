@@ -1,0 +1,477 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.RunImage
+import Ideil.UI.RunMarkdown
+import Ideil.UI.RunWebTab
+import Ideil.UI.ThemeEditor
+import Ideil.UI.View.StatusBar
+import Ideil.UI.Welcome
+
+/-!
+# Editor area
+
+The cell painter of the editor area, `drawEditor`, and what it draws per tab kind: text rows
+with every decoration layer (gutter, diagnostics, selection, find matches, highlight, lenses,
+math cells: `drawEditorLine`), display-math block rows, the two halves of a diff tab
+(`drawDiffRow`), an image tab (`drawImage`, with `images` and `splitImages`, the GUI's textures
+over it) and a Markdown preview (`drawMarkdown`). The theme editor, Welcome and web tabs have
+painters of their own (`Ideil.UI.ThemeEditor`, `Ideil.UI.Welcome`, `Ideil.UI.RunWebTab`).
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+open Ideil.Core.Text (padLeft oneLine)
+
+/-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
+@[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
+  let p : Pos := ⟨line, col⟩
+  decide (a ≤ p) && decide (p < b)
+
+/-- Math preview: `cells` cells from (y, x) holding the Unicode approximation of `tex` (cut, or
+padded with blanks), in the editor's colours over `base`'s background. -/
+def drawMathCells (scr : Screen) (y x cells : Nat) (tex : String) (base : Style) : Screen := Id.run do
+  let style : Style := { base with italic := false, bold := false, underline := false }
+  let mut scr := scr
+  let mut cx := 0
+  for ch in (Ideil.Lang.TexUnicode.approx tex).toList do
+    let cw := charWidth ch
+    if cw == 0 then continue
+    if cx + cw > cells then break
+    scr := scr.set y (x + cx) { ch, style }
+    if cw == 2 then scr := scr.set y (x + cx + 1) { ch := ' ', style, cont := true }
+    cx := cx + cw
+  while cx < cells do
+    scr := scr.set y (x + cx) { ch := ' ', style }
+    cx := cx + 1
+  return scr
+
+/-- WP3-U4: the error lens of buffer line `line` on screen row `y`: the first line of the most
+severe diagnostic starting on that line, at `x + 2` (`x`: the cell after the drawn text), cut to
+the cells before `right`, in `th.lens sev` over the row's background `bg`. Nothing when the lens
+is off, when fewer than 6 cells remain, or on a row cut on the right (`»`). -/
+def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.Color)
+    (cut : Bool) (w : Nat := 0) : Screen := Id.run do
+  if !s.errorLens || cut then return scr
+  let lx := x + 2
+  if lx + 6 > right then return scr
+  -- F-2 (QA6-219): a diagnostic whose first rows are all cut (`»`) shows its lens on its first
+  -- row that is not
+  let rowCut (l : Nat) : Bool :=
+    w > 1 && Ideil.Term.listWidth ((s.buf.getLine l).toList.drop s.scrollCol) > w
+  let ds := s.diagsOnLine line
+  let some d := ds.find? (·.start.line == line) <|>
+      ds.find? (fun d => d.start.line < line && (List.range (line - d.start.line)).all (fun k => rowCut (d.start.line + k)))
+    | return scr
+  let msg := (d.message.splitOn "\n").head!.trimAscii.toString
+  if msg.isEmpty then return scr
+  let st := s.theme.lens d.severity
+  let st := if st.bg == .default then { st with bg } else st
+  return scr.putStr y lx (ellipsize msg (right - lx)) st (right - lx)
+
+/-- One editor row `r` (0-based inside the text area): line number and marker in the gutter,
+then the visible slice of the line, styled as a layered pass (`docs/plan2/editor.md` §1, later
+layers win):
+
+1. base (`theme.editor`), 2. current line bg, 3. lexer kind (`theme.token`), 4. semantic
+overlay (already merged into the frame spans by `State.prepareFrame`), 5. trailing whitespace
+bg (not on the cursor line), 6. selection bg, 7. find matches (`State.findMatches?`, P4),
+8. matching bracket pair (bold + bg), 9. pending abbreviation underline (`State.pendingAbbrev?`,
+P2b), 10. diagnostics: underline, and error/warning set the fg to the `std` severity colour
+(info keeps a token fg). Without frame data (no `prepareFrame` since the last edit) layers 3-4
+are skipped. -/
+private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat) : Screen := Id.run do
+  if line ≥ s.buf.lineCount then return scr
+  let th := s.theme
+  let y := l.text.y + r
+  let gx := l.gutter.x
+  let mut scr := scr
+  let cur := s.buf.cur
+  let numStyle : Style := if line == cur.line then th.gutterCurrent else th.gutter
+  -- F1b (QA5-14): the number cells follow the gutter's width (`Layout.gutterWidthFor`)
+  let numW := l.gutter.w - min l.gutter.w 2
+  scr := scr.putStr y gx (padLeft (toString (line + 1)) numW) numStyle numW
+  -- WP3-U8: the declaration mark in the leading cell(s) (`✓✓` only when two cells are blank)
+  -- round 5 V6: with pixel chrome the mark is a codicon (`PxGutter.declOps`) over the blank cells
+  if let some (g, k) := Chrome.declMark s line then
+    let free := numW - min numW (toString (line + 1)).length
+    let g := if g.length > free then "✓" else g
+    let pxDecl := s.pxGeom.isSome && (l.gutter == (layout s).gutter || s.doc.path == ThemeEditor.samplePath) && s.uiMetrics.icons
+    if free ≥ 1 && !pxDecl then scr := scr.putStr y gx g (Chrome.markStyle th k) free
+  let diags := s.diagsOnLine line
+  -- F-3 (QA6-305): the code-action mark on the cursor line wins over an info marker (`I`, e.g.
+  -- `Try this:`); errors and warnings keep the cell
+  let bulb := s.lightbulbLine? == some line
+  let strong := diags.any (·.severity != .info)
+  -- round 5 V5 (VIS-053): with pixel chrome the severity and the lightbulb are codicons drawn by
+  -- `PxGutter` over the blank cell; round 6 F-2 (QA9-203): the theme editor's sample too (its own
+  -- layout; `PxThemeSample` draws them), its letters were glued to the text (`Wtheorem`)
+  let sample := s.doc.path == ThemeEditor.samplePath && s.uiMetrics.icons
+  let pxMarks := s.pxGeom.isSome && (l.gutter == (layout s).gutter || sample)
+  if h : 0 < diags.size ∧ (strong || !bulb) then
+    let d := diags[0]
+    scr := scr.set y (gx + numW + 1)
+      { ch := if pxMarks then ' ' else severityMarker d.severity, style := { fg := (th.diag d.severity).fg, bold := true } }
+  else if bulb && !strong then
+    scr := scr.set y (gx + numW + 1) { ch := if pxMarks then ' ' else if s.isGui then '✦' else '*', style := { th.accent with bold := true } }
+  else if s.cur.progressLine.any (· ≤ line) then
+    -- WP3-U4: the elaboration progress bar, from the engine's line down (the leading cell
+    -- stays U8's declaration mark)
+    scr := scr.set y (gx + numW + 1) { ch := '▎', style := th.progress }
+  else if let some g := s.cur.gitHunks.bind (Git.gutterMark · line s.buf.lineCount) then
+    scr := scr.set y (gx + numW + 1) { ch := g.glyph, style := g.style th }  -- WP3-U6: after diag / progress
+  let w := l.text.w
+  let lineText := s.buf.getLine line
+  let right := l.text.x + w
+  -- math preview: the line through its display map (the identity without math)
+  let m := s.lineMap line
+  -- layer 2: the cursor line's background (default in the terminal theme: nothing changes)
+  let onCur := line == cur.line && th.currentLineBg != .default
+  let base : Style := if onCur then { th.editor with bg := th.currentLineBg } else th.editor
+  if onCur then
+    scr := scr.fill y l.text.x w { ch := ' ', style := base }
+  -- layers 3-4: lexer spans with the semantic overlay (frame data from `prepareFrame`)
+  let spans : Array Ideil.Lang.Lex.Span := (s.cur.hl.spansFor? line).getD #[]
+  let mut si := 0
+  -- layer 5: trailing whitespace from column `trail` (not on the cursor line)
+  let len := lineText.length
+  let trail := if line == cur.line then len + 1
+    else len - (lineText.toList.reverse.takeWhile fun c => c == ' ' || c == '\t').length
+  -- layer 6: selected columns of this line: [selFrom, selTo); a selected line break shows as
+  -- one cell
+  let (selFrom, selTo) : Nat × Nat := match s.selection? with
+    | some (a, b) =>
+      if line < a.line || line > b.line then (0, 0) else
+      let from_ := if line == a.line then a.col else 0
+      let to_ := if line == b.line then b.col else lineText.length + 1
+      (from_, to_)
+    | none => (0, 0)
+  let selBg := th.selection.bg
+  -- layer 7: find matches touching this line
+  let finds := match s.findMatches? with
+    | some ms => ms.filter fun (ab : Pos × Pos) => ab.1.line ≤ line && line ≤ ab.2.line
+    | none => #[]
+  let findCur := s.findCurrent?
+  -- layer 8: bracket pair cells on this line
+  let brackets : Array Nat := match s.cur.hl.bracket? with
+    | some (a, b) =>
+      (if a.line == line then #[a.col] else #[]) ++ (if b.line == line then #[b.col] else #[])
+    | none => #[]
+  -- layer 9: pending abbreviation
+  let abbrev? := s.pendingAbbrev?.bind fun (p, n) =>
+    if p.line == line then some (p.col, p.col + n) else none
+  -- round 6 M2: formulas KaTeX failed on show their source, squiggled while the caret is outside
+  let mathBad : Array (Nat × Nat) := if !s.mathBitmaps || !s.mathActive then #[] else
+    (s.cur.math.on line).filterMap fun sp =>
+      if sp.singleLine && (s.mathError? sp).isSome && !(sp.line == cur.line && sp.start ≤ cur.col && cur.col ≤ sp.stop)
+      then some (sp.start, sp.stop) else none
+  let mut col := s.scrollCol
+  let mut x := l.text.x
+  for seg in m.segs do
+    if x ≥ right then break
+    match seg with
+    | .conceal sp cells =>
+      -- math preview: the formula's cells (the approximation until round 6 M2's bitmap is drawn:
+      -- blank cells under it)
+      let n := min cells (right - x)
+      match (if n == 0 then none else s.mathReadyKey? sp) with
+      | some key =>
+        scr := scr.fill y x n { ch := ' ', style := base }
+        -- the bitmap is narrower than its cells: the slack goes next to a blank neighbour, so
+        -- `$\mathbb{R}$.` reads `ℝ.` (QA9-115): flush right (5) before text after a blank,
+        -- flush left (9) after text before a blank, else centred (1)
+        let blank (c? : Option Char) : Bool := c?.all fun c => c == ' ' || c == '\t'
+        let prevB := sp.start == 0 || blank m.chars[sp.start - 1]?
+        let nextB := blank m.chars[sp.stop]?
+        let place := if prevB && !nextB then 5 else if !prevB && nextB then 9 else 1
+        let d : ImageDraw := { src := .mem key, x, y, w := n, h := 1, place,
+                               clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
+        scr := { scr with images := scr.images.push d }
+      | none => scr := drawMathCells scr y x n sp.tex base
+      x := x + cells
+      col := sp.stop
+    | .text a b =>
+      col := a
+      for i in [a:b] do
+        let ch := m.chars[i]!
+        if x ≥ right then break
+        let mut style : Style := base
+        -- 3-4: token colour
+        while h : si < spans.size do
+          if spans[si].stop ≤ col then si := si + 1 else break
+        if h : si < spans.size then
+          let sp := spans[si]
+          if sp.start ≤ col then
+            let t := th.token sp.kind
+            style := { style with fg := if t.fg == .default then style.fg else t.fg,
+                                  bold := style.bold || t.bold, italic := style.italic || t.italic }
+        -- 5
+        if col ≥ trail then style := { style with bg := th.trailingWsBg }
+        -- 6
+        if selFrom ≤ col && col < selTo then
+          style := { style with bg := selBg, reverse := th.selection.reverse }
+        -- 7
+        if finds.any (fun (a, b) => inRange a b line col) then
+          style := match findCur with
+            | some (a, b) =>
+              if inRange a b line col then { style with bg := th.findCurrentBg }
+              else { style with bg := th.findMatchBg }
+            | none => { style with bg := th.findMatchBg }
+        -- 8
+        if brackets.contains col then style := { style with bold := true, bg := th.bracketMatchBg }
+        -- 9
+        if let some (a, b) := abbrev? then
+          if a ≤ col && col < b then style := { style with underline := true, fg := th.abbrevFg }
+        -- round 6 M2: a formula KaTeX failed on: an error's squiggle
+        if mathBad.any fun (a, b) => a ≤ col && col < b then
+          style := { style with fg := (th.diag .error).fg, underline := true }
+        -- 10: diagnostics last, most severe first (the first covering one wins); error and
+        -- warning keep today's `std` fg, info keeps a token colour
+        for d in diags do
+          if d.covers line col then
+            let ds := th.diag d.severity
+            let fg := match d.severity with
+              | .info => if style.fg == base.fg then ds.fg else style.fg
+              | _ => ds.fg
+            style := { style with fg, underline := ds.underline || style.underline }
+            break
+        let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
+        -- x advances by the cell width (WP2-D): a wide glyph and its continuation share the
+        -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph
+        -- that does not fit before the right edge shows as a space
+        let cw := charWidth ch
+        if cw == 2 then
+          if x + 2 > right then
+            scr := scr.set y x { ch := ' ', style }
+          else
+            scr := scr.set y x { ch, style }
+            scr := scr.set y (x + 1) { ch := ' ', style, cont := true }
+        else if cw == 1 then
+          scr := scr.set y x { ch, style }
+        col := col + 1
+        x := x + cw
+  -- the selected line break after the text
+  if selFrom ≤ col && col < selTo && x < right then
+    scr := scr.set y x { ch := ' ', style := { base with bg := selBg, reverse := th.selection.reverse } }
+  -- F1b (QA4-03): `»` in the last column of a line cut on the right, `«` in the first when the
+  -- view is scrolled right past the start of a non-empty line
+  let mark : Style := { th.dim with bg := base.bg }
+  -- WP3-U8: indent guides in the leading blanks (never over a selected or diagnostic cell)
+  -- round 5 V4: with pixel chrome VS Code's guides: a 1 point line at the left edge of every indent
+  -- level (columns 0, 2, 4 … inside the indentation), decorations in points
+  if s.prefs.chrome.indentGuides && s.pxGeom.isSome && s.mode != .help then
+    let ind := Chrome.indentOf s.buf line
+    let mut c := 0
+    while c < ind do
+      if c ≥ s.scrollCol then
+        let gx := l.text.x + (c - s.scrollCol)
+        if gx ≥ right then break
+        scr := { scr with decos := scr.decos.push (.vline gx y 1 .left th.indentGuide.fg) }
+      c := c + 2
+  else if s.prefs.chrome.indentGuides then
+    for c in Chrome.indentGuideCols s.buf line do
+      if c < s.scrollCol then continue
+      let gx := l.text.x + (c - s.scrollCol)
+      if gx ≥ right then break
+      if selFrom ≤ c && c < selTo then continue
+      if diags.any (·.covers line c) then continue
+      let cell := scr.get y gx
+      if cell.ch != ' ' then continue
+      scr := scr.set y gx { ch := '│', style := { cell.style with fg := th.indentGuide.fg } }
+  -- WP3-U4: the error lens after the text (never on a `»` row)
+  scr := drawLens scr s line y x right base.bg (w > 1 && m.cells > w) w
+  if w > 1 && m.cells > w then
+    scr := scr.set y (right - 1) { ch := '»', style := mark }
+  if w > 1 && s.scrollCol > 0 && len > 0 then
+    scr := scr.set y l.text.x { ch := '«', style := mark }
+  return scr
+
+/-- One editor row `r` showing buffer line `scrollLine + r` (the theme editor's sample). -/
+private def drawEditorRow (scr : Screen) (s : State) (l : Layout) (r : Nat) : Screen :=
+  drawEditorLine scr s l r (s.scrollLine + r)
+
+/-- Math preview: block row `k` (from 1) below buffer line `line` on screen row `r`: the `k`-th
+display formula ending on the line, indented two cells past the line's leading blanks. -/
+private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k : Nat) : Screen :=
+  match s.mathBlockAt? line k with
+  | none => scr
+  | some (sp, sub) =>
+    let lead := ((s.buf.getLine sp.line).toList.takeWhile (· == ' ')).length + 2
+    if lead < s.scrollCol then scr else
+    let x := l.text.x + (lead - s.scrollCol)
+    let right := l.text.x + l.text.w
+    if x ≥ right || sub > 0 then scr else
+    -- round 6 M2: the bitmap over the block's rows (clipped to the text area), or KaTeX's message
+    match s.mathReadyKey? sp, s.mathError? sp with
+    | some key, _ =>
+      let d : ImageDraw := { src := .mem key, x, y := l.text.y + r, w := right - x, h := s.mathBlockRows sp,
+                             place := 2, clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
+      { scr with images := scr.images.push d }
+    | none, some e =>
+      scr.putStr (l.text.y + r) x (State.mathErrorText e) { s.theme.dim with fg := (s.theme.diag .error).fg } (right - x)
+    | none, none =>
+      let n := listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList
+      drawMathCells scr (l.text.y + r) x (min n (right - x)) sp.tex s.theme.editor
+
+/-- WP3-U7: one half of a diff row: `text` from `scrollCol` in `[x0, x0 + w)` on `bg`. -/
+private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Option String)
+    (bg : Option Color) : Screen := Id.run do
+  let base : Style := match bg with
+    | some b => { s.theme.editor with bg := b }
+    | none => s.theme.editor
+  let mut scr := scr
+  if bg.isSome then scr := scr.fill y x0 w { ch := ' ', style := base }
+  let some t := text | return scr
+  let right := x0 + w
+  let mut x := x0
+  for ch in t.toList.drop s.scrollCol do
+    let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
+    let cw := charWidth ch
+    if x + cw > right then break
+    if cw == 2 then
+      scr := scr.set y x { ch, style := base }
+      scr := scr.set y (x + 1) { ch := ' ', style := base, cont := true }
+    else if cw == 1 then scr := scr.set y x { ch, style := base }
+    x := x + cw
+  if w > 1 && listWidth (t.toList.drop s.scrollCol) > w then
+    scr := scr.set y (right - 1) { ch := '»', style := { s.theme.dim with bg := base.bg } }
+  return scr
+
+/-- WP3-U7: row `r` of a diff tab: the text area splits at `w / 2` into the left line (on
+`diffRemovedBg` for removed / changed rows), a `│`, and the right line (on `diffAddedBg` for
+added / changed rows); the gutter shows the right-hand line number and a dim `-` / `+` / `~`. -/
+def drawDiffRow (scr : Screen) (s : State) (l : Layout) (d : DiffData) (r : Nat) : Screen := Id.run do
+  let i := s.scrollLine + r
+  let some row := d.rows[i]? | return scr
+  let th := s.theme
+  let y := l.text.y + r
+  let gx := l.gutter.x
+  let numW := l.gutter.w - min l.gutter.w 2
+  let numStyle : Style := if i == s.buf.cur.line then th.gutterCurrent else th.gutter
+  let num := match row.right with | some j => toString (j + 1) | none => ""
+  let mut scr := scr.putStr y gx (padLeft num numW) numStyle numW
+  let mark := match row.kind with
+    | .removed => '-' | .added => '+' | .changed => '~' | .equal => ' '
+  scr := scr.set y (gx + numW + 1) { ch := mark, style := th.dim }
+  let w := l.text.w
+  if w < 3 then return scr
+  let lw := w / 2
+  let rw := w - lw - 1
+  let lbg := if row.kind == .removed || row.kind == .changed then some th.diffRemovedBg else none
+  let rbg := if row.kind == .added || row.kind == .changed then some th.diffAddedBg else none
+  scr := drawDiffHalf scr s y l.text.x lw (row.left.map fun j => d.left.getD j "") lbg
+  scr := scr.set y (l.text.x + lw) { ch := '│', style := th.dim }
+  scr := drawDiffHalf scr s y (l.text.x + lw + 1) rw (row.right.map fun j => d.right.getD j "") rbg
+  return scr
+
+/-- Round 4 C3: an image tab. The gutter is blank; the toolbar `[Fit] [1:1] [+] [−]` and the
+`fit`/`150%` indicator on the first row, `a.png 2×3 PNG 75 B` on the last; the rows between are
+the editor background, which the GUI covers with the texture (`images`), and the terminal shows
+a centred `[image 2×3 PNG]` box there. -/
+def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Screen := Id.run do
+  let th := s.theme
+  let a := RunImage.area l
+  if a.w == 0 || a.h == 0 then return scr
+  let bg : Style := th.editor
+  let mut scr := scr
+  for r in [0:a.h] do scr := scr.fill (a.y + r) a.x a.w { ch := ' ', style := bg }
+  let x0 := l.text.x
+  let w := l.text.w
+  for (bx, label, _) in RunImage.buttons do
+    if bx + label.length ≤ w then
+      scr := scr.putStr a.y (x0 + bx) label { th.accent with bg := th.editor.bg, bold := true }
+  let ind := Image.scaleText s.cur.img.scalePct
+  if RunImage.indicatorCol + ind.length ≤ w then
+    scr := scr.putStr a.y (x0 + RunImage.indicatorCol) ind { th.dim with bg := th.editor.bg }
+  if a.h ≥ 2 then
+    scr := scr.putStr (a.y + a.h - 1) x0 (State.imageMessage s.doc.path info) { th.dim with bg := th.editor.bg } w
+  let r := RunImage.imageRect l
+  if s.isGui || r.isEmpty then return scr
+  let label := s!"[image {info.dimText}]"
+  let bw := label.length + 4
+  if bw > r.w || r.h < 3 then
+    return scr.putStr (r.y + r.h / 2) r.x label { th.dim with bg := th.editor.bg } r.w
+  let bx := r.x + (r.w - bw) / 2
+  let by_ := r.y + (r.h - 3) / 2
+  let line (l m r : String) : String := l ++ String.ofList (List.replicate (bw - 2) m.front) ++ r
+  let st : Style := { th.dim with bg := th.editor.bg }
+  scr := scr.putStr by_ bx (line "┌" "─" "┐") st
+  scr := scr.putStr (by_ + 1) bx s!"│ {label} │" st
+  scr := scr.putStr (by_ + 2) bx (line "└" "─" "┘") st
+  return scr
+
+/-- Round 4 C3: the GUI's texture over an image tab's picture rows (`RunImage.imageRect`);
+nothing in the terminal, nor while an overlay or the key reference covers the editor. -/
+def images (s : State) (l : Layout) : Array ImageDraw :=
+  if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
+  let r := RunImage.imageRect l
+  if !s.cur.kind.isImage || r.isEmpty then #[] else
+  #[{ src := .file s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h, scalePct := s.cur.img.scalePct }]
+
+/-- Round 4 C4: the other editor group's image tab. -/
+def splitImages (s : State) (l : Layout) : Array ImageDraw :=
+  if l.splitBorder.isEmpty then #[] else let s2 := s.inactiveLook; images s2 (layout s2)
+
+/-- Round 4 C2: a Markdown preview tab. The gutter is blank; the toolbar `Preview: a.md  [Edit
+source] [Open to the side]` on the first row; below it the rendered rows
+(`Infoview.layoutLines md.rows`) from `scrollLine`, the cursor row in the selection colour while
+the editor has the focus. -/
+def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath) : Screen := Id.run do
+  let th := s.theme
+  let a := RunMarkdown.area l
+  if a.w == 0 || a.h == 0 then return scr
+  let mut scr := scr
+  for r in [0:a.h] do scr := scr.fill (a.y + r) a.x a.w { ch := ' ', style := th.editor }
+  let x0 := l.text.x
+  let w := l.text.w
+  scr := scr.putStr a.y x0 (RunMarkdown.displayName src) { th.dim with bg := th.editor.bg } w
+  for (bx, label, _) in RunMarkdown.buttons src do
+    if bx + label.length ≤ w then
+      scr := scr.putStr a.y (x0 + bx) label { th.accent with bg := th.editor.bg, bold := true }
+  let b := Infoview.layoutLines s.cur.md.rows w
+  for r in [0:a.h - 1] do
+    let i := s.scrollLine + r
+    let some row := b.rows[i]? | break
+    -- round 6 M2: the formulas' bitmaps over their no-break spaces (`Markdown.LB.math`)
+    for (c0, c1, ref) in b.spans.getD i #[] do
+      if let some key := ref.name? then
+        if (ref.kind == "math" || ref.kind == "mathBlock") && c0 < w then
+          let inl := ref.kind == "math"
+          let d : ImageDraw := { src := .mem key, x := x0 + c0, y := a.y + 1 + r, w := min c1 w - c0,
+                                 h := if inl then 1 else max ref.line 1, place := if inl then 1 else 2,
+                                 clip := some (x0, a.y + 1, w, a.h - 1) }
+          scr := { scr with images := scr.images.push d }
+    let cur := s.focus == .editor && i == s.buf.cur.line
+    for x in [0:min row.size w] do
+      let c := row[x]!
+      let st := c.style
+      let st := { st with fg := if st.fg == .default then th.editor.fg else st.fg
+                          bg := if st.bg == .default then th.editor.bg else st.bg }
+      let st := if !cur then st else if th.selection.reverse then { st with reverse := true }
+        else { st with bg := th.selection.bg }
+      scr := scr.set (a.y + 1 + r) (x0 + x) { c with style := st }
+  return scr
+
+/-- The editor: gutter and text rows. -/
+def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  if s.cur.kind == .themeEditor then return ThemeEditor.draw scr s l drawEditorRow  -- WP3-U10b
+  if s.cur.kind == .welcome then return Welcome.draw scr s l  -- WP4-W1
+  if let some info := s.cur.kind.image? then return drawImage scr s l info  -- round 4 C3
+  if let some src := s.cur.kind.markdownSrc? then return drawMarkdown scr s l src  -- round 4 C2
+  if s.cur.kind.isWeb then return RunWebTab.draw scr s l  -- round 5 B8: toolbar + the native page
+  let mut scr := scr
+  -- math preview: rows through `viewRows` (one row per line without display math)
+  let rows := s.viewRows l.text.h
+  for r in [0:l.text.h] do
+    scr := match s.cur.kind with  -- WP3-U7: a diff tab draws side by side
+      | .diff d => drawDiffRow scr s l d r
+      | _ => match rows.rowAt r with
+        | some (line, 0) => drawEditorLine scr s l r line
+        | some (line, k) => drawMathBlockRow scr s l r line k
+        | none => scr
+  return scr
+
+end Ideil.UI
