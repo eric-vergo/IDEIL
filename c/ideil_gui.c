@@ -15,6 +15,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
   MAIN(SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | (hi ? FLAG_WINDOW_HIGHDPI : 0));
     SetTraceLogLevel(LOG_ERROR); InitWindow(cols * cw, rows * ch, lean_string_cstr(title));
     SetTargetFPS(60); SetExitKey(KEY_NULL); ideil_gui_hook_keys(); SetWindowMinSize(640, 420);  /* points */
+    ideil_gui_batch_init();  /* c/ideil_gui_shape.c */
     ideil_gui_cocoa_activate();  /* Dock app, frontmost (c/ideil_gui_menu.m) */
     ideil_gui_title_unify();  /* one title row (c/ideil_gui_titlebar.m) */
     float k = ideil_gui_dpi();

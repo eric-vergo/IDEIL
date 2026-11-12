@@ -3,8 +3,8 @@
  * Anti-aliased rounded rectangles (raylib's corners are hard-edged triangle fans): a fragment shader
  * evaluates the rounded box's signed distance d per device pixel; fill: coverage of d < 0; stroke: of
  * -thick < d < 0, inside the rect as CSS borders are; a shadow (`thick` < 0): CSS's `box-shadow: 0 0 blur`,
- * σ = blur / 2, coverage ½ erfc(d / σ√2), outside the box only. One quad per shape (the batch is flushed).
- * Main thread only. C: raylib's Shader, Rectangle and Color pass by value; the GLSL is a string. */
+ * σ = blur / 2, coverage ½ erfc(d / σ√2), outside the box only. One quad per shape (the batch is flushed),
+ * so rlgl gets a batch of IDEIL_GUI_BATCH (default 16) vertex buffers used in turn. Main thread only. C: raylib's Shader, Rectangle and Color pass by value; the GLSL is a string. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
 #include <rlgl.h>
@@ -55,5 +55,16 @@ void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp) {
   else DrawRectangleRec(r, c);
   EndShaderMode();
 }
-void ideil_gui_shape_unload(void) { if (g_ok > 0) UnloadShader(g_sh); g_ok = -1; }  /* the shader freed */
+/* After InitWindow: the batch. raylib's own has one buffer, refilled at every flush (each shape, each clip)
+ * while the GPU may still read it, so each flush waited for the GPU (9 ms a frame at 1000 points wide). */
+static rlRenderBatch g_batch; static int g_nb = 0;
+void ideil_gui_batch_init(void) {
+  const char *e = getenv("IDEIL_GUI_BATCH"); int n = e && atoi(e) > 0 ? atoi(e) : 16;
+  if (n > 1) { g_batch = rlLoadRenderBatch(n, 4096); rlSetRenderBatchActive(&g_batch); g_nb = n; }
+}
+void ideil_gui_shape_unload(void) {  /* the shader and the batch freed (before CloseWindow) */
+  if (g_ok > 0) UnloadShader(g_sh);
+  g_ok = -1;
+  if (g_nb) { rlSetRenderBatchActive(NULL); rlUnloadRenderBatch(g_batch); g_nb = 0; }
+}
 #endif

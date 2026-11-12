@@ -65,6 +65,7 @@ void ideil_gui_image_px(const char *path, Rectangle r);  /* c/ideil_gui_image.c,
 void ideil_gui_blit(float k); void ideil_gui_cursor_px(float k); void ideil_gui_replay_px_under(float k);
 /* c/ideil_gui_shape.c (anti-aliased rounded rectangles) */
 void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp); void ideil_gui_shape_unload(void);
+void ideil_gui_batch_init(void);  /* rlgl's multi-buffered batch */
 /* c/ideil_gui_uitext.c (UI text from CoreText glyphs, c/ideil_gui_ct.m) */
 int ideil_gui_uitext_on(void); float ideil_gui_uitext_box(int size, int weight); void ideil_gui_uitext_unload(void);
 float ideil_gui_uitext(const char *s, float x, float y, int size, int weight, Color c, int draw, float kp);
