@@ -123,9 +123,27 @@ function settings(o, leanLog) {
     'typescript.disableAutomaticTypeAcquisition': true, 'workbench.colorTheme': o.theme || 'Default Dark Modern',
     'lean4.alwaysAskBeforeInstallingLeanVersions': true,
     'lean4.automaticallyBuildDependencies': false,
-    'lean4.serverLogging.enabled': true, 'lean4.serverLogging.path': leanLog,
-    'lean4.showSetupWalkthroughOnStartup': false,
+    'lean4.logging.enabled': true, 'lean4.logging.dir': leanLog,
+    'lean4.logging.allowedMethods': ['$/lean/fileProgress', 'textDocument/publishDiagnostics',
+      'textDocument/didOpen', 'textDocument/didClose'],
   };
+}
+
+// The seatbelt profile every process of the copy runs in (sandbox-exec; children inherit it): all
+// allowed except (1) any preferences write (cfprefsd writes the real ~/Library/Preferences whatever
+// HOME and CFFIXED_USER_HOME say, so a defaults write is refused at its source), (2) any file write
+// under the real ~/Library, ~/.vscode, ~/.vscode-shared and /Applications, and (3) any read of the
+// owner's VS Code data and app. The scratch HOME, the scratch folder and /tmp stay writable.
+// macOS refuses a second seatbelt profile inside this one, so Chromium's own per-process sandbox is
+// off (--no-sandbox): its helpers run inside this fence instead.
+function fence() {
+  const h = process.env.IDEIL_REAL_HOME;
+  if (!h || !h.startsWith('/Users/')) throw new Error('IDEIL_REAL_HOME unset: run through run.sh');
+  const q = (p) => JSON.stringify(p);
+  return ['(version 1)', '(allow default)', '(deny user-preference-write)',
+    `(deny file-write* (subpath ${q(h + '/Library')}) (subpath ${q(h + '/.vscode')}) (subpath ${q(h + '/.vscode-shared')}) (subpath "/Applications"))`,
+    `(deny file-read* (subpath ${q(h + '/Library/Application Support/Code')}) (subpath ${q(h + '/.vscode')}) (subpath ${q(h + '/.vscode-shared')}) (subpath "/Applications/Visual Studio Code.app"))`,
+  ].join('\n');
 }
 
 // Starts one VS Code session: clones the profile, writes settings and argv.json, spawns the copy,
@@ -152,19 +170,21 @@ async function launch(o, name, args) {
   const port = await freePort();
   const argv = [...args, '--user-data-dir', data, '--extensions-dir', path.join(scratch, 'ext'),
     '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-telemetry',
-    '--disable-updates', '--use-mock-keychain', '--new-window', `--remote-debugging-port=${port}`];
+    '--disable-updates', '--use-mock-keychain', '--no-sandbox', '--new-window', `--remote-debugging-port=${port}`];
   const log = fs.openSync(path.join(dir, 'code.log'), 'w');
   const t0 = now();
-  const child = spawn(o.exe, argv, { detached: true, stdio: ['ignore', log, log], env: process.env });
-  const s = { child, pid: child.pid, t0, dir, port, leanLog, name, hits: [] };
+  const child = spawn('/usr/bin/sandbox-exec', ['-p', fence(), o.exe, ...argv],
+    { detached: true, stdio: ['ignore', log, log], env: process.env });
+  const s = { child, pid: child.pid, t0, dir, port, leanLog, name, hits: [], exited: null };
+  child.on('exit', (code, sig) => { s.exited = `exit ${code} ${sig || ''}`; });
   s.guard = setInterval(() => sampleOpenFiles(o, s), 5000);
-  for (let i = 0; i < 300; i++) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${port}/json/version`);
-      if (r.ok) break;
-    } catch { /* not up yet */ }
-    await sleep(50);
+  let up = false;
+  for (let i = 0; i < 600 && !up; i++) {
+    if (s.exited) throw new Error(`the copy ended at start (${s.exited}); see ${dir}/code.log`);
+    try { up = (await fetch(`http://127.0.0.1:${port}/json/version`)).ok; } catch { /* not up yet */ }
+    if (!up) await sleep(25);
   }
+  if (!up) throw new Error(`no DevTools endpoint on 127.0.0.1:${port}`);
   s.browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   s.page = await workbenchPage(s.browser);
   s.cdp = await s.page.context().newCDPSession(s.page);
@@ -187,6 +207,7 @@ async function workbenchPage(browser) {
 function sampleOpenFiles(o, s) {
   try {
     const pids = tree(s.pid).map((p) => String(p.pid));
+    if (!pids.length) return;
     const out = execFileSync('python3', ['-I', path.join(here, 'vscode_guard.py'), 'lsof', ...pids],
       { encoding: 'utf8' });
     for (const l of out.split('\n')) if (l.trim()) s.hits.push(l.trim());
@@ -400,6 +421,6 @@ function fixtures(o) {
   return dir;
 }
 
-export { options, stats, freePort, psTable, tree, role, checkHome, settings, launch, workbenchPage,
+export { fence, options, stats, freePort, psTable, tree, role, checkHome, settings, launch, workbenchPage,
   sampleOpenFiles, quit, inPage, waitText, geometry, rafDuring, traceStart, traceStop, traceStats,
   key, quickOpen, gotoLine, waitLeanDone, leanProgressCount, treeUsage, fixtures, sleep, now };

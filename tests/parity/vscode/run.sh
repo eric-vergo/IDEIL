@@ -8,22 +8,25 @@
 # Order of what it does:
 #   1. crashpad-off, a scratch HOME (scripts/home-isolate.sh), the owner's VS Code environment removed
 #      (isolate.sh); refuses when the pinned copy is missing (run fetch.sh) or HOME is the real one;
-#   2. the machine-wide timing lock /tmp/ideil-timing.lock (owner file "FE3 <pid> ..."; a lock older
-#      than 30 minutes whose owner process is gone is removed), released on every exit;
-#   3. vscode_guard.py snapshot of the installed VS Code, its data folders and processes;
-#   4. the session under the GUI lock (scripts/gui-lock.sh run: the copy's window is visible);
+#   2. vscode_guard.py snapshot of the installed VS Code, its data folders and processes;
+#   3. the GUI lock (scripts/gui-lock.sh run: the copy's window is visible), and inside it (run.sh
+#      --inner) for every measuring session (not prepare, probe) the machine-wide timing lock
+#      /tmp/ideil-timing.lock (owner file "FE3 <pid> ..."; a lock older than 30 minutes whose owner
+#      process is gone is removed), released on every exit; then the session (metrics.mjs);
 #   5. vscode_guard.py compare with the session's lsof samples; Launch Services forgets the copy
 #      (lsregister -u on its path only) and the dump is checked for it.
 # Output: <out>/<session>.json (default out: <scratch>/results/<date>), the guard report on stdout.
 # Exit status: 0 session and guard clean; 1 the guard found a change by the copy or the session
 # failed; 2 bad usage or a missing copy; 75 a lock could not be taken.
 # Shell, not Lean: it sequences locks, the environment and the guards around the Node driver.
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/crashpad-off.sh" || exit 2
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/home-isolate.sh" || exit 2
+source "$(dirname "${BASH_SOURCE[0]}")/isolate.sh" || exit 2
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
+inner=0
+[ "${1:-}" = --inner ] && { inner=1; shift; }
 session="${1:-}"; shift || true
 [ -n "$session" ] || { echo "usage: run.sh <session> [--runs N] [--project DIR] [--out DIR]" >&2; exit 2; }
 scratch="$VSCODE_SCRATCH"
@@ -75,15 +78,22 @@ forget_copy() {
   fi
 }
 
-take_lock
-trap 'drop_lock' EXIT
-export VSCODE_GUARD_MARKERS="$commit,$scratch"
+if [ "$inner" = 1 ]; then
+  # Inside the GUI lock: the timing lock for measuring sessions, then the driver.
+  case "$session" in prepare|probe) ;; *) take_lock ;; esac
+  trap 'drop_lock' EXIT
+  trap 'drop_lock; exit 143' TERM INT
+  node "$here/metrics.mjs" "$session" --exe "$exe" --scratch "$scratch" --out "$out" ${args[@]+"${args[@]}"}
+  exit $?
+fi
+export VSCODE_GUARD_MARKERS="$commit,$scratch,VSCode-$ver.app"
 : > "$out/lsof-hits.txt"
 python3 -I "$here/vscode_guard.py" snapshot "$out/guard-before-$session.json"
 bash "$root/scripts/gui-lock.sh" run --why "FE3 VS Code harness session $session (window visible)" \
-  node "$here/metrics.mjs" "$session" --exe "$exe" --scratch "$scratch" --out "$out" ${args[@]+"${args[@]}"}
+  bash "$here/run.sh" --inner "$session" --out "$out" ${args[@]+"${args[@]}"}
 rc=$?
 echo "run: session $session exit $rc; results $out/$session.json"
+sleep 15  # ReportCrash writes a crash report some seconds after the process ended
 python3 -I "$here/vscode_guard.py" compare "$out/guard-before-$session.json" "$out/lsof-hits.txt"
 grc=$?
 forget_copy

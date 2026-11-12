@@ -9,5 +9,5 @@ vscode_bytes 356157412
 # The Open VSX registry publishes no SHA-256 for this version; the value is the one computed at the first fetch.
 lean4_version 0.0.241
 lean4_url https://open-vsx.org/api/leanprover/lean4/0.0.241/file/leanprover.lean4-0.0.241.vsix
-lean4_sha256 PENDING
+lean4_sha256 874950b4cfa75ef22acbc5aa9f9ea18fc24c638ab751311fda0f1cdc9985f2c0
 lean4_bytes 5571991

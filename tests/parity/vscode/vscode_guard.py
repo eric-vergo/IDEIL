@@ -10,8 +10,14 @@
 Watched, under the real home (VSCODE_GUARD_HOME, else IDEIL_REAL_HOME, else HOME):
 - the installed app `/Applications/Visual Studio Code.app` (VSCODE_GUARD_APP): the bundle folder,
   Info.plist, the code signature and every file of Contents/MacOS (size and mtime);
-- `~/Library/Application Support/Code` (three levels) and `~/.vscode` (two levels): kind, size and
-  mtime of each entry;
+- `~/Library/Application Support/Code` (three levels), `~/.vscode` and `~/.vscode-shared` (two
+  levels): kind, size and mtime of each entry;
+- the login keychain file's mtime (a note only: every app writes it);
+- one level of ~/Library/Preferences, Application Support, Caches, Saved Application State,
+  HTTPStorages, WebKit, Logs/DiagnosticReports and Application Support/CrashReporter: every new or
+  changed entry is listed; one named for the copy (its bundle id) or a crash report of the copy
+  (its header names that bundle id or a path in the scratch folder: the only files whose contents
+  are read) is a failure;
 - every `com.microsoft.VSCode*` entry of ~/Library/Preferences, Caches, HTTPStorages, WebKit and
   Saved Application State;
 - the installed app's processes (pid and start time).
@@ -34,6 +40,11 @@ import tempfile
 
 APP = os.environ.get("VSCODE_GUARD_APP", "/Applications/Visual Studio Code.app")
 PREFIXES = ["Preferences", "Caches", "HTTPStorages", "WebKit", "Saved Application State"]
+# Library folders scanned one level deep for anything new or changed (every app's entries).
+LIBRARY = ["Preferences", "Application Support", "Caches", "Saved Application State",
+           "HTTPStorages", "WebKit", "Logs/DiagnosticReports", "Application Support/CrashReporter"]
+# Names that only the scratch copy uses (its bundle ids, old and current).
+OWN_NAMES = ["parityharness", "org.ideil.harness"]
 
 
 def guard_home():
@@ -45,7 +56,7 @@ def guard_home():
 def roots(home):
     """The watched data roots under `home` with their walk depth (only those that exist)."""
     out = [(os.path.join(home, "Library", "Application Support", "Code"), 3),
-           (os.path.join(home, ".vscode"), 2)]
+           (os.path.join(home, ".vscode"), 2), (os.path.join(home, ".vscode-shared"), 2)]
     for sub in PREFIXES:
         d = os.path.join(home, "Library", sub)
         try:
@@ -118,14 +129,37 @@ def scan(home, app):
     data = {}
     for p, depth in roots(home):
         data.update(walk(p, depth))
+    lib = {}
+    for sub in LIBRARY:
+        d = os.path.join(home, "Library", sub)
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            lib[os.path.join(d, n)] = stat_entry(os.path.join(d, n))
+    kc = os.path.join(home, "Library", "Keychains", "login.keychain-db")
     return {"home": home, "app": app, "data": data, "appfiles": app_entries(app),
-            "procs": app_processes(app)}
+            "procs": app_processes(app), "keychain": stat_entry(kc), "library": lib}
 
 
 def markers():
     """Strings that only the scratch copy would put into a path (its commit and version)."""
     env = os.environ.get("VSCODE_GUARD_MARKERS", "")
     return [m for m in env.split(",") if m]
+
+
+def own_crash_report(path):
+    """True for a crash report (.ips) whose header names one of the copy's bundle ids or whose
+    process path lies in the scratch folder (a helper keeps Microsoft's helper bundle id)."""
+    if not path.endswith(".ips"):
+        return False
+    try:
+        with open(path, errors="replace") as f:
+            head = f.read(20000)
+    except OSError:
+        return False
+    return any(n in head for n in OWN_NAMES + markers())
 
 
 def lsof_paths(pids, home):
@@ -176,6 +210,18 @@ def compare(old, new, lsof_file=None):
                 fails.append(f"new installed-app process with a foreign parent: {pid} {comm}")
             else:
                 notes.append(f"new installed-app main process (owner): {pid} {comm}")
+    for p in sorted(set(old.get("library", {})) | set(new.get("library", {}))):
+        a, b = old.get("library", {}).get(p), new.get("library", {}).get(p)
+        if a == b or p in old["data"] or p in new["data"]:
+            continue
+        what = "new" if a is None else "gone" if b is None else "changed"
+        base = os.path.basename(p)
+        if any(n in base for n in OWN_NAMES) or (b is not None and own_crash_report(p)):
+            fails.append(f"{what} in the real Library by the scratch copy: {p}")
+        else:
+            notes.append(f"{what} (another app's): {p}")
+    if old.get("keychain") != new.get("keychain"):
+        notes.append("login keychain file changed (any app can; the copy runs with --use-mock-keychain)")
     if lsof_file and os.path.exists(lsof_file):
         with open(lsof_file) as f:
             for line in f:
@@ -214,7 +260,8 @@ def report(fails, notes):
 
 
 def selftest():
-    """A fake home and app: an untouched pair is clean, a planted marker write and an app change fail."""
+    """A fake home and app: an untouched pair is clean; a planted marker write, a preferences file
+    named for the copy and an app change each fail."""
     with tempfile.TemporaryDirectory() as d:
         home, app = os.path.join(d, "home"), os.path.join(d, "Fake.app")
         os.makedirs(os.path.join(home, "Library", "Application Support", "Code", "logs"))
@@ -226,11 +273,18 @@ def selftest():
         os.makedirs(os.path.join(home, "Library", "Application Support", "Code", "CachedData",
                                  "deadbeef"))
         marked = bool(compare(s0, scan(home, app))[0])
+        os.environ["VSCODE_GUARD_MARKERS"] = ""
+        s1 = scan(home, app)
+        os.makedirs(os.path.join(home, "Library", "Preferences"), exist_ok=True)
+        open(os.path.join(home, "Library", "Preferences", "local.parityharness.code.plist"),
+             "w").close()
+        prefs = bool(compare(s1, scan(home, app))[0])
         with open(os.path.join(app, "Contents", "Info.plist"), "w") as f:
             f.write("x")
         appchg = bool(compare(s0, scan(home, app))[0])
-    ok = clean and marked and appchg
-    print(f"vscode-guard selftest: clean={clean} marker-caught={marked} app-caught={appchg}: "
+    ok = clean and marked and appchg and prefs
+    print(f"vscode-guard selftest: clean={clean} marker-caught={marked} app-caught={appchg} "
+          f"prefs-caught={prefs}: "
           f"{'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1
 

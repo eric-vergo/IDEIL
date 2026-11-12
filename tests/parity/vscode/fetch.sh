@@ -13,17 +13,18 @@
 #   VS Code is removed first (isolate.sh).
 # - The official archive's signature is checked (codesign --verify --deep --strict) before the copy is
 #   changed. Then the copy (never the installed app) gets its own identity so that it cannot be taken
-#   for the owner's VS Code: bundle id org.ideil.harness.vscode, name "Code Harness", no URL schemes
-#   and no document types (Launch Services never offers it as a handler), re-signed ad hoc.
+#   for the owner's VS Code: bundle id local.parityharness.code, no URL schemes and no document types
+#   (Launch Services never offers it as a handler), re-signed ad hoc. Its name stays "Code": Electron
+#   finds its helper apps by that name.
 # - The extension goes into the scratch extensions folder only, through the copy's own CLI, under a
 #   scratch HOME (scripts/home-isolate.sh) and crashpad-off.
 # - It never touches /Applications/Visual Studio Code.app, ~/Library/Application Support/Code or
 #   ~/.vscode; vscode_guard.py checks that around every session.
 # Exit status: 0 ready; 1 a hash, signature or preparation step failed; 2 bad usage or low disk.
 # Shell, not Lean: it runs before anything is built and only calls curl, shasum, ditto and codesign.
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/crashpad-off.sh" || exit 2
+source "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/home-isolate.sh" || exit 2
+source "$(dirname "${BASH_SOURCE[0]}")/isolate.sh" || exit 2
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 scratch="$VSCODE_SCRATCH"
@@ -59,7 +60,7 @@ fetch() {
     echo "fetch: have $out"; return 0
   fi
   echo "fetch: $url -> $out"
-  curl -fL --retry 3 --proto '=https' -C - -o "$out.part" "$url"
+  curl -fsSL --retry 3 --proto '=https' -C - -o "$out.part" "$url"
   got="$(sha "$out.part")"
   if [ "$want" != PENDING ] && [ "$got" != "$want" ]; then
     echo "fetch: SHA-256 mismatch for $out.part: got $got, pinned $want" >&2; exit 1
@@ -77,9 +78,7 @@ prepare_app() {
   codesign --verify --deep --strict "$tmp/Visual Studio Code.app"
   echo "app: Microsoft's signature verified on the unpacked archive"
   local plist="$tmp/Visual Studio Code.app/Contents/Info.plist"
-  plutil -replace CFBundleIdentifier -string org.ideil.harness.vscode "$plist"
-  plutil -replace CFBundleName -string "Code Harness" "$plist"
-  plutil -replace CFBundleDisplayName -string "Code Harness" "$plist"
+  plutil -replace CFBundleIdentifier -string local.parityharness.code "$plist"
   plutil -remove CFBundleURLTypes "$plist" 2>/dev/null || true
   plutil -remove CFBundleDocumentTypes "$plist" 2>/dev/null || true
   plutil -remove UTExportedTypeDeclarations "$plist" 2>/dev/null || true
@@ -87,7 +86,7 @@ prepare_app() {
   codesign --force --sign - "$tmp/Visual Studio Code.app"
   mv "$tmp/Visual Studio Code.app" "$app"
   rmdir "$tmp"
-  echo "app: prepared $app (bundle id org.ideil.harness.vscode, no handlers, ad-hoc signed)"
+  echo "app: prepared $app (bundle id local.parityharness.code, no handlers, ad-hoc signed)"
 }
 
 # Installs the pinned .vsix into the scratch extensions folder with the copy's own CLI.
