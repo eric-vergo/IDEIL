@@ -28,8 +28,6 @@ shortTitle := "UI.RunSplit"
 tag := "api-Ideil.UI.RunSplit-defs"
 %%%
 
-{apiDecl Ideil.UI.State.wheelPts}
-
 {apiDecl Ideil.UI.State.tabStripScrollPx}
 
 {apiDecl Ideil.UI.State.syncTabScroll}

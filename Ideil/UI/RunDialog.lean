@@ -125,7 +125,8 @@ def helpMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     else some ({ s with mode := .normal, helpScroll := 0 }, #[])
   | .wheelUp | .wheelDown =>
     let (d, s) := s.wheelRows .help m (s.wheelUnit (some Wheel.helpRowPt))
-    some ({ s with helpScroll := wheelTo s.helpScroll d (KeyMap.helpMaxScroll s.rows s.isGui) }, #[])
+    let mx := KeyMap.helpMaxScroll s.rows s.isGui
+    some ({ s with helpScroll := wheelTo s.helpScroll d mx }, #[])
   | _ => some (s, #[])
 
 /-- The GUI pointer over the key reference: a hand on `[×]`. -/

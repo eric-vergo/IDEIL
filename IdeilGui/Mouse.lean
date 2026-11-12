@@ -75,8 +75,9 @@ def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
         -- one OS event over both axes: its larger axis, the other as `cross`
         match out.back? with
         | some v =>
-          out := out.pop.push
-            (if amount > v.amount then { ev with cross := v.amount } else { v with cross := amount })
+          let one := if amount > v.amount then { ev with cross := v.amount }
+            else { v with cross := amount }
+          out := out.pop.push one
         | none => out := out.push ev
       else out := out.push ev
   return out

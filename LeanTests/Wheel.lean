@@ -122,7 +122,8 @@ def classifier (check : Check) : IO Unit := do
   let ph (as : List Nat) (cross : Nat := 0) : Bool :=
     (through (as.map fun a => wev 0 0 (amount := a) (cross := cross))).physical
   check "classifier: notches are a physical wheel" (ph [100, 100, 100, 100, 100, 100]) ""
-  check "classifier: an accelerated wheel (1, 2, 4, 3 steps) is physical" (ph [100, 200, 400, 300]) ""
+  check "classifier: an accelerated wheel (1, 2, 4, 3 steps) is physical"
+    (ph [100, 200, 400, 300]) ""
   check "classifier: a trackpad stream (non-integer steps) is not"
     (!ph [10, 30, 70, 120, 150] && !ph [5]) ""
   check "classifier: an event over both axes is a trackpad" (!ph [100] (cross := 40)) ""

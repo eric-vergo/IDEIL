@@ -51,6 +51,8 @@ tag := "api-IdeilGui.FrameTrace-defs"
 
 {apiDecl IdeilGui.FrameTrace.listField}
 
+{apiDecl IdeilGui.FrameTrace.remField}
+
 {apiDecl IdeilGui.FrameTrace.line}
 
 {apiDecl IdeilGui.FrameTrace.stamp}

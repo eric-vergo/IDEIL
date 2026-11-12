@@ -19,7 +19,8 @@ right after the context menu's `menuMouse`:
   row the bar's (`ContextMenu.forBar`), in the command palette `ContextMenu.forPalette`; in other
   picks it is swallowed;
 * the wheel scrolls the list (`QuickPickState.scrollBy`, `State.wheelRows` rows of the pixel
-  pick's row height), the selection stays where it is; drags, releases, motion and other presses inside are swallowed;
+  pick's row height), the selection stays where it is; drags, releases, motion and other
+  presses inside are swallowed;
 * a press outside the box returns `none`: the caller replaces the state with
   `quickPickOutside` (Esc's exact state) and handles the press as usual, so a click in the text
   places the cursor.

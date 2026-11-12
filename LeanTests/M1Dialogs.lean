@@ -481,7 +481,8 @@ def run (check : Check) : IO Unit := do
   check "M1 hwheel: clamped to the widest line's end in view (`maxScrollCol`); nothing outside \
       the text"
       (wide.maxScrollCol > 100 && (evs wide (List.replicate 100
-            (mouse .wheelRight (lw.text.x + 5) lw.text.y .none))).1.scrollCol == wide.maxScrollCol &&
+            (mouse .wheelRight (lw.text.x + 5) lw.text.y .none))).1.scrollCol ==
+              wide.maxScrollCol &&
     (evs wide [mouse .wheelRight 2 23 .none]).1.scrollCol == 0) ""
   check "M1 hwheel: Shift-wheel over the text scrolls sideways"
       ((evs wide [mouse .wheelDown (lw.text.x + 5) lw.text.y .none
