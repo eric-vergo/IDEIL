@@ -6,7 +6,7 @@ Branch `wt-r7b` from main `fb090bb9`. Documents under `docs/research/round7/`.
 |---|---|
 | TEX-RENDERER.md | done (spike in b/texspike) |
 | AUTO-BLUEPRINT.md | done |
-| NON-LEAN-PORTING.md | not started |
+| NON-LEAN-PORTING.md | done |
 | PORTING.md | done |
 | DOCS-CODE-PROVENANCE-LITERATE.md | not started |
 
@@ -16,3 +16,4 @@ Branch `wt-r7b` from main `fb090bb9`. Documents under `docs/research/round7/`.
 - auto-blueprint extractor experiment done (b/autobp): rok5 81 decls in 5.6 s, noper5 180 decls in 14.5 s cold.
 - AUTO-BLUEPRINT.md written; black box = Verso search-highlight bar (?terms=), reproduced in Chromium.
 - PORTING.md written.
+- NON-LEAN-PORTING.md written (lean --run 0.19 s / 0.63 s measured; USE_GMP option checked).
