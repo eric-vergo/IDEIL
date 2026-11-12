@@ -212,3 +212,10 @@ only).
   `Ideil` (41 files): headers, module docstrings, 470 → 0 undocumented, 333 → 0 ticket refs, 147 → 8 long
   lines (string literals only); token reduction and test names unchanged; 37 files enforced; wrong docstrings
   corrected (three engines in `Engine.Types`, Serve's backslash, …). `docs/status/WP6-C2b.md`.
+- 2026-11-11 B5j (Opus, `wt-b5j`): the four largest UI modules split by responsibility, pure moves —
+  `State` → 13 parts under `UI/State/` (re-export), `EngineBridge` → 8 (+ hooks), `View` → 5 cell-painter
+  parts (+ composition), `App` → 6 (+ terminal front end); minimal per-part imports (a DAG); `poll` moved
+  whole, `runCmd`'s 49 `.io` arms extracted verbatim as `runJob`; 5 helpers lose `private`. Declaration
+  dump identical to the base except `runCmd`/`runJob`; names 1076/2980/349 identical; R6B5aHit identical;
+  layer PASS, 2 Shell rows. Build time unchanged within noise (importers still use the umbrellas). Main
+  `569a842` merged: accept.sh ACCEPT PASS (13 checks, 407 s), 0 new crash dumps. `docs/status/WP6-B5j.md`.
