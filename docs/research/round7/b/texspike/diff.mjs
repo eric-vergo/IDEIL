@@ -1,3 +1,5 @@
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 // Throwaway (round-7 research B): the differential test of the spike. Renders each formula of
 // corpus.txt with IDEiL's vendored KaTeX 0.19.1 in headless Chromium, reads KaTeX's height and depth
 // (the strut) and measures the width in em, and compares with `spike corpus.txt` (one `h d w` line).

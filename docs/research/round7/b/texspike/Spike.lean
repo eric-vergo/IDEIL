@@ -1,12 +1,19 @@
 /-
-Throwaway spike (round-7 research B, not product code): a tiny TeX math parser and box layout in
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Metrics
+
+/-!
+# A TeX math layout spike
+
+Throwaway research code, not product code. A tiny TeX math parser and box layout in
 Lean that follows KaTeX 0.19.1's rules for symbols, inter-atom spacing, scripts (TeXbook rule 18)
 and fractions (rule 15), with KaTeX's own font metrics (Metrics.lean). It prints each formula's
 height, depth and width in em, so `diff.mjs` can compare them with what KaTeX lays out in a browser,
 and times the layout. Question it answers: is a Lean layout at KaTeX parity a matter of
 transcribing KaTeX's rules and tables (numbers agree to rounding), and how fast is it?
 -/
-import Metrics
 
 namespace TexSpike
 
@@ -239,7 +246,8 @@ def main (args : List String) : IO Unit := do
         acc := acc + b.w
     let t1 ← IO.monoNanosNow
     let k := (n.toNat! * lines.size).toFloat
-    IO.println s!"{k} formulas parsed and laid out, {(t1 - t0).toFloat / k / 1000.0} µs each ({acc})"
+    let us := (t1 - t0).toFloat / k / 1000.0
+    IO.println s!"{k} formulas parsed and laid out, {us} µs each ({acc})"
   | _ =>
     for t in trees do
       let b := layList style t

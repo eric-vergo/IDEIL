@@ -1,5 +1,13 @@
 /-
-Throwaway experiment (round-7 research B, not product code): an out-of-tree "auto-blueprint"
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Lean
+
+/-!
+# An out-of-tree auto-blueprint extractor
+
+Throwaway research code, not product code. An out-of-tree "auto-blueprint"
 extractor. It imports a project's compiled modules (found through LEAN_PATH, nothing written into
 the project), and prints one JSON object: every declaration of the project's own modules with its
 kind, module, source range, docstring and sorry status, and the dependency edges between them
@@ -9,7 +17,6 @@ is lost.
 
 Run: LEAN_PATH=<project and package lib dirs> lean --run AutoBp.lean <RootModule> <prefix>
 -/
-import Lean
 open Lean
 
 /-- The constants a declaration's type and value mention. -/

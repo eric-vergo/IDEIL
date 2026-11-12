@@ -1,4 +1,14 @@
-/-! KaTeX 0.19.1 metrics slice (MIT): [depth, height, italic, skew, width] in em. -/
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
+/-!
+# KaTeX metrics slice
+
+Generated from KaTeX 0.19.1 (MIT): `[depth, height, italic, skew, width]` in em.
+-/
+
 namespace TexSpike
 def mainRegular : Array (Nat × Array Float) := #[
   (32, #[0.0, 0.0, 0.0, 0.0, 0.25]),

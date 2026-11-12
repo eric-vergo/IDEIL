@@ -1,3 +1,5 @@
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 // Throwaway probe (round-7 research B): load a blueprint site's Dependency-Graph page headless and list
 // every visible element whose box touches the bottom-right corner, with its colours; take screenshots.
 // Usage: node probe.mjs <base-url> <out-dir>

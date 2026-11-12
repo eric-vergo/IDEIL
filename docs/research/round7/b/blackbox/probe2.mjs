@@ -1,3 +1,5 @@
+// Released under Apache 2.0 license as described in the file LICENSE.
+// Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 // Throwaway probe 2 (round-7 research B): the Dependency-Graph page as reached from the search box
 // (`?terms=`), and the graph canvas's resize grip; screenshots of the bottom-right corner.
 // Usage: node probe2.mjs <base-url> <out-dir>
