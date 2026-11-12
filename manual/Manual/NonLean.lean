@@ -866,7 +866,7 @@ tag := "non-lean-test-suites-and-harness"
   The traffic lights under the unified title bar take presses (in-process presses through
   `IDEIL_GUI_INJECT`; nothing posted to the system). Why not Lean: Shell, not Lean: it launches the
   built app and observes it from outside through System Events. Licence: Apache-2.0. Defines `D`,
-  `ax`, `tap`.
+  `ax`, `until_ax`, `until_targets`, `until_gone`, `tap`.
 
 : `tests/gui/mac_qa6_a04_a08.sh` (code)
 
