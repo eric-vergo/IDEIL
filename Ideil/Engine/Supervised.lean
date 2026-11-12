@@ -39,9 +39,9 @@ with `status.note?`). A respawn replays the current document (`openDoc`, then `u
 current version). The same poll replaces a worker that keeps using CPU while idle after an update
 (an `#eval` loop, which never checks for cancellation): counted in CPU time, so that a loop that
 gets only part of a core on a busy machine is still found (`stuckStep`). While a scratch
-evaluation is pending, `evalScratch` samples the worker's RSS every `IDEIL_SCRATCH_RSS_POLL_MS` (500) and replaces it
-once it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off` disables) over its RSS at the
-start, answering `scratchRssRestartedMsg`.
+evaluation is pending, `evalScratch` samples the worker's RSS every `IDEIL_SCRATCH_RSS_POLL_MS`
+(500) and replaces it once it grew by more than `IDEIL_SCRATCH_RSS_MB` (8192; `off` disables)
+over its RSS at the start, answering `scratchRssRestartedMsg`.
 
 A worker that dies is reported once in `status.lastError` (`worker exited (exit code N): <stderr
 tail>`); pending requests answer their defaults, and a request to a dead worker is refused at

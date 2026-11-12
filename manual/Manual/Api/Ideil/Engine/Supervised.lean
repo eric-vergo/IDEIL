@@ -38,6 +38,8 @@ tag := "api-Ideil.Engine.Supervised-types"
 
 {apiDecl Ideil.Engine.Supervised.WatchAct}
 
+{apiDecl Ideil.Engine.Supervised.StuckRun}
+
 # Definitions
 %%%
 tag := "api-Ideil.Engine.Supervised-defs"
@@ -84,6 +86,8 @@ tag := "api-Ideil.Engine.Supervised-defs"
 {apiDecl Ideil.Engine.Supervised.watchLimit}
 
 {apiDecl Ideil.Engine.Supervised.watchDecide}
+
+{apiDecl Ideil.Engine.Supervised.stuckStep}
 
 {apiDecl Ideil.Engine.Supervised.stuckDecide}
 
