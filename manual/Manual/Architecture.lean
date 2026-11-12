@@ -5,6 +5,7 @@ Authors: Eric Vergo
 -/
 import VersoManual
 import Manual.Meta
+import Manual.Architecture.Overview
 import Manual.Architecture.Core
 import Manual.Architecture.Regex
 import Manual.Architecture.Edit
@@ -15,6 +16,9 @@ import Manual.Architecture.Engine
 import Manual.Architecture.Kernel
 import Manual.Architecture.Project
 import Manual.Architecture.Sites
+import Manual.Architecture.Ui
+import Manual.Architecture.Gui
+import Manual.Architecture.Testing
 
 open Verso.Genre Manual
 open IdeilManual
@@ -24,77 +28,48 @@ open IdeilManual
 tag := "architecture"
 %%%
 
-This part explains how IDEiL is built, for readers who want to change it or reuse a part of it in
-their own program. Each chapter takes one subsystem: what it is for, the ideas it rests on, the
-modules that make it up, and how to use them on their own. The {ref "api-reference"}[API
-Reference] then lists each module's declarations.
+This part explains how IDEiL is built, for readers who want to understand it, change it, or reuse a
+part of it in their own program. Many of its modules were written from scratch to be usable on their
+own — a pure text buffer and editing core, a regular-expression engine with a linear-time guarantee,
+a Lean lexer that needs no Lean environment, a terminal emulator, a client for Lean's language
+server, a supervised Lean worker, an in-process web server — and each chapter takes one subsystem:
+what it is for, the ideas it rests on, its data types and their invariants, how to use it, its
+limits and how it is tested. The {ref "api-reference"}[API Reference] then lists each module's
+declarations.
 
-# The Layers
-%%%
-tag := "architecture-layers"
-%%%
+:::cards
+*{ref "arch-overview"}[The Overall Picture]* The programs and processes, the layers, the pure
+reducer at the centre of the user interface, the threads, and where IO is allowed.
 
-IDEiL is a stack of Lean libraries in one Lake package. Each layer uses only the layers above it
-in this list:
+*{ref "arch-core"}[The Text Core]* The buffer, undo, files on disk and the shared helpers; and
+{ref "arch-regex"}[regular expressions] without backtracking.
 
-: `Ideil.Core`, `Ideil.Edit`
+*{ref "arch-edit"}[Editing Operations]* Unicode abbreviations, indentation, comments, line moves,
+bracket matching, the line diff.
 
-  The text buffer (lines of Unicode text with a cursor, total operations, no IO), editing
-  operations, Unicode abbreviations.
+*{ref "arch-lang"}[Languages and Lexers]* Incremental line scanners, the Lean lexer, declaration
+heads, math in comments and Markdown, TeX as Unicode.
 
-: `Ideil.Lang`
+*{ref "arch-term"}[The Terminal Layer]* The screen model and its GUI layers, output, input
+decoding, the terminal emulator.
 
-  Lexers for Lean, Markdown and other languages, incremental per line, and the scanner for math
-  in comments and docstrings.
+*{ref "arch-rt"}[The Runtime Layer]* Files, processes, ptys and sockets over small C shims, and an
+interpreter for Lean's IR.
 
-: `Ideil.Term`
+*{ref "arch-engine"}[The Engines]* One interface, three engines: in process, in a supervised
+worker, and Lean's own server.
 
-  The terminal layer: cells and their display width, the `Screen` a frame is drawn into, ANSI
-  output, key and mouse input decoding.
+*{ref "arch-kernel"}[Kernel Checks]* lean4lean as the kernel, and an independent re-check of a
+file's declarations.
 
-: `Ideil.Rt`
+*{ref "arch-project"}[Project Services]* Workspaces and Lake, builds, search, git, settings files;
+and {ref "arch-sites"}[blueprints, sites and the viewer].
 
-  IDEiL's own runtime calls — files, processes, pseudo-terminals, sockets, clocks — over a few
-  small C shims, plus a Lean IR interpreter (the embedded engine's `#eval`).
-
-: `Ideil.Engine`, `Ideil.Kernel`
-
-  The engines that run Lean (embedded, supervised and external) behind one interface, and the
-  kernel and checker routes used to verify a file.
-
-: `Ideil.Project`
-
-  Everything about the folder: Lake workspaces and builds, search, git, sessions, configuration,
-  themes, the blueprint and its in-process web server.
-
-: `Ideil.UI`
-
-  The editor itself: the `State`, the pure reducer
-  `update : State → Event → State × Array Cmd`, commands and key maps, and the drawing of every
-  surface into cells and pixel operations.
-
-: `IdeilGui`
-
-  The macOS shell over raylib and AppKit.
-
-# One Rule at the Centre
-%%%
-tag := "architecture-reducer"
-%%%
-
-The user interface never performs effects. A key press, a mouse event or an engine's answer is
-an `Event`; `update` turns the current `State` and that event into the next state and a list of
-`Cmd` values — open this file, ask the engine for a hover, start a build, serve a site — which a
-thin *shell* carries out and answers with further events. The terminal and the macOS app are two
-such shells around the same reducer. This is why the editor's behaviour can be tested without a
-screen: the test suites feed events to `update` and compare states, cells and pixel operations.
-
-:::callout "note"
-This part grows chapter by chapter, one per subsystem: the core buffer and editing, the lexers
-and the math scanner, the terminal layer, the runtime, the engines and their protocol, the project
-services, the UI's state and view models, the pixel chrome, the GUI shell, the native layer, and
-the test system.
+*{ref "arch-testing"}[The Test System]* The test layers, scripted GUI runs, the feature registry,
+and the gates.
 :::
+
+{include 1 Manual.Architecture.Overview}
 
 {include 1 Manual.Architecture.Core}
 
@@ -115,3 +90,9 @@ the test system.
 {include 1 Manual.Architecture.Project}
 
 {include 1 Manual.Architecture.Sites}
+
+{include 1 Manual.Architecture.Ui}
+
+{include 1 Manual.Architecture.Gui}
+
+{include 1 Manual.Architecture.Testing}
