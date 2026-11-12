@@ -23,6 +23,7 @@ import Manual.Architecture.UiWorkspace
 import Manual.Architecture.UiViews
 import Manual.Architecture.UiChrome
 import Manual.Architecture.UiThemes
+import Manual.Architecture.UiMath
 import Manual.Architecture.Gui
 import Manual.Architecture.Testing
 
@@ -112,6 +113,8 @@ and the gates.
 {include 1 Manual.Architecture.UiChrome}
 
 {include 1 Manual.Architecture.UiThemes}
+
+{include 1 Manual.Architecture.UiMath}
 
 {include 1 Manual.Architecture.Gui}
 
