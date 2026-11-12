@@ -1,0 +1,17 @@
+# math: gui.log (ms since launch), frame lines dropped
+      5 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+     32 gui-launch 20385230 main
+     32 gui-launch 20385231 engine
+     33 gui-launch 20385231 run
+     33 gui-launch 20385231 state
+    195 gui-launch 20385393 window
+    196 gui-launch 20385394 menu
+    197 gui-launch 20385395 open
+    335 gui-launch 20385533 first frame
+    335 expect ok: tab = ZetaConj.lean
+   7931 expect ok: screen ~ supervised ✓
+  12941 probe math	ready 0 pending 0 failed 0 drawn 0
+# ps.txt every 5th sample: ms, app RSS MB, app %CPU, children name:pid:RSS MB:%CPU
+7 65 0.0 
+5261 246 20.4 lake:34089:659:27.6 
+10457 248 17.7 ideil-engine:34213:1773:0.0 

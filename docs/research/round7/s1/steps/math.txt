@@ -1,0 +1,8 @@
+# R7-S1: the math preview on the project's docstrings: blueprint_comment and @[blueprint (statement := /-- … -/)]
+resize 1440 900 pt
+expect 30000 tab = ZetaConj.lean
+expect 300000 screen ~ supervised ✓
+wait 5000
+probe math
+shot math_zetaconj.png
+quit

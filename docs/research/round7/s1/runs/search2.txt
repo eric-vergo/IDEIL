@@ -1,0 +1,64 @@
+# search2: gui.log (ms since launch), frame lines dropped
+      4 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+     29 gui-launch 19376404 main
+     29 gui-launch 19376405 engine
+     30 gui-launch 19376405 run
+     30 gui-launch 19376405 state
+    170 gui-launch 19376545 window
+    171 gui-launch 19376546 menu
+    172 gui-launch 19376547 open
+    289 gui-launch 19376664 first frame
+    289 expect ok: tab = ZetaConj.lean
+   5385 expect ok: screen ~ supervised ✓
+   5401 expect ok: overlay ~ pick
+   5418 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" χapter
+   6920 expect ok: search !~ running
+   6920 probe search	χapter 0 case=smart word=false regex=false
+   6920 probe message	
+   7451 expect ok: overlay ~ pick
+   7467 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" term
+   8967 expect ok: search !~ running
+   8967 probe search	term 389 case=smart word=true regex=false
+   8967 probe message	
+  10008 expect ok: overlay ~ pick
+  10026 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" (theorem|lemma)\s+\w*[Zz]eta
+  11536 expect ok: search !~ running
+  11536 probe search	(theorem|lemma)\s+\w*[Zz]eta 265 case=smart word=false regex=true
+  11536 probe message	
+  11554 expect ok: overlay ~ pick
+  11572 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" ^theorem\s
+  13084 expect ok: search !~ running
+  13084 probe search	^theorem\s 2000 case=smart word=false regex=true
+  13084 probe message	
+  13101 expect ok: overlay ~ pick
+  13119 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" \$[^$]+\$
+  14634 expect ok: search !~ running
+  14634 probe search	\$[^$]+\$ 2000 case=smart word=false regex=true
+  14634 probe message	
+  15134 probe message	Unicode abbreviations off
+  15153 expect ok: overlay ~ pick
+  15171 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" (theorem|lemma)\s+\w*[Zz]eta
+  16672 expect ok: search !~ running
+  16672 probe search	(theorem|lemma)\s+\w*[Zz]eta 265 case=smart word=false regex=true
+  16672 probe message	
+  16690 expect ok: overlay ~ pick
+  16708 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" ^theorem\s
+  18214 expect ok: search !~ running
+  18214 probe search	^theorem\s 2000 case=smart word=false regex=true
+  18214 probe message	
+  18232 expect ok: overlay ~ pick
+  18251 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" \$[^$]+\$
+  19758 expect ok: search !~ running
+  19758 probe search	\$[^$]+\$ 2000 case=smart word=false regex=true
+  19758 probe message	
+  20284 expect ok: overlay ~ pick
+  20301 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" \chapter
+  21801 expect ok: search !~ running
+  21801 probe search	\chapter 10 case=smart word=false regex=false
+  21801 probe message	
+# ps.txt every 5th sample: ms, app RSS MB, app %CPU, children name:pid:RSS MB:%CPU
+6 65 10.4 
+5196 246 17.9 ideil-engine:17737:1740:97.7 
+10419 264 93.9 ideil-engine:17737:1771:0.0 
+15653 265 96.7 ideil-engine:17737:1771:0.0 
+20890 265 19.1 ideil-engine:17737:1771:0.0 

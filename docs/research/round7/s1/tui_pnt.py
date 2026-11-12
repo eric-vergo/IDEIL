@@ -4,15 +4,16 @@
 
     python3 docs/research/round7/s1/tui_pnt.py <project dir> <file> <query> [cols rows]
 
-Through tests/pty/harness_py.py (supervised engine, the project's Lake workspace): the time to the
+Through tests/pty/harness_py.py (supervised engine, the project's Lake workspace): the time until the
 first screen, to the first engine progress (`⟳`) and to idle (`✓`); then the echo latency of 20
 keystrokes typed at the end of the first line while the engine re-elaborates (the time from sending
 a key to the screen showing it); then Find in Files for <query>: the time to the first result row
-and to the final count. Prints one `name value` line per measurement and the screen at each stage.
+and its count. Prints one `name value` line per measurement and the screen at each stage.
 Run by hand. Python because it drives the real `ideil` through tests/pty/harness_py.py (pexpect
 and pyte) from outside the process under test, and there is no Lean equivalent.
 """
 import os
+import re
 import sys
 import time
 
@@ -80,12 +81,11 @@ def main():
     app.send_keys("<A-F>")
     time.sleep(0.5)
     app.send_keys(query)
-    t = time.monotonic()
     app.send_keys("<Enter>")
-    hit = until(app, lambda a: query in "\n".join(a.text().split("\n")[2:]) and "result" in a.text(), 60)
+    hit = until(app, lambda a: re.search(r"Search \((?!0\))[0-9+]+\)", a.text()) is not None, 60)
     print("search_first_s", None if hit is None else round(hit, 2))
-    done = until(app, lambda a: "running" not in a.text() and "searching" not in a.text().lower(), 60)
-    print("search_done_s", None if done is None else round(time.monotonic() - t, 2))
+    m = re.search(r"Search \(([0-9+]+)\)", app.text())
+    print("search_count", m.group(1) if m else None)
     dump(app, "search")
     app.close()
 

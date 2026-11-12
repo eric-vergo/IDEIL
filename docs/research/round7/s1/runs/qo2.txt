@@ -1,0 +1,20 @@
+# qo2: gui.log (ms since launch), frame lines dropped
+      5 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+     30 gui-launch 20197913 main
+     31 gui-launch 20197914 engine
+     31 gui-launch 20197914 run
+     32 gui-launch 20197914 state
+    188 gui-launch 20198070 window
+    189 gui-launch 20198072 menu
+    190 gui-launch 20198073 open
+    312 gui-launch 20198195 first frame
+    312 expect ok: tab = Rectangle.lean
+   3336 expect ok: overlay ~ pick
+   5345 probe file	/tmp/pnt7-run/PrimeNumberTheoremAnd/Rectangle.lean
+   5345 probe overlay	none
+   5362 expect ok: overlay ~ pick
+   7403 probe file	/tmp/pnt7-run/PrimeNumberTheoremAnd/ZetaConj.lean
+   7403 probe overlay	none
+# ps.txt every 5th sample: ms, app RSS MB, app %CPU, children name:pid:RSS MB:%CPU
+6 65 0.0 
+5208 246 17.3 ideil-engine:31178:1424:99.4 

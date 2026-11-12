@@ -6,30 +6,35 @@ expect 300000 screen ~ supervised ✓
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/Complex/CauchyIntegral.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Log/Basic.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Pow/Real.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Pow/Real.lean
 wait 2000
@@ -41,30 +46,35 @@ wait 5000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/LocallyUniformLimit.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/Complex/LocallyUniformLimit.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/Norm.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/Complex/Norm.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/ZetaConj.lean
+wait 300
 key Enter
 expect 10000 file ~ ZetaConj.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/SincKernelErrorBounds.lean
+wait 300
 key Enter
 expect 10000 file ~ SincKernelErrorBounds.lean
 wait 2000
@@ -76,60 +86,70 @@ wait 5000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/HoffsteinLockhart.lean
+wait 300
 key Enter
 expect 10000 file ~ HoffsteinLockhart.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Gamma/IntegralBounds.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Gamma/IntegralBounds.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/DivisorIndex.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/Complex/DivisorIndex.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/RiemannZetaValues.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/NumberTheory/LSeries/RiemannZetaValues.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/Asymptotics/Uniformly.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/Asymptotics/Uniformly.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Fourier.lean
+wait 300
 key Enter
 expect 10000 file ~ Fourier.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/ExpGrowth.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Log/ExpGrowth.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/ValueDistribution/LogCounting/Growth.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/Complex/ValueDistribution/LogCounting/Growth.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/GammaBounds.lean
+wait 300
 key Enter
 expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/GammaBounds.lean
 wait 2000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Rectangle.lean
+wait 300
 key Enter
 expect 10000 file ~ Rectangle.lean
 wait 2000
@@ -143,6 +163,7 @@ wait 1000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Wiener.lean
+wait 300
 key Enter
 expect 10000 file ~ Wiener.lean
 probe group

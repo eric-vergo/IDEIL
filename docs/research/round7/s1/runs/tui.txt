@@ -1,0 +1,25 @@
+# tui_pnt.py on ZetaAppendix.lean (cold first launch) and on ZetaConj.lean; screens trimmed
+first_screen_s 3.21
+first_progress_s 3.22
+idle_s 67.97
+========== idle
+echo_ms [14.9, 14.2, 14.0, 14.1, 14.1, 13.2, 14.1, 13.9, 13.9, 14.0, 13.3, 12.9, 14.0, 14.1, 14.0, 14.0, 14.0, 14.0, 14.1, 14.2]
+echo_median_ms 14.0 max_ms 14.9
+========== after typing
+search_first_s None
+search_done_s 60.09
+========== search
+  |  Build  Problems (24)  References  Terminal [Search (1341)]  (Enter jumps, Esc hides)
+---
+first_screen_s 0.26
+first_progress_s 0.27
+idle_s 5.32
+========== idle
+echo_ms [14.4, 14.2, 13.0, 14.5, 14.5, 13.4, 14.4, 14.6, 14.5, 14.7, 13.8, 14.4, 13.4, 14.8, 14.2, 13.7, 13.7, 14.7, 14.4, 13.9]
+echo_median_ms 14.4 max_ms 14.8
+========== after typing
+search_first_s 0.71
+search_count 1341
+========== search
+--- first screen, engine off, three launches
+ZetaAppendix 0.261 s; ZetaConj 0.267 s; ZetaAppendix 0.264 s

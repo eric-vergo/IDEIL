@@ -1,0 +1,36 @@
+# R7-S1 comparison: the same operations on Rokicki's PartialSums.lean (295 lines, /tmp/rok5 clone).
+resize 1440 900 pt
+expect 30000 tab = PartialSums.lean
+expect 600000 screen ~ supervised ✓
+menu Go Go to Line…
+type 1:1
+key Enter
+expect 20000 goals ~ No goals
+menu Go Go to Line…
+type 67:7
+key Enter
+expect 20000 goals !~ No goals
+menu Go Go to Line…
+type 81:42
+key Enter
+menu Lean Show Hover
+expect 20000 hovertext !~ none
+key Esc
+menu Go Find All References
+expect 20000 message ~ reference
+key Esc
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type range
+wait 300
+key Enter
+expect 60000 search ~ range
+expect 60000 search !~ running
+probe search
+menu Go Go to Line…
+type 81:42
+key Enter
+menu Go Go to Definition
+expect 60000 tab != PartialSums.lean
+probe tab
+quit

@@ -1,0 +1,60 @@
+# search: gui.log (ms since launch), frame lines dropped
+      5 ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
+     32 gui-launch 19273960 main
+     33 gui-launch 19273960 engine
+     33 gui-launch 19273961 run
+     34 gui-launch 19273961 state
+    200 gui-launch 19274127 window
+    201 gui-launch 19274128 menu
+    202 gui-launch 19274129 open
+    323 gui-launch 19274250 first frame
+    323 expect ok: tab = ZetaConj.lean
+   5872 expect ok: screen ~ supervised ✓
+   5888 expect ok: overlay ~ pick
+   5906 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" riemannZeta
+   5932 expect ok: search ~ riemannZeta
+   6570 expect ok: search !~ running
+   6570 probe search	riemannZeta 1341 case=smart word=false regex=false
+   6570 probe message	
+   6844 expect ok: overlay ~ pick
+   6862 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" zeta
+   6880 expect ok: search ~ zeta
+   7237 expect ok: search !~ running
+   7237 probe search	zeta 2000 case=smart word=false regex=false
+   7237 probe message	
+   7255 expect ok: overlay ~ pick
+   7273 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" ζ
+   7292 expect ok: search ~ ζ
+   7665 expect ok: search !~ running
+   7665 probe search	ζ 729 case=smart word=false regex=false
+   7665 probe message	
+   7682 expect ok: overlay ~ pick
+   7700 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" simp
+   7718 expect ok: search ~ simp
+   7950 expect ok: search !~ running
+   7950 probe search	simp 2000 case=smart word=false regex=false
+   7950 probe message	
+   8210 expect ok: overlay ~ pick
+   8228 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" ‖·‖
+   8247 expect ok: search ~ ‖·‖
+   8623 expect ok: search !~ running
+   8623 probe search	‖·‖ 6 case=smart word=false regex=false
+   8623 probe message	
+   8641 expect ok: overlay ~ pick
+   8659 probe overlay	pick input "Find in Files (Enter searches, Esc cancels)" χapter
+  68691 ideil-gui script: expect failed (step 56, 60000 ms): search ~ \chapter; got: χapter 0 case=smart word=false regex=false
+# ps.txt every 5th sample: ms, app RSS MB, app %CPU, children name:pid:RSS MB:%CPU
+7 65 0.0 
+5219 249 19.6 ideil-engine:16142:1632:99.7 
+10437 390 27.4 ideil-engine:16142:1773:0.0 
+15697 390 26.9 ideil-engine:16142:1773:0.0 
+20961 285 28.0 ideil-engine:16142:1773:0.0 
+26212 285 27.1 ideil-engine:16142:1773:0.0 
+31458 243 25.5 ideil-engine:16142:1773:0.0 
+36726 243 27.8 ideil-engine:16142:1773:0.0 
+41988 243 30.3 ideil-engine:16142:1773:0.0 
+47242 243 25.9 ideil-engine:16142:1773:0.0 
+52513 243 24.4 ideil-engine:16142:1773:0.0 
+57763 243 28.6 ideil-engine:16142:1773:0.0 
+63037 243 29.2 ideil-engine:16142:1773:0.0 
+68301 243 28.6 ideil-engine:16142:1773:0.0 
