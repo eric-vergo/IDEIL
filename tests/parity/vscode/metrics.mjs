@@ -282,6 +282,8 @@ async function m3(o, s, res) {
     await sleep(300);
     await d.inPage(s, () => {
       window.__fe3keys = [];
+      if (window.__fe3keysOn) return;
+      window.__fe3keysOn = true;
       const ed = () => document.querySelector('.editor-group-container.active .monaco-editor .view-lines');
       window.addEventListener('keydown', (e) => {
         const t = e.timeStamp; const len = ed().textContent.length;
@@ -614,7 +616,7 @@ async function main() {
         await m2(o, s, res); await m3(o, s, res);
         await d.quickOpen(s, 'wide.lean'); await d.waitText(s, 'abcdefghij'); await sleep(500);
         await m1(o, s, res);
-        await m8m9({ ...o, runs: 1 }, s, res, 'feel');
+        await m8m9(o, s, res, 'feel');
       }
       if (session === 'large') {
         const runs = [];

@@ -315,27 +315,20 @@ async function traceStop(s, file) {
 // presentation (`ms`) and to the end of the swap (`toSwap`: the LatchToSwapEnd stage's end), and
 // the start times (µs) of presented and dropped frames (PipelineReporter).
 function traceStats(ev) {
-  const byId = new Map(); const presented = []; let dropped = 0;
-  const idOf = (e) => e.id2?.local || e.id2?.global || e.id;
-  for (const e of ev) {
-    if ((e.ph === 'b' || e.ph === 'e') && e.cat && e.cat.includes('input') || e.name === 'EventLatency') {
-      const id = idOf(e);
-      if (id === undefined) continue;
-      if (!byId.has(id)) byId.set(id, {});
-      const r = byId.get(id);
-      if (e.name === 'EventLatency' && e.ph === 'b') { r.b = e.ts; r.type = e.args?.event_latency?.event_type || 'unknown'; }
-      if (e.name === 'EventLatency' && e.ph === 'e') r.e = e.ts;
-      if (e.name === 'LatchToSwapEnd' && e.ph === 'e') r.swap = e.ts;
-    }
-    if (e.name === 'PipelineReporter' && e.ph === 'b') {
+  const open = new Map(); const lat = {}; const presented = []; let dropped = 0;
+  const key = (e) => `${e.pid}:${e.id2?.local || e.id2?.global || e.id}`;
+  for (const e of [...ev].sort((x, y) => x.ts - y.ts)) {
+    if (e.name === 'EventLatency' && e.ph === 'b') {
+      open.set(key(e), { b: e.ts, type: e.args?.event_latency?.event_type || 'unknown' });
+    } else if (e.name === 'LatchToSwapEnd' && e.ph === 'e' && open.has(key(e))) {
+      open.get(key(e)).swap = e.ts;
+    } else if (e.name === 'EventLatency' && e.ph === 'e' && open.has(key(e))) {
+      const r = open.get(key(e)); open.delete(key(e));
+      (lat[r.type] ||= []).push({ ms: (e.ts - r.b) / 1000, toSwap: r.swap ? (r.swap - r.b) / 1000 : null, ts: r.b });
+    } else if (e.name === 'PipelineReporter' && e.ph === 'b') {
       const st = e.args?.chrome_frame_reporter?.state;
       if (st && /DROPPED/.test(st)) dropped++; else presented.push(e.ts);
     }
-  }
-  const lat = {};
-  for (const r of byId.values()) {
-    if (r.b === undefined || r.e === undefined) continue;
-    (lat[r.type] ||= []).push({ ms: (r.e - r.b) / 1000, toSwap: r.swap ? (r.swap - r.b) / 1000 : null, ts: r.b });
   }
   return { lat, presented: presented.sort((a, b) => a - b), dropped,
     names: [...new Set(ev.map((e) => e.name))].length };
