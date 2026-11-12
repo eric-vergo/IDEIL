@@ -938,9 +938,11 @@ file := "Test-suites-and-harness"
 
 : `tests/gui/a4_live_check.sh` (code)
 
-  Frames during AppKit's own live resize. Why not Lean: Shell, not Lean: it launches the built app
-  and observes it from outside with screencapture and a probe. Licence: Apache-2.0. Defines
-  `shots`.
+  Frames during AppKit's own live resize, and where a press resizes the window: the eight resize
+  zones, the minimum size, the title row's window drag, the frame pacing of a drag, captures
+  checked by the size probe. Why not Lean: Shell, not Lean: it launches the built app and observes
+  it from outside with screencapture and a probe. Licence: Apache-2.0. Defines `frame`, `count`,
+  `zpt`, `zdir`, `near`, `drag1`, `zone`, `shots`.
 
 : `tests/gui/a4_probe.py` (code)
 

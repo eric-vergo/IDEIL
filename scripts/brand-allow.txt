@@ -10,8 +10,6 @@ scripts/brand-check.sh               # the gate: its comments and self-test spel
 docs/NIGHT-LOG*.md                   # night logs: dated records, written as they happened
 docs/NIGHT-REPORT.md                 # round 1 report (historical)
 docs/NIGHT-REPORT-[1-5].md           # round 2-5 reports (historical)
-docs/NIGHT-REPORT-6.md @@ `IDEIL\.app`   # the round-5 bundle's name, as /Applications held it
-docs/status/WP6-R.md @@ `IDEIL\.app`     # the same record in the round's final status
 docs/PLAN.md                         # round 1 plan (historical)
 docs/PLAN-[2-5].md                   # round 2-5 plans (historical)
 docs/plan[2-4]/**                    # round 2-4 design notes (historical)
