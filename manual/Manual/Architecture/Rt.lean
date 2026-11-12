@@ -9,6 +9,8 @@ import Ideil.Rt.Pty
 import Ideil.Rt.Net
 import Ideil.Rt.Proc
 import Ideil.Rt.Interp
+import Ideil.Rt.Signal
+import Ideil.Rt.Sysroot
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -124,6 +126,18 @@ def ArchRt.gitHead (root : System.FilePath) :
 This is how IDEiL's git integration calls `git` (see {ref "arch-project-git"}[Git]); the example
 is compiled with the manual, but, like every example on this page that touches the system, not run
 while the manual is built.
+
+Every child {name}`Ideil.Rt.IO.spawn` starts is registered with {name}`Ideil.Rt.Signal.track`
+(and forgotten when reaped): at an exit, and when a quit signal is not handled in time, each one
+still running is ended, so no child outlives the app. {name}`Ideil.Rt.Signal.install` turns
+SIGTERM, SIGHUP and SIGINT into a flag ({name}`Ideil.Rt.Signal.pending`) that the shells' loop
+polls for an orderly quit; the C side is `c/ideil_signal.c`, since a signal handler may run only
+async-signal-safe C.
+
+IDEiL's own Lean toolchain is {name}`Ideil.Rt.sysroot`: `LEAN_SYSROOT`, else elan's directory of
+the toolchain this binary was built with, else one `lean --print-prefix` with that toolchain
+pinned, bounded at two seconds. Unlike `Lean.findSysroot` it never asks elan's proxy in the
+current folder, which can mean the network or an error for a malformed `lean-toolchain`.
 
 The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds; `monoNanos` for nanoseconds),
 and {name}`Ideil.Rt.IO.environ` and `getEnv` read the process's own environment.

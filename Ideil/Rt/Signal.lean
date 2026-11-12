@@ -13,7 +13,7 @@ exit within 3 s, falls back to the handler that was installed before (the termin
 handler: the dirty buffer saved, the tty restored) or the default action.
 
 `track` / `untrack` keep the table of children (`Ideil.Rt.IO.spawn` and the external engine's
-`lean --server` register theirs): at any exit through `exit(3)` (`IO.Process.exit` too) and on
+`lean --server` register theirs): at any exit through `exit(3)` (the shells' explicit exit too) and on
 the fallback, each child still running gets SIGTERM, at a normal exit SIGKILL 200 ms later.
 `kill -9` of the app runs none of this; its children then see their pipes close (the
 supervised worker and `lean --server` exit on end of input).
