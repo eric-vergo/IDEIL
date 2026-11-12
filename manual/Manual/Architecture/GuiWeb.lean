@@ -134,8 +134,9 @@ navigation delegate cancels every such navigation and reports it: as a jump when
 as "no"), as `blocked` otherwise — a location change, a synthetic click on a link the script made,
 a new window. The decision is Lean's (`WebGate` in `Ideil.UI.WebPolicy`, pure): a jump acts only
 when IDEiL itself recorded a pointer press in that page within the last two seconds, and the press
-is used up by the jump. The press comes from the page's host view, which reports every left press that lands in the
-page (the `focus` event), so WebKit's own judgement is a second check, not the only one. Links to
+is used up by the jump. The press comes from the page's host view, which reports every left press
+that lands in the page (the `focus` event), so WebKit's own judgement is a second check, not the
+only one. Links to
 other sites go through the same gate, with a per-tab limit of three in ten seconds. A scripted
 GUI's `web <id> click` step sends a press of its own before its click, as a user's hand would; its
 `eval` step is a page script and sends none. The terminal's viewer applies the same gate to the
