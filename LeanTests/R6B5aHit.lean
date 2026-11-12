@@ -85,7 +85,8 @@ def withCompletion (s : State) : State :=
 
 def imageScene (s : State) : State :=
   let info : ImageInfo := { w := 64, h := 48, format := "PNG", bytes := 191 }
-  settle (s.modifyDoc fun d => { d with kind := .image info, doc := { d.doc with path := "/w/alpha.png" } })
+  settle (s.modifyDoc fun d =>
+      { d with kind := .image info, doc := { d.doc with path := "/w/alpha.png" } })
 
 def diffScene (s : State) : State :=
   let dd := DiffData.make "a" "b" #["x", "y", "z"] #["x", "Y", "z", "w"]
@@ -105,7 +106,8 @@ def mathScene (w h : Nat) : State :=
 def scenes : Array (String × State) := Id.run do
   let two := scene 1440 900 #["/w/a.lean", "/w/b.md"]
   let three := let s := scene 1440 900 #["/w/a.lean", "/w/b.md", "/w/c.lean"]
-    settle { s with active := 1, docs := s.docs.modify 2 fun d => { d with doc := { d.doc with dirty := true } } }
+    settle { s with active := 1, docs := s.docs.modify 2 fun d =>
+                      { d with doc := { d.doc with dirty := true } } }
   let small := scene 1200 800 #["/w/a.lean"]
   let mut out : Array (String × State) := #[]
   out := out.push ("base-1440", two)
@@ -128,7 +130,9 @@ def scenes : Array (String × State) := Id.run do
   out := out.push ("key-reference", run1 small .help)
   out := out.push ("hover", settle (V5Polish.withHover small))
   out := out.push ("completion", withCompletion small)
-  out := out.push ("toast", settle (PxDialog.noteMessage { small with message := "Error: something failed", nowMs := 1000 }))
+  out := out.push
+      ("toast", settle
+        (PxDialog.noteMessage { small with message := "Error: something failed", nowMs := 1000 }))
   out := out.push ("web", settle (two.openWebTab "http://127.0.0.1:9/" "Blueprint").1)
   out := out.push
       ("web-side", settle (two.openWebTab "http://127.0.0.1:9/" "Docs" (side := true)).1)

@@ -195,7 +195,8 @@ def mapChecks (check : Check) : IO Unit := do
       (m.toDisplay spans[2]!.start == m.toDisplay spans[2]!.stop) ""
   -- origin cutting a span: shown (the state's rule); `build` conceals only spans at or after it
   let m2 := LineMap.build 0 t spans 7 (fun sp => sp.start < 7)
-  check "R6M1 map: a span cut by the horizontal scroll is shown" (m2.segs.all fun | .conceal sp _ => sp.start ≥ 7 | _ => true) ""
+  check "R6M1 map: a span cut by the horizontal scroll is shown"
+      (m2.segs.all fun | .conceal sp _ => sp.start ≥ 7 | _ => true) ""
   -- ViewRows
   let v := ViewRows.build 10 5 100
   check "R6M1 rows: identity rows"
@@ -247,7 +248,9 @@ def editorChecks (check : Check) : IO Unit := do
     ((textRow off scrOff 1).startsWith "-- the square $x^2$ here" &&
         (textRow off scrOff 3).startsWith "def b") ""
   check "R6M1 view: setting off → the frame equals a tab without the scanner (identity map)"
-    (scrOff.cells == (render { off with docs := off.docs.modify 0 fun d => { d with math := {} } } off.cols off.rows).cells) ""
+    (scrOff.cells ==
+        (render { off with docs := off.docs.modify 0 fun d => { d with math := {} } } off.cols
+          off.rows).cells) ""
   -- the block row's gutter has no number
   check "R6M1 view: the block row has no line number"
       (!(has (scr.rowText ((layout s).text.y + 3)) "4") &&

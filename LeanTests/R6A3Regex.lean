@@ -161,7 +161,8 @@ def run (check : Check) : IO Unit := do
      (r.matchAt? "a=1 bb=22" 4 2).isNone) ""
   -- whole word (Lean identifiers)
   let ww (pat line : String) : Array (Nat × Nat) :=
-    match Regex.compile pat true (wholeWord := true) with | .ok r => r.findAll line | .error _ => #[]
+    match Regex.compile pat true (wholeWord := true) with | .ok r =>
+                                                            r.findAll line | .error _ => #[]
   check "A3 whole word: `_` and `'` continue an identifier, `.` does not"
     (ww "foo" "foo_bar foo' x.foo foo" == #[(15, 18), (19, 22)])
         s!"{ww "foo" "foo_bar foo' x.foo foo"}"

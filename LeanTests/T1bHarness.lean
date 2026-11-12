@@ -118,7 +118,10 @@ def run (check : Check) : IO Unit := do
      !(← p "chrome").contains "def b := 2") ""
   check "T1b probe: an unknown key says so" ((← p "frobnicate").startsWith "(unknown probe") ""
   -- the state after real events: a dirty edit, then the palette
-  let some sh ← IdeilGui.step pb {} { sh with st := { sh.st with docs := sh.st.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } } }
+  let some sh ← IdeilGui.step pb {}
+      { sh with st :=
+                  { sh.st with docs := sh.st.docs.modify 0 fun d =>
+                                 { d with doc := { d.doc with dirty := true } } } }
     | check "T1b probe shell 2" false ""; return
   check "T1b probe: a dirty tab is starred in tabs, title has the dot"
     ((← p "tabs") == "a.lean* | b.lean" && (← p "title") == "a.lean • — IDEiL") (← p "tabs")
@@ -174,7 +177,8 @@ def sessionWeb (check : Check) : IO Unit := do
       { doc := { path := "/w/proj/A.lean" }, buf := Buffer.ofString "def a := 1\n" }
   let b : EditorDoc :=
       { doc := { path := "/w/proj/B.lean" }, buf := Buffer.ofString "def b := 2\n" }
-  let st := { (W2Session.gui "/w/proj" #[a, RunWebTab.docOf w, b]) with webTabs := #[w], active := 1 }
+  let st := { (W2Session.gui "/w/proj"
+        #[a, RunWebTab.docOf w, b]) with webTabs := #[w], active := 1 }
   let o := Session.ofState st
   check
       "T1b session: the web tab is left out, the text tabs beside it kept in order, active on a text tab"
@@ -191,14 +195,19 @@ def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) (diags : Bool 
   let st := { (V3Chrome.guiDocs w h #["/w/a.lean"]) with pxGeom := none }
   let d : Diag :=
       { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "Type mismatch" }
-  let st := if diags then { st with docs := st.docs.modify 0 fun x => { x with diagnostics := #[d, { d with start := ⟨1, 0⟩, stop := ⟨1, 1⟩ }] } } else st
+  let st := if diags then { st with docs := st.docs.modify 0 fun x =>
+                                      { x with diagnostics :=
+                                                 #[d, { d with start := ⟨1, 0⟩, stop := ⟨1,
+                                                       1⟩ }] } } else st
   let some sh ← IdeilGui.step b {} { st } | check "T1b lang shell" false ""; return
   r.events.set #[.mouse
       { kind := .press, button := .left, col := 0, row := 0, target := "status:lang" },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:lang" }]
   let some sh ← IdeilGui.step b {} sh | check "T1b lang shell 2" false ""; return
   check s!"T1b status: a press on @status:lang opens the language picker ({w}x{h})"
-    (match sh.st.overlay with | some (.quickPick q) => (q.titleOverride?.getD "").startsWith "Select Language Mode" | _ => false)
+    (match sh.st.overlay with | some (.quickPick q) =>
+                                (q.titleOverride?.getD "").startsWith
+                                "Select Language Mode" | _ => false)
     (Probe.overlayText sh.st)
   -- with the Problems panel opened by its status item (the GUI flow's order)
   let some sh ← IdeilGui.step b {} { sh with st := { sh.st with overlay := none } } | return

@@ -30,10 +30,12 @@ def popups (check : Check) : IO Unit := do
   check
       "V5 hover: a pixel box in the editor card, under the anchor line, r8 with a shadow and the border"
     (ed.contains hg.box.x hg.box.y && ops.any (· matches .shadow ..) &&
-     ops.any (fun | .stroke x y _ _ _ 1 8 _ => x == hg.box.x && y == hg.box.y | _ => false)) s!"{repr hg.box}"
+     ops.any (fun | .stroke x y _ _ _ 1 8 _ => x == hg.box.x && y == hg.box.y | _ => false))
+     s!"{repr hg.box}"
   check
       "V5 hover: the signature in the editor font (mono weight), the docstring in the UI font at 13, a rule"
-    (ops.any (fun | .text _ _ t _ _ w _ => t.startsWith "double" && w ≥ PxHover.mono | _ => false) &&
+    (ops.any (fun | .text _ _ t _ _ w _ =>
+                    t.startsWith "double" && w ≥ PxHover.mono | _ => false) &&
      ops.any (fun | .text _ _ "Doubles" 13 _ 400 _ => true | _ => false) &&
      ops.any (fun | .text _ _ "number" 13 _ w _ => w ≥ PxHover.mono | _ => false) &&
      ops.any (fun | .text _ _ "Note" 13 _ 700 _ => true | _ => false) &&
@@ -63,13 +65,17 @@ def popups (check : Check) : IO Unit := do
         s!"{repr sg.box}"
   check
       "V5 suggest: kind codicons (method purple, event orange), the typed `su` bold, the focused row's outline"
-    (ops.any (fun | .icon cp _ _ 16 col _ => cp == Codicon.cp "symbol-method" && col == .rgb 0xB1 0x80 0xD7 | _ => false) &&
-     ops.any (fun | .icon cp _ _ 16 col _ => cp == Codicon.cp "symbol-event" && col == .rgb 0xEE 0x9D 0x28 | _ => false) &&
+    (ops.any (fun | .icon cp _ _ 16 col _ =>
+                    cp == Codicon.cp "symbol-method" && col == .rgb 0xB1 0x80 0xD7 | _ => false) &&
+     ops.any (fun | .icon cp _ _ 16 col _ =>
+                    cp == Codicon.cp "symbol-event" && col == .rgb 0xEE 0x9D 0x28 | _ => false) &&
      ops.any (fun | .text _ _ "s" _ _ w _ => w == PxHover.mono + 700 | _ => false) &&
      ops.any (fun | .text _ _ "b" _ _ w _ => w == PxHover.mono + 400 | _ => false) &&
-     ops.any (fun | .stroke x y _ _ _ 1 _ _ => x == sg.box.x + 1 && y == sg.box.y + 1 | _ => false)) ""
+     ops.any (fun | .stroke x y _ _ _ 1 _ _ => x == sg.box.x + 1 && y == sg.box.y + 1 | _ => false))
+     ""
   check "V5 suggest: the details panel with the focused item's type"
-    (sg.details?.isSome && ops.any (fun | .text _ _ t _ _ _ _ => t.startsWith "Nat" | _ => false)) ""
+    (sg.details?.isSome && ops.any (fun | .text _ _ t _ _ _ _ => t.startsWith "Nat" | _ => false))
+        ""
   let r1 := PxHover.rowRect sg 1
   check
       "V5 suggest: a point on row 1 is the reducer's row 1; targets suggest.row:1, suggest.item:succ"
@@ -144,7 +150,8 @@ def tabs (check : Check) : IO Unit := do
     (((PxTabs.strips s4)[0]!).tabs.any fun t => t.i == 9 && t.vw == t.w) ""
   let hov := { so with hoverPt := some (st.rect.x + 20, st.rect.y + 10) }
   check "V5 tabs: the 3 point scrollbar on hover"
-    ((PxTabs.ops hov).any (fun | .rect _ _ _ 3 _ 0 133 => true | _ => false) && !(PxTabs.ops so).any (fun | .rect _ _ _ 3 _ 0 133 => true | _ => false)) ""
+    ((PxTabs.ops hov).any (fun | .rect _ _ _ 3 _ 0 133 => true | _ => false) &&
+        !(PxTabs.ops so).any (fun | .rect _ _ _ 3 _ 0 133 => true | _ => false)) ""
   check "V5 wheel: a trackpad's precise delta in points, a step 40"
     (State.wheelPts { kind := .wheelDown, col := 0, row := 0, amount := 250 } == 25 &&
      State.wheelPts { kind := .wheelDown, col := 0, row := 0, amount := 100 } == 40 &&
@@ -179,7 +186,8 @@ def fade (check : Check) : IO Unit := do
   check "V5 fade: 400 ms into the 800 ms fade the slider is at half its alpha (66 of 133)"
     ((PxScroll.ops s2).any (fun | .rect _ _ _ _ _ 4 66 => true | _ => false)) ""
   let s3 := { s with sliderFades := #[(.editor, 9000)] }
-  check "V5 fade: after 800 ms nothing is drawn" (!(PxScroll.ops s3).any (fun | .rect _ _ _ _ _ 4 _ => true | _ => false)) ""
+  check "V5 fade: after 800 ms nothing is drawn"
+      (!(PxScroll.ops s3).any (fun | .rect _ _ _ _ _ 4 _ => true | _ => false)) ""
 
 def run (check : Check) : IO Unit := do
   popups check; panes check; tabs check; gaps check; fade check

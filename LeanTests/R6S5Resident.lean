@@ -93,7 +93,8 @@ def run (check : Check) : IO Unit := do
   let st : State :=
       { docs := #[{ doc := { path := "/w/blueprint/Ch1.lean" }, buf := Buffer.ofString "a\n" }],
         cols := 140, rows := 40, isGui := true }
-  let st := { st with blueprint := { detected := true }, site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
+  let st := { st with blueprint := { detected := true }, site :=
+                        { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
   let (st1, h1) := st.bpPrepareHint
   let (_, h2) := st1.bpPrepareHint
   let (_, h3) := { st with site := {} }.bpPrepareHint

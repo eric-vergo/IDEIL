@@ -206,7 +206,9 @@ def run (check : Check) : IO Unit := do
       (s4.docs[0]!.buf.lines == #["y one", "y"] && s4.docs[1]!.buf.lines == #["two y"] &&
     c4.any (fun | .io (.replaceInFiles ..) => true | _ => false) && s4.overlay.isNone) s!"{repr c4}"
   let (s5, _) := keys s3 [.esc]
-  check "M1 replace: Esc cancels, phase idle" (s5.overlay.isNone && (match s5.search.phase with | .idle => true | _ => false) && s5.docs[1]!.buf.lines == #["two x"]) ""
+  check "M1 replace: Esc cancels, phase idle"
+      (s5.overlay.isNone && (match s5.search.phase with | .idle => true | _ => false) &&
+        s5.docs[1]!.buf.lines == #["two x"]) ""
   let (rb0, rb1) := (buttonCell s3 0, buttonCell s3 1)
   check "M1 replace: click [Replace 4]"
       ((evs s3 (click rb0.1 rb0.2)).1.docs[1]!.buf.lines == #["two y"]) ""
@@ -216,7 +218,8 @@ def run (check : Check) : IO Unit := do
   -- 6. `DialogAction.run` and `deletePath` (M2's arm)
   let dr := tuiDirty.openDialog
       { title := "Run", buttons := #[("Palette", .run .palette), ("Cancel", .cancel)] }
-  check "M1 dialog: run c closes and runs the command" (match (keys dr [.enter]).1.overlay with | some (.quickPick _) => true | _ => false) ""
+  check "M1 dialog: run c closes and runs the command"
+      (match (keys dr [.enter]).1.overlay with | some (.quickPick _) => true | _ => false) ""
   let dd := tuiDirty.openDialog
       { title := "Delete", buttons := #[("Delete", .deletePath "/w/x.lean"), ("Cancel", .cancel)] }
   check "M1 dialog: deletePath arm (M2: the shell's delete job)"
@@ -241,8 +244,13 @@ def run (check : Check) : IO Unit := do
   let scrGq := render gq 140 40
   check "M1 draw GUI: blank frame cells, rounded deco box, lines clipped under it"
       ((scrGq.get rg.y rg.x).ch == ' ' &&
-    scrGq.decos.any (fun d => match d with | .box x y w h _ _ _ => x == rg.x && y == rg.y && w == rg.w && h == rg.h | _ => false) &&
-    !scrGq.decos.any (fun d => match d with | .vline c r n .. => rg.x ≤ c && c < rg.x + rg.w && r ≤ rg.y && rg.y < r + n | _ => false)) s!"{repr rg}"
+    scrGq.decos.any
+    (fun d => match d with | .box x y w h _ _ _ =>
+                             x == rg.x && y == rg.y && w == rg.w && h == rg.h | _ => false) &&
+    !scrGq.decos.any
+    (fun d => match d with | .vline c r n .. =>
+                             rg.x ≤ c && c < rg.x + rg.w && r ≤ rg.y && rg.y < r + n | _ => false))
+                             s!"{repr rg}"
   -- 8. the key reference by mouse
   let (h0, _) := keys g0 [.fn 1]
   let (h1, _) := evs (cmd g0 .help).1 []
@@ -328,14 +336,20 @@ def run (check : Check) : IO Unit := do
     (evs hb (List.replicate 50 (mouse .wheelDown (hrc.x + 2) (hrc.y + 2) .none))).1.hover?.map
     (·.scroll) == some hs.maxScroll) s!"{repr (hv1.hover?.map (·.scroll))}"
   let (hl, _) := evs hb (click (hrc.x + 2) (hrc.y + hrc.h - 1))
-  check "M1 hover: click on Go to Definition asks for it at the anchor" (hl.hover?.isNone && (match hl.navReq? with | some r => r.kind == .definition && r.pos == ⟨0, 0⟩ | none => false)) ""
-  let hsD := { hs with defOf? := some { path := "/w/h.lean", selection := (⟨1, 0⟩, ⟨1, 3⟩) }, gotoAnchor := false }
+  check "M1 hover: click on Go to Definition asks for it at the anchor"
+      (hl.hover?.isNone &&
+        (match hl.navReq? with | some r =>
+                                 r.kind == .definition && r.pos == ⟨0, 0⟩ | none => false)) ""
+  let hsD := { hs with defOf? :=
+                         some { path := "/w/h.lean", selection := (⟨1, 0⟩, ⟨1, 3⟩) }, gotoAnchor :=
+                         false }
   let (hd, _) := evs { hb with hover? := some hsD } (click (hrc.x + 2) (hrc.y + hrc.h - 1))
   check "M1 hover: a known location jumps there" (hd.buf.cur == ⟨1, 0⟩ && hd.hover?.isNone)
       s!"{repr hd.buf.cur}"
   check "M1 hover: a press inside (not the link) keeps the box; motion inside keeps a mouse hover"
       ((evs hb (click (hrc.x + 2) (hrc.y + 1))).1.hover?.isSome &&
-    (evs { hb with hover? := some { hs with byMouse := true } } [mouse .drag (hrc.x + 2) (hrc.y + 1) .none]).1.hover?.isSome) ""
+    (evs { hb with hover? := some { hs with byMouse := true } }
+      [mouse .drag (hrc.x + 2) (hrc.y + 1) .none]).1.hover?.isSome) ""
   check "M1 hover: pointer hand over the link, default on the text rows"
       (IdeilGui.shapeAt hb (hrc.x + 2) (hrc.y + hrc.h - 1) == .pointingHand &&
     IdeilGui.shapeAt hb (hrc.x + 2) (hrc.y + 1) == .default) ""
@@ -347,7 +361,9 @@ def run (check : Check) : IO Unit := do
   let lf := layout f1
   let fs := f1.find?.get!
   let cellOfB (b : FindButton) : Nat × Nat :=
-    match (fs.buttonCells lf.find.w).find? (·.1 == b) with | some (_, r, x, _) => (lf.find.x + x + 1, lf.find.y + r) | none => (0, 0)
+    match (fs.buttonCells lf.find.w).find? (·.1 == b) with | some (_, r, x, _) =>
+                                                             (lf.find.x + x + 1,
+                                                               lf.find.y + r) | none => (0, 0)
   check "M1 find: six buttons on the find row (A3: [ab] [.*]), drawn"
       ((fs.buttonCells lf.find.w).size == 6 &&
     ((render f1 80 24).rowText lf.find.y).endsWith "[↑] [↓] [Aa] [ab] [.*] [×] " && fs.hits.size ==
@@ -379,7 +395,8 @@ def run (check : Check) : IO Unit := do
   let lf2 := layout f2
   let fs2 := f2.find?.get!
   let cellOfB2 (b : FindButton) : Nat × Nat :=
-    match (fs2.buttonCells lf2.find.w).find? (·.1 == b) with | some (_, r, x, _) => (lf2.find.x + x + 1, lf2.find.y + r) | none => (0, 0)
+    match (fs2.buttonCells lf2.find.w).find?
+        (·.1 == b) with | some (_, r, x, _) => (lf2.find.x + x + 1, lf2.find.y + r) | none => (0, 0)
   check "M1 find: replace row has [Replace] [All]" ((fs2.buttonCells lf2.find.w).size == 8 &&
     ((render f2 80 24).rowText (lf2.find.y + 1)).endsWith "[Replace] [All] ")
     s!"{(render f2 80 24).rowText (lf2.find.y + 1)}"
@@ -490,7 +507,8 @@ def run (check : Check) : IO Unit := do
   let lsf := layout sf
   let fsf := sf.find?.get!
   let fcell (b : FindButton) : Nat × Nat :=
-    match (fsf.buttonCells lsf.find.w).find? (·.1 == b) with | some (_, r, x, _) => (lsf.find.x + x + 1, lsf.find.y + r) | none => (0, 0)
+    match (fsf.buttonCells lsf.find.w).find?
+        (·.1 == b) with | some (_, r, x, _) => (lsf.find.x + x + 1, lsf.find.y + r) | none => (0, 0)
   check "M1 script: double click selects `p`, Edit ▸ Find takes it; the button cells"
       (fsf.query == "p" && fsf.hits.size ≥ 3 &&
     fcell .next == sc.findNext && fcell .matchCase == sc.findCase && fcell .close == sc.findClose)
@@ -498,7 +516,8 @@ def run (check : Check) : IO Unit := do
   check "M1 script: the key reference's [×] cell"
       (KeyMap.helpCloseAt 140 40 true sc.helpClose.1 sc.helpClose.2) ""
   let hpAnchor : Pos := ⟨0, ((okText.splitOn "\n")[0]!.splitOn "(hp")[0]!.length + 1⟩
-  let hsP := { Hover.ofAnswer { signature := "hp : p", doc := "" } hpAnchor true (layout s0).text.w with gotoAnchor := true }
+  let hsP := { Hover.ofAnswer { signature := "hp : p", doc :=
+                                  "" } hpAnchor true (layout s0).text.w with gotoAnchor := true }
   let hrP := hoverRect { s0 with hover? := some hsP } (layout s0) hsP
   check "M1 script: `hp` under the pointer, the link row cell"
       (cellOf s0 (layout s0) hpAnchor == some sc.hoverAnchor && hrP.h == 2 &&

@@ -268,7 +268,8 @@ def main : IO UInt32 := do
   check r "title command dropped, clipboard in log" (log == #["clip set \"x y\""]) s!"{log}"
   mr.clipRef.set (some "pasted")
   -- M1: the quit dialog closed
-  let sh ← runCmds {} (platformOf mb) { sh with st := { sh.st with mode := .normal, overlay := none } } #[.requestPaste]
+  let sh ← runCmds {} (platformOf mb)
+      { sh with st := { sh.st with mode := .normal, overlay := none } } #[.requestPaste]
   check r "requestPaste inserts clipboard" (sh.st.buf.lines == #["abpasted"] && sh.changed)
     s!"{sh.st.buf.lines}"
   -- WP2-C: `.openFile` from the loop opens a tab; the tab bar takes row 0
@@ -298,7 +299,8 @@ def main : IO UInt32 := do
   check r "ctrl-v pastes the platform clipboard" (sh4.st.buf.lines == #["clip!def other := 1"])
     s!"{sh4.st.buf.lines}"
   or_.clipRef.set none
-  let sh5 ← runCmds {} (platformOf ob) { sh4 with st := { sh4.st with clipboard := "int" } } #[.requestPaste]
+  let sh5 ← runCmds {} (platformOf ob) { sh4 with st := { sh4.st with clipboard := "int" } }
+      #[.requestPaste]
   check r "requestPaste falls back to the internal clipboard"
       (sh5.st.buf.lines == #["clip!intdef other := 1"])
     s!"{sh5.st.buf.lines}"

@@ -47,7 +47,8 @@ def run (check : Check) : IO Unit := do
      l1.status == sh l0.status && l1.status.y == 39) s!"{repr l1}"
   check "U9 layout: unchanged with the bar off, dropped under its min columns"
     (Layout.compute p 120 40 2 b 1 == Layout.computeBase p 120 40 2 b 1 &&
-     (Layout.compute { p with commandBar := true, commandBarMinCols := 100 } 90 40 2 b 1).commandBar.isEmpty) ""
+     (Layout.compute { p with commandBar := true, commandBarMinCols := 100 } 90 40 2 b
+       1).commandBar.isEmpty) ""
   -- 2. press -> drag -> release on each border (terminal, narrow hits)
   let s := base
   let (s1, _) := evs s [press 27 5, dragTo 33 5, release 33 5]
@@ -125,7 +126,8 @@ def run (check : Check) : IO Unit := do
         s!"{log.filter (·.startsWith "deco")}"
   let tr ← Stub.new 120 40
   let ts0 := base true
-  let ts := ({ ts0 with docs := #[doc "a.lean" "x", doc "b.lean" "y"], theme := Theme.gui, prefs := { ts0.prefs with commandBar := true } } : State).ensureVisible
+  let ts := ({ ts0 with docs := #[doc "a.lean" "x", doc "b.lean" "y"], theme := Theme.gui, prefs :=
+                          { ts0.prefs with commandBar := true } } : State).ensureVisible
   let some _ ← step (Stub.backend tr) {} { st := ts } | check "U9 tab step" false ""; return
   let log ← Stub.take tr
   check "U9 deco: rounded top box around the active tab, rounded bar box"

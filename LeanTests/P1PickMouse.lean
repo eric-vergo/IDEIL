@@ -41,7 +41,8 @@ private def pick? (s : State) : Option QuickPickState :=
 
 private def geo (s : State) : PickGeo := ((s.pickGeo?).map (·.2)).getD default
 
-private def isMenu (s : State) : Bool := match s.overlay with | some (.contextMenu _) => true | _ => false
+private def isMenu (s : State) : Bool :=
+    match s.overlay with | some (.contextMenu _) => true | _ => false
 
 private def menuTitles (s : State) : Array String :=
   match s.overlay with | some (.contextMenu m) => m.items.map (·.title) | _ => #[]
@@ -208,7 +209,10 @@ def run (check : Check) : IO Unit := do
   let x1 := match x1.overlay with
     | some (.quickPick q) =>
       let i := q.filtered[0]!.1
-      { x1 with overlay := some (.quickPick { q with items := q.items.modify i fun it => { it with closeAction := some (.command .toggleComment) } }) }
+      { x1 with overlay :=
+                  some (.quickPick
+                    { q with items := q.items.modify i fun it =>
+                               { it with closeAction := some (.command .toggleComment) } }) }
     | _ => x1
   let gx := geo x1
   let qx := (pick? x1).getD default
@@ -240,7 +244,8 @@ def run (check : Check) : IO Unit := do
     (q2.overlay.isNone && q2.buf.cur.line == sc.outside.2 - l.text.y) s!"{repr q2.buf.cur}"
   let (m1, _) :=
       evs q2 [press sc.barCentre.1 sc.barCentre.2 .right, release sc.barCentre.1 sc.barCentre.2]
-  let mrow := match m1.overlay with | some (.contextMenu m) => m.rowAt sc.barMenuPalette.1 sc.barMenuPalette.2 | _ => none
+  let mrow := match m1.overlay with | some (.contextMenu m) =>
+                                      m.rowAt sc.barMenuPalette.1 sc.barMenuPalette.2 | _ => none
   check "P1 script: the bar menu's Command Palette… row" (mrow == some 0) s!"{mrow}"
   let (p1, _) := evs m1 (click sc.barMenuPalette.1 sc.barMenuPalette.2)
   let wheel := List.replicate sc.paletteWheelCount

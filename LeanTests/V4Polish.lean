@@ -36,7 +36,8 @@ def run (check : Check) : IO Unit := do
   let t3 := st.tabs[3]!
   let sh := { s with hoverPt := some (t3.x + 10, st.rect.y + 10) }
   check "V4 tabs: an inactive tab's hover pill (inset 2, r4)"
-    ((PxTabs.ops sh).any fun | .rect x _ w _ _ 4 _ => x == t3.x + 2 && w + 4 == t3.w | _ => false) ""
+    ((PxTabs.ops sh).any fun | .rect x _ w _ _ 4 _ => x == t3.x + 2 && w + 4 == t3.w | _ => false)
+        ""
   -- the title row: the inset moves the left items, the no-drag list holds every item and the centre
   let g := s.pxGeom.get!
   let si := { s with pxGeom := some { g with titleInset := 80 } }
@@ -58,7 +59,8 @@ def run (check : Check) : IO Unit := do
   -- the Problems rows in pixels (VIS-018)
   let dg : Diag :=
       { start := ⟨2, 4⟩, stop := ⟨2, 5⟩, severity := .error, message := "unknown identifier 'x'" }
-  let sp := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems },
+  let sp := { s with build := { s.build with visible := true }, panel :=
+                       { s.panel with tab := .problems },
                      docs := s.docs.modify 0 fun d => { d with diagnostics := #[dg] } }
   let lp := layout sp
   if let some pp := lp.px then

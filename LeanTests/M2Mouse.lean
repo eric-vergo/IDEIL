@@ -42,7 +42,8 @@ private def menuCell (s : State) (title : String) : Nat × Nat :=
     | some i => (m.rect.x + 2, m.rect.y + i)
     | none => (0, 0)
   | _ => (0, 0)
-private def pickQ (s : State) : Option QuickPickState := match s.overlay with | some (.quickPick q) => some q | _ => none
+private def pickQ (s : State) : Option QuickPickState :=
+    match s.overlay with | some (.quickPick q) => some q | _ => none
 private def dialogButtonCell (s : State) (i : Nat) : Nat × Nat :=
   match s.dialog? with
   | some d => let rc := d.rect s.cols s.rows; match (d.buttonCells rc)[i]? with
@@ -99,7 +100,10 @@ def part1 (check : Check) : IO Unit := do
     Scrollbar.topFor 10 20 20 3 == 0) s!"{Scrollbar.topFor 200 35 35 14}"
   check "M2 topFor ∘ thumb is the identity at every position (50 in 24)"
       ((List.range 27).all fun t =>
-    match Scrollbar.thumb 50 24 t 24 with | some (off, _) => (Scrollbar.topFor 50 24 24 off - t) ≤ 2 && (t - Scrollbar.topFor 50 24 24 off) ≤ 2 | none => false) ""
+    match Scrollbar.thumb 50 24 t 24 with | some (off, _) =>
+                                            (Scrollbar.topFor 50 24 24 off - t) ≤ 2 &&
+                                            (t - Scrollbar.topFor 50 24 24 off) ≤ 2 | none => false)
+                                            ""
   check "M2 hit: above / thumb (grab) / below"
       (Scrollbar.hit 200 35 82 35 3 == some .above && Scrollbar.hit 200 35 82 35 14 ==
         some (.thumb 0) &&
@@ -137,7 +141,8 @@ def part1 (check : Check) : IO Unit := do
   check
       "M2 state: scrollbars on in the GUI with chrome, the editor's track is the text's last column"
       (g0.scrollbarsOn &&
-    track == (⟨lg.text.x + lg.text.w - 1, lg.text.y, 1, lg.text.h⟩ : Rect) && !({ g0 with isGui := false }).scrollbarsOn) s!"{repr track}"
+    track == (⟨lg.text.x + lg.text.w - 1, lg.text.y, 1, lg.text.h⟩ : Rect) &&
+    !({ g0 with isGui := false }).scrollbarsOn) s!"{repr track}"
   check "M2 state: the tree without overflow has no thumb; the editor has one at the top"
       ((g0.scrollThumbs.map (·.1)) == #[.editor] &&
     (g0.scrollThumbs.find? (·.1 == .editor)).map (fun (_, _, off, len) => (off, len)) ==
@@ -229,7 +234,9 @@ def part2 (check : Check) : IO Unit := do
     ge.gutterMarker? 1 == none &&
     ge.gutterClickable markerX le.gutter.y && !ge.gutterClickable markerX (le.gutter.y + 1) &&
     !ge.gutterClickable (le.gutter.x + 1) le.gutter.y) ""
-  let (ge1, _) := evs { ge with docs := ge.docs.modify 0 fun d => { d with buf := d.buf.setCursor ⟨2, 3⟩ } } (click markerX le.gutter.y)
+  let (ge1, _) :=
+      evs { ge with docs := ge.docs.modify 0 fun d => { d with buf := d.buf.setCursor ⟨2, 3⟩ } }
+      (click markerX le.gutter.y)
   check "M2 gutter: a press on the E mark puts the cursor on the diagnostic and shows its message"
       (ge1.buf.cur == dE.start &&
     ge1.message == "error: type mismatch   \"not a number\"" && ge1.overlay.isNone)
@@ -240,7 +247,8 @@ def part2 (check : Check) : IO Unit := do
       ((pickQ ge2).map (·.items.size) == some 1 && ge2.buf.cur == dE.start)
       s!"{repr (pickQ ge2).isSome}"
   -- the lightbulb (fixes on a line without an error / warning)
-  let gb0 := (gui #[doc "/w/a.lean" "theorem t : True := by\n  trivial\n"]).modifyDoc fun d => { d with codeActions := some (0, d.editGen, #[ca]) }
+  let gb0 := (gui #[doc "/w/a.lean" "theorem t : True := by\n  trivial\n"]).modifyDoc fun d =>
+      { d with codeActions := some (0, d.editGen, #[ca]) }
   check "M2 gutter: the lightbulb marker"
       (gb0.gutterMarker? 0 == some .bulb && gb0.gutterClickable markerX (layout gb0).gutter.y) ""
   let (gb1, _) := evs gb0 (click markerX (layout gb0).gutter.y)
@@ -253,7 +261,8 @@ def part2 (check : Check) : IO Unit := do
   let hunks : Array Hunk :=
       #[{ newStart := 2, newCount := 1, oldCount := 2 },
         { newStart := 3, newCount := 0, oldCount := 1 }]
-  let gg := (gui #[doc "/w/g.lean" "A\nX\nD\nF\n"]).modifyDoc fun d => { d with gitHunks := some hunks }
+  let gg := (gui #[doc "/w/g.lean" "A\nX\nD\nF\n"]).modifyDoc fun d =>
+      { d with gitHunks := some hunks }
   let gg := { gg with git := { gg.git with enabled := true, root? := some "/w" } }
   let lgg := layout gg
   check "M2 gutter: the git marks (modified on line 1, deleted on line 3)"
@@ -285,9 +294,14 @@ def part2 (check : Check) : IO Unit := do
     gg4.revertHunk?.isNone && gg4.message.startsWith "Hunk reverted" &&
     (keys gg4 [.ctrl 'z']).1.buf.lines == #["A", "X", "D", "F", ""])
     s!"{gg4.buf.lines} {gg4.message}"
-  let (gg5, cg5) := evs (gg.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }) (click markerX (lgg.gutter.y + 1))
+  let (gg5, cg5) :=
+      evs (gg.modifyDoc fun d => { d with doc := { d.doc with dirty := true } })
+      (click markerX (lgg.gutter.y + 1))
   let (gg6, cg6) := evs gg5 (click (menuCell gg5 "Revert hunk").1 (menuCell gg5 "Revert hunk").2)
-  check "M2 hunk: a dirty tab refuses Revert hunk" (!(cg5 ++ cg6).any (fun c => match c with | .io (.gitShow ..) => true | _ => false) && gg6.revertHunk?.isNone && gg6.message.startsWith "Revert hunk: save the file first") s!"{gg6.message} {repr (cg5 ++ cg6)}"
+  check "M2 hunk: a dirty tab refuses Revert hunk"
+      (!(cg5 ++ cg6).any (fun c => match c with | .io (.gitShow ..) => true | _ => false) &&
+        gg6.revertHunk?.isNone && gg6.message.startsWith "Revert hunk: save the file first")
+        s!"{gg6.message} {repr (cg5 ++ cg6)}"
   -- the declaration mark: its status; ✗ opens the Problems tab on its row
   let dsOk : UIDeclStatus :=
       { name := "t", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨1, 9⟩, sel := ⟨0, 8⟩, status :=
@@ -299,7 +313,8 @@ def part2 (check : Check) : IO Unit := do
   let sts : UIDeclStatuses :=
       { decls := #[dsOk, dsBad], text := (textT.splitOn "\n").toArray.pop, complete :=
           true, coveredThroughLine := 10 }
-  let gm := ((gui #[doc "/w/t.lean" textT]).modifyDoc fun d => { d with declStatus := some sts }).setDiagnostics
+  let gm := ((gui #[doc "/w/t.lean" textT]).modifyDoc fun d =>
+      { d with declStatus := some sts }).setDiagnostics
     #[{ start := ⟨3, 15⟩, stop := ⟨3, 18⟩, severity := .error, message := "type mismatch" }]
   let lgm := layout gm
   check "M2 gutter: the decl marks are hit on the leading cells"
@@ -374,7 +389,9 @@ def part3 (check : Check) : IO Unit := do
       (menuTitles s5 == some ["kernel: -", "check: -", "Restart Engine", "Build Project"])
       s!"{menuTitles s5}"
   let (s6, c6) := evs stf (click ((RunChrome.findSub tf "1 fix").getD 999 + 1) row)
-  check "M2 status: N fixes opens the Quick Fix list" ((pickQ s6).isSome && !c6.any (fun c => match c with | .io (.gitShow ..) => true | _ => false)) s!"{repr c6}"
+  check "M2 status: N fixes opens the Quick Fix list"
+      ((pickQ s6).isSome &&
+        !c6.any (fun c => match c with | .io (.gitShow ..) => true | _ => false)) s!"{repr c6}"
   let stG : State := { st with isGui := true }
   let tG := statusText stG
   check "M2 pointer: a hand over the status items (GUI bar)"
@@ -438,7 +455,11 @@ def part3 (check : Check) : IO Unit := do
       "Close to the Right", "Close Saved", "Close All"]) s!"{menuTitles gT7}"  -- F-3 (QA8-319): the three last
   let (gT8, cT8) :=
       evs gT7 (click (menuCell gT7 "Diff with HEAD").1 (menuCell gT7 "Diff with HEAD").2)
-  check "M2 tabs: Diff with HEAD from the menu acts on that tab" (gT8.active == 1 && (gT8.message.startsWith "Not in a git repository" || cT8.any (fun c => match c with | .io (.gitShow ..) => true | _ => false) || gT8.message.startsWith "Git is off")) gT8.message
+  check "M2 tabs: Diff with HEAD from the menu acts on that tab"
+      (gT8.active == 1 &&
+        (gT8.message.startsWith "Not in a git repository" ||
+          cT8.any (fun c => match c with | .io (.gitShow ..) => true | _ => false) ||
+          gT8.message.startsWith "Git is off")) gT8.message
   -- 8. the breadcrumbs' file segment
   let (gC, _) :=
       evs gT [.mouse
@@ -460,7 +481,9 @@ def part4 (check : Check) : IO Unit := do
   check "M2 panel: the Problems tab shows the row"
       (gP1.build.visible && gP1.panel.tab == .problems && gP1.problems.size == 1 &&
         !lP.panel.isEmpty) ""
-  let (gP2, _) := evs { gP1 with docs := gP1.docs.modify 0 fun d => { d with buf := d.buf.setCursor ⟨2, 0⟩ } } (click (lP.panel.x + 10) (lP.panel.y + 1))
+  let (gP2, _) :=
+      evs { gP1 with docs := gP1.docs.modify 0 fun d => { d with buf := d.buf.setCursor ⟨2, 0⟩ } }
+      (click (lP.panel.x + 10) (lP.panel.y + 1))
   check "M2 panel: one click on a Problems row jumps"
       (gP2.buf.cur == dE.start && gP2.focus == .editor) s!"{repr gP2.buf.cur}"
   let entry : BuildEntry :=
@@ -469,7 +492,9 @@ def part4 (check : Check) : IO Unit := do
   let bdata : BuildData :=
       { lines := #["lake build", "./type_error.lean:1:15: error: type mismatch", "done"], entries :=
           #[entry], summary := "exit 1" }
-  let gB : State := { gP with build := { gP.build with visible := true, data := bdata }, panel := { gP.panel with tab := .build } }
+  let gB : State :=
+      { gP with build := { gP.build with visible := true, data := bdata }, panel :=
+                  { gP.panel with tab := .build } }
   let lB := layout gB
   let (gB1, _) := evs gB (click (lB.panel.x + 10) (lB.panel.y + 2))
   check "M2 panel: one click on a Build row with an entry jumps"
@@ -504,21 +529,26 @@ def part4 (check : Check) : IO Unit := do
   let tx := lTm.panel.x + (cellsT[0]!).1 + 1
   let (gTm2, cTm2) := evs gTm (click tx lTm.panel.y)
   let oldId := gTm.term.id
-  check "M2 panel: [+] on the Terminal tab starts a fresh shell (new id, the old one killed)" (cTm.any (fun c => match c with | .io (.spawnShell ..) => true | _ => false) &&
-    cTm2.any (fun c => match c with | .io (.ptyKill i) => i == oldId | _ => false) && cTm2.any (fun c => match c with | .io (.spawnShell i ..) => i == oldId + 1 | _ => false) &&
+  check "M2 panel: [+] on the Terminal tab starts a fresh shell (new id, the old one killed)"
+      (cTm.any (fun c => match c with | .io (.spawnShell ..) => true | _ => false) &&
+    cTm2.any (fun c => match c with | .io (.ptyKill i) => i == oldId | _ => false) &&
+    cTm2.any (fun c => match c with | .io (.spawnShell i ..) => i == oldId + 1 | _ => false) &&
     gTm2.term.id == oldId + 1 && gTm2.focus == .panel) s!"{repr cTm2}"
   let gS := typed (cmd gP .findInFiles).1 "x"
   let (gS1, cS1) := keys gS [.enter]
   let (gS2, cS2) := cmd gS1 .searchAgain
-  check "M2 panel: Search: Run Last Search Again repeats the query" (cS1.any (fun c => match c with | .io (.searchFiles _ _ "x") => true | _ => false) &&
-    cS2.any (fun c => match c with | .io (.searchFiles _ _ "x") => true | _ => false) && gS2.panel.tab == .search) s!"{repr cS2}"
+  check "M2 panel: Search: Run Last Search Again repeats the query"
+      (cS1.any (fun c => match c with | .io (.searchFiles _ _ "x") => true | _ => false) &&
+    cS2.any (fun c => match c with | .io (.searchFiles _ _ "x") => true | _ => false) &&
+    gS2.panel.tab == .search) s!"{repr cS2}"
   check "M2 panel: Search again with no query says so"
       ((cmd gP .searchAgain).1.message.startsWith "No search to run again") ""
   -- 10. the outline's wheel
   let syms := (List.range 30).toArray.map fun i =>
       ({ name := s!"d{i}", kind := "def", depth := 0, range := (⟨i, 0⟩, ⟨i, 5⟩), selection :=
            (⟨i, 4⟩, ⟨i, 5⟩) } : UISymbol)
-  let gO := (gui #[doc "/w/scroll.lean" scrollText]).modifyDoc fun d => { d with symbols := syms, symbolsGot := some d.editGen }
+  let gO := (gui #[doc "/w/scroll.lean" scrollText]).modifyDoc fun d =>
+      { d with symbols := syms, symbolsGot := some d.editGen }
   let orc := Chrome.outlineRect gO (layout gO)
   check "M2 outline: the section is shown, scroll follows the cursor"
       (!orc.isEmpty && Chrome.outlineScroll gO (orc.h - 1) == 0) s!"{repr orc}"
@@ -554,7 +584,10 @@ def part5 (check : Check) : IO Unit := do
       (cW3 == #[.io (.createDir "/w/docs")] && gW3.overlay.isNone && gW3.treeOp?.isNone)
       s!"{repr cW3}"
   let (gW4, cW4) := evs gW3 [.app (.pathCreated "/w/docs" true true)]
-  check "M2 tree: the answer lists the root again (reveal pending)" (cW4.any (fun c => match c with | .io (.listDir "/w") => true | _ => false) && gW4.tree.revealing == some "/w/docs" && gW4.message == "Created folder docs") s!"{repr cW4} {gW4.message}"
+  check "M2 tree: the answer lists the root again (reveal pending)"
+      (cW4.any (fun c => match c with | .io (.listDir "/w") => true | _ => false) &&
+        gW4.tree.revealing == some "/w/docs" && gW4.message == "Created folder docs")
+        s!"{repr cW4} {gW4.message}"
   let (gW5, _) := evs gW4 [.app (.dirLoaded "/w" (workEntries.push ("docs", true)))]
   check "M2 tree: the new folder is the first row (dirs first) and selected"
       ((gW5.tree.rows[1]?.map (·.node.name)) == some "docs" && gW5.tree.sel == 1)
@@ -565,8 +598,10 @@ def part5 (check : Check) : IO Unit := do
   let (_gW6, cW6) := evs gW2 (click (geo.x0 + 1) geo.firstItem)
   check "M2 tree: a press on [Create] creates with the default name"
       (cW6 == #[.io (.createDir "/w/new-folder")]) s!"{repr cW6} {repr geo}"
-  let isErr (e : Except String String) (m : String) : Bool := match e with | .error e => e == m | .ok _ => false
-  let isOk (e : Except String String) (v : String) : Bool := match e with | .ok x => x == v | .error _ => false
+  let isErr (e : Except String String) (m : String) : Bool :=
+      match e with | .error e => e == m | .ok _ => false
+  let isOk (e : Except String String) (v : String) : Bool :=
+      match e with | .ok x => x == v | .error _ => false
   check "M2 tree: name checks"
       (isErr (State.treeNameCheck "  ") "No name given" &&
         isErr (State.treeNameCheck "a/b") "A name cannot contain `/`" &&
@@ -578,8 +613,10 @@ def part5 (check : Check) : IO Unit := do
     gW7.treeOp? == some { kind := .newFile, path := "/w" }) ""
   let (gW8, cW8) := keys (typed gW7 "new.lean") [.enter]
   let (gW9, cW9) := evs gW8 [.app (.pathCreated "/w/new.lean" false true)]
-  let isCreate (c : Cmd) : Bool := match c with | .io (.createFile q) => q.toString == "/w/new.lean" | _ => false
-  let isOpen (c : Cmd) : Bool := match c with | .openFile q _ _ => q.toString == "/w/new.lean" | _ => false
+  let isCreate (c : Cmd) : Bool := match c with | .io (.createFile q) =>
+                                                  q.toString == "/w/new.lean" | _ => false
+  let isOpen (c : Cmd) : Bool := match c with | .openFile q _ _ =>
+                                                q.toString == "/w/new.lean" | _ => false
   let b1 : Bool := cW8.size == 1
   let b2 : Bool := cW8.any isCreate
   let b3 : Bool := cW9.any isOpen
@@ -592,7 +629,8 @@ def part5 (check : Check) : IO Unit := do
       (gWe.message == "Could not create new.lean: it exists already") gWe.message
   -- rename: the prompt starts with the name; the open tab is re-pointed (both groups)
   let gR0 := gui #[doc "/w/ok.lean" "def o := 1\n", doc "/w/scroll.lean" "x\n"]
-  let gR : State := { gR0 with other? := some { docs := #[doc "/w/type_error.lean" "y\n"], active := 0 } }
+  let gR : State :=
+      { gR0 with other? := some { docs := #[doc "/w/type_error.lean" "y\n"], active := 0 } }
   let (gR1, _) := evs gR (click (lW.sidebar.x + 4) (lW.sidebar.y + okRow) .right)
   let (gR2, _) := evs gR1 (click (menuCell gR1 "Rename…").1 (menuCell gR1 "Rename…").2)
   check "M2 tree: Rename… prompts with the current name (selected) and [Rename]"
@@ -604,7 +642,9 @@ def part5 (check : Check) : IO Unit := do
   let (gR4, cR4) := evs gR3 [.app (.pathRenamed "/w/ok.lean" "/w/fine.lean" true)]
   check "M2 tree: the open tab follows the rename (path and name); the root is listed again"
       (gR4.docs[0]!.doc.path == "/w/fine.lean" && gR4.docs[0]!.doc.displayName == "/w/fine.lean" &&
-    gR4.docs[0]!.buf.lines == #["def o := 1", ""] && cR4.any (fun c => match c with | .io (.listDir "/w") => true | _ => false) && gR4.message == "Renamed to fine.lean" &&
+    gR4.docs[0]!.buf.lines == #["def o := 1", ""] &&
+    cR4.any (fun c => match c with | .io (.listDir "/w") => true | _ => false) && gR4.message ==
+    "Renamed to fine.lean" &&
     gR4.docs[1]!.doc.path == "/w/scroll.lean") s!"{gR4.docs.map (·.doc.path)}"
   let (gR5, _) := evs gR3 [.app (.pathRenamed "/w" "/v" true)]
   check "M2 tree: a renamed folder re-points the tabs under it, in both groups"
@@ -633,7 +673,8 @@ def part5 (check : Check) : IO Unit := do
   let (gD4, cD4) := evs gD3 [.app (.pathDeleted "/w/ok.lean" true)]
   check "M2 tree: the deleted file's tab closes; the root is listed again"
       (gD4.docs.map (·.doc.path.toString) == #["/w/scroll.lean"] && cD4.contains .docSwitched &&
-    cD4.any (fun c => match c with | .io (.listDir "/w") => true | _ => false) && gD4.message == "Deleted ok.lean") s!"{gD4.docs.map (·.doc.path)}"
+    cD4.any (fun c => match c with | .io (.listDir "/w") => true | _ => false) && gD4.message ==
+    "Deleted ok.lean") s!"{gD4.docs.map (·.doc.path)}"
   let (gD5, _) := evs gD3 [.app (.pathDeleted "/w" true)]
   check
       "M2 tree: a deleted folder closes every tab under it (both groups: the split joins, an untitled tab is left)" (gD5.docs.size == 1 && gD5.docs[0]!.doc.path == "untitled.lean" &&
@@ -747,7 +788,10 @@ def part6 (check : Check) : IO Unit := do
   let (x13, _) := cmd x12 .problems
   let lp := layout x13
   pin "the Problems row" s!"mouse press {lp.panel.x + 10} {lp.panel.y + 1}"
-  let (x14, _) := evs { x13 with docs := x13.docs.modify x13.active fun d => { d with buf := d.buf.setCursor ⟨2, 0⟩ } } (click (lp.panel.x + 10) (lp.panel.y + 1))
+  let (x14, _) :=
+      evs { x13 with docs := x13.docs.modify x13.active fun d =>
+                       { d with buf := d.buf.setCursor ⟨2, 0⟩ } }
+                       (click (lp.panel.x + 10) (lp.panel.y + 1))
   check "M2 script: the Problems row jumps" (x14.buf.cur == dE.start && x14.focus == .editor)
       s!"{repr x14.buf.cur}"
   -- the Terminal tab by its header label (no Terminal menu until M3; before the Build summary widens the labels), then [+]
@@ -762,7 +806,9 @@ def part6 (check : Check) : IO Unit := do
   let plus := lp.panel.x + (cellsT2[0]!).1 + 1
   pin "[+] on the Terminal tab" s!"mouse press {plus} {lp.panel.y}"
   let (x18, cx18) := evs x17 (click plus lp.panel.y)
-  check "M2 script: [+] starts a fresh shell" (cx18.any (fun c => match c with | .io (.spawnShell ..) => true | _ => false) && x18.panel.tab == .terminal) ""
+  check "M2 script: [+] starts a fresh shell"
+      (cx18.any (fun c => match c with | .io (.spawnShell ..) => true | _ => false) &&
+        x18.panel.tab == .terminal) ""
   let (x15, _) := cmd x18 .build
   let (_, cellsB2) := Panel.headerButtonCells .build false lp.panel.w
   let rerun := lp.panel.x + (cellsB2[0]!).1 + 1
@@ -835,7 +881,8 @@ def part7 (check : Check) : IO Unit := do
   let pm := menuRect p1
   check "M2 pty: the file menu above the status bar: rows 36..38 at x 16 (Copy Path = click 19 38)"
       (pm == ⟨16, 36, pm.w, 3⟩ && (menuCell p1 "Copy Path") == (18, 37)) s!"{repr pm}"
-  let p2 := { tui #[doc "/p/Main.lean" "def main : IO Unit := pure ()\n", doc "/p/Other.lean" "def o := 1\n"] with prefs := { p0.prefs with sidebar := false } }
+  let p2 := { tui #[doc "/p/Main.lean" "def main : IO Unit := pure ()\n",
+        doc "/p/Other.lean" "def o := 1\n"] with prefs := { p0.prefs with sidebar := false } }
   let lp2 := layout p2
   check "M2 pty: two tabs at x 0 on row 1 (`Main.lean ×` 0..12): middle press 5 2 closes Main"
       (lp2.tabBar.x == 0 && lp2.tabBar.y == 1 && p2.tabAt 0 4 == some (0, false) &&

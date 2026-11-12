@@ -227,7 +227,8 @@ def run (check : Check) : IO Unit := do
   -- 8. start themes, the pick, the commands
   let s : State := State.ofDoc { buf := Buffer.ofLines #["def a := 1"] } 80 24
   check "V2: start themes: GUI Dark 2026, truecolour terminal Dark 2026, 256 Dark+, 16 dark16"
-    (({ s with isGui := true }.initTheme {}).themeSpec == .dark2026 && (s.initTheme {}).themeSpec == .dark2026Term &&
+    (({ s with isGui := true }.initTheme {}).themeSpec == .dark2026 && (s.initTheme {}).themeSpec ==
+        .dark2026Term &&
      (s.initTheme Ansi.Caps.c256).themeSpec == .darkPlus && (s.initTheme Ansi.Caps.c16).themeSpec ==
      .dark16) ""
   let g := { s with isGui := true }.initTheme {}

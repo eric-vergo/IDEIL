@@ -83,7 +83,9 @@ restore opens them all (as one group) with the width; the panel's tab and visibi
 def part2 (check : Check) : IO Unit := do
   let root := "/w/t1"
   let base : State := { State.ofDoc {} 140 40 with tree := FileTree.ofRoot root root }
-  let s0 := { base with docs := #[tdoc s!"{root}/A.lean", tdoc s!"{root}/B.lean", tdoc s!"{root}/C.lean"], active := 1 }
+  let s0 := { base with docs :=
+                          #[tdoc s!"{root}/A.lean", tdoc s!"{root}/B.lean", tdoc s!"{root}/C.lean"],
+                        active := 1 }
   -- split: B moves to the right group (focused there), A and C stay left
   let (s1, _) := cmd s0 .splitEditor
   let (s2, _) := cmd s1 .focusGroup1
@@ -116,7 +118,8 @@ def part2 (check : Check) : IO Unit := do
       (opens rc == #[s!"{root}/C.lean", s!"{root}/B.lean"] && r.prefs.splitWidth == 47)
           s!"{opens rc}"
   -- the panel: tab and visibility round trip
-  let sp := { s0 with build := { s0.build with visible := true }, panel := { s0.panel with tab := .problems } }
+  let sp := { s0 with build := { s0.build with visible := true }, panel :=
+                        { s0.panel with tab := .problems } }
   let op := Session.ofState sp
   let (rp, _) :=
       base.applySession ((op.bind fun x => Session.ofText x.toText).getD { root })
@@ -226,7 +229,8 @@ def part4 (check : Check) : IO Unit := do
   let (i2, _) := update i1 (.key .right { ctrl := true, alt := true })
   check "T1 widths: Ctrl-Alt-Left / Right widen and narrow the infoview by 2"
     (i1.prefs.infoWidth == w0.prefs.infoWidth + 2 && i2.prefs.infoWidth == w0.prefs.infoWidth) ""
-  let (h1, _) := Command.run .infoviewNarrower { w0 with prefs := { w0.prefs with infoview := false } }
+  let (h1, _) :=
+      Command.run .infoviewNarrower { w0 with prefs := { w0.prefs with infoview := false } }
   check "T1 widths: the infoview keys refuse while it is hidden"
       (h1.message.startsWith "The infoview is hidden") h1.message
   -- the split: focus the other group, open the active tab to the side
@@ -246,7 +250,9 @@ def part4 (check : Check) : IO Unit := do
   check "T1 split: Open to the Side without a split splits first"
       (n1.isSplit && n1.cur.doc.path == sp.cur.doc.path) ""
   -- the scratchpad's Clear: output gone, history kept
-  let sc := { t0 with scratch := { history := #["#eval 1"], rows := #[{ text := "#eval 1", kind := .cmd }, { text := "1", kind := .ok }] } }
+  let sc := { t0 with scratch :=
+                        { history := #["#eval 1"], rows :=
+                            #[{ text := "#eval 1", kind := .cmd }, { text := "1", kind := .ok }] } }
   let (sc1, _) := Command.run .scratchClear sc
   check "T1 scratchpad: Clear empties the output, keeps the history, shows the panel"
     (sc1.scratch.rows.isEmpty && sc1.scratch.history == #["#eval 1"] && sc1.message ==

@@ -426,7 +426,9 @@ def part4 (check : Check) : IO Unit := do
   pin "Git ▸ Refresh from the bar" "menu Git Refresh"
   pin "Terminal ▸ New Shell from the bar" "menu Terminal New Shell"
   let (g4, c4) := evs g3 [.app (.command .newTerminal)]
-  check "M3 script: Terminal ▸ New Shell shows the terminal tab and spawns" (g4.panel.tab == .terminal && g4.build.visible && c4.any fun c => match c with | .io (.spawnShell ..) => true | _ => false) s!"{repr c4}"
+  check "M3 script: Terminal ▸ New Shell shows the terminal tab and spawns"
+      (g4.panel.tab == .terminal && g4.build.visible && c4.any fun c =>
+        match c with | .io (.spawnShell ..) => true | _ => false) s!"{repr c4}"
   pin "status bar right press" "mouse press 60 39 right"
   let (g5, _) := evs g4 (click 60 39 .right)
   let buildCell := menuCell g5 "Build"

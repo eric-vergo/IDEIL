@@ -51,7 +51,8 @@ def answer (s : State) : State × Array MathReq :=
 /-- The composed frame. -/
 def frame (s : State) : Screen := PxFrame.screen s (render s s.cols s.rows)
 
-def mems (scr : Screen) : Array ImageDraw := scr.images.filter fun d => match d.src with | .mem _ => true | _ => false
+def mems (scr : Screen) : Array ImageDraw := scr.images.filter fun d =>
+    match d.src with | .mem _ => true | _ => false
 
 def textRow (s : State) (scr : Screen) (r : Nat) : String :=
   let t := (layout s).text
@@ -148,22 +149,30 @@ def reducerChecks (check : Check) : IO Unit := do
   check "R6M2 hover: a resting mouse over a formula opens it"
       (rested.hover?.any (·.sig == "$x^2$") && rested.navReq?.isNone) ""
   -- the same through the reducer's events: a motion, then ticks past the rest delay
-  let (mv, _) := update { s2 with nowMs := 5_000 } (.mouse { kind := .drag, button := .none, col := t.x + 8, row := t.y + 6 })
+  let (mv, _) :=
+      update { s2 with nowMs := 5_000 }
+      (.mouse { kind := .drag, button := .none, col := t.x + 8, row := t.y + 6 })
   let (mv2, _) := update mv (.tick 5_100)
   let (mv3, _) := update mv2 (.tick 6_000)
   check "R6M2 hover: events (motion, rest) over a failed span open KaTeX's message"
     (mv3.hover?.any (has ·.doc "KaTeX"))
         s!"rest {mv.mouseRest?} asked {mv3.mouseHoverAsked} hover {mv3.hover?.map (·.sig)}"
-  let (mc, _) := update { mv3 with nowMs := 7_000 } (.mouse { kind := .drag, button := .none, col := t.x + 15, row := t.y + 1 })
+  let (mc, _) :=
+      update { mv3 with nowMs := 7_000 }
+      (.mouse { kind := .drag, button := .none, col := t.x + 15, row := t.y + 1 })
   let (mc2, _) := update mc (.tick 7_100)
   let (mc3, _) := update mc2 (.tick 8_000)
   check "R6M2 hover: events over a concealed span (after another hover) open its source"
     (mc3.hover?.any (·.sig == "$x^2$"))
         s!"rest {mc.mouseRest?} asked {mc3.mouseHoverAsked} hover {mc3.hover?.map (·.sig)}"
   -- after a rest on an identifier (an engine hover request), over a formula
-  let (me, _) := update { mc3 with nowMs := 9_000 } (.mouse { kind := .drag, button := .none, col := t.x + 1, row := t.y })
+  let (me, _) :=
+      update { mc3 with nowMs := 9_000 }
+      (.mouse { kind := .drag, button := .none, col := t.x + 1, row := t.y })
   let (me2, _) := update me (.tick 10_000)
-  let (mf, _) := update { me2 with nowMs := 11_000 } (.mouse { kind := .drag, button := .none, col := t.x + 15, row := t.y + 1 })
+  let (mf, _) :=
+      update { me2 with nowMs := 11_000 }
+      (.mouse { kind := .drag, button := .none, col := t.x + 15, row := t.y + 1 })
   let (mf2, _) := update mf (.tick 11_100)
   let (mf3, _) := update mf2 (.tick 12_000)
   check "R6M2 hover: over a formula after an engine hover request"
@@ -248,7 +257,8 @@ def markdownChecks (check : Check) : IO Unit := do
 def miscChecks (check : Check) : IO Unit := do
   -- the run override is not saved
   let s := gui src
-  let ov := { s with mathPreview := true, mathOverride := true, configSaved := { mathPreview := some false } }
+  let ov := { s with mathPreview := true, mathOverride := true, configSaved :=
+                       { mathPreview := some false } }
   check "R6M2 config: IDEIL_MATH_PREVIEW=on for the run, the stored `off` stays"
       (ov.uiConfig.mathPreview == some false) s!"{repr ov.uiConfig.mathPreview}"
   let (tg, _) := update ov (.app (.command .toggleMathPreview))

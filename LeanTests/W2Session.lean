@@ -34,7 +34,8 @@ private def tdoc (p : String) (text : String := "a\nb\nc\nd") : EditorDoc :=
 /-- The GUI state of the scripts (140×40, sidebar, command bar and chrome on) on root `root`. -/
 def gui (root : System.FilePath) (docs : Array EditorDoc) : State :=
   let s : State := { State.ofDoc {} 140 40 with isGui := true, tree := FileTree.ofRoot root root }
-  let s := { s with docs := if docs.isEmpty then #[Welcome.doc s] else docs, active := docs.size - min docs.size 1,
+  let s := { s with docs := if docs.isEmpty then #[Welcome.doc s] else docs, active :=
+                      docs.size - min docs.size 1,
                     prefs := { s.prefs with sidebar := true } }.initTheme {}
   ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
 
@@ -69,9 +70,12 @@ def run (check : Check) : IO Unit := do
   -- 2. ofState: text tabs with a path only; a dirty one by path; untitled/diff/theme/welcome/image/markdown preview out
   let base := gui "/w/proj" #[]
   let dirtyB := { tdoc "/w/proj/B.lean" with doc := { path := "/w/proj/B.lean", dirty := true } }
-  let docs : Array EditorDoc := #[tdoc "/w/proj/A.lean", { tdoc "untitled-1.lean" with untitled := true },
-    { tdoc "/w/proj/A.lean ↔ HEAD" with kind := .diff default }, { tdoc "Color Theme" with kind := .themeEditor },
-    Welcome.doc base, { tdoc "/w/proj/i.png" with kind := .image default }, { tdoc "/w/proj/R.md" with kind := .markdown "/w/proj/R.md" },
+  let docs : Array EditorDoc :=
+      #[tdoc "/w/proj/A.lean", { tdoc "untitled-1.lean" with untitled := true },
+    { tdoc "/w/proj/A.lean ↔ HEAD" with kind := .diff default },
+    { tdoc "Color Theme" with kind := .themeEditor },
+    Welcome.doc base, { tdoc "/w/proj/i.png" with kind := .image default },
+    { tdoc "/w/proj/R.md" with kind := .markdown "/w/proj/R.md" },
     { tdoc "/w/proj/gone.lean" with doc := { path := "/w/proj/gone.lean", loadError := some "x" } },
     { dirtyB with buf := dirtyB.buf.setCursor ⟨2, 1⟩ }]
   let st := { base with docs, active := 8 }
@@ -102,7 +106,8 @@ def run (check : Check) : IO Unit := do
   check "W2 takeSessionScroll: the opened tab gets it"
       (a2.cur.scrollLine == 1 && a2.sessionScrolls.isEmpty) ""
   -- an open tab keeps its cursor; keepActive re-selects the current tab last
-  let cur := gui "/w/proj" #[{ tdoc "/w/proj/A.lean" with buf := (Buffer.ofString "a\nb\nc\nd").setCursor ⟨1, 1⟩ }]
+  let cur := gui "/w/proj"
+      #[{ tdoc "/w/proj/A.lean" with buf := (Buffer.ofString "a\nb\nc\nd").setCursor ⟨1, 1⟩ }]
   let (_, kc) := cur.applySession sess (keepActive := true)
   check "W2 applySession keepActive: B and C open in order, then A again with its own cursor"
     (opens kc == #[("/w/proj/B.lean", some ⟨2, 1⟩), ("/w/proj/C.lean", some ⟨3, 0⟩),
@@ -129,12 +134,16 @@ def run (check : Check) : IO Unit := do
   -- 5. the workspace hooks: setWorkspace saves the old root and loads the new; Close Folder saves first
   let (w1, wc1) := on.setWorkspace "/w/other"
   check "W2 setWorkspace: the old root's session saved, then .io (.loadSession root)"
-    (hasJob wc1 (fun | .saveSession x => x.root == "/w/proj" | _ => false) && hasJob wc1 (· == .loadSession "/w/other") &&
+    (hasJob wc1 (fun | .saveSession x => x.root == "/w/proj" | _ => false) &&
+        hasJob wc1 (· == .loadSession "/w/other") &&
      w1.sessionSaved.isNone) s!"{repr wc1}"
   let (_, wc2) := (gui "/w/proj" #[]).setWorkspace "/w/other"
-  check "W2 setWorkspace: no session job while sessions are off" (!hasJob wc2 fun | .loadSession _ | .saveSession _ => true | _ => false) ""
+  check "W2 setWorkspace: no session job while sessions are off"
+      (!hasJob wc2 fun | .loadSession _ | .saveSession _ => true | _ => false) ""
   let (cw, cwc) := on.closeWorkspace
-  check "W2 closeWorkspace saves the session first" ((cwc[0]?.any fun | .io (.saveSession _) => true | _ => false) && cw.tree.root.toString.isEmpty) s!"{repr cwc}"
+  check "W2 closeWorkspace saves the session first"
+      ((cwc[0]?.any fun | .io (.saveSession _) => true | _ => false) &&
+        cw.tree.root.toString.isEmpty) s!"{repr cwc}"
   -- 6. sessionLoaded: from the Welcome tab, the session's active tab; a file in the root stays
   let wel := { (gui "/w/proj" #[]) with sessionOn := true }
   let (l1, lc1) := update wel (.app (.sessionLoaded "/w/proj" (some sess) 2))
@@ -144,7 +153,8 @@ def run (check : Check) : IO Unit := do
      l1.sessionRestored? == some sess) l1.message
   let (_, lc2) := update wel (.app (.sessionLoaded "/w/elsewhere" (some sess) 0))
   check "W2 sessionLoaded: another root is ignored" (opens lc2).isEmpty ""
-  let (_, lc3) := update { cur with sessionOn := true } (.app (.sessionLoaded "/w/proj" (some sess) 0))
+  let (_, lc3) :=
+      update { cur with sessionOn := true } (.app (.sessionLoaded "/w/proj" (some sess) 0))
   check "W2 sessionLoaded: a file of the root stays active (re-selected last)"
     (((opens lc3).back?.map (·.1)) == some "/w/proj/A.lean") s!"{repr (opens lc3)}"
   -- 7. View: Reopen Session Tabs
@@ -189,7 +199,9 @@ def run (check : Check) : IO Unit := do
     check "W2 loadFrom: another root's file is not ours"
         ((← Ideil.Project.Session.loadFrom f "/elsewhere").isNone) ""
     IO.FS.writeFile (proj / "C.lean") "def c := 1\n"
-    let three := { fsess with tabs := fsess.tabs.push { path := (root / "C.lean").toString }, active := 2 }
+    let three := { fsess with tabs :=
+                                fsess.tabs.push { path := (root / "C.lean").toString }, active :=
+                                2 }
     IO.FS.removeFile (proj / "C.lean")
     let (pr, n) ← Ideil.Project.Session.prune three
     check "W2 prune: the deleted file is dropped and counted, the active one follows"
@@ -210,7 +222,8 @@ def run (check : Check) : IO Unit := do
       -- run 2's cells: B's × on the tab bar, then Reopen Session Tabs
       let sc : ScriptCells := {}
       let g2 := { st with prefs := { st.prefs with sidebar := true } }
-      let g2 := ((({ g2 with isGui := true }.withBar none (some "on")).withChrome (some "on")).initTheme {}).ensureVisible
+      let g2 := ((({ g2 with isGui := true }.withBar none (some "on")).withChrome
+            (some "on")).initTheme {}).ensureVisible
       let l2 := layout g2
       check "W2 script 2: the tab bar row, B's × under its cell"
         (l2.tabBar.y == sc.closeB.2 && g2.tabAt l2.tabBar.x sc.closeB.1 == some (1, true))

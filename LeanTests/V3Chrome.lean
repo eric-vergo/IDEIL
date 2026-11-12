@@ -96,13 +96,15 @@ def run (check : Check) : IO Unit := do
         s1.rows - 1) s!"{lm1}"
   check "V3 remap: a press in the text tile → its cell; in a gap → outside the grid"
     (m'.col == lm.text.x && m'.row == lm.text.y + 1 &&
-     (remapMouse (VM.Hit.Map.of sh.st) { m with pt := some (2, 300) }).col == sh.st.cols) s!"{m'.col} {m'.row}"
+     (remapMouse (VM.Hit.Map.of sh.st) { m with pt := some (2, 300) }).col == sh.st.cols)
+     s!"{m'.col} {m'.row}"
 
 /-- The tab strip (element 3). -/
 def tabs (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean", "/w/b.md", "/w/c.png"]
   let s := { s with active := 1 }
-  let s := { s with docs := s.docs.modify 2 fun d => { d with doc := { d.doc with dirty := true } } }
+  let s := { s with docs := s.docs.modify 2 fun d =>
+                      { d with doc := { d.doc with dirty := true } } }
   let l := layout s
   let p := l.px.get!
   let st := (PxTabs.strips s)[0]!
@@ -131,19 +133,24 @@ def tabs (check : Check) : IO Unit := do
   check
       "V4 tabs: the active tab connected (editor background, caps and shoulders of 7, 1 point outline), × on it, ● on the dirty one, no × on the clean inactive"
     (ops.any (fun | .rect x 32 w _ c 7 _ => x == t1.x && w == t1.w && c == ed | _ => false) &&
-     ops.any (fun | .stroke x 32 w _ c 1 7 _ => x == t1.x && w == t1.w && c == s.theme.borderLine | _ => false) &&
+     ops.any (fun | .stroke x 32 w _ c 1 7 _ =>
+                    x == t1.x && w == t1.w && c == s.theme.borderLine | _ => false) &&
      ops.any (fun | .stroke x _ 14 21 _ 1 7 _ => x + 13 == t1.x | _ => false) &&
      ops.any (· matches .icon _ _ _ 16 _ _) &&
      ops.any (fun | .icon c x _ _ _ _ => c == PxTabs.cpDirty && x == cb.x + 2 | _ => false) &&
-     ops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == (PxTabs.closeBox t1 st.rect).x + 2 | _ => false) &&
-     !ops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == (PxTabs.closeBox st.tabs[0]! st.rect).x + 2 | _ => false)) ""
+     ops.any (fun | .icon c x _ _ _ _ =>
+                    c == PxIcons.cpClose && x == (PxTabs.closeBox t1 st.rect).x + 2 | _ => false) &&
+     !ops.any (fun | .icon c x _ _ _ _ =>
+                     c == PxIcons.cpClose && x ==
+                     (PxTabs.closeBox st.tabs[0]! st.rect).x + 2 | _ => false)) ""
   let sh := { s with hoverPt := some (cb.x + 10, cb.y + 10) }
   let hops := PxTabs.ops sh
   check "V3 tabs: hovering the dirty tab's button: × instead of ●, the button's hover background"
     (hops.any (fun | .icon c x _ _ _ _ => c == PxIcons.cpClose && x == cb.x + 2 | _ => false) &&
      hops.any (fun | .rect x y 20 20 _ 4 _ => x == cb.x && y == cb.y | _ => false)) ""
   check "V3 tabs: file icons by type (lean code, markdown, image)"
-    (ops.any (fun | .icon c _ _ _ col _ => c == PxIcons.cpFileCode && col == PxIcons.blue | _ => false) &&
+    (ops.any (fun | .icon c _ _ _ col _ =>
+                    c == PxIcons.cpFileCode && col == PxIcons.blue | _ => false) &&
      ops.any (fun | .icon c _ _ _ _ _ => c == PxIcons.cpMedia | _ => false)) ""
   -- group actions
   let (sp, spb) := (PxTabs.actionBoxes st)[0]!
@@ -188,7 +195,9 @@ def tabs (check : Check) : IO Unit := do
 /-- The activity bar and the side bar (element 4). -/
 def side (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
-  let s := { s with tree := (s.tree.setChildren "/w" #[("src", true), ("a.lean", false), ("README.md", false)]).1 }
+  let s := { s with tree :=
+                      (s.tree.setChildren "/w"
+                        #[("src", true), ("a.lean", false), ("README.md", false)]).1 }
   let l := layout s
   let p := l.px.get!
   let its := PxSide.items p
@@ -199,7 +208,9 @@ def side (check : Check) : IO Unit := do
   check "V3 activity: Explorer active (side bar shown): its rounded background, 24 point icons"
     (aops.any (· == .rect 10 38 32 32 (s.theme.get .listInactiveSel).bg 4) &&
         aops.any (· matches .icon _ _ _ 24 _ _)) s!"{repr (aops.extract 0 3)}"
-  let sg := { s with git := { s.git with marks := #[("/w/a.lean", .modified), ("/w/README.md", .untracked)] } }
+  let sg := { s with git :=
+                       { s.git with marks :=
+                                      #[("/w/a.lean", .modified), ("/w/README.md", .untracked)] } }
   check "V3 activity: the Source Control badge counts the changed files"
     ((PxSide.activityOps sg p).any (· matches .text _ _ "2" 9 _ 600 _)) ""
   check
@@ -244,7 +255,8 @@ def side (check : Check) : IO Unit := do
       "V3 side bar: hover background on the row under the pointer, the title actions while over the side bar"
     ((PxSide.sidebarOps sh p).any
         (· == .rect r1.x (r1.y + 44) r1.w 22 (s.theme.get .listHover).bg) &&
-     (PxSide.sidebarOps sh p).any (fun | .icon c _ _ 16 _ _ => c == PxSide.cpNewFile | _ => false)) ""
+     (PxSide.sidebarOps sh p).any (fun | .icon c _ _ 16 _ _ => c == PxSide.cpNewFile | _ => false))
+     ""
   check "V3 side bar targets: tree:<label>, activity:explorer, side.action:newFile"
     ((PxTargets.find? s "tree:a.lean") == some (PxSide.rowRectS s p 2) &&
         (PxTargets.find? s "activity:explorer").isSome &&
@@ -277,13 +289,15 @@ def crumbs (check : Check) : IO Unit := do
   let ops := PxCrumbs.ops s
   check "V3 crumbs: the file with its icon, chevrons between, 13 point text"
     (ops.any (fun | .icon c _ _ 16 _ _ => c == PxCrumbs.cpSep | _ => false) &&
-     ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpFileCode | _ => false) && ops.any (· matches .text _ _ "a.lean" 13 _ _ _)) ""
+     ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpFileCode | _ => false) &&
+     ops.any (· matches .text _ _ "a.lean" 13 _ _ _)) ""
   check "V3 crumbs targets" ((PxTargets.find? s "crumb:0").isSome) ""
 
 /-- The panel header (element 6). -/
 def panel (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
-  let s := { s with build := { s.build with visible := true }, panel := { s.panel with tab := .problems } }
+  let s := { s with build := { s.build with visible := true }, panel :=
+                      { s.panel with tab := .problems } }
   let l := layout s
   let p := l.px.get!
   let ps := PxPanel.pills s p
@@ -347,17 +361,22 @@ def scroll (check : Check) : IO Unit := do
             .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h
             (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderHoverBg).bg s.theme.editor.bg) 4
             133) &&
-       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 4 133) &&
+       (PxScroll.ops { s with drag := some (.scrollbar .editor) }).any
+       (· == .rect sl.thumb.x sl.thumb.y 14 sl.thumb.h
+         (PxIcons.sliderUnblend (s.theme.get .scrollbarSliderActiveBg).bg s.theme.editor.bg) 4
+         133) &&
        !(PxScroll.ops { s with hoverPt := some (5, 5) }).any (· matches .rect _ _ 14 _ _ _ _)) ""
     check
         "V3 scroll: the slider shows only while the pointer is over its pane (VS Code's auto visibility)"
-      ((PxScroll.ops { s with hoverPt := some (sl.band.x - 300, sl.band.y + 40) }).any (· matches .rect _ _ 14 _ _ _ 133)) ""
+      ((PxScroll.ops { s with hoverPt := some (sl.band.x - 300, sl.band.y + 40) }).any
+          (· matches .rect _ _ 14 _ _ _ 133)) ""
   -- the side bar's sash: the gap → the border cell (a wide-border hit); highlighted while dragged
   let ss := PxScroll.sideSash p
   check "V3 sash: the side bar's 4 point gap → its border, the sash colour while dragged"
     (ss.w == 4 && (((VM.Hit.Map.of s).cellAt? (ss.x + 1) 300 true).bind fun (c, r) =>
           l.hit c r true) == some .sidebarBorder &&
-     (PxScroll.ops { s with drag := some .sidebarBorder }).any (· == .rect ss.x ss.y ss.w ss.h (s.theme.get .sashHover).fg)) s!"{repr ss}"
+     (PxScroll.ops { s with drag := some .sidebarBorder }).any
+     (· == .rect ss.x ss.y ss.w ss.h (s.theme.get .sashHover).fg)) s!"{repr ss}"
 
 /-- The quick pick (element 8). -/
 def pick (check : Check) : IO Unit := do
@@ -387,7 +406,8 @@ def pick (check : Check) : IO Unit := do
       ((c.bind fun (col, row) => G.q.rowAt G.g col row) == some (G.q.scroll + 2, false)) s!"{c}"
     check "V3 pick: the cursor in the input (V5: a 1 point caret op)"
         (let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
-      sc.cursorPt == none && (PxPick.cursor? s1).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) ""
+      sc.cursorPt == none && (PxPick.cursor? s1).any fun (cx, _) =>
+      sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) ""
     let (s2, _) := update s1 (.key (.char 's') {})
     let (s2, _) := update s2 (.key (.char 'a') {})
     let ops2 := PxPick.ops s2
@@ -465,7 +485,8 @@ def find (check : Check) : IO Unit := do
     check "V3 find: every button's point → its cell (`FindState.buttonAt`)" ok ""
     check "V3 find: the cursor in the focused input, the chevron is Replace"
       ((let sc := PxFrame.screen s1 (render s1 s1.cols s1.rows)
-        sc.cursorPt == none && (PxFind.cursor? s1).any fun (cx, _) => sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) &&
+        sc.cursorPt == none && (PxFind.cursor? s1).any fun (cx, _) =>
+        sc.chrome.any fun | .rect x _ 1 _ _ _ _ => x == cx | _ => false) &&
        (VM.Hit.Map.of s1).actionAt? (G.toggle.x + 3) (G.toggle.y + 3) == some (.cmd .findReplace))
        ""
     check "V4 find: the widget's ops (radius 8, a soft shadow, the focused input's border)"
@@ -496,7 +517,8 @@ def overlays (check : Check) : IO Unit := do
           ((VM.Hit.Map.of s).cellAt? (c.x + 10) (c.y + 5) true).bind fun (cc, r) =>
           l.barHit? cc r) == some .centre) s!"{its.map fun i => VM.Named.name i.1}"
   -- a dialog: close a dirty tab
-  let sd := { s with docs := s.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
+  let sd := { s with docs := s.docs.modify 0 fun d =>
+                       { d with doc := { d.doc with dirty := true } } }
   let (s1, _) := update sd (.app (.command .closeTab))
   match PxDialog.geo? s1 with
   | none => check "V3 dialog: the close prompt is a pixel dialog" false s!"{s1.overlay.isSome}"
@@ -523,7 +545,9 @@ def overlays (check : Check) : IO Unit := do
   check "V3 toast: errors get the error icon" (PxDialog.severityOf "Error: build failed" == .error)
       ""
   -- round 5 B9's blueprint item in the packed status bar: one item; a press on it opens its menu
-  let sb := { s with blueprint := { s.blueprint with detected := true, freshness := .building, freshLabel := "rebuilding: Main" } }
+  let sb := { s with blueprint :=
+                       { s.blueprint with detected := true, freshness := .building, freshLabel :=
+                                            "rebuilding: Main" } }
   match PxTargets.find? sb "status:blueprint" with
   | none => check "V3 status: the B9 blueprint item is a packed item" false (statusText sb)
   | some r =>

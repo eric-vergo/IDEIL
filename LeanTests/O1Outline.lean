@@ -44,7 +44,8 @@ def shape (ss : Array UISymbol) : List (String × String × Nat) :=
 /-- WP5-O1b: the symbol `k` lines further down (an engine answer for an older text). -/
 def shiftLines (k : Nat) (x : UISymbol) : UISymbol :=
   let mv (p : Pos) : Pos := ⟨p.line + k, p.col⟩
-  { x with selection := (mv x.selection.1, mv x.selection.2), range := (mv x.range.1, mv x.range.2) }
+  { x with selection := (mv x.selection.1, mv x.selection.2), range :=
+             (mv x.range.1, mv x.range.2) }
 
 /-- 1-based `L:C-L:C`, as `ideil-engine --symbols` prints ranges. -/
 def fmtRange (r : Pos × Pos) : String :=
@@ -138,7 +139,8 @@ def run (check : Check) : IO Unit := do
       ("l2", "declaration", 2), ("top", "declaration", 0)]) s!"{shape ltM}"
   -- depth comes from the engine rows, not the scanner's: an engine namespace one level deeper
   let deeper := ltEng.map fun x => if x.name == "N" then x else { x with depth := x.depth + 1 }
-  let deeper := #[{ (ltEng[0]!) with name := "Outer", range := (⟨0, 0⟩, ⟨8, 0⟩) }] ++ deeper.map fun x => if x.name == "N" then { x with depth := 1 } else x
+  let deeper := #[{ (ltEng[0]!) with name := "Outer", range := (⟨0, 0⟩, ⟨8, 0⟩) }] ++
+      deeper.map fun x => if x.name == "N" then { x with depth := 1 } else x
   check "O1b merge: an added row's depth is one more than the innermost engine namespace / section"
     ((Outline.mergeLean deeper lt).toList.map (fun x => (x.name, x.depth)) ==
       [("Outer", 0), ("N", 1), ("l1", 2), ("t", 2), ("<section>", 2), ("l2", 3), ("top", 1)])
@@ -147,7 +149,8 @@ def run (check : Check) : IO Unit := do
   -- range that starts earlier (`open … in`, doc comments) all count as listed
   check "O1b merge: an engine answer listing everything is kept as is"
       (Outline.mergeLean lt lt == lt) ""
-  let renamed := mods.map fun x => if x.name.startsWith "instance" then { x with name := "instance : Inhabited Bool" } else x
+  let renamed := mods.map fun x =>
+      if x.name.startsWith "instance" then { x with name := "instance : Inhabited Bool" } else x
   check "O1b merge: a declaration on the same name line is not added twice (instance names)"
     (Outline.mergeLean renamed mods == renamed) ""
   -- an answer for an older text: lines moved by one, matched by name only
@@ -170,7 +173,8 @@ def run (check : Check) : IO Unit := do
   check "O1 scanner: empty input, no commands"
       ((syms "").isEmpty && (syms "-- only a comment\n  x + y\n").isEmpty) ""
   -- WP5-O1b: the server's range of `u` starts at `open Nat in`
-  let earlier := uc.map fun x => if x.name == "u" then { x with range := (⟨1, 0⟩, x.range.2) } else x
+  let earlier := uc.map fun x =>
+      if x.name == "u" then { x with range := (⟨1, 0⟩, x.range.2) } else x
   check "O1b merge: an engine range starting at `open … in` still matches"
       (Outline.mergeLean earlier uc == earlier) ""
   -- 7. timing: 50k lines (the template of `50k first frame` in LeanTests/Unit.lean)
@@ -211,9 +215,12 @@ def run (check : Check) : IO Unit := do
     ((Ideil.Engine.External.symbolsOfJson fm Lean.Json.null).isEmpty) ""
   -- 9. the state
   let txt := "namespace Demo\n\ndef one : Nat := 1\n\ntheorem one_eq : one = 1 := rfl\n\nend Demo\n"
-  let base : State := { State.ofDoc { doc := { path := "/w/Demo.lean" }, buf := Buffer.ofString txt } 140 40 with isGui := true }
+  let base : State :=
+      { State.ofDoc { doc := { path := "/w/Demo.lean" }, buf :=
+                        Buffer.ofString txt } 140 40 with isGui := true }
   let base := (base.withBar none none).withChrome none
-  let base := { base with prefs := { base.prefs with sidebar := true }, engineLabel := "external ✓" }
+  let base := { base with prefs := { base.prefs with sidebar := true }, engineLabel :=
+                            "external ✓" }
   let scrText (s : State) : String :=
       "\n".intercalate ((List.range 40).map (render s 140 40).rowText)
   let has (s : State) (t : String) : Bool := ((scrText s).splitOn t).length > 1
@@ -228,7 +235,8 @@ def run (check : Check) : IO Unit := do
   let (s2, _) := update (s1.applyEngineUpdate { symbols := some (id, #[]) }) (.tick 2)
   check "O1 state: an empty engine answer (still elaborating) keeps the syntactic outline"
     (s2.cur.symbols == s1.cur.symbols && s2.cur.symbolsSyn && s2.cur.symbolsGot.isNone) ""
-  let eng : Array UISymbol := s1.cur.symbols.map fun x => { x with range := (x.range.1, ⟨x.range.2.line, x.range.2.col + 1⟩) }
+  let eng : Array UISymbol := s1.cur.symbols.map fun x =>
+      { x with range := (x.range.1, ⟨x.range.2.line, x.range.2.col + 1⟩) }
   let (s3, _) := update (s2.applyEngineUpdate { symbols := some (id, eng) }) (.tick 3)
   check "O1 state: an equivalent engine answer replaces it with the same rows (no flicker)"
     (s3.cur.symbols == eng && !s3.cur.symbolsSyn && s3.cur.symbolsGot == some s3.cur.editGen &&
@@ -276,8 +284,12 @@ def run (check : Check) : IO Unit := do
   let (off1, _) := update off (.tick 1)
   check "O1 state: engine off shows the syntactic outline"
       (off1.cur.symbols.size == 3 && has off1 "ƒ one") ""
-  let emptyRo := (({ State.ofDoc { doc := { path := "/w/E.lean" }, buf := Buffer.ofString "-- nothing\n" } 140 40 with isGui := true }.withBar none none).withChrome none)
-  let emptyRo := { emptyRo with prefs := { emptyRo.prefs with sidebar := true } }.modifyDoc fun d => { d with readOnly := true }
+  let emptyRo :=
+      (({ State.ofDoc { doc := { path := "/w/E.lean" }, buf :=
+                          Buffer.ofString "-- nothing\n" } 140 40 with isGui := true }.withBar none
+                          none).withChrome none)
+  let emptyRo := { emptyRo with prefs := { emptyRo.prefs with sidebar := true } }.modifyDoc fun d =>
+      { d with readOnly := true }
   let (er1, _) := update emptyRo (.tick 1)
   check "O1 state: a read-only Lean tab without symbols says (no symbols)"
       (has er1 "(no symbols)" && !has er1 "unavailable") ""
@@ -297,11 +309,15 @@ def run (check : Check) : IO Unit := do
     (labels ct3 == ["Demo", "  one", "  one_eq"]) s!"{labels ct3}"
   -- a large file is re-scanned at most every `synThrottleMs`
   let bigTxt := "\n".intercalate ((List.range 12000).map fun i => s!"def d{i} := {i}")
-  let bigS : State := { State.ofDoc { doc := { path := "/w/Big.lean" }, buf := Buffer.ofString bigTxt } 140 40 with isGui := true, nowMs := 1000 }
-  let bigS := { (bigS.withBar none none).withChrome none with prefs := { bigS.prefs with sidebar := true } }
+  let bigS : State :=
+      { State.ofDoc { doc := { path := "/w/Big.lean" }, buf :=
+                        Buffer.ofString bigTxt } 140 40 with isGui := true, nowMs := 1000 }
+  let bigS := { (bigS.withBar none
+        none).withChrome none with prefs := { bigS.prefs with sidebar := true } }
   let bigS := { bigS with prefs := { bigS.prefs with chrome := ChromePrefs.all true } }
   let b1 := RunChrome.kick bigS
-  let b2 := RunChrome.kick ({ b1 with nowMs := 1100 }.modifyDoc fun d => { d with editGen := d.editGen + 1 })
+  let b2 := RunChrome.kick
+      ({ b1 with nowMs := 1100 }.modifyDoc fun d => { d with editGen := d.editGen + 1 })
   let b3 := RunChrome.kick { b2 with nowMs := 1300 }
   check "O1 state: a file over 10000 lines is re-scanned at most every 250 ms"
     (b1.cur.symbols.size == 12000 && b2.cur.symbolsSynAt == some (0, 1000) && b3.cur.symbolsSynAt ==

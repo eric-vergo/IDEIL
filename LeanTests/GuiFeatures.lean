@@ -438,12 +438,14 @@ def run (check : Check) : IO Unit := do
       (fr gl).cells[0]!.all (·.style.bg != .default)) ""
     -- 17. WP3-U4: the error lens is in the GUI frame (and the stub's draw log) when on; the
     -- engine label's progress tag
-    let ls := ({ stateOf "theorem t : 1 = 2 := by\n  skip\n" 100 30 with isGui := true }.initTheme {}).setDiagnostics
+    let ls := ({ stateOf "theorem t : 1 = 2 := by\n  skip\n" 100 30 with isGui := true }.initTheme
+        {}).setDiagnostics
       #[{ start := ⟨1, 2⟩, stop := ⟨1, 6⟩, severity := .error, message :=
             "unsolved goals\n⊢ 1 = 2" }]
     let lensIn (s : State) : Bool := (((fr s).rowText 1).splitOn "unsolved goals").length == 2
     let lensLog ← logOf ls
-    check "lens: in the GUI frame when on, absent when off (U4)" (lensIn ls && !lensIn { ls with errorLens := false }) ""
+    check "lens: in the GUI frame when on, absent when off (U4)"
+        (lensIn ls && !lensIn { ls with errorLens := false }) ""
     check "lens: drawn by the GUI stub (U4)"
         (lensLog.any fun l => l.startsWith "run" && (l.splitOn "unsolved goals").length > 1)
       s!"{lensLog.filter (·.startsWith "run")}"
@@ -455,7 +457,8 @@ def run (check : Check) : IO Unit := do
     let fevs := Keys.decodeEvents #[70 ||| Keys.ctrlBit ||| Keys.shiftBit]
     let trF := ← Stub.new 100 30
     trF.events.set fevs
-    let some fsh ← step (Stub.backend trF) {} { st := { stateOf "def a := 1" 100 30 with isGui := true, theme := Theme.gui } }
+    let some fsh ← step (Stub.backend trF) {}
+        { st := { stateOf "def a := 1" 100 30 with isGui := true, theme := Theme.gui } }
       | check "find in files step" false ""; return
     let flog ← Stub.take trF
     let isBox := match fsh.st.overlay with
@@ -468,7 +471,8 @@ def run (check : Check) : IO Unit := do
     let natSp : UISpan := { start := 0, stop := 3, kind := "const", name? := some "Nat" }
     let eh : UIHyp := { names := #["n", "m"], type := "Nat", typeSpans := #[#[natSp]] }
     let eg : UIGoals := { goals := #[{ type := "n = m", hyps := #[eh] }] }
-    let es0 := { stateOf "theorem t (n m : Nat) : n = m := by\n  sorry\n" 100 30 with isGui := true }.initTheme {}
+    let es0 :=
+        { stateOf "theorem t (n m : Nat) : n = m := by\n  sorry\n" 100 30 with isGui := true }.initTheme {}
     let es := (es0.applyEngineUpdate { goals := some (eg, ⟨1, 2⟩) }).setShowGoals true
     let el := layout es
     let er := fr es
@@ -488,8 +492,10 @@ def run (check : Check) : IO Unit := do
     -- Ctrl-. (raylib KEY_PERIOD with Ctrl; Cmd-. arrives the same way) opens the Quick Fix pick
     let tca : UICodeAction := { title := "Try this: exact Nat.add_comm a b", edits :=
       #[{ start := ⟨1, 2⟩, stop := ⟨1, 8⟩, newText := "exact Nat.add_comm a b" }] }
-    let cs0 := { stateOf "theorem t : True := by\n  exact?\n" 100 30 with isGui := true }.initTheme {}
-    let cs := (cs0.setBuf (cs0.buf.setCursor ⟨1, 0⟩)).modifyDoc fun d => { d with codeActions := some (1, 0, #[tca]) }
+    let cs0 := { stateOf "theorem t : True := by\n  exact?\n" 100 30 with isGui := true }.initTheme
+        {}
+    let cs := (cs0.setBuf (cs0.buf.setCursor ⟨1, 0⟩)).modifyDoc fun d =>
+        { d with codeActions := some (1, 0, #[tca]) }
     let cl := layout cs
     let cmk := cl.gutter.x + cl.gutter.w - 1
     let cfr := fr cs
@@ -512,7 +518,9 @@ def run (check : Check) : IO Unit := do
     let u8s0 : State :=
         { docs := #[cd, cd2], cols := 140, rows := 40, isGui := true, tree :=
             { root := "/w", cwd := "/w" } }
-    let u8s0 := { u8s0 with prefs := { u8s0.prefs with chrome := ChromePrefs.all true, infoview := true, sidebar := true } }
+    let u8s0 := { u8s0 with prefs :=
+                              { u8s0.prefs with chrome := ChromePrefs.all true, infoview :=
+                                                  true, sidebar := true } }
     let u8s0 := { u8s0 with build := { u8s0.build with visible := true } }
     let u8s0 := u8s0.initTheme {}
     let fine : UIDeclStatus :=
@@ -551,7 +559,8 @@ def run (check : Check) : IO Unit := do
     let tr ← Stub.new 120 40
     let tb := Stub.backend tr
     -- V2: pinned Dark+
-    let ts0 := ({ stateOf "theorem t : True := trivial\n" 120 40 with isGui := true }.initTheme {}).setTheme .darkPlusGui
+    let ts0 := ({ stateOf "theorem t : True := trivial\n" 120 40 with isGui := true }.initTheme
+        {}).setTheme .darkPlusGui
     let ts := (Command.run .openThemeEditor ts0).1
     let ts := (List.replicate ThemeSlot.tokKeyword.index Key.down).foldl
         (fun s k => (updateKey s k).1) ts

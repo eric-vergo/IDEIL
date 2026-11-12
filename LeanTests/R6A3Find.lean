@@ -84,7 +84,9 @@ def findBar (check : Check) : IO Unit := do
   let f := (s.find?).get!
   let lf := layout s
   let cellOfB (b : FindButton) : Nat × Nat :=
-    match (f.buttonCells lf.find.w).find? (·.1 == b) with | some (_, r, x, _) => (lf.find.x + x + 1, lf.find.y + r) | none => (0, 0)
+    match (f.buttonCells lf.find.w).find? (·.1 == b) with | some (_, r, x, _) =>
+                                                            (lf.find.x + x + 1,
+                                                              lf.find.y + r) | none => (0, 0)
   check "A3 find bar: [↑] [↓] [Aa] [ab] [.*] [×]"
       (((render s 100 24).rowText lf.find.y).endsWith "[↑] [↓] [Aa] [ab] [.*] [×] ") ""
   let (sb1, _) := evs s (click (cellOfB .wholeWord).1 (cellOfB .wholeWord).2)
@@ -159,7 +161,9 @@ def projectSearch (check : Check) : IO Unit := do
   let (s2, _) := keys s1 [.enter]
   let (s3, c3) := cmd (cmd s2 .searchToggleRegex).1 .searchToggleRegex
   check "A3 Search tab: Toggle Regular Expression runs the search again with regex on"
-    (s3.search.regex && c3.any fun | .io (.searchFiles _ _ q) => q.regex && q.text == "t\\d" | _ => false) s!"{repr c3} {s3.message}"
+    (s3.search.regex && c3.any fun | .io (.searchFiles _ _ q) =>
+                                     q.regex && q.text == "t\\d" | _ => false)
+                                     s!"{repr c3} {s3.message}"
   let (s4, c4) := cmd s3 .searchToggleWord
   let (s5, _) := cmd s4 .searchToggleCase
   check "A3 Search tab: whole word, match case smart → on"
@@ -171,7 +175,8 @@ def projectSearch (check : Check) : IO Unit := do
     #[.searchToggleCase, .searchToggleWord, .searchToggleRegex, .searchAgain]) s!"{tb.1}"
   let sb := { s0 with panel := { s0.panel with search := { regex := true } } }
   let (_, cbad) := keys (typed (cmd sb .findInFiles).1 "(") [.enter]
-  check "A3 Search: an invalid regex is not searched" (!cbad.any fun | .io (.searchFiles ..) => true | _ => false) s!"{repr cbad}"
+  check "A3 Search: an invalid regex is not searched"
+      (!cbad.any fun | .io (.searchFiles ..) => true | _ => false) s!"{repr cbad}"
   -- on disk
   let root : System.FilePath := s!"/tmp/ideil-a3-search-{← IO.monoMsNow}"
   try

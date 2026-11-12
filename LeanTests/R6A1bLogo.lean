@@ -43,7 +43,8 @@ def run (check : Check) : IO Unit := do
     check "A1b welcome: the title moves right by logoShift, the subtitle with it"
       (t1 == t0 + PxWelcome.logoShift &&
           o1.any (· matches .text _ _ "an IDE for Lean, in Lean" 15 _ _ _)
-        && o1.any fun | .text x _ "an IDE for Lean, in Lean" 15 _ _ _ => x == t1 | _ => false) s!"{t0} {t1}"
+        && o1.any fun | .text x _ "an IDE for Lean, in Lean" 15 _ _ _ => x == t1 | _ => false)
+        s!"{t0} {t1}"
     let p0 := ((PxWelcome.area? s0).map (PxWelcome.placed s0)).getD #[]
     check "A1b welcome: the rows keep their boxes (the cell rule under every row is unchanged)"
       (p0.map (·.box) == pls.map (·.box) && p0.size == pls.size) s!"{p0.size} {pls.size}"

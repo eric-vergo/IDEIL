@@ -82,7 +82,8 @@ def run (check : Check) : IO Unit := do
     ((liveLog.filter (·.startsWith "live frame")).toList ==
         ["live frame 1000 650", "live frame 1300 850", "live frame 1200 760"]) ""
   check "A4 live frame at 1200 × 760 = the loop own frame after the resize (same Screen)"
-    (match last.prev, nx.prev with | some a, some b => same a b | _, _ => false) s!"{last.st.cols}x{last.st.rows} vs {nx.st.cols}x{nx.st.rows}"
+    (match last.prev, nx.prev with | some a, some b => same a b | _, _ => false)
+        s!"{last.st.cols}x{last.st.rows} vs {nx.st.cols}x{nx.st.rows}"
   let (_, _, fresh) ← shellAt 1200 760 g
   check "A4 live frame at 1200 × 760 = a fresh shell's first frame at that size (grid, Screen)"
     ((last.st.cols, last.st.rows) == (fresh.st.cols, fresh.st.rows) &&

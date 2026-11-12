@@ -117,13 +117,16 @@ def run (check : Check) : IO Unit := do
   let band := ((layout s).px.map (·.statusItems)).getD {}
   check "V1 status ops: 12 pt text inside the item band (V3: 874..896), icons for ⊗ ⚠"
     (band == ⟨0, 874, 1440, 22⟩ &&
-     sops.all (fun | .text _ y _ 12 _ _ _ => 874 ≤ y && y + 15 ≤ 896 | .text .. => false | _ => true) &&
+     sops.all (fun | .text _ y _ 12 _ _ _ =>
+                     874 ≤ y && y + 15 ≤ 896 | .text .. => false | _ => true) &&
      sops.any (fun | .icon cp _ _ 16 _ _ => cp == Codicon.error | _ => false) &&
-     sops.any (fun | .text _ _ t _ _ _ _ => (t.splitOn "Ln ").length > 1 | _ => false)) s!"{repr sops}"
+     sops.any (fun | .text _ _ t _ _ _ _ => (t.splitOn "Ln ").length > 1 | _ => false))
+     s!"{repr sops}"
   let sNo := { s with uiMetrics := {} }
   check "V1 status ops: no Codicons → the glyphs stay text"
       (!(PxChrome.statusOps sNo).any (· matches .icon ..)) ""
-  check "V1 status ops: none without pixel geometry" (PxChrome.ops { s with pxGeom := none } |>.isEmpty) ""
+  check "V1 status ops: none without pixel geometry"
+      (PxChrome.ops { s with pxGeom := none } |>.isEmpty) ""
   -- 6. hit targets: a point on an item hits what a cell click on that column hits; the reducer acts
   let p := (layout s).px.get!
   let segs := PxChrome.segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW .packed

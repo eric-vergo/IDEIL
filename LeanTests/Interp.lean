@@ -47,7 +47,9 @@ unsafe def main (args : List String) : IO UInt32 := do
     return 2
   if let "--decl" :: ns := args then
     for n in ns do
-      IO.println (match IR.findEnvDecl env n.toName with | some d => toString (format d) | none => s!"{n}: none")
+      IO.println (match IR.findEnvDecl env n.toName with | some d =>
+                                                           toString (format
+                                                             d) | none => s!"{n}: none")
     return 0
   if let ["--ir", n] := args then
     for d in IR.getDecls env do

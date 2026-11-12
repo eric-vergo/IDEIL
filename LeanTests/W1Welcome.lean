@@ -36,7 +36,8 @@ private def labels (q : QuickPickState) : Array String :=
 tab with the workspace `/w/start` (the script's working directory). -/
 def gui (root : System.FilePath := "/w/start") : State :=
   let s : State := { State.ofDoc {} 140 40 with isGui := true, tree := FileTree.ofRoot root root }
-  let s := { s with docs := #[Welcome.doc s], prefs := { s.prefs with sidebar := true } }.initTheme {}
+  let s := { s with docs := #[Welcome.doc s], prefs := { s.prefs with sidebar := true } }.initTheme
+      {}
   ((s.withBar none (some "on")).withChrome (some "on")).ensureVisible
 
 /-- The cells `tests/gui/welcome_mouse.txt` uses (140×40), each checked below by replaying the
@@ -104,7 +105,8 @@ def run (check : Check) : IO Unit := do
       (s3.docs.size == 1 && s3.cur.untitled && s3.cur.kind == .text && c3.contains .docSwitched)
           s!"{s3.docs.size}"
     -- the infoview stays hidden on the Welcome tab, with its message
-    let (si, _) := Command.toggleInfoview.run { st with prefs := { st.prefs with infoview := false } }
+    let (si, _) :=
+        Command.toggleInfoview.run { st with prefs := { st.prefs with infoview := false } }
     check "W1 the infoview is hidden on the Welcome tab" ((layout si).infoview.isEmpty &&
       (si.message.splitOn "Welcome tab").length > 1) si.message
     -- 4. a project row: the root changes, the project is recorded, the engine hears of the switch
@@ -119,7 +121,8 @@ def run (check : Check) : IO Unit := do
         { doc := { path := p, dirty }, buf := Buffer.ofString "x" }
     let s5 : State := { State.ofDoc (mk "/a/A.lean" false) 120 30 with
       docs := #[mk "/a/A.lean" false, mk "/a/B.lean" true, mk "/b/C.lean" false,
-                { mk "/z/Lib.lean" false with readOnly := true }], tree := FileTree.ofRoot "/a" "/a" }
+                { mk "/z/Lib.lean" false with readOnly := true }], tree :=
+                          FileTree.ofRoot "/a" "/a" }
     let (s6, c6) := s5.setWorkspace "/b"
     let d := s6.docs
     check
@@ -203,7 +206,8 @@ def run (check : Check) : IO Unit := do
     let (m4, _) := evs m3 (click (gm2.x0 + 2) gm2.firstItem)
     check "W1 a press on [Open this folder] opens it" (m4.tree.root == "/w" && m4.overlay.isNone) ""
     -- 8. the recent rows' ×: forgets the entry and writes the list
-    let rs := { (gui) with recentProjects := #["/p/a", "/p/b"], recent := #["/p/a/X.lean"] }.refreshWelcome
+    let rs := { (gui) with recentProjects := #["/p/a", "/p/b"], recent :=
+                             #["/p/a/X.lean"] }.refreshWelcome
     let lr := layout rs
     let ar := Welcome.area lr
     let rowOf (s : State) (i : Nat) : Nat :=
@@ -287,8 +291,11 @@ def run (check : Check) : IO Unit := do
     let w9 := (w9.openDoc
         { doc := { path := "/w/proj/A.lean" }, buf := Buffer.ofString "def a := 1" }).ensureVisible
     let (wa, _) := evs w9 (click sc.treeRoot.1 sc.treeRoot.2 .right)
-    let mrow := match wa.overlay with | some (.contextMenu m) => m.rowAt sc.openAsWorkspace.1 sc.openAsWorkspace.2 | _ => none
-    let mt := match wa.overlay with | some (.contextMenu m) => (m.items[mrow.getD 99]?.map (·.title)).getD "" | _ => ""
+    let mrow := match wa.overlay with | some (.contextMenu m) =>
+                                        m.rowAt sc.openAsWorkspace.1
+                                        sc.openAsWorkspace.2 | _ => none
+    let mt := match wa.overlay with | some (.contextMenu m) =>
+                                      (m.items[mrow.getD 99]?.map (·.title)).getD "" | _ => ""
     check "W1 script: Open as Workspace under its cell in the tree root's menu"
         (mt == "Open as Workspace") s!"{mt}"
     let (wb, wcb) := evs wa (click sc.openAsWorkspace.1 sc.openAsWorkspace.2)
