@@ -9,7 +9,7 @@ import Ideil.UI.Layout
 import Ideil.UI.Infoview
 
 /-!
-# Scratchpad (round 4 B6): the pure state and its drawing
+# Scratchpad: the pure state and its drawing
 
 The scratchpad is a panel tab (`PanelTab.scratch`) that evaluates `#eval` / `#check` commands in
 the active Lean file's context: the engine elaborates the typed text after the file's last
@@ -28,6 +28,7 @@ namespace Ideil.UI
 
 open Ideil.Term
 
+/-- What an output row of the scratchpad is (its mark). -/
 inductive ScratchKind
   /-- A command as typed (`›`). -/
   | cmd
@@ -39,15 +40,20 @@ inductive ScratchKind
   | info
 deriving Repr, BEq, Inhabited
 
+/-- One output row. -/
 structure ScratchRow where
+  /-- The row's text, without its mark. -/
   text : String
+  /-- What the row is. -/
   kind : ScratchKind
 deriving Repr, BEq, Inhabited
 
 /-- The number of history entries kept (`Ideil.Project.ScratchFile.histMax` agrees). -/
 def Scratch.histMax : Nat := 200
 
+/-- The scratchpad's state. -/
 structure ScratchState where
+  /-- The input line's text. -/
   input : String := ""
   /-- Codepoint index into `input`. -/
   cursor : Nat := 0
@@ -57,6 +63,7 @@ structure ScratchState where
   histIdx : Option Nat := none
   /-- The input as typed before Up was pressed (Down past the newest entry restores it). -/
   draft : String := ""
+  /-- The output rows, oldest first. -/
   rows : Array ScratchRow := #[]
   /-- The command in flight: its request id and text. -/
   pending? : Option (Nat × String) := none
@@ -73,29 +80,40 @@ namespace ScratchState
 /-- The input line's prompt. -/
 def prompt : String := "λ> "
 
-/-! ## Editing the input -/
+/-! ### Editing the input -/
 
+/-- The input set to `t`, the cursor at its end (out of the history). -/
 def setInput (st : ScratchState) (t : String) : ScratchState :=
   { st with input := t, cursor := t.length, histIdx := none }
 
+/-- `c` inserted at the cursor. -/
 def insert (st : ScratchState) (c : Char) : ScratchState :=
   let cs := st.input.toList
   let t := String.ofList (cs.take st.cursor ++ [c] ++ cs.drop st.cursor)
   { st with input := t, cursor := st.cursor + 1, histIdx := none }
 
+/-- The character before the cursor deleted. -/
 def backspace (st : ScratchState) : ScratchState :=
   if st.cursor == 0 then st else
   let cs := st.input.toList
-  { st with input := String.ofList (cs.take (st.cursor - 1) ++ cs.drop st.cursor), cursor := st.cursor - 1, histIdx := none }
+  { st with input := String.ofList (cs.take (st.cursor - 1) ++ cs.drop st.cursor),
+            cursor := st.cursor - 1, histIdx := none }
 
+/-- The character after the cursor deleted. -/
 def delete (st : ScratchState) : ScratchState :=
   let cs := st.input.toList
   if st.cursor ≥ cs.length then st else
-  { st with input := String.ofList (cs.take st.cursor ++ cs.drop (st.cursor + 1)), histIdx := none }
+  { st with input := String.ofList (cs.take st.cursor ++ cs.drop (st.cursor + 1)),
+            histIdx := none }
 
+/-- The cursor one character left. -/
 def left (st : ScratchState) : ScratchState := { st with cursor := st.cursor - min st.cursor 1 }
-def right (st : ScratchState) : ScratchState := { st with cursor := min (st.cursor + 1) st.input.length }
+/-- The cursor one character right. -/
+def right (st : ScratchState) : ScratchState :=
+  { st with cursor := min (st.cursor + 1) st.input.length }
+/-- The cursor at the input's start. -/
 def home (st : ScratchState) : ScratchState := { st with cursor := 0 }
+/-- The cursor at the input's end. -/
 def «end» (st : ScratchState) : ScratchState := { st with cursor := st.input.length }
 
 /-- Delete the word before the cursor (Ctrl-W / Alt-Backspace). -/
@@ -105,9 +123,10 @@ def deleteWordLeft (st : ScratchState) : ScratchState :=
   let trimmed := before.reverse.dropWhile (· == ' ')
   let rest := trimmed.dropWhile (fun c => c != ' ')
   let keep := rest.reverse
-  { st with input := String.ofList (keep ++ cs.drop st.cursor), cursor := keep.length, histIdx := none }
+  { st with input := String.ofList (keep ++ cs.drop st.cursor), cursor := keep.length,
+            histIdx := none }
 
-/-! ## History -/
+/-! ### History -/
 
 /-- Record `cmd` as the newest entry (an older equal entry is dropped; `histMax` kept). -/
 def pushHistory (st : ScratchState) (cmd : String) : ScratchState :=
@@ -116,9 +135,11 @@ def pushHistory (st : ScratchState) (cmd : String) : ScratchState :=
   let h := (st.history.filter (· != c)).push c
   { st with history := h.extract (h.size - min h.size Scratch.histMax) h.size }
 
-/-- Replace the history (the file was read): the file's entries first, then what this session ran. -/
+/-- Replace the history (the file was read): the file's entries first, then what this session
+ran. -/
 def mergeHistory (st : ScratchState) (lines : Array String) : ScratchState :=
-  let merged := lines.foldl (fun (acc : ScratchState) l => acc.pushHistory l) { st with history := #[] }
+  let merged :=
+    lines.foldl (fun (acc : ScratchState) l => acc.pushHistory l) { st with history := #[] }
   let merged := st.history.foldl (fun acc l => acc.pushHistory l) merged
   { merged with loaded := true }
 
@@ -128,7 +149,8 @@ def histUp (st : ScratchState) : ScratchState :=
   match st.histIdx with
   | none =>
     let i := st.history.size - 1
-    { st with draft := st.input, histIdx := some i, input := st.history[i]!, cursor := st.history[i]!.length }
+    { st with draft := st.input, histIdx := some i, input := st.history[i]!,
+              cursor := st.history[i]!.length }
   | some 0 => st
   | some i =>
     let i := i - 1
@@ -140,10 +162,11 @@ def histDown (st : ScratchState) : ScratchState :=
   | none => st
   | some i =>
     if i + 1 < st.history.size then
-      { st with histIdx := some (i + 1), input := st.history[i + 1]!, cursor := st.history[i + 1]!.length }
+      { st with histIdx := some (i + 1), input := st.history[i + 1]!,
+                cursor := st.history[i + 1]!.length }
     else { st with histIdx := none, input := st.draft, cursor := st.draft.length }
 
-/-! ## Running and answers -/
+/-! ### Running and answers -/
 
 /-- Enter / `[Run]`: the command row, the request in flight, the input cleared, the history
 updated, the view at the bottom. -/
@@ -189,7 +212,7 @@ def commandAt (st : ScratchState) (i : Nat) : Option String := Id.run do
     k := k - 1
   return none
 
-/-! ## Layout -/
+/-! ### Layout -/
 
 /-- The mark before a row and its style. -/
 def mark (th : Theme) : ScratchKind → String × Style
@@ -213,6 +236,7 @@ def maxScroll (st : ScratchState) (n : Nat) : Nat :=
   let total := st.rows.size + (if st.pending?.isSome then 1 else 0)
   total - min total n
 
+/-- Scroll by `d` rows (positive: up, to older rows), clamped, in a body of `n` output rows. -/
 def scrollBy (st : ScratchState) (d : Int) (n : Nat) : ScratchState :=
   let s := Int.toNat (max 0 (Int.ofNat st.scroll + d))
   { st with scroll := min s (st.maxScroll n) }
@@ -229,8 +253,10 @@ def bodyRect (rc : Rect) (bRows : Nat) : Rect :=
   ⟨rc.x, rc.y + top, rc.w, rc.h - min rc.h top⟩
 
 /-- Draw the scratchpad into the panel rectangle `rc` (its header and button row were drawn by
-`Panel.draw`): the output rows, then the input line. -/
-def draw (scr : Screen) (st : ScratchState) (rc : Rect) (th : Theme) (bRows : Nat) : Screen := Id.run do
+`Panel.draw`; `bRows`: the button row's height): the output rows under their marks (a hint when
+there are none), then the input line with its prompt. -/
+def draw (scr : Screen) (st : ScratchState) (rc : Rect) (th : Theme) (bRows : Nat) : Screen :=
+    Id.run do
   let b := bodyRect rc bRows
   if b.h == 0 || b.w == 0 then return scr
   let mut scr := scr
@@ -239,13 +265,17 @@ def draw (scr : Screen) (st : ScratchState) (rc : Rect) (th : Theme) (bRows : Na
   let n := b.h - 1
   let rows := st.visibleRows n
   if rows.isEmpty && n > 0 then
-    scr := scr.putStr b.y b.x " Type a command (#eval, #check, …) and press Enter; Up/Down recall, Ctrl-L clears" th.dim b.w
+    scr := scr.putStr b.y b.x
+      " Type a command (#eval, #check, …) and press Enter; Up/Down recall, Ctrl-L clears"
+      th.dim b.w
   for i in [0:rows.size] do
     let r := rows[i]!
     let (m, mst) := mark th r.kind
     scr := scr.putStr (b.y + i) b.x m mst b.w
     let w := b.w - min b.w 2
-    let txtStyle : Style := if r.kind == .err then { fg := (th.diag .error).fg } else if r.kind == .cmd then { bold := true } else {}
+    let txtStyle : Style :=
+      if r.kind == .err then { fg := (th.diag .error).fg }
+      else if r.kind == .cmd then { bold := true } else {}
     scr := scr.putStr (b.y + i) (b.x + 2) (ellipsize r.text w) txtStyle w
   -- the input line, last
   let y := b.y + n
@@ -261,7 +291,8 @@ def cursor? (st : ScratchState) (rc : Rect) (bRows : Nat) : Option (Nat × Nat) 
   let b := bodyRect rc bRows
   if b.h == 0 || b.w == 0 then none else
   let sc := st.inputScroll b.w
-  let cx := prompt.length + listWidth (st.input.toList.drop sc |>.take (st.cursor - min st.cursor sc))
+  let cx :=
+    prompt.length + listWidth (st.input.toList.drop sc |>.take (st.cursor - min st.cursor sc))
   if cx < b.w then some (b.y + b.h - 1, b.x + cx) else none
 
 /-- What screen row `row` of the body is: `some (some i)` the output row with absolute index `i`
