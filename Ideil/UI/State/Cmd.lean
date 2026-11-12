@@ -40,8 +40,8 @@ inductive AppJob where
   | writeRecovery
   /-- Remove the recovery copy. Not produced, and the shell ignores it. -/
   | removeRecovery
-  /-- Set the GUI's font size to `px` pixels (zoom; the answer, `AppMsg.fontChanged` with the new
-  grid size, comes only from a front end that can change it). -/
+  /-- Set the GUI's editor font size to `px` points (zoom; the answer, `AppMsg.fontChanged` with
+  the new grid size, comes only from a front end that can change it). -/
   | setFontSize (px : Nat)
   /-- Rename the symbol at `pos` to `name`. Not produced, and the shell ignores it (rename goes
   through the engine). -/
