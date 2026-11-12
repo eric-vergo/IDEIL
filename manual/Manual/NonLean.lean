@@ -695,9 +695,9 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   Why not Lean: Python because the gate must run in a second without building anything, and what it
   needs, a scanner that tells Lean's comments from its string literals, is text processing with the
   standard library. Licence: Apache-2.0. Defines `scan`, `Violation`, `line_starts`,
-  `check_header`, `check_module_doc`, `check_text`, `fix_safe`, `glob_re`, `under`, `package_of`,
-  `lean_files`, `enforced_entries`, `read`, `doc_rows`, `select`, `collect`, `report`,
-  `parse_sels`, `main`, `code_tokens`, `selftest`.
+  `header_attempt`, `check_header`, `check_module_doc`, `check_text`, `fix_safe`, `glob_re`,
+  `under`, `package_of`, `lean_files`, `enforced_entries`, `read`, `doc_rows`, `select`, `collect`,
+  `report`, `parse_sels`, `main`, `code_tokens`, `selftest`.
 
 : `scripts/style-check.sh` (code)
 

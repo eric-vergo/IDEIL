@@ -42,7 +42,7 @@ HEADER = [
 ]
 # Ticket and history references: work packages (WP6-C1, WP-14), QA bug ids (QA8-303, QA-1), the
 # usability and visual series (USR3, VIS-2, T5-…), fix packages (F-3, F-A, F-12) and "round 5".
-TICKET = re.compile(r"\b(?:WP-?\d[\w-]*|QA\d*-[\w/-]+|USR\d[\w-]*|VIS-\d[\w-]*|T5-[\w-]+"
+TICKET = re.compile(r"\b(?:WP-?\d[\w-]*|QA\d+-[\w/-]+|QA-\d[\w/-]*|USR\d[\w-]*|VIS-\d[\w-]*|T5-[\w-]+"
                     r"|F-(?:\d+|[A-Z])\b|[Rr]ound[ -]\d+)")
 # A bare package id (A3, E2b, P6, U11, ...; not F, whose digits are function keys) where it can
 # only be a reference: a comment's or docstring's first word followed by `:`, alone in
@@ -51,7 +51,18 @@ TICKET_BARE = re.compile(r"(?:^|(?<=\()|(?<=-- )|(?<=/-- )|(?<=/-! ))[ABCDEMOPST
                          r"(?=:(?:\s|$)|\)|\s+(?:begin|end)\b|\s*$)")
 HEADER_LINE = re.compile(r"^(?:(?:public\s+)?(?:meta\s+)?import\s|module\s*$|prelude\s*$)")
 URL = re.compile(r"https?://")
+SYNTAX = [(re.compile(r"(?<!\S)\$(?!\S)"), "`$` as an operator: write `<|`"),
+          (re.compile("\u03bb"), "`\u03bb`: write `fun`"),
+          (re.compile(r"^\s*by\s*$"), "`by` alone on a line: end the line before with it")]
 EXCLUDED = ("tests/", "vendor/", ".lake/")
+# Generated files: checked like any other, but never edited by --fix-safe (their sync checks
+# compare them with the generator's output): the generator is fixed instead.
+GENERATED = {
+    "Ideil/Edit/AbbrevTable.lean": "scripts/gen-abbrev.py",
+    "Ideil/UI/ThemeVsCode.lean": "scripts/gen-theme-vscode.py",
+    "Ideil/UI/Codicon.lean": "scripts/gen-codicons.py",
+    "manual/Manual/NonLean.lean": "scripts/purity-doc.py chapter",
+}
 # The style pass's split (docs/review/STYLE-WORKLIST.md); the first package whose entry matches
 # a file owns it, so C2d is "the rest of Ideil/UI".
 PACKAGES = [
@@ -71,7 +82,7 @@ PACKAGES = [
 RULES = [
     ("header", True), ("module-doc", False), ("line-length", False), ("ticket", False),
     ("trailing-ws", True), ("tab", True), ("final-newline", True), ("crlf", True),
-    ("doc", False),
+    ("blank-lines", True), ("syntax", False), ("doc", False),
 ]
 
 EXPLAIN = {
@@ -82,7 +93,8 @@ EXPLAIN = {
   Authors: Eric Vergo
   -/
 followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
-and the module docstring when there are no imports. Generated files get it from their generator.
+and the module docstring when there are no imports. Generated files (AbbrevTable, ThemeVsCode,
+Codicon, the manual's NonLean chapter) get it from their generator; --fix-safe skips them.
 --fix-safe inserts the block when the file has none; a block that differs (another year or name,
 a stray line) is reported as malformed and must be corrected by hand.""",
     "module-doc": """module-doc: the first thing after the imports is the module docstring, opening with a
@@ -127,6 +139,12 @@ a tab in a string literal must become the escape `\\t` by hand (it is part of th
 the last line. --fix-safe fixes both.""",
     "crlf": """crlf: lines end with LF, not CRLF. --fix-safe removes the CR outside string literals; one
 inside a string literal is part of its value and is reported for a hand fix.""",
+    "blank-lines": """blank-lines: at most one blank line in a row (Mathlib: declarations are separated by a
+single blank line). --fix-safe removes the extra ones, except inside a string literal. Verso
+text (after `#doc`) is exempt: a code block there may hold blank lines on purpose.""",
+    "syntax": """syntax: three spellings Mathlib and Lean core no longer write, checked in code only:
+`$` as an operator (write `<|`), `λ` (write `fun`), and `by` alone on a line (put it at the end
+of the line before: `theorem foo : p := by`). Not by --fix-safe.""",
     "doc": """doc: every public declaration has a docstring (docs/STYLE.md "Docstrings"). Checked by
 `lake exe ideil-doc-check` on the built environment, not by this script; `--doc` merges its rows.
 Public: written in the source and not `private`. Exempt: theorems, instances, `deriving` output,
@@ -279,12 +297,24 @@ def line_starts(text):
     return starts
 
 
+def header_attempt(lines):
+    """Whether the file opens with a plain block comment that names a copyright (a header that
+    is there but wrong, as opposed to none)."""
+    if not lines or not lines[0].startswith("/-") or lines[0].startswith(("/--", "/-!")):
+        return False
+    for l in lines[:12]:
+        if "Copyright" in l:
+            return True
+        if "-/" in l:
+            return False
+    return False
+
+
 def check_header(path, lines):
     """The header rule; returns (violations, index of the first line after the header)."""
     if lines[:5] == HEADER:
         return [], 5
-    head = "\n".join(lines[:8])
-    if "Copyright" in head:
+    if header_attempt(lines):
         return [Violation(path, 1, 1, "header", "malformed copyright header (it must be exactly "
                           "the five lines of --explain header)", False)], 0
     return [Violation(path, 1, 1, "header", "missing copyright header", True)], 0
@@ -327,6 +357,7 @@ def check_text(path, text):
     out += hv
     out += check_module_doc(path, text, lines, start)
     starts = line_starts(text)
+    last = max((i for i, l in enumerate(lines) if l.strip("\r \t")), default=0)
     for ln, line in enumerate(lines):
         off = starts[ln]
         body = line[:-1] if line.endswith("\r") else line
@@ -350,6 +381,15 @@ def check_text(path, text):
                                  "tab in a string literal (write \\t)" if in_str else "tab",
                                  not in_str))
             break
+        if not body.strip() and 0 < ln < last and not lines[ln - 1].strip("\r \t") and \
+                cls[off - 1] not in (STRING, PROSE):
+            out.append(Violation(path, ln + 1, 1, "blank-lines", "more than one blank line in a row",
+                                 True))
+        for pat, why in SYNTAX:
+            for m in pat.finditer(body):
+                at = m.start() + len(m.group()) - len(m.group().lstrip())
+                if cls[off + at] == CODE:
+                    out.append(Violation(path, ln + 1, at + 1, "syntax", why, False))
         for m in sorted(list(TICKET.finditer(body)) + list(TICKET_BARE.finditer(body)),
                         key=lambda m: m.start()):
             c = cls[off + m.start()]
@@ -400,6 +440,9 @@ def fix_safe(text):
                     buf.append(ch)
                     col += 1
             body = "".join(buf)
+        if body.strip(" \t") == "" and out and out[-1] == "" and ln > 0 and \
+                cls[off - 1] not in (STRING, PROSE):
+            continue
         out.append(body)
     while len(out) > 1 and out[-1] == "" and out[-2] == "":
         out.pop()
@@ -407,7 +450,7 @@ def fix_safe(text):
     if new and not new.endswith("\n"):
         new += "\n"
     lines = new.split("\n")
-    if lines[:5] != HEADER and "Copyright" not in "\n".join(lines[:8]):
+    if lines[:5] != HEADER and not header_attempt(lines):
         first = next((l for l in lines if l.strip()), "")
         sep = [] if HEADER_LINE.match(first) else [""]
         while lines and lines[0] == "" and len(lines) > 1:
@@ -523,6 +566,10 @@ def collect(root, files, with_doc=False):
     if with_doc:
         keep = set(files)
         out += [v for v in doc_rows(root) if v.path in keep]
+    for v in out:
+        if v.path in GENERATED:
+            v.fixable = False
+            v.msg += f" (generated by {GENERATED[v.path]}: fix the generator)"
     out.sort(key=lambda v: (v.path, v.line, v.col))
     return out
 
@@ -634,6 +681,9 @@ def main(argv, root=ROOT, out=None):
             return 2
         changed = 0
         for f in select(files, sels):
+            if f in GENERATED:
+                print(f"skipped {f}: generated by {GENERATED[f]} (fix the generator)")
+                continue
             old = read(root, f)
             new = fix_safe(old)
             if new != old:
@@ -698,10 +748,21 @@ def s : String := "-- not a comment /- nor this WP6-C1 round 5 -/"
 /-- Char literals that look like quotes, and an interpolation holding a string. -/
 def t (n : Nat) : String := s!"{'"'} {toString n ++ "}"} {'\\''} {n}"
 
-/-- A raw string. -/
+/-- A raw string, and a string with blank lines and `$`, `λ`, `by` inside. -/
 def u : String := r#"a "quoted" -- part"#
 
--- Shift-F6 and F12 are keys, an M2 Ultra is a machine, (x) and (F1) are not references.
+/-- Comments may say `$`, λ and
+by
+-/
+def w : String := "a
+
+
+$ λ
+  by
+b"
+
+-- Shift-F6 and F12 are keys, an M2 Ultra is a machine, (x) and (F1) are not references,
+-- docs/QA-GUI.md is a file name, `QA2Test` a class.
 -- See https://example.com/a/very/long/path/that/goes/on/and/on/and/on/and/on/and/on/and/on/x
 /- A nested /- block -/ comment. -/
 def v (x' : Nat) : Nat := x' + 1
@@ -740,9 +801,14 @@ DIRTY = {
     "final-newline": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := 1", {"final-newline"}),
     "final-blank": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := 1\n\n\n", {"final-newline"}),
     "crlf": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := 1\r\n", {"crlf"}),
+    "blank-lines": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n\n\ndef x := 1\n", {"blank-lines"}),
+    "syntax-dollar": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := f $ g 1\n", {"syntax"}),
+    "syntax-lambda": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := \u03bb y => y\n", {"syntax"}),
+    "syntax-by": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ntheorem x : True :=\n  by\n  trivial\n",
+                  {"syntax"}),
 }
 # Fixtures --fix-safe must make clean, and one it must leave alone (the string's value).
-FIXABLE = ["header", "trailing-ws", "tab", "final-newline", "final-blank", "crlf"]
+FIXABLE = ["header", "trailing-ws", "tab", "final-newline", "final-blank", "crlf", "blank-lines"]
 UNFIXABLE = ["trailing-ws-string", "tab-string"]
 VERSO = "\n".join(HEADER) + """
 import VersoManual
@@ -752,6 +818,9 @@ open Verso.Genre Manual
 #doc (Manual) "A Page" =>
 
 Prose may say "quoted" things -- and a stray dash.
+
+
+A code block may keep blank lines.
 """
 
 
