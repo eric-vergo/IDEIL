@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.PxThemeEd
 
 /-!
-# The infoview's body in pixels (round 5 V6)
+# The infoview's body in pixels
 
-`docs/decisions/WP5-V6-infoview.md`. The model is the Lean 4 extension's infoview (vscode-lean4
+The model is the Lean 4 extension's infoview (vscode-lean4
 0.0.240, `lean4-infoview/index.css` and its React tree): the code (hypotheses, the turnstile, the
 goal, the messages' text) in the editor font with the extension's colours, the prose in the
 workbench's UI font: the `<summary>` heads ("Tactic state", "Messages (n)", "All Messages (n)") at
@@ -16,21 +20,31 @@ code rows are the cell tile itself (Menlo 12/18 is the editor font; the colours 
 `InfoviewState.gui`), and this module draws over the rows that are prose or controls, each over
 its own row band, so every point still stands for the cell under it, except the button, which
 reaches into the blank row above its own (`cellAt?`).
+
+## References
+
+* `docs/decisions/WP5-V6-infoview.md`: the infoview body's design.
 -/
 
 namespace Ideil.UI.PxInfoBody
 
 open Ideil.Term Infoview
 
+/-- The infoview prose text size (points). -/
 def font : Nat := 13
+/-- The height of the infoview's `Restart File` button (points). -/
 def btnH : Nat := 26
 
 /-- A drawn body row: its `render` index, its band in points (from the first body cell to the
 pane's right edge), its role and its toggle. -/
 structure Row where
+  /-- The row's index among the rows of `Infoview.render`. -/
   k : Nat
+  /-- The row's band in points, from the first body cell to the pane's right edge. -/
   box : PxRect
+  /-- The row's role in the infoview. -/
   role : LineRole
+  /-- The disclosure toggle the row carries, if any. -/
   toggle : Option Toggle
   /-- The row starts with three blank cells and text in the fourth (a message head's first row). -/
   lead : Bool := false
@@ -46,7 +60,8 @@ def rows? (s : State) (l : Layout := layout s) : Option (InfoviewState × Array 
   let b := buildAll st s.theme w
   let body := b.rows.size - min b.rows.size 1
   let first := 1 + min st.scroll (body - min body (rc.h - 1))
-  let x1 := if l.infoPt > 0 then p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1 else p.colX (rc.x + rc.w)
+  let x1 := if l.infoPt > 0 then
+    p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1 else p.colX (rc.x + rc.w)
   let mut out := #[]
   for i in [0:rc.h - 1] do
     let k := first + i
@@ -58,7 +73,9 @@ def rows? (s : State) (l : Layout := layout s) : Option (InfoviewState × Array 
     let h := if y2 > y && i + 2 < rc.h then y2 - y else p.geom.cellH / 100
     let cells := b.rows.getD k #[]
     let lead := cells.size > 3 && (cells.extract 0 3).all (·.ch == ' ') && cells[3]!.ch != ' '
-    out := out.push { k, box := ⟨x, y, x1 - min x1 x, h⟩, role := b.roles.getD k .plain, toggle := b.toggles.getD k none, lead }
+    out := out.push
+      { k, box := ⟨x, y, x1 - min x1 x, h⟩, role := b.roles.getD k .plain,
+        toggle := b.toggles.getD k none, lead }
   return (st, out)
 
 /-- A section head's text: the label and the count after it (`""` none). -/
@@ -76,11 +93,13 @@ def buttonBox (s : State) (r : Row) : PxRect :=
   let w := s.uiMetrics.widthPt font 400 "Restart File" + 2 * 11
   ⟨r.box.x + 4, r.box.y + r.box.h - min (r.box.y + r.box.h) btnH, w, btnH⟩
 
+/-- The width of a cell in whole points (10 without pixel geometry). -/
 def cellW (s : State) (l : Layout := layout s) : Nat := (l.px.map (·.geom.cellW)).getD 1000 / 100
 
 /-- The prose / control rows' ops for rows `rs` of the infoview state `st` (the pane's, or the theme
 editor's live sample: `PxThemeSample`, so the sample is this drawing). -/
-def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layout s) : Array ChromeOp := Id.run do
+def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layout s) :
+    Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
   let bg := th.editor.bg
@@ -95,9 +114,12 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layo
       let (label, count) := sectionText st t
       out := out.push (.rect b.x b.y b.w b.h rowBg)
       let cp := Codicon.cp (if isCollapsed st t then "chevron-right" else "chevron-down")
-      if m.icons then out := out.push (.icon cp (b.x + 2) (b.y + (b.h - min b.h 16) / 2) 16 (s.theme.fgOr .iconFg th.editor.fg))
+      if m.icons then
+        out := out.push
+          (.icon cp (b.x + 2) (b.y + (b.h - min b.h 16) / 2) 16 (s.theme.fgOr .iconFg th.editor.fg))
       let ty := b.y + (b.h - min b.h (m.lineBox font)) / 2
-      out := out.push (.text (b.x + 20) ty (m.ellipsize font 400 label (b.w - min b.w 24)) font th.editor.fg)
+      out := out.push
+        (.text (b.x + 20) ty (m.ellipsize font 400 label (b.w - min b.w 24)) font th.editor.fg)
       if !count.isEmpty then
         let cx := b.x + 20 + m.widthPt font 400 label + 8
         if cx + m.widthPt font 600 count < b.x + b.w then
@@ -106,7 +128,10 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layo
       -- the `▾ ` cells (3 and 4) become the twistie
       out := out.push (.rect (b.x + 3 * cw) b.y (2 * cw) b.h rowBg)
       let cp := Codicon.cp (if isCollapsed st t then "chevron-right" else "chevron-down")
-      if m.icons then out := out.push (.icon cp (b.x + 3 * cw) (b.y + (b.h - min b.h 14) / 2) 14 (s.theme.fgOr .iconFg th.dim.fg))
+      if m.icons then
+        out := out.push
+          (.icon cp (b.x + 3 * cw) (b.y + (b.h - min b.h 14) / 2) 14
+            (s.theme.fgOr .iconFg th.dim.fg))
     | .message sev, _ =>
       -- a message's head row: the severity codicon in its three leading cells
       if r.lead && m.icons then
@@ -120,6 +145,8 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layo
   let _ := cw
   return out
 
+/-- The painter of the infoview body's prose and control rows in points; empty without pixel
+chrome or an infoview. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match rows? s l with
   | some (st, rs) => rowOps s st rs l

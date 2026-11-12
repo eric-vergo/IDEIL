@@ -1,18 +1,22 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
 import Ideil.UI.RunInfoview
 import Ideil.UI.CodeActions
 import Ideil.UI.RunDocs
-import Ideil.UI.RunScratch  -- B6  -- B4
-import Ideil.UI.Outline  -- WP5-O1b
-import Ideil.UI.MathView  -- round 6 M2
+import Ideil.UI.RunScratch
+import Ideil.UI.Outline
+import Ideil.UI.MathView
 
 /-!
-# Engine-backed navigation (WP2-P7)
+# Engine-backed navigation
 
 The reducer side of go to definition (F12, Ctrl-], Ctrl-click), hover peek (F4, Ctrl-K Ctrl-I,
 the GUI's mouse rest), references (Shift-F12), rename (F2), outline (Ctrl-T, `@` in quick open)
-and the completion popup (Ctrl-Space, auto trigger). Back / forward are P4's (`RunPanel`).
+and the completion popup (Ctrl-Space, auto trigger). Back / forward are in `RunPanel`.
 
 Flow: a command puts a `NavRequest` (fresh id) into `State.navReq?`; the bridge sees it in its
 next `poll`, runs it on the engine in a background task and returns the answer in an
@@ -32,10 +36,11 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-! ## Requests -/
+/-! ### Requests -/
 
 /-- Put a new request for the engine (the bridge starts it on its next poll). -/
-def navRequest (s : State) (kind : NavKind) (pos : Pos := s.buf.cur) (auto : Bool := false) : State :=
+def navRequest (s : State) (kind : NavKind) (pos : Pos := s.buf.cur) (auto : Bool := false) :
+    State :=
   { s with navReq? := some { id := s.navNextId, kind, pos, path := s.doc.path, auto },
            navNextId := s.navNextId + 1 }
 
@@ -67,7 +72,7 @@ def identAt (s : State) (p : Pos) : Bool :=
   | none => false
 
 where
-  /-- F-1 (QA6-115): a keyword (`def`, `by`) or, with the engine's semantic tokens, a tactic
+  /-- A keyword (`def`, `by`) or, with the engine's semantic tokens, a tactic
   (`constructor`, `exact`) is not a symbol: no Go to Definition / Hover / Rename for it. -/
   keywordAt (s : State) (line col : Nat) (text : String) : Bool :=
     let hl := s.cur.hl.ensure s.buf.lines line
@@ -98,15 +103,15 @@ def autoTrigger (s : State) (ch : Char) : State :=
     if word.length == 2 && !(word.headD ' ').isDigit then s.requestCompletion true else s
   else s
 
-/-! ## Outline -/
+/-! ### Outline -/
 
+/-- The quick pick rows of the outline: one per symbol, indented by depth. -/
 def symbolItems (ss : Array UISymbol) : Array PickItem :=
   ss.map fun x =>
     { label := String.ofList (List.replicate (2 * x.depth) ' ') ++ x.name,
       detail := if x.kind == "declaration" then "" else x.kind, action := .jump x.selection.1 }
 
--- WP5-O1b begin
-/-- WP5-O1b: what a tab shows for a non-empty engine outline `ss` (answer `id`). For a Lean tab,
+/-- What a tab shows for a non-empty engine outline `ss` (answer `id`). For a Lean tab,
 the engine's rows plus the declarations only the syntactic scanner finds (`Outline.mergeLean`:
 inside `mutual`, Mathlib's `lemma`), so nothing the user already saw disappears. The scanner
 rows are the shown syntactic outline when it is for the current text, otherwise a fresh scan.
@@ -118,43 +123,45 @@ def engineOutline (d : EditorDoc) (id : Nat) (ss : Array UISymbol) : Array UISym
   let current := match d.symbolsAsk with
     | some (i, g, _) => i != id || g == d.editGen
     | none => true
-  -- F-12 (QA8-101): an answer for an older text keeps only rows the current text still has
+  -- an answer for an older text keeps only rows the current text still has
   if current then Outline.mergeLean ss syn else Outline.reanchorLean ss syn d.buf.lines
--- WP5-O1b end
 
 /-- The open quick pick shows symbols that were not asked for yet: ask. -/
 def kickSymbols (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
     if q.effMode == .symbols && q.symbols.isEmpty && !q.symbolsLoading then
-      -- F-3 (QA8-307): a Lean tab whose outline was never shown (the terminal without the side bar
+      -- a Lean tab whose outline was never shown (the terminal without the side bar
       -- or breadcrumbs) gets the syntactic scan now, so an engine whose header failed (an empty
       -- answer) still leaves the scanner's symbols in the box
       let now := s.nowMs
       let syn (d : EditorDoc) : EditorDoc :=
-        { d with symbols := Outline.symbols .lean d.buf.lines, symbolsSyn := true, symbolsSynAt := some (d.editGen, now) }
+        { d with symbols := Outline.symbols .lean d.buf.lines, symbolsSyn := true,
+                 symbolsSynAt := some (d.editGen, now) }
       let s := if s.cur.lang == .lean && s.cur.symbols.isEmpty then s.modifyDoc syn else s
-      -- WP5-O1: the tab's outline (the syntactic one until the engine answered) shows at once
+      -- the tab's outline (the syntactic one until the engine answered) shows at once
       { s.navRequest .symbols with
-          overlay := some (.quickPick { q with symbolsLoading := true, symbols := symbolItems s.cur.symbols }.refresh) }
+          overlay := some
+            (.quickPick
+              { q with symbolsLoading := true, symbols := symbolItems s.cur.symbols }.refresh) }
     else s
   | _ => s
 
 /-- Ctrl-T: quick open in `@` mode, symbols requested. -/
 def openOutline (s : State) : State := (s.openQuickPick .files true "@").kickSymbols
 
-/-! ## Rename -/
+/-! ### Rename -/
 
-/-- F (QA6-503): rename only edits this file, and says so. -/
+/-- Rename only edits this file, and says so. -/
 def renamePrompt : String := "Rename in this file to (Enter renames, Esc cancels)"
 
-/-- Final fix round (QA7-407): Rename Symbol on a keyword, a number, a comment or a string. -/
+/-- Rename Symbol on a keyword, a number, a comment or a string. -/
 def renameNothingMsg : String := "Nothing to rename here"
 
-/-- F (QA6-503): the tail of a references / rename message while the other files are counted. -/
+/-- The tail of a references / rename message while the other files are counted. -/
 def mentionsPending : String := "other files: counting…"
 
-/-- F (QA6-503): the job that completes message `msg` with the other files mentioning `name`
+/-- The job that completes message `msg` with the other files mentioning `name`
 (none without a workspace root or a name). -/
 def mentionsJob (s : State) (name msg : String) : Array Cmd :=
   if s.tree.root.toString.isEmpty || name.isEmpty then #[]
@@ -164,10 +171,11 @@ def mentionsJob (s : State) (name msg : String) : Array Cmd :=
 Files` / `…; no other file mentions it`. -/
 def mentionsText (msg name : String) (n : Nat) : String :=
   let tail := if n == 0 then "no other file mentions it"
-    else s!"{n} other file{if n == 1 then "" else "s"} mention{if n == 1 then "s" else ""} {name}: Find in Files"
+    else
+      s!"{n} other file{if n == 1 then "" else "s"} mention{if n == 1 then "s" else ""} {name}: Find in Files"
   msg.replace mentionsPending tail
 
-/-- F2: open the input box pre-filled with the identifier under the cursor; on Enter
+/-- Open the input box pre-filled with the identifier under the cursor; on Enter
 (`pickAccepted?`), ask the engine for the edits. -/
 def renameCmd (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
@@ -177,7 +185,7 @@ def renameCmd (s : State) : State × Array Cmd :=
     if name.isEmpty then s.say "Rename cancelled: empty name"
     else (s.navRequest (.rename name), #[])
   | none =>
-    -- F1a (QA5-10): refuse before asking for a name when no engine can answer
+    -- refuse before asking for a name when no engine can answer
     if s.engineLabel.startsWith "external" then
       s.say "Not available with the external engine" else
     if s.readOnly then s.say "No engine for this file (read-only)" else
@@ -186,12 +194,14 @@ def renameCmd (s : State) : State × Array Cmd :=
     let w := s.buf.textRange ⟨p.line, a⟩ ⟨p.line, b⟩
     if w.isEmpty || !w.all Completion.isIdChar then
       s.say "Nothing to rename at the cursor" else
-    -- final fix round (QA7-407): a keyword (`theorem`, `by`), a tactic (semantic tokens), a
+    -- a keyword (`theorem`, `by`), a tactic (semantic tokens), a
     -- number, a word in a comment or string is not a symbol (the context menu's `identAt` rule)
     if !s.identAt p then s.say renameNothingMsg
-    else ((s.openQuickPick (.input renamePrompt fun _ => some .rename) (query := w)).withInputRow "[Rename]", #[])  -- F-3 (QA7-304)
+    else
+      ((s.openQuickPick (.input renamePrompt fun _ => some .rename) (query := w)).withInputRow
+        "[Rename]", #[])
 
-/-! ## Answers -/
+/-! ### Answers -/
 
 /-- Jump to a definition target: in this file, or `Cmd.openFile` (read-only outside the
 workspace) at the name. Records the place for Go Back. -/
@@ -203,7 +213,7 @@ def gotoLocation (s : State) (l : UILocation) : State × Array Cmd :=
     if l.path == s.doc.path then ({ s.setCursorAt l.selection.1 with focus := .editor }, #[])
     else ({ s with focus := .editor }, #[.openFile l.path l.readOnly (some l.selection.1)])
 
-/-- E2b: a goal-term hover as the hover box shows it: `name : type` (bold), `(kind)` and where a
+/-- A goal-term hover as the hover box shows it: `name : type` (bold), `(kind)` and where a
 constant is defined, then the docstring. -/
 def goalTermHoverText (h : UIGoalTermHover) : UIHover :=
   let sig := match h.name? with
@@ -231,8 +241,10 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     match h, req with
     | some h, some r =>
       if !r.auto && s.buf.cur != r.pos then (s, #[]) else
-      -- M1: `gotoAnchor`: the box's `Go to Definition` row asks for the definition at `r.pos`
-      ({ s with hover? := some { Hover.ofAnswer h r.pos r.auto (layout s).text.w with gotoAnchor := true } }, #[])  -- F-4 (QA6-417)
+      -- `gotoAnchor`: the box's `Go to Definition` row asks for the definition at `r.pos`
+      ({ s with hover? := some
+                  { Hover.ofAnswer h r.pos r.auto (layout s).text.w with gotoAnchor := true } },
+                  #[])
     | _, _ => (if auto then s else s.withMessage "No hover information", #[])
   | .definitions id ls =>
     if !latest id then (s, #[]) else
@@ -265,12 +277,14 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     if rs.isEmpty then s.say "No references found" else
     let rows := rs.map fun (a, _) => (s.doc.path, a, (s.buf.getLine a.line).trimAscii.toString)
     let n := rs.size
-    -- F (QA6-503): only this file's references; the other files that mention the name are counted
+    -- only this file's references; the other files that mention the name are counted
     let name := match rs[0]? with | some (a, b) => s.buf.textRange a b | none => ""
     let base := s!"{n} reference{if n == 1 then "" else "s"} in this file (Enter jumps)"
     let job := s.mentionsJob name s!"{base}; {mentionsPending}"
-    let s := { s with panel := s.panel.setReferences rows, build := { s.build with visible := true },
-                      focus := .panel, message := if job.isEmpty then base else s!"{base}; {mentionsPending}" }
+    let s :=
+      { s with panel := s.panel.setReferences rows, build := { s.build with visible := true },
+                      focus := .panel,
+                        message := if job.isEmpty then base else s!"{base}; {mentionsPending}" }
     (s.normalizeFocus, job)
   | .renameEdits id es =>
     if !latest id then (s, #[]) else
@@ -280,13 +294,14 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
       if es.isEmpty then s.say "Nothing to rename" else
       let cur := s.buf.cur
       let old := match es[0]? with | some e => s.buf.textRange e.start e.stop | none => ""
-      let (s', cs) := s.edit (fun b => let b' := applyTextEdits b es; b'.setCursor (b'.clamp cur)) .other
+      let (s', cs) :=
+        s.edit (fun b => let b' := applyTextEdits b es; b'.setCursor (b'.clamp cur)) .other
       let n := es.size
-      -- F (QA6-503): never claims the project: the other files still using the old name are counted
+      -- never claims the project: the other files still using the old name are counted
       let base := s!"Renamed {n} occurrence{if n == 1 then "" else "s"} in this file only"
       let job := s'.mentionsJob old s!"{base}; {mentionsPending}"
       (s'.withMessage (if job.isEmpty then base else s!"{base}; {mentionsPending}"), cs ++ job)
-  | .goalHover id h =>  -- E2b
+  | .goalHover id h =>
     if !latest id then (s, #[]) else
     let jump := match req with
       | some { kind := .goalHover _ _ _ _ j, .. } => j
@@ -300,30 +315,37 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
         | none => s.say s!"No definition for {h.name?.getD h.kind}"
       else
         let hs := Hover.ofAnswer (goalTermHoverText h) s.buf.cur auto
-        -- M1: a known location gives the box its `Go to Definition` row
-        ({ s with hover? := some { hs with infoAt? := s.goalHoverAnchor?, defOf? := h.defOf? } }, #[])
-  | .codeActions id cas => (s.codeActionsAnswer id cas, #[])  -- E3 (its own staleness rule)
-  | .docs id loc? name => if !latest id then (s, #[]) else s.docsAnswer loc? name  -- B4
-  | .scratch id ds => s.scratchAnswer id ds  -- B6 (its own id rule: `ScratchState.pending?`)
+        -- a known location gives the box its `Go to Definition` row
+        ({ s with hover? := some { hs with infoAt? := s.goalHoverAnchor?, defOf? := h.defOf? } },
+          #[])
+  | .codeActions id cas => (s.codeActionsAnswer id cas, #[])
+  | .docs id loc? name => if !latest id then (s, #[]) else s.docsAnswer loc? name
+  | .scratch id ds => s.scratchAnswer id ds
   | .symbols id ss =>
-    -- WP3-U8: cache for the outline section and the breadcrumbs
+    -- cache for the outline section and the breadcrumbs
     let s := if latest id || s.cur.symbolsAsk.any (·.1 == id) then
-        s.modifyDoc fun d => if ss.isEmpty then d else { d with symbols := engineOutline d id ss, symbolsGot := some d.editGen, symbolsSyn := false } else s  -- none yet (elaborating): asked again; WP5-O1: replaces the syntactic outline (WP5-O1b: merged with it)
+        -- none yet (elaborating): asked again; an answer replaces the syntactic outline
+        -- (`engineOutline` merges them)
+        s.modifyDoc fun d => if ss.isEmpty then
+          d else
+            { d with symbols := engineOutline d id ss, symbolsGot := some d.editGen,
+                     symbolsSyn := false } else s
     if !latest id then (s, #[]) else
     match s.overlay with
     | some (.quickPick q) =>
       if q.effMode != .symbols then (s, #[]) else
-      -- WP5-O1: an empty answer keeps the syntactic outline the box opened with
-      -- WP5-O1b: a non-empty one lists the merged outline stored just above
-      let items := if ss.isEmpty && !q.symbols.isEmpty then q.symbols else symbolItems (if ss.isEmpty then ss else s.cur.symbols)
-      -- F-2 (QA6-222): the same list again keeps the selection (the breadcrumb's preselection)
+      -- an empty answer keeps the syntactic outline the box opened with
+      -- a non-empty one lists the merged outline stored just above
+      let items := if ss.isEmpty && !q.symbols.isEmpty then
+        q.symbols else symbolItems (if ss.isEmpty then ss else s.cur.symbols)
+      -- the same list again keeps the selection (the breadcrumb's preselection)
       let same := q.symbols.map (·.label) == items.map (·.label)
       let q' := { q with symbols := items, symbolsLoading := false }.refresh
       let q' := if same then { q' with sel := q.sel, scroll := q.scroll } else q'
       ({ s with overlay := some (.quickPick q') }, #[])
     | _ => (s, #[])
 
-/-! ## Mouse (GUI) -/
+/-! ### Mouse (GUI) -/
 
 /-- How long the mouse has to rest on an identifier before the GUI asks for its hover.
 Policy (for P8 to tune): only motion events (`.drag` with no button) start the clock, a moved
@@ -342,7 +364,7 @@ def bufPosAt (s : State) (col row : Nat) : Option Pos :=
     if c ≥ (s.buf.getLine line).length then none else some ⟨line, c⟩
   | _ => none
 
--- M1 begin: the popups' rectangles (were in `View.lean`) and their mouse
+/-! ### The popups' rectangles and their mouse -/
 
 /-- Screen cell of buffer position `p` in the text area, when it is visible. -/
 def _root_.Ideil.UI.cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × Nat) :=
@@ -355,10 +377,12 @@ def _root_.Ideil.UI.cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × N
 def _root_.Ideil.UI.hoverRect (s : State) (l : Layout) (h : HoverState) : Rect :=
   let rows := max h.lines.size 1 + (if h.hasLink then 1 else 0)
   -- the link row needs its width
-  let bw := if h.hasLink then min Hover.maxCols (max (Hover.boxWidth h.lines) (HoverState.linkText.length + 2)) else Hover.boxWidth h.lines
+  let bw := if h.hasLink then
+    min Hover.maxCols (max (Hover.boxWidth h.lines) (HoverState.linkText.length + 2)) else
+      Hover.boxWidth h.lines
   match h.infoAt? with
   | some (i, c) =>
-    -- E2b: a goal-term hover hangs from its infoview row (hidden when the row scrolled away),
+    -- a goal-term hover hangs from its infoview row (hidden when the row scrolled away),
     -- inside the infoview and the text area to its left
     let rc := l.infoview
     if rc.isEmpty || rc.h < 2 then {} else
@@ -380,22 +404,23 @@ def _root_.Ideil.UI.completionRect (s : State) (l : Layout) (c : CompletionState
   | some (x, y) => Hover.place l.text x y Completion.width (max c.rows 1)
   | none => {}
 
-/-- M1: the hover box's link row runs: a known location is jumped to, else the definition of
+/-- The hover box's link row runs: a known location is jumped to, else the definition of
 the identifier at the anchor is asked for. -/
 def hoverLinkRun (s : State) (h : HoverState) : State × Array Cmd :=
   let s := { s with hover? := none, mouseRest? := none }
   match h.defOf? with
   | some l => s.gotoLocation l
-  | none => ({ (s.setCursorAt h.anchor).navRequest .definition with focus := .editor }.ensureVisible, #[])
+  | none =>
+    ({ (s.setCursorAt h.anchor).navRequest .definition with focus := .editor }.ensureVisible, #[])
 
-/-- M1: accept completion row `k` (the row's item is selected first), as Tab does. -/
+/-- Accept completion row `k` (the row's item is selected first), as Tab does. -/
 def completionAcceptRow (s : State) (c : CompletionState) (k : Nat) : State × Array Cmd :=
   let c := { c with sel := min k (c.filtered.size - min c.filtered.size 1), navigated := true }
   match c.accept s.buf with
   | some b => { s with completion? := none }.edit (fun _ => b) .other
   | none => ({ s with completion? := none }, #[])
 
-/-- M1: the mouse on the completion popup (a left press on a row accepts it, the wheel scrolls)
+/-- The mouse on the completion popup (a left press on a row accepts it, the wheel scrolls)
 and on the hover box (the wheel scrolls long docs, a press on `Go to Definition` runs it; other
 presses inside are swallowed); `none` elsewhere. Hooked before `navMouseClose`. -/
 def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
@@ -408,7 +433,9 @@ def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     let r := completionRect s l c
     if r.isEmpty || !r.contains m.col m.row then none else
     match m.kind, wheel m.kind with
-    | .press, _ => if m.button == .left then some (s.completionAcceptRow c (c.scroll + (m.row - r.y))) else some (s, #[])
+    | .press, _ =>
+      if m.button == .left then
+        some (s.completionAcceptRow c (c.scroll + (m.row - r.y))) else some (s, #[])
     | _, some d =>
       let n := c.filtered.size
       let rows := max c.rows 1
@@ -426,11 +453,12 @@ def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       if m.button == .left && h.hasLink && m.row == r.y + r.h - 1 then some (s.hoverLinkRun h)
       else some (s, #[])
     | _, some d => some ({ s with hover? := some (h.scrollBy d) }, #[])
-    | .drag, _ => if m.button == .none then some (s, #[]) else none  -- the pointer may rest on the box
+    -- the pointer may rest on the box
+    | .drag, _ => if m.button == .none then some (s, #[]) else none
     | _, _ => some (s, #[])
   | none => none
 
-/-- M1: the GUI pointer over the popups: `some true` (a hand) over a completion row or the hover
+/-- The GUI pointer over the popups: `some true` (a hand) over a completion row or the hover
 link, `some false` elsewhere inside a box, `none` outside. -/
 def popupPointer? (s : State) (col row : Nat) : Option Bool :=
   if s.mode != .normal || s.overlay.isSome then none else
@@ -443,8 +471,6 @@ def popupPointer? (s : State) (col row : Nat) : Option Bool :=
     let r := hoverRect s l h
     if !r.contains col row then none else some (h.hasLink && row == r.y + r.h - 1)
   | none => none
-
--- M1 end
 
 /-- Every press closes the popups. -/
 def navMouseClose (s : State) (m : Mouse) : State :=
@@ -460,14 +486,18 @@ def navMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       | none => true
     if !moved then some (s, #[]) else
     let hover? := if s.hover?.any (·.byMouse) then none else s.hover?
-    some ({ s with mouseRest? := some (m.col, m.row, s.nowMs), mouseHoverAsked := false, hover? }, #[])
+    some
+      ({ s with mouseRest? := some (m.col, m.row, s.nowMs), mouseHoverAsked := false, hover? }, #[])
   else if m.kind == .press && m.button == .left && m.mods.ctrl then
     match s.bufPosAt m.col m.row with
-    | some p => some ((s.setCursorAt p).navRequest .definition |>.ensureVisible |> ({ · with focus := .editor }), #[])
+    | some p =>
+      some
+        ((s.setCursorAt p).navRequest .definition |>.ensureVisible |> ({ · with focus := .editor }),
+          #[])
     | none => none
   else none
 
-/-! ## Tick -/
+/-! ### Tick -/
 
 /-- Each tick: handle the queued answers; ask for the hover under a resting mouse (GUI). -/
 def navTick (s : State) : State × Array Cmd := Id.run do
@@ -475,7 +505,7 @@ def navTick (s : State) : State × Array Cmd := Id.run do
   let mut s := { s with navInbox := #[] }
   let mut cmds : Array Cmd := #[]
   for a in inbox do
-    s := { s with navAnswered := max s.navAnswered a.id }  -- E3: the slot is free again
+    s := { s with navAnswered := max s.navAnswered a.id }  -- the slot is free again
     let (s', c) := s.handleAnswer a
     s := s'
     cmds := cmds ++ c
@@ -487,16 +517,16 @@ def navTick (s : State) : State × Array Cmd := Id.run do
   if let some (c, r, t) := s.mouseRest? then
     if !s.mouseHoverAsked && s.nowMs ≥ t + hoverRestMs && s.overlay.isNone && s.mode == .normal then
       s := { s with mouseHoverAsked := true }
-      -- round 6 M2: over a rendered formula (or one KaTeX failed on): its source, and the error
+      -- over a rendered formula (or one KaTeX failed on): its source, and the error
       if let some h := s.mathHover? c r then s := { s with hover? := some h }
       else if let some p := s.bufPosAt c r then
         if Completion.isIdChar ((s.buf.getLine p.line).toList.getD p.col ' ') then
           s := s.navRequest .hover p (auto := true)
-      else if let some (i, c0, _, ref) := RunInfoview.spanUnder s c r then  -- E2b
+      else if let some (i, c0, _, ref) := RunInfoview.spanUnder s c r then
         s := RunInfoview.requestGoalHover s i c0 ref (auto := true)
   return (s, cmds)
 
-/-! ## Keys -/
+/-! ### Keys -/
 
 /-- Keys for an open completion popup (Up/Down/Tab/Enter/Esc) or hover box (Esc), first in the
 Esc stack; `none`: the usual dispatch. -/
@@ -509,7 +539,7 @@ def navPopupKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :
     | .up => some ({ s with completion? := some (c.move (-1)) }, #[])
     | .down => some ({ s with completion? := some (c.move 1) }, #[])
     | .tab | .enter =>
-      -- F-A: Enter on an untouched popup whose suggestion is exactly the typed word inserts a
+      -- Enter on an untouched popup whose suggestion is exactly the typed word inserts a
       -- newline (VS Code); Tab, or Enter after Up/Down, accepts
       let exact := match c.selected?, Completion.prefixOf s.buf c.prefixStart with
         | some it, some pre => (it.insertText?.getD it.label) == pre
@@ -540,7 +570,8 @@ def navAfterKey (s0 s : State) (k : Key) (m : Mods) (cmds : Array Cmd) : State :
       else if !changed && s.buf.cur == s0.buf.cur then s
       else match c.refilter s.buf with
         | some c' =>
-          let empty := (Completion.prefixOf s.buf c'.prefixStart).all (fun (t : String) => t.isEmpty)
+          let empty :=
+            (Completion.prefixOf s.buf c'.prefixStart).all (fun (t : String) => t.isEmpty)
           if k == Key.backspace && empty then { s with completion? := none }
           else { s with completion? := some c' }
         | none => { s with completion? := none }
@@ -549,7 +580,8 @@ def navAfterKey (s0 s : State) (k : Key) (m : Mods) (cmds : Array Cmd) : State :
   -- waits 150 ms after each new id, so this is the debounce)
   let s := match s.completionPending? with
     | some (_, st) =>
-      if leftEditor || (Completion.prefixOf s.buf st).isNone then { s with completionPending? := none }
+      if leftEditor || (Completion.prefixOf s.buf st).isNone then
+        { s with completionPending? := none }
       else if changed && s.completion?.isNone then s.requestCompletion (s.navReq?.any (·.auto))
       else s
     | none => s

@@ -1,10 +1,14 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunWebTab
 import Ideil.UI.Completion
 import Ideil.UI.DocsUrl
 import Ideil.Core.Ident
 
 /-!
-# Mathlib docs lookup (round 4 B4)
+# Mathlib docs lookup
 
 `Go: Open Documentation` (`Command.openDocs`; Ctrl-Shift-D / Cmd-Shift-D in the GUI, the
 palette, the Go menu, the text context menu's `Open Documentation` over an identifier) shows the
@@ -16,8 +20,8 @@ hosted documentation page of the identifier at the cursor:
    first definition location and the hover signature's full name (`DocsUrl.fullNameOfSignature`);
 3. `RunNav.handleAnswer` hands the answer to `State.docsAnswer`: the module page of the
    definition's file (`DocsUrl.moduleOfPath`, or `moduleOfName?` when the source was not found)
-   with the name as the anchor; the GUI opens it in B3's web window (`AppJob.webOpen url
-   "Documentation"`), the terminal in the browser (`Cmd.openUrl`); a project-local definition
+   with the name as the anchor; the GUI opens it in a web tab (the documentation tab is reused),
+   the terminal in the browser (`Cmd.openUrl`); a project-local definition
    (or one in a library the site does not host) gives `No hosted docs for <name> (project-local)`.
 
 `State.docsBase` (`IDEIL_DOCS_BASE`, tests) replaces the site; `""` is `DocsUrl.docsBase`.
@@ -29,12 +33,13 @@ open Ideil.Core Ideil.Term
 
 namespace RunDocs
 
-/-- The web window's title. -/
+/-- The documentation web tab's title. -/
 def title : String := "Documentation"
 
 /-- No page for a definition that is not in a hosted library. -/
 def noDocsMsg (name : String) : String := s!"No hosted docs for {name} (project-local)"
 
+/-- The status message when there is no identifier at the cursor. -/
 def noIdentMsg : String := "Nothing to look up at the cursor"
 
 /-- The site in use. -/
@@ -52,16 +57,20 @@ def urlFor (s : State) (loc : UILocation) (name : String) : Option String :=
     else DocsUrl.moduleOfPath s.tree.root.toString loc.path.toString
   m?.map (DocsUrl.urlOf (baseOf s) · name)
 
-/-- The command: ask the engine about the identifier at the cursor. -/
+/-- Go: Open Documentation: ask the engine about the identifier at the cursor (a `NavKind.docs`
+request in `navReq?`); refused with the external engine, on a read-only tab and off an
+identifier. -/
 def openDocs (s : State) : State × Array Cmd :=
   if s.engineLabel.startsWith "external" then
     s.say "Not available with the external engine"
   else if s.readOnly then s.say "No engine for this file (read-only)"
   else if (wordAt s s.buf.cur).isEmpty then s.say noIdentMsg
   else
-    ({ s with navReq? := some { id := s.navNextId, kind := .docs, pos := s.buf.cur, path := s.doc.path },
+    ({ s with navReq? := some
+                { id := s.navNextId, kind := .docs, pos := s.buf.cur, path := s.doc.path },
               navNextId := s.navNextId + 1 }, #[])
 
+/-- Go: Open Documentation; `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .openDocs, s => some (openDocs s)
@@ -72,7 +81,7 @@ end RunDocs
 namespace State
 
 /-- The engine's answer (`NavAnswer.docs`, already checked to be the latest request's): open the
-page in the web window (GUI) or the browser (terminal), or say why not. -/
+page in a web tab (GUI) or the browser (terminal), or say why not. -/
 def docsAnswer (s : State) (loc? : Option UILocation) (name : String) : State × Array Cmd :=
   let name := if name.isEmpty then
       RunDocs.wordAt s ((s.navReq?.map (·.pos)).getD s.buf.cur) else name
@@ -81,7 +90,7 @@ def docsAnswer (s : State) (loc? : Option UILocation) (name : String) : State ×
   | some loc =>
     match RunDocs.urlFor s loc name with
     | some url =>
-      if s.isGui then  -- round 5 B8: a web tab (the documentation tab reused)
+      if s.isGui then  -- a web tab, the documentation tab reused
         let base := RunDocs.baseOf s
         let (s, c) := s.openWebTab url RunDocs.title (reuse := (·.url.startsWith base))
         (s.withMessage s!"Documentation: {name}", c)

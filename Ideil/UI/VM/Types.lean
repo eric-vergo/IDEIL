@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.Layout.Rect
 import Ideil.UI.Commands
 
@@ -7,10 +11,10 @@ import Ideil.UI.Commands
 The shared vocabulary of the view models (`docs/decisions/WP6-B5-view-models.md`). A surface's view
 model carries its content and its *semantic* targets (what an item is: a find button, a tab's close
 button, a title bar control), never geometry. Each painter keeps its own geometry (the cell painter
-in cells, the pixel painter in VS Code's points) and returns, with its drawing, the rectangles of its
-targets (`Hits`, `CellHits`). The GUI shell asks one hit map per frame (`Ideil/UI/VM/Hit.lean`): its
-layers, one per surface in a fixed priority, answer a window point with a `PointHit` (the grid cell
-the point stands for, or no cell), and its action layers answer a left press with an `Action`.
+in cells, the pixel painter in VS Code's points) and returns, with its drawing, the rectangles of
+its targets (`Hits`, `CellHits`). The GUI shell asks one hit map per frame (`Ideil/UI/VM/Hit.lean`):
+its layers, one per surface in a fixed priority, answer a window point with a `PointHit` (the grid
+cell the point stands for, or no cell), and its action layers answer a left press with an `Action`.
 
 A target's name (`Named.name`) is its scripted-GUI `@name` and its line in the targets file
 (`PxTargets.lines`); names never change when a surface moves onto its view model.
@@ -22,8 +26,46 @@ namespace Ideil.UI.VM
 asks them (`Hit.Map.of`). `canvas` is the grid itself (the tiles, else the bands of the editor
 column). -/
 inductive Surface
-  | status | dialog | help | title | menu | pick | find | hover | scroll | tabs | side | crumbs
-  | welcome | themeEditor | infoStrip | infoBody | panelList | image | panel | canvas
+  /-- The status bar. -/
+  | status
+  /-- The dialog and the message toasts. -/
+  | dialog
+  /-- The key reference page. -/
+  | help
+  /-- The title bar (the command bar row). -/
+  | title
+  /-- The context menu and its submenus. -/
+  | menu
+  /-- The quick pick. -/
+  | pick
+  /-- The find and replace widget. -/
+  | find
+  /-- The hover and the suggest widget. -/
+  | hover
+  /-- The overlay scrollbars and the side bar's sash. -/
+  | scroll
+  /-- The editor tab strips. -/
+  | tabs
+  /-- The activity bar and the side bar. -/
+  | side
+  /-- The breadcrumbs bars. -/
+  | crumbs
+  /-- The Welcome tab. -/
+  | welcome
+  /-- The theme editor's slot list and colour picker. -/
+  | themeEditor
+  /-- The infoview's header strip. -/
+  | infoStrip
+  /-- The infoview's body rows. -/
+  | infoBody
+  /-- The panel's list tabs (Search, References, Sorries, Audit). -/
+  | panelList
+  /-- The image tab's controls. -/
+  | image
+  /-- The panel's header and the Problems list. -/
+  | panel
+  /-- The grid itself: the tiles, else the bands of the editor column. -/
+  | canvas
 deriving Repr, BEq, Inhabited
 
 /-- What a pointer at a window point stands for in the reducer's grid. -/
@@ -43,7 +85,8 @@ def toCell (cols rows : Nat) : PointHit → Nat × Nat
   | .cell c r => (c, r)
   | .offGrid => (cols, rows)
 
-/-- A cell of a `cols × rows` grid as a hit (`(cols, rows)`, just outside the grid, is `offGrid`). -/
+/-- A cell of a `cols × rows` grid as a hit (`(cols, rows)`, just outside the grid, is `offGrid`).
+-/
 def ofCell (cols rows : Nat) (c : Nat × Nat) : PointHit :=
   if c == (cols, rows) then .offGrid else .cell c.1 c.2
 
@@ -64,9 +107,13 @@ deriving Repr, BEq, Inhabited
 right press on a cell (the tab strip's `…`: the active tab's menu), a press at another point (Source
 Control: the status bar's branch), a press on a cell (the gear: the `≡` button). -/
 inductive Action
+  /-- Run the command `c`. -/
   | cmd (c : Command)
+  /-- A right press on the cell (`col`, `row`). -/
   | rightCell (col row : Nat)
+  /-- A left press at the window point (`x`, `y`). -/
   | pressPt (x y : Nat)
+  /-- A left press on the cell (`col`, `row`). -/
   | pressCell (col row : Nat)
 deriving Repr, BEq, Inhabited
 
@@ -102,6 +149,7 @@ def CellHits.lift {τ σ : Type} (f : τ → σ) (hs : CellHits τ) : CellHits �
 
 /-- A semantic target's name: its scripted-GUI `@name` and its targets-file line. -/
 class Named (τ : Type) where
+  /-- The target's name. -/
   name : τ → String
 
 /-- Named hit rectangles as the targets list (`PxTargets.targets`). -/
@@ -111,7 +159,9 @@ def Hits.named {τ : Type} [Named τ] (hs : Hits τ) : Array (String × PxRect) 
 /-- One surface's part of the GUI hit map: its answer for window point (x, y) (`strict`: a press,
 which may land in a gap). -/
 structure Layer where
+  /-- The surface the layer belongs to. -/
   surface : Surface
+  /-- The answer for window point (`x`, `y`); `strict` for a press. -/
   answer : (x y : Nat) → (strict : Bool) → Answer
 
 namespace Layer
@@ -141,7 +191,8 @@ def modal {τ : Type} (surface : Surface) (hits : Hits τ) (hitOf : τ → Point
 
 /-- A layer from a surface's point-to-cell function in the shape the pixel modules had before their
 view models (`none`: not this surface's point; the cell `(cols, rows)`: no cell). -/
-def ofCellAt (surface : Surface) (cols rows : Nat) (f : Nat → Nat → Option (Nat × Nat)) : Layer where
+def ofCellAt (surface : Surface) (cols rows : Nat) (f : Nat → Nat → Option (Nat × Nat)) :
+    Layer where
   surface
   answer x y _ := match f x y with
     | some c => .hit (PointHit.ofCell cols rows c)
@@ -151,7 +202,9 @@ end Layer
 
 /-- One surface's part of the press actions: the action of a left press at window point (x, y). -/
 structure ActionLayer where
+  /-- The surface the layer belongs to. -/
   surface : Surface
+  /-- The action of a left press at window point (`x`, `y`); `none` when there is none. -/
   action? : (x y : Nat) → Option Action
 
 end Ideil.UI.VM

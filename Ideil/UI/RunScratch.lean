@@ -1,8 +1,12 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.RunTerminal
 
 /-!
-# Scratchpad: reducer (round 4 B6)
+# Scratchpad: reducer
 
 `Lean: Scratchpad` (`Command.scratchpad`; the palette, the Blueprint menu) shows the panel's
 Scratchpad tab (`PanelTab.scratch`, body drawn by `ScratchState.draw`) and gives it the focus;
@@ -37,12 +41,22 @@ open Ideil.Core Ideil.Term
 
 namespace RunScratch
 
-def needsEngineMsg : String := "Scratchpad needs the embedded or supervised engine (IDEIL_ENGINE=embedded)"
-def engineOffMsg : String := "The engine is off: the scratchpad needs the embedded or supervised engine"
-def needsLeanTabMsg : String := "The scratchpad evaluates in the active Lean file: open a writable .lean tab first"
+/-- The refusal with the external engine. -/
+def needsEngineMsg : String :=
+    "Scratchpad needs the embedded or supervised engine (IDEIL_ENGINE=embedded)"
+/-- The refusal with the engine off (`IDEIL_ENGINE=off`). -/
+def engineOffMsg : String :=
+    "The engine is off: the scratchpad needs the embedded or supervised engine"
+/-- The refusal on a tab without an engine (read-only, not Lean). -/
+def needsLeanTabMsg : String :=
+    "The scratchpad evaluates in the active Lean file: open a writable .lean tab first"
+/-- The message of a Run with an empty input. -/
 def emptyMsg : String := "Type a command first (#eval 2 + 2, #check Nat.add_comm)"
+/-- The message of `[History]` with no past commands. -/
 def noHistoryMsg : String := "No scratchpad history yet"
+/-- The history pick's title. -/
 def historyTitle : String := "Scratchpad history (Enter fills the input, Esc closes)"
+/-- The message of `[Clear]` / Ctrl-L. -/
 def clearedMsg : String := "Scratchpad cleared"
 
 /-- Body rows of the panel the scratchpad gets (under the header and its button row). -/
@@ -63,7 +77,7 @@ def scratchCaptures (s : State) : Bool :=
 
 /-- Why a run is refused (`none`: the engine holds the active Lean file). -/
 def scratchBlocked? (s : State) : Option String :=
-  -- F-3 (QA7-308): a tab without an engine (TOML, Markdown, read-only…) shows `engine: -`
+  -- a tab without an engine (TOML, Markdown, read-only…) shows `engine: -`
   -- although the project's worker may be alive: the hint is to switch tabs, not "engine off"
   if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
     some RunScratch.needsLeanTabMsg
@@ -75,14 +89,16 @@ def scratchBlocked? (s : State) : Option String :=
 def showScratch (s : State) : State × Array Cmd :=
   let s := { s with build := { s.build with visible := true },
                     panel := { s.panel with tab := .scratch, scratchUsed := true } }
-  let load : Array Cmd := if s.scratch.on && !s.scratch.loaded then #[.io .loadScratchHistory] else #[]
+  let load : Array Cmd := if s.scratch.on && !s.scratch.loaded then
+    #[.io .loadScratchHistory] else #[]
   if (layout s).panel.h ≤ 1 then
     (s.withMessage s.panelTooSmallMsg, load)
   else ({ s with focus := .panel }, load)
 
 /-- `Lean: Scratchpad`: show and focus the tab; hide the panel when it already has the keys. -/
 def toggleScratch (s : State) : State × Array Cmd :=
-  if s.scratchCaptures then ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
+  if s.scratchCaptures then
+    ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
   else s.showScratch
 
 /-- The history file write after a run (none while the file is off). -/
@@ -99,7 +115,8 @@ def scratchRun (s : State) : State × Array Cmd :=
   | none =>
     let id := s.navNextId
     let s := { s with scratch := s.scratch.submit id, navNextId := id + 1, message := "",
-                      navReq? := some { id, kind := .scratch cmd, pos := s.buf.cur, path := s.doc.path } }
+                      navReq? := some
+                        { id, kind := .scratch cmd, pos := s.buf.cur, path := s.doc.path } }
     (s, cs ++ s.scratchSave)
 
 /-- The engine's answer (`NavAnswer.scratch`; a stale id is dropped by `ScratchState.answer`). -/
@@ -119,7 +136,8 @@ def scratchHistoryPick (s : State) : State × Array Cmd :=
     { label := c, action := .command (.scratchFill c) }
   let q := ({ mode := .symbols, symbols := items, gui := s.isGui,
               titleOverride? := some RunScratch.historyTitle } : QuickPickState).refresh
-  ({ s with overlay := some (.quickPick q), hover? := none, completion? := none, chord? := none }, cs)
+  ({ s with overlay := some (.quickPick q), hover? := none, completion? := none, chord? := none },
+    cs)
 
 /-- The history pick's accept: `t` in the input, the cursor at its end. -/
 def scratchFill (s : State) (t : String) : State × Array Cmd :=
@@ -153,8 +171,12 @@ def scratchKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   | .ctrl 'u' => put (st.setInput "")
   | .ctrl 'w' => put st.deleteWordLeft
   | .ctrl 'v' => some (s, #[.requestPaste])
-  | .paste t =>  -- the platform clipboard (`Cmd.requestPaste`) or a bracketed paste: one command line
-    put (t.toList.foldl (fun (st : ScratchState) c => st.insert (if c == '\n' || c == '\r' || c == '\t' then ' ' else c)) st)
+  -- the platform clipboard (`Cmd.requestPaste`) or a bracketed paste: one command line
+  | .paste t =>
+    put
+      (t.toList.foldl
+        (fun (st : ScratchState) c => st.insert
+          (if c == '\n' || c == '\r' || c == '\t' then ' ' else c)) st)
   | .tab => some (s, #[])
   | _ => none
 
@@ -178,7 +200,8 @@ def scratchMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     if m.button != .left then none else
     match s.scratch.rowAt (layout s).panel (Panel.buttonRows .scratch) m.row with
     | some none => some ({ s with focus := .panel }, #[])
-    | some (some i) => if m.clicks ≤ 1 then some (s.scratchRerun i) else some ({ s with focus := .panel }, #[])
+    | some (some i) =>
+      if m.clicks ≤ 1 then some (s.scratchRerun i) else some ({ s with focus := .panel }, #[])
     | none => some ({ s with focus := .panel }, #[])
   | _ => none
 
@@ -202,7 +225,8 @@ end State
 
 namespace RunScratch
 
-/-- B6's commands; `none` for the rest. -/
+/-- The scratchpad's commands (Lean: Scratchpad, Run, Clear, History, the history pick's fill);
+`none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .scratchpad => some s.toggleScratch

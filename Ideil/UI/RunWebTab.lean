@@ -1,8 +1,12 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.RunSplit
 
 /-!
-# Web tabs (round 5 B8)
+# Web tabs
 
 A web page in a tab of the editor (`DocKind.web w`, read-only, path `web:<id>`): in the GUI a
 native `WKWebView` covers the tab's page rect (`c/ideil_gui_webview.m`); the reducer only keeps
@@ -21,13 +25,16 @@ the data and the shell (`IdeilGui.WebSync`) tells the native side what changed e
 * A load the reducer asks for (`loadWebTab`) bumps `loadSeq`; `done` events keep `url` on the
   page shown, `title` events the tab name.
 * The terminal has no web tab: `openWebTab` there opens the browser (`Cmd.openUrl`).
-* Round 6 A3: a link to another site (`open` event: the native delegate cancelled it, see
+* A link to another site (`open` event: the native delegate cancelled it, see
   `c/ideil_gui_webview5.m`) opens in the system browser (`IDEIL_WEB_EXTERNAL=tab`: in the tab);
   `hist` events keep `canBack` / `canForward` (◀ / ▶ dim without history); the toolbar's buttons
   are named targets `web:back` … (`PxWeb.targets`).
 
 Jumps (`lean:` links, the `Lean` button) and Reveal in Blueprint are in `RunWebJump`.
-See docs/decisions/WP5-B8-webview-embed.md.
+
+## References
+
+* `docs/decisions/WP5-B8-webview-embed.md`: the embedded web view.
 -/
 
 namespace Ideil.UI
@@ -45,14 +52,29 @@ def labelOf (w : WebTab) : String :=
       (match w.url.splitOn "://" with | [_, r] => r | _ => w.url) else w.title.trimAscii.toString
   if t.length > 40 then (t.take 39).toString ++ "…" else t
 
-inductive Action | back | forward | reload | lean | browser | detach
+/-- A web tab toolbar button. -/
+inductive Action
+  /-- `◀`: back in the page history. -/
+  | back
+  /-- `▶`: forward in the page history. -/
+  | forward
+  /-- `⟳`: reload the page. -/
+  | reload
+  /-- `Lean`: jump to the Lean declaration of the page (`RunWebJump`). -/
+  | lean
+  /-- `Open in Browser`: the page's URL in the system browser. -/
+  | browser
+  /-- `⧉ Detach`: move the tab into its own window. -/
+  | detach
 deriving Repr, BEq, Inhabited
 
 /-- The toolbar's buttons in a row `w` cells wide: (column offset, label, action). The three
 history buttons on the left; `Lean`, `Open in Browser`, `⧉ Detach` right-aligned. -/
 def toolbar (w : Nat) : Array (Nat × String × Action) := Id.run do
-  let mut out : Array (Nat × String × Action) := #[(1, "◀", .back), (4, "▶", .forward), (7, "⟳", .reload)]
-  let right : List (String × Action) := [("Lean", .lean), ("Open in Browser", .browser), ("⧉ Detach", .detach)]
+  let mut out : Array (Nat × String × Action) :=
+    #[(1, "◀", .back), (4, "▶", .forward), (7, "⟳", .reload)]
+  let right : List (String × Action) :=
+    [("Lean", .lean), ("Open in Browser", .browser), ("⧉ Detach", .detach)]
   let total := right.foldl (fun n (l, _) => n + listWidth l.toList + 3) 0
   if w < 12 + total then return out
   let mut x := w - total
@@ -75,7 +97,7 @@ def pageRect (l : Layout) : Rect :=
   let a := area l
   if a.h < 2 then ⟨a.x, a.y, a.w, 0⟩ else ⟨a.x, a.y + 1, a.w, a.h - 1⟩
 
-/-- A3: the cells a toolbar button takes: the history buttons two (their drawn width in pixels,
+/-- The cells a toolbar button takes: the history buttons two (their drawn width in pixels,
 `PxWeb`), the labels their own width. -/
 def buttonW (label : String) (a : Action) : Nat :=
   match a with
@@ -86,7 +108,8 @@ def buttonW (label : String) (a : Action) : Nat :=
 def buttonAt (l : Layout) (col row : Nat) : Option Action :=
   let a := area l
   if row != a.y || col < a.x || a.h == 0 then none else
-  ((toolbar a.w).find? fun (bx, label, act) => a.x + bx ≤ col && col < a.x + bx + buttonW label act).map (·.2.2)
+  ((toolbar a.w).find? fun (bx, label, act) => a.x + bx ≤ col && col < a.x + bx +
+    buttonW label act).map (·.2.2)
 
 /-- A new web tab's document. -/
 def docOf (w : WebTab) : EditorDoc :=
@@ -101,24 +124,30 @@ namespace State
 def webTab? (s : State) (id : Nat) : Option WebTab := s.webTabs.find? (·.id == id)
 
 /-- The active tab's web tab (live copy). -/
-def curWeb? (s : State) : Option WebTab := s.cur.kind.web?.bind fun w => (s.webTab? w.id).orElse fun _ => some w
+def curWeb? (s : State) : Option WebTab := s.cur.kind.web?.bind fun w =>
+    (s.webTab? w.id).orElse fun _ => some w
 
 /-- Store `w` (by id) in `webTabs` and in its tab's `DocKind.web` (name refreshed). -/
 def setWebTab (s : State) (w : WebTab) : State :=
-  let tabs := if s.webTabs.any (·.id == w.id) then s.webTabs.map fun x => if x.id == w.id then w else x
+  let tabs := if s.webTabs.any (·.id == w.id) then
+    s.webTabs.map fun x => if x.id == w.id then w else x
     else s.webTabs.push w
   ({ s with webTabs := tabs }.mapAllDocs fun d =>
     match d.kind with
-    | .web x => if x.id == w.id then { d with kind := .web w, doc := { d.doc with displayName := RunWebTab.labelOf w } } else d
+    | .web x =>
+      if x.id == w.id then
+        { d with kind := .web w, doc := { d.doc with displayName := RunWebTab.labelOf w } } else d
     | _ => d)
 
 /-- Index of web tab `id` in the focused group. -/
-def webDocIdx? (s : State) (id : Nat) : Option Nat := s.docs.findIdx? fun d => (d.kind.web?.map (·.id)) == some id
+def webDocIdx? (s : State) (id : Nat) : Option Nat := s.docs.findIdx? fun d =>
+    (d.kind.web?.map (·.id)) == some id
 
 /-- Show web tab `id` (its group focused, or its window raised) and load `url?` when it differs. -/
 def activateWebTab (s : State) (id : Nat) (url? : Option String) : State × Array Cmd :=
   let s := match url?, s.webTab? id with
-    | some u, some w => if u == w.url then s else s.setWebTab { w with url := u, loadSeq := w.loadSeq + 1 }
+    | some u, some w =>
+      if u == w.url then s else s.setWebTab { w with url := u, loadSeq := w.loadSeq + 1 }
     | _, _ => s
   match s.webTab? id with
   | none => (s, #[])
@@ -139,7 +168,8 @@ def openWebTab (s : State) (url title : String) (side : Bool := false)
   | some w => s.activateWebTab w.id (some url)
   | none =>
     let w : WebTab := { id := s.webNext, url, title }
-    let s := { s with webTabs := s.webTabs.push w, webNext := s.webNext + 1, message := s!"Opening {url}" }
+    let s :=
+      { s with webTabs := s.webTabs.push w, webNext := s.webNext + 1, message := s!"Opening {url}" }
     let d := RunWebTab.docOf w
     if side && (s.isSplit || s.splitRefused?.isNone) then s.openInOtherGroup d
     else (s.openDoc d, #[.docSwitched])
@@ -155,7 +185,8 @@ def detachWebTab (s : State) (id : Nat) : State × Array Cmd :=
   match s.webTab? id, s.webDocIdx? id with
   | some w, some i =>
     let (s, c) := s.closeTabNow i
-    ({ s.setWebTab { w with detached := true } with message := s!"{RunWebTab.labelOf w} moved to its own window (Dock brings it back)" }, c)
+    ({ s.setWebTab { w with detached := true } with message :=
+                              s!"{RunWebTab.labelOf w} moved to its own window (Dock brings it back)" }, c)
   | _, _ => s.say "No web tab to move to a window"
 
 /-- Put the detached web tab `id` back in a tab of the focused group. -/
@@ -165,7 +196,8 @@ def dockWebTab (s : State) (id : Nat) : State × Array Cmd :=
     if !w.detached then (s, #[]) else
     let w := { w with detached := false }
     let s := s.setWebTab w
-    ({ s.openDoc (RunWebTab.docOf w) with message := s!"{RunWebTab.labelOf w} docked" }, #[.docSwitched])
+    ({ s.openDoc (RunWebTab.docOf w) with message := s!"{RunWebTab.labelOf w} docked" },
+      #[.docSwitched])
   | none => (s, #[])
 
 /-- Update hook: web tabs whose tab is gone (closed by any path) leave `webTabs` (the shell then
@@ -176,7 +208,9 @@ def pruneWebTabs (s : State) : State :=
   let keep := s.webTabs.filter fun w => w.detached || docs.any (·.id == w.id)
   let added := docs.filter fun w => !keep.any (·.id == w.id)
   if keep.size == s.webTabs.size && added.isEmpty then s
-  else { s with webTabs := keep ++ added, webNext := max s.webNext (1 + (added.map (·.id)).foldl max 0) }
+  else
+    { s with webTabs := keep ++ added,
+             webNext := max s.webNext (1 + (added.map (·.id)).foldl max 0) }
 
 /-- A click in web tab `id`'s page: its group and tab become the focused ones. -/
 def focusWebTab (s : State) (id : Nat) : State × Array Cmd :=
@@ -192,8 +226,9 @@ def focusWebTab (s : State) (id : Nat) : State × Array Cmd :=
 def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
   | .back => (s, #[.io (.webTabGo w.id "back")])
   | .forward => (s, #[.io (.webTabGo w.id "forward")])
-  -- F-12 (QA8-107): after a failed load the view holds the error page: load the URL again
-  | .reload => if w.failed then (s.loadWebTab w.id w.url, #[]) else (s, #[.io (.webTabGo w.id "reload")])
+  -- after a failed load the view holds the error page: load the URL again
+  | .reload =>
+    if w.failed then (s.loadWebTab w.id w.url, #[]) else (s, #[.io (.webTabGo w.id "reload")])
   | .browser => (s.withMessage s!"Opening {w.url} in the browser", #[.openUrl w.url])
   | .detach => s.detachWebTab w.id
   | .lean => (s, #[])
@@ -201,21 +236,25 @@ def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
 /-- `AppMsg.webEvent kind id arg` of a web tab (`id > 0`), except `jump` (`RunWebJump`). -/
 def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × Array Cmd :=
   match kind, s.webTab? id with
-  -- F-12 (QA8-107): the error page after a failed load (`about:blank`) keeps the URL and the title
+  -- the error page after a failed load (`about:blank`) keeps the URL and the title
   | "done", some w =>
     if w.failed && arg == "about:blank" then (s, #[]) else
     -- WebKit answers a URL it refuses (a restricted port such as 9) with an empty page, no failure
     if arg == "about:blank" && w.url != "about:blank" && !w.url.isEmpty then
       ({ s.setWebTab { w with failed := true } with
-          message := s!"Cannot load {w.url}: WebKit refused it or got no page (⟳ tries again)" }, #[]) else
+          message := s!"Cannot load {w.url}: WebKit refused it or got no page (⟳ tries again)" },
+            #[]) else
     -- the loaded page answers the message that announced it (stale message rough edge)
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
         (w.failed && s.message.startsWith "Cannot load ") then s.clearMessage else s
     (s.setWebTab { w with url := arg, failed := false }, #[])
-  | "title", some w => if arg.trimAscii.isEmpty || w.failed then (s, #[]) else (s.setWebTab { w with title := arg }, #[])
-  -- A3: back / forward history after a load; a link to another site
+  | "title", some w =>
+    if arg.trimAscii.isEmpty || w.failed then
+      (s, #[]) else (s.setWebTab { w with title := arg }, #[])
+  -- back / forward history after a load; a link to another site
   | "hist", some w =>
-    (s.setWebTab { w with canBack := arg.startsWith "1", canForward := (arg.drop 1).startsWith "1" }, #[])
+    (s.setWebTab
+      { w with canBack := arg.startsWith "1", canForward := (arg.drop 1).startsWith "1" }, #[])
   | "open", some w =>
     if s.web.externalInTab then (s.loadWebTab w.id arg, #[])
     else (s.withMessage s!"Opening {arg} in the browser", #[.openUrl arg])
@@ -224,24 +263,28 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
       | u :: r => (if u.isEmpty then w.url else u, "\t".intercalate r)
       | [] => (w.url, "")
     let why := if why.isEmpty then "" else s!": {why}"
-    ({ s.setWebTab { w with url := u, failed := true } with message := s!"Cannot load {u}{why} (⟳ tries again)" }, #[])
+    ({ s.setWebTab { w with url := u, failed := true } with message :=
+                              s!"Cannot load {u}{why} (⟳ tries again)" }, #[])
   | "fail", none => s.say s!"Web view: could not load {arg}"
   | "focus", _ => s.focusWebTab id
   | "dock", _ => s.dockWebTab id
   | "closed", some w =>  -- its window closed: the tab is gone
-    ({ s with webTabs := s.webTabs.filter (·.id != w.id), message := s!"Closed {RunWebTab.labelOf w}" }, #[])
+    ({ s with webTabs := s.webTabs.filter (·.id != w.id),
+              message := s!"Closed {RunWebTab.labelOf w}" }, #[])
   | _, _ => (s, #[])
 
 /-- The GUI's native page of the active web tab, when it is shown (no overlay, a normal mode). -/
 def webDrawsGroup (s : State) (l : Layout) : Array WebDraw :=
-  -- round 5 V4: with pixel chrome a pixel overlay (quick pick, menu, dialog) no longer hides the page:
-  -- the native view gets a hole under it (`PxChrome.overlayRects`); a cell popup still hides it
-  let ovHides := match s.overlay with | none => false | some (.popup _) => true | some _ => s.pxGeom.isNone
+  -- with pixel chrome a pixel overlay (quick pick, menu, dialog) does not hide the page: the
+  -- native view gets a hole under it (`PxChrome.overlayRects`); a cell popup still hides it
+  let ovHides :=
+    match s.overlay with | none => false | some (.popup _) => true | some _ => s.pxGeom.isNone
   if !s.isGui || l.tooSmall || ovHides || s.mode != .normal then #[] else
   match s.curWeb? with
   | some w =>
     let r := RunWebTab.pageRect l
-    if w.detached || r.w == 0 || r.h == 0 then #[] else #[{ id := w.id, url := w.url, x := r.x, y := r.y, w := r.w, h := r.h }]
+    if w.detached || r.w == 0 || r.h == 0 then
+      #[] else #[{ id := w.id, url := w.url, x := r.x, y := r.y, w := r.w, h := r.h }]
   | none => #[]
 
 end State
@@ -260,13 +303,14 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let bar : Style := { th.tabBar with bg := th.tabInactiveBg }
   scr := scr.fill a.y a.x a.w { ch := ' ', style := bar }
   for (bx, label, act) in toolbar a.w do
-    -- A3: ◀ / ▶ dim without history
+    -- ◀ / ▶ dim without history
     let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
-    scr := scr.putStr a.y (a.x + bx) label (if off then { bar with fg := th.dim.fg } else { bar with fg := th.accent.fg, bold := true })
+    scr := scr.putStr a.y (a.x + bx) label
+      (if off then { bar with fg := th.dim.fg } else { bar with fg := th.accent.fg, bold := true })
   let (ux, uw) := urlSpan a.w
   if uw > 2 then
     scr := scr.putStr a.y (a.x + ux - 2) "│" { bar with fg := th.borderLine } 1
-    -- round 5 V4 (F-12): a failed load shows in the toolbar: `⚠ Cannot load` before the URL, in the
+    -- a failed load shows in the toolbar: `⚠ Cannot load` before the URL, in the
     -- error colour
     if w.failed then
       let pre := "⚠ Cannot load  "
@@ -280,6 +324,7 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     scr := scr.putStr (a.y + 2) (a.x + 2) msg { th.dim with bg := th.editor.bg } (a.w - min a.w 4)
   return scr
 
+/-- The web tab commands (the toolbar's actions, Detach, Dock); `none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .webDetach, s => some (match s.curWeb? with

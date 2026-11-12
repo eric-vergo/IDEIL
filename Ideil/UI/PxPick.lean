@@ -1,13 +1,18 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunPick
 import Ideil.UI.View
 import Ideil.UI.Codicon
 
 /-!
-# The quick pick in pixels (round 5 V3)
+# The quick pick in pixels
 
 VS Code's quick input widget (`docs/decisions/WP5-V3-chrome.md`, "Quick pick"): 600 points wide
 (`QuickInputController.MAX_WIDTH`, at most the window less 2 × 20), centred, its top on the title
-bar's bottom edge; `quickInput.background`, a 1 point `widget.border`, `cornerRadius.xLarge` 12,
+bar's bottom edge; `quickInput.background`, a 1 point `widget.border`, `cornerRadius.large` 8
+(`.modern-ui`'s, not the base `xLarge` 12),
 the `widget.shadow`; the header (padding 6 6 4) holds the input box (26 high, `cornerRadius.medium`
 6, `input.background`, its border in `focusBorder`: it has the focus), the list rows are 22
 (`ITEM_HEIGHT`), radius 3, padding 4, the label 13 with the matched characters in
@@ -24,17 +29,26 @@ namespace Ideil.UI.PxPick
 
 open Ideil.Term
 
+/-- The quick pick text size (points). -/
 def font : Nat := 13
+/-- The height of a quick pick row (points), VS Code's `ITEM_HEIGHT` 22. -/
 def rowH : Nat := 22
+/-- The height of the input box (points), VS Code's 26. -/
 def inputH : Nat := 26
 
 /-- The open pick, its cell geometry, and the widget's parts in points. -/
 structure Geo where
+  /-- The open quick pick. -/
   q : QuickPickState
+  /-- The pick's cell geometry. -/
   g : PickGeo
+  /-- The widget's box in points. -/
   box : PxRect
+  /-- The title row over the input (input prompts, an override title); `none` otherwise. -/
   titleRow : Option PxRect
+  /-- The input box in points. -/
   input : PxRect
+  /-- The boxes of the visible list rows in points, top to bottom. -/
   rows : Array PxRect
 deriving Inhabited
 
@@ -42,6 +56,7 @@ deriving Inhabited
 def ownTitle (q : QuickPickState) : Bool :=
   q.titleOverride?.isSome || (match q.effMode with | .input _ _ => true | _ => false)
 
+/-- The open quick pick's geometry in points; `none` without a pick or pixel geometry. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let (q, g) ← s.pickGeo?
   let p ← l.px
@@ -55,13 +70,14 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let ry := input.y + inputH + 4
   let rows := (Array.range g.nRows).map fun k => (⟨x + 6, ry + k * rowH, w - 12, rowH⟩ : PxRect)
   let h := ry + n * rowH + 6 - y
-  return { q, g, box := ⟨x, y, w, h⟩, titleRow := if th > 0 then some ⟨x + 6, y + 4, w - 12, rowH⟩ else none, input, rows }
+  return { q, g, box := ⟨x, y, w, h⟩,
+           titleRow := if th > 0 then some ⟨x + 6, y + 4, w - 12, rowH⟩ else none, input, rows }
 
 /-- The indices of `cand`'s characters a fuzzy `query` matches (the first occurrence of each query
 character in order, case-insensitive): what the list highlights. -/
 def matchIdx (query cand : String) : Array Nat := Id.run do
   let q := query.toList.map Char.toLower
-  -- round 5 V4: a contiguous occurrence first (VS Code's `matchesContiguousSubString`: `theme` in
+  -- a contiguous occurrence first (VS Code's `matchesContiguousSubString`: `theme` in
   -- `Light Theme` is the word, not `t…heme`), one at a word start preferred
   let c := cand.toList.map Char.toLower
   let n := q.length
@@ -82,7 +98,7 @@ def matchIdx (query cand : String) : Array Nat := Id.run do
   return if rest.isEmpty then out else #[]
 
 /-- `Ctrl-Shift-P` → the caps `⌃ ⇧ P` (macOS's modifier glyphs, as VS Code labels keys), the
-modifiers in macOS's order `⌃ ⌥ ⇧ ⌘` (round 5 V4: `Cmd-Shift-M` is `⇧ ⌘ M`, as VS Code shows it). -/
+modifiers in macOS's order `⌃ ⌥ ⇧ ⌘` (`Cmd-Shift-M` is `⇧ ⌘ M`, as VS Code shows it). -/
 def caps (keys : String) : Array String :=
   -- the first of the alternatives (`Cmd-Shift-M, F10`), its parts
   let first := ((keys.splitOn ", ").head?.getD keys).trimAscii.toString
@@ -96,7 +112,8 @@ def caps (keys : String) : Array String :=
 /-- A detail that is key names (`Cmd-P`, `F7`, `Cmd-Shift-Z, Cmd-Y`) rather than a tag. -/
 def isKeys (d : String) : Bool :=
   (d.splitOn ", ").all fun k => let k := k.trimAscii.toString
-    !k.isEmpty && !k.contains ' ' && (k.contains '-' || (k.startsWith "F" && (k.drop 1).toString.toNat?.isSome) || k.length == 1)
+    !k.isEmpty && !k.contains ' ' &&
+      (k.contains '-' || (k.startsWith "F" && (k.drop 1).toString.toNat?.isSome) || k.length == 1)
 
 /-- Key names as macOS shows them in menus: `Cmd-Shift-P` → `⇧⌘P` (the first alternative). -/
 def macKeys (keys : String) : String :=
@@ -105,15 +122,19 @@ def macKeys (keys : String) : String :=
   let mods := ["⌃", "⌥", "⇧", "⌘"].filter cs.contains
   String.join mods ++ String.join (cs.toList.filter (!mods.contains ·))
 
-/-- Round 5 V5: the key caps of `keys` (VS Code's `.monaco-keybinding-key`) right-aligned at `right`
+/-- The key caps of `keys` (VS Code's `.monaco-keybinding-key`) right-aligned at `right`
 in a 22 point row at `y`: the ops and the caps' left edge. -/
-def keyCapOps (s : State) (keys : String) (right y : Nat) (sel : Bool) : Array ChromeOp × Nat := Id.run do
+def keyCapOps (s : State) (keys : String) (right y : Nat) (sel : Bool) :
+    Array ChromeOp × Nat := Id.run do
   let m := s.uiMetrics
   let mut rx := right
   let mut out : Array ChromeOp := #[]
   if keys.isEmpty then return (out, rx)
   let rfg := (s.theme.get .popup).fg
-  let light : Bool := match s.theme.tabActiveBg with | .rgb r g b => decide (r.toNat * 299 + g.toNat * 587 + b.toNat * 114 > 128000) | _ => false
+  let light :
+    Bool :=
+    match s.theme.tabActiveBg with
+    | .rgb r g b => decide (r.toNat * 299 + g.toNat * 587 + b.toNat * 114 > 128000) | _ => false
   -- a chord (`Cmd-K Cmd-P`): each part's caps, 8 apart
   let first := ((keys.splitOn ", ").head?.getD keys).trimAscii.toString
   let parts := (first.splitOn " ").filter (!·.isEmpty) |>.toArray
@@ -123,7 +144,8 @@ def keyCapOps (s : State) (keys : String) (right y : Nat) (sel : Bool) : Array C
     if c.isEmpty then rx := rx - min rx 4; continue
     let cw := max 12 (m.widthPt 11 400 c) + 10
     rx := rx - min rx cw
-    let (kb, kbA, kl, kbot, klA) := if light then (Color.rgb 221 221 221, 102, Color.rgb 204 204 204, Color.rgb 187 187 187, 102)
+    let (kb, kbA, kl, kbot, klA) := if light then
+      (Color.rgb 221 221 221, 102, Color.rgb 204 204 204, Color.rgb 187 187 187, 102)
       else (Color.rgb 128 128 128, 43, Color.rgb 51 51 51, Color.rgb 68 68 68, 153)
     out := out.push (.rect rx (y + 2) cw 18 kb 3 kbA)
     out := out.push (.stroke rx (y + 2) cw 18 kl 1 3 klA)
@@ -160,6 +182,9 @@ def splitDetail (d : String) : String × String :=
   | [k] => if isKeys k then (k, "") else ("", k)
   | _ => ("", d)
 
+/-- The painter of the quick pick in points: shadow, box, border, the title row, the input box,
+and the rows with their icons, highlighted labels, key caps and close buttons; empty without a
+pick. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some G := geo? s l | return #[]
   let m := s.uiMetrics
@@ -173,14 +198,16 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let shadow := s.theme.fgOr .widgetShadow (.rgb 0 0 0)
   let mut out : Array ChromeOp := #[]
   -- the shadow (a few widening translucent outlines), the box, its border
-  -- round 5 V4: `.quick-input-widget`'s `box-shadow: var(--vscode-shadow-xl)` (`0 0 20px`, black at 15 %)
-  -- round 5 V4: `.modern-ui .quick-input-widget` radius `cornerRadius.large` 8 (not the base 12)
+  -- `.quick-input-widget`'s `box-shadow: var(--vscode-shadow-xl)` (`0 0 20px`, black at
+  -- 15 %); `.modern-ui .quick-input-widget`'s radius `cornerRadius.large` 8 (not the base 12)
   out := out.push (.shadow b.x b.y b.w b.h shadow VsM.radius 20 38)
   out := out.push (.rect b.x b.y b.w b.h bg VsM.radius)
   out := out.push (.stroke b.x b.y b.w b.h line 1 VsM.radius)
   -- the title row of an input prompt
   if let some tr := G.titleRow then
-    out := out.push (.text (tr.x + 4) (tr.y + (rowH - min rowH (m.lineBox font)) / 2) (m.ellipsize font 600 q.title tr.w) font fg 600)
+    out := out.push
+      (.text (tr.x + 4) (tr.y + (rowH - min rowH (m.lineBox font)) / 2)
+        (m.ellipsize font 600 q.title tr.w) font fg 600)
   -- the input box (focused)
   let ib := G.input
   out := out.push (.rect ib.x ib.y ib.w ib.h (s.theme.bgOr .input th.editor.bg) 6)
@@ -188,10 +215,13 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let ty := ib.y + (ib.h - min ib.h (m.lineBox font)) / 2
   let shown := q.query
   if shown.isEmpty && !ownTitle q then
-    out := out.push (.text (ib.x + 6) ty (m.ellipsize font 400 q.title (ib.w - 12)) font (s.theme.fgOr .inputPlaceholder dim))
+    out := out.push
+      (.text (ib.x + 6) ty (m.ellipsize font 400 q.title (ib.w - 12)) font
+        (s.theme.fgOr .inputPlaceholder dim))
   else
     if q.selectAll && !shown.isEmpty then
-      out := out.push (.rect (ib.x + 6) (ib.y + 4) (m.widthPt font 400 shown) (ib.h - 8) th.selection.bg)
+      out :=
+        out.push (.rect (ib.x + 6) (ib.y + 4) (m.widthPt font 400 shown) (ib.h - 8) th.selection.bg)
     out := out.push (.clip ib.x ib.y ib.w ib.h)
     let tw := m.widthPt font 400 shown
     let sx := if tw + 12 > ib.w then ib.x + ib.w - min (ib.x + ib.w) (tw + 8) else ib.x + 6
@@ -200,7 +230,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   -- the rows
   if q.filtered.isEmpty then
     if let some r := G.rows[0]? then
-      out := out.push (.text (r.x + 4) (r.y + (rowH - min rowH (m.lineBox font)) / 2) q.emptyText font dim)
+      out := out.push
+        (.text (r.x + 4) (r.y + (rowH - min rowH (m.lineBox font)) / 2) q.emptyText font dim)
   let hlFg := s.theme.fgOr .listHighlight th.accent.fg
   for k in [0:G.rows.size] do
     let r := G.rows[k]!
@@ -218,23 +249,30 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     -- the right part: keys as caps, then the tag dim; the close `×`
     let close := it.closeAction.isSome
     let mut rx := r.x + r.w - min (r.x + r.w) (4 + (if close then 20 else 0))
-    -- round 5 V4: the row's action (×) only on the focused or hovered row (`.quick-input-list-entry-action-bar`)
+    -- the row's action (×) only on the focused or hovered row
+    -- (`.quick-input-list-entry-action-bar`)
     if close && m.icons && (isSel || hov) then
       out := out.push (.icon (Codicon.cp "close") (r.x + r.w - 20) (r.y + 3) 16 rfg)
-    -- round 5 V6: an input prompt's accept row (`[Search]`, `[Create]` …, its detail the query) is
+    -- an input prompt's accept row (`[Search]`, `[Create]` …, its detail the query) is
     -- VS Code's input box message: the action's name and the hint, no bracket text, no key caps
     let isInput := match q.effMode with | .input _ _ => true | _ => false
-    let (keys, tag) := if isInput then ("", "Press 'Enter' to confirm or 'Escape' to cancel") else splitDetail it.detail
-    -- round 5 V4: a group's label only on its first row; a line above every group but the first
+    let (keys, tag) := if isInput then
+      ("", "Press 'Enter' to confirm or 'Escape' to cancel") else splitDetail it.detail
+    -- a group's label only on its first row; a line above every group but the first
     -- (`.quick-input-list-separator`, `.quick-input-list-separator-border`)
-    let prevTag := if fi == 0 then none else (q.filtered[fi - 1]?).map fun (j, _) => (splitDetail (q.items.getD j default).detail).2
+    let prevTag := if fi == 0 then
+      none else
+        (q.filtered[fi - 1]?).map fun (j, _) => (splitDetail (q.items.getD j default).detail).2
     let tag := if prevTag == some tag then "" else tag
     if !tag.isEmpty && prevTag.isSome && !isSel then
-      out := out.push (.rect (r.x + 2) r.y (r.w - min r.w 4) 1 (s.theme.fgOr .pickerGroupBorder line))
+      out :=
+        out.push (.rect (r.x + 2) r.y (r.w - min r.w 4) 1 (s.theme.fgOr .pickerGroupBorder line))
     if !tag.isEmpty then
       let tw := m.widthPt 11 400 tag
       rx := rx - min rx tw
-      out := out.push (.text rx (r.y + (rowH - min rowH (m.lineBox 11)) / 2) tag 11 (if isSel then selFg else dim))
+      out := out.push
+        (.text rx (r.y + (rowH - min rowH (m.lineBox 11)) / 2) tag 11
+          (if isSel then selFg else dim))
       rx := rx - min rx 8
     if !keys.isEmpty then
       let cs := (caps keys).reverse
@@ -243,29 +281,37 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         rx := rx - min rx cw
         -- `.monaco-keybinding-key`: `keybindingLabel.background` (#808080 at 17 %), its border
         -- (#333333 at 60 %, the bottom #444444 at 60 %), 3 radius, 11 points, padding 3 5
-        let (kb, kbA, kl, kbot, klA) := if lightTheme s then (Color.rgb 221 221 221, 102, Color.rgb 204 204 204, Color.rgb 187 187 187, 102)
+        let (kb, kbA, kl, kbot, klA) := if lightTheme s then
+          (Color.rgb 221 221 221, 102, Color.rgb 204 204 204, Color.rgb 187 187 187, 102)
           else (Color.rgb 128 128 128, 43, Color.rgb 51 51 51, Color.rgb 68 68 68, 153)
         out := out.push (.rect rx (r.y + 2) cw 18 kb 3 kbA)
-        out := out.push (.stroke rx (r.y + 2) cw 18 (if isSel then selFg else kl) 1 3 (if isSel then 255 else klA))
+        out := out.push
+          (.stroke rx (r.y + 2) cw 18
+            (if isSel then selFg else kl) 1 3 (if isSel then 255 else klA))
         if !isSel then out := out.push (.rect (rx + 3) (r.y + 19) (cw - 6) 1 kbot 0 klA)
         out := out.push (.text (rx + 5) (r.y + 2 + (18 - min 18 (m.lineBox 11)) / 2) c 11 rfg)
         rx := rx - min rx 4
     -- the label with the matched characters highlighted
     let room := rx - min rx (r.x + 4 + 8)
-    let lab0 := if isInput && it.label.startsWith "[" && it.label.endsWith "]" then ((it.label.drop 1).dropEnd 1).toString else it.label
-    -- F-3 (FINDINGS-3 V-5): a file row of quick open as VS Code's: the file name, then its
+    let lab0 := if isInput && it.label.startsWith "[" && it.label.endsWith "]" then
+      ((it.label.drop 1).dropEnd 1).toString else it.label
+    -- a file row of quick open as VS Code's: the file name, then its
     -- folder dimmed (`label-description`)
     let isFile := q.quickOpen && (match it.action with | .openPath _ | .tab _ => true | _ => false)
     let parts := lab0.splitOn "/"
-    let (lab0, dir) := if isFile && parts.length > 1 then (parts.getLast!, "/".intercalate parts.dropLast) else (lab0, "")
+    let (lab0, dir) := if isFile && parts.length > 1 then
+      (parts.getLast!, "/".intercalate parts.dropLast) else (lab0, "")
     let lab := m.ellipsize font 400 lab0 room
     let hl := if q.filterText.isEmpty then #[] else matchIdx q.filterText lab
     let mut x := r.x + 4
     for (t, h) in runs lab hl do
-      out := out.push (.text x ly t font (if h && !isSel then hlFg else rfg) (if h then 700 else 400))
+      out :=
+        out.push (.text x ly t font (if h && !isSel then hlFg else rfg) (if h then 700 else 400))
       x := x + m.widthPt font (if h then 700 else 400) t
     if !dir.isEmpty && x + 6 < rx then
-      out := out.push (.text (x + 6) ly (m.ellipsize font 400 dir (rx - (x + 6))) font (if isSel then rfg else dim))
+      out := out.push
+        (.text (x + 6) ly (m.ellipsize font 400 dir (rx - (x + 6))) font
+          (if isSel then rfg else dim))
   return out
 
 /-- The input's text cursor (its point), the pick open. -/
@@ -294,6 +340,8 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
     return (if onClose then g.closeCol else g.x0 + 1, g.firstItem + k)
   | none => return (g.x0 + 1, g.box.y)
 
+/-- The named targets in points: `pick`, `pick.input`, and `pick.row:<k>` and `pick.item:<label>`
+per visible row. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
   let mut out := #[("pick", G.box), ("pick.input", G.input)]

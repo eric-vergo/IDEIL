@@ -1,15 +1,19 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.View
 import Ideil.UI.PxIcons
 
 /-!
-# The web tab's toolbar in pixels (round 5 V4)
+# The web tab's toolbar in pixels
 
 The toolbar row of a docked web tab (`RunWebTab.draw`'s cells: `◀ ▶ ⟳`, the URL, `Lean`,
 `Open in Browser`, `⧉ Detach`) drawn the way VS Code's Simple Browser draws its bar: Codicon buttons
 (`arrow-left`, `arrow-right`, `refresh`), the URL in an input box (`input.background`, its border,
 radius 4, 12 points; a failed page: `⚠` and the URL in the error colour), the actions as 12 point
 labels with their codicons. Every item is drawn inside its own cells, so a press reaches the cell
-rules (`RunWebTab.buttonAt`) through the tile mapping. Round 6 A3: ◀ / ▶ are dimmed without
+rules (`RunWebTab.buttonAt`) through the tile mapping. ◀ / ▶ are dimmed without
 history (`WebTab.canBack` / `canForward`); every item is a named target (`targets`: `web:back`,
 `web:forward`, `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach`).
 -/
@@ -42,50 +46,67 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     let cx := colX bx
     match act with
     | .back | .forward | .reload =>
-      let cp := Codicon.cp (match act with | .back => "arrow-left" | .forward => "arrow-right" | _ => "refresh")
+      let cp := Codicon.cp
+        (match act with | .back => "arrow-left" | .forward => "arrow-right" | _ => "refresh")
       let bw := 2 * cw / 100
-      -- A3: no history → the disabled foreground (`disabledForeground`), and no hover pill (QA9-109:
-      -- the pill hid the dimmed arrow; VS Code's disabled toolbar buttons do not highlight)
+      -- no history → the disabled foreground (`disabledForeground`), and no hover pill
+      -- (the pill would hide the dimmed arrow; VS Code's disabled toolbar buttons do not
+      -- highlight)
       let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
       let hov := !off && s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
-      if hov then out := out.push (.rect cx y0 bw h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      if hov then
+        out :=
+          out.push (.rect cx y0 bw h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
       let ifg := if off then s.theme.fgOr .widgetBorder th.borderLine else iconFg
-      if m.icons then out := out.push (.icon cp (cx + (bw - min bw 16) / 2) (y0 + (h - min h 16) / 2) 16 ifg)
+      if m.icons then
+        out := out.push (.icon cp (cx + (bw - min bw 16) / 2) (y0 + (h - min h 16) / 2) 16 ifg)
     | _ =>
       let n := Ideil.Term.listWidth label.toList
       let bw := n * cw / 100
       let lab := if label.startsWith "⧉ " then "Detach" else label
       let cp? : Option Nat := match act with
-        | .browser => some (Codicon.cp "link-external") | .detach => some (Codicon.cp "multiple-windows") | _ => none
+        | .browser =>
+          some
+            (Codicon.cp "link-external")
+            | .detach => some (Codicon.cp "multiple-windows") | _ => none
       let tw := m.widthPt 12 400 lab + (if cp?.isSome && m.icons then 20 else 0)
       let lx := cx + (bw - min bw tw) / 2
-      -- F-2: `Lean` on a page without declarations: dimmed, no hover pill (its tooltip says why)
+      -- `Lean` on a page without declarations: dimmed, no hover pill (its tooltip says why)
       let off := act == .lean && w.leanOff
       let hov := !off && s.hoverPt.any fun (x, y) => cx ≤ x && x < cx + bw && y0 ≤ y && y < y0 + h
-      if hov then out := out.push (.rect (cx - min cx 2) y0 (bw + 4) h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg) VsM.radiusSmall)
+      if hov then
+        out := out.push
+          (.rect (cx - min cx 2) y0 (bw + 4) h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg)
+            VsM.radiusSmall)
       if let some cp := cp? then
         if m.icons then out := out.push (.icon cp lx (y0 + (h - min h 16) / 2) 16 iconFg)
-      let lfg := if off then s.theme.fgOr .widgetBorder th.borderLine else s.theme.fgOr .abbrevFg th.accent.fg
+      let lfg := if off then
+        s.theme.fgOr .widgetBorder th.borderLine else s.theme.fgOr .abbrevFg th.accent.fg
       out := out.push (.text (lx + (if cp?.isSome && m.icons then 20 else 0)) (ty 12) lab 12 lfg)
   -- the URL in an input box
   let (ux, uw) := RunWebTab.urlSpan a.w
   if uw > 2 then
     let bx := colX (ux - min ux 1)
     let bw := (uw + 1) * cw / 100
-    out := out.push (.rect bx (y0 + 1) bw (h - min h 2) (s.theme.bgOr .input th.editor.bg) VsM.radiusSmall)
-    out := out.push (.stroke bx (y0 + 1) bw (h - min h 2) (s.theme.fgOr .inputBorder th.borderLine) 1 VsM.radiusSmall)
+    out := out.push
+      (.rect bx (y0 + 1) bw (h - min h 2) (s.theme.bgOr .input th.editor.bg) VsM.radiusSmall)
+    out := out.push
+      (.stroke bx (y0 + 1) bw (h - min h 2) (s.theme.fgOr .inputBorder th.borderLine) 1
+        VsM.radiusSmall)
     let (pre, col) := if w.failed then ("⚠ Cannot load  ", (th.diag .error).fg) else ("", th.dim.fg)
     let pw := m.widthPt 12 600 pre
     if !pre.isEmpty then out := out.push (.text (bx + 6) (ty 12) pre 12 col 600)
-    out := out.push (.text (bx + 6 + pw) (ty 12) (m.ellipsize 12 400 w.url (bw - min bw (12 + pw))) 12 (if w.failed then col else fg))
+    out := out.push
+      (.text (bx + 6 + pw) (ty 12) (m.ellipsize 12 400 w.url (bw - min bw (12 + pw))) 12
+        (if w.failed then col else fg))
   return out
 
-/-- The toolbar of each group's visible web tab (QA9-110: with the editor split, the other group's
-web tab kept the cell toolbar). -/
+/-- The toolbar of each group's visible web tab (both groups' when the editor is split). -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   groupOps s l ++ (if l.splitBorder.isEmpty then #[] else groupOps s.inactiveLook)
 
-/-- A3: the toolbar's named targets (`web:<action>`, `web:url`), the rects the buttons are drawn in. -/
+/-- The toolbar's named targets (`web:<action>`, `web:url`), the rects the buttons are drawn in.
+-/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some w := s.curWeb? | return #[]
   if s.mode != .normal then return #[]
@@ -102,7 +123,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   let mut out : Array (String × PxRect) := #[]
   for (bx, label, act) in RunWebTab.toolbar a.w do
     out := out.push (s!"web:{key act}", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
-    -- F-2: a dimmed `Lean` also names its tooltip's target (later targets win for the tooltip)
+    -- a dimmed `Lean` also names its tooltip's target (later targets win for the tooltip)
     if act == .lean && w.leanOff then
       out := out.push ("web:lean.off", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
   let (ux, uw) := RunWebTab.urlSpan a.w

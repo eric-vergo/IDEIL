@@ -1,7 +1,11 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunWebTab
 
 /-!
-# Blueprint build, serve and cancel (round 4 B1)
+# Blueprint build, serve and cancel
 
 The Verso blueprint of a workspace (`BlueprintMain.lean` / `VbpMain.lean` / `blueprint/`, or
 `VersoBlueprint` in the manifest; `Ideil.Project.Workspace.blueprint?`) is built with `lake exe
@@ -15,11 +19,14 @@ Commands (palette, the macOS `Blueprint` menu, the clickable status item `▤ bl
 / `| blueprint`, the Build tab's `[Cancel]` button):
 
 * `blueprintBuild` / `blueprintServe` / `blueprintStop` / `buildCancel`.
-* `blueprintOpen` (round 5 B8: the web tab, `Ideil/UI/RunWebJump.lean`; round 4's reader tab
-  went with B7).
-* `blueprintOpenWeb` / `blueprintOpenBrowser`: the served site in B3's web window (the terminal
-  falls back to the browser) or in the browser; when nothing is served, serve first and open
+* `blueprintOpen`: the blueprint in a web tab (`Ideil/UI/RunWebJump.lean`).
+* `blueprintOpenWeb` / `blueprintOpenBrowser`: the served site in a web tab (the terminal falls
+  back to the browser) or in the browser; when nothing is served, serve first and open
   once the URL is printed (`pendingOpen.web` / `.browser`, fired by `firePending` on a tick).
+
+`RunWebJump.handle` comes first in `Command.handlers` and takes `blueprintServe`,
+`blueprintStop`, `blueprintOpenWeb` and `blueprintOpenBrowser` (the in-process server), so through
+`Command.run` only `blueprintBuild` and `buildCancel` reach `RunBlueprint.handle`.
 -/
 
 namespace Ideil.UI
@@ -28,41 +35,50 @@ open Ideil.Core Ideil.Term
 
 namespace RunBlueprint
 
+/-- The status message of Blueprint: Stop with no server running. -/
 def noServerMsg : String := "No blueprint server is running (Blueprint: Build and Serve starts one)"
+/-- The status message of Build: Cancel with no build running. -/
 def noBuildMsg : String := "No build running"
 
-/-- Show the Build tab with the panel and `msg`. -/
+/-- `s` with the panel open on the Build tab and `msg` in the status line. -/
 def showBuild (s : State) (msg : String) : State :=
-  { s with panel := { s.panel with tab := .build }, build := { s.build with visible := true }, message := msg }
+  { s with panel := { s.panel with tab := .build }, build := { s.build with visible := true },
+           message := msg }
 
 private def addPending (s : State) (f : BlueprintPending → BlueprintPending) : State :=
-  { s with blueprint := { s.blueprint with pendingOpen := some (f (s.blueprint.pendingOpen.getD {})) } }
+  { s with blueprint :=
+             { s.blueprint with pendingOpen := some (f (s.blueprint.pendingOpen.getD {})) } }
 
 /-- Start `vbp build` (the state says `building` at once; the mirror confirms). -/
 def startBuild (s : State) : State × Array Cmd :=
   let s := showBuild s "Building the blueprint (lake exe vbp build)"
-  ({ s with blueprint := { s.blueprint with building := true, lastExit? := none } }, #[.blueprint .build])
+  ({ s with blueprint := { s.blueprint with building := true, lastExit? := none } },
+    #[.blueprint .build])
 
 /-- Start `vbp build --serve`. -/
 def startServe (s : State) : State × Array Cmd :=
   let s := showBuild s "Building and serving the blueprint (lake exe vbp build --serve)"
-  ({ s with blueprint := { s.blueprint with serving := true, building := true, url? := none } }, #[.blueprint .serve])
+  ({ s with blueprint := { s.blueprint with serving := true, building := true, url? := none } },
+    #[.blueprint .serve])
 
 /-- `Blueprint: Open in Web View` / `Open in Browser`: the served site, else serve and open then. -/
 def openServed (s : State) (web : Bool) : State × Array Cmd :=
   let b := s.blueprint
   match b.url? with
   | some url =>
-    if web then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith url))  -- round 5 B8: a web tab
+    if web then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith url))
     else (s.withMessage s!"Opening {url} in the browser", #[.openUrl url])
   | none =>
-    let mark (s : State) := addPending s fun p => if web then { p with web := true } else { p with browser := true }
+    let mark (s : State) := addPending s fun p => if web then
+      { p with web := true } else { p with browser := true }
     if b.serving then
       ({ mark s with message := "Opening the blueprint once the server is up" }, #[])
     else
       let (s, cs) := startServe s
       (mark s, cs)
 
+/-- Blueprint: Build / Build and Serve / Stop / Open in Web View / Open in Browser and Build:
+Cancel; `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .blueprintBuild, s => some (startBuild s)
@@ -97,14 +113,16 @@ def firePending (s : State) : State × Array Cmd := Id.run do
     match b.url? with
     | some url =>
       if p.web then
-        let (s', c') := s.openWebTab url "Blueprint" (reuse := (·.url.startsWith url))  -- round 5 B8
+        let (s', c') := s.openWebTab url "Blueprint" (reuse := (·.url.startsWith url))
         s := s'
         cs := cs ++ c'
       if p.browser then
         s := s.withMessage s!"Opening {url} in the browser"
         cs := cs.push (.openUrl url)
     | none =>
-      if !b.serving then s := s.withMessage "The blueprint server stopped before it printed its URL; see the Build panel"
+      if !b.serving then
+        s := s.withMessage
+          "The blueprint server stopped before it printed its URL; see the Build panel"
       else s := { s with blueprint := { s.blueprint with pendingOpen := some p } }
   return (s, cs)
 

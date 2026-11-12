@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.RunPanel
 import Ideil.UI.RunEdit
@@ -22,28 +26,36 @@ import Ideil.UI.RunMarkdown
 import Ideil.UI.RunSplit
 import Ideil.UI.RunWeb
 import Ideil.UI.RunBlueprint
-import Ideil.UI.RunWebJump  -- round 5 B8
-import Ideil.UI.RunBlueprintFresh  -- round 5 B9
-import Ideil.UI.RunDocs  -- B4
-import Ideil.UI.RunScratch  -- B6
-import Ideil.UI.RunDialog  -- M1
-import Ideil.UI.RunMouse  -- M2
-import Ideil.UI.RunSorries  -- B5
-import Ideil.UI.RunHelp  -- D1
+import Ideil.UI.RunWebJump
+import Ideil.UI.RunBlueprintFresh
+import Ideil.UI.RunDocs
+import Ideil.UI.RunScratch
+import Ideil.UI.RunDialog
+import Ideil.UI.RunMouse
+import Ideil.UI.RunSorries
+import Ideil.UI.RunHelp
 
 /-!
-# `Command.run` (WP2-P1)
+# Running a command
 
-`Command.run c s` asks each handler of `Command.handlers` in turn; the first that returns
-`some` wins, and a command nobody implements says "Not available yet: <title>".
+`Command.run c s` asks each handler of `Command.handlers` in turn; the first that returns `some`
+wins, and a command nobody implements reports "Not available yet: <title>" in the status line.
 
-How a later package adds its commands, without touching `Commands.lean` or `RunCore.lean`:
-write `Ideil/<Area>/Run.lean` with `def handle (c : Command) (s : State) : Option (State × Array Cmd)`
-(matching only its own constructors, `| _ => none` for the rest), import it here, and add it to
-`handlers` (one line). Handlers earlier in the list take precedence, so a package that
-replaces a core behaviour (P4's `nextDiag`) goes before `RunCore.handle`.
+A command family lives in its own `Ideil/UI/Run<Area>.lean` with
+`def handle (c : Command) (s : State) : Option (State × Array Cmd)`, matching only its own
+constructors (`| _ => none` for the rest); it is imported here and added to `handlers` (one line),
+so neither `Commands.lean` nor `RunCore.lean` changes. Handlers earlier in the list take
+precedence: a family that overrides a core behaviour (`RunPanel`'s next / previous diagnostic, the
+image tab's zoom) comes before `RunCore.handle`.
+
+## Main definitions
+
+* `CommandHandler`: the shape of a family's `handle`.
+* `Command.handlers`: the families, highest precedence first.
+* `Command.run`: one command, plus the two follow-ups every command shares (re-reading tabs whose
+  file changed on disk, repeating a search after an undo).
+* `Command.available`: whether any family implements a command.
 -/
-
 namespace Ideil.UI
 
 /-- A command handler: `none` when it does not implement the command. -/
@@ -51,46 +63,50 @@ abbrev CommandHandler := Command → State → Option (State × Array Cmd)
 
 namespace Command
 
-/-- The handlers, highest precedence first. Later packages add theirs here. -/
+/-- The command families' handlers, highest precedence first. -/
 def handlers : List CommandHandler := [
-  RunPanel.handle,  -- P4: find, panel tabs, nextDiag/prevDiag (before core), back/forward
-  RunEdit.handle,  -- P2b: editing ops, toggleAbbrev
-  RunInfoview.handle,  -- P5: pin, toggle (auto-show off), infoview width when focused
-  RunGit.handle,  -- WP3-U6: git commands; F5 refreshes git too (before RunTree)
-  RunTree.handle,  -- P6: quick open files, sidebar commands, F6 reveal (before core)
-  RunNav.handle,  -- P7: definition, hover, references, rename, outline (before core), completion
-  RunMenu.handle,  -- WP3-U2: Shift-F10, Close Other Tabs, Copy Path
-  ThemeEditor.handle,  -- WP3-U10b: the theme editor tab (its Save before U10a's)
-  RunTheme.handle,  -- WP3-U10a: Color Theme…, Save Theme, presets
-  RunTerminal.handle,  -- WP3-T3: toggle / kill the terminal panel's shell; round 4 M2: Terminal: New Shell
-  RunSearch.handle,  -- WP3-U5: find / replace in files; round 4 M2: Search: Run Last Search Again
-  RunDiff.handle,  -- WP3-U7: diff with HEAD / another file, Comparator audit
-  CodeActions.handle,  -- E3: Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
-  RunDisk.handle,  -- F (QA6-502): File: Revert File
-  RunWorkspace.handle,  -- WP4-W1: Open Folder / File / Recent, Welcome, Close Folder
-  RunImage.handle,  -- round 4 C3: image tab zoom (before core's zoom)
-  RunLang.handle,  -- round 4 C1: Change Language Mode
-  RunMru.handle,  -- round 4 W3: Palette: Clear Recently Used
-  RunMarkdown.handle,  -- round 4 C2: Markdown: Open Preview (to the Side)
-  RunSplit.handle,  -- round 4 C4: split editor
-  RunWeb.handle,  -- round 4 B3: Open URL in Web View, Close Web View
-  RunWebTab.handle, RunWebJump.handle,  -- round 5 B8: web tabs; Blueprint: Open (web tab), Reveal
-  RunBlueprintFresh.handle,  -- round 5 B9: Blueprint: Rebuild (force), Toggle Rebuild on Save
-  RunBlueprint.handle,  -- round 4 B1: Blueprint: Build / Build and Serve / Stop / Open…, Build: Cancel
-  RunDocs.handle,  -- round 4 B4: Go: Open Documentation
-  RunScratch.handle,  -- round 4 B6: Lean: Scratchpad, the panel's Run / Clear / History
-  RunTreeOps.handle,  -- round 4 M2: Explorer: New File… / New Folder… / Rename… / Delete…
-  RunSorries.handle,  -- round 4 B5: Lean: Sorry Tracker
-  RunHelp.handle,  -- D1: Help: Documentation, About IDEiL
+  RunPanel.handle,  -- find, panel tabs, next / previous diagnostic (before core), back / forward
+  RunEdit.handle,  -- editing operations, the abbreviation toggle
+  RunInfoview.handle,  -- pin, toggle (auto-show off), the infoview's width when focused
+  RunGit.handle,  -- git commands; F5 refreshes git too (before RunTree)
+  RunTree.handle,  -- quick open, the sidebar's commands, F6 reveal (before core)
+  RunNav.handle,  -- definition, hover, references, rename, outline (before core), completion
+  RunMenu.handle,  -- the context menu (Shift-F10), Close Other Tabs, Copy Path
+  ThemeEditor.handle,  -- the theme editor tab (its Save before RunTheme's)
+  RunTheme.handle,  -- Color Theme…, Save Theme, the presets
+  -- toggle / kill the terminal panel's shell, Terminal: New Shell
+  RunTerminal.handle,
+  -- find / replace in files, Search: Run Last Search Again
+  RunSearch.handle,
+  RunDiff.handle,  -- diff with HEAD / another file, the Comparator audit
+  CodeActions.handle,  -- Quick Fix… (Alt-Enter; GUI Ctrl-. / Cmd-.)
+  RunDisk.handle,  -- File: Revert File
+  RunWorkspace.handle,  -- Open Folder / File / Recent, Welcome, Close Folder
+  RunImage.handle,  -- the image tab's zoom (before core's zoom)
+  RunLang.handle,  -- Change Language Mode
+  RunMru.handle,  -- Palette: Clear Recently Used
+  RunMarkdown.handle,  -- Markdown: Open Preview (to the Side)
+  RunSplit.handle,  -- the split editor
+  RunWeb.handle,  -- Open URL in Web View, Close Web View
+  RunWebTab.handle, RunWebJump.handle,  -- web tabs; Blueprint: Open (web tab), Reveal
+  RunBlueprintFresh.handle,  -- Blueprint: Rebuild (force), Toggle Rebuild on Save
+  -- Blueprint: Build / Build and Serve / Stop / Open…, Build: Cancel
+  RunBlueprint.handle,
+  RunDocs.handle,  -- Go: Open Documentation
+  RunScratch.handle,  -- Lean: Scratchpad, the panel's Run / Clear / History
+  RunTreeOps.handle,  -- Explorer: New File… / New Folder… / Rename… / Delete…
+  RunSorries.handle,  -- Lean: Sorry Tracker
+  RunHelp.handle,  -- Help: Documentation, About IDEiL
   RunCore.handle]
 
-/-- Run command `c`. -/
+/-- The state after command `c` and the effects to run: the first handler that implements it, or
+the "Not available yet" status message. -/
 def run (c : Command) (s : State) : State × Array Cmd :=
   match handlers.findSome? (· c s) with
   | some (s, cs) =>
-    -- F (QA6-502): F5, a diff or an audit first re-reads the tabs whose file changed on disk
+    -- F5, a diff or an audit first re-reads the tabs whose file changed on disk
     if RunDisk.wantsCheck c then (s, #[Cmd.checkDisk true] ++ cs) else
-    -- F (QA6-515): an undo / redo (e.g. of a Replace in Files) while the Search tab shows its
+    -- An undo / redo (e.g. of a Replace in Files) while the Search tab shows its
     -- hits searches again, so the list never shows lines that are gone
     if (c == .undo || c == .redo) && cs.contains .docChanged && s.panel.tab == .search &&
         s.build.visible && !s.search.query.isEmpty && s.search.running.isNone &&
@@ -100,7 +116,7 @@ def run (c : Command) (s : State) : State × Array Cmd :=
     else (s, cs)
   | none => s.say c.notAvailable
 
-/-- Whether some handler implements `c` in state `s` (the palette could dim the others). -/
+/-- Whether some handler implements `c` in state `s`. -/
 def available (c : Command) (s : State) : Bool := (handlers.findSome? (· c s)).isSome
 
 end Command

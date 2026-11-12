@@ -1,8 +1,12 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.RunCore
 import Ideil.UI.RunTree
 
 /-!
-# Split editor (round 4 C4)
+# Split editor
 
 Two editor groups side by side. `State.docs`/`active` are always the focused group's tabs; the
 other group waits in `State.other?` and `State.focusGroup` swaps the two (`State.lean`), so every
@@ -23,8 +27,14 @@ the focused group is on (0 left, 1 right); `Layout.compute` puts the focused gro
   and the same event is handled again there; the border drags (double click: half); a tab pressed
   and released over the other group moves there.
 
-The same file is never open in both groups: opening it focuses the group that has it
-(`docs/decisions/WP4-C4-split.md`).
+The same file is never open in both groups: opening it focuses the group that has it.
+
+Also here: the pixel tab strip's scrolling (`wheelPts`, `tabStripScrollPx`, `syncTabScroll`,
+`revealTabTarget`, `tabDragAutoScroll`) and tab reordering by drag.
+
+## References
+
+* `docs/decisions/WP4-C4-split.md`: the split editor's design.
 -/
 
 namespace Ideil.UI
@@ -33,12 +43,13 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- Round 5 V5: a wheel event's distance in points: a trackpad's precise delta as delivered (a
+/-- A wheel event's distance in points: a trackpad's precise delta as delivered (a
 tenth of a step per point), a mouse wheel's steps 40 points each; unknown (scripts): one step. -/
 def wheelPts (m : Mouse) : Nat :=
-  if m.amount == 0 then 40 else if m.amount % 100 == 0 then m.amount * 40 / 100 else max 1 (m.amount / 10)
+  if m.amount == 0 then
+    40 else if m.amount % 100 == 0 then m.amount * 40 / 100 else max 1 (m.amount / 10)
 
-/-- Round 5 V5: scroll the pixel strip by `d` points (the active tab may leave the view). -/
+/-- Scroll the pixel tab strip by `d` points (the active tab may leave the view). -/
 def tabStripScrollPx (s : State) (d : Int) : State :=
   match s.pxGeom with
   | none => s
@@ -47,7 +58,7 @@ def tabStripScrollPx (s : State) (d : Int) : State :=
     let off := s.pxTabScroll room
     { s with tabScrollPx? := some (Int.toNat (max 0 (Int.ofNat off + d)), s.active) }
 
-/-- Round 5 V5: the stored strip scrolls made the shown ones (the active tab revealed from where
+/-- The stored strip scrolls made the shown ones (the active tab revealed from where
 the strip was), for both groups: what the next reveal starts from. -/
 def syncTabScroll (s : State) : State := Id.run do
   let some g := s.pxGeom | return s
@@ -61,10 +72,11 @@ def syncTabScroll (s : State) : State := Id.run do
     let l2 := layout s2
     if !l2.tabBar.isEmpty then
       let want := some (s2.pxTabScroll (State.pxTabRoom g l2.tabBar.w), s2.active)
-      if og.tabScrollPx? != want then s := { s with other? := some { og with tabScrollPx? := want } }
+      if og.tabScrollPx? != want then
+        s := { s with other? := some { og with tabScrollPx? := want } }
   return s
 
-/-- Round 5 V5: a script's `@tab:<name>` / `@tab.close:<name>` (`2:` for the other group) whose tab
+/-- A script's `@tab:<name>` / `@tab.close:<name>` (`2:` for the other group) whose tab
 is not whole in view scrolls the strip to show it first (the target is then on screen). -/
 def revealTabTarget (s : State) (target : String) : State := Id.run do
   let some g := s.pxGeom | return s
@@ -73,7 +85,8 @@ def revealTabTarget (s : State) (target : String) : State := Id.run do
   let (other, n) := if rest.startsWith "2:" then (true, (rest.drop 2).toString) else (false, rest)
   if other && s.other?.isNone then return s
   let st := if other then s.swapped else s
-  let some i := st.docs.findIdx? (fun d => d.pxTabName.map (fun c => if c == ' ' then '_' else c) == n) | return s
+  let some i := st.docs.findIdx?
+    (fun d => d.pxTabName.map (fun c => if c == ' ' then '_' else c) == n) | return s
   let l := layout (if other then s.inactiveLook else s)
   if l.tabBar.isEmpty then return s
   let room := State.pxTabRoom g l.tabBar.w
@@ -86,7 +99,7 @@ def revealTabTarget (s : State) (target : String) : State := Id.run do
   let st := { st with tabScrollPx? := some (off', st.active) }
   return if other then st.swapped else st
 
-/-- Round 5 V5: a dragged tab near the strip's ends scrolls it (12 points per motion event, within
+/-- A dragged tab near the strip's ends scrolls it (12 points per motion event, within
 24 points of either end of the room). -/
 def tabDragAutoScroll (s : State) (m : Mouse) : State := Id.run do
   let some g := s.pxGeom | return s
@@ -100,7 +113,7 @@ def tabDragAutoScroll (s : State) (m : Mouse) : State := Id.run do
   if x + 24 ≥ x0 + room && x < x0 + room + 24 then return s.tabStripScrollPx 12
   return s
 
-
+/-- The hint drawn in a group with only the blank tab. -/
 def splitHint : String := "Open a file in this group (Ctrl-P) or drag a tab here"
 
 /-- Editor columns now (the window without the sidebar and the infoview). -/
@@ -110,7 +123,7 @@ def editorWidth (s : State) : Nat :=
 
 /-- `some message` when the window has no room for two groups. -/
 def splitRefused? (s : State) : Option String :=
-  -- F-12 (QA8-103): the infoview yields to a split (`layout`), so only the sidebar counts
+  -- the infoview yields to a split (`layout`), so only the sidebar counts
   let w := editorWidth (s.setShowGoals false)
   if w ≥ Layout.splitMinCols then none
   else some s!"Split needs at least {Layout.splitMinCols} editor columns (now {w})"
@@ -121,7 +134,7 @@ def blankTab (s : State) : EditorDoc := Id.run do
   let all := s.allDocs
   for _ in [0:all.size + 1] do
     if all.any (·.doc.path.toString == s!"untitled-{k}.lean") then k := k + 1 else break
-  -- F-3 (QA7-308): Lean, like File > New File's untitled tab (the status bar read `Plain Text`)
+  -- Lean, like File > New File's untitled tab
   return { doc := { path := s!"untitled-{k}.lean" }, untitled := true, lang := .lean }
 
 /-- `View: Split Editor Right`: a right group with a blank tab, focused. -/
@@ -148,7 +161,8 @@ def joinEditors (s : State) : State × Array Cmd :=
     let docs := mine ++ theirs
     let docs := if docs.isEmpty then #[cur] else docs
     let active := (docs.findIdx? (·.doc.path == cur.doc.path)).getD 0
-    ({ s with docs, active, other? := none, activeGroup := 0, splitDropHover := false, focus := .editor },
+    ({ s with docs, active, other? := none, activeGroup := 0, splitDropHover := false,
+              focus := .editor },
      #[.docSwitched])
 
 /-- Focus the other group (a message without a split). -/
@@ -165,7 +179,9 @@ def focusGroupCmd (s : State) (g : Nat) : State × Array Cmd :=
 /-- `docs` without tab `i`, and the active index after it is gone. -/
 private def without (docs : Array EditorDoc) (active i : Nat) : Array EditorDoc × Nat :=
   let rest := docs.extract 0 i ++ docs.extract (i + 1) docs.size
-  (rest, if i < active then active - 1 else if i == active then min i (rest.size - min rest.size 1) else active)
+  (rest,
+    if i <
+    active then active - 1 else if i == active then min i (rest.size - min rest.size 1) else active)
 
 /-- Move tab `i` of the focused group to the other group (created when needed): it becomes the
 active tab there and the focus follows it. A group left without tabs closes; without a split the
@@ -180,7 +196,8 @@ def moveTabToOther (s : State) (i : Nat) : State × Array Cmd :=
     if let some m := s.splitRefused? then s.say m else
     let (rest, act) := without s.docs s.active i
     let rest := if rest.isEmpty then #[s.blankTab] else rest
-    ({ s with docs := #[d], active := 0, other? := some { docs := rest, active := act }, activeGroup := 1,
+    ({ s with docs := #[d], active := 0, other? := some { docs := rest, active := act },
+              activeGroup := 1,
               focus := .editor, message := msg }, #[.docSwitched])
   | some g =>
     let target := (g.docs.filter (!·.isBlank)).push d
@@ -189,8 +206,10 @@ def moveTabToOther (s : State) (i : Nat) : State × Array Cmd :=
       ({ s with docs := target, active := target.size - 1, other? := none, activeGroup := 0,
                 focus := .editor, message := msg }, #[.docSwitched])
     else
-      ({ s with docs := target, active := target.size - 1, other? := some { docs := rest, active := act },
-                activeGroup := 1 - s.activeGroup, focus := .editor, message := msg }, #[.docSwitched])
+      ({ s with docs := target, active := target.size - 1,
+                other? := some { docs := rest, active := act },
+                activeGroup := 1 - s.activeGroup, focus := .editor, message := msg },
+                  #[.docSwitched])
 
 /-- Show `d` in the other group (created when needed) and focus it: a tab of the focused group
 with its path moves there, one the other group has is focused, else `d` is added there. -/
@@ -223,9 +242,9 @@ def openFileInOther (s : State) (p : System.FilePath) : State × Array Cmd :=
     let (s, c) := s.splitEditor
     if s.isSplit then (s.clearMessage, c ++ #[.openFile p]) else (s, c)
 
-/-! ## Mouse -/
+/-! ### Mouse -/
 
-/-- Round 4 M2: move tab `i` to position `j` in the focused group (the active tab follows). -/
+/-- Move tab `i` to position `j` in the focused group (the active tab follows). -/
 def reorderTabRaw (s : State) (i j : Nat) : State :=
   if i == j || i ≥ s.docs.size || j ≥ s.docs.size then s else
   let d := s.docs[i]!
@@ -251,7 +270,8 @@ private def dropMessage (name : String) : String := s!"Move {name} to the other 
 
 /-- The split editor's mouse (`again` handles the event once more, after a press or the wheel in
 the other group focused it); `none`: not ours. -/
-def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array Cmd)) : Option (State × Array Cmd) :=
+def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array Cmd)) :
+    Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
   let other : Bool := match l.hit m.col m.row s.isGui with
@@ -267,34 +287,44 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
     | some .splitBorder =>
       if m.button != .left then none
       else if m.clicks ≥ 2 then
-        some ({ s with prefs := { s.prefs with splitWidth := 0 }, drag := none }.ensureVisible, #[.redraw])
+        some
+          ({ s with prefs := { s.prefs with splitWidth := 0 }, drag := none }.ensureVisible,
+            #[.redraw])
       else some ({ s with drag := some .splitBorder }, #[])
     | some .tabBar =>
       if m.button != .left || m.mods.ctrl || m.mods.shift then none else
       match s.tabAt l.tabBar.x m.col with
-      | some (i, false) => let (s1, c1) := s.switchTab i; some ({ s1 with drag := some (.tab i) }, c1)
+      | some (i, false) =>
+        let (s1, c1) := s.switchTab i; some ({ s1 with drag := some (.tab i) }, c1)
       | _ => none
     | _ => if other then refocus () else none
-  | .wheelUp | .wheelDown | .wheelLeft | .wheelRight => if other then refocus () else none  -- M1: the horizontal wheel too
+  -- the horizontal wheel too
+  | .wheelUp | .wheelDown | .wheelLeft | .wheelRight => if other then refocus () else none
   | .drag =>
     match s.drag with
     | some .splitBorder =>
       let right := s.cols - l.infoview.w
       let ew := s.editorWidth
-      let w := max Layout.splitMinGroup (min (right - min right m.col) (ew - min ew Layout.splitMinGroup))
-      -- round 5 V7: with a point-exact split the border follows the pointer by points
+      let w :=
+        max Layout.splitMinGroup (min (right - min right m.col) (ew - min ew Layout.splitMinGroup))
+      -- with a point-exact split the border follows the pointer by points
       match s.pxGeom, m.pt, l.px with
       | some g, some (x, _), some p =>
-        if p.splitCol == 0 then some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[]) else
+        if p.splitCol == 0 then
+          some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[]) else
         let cw := max g.cellW 1
         let gr := p.splitX + p.splitRightPt
         let lo := Layout.splitMinGroup * cw / 100
         let pt := max lo (min (gr - min gr x) (p.splitRoom - min p.splitRoom lo))
-        some ({ s with prefs := { s.prefs with splitPt := pt, splitWidth := max Layout.splitMinGroup (Layout.splitCellsOf pt cw) } }.ensureVisible, #[])
+        some
+          ({ s with prefs :=
+                      { s.prefs with splitPt := pt,
+                                     splitWidth := max Layout.splitMinGroup
+                                       (Layout.splitCellsOf pt cw) } }.ensureVisible, #[])
       | _, _, _ =>
       some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[])
     | some (.tab i) =>
-      let s := s.tabDragAutoScroll m  -- round 5 V5: the strip scrolls at its ends
+      let s := s.tabDragAutoScroll m  -- the strip scrolls at its ends
       let over := s.overDropTarget m.col m.row
       let name := (s.docs[i]?.map (·.tabName)).getD ""
       let message := if over then dropMessage name
@@ -310,12 +340,11 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       let s := { s with drag := none, splitDropHover := false,
                         message := if s.message == dropMessage name then "" else s.message }
       if over then some (s.moveTabToOther i) else
-      -- round 4 M2: released over another tab of its own strip: reordered there
+      -- released over another tab of its own strip: reordered there
       match (if l.tabBar.contains m.col m.row then s.tabAt l.tabBar.x m.col else none) with
       | some (j, _) => if j != i then some (s.reorderTabRaw i j, #[]) else some (s, #[])
       | none => some (s, #[])
     | _ => none
-
 
 end State
 
