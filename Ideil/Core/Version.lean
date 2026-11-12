@@ -23,7 +23,7 @@ binary for the same sources whatever the commit, so builds stay reproducible and
 keyed on the binaries (`scripts/tree-stamp.sh`) survive a commit. Instead `identitySlot` is a
 fixed-size string literal that `scripts/identity.sh stamp` overwrites, byte for byte, in the
 copies of the binaries that `scripts/bundle-app.sh` puts into the app. The slot is the marker
-`@IDEIL-IDENTITY@` followed by 240 `#`; a stamped slot holds the identity in those 240 bytes,
+`@ideil-identity@` followed by 240 `#`; a stamped slot holds the identity in those 240 bytes,
 padded with `#`. Only this module reads it, and only the executables' `--version`, the About
 texts and the Help menu use it, so a stamp never makes anything rebuild.
 -/
@@ -37,7 +37,7 @@ def version : String := "0.0.1"
 bundled binary (see the module docstring). One literal (the line breaks are string gaps), so the
 compiled binary holds it as one run of bytes. -/
 @[noinline] def identitySlot : String :=
-  "@IDEIL-IDENTITY@\
+  "@ideil-identity@\
     ################################################################################\
     ################################################################################\
     ################################################################################"

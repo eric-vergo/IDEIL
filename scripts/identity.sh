@@ -25,7 +25,7 @@
 # EngineMain.lean), lakefile.lean, lean-toolchain, lake-manifest.json, LICENSE, and the C and
 # Objective-C under c/ and mac/ (*.c, *.m, *.h); not the tests, the docs or the manual. MANIFEST is
 # `# identity: <ID>`, then one `<sha256>  <bytes>  <path>` line per file, sorted by path.
-# The slot (`stamp`, `read`): Ideil.identitySlot, the marker `@IDEIL-IDENTITY@` and 240 bytes of
+# The slot (`stamp`, `read`): Ideil.identitySlot, the marker `@ideil-identity@` and 240 bytes of
 # `#`, compiled into every IDEiL executable exactly once; `stamp` overwrites those bytes in place
 # (the identity, padded with `#`), so the binary must be signed afterwards. `lake build` never
 # writes a stamp: the built binaries stay the same for the same sources (scripts/tree-stamp.sh).
@@ -85,7 +85,7 @@ case "${1:-}" in
     python3 -I - "$2" "$3" <<'PY'
 import sys
 path, ident = sys.argv[1], sys.argv[2].encode()
-marker, size = b"@IDEIL-IDENTITY@", 240
+marker, size = b"@ideil-identity@", 240
 data = bytearray(open(path, "rb").read())
 at = data.find(marker)
 if at < 0 or data.find(marker, at + 1) >= 0:
@@ -102,7 +102,7 @@ PY
     python3 -I - "$2" <<'PY'
 import sys
 data = open(sys.argv[1], "rb").read()
-at = data.find(b"@IDEIL-IDENTITY@")
+at = data.find(b"@ideil-identity@")
 if at < 0:
     sys.exit(f"identity: {sys.argv[1]}: no identity slot")
 print(data[at + 16:at + 256].split(b"#")[0].decode().strip())

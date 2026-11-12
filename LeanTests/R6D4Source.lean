@@ -91,7 +91,8 @@ private def boundsChecks (check : Check) : IO Unit := withRtTempDir fun t => do
       (p.toString.drop (root.toString.length + 1)).toString
   check "D4 ideil:source: Lean, C, Objective-C and header files of the tree"
     ((← r "Ideil/Core/Buffer.lean") == some "Ideil/Core/Buffer.lean" &&
-     (← r "c/ideil_sys.c") == some "c/ideil_sys.c" && (← r "c/ideil_gui.h") == some "c/ideil_gui.h" &&
+     (← r "c/ideil_sys.c") == some "c/ideil_sys.c" &&
+     (← r "c/ideil_gui.h") == some "c/ideil_gui.h" &&
      (← r "c/ideil_gui_ct.m") == some "c/ideil_gui_ct.m") ""
   check "D4 ideil:source: other file types refused (the manifest, a text file)"
     ((← r "MANIFEST") == none && (← r "notes.txt") == none) ""
@@ -111,8 +112,9 @@ private def boundsChecks (check : Check) : IO Unit := withRtTempDir fun t => do
 
 private def identityChecks (check : Check) : IO Unit := do
   check "D4 an unstamped build: no identity, the version line says so"
-    (Ideil.identity?.isNone && Ideil.versionLine == s!"{Ideil.version} (development build, not stamped)" &&
-      Ideil.identitySlot.length == 256 && Ideil.identitySlot.startsWith "@IDEIL-IDENTITY@") ""
+    (Ideil.identity?.isNone &&
+      Ideil.versionLine == s!"{Ideil.version} (development build, not stamped)" &&
+      Ideil.identitySlot.length == 256 && Ideil.identitySlot.startsWith "@ideil-identity@") ""
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

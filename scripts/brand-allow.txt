@@ -32,3 +32,6 @@ docs/decisions/WP6-A1-logo.md @@ "[^"]*"|`[^`]*`    # logo decision: quotes Eric
 docs/decisions/WP6-A1b-logo-applied.md @@ `[^`]*`    # A1b's decision: names the old icon file name it renamed, in code spans
 Ideil/UI/App/Terminal.lean @@ "IDEIL"  # the terminal's IDEIL=1 variable (name kept on purpose)
 scripts/layers.txt @@ ^module Ideil\s    # the layer table: a row for the umbrella module named Ideil (a Lean module name)
+manual/Manual/Api/Ideil.lean @@ \{apiModule Ideil\}    # the API page of the umbrella module named Ideil (a Lean module name)
+manual/Manual/Api/Layer/App.lean @@ Manual\.Api\.Ideil\}    # the include of that page (a Lean module name)
+scripts/api-coverage.sh @@ --wfail Ideil IdeilGui    # Lake targets: the libraries named Ideil and IdeilGui

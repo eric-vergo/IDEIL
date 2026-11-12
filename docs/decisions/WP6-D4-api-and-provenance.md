@@ -84,7 +84,7 @@ SHA-256 of the shipped source's manifest (so a dirty tree's identity names its a
 toolchain of `lean-toolchain`, the build date (UTC; `SOURCE_DATE_EPOCH` when set).
 
 **Not compiled in.** `Ideil.identitySlot` (`Ideil/Core/Version.lean`) is a 256-byte string literal,
-`@IDEIL-IDENTITY@` and 240 `#`; `scripts/identity.sh stamp` overwrites those bytes in the copies
+`@ideil-identity@` and 240 `#`; `scripts/identity.sh stamp` overwrites those bytes in the copies
 of the binaries that go into the app (exactly one slot per binary, checked), before they are
 signed. `lake build` writes the same binaries for the same sources whatever the commit, so:
 
