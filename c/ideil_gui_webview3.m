@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The host view of each tab's WKWebView (c/ideil_gui_webview.m): it keeps the keys, clicks and scrolls the
  * page leaves from the GLFW view (its next responder: letters would type into the editor), reports a click in
  * the page ("focus id"), and with the page holding the keys sends Cmd-C/V/X/A/Z/Shift-Z to the page (Cmd-F:

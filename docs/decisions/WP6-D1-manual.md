@@ -127,7 +127,7 @@ reference it) when the forks next change: then this entry goes.
   file (`Manual/Guide.lean`, `Manual/Architecture.lean`, `Manual/Api.lean`, `Manual/NonLean.lean`). Every
   chapter and section gets a `tag` (kebab-case, unique) so other pages can `{ref "tag"}[text]` it; D2's
   docs-coverage table can point at tags.
-- Header: the Mathlib copyright block (C1's rule), `import VersoManual`, `import Manual.Meta`, `open
+- Header: the four-line licence and authors block (C1's rule as changed by H1; no copyright line), `import VersoManual`, `import Manual.Meta`, `open
   Verso.Genre Manual`, `open IdeilManual`. Lines ≤ 100 codepoints; never break inside `{kbd}[…]`.
 - Markup of `Manual/Meta.lean`: `{kbd}[Cmd-Shift-P]` (keys as the macOS menus show them; chords separated by a
   space; a backslash key is written `Cmd-\\`), `{menu}[Help ▸ Documentation]`, `{cmd}[Help: Documentation]`,

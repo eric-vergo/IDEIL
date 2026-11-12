@@ -228,7 +228,8 @@ def run (check : Check) : IO Unit := do
   let steps := (Script.parse script).toOption.getD #[]
   check "B1 script: mouse-only steps" (steps.size > 8 && (script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
-    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w) ""
+    -- round 6 F-2: T1b assertions (`expect`) wait for the state instead of a fixed time; no input
+    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot", "quit", "expect"].contains w) ""
   check "B1 script: clicks the pinned [Cancel] and status cells" ((script.splitOn s!"mouse press {cc.1} {cc.2}").length > 1 &&
     (script.splitOn s!"mouse press {sc.1} {sc.2}").length > 1) s!"cancel {cc} status {sc}"
   check "B1 script: every Blueprint menu item and Lean ▸ Cancel Build" (["menu Blueprint Build\n", "menu Blueprint Build and Serve", "menu Blueprint Stop Server",

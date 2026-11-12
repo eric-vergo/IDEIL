@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Short presses on the real app: `n` taps of 1, 8, 16 and 30 ms on three kinds
 # of target (a tree folder row: it expands / collapses; the Explorer activity item: the side bar
 # hides / shows; a tab: the window title follows), each checked after the tap. The taps are

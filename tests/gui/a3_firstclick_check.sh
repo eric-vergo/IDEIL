@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The first press on an IDEiL window that is not the key window acts. In-process
 # only (docs/QA-GUI.md "Safety"): `blur` (c/ideil_gui_inject2.m) gives the key window to a second
 # window of the same process, then one in-process tap (IDEIL_GUI_INJECT, c/ideil_gui_inject.m) lands

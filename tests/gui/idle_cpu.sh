@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The GUI sleeps when nothing changes. Opens ideil-gui on tests/fixtures/ok.lean,
 # waits for the engine and the on-open check to settle, then measures the GUI process's own CPU
 # time (`ps -o time=`, the worker excluded) over 10 s. PASS below IDLE_CPU_MAX percent (default 3).

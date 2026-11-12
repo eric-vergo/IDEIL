@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * UI text from CoreText glyphs (c/ideil_gui_ct.m: one coverage mask per code point, size and weight), packed
  * into 1024² white-with-alpha atlas pages (shelf packing; all dropped and refilled when full), drawn glyph by
  * glyph on whole device pixels with the same advances measurement uses (Lean's `UiMetrics` is exact).

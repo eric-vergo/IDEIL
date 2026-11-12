@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Runs a script written in Lean (the blueprint freshness banner, the reload that keeps the scroll position:
  * Ideil/UI/RunBlueprintFresh.lean) in a web tab's page, on the main thread; a tab without a view is a no-op;
  * errors are logged with IDEIL_WEB_TRACE set. Objective-C (ARC): WKWebView has no C or Lean API. */

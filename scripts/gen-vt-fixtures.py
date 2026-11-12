@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Writer of the VT emulator fixtures tests/fixtures/vt/ for `Ideil/Term/Vt.lean`'s tests.
 
 Run from the repository root with `python3 -I scripts/gen-vt-fixtures.py [--record]`. A developer

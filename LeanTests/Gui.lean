@@ -57,6 +57,9 @@ import LeanTests.F3Round5
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
 import LeanTests.R6F1Fixes
+import LeanTests.R6F2Keys
+import LeanTests.R6F2Web
+import LeanTests.R6F2Misc
 import LeanTests.R6S5Resident
 import LeanTests.O1Outline
 import LeanTests.T1Coverage
@@ -524,6 +527,9 @@ def main : IO UInt32 := do
   R6A3Find.run ck
   R6A4Resize.run ck  -- live resize
   R6F1Fixes.run ck  -- the QA fixes
+  R6F2Keys.run ck  -- the macOS app's keys
+  R6F2Web.run ck  -- the web tab's links
+  R6F2Misc.run ck  -- the small rows
   R6D1Help.run ck  -- keyed servers, the Help menu
   R6B2Helpers.run ck  -- the shared production helpers
   -- the hit path and the frame, pinned over a matrix of states

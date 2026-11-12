@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Terminal test that a session is found again when its folder is reached by another path spelling.
 
 A.lean and B.lean open under `/tmp/<dir>/proj` and Ctrl-Q saves the session; relaunching on A.lean

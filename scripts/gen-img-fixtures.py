@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Writer of the image test fixtures tests/fixtures/img/{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg}.
 
     python3 scripts/gen-img-fixtures.py [out-dir]

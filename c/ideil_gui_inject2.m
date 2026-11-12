@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * A test hook of IDEIL_GUI_INJECT (c/ideil_gui_inject.m): `blur` makes a small titled window of this process,
  * at the bottom right of the screen, the key window, so the main window is not key, as when another app is
  * in front; the next `tap` then shows whether the first press on a window that is not key acts. `unblur`

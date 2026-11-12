@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Build-time generator for Ideil/UI/ThemeVsCode.lean: the VS Code colours of IDEiL's theme slots.
 
 A developer tool, never shipped in the app, run by hand and by scripts/qa.sh (stage `theme-sync`).

@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each tile
  * a block of cells (canvas pixels) drawn at a window point (Lean's `PxLayout.tiles`); without tiles the
  * whole canvas at the origin. Also the text cursor at a point and the scripted window resize. Main thread.

@@ -246,8 +246,10 @@ def findButtonAt (s : State) (col row : Nat) : Option FindButton :=
 /-- Text-field keys of the find bar; `fallback` for the others. -/
 def findEdit (s : State) (f : FindState) (k : Key) (m : Mods)
     (fallback : State → Key → Mods → State × Array Cmd) : State × Array Cmd :=
-  if m.ctrl || m.shift && (k == .home || k == .endKey) then fallback s k m else
-  match f.editKey k with
+  -- F-2: the macOS field keys first (Cmd-Left would move the editor's caret otherwise)
+  let mac := if KeyMap.macGui s.isGui then f.macFieldKey k m else none
+  if mac.isNone && (m.ctrl || m.shift && (k == .home || k == .endKey)) then fallback s k m else
+  match mac <|> f.editKey k with
   | some f' =>
     if f.field == .find && f'.query != f.query then
       (s.findShow (f'.recompute s.doc.path s.buf.lines f.origin), #[])

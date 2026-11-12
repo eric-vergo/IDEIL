@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Capture the IDEiL window alone (`screencapture -l <window id>`); a clear message when
 # Screen Recording is not granted to the terminal. Same as `mac-drive.sh shot`.
 # Usage: bash scripts/mac-window-shot.sh <png>    (IDEIL_PID picks the process)

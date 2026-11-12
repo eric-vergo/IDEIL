@@ -1,6 +1,5 @@
-# Copyright (c) 2026 Eric Vergo. All rights reserved.
 # Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Pixel probes on screenshots, for scripts/gui-regress.sh, scripts/gui-smoke.sh and golden_cmp.py.
 
     python3 tests/gui/png_probe.py count <png> <x> <r> <g> <b>   pixels of that colour in column x

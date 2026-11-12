@@ -1,6 +1,5 @@
-/* Copyright (c) 2026 Eric Vergo. All rights reserved.
- * Released under Apache 2.0 license as described in the file LICENSE.
- * Authors: Eric Vergo
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * IDEiL.app's start-up, on the main thread before the Lean thread (from ideil_gui_entry, c/ideil_gui_main.c).
  * Outside a .app: nothing. Inside: the elan check, the Lean toolchain on PATH (as scripts/env.sh), and with no
  * argument NSApp runs until launching finished (a document Apple Event comes first): then chdir to the first
@@ -13,20 +12,28 @@
 
 static NSString *g_lean; static NSArray<NSString *> *g_files;  /* ~/.elan/bin/lean; the document */
 
-/* The trimmed standard output of running `cmd args` ("" when it cannot start). */
-static NSString *output(NSString *cmd, NSArray<NSString *> *args) {
+/* The trimmed standard output of running `cmd args` ("" when it cannot start or runs past `limit` seconds:
+ * elan resolving a channel such as `stable` outside a project asks the network, 8-11 s on a slow link). */
+static NSString *output(NSString *cmd, NSArray<NSString *> *args, NSTimeInterval limit) {
   NSTask *t = [NSTask new]; NSPipe *p = [NSPipe pipe];
   t.executableURL = [NSURL fileURLWithPath:cmd]; t.arguments = args; t.standardOutput = p;
   t.standardError = NSFileHandle.fileHandleWithNullDevice;
   if (![t launchAndReturnError:nil]) return @"";
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:limit];
+  while (t.running && end.timeIntervalSinceNow > 0) usleep(20000);
+  if (t.running) {
+    [t terminate]; fprintf(stderr, "ideil: %s timed out; PATH without the toolchain's bin\n", cmd.UTF8String);
+    return @"";
+  }
   NSData *d = [p.fileHandleForReading readDataToEndOfFile]; [t waitUntilExit];
   return [[[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
 }
 
-/* PATH: the real toolchain bin (con-leche, lean --server), ~/.elan/bin, Homebrew, then the old PATH. */
+/* PATH: the real toolchain bin (con-leche, lean --server), ~/.elan/bin, Homebrew, then the old PATH. Asked in
+ * the document's folder (its lean-toolchain pins the toolchain without the network), at most 2 s. */
 static void setupPath(void) {
   NSMutableArray *p = [NSMutableArray array];
-  NSString *prefix = output(g_lean, @[@"--print-prefix"]);
+  NSString *prefix = output(g_lean, @[@"--print-prefix"], 2.0);
   if (prefix.length) [p addObject:[prefix stringByAppendingPathComponent:@"bin"]];
   [p addObjectsFromArray:@[g_lean.stringByDeletingLastPathComponent, @"/opt/homebrew/bin", @"/usr/local/bin"]];
   const char *old = getenv("PATH");
@@ -69,7 +76,6 @@ char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
     if (access(g_lean.fileSystemRepresentation, X_OK) != 0) noToolchain();
     NSMutableArray<NSString *> *args = [NSMutableArray array];
     for (int i = 1; i < *argc; i++) if (strncmp(argv[i], "-psn_", 5) != 0) [args addObject:@(argv[i])];
-    setupPath();
     if (!args.count) {
       IdeilLaunch *l = [IdeilLaunch new]; NSApplication.sharedApplication.delegate = l;
       [NSApp run]; [args addObjectsFromArray:g_files];
@@ -78,6 +84,7 @@ char **ideil_gui_cocoa_prelaunch(int *argc, char **argv) {
     for (NSString *a in args) if ([NSFileManager.defaultManager fileExistsAtPath:a isDirectory:&dir] && dir) { file = a; break; }
     if (file && ![file hasPrefix:@"-"] && [NSFileManager.defaultManager fileExistsAtPath:file isDirectory:&dir])
       chdir((dir ? file : file.stringByDeletingLastPathComponent).fileSystemRepresentation);
+    setupPath();  /* after the chdir: a project's lean-toolchain answers at once */
     char **out = calloc(args.count + 2, sizeof *out); out[0] = argv[0];
     for (NSUInteger i = 0; i < args.count; i++) out[i + 1] = strdup(args[i].fileSystemRepresentation);
     *argc = (int)args.count + 1;
