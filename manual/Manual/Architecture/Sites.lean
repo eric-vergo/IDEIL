@@ -1,0 +1,286 @@
+/-
+Copyright (c) 2026 Eric Vergo. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo
+-/
+import VersoManual
+import Manual.Meta
+import Ideil.Project.Build
+import Ideil.Project.BlueprintCache
+import Ideil.Project.BlueprintAnchors
+import Ideil.Project.BlueprintManifest
+import Ideil.Project.Serve
+import Ideil.Project.Docs
+import Ideil.Project.Viewer
+
+open Verso.Genre Manual
+open Verso.Genre.Manual.InlineLean
+open IdeilManual
+
+#doc (Manual) "Blueprints, Sites and the Viewer" =>
+%%%
+tag := "arch-sites"
+%%%
+
+A *blueprint* is a Verso document, built with the verso-blueprint generator, that presents a
+formalisation as mathematics: chapters of definitions and theorems, each linked to its Lean
+declarations and marked by how far its proof has got. IDEiL builds a project's blueprint, decides
+without building whether the site it has is still current, serves the site from inside the editor,
+shows it beside the code, and links the two ways: from a declaration to its node on the site, and
+from a node's Lean link to the declaration. IDEiL's own manual is served the same way. This chapter
+is about the services behind that; the user's view of it is in the User Guide's
+{ref "blueprint"}[blueprint chapter].
+
+```
+   sources ──▶ fingerprint ──▶ fresh? ── yes ──▶ serve the site as it is
+                                 │
+                                 no
+                                 ▼
+                     build (resident session, or one-shot `vbp build`)
+                                 │
+                                 ▼
+          record the fingerprint ──▶ serve ──▶ reload the pages that changed
+```
+
+# Building a Blueprint
+%%%
+tag := "arch-sites-build"
+%%%
+
+A blueprint build is `lake exe vbp build --verbose` in the workspace root, run like any other
+`lake` command ({ref "arch-project-build"}[Builds]); its output's progress lines are recognised and
+dimmed. On a large project a full build takes tens of seconds, mostly re-elaborating chapters that
+did not change. A generator that offers `vbp build --resident` (IDEiL's fork of verso-blueprint
+does; {name}`Ideil.Project.BlueprintCache.residentAvailable` looks for the option in the generator's
+checkout) is therefore run as a *resident session*: one long-lived `vbp build --resident` per
+workspace, which builds once when it starts and then once per request line written to its standard
+input — `build`, or `build --full` for a forced rebuild. When only chapters changed, it elaborates
+just those chapters in its own process, which takes seconds instead of a full Lake rebuild; anything
+else goes through Lake. Its output is byte-identical to a one-shot build's.
+
+To the rest of the editor a resident build looks exactly like a one-shot one:
+{name}`Ideil.Project.startBlueprint` returns a {name}`Ideil.Project.Run` that collects the lines of
+that one request and ends at the session's `vbp resident: done exit=… mode=… ms=…` line, so
+freshness, page reloads and Cancel are the same code for both. A session that ends — cancelled,
+crashed, or restarting itself after a lakefile change — is started again by the next request; a
+request for another workspace ends the previous session; an idle session ends after twenty minutes
+(`IDEIL_BLUEPRINT_RESIDENT_IDLE`), since it holds its chapters' environments in memory; quitting
+IDEiL closes its input, which ends it. While a chapter's source is the active document, IDEiL asks
+the session to *prepare* it ({name}`Ideil.Project.prepareResident`), so that the first edit of the
+chapter is fast too. A generator without `--resident` — an unmodified upstream verso-blueprint —
+gets one-shot builds as before.
+
+# Freshness
+%%%
+tag := "arch-sites-fresh"
+%%%
+
+Opening a project whose blueprint is up to date should run no `vbp` and no `lake` at all.
+`Ideil.Project.BlueprintCache` makes that decision from a *fingerprint* of everything that decides
+what a build writes ({name}`Ideil.Project.BlueprintCache.compute`):
+
+: Global inputs
+
+  `lean-toolchain`, `lake-manifest.json` (so every package revision, the generator's own included),
+  `.lake/package-overrides.json`, the root lakefile and the lakefile of each path package, the
+  generator flags IDEiL passes, and a format tag.
+
+: Sources
+
+  The generator file, found the way `vbp` finds it, and every module in the transitive closure of
+  its imports that resolves to a file *inside the workspace* — under the root, a source directory
+  of the root lakefile, or a path package. Modules of git packages (Mathlib, Verso, …) are covered
+  by their revision in the manifest instead of their files.
+
+Each file contributes its path and a content hash. The fingerprint has a total, a hash of the global
+inputs alone, a hash of the generator and the document module, and one hash per *chapter* — the
+workspace modules the document imports — over that chapter's closure. Computing it is cheap in the
+common case: a file whose size and modification time are those of the last computation is not read
+again, so a project where nothing changed costs one `stat` per input.
+
+After a successful build the fingerprint taken when the build started is saved as the *record*,
+with a stamp of the site (the size and modification time of the site's manifest). The pure
+{name}`Ideil.Project.BlueprintCache.verdict` then compares the current fingerprint and stamp with
+the record ({name}`Ideil.UI.BlueprintVerdict`):
+
+```lean (name := sitesVerdictEx)
+open Ideil.Project.BlueprintCache in
+#eval
+  let fp : Fingerprint :=
+    { total := "t2", global := "g", top := "d",
+      files := #[], newest := (100, 0),
+      chapters := #[("Intro", "a"), ("Main", "b2")] }
+  let r : Record :=
+    { total := "t1", global := "g", top := "d",
+      site := (9, 50, 0),
+      chapters := #[("Intro", "a"), ("Main", "b1")] }
+  let built := some (9, 50, 0)
+  [verdict fp none (some r),
+   verdict fp built (some r),
+   verdict { fp with total := "t1" } built (some r),
+   verdict fp (some (9, 200, 0)) none].map verdictText
+```
+
+```leanOutput sitesVerdictEx
+["missing", "stale [Main] (1 chapter changed)", "fresh", "fresh (adopted)"]
+```
+
+No site is `missing`. The same total and the same stamp is `fresh`. A site that changed since the
+record (or for which there is no record) and is newer than every input was built outside IDEiL and
+is `fresh (adopted)`. Otherwise it is `stale`, with the chapters whose hash differs — or all of them
+when a global input, the generator or the document module changed — and a few words saying why. The
+records are JSON files in a cache directory, one per project, keyed on the project's real path
+(`IDEIL_BLUEPRINT_CACHE`; `off` keeps them in memory only, which the test executables use).
+`IDEIL_BLUEPRINT_TRACE` appends one line per check, build start and commit, with the verdict, the
+time and the number of files read, which the tests and the real-project checks assert on.
+`ideil --blueprint-status <folder>` prints the same verdict from the command line.
+
+After a rebuild the editor reloads only the open pages whose content changed
+({name}`Ideil.Project.BlueprintCache.pageHashes`, {name}`Ideil.Project.BlueprintCache.changedPages`).
+
+# Serving Sites
+%%%
+tag := "arch-project-serve"
+%%%
+
+`Ideil.Project.Serve` is a small static web server in IDEiL's own process: no child process, no
+dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files under a directory on
+`http://127.0.0.1:<port>/` until it is stopped:
+
+* One accept loop — a dedicated task polling the listening socket every 200 ms, so a stop takes
+  effect within that time — and one dedicated task per connection, which reads the request head
+  (at most 64 KiB, with ten-second socket timeouts), answers and closes the connection.
+* `GET` and `HEAD`. The path is percent-decoded as UTF-8, the query and the fragment are dropped,
+  `.` segments are skipped, and any `..` segment, NUL or backslash is refused with 403. A directory
+  serves its `index.html`, after a 301 redirect to its `/`-terminated URL so that the page's
+  relative links resolve; anything else missing is 404.
+* `Range` requests (`bytes=a-b`, `a-`, `-n`) give 206 with `Content-Range`, or 416 when
+  unsatisfiable; content types come from the file extension.
+
+The request parsing and the path resolution are pure, so their edge cases are unit-tested rather
+than discovered:
+
+```lean (name := sitesServeEx)
+open Ideil.Project.Serve in
+#eval
+  let paths := ["/Intro/", "/a%20b.html?x=1#top",
+    "/../etc/passwd", "/x/%2E%2E/y", "relative"]
+  (paths.map fun t => reprStr (resolvePath t),
+   parseRange "bytes=-100" 1000,
+   parseRange "bytes=2000-" 1000)
+```
+
+```leanOutput sitesServeEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
+(["Ideil.Project.Serve.Resolved.dir [\"Intro\"] false",
+  "Ideil.Project.Serve.Resolved.file [\"a b.html\"]",
+  "Ideil.Project.Serve.Resolved.forbidden", "Ideil.Project.Serve.Resolved.forbidden",
+  "Ideil.Project.Serve.Resolved.bad"],
+ some (some (900, 999)), some none)
+```
+
+Several sites can be served at once, one per *key*: {name}`Ideil.Project.Serve.start` returns the
+running server of a key when it already serves the requested directory, and otherwise replaces that
+key's server only; {name}`Ideil.Project.Serve.stop` and `stopAll` end one or all. The manual's key
+is {name}`Ideil.Project.Serve.docsKey`; a blueprint's key is its project's real path, so a blueprint
+and the manual are served side by side, and two projects' blueprints too. Each directory is served
+on the same port in every run if it can be ({name}`Ideil.Project.Serve.preferredPort`, derived from
+the path, below the system's range of ephemeral ports): a page's origin, and with it its local
+storage — a blueprint's light or dark choice, its sidebar — then survives a restart of IDEiL.
+
+`Ideil.Project.Docs` finds the manual to serve ({name}`Ideil.Project.Docs.locate`): `IDEIL_DOCS`
+(`off`, or a site directory), else the copy inside the app bundle, else the source tree's build
+output, `manual/_out/html-multi`; a directory counts only when it holds an `index.html`, and when
+nothing is found, the reason ({name}`Ideil.Project.Docs.Missing`) becomes the message the user sees.
+
+# Between the Code and the Site
+%%%
+tag := "arch-sites-links"
+%%%
+
+*Reveal in Blueprint* goes from a declaration to its node.
+{name}`Ideil.Project.BlueprintAnchors.findNode` scans the site's pages for the first element whose
+`data-lean-decls` attribute names the declaration (IDEiL's fork of verso-blueprint writes it on
+every node with Lean references) and returns the page and the element's `id`. For a site built by
+an upstream verso-blueprint, whose pages carry no such attribute, it falls back to the site's
+manifest ({name}`Ideil.Project.BlueprintManifest.findNode`), whose entries know their declarations,
+page and anchor; the manifest is read tolerantly, for both of the schema versions in use.
+
+```lean (name := sitesAnchorEx)
+open Ideil.Project.BlueprintAnchors in
+#eval
+  let html := "<div class=\"node\" id=\"thm-main\" " ++
+    "data-lean-decls=\"Foo.main «my lemma»\">…</div>"
+  (idInPage html "Foo.main", idInPage html "my lemma",
+   idInPage html "Foo.other")
+```
+
+```leanOutput sitesAnchorEx
+(some "thm-main", none, none)
+```
+
+(`«my lemma»` is listed with its guillemets, as Lean writes the name, so only that spelling
+finds it.) The other direction is the web view's: a click on a node's Lean link (or its *Lean*
+button) asks the editor to open the declaration, whose module path is resolved to a file under the
+root, a package beside it, or `.lake/packages`
+({name}`Ideil.Project.BlueprintAnchors.resolveSource`). The fork's "Ready to Prove" page is found
+for the editor's shortcut to it ({name}`Ideil.Project.BlueprintAnchors.readyPage`).
+
+# The Viewer for the Terminal Editor
+%%%
+tag := "arch-sites-viewer"
+%%%
+
+The terminal editor has no web view of its own. `Ideil.Project.Viewer` starts the GUI binary as a
+viewer — `ideil-gui --viewer <url>`: one native window, one web view, no editor — with a pipe on its
+standard output, and hands the lines it prints to the terminal editor's shell, one job per line.
+Each line is an event, `kind<TAB>id<TAB>arg`: `jump` for a Lean link (the terminal editor then opens
+the declaration), `closed` when the window closes. {name}`Ideil.Project.Viewer.available` decides
+whether a window can appear at all — `IDEIL_VIEWER` is not `off`, there is no `SSH_CONNECTION`,
+`launchctl managername` reports a GUI login session, and a binary exists (`IDEIL_GUI_BIN`, else
+beside the running executable, else the installed app) — and the caller falls back to the system
+browser otherwise. Help ▸ Documentation in the terminal editor takes the same path.
+
+# Testing
+%%%
+tag := "arch-sites-tests"
+%%%
+
+The server is tested on its pure parts (request heads, paths, ranges, content types) and by running
+a real server against a temporary directory, including two keys at once and a second key that must
+not stop the first (`LeanTests/R6D1Help.lean`). The freshness logic (`LeanTests/B9Fresh.lean`) is
+tested on its pure parts — every case of the verdict, the stale chapters, the changed pages — and
+on projects written to a temporary directory: the fingerprint is stable and reads nothing the second
+time, each class of input changes it while unrelated files do not, only the chapter that was edited
+is stale, a site built outside IDEiL is adopted, and records survive into a new process.
+`LeanTests/R6S5Resident.lean` drives a resident session through a fake `lake` that speaks its
+protocol: requests and their `done` lines, the `prepare` hint, a failing build, a session that
+restarts itself, Cancel, and a request for another workspace. The pty suite runs the
+blueprint flows end to end on a fixture project with a fake `lake` (`tests/fixtures/blueprint/`),
+and the GUI suites open sites in real web views. On real blueprints, the measurements are in the
+project's decision records: an unchanged open is `fresh` in about a millisecond, and a one-chapter
+edit rebuilds through the resident session in a few seconds.
+
+# Modules
+%%%
+tag := "arch-sites-modules"
+%%%
+
+: `Ideil.Project.BlueprintCache`
+
+  The fingerprint, the records, the verdict, changed pages, the generator's options.
+
+: `Ideil.Project.BlueprintAnchors`, `Ideil.Project.BlueprintManifest`
+
+  A declaration's node on a site, from the pages' anchors or the manifest; the Ready to Prove page;
+  a source anchor's file.
+
+: `Ideil.Project.Serve`, `Ideil.Project.Docs`
+
+  The keyed in-process static server; where the manual is.
+
+: `Ideil.Project.Viewer`
+
+  The standalone web viewer for the terminal editor.
+
+The blueprint builds themselves, one-shot and resident, are in `Ideil.Project.Build`
+({ref "arch-project-build"}[Builds]).

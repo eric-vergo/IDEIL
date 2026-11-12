@@ -14,6 +14,7 @@ import Manual.Architecture.Rt
 import Manual.Architecture.Engine
 import Manual.Architecture.Kernel
 import Manual.Architecture.Project
+import Manual.Architecture.Sites
 
 open Verso.Genre Manual
 open IdeilManual
@@ -112,3 +113,5 @@ the test system.
 {include 1 Manual.Architecture.Kernel}
 
 {include 1 Manual.Architecture.Project}
+
+{include 1 Manual.Architecture.Sites}
