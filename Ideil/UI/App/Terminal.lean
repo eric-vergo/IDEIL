@@ -16,7 +16,7 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-! ## WP3-T3: the terminal panel's shell -/
+/-! ## The terminal panel's shell -/
 
 /-- Variables the child must not inherit (the host terminal's identity, the test knobs). -/
 def termEnvDropped (k : String) : Bool :=
@@ -26,7 +26,8 @@ def termEnvDropped (k : String) : Bool :=
 /-- The shell's environment: ours minus `termEnvDropped`, plus `TERM=xterm-256color`,
 `COLORTERM=truecolor`, `IDEIL=1`. -/
 def termEnv (env : Array (String × String)) : Array (String × String) :=
-  env.filter (!termEnvDropped ·.1) ++ #[("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("IDEIL", "1")]
+  env.filter (!termEnvDropped ·.1) ++
+    #[("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("IDEIL", "1")]
 
 /-- Program and arguments: `IDEIL_SHELL`, else `SHELL`, else `/bin/zsh`; `IDEIL_SHELL_ARGS`
 split on spaces when set (empty: none), else a login shell (`-l`). -/
@@ -57,10 +58,10 @@ def closeTerminal (sh : Shell) : IO (Shell × Option (Nat × UInt32)) := do
   return ({ sh with term? := none, wakeFds := #[] }, some (tc.id, code))
 
 /-- One tick of the shell's pty (both shells, from `tickOnce`): flush queued input, then read
-as one `ptyOutput`; end of stream closes it (`ptyExited`). F-1 (QA6-108): the macOS pty holds
-about 1 KB, so a fixed four reads per tick capped output at ~50 KB/s; now the tick keeps reading
-while output flows (waiting up to 1 ms for the writer to refill the buffer), for at most
-`termReadMs` (8 ms) or 4 MB. -/
+as one `ptyOutput`; end of stream closes it (`ptyExited`). The macOS pty holds about 1 KB, so
+a fixed number of reads per tick would cap the output (four reads: about 50 KB/s); the tick
+keeps reading while output flows (waiting up to 1 ms for the writer to refill the buffer), for
+at most `termReadMs` (8 ms) or 4 MB. Also reports whether a command runs (`ptyBusy`). -/
 def drainTerminal (sh : Shell) (termReadMs : Nat := 8) : IO (Shell × Array Event) := do
   let some tc := sh.term? | return (sh, #[])
   let mut out := ByteArray.empty
@@ -81,7 +82,7 @@ def drainTerminal (sh : Shell) (termReadMs : Nat := 8) : IO (Shell × Array Even
   let mut evs : Array Event := #[]
   if !out.isEmpty then evs := evs.push (.app (.ptyOutput tc.id ⟨out⟩))
   let mut sh := sh
-  -- F-1 (QA6-121): whether a command runs (the quit prompt asks then)
+  -- whether a command runs (the quit prompt asks then)
   if !ended then
     let b ← try tc.pty.busy catch _ => pure false
     if b != tc.busy then

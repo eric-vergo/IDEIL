@@ -19,7 +19,7 @@ open Ideil.Core
 
 namespace State
 
-/-! ### Round 4 C4: editor groups -/
+/-! ### Editor groups -/
 
 /-- Two editor groups are open. -/
 def isSplit (s : State) : Bool := s.other?.isSome
@@ -31,7 +31,9 @@ def allDocs (s : State) : Array EditorDoc := s.docs ++ ((s.other?.map (·.docs))
 def swapped (s : State) : State :=
   match s.other? with
   | none => s
-  | some g => { s with docs := g.docs, active := g.active, other? := some { docs := s.docs, active := s.active, tabScrollPx? := s.tabScrollPx? },
+  | some g => { s with docs := g.docs, active := g.active,
+                       other? := some { docs := s.docs, active := s.active,
+                                        tabScrollPx? := s.tabScrollPx? },
                        activeGroup := 1 - s.activeGroup, tabScrollPx? := g.tabScrollPx? }
 
 /-- The other group's active tab. -/
@@ -41,7 +43,8 @@ def otherCur? (s : State) : Option EditorDoc := s.other?.map fun g => g.docs.get
 def focusGroup (s : State) (g : Nat) : State × Array Cmd :=
   if !s.isSplit || g == s.activeGroup then ({ s with focus := .editor }, #[]) else
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
-  ({ s.swapped with focus := .editor, hover? := none, completion? := none, completionPending? := none },
+  ({ s.swapped with focus := .editor, hover? := none, completion? := none,
+                     completionPending? := none },
    #[.docSwitched])
 
 /-- `f` on every open tab of both groups. -/
@@ -82,7 +85,7 @@ def _root_.Ideil.UI.EditorDoc.isBlank (d : EditorDoc) : Bool :=
 /-- Any open document has unsaved changes. -/
 def anyDirty (s : State) : Bool := s.allDocs.any (·.doc.dirty)
 
-/-- Round 4 C1: the tab's language from its path (`Lang.ofPath`). -/
+/-- The tab's language from its path (`Lang.ofPath`). -/
 def _root_.Ideil.UI.EditorDoc.withLang (d : EditorDoc) : EditorDoc :=
   { d with lang := Ideil.Lang.Lang.ofPath d.doc.path }
 

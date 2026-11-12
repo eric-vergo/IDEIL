@@ -13,27 +13,44 @@ engine's import limit, a foreign toolchain: `guardEngine`, `kindFor`), `createEn
 `realOr`, the path resolution the build and navigation answers share.
 
 The bottom of the `EngineBridge` modules: it needs none of the others.
+
+## Implementation notes
+
+The guards exist because the embedded engine runs in the editor's own process: a runaway
+`#eval` cannot be stopped there, imported environments are never freed, and the process can only
+import `.olean`s of its own toolchain. The supervised engine runs the same code in a worker
+process that a restart replaces, so only the toolchain guard applies to it.
+
+## References
+
+* `docs/decisions/WP-08-eval-guard.md`, `docs/decisions/WP-08-memory-guard.md`,
+  `docs/decisions/WP2-C-eval-guard-default.md`: the guards.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
+/-- Which engine serves a tab. -/
 inductive EngineKind where
+  /-- Lean's frontend in the editor's own process (`Engine.Embedded`). -/
   | embedded
+  /-- `lean --server` of the project's toolchain, over LSP (`Engine.External`). -/
   | external
-  /-- E4b: the embedded engine in an `ideil-engine --serve` worker (`Engine.Supervised`), the
+  /-- The embedded engine in an `ideil-engine --serve` worker (`Engine.Supervised`), the
   default of both shells. -/
   | supervised
 deriving BEq, Inhabited, Repr
 
 namespace EngineKind
 
+/-- The kind's name, as `IDEIL_ENGINE` and the engine label spell it. -/
 def name : EngineKind → String
   | .embedded => "embedded"
   | .external => "external"
   | .supervised => "supervised"
 
+/-- The kind named `s` (`EngineKind.name`'s inverse). -/
 def parse? : String → Option EngineKind
   | "embedded" => some .embedded
   | "external" => some .external
@@ -44,47 +61,50 @@ end EngineKind
 
 namespace EngineBridge
 
-/-! ## Engine guards (moved from `Main.lean`, WP2-C) -/
+/-! ## Engine guards -/
 
 /-- Whether a line of `text` starts (after indentation) with `#eval`. -/
 def hasEval (text : String) : Bool :=
   (text.splitOn "\n").any fun l => (l.trimAsciiStart.copy).startsWith "#eval"
 
-/-- The `IDEIL_EVAL_GUARD=warn` message (the default; docs/decisions/WP2-C-eval-guard-default.md). -/
+/-- The `IDEIL_EVAL_GUARD=warn` message (the default). -/
 def evalWarnMessage : String :=
   "#eval runs inside the editor; a runaway #eval cannot be stopped by Ctrl-R (IDEIL_EVAL_GUARD=external for the old behaviour)"
 
-/-- F1a (QA5-17): the embedded engine may import at most this many headers in one process
+/-- The embedded engine may import at most this many headers in one process
 (`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4, 0 = no limit): every header change, tab switch to
 another file and restart re-imports, and imported environments are never freed. -/
-def maxImports : IO Nat := return ((← IO.getEnv "IDEIL_EMBEDDED_MAX_IMPORTS").bind String.toNat?).getD 4
+def maxImports : IO Nat :=
+  return ((← IO.getEnv "IDEIL_EMBEDDED_MAX_IMPORTS").bind String.toNat?).getD 4
 
+/-- The message when the embedded engine has imported `n` times, past `maxImports`. -/
 def importGuardMessage (n : Nat) : String :=
   s!"Imports loaded {n} times (memory is not freed): using the external engine (IDEIL_EMBEDDED_MAX_IMPORTS)"
 
-/-- F-A (QA6-A11): the message when `ws` is on a toolchain other than IDEiL's (the editor then
+/-- The message when `ws` is on a toolchain other than IDEiL's (the editor then
 uses the external engine, which runs that toolchain's `lean`); `none` on IDEiL's own. -/
 def foreignToolchainMessage? (ws : Project.Workspace) : Option String :=
   ws.foreignToolchain?.map fun t =>
     s!"Project toolchain {Project.Workspace.shortToolchain t} differs from IDEiL's {Project.Workspace.shortToolchain Project.ideilToolchain}: using the external engine"
 
 /--
-Engine guards for the embedded engine (docs/decisions/WP-08-eval-guard.md,
-WP-08-memory-guard.md, WP2-C-eval-guard-default.md), used by both mains and on every tab
-switch: a file with more than `IDEIL_EMBEDDED_MAX_LINES` lines (default 10000, 0 = no
-limit; QA1-02) is opened with the external engine. A file with `#eval` follows
+Engine guards for the embedded and supervised engines, used by both mains and on every tab
+switch. A project on another toolchain gets the external engine. The embedded engine past
+`maxImports` gets the external engine. A file with more than `IDEIL_EMBEDDED_MAX_LINES` lines
+(default 10000, 0 = no limit) is opened with the external engine. A file with `#eval` follows
 `IDEIL_EVAL_GUARD`: `warn` (default) stays embedded and says so once, `external` uses the
-external engine (a deep recursion there aborts only a `lean` child, QA1-01, and Ctrl-R
-stops a runaway loop, QA1-06), `off` says nothing. Returns the engine name to use and a
-message for the message line.
+external engine (a deep recursion there aborts only a `lean` child, and Ctrl-R stops a runaway
+loop), `off` says nothing; the supervised engine needs no warning. Returns the engine name to
+use and a message for the message line.
 -/
 def guardEngine (name : String) (path : System.FilePath) : IO (String × String) := do
   if name != "embedded" && name != "supervised" then return (name, "")
-  -- F-A (QA6-A11): a project on another toolchain has oleans this process (and the supervised
-  -- worker, built with the same toolchain) cannot import: only the external engine works there
-  if let some ws ← Project.engineWorkspace? path then  -- F-12 (QA8-112)
+  -- a project on another toolchain has oleans this process (and the supervised worker, built
+  -- with the same toolchain) cannot import: only the external engine works there; the
+  -- workspace is the one of the file's package
+  if let some ws ← Project.engineWorkspace? path then
     if let some msg := foreignToolchainMessage? ws then return ("external", msg)
-  -- E4b: the supervised engine imports in its worker and frees that memory on every respawn,
+  -- the supervised engine imports in its worker and frees that memory on every respawn,
   -- so the import cap is the embedded engine's only
   if name == "embedded" then
     let maxI ← maxImports
@@ -94,15 +114,18 @@ def guardEngine (name : String) (path : System.FilePath) : IO (String × String)
   let maxLines := ((← IO.getEnv "IDEIL_EMBEDDED_MAX_LINES").bind String.toNat?).getD 10000
   let lines := (text.splitOn "\n").length - (if text.endsWith "\n" then 1 else 0)
   if maxLines > 0 && lines > maxLines then
-    return ("external", s!"{lines} lines > IDEIL_EMBEDDED_MAX_LINES={maxLines}: using the external engine")
+    return ("external",
+      s!"{lines} lines > IDEIL_EMBEDDED_MAX_LINES={maxLines}: using the external engine")
   let guard := (← IO.getEnv "IDEIL_EVAL_GUARD").getD "warn"
   if guard == "off" || !hasEval text then return (name, "")
   if guard == "external" then
-    return ("external", s!"File has #eval: using the external engine (IDEIL_EVAL_GUARD=off keeps {name})")  -- F-2 (QA6-216)
-  -- E4b: a runaway `#eval` in the worker dies with it on Ctrl-R (QA1-06): nothing to warn about
+    return ("external",
+      s!"File has #eval: using the external engine (IDEIL_EVAL_GUARD=off keeps {name})")
+  -- a runaway `#eval` in the worker dies with it on Ctrl-R: nothing to warn about
   if name == "supervised" then return (name, "")
   return (name, evalWarnMessage)
 
+/-- The bridge's configuration, fixed for the run (from the command line and the environment). -/
 structure Config where
   /-- The engine asked for (flag / `IDEIL_ENGINE`); each tab's engine is this after the
   guards (`kindFor`). -/
@@ -115,10 +138,11 @@ structure Config where
   progressiveAfterMs : Nat := 1000
   /-- Diagnostics poll interval while the engine is idle (every tick while busy). -/
   idlePollMs : Nat := 500
-  /-- On-save verified re-check (WP-07). -/
+  /-- On-save verified re-check. -/
   checker : Kernel.Verify.Checker := .conLeche
+  /-- The verified re-check's time bound, in ms. -/
   checkTimeoutMs : Nat := 30000
-  /-- Who type-checks declarations in the embedded engine (WP-07). -/
+  /-- Who type-checks declarations in the embedded engine. -/
   kernel : Kernel.Route.Mode := .cpp
 
 /-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message. -/
@@ -126,23 +150,24 @@ def kindFor (cfg : Config) (path : System.FilePath) : IO (EngineKind × String) 
   let (name, msg) ← guardEngine cfg.kind.name path
   return ((EngineKind.parse? name).getD cfg.kind, msg)
 
-/-- Create the engine of `kind` for `path`, Lake-project aware (WP-05). `.supervised` throws
+/-- Create the engine of `kind` for `path`, Lake-project aware. `.supervised` throws
 when the worker cannot be started (`openOp` then falls back to embedded). -/
 def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
   match kind with
   | .embedded =>
-    -- WP-11: show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
+    -- show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
     Engine.Embedded.interpDisplay.set true
     let (eng, info) ← Project.createEmbedded path (skipKernelTC := cfg.kernel.skipsCpp)
-    -- FV (QA7-502): this engine runs in the app's process: the scratchpad refuses `#eval`
+    -- this engine runs in the app's process: the scratchpad refuses `#eval`
     -- (a runaway one would grow the app without a cap; `ideil-engine --engine embedded` keeps it)
     return ({ eng with evalScratch := Engine.guardEmbeddedScratch eng.evalScratch }, info)
   | .external => Project.createExternal path
-  -- E4b: the worker shows `#eval` results the same way (`--interp`; it inherits IDEIL_INTERP)
-  | .supervised => Project.createSupervised path (skipKernelTC := cfg.kernel.skipsCpp) (interp := true)
+  -- the worker shows `#eval` results the same way (`--interp`; it inherits IDEIL_INTERP)
+  | .supervised =>
+    Project.createSupervised path (skipKernelTC := cfg.kernel.skipsCpp) (interp := true)
 
-/-- E4b: the message when the supervised engine cannot be started. -/
+/-- The message when the supervised engine cannot be started. -/
 def supervisedFallbackMessage (e : String) : String :=
   s!"Supervised engine unavailable ({(e.splitOn "\n").headD e}): using the embedded engine"
 

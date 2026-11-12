@@ -15,6 +15,15 @@ The engine bridge's state: `Shared`, the refs the background tasks write and the
 the UI thread touches (the document the engine follows, its versions and the schedule of
 requests), `BpRun`, a blueprint build as the bridge started it, and `Bridge`, the configuration
 with both.
+
+## Implementation notes
+
+Every background task (an op, a goals, tokens, status, navigation or kernel request) runs with a
+`…Busy` flag set, so at most one of each kind is in flight, and leaves its answer in a `…Answer`
+ref with the op epoch (`Shared.opEpoch`) it was asked at. `poll` takes the answer and drops one
+that describes the text by position (semantic tokens, declaration status, lean4lean errors,
+goals, rename edits) when the epoch moved on, that is when an edit, a restart or a tab switch
+happened since, so it is not applied to a text it was not computed for.
 -/
 
 namespace Ideil.UI
@@ -23,16 +32,23 @@ open Ideil.Core
 
 namespace EngineBridge
 
-/-- Round 5 B9: a blueprint build as the bridge started it: the fingerprint of the inputs it
+/-- A blueprint build as the bridge started it: the fingerprint of the inputs it
 builds from (recorded when it exits 0) and the site's page hashes before it (to report the pages
 it changed). `run? = none`: no `vbp` ran (Blueprint: Build found the site up to date). -/
 structure BpRun where
+  /-- The build's number (`Shared.bpSeq` when it started; `BlueprintFinished.seq`). -/
   seq : Nat
+  /-- The `vbp` process (`none`: none ran). -/
   run? : Option Project.Run
+  /-- The workspace built. -/
   ws : Project.Workspace
+  /-- Its blueprint, as detected. -/
   info? : Option Project.BlueprintInfo
+  /-- The fingerprint of the inputs when the build started. -/
   fp? : Option Project.BlueprintCache.Fingerprint
+  /-- The generator's flags (part of what the fingerprint records). -/
   flags : Array String
+  /-- The site's pages and their hashes before the build (relative path, hash). -/
   pages : Array (String × UInt64)
   /-- Reported to the reducer (`BlueprintUpdate.finished?`). -/
   reported : Bool := false
@@ -41,87 +57,86 @@ structure BpRun where
 
 /-- Refs written by background tasks (and read by the UI thread). -/
 structure Shared where
+  /-- The engine (`none` before the first op created it, and after it was shut down). -/
   engine : IO.Ref (Option Engine.Engine)
-  /-- Kind and Lake workspace root the current engine was created for (WP2-C): a tab switch
+  /-- Kind and Lake workspace root the current engine was created for: a tab switch
   re-points it with `openDoc` when both match, else recreates it. -/
   engineTag : IO.Ref (Option (EngineKind × Option System.FilePath))
-  /-- Final fix round (QA7-405): the absolute path of the document the current engine has open
+  /-- The absolute path of the document the current engine has open
   (its last `openDoc`); `none` with no engine. -/
   engineDoc : IO.Ref (Option System.FilePath)
+  /-- An op (create and `openDoc`, `update`, `restart`) is in flight; `runOp` starts one only
+  when this is clear, which keeps the engine's mutations serialised. -/
   opBusy : IO.Ref Bool
-  /-- F-4 (QA6-102): when the op in flight started (ms). -/
+  /-- When the op in flight started (ms). -/
   opSinceMs : IO.Ref Nat
   /-- Exception thrown by the last op (e.g. the engine could not be created). -/
   opError : IO.Ref (Option String)
   /-- Incremented after every op; part of the goals key so goals refresh after
   each new version or restart. -/
   opEpoch : IO.Ref Nat
+  /-- A goals request is in flight. -/
   goalsBusy : IO.Ref Bool
-  /-- Last goals answer, already converted for the infoview (P5), with its request id. -/
+  /-- Last goals answer, already converted for the infoview, with its request id. -/
   goalsAnswer : IO.Ref (Option (Nat × UIGoals))
+  /-- A verified re-check is in flight. -/
   checkBusy : IO.Ref Bool
   /-- Label of the last finished check, taken by `poll`, with the path of the document it
-  checked (F-A, QA6-A06). -/
+  checked (a check finishing after a tab switch is dropped). -/
   checkAnswer : IO.Ref (Option (System.FilePath × String))
+  /-- A lean4lean replay is in flight. -/
   routeBusy : IO.Ref Bool
-  /-- F-2 (QA6-202): the supervised worker was replaced while a check / lean4lean replay ran
-  (the request failed): `poll` runs it again on the new worker. -/
+  /-- Set when the supervised worker was replaced while a check ran (the request failed):
+  `poll` runs it again on the new worker. -/
   checkLost : IO.Ref Bool
+  /-- The same for a lean4lean replay. -/
   routeLost : IO.Ref Bool
   /-- Last finished lean4lean replay, with the op epoch it ran at. -/
   routeAnswer : IO.Ref (Option (Nat × Kernel.Route.Outcome))
-  /-- Set by `createEngine` (WP-05). -/
+  /-- The Lake project of the current engine's document, set by `createEngine`. -/
   project : IO.Ref (Option Project.ProjectInfo)
-  /-- Current or last `lake build` (WP-05). -/
+  /-- Current or last `lake build` (or blueprint build, which uses the same slot). -/
   build : IO.Ref (Option Project.Run)
-  -- P3 begin
   /-- A `semanticTokens` request is in flight (single-flight, like `goalsBusy`). -/
   semBusy : IO.Ref Bool
   /-- Last answer: the op epoch and the line texts it was asked for, and the tokens. -/
   semAnswer : IO.Ref (Option (Nat × Array String × Option Engine.Tokens))
-  -- P3 end
-  -- P7 begin
   /-- Navigation request kinds in flight (`NavKind.tag`; single-flight per kind). -/
   navBusy : IO.Ref (Array Nat)
   /-- Finished navigation answers with the op epoch they were asked at. -/
   navAnswers : IO.Ref (Array (Nat × EngineUpdate))
-  -- P7 end
-  -- E1b begin
   /-- A `declStatus` request is in flight (single-flight, like `semBusy`). -/
   declBusy : IO.Ref Bool
   /-- Last answer: the op epoch and the line texts it was asked for, and the statuses. -/
   declAnswer : IO.Ref (Option (Nat × Array String × Option Engine.DeclStatuses))
   /-- Last finished checker verdict, with the op epoch it ran at (`checkAnswer` is its label). -/
   verdictAnswer : IO.Ref (Option (Nat × Kernel.Verify.Verdict))
-  -- E1b end
-  /-- E4b: the supervised engine could not be started (`some msg` until `poll` shows it, then
+  /-- The supervised engine could not be started (`some msg` until `poll` shows it, then
   `some none`); later tabs asking for it get the embedded engine (`effKind`). -/
   supervisedFailed : IO.Ref (Option (Option String))
-  -- round 4 B1 begin
   /-- The blueprint detected for `blueprintRoot` (`none`: not looked up yet; `some none`: none). -/
   blueprintInfo : IO.Ref (Option (Option Project.BlueprintInfo))
   /-- The workspace root `blueprintInfo` was computed for (a root switch re-detects). -/
   blueprintRoot : IO.Ref (Option String)
-  /-- The running (or last) `vbp build --serve`; it also sits in `build` while nothing else builds. -/
+  /-- The running (or last) `vbp build --serve`; it also sits in `build` while nothing else
+  builds. -/
   serve : IO.Ref (Option Project.Run)
-  -- round 4 B1 end
-  -- round 5 B9 begin
   /-- The blueprint builds started (`BlueprintFinished.seq` counts them). -/
   bpSeq : IO.Ref Nat
   /-- The last blueprint build: what was known when it started (`BpRun`). -/
   bpRun : IO.Ref (Option BpRun)
-  -- round 5 B9 end
 
 /-- State only touched by the UI thread. -/
 structure Local where
-  /-- The document the engine follows: the active tab (WP2-C). -/
+  /-- The document the engine follows: the active tab. -/
   path : System.FilePath := "untitled.lean"
   /-- Its engine (`Config.kind` after the guards). -/
   kind : EngineKind := .embedded
   /-- Read-only or unreadable tab: no engine work at all. -/
   noEngine : Bool := false
+  /-- The no-engine labels were sent for this tab (`pollNoEngine` sends them once). -/
   noEngineShown : Bool := false
-  /-- F-4 (QA6-102): the "not responding" message was shown for the engine being created. -/
+  /-- The "not responding" message was shown for the engine being created. -/
   stallShown : Bool := false
   /-- The active tab changed; the next poll with no op in flight opens it. -/
   switchWanted : Bool := false
@@ -132,20 +147,29 @@ structure Local where
   switchEpoch : Nat := 0
   /-- Edited buffer not sent yet, with the file's final-newline flag. -/
   pending : Option (Buffer × Bool) := none
+  /-- When the last edit came (ms): `pending` goes out `Config.debounceMs` after it. -/
   lastEditMs : Nat := 0
   /-- Last version handed to `update` (`openDoc` is version 0). -/
   version : Nat := 0
+  /-- The engine's diagnostics at the last poll (without the lean4lean ones). -/
   lastDiags : Array Engine.Diagnostic := #[]
+  /-- When the diagnostics were last read (ms). -/
   lastDiagPollMs : Nat := 0
+  /-- The engine was busy at the last poll (a busy-to-idle transition reads the diagnostics). -/
   wasBusy : Bool := true
+  /-- When the engine last went busy (ms). -/
   busySinceMs : Nat := 0
+  /-- The engine label last sent (`supervised ✓`, …). -/
   label : String := ""
+  /-- The engine error last announced (an error is announced once). -/
   shownError : Option String := none
   /-- One automatic restart is allowed until the engine next reaches idle cleanly. -/
   armed : Bool := true
+  /-- When the scheduled restart runs (ms; `none`: none scheduled). -/
   restartAt : Option Nat := none
+  /-- The id of the last goals request. -/
   goalsReq : Nat := 0
-  /-- (position, op epoch, width) of the last goals request (P5: the position is the pinned
+  /-- (position, op epoch, width) of the last goals request (the position is the pinned
   one when the infoview is pinned). -/
   goalsKey : Option (Pos × Nat × Nat) := none
   /-- `IDEIL_INFOVIEW_AUTO=off` disables auto-show (read once; `none` until then). -/
@@ -154,62 +178,66 @@ structure Local where
   checkWanted : Bool := false
   /-- The automatic check after open has been decided. -/
   openCheckDone : Bool := false
-  /-- F-2: checks / replays re-run after a lost answer (at most 2 for this document). -/
+  /-- Checks / replays re-run after a lost answer (at most 2 for this document). -/
   kernelRetries : Nat := 0
   /-- A lean4lean replay is due on the next idle poll. -/
   routeWanted : Bool := false
   /-- lean4lean errors for the current version, shown with the engine's diagnostics. -/
   kernelDiags : Array Engine.Diagnostic := #[]
+  /-- The first kernel and check labels were sent. -/
   kernelLabelSent : Bool := false
-  /-- WP-05: project info shown (warning message, toolchain tag). -/
+  /-- The project info was shown (warning message, toolchain tag). -/
   projectShown : Bool := false
+  /-- ` [toolchain]` after the engine label for a project on another toolchain (or `""`). -/
   toolchainTag : String := ""
+  /-- The project had a setup warning: the next finished build restarts the engine. -/
   projectWarning : Bool := false
-  /-- WP-05: last build output sent (line count, finished, elapsed tenths). -/
+  /-- Last build output sent (line count, finished, elapsed tenths of a second). -/
   buildSent : Option (Nat × Bool × Nat) := none
-  -- P3 begin
   /-- Lines of the text last handed to the engine (`openDoc` / `update` / restart): the text
   semantic tokens describe, kept with them for the per-line stale check. -/
   sentLines : Array String := #[]
   /-- When the last semantic-tokens request went out (ms). -/
   lastSemMs : Nat := 0
-  -- P3 end
-  -- P7 begin
   /-- The last `State.navReq?` id started (or answered without the engine). -/
   navSeen : Nat := 0
   /-- When the bridge first saw the pending request (id, ms): completion waits 150 ms. -/
   navFirstSeen : Option (Nat × Nat) := none
-  -- P7 end
-  -- E1b begin
   /-- When the last `declStatus` request went out (ms). -/
   lastDeclMs : Nat := 0
   /-- Last declaration statuses (op epoch, line texts) before the kernel merge. -/
   lastDecl? : Option (Nat × Array String × Engine.DeclStatuses) := none
-  /-- Last lean4lean route outcome and checker verdict, with their op epochs. -/
+  /-- Last lean4lean route outcome, with its op epoch. -/
   lastRoute? : Option (Nat × Kernel.Route.Outcome) := none
+  /-- Last checker verdict, with its op epoch. -/
   lastVerdict? : Option (Nat × Kernel.Verify.Verdict) := none
-  /-- Op epochs of the route / check runs last started. -/
+  /-- Op epoch of the lean4lean replay last started. -/
   routeRunEpoch? : Option Nat := none
+  /-- Op epoch of the check last started. -/
   checkRunEpoch? : Option Nat := none
   /-- A kernel run for the current epoch was in flight at the last poll. -/
   kernelRunning : Bool := false
   /-- Last progress line sent (`none`: nothing sent yet for this document). -/
   lastProgress : Option (Option Nat) := none
-  -- E1b end
-  -- round 4 B1 begin
-  /-- The last blueprint mirror sent: (detected, outDir, url?, serving, building, exit?, outExists). -/
+  /-- The last blueprint mirror sent: (detected, outDir, url?, serving, building, exit?,
+  outExists). -/
   bpSent : Option (Bool × String × Option String × Bool × Bool × Option UInt32 × Bool) := none
   /-- `<outDir>/index.html` exists (checked on detection and when a blueprint run ends). -/
   bpOutExists : Bool := false
-  /-- The build slot's blueprint run was seen building (to refresh `bpOutExists` when it ends). -/
+  /-- The build slot's blueprint run was seen building (to refresh `bpOutExists` when it
+  ends). -/
   bpWasBuilding : Bool := false
-  -- round 4 B1 end
-  /-- Round 5 B9: the `seq` of the last finished blueprint build sent. -/
+  /-- The `seq` of the last finished blueprint build sent. -/
   bpFinSent : Nat := 0
 
+/-- The engine bridge: its configuration, the refs it shares with its tasks and its UI-thread
+state. `EngineBridge.hooks` turns it into the editor's `Hooks`. -/
 structure Bridge where
+  /-- The configuration (fixed for the run). -/
   cfg : Config
+  /-- The refs the background tasks write. -/
   sh : Shared
+  /-- The state only the UI thread touches. -/
   loc : IO.Ref Local
 
 end EngineBridge

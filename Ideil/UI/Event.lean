@@ -15,8 +15,8 @@ button, the clock tick and the answer of an asynchronous job (`AppMsg`).
 
 It is defined here, in the user interface's layer, because `app` carries the user interface's
 message type; the terminal layer below knows only `InputEvent`, and `Event.ofInput` embeds one in
-the other. The name stays in the `Ideil.Term` namespace, where the shells and the tests have always
-found it.
+the other. The name is in the `Ideil.Term` namespace, beside `InputEvent`, where the shells and
+the tests refer to it.
 -/
 
 namespace Ideil.Term

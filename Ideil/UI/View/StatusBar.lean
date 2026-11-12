@@ -24,6 +24,7 @@ open Ideil.Core Ideil.Term
 
 open Ideil.Core.Text (padLeft oneLine)
 
+/-- The one-letter marker of a severity in the gutter's marker column. -/
 def severityMarker : Severity → Char
   | .error => 'E' | .warning => 'W' | .info => 'I'
 
@@ -44,7 +45,7 @@ def shortenPath (p : String) (w : Nat) : String :=
   "…" ++ String.ofList tail
 
 /-- The check label without its details: `check: declined: use of sorryAx` becomes
-`check: declined`, `check: con-leche ✓ 1279 (452 ms)` becomes `check: con-leche ✓` (QA2-01). -/
+`check: declined`, `check: con-leche ✓ 1279 (452 ms)` becomes `check: con-leche ✓`. -/
 def compactCheck (l : String) : String :=
   match l.splitOn ": " with
   | k :: v :: _ :: _ => s!"{k}: {v}"
@@ -52,7 +53,7 @@ def compactCheck (l : String) : String :=
     | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
     | _ => l
 
-/-- F-1 (QA6-114): the check label as shown. A pass (`✓`) is about the saved file's
+/-- The check label as shown. A pass (`✓`) is about the saved file's
 declarations that elaborated: with unsaved edits it reads `check: - (unsaved)`, and with an
 error in the file `partial` instead of the check mark. -/
 def checkShown (s : State) : String :=
@@ -62,22 +63,23 @@ def checkShown (s : State) : String :=
   else if s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
   else l
 
-/-- Round 4 C1: the plain status bar's language part (` | Markdown`): non-Lean tabs only (a Lean
+/-- The plain status bar's language part (` | Markdown`): non-Lean tabs only (a Lean
 tab's bar stays as it was; the chrome bar always shows `{} <language>`). -/
 def statusLangPart (s : State) : String :=
-  if s.cur.lang == .lean || s.cur.kind != .text then "" else " | " ++ s.cur.lang.name  -- F-1 (QA7-111)
+  if s.cur.lang == .lean || s.cur.kind != .text then "" else " | " ++ s.cur.lang.name
 
 /-- Status bar. The path is shortened (from the left) so the cursor position and
-the engine, kernel and check labels always fit (QA1-08); `F1 help` is appended
+the engine, kernel and check labels always fit; `F1 help` is appended
 when there is room. -/
 def statusPlain (s : State) (slot? : Option (Nat × Bool) := none) : String :=
-  -- several tabs: `[2/3]` after the name (WP2-C); one document: today's text. F1b (QA5-05):
-  -- the counter goes first when the bar is too narrow (the tab bar shows the tabs anyway)
+  -- several tabs: `[2/3]` after the name; one document: no counter. The counter is dropped
+  -- first when the bar is too narrow (the tab bar shows the tabs anyway)
   let tabs := if s.docs.size > 1 then s!"  [{s.active + 1}/{s.docs.size}]" else ""
-  -- round 4 C4: the focused group (` G1` / ` G2`) after the counter while split
-  let tabs := if s.isSplit then (if tabs.isEmpty then "  " else tabs ++ " ") ++ s!"G{s.activeGroup + 1}" else tabs
+  -- the focused group (` G1` / ` G2`) after the counter while split
+  let tabs := if s.isSplit then (if tabs.isEmpty then "  " else tabs ++ " ") ++
+    s!"G{s.activeGroup + 1}" else tabs
   let nameW? := slot?.map (·.1)
-  -- FV (QA7-505): the chrome bar's slot also says whether the counter is kept
+  -- the chrome bar's slot also says whether the counter is kept
   match slot? with
   | some (_, keep) => statusTextWith s (if keep then tabs else "") nameW?
   | none =>
@@ -88,12 +90,12 @@ where
     let p := s.buf.cur
     let dirty := if s.dirty then "*" else ""
     let ro := if s.readOnly then " [read-only]" else ""
-    -- F-3 (QA6-308): a diff tab counts its changes (F8 / Shift-F8 go through them)
+    -- a diff tab counts its changes (F8 / Shift-F8 go through them)
     let ro := match s.cur.kind.diff? with
       | some d => let n := d.changeStarts.size; s!"{ro}  {n} change{if n == 1 then "" else "s"}"
       | none => ro
     let mid := s!"{tabs}{ro}  Ln {p.line + 1}, Col {p.col + 1}  "
-    -- E4b: the supervised engine's ` (pid N) rss=NM` is shown only when the whole bar fits
+    -- the supervised engine's ` (pid N) rss=NM` is shown only when the whole bar fits
     -- with it (full file name included); otherwise the label is cut before it and the rules
     -- below apply as for any other label
     let engFull := s.engineLabel
@@ -105,59 +107,70 @@ where
         fullRight.length ≤ s.cols then engFull else engShort
     let right := s!"| {eng} | {s.kernelLabel} | {checkShown s}"
     -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
-    -- would overflow; the full text goes to the message line when it arrives (QA2-01)
-    let right := if ("IDEiL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then right
+    -- would overflow; the full text goes to the message line when it arrives
+    let right := if ("IDEiL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then
+      right
       else s!"| {eng} | {s.kernelLabel} | {compactCheck (checkShown s)}"
     let fixed := "IDEiL  ".length + dirty.length + mid.length + right.length
     -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
-    -- FV (QA7-505): the chrome bar passes the file label's slot (`nameW?`), so the name does not
+    -- the chrome bar passes the file label's slot (`nameW?`), so the name does not
     -- change with the engine text
-    let name := shortenPath s.doc.displayName (nameW?.getD (max (s.cols - fixed) (min (base.length + 1) 16)))
+    let name :=
+      shortenPath s.doc.displayName (nameW?.getD (max (s.cols - fixed) (min (base.length + 1) 16)))
     let base := s!"IDEiL  {name}{dirty}{mid}{right}"
-    -- E3: ` | 1 fix (Alt-Enter)` when it fits (before the git part and the help hint)
+    -- ` | 1 fix (Alt-Enter)` when it fits (before the git part and the help hint)
     let fixPart := if s.fixesStatus.isEmpty then "" else s!" | {s.fixesStatus}"
-    let base := if !fixPart.isEmpty && base.length + fixPart.length ≤ s.cols then base ++ fixPart else base
-    -- WP3-U6: ` | ⑂ main` only when the whole status fits with it (it is dropped first)
+    let base := if !fixPart.isEmpty && base.length + fixPart.length ≤ s.cols then base ++
+      fixPart else base
+    -- ` | ⑂ main` only when the whole status fits with it (it is dropped first)
     let gitPart := if s.git.branch.isEmpty then "" else s!" | ⑂ {s.git.branch}"
     let base := if !gitPart.isEmpty && name == s.doc.displayName && eng == engFull &&
-        right == s!"| {eng} | {s.kernelLabel} | {checkShown s}" && base.length + gitPart.length ≤ s.cols
+        right == s!"| {eng} | {s.kernelLabel} | {checkShown s}" &&
+          base.length + gitPart.length ≤ s.cols
       then base ++ gitPart else base
-    -- round 4 B5: ` | ? N sorries` after the git part when it fits (dropped before git)
-    let soPart := let t := Chrome.sorryItem s.sorries; if t.isEmpty || s.prefs.chrome.statusItems then "" else " | " ++ t
-    let base := if !soPart.isEmpty && base.length + soPart.length ≤ s.cols then base ++ soPart else base
-    -- round 4 C1: ` | Markdown` for a non-Lean tab when it fits (dropped first)
+    -- ` | ? N sorries` after the git part when it fits (dropped before git)
+    let soPart := let t := Chrome.sorryItem s.sorries; if t.isEmpty ||
+      s.prefs.chrome.statusItems then "" else " | " ++ t
+    let base := if !soPart.isEmpty && base.length + soPart.length ≤ s.cols then base ++ soPart else
+      base
+    -- ` | Markdown` for a non-Lean tab when it fits (dropped first)
     let langPart := statusLangPart s
-    let base := if !langPart.isEmpty && base.length + langPart.length ≤ s.cols then base ++ langPart else base
-    -- round 4 B1: ` | blueprint [:port]` when the workspace has one and it fits (dropped before git)
-    let bpPart := let b := Chrome.blueprintPlain (Chrome.bpOf s); if b.isEmpty || s.prefs.chrome.statusItems then "" else " | " ++ b
-    let base := if !bpPart.isEmpty && base.length + bpPart.length ≤ s.cols then base ++ bpPart else base
+    let base := if !langPart.isEmpty && base.length + langPart.length ≤ s.cols then base ++
+      langPart else base
+    -- ` | blueprint [:port]` when the workspace has one and it fits (dropped before git)
+    let bpPart := let b := Chrome.blueprintPlain (Chrome.bpOf s); if b.isEmpty ||
+      s.prefs.chrome.statusItems then "" else " | " ++ b
+    let base := if !bpPart.isEmpty && base.length + bpPart.length ≤ s.cols then base ++ bpPart else
+      base
     let help := " | F1 help"
     if base.length + help.length ≤ s.cols then base ++ help else base
 
-/-- FV (QA7-505): the engine label's room when the chrome bar's file label slot is decided: the
+/-- The engine label's room when the chrome bar's file label slot is decided: the
 longest label seen in practice (`external ◦ L1 [v4.34.1] (updating…)` is 35). -/
 def chromeEngineReserve : Nat := 36
 
-/-- FV (QA7-505): the width of the chrome bar's file label slot (`left`: `Chrome.statusLeft`):
+/-- The width of the chrome bar's file label slot (`left`: `Chrome.statusLeft`):
 the name (and whether the tab counter is kept) as `statusPlain` shows them with every right
-item dropped and the engine label (without its ` (pid N) rss=NM` tail) given `chromeEngineReserve` cells. It depends on the window width,
-the left items, the tab counter, the cursor item and the kernel / check labels, not on the engine
-text, so the label (`…/Defs.lean` or `RokickiConstant/Defs.lean`) stays put across engine updates. -/
+item dropped and the engine label (without its ` (pid N) rss=NM` tail) given
+`chromeEngineReserve` cells. It depends on the window width, the left items, the tab counter,
+the cursor item and the kernel / check labels, not on the engine text, so the label
+(`…/Defs.lean` or `RokickiConstant/Defs.lean`) stays put across engine updates. -/
 def chromeNameSlot (s : State) (left : String) : Nat × Bool :=
   let dn := s.doc.displayName
   let eng := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
-  let eng := eng ++ String.ofList (List.replicate (chromeEngineReserve - min chromeEngineReserve eng.length) ' ')
+  let eng := eng ++
+    String.ofList (List.replicate (chromeEngineReserve - min chromeEngineReserve eng.length) ' ')
   let r := { s with git := { s.git with branch := "" }, engineLabel := eng,
                     cols := s.cols - min s.cols (left.length + 2) }
   let t := statusPlain r
-  -- the widest `shortenPath dn w` that the reference bar shows right after `IDEiL  `, and whether
-  -- it kept the tab counter (`  [i/n]`, dropped first when the bar is narrow)
+  -- the widest `shortenPath dn w` that the reference bar shows right after `IDEiL  `, and
+  -- whether it kept the tab counter (`  [i/n]`, dropped first when the bar is narrow)
   let w := ((List.range (dn.length + 1)).reverse.find? fun w =>
     (t.splitOn ("IDEiL  " ++ shortenPath dn w)).length > 1).getD dn.length
   (w, s.docs.size ≤ 1 || (t.splitOn s!"  [{s.active + 1}/{s.docs.size}]").length > 1)
 
-/-- WP3-U8: `IDEiL  ⑂ main  ⊗ 2 ⚠ 0  name  Ln …  | engine | …  Spaces: 2  UTF-8  LF  {} lean4`.
+/-- `IDEiL  ⑂ main  ⊗ 2 ⚠ 0  name  Ln …  | engine | …  Spaces: 2  UTF-8  LF  {} lean4`.
 The branch moves to the left; the right items are dropped (Spaces, UTF-8, LF, `{} lean4`)
 before the file name is shortened. -/
 def statusChrome (s : State) : String := Id.run do
@@ -165,32 +178,39 @@ def statusChrome (s : State) : String := Id.run do
   let s0 := { s with git := { s.git with branch := "" } }
   let ps := Chrome.statusRightParts s
   let mut best := ""
-  -- F-3 (QA6-305): the `N fixes` part is dropped last: first look for a bar that keeps it
+  -- the `N fixes` part is dropped last: first look for a bar that keeps it
   -- (dropping Spaces / UTF-8 / LF / `{} lean4` as needed), then for one without it
   let fixes := s.fixesStatus
-  -- FV (QA7-505): the file label's slot is fixed per layout (`chromeNameSlot`): the bars below keep
-  -- it, so the label and the items after it up to the engine label do not move as the engine text
-  -- changes length; only a bar that does not fit with it at all shortens the name further (`slot?`
-  -- none: the pre-FV rule)
+  -- the file label's slot is fixed per layout (`chromeNameSlot`): the bars below keep it, so
+  -- the label and the items after it up to the engine label do not move as the engine text
+  -- changes length; only a bar that does not fit with it at all shortens the name further
+  -- (`slot?` none: the name as short as the bar needs)
   let slot := chromeNameSlot s left
   let mut found := false
   for slot? in [some slot, none] do
-    let shown := match slot? with | some (w, _) => shortenPath s.doc.displayName w | none => s.doc.displayName
+    let shown := match slot? with
+      | some (w, _) => shortenPath s.doc.displayName w
+      | none => s.doc.displayName
     for needFix in (if fixes.isEmpty then [false] else [true, false]) do
       found := false
       for k in [0:ps.size + 1] do
-        let right := if k == ps.size then "" else "  " ++ "  ".intercalate (ps.extract k ps.size).toList
-        -- round 4 C1: when the bar is too wide with the supervised engine's ` (pid N) rss=NM`
+        let right := if k == ps.size then "" else "  " ++
+          "  ".intercalate (ps.extract k ps.size).toList
+        -- when the bar is too wide with the supervised engine's ` (pid N) rss=NM`
         -- tail (which `fitStatus` drops first anyway), try it without the tail
         let short := match s0.engineLabel.splitOn " (pid " with
           | a :: _ :: _ => some { s0 with engineLabel := a }
           | _ => none
         for s1 in [s0] ++ short.toList do
-          let core := statusPlain { s1 with cols := s.cols - min s.cols (left.length + 2 + right.length) } slot?
-          let core := if core.endsWith " | F1 help" then (core.dropEnd " | F1 help".length).toString else core
-          -- round 4 C1: the right items carry `{} <language>`
+          let core :=
+            statusPlain { s1 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
+              slot?
+          let core := if core.endsWith " | F1 help" then
+            (core.dropEnd " | F1 help".length).toString else core
+          -- the right items carry `{} <language>`
           let lp := statusLangPart s
-          let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else core
+          let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else
+            core
           let t := if core.startsWith "IDEiL  " then
               "IDEiL  " ++ left ++ "  " ++ (core.drop "IDEiL  ".length).toString ++ right
             else core ++ right
@@ -209,16 +229,16 @@ def statusChrome (s : State) : String := Id.run do
 
 /-- Status bar: `statusPlain`, or with `prefs.chrome.statusItems` `statusChrome`. -/
 def statusText (s : State) : String :=
-  -- F (QA6-513): in the GUI one cell of padding, so the first item clears the window's rounded
+  -- in the GUI one cell of padding, so the first item clears the window's rounded
   -- bottom-left corner
   let pad := if s.isGui then " " else ""
   fitStatus (pad ++ if s.prefs.chrome.statusItems then statusChrome s else statusPlain s) s.cols
 where
-  /-- F-2 (QA6-213): a bar still wider than `cols` loses the supervised ` (pid N) rss=NM` tail
+  /-- A bar still wider than `cols` loses the supervised ` (pid N) rss=NM` tail
   first, then whole items from the right (cut at the last ` | ` or two-space separator that
   fits), never a label in the middle. -/
   fitStatus (t : String) (cols : Nat) : String := Id.run do
-    if Ideil.Term.listWidth t.toList ≤ cols then return t  -- round 4 B1: cells (`▤` is wide)
+    if Ideil.Term.listWidth t.toList ≤ cols then return t  -- cells (`▤` is wide)
     let t := match t.splitOn " (pid " with
       | a :: b :: rest =>
         let tail := " (pid ".intercalate (b :: rest)
@@ -242,8 +262,7 @@ def maxMessageRows : Nat := 3
 def messageFg : Severity → Color := Theme.messageFgDefault
 
 /-- Message line: a transient message, else the diagnostic at the cursor. A long message
-wraps onto up to 3 rows, growing upwards over the editor but never over the cursor's row
-(QA1-09). -/
+wraps onto up to 3 rows, growing upwards over the editor but never over the cursor's row. -/
 def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let th := s.theme
   let cols := l.message.w
@@ -258,18 +277,19 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       let ds := s.diagsOnLine cur.line
       -- prefer the diagnostic under (or just before) the cursor, else the most
       -- severe one on the line
-      let under (d : Diag) := d.covers cur.line cur.col || (cur.col > 0 && d.covers cur.line (cur.col - 1))
+      let under (d : Diag) := d.covers cur.line cur.col ||
+        (cur.col > 0 && d.covers cur.line (cur.col - 1))
       (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
         (s!"{d.severity.word}: {oneLine d.message}", ({ fg := th.messageFg d.severity } : Style))
   -- nothing to say and no room for `| F1 help` in the status bar: a dim hint on the right of
-  -- the message line, so help is discoverable at 80 columns (QA2-03)
+  -- the message line, so help is discoverable at 80 columns
   if msg?.isNone && s.mode == .normal && !(statusText s).endsWith "F1 help" && cols ≥ 20 then
     scr := scr.putStr msgRow (cols - 8) "F1 help" th.dim
   if let some (text, st) := msg? then
     let pieces := wrapLine cols text
     let curRow := s.buf.cur.line - s.scrollLine
-    -- P4: with the find bar open the message keeps to its own row (the bar sits above it)
-    -- F-1 (QA6-122): and the editor keeps at least as many rows as the message covers
+    -- with the find bar open the message keeps to its own row (the bar sits above it)
+    -- and the editor keeps at least as many rows as the message covers
     let n := if l.find.h > 0 then 1 else
       max 1 (min (min (min pieces.size maxMessageRows) (l.text.h - curRow)) ((l.text.h + 1) / 2))
     for i in [0:n] do
@@ -278,9 +298,10 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       scr := scr.putStr row 0 (pieces.getD i "") st
   return scr
 
-/-- Status bar. -/
+/-- Status bar: `statusText` on the status row in the `status` style. -/
 def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen :=
   let bar := s.theme.status
-  (scr.fill l.status.y 0 l.status.w { ch := ' ', style := bar }).putStr l.status.y 0 (statusText s) bar
+  (scr.fill l.status.y 0 l.status.w { ch := ' ', style := bar }).putStr l.status.y 0
+    (statusText s) bar
 
 end Ideil.UI

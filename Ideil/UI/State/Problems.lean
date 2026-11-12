@@ -19,9 +19,9 @@ open Ideil.Core
 
 namespace State
 
--- P4 begin: the Problems tab's rows
+/-! ### The Problems tab's rows -/
 
-/-- F1b (QA5-03): a document's name in the Problems tab: relative to the workspace root when
+/-- A document's name in the Problems tab: relative to the workspace root when
 it is inside it, else the file name of an absolute path. -/
 def problemLabel (s : State) (p : System.FilePath) : String :=
   let root := s.tree.root
@@ -33,12 +33,12 @@ def problemLabel (s : State) (p : System.FilePath) : String :=
 entries about files that are not open. -/
 def problems (s : State) : Array Problem := Id.run do
   let mut out : Array Problem := #[]
-  for d in s.allDocs do  -- round 4 C4: both groups
+  -- both groups' tabs
+  for d in s.allDocs do
     let ds := d.diagnostics.qsort fun a b => decide (a.start < b.start)
-    let label := s.problemLabel d.doc.path  -- F1b (QA5-03)
+    let label := s.problemLabel d.doc.path
     for x in ds do
       out := out.push { severity := x.severity, path := d.doc.path, label,
-
                         pos := x.start, message := x.message }
   for e in s.build.data.entries do
     let isOpen := if e.file.isEmpty then e.inOpenFile
@@ -54,10 +54,9 @@ def problems (s : State) : Array Problem := Id.run do
                       label := file, pos := ⟨e.line - 1, e.col⟩, message := msg }
   return out
 
--- P4 end
+/-! ### The outline's empty text -/
 
--- F12 begin
-/-- Round 5 F-12 (QA8-102): what the sidebar's OUTLINE says when the tab has no symbols: nothing
+/-- What the sidebar's OUTLINE says when the tab has no symbols: nothing
 on a tab that is not text (web page, Welcome, theme editor, diff, image: no outline to have);
 `(symbols unavailable)` only before a text tab's first outline (no engine request); otherwise
 `(no symbols)` / `(no symbols yet)`. -/
@@ -66,9 +65,9 @@ def outlineEmptyText (s : State) : Option String :=
   let noEngine := s.readOnly || s.engineLabel.startsWith "engine: off"
   let computed := s.cur.symbolsGot.isSome || s.cur.symbolsSynAt.isSome
   some (if noEngine && !computed then "   (symbols unavailable)"
-    else if !s.cur.lang.hasEngine || noEngine then "   (no symbols)"  -- round 4 C1: computed, none found
+    -- computed, none found; or no engine to ask for more
+    else if !s.cur.lang.hasEngine || noEngine then "   (no symbols)"
     else "   (no symbols yet)")
--- F12 end
 
 end State
 

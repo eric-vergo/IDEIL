@@ -15,7 +15,7 @@ reducer only reads and updates this mirror.
 
 namespace Ideil.UI
 
-/-- Round 4 B1: what the engine bridge mirrors about the blueprint (`EngineUpdate.blueprint`);
+/-- What the engine bridge mirrors about the blueprint (`EngineUpdate.blueprint`);
 `none` fields are left unchanged. `url?` / `exit?` are `some none` to clear. -/
 structure BlueprintUpdate where
   /-- The workspace has a Verso blueprint (`Workspace.blueprint?`). -/
@@ -32,33 +32,43 @@ structure BlueprintUpdate where
   exit? : Option (Option UInt32) := none
   /-- `<outDir>/index.html` exists. -/
   outExists? : Option Bool := none
-  /-- Round 5 B9: a blueprint build finished (once per run: its `seq`). -/
+  /-- A blueprint build finished (once per run: its `seq`). -/
   finished? : Option BlueprintFinished := none
 deriving Repr, BEq, Inhabited
 
-/-- Round 4 B1: what `Blueprint: Open…` waits for once its build / serve lands
-(`RunBlueprint.firePending`): the web tab (B3/B8), the browser. -/
+/-- What `Blueprint: Open…` waits for once its build / serve lands
+(`RunBlueprint.firePending`, on a tick once the server's URL is known). -/
 structure BlueprintPending where
+  /-- Open the site in a web tab. -/
   web : Bool := false
+  /-- Open the site in the system's browser. -/
   browser : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- Round 4 B1: the blueprint as the reducer sees it (`State.blueprint`, mirrored by
+/-- The blueprint as the reducer sees it (`State.blueprint`, mirrored by
 `BlueprintUpdate`). -/
 structure BlueprintState where
+  /-- The workspace has a Verso blueprint. -/
   detected : Bool := false
+  /-- Its `_out/site/html-multi` directory (empty when none). -/
   outDir : String := ""
+  /-- The preview server's URL while it runs. -/
   url? : Option String := none
+  /-- `vbp build --serve` runs (building or serving). -/
   serving : Bool := false
+  /-- A `vbp build` runs (also the serve run's build phase, until its URL is printed). -/
   building : Bool := false
+  /-- Exit code of the last finished blueprint build. -/
   lastExit? : Option UInt32 := none
+  /-- `<outDir>/index.html` exists. -/
   outExists : Bool := false
+  /-- What `Blueprint: Open…` opens once the build or server lands (`none`: nothing waits). -/
   pendingOpen : Option BlueprintPending := none
-  /-- Round 5 B9: whether the site is up to date with its sources (`RunBlueprintFresh`). -/
+  /-- Whether the site is up to date with its sources (`RunBlueprintFresh`). -/
   freshness : Freshness := .unknown
-  /-- Round 5 B9: the last finished build the bridge reported (the reducer acts on a new `seq`). -/
+  /-- The last finished build the bridge reported (the reducer acts on a new `seq`). -/
   finished? : Option BlueprintFinished := none
-  /-- Round 5 B9: the status item's freshness suffix (`stale: Cayley, Main`, `rebuilding`, …). -/
+  /-- The status item's freshness suffix (`stale: Cayley, Main`, `rebuilding`, …). -/
   freshLabel : String := ""
 deriving Repr, BEq, Inhabited
 
@@ -70,9 +80,9 @@ def apply (b : BlueprintState) (u : BlueprintUpdate) : BlueprintState :=
            url? := u.url?.getD b.url?, serving := u.serving?.getD b.serving,
            building := u.building?.getD b.building, lastExit? := u.exit?.getD b.lastExit?,
            outExists := u.outExists?.getD b.outExists,
-           finished? := u.finished?.orElse fun _ => b.finished? }  -- round 5 B9
+           finished? := u.finished?.orElse fun _ => b.finished? }
 
-/-- The server's port (`:8123`) from its URL. -/
+/-- The server's port (`8123` for `http://localhost:8123/`), read from its URL. -/
 def port? (b : BlueprintState) : Option Nat := b.url?.bind fun u =>
   match u.splitOn "://" with
   | [_, rest] => match ((rest.splitOn "/").headD "").splitOn ":" with
