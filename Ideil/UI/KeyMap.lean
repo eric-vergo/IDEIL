@@ -389,6 +389,23 @@ def guiBindingFor (c : Command) : Option Binding :=
 def shellKeysFor (gui : Bool) (c : Command) : Array String :=
   if gui then guiKeysFor c else tuiKeysFor c
 
+/-- The key a message names for command `c` in this shell (`gui`): the first of
+`shellKeysFor`, so the text follows the key map (the macOS app's own keys included); the
+command's palette title when `c` has no key there. -/
+def keyName (gui : Bool) (c : Command) : String :=
+  ((shellKeysFor gui c)[0]?).getD c.title
+
+/-- A literal key that a mode handles itself (not a command of the key map: a dialog's or the
+scratchpad's `Ctrl-L`), as this shell names it: in the macOS app `Ctrl-` is written `Cmd-`
+(the app reads Cmd as Ctrl), except for the keys macOS owns (`macLabel`). -/
+def shellLiteral (gui : Bool) (l : String) : String :=
+  if macGui gui then macLabel l else l
+
+/-- Every key of `c` in this shell, joined by ` or ` (`keyName` when there is none). -/
+def keyNames (gui : Bool) (c : Command) : String :=
+  let ks := shellKeysFor gui c
+  if ks.isEmpty then keyName gui c else " or ".intercalate ks.toList
+
 /-- One key-reference line per command that has terminal keys: `keys  title`. -/
 
 def referenceLines (gui : Bool := false) : Array String :=

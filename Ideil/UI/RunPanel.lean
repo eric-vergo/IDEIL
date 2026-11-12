@@ -184,7 +184,10 @@ def replaceCurrent (s : State) : State × Array Cmd :=
 def replaceAllMatches (s : State) : State × Array Cmd :=
   let s := s.findRefresh
   match s.find? with
-  | none => ({ (s.findOpen true) with message := "Type the replacement, then Alt-Enter" }, #[])
+  | none =>
+    -- the terminal's find bar replaces all with its own Alt-Enter
+    let key := if s.isGui then s.keyOf .replaceAll else "Alt-Enter"
+    ({ (s.findOpen true) with message := s!"Type the replacement, then {key}" }, #[])
   | some f =>
     let n := f.hits.size
     if n == 0 then s.say (if f.query.isEmpty then "Type to find" else "No results") else

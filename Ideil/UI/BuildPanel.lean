@@ -122,15 +122,15 @@ def firstLine (p : BuildPanel) (body : Nat) : Nat :=
 /-- Draw the pane at column `x`, row `top`, `cols` wide and `h` rows high: the header row
 (` Build: <summary>` and the keys), then the output from `firstLine` on, the selected entry's
 line and the error lines highlighted, blueprint progress lines dimmed. -/
-def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := Theme.dark) :
-    Screen := Id.run do
+def draw (scr : Screen) (p : BuildPanel) (x top cols h : Nat) (th : Theme := Theme.dark)
+    (nextKey : String := "Ctrl-E") (buildKey : String := "F7") : Screen := Id.run do
   if h == 0 then return scr
   let mut scr := scr
   let hdrStyle := th.panelHeader
   scr := scr.fill top x cols { ch := ' ', style := hdrStyle }
   let nErr := (p.data.entries.filter (·.isError)).size
   let keys := if p.data.running then "Esc hides"
-    else if nErr > 0 then "Ctrl-E next error, Esc hides" else "F7 rebuild, Esc hides"
+    else if nErr > 0 then s!"{nextKey} next error, Esc hides" else s!"{buildKey} rebuild, Esc hides"
   scr := scr.putStr top x s!" Build: {p.data.summary}  ({keys})" hdrStyle cols
   let body := h - 1
   let lines := p.data.lines

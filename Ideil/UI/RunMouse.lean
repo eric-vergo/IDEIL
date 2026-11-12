@@ -334,7 +334,7 @@ def hunkTreeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
           let (s', cs) := s.edit (fun _ => (Buffer.ofLines lines).setCursor ⟨cur, 0⟩) .other
           some
             (s'.withMessage
-              s!"Hunk reverted ({s.shellKey "Ctrl-S"} saves, {s.shellKey "Ctrl-Z"} undoes)", cs)
+              s!"Hunk reverted ({s.keyOf .save} saves, {s.keyOf .undo} undoes)", cs)
   | _, _ => s.treeMsg m
 
 /-- The GUI pointer rule of this module's targets: a hand over a thumb, a gutter mark, `‹` / `›`, a

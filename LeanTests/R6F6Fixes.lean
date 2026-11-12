@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.App
+import Ideil.UI.EngineBridge
 import Ideil.Project.Workspace
 import Ideil.Rt.Sysroot
 import Ideil.Project.Document
@@ -18,7 +19,7 @@ One section per fixed finding (`docs/qa/round7/FINDINGS-2.md`). Run from
 
 namespace R6F6Fixes
 
-open Ideil.UI
+open Ideil.Core Ideil.UI
 open LeanTests.Support (Check withTempDir)
 
 /-! ## A `lean-toolchain` that names no toolchain -/
@@ -63,9 +64,40 @@ private def pseudoSaveTests (check : Check) : IO Unit := do
       check s!"QA9-610 Document.save refuses {name} and writes nothing"
         (threw && !(← (dir / name).pathExists)) ""
 
+/-! ## Messages name the keys of the shell's key map -/
+
+private def keyMessageTests (check : Check) : IO Unit := do
+  let doc : EditorDoc := { buf := Buffer.ofString "def a := 1\n", doc := { path := "/p/R.lean" } }
+  let tui := State.ofDoc doc 120 40
+  let gui := { tui with isGui := true }
+  let has (t p : String) := (t.splitOn p).length > 1
+  -- the restore message (the row's example): the key map's Save and Undo for each shell
+  for (st, name) in [(tui, "terminal"), (gui, "GUI")] do
+    let (s1, _) := st.restoreRecovery "/p/R.lean" (some "def a := 2\n")
+    let want := s!"({KeyMap.keyName st.isGui .save} saves, {KeyMap.keyName st.isGui .undo} undoes)"
+    check s!"QA9-611 restore message names the {name}'s keys" (has s1.message want) s1.message
+  check "QA9-611 the terminal still says Ctrl-S; the macOS app its own key"
+    (KeyMap.keyName false .save == "Ctrl-S" &&
+     (!System.Platform.isOSX || KeyMap.keyName true .save == "Cmd-S")) (KeyMap.keyName true .save)
+  check "QA9-611 Restart Engine, eval warning and quit prompt follow the key map"
+    (has (Ideil.UI.EngineBridge.evalWarnMessage true) (KeyMap.keyName true .restartEngine) &&
+     has (Ideil.UI.EngineBridge.evalWarnMessage false) "Ctrl-R" &&
+     has gui.quitPromptFor (KeyMap.keyName true .quit)) gui.quitPromptFor
+  check "QA9-611 the split hint and the Find in Files hint follow the key map"
+    (has gui.splitHint (KeyMap.keyName true .quickOpen) &&
+     KeyMap.keyNames false .findInFiles == "Alt-Shift-F or Ctrl-K Ctrl-F") (gui.splitHint)
+  -- on macOS, no message of the GUI names a key with `Ctrl-` that the app binds with `Cmd-`
+  if System.Platform.isOSX then
+    let msgs := #[(gui.restoreRecovery "/p/R.lean" (some "x\n")).1.message, gui.quitPromptFor,
+      gui.splitHint, Ideil.UI.EngineBridge.evalWarnMessage true]
+    check "QA9-611 no Ctrl-S / Ctrl-Z / Ctrl-R / Ctrl-Q / Ctrl-P in the macOS app's messages"
+      (msgs.all fun m => ["Ctrl-S", "Ctrl-Z", "Ctrl-R", "Ctrl-Q", "Ctrl-P"].all (!has m ·))
+      (" | ".intercalate msgs.toList)
+
 /-- Every check of this file, in order (called by `ideil-gui-test`). -/
 def run (check : Check) : IO Unit := do
   toolchainTests check
   pseudoSaveTests check
+  keyMessageTests check
 
 end R6F6Fixes

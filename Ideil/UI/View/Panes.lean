@@ -132,7 +132,7 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
     else
       4 + Ideil.Term.listWidth
       (Panel.headerButtonCells s.panel.tab s.build.data.running l.panel.w).1.toList
-  let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme reserve
+  let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme reserve s.isGui
   let scr := if s.panel.tab == .terminal then Terminal.draw scr s.term l.panel s.theme else scr
   let scr := if s.panel.tab == .scratch then
     s.scratch.draw scr l.panel s.theme (Panel.buttonRows .scratch) else scr

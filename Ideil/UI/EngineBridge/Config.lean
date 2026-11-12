@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Engines
+import Ideil.UI.KeyMap
 
 /-!
 # Engine kind, configuration and guards
@@ -67,10 +68,11 @@ namespace EngineBridge
 def hasEval (text : String) : Bool :=
   (text.splitOn "\n").any fun l => (l.trimAsciiStart.copy).startsWith "#eval"
 
-/-- The `IDEIL_EVAL_GUARD=warn` message (the default). -/
-def evalWarnMessage : String :=
-  "#eval runs inside the editor; a runaway #eval cannot be stopped by Ctrl-R \
-    (IDEIL_EVAL_GUARD=external for the old behaviour)"
+/-- The `IDEIL_EVAL_GUARD=warn` message (the default), naming Restart Engine's key in the
+terminal (`gui` false) or the GUI (`KeyMap.keyName`). -/
+def evalWarnMessage (gui : Bool := false) : String :=
+  s!"#eval runs inside the editor; a runaway #eval cannot be stopped by \
+    {KeyMap.keyName gui .restartEngine} (IDEIL_EVAL_GUARD=external for the old behaviour)"
 
 /-- The embedded engine may import at most this many headers in one process
 (`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4, 0 = no limit): every header change, tab switch to
@@ -101,7 +103,8 @@ external engine (a deep recursion there aborts only a `lean` child, and Ctrl-R s
 loop), `off` says nothing; the supervised engine needs no warning. Returns the engine name to
 use and a message for the message line.
 -/
-def guardEngine (name : String) (path : System.FilePath) : IO (String × String) := do
+def guardEngine (name : String) (path : System.FilePath) (gui : Bool := false) :
+    IO (String × String) := do
   if name != "embedded" && name != "supervised" then return (name, "")
   -- a project on another toolchain has oleans this process (and the supervised worker, built
   -- with the same toolchain) cannot import: only the external engine works there; the
@@ -127,7 +130,7 @@ def guardEngine (name : String) (path : System.FilePath) : IO (String × String)
       s!"File has #eval: using the external engine (IDEIL_EVAL_GUARD=off keeps {name})")
   -- a runaway `#eval` in the worker dies with it on Ctrl-R: nothing to warn about
   if name == "supervised" then return (name, "")
-  return (name, evalWarnMessage)
+  return (name, evalWarnMessage gui)
 
 /-- The bridge's configuration, fixed for the run (from the command line and the environment). -/
 structure Config where
@@ -148,10 +151,12 @@ structure Config where
   checkTimeoutMs : Nat := 30000
   /-- Who type-checks declarations in the embedded engine. -/
   kernel : Kernel.Route.Mode := .cpp
+  /-- The GUI shell (its key names in the bridge's messages, `KeyMap.keyName`). -/
+  gui : Bool := false
 
 /-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message. -/
 def kindFor (cfg : Config) (path : System.FilePath) : IO (EngineKind × String) := do
-  let (name, msg) ← guardEngine cfg.kind.name path
+  let (name, msg) ← guardEngine cfg.kind.name path cfg.gui
   return ((EngineKind.parse? name).getD cfg.kind, msg)
 
 /-- Create the engine of `kind` for `path`, Lake-project aware. `.supervised` throws

@@ -51,7 +51,7 @@ def pin (s : State) : State × Array Cmd :=
   let info := s.cur.info.togglePin s.buf.cur
   let message := match info.pinned with
     | some p =>
-      s!"Infoview pinned at Ln {p.line + 1}, Col {p.col + 1} ({s.shellKey "Ctrl-K Ctrl-P"} unpins)"
+      s!"Infoview pinned at Ln {p.line + 1}, Col {p.col + 1} ({s.keyOf .pinInfoview} unpins)"
     | none => "Infoview unpinned"
   ({ s.modifyDoc (fun d => { d with info }) with message }, #[])
 

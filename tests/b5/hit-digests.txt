@@ -3,7 +3,7 @@ tabs-dirty e9c0363c992228f8 37797
 hover-tab fc13c73c2d6a3878 37797
 sidebar-hidden dd4e8c71bdc83b48 37527
 panel-problems bc74a9349f1e9056 38418
-panel-terminal 6b868ae14aa3cea9 28847
+panel-terminal 6a9f248e128ad840 28847
 infoview 4eae127a00c76516 28767
 split e712c8a0cda0df1f 38041
 split-panel-infoview ee63ceed6769f8f3 38420

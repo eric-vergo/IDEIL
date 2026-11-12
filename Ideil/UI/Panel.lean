@@ -7,6 +7,7 @@ import Ideil.UI.Layout
 import Ideil.UI.Search
 import Ideil.UI.Diff
 import Ideil.UI.Commands
+import Ideil.UI.KeyMap
 
 /-!
 # Bottom panel with tabs
@@ -309,7 +310,8 @@ def headerButtonAt (t : PanelTab) (running : Bool) (panelW col : Nat) : Option C
 
 /-- The Search tab's body: `Searching…`, a placeholder, or the hit rows with the match
 in the find bar's match colour. -/
-def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen := Id.run do
+def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : Bool := false) :
+    Screen := Id.run do
   let mut scr := scr
   let body := rc.h - 1
   if body == 0 then return scr
@@ -318,7 +320,7 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) : Screen
     return scr.putStr (rc.y + 1) rc.x s!" Searching… ({st.query})" th.dim rc.w
   if st.hits.isEmpty then
     let msg := if st.query.isEmpty then
-        " No search yet (Find in Files: Alt-Shift-F or Ctrl-K Ctrl-F)"
+        s!" No search yet (Find in Files: {KeyMap.keyNames gui .findInFiles})"
       else s!" No results for {st.query}"
     return scr.putStr (rc.y + 1) rc.x msg th.dim rc.w
   let n := st.hits.size
@@ -377,13 +379,16 @@ def fitHint (keys : String) (room : Nat) : String :=
 cells on the right the shell draws over afterwards (` ⤢ ×` and the ` [⟳]` / ` [+]` buttons): the
 key hint stops before them. -/
 def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Problem) (rc : Rect)
-    (th : Theme) (reserveRight : Nat := 0) : Screen := Id.run do
+    (th : Theme) (reserveRight : Nat := 0) (gui : Bool := false) : Screen := Id.run do
   if rc.isEmpty then return scr
   -- the button row (`[Cancel]` while a run is in progress) takes body row 0
   let bRows := buttonRows p.tab b.data.running
   -- the Build tab's body is the build panel (its header is replaced below)
   let mut scr :=
-    if p.tab == .build then b.draw scr rc.x (rc.y + bRows) rc.w (rc.h - bRows) th else scr
+    if p.tab == .build then
+      b.draw scr rc.x (rc.y + bRows) rc.w (rc.h - bRows) th (KeyMap.keyName gui .nextDiag)
+        (KeyMap.keyName gui .build)
+    else scr
   if bRows > 0 && rc.h > 1 then
     scr := scr.fill (rc.y + 1) rc.x rc.w Cell.blank
     scr := scr.putStr (rc.y + 1) rc.x (buttonCells p.tab b.data.running).1
@@ -398,14 +403,17 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
   let nErr := (b.data.entries.filter (·.isError)).size
   let keys := match p.tab with
     | .build => if b.data.running then "([Cancel] stops, Esc hides)"
-      else if nErr > 0 then "(F8 next, Esc hides)" else "(F7 rebuild, Esc hides)"
+      else if nErr > 0 then s!"({KeyMap.keyName gui .nextDiag} next, Esc hides)"
+      else s!"({KeyMap.keyName gui .build} rebuild, Esc hides)"
     | .problems => "(Enter jumps, Esc hides)"
     | .references => "(Enter jumps, Esc hides)"
-    | .terminal => "(F6 leaves, Alt-` hides)"
+    | .terminal =>
+      s!"({KeyMap.keyName gui .focusNext} leaves, {KeyMap.keyName gui .toggleTerminal} hides)"
     | .search => "(Enter jumps, Esc hides)"
     | .audit => "(Enter jumps into the Solution, Esc hides)"
-    | .scratch => "(Enter runs, Up/Down history, Ctrl-L clears, Esc leaves)"
-    | .sorries => "(Enter jumps, [Refresh] / F5 re-scan, Esc hides)"
+    | .scratch =>
+      s!"(Enter runs, Up/Down history, {KeyMap.shellLiteral gui "Ctrl-L"} clears, Esc leaves)"
+    | .sorries => "(Enter jumps, [Refresh] / F5 re-scan, Esc hides)"  -- the tab's own F5
   let kx := rc.x + tabsEnd + 2
   if kx + reserveRight < rc.x + rc.w then  -- never under the right-hand buttons
     let room := rc.x + rc.w - reserveRight - kx
@@ -419,7 +427,7 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
   let body := rc.h - 1 - bRows
   for i in [0:body] do
     scr := scr.fill (top + i) rc.x rc.w Cell.blank
-  if p.tab == .search then return Panel.drawSearch scr p rc th
+  if p.tab == .search then return Panel.drawSearch scr p rc th gui
   let (rows, styles) : Array String × Array Style := match p.tab with
     | .problems => (problems.map (·.row), problems.map fun q => { fg := (th.diag q.severity).fg })
     -- ✓ rows in the "added" colour, ✗ rows in the error colour, the verdict bold
@@ -433,7 +441,7 @@ def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Prob
       else if p.tab == .audit then " No audit yet (Comparator: Audit Challenge vs Solution)"
       else if p.tab == .sorries then
         " No sorry in the project's .lean files ([Refresh] / F5 re-scan)"
-      else " No references (Shift-F12 on an identifier lists them here)"
+      else s!" No references ({KeyMap.keyName gui .references} on an identifier lists them here)"
     if body > 0 then scr := scr.putStr top rc.x msg th.dim rc.w
     return scr
   let (sel, sc) := p.listPos.getD (0, 0)

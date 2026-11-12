@@ -82,7 +82,7 @@ def main (args : List String) : IO UInt32 := do
   let (root?, paths) ← Launch.splitArgs args  -- the first existing folder is the root
   let path := paths.headD ""
   -- the same launch rules as the terminal (`Launch.chooseEngine`)
-  let (name, startMsg) ← Launch.chooseEngine (← Launch.requested engine?) paths
+  let (name, startMsg) ← Launch.chooseEngine (← Launch.requested engine?) paths (gui := true)
   let kernelName := (← IO.getEnv "IDEIL_KERNEL").getD "cpp"
   let checkerName := (← IO.getEnv "IDEIL_CHECKER").getD "con-leche"
   let some kernel := Ideil.Kernel.Route.Mode.parse? kernelName
@@ -93,10 +93,12 @@ def main (args : List String) : IO UInt32 := do
   -- `off` keeps the bridge's build and blueprint parts (`offHooks`)
   let hooks ←
     if name == "off" then
-    pure (EngineBridge.offHooks (← EngineBridge.new { debounceMs, kernel, checker } path)) else
+    pure (EngineBridge.offHooks
+      (← EngineBridge.new { debounceMs, kernel, checker, gui := true } path)) else
     match EngineKind.parse? name with
     | some kind =>
-        pure (EngineBridge.hooks (← EngineBridge.new { kind, debounceMs, kernel, checker } path))
+        pure (EngineBridge.hooks
+          (← EngineBridge.new { kind, debounceMs, kernel, checker, gui := true } path))
     | none => IO.eprintln s!"unknown engine '{name}'\n{usage}"; return 2
   launchTrace "engine"
   let (cols, rows) := match ((← IO.getEnv "IDEIL_GUI_SIZE").getD "").splitOn "x" with

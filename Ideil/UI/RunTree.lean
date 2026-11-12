@@ -220,7 +220,8 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
     else
       let cur := s.buf.cur
       let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
-      (s'.withMessage s!"Restored {name} from {name}.ideil-recover (Ctrl-S saves, Ctrl-Z undoes)",
+      (s'.withMessage s!"Restored {name} from {name}.ideil-recover \
+        ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",
         cs)
 
 /-- `Event.app`: a directory listing for the tree, the workspace scan for quick open. -/

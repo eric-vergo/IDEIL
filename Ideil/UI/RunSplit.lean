@@ -114,7 +114,8 @@ def tabDragAutoScroll (s : State) (m : Mouse) : State := Id.run do
   return s
 
 /-- The hint drawn in a group with only the blank tab. -/
-def splitHint : String := "Open a file in this group (Ctrl-P) or drag a tab here"
+def splitHint (s : State) : String :=
+  s!"Open a file in this group ({s.keyOf .quickOpen}) or drag a tab here"
 
 /-- Editor columns now (the window without the sidebar and the infoview). -/
 def editorWidth (s : State) : Nat :=
@@ -146,7 +147,7 @@ def splitEditor (s : State) : State × Array Cmd :=
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   let blank := s.blankTab
   ({ s with other? := some { docs := s.docs, active := s.active }, docs := #[blank], active := 0,
-            activeGroup := 1, focus := .editor, message := s.shellKey splitHint },
+            activeGroup := 1, focus := .editor, message := s.splitHint },
    #[.docSwitched])
 
 /-- `View: Join Editors`: the other group's tabs after the focused group's (blank placeholder
@@ -167,13 +168,13 @@ def joinEditors (s : State) : State × Array Cmd :=
 
 /-- Focus the other group (a message without a split). -/
 def focusOtherGroup (s : State) : State × Array Cmd :=
-  if !s.isSplit then s.say s!"No other editor group ({s.shellKey "Ctrl-\\"} splits)"
+  if !s.isSplit then s.say s!"No other editor group ({s.keyOf .splitEditor} splits)"
   else s.focusGroup (1 - s.activeGroup)
 
 /-- Focus the first (`g = 0`) or second group. -/
 def focusGroupCmd (s : State) (g : Nat) : State × Array Cmd :=
   if g == 1 && !s.isSplit then
-    s.say s!"No second editor group ({s.shellKey "Ctrl-\\"} splits)"
+    s.say s!"No second editor group ({s.keyOf .splitEditor} splits)"
   else s.focusGroup g
 
 /-- `docs` without tab `i`, and the active index after it is gone. -/

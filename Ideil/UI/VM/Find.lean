@@ -129,7 +129,8 @@ def ofFind (f : FindState) (replaceKey : String := "Ctrl-F") : FindVM :=
 /-- The find bar of state `s` (`none`: closed). The GUI names its own replace key. -/
 def compute (s : State) : Option FindVM :=
   s.find?.map fun f =>
-    ofFind f (if s.isGui then ((KeyMap.guiKeysFor .findReplace)[0]?).getD "Ctrl-F" else "Ctrl-F")
+    -- the terminal's bar opens its replace row with its own Ctrl-F
+    ofFind f (if s.isGui then KeyMap.keyName true .findReplace else "Ctrl-F")
 
 /-- The buttons of one row (the find row, or the replace row). -/
 def FindVM.row (vm : FindVM) (replaceRow : Bool) : Array ButtonVM :=

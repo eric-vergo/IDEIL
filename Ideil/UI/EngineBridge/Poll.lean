@@ -202,7 +202,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let auto := loc.kind != .embedded && loc.armed && loc.restartAt.isNone
       if auto then
         loc := { loc with armed := false, restartAt := some (now + cfg.autoRestartDelayMs) }
-      let hint := if auto then " (restarting in 1 s)" else " (Ctrl-R restarts)"
+      let hint := if auto then " (restarting in 1 s)"
+        else s!" ({KeyMap.keyName cfg.gui .restartEngine} restarts)"
       -- the goals will not be updated by this engine: no `(updating…)`
       out :=
         { out with message := some s!"engine error: {firstLine e}{hint}", infoStale := some false }

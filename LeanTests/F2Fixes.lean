@@ -131,8 +131,8 @@ def run (check : Check) : IO Unit := do
   -- GUI key names in the pin message
   let (pn, _) := RunInfoview.pin { iv0 with focus := .editor }
   check "pin message uses the shell's key names (QA6-217)"
-    ((pn.message.splitOn (if System.Platform.isOSX then "Cmd-K Cmd-P" else
-      "Ctrl-K Ctrl-P")).length == 2) pn.message
+    -- the key the key map gives Pin/Unpin in the GUI
+    ((pn.message.splitOn (KeyMap.keyName true .pinInfoview)).length == 2) pn.message
   -- the mark is on the keyword line (`sel`), not on the docstring the range starts with
   let lines := #["/-- The digits", "of something. -/", "theorem chi4 : True := trivial"]
   let dd : UIDeclStatus := { name := "chi4", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨2, 30⟩,

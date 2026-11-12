@@ -48,10 +48,11 @@ def requested (flag? : Option String) : IO String := do
 
 /-- `(engine name for the bridge, start message)` for `requested` (flag, else
 `IDEIL_ENGINE`, else `defaultEngine`, see `requested`) on `paths`. -/
-def chooseEngine (requested : String) (paths : List String) : IO (String × String) := do
+def chooseEngine (requested : String) (paths : List String) (gui : Bool := false) :
+    IO (String × String) := do
   if paths.isEmpty then return (requested, "")  -- the Welcome tab (no file to guard)
   let path := paths.headD ""
-  let (_, startMsg) ← EngineBridge.guardEngine requested path
+  let (_, startMsg) ← EngineBridge.guardEngine requested path gui
   let name ← if paths.length == 1 && (← unreadable path) then pure "off" else pure requested
   return (name, startMsg)
 

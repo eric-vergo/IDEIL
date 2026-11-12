@@ -271,10 +271,11 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     if k == .esc then (s, #[]) else
     match KeyMap.lookupChord s.focus e (KeyMap.macGui s.isGui) with
     | some c => c.run s
-    | none => s.say s!"Ctrl-K {keyName k} is not bound"
+    | none => s.say s!"{s.shellKey "Ctrl-K"} {keyName k} is not bound"
   | none =>
     if KeyMap.isChordPrefix e then
-      ({ s with chord? := some k, message := "Ctrl-K was pressed; waiting for the second key" },
+      ({ s with chord? := some k,
+                message := s!"{s.shellKey "Ctrl-K"} was pressed; waiting for the second key" },
         #[])
     else
     -- the theme editor tab and its picker, an image tab, a Markdown preview

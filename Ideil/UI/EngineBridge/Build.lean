@@ -46,7 +46,8 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
   | some ws =>
     let r ← Project.start ws
     if s.dirty then
-      r.lines.modify (·.push "(unsaved changes in the editor are not built; Ctrl-S first)")
+      let save := KeyMap.keyName br.cfg.gui .save
+      r.lines.modify (·.push s!"(unsaved changes in the editor are not built; {save} first)")
     br.sh.build.set (some r)
     br.loc.modify fun l => { l with buildSent := none }
 

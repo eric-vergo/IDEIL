@@ -27,8 +27,11 @@ open Ideil.Core Ideil.Term
 
 /-- A key name as the shell shows it: `Ctrl-` is `Cmd-` in the macOS GUI (which
 reads Cmd as Ctrl; these keys are not ones macOS keeps, see `KeyMap.macLabel`). -/
-def State.shellKey (s : State) (l : String) : String :=
-  if s.isGui && System.Platform.isOSX then l.replace "Ctrl-" "Cmd-" else l
+def State.shellKey (s : State) (l : String) : String := KeyMap.shellLiteral s.isGui l
+
+/-- The key of command `c` in this shell, from the key map (`KeyMap.keyName`): what a message
+names, so it follows the key map of the shell (the macOS app's own keys included). -/
+def State.keyOf (s : State) (c : Command) : String := KeyMap.keyName s.isGui c
 
 /-- The quit confirmation names the unsaved files (two, then a count) and offers
 Save All (`Ctrl-S` while it is shown). -/
@@ -38,9 +41,9 @@ def State.quitPromptFor (s : State) : String :=
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   -- a command running in the terminal panel is named too (quitting ends it)
   let term := if s.term.busy && s.term.alive then "A command is running in the terminal. " else ""
-  if names.isEmpty then s!"{term}{s.shellKey "Ctrl-Q"} again quits and ends it, Esc cancels" else
-  s!"{term}Unsaved changes in {shown}{more}. {s.shellKey "Ctrl-Q"} again discards, \
-    {s.shellKey "Ctrl-S"} saves all, Esc cancels"
+  if names.isEmpty then s!"{term}{s.keyOf .quit} again quits and ends it, Esc cancels" else
+  s!"{term}Unsaved changes in {shown}{more}. {s.keyOf .quit} again discards, \
+    {s.keyOf .save} saves all, Esc cancels"
 
 -- the confirmations as dialogs (`Ideil/UI/Dialog.lean`, `Ideil/UI/RunDialog.lean`)
 
@@ -272,7 +275,7 @@ def closeTab (s : State) (i : Nat) : State × Array Cmd :=
   | some d =>
     if d.doc.dirty && !d.readOnly then
       ({ s with mode := .confirmClose i,
-                message := closePrompt d.tabName (s.shellKey "Ctrl-W") }.openDialog
+                message := closePrompt d.tabName (s.keyOf .closeTab) }.openDialog
         (State.closeDialogFor d.tabName), #[])  -- with the dialog
     else s.closeTabNow i
 
@@ -713,7 +716,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
         let (s', c) := s.closeTab i
         (if s'.mode == .confirmClose i then
            s'.withMessage
-             (closePrompt (s.docs[i]?.map (·.tabName) |>.getD "") s!"{s.shellKey "Ctrl-W"} or ×")
+             (closePrompt (s.docs[i]?.map (·.tabName) |>.getD "") s!"{s.keyOf .closeTab} or ×")
          else s', c)
       | none => (s, #[])
     | some .sidebar => ({ s with focus := .sidebar }, #[])
@@ -808,14 +811,14 @@ def markSaved (s : State) (doc : Document) : State :=
   if Ideil.Lang.Lang.isProjectConfig doc.path && !s.projectConfigNoticed then
     { s with projectConfigNoticed := true,
              message :=
-               s!"project config changed: Restart Engine ({s.shellKey "Ctrl-R"}) \
+               s!"project config changed: Restart Engine ({s.keyOf .restartEngine}) \
                  to reload the search path" }
   else s
 
 /-- The message when a save finds the file changed on disk (the keys in the shell's spelling). -/
 def changedOnDiskMessage (s : State := {}) : String :=
-  s!"File changed on disk since it was opened. {s.shellKey "Ctrl-S"} again overwrites it; \
-    {s.shellKey "Ctrl-Q"}, then reopen, reloads"
+  s!"File changed on disk since it was opened. {s.keyOf .save} again overwrites it; \
+    {s.keyOf .quit}, then reopen, reloads"
 
 end State
 

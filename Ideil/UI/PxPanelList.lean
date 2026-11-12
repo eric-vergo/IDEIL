@@ -260,7 +260,7 @@ def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
       if let some _ := pn.search.running then s!"Searching… ({pn.search.query})"
       else if pn.search.hits.isEmpty then
         (if pn.search.query.isEmpty then
-          "No search yet (Find in Files: Alt-Shift-F or Ctrl-K Ctrl-F)" else
+          s!"No search yet (Find in Files: {KeyMap.keyNames s.isGui .findInFiles})" else
             s!"No results found for '{pn.search.query}'")
       else ""
     | .sorries =>
@@ -301,7 +301,8 @@ def scratchOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
     out := out ++
       #[.rect x y (x1 - min x1 x) ch bg, .text (x + 20) (y + (ch - min ch (m.lineBox font)) / 2)
       (m.ellipsize font 400
-        "Type a command (#eval, #check, …) and press Enter; Up / Down recall, Ctrl-L clears"
+        s!"Type a command (#eval, #check, …) and press Enter; Up / Down recall, \
+          {KeyMap.shellLiteral s.isGui "Ctrl-L"} clears"
         (x1 - min x1 (x + 28))) font th.dim.fg]
   if m.icons then
     for i in [0:rows.size] do

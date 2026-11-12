@@ -109,7 +109,7 @@ def lightbulbLine? (s : State) : Option Nat :=
 def fixesStatus (s : State) : String :=
   let n := s.currentCodeActions.size
   if n == 0 then "" else
-  let key := if s.isGui then "Cmd-." else "Alt-Enter"
+  let key := KeyMap.keyName s.isGui .quickFix
   s!"{n} {if n == 1 then "fix" else "fixes"} ({key})"
 
 /-- Put a code-action request for `line` into the navigation slot (`auto`: from the debounce, not
