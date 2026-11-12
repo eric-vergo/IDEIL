@@ -12,30 +12,41 @@ import Ideil.UI.PickKind
 import Ideil.Core.Text
 
 /-!
-# QuickPick (WP2-P1)
+# QuickPick
 
 One widget for the command palette (F1), quick open (Ctrl-P, with the `>` commands, `@`
-symbols and `:` line prefixes), the outline (Ctrl-T), go to line (Ctrl-G) and one-line input
-prompts (rename, later). This file holds the state, the filtering and the drawing; the keys
-are handled in `Ideil/UI/Update.lean` (Enter runs a `Command`, which needs `Command.run`).
+symbols and `:` line prefixes), the outline (Ctrl-T), go to line (Ctrl-G), the Open Folder /
+Open File path prompt and one-line input prompts (rename, Find in Files, the commit message, …).
+This file holds the state, the filtering and the drawing; the keys are handled in
+`Ideil/UI/Update.lean` (Enter runs a `Command`, which needs `Command.run`).
 
 The box is centred, `min 70 (cols - 4)` wide, with a title row, the input row and up to 12
-item rows (fewer when the window is small).
+item rows (fewer when the window is small). With the command bar shown it hangs under the bar's
+centre box instead (`drawAnchored`), the input on the bar's row. `geometry` gives the rows both
+the drawing and the mouse use.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- What a quick-pick list shows. `input prompt onAccept`: a one-line prompt; Enter runs the
-command `onAccept` gives for the text (rename, later). -/
+/-- What a quick-pick list shows. -/
 inductive QuickPick.Mode where
-  | commands | files | symbols | line
+  /-- The command palette. -/
+  | commands
+  /-- Quick open: files. -/
+  | files
+  /-- The active document's symbols. -/
+  | symbols
+  /-- Go to line. -/
+  | line
+  /-- A one-line prompt; Enter runs the command `onAccept` gives for the text. -/
   | input (prompt : String) (onAccept : String → Option Command)
 deriving Inhabited
 
 namespace QuickPick.Mode
 
+/-- A number per mode, for `BEq` (an `input` mode's function is not comparable). -/
 def tag : Mode → Nat
   | .commands => 0 | .files => 1 | .symbols => 2 | .line => 3 | .input _ _ => 4
 
@@ -53,100 +64,118 @@ end QuickPick.Mode
 
 /-- What Enter on an item does. -/
 inductive PickAction where
+  /-- Run command `c`. -/
   | command (c : Command)
   /-- Switch to open tab `i` (quick open). -/
   | tab (i : Nat)
+  /-- Move the cursor to `p` in the active document (go to line, a symbol). -/
   | jump (p : Pos)
-  /-- Open a file in a tab, or focus its tab (quick open, P6). -/
+  /-- Open a file in a tab, or focus its tab (quick open). -/
   | openPath (p : System.FilePath)
-  /-- P7: a definition target in a file (`readOnly`: outside the workspace). -/
+  /-- A definition target in a file (`readOnly`: outside the workspace). -/
   | openAt (p : System.FilePath) (pos : Pos) (readOnly : Bool)
-  /-- E3: apply code action `i` of the cursor line (`EditorDoc.codeActions`). -/
+  /-- Apply code action `i` of the cursor line (`EditorDoc.codeActions`). -/
   | codeAction (i : Nat)
+  /-- Nothing (a hint row). -/
   | none
-  /-- WP4-W1: make `p` the workspace folder (the path prompt's `[Open this folder]`, a recent
+  /-- Make `p` the workspace folder (the path prompt's `[Open this folder]`, a recent
   project). -/
   | openFolder (p : System.FilePath)
-  /-- WP4-W1: the path prompt lists directory `p` (a directory row, `..`). -/
+  /-- The path prompt lists directory `p` (a directory row, `..`). -/
   | descend (p : System.FilePath)
-  /-- WP4-W1: forget a recent project (`project`) or file (a `×` of Open Recent). -/
+  /-- Forget a recent project (`project`) or file (a `×` of Open Recent). -/
   | forgetRecent (p : System.FilePath) (project : Bool)
-  /-- Round 4 W3: an MRU row's `×`: drop `key` from the recently used commands. -/
+  /-- An MRU row's `×`: drop `key` from the recently used commands. -/
   | forgetMru (key : String)
-  /-- Round 6 F-2: jump to declaration `name` of the project at `root` (a web page's `Lean`). -/
+  /-- Jump to declaration `name` of the project at `root` (a web page's `Lean`). -/
   | leanDecl (root : System.FilePath) (name : String)
 deriving Repr, BEq, Inhabited
 
+/-- One row of a quick pick. -/
 structure PickItem where
+  /-- The row's text (what the query filters). -/
   label : String
   /-- Right-aligned, dimmed (the keys of a command, the path of a file). -/
   detail : String := ""
+  /-- What Enter (or a click) on the row does. -/
   action : PickAction := .none
-  /-- WP4-P1: a trailing `×` cell on the row; a press there runs this action and keeps the pick
-  open (W3: forget an MRU entry; W1: forget a recent path). `none`: no `×`. -/
+  /-- A trailing `×` cell on the row; a press there runs this action and keeps the pick open
+  (forget an MRU entry, forget a recent path). `none`: no `×`. -/
   closeAction : Option PickAction := none
 deriving Repr, BEq, Inhabited
 
-/-- WP4-P1: where a quick pick's rows are on the screen (`QuickPickState.geometry`): the box,
-the input row, the first item row and the number of item rows, the label width and column. -/
+/-- Where a quick pick's rows are on the screen (`QuickPickState.geometry`). -/
 structure PickGeo where
+  /-- The box, in screen cells. -/
   box : Rect
+  /-- The input row's screen row. -/
   inputRow : Nat
+  /-- The first item row's screen row. -/
   firstItem : Nat
+  /-- The number of item rows. -/
   nRows : Nat
+  /-- The width of a row's text, in cells. -/
   inner : Nat
+  /-- The column a row's text starts at. -/
   x0 : Nat
 deriving Repr, BEq, Inhabited
 
+/-- An open quick pick. -/
 structure QuickPickState where
+  /-- What the list shows (quick open: see `effMode`). -/
   mode : QuickPick.Mode := .commands
   /-- Opened as quick open (Ctrl-P): the first character of the query picks the mode. -/
   quickOpen : Bool := false
+  /-- The query as shown. -/
   query : String := ""
+  /-- The rows before filtering. -/
   items : Array PickItem := #[]
   /-- (item index, score), best first. -/
   filtered : Array (Nat × Nat) := #[]
+  /-- The selected row, an index into `filtered`. -/
   sel : Nat := 0
+  /-- The first row shown, an index into `filtered`. -/
   scroll : Nat := 0
   /-- Cursor before a go-to-line preview; Esc restores it. -/
   previewOrigin? : Option Pos := none
-  /-- Files quick open lists: the open tabs and the workspace scan (P6). -/
+  /-- Files quick open lists: the open tabs and the workspace scan. -/
   files : Array PickItem := #[]
-  /-- P6: shown instead of `files` while the query is empty (recent files). -/
+  /-- Shown instead of `files` while the query is empty (recent files). -/
   recent : Array PickItem := #[]
-  /-- P6: the workspace scan is running. -/
+  /-- The workspace scan is running. -/
   scanning : Bool := false
-  /-- Symbols of the active document (P7 fills it). -/
+  /-- Symbols of the active document. -/
   symbols : Array PickItem := #[]
-  /-- P7: the outline was asked for and has not arrived yet. -/
+  /-- The outline was asked for and has not arrived yet. -/
   symbolsLoading : Bool := false
-  /-- Line count and cursor line of the active document (go-to-line hints). -/
+  /-- Line count of the active document (go-to-line hints). -/
   lineCount : Nat := 1
+  /-- The cursor's 0-based line in the active document (go-to-line hints). -/
   curLine : Nat := 0
-  /-- F1b (QA5-06): the whole query is selected (a pre-filled input such as rename's old
+  /-- The whole query is selected (a pre-filled input such as rename's old
   name): typing replaces it, Backspace clears it, Left/Right/Home/End keep it. -/
   selectAll : Bool := false
-  /-- F1b (QA5-10): opened in the GUI: the palette shows the GUI's keys and its own commands. -/
+  /-- Opened in the GUI: the palette shows the GUI's keys and its own commands. -/
   gui : Bool := false
-  /-- WP3-U10a: a title in place of the mode's (the Color Theme list). -/
+  /-- A title in place of the mode's (the Color Theme list). -/
   titleOverride? : Option String := none
-  /-- F-3 (QA6-304): a Lean abbreviation is pending in the query: the codepoint index of its
+  /-- A Lean abbreviation is pending in the query: the codepoint index of its
   `\` (the editor's `Ideil.Edit.Abbrev` rules; the query cursor is always at the end). -/
   abbrevAt? : Option Nat := none
   /-- The query as typed, with every abbreviation left as its `\` sequence, when an abbreviation
-  changed it (QA9-104: Find in Files turns `.*` on with what was typed, `t\d+`, not `t↓+`). -/
+  changed it (Find in Files turns `.*` on with what was typed, `t\d+`, not `t↓+`). -/
   typed? : Option String := none
-  /-- WP4-W1: an Open Folder / Open File path prompt (`.input` mode) listing this directory
+  /-- An Open Folder / Open File path prompt (`.input` mode) listing this directory
   (`State.pathPrompt`): its rows are `[Open this folder]` (folder kind), `..`, the entries. -/
   pathDir? : Option System.FilePath := none
-  /-- WP4-W1: what the path prompt picks. -/
+  /-- What the path prompt picks. -/
   pathKind : PickKind := .folder
-  /-- WP4-W1: the listing of `pathDir?` (`(name, isDir)`, sorted), once it arrived. -/
+  /-- The listing of `pathDir?` (`(name, isDir)`, sorted), once it arrived. -/
   pathEntries : Array (String × Bool) := #[]
-  /-- Round 4 W3: the recently used command keys, newest first (`State.commandMru`); the palette
+  /-- The recently used command keys, newest first (`State.commandMru`); the palette
   lists them first (`commandItems`). -/
   mru : Array String := #[]
-  /-- Round 4 B3: an input prompt's one item row (this label, the query as its detail): a click
+  /-- An input prompt's one item row (this label, the query as its detail): a click
   on it accepts the query as Enter does (mouse parity). `none`: no row. -/
   inputRow? : Option String := none
 deriving Repr, BEq, Inhabited
@@ -156,15 +185,17 @@ namespace QuickPick
 /-- Most item rows shown. -/
 def maxRows : Nat := 12
 
+/-- The command palette's title. -/
 def commandsTitle : String := "IDEiL commands (type to filter, Esc closes)"
 
-/-- Palette items: every command with its keys. F1b (QA5-10): the terminal's keys and no
+/-- Palette items: every command with its keys; the terminal's keys and no
 GUI-only command (zoom) in the TUI; the GUI's keys (`Cmd-…`) in the GUI. -/
 def commandItems (gui : Bool := false) (mru : Array String := #[]) : Array PickItem :=
-  let shown := fun (c : Command) => (gui || !c.guiOnly) && !c.hidden  -- WP4-W1: hidden
+  let shown := fun (c : Command) => (gui || !c.guiOnly) && !c.hidden
   let item := fun (c : Command) =>
-    ({ label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action := .command c } : PickItem)
-  -- Round 4 W3: the recently used commands first (newest first), each with a `×`; then the
+    ({ label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList,
+       action := .command c } : PickItem)
+  -- the recently used commands first (newest first), each with a `×`; then the
   -- others in `Command.all` order. `Fuzzy.rank` keeps this order for equal scores.
   let recent := (mru.filterMap Command.ofKey?).filter shown
   if recent.isEmpty then (Command.all.filter shown).map item else
@@ -200,9 +231,11 @@ def effMode (q : QuickPickState) : QuickPick.Mode :=
 
 /-- The text the list is filtered with (the query without its mode prefix). -/
 def filterText (q : QuickPickState) : String :=
-  if q.quickOpen && (match q.query.toList with | c :: _ => c == '>' || c == '@' || c == ':' | [] => false)
+  if q.quickOpen &&
+      (match q.query.toList with | c :: _ => c == '>' || c == '@' || c == ':' | [] => false)
   then String.ofList (q.query.toList.drop 1) else q.query
 
+/-- The title row's text (`titleOverride?`, else the mode's). -/
 def title (q : QuickPickState) : String :=
   if let some t := q.titleOverride? then t else
   match q.effMode with
@@ -231,7 +264,7 @@ def lineTarget? (q : QuickPickState) : Option Pos :=
     some ⟨min l (q.lineCount - 1), (c.getD 1) - 1⟩
   | none => none
 
-/-- WP4-W1: the path prompt's query split at its last `/`: the directory part (with the `/`)
+/-- The path prompt's query split at its last `/`: the directory part (with the `/`)
 and the name typed after it. -/
 def pathSplit (query : String) : String × String :=
   let cs := query.toList
@@ -239,7 +272,7 @@ def pathSplit (query : String) : String × String :=
   | some i => (String.ofList (cs.take (i + 1)), String.ofList (cs.drop (i + 1)))
   | none => ("", query)
 
-/-- WP4-W1: the path prompt's rows for directory `d`: `[Open this folder]` (folder kind) and
+/-- The path prompt's rows for directory `d`: `[Open this folder]` (folder kind) and
 `..` while no name is typed, then the entries (directories as `name/`; files only for the file
 kind) filtered by the typed name (`Fuzzy.rank`). The first component is the number of fixed
 rows (they stay first, unfiltered). -/
@@ -248,7 +281,8 @@ def pathRows (q : QuickPickState) (d : System.FilePath) : Nat × Array PickItem 
   let ds := d.toString
   let fixed : Array PickItem :=
     if !base.isEmpty then #[] else
-    (if q.pathKind == .folder then #[{ label := "[Open this folder]", detail := ds, action := .openFolder d }] else #[]) ++
+    (if q.pathKind == .folder then
+      #[{ label := "[Open this folder]", detail := ds, action := .openFolder d }] else #[]) ++
     (if ds == "/" then #[] else
       #[{ label := "..", detail := "parent folder", action := .descend (d.parent.getD "/") }])
   let es := q.pathEntries.filter fun (_, isDir) => isDir || q.pathKind == .file
@@ -259,7 +293,7 @@ def pathRows (q : QuickPickState) (d : System.FilePath) : Nat × Array PickItem 
 
 /-- Recompute the items and the filtered list after the query changed. -/
 def refresh (q : QuickPickState) : QuickPickState :=
-  match q.pathDir? with  -- WP4-W1: the path prompt
+  match q.pathDir? with  -- the path prompt
   | some d =>
     let (nf, items) := q.pathRows d
     let base := (pathSplit q.query).2
@@ -268,15 +302,18 @@ def refresh (q : QuickPickState) : QuickPickState :=
     { q with items, filtered, sel := 0, scroll := 0 }
   | none =>
   let items : Array PickItem := match q.effMode with
-    | .commands => commandItems q.gui q.mru  -- round 4 W3
+    | .commands => commandItems q.gui q.mru
     | .files => if q.filterText.isEmpty && !q.recent.isEmpty then q.recent else q.files
     | .symbols => q.symbols
     | .line =>
       match q.lineTarget? with
       | some p => #[{ label := s!"Go to line {p.line + 1}" ++
           (if p.col > 0 then s!", column {p.col + 1}" else ""), action := .jump p }]
-      | none => #[{ label := s!"Current line: {q.curLine + 1}. Type a line number between 1 and {q.lineCount}" }]
-    | .input _ _ => (q.inputRow?.map fun l => #[({ label := l, detail := q.query } : PickItem)]).getD #[]  -- B3
+      | none =>
+        #[{ label :=
+          s!"Current line: {q.curLine + 1}. Type a line number between 1 and {q.lineCount}" }]
+    | .input _ _ =>
+      (q.inputRow?.map fun l => #[({ label := l, detail := q.query } : PickItem)]).getD #[]
   let filtered := match q.effMode with
     | .line | .input _ _ => items.zipIdx.map fun (_, i) => (i, 0)
     | m => Fuzzy.rank q.filterText (items.map (·.label)) (path := m == .files)
@@ -297,7 +334,8 @@ def moveSel (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
   if n == 0 then q else
   let sel := min (n - 1) (Int.toNat (Int.ofNat q.sel + d))
   let rows := max rows 1
-  let scroll := if sel < q.scroll then sel else if sel ≥ q.scroll + rows then sel + 1 - rows else q.scroll
+  let scroll := if sel < q.scroll then sel else
+    if sel ≥ q.scroll + rows then sel + 1 - rows else q.scroll
   { q with sel, scroll }
 
 /-- The box rectangle (x, y, w, h) for a `cols × rows` window. -/
@@ -322,7 +360,7 @@ def wrapWords (w : Nat) (t : String) : Array String := Id.run do
   out := out.push cur
   return out
 
-/-- F (QA6-504): in the command bar the title goes on the bar row (dim, on the right) when it
+/-- In the command bar the title goes on the bar row (dim, on the right) when it
 fits next to the query; otherwise (the input prompts: Replace / Find in Files, the commit
 message, the replace confirmation with its match count) it is drawn on its own rows under the
 input, wrapped to the box (at most 3 rows). These are those rows (empty when it fits). -/
@@ -332,18 +370,19 @@ def anchoredTitleRows (q : QuickPickState) (w : Nat) : Array String :=
   if q.title.isEmpty || q.query.length + tw + 6 ≤ inner then #[]
   else (wrapWords inner q.title).extract 0 3
 
-/-- WP3-U9: the box hung under the command bar's centre box `(x, y, w)`: the input row on the
-bar's row, then the title rows (F, QA6-504) and the item rows (x, y, w, h). -/
-def anchoredRect (q : QuickPickState) (anchor : Nat × Nat × Nat) (rows : Nat) : Nat × Nat × Nat × Nat :=
+/-- The box hung under the command bar's centre box `(x, y, w)`: the input row on the bar's row,
+then the title rows (`anchoredTitleRows`) and the item rows (x, y, w, h). -/
+def anchoredRect (q : QuickPickState) (anchor : Nat × Nat × Nat) (rows : Nat) :
+    Nat × Nat × Nat × Nat :=
   let (x, y, w) := anchor
   (x, y, w, min (q.itemRows rows + 1 + (q.anchoredTitleRows w).size) (rows - min rows (y + 2)))
 
-/-- WP4-P1: the rows `drawCursor` draws for a `cols × rows` window (`anchor`: the command bar's
+/-- The rows `drawCursor` draws for a `cols × rows` window (`anchor`: the command bar's
 centre box, `Layout.barAnchor?`); `none` when the box is too small to draw. Centred: the title
 on `y + 1`, the input on `y + 2`, items from `y + 3` (`h - 4` rows). Anchored: the input on the
-bar row, the title rows that do not fit there (QA6-504), then `h - 1 - titleRows` item rows. -/
-def geometry (q : QuickPickState) (cols rows : Nat) (anchor : Option (Nat × Nat × Nat) := none) :
-    Option PickGeo :=
+bar row, the title rows that do not fit there, then `h - 1 - titleRows` item rows. -/
+def geometry (q : QuickPickState) (cols rows : Nat)
+    (anchor : Option (Nat × Nat × Nat) := none) : Option PickGeo :=
   match anchor with
   | some a =>
     let (x, y, w, h) := q.anchoredRect a rows
@@ -357,10 +396,10 @@ def geometry (q : QuickPickState) (cols rows : Nat) (anchor : Option (Nat × Nat
     some { box := ⟨x, y, w, h⟩, inputRow := y + 2, firstItem := y + 3, nRows := h - 4,
            inner := w - 4, x0 := x + 2 }
 
-/-- WP4-P1: the column of a row's `×` cell (`PickItem.closeAction`). -/
+/-- The column of a row's `×` cell (`PickItem.closeAction`). -/
 def _root_.Ideil.UI.PickGeo.closeCol (g : PickGeo) : Nat := g.box.x + g.box.w - 3
 
-/-- WP4-P1: the filtered index of the item drawn under screen cell (col, row), and whether the
+/-- The filtered index of the item drawn under screen cell (col, row), and whether the
 cell is the row's `×` (only for an item with a `closeAction`); `none` on the title and input
 rows, an empty row or outside the box. -/
 def rowAt (q : QuickPickState) (g : PickGeo) (col row : Nat) : Option (Nat × Bool) :=
@@ -372,30 +411,33 @@ def rowAt (q : QuickPickState) (g : PickGeo) (col row : Nat) : Option (Nat × Bo
     some (k, onClose)
   | none => none
 
-/-- WP4-P1: the wheel: move the window of `rows` item rows by `d` (clamped to the list), the
+/-- The wheel: move the window of `rows` item rows by `d` (clamped to the list), the
 selection kept inside it. -/
 def scrollBy (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
   let n := q.filtered.size
   let rows := max rows 1
   if n ≤ rows then q else
   let scroll := min (n - rows) (Int.toNat (Int.ofNat q.scroll + d))
-  let sel := if q.sel < scroll then scroll else if q.sel ≥ scroll + rows then scroll + rows - 1 else q.sel
+  let sel := if q.sel < scroll then scroll else
+    if q.sel ≥ scroll + rows then scroll + rows - 1 else q.sel
   { q with scroll, sel }
 
 /-- One item row at screen row `y`: the label, the detail right-aligned when it fits (in
-`dst`), and WP4-P1's `×` cell at `PickGeo.closeCol` for an item with a `closeAction` (the
+`dst`), and the `×` cell at `PickGeo.closeCol` for an item with a `closeAction` (the
 detail then ends 2 cells earlier; the `×` bold on the selected row). -/
-def drawItem (scr : Screen) (g : PickGeo) (y : Nat) (it : PickItem) (st dst : Style) (sel : Bool := false) : Screen := Id.run do
+def drawItem (scr : Screen) (g : PickGeo) (y : Nat) (it : PickItem) (st dst : Style)
+    (sel : Bool := false) : Screen := Id.run do
   let inner := g.inner
   let mut scr := scr.putStr y g.x0 it.label st inner
   let close := it.closeAction.isSome && inner ≥ 4
   let room := if close then inner - 2 else inner
   let lw := Ideil.Term.listWidth it.label.toList
-  -- F-1 (QA7-112): a `keys  tag` detail (`recently used`, `other commands`) that does not fit
+  -- a `keys  tag` detail (`recently used`, `other commands`) that does not fit
   -- keeps its tag: the key hint goes first
   let fits (d : String) := lw + 2 + Ideil.Term.listWidth d.toList ≤ room
   let tag := (it.detail.splitOn "  ").getLast?.getD ""
-  let detail := if fits it.detail then it.detail else if fits tag || tag != "recently used" then tag else "recent"
+  let detail := if fits it.detail then it.detail else
+    if fits tag || tag != "recently used" then tag else "recent"
   let dw := Ideil.Term.listWidth detail.toList
   if !detail.isEmpty && fits detail then
     scr := scr.putStr y (g.x0 + room - dw) detail dst dw
@@ -403,11 +445,11 @@ def drawItem (scr : Screen) (g : PickGeo) (y : Nat) (it : PickItem) (st dst : St
     scr := scr.set y g.closeCol { ch := '×', style := { dst with bold := sel } }
   return scr
 
-/-- WP3-U9: the quick pick in the command bar: `> query` inside the bar's centre box (the title
+/-- The quick pick in the command bar: `> query` inside the bar's centre box (the title
 dim on its right when it fits), the items under it at the same width, in popup colours. -/
 def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
     (anchor : Nat × Nat × Nat) : Screen × Option (Nat × Nat) := Id.run do
-  -- WP4-P1: the rows come from `geometry` (the mouse uses the same numbers)
+  -- the rows come from `geometry` (the mouse uses the same numbers)
   let some g := q.geometry 0 rows (some anchor) | return (scr, none)
   let ⟨x, y, w, h⟩ := g.box
   let inner := g.inner
@@ -416,14 +458,16 @@ def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
   let qs := q.query.toList
   let tw := Ideil.Term.listWidth q.title.toList
   let room := if qs.length + tw + 6 ≤ inner then inner - tw - 2 else inner
-  if room < inner then scr := scr.putStr y (x + 2 + inner - tw) q.title { bar with fg := th.dim.fg } tw
+  if room < inner then
+    scr := scr.putStr y (x + 2 + inner - tw) q.title { bar with fg := th.dim.fg } tw
   let off := if qs.length + 3 > room then qs.length + 3 - room else 0
   scr := scr.putStr y (x + 2) "> " bar room
-  let qst : Style := if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else bar
+  let qst : Style :=
+    if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else bar
   scr := scr.putStr y (x + 4) (String.ofList (qs.drop off)) qst (room - min room 2)
   for r in [0:h - 1] do
     scr := scr.fill (y + 1 + r) x w { ch := ' ', style := th.popup }
-  -- F (QA6-504): a title that does not fit on the bar row gets its own rows
+  -- a title that does not fit on the bar row gets its own rows
   let trows := q.anchoredTitleRows w
   let tn := g.firstItem - (y + 1)
   for r in [0:tn] do
@@ -437,16 +481,17 @@ def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
       let isSel := k == q.sel
       let st := if isSel then th.popupSel else th.popup
       if isSel then scr := scr.fill (g.firstItem + r) x w { ch := ' ', style := st }
-      scr := drawItem scr g (g.firstItem + r) it st (if isSel then st else { th.popup with fg := th.dim.fg }) isSel
+      scr := drawItem scr g (g.firstItem + r) it st
+        (if isSel then st else { th.popup with fg := th.dim.fg }) isSel
   return (scr, some (g.inputRow, x + 4 + qs.length - off))
 
-/-- Draw the box; also returns the input cursor (row, col). WP3-U9: with `anchor` (the command
+/-- Draw the box; also returns the input cursor (row, col). With `anchor` (the command
 bar's centre box) it is `drawAnchored`; in the GUI the `+--+` border cells are blank (the view
 draws a rounded outline there). -/
 def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat)
     (anchor : Option (Nat × Nat × Nat) := none) : Screen × Option (Nat × Nat) := Id.run do
   if let some a := anchor then return q.drawAnchored scr th rows a
-  -- WP4-P1: the rows come from `geometry` (the mouse uses the same numbers)
+  -- the rows come from `geometry` (the mouse uses the same numbers)
   let some g := q.geometry cols rows none | return (scr, none)
   let ⟨x, y, w, h⟩ := g.box
   let mut scr := scr
@@ -466,8 +511,9 @@ def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat
   let qs := q.query.toList
   let off := if qs.length + 3 > inner then qs.length + 3 - inner else 0
   scr := scr.putStr g.inputRow (x + 2) "> " {} inner
-  -- F1b (QA5-06): a selected query shows in the selection colours
-  let qst : Style := if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else {}
+  -- a selected query shows in the selection colours
+  let qst : Style :=
+    if q.selectAll then { bg := th.selection.bg, reverse := th.selection.reverse } else {}
   scr := scr.putStr g.inputRow (x + 4) (String.ofList (qs.drop off)) qst (inner - min inner 2)
 
   if q.filtered.isEmpty then

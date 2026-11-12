@@ -89,7 +89,8 @@ def parseLine (l : String) : Option MathResult :=
   match l.splitOn "\t" with
   | key :: ok :: w :: h :: rest =>
     let err := "\t".intercalate rest
-    some { key, ok := ok == "1", w := w.toNat?.getD 0, h := h.toNat?.getD 0, err, lost := ok == "2" }
+    some { key, ok := ok == "1", w := w.toNat?.getD 0, h := h.toNat?.getD 0, err,
+           lost := ok == "2" }
   | _ => none
 
 /-- Cells of `cellW` (points × 100) a bitmap `w` points wide takes (at least 1). -/

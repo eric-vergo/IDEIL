@@ -49,7 +49,8 @@ private def trim (a : Array NavLoc) : Array NavLoc :=
 
 /-- Record `l` before a jump (a repeat of the last entry is not stored twice). -/
 def push (n : NavStack) (l : NavLoc) : NavStack :=
-  if n.back.back? == some l then { n with fwd := #[] } else { back := trim (n.back.push l), fwd := #[] }
+  if n.back.back? == some l then { n with fwd := #[] }
+  else { back := trim (n.back.push l), fwd := #[] }
 
 /-- Go back from `cur`: the target and the new stack. -/
 def goBack (n : NavStack) (cur : NavLoc) : Option (NavLoc × NavStack) :=
@@ -100,8 +101,8 @@ structure UITextEdit where
   newText : String
 deriving Repr, BEq, Inhabited
 
-/-- Apply non-overlapping `edits` to the buffer `b` (any order: they are applied from the last to the
-first, so earlier positions stay valid). -/
+/-- Apply non-overlapping `edits` to the buffer `b` (any order: they are applied from the last to
+the first, so earlier positions stay valid). -/
 def applyTextEdits (b : Buffer) (edits : Array UITextEdit) : Buffer :=
   let sorted := edits.qsort fun x y => decide (y.start < x.start)
   sorted.foldl (fun b e => (b.deleteRange e.start e.stop).insertText e.newText) b

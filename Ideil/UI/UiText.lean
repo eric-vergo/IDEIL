@@ -8,12 +8,13 @@ import Ideil.Core.Text
 /-!
 # UI font metrics
 
-The pixel chrome lays out text in the proportional UI font. Layout and hit-testing are pure (the reducer runs them), so the widths come from a table the GUI
-shell asks the backend for once (`Backend.uiAdvances`, per size and weight): the line box height and
-the advance of every character of `UiMetrics.chars`, in hundredths of a point. The real backend
-draws text with exactly these advances (no kerning), so a width computed here is the drawn width.
-A character outside the table, or a face not in the table (the terminal, the stub, the tests), gets
-the fixed rule `defaultAdvance` (0.55 em, a wide character 1 em) and a line box of 1.2 em.
+The pixel chrome lays out text in the proportional UI font. Layout and hit-testing are pure (the
+reducer runs them), so the widths come from a table the GUI shell asks the backend for once
+(`Backend.uiAdvances`, per size and weight): the line box height and the advance of every
+character of `UiMetrics.chars`, in hundredths of a point. The real backend draws text with
+exactly these advances (no kerning), so a width computed here is the drawn width. A character
+outside the table, or a face not in the table (the terminal, the stub, the tests), gets the
+fixed rule `defaultAdvance` (0.55 em, a wide character 1 em) and a line box of 1.2 em.
 
 ## References
 
