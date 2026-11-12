@@ -315,3 +315,6 @@ EngineMain.lean
 lakefile.lean
 LeanTests/R6F6Home.lean
 LeanTests/R6F6Fixes.lean
+# TR1 begin
+LeanTests/ServeHardening.lean
+# TR1 end
