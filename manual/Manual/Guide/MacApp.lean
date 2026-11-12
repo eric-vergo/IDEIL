@@ -29,8 +29,10 @@ math preview, and this manual) but not Lean: like `lake`, it uses the toolchains
 dialog and quits. When it starts it puts the toolchain's `bin` and `~/.elan/bin` first on its
 `PATH`, so the `lake` and `git` it runs are the ones your shell would find.
 
-The app is signed but not notarised: the first time you open a copy built on another Mac, open it
-with a right click and {menu}[Open].
+The app is signed ad hoc and not notarised: the first time you open a copy downloaded or built on
+another Mac, allow it as {ref "install"}[Install the App] describes
+(*System Settings ▸ Privacy & Security ▸ Open Anyway* on recent macOS versions, a right click and
+{menu}[Open] on older ones).
 
 # Opening Files from the Finder and the Shell
 %%%

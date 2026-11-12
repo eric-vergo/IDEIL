@@ -86,7 +86,9 @@ tag := "trouble-app"
 
 : macOS says the app cannot be opened.
 
-  The app is not notarised. Open it once with a right click and {menu}[Open].
+  The app is signed ad hoc and not notarised. On recent macOS versions click *Open Anyway*
+  in *System Settings ▸ Privacy & Security* after the first attempt; on older ones open it
+  once with a right click and {menu}[Open] ({ref "install"}[Install the App]).
 
 : A key does nothing.
 
