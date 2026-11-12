@@ -41,8 +41,10 @@ tag := "non-lean-terminal-and-system-shims-c"
 
   Loopback TCP for the in-process static site server (Ideil.Project.Serve over Ideil.Rt.Net): the
   listening and accepting socket; reads and writes reuse `c/ideil_sys.c`, readiness Rt.poll
-  (`c/ideil_pty.c`). Why not Lean: C: the socket calls have no Lean binding. Licence: Apache-2.0.
-  Defines `fail`, `ideil_net_listen`, `ideil_net_accept`.
+  (`c/ideil_pty.c`). Why not Lean: C: the toolchain's TCP is libuv under `Std.Internal.UV.TCP`, and
+  `scripts/purity-check.sh` bars `Std.Internal.*` from `Ideil/` (an internal, unstable API); so
+  listen and accept are two C wrappers and everything HTTP is Lean. Licence: Apache-2.0. Defines
+  `fail`, `ideil_net_listen`, `ideil_net_accept`.
 
 : `c/ideil_pty.c` (code)
 
@@ -55,9 +57,12 @@ tag := "non-lean-terminal-and-system-shims-c"
 
   POSIX file, directory, process and clock calls for `Ideil/Rt/IO.lean`: one syscall per wrapper,
   errno -\> IO.Error, any thread; all policy (buffers, UTF-8, timeouts, env) is Lean. Why not Lean:
-  C: no Lean binding exists. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`,
-  `ideil_sys_read`, `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`,
-  `ideil_sys_fstat`, `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
+  C: the toolchain's `IO.FS` / `IO.Process` exist, but they are the runtime's own C++ with its own
+  policy; the Rt layer (the plan's step 2, syscall-shim IO) keeps one syscall per C wrapper and
+  every decision in Lean, and `scripts/purity-check.sh` keeps `Ideil/Rt/` off `IO.FS` /
+  `IO.Process`. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`, `ideil_sys_read`,
+  `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_fstat`,
+  `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
   `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_spawn`, `ideil_sys_wait`, `ideil_sys_kill`,
   `ideil_sys_environ`, `ideil_sys_mono_ns`.
 
@@ -114,7 +119,8 @@ tag := "non-lean-gui-shims-c-raylib"
 
   On-demand fallback glyphs: a code point no fixed font of `c/ideil_gui_font.c` has (CJK, Hangul,
   ₖ, ...) is remembered, and the next frame (`ideil_gui_begin`) loads small fonts holding exactly
-  those code points, then asks Lean for a. Why not Lean: C: raylib's Font passes by value and the
+  those code points, then asks Lean for a full repaint, so atlases stay small. Colour emoji (an
+  sbix .ttc) stay `?`. Main thread only. Why not Lean: C: raylib's Font passes by value and the
   lookup runs inside the C drawing loop. Licence: Apache-2.0. Defines `has`, `ideil_gui_dyn_for`,
   `ideil_gui_math_for`, `math_load`, `ideil_gui_dyn_unload`, `ideil_gui_dyn_reload`,
   `ideil_gui_dyn_pending`.
@@ -384,9 +390,10 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
   Web tabs: the website data store, the failed-load page, raising the editor window and the keys
   after an overlay, and the holes in a docked page where IDEiL's pixel overlays are (so a toast,
-  menu, quick pick or dialog is never. Why not Lean: Objective-C (ARC): WebKit, AppKit and Core
-  Animation. Licence: Apache-2.0. Defines `ideil_webview_store`, `esc`, `ideil_webview_failed`,
-  `ideil_webview_raise_main`, `ideil_webview_refocus`, `ideil_gui_webview_holes`.
+  menu, quick pick or dialog is never hidden by a page). Main thread. Why not Lean: Objective-C
+  (ARC): WebKit, AppKit and Core Animation. Licence: Apache-2.0. Defines `ideil_webview_store`,
+  `esc`, `ideil_webview_failed`, `ideil_webview_raise_main`, `ideil_webview_refocus`,
+  `ideil_gui_webview_holes`.
 
 : `c/ideil_gui_webview5.m` (code)
 
@@ -516,6 +523,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   Build `dist/IDEiL.app` (macOS, Apple Silicon): the raylib editor as a double-clickable app. Why
   not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign, hdiutil, open and
   cp to assemble a bundle, and must work before any IDEiL binary exists. Licence: Apache-2.0.
+  Defines `unstamped_pages`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -758,7 +766,8 @@ tag := "non-lean-build-bundle-and-gate-scripts"
   `comment_above`, `run_comment`, `names_for`, `documented`, `c_definitions`, `sh_definitions`,
   `js_definitions`, `py_problems`, `file_problems`, `count_functions`, `top_level_names`,
   `listed_names`, `ledger_rows`, `matches`, `tracked_non_lean`, `code_files`, `ledger_problems`,
-  `esc`, `wrap`, `chapter_text`, `chapter`, `totals`, `selftest`, `main`.
+  `esc`, `wrap`, `chapter_text`, `chapter`, `totals`, `selftest`, `main`, `header_text`,
+  `cut_short`.
 
 : `scripts/style-check.py` (code)
 
@@ -800,8 +809,10 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
   The reference state for the chrome shots (the base of the golden images): ideil-gui on a fresh
   copy of `tests/fixtures/v3review` (folder argument, `Review/Basic.lean` open), Dark 2026
-  (`IDEIL_THEME`=off), engine off, the window 1440 x. Why not Lean: Shell, not Lean: it prepares a
-  project copy and drives the built app from outside through gui-drive.sh. Licence: Apache-2.0.
+  (`IDEIL_THEME`=off), engine off, the window 1440 x 900 points (the script's
+  `resize 1440 900 pt`), under a mouse-only step script; prints the PNGs written. Why not Lean:
+  Shell, not Lean: it prepares a project copy and drives the built app from outside through
+  gui-drive.sh. Licence: Apache-2.0.
 
 
 # Test suites and harness
@@ -813,7 +824,8 @@ tag := "non-lean-test-suites-and-harness"
 
   Engine acceptance tests: runs `ideil-engine` in all three engine modes against
   `tests/engine/fixtures`, diffs against \*.expected (whitespace-normalised) and diffs embedded vs
-  `supervised/external` output directly (supervised is the. Why not Lean: Shell, not Lean: it is
+  `supervised/external` output directly (supervised is the embedded engine in an
+  `ideil-engine --serve` worker, so it must agree everywhere). Why not Lean: Shell, not Lean: it is
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
   `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`.
 
@@ -903,9 +915,9 @@ tag := "non-lean-test-suites-and-harness"
 
   Short presses on the real app: `n` taps of 1, 8, 16 and 30 ms on three kinds of target (a tree
   folder row: it expands / collapses; the Explorer activity item: the side bar hides / shows; a
-  tab. Why not Lean: Shell, not Lean: it launches the built app and drives it from outside as a
-  black-box test. Licence: Apache-2.0. Defines `D`, `title`, `rows`, `side`, `waitfor`,
-  `waittitle`.
+  tab: the window title follows), each checked after the tap. Why not Lean: Shell, not Lean: it
+  launches the built app and drives it from outside as a black-box test. Licence: Apache-2.0.
+  Defines `D`, `title`, `rows`, `side`, `waitfor`, `waittitle`.
 
 : `tests/gui/menu_check_guard.sh` (code)
 
@@ -923,9 +935,9 @@ tag := "non-lean-test-suites-and-harness"
 
   Scripted GUI flows that assert on behaviour: every check is an `expect` step in the script (the
   app exits 3 with the step and the value it saw when one fails), so this runner only prepares the
-  files, runs `scripts/gui-drive.sh` and. Why not Lean: Shell, not Lean: it is the suite runner
-  that prepares fixture projects and runs the built app from outside through gui-drive.sh. Licence:
-  Apache-2.0. Defines `run`, `bpproj`, `bpenv`.
+  files, runs `scripts/gui-drive.sh` and reports. Why not Lean: Shell, not Lean: it is the suite
+  runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
+  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`.
 
 : `tests/gui/v7_sweep.sh` (code)
 
@@ -938,10 +950,11 @@ tag := "non-lean-test-suites-and-harness"
 
   Command-line client for daemon.mjs: the commands (start, keys, key, tokens, type, text, attrs,
   expect, shot, resize, signal, proc, status, stop) become HTTP calls to the harness daemon, which
-  runs the TUI under node-pty and reads. Why not Lean: Node, not Lean: the harness drives the TUI
-  from outside the process through node-pty and xterm-headless, which are npm packages; this file
-  is the thin client the shell scripts call. Licence: Apache-2.0. Defines `sleep`, `port`, `call`,
-  `alive`, `ensureDaemon`, `unescape`, `grid`, `runs`, `takeFlag`, `main`.
+  runs the TUI under node-pty and reads its screen with xterm-headless. Why not Lean: Node, not
+  Lean: the harness drives the TUI from outside the process through node-pty and xterm-headless,
+  which are npm packages; this file is the thin client the shell scripts call. Licence: Apache-2.0.
+  Defines `sleep`, `port`, `call`, `alive`, `ensureDaemon`, `unescape`, `grid`, `runs`, `takeFlag`,
+  `main`.
 
 : `tests/harness/daemon.mjs` (code)
 
@@ -1226,26 +1239,9 @@ tag := "non-lean-qa-and-review-tools"
 
   Review helper: declaration index, dead-code candidates and clone finder for IDEiL's Lean sources.
   Why not Lean: Python because it is text and regular-expression processing over the tracked
-  `.lean` files with the standard library, with no build needed. python3 -I
-  `docs/review/tools/leandefs.py` dead \# production decls with no use outside their body python3
-  -I `docs/review/tools/leandefs.py` dupnames \# short names defined in more than one file python3
-  -I `docs/review/tools/leandefs.py` dupbodies \# decls whose normalised bodies are identical
-  python3 -I `docs/review/tools/leandefs.py` clones \[N\] \# N-line windows (default 6) repeated in
-  2+ places Method (deliberately conservative: a name counts as used when its \*short\* name occurs
-  as a token anywhere outside the declaration's own text, so a dead `foo` that shares its name with
-  a live `foo` elsewhere is not reported): files: `git ls-files '*.lean'`; production =
-  `Ideil/ IdeilGui/ IdeilNative/ IdeilSys/` and the root files
-  `EngineMain.lean Main.lean Ideil.lean IdeilGui.lean IdeilNative.lean`; tests =
-  `LeanTests/ tests/ native-test/ rt-test/`; manual = `manual/` (docstring references). comments
-  (`--`, nested `/- -/`) and string literals are blanked before tokenising (except the `{…}`
-  interpolations), so a name quoted in prose or a docstring does not keep it alive; `{docstring X}`
-  in `manual/` is counted separately as "manual" use. a declaration runs from its header line to
-  the next line at column 0 that starts a new command. excluded from `dead`: `instance`, `main`,
-  anything carrying `@[export …]`, `@[extern …]`, `@[simp]`, `@[macro …]`, `@[command_elab …]`,
-  `@[implemented_by …]` targets, `theorem`s (proof hygiene, not code), and `structure`/`inductive`
-  names used only through `deriving`. tokens: identifiers split at `.`, so `PxScroll.bgOf` and
-  `x.bgOf` both count for `bgOf`. Licence: Apache-2.0. Defines `files`, `kind`, `blank`, `Decl`,
-  `parse`, `main`, `mod_file`, `closure`, `dead`, `dupnames`, `norm_body`, `dupbodies`, `clones`.
+  `.lean` files with the standard library, with no build needed. Licence: Apache-2.0. Defines
+  `files`, `kind`, `blank`, `Decl`, `parse`, `main`, `mod_file`, `closure`, `dead`, `dupnames`,
+  `norm_body`, `dupbodies`, `clones`.
 
 : `docs/review/tools/leantok.py` (code)
 

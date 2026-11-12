@@ -377,6 +377,24 @@ def code_files(rows=None):
     return [p for p, k, _ in rows if k == "code" and not any(c in p for c in "*?[") and os.path.exists(os.path.join(ROOT, p))]
 
 
+def header_text(path):
+    """The file's leading comments as one line: comment markers dropped, whitespace collapsed."""
+    lang = LANG.get(os.path.splitext(path)[1])
+    lines = open(os.path.join(ROOT, path), encoding="utf-8", errors="replace").read().split("\n")
+    text = leading_comment(lang, lines)
+    return re.sub(r"\s+", " ", re.sub(r"(?m)^\s*(/\*+|\*+/?|#+|//+|<!--|-->)", " ", text)).strip()
+
+
+def cut_short(cell, header):
+    """Whether a ledger cell is a sentence of the file's header cut off in the middle: the cell
+    without its final full stop occurs in the header, followed by more words, not by a full stop
+    or a clause mark (`;`, `:`, `,`, `)`). Short cells are not judged."""
+    if not cell.endswith(".") or len(cell) < 24:
+        return False
+    i = header.find(cell[:-1])
+    return i >= 0 and header[i + len(cell) - 1:i + len(cell)] == " "
+
+
 def ledger_problems(files=None):
     """Tracked non-Lean files outside the ledger; code files covered only by a glob; stale rows."""
     rows = ledger_rows()
@@ -400,6 +418,11 @@ def ledger_problems(files=None):
             out.append(f"ledger row `{p}`: {len(cells) + 2} cells, the table has 7"); continue
         if not all(cells[:4]):
             out.append(f"ledger row `{p}`: group, purpose, why not Lean and licence must all be filled in")
+        if k == "code" and p in exact and os.path.exists(os.path.join(ROOT, p)) \
+                and LANG.get(os.path.splitext(p)[1]):
+            head = header_text(p)
+            out += [f"ledger row `{p}`: the {what} stops mid-sentence (the header goes on)"
+                    for what, c in (("purpose", cells[1]), ("why not Lean", cells[2])) if cut_short(c, head)]
         if k == "code" and p in exact and os.path.exists(os.path.join(ROOT, p)):
             have, said = top_level_names(p), listed_names(cells[4])
             out += [f"{p}: `{n}` is not in its ledger row's functions" for n in have if n not in said]
@@ -582,6 +605,13 @@ def selftest():
     ROOT = saved
     rows = ledger_rows() or []
     listed = next((p for p, k, _ in rows if k == "code"), None)
+    head = "Loads the fonts, then asks Lean for a full repaint; main thread only."
+    for what, cell, should_fail in (("a whole sentence", head, False),
+                                    ("a clause", "Loads the fonts, then asks Lean for a full repaint.", False),
+                                    ("a sentence cut mid-way", "Loads the fonts, then asks Lean for a.", True)):
+        good = cut_short(cell, head) == should_fail
+        ok &= good
+        print(f"  {'ok  ' if good else 'FAIL'} ledger, {what}: {'cut short' if cut_short(cell, head) else 'whole'}")
     for what, files, should_fail in (("a listed file", [listed] if listed else [], False),
                                      ("an unlisted file", ["scripts/not-in-the-ledger.sh"], True)):
         probs = [p for p in ledger_problems(files) if not p.startswith("ledger row")]

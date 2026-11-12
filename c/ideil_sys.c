@@ -1,7 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * POSIX file, directory, process and clock calls for Ideil/Rt/IO.lean: one syscall per wrapper, errno ->
- * IO.Error, any thread; all policy (buffers, UTF-8, timeouts, env) is Lean. C: no Lean binding exists. */
+ * IO.Error, any thread; all policy (buffers, UTF-8, timeouts, env) is Lean. C: the toolchain's IO.FS /
+ * IO.Process are the runtime's own C++ and policy; this layer keeps one syscall per wrapper, the rest Lean. */
 #include <lean/lean.h>
 #include <errno.h>
 #include <fcntl.h>

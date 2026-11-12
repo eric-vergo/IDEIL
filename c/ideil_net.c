@@ -2,7 +2,8 @@
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Loopback TCP for the in-process static site server (Ideil.Project.Serve over Ideil.Rt.Net): the
  * listening and accepting socket; reads and writes reuse c/ideil_sys.c, readiness Rt.poll
- * (c/ideil_pty.c). Everything HTTP is Lean. C: the socket calls have no Lean binding. Any thread. */
+ * (c/ideil_pty.c). Everything HTTP is Lean. C: the toolchain's TCP is libuv under Std.Internal, which
+ * Ideil/ may not use (scripts/purity-check.sh). Any thread. */
 #include <lean/lean.h>
 #include <arpa/inet.h>
 #include <errno.h>
