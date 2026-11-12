@@ -230,7 +230,7 @@ with Shift selecting, and Option-Shift-Left / Right selecting by word; Cmd-Backs
 delete to the line's start / end (`deleteAllLeft` / `deleteAllRight`). The macOS GUI only
 (`KeyMap.macGui`); keys that are commands (Option-Left / Right word moves, Control-minus Go
 Back) are `KeyMap.table` rows of the macOS GUI instead, so the menus and the palette show what runs;
-Control-1..9 switch to tab n from any pane (VS Code's `openEditorAtIndex`; Option-<digit> types a
+Control-1..9 switch to tab n from any pane (VS Code's `openEditorAtIndex`; Option-`<digit>` types a
 character on macOS), Cmd-3..9 do nothing (no third group). `none`: not one of them. -/
 def macTextKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if !KeyMap.macGui s.isGui || s.mode != .normal || s.overlay.isSome then none else

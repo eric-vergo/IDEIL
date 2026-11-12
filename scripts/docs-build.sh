@@ -19,10 +19,8 @@
 #      (`lake exe ideil-manual --output _out`, run in manual/) into manual/_out/html-multi, and
 #      writes the fingerprint;
 #   4. checks the site: the landing page, each part, the logo, the local copy of `marked`, the dark
-#      theme (theme-toggle.js, the dark rules in book.css), and that no page loads a script or a
-#      stylesheet from the network other than Verso's CDN tag for `marked` (harmless: the local copy
-#      defines the same global, so the manual works offline),
-#      and that every screenshot a page shows is in the site;
+#      theme (theme-toggle.js, the dark rules in book.css), that no page loads a script or a
+#      stylesheet from the network, and that every screenshot a page shows is in the site;
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
 #      Command References current, every module of Ideil/ and IdeilGui/ described by an
 #      Architecture chapter; IDEIL_DOCS_COVERAGE=off skips it).
@@ -94,7 +92,7 @@ done
 grep -q 'data-theme="dark"' "$site/book.css" || { echo "   FAIL: book.css has no dark theme (verso fork without the Manual dark theme?)"; fail=1; }
 grep -q 'ideil-hero' "$site/index.html" || { echo "   FAIL: the landing page has no banner"; fail=1; }
 grep -q -- '-verso-data/marked.min.js' "$site/index.html" || { echo "   FAIL: the pages do not load the local marked.min.js"; fail=1; }
-ext="$(grep -rhoE '<(script|link)[^>]*(src|href)="https?://[^"]*"' "$site" --include='*.html' | grep -v 'cdn.jsdelivr.net/npm/marked@' | sort -u || true)"
+ext="$(grep -rhoE '<(script|link)[^>]*(src|href)="https?://[^"]*"' "$site" --include='*.html' | sort -u || true)"
 if [ -n "$ext" ]; then echo "   FAIL: pages load from the network:"; echo "$ext" | sed 's/^/     /'; fail=1; fi
 # every screenshot a page names is in the site (`:::shot`, from manual/static/shots/)
 for img in $(grep -rhoE 'src="shots/[^"]+"' "$site" --include='*.html' | sed 's/^src="//; s/"$//' | sort -u); do
