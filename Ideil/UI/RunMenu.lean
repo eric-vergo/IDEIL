@@ -221,7 +221,6 @@ def hunkRevertAsk (s : State) (line : Nat) : State × Array Cmd :=
     let p := s.absPath s.doc.path
     ({ s with revertHunk? := some (p, line), message := "Reading HEAD…" }, #[.io (.gitShow root p)])
 
-
 /-! ### The `≡` menu (the menu tree as a two-level context menu), the panel menu's tabs -/
 
 /-- The `≡` button: the menu names hanging from the bar cell; a row opens its menu
@@ -285,7 +284,6 @@ def showPanelTab (run : Command → State → State × Array Cmd) (s : State) (t
       { s with build := { s.build with visible := true }, panel := { s.panel with tab := t } }
     if (layout s).panel.h ≤ 1 then s.say s.panelTooSmallMsg
     else ({ s with focus := .panel }, #[])
-
 
 /-- Run a menu row's action (`run` is `Command.run`). -/
 def runMenuAction (run : Command → State → State × Array Cmd) (s : State) (a : MenuAction) :
