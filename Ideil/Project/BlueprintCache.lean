@@ -531,7 +531,8 @@ def check (ws : Workspace) (info : BlueprintInfo) (flags : Array String := #[]) 
   if let (.fresh true, some stamp) := (v, stamp?) then
     save ws.root { total := fp.total, global := fp.global, top := fp.top,
                    chapters := fp.chapters, site := stamp, flags, files := fp.files }
-  trace s!"check {verdictText v} in {fp.ms} ms: {fp.files.size} files, {fp.stats} stat, {fp.reads} read"
+  trace s!"check {verdictText v} in {fp.ms} ms: {fp.files.size} files, {fp.stats} stat, \
+    {fp.reads} read"
   return v
 
 /-- A build from fingerprint `fp` exited 0: record it with the site as it is now. -/
@@ -617,7 +618,8 @@ def statusReport (folder : System.FilePath) : IO (String × UInt32) := do
     s!"flags     {" ".intercalate flags.toList}",
     s!"files     {fp.files.size} ({fp.stats} stat, {fp.reads} read) in {fp.ms} ms",
     s!"total     {fp.total}  global {fp.global}",
-    s!"record    {(rec?.map (·.total)).getD "none"}  (cache {(d.map toString).getD "off (memory only)"})"] ++
+    s!"record    {(rec?.map (·.total)).getD "none"}  \
+      (cache {(d.map toString).getD "off (memory only)"})"] ++
     fp.chapters.map (fun (c, h) => s!"chapter   {c} {h}") ++ #[s!"verdict   {verdictText v}"]
   return ("\n".intercalate lines.toList, match v with | .fresh _ => 0 | _ => 1)
 

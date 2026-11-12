@@ -248,7 +248,8 @@ def missingDeps (ws : Workspace) : IO (Array String) := do
 def missingDepsMessage (ws : Workspace) (miss : Array String) : String :=
   let shown := ", ".intercalate (miss.toList.take 3) ++
     (if miss.size > 3 then s!", +{miss.size - 3}" else "")
-  s!"dependencies not downloaded in {ws.root.fileName.getD ws.root.toString} ({shown}): Build (F7) fetches them"
+  s!"dependencies not downloaded in {ws.root.fileName.getD ws.root.toString} ({shown}): \
+    Build (F7) fetches them"
 
 /-- `<root>/.lake/build/lib/lean` and every manifest package's
 `.lake/build/lib/lean`, those that exist. -/

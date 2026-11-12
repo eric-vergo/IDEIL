@@ -183,12 +183,19 @@ structure Args where
   /-- `--scratch TEXT`. -/
   scratch? : Option String := none
 
-/-- The usage line printed on a usage error. -/
+/-- The usage text printed on a usage error: every mode of the module docstring's list. -/
 def usage : String :=
   "usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--verbose] \
-   (--diags FILE | --goals L:C FILE | --hover L:C FILE | --goals-structured L:C FILE [--width W] [--spans] | \
-   --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | --code-actions L:C FILE | --scratch TEXT FILE | --scenario FILE | --check FILE | --kernel-check FILE | --header-cycles N FILE) \
-   [--checker con-leche|leanchecker]"
+   (--diags FILE | --goals L:C FILE | --hover L:C FILE | \
+   --goals-structured L:C FILE [--width W] [--spans] | --def L:C FILE | --refs L:C FILE | \
+   --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | \
+   --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | \
+   --code-actions L:C FILE | --scratch TEXT FILE | --scenario FILE | --check FILE | \
+   --kernel-check FILE | --header-cycles N FILE | --watch N FILE) [--then FILE2] \
+   [--checker con-leche|leanchecker]\n\
+   \x20      ideil-engine --export FILE\n\
+   \x20      ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* \
+   [--skip-kernel-tc] [--interp] [--goal-timeout MS]"
 
 /-- A 1-based `L:C` as a 0-based `Pos`; `none` unless both are numbers ≥ 1. -/
 def parsePos (s : String) : Option Pos := do
@@ -515,7 +522,10 @@ def watch (eng : Engine) (a : Args) (n : Nat) : IO UInt32 := do
       | some p => do
         pure (((← Ideil.Rt.Proc.psSample p).bind (·.2)).map toString |>.getD "-")
       | none => pure "-"
-    IO.println s!"t={(← IO.monoMsNow) - t0} pid={(pid.map toString).getD "-"} busy={st.busy} cpu={cpu} note={st.note?.getD "-"}"
+    let pidText := (pid.map toString).getD "-"
+    IO.println
+      s!"t={(← IO.monoMsNow) - t0} pid={pidText} busy={st.busy} cpu={cpu} \
+        note={st.note?.getD "-"}"
     (← IO.getStdout).flush
   eng.shutdown
   return 0

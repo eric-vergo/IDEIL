@@ -657,7 +657,8 @@ def isScratchTimeout (d : Diagnostic) : Bool := d.message.startsWith scratchTime
 /-- The supervised engine's answer when the worker's memory grew by more than `cap` MB
 (`IDEIL_SCRATCH_RSS_MB`) during a scratch evaluation: it was replaced at `rss` MB. -/
 def scratchRssRestartedMsg (rss cap : Nat) : String :=
-  s!"scratch evaluation stopped: the worker exceeded {cap} MB of growth (RSS {rss} MB) and was restarted"
+  s!"scratch evaluation stopped: the worker exceeded {cap} MB of growth (RSS {rss} MB) \
+    and was restarted"
 
 /-- `d` is a memory-cap answer (`scratchRssRestartedMsg`). -/
 def isScratchRssRestart (d : Diagnostic) : Bool :=
@@ -665,7 +666,8 @@ def isScratchRssRestart (d : Diagnostic) : Bool :=
 
 /-- The in-process (embedded) engine's answer to a scratch command that runs code. -/
 def embeddedEvalRefusedMsg : String :=
-  "#eval is not available with the embedded engine (use the default supervised engine); #check/#print/#reduce work"
+  "#eval is not available with the embedded engine (use the default supervised engine); \
+   #check/#print/#reduce work"
 
 /-- `text` holds a command that runs compiled or interpreted code in the engine's
 process: a word starting with `#eval` (`#eval`, `#eval!`), or `run_cmd` / `run_elab` / `run_meta` /
