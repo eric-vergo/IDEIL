@@ -16,6 +16,7 @@ import Manual.Architecture.Kernel
 import Manual.Architecture.Project
 import Manual.Architecture.Sites
 import Manual.Architecture.Ui
+import Manual.Architecture.UiState
 import Manual.Architecture.Gui
 import Manual.Architecture.Testing
 
@@ -91,6 +92,8 @@ and the gates.
 {include 1 Manual.Architecture.Sites}
 
 {include 1 Manual.Architecture.Ui}
+
+{include 1 Manual.Architecture.UiState}
 
 {include 1 Manual.Architecture.Gui}
 
