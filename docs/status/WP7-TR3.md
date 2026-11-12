@@ -18,7 +18,7 @@ Branch `wt-tr3` in `../IDEIL-wt-tr3`, from `c60c641b`. Model: Opus.
 - [x] 3. Docs: SECURITY rows, guide, architecture, decision file `docs/decisions/WP7-TR3-web-gate.md`, FEATURES,
       PURITY + Non-Lean chapter, BUGS, QA-GUI, API pages, coverage rows
 - [x] 4. Gates, with main `c58ac5ea` merged, after the power cut: `lake build --wfail`, `ideil-gui-test`,
-      `ideil-test`, t1b flows gate web lean gesture ownsrc interrupt holes PASS; `qa.sh --quick` (see below)
+      `ideil-test`, t1b flows gate web lean gesture ownsrc interrupt holes PASS; `qa.sh --quick` → QA PASS
 
 Not run (end-of-round batch): `accept.sh`, the golden suite, the noper / nodeview / fresh flows after the reboot
 (their `/tmp` projects were wiped; they passed before it).
