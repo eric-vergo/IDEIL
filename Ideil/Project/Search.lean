@@ -54,7 +54,8 @@ def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String
   catch _ => return none
 
 /-- The hits of `q` under `root` (absolute paths), sorted by path, at most `cap`; the flag says
-the cap was reached. -/
+the result is incomplete: the cap was reached, or a regular expression's step budget stopped a
+line early (the search then goes on with the next files). -/
 def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := 2000)
     (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true) : IO (Array SearchHit × Bool) := do
   if q.text.isEmpty || q.error?.isSome then return (#[], false)
@@ -62,15 +63,17 @@ def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := 2000)
   let files := files.qsort (· < ·)
   let compiled := q.compiled?  -- once per query, not per file
   let mut out : Array SearchHit := #[]
+  let mut short := false
   for rel in files do
     if !(← live) then break
     let p := root / rel
     let some lines ← textLines? p maxBytes | continue
-    let (hs, cut) := Search.inLines p lines q (cap - out.size) compiled
+    let (hs, cut, s) := Search.inLinesCut p lines q (cap - out.size) compiled
     out := out ++ hs
+    short := short || s
     -- at the cap the next file is searched with limit 0: any match there sets `cut`
     if cut then return (Search.sortHits out, true)
-  return (Search.sortHits out, false)
+  return (Search.sortHits out, short)
 
 /-- How many `.lean` files under `root` other than `exclude` mention `name` as a
 whole identifier (`Search.mentionsWord`, on the text on disk). -/

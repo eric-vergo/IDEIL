@@ -43,6 +43,8 @@ tag := "api-Ideil.UI.Search-defs"
 
 {apiDecl Ideil.UI.Search.mentionsWord}
 
+{apiDecl Ideil.UI.Search.inLinesCut}
+
 {apiDecl Ideil.UI.Search.inLines}
 
 {apiDecl Ideil.UI.Search.sortHits}

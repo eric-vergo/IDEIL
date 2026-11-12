@@ -112,11 +112,11 @@ def run (check : Check) : IO Unit := do
       ""
   -- 4. the status text's pieces
   let ps := PxChrome.pieces
-      " IDEiL  ⊗ 0 ⚠ 0  a.lean  Ln 1, Col 1  | embedded ✓ | kernel: cpp  F1 help"
+      " IDEiL  ⊗ 0 ⚠ 0  a.lean  Ln 1, Col 1  | embedded ✓ | kernel: cpp  F1 commands"
   check "V1 pieces: cut at | and double spaces"
     (ps.map (·.2.2) ==
         #["IDEiL", "⊗ 0 ⚠ 0", "a.lean", "Ln 1, Col 1", "|", "embedded ✓", "|", "kernel: cpp",
-          "F1 help"] &&
+          "F1 commands"] &&
      ps[0]!.1 == 1 && ps[3]! == (25, 11, "Ln 1, Col 1")) s!"{ps}"
   -- 5. the status bar ops: the band, text in it, icons when the font is there
   let s := guiPx 1440 900 200 { icons := true }

@@ -21,6 +21,8 @@
 #                           panel's credits with the Codicons attribution);
 #                           katex/ (vendor/katex: KaTeX 0.19.1, MIT, and IDEiL's page.html; the
 #                           math renderer's page, found by IdeilGui.Raylib.katexDir);
+#                           licenses/ (vendor/licenses: the licence texts of IDEiL and of every
+#                           third-party component the bundle contains, with its README index);
 #                           docs/html-multi (the IDEiL manual, manual/ built by
 #                           scripts/docs-build.sh, which skips the build when manual/_out is
 #                           fresh; Help ▸ Documentation serves it, found by
@@ -58,6 +60,43 @@
 # Shell, not Lean: it orchestrates lake, install_name_tool, codesign, hdiutil, open and cp to
 # assemble a bundle, and must work before any IDEiL binary exists.
 set -eu
+# unstamped_pages DIR: prints how many HTML files under DIR still carry the unstamped footer
+# (BSD grep takes options only before `--`; after it, `--include` would be read as a file name).
+unstamped_pages() {
+  grep -rlF --include='*.html' -- 'development build, not stamped' "$1" | wc -l | tr -d ' '
+}
+# licence_problems APP DOCS: prints what is wrong with the licence texts in bundle APP: a file of
+# vendor/licenses missing or different in Contents/Resources/licenses (and, DOCS=1, in the manual's
+# licenses/ or unlinked from its Licences page), a vendored copy that differs from its source in
+# this repository, a component Credits.html does not name. Nothing when all is well.
+licence_problems() {
+  local r="$1/Contents/Resources" f n
+  for f in vendor/licenses/*; do
+    n="$(basename "$f")"
+    cmp -s "$f" "$r/licenses/$n" || echo "Contents/Resources/licenses/$n missing or different"
+    if [ "$2" = 1 ]; then
+      cmp -s "$f" "$r/docs/html-multi/licenses/$n" || echo "docs/html-multi/licenses/$n missing or different"
+      [ "$n" = README.md ] || grep -qF -- "licenses/$n" "$r/docs/html-multi/Licences/index.html" 2>/dev/null \
+        || echo "the manual's Licences page does not link licenses/$n"
+    fi
+  done
+  while read -r copy src; do
+    [ -f "$src" ] || continue  # vendor/lean4lean is cloned by bootstrap.sh
+    cmp -s "vendor/licenses/$copy" "$src" || echo "vendor/licenses/$copy differs from $src"
+  done <<'COPIES'
+IDEiL-Apache-2.0.txt LICENSE
+lean4lean-Apache-2.0.txt vendor/lean4lean/LICENSE
+Codicons-CC-BY-4.0.txt vendor/codicons/LICENSE
+Codicons-code-MIT.txt vendor/codicons/LICENSE-CODE
+KaTeX-MIT.txt vendor/katex/LICENSE
+VS-Code-MIT.txt vendor/vscode-theme/LICENSE
+COPIES
+  for n in "Lean 4" mimalloc libuv GMP lean4lean raylib GLFW stb QOI sdefl sinfl rprand Codicons \
+      KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort; do
+    grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
+  done
+  grep -qF -- "Contents/Resources/licenses" "$r/Credits.html" || echo "Credits.html does not say where the licence texts are"
+}
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -115,6 +154,7 @@ echo "   $id"
 echo "   src: $(find "$app/Contents/Resources/src" -type f | wc -l | tr -d ' ') files, $(du -sh "$app/Contents/Resources/src" | cut -f1)"
 /usr/libexec/PlistBuddy -c "Add :IDEiLBuildIdentity string $id" "$app/Contents/Info.plist"
 rm -rf "$app/Contents/Resources/katex"; cp -R vendor/katex "$app/Contents/Resources/katex"  # round 6 M2
+rm -rf "$app/Contents/Resources/licenses"; cp -R vendor/licenses "$app/Contents/Resources/licenses"
 if [ "$docs" = 1 ]; then  # round 6 D1: the manual (built only when its inputs changed)
   echo "== docs (scripts/docs-build.sh)"
   bash scripts/docs-build.sh 2>&1 | sed 's/^/   /'
@@ -180,7 +220,13 @@ if [ "$test" = 1 ]; then
       grep -qF -- "<!--ideil-identity-->$id<!--/ideil-identity-->" "$app/Contents/Resources/docs/html-multi/$f" \
         || { echo "   FAIL: docs/html-multi/$f does not carry the identity"; exit 1; }
     done
-    left="$(grep -rlF -- 'development build, not stamped' "$app/Contents/Resources/docs/html-multi" --include='*.html' | wc -l | tr -d ' ')"
+    # the counter itself first: one unstamped page, one stamped page, one unstamped non-HTML file
+    probe="$(mktemp -d)"; echo 'development build, not stamped' >"$probe/a.html"
+    echo 'development build, not stamped' >"$probe/b.txt"; echo stamped >"$probe/c.html"
+    [ "$(unstamped_pages "$probe" 2>&1)" = 1 ] \
+      || { echo "   FAIL: unstamped_pages miscounts ($(unstamped_pages "$probe" 2>&1))"; exit 1; }
+    rm -rf "$probe"
+    left="$(unstamped_pages "$app/Contents/Resources/docs/html-multi")"
     [ "$left" = 0 ] || { echo "   FAIL: $left manual pages are not stamped"; exit 1; }
     ids+=("manual")
   fi
@@ -200,6 +246,9 @@ if [ "$test" = 1 ]; then
   done
   grep -q "KaTeX" "$app/Contents/Resources/Credits.html" || { echo "   FAIL: Credits.html lacks KaTeX"; exit 1; }
   echo "   resources: PASS (katex/ with its MIT licence, Credits.html names KaTeX)"
+  lp="$(licence_problems "$app" "$docs")"
+  [ -z "$lp" ] || { echo "$lp" | sed 's/^/   FAIL: /'; exit 1; }
+  echo "   licences: PASS ($(ls vendor/licenses | wc -l | tr -d ' ') files in Contents/Resources/licenses$([ "$docs" = 1 ] && echo ' and the manual'), every component named in Credits.html)"
   if [ "$docs" = 1 ]; then  # round 6 D1
     for f in index.html User-Guide/index.html API-Reference/index.html -verso-data/ideil-logo.png; do
       [ -s "$app/Contents/Resources/docs/html-multi/$f" ] || { echo "   FAIL: Contents/Resources/docs/html-multi/$f missing"; exit 1; }

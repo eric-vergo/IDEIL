@@ -68,8 +68,12 @@ tab's bar stays as it was; the chrome bar always shows `{} <language>`). -/
 def statusLangPart (s : State) : String :=
   if s.cur.lang == .lean || s.cur.kind != .text then "" else " | " ++ s.cur.lang.name
 
+/-- The status bar's hint for F1, which opens the command palette (VS Code's F1 too); a press on it
+opens the palette as well (`RunChrome.StatusHit.help`). -/
+def f1Hint : String := "F1 commands"
+
 /-- Status bar. The path is shortened (from the left) so the cursor position and
-the engine, kernel and check labels always fit; `F1 help` is appended
+the engine, kernel and check labels always fit; `f1Hint` is appended
 when there is room. -/
 def statusPlain (s : State) (slot? : Option (Nat × Bool) := none) : String :=
   -- several tabs: `[2/3]` after the name; one document: no counter. The counter is dropped
@@ -146,7 +150,7 @@ where
       s.prefs.chrome.statusItems then "" else " | " ++ b
     let base := if !bpPart.isEmpty && base.length + bpPart.length ≤ s.cols then base ++ bpPart else
       base
-    let help := " | F1 help"
+    let help := " | " ++ f1Hint
     if base.length + help.length ≤ s.cols then base ++ help else base
 
 /-- The engine label's room when the chrome bar's file label slot is decided: the
@@ -208,8 +212,8 @@ def statusChrome (s : State) : String := Id.run do
           let core :=
             statusPlain { s1 with cols := s.cols - min s.cols (left.length + 2 + right.length) }
               slot?
-          let core := if core.endsWith " | F1 help" then
-            (core.dropEnd " | F1 help".length).toString else core
+          let core := if core.endsWith (" | " ++ f1Hint) then
+            (core.dropEnd (" | " ++ f1Hint).length).toString else core
           -- the right items carry `{} <language>`
           let lp := statusLangPart s
           let core := if !lp.isEmpty && core.endsWith lp then (core.dropEnd lp.length).toString else
@@ -226,7 +230,7 @@ def statusChrome (s : State) : String := Id.run do
         if found then break
       if found then break
     if found then break
-  let help := " | F1 help"
+  let help := " | " ++ f1Hint
   if Ideil.Term.listWidth best.toList + help.length ≤ s.cols then return best ++ help
   return best
 
@@ -284,10 +288,10 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
         (cur.col > 0 && d.covers cur.line (cur.col - 1))
       (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
         (s!"{d.severity.word}: {oneLine d.message}", ({ fg := th.messageFg d.severity } : Style))
-  -- nothing to say and no room for `| F1 help` in the status bar: a dim hint on the right of
-  -- the message line, so help is discoverable at 80 columns
-  if msg?.isNone && s.mode == .normal && !(statusText s).endsWith "F1 help" && cols ≥ 20 then
-    scr := scr.putStr msgRow (cols - 8) "F1 help" th.dim
+  -- nothing to say and no room for `| F1 commands` in the status bar: a dim hint on the right of
+  -- the message line, so the palette is discoverable at 80 columns
+  if msg?.isNone && s.mode == .normal && !(statusText s).endsWith f1Hint && cols ≥ 20 then
+    scr := scr.putStr msgRow (cols - (f1Hint.length + 1)) f1Hint th.dim
   if let some (text, st) := msg? then
     let pieces := wrapLine cols text
     let curRow := s.buf.cur.line - s.scrollLine

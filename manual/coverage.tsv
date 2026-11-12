@@ -35,6 +35,9 @@ command	outline	outline
 command	help	help-menu
 command	toggleComment	line-commands
 command	duplicateLine	line-commands
+command	copyLineUp	line-commands
+command	indentLines	line-commands
+command	outdentLines	line-commands
 command	moveLineUp	line-commands
 command	moveLineDown	line-commands
 command	wordLeft	moving-selecting

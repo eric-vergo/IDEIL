@@ -56,6 +56,7 @@ import LeanTests.F3Round5
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
 import LeanTests.R6F1Fixes
+import LeanTests.R6F5Fixes
 import LeanTests.R6F2Keys
 import LeanTests.R6F2Web
 import LeanTests.R6D4Source
@@ -530,6 +531,7 @@ def main : IO UInt32 := do
   R6A3Find.run ck
   R6A4Resize.run ck  -- live resize
   R6F1Fixes.run ck  -- the QA fixes
+  R6F5Fixes.run ck  -- the third QA pass's findings
   R6F2Keys.run ck  -- the macOS app's keys
   R6F2Web.run ck  -- the web tab's links
   R6D4Source.run ck  -- links into IDEiL's own source, the build identity

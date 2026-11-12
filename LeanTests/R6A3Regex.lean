@@ -132,7 +132,7 @@ def run (check : Check) : IO Unit := do
     match Regex.compile pat cs with
     | .error e => bad := bad.push s!"{pat}: error {e}"
     | .ok r =>
-      let got := r.findAll line
+      let got := (r.findAll line).1
       if got != want then bad := bad.push s!"{pat} on {line}: {got} (want {want})"
   check s!"A3 regex: {table.size} table cases match as JavaScript does" (bad.isEmpty) s!"{bad}"
   -- the errors
@@ -165,7 +165,7 @@ def run (check : Check) : IO Unit := do
   -- whole word (Lean identifiers)
   let ww (pat line : String) : Array (Nat × Nat) :=
     match Regex.compile pat true (wholeWord := true) with | .ok r =>
-                                                            r.findAll line | .error _ => #[]
+                                                            (r.findAll line).1 | .error _ => #[]
   check "A3 whole word: `_` and `'` continue an identifier, `.` does not"
     (ww "foo" "foo_bar foo' x.foo foo" == #[(15, 18), (19, 22)])
         s!"{ww "foo" "foo_bar foo' x.foo foo"}"
@@ -192,24 +192,24 @@ def run (check : Check) : IO Unit := do
     match Regex.compile p true with
     | .error e => slow := slow.push s!"{p}: {e}"
     | .ok r =>
-      let (ms, n) ← timeMs fun _ => (r.findAll as10k).size
+      let (ms, n) ← timeMs fun _ => (r.findAll as10k).1.size
       if ms ≥ 50 || n != 0 then slow := slow.push s!"{p}: {ms} ms, {n} matches"
   check s!"A3 regex: {pats.size} pathological patterns on 10k chars, no match, each < 50 ms"
     slow.isEmpty s!"{slow}"
   let some r2 := (Regex.compile "(a*)*a" true).toOption | check "A3 compile" false ""
-  let (ms2, n2) ← timeMs fun _ => (r2.findAll as10k).size
+  let (ms2, n2) ← timeMs fun _ => (r2.findAll as10k).1.size
   check "A3 regex: (a*)*a on 10k chars: one greedy match < 50 ms" (n2 == 1 && ms2 < 50)
       s!"{ms2} ms {n2}"
   -- the quadratic case is time-boxed
   let some r3 := (Regex.compile "a*x|a" true).toOption | check "A3 compile" false ""
-  let (ms3, _) ← timeMs fun _ => (r3.findAll as10k).size
+  let (ms3, _) ← timeMs fun _ => (r3.findAll as10k).1.size
   let (_, cut) := r3.scan as10k.toList.toArray
   check "A3 regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" (cut && ms3 < 2000)
       s!"{ms3} ms"
   -- a 50k-line file
   let lines := (Array.range 50000).map fun i => s!"theorem t{i} : {i} + 0 = {i} := by simp"
   let some r4 := (Regex.compile "t\\d*5 :" true).toOption | check "A3 compile" false ""
-  let (ms4, n4) ← timeMs fun _ => lines.foldl (fun n l => n + (r4.findAll l).size) 0
+  let (ms4, n4) ← timeMs fun _ => lines.foldl (fun n l => n + (r4.findAll l).1.size) 0
   check s!"A3 regex: 50k lines searched in {ms4} ms (< 3000), 5000 hits" (n4 == 5000 && ms4 < 3000)
       s!"{n4}"
 

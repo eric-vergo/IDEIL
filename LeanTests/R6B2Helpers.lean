@@ -70,7 +70,7 @@ private def hexTests (check : Check) : IO Unit := do
     (Url.percentDecode "%41%c3%A9" == some "Aé" && Url.percentDecode "%4" == none &&
      Url.percentDecode "%zz" == none) ""
   let rx (src line : String) : Array (Nat × Nat) :=
-    match Regex.compile src true with | .ok r => r.findAll line | .error _ => #[]
+    match Regex.compile src true with | .ok r => (r.findAll line).1 | .error _ => #[]
   check "hex: regex \\x and \\u escapes either case"
     (rx "\\x41\\x6a" "zAj" == #[(1, 3)] && rx "\\u00E9" "é" == #[(0, 1)] && rx "\\u{1F600}" "😀" ==
         #[(0, 1)]) ""

@@ -60,7 +60,8 @@ def part1 (check : Check) : IO Unit := do
       guiBad.isEmpty s!"{guiBad}"
   -- 1c. the chords
   let chordBad := KeyMap.chords.filter fun b =>
-    !(foci.all fun f => !b.scope.allows f || KeyMap.lookupChord f (.key b.key b.mods) == some b.cmd)
+    !(foci.all fun f => !b.scope.allows f ||
+      KeyMap.lookupChord f (.key b.key b.mods) (b.mac == some true) == some b.cmd)
   check "T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope" chordBad.isEmpty
     s!"{chordBad.map (·.label)}"
   let s0 : State :=

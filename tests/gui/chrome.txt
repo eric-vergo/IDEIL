@@ -5,8 +5,8 @@
 wait 1500
 resize 140 40
 wait 8000
-key F9
-key F10
+key s-S-Enter
+key s-S-m
 wait 1500
 shot chrome_gui.png
 quit

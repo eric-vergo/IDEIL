@@ -5,11 +5,25 @@ Apache License 2.0 (`LICENSE`). Code and data taken from other projects, and the
 binaries and the app bundle contain, are listed here with their source and licence. The app's About >
 Credits panel (`mac/Credits.html`) names each of them.
 
-What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Contents`): the two
-executables `IDEiL` and `ideil-engine` (system frameworks and `libc++` / `libSystem` only, no bundled
-dylib: raylib is linked statically), `Resources/` with `IDEiL.icns`, `logo.png` (IDEiL's own),
-`codicon.ttf`, `Credits.html`, `katex/` and `docs/html-multi/` (the manual). The sections below cover
-everything in them that is not IDEiL's.
+What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Contents`):
+
+- `Contents/Info.plist`, `Contents/PkgInfo` (IDEiL's);
+- `Contents/MacOS/IDEiL` and `Contents/MacOS/ideil-engine`: system frameworks and `libc++` /
+  `libSystem` only, no bundled dylib (raylib is linked statically; `Contents/Frameworks/` exists
+  only for a build linked to raylib's dylib); the Lean runtime and libraries, mimalloc, libuv, GMP,
+  lean4lean, raylib with GLFW, stb, QOI, sdefl, sinfl and rprand are compiled in (sections below);
+- `Contents/Resources/`: `IDEiL.icns` and `logo.png` (IDEiL's own), `codicon.ttf` (Codicons),
+  `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX and IDEiL's
+  `page.html`), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
+  `docs/html-multi/` (the manual: IDEiL's text and Verso's assets; it carries `licenses/` too),
+  `src/` (IDEiL's own source: the Lean, C and Objective-C files, the lakefile, the toolchain and
+  manifest files, `LICENSE` and `src/MANIFEST`; no third-party code);
+- the terminal editor `dist/ideil` next to the app is the same Lean code without raylib.
+
+The sections below cover everything in them that is not IDEiL's. The licence texts themselves are in
+`vendor/licenses/` (shipped as `Contents/Resources/licenses/` and in the manual's *Licences* page);
+`scripts/bundle-app.sh --test` checks that both copies are complete and that `Credits.html` names
+every component.
 
 ## vscode-lean4 unicode abbreviations
 
@@ -294,7 +308,11 @@ check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 r
     big numbers (`___gmpz_*` symbols). LGPL code linked statically into a distributed binary carries the
     LGPL's relinking obligations (offer the object files or the means to relink against another GMP);
     the Lean toolchain's own binaries are in the same position. Open question for the owner before a
-    public binary release (`docs/decisions/WP6-E-purity.md`).
+    public binary release (`docs/decisions/WP6-E-purity.md`). The LGPL v3 text ships in the
+    toolchain's `LICENSES` file (`vendor/licenses/Lean-4-bundled-LICENSES.txt`); the GPL v3 it
+    refers to is `vendor/licenses/GNU-GPL-3.0.txt`. The MIT texts of mimalloc and libuv are not in
+    the toolchain's files; `vendor/licenses/` has them from the projects' repositories
+    (2026-11-12; the exact versions the toolchain links are not pinned there).
 - Modifications: none. Ships in: both executables.
 
 ## lean4lean (the in-process kernel route)
@@ -315,9 +333,14 @@ check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 r
   the formula's `LICENSE`): no attribution is required in binaries, altered versions must be marked as
   such, the notice must stay with source distributions.
 - raylib's build embeds: GLFW 3.x (Marcus Geelnard, Camilla Löwy; zlib/libpng licence) for the window
-  and input, and single-header libraries under MIT or public-domain terms (stb_image, stb_truetype,
-  stb_rect_pack and the other stb headers by Sean Barrett; sdefl / sinfl by Micha Mettke; rprand by
-  raysan5), visible as `_glfw*`, `_stbi_*`, `_stbtt_*`, `_sdefl*`, `_rprand_*` symbols.
+  and input, and single-header libraries: stb_image, stb_image_write, stb_image_resize, stb_rect_pack
+  and stb_truetype (Sean Barrett; MIT or public domain), QOI, the "Quite OK Image" format (Dominic
+  Szablewski; MIT), sdefl / sinfl (Micha Mettke; MIT or public domain) and rprand (Ramon Santamaria;
+  zlib/libpng), visible as `_glfw*`, `_stbi_*`, `_stbiw_*`, `_stbir_*`, `_stbrp_*`, `_stbtt_*`,
+  `_qoi_*`, `_sdefl*`, `_sinfl*`, `_rprand_*` symbols in `IDEiL`. Their licence texts, taken from
+  raylib 6.2's `src/external/` (downloaded 2026-11-12 from the `6.2` tag), are in
+  `vendor/licenses/` (`GLFW-zlib.txt`, `stb-MIT-or-public-domain.txt`, `QOI-MIT.txt`,
+  `sdefl-sinfl-MIT-or-public-domain.txt`, `rprand-zlib.txt`).
 - Modifications: none (IDEiL reaches GLFW's public API from its own C files). Ships in: `IDEiL`.
 
 ## The manual's web assets (Verso)

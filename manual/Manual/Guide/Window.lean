@@ -85,8 +85,9 @@ tag := "window-layout"
 
 : Showing and hiding
 
-  {kbd}[Cmd-B] shows or hides the side bar, {kbd}[Cmd-J] the panel, {kbd}[Cmd-Shift-Enter] (or
-  {kbd}[F9]) the infoview. The same commands are in the {menu}[View] menu and on the layout
+  {kbd}[Cmd-B] shows or hides the side bar, {kbd}[Cmd-J] the panel, {kbd}[Cmd-Shift-Enter] the
+  infoview ({kbd}[F9] in the terminal). The same commands are in the {menu}[View] menu and on the
+  layout
   buttons of the title row.
 
 : Sizes
@@ -98,8 +99,8 @@ tag := "window-layout"
   {cmd}[Sidebar: Narrower] move the side bar's edge by two columns (from the command palette in the
   app, which, as VS Code, has no key for them: {kbd}[Cmd-Shift-Left] selects to the line's start
   there; in the terminal {kbd}[Ctrl-Shift-Right] and {kbd}[Ctrl-Shift-Left]), and
-  {cmd}[Infoview: Wider] and {cmd}[Infoview: Narrower] ({kbd}[Cmd-Option-Left] and
-  {kbd}[Cmd-Option-Right]) the infoview's.
+  {cmd}[Infoview: Wider] and {cmd}[Infoview: Narrower] (no key in the app either; in the terminal
+  {kbd}[Ctrl-Alt-Left] and {kbd}[Ctrl-Alt-Right]) the infoview's.
 
 : The focus
 
@@ -127,8 +128,9 @@ The panel below the editor has a tab for each tool:
 
 : Problems
 
-  Every diagnostic of the open files and the errors of the last build. {kbd}[Cmd-Shift-M] (or
-  {kbd}[F10]) opens it; see {ref "diagnostics"}[Diagnostics].
+  Every diagnostic of the open files and the errors of the last build. {kbd}[Cmd-Shift-M]
+  ({kbd}[F10]
+  in the terminal) opens it; see {ref "diagnostics"}[Diagnostics].
 
 : Build
 
@@ -291,7 +293,8 @@ what it searches:
 tag := "go-to-line"
 %%%
 
-{kbd}[Cmd-G] ({cmd}[Go to Line…]) asks for a line number, with an optional column (`120:4`). The
+{kbd}[Ctrl-G] ({cmd}[Go to Line…]; the Control key in the app, as in VS Code for Mac, where
+{kbd}[Cmd-G] finds the next match) asks for a line number, with an optional column (`120:4`). The
 editor shows the line while you type; {kbd}[Enter] goes there, {kbd}[Esc] returns to where you
 were. The jump is recorded, so {cmd}[Go Back] returns.
 
@@ -349,7 +352,8 @@ tag := "zoom"
 %%%
 
 The editor's font is Menlo at 12 points. {kbd}[Cmd-=] makes it one point larger, {kbd}[Cmd--]
-one point smaller (between 6 and 40 points) and {kbd}[Cmd-0] returns to 12; the whole window
+one point smaller (between 6 and 40 points) and {menu}[View ▸ Reset Zoom] returns to 12 (VS
+Code's {kbd}[Cmd-0] focuses its side bar); the whole window
 follows, and the panes keep their sizes. On an image tab the same keys zoom the image instead.
 Zoom is a feature of the app; a terminal has its own font size.
 

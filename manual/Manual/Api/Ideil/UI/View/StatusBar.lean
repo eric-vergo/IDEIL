@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.statusLangPart}
 
+{apiDecl Ideil.UI.f1Hint}
+
 {apiDecl Ideil.UI.statusPlain}
 
 {apiDecl Ideil.UI.chromeEngineReserve}

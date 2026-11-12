@@ -41,8 +41,15 @@ tag := "install"
 %%%
 
 The app comes as a disk image, `IDEiL-<version>-arm64.dmg`. Open it and drag *IDEiL.app* onto the
-Applications folder beside it. The app is not notarised: the first time, open it with a right
-click and {menu}[Open], and confirm.
+Applications folder beside it.
+
+The app is signed ad hoc (with no developer identity) and is not notarised by Apple, so macOS
+does not open a downloaded copy the first time you double-click it. On recent macOS versions it
+says it cannot verify the app: close that message, open
+*System Settings ▸ Privacy & Security*, scroll to the message about IDEiL near the bottom and click
+*Open Anyway*, then confirm. On older macOS versions, open the app with a right click (or a
+Control-click) and {menu}[Open] instead, and confirm. macOS remembers the choice; a copy you built
+on your own Mac opens directly.
 
 To build the app yourself from a clone of the repository:
 
@@ -100,9 +107,9 @@ remember is the first.
 
   Go to the definition of the name at the cursor; {menu}[Go ▸ Back] returns.
 
-: {kbd}[F4]
+: {kbd}[Cmd-K Cmd-I]
 
-  Show the hover (type and docstring) of the name at the cursor.
+  Show the hover (type and docstring) of the name at the cursor ({kbd}[F4] in the terminal).
 
 : {kbd}[Ctrl-Space]
 

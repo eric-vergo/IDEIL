@@ -129,7 +129,7 @@ structure Theme where
   border : Style := { fg := Color.gray }
   /-- Pane headers (` Goals`). -/
   header : Style := { bold := true }
-  /-- Dim text: `(no goals)`, the `F1 help` hint. -/
+  /-- Dim text: `(no goals)`, the `F1 commands` hint. -/
   dim : Style := { fg := Color.gray }
   /-- The status bar. -/
   status : Style := { reverse := true }

@@ -3,9 +3,9 @@
 wait 1500
 resize 140 40
 wait 1500
-key F9
+key s-S-Enter
 wait 500
-key F10
+key s-S-m
 wait 1500
 shot f4_file_tab.png
 key C-p

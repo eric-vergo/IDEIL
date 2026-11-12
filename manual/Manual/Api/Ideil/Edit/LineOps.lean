@@ -32,6 +32,14 @@ tag := "api-Ideil.Edit.LineOps-defs"
 
 {apiDecl Ideil.Edit.LineOps.duplicateLines}
 
+{apiDecl Ideil.Edit.LineOps.copyLinesUp}
+
+{apiDecl Ideil.Edit.LineOps.indentStep}
+
+{apiDecl Ideil.Edit.LineOps.indentLines}
+
+{apiDecl Ideil.Edit.LineOps.outdentLines}
+
 {apiDecl Ideil.Edit.LineOps.moveLinesUp}
 
 {apiDecl Ideil.Edit.LineOps.moveLinesDown}

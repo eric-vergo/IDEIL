@@ -15,7 +15,9 @@ radius 4, 12 points; a failed page: `⚠` and the URL in the error colour), the 
 labels with their codicons. Every item is drawn inside its own cells, so a press reaches the cell
 rules (`RunWebTab.buttonAt`) through the tile mapping. ◀ / ▶ are dimmed without
 history (`WebTab.canBack` / `canForward`); every item is a named target (`targets`: `web:back`,
-`web:forward`, `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach`).
+`web:forward`, `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach`; the other group's
+with a `2:` prefix, `web:2:back` …, as its tabs' `tab:2:<name>`). With the editor split, each
+group's bar ends at the border between the groups, so neither covers the other's.
 -/
 
 namespace Ideil.UI.PxWeb
@@ -36,7 +38,10 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let cw := p.geom.cellW
   let h := p.geom.cellH / 100
   let colX (c : Nat) : Nat := x0 + c * cw / 100
-  let right := p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1
+  -- the bar runs to the editor card's edge, or to the split border when that is on its right
+  let edge := p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1
+  let right := if !l.splitBorder.isEmpty && l.splitBorder.x > a.x then
+    min edge (p.cellPt ts l.splitBorder.x a.y).1 else edge
   let bar := th.editor.bg
   let fg := th.editor.fg
   let iconFg := s.theme.fgOr .iconFg th.dim.fg
@@ -105,9 +110,10 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   groupOps s l ++ (if l.splitBorder.isEmpty then #[] else groupOps s.inactiveLook)
 
-/-- The toolbar's named targets (`web:<action>`, `web:url`), the rects the buttons are drawn in.
--/
-def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+/-- One group's toolbar targets (`web:<pre><action>`, `web:<pre>url`): `s` the state that draws
+it (the other group: `inactiveLook`, prefix `2:`). -/
+def groupTargets (s : State) (pre : String) (l : Layout := layout s) :
+    Array (String × PxRect) := Id.run do
   let some w := s.curWeb? | return #[]
   if s.mode != .normal then return #[]
   let some p := l.px | return #[]
@@ -122,12 +128,20 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     | .browser => "browser" | .detach => "detach"
   let mut out : Array (String × PxRect) := #[]
   for (bx, label, act) in RunWebTab.toolbar a.w do
-    out := out.push (s!"web:{key act}", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
+    out := out.push
+      (s!"web:{pre}{key act}", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
     -- a dimmed `Lean` also names its tooltip's target (later targets win for the tooltip)
     if act == .lean && w.leanOff then
-      out := out.push ("web:lean.off", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
+      out := out.push
+        (s!"web:{pre}lean.off", ⟨colX bx, y0, RunWebTab.buttonW label act * cw / 100, h⟩)
   let (ux, uw) := RunWebTab.urlSpan a.w
-  if uw > 2 then out := out.push ("web:url", ⟨colX ux, y0, uw * cw / 100, h⟩)
+  if uw > 2 then out := out.push (s!"web:{pre}url", ⟨colX ux, y0, uw * cw / 100, h⟩)
   return out
+
+/-- The toolbar's named targets, the rects the buttons are drawn in: the focused group's
+(`web:<action>`, `web:url`), then, with the editor split, the other group's (`web:2:<action>`).
+-/
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
+  groupTargets s "" l ++ (if l.splitBorder.isEmpty then #[] else groupTargets s.inactiveLook "2:")
 
 end Ideil.UI.PxWeb

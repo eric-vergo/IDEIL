@@ -170,8 +170,10 @@ idle tick; no frames otherwise, `Loop.present`). -/
 def tooltipDelay : Nat := 1500
 
 /-- The tooltip text of the target called `name` (`tooltipDelay` after the pointer rests on it);
-`none` for a target without one. -/
+`none` for a target without one. The other group's web toolbar (`web:2:<action>`) has the same
+tooltips as the focused group's. -/
 def tooltipText (name : String) : Option String :=
+  let name := if name.startsWith "web:2:" then "web:" ++ (name.drop 6).toString else name
   match name with
   | "activity:explorer" => some "Explorer" | "activity:search" => some "Search"
   | "activity:scm" => some "Source Control" | "activity:blueprint" => some "Blueprint"

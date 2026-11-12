@@ -41,7 +41,8 @@ tag := "git-marks"
 
   The branch (`⑂ main`), and the number of changed files as the Source Control button's badge.
 
-The marks are refreshed when you save, when the window comes back to the front, on {kbd}[F5], on
+The marks are refreshed when you save, when the window comes back to the front, on {cmd}[Sidebar:
+Refresh], on
 {cmd}[Git: Refresh], and after a commit or a stash.
 
 # Git Commands

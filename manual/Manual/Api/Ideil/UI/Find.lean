@@ -37,6 +37,8 @@ tag := "api-Ideil.UI.Find-types"
 
 {apiDecl Ideil.UI.FindState}
 
+{apiDecl Ideil.UI.Find.Found}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.Find-defs"
@@ -51,6 +53,10 @@ tag := "api-Ideil.UI.Find-defs"
 {apiDecl Ideil.UI.SearchQuery.tag}
 
 {apiDecl Ideil.UI.Find.cap}
+
+{apiDecl Ideil.UI.Find.searchLiteral}
+
+{apiDecl Ideil.UI.Find.searchCut}
 
 {apiDecl Ideil.UI.Find.search}
 

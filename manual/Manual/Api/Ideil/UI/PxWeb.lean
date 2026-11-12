@@ -33,4 +33,6 @@ tag := "api-Ideil.UI.PxWeb-defs"
 
 {apiDecl Ideil.UI.PxWeb.ops}
 
+{apiDecl Ideil.UI.PxWeb.groupTargets}
+
 {apiDecl Ideil.UI.PxWeb.targets}

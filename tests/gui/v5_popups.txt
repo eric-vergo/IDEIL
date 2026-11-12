@@ -1,4 +1,4 @@
-# Round 5 V5: the editor's popups in pixels (VIS-033): the hover (F4 on `double`), a mouse-rest
+# Round 5 V5: the editor's popups in pixels (VIS-033): the hover (Cmd-K Cmd-I on `double`), a mouse-rest
 # hover, the completion list (`Nat.su` after `#check`), the goal hover in the infoview. Run with
 # tests/fixtures/nav.lean, IDEIL_CHROME=on IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off (gui-smoke).
 resize 1440 900 pt
@@ -12,7 +12,8 @@ key Left
 key Left
 key Left
 key Left
-key F4
+key s-k
+key s-i
 wait 3000
 shot v5_hover.png
 key Esc

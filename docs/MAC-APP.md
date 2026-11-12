@@ -26,8 +26,10 @@ the same elan requirement as the app (below). Round 3's final build (R, 2026-10-
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean`; declares the `.lean` document type so the app appears under Open With |
 
 The app is signed ad hoc (`CODESIGN_IDENTITY` for a real identity). It runs on the Mac that
-built it; on another Mac, Gatekeeper asks for right-click Open the first time, since it is not
-notarized.
+built it; a copy downloaded or built on another Mac is not notarized, so Gatekeeper refuses its
+first launch: on recent macOS versions the user allows it in System Settings ▸ Privacy & Security
+▸ Open Anyway, on older ones with a right click and Open (`spctl -a` rejects the bundle either
+way). Not verified here on a quarantined copy.
 
 ## What is not inside
 

@@ -24,7 +24,7 @@ https://…#Nat.add_comm`, and the cells of `tests/gui/open_docs_mouse.txt`.
 namespace B4Docs
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-open LeanTests.Support (Check evs hasJob guiDoc)
+open LeanTests.Support (Check evs cmd hasJob guiDoc)
 open LeanTests.Support.Mouse (click)
 
 /-- The GUI state of the script (140×40, sidebar, command bar and chrome on) on `text`. -/
@@ -171,14 +171,14 @@ def run (check : Check) : IO Unit := do
   check "B4 Command: in all, title, not guiOnly, key"
     (Command.all.contains .openDocs && Command.openDocs.title == "Go: Open Documentation" &&
     !Command.openDocs.guiOnly && Command.openDocs.key == "openDocs") ""
+  -- the macOS app has no key (VS Code's Cmd-Shift-D is Run and Debug): the Go menu, the palette
   check "B4 KeyMap: Ctrl-Shift-D (GUI) → openDocs; Ctrl-D stays Duplicate Line"
     (KeyMap.lookup .editor (.key (.ctrl 'd') { ctrl := true, shift := true }) == some .openDocs &&
      KeyMap.lookup .editor (.key (.ctrl 'd') { ctrl := true }) == some .duplicateLine &&
-     (KeyMap.guiKeysFor .openDocs).contains (if System.Platform.isOSX then "Cmd-Shift-D" else
-       "Ctrl-Shift-D") &&
+     (KeyMap.guiKeysFor .openDocs) == (if System.Platform.isOSX then #[] else #["Ctrl-Shift-D"]) &&
      KeyMap.tuiKeysFor .openDocs == #[]) s!"{KeyMap.guiKeysFor .openDocs}"
-  let (k1, _) := evs g0 [.key (.ctrl 'd') { ctrl := true, shift := true }]
-  check "B4 the key makes the request" (k1.navReq?.any (·.kind == .docs)) ""
+  let (k1, _) := cmd g0 .openDocs
+  check "B4 the command makes the request" (k1.navReq?.any (·.kind == .docs)) ""
   check "B4 Go menu: Open Documentation" ((Menu.menus.find? (·.1 == "Go")).any fun (_, its) =>
     its.any fun e => e.title == "Open Documentation" && e.cmd == some .openDocs) ""
   check "B4 context menu: Open Documentation over an identifier only"

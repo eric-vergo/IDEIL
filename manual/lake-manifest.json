@@ -13,7 +13,7 @@
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "3ed2a1809f3ba4dfbec0509fc34a8603f0cd88bd",
+   "rev": "ea2e2ab37a41e50bbff0787ba896c55ea3d39df1",
    "name": "verso",
    "manifestFile": "lake-manifest.json",
    "inputRev": "sbs",

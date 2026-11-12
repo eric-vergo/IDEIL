@@ -80,9 +80,9 @@ private def labelChecks (check : Check) : IO Unit := do
     (g .moveLineUp == #["Alt-Up"] && g .moveLineDown == #["Alt-Down"])
         s!"{g .moveLineUp} {g .moveLineDown}"
   check
-      "QA9-201 shown keys: Go Back is Control-minus first (the menu's key), Go Forward \
-            Control-Shift-minus"
-    (g .back == #["Ctrl--", "Cmd-O"] && g .forward == #["Ctrl-Shift--"]) s!"{g .back} {g .forward}"
+      "QA9-201 shown keys: Go Back is Control-minus (the menu's key; Cmd-O opens a file), Go \
+            Forward Control-Shift-minus"
+    (g .back == #["Ctrl--"] && g .forward == #["Ctrl-Shift--"]) s!"{g .back} {g .forward}"
   check "QA9-201 shown keys: Sidebar Narrower / Wider have none in the app (VS Code has none)"
     (g .sidebarNarrower == #[] && g .sidebarWider == #[]) s!"{g .sidebarNarrower}"
   check "QA9-201 the terminal keeps its keys"

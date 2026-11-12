@@ -198,9 +198,12 @@ storage — a blueprint's light or dark choice, its sidebar — then survives a 
 
 {api}`Ideil.Project.Docs` finds the manual to serve ({name}`Ideil.Project.Docs.locate`):
 `IDEIL_DOCS`
-(`off`, or a site directory), else the copy inside the app bundle, else the source tree's build
-output, `manual/_out/html-multi`; a directory counts only when it holds an `index.html`, and when
-nothing is found, the reason ({name}`Ideil.Project.Docs.Missing`) becomes the message the user sees.
+(`off`, or a site directory), else the copy inside the app bundle, else the copy in an `IDEiL.app`
+beside the executable (the terminal `ideil` that the bundle script writes next to the app), else the
+source tree's build output, `manual/_out/html-multi`, else an installed app in `/Applications` or
+`~/Applications` ({name}`Ideil.Project.Docs.candidates`); a directory counts only when it holds an
+`index.html`, and when nothing is found, the reason ({name}`Ideil.Project.Docs.Missing`) becomes the
+message the user sees.
 
 # Between the Code and the Site
 %%%

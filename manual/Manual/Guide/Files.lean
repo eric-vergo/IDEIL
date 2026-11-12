@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Files, Tabs and Editor Groups" =>
 %%%
 tag := "files"
+file := "Files-Tabs-and-Editor-Groups"
 htmlSplit := .never
 %%%
 
@@ -92,7 +93,8 @@ that starts with it.
 
 {cmd}[Reveal in Sidebar] selects the active file in the tree, opening the folders above it.
 {cmd}[File: Copy Path] puts the active file's full path on the clipboard. The tree is listed
-again when you press {kbd}[F5] ({cmd}[Sidebar: Refresh]).
+again with {cmd}[Sidebar: Refresh] (the refresh button of the Explorer's title; {kbd}[F5] in the
+terminal).
 
 # Creating, Renaming and Deleting Files
 %%%
@@ -139,9 +141,10 @@ pointer). Each tab shows the icon of its file type.
 
 : Switching
 
-  Click a tab, or press {kbd}[Cmd-PgDn] and {kbd}[Cmd-PgUp] ({cmd}[Next Tab] and
-  {cmd}[Previous Tab]); {kbd}[Ctrl-1] to {kbd}[Ctrl-9] in the app (the Control key, as in VS
-  Code on macOS: {kbd}[Option-1] types a character there) and {kbd}[Alt-1] to {kbd}[Alt-9] in the
+  Click a tab, or press {kbd}[Cmd-Option-Right] and {kbd}[Cmd-Option-Left] ({cmd}[Next Tab] and
+  {cmd}[Previous Tab]; {kbd}[Ctrl-PgDn] and {kbd}[Ctrl-PgUp] in the terminal); {kbd}[Ctrl-1] to
+  {kbd}[Ctrl-9] in the app (the Control key, as in VS Code on macOS: {kbd}[Option-1] types a
+  character there) and {kbd}[Alt-1] to {kbd}[Alt-9] in the
   terminal editor select the first nine tabs. When the tabs do not fit, the wheel over the strip
   scrolls it.
 
@@ -172,7 +175,8 @@ you open there replaces. The group with the focus is the one commands act on.
 
 : Focusing a group
 
-  Click in it, press {kbd}[Cmd-1] or {kbd}[Cmd-2], or {kbd}[Cmd-K O] for the other one.
+  Click in it, press {kbd}[Cmd-1] or {kbd}[Cmd-2], or {cmd}[View: Focus Other Editor Group]
+  ({kbd}[Ctrl-K O] in the terminal) for the other one.
 
 : Moving a tab
 
@@ -218,7 +222,7 @@ tag := "changed-on-disk"
 
 IDEiL notices when another program changes an open file — another editor, `git checkout`, a
 command in the terminal panel. It looks when the window comes to the front, when you switch tabs,
-on {kbd}[F5], before a diff or an audit, and every few seconds for the active tab.
+on {cmd}[Sidebar: Refresh], before a diff or an audit, and every few seconds for the active tab.
 
 * A tab without unsaved changes is reloaded: the new text appears, the cursor stays where it can,
   and Lean checks the file again. The undo history of the old text is dropped.
@@ -262,6 +266,7 @@ PNG, GIF, BMP and JPEG files open as images in the app (the terminal editor show
 image's size and format). The row above the picture has buttons to fit the image to the tab, show
 it at its actual size, and zoom in and out; the keys {kbd}[+] or {kbd}[=], {kbd}[-], {kbd}[1]
 (actual size) and {kbd}[f] (fit), the wheel over the image and {kbd}[Cmd-=] / {kbd}[Cmd--] /
-{kbd}[Cmd-0] do the same. {cmd}[Image: Fit to Window] and {cmd}[Image: Actual Size] are in the
+{menu}[View ▸ Reset Zoom] do the same. {cmd}[Image: Fit to Window] and {cmd}[Image: Actual Size] are
+in the
 {menu}[View] menu. The status bar shows the zoom, the picture's size in pixels and the file's
 size; {kbd}[Esc] closes the tab.

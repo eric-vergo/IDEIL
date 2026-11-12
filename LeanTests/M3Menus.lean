@@ -85,6 +85,8 @@ def exempt : Array (Command × String) := #[
   (.manageMenu, "the activity bar gear's menu itself (round 5 F-3, QA8-304)"),
   (.wordLeft, "cursor"), (.wordRight, "cursor"), (.deleteWordLeft, "editing"),
   (.deleteWordRight, "editing"),
+  (.copyLineUp, "editing (VS Code's Selection menu, which IDEiL has not)"),
+  (.indentLines, "editing"), (.outdentLines, "editing"),
   (.focusNext, "focus"), (.focusPrev, "focus"),
   (.sidebarNarrower, "drag"), (.sidebarWider, "drag"), (.infoviewWider, "drag"),
   (.infoviewNarrower, "drag"),

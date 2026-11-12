@@ -93,7 +93,8 @@ def _root_.Ideil.UI.EditorDoc.withLang (d : EditorDoc) : EditorDoc :=
 def _root_.Ideil.UI.EditorDoc.tabName (d : EditorDoc) : String :=
   (System.FilePath.mk d.doc.displayName).fileName.getD d.doc.displayName
 
-/-- Window / terminal title: `IDEiL - name*`. -/
+/-- The terminal's title: `IDEiL - name*` (the macOS app's window title is `IdeilGui.guiTitle`,
+`name • — IDEiL`). -/
 def title (s : State) : String :=
   let star := if s.doc.dirty then "*" else ""
   "IDEiL - " ++ s.cur.tabName ++ star

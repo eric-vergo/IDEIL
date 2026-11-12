@@ -54,15 +54,19 @@ def main : IO Unit := do
       if d.tuiOnly && !d.title.isEmpty then
         IO.println s!"menu\t{m}\t{d.title}\t{(d.cmd.map Command.key).getD "-"}\ttui"
   let mut seen : Array (String × String) := #[]
-  for b in KeyMap.table ++ KeyMap.chords do
+  let all := KeyMap.table ++ KeyMap.chords
+  for b in all do
     let label := b.label
     if seen.contains (label, b.cmd.key) then continue
     seen := seen.push (label, b.cmd.key)
-    -- the label in the macOS app (`-`: not there) and whether the terminal has it
-    let app := (KeyMap.appLabel b).getD "-"
-    let tui := if !b.gui && b.inShell false then "tui" else "-"
+    -- every row of this label and command (a macOS-only row and the terminal's row can share
+    -- them, as Go to Line's `Ctrl-G`): the label in the macOS app (`-`: not there), whether the
+    -- terminal has it, and `gui` only when every such row is
+    let same := all.filter fun x => x.label == label && x.cmd == b.cmd
+    let app := ((same.filterMap KeyMap.appLabel)[0]?).getD "-"
+    let tui := if same.any fun x => !x.gui && x.inShell false then "tui" else "-"
     IO.println s!"key\t{label}\t{b.cmd.key}\t{scopeName b.scope}\t\
-      {if b.gui then "gui" else "both"}\t{app}\t{tui}"
+      {if same.all (·.gui) then "gui" else "both"}\t{app}\t{tui}"
   let base : UIConfig := {}
   let full : UIConfig :=
     { base with panelRows := some 1, sidebar := some true, infoview := some true }

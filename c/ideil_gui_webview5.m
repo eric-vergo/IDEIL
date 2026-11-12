@@ -8,7 +8,7 @@
  *   the system browser (IDEIL_WEB_EXTERNAL=tab: in the tab);
  * - other main-frame navigations are pushed as `nav <url>`; `done <url>` when a load finishes, then `hist
  *   <b><f>` (1 / 0: back / forward history exists) and `title <t>`; a failed provisional load goes to
- *   ideil_webview_failed. Main thread. Objective-C (ARC): WebKit's delegate protocols. */
+ *   ideil_webview_failed unless a newer load superseded it (cancelled or interrupted). Main thread. Objective-C (ARC): WebKit's delegate protocols. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #import <objc/runtime.h>
@@ -61,9 +61,16 @@ static BOOL userNav(WKNavigationAction *a) {
   [v evaluateJavaScript:@"document.title" completionHandler:^(id t, NSError *e) {  /* once the DOM has it */
     if ([t isKindOfClass:NSString.class] && [t length]) ideil_webview_push(@"title", i, t); }];
 }
-/* didFailProvisionalNavigation: the error page (a cancelled load is not an error). */
+/* Whether a failed load was only replaced by another one: cancelled (NSURLErrorCancelled, a newer load or
+ * a policy cancel) or "Frame load interrupted" (WebKitErrorDomain 102: a reload overtaken by a navigation). */
+static BOOL superseded(NSError *e) {
+  return ([e.domain isEqualToString:NSURLErrorDomain] && e.code == NSURLErrorCancelled)
+    || ([e.domain isEqualToString:@"WebKitErrorDomain"] && e.code == 102);
+}
+/* didFailProvisionalNavigation: the error page, unless the load was superseded (the newer load shows). */
 - (void)webView:(WKWebView *)v didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
-  if (e.code != NSURLErrorCancelled) ideil_webview_failed(v, ideil_webview_id(v), e);
+  if (getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web provisional fail %@ %ld", e.domain, (long)e.code);
+  if (!superseded(e)) ideil_webview_failed(v, ideil_webview_id(v), e);
 }
 - (WKWebView *)webView:(WKWebView *)v createWebViewWithConfiguration:(WKWebViewConfiguration *)c  /* target=_blank: open, or load in place */
     forNavigationAction:(WKNavigationAction *)a windowFeatures:(WKWindowFeatures *)f {

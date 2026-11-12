@@ -61,12 +61,14 @@ def run (check : Check) : IO Unit := do
   let (w2, _) := evs two [mw.get!, mw.get!]
   check "GUI: File > Close Tab twice on a dirty tab closes it (QA6-101)" (w2.docs.size == 1)
     s!"{w2.docs.size}"
-  -- Cmd-K then Cmd-P (Go to File's key equivalent) pins the infoview
+  -- Cmd-K then Cmd-P (Go to File's key equivalent) is a chord, not Go to File; in the macOS
+  -- app it is not bound (VS Code's is another command), elsewhere it pins the infoview
   let pKey := Menu.eventOf (menuId .quickOpen ||| Menu.keyFlag)
   let clean : State := { docs := #[mk "a.lean" false], cols := 120, rows := 30, isGui := true }
   let (k2, _) := evs clean [.key (.ctrl 'k') gcmd, pKey.get!]
-  check "GUI: Cmd-K Cmd-P pins, not Go to File (QA6-105)"
-    (k2.cur.info.pinned.isSome && k2.overlay.isNone) s!"{repr pKey} {k2.message}"
+  check "GUI: Cmd-K Cmd-P is a chord, not Go to File (QA6-105)"
+    (k2.overlay.isNone && k2.cur.info.pinned.isSome == !KeyMap.macGui true)
+    s!"{repr pKey} {k2.message}"
   let (k3, _) := evs clean [pKey.get!]
   check "GUI: Cmd-P alone still opens Go to File" (k3.overlay.isSome) ""
   let (k4, _) := evs { clean with isGui := false } [.key (.ctrl 'k'), .key (.ctrl 'p')]
@@ -117,11 +119,12 @@ def run (check : Check) : IO Unit := do
   let want := if System.Platform.isOSX then "Cmd-S" else "Ctrl-S"
   check "GUI key reference lists GUI keys (QA6-109)"
     (gl.any (·.startsWith want) && KeyMap.helpLines.any (·.startsWith "Ctrl-S")) ""
-  -- Ctrl-Alt-Left / Right change the infoview width
+  -- Ctrl-Alt-Left / Right change the infoview width (the terminal; in the macOS app they are
+  -- the previous / next editor, as VS Code's Cmd-Option-Left / Right)
   check "Ctrl-Alt-Left / Right bound to the infoview width (QA6-110)"
     (KeyMap.lookup .editor (.key .left { ctrl := true, alt := true }) == some .infoviewWider &&
      KeyMap.lookup .editor (.key .right { ctrl := true, alt := true }) == some .infoviewNarrower) ""
-  let iv : State := { clean with prefs := { clean.prefs with infoview := true } }
+  let iv : State := { clean with prefs := { clean.prefs with infoview := true }, isGui := false }
   let (iw, _) := update iv (.key .left { ctrl := true, alt := true })
   let (inn, _) := update iv (.key .right { ctrl := true, alt := true })
   check "infoview wider / narrower by 2 (QA6-110)"

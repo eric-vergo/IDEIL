@@ -52,10 +52,10 @@ and the command row says whether the behaviour is tested.
 | `replaceOne` | Replace One | `Unit: replace one` | `M1Dialogs: M1 find: [Replace] one, [All] every match` | none | none | none |
 | `replaceAll` | Replace All | `Unit: replace all`; `Unit: replace all is one undo step`; `Unit: E3: Alt-Enter with the replace row open is Replace All` | `M1Dialogs: M1 find: [Replace] one, [All] every match` | `32_replace_all` | none | `docs/qa/round6/PASS-3.md` A.7.7 (QA8-3) |
 | `gotoLine` | Go to Line… | `Unit: go to line previews`; `Unit: go to line enter` | `F3Round4: F3 QA7-304 Go to Line…: a click on` | `21_goto_line` | none | `docs/qa/round6/PASS-3.md` A.8.4 (QA8-3) |
-| `palette` | Show All Commands | `Unit: palette filter` | `P1PickMouse: P1 press: a row runs its command`; `W3Mru: W3 palette accept: the key goes first, the save job is sent` | `20_palette`; `04_help_overlay` | `quickpick_mouse`; `palette_mru_mouse`; `qa_smoke` | `docs/qa/round6/PASS-3.md` B.11, B.12 (QA8-3) |
+| `palette` | Show All Commands | `Unit: palette filter` | `P1PickMouse: P1 press: a row runs its command`; `M2Mouse: M2 status: F1 commands opens the command palette, as F1 does`; `W3Mru: W3 palette accept: the key goes first, the save job is sent` | `20_palette`; `04_help_overlay` | `quickpick_mouse`; `palette_mru_mouse`; `qa_smoke` | `docs/qa/round6/PASS-3.md` B.11, B.12 (QA8-3) |
 | `quickOpen` | Go to File… | `Unit: quick open fuzzy + Enter`; `Unit: quick open scans` | `U9Bounds: U9 bar: the quick pick's > query on row 0, cursor in the bar` | `39_quick_open` | none | `docs/qa/round6/PASS-3.md` A.1.2, D.7.2 (QA8-306) (QA8-3) |
 | `outline` | Go to Symbol in File… | `Unit: outline jumps`; `Unit: outline lists symbols indented` | `O1Outline: O1 state: Ctrl-T lists the syntactic outline at once` | `44_outline`; `95_outline_external` | none | `docs/qa/round6/PASS-1.md` §1 (QA8: Ctrl-T on external/20k-line files; QA8-101); `docs/qa/round6/PASS-3.md` D.7.4, D.7.10 (QA8-307) (QA8-3) |
-| `help` | Help: Key Reference | `Unit: key reference generated` | `M1Dialogs: M1 help: F1 is the palette`; `M2Mouse: M2 status: F1 help opens the key reference` | `04_help_overlay` | `dialogs_mouse` | none |
+| `help` | Help: Key Reference | `Unit: key reference generated` | `M1Dialogs: M1 help: F1 is the palette` | `04_help_overlay` | `dialogs_mouse` | none |
 | `toggleComment` | Toggle Line Comment (the file's language: `--` in Lean, `#` in TOML / YAML / shell / Python; JSON, Markdown and plain text have none: nothing written, a message; round 6 B2, Q8) | `Unit: comment cursor line`; `Unit: uncomment cursor line`; `Unit: comment is one undo step` | `R6B2Helpers: Q8: Lean files unchanged`; `R6B2Helpers: Q8: TOML, YAML, shell and Python files get #`; `R6B2Helpers: Q8: no line comment in JSON` | `24_comment_toggle` | `dialogs_mouse` | none |
 | `duplicateLine` | Duplicate Line | `Unit: duplicate line` | none | `26_line_ops_home` | none | none |
 | `moveLineUp` | Move Line Up | `Unit: move line down/up`; `Unit: move first line up is a no-op` | none | `26_line_ops_home` | none | none |
@@ -182,6 +182,9 @@ and the command row says whether the behaviour is tested.
 | `searchToggleCase` | Search: Toggle Match Case | none | `R6A3Find: A3 Search tab: whole word, match case smart → on` | n.a. (the Search tab's header button, GUI and TUI alike) | `a3_find_mouse` | none |
 | `searchToggleWord` | Search: Toggle Whole Word | none | `R6A3Find: A3 Search tab: whole word, match case smart → on`; `R6A3Find: A3 searchFiles: whole word` | n.a. (the Search tab's header button) | `a3_find_mouse` | none |
 | `searchToggleRegex` | Search: Toggle Regular Expression | none | `R6A3Find: A3 Search tab: Toggle Regular Expression runs the search again`; `R6A3Find: A3 searchFiles: regex over a tree`; `R6A3Find: A3 replaceOnDisk: regex with $1` | n.a. (the Search tab's header button) | `a3_find_mouse` | none |
+| `copyLineUp` | Copy Line Up | none | `R6F5Fixes: F-5 Copy Line Up: the line above itself, the cursor on the upper copy`; `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `indentLines` | Indent Line | none | `R6F5Fixes: F-5 Indent Line: two spaces on each line, a blank line of a block left, cursor moves`; `R6F5Fixes: F-5 reducer: Option-Shift-Down copies the line, Cmd-] indents it` | none | none | none |
+| `outdentLines` | Outdent Line | none | `R6F5Fixes: F-5 Outdent Line: up to two spaces off each line, the cursor not before column 0` | none | none | none |
 
 ## Menu items
 
@@ -347,7 +350,7 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-T` | `outline` | `Unit: lookup round trip`; `Unit: outline lists symbols indented` | none | `44_outline`; `95_outline_external` | none | `docs/qa/round6/PASS-1.md` 1.2 (QA8: TUI and GUI) |
 | `Ctrl-Shift-O` | `outline` | `Unit: lookup round trip` | none | n.a. (GUI only) | none | none |
 | `Ctrl-/` | `toggleComment` | `Unit: lookup round trip`; `Unit: comment cursor line` | none | `24_comment_toggle` | none | none |
-| `Ctrl-D` | `duplicateLine` | `Unit: lookup round trip`; `Unit: duplicate line` | `B4Docs: B4 the key makes the request` | `26_line_ops_home` | none | none |
+| `Ctrl-D` | `duplicateLine` | `Unit: lookup round trip`; `Unit: duplicate line` | `B4Docs: B4 the command makes the request` | `26_line_ops_home` | none | none |
 | `Alt-Up` | `moveLineUp` | `Unit: lookup round trip`; `Unit: move line down/up` | none | none | none | none |
 | `Alt-Down` | `moveLineDown` | `Unit: lookup round trip`; `Unit: move line down/up` | none | `26_line_ops_home` | none | none |
 | `Ctrl-Shift-Up` | `moveLineUp` | `Unit: lookup round trip` | none | `26_line_ops_home` | none | none |
@@ -412,7 +415,7 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-\` | `splitEditor` | `Unit: lookup round trip` | `C4Split: keys: Ctrl-\\ splits, Ctrl-K 1/2/J/O, GUI Ctrl-1/2 (C4)` | `85_split_editor` | none | none |
 | `Ctrl-1` | `focusGroup1` | `Unit: lookup round trip` | `C4Split: Ctrl-K 1 (TUI) and Ctrl-1 (GUI) focus the first group (C4)` | n.a. (GUI only) | none | none |
 | `Ctrl-2` | `focusGroup2` | `Unit: lookup round trip` | `C4Split: keys: Ctrl-\\ splits, Ctrl-K 1/2/J/O, GUI Ctrl-1/2 (C4)` | n.a. (GUI only) | none | none |
-| `Ctrl-Shift-D` | `openDocs` | `Unit: lookup round trip` | `B4Docs: B4 the key makes the request` | n.a. (GUI only) | none | none |
+| `Ctrl-Shift-D` | `openDocs` | `Unit: lookup round trip` | `B4Docs: B4 the command makes the request` | n.a. (GUI only) | none | none |
 | `Ctrl-K Ctrl-P` | `pinInfoview` | `Unit: chord runs`; `Unit: pin freezes pos` | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope`; `T1Coverage: T1 keys: Ctrl-K Ctrl-P through the reducer pins the infoview, again unpins` | `36_infoview_pin_scroll` | none | `docs/qa/round6/PASS-1.md` 2.3 (QA8) |
 | `Ctrl-K Ctrl-I` | `hover` | none | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
 | `Ctrl-K Ctrl-C` | `toggleComment` | none | `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | `24_comment_toggle` | none | none |
@@ -426,6 +429,25 @@ and the command row says whether the behaviour is tested.
 | `Ctrl-Alt-C` | `findToggleCase` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-C) | none | none |
 | `Ctrl-Alt-W` | `findToggleWord` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-W) | none | none |
 | `Ctrl-Alt-R` | `findToggleRegex` | `Unit: lookup round trip` | `R6A3Find: A3 keys: Cmd-Option-C / W / R in the GUI` | n.a. (GUI only, the TUI bar has Alt-R) | none | none |
+| `Alt-Shift-Down` | `duplicateLine` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Alt-Shift-Up` | `copyLineUp` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Alt-Left` | `prevTab` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Alt-Right` | `nextTab` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Alt-S` | `saveAll` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Alt-T` | `closeOtherTabs` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-G` | `findNext` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-Shift-G` | `findPrev` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-N` | `newFile` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-O` | `openFileDialog` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-R` | `openRecent` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `` Ctrl-Shift-` `` | `newTerminal` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-[` | `outdentLines` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-]` | `indentLines` | `Unit: lookup round trip` | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's` | none | none | none |
+| `Ctrl-K Ctrl-S` | `help` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
+| `Ctrl-K Ctrl-T` | `colorTheme` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
+| `Ctrl-K F` | `closeWorkspace` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
+| `Ctrl-K M` | `changeLanguage` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
+| `Ctrl-K P` | `copyPath` | none | `R6F5Fixes: F-5 keys: the macOS app's keys are VS Code for Mac's`; `T1Coverage: T1 keys: every Ctrl-K chord dispatches through lookupChord in its scope` | none | none | none |
 
 ## Mouse targets
 
@@ -482,7 +504,7 @@ and the command row says whether the behaviour is tested.
 | 6 Status bar | Kernel / check labels | press → menu | none | `M2Mouse: M2 status: the kernel item opens the kernel menu` | none | `chrome_v3_mouse` | none |
 | 6 Status bar | `N fixes` | press → Quick Fix | none | `M2Mouse: M2 status: N fixes opens the Quick Fix list` | none | `chrome_v3_mouse` | VERIFY V 12d |
 | 6 Status bar | Language | press → Change Language Mode (`@status:lang`) | none | `C1Lang: C1 stub: a click on the language item opens the pick`; `C1Lang: C1 stub: picking TOML changes the status text`; `T1bHarness: T1b status: a press on @status:lang opens the language picker`; `T1bHarness: T1b status: with the Problems panel open, @status:lang still opens the language picker` | none | `lang_mouse`; `chrome_v3_mouse`; `t1b_chrome` | none |
-| 6 Status bar | `F1 help` | press → Key Reference | none | `M2Mouse: M2 status: F1 help opens the key reference` | none | `chrome_v3_mouse` | PASS-3 t44 |
+| 6 Status bar | `F1 commands` | press → the command palette (as F1) | none | `M2Mouse: M2 status: F1 commands opens the command palette, as F1 does` | none | `chrome_v3_mouse` | PASS-3 t44 |
 | 6 Status bar | `▤ blueprint`, `? N sorries` | press → blueprint web tab / tracker | none | `B1Blueprint: B1 a click on the status item runs Blueprint: Open (B8: built → the in-process server)`; `B5Sorries: B5 a click on the status item opens the tracker (scan job, the Sorries tab focused)` | none | `sorry_tracker_mouse`; `web_tab_mouse`; `chrome_v3_mouse` | VERIFY V 7c, V 7d |
 | 6 Status bar | Status bar | right press → panel menu | none | `M3Menus: M3 status right press (GUI, chrome bar) at (60, 39): the same menu, rows 31..38 at x 60`; `M3Menus: M3 panel menu: Problems shows the panel on its tab` | `94_tui_menus` | `menus_mouse`; `chrome_v3_mouse` | PASS-3 t04, t52 |
 | 6 Status bar | Status items | stay put between frames (a click lands on the item aimed at) | none | `FVRound4: QA7-505` | none | `chrome_v3_mouse` | none |
@@ -633,7 +655,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_GIT` | env | `Unit: U6: disabled (IDEIL_GIT=off) -> no git jobs` | none | `68_git_marks`; `T1_git_stash_refresh` | none | none |
 | `IDEIL_CODICONS` | env | none | `V1Pixel: V1 status ops: no Codicons → the glyphs stay text`; `V1Pixel: V1 status ops: 12 pt text inside the item band` | n.a. (GUI only) | none | `scripts/bundle-app.sh` (ships `codicon.ttf`; WP5-V1) |
 | `IDEIL_LOGO` | env | none | `R6A1bLogo: A1b welcome: one image op, the bundled path, 64 points square, left of the title`; `R6A1bLogo: A1b welcome: no logo → no image op, the title alone`; `R6A1bLogo: A1b shell: UiMetrics.logo = the backend's logoPath (default none)` | n.a. (GUI only) | none | `scripts/bundle-app.sh` (ships `logo.png`; round 6 A1b, `docs/qa/round7/a1b/`) |
-| `IDEIL_DOCS` | env | none | `R6D1Help: D1 docs: the bundle's resources first, then the source tree`; `R6D1Help: D1 docs: a site directory has an index.html`; `R6D1Help: D1 docs: the messages name the switch and the build script` | none | `d1_help_mouse` | `scripts/bundle-app.sh` (ships `docs/html-multi`, `--test` checks it); `scripts/docs-build.sh` |
+| `IDEIL_DOCS` | env | none | `R6D1Help: D1 docs: the bundle's resources first, then the source tree, then the installed app`; `R6D1Help: D1 docs: the terminal ideil beside IDEiL.app reads the app's manual; ~/Applications last`; `R6D1Help: D1 docs: a site directory has an index.html`; `R6D1Help: D1 docs: the messages name the switch; not found says to install the app, not a script` | none | `d1_help_mouse` | `scripts/bundle-app.sh` (ships `docs/html-multi`, `--test` checks it); `scripts/docs-build.sh` |
 | `IDEIL_SOURCE` | env | none | `R6D4Source: D4 OwnSource.isTree: a tree has Ideil.lean and lakefile.lean`; `R6D4Source: D4 OwnSource.candidates: the bundle's Resources/src, then the checkout` | none | `d4_source` | `scripts/bundle-app.sh` (ships `src/` with its manifest, `--test` checks it) |
 | `IDEIL_GUI_BIN` | env | none | none | `test_b8.py::test_viewer_jump_back` | none | test hook (the fake viewer) |
 | `IDEIL_GUI_DEMO` | env | none | `GuiFeatures: demo: quits through close + confirm`; `GuiFeatures: demo: zoom in and out reload the font` | none | none | test hook |
