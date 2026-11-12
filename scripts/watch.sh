@@ -30,7 +30,8 @@
 # (scripts/gui-lock.sh, taken without waiting): when the lock is held or another runner waits for it, the
 # flow runs hidden instead. IDEIL_WATCH_PACE_MS (default 400; 0 = none) adds that much idle time after each
 # `shot` and `expect` step and before `quit` of a watched run, and twice that between flows; never in a
-# hidden run. IDEIL_WATCH_DIR=<dir> puts the state file and the slot in <dir> (tests only).
+# hidden run. IDEIL_WATCH_DIR=<dir> puts the state file and the slot in <dir>, IDEIL_WATCH_FRONT_FILE=<file>
+# names the front application (tests only).
 # Exit status: 0; `want` 0 always; `drive` as par.py (0 when every job passed, 1 otherwise); 1 on a failed
 # self-test; 2 on a usage error.
 # Shell, not Lean: it is part of the shell test runners (par.py's jobs, gui-lock.sh, git, ps).
@@ -123,6 +124,7 @@ lock_busy() {
 # front: the display name of the frontmost application (empty when unknown); an IDEiL test instance in front
 # (another runner's locked real-input check) counts as unknown, so it is never taken for the owner's choice.
 front() {
+  [ -n "${IDEIL_WATCH_FRONT_FILE:-}" ] && { cat "$IDEIL_WATCH_FRONT_FILE"; return; }  # selftest only
   local n; n="$(lsappinfo info -only name "$(lsappinfo front 2>/dev/null)" 2>/dev/null | sed -n 's/.*"LSDisplayName"="\(.*\)"/\1/p')"
   case "$n" in IDEiL|ideil-gui) n="" ;; esac; echo "$n"
 }
@@ -265,6 +267,13 @@ selftest() {
   check slot-busy-note 1 "$(echo "$o" | grep -c '^watch: watch slot busy')"
   check slot-busy-all-par "t1b_a ok|plain ok|t1b_b FAIL(3)" "$(cut -f1,2 "$d/L/summary.tsv" | tr '\t\n' ' |' | sed 's/|$//')"
   kill $a 2>/dev/null; wait $a 2>/dev/null
+  # the owner brings another app to the front after the first flow: the next flows open unraised, and it says so
+  printf 't1b_x\techo raise=$IDEIL_WATCH_NORAISE; echo Safari >%q\nt1b_y\techo raise=$IDEIL_WATCH_NORAISE\n' "$d/front" >"$d/L/jobs.tsv"
+  echo Code >"$d/front"
+  o="$(IDEIL_WATCH_FRONT_FILE="$d/front" IDEIL_WATCH_PACE_MS=0 bash "$me" drive t1b -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>&1)"
+  check front-first-raised "raise=0" "$(cat "$d/L/t1b_x.log")"
+  check front-then-unraised "raise=1" "$(cat "$d/L/t1b_y.log")"
+  check front-said 1 "$(echo "$o" | grep -c '^watch: Safari came to the front (was Code)')"
   check status-lists-runs 1 "$(bash "$me" status | grep -c 'last watched runs')"
   rm -rf "$d"; [ $bad = 0 ] && echo "watch selftest: PASS" || echo "watch selftest: FAIL"; return $bad
 }
