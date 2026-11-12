@@ -106,6 +106,9 @@ for f in $flows; do
       GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/x" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_ENV="IDEIL_ENGINE=off" \
         bash scripts/gui-drive.sh tests/gui/f6_expect_fail.txt tests/fixtures/ok.lean >/dev/null 2>&1; ec=$?
       left="$(comm -13 <(echo "$before") <(ls "$td" | grep '^ideil' | sort) | grep -E '^ideil-gui-(targets|geometry|stderr)-[0-9]+\.(txt|log)$')"
+      # round 6 W1: a new file of a process that still runs is not a leftover (other flows and other worktrees'
+      # instances share $TMPDIR while this one runs); only files of processes that are gone count
+      left="$(for x in $left; do q="${x##*-}"; kill -0 "${q%%.*}" 2>/dev/null || echo "$x"; done)"
       if [ -e "$td/ideil-gui-targets-4000000.txt" ] || [ ! -e "$td/ideil-gui-targets-4000000x.txt" ] || [ -n "$left" ] || [ "$ec" != 3 ]; then
         echo "t1b: FAIL (tmpfiles: stale kept=$([ -e "$td/ideil-gui-targets-4000000.txt" ] && echo yes || echo no), look-alike gone=$([ -e "$td/ideil-gui-targets-4000000x.txt" ] && echo no || echo yes), expect exit $ec, left: $left)"; fail=1
       else summary="$summary tmpfiles:ok"; rm -rf "$w"; fi
