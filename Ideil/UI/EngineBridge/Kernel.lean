@@ -1,0 +1,153 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.EngineBridge.Types
+
+/-!
+# Kernel checks and declaration status
+
+The background kernel work: `startCheck` (export the file's constants and run the checker),
+`startRoute` (replay the version through lean4lean), the merge of both into the declaration
+statuses (`kernelFacts`, `mergeKernel`, `demoteDependentSorry`), their UI mirrors
+(`uiDeclStatusesOf`, `uiAuditOf`) and `startDeclStatus`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core
+
+namespace EngineBridge
+
+/-- Export and check the engine's current environment in a background task. -/
+def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit := do
+  br.sh.checkBusy.set true
+  -- not `eng.status`: its `note?` is one-shot and belongs to `poll`
+  let kind := (← br.loc.get).kind
+  let kindName := kind.name
+  let path := (← br.loc.get).path
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      -- E4b: through the engine (in the worker for the supervised engine)
+      let label ← match ← eng.verify br.cfg.checker br.cfg.checkTimeoutMs with
+        | some v =>
+          br.sh.verdictAnswer.set (some (epoch, v))  -- E1b
+          pure (some v.label)
+        -- F-2: no answer from a supervised worker means it was replaced: `poll` re-runs it
+        | none => if kind == .supervised then pure none else pure (some s!"check: n/a ({kindName})")
+      match label with
+      | some l => br.sh.checkAnswer.set (some (path, l))
+      | none => br.sh.checkLost.set true
+    catch _ =>
+      br.sh.checkAnswer.set (some (path, "check: error"))
+    finally
+      br.sh.checkBusy.set false
+
+/-- Replay the current version through lean4lean in a background task. -/
+def startRoute (br : Bridge) (eng : Engine.Engine) (epoch : Nat) : IO Unit := do
+  br.sh.routeBusy.set true
+  let sup := (← br.loc.get).kind == .supervised
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      -- E4b: through the engine (in the worker for the supervised engine)
+      match ← eng.kernelCheck with
+      | some o => br.sh.routeAnswer.set (some (epoch, o))
+      | none => if sup then br.sh.routeLost.set true
+    catch e =>
+      br.sh.routeAnswer.set (some (epoch, { errors := #[{ line := 0, message := s!"lean4lean: {e}" }] }))
+    finally
+      br.sh.routeBusy.set false
+
+def kernelDiag (e : Kernel.Route.KernelError) : Engine.Diagnostic where
+  range := ⟨⟨e.line, 0⟩, ⟨e.line + 1, 0⟩⟩
+  severity := .error
+  message := e.message
+
+-- E1b begin: kernel merge, UI mirrors, declaration-status requests
+/-- The kernel facts of op epoch `epoch`: route outcomes and verdicts of other epochs are
+ignored (they describe another version). -/
+def kernelFacts (route? : Option (Nat × Kernel.Route.Outcome))
+    (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat) (running : Bool := false) :
+    KernelFacts :=
+  let route := route?.bind fun (e, o) => if e == epoch then some o else none
+  let verdict := check?.bind fun (e, v) => if e == epoch then some v else none
+  { running
+    okLines := (route.map (·.okLines)).getD #[]
+    errorLines := (route.map (·.errors.map (·.line))).getD #[]
+    accepted := (verdict.map (·.outcome == .accepted)).getD false
+    -- F (QA6-505): only a rejection is a kernel failure; a declined check (a `sorry`, an axiom
+    -- the checker will not take) leaves the declaration's own status (`?`) in charge
+    failing? := verdict.bind fun v =>
+      if v.outcome == .rejected then v.failingDecl?.map toString else none }
+
+def engineKernelState : UIKernelState → Engine.KernelState
+  | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
+
+/-- docs/plan3/engine.md §2.2: `failed` if a route error line falls in the range (or the
+checker names one of its constants), `verified` if its command replayed or the verdict is
+`accepted` and it has constants, `pending` while a run of this epoch is in flight, else
+`notRun` (`kernelStateOf`). -/
+def mergeKernel (ds : Engine.DeclStatuses) (route? : Option (Nat × Kernel.Route.Outcome))
+    (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat) (running : Bool := false) :
+    Engine.DeclStatuses :=
+  let f := kernelFacts route? check? epoch running
+  let kernelOf (d : Engine.DeclStatus) : Engine.KernelState :=
+    engineKernelState (kernelStateOf f d.range.start.line d.range.stop.line (d.constants.map toString))
+  { ds with decls := ds.decls.map fun d => { d with kernel := kernelOf d } }
+
+def uiDeclState : Engine.DeclState → UIDeclState
+  | .pending => .pending | .error => .error | .sorry => .sorry | .warning => .warning
+  | .accomplished => .accomplished | .ok => .ok
+
+def uiKernelState : Engine.KernelState → UIKernelState
+  | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
+
+/-- F-2 (QA6-212): `sorry` from `sorryAx` alone (no `declaration uses 'sorry'` in the
+declaration) while another declaration of the file has an error: the `sorryAx` is most likely
+the errored one's (an error elaborates to `sorryAx`), so the dependant is shown `ok`, not `?`. -/
+def demoteDependentSorry (ds : Engine.DeclStatuses) (diags : Array Engine.Diagnostic) :
+    Engine.DeclStatuses :=
+  if !ds.decls.any (·.status == .error) then ds else
+  let within (r : Engine.Range) (p : Engine.Pos) : Bool := compare r.start p != .gt && compare p r.stop != .gt
+  { ds with decls := ds.decls.map fun d =>
+      if d.status == .sorry && !diags.any (fun g => g.tag? == some .hasSorry && within d.range g.range.start)
+      then { d with status := .ok } else d }
+
+/-- Engine statuses → the UI mirror, with the line texts they were computed for. -/
+def uiDeclStatusesOf (ds : Engine.DeclStatuses) (lines : Array String) : UIDeclStatuses where
+  decls := ds.decls.map fun d => {
+    name := d.name, kind := Engine.Embedded.DeclKind.name d.kind,
+    constants := d.constants.map toString, axioms := d.axioms.map toString,
+    start := ⟨d.range.start.line, d.range.start.col⟩, stop := ⟨d.range.stop.line, d.range.stop.col⟩,
+    sel := ⟨d.selection.start.line, d.selection.start.col⟩,
+    status := uiDeclState d.status, kernel := uiKernelState d.kernel }
+  text := lines
+  version := ds.version
+  coveredThroughLine := ds.coveredThroughLine
+  complete := ds.complete
+
+def uiAuditOf (a : Engine.AuditDecl) : UIAuditDecl where
+  name := toString a.name
+  kind := Engine.Embedded.DeclKind.name a.kind
+  line := a.line
+  typeText := a.typeText
+  hasSorry := a.hasSorry
+  axioms := a.axioms.map toString
+
+/-- Ask for the declaration statuses in a background task (single-flight, like
+`startSemTokens`). -/
+def startDeclStatus (br : Bridge) (eng : Engine.Engine) (epoch : Nat) (lines : Array String) :
+    IO Unit := do
+  br.sh.declBusy.set true
+  let _ ← IO.asTask (prio := .dedicated) do
+    try
+      br.sh.declAnswer.set (some (epoch, lines, ← eng.declStatus))
+    catch _ =>
+      br.sh.declAnswer.set (some (epoch, lines, none))
+    finally
+      br.sh.declBusy.set false
+-- E1b end
+
+end EngineBridge
+
+end Ideil.UI
