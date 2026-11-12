@@ -18,8 +18,9 @@ tree's `Delete…` (`DialogAction.deletePath`).
 
 Keys (`State.dialogKey`, `Ideil/UI/RunDialog.lean`): Left / Right / Tab move `sel`, Enter runs the
 selected button, Esc the cancel button, and every key in `keys` its button (the confirmations'
-one-key answers: Ctrl-Q discards, Ctrl-S saves all, Ctrl-W closes, …). Mouse: a left press on a button runs it, a
-press elsewhere does nothing (the dialog is modal); the GUI pointer is a hand over the buttons.
+one-key answers: Ctrl-Q discards, Ctrl-S saves all, Ctrl-W closes, …). Mouse: a left press on a
+button runs it, a press elsewhere does nothing (the dialog is modal); the GUI pointer is a hand
+over the buttons.
 
 This file is pure geometry and drawing; it has no `State`.
 -/
