@@ -1,9 +1,13 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.UI.View
-import Ideil.UI.IconGap  -- round 5 V5
+import Ideil.UI.IconGap
 import Ideil.UI.PxIcons
 
 /-!
-# The breadcrumbs in pixels (round 5 V3)
+# The breadcrumbs in pixels
 
 VS Code's breadcrumbs bar (`BreadcrumbsControl.HEIGHT` 22, `docs/decisions/WP5-V3-chrome.md`,
 "Breadcrumbs"): from 20 points in, the segments of `Chrome.breadcrumbLayout` in 13 point text
@@ -17,26 +21,40 @@ namespace Ideil.UI.PxCrumbs
 
 open Ideil.Term
 
+/-- The breadcrumb text size (points). -/
 def font : Nat := 13
+/-- The codicon between two segments (`chevron-right`). -/
 def cpSep : Nat := Codicon.cp "chevron-right"
+/-- The codicon of a symbol segment (`symbol-method`). -/
 def cpSymbol : Nat := Codicon.cp "symbol-method"
 
 /-- A placed segment: its cell range in the row, its text and icon, its point range. -/
 structure Seg where
+  /-- The first cell column of the segment in the row. -/
   a : Nat
+  /-- The cell column after the segment's last cell. -/
   b : Nat
+  /-- What the segment names: the file, a directory or a symbol. -/
   crumb : Chrome.Crumb
+  /-- The segment's name. -/
   text : String
+  /-- The segment's codicon and its colour; `none` for a directory. -/
   icon : Option (Nat × Color)
+  /-- The left edge of the segment in points (its icon, if any, comes first). -/
   x : Nat
+  /-- The width of the segment in points, the icon's lead included. -/
   w : Nat
 deriving Inhabited
 
 /-- One group's bar: its state, cells, rectangle and segments. -/
 structure Bar where
+  /-- The state whose file and symbols the bar shows. -/
   st : State
+  /-- The bar's row in cells. -/
   cells : Rect
+  /-- The bar's box in points. -/
   rect : PxRect
+  /-- The placed segments, left to right. -/
   segs : Array Seg
 deriving Inhabited
 
@@ -56,19 +74,21 @@ def place (st : State) (x0 : Nat) : Array Seg := Id.run do
       | .symbol _ => some (cpSymbol, PxIcons.purple)
       | .dir _ => none
     if i > 0 then x := x + 16
-    -- round 5 V5 (VIS-023): `IconGap`'s gaps (the file icon 16 + 6, a symbol's 1 + 16 + 6)
+    -- `IconGap`'s gaps (the file icon 16 + 6, a symbol's 1 + 16 + 6)
     let site := match c with | .symbol _ => IconGap.Site.symbolCrumb | _ => .label
     let w := (if icon.isSome && m.icons then IconGap.lead m site else 0) + m.widthPt font 400 name
     out := out.push { a, b, crumb := c, text := name, icon, x, w }
     x := x + w
   return out
 
+/-- The breadcrumb bars of the layout, one per group (the second only in a split); empty without
+pixel geometry. -/
 def bars (s : State) (l : Layout := layout s) : Array Bar := Id.run do
   let some p := l.px | return #[]
   let one (st : State) (r : Rect) : Option Bar :=
     if r.isEmpty then none else
     let (y, h) := p.rowBand r.y
-    let rect : PxRect := ⟨p.colX r.x, y, p.spanW r.x r.w, h⟩  -- V7
+    let rect : PxRect := ⟨p.colX r.x, y, p.spanW r.x r.w, h⟩
     some { st, cells := r, rect, segs := place st (rect.x + 20) }
   let mut out := #[]
   if let some b := one s l.breadcrumbs then out := out.push b
@@ -77,6 +97,8 @@ def bars (s : State) (l : Layout := layout s) : Array Bar := Id.run do
     if let some b := one s2 (layout s2).breadcrumbs then out := out.push b
   return out
 
+/-- The painter of the breadcrumb bars: each bar's background, its segments' icons and text (the
+hovered one in the focus colour) and the separators, in points. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
@@ -85,7 +107,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let mut out := #[]
   for b in bars s l do
     let r := b.rect
-    out := out.push (.rect r.x r.y r.w r.h (match (s.theme.get .breadcrumbBg).bg with | .default => th.editor.bg | c => c))
+    out := out.push
+      (.rect r.x r.y r.w r.h
+        (match (s.theme.get .breadcrumbBg).bg with | .default => th.editor.bg | c => c))
     out := out.push (.clip r.x r.y r.w r.h)
     let ty := r.y + (r.h - min r.h (m.lineBox font)) / 2
     let iy := r.y + (r.h - min r.h 16) / 2
@@ -105,7 +129,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   return out
 
 /-- The cell a point on a bar stands for: the segment's first cell; between segments no cell. -/
-def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (bs : Array Bar := bars s l) : Option (Nat × Nat) := do
+def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (bs : Array Bar := bars s l) :
+    Option (Nat × Nat) := do
   let b ← bs.find? (·.rect.contains x y)
   match b.segs.find? fun g => g.x ≤ x && x < g.x + g.w with
   | some g => return (b.cells.x + g.a, b.cells.y)
@@ -119,7 +144,8 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     let b := bs[k]!
     for i in [0:b.segs.size] do
       let g := b.segs[i]!
-      out := out.push (s!"crumb:{if k == 0 then "" else "2:"}{i}", (⟨g.x, b.rect.y, g.w, b.rect.h⟩ : PxRect))
+      out := out.push
+        (s!"crumb:{if k == 0 then "" else "2:"}{i}", (⟨g.x, b.rect.y, g.w, b.rect.h⟩ : PxRect))
   return out
 
 end Ideil.UI.PxCrumbs
