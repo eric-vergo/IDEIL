@@ -46,6 +46,8 @@ if not os.environ.get("ELAN_TOOLCHAIN"):
     with open(os.path.join(ROOT, "lean-toolchain"), encoding="utf-8") as _f:
         os.environ["ELAN_TOOLCHAIN"] = _f.read().strip()
 BIN = os.path.join(ROOT, ".lake", "build", "bin", "ideil")
+# Seconds an app may take to show its first screen (`App.wait_start`).
+START_TIMEOUT = 30
 SHOTS = os.path.join(ROOT, "tests", "pty", "shots")
 
 KEYS = {
@@ -257,6 +259,13 @@ class App:
                 self.dump("timeout")
                 raise AssertionError("timed out waiting for %r; screen:\n%s" % (regex, t))
             time.sleep(0.025)
+
+    def wait_start(self, regex):
+        """Wait for the app's first screen (`regex` on it), up to START_TIMEOUT seconds: a cold start
+        (the first test of a shard while other suites run) took over 10 s. Only the start gets the
+        longer bound; every later wait keeps its own.
+        """
+        return self.wait_for(regex, START_TIMEOUT)
 
     def wait_until(self, pred, what="condition", timeout=10):
         """Wait until `pred(self)` is true. Raises AssertionError naming `what` after `timeout`

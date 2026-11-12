@@ -52,7 +52,7 @@ class F3R4Test(unittest.TestCase):
         # the real default: the command bar at 100+ columns (unenv IDEIL_COMMAND_BAR), plain bar
         a = App(paths or self.path, cols, rows, env={"IDEIL_ENGINE": "off", "IDEIL_COMMAND_BAR": None})
         self.apps.append(a)
-        a.wait_for(r"Ln 1, Col 1")
+        a.wait_start(r"Ln 1, Col 1")
         time.sleep(0.3)
         return a
 

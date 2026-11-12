@@ -55,7 +55,7 @@ class F12EngineOffBlueprintTest(unittest.TestCase):
                "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"), "IDEIL_VIEWER": "off"}
         a = App(os.path.join(self.proj, "A.lean"), 160, 40, env=env)
         self.apps.append(a)
-        a.wait_for(r"Ln 1, Col 1")
+        a.wait_start(r"Ln 1, Col 1")
         a.wait_for(r"\| blueprint", timeout=15)  # QA8-106: detected without an engine
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")

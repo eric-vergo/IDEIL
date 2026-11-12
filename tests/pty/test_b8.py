@@ -79,7 +79,7 @@ class B8ViewerTest(unittest.TestCase):
             env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + os.environ.get("PATH", "")
         a = App(os.path.join(self.proj, "A.lean"), 160, 40, env=env)
         self.apps.append(a)
-        a.wait_for(r"Ln 1, Col 1")
+        a.wait_start(r"Ln 1, Col 1")
         a.wait_for(r"\| blueprint", timeout=15)
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")

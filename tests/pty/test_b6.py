@@ -59,7 +59,7 @@ class B6ScratchTest(unittest.TestCase):
             e.update(env)
         a = App(self.path, COLS, ROWS, env=e)
         self.apps.append(a)
-        a.wait_for(r"Ln 1, Col 1")
+        a.wait_start(r"Ln 1, Col 1")
         return a
 
     def idle(self, a, timeout=30, engine="embedded"):

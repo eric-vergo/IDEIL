@@ -79,9 +79,7 @@ class B1BlueprintTest(unittest.TestCase):
             env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + os.environ.get("PATH", "")
         a = App(os.path.join(self.proj, "A.lean"), cols, rows, env=env)  # 160 cols: the check label leaves room for `| blueprint :8123`
         self.apps.append(a)
-        # the first screen: a cold start (the first test of a shard on a loaded machine) took over
-        # 10 s; this waits on the screen, and the blueprint checks keep their own bounds
-        a.wait_for(r"Ln 1, Col 1", timeout=30)
+        a.wait_start(r"Ln 1, Col 1")
         return a
 
     def palette(self, a, title):
@@ -105,7 +103,8 @@ class B1BlueprintTest(unittest.TestCase):
         # 1. Build: the Build tab shows `vbp build: running`, the progress and the error line
         self.palette(a, "Blueprint: Build")
         a.wait_for(r"vbp build: running")
-        a.wait_for(r"Blueprint: starting html-multi build")
+        # the spawned build's first lines: with three suites running they came after 10 s
+        a.wait_for(r"Blueprint: starting html-multi build", timeout=30)
         a.wait_for(r"error: blueprint/Chapter\.lean:3:1")
         self.assertIn("[Cancel]", a.text())
         # the fake build sleeps (`.slow` removed by it): cancel ends it with exit 130 and `cancelled`

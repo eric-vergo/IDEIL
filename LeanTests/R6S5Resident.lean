@@ -35,8 +35,9 @@ open Ideil.Project
 open LeanTests.Support (Check)
 open Ideil.Core Ideil.UI
 
-/-- Wait (up to `ms`) for a run to end; its exit code. -/
-partial def waitRun (r : Run) (ms : Nat := 10000) : IO (Option UInt32) := do
+/-- Wait (up to `ms`) for a run to end; its exit code. The fake session answers in milliseconds;
+the bound only stops a hang (with three suites running at once, a first answer took over 10 s). -/
+partial def waitRun (r : Run) (ms : Nat := 60000) : IO (Option UInt32) := do
   let deadline := (← IO.monoMsNow) + ms
   let rec go : IO (Option UInt32) := do
     if let some c ← r.exitCode.get then return some c

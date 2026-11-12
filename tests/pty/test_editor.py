@@ -66,7 +66,7 @@ class EditorTest(unittest.TestCase):
         env.setdefault("IDEIL_ENGINE", "off")
         a = App(path, cols, rows, env=env, **kw)
         self.apps.append(a)
-        a.wait_for(r"IDEiL  ")
+        a.wait_start(r"IDEiL  ")
         return a
 
     def text_rows(self, a, n):

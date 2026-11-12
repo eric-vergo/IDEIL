@@ -44,7 +44,7 @@ class FATest(unittest.TestCase):
         e.update(env)
         a = App(self.path, cols, rows, env=e)
         self.apps.append(a)
-        a.wait_for(r"IDEiL  ")
+        a.wait_start(r"IDEiL  ")
         return a
 
     @staticmethod

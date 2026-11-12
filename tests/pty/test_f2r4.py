@@ -46,7 +46,7 @@ class F2R4Test(unittest.TestCase):
         """
         a = App(self.path, cols, rows, env={"IDEIL_ENGINE": "off", "IDEIL_CHROME": "on"})
         self.apps.append(a)
-        a.wait_for(r"Ln 1, Col 1")
+        a.wait_start(r"Ln 1, Col 1")
         return a
 
     def palette(self, a, title):

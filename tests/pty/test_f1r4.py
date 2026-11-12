@@ -42,7 +42,7 @@ class F1R4Test(unittest.TestCase):
         """
         a = App(path, cols, rows, env={"IDEIL_ENGINE": "off"})
         self.apps.append(a)
-        a.wait_for(r"Ln 1, Col 1")
+        a.wait_start(r"Ln 1, Col 1")
         return a
 
     def palette(self, a, title):
@@ -79,7 +79,7 @@ class F1R4Test(unittest.TestCase):
         # started in `/` (as from Finder): no folder
         a = App(["-c", "cd / && exec '%s'" % BIN], 120, 30, env={"IDEIL_ENGINE": "off"}, binary="/bin/bash")
         self.apps.append(a)
-        a.wait_for(r"Welcome")
+        a.wait_start(r"Welcome")
         self.palette(a, "Open File")
         a.wait_for(r"Open file \(a click or Tab")
         a.send_keys("/" + self.path + "<Enter>")
