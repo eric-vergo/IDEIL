@@ -6,7 +6,7 @@ import Ideil.Term.Input
 import Ideil.Term.Vt
 
 /-!
-# Key encoder for the integrated terminal (WP3-T1)
+# Key encoder for the integrated terminal
 
 The inverse of `Ideil.Term.Input`: a decoded `Key` with its `Mods` back to the bytes an xterm
 would send to the program on the pty. Pure. `TermModes` (DECCKM, bracketed paste) is the

@@ -11,6 +11,7 @@ For the OSC 52 clipboard sequence, which carries the text base64-encoded.
 
 namespace Ideil.Term.Base64
 
+/-- The 64 digits of the standard base64 alphabet, in order. -/
 def alphabet : String := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 /-- Encode bytes as base64 text. -/
