@@ -1,0 +1,61 @@
+# R7-S1 exploration: ZetaAppendix.lean after elaboration; probe values at the chosen positions.
+resize 1440 900 pt
+expect 30000 tab = ZetaAppendix.lean
+expect 1800000 screen ~ supervised ✓
+probe diags
+probe chrome
+menu Go Go to Line…
+type 3:1
+key Enter
+wait 3000
+probe goals
+probe cursor
+menu Go Go to Line…
+type 79:3
+key Enter
+wait 5000
+probe goals
+shot ex_goal79.png
+menu Go Go to Line…
+type 1787:9
+key Enter
+menu Lean Show Hover
+wait 5000
+probe hovertext
+probe message
+shot ex_hover.png
+key Esc
+menu Go Go to Definition
+wait 8000
+probe tab
+probe cursor
+probe message
+menu Go Back
+wait 2000
+probe tab
+menu Go Go to Line…
+type 1789:12
+key Enter
+menu Go Go to Definition
+wait 8000
+probe tab
+probe cursor
+probe message
+menu Go Back
+wait 2000
+menu Go Go to Line…
+type 1789:12
+key Enter
+menu Go Find All References
+wait 8000
+probe message
+probe panel
+shot ex_refs.png
+menu Edit Find in Files…
+type riemannZeta
+key Enter
+wait 20000
+probe search
+probe message
+shot ex_search.png
+quit

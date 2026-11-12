@@ -19,7 +19,7 @@ while kill -0 "$p" 2>/dev/null; do
   me="$(ps -o rss=,%cpu= -p "$p" 2>/dev/null | awk '{ printf "%d %s", $1 / 1024, $2 }')"
   kids=""
   for k in $(tree); do
-    kids="$kids$(ps -o comm=,rss=,%cpu= -p "$k" 2>/dev/null | awk -v k="$k" '{ n = split($1, a, "/"); printf "%s:%s:%d:%s ", a[n], k, $2 / 1024, $3 }')"
+    kids="$kids$(ps -o ucomm=,rss=,%cpu= -p "$k" 2>/dev/null | awk -v k="$k" '{ n = split($1, a, "/"); printf "%s:%s:%d:%s ", a[n], k, $2 / 1024, $3 }')"
   done
   echo "$((now - t0)) $me $kids" >>"$out"
   perl -e "select(undef,undef,undef,$iv/1000)"
