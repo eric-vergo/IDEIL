@@ -35,11 +35,18 @@ ENFORCED = os.path.join("scripts", "style-enforced.txt")
 MAX_COLS = 100
 HEADER = [
     "/-",
-    "Copyright (c) 2026 Eric Vergo. All rights reserved.",
     "Released under Apache 2.0 license as described in the file LICENSE.",
-    "Authors: Eric Vergo",
+    "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)",
     "-/",
 ]
+# The header the files carried before WP6-H1 (a copyright line); --fix-safe rewrites it.
+OLD_HEADERS = [[
+    "/-",
+    "Copyright (c) 2026 Eric Vergo. All rights reserved.",
+    "Released under Apache 2.0 license as described in the file LICENSE.",
+    authors,
+    "-/",
+] for authors in ("Authors: Eric Vergo", HEADER[2])]
 # Ticket and history references: work packages (WP6-C1, WP-14), QA bug ids (QA8-303, QA-1), the
 # usability and visual series (USR3, VIS-2, T5-…), fix packages (F-3, F-A, F-12) and "round 5".
 TICKET = re.compile(r"\b(?:WP-?\d[\w-]*|QA\d+-[\w/-]+|QA-\d[\w/-]*|USR\d[\w-]*|VIS-\d[\w-]*|T5-[\w-]+"
@@ -86,17 +93,18 @@ RULES = [
 ]
 
 EXPLAIN = {
-    "header": """header: the file starts with exactly these five lines (docs/STYLE.md "File header"):
+    "header": """header: the file starts with exactly these four lines (docs/STYLE.md "File header"):
   /-
-  Copyright (c) 2026 Eric Vergo. All rights reserved.
   Released under Apache 2.0 license as described in the file LICENSE.
-  Authors: Eric Vergo
+  Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
   -/
 followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
 and the module docstring when there are no imports. Generated files (AbbrevTable, ThemeVsCode,
 Codicon, the manual's NonLean chapter) get it from their generator; --fix-safe skips them.
---fix-safe inserts the block when the file has none; a block that differs (another year or name,
-a stray line) is reported as malformed and must be corrected by hand.""",
+There is no copyright line. --fix-safe inserts the block when the file has none, and rewrites the
+former header (with the line "Copyright (c) 2026 Eric Vergo. All rights reserved.") into it; any
+other block that differs (another name, a stray line) is reported as malformed and must be
+corrected by hand.""",
     "module-doc": """module-doc: the first thing after the imports is the module docstring, opening with a
 level-1 Markdown title (docs/STYLE.md "Module docstring"):
   /-!
@@ -298,12 +306,12 @@ def line_starts(text):
 
 
 def header_attempt(lines):
-    """Whether the file opens with a plain block comment that names a copyright (a header that
-    is there but wrong, as opposed to none)."""
+    """Whether the file opens with a plain block comment that names a copyright or the licence
+    (a header that is there but wrong, as opposed to none)."""
     if not lines or not lines[0].startswith("/-") or lines[0].startswith(("/--", "/-!")):
         return False
     for l in lines[:12]:
-        if "Copyright" in l:
+        if "Copyright" in l or "Released under" in l:
             return True
         if "-/" in l:
             return False
@@ -312,12 +320,15 @@ def header_attempt(lines):
 
 def check_header(path, lines):
     """The header rule; returns (violations, index of the first line after the header)."""
-    if lines[:5] == HEADER:
-        return [], 5
+    if lines[:4] == HEADER:
+        return [], 4
+    if lines[:5] in OLD_HEADERS:
+        return [Violation(path, 1, 1, "header", "the former header with a copyright line (it must "
+                          "be exactly the four lines of --explain header)", True)], 5
     if header_attempt(lines):
-        return [Violation(path, 1, 1, "header", "malformed copyright header (it must be exactly "
-                          "the five lines of --explain header)", False)], 0
-    return [Violation(path, 1, 1, "header", "missing copyright header", True)], 0
+        return [Violation(path, 1, 1, "header", "malformed header (it must be exactly "
+                          "the four lines of --explain header)", False)], 0
+    return [Violation(path, 1, 1, "header", "missing header", True)], 0
 
 
 def check_module_doc(path, text, lines, start):
@@ -450,7 +461,9 @@ def fix_safe(text):
     if new and not new.endswith("\n"):
         new += "\n"
     lines = new.split("\n")
-    if lines[:5] != HEADER and not header_attempt(lines):
+    if lines[:5] in OLD_HEADERS:
+        new = "\n".join(HEADER + lines[5:])
+    elif lines[:4] != HEADER and not header_attempt(lines):
         first = next((l for l in lines if l.strip()), "")
         sep = [] if HEADER_LINE.match(first) else [""]
         while lines and lines[0] == "" and len(lines) > 1:
@@ -773,6 +786,7 @@ end Fixture
 DIRTY = {
     # rule -> (file text, expected rules)
     "header": ("import Foo\n\n/-!\n# T\n-/\n", {"header"}),
+    "header-old": ("\n".join(OLD_HEADERS[0]) + "\nimport Foo\n\n/-!\n# T\n-/\n", {"header"}),
     "header-malformed": ("/-\nCopyright (c) 2025 Someone. All rights reserved.\n-/\n\n/-!\n# T\n-/\n",
                          {"header"}),
     "module-doc": ("\n".join(HEADER) + "\nimport Foo\n\nnamespace X\nend X\n", {"module-doc"}),
@@ -808,7 +822,7 @@ DIRTY = {
                   {"syntax"}),
 }
 # Fixtures --fix-safe must make clean, and one it must leave alone (the string's value).
-FIXABLE = ["header", "trailing-ws", "tab", "final-newline", "final-blank", "crlf", "blank-lines"]
+FIXABLE = ["header", "header-old", "trailing-ws", "tab", "final-newline", "final-blank", "crlf", "blank-lines"]
 UNFIXABLE = ["trailing-ws-string", "tab-string"]
 VERSO = "\n".join(HEADER) + """
 import VersoManual
@@ -858,6 +872,9 @@ def selftest():
                f"--fix-safe {name}: still " + "; ".join(map(str, left)))
         expect(fix_safe(fixed) == fixed, f"--fix-safe {name}: not idempotent")
         body = fixed[len("\n".join(HEADER)):] if name == "header" else fixed
+        if name == "header-old":
+            expect(fixed.startswith("\n".join(HEADER) + "\nimport Foo\n"),
+                   "--fix-safe header-old: not rewritten into the new header")
         expect(code_tokens(body) == code_tokens(text), f"--fix-safe {name}: changed code")
     for name in UNFIXABLE:
         text = DIRTY[name][0]

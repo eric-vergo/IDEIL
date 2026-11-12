@@ -6,8 +6,9 @@ its licence and, for code, the functions it defines at top level. "Purity" is ho
 not Lean, and that what is not Lean is small, justified and documented. The rules:
 
 - **Code written for IDEiL** (C, Objective-C, shell, Python, JavaScript, HTML, the plist) starts with
-  the Apache 2.0 header (`Copyright (c) 2026 Eric Vergo. All rights reserved.` / `Released under
-  Apache 2.0 license as described in the file LICENSE.` / `Authors: Eric Vergo`) in its comment syntax,
+  the Apache 2.0 header (`Released under
+  Apache 2.0 license as described in the file LICENSE.` / `Authors: Eric Vergo (Two-Circle Solutions),
+  Claude (Anthropic)`; no copyright line) in its comment syntax,
   followed by a comment saying what the file is for, its contract (threads, ownership, units) and why it
   is not Lean. Every function has a comment: on the lines above it, at the end of its first line, or
   above a run of one-line definitions that names it (Python: a docstring).
