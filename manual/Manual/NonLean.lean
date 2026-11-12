@@ -240,6 +240,14 @@ file := "GUI-shims-C-raylib"
   `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `on_char`, `on_key`,
   `ideil_gui_trace_hook`, `ideil_gui_end_frame`.
 
+: `c/ideil_gui_webq.c` (code)
+
+  The web tabs' event queue: "kind\\tid\\targ" lines pushed by the web views
+  (`c/ideil_gui_webview*.m`, any thread) and drained in order by Lean each frame
+  (`ideil_gui_webview_poll`). Why not Lean: C: plain memory with a lock; the strings arrive as
+  CoreFoundation strings (an NSString is one), read with CoreFoundation's C API. Licence:
+  Apache-2.0. Defines `bulk`, `utf8`, `ideil_webview_push`, `ideil_gui_webview_poll`.
+
 : `c/ideil_gui_tiles.c` (code)
 
   The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each
@@ -405,10 +413,10 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   Web tabs: one WKWebView per tab id, in a host view (`c/ideil_gui_webview3.m`) placed in the
   editor window's content view above the GL view (show: a frame in window points, top-left origin;
   hide: hidden). Why not Lean: Objective-C (ARC): WebKit and AppKit have no C or Lean API. Licence:
-  Apache-2.0. Defines `ideil_webview_push`, `ideil_webview_id`, `ideil_webview_main`,
-  `ideil_webview_get`, `ideil_webview_load`, `ideil_webview_make`, `unfocus`,
-  `ideil_gui_webview_show`, `ideil_gui_webview_hide`, `ideil_webview_forget`,
-  `ideil_gui_webview_load`, `ideil_gui_webview_go`, `ideil_gui_webview_poll`.
+  Apache-2.0. Defines `ideil_webview_id`, `ideil_webview_main`, `ideil_webview_get`,
+  `ideil_webview_load`, `ideil_webview_make`, `unfocus`, `ideil_gui_webview_show`,
+  `ideil_gui_webview_hide`, `ideil_webview_forget`, `ideil_gui_webview_load`,
+  `ideil_gui_webview_go`.
 
 : `c/ideil_gui_webview2.m` (code)
 

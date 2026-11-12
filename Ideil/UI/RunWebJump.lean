@@ -17,6 +17,7 @@ import Ideil.Core.Path
   (the path is module-relative: under the root, a package directory beside it or
   `.lake/packages/*`); a bare `lean:Name` is a `decl`; any other URL says it is not a
   Lean link. With two editor groups and the web tab focused, the file opens in the other group.
+  A page's link acts only right after a press in that page (`WebGate.admit`, `webTabEvent`).
 * **The toolbar's `Lean`** (`webLean`; the detached window's strip button too): the
   declarations the page documents, read from the built page (`AppJob.pageDecls`, the
   `data-lean-decls` anchors, asked when a site page loads): the node the URL's fragment names (a

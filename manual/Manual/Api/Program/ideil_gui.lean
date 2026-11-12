@@ -82,7 +82,7 @@ The usage message, with the environment variables `ideil-gui` reads.
 path at all is the Welcome tab (no usage message). `none` for an unknown `--` option.
 ```
 
-{apiSource "IdeilGui/Main.lean" 54}
+{apiSource "IdeilGui/Main.lean" 55}
 
 ```apiMarkdown
 **`viewerMain`** (def)
@@ -91,10 +91,11 @@ path at all is the Welcome tab (no usage message). `none` for an unknown `--` op
 window: one native window with the page (`webViewDetach` of tab 1, the same window a detached web
 tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
 `kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
-terminal (`Project.Viewer`); it exits when its window closes.
+terminal (`Project.Viewer`); it exits when its window closes. A `lean:` link's jump goes out only
+after a press in the page (`focus`), as in a web tab (`Ideil.UI.WebGate`).
 ```
 
-{apiSource "IdeilGui/Main.lean" 75}
+{apiSource "IdeilGui/Main.lean" 88}
 
 ```apiMarkdown
 **`main`** (def)

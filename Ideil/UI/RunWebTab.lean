@@ -26,7 +26,11 @@ the data and the shell (`IdeilGui.WebSync`) tells the native side what changed e
   page shown, `title` events the tab name.
 * The terminal has no web tab: `openWebTab` there opens the browser (`Cmd.openUrl`).
 * A link to another site (`open` event: the native delegate cancelled it, see
-  `c/ideil_gui_webview5.m`) opens in the system browser (`IDEIL_WEB_EXTERNAL=tab`: in the tab);
+  `c/ideil_gui_webview5.m`) opens in the system browser (`IDEIL_WEB_EXTERNAL=tab`: in the tab),
+  only after a press in the page and at most `WebGate.openLimit` at a time (`WebGate`: the
+  `focus` event of a press in the page, or a scripted run's `press`, records it);
+* The toolbar's address is the page's location (`locationOf`): its path on the IDEiL site the
+  tab was opened on (`WebTab.site`), else the whole URL; the tab keeps the real URL;
   `hist` events keep `canBack` / `canForward` (◀ / ▶ dim without history); the toolbar's buttons
   are named targets `web:back` … (`PxWeb.targets`).
 
