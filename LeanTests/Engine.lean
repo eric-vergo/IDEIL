@@ -146,7 +146,7 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
   let p : Pos := ⟨3, 4⟩
   let reqs : List Req := [
     .openDoc "/tmp/a b/ö.lean" "theorem t : 1 = 1 := rfl\n-- \"quoted\" \t tab\n",
-    .update 7 "x\r\ny", .goalsAt p, .waitIdle 60000, .restart, .shutdown, .hoverAt p,
+    .update 7 "x\r\ny", .goalsAt p, .waitIdle 60000, .shutdown, .hoverAt p,
     .definitionAt p, .completionsAt p 200 20, .semanticTokens, .symbols, .referencesAt p,
     .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus,
     .auditDecls, .kernelCheck, .verify .conLeche 30000, .verify .leanchecker 0, .verify .off 5,

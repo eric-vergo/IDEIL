@@ -18,7 +18,7 @@ ending it, since imported environments are never freed inside a process.
                          [--interp] [--goal-timeout MS]
 
 Requests arrive on fd 0, one `ReqMsg` per line (`Ideil.Engine.Protocol`). Mutations
-(`openDoc`, `update`, `restart`) run inline on the reader thread, in order; queries run in
+(`openDoc`, `update`) run inline on the reader thread, in order; queries run in
 dedicated tasks, so a slow `goalsAt` never blocks an `update`. Every line to fd 1 is written
 under one mutex. A poller pushes `Notify.status` and `Notify.diagnostics` when they change
 (every 50 ms; diagnostics at most 10/s while busy), and the same push runs, forced, right
@@ -188,7 +188,6 @@ partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit :=
       match req with
       | .openDoc path text => mutation id (eng.openDoc path text)
       | .update v text => mutation id (eng.update v text)
-      | .restart => mutation id eng.restart
       | .shutdown =>
         respond o eng id .unit
         eng.shutdown

@@ -32,8 +32,8 @@ adds one of each, one case in `Worker.query` (or `Worker.serve` for a mutation) 
 (`Notify.status`, `Notify.diagnostics`) and the parent mirrors them in refs, so they stay
 non-blocking.
 
-`seq` in the notifications is the number of mutations (`openDoc`, `update`, `restart`) the
-worker had applied when it read the state; the parent drops pushes older than its last
+`seq` in the notifications is the number of mutations (`openDoc`, `update`) the worker had
+applied when it read the state; the parent drops pushes older than its last
 mutation, so a stale `busy = false` never overwrites the `busy = true` it set on `update`.
 
 The JSON of `Req`, `Resp` and `Notify` is the derived `ToJson` / `FromJson`, so renaming a
@@ -45,9 +45,11 @@ namespace Ideil.Engine.Protocol
 open Lean
 
 /-- A request from the supervised engine to its worker: one constructor per `Engine` field
-except `status` and `diagnostics` (pushed as `Notify`). The worker runs the mutations `openDoc`,
-`update`, `restart` in order on its reader thread and answers `Resp.unit`; `shutdown` is
-answered, then ends the worker; every other request is a query, run on a thread of its own. -/
+except `status` and `diagnostics` (pushed as `Notify`) and `restart` (the supervised engine
+restarts by replacing the worker: an imported environment is never freed inside a process). The
+worker runs the mutations `openDoc` and `update` in order on its reader thread and answers
+`Resp.unit`; `shutdown` is answered, then ends the worker; every other request is a query, run
+on a thread of its own. -/
 inductive Req where
   /-- `Engine.openDoc`; answered by `Resp.unit`. -/
   | openDoc (path : System.FilePath) (text : String)
@@ -57,9 +59,6 @@ inductive Req where
   | goalsAt (pos : Pos)
   /-- `Engine.waitIdle`; answered by `Resp.bool`. -/
   | waitIdle (timeoutMs : Nat)
-  /-- `Engine.restart` inside the worker; answered by `Resp.unit`. The supervised engine does
-  not send it: its own restart replaces the worker. -/
-  | restart
   /-- Shut the worker's engine down and exit with code 0, after answering `Resp.unit`. -/
   | shutdown
   /-- `Engine.hoverAt`; answered by `Resp.hover`. -/
