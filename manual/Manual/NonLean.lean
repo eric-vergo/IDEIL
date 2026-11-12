@@ -550,7 +550,7 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
   Build the IDEiL manual and check it (the docs gate). Why not Lean: Shell, not Lean: it
   orchestrates lake, shasum and grep over the generated site, and must run without a built IDEiL.
-  Licence: Apache-2.0. Defines `fingerprint`.
+  Licence: Apache-2.0. Defines `fingerprint`, `generator_problems`, `example_messages`, `selftest`.
 
 : `scripts/docs-coverage.sh` (code)
 
@@ -895,7 +895,7 @@ tag := "non-lean-test-suites-and-harness"
 : `tests/gui/idle_cpu.sh` (code)
 
   The GUI sleeps when nothing changes. Why not Lean: Shell, not Lean: it measures another process
-  from outside with ps and sleep. Licence: Apache-2.0. Defines `cpu`.
+  from outside with ps and sleep. Licence: Apache-2.0. Defines `cpu`, `measure`.
 
 : `tests/gui/mac_lights_check.sh` (code)
 
