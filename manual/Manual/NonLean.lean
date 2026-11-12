@@ -266,12 +266,12 @@ tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
 
 : `c/ideil_gui_bg.m` (code)
 
-  A test hook, the background instance (round 6 X3): with `IDEIL_GUI_BACKGROUND`=1 the app never
-  becomes the active or frontmost application and none of its windows is ever on a screen, so
-  scripted runs can go side by side and next to a real-input run. Why not Lean: Objective-C (ARC):
-  AppKit and the Objective-C runtime's method replacement. Licence: Apache-2.0. Defines
-  `ideil_gui_background`, `park`, `order`, `policy`, `keep`, `noArg`, `noBool`, `noOpts`, `noFrom`,
-  `board`, `swap`, `ideil_gui_bg_install`.
+  A test hook, the background instance: with `IDEIL_GUI_BACKGROUND`=1 the app never becomes the
+  active or frontmost application and none of its windows is ever on a screen, so scripted runs can
+  go side by side and next to a real-input run. Why not Lean: Objective-C (ARC): AppKit and the
+  Objective-C runtime's method replacement. Licence: Apache-2.0. Defines `ideil_gui_background`,
+  `park`, `order`, `policy`, `keep`, `noArg`, `noBool`, `noOpts`, `noFrom`, `board`, `swap`,
+  `ideil_gui_bg_install`.
 
 : `c/ideil_gui_inject.m` (code)
 
@@ -485,11 +485,11 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/accept.sh` (code)
 
-  The whole acceptance of a package for this checkout, in the fastest valid order (round 6 X3): one
-  build, every lock-free check at once, the short locked real-input tail, the crash-dump check, one
-  table. Why not Lean: Shell, not Lean: it is the suite runner around lake and the other test
-  runners. Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `job`,
-  `add_rows`, `tjob`.
+  The whole acceptance of a package for this checkout, in the fastest valid order: one build, every
+  lock-free check at once, the short locked real-input tail, the crash-dump check, one table. Why
+  not Lean: Shell, not Lean: it is the suite runner around lake and the other test runners.
+  Licence: Apache-2.0. Defines `now`, `row`, `want`, `reused`, `summary`, `job`, `add_rows`,
+  `tjob`.
 
 : `scripts/api-coverage.sh` (code)
 
@@ -595,11 +595,11 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/gui-lock.sh` (code)
 
-  The GUI real-input lock `/tmp/ideil-gui.lock` (round 6 X3): one holder at a time for everything
-  that activates an app, posts real input or needs the frontmost window; owner record, stale
-  detection, bounded wait, re-entrant run. Why not Lean: Shell, not Lean: it is part of the test
-  runners (mkdir is the atomic step older worktrees use too). Licence: Apache-2.0. Defines `field`,
-  `started`, `holder`, `stale`, `try_take`, `release`, `acquire`.
+  The GUI real-input lock `/tmp/ideil-gui.lock`: one holder at a time for everything that activates
+  an app, posts real input or needs the frontmost window; owner record, stale detection, bounded
+  wait, re-entrant run. Why not Lean: Shell, not Lean: it is part of the test runners (mkdir is the
+  atomic step older worktrees use too). Licence: Apache-2.0. Defines `field`, `started`, `holder`,
+  `stale`, `try_take`, `release`, `acquire`.
 
 : `scripts/gui-regress.sh` (code)
 
@@ -617,10 +617,10 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 : `scripts/gui-smoke.sh` (code)
 
   GUI smoke test (macOS with a display): ideil-gui under the step scripts of `tests/gui` through
-  `scripts/gui-drive.sh`, with full-window shots and their checks; round 6 X3: each flow a parallel
-  job of background instances. Why not Lean: Shell, not Lean: it is the suite runner around the
-  built app, driven from outside through gui-drive.sh, and also calls the other scripted GUI
-  checks. Licence: Apache-2.0. Defines `flow`.
+  `scripts/gui-drive.sh`, with full-window shots and their checks; each flow a parallel job of
+  background instances. Why not Lean: Shell, not Lean: it is the suite runner around the built app,
+  driven from outside through gui-drive.sh, and also calls the other scripted GUI checks. Licence:
+  Apache-2.0. Defines `flow`.
 
 : `scripts/home-leak-check.sh` (code)
 
@@ -715,10 +715,10 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/par.py` (code)
 
-  Run a list of shell jobs on N workers, one log per job, and report them in list order (round 6
-  X3). Why not Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on
-  macOS has no `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`,
-  `give_slot`, `read_jobs`, `main`.
+  Run a list of shell jobs on N workers, one log per job, and report them in list order. Why not
+  Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no
+  `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`,
+  `read_jobs`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -744,9 +744,9 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
 : `scripts/tree-stamp.sh` (code)
 
-  Result stamps keyed on the tree state (round 6 X3), so a check that passed on exactly this tree
-  is not run a second time. Why not Lean: Shell, not Lean: it combines git and shasum output for
-  the shell test runners. Licence: Apache-2.0. Defines `key`.
+  Result stamps keyed on the tree state, so a check that passed on exactly this tree is not run a
+  second time. Why not Lean: Shell, not Lean: it combines git and shasum output for the shell test
+  runners. Licence: Apache-2.0. Defines `key`.
 
 : `scripts/purity-doc.py` (code)
 
@@ -996,11 +996,11 @@ tag := "non-lean-test-suites-and-harness"
 
 : `tests/pty/run_par.py` (code)
 
-  The pty suite (`tests/pty`) in parallel worker processes, with the result of one serial run
-  (round 6 X3). Why not Lean: Python, not Lean: it is the runner around the Python unittest suite
-  and must speak its API. Licence: Apache-2.0. Defines `flatten`, `discover`, `has_class_fixture`,
-  `units_of`, `read_durations`, `assign`, `Tee`, `Recorder`, `pin_toolchain`, `worker`,
-  `default_jobs`, `run_shards`, `main`.
+  The pty suite (`tests/pty`) in parallel worker processes, with the result of one serial run. Why
+  not Lean: Python, not Lean: it is the runner around the Python unittest suite and must speak its
+  API. Licence: Apache-2.0. Defines `flatten`, `discover`, `has_class_fixture`, `units_of`,
+  `read_durations`, `assign`, `Tee`, `Recorder`, `pin_toolchain`, `worker`, `default_jobs`,
+  `run_shards`, `main`.
 
 : `tests/pty/test_b1.py` (code)
 
@@ -1231,6 +1231,14 @@ tag := "non-lean-qa-and-review-tools"
   `x.bgOf` both count for `bgOf`. Licence: Apache-2.0. Defines `files`, `kind`, `blank`, `Decl`,
   `parse`, `main`, `mod_file`, `closure`, `dead`, `dupnames`, `norm_body`, `dupbodies`, `clones`.
 
+: `docs/review/tools/leantok.py` (code)
+
+  Proof helper for layout-only edits of Lean files: a token reduction (comments dropped, whitespace
+  collapsed, string gaps resolved, `s!` holes reduced as code) that two layouts of the same program
+  share, with `--compare` and `--compare-rev REV FILE...`. Why not Lean: Python because it is plain
+  text processing that must run without building anything. Licence: Apache-2.0. Defines `reduce`,
+  `read`, `at_rev`, `main`.
+
 
 # Vendored third-party
 %%%
@@ -1406,8 +1414,8 @@ tag := "non-lean-documentation"
 
 : `docs/style_guide.png` (docs)
 
-  A style reference image of an early design round (round 3; moved from the repository root in
-  round 6 F-2). Why not Lean: An image. Licence: Apache-2.0.
+  A style reference image from an early design stage of the interface. Why not Lean: An image.
+  Licence: Apache-2.0.
 
 : `LICENSE` (docs)
 
