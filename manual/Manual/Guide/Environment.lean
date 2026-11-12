@@ -280,6 +280,9 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     repeatable screenshots).
 * * `IDEIL_GUI_SCALE`
   * App: `1` draws at 1× even on a Retina display.
+* * `IDEIL_GUI_BACKGROUND`
+  * App: `1` runs a test instance in the background: it never becomes the active app and its
+    window is never on screen (the test scripts set it, so several scripted runs can go at once).
 * * `IDEIL_GUI_INJECT`
   * App: a file of input lines that the app replays as its own events (used by the real-input
     tests).

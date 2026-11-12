@@ -1,3 +1,7 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Lean
 import Ideil.Engine.Embedded.Status
 import Ideil.Kernel.Verify
@@ -10,10 +14,12 @@ import LeanTests.Support.Check
 import LeanTests.R6B3Client
 
 /-!
-`ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*`
-(so they cannot live in `LeanTests/Unit.lean`): `classify`, `declsOfStx` on parsed
-commands, `tagOf` on hand-built messages (WP3-E1a); worker protocol JSON round trips,
-`WireTokens`, `importKey` (WP3-E4a); spans: `flatten`, `ppExprSpans` (WP3-E2a). Run: `lake exe ideil-engine-test`.
+# Engine unit tests
+
+`ideil-engine-test`: unit tests of the embedded engine's pure helpers that need `Lean.*` (so they
+cannot live in `LeanTests/Unit.lean`): `classify`, `declsOfStx` on parsed commands, `tagOf` on
+hand-built messages; worker protocol JSON round trips, `WireTokens`, `importKey`; spans:
+`flatten`, `ppExprSpans`. Run with `lake exe ideil-engine-test`.
 -/
 
 open Lean Ideil.Engine Ideil.Engine.Embedded
@@ -24,9 +30,10 @@ open LeanTests.Support (Result count)
 def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
   count r name ok fun _ => s!"FAIL: {name}{if detail.isEmpty then "" else s!" ({detail})"}"
 
-def diag (sev : Severity) (tag? : Option DiagTag := none) : Diagnostic :=
+private def diag (sev : Severity) (tag? : Option DiagTag := none) : Diagnostic :=
   { range := ⟨⟨0, 0⟩, ⟨0, 1⟩⟩, severity := sev, message := "m", tag? }
 
+/-- The checks of `classify`. -/
 def classifyTests (r : IO.Ref Result) : IO Unit := do
   let err := diag .error
   let warn := diag .warning
@@ -37,13 +44,15 @@ def classifyTests (r : IO.Ref Result) : IO Unit := do
   check r "classify: hasSorry warning is sorry" (classify true #[sorryW] #[acc] #[] == .sorry)
   check r "classify: transitive sorryAx is sorry" (classify true #[] #[acc] #[``sorryAx] == .sorry)
   check r "classify: plain warning" (classify true #[warn] #[acc] #[``propext] == .warning)
-  check r "classify: goalsAccomplished" (classify true #[diag .info] #[acc] #[``propext] == .accomplished)
+  check r "classify: goalsAccomplished" (classify true #[diag .info] #[acc] #[``propext] ==
+    .accomplished)
   check r "classify: nothing is ok" (classify true #[] #[] #[] == .ok)
   check r "classify: DeclState order is worst first" (compare DeclState.pending DeclState.ok == .lt)
 
-def parseCmd (env : Environment) (src : String) : Except String Syntax :=
+private def parseCmd (env : Environment) (src : String) : Except String Syntax :=
   Parser.runParserCategory env `command src
 
+/-- The checks of `declsOfStx` on parsed commands. -/
 def declsTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   let mutualSrc := "mutual\n  def isEven : Nat → Bool | 0 => true | n + 1 => isOdd n\n  \
     def isOdd : Nat → Bool | 0 => false | n + 1 => isEven n\nend"
@@ -57,7 +66,8 @@ def declsTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
       (ds.all (·.kind == .definition))
     check r "declsOfStx: member ranges" (ds.map (·.range.start) == #[⟨1, 2⟩, ⟨2, 2⟩])
       (toString (repr (ds.map (·.range))))
-    check r "declsOfStx: member selection" (ds.map (·.selection) == #[⟨⟨1, 6⟩, ⟨1, 12⟩⟩, ⟨⟨2, 6⟩, ⟨2, 11⟩⟩])
+    check r "declsOfStx: member selection"
+      (ds.map (·.selection) == #[⟨⟨1, 6⟩, ⟨1, 12⟩⟩, ⟨⟨2, 6⟩, ⟨2, 11⟩⟩])
       (toString (repr (ds.map (·.selection))))
   let instSrc := "instance : Inhabited Unit := ⟨()⟩"
   match parseCmd env instSrc with
@@ -81,31 +91,43 @@ def declsTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
     check r "declsOfStx: example" (ds.map (fun d => (d.name, d.kind)) == #[("example", .example)])
   match parseCmd env "#check Nat" with
   | .error e => check r "declsOfStx: #check parses" false e
-  | .ok stx => check r "declsOfStx: #check has no declaration" (declsOfStx "#check Nat".toFileMap stx).isEmpty
+  | .ok stx => check r "declsOfStx: #check has no declaration"
+                (declsOfStx "#check Nat".toFileMap stx).isEmpty
 
-def msg (data : MessageData) (severity := MessageSeverity.warning) : Message :=
+private def msg (data : MessageData) (severity := MessageSeverity.warning) : Message :=
   { fileName := "<test>", pos := ⟨1, 0⟩, data, severity }
 
+/-- The checks of `tagOf` on hand-built messages. -/
 def tagTests (r : IO.Ref Result) : IO Unit := do
-  check r "tagOf: hasSorry" (tagOf (msg (.tagged `hasSorry m!"declaration uses `sorry`")) == some .hasSorry)
+  check r "tagOf: hasSorry" (tagOf (msg (.tagged `hasSorry m!"declaration uses `sorry`")) ==
+    some .hasSorry)
   check r "tagOf: goalsAccomplished"
-    (tagOf (msg (.tagged `goalsAccomplished m!"Goals accomplished!") .information) == some .goalsAccomplished)
+    (tagOf (msg (.tagged `goalsAccomplished m!"Goals accomplished!") .information) ==
+      some .goalsAccomplished)
   check r "tagOf: unsolved goals"
     (tagOf (msg (.tagged `Tactic.unsolvedGoals m!"unsolved goals") .error) == some .unsolvedGoals)
   check r "tagOf: unused variable"
     (tagOf (msg (.tagged Linter.linter.unusedVariables.name m!"unused")) == some .unusedVariable)
-  check r "tagOf: deprecated" (tagOf (msg (.tagged ``Linter.deprecatedAttr m!"deprecated")) == some .deprecated)
-  check r "tagOf: nested tag found" (tagOf (msg (m!"a" ++ .tagged `hasSorry m!"b")) == some .hasSorry)
+  check r "tagOf: deprecated" (tagOf (msg (.tagged ``Linter.deprecatedAttr m!"deprecated")) ==
+    some .deprecated)
+  check r "tagOf: nested tag found" (tagOf (msg (m!"a" ++ .tagged `hasSorry m!"b")) ==
+    some .hasSorry)
   check r "tagOf: goalsAccomplished beats hasSorry"
     (tagOf (msg (.tagged `hasSorry (.tagged `goalsAccomplished m!"x"))) == some .goalsAccomplished)
   check r "tagOf: untagged" (tagOf (msg m!"plain")).isNone
 
-/-- WP3-E1b: the declaration a con-leche reject/decline names. -/
+/-- the declaration a con-leche reject/decline names. -/
 def failingDeclTests (r : IO.Ref Result) : IO Unit := do
   let p := Ideil.Kernel.Verify.parseFailingDecl?
-  check r "parseFailingDecl?: theorem" (p "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, fold position 302] (--verified) t=0.1s" == some `bad)
-  check r "parseFailingDecl?: dotted name, def" (p "con-leche: invalid: type mismatch [at def Foo.bar, fold position 3] (--verified)" == some `Foo.bar)
-  check r "parseFailingDecl?: second line" (p "progress 10\ncon-leche: declined: x [at axiom evil, fold position 1]\n" == some `evil)
+  check r "parseFailingDecl?: theorem"
+    (p
+    "con-leche: not implemented yet: use of the sorryAx axiom in value of bad [at theorem bad, \
+    fold position 302] (--verified) t=0.1s" == some `bad)
+  check r "parseFailingDecl?: dotted name, def"
+    (p "con-leche: invalid: type mismatch [at def Foo.bar, fold position 3] (--verified)" ==
+    some `Foo.bar)
+  check r "parseFailingDecl?: second line"
+    (p "progress 10\ncon-leche: declined: x [at axiom evil, fold position 1]\n" == some `evil)
   check r "parseFailingDecl?: no tag" (p "con-leche: accepted 26 declarations (--verified)").isNone
   check r "parseFailingDecl?: malformed tag" (p "error [at , x]").isNone
 /-! ## E4a: worker protocol -/
@@ -113,12 +135,13 @@ def failingDeclTests (r : IO.Ref Result) : IO Unit := do
 section Protocol
 open Ideil.Engine.Protocol
 
-def roundTrip {α : Type} [ToJson α] [FromJson α] [BEq α] (a : α) : Bool :=
+private def roundTrip {α : Type} [ToJson α] [FromJson α] [BEq α] (a : α) : Bool :=
   let line := encodeLine a
   !line.contains '\n' && (decodeLine (α := α) line).toOption == some a
 
-def rg (l c l' c' : Nat) : Range := ⟨⟨l, c⟩, ⟨l', c'⟩⟩
+private def rg (l c l' c' : Nat) : Range := ⟨⟨l, c⟩, ⟨l', c'⟩⟩
 
+/-- The worker protocol JSON round trips, `WireTokens` and `importKey`. -/
 def protocolTests (r : IO.Ref Result) : IO Unit := do
   let p : Pos := ⟨3, 4⟩
   let reqs : List Req := [
@@ -127,27 +150,33 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     .definitionAt p, .completionsAt p 200 20, .semanticTokens, .symbols, .referencesAt p,
     .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus,
     .auditDecls, .kernelCheck, .verify .conLeche 30000, .verify .leanchecker 0, .verify .off 5,
-    .evalScratch "#eval two + two\n#check Nat.add_comm"]  -- B6
+    .evalScratch "#eval two + two\n#check Nat.add_comm"]
   for q in reqs do
     check r s!"Req round trip: {repr q}" (roundTrip q) (encodeLine q)
     check r s!"ReqMsg round trip: {repr q}" (roundTrip ({ id := 42, req := q } : ReqMsg))
-  let diag : Diagnostic := { range := rg 0 1 2 3, severity := .warning, message := "a\nb", tag? := some .hasSorry }
-  let hyp : Hyp := { names := #["h", "h'"], type := "p ∧ q", value? := some "⟨hp, hq⟩", isInserted := true }
-  let goal : Goal := { userName? := some "succ", hyps := #[hyp], type := "q ∧ p", isRemoved := true }
-  let loc : Location := { path := "/x/Init/Prelude.lean", range := rg 1 0 9 0, selection := rg 1 4 1 7,
+  let diag : Diagnostic :=
+    { range := rg 0 1 2 3, severity := .warning, message := "a\nb", tag? := some .hasSorry }
+  let hyp : Hyp := { names := #["h", "h'"], type := "p ∧ q", value? := some "⟨hp, hq⟩",
+                     isInserted := true }
+  let goal : Goal :=
+    { userName? := some "succ", hyps := #[hyp], type := "q ∧ p", isRemoved := true }
+  let loc : Location :=
+    { path := "/x/Init/Prelude.lean", range := rg 1 0 9 0, selection := rg 1 4 1 7,
                           module? := some `Init.Prelude, isFallback := true }
   let item : CompletionItem := { label := "succ", kind := .function, detail? := some "Nat → Nat",
                                  replace? := some (rg 1 1 1 3), sortText? := some "0" }
   let decl : DeclStatus := {
     name := "t", constants := #[`t], kind := .«theorem», range := rg 0 0 1 0
     selection := rg 0 8 0 9, status := .«sorry», kernel := .verified, axioms := #[``sorryAx] }
-  let ds : DeclStatuses := { decls := #[decl], version := 3, coveredThroughLine := 5, complete := true }
+  let ds : DeclStatuses :=
+    { decls := #[decl], version := 3, coveredThroughLine := 5, complete := true }
   let toks : Tokens := {
     tokens := #[⟨0, 0, 7, .keyword⟩, ⟨0, 8, 1, .function⟩, ⟨2, 3, 5, .sorryLike⟩,
       ⟨4, 0, 2, .«variable»⟩, ⟨5, 1, 1, .property⟩, ⟨6, 0, 3, .other⟩]
     version := 2, coveredThroughLine := 7, complete := false }
   let audit : AuditDecl := { name := `Foo.«bad name», kind := .«theorem», line := 4,
-                             typeText := "∀ n, n = n", hasSorry := true, axioms := #[``sorryAx, ``propext] }
+                             typeText := "∀ n, n = n", hasSorry := true,
+                             axioms := #[``sorryAx, ``propext] }
   let route : Ideil.Kernel.Route.Outcome :=
     { checked := 7, commands := 3, ms := 40, okLines := #[0, 4],
       errors := #[{ line := 9, message := "lean4lean: (kernel) \"bad\"" }] }
@@ -155,47 +184,64 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     { outcome := .declined, code := some 4294967295, reason := "use of sorryAx", ms := 3,
       exportBytes := 1024, exportMs := 1, checker := .conLeche, failingDecl? := some `Foo.bad }
   let resps : List Resp := [
-    .unit, .bool true, .bool false, .goals none, .goals (some { goals := #["⊢ 1 = 1"], isTermGoal := true }),
-    .hover none, .hover (some { signature := "Nat.succ : Nat → Nat", doc := "doc", range := rg 1 2 1 6 }),
+    .unit, .bool true, .bool false, .goals none,
+      .goals (some { goals := #["⊢ 1 = 1"], isTermGoal := true }),
+    .hover none,
+      .hover (some { signature := "Nat.succ : Nat → Nat", doc := "doc", range := rg 1 2 1 6 }),
     .locations #[], .locations #[loc, { loc with module? := none, path := "" }],
-    .completions none, .completions (some { items := #[item, { label := "x", kind := .keyword }], isIncomplete := true }),
+    .completions none, .completions
+      (some { items := #[item, { label := "x", kind := .keyword }], isIncomplete := true }),
     .tokens none, .tokens (some (WireTokens.ofTokens toks)),
-    .symbols #[{ name := "Foo", kind := .«namespace», range := rg 0 0 9 0, selection := rg 0 10 0 13, depth := 0 }],
-    .ranges #[rg 1 1 1 2, rg 3 0 3 4], .edits none, .edits (some #[{ range := rg 1 1 1 2, newText := "y" }]),
+    .symbols
+      #[{ name := "Foo", kind := .«namespace», range := rg 0 0 9 0, selection := rg 0 10 0 13,
+          depth := 0 }],
+    .ranges #[rg 1 1 1 2, rg 3 0 3 4], .edits none,
+      .edits (some #[{ range := rg 1 1 1 2, newText := "y" }]),
     .structured none,
-    .structured (some { goals := #[goal], isTermGoal := true, termRange? := some (rg 1 1 1 5), accomplished := true }),
+    .structured
+      (some { goals := #[goal], isTermGoal := true, termRange? := some (rg 1 1 1 5),
+              accomplished := true }),
     .declStatus none, .declStatus (some ds), .error "boom",
-    -- E4b
-    .audit none, .audit (some #[]), .audit (some #[audit, { audit with hasSorry := false, axioms := #[] }]),
+    .audit none, .audit (some #[]),
+      .audit (some #[audit, { audit with hasSorry := false, axioms := #[] }]),
     .kernel none, .kernel (some {}), .kernel (some route),
-    .verdict none, .verdict (some { outcome := .accepted, code := some 0, accepted := 26, ms := 12 }),
-    .verdict (some verdict), .verdict (some { verdict with outcome := .timeout, code := none, checker := .leanchecker }),
-    -- B6
+    .verdict none,
+      .verdict (some { outcome := .accepted, code := some 0, accepted := 26, ms := 12 }),
+    .verdict (some verdict),
+      .verdict (some { verdict with outcome := .timeout, code := none, checker := .leanchecker }),
     .scratch #[], .scratch #[diag, Ideil.Engine.scratchError Ideil.Engine.scratchNotReadyMsg]]
   for x in resps do
     check r s!"Resp round trip: {repr x}" (roundTrip x) (encodeLine x)
     check r s!"Msg.resp round trip: {repr x}" (roundTrip (Msg.resp 9 x))
-  let st : EngineStatus := { busy := true, progressLine := some 12, lastError := some "x", label := "embedded",
+  let st : EngineStatus :=
+    { busy := true, progressLine := some 12, lastError := some "x", label := "embedded",
                              note? := some "worker restarted at 4100 MB" }
-  let notes : List Notify := [.status 3 st, .status 0 { st with progressLine := none, lastError := none, note? := none },
-    .diagnostics 1 2 #[diag, { diag with tag? := none, severity := .error }], .diagnostics 0 0 #[], .hello 1234]
+  let notes : List Notify :=
+    [.status 3 st, .status 0 { st with progressLine := none, lastError := none, note? := none },
+    .diagnostics 1 2 #[diag, { diag with tag? := none, severity := .error }], .diagnostics 0 0 #[],
+      .hello 1234]
   for n in notes do
     check r s!"Notify round trip: {repr n}" (roundTrip n) (encodeLine n)
     check r s!"Msg.notify round trip: {repr n}" (roundTrip (Msg.notify n))
   check r "WireTokens ↔ Tokens" ((WireTokens.ofTokens toks).toTokens == toks)
-  check r "WireTokens: four numbers per token" ((WireTokens.ofTokens toks).data.size == 4 * toks.tokens.size)
-  check r "WireTokens: empty" ((WireTokens.ofTokens { toks with tokens := #[] }).toTokens == { toks with tokens := #[] })
+  check r "WireTokens: four numbers per token" ((WireTokens.ofTokens toks).data.size == 4 *
+    toks.tokens.size)
+  check r "WireTokens: empty" ((WireTokens.ofTokens { toks with tokens := #[] }).toTokens ==
+    { toks with tokens := #[] })
   -- importKey
   let k := importKey
   check r "importKey: no header" (k "theorem t : True := trivial\n" == "")
   check r "importKey: comments and layout ignored"
     (k "-- c\n/- block /- nested -/ -/\nimport  A.B   -- tail\nimport C\ntheorem t := 1" ==
      k "import A.B\n\nimport C\n/-- doc -/\ndef x := 1")
-  check r "importKey: words" (k "import A.B\nimport C\ntheorem t := 1" == "import A.B import C") (k "import A.B\nimport C\ntheorem t := 1")
+  check r "importKey: words" (k "import A.B\nimport C\ntheorem t := 1" == "import A.B import C")
+    (k "import A.B\nimport C\ntheorem t := 1")
   check r "importKey: stops at the first command" (k "import A\nopen B\nimport C" == "import A")
   check r "importKey: several modules on one line" (k "import A B\ndef x := 1" == "import A B")
-  check r "importKey: public import differs from import" (k "module\npublic import A\n" != k "module\nimport A\n")
-  check r "importKey: public import words" (k "module\n\npublic import A.B\nimport all C\n" == "module public import A.B import all C")
+  check r "importKey: public import differs from import"
+    (k "module\npublic import A\n" != k "module\nimport A\n")
+  check r "importKey: public import words" (k "module\n\npublic import A.B\nimport all C\n" ==
+    "module public import A.B import all C")
     (k "module\n\npublic import A.B\nimport all C\n")
   check r "importKey: commented-out import" (k "-- import A\ndef x := 1" == "")
   check r "importKey: changed module" (k "import A\n" != k "import A.B\n")
@@ -208,43 +254,59 @@ end Protocol
 section Spans
 open Lean.Widget
 
-def sp (s e : Nat) (k : SpanKind) : Span := { start := s, stop := e, kind := k }
+private def sp (s e : Nat) (k : SpanKind) : Span := { start := s, stop := e, kind := k }
 
+/-- The checks of the span `flatten`. -/
 def flattenTests (r : IO.Ref Result) : IO Unit := do
   -- "a fun x\n  y z": `a` untagged, tag 1 (other) holds `fun x\n  ` and tag 2 (local) `y`
   let tt : TaggedText (Nat × Nat) := .append #[.text "a ",
     .tag (1, 0) (.append #[.text "fun x\n  ", .tag (2, 2) (.text "y")]), .text " z"]
   let kindOf : Nat → TagKind := fun n => if n == 2 then { kind := .local } else {}
   let got := flatten kindOf tt
-  check r "flatten: one array per line" (got.size == (tt.stripTags.splitOn "\n").length) (toString (repr got))
+  check r "flatten: one array per line" (got.size == (tt.stripTags.splitOn "\n").length)
+    (toString (repr got))
   check r "flatten: nested tags across a newline"
     (got == #[#[sp 0 1 .other, sp 2 5 .keyword, sp 6 7 .other], #[sp 2 3 .local, sp 4 5 .other]])
     (toString (repr got))
   -- same kind, same tag: merged across blanks; same kind, different tag: not merged
-  let tt2 : TaggedText (Nat × Nat) := .append #[.tag (1, 0) (.text "( a b )"), .tag (3, 0) (.text "c")]
-  check r "flatten: merge same tag" (flatten (fun _ => {}) tt2 == #[#[sp 0 7 .other, sp 7 8 .other]])
+  let tt2 : TaggedText (Nat × Nat) :=
+    .append #[.tag (1, 0) (.text "( a b )"), .tag (3, 0) (.text "c")]
+  check r "flatten: merge same tag"
+    (flatten (fun _ => {}) tt2 == #[#[sp 0 7 .other, sp 7 8 .other]])
     (toString (repr (flatten (fun _ => {}) tt2)))
   -- an application with a constant head: identifiers directly inside are that constant
-  let tt3 : TaggedText (Nat × Nat) := .tag (1, 0) (.append #[.text "Nat.succ ", .tag (2, 0) (.text "n"), .text " + 1"])
-  let k3 : Nat → TagKind := fun n => if n == 2 then { kind := .local } else { head? := some ``Nat.succ }
-  check r "flatten: app head" (flatten k3 tt3 == #[#[sp 0 8 (.const ``Nat.succ), sp 9 10 .local, sp 11 14 .other]])
+  let tt3 : TaggedText (Nat × Nat) := .tag (1, 0)
+    (.append #[.text "Nat.succ ", .tag (2, 0) (.text "n"), .text " + 1"])
+  let k3 : Nat → TagKind := fun n => if n == 2 then { kind := .local } else
+    { head? := some ``Nat.succ }
+  check r "flatten: app head"
+    (flatten k3 tt3 == #[#[sp 0 8 (.const ``Nat.succ), sp 9 10 .local, sp 11 14 .other]])
     (toString (repr (flatten k3 tt3)))
   check r "innermostTagAt: inside y" (innermostTagAt tt 1 2 == some (2, 2))
   check r "innermostTagAt: on fun" (innermostTagAt tt 0 3 == some (1, 0))
   check r "innermostTagAt: untagged a" (innermostTagAt tt 0 0 == none)
   check r "innermostTagAt: past the line end" (innermostTagAt tt 0 40 == none)
   -- JSON round trips
-  let kinds : List SpanKind := [.const `Nat.add, .const `Foo.«bad name», .local, .keyword, .sort, .literal, .mvar, .other]
+  let kinds : List SpanKind := [.const `Nat.add, .const `Foo.«bad name», .local, .keyword, .sort,
+    .literal, .mvar, .other]
   for k in kinds do
-    check r s!"SpanKind JSON round trip: {repr k}" ((fromJson? (toJson k) : Except String SpanKind).toOption == some k) (toJson k).compress
-    check r s!"Span JSON round trip: {repr k}" ((fromJson? (toJson (sp 3 9 k)) : Except String Span).toOption == some (sp 3 9 k))
-  let g : Goal := { hyps := #[{ names := #["k"], type := "Nat", value? := some "n", typeSpans := #[#[sp 0 3 (.const `Nat)]],
-                                valueSpans := #[#[sp 0 1 .local]] }], type := "a\nb", typeSpans := #[#[sp 0 1 .local], #[]] }
-  check r "Goal with spans JSON round trip" ((fromJson? (toJson g) : Except String Goal).toOption == some g) (toJson g).compress
-  check r "Protocol: structured goals with spans" (roundTrip (Ideil.Engine.Protocol.Resp.structured (some { goals := #[g] })))
+    check r s!"SpanKind JSON round trip: {repr k}"
+      ((fromJson? (toJson k) : Except String SpanKind).toOption == some k) (toJson k).compress
+    check r s!"Span JSON round trip: {repr k}"
+      ((fromJson? (toJson (sp 3 9 k)) : Except String Span).toOption == some (sp 3 9 k))
+  let g : Goal :=
+    { hyps := #[{ names := #["k"], type := "Nat", value? := some "n",
+                  typeSpans := #[#[sp 0 3 (.const `Nat)]],
+                                valueSpans := #[#[sp 0 1 .local]] }], type := "a\nb",
+                    typeSpans := #[#[sp 0 1 .local], #[]] }
+  check r "Goal with spans JSON round trip" ((fromJson? (toJson g) : Except String Goal).toOption ==
+    some g) (toJson g).compress
+  check r "Protocol: structured goals with spans"
+    (roundTrip (Ideil.Engine.Protocol.Resp.structured (some { goals := #[g] })))
 
 /-- Elaborates `src` (a closed `∀ …, body`), opens the binders and runs `k` on the body. -/
-def withBody {α : Type} (env : Environment) (src : String) (k : Expr → MetaM α) : IO (Except String α) := do
+def withBody {α : Type} (env : Environment) (src : String) (k : Expr → MetaM α) : IO
+  (Except String α) := do
   match Parser.runParserCategory env `term src with
   | .error e => return .error e
   | .ok stx =>
@@ -259,11 +321,13 @@ def withBody {α : Type} (env : Environment) (src : String) (k : Expr → MetaM 
       return .ok a
     catch e => return .error (toString e)
 
+/-- The checks of `ppExprSpans`. -/
 def ppSpansTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   -- features.lean's `pair` goal (`⊢ q ∧ n + m = m + n` with `p q : Prop`, `n m : Nat`), and a
   -- longer one that wraps at width 40
   let srcs := ["∀ (p q : Prop) (n m : Nat), q ∧ n + m = m + n",
-    "∀ (p q : Prop) (n m : Nat), (q ∧ n + m = m + n) ∧ (p ∨ q) ∧ (fun x => x + n) m = m + n ∧ ∃ k, k = n * m + m * n"]
+    "∀ (p q : Prop) (n m : Nat), (q ∧ n + m = m + n) ∧ (p ∨ q) ∧ (fun x => x + n) m = m + n ∧ ∃ k, \
+      k = n * m + m * n"]
   for src in srcs do
     for w in [40, 120] do
       match ← withBody env src fun b => do
@@ -279,7 +343,8 @@ def ppSpansTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
         let sorted := spans.toList.zip lines.toList |>.all fun (ls, line) =>
           (ls.toList.zip (ls.toList.drop 1)).all (fun (a, b) => a.stop ≤ b.start) &&
           ls.all (fun sp => sp.start < sp.stop && sp.stop ≤ line.length)
-        check r s!"ppExprSpans: spans sorted, non-empty, inside the line at {w}" sorted (toString (repr spans))
+        check r s!"ppExprSpans: spans sorted, non-empty, inside the line at {w}" sorted
+          (toString (repr spans))
   -- the long one wraps at 40
   match ← withBody env srcs[1]! fun b => do return (← ppExprSpans b 40) with
   | .error e => check r "ppExprSpans: wrap elab" false e
@@ -290,39 +355,51 @@ def ppSpansTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
       ((s.splitOn "
 ").toArray.any fun l => (l.drop sp.start |>.take (sp.stop - sp.start)).toString == "fun")) s
     check r "ppExprSpans: keyword ∃" (all.any fun sp => sp.kind == .keyword &&
-      ((s.splitOn "\n").toArray.any fun l => (l.drop sp.start |>.take (sp.stop - sp.start)).toString == "∃")) s
+      ((s.splitOn "\n").toArray.any fun l =>
+        (l.drop sp.start |>.take (sp.stop - sp.start)).toString == "∃")) s
     check r "ppExprSpans: locals" (all.any (·.kind == .local))
   -- constants and ∀
-  match ← withBody env "Nat.add = Nat.add ∧ ∀ n : Nat, Nat.succ n = n + 1" fun b => do return (← ppExprSpans b 120) with
+  match ← withBody env "Nat.add = Nat.add ∧ ∀ n : Nat, Nat.succ n = n + 1" fun b =>
+    do return (← ppExprSpans b 120) with
   | .error e => check r "ppExprSpans: const elab" false e
   | .ok (s, spans) =>
     let all := spans.flatten
     let text (sp : Span) : String := ((s.splitOn "
 ")[0]!.drop sp.start |>.take (sp.stop - sp.start)).toString
-    check r "ppExprSpans: const Nat.add" (all.any fun sp => sp.kind == .const ``Nat.add && text sp == "Nat.add")
+    check r "ppExprSpans: const Nat.add" (all.any fun sp => sp.kind == .const ``Nat.add &&
+      text sp == "Nat.add")
       s!"{s} {repr spans}"
-    check r "ppExprSpans: keyword ∀" (all.any fun sp => sp.kind == .keyword && text sp == "∀") s!"{s} {repr spans}"
-    check r "ppExprSpans: const Nat in a binder" (all.any fun sp => sp.kind == .const ``Nat && text sp == "Nat")
+    check r "ppExprSpans: keyword ∀" (all.any fun sp => sp.kind == .keyword && text sp == "∀")
       s!"{s} {repr spans}"
-    check r "ppExprSpans: literal 1" (all.any fun sp => sp.kind == .literal && text sp == "1") s!"{s} {repr spans}"
+    check r "ppExprSpans: const Nat in a binder" (all.any fun sp => sp.kind == .const ``Nat &&
+      text sp == "Nat")
+      s!"{s} {repr spans}"
+    check r "ppExprSpans: literal 1" (all.any fun sp => sp.kind == .literal && text sp == "1")
+      s!"{s} {repr spans}"
 
 end Spans
 
--- E2b begin (hover inside goals)
+/-! ### Hover inside goals -/
+
+/-- The checks of the hover inside goals. -/
 def goalHoverTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   for part in [GoalPart.target, .hyp 3, .value 0] do
     check r s!"GoalPart JSON round trip {repr part}"
-      ((fromJson? (toJson part) : Except String GoalPart).toOption == some part) (toJson part).compress
+      ((fromJson? (toJson part) : Except String GoalPart).toOption == some part)
+        (toJson part).compress
   let rg : Range := ⟨⟨1, 0⟩, ⟨2, 3⟩⟩
   let loc : Location := { path := "/x/Init/Prelude.lean", range := rg, selection := rg }
   let loc := { loc with module? := some `Init.Prelude }
   let h : GoalTermHover :=
-    { kind := "const", name? := some "Nat", typeText := "Type", doc? := some "d", defOf? := some loc }
-  check r "GoalTermHover JSON round trip" ((fromJson? (toJson h) : Except String GoalTermHover).toOption == some h)
+    { kind := "const", name? := some "Nat", typeText := "Type", doc? := some "d",
+      defOf? := some loc }
+  check r "GoalTermHover JSON round trip"
+    ((fromJson? (toJson h) : Except String GoalTermHover).toOption == some h)
     (toJson h).compress
   check r "Protocol: hoverGoalTerm request round trip"
     (roundTrip (Ideil.Engine.Protocol.Req.hoverGoalTerm ⟨17, 23⟩ 0 (.hyp 1) 0 0 120))
-  check r "Protocol: goalHover response round trip" (roundTrip (Ideil.Engine.Protocol.Resp.goalHover (some h)))
+  check r "Protocol: goalHover response round trip"
+    (roundTrip (Ideil.Engine.Protocol.Resp.goalHover (some h)))
   let src := "∀ (n : Nat), Nat.succ n = n + 1"
   match ← withBody env src fun b => do
       let (s, spans) ← ppExprSpans b 120
@@ -340,13 +417,16 @@ def goalHoverTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   | .ok (s, hc, hl, ho, hb) =>
     match hc with
     | some (some (hv, ts)) =>
-      check r "hoverInExpr: const kind/name" (hv.kind == "const" && hv.name? == some "Nat.succ") s!"{s} {repr hv}"
+      check r "hoverInExpr: const kind/name" (hv.kind == "const" && hv.name? == some "Nat.succ")
+        s!"{s} {repr hv}"
       check r "hoverInExpr: const type" (hv.typeText == "Nat → Nat") hv.typeText
-      check r "hoverInExpr: const has a definition target" (ts.size == 1 && ts[0]!.module? == some `Init.Prelude)
+      check r "hoverInExpr: const has a definition target"
+        (ts.size == 1 && ts[0]!.module? == some `Init.Prelude)
     | _ => check r "hoverInExpr: const hover" false s
     match hl with
     | some (some (hv, _)) =>
-      check r "hoverInExpr: local n : Nat" (hv.kind == "local" && hv.name? == some "n" && hv.typeText == "Nat")
+      check r "hoverInExpr: local n : Nat" (hv.kind == "local" && hv.name? == some "n" &&
+        hv.typeText == "Nat")
         s!"{s} {repr hv}"
     | _ => check r "hoverInExpr: local hover" false s
     check r "hoverInExpr: other is none" (ho matches some none) s
@@ -362,36 +442,43 @@ def uiGoalsOfTests (r : IO.Ref Result) : IO Unit := do
   let g := { g with typeSpans := #[#[sp 0 1 .local, sp 2 3 .other, sp 4 5 .local]] }
   let u := Ideil.UI.EngineBridge.uiGoalsOf { goals := #[g] }
   let ug := u.goals[0]!
-  check r "uiGoalsOf: target spans" (ug.typeSpans.map (·.map (·.kind)) == #[#["local", "other", "local"]])
-  check r "uiGoalsOf: const name" (ug.hyps[0]!.typeSpans == #[#[{ start := 0, stop := 3, kind := "const", name? := some "Nat" }]])
-  check r "uiGoalsOf: value spans" (ug.hyps[1]!.valueSpans.map (·.map (·.kind)) == #[#["local", "literal"]])
+  check r "uiGoalsOf: target spans"
+    (ug.typeSpans.map (·.map (·.kind)) == #[#["local", "other", "local"]])
+  check r "uiGoalsOf: const name"
+    (ug.hyps[0]!.typeSpans == #[#[{ start := 0, stop := 3, kind := "const", name? := some "Nat" }]])
+  check r "uiGoalsOf: value spans" (ug.hyps[1]!.valueSpans.map (·.map (·.kind)) ==
+    #[#["local", "literal"]])
   check r "uiGoalsOf: not accomplished" (!u.accomplished)
-  check r "uiGoalsOf: accomplished" (Ideil.UI.EngineBridge.uiGoalsOf { goals := #[], accomplished := true }).accomplished
--- E2b end
+  check r "uiGoalsOf: accomplished"
+    (Ideil.UI.EngineBridge.uiGoalsOf { goals := #[], accomplished := true }).accomplished
 
--- E3 begin (code actions)
-/-- F-2 (QA6-212): a `sorry` that only comes from an errored declaration of the file is `ok`. -/
+/-! ### Code actions -/
+
+/-- a `sorry` that only comes from an errored declaration of the file is `ok`. -/
 def dependentSorryTests (r : IO.Ref Result) : IO Unit := do
   let rng (a b : Nat) : Range := ⟨⟨a, 0⟩, ⟨b, 0⟩⟩
   let d (n : String) (a b : Nat) (st : DeclState) : DeclStatus :=
     { name := n, kind := .theorem, range := rng a b, selection := rng a a, status := st }
   let ds : DeclStatuses := { decls := #[d "bad" 0 2 .error, d "dep" 4 5 .sorry, d "own" 7 8 .sorry],
                              version := 1, coveredThroughLine := 9, complete := true }
-  let sorryW : Diagnostic := { range := rng 7 7, severity := .warning, message := "declaration uses 'sorry'", tag? := some .hasSorry }
+  let sorryW : Diagnostic :=
+    { range := rng 7 7, severity := .warning, message := "declaration uses 'sorry'",
+      tag? := some .hasSorry }
   let out := Ideil.UI.EngineBridge.demoteDependentSorry ds #[sorryW]
   check r "QA6-212: dependant of an errored decl is ok, own sorry stays"
     (out.decls.map (·.status) == #[.error, .ok, .sorry]) s!"{repr (out.decls.map (·.status))}"
   let noErr := { ds with decls := ds.decls.extract 1 3 }
   check r "QA6-212: without an error in the file, sorryAx alone stays sorry"
-    ((Ideil.UI.EngineBridge.demoteDependentSorry noErr #[]).decls.map (·.status) == #[.sorry, .sorry]) ""
+    ((Ideil.UI.EngineBridge.demoteDependentSorry noErr #[]).decls.map (·.status) ==
+      #[.sorry, .sorry]) ""
 
 open Ideil.Engine.Supervised in
-/-- F-2 (QA6-201/202/208): the supervised watchdog's rule on made-up samples. -/
+/-- the supervised watchdog's rule on made-up samples. -/
 def watchdogTests (r : IO.Ref Result) : IO Unit := do
   let cfg : WatchCfg := { growthMb := 2048, hardMb := 14000, graceMs := 5000, minGapMs := 60000 }
   let base : WatchSample := { nowMs := 100000, rssMb := 5500, idle := true, spawnedMs := 0,
                               baseline? := some 5500 }
-  -- QA6-201: a Mathlib worker idles at 5.5 GB: that is its baseline, not a kill
+  -- a Mathlib worker idles at 5.5 GB: that is its baseline, not a kill
   check r "watch: first idle sets the baseline"
     (watchDecide cfg { base with baseline? := none } == .setBaseline 5500)
   check r "watch: steady RSS at the baseline is kept" (watchDecide cfg base == .none)
@@ -399,10 +486,11 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
     (watchDecide cfg { base with rssMb := 5500 + 2048 } == .none)
   check r "watch: growth over baseline + growth respawns"
     (watchDecide cfg { base with rssMb := 7600 } == .kill 7600 5500)
-  -- QA6-202: never during a request (the kernel check exports in the worker)
+  -- never during a request (the kernel check exports in the worker)
   check r "watch: no kill with a request in flight"
     (watchDecide cfg { base with rssMb := 9000, inFlight := true } == .none)
-  check r "watch: no kill while elaborating" (watchDecide cfg { base with rssMb := 9000, idle := false } == .none)
+  check r "watch: no kill while elaborating"
+    (watchDecide cfg { base with rssMb := 9000, idle := false } == .none)
   check r "watch: no baseline while elaborating"
     (watchDecide cfg { base with baseline? := none, idle := false } == .none)
   check r "watch: no kill within the grace after a spawn"
@@ -412,14 +500,17 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
      watchDecide cfg { base with rssMb := 9000, lastKillMs? := some 40000 } == .kill 9000 5500)
   -- hard cap: below the baseline it never applies; above it, it does
   check r "watch: hard cap under the growth limit"
-    (watchLimit { cfg with hardMb := 6000 } 3000 == 5048 && watchLimit { cfg with hardMb := 4000 } 3000 == 4000)
+    (watchLimit { cfg with hardMb := 6000 } 3000 == 5048 && watchLimit { cfg with hardMb := 4000 }
+      3000 == 4000)
   check r "watch: a cap the baseline exceeds only allows growth (IDEIL_WORKER_MAX_RSS_MB=1500)"
     (watchLimit { cfg with hardMb := 1500 } 2080 == 4128 &&
-     watchDecide { cfg with hardMb := 1500 } { base with rssMb := 2200, baseline? := some 2080 } == .none)
-  -- F-V (QA6-520): V's trace. `import Mathlib` idles at 5557 MB (baseline); the edit
+     watchDecide { cfg with hardMb := 1500 } { base with rssMb := 2200, baseline? := some 2080 } ==
+       .none)
+  -- V's trace. `import Mathlib` idles at 5557 MB (baseline); the edit
   -- `sorry` → `exact?` elaborates to 7630 MB (library-search cache); the first idle poll after
   -- it re-measures instead of killing; growth while idle still kills, the hard cap still holds
-  let replay (cfg : WatchCfg) (trace : List (Nat × Nat × Bool × Bool × Bool)) : List WatchAct := Id.run do
+  let replay (cfg : WatchCfg) (trace : List (Nat × Nat × Bool × Bool × Bool)) : List WatchAct :=
+    Id.run do
     let mut b : Option Nat := none
     let mut ref : Option Nat := none
     let mut acts := #[]
@@ -444,23 +535,29 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
       (16000, 7700, true, false, true), (19000, 7700, true, false, false)] ==
       [.setBaseline 5557, .none, .rebase 7700, .none])
   check r "watch F-V: growth while idle (no work) over the new reference still kills"
-    ((replay cfg (vTrace ++ [(31000, 9800, true, false, false)])).getLast? == some (.kill 9800 5557))
+    ((replay cfg (vTrace ++ [(31000, 9800, true, false, false)])).getLast? ==
+      some (.kill 9800 5557))
   check r "watch F-V: idle growth below reference + growth is kept"
     ((replay cfg (vTrace ++ [(31000, 9600, true, false, false)])).getLast? == some .none)
   check r "watch F-V: the hard cap still applies to the poll after work"
     (((replay { cfg with hardMb := 7000 } vTrace).take 5).getLast? == some (.kill 7630 5557))
   check r "watch F-V: work inside the grace or the gap rebases, never kills"
-    (watchDecide cfg { base with rssMb := 9000, worked := true, spawnedMs := 96000 } == .rebase 9000 &&
-     watchDecide cfg { base with rssMb := 15000, worked := true, lastKillMs? := some 50000 } == .rebase 15000)
-  -- QA6-208: stuck worker
+    (watchDecide cfg { base with rssMb := 9000, worked := true, spawnedMs := 96000 } ==
+      .rebase 9000 &&
+     watchDecide cfg { base with rssMb := 15000, worked := true, lastKillMs? := some 50000 } ==
+       .rebase 15000)
+  -- stuck worker
   check r "stuck: idle, hot twice, 5 s after an update"
-    (stuckDecide cfg 10000 (some 4000) true false 2 && !stuckDecide cfg 10000 (some 6000) true false 2 &&
+    (stuckDecide cfg 10000 (some 4000) true false 2 && !stuckDecide cfg 10000 (some 6000) true
+      false 2 &&
      !stuckDecide cfg 10000 (some 4000) true false 1 && !stuckDecide cfg 10000 none true false 3 &&
-     !stuckDecide cfg 10000 (some 4000) false false 3 && !stuckDecide cfg 10000 (some 4000) true true 3)
+     !stuckDecide cfg 10000 (some 4000) false false 3 && !stuckDecide cfg 10000 (some 4000)
+       true true 3)
   check r "ps time parse"
     (parseCpuTime "0:01.23" == some 1230 && parseCpuTime " 12:00.5\n" == some 720500 &&
      parseCpuTime "1:02:03.45" == some 3723450 && parseCpuTime "1-00:00:00" == some 86400000)
 
+/-- The checks of the code actions. -/
 def codeActionTests (r : IO.Ref Result) : IO Unit := do
   let text := "abcdef\nghijkl\n".toFileMap
   let uri : Lsp.DocumentUri := "file:///x/A.lean"
@@ -472,22 +569,29 @@ def codeActionTests (r : IO.Ref Result) : IO Unit := do
     { title := "t", kind? := some "quickfix", edit? := some { documentChanges? := some es } }
   -- sort: ascending input comes out descending
   let n := normalise uri text (ca #[docEdit uri #[te 0 1 0 2 "X", te 1 0 1 1 "Y"]])
-  check r "normalise: sorted descending" (n.edits.map (·.range.start) == #[⟨1, 0⟩, ⟨0, 1⟩] && n.unavailable?.isNone)
+  check r "normalise: sorted descending" (n.edits.map (·.range.start) == #[⟨1, 0⟩, ⟨0, 1⟩] &&
+    n.unavailable?.isNone)
     (toString (repr n))
   -- `changes?` map counts too
   let viaMap : Lsp.CodeAction :=
-    { title := "m", edit? := some { changes? := some (Std.TreeMap.empty.insert uri #[te 0 0 0 1 "Z"]) } }
-  check r "normalise: changes? map" ((normalise uri text viaMap).edits == #[{ range := rg 0 0 0 1, newText := "Z" }])
+    { title := "m",
+      edit? := some { changes? := some (Std.TreeMap.empty.insert uri #[te 0 0 0 1 "Z"]) } }
+  check r "normalise: changes? map"
+    ((normalise uri text viaMap).edits == #[{ range := rg 0 0 0 1, newText := "Z" }])
   -- overlap
   let o := normalise uri text (ca #[docEdit uri #[te 0 1 0 4 "X", te 0 2 0 5 "Y"]])
-  check r "normalise: overlap" (o.unavailable? == some "overlapping edits" && o.edits.isEmpty) (toString (repr o))
+  check r "normalise: overlap" (o.unavailable? == some "overlapping edits" && o.edits.isEmpty)
+    (toString (repr o))
   -- other URI
-  let u := normalise uri text (ca #[docEdit uri #[te 0 1 0 2 "X"], docEdit "file:///x/B.lean" #[te 0 0 0 0 "Y"]])
+  let u := normalise uri text
+    (ca #[docEdit uri #[te 0 1 0 2 "X"], docEdit "file:///x/B.lean" #[te 0 0 0 0 "Y"]])
   check r "normalise: other URI" (u.unavailable? == some "edits another file") (toString (repr u))
   -- empty
   let e := normalise uri text { title := "e", edit? := some (∅ : Lsp.WorkspaceEdit) }
-  check r "normalise: empty edit" (e.unavailable? == some "no edits" && e.edits.isEmpty) (toString (repr e))
-  check r "normalise: preferred kept" (normalise uri text { title := "p", isPreferred? := some true }).isPreferred
+  check r "normalise: empty edit" (e.unavailable? == some "no edits" && e.edits.isEmpty)
+    (toString (repr e))
+  check r "normalise: preferred kept"
+    (normalise uri text { title := "p", isPreferred? := some true }).isPreferred
   -- unused variable
   let d : Diagnostic :=
     { range := rg 1 2 1 3, severity := .warning, message := "unused", tag? := some .unusedVariable }
@@ -495,7 +599,8 @@ def codeActionTests (r : IO.Ref Result) : IO Unit := do
   check r "unusedVariable: title and edit"
     (uv.map (·.title) == #["Prefix unused variable `i` with `_`"] &&
      uv.map (·.edits) == #[#[{ range := rg 1 2 1 2, newText := "_" }]]) (toString (repr uv))
-  check r "unusedVariable: outside the range" (unusedVariableActionsOf text #[d] (rg 0 0 0 0)).isEmpty
+  check r "unusedVariable: outside the range"
+    (unusedVariableActionsOf text #[d] (rg 0 0 0 0)).isEmpty
   -- JSON
   let ed : TextEdit := { range := rg 1 2 1 8, newText := "exact h" }
   let a : CodeAction := { title := "Try this: exact h", kind? := some "quickfix" }
@@ -507,27 +612,33 @@ def codeActionTests (r : IO.Ref Result) : IO Unit := do
     (roundTrip (Ideil.Engine.Protocol.Resp.codeActions #[a, { a with unavailable? := none }]))
   -- bridge: the UI mirror, the external engine's answer
   let u := Ideil.UI.EngineBridge.uiCodeActionOf a
-  check r "uiCodeActionOf copies everything" (u.title == a.title && u.kind? == a.kind? && u.isPreferred &&
-    u.unavailable? == some "x" && u.edits.map (fun e => (e.start.line, e.start.col, e.stop.col, e.newText)) == #[(1, 2, 8, "exact h")])
-  let req : Ideil.UI.NavRequest := { id := 4, kind := .codeActions 3, pos := ⟨3, 0⟩, path := "a.lean" }
+  check r "uiCodeActionOf copies everything" (u.title == a.title && u.kind? == a.kind? &&
+    u.isPreferred &&
+    u.unavailable? == some "x" && u.edits.map
+      (fun e => (e.start.line, e.start.col, e.stop.col, e.newText)) == #[(1, 2, 8, "exact h")])
+  let req : Ideil.UI.NavRequest :=
+    { id := 4, kind := .codeActions 3, pos := ⟨3, 0⟩, path := "a.lean" }
   let ua := Ideil.UI.EngineBridge.unavailableAnswer req
   check r "external: code actions not available (message, empty answer)"
-    (ua.message == some "Not available with the external engine" && ua.codeActions.map (·.1) == some 4 &&
+    (ua.message == some "Not available with the external engine" && ua.codeActions.map (·.1) ==
+      some 4 &&
      (ua.codeActions.map (·.2.isEmpty)).getD false)
   check r "external: no message for the automatic request"
     (Ideil.UI.EngineBridge.unavailableAnswer { req with auto := true }).message.isNone
   check r "NavKind.codeActions tag 7" ((Ideil.UI.NavKind.codeActions 3).tag == 7)
--- E3 end
 
 open Ideil.Engine in
-/-- F-V (QA6-522): `Try exact? here` on the embedded engine: listed for the whole line (no
+/-- `Try exact? here` on the embedded engine: listed for the whole line (no
 search), run for the empty range on the `sorry`; `runAt?` survives the worker's JSON. -/
 def sorryActionTests (r : IO.Ref Result) : IO Unit := do
-  let ca : CodeAction := { title := tryExactTitle, kind? := some "quickfix", runAt? := some ⟨0, 44⟩ }
+  let ca : CodeAction :=
+    { title := tryExactTitle, kind? := some "quickfix", runAt? := some ⟨0, 44⟩ }
   check r "F-V: CodeAction with runAt? JSON round trip"
     ((fromJson? (toJson ca) : Except String CodeAction).toOption == some ca)
   check r "F-V: CodeAction without runAt? has no runAt? key and round-trips"
-    (((toJson ({ title := "x" } : CodeAction)).getObjVal? "runAt?" |>.toOption).isNone && ((fromJson? (toJson ({ title := "x" } : CodeAction)) : Except String CodeAction).toOption == some { title := "x" }))
+    (((toJson ({ title := "x" } : CodeAction)).getObjVal? "runAt?" |>.toOption).isNone &&
+      ((fromJson? (toJson ({ title := "x" } : CodeAction)) : Except String CodeAction).toOption ==
+      some { title := "x" }))
   let eng ← Embedded.create 5000
   let text := "theorem t (a b : Nat) : a + b = b + a := by sorry\n"
   eng.openDoc "/tmp/ideil-fv-sorry.lean" text
@@ -536,30 +647,38 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   check r "F-V: the whole line lists Try exact? here (runAt? the sorry, no edit)"
     (line.any fun c => c.title == tryExactTitle && c.runAt? == some ⟨0, 44⟩ && c.edits.isEmpty &&
       c.unavailable?.isNone) s!"{repr line}"
-  check r "F-V: the line request runs no search (no Try this)" (!line.any (·.title.startsWith "Try this")) ""
+  check r "F-V: the line request runs no search (no Try this)"
+    (!line.any (·.title.startsWith "Try this")) ""
   let pt ← eng.codeActionsAt ⟨⟨0, 46⟩, ⟨0, 46⟩⟩
   check r "F-V: the empty range on the sorry runs exact? (Try this replaces sorry)"
     (pt.any fun c => c.title == "Try this: exact Nat.add_comm a b" &&
-      c.edits == #[{ range := ⟨⟨0, 44⟩, ⟨0, 49⟩⟩, newText := "exact Nat.add_comm a b" }]) s!"{repr pt}"
+      c.edits == #[{ range := ⟨⟨0, 44⟩, ⟨0, 49⟩⟩, newText := "exact Nat.add_comm a b" }])
+        s!"{repr pt}"
   let off ← eng.codeActionsAt ⟨⟨0, 3⟩, ⟨0, 3⟩⟩
   check r "F-V: off the sorry nothing runs" (!off.any (·.title.startsWith "Try")) s!"{repr off}"
   eng.shutdown
 
 open Ideil.Engine in
-/-- Round 4 B6: `Engine.evalScratch` on the embedded engine: the file's definitions are in scope,
+/-- `Engine.evalScratch` on the embedded engine: the file's definitions are in scope,
 `#check` prints the signature, an unknown identifier is an error positioned in the scratch text,
 the header state serves an empty file, and the external engine's default answers `#[]`. -/
 def scratchTests (r : IO.Ref Result) : IO Unit := do
   let eng ← Embedded.create 5000
   eng.openDoc "/tmp/ideil-b6-scratch.lean" "def two := 2\n"
   let ds ← eng.evalScratch "#eval two + two\n#check Nat.add_comm\n#eval foo"
-  check r "B6 evalScratch: #eval two + two is 4 at 0:0" (ds.any fun d => d.severity == .info && d.message.trimAscii == "4" && d.range.start == ⟨0, 0⟩) s!"{repr ds}"
-  check r "B6 evalScratch: #check Nat.add_comm on line 1" (ds.any fun d => d.severity == .info && d.message.startsWith "Nat.add_comm" && d.range.start.line == 1) s!"{repr ds}"
-  check r "B6 evalScratch: unknown identifier is an error on line 2" (ds.any fun d => d.severity == .error && d.range.start == ⟨2, 6⟩ && (d.message.splitOn "foo").length > 1) s!"{repr ds}"
-  check r "B6 evalScratch: sorted by position" (ds.size == 3 && ds[0]!.range.start.line == 0 && ds[2]!.range.start.line == 2) ""
+  check r "B6 evalScratch: #eval two + two is 4 at 0:0" (ds.any fun d => d.severity == .info &&
+    d.message.trimAscii == "4" && d.range.start == ⟨0, 0⟩) s!"{repr ds}"
+  check r "B6 evalScratch: #check Nat.add_comm on line 1" (ds.any fun d => d.severity == .info &&
+    d.message.startsWith "Nat.add_comm" && d.range.start.line == 1) s!"{repr ds}"
+  check r "B6 evalScratch: unknown identifier is an error on line 2"
+    (ds.any fun d => d.severity == .error && d.range.start == ⟨2, 6⟩ &&
+    (d.message.splitOn "foo").length > 1) s!"{repr ds}"
+  check r "B6 evalScratch: sorted by position" (ds.size == 3 && ds[0]!.range.start.line == 0 &&
+    ds[2]!.range.start.line == 2) ""
   eng.update 1 ""
   let ds2 ← eng.evalScratch "#eval 1 + 1"
-  check r "B6 evalScratch on an empty file: the header state" (ds2.any fun d => d.message.trimAscii == "2") s!"{repr ds2}"
+  check r "B6 evalScratch on an empty file: the header state"
+    (ds2.any fun d => d.message.trimAscii == "2") s!"{repr ds2}"
   check r "B6 evalScratch: no message → #[]" ((← eng.evalScratch "def x := 1").isEmpty) ""
   eng.shutdown
   let ext : Engine := {
@@ -572,30 +691,35 @@ def scratchTests (r : IO.Ref Result) : IO Unit := do
     restart := pure ()
     shutdown := pure () }
   check r "B6 Engine.evalScratch default: #[]" ((← ext.evalScratch "#eval 1").isEmpty) ""
-  check r "B6 scratchError / messages" ((scratchError "m").severity == .error && (scratchError "m").range.start == ⟨0, 0⟩ &&
+  check r "B6 scratchError / messages" ((scratchError "m").severity == .error &&
+    (scratchError "m").range.start == ⟨0, 0⟩ &&
     (scratchTimeoutMsg 3000).startsWith "scratch evaluation did not finish in 3000 ms") ""
 
 open Ideil.Engine in
-/-- F-4 (QA6-102): a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
+/-- a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
 is reported as not responding: the label tag, the note once; a normal worker is not. -/
 def helloTests (r : IO.Ref Result) : IO Unit := do
   let tag := Supervised.noAnswerTag
-  check r "QA6-102: stalled while the engine is created" (Ideil.UI.EngineBridge.supervisedStalled .supervised none true)
+  check r "QA6-102: stalled while the engine is created"
+    (Ideil.UI.EngineBridge.supervisedStalled .supervised none true)
   check r "QA6-102: stalled by the worker's label"
     (Ideil.UI.EngineBridge.supervisedStalled .supervised (some s!"supervised (pid 1){tag}") false)
-  check r "QA6-102: not stalled otherwise" (!Ideil.UI.EngineBridge.supervisedStalled .supervised (some "supervised (pid 1)") false &&
+  check r "QA6-102: not stalled otherwise" (!Ideil.UI.EngineBridge.supervisedStalled .supervised
+    (some "supervised (pid 1)") false &&
     !Ideil.UI.EngineBridge.supervisedStalled .embedded none true)
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
   let some exe := exe? | check r "QA6-102: ideil-engine worker found" false; return
   let args := ({} : Worker.Args).toList
-  -- F-12 (flake under load): the normal worker first, the hung one's fresh status right after its
+  -- The normal worker first, the hung one's fresh status right after its
   -- creation, then poll for the report (no fixed sleep); the normal worker proves its hello by
   -- answering a document before its status is read
   let ok ← Supervised.create exe args 5000 (helloMs? := some 400)
   let hung ← Supervised.create exe args 5000
-    (env := #[("IDEIL_FAULT", some "worker-hang-hello"), ("IDEIL_FAULT_HANG_MS", some "6000")]) (helloMs? := some 400)
+    (env := #[("IDEIL_FAULT", some "worker-hang-hello"), ("IDEIL_FAULT_HANG_MS", some "6000")])
+      (helloMs? := some 400)
   let h0 ← hung.status
-  check r "QA6-102: a fresh worker is not reported at once" (!h0.label.endsWith tag && h0.note?.isNone) h0.label
+  check r "QA6-102: a fresh worker is not reported at once"
+    (!h0.label.endsWith tag && h0.note?.isNone) h0.label
   let mut h1 ← hung.status
   let mut notes : Array (Option String) := if h1.note?.isSome then #[h1.note?] else #[]
   let deadline := (← IO.monoMsNow) + 5000
@@ -605,16 +729,18 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
     if h1.note?.isSome then notes := notes.push h1.note?
   let h2 ← hung.status
   check r "QA6-102: a worker without hello is reported (label)" (h1.label.endsWith tag) h1.label
-  check r "QA6-102: …with the note once" (notes == #[some Supervised.stalledNote] && h2.note?.isNone) s!"{notes} {h2.note?}"
+  check r "QA6-102: …with the note once" (notes == #[some Supervised.stalledNote] &&
+    h2.note?.isNone) s!"{notes} {h2.note?}"
   ok.openDoc "/tmp/ideil-qa6-102-ok.lean" "def one := 1\n"
   let _ ← ok.waitIdle 60000
   let o1 ← ok.status
-  check r "QA6-102: a worker that said hello is not reported" (!o1.label.endsWith tag && o1.note?.isNone) o1.label
+  check r "QA6-102: a worker that said hello is not reported"
+    (!o1.label.endsWith tag && o1.note?.isNone) o1.label
   hung.shutdown
   ok.shutdown
 
 open Ideil.Engine in
-/-- F-2 (QA7-202): a scratch evaluation that does not finish within its budget (two goal
+/-- a scratch evaluation that does not finish within its budget (two goal
 timeouts) is answered with the "restarted" wording, the supervised worker that ran it is
 replaced at once (new pid, the old process gone, so its memory is released) with a note, and
 the next scratch command runs in the new worker without a manual restart. -/
@@ -630,15 +756,19 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
   eng.openDoc "/tmp/ideil-f2-runaway.lean" "def two := 2\n"
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
-  let some pid0 := pidOf st0.label | check r "QA7-202: the worker's pid in the label" false st0.label; eng.shutdown; return
+  let some pid0 := pidOf st0.label
+    | check r "QA7-202: the worker's pid in the label" false st0.label; eng.shutdown; return
   let t0 ← IO.monoMsNow
-  let ds ← eng.evalScratch "#eval Id.run do\n  let mut i := 0\n  while i < 10 ^ 18 do\n    i := i + 1\n  pure i"
+  let ds ← eng.evalScratch
+    "#eval Id.run do\n  let mut i := 0\n  while i < 10 ^ 18 do\n    i := i + 1\n  pure i"
   let dt := (← IO.monoMsNow) - t0
   check r "QA7-202: the runaway is answered with the restarted wording within the call's bound"
-    (ds.any (·.message == scratchTimeoutRestartedMsg (2 * gt)) && ds.all isScratchTimeout && dt < 4 * gt + 4000) s!"{repr ds} in {dt} ms"
+    (ds.any (·.message == scratchTimeoutRestartedMsg (2 * gt)) && ds.all isScratchTimeout &&
+      dt < 4 * gt + 4000) s!"{repr ds} in {dt} ms"
   let st1 ← eng.status
   check r "QA7-202: a new worker (pid changed), the note says so"
-    (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? == some "worker restarted (a scratch evaluation did not stop)")
+    (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? ==
+      some "worker restarted (a scratch evaluation did not stop)")
     s!"{st0.label} → {st1.label} {st1.note?}"
   -- the old process is gone (no `ps` row): its memory is released
   let mut gone := false
@@ -647,21 +777,25 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
     IO.sleep 100
   check r "QA7-202: the previous worker process has exited" gone s!"pid {pid0} still listed"
   -- the next command runs in the new worker (the document was replayed), no Ctrl-R needed;
-  -- F-12 (flake under load): once the replayed document is elaborated, not after a fixed delay
+  -- once the replayed document is elaborated, not after a fixed delay
   let _ ← eng.waitIdle 60000
   let ds2 ← eng.evalScratch "#eval two + 2"
-  check r "QA7-202: the next scratch command answers in the new worker" (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
+  check r "QA7-202: the next scratch command answers in the new worker"
+    (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
   let st2 ← eng.status
-  check r "QA7-202: the worker is kept after a good answer" (pidOf st2.label == pidOf st1.label) s!"{st1.label} {st2.label}"
+  check r "QA7-202: the worker is kept after a good answer" (pidOf st2.label == pidOf st1.label)
+    s!"{st1.label} {st2.label}"
   eng.shutdown
-  check r "QA7-202: messages" ((scratchTimeoutRestartedMsg 3000).endsWith "the worker was restarted" &&
-    isScratchTimeout (scratchError (scratchTimeoutMsg 3000)) && !isScratchTimeout (scratchError scratchNotReadyMsg)) ""
+  check r "QA7-202: messages"
+    ((scratchTimeoutRestartedMsg 3000).endsWith "the worker was restarted" &&
+    isScratchTimeout (scratchError (scratchTimeoutMsg 3000)) && !isScratchTimeout
+      (scratchError scratchNotReadyMsg)) ""
 
 open Ideil.Engine in
-/-- F-3 (QA7-311): a scratch evaluation whose worker grows by more than the cap (here 64 MB
+/-- a scratch evaluation whose worker grows by more than the cap (here 64 MB
 over its RSS at the start; `IDEIL_SCRATCH_RSS_MB`) is stopped well before the time budget: the
 worker is replaced (new pid, the old process gone), the row names the cap and the RSS, the
-note says so, and the next command runs in the new worker. A cap of `none` keeps F-2's
+note says so, and the next command runs in the new worker. A cap of `none` keeps the
 time-based rule only. -/
 def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
@@ -671,61 +805,79 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
     | _ :: rest :: _ => ((rest.splitOn ")").headD "").toNat?
     | _ => none
   let gt := 5000
-  check r "QA7-311: the cap's message and its test" (isScratchRssRestart (scratchError (scratchRssRestartedMsg 900 64)) &&
-    (scratchRssRestartedMsg 900 64).endsWith "exceeded 64 MB of growth (RSS 900 MB) and was restarted" &&
+  check r "QA7-311: the cap's message and its test"
+    (isScratchRssRestart (scratchError (scratchRssRestartedMsg 900 64)) &&
+    (scratchRssRestartedMsg 900 64).endsWith
+      "exceeded 64 MB of growth (RSS 900 MB) and was restarted" &&
     !isScratchRssRestart (scratchError (scratchTimeoutRestartedMsg 3000))) ""
-  let eng ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt (scratchRssCapMb? := some (some 64))
+  let eng ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
+    (scratchRssCapMb? := some (some 64))
   eng.openDoc "/tmp/ideil-f3-rss.lean" "def two := 2\n"
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
-  let some pid0 := pidOf st0.label | check r "QA7-311: the worker's pid in the label" false st0.label; eng.shutdown; return
+  let some pid0 := pidOf st0.label
+    | check r "QA7-311: the worker's pid in the label" false st0.label; eng.shutdown; return
   let t0 ← IO.monoMsNow
   -- a list of 10^9 boxed naturals: gigabytes if it ran to the end (QA's 44 GB spike)
   let ds ← eng.evalScratch "#eval (List.range 1000000000).length"
   let dt := (← IO.monoMsNow) - t0
   check r "QA7-311: the runaway is stopped by the memory cap, long before the 10 s budget"
     (ds.any isScratchRssRestart && dt < 2 * gt) s!"{repr ds} in {dt} ms"
-  check r "QA7-311: the row names the cap" (ds.any fun d => (d.message.splitOn "exceeded 64 MB of growth (RSS ").length > 1) s!"{repr ds}"
+  check r "QA7-311: the row names the cap"
+    (ds.any fun d => (d.message.splitOn "exceeded 64 MB of growth (RSS ").length > 1) s!"{repr ds}"
   let st1 ← eng.status
   check r "QA7-311: a new worker (pid changed), the note names the cap"
-    (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? == some "worker restarted (a scratch evaluation exceeded 64 MB of growth)")
+    (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? ==
+      some "worker restarted (a scratch evaluation exceeded 64 MB of growth)")
     s!"{st0.label} → {st1.label} {st1.note?}"
   let mut gone := false
   for _ in [0:50] do
     if (← Supervised.sample pid0 none).isNone then gone := true; break
     IO.sleep 100
-  check r "QA7-311: the previous worker process has exited (its memory released)" gone s!"pid {pid0} still listed"
-  -- round 6 F-2 (flake under load): the new worker replays the document first; an evaluation started
-  -- meanwhile counted the replay's import loading as its own growth (RSS 115 MB) and was stopped
+  check r "QA7-311: the previous worker process has exited (its memory released)" gone
+    s!"pid {pid0} still listed"
+  -- the new worker replays the document first; an evaluation started meanwhile would count the
+  -- replay's import loading as its own growth and be stopped
   let _ ← eng.waitIdle 60000
   let ds2 ← eng.evalScratch "#eval two + 2"
-  check r "QA7-311: the next scratch command answers in the new worker" (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
+  check r "QA7-311: the next scratch command answers in the new worker"
+    (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
   let st2 ← eng.status
-  check r "QA7-311: a small evaluation keeps the worker" (pidOf st2.label == pidOf st1.label) s!"{st1.label} {st2.label}"
+  check r "QA7-311: a small evaluation keeps the worker" (pidOf st2.label == pidOf st1.label)
+    s!"{st1.label} {st2.label}"
   eng.shutdown
   -- the cap off: a modest allocation (tens of MB) passes
-  let eng2 ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt (scratchRssCapMb? := some none)
+  let eng2 ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
+    (scratchRssCapMb? := some none)
   eng2.openDoc "/tmp/ideil-f3-rss2.lean" "def two := 2\n"
   let _ ← eng2.waitIdle 60000
   let ds3 ← eng2.evalScratch "#eval (List.range 2000000).length"
-  check r "QA7-311: with the cap off a 2-million list evaluates" (ds3.any fun d => d.message.trimAscii == "2000000") s!"{repr ds3}"
+  check r "QA7-311: with the cap off a 2-million list evaluates"
+    (ds3.any fun d => d.message.trimAscii == "2000000") s!"{repr ds3}"
   eng2.shutdown
   -- the environment rule
-  check r "QA7-311: IDEIL_SCRATCH_RSS_MB default" ((← Supervised.scratchRssCapFromEnv) == some 8192 || (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").isSome) ""
+  check r "QA7-311: IDEIL_SCRATCH_RSS_MB default" ((← Supervised.scratchRssCapFromEnv) ==
+    some 8192 || (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").isSome) ""
 
 open Ideil.Engine in
-/-- FV (QA7-502): the app's embedded engine (`EngineBridge.createEngine .embedded`) refuses a
+/-- The app's embedded engine (`EngineBridge.createEngine .embedded`) refuses a
 scratch command that runs code at once (V's runaway grew the app ≈ 5 GB/s and nothing in the
 process can stop it), and still answers `#check` / `#reduce`; the engine CLI's embedded engine
 (`Project.createEmbedded`, a short-lived process) keeps `#eval`. -/
 def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
-  check r "QA7-502: scratchRunsCode" (scratchRunsCode "#eval 1" && scratchRunsCode "  #eval! (List.range 9).length" &&
-    scratchRunsCode "#check 1\n#eval 2" && scratchRunsCode "#guard_msgs in\n#eval 1" && scratchRunsCode "run_cmd pure ()" &&
-    scratchRunsCode "run_elab pure ()" && scratchRunsCode "run_meta pure ()" && scratchRunsCode "#guard 1 = 1" &&
+  check r "QA7-502: scratchRunsCode"
+    (scratchRunsCode "#eval 1" && scratchRunsCode "  #eval! (List.range 9).length" &&
+    scratchRunsCode "#check 1\n#eval 2" && scratchRunsCode "#guard_msgs in\n#eval 1" &&
+      scratchRunsCode "run_cmd pure ()" &&
+    scratchRunsCode "run_elab pure ()" && scratchRunsCode "run_meta pure ()" && scratchRunsCode
+      "#guard 1 = 1" &&
     scratchRunsCode "(#eval 1)" &&
-    !scratchRunsCode "#check Nat.add_comm" && !scratchRunsCode "#print axioms Nat.add_comm" && !scratchRunsCode "#reduce 2 + 2" &&
-    !scratchRunsCode "#check evaluate -- #eval later" && !scratchRunsCode "#guard_msgs in #check 1" && !scratchRunsCode "") ""
-  let f := "/tmp/ideil-fv-embedded-guard.lean"
+    !scratchRunsCode "#check Nat.add_comm" && !scratchRunsCode "#print axioms Nat.add_comm" &&
+      !scratchRunsCode "#reduce 2 + 2" &&
+    !scratchRunsCode "#check evaluate -- #eval later" && !scratchRunsCode "#guard_msgs in #check 1"
+      && !scratchRunsCode "") ""
+  -- a file of this run only (concurrent test processes removed each other's copy)
+  let f := s!"/tmp/ideil-fv-embedded-guard-{← IO.monoNanosNow}.lean"
   IO.FS.writeFile f "def two := 2\n"
   let (eng, _) ← Ideil.UI.EngineBridge.createEngine {} .embedded f
   eng.openDoc f "def two := 2\n"
@@ -734,21 +886,26 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   let ds ← eng.evalScratch "#eval (List.range 100000000000).length"
   let dt := (← IO.monoMsNow) - t0
   check r "QA7-502: the app's embedded engine refuses a runaway #eval at once"
-    (ds.size == 1 && ds[0]!.message == embeddedEvalRefusedMsg && ds[0]!.severity == .error && dt < 500) s!"{repr ds} in {dt} ms"
+    (ds.size == 1 && ds[0]!.message == embeddedEvalRefusedMsg && ds[0]!.severity == .error &&
+      dt < 500) s!"{repr ds} in {dt} ms"
   check r "QA7-502: the message" (embeddedEvalRefusedMsg ==
-    "#eval is not available with the embedded engine (use the default supervised engine); #check/#print/#reduce work") ""
+    "#eval is not available with the embedded engine (use the default supervised engine); \
+      #check/#print/#reduce work") ""
   let ds2 ← eng.evalScratch "#check two\n#reduce two + two"
   check r "QA7-502: #check and #reduce still answer in the file's context"
-    (ds2.any (fun d => d.message.startsWith "two : Nat") && ds2.any (fun d => d.message.trimAscii == "4")) s!"{repr ds2}"
+    (ds2.any (fun d => d.message.startsWith "two : Nat") &&
+      ds2.any (fun d => d.message.trimAscii == "4")) s!"{repr ds2}"
   eng.shutdown
   let (cli, _) ← Ideil.Project.createEmbedded f
   cli.openDoc f "def two := 2\n"
   let _ ← cli.waitIdle 60000
   let ds3 ← cli.evalScratch "#eval two + two"
-  check r "QA7-502: the engine CLI's embedded engine keeps #eval" (ds3.any fun d => d.message.trimAscii == "4") s!"{repr ds3}"
+  check r "QA7-502: the engine CLI's embedded engine keeps #eval"
+    (ds3.any fun d => d.message.trimAscii == "4") s!"{repr ds3}"
   cli.shutdown
   IO.FS.removeFile f
 
+/-- Runs every engine test group and prints the totals; the exit code is 1 on any failure. -/
 def main : IO UInt32 := do
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -766,12 +923,12 @@ def main : IO UInt32 := do
   codeActionTests r
   watchdogTests r
   sorryActionTests r
-  scratchTests r  -- B6
+  scratchTests r
   dependentSorryTests r
   helloTests r
-  scratchRunawayTests r  -- F-2 (QA7-202)
-  scratchRssCapTests r  -- F-3 (QA7-311)
-  embeddedScratchGuardTests r  -- FV (QA7-502)
+  scratchRunawayTests r
+  scratchRssCapTests r
+  embeddedScratchGuardTests r
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"

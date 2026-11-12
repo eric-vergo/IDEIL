@@ -4,7 +4,15 @@
 # IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, style gate, feature matrix, PTY tests (editor, scenarios, stress).
 #   scripts/qa.sh          full run (stress tests take ~70 s)
 #   scripts/qa.sh --quick  skips tests/pty/test_stress.py
+#   scripts/qa.sh --serial today's order, one stage at a time, the pty suite as one unittest process
+#   scripts/qa.sh --no-pty / --no-docs   leave those stages out (scripts/accept.sh runs them itself)
 #   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
+# Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the build stages run first, one after the other;
+# then every test stage at once (scripts/par.py, IDEIL_TEST_JOBS workers; logs as before), the pty suite
+# sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
+# stage, or `gui-test`, `gui-test-home`, `engine-unit` (the test binaries' timing checks are load-sensitive),
+# is run once more alone and reported `<stage>=ok(retried)` when it then passes; their stdout and stderr go
+# to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line). The summary line lists the stages in the order of the serial run.
 # IDEIL_QA_LOG_DIR: where the per-stage logs go. Prints one PASS/FAIL summary line; exits 0 when
 # every stage passed, 1 on any failure, 2 on a bad argument.
 # Shell, not Lean: it is the suite runner around lake, the test binaries, pytest and the other
@@ -16,11 +24,14 @@ cd "$HERE" || exit 2
 # shellcheck source=env.sh
 source "$HERE/scripts/env.sh"
 
-QUICK=0
+QUICK=0; SERIAL=0; PTY=1; DOCS=1
 for a in "$@"; do
   case "$a" in
     --quick) QUICK=1 ;;
-    -h|--help) sed -n '4,11p' "$0"; exit 0 ;;
+    --serial) SERIAL=1 ;;
+    --no-pty) PTY=0 ;;
+    --no-docs) DOCS=0 ;;
+    -h|--help) sed -n '4,19p' "$0"; exit 0 ;;
     *) echo "qa.sh: unknown argument $a" >&2; exit 2 ;;
   esac
 done
@@ -62,37 +73,80 @@ stage build 600 lake build --wfail
 if [ $FAILED -eq 0 ]; then
   stage unit-build 600 lake build --wfail ideil-test
 fi
+# the test stages: name, timeout, command (in the serial run's order; between them the build stages)
+T=()
+# tstage <name> <secs> <cmd...>: queue a test stage (the serial run runs it at once).
+tstage() { if [ $SERIAL = 1 ]; then stage "$@"; else T+=("$(printf '%q ' "$@")"); fi; }
 if [ $FAILED -eq 0 ]; then
-  stage unit 120 ./.lake/build/bin/ideil-test
+  tstage unit 120 ./.lake/build/bin/ideil-test
   stage gui-test-build 600 lake build --wfail ideil-gui-test
-  stage gui-test 120 ./.lake/build/bin/ideil-gui-test
-  stage gui-test-home 120 bash scripts/home-leak-check.sh ./.lake/build/bin/ideil-gui-test  # F (QA6-506)
-  stage purity 60 bash scripts/purity-check.sh
+  tstage gui-test 120 ./.lake/build/bin/ideil-gui-test
+  tstage gui-test-home 120 bash scripts/home-leak-check.sh ./.lake/build/bin/ideil-gui-test  # F (QA6-506)
+  tstage purity 60 bash scripts/purity-check.sh
   # round 6 A2: the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
-  stage brand-selftest 60 bash scripts/brand-check.sh --selftest
-  stage brand 60 bash scripts/brand-check.sh
-  stage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
+  tstage brand-selftest 60 bash scripts/brand-check.sh --selftest
+  tstage brand 60 bash scripts/brand-check.sh
+  tstage crashdump-selftest 60 bash scripts/crashdump-check.sh selftest  # round 6 X1
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
-  stage engine-unit 120 ./.lake/build/bin/ideil-engine-test
+  tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
-  stage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
-  stage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
-  stage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
-  stage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
+  tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
+  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
+  tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Edit/AbbrevTable.lean
+  tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
   # QA9-114: mac-menu-check.sh refuses the installed app (with a fake `open`: nothing is launched)
-  stage menu-check-guard 30 bash tests/gui/menu_check_guard.sh
+  tstage menu-check-guard 30 bash tests/gui/menu_check_guard.sh
   # WP5-T1: docs/FEATURES.md names a row for every command / menu entry / key / setting, and only tests that exist
-  stage feature-coverage 600 bash scripts/feature-coverage.sh
-  # 15-minute budget for the whole PTY suite
-  stage pty 900 python3 -m unittest discover -s tests/pty -v
+  tstage feature-coverage 600 bash scripts/feature-coverage.sh
+  # 15-minute budget for the whole PTY suite (round 6 X3: sharded; --serial: one unittest process as before)
+  if [ $PTY = 0 ]; then RESULTS+=("pty=skip"); echo "== pty: skipped (--no-pty)"
+  elif [ $SERIAL = 1 ]; then stage pty 900 python3 -m unittest discover -s tests/pty -v
+  else tstage pty 900 python3 tests/pty/run_par.py --log-dir "$LOG_DIR/pty-shards"; fi
   # round 6 D1: the manual builds without warnings and its site checks out (IDEIL_QA_DOCS=off skips it;
   # the first run builds verso under manual/.lake, later runs only what changed)
-  if [ "${IDEIL_QA_DOCS:-on}" = off ]; then RESULTS+=("docs=skip"); echo "== docs: skipped (IDEIL_QA_DOCS=off)"
-  else stage docs 1800 bash scripts/docs-build.sh; fi
+  if [ "${IDEIL_QA_DOCS:-on}" = off ] || [ $DOCS = 0 ]; then RESULTS+=("docs=skip"); echo "== docs: skipped"
+  else tstage docs 1800 bash scripts/docs-build.sh; fi
+fi
+# round 6 X3: the queued test stages at once; then their results in queue order (as the serial run lists them).
+# The targets some stages build themselves (doc-check, feature-coverage) are built first, so no two lake
+# builds run in this workspace at once (a failure here shows again in the stage that needs the target).
+if [ ${#T[@]} -gt 0 ]; then
+  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test"
+  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
+  jobs="$LOG_DIR/stages.tsv"; : >"$jobs"; names=()
+  for t in "${T[@]}"; do
+    eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")
+    cmd="$(printf '%q ' "$@")"
+    if [ -n "$TIMEOUT" ]; then cmd="$TIMEOUT --foreground -k 10 $secs $cmd"; fi
+    # stdout and stderr apart: a child's stderr line cannot split a test binary's PASS / FAIL line
+    printf '%s\t%s >%q 2>%q\n' "$n" "$cmd" "$LOG_DIR/$n.log" "$LOG_DIR/$n.stderr.log" >>"$jobs"
+    printf '%s\n' "$cmd" >"$LOG_DIR/$n.cmd"  # for a retry (bash 3.2 has no associative arrays)
+  done
+  echo "== ${#names[@]} test stages at once (scripts/par.py): ${names[*]}"
+  python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,doc-check,feature-coverage,docs --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
+  for n in "${names[@]}"; do
+    st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
+    log="$LOG_DIR/$n.log"
+    case "$n" in unit|gui-test|gui-test-home|engine-unit) retry=1 ;; *) retry=0 ;; esac
+    if [ "$st" != ok ] && [ $retry = 1 ]; then  # the test binaries' timing checks are load-sensitive: once more, alone
+      echo "== $n: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/$n.first.log"
+      if bash -c "$(cat "$LOG_DIR/$n.cmd")" >"$log" 2>"$LOG_DIR/$n.stderr.log"; then st="ok(retried)"; fi
+    fi
+    echo "== $n"
+    if [ "${st%%(*}" = ok ]; then RESULTS+=("$n=$st"); tail -n 3 "$log"
+    else FAILED=1; RESULTS+=("$n=FAIL${st#FAIL}"); tail -n 40 "$log"; echo "-- $n failed ($st); full log: $log"; fi
+  done
 fi
 stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.before"  # round 6 X1
 
+# the results in the serial run's order (the build stages ran before the parallel test stages)
+ORD=(build unit-build unit gui-test-build gui-test gui-test-home purity brand-selftest brand crashdump-selftest
+  engine-unit-build engine-unit style doc-check abbrev-sync theme-sync menu-check-guard feature-coverage pty docs crashdump)
+SORTED=()
+for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
+for r in "${RESULTS[@]}"; do case " ${ORD[*]} " in *" ${r%%=*} "*) ;; *) SORTED+=("$r") ;; esac; done
+RESULTS=("${SORTED[@]}")
 ELAPSED=$(( $(date +%s) - START ))
 MODE=full; [ $QUICK -eq 1 ] && MODE=quick
 if [ $FAILED -eq 0 ]; then

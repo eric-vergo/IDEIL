@@ -183,6 +183,7 @@ c_objects objcLean
   | ideil_gui_webeval_o "ideil_gui_webeval.m"  -- round 5 B9: a script in a tab's page (freshness banner, reload)
   | ideil_gui_webtest_o "ideil_gui_webtest.m"  -- WP5-T1b: the scripted GUI's page queries (a test hook)
   | ideil_gui_math_o "ideil_gui_math.m"  -- round 6 M2 (WP6-M2-renderer.md): offscreen WKWebView, KaTeX
+  | ideil_gui_bg_o "ideil_gui_bg.m"  -- round 6 X3 (WP6-X3-parallel-tests.md): `IDEIL_GUI_BACKGROUND=1`, a never-active, off-screen test instance
   | ideil_gui_titlebar_o "ideil_gui_titlebar.m"  -- round 5 V4 (WP5-V4-titlebar.md): the unified title bar
 
 c_objects objcDeprLean
@@ -198,7 +199,7 @@ images, A3's web navigation delegate and first-click test hook, A4's live resize
 `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaborating past 32 entries. -/
 target ideil_gui_r6_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
-    ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch]
+    ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch, ← ideil_gui_bg_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_r6.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that

@@ -3,7 +3,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
-# runner only prepares the files, runs scripts/gui-drive.sh and reports. Hold the GUI lock (gui-smoke does).
+# runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture noper fresh infoview chrome search outline
 #        v5 (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).

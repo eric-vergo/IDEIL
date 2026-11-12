@@ -1,9 +1,15 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
 import Ideil.Rt.IO
 
-/-! Round 6 B4: temporary directories that are removed even when the test throws. Before, 26
-`createTempDir`s were cleaned up by a `removeDirAll` at the end of the `run` (skipped by an
-exception) and five were never removed. Removal errors are ignored: a cleanup must not turn a pass
-into a crash or hide the exception that ended the body. -/
+/-!
+# Temporary directories for tests
+
+Temporary directories that are removed even when the test throws. Removal errors are ignored: a
+cleanup must not turn a pass into a crash or hide the exception that ended the body.
+-/
 
 namespace LeanTests.Support
 

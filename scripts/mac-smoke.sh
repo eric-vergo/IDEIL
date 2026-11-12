@@ -13,7 +13,16 @@
 # `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
 #
-# Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke). mathlib-check rewrites
+# Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): `--part free` runs the steps that need no GUI
+# lock (environment, build, TUI, mathlib-check), `--part locked` the others (gui-smoke, the bundle test,
+# lights-check, the bundled worker); the default `all` runs both and takes the GUI lock
+# (scripts/gui-lock.sh) only around the steps that activate an app (bundle test, lights-check). gui-smoke
+# and the bundle test are not run again when they passed on this tree state (scripts/tree-stamp.sh): the
+# row says `PASS (reused ...)`; MAC_SMOKE_FORCE=1 runs them anyway; MAC_SMOKE_GIVEN_gui_smoke /
+# MAC_SMOKE_GIVEN_bundle_test="PASS|FAIL <log>" (scripts/accept.sh) give the result of this run's own check. mathlib-check holds
+# /tmp/ideil-mathlib.lock (the shared /tmp/ideil-preflight-mathlib project, one run at a time).
+# Usage: bash scripts/mac-smoke.sh [--part all|free|locked]
+# Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke.<checkout name>). mathlib-check rewrites
 # docs/qa/deps/shots/*.txt with fresh timings; if that directory was clean before the run it is
 # restored with `git checkout` afterwards (MAC_SMOKE_KEEP_SHOTS=1 keeps the new files).
 # Shell, not Lean: it is the suite runner that chains lake, the harness, the other scripts and the
@@ -24,7 +33,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 99
 # shellcheck disable=SC1091
 source scripts/env.sh
-LOG="${MAC_SMOKE_LOG:-/tmp/ideil-mac-smoke}"
+PART=all
+[ "${1:-}" = --part ] && { PART="${2:-}"; case "$PART" in all|free|locked) ;; *) echo "mac-smoke: --part all|free|locked" >&2; exit 99 ;; esac; }
+LOG="${MAC_SMOKE_LOG:-/tmp/ideil-mac-smoke.$(basename "$ROOT")}"
 mkdir -p "$LOG"
 H=(node "$ROOT/tests/harness/cli.mjs")
 ML_DIR=/tmp/ideil-preflight-mathlib
@@ -45,6 +56,10 @@ have() { command -v "$1" >/dev/null 2>&1; }
 # section <title...>: print a blank line and `== <title>`.
 section() { printf '\n== %s\n' "$*"; }
 
+# free / locked: succeed when this run includes the lock-free / the locked steps.
+free() { [ "$PART" != locked ]; }
+locked() { [ "$PART" != free ]; }
+if free; then
 # ------------------------------------------------------------------ 1. environment
 section "environment"
 t0=$(now); envbad=(); envwarn=()
@@ -108,6 +123,7 @@ else
   record "TUI 3 s (harness)" FAIL "$(elapsed "$t0")" "no .lake/build/bin/ideil"
 fi
 
+fi  # free
 # ------------------------------------------------------------------ 4-6. GUI, bundle, app
 step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: regex for the note
   local name=$1 log=$2; shift 2
@@ -119,23 +135,47 @@ step() {  # name logfile command...; PASS on exit 0. TAIL: lines echoed; KEY: re
   if [ "$rc" -eq 0 ]; then record "$name" PASS "$(elapsed "$t0")" "$note"
   else record "$name" FAIL "$(elapsed "$t0")" "exit $rc; see $log"; fi
 }
-TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
-TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEiL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
+# reuse <check> <name>: record a PASS row for a check that passed on this tree state (scripts/tree-stamp.sh);
+# fails (status 1) when there is no fresh stamp or MAC_SMOKE_FORCE=1.
+reuse() {
+  local st given
+  # scripts/accept.sh ran the check in this run already: MAC_SMOKE_GIVEN_<check>="PASS|FAIL <log>"
+  given="$(eval echo "\${MAC_SMOKE_GIVEN_${1//-/_}:-}")"
+  if [ -n "$given" ]; then
+    section "$2"; echo "   given by the caller: ${given#* } (${given%% *})"
+    record "$2" "${given%% *}" 0 "this accept.sh run: ${given#* }"; return 0
+  fi
+  [ "${MAC_SMOKE_FORCE:-0}" = 1 ] && return 1
+  st="$(bash scripts/tree-stamp.sh fresh "$1")" || return 1
+  section "$2"; echo "   reused: $1 passed on this tree state at $st"
+  record "$2" PASS 0 "reused (passed $st)"
+}
+lock=(bash scripts/gui-lock.sh run --why "mac-smoke ($ROOT)")
+if locked; then
+reuse gui-smoke "gui-smoke (raylib window)" ||
+  TAIL=1 KEY='^gui-smoke' step "gui-smoke (raylib window)" "$LOG/gui.log" bash scripts/gui-smoke.sh
+if reuse bundle-test "bundle-app --test (IDEiL.app)"; then bundled=1; else
+  TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEiL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
+  bundled=0; grep -q 'worker: PASS' "$LOG/bundle.log" && bundled=1
+fi
 # round 5 F-3 (QA8-309, QA8-302): the traffic lights (in-process presses + AXPress on the pinned pid) and short
 # presses through AppKit (in-process, nothing posted to the system: docs/QA-GUI.md "Safety")
-TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights.log" bash tests/gui/mac_lights_check.sh tests/fixtures/ok.lean
+TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights.log" "${lock[@]}" bash tests/gui/mac_lights_check.sh tests/fixtures/ok.lean
 # E4b: the supervised engine (the default) needs its worker inside the bundle
 section "bundle ships ideil-engine"
-if [ -x dist/IDEiL.app/Contents/MacOS/ideil-engine ] && grep -q 'worker: PASS' "$LOG/bundle.log"; then
+if [ -x dist/IDEiL.app/Contents/MacOS/ideil-engine ] && [ "$bundled" = 1 ]; then
   record "bundle ships ideil-engine" PASS 0 "Contents/MacOS/ideil-engine"
 else
   record "bundle ships ideil-engine" FAIL 0 "no worker in dist/IDEiL.app/Contents/MacOS (or its test failed)"
 fi
 
+fi  # locked
 # ------------------------------------------------------------------ 7. Mathlib
-if [ -d "$ML_DIR" ] && [ -f "$ML_DIR/lake-manifest.json" ]; then
+if ! free; then :
+elif [ -d "$ML_DIR" ] && [ -f "$ML_DIR/lake-manifest.json" ]; then
   clean=0; git diff --quiet -- docs/qa/deps 2>/dev/null && clean=1
   TAIL=6 KEY='MATHLIB CHECK' step "mathlib-check --reuse-preflight" "$LOG/mathlib.log" \
+    env IDEIL_GUI_LOCK_DIR=/tmp/ideil-mathlib.lock bash scripts/gui-lock.sh run --why "mathlib-check ($ROOT)" \
     bash scripts/mathlib-check.sh --reuse-preflight
   if [ "$clean" = 1 ] && [ "${MAC_SMOKE_KEEP_SHOTS:-0}" != 1 ]; then
     git checkout -- docs/qa/deps 2>/dev/null && echo "   (restored docs/qa/deps/shots; fresh dumps are in the log)"

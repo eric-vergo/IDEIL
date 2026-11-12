@@ -7,7 +7,16 @@
 # embedded engine in an `ideil-engine --serve` worker, so it must agree everywhere).
 #
 #   tests/engine/run.sh            # run (builds ideil-engine first)
-#   tests/engine/run.sh --update   # regenerate *.expected from the embedded engine
+#   tests/engine/run.sh --update   # regenerate *.expected from the embedded engine (one process)
+#   tests/engine/run.sh --serial   # one process, every section in order (the run before round 6 X3)
+# Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the sections are lanes (`lane <name>` blocks: one
+# per fixture of the first loop, one per editor-feature mode, then rename, hovergoal, symbols, tokens,
+# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog) run at once by scripts/par.py
+# (IDEIL_TEST_JOBS workers), each as `ENGINE_LANE=<name> tests/engine/run.sh` writing its own files into
+# .lake/engine-test-out (logs in its par/); then the lane `post` (checks that read other lanes' outputs).
+# The parent prints every lane's lines in lane order and the summed `engine tests: N passed, M failed`.
+# A failed lane is run once more alone (the watchdog and the stuck-worker timings are load-sensitive)
+# and named on a `retried alone` line; it counts as passed only when that run passes.
 # Exit status: 0 when every check passed, 1 when the build failed or any check failed.
 # Shell, not Lean: it is the suite runner around the built `ideil-engine` binary and diff.
 set -u
@@ -18,24 +27,53 @@ cd "$root" || exit 1
 # shellcheck source=/dev/null
 source scripts/env.sh
 
-update=0
+update=0; serial=0
 [ "${1:-}" = "--update" ] && update=1
+[ "${1:-}" = "--serial" ] && serial=1
 
-lake build ideil-engine >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine; exit 1; }
+[ -n "${ENGINE_LANE:-}" ] || lake build ideil-engine >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
 fx="$here/fixtures"
 out="$root/.lake/engine-test-out"
-rm -rf "$out"; mkdir -p "$out"
+# lane <name>: succeed when this process runs that lane (every lane when ENGINE_LANE is unset).
+lane() { [ -z "${ENGINE_LANE:-}" ] || [ "$ENGINE_LANE" = "$1" ]; }
+if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # round 6 X3: the lanes at once
+  rm -rf "$out"; mkdir -p "$out/par"; jobs="$out/par/jobs.tsv"; : >"$jobs"; lanes=()
+  for f in "$fx"/*.lean; do lanes+=("fx:$(basename "$f" .lean)"); done
+  for m in hover goals2 goals2spans def refs complete actions; do lanes+=("feat:$m"); done
+  lanes+=(rename hovergoal symbols tokens status scratch misc lakeproj nested rok oldtc overflow watchdog)
+  for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
+  python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
+  lanes+=(post)  # the checks on other lanes' outputs, after them
+  ENGINE_LANE=post bash "$here/run.sh" >"$out/par/post.log" 2>&1
+  P=0; F=0; again=()
+  for l in "${lanes[@]}"; do
+    log="$out/par/${l/:/_}.log"
+    if ! tail -1 "$log" | grep -q '^engine tests: [0-9]* passed, 0 failed$'; then  # once more, alone
+      cp "$log" "$log.first"; ENGINE_LANE="$l" bash "$here/run.sh" >"$log" 2>&1
+      tail -1 "$log" | grep -q ', 0 failed$' && again+=("$l (first run: $(tail -1 "$log.first"); log $log.first)")
+    fi
+    sed '$d' "$log"
+    p=$(tail -1 "$log" | sed -n 's/^engine tests: \([0-9]*\) passed, \([0-9]*\) failed$/\1/p')
+    f=$(tail -1 "$log" | sed -n 's/^engine tests: \([0-9]*\) passed, \([0-9]*\) failed$/\2/p')
+    [ -n "$p" ] || { echo "FAIL lane $l: no result line (log $log)"; f=1; p=0; }
+    P=$((P + p)); F=$((F + f)); [ "${f:-1}" = 0 ] || echo "  (lane $l: log $log)"
+  done
+  for a in ${again[@]+"${again[@]}"}; do echo "engine: retried alone: $a"; done
+  echo "engine tests: $P passed, $F failed"
+  [ $F -eq 0 ]; exit $?
+fi
+[ -z "${ENGINE_LANE:-}" ] && { rm -rf "$out"; mkdir -p "$out"; }  # a lane shares the parent's directory
 
 pass=0; fail=0
 # norm <file>: print the file with runs of whitespace squeezed to one space, the edges trimmed and
 # empty lines removed, so outputs compare independent of layout.
 norm() { sed -e 's/[[:space:]]\+/ /g' -e 's/^ //' -e 's/ $//' "$1" | sed -e '/^$/d'; }
 check() { # name expected actual
-  if diff <(norm "$2") <(norm "$3") >"$out/diff.tmp" 2>&1; then
+  if diff <(norm "$2") <(norm "$3") >"$out/diff.${ENGINE_LANE/:/_}.tmp" 2>&1; then
     pass=$((pass+1))
   else
-    fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$out/diff.tmp"
+    fail=$((fail+1)); echo "FAIL $1"; sed 's/^/    /' "$out/diff.${ENGINE_LANE/:/_}.tmp"
   fi
 }
 
@@ -51,8 +89,24 @@ run_one() { # engine kind(diags|goals) pos file outfile
   fi
 }
 
+# WP-E3: the fixture has a `sorry` and a `where` helper (Lean's only `function` token)
+expect_line() { # name extended-regex file
+  if grep -Eq -- "$2" "$3" 2>/dev/null; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL $1 (want /$2/)"; sed 's/^/    /' "$3" 2>/dev/null | head -30
+  fi
+}
+expect_proj() { # name expected-substring-or-empty actual-file
+  if { [ -z "$2" ] && [ ! -s "$3" ]; } || { [ -n "$2" ] && grep -qF -- "$2" "$3"; }; then
+    pass=$((pass+1))
+  else
+    fail=$((fail+1)); echo "FAIL $1 (want ${2:-no output})"; sed 's/^/    /' "$3" "$3.err" 2>/dev/null
+  fi
+}
 for f in "$fx"/*.lean; do
   b="$(basename "$f" .lean)"
+  lane "fx:$b" || continue  # round 6 X3: one lane per fixture
   # diagnostics
   for e in embedded supervised external; do
     run_one "$e" diags "" "$f" "$out/$b.diags.$e"
@@ -101,6 +155,7 @@ feature_flag() { # mode -> ideil-engine flag
   esac
 }
 for mode in hover goals2 goals2spans def refs complete actions; do
+  lane "feat:$mode" || continue  # round 6 X3: one lane per mode
   flag="$(feature_flag "$mode")"
   extra=(); [ "$mode" = goals2spans ] && extra=(--spans)
   for g in "$fx"/*."$mode".*.expected; do
@@ -122,6 +177,7 @@ for mode in hover goals2 goals2spans def refs complete actions; do
     check "$b.$mode@$pos [embedded vs supervised]" "$out/$b.$mode.$tag.embedded" "$out/$b.$mode.$tag.supervised"
   done
 done
+if lane rename; then  # round 6 X3 lane
 for g in "$fx"/*.rename.*.expected; do
   [ -e "$g" ] || continue
   name="$(basename "$g" .expected)"; b="${name%%.rename.*}"; tag="${name#"$b.rename".}"
@@ -137,6 +193,8 @@ for g in "$fx"/*.rename.*.expected; do
   done
   check "$b.rename@$pos->$new [embedded vs supervised]" "$out/$b.rename.$tag.embedded" "$out/$b.rename.$tag.supervised"
 done
+fi  # rename
+if lane hovergoal; then  # round 6 X3 lane
 # E2b: hover inside goals, <b>.hovergoal.<L>_<C>_<G>_<P>_<LINE>_<COL>.expected
 # (`--hover-goal L:C G P LINE:COL`, P = t | h<i> | v<i>; LINE:COL 0-based into the part)
 for g in "$fx"/*.hovergoal.*.expected; do
@@ -154,6 +212,8 @@ for g in "$fx"/*.hovergoal.*.expected; do
   done
   check "$b.hovergoal@$tag [embedded vs supervised]" "$out/$b.hovergoal.$tag.embedded" "$out/$b.hovergoal.$tag.supervised"
 done
+fi  # hovergoal
+if lane symbols; then  # round 6 X3 lane
 for g in "$fx"/*.symbols.expected; do
   [ -e "$g" ] || continue
   b="$(basename "$g" .symbols.expected)"
@@ -175,6 +235,8 @@ for g in "$fx"/*.symbols.expected; do
     fail=$((fail+1)); echo "FAIL $b.symbols [external]: exit $?"; sed 's/^/    /' "$o.err"
   fi
 done
+fi  # symbols
+if lane tokens; then  # round 6 X3 lane
 for g in "$fx"/*.tokens.expected; do
   [ -e "$g" ] || continue
   b="$(basename "$g" .tokens.expected)"
@@ -189,6 +251,8 @@ for g in "$fx"/*.tokens.expected; do
   done
   check "$b.tokens [embedded vs supervised]" "$out/$b.tokens.embedded" "$out/$b.tokens.supervised"
 done
+fi  # tokens
+if lane status; then  # round 6 X3 lane
 # WP3-E1a: declaration status, <b>.status.expected (embedded only)
 for g in "$fx"/*.status.expected; do
   [ -e "$g" ] || continue
@@ -204,6 +268,8 @@ for g in "$fx"/*.status.expected; do
   done
   check "$b.status [embedded vs supervised]" "$out/$b.status.embedded" "$out/$b.status.supervised"
 done
+fi  # status
+if lane scratch; then  # round 6 X3 lane
 # round 4 B6: the scratchpad. <b>.scratch.in holds the commands evaluated after <b>.lean's last
 # command (`--scratch "$(cat in)"`), <b>.scratch.expected the `L:C severity: message` lines; the
 # embedded and supervised engines must agree, the external engine prints `unavailable`.
@@ -228,14 +294,8 @@ else
   fail=$((fail+1)); echo "FAIL external --scratch prints unavailable: exit $rc"
   sed 's/^/    /' "$out/external-scratch.out" "$out/external-scratch.err"
 fi
-# WP-E3: the fixture has a `sorry` and a `where` helper (Lean's only `function` token)
-expect_line() { # name extended-regex file
-  if grep -Eq -- "$2" "$3" 2>/dev/null; then
-    pass=$((pass+1))
-  else
-    fail=$((fail+1)); echo "FAIL $1 (want /$2/)"; sed 's/^/    /' "$3" 2>/dev/null | head -30
-  fi
-}
+fi  # scratch
+if lane post; then  # round 6 X3: checks on other lanes' outputs (run after them)
 expect_line "features.tokens lists a sorryLike token" '^[0-9]+:[0-9]+\+[0-9]+ sorryLike$' "$out/features.tokens.embedded"
 expect_line "features.tokens lists a function token" '^[0-9]+:[0-9]+\+[0-9]+ function$' "$out/features.tokens.embedded"
 expect_line "features.tokens ends with covered/complete" '^covered=[0-9]+ complete=true$' "$out/features.tokens.embedded"
@@ -260,6 +320,8 @@ expect_line "scratch: #check Nat.add_comm" '^2:1 info: Nat.add_comm' "$out/scrat
 expect_line "scratch: #eval (1 : Nat) / 0" '^3:1 info: 0$' "$out/scratch.scratch.embedded"
 expect_line "features.hovergoal@18:24 n m : Nat is a const defined in Init/Prelude.lean" \
   '^def \$SYSROOT/src/lean/Init/Prelude\.lean ' "$out/features.hovergoal.18_24_0_h1_0_0.embedded"
+fi  # post
+if lane misc; then  # round 6 X3 lane: audit, comparator, unavailable modes, scenarios, failures
 # WP3-E1b begin: Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)
 for g in "$fx"/*.audit.expected; do
   [ -e "$g" ] || continue
@@ -310,6 +372,8 @@ for flag in "--hover 3:5" "--def 3:5" "--refs 3:5" "--rename 3:5 x" "--tokens" "
     sed 's/^/    /' "$out/external-feature.out" "$out/external-feature.err"
   fi
 done
+fi  # misc
+if lane post; then
 # WP-E2: the toolchain target of `Nat.add_comm` is a real file under the sysroot
 sysroot="$(lean --print-prefix)"
 defo="$out/features.def.15_61.embedded"
@@ -319,7 +383,9 @@ if grep -q '^\$SYSROOT/src/lean/Init/' "$defo" 2>/dev/null && [ -f "$deffile" ];
 else
   fail=$((fail+1)); echo "FAIL features.def@15:61 resolves to an existing \$SYSROOT/src/lean/Init file (got '$deffile')"
 fi
+fi  # post
 
+if lane misc; then
 # edit / header change / restart sequence (both engines must agree)
 for sc in "$fx"/*.scenario.expected; do
   [ -e "$sc" ] || continue
@@ -362,18 +428,13 @@ if [ $rc -eq 2 ]; then
 else
   fail=$((fail+1)); echo "FAIL missing worker: exit $rc"; sed 's/^/    /' "$out/worker-missing.err"
 fi
+fi  # misc
 
+if lane lakeproj; then  # round 6 X3 lane: the Lake package fixture and what builds on it
 # WP-05: imports of a Lake package resolve in both engines (tests/fixtures/lakeproj).
 # `lake build` exits 1 there on purpose (Lakeproj/Bad.lean), but A and B get built.
 proj="$root/tests/fixtures/lakeproj"
 (cd "$proj" && lake build >"$out/lakeproj-build.log" 2>&1)
-expect_proj() { # name expected-substring-or-empty actual-file
-  if { [ -z "$2" ] && [ ! -s "$3" ]; } || { [ -n "$2" ] && grep -qF -- "$2" "$3"; }; then
-    pass=$((pass+1))
-  else
-    fail=$((fail+1)); echo "FAIL $1 (want ${2:-no output})"; sed 's/^/    /' "$3" "$3.err" 2>/dev/null
-  fi
-}
 for e in embedded supervised external; do
   run_one "$e" diags "" "$proj/Lakeproj/B.lean" "$out/lakeproj-B.diags.$e"
   expect_proj "lakeproj B.diags [$e]" "" "$out/lakeproj-B.diags.$e"
@@ -397,6 +458,8 @@ if [ -n "${IDEIL_MATHLIB_DIR:-}" ] && [ -f "$IDEIL_MATHLIB_DIR/Check/Basic.lean"
 else
   echo "SKIP mathlib --def (IDEIL_MATHLIB_DIR not set)"
 fi
+fi  # lakeproj
+if lane nested; then  # round 6 X3 lane
 # F-12 (QA8-112): a file of a path package (tests/fixtures/nestedpkg/Sub, its own lakefile, required by the root
 # like Noperthedron's `Noperthedron/`) uses the ROOT workspace: Lake runs in the root, never with the nested cwd
 # (which would resolve the package's own manifest and download into Sub/.lake/packages). `Other/` is a nested project
@@ -432,6 +495,8 @@ for e in embedded supervised external; do
   fi
 done
 rm -rf "$np"
+fi  # nested
+if lane rok; then  # round 6 X3 lane
 # F-3 round 5 (QA8-301): a real project whose manifest names a package with guillemets (`«verso-slides»`, Lake's
 # directory `verso-slides`): the supervised engine opens a Rokicki file with ZERO diagnostics (no `unknown module
 # prefix`), and a scratch file in the project gets Mathlib's `norm_num` answer. On an APFS clone of /tmp/rok5 (never
@@ -450,6 +515,8 @@ if [ -f /tmp/rok5/lake-manifest.json ] && [ -d /tmp/rok5/.lake/packages/verso-sl
 else
   echo "SKIP rok (QA8-301 real project: /tmp/rok5 absent)"
 fi
+fi  # rok
+if lane oldtc; then  # round 6 X3 lane
 # WP5-O1: a project on another toolchain (tests/fixtures/oldtc, pinned to 4.34.1: the editor uses
 # the external engine there) copied to a path with a space and an apostrophe: symbols, diagnostics
 # and an import of the package through that toolchain's `lean --server` / `lake setup-file`
@@ -464,6 +531,8 @@ if elan toolchain list 2>/dev/null | grep -q 'v4.34.1'; then
 else
   echo "SKIP oldtc (leanprover/lean4:v4.34.1 not installed)"
 fi
+fi  # oldtc
+if lane lakeproj; then
 # control: the same file outside the package cannot import Lakeproj.A
 mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"
 "$bin" --engine embedded --timeout 60000 --diags "$out/noproj/B.lean" >"$out/noproj.diags" 2>&1
@@ -517,7 +586,9 @@ else
   fail=$((fail+1)); echo "FAIL header cycles [supervised]: last parentRss=${last:-?} MB, $pids worker pids"
   sed 's/^/    /' "$hc.err"
 fi
+fi  # lakeproj
 
+if lane overflow; then  # round 6 X3 lane
 # F-2 (QA6-215): a stack overflow in the worker is named as such (not by a backtrace frame)
 "$bin" --engine supervised --timeout 60000 --diags "$root/tests/fixtures/faults/deep_recursion.lean" \
   >"$out/overflow.out" 2>"$out/overflow.err"
@@ -527,10 +598,13 @@ if [ $rc -eq 2 ] && grep -q "^engine error: worker exited: stack overflow (exit 
 else
   fail=$((fail+1)); echo "FAIL worker stack overflow message: exit $rc"; head -3 "$out/overflow.err" | sed 's/^/    /'
 fi
+fi  # overflow
 
+if lane watchdog; then  # round 6 X3 lane
 # F-2: the watchdog (fake RSS growth, runaway #eval deleted)
 # shellcheck source=/dev/null
 source "$here/watchdog.sh"
+fi  # watchdog
 
 echo "engine tests: $pass passed, $fail failed"
 [ $fail -eq 0 ]

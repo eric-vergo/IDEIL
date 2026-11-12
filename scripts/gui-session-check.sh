@@ -10,7 +10,7 @@
 # PASS: both exit 0, every shot written, and the session file says what run 1 did (two tabs,
 # infoview on, sidebar width 36) before and after run 2 (B reopened). IDEIL_SESSION points into
 # the work dir (gui-drive's default is off); nothing under ~/.config/ideil is touched.
-# Usage: bash scripts/gui-session-check.sh [out-dir]   (default /tmp/ideil-gui-smoke)
+# Usage: bash scripts/gui-session-check.sh [out-dir]   (default /tmp/ideil-gui-smoke.<checkout name>)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 60).
 # Exit status: 0 on PASS or SKIP (not macOS), 1 on a failed run, shot or session file, 2 when the
 # repository cannot be entered.
@@ -19,7 +19,7 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-session-check: SKIP (not macOS)"; exit 0; }
-out="${1:-/tmp/ideil-gui-smoke}"
+out="${1:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 work="$(mktemp -d /tmp/ideil-w2-session.XXXXXX)"
 mkdir -p "$work/proj"
 printf 'def a := 1\n' > "$work/proj/A.lean"
