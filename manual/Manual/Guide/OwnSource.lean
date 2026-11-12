@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Reading IDEiL's Own Source" =>
 %%%
 tag := "own-source"
+file := "Reading-IDEiLs-Own-Source"
 htmlSplit := .never
 %%%
 

@@ -506,7 +506,10 @@ def chapter_text():
     out = [CHAPTER_HEAD, CHAPTER_INTRO]
     for g in groups:
         tag = "non-lean-" + re.sub(r"[^a-z0-9]+", "-", g.lower()).strip("-")
-        out.append(f"\n# {esc(g)}\n%%%\ntag := \"{tag}\"\n%%%\n")
+        # the page's directory: the title's words joined by `-` (Verso's own slug spells
+        # punctuation as `___`, `_LPAR_`, `_RPAR_`)
+        slug = re.sub(r"[^A-Za-z0-9]+", "-", g).strip("-")
+        out.append(f"\n# {esc(g)}\n%%%\ntag := \"{tag}\"\nfile := \"{slug}\"\n%%%\n")
         for p, k, cells in rows:
             if cells[0] != g:
                 continue

@@ -11,6 +11,7 @@ open IdeilManual
 #doc (Manual) "Files, Tabs and Editor Groups" =>
 %%%
 tag := "files"
+file := "Files-Tabs-and-Editor-Groups"
 htmlSplit := .never
 %%%
 
