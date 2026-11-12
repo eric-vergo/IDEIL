@@ -165,7 +165,8 @@ brief repeats the bold ones.
   /Users/eric/Github/IDEIL/tests/harness/node_modules tests/harness/node_modules`; **never `git add` either
   symlink**; `source scripts/env.sh`; `git merge --ff-only <main>` before starting if behind. **Agents commit in
   their worktree and never push, and never merge to main**; the overseer merges.
-- **Isolation (manual launches only).** Every IDEiL run an agent starts by hand: `IDEIL_CONFIG=/tmp/<pkg>/config
+- **Isolation (manual launches only).** Every IDEiL run an agent starts by hand runs under a scratch `HOME`
+  (`source scripts/home-isolate.sh` first; F-6, `docs/QA-GUI.md` "Isolation") and with `IDEIL_CONFIG=/tmp/<pkg>/config
   IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off
   IDEIL_BLUEPRINT_CACHE=/tmp/<pkg>/bpcache IDEIL_TRASH=/tmp/<pkg>/trash` (+ any override this round adds), set
   **on the command line of that launch** (`env … ideil-gui …`, `open -n --env …`). **Never `export` them around
@@ -1017,7 +1018,10 @@ directories, no shared file): **C2a ∥ C2b**, then **C2c ∥ C2e**, then **C2d 
   --env IDEIL_THEME=off --env IDEIL_SESSION=off --env IDEIL_SCRATCH_HISTORY=off --env
   IDEIL_BLUEPRINT_CACHE=/tmp/qa/bpcache --env IDEIL_TRASH=/tmp/qa/trash --env IDEIL_GUI_INJECT=/tmp/qa/inject`,
   `IDEIL_PID` pinned, the GUI lock held, captures read with the Read tool. Fix agents fix only filed rows; each fix
-  has a test.
+  has a test. **Isolation** (round 6 F-6, after QA9-602): every launching script runs the app with `HOME` and
+  `CFFIXED_USER_HOME` a scratch directory (`scripts/home-isolate.sh`; `open -n` with `${IDEIL_OPEN_ISOLATE[@]}`),
+  every per-user file follows `IDEIL_HOME` / `IDEIL_CONFIG`'s folder, and `accept.sh`'s `home-guard` row fails on
+  any change to the real `~/.config/ideil` or `~/Library/*/*ideil*` (`docs/QA-GUI.md` "Isolation").
 
 ### R — Final regression and report (Opus)
 

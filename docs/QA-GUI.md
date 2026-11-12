@@ -148,6 +148,28 @@ run); the summary is the check's own result line (`QA PASS …`, `Ran N tests �
 flow / test / lane and its own log inside it). `ACCEPT FAIL (n of m checks failed: …)` and exit 1 on any
 failure. A status file quotes the table and the last two lines.
 
+## Isolation: a scratch HOME for every run (round 6 F-6)
+
+`docs/decisions/WP6-F6-home-isolation.md`. On 2026-11-12 a QA run's theme editor Save wrote the
+owner's real `~/.config/ideil/theme.conf` despite `IDEIL_THEME=off` and an isolated config
+(QA9-602). Now:
+
+1. **The product** keeps every per-user file in one settings directory: `IDEIL_HOME=<dir>`, else
+   `IDEIL_CONFIG`'s folder, else `~/.config/ideil`; each file's own variable still overrides it.
+   With `IDEIL_THEME=off` the editor's Save writes nothing.
+2. **The harness**: every script that launches IDEiL or a test executable sources
+   `scripts/home-isolate.sh` after `crashpad-off.sh` (Python suites: `scripts/home_isolate.py`):
+   `HOME` and `CFFIXED_USER_HOME` are a fresh `/tmp/ideil-home.<random>`, with `ELAN_HOME`, `PATH`,
+   `PYTHONUSERBASE` and the Playwright browsers still the real ones and `IDEIL_REAL_HOME` the real
+   home. An `open -n` launch passes `${IDEIL_OPEN_ISOLATE[@]}`. A new launching script gets the
+   line too; a one-off launch by hand: `source scripts/home-isolate.sh` in that shell first (and the
+   isolation variables of "Safety" on the command line as before).
+3. **The guard**: `accept.sh` snapshots the real `~/.config/ideil` and `~/Library/*/*ideil*`
+   (names, sizes, mtimes, hashes; it only reads) and its `home-guard` row fails on any change,
+   naming the path. NSUserDefaults (`~/Library/Preferences`) cannot be redirected by any variable;
+   the guard is what catches a write there. Never "restore" or delete a file the guard names:
+   report it.
+
 ## Disk and crash dumps (round 6 X1)
 
 On 2026-11-11 the disk filled: `~/Library/Application Support/Code/Crashpad` held 589 GiB in 465 dumps
