@@ -183,14 +183,14 @@ open Ideil.Core Ideil.Term Ideil.UI in
 (some (Ideil.UI.Command.back),
  some (Ideil.UI.Command.wordLeft),
  #["Alt-Left", "Ctrl-O"],
- #["Ctrl--", "Cmd-O"],
+ #["Ctrl--"],
  some (Ideil.UI.Command.treeRename),
  some (Ideil.UI.Command.rename))
 ```
 
 The labels come from the same table that dispatches ({name}`Ideil.UI.KeyMap.keysFor` and its two
 variants), and so does everything that shows a key: the palette's key hints, the macOS menus' key
-equivalents, the key reference (F1), and the User Guide's generated
+equivalents, the key reference ({menu}[Help ▸ Key Reference]), and the User Guide's generated
 {ref "key-reference"}[Key Reference]. A binding cannot be documented differently from how it
 works.
 

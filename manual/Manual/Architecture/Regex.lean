@@ -89,6 +89,8 @@ tag := "arch-regex-use"
 {name}`Ideil.Core.Regex.compile` turns a pattern into a {name}`Ideil.Core.Regex`, or an error
 message. A compiled pattern is plain data and can be reused for any number of lines (project search
 compiles once for all files). Columns are codepoint indices, as in {name}`Ideil.Core.Pos`.
+{name}`Ideil.Core.Regex.findAll` returns the matches of a line and whether the step budget (below)
+stopped the search before the end of the line:
 
 ```lean (name := rxFindAll)
 open Ideil.Core in
@@ -99,7 +101,7 @@ open Ideil.Core in
 ```
 
 ```leanOutput rxFindAll
-#[(6, 8), (9, 12)]
+(#[(6, 8), (9, 12)], false)
 ```
 
 {name}`Ideil.Core.Regex.allMatches` also returns each group's text (`none` for a group that did
@@ -223,9 +225,11 @@ pass per match, starting after the previous one. For most patterns each pass sto
 match, but a pattern such as `a*x|a` on a long run of `a`s makes every pass read to the end of the
 line before it settles on a one-character match, which is quadratic over the line. Each line's
 search is therefore *time-boxed*: after {lean}`Ideil.Core.Regex.stepBudget` VM steps the search
-stops with the matches found so far, and `scan` says that it stopped early. On a
+stops with the matches found so far, and `scan` (and `findAll`) say that it stopped early. On a
 ten-thousand-character line that budget is reached in well under two seconds, and the editor stays
-responsive.
+responsive. The find bar counts such lines (`FindState.cutLines`) and its count then
+ends in `+` with *(stopped early)*; Find in Files marks its result as truncated and goes on with
+the next files.
 
 The engine matches within one line: the editor searches line by line, so `\n` in a pattern
 matches nothing and `$` is always the end of a line. It has no Unicode property classes and folds
