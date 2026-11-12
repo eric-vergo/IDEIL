@@ -683,7 +683,8 @@ tag := "non-lean-build-bundle-and-gate-scripts"
 
   Run a list of shell jobs on N workers, one log per job, and report them in list order (round 6
   X3). Why not Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on
-  macOS has no `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `read_jobs`, `main`.
+  macOS has no `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`,
+  `give_slot`, `read_jobs`, `main`.
 
 : `scripts/preflight.sh` (code)
 
