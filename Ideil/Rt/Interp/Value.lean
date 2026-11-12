@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean.Compiler.IR.Basic
 
 /-!
-# `Ideil.Rt.Interp.Value`: run-time values of the IR interpreter (WP-11)
+# `Ideil.Rt.Interp.Value`: run-time values of the IR interpreter
 
 Representation (docs/decisions/WP-11-value-representation.md):
 
@@ -21,16 +21,28 @@ Representation (docs/decisions/WP-11-value-representation.md):
 
 namespace Ideil.Rt.Interp
 
+/-- A run-time value of the interpreted program; the representation is described in the module
+documentation. -/
 inductive Value where
   /-- `box(0)`: erased arguments, `Unit`, irrelevant values. -/
   | irr
+  /-- A scalar or a `Nat`: unsigned integers, `Bool`, `Char`, enum tags, scalar constructors. -/
   | num (n : Nat)
+  /-- An `Int`. -/
   | int (i : Int)
+  /-- A `Float`. -/
   | float (f : Float)
+  /-- A `String`. -/
   | str (s : String)
+  /-- A constructor object: its tag, its object fields and its scalar area as `(byteOffset, value)`
+  pairs. -/
   | ctor (tag : Nat) (objs : Array Value) (scalars : Array (Nat × Value))
+  /-- An `Array` of values. -/
   | arr (a : Array Value)
+  /-- A `ByteArray`. -/
   | barr (a : ByteArray)
+  /-- A closure or partial application of the function `f`, which takes `arity` arguments, with the
+  `args` given so far. -/
   | pap (f : Lean.Name) (arity : Nat) (args : Array Value)
   /-- `Thunk` already forced, or created with `Thunk.pure`. -/
   | thunk (v : Value)
@@ -38,6 +50,7 @@ inductive Value where
 
 namespace Value
 
+/-- A short readable rendering of a value, for error messages. -/
 partial def describe : Value → String
   | .irr => "◾"
   | .num n => toString n
@@ -50,12 +63,14 @@ partial def describe : Value → String
   | .pap f n as => s!"pap {f}/{n} ({as.size} args)"
   | .thunk v => s!"thunk {describe v}"
 
+/-- The scalar value of a `Bool`: 1 for `true`, 0 for `false`. -/
 def ofBool (b : Bool) : Value := .num (if b then 1 else 0)
 
 /-- `List` values: `nil` is the scalar constructor 0, `cons` is constructor 1. -/
 def ofList (xs : List Value) : Value :=
   xs.foldr (fun x acc => .ctor 1 #[x, acc] #[]) (.num 0)
 
+/-- The elements of a `List` value (`nil` or `cons` cells), `none` when `v` is not a list. -/
 partial def toList? (v : Value) (acc : Array Value := #[]) : Option (Array Value) :=
   match v with
   | .num 0 | .irr => some acc
@@ -70,6 +85,7 @@ def ofOption : Option Value → Value
 
 end Value
 
+/-- Why the interpreter stopped. -/
 inductive Error where
   /-- An IR form, an extern or a value shape the interpreter does not support. -/
   | unsupported (what : String)

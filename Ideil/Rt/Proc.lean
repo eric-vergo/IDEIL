@@ -36,7 +36,8 @@ def parseCpuTime (s : String) : Option Nat := do
 /-- `pid`'s resident set size (KB) and CPU time (ms, `none` when `ps` printed none it could
 read); `none` when `ps` fails, takes longer than `timeoutMs` or the process is gone. -/
 def psSample (pid : Nat) (timeoutMs : Nat := 2000) : IO (Option (Nat × Option Nat)) := do
-  let ps : Ideil.Rt.IO.SpawnArgs := { cmd := "ps", args := #["-o", "rss=,time=", "-p", toString pid] }
+  let ps : Ideil.Rt.IO.SpawnArgs :=
+    { cmd := "ps", args := #["-o", "rss=,time=", "-p", toString pid] }
   let o? ← try Ideil.Rt.IO.run ps (timeoutMs? := some timeoutMs) catch _ => pure none
   let some o := o? | return none
   let ws := (o.stdout.trimAscii.toString.splitOn " ").filter (!·.isEmpty)

@@ -6,7 +6,7 @@ import Ideil.Rt.Interp.Env
 import Ideil.Rt.Interp.Prim
 
 /-!
-# `Ideil.Rt.Interp.Eval`: the evaluator (WP-11)
+# `Ideil.Rt.Interp.Eval`: the evaluator
 
 A direct interpreter of `Lean.IR.FnBody`:
 
@@ -15,7 +15,7 @@ A direct interpreter of `Lean.IR.FnBody`:
   a fresh constructor (values are immutable, so a destructive `set`/`sset`/`setTag` rebinds the
   variable, which the IR guarantees is unshared).
 * A `fap` in tail position (`let x := f ys; ret x`) does not grow the native stack: `evalBody`
-  returns `.tail f args` and `call` loops. Other calls count against `Config.maxDepth`.
+  returns `.tail f args` and `callLoop` loops. Other calls count against `Config.maxDepth`.
 * Zero-parameter declarations (constants, `_closed` terms) are evaluated once and cached.
 -/
 
@@ -24,28 +24,38 @@ namespace Ideil.Rt.Interp
 open Lean
 open Lean.IR (VarId Arg Param FnBody Decl Alt)
 
+/-- The locals of one call: variables by index and join points by index. -/
 structure Frame where
   /-- Indexed by `VarId.idx` (indices are small and dense within one declaration). -/
   vars : Array (Option Value) := #[]
+  /-- Join points by index: their parameters and body. -/
   joins : Std.HashMap Nat (Array Param × FnBody) := {}
 
+/-- What evaluating a body yields. -/
 inductive Res where
+  /-- The value returned. -/
   | val (v : Value)
+  /-- A call in tail position: the function and its arguments, for the caller's loop to run without
+  growing the native stack. -/
   | tail (f : Name) (args : Array Value)
 
 namespace Frame
 
+/-- The value of the variable `x`; fails when it is unbound. -/
 def get (fr : Frame) (x : VarId) : M Value :=
   match fr.vars[x.idx]? with
   | some (some v) => pure v
   | _ => throw (.stuck s!"unbound x_{x.idx}")
 
+/-- The value of an argument; an erased argument is `Value.irr`. -/
 def arg (fr : Frame) : Arg → M Value
   | .var x => fr.get x
   | .erased => pure .irr
 
+/-- The values of several arguments. -/
 def args (fr : Frame) (ys : Array Arg) : M (Array Value) := ys.mapM fr.arg
 
+/-- The frame with `x` bound to `v`. -/
 def bind (fr : Frame) (x : VarId) (v : Value) : Frame :=
   let vs := fr.vars
   let vs := if x.idx < vs.size then vs else vs ++ Array.replicate (x.idx + 1 - vs.size) none
@@ -53,6 +63,8 @@ def bind (fr : Frame) (x : VarId) (v : Value) : Frame :=
 
 end Frame
 
+/-- The constructor tag a `case` dispatches on: the tag of an object or scalar, 0 for an erased
+value, 0 or 1 by the sign of an `Int`. -/
 def tagOf : Value → M Nat
   | .ctor t .. => pure t
   | .num n => pure n
@@ -60,16 +72,19 @@ def tagOf : Value → M Nat
   | .int i => pure (if i ≥ 0 then 0 else 1)
   | v => throw (.unsupported s!"case on {v.describe}")
 
+/-- The scalar area `ss` with the field at byte offset `k` set to `v`. -/
 def setScalar (ss : Array (Nat × Value)) (k : Nat) (v : Value) : Array (Nat × Value) :=
   match ss.findIdx? (·.1 == k) with
   | some i => ss.set! i (k, v)
   | none => ss.push (k, v)
 
+/-- The scalar at byte offset `k` of the scalar area `ss`; fails when it was never set. -/
 def getScalar (ss : Array (Nat × Value)) (k : Nat) : M Value :=
   match ss.find? (·.1 == k) with
   | some (_, v) => pure v
   | none => throw (.stuck s!"scalar field at {k} not set")
 
+/-- The parameters of a declaration. -/
 def paramsOf : Decl → Array Param
   | .fdecl _ xs .. => xs
   | .extern _ xs .. => xs
@@ -123,6 +138,8 @@ partial def call (depth : Nat) (f : Name) (args : Array Value) : M Value := do
     return v
   callLoop depth f args
 
+/-- Call the function `f` on `args`: first the special forms and the primitive table, then the
+declaration's IR; a tail call replaces the current one. -/
 partial def callLoop (depth : Nat) (f : Name) (args : Array Value) : M Value := do
   if let some v ← special depth f args then return v
   -- the table also overrides a few Lean-implemented declarations (e.g. `Nat.reprFast`)
@@ -147,6 +164,7 @@ partial def callLoop (depth : Nat) (f : Name) (args : Array Value) : M Value := 
     if ext.entries.contains .opaque then throw (.unsupported s!"no exported IR for {n}")
     throw (.unsupported s!"extern {n}")
 
+/-- Evaluate one IR expression in the frame `fr`. -/
 partial def evalExpr (depth : Nat) (fr : Frame) : IR.Expr → M Value
   | .ctor i ys => do
     if i.isScalar then return .num i.cidx
@@ -183,6 +201,8 @@ partial def evalExpr (depth : Nat) (fr : Frame) : IR.Expr → M Value
   | .lit (.str s) => pure (.str s)
   | .isShared _ => pure (.num 0)
 
+/-- Evaluate a function body; a call in tail position is returned as `Res.tail` instead of being
+made. -/
 partial def evalBody (depth : Nat) (fr : Frame) : FnBody → M Res
   | .vdecl x _ e b => do
     tick
@@ -208,7 +228,8 @@ partial def evalBody (depth : Nat) (fr : Frame) : FnBody → M Res
     | v => throw (.unsupported s!"uset on {v.describe}")
   | .sset x n o y _ b => do
     match ← fr.get x with
-    | .ctor t os ss => evalBody depth (fr.bind x (.ctor t os (setScalar ss (8 * n + o) (← fr.get y)))) b
+    | .ctor t os ss =>
+      evalBody depth (fr.bind x (.ctor t os (setScalar ss (8 * n + o) (← fr.get y)))) b
     | v => throw (.unsupported s!"sset on {v.describe}")
   | .inc _ _ _ _ b => evalBody depth fr b
   | .dec _ _ _ _ b => evalBody depth fr b

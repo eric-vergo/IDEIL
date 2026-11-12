@@ -8,7 +8,7 @@ import Ideil.Kernel.Types
 import Ideil.Rt.IO
 
 /-!
-# On-save verified re-check (WP-07 A)
+# On-save verified re-check
 
 Exports the constants the file itself defines (the exporter closes the set
 under dependencies; never the whole import closure, see
@@ -30,11 +30,13 @@ open Lean
 
 namespace Checker
 
+/-- The checker's executable name (`off` for none). -/
 def name : Checker → String
   | .conLeche => "con-leche"
   | .leanchecker => "leanchecker"
   | .off => "off"
 
+/-- The checker named `s`, `none` for an unknown name. -/
 def parse? : String → Option Checker
   | "con-leche" => some .conLeche
   | "leanchecker" => some .leanchecker
@@ -107,7 +109,7 @@ def parseReason (out : String) : String :=
     if l.startsWith p then (l.drop p.length).toString else l
   clip l
 
-/-- E1b: the declaration con-leche names in its location tag:
+/-- The declaration con-leche names in its location tag:
 `… [at theorem bad, fold position 302] …` ↦ `bad` (`Foo.bar` for a dotted name). -/
 def parseFailingDecl? (out : String) : Option Name := do
   let rest ← match out.splitOn "[at " with

@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Rt.IO
 
 /-!
-# `Ideil.Rt.Pty`: pseudo-terminals and `poll(2)` (WP3-T1)
+# `Ideil.Rt.Pty`: pseudo-terminals and `poll(2)`
 
 `c/ideil_pty.c` opens a pty pair, forks a child that becomes a session leader with the slave as
 its controlling terminal (so Ctrl-C in the line discipline is SIGINT to the foreground job), and
@@ -22,14 +22,27 @@ issued after `poll` reports the master readable.
 namespace Ideil.Rt
 open Ideil.Rt.IO
 
+/-- The C binding of the spawn: `#[master descriptor, pid]` for `prog` (absolute) with `argv`,
+`envp` and `cwd` (`""` inherits) on a new pty of `cols × rows`. -/
 @[extern "ideil_pty_spawn"] opaque sysPtySpawn (prog : @& String) (argv envp : @& Array String)
     (cwd : @& String) (cols rows : UInt32) : IO (Array UInt64)
+/-- The C binding of `TIOCSWINSZ` on the master descriptor `fd`. -/
 @[extern "ideil_pty_resize"] opaque sysPtyResize (fd : UInt64) (cols rows : UInt32) : IO Unit
+/-- The C binding of `poll(2)`: `fds` packs each descriptor with its request (low 32 bits the
+descriptor, above them 1 for input or 2 for output); bit `i` of the result is set when entry `i`
+is ready, hung up or in error. -/
 @[extern "ideil_pty_poll"] opaque sysPoll (fds : @& Array UInt64) (timeoutMs : UInt32) : IO UInt64
+/-- The C binding of `tcgetpgrp` on the master descriptor `fd`: the foreground process group, 0 on
+error. -/
 @[extern "ideil_pty_fg"] opaque sysPtyFg (fd : UInt64) : IO UInt64
 
 /-- What to wait for on one descriptor. -/
-inductive PollReq | input | output deriving BEq, Repr, Inhabited
+inductive PollReq
+  /-- Wait until the descriptor is readable. -/
+  | input
+  /-- Wait until the descriptor is writable. -/
+  | output
+  deriving BEq, Repr, Inhabited
 
 /-- `poll(2)` over at most 64 descriptors: entry `i` is `true` when `fds[i]` is ready for its
 request, or hung up / in error (so a reader sees the EOF). An interrupted poll reports nothing
@@ -43,9 +56,13 @@ def poll (fds : Array (Fd × PollReq)) (timeoutMs : Nat) : IO (Array Bool) := do
 /-- A child running on a pseudo-terminal. `child` has no pipes; its `status` ref records the
 reaped exit status as for `Ideil.Rt.IO.spawn`. -/
 structure Pty where
+  /-- The master side of the pseudo-terminal. -/
   master : Fd
+  /-- The child process on the slave side. -/
   child : Child
+  /-- The window width in cells. -/
   cols : Nat
+  /-- The window height in rows. -/
   rows : Nat
   /-- Bytes not yet accepted by the master (its input queue is small); `flush` drains it. -/
   outQ : IO.Ref ByteArray
@@ -112,16 +129,17 @@ def readAvailable (p : Pty) (max : Nat := 65536) : IO (Option ByteArray) := do
   | .ok b => return if b.isEmpty then none else some b
   | .error _ => return none
 
-/-- F-1 (QA6-121): a program other than the shell holds the terminal (the foreground process
+/-- Whether a program other than the shell holds the terminal (the foreground process
 group is not the shell's own; the shell leads its session and group). -/
 def busy (p : Pty) : IO Bool := do
   let g ← sysPtyFg p.master.fd
   return g != 0 && g.toNat != p.child.pid.toNat
 
-/-- F-1 (QA6-108): whether the master becomes readable (or hangs up) within `ms` milliseconds. -/
+/-- Whether the master becomes readable (or hangs up) within `ms` milliseconds. -/
 def waitReadable (p : Pty) (ms : Nat) : IO Bool := do
   return (← poll #[(p.master, .input)] ms)[0]!
 
+/-- The child's exit status if it has exited, `none` while it runs (see `Child.tryWait`). -/
 def tryWait (p : Pty) : IO (Option UInt32) := p.child.tryWait
 
 /-- Close the master (SIGHUP to the session), give the child `graceMs`, then SIGKILL and reap.

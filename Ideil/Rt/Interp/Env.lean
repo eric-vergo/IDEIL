@@ -6,7 +6,7 @@ import Lean.Compiler.IR.CompilerM
 import Ideil.Rt.Interp.Value
 
 /-!
-# `Ideil.Rt.Interp.Env`: IR declarations by name, configuration, interpreter state (WP-11)
+# `Ideil.Rt.Interp.Env`: IR declarations by name, configuration, interpreter state
 
 Declarations are looked up lazily in a `Lean.Environment` with `Lean.IR.findEnvDecl`
 (the elaborated file's own IR, and the imported modules' IR that the frontend loads).
@@ -16,6 +16,7 @@ namespace Ideil.Rt.Interp
 
 open Lean
 
+/-- The interpreter's limits. -/
 structure Config where
   /-- Evaluation steps (one per `let`, call and `jmp`). -/
   fuel : Nat := 10_000_000
@@ -23,19 +24,26 @@ structure Config where
   maxDepth : Nat := 4000
   deriving Inhabited
 
+/-- The read-only context of a run: the environment the IR is taken from and the limits. -/
 structure Ctx where
+  /-- The environment holding the IR declarations. -/
   env : Environment
+  /-- The limits. -/
   cfg : Config
 
+/-- The mutable state of a run: the remaining fuel and the lookup caches. -/
 structure St where
+  /-- The evaluation steps left. -/
   fuel : Nat
   /-- Values of zero-parameter declarations (constants and closed terms), computed once. -/
   consts : Std.HashMap Name Value := {}
   /-- Declarations already looked up. -/
   decls : Std.HashMap Name IR.Decl := {}
 
+/-- The interpreter monad: reads the context, threads the state, throws `Error`. -/
 abbrev M := ReaderT Ctx (EStateM Error St)
 
+/-- The IR declaration named `n`, if the environment has one (cached). -/
 def findDecl? (n : Name) : M (Option IR.Decl) := do
   if let some d := (← get).decls[n]? then return some d
   match IR.findEnvDecl (← read).env n with
@@ -51,6 +59,7 @@ def getDecl (n : Name) : M IR.Decl := do
     if let some d ← findDecl? p then return d
   throw (.unsupported s!"no IR for {n}")
 
+/-- Spend one unit of fuel; fails with `Error.outOfFuel` when none is left. -/
 def tick : M Unit := do
   let s ← get
   if s.fuel == 0 then throw .outOfFuel

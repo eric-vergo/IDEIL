@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# `Ideil.Rt.IO`: files, directories, processes and the clock over POSIX (WP-09)
+# `Ideil.Rt.IO`: files, directories, processes and the clock over POSIX
 
 Every operation here goes through `c/ideil_sys.c`, a set of one-syscall
 wrappers (open/read/write/close/fstat/lseek, stat/mkdir/opendir+readdir/
@@ -36,43 +36,74 @@ namespace Ideil.Rt.IO
 
 /-! ## Raw wrappers (`c/ideil_sys.c`) -/
 
+/-- The C binding of `open(2)` (close-on-exec): `kind` 0 opens for reading, 1 for writing (create,
+truncate), 2 for appending (create); the descriptor. -/
 @[extern "ideil_sys_open"] opaque sysOpen (path : @& String) (kind : UInt32) : IO UInt64
+/-- The C binding of `close(2)`. -/
 @[extern "ideil_sys_close"] opaque sysClose (fd : UInt64) : IO UInt64
+/-- The C binding of `read(2)`: up to `n` bytes as a fresh `ByteArray`. -/
 @[extern "ideil_sys_read"] opaque sysRead (fd : UInt64) (n : UInt64) : IO ByteArray
-@[extern "ideil_sys_write"] opaque sysWrite (fd : UInt64) (buf : @& ByteArray) (off : UInt64) : IO UInt64
-@[extern "ideil_sys_lseek"] opaque sysLseek (fd : UInt64) (off : Int64) (whence : UInt32) : IO UInt64
+/-- The C binding of `write(2)`: writes `buf` from byte `off`; the number of bytes written. -/
+@[extern "ideil_sys_write"]
+opaque sysWrite (fd : UInt64) (buf : @& ByteArray) (off : UInt64) : IO UInt64
+/-- The C binding of `lseek(2)`: `whence` 0 sets, 1 adds to the current offset, 2 counts from the
+end; the resulting offset. -/
+@[extern "ideil_sys_lseek"]
+opaque sysLseek (fd : UInt64) (off : Int64) (whence : UInt32) : IO UInt64
+/-- The C binding of `stat(2)`: `#[kind (0 file, 1 directory, 2 other), size in bytes, mtime
+seconds, mtime nanoseconds]`. -/
 @[extern "ideil_sys_stat"] opaque sysStat (path : @& String) : IO (Array UInt64)
+/-- The C binding of `fstat(2)`, with the layout of `sysStat`. -/
 @[extern "ideil_sys_fstat"] opaque sysFstat (fd : UInt64) : IO (Array UInt64)
+/-- The C binding of `mkdir(2)` with mode 0755. -/
 @[extern "ideil_sys_mkdir"] opaque sysMkdir (path : @& String) : IO UInt64
+/-- The C binding of `unlink(2)`. -/
 @[extern "ideil_sys_unlink"] opaque sysUnlink (path : @& String) : IO UInt64
+/-- The C binding of `rmdir(2)`. -/
 @[extern "ideil_sys_rmdir"] opaque sysRmdir (path : @& String) : IO UInt64
+/-- The C binding of `rename(2)`. -/
 @[extern "ideil_sys_rename"] opaque sysRename (src dst : @& String) : IO UInt64
+/-- The C binding of directory listing: the entry names, without `.` and `..`. -/
 @[extern "ideil_sys_list_dir"] opaque sysListDir (path : @& String) : IO (Array String)
+/-- The C binding of `pipe(2)`: `(read end << 32) | write end`, both close-on-exec. -/
 @[extern "ideil_sys_pipe"] opaque sysPipe : IO UInt64
+/-- The C binding of `posix_spawnp`: `argv` (`argv[0]` looked up on `PATH`), `envp` (empty:
+inherit), `cwd` (`""`: inherit) and the descriptors the child gets as 0, 1 and 2; the pid. -/
 @[extern "ideil_sys_spawn"] opaque sysSpawn (argv envp : @& Array String) (cwd : @& String)
     (f0 f1 f2 : UInt32) : IO UInt64
+/-- The C binding of `waitpid`: 0 while the child runs, else 1 plus its exit status (128 + signal
+when killed); `nohang` returns at once instead of waiting. -/
 @[extern "ideil_sys_wait"] opaque sysWait (pid : UInt64) (nohang : Bool) : IO UInt64
+/-- The C binding of `kill(2)`. -/
 @[extern "ideil_sys_kill"] opaque sysKill (pid : UInt64) (sig : UInt32) : IO UInt64
+/-- The C binding of the process environment, as `KEY=value` strings. -/
 @[extern "ideil_sys_environ"] opaque sysEnviron : IO (Array String)
+/-- The C binding of `clock_gettime(CLOCK_MONOTONIC)`, in nanoseconds. -/
 @[extern "ideil_sys_mono_ns"] opaque sysMonoNs : IO UInt64
 
 /-! ## Clock -/
 
+/-- The monotonic clock in nanoseconds. -/
 def monoNanos : IO Nat := return (← sysMonoNs).toNat
+/-- The monotonic clock in milliseconds. -/
 def monoMs : IO Nat := return (← sysMonoNs).toNat / 1000000
 
 /-! ## File descriptors -/
 
 /-- An owned file descriptor. -/
 structure Fd where
+  /-- The descriptor number. -/
   fd : UInt64
   deriving Inhabited, BEq, Repr
 
 namespace Fd
 
+/-- Open the file at `p` for reading. -/
 def openRead (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 0⟩
+/-- Open the file at `p` for writing, creating it; it is truncated unless `append`. -/
 def openWrite (p : System.FilePath) (append := false) : IO Fd :=
   return ⟨← sysOpen p.toString (if append then 2 else 1)⟩
+/-- Close the descriptor (an error from `close(2)` is ignored). -/
 def close (f : Fd) : IO Unit := discard <| sysClose f.fd
 
 /-- Up to `n` bytes; empty at end of file. Blocks until data is available. -/
@@ -93,6 +124,8 @@ partial def writeAll (f : Fd) (b : ByteArray) : IO Unit := do
       go (off + n.toNat)
   go 0
 
+/-- Move the file offset (`whence` 0 from the start, 1 from the current offset, 2 from the end); the
+new offset. -/
 def seek (f : Fd) (off : Int) (whence : UInt32 := 0) : IO Nat :=
   return (← sysLseek f.fd (Int64.ofInt off) whence).toNat
 
@@ -100,15 +133,25 @@ end Fd
 
 /-! ## Metadata -/
 
+/-- What a path names. -/
 inductive Kind where
-  | file | dir | other
+  /-- A regular file. -/
+  | file
+  /-- A directory. -/
+  | dir
+  /-- Anything else (device, socket, ...). -/
+  | other
   deriving BEq, Inhabited, Repr
 
+/-- File metadata. -/
 structure Stat where
+  /-- What the path is. -/
   kind : Kind
+  /-- The size in bytes. -/
   size : Nat
   /-- Modification time: seconds and nanoseconds since the epoch. -/
   mtimeSec : Nat
+  /-- The nanoseconds part of the modification time. -/
   mtimeNsec : Nat
   deriving BEq, Inhabited, Repr
 
@@ -116,25 +159,31 @@ private def decodeStat (a : Array UInt64) : Stat :=
   { kind := match a[0]! with | 0 => .file | 1 => .dir | _ => .other
     size := a[1]!.toNat, mtimeSec := a[2]!.toNat, mtimeNsec := a[3]!.toNat }
 
+/-- Metadata of the file at `p` (symbolic links are followed). -/
 def stat (p : System.FilePath) : IO Stat := return decodeStat (← sysStat p.toString)
+/-- Metadata of the open descriptor. -/
 def Fd.stat (f : Fd) : IO Stat := return decodeStat (← sysFstat f.fd)
 
 /-- `(seconds, nanoseconds)`, or `none` if `p` cannot be stat'ed. -/
 def mtime? (p : System.FilePath) : IO (Option (Nat × Nat)) := do
   try let s ← stat p; return some (s.mtimeSec, s.mtimeNsec) catch _ => return none
 
+/-- Whether `p` exists. -/
 def fileExists (p : System.FilePath) : IO Bool := do
   try discard <| stat p; return true catch _ => return false
 
+/-- Whether `p` is an existing directory. -/
 def isDir (p : System.FilePath) : IO Bool := do
   try return (← stat p).kind == .dir catch _ => return false
 
 /-! ## Whole files -/
 
+/-- Run `k` on the descriptor from `open_` and close it afterwards, even on failure. -/
 def withFd {α} (open_ : IO Fd) (k : Fd → IO α) : IO α := do
   let f ← open_
   try k f finally f.close
 
+/-- All bytes of the file at `p`. -/
 def readBytes (p : System.FilePath) : IO ByteArray :=
   withFd (Fd.openRead p) fun f => do
     -- one read of the right size for regular files, then the EOF read
@@ -189,12 +238,15 @@ def decodeLossy (b : ByteArray) : String :=
         i := i + 1
     return out
 
+/-- The text of the file at `p`; fails when it is not valid UTF-8. -/
 def readFile (p : System.FilePath) : IO String := do
   decodeUtf8 p.toString (← readBytes p)
 
+/-- Write `b` to `p`, creating or truncating it. -/
 def writeBytes (p : System.FilePath) (b : ByteArray) : IO Unit :=
   withFd (Fd.openWrite p) (·.writeAll b)
 
+/-- Write the UTF-8 text `s` to `p`, creating or truncating it. -/
 def writeFile (p : System.FilePath) (s : String) : IO Unit := writeBytes p s.toUTF8
 
 /-! ## Directories -/
@@ -203,6 +255,7 @@ def writeFile (p : System.FilePath) (s : String) : IO Unit := writeBytes p s.toU
 def listDir (p : System.FilePath) : IO (Array String) := do
   return (← sysListDir p.toString).qsort (· < ·)
 
+/-- Create the directory `p` (its parent must exist). -/
 def mkdir (p : System.FilePath) : IO Unit := discard <| sysMkdir p.toString
 
 /-- `mkdir -p`. -/
@@ -224,17 +277,20 @@ partial def removeAll (p : System.FilePath) : IO Unit := do
     for e in ← listDir p do removeAll (p / e)
   remove p
 
+/-- Rename `src` to `dst`. -/
 def rename (src dst : System.FilePath) : IO Unit :=
   discard <| sysRename src.toString dst.toString
 
 /-! ## Environment and temp dirs -/
 
+/-- The process environment as `(key, value)` pairs. -/
 def environ : IO (Array (String × String)) := do
   return (← sysEnviron).map fun kv =>
     match kv.splitOn "=" with
     | k :: rest => (k, "=".intercalate rest)
     | [] => (kv, "")
 
+/-- The value of the environment variable `k`, `none` when it is unset. -/
 def getEnv (k : String) : IO (Option String) := do
   return (← environ).find? (·.1 == k) |>.map (·.2)
 
@@ -250,27 +306,43 @@ partial def createTempDir : IO System.FilePath := do
 
 /-! ## Processes -/
 
+/-- What a child's standard stream is connected to. -/
 inductive Stdio where
-  | null | inherit | piped
+  /-- `/dev/null`. -/
+  | null
+  /-- The parent's own stream. -/
+  | inherit
+  /-- A pipe whose parent end is in the `Child`. -/
+  | piped
   deriving BEq, Inhabited, Repr
 
+/-- How to start a child process. -/
 structure SpawnArgs where
   /-- Program; looked up on `PATH` when it has no `/`. -/
   cmd : String
+  /-- The arguments after the program name. -/
   args : Array String := #[]
+  /-- The working directory; `none`: inherit. -/
   cwd : Option System.FilePath := none
   /-- Overrides: `(k, some v)` sets, `(k, none)` unsets. -/
   env : Array (String × Option String) := #[]
+  /-- What the child's standard input is connected to. -/
   stdin : Stdio := .null
+  /-- What the child's standard output is connected to. -/
   stdout : Stdio := .piped
+  /-- What the child's standard error is connected to. -/
   stderr : Stdio := .piped
   deriving Inhabited
 
+/-- A running (or finished) child process. -/
 structure Child where
+  /-- The process id. -/
   pid : UInt64
   /-- Parent ends of the pipes requested with `.piped`. -/
   stdin? : Option Fd
+  /-- The parent's end of the child's standard output pipe, when it was `.piped`. -/
   stdout? : Option Fd
+  /-- The parent's end of the child's standard error pipe, when it was `.piped`. -/
   stderr? : Option Fd
   /-- Exit status once reaped (so `kill` never hits a recycled pid). -/
   status : IO.Ref (Option UInt32)
@@ -325,6 +397,7 @@ def tryWait (c : Child) : IO (Option UInt32) := do
   c.status.set (some s)
   return some s
 
+/-- Wait for the child to exit; its exit code (128 + signal when killed). -/
 def wait (c : Child) : IO UInt32 := do
   if let some s ← c.status.get then return s
   let s := ((← sysWait c.pid false) - 1).toUInt32
@@ -339,12 +412,16 @@ end Child
 
 /-- Splits a byte stream into lines (without the `\n`), decoding each lossily. -/
 structure LineReader where
+  /-- The stream the lines are read from. -/
   fd : Fd
   /-- Unconsumed bytes are `buf[pos:]`. -/
   buf : IO.Ref ByteArray
+  /-- The offset in `buf` of the first unconsumed byte. -/
   pos : IO.Ref Nat
+  /-- Whether the stream has ended. -/
   eof : IO.Ref Bool
 
+/-- A reader over `fd`. -/
 def LineReader.new (fd : Fd) : IO LineReader :=
   return { fd, buf := ← IO.mkRef .empty, pos := ← IO.mkRef 0, eof := ← IO.mkRef false }
 
@@ -374,9 +451,13 @@ partial def LineReader.next (r : LineReader) : IO (Option String) := do
       r.pos.set 0
     r.next
 
+/-- What a finished child printed and how it ended. -/
 structure Output where
+  /-- The exit code (128 + signal when killed). -/
   exitCode : UInt32
+  /-- Everything written to standard output, decoded with `decodeLossy`. -/
   stdout : String
+  /-- Everything written to standard error, decoded with `decodeLossy`. -/
   stderr : String
   deriving Inhabited, Repr
 
@@ -417,20 +498,21 @@ def run (a : SpawnArgs) (timeoutMs? : Option Nat := none) (pollMs : Nat := 10) :
   let err := match ← IO.wait errT with | .ok s => s | .error _ => ""
   return some { exitCode := code, stdout := out, stderr := err }
 
-/-- F (QA6-509): the descendants of process `pid` (`pgrep -P`, children before their own
+/-- The descendants of process `pid` (`pgrep -P`, children before their own
 children, at most `depth` levels); empty when `pgrep` is missing or fails. -/
 partial def descendants (pid : Nat) (depth : Nat := 6) : IO (Array Nat) := do
   if depth == 0 then return #[]
-  let o? ← try run { cmd := "pgrep", args := #["-P", toString pid] } (some 2000) catch _ => pure none
+  let o? ← try run { cmd := "pgrep", args := #["-P", toString pid] } (some 2000)
+    catch _ => pure none
   let some o := o? | return #[]
   let kids := ((o.stdout.splitOn "\n").filterMap (·.trimAscii.toString.toNat?)).toArray
   let mut out := kids
   for k in kids do out := out ++ (← descendants k (depth - 1))
   return out
 
-/-- F (QA6-509): SIGKILL each of `pids` (collected with `descendants` before a shutdown, so the
-grandchildren a worker leaves behind, `lake` / `git`, are found while still ours). Round 4 B1:
-`sig` (default 9) for a SIGTERM (15) first pass. -/
+/-- Send `sig` (default 9, SIGKILL) to each of `pids`, collected with `descendants` before a
+shutdown so that the grandchildren a worker leaves behind (`lake`, `git`) are found while still
+ours. Pass 15 (SIGTERM) for a gentler first pass. -/
 def killAll (pids : Array Nat) (sig : UInt32 := 9) : IO Unit := do
   for p in pids do
     try discard <| sysKill p.toUInt64 sig catch _ => pure ()
