@@ -16,7 +16,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles}"
+flows="${*:-web lean gesture ownsrc noper fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -113,6 +113,20 @@ for f in $flows; do
         echo "t1b: FAIL (tmpfiles: stale kept=$([ -e "$td/ideil-gui-targets-4000000.txt" ] && echo yes || echo no), look-alike gone=$([ -e "$td/ideil-gui-targets-4000000x.txt" ] && echo no || echo yes), expect exit $ec, left: $left)"; fail=1
       else summary="$summary tmpfiles:ok"; rm -rf "$w"; fi
       rm -f "$td/ideil-gui-targets-4000000x.txt" ;;
+    holes)  # a toast's hole in a docked page closes when the toast went while the page was hidden
+      # (the empty dark box at the bottom right of a blueprint page): the toast's box, inside the page, in
+      # the shot after must be the page's colour (as in the shot with the toast, just above the box), not
+      # the window's under the page
+      w="$(bpproj)"
+      if run t1b_web_holes "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean; then
+        read -r tx ty tw th < <(sed -n 's/^probe target toast	//p' "$w/proj/gui.log" | tail -1)
+        # the box's upper half, inset (its lower edge runs past the page's), against the page 6 points above it
+        hp="$(python3 -I tests/gui/png_probe.py samept "$out/web_holes_after.png" 1440 "$((tx + 10))" "$((ty + 4))" \
+          "$((tx + tw - 12))" "$((ty + th / 2))" "$((tx + 20))" "$((ty - 6))" 6 2>&1)"
+        if [ -n "$tx" ] && [ "$tx" != none ] && [ "${hp%% *}" -ge 950 ] 2>/dev/null; then summary="$summary holes:ok($hp)"; rm -rf "$w"
+        else echo "t1b: FAIL (holes: the toast's box ($tx $ty $tw $th) after the toast went: $hp per mille of the page's colour, want >= 950; $out/web_holes_after.png)"; fail=1; fi
+      fi
+      pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done

@@ -142,6 +142,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.webShown}
 
+{apiDecl IdeilGui.Raylib.webHoles}
+
 {apiDecl IdeilGui.Raylib.shotPending}
 
 {apiDecl IdeilGui.Raylib.cellSize}

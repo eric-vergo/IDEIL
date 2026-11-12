@@ -113,7 +113,8 @@ structure WebSync where
   live : Array (Nat × Bool × Nat) := #[]
   /-- Shown this frame: id and rect in window points. -/
   shown : Array (Nat × Nat × Nat × Nat × Nat) := #[]
-  /-- The holes each shown view has (overlay boxes in window points, flattened). -/
+  /-- The holes each docked view's mask has (overlay boxes in window points, flattened): the
+  shown views', and the last ones a hidden view was given. -/
   holes : Array (Nat × Array Nat) := #[]
   /-- A modal overlay (menu, quick pick, dialog) was open. -/
   modal : Bool := false

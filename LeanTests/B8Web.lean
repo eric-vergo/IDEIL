@@ -19,7 +19,8 @@ Checks for web tabs in the main window, run from `LeanTests/Gui.lean`'s `main`.
 
 1. The stub's `webview …` lines: a tab shows its view once (cells → points), a tab switch hides it,
    an overlay hides it and its close shows it again, two in a split, detach / dock (`dock` event),
-   a load, the tab closed (`webview close`), a detached window's `closed`.
+   a load, the tab closed (`webview close`), a detached window's `closed`; the holes a hidden page
+   keeps (a stale toast hole closed when it is shown again; cleared before a detach).
 2. Toolbar geometry and clicks, focus events, the jump URLs (`lean:decl/…`, `lean:source/…`, the
    older `lean:Name`), the jump to the other group, the terminal viewer's events.
 3. Blueprint: Open and Reveal (`siteServed`, `findNode`, `revealFound`), the declaration at the
@@ -380,9 +381,50 @@ private def scriptPart (check : Check) : IO Unit := do
     "Move Tab to Other Group"].all fun t =>
     (Menu.menus.find? (·.1 == "View")).any fun (_, its) => its.any (·.title == t)) ""
 
+/-! ### A hidden page keeps its mask: shown again, a stale hole is closed
+
+The empty dark box at the bottom right of a blueprint page: a toast over the page is a hole in its
+mask; the page hidden (a tab switch), the toast cleared there; the page shown again still had the
+hole, and the window under the page showed through. -/
+
+private def holesPart (check : Check) : IO Unit := do
+  let r ← Stub.new 140 40
+  let b := Stub.backend r
+  let webLines : IO (Array String) := do return (← Stub.take r).filter (·.startsWith "webview")
+  let (s1, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint"
+  let st := s1.prepareFrame
+  let scr := screenOf st
+  let ws1 ← webSync b st scr {}
+  let some (_, x, y, w, h) := ws1.shown[0]? | check "B8 holes: the page is shown" false ""; return
+  -- a toast-sized box at the page's bottom right
+  let box := #[x + w - 120, y + h - 50, 110, 42]
+  let ws2 ← webSync b st scr ws1 (overlays := box)
+  check "B8 holes: a toast over the page → its hole"
+    ((← webLines).contains s!"webview holes 1 {box} false") ""
+  let hid := (st.switchTab 0).1.prepareFrame
+  let ws3 ← webSync b hid (screenOf hid) ws2
+  check "B8 holes: the page hidden by a tab switch keeps its mask (no holes call), still recorded"
+    ((← webLines) == #["webview hide 1"] && ws3.holes.contains (1, box)) s!"{ws3.holes}"
+  let ws4 ← webSync b st scr ws3
+  check "B8 holes: shown again with no overlay left → the stale hole is closed"
+    ((← webLines).contains "webview holes 1 #[] false") ""
+  let ws5 ← webSync b st scr ws4
+  check "B8 holes: then nothing more" (← webLines).isEmpty ""
+  -- detached with a hole: the main window's holes go first (the mask moves with the view)
+  let ws6 ← webSync b st scr ws5 (overlays := box)
+  discard webLines
+  let (det, _) := st.detachWebTab 1
+  let det := det.prepareFrame
+  let ws7 ← webSync b det (screenOf det) ws6 (overlays := box)
+  let l7 ← webLines
+  check "B8 holes: detached → holes [] before the detach, and no record kept"
+    (l7.take 2 == #["webview holes 1 #[] false", "webview detach 1 Blueprint"] &&
+      !ws7.holes.any (·.1 == 1)) s!"{l7}"
+
 /-- The web tab checks. -/
 def run (check : Check) : IO Unit := do
   stubPart check
+  holesPart check
   jumpPart check
   bpPart check
   anchorsPart check
