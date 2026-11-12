@@ -99,7 +99,36 @@ titles' ids). QA-2 had finished on main before the swap.
 
 ## Acceptance
 
-(filled in below after the final run)
+`bash scripts/accept.sh` on `e481fc1` (main `614f1fb` merged), logs `.lake/accept/20261112-065153/`.
+No stage retried.
+
+| check | result | seconds | dumps | summary |
+|---|---|---:|---:|---|
+| build | PASS | 2 | 0 | every target |
+| qa | PASS | 203 | 0 | QA PASS (full): every stage ok, incl. the new `docs-selftest`, purity, brand, style, doc-check, api |
+| pty | PASS | 135 | 0 | 225 tests OK |
+| engine | PASS | 175 | 0 | 309 passed, 0 failed |
+| docs-bundle | PASS | 41 | 0 | docs-build PASS (360 pages, 81 MB) |
+| gui-smoke | PASS | 166 | 0 | PASS (incl. t1b `interrupt`, `d1_help` expects) |
+| gui-regress | PASS | 53 | 0 | golden PASS |
+| mac-free | PASS | 67 | 0 | MAC SMOKE PASS |
+| bundle-test | PASS | 49 | 0 | document, argv, worker PASS (and the licences check) |
+| menu-check | PASS | 15 | 0 | PASS |
+| mac-locked | PASS | 14 | 0 | MAC SMOKE PASS |
+| idle-cpu | PASS | 51 | 0 | 20 ms editor, 20 ms web tab in front, per 10 s |
+| crashdump | PASS | 5 | 0 | 0 new crash dumps |
+
+```
+accept: wall 387 s; GUI lock held 130 s, waited 0 s for it; IDEIL_TEST_JOBS=8
+ACCEPT PASS (13 checks)
+```
+
+The run before it (`.lake/accept/20261112-063748/`) failed only gui-regress's golden (the hint
+and the key chips), which led to the golden update above. Also: `style-check.sh` 0 violations,
+707 of 707 enforced; `ideil-doc-check --enforce` PASS; `api-coverage.sh --strict` PASS;
+`bundle-app.sh --test --dmg` PASS (dmg 137 MB); QA's offline crawl 360 / 360 pages, 0 remote; link
+crawl 0 broken anchors (one pre-existing false positive: a JS template `${x[` in Verso's find page,
+also on main); verso `lake test` 770 passed, 0 failed.
 
 ## Left for the owner
 
