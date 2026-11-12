@@ -58,6 +58,11 @@
 # Shell, not Lean: it orchestrates lake, install_name_tool, codesign, hdiutil, open and cp to
 # assemble a bundle, and must work before any IDEiL binary exists.
 set -eu
+# unstamped_pages DIR: prints how many HTML files under DIR still carry the unstamped footer
+# (BSD grep takes options only before `--`; after it, `--include` would be read as a file name).
+unstamped_pages() {
+  grep -rlF --include='*.html' -- 'development build, not stamped' "$1" | wc -l | tr -d ' '
+}
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -179,7 +184,13 @@ if [ "$test" = 1 ]; then
       grep -qF -- "<!--ideil-identity-->$id<!--/ideil-identity-->" "$app/Contents/Resources/docs/html-multi/$f" \
         || { echo "   FAIL: docs/html-multi/$f does not carry the identity"; exit 1; }
     done
-    left="$(grep -rlF -- 'development build, not stamped' "$app/Contents/Resources/docs/html-multi" --include='*.html' | wc -l | tr -d ' ')"
+    # the counter itself first: one unstamped page, one stamped page, one unstamped non-HTML file
+    probe="$(mktemp -d)"; echo 'development build, not stamped' >"$probe/a.html"
+    echo 'development build, not stamped' >"$probe/b.txt"; echo stamped >"$probe/c.html"
+    [ "$(unstamped_pages "$probe" 2>&1)" = 1 ] \
+      || { echo "   FAIL: unstamped_pages miscounts ($(unstamped_pages "$probe" 2>&1))"; exit 1; }
+    rm -rf "$probe"
+    left="$(unstamped_pages "$app/Contents/Resources/docs/html-multi")"
     [ "$left" = 0 ] || { echo "   FAIL: $left manual pages are not stamped"; exit 1; }
     ids+=("manual")
   fi
