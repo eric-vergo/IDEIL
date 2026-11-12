@@ -105,8 +105,9 @@ meta def undocumentedParts (n : Lean.Name) : DocElabM (Array Lean.Name) := do
   return out
 
 /-- The raw HTML tags in Markdown text `s` outside code (a `<` followed by a letter, `/` or `!`,
-outside backtick spans and fenced blocks). Verso's Markdown conversion does not survive an
-unclosed one (the build crashes), so the API blocks escape or refuse them. -/
+outside backtick spans and fenced blocks). A Markdown renderer reads `<language>` as an HTML tag
+and drops it (an editor's hover does), so a placeholder belongs in backticks: the API blocks
+escape such tags in module docstrings and refuse them in declaration docstrings. -/
 meta def rawTags (s : String) : Array String := Id.run do
   let mut out := #[]
   let mut fenced := false
@@ -182,10 +183,10 @@ meta def apiDecl : BlockCommandOf ApiDeclArgs
     unless tags.isEmpty do
       let what := ", ".intercalate tags.toList
       unless pending do
-        throwErrorAt x "the docstring of {name} contains raw HTML ({what}), which the manual \
-          cannot render: write it in backticks"
-      let note ← warningBlock s!"The docstring of {name} contains raw HTML ({what}), which the \
-        manual cannot render; it is left out until the text is written in backticks."
+        throwErrorAt x "the docstring of {name} contains raw HTML ({what}), which Markdown \
+          renderers drop: write it in backticks"
+      let note ← warningBlock s!"The docstring of {name} contains raw HTML ({what}), which \
+        Markdown renderers drop; it is left out until the text is written in backticks."
       return ← ``(Block.concat #[$src, $note])
     let missing ← undocumentedParts name
     if missing.isEmpty || !pending then

@@ -69,6 +69,10 @@ counts and says "documented: delete this line" once a package's modules are clea
 
 ## 3. A Verso crash, and how the pages avoid it
 
+> Update: the crash is fixed in the verso fork (`fix/docstring-raw-html`, in `sbs` at `3ed2a180`: raw
+> inline HTML renders as text). The guard below stays, for the reason in `ApiMeta.rawTags`: other
+> Markdown renderers (an editor's hover) drop such a tag, so placeholders stay in backticks.
+
 Verso's Markdown conversion crashes `lean` (exit 139, a stack overflow) on an unclosed raw HTML
 tag in a docstring: `Command.run`'s module docstring says `"Not available yet: <title>"`, which
 crashed the page of `Ideil.UI.Run`. A fork bug, not fixed here (forks are not this package's);
