@@ -6,10 +6,11 @@ import Ideil.Core.Buffer
 import Ideil.UI.Highlight
 
 /-!
-# Declaration status and audit: the UI mirror (E1b)
+# Declaration status and audit: the UI mirror
 
-`docs/plan3/engine.md` §2.2 and §8. No `Lean.*`: `Ideil.UI.EngineBridge` converts the engine's
-`DeclStatuses` / `AuditDecl` into these types.
+The per-declaration status (elaboration state, kernel verdict, axioms) and the audit's constants
+as the UI sees them. No `Lean.*`: `Ideil.UI.EngineBridge` converts the engine's `DeclStatuses` /
+`AuditDecl` into these types.
 
 * `UIDeclStatuses` keeps the line texts it was computed for; `atLine` finds the declaration
   that starts on a current buffer line, through the same stale-line index as the semantic
@@ -17,20 +18,45 @@ import Ideil.UI.Highlight
   index, an edited line has none).
 * `KernelFacts` + `kernelStateOf` are the pure kernel merge (`EngineBridge.mergeKernel` builds
   the facts from the last lean4lean route outcome and the last checker verdict).
+
+## References
+
+* `docs/plan3/engine.md` §2.2 and §8: declaration status and the audit.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
+/-- A declaration's elaboration state, worst first (the engine's `DeclState`). -/
 inductive UIDeclState where
-  | pending | error | sorry | warning | accomplished | ok
+  /-- Not elaborated yet. -/
+  | pending
+  /-- An error inside the declaration. -/
+  | error
+  /-- It uses `sorry`. -/
+  | sorry
+  /-- A warning inside the declaration. -/
+  | warning
+  /-- The proof is complete (Lean's `goalsAccomplished` message). -/
+  | accomplished
+  /-- Elaborated without a message. -/
+  | ok
 deriving Repr, BEq, Inhabited
 
+/-- The kernel's verdict on a declaration (`kernelStateOf`). -/
 inductive UIKernelState where
-  | notRun | pending | verified | failed
+  /-- No kernel check ran for this version. -/
+  | notRun
+  /-- A lean4lean route or a checker run is in flight. -/
+  | pending
+  /-- The kernel accepted the declaration. -/
+  | verified
+  /-- The kernel rejected it. -/
+  | failed
 deriving Repr, BEq, Inhabited
 
+/-- The status of one declaration of the document. -/
 structure UIDeclStatus where
   /-- As written (`instance : C α` for anonymous instances). -/
   name : String
@@ -38,47 +64,60 @@ structure UIDeclStatus where
   kind : String
   /-- Fully qualified constant names. -/
   constants : Array String := #[]
+  /-- The axioms `constants` depend on, fully qualified, sorted, deduplicated. -/
   axioms : Array String := #[]
+  /-- Start of the whole declaration (its docstring included). -/
   start : Pos
+  /-- End of the whole declaration. -/
   stop : Pos
   /-- Start of the selection range (the name). -/
   sel : Pos
+  /-- The elaboration state. -/
   status : UIDeclState
+  /-- The kernel's verdict (`mergeKernel` fills it in). -/
   kernel : UIKernelState := .notRun
 deriving Repr, BEq, Inhabited
 
+/-- The declaration statuses of one document version. -/
 structure UIDeclStatuses where
   /-- Sorted by `start`. -/
   decls : Array UIDeclStatus := #[]
   /-- Line texts of the version the statuses were computed for. -/
   text : Array String := #[]
+  /-- The document version described. -/
   version : Nat := 0
   /-- 0-based; declarations starting at/after this line are `pending`. -/
   coveredThroughLine : Nat := 0
+  /-- The whole version is elaborated. -/
   complete : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- The declaration starting on current buffer line `line` (text `cur`, `n` lines in the
 buffer), or none: no declaration starts there, or the line changed since the statuses were
 computed. -/
-def UIDeclStatuses.atLine (d : UIDeclStatuses) (n line : Nat) (cur : String) : Option UIDeclStatus := do
+def UIDeclStatuses.atLine (d : UIDeclStatuses) (n line : Nat) (cur : String) :
+    Option UIDeclStatus := do
   let j ← StaleLines.index? d.text n line cur
-  -- F-2 (QA6-211): the keyword line (`sel`), not the docstring the range starts with
+  -- the line of the name (`sel`), not the docstring the range starts with
   d.decls.find? (·.sel.line == j)
 
 /-- One constant of the file for the Comparator audit (`EngineUpdate.audit`). -/
 structure UIAuditDecl where
   /-- Fully qualified. -/
   name : String
+  /-- What kind of command declared it (`theorem`, `definition`, …). -/
   kind : String
   /-- 0-based line of the declaration. -/
   line : Nat
+  /-- The type, pretty-printed in the final environment (root namespace, no `open`s). -/
   typeText : String
+  /-- Whether it depends on `sorryAx`. -/
   hasSorry : Bool
+  /-- The axioms it depends on, fully qualified, sorted, deduplicated. -/
   axioms : Array String := #[]
 deriving Repr, BEq, Inhabited
 
-/-! ## Kernel merge (pure) -/
+/-! ### Kernel merge (pure) -/
 
 /-- What the kernel runs of the current version say (runs for older versions are left out by
 the caller). -/
