@@ -73,6 +73,7 @@ import LeanTests.R6D1Help
 import LeanTests.ServeHardening
 import LeanTests.RepoHardening
 import LeanTests.WebGate
+import LeanTests.LocalHardening
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -551,6 +552,9 @@ def main : IO UInt32 := do
   RepoHardening.run ck  -- an opened folder's git config, toolchain name, .gitignore
   LeanTests.WebGate.run ck  -- what a web page may make IDEiL do; the toolbar's location
   -- TR2 end
+  -- TR4 begin
+  LocalHardening.run ck  -- a child's long line, an LSP header, controls, recovery copies, the build
+  -- TR4 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes

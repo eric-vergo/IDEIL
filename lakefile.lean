@@ -533,6 +533,9 @@ test_libs
   -- TR3 begin
   | WebGateTests WebGate  -- what a web page may make IDEiL do; the toolbar's location
   -- TR3 end
+  -- TR4 begin
+  | LocalHardeningTests LocalHardening  -- a child's long line, an LSP header, controls, recovery
+  -- TR4 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
