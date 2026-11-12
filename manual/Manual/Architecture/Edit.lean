@@ -194,16 +194,20 @@ def ArchEdit.kindName : RowKind → String
   | .changed => "~"
 
 open Ideil.Edit in
-#eval
+#eval do
   let a := #["import A", "def x := 1", "end"]
   let b := #["import A", "def x := 2", "def y := 3", "end"]
-  (Diff.diffLines a b).map fun r =>
-    (r.left, r.right, ArchEdit.kindName r.kind)
+  for r in (Diff.diffLines a b).toList do
+    let r : DiffRow := r
+    let k := ArchEdit.kindName r.kind
+    IO.println s!"{r.left} {r.right} {k}"
 ```
 
-```leanOutput editDiffEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-#[(some 0, some 0, "="), (some 1, some 1, "~"), (none,
- some 2, "+"), (some 2, some 3, "=")]
+```leanOutput editDiffEx
+(some 0) (some 0) =
+(some 1) (some 1) ~
+none (some 2) +
+(some 2) (some 3) =
 ```
 
 {name}`Ideil.Edit.Diff.hunks` lists the runs of non-equal rows, for the view's next- and

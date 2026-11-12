@@ -158,20 +158,22 @@ frame is drawn.
 
 ```lean (name := overviewReducerEx)
 open Ideil.Core Ideil.Term Ideil.UI in
-#eval
+#eval do
   let s := State.ofDoc
     { buf := Buffer.ofString "def x := 1" }
   let (s, c1) := s.update (.key .endKey)
   let (s, c2) := s.update (.key (.char '0'))
   let (_, c3) := s.update (.key (.ctrl 's'))
-  (s.buf.toString, c1.map reprStr, c2.map reprStr,
-   c3.map reprStr)
+  IO.println s.buf.toString
+  for (k, cs) in [("End", c1), ("0", c2), ("Ctrl-S", c3)] do
+    IO.println s!"{k}: {cs.map reprStr}"
 ```
 
-```leanOutput overviewReducerEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-("def x := 10", #[], #["Ideil.UI.Cmd.docChanged",
- "Ideil.UI.Cmd.setTitle \"IDEiL - untitled.lean*\""],
- #["Ideil.UI.Cmd.save"])
+```leanOutput overviewReducerEx
+def x := 10
+End: #[]
+0: #[Ideil.UI.Cmd.docChanged, Ideil.UI.Cmd.setTitle "IDEiL - untitled.lean*"]
+Ctrl-S: #[Ideil.UI.Cmd.save]
 ```
 
 Moving the cursor asks for nothing; typing a character asks the shell to tell the engine and to

@@ -117,19 +117,26 @@ letters, subscripts), kept here so the lexer needs no `Lean` import.
 
 ```lean (name := langLexEx)
 open Ideil.Lang in
-#eval
+#eval do
   let line := "theorem foo : 1 = 1 := rfl -- by defn"
-  (Lex.scanLine .normal line).1.toList.filterMap fun s =>
+  let spans : Array Lex.Span :=
+    (Lex.scanLine .normal line).1
+  for s in spans.toList do
+    let s : Lex.Span := s
     let k := (reprStr s.kind).splitOn "." |>.getLast!
-    if k == "symbol" then none else
-    some (String.ofList ((line.toList.drop s.start).take
-      (s.stop - s.start)), k)
+    let text := (line.toList.drop s.start).take
+      (s.stop - s.start)
+    unless k == "symbol" do
+      IO.println s!"{String.ofList text}: {k}"
 ```
 
-```leanOutput langLexEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-[("theorem", "keyword"), ("foo", "ident"), ("1", "number"),
- ("1", "number"), ("rfl", "ident"), ("-- by defn",
- "comment")]
+```leanOutput langLexEx
+theorem: keyword
+foo: ident
+1: number
+1: number
+rfl: ident
+-- by defn: comment
 ```
 
 The keyword list is deliberately static: tactic names are not keywords to the lexer. Telling a

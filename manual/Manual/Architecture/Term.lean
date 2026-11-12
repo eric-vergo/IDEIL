@@ -161,17 +161,19 @@ the new bytes are searched for the marker, so a multi-megabyte paste is decoded 
 
 ```lean (name := termInputEx)
 open Ideil.Term in
-#eval
+#eval do
   let evs := Input.decodeStringEv "a\x1b[1;5A\x1b[Z"
-  evs.toList.map fun
-    | .key k m => (reprStr k, m.ctrl, m.shift)
-    | _ => ("other", false, false)
+  for e in evs do
+    match (e : Event) with
+    | .key k m =>
+      IO.println s!"{reprStr k} ctrl={m.ctrl} sh={m.shift}"
+    | _ => IO.println "other"
 ```
 
-```leanOutput termInputEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-[("Ideil.Term.Key.char 'a'", false, false),
- ("Ideil.Term.Key.up", true, false), ("Ideil.Term.Key.tab",
- false, true)]
+```leanOutput termInputEx
+Ideil.Term.Key.char 'a' ctrl=false sh=false
+Ideil.Term.Key.up ctrl=true sh=false
+Ideil.Term.Key.tab ctrl=false sh=true
 ```
 
 The `Event` type is shared by both shells: besides the terminal's own events it has a window

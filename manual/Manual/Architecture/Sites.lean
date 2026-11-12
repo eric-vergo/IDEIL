@@ -165,21 +165,24 @@ than discovered:
 
 ```lean (name := sitesServeEx)
 open Ideil.Project.Serve in
-#eval
-  let paths := ["/Intro/", "/a%20b.html?x=1#top",
-    "/../etc/passwd", "/x/%2E%2E/y", "relative"]
-  (paths.map fun t => reprStr (resolvePath t),
-   parseRange "bytes=-100" 1000,
-   parseRange "bytes=2000-" 1000)
+#eval do
+  for t in ["/Intro/", "/a%20b.html?x=1#top",
+      "/../etc/passwd", "/x/%2E%2E/y", "relative"] do
+    let r := (reprStr (resolvePath t)).replace
+      "Ideil.Project.Serve.Resolved." ""
+    IO.println s!"{t}  ↦  {r}"
+  IO.println (reprStr (parseRange "bytes=-100" 1000))
+  IO.println (reprStr (parseRange "bytes=2000-" 1000))
 ```
 
-```leanOutput sitesServeEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-(["Ideil.Project.Serve.Resolved.dir [\"Intro\"] false",
- "Ideil.Project.Serve.Resolved.file [\"a b.html\"]",
- "Ideil.Project.Serve.Resolved.forbidden",
- "Ideil.Project.Serve.Resolved.forbidden",
- "Ideil.Project.Serve.Resolved.bad"], some (some (900, 999)),
- some none)
+```leanOutput sitesServeEx
+/Intro/  ↦  dir ["Intro"] false
+/a%20b.html?x=1#top  ↦  file ["a b.html"]
+/../etc/passwd  ↦  forbidden
+/x/%2E%2E/y  ↦  forbidden
+relative  ↦  bad
+some (some (900, 999))
+some none
 ```
 
 Several sites can be served at once, one per *key*: {name}`Ideil.Project.Serve.start` returns the

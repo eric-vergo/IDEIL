@@ -96,17 +96,18 @@ once after opening a file without errors; its label becomes the status bar's che
 
 ```lean (name := kernelLabelEx)
 open Ideil.Kernel in
-#eval
-  [Verify.Verdict.label
-     { outcome := .accepted, accepted := 26, ms := 140 },
-   Verify.Verdict.label
-     { outcome := .declined, reason := "uses sorryAx" },
-   Route.Outcome.label { checked := 12 }]
+#eval do
+  IO.println <| Verify.Verdict.label
+    { outcome := .accepted, accepted := 26, ms := 140 }
+  IO.println <| Verify.Verdict.label
+    { outcome := .declined, reason := "uses sorryAx" }
+  IO.println <| Route.Outcome.label { checked := 12 }
 ```
 
-```leanOutput kernelLabelEx (whitespace := Lean.Elab.Tactic.GuardMsgs.WhitespaceMode.lax)
-["check: con-leche ✓ 26 (140 ms)",
- "check: declined: uses sorryAx", "kernel: lean4lean ✓ 12"]
+```leanOutput kernelLabelEx
+check: con-leche ✓ 26 (140 ms)
+check: declined: uses sorryAx
+kernel: lean4lean ✓ 12
 ```
 
 The checker's output is read by small, separately testable parsers
