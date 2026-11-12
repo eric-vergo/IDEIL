@@ -103,8 +103,8 @@ colours may have an alpha channel and a terminal cell cannot blend, so each alph
 ```lean (name := uiThemeVsEx)
 open Ideil.UI in
 #eval do
-  for r in ThemeVsCode.dark2026Rows do
-    if r.slot == .selection then
+  for (r : ThemeVsCode.Row) in ThemeVsCode.dark2026Rows do
+    if r.slot == ThemeSlot.selection then
       IO.println s!"{r.slot.key}: {r.bgKey} = {r.bg}"
       IO.println s!"  blended onto {r.base}: {r.bgOut}"
 ```
