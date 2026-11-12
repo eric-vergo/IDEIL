@@ -35,11 +35,13 @@ expect 20000 page 1 url ~ /The-Noperthedron/
 # Ready to Prove: the site's page in the blueprint tab
 menu Blueprint Ready to Prove
 expect 20000 page 1 url ~ Ready-to-Prove
-# the dependency graph page. Round 6 F-2: the verso-blueprint site template draws the graph's <svg> with d3 and
-# d3-graphviz loaded from cdn.jsdelivr.net (`-verso-data/Commands/graph.mjs`), and every page loads `marked` from there
-# in its <head>: offline or on a slow link the <svg> never came within 20 s. The test checks the page's own graph
-# block, which needs no network; the drawn graph is the site's (and the network's) business.
+# the dependency graph page: the graph's <svg>, drawn by the d3 and d3-graphviz copies the site ships
+# (`-verso-data/vendor/`, verso-blueprint `sbs` since round 6 F-3; before, they came from a CDN and the <svg> did not
+# come offline), and no page of the flow asked for anything outside the local server (the page's resource timing
+# entries, failed requests included)
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
 expect 20000 page 1 count .bp_graph_fullwidth = 1
+expect 30000 page 1 js document.querySelectorAll('.bp_graph_canvas svg').length>0 = true
+expect page 1 js performance.getEntriesByType('resource').filter(e => !e.name.startsWith(location.origin)).map(e => e.name).join(' ') || 'none' = none
 quit
