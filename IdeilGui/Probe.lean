@@ -49,6 +49,11 @@ the text on screen, the named targets) instead of on pixels.
   window points, `none`), the window the frame was laid out for (points; `cells <cols> <rows>`
   without pixel chrome).
 * `hovertext`: the hover box's signature and doc (`none`).
+* `theme`, `follow`, `appearance`: the theme's name; following the macOS appearance (`on` / `off`)
+  and the system's appearance last read (`light`, `dark`, `unread`); the window's appearance last
+  set, which the title bar and the web tabs show (`light`, `dark`, `unset`).
+* `themepair`: the theme designer's Pair view: the shown mode, the other mode and its theme's name
+  (`Dark Light IDEiL Light`), `<shown> pending` before it is drawn, `off`.
 * `themeslot`: the theme designer's selection as the probe line names it (`chrome.status bg`,
   `token.keyword`, `seed keyword`; `none` on another tab).
 * `math`: `ready R pending P failed F drawn D` (formulas known: bitmaps and LeAnTeX's layouts;
@@ -91,6 +96,10 @@ initialize epoch : IO.Ref Nat ← IO.mkRef 0
 def bump : IO Unit := epoch.modify (· + 1)
 /-- The web event lines seen (`webViewPoll`), for `log`; the last 400. -/
 initialize webLines : IO.Ref (Array String) ← IO.mkRef #[]
+
+/-- The window's appearance last set (`some true`: light; `Loop.present`): the title bar's and the
+web tabs'. -/
+initialize lastAppearance : IO.Ref (Option Bool) ← IO.mkRef none
 
 /-- A frame was presented (`Loop.present`). -/
 def record (st : State) (scr : Screen) : IO Unit := do
@@ -243,6 +252,18 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     | some g => s!"{g.winW} {g.winH}"
     | none => s!"cells {s.cols} {s.rows}"
   -- the theme designer's selection: `chrome.status bg`, `token.keyword`, `seed keyword`
+  | ["theme"] => s.themeSpec.name
+  | ["follow"] =>
+    let sys := match s.sysLight? with
+      | some l => if l then "light" else "dark"
+      | none => "unread"
+    s!"{if s.themeFollow.on then "on" else "off"} {sys}"
+  | ["themepair"] =>
+    if s.cur.kind != .themeEditor || !s.cur.themeEd.pairView then "off" else
+    let shown := ThemeEditor.modeName s.themeEdMode
+    match s.cur.themeEd.other?, s.cur.themeEd.otherFor? with
+    | some o, some (_, sp, _) => s!"{shown} {ThemeEditor.modeName o.mode} {sp.name}"
+    | _, _ => s!"{shown} pending"
   | ["themeslot"] =>
     if s.cur.kind != .themeEditor then "none" else
     match s.cur.themeEd.sel with
@@ -314,6 +335,10 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
   | "log" :: words =>
     let t := " ".intercalate words
     return b2s ((← webLines.get).any (·.contains t))
+  | ["appearance"] =>
+    return match ← lastAppearance.get with
+      | some l => if l then "light" else "dark"
+      | none => "unset"
   | _ =>
     let (some st, some scr) := (← lastState.get, ← lastScreen.get) | return "(no frame)"
     return value st scr key

@@ -447,6 +447,10 @@ c_objects leanRaylib
   -- the frame's pace at the display's refresh rate, and the loop's event poll
   | ideil_gui_pace_o "ideil_gui_pace.c"
   -- FE6 end
+  -- TH9 begin
+  -- the system's light or dark appearance, for a theme that follows it (read only)
+  | ideil_gui_appear_o "ideil_gui_appear.c"
+  -- TH9 end
   -- TR9 begin
   -- the pointer now and the window's frame changes, through GLFW (both builds)
   | ideil_gui_pointer_o "ideil_gui_pointer.c"
@@ -519,15 +523,17 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Nine of the GUI's objects in one static archive, linked into both builds (the math renderer
+/-- Ten of the GUI's objects in one static archive, linked into both builds (the math renderer
 and its in-memory images, the web navigation delegate and the web tabs' event queue, the live
 resize, the cell run queue, the frame's end with the frame trace, the frame's pace and event poll,
-the pointer). `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaborating past 32
-entries; the executables' literals hold 32, so further objects go in here. -/
+the pointer, the system's appearance). `moreLinkObjs` takes a `#[…]` literal of targets, which
+stops elaborating past 32 entries; the executables' literals hold 32, so further objects go in
+here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_live_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,
-    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch]
+    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch,
+    ← ideil_gui_appear_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 -- TR9 begin

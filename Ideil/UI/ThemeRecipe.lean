@@ -852,7 +852,8 @@ def toLines (r : ThemeRecipe) : Array String :=
     kv s!"seed.{s.key}" (r.seeds.get s .dark).hex) ++
   #[kv "contrast" r.contrast.key, kv "tint" (toString r.tint), kv "spread" (toString r.spread)] ++
   -- a recipe of one mode prints as it always did
-  (if r.paired then #[kv "pair" "on"] else #[]) ++ (if r.follow then #[kv "follow" "on"] else #[]) ++
+  (if r.paired then #[kv "pair" "on"] else #[]) ++
+  (if r.follow then #[kv "follow" "on"] else #[]) ++
   (ThemeMode.all.flatMap fun m => (r.overrides m).map fun (sl, st) =>
     kv s!"override.{m.key}.{sl.key}" (ThemeSpec.styleStr st)) ++
   r.pins.map (fun sl => kv "pin" sl.key) ++

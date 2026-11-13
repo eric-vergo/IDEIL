@@ -10,9 +10,10 @@ import Ideil.UI.ThemeEditor.Card
 Two rows. The toolbar: Undo, Redo, Cancel, Save, the theme's name with `● edited`, the Mode switch
 `Dark|Light` (the shown mode marked; a press on the other side switches, `m`), Follow macOS (the
 GUI; `M`) and "N seeds · N overrides · N ✗"; below 100 columns Undo, Redo, Cancel and Follow macOS
-go (their keys `z`, `Z`, `M` stay) and the counts shorten. The page pills: `1 Palette` … `9 Check`, each with `●N` (slots the
-last edit changed on that page) and `✗N` (contrast problems on that page; `…` while the scenes are
-measured): full labels from 94 columns, short ones from 70, and `◂ Syntax 3/9 ▸` below.
+go (their keys `z`, `Z`, `M` stay) and the counts shorten. The page pills: `1 Palette` … `9 Check`,
+each with `●N` (slots the last edit changed on that page) and `✗N` (contrast problems on that
+page; `…` while the scenes are measured): full labels from 94 columns, short ones from 70, and
+`◂ Syntax 3/9 ▸` below.
 -/
 
 namespace Ideil.UI
@@ -172,7 +173,8 @@ def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
     for (txt, c?) in toolbarParts s t.w fs? do
       let st : Style := match c? with
         | some (.mode m) => if m == mode then th.popupSel else { th.dim with bg := th.editor.bg }
-        | some .follow => if s.themeFollow.on then { th.accent with bg := th.editor.bg, bold := true }
+        | some .follow =>
+          if s.themeFollow.on then { th.accent with bg := th.editor.bg, bold := true }
           else { th.dim with bg := th.editor.bg }
         | none => { th.dim with bg := th.editor.bg }
       scr := scr.putStr t.y (t.x + ix) txt st (t.w - min t.w ix)

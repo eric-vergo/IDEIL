@@ -300,7 +300,8 @@ def applyEdit (s : State) (r : ThemeRecipe) (ed : ThemeRecipe.Edit) : State × A
     (s.setThemeEd { te with recipe? := some r', undo := te.undo.push s.themeSnap, redo := #[] },
       #[.redraw])
   | .follow on =>
-    let r' := { r with follow := on }
+    -- a recipe that follows is a pair
+    let r' := { (if on && !r.paired then r.pairUp r.mode takenNames else r) with follow := on }
     let s := { s with themeFollow := if on then ThemeFollow.ofPair r'
                                      else { s.themeFollow with on := false } }
     let s := s.setThemeEd { s.cur.themeEd with recipe? := some r' }

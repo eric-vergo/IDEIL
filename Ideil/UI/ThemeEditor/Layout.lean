@@ -88,12 +88,13 @@ def pairRects (r : Rect) : Option (Rect × Rect) :=
 
 /-- The regions of the area `a`. `cellW?` is the GUI's cell width in hundredths of a point (the
 points rule of the wide arrangement); `swapped` is `v`. -/
-def regions (a : Rect) (cellW? : Option Nat) (swapped : Bool) (pair? : Option ThemeRules.ThemeMode := none) :
-    Regions :=
+def regions (a : Rect) (cellW? : Option Nat) (swapped : Bool)
+    (pair? : Option ThemeRules.ThemeMode := none) : Regions :=
   let rg := regions.single a cellW? swapped
   match pair?, pairRects rg.preview with
   | some m, some (d, l) =>
-    if m == .dark then { rg with preview := d, other := l } else { rg with preview := l, other := d }
+    if m == .dark then { rg with preview := d, other := l }
+    else { rg with preview := l, other := d }
   | _, _ => rg
 where
   /-- The regions with one preview. -/
@@ -107,8 +108,8 @@ where
       | none => true
     let wide := pw ≥ previewMinW && ph ≥ previewMinH && ptOk
     let base : Regions :=
-      { area := a, toolbar := {}, pages := {}, list := {}, divider := {}, preview := {}, probe := {},
-        tray := {}, hint := {}, wide }
+      { area := a, toolbar := {}, pages := {}, list := {}, divider := {}, preview := {},
+        probe := {}, tray := {}, hint := {}, wide }
     -- too short for the frame: the list alone
     if a.h < frame + 1 then { base with list := a } else
     let toolbar : Rect := ⟨a.x, a.y, a.w, 1⟩

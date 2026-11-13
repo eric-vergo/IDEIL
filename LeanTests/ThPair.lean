@@ -55,7 +55,8 @@ def contrastChecks (ck : Check) : IO Unit := do
     let src := r.mode
     let p := r.pairUp src
     let bad := lost r src p
-    ck s!"TH9: the generated {src.other.key} mode of {n} meets every target its {src.key} mode meets"
+    ck s!"TH9: the generated {src.other.key} mode of {n} meets every target its {src.key} mode \
+      meets"
       bad.isEmpty (showLost bad)
     -- and back: the generated mode generating the first one again
     let p2 := { p with mode := src.other }.pairUp src.other

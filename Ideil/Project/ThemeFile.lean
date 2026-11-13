@@ -286,4 +286,27 @@ def designerRecipe (sp : ThemeSpec) (c? : Option Contents) : ThemeRecipe × Arra
     | none => (sp.designRecipe, #[])
   | none => (sp.designRecipe, #[])
 
+/-- Following the macOS appearance at launch, from the theme file's contents `c?` and the start
+theme `start?`: on with the file's pair when the file is the start theme and its recipe is a pair
+that follows (`#@ follow = on`), else off. -/
+def followOf (start? : Option ThemeSpec) (c? : Option Contents) : ThemeFollow :=
+  match start?, c? with
+  | some sp, some c =>
+    match c.recipe with
+    | some r =>
+      if r.follow && r.paired && c.spec.complete.styles == sp.complete.styles then
+        ThemeFollow.ofPair r else {}
+    | none => {}
+  | _, _ => {}
+
+/-- `followOf` for the theme file in use: the file is read with its recipe (one derive) only when
+its `#@` lines say it follows. -/
+def loadFollow (start? : Option ThemeSpec) : IO ThemeFollow := do
+  if start?.isNone then return {}
+  let some f ← path | return {}
+  let some t ← ConfigDir.readText? f | return {}
+  let (_, r?, _) := scan t
+  if !r?.any (·.follow) then return {}
+  return followOf start? (some (ofText t))
+
 end Ideil.Project.ThemeFile

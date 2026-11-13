@@ -124,6 +124,9 @@ structure Backend where
   gatherInput : IO Unit := pure ()
   /-- The window's light / dark appearance (the macOS title bar follows the theme). -/
   setAppearance : (light : Bool) → IO Unit := fun _ => pure ()
+  /-- The system's appearance, `some true` when light (a theme can follow it); `none` where it
+  cannot be read. -/
+  systemLight : IO (Option Bool) := pure none
   /-- The native Open Folder (`folder`) / Open File panel starting in `startDir` (modal); the
   chosen path, `none` when cancelled. -/
   pickPath : (folder : Bool) → (startDir : String) → IO (Option String) := fun _ _ => pure none

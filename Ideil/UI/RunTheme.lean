@@ -90,7 +90,8 @@ def themePickItems (s : State) : Array PickItem :=
    | some sp =>
      #[{ label := "Custom (theme.conf)", detail := cur sp, action := .command .themeCustom }]
    | none => #[]) ++
-  #[{ label := "Edit theme…", detail := "Color Theme Editor", action := .command .openThemeEditor }] ++
+  #[{ label := "Edit theme…", detail := "Color Theme Editor",
+      action := .command .openThemeEditor }] ++
   (if s.isGui then
     #[{ label := "Follow macOS appearance", detail := if s.themeFollow.on then "on" else "off",
         action := .command .themeFollowMac }] else #[])
@@ -99,7 +100,8 @@ def themePickItems (s : State) : Array PickItem :=
 def openThemePick (s : State) : State :=
   let q := ({ mode := .symbols, symbols := s.themePickItems, gui := s.isGui,
               titleOverride? := some (if s.themeFollow.on then
-                s!"Color Theme for the macOS {s.followMode.key} appearance (Enter applies, Esc closes)"
+                s!"Color Theme for the macOS {s.followMode.key} appearance \
+                  (Enter applies, Esc closes)"
                 else "Color Theme (Enter applies, Esc closes)") } :
                 QuickPickState).refresh
   -- the selection starts on the theme in use

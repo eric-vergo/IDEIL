@@ -164,6 +164,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     recent ← Ideil.Project.Tree.addRecent recent (Path.absOf d.doc.path cwd)
   -- IDEIL_THEME / theme.conf
   let (themeStart?, themeCustom?) ← Ideil.Project.ThemeFile.load
+  -- a theme file's pair that follows the macOS appearance (the GUI reads the appearance)
+  let themeFollow ← try Ideil.Project.ThemeFile.loadFollow themeStart? catch _ => pure {}
   let errorLens := (← IO.getEnv "IDEIL_ERROR_LENS") != some "off"
   let git : GitState := { enabled := (← IO.getEnv "IDEIL_GIT") != some "off" }
   -- a theme file with bad lines says so once
@@ -173,8 +175,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   if let some m := bad? then message := if message.isEmpty then m else s!"{message}  ({m})"
   let tree := if root.toString.isEmpty then ({ cwd } : FileTree) else FileTree.ofRoot root cwd
   let st :=
-    ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, errorLens, git,
-       recentProjects, mathPreview := State.mathPreviewDefault } : State).withConfig
+    ({ docs, cols, rows, message, tree, recent, themeStart?, themeCustom?, themeFollow, errorLens,
+       git, recentProjects, mathPreview := State.mathPreviewDefault } : State).withConfig
       (← Ideil.Project.Config.load)
   -- math preview: `IDEIL_MATH_PREVIEW=on|off` overrides the setting for this run
   let st := match (← IO.getEnv "IDEIL_MATH_PREVIEW") with

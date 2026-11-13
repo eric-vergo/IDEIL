@@ -20,7 +20,8 @@ the error colour), the selected row on `list.activeSelectionBackground` with the
 the hovered one on `list.hoverBackground`; the card under the selected row as a widget (r6,
 `shadow-lg`) with its value, pair lines and the controls of its last row as small buttons (the
 OKLCH strips are `PxPicker`'s); the tray's seed chips, the ladder with each step's ratio against
-`S0` and the Pair control; the hint row. The preview's probe line and outlines are `PxThemeSample`'s.
+`S0` and the Pair control; the hint row. The preview's probe line and outlines are
+`PxThemeSample`'s.
 
 Every part is drawn over exactly the cells it stands for, so presses, the wheel and the pointing
 hand keep the cell rules (`cellAt?` answers `none`: the canvas layer gives the cell under the
