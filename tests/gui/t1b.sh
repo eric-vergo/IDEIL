@@ -182,8 +182,8 @@ for f in $flows; do
     # TR4 end
     # TR14 begin
     bidi)  # SECURITY S-10: bidirectional and invisible characters shown as markers, one Problems row
-      w="$(mktemp -d /tmp/ideil-t1b-bidi.XXXXXX)"; cp tests/fixtures/bidi.lean "$w/"
-      run bidi_markers "$w" "IDEIL_ENGINE=off" "$w/bidi.lean" && rm -rf "$w" ;;
+      w="$(mktemp -d /tmp/ideil-t1b-bidi.XXXXXX)"
+      run bidi_markers "$w" "IDEIL_ENGINE=off" tests/fixtures/bidi.lean && rm -rf "$w" ;;
     # TR14 end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
