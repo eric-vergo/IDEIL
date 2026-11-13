@@ -23,7 +23,12 @@ Branch `wt-tr12` in `../IDEIL-wt-tr12`, from `2744d375`. Model: Opus.
 - [x] 5a. light gate before the merge: `lake build --wfail` (844 jobs); proofs-check PASS (self-test
       7 ok); style, brand, purity, layer, local_headers, docs-coverage, api-coverage PASS; manual
       modules `Manual.ProvedProperties` and the 23 changed API pages built
-- [ ] 5b. main merged, rebuilt, checks re-run
+- [x] 5b. main merged (`b5d88bf5`, no conflicts). LB2's mounts changed `Serve.respond`:
+      `respond_reads_inside` restated over `servedRoots` (the root, or each mount's) and reproved;
+      a mount `#guard` added. `lake build --wfail` (852 jobs); proofs-check PASS (54 theorems,
+      845 declarations, 0 faults; self-test 7 ok); style, brand, purity, layer, local_headers,
+      docs-coverage, api-coverage PASS; NonLean chapter regenerated; manual modules
+      `Manual.ProvedProperties` and the 23 changed API pages built
 
 ## Unproved (reasons; the full table is in the decision file)
 

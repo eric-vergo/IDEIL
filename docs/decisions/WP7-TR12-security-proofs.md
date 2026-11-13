@@ -24,8 +24,10 @@ Taken: the third, for `Tree.walkEntry` and `OwnSource.resolve` (both short, no l
 
 `respond_reads_inside` runs `respond` over `traceFS`, a model whose link resolution, kinds and
 contents are arbitrary functions and whose reads are logged in the state; the theorem says every
-logged read is `inside` the root. A disk that changes between the check and the read (a link
-swapped in) is not modelled; the docstrings say so.
+logged read is `inside` one of the roots the site serves (`servedRoots`: its root, or each mounted
+site's root since several sites can share one token). Which mount a path reads from is not
+stated. A disk that changes between the check and the read (a link swapped in) is not modelled;
+the docstrings say so.
 
 ### The open limit
 
