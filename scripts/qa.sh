@@ -137,7 +137,7 @@ if [ $FAILED -eq 0 ]; then
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
   tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
-  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
+  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
   tstage icon-sync 120 python3 -I scripts/mac-icon.py --check  # mac/IDEiL.icns and mac/logo.png match the icon script
@@ -158,14 +158,15 @@ if [ $FAILED -eq 0 ]; then
   else tstage docs 1800 bash scripts/docs-build.sh; fi
 fi
 # round 6 X3: the queued test stages at once; then their results in queue order (as the serial run lists them).
-# The targets some stages build themselves (doc-check, feature-coverage) are built first, so no two lake
+# The targets some stages build themselves (doc-check, feature-coverage) are built first, with the product
+# executables (the doc-check stage reads their modules' build output, so a fresh tree needs them), so no two lake
 # builds run in this workspace at once (a failure here shows again in the stage that needs the target).
 # Every module is built with the same options whichever target asks for it (the lakefile gives the ideil-gui
 # executable the options of the IdeilGui library, which also builds its root module); were they to differ, the
 # api stage's `lake build IdeilGui` would rewrite IdeilGui/Main.olean while doc-check reads it.
 if [ ${#T[@]} -gt 0 ]; then
-  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui"
-  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
+  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product"
+  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
   jobs="$LOG_DIR/stages.tsv"; : >"$jobs"; names=()
   for t in "${T[@]}"; do
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")
