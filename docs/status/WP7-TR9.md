@@ -1,0 +1,42 @@
+# WP7-TR9 status: product build without test hooks, and a test build (SECURITY S-12, decision 15)
+
+Branch `wt-tr9` in `../IDEIL-wt-tr9`, from `f9f78c30`. Model: Opus.
+
+## Plan
+
+1. Lean: `Ideil.Rt.TestHooks` (the hooks as an enumeration, read through a table that is empty unless a
+   test root installs one; the trust-all value honoured only then; the "test mode" title mark) and
+   `Ideil.Rt.TestBuild` (the only module that names the hook variables; installs the table). Every hook
+   read goes through `TestHooks.get`: `App/Files.lean` (`openUrl`), `App/Terminal.lean` (the shell and
+   its arguments), `IdeilGui/Script.lean` (script, demo), the GUI entry (shot, quit), `Raylib.lean`
+   (shot canvas / folder, the unfocused look), `Project/Trust.lean` (`IDEIL_TRUST=off`).
+2. Roots: the executables' bodies move to `Ideil/Cli.lean` and `IdeilGui/Entry.lean`; thin roots
+   `Main.lean` / `IdeilGui/Main.lean` (test build: install the table) and `ProductMain.lean` /
+   `IdeilGui/ProductMain.lean` (product). Lake: `ideil`, `ideil-gui` stay the test build (every suite
+   and harness unchanged); `ideil-product`, `ideil-gui-product` are the product.
+3. C: the product links none of the hook objects (`inject*.m`, `wheelinj.c`, `webtest.m`, `bg.m`,
+   `watch.m`, the new `testhooks.c`) but `c/ideil_gui_nohooks.c` (inert stand-ins); the two pointer
+   helpers that were not hooks leave `inject.m` for plain C over GLFW (`c/ideil_gui_pointer.c`);
+   `titlebar.m` loses its hook reads (the focused look of a scripted run is decided in Lean).
+4. `scripts/bundle-app.sh`: product by default, `--flavour test` / `--test` the test build in
+   `dist/test`; `--dmg` and `--install` refuse the test build; the OFL check of Credits.html.
+   `scripts/product-check.sh`: `static` (no hook name in the shipped binaries' strings, no hook object
+   linked, with a self-test on the test build) and `launch` (one launch under the GUI lock with every
+   hook set: none takes effect; quit by pid).
+5. `accept.sh`: both bundles assembled; rows `product-static` and `product-launch`; the suites, the
+   bundle test and the menu check on the test build; the TR8, FE2 and TR5 blocks kept in order.
+6. Tests, docs (decision file, guide, architecture, QA-GUI, FEATURES, PURITY, SECURITY S-12, BUGS),
+   gates, main merged.
+
+## Steps
+
+- [ ] 1. Lean hook table and reads
+- [ ] 2. Roots and Lake targets
+- [ ] 3. C objects
+- [ ] 4. bundle-app.sh, product-check.sh
+- [ ] 5. accept.sh
+- [ ] 6. Tests, docs, gates, merge
+
+## Resume notes
+
+- Scratch: `/tmp/tr9-*` (logs, the parent-commit worktree if made).
