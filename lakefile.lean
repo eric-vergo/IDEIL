@@ -600,6 +600,9 @@ test_libs
   -- FE9b begin
   | PxEmbedTests PxEmbed  -- composed frames embedded in the composed frame
   -- FE9b end
+  -- FE10 begin
+  | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
+  -- FE10 end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end

@@ -26,10 +26,10 @@ to a whole unit and clamped; what rounding and clamping leave over goes out by p
 split's ratio survives any window size.
 
 **Snap** applies to sash drags, as in Code-OSS: dragging a snap view more than half its minimum
-below that minimum hides it (remembering its size), dragging back shows it. Code-OSS's `layout`
-never hides a view; when the container is smaller than the sum of the minimums the views overflow
-it. `layoutFit` is IDEiL's addition for that case: it hides snap views (lowest priority first)
-until the rest fits, and shows them again at their remembered size when there is room.
+below that minimum hides it (remembering its size), dragging back shows it. `layout` never hides a
+view; when the container is smaller than the sum of the minimums the views overflow it (the GUI
+clips them at the window's edge; the terminal, which cannot, decides what to show before it lays
+the row out: `Layout.computeBase`).
 
 Every function is total and pure, written with folds over lists and structural recursion (no
 `partial`, no loops with exit conditions), so the properties the tests check
@@ -44,9 +44,10 @@ layout depends only on the saved proportions and the size.
 * `SplitView.Priority`, `SplitView.View`, `SplitView.Item`: a view's description and its state.
 * `SplitView`: the views and the container size; `contentSize`, `minimumSize`, `maximumSize`
   (what a split view nested in another one reports as its own limits), `sizes`, `offsets`.
-* `SplitView.layout`, `SplitView.layoutFit`, `SplitView.distributeEmptySpace`,
+* `SplitView.layout`, `SplitView.laidOut`, `SplitView.distributeEmptySpace`,
   `SplitView.relayout`, `SplitView.resizeView`, `SplitView.setViewVisible`,
-  `SplitView.distributeViewSizes`, `SplitView.ofViews`.
+  `SplitView.distributeViewSizes`, `SplitView.ofViews`, `SplitView.proportionalOf`.
+* `SplitView.fixedItem`, `SplitView.item`: a fixed view, a view shown or hidden at a size.
 * `SplitView.Drag`, `SplitView.dragStart`, `SplitView.dragTo`, `SplitView.dragEnd`: a sash drag.
 * `SplitView.Part`: the workbench part table (activity bar fixed; side bar Low, 170, snap;
   editor High, 220 × 70; infoview Low, 170; panel Normal, height 77; editor group 220).
@@ -98,7 +99,7 @@ structure View where
   maximumSize : Option Nat := none
   /-- Who changes first when the container changes size (not proportional split views). -/
   priority : Priority := .normal
-  /-- A sash drag far enough below the minimum hides the view; `layoutFit` may hide it. -/
+  /-- A sash drag far enough below the minimum hides the view. -/
   snap : Bool := false
   /-- The view keeps its share in a proportional split view (Code-OSS's default, true). -/
   proportional : Bool := true
@@ -114,9 +115,6 @@ structure Item where
   visible : Bool := true
   /-- While hidden: the size the view comes back at (Code-OSS `_cachedVisibleSize`). -/
   cachedSize : Option Nat := none
-  /-- Hidden by `layoutFit` for lack of room, not by the user: `layoutFit` shows it again when
-  there is room. -/
-  fitHidden : Bool := false
 deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- The effective minimum: the view's while shown, 0 while hidden. -/
@@ -138,7 +136,7 @@ view's limits; hidden with its size (or `size?`) cached. No change when already 
 def Item.setVisible (it : Item) (visible : Bool) (size? : Option Nat := none) : Item :=
   if visible == it.visible then it
   else if visible then
-    { it with visible := true, fitHidden := false, cachedSize := none,
+    { it with visible := true, cachedSize := none,
               size := clampSize (it.cachedSize.getD 0) it.view.minimumSize it.view.maximumSize }
   else { it with visible := false, cachedSize := some (size?.getD it.size), size := 0 }
 
@@ -359,6 +357,28 @@ def ofViews (views : List (View × Nat)) (size : Nat) (proportional : Bool := fa
   let (lows, highs) := sv.priorityLists
   sv.relayout lows highs
 
+/-- A proportional split view of `views` (each with its size) whose saved proportions are those
+sizes, before it is laid out: laid out in any container, the views keep their ratio (each clamped to
+its limits). -/
+def proportionalOf (views : List (View × Nat)) : SplitView :=
+  let items := views.map fun (v, s) => ({ view := v, size := s } : Item)
+  { items, size := (items.map (·.size)).sum, proportionalLayout := true,
+    proportions := some (items.map fun it => some it.size) }
+
+/-- `sv` laid out in a container of `size` (Code-OSS `layout`: no view is hidden; below the
+minimums the views overflow). When `sv` is that size already, its views add up to it, each shown
+view is within its limits and the saved proportions are the sizes, `layout` has nothing to hand out
+and clamps nothing, so `sv` is the answer as it stands. That is every layout in which no pane has
+to give way, and a layout is run many times a frame. -/
+def laidOut (sv : SplitView) (size : Nat) : SplitView :=
+  let within (it : Item) : Bool :=
+    !it.visible || (it.view.minimumSize ≤ it.size && it.view.maximumSize.all (it.size ≤ ·))
+  let saved := match sv.proportions with
+    | none => true
+    | some ps => ps == sv.items.map fun it => some it.size
+  if sv.size == size && sv.contentSize == size && saved && sv.items.all within then sv
+  else sv.layout size
+
 /-- Code-OSS `resizeView`: set view `index` to `size` (clamped to its limits and the container),
 then `relayout` with that view changed last. -/
 def resizeView (sv : SplitView) (index size : Nat) : SplitView :=
@@ -376,7 +396,6 @@ to the others (that view last), save the proportions. -/
 def setViewVisible (sv : SplitView) (index : Nat) (visible : Bool) : SplitView :=
   if sv.items.length ≤ index then sv else
   let it := (itemAt sv.items index).setVisible visible
-  let it := { it with fitHidden := false }
   ({ sv with items := sv.items.set index it }.distributeEmptySpace (some index)).saveProportions
 
 /-- Code-OSS `distributeViewSizes`: every view that can change size gets the same size (their
@@ -392,30 +411,6 @@ def distributeViewSizes (sv : SplitView) : SplitView :=
   let items := sv.items.map fun it =>
     if flexible it then { it with size := clampSize each it.minimum it.maximum } else it
   { sv with items }.relayout lows highs
-
-/-- The order in which `layoutFit` hides snap views: shown snap views, Low first, then Normal, then
-High, the last first within a priority. -/
-def fitOrder (sv : SplitView) : List Nat :=
-  let desc := ((List.range sv.items.length).filter fun i =>
-    let it := itemAt sv.items i
-    it.visible && it.view.snap).reverse
-  sv.indexesOf .low desc ++ sv.indexesOf .normal desc ++ sv.indexesOf .high desc
-
-/-- IDEiL's layout for a container that may be smaller than the views' minimums (not in Code-OSS,
-whose `layout` lets the views overflow). The views hidden by an earlier `layoutFit` are shown again
-at their remembered size, the split view is laid out (`layout`), and while the content overflows,
-the next snap view in `fitOrder` is hidden (remembering the size it had before this call) and its
-space handed to the others. A view the user hid stays hidden. -/
-def layoutFit (sv : SplitView) (size : Nat) : SplitView :=
-  let restore := sv.items.map fun it => if it.fitHidden then it.cachedSize.getD it.size else it.size
-  let shown := { sv with items := sv.items.map fun (it : Item) =>
-    if it.fitHidden then it.setVisible true else it }
-  let laid := shown.layout size
-  laid.fitOrder.foldl (init := laid) fun acc i =>
-    if acc.contentSize ≤ acc.size then acc else
-    let it := (itemAt acc.items i).setVisible false (some (restore.getD i 0))
-    let it := { it with fitHidden := true }
-    { acc with items := acc.items.set i it }.distributeEmptySpace (some i)
 
 /-- Code-OSS `findFirstSnapIndex`: among `indexes`, the first shown snap view; else, scanning on,
 the first hidden snap view before any shown view that can change size. -/
@@ -528,6 +523,15 @@ def panel : View := { minimumSize := panelMinH }
 def editorGroup : View := { minimumSize := editorMinW }
 
 end Part
+
+/-- A fixed view of `w`, shown or not (an activity bar, a gap; a terminal side bar). -/
+def fixedItem (w : Nat) (shown : Bool := true) : Item :=
+  if shown then { view := Part.activityBar w, size := w }
+  else { view := Part.activityBar w, visible := false, cachedSize := some w }
+
+/-- A view of `size`, or hidden with `size` as the size it comes back at. -/
+def item (v : View) (size : Nat) (shown : Bool) : Item :=
+  if shown then { view := v, size } else { view := v, visible := false, cachedSize := some size }
 
 end SplitView
 

@@ -88,6 +88,7 @@ import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.PointLayout
+import LeanTests.CellLayout
 import LeanTests.PxEmbed
 import LeanTests.FramePace
 import LeanTests.ParityHarness
@@ -604,6 +605,9 @@ def main : IO UInt32 := do
   -- FE9b begin
   PxEmbed.run ck  -- composed frames embedded in the composed frame
   -- FE9b end
+  -- FE10 begin
+  CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
+  -- FE10 end
   SearchScaleTests.run ck  -- search box and pickers at scale
   FramePace.run ck  -- the frame loop's pace decision and its event poll
   -- FE2 begin
