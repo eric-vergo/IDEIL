@@ -11,7 +11,8 @@ import Ideil.UI.State.Engine
 # Engine poll
 
 `poll`, the bridge's work on every tick of the UI thread, in the order of its numbered
-comments: open the active tab (0), a scheduled restart (1), the debounced edit (2), the status,
+comments: open the active tab (0), a scheduled restart (1), the file's late Lake answer (1b: a
+warning shown late, or one restart with the file's own setup), the debounced edit (2), the status,
 error and engine label (3), the diagnostics, semantic tokens, declaration status and kernel
 checks (4), the answers the background tasks left and the Lake build and blueprint mirror, the
 goals at the cursor (5) and the navigation requests (6), merged into `EngineUpdate`s.
@@ -156,6 +157,28 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           e.restart
           if edited then e.update v text
         | none => openOp br loc.kind loc.path text none
+  -- 1b. the file's own Lake answer, late: its engine started from the project record
+  if !(← br.sh.opBusy.get) && !switching then
+    if let some info ← br.sh.project.get then
+      if let some v ← info.lateVerdict? (← br.sh.engineDoc.get) then
+        br.sh.project.set (some { info with check? := none })
+        match v with
+        | .same => pure ()
+        | .warn w =>
+          br.sh.project.set (some { info with check? := none, warning? := some w })
+          loc := { loc with projectShown := false }
+        | .restart why =>
+          -- a new engine with the file's own setup (cached now); the old one's answers are
+          -- dropped like a switch's
+          out := { out with message := some s!"project: {why}" }
+          let epoch ← br.sh.opEpoch.get
+          loc := { loc with pending := none, version := 0, switchEpoch := epoch + 1,
+                            sentLines := s.buf.lines }
+          let text := stateText s
+          runOp br fun eng? => do
+            if let some e := eng? then e.shutdown
+            br.sh.engine.set none
+            openOp br loc.kind loc.path text none
   -- 2. debounced edit
   let eng? ← br.sh.engine.get
   if let some (buf, fnl) := loc.pending then

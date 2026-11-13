@@ -1,0 +1,370 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.Document
+import Ideil.Project.Engines
+import Ideil.Project.Trust
+import Ideil.UI.EngineBridge
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+
+/-!
+# The Lake lookup reused across the files of a project
+
+Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
+
+1. **The record** (`record`): its key (the workspace root), its invalidation by each watched
+   file (`lakefile.lean`, `lakefile.toml`, `lake-manifest.json`, `lean-toolchain`: created,
+   changed or removed), a file outside the project or a precompiled project not served from it,
+   the merge of a late per-file answer, `lateVerdict`, `parseEnvDump`, `lakefilePrecompiles`.
+2. **The fast start** (`fastStart`), with a logging stand-in `lake` (`Setup.lakeOverride`, the
+   seam the product's own toolchain lookup leaves for tests) whose `setup-file` waits for a
+   release file: the first file of a project pays the lookup and fills the record; a second
+   file's supervised engine is created while its `setup-file` is still held, and that
+   `setup-file` still runs (behind, at utility class) and its answer is cached; a running
+   engine pointed at a third file judges that file's own answer (`ProjectInfo.recheck`).
+3. **The restart** (`restart`): a second file that imports a module only its own answer names;
+   the bridge starts its engine from the record, the diagnostics first say the module is
+   missing, and once the held `setup-file` answers the engine is restarted once, the message
+   line says why, and the diagnostics end clean.
+4. **Trust** (`trust`): in restricted mode the bridge runs no `lake` and leaves no record.
+-/
+
+namespace LeanTests.LakeReuse
+
+open LeanTests.Support (Check withTempDir)
+open Ideil.Project Ideil.UI
+
+/-- `ws` for a project rooted at `root` with a TOML lakefile and IDEiL's toolchain. -/
+def wsAt (root : System.FilePath) : Workspace :=
+  { root, lakefile := root / "lakefile.toml", name := "p", toolchain? := some ideilToolchain }
+
+/-- A project at `root`: `lakefile.toml`, `lean-toolchain`, and `files` (name, text). -/
+def project (root : System.FilePath) (files : Array (String × String)) : IO Unit := do
+  IO.FS.createDirAll root
+  IO.FS.writeFile (root / "lakefile.toml") "name = \"p\"\n"
+  IO.FS.writeFile (root / "lean-toolchain") s!"{ideilToolchain}\n"
+  for (n, t) in files do IO.FS.writeFile (root / n) t
+
+/-- Paths from strings. -/
+def fps (ss : Array String) : Array System.FilePath := ss.map (⟨·⟩)
+
+/-- A record for `ws` with the current stamps. -/
+def recordFor (ws : Workspace) (precompiled := false) : IO ProjectRecord := do
+  return { root := ws.root, stamp := ← stampOf ws.root, leanPath := fps #["/l/a"],
+           srcPath := #[], precompiled }
+
+/-! ## 1. The record -/
+
+/-- Key, invalidation, serving, merge, verdicts and the parsers. -/
+def record (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let a := tmp / "a"
+  let b := tmp / "b"
+  project a #[]
+  project b #[]
+  let wa := wsAt a
+  let wb := wsAt b
+  putRecord (← recordFor wa)
+  check "EN5b record: kept per workspace root, not given to another root"
+    ((← record? wa).isSome && (← record? wb).isNone) ""
+  -- each watched file, changed, created or removed, invalidates
+  let changes : Array (String × (System.FilePath → IO Unit)) := #[
+    ("lakefile.toml changed", fun r => IO.FS.writeFile (r / "lakefile.toml") "name = \"q\"\n"),
+    ("lakefile.lean created", fun r => IO.FS.writeFile (r / "lakefile.lean") "import Lake\n"),
+    ("lake-manifest.json created", fun r => IO.FS.writeFile (r / "lake-manifest.json") "{}"),
+    ("lake-manifest.json changed", fun r =>
+      IO.FS.writeFile (r / "lake-manifest.json") "{\"packages\": []}"),
+    ("lean-toolchain changed", fun r =>
+      IO.FS.writeFile (r / "lean-toolchain") s!"{ideilToolchain}\n\n"),
+    ("lean-toolchain removed", fun r => IO.FS.removeFile (r / "lean-toolchain"))]
+  for (what, act) in changes do
+    putRecord (← recordFor wa)
+    let before := (← record? wa).isSome
+    act a
+    check s!"EN5b record: invalidated when {what}" (before && (← record? wa).isNone) ""
+  check "EN5b record: watched files are the root's lakefiles, manifest and toolchain file"
+    ((watchedFiles a).map (·.fileName.getD "") ==
+      #["lakefile.lean", "lakefile.toml", "lake-manifest.json", "lean-toolchain"]) ""
+  -- serving
+  let r ← recordFor wb
+  check "EN5b record: serves a file of its project"
+    (r.serves wb.root r.stamp (b / "Sub" / "F.lean")) ""
+  check "EN5b record: a file outside the project is not served"
+    (!r.serves wb.root r.stamp (tmp / "elsewhere" / "F.lean") &&
+     !r.serves wa.root r.stamp (a / "F.lean")) ""
+  check "EN5b record: a precompiled project serves no file"
+    (!({ r with precompiled := true }).serves wb.root r.stamp (b / "F.lean")) ""
+  check "EN5b record: another stamp serves no file"
+    (!r.serves wb.root #[none] (b / "F.lean")) ""
+  check "EN5b record: the fast setup is the project-wide path, no libraries"
+    (r.setup.searchPath == fps #["/l/a"] && r.setup.dynlibs.isEmpty &&
+      r.setup.source == "project") ""
+  -- the merge of a late per-file answer
+  let late : SetupResult := { searchPath := (fps #["/l/a", "/l/b"]) }
+  let m := r.merge late
+  check "EN5b merge: new roots are added once, no libraries keeps it fast"
+    (m.leanPath == (fps #["/l/a", "/l/b"]) && !m.precompiled) s!"{m.leanPath}"
+  check "EN5b merge: an answer with libraries marks the project precompiled"
+    ((r.merge { late with dynlibs := (fps #["/l/x.dylib"]) }).precompiled) ""
+  check "EN5b merge: an answer with a warning changes nothing"
+    (r.merge { late with warning? := some notBuiltWarning } == r) ""
+  -- verdicts
+  let started : SetupResult := { searchPath := (fps #["/l/a", "/l/b"]) }
+  check "EN5b verdict: the same roots, no library: nothing"
+    (lateVerdict started { searchPath := (fps #["/l/b"]) } == .same) ""
+  check "EN5b verdict: imports not built: the warning"
+    (lateVerdict started { warning? := some notBuiltWarning } == .warn notBuiltWarning) ""
+  check "EN5b verdict: another root: restart"
+    (lateVerdict started { searchPath := (fps #["/l/c"]) } == .restart (restartReason 1 0)) ""
+  check "EN5b verdict: a precompiled library: restart"
+    (lateVerdict started { searchPath := (fps #["/l/a"]), dynlibs := (fps #["/l/x.dylib"]) } ==
+      .restart (restartReason 0 1)) ""
+  check "EN5b verdict: the reason names what was missing"
+    (restartReason 2 1 ==
+      "engine restarted: this file needs 2 .olean folders, 1 precompiled library its quick \
+        start did not have") (restartReason 2 1)
+  -- parsers
+  let sys : System.FilePath := "/tc/lib/lean"
+  check "EN5b parseEnvDump: LEAN_PATH without the toolchain's, and LEAN_SRC_PATH"
+    (parseEnvDump "HOME=/h\nLEAN_PATH=/p/a:/tc/lib/lean:/p/b\nLEAN_SRC_PATH=/p/s\n" sys ==
+      some ((fps #["/p/a", "/p/b"]), (fps #["/p/s"]))) ""
+  check "EN5b parseEnvDump: no LEAN_PATH: none" (parseEnvDump "HOME=/h\n" sys == none) ""
+  check "EN5b lakefilePrecompiles: on, off, commented, extern_lib"
+    (lakefilePrecompiles "package x where\n  precompileModules := true\n" &&
+     !lakefilePrecompiles "precompileModules = false # We would like true\n" &&
+     !lakefilePrecompiles "-- precompileModules := true\n# precompileModules = true\n" &&
+     lakefilePrecompiles "extern_lib libfoo pkg := do\n") ""
+  invalidate wa.root
+  invalidate wb.root
+
+/-! ## The stand-in `lake` -/
+
+/-- A logging stand-in `lake` in `dir`: every run appends `start …` and `end …` lines to
+`dir/lake.log`; `env printenv` prints `LEAN_PATH` (`leanPath` and the toolchain's `lib/lean`) and
+`LEAN_SRC_PATH`; `setup-file F` waits (at most 20 s) for `dir/release-<name of F>`, then prints
+`dir/answer-<name>` (else an answer with no imports). Returns its path. -/
+def standIn (dir : System.FilePath) (leanPath : Array System.FilePath) : IO System.FilePath := do
+  let sysLib := (← Ideil.Rt.sysroot) / "lib" / "lean"
+  let lp := ":".intercalate ((leanPath.push sysLib).map (·.toString)).toList
+  let log := dir / "lake.log"
+  let lake := dir / "lake"
+  IO.FS.writeFile lake s!"#!/bin/sh
+case \"$1 $2\" in
+  'env printenv')
+    echo 'start env' >> '{log}'
+    printf 'HOME=/h\\nLEAN_PATH={lp}\\nLEAN_SRC_PATH={dir}\\n'
+    echo 'end env' >> '{log}' ;;
+  '--no-build setup-file')
+    f=$(basename \"$3\")
+    echo \"start setup-file $f\" >> '{log}'
+    i=0
+    while [ ! -e \"{dir}/release-$f\" ] && [ $i -lt 400 ]; do sleep 0.05; i=$((i+1)); done
+    if [ -e \"{dir}/answer-$f\" ]; then cat \"{dir}/answer-$f\"
+    else echo '\{\"importArts\": \{}, \"dynlibs\": []}'; fi
+    echo \"end setup-file $f\" >> '{log}' ;;
+  *) echo \"other $*\" >> '{log}'; exit 1 ;;
+esac
+"
+  discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["+x", lake.toString] }
+  IO.FS.writeFile log ""
+  return lake
+
+/-- The stand-in's log lines. -/
+def logLines (dir : System.FilePath) : IO (Array String) := do
+  let t ← try IO.FS.readFile (dir / "lake.log") catch _ => pure ""
+  return ((t.splitOn "\n").filter (!·.isEmpty)).toArray
+
+/-- Append `line` to the stand-in's log (the test's own events, between Lake's). -/
+def logEvent (dir : System.FilePath) (line : String) : IO Unit := do
+  let h ← IO.FS.Handle.mk (dir / "lake.log") .append
+  h.putStrLn line
+
+/-- Wait (at most `ms`) until `p` holds. -/
+def waitUntil (p : IO Bool) (ms : Nat := 20000) : IO Bool := do
+  let deadline := (← IO.monoMsNow) + ms
+  repeat
+    if ← p then return true
+    if (← IO.monoMsNow) ≥ deadline then return false
+    IO.sleep 25
+  return false
+
+/-- Run `f` with the stand-in as `lake`, restoring the seam afterwards. -/
+def withLake {α : Type} (lake : System.FilePath) (f : IO α) : IO α := do
+  lakeOverride.set (some lake)
+  try f finally lakeOverride.set none
+
+/-- The index of the first line equal to `l` (the log's size when there is none). -/
+def idx (ls : Array String) (l : String) : Nat := (ls.findIdx? (· == l)).getD ls.size
+
+/-! ## 2. The fast start -/
+
+/-- First file: the full lookup fills the record; second file: its engine before its
+`setup-file` returns, which still runs; third file through `recheck`. -/
+def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let root := tmp / "proj"
+  let lib := tmp / "lib"
+  IO.FS.createDirAll lib
+  project root #[("A.lean", "def a := 1\n"), ("B.lean", "def b := 2\n"), ("C.lean", "def c := 3\n")]
+  let lake ← standIn tmp #[lib]
+  let ws := wsAt root
+  withLake lake do
+    IO.FS.writeFile (tmp / "release-A.lean") ""
+    let (ea, ia) ← createSupervised (root / "A.lean")
+    ea.shutdown
+    let ls ← logLines tmp
+    let rec? ← record? ws
+    check "EN5b first file: the full lookup (setup-file and one lake env, side by side)"
+      (ls.contains "start setup-file A.lean" && ls.contains "start env" &&
+       idx ls "start env" < idx ls "end setup-file A.lean" &&
+       ia.check?.isNone && (ia.setup?.map (·.source)) == some "setup-file") s!"{ls}"
+    check "EN5b first file: the record holds the project-wide path"
+      ((rec?.map (·.leanPath)) == some #[lib] && (rec?.map (·.precompiled)) == some false)
+      s!"{repr rec?}"
+    -- the second file: B's setup-file is held until the engine exists
+    let (eb, ib) ← createSupervised (root / "B.lean")
+    logEvent tmp "engine started B.lean"
+    let started ← waitUntil (return (← logLines tmp).contains "start setup-file B.lean")
+    IO.FS.writeFile (tmp / "release-B.lean") ""
+    let done ← match ib.check? with
+      | some t => waitUntil (IO.hasFinished t)
+      | none => pure false
+    let ls ← logLines tmp
+    check "EN5b second file: the engine starts before its setup-file returns"
+      (idx ls "engine started B.lean" < idx ls "end setup-file B.lean" &&
+       (ib.setup?.map (·.source)) == some "project") s!"{ls}"
+    check "EN5b second file: its setup-file still runs behind the engine"
+      (started && done && ls.contains "end setup-file B.lean") s!"{ls}"
+    let v ← ib.lateVerdict? (some (root / "B.lean"))
+    check "EN5b second file: the same roots: nothing visible (verdict same)" (v == some .same)
+      s!"{repr v}"
+    check "EN5b second file: its own answer is cached for its next start"
+      ((← cached? ws (root / "B.lean")).isSome) ""
+    -- the running engine pointed at a third file: judged behind it
+    IO.FS.writeFile (tmp / "release-C.lean") ""
+    let ic ← ib.recheck (root / "C.lean")
+    let doneC ← match ic.check? with
+      | some t => waitUntil (IO.hasFinished t)
+      | none => pure false
+    let vc ← ic.lateVerdict? (some (root / "C.lean"))
+    check "EN5b switch to a third file: its own setup-file runs and is judged"
+      (doneC && (← logLines tmp).contains "end setup-file C.lean" && vc == some .same)
+      s!"{repr vc}"
+    check "EN5b a verdict for a file the engine has left is dropped"
+      ((← ic.lateVerdict? (some (root / "A.lean"))).isNone) ""
+    eb.shutdown
+  invalidate root
+
+/-! ## 3. The restart -/
+
+/-- The bridge on a second file whose import only its own answer names: wrong first, then one
+restart with the right setup, the reason on the message line, clean diagnostics. -/
+def restart (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let root := tmp / "proj"
+  let libA := tmp / "libA"
+  let libB := tmp / "libB"
+  IO.FS.createDirAll libA
+  IO.FS.createDirAll libB
+  IO.FS.createDirAll (tmp / "src")
+  IO.FS.writeFile (tmp / "src" / "Dep.lean") "def Dep.v : Nat := 1\n"
+  let lean := (← Ideil.Rt.sysroot) / "bin" / "lean"
+  let c ← Ideil.Rt.IO.run { cmd := lean.toString, args := #["Dep.lean", "-o",
+    (libB / "Dep.olean").toString], cwd := some (tmp / "src") }
+  project root #[("A.lean", "def a := 1\n"),
+    ("B.lean", "import Dep\nexample : Dep.v = 1 := rfl\n")]
+  IO.FS.writeFile (tmp / "answer-B.lean")
+    s!"\{\"importArts\": \{\"Dep\": [[\"{libB / "Dep.olean"}\"]]}, \"dynlibs\": []}\n"
+  let lake ← standIn tmp #[libA]
+  let ws := wsAt root
+  withLake lake do
+    IO.FS.writeFile (tmp / "release-A.lean") ""
+    discard <| searchPath ws (root / "A.lean")
+    let file := root / "B.lean"
+    let (doc, buf) ← Ideil.Core.Document.load file
+    let s : State := { docs := #[({ doc, buf } : EditorDoc).withLang], cols := 120, rows := 30,
+                       tree := { root } }
+    let br ← EngineBridge.new { kind := .supervised, checker := .off } file
+    let hk := EngineBridge.hooks br
+    hk.onOpen s
+    let diags ← IO.mkRef (none : Option (Array Diag))
+    let msgs ← IO.mkRef (#[] : Array String)
+    let step : IO Unit := do
+      for u in ← hk.poll s do
+        if let some d := u.diagnostics then diags.set (some d)
+        if let some m := u.message then msgs.modify (·.push m)
+    let hasErr (p : Diag → Bool) : IO Bool := do
+      step
+      return ((← diags.get).getD #[]).any fun d => d.severity == Ideil.UI.Severity.error && p d
+    let wrong ← waitUntil (hasErr (·.message.startsWith "unknown module prefix")) 60000
+    let wrongShown := (← diags.get).getD #[]
+    IO.FS.writeFile (tmp / "release-B.lean") ""
+    let restarted ← waitUntil (do step; return (← msgs.get).any (·.contains "engine restarted"))
+      60000
+    diags.set none
+    let clean ← waitUntil (do
+        step
+        let some ds ← diags.get | return false
+        return !ds.any (·.severity == Ideil.UI.Severity.error) && !(← br.sh.opBusy.get)) 60000
+    let ms ← msgs.get
+    check "EN5b restart: the fast start first shows the import as missing"
+      (c.isSome && wrong) s!"{repr wrongShown}"
+    check "EN5b restart: the engine is restarted once and the message line says why"
+      (restarted && (ms.filter (·.contains "engine restarted")).size == 1 &&
+       ms.contains s!"project: {restartReason 1 0}") s!"{ms}"
+    check "EN5b restart: no wrong diagnostics are left standing"
+      clean s!"{repr (← diags.get)}"
+    hk.onQuit
+  invalidate root
+
+/-! ## 4. Trust -/
+
+/-- Restricted mode: the bridge runs no `lake` at all and leaves no record. -/
+def trust (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let root := tmp / "proj"
+  project root #[("A.lean", "def a := 1\n"), ("B.lean", "def b := 1\n")]
+  IO.FS.writeFile (tmp / "release-A.lean") ""
+  IO.FS.writeFile (tmp / "release-B.lean") ""
+  let lake ← standIn tmp #[tmp]
+  let f := tmp / "trust"
+  IO.FS.writeFile f ""
+  let old ← Trust.override.get
+  Trust.override.set (some (.store (some f)))
+  try
+    withLake lake do
+      let file := root / "B.lean"
+      let (doc, buf) ← Ideil.Core.Document.load file
+      let s : State := { docs := #[({ doc, buf } : EditorDoc).withLang], cols := 120, rows := 30,
+                         tree := { root } }
+      let br ← EngineBridge.new { kind := .supervised, checker := .off } file
+      let hk := EngineBridge.hooks br
+      hk.onOpen s
+      for _ in [0:5] do
+        discard <| hk.poll s
+        IO.sleep 50
+      hk.onRestart s
+      for _ in [0:5] do
+        discard <| hk.poll s
+        IO.sleep 50
+      let thrown ← try
+          discard <| EngineBridge.createEngine br.cfg .supervised file
+          pure ""
+        catch e => pure (toString e)
+      hk.onQuit
+      check "EN5b restricted: no lake process, no record"
+        ((← logLines tmp).isEmpty && (← record? (wsAt root)).isNone &&
+         thrown.contains "Restricted mode") s!"{← logLines tmp} {thrown}"
+  finally
+    Trust.override.set old
+
+/-- Every check of the module. -/
+def run (check : Check) : IO Unit := do
+  record check
+  fastStart check
+  restart check
+  trust check
+
+end LeanTests.LakeReuse

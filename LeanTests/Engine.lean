@@ -13,6 +13,7 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.R6B3Client
 import LeanTests.SpawnClass
+import LeanTests.LakeReuse
 
 /-!
 # Engine unit tests
@@ -1029,6 +1030,7 @@ def main : IO UInt32 := do
   goalWidthTests r
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
+  LeanTests.LakeReuse.run (fun n ok d => check r n ok d)  -- the Lake lookup reused in a project
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

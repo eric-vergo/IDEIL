@@ -582,3 +582,6 @@ test_libs
   -- TX9 begin
   | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
   -- TX9 end
+  -- EN5b begin
+  | LakeReuseTests LakeReuse  -- the Lake lookup reused across a project's files (`ideil-engine-test`)
+  -- EN5b end
