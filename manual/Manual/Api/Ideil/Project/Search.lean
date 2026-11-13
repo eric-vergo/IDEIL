@@ -23,6 +23,13 @@ shortTitle := "Project.Search"
 
 {apiModule Ideil.Project.Search}
 
+# Types
+%%%
+tag := "api-Ideil.Project.Search-types"
+%%%
+
+{apiDecl Ideil.Project.Search.Progress}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.Search-defs"
@@ -33,6 +40,12 @@ tag := "api-Ideil.Project.Search-defs"
 {apiDecl Ideil.Project.Search.looksBinary}
 
 {apiDecl Ideil.Project.Search.textLines?}
+
+{apiDecl Ideil.Project.Search.traceOn}
+
+{apiDecl Ideil.Project.Search.traceLine}
+
+{apiDecl Ideil.Project.Search.trace}
 
 {apiDecl Ideil.Project.Search.searchFiles}
 

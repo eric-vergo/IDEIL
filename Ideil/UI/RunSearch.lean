@@ -13,8 +13,11 @@ import Ideil.Core.Text
 `findInFiles` (Alt-Shift-F, Ctrl-K Ctrl-F; GUI Ctrl-Shift-F) asks for the query in a QuickPick
 input (pre-filled with a one-line selection, else the last search or find query), then emits
 `AppJob.searchFiles` with a fresh id and shows the panel's Search tab (`Searching…` until the
-answer). `searchMsg` takes `AppMsg.searchDone` for the running id only (an older search's answer
-is dropped), merging the open buffers in (`Search.merge`).
+first hit). The job hands its hits on in batches while it runs (`AppMsg.searchBatch`,
+`Search.addBatch`: the list and the tab's count grow, the open documents' buffer hits take the
+place of their disk hits); `searchMsg` takes the batches and `AppMsg.searchDone` for the running id
+only (an older search's answers are dropped), merging the open buffers in as they are at the end
+(`Search.merge`). At most `Search.cap` (20,000, VS Code's `search.maxResults`) hits are listed.
 
 `replaceInFiles` (palette, GUI Ctrl-Shift-H) asks for the query when there is none, then for the
 replacement, then `Replace N matches in M files? (Enter confirms, Esc cancels)`. Open documents
@@ -64,9 +67,15 @@ def startSearch (s : State) (q : String) : State × Array Cmd :=
       |> fun s => s.withMessage s!"Invalid regular expression: {e}", #[]) else
   let id := s.search.nextId
   let root := s.tree.rootOrCwd
+  -- the open documents are searched in their buffers here; their hits join the list in path
+  -- order as the job's batches pass them
+  let docs := s.openSearchDocs root
+  let pendingOpen := Search.sortHits <| docs.foldl (init := #[]) fun acc (p, lines, _) =>
+    acc ++ (Search.inLines p lines sq).1
   let s := s.setSearch fun st =>
     { st with query := q, hits := #[], truncated := false, running := some id, nextId := id + 1,
-              root := root }
+              root := root, openPaths := docs.map (·.1), pendingOpen, filesDone := 0,
+              filesTotal := 0 }
   let s := { s with panel := { s.panel with searchSel := 0, searchScroll := 0 } }
   (s.showSearchTab, #[.io (.searchFiles id root sq)])
 
@@ -82,10 +91,6 @@ def searchToggle (s : State) (c : Command) : State × Array Cmd :=
         | none => some true | some true => some false | some false => none }
     | .searchToggleWord => { st with wholeWord := !st.wholeWord }
     | _ => { st with regex := !st.regex }
-  -- `.*` turned on after a query whose abbreviations expanded: the query as typed
-  let st := match c, st.typed? with
-    | .searchToggleRegex, some t => if st.regex then { st with query := t, typed? := none } else st
-    | _, _ => st
   let s := s.setSearch fun _ => st
   let msg := match c with
     | .searchToggleCase => s!"Search: match case {match st.matchCase with
@@ -250,13 +255,19 @@ def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .mentions msg name n =>  -- completes the references / rename message
     some (if s.message == msg then s.withMessage (State.mentionsText msg name n) else s, #[])
+  | .searchBatch id hits upTo done total =>
+    if s.search.running != some id then some (s, #[]) else
+    some (s.setSearch (Search.addBatch · hits upTo done total), #[])
   | .searchDone id hits truncated =>
     if s.search.running != some id then some (s, #[]) else
     let st := s.search
+    -- the batches' list with the rest, then the open buffers as they are now
+    let disk := st.hits ++ hits.filter (!st.openPaths.contains ·.path) ++ st.pendingOpen
     let docs := (s.openSearchDocs st.root).map fun (p, lines, _) => (p, lines)
-    let (hs, cut) := Search.merge hits docs st.toQuery
+    let (hs, cut) := Search.merge disk docs st.toQuery
     let s := s.setSearch fun st =>
-      { st with hits := hs, truncated := truncated || cut, running := none }
+      { st with hits := hs, truncated := st.truncated || truncated || cut, running := none,
+                pendingOpen := #[], openPaths := #[] }
     let n := s.panel.search.hits.size
     some
       ({ s with panel := { s.panel with searchSel := min s.panel.searchSel (n - min n 1) } }, #[])

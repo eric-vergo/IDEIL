@@ -1,0 +1,14 @@
+# Find in Files streams: the first hit of a whole-project `simp` search against the search job's
+# progress (`fts` lines with IDEIL_GUI_TRACE=1: `ev=tenth` when a tenth of the files is searched).
+resize 1440 900 pt
+expect 30000 tab = README.md
+wait 1500
+menu Edit Find in Files…
+expect 5000 overlay ~ pick
+type simp
+key Enter
+expect 60000 search !~ simp 0 
+probe search
+expect 120000 search !~ running
+probe search
+quit

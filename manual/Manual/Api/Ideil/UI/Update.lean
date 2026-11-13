@@ -37,11 +37,9 @@ tag := "api-Ideil.UI.Update-defs"
 
 {apiDecl Ideil.UI.State.quickPickAccept}
 
-{apiDecl Ideil.UI.State.quickPickKeyPlain}
-
-{apiDecl Ideil.UI.State.quickPickKeyAbbrev}
-
 {apiDecl Ideil.UI.State.quickPickKey}
+
+{apiDecl Ideil.UI.State.scanArrived}
 
 {apiDecl Ideil.UI.State.keyName}
 

@@ -1191,6 +1191,39 @@ file := "QA-and-review-tools"
   process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `status`,
   `dump`, `until`, `main`.
 
+: `docs/research/round7/en1/beam_probe.py` (code)
+
+  Research probe of lean-beam on the beam436 fixture: the Lean server with Beam's plugin (LSP) and
+  `lean-beam-mcp` (MCP) driven over stdio, every request timed, the server tree's memory sampled, a
+  transcript written (written up in the lean-beam decision record under `docs/decisions`/). Why not
+  Lean: Python, not Lean: a throwaway experiment that drives a foreign server from outside IDEiL
+  with the standard library only. Licence: Apache-2.0. Defines `Child`, `tree_rss`, `find`,
+  `short`, `timed`, `lsp_probe`, `crash_worker`, `mcp_call`, `mcp_probe`, `main`.
+
+: `docs/research/round7/en1/evidence/**` (data)
+
+  Evidence of the lean-beam probe: the CLI's JSON answers and timings, the LSP and MCP transcripts
+  and summaries written by `beam_probe.py`, the toolchain's Beam provenance record (written up in
+  the lean-beam decision record under `docs/decisions`/). Why not Lean: Recorded output of the
+  programs under test, in their own formats. Licence: Apache-2.0.
+
+: `scripts/ilean-refs.py` (code)
+
+  Counts a declaration's uses across a built Lake project straight from its .ilean files (the list
+  Find All References must show), lists the most used declarations, and compares IDEiL's References
+  rows with the count. Why not Lean: Python, not Lean: an independent check from outside the app
+  that must not share IDEiL's .ilean reader; run without a build. Licence: Apache-2.0. Defines
+  `ileans`, `load`, `const_key`, `table`, `top`, `uses`, `expected`, `shown`, `compare`,
+  `selftest`, `main`.
+
+: `docs/qa/round8/references/run.sh` (code)
+
+  Find All References on a built project: hidden background instances ask for three declarations'
+  references while the file is being checked, and their rows are compared with
+  `scripts/ilean-refs.py`'s count. Why not Lean: Shell, not Lean: it launches the built app from
+  outside (`qa2_run.sh`) and compares its log with an independent count. Licence: Apache-2.0.
+  Defines `decl`.
+
 
 # Test suites and harness
 %%%

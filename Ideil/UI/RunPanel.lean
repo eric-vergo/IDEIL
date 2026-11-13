@@ -383,11 +383,21 @@ def problemJump (s : State) (i : Nat) : State × Array Cmd :=
     let (s', cs) := s.pushNav.jumpToLoc ⟨p.path, p.pos⟩
     (s'.withMessage p.row, cs)
 
-/-- Jump to References row `i`. -/
+/-- Jump to References row `i` (an open tab of another file is used, else the shell opens it;
+a package's file read-only, as Go to Definition opens it). -/
 def referenceJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.panel.refs[i]? with
   | none => (s, #[])
-  | some r => s.pushNav.jumpToLoc ⟨r.path, r.pos⟩
+  | some r =>
+    let open? := s.allDocs.find? fun d =>
+      d.doc.path == r.path || Path.absOf d.doc.path s.tree.cwd == r.path
+    match open? with
+    | some d => s.pushNav.jumpToLoc ⟨d.doc.path, r.pos⟩
+    | none =>
+      if r.readOnly then
+        ({ s.pushNav with focus := .editor, centerJump := true },
+          #[.openFile r.path true (some r.pos)])
+      else s.pushNav.jumpToLoc ⟨r.path, r.pos⟩
 
 /-- Jump to Search row `i` (records the place for Go Back; an open tab of the file is
 used, else the shell opens it). -/

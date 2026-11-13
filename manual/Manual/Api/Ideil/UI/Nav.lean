@@ -34,6 +34,10 @@ tag := "api-Ideil.UI.Nav-types"
 
 {apiDecl Ideil.UI.UILocation}
 
+{apiDecl Ideil.UI.UIRefRow}
+
+{apiDecl Ideil.UI.UIProjectRefs}
+
 {apiDecl Ideil.UI.UISymbol}
 
 {apiDecl Ideil.UI.UITextEdit}

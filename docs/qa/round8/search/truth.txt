@@ -1,0 +1,10 @@
+plain riemannZeta hits 1341 files 36 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 80
+plain zeta hits 3606 files 64 first PULL_REQUEST_STYLE.md 3
+plain ζ hits 729 files 29 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 24
+plain simp hits 9636 files 184 first PULL_REQUEST_STYLE.md 3
+regex (theorem|lemma)\s+\w*[Zz]eta hits 265 files 28 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 9
+regex ^theorem\s hits 3954 files 195 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 1
+regex \$[^$]+\$ hits 6808 files 68 first .github/workflows/05-pr-comment.yml 18
+word term hits 389 files 53 first PULL_REQUEST_STYLE.md 2
+plain ‖·‖ hits 6 files 4 first PrimeNumberTheoremAnd/IEANTN/CH2/CH2.lean 1
+plain \chapter hits 10 files 1 first blueprint/src/blueprint.tex 10
