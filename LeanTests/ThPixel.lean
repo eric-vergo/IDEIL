@@ -85,6 +85,10 @@ def changes (s : State) (sel : Selection) (x y : Nat) (fg : Bool) : Bool :=
     | .error _ => false
   | _, _ => false
 
+/-- The cache's ratio table (`PxThemeEd.ratioTable`). -/
+def _root_.Ideil.UI.ThemePreview.Cache.ratioTableOf (c : Cache) : Option PxThemeEd.RatioTable :=
+  PxThemeEd.ratioTable c
+
 /-- The texts of `ops`. -/
 def texts (ops : Array ChromeOp) : Array String :=
   ops.filterMap fun | .text _ _ t .. => some t | _ => none
@@ -195,6 +199,11 @@ def runElements (ck : Check) : IO Unit := do
     let bad := (ThemeEditor.failuresOn fs .syntax).size
     ck "TH6: the pills show their ✗ counts once the scenes are measured"
       (!tx.contains "✗…" && (bad == 0 || tx.contains s!"✗{bad}")) s!"syntax {bad}"
+  let rt := (cacheOf s).ratioTableOf
+  let differ := ThemeSlot.all.filter fun k =>
+    PxThemeEd.ratioText? rt k != ThemeEditor.ratioCol s k
+  ck "TH6: the pixel list's ratio column (one pass) equals the cell list's, every slot"
+    (rt.isSome && differ.isEmpty) s!"{differ.map (·.key)}"
   ck "TH6: the tray draws the seeds and the ladder with its ratios"
     (tx.contains "SEEDS" && tx.contains "LADDER" && tx.contains "S0" && tx.contains "1.00" &&
       ThemeRules.Seed.all.all fun sd => tx.contains sd.label) ""
@@ -278,14 +287,21 @@ def runTiming (ck : Check) : IO Unit := do
     let b ← ThProv.timeRuns 40 reach
     let c ← ThProv.timeRuns 60 chrome
     let d ← ThProv.timeRuns 40 frame
+    let G := (PxThemeEd.geo? s0).get!
+    let parts : Array (State → Nat) := #[fun s => (PxThemeEd.headerOps s G).size,
+      fun s => (PxThemeEd.listOps s G).size, fun s => (PxThemeEd.trayOps s G).size,
+      fun s => (PxThemeEd.hintOps s G).size, fun s => (PxThemeSample.ops s).size]
+    let mut ps := #[]
+    for f in parts do ps := ps.push (ThProv.stats (← ThProv.timeRuns 40 fun i => f (at_ i)))
     let load ← ThProv.loadAvg
-    return (load, #[ThProv.stats a, ThProv.stats b, ThProv.stats c, ThProv.stats d])
+    return (load, #[ThProv.stats a, ThProv.stats b, ThProv.stats c, ThProv.stats d] ++ ps)
   let (load, r) ← measure
   let pairs := ((cacheOf s0).pairs.map (·.size)).getD 0
   let f (i : Nat) : String := let (a, b) := r.getD i (0, 0); s!"{a} / {b} ms"
   IO.println s!"TH6 timing (GUI, 1440 × 900, median / p95): seed nudge (re-score of {pairs} \
     pairs) {f 0}; reach {f 1}; designer pixel ops per pointer move {f 2}; whole frame with the \
-    designer {f 3} (load {load})"
+    designer {f 3}; of the pixel ops: header {f 4}, list {f 5}, tray {f 6}, hint {f 7}, preview \
+    layer {f 8} (load {load})"
   ck "TH6: GUI designer timing reported" true ""
 
 end ThPixel

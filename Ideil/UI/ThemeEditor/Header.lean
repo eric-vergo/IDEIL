@@ -40,7 +40,9 @@ def tools (w : Nat) : Array (Nat × String × Tool) :=
 
 /-- The page pills of a row of `w` cells: (x offset, width, page). Below 70 columns, the current
 page alone between `◂` and `▸`, which step to the previous and next page. -/
-def pills (s : State) (w : Nat) : Array (Nat × Nat × ThemeSlot.Tab) := Id.run do
+def pills (s : State) (w : Nat)
+    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) :
+    Array (Nat × Nat × ThemeSlot.Tab) := Id.run do
   let te := s.cur.themeEd
   if w < 70 then
     let i := pageIndex te.page
@@ -52,34 +54,39 @@ def pills (s : State) (w : Nat) : Array (Nat × Nat × ThemeSlot.Tab) := Id.run 
   let mut out := #[]
   let mut x := 0
   for tb in ThemeSlot.Tab.all do
-    let t := pillText s tb (w ≥ 94)
+    let t := pillText s tb (w ≥ 94) fs?
     out := out.push (x, t.length, tb)
     x := x + t.length + 1
   return out
 where
   /-- A pill's parts: its number, its label, `●N` (empty: none changed) and `✗N` or `✗…`
   (empty: no problem). -/
-  pillParts (s : State) (tb : ThemeSlot.Tab) (full : Bool) : Nat × String × String × String :=
+  pillParts (s : State) (tb : ThemeSlot.Tab) (full : Bool)
+      (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) :
+      Nat × String × String × String :=
     let n := pageIndex tb + 1
     let label := if full then tb.label else shortLabel tb
     let changed := (s.cur.themeEd.lastChanged.filter fun i =>
       (ThemeSlot.all[i]?.map (·.tab)) == some tb).size
     let dot := if changed > 0 then s!"●{changed}" else ""
-    let bad := match (cache? s).bind failures with
+    let bad := match fs? with
       | none => if tb.isVirtual && tb != ThemeSlot.Tab.check then "" else "✗…"
       | some fs =>
         let k := if tb == ThemeSlot.Tab.check then fs.size else (failuresOn fs tb).size
         if k > 0 then s!"✗{k}" else ""
     (n, label, dot, bad)
   /-- A pill's text: `3 Syntax ●2 ✗1`. -/
-  pillText (s : State) (tb : ThemeSlot.Tab) (full : Bool) : String :=
-    let (n, label, dot, bad) := pillParts s tb full
+  pillText (s : State) (tb : ThemeSlot.Tab) (full : Bool)
+      (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) : String :=
+    let (n, label, dot, bad) := pillParts s tb full fs?
     let dot := if dot.isEmpty then "" else " " ++ dot
     let bad := if bad.isEmpty then "" else " " ++ bad
     s!"{n} {label}{dot}{bad}"
 
-/-- The toolbar's text after the buttons: name, `● edited`, mode and counts. -/
-def toolbarInfo (s : State) (w : Nat) : String :=
+/-- The toolbar's text after the buttons: name, `● edited`, mode and counts (`fs?`: the failing
+pairs, `none` while the scenes are measured). -/
+def toolbarInfo (s : State) (w : Nat)
+    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) : String :=
   let sp := s.themeSpec
   let edited := s.cur.themeEd.undo.size > 0 || sp.name.endsWith " (edited)"
   let name := if sp.name.endsWith " (edited)" then (sp.name.dropEnd 9).toString else sp.name
@@ -87,7 +94,7 @@ def toolbarInfo (s : State) (w : Nat) : String :=
   let r? := s.cur.themeEd.recipe?
   let seeds := Seed.all.size
   let overrides := (r?.map fun r => r.overrideCount r.mode).getD 0
-  let bad := match (cache? s).bind failures with
+  let bad := match fs? with
     | none => "…"
     | some fs => toString fs.size
   let counts := if w ≥ 100 then s!"{seeds} seeds · {overrides} overrides · {bad} ✗" else s!"{bad} ✗"
@@ -96,6 +103,8 @@ def toolbarInfo (s : State) (w : Nat) : String :=
 /-- Draw the two header rows. -/
 def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let th := s.theme
+  -- the failing pairs once for every count
+  let fs? := (cache? s).bind failures
   let mut scr := scr
   let t := rg.toolbar
   if !t.isEmpty then
@@ -105,18 +114,18 @@ def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
       scr := scr.putStr t.y (t.x + x) label { th.accent with bg := th.editor.bg, bold := true }
         (t.w - min t.w x)
     let ix := ((ts.back?.map fun (x, l, _) => x + l.length + 2)).getD 1
-    scr := scr.putStr t.y (t.x + ix) (toolbarInfo s t.w) { th.dim with bg := th.editor.bg }
+    scr := scr.putStr t.y (t.x + ix) (toolbarInfo s t.w fs?) { th.dim with bg := th.editor.bg }
       (t.w - min t.w ix)
   let p := rg.pages
   if !p.isEmpty then
     scr := scr.fill p.y p.x p.w { ch := ' ', style := th.editor }
-    let ps := pills s p.w
+    let ps := pills s p.w fs?
     let cur := s.cur.themeEd.page
     for (x, w, tb) in ps do
       let txt := if p.w < 70 then
         (if x == 0 then "◂" else if w == 1 then "▸" else
           s!" {tb.label} {pageIndex tb + 1}/{ThemeSlot.Tab.all.size} ")
-        else pills.pillText s tb (p.w ≥ 94)
+        else pills.pillText s tb (p.w ≥ 94) fs?
       let st : Style := if tb == cur && (p.w ≥ 70 || w > 1) then th.popupSel
         else { th.editor with bold := false }
       scr := scr.putStr p.y (p.x + x) txt st (p.w - min p.w x)

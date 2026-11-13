@@ -120,6 +120,8 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
   let rg := G.rg
+  -- the failing pairs once for the counts of every pill
+  let fs? := (cache? s).bind failures
   let mut out : Array ChromeOp := #[]
   let t := rg.toolbar
   if !t.isEmpty then
@@ -132,7 +134,7 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
     let ix := ((ts.back?.map fun (x, l, _) => x + l.length + 2)).getD 1
     let ir := G.pt ⟨t.x + ix, t.y, t.w - min t.w ix, 1⟩
     out := out.push
-      (.text ir.x (mid s ir 12) (m.ellipsize 12 400 (toolbarInfo s t.w) ir.w) 12 th.dim.fg)
+      (.text ir.x (mid s ir 12) (m.ellipsize 12 400 (toolbarInfo s t.w fs?) ir.w) 12 th.dim.fg)
   let p := rg.pages
   if !p.isEmpty then
     let b := G.pt p
@@ -140,7 +142,7 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
       .rect b.x (b.y + b.h - min (b.y + b.h) 1) b.w 1 th.borderLine]
     let cur := s.cur.themeEd.page
     let narrow := p.w < 70
-    for (x, w, tb) in pills s p.w do
+    for (x, w, tb) in pills s p.w fs? do
       let r := inset (G.pt ⟨p.x + x, p.y, w, 1⟩) 0 1
       let on := tb == cur && (!narrow || w > 1)
       if on then
@@ -155,7 +157,7 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
             (.icon (Codicon.cp nm) (r.x + (r.w - min r.w 12) / 2) (mid s r 12) 12 th.dim.fg)
         else out := out.push (.text r.x (mid s r 12) (if x == 0 then "◂" else "▸") 12 th.dim.fg)
         continue
-      let (n, label, dot, bad) := pills.pillParts s tb (p.w ≥ 94)
+      let (n, label, dot, bad) := pills.pillParts s tb (p.w ≥ 94) fs?
       let label := if narrow then s!"{label} {n}/{ThemeSlot.Tab.all.size}" else label
       let ty := mid s r 12
       let mut x := r.x + 4
@@ -172,8 +174,58 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
         out := out.push (.text x ty bad 11 (if bad == "✗…" then th.dim.fg else errFg s) 600)
   return out
 
-/-- One row of the list column at cell row `y`. -/
-def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) : Array ChromeOp := Id.run do
+/-- What the list's ratio column needs of the measured pairs, per slot (`ThemeSlot.index`): the
+worst measurable ratio and its target of the slot's foreground and of its background, and whether
+any pair draws or is owned by the slot. One pass over the pairs per frame (`ratioCol` scans them
+per row). -/
+structure RatioTable where
+  /-- The worst ratio and its target of each slot's foreground. -/
+  fg : Array (Option (Float × Float))
+  /-- The same of each slot's background. -/
+  bg : Array (Option (Float × Float))
+  /-- Whether a measured pair draws the slot or is owned by it. -/
+  drawn : Array Bool
+deriving Inhabited
+
+/-- The ratio table of the measured pairs (`none` while the scenes are measured). -/
+def ratioTable (c : Cache) : Option RatioTable := do
+  let ps ← c.pairs
+  let n := ThemeSlot.all.size
+  let mut t : RatioTable :=
+    { fg := Array.replicate n none, bg := Array.replicate n none, drawn := Array.replicate n false }
+  let mark (t : RatioTable) (p : Paint.Paint) : RatioTable :=
+    let t := match p.owner? with
+      | some (k, _) => { t with drawn := t.drawn.setIfInBounds k.index true }
+      | none => t
+    match p.drawn with
+    | .slot k _ | .viaDefault k _ => { t with drawn := t.drawn.setIfInBounds k.index true }
+    | _ => t
+  for p in ps do t := mark (mark t p.fg) p.bg
+  let lower (a : Array (Option (Float × Float))) (i : Nat) (r target : Float) :=
+    match a.getD i none with
+    | some (w, _) => if r < w then a.setIfInBounds i (some (r, target)) else a
+    | none => a.setIfInBounds i (some (r, target))
+  for (p, r?) in c.scoredPairs do
+    let some r := r? | continue
+    if p.role == .surface then continue
+    if let some (k, .fg) := paintSlot? p.fg then t := { t with fg := lower t.fg k.index r p.role.target }
+    if let some (k, .bg) := paintSlot? p.bg then t := { t with bg := lower t.bg k.index r p.role.target }
+  return t
+
+/-- The ratio column of slot `k` from the table: `ratioCol`'s text (`…` while measuring, `—` for a
+slot no scene draws, the worst ratio with its verdict, empty without a measurable pair). -/
+def ratioText? (t? : Option RatioTable) (k : ThemeSlot) : String :=
+  match t? with
+  | none => "…"
+  | some t =>
+    if !t.drawn.getD k.index false then "—" else
+    match (if firstChannel k == .fg then t.fg else t.bg).getD k.index none with
+    | some (r, target) => verdict r target
+    | none => ""
+
+/-- One row of the list column at cell row `y` (`rt?`: the ratio table). -/
+def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable := none) :
+    Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
   let lr := G.rg.list
@@ -219,7 +271,7 @@ def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) : Array ChromeOp := Id.ru
     out := out ++ chip s (sw (swX + 1)) st.bg
     if k.paints.usesFg || k.paints.usesBg then
       out := out.push (text srcX srcW (sourceOf s k) 11 th.dim.fg)
-    let rc := ratioCol s k
+    let rc := ratioText? rt? k
     if !rc.isEmpty then
       out := out.push (if rc.endsWith "✗" then ratio rc (errFg s) 600 else ratio rc th.dim.fg 400)
   | .seed sd =>
@@ -242,8 +294,9 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (s.theme.bgOr .sidebar th.editor.bg)]
   let rs := rows s.cur.themeEd.page
   let top := listTop s G.rg
+  let rt? := (cache? s).bind ratioTable
   for i in [0:lr.h] do
-    if let some row := rs[top + i]? then out := out ++ rowOps s G (lr.y + i) row
+    if let some row := rs[top + i]? then out := out ++ rowOps s G (lr.y + i) row rt?
   let d := G.rg.divider
   if !d.isEmpty then
     let db := G.pt d
@@ -415,7 +468,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
         G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, label.length, 1⟩)
   let narrow := rg.pages.w < 70
   if !rg.pages.isEmpty then
-    for (x, w, tb) in pills s rg.pages.w do
+    for (x, w, tb) in pills s rg.pages.w ((cache? s).bind failures) do
       let n := if narrow && w == 1 then (if x == 0 then "prev" else "next")
         else toString (pageIndex tb + 1)
       out := out.push (s!"theme.tab:{n}", G.pt ⟨rg.pages.x + x, rg.pages.y, w, 1⟩)
