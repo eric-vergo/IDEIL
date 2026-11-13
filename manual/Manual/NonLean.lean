@@ -1113,6 +1113,66 @@ file := "Test-suites-and-harness"
   `childrenOf`, `descendants`, `commOf`, `procView`, `signalTarget`, `loadPlaywright`,
   `ensureBrowser`, `screenshot`, `readBody`, `waitRegex`, `shutdown`, `route`.
 
+: `tests/parity/vscode/drive.mjs` (code)
+
+  The VS Code side of the parity harness, library part: launches the pinned scratch copy of VS Code
+  inside a seatbelt fence (no defaults writes, no file writes under the real \~`/Library`,
+  \~`/.vscode`, `/Applications`) with its own profile clone, extensions folder and a loopback
+  DevTools port, connects Playwright over CDP, and offers page probes (editor geometry,
+  animation-frame timing), Chromium tracing with EventLatency and frame statistics, keys, Quick
+  Open, process-tree memory and CPU, the fixtures; samples the tree's open files for the guard. Why
+  not Lean: Node, not Lean: it drives an Electron app through Playwright, an npm package already
+  installed under `tests/harness/node_modules`; nothing of it ships in IDEiL. Licence: Apache-2.0.
+  Defines `sleep`, `now`, `options`, `stats`, `freePort`, `psTable`, `tree`, `role`, `checkHome`,
+  `settings`, `fence`, `launch`, `workbenchPage`, `sampleOpenFiles`, `quit`, `inPage`, `waitText`,
+  `geometry`, `rafDuring`, `traceStart`, `traceStop`, `traceStats`, `key`, `quickOpen`, `gotoLine`,
+  `treeUsage`, `fixtures`.
+
+: `tests/parity/vscode/metrics.mjs` (code)
+
+  The VS Code side of the parity harness, sessions: prepare, probe, launch (launch time), feel
+  (resize, scrolling, typing), large (the 500k-line file), lean (file open, infoview, memory, idle
+  CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy);
+  each writes one JSON with raw samples, medians and spread, and per metric what the method sees
+  and cannot see. Why not Lean: Node, not Lean: the Playwright side of the harness (see drive.mjs).
+  Licence: Apache-2.0. Defines `within`, `step`, `windowSize`, `resizeTo`, `settle`,
+  `editorCentre`, `wheel`, `scrollTopAfter`, `toTop`, `wheelTrace`, `rafRate`, `tracedRate`,
+  `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`, `launchRuns`, `m5`, `m7`, `infoviewFrame`,
+  `m8m9`, `m10`, `pnt`, `probe`, `main`.
+
+: `tests/parity/vscode/run.sh` (code)
+
+  One guarded session of the VS Code harness: crashpad-off, scratch HOME, the owner's VS Code
+  environment removed, the guard snapshot, the GUI lock and inside it the machine-wide timing lock,
+  the session, the guard compare, Launch Services told to forget the copy. Why not Lean: Shell, not
+  Lean: it sequences locks, the environment and the guards around the Node driver. Licence:
+  Apache-2.0. Defines `take_lock`, `drop_lock`, `forget_copy`.
+
+: `tests/parity/vscode/fetch.sh` (code)
+
+  Fetch and verify the pinned VS Code copy and lean4 extension into the scratch folder (SHA-256
+  pins, Microsoft's signature checked before the copy gets its own bundle id and no handler
+  claims), install the extension into the scratch extensions folder. Why not Lean: Shell, not Lean:
+  it runs before anything is built and calls only curl, shasum, ditto, plutil and codesign.
+  Licence: Apache-2.0. Defines `pin`, `sha`, `status`, `fetch`, `prepare_app`, `install_ext`.
+
+: `tests/parity/vscode/isolate.sh` (code)
+
+  Sourced by the VS Code harness: removes `VSCODE_*`, `ELECTRON_*`, `GIT_ASKPASS` and
+  `TERM_PROGRAM` (the links to the owner's running VS Code) and sets the scratch folder path. Why
+  not Lean: Shell, not Lean: it changes the calling shell's environment before the copy starts.
+  Licence: Apache-2.0. Defines `vscode_isolate_env`.
+
+: `tests/parity/vscode/vscode_guard.py` (code)
+
+  VS Code guard: snapshots the installed VS Code (bundle, processes), its data folders and one
+  level of the real \~`/Library` folders (metadata only) before a harness session and fails on any
+  change the scratch copy made (its names, its crash reports, its open files under the owner's
+  folders); self-test with planted changes. Why not Lean: Python, not Lean: it runs around the
+  harness from outside both apps and must work without a build. Licence: Apache-2.0. Defines
+  `guard_home`, `roots`, `stat_entry`, `walk`, `app_entries`, `app_processes`, `scan`, `markers`,
+  `own_crash_report`, `lsof_paths`, `compare`, `write`, `read`, `report`, `selftest`, `main`.
+
 : `tests/harness/keys.mjs` (code)
 
   Named-key vocabulary shared by daemon.mjs, cli.mjs and monkey.mjs: the bytes a terminal sends for
@@ -1361,6 +1421,56 @@ file := "Test-suites-and-harness"
 : `tests/harness/README.md` (docs)
 
   How to run the Node harness. Why not Lean: Documentation. Licence: Apache-2.0.
+
+
+# Test data
+%%%
+tag := "non-lean-test-data"
+file := "Test-data"
+%%%
+
+: `tests/parity/vscode/pins.txt` (data)
+
+  The pinned VS Code version, commit, download URL, SHA-256 and size, and the lean4 extension's,
+  read by fetch.sh. Why not Lean: Plain key-value data read by a shell script. Licence: Apache-2.0.
+
+: `tests/fixtures/**` (fixture)
+
+  Inputs of the test suites: Lean projects and files, Markdown, images, VT recordings, web pages,
+  manifests, a miniature VS Code install, highlighting samples in other languages. Why not Lean:
+  Test inputs in the formats under test. Licence: Apache-2.0.
+
+: `tests/engine/fixtures/**` (fixture)
+
+  The engine suite's Lean files and their expected outputs. Why not Lean: Test inputs and expected
+  outputs. Licence: Apache-2.0.
+
+: `tests/scenarios/**` (fixture)
+
+  The terminal scenarios: step files in the harness's own language, run by
+  `tests/pty/test_scenarios.py`. Why not Lean: Test scripts in a small step language read by the
+  harness. Licence: Apache-2.0.
+
+: `tests/gui/*.txt` (fixture)
+
+  The scripted GUI's step files (`IdeilGui/Script.lean` reads them). Why not Lean: Test scripts in
+  the GUI's step language. Licence: Apache-2.0.
+
+: `tests/gui/golden/**` (fixture)
+
+  Golden images of the chrome's stable states (`tests/gui/golden.sh`). Why not Lean: Images.
+  Licence: Apache-2.0.
+
+: `tests/b5/hit-digests.txt` (fixture)
+
+  The GUI hit path's and composed frame's digests per state, written before the view-model refactor
+  and checked by `LeanTests/R6B5aHit.lean`. Why not Lean: A table of digests read by a Lean test.
+  Licence: Apache-2.0.
+
+: `tests/gui/docs_project/**` (fixture)
+
+  A small Lean project the manual's screenshots are taken on. Why not Lean: Test input. Licence:
+  Apache-2.0.
 
 
 # QA and review tools
@@ -1711,51 +1821,6 @@ file := "Manual"
   The index of the theorems about each IDEiL module, written by `scripts/proofs-check.sh` --update;
   `scripts/api-coverage.sh` adds a line from it to each such module's API page. Why not Lean: A
   table read by a shell gate. Licence: Apache-2.0.
-
-
-# Test data
-%%%
-tag := "non-lean-test-data"
-file := "Test-data"
-%%%
-
-: `tests/fixtures/**` (fixture)
-
-  Inputs of the test suites: Lean projects and files, Markdown, images, VT recordings, web pages,
-  manifests, a miniature VS Code install, highlighting samples in other languages. Why not Lean:
-  Test inputs in the formats under test. Licence: Apache-2.0.
-
-: `tests/engine/fixtures/**` (fixture)
-
-  The engine suite's Lean files and their expected outputs. Why not Lean: Test inputs and expected
-  outputs. Licence: Apache-2.0.
-
-: `tests/scenarios/**` (fixture)
-
-  The terminal scenarios: step files in the harness's own language, run by
-  `tests/pty/test_scenarios.py`. Why not Lean: Test scripts in a small step language read by the
-  harness. Licence: Apache-2.0.
-
-: `tests/gui/*.txt` (fixture)
-
-  The scripted GUI's step files (`IdeilGui/Script.lean` reads them). Why not Lean: Test scripts in
-  the GUI's step language. Licence: Apache-2.0.
-
-: `tests/gui/golden/**` (fixture)
-
-  Golden images of the chrome's stable states (`tests/gui/golden.sh`). Why not Lean: Images.
-  Licence: Apache-2.0.
-
-: `tests/b5/hit-digests.txt` (fixture)
-
-  The GUI hit path's and composed frame's digests per state, written before the view-model refactor
-  and checked by `LeanTests/R6B5aHit.lean`. Why not Lean: A table of digests read by a Lean test.
-  Licence: Apache-2.0.
-
-: `tests/gui/docs_project/**` (fixture)
-
-  A small Lean project the manual's screenshots are taken on. Why not Lean: Test input. Licence:
-  Apache-2.0.
 
 
 # Documentation
