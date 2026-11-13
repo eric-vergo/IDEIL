@@ -31,4 +31,9 @@ Branch `wt-tr5` in `../IDEIL-wt-tr5`, from `e048fb13`. Model: Opus.
       passed 0 failed, the 4.34.1 `oldtc` lane ran through its link (load 15-30)
 - [x] 5a. Docs: decision file, QA-GUI, Testing chapter, PURITY + chapter, BUGS QA10-TR501
 - [x] 5b. Quick gate before the merge: QA PASS (quick, 820 s; engine-unit ok on its retry; load 15-55)
-- [ ] 5c. Main merged, rebuilt, own checks again
+- [x] 5c. Main (`2ed307db`) merged without conflicts (it touched none of this package's files); rebuilt with
+      `--wfail` and the test executables; toolchain-suites (self-test and check), trust-suites, `elan-default-check.sh
+      --probe`, purity, api-coverage: PASS
+
+Not run (end-of-round batch): `accept.sh` (its new `elan-default` row included); the golden suite, `gui-smoke.sh`,
+`gui-regress.sh`, `mac-smoke.sh` (they now take their toolchain from the set-up)
