@@ -410,6 +410,9 @@ pending	Theme designer, preview first, in cells	theme-editor
 # TH6 begin
 pending	Theme designer in pixels	theme-editor
 # TH6 end
+# TH15 begin
+pending	Theme designer's preview composed in the GUI	theme-editor
+# TH15 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp

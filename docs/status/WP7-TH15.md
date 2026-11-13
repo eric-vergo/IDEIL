@@ -24,3 +24,15 @@ TH6. Decision file: `docs/decisions/WP7-TH15-compositor.md`.
 ## Steps
 
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake`); build current.
+- [x] 1. Guard recorded on the parent (`13948912`): `tests/th/screen-digests.txt`, 33 states.
+- [x] 2-4. `Draw.frame`, `Draw.designerEmbed`, `screenOf := Draw.frame`, `kick` in `liveResize`,
+      `ChromeOp.translate` in `clipRun`; the cache composes the GUI scene in points; pointing by
+      points, stroke outlines, no caption; the list's pointing hand (`2b7f0103`).
+- [x] 5. `LeanTests/ThCompose.lean` (26 checks, `IDEIL_TH15_ONLY=1`), ThPixel and two theme
+      checks moved to the composed frame, `theme_mouse.txt` (hidden run passes), digest row 25
+      (`dd2180b8`). Planted faults: no kick in the live resize, the hand on the cell's row: each
+      fails its check.
+- [x] 6. Golden `theme_designer` (`golden: PASS`, every existing golden 0 px, watched as the
+      owner's toggle says); timing under the lock (load 11.5): 1440 × 900 within every budget,
+      2560 × 1440 over in four rows; docs, decision, BUGS, API pages.
+- [ ] 7. Gate; main merged; the manual shot `theme-editor`.
