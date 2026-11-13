@@ -469,8 +469,9 @@ def dependsOn (r : ThemeRecipe) (sl : ThemeSlot) : Array Bool := Id.run do
           todo := y :: todo
   return set
 
-/-- Slot `sl`'s style in mode `m`, as `derive` gives it, without deriving the rest: the environment's
-tints and the backgrounds only of the slots it depends on (`dependsOn`), and its own style. -/
+/-- Slot `sl`'s style in mode `m`, as `derive` gives it, without deriving the rest: the
+environment's tints and the backgrounds only of the slots it depends on (`dependsOn`), and its own
+style. -/
 def styleAt (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
   let need := r.dependsOn sl
   let e : Env :=

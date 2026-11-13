@@ -404,6 +404,9 @@ pending	Theme designer's paint provenance	arch-ui-themes-provenance
 # TH5 begin
 pending	Theme designer, preview first, in cells	theme-editor
 # TH5 end
+# TH5b begin
+pending	Theme designer's recipe kept	theme-editor
+# TH5b end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp

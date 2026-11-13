@@ -58,8 +58,7 @@ def next (g : UInt64) (n : Nat) : UInt64 × Nat :=
 /-- A slot's drawn foreground against slot `bg`'s background (the editor's when not explicit) in
 `sp`: Fix's own measure. -/
 def ratioIn (sp : ThemeSpec) (fg bg : ThemeSlot) : Option Float :=
-  let back := (ThemeRules.rgbOf? (sp.get bg).bg).orElse fun _ => ThemeRules.rgbOf? (sp.get .editor).bg
-  match ThemeRules.drawnFg? sp fg, back with
+  match ThemeRules.drawnFg? sp fg, ThemeRecipe.surfaceIn sp bg with
   | some f, some b => some (Ideil.Core.Color.contrast f b)
   | _, _ => none
 
@@ -218,7 +217,8 @@ def fileChecks (ck : Check) : IO Unit := do
         let (s3, _) := answer s3 st (specHash s3.themeSpec) c?
         let r3 := (ted s3).recipe?
         ck "TH5b: a slot line edited outside wins and becomes an override"
-          (c.editedOutside == #[.tokKeyword] && (s3.themeSpec.get .tokKeyword).fg == .rgb 0x12 0xAB 0x34 &&
+          (c.editedOutside == #[.tokKeyword] &&
+            (s3.themeSpec.get .tokKeyword).fg == .rgb 0x12 0xAB 0x34 &&
             (r3.any fun r3 => (r3.override? r3.mode .tokKeyword).isSome && r3.seeds == r.seeds &&
               r3.isPinned .tokNumber))
           s!"{c.editedOutside.map (·.key)}"
@@ -319,7 +319,8 @@ def fixChecks (ck : Check) : IO Unit := do
     let bg := bgs[b]!
     let m := base.mode
     let sp0 := base.derive m
-    let rr := (base.setOverride m fg { sp0.get fg with fg := .rgb cr.toUInt8 cg.toUInt8 cb.toUInt8 })
+    let rr := base.setOverride m fg
+      { sp0.get fg with fg := .rgb cr.toUInt8 cg.toUInt8 cb.toUInt8 }
     let rr := rr.setOverride m bg { (rr.derive m).get bg with
       bg := .rgb br.toUInt8 (br / 2 + 60).toUInt8 (255 - br).toUInt8 }
     let rr := if pin == 0 then rr.pin fg else rr
@@ -435,7 +436,8 @@ def actions (s : State) : Array (String × Event) := Id.run do
 /-- The main thread's cost of every designer key and click (the reducer's step, `kick` included),
 the first edit included, on Dark 2026 in a 140 × 40 terminal: a colour edit at most 4 ms (p95), the
 first one included, and nothing more than 10 ms (the record's budget for a step that decodes the
-visible scene again); and the start-up read of a theme file with and without a recipe. Under the timing lock with the load; above load 33 it retries once
+visible scene again); and the start-up read of a theme file with and without a recipe. Under the
+timing lock with the load; above load 33 it retries once
 and then logs `not comparable` instead of failing. -/
 def runTiming (ck : Check) : IO Unit := do
   -- the designer just opened: no recipe yet (the first edit is kept), and with its recipe
@@ -475,8 +477,8 @@ def runTiming (ck : Check) : IO Unit := do
   let kept := (update fresh (.key (.char 'i'))).1
   let r := ThemeSpec.dark2026Term.designRecipe
   let arrive (i : Nat) : Nat :=
-    let (s', _) := update kept (.app (.themeRecipe (specHash kept.themeSpec + (i / 1000000).toUInt64)
-      r #[]))
+    let key := specHash kept.themeSpec + (i / 1000000).toUInt64
+    let (s', _) := update kept (.app (.themeRecipe key r #[]))
     s'.themeSpec.styles.size
   -- the start-up read: slot lines only, with and without the recipe's lines
   let dir ← Ideil.Rt.IO.createTempDir
@@ -521,8 +523,9 @@ def runTiming (ck : Check) : IO Unit := do
   let over := rows.filter fun (_, _, p) => p > 10
   let line := ", ".intercalate (rows.toList.map fun (n, m, p) => s!"{n} {m}/{p}")
   let ex := s!"recipe arrival with a kept edit {extra[0]!.1}/{extra[0]!.2} ms; start-up read \
-    {extra[1]!.1}/{extra[1]!.2} ms (slot lines only), {extra[2]!.1}/{extra[2]!.2} ms (with a recipe); \
-    before the job, the first edit's fit and derive on the main thread {extra[3]!.1}/{extra[3]!.2} ms"
+    {extra[1]!.1}/{extra[1]!.2} ms (slot lines only), {extra[2]!.1}/{extra[2]!.2} ms (with a \
+    recipe); before the job, the first edit's fit and derive on the main thread \
+    {extra[3]!.1}/{extra[3]!.2} ms"
   IO.println s!"TH5b timing (median/p95 ms, load {load}): {line}; {ex}"
   if load > 33 then
     IO.println s!"TH5b timing: not comparable (load {load})"

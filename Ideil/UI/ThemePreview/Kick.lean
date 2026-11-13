@@ -215,7 +215,8 @@ def kick (s : State) : State × Array Cmd := Id.run do
   -- the designer's recipe, prepared off the main thread when the theme in use has none (a theme
   -- set from outside the designer makes the one it holds stale); edits queued for a theme that
   -- is no longer the one in use are dropped
-  if te.recipe?.isSome && te.recipeFor != key.spec then te := { te with recipe? := none, env? := none }
+  if te.recipe?.isSome && te.recipeFor != key.spec then
+    te := { te with recipe? := none, env? := none }
   if te.recipe?.isNone && te.recipeWant? != some key.spec then
     if te.recipeWant?.isSome && (!te.pending.isEmpty || te.saveWanted) then
       te := { te with pending := #[], saveWanted := false,

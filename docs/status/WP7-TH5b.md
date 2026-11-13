@@ -27,3 +27,20 @@ Spec: the task brief (no block in `docs/PLAN-7.md`). Decision file:
 ## Steps
 
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake` and `manual/.lake`).
+- [x] 1. Fix on both sides (`fixPairIn`, `FixResult`), the drawn surface (`surfaceIn`), `a`
+      (`fixPage`, `fixJointIn`: each value against all its pairs).
+- [x] 2. The recipe job (`AppJob.themeRecipe`), kept edits and Save (`ThemeRecipe.Edit`,
+      `queueEdit`, `recipeMsg`); `ensureRecipe` gone; `styleAt` for the pin's other mode.
+- [x] 3. Save writes the recipe (`saveThemeHome sp r?`); `ThemeFile.save` keeps a file's recipe for
+      its own theme only; outside edits named on the hint row; picker close keeps a seed edit that
+      changes no style (QA10-TH5b-03).
+- [x] 4. Tests: `LeanTests/ThRecipeJobs.lean` (stub: shortcuts, job, file, Fix; th-only: `f` and
+      `a` on Dark 2026, timing), `tests/scenarios/TH5b_theme_recipe_restart.txt`; the theme tests
+      that edit before the recipe feed its answer (`LeanTests.Support.withRecipe`). `ideil-test`
+      1078 / 0, `ideil-gui-test` 4096 / 0, th-only 75 / 0, the scenario passes.
+      Timing (compiled, timing lock, load 17.8): every designer key and click 1.4 to 5.0 ms median,
+      worst p95 7.4 ms; first colour edit 1.10 ms (recipe ready), 0.02 ms (being prepared); before:
+      152.7 ms; start-up read 0.94 ms (no recipe) / 1.04 ms (with), code unchanged.
+- [x] 5. Docs: guide, themes chapter, THEMES.md, FEATURES row, coverage row, decision file, BUGS
+      (QA10-TH5-02 closed; QA10-TH5b-01 to 04), API pages.
+- [ ] 6. Gate: `qa.sh --quick`; main merged; rebuild; own tests again.
