@@ -26,4 +26,9 @@ Spec: the task brief (no PLAN-7 block); the owner's values in the main checkout'
   tuner's SVG and vs a Python re-implementation; outline max 45 / 22.
 - Contrast: weakest 2.6 : 1 (render) / 2.5 : 1 (analytic) at the top of the stem; before 4.6 / 4.5.
 - Drift check: `--check` FAILs with the new script on the old files, PASSes after regenerating.
-- Next: `qa.sh --quick` (gate slot), merge main, rebuild, own checks.
+- Gate: main merged (`e02026f1`), `lake build --wfail` and the test executables rebuilt; own checks after
+  the merge: `icon-sync` PASS, golden.sh 9/9 at 0 px, `ideil-gui-test` 3419/0, purity PASS.
+  `qa.sh --quick` twice (load 45 to 52): every stage ok except `fuzz` (the `web-location` target fails on
+  main's code too: `/%c3%90%2F` shown as `/Ð%2F`; this branch changes no Lean code) and, in the run after
+  the merge, `engine-unit` / `pty` (time limit) and `doc-check` (IdeilGui.olean being rebuilt by the api
+  stage); each re-run alone passed: engine-unit 363/0, pty 252 OK (4 skipped), doc-check PASS.
