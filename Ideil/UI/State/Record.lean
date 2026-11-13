@@ -421,6 +421,10 @@ structure State where
   the split's border): the split view's drag (`SplitView.dragStart`) and the sash's position in
   points when it started; set by the drag's first motion, cleared by its release. -/
   sash? : Option (SplitView.Drag × Nat) := none
+  /-- The window point (points) of the last press, from which a sash drag that it starts is
+  measured (VS Code's sash measures from where the pointer was pressed); `none` without a point
+  (the terminal, scripted cells). -/
+  pressPt? : Option (Nat × Nat) := none
   /-- Scrollbar sliders fading out (VS Code's 800 ms `fade`): the pane and when its slider
   stopped being shown (`State.nowMs` clock); dropped when the fade ends. -/
   sliderFades : Array (Layout.ScrollPane × Nat) := #[]

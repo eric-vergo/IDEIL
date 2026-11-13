@@ -50,15 +50,15 @@ def State.barShownPx (p : LayoutPrefs) (g : PxGeom) : Bool :=
 
 /-- What the point layout lays the window `g` out from (`Layout.Points.Input`): the pane sizes in
 points of the preferences `p` (from the cells while the points are not known yet), the panel's
-automatic height (a third of the window at the default editor font's 18 point rows, at most 10
-rows: `BuildPanel.height`, so a zoom keeps it), the editor groups' proportions. -/
+automatic height (a third of the window's height, as VS Code's first panel size; a height the
+user set, `panelRows` and `panelPt`, is kept), the editor groups' proportions. -/
 def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.Input :=
   let cw := max g.cellW 1
   let ch := max g.cellH 1
   let top := Layout.cardsTop (State.barShownPx p g || g.titleInset > 0) p.banner
   let head := 2 + VsM.paneTitleH
   let panel := match p.panelRows with
-    | none => head + (min 10 (g.winH / 18 / 3) - 1) * 18
+    | none => g.winH / 3
     | some r => if p.panelPt > 0 then p.panelPt else head + (r - min r 1) * ch / 100
   let split : Layout.Points.Split := if s.other?.isNone then .one else
     match p.splitProp with
@@ -207,8 +207,9 @@ def pointSashOf (i : Layout.Points.Input) (k : Drag) : Option (SplitView × Nat 
 
 /-- A sash of the pixel chrome dragged to `pos` (points along its axis: x for the side bar's, the
 infoview's and the split's border, y for the panel's top edge), as VS Code's split views drag a
-sash (`SplitView.dragStart`, `dragTo`, `dragEnd`): the first motion starts the drag at the
-sash's position, every motion resizes from the sizes at the start, the views on either side
+sash (`SplitView.dragStart`, `dragTo`, `dragEnd`): the first motion starts the drag from the
+point where the pointer was pressed (`State.pressPt?`; the sash's position when no press point is
+known), every motion resizes by the pointer's travel from there, the views on either side
 clamped to their limits (the side bar snaps shut more than half its minimum below it, and opens
 again when dragged back), and the new sizes become the panes' (the split's as its proportions).
 Other drags, and `s` without pixel geometry, are unchanged. -/
@@ -218,7 +219,11 @@ def State.sashDragTo (s : State) (k : Drag) (pos : Nat) : State := Id.run do
   let ch := max g.cellH 1
   let i := s.pointInput s.layoutPrefs g
   let some (sv, idx, origin) := pointSashOf i k | return s
-  let (d, start) := s.sash?.getD (sv.dragStart idx, origin + sv.offsets.getD (idx + 1) 0)
+  -- measured from the press, as VS Code's sash: a press beside the border's exact point does not
+  -- make the border jump to the pointer
+  let pressed := s.pressPt?.map fun (x, y) => if k == .panelHeader then y else x
+  let (d, start) := s.sash?.getD
+    (sv.dragStart idx, pressed.getD (origin + sv.offsets.getD (idx + 1) 0))
   let sv := (sv.dragTo d ((pos : Int) - start)).dragEnd
   let at_ (n : Nat) := SplitView.itemAt sv.items n
   let mut p := s.prefs

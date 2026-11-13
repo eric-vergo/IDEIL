@@ -169,6 +169,17 @@ def main : IO UInt32 := do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- FX5 end
+  -- FE13b begin
+  -- `IDEIL_SCROLL_ONLY=1`: the scrolling and layout checks alone (point layout, pixel scrolling in
+  -- the editor and the panes)
+  if (← IO.getEnv "IDEIL_SCROLL_ONLY").isSome then
+    PointLayout.run ck
+    PixelScroll.run ck
+    PaneScroll.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FE13b end
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
