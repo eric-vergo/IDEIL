@@ -99,6 +99,7 @@ import LeanTests.SessionPoints
 import LeanTests.PxEmbed
 import LeanTests.PixelScroll
 import LeanTests.PaneScroll
+import LeanTests.SmoothScroll
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
@@ -174,6 +175,7 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   LeanTests.Library.run ck
   FramePace.run ck
   FrameTraceTests.run ck
+  SmoothScrollTests.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
@@ -752,6 +754,7 @@ def main : IO UInt32 := do
   -- FE13 begin
   PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
+  SmoothScrollTests.run ck  -- FE17: the smooth-scrolling setting and its eases
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio

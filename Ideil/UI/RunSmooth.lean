@@ -231,7 +231,12 @@ def smoothStep (core : State → Event → State × Array Cmd) (s : State) (e : 
     if WheelState.isWheel m && m.easedPt == 0 && (m.amount == 0 || s.wheel.physical) then
       s.wheelNotch core m
     else core s e
-  | .key .. | .app (.command _) => s.keyEase core e
+  | .key .. | .app (.command _) =>
+    let (s', c) := s.keyEase core e
+    -- the setting switched off by this command: every ease at its target at once
+    if s'.smoothScroll || !s'.smooth.active then (s', c) else
+    let (s', c2) := s'.finishEases core
+    (s', c ++ c2)
   | _ => core s e
 
 end State
