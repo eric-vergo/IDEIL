@@ -17,3 +17,13 @@ are not moved here (BP13 moves them).
    (= `wc -l`); Noperthedron 165 files, 13,616 lines: one more than `wc -l` because
    `Noperthedron/Cayley/Soundness/KGapPoly.lean` has no final newline (its last line counts).
    Identity: Rokicki LICENSE → Apache-2.0; Noperthedron has no licence file at its root.
+3. Fork `9dbc39fc` capture (`Stats/Data.lean`, `Stats/Collect.lean`, `RenderModel` fourth
+   member and `stats` overview, `refreshStats` in both generator entry points; test
+   `BlueprintStats`), `e639eaed` MANUAL section and `doc/schemas/project-stats.schema.json`
+   (the test checks the schema's fields against the captured JSON at every level; a drifted
+   schema fails it, checked by hand). Decision file `docs/decisions/WP7-BP9-project-stats.md`.
+4. Test copies `/tmp/rok5-bp9`, `/tmp/noper5-bp9` (APFS clones): VersoBlueprint commit fetched
+   from the local clone into `.lake/packages/VersoBlueprint`, manifest `rev` set to `9dbc39fc`
+   (no `lake update`); `lake build VersoBlueprint vbp`, `lake exe vbp build --reproducible`.
+   The statistics are read back from the generator's compiled C file
+   (`/tmp/bp9-dbg/extract_stats.py`), since no page shows them yet.
