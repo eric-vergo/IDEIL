@@ -53,7 +53,8 @@ def base (w h : Nat) (sp : ThemeSpec) (gui : Bool := false) : State :=
 def feed (s : State) (es : List Event) : State × Array Cmd :=
   es.foldl (fun (s, cs) e => let (s, c) := update s e; (s, cs ++ c)) (s, #[])
 
-/-- The designer's jobs among `cmds` run in place, their answers fed back (`rounds` times, since an
+/-- The designer's jobs among `cmds` (the owner column, the pairs, the recipe) run in place, their
+answers fed back (`rounds` times, since an
 answer can issue another job). -/
 def runJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : State := Id.run do
   let mut s := s
@@ -71,9 +72,17 @@ def runJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : State := Id.run
         let (s', c') := update s (.app (.themePairs keys (runProbe ids size fe sp caps m)))
         s := s'
         next := next ++ c'
+      | .io (.themeRecipe sp _ key) =>
+        let (s', c') := update s (.app (.themeRecipe key sp.designRecipe #[]))
+        s := s'
+        next := next ++ c'
       | _ => pure ()
     cmds := next
   return s
+
+/-- `LeanTests.Support.withRecipe`: the designer's recipe for the theme in use, as its job answers.
+-/
+def withRecipe (s : State) : State := LeanTests.Support.withRecipe s
 
 /-- The designer opened on `s` (its first step run, the jobs not). -/
 def openD (s : State) : State × Array Cmd :=
@@ -384,7 +393,6 @@ load 33 it retries once and then logs `not comparable` instead of failing. -/
 def runTiming (ck : Check) : IO Unit := do
   let (s0, cs) := openD (base 140 40 .ideilDark)
   let s0 := runJobs s0 cs
-  let (s0, _) := s0.ensureRecipe
   let s0 := s0.select (.seed .keyword)
   let (s0, _) := update s0 (.focus true)
   let nudge (i : Nat) : Nat :=

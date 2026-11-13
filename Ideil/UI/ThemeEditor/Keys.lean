@@ -17,7 +17,8 @@ Keys with the designer focused (before the key map, which never sees them):
   foreground (or the selected slot's other channel);
 - `r` reset the slot to its rule, `p` pin or unpin it, `l` link it to the value it follows (or
   unlink it), `g` go to that value ("go to source"), `f` fix the selected value's worst failing pair
-  (lightness only, never a pin);
+  (lightness only, never a pin; on the other side of the surface when its own side cannot reach
+  the target), `a` fix every failing pair on the page the same way;
 - `z` / `Z` undo / redo, `s` / `S` next / previous scene, `Ctrl-S` save;
 - `c`: the colour-blindness view, not available yet;
 - `i` / `u` toggle italic / underline, `d` / `D` the foreground / background to the default colour.
@@ -176,43 +177,71 @@ def resetSel (s : State) : State × Array Cmd :=
   match s.cur.themeEd.sel with
   | .seed _ => (s.hintMsg "r resets a slot to its rule; a seed has no rule", #[])
   | .slot k _ =>
-    let (s, r) := s.ensureRecipe
-    let (s, c) := s.applyRecipe (r.reset r.mode k) (.slot k)
-    (s.hintMsg s!"{k.key}: reset to its rule ({sourceOf s k})", c)
+    match s.recipeNow? with
+    | none => (s.queueEdit (.reset k) s!"{k.key}: reset", #[])
+    | some r =>
+      let (s, c) := s.applyEdit r (.reset k)
+      (s.hintMsg s!"{k.key}: reset to its rule ({sourceOf s k})", c)
 
 /-- `p`: pin the selected slot, or unpin it. -/
 def pinSel (s : State) : State × Array Cmd :=
   match s.cur.themeEd.sel with
   | .seed _ => (s.hintMsg "p pins a slot", #[])
   | .slot k _ =>
-    let (s, r) := s.ensureRecipe
-    let pinned := r.isPinned k
-    let (s, c) := s.applyRecipe (if pinned then r.unpin k else r.pin k) (.slot k)
-    let te := s.cur.themeEd
-    -- a pin changes no colour: the recipe is kept even when the theme is the same
-    let s := s.setThemeEd { te with recipe? := some (if pinned then r.unpin k else r.pin k) }
-    (s.hintMsg s!"{k.key}: {if pinned then "unpinned" else "pinned (Fix never moves it)"}", c)
+    match s.recipeNow? with
+    | none => (s.queueEdit (.togglePin k) s!"{k.key}: pin", #[])
+    | some r =>
+      let pinned := r.isPinned k
+      let (s, c) := s.applyEdit r (.togglePin k)
+      (s.hintMsg s!"{k.key}: {if pinned then "unpinned" else "pinned (Fix never moves it)"}", c)
 
 /-- `l`: link the selected slot to the value it follows, or unlink it. -/
 def linkSel (s : State) : State × Array Cmd :=
   match s.cur.themeEd.sel with
   | .seed _ => (s.hintMsg "l links a slot", #[])
   | .slot k _ =>
-    let (s, r) := s.ensureRecipe
-    match r.linkOf? k with
-    | some t =>
-      let (s, c) := s.applyRecipe (r.unlink k) (.slot k)
-      (s.hintMsg s!"{k.key}: no longer linked to {t.key}", c)
-    | none =>
-      match s.sourceOfSel? with
-      | some sel =>
-        let t := sel.slotOf
-        match r.link? k t with
-        | some r' =>
-          let (s, c) := s.applyRecipe r' (.slot k)
+    let to? := s.sourceOfSel?.map (·.slotOf)
+    match s.recipeNow? with
+    | none => (s.queueEdit (.toggleLink k to?) s!"{k.key}: link", #[])
+    | some r =>
+      match r.linkOf? k with
+      | some t =>
+        let (s, c) := s.applyEdit r (.toggleLink k none)
+        (s.hintMsg s!"{k.key}: no longer linked to {t.key}", c)
+      | none =>
+        match to? with
+        | some t =>
+          if (r.link? k t).isNone then
+            (s.hintMsg s!"{k.key}: a link to {t.key} would make a cycle", #[]) else
+          let (s, c) := s.applyEdit r (.toggleLink k (some t))
           (s.hintMsg s!"{k.key}: linked to {t.key}", c)
-        | none => (s.hintMsg s!"{k.key}: a link to {t.key} would make a cycle", #[])
-      | none => (s.hintMsg s!"{k.key} follows no other value to link to", #[])
+        | none => (s.hintMsg s!"{k.key} follows no other value to link to", #[])
+
+/-- The slots Fix works on for measured pair `p` of slot channel `k`/`ch`: the foreground's slot
+and the slot whose background is drawn under it (Fix measures against it). -/
+def fixSlots (p : Paint.Pair) (k : ThemeSlot) (ch : Paint.Channel) : ThemeSlot × ThemeSlot :=
+  let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
+  let bgSlot := match p.bg.drawn with
+    | .slot b .bg => b
+    | _ => ((paintSlot? p.bg).map (·.1)).getD .editor
+  (fgSlot, bgSlot)
+
+/-- The hint row's text for what Fix did to slot `fg` on slot `bg` (`wasDefault`: its foreground
+was the default colour). -/
+def fixNote (fg bg : ThemeSlot) (target : Float) (wasDefault : Bool) :
+    ThemeRecipe.FixResult → String
+  | .fixed _ _ flipped =>
+    let side := if flipped then
+      ", to the other side of the surface (no lightness on its own side reaches the target)"
+      else ""
+    let note := if wasDefault then " (it gets its own colour, an override)" else ""
+    s!"Fixed {fg.key} on {bg.key}: lightness only{side}{note}"
+  | .meets => s!"{fg.key} on {bg.key} already meets {ratioText target}"
+  | .pinned => s!"{fg.key} is pinned: Fix never moves a pin (p unpins it)"
+  | .notExplicit => s!"{fg.key} on {bg.key}: no explicit colour to measure, nothing to fix"
+  | .unreachable w b =>
+    s!"{fg.key} on {bg.key}: no lightness reaches {ratioText target} on that surface \
+      (white gives {ratioText w}, black {ratioText b}); change the surface instead"
 
 /-- `f`: fix the selected value's worst failing measured pair, in lightness only. -/
 def fixSel (s : State) : State × Array Cmd :=
@@ -232,20 +261,66 @@ def fixSel (s : State) : State × Array Cmd :=
       match worstBad with
       | none => (s.hintMsg s!"{te.sel.name}: no failing pair", #[])
       | some (p, _) =>
-        let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
-        -- the surface whose value is drawn there (Fix measures against it)
-        let bgSlot := match p.bg.drawn with
-          | .slot b .bg => b
-          | _ => ((paintSlot? p.bg).map (·.1)).getD .editor
-        let (s, r) := s.ensureRecipe
-        let wasDefault := (s.themeSpec.get fgSlot).fg == .default
-        let r' := r.fixPair fgSlot bgSlot p.role.target
-        if r' == r then
-          (s.hintMsg s!"{fgSlot.key}: pinned, or not an explicit colour Fix can move", #[]) else
-        let (s, cmds) := s.applyRecipe r' (.slot fgSlot)
-        let note := if wasDefault then " (it gets its own colour, an override)" else ""
-        (s.hintMsg s!"Fixed {fgSlot.key} on {bgSlot.key}: lightness only{note}", cmds)
+        let (fgSlot, bgSlot) := fixSlots p k ch
+        let target := p.role.target
+        match s.recipeNow? with
+        | none =>
+          (s.queueEdit (.fix fgSlot bgSlot target) s!"Fix {fgSlot.key} on {bgSlot.key}", #[])
+        | some r =>
+          let wasDefault := (s.themeSpec.get fgSlot).fg == .default
+          let res := r.fixPairIn s.themeSpec fgSlot bgSlot target
+          let (s, cmds) := s.applyEdit r (.fix fgSlot bgSlot target)
+          (s.hintMsg (fixNote fgSlot bgSlot target wasDefault res), cmds)
   | .slot _ _, none => (s.hintMsg "The preview is not ready", #[])
+
+/-- The most passes `fixPage` makes over a page's failing pairs (a fix on one surface can undo
+one on another). -/
+def fixPagePasses : Nat := 4
+
+/-- `a`: fix every failing measured pair on the page, each as `f` would (lightness of the
+foreground only, never a pin), as one edit; the hint row counts what was fixed and what Fix cannot
+fix (pinned, or out of reach on that surface). -/
+def fixPage (s : State) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  match te.preview.bind failures with
+  | none => (s.hintMsg "The scenes are being measured; try again in a moment", #[])
+  | some fs =>
+    let todo := (failuresOn fs te.page).filterMap fun (p, _) =>
+      (paintSlot? p.fg).map fun (k, ch) => (fixSlots p k ch, p.role.target)
+    if todo.isEmpty then (s.hintMsg s!"{te.page.label}: no failing pair", #[]) else
+    match s.recipeNow? with
+    | none =>
+      let s := todo.foldl (init := s) fun s ((fg, bg), t) =>
+        s.queueEdit (.fix fg bg t) s!"Fix all on {te.page.label}"
+      (s, #[])
+    | some r0 => Id.run do
+      -- one re-derive per fix, of what it reaches; the theme set once, as one undo entry
+      let mut r := r0
+      let mut (sp, e) := (s.themeSpec, te.env?.getD (ThemeRecipe.env r0 r0.mode))
+      let mut fixed : Array ThemeSlot := #[]
+      let mut left := 0
+      for _ in [0:fixPagePasses] do
+        let mut moved := false
+        left := 0
+        for ((fg, bg), t) in todo do
+          match r.fixPairIn sp fg bg t with
+          | .fixed r' _ _ =>
+            let (sp', e') := rederive r' e sp (.slot fg)
+            r := r'
+            sp := sp'
+            e := e'
+            moved := true
+            unless fixed.contains fg do fixed := fixed.push fg
+          | .meets => pure ()
+          | _ => left := left + 1
+        if !moved then break
+      if fixed.isEmpty then
+        return (s.hintMsg s!"{te.page.label}: Fix can move none of the {todo.size} failing \
+          pairs (pinned, or out of reach on their surface)", #[])
+      let (s, c) := s.applyDerived r0 r sp e
+      let tail := if left == 0 then "" else s!"; {left} Fix cannot fix (pinned, or out of reach)"
+      return (s.hintMsg s!"{te.page.label}: fixed {fixed.size} {if fixed.size == 1 then "value"
+        else "values"}, lightness only{tail}", c)
 
 /-- Show scene `d` steps on from the one shown. -/
 def stepScene (s : State) (d : Int) : State :=
@@ -316,7 +391,7 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
   | none => (s, c)
   | some sp0 =>
     let s := s.setThemeEd { te with specAtOpen? := none }
-    if s.themeSpec.styles == sp0.styles then
+    if s.themeSpec.styles == sp0.styles && s.cur.themeEd.pending.isEmpty then
       -- unchanged: the theme, its recipe and the history as before the picker opened
       match te.undo.back? with
       | some sn =>
@@ -331,10 +406,6 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
 def toggleSlotFlag (s : State) (j : Nat) : State × Array Cmd :=
   let sl := s.selectedSlot
   s.setSlotStyle sl (ColorPicker.toggleFlag (s.themeSpec.get sl) j)
-
-/-- Save from the designer (`AppJob.saveThemeHome`). -/
-def saveThemeEd (s : State) : State × Array Cmd :=
-  (s.hintMsg "Saving theme…", #[.io (.saveThemeHome s.themeSpec)])
 
 /-- Open the theme designer tab (or switch to it). -/
 def openThemeEditor (s : State) : State × Array Cmd :=
@@ -410,6 +481,7 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | 'p' => some s.pinSel
       | 'l' => some s.linkSel
       | 'f' => some s.fixSel
+      | 'a' => some s.fixPage
       | 'z' => some s.undoTheme
       | 'Z' => some s.redoTheme
       | 's' => pure' (s.stepScene 1)
