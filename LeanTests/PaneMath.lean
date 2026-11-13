@@ -25,7 +25,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`IDEIL_TX6_ONLY=1`: these checks alone;
    widths and themes; the preview at every width; the hover); an unchanged pane hands the frame
    the very layout it kept; scrolling the infoview, the preview or the hover lays nothing out, so
    a frame's layout cost does not grow with the content's length while it is only scrolled.
-5. **timing** (`IDEIL_TX6_TIMING=1`, printed): opening a hover with ten formulas and an infoview
+5. **timing** (`scrollTiming`, a timing unit): a scrolled frame's cost against the content's length;
+   with `IDEIL_TX6_TIMING=1` printed: opening a hover with ten formulas and an infoview
    update with fifty, against the same contents without formulas.
 -/
 
@@ -341,21 +342,6 @@ private def scrollChecks (check : Check) : IO Unit := do
   check "scroll: wheeling the hover lays nothing out (the kept flow)"
     ((sv.hover?.any (·.scrollPt > 0)) && match sv.hoverFlow, f0 with
       | some (_, a), some (_, b) => samePtr a b | _, _ => false) ""
-  -- the frame's cost does not follow the content's length while scrolled
-  let time (s : State) : IO Nat := do
-    let t0 ← IO.monoNanosNow
-    let mut s := s
-    let mut acc := 0
-    for _ in [0:10] do
-      s := PaneScroll.wheel s (r.x + 60) (r.y + 40)
-      acc := acc + (frameOf s).chrome.size
-    let t1 ← IO.monoNanosNow
-    return (t1 - t0) / 10000 + acc % 1
-  let small ← time (evalScene 600)
-  let big ← time s0
-  IO.println s!"tx6: infoview frame while scrolled: 600 numbers {small} µs, 6000 numbers {big} µs"
-  check "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
-    (big ≤ 3 * small + 3000) s!"{small} {big}"
 
 /-! ## Timing -/
 
@@ -401,13 +387,36 @@ private def timingRun : IO Unit := do
   IO.println s!"tx6 timing: hover open (prepareFrame + frame) with 10 formulas {hF} µs, \
     without {hN} µs; infoview update with 50 formulas {iF} µs, without {iN} µs (medians of 15)"
 
-/-- Every check of the module. -/
+/-- The frame's cost while the infoview is only scrolled does not follow the content's length (a
+timing unit: run in the gate's timing stage under the timing lock). -/
+def scrollTiming (check : Check) : IO Unit := do
+  let s0 := evalScene 6000
+  let some p := (layout s0).px | check "scroll timing: geometry" false ""; return
+  let some t := p.tiles.find? (·.name == "infoview") | check "scroll timing: tile" false ""; return
+  let r := p.tileRect t
+  -- the frame's cost does not follow the content's length while scrolled
+  let time (s : State) : IO Nat := do
+    let t0 ← IO.monoNanosNow
+    let mut s := s
+    let mut acc := 0
+    for _ in [0:10] do
+      s := PaneScroll.wheel s (r.x + 60) (r.y + 40)
+      acc := acc + (frameOf s).chrome.size
+    let t1 ← IO.monoNanosNow
+    return (t1 - t0) / 10000 + acc % 1
+  let small ← time (evalScene 600)
+  let big ← time s0
+  IO.println s!"tx6: infoview frame while scrolled: 600 numbers {small} µs, 6000 numbers {big} µs"
+  check "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
+    (big ≤ 3 * small + 3000) s!"{small} {big}"
+  if (← IO.getEnv "IDEIL_TX6_TIMING").isSome then timingRun
+
+/-- Every check of the module (the timing checks: `scrollTiming`). -/
 def run (check : Check) : IO Unit := do
   infoChecks check
   hoverChecks check
   linkChecks check
   cacheChecks check
   scrollChecks check
-  if (← IO.getEnv "IDEIL_TX6_TIMING").isSome then timingRun
 
 end LeanTests.PaneMath

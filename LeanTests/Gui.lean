@@ -168,6 +168,7 @@ and the pane scrolling they touch, alone, with the exit code; `none` otherwise. 
 def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_TX6_ONLY").isNone then return none
   LeanTests.PaneMath.run ck
+  LeanTests.PaneMath.scrollTiming ck
   PaneScroll.run ck
   LeanTests.TexBackend.run ck
   let res ← r.get
@@ -783,6 +784,7 @@ def main : IO UInt32 := units% do
   -- TX9 end
   -- TX6 begin
   LeanTests.PaneMath.run ck  -- formulas in hovers and the infoview, the panes' layout cache
+  LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
   -- TX6 end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
