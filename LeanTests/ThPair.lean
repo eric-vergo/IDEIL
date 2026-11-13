@@ -394,6 +394,23 @@ def guiChecks (ck : Check) : IO Unit := do
     | _, _, _, _ => "missing"
   ck "TH9 GUI: the Pair view embeds the scene twice, each resolved with its own mode's palette"
     (es.size == 2 && ok) s!"{es.size} embeds: {why}"
+  -- no tile of an embed reaches past its points (a scene's grid is wider than the points it is
+  -- composed at): with two previews one would draw over the other
+  let overrun (t : State) : Array String := Id.run do
+    let f := Draw.frame t
+    let some g := t.pxGeom | return #["no geometry"]
+    let mut bad := #[]
+    for e in Draw.designerEmbeds t do
+      for q in [0:f.tiles.size / 6] do
+        let n (i : Nat) := f.tiles[6 * q + i]!
+        if e.x ≤ n 4 && n 4 < e.x + e.w && e.y ≤ n 5 && n 5 < e.y + e.h then
+          let right := n 4 + n 2 * g.cellW / 100
+          if right > e.x + e.w + g.cellW / 100 then
+            bad := bad.push s!"tile at {n 4} {n 5}, {n 2} cells, ends at {right} past {e.x + e.w}"
+    return bad
+  let bad := overrun s ++ overrun (ThPixel.feedG s [k 'P'])
+  ck "TH9 GUI: no tile of an embedded scene reaches past the embed (one preview or two)"
+    bad.isEmpty s!"{bad}"
   ck "TH9 GUI: the second embed's colours are resolved: no palette-relative colour reaches the host"
     (es[1]?.any fun e => e.frame.chrome.all fun op =>
       (Paint.opColor op).all fun (c, _, _) => c matches .rgb ..) ""
