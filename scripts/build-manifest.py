@@ -79,21 +79,25 @@ def sha256_file(path):
 
 
 def mapped(path):
-    """A path as a manifest records it: relative under the repository, `~/...` under the home."""
-    p = os.path.realpath(path) if os.path.exists(path) else path
-    for base, name in ((ROOT, "."), (os.path.realpath(ROOT), "."), (HOME, "~"), (os.path.realpath(HOME), "~")):
-        if p == base:
-            return name
-        if p.startswith(base + "/"):
-            return name + p[len(base):]
-    return p
+    """A path as a manifest records it: relative under the repository, `~/...` under the home,
+    else as given."""
+    for p in (path, os.path.realpath(path)):
+        for base, name in ((ROOT, "."), (os.path.realpath(ROOT), "."), (HOME, "~"), (os.path.realpath(HOME), "~")):
+            if p == base:
+                return name
+            if p.startswith(base + "/"):
+                return name + p[len(base):]
+    return path
 
 
 def run(cmd, cwd=None):
-    """The first line of a command's output (stdout, else stderr), or '' when it cannot run."""
+    """The first line of a command's output (stdout, else stderr), or '' when it cannot run or
+    fails."""
     try:
         r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
+        return ""
+    if r.returncode != 0:
         return ""
     out = (r.stdout.strip() or r.stderr.strip()).splitlines()
     return out[0].strip() if out else ""
@@ -160,12 +164,14 @@ def normal_macho(data):
 
 
 def file_entry(path):
-    """The outputs entry of one file: its normalised sha256, its size, whether it is Mach-O."""
+    """The outputs entry of one file: the sha256 and size of its normalised bytes (a Mach-O file's;
+    any other file's as shipped), whether it is Mach-O."""
     with open(path, "rb") as f:
         data = f.read()
     macho = macho_load_commands(data) is not None
-    return {"sha256": sha256_bytes(normal_macho(data)) if macho or MARKER in data else sha256_bytes(data),
-            "bytes": len(data), "macho": macho}
+    if macho:
+        data = normal_macho(data)
+    return {"sha256": sha256_bytes(data), "bytes": len(data), "macho": macho}
 
 
 def raylib_pin():

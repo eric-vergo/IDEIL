@@ -101,11 +101,12 @@ source_url() {
 }
 
 # entries DIR: the manifest's entry lines for the files under DIR named by stdin
+# (one python3 run for all the files: a shasum and a wc per file took seconds)
 entries() {
-  local f
-  while read -r f; do
-    printf '%s  %s  %s\n' "$(shasum -a 256 "$1/$f" | cut -d' ' -f1)" "$(wc -c <"$1/$f" | tr -d ' ')" "$f"
-  done
+  python3 -I -c 'import hashlib, os, sys
+for f in sys.stdin.read().splitlines():
+    data = open(os.path.join(sys.argv[1], f), "rb").read()
+    print(f"{hashlib.sha256(data).hexdigest()}  {len(data)}  {f}")' "$1"
 }
 
 case "${1:-}" in
