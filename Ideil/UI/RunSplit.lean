@@ -117,11 +117,12 @@ def editorWidth (s : State) : Nat :=
   let l := layout s
   s.cols - l.sidebar.w - l.infoview.w
 
-/-- `some message` when the window has no room for two groups. -/
+/-- `some message` when the terminal has no room for two groups. With pixel chrome a split is
+never refused, as in VS Code: below the groups' minimums the panes overflow the window. -/
 def splitRefused? (s : State) : Option String :=
   -- the infoview yields to a split (`layout`), so only the sidebar counts
   let w := editorWidth (s.setShowGoals false)
-  if w ≥ Layout.splitMinCols then none
+  if s.pxGeom.isSome || w ≥ Layout.splitMinCols then none
   else some s!"Split needs at least {Layout.splitMinCols} editor columns (now {w})"
 
 /-- A blank untitled tab named like File > New File's (`untitled-N.lean`, over both groups). -/
@@ -311,21 +312,10 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       let ew := s.editorWidth
       let w :=
         max Layout.splitMinGroup (min (right - min right m.col) (ew - min ew Layout.splitMinGroup))
-      -- with a point-exact split the border follows the pointer by points
-      match s.pxGeom, m.pt, l.px with
-      | some g, some (x, _), some p =>
-        if p.splitCol == 0 then
-          some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[]) else
-        let cw := max g.cellW 1
-        let gr := p.splitX + p.splitRightPt
-        let lo := Layout.splitMinGroup * cw / 100
-        let pt := max lo (min (gr - min gr x) (p.splitRoom - min p.splitRoom lo))
-        some
-          ({ s with prefs :=
-                      { s.prefs with splitPt := pt,
-                                     splitWidth := max Layout.splitMinGroup
-                                       (Layout.splitCellsOf pt cw) } }.ensureVisible, #[])
-      | _, _, _ =>
+      -- with pixel chrome the border follows the pointer by points (the groups' split view)
+      match s.pxGeom, m.pt with
+      | some _, some (x, _) => some (s.sashDragTo .splitBorder x, #[])
+      | _, _ =>
       some ({ s with prefs := { s.prefs with splitWidth := w } }.ensureVisible, #[])
     | some (.tab i) =>
       let s := s.tabDragAutoScroll m  -- the strip scrolls at its ends
@@ -337,7 +327,7 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
     | _ => none
   | .release =>
     match s.drag with
-    | some .splitBorder => some ({ s with drag := none }, #[])
+    | some .splitBorder => some ({ s with drag := none, sash? := none }, #[])
     | some (.tab i) =>
       let name := (s.docs[i]?.map (·.tabName)).getD ""
       let over := s.overDropTarget m.col m.row

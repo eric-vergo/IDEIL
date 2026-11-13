@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Ideil.UI.App
+import Ideil.UI.PxFrame
 import Ideil.UI.EngineWorkers
 
 open Verso.Genre Manual
@@ -29,7 +30,8 @@ both front ends.
 tag := "arch-ui-views-layout"
 %%%
 
-{name}`Ideil.UI.Layout.compute` is geometry and nothing else: from the layout preferences
+In the terminal the layout is computed in cells. {name}`Ideil.UI.Layout.compute` is geometry and
+nothing else: from the layout preferences
 ({name}`Ideil.UI.LayoutPrefs`: which panes are shown and how wide, the panel's height, the command
 bar, the chrome switches), the window size, the number of open documents and the build panel, it
 computes a {name}`Ideil.UI.Layout`, one {name}`Ideil.UI.Rect` per pane:
@@ -47,11 +49,11 @@ computes a {name}`Ideil.UI.Layout`, one {name}`Ideil.UI.Rect` per pane:
 
 {name}`Ideil.UI.layout` feeds it the state, and every view, every mouse rule and every
 scroll computation reads the same rectangles, so a pane is never drawn in one place and hit in
-another. When space runs out, the panes give way in a fixed order: the panel below twelve rows, the
-side bar below a hundred columns, the infoview when it no longer fits beside a usable editor; a
-window below the minimum shows one line saying so. The terminal tests pin the geometry of a plain
-80 × 24 terminal: the text at column 6, 74 wide and 22 high, the message line on row 22 and the
-status bar on row 23.
+another. When space runs out in the terminal, the panes give way in a fixed order: the panel below
+twelve rows, the side bar below a hundred columns, the infoview when it no longer fits beside a
+usable editor; a window below the minimum shows one line saying so. The terminal tests pin the
+geometry of a plain 80 × 24 terminal: the text at column 6, 74 wide and 22 high, the message line
+on row 22 and the status bar on row 23.
 
 ```lean (name := uiLayoutEx)
 open Ideil.UI in
@@ -73,9 +75,9 @@ open Ideil.UI in
 {name}`Ideil.UI.Layout.hit` answers the other question, which region a cell belongs to — the text,
 the gutter, a border, a tab, a panel row — and is where the reducer's mouse rules start. In the GUI
 a border's hit takes one more cell on each side, since a one-cell border is hard to grab with a
-pointer. With pixel chrome the GUI also keeps each pane's size in points, because a zoom changes
-the cell size and the panes should keep their size on screen; the state keeps the two in step, and
-the layout hands the points to the pixel layout only while the cells shown are the preference's.
+pointer. With pixel chrome the same {name}`Ideil.UI.Layout` is produced the other way round: the
+panes are laid out in points and the cells are derived from them
+({ref "arch-ui-views-points"}[The Point Layout]).
 
 # The Split View
 %%%
@@ -123,6 +125,72 @@ state: every view within its limits, the sizes summing to the container whenever
 allow, a resize that changes only the High view while it stays within its limits, a layout to
 another size and back that returns the first sizes when nothing was clamped, and a proportional
 layout that depends only on the saved proportions.
+
+# The Point Layout
+%%%
+tag := "arch-ui-views-points"
+%%%
+
+With pixel chrome {name}`Ideil.UI.layout` does not start from a cell grid. It lays the window out
+in points with three split views ({api}`Ideil.UI.Layout.Points`), as VS Code's workbench does:
+
+: The root row
+
+  The activity bar (fixed), the side bar (Low, at least 170 points, snap), a gap, the editor part
+  (High, at least its groups' minimum), the infoview (Low, at least 170 points) and the window's
+  margin. A window resize therefore goes to the editor part alone while every group is wider than
+  220 points, so the editor's left edge and its text do not move; then the side bar gives way,
+  then the infoview. Below the sum of the minimums the views overflow the window and are cut off
+  at its right edge. Nothing is hidden by a resize.
+
+: The editor groups
+
+  A proportional split view inside the editor part: two groups keep the ratio they were given,
+  each at least 220 points wide.
+
+: The editor column
+
+  The editor card (High, at least 70 points high), a gap and the panel card (at least 77 points),
+  between the cards' top edge, under the title row and the trust banner, and their bottom edge.
+
+```lean (name := uiPointsEx)
+open Ideil.UI Layout.Points in
+#eval do
+  for w in [1500, 800, 700, 600] do
+    let pn := panes
+      { winW := w, top := 32, bottom := 868, side := 300,
+        sideShown := true, split := .even }
+    let (a, b, c) := (pn.side, pn.left, pn.right)
+    IO.println s!"{w}: side {a}, groups {b} + {c}"
+```
+
+```leanOutput uiPointsEx
+1500: side 300, groups 571 + 571
+800: side 300, groups 221 + 221
+700: side 202, groups 220 + 220
+600: side 170, groups 220 + 220
+```
+
+The cells follow ({name}`Ideil.UI.Layout.Points.cells`): each pane gets the columns that fit in
+its points, the editor the rows that fit in its card under the tab strip and the breadcrumbs, the
+panel the rows under its header; what is left over, less than one cell, is a padding inside the
+pane. The reducer's grid is the sum of the panes' cells, so it is a result of the layout, and the
+state's `cols` and `rows` only cache it. {name}`Ideil.UI.Layout.compose` then places the cards at
+the panes' points ({ref "arch-ui-chrome-layout"}[Units and the Composed Layout]).
+
+The split views are not kept in the state. Each layout rebuilds them from the panes' sizes in
+points (the layout preferences) and the window's size, which gives what VS Code's long-lived split
+views give, because a change of size goes to the editor part first and that part has no maximum,
+so it always holds what the others leave. For that, the sizes a layout gives become the panes'
+sizes once a frame ({name}`Ideil.UI.State.syncPanePts`): a side bar that gave way to a narrow
+window keeps that width when the window grows again, as in VS Code. A rebuilt split view that
+already fills the window, with every view inside its limits, is used as it stands
+({name}`Ideil.UI.Layout.Points.laidOut`): the layout runs many times a frame, and this is every
+frame in which no pane gives way. The layout is thus a function of the state and a size in points
+and nothing else, and {name}`Ideil.UI.PxFrame.sized` lays a state out for any rectangle. A dragged
+border goes through the same split views ({name}`Ideil.UI.State.sashDragTo`): the drag starts at
+the pane's edge, every motion resizes from the sizes the drag began with, and the side bar snaps
+shut more than half its minimum below 170 points.
 
 # Drawing a Frame
 %%%
@@ -259,7 +327,9 @@ tag := "arch-ui-views-tests"
 %%%
 
 The layout is tested at many sizes, including the collapse thresholds and the pinned 80 × 24
-geometry; the views by rendering states and comparing rows of text, styles and decorations; the
+geometry; the point layout through the stub shell's own frames (a window dragged from 1500 to 600
+points, sash drags by pointer events, the derived cells at three cell sizes); the views by
+rendering states and comparing rows of text, styles and decorations; the
 highlight cache by comparing incremental results with a full re-lex after random edits. The pty
 suite compares the terminal editor's whole screen with expected text, and the GUI's golden images
 compare the composed frames ({ref "arch-testing-gui"}[Scripted GUI Runs]).
@@ -278,6 +348,10 @@ tag := "arch-ui-views-modules"
 
   VS Code's split-view layout of a row or a column of panes, in any unit: layout by priority or
   proportion, sash drags with snap, hidden views with their cached size, the workbench part table.
+
+: {api}`Ideil.UI.Layout.Points`
+
+  The GUI's layout in points on three split views, and the cell layout derived from it.
 
 : {api}`Ideil.UI.State.Layout`, {api}`Ideil.UI.State.Frame`, {api}`Ideil.UI.State.TabStrip`
 

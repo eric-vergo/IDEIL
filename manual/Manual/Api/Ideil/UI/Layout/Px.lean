@@ -78,8 +78,6 @@ tag := "api-Ideil.UI.Layout.Px-defs"
 
 {apiDecl Ideil.UI.PxGeom.windowFor}
 
-{apiDecl Ideil.UI.PxGeom.composedCols}
-
 {apiDecl Ideil.UI.PxLayout.colX}
 
 {apiDecl Ideil.UI.Layout.splitCellsOf}

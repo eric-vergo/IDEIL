@@ -35,10 +35,10 @@ keeps the active tab and each list tab's own selection and scroll; the header na
 the active one in brackets, and a tab may show a row of buttons. The Build tab's data
 ({name}`Ideil.UI.BuildPanel`) is owned by the engine bridge, which runs `lake build` and parses its
 output; only its visibility and selection belong to the reducer. The pane takes a third of the
-rows, at most ten, and is not drawn at all below twelve rows, so the editor always keeps most of a
-small terminal. The Problems rows are computed from the state on demand (every open document's
-diagnostics, then the build's entries for files that are not open), never stored, so they cannot
-go stale.
+rows, at most ten, and in the terminal is not drawn at all below twelve rows, so the editor always
+keeps most of a small terminal. The Problems rows are computed from the state on demand (every
+open document's diagnostics, then the build's entries for files that are not open), never stored,
+so they cannot go stale.
 
 # The File Tree
 %%%

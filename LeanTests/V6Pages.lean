@@ -200,7 +200,7 @@ private def tabThumb (check : Check) : IO Unit := do
 /-- The infoview tile's x after syncing the panes and fitting the grid at cell size `g`. -/
 def infoX (s : State) (g : PxGeom) : State × Nat :=
   let s := { s with pxGeom := some g }.syncPanePts
-  let (c, r) := PxFrame.fitGrid s g
+  let (c, r) := PxFrame.gridFor s g
   let s := { s with cols := c, rows := r }
   (s, (((layout s).px.get!.tiles.find? (·.name == "infoview")).map (·.x)).getD 0)
 

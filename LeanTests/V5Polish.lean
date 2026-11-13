@@ -109,14 +109,14 @@ private def panes (check : Check) : IO Unit := do
   -- zoom: a bigger cell; the cells follow the points, the card keeps its width
   let g2 := { g with cellW := g.cellW * 15 / 12, cellH := g.cellH * 15 / 12, fontPt := 15 }
   let s2 := { s with pxGeom := some g2 }.syncPanePts
-  let (c2, r2) := PxFrame.fitGrid s2 g2
+  let (c2, r2) := PxFrame.gridFor s2 g2
   let s2 := { s2 with cols := c2, rows := r2 }
   check "V5 panes: after a zoom the side bar card keeps its points (VIS-046)"
     ((layout s2).px.get!.sidebar.w == w0 && s2.prefs.sidebarPt == s.prefs.sidebarPt &&
      s2.prefs.sidebarWidth == (s.prefs.sidebarPt * 100 + g2.cellW / 2) / g2.cellW)
      s!"{w0} {(layout s2).px.get!.sidebar.w}"
   check "V5 panes: the editor card starts after it, its columns inside"
-    ((layout s2).px.get!.fits) ""
+    (LeanTests.Support.tilesFit (layout s2).px.get!) ""
   -- a change of the cells (Ctrl-Shift-Right) sets the points
   let s3 := { s with prefs := { s.prefs with sidebarWidth := 30 } }.syncPanePts
   check "V5 panes: a cell change sets the points" (s3.prefs.sidebarPt == 30 * g.cellW / 100) ""
@@ -133,7 +133,7 @@ private def panes (check : Check) : IO Unit := do
   let sp := { s with build := { s.build with visible := true } }
   let h0 := (layout sp).px.get!.panel.h
   let sp2 := { sp with pxGeom := some g2 }
-  let (c2, r2) := PxFrame.fitGrid sp2 g2
+  let (c2, r2) := PxFrame.gridFor sp2 g2
   let sp2 := { sp2 with cols := c2, rows := r2 }
   check "V5 panes: the panel card keeps its height across a zoom"
       (h0 > 0 && (layout sp2).px.get!.panel.h == h0) s!"{h0} {(layout sp2).px.get!.panel.h}"

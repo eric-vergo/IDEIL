@@ -11,9 +11,11 @@ import Ideil.UI.Layout.Px
 # Layout
 
 Where every pane goes, as rectangles in screen cells. `Layout.compute` is pure geometry over
-the preferences, the window size, the number of open documents and the build panel;
-`Ideil.UI.layout (s : State)` (in `State/Layout.lean`) feeds it the state; with pixel chrome
-`Layout.compose` turns the result into a `PxLayout` in window points.
+the preferences, the window size, the number of open documents and the build panel: the
+terminal's layout. `Ideil.UI.layout (s : State)` (in `State/Layout.lean`) feeds it the state.
+With pixel chrome the cell layout is derived from the panes' points instead
+(`Layout/Points.lean`, on the placement code shared here: `Layout.place`, `Layout.belowTop`), and
+`Layout.compose` places the cards and the tiles in window points (`PxLayout`).
 
 ```
 | sidebar | tab bar (only with 2+ documents)            | infoview |
@@ -106,9 +108,10 @@ structure LayoutPrefs where
   splitWidth : Nat := 0
   /-- The tab strip is shown with one document too (the GUI's pixel chrome, VS Code). -/
   tabsAlways : Bool := false
-  /-- The pane sizes in points, the truth the cell sizes above follow (`State.syncPanePts`: a
-  zoom changes the cells, not the points; a change of the cells by the reducer's rules sets the
-  points); 0: not known yet. This is the side bar card's width. -/
+  /-- The pane sizes in points, the GUI's truth: the point layout (`Layout.Points`) lays the
+  window out from them, and the cell sizes above are derived (`State.syncPanePts`: a zoom changes
+  the cells, not the points; a change of the cells by the reducer's rules sets the points; the
+  sizes a layout gave are kept). 0: not known yet. This is the side bar card's width. -/
   sidebarPt : Nat := 0
   /-- The infoview's width in points (its border column included; 0: not known yet). -/
   infoPt : Nat := 0
@@ -117,10 +120,13 @@ structure LayoutPrefs where
   panelPt : Nat := 0
   /-- The workspace-trust banner row is shown (under the command bar; `State.trust`). -/
   banner : Bool := false
-  /-- The split's right group width in points (its border column included), set with
-  `splitWidth` by a border drag or a session; used while `splitWidth` is the right group's cell
-  width. 0: none (the split is by cells, or even when `splitWidth` is 0). -/
+  /-- The split's right group width in points (its border column included), as last laid out;
+  the session stores it. 0: none (even when `splitWidth` is 0). -/
   splitPt : Nat := 0
+  /-- The editor groups' saved proportions, `(left, right)` in points as they were when saved (a
+  border drag, a session's split); the groups keep this ratio at any window size. `none`: an
+  even split. -/
+  splitProp : Option (Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
 /-- Every pane's rectangle in cells for one window size and state (`Layout.compute`). A hidden
@@ -168,22 +174,23 @@ structure Layout where
   splitBorder : Rect := {}
   /-- The regions in window points (GUI with pixel chrome; `none` in the terminal). -/
   px : Option PxLayout := none
-  /-- The side bar card's width in points when it is the preference's (`LayoutPrefs.sidebarPt`;
-  0: from the cells), for `compose`. -/
+  /-- The side bar card's width in points (the point layout's, `Layout.Points`; 0: hidden, or
+  no pixel chrome). -/
   sidePt : Nat := 0
-  /-- The panel card's height in points when it is the preference's (`LayoutPrefs.panelPt`; 0:
-  from the cells), for `compose`. -/
+  /-- The panel card's height in points (0: hidden, or no pixel chrome). -/
   panelPt : Nat := 0
-  /-- The infoview's width in points (its border column included) when it is the
-  preference's (`LayoutPrefs.infoPt`; 0: from the cells): `compose` puts its tile that far from
-  the editor card's right edge, the cells inside take what fits. -/
+  /-- The infoview's width in points, its border column included (0: hidden, or no pixel
+  chrome): `compose` puts its tile that far from the editor card's right edge, and the cells
+  inside take what fits. -/
   infoPt : Nat := 0
-  /-- The split's right group in points (its border column included) when its cells are
-  the preference's (`LayoutPrefs.splitPt`), or `splitEven` (no preference: half the groups' room):
-  `compose` puts the border at that point. Both unset: by cells. -/
+  /-- The split's right group in points, its border column included (0: no split): `compose`
+  puts the border that far from the groups' right edge. -/
   splitPt : Nat := 0
-  /-- The split is even (no width preference): `compose` gives each group half the room. -/
-  splitEven : Bool := false
+  /-- The editor part's width in points: the editor card from its left edge to the infoview's
+  tile, or to its right edge without an infoview (0: no pixel chrome). -/
+  editorPt : Nat := 0
+  /-- The editor card's height in points (0: no pixel chrome). -/
+  editorHPt : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- What a cell belongs to, for the mouse (`Layout.hit`). -/
@@ -312,6 +319,43 @@ def panelHeight (p : LayoutPrefs) (b : BuildPanel) (rows : Nat) : Nat :=
   | none => b.height rows
   | some n => max 2 (min n (rows - 5))
 
+/-- Every rectangle of a `cols × rows` grid whose pane sizes are decided: the side bar `sideW`
+columns (0: hidden), the infoview `infoW`, the split's right group `(rw, activeRight)` (its width
+with the border column), the tab bar, breadcrumbs, panel and find rows; the gutters are
+`gutterCols` and `gutterCols2` wide. The editor takes the columns between the side bar and the
+infoview, and the rows the others leave. -/
+def place (cols rows sideW infoW : Nat) (split : Option (Nat × Bool))
+    (tabH bcH panelH findH gutterCols gutterCols2 : Nat) : Layout :=
+  let paneH := rows - 2 - findH - panelH
+  let ex := sideW
+  let ew := cols - sideW - infoW
+  let edRows := paneH - tabH - bcH
+  let base : Layout := {
+    sidebar := if sideW == 0 then {} else ⟨0, 0, sideW, paneH⟩
+    tabBar := ⟨ex, 0, ew, tabH⟩
+    breadcrumbs := if bcH == 0 then {} else ⟨ex, tabH, ew, 1⟩
+    gutter := ⟨ex, tabH + bcH, gutterCols, edRows⟩
+    text := ⟨ex + gutterCols, tabH + bcH, ew - gutterCols, edRows⟩
+    infoview := if infoW == 0 then {} else ⟨cols - infoW, 0, infoW, paneH⟩
+    panel := if panelH == 0 then {} else ⟨ex, rows - 2 - findH - panelH, cols - ex, panelH⟩
+    find := if findH == 0 then {} else ⟨0, rows - 2 - findH, cols, findH⟩
+    message := ⟨0, rows - 2, cols, 1⟩
+    status := ⟨0, rows - 1, cols, 1⟩ }
+  match split with
+  | none => base
+  | some (rw, activeRight) =>
+    -- left group | border column | right group
+    let bx := ex + ew - rw
+    let side (x w gc : Nat) : Rect × Rect × Rect × Rect :=
+      (⟨x, 0, w, tabH⟩, (if bcH == 0 then {} else ⟨x, tabH, w, 1⟩),
+       ⟨x, tabH + bcH, gc, edRows⟩, ⟨x + gc, tabH + bcH, w - gc, edRows⟩)
+    let ((t1, b1, g1, x1), (t2, b2, g2, x2)) :=
+      if activeRight then (side (bx + 1) (rw - 1) gutterCols, side ex (ew - rw) gutterCols2)
+      else (side ex (ew - rw) gutterCols, side (bx + 1) (rw - 1) gutterCols2)
+    { base with tabBar := t1, breadcrumbs := b1, gutter := g1, text := x1,
+                tabBar2 := t2, breadcrumbs2 := b2, gutter2 := g2, text2 := x2,
+                splitBorder := ⟨bx, 0, 1, paneH⟩ }
+
 /-- `findRows`: rows of the find bar (0 closed, 1, or 2 with the replace row); it takes
 the rows right above the message line, and is dropped when the editor would keep fewer than
 2 rows. -/
@@ -334,38 +378,11 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
   let room := rows - min rows (2 + findH + tabH + 3)
   let panelH := if panelH0 > 0 && room < 2 then 0 else min panelH0 room
   let paneH := rows - 2 - findH - panelH
-  let ex := sideW
   let ew := cols - sideW - infoW
   -- the breadcrumbs row under the tab bar, when the editor keeps 3 rows
   let bcH := if p.chrome.breadcrumbs && paneH ≥ tabH + 4 then 1 else 0
-  let edRows := paneH - tabH - bcH
-  let base : Layout := {
-    sidebar := if sideW == 0 then {} else ⟨0, 0, sideW, paneH⟩
-    tabBar := ⟨ex, 0, ew, tabH⟩
-    breadcrumbs := if bcH == 0 then {} else ⟨ex, tabH, ew, 1⟩
-    gutter := ⟨ex, tabH + bcH, gutterCols, edRows⟩
-    text := ⟨ex + gutterCols, tabH + bcH, ew - gutterCols, edRows⟩
-    infoview := if infoW == 0 then {} else ⟨cols - infoW, 0, infoW, paneH⟩
-    panel := if panelH == 0 then {} else ⟨ex, rows - 2 - findH - panelH, cols - ex, panelH⟩
-    find := if findH == 0 then {} else ⟨0, rows - 2 - findH, cols, findH⟩
-    message := ⟨0, rows - 2, cols, 1⟩
-    status := ⟨0, rows - 1, cols, 1⟩ }
-  match split with
-  | none => base
-  | some (want, activeRight) =>
-    -- left group | border column | right group
-    let rw := splitRightWidth want ew
-    let bx := ex + ew - rw
-    let side (x w gc : Nat) : Rect × Rect × Rect × Rect :=
-      (⟨x, 0, w, tabH⟩, (if bcH == 0 then {} else ⟨x, tabH, w, 1⟩),
-       ⟨x, tabH + bcH, gc, edRows⟩, ⟨x + gc, tabH + bcH, w - gc, edRows⟩)
-    let gc2 := gutterColsFor lineCount2
-    let ((t1, b1, g1, x1), (t2, b2, g2, x2)) :=
-      if activeRight then (side (bx + 1) (rw - 1) gutterCols, side ex (ew - rw) gc2)
-      else (side ex (ew - rw) gutterCols, side (bx + 1) (rw - 1) gc2)
-    { base with tabBar := t1, breadcrumbs := b1, gutter := g1, text := x1,
-                tabBar2 := t2, breadcrumbs2 := b2, gutter2 := g2, text2 := x2,
-                splitBorder := ⟨bx, 0, 1, paneH⟩ }
+  place cols rows sideW infoW (split.map fun (want, r) => (splitRightWidth want ew, r))
+    tabH bcH panelH findH gutterCols (gutterColsFor lineCount2)
 
 /-- `r` one row lower. -/
 def _root_.Ideil.UI.Rect.down (r : Rect) : Rect := { r with y := r.y + 1 }
@@ -401,6 +418,15 @@ def downBy (l : Layout) (n : Nat) : Layout :=
     breadcrumbs2 := opt l.breadcrumbs2
     splitBorder := opt l.splitBorder }
 
+/-- `l` (a layout of the rows under the top rows) below the command bar (`bar`: row 0) and the
+trust banner (`ban`: the row under it), each `cols` wide: every rectangle of `l` that many rows
+lower. -/
+def belowTop (l : Layout) (cols : Nat) (bar ban : Bool) : Layout :=
+  let top := (if bar then 1 else 0) + (if ban then 1 else 0)
+  { l.downBy top with
+    commandBar := if bar then ⟨0, 0, cols, 1⟩ else {}
+    banner := if ban then ⟨0, top - 1, cols, 1⟩ else {} }
+
 /-- `computeBase`, with the command bar and the trust banner when shown: the bar on row 0, the
 banner under it, and every other rectangle of the shorter layout that many rows lower. -/
 def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
@@ -411,10 +437,7 @@ def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findR
   if top == 0 then
     computeBase p cols rows docCount b findRows lineCount split lineCount2 else
   let l := computeBase p cols (rows - top) docCount b findRows lineCount split lineCount2
-  if l.tooSmall then l else
-  { l.downBy top with
-    commandBar := if bar then ⟨0, 0, cols, 1⟩ else {}
-    banner := if ban then ⟨0, top - 1, cols, 1⟩ else {} }
+  if l.tooSmall then l else l.belowTop cols bar ban
 
 /-- The GUI's wide border hits: the sidebar's border from two cells left of it to one
 cell right, the infoview's from one cell left to one right (rows of the pane only). -/
@@ -460,10 +483,23 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   else if l.text2.contains col row then some .text2
   else none
 
+/-- The cards' top edge in points: under the title row (`titled`: the command bar is shown, or
+the unified title bar has the traffic lights on it), else the window's margin; and under the
+trust banner when `banner`. -/
+def cardsTop (titled banner : Bool) : Nat :=
+  (if titled then VsM.titleH else VsM.gap) + (if banner then VsM.bannerH else 0)
+
+/-- The cards' bottom edge in points in a window `winH` high: the margin over the status area. -/
+def cardsBottom (winH : Nat) : Nat :=
+  let statusTop := winH - min winH VsM.statusAreaH
+  statusTop - min statusTop VsM.gap
+
 /-- The composed layout of `l` in the window `g` (`PxLayout`; the composition is described in
-the module's references). -/
+the module's references). The cards take the sizes in points of `l` (`sidePt`, `editorPt`,
+`infoPt`, `splitPt`, `editorHPt`, `panelPt`: the point layout's, `Layout.Points`); where those
+add up to more than the window, the cards run past its edges and are clipped there, as in VS
+Code. -/
 def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
-  let cw := g.cellW
   let ch := g.cellH
   let W := g.winW
   let H := g.winH
@@ -473,16 +509,18 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   -- the trust banner right under the title bar, full width; the cards start below it
   let banY := if titled then VsM.titleH else 0
   let banH := if l.banner.isEmpty then 0 else VsM.bannerH
-  let top := (if titled then VsM.titleH else VsM.gap) + banH
+  let top := cardsTop titled (!l.banner.isEmpty)
   let statusTop := H - min H VsM.statusAreaH
-  let bottom := statusTop - min statusTop VsM.gap
+  let bottom := cardsBottom H
   let sideW := l.sidebar.w
-  -- the card's width in points when it is the preference's (zoom keeps it)
-  let sw := if sideW > 0 && l.sidePt > 0 then l.sidePt else sideW * cw / 100
+  let sw := if sideW > 0 then l.sidePt else 0
   let actRight := VsM.actX + VsM.actW
   let ex := actRight + (if sideW > 0 then sw + VsM.gap else VsM.gap)
   let edX := ex + 1
-  let right := W - min W VsM.gap
+  let inf := l.infoview
+  -- the editor card: the editor part and the infoview beside it
+  let ix := ex + l.editorPt
+  let right := ix + (if inf.isEmpty then 0 else l.infoPt)
   let rows := l.status.y + 1
   let mut rowY : Array (Nat × Nat) := Array.replicate rows (0, 0)
   if cmd then rowY := rowY.set! l.commandBar.y (0, VsM.titleH)
@@ -500,36 +538,27 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   for i in [0:l.gutter.h] do
     let y0 := textTop + i * ch / 100
     rowY := rowY.set! (l.gutter.y + i) (y0, textTop + (i + 1) * ch / 100 - y0)
-  -- the panel card from the bottom: its border, the 35 point header, the body rows
+  -- the panel card under the editor card: its border, the 35 point header, the body rows
   let pH := l.panel.h
-  -- the card's height in points when it is the preference's (its rows fit in it)
-  let pTop := if pH > 0 then
-    bottom - min bottom (if l.panelPt > 0 then
-    max l.panelPt (2 + VsM.paneTitleH + (pH - 1) * ch / 100) else
-    2 + VsM.paneTitleH + (pH - 1) * ch / 100) else bottom
+  let edBottom := top + l.editorHPt
+  let pTop := if pH > 0 then edBottom + VsM.gap else edBottom
   if pH > 0 then
     rowY := rowY.set! l.panel.y (pTop + 1, VsM.paneTitleH)
     let bTop := pTop + 1 + VsM.paneTitleH
     for i in [0:pH - 1] do
       let y0 := bTop + i * ch / 100
       rowY := rowY.set! (l.panel.y + 1 + i) (y0, bTop + (i + 1) * ch / 100 - y0)
-  let edBottom := if pH > 0 then pTop - min pTop VsM.gap else bottom
   -- the find and message rows are overlays (no band); the status row is the status area
   for i in [0:l.find.h] do rowY := rowY.set! (l.find.y + i) (edBottom, 0)
   if !l.message.isEmpty then rowY := rowY.set! l.message.y (statusTop, 0)
   if !l.status.isEmpty then rowY := rowY.set! l.status.y (statusTop, H - statusTop)
   let p00 : PxLayout := { geom := g, window := ⟨0, 0, W, H⟩, sideW, edX, textTop, rowY }
-  let inf := l.infoview
-  -- point-exact (`infoPt`): the tile `infoPt` from the card's right edge (the editor's
-  -- columns end before it; the slack is the editor's right padding)
-  let ix := if l.infoPt > 0 && l.infoPt + ex < right then
-    max (p00.colX inf.x) (right - l.infoPt) else p00.colX inf.x
-  -- a point-exact split: the right group `splitPt` (or half the room) from the groups'
-  -- right edge (the infoview's tile, else the card's inner edge)
-  let p0 := if l.splitBorder.isEmpty || (l.splitPt == 0 && !l.splitEven) then p00 else
+  -- the split: the right group `splitPt` from the groups' right edge (the infoview's tile, else
+  -- the card's inner edge)
+  let p0 := if l.splitBorder.isEmpty || l.splitPt == 0 then p00 else
     let gr := if inf.isEmpty then right - min right 1 else ix
     let room := gr - min gr edX
-    let rp := if l.splitEven then room / 2 else min l.splitPt room
+    let rp := min l.splitPt room
     { p00 with
       splitCol := l.splitBorder.x, splitX := gr - rp, splitRoom := room, splitRightPt := rp,
       splitEnd := if inf.isEmpty then l.status.w else inf.x }
@@ -559,36 +588,16 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
       tiles :=
         tiles.push { src := ⟨pr.x, pr.y + 1, pr.w, pH - 1⟩, x := x pr.x + VsM.panelPad,
                      y := pTop + 1 + VsM.paneTitleH, name := "panel" }
-  -- a grid that does not fit (a script's fixed grid with a panel opened later): the tiles are
-  -- cut to their cards (the rows under the card's edge are not drawn)
-  let cut (t : PxTile) : PxTile :=
-    let bot := if t.name.startsWith "panel" then bottom - min bottom 1 else
-      edBottom - min edBottom 1
-    let room := (bot - min bot t.y) * 100 / max ch 1
-    if t.src.h ≤ room then t else { t with src := { t.src with h := room } }
-  let cutAny := tiles.any fun t => cut t != t
-  tiles := tiles.map cut
   return { p0 with
-    overflow := cutAny
     title := if cmd then ⟨0, 0, W, VsM.titleH⟩ else {}
     banner := if banH > 0 then ⟨0, banY, W, banH⟩ else {}
     activity := ⟨VsM.actX, top, VsM.actW, bottom - min bottom top⟩
     sidebar := if sideW > 0 then ⟨actRight, top, sw, bottom - min bottom top⟩ else {}
-    editor := ⟨ex, top, right - min right ex, edBottom - min edBottom top⟩
-    panel := if pH > 0 then ⟨ex, pTop, right - min right ex, bottom - min bottom pTop⟩ else {}
+    editor := ⟨ex, top, right - min right ex, l.editorHPt⟩
+    panel := if pH > 0 then ⟨ex, pTop, right - min right ex, l.panelPt⟩ else {}
     status := ⟨0, statusTop, W, H - statusTop⟩
     statusItems := ⟨0, statusTop + 2, W, VsM.statusItemH⟩
     tiles }
-
-/-- Whether the composed layout fits its window: every tile inside its card and the
-columns inside the editor card. -/
-def _root_.Ideil.UI.PxLayout.fits (p : PxLayout) : Bool :=
-  let inside (t : PxTile) : Bool :=
-    let r := p.tileRect t
-    let card := if t.name == "sidebar" then p.sidebar else if t.name.startsWith "panel" then p.panel
-      else if t.name == "title" then p.title else p.editor
-    r.y + r.h ≤ card.y + card.h
-  !p.overflow && p.tiles.all inside && p.editor.h > 0 && p.colX (p.rowY.size) ≤ p.window.w
 
 /-- The region under a window point (the GUI's pixel chrome): the status area is the
 status row, a cell of a tile its region (`hit`), elsewhere the nearest band's cell; `none`
@@ -606,8 +615,8 @@ def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
 point rows (VS Code's list rows) as its card holds; the reducer's sidebar rectangle is cut to
 them. -/
 def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
-  let top := if l.commandBar.isEmpty && g.titleInset == 0 then VsM.gap else VsM.titleH
-  let bottom := g.winH - min g.winH (VsM.statusAreaH + VsM.gap)
+  let top := cardsTop (!l.commandBar.isEmpty || g.titleInset > 0) (!l.banner.isEmpty)
+  let bottom := cardsBottom g.winH
   -- room for two 28 point section headers (the folder's, OUTLINE's; `PxSide.headerH`)
   (bottom - min bottom (top + 2 + VsM.paneTitleH + 12)) / VsM.rowH
 

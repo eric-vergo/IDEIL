@@ -61,9 +61,9 @@ def run (check : Check) : IO Unit := do
         s!"{log.toList.take 3} … {log.back?}"
   check "A4 live frame: a whole repaint (chrome cleared and drawn, every cell run)"
     (log.contains "ui clear" && log.any (·.startsWith "run ")) ""
-  check "A4 live frame: laid out for the new window (pxGeom 1100 × 700, the grid fitGrid gives)"
+  check "A4 live frame: laid out for the new window (pxGeom 1100 × 700, the grid gridFor gives)"
     (lv.st.pxGeom.map (fun g => (g.winW, g.winH)) == some (1100, 700) &&
-     (lv.st.cols, lv.st.rows) == PxFrame.fitGrid lv.st lv.st.pxGeom.get!)
+     (lv.st.cols, lv.st.rows) == PxFrame.gridFor lv.st lv.st.pxGeom.get!)
      s!"{lv.st.cols} {lv.st.rows}"
   check
       "A4 live frame: no input read (the queued key is still there), no update run (no math, no \
