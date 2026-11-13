@@ -60,7 +60,10 @@ web 1 click #cb1-listbox [role=option]
 expect 20000 page 1 url ~ @SHORT@
 expect 20000 page 1 js document.querySelectorAll('.bp_plain_decl_source .const.token[data-verso-hover]').length>0 = true
 # a constant in the probe's source excerpt shows its hover (signature and docstring from the build)
-web 1 eval (()=>{let n=document.getElementById(decodeURIComponent(location.hash.slice(1)));while(n&&!(n.querySelector&&n.querySelector('details.bp_plain_decl_source')))n=n.nextElementSibling;const d=n.querySelector('details.bp_plain_decl_source');for(let p=d;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;const c=d.querySelector('.const.token[data-verso-hover]');window.__csHover=c.textContent.trim();c.scrollIntoView({block:'center'});c.dispatchEvent(new MouseEvent('mouseenter'));c.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));return window.__csHover})()
+web 1 eval (()=>{let n=document.getElementById(decodeURIComponent(location.hash.slice(1)));while(n&&!(n.querySelector&&n.querySelector('details.bp_plain_decl_source')))n=n.nextElementSibling;const d=n.querySelector('details.bp_plain_decl_source');for(let p=d;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;const c=d.querySelector('.const.token[data-verso-hover]');window.__csEl=c;window.__csHover=c.textContent.trim();c.scrollIntoView({block:'center'});return window.__csHover})()
+# the opened code panel binds its tooltips; the pointer then enters the constant
+expect 20000 page 1 js !!(window.__csEl&&window.__csEl._tippy) = true
+web 1 eval (()=>{const c=window.__csEl,r=c.getBoundingClientRect(),o={clientX:r.left+2,clientY:r.top+2};c.dispatchEvent(new MouseEvent('mouseover',{...o,bubbles:true}));c.dispatchEvent(new MouseEvent('mouseenter',o));return 'entered'})()
 expect 20000 page 1 js document.querySelectorAll('.tippy-box').length>0 = true
 expect page 1 js document.querySelector('.tippy-box').textContent.includes(window.__csHover) = true
 shot codesite_@NAME@_hover.png
