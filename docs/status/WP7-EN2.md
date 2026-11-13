@@ -75,3 +75,11 @@ Scratch: the QA and suite logs `/tmp/en2-qa1.log`, `/tmp/en2-qa2.log`, `/tmp/en2
 
 Scratch: `/tmp/en2-qa3.log`, `/tmp/en2-lane3-*.log`, `/tmp/en2-unit3.log`, `/tmp/en2-eunit{3,4,5}.log`,
 `/tmp/en2-build3.log`.
+
+## Landing round 2
+
+- [x] Main `a8f42d91` (TH3) merged (`1c5abe51`): conflicts in `docs/qa/BUGS.md` and `manual/coverage.tsv`,
+      both append-only; both sides' blocks kept (EN2's, then TH3's). Purity chapter and API pages
+      unchanged after regeneration. `lake build --wfail` with every executable: 956 jobs, ok.
+- [x] Own tests after the merge: lanes beam436 15/0, oldtclsp 18/0, oldtc48 12/0; `ideil-fuzz --target
+      lsp-frames` FUZZ PASS; unit 1073/0; engine-unit 440/0.
