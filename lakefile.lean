@@ -817,3 +817,6 @@ test_libs
   -- TH5 begin
   | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
   -- TH5 end
+  -- TH5b begin
+  | ThRecipeJobsTests ThRecipeJobs  -- the designer's recipe: its job, the theme file, Fix
+  -- TH5b end

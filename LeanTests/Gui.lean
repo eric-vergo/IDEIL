@@ -108,6 +108,7 @@ import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
 import LeanTests.ThDesigner
+import LeanTests.ThRecipeJobs
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -156,6 +157,10 @@ def main : IO UInt32 := do
     ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
     -- TH5 end
+    -- TH5b begin
+    ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThRecipeJobs.runTiming ck
+    -- TH5b end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -691,6 +696,9 @@ def main : IO UInt32 := do
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
   -- TH5 end
+  -- TH5b begin
+  ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
+  -- TH5b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

@@ -65,6 +65,32 @@ def pickerRect (s : State) (l : Layout) : Option Rect :=
     let y := (selRowY? s rg).getD col.y
     placeBox col col.x y
 
+/-- The slots Fix works on for measured pair `p` of slot channel `k`/`ch`: the foreground's slot
+and the slot whose background is drawn under it (Fix measures against it). -/
+def fixSlots (p : Paint.Pair) (k : ThemeSlot) (ch : Paint.Channel) : ThemeSlot × ThemeSlot :=
+  let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
+  let bgSlot := match p.bg.drawn with
+    | .slot b .bg => b
+    | _ => ((paintSlot? p.bg).map (·.1)).getD .editor
+  (fgSlot, bgSlot)
+
+/-- The hint row's text for what Fix did to slot `fg` on slot `bg` (`wasDefault`: its foreground
+was the default colour). -/
+def fixNote (fg bg : ThemeSlot) (target : Float) (wasDefault : Bool) :
+    ThemeRecipe.FixResult → String
+  | .fixed _ _ flipped =>
+    let side := if flipped then
+      ", to the other side of the surface (no lightness on its own side reaches the target)"
+      else ""
+    let note := if wasDefault then " (it gets its own colour, an override)" else ""
+    s!"Fixed {fg.key} on {bg.key}: lightness only{side}{note}"
+  | .meets => s!"{fg.key} on {bg.key} already meets {ratioText target}"
+  | .pinned => s!"{fg.key} is pinned: Fix never moves a pin (p unpins it)"
+  | .notExplicit => s!"{fg.key} on {bg.key}: no explicit colour to measure, nothing to fix"
+  | .unreachable w b =>
+    s!"{fg.key} on {bg.key}: no lightness reaches {ratioText target} on that surface \
+      (white gives {ratioText w}, black {ratioText b}); change the surface instead"
+
 end ThemeEditor
 
 namespace State
@@ -216,32 +242,6 @@ def linkSel (s : State) : State × Array Cmd :=
           let (s, c) := s.applyEdit r (.toggleLink k (some t))
           (s.hintMsg s!"{k.key}: linked to {t.key}", c)
         | none => (s.hintMsg s!"{k.key} follows no other value to link to", #[])
-
-/-- The slots Fix works on for measured pair `p` of slot channel `k`/`ch`: the foreground's slot
-and the slot whose background is drawn under it (Fix measures against it). -/
-def fixSlots (p : Paint.Pair) (k : ThemeSlot) (ch : Paint.Channel) : ThemeSlot × ThemeSlot :=
-  let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
-  let bgSlot := match p.bg.drawn with
-    | .slot b .bg => b
-    | _ => ((paintSlot? p.bg).map (·.1)).getD .editor
-  (fgSlot, bgSlot)
-
-/-- The hint row's text for what Fix did to slot `fg` on slot `bg` (`wasDefault`: its foreground
-was the default colour). -/
-def fixNote (fg bg : ThemeSlot) (target : Float) (wasDefault : Bool) :
-    ThemeRecipe.FixResult → String
-  | .fixed _ _ flipped =>
-    let side := if flipped then
-      ", to the other side of the surface (no lightness on its own side reaches the target)"
-      else ""
-    let note := if wasDefault then " (it gets its own colour, an override)" else ""
-    s!"Fixed {fg.key} on {bg.key}: lightness only{side}{note}"
-  | .meets => s!"{fg.key} on {bg.key} already meets {ratioText target}"
-  | .pinned => s!"{fg.key} is pinned: Fix never moves a pin (p unpins it)"
-  | .notExplicit => s!"{fg.key} on {bg.key}: no explicit colour to measure, nothing to fix"
-  | .unreachable w b =>
-    s!"{fg.key} on {bg.key}: no lightness reaches {ratioText target} on that surface \
-      (white gives {ratioText w}, black {ratioText b}); change the surface instead"
 
 /-- `f`: fix the selected value's worst failing measured pair, in lightness only. -/
 def fixSel (s : State) : State × Array Cmd :=
