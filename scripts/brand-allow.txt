@@ -35,3 +35,5 @@ scripts/layers.txt @@ ^module Ideil\s    # the layer table: a row for the umbrel
 manual/Manual/Api/Ideil.lean @@ \{apiModule Ideil\}    # the API page of the umbrella module named Ideil (a Lean module name)
 manual/Manual/Api/Layer/App.lean @@ Manual\.Api\.Ideil\}    # the include of that page (a Lean module name)
 scripts/api-coverage.sh @@ --wfail Ideil IdeilGui    # Lake targets: the libraries named Ideil and IdeilGui
+
+** @@ github\.com/eric-vergo/IDEIL    # the private repository's address: the repository keeps its directory name
