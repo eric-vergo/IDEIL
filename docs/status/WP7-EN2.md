@@ -25,3 +25,18 @@ the owner's decision 75: older toolchains get the LSP engine too).
 ## Steps
 
 - [x] 0. Worktree, symlinks, build directories cloned; main with EN6 fast-forwarded.
+- [x] 1-4. Client (FrameReader, QA10-TR10-01), External (one client for both routes: `call` with a
+      deadline, error codes, retry on contentModified, recovery by re-sending the document, several
+      documents, `closeDoc`, memory), Beam (route, plugin, goalsPrev), routing in Engines.lean
+      (`7308e11b`).
+- [x] 5a. Lanes `beam436`, `oldtclsp`, `oldtc48` in `tests/engine/run.sh` (`77f1d0be`): 15 / 12 / 12
+      passed. Found and fixed: Lean 4.8's watchdog exits when the answer to its
+      `client/registerCapability` comes before `initialized` (requests before `initialized` are now
+      answered right after it).
+- [x] 5b. Evidence on the parent `aa5ddaaf` (throw-away worktree `../IDEIL-wt-en2-base`):
+      `ideil-engine --engine external --diags` on the 4.8.0 fixture: "engine error: lean --server
+      exited (exit code 1): Watchdog error: Cannot read LSP notification ... register_lean_watcher";
+      the branch prints the type error. `ideil-fuzz --target lsp-frames` with the stored case renamed
+      (not `open-`): parent `FUZZ FAIL (1 failed)`, branch `FUZZ PASS`.
+- [ ] 6. Pool join: `poolSharing .external = perProject`, `Pool.covers`, switch re-points the
+      project's engine, upkeep closes documents no tab holds; probe `--external-pool`.
