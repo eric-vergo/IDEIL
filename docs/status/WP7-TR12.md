@@ -12,4 +12,19 @@ Branch `wt-tr12` in `../IDEIL-wt-tr12`, from `2744d375`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. survey
+- [x] 1. survey (targets below)
+- [x] 2. statements: 16 files under `proofs/IdeilProofs/` (with `sorry`, elaborating), commit `statements`
+- [ ] 3. proofs, file by file (order: TrustPolicy, WebPolicy, Screen, Invisible, Recovery, Git,
+      Workspace, Serve, ColorQuery, BackupText, Library, RunBlueprintFresh, BlueprintAnchors,
+      OwnSource, Tree, ThemeFile, Ignore)
+- [ ] 4. chapter, API pages, SECURITY.md cells, BUGS / decision file if needed
+- [ ] 5. light gate, main merged
+
+## Unproved (reasons)
+
+- `WebLocation.shown` / `decodePart`: a `while` scanner (`Loop.forIn` is `partial`).
+- `Rt.IO.removeAll`: `partial` (FX5's delete rule).
+- `BlueprintAnchors.resolveSource`, `within`, `Trust.canonical`: `IO` loops over listings.
+- `Url.percentDecode` (so the encode / decode round trip): a `while` loop.
+- `SharedRuntime.verify` (EN9), `latexBlueprintAt?` (BP7): `IO`.
+- the chokepoint (every subprocess start calls `allowed`): code structure in `IO`.
