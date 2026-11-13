@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Loop
-import Ideil.UI.EngineBridge.Config
+import Ideil.UI.EngineBridge
 import LeanTests.V1Pixel
 import LeanTests.Support
 
@@ -26,7 +26,9 @@ slows both alike; a check over its bound is measured up to twice more before it 
 2. The shell after an edit: without a crash handler (the GUI) the buffer is not serialized for one;
    the recovery copy of a large tab and the terminal's crash-handler text come from tasks, with
    the right text, and a removal waits for a write in flight.
-3. The open: `Document.load` at most 4 × reading the file, the engine guard at most 4 × reading it.
+3. The open: `Document.load` at most 4 × reading the file, the engine guard at most 4 × reading it;
+   the guard of an opened tab, on its own lines, under a tenth of reading it (no second read);
+   telling the engine bridge of an edit keeps the next edit from copying the tab's lines.
 4. A large file's syntactic outline is computed in its task, not while the task is made.
 
 `IDEIL_LARGE_FILE_BENCH=1 ideil-gui-test` prints the phase table only (`bench`).
@@ -295,6 +297,36 @@ def openChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun 
   let (_, b) ← Document.load p
   check "large file: Document.load and the engine guard cost at most 4 × reading the file"
     (ok && b.lines.size == 500001) d
+  -- a tab's open guards its own lines: no second read of the file
+  let (ok, d) ← twice do
+    let tR ← medianTime 3 (discard <| Ideil.Rt.IO.readFile p)
+    let tG ← medianTime 3 (discard <| EngineBridge.guardEngine "embedded" p (lines? := b.lines))
+    return (10 * tG ≤ tR, s!"read {tR / 1000} µs, guard of the tab's lines {tG / 1000} µs")
+  let (name, msg) ← EngineBridge.guardEngine "embedded" p (lines? := b.lines)
+  let (name0, msg0) ← EngineBridge.guardEngine "embedded" p
+  IO.println s!"large file guard: {d}"
+  check "large file: the engine guard of an opened tab costs under a tenth of reading the file, \
+    with the same verdict" (ok && name == name0 && msg == msg0) s!"{d}; {msg} / {msg0}"
+  -- an edit is only marked for the engine, so the tab's lines are not shared with the bridge
+  let br ← EngineBridge.new {} p
+  let st := (bigState 500000).modifyDoc fun d => { d with doc := { d.doc with path := p } }
+  let (ok, d) ← twice do
+    let edits (s0 : State) (withBridge : Bool) : IO Nat := do
+      let mut s := s0
+      let t0 ← IO.monoNanosNow
+      for _ in [0:20] do
+        -- (in place, as the reducer edits: the tab's buffer taken out of the state)
+        s := s.modifyDoc fun d => { d with buf := d.buf.insertChar 'x' }
+        if withBridge then EngineBridge.onDocChanged br s
+      let s' ← IO.lazyPure fun _ => s
+      return (← IO.monoNanosNow) - t0 + s'.buf.lines.size % 1
+    let tA ← edits st false
+    let tB ← edits st true
+    return (tB ≤ 2 * tA + 2000000, s!"20 edits {tA / 1000} µs alone, {tB / 1000} µs with the \
+      bridge told of each")
+  IO.println s!"large file edits and the bridge: {d}"
+  check "large file: telling the engine bridge of an edit does not make the next edit copy the \
+    tab's lines" (ok && (← br.loc.get).pending) d
 
 /-- 4. The outline task: `runJob` hands the scan to the task. -/
 def outlineChecks (check : Check) : IO Unit := do

@@ -42,6 +42,8 @@ tag := "api-Ideil.UI.EngineBridge.Config-defs"
 
 {apiDecl Ideil.UI.EngineKind.parse?}
 
+{apiDecl Ideil.UI.EngineBridge.lineHasEval}
+
 {apiDecl Ideil.UI.EngineBridge.hasEval}
 
 {apiDecl Ideil.UI.EngineBridge.evalWarnMessage}
