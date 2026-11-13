@@ -722,6 +722,13 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | S-14 | P3 | **fixed (TR4, `d1c9dee8`)**. C1 controls (U+0080–U+009F) reach the terminal as they are, and a control written straight into a cell is sent to the terminal | `Screen.putStr` of `a\u0085b\u009bc`; a cell set to ESC or BEL | U+FFFD for C1, nothing but text from a cell | the controls in the output | `LeanTests/LocalHardening.lean` `controls` (fails on `bfbf3a99`), `charChecks` |
 | H2 | P2 | **fixed (TR4, `d1c9dee8`)**. `LineReader.next` has no maximum line and re-appends its buffer on every read; `readLspBody` trusts any `Content-Length` | a child that prints 1 GiB without a newline (`#eval IO.println (String.replicate 10^9 'x')` reaches it); an LSP header announcing 1 GiB | the first 16 MiB and ` [line truncated at 16 MiB]`, the next line whole, in linear time; the header refused before the body is read | the 1 GiB line not read in 90 s; a 15 MiB line 4.1 s; the 1 GiB body read | `LeanTests/LocalHardening.lean` `lineCap`, `lineLinear`, `lspCap` (fail on `bfbf3a99`; 1.8 s, 84 ms and refused after), `lineChecks` |
 <!-- TR4 end -->
+<!-- TR6 begin -->
+## Round 7: TR6 (workspace trust; id from `docs/research/round7/SECURITY.md`)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| S-1 | P1 | **chokepoint in place (TR6, `49230de8`), off by default until TR8; the prompt is TR7**. Opening a file of a Lake project runs the project's code (the lakefile at `lake setup-file`, the file's `#eval`) and git with the folder's configuration, with no trust state anywhere | a Lake project whose lakefile and `Marker.lean` write marker files when elaborated, in a git repository; open `Marker.lean` with `IDEIL_TRUST` naming an empty file; tree, Find in Files, Markdown preview, Build Project, Blueprint Build, Git Refresh, Restart Engine | restricted mode: no marker, no `.lake`, no git call, no lake, git or worker process; the tab says the engine is off, the Build panel why | on `e5c2be6d`: the lakefile marker, `.lake` and `lake-manifest.json` written, 12 git calls, git, ideil-engine and lake started | `tests/gui/t1b.sh trust` (fails on `e5c2be6d` with the restricted script's expectations removed, passes after, with the trusted control writing both markers); `LeanTests/WorkspaceTrust.lean` |
+<!-- TR6 end -->
 
 ## Round 7: FE1 (QA10-FE1, found by the frame trace)
 

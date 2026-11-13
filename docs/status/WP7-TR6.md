@@ -25,5 +25,6 @@ Branch `wt-tr6` in `../IDEIL-wt-tr6`, from `e5c2be6d`. Model: Opus.
       git, ideil-engine, lake, both markers). Parent run (throw-away worktree at `e5c2be6d`, the flow
       with the restricted script's `expect` lines removed): FAIL, `left 'lakefile .lake
       lake-manifest.json', git calls 12, processes 'git ideil-engine lake'`
-- [ ] 3. Docs
+- [x] 3. Docs: SECURITY S-1, BUGS, FEATURES, QA-GUI, PURITY + Non-Lean chapter, guide (Environment),
+      architecture (Project: Workspace Trust), decision file, API pages
 - [ ] 4. Gates and merge

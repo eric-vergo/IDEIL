@@ -1066,7 +1066,7 @@ file := "Test-suites-and-harness"
   app exits 3 with the step and the value it saw when one fails), so this runner only prepares the
   files, runs `scripts/gui-drive.sh` and reports. Why not Lean: Shell, not Lean: it is the suite
   runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
-  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`.
+  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `trust_sample`.
 
 : `tests/gui/v7_sweep.sh` (code)
 
