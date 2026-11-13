@@ -330,7 +330,8 @@ def tempChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let pd := tmp / "priv"
   let PD (p : System.FilePath) (create := false) := Ideil.Project.Recovery.privateDir p create
   check "privateDir: a missing directory is not one" (!(← PD pd)) ""
-  check "privateDir: created with mode 0700" ((← PD pd true) && (← modeOf pd) == "700") (← modeOf pd)
+  check "privateDir: created with mode 0700" ((← PD pd true) && (← modeOf pd) == "700")
+    (← modeOf pd)
   discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["755", pd.toString] }
   check "privateDir: a wider mode is set back to 0700" ((← PD pd) && (← modeOf pd) == "700")
     (← modeOf pd)
@@ -349,7 +350,8 @@ def tempChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     check "Recovery: in the temporary folder, folder 0700, copy 0600"
       ((← modeOf d) == "700" && (← modeOf rp) == "600") s!"{← modeOf d} {← modeOf rp}"
     IO.FS.removeFile rp
-    discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", (tmp / "target").toString, rp.toString] }
+    discard <| Ideil.Rt.IO.run
+      { cmd := "ln", args := #["-s", (tmp / "target").toString, rp.toString] }
     let r ← try Ideil.Project.Recovery.write rp "secret\n"; pure "written" catch _ => pure "refused"
     check "Recovery: in the temporary folder, a link at the copy's name is not followed"
       (r == "refused" && !(← (tmp / "target").pathExists)) r

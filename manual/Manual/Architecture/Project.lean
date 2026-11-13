@@ -258,10 +258,10 @@ canonical path and its file name (a fixed function, so a later IDEiL finds the c
 one, and the next open of the file finds its copy), and {name}`Ideil.Project.Recovery.write` creates
 the folder with mode 0700 and the copy with mode 0600, never through a symbolic link. Without a
 settings folder (`IDEIL_HOME=off`, no `HOME`) the folder is `ideil-recover/` in the per-user
-temporary folder ({name}`Ideil.Project.Recovery.tempDir`): {name}`Ideil.Project.Recovery.userTempDir`
-takes `$TMPDIR` when it is a directory of this user nobody else may write, else the folder
-`confstr` names, never the shared `/tmp` (`c/ideil_errlog.c`, which finds the stderr logs' folder
-the same way), and {name}`Ideil.Project.Recovery.privateDir` checks the folder is this user's own
+temporary folder ({name}`Ideil.Project.Recovery.tempDir`):
+{name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR` when it is a directory of this user
+nobody else may write, else the folder `confstr` names, never the shared `/tmp`
+(`c/ideil_errlog.c`, which finds the stderr logs' folder the same way), and {name}`Ideil.Project.Recovery.privateDir` checks the folder is this user's own
 directory and not a link before any copy is read or written there. The open message names the
 copy's path. The test executables point {name}`Ideil.Project.Recovery.dirOverride` at a scratch
 folder; the terminal harness (`tests/pty/harness_py.py`) and `scripts/gui-drive.sh` give a launch

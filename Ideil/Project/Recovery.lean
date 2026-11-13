@@ -35,8 +35,9 @@ harness gives each launch without a settings folder its own `TMPDIR`.
 
 ## The pure parts
 
-`dirIn`, `tempDirIn`, `dirFrom`, `fileName` and `pathIn` are pure: every path `pathIn d canon` is `d / n` for a single
-component `n` that starts with a hex digit and holds no `/` (so it is never `.` or `..`).
+`dirIn`, `tempDirIn`, `dirFrom`, `fileName` and `pathIn` are pure: every path `pathIn d canon` is
+`d / n` for a single component `n` that starts with a hex digit and holds no `/` (so it is never
+`.` or `..`).
 -/
 
 namespace Ideil.Project.Recovery
