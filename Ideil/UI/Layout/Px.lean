@@ -98,9 +98,6 @@ def rows (g : PxGeom) : Nat := g.gridRows + 1
 /-- The window size in points of `cols × gridRows` cells plus the band. -/
 def windowFor (g : PxGeom) (cols rows : Nat) : Nat × Nat :=
   ((cols * g.cellW + 99) / 100, ((rows - min rows 1) * g.cellH + 99) / 100 + g.statusH)
-/-- The most columns the composed layout gives a window `winW` wide (the activity bar,
-the gaps and the card borders take `58` points). -/
-def composedCols (g : PxGeom) : Nat := (g.winW - min g.winW 58) * 100 / max g.cellW 1
 end PxGeom
 
 /-- A block of cells of the canvas (the reducer's grid) drawn at a point of the window:
@@ -155,8 +152,6 @@ structure PxLayout where
   rowY : Array (Nat × Nat) := #[]
   /-- The cell regions, in drawing order. -/
   tiles : Array PxTile := #[]
-  /-- The grid did not fit; the tiles were cut to their cards. -/
-  overflow : Bool := false
   /-- A point-exact split: the border column (`0`: none, or placed by cells). -/
   splitCol : Nat := 0
   /-- The split border's x. -/

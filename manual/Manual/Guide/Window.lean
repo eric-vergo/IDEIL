@@ -96,6 +96,11 @@ tag := "window-layout"
 
   Drag the border between two parts to resize them: the side bar's right edge, the infoview's
   left edge, the line between the editor and the panel, or the line between two editor groups.
+  In the app the parts have VS Code's smallest sizes: the side bar and the infoview 170 points
+  wide, an editor group 220 points wide and 70 high, the panel 77 points high. A border stops
+  there, with one exception: dragged well past the side bar's smallest width (85 points further
+  left), the border closes the side bar, and opens it again when you drag back without letting
+  go. Two editor groups keep their proportion when the window changes size.
   A double click on a border puts it back (the side bar 28 columns, the infoview 40, the panel
   its automatic height, two groups half and half). {cmd}[Sidebar: Wider] and
   {cmd}[Sidebar: Narrower] move the side bar's edge by two columns (from the command palette in the
@@ -114,9 +119,16 @@ tag := "window-layout"
 
 : Small windows
 
-  When the window is too small for every part, IDEiL hides them in this order: the panel, then
-  the side bar, then the infoview, so that the text keeps enough room. They come back when the
-  window grows.
+  In the app a window resize works as in VS Code. The editor takes the change, so the text
+  stays where it is and the side bar and the infoview keep their widths. Once every editor group
+  is at its smallest width, the side bar gives way, down to its smallest width, and then the
+  infoview. In a window smaller than that, nothing is hidden: the parts keep their smallest sizes
+  and the right-hand ones are cut off at the window's edge. A part that gave way keeps its new
+  width when the window grows again; drag its border to widen it.
+
+  In the terminal, when the window is too small for every part, IDEiL hides them in this order:
+  the panel, then the side bar, then the infoview, so that the text keeps enough room. They come
+  back when the window grows.
 
 IDEiL remembers the sizes and which parts are shown, and restores them the next time; see
 {ref "settings"}[Settings and Files].

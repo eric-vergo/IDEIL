@@ -37,6 +37,7 @@ import Manual.Api.Ideil.UI.Infoview
 import Manual.Api.Ideil.UI.KeyMap
 import Manual.Api.Ideil.UI.Layout
 import Manual.Api.Ideil.UI.Layout.Cells
+import Manual.Api.Ideil.UI.Layout.Points
 import Manual.Api.Ideil.UI.Layout.Px
 import Manual.Api.Ideil.UI.Layout.Rect
 import Manual.Api.Ideil.UI.Layout.SplitView
@@ -218,6 +219,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.KeyMap"}[`Ideil.UI.KeyMap`] — Key map
 * {ref "api-Ideil.UI.Layout"}[`Ideil.UI.Layout`] — Layout (re-export)
 * {ref "api-Ideil.UI.Layout.Cells"}[`Ideil.UI.Layout.Cells`] — Layout
+* {ref "api-Ideil.UI.Layout.Points"}[`Ideil.UI.Layout.Points`] — The point-first layout of the GUI
 * {ref "api-Ideil.UI.Layout.Px"}[`Ideil.UI.Layout.Px`] — The pixel layout's types
 * {ref "api-Ideil.UI.Layout.Rect"}[`Ideil.UI.Layout.Rect`] — Rectangles
 * {ref "api-Ideil.UI.Layout.SplitView"}[`Ideil.UI.Layout.SplitView`] — The split view: VS Code's
@@ -434,6 +436,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Layout}
 
 {include 1 Manual.Api.Ideil.UI.Layout.Cells}
+
+{include 1 Manual.Api.Ideil.UI.Layout.Points}
 
 {include 1 Manual.Api.Ideil.UI.Layout.Px}
 

@@ -29,7 +29,7 @@ def guiDocs (w h : Nat) (paths : Array String) (dpi : Nat := 200)
       { doc := { path := (System.FilePath.mk p) }, buf :=
           Buffer.ofString "def a := 1\ndef b := 2\n" }
   let s := { s with docs := if docs.isEmpty then s.docs else docs, active := 0 }
-  let (cols, rows) := PxFrame.fitGrid s s.pxGeom.get!
+  let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
   { s with cols, rows }
 
 /-- The stub shell with pixel chrome on a `w × h` point window at 200 %. -/
@@ -80,10 +80,10 @@ def run (check : Check) : IO Unit := do
   check "V3 shell: a scripted press on @status:gotoLine opens Go to Line (point → status row)"
     (sh.st.overlay.isSome && sh.st.pxGeom.isSome) s!"{sh.st.message}"
   let _ ← Stub.take r
-  -- the grid follows the window: the composed fit, not the backend's size
+  -- the grid follows the window: the point layout's cells, not the backend's size
   let g := sh.st.pxGeom.get!
-  check "V3 shell: the grid is the composed fit of the window"
-      ((sh.st.cols, sh.st.rows) == PxFrame.fitGrid sh.st g) ""
+  check "V3 shell: the grid is the one the point layout derives for the window"
+      ((sh.st.cols, sh.st.rows) == PxFrame.gridFor sh.st g) ""
   -- 5. real mouse events in points become the cell they stand for
   let lm := layout sh.st
   let pm := lm.px.get!
