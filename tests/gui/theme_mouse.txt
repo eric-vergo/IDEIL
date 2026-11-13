@@ -1,67 +1,67 @@
-# WP4-W5: the colour theme page by mouse only (wait move mouse menu resize shot quit). Run by
-# scripts/gui-smoke.sh with IDEIL_CHROME=on on tests/fixtures/theme_sample.lean. Every cell is
-# pinned by LeanTests/W5ThemeMouse.lean (`ScriptCells`, replayed on the state at 140x40 with the
-# sidebar, the command bar and the chrome on).
-resize 140 40
+# The theme designer by mouse only (wait, move, mouse, menu, resize, expect, shot, quit) at 1440 x 900
+# points on Dark+ (the GUI's variant). Run by scripts/gui-smoke.sh with IDEIL_CHROME=on on
+# tests/fixtures/theme_sample.lean. Every target is the designer's (`PxThemeEd.targets`); the preview's
+# come from the visible scene's region table. LeanTests/ThPixel.lean checks the `expect themeslot` line
+# against the perturbation oracle (until the GUI compositor lands the preview is the scene's terminal
+# rendition, whose status bar is drawn by chrome.status: its background, and its foreground where the
+# point falls on text).
+resize 1440 900 pt
 wait 1500
+menu View Dark+ Theme
 menu View Color Theme Editor
-wait 800
+expect kind = themeEditor
+# the scenes measured: every pill shows its count
+expect 20000 chrome !~ ✗…
 shot tm_open.png
-# the wheel scrolls the list (7 notches = 21 rows; round 5 V2: 12 more Editor slots); the hand over a slot row
-mouse wheel 40 20 7
-move 35 9
-wait 300
-shot tm_wheel.png
-# token.keyword's row (row 9 after the wheel), then [fg…] on the action row
-mouse press 35 9
-mouse release 35 9
-mouse press 30 37
-mouse release 30 37
-wait 300
-# the picker at (55, 10): hue cell 8 (green), ▸ of B twice, a wheel notch on the grid, [OK]
-mouse press 64 11
-mouse release 64 11
-mouse press 78 21
-mouse release 78 21
-mouse press 78 21
-mouse release 78 21
-mouse wheel 60 15
-wait 300
+# pointing: the probe line follows the pointer; a press selects what paints the element
+move @theme.preview:status
+expect chrome ~ chrome.status bg
+mouse press @theme.preview:status
+mouse release @theme.preview:status
+expect themeslot ~ chrome.status
+shot tm_point.png
+# the pages by their pills
+mouse press @theme.tab:3
+mouse release @theme.tab:3
+expect chrome ~ KEYWORDS
+mouse press @theme.tab:1
+mouse release @theme.tab:1
+expect chrome ~ NEUTRAL
+mouse press @theme.tab:3
+mouse release @theme.tab:3
+expect targets ~ theme.slot:token.keyword
+# a list row; a double press opens its card
+mouse press @theme.slot:token.keyword
+mouse release @theme.slot:token.keyword
+expect themeslot = token.keyword
+mouse press @theme.slot:token.keyword left 2
+mouse release @theme.slot:token.keyword
+expect targets ~ theme.card.button:Colour
+shot tm_card.png
+# the card's L strip: lighter, live (the theme is edited)
+mouse press @theme.strip:L.plus
+mouse release @theme.strip:L.plus
+expect chrome ~ ● edited
+# the picker from the card, a hue on its strip, OK
+mouse press @theme.card.button:Colour
+mouse release @theme.card.button:Colour
+expect targets ~ picker.hue
+mouse press @picker.hue
+mouse release @picker.hue
 shot tm_picker.png
-mouse press 57 23
-mouse release 57 23
-wait 300
-shot tm_ok.png
-# [bg…] then [Cancel]
-mouse press 46 37
-mouse release 46 37
-mouse press 63 23
-mouse release 63 23
-# [fg=dflt], [I]
-mouse press 36 37
-mouse release 36 37
-mouse press 65 37
-mouse release 65 37
-wait 300
-shot tm_actions.png
-# the sample: sorry selects token.sorry; a double press on theorem opens token.keyword's picker
-move 92 15
-mouse press 92 15
-mouse release 92 15
-wait 300
-shot tm_sample.png
-mouse press 98 4 left 2
-mouse release 98 4
-wait 300
-shot tm_sample_picker.png
-# the title's ✗ cancels; [Reset]; the tab's ×
-mouse press 93 16
-mouse release 93 16
-mouse press 37 3
-mouse release 37 3
-wait 300
-mouse press 62 1
-mouse release 62 1
-wait 500
+mouse press @picker.button:OK
+mouse release @picker.button:OK
+expect targets !~ picker.hue
+# a seed chip of the tray
+mouse press @theme.seed:accent
+mouse release @theme.seed:accent
+expect themeslot = seed accent
+shot tm_seed.png
+# Undo on the toolbar; the tab's ×
+mouse press @theme.button:Undo
+mouse release @theme.button:Undo
+mouse press @tab.close:Color_Theme
+mouse release @tab.close:Color_Theme
+expect kind = text
 shot tm_closed.png
 quit

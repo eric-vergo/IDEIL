@@ -82,6 +82,7 @@ shot s16_theme_pick.png
 key Esc
 menu View Color Theme Editor
 expect kind = themeEditor
+expect 20000 chrome !~ ✗…
 shot s17_theme_editor.png
 mouse press @tab:Goals.lean
 mouse release @tab:Goals.lean

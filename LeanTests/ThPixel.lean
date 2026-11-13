@@ -93,11 +93,11 @@ def texts (ops : Array ChromeOp) : Array String :=
 def strokes (ops : Array ChromeOp) : Array PxRect :=
   ops.filterMap fun | .stroke x y w h .. => some ⟨x, y, w, h⟩ | _ => none
 
-/-- The slot `tests/gui/theme_mouse.txt` expects a press on the preview's status bar to select
-(its `expect themeslot = …` line). -/
+/-- What `tests/gui/theme_mouse.txt` expects the slot a press on the preview's status bar selects
+to contain (its `expect themeslot ~ …` line). -/
 def scriptSlot : IO String := do
   let t ← IO.FS.readFile "tests/gui/theme_mouse.txt"
-  let l := (t.splitOn "\n").find? (·.startsWith "expect themeslot = ")
+  let l := (t.splitOn "\n").find? (·.startsWith "expect themeslot ~ ")
   return ((l.map (·.drop 19)).map (·.toString)).getD ""
 
 /-! ## The checks -/
@@ -125,11 +125,9 @@ def runPointing (ck : Check) : IO Unit := do
         | _, _ => false
       ck s!"TH6: {sz}: a press on the preview's status bar selects what paints it (the oracle)"
         (ok && (ted s1).probe? == cell) s!"{repr sel} at {repr cell}"
-      -- the script runs at 1440 × 900
-      if w == 1440 then
-        let got := IdeilGui.Probe.value s1 (render s1 s1.cols s1.rows) "themeslot"
-        ck "TH6: Dark+ GUI at 1440 × 900: the status bar's point selects the GUI script's slot"
-          (got == want) s!"{got} want {want}"
+      let got := IdeilGui.Probe.value s1 (render s1 s1.cols s1.rows) "themeslot"
+      ck s!"TH6: {sz}: Dark+ GUI: the status bar's point selects the GUI script's slot"
+        (!want.isEmpty && (got.splitOn want).length > 1) s!"{got} want {want}"
       -- the hover: the probe line follows the pointer, a frame for the move, the hover outline
       let sh := { s with hoverPt := some (x, y) }
       let ops := PxChrome.ops sh
