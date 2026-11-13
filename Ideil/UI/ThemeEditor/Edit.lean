@@ -296,6 +296,13 @@ def applyEdit (s : State) (r : ThemeRecipe) (ed : ThemeRecipe.Edit) : State × A
     match r.fixJointIn s.themeSpec fg surfaces with
     | .fixed r' _ _ => s.applyRecipe r r' (.slot fg)
     | _ => (s, #[])
+  | .fixOn fg inkBg ink surfaces =>
+    let res := match surfaces with
+      | #[(b, t)] => r.fixOn s.themeSpec fg inkBg ink b t
+      | _ => r.fixJointOn s.themeSpec fg inkBg ink surfaces
+    match res with
+    | .fixed r' _ _ => s.applyRecipe r r' (.slot fg)
+    | _ => (s, #[])
   | .mode m => s.showMode r m
   | .generate =>
     let r' := r.pairUp r.mode takenNames

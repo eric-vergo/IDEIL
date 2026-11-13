@@ -39,4 +39,8 @@ tag := "api-Ideil.UI.State.Blueprint-defs"
 
 {apiDecl Ideil.UI.BlueprintState.apply}
 
+{apiDecl Ideil.UI.BlueprintState.latexMsg}
+
+{apiDecl Ideil.UI.BlueprintState.latexWhy}
+
 {apiDecl Ideil.UI.BlueprintState.port?}

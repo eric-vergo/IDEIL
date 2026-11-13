@@ -10,6 +10,7 @@ import Ideil.UI.Git
 import Ideil.UI.Image
 import Ideil.UI.Config
 import Ideil.UI.SessionText
+import Ideil.UI.BackupText
 import Ideil.UI.ThemeSpec
 import Ideil.UI.ThemeRecipe
 import Ideil.Project.ThemeFile
@@ -30,6 +31,8 @@ settings files are read back after any edit by hand.
 * `git-hunks`: `@@` headers among other lines come back as the same hunks.
 * `toolchain`: a `lean-toolchain` text gives a directory that is one path component, or none.
 * `recovery-name`: a recovery copy's name is one safe path component for any path.
+* `recovery-copy`: a recovery copy read back (`Backup.decode`) is refused or valid, and a copy it
+  reads writes and reads back the same.
 * `build-output`: `lake` diagnostic lines come back as the same file, place and message.
 * `settings-config`, `settings-session`, `settings-theme`, `settings-recipe`: the settings, session
   and theme files and the theme file's `#@` recipe lines read, written and read again give the
@@ -144,6 +147,25 @@ private def recoveryName : Target := .pure "recovery-name"
         (cs.take 16).all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) && cs[16]! == '-' &&
         (cs.drop 17).all Recovery.nameChar && isOneComponent n) fun _ =>
       s!"name {n.quote}"
+
+/-- The pieces of a recovery copy: its first line, header lines good and bad, the blank line,
+text. -/
+private def copyToks : Array String :=
+  #[Backup.magic ++ "\n", "kind = file\n", "kind = untitled\n", "kind = scratch\n",
+    "kind = dir\n", "path = /a/b.lean\n", "path = untitled-1.lean\n", "path = a/../b\n",
+    "path = /a/./b\n", "root = /a\n", "root = \n", "time = 5\n", "time = -5\n", "mtime = none\n",
+    "mtime = 1 2\n", "tab = 0 1\n", "tab = 2 0\n", "cursor = 1 1\n", "bytes = 0\n",
+    "bytes = 1\n", "bytes = 2\n", "bytes = 3\n", "bytes = 99999999999999999999999\n",
+    "colour = blue\n", "\n", "x", "é", "=", " ", "\x00", "\r", "\u202e"]
+
+/-- A recovery copy read back: refused, or a valid copy that writes and reads back the same. -/
+private def recoveryCopy : Target := .pure "recovery-copy"
+  "Backup.decode: total; a copy it reads is valid and decode (encode b) = ok b"
+  (Gen.tokens copyToks 30) fun b =>
+    match Backup.decode b with
+    | .ok c => expect (c.valid && (Backup.decode c.encode.toUTF8).toOption == some c) fun _ =>
+      s!"copy {repr c}"
+    | .error _ => none
 
 /-- Diagnostic lines of `lake build` round trip through `parseOutput`. -/
 private def buildOutput : Target := .pure "build-output"
@@ -342,7 +364,8 @@ private def diff : Target := .pure "diff"
 
 /-- This module's targets. -/
 def targets : List Target :=
-  [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, buildOutput, settingsConfig,
+  [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, recoveryCopy, buildOutput,
+    settingsConfig,
     settingsSession, settingsTheme, settingsRecipe, settingsThemeFile,
     imageProbe, diff]
 

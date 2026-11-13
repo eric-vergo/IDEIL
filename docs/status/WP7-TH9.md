@@ -53,6 +53,20 @@ TH15 and FE6, decision 81 (no colour-blindness view).
 - [x] 6. Docs: FEATURES rows, coverage map, guide, architecture chapter, THEMES.md, QA-GUI.md,
       decision file, BUGS row, API pages, command reference, purity chapter.
 
+- [x] 7. Gate (the owner's decisions 94 and 95: the light gate, no `qa.sh --quick`). Main
+      (`e9217b50`: TH7, FX9, BP7, BP4b, TR15) merged; conflicts in `ColorPicker.lean`,
+      `ThemeRecipe.lean`, `ThemeEditor/{Edit,Header,Keys,Preview,Tray}.lean`, `PxThemeEd.lean`,
+      `LeanTests/Gui.lean` (my `run` line and timing unit beside TH7's, FX9's units), `BUGS.md`,
+      the architecture chapter (both sides kept; the header's failures take TH7's
+      `ThemeCheck.Failure`). On the merged head: `lake build --wfail` of `Ideil`, `IdeilGui`,
+      `ideil`, `ideil-gui`, `ideil-gui-test`, `ideil-test`, `ideil-engine-test`, `ideil-fuzz`,
+      `ideil-gui-product`, `ideil-product`; `IDEIL_TH9_ONLY=1` 84 / 0; `IDEIL_TH_ONLY=1` 176 / 0;
+      the stub suite 4480 / 0; unit 1078 / 0; pty theme scenarios 7 / 7 and TH5b, TH7, TH9; fuzz
+      PASS (41 targets); goldens PASS (designer golden regenerated on the merged code: the toolbar
+      row and the Pair control only); hidden runs of `th9_pair_follow` and `theme_mouse` pass;
+      static checks (style, brand, purity, layer, local headers, docs-coverage, api-coverage,
+      feature-coverage) pass; manual chapters and API pages build.
+
 ## Resume notes
 
-- Next: the quick gate (take a slot), main merged, rebuild, own tests.
+- Done; the integrator lands the branch.

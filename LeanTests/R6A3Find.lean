@@ -267,14 +267,18 @@ private def web (check : Check) : IO Unit := do
       (PxTargets.tooltipText "web:back" == some "Back" &&
     PxTargets.tooltipText "web:forward" == some "Forward") ""
 
-/-- The breadcrumbs' enclosing-symbol scan (binary search) agrees with a full scan, and is
-fast on a 50 000-line outline. -/
-def progress (check : Check) : IO Unit := do
+/-- The outline of a 50 000-line file: 5000 sections of eight theorems. -/
+private def bigOutline : Array UISymbol :=
   let lines := (Array.range 5000).foldl (init := #[]) fun acc i =>
     let body := (Array.range 8).map fun j =>
         s!"theorem t{i * 8 + j} : {i * 8 + j} + 0 = {i * 8 + j} := rfl"
     acc.push s!"section S{i}" ++ body |>.push s!"end S{i}"
-  let ss := Outline.symbols .lean lines
+  Outline.symbols .lean lines
+
+/-- The breadcrumbs' enclosing-symbol scan (binary search) agrees with a full scan on a 50 000-line
+outline (its time: `scanTiming`). -/
+def progress (check : Check) : IO Unit := do
+  let ss := bigOutline
   let full (p : Pos) : Array UISymbol := Id.run do
     let cont := ss.filter fun x => decide (x.range.1 ≤ p) && decide (p < x.range.2)
     let some inner := cont.back? | return #[]
@@ -284,6 +288,11 @@ def progress (check : Check) : IO Unit := do
   check s!"A3 QA8-318 enclosingScan (binary search) = a full scan ({ss.size} symbols)"
       (bad.isEmpty && ss.size > 40000)
     s!"{repr bad}"
+
+/-- The enclosing-symbol scan is fast on a 50 000-line outline: a timing unit, the timing stage of
+`scripts/qa.sh` runs it. -/
+def scanTiming (check : Check) : IO Unit := do
+  let ss := bigOutline
   -- CPU time, so a loaded machine does not fail it
   let (n, ms, _) ← LeanTests.Support.timedPure fun _ => Id.run do
     let mut n := 0

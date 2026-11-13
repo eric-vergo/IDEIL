@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Run
 import Ideil.UI.ThemePreview.Kick
+import Ideil.UI.ThemeCheck.Depth
 
 /-!
 # Reducer
@@ -404,7 +405,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- CSI Z
   | .key .tab m => if m.shift && !s.termCaptures then (s, #[]) else s.keyEvent .tab m
   | .key k m => s.keyEvent k m
-  | .closeRequest => s.updateKey (.ctrl 'q')
+  -- with recovery copies kept: quit at once, never held up by a dialog (`closeRequestQuit`)
+  | .closeRequest => s.closeRequestQuit.getD (s.updateKey (.ctrl 'q'))
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
@@ -497,6 +499,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.appearance light) => s.followSystem light
   | .app (.configSaved ok f) => s.configSavedMsg ok f
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n
+  | .app (.backupsLoaded r items bad) => s.backupsLoadedMsg r items bad
   | .app (.sessionIgnored why) => s.say s!"session file ignored: {why}"
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f
   | .app (.webEvent k i u) =>  -- web tabs (id > 0) and the terminal's viewer
@@ -521,6 +524,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themeOwner k sc sh o) => ThemePreview.ownerMsg s k sc sh o  -- the designer's preview
   | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
   | .app (.themeRecipe k r o) => s.recipeMsg k r o  -- the designer's recipe
+  | .app (.themeDepth k ps) => ThemeCheck.depthMsg s k ps  -- the Check page at a reduced depth
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
@@ -604,6 +608,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.sessionKick (cmds.any (· matches .quit)); (s'', c ++ cmds)
   -- the theme designer's preview: nothing unless the designer is the active tab
   let (s', cmds) := let (s'', c) := ThemePreview.kick s'; (s'', cmds ++ c)
+  -- the designer's Check page: its report, the colour depth's job and view
+  let (s', cmds) := let (s'', c) := ThemeCheck.kick s'; (s'', cmds ++ c)
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 end State

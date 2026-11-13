@@ -1,9 +1,10 @@
 # F1b (usability): "File: Restore from Recovery Copy" replaces the buffer with the file's
-# recovery copy, kept in the settings folder's recover/ (dirty, one undo step).
+# recovery copy, kept in the settings folder's recover/ (dirty, one undo step). The copy is of
+# another workspace root, so the start does not restore it by itself and the open offers it.
 env IDEIL_ENGINE=off
 env IDEIL_HOME=$TMP/home
 write $TMP/r.lean def r := 1\n
-write $RECOVER{$TMP/r.lean} def r := 2\ndef s := 3\n
+write $RECOVER{$TMP/r.lean} IDEiL recovery copy 1\nkind = file\npath = /elsewhere/r.lean\nroot = /elsewhere\nbytes = 22\n\ndef r := 2\ndef s := 3\n
 open $TMP/r.lean
 expect Recovery copy from a crash
 key F1

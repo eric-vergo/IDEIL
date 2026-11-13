@@ -273,7 +273,8 @@ tag := "arch-testing-gates"
 
 : `home-leak`, `crashdump`
 
-  A test executable run with a throwaway home directory must leave it empty; and a QA run must
+  A test executable run with a throwaway home directory must leave it empty (every shard of the stub
+  suite runs this way, below); and a QA run must
   leave no new crash dumps behind (`scripts/crashdump-check.sh`, which only reads the crash
   folders). Test scripts detach from an inherited crash reporter first, so a child that aborts
   writes a small report instead of a full memory dump.
@@ -294,6 +295,38 @@ tag := "arch-testing-gates"
 
 The gates are shell or Python, not Lean, on purpose: each must run before anything is built, or
 around binaries from outside, and each says so in its header.
+
+# How the Gate Runs the Suites
+%%%
+tag := "arch-testing-gate-run"
+%%%
+
+`scripts/qa.sh` builds first, one target after the other, then hands its test stages to
+`scripts/par.py`, which runs them side by side. It starts the long stages first, runs at most a few
+*heavy* ones at once (those that start a build or many processes of their own: the pty suite, the
+manual, the doc check, the engine suite, the auto-blueprint fixtures), and starts fewer stages
+while the load average is above the number of cores, so a gate beside other gates does not starve
+its own stages into their time limits. Every stage has a limit at least one and a half times the
+longest run seen beside other gates; a failed test binary runs once more alone and is reported
+`ok(retried)` with the checks that failed the first time.
+
+The stub suite's `main` is written `units% do`
+({ref "arch-testing-layers"}[The Test Layers]; `LeanTests/Support/Units.lean`): each of its lines
+that calls a test module with the check callback is a *unit*, numbered in order, so a new module is
+a unit without being listed anywhere. The gate runs the suite as four shards that share the units
+out as they go: each unit runs in the shard that claims it first (a folder entry per unit), the
+costliest first by the previous run's unit times, so the shards end close together whatever a
+module costs, and together they run every unit once; the gate checks that the claims cover every
+unit. Each shard runs under a throwaway home directory that must stay empty, so the home-leak
+guard covers every check while the suite runs once.
+
+A unit whose function's last name component contains `timing` bounds a measured time. These run
+in one stage of their own, `gui-timing`, one after the other, each under the machine-wide timing
+lock (`/tmp/ideil-timing.lock`), started once the other stages have started and few still run. When
+such a check fails while the load average stays above the number of cores (the processes then wait
+for a core, and a measured time measures the wait), its unit runs once more; when it fails
+again above that load it is reported *not comparable* instead of failed (the stage passes and names
+it); at or below that load a failure fails the gate.
 
 # Modules
 %%%

@@ -98,11 +98,14 @@ def pageKeys (s : State) : String :=
   if te.picker.isSome then "Tab next field · Enter applies · Esc restores" else
   if te.step?.isSome then "t / T next / previous · Enter select · b background · Esc stop" else
   if te.page == .palette then
-    "↑↓ seed · Enter card · 1-9 [ ] page · t step · s scene · m mode · P pair · v preview · \
+    "↑↓ seed · Enter card · 1-9 [ ] page · F fit · q depth · t step · s scene · m mode · \
+      P pair · v preview · z/Z undo · Esc close"
+  else if te.page == .check then
+    "↑↓ failure · f fix · a fix all · Enter its value · q depth · F fit · v preview · \
       z/Z undo · Esc close"
   else
-    "↑↓ row · Enter card · r reset · p pin · l link · g source · f fix · b fg/bg · t step · \
-      s scene · v preview · z/Z undo · Esc close"
+    "↑↓ row · Enter card · r reset · p pin · l link · g source · f fix · a fix all · F fit · \
+      q depth · b fg/bg · t step · s scene · v preview · z/Z undo · Esc close"
 
 /-- Draw the hint row: the designer's message, else the keys. -/
 def drawHint (scr : Screen) (s : State) (rg : Regions) : Screen :=

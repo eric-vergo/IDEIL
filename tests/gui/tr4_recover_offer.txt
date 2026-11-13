@@ -1,13 +1,16 @@
-# SECURITY S-11, end to end (tests/gui/t1b.sh flow recover): after the crash the file opened again
-# offers its recovery copy; File > Restore from Recovery Copy brings the unsaved text back, and a save
-# drops the copy (the runner checks the folders afterwards).
+# SECURITY S-11, end to end (tests/gui/t1b.sh flow recover): after the crash the next start restores the
+# unsaved text from its recovery copy by itself (modified, with its notice), and a save drops the copy (the
+# runner checks the folders afterwards).
 resize 140 40
 wait 500
-expect message ~ Recovery copy from a crash
-menu File Restore from Recovery Copy
-expect message ~ Restored ok.lean from its recovery copy
+expect message ~ Restored 1 unsaved buffer from recovery copies
+expect restored ~ Restored unsaved changes from
 expect dirty = true
 expect line ~ unsaved by the recovery flow
+# (the runner copied ok.lean in again, so the file changed on disk since the copy: the save asks first)
+expect restored ~ the file changed on disk since
+key s-s
+expect overlay ~ File Changed on Disk
 key s-s
 expect dirty = false
 quit

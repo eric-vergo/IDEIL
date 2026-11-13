@@ -17,7 +17,8 @@ htmlSplit := .never
 
 IDEiL works on a *folder*, usually the root of a Lake project, and on the files you open from
 it. This chapter covers opening folders and files, the Explorer, tabs and the two editor groups,
-saving, what happens when a file changes on disk, crash recovery, and the sessions IDEiL keeps
+saving, what happens when a file changes on disk, the recovery of unsaved changes, and the
+sessions IDEiL keeps
 for each project.
 
 # The Welcome Tab
@@ -258,11 +259,20 @@ time.
 tag := "quitting"
 %%%
 
-{kbd}[Cmd-Q] (or the window's close button) quits. With unsaved changes a dialog names the files
-and offers {menu}[Save All], {menu}[Discard] and {menu}[Cancel]; {kbd}[Cmd-Q] again discards and
-{kbd}[Cmd-S] saves them all. If a command is still running in the terminal panel, the dialog
-says so, since quitting ends it. Before quitting, IDEiL saves the window's layout and the
-project's session.
+{kbd}[Cmd-Q] (or the window's close button) quits at once, as VS Code does: files with unsaved
+changes are not saved and you are not asked; their changes are kept as recovery copies and come
+back, still unsaved, the next time you open IDEiL ({ref "recovery"}[Recovery of Unsaved Changes]).
+The same happens when macOS asks IDEiL to quit, at log-out or at a restart: nothing waits for a
+dialog. Closing a single tab with unsaved changes still asks whether to {menu}[Save] or
+{menu}[Discard] them. If a command is still running in the terminal panel, {kbd}[Cmd-Q] asks first,
+since quitting ends it. Before quitting, IDEiL saves the window's layout and the project's
+session.
+
+To be asked about unsaved files on quit instead, as before, set `askToSaveOnQuit = on` in the
+settings file ({ref "settings"}[Settings]): {kbd}[Cmd-Q] then shows a dialog that names the files
+and offers {menu}[Save All], {menu}[Discard] (which also drops their recovery copies) and
+{menu}[Cancel]. The window's close button and a quit from macOS still never wait for it. When
+IDEiL keeps no recovery copies (`IDEIL_RECOVERY=off`), quitting with unsaved files always asks.
 
 # When a File Changes on Disk
 %%%
@@ -279,23 +289,52 @@ on {cmd}[Sidebar: Refresh], before a diff or an audit, and every few seconds for
   reload)` once. {cmd}[File: Revert File] reloads it, dropping your changes; saving instead asks
   whether to {menu}[Overwrite] the new version, {menu}[Revert] to it, or {menu}[Cancel].
 
-# Crash Recovery
+# Recovery of Unsaved Changes
 %%%
 tag := "recovery"
 %%%
 
-While a file has unsaved changes, IDEiL writes a recovery copy of it two seconds after you stop
-typing; once the tab is saved (or its changes undone) the copy is removed. The copies are kept in
-your settings folder, in `~/.config/ideil/recover/` (readable by you only), never in the folder of
-the file, so they cannot end up in a repository or a synced folder. When IDEiL runs without a
-settings folder (`IDEIL_HOME=off`, or with no home directory), the copies go to your own temporary
-folder instead (`ideil-recover/` in `$TMPDIR`, or in the per-user temporary folder macOS gives you;
-never the shared `/tmp`), readable by you only; they survive a crash of IDEiL but not a restart of
-the machine. If IDEiL (or the machine) stops before you saved, open the file again: the message line
-says that a recovery copy is there and where it is kept. Run
-{cmd}[File: Restore from Recovery Copy] and the tab's text becomes the recovery copy's, as one
-unsaved change: {kbd}[Cmd-S] keeps it (and removes the copy), {kbd}[Cmd-Z] undoes it. The terminal
-editor also writes the copies when it is killed by a signal.
+IDEiL keeps every unsaved change, as VS Code's hot exit does. About a second after you stop typing
+(and at least every three seconds while you keep typing), it writes a recovery copy of each tab
+with unsaved changes: a file you changed, a new file you never saved ({cmd}[File: New File]), and
+the scratchpad's input line. When IDEiL quits, or crashes, or the machine loses power or restarts,
+the next start of IDEiL on that folder brings every one of them back: each tab reopens in its
+place with its unsaved text, marked as modified, and the tab shows {kbd}[↺] while the restored
+changes are unsaved; the message line, and the tab when you switch to it, say when the copy was
+written (`Restored unsaved changes from 14:32`). The text comes back as one change, so
+{kbd}[Cmd-Z] shows the file as it is on disk and {kbd}[Cmd-S] saves the restored text.
+
+* If the file changed on disk after the copy was written (another editor, `git checkout`), the tab
+  keeps your unsaved text and says the file changed on disk; saving then asks whether to
+  {menu}[Overwrite] the newer file, as for any file changed on disk.
+* If the file is gone, the tab comes back with its old path and your text; saving writes the file
+  again.
+* A copy that cannot be read (damaged, or not written by IDEiL) is not opened: the message line
+  says so once, and the copy is set aside with `.bad` added to its name.
+
+A copy is removed when you save the tab, revert it, undo back to the saved text, or close the tab
+without saving. What is kept is what was typed up to the last copy: a crash comes at most about a
+second after you stop typing (three while you type without a pause) after the last copy. Each copy
+is written to the disk itself before IDEiL counts it as written (a temporary file, flushed with the
+drive's own cache, then renamed into place), so a power cut never leaves a half-written copy.
+
+*Where the copies are kept.* In your settings folder, in `~/.config/ideil/recover/`, readable by
+you only, never in the folder of the file, so they cannot end up in a repository or a synced
+folder; they stay until the tab is saved, reverted or closed. When IDEiL runs without a settings
+folder (`IDEIL_HOME=off`, or with no home directory), the copies go to your own temporary folder
+instead (`ideil-recover/` in `$TMPDIR`, or in the per-user temporary folder macOS gives you; never
+the shared `/tmp`): they survive a crash of IDEiL, but macOS empties that folder at a restart, so
+they do not survive a restart or a power cut.
+
+*Opening a copy by hand.* A copy written while another folder was open is restored when that
+folder is opened. Opening its file from elsewhere says that a recovery copy is there and where it
+is kept; {cmd}[File: Restore from Recovery Copy] then puts its text into the tab, as one unsaved
+change.
+
+*Switching it off.* `IDEIL_RECOVERY=off` keeps no copies (and restores none); quitting with
+unsaved files then asks as before. A file in a folder you have not trusted is restored like any
+other, in restricted mode ({ref "workspace-trust"}[Workspace Trust]): nothing of the folder runs.
+The terminal editor also writes the copies when it is stopped by a signal.
 
 # Sessions
 %%%
@@ -308,9 +347,9 @@ them. The sizes are kept in points, as the app lays its panes out, so a side bar
 the same width on screen whatever the editor's font size, and two editor groups come back in the
 proportion they had, in a window of any width. The terminal editor reads the same file and shows
 the panes at the columns those points give at the default font; a session saved by an older
-IDEiL still opens. A tab with unsaved changes is restored from the file on disk (its edits are in
-the recovery copy); diffs, previews, images, web pages and the theme editor are not part of a
-session.
+IDEiL still opens. A tab with unsaved changes is reopened from the file on disk and then gets its
+unsaved text back from its recovery copy ({ref "recovery"}[Recovery of Unsaved Changes]); diffs,
+previews, images, web pages and the theme editor are not part of a session.
 
 If you closed tabs and want the session back, {cmd}[View: Reopen Session Tabs] opens the tabs of
 the session that was restored (or the last one saved) again.

@@ -111,6 +111,7 @@ r7="$(GUI_SMOKE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/gui-session-chec
 ;;
 theme)  # round 4 W5: the theme editor
 r9="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/theme_mouse.txt tests/fixtures/theme_sample.lean)" && ! echo "$r9" | grep -q "^shot missing" && res="$res"$'\n'"$r9" || { echo "$r9"; echo "gui-smoke: FAIL (tests/gui/theme_mouse.txt)"; exit 1; }  # round 4 W5
+r9b="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/check_mouse.txt tests/fixtures/theme_sample.lean)" && ! echo "$r9b" | grep -q "^shot missing" && res="$res"$'\n'"$r9b" || { echo "$r9b"; echo "gui-smoke: FAIL (tests/gui/check_mouse.txt)"; exit 1; }  # the theme designer's Check page by mouse
 ;;
 split)  # round 4 C4: the split editor
 r8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/split_mouse.txt tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean)" && ! echo "$r8" | grep -q "^shot missing" && res="$res"$'\n'"$r8" || { echo "$r8"; echo "gui-smoke: FAIL (tests/gui/split_mouse.txt)"; exit 1; }  # round 4 C4

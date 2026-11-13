@@ -159,6 +159,14 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 
 {apiDecl Ideil.UI.ThemeRecipe.fixJointIn}
 
+{apiDecl Ideil.UI.ThemeRecipe.inkIn}
+
+{apiDecl Ideil.UI.ThemeRecipe.setInk}
+
+{apiDecl Ideil.UI.ThemeRecipe.fixOn}
+
+{apiDecl Ideil.UI.ThemeRecipe.fixJointOn}
+
 {apiDecl Ideil.UI.ThemeRecipe.fixPair}
 
 {apiDecl Ideil.UI.ThemeRecipe.tintGrid}

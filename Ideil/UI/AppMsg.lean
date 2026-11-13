@@ -7,11 +7,13 @@ import Ideil.UI.SearchHit
 import Ideil.UI.Git
 import Ideil.UI.PickKind
 import Ideil.UI.SessionText
+import Ideil.UI.BackupText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
 import Ideil.UI.ThemeRecipe
 import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
+import Ideil.UI.ThemeCheck
 import Ideil.UI.LibraryState
 import Ideil.UI.Nav
 import Ideil.UI.LexAhead
@@ -98,6 +100,9 @@ inductive AppMsg where
   /-- `AppJob.loadSession root`: the session saved for `root` (`none`: none, or
   sessions off), with the tabs whose file is gone dropped (`missing` of them). -/
   | sessionLoaded (root : System.FilePath) (sess? : Option Session) (missing : Nat)
+  /-- `AppJob.loadBackups root`: the recovery copies of `root` with their files as on disk now,
+  and the copies refused (`name: reason`), set aside. -/
+  | backupsLoaded (root : System.FilePath) (items : Array RestoreItem) (bad : Array String)
   /-- `AppJob.saveSession` finished (`false`: not written; `path` the file). -/
   | sessionSaved (ok : Bool) (path : String)
   /-- Documents sent to the running GUI (`open -a IDEiL x`, a Dock / Finder drop),
@@ -193,6 +198,11 @@ inductive AppMsg where
   whose line in the theme file was edited outside the designer (now overrides). -/
   | themeRecipe (key : UInt64) (recipe : ThemeRecipe) (editedOutside : Array ThemeSlot)
   -- the theme designer's recipe end
+  -- the theme designer's Check page begin
+  /-- `AppJob.themeDepth`: every scene's pairs at a reduced colour depth, made for `key`
+  (`ThemeCheck.depthKey`). -/
+  | themeDepth (key : UInt64) (pairs : Array ThemeCheck.DepthPair)
+  -- the theme designer's Check page end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
   | libraryScanned (scan : LibraryScan)

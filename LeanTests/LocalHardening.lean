@@ -99,6 +99,9 @@ def lineLinear (check : Check) : IO Unit := do
   check "child line: a 15 MiB line is split in linear time (under 1.5 s)" (ok && dt < 1500)
     s!"{dt} ms, {ls.map (·.size)} lines"
 
+/-- `lineLinear` as a timing unit (the timing stage of `scripts/qa.sh` runs it). -/
+def lineTiming (check : Check) : IO Unit := lineLinear check
+
 /-! ## 2. An LSP header -/
 
 /-- A header announcing 1 GiB: refused before any byte of the body is read. -/
@@ -163,6 +166,7 @@ def recovery (check : Check) : IO Unit := withTempDir fun tmp => do
   let some sh ← step tb {} { sh with recoveryMs := 0, changed := true }
     | check "recovery: write step" false ""; return
   check "recovery: the copy is written" (!sh.recoverWritten.isEmpty) s!"{sh.recoverWritten}"
+  waitRecoveryWrites  -- (the copy is written by a task)
   check "recovery: nothing but the user's file in the project folder"
     ((← names proj) == ["a.lean"]) s!"{← names proj}"
   check "recovery: the copy is not inside the project folder"
@@ -213,7 +217,6 @@ def buildPaths (check : Check) : IO Unit := do
 /-- Parts 1 to 5. -/
 def behaviour (check : Check) : IO Unit := do
   lineCap check
-  lineLinear check
   lspCap check
   controls check
   recovery check
@@ -301,9 +304,10 @@ def recoveryChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     IO.FS.removeFile rp
     let target := tmp / "target"
     discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", target.toString, rp.toString] }
+    -- the copy is written under a temporary name and renamed over the link, which goes
     let r ← try Ideil.Project.Recovery.write rp "secret\n"; pure "written" catch _ => pure "refused"
-    check "Recovery: a link at the copy's name is not followed"
-      (r == "refused" && !(← target.pathExists)) r
+    check "Recovery: a link at the copy's name is not followed (replaced, its target not made)"
+      (!(← target.pathExists) && !(← Ideil.Rt.IO.isLink rp)) r
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 
@@ -354,7 +358,7 @@ def tempChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       { cmd := "ln", args := #["-s", (tmp / "target").toString, rp.toString] }
     let r ← try Ideil.Project.Recovery.write rp "secret\n"; pure "written" catch _ => pure "refused"
     check "Recovery: in the temporary folder, a link at the copy's name is not followed"
-      (r == "refused" && !(← (tmp / "target").pathExists)) r
+      (!(← (tmp / "target").pathExists) && !(← Ideil.Rt.IO.isLink rp)) r
   finally
     try IO.FS.removeFile rp catch _ => pure ()
 

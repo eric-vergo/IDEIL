@@ -69,19 +69,13 @@ library, or a generator entry in the fork fed with BP3's JSON.
 - **Nodes are numbered as the fork numbers them** ("Theorem 3.3", "Definition 5.1"): theorems are
   theorems, every other declaration kind a definition; the declaration's name is in its Lean card.
 - **The graph opens on the module view above 300 declarations** (the research's threshold).
-- **The headline card is "not compared"** for a project with a Comparator challenge: the
-  comparison needs the solution's environment, which the generator does not load.
+- **The headline card**: computed as on a Verso blueprint site since BP4b
+  (`docs/decisions/WP7-BP4b-generated-site-complete.md`).
 - **The order of the site**: Home, the module chapters in BP3's order, Dependency Graph, Blueprint
   Summary, Project Stats (the written blueprints' order). No Ready to Prove page (every node has
   Lean code).
 
-## Not done
+## Built later
 
-- **The ego view** (k hops around a declaration) of the spec is not built: the fork's graph renders
-  precomputed DOT variants, and an ego view needs either a DOT variant per node (too many on a large
-  project) or a DOT emitter in the page's script. The node view's Uses / Used by links and the
-  module view are what a large graph has for now.
-- **Layout at generation time**: the fork lays the graph out in the page (its vendored Graphviz);
-  the DOT is computed at generation time.
-- **Semantic highlighting and hovers in the source excerpts**: the excerpt is the source text; the
-  signature is the printed one, without hovers.
+The ego view, the layout at generation time and the highlighted source excerpts with hovers,
+which this package left, are built by BP4b (`docs/decisions/WP7-BP4b-generated-site-complete.md`).

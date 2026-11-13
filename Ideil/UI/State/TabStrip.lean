@@ -30,10 +30,16 @@ namespace State
 /-- Most cells a tab label takes. -/
 def tabLabelMax : Nat := 24
 
-/-- Tab bar label of a document: ` name ` or ` name* ` when dirty; a long name is cut with `…`
-so the label takes at most `tabLabelMax` cells. -/
+/-- The mark of a tab restored from its recovery copy while it has unsaved changes
+(`EditorDoc.restored`): `↺`. -/
+def _root_.Ideil.UI.EditorDoc.restoredMark (d : EditorDoc) : String :=
+  if d.restored.isSome && d.doc.dirty then "↺" else ""
+
+/-- Tab bar label of a document: ` name ` or ` name* ` when dirty (` name*↺ ` when restored from
+its recovery copy); a long name is cut with `…` so the label takes at most `tabLabelMax`
+cells. -/
 def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) (close : Bool := false) : String :=
-  let star := if d.doc.dirty then "*" else ""
+  let star := (if d.doc.dirty then "*" else "") ++ d.restoredMark
   -- ` name × ` with the close button (`prefs.chrome.tabClose`)
   let x := if close then "× " else ""
   -- a diff tab (`A.lean ⇄ B.lean`) may take up to 40 cells
@@ -59,8 +65,10 @@ def pxTabMin : Nat := 80
 /-- The group actions (split, more) at the right of each strip: 2 × 26 points and 4. -/
 def pxGroupActionsW : Nat := 56
 
-/-- A document's tab label in the pixel strip: its name (a diff tab's `A ⇄ B`). -/
-def _root_.Ideil.UI.EditorDoc.pxTabName (d : EditorDoc) : String := d.tabName
+/-- A document's tab label in the pixel strip: its name (a diff tab's `A ⇄ B`), then ` ↺` when
+it was restored from its recovery copy (`restoredMark`). -/
+def _root_.Ideil.UI.EditorDoc.pxTabName (d : EditorDoc) : String :=
+  if d.restoredMark.isEmpty then d.tabName else d.tabName ++ " " ++ d.restoredMark
 
 /-- The natural width in points of a document's pixel tab. -/
 def pxTabWidth (m : UiMetrics) (d : EditorDoc) : Nat :=

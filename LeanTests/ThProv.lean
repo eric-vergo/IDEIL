@@ -833,40 +833,13 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
 
 /-! ## Timing -/
 
-/-- The 1-minute load average, from `sysctl` (0 when it cannot be read). -/
-def loadAvg : IO Float := do
-  try
-    let out ← IO.Process.output { cmd := "/usr/sbin/sysctl", args := #["-n", "vm.loadavg"] }
-    let toks := (out.stdout.splitOn " ").filter fun t => !t.isEmpty && t != "{" && t != "}"
-    match toks.head? with
-    | some t =>
-      let (i, f) := match t.splitOn "." with | [a, b] => (a, b) | [a] => (a, "") | _ => ("0", "")
-      let den := (10 : Float) ^ f.length.toFloat
-      return i.toNat!.toFloat + f.toNat!.toFloat / den
-    | none => return 0
-  catch _ => return 0
+/-- The 1-minute load average (`LeanTests.Support.loadAvg`). -/
+def loadAvg : IO Float := LeanTests.Support.loadAvg
 
-/-- Take the machine-wide timing lock (`/tmp/ideil-timing.lock`), waiting for it; a lock older than
-30 minutes whose owner process is gone is taken over. -/
+/-- Run `act` under the machine-wide timing lock (`LeanTests.Support.withTimingLock`). -/
 def withTimingLock {α : Type} (act : IO α)
-    (owner : String := "TH14 (LeanTests/ThProv.lean timing)") : IO α := do
-  let dir : System.FilePath := "/tmp/ideil-timing.lock"
-  let mut taken := false
-  let mut tries := 0
-  while !taken do
-    taken ← try IO.FS.createDir dir; pure true catch _ => pure false
-    if !taken then
-      tries := tries + 1
-      if tries > 2400 then throw (IO.userError "timing lock: still held after 20 minutes")
-      IO.sleep 500
-  IO.FS.writeFile (dir / "owner") (owner ++ "\n")
-  try
-    let r ← act
-    IO.FS.removeDirAll dir
-    return r
-  catch e =>
-    IO.FS.removeDirAll dir
-    throw e
+    (owner : String := "TH14 (LeanTests/ThProv.lean timing)") : IO α :=
+  LeanTests.Support.withTimingLock act owner
 
 /-- The median and the 95th percentile of samples (ms). -/
 def stats (xs : Array Float) : Float × Float :=

@@ -96,6 +96,13 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     | none =>
       if !paths.isEmpty then Ideil.Project.Tree.rootFor paths[0]?
       else pure (if cwd.toString == "/" then "" else cwd)
+  -- the root's unsaved buffers kept as recovery copies (`State.applyBackups`, below)
+  let backupsOn := !(← recoveryOff) && (← Ideil.Project.Recovery.dir).isSome
+  let canonRoot ←
+    if root.toString.isEmpty then pure "" else Ideil.Project.ConfigDir.canonical root.toString
+  let (backups, badCopies) ← if !backupsOn then pure (#[], #[]) else
+    try Ideil.Project.Recovery.loadFor canonRoot catch _ => pure (#[], #[])
+  let restoring := backups.map (·.copy)
   -- the root's session (missing files dropped)
   let sessionOn := (← Ideil.Project.Session.dir).isSome
   let (sess?, missing) ← if sessionOn && !root.toString.isEmpty then
@@ -116,7 +123,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
             (State.imageDoc p { i with bytes } (Document.relativeName (← IO.currentDir) p))
       continue
     let (doc, buf) ← Document.load p
-    if docs.isEmpty then message ← openMessage doc startMsg
+    if docs.isEmpty then message ← openMessage doc startMsg restoring
     if docs.isEmpty && p.toString.toLower.endsWith ".svg" && doc.loadError.isNone then
       message := if message.isEmpty then "SVG preview is not supported" else
         s!"{message}; SVG preview is not supported"
@@ -147,7 +154,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       | some g => (docs.findIdx? (absOf · == absOf g)).getD 0
       | none => min restoredActive (docs.size - min docs.size 1)
     if paths.isEmpty then
-      if let some d := docs[active]? then message ← openMessage d.doc startMsg
+      if let some d := docs[active]? then message ← openMessage d.doc startMsg restoring
     let m := State.missingMessage missing
     unless m.isEmpty do message := if message.isEmpty then m else s!"{message}; {m}"
   if docs.isEmpty then docs := #[{}]
@@ -202,6 +209,9 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   let st := if !paths.isEmpty || !restored.isEmpty then st else
     let st := { st with docs := #[Welcome.doc st], active := 0 }
     if root.toString.isEmpty then st else { st with prefs := { st.prefs with sidebar := true } }
+  -- the unsaved buffers of the last run, each in its tab with its notice
+  let st := { st with backupsOn }
+  let st := if backups.isEmpty && badCopies.isEmpty then st else st.applyBackups backups badCopies
   -- with no size yet (the GUI passes 0 × 0) a one-cell view would scroll a
   -- restored cursor's column (and line) to the edge; the GUI makes it visible at its real size
   let st := if cols == 0 then st else st.ensureVisible

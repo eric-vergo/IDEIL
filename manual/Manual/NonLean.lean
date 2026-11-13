@@ -121,6 +121,15 @@ file := "Terminal-and-system-shims-C"
   which Lean's runtime does not offer. Licence: Apache-2.0. Defines `temp_candidate`, `log_dir`,
   `ideil_errlog_open`, `ideil_user_temp_dir`, `ideil_private_dir`.
 
+: `c/ideil_flush.c` (code)
+
+  Flush a file's data, or a folder's entries, to the disk itself for Ideil.Rt.IO.Fd.flushToDisk
+  (the recovery copies of unsaved buffers, which must survive a power cut once written):
+  `fcntl(F_FULLFSYNC)`, which makes the drive write its cache to the medium (on macOS `fsync` only
+  hands the data to the drive), else `fsync` on a file system without it. Why not Lean: C: fcntl
+  and fsync on a descriptor are POSIX and Darwin calls the toolchain does not reach; when to call
+  it is Lean's. Licence: Apache-2.0. Defines `ideil_fd_flush_to_disk`.
+
 : `c/ideil_rtcheck.c` (code)
 
   What the shared-runtime worker's check needs (Ideil.Rt.SharedRuntime): the sha256 of a file, read
@@ -708,10 +717,11 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/par.py` (code)
 
-  Run a list of shell jobs on N workers, one log per job, and report them in list order. Why not
-  Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no
-  `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`,
-  `read_jobs`, `main`.
+  Run a list of shell jobs on N workers, one log per job, and report them in list order; fewer at
+  once under load, at most a few heavy ones together, late ones last. Why not Lean: Python, not
+  Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no `wait -n`).
+  Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`, `heavy_cap`,
+  `load_avg`, `allowed_jobs`, `read_jobs`, `main`.
 
 : `scripts/trace-stats.py` (code)
 
@@ -1659,6 +1669,15 @@ file := "Test-suites-and-harness"
   `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`, `termView`, `welcomeView`,
   `click`, `scrollObs`, `main`.
 
+: `tests/parity/vscode/hotexit.mjs` (code)
+
+  The VS Code side of the hot-exit observations (session `hotexit` of metrics.mjs, through run.sh):
+  unsaved buffers after a hard kill, a quit, a file changed or deleted on disk, a damaged backup,
+  twenty buffers, closing one unsaved tab; records the tabs, notifications, dialogs and backup
+  files. Why not Lean: Node, not Lean: it is the Playwright side of the harness, which drives an
+  Electron app over the DevTools protocol (drive.mjs). Licence: Apache-2.0. Defines `tabs`,
+  `shown`, `typeInto`, `kill`, `backups`, `start`, `hotexit`.
+
 : `tests/parity/vscode/run.sh` (code)
 
   One guarded session of the VS Code harness: crashpad-off, scratch HOME, the owner's VS Code
@@ -1756,7 +1775,8 @@ file := "Test-suites-and-harness"
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `App`, `unescape`, `settings_folder`, `no_settings_folder`,
-  `run_tmpdir`, `user_temp_dir`, `recovery_path`, `ScenarioError`, `Scenario`.
+  `run_tmpdir`, `user_temp_dir`, `recovery_path`, `read_copy`, `copy_text`, `make_copy`,
+  `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1793,6 +1813,15 @@ file := "Test-suites-and-harness"
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
   `StderrLogTest`, `NoSettingsRecoveryTest`.
+
+: `tests/pty/test_hot_exit.py` (code)
+
+  Terminal tests of recovery like VS Code's hot exit: copies of every unsaved buffer written after
+  a delay, kept on a quit without a prompt, restored at the next start after SIGKILL; a file
+  changed on disk or gone, a damaged copy, twenty buffers, a folder in restricted mode. Why not
+  Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
+  equivalent in this repository. Licence: Apache-2.0. Defines `HotExitTest`.
 
 : `tests/pty/test_spawn_attrs.py` (code)
 

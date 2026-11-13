@@ -62,6 +62,8 @@ tag := "api-Ideil.UI.ThemeEditor.Preview-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.drawPreview}
 
+{apiDecl Ideil.UI.ThemeEditor.caption}
+
 {apiDecl Ideil.UI.ThemeEditor.modeName}
 
 {apiDecl Ideil.UI.ThemeEditor.drawOther}

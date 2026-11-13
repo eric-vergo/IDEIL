@@ -49,6 +49,8 @@ tag := "api-Ideil.Rt.TestHooks-defs"
 
 {apiDecl Ideil.Rt.TestHooks.nat}
 
+{apiDecl Ideil.Rt.TestHooks.durableStandIn}
+
 {apiDecl Ideil.Rt.TestHooks.trustOffAllowed}
 
 {apiDecl Ideil.Rt.TestHooks.names}

@@ -1,0 +1,16 @@
+# Hot exit, end to end (tests/gui/t1b.sh flow hotexit): type into the saved file ok.lean, a new file and the
+# scratchpad's input, and leave all three unsaved; the runner waits for the three recovery copies in the scratch
+# settings folder, then kills the app with SIGKILL.
+resize 140 40
+wait 500
+type -- kept by hot exit
+expect dirty = true
+menu File New File
+expect tab ~ untitled-1.lean
+type new words
+expect line = new words
+menu Lean Scratchpad
+expect focus = panel
+type #eval 6 * 7
+expect scratch = #eval 6 * 7
+wait 120000

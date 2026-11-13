@@ -75,7 +75,7 @@ def elemBox? (m : Paint.SlotMap) (x y : Nat) : Option Paint.Box := Id.run do
 preview, else the designer's own probe line. -/
 def probeText (s : State) (l : Layout := layout s) : String :=
   match hoverAt? s l with
-  | some (x, y) => ThemeEditor.probeText s x y
+  | some (x, y) => ThemeEditor.caption s ++ ThemeEditor.probeText s x y
   | none => probeLine s
 
 /-- The preview's pixel layer: the probe line, the reach's outlines and the hover outline; empty
@@ -102,7 +102,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         (m.ellipsize 12 400 (otherCaption s) (ob.w - min ob.w 12)) 12 th.dim.fg)
   let some c := cache? s | return out
   let some p := previewPt? s l | return out
-  if !c.inPoints || c.frame.cols == 0 then return out
+  -- (at a reduced colour depth the preview is the terminal rendition in cells: no point outlines)
+  if !c.inPoints || c.frame.cols == 0 || s.cur.themeEd.depthCaps?.isSome then return out
   let mut lines : Array ChromeOp := #[]
   -- where an edit of the selection shows
   if let some (_, bs) := c.reach then

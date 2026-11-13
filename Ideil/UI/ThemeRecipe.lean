@@ -631,6 +631,79 @@ def fixJointIn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot)
         (Ideil.Core.Color.contrast Rgb.black worst.1)
   | _, _ => .notExplicit
 
+/-- The colour slot `sl` draws as ink in `sp`: its foreground (`drawnFg?`), or with `inkBg` its
+background (a reversed cell draws the background as the ink; the editor's background when it is
+the default colour); `none` when that is not an explicit colour. -/
+def inkIn (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool := false) : Option Rgb :=
+  if !inkBg then drawnFg? sp sl else
+  match rgbOf? (sp.get sl).bg with
+  | some c => some c
+  | none => if (sp.get sl).bg == .default then rgbOf? (sp.get .editor).bg else none
+
+/-- The recipe with slot `sl`'s ink channel (its foreground, or with `inkBg` its background) set
+to `x` as an override; the rest of its style as in `sp`. -/
+def setInk (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool) (x : Rgb) :
+    ThemeRecipe :=
+  let st := sp.get sl
+  r.setOverride r.mode sl (if inkBg then { st with bg := ofRgb x } else { st with fg := ofRgb x })
+
+/-- Fix one measured pair: slot `fg`'s ink channel, drawn as `f` on the surface colour `b`, moved
+in lightness only (hue and chroma of `f`) to the lightness nearest the surface that meets
+`target`, on the side of the surface it is on, else on the other side; the new value becomes an
+override of that channel (also when the slot's own value was the default colour and `f` is the
+colour it fell back to). A pinned slot, a pair that already meets the target and one no lightness
+can fix are left alone, and the answer says which. `fixPairIn` is this on the slots' own
+colours. -/
+def fixOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f b : Rgb)
+    (target : Float) : FixResult :=
+  if r.isPinned fg then .pinned else
+  if Ideil.Core.Color.contrast f b ≥ target then .meets else
+  let lch := f.toOkLch
+  let own := if relLum f ≥ relLum b then Dir.lighter else Dir.darker
+  match solveL lch.h lch.c b target own with
+  | .ok l x => .fixed (r.setInk sp fg inkBg x) l false
+  | .unreachable .. =>
+    match solveL lch.h lch.c b target (flip own) with
+    | .ok l x => .fixed (r.setInk sp fg inkBg x) l true
+    | .unreachable .. =>
+      .unreachable (Ideil.Core.Color.contrast Rgb.white b) (Ideil.Core.Color.contrast Rgb.black b)
+
+/-- Fix every measured pair of one ink at once: slot `fg`'s ink channel (`inkBg`: its
+background), drawn as `f`, against each surface colour with its target (`surfaces`), in lightness
+only: the lightness nearest `f`'s own that meets every target together, on whichever side of each
+surface (the candidates are the edges `solveL` finds per surface and side). `flipped` when the new
+colour is on the other side of the worst surface. A pinned slot, surfaces that all meet their
+targets already and surfaces no one lightness meets together are left alone; for those,
+`unreachable` gives what white and black reach on the worst surface. `fixJointIn` is this on the
+slots' own colours. -/
+def fixJointOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f : Rgb)
+    (surfaces : Array (Rgb × Float)) : FixResult :=
+  if r.isPinned fg then .pinned else
+  if surfaces.isEmpty then .notExplicit else
+  let meetsAll (x : Rgb) : Bool := surfaces.all fun (b, t) => Ideil.Core.Color.contrast x b ≥ t
+  if meetsAll f then .meets else
+  let lch := f.toOkLch
+  let ratio (b : Rgb) := Ideil.Core.Color.contrast f b
+  let worst := (surfaces.foldl (init := none) fun acc (b, t) =>
+    match acc with
+    | some (b', t') => if ratio b / t < ratio b' / t' then some (b, t) else acc
+    | none => some (b, t)).getD (Rgb.black, 1)
+  let cands := surfaces.flatMap fun (b, t) => #[Dir.lighter, Dir.darker].filterMap fun d =>
+    match solveL lch.h lch.c b t d with
+    | .ok l x => some (l, x)
+    | .unreachable .. => none
+  let best := (cands.filter fun (_, x) => meetsAll x).foldl (init := none) fun acc (l, x) =>
+    match acc with
+    | some (l', _) => if Float.abs (l - lch.l) < Float.abs (l' - lch.l) then some (l, x) else acc
+    | none => some (l, x)
+  match best with
+  | some (l, x) =>
+    let own := relLum f ≥ relLum worst.1
+    .fixed (r.setInk sp fg inkBg x) l ((relLum x ≥ relLum worst.1) != own)
+  | none =>
+    .unreachable (Ideil.Core.Color.contrast Rgb.white worst.1)
+      (Ideil.Core.Color.contrast Rgb.black worst.1)
+
 /-- The one-click Fix (`fixPairIn` on the recipe's own derive): the recipe with the pair fixed, or
 unchanged when Fix leaves it alone. -/
 def fixPair (r : ThemeRecipe) (fg bg : ThemeSlot) (target : Float) : ThemeRecipe :=
@@ -943,6 +1016,10 @@ inductive Edit where
   | fix (fg bg : ThemeSlot) (target : Float) (onFg : Bool)
   /-- Fix every pair of slot `fg`'s foreground together (`fixJointIn`). -/
   | fixJoint (fg : ThemeSlot) (surfaces : Array (ThemeSlot × Bool × Float))
+  /-- Fix measured pairs of slot `fg`'s ink channel (`inkBg`: its background, as a reversed cell
+  draws it), drawn as `ink`, on the surface colours with their targets: one surface with `fixOn`,
+  several together with `fixJointOn`. -/
+  | fixOn (fg : ThemeSlot) (inkBg : Bool) (ink : Rgb) (surfaces : Array (Rgb × Float))
   /-- Show and edit mode `m` (the Mode switch), the other mode generated first when the recipe is
   not a pair yet (`pairUp`). -/
   | mode (m : ThemeMode)

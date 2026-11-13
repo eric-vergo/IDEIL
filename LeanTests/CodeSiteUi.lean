@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.TrustPrompt
 import Ideil.Project.CodeSite
+import LeanTests.BlueprintFolders
 
 /-!
 # The generated blueprint site, in the reducer and the shell
@@ -24,6 +25,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    opens the trust prompt and **Trust** runs the open; the shell's refusal leads to the prompt.
 5. **The shell's jobs** (`runJob`, the real trust store): refused in a restricted folder with
    their answers; the check of a folder without a build answers that there is no site.
+6. **Blueprint folders** (`LeanTests.BlueprintFolders`): Verso and LaTeX blueprints told apart,
+   the LaTeX one named in the Blueprint commands, failed runs that quote their error line.
 -/
 
 namespace LeanTests.CodeSiteUi
@@ -83,6 +86,24 @@ private def data (check : Check) : IO Unit := do
       (j.getObjValAs? (Array String) "unbuilt").toOption == some #["B"] &&
       (((j.getObjValD "skipped").getArrVal? 0).toOption.bind
         (·.getObjValAs? String "reason" |>.toOption)) == some "twin") j.compress
+  -- the source excerpts' highlighting: occurrences per declaration, each constant's hover once
+  let occ : Ideil.Project.AutoBlueprintCore.Occurrence :=
+    { range := ⟨⟨0, 10⟩, ⟨0, 14⟩⟩, name := `True }
+  let hov : Ideil.Project.AutoBlueprintCore.Hover :=
+    { name := `True, signature := "True : Prop", doc := some "The true proposition." }
+  let e1 := { e with data := { module := `A, nodes := #[{ node with occurrences := #[occ] }],
+                                hovers := #[hov] } }
+  let e2 := { e with module := `A2, data := { module := `A2, nodes := #[], hovers := #[hov] } }
+  let j2 := Ideil.Project.CodeSite.dataJson "leanprover/lean4:v4.35.0" s #[e1, e2]
+  let decl2 := (j2.getObjValD "modules").getArrVal? 0 |>.toOption |>.map
+    (fun m => ((m.getObjValD "declarations").getArrVal? 0).toOption.getD .null) |>.getD .null
+  let hovers := (j2.getObjValAs? (Array Json) "hovers").toOption.getD #[]
+  check "codesite data: each declaration's occurrences, the hovers once for the project"
+    (hovers.size == 1 &&
+      (hovers[0]!.getObjValAs? String "signature").toOption == some "True : Prop" &&
+      ((decl2.getObjValAs? (Array Json) "occurrences").toOption.map (·.size)) == some 1 &&
+      (((decl2.getObjValD "occurrences").getArrVal? 0).toOption.bind
+        (·.getObjValAs? String "name" |>.toOption)) == some "True") j2.compress
 
 private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
@@ -252,5 +273,7 @@ def run (check : Check) : IO Unit := do
   helpers check
   reducer check
   shell check
+  -- Verso and LaTeX blueprint folders, honest build messages (LeanTests/BlueprintFolders.lean)
+  LeanTests.BlueprintFolders.run check
 
 end LeanTests.CodeSiteUi

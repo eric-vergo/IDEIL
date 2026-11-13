@@ -284,9 +284,11 @@ def run (check : Check) : IO Unit := do
   outlineChecks check small big
   IO.println s!"far jump checks: {(← IO.monoMsNow) - t0} ms"
 
-/-- `LargeFileKeys.run`, then `run`: the large-file checks in one call of the GUI test binary. -/
-def runWithKeys (check : Check) : IO Unit := do
-  LargeFileKeys.run check
+/-- `LargeFileKeys.timing`, then `run`: the large-file checks in one call of the GUI test binary;
+most bound a time against the small file's, so this is one timing unit (the timing stage of
+`scripts/qa.sh` runs it). -/
+def timingWithKeys (check : Check) : IO Unit := do
+  LargeFileKeys.timing check
   run check
 
 /-- With `IDEIL_LARGE_FILE_BENCH=1` or `IDEIL_FAR_JUMP_BENCH=1`, prints that table and answers

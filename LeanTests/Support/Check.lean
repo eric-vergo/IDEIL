@@ -12,6 +12,7 @@ import Ideil.Project.AutoBlueprintCache
 import Ideil.Project.Library
 import Ideil.Project.Recovery
 import Ideil.Project.Trust
+import LeanTests.Support.Units
 
 /-!
 # Shared checking helpers
@@ -46,18 +47,26 @@ structure Result where
 def notePass (name : String) : IO Unit := do
   if (← IO.getEnv "IDEIL_TEST_NAMES").isSome then IO.println s!"PASS: {name}"
 
-/-- Count one check in `r`; a failure prints `failLine ()` on stderr. -/
+/-- Count one check in `r`; a failure prints `failLine ()` on stderr. While a timing unit runs in
+the timing stage the check is held back instead (`LeanTests.Support.holding`), and counted or
+reported not comparable when the unit ends. -/
 def count (r : IO.Ref Result) (name : String) (ok : Bool) (failLine : Unit → String) : IO Unit := do
-  if ok then
-    notePass name
-    r.modify fun x => { x with passed := x.passed + 1 }
-  else
-    r.modify fun x => { x with failed := x.failed + 1 }
-    IO.eprintln (failLine ())
+  checksSeen.modify (· + 1)
+  let work : IO Unit := do
+    if ok then
+      notePass name
+      r.modify fun x => { x with passed := x.passed + 1 }
+    else
+      r.modify fun x => { x with failed := x.failed + 1 }
+      IO.eprintln (failLine ())
+  match ← holding.get with
+  | some hs => holding.set (some (hs.push { name, ok, replay := work }))
+  | none => work
 
 /-- The same on a `(passed, failed)` pair (the unit test's theme and highlighting blocks). -/
 def countPair (r : IO.Ref (Nat × Nat)) (name : String) (ok : Bool) (failLine : Unit → String) : IO
   Unit := do
+  checksSeen.modify (· + 1)
   if ok then
     notePass name
     r.modify fun (p, f) => (p + 1, f)

@@ -187,7 +187,7 @@ tag := "commands-files"
   * {menu}[File ▸ Restore from Recovery Copy]
   * —
   * —
-  * {ref "recovery"}[Crash Recovery]
+  * {ref "recovery"}[Recovery of Unsaved Changes]
 * * {cmd}[Close Other Tabs]
   * {menu}[File ▸ Close Other Tabs]
   * {kbd}[Cmd-Option-T]
