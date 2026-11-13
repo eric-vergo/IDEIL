@@ -562,3 +562,6 @@ test_libs
   -- FE7 begin
   | SpawnClassTests SpawnClass  -- the classes of builds, workers and threads (`ideil-engine-test`)
   -- FE7 end
+  -- TX9 begin
+  | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
+  -- TX9 end

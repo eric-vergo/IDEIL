@@ -285,7 +285,7 @@ cells.
 | `mac/IDEiL.icns` | data | macOS app shell | The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by scripts/mac-icon.py. | An image in Apple's icon format. | Apache-2.0 | — |
 | `vendor/katex/katex.min.js` | third-party | Vendored third-party | KaTeX 0.19.1, the TeX layout engine the GUI's math renderer runs in an offscreen web view (c/ideil_gui_math.m). | Third-party JavaScript, not ported: a TeX layout engine with its fonts and metrics. | MIT | — |
 | `vendor/katex/katex.min.css` | third-party | Vendored third-party | KaTeX's style sheet. | Third-party CSS for the web view. | MIT | — |
-| `vendor/katex/fonts/**` | third-party | Vendored third-party | KaTeX's 20 woff2 fonts. | Fonts. | MIT | — |
+| `vendor/katex/fonts/**` | third-party | Vendored third-party | KaTeX's 20 woff2 fonts. | Fonts. | OFL-1.1 | — |
 | `vendor/katex/LICENSE` | third-party | Vendored third-party | KaTeX's licence text, bundled with it. | Licence text. | MIT | — |
 | `vendor/katex/page.html` | code | Vendored third-party | IDEiL's math page (not part of KaTeX): loaded once into the offscreen web view, its `ideilRender` typesets a batch of formulas and returns their rectangles. | HTML and JavaScript because it runs inside the web view that hosts KaTeX. | Apache-2.0 | — |
 | `vendor/codicons/codicon.ttf` | third-party | Vendored third-party | The Codicons icon font, bundled as `Contents/Resources/codicon.ttf`. | A font. | CC-BY-4.0 | — |
@@ -325,6 +325,12 @@ cells.
 | `.gitattributes` | config | Configuration | git's per-path attributes. | git's format. | Apache-2.0 | — |
 | `lean-toolchain` | config | Configuration | The Lean version IDEiL builds with (v4.35.0). | elan's format. | Apache-2.0 | — |
 | `lake-manifest.json` | config | Configuration | IDEiL's pinned Lake dependencies (lean4lean by path). | Lake's lock file format. | Apache-2.0 | — |
+<!-- TR11 begin -->
+| `scripts/proofs-check.sh` | code | Build, bundle and gate scripts | The proofs gate (stage `proofs` of scripts/qa.sh): builds the theorems about IDEiL's code (the Lake package proofs/, warnings as errors), runs the check's self-test on the planted faults, checks every declaration's axioms against the allow-list and every theorem's docstring, and compares the generated chapter and index with the committed ones. | Shell, not Lean: it chains lake builds of a second Lake package and compares files; the checking itself is the Lean program proofs/ProofsCheck.lean. | Apache-2.0 | step |
+| `proofs/lake-manifest.json` | config | Configuration | The proofs package's Lake dependencies (IDEiL and lean4lean, both by path). | Lake's lock file format. | Apache-2.0 | — |
+| `proofs/lean-toolchain` | config | Configuration | The proofs package's Lean version, the same as IDEiL's. | elan's format. | Apache-2.0 | — |
+| `manual/proved.tsv` | data | Manual | The index of the theorems about each IDEiL module, written by scripts/proofs-check.sh --update; scripts/api-coverage.sh adds a line from it to each such module's API page. | A table read by a shell gate. | Apache-2.0 | — |
+<!-- TR11 end -->
 <!-- ledger:end -->
 
 ## Built or shipped, but not tracked
