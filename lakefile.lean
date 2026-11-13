@@ -867,6 +867,9 @@ test_libs
   -- FX2 begin
   | LargeFileKeysTests LargeFileKeys  -- keystrokes in a very large file: the frame's phases
   -- FX2 end
+  -- FX7 begin
+  | FarJumpTests FarJump  -- far jumps in very large files: the frame, the catch-up, the outline
+  -- FX7 end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end

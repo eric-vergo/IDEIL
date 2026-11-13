@@ -110,6 +110,8 @@ def AppJob.effect : AppJob → Effect
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
   | .grantTrust .. | .libraryScan | .libraryCancel .. | .themeOwner .. | .themeProbe ..
   | .leanOutline .. | .themeRecipe .. => .inProcess
+  | .lexAhead .. => .inProcess
+  | .outlineMerge .. => .inProcess
 
 /-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a
 running build session, which elaborates it; stopping and cancelling start nothing. -/

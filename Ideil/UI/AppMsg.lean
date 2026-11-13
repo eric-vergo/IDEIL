@@ -14,6 +14,7 @@ import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
 import Ideil.UI.LibraryState
 import Ideil.UI.Nav
+import Ideil.UI.LexAhead
 
 /-!
 # Async shell answers
@@ -186,6 +187,12 @@ inductive AppMsg where
   /-- `AppJob.leanOutline path gen`: the syntactic outline of text version `gen` of the tab of
   `path`. -/
   | leanOutline (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
+  /-- `AppJob.lexAhead path`: the lexer states and math spans of the tab of `path` to the end of
+  its text, for the version the answer names. -/
+  | lexAhead (path : System.FilePath) (answer : LexAhead.Answer)
+  /-- `AppJob.outlineMerge path gen`: the engine outline of the tab of `path` merged with the
+  syntactic one, for text version `gen`. -/
+  | outlineMerge (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
 
 deriving Repr, BEq, Inhabited
 

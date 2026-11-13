@@ -46,6 +46,10 @@ tag := "api-Ideil.UI.RunNav-defs"
 
 {apiDecl Ideil.UI.State.engineOutline}
 
+{apiDecl Ideil.UI.State.outlinePick}
+
+{apiDecl Ideil.UI.State.outlineMergeAnswer}
+
 {apiDecl Ideil.UI.State.kickSymbols}
 
 {apiDecl Ideil.UI.State.openOutline}

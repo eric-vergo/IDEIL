@@ -76,6 +76,24 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask do
       return Event.app (.leanOutline p g (← IO.lazyPure fun _ => Outline.symbols .lean lines))
     sh := { sh with jobs := sh.jobs.push t }
+  -- the lexer's catch-up, off the frame (a dedicated thread: it may take a second)
+  | .lexAhead p seed =>
+    let trace := (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+    let t ← IO.asTask (prio := .dedicated) do
+      let t0 ← IO.monoNanosNow
+      let a ← IO.lazyPure fun _ => LexAhead.run seed
+      -- with the frame trace on, the task's time (the parity runner's far-jump rows)
+      if trace then
+        IO.eprintln s!"lexahead gen={a.gen} lines={seed.lines.size} work={a.work} \
+          us={((← IO.monoNanosNow) - t0) / 1000} end={(← IO.monoNanosNow)}"
+      return Event.app (.lexAhead p a)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- a large file's engine outline merged with the syntactic one, off the frame
+  | .outlineMerge p g eng syn? current lines =>
+    let t ← IO.asTask do
+      return Event.app
+        (.outlineMerge p g (← IO.lazyPure fun _ => Outline.engineMerge eng syn? current lines))
+    sh := { sh with jobs := sh.jobs.push t }
   | .scanWorkspace root =>
     let t ← IO.asTask (prio := .dedicated) do
       -- with the root's quick-open ignore rules
