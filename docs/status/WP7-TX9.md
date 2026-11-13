@@ -41,6 +41,9 @@ Branch `wt-tx9` in `../IDEIL-wt-tx9`, from `e5c2be6d`. Model: Opus.
       re-run alone later, and main's binary passed at the same load: load, not this change
 - [x] 7. Main (`84f44692`) merged (no file of this package touched); `lake build --wfail` and the
       three test executables built; `ideil-gui-test` 20/20 of this module's checks pass
-- [ ] 8. Quick QA after the merge: at load 110-123 the run ended FAIL on timing checks and timeouts
+- [x] 8. Quick QA after the merge: at load 110-123 the run ended FAIL on timing checks and timeouts
       only (unit: 50k first frame, 2 MB paste; gui-test: R6M1/R6M2 keystroke frame; engine-unit,
-      pty, docs: timeout 124); pty and docs re-run alone
+      pty, docs: timeout 124). Each re-run alone on the merged head (load 67-85): `ideil-test` 1073/0,
+      `ideil-gui-test` 3267/0, `ideil-engine-test` 354/0, pty 245 OK (4 skipped), `docs-build.sh`
+      PASS; every other stage ok in the run itself. Not run: `accept.sh` (round batch), goldens (no
+      golden fixture has a comment or string inside an attribute, so its spans are unchanged)
