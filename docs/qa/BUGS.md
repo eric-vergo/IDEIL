@@ -904,3 +904,11 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-PV301 | P3 | **fixed (PV3: `scripts/identity.sh` `dirty`)**. A bundle built with an untracked file among the shipped source (a new `Ideil/*.lean` not yet added) named a clean commit in its identity, though no commit holds that file | in a clone, add `Ideil/Planted.lean` untracked, then `bash scripts/identity.sh source <dir>` | `commit <c>-dirty` (the file ships, so the tree is not the commit's) | `commit <c>`, no `-dirty`: only tracked changes counted | `tests/build/provenance.sh` "an untracked shipped file: the identity says -dirty" (fails on `b4b995e6`'s `identity.sh`) |
 <!-- PV3 end -->
+
+<!-- TH4 begin -->
+## Round 7: the recipe in theme.conf (TH4)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH4-01 | P3 | **fixed (TH4: `ThemeFile.recipeOf`, `hostileChar`, `cleanName`; `LeanTests/ThFile.lean` "TH4: hostile #@ lines are rejected line by line", fuzz `settings-recipe`)**. The recipe line reader alone (`ThemeRecipe.ofLines`) takes a theme name with control, bidirectional or invisible characters and lines of any length, so a hand-edited or hostile `theme.conf` could put an escape sequence or a direction override into the theme's name | a `theme.conf` with `#@ recipe 1` and `#@ name.light = a<U+200B>` or `#@ name.dark = evil<ESC>[31m` | the line is rejected by number and counted in the launch message; the rest loads | read as the name (the fuzz target, with the file-level filter removed, shrinks it to `#@ recipe 1\n#@name.light=<U+200B>`) | `docs/status/WP7-TH4.md` |
+<!-- TH4 end -->

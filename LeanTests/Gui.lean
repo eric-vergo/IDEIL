@@ -97,6 +97,8 @@ import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.ThColor
 import LeanTests.ThRecipe
+import LeanTests.ThFile
+import LeanTests.ThScenes
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -629,7 +631,11 @@ def main : IO UInt32 := do
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
+  ThFile.run ck  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH1 end
+  -- TH13 begin
+  ThScenes.run ck  -- the theme designer's sample scenes
+  -- TH13 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

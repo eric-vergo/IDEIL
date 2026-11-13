@@ -307,6 +307,7 @@ pending	Detach a web tab	web-tabs
 pending	Blueprint: Reveal in Blueprint	blueprint-navigation
 pending	Jumps from the page	blueprint-navigation
 pending	Dependency graph node view	blueprint-navigation
+pending	Blueprint sites' status colours	blueprint-navigation
 pending	Web tab location	web-tabs
 pending	Open in Scratchpad from a bundled book	scratchpad
 pending	Status messages about IDEiL's own sites	web-tabs
@@ -382,6 +383,9 @@ command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets
 pending	Theme recipes: seeds, the 188-slot rule table	arch-ui-themes-recipes
 # TH3 end
+# TH13 begin
+pending	Theme designer's sample scenes	arch-ui-themes-scenes
+# TH13 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp

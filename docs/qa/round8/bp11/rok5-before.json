@@ -1,0 +1,824 @@
+{
+ "light": {
+  "bg": "rgb(255, 255, 255)",
+  "nodes": [
+   {
+    "id": "bp-node-tendsto-005Fprime-005Fsum",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Fblowup",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-not-005Flinear",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-binary-005Ftail-005Feq",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-eventually-005Fperiodic-005Fof-005Frational",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-main",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Fbounded",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-irrational-005Fof-005Fnot-005Fperiodic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-chi4-005Fbasic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-continuation",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-exp-005Fre-005Flimit",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-chi4-005Fodd-005Fprime",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-bounded-005Fsums-005Fnorm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-euler-005Fproduct",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries-005Fsummable",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries-005Feq",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-not-005Fbounded",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fterm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fterm-005Fnorm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpart",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-by-005Fparts-005Fidentity",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-by-005Fparts-005Fbound",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-eventually-005Fperiodic-005Fexists",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-periodic-005Fpartial-005Fsums",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-eventually-005Fperiodic-005Fbounded",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-binary-005Ftail",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-finite-005Frange-005Ftail",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-binary-005Ftail-005Fextreme",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-two-005Fpow-005Fmul-005Ftsum",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-binary-005Ftail-005Fbasic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-rho",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpart-005Flinear",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Flower",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fchi4-005Fholomorphic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-odd-005Fprime",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fsums",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-odd-005Fprime-005Fbasic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-tsum-005Fprimes-005Fsplit",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-chi4-005Fodd-005Fprime-005Fint",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-odd-005Fprime-005Fmod-005Ffour",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-rokicki-005Fconstant",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-rokicki-005Fconstant-005Fmem-005FIcc",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-tendsto-005Foeis",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Fterm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Fholomorphic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-parts-005Fsummable",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-eventually-005Fperiodic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries-005Fholomorphic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries-005Fterm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-dirichlet-005Fsummable",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-log-005Ftail-005Fbounds",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-digit",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-digit-005Fle-005Fone",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-oeis",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-cpow-005Fdifference",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-chi4",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   }
+  ]
+ },
+ "dark": {
+  "bg": "rgb(27, 31, 39)",
+  "nodes": [
+   {
+    "id": "bp-node-tendsto-005Fprime-005Fsum",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Fblowup",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-not-005Flinear",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-binary-005Ftail-005Feq",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-eventually-005Fperiodic-005Fof-005Frational",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-main",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Fbounded",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-irrational-005Fof-005Fnot-005Fperiodic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-chi4-005Fbasic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-continuation",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-exp-005Fre-005Flimit",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-chi4-005Fodd-005Fprime",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-bounded-005Fsums-005Fnorm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-euler-005Fproduct",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries-005Fsummable",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries-005Feq",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-not-005Fbounded",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fterm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fterm-005Fnorm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpart",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-by-005Fparts-005Fidentity",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-by-005Fparts-005Fbound",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-eventually-005Fperiodic-005Fexists",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-periodic-005Fpartial-005Fsums",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-eventually-005Fperiodic-005Fbounded",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-binary-005Ftail",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-finite-005Frange-005Ftail",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-binary-005Ftail-005Fextreme",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-two-005Fpow-005Fmul-005Ftsum",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-binary-005Ftail-005Fbasic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-rho",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpart-005Flinear",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Flower",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fchi4-005Fholomorphic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-odd-005Fprime",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fsums",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-odd-005Fprime-005Fbasic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-tsum-005Fprimes-005Fsplit",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-chi4-005Fodd-005Fprime-005Fint",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-odd-005Fprime-005Fmod-005Ffour",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-rokicki-005Fconstant",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-rokicki-005Fconstant-005Fmem-005FIcc",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-tendsto-005Foeis",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Fterm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-prime-005Fpower-005Fpart-005Fholomorphic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-parts-005Fsummable",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-eventually-005Fperiodic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries-005Fholomorphic",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-abel-005Fseries-005Fterm",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-dirichlet-005Fsummable",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-log-005Ftail-005Fbounds",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-digit",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-digit-005Fle-005Fone",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-oeis",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-cpow-005Fdifference",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-chi4",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   }
+  ]
+ }
+}
