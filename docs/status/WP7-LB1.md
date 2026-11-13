@@ -19,3 +19,16 @@ the 500 MB stop.
    up. Preconditions: none.
 2. Fetched both sources. Build trees: APFS copies, the forks' verso `ea2e2ab3` and subverso
    `7202fb62` (the manual's pins) as APFS clones of `manual/.lake/packages`, no network.
+3. The Reference built on the forks: `lake build generate-manual` (992 jobs) and the site; then
+   through `scripts/books-build.sh reference` (setup kept the `.lake`, incremental): PASS, 235 pages,
+   1888 Open in Scratchpad links on 132 pages, nothing from the network, no root-absolute asset
+   path. Size: 163154 KiB apparent (1.0 MB of it the links).
+4. IDEiL side (`57f3fe35`, `2b5537a3`): `Ideil.Project.BookLinks` (the link writer, pure),
+   `Url.percentEncode`, `manual/BookLinks.lean` (`ideil-book-links`), `Jump.scratch`
+   (`lean:scratch/<code>`: fills the Scratchpad, runs nothing, other group when split), the
+   Scratchpad's multi-line input (`⏎` on screen, U+2028 in the history file), probes `scratch` /
+   `scratchrows`, `LeanTests/Books.lean` (23 checks), GUI flow `t1b.sh books`
+   (`tests/gui/t1b_books.txt` on `tests/fixtures/web/book-page.html`, and on a built TPIL page):
+   PASS on the fixture, 18 expects (the code from the page into the Scratchpad, Enter → `✓ 42`).
+5. Docs (`0ccab2e3`): Sites chapter "The Bundled Books", FEATURES row, PURITY rows, decision file
+   `docs/decisions/WP7-LB1-books.md`, API pages.
