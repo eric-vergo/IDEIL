@@ -109,6 +109,12 @@ tag := "api-Ideil.UI.ThemeCheck-defs"
 
 {apiDecl Ideil.UI.ThemeCheck.depthFailures}
 
+{apiDecl Ideil.UI.ThemeCheck.rgbKey}
+
+{apiDecl Ideil.UI.ThemeCheck.previewKey}
+
+{apiDecl Ideil.UI.ThemeCheck.jointKey}
+
 {apiDecl Ideil.UI.ThemeCheck.Report.preview?}
 
 {apiDecl Ideil.UI.ThemeCheck.Report.apartAt}
