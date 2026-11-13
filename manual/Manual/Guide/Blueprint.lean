@@ -378,10 +378,10 @@ the changed modules, {cmd}[Blueprint: Rebuild (force)] from every module.
 Nothing is written into the project: the site lives in the cache folder ({ref "caches"}[Caches]),
 beside the declarations it was drawn from. Generating it reads the project's build, which runs the
 project's code, so like the site of a Verso blueprint it is generated and shown only in a folder you
-trust ({ref "workspace-trust"}[Workspace Trust]); in restricted mode {cmd}[Blueprint: Open] opens the
-trust prompt first. The generator is the verso-blueprint fork's `vbp` (its `code-site` command):
-IDEiL uses the one named by `IDEIL_BLUEPRINT_GENERATOR`, else one beside its own executable, else the
-project's own VersoBlueprint build; without one the message line says so.
+trust ({ref "workspace-trust"}[Workspace Trust]); in restricted mode {cmd}[Blueprint: Open] opens
+the trust prompt first. The generator is the verso-blueprint fork's `vbp` (its `code-site`
+command): IDEiL uses the one named by `IDEIL_BLUEPRINT_GENERATOR`, else one beside its own
+executable, else the project's own VersoBlueprint build; without one the message line says so.
 
 # Web Tabs
 %%%

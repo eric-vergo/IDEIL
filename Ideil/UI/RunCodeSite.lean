@@ -56,7 +56,8 @@ def codeSiteRefused (s : State) : Bool :=
 
 /-- The first lines of the prompt a refused generated site opens. -/
 def codeSiteWhy : Array String :=
-  #["IDEiL generates this folder's blueprint site from its build,", "which runs the project's code,",
+  #["IDEiL generates this folder's blueprint site from its build,",
+    "which runs the project's code,",
     "only once you trust the folder."]
 
 /-- `s` with the generated site's view for the current root (a new root starts afresh). -/
@@ -77,11 +78,13 @@ def codeSiteTabs (s : State) : Array WebTab :=
 
 /-- The banner on the generated site's tabs. -/
 def codeSiteBanner (s : State) (kind text : String) : Array Cmd :=
-  s.codeSiteTabs.map fun w => .io (.webTabEval w.id s!"banner-{kind}" (RunBlueprintFresh.bannerJs kind text))
+  s.codeSiteTabs.map fun w =>
+    .io (.webTabEval w.id s!"banner-{kind}" (RunBlueprintFresh.bannerJs kind text))
 
 /-- A refused open: it waits for the folder's trust and the prompt opens. -/
 def codeSiteTrustRefused (s : State) (o : SiteOpen) : State × Array Cmd :=
-  let s := s.withCode { s.codeView with pending? := none, afterTrust? := some o, generating := false }
+  let s := s.withCode
+    { s.codeView with pending? := none, afterTrust? := some o, generating := false }
   match s.openTrustPrompt? codeSiteWhy with
   | some s => (s, #[])
   | none => s.say (Trust.refusal .blueprint)
@@ -232,7 +235,8 @@ namespace RunCodeSite
 project without a Verso blueprint; `none` otherwise (the Verso blueprint's handlers take them). -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   if c == .blueprintCodeSite then
-    some <| if s.tree.root.toString.isEmpty then s.say "The generated blueprint needs an open folder"
+    some <| if s.tree.root.toString.isEmpty then
+        s.say "The generated blueprint needs an open folder"
       else s.openCodeSite {} (forced := true)
   else
   if !s.noVersoBlueprint then none else

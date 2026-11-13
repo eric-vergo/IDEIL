@@ -58,7 +58,8 @@ private def model (check : Check) : IO Unit := do
     (gen.effect == .blueprint && srv.effect == .site && chk.effect == .inProcess &&
       !allowed .restricted (.io gen) && !allowed .restricted (.io srv) &&
       allowed .restricted (.io chk) &&
-      gen.refusedAnswer == some (.codeSiteDone "/w/proj" false true (Trust.refusal .blueprint) none) &&
+      gen.refusedAnswer ==
+        some (.codeSiteDone "/w/proj" false true (Trust.refusal .blueprint) none) &&
       srv.refusedAnswer == some (.siteServed siteDir none (Trust.refusal .site))) ""
 
 private def data (check : Check) : IO Unit := do
@@ -132,7 +133,8 @@ private def reducer (check : Check) : IO Unit := do
   let (s2, c2) := checked s1 none
   check "codesite Open, no site yet: it is generated"
     (hasJob c2 (· == .codeSite "/w/proj" false) && s2.codeSite.generating) s!"{repr c2}"
-  let (s3, c3) := evs s2 [.app (.codeSiteDone "/w/proj" true false "Blueprint generated" (some siteDir))]
+  let (s3, c3) :=
+    evs s2 [.app (.codeSiteDone "/w/proj" true false "Blueprint generated" (some siteDir))]
   check "codesite generated: served (the project is the trust subject)"
     (hasJob c3 (· == .serveCodeSite "/w/proj" siteDir) && !s3.codeSite.generating &&
       s3.codeSite.dir == siteDir.toString) s!"{repr c3}"
@@ -144,7 +146,8 @@ private def reducer (check : Check) : IO Unit := do
   check "codesite Open, a stale site: served at once and generated again"
     (hasJob ce1 (· == .serveCodeSite "/w/proj" siteDir) && hasJob ce1 (· matches .codeSite ..) &&
       e1.codeSite.stale? == some "rebuilt: A") s!"{repr ce1}"
-  let (_, cb) := evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) (some "rebuilt: A"))]
+  let (_, cb) :=
+    evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) (some "rebuilt: A"))]
   check "codesite stale while shown: the banner and a generation"
     (hasJob cb (· matches .codeSite ..) &&
       hasJob cb fun | .webTabEval _ t _ => t == "banner-building" | _ => false) s!"{repr cb}"
@@ -167,7 +170,8 @@ private def reducer (check : Check) : IO Unit := do
   -- the identifier at the cursor (no outline symbols in this state)
   let src := Ideil.Core.Buffer.ofString "tt\n"
   let d : EditorDoc := ({ doc := { path := "/w/proj/A.lean" }, buf := src } : EditorDoc).withLang
-  let onDecl : State := { LeanTests.Support.guiDocs #[d] (tree := FileTree.ofRoot "/w/proj" "/") with
+  let onDecl : State :=
+    { LeanTests.Support.guiDocs #[d] (tree := FileTree.ofRoot "/w/proj" "/") with
     codeSite := { root := "/w/proj", dir := siteDir.toString } }
   let (rv, crv) := cmd onDecl .blueprintReveal
   let (_, crv2) := evs rv [.app (.revealFound "tt" (some ("A/index.html", "tt")))]
@@ -222,7 +226,8 @@ private def shell (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.createDirAll proj
   let empty := tmp / "trust-empty"
   IO.FS.writeFile empty ""
-  let refused ← runJobs empty #[.io (.codeSite proj false), .io (.serveCodeSite proj (tmp / "site"))]
+  let refused ←
+    runJobs empty #[.io (.codeSite proj false), .io (.serveCodeSite proj (tmp / "site"))]
   check "codesite runJob, restricted: nothing starts; the refusals are the answers"
     (refused == #[.app (.codeSiteDone proj false true (Trust.refusal .blueprint) none),
                   .app (.siteServed (tmp / "site") none (Trust.refusal .site))]) s!"{repr refused}"
