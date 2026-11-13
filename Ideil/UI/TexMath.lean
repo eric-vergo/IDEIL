@@ -181,7 +181,9 @@ def pathOp (data vb aspect : String) (x y w h : LeAnTeX.Em)
     | none => (x0, y0, x1, y1)
   if x1 ≤ x0 || y1 ≤ y0 then none
   let (mw, mh) := ((x1 - x0).toNat, (y1 - y0).toNat)
-  let (vx, vy) := (rx - Float.ofInt x0, ry - Float.ofInt y0)
+  let (sx0, sy0) := (roundF rx, roundF ry)
+  let (vx, vy) := (Float.ofInt (sx0 - x0), Float.ofInt (sy0 - y0))
+  let (rw, rh) := (Float.ofInt (roundF (rx + rw) - sx0), Float.ofInt (roundF (ry + rh) - sy0))
   let id := s!"{data}\u0000{vb}\u0000{aspect}\u0000{mw} {mh} {vx} {vy} {rw} {rh} {mirror} {dpi}"
   let key := s!"p{hex16 (hash id)}"
   let m : MaskSpec :=

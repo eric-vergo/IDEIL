@@ -20,27 +20,26 @@ draws them.
   rectangle when `mirror` is set.
 * `flatten`: the commands under a transform as line segments, curves cut so that no point is more
   than `tolerance` device pixels off the curve.
-* `coverage`: the area of each pixel inside the path (non-zero rule), by accumulating each
-  segment's signed area into the cells it crosses and summing along each row.
+* `coverage`: the area of each pixel inside the path under the non-zero rule: exact along each of
+  `subRows` sample lines per pixel row.
 * `fill`: path data drawn into a `w × h` pixel mask (`mask`, one byte a pixel) and `rgba`, the mask
   as white pixels with that alpha (what the GUI's image store takes).
 
 ## Implementation notes
 
-The fill is the signed-area accumulation of font rasterisers (as in `font-rs` and Pathfinder): a
-segment adds, to each pixel of each row it crosses, the part of the row's height it spans times the
-part of the pixel to its right, and the pixel's coverage is the absolute value of the running sum
-along the row, capped at one. That is exact for the area of a path whose winding numbers are 0 and
-±1 and saturates where same-direction parts overlap, which is the non-zero rule in both cases (the
-paths of TeX's glyph pieces never overlap with opposite directions). Segments are cut at the
-mask's left and right edges and the parts outside moved onto them, so a path much wider than its
-mask (a stretchy image clipped to its box) adds the same winding to the row as when drawn whole.
+Each pixel row is sampled on `subRows` horizontal lines. On each line the crossings of the path's
+edges are sorted, and the spans where the winding number is not zero (SVG's default `nonzero`
+fill rule) add their exact length inside each pixel, so coverage is exact along a line and the
+error across lines is at most half a sample line, 1/32 of a pixel. Overlapping parts count once:
+KaTeX's surd draws its vinculum twice (the outline's top and a separate bar), which a signed-area
+accumulation would count twice at its anti-aliased edges. Spans are cut at the mask's left and
+right edges, so a path much wider than its mask (a stretchy image clipped to its box) fills it
+as when drawn whole.
 
 ## References
 
 * SVG 1.1, 8.3 "Path data" (the grammar, the arc parameterisation of appendix F.6) and 7.8
   "The `preserveAspectRatio` attribute".
-* R. Levien, `font-rs` (2016), the accumulation fill.
 -/
 
 namespace Ideil.Core.PathFill
@@ -413,101 +412,64 @@ def flatten (cmds : Array Cmd) (m : Float × Float × Float × Float) :
 
 /-! ### Coverage -/
 
-/-- Segment (x0, y0) → (x1, y1) cut at the vertical lines `x = 0` and `x = w`, the parts outside
-moved onto the line they are beyond: what each row of a mask `w` pixels wide sees of it. -/
-private def clipX (w : Float) (s : Float × Float × Float × Float) :
-    Array (Float × Float × Float × Float) := Id.run do
-  let (x0, y0, x1, y1) := s
-  -- the parameters where the segment crosses x = 0 and x = w, in order
-  let mut ts : Array Float := #[0]
-  if x0 != x1 then
-    for b in [0, w] do
-      let t := (b - x0) / (x1 - x0)
-      if t > 0 && t < 1 then ts := ts.push t
-  ts := (ts.push 1).qsort (· < ·)
-  let clamp (x : Float) : Float := if x < 0 then 0 else if x > w then w else x
-  let mut out : Array (Float × Float × Float × Float) := #[]
-  for i in [0:ts.size - 1] do
-    let (ta, tb) := (ts[i]!, ts[i + 1]!)
-    let xa := x0 + (x1 - x0) * ta
-    let xb := x0 + (x1 - x0) * tb
-    let ya := y0 + (y1 - y0) * ta
-    let yb := y0 + (y1 - y0) * tb
-    out := out.push (clamp xa, ya, clamp xb, yb)
-  return out
+/-- Sub-rows a pixel row is sampled at. -/
+def subRows : Nat := 16
 
-/-- Add segment (x0, y0) → (x1, y1), inside `0 ≤ x ≤ w`, to the accumulation buffer `acc` of a
-mask `w × h` (rows of `w + 2` cells). -/
-private def addLine (acc : FloatArray) (w h : Nat) (s : Float × Float × Float × Float) :
-    FloatArray := Id.run do
-  let (x0, y0, x1, y1) := s
-  if y0 == y1 then return acc
-  let (dir, ax, ay, bx, by_) := if y0 < y1 then ((1 : Float), x0, y0, x1, y1)
-    else ((-1 : Float), x1, y1, x0, y0)
-  let stride := w + 2
-  let dxdy := (bx - ax) / (by_ - ay)
-  let mut acc := acc
-  let ystart := if ay < 0 then 0 else ay.floor.toUInt64.toNat
-  let yend := if by_ ≤ 0 then 0 else min h by_.ceil.toUInt64.toNat
-  let mut x := ax + max (ystart.toFloat - ay) 0 * dxdy
-  for yi in [ystart:yend] do
-    let yf := yi.toFloat
-    let top := max yf ay
-    let bot := min (yf + 1) by_
-    if bot ≤ top then continue
-    let dy := bot - top
-    let xnext := x + dxdy * dy
-    let d := dy * dir
-    let (lo, hi) := if x < xnext then (x, xnext) else (xnext, x)
-    let base := yi * stride
-    let loF := lo.floor
-    let loI := loF.toUInt64.toNat
-    let hiC := hi.ceil
-    let hiI := hiC.toUInt64.toNat
-    let add (a : FloatArray) (i : Nat) (v : Float) : FloatArray :=
-      if i < stride then a.set! (base + i) (a.get! (base + i) + v) else a
-    if hiI ≤ loI + 1 then
-      -- within one pixel: the part right of the segment's middle
-      let xm := 0.5 * (x + xnext) - loF
-      acc := add acc loI (d - d * xm)
-      acc := add acc (loI + 1) (d * xm)
-    else
-      let s := 1 / (hi - lo)
-      let x0f := lo - loF
-      let a0 := 0.5 * s * (1 - x0f) * (1 - x0f)
-      let x1f := hi - hiC + 1
-      let am := 0.5 * s * x1f * x1f
-      acc := add acc loI (d * a0)
-      if hiI == loI + 2 then
-        acc := add acc (loI + 1) (d * (1 - a0 - am))
-      else
-        let a1 := s * (1.5 - x0f)
-        acc := add acc (loI + 1) (d * (a1 - a0))
-        for xi in [loI + 2:hiI - 1] do
-          acc := add acc xi (d * s)
-        let a2 := a1 + (hiI - loI - 3).toFloat * s
-        acc := add acc (hiI - 1) (d * (1 - a2 - am))
-      acc := add acc hiI (d * am)
-    x := xnext
-  return acc
+/-- Add `v` times the length of `[a, b)` inside each pixel `[i, i + 1)` of row `base` (of `w`
+pixels) to `cov`. -/
+private def addSpan (cov : FloatArray) (base w : Nat) (a b v : Float) : FloatArray := Id.run do
+  let wf := w.toFloat
+  let a := if a < 0 then 0 else if a > wf then wf else a
+  let b := if b < 0 then 0 else if b > wf then wf else b
+  if b ≤ a then return cov
+  let ia := a.floor.toUInt64.toNat
+  let ib := b.ceil.toUInt64.toNat
+  let mut cov := cov
+  for i in [ia:min ib w] do
+    let lo := max a i.toFloat
+    let hi := min b (i.toFloat + 1)
+    if hi > lo then cov := cov.set! (base + i) (cov.get! (base + i) + v * (hi - lo))
+  return cov
 
 /-- The coverage of each pixel of a `w × h` mask by the closed polygon of `segs` (device pixels,
-the mask's top-left at (0, 0)), row by row, in `[0, 1]`. -/
+the mask's top-left at (0, 0)) under the non-zero rule, row by row, in `[0, 1]`. -/
 def coverage (segs : Array (Float × Float × Float × Float)) (w h : Nat) : FloatArray := Id.run do
-  let stride := w + 2
-  let mut acc := FloatArray.mk (Array.replicate (stride * h) 0)
-  let wf := w.toFloat
-  for s in segs do
-    for p in clipX wf s do
-      acc := addLine acc w h p
-  let mut out := FloatArray.mk (Array.replicate (w * h) 0)
+  -- the segments crossing each pixel row
+  let mut rows : Array (Array Nat) := Array.replicate h #[]
+  for hs : i in [0:segs.size] do
+    let (_, y0, _, y1) := segs[i]
+    if y0 == y1 then continue
+    let lo := min y0 y1
+    let hi := max y0 y1
+    if hi ≤ 0 || lo ≥ h.toFloat then continue
+    let r0 := if lo < 0 then 0 else lo.floor.toUInt64.toNat
+    let r1 := min h hi.ceil.toUInt64.toNat
+    for r in [r0:r1] do rows := rows.modify r (·.push i)
+  let mut cov := FloatArray.mk (Array.replicate (w * h) 0)
+  let v := 1 / subRows.toFloat
   for y in [0:h] do
-    let mut a : Float := 0
-    for x in [0:w] do
-      a := a + acc.get! (y * stride + x)
-      let v := a.abs
-      out := out.set! (y * w + x) (if v > 1 then 1 else v)
-  return out
+    let idx := rows[y]!
+    if idx.isEmpty then continue
+    for s in [0:subRows] do
+      let yc := y.toFloat + (s.toFloat + 0.5) * v
+      -- where the row's sample line crosses the edges, with the edges' directions
+      let mut xs : Array (Float × Int) := #[]
+      for i in idx do
+        let (x0, y0, x1, y1) := segs[i]!
+        let (ya, yb, dir) := if y0 < y1 then (y0, y1, (1 : Int)) else (y1, y0, -1)
+        if ya ≤ yc && yc < yb then
+          xs := xs.push (x0 + (x1 - x0) * (yc - y0) / (y1 - y0), dir)
+      if xs.isEmpty then continue
+      xs := xs.qsort (fun p q => p.1 < q.1)
+      -- the spans where the winding number is not zero
+      let mut wind : Int := 0
+      let mut start : Float := 0
+      for (x, d) in xs do
+        let before := wind
+        wind := wind + d
+        if before == 0 && wind != 0 then start := x
+        else if before != 0 && wind == 0 then cov := addSpan cov (y * w) w start x v
+  return FloatArray.mk (cov.data.map fun c => if c > 1 then 1 else c)
 
 /-- A coverage as a byte (0 to 255, rounded). -/
 private def byte (v : Float) : UInt8 :=
