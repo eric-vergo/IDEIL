@@ -49,7 +49,9 @@ with margin in five consecutive runs on this machine (the brief: a gate that fla
 report-only row). The switch is one table, `MODES` in `parity.py`. The outcome of the five runs is in the status
 file; rows whose figure depends on the load (frames per second, input to swap, idle CPU, goal latency) stay
 report-only while other agents load the machine, and are listed for the end-of-round batch on a quiet machine.
-M1 stays report-only until FE9 (point-first layout) lands; M12 until EN6 (kept workers).
+M1 stays report-only until FE9 (point-first layout) lands. M12 is measured in the Rokicki session (EN6 landed while
+this package ran and left no committed probe): four Go to File switches between two checked files, a progress line
+within 3 s counting as a re-elaboration; report-only until it has five runs.
 
 Outcome of the five runs (`docs/qa/round8/parity/ideil/series.txt`, load 8–18): the M2 distance rows (50 points a
 notch single and in one frame, 12.5 per precise step, every event delivered, monotone) held in all five and are

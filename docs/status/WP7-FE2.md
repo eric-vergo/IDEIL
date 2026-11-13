@@ -25,7 +25,9 @@ default). Model: Opus. Spec: `docs/PLAN-7.md` §3.1 FE2 and the task brief. Targ
 | 2 | (this commit) | `qa2_cpu.sh` waits for its own launch's token beside the pid file and checks the pid runs the measured executable; `qa2_run.sh` writes the token; `tests/parity/ideil/test_qa2_pid.sh` PASS on the branch, FAIL on the parent's tools (run 2 sampled the dead pid of run 1: RSS 0, and waited 45 s for its own launch's timeout) |
 | 3 | (this commit) | `c/ideil_gui_wheelinj.c`: events on a grid of absolute times (fractional ms), so a 120 Hz stream is possible; probe key `progress` (`IdeilGui/Probe.lean`); test module renamed `LeanTests/ParityHarness.lean` (7 checks) |
 | 4 | `ec05795e`…`aa02598f` | `scripts/parity.sh`, `tests/parity/ideil/{parity.py,launch_stamp.py}`, feel scenarios `wheel-stream`, `taps-long`, `idle-step/-wait/-none`; `elab-parity.sh --server`; `accept.sh` parity block; decision file, PURITY, FEATURES, BUGS (FE201–FE203), manual |
-| 5 | (running) | quick set five times (`/tmp/fe2-p1`…`p5`), full set once (`/tmp/fe2-full1`), M9 pairs (`/tmp/fe2-m9`) |
+| 5 | `e3d7a24c` | quick set five times, full set once, M9 pairs: `docs/qa/round8/parity/ideil/` (README with the table); M2 distance rows failing, the rest report-only |
+| 6 | `e3d7a24c` | gate: build `--wfail` + test executables, own tests, `qa.sh --quick` QA PASS (836 s; unit retried: 50k first-frame timing) |
+| 7 | `15c70131`, `f66dd1c9` | main `aa5ddaaf` merged (accept.sh: TR5 and FE2 rows kept; BUGS both sides); M12 probe (EN6 landed); rok session `rok-2` |
 
 ## Resume notes
 
