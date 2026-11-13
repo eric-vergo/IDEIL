@@ -99,6 +99,7 @@ import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.Library
+import LeanTests.FX5Links
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
@@ -150,6 +151,14 @@ def main : IO UInt32 := do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- TH14 end
+  -- FX5 begin
+  -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
+  if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
+    LeanTests.FX5Links.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX5 end
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -652,6 +661,9 @@ def main : IO UInt32 := do
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- FX5 begin
+  LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
+  -- FX5 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
