@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Elaboration parity with plain `lean` (M11): for each file, N runs (default 5) of
+# Elaboration parity with plain `lean`: for each file, N runs (default 5) of
 # `lake env lean <file>` and of `ideil-engine --engine supervised --diags <file>`, interleaved
 # (lean, engine, lean, engine, ...), each under /usr/bin/time -l, the load average read before every
 # run. Per file it prints one line per run, then the medians and spread (min-max) of wall, user + sys

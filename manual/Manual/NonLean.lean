@@ -935,7 +935,7 @@ file := "QA-and-review-tools"
 
 : `scripts/elab-parity.sh` (code)
 
-  Elaboration parity with plain `lean` (M11): interleaved runs of `lake env lean <file>` and
+  Elaboration parity with plain `lean`: interleaved runs of `lake env lean <file>` and
   `ideil-engine --engine supervised --diags <file>` under `/usr/bin/time` -l and the machine-wide
   timing lock; medians, spread, user + sys, RSS, diagnostic positions, an optional gate. Why not
   Lean: Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence:
