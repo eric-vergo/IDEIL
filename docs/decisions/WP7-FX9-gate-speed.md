@@ -88,7 +88,12 @@ a larger fixture; it has not failed in a gate).
 
 ## Limits
 
-`gui-<k>` 150 s, `gui-timing` 300 s, `th-provenance` 300 s (was 600 s). See the status file for the runs.
+From the longest run of each stage in ten gates on this branch (loads 8-54, most beside another gate):
+`gui-<k>` 240 s (longest 105 s; `gui-test` and `gui-test-home` had 300 s and took up to 267 s in the
+comparison runs on main), `gui-timing` 300 s (longest 51 s in the gates, 93 s by hand with the lock held
+elsewhere; the lock wait alone may take 120 s), `th-provenance` 120 s (longest 23 s; was 600 s).
+`engine-unit` keeps 360 s: it took up to 187 s here (239 s on main), more than half its limit, so the
+measurements do not allow a lower one.
 
 ## Defaults taken, pending the owner's review
 

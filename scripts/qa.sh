@@ -102,7 +102,7 @@ if [ $FAILED -eq 0 ]; then
   # machine-wide timing lock, a failure above load IDEIL_TIMING_MAX_LOAD (the core count) reported not comparable
   rm -rf "$GUI_CLAIMS"
   for k in $(seq 1 "$GUI_SHARDS"); do
-    tstage "gui-$k" 150 bash scripts/home-leak-check.sh env IDEIL_TEST_SHARD="$k/$GUI_SHARDS" \
+    tstage "gui-$k" 240 bash scripts/home-leak-check.sh env IDEIL_TEST_SHARD="$k/$GUI_SHARDS" \
       IDEIL_TEST_CLAIMS="$GUI_CLAIMS" IDEIL_TEST_COSTS="$GUI_COSTS" IDEIL_TEST_UNIT_TIMES=1 ./.lake/build/bin/ideil-gui-test
   done
   tstage gui-timing 300 bash scripts/home-leak-check.sh env IDEIL_TEST_SHARD=timing IDEIL_TEST_UNIT_TIMES=1 \
@@ -110,7 +110,7 @@ if [ $FAILED -eq 0 ]; then
   # TH14 begin: the theme designer's paint provenance on its quick-gate presets (LeanTests/ThProv.lean alone; the
   # stub suite runs its guards only; its timing checks are units of gui-timing); scripts/accept.sh's
   # th-provenance row runs every preset
-  tstage th-provenance 300 env IDEIL_TH_ONLY=1 IDEIL_TH_NO_TIMING=1 ./.lake/build/bin/ideil-gui-test
+  tstage th-provenance 120 env IDEIL_TH_ONLY=1 IDEIL_TH_NO_TIMING=1 ./.lake/build/bin/ideil-gui-test
   # TH14 end
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
