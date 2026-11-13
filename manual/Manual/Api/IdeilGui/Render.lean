@@ -52,4 +52,8 @@ tag := "api-IdeilGui.Render-defs"
 
 {apiDecl IdeilGui.withSample}
 
+{apiDecl IdeilGui.masksShown}
+
+{apiDecl IdeilGui.fillMasks}
+
 {apiDecl IdeilGui.frame}

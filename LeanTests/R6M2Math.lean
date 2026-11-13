@@ -40,13 +40,15 @@ open Ideil.Lang.MathScan
 
 private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-- A pixel-chrome GUI state on one Lean file `txt` with the preview and the renderer on. -/
-def gui (txt : String) (path : String := "/w/M.lean") (on : Bool := true) (render : Bool := true) :
-    State :=
+/-- A pixel-chrome GUI state on one Lean file `txt` with the preview and the bitmap renderer on
+(`MathEngine.katex`: the KaTeX bitmaps these checks are about; `engine` another). -/
+def gui (txt : String) (path : String := "/w/M.lean") (on : Bool := true) (render : Bool := true)
+    (engine : MathEngine := .katex) : State :=
   let s := V1Pixel.guiPx 1200 800
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
-  let s := { s with docs := #[d], active := 0, mathPreview := on, mathRender := render }
+  let s := { s with docs := #[d], active := 0, mathPreview := on, mathRender := render,
+                    mathEngine := engine }
   s.prepareFrame
 
 /-- Answer every request the way the stub renderer does. -/

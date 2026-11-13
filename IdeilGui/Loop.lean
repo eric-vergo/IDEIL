@@ -213,7 +213,7 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let g : PxGeom :=
     { winW := w, winH := h, cellW := cw * 10000 / dpi, cellH := ch * 10000 / dpi, dpi,
       statusH := statusBarPt, titleInset := ← b.titleInset, focused := ← b.windowFocused,
-      fontPt := sh.fontPx }
+      fontPt := sh.fontPx, monoBase := (← b.monoBase) * 100 / dpi }
   if sh.st.pxGeom == some g then return sh
   let um ←
     if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then
@@ -771,6 +771,11 @@ def run (b : Backend) (paths : Array System.FilePath) (hooks : Hooks := {})
   -- The theme: Dark 2026 (`dark2026`) unless `IDEIL_THEME` or `theme.conf` names another.
   let st := st.initTheme {}
   let st := { st with mathRender := ← b.mathAvailable }  -- KaTeX bitmaps when the renderer is there
+  -- formulas LeAnTeX lays out, in KaTeX's fonts (`IDEIL_MATH_ENGINE=lean|katex|auto`)
+  let st := { st with mathEngine := MathEngine.ofEnv (← IO.getEnv "IDEIL_MATH_ENGINE") }
+  let fonts ← b.mathFonts
+  if !fonts.isEmpty then
+    for (face, file) in TexMath.faces do b.glyphFace face (fonts ++ "/" ++ file)
   hooks.onOpen st
   launchTrace "open"
   -- Frames during a window resize: the shell `present` is drawing, laid out at the new size.

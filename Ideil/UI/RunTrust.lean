@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunWebJump
 import Ideil.UI.RunAutoBlueprint
+import Ideil.UI.RunCodeSite
 
 /-!
 # Workspace trust: the checks, the prompt's answers, the banner's mouse
@@ -99,6 +100,9 @@ def trustGrantedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array
       ({ s with site := { s.site with extractAfterTrust := false } },
         cs.push (.io (.autoBlueprint s.tree.root)))
     else (s, cs)
+  -- an open of the generated site, kept by its refusal
+  let (s, c) := s.codeSiteAfterTrust
+  let cs := cs ++ c
   match s.site.afterTrust? with
   | some o =>
     let (s, c) := { s with site := { s.site with afterTrust? := none } }.openSite o

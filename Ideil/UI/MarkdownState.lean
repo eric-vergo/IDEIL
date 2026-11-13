@@ -37,6 +37,9 @@ structure MarkdownView where
   mathOn : Bool := false
   /-- The `State.mathGen` the last render saw (a newer one re-renders when there are formulas). -/
   mathGen : Nat := 0
+  /-- The formulas of `math` are laid out in `State.texCache` (`prepareFrame` does it once after
+  each render). -/
+  texWarm : Bool := false
 deriving Inhabited
 
 /-- The source file of a Markdown preview tab. -/

@@ -90,6 +90,9 @@ structure Rec where
   mathOn : IO.Ref Bool
   /-- The formulas queued since the last `mathPoll`: key, TeX, display. -/
   mathQ : IO.Ref (Array (String × String × Bool))
+  /-- The keys `memPut` stored (`memHas` answers from it). `memPut` logs
+  `mem put <key> <w> <h> <dpi>`, `drawBitmapSub` `ui bitmap <x> <y> <key> <color>`. -/
+  memRef : IO.Ref (Std.HashSet String)
 
 /-- A colour as the log writes it (`std 4`, `rgb 1 2 3`). -/
 def colorStr : Color → String
@@ -136,7 +139,8 @@ def new (cols rows : Nat) : IO Rec := do
            pointerRef := ← IO.mkRef none, menuRef := ← IO.mkRef #[], pickRef := ← IO.mkRef none,
            openRef := ← IO.mkRef #[], wvRef := ← IO.mkRef #[], ptRef := ← IO.mkRef none,
            bandRef := ← IO.mkRef 0,
-           palRef := ← IO.mkRef #[], mathOn := ← IO.mkRef false, mathQ := ← IO.mkRef #[] }
+           palRef := ← IO.mkRef #[], mathOn := ← IO.mkRef false, mathQ := ← IO.mkRef #[],
+           memRef := ← IO.mkRef {} }
 
 /-- `0xRRGGBBAA` as 8 hex digits. -/
 def hex8 (c : UInt32) : String :=
@@ -249,6 +253,11 @@ def backend (r : Rec) : Backend where
   drawTileSub c row cs rs x y := r.log.modify (·.push s!"ui tile {c} {row} {cs} {rs} {x} {y}")
   shiftPx dx dy := r.log.modify (·.push s!"ui shift {dx} {dy}")
   glyphFace f p := r.log.modify (·.push s!"glyph face {f} {p}")
+  drawBitmapSub k x y col := r.log.modify (·.push s!"ui bitmap {x} {y} {k} {hex8 col}")
+  memPut k _ w h dpi := do
+    r.memRef.modify (·.insert k)
+    r.log.modify (·.push s!"mem put {k} {w} {h} {dpi}")
+  memHas k := return (← r.memRef.get).contains k
   windowPt := do
     let (w, h) ← r.pixRef.get
     let d := max (← r.dpiRef.get) 1
