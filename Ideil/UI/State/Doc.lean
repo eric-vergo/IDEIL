@@ -63,6 +63,8 @@ structure EngineUpdate where
   completions : Option (Nat × Array UICompletionItem) := none
   /-- Answer to `NavKind.references` (request id, ranges). -/
   references : Option (Nat × Array (Pos × Pos)) := none
+  /-- The references in the other built modules, for the `references` answer with the same id. -/
+  referencesElsewhere : Option (Nat × UIProjectRefs) := none
   /-- Answer to `NavKind.rename` (request id, edits; `none`: defined in another file). -/
   renameEdits : Option (Nat × Option (Array UITextEdit)) := none
   /-- Answer to `NavKind.symbols` (request id, symbols). -/

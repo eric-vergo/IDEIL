@@ -64,7 +64,11 @@ inductive AppMsg where
   | ptyExited (id : Nat) (code : UInt32)
   /-- A command (not the shell itself) holds shell `id`'s terminal, or no longer. -/
   | ptyBusy (id : Nat) (busy : Bool)
-  /-- The answer of search job `id` (`truncated`: the 2000-hit cap was reached). -/
+  /-- Search job `id` is running: the hits `hits` of the files up to `upTo` (the walk's order),
+  `done` of `total` files searched so far. -/
+  | searchBatch (id : Nat) (hits : Array SearchHit) (upTo : System.FilePath) (done total : Nat)
+  /-- Search job `id` ended: the hits not sent in a batch yet (`truncated`: the cap was reached,
+  or a regular expression's step budget cut a line). -/
   | searchDone (id : Nat) (hits : Array SearchHit) (truncated : Bool)
   /-- `files` other `.lean` files mention `name` (for the message `msg`). -/
   | mentions (msg : String) (name : String) (files : Nat)

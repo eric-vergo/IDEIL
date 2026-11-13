@@ -1,0 +1,620 @@
+{
+ "cmd": [
+  "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lake",
+  "env",
+  "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean",
+  "--server"
+ ],
+ "initialize_ms": 149.2,
+ "server_info": {
+  "name": "Lean 4 Server",
+  "version": "0.3.0"
+ },
+ "capabilities": {
+  "callHierarchyProvider": true,
+  "codeActionProvider": {
+   "codeActionKinds": [
+    "quickfix",
+    "refactor",
+    "source.organizeImports"
+   ],
+   "resolveProvider": true,
+   "workDoneProgress": false
+  },
+  "colorProvider": {
+   "workDoneProgress": false
+  },
+  "completionProvider": {
+   "resolveProvider": true,
+   "triggerCharacters": [
+    "."
+   ]
+  },
+  "declarationProvider": true,
+  "definitionProvider": true,
+  "documentHighlightProvider": true,
+  "documentSymbolProvider": true,
+  "experimental": {
+   "moduleHierarchyProvider": {},
+   "rpcProvider": {
+    "highlightMatchesProvider": {},
+    "rpcWireFormat": "v1"
+   }
+  },
+  "foldingRangeProvider": true,
+  "hoverProvider": true,
+  "inlayHintProvider": {
+   "resolveProvider": false,
+   "workDoneProgress": false
+  },
+  "referencesProvider": true,
+  "renameProvider": {
+   "prepareProvider": true
+  },
+  "semanticTokensProvider": {
+   "full": true,
+   "legend": {
+    "tokenModifiers": [
+     "declaration",
+     "definition",
+     "readonly",
+     "static",
+     "deprecated",
+     "abstract",
+     "async",
+     "modification",
+     "documentation",
+     "defaultLibrary"
+    ],
+    "tokenTypes": [
+     "keyword",
+     "variable",
+     "property",
+     "function",
+     "namespace",
+     "type",
+     "class",
+     "enum",
+     "interface",
+     "struct",
+     "typeParameter",
+     "parameter",
+     "enumMember",
+     "event",
+     "method",
+     "macro",
+     "modifier",
+     "comment",
+     "string",
+     "number",
+     "regexp",
+     "operator",
+     "decorator",
+     "leanSorryLike"
+    ]
+   },
+   "range": true
+  },
+  "signatureHelpProvider": {
+   "triggerCharacters": [
+    " "
+   ],
+   "workDoneProgress": false
+  },
+  "textDocumentSync": {
+   "change": 2,
+   "openClose": true,
+   "save": {
+    "includeText": true
+   },
+   "willSave": false,
+   "willSaveWaitUntil": false
+  },
+  "typeDefinitionProvider": true,
+  "workspaceSymbolProvider": true
+ },
+ "diagnostics_ready_ms[Beam436/Uses.lean]": 4403.6,
+ "diagnostics_ready_ms[Beam436/Broken.lean]": 4415.6,
+ "spawn_to_diagnostics_ms": 4585.1,
+ "rss_after_open_kib": 931296,
+ "procs_after_open": [
+  {
+   "pid": 4132,
+   "kib": 57072,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lake"
+  },
+  {
+   "pid": 4139,
+   "kib": 77728,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  },
+  {
+   "pid": 4146,
+   "kib": 397536,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  },
+  {
+   "pid": 4145,
+   "kib": 398960,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  }
+ ],
+ "diagnostics": {
+  "file:///private/tmp/en1-beam436/Beam436/Broken.lean": [
+   [
+    {
+     "character": 19,
+     "line": 4
+    },
+    1,
+    "Type mismatch\n  \"not a number\"\nhas type\n  String\nbut is expected to have type\n  Nat"
+   ],
+   [
+    {
+     "character": 2,
+     "line": 7
+    },
+    1,
+    "Tactic `decide` proved that the proposition\n  double 2 = 5\nis false"
+   ]
+  ],
+  "file:///private/tmp/en1-beam436/Beam436/Uses.lean": [
+   [
+    {
+     "character": 8,
+     "line": 8
+    },
+    2,
+    "declaration uses `sorry`"
+   ]
+  ]
+ },
+ "notification_methods": [
+  "$/lean/fileProgress",
+  "textDocument/publishDiagnostics"
+ ],
+ "requests": [
+  {
+   "method": "$/lean/plainGoal",
+   "median_ms": 17.6,
+   "ms": [
+    16.6,
+    24.9,
+    18.7,
+    17.6,
+    4.5
+   ],
+   "response": "{\"id\": 4, \"jsonrpc\": \"2.0\", \"result\": {\"goals\": [\"a b : Nat\\n\\u22a2 a + b + (a + b) = a + a + (b + b)\"], \"rendered\": \"```lean\\na b : Nat\\n\\u22a2 a + b + (a + b) = a + a + (b + b)\\n```\"}}"
+  },
+  {
+   "method": "$/lean/plainTermGoal",
+   "median_ms": 9.1,
+   "ms": [
+    13.5,
+    17.4,
+    8.7,
+    5.4,
+    9.1
+   ],
+   "response": "{\"id\": 9, \"jsonrpc\": \"2.0\", \"result\": {\"goal\": \"n : Nat\\n\\u22a2 Nat\", \"range\": {\"end\": {\"character\": 50, \"line\": 11}, \"start\": {\"character\": 33, \"line\": 11}}}}"
+  },
+  {
+   "method": "textDocument/hover",
+   "median_ms": 20.0,
+   "ms": [
+    1.3,
+    43.3,
+    20.0,
+    37.9,
+    9.5
+   ],
+   "response": "{\"id\": 14, \"jsonrpc\": \"2.0\", \"result\": {\"contents\": {\"kind\": \"markdown\", \"value\": \"```lean\\ndouble (n : Nat) : Nat\\n```\\n***\\nTwice a natural number.\\n***\\n*import Beam436.Basic*\"}, \"range\": {\"end\": {\"character\": 39, \"line\": 11}, \"start\": {\"character\": 33, \"line\": 11}}}}"
+  },
+  {
+   "method": "textDocument/definition",
+   "median_ms": 39.3,
+   "ms": [
+    67.6,
+    21.4,
+    60.2,
+    13.5,
+    39.3
+   ],
+   "response": "{\"id\": 19, \"jsonrpc\": \"2.0\", \"result\": [{\"originSelectionRange\": {\"end\": {\"character\": 39, \"line\": 11}, \"start\": {\"character\": 33, \"line\": 11}}, \"targetRange\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"targetSelectionRange\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"targetUri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}]}"
+  },
+  {
+   "method": "textDocument/declaration",
+   "median_ms": 16.5,
+   "ms": [
+    16.5,
+    6.6,
+    4.3,
+    18.5,
+    43.6
+   ],
+   "response": "{\"id\": 24, \"jsonrpc\": \"2.0\", \"result\": [{\"originSelectionRange\": {\"end\": {\"character\": 39, \"line\": 11}, \"start\": {\"character\": 33, \"line\": 11}}, \"targetRange\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"targetSelectionRange\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"targetUri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}]}"
+  },
+  {
+   "method": "textDocument/typeDefinition",
+   "median_ms": 13.6,
+   "ms": [
+    15.4,
+    29.3,
+    13.6,
+    13.1,
+    3.9
+   ],
+   "response": "{\"id\": 29, \"jsonrpc\": \"2.0\", \"result\": [{\"originSelectionRange\": {\"end\": {\"character\": 39, \"line\": 11}, \"start\": {\"character\": 33, \"line\": 11}}, \"targetRange\": {\"end\": {\"character\": 13, \"line\": 1356}, \"start\": {\"character\": 10, \"line\": 1356}}, \"targetSelectionRange\": {\"end\": {\"character\": 13, \"line\": 1356}, \"start\": {\"character\": 10, \"line\": 1356}}, \"targetUri\": \"file:///Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/src/lean/Init/Prelude.lean\"}]}"
+  },
+  {
+   "method": "textDocument/references",
+   "median_ms": 1.9,
+   "ms": [
+    22.2,
+    1.2,
+    1.0,
+    1.9,
+    35.1
+   ],
+   "response": "{\"id\": 34, \"jsonrpc\": \"2.0\", \"result\": [{\"range\": {\"end\": {\"character\": 27, \"line\": 6}, \"start\": {\"character\": 21, \"line\": 6}}, \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Broken.lean\"}, {\"range\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}, {\"range\": {\"end\": {\"character\": 36, \"line\": 7}, \"start\": {\"character\": 30, \"line\": 7}}, \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}, {\"range\": {\"end\": {\"character\": 15, \"line\": 8}, \"start\": {\"character\": 9, \"line\": 8}}, \"uri\": \"file:///private..."
+  },
+  {
+   "method": "textDocument/documentHighlight",
+   "median_ms": 6.7,
+   "ms": [
+    7.7,
+    6.7,
+    4.7,
+    3.9,
+    10.7
+   ],
+   "response": "{\"id\": 39, \"jsonrpc\": \"2.0\", \"result\": [{\"kind\": 1, \"range\": {\"end\": {\"character\": 39, \"line\": 4}, \"start\": {\"character\": 33, \"line\": 4}}}, {\"kind\": 1, \"range\": {\"end\": {\"character\": 56, \"line\": 4}, \"start\": {\"character\": 50, \"line\": 4}}}, {\"kind\": 1, \"range\": {\"end\": {\"character\": 67, \"line\": 4}, \"start\": {\"character\": 61, \"line\": 4}}}, {\"kind\": 1, \"range\": {\"end\": {\"character\": 15, \"line\": 5}, \"start\": {\"character\": 9, \"line\": 5}}}, {\"kind\": 1, \"range\": {\"end\": {\"character\": 53, \"line\": 8}, \"start\": {\"character\": 47, \"line\": 8}}}, {\"kind\": 1, \"range\": {\"end\": {\"character\": 39, \"line\": 11}, \"..."
+  },
+  {
+   "method": "textDocument/completion",
+   "median_ms": 40.2,
+   "ms": [
+    98.9,
+    27.4,
+    46.3,
+    31.7,
+    40.2
+   ],
+   "response": "{\"id\": 44, \"jsonrpc\": \"2.0\", \"result\": {\"isIncomplete\": false, \"items\": [{\"label\": \"Int.lt_ediv_add_one_mul_self\", \"kind\": 23, \"data\": [\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\", 11, 36, 0, \"cInt.lt_ediv_add_one_mul_self\"]}, {\"label\": \"Std.instLawfulBEqOrdOfLawfulOrderOrdOfLawfulOrderBEq\", \"kind\": 23, \"data\": [\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\", 11, 36, 0, \"cStd.instLawfulBEqOrdOfLawfulOrderOrdOfLawfulOrderBEq\"]}, {\"label\": \"Std.instAssociativeMinOfIsLinearOrderOfLawfulOrderMin\", \"kind\": 23, \"data\": [\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\", 11, 36, 0, \"cS..."
+  },
+  {
+   "method": "textDocument/signatureHelp",
+   "median_ms": 2.7,
+   "ms": [
+    4.2,
+    3.5,
+    1.7,
+    2.7,
+    0.9
+   ],
+   "response": "{\"id\": 49, \"jsonrpc\": \"2.0\", \"result\": {\"activeSignature\": 0, \"signatures\": [{\"label\": \"(n : Nat) \\u2192 Nat\"}]}}"
+  },
+  {
+   "method": "textDocument/documentSymbol",
+   "median_ms": 2.3,
+   "ms": [
+    2.8,
+    2.3,
+    5.8,
+    1.9,
+    1.7
+   ],
+   "response": "{\"id\": 54, \"jsonrpc\": \"2.0\", \"result\": [{\"kind\": 6, \"name\": \"double_add\", \"range\": {\"end\": {\"character\": 7, \"line\": 6}, \"start\": {\"character\": 0, \"line\": 4}}, \"selectionRange\": {\"end\": {\"character\": 18, \"line\": 4}, \"start\": {\"character\": 8, \"line\": 4}}}, {\"kind\": 6, \"name\": \"double_pos\", \"range\": {\"end\": {\"character\": 7, \"line\": 9}, \"start\": {\"character\": 0, \"line\": 8}}, \"selectionRange\": {\"end\": {\"character\": 18, \"line\": 8}, \"start\": {\"character\": 8, \"line\": 8}}}, {\"kind\": 6, \"name\": \"quadruple\", \"range\": {\"end\": {\"character\": 50, \"line\": 11}, \"start\": {\"character\": 0, \"line\": 11}}, \"selectio..."
+  },
+  {
+   "method": "workspace/symbol",
+   "median_ms": 49.9,
+   "ms": [
+    62.4,
+    23.9,
+    68.2,
+    33.2,
+    49.9
+   ],
+   "response": "{\"id\": 59, \"jsonrpc\": \"2.0\", \"result\": [{\"kind\": 14, \"location\": {\"range\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}, \"name\": \"double\", \"tags\": []}, {\"kind\": 14, \"location\": {\"range\": {\"end\": {\"character\": 17, \"line\": 7}, \"start\": {\"character\": 8, \"line\": 7}}, \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}, \"name\": \"double_eq\", \"tags\": []}, {\"kind\": 14, \"location\": {\"range\": {\"end\": {\"character\": 18, \"line\": 8}, \"start\": {\"character\": 8, \"line\": 8}}, \"uri\": \"file:///private/tmp/en1-bea..."
+  },
+  {
+   "method": "textDocument/semanticTokens/full",
+   "median_ms": 3.8,
+   "ms": [
+    2.6,
+    3.0,
+    6.7,
+    15.0,
+    3.8
+   ],
+   "response": "{\"id\": 64, \"jsonrpc\": \"2.0\", \"result\": {\"data\": [0, 0, 6, 0, 0, 4, 0, 7, 0, 0, 0, 20, 1, 1, 0, 0, 2, 1, 1, 0, 0, 19, 1, 1, 0, 0, 4, 1, 1, 0, 0, 12, 1, 1, 0, 0, 11, 1, 1, 0, 0, 5, 2, 0, 0, 1, 2, 6, 0, 0, 1, 2, 5, 0, 0, 2, 0, 7, 0, 0, 0, 20, 1, 1, 0, 0, 10, 1, 1, 0, 0, 8, 1, 1, 0, 0, 16, 1, 1, 0, 0, 5, 2, 0, 0, 1, 2, 5, 23, 0, 2, 0, 3, 0, 0, 0, 15, 1, 1, 0, 0, 33, 1, 1, 0]}}"
+  },
+  {
+   "method": "textDocument/foldingRange",
+   "median_ms": 0.6,
+   "ms": [
+    0.8,
+    0.6,
+    1.2,
+    0.4,
+    0.2
+   ],
+   "response": "{\"id\": 69, \"jsonrpc\": \"2.0\", \"result\": [{\"endLine\": 6, \"kind\": \"region\", \"startLine\": 4}, {\"endLine\": 9, \"kind\": \"region\", \"startLine\": 8}]}"
+  },
+  {
+   "method": "textDocument/codeAction",
+   "median_ms": 3.0,
+   "ms": [
+    0.8,
+    1.8,
+    8.3,
+    3.0,
+    7.1
+   ],
+   "response": "{\"id\": 74, \"jsonrpc\": \"2.0\", \"result\": []}"
+  },
+  {
+   "method": "textDocument/prepareRename",
+   "median_ms": 0.4,
+   "ms": [
+    16.7,
+    0.3,
+    0.4,
+    0.3,
+    0.4
+   ],
+   "response": "{\"id\": 79, \"jsonrpc\": \"2.0\", \"result\": {\"end\": {\"character\": 39, \"line\": 11}, \"start\": {\"character\": 33, \"line\": 11}}}"
+  },
+  {
+   "method": "textDocument/rename",
+   "median_ms": 2.6,
+   "ms": [
+    1.1,
+    0.8,
+    6.9,
+    4.2,
+    2.6
+   ],
+   "response": "{\"id\": 84, \"jsonrpc\": \"2.0\", \"result\": {\"changes\": {\"file:///private/tmp/en1-beam436/Beam436/Basic.lean\": [{\"newText\": \"twice\", \"range\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}}, {\"newText\": \"twice\", \"range\": {\"end\": {\"character\": 36, \"line\": 7}, \"start\": {\"character\": 30, \"line\": 7}}}, {\"newText\": \"twice\", \"range\": {\"end\": {\"character\": 15, \"line\": 8}, \"start\": {\"character\": 9, \"line\": 8}}}], \"file:///private/tmp/en1-beam436/Beam436/Broken.lean\": [{\"newText\": \"twice\", \"range\": {\"end\": {\"character\": 27, \"line\": 6}, \"start\": {\"character\": 21, \"line\": 6}}}], \"..."
+  },
+  {
+   "method": "textDocument/inlayHint",
+   "median_ms": 12.3,
+   "ms": [
+    14.7,
+    3.7,
+    12.3,
+    15.0,
+    1.2
+   ],
+   "response": "{\"id\": 89, \"jsonrpc\": \"2.0\", \"result\": []}"
+  },
+  {
+   "method": "$/lean/goalsPrev",
+   "median_ms": 0.5,
+   "ms": [
+    0.5,
+    1.3,
+    0.3,
+    0.7,
+    0.3
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/lean/goalsPrev'\"}, \"id\": 94, \"jsonrpc\": \"2.0\"}"
+  },
+  {
+   "method": "$/lean/goalsAfter",
+   "median_ms": 2.0,
+   "ms": [
+    4.8,
+    3.5,
+    2.0,
+    0.2,
+    0.2
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/lean/goalsAfter'\"}, \"id\": 99, \"jsonrpc\": \"2.0\"}"
+  },
+  {
+   "method": "$/lean/runAt",
+   "median_ms": 0.2,
+   "ms": [
+    0.2,
+    0.2,
+    0.2,
+    0.2,
+    0.3
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/lean/runAt'\"}, \"id\": 104, \"jsonrpc\": \"2.0\"}"
+  },
+  {
+   "method": "$/lean/runAt",
+   "median_ms": 0.2,
+   "ms": [
+    0.2,
+    0.2,
+    0.4,
+    0.2,
+    0.2
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/lean/runAt'\"}, \"id\": 109, \"jsonrpc\": \"2.0\"}"
+  },
+  {
+   "method": "$/lean/todo",
+   "median_ms": 1.1,
+   "ms": [
+    0.2,
+    1.4,
+    1.0,
+    1.1,
+    3.7
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/lean/todo'\"}, \"id\": 114, \"jsonrpc\": \"2.0\"}"
+  },
+  {
+   "method": "$/beam/waitForDiagnostics",
+   "median_ms": 1.8,
+   "ms": [
+    2.4,
+    0.9,
+    1.8,
+    2.2,
+    0.5
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/beam/waitForDiagnostics'\"}, \"id\": 119, \"jsonrpc\": \"2.0\"}"
+  }
+ ],
+ "edit_rediagnose_ms": 216.7,
+ "diagnostics_after_edit": {
+  "diagnostics": [],
+  "uri": "file:///private/tmp/en1-beam436/Beam436/Uses.lean",
+  "version": 2
+ },
+ "errors": [
+  {
+   "method": "$/lean/runAt",
+   "median_ms": 2.4,
+   "ms": [
+    2.4
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/lean/runAt'\"}, \"id\": 125, \"jsonrpc\": \"2.0\"}"
+  },
+  {
+   "method": "$/lean/runAt",
+   "median_ms": 0.7,
+   "ms": [
+    0.7
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/lean/runAt'\"}, \"id\": 126, \"jsonrpc\": \"2.0\"}"
+  },
+  {
+   "method": "$/lean/noSuchMethod",
+   "median_ms": 3.8,
+   "ms": [
+    3.8
+   ],
+   "response": "{\"error\": {\"code\": -32601, \"message\": \"No request handler found for '$/lean/noSuchMethod'\"}, \"id\": 127, \"jsonrpc\": \"2.0\"}"
+  },
+  {
+   "method": "textDocument/hover",
+   "median_ms": 3.1,
+   "ms": [
+    3.1
+   ],
+   "response": "{\"error\": {\"code\": -32801, \"message\": \"Cannot process request to closed file 'file:///private/tmp/en1-beam436/Nope.lean'\"}, \"id\": 128, \"jsonrpc\": \"2.0\"}"
+  }
+ ],
+ "rss_end_kib": 961088,
+ "procs_end": [
+  {
+   "pid": 4132,
+   "kib": 57072,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lake"
+  },
+  {
+   "pid": 4139,
+   "kib": 94128,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  },
+  {
+   "pid": 4146,
+   "kib": 397888,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  },
+  {
+   "pid": 4145,
+   "kib": 412000,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  }
+ ],
+ "crash": {
+  "killed": [
+   4145
+  ],
+  "hover_after_kill": {
+   "method": "textDocument/hover",
+   "median_ms": 30012.1,
+   "ms": [
+    30012.1
+   ],
+   "response": "null"
+  },
+  "wait_after_edit": {
+   "method": "textDocument/waitForDiagnostics",
+   "median_ms": 9876.6,
+   "ms": [
+    9876.6
+   ],
+   "response": "{\"id\": 130, \"jsonrpc\": \"2.0\", \"result\": {}}"
+  },
+  "hover_after_edit": {
+   "method": "textDocument/hover",
+   "median_ms": 3.8,
+   "ms": [
+    3.8
+   ],
+   "response": "{\"id\": 131, \"jsonrpc\": \"2.0\", \"result\": {\"contents\": {\"kind\": \"markdown\", \"value\": \"```lean\\ndouble (n : Nat) : Nat\\n```\\n***\\nTwice a natural number.\\n***\\n*import Beam436.Basic*\"}, \"range\": {\"end\": {\"character\": 39, \"line\": 12}, \"start\": {\"character\": 33, \"line\": 12}}}}"
+  },
+  "notes": [
+   "{\"jsonrpc\": \"2.0\", \"method\": \"textDocument/publishDiagnostics\", \"params\": {\"diagnostics\": [], \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Uses.lean\", \"version\": 3}}",
+   "{\"jsonrpc\": \"2.0\", \"method\": \"textDocument/publishDiagnostics\", \"params\": {\"diagnostics\": [], \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Uses.lean\", \"version\": 3}}",
+   "{\"jsonrpc\": \"2.0\", \"method\": \"textDocument/publishDiagnostics\", \"params\": {\"diagnostics\": [], \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Uses.lean\", \"version\": 3}}",
+   "{\"jsonrpc\": \"2.0\", \"method\": \"textDocument/publishDiagnostics\", \"params\": {\"diagnostics\": [], \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Uses.lean\", \"version\": 3}}"
+  ]
+ },
+ "server_requests": [
+  "client/registerCapability",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/inlayHint/refresh",
+  "workspace/semanticTokens/refresh",
+  "workspace/semanticTokens/refresh"
+ ],
+ "shutdown_ms": 62.2,
+ "exit_code": 0,
+ "load_average": [
+  73.48193359375,
+  88.880859375,
+  88.8154296875
+ ]
+}

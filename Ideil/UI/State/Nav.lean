@@ -137,8 +137,9 @@ inductive NavAnswer where
   | definitions (id : Nat) (ls : Array UILocation)
   /-- The completion items at the position. -/
   | completions (id : Nat) (items : Array UICompletionItem)
-  /-- The references to the identifier in this document, as (start, stop) ranges. -/
-  | references (id : Nat) (rs : Array (Pos × Pos))
+  /-- The references to the identifier in this document, as (start, stop) ranges, and in the
+  other built modules (`others`). -/
+  | references (id : Nat) (rs : Array (Pos × Pos)) (others : UIProjectRefs := {})
   /-- The rename's edits (`none`: the identifier is defined in another file). -/
   | renameEdits (id : Nat) (es : Option (Array UITextEdit))
   /-- The document's symbols. -/

@@ -159,18 +159,20 @@ Find in Files: the matches of `omega`, grouped by file.
 
 The search reads the files on disk, but for a file open in a tab it uses the tab's text, so
 unsaved changes are found. It skips `.lake`, `.git` and `node_modules`, files larger than 2 MB,
-binary files and files that are not UTF-8, and it stops after 2000 matches.
+binary files and files that are not UTF-8. The results appear while the search runs, the first as
+soon as a file has one, and the count on the tab grows with them. The search stops after 20,000
+matches (VS Code's limit); a last row then says `Results cut at 20,000`, and a more specific query
+finds the rest.
+
+The query is searched for exactly as you type it: a backslash is a backslash, so `\chapter` finds
+the TeX command in a LaTeX file. Unicode abbreviations such as `\alpha` expand only in the editor,
+not in the search box, the command palette, Go to File or the other prompts, as in VS Code; to
+search for `α`, select it in the editor first (the query starts with the selection) or paste it.
 
 The Search tab's header has the same three toggles as the find bar (`Aa`, `ab`, `.*`, also
 {cmd}[Search: Toggle Match Case], {cmd}[Search: Toggle Whole Word] and
 {cmd}[Search: Toggle Regular Expression]); changing one searches again.
 {cmd}[Search: Run Last Search Again] repeats the search, for instance after you edited files.
-
-:::callout "tip"
-While `.*` is off, a backslash in the Find in Files prompt starts a Unicode abbreviation, so
-`t\d+` is searched for as `t↓+`. Turning `.*` on afterwards searches for the query as you typed it,
-`t\d+`; with `.*` on, the prompt leaves backslashes alone.
-:::
 
 # Replacing in Files
 %%%

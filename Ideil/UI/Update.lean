@@ -77,10 +77,6 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
   | none =>
   match q.effMode with
   | .input _ onAccept =>
-    -- the Find / Replace in Files query remembers how it was typed
-    let s0 := if s0.search.phase matches .askQuery _ then s0.setSearch fun st =>
-      { st with typed? := q.typed? }
-      else s0
     match onAccept q.query with
     | some c => c.run { s0 with pickAccepted? := some q.query }  -- rename's new name
     | none => (s0, #[])
@@ -108,13 +104,16 @@ def quickPickAccept (s : State) (q : QuickPickState) : State × Array Cmd :=
 
 /-- Keys while a quick pick is open: typing filters (and switches mode on Ctrl-P's `>`, `@`,
 `:` prefixes), Up/Down/PgUp/PgDn select, Enter accepts, Esc closes (restoring a go-to-line
-preview), F1 toggles the palette, Ctrl-Q still quits. Other keys are ignored. -/
-def quickPickKeyPlain (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
+preview), F1 toggles the palette, Ctrl-Q still quits. Other keys are ignored. The query is the
+text as typed: no Unicode abbreviations (they expand in the editor only, as in VS Code). Enter in
+Go to File while the workspace scan is still running and nothing matches yet waits for the scan
+(`QuickPickState.acceptOnScan`, `scanArrived`). -/
+def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
   let rows := q.itemRows s.rows
   let put (q : QuickPickState) : State × Array Cmd :=
     ({ s with overlay := some (.quickPick q) }, #[])
   let edit (query : String) : State × Array Cmd :=
-    let q := { q with query, selectAll := false }.refresh
+    let q := { q with query, selectAll := false, acceptOnScan := false }.refresh
     ({ s.previewLine q with overlay := some (.quickPick q) }, #[])
   -- with the query selected, typing / pasting replaces it and Backspace clears it
   let base := if q.selectAll then "" else q.query
@@ -125,7 +124,11 @@ def quickPickKeyPlain (s : State) (q : QuickPickState) (k : Key) (m : Mods) : St
   -- Esc also ends a "Compare: Active File with…" pick and a Close Tab dialog's pending save
   | .esc =>
     ({ (s.restorePreview q).clearCloseAfterSave with overlay := none, compareFrom? := none }, #[])
-  | .enter => s.quickPickAccept q
+  | .enter =>
+    -- the query's matches are not all there yet: open the top one when the scan arrives
+    if q.effMode == .files && q.scanning && q.selected?.isNone then
+      put { q with acceptOnScan := true }
+    else s.quickPickAccept q
   | .char c => if m.alt || m.ctrl then (s, #[]) else edit (base.push c)
   | .paste t =>
     edit (base ++
@@ -150,70 +153,19 @@ def quickPickKeyPlain (s : State) (q : QuickPickState) (k : Key) (m : Mods) : St
   | .ctrl 'v' => (s, #[.requestPaste])
   | _ => (s, #[])
 
-/-- `quickPickKeyPlain` plus Lean abbreviations in the query with the editor's
-rules (`Ideil.Edit.Abbrev.step`: `\R` then Space / Tab / Enter → `ℝ`, eager `\alpha` → `α`,
-Backspace shrinks, Esc drops the pending `\`). -/
-def quickPickKeyAbbrev (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
-  let put (q : QuickPickState) : State × Array Cmd :=
-    ({ s.previewLine q with overlay := some (.quickPick q) }, #[])
-  let setQuery (query : String) (at? : Option Nat) : QuickPickState :=
-    { q with query, selectAll := false, abbrevAt? := at? }.refresh
-  let plain (k : Key) :=
-    let q0 := { q with abbrevAt? := none }
-    { s with overlay := some (.quickPick q0) }.quickPickKeyPlain q0 k m
-  let cs := q.query.toList
-  -- no abbreviations in the Find in Files query while the Search tab's `.*` is on (`\d`)
-  let abbrevOn := s.abbrevEnabled &&
-    !(s.panel.search.regex && s.panel.search.phase matches .askQuery _)
-  match (if abbrevOn && !m.alt && !m.ctrl then q.abbrevAt? else none) with
-  | none =>
-    if abbrevOn && !m.alt && !m.ctrl && k == .char '\\' then
-      let base := if q.selectAll then "" else q.query
-      put (setQuery (base.push '\\') (some base.length))
-    else
-      let (s', c) := s.quickPickKeyPlain q k m
-      -- a plain edit ends any pending abbreviation
-      let s' := match s'.overlay with
-        | some (.quickPick q') =>
-          { s' with overlay := some (.quickPick { q' with abbrevAt? := none }) }
-        | _ => s'
-      (s', c)
-  | some i =>
-    if i ≥ cs.length || cs[i]! != '\\' then plain k else
-    let p : Ideil.Edit.Abbrev.Pending := { start := ⟨0, i⟩, len := cs.length - i }
-    match Ideil.Edit.Abbrev.step p (String.ofList (cs.drop (i + 1))) k with
-    | .keep _ =>
-      match k with
-      | .char c => put (setQuery (q.query.push c) (some i))
-      | .backspace => put (setQuery (String.ofList cs.dropLast) (some i))
-      | _ => plain k
-    | .replace v _ thenInsert =>
-      let q' := setQuery (String.ofList (cs.take i) ++ v) none
-      match thenInsert with
-      | some k' => s.quickPickKeyPlain q' k' m
-      | none => put q'
-    | .cancel k' => plain k'
-
-/-- `quickPickKeyAbbrev`, keeping `QuickPickState.typed?`: the query as typed, where an
-abbreviation that expanded is still its `\` sequence. Backspace after an expansion
-forgets it (the two texts no longer line up). -/
-def quickPickKey (s : State) (q : QuickPickState) (k : Key) (m : Mods) : State × Array Cmd :=
-  -- Enter may expand a pending abbreviation and accept at once: the accepted state carries the text
-  let q := if k == .enter && q.abbrevAt?.isSome then
-    { q with typed? := some (q.typed?.getD q.query) } else q
-  let (s', cs) := s.quickPickKeyAbbrev q k m
-  match s'.overlay with
-  | some (.quickPick q') =>
-    let raw := if q.selectAll then "" else q.typed?.getD q.query
-    let raw' : Option String := match k with
-      | .char c => if m.alt || m.ctrl then some raw else some (raw.push c)
-      | .paste t => some (raw ++ String.ofList (t.toList.map fun c =>
-          if c == '\n' || c == '\r' || c == '\t' then ' ' else c))
-      | .backspace => none
-      | _ => some (q.typed?.getD q.query)
-    let typed? := raw'.bind fun r => if r == q'.query then none else some r
-    ({ s' with overlay := some (.quickPick { q' with typed? }) }, cs)
-  | _ => (s', cs)
+/-- The workspace scan's answer (`RunTree.appMsg`); a Go to File Enter that came before it
+(`QuickPickState.acceptOnScan`) now opens the query's top match, or leaves the picker open when
+nothing matches (Enter on an empty list). -/
+def scanArrived (s : State) (ps : Array String) : State × Array Cmd :=
+  let (s, cs) := s.appMsg (.treeScanned ps)
+  match s.overlay with
+  | some (.quickPick q) =>
+    if !q.acceptOnScan || q.scanning then (s, cs) else
+    let q := { q with acceptOnScan := false }
+    if q.selected?.isNone then ({ s with overlay := some (.quickPick q) }, cs) else
+    let (s', c2) := s.quickPickAccept q
+    (s', cs ++ c2)
+  | _ => (s, cs)
 
 /-- Name of a key for messages (`Ctrl-K x is not bound`). -/
 def keyName : Key → String
@@ -556,6 +508,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- workspace trust: a check's answer, the prompt's Trust recorded
   | .app (.trustChecked i) => s.trustCheckedMsg i
   | .app (.trustGranted ps ok) => s.trustGrantedMsg ps ok
+  | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app m =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
     match s.hunkTreeMsg m with
