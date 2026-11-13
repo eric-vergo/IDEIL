@@ -24,33 +24,20 @@ open LeanTests.Support (Check frame)
 
 private def sampleChecks (check : Check) : IO Unit := do
   let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
-  let te := (Command.run .openThemeEditor s).1
-  let some g := ThemeEditor.sampleGeo
-      (ThemeEditor.area (layout te)) | check "QA9-203 the sample is shown" false ""; return
+  let te := (update (Command.run .openThemeEditor s).1 (.focus true)).1
   let scr := frame te
-  let markCol := g.rx + g.gw - 1
-  -- the canned diagnostics: a warning on line 12 (`theorem comm`), an error on line 15 (`oops`)
-  let wRow := g.ry + 11
-  let eRow := g.ry + 14
-  let cellAt (r c : Nat) := (scr.get r c).ch
-  check
-      "QA9-203 the sample's marker cells are blank with pixel chrome (no `W` / `E` before the text)"
-    (cellAt wRow markCol == ' ' && cellAt eRow markCol == ' ' && cellAt wRow (markCol + 1) == 't')
-    s!"{cellAt wRow markCol}{cellAt wRow (markCol + 1)} {cellAt eRow markCol}"
-  let ops := PxThemeSample.ops te
-  let icon (cp : Nat) := ops.any fun | .icon c _ _ 9 _ _ => c == cp | _ => false
-  check "QA9-203 the sample's marks are the editor's codicons (warning, error)"
-    (icon Codicon.warning && icon Codicon.error) s!"{ops.size}"
-  -- the mark sits in the spacer cell before the text, clear of it (PxGutter's 3 points in)
-  let some p := (layout te).px | check "QA9-203 pixel layout" false ""; return
-  let (tx, _) := p.cellPt p.tiles (markCol + 1) wRow
-  let left := ops.filterMap fun | .icon c x _ 9 _ _ =>
-                                  if c == Codicon.warning then some x else none | _ => none
-  check "QA9-203 the warning mark ends before the text starts" (left.any (· + 9 ≤ tx))
-      s!"{left} {tx}"
-  -- without the icon font the letters stay (the cell fallback)
-  let noIcons := { te with uiMetrics := { te.uiMetrics with icons := false } }
-  check "QA9-203 without icons the letters stay" (((frame noIcons).get wRow markCol).ch == 'W') ""
+  let rg := te.themeRegions
+  match te.cur.themeEd.preview with
+  | none => check "QA9-203 the preview is filled" false ""
+  | some c =>
+    -- the preview is the scene's own cells (the reach only adds underlines)
+    let same := (List.range (min c.frame.rows rg.preview.h)).all fun y =>
+      (List.range (min c.frame.cols rg.preview.w)).all fun x =>
+        let a := scr.get (rg.preview.y + y) (rg.preview.x + x)
+        let b := c.frame.get y x
+        a.ch == b.ch && a.style.fg == b.style.fg && a.style.bg == b.style.bg
+    check "QA9-203 the preview's cells are the scene's frame, colours kept"
+      (c.frame.cols > 0 && same) s!"{c.frame.cols}×{c.frame.rows}"
 
 private def fontChecks (check : Check) : IO Unit := do
   check

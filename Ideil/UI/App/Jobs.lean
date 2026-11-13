@@ -19,6 +19,7 @@ import Ideil.Project.Viewer
 import Ideil.UI.App.Files
 import Ideil.UI.App.Terminal
 import Ideil.UI.RunWebJump
+import Ideil.UI.ThemePreview.Kick
 
 /-!
 # Shell jobs
@@ -381,6 +382,16 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       let (s, _) ← try Ideil.Project.AutoBlueprint.run root
         catch e => pure ({ ok := false, message := s!"Auto-blueprint failed: {e}", root }, #[])
       return Event.app (.autoBlueprintDone root s.ok s.message)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- the theme designer's preview: pure work, the scenes rebuilt from the job's plain data
+  | .themeOwner sc size fe sp caps m key =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (shape, col) := ThemePreview.runOwner sc size fe sp caps m
+      return Event.app (.themeOwner key sc shape col)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .themeProbe ids size fe sp caps m keys =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.themePairs keys (ThemePreview.runProbe ids size fe sp caps m))
     sh := { sh with jobs := sh.jobs.push t }
   -- the Library begin: the page's scan, Get / Update with git's progress, Cancel, Remove
   | .libraryScan =>

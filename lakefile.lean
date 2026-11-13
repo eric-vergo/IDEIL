@@ -805,3 +805,6 @@ test_libs
   -- TH14 begin
   | ThProvTests ThProv  -- paint provenance: probes, decode, pairs, reach
   -- TH14 end
+  -- TH5 begin
+  | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
+  -- TH5 end

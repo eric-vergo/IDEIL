@@ -10,6 +10,7 @@ import Ideil.UI.SessionText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
 import Ideil.UI.TrustState
+import Ideil.UI.Paint.Types
 import Ideil.UI.LibraryState
 
 /-!
@@ -157,6 +158,13 @@ inductive AppMsg where
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
+  -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
+  /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for owner key
+  `ownerKey`, with the real frame's shape digest `shape` (merged only into a map of that shape). -/
+  | themeOwner (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
+      (owners : Paint.OwnerColumn)
+  /-- `AppJob.themeProbe`: the measured pairs of every scene, made for the probe keys `keys`. -/
+  | themePairs (keys : UInt64 × UInt64) (pairs : Array Paint.Pair)
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
   | libraryScanned (scan : LibraryScan)

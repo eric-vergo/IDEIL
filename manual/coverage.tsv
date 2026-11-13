@@ -401,6 +401,9 @@ pending	Theme designer's sample scenes	arch-ui-themes-scenes
 # TH14 begin
 pending	Theme designer's paint provenance	arch-ui-themes-provenance
 # TH14 end
+# TH5 begin
+pending	Theme designer, preview first, in cells	theme-editor
+# TH5 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp

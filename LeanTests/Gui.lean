@@ -104,6 +104,7 @@ import LeanTests.ThRecipe
 import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
+import LeanTests.ThDesigner
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -146,6 +147,10 @@ def main : IO UInt32 := do
   -- scripts/qa.sh and scripts/accept.sh)
   if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
     ThProv.runAll ck
+    -- TH5 begin
+    ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
+    -- TH5 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -663,6 +668,9 @@ def main : IO UInt32 := do
   -- TH14 begin
   ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
   -- TH14 end
+  -- TH5 begin
+  ThDesigner.run ck  -- the preview-first theme designer in cells
+  -- TH5 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

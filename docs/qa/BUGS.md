@@ -893,6 +893,15 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TH14-01 | P2 | **fixed (TH14: `Ideil/UI/View/Editor.lean`, the information recolour by provenance)**. Under an information diagnostic, a token whose colour equals the editor text's (a theme that colours `#eval` or keywords like the text, or an imported VS Code theme that does) lost its colour to the information colour, because the recolour compared the cell's colour with the editor text's instead of asking whether a token had set it | Dark 2026 with `token.hashCommand` set to `editor.text`'s colour; the theme designer's workbench scene; the `#eval` under its information diagnostic | `#eval` keeps the command keyword's colour, as it does with any other colour | `#eval` drawn in the information colour (`#59A4F9`) | `ThProv: TH14: a keyword coloured as the editor text keeps its colour under an information diagnostic` fails on the parent `a48e9fd4`, passes on the branch; every preset's frames unchanged (`tests/th/frame-digests.txt`, 300 frames) |
 <!-- TH14 end -->
+<!-- TH5 begin -->
+
+## Round 7: the theme designer in cells (TH5)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH5-01 | P2 | **fixed (TH5: the preview is a built-in scene drawn by `render`, pointing by its decoded provenance; `slotAtSample`, `infoSlotAt`, `sampleState` and `sampleLayout` deleted)**. The theme editor's sample said which slot paints a cell by re-deriving the editor's layers by hand, and drew from a copy of the user's own state, so the answer could differ from what the drawing code paints (a token coloured by an information diagnostic, a fallback slot) and the sample changed with the user's window | Open the theme editor on a theme whose keyword colour equals the editor text; press the sample's `#eval` | The slot that paints it (and controls it) | Before the fix: the slot the re-derivation guessed | `LeanTests/ThDesigner.lean` "TH5: a click on the cell only token.keyword paints selects it", "TH5: no slotAtSample, infoSlotAt, sampleState, sampleLayout or status strip remains"; `tests/scenarios/129_theme_designer.txt` |
+| QA10-TH5-02 | P3 | **open (for the recipe's Fix, `ThemeRecipe.fixPair`)**. Fix moves a foreground's lightness only on the side it is on, so a foreground darker than a dark surface (an ANSI black on the terminal's background) cannot reach its target: the solver stops at black and the recipe is unchanged | Dark 2026 in the GUI drawn in cells; select `terminal.black`; `f` | The pair raised to its target, or a clear reason | The hint says the value is pinned or not an explicit colour Fix can move; the pair stays at 1.13 | `LeanTests/ThDesigner.lean` (the Fix check picks a pair Fix can move) |
+<!-- TH5 end -->
 
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)
