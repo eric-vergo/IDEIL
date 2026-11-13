@@ -78,6 +78,95 @@ def between (doc tag : String) : Option String :=
     | _ => none
   | _ => none
 
+/-- The slots `docs/THEMES.md` lists as drawn by no view: the backticked keys between "slots are
+in the theme file" and "Every other slot is drawn.". -/
+def documentedUndrawn (doc : String) : Option (List ThemeSlot) := do
+  let rest ← (doc.splitOn " slots are in the theme file")[1]?
+  let body ← (rest.splitOn "Every other slot is drawn.")[0]?
+  let keys := (body.splitOn "`").toArray.toList.zipIdx.filterMap fun (s, i) =>
+    if i % 2 == 1 then some s else none
+  return keys.filterMap ThemeSlot.ofKey?
+
+/-- The constructors of `ThemeSlot` whose docstring says "Not drawn yet." in the source `src`. -/
+def notDrawnInSource (src : String) : List String := Id.run do
+  let body := ((src.splitOn "inductive ThemeSlot where")[1]?.getD "").splitOn "deriving"
+  let mut doc := ""
+  let mut out := #[]
+  for ln in (body[0]?.getD "").splitOn "\n" do
+    let l := ln.trimAscii.toString
+    if l.startsWith "| " then
+      if (doc.splitOn "Not drawn yet.").length > 1 then out := out.push (l.drop 2).toString
+      doc := ""
+    else if !l.startsWith "--" then doc := doc ++ " " ++ l
+  return out.toList
+
+/-- The slot a constructor name stands for. -/
+def slotOfName? (n : String) : Option ThemeSlot :=
+  ThemeSlot.all.find? fun sl => ((reprStr sl).splitOn ".").getLast? == some n
+
+/-- The slots the source text `src` reads through `get`, `bgOr`, `fgOr` or `slotFg`. -/
+def slotsRead (src : String) : List ThemeSlot := Id.run do
+  let mut out : Array ThemeSlot := #[]
+  for key in ["get .", "bgOr .", "fgOr .", "slotFg th ."] do
+    for piece in (src.splitOn key).drop 1 do
+      let n := String.ofList (piece.toList.takeWhile Char.isAlphanum)
+      if let some sl := slotOfName? n then
+        if !out.contains sl then out := out.push sl
+  return out.toList
+
+open ThemeSlot in
+/-- The theme designer's metadata (`ThemeSlot.info`): the tabs partition the slots, every
+foreground has a surface, the undrawn slots are the documented ones, the front ends agree with the
+painters. `doc` is `docs/THEMES.md`. -/
+def designerChecks (check : Check) (doc : String) : IO Unit := do
+  let sizes := Tab.all.map fun tb => (onTab tb).size
+  check "TH2: the tabs partition all 188 slots (Palette and Check hold none)"
+    (sizes.foldl (· + ·) 0 == all.size && all.all (!·.tab.isVirtual) &&
+      Tab.all.all fun tb => tb.isVirtual == (onTab tb).isEmpty) s!"{sizes}"
+  check "TH2: the designer's examples: panel.progress Editor, chrome.success Info and Panel, \
+      editor.abbrevFg Syntax"
+    (progress.tab == .editor && success.tab == .infoPanel && abbrevFg.tab == .syntax) ""
+  check "TH2: every tab has subheadings, every slot one" (Tab.all.all fun tb =>
+    tb.isVirtual || !(headings tb).isEmpty && (onTab tb).all (!·.heading.isEmpty)) ""
+  let noSurface := all.filter fun sl => sl.paints.usesFg && !sl.paints.usesBg && sl.surface.isNone
+  check "TH2: every slot with a foreground but no background has a surface" noSurface.isEmpty
+    s!"{noSurface.map (·.key)}"
+  let badSurf := all.filter fun sl =>
+    !(sl.surfaces.all (·.paints.usesBg)) ||
+    (sl.paints == .fill && !sl.surfaces.isEmpty) ||
+    (sl.paints.usesFg && sl.paints.usesBg && sl.surface != some sl) ||
+    (!sl.paints.usesBg && sl.surfaces.contains sl)
+  check "TH2: surfaces are surfaces; a fill has none, a slot with its own surface lists it first"
+    badSurf.isEmpty s!"{badSurf.map (·.key)}"
+  let fgless := textSlots.filter (!·.paints.usesFg)
+  check "TH2: the contrast test's text slots all use their foreground" fgless.isEmpty
+    s!"{fgless.map (·.key)}"
+  let undrawn := (all.filter (!·.drawn)).toList
+  check "TH2: the undrawn slots = the 41 of docs/THEMES.md"
+    (undrawn.length == 41 && documentedUndrawn doc == some undrawn)
+    s!"{undrawn.length} {(documentedUndrawn doc).map (·.map (·.key))}"
+  let src ← IO.FS.readFile "Ideil/UI/ThemeSlot.lean"
+  check "TH2: the undrawn slots = the constructors documented \"Not drawn yet.\""
+    (notDrawnInSource src == undrawn.map fun sl => ((reprStr sl).splitOn ".").getLast!)
+    s!"{notDrawnInSource src}"
+  -- every slot a pixel painter reads is drawn by the pixel GUI; the backend palette's by both
+  let mut pxMiss : Array String := #[]
+  for e in ← System.FilePath.readDir "Ideil/UI" do
+    if e.fileName.startsWith "Px" && e.fileName.endsWith ".lean" then
+      for sl in slotsRead (← IO.FS.readFile e.path) do
+        if !sl.drawnIn .gui then pxMiss := pxMiss.push s!"{e.fileName}: {sl.key}"
+  for sl in slotsRead (← IO.FS.readFile "IdeilGui/Palette.lean") do
+    if !(sl.drawnIn .gui && sl.drawnIn .guiCells) then pxMiss := pxMiss.push s!"Palette: {sl.key}"
+  check "TH2: every slot the pixel painters and the GUI palette read is drawn there"
+    pxMiss.isEmpty s!"{pxMiss}"
+  check "TH2: front ends: the terminal's own borders, the cell GUI's edges, the GUI's infoview"
+    ((all.filter (·.terminalOnly)).toList == [border, borderActive, helpBorder] &&
+      (all.filter (fun sl => sl.drawnIn .guiCells && !sl.drawnIn .gui &&
+        !sl.drawnIn .terminal)).toList == [panelEdge, findEdge] &&
+      [infoGoal, infoHyp, infoTurnstile, infoCase, cursor, ansiRed, linkActive].all (·.guiOnly) &&
+      [editor, tokKeyword, status, diagError, gitAdded, borderLine].all fun sl =>
+        FrontEnd.all.all sl.drawnIn) ""
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   -- 1. slots: 188, `index` = position in `all`, keys at most 24 characters (the editor's list
@@ -260,5 +349,7 @@ def run (check : Check) : IO Unit := do
     (scr.cells.all fun row => row.all fun c => c.style.bg != .default && c.style.fg != .default) ""
   check "V2: palette of Dark 2026: clear = editor bg, cursor = editorCursor.foreground"
     ((Palette.ofTheme gf.theme).extract 0 4 == #[0xBBBEBFFF, 0x121314FF, 0xBBBEBFFF, 0x2A2B2CFF]) ""
+  -- 10. the theme designer's metadata
+  designerChecks check doc
 
 end V2Theme
