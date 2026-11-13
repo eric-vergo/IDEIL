@@ -23,4 +23,14 @@ Branch `wt-bp3` in `/Users/eric/Github/IDEIL-wt-bp3`, from `aa5ddaaf`. Model: Op
 
 - [x] 0. Worktree, symlinks, build dirs cloned; copies made.
 - [x] 1a. Core builds; script route on `/tmp/rok5-bp3`: research counts 81 / 232 reproduced
-      exactly (compat mode); product counts 85 nodes / 242 edges (to explain).
+      exactly (compat mode).
+- [x] 2-3. Request, worker hook, service, cache, CLI (`a83c9906`).
+- [x] 4a. Fixture tests `ideil-engine-test --auto-blueprint`: 25 passed (worker route, cache,
+      restricted, 4.34.1 and 4.36.0-rc2 script route) (`4dd75573`).
+- [x] 4b. Command Blueprint: Extract from Code, job, trust prompt resume; stub tests
+      (`LeanTests/AutoBlueprintUi.lean`); `ideil-gui-test` 3644 passed, 0 failed (`01c8e3f6`).
+- [x] 4c. Evidence `docs/qa/round8/autobp/` (Rokicki 81/232 and Noperthedron 180/489 reproduced,
+      every difference of the product explained by `compare.py`; timing under the lock, load 11-14).
+- [x] 5a. FEATURES, PURITY, qa stage `auto-blueprint`, pty default `IDEIL_AUTOBP=off`, manual
+      (Sites architecture, guide, environment, caches), command reference, API pages, decision file.
+- [ ] 5b. `qa.sh --quick`; main merged; rebuild; own tests again.
