@@ -95,6 +95,10 @@ if [ $FAILED -eq 0 ]; then
   # the Lean test mains' trustFixtureRoots): the self-test on planted launchers, then the count
   tstage trust-suites 60 bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'
   # TR8 end
+  # TR5 begin: no suite can pick up the toolchain `elan default` names (scripts/env.sh pins the checkout's
+  # toolchain for every suite): the self-test on planted cases, then the scan and the probe of the set-up
+  tstage toolchain-suites 60 bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
+  # TR5 end
   # round 6 A2: the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
   tstage brand-selftest 60 bash scripts/brand-check.sh --selftest
   tstage brand 60 bash scripts/brand-check.sh
