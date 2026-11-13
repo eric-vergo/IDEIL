@@ -179,15 +179,17 @@ the panes' points ({ref "arch-ui-chrome-layout"}[Units and the Composed Layout])
 
 The split views are not kept in the state. Each layout rebuilds them from the panes' sizes in
 points (the layout preferences) and the window's size, which gives what VS Code's long-lived split
-views give, because the editor part is the only view without a maximum and so always holds what
-the others leave. For that, the sizes a layout gives become the panes' sizes once a frame
-({name}`Ideil.UI.State.syncPanePts`): a side bar that gave way to a narrow window keeps that
-width when the window grows again, as in VS Code. The layout is thus a function of the state and
-a size in points and nothing else, and {name}`Ideil.UI.PxFrame.sized` lays a state out for any
-rectangle. A dragged border goes through the same split views
-({name}`Ideil.UI.State.sashDragTo`): the drag starts at the pane's edge, every motion resizes
-from the sizes the drag began with, and the side bar snaps shut more than half its minimum below
-170 points.
+views give, because a change of size goes to the editor part first and that part has no maximum,
+so it always holds what the others leave. For that, the sizes a layout gives become the panes'
+sizes once a frame ({name}`Ideil.UI.State.syncPanePts`): a side bar that gave way to a narrow
+window keeps that width when the window grows again, as in VS Code. A rebuilt split view that
+already fills the window, with every view inside its limits, is used as it stands
+({name}`Ideil.UI.Layout.Points.laidOut`): the layout runs many times a frame, and this is every
+frame in which no pane gives way. The layout is thus a function of the state and a size in points
+and nothing else, and {name}`Ideil.UI.PxFrame.sized` lays a state out for any rectangle. A dragged
+border goes through the same split views ({name}`Ideil.UI.State.sashDragTo`): the drag starts at
+the pane's edge, every motion resizes from the sizes the drag began with, and the side bar snaps
+shut more than half its minimum below 170 points.
 
 # Drawing a Frame
 %%%

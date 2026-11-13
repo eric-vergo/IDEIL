@@ -49,9 +49,9 @@ shared with the point layout (`Layout.place`, `Layout.belowTop`).
 1. **Rebuild the split views each layout, or keep `SplitView` values in the state.** Code-OSS keeps its split
    views alive and mutates them. Keeping three of them in `State` would make the layout depend on their history
    and on the order of events, and the session, the config and every test fixture would have to build them.
-   Rebuilding from the pane sizes gives the same result, because the High view is the only one without a maximum:
-   after any layout it holds whatever the others leave, so "the previous layout" is known from the Low views'
-   sizes alone (`Layout.Points.rowOf`). For that to hold, the sizes a layout gives must become the panes' sizes,
+   Rebuilding from the pane sizes gives the same result, because a change of size goes to the High view first
+   and that view has no maximum: after any layout it holds whatever the others leave, or sits at its minimum, so
+   "the previous layout" is known from the Low views' sizes alone (`Layout.Points.rowOf`). For that to hold, the sizes a layout gives must become the panes' sizes,
    which `State.syncPanePts` does once a frame (§4, 1). A rebuilt split view whose sizes already fill the
    window with every view inside its limits is the answer as it stands, and `SplitView.layout` is not run on it
    (`Layout.Points.laidOut`): `layout` is called many times a frame, and this is the case of every frame in
@@ -133,7 +133,9 @@ Compared probe by probe with main's test binary (`IDEIL_B5_HIT_DUMP`), 27 of the
 | `zoom-out` | the side bar card is 170 points wide, not 168, and the editor card starts 2 points further right | §4, 3 |
 | `min-window`, `min-window-find` | the side bar is shown in the 640-point window | §4, 4 |
 
-The goldens are re-baselined in one commit that states the differences it found.
+The goldens: four of the nine compare at 0 px. The five shots with two editor groups differ by that one column
+(the current line's highlight reaches 7 points further right; in `v3_6_find` the find widget, placed against the
+text area's right edge, is 7 points further right too) and are re-baselined in one commit that says so.
 
 ## 6. Not verified
 
