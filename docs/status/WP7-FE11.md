@@ -22,4 +22,22 @@ list, `/Users/eric/Github/LeAnTeX/docs/display-list.md`).
 
 | Step | Commit | What |
 |---|---|---|
-| 0 | (this commit) | worktree set up; status file |
+| 0 | `afc6edc1` | worktree set up; status file |
+| 1 | `be5cf617` | `ChromeOp.rule`, `glyph`, `tile`, `shift`; `bounds`, `translateSub`, `translate`; backend fields, stub lines, raylib; C (store fields signed, kinds 10-13 in `c/ideil_gui_px.c`, drawing in `c/ideil_gui_tiles.c`, faces 3-31); `LeanTests/SubPoint.lean` |
+| 2 | `61733242` | the sample hook `IDEIL_GUI_SUBPT_SAMPLE` (`IdeilGui.Render.subPointSample`), the golden run in `tests/gui/golden.sh`; FEATURES rows; decision file; Term chapter |
+| 3 | `a2b26467` | the new golden `half_tile` (its own commit) |
+| 4 | `5d70da14` | API pages, Non-Lean chapter |
+| 5 | (running) | `qa.sh --quick` in a gate slot; then main merged |
+
+## Evidence so far
+
+- Stub suite: `gui stub: 3797 passed, 0 failed` (before the sample check was added; 3798 checks after). Planted
+  fault: the `tile` sample removed from `LeanTests/SubPoint.lean` → `FAIL: translate: a sample of every constructor
+  of ChromeOp`, restored.
+- `scripts/gui-regress.sh --no-idle` (golden flow watched): PASS; the nine existing goldens 0 px; `half_tile` 0 px
+  against its reference. Raw 2x shots: the editor tile is the unshifted one moved by exactly one device pixel
+  (3,646,346 of 3,646,928 pixels equal; 67,944 differ at 0 px offset); rules on exact device rows.
+
+## Resume notes
+
+- Scratch: `/tmp/fe11-*` logs, `/tmp/fe11-regress/` (gui-regress output); remove at the end.
