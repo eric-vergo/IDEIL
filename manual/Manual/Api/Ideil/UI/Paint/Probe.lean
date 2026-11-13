@@ -59,11 +59,13 @@ tag := "api-Ideil.UI.Paint.Probe-defs"
 
 {apiDecl Ideil.UI.Paint.aliases}
 
-{apiDecl Ideil.UI.Paint.lattice}
+{apiDecl Ideil.UI.Paint.latticeFor}
 
 {apiDecl Ideil.UI.Paint.channelCount}
 
 {apiDecl Ideil.UI.Paint.chIndex}
+
+{apiDecl Ideil.UI.Paint.allocateCodes}
 
 {apiDecl Ideil.UI.Paint.codes}
 
