@@ -6,9 +6,9 @@ Package DOC1 of round 7. Documentation only: `docs/PLAN-7.md`, `docs/AGENT-RULES
 ## State
 
 - Worktree set up (symlinks, APFS-cloned `.lake` and `manual/.lake`).
-- PLAN-7: in progress.
-- AGENT-RULES: not started.
-- PLAN-6 test projects: not started.
+- PLAN-7: done (decisions 36-49, sections 2, 3.9, 3.11, 4.3, 4.4, 5, 6, inputs).
+- AGENT-RULES: done.
+- PLAN-6 test projects: done.
 - Gate (`brand-check`, `style-check`, `purity-doc.py ledger`, `qa.sh --quick`): not run.
 
 ## Not verified / not run
