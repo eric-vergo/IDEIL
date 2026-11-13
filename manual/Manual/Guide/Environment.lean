@@ -299,6 +299,12 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     repeatable screenshots).
 * * `IDEIL_GUI_SCALE`
   * App: `1` draws at 1× even on a Retina display.
+* * `IDEIL_GUI_TILE_SHIFT`
+  * App: `dx,dy` in hundredths of a point draws every tile of the cell canvas that far from its
+    place (the test of drawing at positions finer than a point).
+* * `IDEIL_GUI_SUBPT_SAMPLE`
+  * App: `1` draws a fixed sample of rules, glyphs and canvas blocks at half points below the
+    editor's text in every frame (the same test).
 * * `IDEIL_GUI_REFRESH`
   * App: frames that follow each other (scrolling, a drag, a fade) are paced at this many per
     second (24 to 480) instead of the refresh rate of the display the window is on; tests use `60`
