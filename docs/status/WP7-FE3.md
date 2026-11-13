@@ -91,3 +91,21 @@ projects were re-created by another agent (`/tmp/ideil-testprojects.ready`); thi
 |---|---|---|
 | 3 | `a304e0f9`…`fe8293e0` | idle CPU after 20 s of quiet; Quick Open by absolute path; infoview waits by MutationObserver (animation frames are throttled in the webview) and match across no-break spaces; `--project` required; M10 fixed and a `load` session for it; a removed own-named file is a note in the guard |
 | 4 | — | measured: `feel`, `launch`, `large`, `lean` (M5, M7, M8, M9), then `load` (M10) and `pnt` (M11, M12); results in `docs/qa/round8/parity/VSCODE.md` and `vscode/*.json` |
+
+## Final state
+
+**Guard runs after the fix** (every session since 16:08, also after the reboot: prepare, feel, launch, large,
+lean, load, pnt): `vscode-guard: clean (0 failures, …)`, the listed changes being the owner's own VS Code
+(`Code/User/globalStorage`, caches) and system preference files of other apps; no `lsof` hit of the copy under the
+owner's folders in any session; `find ~/Library -maxdepth 3 -iname '*parityharness*'` finds nothing. One session
+(`lean`, 00:55 UTC) reported a failure because `~/Library/Preferences/org.ideil.harness.vscode.plist` had been
+**removed** during it — by the owner or the overseer, not by the copy (the fence forbids writes there); the guard
+now lists a removed file named for the copy as a note.
+
+**Real-home items after the reboot**: the stray plist is gone (removed by someone else); the four crash reports and
+the `Code Helper_….plist` of the table above are still there; `CrashReporter/Code_….plist` was modified again at
+18:08:03 local, when no copy was running (the owner's VS Code after the power loss, presumably); `~/ideil-scratch`
+holds only `katex-0.19.1` (another package's), my `vscode/` folder having moved to `/tmp` at 17:23 and gone with the
+reboot.
+
+**Not done by this package**: the `/tmp/rok5-fe3` and `/tmp/pnt7-fe3` copies are removed at hand-back.
