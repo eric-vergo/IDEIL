@@ -340,3 +340,7 @@ pending	Math preview movement	math-editing
 pending	Manual source links	own-source-links
 pending	What a manual source link may open	own-source-links
 pending	Build identity	this-build
+pending	Search and picker inputs take the text as typed	find-in-files
+pending	Go to File: a query and Enter that come before the workspace scan	quick-open
+pending	Find in Files streams	find-in-files
+pending	Find in Files lists at most 20,000 hits	find-in-files
