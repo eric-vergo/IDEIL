@@ -44,3 +44,8 @@ Preconditions BP4, EN5b, EN7, EN9, FE7, TR6: all in `/tmp/ideil-merged/`.
       the two LaTeX lines first, nothing extracted. `/tmp/rok5`, `/tmp/noper5` still Verso.
 - [x] 6. Docs: guide (Blueprint, Lean, Troubleshooting), architecture (Project, Sites, Engine),
       FEATURES rows, BUGS QA10-BP7-01..04, decision file.
+- [x] 7. Gate (the overseer's light gate, decisions 94-95, replaces `qa.sh --quick`): `lake build
+      --wfail` and every test executable; `ideil-gui-test` 4395/0, `ideil-engine-test` 522/0; style,
+      brand, purity, layer, local headers, feature coverage, API coverage, trust and toolchain
+      suites PASS; the touched manual chapters built. Main `146882ba` merged (BUGS: both blocks
+      kept), rebuilt and re-run as above. `/tmp/pnt7-bp7` removed.
