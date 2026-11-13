@@ -79,15 +79,21 @@ end TrustPrompt
 
 namespace State
 
+/-- Open the prompt for subjects `ts`, whatever asked (`why`: its first lines). They count as
+asked, and the prompt's **Trust** records exactly them (`TrustView.prompting`). Another surface
+that needs a folder trusted (a Library download, an automatic blueprint) asks for its subjects
+(`AppJob.checkTrust`) and calls this with the restricted ones; the answer comes back as
+`AppMsg.trustGranted` with their paths. -/
+def openTrustPromptFor (s : State) (ts : Array TrustSubject) (why : Array String := #[]) : State :=
+  let fresh := (ts.map fun (t : TrustSubject) => t.path).filter (!s.trust.asked.contains ·)
+  let s := { s with trust := { s.trust with asked := s.trust.asked ++ fresh, prompting := ts } }
+  { s.openDialog (TrustPrompt.trustDialog ts why) with message := TrustPrompt.question ts }
+
 /-- Open the trust prompt for the restricted subjects of the root and the active file (`why`: first
-lines saying what was refused); they count as asked. `none` when nothing is restricted. -/
+lines saying what was refused). `none` when nothing is restricted. -/
 def openTrustPrompt? (s : State) (why : Array String := #[]) : Option State :=
   let ts := s.trust.restricted
-  if !s.trust.enabled || ts.isEmpty then none else
-  let fresh := (ts.map fun (t : TrustSubject) => t.path).filter (!s.trust.asked.contains ·)
-  let s := { s with trust := { s.trust with asked := s.trust.asked ++ fresh } }
-  some ({ s.openDialog (TrustPrompt.trustDialog ts why) with
-          message := TrustPrompt.question ts })
+  if !s.trust.enabled || ts.isEmpty then none else some (s.openTrustPromptFor ts why)
 
 /-- The blueprint site of this workspace is refused by workspace trust: its Lake project is known
 to be in restricted mode (`allowed` over `AppJob.serveSite`). With no answer yet the shell's

@@ -244,14 +244,14 @@ The user answers in a dialog IDEiL draws itself, in both front ends ({api}`Ideil
 asks the shell for the subjects of every new workspace root and every new active Lean file
 ({name}`Ideil.UI.AppJob.checkTrust`, {name}`Ideil.Project.Trust.subjectsOf`: the Lake root, the
 repository's top, else the loose file), and opens the prompt for the restricted ones it has not
-asked about in this session. **Trust** records exactly those subjects
+asked about in this session. *Trust* records exactly those subjects
 ({name}`Ideil.UI.AppJob.grantTrust`); its answer sends `docSwitched`, so the engine bridge's start
-path runs again for the active tab, and with it a git status. **Stay restricted** writes nothing, so
+path runs again for the active tab, and with it a git status. *Stay restricted* writes nothing, so
 a project of the recent list, which has no record, asks on its next open (there is no migration).
 While a subject is restricted a banner row sits under the title bar (`Layout.banner`; in pixels
-{api}`Ideil.UI.PxTrust`, VS Code's 26 point banner part), with **Trust…** and a close button. The
+{api}`Ideil.UI.PxTrust`, VS Code's 26 point banner part), with *Trust…* and a close button. The
 blueprint's entry points (`openSite`, `buildAndServe`) refuse before anything is served and open
-the prompt, keeping the open for after **Trust**; the shell's refusal of
+the prompt, keeping the open for after *Trust*; the shell's refusal of
 {name}`Ideil.UI.AppJob.serveSite` leads to the same prompt.
 
 # Settings Files

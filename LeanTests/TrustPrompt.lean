@@ -166,6 +166,12 @@ def reducer (check : Check) : IO Unit := do
   -- Esc is Stay restricted
   let (s8, cs) := keys s [.esc]
   check "TR7 Esc: Stay restricted" (s8.dialog?.isNone && !hasJob cs (· matches .grantTrust ..)) ""
+  -- another surface asks for its own folder: Trust records exactly that one
+  let lib : TrustSubject := { path := "/lib/book", kind := .lakeRoot, level := .restricted }
+  let (s10, cs) := pressButton (s1.openTrustPromptFor #[lib]) "Trust"
+  check "TR7 openTrustPromptFor: the prompt for any subjects; Trust records exactly them"
+    (s10.dialog?.isNone && hasJob cs (· == .grantTrust #["/lib/book"]) &&
+     s10.trust.asked.contains "/lib/book") s!"{repr cs}"
   -- trust off: Manage Trust says so
   let (s9, _) := cmd (base false) .trustManage
   check "TR7 Manage Trust, trust off: says everything runs" (s9.message.contains "trust is off") ""

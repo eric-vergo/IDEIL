@@ -120,6 +120,8 @@ structure TrustView where
   asked : Array String := #[]
   /-- Subjects whose banner the user closed (for this session). -/
   hidden : Array String := #[]
+  /-- The subjects the open prompt names: what its **Trust** records. -/
+  prompting : Array TrustSubject := #[]
 deriving Repr, BEq, Inhabited
 
 namespace TrustView

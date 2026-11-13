@@ -69,11 +69,14 @@ def trustCheckedMsg (s : State) (i : TrustInfo) : State × Array Cmd :=
   let v := if i.path == v.docAsked then { v with doc? := some i } else v
   ({ s with trust := v }, #[])
 
-/-- The prompt's **Trust**: record the restricted subjects of the root and the active file. -/
+/-- The prompt's **Trust**: record the subjects the prompt named (`TrustView.prompting`), else the
+restricted subjects of the root and the active file. -/
 def trustGrant (s : State) : State × Array Cmd :=
-  let ps := s.trust.restricted.map (·.path)
+  let ts := if s.trust.prompting.isEmpty then s.trust.restricted else s.trust.prompting
+  let s := { s with trust := { s.trust with prompting := #[] } }
+  let ps := ts.map (·.path)
   if ps.isEmpty then s.say "Nothing here is in restricted mode" else
-  (s.withMessage s!"Trusting {TrustPrompt.names s.trust.restricted}…", #[.io (.grantTrust ps)])
+  (s.withMessage s!"Trusting {TrustPrompt.names ts}…", #[.io (.grantTrust ps)])
 
 /-- `AppMsg.trustGranted`: check again, start the engine and git, run a kept blueprint open. -/
 def trustGrantedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array Cmd :=

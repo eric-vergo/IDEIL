@@ -49,6 +49,8 @@ tag := "api-Ideil.UI.TrustPrompt-defs"
 
 {apiDecl Ideil.UI.TrustPrompt.question}
 
+{apiDecl Ideil.UI.State.openTrustPromptFor}
+
 {apiDecl Ideil.UI.State.openTrustPrompt?}
 
 {apiDecl Ideil.UI.State.siteRefused}
