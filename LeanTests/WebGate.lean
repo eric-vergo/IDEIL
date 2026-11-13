@@ -25,6 +25,8 @@ Run from `LeanTests/Gui.lean`'s `main`.
    action always had a recent press; no window of `openWindowMs` holds more than `openLimit`
    allowed opens, over random request sequences; the location examples of the user guide.
 4. **The scripted runs** (`script`): a `web <id> click` step sends IDEiL a press, `eval` does not.
+5. **The messages** (`messages`): "Opening …", "Cannot load …", "Blueprint served at …" and the
+   terminal viewers' messages show a page of IDEiL's own site by its path, as the toolbar does.
 
 Parts 1 and 2 use only what existed before the gate (`openWebTab`, `docsServedMsg`,
 `siteServedMsg`, `AppMsg.webEvent`, `.tick`, `RunWebTab.draw`, `PxWeb.ops`, `webAction`), so
@@ -193,6 +195,81 @@ def model (check : Check) : IO Unit := do
         "http://127.0.0.1:41235/0123456789abcdef0123456789abcdef/a" &&
       WebLocation.shown (base ++ "a") [] == base ++ "a" &&
       WebLocation.shown (base ++ "a") ["", base] == "/a") (sh base)
+  -- shown percent-decoded: the path and the fragment, never the query; raw when unsafe
+  let dec : List (String × String) := [
+    ("It%27s%20%C3%BC%20dir/page%20%C3%A9.html", "/It's ü dir/page é.html"),
+    ("Dependency-Graph/#node=thm:b%C3%A4r%20x", "/Dependency-Graph/#node=thm:bär x"),
+    ("a%20b?q=%C3%A4%20x#c%20d", "/a b?q=%C3%A4%20x#c d"),
+    ("a%2Fb%3Fc%23d%25e%C3%A4", "/a%2Fb%3Fc%23d%25eä"),
+    ("a%zz/b%C3%A4", "/a%zz/b%C3%A4"),
+    ("a%FF/b%C3%A4", "/a%FF/b%C3%A4"),
+    ("a%0Ab%C3%A4", "/a%0Ab%C3%A4"),
+    ("a%7Fb%C3%A4", "/a%7Fb%C3%A4"),
+    ("a%C2%85b%C3%A4", "/a%C2%85b%C3%A4"),
+    ("x%E2%80%AEnael.txt", "/x%E2%80%AEnael.txt"),
+    ("x%E2%81%A6y", "/x%E2%81%A6y"),
+    ("x%E2%80%8Fy", "/x%E2%80%8Fy"),
+    ("x%D8%9Cy", "/x%D8%9Cy"),
+    ("ok%C3%A4/#f%E2%80%AEg", "/okä/#f%E2%80%AEg")]
+  let bad := dec.filter fun (u, want) => sh (base ++ u) != want
+  check "location: the path and fragment are shown percent-decoded, raw when unsafe"
+    bad.isEmpty s!"{bad.map fun (u, _) => (u, sh (base ++ u))}"
+  check "location: a page off IDEiL's sites is shown as it is (not decoded)"
+    (sh "https://example.org/a%20b" == "https://example.org/a%20b") ""
+
+/-- Part 5 (see the module doc): the status messages about IDEiL's own sites show the page's
+path in the site, as the toolbar does, never the server's token. -/
+def messages (check : Check) : IO Unit := do
+  let noToken (m : String) : Bool := (m.splitOn "0123456789abcdef").length == 1
+  let px := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
+  let (o, _) := px.openWebTab (base ++ "Chapter-One/") "Blueprint" (site := base)
+  check "messages: opening a page of the site says its path"
+    (o.message == "Opening /Chapter-One/") o.message
+  let some w := o.curWeb? | check "messages: the page opens in a web tab" false ""; return
+  let (od, _) := evs o [ev "done" (base ++ "Chapter-One/") w.id]
+  check "messages: the page's load answers that message" (od.message.isEmpty) od.message
+  let (of, _) := evs o [ev "fail" (base ++ "Chapter-One/\tno server") w.id]
+  check "messages: a failed load says the path"
+    (of.message == "Cannot load /Chapter-One/: no server (⟳ tries again)") of.message
+  let (ob, _) := evs o [ev "done" "about:blank" w.id]
+  check "messages: a page WebKit refused says the path"
+    (ob.message.startsWith "Cannot load /Chapter-One/: WebKit" && noToken ob.message) ob.message
+  let (obr, cbr) := o.webAction w .browser
+  check "messages: Open in Browser says the path and opens the real address"
+    (obr.message == "Opening /Chapter-One/ in the browser" &&
+      cbr.contains (.openUrl (base ++ "Chapter-One/"))) obr.message
+  let b0 := { px.blueprint with detected := true, outDir := "/w/_out/site", outExists := true }
+  let bp := { px with blueprint := b0 }
+  let (bs, _) := { bp with site := { bp.site with pending? := some { serveOnly := true } } }
+    |>.siteServedMsg "/w/_out/site" (some base) ""
+  check "messages: Blueprint served at the site's path" (bs.message == "Blueprint served at /")
+    bs.message
+  let (bn, _) := bp.siteServedMsg "/w/_out/site" (some base) ""
+  check "messages: … also when nothing waited for it" (bn.message == "Blueprint served at /")
+    bn.message
+  let (bb, cb) := { bn with site := { bn.site with pending? := some { browser := true } } }
+    |>.siteServedMsg "/w/_out/site" (some base) ""
+  check "messages: Blueprint: Open in Browser says the path, opens the real address"
+    (bb.message == "Opening / in the browser" && cb.contains (.openUrl base)) bb.message
+  -- the terminal: the viewers
+  let t := State.ofDoc { buf := Buffer.ofString "x" } 100 30
+  let (td, _) := t.docsServedMsg (some base) ""
+  check "messages (terminal): the documentation viewer says the path"
+    (td.message == "Opening the documentation viewer: /") td.message
+  let (tv, _) := td.webTabEvent "viewerOpened" 0 base
+  check "messages (terminal): … and once it is open" (tv.message == "Documentation viewer open: /")
+    tv.message
+  let tb := { t with blueprint := b0 }
+  let (tbs, _) := { tb with site := { tb.site with pending? := some {} } }
+    |>.siteServedMsg "/w/_out/site" (some base) ""
+  check "messages (terminal): the blueprint viewer says the path"
+    (tbs.message == "Opening the blueprint viewer: /") tbs.message
+  let (tbo, _) := { tbs with message := "Opening the blueprint…" }.webTabEvent "viewerOpened" 0
+    (base ++ "Chapter-One/#thm-alpha")
+  check "messages (terminal): … and once it is open, decoded like the toolbar"
+    (tbo.message == "Blueprint viewer open: /Chapter-One/#thm-alpha") tbo.message
+  check "messages: a page off IDEiL's sites keeps its whole address"
+    ((px.openWebTab "https://example.org/x" "X").1.message == "Opening https://example.org/x") ""
 
 /-- Part 4 (see the module doc). -/
 def script (check : Check) : IO Unit := do
@@ -205,5 +282,6 @@ def run (check : Check) : IO Unit := do
   behaviour check
   model check
   script check
+  messages check
 
 end LeanTests.WebGate

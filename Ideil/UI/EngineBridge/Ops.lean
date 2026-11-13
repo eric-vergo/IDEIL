@@ -52,12 +52,14 @@ def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) : IO Unit := do
       br.sh.opEpoch.modify (· + 1)
       br.sh.opBusy.set false
 
-/-- Create the engine (if needed) and open the document with `text`. -/
+/-- Create the engine (if needed) and open the document with `text`. A folder in restricted
+mode gets no engine: the refusal is the op's error, never a fallback to another engine. -/
 def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String) :
     Option Engine.Engine → IO Unit := fun eng? => do
   let eng ← match eng? with
     | some e => pure e
     | none =>
+      unless ← engineAllowed path do throw (IO.userError (Trust.refusal .engine))
       let (kind, e, info) ← try
           let (e, info) ← createEngine br.cfg kind path
           pure (kind, e, info)
@@ -164,13 +166,14 @@ def effKind (br : Bridge) (k : EngineKind) : IO EngineKind := do
 tab as having none. -/
 def onOpen (br : Bridge) (s : State) : IO Unit := do
   let path := s.doc.path
-  if noEngineFor s then
-    br.loc.modify fun l => { l with path, noEngine := true, noEngineShown := false }
+  let restricted ← if noEngineFor s then pure false else pure !(← engineAllowed path)
+  if noEngineFor s || restricted then
+    br.loc.modify fun l => { l with path, noEngine := true, noEngineShown := false, restricted }
     return
   let (kind, _) ← kindFor br.cfg path
   let kind ← effKind br kind
   br.loc.modify fun l => { l with busySinceMs := 0, label := "", path, kind, noEngine := false,
-                                  sentLines := s.buf.lines }
+                                  restricted := false, sentLines := s.buf.lines }
   runOp br (openOp br kind path (stateText s))
 
 /-- The active tab changed: reset the per-document state and ask `poll` to open the
@@ -179,12 +182,14 @@ document are dropped: `poll` ignores diagnostics and goals until the switch op's
 every update carries `path`. Inactive tabs keep their last diagnostics as a snapshot. -/
 def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   let path := s.doc.path
-  let noEngine := noEngineFor s
+  let restricted ← if noEngineFor s then pure false else pure !(← engineAllowed path)
+  let noEngine := noEngineFor s || restricted
   let l0 ← br.loc.get
   let (kind, msg) ← if noEngine then pure (l0.kind, "") else kindFor br.cfg path
   let kind ← effKind br kind
   br.loc.set { l0 with
-    path, kind, noEngine, noEngineShown := false, switchWanted := !noEngine, switchMsg := msg,
+    path, kind, noEngine, restricted, noEngineShown := false, switchWanted := !noEngine,
+    switchMsg := msg,
     pending := none, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelRetries := 0,
     kernelDiags := #[], wasBusy := true, label := "", checkWanted := false,

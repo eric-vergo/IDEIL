@@ -1,0 +1,254 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.Ignore
+import Ideil.Project.Workspace
+import Ideil.Project.Recovery
+import Ideil.Project.Build
+import Ideil.UI.Git
+import Ideil.UI.Image
+import Ideil.UI.Config
+import Ideil.UI.SessionText
+import Ideil.UI.ThemeSpec
+import Ideil.Edit.Diff
+import LeanTests.Fuzz.Harness
+
+/-!
+# Fuzz targets: an opened project's files and its tools' output
+
+An opened repository's own files (`.gitignore`, `lean-toolchain`, the lakefile, images) and the
+output of `git` and `lake` on it are written by whoever wrote the repository; IDEiL's own
+settings files are read back after any edit by hand.
+
+* `ignore-glob`: the linear `.gitignore` glob agrees with the backtracking definition it
+  replaced, on short patterns and names; the rules parser and matcher are total.
+* `git-status`: porcelain records written as `git status --porcelain=v1 -z -b` writes them (any
+  bytes in the path but NUL) come back as the same paths, renames once, the branch named.
+* `git-hunks`: `@@` headers among other lines come back as the same hunks.
+* `toolchain`: a `lean-toolchain` text gives a directory that is one path component, or none.
+* `recovery-name`: a recovery copy's name is one safe path component for any path.
+* `build-output`: `lake` diagnostic lines come back as the same file, place and message.
+* `settings-config`, `settings-session`, `settings-theme`: the settings, session and theme files
+  read, written and read again give the same value.
+* `image-probe`: the image header probe is total and never gives a zero size.
+* `diff`: every line of both sides is in the side-by-side rows once, in order; equal rows hold
+  equal lines; without the cap the equal rows are a longest common subsequence.
+-/
+
+namespace LeanTests.Fuzz.Project
+
+open Ideil.Project Ideil.UI
+open LeanTests.Fuzz
+
+/-- A short pattern and name over `ab*?` (the reference backtracks, so both stay short). -/
+private def ignoreGlob : Target := .pure "ignore-glob"
+  "Ignore.globName = the backtracking globNameRef on patterns ≤ 8 and names ≤ 10; parse total"
+  (Gen.withParams 1 (Gen.bytesOver "ab*?/!#\n ".toUTF8.data 24)) fun b =>
+    Reader.run b do
+    let cut ← Reader.byte
+    let s := text (← Reader.rest)
+    let cs := s.toList
+    let k := cut % (cs.length + 1)
+    let p := (cs.take (min k 8)).filter (· != '\n')
+    let n := ((cs.drop k).take 10).filter (· ∉ ['*', '?', '\n'])
+    let rules := Ignore.parse s
+    let _ := Ignore.ignored rules (String.ofList n) (cut % 2 == 0)
+    let fast := Ignore.globName p n
+    let ref := Ignore.globNameRef (p.length + n.length + 1) p n
+    return expect (fast == ref) fun _ =>
+      s!"pattern {(String.ofList p).quote} name {(String.ofList n).quote}: {fast} vs {ref}"
+
+/-- The bytes a path in `git status -z` may hold: anything but NUL; spaces, quotes, newlines,
+arrows, non-ASCII. -/
+private def pathToks : Array String :=
+  chars "ab/. -\"'\n\t\\>#|" ++ #["é", "😀", " -> ", "## ", "?? ", "R  ", "\u202e"]
+
+/-- Porcelain records round trip through `parseStatus`. -/
+private def gitStatus : Target := .pure "git-status"
+  "Git.parseStatus: -z porcelain records (any path bytes) come back as the same paths"
+  (Gen.withParams 7 (Gen.tokens pathToks 40)) fun b => Reader.run b do
+    let codes := #["M ", " M", "A ", "D ", " D", "R ", "RM", "C ", "??", "!!", "UU", "AA", "MM"]
+    let nRec ← Reader.below 6
+    let mut idx := #[]
+    for _ in [0:6] do idx := idx.push (← Reader.below codes.size)
+    -- the paths: the text cut at `|`, NUL dropped (a path cannot hold one)
+    let body := String.ofList ((text (← Reader.rest)).toList.filter (· != '\x00'))
+    let parts := (body.splitOn "|").toArray
+    let mut recs : Array (String × Option String) := #[]
+    let mut expected : Array String := #[]
+    for i in [0:nRec] do
+      let code := codes[idx[i]!]!
+      let path := parts.getD i ""
+      let path := if path.isEmpty || path == "/" then s!"p{i}" else path
+      let old := if code.startsWith "R" || code.startsWith "C" then some s!"old{i}" else none
+      recs := recs.push (code ++ " " ++ path, old)
+      let cs := code.toList
+      if (GitMark.ofXY cs[0]! cs[1]!).isSome then
+        expected := expected.push (if path.endsWith "/" then (path.dropEnd 1).toString else path)
+    let out := "## main...origin/main [ahead 1]\x00" ++ String.join (recs.toList.map fun (r, o) =>
+      r ++ "\x00" ++ (o.map (· ++ "\x00")).getD "")
+    let (branch, entries) := Git.parseStatus out
+    return firstFail [
+      fun _ => expect (branch == some "main") fun _ => s!"branch {branch}",
+      fun _ => expect (entries.map (·.1) == expected) fun _ =>
+        s!"paths {entries.map (·.1)} vs {expected} from {out.quote}"]
+
+/-- Hunk headers among other diff lines round trip through `parseHunks`. -/
+private def gitHunks : Target := .pure "git-hunks"
+  "Git.parseHunks: @@ headers among other lines come back as the same hunks"
+  (Gen.bytesOver allBytes 60) fun b => Reader.run b do
+    let n ← Reader.below 6
+    let mut lines : Array String := #["diff --git a/x b/x", "--- a/x", "+++ b/x"]
+    let mut hs : Array Hunk := #[]
+    for _ in [0:n] do
+      let oa ← Reader.byte
+      let oc ← Reader.below 4
+      let ns ← Reader.byte
+      let nc ← Reader.below 4
+      let style ← Reader.below 4
+      let o := if oc == 1 && style % 2 == 0 then s!"-{oa}" else s!"-{oa},{oc}"
+      let nn := if nc == 1 && style / 2 == 0 then s!"+{ns}" else s!"+{ns},{nc}"
+      lines := lines.push s!"@@ {o} {nn} @@ def f :=" |>.push "+x @@ -9,9 +9,9 @@" |>.push "-y"
+      hs := hs.push { newStart := ns, newCount := nc, oldCount := oc }
+    let got := Git.parseHunks ("\n".intercalate lines.toList)
+    return expect (got == hs) fun _ => s!"{repr got} vs {repr hs}"
+
+/-- A toolchain text never names a directory outside `toolchains/`. -/
+private def toolchain : Target := .pure "toolchain"
+  "toolchainDir?: one path component or none; parsePackageName total"
+  (Gen.tokens (chars "./:-+_ \nav4" ++ #["..", "leanprover/lean4:", "v4.35.0", "\x00", "~",
+    "/..", "../", ":..", "--"]) 20) fun b =>
+    let t := text b
+    let _ := parsePackageName "lakefile.toml" t
+    let _ := parsePackageName "lakefile.lean" t
+    match toolchainDir? t with
+    | some d => expect (isOneComponent d && !d.startsWith "." && !d.contains '\\')
+      fun _ => s!"directory {d.quote}"
+    | none => none
+
+/-- A recovery copy's name is one safe component: hex, `-`, then `nameChar`s only. -/
+private def recoveryName : Target := .pure "recovery-name"
+  "Recovery.fileName: 16 hex digits, `-`, at most 64 safe characters; one path component"
+  (Gen.tokens (chars "/a.-_ \\~" ++ #["..", "é", "😀", "\x00", "\n", "/tmp/", "\u202e"]) 40)
+    fun b =>
+    let n := Recovery.fileName (text b)
+    let cs := n.toList
+    expect (cs.length ≤ 16 + 1 + Recovery.maxNameChars && cs.length ≥ 17 &&
+        (cs.take 16).all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) && cs[16]! == '-' &&
+        (cs.drop 17).all Recovery.nameChar && isOneComponent n) fun _ =>
+      s!"name {n.quote}"
+
+/-- Diagnostic lines of `lake build` round trip through `parseOutput`. -/
+private def buildOutput : Target := .pure "build-output"
+  "parseOutput: a diagnostic line gives back its file, line, column, severity, message"
+  (Gen.withParams 6 (Gen.tokens (chars "abC:/\\._-" ++ #["é", ".lean", "error", ": ", "warning",
+    "\t"]) 16)) fun b => Reader.run b do
+    let line ← Reader.byte
+    let col ← Reader.byte
+    let isError := (← Reader.below 2) == 0
+    let prefixed := (← Reader.below 2) == 0
+    let msgN ← Reader.below 4
+    let _ ← Reader.byte
+    let stem := (text (← Reader.rest)).toList.filter (!·.isWhitespace)
+    let file := String.ofList stem ++ ".lean"
+    if (file.splitOn ".lean:").length > 1 || (file.splitOn ".lean").length > 2 then return none
+    let msg := #["unknown identifier 'x'", "a: b", "", "type mismatch\tat .lean:1:2:"][msgN]!
+    let sev := if isError then "error" else "warning"
+    let l := if prefixed then s!"{sev}: {file}:{line}:{col}: {msg}"
+      else s!"{file}:{line}:{col}: {sev}: {msg}"
+    let got := parseOutput #["✔ [3/9] Built X", l, "info: x"]
+    return expect (got.size == 1 && got[0]!.file == file && got[0]!.line == line &&
+        got[0]!.col == col && got[0]!.isError == isError &&
+        got[0]!.message == msg.trimAscii.toString && got[0]!.outLine == 1) fun _ =>
+      s!"{l.quote} gave {repr got}"
+
+/-- The settings files' words: their keys, values, comments, separators. -/
+private def settingsToks : Array String :=
+  chars "= \n#\t.:,/0123456789-" ++ #["version", "sidebar", "sidebarWidthPt", "infoview",
+    "infoWidthPt", "panelHeightPt", "splitWidthPt", "chrome", "mathPreview", "webFrame", "window",
+    "active", "root", "tab", "panelTab", "panelVisible", "name", "radius", "editor.background",
+    "keyword", "#ff00ff", "bold", "italic", "true", "false", "on", "off", "\r\n", "\uFEFF", "é",
+    "\t", "999999999999999999999", "-1"]
+
+/-- Read, write, read: the same settings. -/
+private def settingsConfig : Target := .pure "settings-config"
+  "UIConfig: ofText (toText (ofText t)) = ofText t"
+  (Gen.tokens settingsToks 60) fun b =>
+    let c := UIConfig.ofText (text b)
+    expect (UIConfig.ofText c.toText == c) fun _ => s!"config {c.toText.quote}"
+
+/-- Read, write, read: the same session. -/
+private def settingsSession : Target := .pure "settings-session"
+  "Session: ofText (toText s) = some s for every s that ofText reads"
+  (Gen.tokens settingsToks 60) fun b =>
+    match Session.ofText (text b) with
+    | some s => expect (Session.ofText s.toText == some s) fun _ => s!"session {s.toText.quote}"
+    | none => none
+
+/-- Read, write, read: the same theme. -/
+private def settingsTheme : Target := .pure "settings-theme"
+  "ThemeSpec: ofText (toText (ofText t)) = ofText t" (weight := 1)
+  (Gen.tokens settingsToks 60) fun b =>
+    let th := ThemeSpec.ofText (text b)
+    expect (ThemeSpec.ofText th.toText == th) fun _ => s!"theme {th.toText.quote}"
+
+/-- Image headers: PNG, GIF, BMP and JPEG magic numbers with random fields. -/
+private def imageProbe : Target := .pure "image-probe"
+  "Image.probe?: total on any bytes; a size it gives is never zero"
+  (Gen.withParams 1 (Gen.bytesOver #[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x49, 0x48, 0x44,
+    0x52, 0xff, 0xd8, 0xc0, 0xc2, 0xda, 0xd9, 0x00, 0x01, 0x02, 0x08, 0x10, 0x47, 0x46, 0x38, 0x42,
+    0x4d, 0x0c, 0x80, 0xfe] 80)) fun b => Reader.run b do
+    let magic := #[#[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], #[0x47, 0x49, 0x46, 0x38],
+      #[0x42, 0x4d], #[0xff, 0xd8], #[]][← Reader.below 5]!
+    let bytes := ByteArray.mk magic ++ (← Reader.rest)
+    return match Image.probe? bytes with
+      | some (w, h, _) => expect (w > 0 && h > 0) fun _ => s!"{w}×{h}"
+      | none => none
+
+/-- The length of a longest common subsequence of `a` and `b`. -/
+private def lcs (a b : Array String) : Nat := Id.run do
+  let mut prev := Array.replicate (b.size + 1) 0
+  for x in a do
+    let mut cur := Array.replicate (b.size + 1) 0
+    for j in [0:b.size] do
+      cur := cur.set! (j + 1) (if x == b[j]! then prev[j]! + 1 else max prev[j + 1]! cur[j]!)
+    prev := cur
+  return prev[b.size]!
+
+/-- Both sides in the rows once and in order; equal rows equal; minimal without the cap. -/
+private def diff : Target := .pure "diff"
+  "Diff.diffWith: each side's lines once and in order, equal rows equal, LCS-minimal uncapped"
+  (Gen.withParams 2 (Gen.bytesOver "abc\n".toUTF8.data 40)) fun b =>
+    Reader.run b do
+    let capped := (← Reader.below 4) == 0
+    let cut ← Reader.byte
+    let s := text (← Reader.rest)
+    let k := cut * s.length / 256
+    let a := ((s.take k).toString.splitOn "\n").toArray
+    let c := ((s.drop k).toString.splitOn "\n").toArray
+    let r := Ideil.Edit.Diff.diffWith a c (if capped then 2 else 4_000_000)
+    let lefts := r.rows.filterMap (·.left)
+    let rights := r.rows.filterMap (·.right)
+    let bad := r.rows.find? fun row => match row.kind, row.left, row.right with
+      | .equal, some i, some j => a[i]! != c[j]!
+      | .equal, _, _ => true
+      | .added, none, some _ => false
+      | .removed, some _, none => false
+      | .changed, some _, some _ => false
+      | _, _, _ => true
+    let equal := (r.rows.filter (·.kind == .equal)).size
+    return firstFail [
+      fun _ => expect (lefts == Array.range a.size && rights == Array.range c.size) fun _ =>
+        s!"sides {lefts} / {rights} for {a.size} / {c.size} lines",
+      fun _ => expect bad.isNone fun _ => s!"row {repr bad}",
+      fun _ => expect (r.truncated || equal == lcs a c) fun _ =>
+        s!"{equal} equal rows, longest common subsequence {lcs a c}"]
+
+/-- This module's targets. -/
+def targets : List Target :=
+  [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, buildOutput, settingsConfig,
+    settingsSession, settingsTheme,
+    imageProbe, diff]
+
+end LeanTests.Fuzz.Project

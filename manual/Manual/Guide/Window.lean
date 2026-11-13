@@ -70,6 +70,8 @@ The activity bar is the column of icons at the far left. Its buttons:
 * *Source Control* opens the git menu; its badge counts the changed files (see
   {ref "git"}[Source Control]);
 * *Blueprint* runs {cmd}[Blueprint: Open] (see {ref "blueprint"}[Blueprints]);
+* *Documentation* opens this manual in a web tab, or brings its tab forward on the page it shows
+  ({cmd}[Help: Documentation], see {ref "help-menu"}[The Help Menu]);
 * the gear at the bottom opens the *Manage* menu: {menu}[Command Palette…],
   {menu}[Keyboard Shortcuts], {menu}[Color Theme…] and {menu}[Color Theme Editor]. The palette
   command for the same menu is {cmd}[Manage…].
@@ -365,9 +367,11 @@ tag := "scrollbars"
 The editor, the file tree, the infoview and the panel have overlay scrollbars at their right
 edge, as in VS Code: drag the slider, or click above or below it to move by a page. The wheel
 scrolls everything, including the lists of the overlays; with a trackpad or a wheel that tilts,
-the editor also scrolls sideways. As in VS Code, a wheel notch scrolls 50 points and a trackpad by
-the distance your fingers move, every notch counts however fast you turn the wheel, and
-{kbd}[Option] with the wheel scrolls five times as far (not in the terminal panel). In a list (the
+the editor also scrolls sideways. As in VS Code, a wheel notch scrolls 50 points and a trackpad
+1.25 points for each point your fingers move, every notch counts however fast you turn the wheel,
+and {kbd}[Option] with the wheel scrolls five times as far, in the terminal panel too. The wheel
+scrolls the part of the window under the pointer, also the editor group without the focus, and
+leaves the focus where it is. In a list (the
 panel's, the quick pick's, the Welcome page) the wheel moves the view and leaves the selected row
 where it is; a key brings it back into view. {cmd}[View: Toggle Scrollbars]
 ({menu}[View ▸ Scrollbars]) hides or shows them.

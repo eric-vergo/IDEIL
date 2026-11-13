@@ -84,8 +84,9 @@ end CodeActions
 
 /-- The id of an answer. -/
 def NavAnswer.id : NavAnswer → Nat
-  | .hover i _ | .definitions i _ | .completions i _ | .references i _ | .renameEdits i _
+  | .hover i _ | .definitions i _ | .completions i _ | .renameEdits i _
   | .symbols i _ | .goalHover i _ | .codeActions i _ => i
+  | .references i _ _ => i
   | .docs i _ _ => i
   | .scratch i _ => i
 

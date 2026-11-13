@@ -75,13 +75,19 @@ import LeanTests.ServeHardening
 import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
+import LeanTests.WorkspaceTrust
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
 import LeanTests.R6F7Resize
 import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
+import LeanTests.FindReferences
 import LeanTests.Wheel
+import LeanTests.SplitView
+import LeanTests.FramePace
+import LeanTests.DocsButton
+import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
 import LeanTests.R6B5aHit
@@ -559,6 +565,9 @@ def main : IO UInt32 := do
   -- TR4 begin
   LocalHardening.run ck  -- a child's long line, an LSP header, controls, recovery copies, the build
   -- TR4 end
+  -- TR6 begin
+  LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
+  -- TR6 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
@@ -570,10 +579,19 @@ def main : IO UInt32 := do
   R6B5bVM.run ck
   FrameTraceTests.run ck  -- the frame trace's lines
   ResizeScroll.run ck  -- the editor's scroll kept on a resize
+  FindReferences.run ck  -- references wait for the checked file; the other built modules
   WheelTests.run ck  -- one size-aware wheel path for every surface
+  -- FE8 begin
+  SplitViewTests.run ck  -- VS Code's split-view layout, its properties
+  -- FE8 end
+  SearchScaleTests.run ck  -- search box and pickers at scale
+  FramePace.run ck  -- the frame loop's pace decision and its event poll
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   -- TX9 end
+  -- FE14 begin
+  DocsButton.run ck  -- the activity bar's Documentation item
+  -- FE14 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

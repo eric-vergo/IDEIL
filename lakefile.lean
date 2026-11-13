@@ -178,6 +178,16 @@ c_objects leanInc
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
+  -- FE7 begin
+  -- posix_spawnp with the child's class and crash ports (`Ideil.Rt.IO.spawn`)
+  | ideil_spawn_o "ideil_spawn.c"
+  -- FE7 end
+
+-- FE7 begin
+-- the threads' scheduling classes and the worker's park signals (`Ideil.Rt.Qos`)
+c_objects leanInc
+  | ideil_qos_o "ideil_qos.c"
+-- FE7 end
 
 /-- The runtime layer's C shims as one static library; Lake links an `extern_lib` into every
 executable of the package. -/
@@ -189,7 +199,9 @@ extern_lib libideil_c pkg := do
   let o4 ← ideil_net_o.fetch
   let o5 ← ideil_signal_o.fetch
   let o6 ← ideil_errlog_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6]
+  let o7 ← ideil_spawn_o.fetch
+  let o8 ← ideil_qos_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8]
 
 /-! ## Lean libraries and executables -/
 
@@ -230,6 +242,13 @@ lean_exe «ideil-kernel-test» where
 lean_exe «ideil-rt-test» where
   root := `LeanTests.Rt
 
+-- TR10 begin
+/-- Random inputs for the parsers and pure helpers, with oracles, shrinking and stored regression
+cases (`LeanTests/Fuzz/`); the `fuzz` stage of `scripts/qa.sh`. -/
+lean_exe «ideil-fuzz» where
+  root := `LeanTests.FuzzMain
+
+-- TR10 end
 /-- The Lean IR interpreter, tested differentially against `Environment.evalConst`. -/
 lean_exe «ideil-interp-test» where
   root := `LeanTests.Interp
@@ -288,6 +307,10 @@ c_objects leanRaylib
   -- a test hook: wheel lines of `IDEIL_GUI_INJECT` through GLFW's scroll input
   | ideil_gui_wheelinj_o "ideil_gui_wheelinj.c"
   -- FE5 end
+  -- FE6 begin
+  -- the frame's pace at the display's refresh rate, and the loop's event poll
+  | ideil_gui_pace_o "ideil_gui_pace.c"
+  -- FE6 end
 
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
@@ -344,17 +367,19 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Twelve of the GUI's objects in one static archive (the math renderer and its in-memory images,
-the web navigation delegate and the web tabs' event queue, the live resize, the cell run queue,
-the frame's end with the frame trace, and the test hooks `blur`, the resize hooks, the wheel
-injection, the background instance and the watched instance). `moreLinkObjs` takes a `#[…]`
+/-- Thirteen of the GUI's objects in one static archive (the math renderer and its in-memory
+images, the web navigation delegate and the web tabs' event queue, the live resize, the cell run
+queue, the frame's end with the frame trace, the frame's pace and event poll, and the test hooks
+`blur`, the resize hooks, the wheel injection, the background instance and the watched
+instance). `moreLinkObjs` takes a `#[…]`
 literal of targets, which stops elaborating past 32 entries; `ideil-gui`'s literal holds 32, so
 further objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
     ← ideil_gui_bg_o.fetch, ← ideil_gui_watch_o.fetch, ← ideil_gui_runq_o.fetch,
-    ← ideil_gui_trace_o.fetch, ← ideil_gui_webq_o.fetch, ← ideil_gui_wheelinj_o.fetch]
+    ← ideil_gui_trace_o.fetch, ← ideil_gui_webq_o.fetch, ← ideil_gui_wheelinj_o.fetch,
+    ← ideil_gui_pace_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
@@ -472,6 +497,13 @@ macro "test_libs " rows:testLibRow* : command => do
     | _ => Macro.throwUnsupported
   return ⟨mkNullNode cmds⟩
 
+-- TR10 begin
+/-- The fuzz harness and targets, built for `ideil-fuzz`. -/
+lean_lib FuzzTests where
+  roots := #[`LeanTests.FuzzMain]
+  globs := #[.submodules `LeanTests.Fuzz]
+
+-- TR10 end
 -- The test modules that `ideil-gui-test` runs, one library per row; a library's name only has to
 -- be unique.
 test_libs
@@ -540,6 +572,9 @@ test_libs
   -- TR4 begin
   | LocalHardeningTests LocalHardening  -- a child's long line, an LSP header, controls, recovery
   -- TR4 end
+  -- TR6 begin
+  | WorkspaceTrustTests WorkspaceTrust  -- what an opened folder may make IDEiL run
+  -- TR6 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
@@ -550,6 +585,24 @@ test_libs
   -- LB1 begin
   | BooksTests Books  -- Open in Scratchpad from a bundled book's code block
   -- LB1 end
+  -- FE8 begin
+  | SplitViewTests SplitView  -- VS Code's split-view layout and its properties
+  -- FE8 end
+  -- FE15 begin
+  | SearchScaleTests SearchScale  -- search box and pickers at scale
+  -- FE15 end
+  -- FE6 begin
+  | FramePaceTests FramePace  -- the frame loop's pace decision and its event poll
+  -- FE6 end
+  -- FE7 begin
+  | SpawnClassTests SpawnClass  -- the classes of builds, workers and threads (`ideil-engine-test`)
+  -- FE7 end
+  -- EN8 begin
+  | FindReferencesTests FindReferences  -- references wait for the checked file; other modules
+  -- EN8 end
   -- TX9 begin
   | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
   -- TX9 end
+  -- FE14 begin
+  | DocsButtonTests DocsButton  -- the activity bar's Documentation item
+  -- FE14 end

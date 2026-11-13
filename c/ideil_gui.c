@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The GUI's frame: window, cell canvas, composition onto the window, keyboard poll. Every raylib
+ * The GUI's frame: window, cell canvas, composition onto the window, the keys' drain. Every raylib
  * call runs on the main thread via MAIN (c/ideil_gui_main.c). The canvas and the cells are in render
  * (device) pixels; the window's coordinates are points. C: raylib takes structs by value. */
 #ifdef __APPLE__
@@ -15,7 +15,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_init(uint32_t cols, uint32_t rows, uint32_t c
   const char *sc = getenv("IDEIL_GUI_SCALE"); int hi = !(sc && sc[0] == '1' && !sc[1]);  /* =1: a 1x backing store */
   MAIN(SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | (hi ? FLAG_WINDOW_HIGHDPI : 0));
     SetTraceLogLevel(LOG_ERROR); InitWindow(cols * cw, rows * ch, lean_string_cstr(title));
-    SetTargetFPS(60); SetExitKey(KEY_NULL); ideil_gui_hook_keys(); SetWindowMinSize(640, 420);  /* points */
+    SetExitKey(KEY_NULL);  /* no SetTargetFPS: the pace is c/ideil_gui_pace.c's */
+    ideil_gui_hook_keys(); SetWindowMinSize(640, 420);  /* points */
     ideil_gui_batch_init();  /* c/ideil_gui_shape.c */
     ideil_gui_cocoa_activate();  /* Dock app, frontmost (c/ideil_gui_menu.m) */
     ideil_gui_title_unify();  /* one title row (c/ideil_gui_titlebar.m) */
@@ -56,10 +57,10 @@ void ideil_gui_compose(void) {
     rlDrawRenderBatchActive(); Image im = LoadImageFromScreen();
     ExportImage(im, g_shot); UnloadImage(im); g_shot[0] = 0; }
 }
-/* Compose, swap, wait and poll (EndDrawing's steps, stamped: c/ideil_gui_trace.c); a resize inside the poll
- * draws live. */
+/* Compose, swap and wait to the display's pace (EndDrawing's steps less the event poll, stamped:
+ * c/ideil_gui_trace.c); the poll is the next step's first call (ideil_gui_poll_events). */
 LEAN_EXPORT lean_obj_res ideil_gui_end(lean_obj_arg w) {
-  MAIN(ideil_gui_compose(); ideil_gui_in_poll = 1; ideil_gui_end_frame(); ideil_gui_in_poll = 0;);
+  MAIN(ideil_gui_compose(); ideil_gui_end_frame(););
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* Events packed as in IdeilGui.Keys: bit 30 char, bit 24 ctrl/cmd, bit 25 shift, 26 alt, 27 cmd. */

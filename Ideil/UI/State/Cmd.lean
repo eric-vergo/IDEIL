@@ -54,8 +54,8 @@ inductive AppJob where
   | ptyResize (id : Nat) (cols rows : Nat)
   /-- End shell `id` (answer: `AppMsg.ptyExited` with its exit code). -/
   | ptyKill (id : Nat)
-  /-- Search the files under `root` for `q` (answer: `AppMsg.searchDone id`); a search with a
-  newer `id` stops this one. -/
+  /-- Search the files under `root` for `q` (answers: `AppMsg.searchBatch id` while it runs, then
+  `AppMsg.searchDone id`); a search with a newer `id` stops this one. -/
   | searchFiles (id : Nat) (root : System.FilePath) (q : SearchQuery)
   /-- Count the `.lean` files under `root` (not `exclude`) that mention `name`
   (answer: `AppMsg.mentions msg name n`; `msg` is the message the count completes). -/

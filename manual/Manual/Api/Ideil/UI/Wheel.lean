@@ -43,6 +43,8 @@ tag := "api-Ideil.UI.Wheel-defs"
 
 {apiDecl Ideil.UI.Wheel.notchU}
 
+{apiDecl Ideil.UI.Wheel.trackpadPct}
+
 {apiDecl Ideil.UI.Wheel.preciseU}
 
 {apiDecl Ideil.UI.Wheel.fastFactor}

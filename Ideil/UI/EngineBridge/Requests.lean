@@ -6,6 +6,7 @@ import Ideil.UI.DocsUrl
 import Ideil.UI.EngineBridge.Convert
 import Ideil.UI.EngineBridge.Kernel
 import Ideil.UI.FileTree
+import Ideil.Project.IleanRefs
 
 /-!
 # Engine requests
@@ -13,7 +14,8 @@ import Ideil.UI.FileTree
 The single-flight requests `poll` starts on background tasks: the goals at the cursor
 (`startGoals`), the semantic tokens of the finished prefix (`startSemTokens`) and the
 navigation requests (`startNav`: hover, definition, completion, references, symbols, rename,
-goal hover, code actions, ...), with the location helpers their answers need (`isUnder`,
+goal hover, code actions, ...; references add the other built modules' uses through
+`Ideil.Project.IleanRefs`), with the location helpers their answers need (`isUnder`,
 `readOnlyTarget`, `uiLocation`) and `unavailableAnswer`.
 
 ## Implementation notes
@@ -134,7 +136,14 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           let c ← eng.completionsAt ep Completion.maxItems 20
           pure { completions := some (r.id, ((c.map (·.items)).getD #[]).map uiCompletion) }
         | .references => do
-          pure { references := some (r.id, (← eng.referencesAt ep).map uiRange) }
+          let rs ← eng.referencesAt ep
+          -- the other built modules' uses, from their `.ilean` files, through the definition
+          let others ← if rs.isEmpty then pure {} else do
+            let loc? := (← eng.definitionAt ep)[0]?
+            let lines := (← br.loc.get).sentLines
+            try Ideil.Project.IleanRefs.find docPath lines loc? rs catch _ => pure {}
+          pure { references := some (r.id, rs.map uiRange),
+                 referencesElsewhere := some (r.id, others) }
         | .symbols => do
           -- while the engine elaborates its outline is partial (embedded: the finished
           -- prefix) or not there (external: the server waits for the whole file); answer

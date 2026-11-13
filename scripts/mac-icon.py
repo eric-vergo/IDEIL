@@ -10,9 +10,14 @@ with no build needed.
 The icon is a 1024 px canvas holding the standard 824 px macOS rounded square (radius 185) with a
 soft drop shadow, a gradient fill, and a turnstile (⊢).
 
-The shipped icon is the variant "ideil" (the default): the geometry of variant c (45 px strokes,
-slightly rounded ends) on c's diagonal navy/teal gradient flipped (light teal top left, navy bottom
-right) with the light stop deepened to (6,128,132), and the turnstile in solid gold (255,196,92).
+The shipped icon is the variant "ideil" (the default), whose settings are the plain data
+IDEIL_BACKGROUND and IDEIL_TURNSTILE below (other generators import them, see "Importing"): the
+diagonal tile gradient light teal (6,128,132) top left through (20,72,110) to navy (10,16,48) bottom
+right at 18 degrees, and a 512 px turnstile with 77 px strokes and slightly rounded ends, filled with
+its own gold gradient at 198 degrees: light gold (255,217,138) at the bottom to deep gold
+(217,149,43) at the top, on an axis through the centre of the turnstile's bounding box. The owner
+tuned these values in an interactive page that draws the same geometry
+(docs/decisions/WP7-LG1-logo.md).
 
 The other variants are exploration variants kept for comparison:
 
@@ -27,11 +32,23 @@ The other variants are exploration variants kept for comparison:
     c-flip-gold-tuned
              c-flip-gold with the light (teal) stop deepened from (8,156,154) to (6,128,132),
              which lifts the weakest gold-on-teal contrast (top of the stem) from about 4.0:1
-             to about 4.6:1. This is the shipped "ideil".
+             to about 4.6:1. This was the shipped icon until the tuned "ideil" replaced it.
 
 For the vector variants every icon size is rendered directly from the vector description
 (supersampled, then box-filtered down), and at small sizes the bar edges are snapped to the pixel
 grid so 16 and 32 px stay crisp.
+
+Angles. Every gradient angle is in degrees from vertical: at 0, position 0 of the stops is at the
+top and position 1 at the bottom; a larger angle swings position 1 toward the bottom right (90 runs
+left to right, 180 bottom to top). The axis passes through the centre of the box the gradient fills
+(the tile, or the turnstile's bounding box), and positions 0 and 1 touch that box's extreme corners;
+outside them the colour is clamped.
+
+Importing. The file name has a hyphen, so load it by path:
+
+    spec = importlib.util.spec_from_file_location("mac_icon", "scripts/mac-icon.py")
+    mac_icon = importlib.util.module_from_spec(spec); spec.loader.exec_module(mac_icon)
+    mac_icon.IDEIL_BACKGROUND["stops"], mac_icon.IDEIL_TURNSTILE["angle"], ...
 
 Usage:
 
@@ -39,6 +56,8 @@ Usage:
     python3 scripts/mac-icon.py --logo mac/logo.png [--size 256]   # the welcome-page mark
     python3 scripts/mac-icon.py --sheet DIR     # contact sheet + 1024 px PNG of each variant
     python3 scripts/mac-icon.py --sheet2 DIR    # second sheet (flipped / gold) + C PNGs
+    python3 scripts/mac-icon.py --sizes OUT.png [--old c-flip-gold-tuned]   # old and new, 16..1024 px
+    python3 scripts/mac-icon.py --check         # the tracked mac/IDEiL.icns and mac/logo.png are current
 
 Needs Pillow; writing .icns also needs macOS `iconutil`.
 """
@@ -74,6 +93,7 @@ CURRENT_STROKE = 33
 #   ink_stops  turnstile gradient [(position, (r,g,b))] instead of a solid ink; the
 #            ramp runs along the same axis as the background (angle) but spans only
 #            the turnstile's bounding box, so the whole colour range shows on the ⊢
+#   ink_angle  the turnstile gradient's own angle (default: the background's `angle`)
 #   note     free text appended to the contact-sheet label
 VARIANTS = {
     "a": dict(stroke=38, extent=380, cap="butt", soft=0.0, angle=0, shift=0.28, lift=6,
@@ -95,9 +115,19 @@ for _b in ("a", "b", "c"):
 # Suggested adjustment (not a replacement): deeper light stop under the top of the stem.
 VARIANTS["c-flip-gold-tuned"] = dict(VARIANTS["c-flip-gold"], note="suggested: deeper light stop",
                                      stops=[(0.0, (10, 16, 48)), (0.55, (20, 72, 110)), (1.0, (6, 128, 132))])
-# Round 6 A1b: Eric's pick ("It should be a solid color", "the deeper teal is great"), the shipped icon.
-VARIANTS["ideil"] = {k: v for k, v in VARIANTS["c-flip-gold-tuned"].items() if k != "note"}
+# The shipped icon, as plain data for other generators (see "Importing" in the module doc). Lengths
+# are pixels of the 1024 canvas, angles as in "Angles", stops (position 0..1, (r, g, b)) as drawn
+# (position 0 at the start of the axis), with no flip.
+IDEIL_BACKGROUND = dict(angle=18, stops=[(0.0, (6, 128, 132)), (0.45, (20, 72, 110)), (1.0, (10, 16, 48))])
+IDEIL_TURNSTILE = dict(extent=512, stroke=77, cap="soft", soft=0.18, shift=0.28, lift=6,
+                       angle=198, stops=[(0.0, (255, 217, 138)), (1.0, (217, 149, 43))])
+VARIANTS["ideil"] = dict(
+    stroke=IDEIL_TURNSTILE["stroke"], extent=IDEIL_TURNSTILE["extent"], cap=IDEIL_TURNSTILE["cap"],
+    soft=IDEIL_TURNSTILE["soft"], shift=IDEIL_TURNSTILE["shift"], lift=IDEIL_TURNSTILE["lift"],
+    angle=IDEIL_BACKGROUND["angle"], stops=IDEIL_BACKGROUND["stops"],
+    ink_stops=IDEIL_TURNSTILE["stops"], ink_angle=IDEIL_TURNSTILE["angle"])
 DEFAULT = "ideil"
+LOGO_SIZE = 256                # mac/logo.png, the Welcome page's mark (64 pt at 1x, 2x and 4x)
 
 
 def flipped(stops):
@@ -174,8 +204,9 @@ def turnstile_boxes(v):
 def turnstile_layer(v, n, hint=True):
     """Render the turnstile alone at n x n px (RGBA, transparent background).
 
-    Its colour is v["ink"] (default INK), or a gradient through v["ink_stops"] laid
-    along the background axis and spanning the turnstile's bounding box.
+    Its colour is v["ink"] (default INK), or a gradient through v["ink_stops"] along
+    the axis v["ink_angle"] (default: the background's angle) through the centre of the
+    turnstile's bounding box, spanning that box.
 
     Drawn at n*SS and box-filtered down so coverage is area-exact. With `hint` and
     n <= 64, each bar's leading edge (left of the vertical bar, top of the
@@ -218,9 +249,10 @@ def turnstile_layer(v, n, hint=True):
         else:
             d.rectangle(box, fill=255)
     if "ink_stops" in v:
-        # gradient spans the turnstile's (unhinted) bounding box along the background axis
+        # gradient spans the turnstile's (unhinted) bounding box along its own axis
         (bx0, by0, _, by1), (_, _, bx1, _) = turnstile_boxes(v)
-        layer = gradient_image(n, v["ink_stops"], v["angle"], (bx0 * k, by0 * k, bx1 * k, by1 * k)).convert("RGBA")
+        box = (bx0 * k, by0 * k, bx1 * k, by1 * k)
+        layer = gradient_image(n, v["ink_stops"], v.get("ink_angle", v["angle"]), box).convert("RGBA")
     else:
         layer = Image.new("RGBA", (n, n), v.get("ink", INK) + (0,))
     layer.putalpha(big.resize((n, n), Image.BOX))
@@ -239,15 +271,89 @@ def render(name, n):
     return out
 
 
+ICONSET = [(f"icon_{n}x{n}{tag}.png", n * k) for n in (16, 32, 128, 256, 512)
+           for tag, k in (("", 1), ("@2x", 2))]
+
+
 def write_icns(name, out):
     """Write all ten standard iconset sizes (16..512 @1x/@2x) and pack them with iconutil."""
     with tempfile.TemporaryDirectory() as td:
         iconset = os.path.join(td, "IDEiL.iconset")
         os.mkdir(iconset)
-        for n in (16, 32, 128, 256, 512):
-            render(name, n).save(os.path.join(iconset, f"icon_{n}x{n}.png"))
-            render(name, 2 * n).save(os.path.join(iconset, f"icon_{n}x{n}@2x.png"))
+        for fname, n in ICONSET:
+            render(name, n).save(os.path.join(iconset, fname))
         subprocess.run(["iconutil", "-c", "icns", iconset, "-o", out], check=True)
+
+
+def same_pixels(path, im):
+    """True when the image file at `path` decodes to exactly the pixels of `im` (RGBA)."""
+    with Image.open(path) as f:
+        return f.size == im.size and f.convert("RGBA").tobytes() == im.convert("RGBA").tobytes()
+
+
+def check(icns, logo, name=DEFAULT):
+    """Return the list of tracked files that differ from a fresh render of variant `name`.
+
+    A fresh .icns is written to a temporary folder; both it and `icns` are unpacked with iconutil
+    and their ten images compared pixel by pixel (iconutil stores 16 and 32 px in its own format, so
+    the comparison is between two unpacked files, not against the render). The Welcome mark is
+    compared with a render at LOGO_SIZE. Pixels, not bytes, so a different zlib cannot fail it."""
+    stale = []
+    with tempfile.TemporaryDirectory() as td:
+        fresh = os.path.join(td, "fresh.icns")
+        write_icns(name, fresh)
+        sets = []
+        for src, dst in ((icns, "tracked.iconset"), (fresh, "fresh.iconset")):
+            sets.append(os.path.join(td, dst))
+            r = subprocess.run(["iconutil", "-c", "iconset", src, "-o", sets[-1]], capture_output=True)
+            if r.returncode != 0:
+                return [f"{src} (iconutil cannot unpack it)"]
+        for fname, _ in ICONSET:
+            f, g = (os.path.join(d, fname) for d in sets)
+            with Image.open(g) as want:
+                if not (os.path.exists(f) and same_pixels(f, want)):
+                    stale.append(f"{icns} {fname}")
+    if not (os.path.exists(logo) and same_pixels(logo, render(name, LOGO_SIZE))):
+        stale.append(logo)
+    return stale
+
+
+SIZES = (16, 32, 64, 128, 256, 512, 1024)
+
+
+def sizes_sheet(out, rows):
+    """Write a sheet comparing variants at every size in SIZES, at true size, on a light and a dark panel.
+
+    `rows` is a list of (label, variant). Under the true-size strip each row repeats 16 and 32 px
+    magnified x8 and x4 (nearest neighbour) so the pixel grid of the small sizes can be read."""
+    font = ImageFont.truetype(FONT, 15)
+    margin, gap, label_h = 24, 24, 26
+    zoom = [(16, 8), (32, 4)]
+    width = margin + sum(SIZES) + gap * (len(SIZES) - 1) + margin
+    row_h = label_h + max(SIZES) + gap + 128 + 22 + gap
+    panel_h = len(rows) * row_h + margin
+    sheet = Image.new("RGB", (width, 2 * panel_h), (0, 0, 0))
+    for p, (bg, fg) in enumerate([((236, 236, 238), (40, 40, 44)), ((30, 30, 34), (215, 215, 220))]):
+        panel = Image.new("RGBA", (width, panel_h), bg + (255,))
+        d = ImageDraw.Draw(panel)
+        for r, (label, nme) in enumerate(rows):
+            y = margin + r * row_h
+            d.text((margin, y), f"{label}  ({'light' if p == 0 else 'dark'} backdrop)", font=font, fill=fg)
+            y += label_h
+            x = margin
+            for n in SIZES:
+                panel.alpha_composite(render(nme, n), (x, y + max(SIZES) - n))
+                d.text((x, y + max(SIZES) + 4), str(n), font=font, fill=fg)
+                x += n + gap
+            y += max(SIZES) + gap + 22
+            x = margin
+            for n, k in zoom:
+                panel.alpha_composite(render(nme, n).resize((n * k, n * k), Image.NEAREST), (x, y))
+                d.text((x, y + n * k + 2), f"{n} x{k}", font=font, fill=fg)
+                x += n * k + gap
+        sheet.paste(panel.convert("RGB"), (0, p * panel_h))
+    sheet.save(out, optimize=True)
+    return out
 
 
 def describe(name):
@@ -264,6 +370,8 @@ def describe(name):
         return line
     if "ink_stops" in v:
         ink = "ink gradient " + " > ".join("%d,%d,%d" % c for _, c in v["ink_stops"])
+        if "ink_angle" in v:
+            ink += f" at {v['ink_angle']} deg"
     else:
         ink = "ink solid %d,%d,%d" % v.get("ink", INK)
     extra = ("bg flipped: " if v.get("flip") else "bg: ") + stops
@@ -327,11 +435,26 @@ def main():
     ap.add_argument("out", nargs="?", default=os.path.join(os.path.dirname(__file__), "..", "mac", "IDEiL.icns"))
     ap.add_argument("--variant", default=DEFAULT, choices=sorted(VARIANTS))
     ap.add_argument("--logo", metavar="PNG", help="write only the welcome-page mark: the icon at --size px (no .icns)")
-    ap.add_argument("--size", type=int, default=256, help="--logo size in px (default 256: 64 pt at 1x and 2x)")
+    ap.add_argument("--size", type=int, default=LOGO_SIZE, help="--logo size in px (default 256: 64 pt at 1x and 2x)")
     ap.add_argument("--png", help="also save the 1024 px PNG here")
     ap.add_argument("--sheet", metavar="DIR", help="write the comparison sheet and per-variant PNGs (no .icns)")
     ap.add_argument("--sheet2", metavar="DIR", help="write the round-two sheet (contact-sheet-2.png) and the C PNGs")
+    ap.add_argument("--sizes", metavar="PNG", help="write the old / new sheet at 16..1024 px (no .icns)")
+    ap.add_argument("--old", default="c-flip-gold-tuned", choices=sorted(VARIANTS),
+                    help="--sizes: the variant shown as the old icon (default: the previous shipped one)")
+    ap.add_argument("--check", action="store_true",
+                    help="exit 1 unless mac/IDEiL.icns and mac/logo.png match a fresh render")
     args = ap.parse_args()
+    if args.check:
+        mac = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mac")
+        stale = check(os.path.join(mac, "IDEiL.icns"), os.path.join(mac, "logo.png"), args.variant)
+        for f in stale:
+            print(f"icon-sync: stale: {f}")
+        print("icon-sync: " + ("FAIL (run scripts/mac-icon.py and --logo mac/logo.png)" if stale else "PASS"))
+        raise SystemExit(1 if stale else 0)
+    if args.sizes:
+        print(sizes_sheet(args.sizes, [(f"old: {args.old}", args.old), (f"new: {args.variant}", args.variant)]))
+        return
     if args.logo:
         render(args.variant, args.size).save(args.logo, optimize=True)
         print(args.logo)

@@ -36,7 +36,7 @@ sys.path.pop(0)
 crashpad_off.detach()
 # Round 6 F-6: HOME (and CFFIXED_USER_HOME) is a per-run scratch directory for every app this suite
 # starts, so not even a product bug can write the real ~/.config/ideil (scripts/home_isolate.py).
-home_isolate.isolate()
+SCRATCH_HOME = home_isolate.isolate()
 # macOS puts tempfile under /var/folders/<two long segments>/T. At 80 columns that path
 # overflows the status bar (QA1-08) and hides the "Ln, Col" and dirty markers the tests
 # wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.
@@ -200,6 +200,11 @@ class App:
         # real default. docs/decisions/WP4-M3-command-bar-default.md.
         if "IDEIL_COMMAND_BAR" not in e and "IDEIL_COMMAND_BAR" not in removed:
             e["IDEIL_COMMAND_BAR"] = "on" if e.get("IDEIL_CHROME") == "on" else "off"
+        # With no settings folder IDEiL keeps crash-recovery copies in the per-user temporary
+        # folder ($TMPDIR): a launch without one gets this run's scratch folder unless the test
+        # names or removes TMPDIR itself, so no test sees another run's copies (`run_tmpdir`).
+        if no_settings_folder(e) and "TMPDIR" not in (env or {}):
+            e["TMPDIR"] = run_tmpdir()
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         paths = list(path) if isinstance(path, (list, tuple)) else [path]
@@ -494,30 +499,90 @@ def unescape(s):
     return re.sub(r"\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", rep, s)
 
 
-def recovery_path(path, env=None):
-    """Where the app keeps the crash-recovery copy of the file `path` (Ideil.Project.Recovery):
-    `<settings folder>/recover/<16 hex digits of the FNV-1a hash of the real path>-<the file's name,
-    ASCII letters, digits, `.`, `_`, `-` kept, the rest `_`, at most 64>`. The settings folder is
-    IDEIL_HOME's, else IDEIL_CONFIG's folder, else ~/.config/ideil, read from `env` over this
-    process's environment (a value of None counts as unset)."""
-    e = dict(os.environ)
-    e.update(env or {})
+def settings_folder(e):
+    """The settings folder of an app started with the environment `e` (Ideil.Project.ConfigDir):
+    IDEIL_HOME's (None for `off`), else IDEIL_CONFIG's folder, else `$HOME/.config/ideil` (None with
+    no HOME)."""
     home, cfg = e.get("IDEIL_HOME"), e.get("IDEIL_CONFIG")
     if home:
-        d = None if home == "off" else home
-    elif cfg and cfg != "off":
-        d = os.path.dirname(cfg) or "."
-    else:
-        d = os.path.join(e.get("HOME") or "", ".config", "ideil")
-    if d is None:
+        return None if home == "off" else home
+    if cfg and cfg != "off":
+        return os.path.dirname(cfg) or "."
+    if e.get("HOME") is None:
         return None
+    return os.path.join(e["HOME"], ".config", "ideil")
+
+
+def no_settings_folder(e):
+    """Whether an app started with the environment `e` has no settings folder."""
+    return settings_folder(e) is None
+
+
+_RUN_TMPDIR = []
+
+
+def run_tmpdir():
+    """This run's per-user temporary folder for apps without a settings folder: `tmp` (mode 0700)
+    in the run's scratch home, so it goes with the scratch home and no other run sees it."""
+    if not _RUN_TMPDIR:
+        d = os.path.join(SCRATCH_HOME, "tmp")
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        _RUN_TMPDIR.append(d)
+    return _RUN_TMPDIR[0]
+
+
+def user_temp_dir(e):
+    """The per-user temporary folder of an app started with the environment `e`, as the app
+    finds it (`ideil_user_temp_dir` in c/ideil_errlog.c): the real path of $TMPDIR when that is a
+    directory of this user that neither group nor others may write, else the folder
+    `getconf DARWIN_USER_TEMP_DIR` names; None when neither is."""
+    cands = [e.get("TMPDIR")]
+    try:
+        cands.append(subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True,
+                                    text=True).stdout.strip())
+    except OSError:
+        pass
+    for c in cands:
+        if not c:
+            continue
+        r = os.path.realpath(c)
+        try:
+            st = os.stat(r)
+        except OSError:
+            continue
+        if os.path.isdir(r) and st.st_uid == os.getuid() and not st.st_mode & 0o022:
+            return r
+    return None
+
+
+def recovery_path(path, env=None):
+    """Where the app keeps the crash-recovery copy of the file `path` (Ideil.Project.Recovery):
+    `<folder>/<16 hex digits of the FNV-1a hash of the real path>-<the file's name, ASCII letters,
+    digits, `.`, `_`, `-` kept, the rest `_`, at most 64>`. The folder is `<settings folder>/recover`
+    (`settings_folder`), else `<per-user temporary folder>/ideil-recover` (`user_temp_dir`, with the
+    TMPDIR `App` gives such a launch). Read from `env` over this process's environment (a value of
+    None counts as unset)."""
+    e = dict(os.environ)
+    e.update(env or {})
+    for k in [k for k, v in e.items() if v is None]:
+        del e[k]
+    d = settings_folder(e)
+    if d is not None:
+        d = os.path.join(d, "recover")
+    else:
+        if "TMPDIR" not in (env or {}):
+            e["TMPDIR"] = run_tmpdir()
+        t = user_temp_dir(e)
+        if t is None:
+            return None
+        d = os.path.join(t, "ideil-recover")
     canon = os.path.realpath(os.path.abspath(path))
     h = 0xcbf29ce484222325
     for b in canon.encode("utf-8"):
         h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
     keep = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
     name = "".join(c if c in keep else "_" for c in os.path.basename(canon)[:64])
-    return os.path.join(d, "recover", "%016x-%s" % (h, name))
+    return os.path.join(d, "%016x-%s" % (h, name))
 
 
 class ScenarioError(AssertionError):

@@ -18,6 +18,11 @@ import Ideil.Project.Session
 import Ideil.Project.ThemeFile
 import Ideil.Project.ScratchFile
 import Ideil.Project.Recovery
+import Ideil.Project.Ilean
+import Ideil.Project.IleanRefs
+import Ideil.Project.Trust
+import Ideil.UI.App
+import Ideil.UI.EngineBridge
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -171,6 +176,34 @@ cap of hits, or early when a newer search has started. Replacing loads each file
 newline survive a project-wide replace. The same module finds declarations by name for Go to Symbol
 and the `sorry`s of a project for the sorry tracker.
 
+# Built Modules and Their References
+%%%
+tag := "arch-project-ilean"
+%%%
+
+Lake writes an `.ilean` file next to each `.olean` it builds: the module's declarations with their
+ranges, and every identifier the module mentions with its definition and use sites. Lean's language
+server answers Find All References across a project from these files, without elaborating it, and
+IDEiL does the same. {api}`Ideil.Project.Ilean` is the reader, in Lean's own format
+(`Lean.Server.Ilean`, parsed by the toolchain's code): {name}`Ideil.Project.Ilean.modules` lists
+the built modules of the workspace and of each package in `.lake/packages`,
+{name}`Ideil.Project.Ilean.decls` a module's declarations, and
+{name}`Ideil.Project.Ilean.usesOf` the uses of one identifier. A search reads each candidate file's
+bytes and parses only the files whose text contains the identifier's key
+({name}`Ideil.Project.Ilean.bytesContain`), so a search over Mathlib's nine thousand modules parses
+a handful; the packages' module lists are kept until their build directories change. Positions stay
+as the file has them — 0-based lines, UTF-16 columns — until a caller converts them with the line's
+text ({name}`Ideil.Project.Ilean.colOfUtf16`).
+{name}`Ideil.Project.Ilean.isStale` tells a module whose source changed after its build, and
+{name}`Ideil.Project.Ilean.unbuilt` the workspace's modules that have no `.ilean` yet.
+
+{api}`Ideil.Project.IleanRefs` turns the engine's Go to Definition answer at the cursor into the
+`.ilean` identifier (the declaration of the defining module whose name starts on the definition's
+line) and returns the other files' uses as the References tab's rows. The engine bridge runs it
+after the engine's own answer for the open file, which it asks for only once the file is checked:
+until then the engine knows only the finished prefix, and an empty answer would read as "no
+references".
+
 # Git
 %%%
 tag := "arch-project-git"
@@ -192,12 +225,47 @@ A folder can arrive with its own `.git/config`, and that file can name programs 
 IDEiL runs on its own — `status`, `rev-parse`, `diff` and `show` — runs none of them:
 {name}`Ideil.Project.Git.guardedArgs` puts `-c core.fsmonitor=false` first, adds `--no-textconv` to
 `diff` and `show` and `--ignore-submodules=dirty` to `status` (so git starts no `status` inside a
-submodule, whose configuration is not looked at), and switches off every filter driver the
+submodule, whose configuration is not looked at; in a folder the user trusted, `fullSubmodules`
+leaves it out and a submodule's own changes are marked), and switches off every filter driver the
 repository's own configuration defines; {name}`Ideil.Project.Git.localFilters` finds those names in
 `git config --show-scope` output, which only reads configuration. Drivers of the user's own global
 configuration keep working. A driver name that `-c` cannot carry means the call is not made. The
 user's own commands (`run`) get only the first option. Both functions are pure, so the tests check
-them directly; workspace trust is the gate above them.
+them directly; workspace trust ({ref "arch-project-trust"}[Workspace Trust]) is the gate above them.
+
+# Workspace Trust
+%%%
+tag := "arch-project-trust"
+%%%
+
+Opening a folder must not run the folder's code unasked: its lakefile runs when Lake elaborates it
+(`lake setup-file` before every elaboration, `lake build`, `lake exe vbp`), a file's `#eval` and
+`initialize` run in the engine, and git reads the folder's configuration. Workspace trust decides,
+per folder, whether any of that may start.
+
+{api}`Ideil.UI.TrustPolicy` holds the decision, pure and small. A folder's trust is
+{name}`Ideil.UI.Trust` (`trusted`, `restricted`, or `unchecked` while trust is switched off); every
+command the reducer can emit has an {name}`Ideil.UI.Effect` ({name}`Ideil.UI.Cmd.effect`, by cases
+with no catch-all, so a new command must be classified to compile), and
+{name}`Ideil.UI.allowed` refuses, in restricted mode, exactly the four effects that run the
+folder's code: git, Lake, the engine and blueprint builds. The tree, the editor, highlighting,
+search, Markdown, images, the text outline and the terminal stay.
+
+{api}`Ideil.Project.Trust` is the store: one canonical real path per line in the settings folder's
+`trust` file (or the file `IDEIL_TRUST` names; `IDEIL_TRUST=off` switches trust off; a value that is
+neither is trust on with no record). A record covers its path and everything below it. The subject
+of a check is the directory whose code would run: the Lake workspace's root for the engine and
+builds ({name}`Ideil.Project.Trust.workspaceSubject`), the repository's top for git
+({name}`Ideil.Project.Trust.gitSubject`). Trust is off by default
+({name}`Ideil.Project.Trust.onByDefault`) until every test suite names its trust.
+
+The decision is applied where processes start, in two places. The job interpreter,
+{name}`Ideil.UI.runJob`, checks every job whose effect runs the folder's code before it starts and
+answers a refused one at once ({name}`Ideil.UI.AppJob.refusedAnswer`). The engine bridge's start
+path checks before an engine exists: {name}`Ideil.UI.EngineBridge.createEngine` throws
+{name}`Ideil.UI.Trust.refusal` in restricted mode, `openOp` never falls back to another engine on
+that refusal, the document hooks show the tab as having no engine (`engine: - (restricted)`), and
+`onBuild` and `onBlueprint` put the refusal in the Build panel instead of starting Lake.
 
 # Settings Files
 %%%
@@ -257,8 +325,16 @@ file: {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bi
 canonical path and its file name (a fixed function, so a later IDEiL finds the copies of an earlier
 one, and the next open of the file finds its copy), and {name}`Ideil.Project.Recovery.write` creates
 the folder with mode 0700 and the copy with mode 0600, never through a symbolic link. Without a
-settings folder there are no copies; the test executables point
-{name}`Ideil.Project.Recovery.dirOverride` at a scratch folder.
+settings folder (`IDEIL_HOME=off`, no `HOME`) the folder is `ideil-recover/` in the per-user
+temporary folder ({name}`Ideil.Project.Recovery.tempDir`):
+{name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR` when it is a directory of this user
+nobody else may write, else the folder `confstr` names, never the shared `/tmp`
+(`c/ideil_errlog.c`, which finds the stderr logs' folder the same way), and
+{name}`Ideil.Project.Recovery.privateDir` checks the folder is this user's own directory and not a
+link before any copy is read or written there. The open message names the
+copy's path. The test executables point {name}`Ideil.Project.Recovery.dirOverride` at a scratch
+folder; the terminal harness (`tests/pty/harness_py.py`) and `scripts/gui-drive.sh` give a launch
+without a settings folder the run's own `TMPDIR`, so no test sees another run's copies.
 
 The formats themselves — `key = value` lines — are the user interface's data types (`UIConfig`,
 `Session`, `ThemeSpec`), built on {ref "arch-core-helpers"}[the core's settings format].
@@ -300,6 +376,10 @@ tag := "arch-project-modules"
 
   Directory listings, quick open, recent lists, the Trash; `.gitignore` rules; project-wide search,
   replace, symbols and sorries.
+
+: {api}`Ideil.Project.Ilean`, {api}`Ideil.Project.IleanRefs`
+
+  The built modules' `.ilean` files; Find All References across them.
 
 : {api}`Ideil.Project.Git`
 

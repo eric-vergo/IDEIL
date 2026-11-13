@@ -10,7 +10,6 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <spawn.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -67,22 +66,6 @@ LEAN_EXPORT lean_obj_res ideil_sys_pipe(lean_obj_arg w) {  /* pipe(2): (read end
   int p[2]; if (pipe(p) < 0) return ERR(NULL);
   fcntl(p[0], F_SETFD, FD_CLOEXEC); fcntl(p[1], F_SETFD, FD_CLOEXEC);
   return OK(lean_box_uint64(((uint64_t)p[0] << 32) | (uint32_t)p[1]));
-}
-/* posix_spawnp: argv (argv[0] looked up on PATH), envp (empty: inherit), cwd ("": inherit), child fds 0/1/2; the pid */
-LEAN_EXPORT lean_obj_res ideil_sys_spawn(b_lean_obj_arg argv, b_lean_obj_arg envp, b_lean_obj_arg cwd,
-    uint32_t f0, uint32_t f1, uint32_t f2, lean_obj_arg w) {
-  size_t n = lean_array_size(argv), m = lean_array_size(envp);
-  char **av = calloc(n + 1, sizeof(char *)), **ev = calloc(m + 1, sizeof(char *));
-  for (size_t i = 0; i < n; i++) av[i] = (char *)S(lean_array_get_core(argv, i));
-  for (size_t i = 0; i < m; i++) ev[i] = (char *)S(lean_array_get_core(envp, i));
-  posix_spawn_file_actions_t fa; posix_spawn_file_actions_init(&fa);
-  posix_spawn_file_actions_adddup2(&fa, f0, 0); posix_spawn_file_actions_adddup2(&fa, f1, 1);
-  posix_spawn_file_actions_adddup2(&fa, f2, 2);
-  if (lean_string_size(cwd) > 1) posix_spawn_file_actions_addchdir_np(&fa, S(cwd));
-  pid_t pid; int e = n ? posix_spawnp(&pid, av[0], &fa, NULL, av, m ? ev : environ) : EINVAL;
-  posix_spawn_file_actions_destroy(&fa); free(av); free(ev);
-  if (e) { errno = e; return ERR(n ? lean_array_get_core(argv, 0) : NULL); }
-  return OK(lean_box_uint64((uint64_t)pid));
 }
 LEAN_EXPORT lean_obj_res ideil_sys_wait(uint64_t pid, uint8_t nohang, lean_obj_arg w) {  /* waitpid: 0 running, else 1 + status */
   int st = 0; long r = RETRY(waitpid((pid_t)pid, &st, nohang ? WNOHANG : 0));

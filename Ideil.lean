@@ -21,6 +21,7 @@ import Ideil.Rt.IO
 import Ideil.Rt.Sysroot
 import Ideil.Rt.Signal
 import Ideil.Rt.Pty
+import Ideil.Rt.Qos
 import Ideil.Term.Encode
 import Ideil.Rt.Interp
 import Ideil.Project.Workspace

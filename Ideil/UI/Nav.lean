@@ -15,7 +15,8 @@ Both lists keep at most `NavStack.cap` entries. The reducer side (`Command.back`
 is in `Ideil/UI/RunPanel.lean`.
 
 The module also holds the UI-side mirrors of the engine's navigation answers
-(`Ideil.Engine.Location`, `Symbol`, `TextEdit`): `UILocation`, `UISymbol`, `UITextEdit`.
+(`Ideil.Engine.Location`, `Symbol`, `TextEdit`): `UILocation`, `UISymbol`, `UITextEdit`, and
+the references found in other files' `.ilean` data (`UIRefRow`, `UIProjectRefs`).
 `EngineBridge` converts, so the UI core stays free of `Lean.*`.
 -/
 
@@ -74,6 +75,34 @@ structure UILocation where
   module? : Option String := none
   /-- Outside the workspace (toolchain, other projects): open read-only. -/
   readOnly : Bool := false
+deriving Repr, BEq, Inhabited
+
+/-- A reference in another file, read from that module's `.ilean` file. -/
+structure UIRefRow where
+  /-- The file. -/
+  path : System.FilePath
+  /-- Where the reference starts (0-based line, codepoint column). -/
+  pos : Pos
+  /-- The line's text. -/
+  text : String
+  /-- The file changed after its build: the position may have moved. -/
+  stale : Bool := false
+  /-- Outside the workspace's own sources (a package): open read-only. -/
+  readOnly : Bool := false
+deriving Repr, BEq, Inhabited
+
+/-- What Find All References found outside the current file, from the built modules' `.ilean`
+files. `indexed = false`: the identifier could not be looked up there (no built module, a
+local variable, a constant of the toolchain), and the other files are only counted by text. -/
+structure UIProjectRefs where
+  /-- The identifier was looked up in the built modules; `rows` are all its uses there. -/
+  indexed : Bool := false
+  /-- The identifier's full name. -/
+  name : String := ""
+  /-- The other files' references, grouped by file (files sorted by path), each by position. -/
+  rows : Array UIRefRow := #[]
+  /-- The workspace's own modules that are not built (their uses are not known). -/
+  unbuilt : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- An outline entry (preorder, with nesting depth). -/

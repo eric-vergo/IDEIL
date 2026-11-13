@@ -1,0 +1,226 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.State.Cmd
+
+/-!
+# Workspace trust: what an opened folder may make IDEiL run
+
+Pure decisions for workspace trust, kept apart from the store on disk (`Ideil.Project.Trust`)
+and from the places that apply them (the job interpreter `Ideil.UI.runJob` and the engine
+bridge's start path), so that properties of them can be stated and proved on their own.
+
+**The state** (`Trust`). A folder (or a loose file) is `trusted` when the user said so (a record
+in the trust store), `restricted` when trust is switched on and there is no record, and
+`unchecked` when trust is switched off (`IDEIL_TRUST=off`, or the default before it is switched
+on): everything then runs as it did before trust existed.
+
+**The effects** (`Effect`, `Cmd.effect`, `AppJob.effect`). Every command the reducer can emit is
+classified by the most a run of it can start. Four effects run code the folder chooses: `git`
+(its configuration), `lake` (its lakefile, at `lake build`), `engine` (the lakefile at
+`lake setup-file`, then the file's own `#eval`, `initialize` and native libraries) and
+`blueprint` (`lake exe vbp`). The rest run none: work in IDEiL's own process (`inProcess`), a
+system program IDEiL chooses on the user's action that is not given the folder's code (`tool`:
+the browser, the Trash, the terminal's viewer) and the user's own shell (`terminal`). The
+classification has no catch-all case, so a new command does not compile until it is classified.
+
+**The decision** (`allowed`, `Trust.permits`). Restricted mode refuses exactly the four effects
+that run the folder's code; trusted and unchecked allow everything. Restricted mode keeps the
+tree, the editor, highlighting, search, Markdown, images, the text outline and the terminal.
+
+**The store** (`TrustStore`). One canonical real path per line; a record covers that path and
+everything below it (`TrustStore.covers`), so a folder record covers its files and a file record
+covers only that file. `TrustMode.of` reads `IDEIL_TRUST`: `off`, an absolute file, or unset (the
+default). A value that is neither `off` nor an absolute path is not ignored: trust is then on
+with no record at all, so a mistyped setting never trusts everything.
+
+## References
+
+* `docs/research/round7/SECURITY.md` S-1; `docs/decisions/WP7-TR6-workspace-trust.md`.
+-/
+
+namespace Ideil.UI
+
+/-- The trust of the folder (or loose file) a command acts on. -/
+inductive Trust where
+  /-- The user trusted it: a record in the trust store covers it. -/
+  | trusted
+  /-- Trust is on and no record covers it: nothing of the folder's runs. -/
+  | restricted
+  /-- Trust is switched off: everything runs, as before trust existed. -/
+  | unchecked
+deriving Repr, BEq, DecidableEq, Inhabited
+
+/-- The most that running a command can start. -/
+inductive Effect where
+  /-- Work in IDEiL's own process: files, the tree, search, settings, dialogs, web tabs. -/
+  | inProcess
+  /-- A system program IDEiL chooses, on the user's action, given none of the folder's code: the
+  browser for a link, the Trash, the terminal's viewer window. -/
+  | tool
+  /-- The terminal panel's shell, the user's own. -/
+  | terminal
+  /-- `git` in the folder: it reads the folder's own configuration. -/
+  | git
+  /-- `lake build`: Lake elaborates the folder's lakefile. -/
+  | lake
+  /-- An elaboration: `lake setup-file` (the lakefile), then the file's own `#eval` and
+  `initialize` and the native libraries its package names. -/
+  | engine
+  /-- A blueprint build or serve run (`lake exe vbp`): the folder's lakefile and generator. -/
+  | blueprint
+deriving Repr, BEq, DecidableEq, Inhabited
+
+namespace Effect
+
+/-- The effect can run code that the folder chooses. -/
+def runsFolderCode : Effect → Bool
+  | .git | .lake | .engine | .blueprint => true
+  | .inProcess | .tool | .terminal => false
+
+/-- The words for the effect in restricted mode's messages. -/
+def noun : Effect → String
+  | .inProcess => "this action"
+  | .tool => "this program"
+  | .terminal => "the terminal"
+  | .git => "Git"
+  | .lake => "Lake builds"
+  | .engine => "the Lean engine"
+  | .blueprint => "blueprint builds"
+
+end Effect
+
+/-- What running `job` can start. -/
+def AppJob.effect : AppJob → Effect
+  | .gitStatus .. | .gitDiff .. | .gitShow .. | .gitRun .. => .git
+  | .spawnShell .. | .ptyInput .. | .ptyResize .. | .ptyKill .. => .terminal
+  | .deletePath .. | .viewerOpen .. => .tool
+  | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
+  | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
+  | .saveThemeHome .. | .pickPath .. | .checkPath .. | .recordProject .. | .saveRecent ..
+  | .saveProjects .. | .saveCommandMru .. | .loadSession .. | .saveSession ..
+  | .saveScratchHistory .. | .loadScratchHistory | .createFile .. | .createDir .. | .renamePath ..
+  | .findDecl .. | .scanSorries .. | .webTabGo .. | .serveSite .. | .findNode .. | .viewerNext
+  | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
+  | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. => .inProcess
+
+/-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a
+running build session, which elaborates it; stopping and cancelling start nothing. -/
+def BlueprintOp.effect : BlueprintOp → Effect
+  | .build | .serve | .buildForce | .prepare _ => .blueprint
+  | .stop | .cancelBuild => .inProcess
+
+/-- What running `c` can start. A command that only hands a document to the engine bridge
+(open, switch, edit, save) is `inProcess`: the bridge's start path decides about the engine
+itself (`Trust.permits t .engine`), whatever command led there. -/
+def Cmd.effect : Cmd → Effect
+  | .restartEngine => .engine
+  | .build => .lake
+  | .blueprint op => op.effect
+  | .io job => job.effect
+  | .openUrl _ => .tool
+  | .save | .saveAll | .quit | .redraw | .docChanged | .setClipboard _ | .requestPaste
+  | .setTitle _ | .openFile .. | .docSwitched | .checkDisk .. => .inProcess
+
+/-- Whether trust `t` lets `e` run: restricted mode refuses the effects that run the folder's
+code, and nothing else. -/
+def Trust.permits : Trust → Effect → Bool
+  | .restricted, e => !e.runsFolderCode
+  | .trusted, _ | .unchecked, _ => true
+
+/-- The workspace-trust decision: command `c` may run in a folder of trust `t`. -/
+def allowed (t : Trust) (c : Cmd) : Bool := t.permits c.effect
+
+/-- `git status` also looks inside submodules (a `git` run in each, with the submodule's own
+configuration) only in a folder the user trusted; otherwise only the commit a submodule is at is
+compared. -/
+def Trust.fullSubmodules : Trust → Bool
+  | .trusted => true
+  | .restricted | .unchecked => false
+
+/-- The message for `e` refused in restricted mode. -/
+def Trust.refusal (e : Effect) : String :=
+  s!"Restricted mode: {e.noun} {if e == .lake || e == .blueprint then "are" else "is"} off \
+    until you trust this folder"
+
+/-- The answer a refused job gives instead of its work, so the reducer is not left waiting;
+`none` for a job that has no answer or is never refused. -/
+def AppJob.refusedAnswer : AppJob → Option AppMsg
+  | .gitStatus id _ => some (.gitStatus id {})
+  | .gitDiff id _ p => some (.gitDiff id p #[])
+  | .gitShow _ p => some (.gitShown p none)
+  | .gitRun _ _ what => some (.gitDone what 1 s!"error: {Trust.refusal .git}")
+  | _ => none
+
+/-! ## The store -/
+
+/-- Where the trust records are, from `IDEIL_TRUST`. -/
+inductive TrustMode where
+  /-- Trust is switched off: every folder is `unchecked`. -/
+  | off
+  /-- Trust is on, with the records in this file (`none`: no file, so no record). -/
+  | store (file? : Option System.FilePath)
+deriving Repr, BEq, Inhabited
+
+/-- The mode for `IDEIL_TRUST` = `env?`, the settings directory `dir?` and the default `onByDefault`
+(whether trust is on when the variable is unset or empty): `off`; an absolute path, that file;
+unset or empty, `<dir>/trust` when on by default, else `off`; any other value, on with no file
+(fail closed). -/
+def TrustMode.of (env? : Option String) (dir? : Option System.FilePath) (onByDefault : Bool) :
+    TrustMode :=
+  match env? with
+  | some "off" => .off
+  | some v =>
+    if v.isEmpty then byDefault
+    else if v.startsWith "/" then .store (some v) else .store none
+  | none => byDefault
+where
+  /-- The variable is unset or empty. -/
+  byDefault : TrustMode := if onByDefault then .store (dir?.map (· / "trust")) else .off
+
+namespace TrustStore
+
+/-- `s` without its trailing `/`s (`/` itself becomes `""`, which covers every absolute path). -/
+def dropSlashes (s : String) : String :=
+  String.ofList (s.toList.reverse.dropWhile (· == '/')).reverse
+
+/-- A record line as stored: trimmed, absolute, no trailing `/`; `none` for a blank line, a
+comment (`#`) or a relative path. -/
+def entry? (line : String) : Option String :=
+  let l := line.trimAscii.toString
+  if l.isEmpty || l.startsWith "#" || !l.startsWith "/" then none else some (dropSlashes l)
+
+/-- The records of a trust file's text. -/
+def parse (text : String) : Array String :=
+  ((text.splitOn "\n").filterMap entry?).toArray
+
+/-- Record `e` covers the canonical path `p`: `p` is `e` or lies below it. -/
+def coversOne (e p : String) : Bool := p == e || p.startsWith (e ++ "/")
+
+/-- Some record covers the canonical path `p`. -/
+def covers (entries : Array String) (p : String) : Bool := entries.any (coversOne · p)
+
+/-- The trust of canonical path `p` under `mode` with records `entries`. -/
+def decide (mode : TrustMode) (entries : Array String) (p : String) : Trust :=
+  match mode with
+  | .off => .unchecked
+  | .store _ => if covers entries p then .trusted else .restricted
+
+/-- The file's text with record `p` added (unchanged when a record is already exactly `p`). -/
+def add (text p : String) : String :=
+  let p := dropSlashes p
+  if (parse text).contains p then text
+  else
+    let base := if text.isEmpty || text.endsWith "\n" then text else text ++ "\n"
+    base ++ p ++ "\n"
+
+/-- The file's text without the record lines that are exactly `p`; other lines are kept. -/
+def remove (text p : String) : String :=
+  let p := dropSlashes p
+  let keep := (text.splitOn "\n").filter fun l => entry? l != some p
+  "\n".intercalate keep
+
+end TrustStore
+
+end Ideil.UI

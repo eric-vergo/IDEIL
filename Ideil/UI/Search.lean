@@ -49,10 +49,21 @@ structure SearchState where
   query : String := ""
   /-- The last replacement text. -/
   replacement : String := ""
-  /-- Sorted by path, then position; at most `Search.cap`. -/
+  /-- Sorted by path, then position; at most `Search.cap`. While the search runs, the hits of the
+  files searched so far (`addBatch`). -/
   hits : Array SearchHit := #[]
-  /-- The cap cut the search (the tab reads `Search (2000+)`). -/
+  /-- The cap cut the search (the tab reads `Search (20000+)`). -/
   truncated : Bool := false
+  /-- The open documents of the running search: their disk hits are dropped, their buffers' hits
+  come from `pendingOpen`. -/
+  openPaths : Array System.FilePath := #[]
+  /-- The open documents' hits (sorted) that the running search has not reached yet: each joins
+  the list when a batch passes its path. -/
+  pendingOpen : Array SearchHit := #[]
+  /-- Files searched so far, of `filesTotal` (the last batch's figures). -/
+  filesDone : Nat := 0
+  /-- The files the running search looks at. -/
+  filesTotal : Nat := 0
   /-- The id of the search job in flight; answers with another id are stale and dropped. -/
   running : Option Nat := none
   /-- The id the next search job gets. -/
@@ -69,9 +80,6 @@ structure SearchState where
   wholeWord : Bool := false
   /-- The Search tab's `.*`: regular expression. -/
   regex : Bool := false
-  /-- The query as typed in the prompt when abbreviations changed it (`QuickPickState.typed?`):
-  turning `.*` on searches for it instead (an abbreviation would otherwise eat a regex's `\`). -/
-  typed? : Option String := none
 deriving Repr, Inhabited
 
 /-- The search's query with the tab's options. -/
@@ -80,8 +88,19 @@ def SearchState.toQuery (st : SearchState) : SearchQuery :=
 
 namespace Search
 
-/-- At most this many hits are listed. -/
-def cap : Nat := 2000
+/-- At most this many hits are listed: VS Code's `search.maxResults` default. -/
+def cap : Nat := 20000
+
+/-- `n` with a comma between groups of three digits (`20,000`). -/
+def grouped (n : Nat) : String :=
+  let ds := (toString n).toList.reverse
+  let rec go : List Char → Nat → List Char
+    | [], _ => []
+    | c :: cs, i => (if i > 0 && i % 3 == 0 then [',', c] else [c]) ++ go cs (i + 1)
+  String.ofList (go ds 0).reverse
+
+/-- The row after the hits of a search the cap cut. -/
+def cutText : String := s!"Results cut at {grouped cap}: refine the query to see the rest"
 
 /-- Whether `name` occurs in `line` as a whole identifier component (`X.name` and
 `name.foo` count, `myname` and `name₂` do not). -/
@@ -112,10 +131,27 @@ def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (c
   let (hs, capped, _) := inLinesCut path lines q cap compiled
   (hs, capped)
 
+/-- The hits' order: by path, then position. -/
+def hitLt (a b : SearchHit) : Bool :=
+  a.path.toString < b.path.toString || (a.path == b.path && decide (a.pos < b.pos))
+
 /-- Hits ordered by path, then position. -/
 def sortHits (hs : Array SearchHit) : Array SearchHit :=
-  hs.qsort fun a b =>
-    a.path.toString < b.path.toString || (a.path == b.path && decide (a.pos < b.pos))
+  hs.qsort hitLt
+
+/-- Two arrays in `hitLt` order merged into one in that order (`fuel` bounds the steps: their
+sizes' sum). -/
+def mergeSorted (a b : Array SearchHit) : Array SearchHit :=
+  let rec go (i j : Nat) (acc : Array SearchHit) : Nat → Array SearchHit
+    | 0 => acc
+    | fuel + 1 =>
+      match a[i]?, b[j]? with
+      | some x, some y => if hitLt y x then go i (j + 1) (acc.push y) fuel
+        else go (i + 1) j (acc.push x) fuel
+      | some x, none => go (i + 1) j (acc.push x) fuel
+      | none, some y => go i (j + 1) (acc.push y) fuel
+      | none, none => acc
+  go 0 0 (Array.mkEmpty (a.size + b.size)) (a.size + b.size)
 
 /-- The disk hits with every open buffer's own matches in place of its file's disk hits
 (`openDocs`: absolute path and the buffer's lines). Sorted; at most `cap`, the flag set when
@@ -132,6 +168,21 @@ def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array S
   let sorted := sortHits out
   if sorted.size > cap then return (sorted.extract 0 cap, true)
   return (sorted, cut)
+
+/-- A running search's batch: the disk hits `hs` of the files up to `upTo` (in the walk's order,
+which is `hitLt`'s), `done` of `total` files searched. The hits of the open documents
+(`openPaths`) are dropped, the buffers' own hits up to `upTo` (`pendingOpen`) take their place;
+the list stays sorted and at most `cap` long (the flag set when cut). -/
+def addBatch (st : SearchState) (hs : Array SearchHit) (upTo : System.FilePath) (done total : Nat)
+    (cap : Nat := cap) : SearchState :=
+  let disk := hs.filter fun h => !st.openPaths.contains h.path
+  let reached (h : SearchHit) := !(upTo.toString < h.path.toString)
+  let now := st.pendingOpen.filter reached
+  let later := st.pendingOpen.filter (!reached ·)
+  let all := st.hits ++ mergeSorted disk now
+  let (hits, cut) := if all.size > cap then (all.extract 0 cap, true) else (all, false)
+  { st with hits, pendingOpen := later, truncated := st.truncated || cut, filesDone := done,
+            filesTotal := total }
 
 /-- The number of distinct files of `hs`. -/
 def fileCount (hs : Array SearchHit) : Nat :=
@@ -172,9 +223,10 @@ def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
   let at0 := pre.length + (h.pos.col - skip) + (if skip > lead then 1 else 0)
   (pre ++ body, at0, at0 + h.len)
 
-/-- The tab label: `Search (12)`, `Search (2000+)`, `Search` while running. -/
+/-- The tab label: `Search (12)`, `Search (20000+)`; while running the count of the hits so far
+(`Search` before the first). -/
 def label (st : SearchState) : String :=
-  if st.running.isSome then "Search"
+  if st.running.isSome && st.hits.isEmpty then "Search"
   else s!"Search ({st.hits.size}{if st.truncated then "+" else ""})"
 
 /-! ### Where a file declares a name -/
