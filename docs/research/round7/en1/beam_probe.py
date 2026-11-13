@@ -288,9 +288,12 @@ def crash_worker(ch, u, doc, pos, text):
     """Kill the file worker of `u` with SIGKILL, then ask for a hover, send an edit (version 3)
     and wait for its diagnostics: what the server answers at each step."""
     _, procs = tree_rss(ch.proc.pid)
-    pids = subprocess.run(["pgrep", "-f", "--worker " + u], capture_output=True,
-                          text=True).stdout.split()
-    pids = [int(p) for p in pids if int(p) in {q["pid"] for q in procs}]
+    rows = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True,
+                          text=True).stdout.splitlines()
+    mine = {q["pid"] for q in procs}
+    pids = [int(r.split(None, 1)[0]) for r in rows
+            if " --worker " in r and r.rstrip().endswith(" " + u)]
+    pids = [p for p in pids if p in mine]
     res = {"killed": pids}
     for p in pids:
         os.kill(p, 9)
