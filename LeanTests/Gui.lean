@@ -76,6 +76,7 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
+import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild
@@ -659,6 +660,9 @@ def main : IO UInt32 := do
   -- TH14 begin
   ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
   -- TH14 end
+  -- FX4 begin
+  LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
+  -- FX4 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
