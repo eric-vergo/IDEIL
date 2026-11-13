@@ -52,6 +52,8 @@ the text on screen, the named targets) instead of on pixels.
 * `math`: `ready R pending P failed F drawn D` (formula bitmaps known, and drawn this frame).
 * `find`, `search`: the find bar (query, count, the case / word / regex toggles; `closed`) and the
   Search view (query, hits, ` running`, the toggles).
+* `library`: the Library page's items as `<id> <state> [<buttons>]` (`; `-joined; state `in
+  <commit>`, `busy <op> <phase> <pct>`, `out`, or the kind), `none` before the catalogue is read.
 * `site`, `picksel`: the in-process blueprint server's URL (`none`); the open quick pick's
   selected row (`none`), so a script waits for the condition instead of a fixed time.
 * `page <id> <query>`: the page's answer (`IdeilGui.WebTest.query`; asked again every 150 ms
@@ -129,6 +131,21 @@ def overlayText (s : State) : String :=
       s!"pick {reprStr q.mode} {q.query}{(q.titleOverride?.map (" | " ++ ·)).getD ""}"
   | some (.contextMenu m) => s!"menu {", ".intercalate (m.items.toList.map (·.title))}"
 
+/-- The Library page's items for the `library` probe (see the module doc). -/
+def libraryText (v : LibraryView) : String :=
+  if !v.loaded then "none" else
+  "; ".intercalate (v.scan.items.map fun it =>
+    let st := match it.kind, v.busy?, v.installed? it.id with
+      | .get, some b, _ =>
+        let op := (reprStr b.op).replace "Ideil.UI.LibraryOp." ""
+        if b.id == it.id then s!"busy {op} {b.phase} {b.pct}" else
+        match v.installed? it.id with | some i => s!"in {i.commit.take 7}" | none => "out"
+      | .get, none, some i => s!"in {i.commit.take 7}"
+      | .get, none, none => "out"
+      | k, _, _ => (reprStr k).replace "Ideil.UI.LibraryKind." ""
+    let bs := (Library.actions v it).map (·.label it.kind)
+    s!"{it.id} {st} [{", ".intercalate bs.toList}]").toList
+
 /-- The value of probe `key` (see the module doc) on a frame; page queries are `pageValue`'s. -/
 def value (s : State) (scr : Screen) (key : String) : String :=
   let cur := s.cur.buf.cursor
@@ -139,6 +156,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["kind"] => match s.cur.kind with
     | .text => "text" | .diff _ => "diff" | .themeEditor => "themeEditor" | .welcome => "welcome"
     | .image _ => "image" | .markdown _ => "markdown" | .web w => s!"web {w.id}"
+    | .library => "library"
   | ["cursor"] => s!"{cur.line + 1}:{cur.col + 1}"
   | ["line"] => s.cur.buf.lines.getD cur.line ""
   | ["lines"] => toString s.cur.buf.lines.size
@@ -196,6 +214,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
     | some h => s!"{h.sig}\n{h.doc}"
     | none => "none"
   | ["site"] => s.site.url?.getD "none"  -- wait for the server, not a fixed time
+  | ["library"] => libraryText s.library  -- the Library's items, their states and buttons
   | ["picksel"] => match s.overlay with  -- the quick pick's selected row
     | some (.quickPick q) => (q.selected?.map (·.label)).getD "none"
     | _ => "none"

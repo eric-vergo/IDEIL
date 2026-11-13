@@ -70,12 +70,23 @@ def readOnly (s : State) : Bool := s.cur.readOnly
 def setBuf (s : State) (b : Buffer) : State := s.modifyDoc fun d => { d with buf := b }
 /-- `s` with the active document's file `doc`. -/
 def setDoc (s : State) (doc : Document) : State := s.modifyDoc fun d => { d with doc }
-/-- `s` with the active document scrolled to `line` and `col`. -/
+/-- The active document's scroll position below its first shown line, in hundredths of a point
+(`EditorDoc.scrollSub`). -/
+def scrollSub (s : State) : Nat := s.cur.scrollSub
+/-- `s` with the active document scrolled to `line` and `col`; a new line starts at its top (the
+part below it, `scrollSub`, is kept only when the line stays). -/
 def setScroll (s : State) (line col : Nat) : State :=
-  s.modifyDoc fun d => { d with scrollLine := line, scrollCol := col }
-/-- `s` with the active document scrolled to `line` (the column kept). -/
+  s.modifyDoc fun d =>
+    { d with scrollLine := line, scrollCol := col,
+             scrollSub := if line == d.scrollLine then d.scrollSub else 0 }
+/-- `s` with the active document scrolled to `line` (the column kept; the part below the line as in
+`setScroll`). -/
 def setScrollLine (s : State) (line : Nat) : State :=
-  s.modifyDoc fun d => { d with scrollLine := line }
+  s.modifyDoc fun d =>
+    { d with scrollLine := line, scrollSub := if line == d.scrollLine then d.scrollSub else 0 }
+/-- `s` with the active document scrolled to `line` and `sub` hundredths of a point below it. -/
+def setScrollPos (s : State) (line sub : Nat) : State :=
+  s.modifyDoc fun d => { d with scrollLine := line, scrollSub := sub }
 /-- `s` with the active document's selection anchor `a`. -/
 def setAnchor (s : State) (a : Option Pos) : State := s.modifyDoc fun d => { d with anchor := a }
 /-- `s` with the active document's diagnostics `ds`. -/

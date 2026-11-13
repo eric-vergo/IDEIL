@@ -7,6 +7,7 @@ import Ideil.UI.RunChrome
 import Ideil.UI.MathView  -- the `math:<i>` targets
 import Ideil.UI.VM.Types
 import Ideil.UI.EngineWorkers
+import Ideil.UI.PxLibrary
 
 /-!
 # Named mouse targets
@@ -147,6 +148,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   out := out ++ PxFind.targets s l
   out := out ++ PxWeb.targets s l  -- the web tab's toolbar
   out := out ++ PxHover.targets s l ++ PxHelp.targets s l ++ PxThemeEd.targets s l
+  out := out ++ PxLibrary.targets s l
   out := out ++ PxMenu.targets s l
   out := out ++ PxDialog.targets s l
   out := out ++ (statusHits s p).named

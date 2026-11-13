@@ -627,6 +627,11 @@ tag := "commands-lean"
   * —
   * —
   * {ref "engine-workers"}[A Worker per Open File]
+* * {cmd}[Help: Library]
+  * {menu}[Help ▸ Library]
+  * —
+  * —
+  * {ref "library"}[The Library]
 :::
 
 # The Infoview
@@ -1153,5 +1158,6 @@ same menus and entries, without the app-only ones).
 : Help
 
   * {menu}[Documentation]: {cmd}[Help: Documentation]
+  * {menu}[Library]: {cmd}[Help: Library]
   * {menu}[Key Reference]: {cmd}[Help: Key Reference]
   * {menu}[About IDEiL] (macOS)

@@ -193,9 +193,12 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
     on macOS); `off` keeps them in memory.
 * * `IDEIL_AUTOBP_TIMEOUT_MS`
   * How long one extraction may take before its process is ended (default 600000: ten minutes).
+* * `IDEIL_LIBRARY`
+  * The folder of the Library's downloads (default `~/Library/Caches/ideil/library` on macOS);
+    `off` turns downloads off, the links still open.
 * * `IDEIL_TRASH`
-  * Where the Explorer's Delete puts things: by default the macOS Trash (through `/usr/bin/trash`);
-    a folder; or `off` to delete for good.
+  * Where the Explorer's Delete (and the Library's Remove and Update) put things: by default the
+    macOS Trash (through `/usr/bin/trash`); a folder; or `off` to delete for good.
 * * `IDEIL_DOCS`
   * The folder of the built manual that {menu}[Help ▸ Documentation] serves (by default the one in
     the app); `off` turns it off.
@@ -277,7 +280,8 @@ tag := "scripted-runs"
 IDEiL's tests drive the real app from scripts and inspect what it draws; these variables are their
 interface. Those that drive the app or run a program in its place — the step script, the demo,
 shots, the timed close, the unfocused look, injected input, background instances, the two
-sub-point drawing tests (`IDEIL_GUI_TILE_SHIFT`, `IDEIL_GUI_SUBPT_SAMPLE`), and from other
+sub-point drawing tests (`IDEIL_GUI_TILE_SHIFT`, `IDEIL_GUI_SUBPT_SAMPLE`), the Library's test
+catalogue (`IDEIL_LIBRARY_CATALOGUE`), and from other
 tables `IDEIL_OPEN_URL`, `IDEIL_SHELL`, `IDEIL_SHELL_ARGS` and `IDEIL_TRUST=off` — are *test hooks*:
 only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
@@ -321,6 +325,9 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * `IDEIL_GUI_SUBPT_SAMPLE`
   * App: `1` draws a fixed sample of rules, glyphs and canvas blocks at half points below the
     editor's text in every frame (the same test).
+* * `IDEIL_LIBRARY_CATALOGUE`
+  * A Library catalogue file read in place of the one that comes with IDEiL, so a test's book can
+    be a local repository (a test hook).
 * * `IDEIL_GUI_REFRESH`
   * App: frames that follow each other (scrolling, a drag, a fade) are paced at this many per
     second (24 to 480) instead of the refresh rate of the display the window is on; tests use `60`

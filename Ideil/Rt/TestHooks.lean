@@ -67,13 +67,16 @@ inductive Hook where
   | guiTileShift
   /-- `1`: a sample of the sub-point ops in every frame's chrome (`IdeilGui.subPointSample`). -/
   | guiSubptSample
+  /-- A Library catalogue file read in place of the one shipped with IDEiL (its items can then
+  name a local `file://` source). -/
+  | libraryCatalogue
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
 def Hook.all : Array Hook :=
   #[.guiScript, .guiDemo, .guiShot, .guiShotMs, .guiShotDir, .guiShotCanvas, .guiQuitMs,
     .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
-    .guiSubptSample]
+    .guiSubptSample, .libraryCatalogue]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/

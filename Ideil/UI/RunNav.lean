@@ -393,9 +393,10 @@ def hoverRestMs : Nat := 600
 /-- The buffer position under screen cell (col, row), when it is on text. -/
 def bufPosAt (s : State) (col row : Nat) : Option Pos :=
   let l := layout s
-  if l.hit col row != some .text then none else
+  -- (the row after the text area an editor scrolled by part of a row shows, `textRowOf`, too)
+  if l.hit col row != some .text && !s.onRowAfterText col row then none else
   -- math preview: rows and columns through the display map (a block row is no text position)
-  match (s.viewRows l.text.h).rowAt (row - l.text.y) with
+  match (s.viewRows (l.text.h + 1)).rowAt (row - l.text.y) with
   | some (line, 0) =>
     let c := (s.lineMap line).toBuffer (col - l.text.x) 0
     if c ≥ (s.buf.getLine line).length then none else some ⟨line, c⟩
@@ -521,14 +522,16 @@ def navMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   if m.kind == .drag && m.button == .none then
     let moved := match s.mouseRest? with
-      | some (c, r, _) => c != m.col || r != m.row
+      | some (c, r, _) => c != m.col || r != s.textRowOf m
       | none => true
     if !moved then some (s, #[]) else
     let hover? := if s.hover?.any (·.byMouse) then none else s.hover?
+    -- the row drawn under the pointer (`textRowOf`: the partly shown one after the text too)
     some
-      ({ s with mouseRest? := some (m.col, m.row, s.nowMs), mouseHoverAsked := false, hover? }, #[])
+      ({ s with mouseRest? := some (m.col, s.textRowOf m, s.nowMs), mouseHoverAsked := false,
+                hover? }, #[])
   else if m.kind == .press && m.button == .left && m.mods.ctrl then
-    match s.bufPosAt m.col m.row with
+    match s.bufPosAt m.col (s.textRowOf m) with
     | some p =>
       some
         ((s.setCursorAt p).navRequest .definition |>.ensureVisible |> ({ · with focus := .editor }),

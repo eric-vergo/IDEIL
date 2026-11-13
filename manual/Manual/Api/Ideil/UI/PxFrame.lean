@@ -56,9 +56,25 @@ tag := "api-Ideil.UI.PxFrame-defs"
 
 {apiDecl Ideil.UI.PxFrame.blitCells}
 
+{apiDecl Ideil.UI.PxFrame.isEditorTile}
+
+{apiDecl Ideil.UI.PxFrame.scrolled}
+
+{apiDecl Ideil.UI.PxFrame.placeTiles}
+
+{apiDecl Ideil.UI.PxFrame.viewTiles}
+
+{apiDecl Ideil.UI.PxFrame.scrolledOps}
+
+{apiDecl Ideil.UI.PxFrame.clipToScrolled}
+
+{apiDecl Ideil.UI.PxFrame.partCaret?}
+
 {apiDecl Ideil.UI.PxFrame.moveOp}
 
 {apiDecl Ideil.UI.PxFrame.opRuns}
+
+{apiDecl Ideil.UI.PxFrame.rebase}
 
 {apiDecl Ideil.UI.PxFrame.clipRun}
 

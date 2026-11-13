@@ -9,8 +9,8 @@ HOME and CFFIXED_USER_HOME become a fresh /tmp/ideil-home.<random> (unless the c
 runs under one: IDEIL_REAL_HOME set and HOME different from it), ELAN_HOME, PYTHONUSERBASE and
 PLAYWRIGHT_BROWSERS_PATH keep naming the real ones, and IDEIL_REAL_HOME keeps the real home for
 tools that read it. Children inherit the environment, so even a product bug cannot write the real
-~/.config/ideil (docs/decisions/WP6-F6-home-isolation.md). `isolate()` also names the suites'
-workspace trust (`trust()`, docs/decisions/WP7-TR8-suite-trust.md) and pins the toolchain the
+~/.config/ideil (docs/decisions/WP6-F6-home-isolation.md). `isolate()` also switches the Library's
+downloads off unless the caller names a folder (`IDEIL_LIBRARY`), names the suites' workspace trust (`trust()`, docs/decisions/WP7-TR8-suite-trust.md) and pins the toolchain the
 suite runs under (`pin_toolchain()`, the twin of scripts/env.sh, docs/decisions/WP7-TR5-suite-toolchain.md):
 the one this checkout's lean-toolchain names, its bin first on PATH, never elan's default.
 Exit status: none (a library).
@@ -30,6 +30,7 @@ def isolate():
     real = env.get("IDEIL_REAL_HOME")
     if real and env.get("HOME") and env["HOME"] != real:
         env.setdefault("CFFIXED_USER_HOME", env["HOME"])
+        env.setdefault("IDEIL_LIBRARY", "off")  # the Library's downloads, as home-isolate.sh
         pin_toolchain()
         trust(env["HOME"])
         return env["HOME"]
@@ -47,6 +48,7 @@ def isolate():
     scratch = tempfile.mkdtemp(prefix="ideil-home.", dir="/tmp")
     env["HOME"] = scratch
     env["CFFIXED_USER_HOME"] = scratch
+    env.setdefault("IDEIL_LIBRARY", "off")  # the Library's downloads, as home-isolate.sh
     pin_toolchain()
     trust(scratch)
     return scratch

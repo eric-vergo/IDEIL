@@ -187,7 +187,8 @@ every GLFW scroll callback with its offsets, `IdeilGui.Mouse.decode` makes one m
 (an event over both axes on its larger axis, the other kept as `Mouse.cross`), `Ideil.UI.update`
 gives it to the wheel's notch-or-trackpad classifier first, and every scrollable surface turns it
 into rows through `State.wheelRows` (`Ideil.UI.Wheel`: VS Code's 50 points a notch, a
-trackpad delta at 1.25 points a point, Option × 5, the remainder carried to the next event). A
+trackpad delta at 1.25 points a point, Option × 5, the remainder carried to the next event; a
+text tab by whole points, {ref "arch-ui-pixel-scroll"}[Pixel Scrolling]). A
 wheel over the editor group without the focus is handled on the swapped groups
 (`State.swapped`) and the groups swap back, so that group scrolls while the focus, the popups and
 the focused group's caret and selection stay. The test hook
@@ -261,6 +262,18 @@ page's logo, the Codicons font, the Credits, KaTeX for the math renderer, the bu
 ({ref "own-source"}[Reading IDEiL's Own Source]). The bundle's identity is stamped into the
 Credits and the manual's pages, and the script checks that every resource is in place and that a
 product bundle holds no test hook (`scripts/product-check.sh`).
+
+Every bundle carries two build manifests in `Contents/Resources` (`scripts/build-manifest.py`):
+`BUILD-INPUTS.json` names what went into the build (the flavour, product or test; the commit,
+tree and dirty flag; the hash of the shipped source; the Lean toolchain and hashes of its key
+files; the vendored dependencies; raylib; the C compiler, the linkers and the SDK; the build
+settings) and the identity line names its hash (`inputs …`); `BUILD-OUTPUTS.json` holds the hash
+of every file of the bundle, the executables normalised (the code signature cut off, the identity
+slot reset) so that the hashes hold before and after stamping and signing, and the manual as one
+tree hash. The script refuses a bundle whose binaries hold a `/Users/` path other than the Lean
+toolchain's own, and points the bundled manual's *Source* links at the commit the app was built
+from (`main` when the tree had uncommitted changes). The GUI builds only against the raylib that
+`lakefile.lean` pins by version and hash (`raylibPin`).
 
 # Modules
 %%%

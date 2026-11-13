@@ -414,7 +414,7 @@ file := "Build-bundle-and-gate-scripts"
   product by default, the test build (with the test hooks) in `dist/test`/ with --flavour test or
   --test. Why not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign,
   hdiutil, open and cp to assemble a bundle, and must work before any IDEiL binary exists. Licence:
-  Apache-2.0. Defines `unstamped_pages`, `licence_problems`.
+  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `provenance_check`, `manifest_field`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -580,12 +580,27 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/identity.sh` (code)
 
-  The build identity of a bundle (commit, source hash, toolchain, date): the shipped source with
-  its manifest, the stamp written into the binaries' identity slot, the identity put into the
-  bundled HTML, and the manifest's verification. Why not Lean: Shell, not Lean: it runs while
-  `scripts/bundle-app.sh` assembles the bundle, on files git lists and on the bytes of built
+  The build identity of a bundle (commit, source hash, input manifest hash, toolchain, date): the
+  shipped source with its manifest, the stamp written into the binaries' identity slot, the
+  identity put into the bundled HTML, the manifest's verification, and the bundled manual's Source
+  links pointed at the build commit (main for a dirty tree). Why not Lean: Shell, not Lean: it runs
+  while `scripts/bundle-app.sh` assembles the bundle, on files git lists and on the bytes of built
   binaries; the byte patch and the hashing are a few lines of python3. Licence: Apache-2.0. Defines
-  `usage`, `shipped_files`, `identity_of`, `entries`.
+  `usage`, `shipped_files`, `dirty`, `identity_of`, `link_ref`, `source_url`, `entries`.
+
+: `scripts/build-manifest.py` (code)
+
+  The build manifests of a bundle: BUILD-INPUTS.json (flavour, source, toolchain, vendored
+  dependencies, raylib, compilers, SDK, settings) and BUILD-OUTPUTS.json (every file's hash, Mach-O
+  files normalised: signature cut off, identity slot reset; the manual's tree hash), their check
+  against a bundle, and the check that no binary holds a `/Users`/ path but the toolchain's own.
+  Why not Lean: Python, not Lean: it runs while `scripts/bundle-app.sh` assembles the bundle,
+  before any IDEiL binary of the build may be run, and it reads git, the compilers and the bytes of
+  the binaries. Licence: Apache-2.0. Defines `sha256_bytes`, `sha256_file`, `mapped`, `run`,
+  `tree_hash`, `macho_load_commands`, `reset_slot`, `normal_macho`, `file_entry`, `raylib_pin`,
+  `toolchain_dir`, `sdk_of`, `inputs`, `write_json`, `value_problems`, `extras`, `bundle_files`,
+  `outputs_doc`, `outputs`, `identity_of`, `check`, `report`, `user_strings`, `allowed_strings`,
+  `paths`, `selftest`, `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -676,7 +691,7 @@ file := "Build-bundle-and-gate-scripts"
   wake to the event's dispatch, frame work), for both versions of the C line, with a self-test. Why
   not Lean: Python, not Lean: a test tool reading logs from outside the app, run without a build;
   nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`, `pct`, `summary`,
-  `bursts`, `pacing`, `input_latency`, `wheel`, `resize`, `stats`, `selftest`, `main`.
+  `bursts`, `pacing`, `input_latency`, `position`, `wheel`, `resize`, `stats`, `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -1022,6 +1037,13 @@ file := "macOS-app-shell"
   The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
   Lean: An image in Apple's icon format. Licence: Apache-2.0.
 
+: `mac/library/catalogue.txt` (data)
+
+  The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences
+  as their files state them, sources, pinned revisions and sizes; read by Ideil.Project.Library
+  from the bundle's `Contents/Resources/library/` or the source tree. Why not Lean: Data in IDEiL's
+  `key = value` format, so an author's licence answer changes a row, not code. Licence: Apache-2.0.
+
 
 # Generators
 %%%
@@ -1168,8 +1190,8 @@ file := "QA-and-review-tools"
   Lean: Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts
   lines into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
   `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
-  `precise_lines`, `trackpad_lines`, `drag_lines`, `cpu_lines`, `idle_run`, `resize_script`,
-  `stream_lines`, `taps_long_lines`.
+  `precise_lines`, `trackpad_lines`, `trackpad_60_lines`, `trackpad_at`, `drag_lines`, `cpu_lines`,
+  `idle_run`, `resize_script`, `stream_lines`, `taps_long_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1367,6 +1389,14 @@ file := "Test-suites-and-harness"
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
   `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`, `suite_rows`,
   `probe_lane`, `nav_rows`, `nav_copy`.
+
+: `tests/build/provenance.sh` (code)
+
+  A bundle's provenance without building one: the manifests' self-test, the raylib pin on fake
+  prefixes, the identity and the manual's Source links in a scratch clone (clean, a changed file,
+  an untracked shipped file), no home path in the built binaries. Why not Lean: Shell, not Lean: it
+  drives the shell and Python tools of the bundle step and git, and the lakefile's functions, which
+  no Lean module can import. Licence: Apache-2.0. Defines `ok`, `pin_check`, `mkfake`, `site`.
 
 : `tests/build/local_headers.sh` (code)
 
@@ -1916,6 +1946,13 @@ file := "Test-data"
 
   The GUI hit path's and composed frame's digests per state, written before the view-model refactor
   and checked by `LeanTests/R6B5aHit.lean`. Why not Lean: A table of digests read by a Lean test.
+  Licence: Apache-2.0.
+
+: `tests/th/frame-digests.txt` (fixture)
+
+  The digests of every preset's frame of every sample scene in the GUI with and without pixel
+  chrome and in the terminal, written before the editor's information recolour compared provenance
+  and checked by `LeanTests/ThProv.lean`. Why not Lean: A table of digests read by a Lean test.
   Licence: Apache-2.0.
 
 : `tests/gui/docs_project/**` (fixture)

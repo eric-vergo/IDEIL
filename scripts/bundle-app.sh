@@ -4,7 +4,7 @@
 # Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
-#                              [--no-docs] [--out DIR]
+#                              [--no-docs] [--out DIR] [--provenance-only]
 #
 # Two flavours of one tree (docs/decisions/WP7-TR9-product-build.md, lakefile.lean "Two builds of one
 # tree"): the product (the default; dist/) is what a user gets: it honours no test hook
@@ -40,16 +40,29 @@
 #                           src/ (the production source: the Lean, C and Objective-C files, the
 #                           lakefile, toolchain, manifest and LICENSE, with src/MANIFEST, written by
 #                           scripts/identity.sh source; the manual's source links open these files
-#                           read-only, found by Ideil.Project.OwnSource.locate)
+#                           read-only, found by Ideil.Project.OwnSource.locate);
+#                           BUILD-INPUTS.json and BUILD-OUTPUTS.json (scripts/build-manifest.py;
+#                           docs/decisions/WP7-PV3-build-manifests.md): what went into this build
+#                           (its flavour, source, toolchain, raylib, compilers, SDK, settings) and
+#                           the hash of every file that came out of it
 # <out>/ideil               the terminal editor (lake build ideil-product; test build: ideil), stamped
 #                           with the same identity (not part of the app; the terminal editor of this
 #                           build)
 # The build identity (scripts/identity.sh): `<version> (commit …, source …, Lean …, <date>)`,
-# computed from the shipped source; stamped into Contents/MacOS/IDEiL, ideil-engine and <out>/ideil
+# computed from the shipped source and the input manifest (`inputs …`: the hash of
+# BUILD-INPUTS.json); stamped into Contents/MacOS/IDEiL, ideil-engine and <out>/ideil
 # (`--version` prints it), written into Info.plist (IDEiLBuildIdentity), Credits.html (the About
 # panel) and every page of the bundled manual (its footer and the "This Build" page), and named by
 # src/MANIFEST. The binaries in .lake/build/bin stay unstamped, so a build never depends on the
 # commit.
+# Provenance (scripts/build-manifest.py): no shipped binary may hold a `/Users/` path but the Lean
+# toolchain's own (its release build's source paths in lib/lean/*.a); BUILD-OUTPUTS.json is written
+# after the identity is stamped into the pages and before the bundle is signed (the signature seals
+# it), with every Mach-O file hashed normalised (signature cut off, identity slot reset), and the
+# signed bundle is checked against it. The bundled manual's Source links point at the commit the
+# bundle is built from (`blob/<commit>`; `main` for a dirty tree: scripts/identity.sh srclinks);
+# the manual in manual/_out keeps `main`. raylib must be the build lakefile.lean pins
+# (`raylibPin`), or the GUI does not build.
 # The Lean toolchain is NOT bundled: the app needs elan with Lean 4.35.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
 # --flavour product|test   which build to bundle (default product; test: --out defaults to dist/test)
@@ -69,6 +82,8 @@
 # --install copies the app to /Applications (or ~/Applications when that is not writable; the product
 #          only)
 # --no-docs leaves the manual out (Help ▸ Documentation then says it is not built)
+# --provenance-only  the provenance checks on the existing bundle in --out (both manifests against
+#          the bundle, no home path in a binary, the manual's Source links); scripts/accept.sh
 # Environment: CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see
 # docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
 # Exit status: 0 on success, 1 on a failed step, 2 on a bad option or off macOS.
@@ -112,20 +127,60 @@ COPIES
   done
   grep -qF -- "Contents/Resources/licenses" "$r/Credits.html" || echo "Credits.html does not say where the licence texts are"
 }
+# PV3 begin
+# provenance_check APP OUT DOCS GUI TUI: the bundle's manifests and binaries (see the header): both
+# manifests valid and matching the bundle (scripts/build-manifest.py check, the executables against
+# the build's own GUI, TUI and engine), no home path in a binary, and (DOCS=1) the manual's Source
+# links where BUILD-INPUTS.json says, at the commit for a clean tree, while manual/_out links `main`.
+# Prints one `provenance:` line; status 1 on a failure.
+provenance_check() {
+  local app="$1" out="$2" bins want got
+  python3 -I scripts/build-manifest.py check "$app" --extra "ideil=$out/ideil" \
+    --same "Contents/MacOS/IDEiL=.lake/build/bin/$4" --same "Contents/MacOS/ideil-engine=.lake/build/bin/ideil-engine" \
+    --same "ideil=.lake/build/bin/$5" | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "   provenance: FAIL (the manifests do not match the bundle)"; return 1; }
+  bins=("$app/Contents/MacOS/IDEiL" "$app/Contents/MacOS/ideil-engine" "$out/ideil")
+  if [ -d "$app/Contents/Frameworks" ]; then
+    while IFS= read -r f; do bins+=("$f"); done < <(find "$app/Contents/Frameworks" -type f)
+  fi
+  python3 -I scripts/build-manifest.py paths "${bins[@]}" | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "   provenance: FAIL (a binary names a home path)"; return 1; }
+  if [ "$3" = 1 ]; then
+    want="$(manifest_field "$app" source.manual_source_links)"
+    got="$(bash scripts/identity.sh links "$app/Contents/Resources/docs/html-multi")"
+    [ "$got" = "$want" ] || { echo "   provenance: FAIL (the manual links $got, BUILD-INPUTS.json says $want)"; return 1; }
+    if [ "$want" != blob/main ] && grep -rqF --include='*.html' -- '/blob/main"' "$app/Contents/Resources/docs/html-multi"; then
+      echo "   provenance: FAIL (a page of the bundled manual still links blob/main)"; return 1
+    fi
+    if [ -f manual/_out/html-multi/index.html ] && [ "$(bash scripts/identity.sh links manual/_out/html-multi)" != blob/main ]; then
+      echo "   provenance: FAIL (the local manual, manual/_out, does not link blob/main)"; return 1
+    fi
+  fi
+  echo "   provenance: PASS (the $(manifest_field "$app" flavour) build, $([ "$(manifest_field "$app" source.dirty)" = True ] && echo dirty || echo clean) tree; manifests match; no home path in ${#bins[@]} binaries$([ "$3" = 1 ] && echo "; Source links $got"))"
+}
+# manifest_field APP KEY: the value at the dotted KEY of APP's BUILD-INPUTS.json (empty if absent)
+manifest_field() {
+  python3 -I -c 'import json, sys
+v = json.load(open(sys.argv[1]))
+for k in sys.argv[2].split("."): v = v.get(k, "") if isinstance(v, dict) else ""
+print(v)' "$1/Contents/Resources/BUILD-INPUTS.json" "$2" 2>/dev/null || true
+}
+# PV3 end
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-out=""; test=0; dmg=0; install=0; docs=1; only=0; flavour=product
+out=""; test=0; dmg=0; install=0; docs=1; only=0; flavour=product; prov=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) test=1; flavour=test ;; --dmg) dmg=1 ;; --install) install=1 ;; --no-docs) docs=0 ;;
     --test-only) test=1; only=1; flavour=test ;;
+    --provenance-only) prov=1; only=1 ;;
     --flavour) flavour="${2:-}"; shift ;;
     --out) out="$2"; shift ;;
-    *) echo "usage: $0 [--flavour product|test] [--test] [--test-only] [--dmg] [--install] [--no-docs] [--out DIR]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--flavour product|test] [--test] [--test-only] [--dmg] [--install] [--no-docs] [--out DIR] [--provenance-only]" >&2; exit 2 ;;
   esac; shift
 done
 case "$flavour" in
@@ -172,8 +227,10 @@ cp mac/IDEiL.icns "$app/Contents/Resources/IDEiL.icns"
 cp mac/logo.png "$app/Contents/Resources/logo.png"
 cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"  # round 5 V1
 cp mac/Credits.html "$app/Contents/Resources/Credits.html"
-echo "== source and identity (scripts/identity.sh)"
-id="$(bash scripts/identity.sh source "$app/Contents/Resources/src")"
+echo "== source, input manifest and identity (scripts/identity.sh, scripts/build-manifest.py)"
+fp=(); [ "$docs" = 1 ] && fp=(--docs "$(bash scripts/docs-build.sh --fingerprint)")
+id="$(bash scripts/identity.sh source "$app/Contents/Resources/src" --inputs "$app/Contents/Resources/BUILD-INPUTS.json" \
+  --flavour "$flavour" --rsp ".lake/build/bin/$gui_exe.rsp" ${fp[@]+"${fp[@]}"})"
 echo "   $id"
 echo "   src: $(find "$app/Contents/Resources/src" -type f | wc -l | tr -d ' ') files, $(du -sh "$app/Contents/Resources/src" | cut -f1)"
 /usr/libexec/PlistBuddy -c "Add :IDEiLBuildIdentity string $id" "$app/Contents/Info.plist"
@@ -187,6 +244,9 @@ if [ "$docs" = 1 ]; then  # round 6 D1: the manual (built only when its inputs c
   cp -R manual/_out/html-multi "$app/Contents/Resources/docs/html-multi"
 fi
 bash scripts/identity.sh html "$app/Contents/Resources" "$id"  # Credits.html, the manual's pages
+if [ "$docs" = 1 ]; then  # the owner's decision 60: Source links at the build's commit
+  echo "   the manual's Source links: $(bash scripts/identity.sh srclinks "$app/Contents/Resources/docs/html-multi")"
+fi
 bash scripts/identity.sh stamp "$macos/IDEiL" "$id"
 bins=("$macos/IDEiL"); [ -n "$dylib" ] && bins+=("$fw/$base")
 if otool -L "${bins[@]}" | grep -q /opt/homebrew; then
@@ -212,6 +272,8 @@ if [ "$flavour" = product ]; then  # no test hook in what ships: checked before 
   bash scripts/product-check.sh static "$app" "$out/ideil" 2>&1 | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || { echo "bundle-app: the product bundle holds test hooks" >&2; exit 1; }
 fi
+echo "== output manifest (scripts/build-manifest.py outputs)"
+python3 -I scripts/build-manifest.py outputs "$app" "$app/Contents/Resources/BUILD-OUTPUTS.json" --extra "ideil=$out/ideil"
 echo "== codesign ($sign)"
 if [ -n "$dylib" ]; then codesign --force --sign "$sign" "$fw/$base"; fi
 codesign --force --sign "$sign" "$macos/IDEiL"
@@ -221,7 +283,17 @@ echo "   $(du -sh "$app" | cut -f1) $app"
 bash scripts/identity.sh stamp "$out/ideil" "$id"
 codesign --force --sign "$sign" "$out/ideil"
 echo "   $out/ideil (the terminal editor, stamped)"
+echo "== provenance (the signed bundle against its manifests)"
+provenance_check "$app" "$out" "$docs" "$gui_exe" "$tui_exe" || exit 1
 fi  # only
+if [ "$prov" = 1 ]; then  # --provenance-only
+  [ -x "$macos/IDEiL" ] || { echo "bundle-app: no $app to check" >&2; exit 1; }
+  if [ "$(manifest_field "$app" flavour)" = test ]; then gui_exe=ideil-gui; tui_exe=ideil; fi
+  [ -d "$app/Contents/Resources/docs/html-multi" ] || docs=0
+  echo "== provenance ($app)"
+  provenance_check "$app" "$out" "$docs" "$gui_exe" "$tui_exe" || exit 1
+  echo "bundle-app: OK $app (provenance)"; exit 0
+fi
 [ -x "$macos/IDEiL" ] || { echo "bundle-app: no $app to test (run without --test-only first)" >&2; exit 1; }
 if [ "$test" = 1 ] && [ "$only" = 0 ]; then  # round 6 X3: the checks (launches) under the GUI lock
   nd=(); [ "$docs" = 0 ] && nd=(--no-docs)
@@ -260,6 +332,9 @@ if [ "$test" = 1 ]; then
     ids+=("manual")
   fi
   echo "   identity: PASS ($id: ${ids[*]}, Info.plist, Credits.html)"
+  fl="$(manifest_field "$app" flavour)"
+  [ "$fl" = test ] || { echo "   FAIL: BUILD-INPUTS.json says the '$fl' build, not the test build"; exit 1; }
+  provenance_check "$app" "$out" "$docs" "$gui_exe" "$tui_exe" || exit 1
   # round 5 V1: the icon font and its attribution ship in the bundle
   for f in codicon.ttf Credits.html IDEiL.icns logo.png; do  # round 6 A1b: the icon and the Welcome mark
     [ -s "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f missing"; exit 1; }
