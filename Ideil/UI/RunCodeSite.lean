@@ -9,6 +9,8 @@ import Ideil.UI.RunBlueprintFresh
 
 A project without a Verso blueprint gets a blueprint site generated from its compiled code
 (`Ideil.Project.CodeSite`): **Blueprint: Open** (and Open in Web View / in Browser) opens it,
+**Blueprint: Open Site Generated from Code** opens it in any project (one with a Verso blueprint
+too; the in-process server then serves the generated site until the blueprint is opened again),
 generating it first when there is none; **Blueprint: Build** generates it again from the modules
 whose build changed, **Blueprint: Rebuild (force)** from every module; **Reveal in Blueprint**
 finds the declaration's node in it. The handler comes before `RunWebJump.handle`, and it takes
@@ -106,9 +108,9 @@ def generateCodeSite (s : State) (force : Bool) (msg : String) : State × Array 
     #[.io (.codeSite s.codeRoot force), .redraw])
 
 /-- Blueprint: Open (and its forms) on a project without a Verso blueprint. -/
-def openCodeSite (s : State) (o : SiteOpen) : State × Array Cmd :=
+def openCodeSite (s : State) (o : SiteOpen) (forced : Bool := false) : State × Array Cmd :=
   if s.codeSiteRefused then s.codeSiteTrustRefused o else
-  let v := s.codeView
+  let v := { s.codeView with forced := forced || s.codeView.forced }
   if !v.dir.isEmpty then
     let (s, cs) := s.withCode v |>.serveCodeSite v.dir o
     -- the site is shown as it is; is it up to date?
@@ -129,7 +131,7 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
   let s := s.withCode v
   match v.pending? with
   | some o =>
-    if verso then
+    if verso && !v.forced then
       -- a Verso blueprint after all: the usual open
       (s.withCode { v with pending? := none }).openSite o
     else if v.dir.isEmpty then
@@ -167,7 +169,7 @@ def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (me
   -- a check found it stale while this ran: once more
   if v.again then s.generateCodeSite false message else
   match v.pending? with
-  | some o => (s.withCode { v with pending? := none }).serveCodeSite dir o
+  | some o => (s.withCode { v with pending? := none, forced := false }).serveCodeSite dir o
   | none =>
     -- generated again in the background: the tabs that show it reload where they were
     (s, #[.redraw] ++ s.codeSiteTabs.map fun w =>
@@ -229,6 +231,10 @@ namespace RunCodeSite
 /-- Blueprint: Open / Open in Web View / Open in Browser, Build, Rebuild (force) and Reveal on a
 project without a Verso blueprint; `none` otherwise (the Verso blueprint's handlers take them). -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  if c == .blueprintCodeSite then
+    some <| if s.tree.root.toString.isEmpty then s.say "The generated blueprint needs an open folder"
+      else s.openCodeSite {} (forced := true)
+  else
   if !s.noVersoBlueprint then none else
   match c with
   | .blueprintOpen | .blueprintOpenWeb => some (s.openCodeSite {})

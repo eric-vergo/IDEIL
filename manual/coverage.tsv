@@ -406,6 +406,15 @@ command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp
 pending	Auto-blueprint cache	caches
 # BP3 end
+# BP4 begin
+command	blueprintCodeSite	blueprint-generated-site
+pending	Generated blueprint site for a project without a Verso blueprint	blueprint-generated-site
+pending	Generated blueprint site freshness	blueprint-generated-site
+pending	Generated blueprint site behind workspace trust	blueprint-generated-site
+pending	Verso blueprint freshness with the Project Stats page	blueprint-freshness
+setting	IDEIL_BLUEPRINT_GENERATOR	blueprint-generated-site
+setting	IDEIL_CODE_SITE_TIMEOUT_MS	blueprint-generated-site
+# BP4 end
 # LB3 begin
 command	libraryOpen	library
 command	libraryAccept	library

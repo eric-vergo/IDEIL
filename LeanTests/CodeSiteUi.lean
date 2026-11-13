@@ -188,6 +188,11 @@ private def reducer (check : Check) : IO Unit := do
   check "codesite: a detected folder that is not a Verso blueprint gets the generated site"
     (hasJob cl1 (· == .codeSiteCheck "/w/proj") && l2.noVersoBlueprint &&
       hasJob cl3 (· == .codeSiteCheck "/w/proj")) s!"{repr cl1} {repr cl3}"
+  let (f1, cf1) := cmd verso .blueprintCodeSite
+  let (_, cf2) := checked f1 none (verso := true)
+  check "codesite: Open Site Generated from Code in a Verso project generates it all the same"
+    (hasJob cf1 (· == .codeSiteCheck "/w/proj") && hasJob cf2 (· == .codeSite "/w/proj" false) &&
+      !hasJob cf2 (· matches .serveSite ..)) s!"{repr cf1} {repr cf2}"
   let (v2, _) := checked l1 none (verso := true)
   check "codesite: a detected Verso blueprint without a site stays the Verso blueprint's"
     (!v2.noVersoBlueprint) ""

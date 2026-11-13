@@ -292,9 +292,9 @@ tag := "blueprint-stats-off"
 
 A project that does not want the page passes `(statsPage := false)` to `blueprintMain` or
 `blueprintMainWithPreviewData` in its generator file (`BlueprintMain.lean` or `VbpMain.lean`).
-The next build leaves the page out of the site and out of its table of contents. A generator run
-by hand, outside `vbp`, also takes the flag `--no-stats-page`, but `lake exe vbp build` does not
-pass flags on to the generator, so for IDEiL's builds the option in the generator file is the way.
+The next build leaves the page out of the site and out of its table of contents. The generator
+also takes the flag `--no-stats-page`, and `lake exe vbp build --no-stats-page` hands it on; IDEiL's
+own builds do not add the flag, so for them the option in the generator file is the way.
 To put the page somewhere else in the document, write `{blueprint_stats}` where it should go; the
 generator then adds no second one. TeX and PDF output never has the page.
 
@@ -317,11 +317,9 @@ tag := "blueprint-stats-fresh"
 The page shows the project as it was at the last build. The generator reads the README, the
 licence file and the Lean files on disk every time it runs, so a rebuild picks up edits to them
 even when no Lean module imports them. IDEiL's freshness check
-({ref "blueprint-freshness"}[Keeping the Blueprint Fresh]) looks only at what the blueprint
-imports, the lakefiles, the manifest and the toolchain, however: after an edit to the README, the
-licence, `comparator.json` or the challenge module, or a new Lean file that nothing imports, the
-site is still *fresh* and the page keeps the old numbers. {cmd}[Blueprint: Rebuild (force)] brings
-them up to date.
+({ref "blueprint-freshness"}[Keeping the Blueprint Fresh]) counts them too when the site has the
+page: after an edit to the README, the licence, `comparator.json`, the challenge module or a Lean
+file that nothing imports, the site is *stale* and the status item names `Project Stats`.
 
 # Blueprints from Code
 %%%
@@ -345,6 +343,45 @@ project's modules have not been built yet.
   installed (through elan).
 - The data is kept in the cache folder ({ref "caches"}[Caches]), one file per module, so a second
   run only reads the modules rebuilt since.
+
+## A Site for Any Project
+%%%
+tag := "blueprint-generated-site"
+%%%
+
+In a project without a Verso blueprint, {cmd}[Blueprint: Open] opens a blueprint site generated
+from the project's build: the declarations above, drawn by the verso-blueprint generator. The first
+open reads the build and generates the site (the message line says so); later opens show it at
+once. {cmd}[Blueprint: Open Site Generated from Code] opens the generated site in any project, one
+with a Verso blueprint too.
+
+- *Home* says what the site covers and lists the modules that are not built yet.
+- One chapter per module, one node per declaration: theorems are numbered as theorems, everything
+  else as definitions. Each node shows its Lean side: the signature, the docstring, the source
+  (folded) and whether it is proved. There is no informal statement, so the cards and the graph's
+  node views show Lean at full width.
+- *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint; a click opens
+  the node view with the declarations it uses and is used by and the axioms it rests on. With more
+  than 300 declarations it opens on the module view.
+- *Blueprint Summary* and *Project Stats* ({ref "blueprint-stats"}[Project Stats]) as on a Verso
+  blueprint. The headline card needs the solution's environment, which the generator does not load:
+  a project with a Comparator challenge shows it as not compared.
+- The `lean:` links open the declaration in the editor, the toolbar's `Lean` button lists the
+  page's declarations, and {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
+
+The site follows the build: when a Lake build ends while it is shown, IDEiL checks it, and when a
+module was built again (or the README, the licence or a Lean file the Project Stats page counts
+changed) the page gets the *out of date* banner, the site is generated again from the changed
+modules, and the open pages reload where they were. {cmd}[Blueprint: Build] generates it again from
+the changed modules, {cmd}[Blueprint: Rebuild (force)] from every module.
+
+Nothing is written into the project: the site lives in the cache folder ({ref "caches"}[Caches]),
+beside the declarations it was drawn from. Generating it reads the project's build, which runs the
+project's code, so like the site of a Verso blueprint it is generated and shown only in a folder you
+trust ({ref "workspace-trust"}[Workspace Trust]); in restricted mode {cmd}[Blueprint: Open] opens the
+trust prompt first. The generator is the verso-blueprint fork's `vbp` (its `code-site` command):
+IDEiL uses the one named by `IDEIL_BLUEPRINT_GENERATOR`, else one beside its own executable, else the
+project's own VersoBlueprint build; without one the message line says so.
 
 # Web Tabs
 %%%

@@ -152,6 +152,8 @@ structure CodeSiteView where
   buildSeen : Bool := false
   /-- A Reveal in Blueprint waits for its node in the generated site. -/
   revealing : Bool := false
+  /-- The waiting open asked for the generated site even if there is a Verso blueprint. -/
+  forced : Bool := false
 deriving Repr, BEq, Inhabited
 -- BP4 end
 
