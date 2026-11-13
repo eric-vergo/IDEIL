@@ -7,18 +7,23 @@ import Ideil.UI.ThemeEditor.Pages
 /-!
 # The theme designer's preview
 
-The preview copies the visible scene's cells from the cache (`ThemePreview.Cache.frame`, drawn by
-the app's own `render` from a built-in scene, never by the designer) into the preview region, with
-their palette-relative colours kept, so the terminal's own palette draws them. Where the selection
-paints (its reach, `Cache.reach`) the cells are underlined, which changes no colour being judged.
-In the GUI the preview shows this cell rendition until the GUI compositor lands, and the probe line
-says so.
+The preview shows a built-in scene drawn by the app's own code from the cache
+(`ThemePreview.Cache`, filled by `ThemePreview.kick`, never by the designer):
 
-Pointing is by scene cell (`SlotMap.atCell?`). The probe line names what paints the element under
-the probe: its owner (the slot whose edit takes it over), the value drawn when another slot's
-value is drawn there ("token.ident · follows editor.text"), the surface under it and the ratio
-with its target; a reversed element says so, and a known site names itself. Until the owner job
-has answered, it names the drawn value ("drawn as editor.text").
+- **GUI with pixel chrome**: the scene composed by the app's own pipeline (`render` and
+  `PxFrame.screen`) at the preview's size in points, resolved with the scene's own palette and
+  embedded in the window frame (`Draw.designerEmbed`); this module leaves the preview's cells
+  empty, the embed writes the scene's cells there. Pointing is by scene point (`SlotMap.at?`).
+- **Terminal and the GUI drawn in cells**: the scene's cells copied into the preview region with
+  their palette-relative colours kept, so the terminal's own palette draws them. Where the
+  selection paints (its reach, `Cache.reach`) the cells are underlined, which changes no colour
+  being judged. Pointing is by scene cell (`SlotMap.atCell?`).
+
+The probe line names what paints the element under the probe: its owner (the slot whose edit
+takes it over), the value drawn when another slot's value is drawn there ("token.ident · follows
+editor.text"), the surface under it and the ratio with its target; a reversed element says so,
+and a known site names itself. Until the owner job has answered, it names the drawn value ("drawn
+as editor.text").
 
 A click selects the owner of the foreground when the element has one, otherwise the owner of the
 background; before the owner column is merged, the slot whose value is drawn.
@@ -75,6 +80,23 @@ def pick? (mk : Paint.Mark) (bgSide : Bool := false) : Option Selection :=
     | _ => none
   if bgSide then choose mk.bg else (mk.fg?.bind choose).orElse fun _ => choose mk.bg
 
+/-- The cell rectangle `r` in window points: from its first cell's corner to its last cell's, plus
+one cell's whole points, so that every point of it stands for one of its cells. -/
+def rectPt (px : PxLayout) (r : Rect) : PxRect :=
+  let (x, y) := px.cellPt px.tiles r.x r.y
+  if r.w == 0 || r.h == 0 then ⟨x, y, 0, 0⟩ else
+  let (x1, y1) := px.cellPt px.tiles (r.x + r.w - 1) (r.y + r.h - 1)
+  ⟨x, y, x1 + px.geom.cellW / 100 - min (x1 + px.geom.cellW / 100) x,
+    y1 + px.geom.cellH / 100 - min (y1 + px.geom.cellH / 100) y⟩
+
+/-- The preview's rectangle in window points with pixel chrome (`none` without, or while the
+preview is hidden): the points its cells cover, the size the scene is composed at. -/
+def previewPt? (s : State) (l : Layout := layout s) : Option PxRect := do
+  let px ← l.px
+  let rg := s.themeRegions l
+  if rg.preview.isEmpty then none
+  return rectPt px rg.preview
+
 /-- The visible scene's cell under host cell (`col`, `row`), when the preview shows it there. -/
 def sceneCell? (s : State) (col row : Nat) (l : Layout := layout s) : Option (Nat × Nat) := do
   let rg := s.themeRegions l
@@ -84,12 +106,34 @@ def sceneCell? (s : State) (col row : Nat) (l : Layout := layout s) : Option (Na
   let y := row - rg.preview.y
   if x < c.frame.cols && y < c.frame.rows then some (x, y) else none
 
-/-- What paints scene cell (`x`, `y`) of the visible scene. -/
-def markAt? (s : State) (x y : Nat) : Option Paint.Mark := (cache? s).bind (·.map.atCell? x y)
+/-- The place of the visible scene under a pointer at host cell (`col`, `row`) and window point
+`pt?`: with the scene composed in points, the point less the preview's origin; else the scene
+cell (`sceneCell?`). -/
+def previewAt? (s : State) (col row : Nat) (pt? : Option (Nat × Nat))
+    (l : Layout := layout s) : Option (Nat × Nat) := do
+  let c ← cache? s
+  if !c.inPoints then sceneCell? s col row l else
+  let (x, y) ← pt?
+  let p ← previewPt? s l
+  if p.x ≤ x && x < p.x + p.w && p.y ≤ y && y < p.y + p.h then some (x - p.x, y - p.y) else none
 
-/-- The palette the visible rendition resolves with (empty for the terminal's). -/
+/-- What paints place (`x`, `y`) of the visible scene (a point of the composed scene, else a
+cell). -/
+def markAt? (s : State) (x y : Nat) : Option Paint.Mark :=
+  (cache? s).bind fun c => if c.inPoints then c.map.at? x y else c.map.atCell? x y
+
+/-- The cell of the visible scene's frame under place (`x`, `y`) when the cell itself paints there
+(not an op over or under it). -/
+def cellUnder? (c : Cache) (x y : Nat) : Option (Nat × Nat) :=
+  if !c.inPoints then
+    if x < c.frame.cols && y < c.frame.rows then some (x, y) else none
+  else
+    (c.map.cellAt? x y).filter fun (cc, rr) => c.map.at? x y == c.map.atCell? cc rr
+
+/-- The palette the visible rendition resolves with: the GUI's for the composed scene and for the
+GUI drawn in cells, none for the terminal's (which never resolves). -/
 def renditionPal (s : State) : Array UInt32 :=
-  if s.frontEnd == .guiCells then ThemePalette.ofTheme s.theme else #[]
+  if s.frontEnd == .terminal then #[] else ThemePalette.ofTheme s.theme
 
 /-- A mark's ink on its surface as a pair. -/
 def markPair? (s : State) (mk : Paint.Mark) : Option Paint.Pair := do
@@ -106,8 +150,7 @@ its target; `b` (`probeBg`) describes the background. -/
 def probeText (s : State) (x y : Nat) : String :=
   match cache? s, markAt? s x y with
   | some c, some mk =>
-    let cell := c.frame.get y x
-    let reversed := cell.style.reverse
+    let reversed := (cellUnder? c x y).any fun (cc, rr) => (c.frame.get rr cc).style.reverse
     let te := s.cur.themeEd
     let names := (te.port.map (·.regions)).getD #[]
     let region := ((names.reverse.find? (·.1.contains x y)).map (·.2)).getD "preview"
@@ -128,12 +171,8 @@ def probeText (s : State) (x y : Nat) : String :=
       s!"{paintText fg}{rev}{on}{r} · {region}"
   | _, _ => ""
 
-/-- The caption the probe line starts with: in the GUI, which shows the terminal's cells of the
-scene until the compositor lands, "terminal rendition". -/
-def caption (s : State) : String :=
-  if s.frontEnd == .gui then "terminal rendition · " else ""
-
-/-- The preview's cells copied into `scr` at the preview region, the reach underlined. -/
+/-- The preview's cells copied into `scr` at the preview region, the reach underlined; with the
+scene composed in points, the region left empty (the window frame embeds the scene there). -/
 def drawPreview (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let r := rg.preview
   if r.isEmpty then return scr
@@ -145,6 +184,9 @@ def drawPreview (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
     scr := scr.putStr r.y r.x "…" th.dim r.w
     return scr
   | some c =>
+    if c.inPoints then
+      for i in [0:r.h] do scr := scr.fill (r.y + i) r.x r.w { ch := ' ', style := th.editor }
+      return scr
     let fr := c.frame
     let w := min fr.cols r.w
     let h := min fr.rows r.h
@@ -170,9 +212,8 @@ def probeLine (s : State) : String :=
   let body := match te.probe? with
     | some (x, y) => probeText s x y
     | none => ""
-  let body := if body.isEmpty then
-      s!"{te.sel.name} · click the preview, or step with t, to see what paints it" else body
-  caption s ++ body
+  if body.isEmpty then
+    s!"{te.sel.name} · click the preview, or step with t, to see what paints it" else body
 
 end ThemeEditor
 

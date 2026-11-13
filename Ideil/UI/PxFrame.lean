@@ -241,19 +241,6 @@ def partCaret? (s : State) (p : PxLayout) (ts : Array PxTile) (cur : Option (Nat
   let color := match (s.theme.get .cursor).fg with | .default => .rgb 0xFF 0xC8 0x00 | c => c
   return #[.clip r.x r.y r.w r.h, .rect x y 2 (p.geom.cellH / 100) color, .unclip]
 
-/-- An op moved right by `dx` and down by `dy` points. -/
-def moveOp (dx dy : Nat) : ChromeOp → ChromeOp
-  | .tile c r cs rs x y => .tile c r cs rs (x + dx * 100) (y + dy * 100)
-  | .rect x y w h c rad a => .rect (x + dx) (y + dy) w h c rad a
-  | .stroke x y w h c t rad a => .stroke (x + dx) (y + dy) w h c t rad a
-  | .line x0 y0 x1 y1 c t a => .line (x0 + dx) (y0 + dy) (x1 + dx) (y1 + dy) c t a
-  | .text x y s sz c wt a => .text (x + dx) (y + dy) s sz c wt a
-  | .icon cp x y sz c a => .icon cp (x + dx) (y + dy) sz c a
-  | .clip x y w h => .clip (x + dx) (y + dy) w h
-  | .shadow x y w h c rad b a => .shadow (x + dx) (y + dy) w h c rad b a
-  | .image path x y w h => .image path (x + dx) (y + dy) w h
-  | op => op
-
 /-- A frame's ops under its tiles and over them, split at its `.tiles` marker (all over without
 one, as the GUI draws them). -/
 def opRuns (scr : Screen) : Array ChromeOp × Array ChromeOp :=
@@ -269,13 +256,14 @@ def rebase (r : Rect) : ChromeOp → ChromeOp
     .tile (r.x + c) (r.y + rw) (min cs (r.w - min r.w c)) (min rs (r.h - min r.h rw)) x y
   | op => op
 
-/-- A run of `e`'s ops moved to the preview rectangle's origin and clipped to it (none for an
-empty run); its canvas blocks re-based to the host cell rectangle `r` (`rebase`). The GUI replays
-the ops under and over the tiles as two passes, each with its own clip stack, so a run never spans
-the marker. -/
+/-- A run of `e`'s ops moved to the preview rectangle's origin (`ChromeOp.translate`, every
+constructor) and clipped to it (none for an empty run); its canvas blocks re-based to the host cell
+rectangle `r` (`rebase`). The GUI replays the ops under and over the tiles as two passes, each with
+its own clip stack, so a run never spans the marker. -/
 def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
   if ops.isEmpty then #[] else
-    #[.clip e.x e.y e.w e.h] ++ ops.map (fun op => rebase r (moveOp e.x e.y op)) ++ #[.unclip]
+    #[.clip e.x e.y e.w e.h] ++
+      ops.filterMap (fun op => (op.translate e.x e.y).map (rebase r)) ++ #[.unclip]
 
 /-- `e`'s tiles as `Screen.tiles` numbers of the host: moved by `(e.x, e.y)`, their cells
 re-based to `(r.x, r.y)` and cut to the host cell rectangle `r`. A frame without tiles is one tile

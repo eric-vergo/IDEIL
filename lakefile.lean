@@ -852,6 +852,9 @@ test_libs
   | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
   | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)
   -- BP3 end
+  -- BP4 begin
+  | CodeSiteUiTests CodeSiteUi  -- the generated blueprint site (`ideil-gui-test`)
+  -- BP4 end
   -- LB3 begin
   | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
@@ -891,6 +894,9 @@ test_libs
   -- TH6 begin
   | ThPixelTests ThPixel  -- the theme designer's pixel chrome
   -- TH6 end
+  -- TH15 begin
+  | ThComposeTests ThCompose  -- the theme designer's preview composed into the window
+  -- TH15 end
   -- TH16 begin
   | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
   -- TH16 end

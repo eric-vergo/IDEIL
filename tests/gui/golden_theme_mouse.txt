@@ -1,0 +1,17 @@
+# The theme designer golden (tests/gui/golden.sh): the project state of golden_mouse.txt's first shot with
+# the Color Theme Editor open on Dark 2026, its scenes measured (every pill with its count), the preview
+# showing the workbench scene composed by the app's own pipeline and embedded in the window, the theme's recipe
+# prepared (its overrides counted).
+resize 1440 900 pt
+wait 2500
+expect 10000 targets ~ tree:Basic.lean
+menu View Color Theme Editor
+expect kind = themeEditor
+expect 20000 chrome !~ ✗…
+expect 20000 chrome !~ · 0 overrides
+expect targets ~ theme.preview:status
+wait 300
+probe cursorpt
+probe targetrects
+shot theme_designer.png
+quit

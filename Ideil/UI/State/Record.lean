@@ -128,6 +128,39 @@ structure SiteState where
   docsUrl? : Option String := none
 deriving Repr, BEq, Inhabited
 
+-- BP4 begin
+/-- The generated blueprint site of a project without a Verso blueprint
+(`Ideil/UI/RunCodeSite.lean`). -/
+structure CodeSiteView where
+  /-- The project root the fields below are about (`""`: none yet). -/
+  root : String := ""
+  /-- Whether that project has a Verso blueprint, once the shell answered. -/
+  verso? : Option Bool := none
+  /-- A check was sent for `root` (its answer not in yet). -/
+  checking : Bool := false
+  /-- The generated site's pages (`""`: none known). -/
+  dir : String := ""
+  /-- A generation runs. -/
+  generating : Bool := false
+  /-- A generation is wanted once the running one ends (a check found the site stale). -/
+  again : Bool := false
+  /-- An open waiting for the check, the generation or the server. -/
+  pending? : Option SiteOpen := none
+  /-- An open refused in restricted mode, run once the folder is trusted. -/
+  afterTrust? : Option SiteOpen := none
+  /-- Why the site shown is out of date, while it is regenerated. -/
+  stale? : Option String := none
+  /-- The Lake build was running at the last update (its end asks for a check). -/
+  buildSeen : Bool := false
+  /-- A Reveal in Blueprint waits for its node in the generated site. -/
+  revealing : Bool := false
+  /-- The waiting open asked for the generated site even if there is a Verso blueprint. -/
+  forced : Bool := false
+  /-- Tabs reloaded after a generation whose scroll position is put back on their next load. -/
+  restore : Array Nat := #[]
+deriving Repr, BEq, Inhabited
+-- BP4 end
+
 /-- A tree operation that asks for a name first (`Explorer: New File… / New Folder… /
 Rename…`). -/
 inductive TreeOpKind
@@ -405,6 +438,12 @@ structure State where
   -- The Library (`Ideil/UI/RunLibrary.lean`)
   /-- The Library page's catalogue, downloads, running fetch and selection. -/
   library : LibraryView := {}
+  -- BP4 begin
+  -- The generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
+  /-- The generated site of a project without a Verso blueprint: its pages, a running generation,
+  an open waiting for it. -/
+  codeSite : CodeSiteView := {}
+  -- BP4 end
   -- Pixel chrome
   /-- The window's pixel geometry (the GUI shell sets it every frame); `none`: cells
   only (the terminal, the stub tests that do not ask for pixel chrome). -/

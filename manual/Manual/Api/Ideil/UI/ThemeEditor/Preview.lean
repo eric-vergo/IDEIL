@@ -40,9 +40,17 @@ tag := "api-Ideil.UI.ThemeEditor.Preview-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.pick?}
 
+{apiDecl Ideil.UI.ThemeEditor.rectPt}
+
+{apiDecl Ideil.UI.ThemeEditor.previewPt?}
+
 {apiDecl Ideil.UI.ThemeEditor.sceneCell?}
 
+{apiDecl Ideil.UI.ThemeEditor.previewAt?}
+
 {apiDecl Ideil.UI.ThemeEditor.markAt?}
+
+{apiDecl Ideil.UI.ThemeEditor.cellUnder?}
 
 {apiDecl Ideil.UI.ThemeEditor.renditionPal}
 
@@ -51,8 +59,6 @@ tag := "api-Ideil.UI.ThemeEditor.Preview-defs"
 {apiDecl Ideil.UI.ThemeEditor.markRatio?}
 
 {apiDecl Ideil.UI.ThemeEditor.probeText}
-
-{apiDecl Ideil.UI.ThemeEditor.caption}
 
 {apiDecl Ideil.UI.ThemeEditor.drawPreview}
 

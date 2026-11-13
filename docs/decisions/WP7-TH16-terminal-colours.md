@@ -58,8 +58,8 @@ terminal sides of `Paint.Pair.ratio` (`termRgb?`, `Pair.termMeasured`), the desi
    pairs as not measurable there.
 3. The mark reads "measured against your terminal's colours" and is shown on the card (one line
    after the pairs), on the probe line after the ratio, and in the toolbar after the counts.
-4. Only the terminal UI asks; the window app (whose terminal rendition stands for no terminal in
-   particular) keeps those pairs not measurable.
+4. Only the terminal UI asks; the window app resolves every colour with its own palette and needs
+   no answer.
 
 ## 3. What remains
 

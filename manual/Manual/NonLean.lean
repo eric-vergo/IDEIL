@@ -1492,7 +1492,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `half`, `cmp1`.
+  `math`, `half`, `theme`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 
@@ -2017,6 +2017,13 @@ file := "Test-data"
   chrome and in the terminal, written before the editor's information recolour compared provenance
   and checked by `LeanTests/ThProv.lean`. Why not Lean: A table of digests read by a Lean test.
   Licence: Apache-2.0.
+
+: `tests/th/screen-digests.txt` (fixture)
+
+  The digests of the window frame the GUI shell draws (`IdeilGui.screenOf`) for every `R6B5aHit`
+  state, written before the theme designer's preview was composed into the window and checked by
+  `LeanTests/ThCompose.lean`. Why not Lean: A table of digests read by a Lean test. Licence:
+  Apache-2.0.
 
 : `tests/gui/docs_project/**` (fixture)
 

@@ -69,20 +69,32 @@ def clickPt (s : State) (x y : Nat) (clicks : Nat := 1) : State :=
 def clickAt? (s : State) (n : String) (clicks : Nat := 1) : Option State :=
   (PxTargets.find? s n).map fun r => let (x, y) := r.centre; clickPt s x y clicks
 
-/-- The scene cell under window point (`x`, `y`). -/
-def sceneAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
-  let G ← PxThemeEd.geo? s
-  PxThemeSample.sceneCellAt? s G x y
+/-- The place of the composed scene under window point (`x`, `y`) (scene points). -/
+def sceneAt? (s : State) (x y : Nat) : Option (Nat × Nat) := PxThemeSample.scenePtAt? s x y
 
-/-- Whether slot channel `sel`, nudged alone, changes scene cell (`x`, `y`) (its background,
-or with `fg` its glyph): the perturbation oracle. -/
+/-- The element of map `m` that paints scene point (`x`, `y`), as `SlotMap.at?` finds it: the
+topmost op over the cells, else the cell (its background, or with `fg` its glyph), else the
+topmost op under the cells. -/
+def elemAt? (m : Paint.SlotMap) (x y : Nat) (fg : Bool) : Option Nat := Id.run do
+  let over := m.ops.filter fun o => o.over && o.hits x y
+  if let some o := over.back? then return some o.elem
+  if let some (c, r) := m.cellAt? x y then
+    if m.shown.getD (r * m.cols + c) false then
+      return some (2 * (r * m.cols + c) + (if fg then 1 else 0))
+  let under := m.ops.filter fun o => !o.over && o.hits x y
+  return under.back?.map (·.elem)
+
+/-- Whether slot channel `sel`, nudged alone, changes the element that paints scene point
+(`x`, `y`) (with `fg`, a cell's glyph): the perturbation oracle. -/
 def changes (s : State) (sel : Selection) (x y : Nat) (fg : Bool) : Bool :=
   match sel, (ted s).port with
   | .slot k ch, some p =>
     let c := cacheOf s
-    match Paint.diffElems c.frame (p.frame (Paint.nudge s.themeSpec k ch)) #[] #[] with
-    | .ok es => es.contains (2 * (y * c.map.cols + x) + (if fg then 1 else 0))
-    | .error _ => false
+    let n := Paint.nudge s.themeSpec k ch
+    let d := Paint.diffElems c.frame (p.frame n) (p.pal s.themeSpec) (p.pal n)
+    match d, elemAt? c.map x y fg with
+    | .ok es, some e => es.contains e
+    | _, _ => false
   | _, _ => false
 
 /-- The cache's ratio table (`PxThemeEd.ratioTable`). -/
@@ -97,11 +109,11 @@ def texts (ops : Array ChromeOp) : Array String :=
 def strokes (ops : Array ChromeOp) : Array PxRect :=
   ops.filterMap fun | .stroke x y w h .. => some ⟨x, y, w, h⟩ | _ => none
 
-/-- What `tests/gui/theme_mouse.txt` expects the slot a press on the preview's status bar selects
-to contain (its `expect themeslot ~ …` line). -/
+/-- The slot `tests/gui/theme_mouse.txt` expects a press on the preview's status bar to select (its
+first `expect themeslot = …` line). -/
 def scriptSlot : IO String := do
   let t ← IO.FS.readFile "tests/gui/theme_mouse.txt"
-  let l := (t.splitOn "\n").find? (·.startsWith "expect themeslot ~ ")
+  let l := (t.splitOn "\n").find? (·.startsWith "expect themeslot = ")
   return ((l.map (·.drop 19)).map (·.toString)).getD ""
 
 /-! ## The checks -/
@@ -129,16 +141,31 @@ def runPointing (ck : Check) : IO Unit := do
         | _, _ => false
       ck s!"TH6: {sz}: a press on the preview's status bar selects what paints it (the oracle)"
         (ok && (ted s1).probe? == cell) s!"{repr sel} at {repr cell}"
-      let got := IdeilGui.Probe.value s1 (render s1 s1.cols s1.rows) "themeslot"
-      ck s!"TH6: {sz}: Dark+ GUI: the status bar's point selects the GUI script's slot"
-        (!want.isEmpty && (got.splitOn want).length > 1) s!"{got} want {want}"
+      -- the status band between the items (where the script's point falls with the real fonts;
+      -- the stub's UI metrics place the items elsewhere): the GUI script's slot
+      let band := (List.range r.w).find? fun i =>
+        match sceneAt? s (r.x + i) y with
+        | some (bx, by_) => (ThemeEditor.markAt? s bx by_).any (·.fg?.isNone)
+        | none => false
+      let gotBand := match band with
+        | some i =>
+          let sb := clickPt s (r.x + i) y
+          IdeilGui.Probe.value sb (render sb sb.cols sb.rows) "themeslot"
+        | none => "no band point"
+      ck s!"TH6: {sz}: Dark+ GUI: a press on the status band selects the GUI script's slot"
+        (!want.isEmpty && gotBand == want) s!"{gotBand} want {want}"
       -- the hover: the probe line follows the pointer, a frame for the move, the hover outline
       let sh := { s with hoverPt := some (x, y) }
       let ops := PxChrome.ops sh
       let probe := (texts (PxThemeSample.ops sh)).getD 0 ""
       ck s!"TH6: {sz}: a hover over the preview changes PxChrome.ops"
         (ops != PxChrome.ops s && (probe.splitOn "status").length > 1 &&
-          (probe.splitOn "chrome.status").length > 1) probe
+          (probe.splitOn "chrome.titleBar bg").length > 1) probe
+      -- `b`: the element's background, the status band (the window shell) on Dark+ GUI
+      let sb := feedG s1 [.key (.char 'b')]
+      ck s!"TH6: {sz}: Dark+ GUI: b selects the status band's background, chrome.titleBar's"
+        (IdeilGui.Probe.value sb (render sb sb.cols sb.rows) "themeslot" == "chrome.titleBar bg")
+        (IdeilGui.Probe.value sb (render sb sb.cols sb.rows) "themeslot")
       ck s!"TH6: {sz}: the hover draws a frame around the element under the pointer"
         ((strokes (PxThemeSample.ops sh)).any fun q => q.contains x y) ""
       -- the bottom-right corner of the preview
@@ -150,9 +177,7 @@ def runPointing (ck : Check) : IO Unit := do
           { kind := .press, button := .left, col := 0, row := 0, pt := some (bx, by_) }
         let kept := (IdeilGui.pxEvents s #[m]).2.size == 1
         let s2 := clickPt s bx by_
-        let c := cacheOf s
-        let want := (min c.frame.cols s.themeRegions.preview.w - 1,
-          min c.frame.rows s.themeRegions.preview.h - 1)
+        let want := (p.w - 1, p.h - 1)
         ck s!"TH6: {sz}: a press at the preview's bottom-right corner reaches themeEditorMouse"
           (kept && (ted s2).probe? == some want)
           s!"{repr (ted s2).probe?} want {repr want}; cell {m.col},{m.row} preview \
@@ -160,16 +185,11 @@ def runPointing (ck : Check) : IO Unit := do
   -- the reach's outlines
   let s := openAt 1440 900 .dark2026
   let s := feedG (s.select (.slot .editor .fg)) [.focus true]
-  match (cacheOf s).reach, PxThemeEd.geo? s with
-  | some (_, bs), some G =>
+  match (cacheOf s).reach, ThemeEditor.previewPt? s with
+  | some (_, bs), some p =>
     let st := strokes (PxThemeSample.ops s)
-    let pr := G.rg.preview
-    let c := cacheOf s
-    let shown := bs.filter fun b => b.x < min c.frame.cols pr.w && b.y < min c.frame.rows pr.h
-    let covered := shown.all fun b =>
-      let r := G.pt ⟨pr.x + b.x, pr.y + b.y, min b.w (min c.frame.cols pr.w - b.x),
-        min b.h (min c.frame.rows pr.h - b.y)⟩
-      st.contains r
+    let shown := bs.filter fun b => !b.isEmpty && b.x < p.w && b.y < p.h
+    let covered := shown.all fun b => st.contains ⟨p.x + b.x, p.y + b.y, b.w, b.h⟩
     ck "TH6: the outlines cover the reach of the selection (editor.text, Dark 2026)"
       (!shown.isEmpty && covered) s!"{shown.size} boxes, {st.size} strokes"
   | _, _ => ck "TH6: the reach of editor.text exists in the GUI" false ""
