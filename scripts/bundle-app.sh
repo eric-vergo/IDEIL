@@ -19,9 +19,14 @@
 #                           a folder; none: the Welcome tab) before the Lean thread starts
 #                           (docs/MAC-APP.md). Raylib is linked statically; an older build linked
 #                           to the dylib is relinked to a bundled copy.
-# Contents/MacOS/ideil-engine  the supervised engine's worker (`ideil-engine --serve`)
-# Contents/Frameworks/      libraylib only when ideil-gui links the dylib (everything else is a
-#                           system framework)
+# Contents/MacOS/ideil-engine  the built-in engine worker (`ideil-engine --serve`): the supervised
+#                           engine's fallback, statically linked
+# Contents/MacOS/ideil-engine-rt  the shared-runtime worker's launcher (c/ideil_engine_rt.c, plain C)
+# Contents/Frameworks/libideil_engine.dylib  the engine library the launcher runs on the installed
+#                           toolchain's shared runtime, after the supervisor checked that runtime
+#                           against the hashes compiled into the app (Ideil.Engine.SharedRuntime;
+#                           docs/decisions/WP7-EN9-shared-runtime-worker.md); libraylib too when
+#                           ideil-gui links the dylib (everything else is a system framework)
 # Contents/Resources/       IDEiL.icns (mac/IDEiL.icns) and logo.png (mac/logo.png, the Welcome
 #                           page's mark, found by IdeilGui.Raylib.logoPath); both drawn by
 #                           scripts/mac-icon.py, regenerated when missing;
@@ -137,9 +142,11 @@ provenance_check() {
   local app="$1" out="$2" bins want got
   python3 -I scripts/build-manifest.py check "$app" --extra "ideil=$out/ideil" \
     --same "Contents/MacOS/IDEiL=.lake/build/bin/$4" --same "Contents/MacOS/ideil-engine=.lake/build/bin/ideil-engine" \
+    --same "Contents/MacOS/ideil-engine-rt=.lake/build/bin/ideil-engine-rt" \
+    --same "Contents/Frameworks/libideil_engine.dylib=.lake/build/lib/libideil_engine.dylib" \
     --same "ideil=.lake/build/bin/$5" | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || { echo "   provenance: FAIL (the manifests do not match the bundle)"; return 1; }
-  bins=("$app/Contents/MacOS/IDEiL" "$app/Contents/MacOS/ideil-engine" "$out/ideil")
+  bins=("$app/Contents/MacOS/IDEiL" "$app/Contents/MacOS/ideil-engine" "$app/Contents/MacOS/ideil-engine-rt" "$out/ideil")
   if [ -d "$app/Contents/Frameworks" ]; then
     while IFS= read -r f; do bins+=("$f"); done < <(find "$app/Contents/Frameworks" -type f)
   fi
@@ -216,8 +223,6 @@ if [ -n "$dylib" ]; then
   install_name_tool -id "@rpath/$base" "$fw/$base" 2>/dev/null
   install_name_tool -change "$dylib" "@executable_path/../Frameworks/$base" "$macos/IDEiL" 2>/dev/null
   install_name_tool -delete_rpath "$(dirname "$dylib")" "$macos/IDEiL" 2>/dev/null || true
-else
-  rmdir "$fw"
 fi
 sed "s/@VERSION@/$version/g" mac/Info.plist >"$app/Contents/Info.plist"
 printf 'APPL????' >"$app/Contents/PkgInfo"
@@ -265,6 +270,21 @@ if otool -L "$macos/ideil-engine" | grep -q /opt/homebrew; then
 fi
 codesign --force --sign "$sign" "$macos/ideil-engine"
 # --- end E4b
+# EN9 begin: the shared-runtime worker (the supervised engine's default): its launcher and the
+# engine library, stamped with the identity (`ideil-engine-rt <lib dir> <library> --version`)
+echo "== lake build ideil-engine-rt ideil-engine-lib (the shared-runtime worker)"
+lake build ideil-engine-rt ideil-engine-lib
+cp .lake/build/bin/ideil-engine-rt "$macos/ideil-engine-rt"
+cp .lake/build/lib/libideil_engine.dylib "$fw/libideil_engine.dylib"
+bash scripts/identity.sh stamp "$fw/libideil_engine.dylib" "$id"
+for b in "$macos/ideil-engine-rt" "$fw/libideil_engine.dylib"; do
+  if otool -L "$b" | grep -q /opt/homebrew; then
+    echo "bundle-app: $b references Homebrew:" >&2; otool -L "$b" | grep /opt/homebrew >&2; exit 1
+  fi
+  if otool -l "$b" | grep -q LC_RPATH; then echo "bundle-app: $b has an rpath" >&2; exit 1; fi
+  codesign --force --sign "$sign" "$b"
+done
+# EN9 end
 
 rm -f "$out/ideil"; cp ".lake/build/bin/$tui_exe" "$out/ideil"
 if [ "$flavour" = product ]; then  # no test hook in what ships: checked before anything is signed
@@ -312,6 +332,11 @@ if [ "$test" = 1 ]; then
     [ "$v" = "IDEiL $id" ] || { echo "   FAIL: $b --version: '$v', not 'IDEiL $id'"; exit 1; }
     ids+=("$(basename "$b")")
   done
+  # EN9: the shared-runtime worker on the installed toolchain's runtime
+  rtlib="$(lean --print-prefix)/lib/lean"
+  v="$("$macos/ideil-engine-rt" "$rtlib" "$fw/libideil_engine.dylib" --version 2>/dev/null || true)"
+  [ "$v" = "IDEiL $id" ] || { echo "   FAIL: ideil-engine-rt + libideil_engine.dylib --version: '$v'"; exit 1; }
+  ids+=("libideil_engine.dylib")
   pl="$(/usr/libexec/PlistBuddy -c 'Print :IDEiLBuildIdentity' "$app/Contents/Info.plist")"
   [ "$pl" = "$id" ] || { echo "   FAIL: Info.plist IDEiLBuildIdentity '$pl'"; exit 1; }
   grep -qF -- "<!--ideil-identity-->$id<!--/ideil-identity-->" "$app/Contents/Resources/Credits.html" \
@@ -391,9 +416,22 @@ fi
 if [ "$test" = 1 ]; then
   echo "== test: bundled ideil-engine (supervised worker)"
   [ -x "$macos/ideil-engine" ] || { echo "   FAIL: $macos/ideil-engine missing"; exit 1; }
-  if env -u IDEIL_WORKER_EXE "$macos/ideil-engine" --engine supervised --timeout 60000 \
-       --goals 3:5 "$work/ok.lean" >"$work/worker.out" 2>&1 && grep -q '⊢' "$work/worker.out"; then
-    echo "   worker: PASS (ideil-engine --engine supervised from $macos)"
+  # EN9: the runtime pins compiled into the app are the toolchain files BUILD-INPUTS.json records,
+  # and the installed toolchain passes the check
+  pins="$("$macos/ideil-engine" --runtime-pins)"
+  [ "$(printf '%s\n' "$pins" | wc -l | tr -d ' ')" = 5 ] || { echo "   FAIL: --runtime-pins: '$pins'"; exit 1; }
+  while read -r name _ sha; do
+    rec="$(python3 -I -c 'import json, sys
+print(json.load(open(sys.argv[1])).get("toolchain", {}).get("files", {}).get(sys.argv[2], ""))' \
+      "$app/Contents/Resources/BUILD-INPUTS.json" "lib/lean/$name" 2>/dev/null)"
+    [ "$rec" = "$sha" ] || { echo "   FAIL: the pin of $name ($sha) is not BUILD-INPUTS.json's ($rec)"; exit 1; }
+  done <<<"$pins"
+  "$macos/ideil-engine" --runtime-check >"$work/rtcheck.out" 2>&1 || { echo "   FAIL: --runtime-check"; sed 's/^/     /' "$work/rtcheck.out"; exit 1; }
+  echo "   runtime: PASS (5 pins = BUILD-INPUTS.json; the installed toolchain: $(head -1 "$work/rtcheck.out"))"
+  if env -u IDEIL_WORKER_EXE -u IDEIL_WORKER_RUNTIME "$macos/ideil-engine" --engine supervised --timeout 60000 \
+       --goals 3:5 "$work/ok.lean" >"$work/worker.out" 2>"$work/worker.err" && grep -q '⊢' "$work/worker.out" \
+       && ! grep -q 'engine note' "$work/worker.err"; then
+    echo "   worker: PASS (ideil-engine --engine supervised from $macos: the shared-runtime worker, no fallback)"
     [ "$out" = "$root/dist/test" ] && IDEIL_STAMP_KEY="$stamp" bash scripts/tree-stamp.sh write bundle-test "$app"
   else echo "   worker: FAIL"; sed 's/^/     /' "$work/worker.out"; exit 1; fi
 fi
