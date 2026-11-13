@@ -1,0 +1,21 @@
+# The generated blueprint site from the generator shipped in a bundle (tests/gui/t1b.sh flow `bundle-codesite`; a
+# template: the runner fills in @NAME@ — the run, for the shots —, @CLAUSE@ — the end of the build message it
+# expects — and @SOURCE@ — where the graph's layout comes from, `build` or `page` —, and keeps the `#LAYOUT` lines
+# when the layout source is checked). The bundle's own app on a built copy of tests/fixtures/autobp, trusted
+# (IDEIL_TRUST), with no IDEIL_BLUEPRINT_GENERATOR and no VersoBlueprint in the project, so the generator can only
+# be the app's. The PATH the app gets decides the layout: with a stand-in `dot` on it the generator lays the graph
+# out while it builds the site, without one the page does; the build message says which.
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+# the extraction imports the project, then the app's generator writes the site
+expect 600000 message ~ @CLAUSE@
+expect 120000 site ~ http://
+expect 120000 webtabs ~ http://127.0.0.1:
+expect 20000 page 1 js document.body.innerText.includes('generated from the compiled Lean code') = true
+web 1 clicktext Dependency Graph
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+#LAYOUT expect 60000 page 1 attr data-bp-graph-layout-source .bp_graph_canvas = @SOURCE@
+shot bundle_codesite_@NAME@.png
+quit

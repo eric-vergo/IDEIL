@@ -228,6 +228,44 @@ for k in sys.argv[2].split("."): v = v.get(k, "") if isinstance(v, dict) else ""
 print(v)' "$1/Contents/Resources/BUILD-INPUTS.json" "$2" 2>/dev/null || true
 }
 # PV3 end
+# BP4c begin
+# generator_problems APP: prints what is wrong with the blueprint site generator in bundle APP (nothing
+# when all is well): the library missing, different from the build's (normalised hashes), not runnable
+# by the launcher on the installed toolchain's runtime, without code-site; a licence text of its
+# components missing or different from its source (when generator/.lake/packages is there); a
+# component Credits.html does not name.
+generator_problems() {
+  local r="$1/Contents/Resources" lib="$1/Contents/Frameworks/libideil_vbp.dylib" p=generator/.lake/packages f n
+  [ -s "$lib" ] || { echo "Contents/Frameworks/libideil_vbp.dylib missing"; return; }
+  if [ -f generator/.lake/build/lib/libideil_vbp.dylib ] && [ "$(python3 -I scripts/build-manifest.py normal "$lib")" != \
+       "$(python3 -I scripts/build-manifest.py normal generator/.lake/build/lib/libideil_vbp.dylib)" ]; then
+    echo "libideil_vbp.dylib differs from generator/.lake/build/lib/libideil_vbp.dylib"
+  fi
+  "$1/Contents/MacOS/ideil-engine-rt" "$(lean --print-prefix)/lib/lean" "$lib" --help 2>&1 | grep -q 'vbp code-site' \
+    || echo "ideil-engine-rt does not run libideil_vbp.dylib's code-site on the installed toolchain"
+  for f in SubVerso-Apache-2.0.txt=subverso/LICENSE Verso-Slides-Apache-2.0.txt=verso-slides/LICENSE \
+      Illuminate-Apache-2.0.txt=illuminate/LICENSE MD4Lean-MIT.txt=MD4Lean/LICENSE md4c-MIT.txt=MD4Lean/md4c/LICENSE.md \
+      D3-ISC.txt=VersoBlueprint/static-web/vendor/d3/LICENSE \
+      d3-graphviz-BSD-3-Clause.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE \
+      hpcc-js-wasm-Apache-2.0.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE-hpcc-js-wasm \
+      Graphviz-EPL-1.0.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE-graphviz \
+      Expat-MIT.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE-expat \
+      reveal.js-MIT.txt=verso-slides/vendor/reveal.js/LICENSE highlight.js-BSD-3-Clause.txt=verso-slides/vendor/highlight.js/LICENSE \
+      Source-Sans-Pro-OFL-1.1.txt=verso-slides/vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE \
+      League-Gothic-OFL.txt=verso-slides/vendor/reveal.js/dist/theme/fonts/league-gothic/LICENSE \
+      Verso-Apache-2.0.txt=verso/LICENSE marked-MIT.txt=verso-slides/vendor/marked/LICENSE.md \
+      Verso-Blueprint-Apache-2.0.txt=; do
+    n="${f%%=*}"
+    [ -s "$r/licenses/$n" ] || { echo "licenses/$n missing"; continue; }
+    if [ -n "${f#*=}" ] && [ -f "$p/${f#*=}" ]; then cmp -s "$p/${f#*=}" "$r/licenses/$n" || echo "licenses/$n differs from generator/.lake/packages/${f#*=}"; fi
+  done
+  for n in verso-blueprint SubVerso verso-slides Illuminate MD4Lean md4c "D3 7.9.0" d3-graphviz @hpcc-js/wasm \
+      "Graphviz 12.1.0" "Eclipse Public License 1.0" gitlab.com/graphviz/graphviz Expat reveal.js highlight.js \
+      "Source Sans Pro" "League Gothic" Lato Montserrat "Open Sans" "News Cycle" Quicksand Ubuntu; do
+    grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
+  done
+}
+# BP4c end
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
 source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -482,6 +520,15 @@ if [ "$test" = 1 ]; then
     cmp -s mac/library/catalogue.txt "$app/Contents/Resources/library/catalogue.txt" || { echo "   FAIL: library/catalogue.txt missing or different"; exit 1; }
     echo "   books: none (--no-books or --no-docs); library/catalogue.txt: PASS"
   fi
+  # BP4c: the blueprint site generator, its runtime and its notices
+  if [ "$gen" = 1 ]; then
+    gp="$(generator_problems "$app")"
+    [ -z "$gp" ] || { echo "$gp" | sed 's/^/   FAIL: /'; exit 1; }
+    echo "   generator: PASS (Frameworks/libideil_vbp.dylib = the build's, runs code-site on the installed toolchain's runtime; its licence texts and Credits)"
+  else
+    [ ! -e "$fw/libideil_vbp.dylib" ] || { echo "   FAIL: --no-generator, but Frameworks/libideil_vbp.dylib is there"; exit 1; }
+    echo "   generator: none (--no-generator)"
+  fi
   echo "== test: open the app on ok.lean (document event, then argv)"
   work="$(mktemp -d /tmp/ideil-app.XXXXXX)"
   cp tests/fixtures/ok.lean "$work/ok.lean"
@@ -510,6 +557,12 @@ if [ "$test" = 1 ]; then
     if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=240 bash tests/gui/t1b.sh "$work/books" bundle-books >"$work/books.out" 2>&1; then
       echo "   $(tail -1 "$work/books.out") (shots in $work/books)"
     else echo "   books: FAIL"; tail -15 "$work/books.out"; exit 1; fi
+  fi
+  if [ "$gen" = 1 ]; then  # BP4c: the generated site of a fixture project, with the app's generator only
+    echo "== test: the generated blueprint site from the app's generator (tests/gui/t1b.sh bundle-codesite)"
+    if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=600 bash tests/gui/t1b.sh "$work/codesite" bundle-codesite >"$work/codesite.out" 2>&1; then
+      echo "   $(tail -1 "$work/codesite.out") (shots in $work/codesite)"
+    else echo "   codesite: FAIL"; tail -15 "$work/codesite.out"; exit 1; fi
   fi
 fi
 
