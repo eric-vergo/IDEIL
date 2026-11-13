@@ -360,3 +360,6 @@ mouse	18 Workspace trust (TR7)	workspace-trust
 pending	Trust prompt	workspace-trust
 pending	Restricted mode serves and shows no site	workspace-trust
 # TR7 end
+# EN5b begin
+pending	Lake lookup reused across a project's files	arch-engine-start
+# EN5b end
