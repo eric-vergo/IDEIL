@@ -85,3 +85,20 @@ Scratch: `/tmp/en2-qa3.log`, `/tmp/en2-lane3-*.log`, `/tmp/en2-unit3.log`, `/tmp
       lsp-frames` FUZZ PASS; unit 1073/0; engine-unit 440/0.
 - [x] `qa.sh --quick` (slot held, load 20-31): `QA PASS (quick, 672s)`; gui-test (R6M2 frame timing) and
       engine-unit (B6 evalScratch) passed on their retries under load.
+
+## Landing round 3
+
+- [x] Main `f5344b1d` (BP3) merged (`8d38b116`): conflicts in `LeanTests/Engine.lean` (imports, the
+      `main` docstring and its dispatch: `--external-suite`, `--external-pool` and `--auto-blueprint` all
+      kept; the full run calls both groups), `lakefile.lean` and `docs/FEATURES.md` (both blocks kept,
+      EN2's then BP3's). Purity chapter and API pages unchanged after regeneration. `lake build --wfail`
+      with every executable: 967 jobs, ok.
+- [x] Own tests after the merge: lanes beam436 15/0, oldtclsp 18/0, oldtc48 12/0; `ideil-fuzz --target
+      lsp-frames` FUZZ PASS; `ideil-engine-test --external` 63/0.
+- [x] `qa.sh --quick` (slot held, load 18-30): every stage ok (engine-unit on its retry) but
+      `pty=FAIL(124)`: its 900 s limit, with `test_40_goto_definition` and
+      `test_qa6_a10_big_paste_is_fast` failing in shards that took up to 796 s. Both alone: ok; the pty
+      stage alone inside a slot (load 15-19): 254 tests OK (skipped=4) in 170 s.
+
+Scratch: `/tmp/en2-qa5.log`, `/tmp/en2-lane4-*.log`, `/tmp/en2-build4.log`, `/tmp/en2-pty-retry.log`,
+`/tmp/en2-pty-stage.log`, `/tmp/en2-pty-shards/`.
