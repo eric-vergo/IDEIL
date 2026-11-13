@@ -41,6 +41,7 @@ def checked (s : State) (dir? : Option System.FilePath) (stale? : Option String 
     (verso := false) : State × Array Cmd :=
   evs s [.app (.codeSiteChecked "/w/proj" verso dir? stale?)]
 
+/-- The generated site's pages in these tests. -/
 def siteDir : System.FilePath := "/cache/autobp/0123/site/html-multi"
 
 /-- The generated site served and shown in a web tab. -/
@@ -158,7 +159,7 @@ private def reducer (check : Check) : IO Unit := do
   let (r2, _) := evs g [.app (.codeSiteDone "/w/proj" true false "done" (some siteDir))]
   let tabId := (r2.codeSiteTabs[0]?.map (·.id)).getD 0
   let (_, cl) := evs r2 [.app (.webEvent "done" tabId "")]
-  check "codesite reloaded tab: its scroll put back; the Verso blueprint's banner is not drawn on it"
+  check "codesite reloaded tab: its scroll put back, no Verso blueprint banner on it"
     ((hasJob cl fun | .webTabEval _ t _ => t == "restore-scroll" | _ => false) &&
       !(hasJob cl fun | .webTabEval _ t _ => t.startsWith "banner-" | _ => false) &&
       r2.bpTabs.isEmpty) s!"{repr cl}"
