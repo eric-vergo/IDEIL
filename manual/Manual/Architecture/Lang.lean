@@ -220,9 +220,9 @@ and the GUI shell. The rules depend on the kind of text ({name}`Ideil.Lang.MathS
 : Lean files
 
   Only inside comments, doc comments and module docs — the Lean lexer's `comment` and
-  `docComment` spans, those inside an attribute's brackets included — never in strings or code. The delimiters are `$…$`, `$$…$$`, `\(…\)`,
-  `\[…\]` and Verso's roles `` $`…` `` and `` $$`…` ``. Markdown code spans and fenced blocks inside
-  a comment hold no math.
+  `docComment` spans, those inside an attribute's brackets included — never in strings or code.
+  The delimiters are `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and Verso's roles `` $`…` `` and
+  `` $$`…` ``. Markdown code spans and fenced blocks inside a comment hold no math.
 
 : Markdown files
 
@@ -316,8 +316,9 @@ and the cache's convergence (how many lines an edit, an opened and a closed bloc
 re-lex, and the splices). `LeanTests/AttrMath.lean` has the comments inside attributes (their spans,
 the state over lines, the math scanner and the stub GUI's rendered formulas on them) and the
 lexer's properties over random lines from every start state (spans in bounds, non-empty, ordered
-and disjoint; an edit re-lexed through the cache gives the states of a fresh build). `LeanTests/C1Lang.lean` covers the language table and the six other
-scanners. `LeanTests/R6M1Math.lean` holds a table of math cases for Lean, Markdown and Verso text
+and disjoint; an edit re-lexed through the cache gives the states of a fresh build).
+`LeanTests/C1Lang.lean` covers the language table and the six other scanners.
+`LeanTests/R6M1Math.lean` holds a table of math cases for Lean, Markdown and Verso text
 (each delimiter, escapes, `$` in strings and code, code spans, fences, multi-line display blocks,
 typing into a formula), runs the scanner over the fixture files in `tests/fixtures/math/`, and a
 table of TeX approximations. The declaration heads are pinned by the shared-helpers suite
