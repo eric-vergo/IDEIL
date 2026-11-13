@@ -13,8 +13,9 @@ The trust records (`Ideil.UI.TrustStore`: one canonical real path per line, a re
 everything below it) live in `IDEIL_HOME/trust`, the settings directory's `trust` file. The
 variable `IDEIL_TRUST` overrides it: `off` switches trust off, an absolute path names another
 file (the test suites' fixture roots, or an empty file for the tests of trust itself); see
-`Ideil.UI.TrustMode.of`. Until trust is switched on by default (`onByDefault`), an unset
-`IDEIL_TRUST` means off.
+`Ideil.UI.TrustMode.of`. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means the
+settings directory's `trust` file, and no records at all when there is no settings directory
+(`IDEIL_HOME=off`, no `HOME`). The test suites name their own file (`scripts/home-isolate.sh`).
 
 **The subject of a check** is the directory whose code would run, which is not always the folder
 that is open: for the engine and `lake build` it is the Lake workspace's root (`lake setup-file`
@@ -36,9 +37,9 @@ namespace Ideil.Project.Trust
 
 open Ideil.UI
 
-/-- Whether trust is on when `IDEIL_TRUST` is unset: off until every test suite names its trust,
-so that switching it on changes nothing else. -/
-def onByDefault : Bool := false
+/-- Whether trust is on when `IDEIL_TRUST` is unset: on, so a folder no record covers runs nothing
+until the user trusts it (the prompt, `Ideil/UI/RunTrust.lean`). -/
+def onByDefault : Bool := true
 
 /-- A mode set by a test main in place of `IDEIL_TRUST` (`none`: the environment decides). -/
 initialize override : IO.Ref (Option TrustMode) ← IO.mkRef none

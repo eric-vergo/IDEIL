@@ -321,9 +321,12 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
 
 /-! ## 5. The default and the suites' trust -/
 
-/-- The test mains' store covers the fixture roots and nothing else; a new file is under its
-folder's real path. -/
+/-- Trust is on by default; the test mains' store covers the fixture roots and nothing else; a new
+file is under its folder's real path. -/
 def suites (check : Check) : IO Unit := do
+  check "TR8 trust is on by default: an unset IDEIL_TRUST is the settings folder's trust file"
+    (Ideil.Project.Trust.onByDefault &&
+     TrustMode.of none (some "/h") Ideil.Project.Trust.onByDefault == .store (some "/h/trust")) ""
   let old ← Ideil.Project.Trust.override.get
   try
     LeanTests.Support.trustFixtureRoots

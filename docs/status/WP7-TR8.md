@@ -21,8 +21,18 @@ Branch `wt-tr8` in `../IDEIL-wt-tr8`, from `56e9ebcc`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Harness trust
-- [ ] 2. Suite check
-- [ ] 3. Fixtures and accept.sh rows
-- [ ] 4. Docs
-- [ ] 5. Gate, switch, merge
+- [x] 1. Harness trust (`home-isolate.sh`, `home_isolate.py`, `trustFixtureRoots` in the Unit, Gui
+      and Engine mains; `monkey.mjs` refuses without `IDEIL_TRUST`)
+- [x] 2. Suite check: `trust-suites: PASS (30 of 30 suites through the trust set-up)` (21 launching
+      scripts, 9 Lean test mains); self-test plants one unmigrated script and main
+- [x] 3. Fixtures: `t1b.sh trust-fsmonitor` PASS (restricted: no git call, no monitor; trusted: 8
+      git calls, no monitor); `accept.sh` rows `trust-marker`, `trust-fsmonitor` (not run: end batch)
+- [x] 4. Docs: decision file, QA-GUI, FEATURES, PURITY + Non-Lean chapter, guide (Environment),
+      architecture (Project)
+- [x] 5. Gate with trust on. First run found QA10-TR801 (a new file's trust path kept `/tmp`
+      unresolved: 15 pty failures); fixed with a test that fails on the parent. Main (TR14, EN5b)
+      merged. `qa.sh --quick` with trust on: QA PASS (pty 254 tests OK, gui-test 3570, unit 1073,
+      engine-unit 401 on its retry). Then the switch commit.
+
+Not run (end-of-round batch): `accept.sh` (its new rows included), the golden suite, `gui-smoke.sh`
+in full, `mac-smoke.sh`.
