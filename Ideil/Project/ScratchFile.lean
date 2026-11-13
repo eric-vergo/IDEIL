@@ -9,7 +9,8 @@ import Ideil.Project.ConfigDir
 # Scratchpad history file
 
 `~/.config/ideil/scratch` holds the scratchpad's command history: one command per line, oldest
-first, at most `histMax` (200). `IDEIL_SCRATCH_HISTORY=<path>` uses another file,
+first, at most `histMax` (200); a newline inside a command (code put there by a book's
+"Open in Scratchpad" link) is written as U+2028 LINE SEPARATOR and read back as a newline. `IDEIL_SCRATCH_HISTORY=<path>` uses another file,
 `IDEIL_SCRATCH_HISTORY=off` reads and writes nothing (the pty harness, the GUI drive script and
 the test bundle default); the test executables set `disabled`. Read by the shell's
 `AppJob.loadScratchHistory` when the scratchpad is first opened, written by
@@ -40,20 +41,23 @@ def path : IO (Option System.FilePath) := do
 /-- Entries kept (the newest). -/
 def histMax : Nat := 200
 
+/-- How a newline inside a command is written in the file (U+2028 LINE SEPARATOR). -/
+def lineSep : Char := '\u2028'
+
 /-- Parse the file: non-empty lines, no duplicates (the later occurrence wins), the last
-`histMax`; oldest first. -/
+`histMax`; oldest first; `lineSep` back to a newline. -/
 def parse (text : String) : Array String := Id.run do
   let mut out : Array String := #[]
   for l in text.splitOn "\n" do
-    let c := l.trimAsciiEnd.toString
+    let c := (l.trimAsciiEnd.toString).map fun ch => if ch == lineSep then '\n' else ch
     if c.trimAscii.isEmpty then continue
     out := (out.filter (· != c)).push c
   return out.extract (out.size - min out.size histMax) out.size
 
-/-- The text of `lines` (one per line, the last `histMax`). -/
+/-- The text of `lines` (one per line, the last `histMax`; a newline in one as `lineSep`). -/
 def render (lines : Array String) : String :=
   let ls := lines.extract (lines.size - min lines.size histMax) lines.size
-  String.join (ls.toList.map (· ++ "\n"))
+  String.join (ls.toList.map fun l => l.map (fun ch => if ch == '\n' then lineSep else ch) ++ "\n")
 
 /-- The history saved in `f` (`#[]` when absent or unreadable). -/
 def loadFrom (f : System.FilePath) : IO (Array String) := do

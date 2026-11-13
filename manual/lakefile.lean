@@ -8,7 +8,8 @@ import Lake
 # Build of the manual
 
 The Lake package that builds the manual (`docs/decisions/WP6-D1-manual.md`): the `Manual`
-library, the `ideil-manual` executable that renders it, and the link stubs for the C symbols that
+library, the `ideil-manual` executable that renders it, the `ideil-book-links` executable the
+books' build uses, and the link stubs for the C symbols that
 only an executable of IDEiL links.
 -/
 
@@ -29,6 +30,12 @@ lean_lib Manual where
 lean_exe «ideil-manual» where
   root := `Main
   supportInterpreter := true
+
+/-- `ideil-book-links <site>`: the "Open in Scratchpad" links after the Lean code blocks of a
+built book (`scripts/books-build.sh`; `Ideil.Project.BookLinks`). Here because this package
+already builds against IDEiL's library; not a default target. -/
+lean_exe «ideil-book-links» where
+  root := `BookLinks
 
 /-- Link stubs for the C symbols that only an executable of IDEiL links (its `moreLinkObjs`), not
 the libraries' `extern_lib`: the `@[extern]` functions of `IdeilGui.Raylib` (`ideil-gui`'s objects).
