@@ -1,0 +1,43 @@
+# goto.txt, 10 runs: per run the expects (ok / failed)
+run 1: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 2: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 3: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 4: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 5: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 6: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 7: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 8: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 9: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+run 10: 31 ok, 0 failed, 10 of 10 files opened (plus README.md at launch)
+# run 1 in full
+   1356 expect ok: tab = README.md
+   1383 expect ok: overlay ~ pick
+   1546 expect ok: tab = ZetaConj.lean
+   1547 expect ok: overlay = none
+   1569 expect ok: overlay ~ pick
+   1668 expect ok: tab = CONTRIBUTING.md
+   1668 expect ok: overlay = none
+   1686 expect ok: overlay ~ pick
+   1911 expect ok: tab = PULL_REQUEST_STYLE.md
+   1911 expect ok: overlay = none
+   1936 expect ok: overlay ~ pick
+   2191 expect ok: tab = CITATION.cff
+   2194 expect ok: overlay = none
+   2251 expect ok: overlay ~ pick
+   2460 expect ok: tab = blueprint.tex
+   2460 expect ok: overlay = none
+   2529 expect ok: overlay ~ pick
+   2810 expect ok: tab = web.tex
+   2816 expect ok: overlay = none
+   2897 expect ok: overlay ~ pick
+   3213 expect ok: tab = print.tex
+   3213 expect ok: overlay = none
+   3456 expect ok: overlay ~ pick
+   3682 expect ok: tab = references.bib
+   3682 expect ok: overlay = none
+   3705 expect ok: overlay ~ pick
+   3825 expect ok: tab = lakefile.toml
+   3825 expect ok: overlay = none
+   3839 expect ok: overlay ~ pick
+   4031 expect ok: tab = _config.yml
+   4031 expect ok: overlay = none

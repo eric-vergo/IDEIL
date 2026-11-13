@@ -125,7 +125,9 @@ tag := "quick-open"
 way the command palette filters commands (`basicl` finds `Mathlib/Basic/Lemmas.lean`). Files that
 the project's `.gitignore` (and `.git/info/exclude`) ignores are left out, as are build output
 folders such as `.lake`. {kbd}[Enter] opens the selected file; if it is already open in a tab,
-that tab comes to the front.
+that tab comes to the front. The folder's file list is read when the box opens; an {kbd}[Enter]
+typed before it is there opens the best match as soon as it arrives. The query is taken as typed:
+Unicode abbreviations such as `\alpha` expand in the editor only.
 
 The prefixes `>`, `@` and `:` turn the same box into the command palette, the file's symbols and
 Go to Line; see {ref "palette"}[The Command Palette].
