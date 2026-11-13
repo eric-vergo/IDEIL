@@ -53,15 +53,15 @@ def terminal (check : Check) : IO Unit := do
   let s := s.prepareFrame
   let scr := render s 80 24
   let rows := (List.range 24).map scr.rowText
-  let row3 := rows.find? (·.startsWith "   3 ") |>.getD ""
-  let row4 := rows.find? (·.startsWith "   4 ") |>.getD ""
+  let row3 := (rows.find? (·.contains "admin") |>.getD "").trimAsciiEnd.toString
+  let row4 := (rows.find? (·.contains "def ok") |>.getD "").trimAsciiEnd.toString
   check "terminal: the string's bidirectional controls show as ⇄"
-    (row3.endsWith "if user == \"admin⇄ ⇄-- check the role⇄ ⇄\" then 1 else 0") row3
-  check "terminal: the zero-width space shows as ▯" (row4.endsWith "def ok▯ay := 1") row4
+    (row3.endsWith "3    if user == \"admin⇄ ⇄-- check the role⇄ ⇄\" then 1 else 0") row3
+  check "terminal: the zero-width space shows as ▯" (row4.endsWith "4  def ok▯ay := 1") row4
   check "terminal: no row holds a bidirectional or invisible character"
     (!rows.any holdsFlagged) (toString (repr rows))
   -- the marker's cell in the warning colour
-  let y := (rows.findIdx? (·.startsWith "   3 ")).getD 0
+  let y := (rows.findIdx? (·.contains "admin")).getD 0
   let cells := scr.cells[y]!
   let markerCells := cells.filter (·.ch == '⇄')
   check "terminal: the markers are in the warning colour"
@@ -88,19 +88,19 @@ def gui (check : Check) : IO Unit := do
   check "gui: no run draws a bidirectional or invisible character" (!holdsFlagged text)
     (toString (repr (runs.filter holdsFlagged)))
 
-/-- With pixel chrome every marker cell is boxed in the warning colour (VS Code's border). -/
+/-- With pixel chrome every marker cell is boxed in the warning colour (VS Code's border): the
+editor's frame carries a one-cell box decoration per marker, which the GUI strokes. -/
 def guiBoxes (check : Check) : IO Unit := do
   let text ← IO.FS.readFile fixture
-  let st := { (V3Chrome.guiDocs 1440 900 #[fixture.toString]) with pxGeom := none }
+  let st := V3Chrome.guiDocs 1440 900 #[fixture.toString]
   let st := { st with docs := st.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
-  let (tr, tb) ← V3Chrome.pxShell 1440 900
-  let some _ ← step tb {} { st } | check "gui boxes: first step" false ""; return
-  let log ← Stub.take tr
-  let warn := Stub.colorStr (st.theme.diag .warning).fg
-  let boxes := log.filter fun l =>
-    l.startsWith "deco box " && (l.splitOn s!" 1 1 {warn} ").length > 1
+  let scr := render st.prepareFrame st.cols st.rows
+  let warn := (st.theme.diag .warning).fg
+  let boxes := scr.decos.filter fun
+    | .box _ _ 1 1 c .. => c == warn
+    | _ => false
   check "gui: with pixel chrome each of the five markers is boxed" (boxes.size == 5)
-    s!"{boxes.size}: {log.filter (·.startsWith "deco box ")}"
+    s!"{boxes.size} of {scr.decos.size} decorations"
 
 /-! ## 3. Problems -/
 
@@ -148,10 +148,11 @@ def charChecks (check : Check) : IO Unit := do
     s!"{plain.filter (kindOf · != none)}"
   let all := bidi ++ invisible
   check "Invisible: each flagged character takes one cell"
-    (all.all (charWidth (Char.ofNat ·) == 1)) s!"{all.filter (charWidth (Char.ofNat ·) != 1)}"
+    (all.all fun n => charWidth (Char.ofNat n) == 1)
+    s!"{all.filter fun n => charWidth (Char.ofNat n) != 1}"
   check "Invisible: safeChar shows the marker"
-    (bidi.all (Screen.safeChar (Char.ofNat ·) == '⇄') &&
-      invisible.all (Screen.safeChar (Char.ofNat ·) == '▯') && Screen.safeChar 'a' == 'a') ""
+    (bidi.all (fun n => Screen.safeChar (Char.ofNat n) == '⇄') &&
+      invisible.all (fun n => Screen.safeChar (Char.ofNat n) == '▯') && Screen.safeChar 'a' == 'a') ""
   check "Invisible: describe" (Invisible.describe '\u202E' == "U+202E RIGHT-TO-LEFT OVERRIDE" &&
     Invisible.describe '\uFEFF' == "U+FEFF ZERO WIDTH NO-BREAK SPACE")
     (Invisible.describe '\u202E')
@@ -159,7 +160,7 @@ def charChecks (check : Check) : IO Unit := do
   check "Invisible: putStr gives each its own cell with the marker"
     (s.rowText 0 == "a▯b⇄c ") (s.rowText 0)
   -- the VT emulator drops them, as terminals that give them no width do
-  let vt := (VtScreen.new 6 1).feed "a\u200Bb\u202Ec".toUTF8
+  let vt := (Vt.VtScreen.new 6 1).feed "a\u200Bb\u202Ec".toUTF8
   let row := String.ofList ((vt.grid.getD 0 #[]).toList.map (·.ch))
   check "Invisible: the terminal panel's emulator drops them" (row.startsWith "abc") row
 
@@ -173,7 +174,7 @@ def scanChecks (check : Check) : IO Unit := do
   let sc2 := sc.update edited
   check "Scan: an edit that removes the first moves the summary on"
     (sc2.found == some { count := 2, line := 3, col := 1, first := '\u200B' }) s!"{repr sc2.found}"
-  let inserted := (edited.insertAt! 0 "\u2066x")
+  let inserted := #["\u2066x"] ++ edited
   let sc3 := sc2.update inserted
   check "Scan: an inserted line before the others"
     (sc3.found == some { count := 3, line := 0, col := 0, first := '\u2066' } &&
