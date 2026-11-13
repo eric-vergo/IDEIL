@@ -138,8 +138,9 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
       -- a Verso blueprint after all: the usual open
       (s.withCode { v with pending? := none }).openSite o
     else if v.dir.isEmpty then
-      s.generateCodeSite false
-        "No Verso blueprint: generating a blueprint site from the compiled code…"
+      s.generateCodeSite false (if v.forced then
+          "Generating the blueprint site from the compiled code…"
+        else "No Verso blueprint: generating a blueprint site from the compiled code…")
     else
       let (s, cs) := (s.withCode { v with pending? := none }).serveCodeSite v.dir o
       match stale? with
