@@ -18,4 +18,6 @@ Spec: the hot-fix brief (no PLAN-7 block). Preconditions TR10 and FU1 merged (`/
 - [x] 3. BUGS row QA10-FX101; the Testing chapter does not describe the old check (unchanged)
 - [x] 4. Gate: `lake build --wfail` + test executables ok; fuzz FUZZ PASS; ideil-test 1073/0;
       ideil-gui-test 3345/0 (home-leak check clean); style, doc-check, purity, layer, api PASS
-- [ ] 5. Main merged, rebuilt, own tests re-run
+- [x] 5. Main merged (`02596354`; no conflicts, generated files unchanged), `--wfail` build and test
+      executables rebuilt; fuzz stage PASS, ten seeds PASS, ideil-test 1073/0, ideil-gui-test 3482/0,
+      style, purity, layer, doc-check PASS
