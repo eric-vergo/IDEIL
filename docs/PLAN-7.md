@@ -144,11 +144,16 @@ and serve the decided goal of performance parity; they add no new scope.
 - Linux and Windows builds (and the `Platform` record work that would start them).
 - Porting tooling (gates, generators, the acceptance runner) to Lean.
 - The 4.36 toolchain bump for IDEiL itself, before 4.36.0 stable and the String-ordering audit.
-- A plain-LSP fallback that gives older toolchains hover, definition and the rest: they stay limited (decision 6).
 - The full scale campaign (FLT, Sphere Eversion, Mathlib, other-toolchain projects) until the connection allows;
   only the PrimeNumberTheoremAnd test is folded in (section 3.8) and re-run at the end (SC1).
 - The native game player and any game data in the bundle: games are links only (decision 31).
 - The theme fold until Eric says so.
+- The theme designer's colour-blindness view (decision 81): no matrices, no simulation code.
+- Theorem Proving in Lean in the bundle, until a revision matching IDEiL's Lean version exists (decision 86); it
+  is a link in the Library.
+- A frame-rate cap on battery (decision 91): none, as in VS Code.
+- Any port of raylib or GLFW, a renderer in Lean or a vendored copy of raylib: raylib stays the graphics library
+  (decision 92).
 - GMP / LGPL, `USE_GMP=OFF` experiments: the release audit decides.
 - The release-rights audit itself: it is **the gate after this round**, not a package in it (section 6).
 - From the candidate table, also not in this round: lean-beam's MCP hosting for AI agents, the native game player,
@@ -359,8 +364,13 @@ cells are derived (`cols = ⌊pane width / cellW⌋`, the remainder a right padd
 `infoPt` / `splitPt` "only while cells equal the preference" rules and `PxFrame.fitGrid`'s search are removed from
 the GUI path; the editor-group split becomes a ratio. **Goldens are re-baselined once, in one commit, with the
 reason.** Owns: **`Ideil/UI/Layout/*`**, **`Ideil/UI/State/Layout.lean`**, **`Ideil/UI/PxFrame.lean`**, the golden
-references. Acceptance: M1 in full (text x 0 pt, side bar constant until the editor reaches 220 pt, then shrinks to
-170 and snaps); the full stub suite green; FE2's M1 gate switched on; one golden commit.
+references. Narrow windows follow VS Code (decision 76): the root row uses the Code-OSS rule, so panes overflow
+and are clipped and nothing is hidden automatically (`layoutFit` is not used); the editor-group split stays
+proportional; the infoview keeps the part table above (no snap). The two details FE9 left as before — a divider
+drag measured from the divider instead of the press point, and the bottom panel's automatic height capped at 10
+rows instead of a third of the window — follow VS Code through FE13b (decision 85). Acceptance: M1 in full (text x
+0 pt, side bar constant until the editor reaches 220 pt, then shrinks to 170 and snaps); the full stub suite green;
+FE2's M1 gate switched on; one golden commit.
 
 **FE10 — Terminal layout and sessions.** The terminal runs the same `SplitView` in cell units, so `computeBase` and
 the GUI path collapse into one; sessions store pane sizes in points (cells derived) and the split as a ratio, with
@@ -380,11 +390,14 @@ rule), first row = `scrollTopPt / lineH`, the sub-row offset drawn by shifting t
 extra row; hit map (`VM.Hit`), cursor and selection follow the offset; the terminal still scrolls by lines. Owns:
 the editor tile path in `PxFrame.lean` and `Ideil/UI/VM/Hit.lean`, the editor scroll state. Acceptance: M2 in full
 (trace replay equal at 60 and 120 Hz ± 5 %, monotone offsets); clicks land on the drawn row at every sub-row
-offset (stub); goldens unchanged at offset 0.
+offset (stub); goldens unchanged at offset 0. Where FE12 kept a behaviour that differs from VS Code (the space
+under the last whole row left empty at rest; a press on a partly shown row does not scroll), FE13b matches VS Code
+(decision 78).
 
 **FE13 — Pixel scrolling in panes and lists.** The same for the tree, panel lists, quick pick, hover and the
-infoview; the off-by-default smooth-scroll setting (VS Code's 125 ms ease-out, retargeting) as a pure function.
-Acceptance: M2's rows for each surface; the setting off by default and covered by a stub test.
+infoview. Acceptance: M2's rows for each surface. The smooth-scroll setting is not part of FE13: it is FE17's
+(decision 83); the lists FE13 left on whole rows (completion, build output, the Library list), the Welcome page's
+margin and the infoview's offset across goal updates follow VS Code through FE13b (decision 78).
 
 **FE14 — Documentation button and Welcome logo.** An activity-bar item beside Blueprint (`Ideil/UI/PxSide.lean`
 `Item`, `actionAt?`) with its own codicon (Blueprint already uses `book`), opening or focusing the manual's web tab
@@ -436,7 +449,7 @@ split, then the proofs of exactly those fixes and a fuzz stage. IDEiL's own find
 | TR10 | Fuzz stage | M | — | ideil-worker | helper | H3 |
 | TR11 | `proofs/` package, `qa.sh` stage, axiom allow-list, "Proved properties" chapter | S–M | — | ideil-worker | no | V1, V6, V7 |
 | TR12 | Security proof tranche | M | TR1, TR2, TR3, TR6, TR11 | ideil-worker | no | V2, V5 |
-| TR13 | First general proof tranche | M | TR11, FE5, FE8 | ideil-worker | no | V3, V4 |
+| TR13 | First general proof tranche (strict axioms, decision 57) | M | TR11, FE5, FE8, TR12, FX2 | ideil-worker | no | V3, V4 |
 | TR14 | Visible bidirectional and invisible characters | S–M | — | ideil-worker | no | S-10 |
 
 **TR1 — Site server hardening (S-2, S-3).** `Serve.respond` takes its file system as a record (`stat`,
@@ -487,8 +500,12 @@ three suites green under the scratch default; the check added to `accept.sh` as 
 (and the harness default). One pure predicate `allowed : Trust → Cmd → Bool` applied **where every subprocess starts**:
 the job interpreter (`Ideil/UI/App/Jobs.lean`) and the engine bridge's start path (`Ideil/UI/EngineBridge.lean`).
 Restricted mode keeps the tree, editor, lexer highlighting, search, Markdown, images and the text outline; Lake,
-engine, git and blueprint builds are off; the terminal stays (the user's own action). In this package the switch
-defaults to "everything trusted", so behaviour is unchanged until TR8. Owns: **`Ideil/UI/App/Jobs.lean`**,
+engine, git and blueprint builds are off; the terminal stays (the user's own action), and so do Delete to the
+Trash, opening a link in the browser and the terminal's viewer window (decision 69). The folder checked is the one
+where the code runs, the Lake root or the repository top, and a trusted folder covers every folder below it
+(decisions 66 and 67). A built site from an untrusted folder is refused until the folder is trusted (decision 68,
+"Refuse until trusted", built by TR7; TR6 itself landed with "allow viewing"). In this package the switch defaults
+to "everything trusted", so behaviour is unchanged until TR8. Owns: **`Ideil/UI/App/Jobs.lean`**,
 **`Ideil/UI/EngineBridge.lean`** (start path), `Ideil/Project/Trust.lean` (new). Acceptance: unit tests of the
 predicate over every `Cmd`; with the switch on in a test, the marker fixture (a lakefile that writes a marker when
 elaborated) leaves no marker after open, tree, search and preview, and no `lake`, `git` or worker process is
@@ -499,7 +516,9 @@ IDEiL (no new Objective-C): "This folder can run code when IDEiL checks it" with
 the restricted state shown by a banner with a Trust action; loose files the same per file; the terminal UI asks in
 its message line. Trust starts the engine and git at once. **No migration** (decision 26): projects already in the
 recent list are treated like any new folder and each prompts on its next open; nothing writes a trust record
-without an answer. The prompt also gates a Library "Get" (LB3). Owns: the dialog and banner surfaces, `RunWorkspace`
+without an answer. The prompt names the folder whose code would run (decision 66). Every blueprint entry point
+of an untrusted folder leads to the prompt instead of serving its site (decision 68, in the pure model as
+`Effect.site`). The prompt also gates a Library "Get" (LB3). Owns: the dialog and banner surfaces, `RunWorkspace`
 open path. Acceptance: mouse-only GUI script and pty scenario for both answers; a scratch home whose recent list
 names a project prompts on that project's next open and has no trust record before the answer; stub tests for each
 state.
@@ -549,9 +568,15 @@ glob agrees with the old one (fuel) and is linear in steps; `jsStr` output has n
 theorem in the stage, no `sorry`, allow-listed axioms; each named in SECURITY.md's row as "proved by".
 
 **TR13 — First general proof tranche.** From PROVABLE-PROPERTIES §4: the undo / redo laws, buffer invariants for
-every edit, `Rect` facts and the split helpers, the GUI's packed mouse and key words (`bv_decide` over a Lean model of
-the packer); and the feel code as it arrives: the wheel accumulator never loses distance (FE5), `SplitView`'s
-properties (FE8). Batteries in the proofs package only if `String.splitOn` facts need it. Acceptance: as TR12.
+every edit, `Rect` facts and the split helpers, the GUI's packed mouse and key words over a Lean model of the
+packer; and the feel code as it arrives: the wheel accumulator never loses distance (FE5), `SplitView`'s
+properties (FE8). The proofs are strict (decision 57): the three standard axioms only, so **no `bv_decide`** and no
+`native_decide`; the packed words are proved by `decide` on a finite model where it terminates or by bit-vector
+lemmas by hand, or the package states exactly what could not be proved and why. Statements first, proofs second;
+each theorem is about the definition the product calls, with a test or `#guard` showing its hypotheses can be
+met. Every public theorem appears in the "Proved Properties" part (decision 58). Batteries in the proofs package
+only if `String.splitOn` facts need it. After TR12 (both write the proofs package) and FX2 (the edit path it
+proves things about). Acceptance: as TR12.
 
 **TR14 — Visible bidirectional and invisible characters (S-10).** Bidi overrides (U+202A–202E, U+2066–2069),
 zero-width and similar characters (U+200B–200F, U+FEFF) drawn as visible markers in both UIs, as VS Code's
@@ -561,8 +586,11 @@ Acceptance: a Trojan-Source fixture shows the markers in both UIs and one Proble
 ### 3.3 Engine — elaboration parity, kept workers, and lean-beam for 4.36+
 
 Projects on 4.36 or newer get hover, definition, references, completion and goals through the FRO's lean-beam;
-4.35 projects keep IDEiL's own engines; older toolchains stay limited, with a clear message. **Nothing bumps IDEiL's
-own toolchain**: `lean-toolchain`, the lakefiles, the manifests and the forks stay on 4.35.0.
+4.35 projects keep IDEiL's own engines; projects on older toolchains get the same requests through plain
+`lean --server`, with the same client and without Beam's extras (decision 75), and a clear message only for what
+IDEiL's own engines alone offer. A Lake project with no `lean-toolchain` uses elan's default toolchain, read and
+never changed (decision 88). **Nothing bumps IDEiL's own toolchain**: `lean-toolchain`, the lakefiles, the
+manifests and the forks stay on 4.35.0.
 
 **Engine parity first (SCALE-PNT-1 to -4, -9).** The PrimeNumberTheoremAnd test showed that on a real 4.35 project
 IDEiL's own engine is the largest gap to VS Code: elaboration of large files takes 3.3–3.4 × `lake env lean`, and
@@ -583,9 +611,9 @@ file is elaborated as fast as `lean` and stays elaborated. How they relate to th
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
 | EN1 | 4.36 toolchain, test project and lean-beam probe | S | — | ideil-research | no | E5 / decision 6 |
-| EN2 | lean-beam engine: lifecycle, diagnostics, goals, routing | M | EN1 | ideil-worker | no | decision 6 |
-| EN3 | Navigation and completion over lean-beam | M | EN2 | ideil-worker | no | decision 6 |
-| EN4 | Limited mode for older toolchains, with a clear message | S | EN2 | ideil-worker | yes | decision 6 |
+| EN2 | One LSP client for lean-beam and plain `lean --server`: lifecycle, diagnostics, goals, routing | M | EN1 | ideil-worker | no | decisions 6, 75 |
+| EN3 | Navigation and completion on both external routes | M | EN2 | ideil-worker | no | decisions 6, 75 |
+| EN4 | Older toolchains through plain `lean --server`: hardening, messages, projects without `lean-toolchain` | S | EN3 | ideil-worker | yes | decisions 75, 88 |
 | EN5 | Elaboration parity with `lean`, as a measured gate | M | — | ideil-worker | no | SCALE-PNT-1 |
 | EN6 | Per-document workers kept for every open tab, with their memory shown | L | EN5, FE7 | ideil-worker | no | SCALE-PNT-2, -9 |
 | EN7 | Worker memory within reach of `lean` | M | EN5 | ideil-worker | no | SCALE-PNT-3 |
@@ -605,26 +633,38 @@ error behaviour, start-up and per-request latency, memory. Output: `docs/decisio
 interface contract EN2 implements, and what Beam does not answer (EN3 then reports those as limits, it does not
 invent them). Acceptance: the decision file with measured numbers; no change to IDEiL's toolchain files (diff).
 
-**EN2 — lean-beam engine core.** `Ideil/Engine/Beam*.lean` implementing IDEiL's engine interface over lean-beam
-for projects whose toolchain is 4.36 or newer: start in the project with its toolchain (trusted folders only, through
-TR6's chokepoint once it lands), restart, diagnostics, goals, progress, shutdown; the QoS class of FE7; the
-`Content-Length` cap of H2 in `Engine/Client.lean` if Beam reuses that framing. Routing in
-`Ideil/Project/Engines.lean`: 4.35 → today's engines, ≥ 4.36 → Beam, older → the limited external engine. Owns:
+**EN2 — One LSP client, two external routes.** One client (`Ideil/Engine/External.lean`) implementing IDEiL's
+engine interface over Lean's language server, for two routes (decision 75): lean-beam's plugin for projects whose
+toolchain is 4.36 or newer (`Ideil/Engine/Beam.lean`), and plain `lean --server` for older toolchains other than
+the pinned 4.35.0. Start in the project with its toolchain (trusted folders only, through TR6's chokepoint),
+restart, diagnostics, goals, progress, shutdown; the QoS class of FE7; the `Content-Length` cap of H2 in
+`Engine/Client.lean`. Routing in `Ideil/Project/Engines.lean`: 4.35 → today's engines, ≥ 4.36 → Beam, older →
+plain `lean --server`. EN2 took IDEiL's own toolchain for a project with no `lean-toolchain`; decision 88 replaces
+that with elan's default (EN4). Owns:
 `Ideil/Engine/Beam*.lean` (new), **`Ideil/Engine/Client.lean`**, **`Ideil/Project/Engines.lean`**. If EN6 is merged
 first, Beam projects enter its document pool as one member per project; otherwise EN6 adds them. Acceptance:
 engine-suite rows on `beam436` (diagnostics, goals at a position, restart after a kill); elaboration of the
 fixture's largest module within 1.2 × `lean` by EN5's script (the fixture is small); the 4.35 rows unchanged.
 
-**EN3 — Navigation and completion over lean-beam.** Hover, go to definition, find references, completion (and
-rename / code actions where Beam has them), wired to the same UI paths the embedded engine uses. Acceptance: engine
-rows and one GUI script on `beam436` for each request Beam answers; the ones it does not answer listed in the
-decision file and shown as unavailable, not as errors.
+**EN3 — Navigation and completion on both external routes.** Hover, go to definition, find references,
+completion (and rename / code actions where the server has them), wired to the same UI paths the embedded engine
+uses, on the Beam route and on the plain route (decision 75). Acceptance: engine rows and one GUI script on
+`beam436` and on an older installed toolchain for each request the server answers; the ones it does not answer
+listed in the decision file and shown as unavailable, not as errors.
 
-**EN4 — Limited mode, clear message.** For a project on a toolchain other than 4.35 and older than 4.36: a status
-bar mark and a one-time banner naming the toolchain and what works (diagnostics and goals through `lean --server`)
-and what does not (hover, definition, references, completion), with a link to a new user-guide section
-"Toolchains and engines". Acceptance: stub and pty checks on the existing 4.34.1 fixture; the manual section builds;
-FEATURES row.
+**EN4 — Older toolchains through plain `lean --server`, and projects without `lean-toolchain`.** Decision 75
+replaced the "limited mode": EN2 and EN3 give older toolchains the language server's requests. What remains: (1)
+hardening of the older route, request by request against EN3's table of what each server answers (4.36 with Beam,
+4.34.1, 4.8.0, 4.3.0): a request an old server does not answer switches that feature off once with a clear note,
+never an error dialog or a hang; a server that exits or crashes on a request leaves the editor usable and says
+what happened; (2) the wording in one place (`Ideil/Engine/External/Limits.lean`), with a clear message only for
+what IDEiL's own engines alone offer (kernel check, verify, declaration status and the other embedded-only
+features) and a status-bar item naming the toolchain; (3) decision 88: a Lake project with no `lean-toolchain`
+uses elan's default toolchain, which IDEiL reads and never changes; when it is not 4.35.0 the project takes the
+external route; (4) a user-guide section "Toolchains and engines". Tested on toolchains already installed (4.34.1 the
+main fixture, 4.8.0 and 4.3.0 as sanity checks); no downloads. Acceptance: stub, engine and pty checks on those
+fixtures (a missing method, a crashing worker, a project without `lean-toolchain` under a scratch `ELAN_HOME`
+whose default is not 4.35.0); the manual section builds; FEATURES row.
 
 **EN5 — Elaboration parity with `lean` (SCALE-PNT-1, high).** The embedded engine, and so the supervised
 worker, elaborates with `Elab.async` off unless `IDEIL_ELAB_ASYNC=1` (`Ideil/Engine/Embedded.lean` `elabOpts`; the
@@ -646,6 +686,8 @@ reporting loop), the option and thread set-up of **`Ideil/Engine/Worker.lean`**,
 `docs/decisions/WP7-EN5-elab-parity.md`. Acceptance: on the copy, `Wiener.lean`, `IEANTN/Erdos392.lean` and `IEANTN/ZetaAppendix.lean` ≤ 1.1 ×
 `lean`'s median wall time (SCALE-TESTING §1's budget) and the three smaller reference files ≤ 1.2 ×; user + system time ≤ 1.3 × `lean`'s on `ZetaAppendix.lean`; the same diagnostics at the same positions as
 `lean` (16 errors on `ZetaAppendix.lean`); the engine suite and the stub suite green; M11's row in FE2's table.
+The ratio's yardstick is `lean` run with the language server's options, as VS Code runs it (decision 55); the
+figure against plain `lean` is reported beside it. `Elab.inServer` stays on (decision 62).
 
 **EN6 — Per-document workers kept across switches (SCALE-PNT-2 and -9, high and low).** Today the app owns one
 engine (`Ideil/UI/EngineBridge.lean`: "Owns one `Ideil.Engine.Engine`") and the supervised engine respawns its
@@ -680,7 +722,9 @@ and the status bar's per-worker and total memory agree with `ps` sampling within
 (`s1/steps/restart.txt`) keeps the 16 / 9 diagnostics marked stale, says the worker was restarted, and respawns
 within 2 s with the unsaved edit kept; the engine, stub and pty suites green; M12's row in FE2's table.
 
-**EN7 — Worker memory within reach of `lean` (SCALE-PNT-3, medium).** The supervised worker's peak memory is
+**EN7 — Worker memory within reach of `lean` (SCALE-PNT-3, medium).** The yardstick for memory and wall time is
+`lean` run with the language server's options plus the project's own options (decision 55); EN7 switches
+`scripts/elab-parity.sh` and its `--gate` to it and makes the gate check memory too. The supervised worker's peak memory is
 34–38 % above `lean`'s on the same file (`Wiener.lean` 3.07 GB against 2.30 GB, `ZetaAppendix.lean` 3.83 GB against
 2.87 GB). EN6 keeps several workers alive, and with no budget each one's size sets how fast total memory grows with the open tabs. The package measures
 where the difference is (info trees kept for goals — `internal.cmdlineSnapshots` is off on purpose — the request
@@ -797,16 +841,14 @@ inside IDEiL's tree:
    "../LeAnTeX"` resolves to the same sibling folder from the main checkout and from every
    `/Users/eric/Github/IDEIL-wt-*` worktree); on merged main by git at a pinned revision of the private remote (Lake
    clones with Eric's own git credentials on this machine). The bundle build needs nothing else.
-3. **Made public early.** Once the parser and the layout core pass the differential tests (TX1–TX3 merged, their
-   parity reports at zero mismatches on what they claim), the package that reaches that point stops before anything
-   outward-facing and hands back; the overseer asks the owner, and only on his word does the repository become
-   public. The MIT notices for every KaTeX-derived part must be in place first (the notices check, carried by TX5).
-   State: TX2 is done (LeAnTeX head `029de81`) and also delivered the layout scope of TX3: of 12,272 corpus formulas,
-   10,868 are laid out as KaTeX does with none differing, 374 use constructs not yet built, and 1,030 are rejected by
-   both. TX3 therefore does not run as a separate package; its remaining part, the notices check, is carried by TX5,
-   which is running. The publication question for the owner is open and the repository stays private until he
-   answers. Public forks may then depend on it, and TX7's branches are pushed and merged into `sbs`. Until
-   then, fork work for build-time HTML stays on local branches, and nothing public names LeAnTeX.
+3. **Made public after the end-of-round review** (decision 28 as the owner changed it). The parser and the layout
+   core pass the differential tests: TX1 parsed 12,272 of 12,272 corpus formulas as KaTeX does; TX2 delivered the
+   layout scope of TX3 as well; TX5 (LeAnTeX `370b7f8`) lays out all 11,242 formulas it claims as KaTeX does, none
+   differing, and carries the notices check (every KaTeX-derived module names its source; `LICENSE-KaTeX` covers
+   them). TX3 did not run as a separate package. The overseer puts the publication to the owner after the
+   end-of-round review; only on his word does the repository become public, and no agent changes its visibility.
+   Public forks may then depend on it, and TX7's branches are pushed and merged into `sbs`. Until then, fork work
+   for build-time HTML stays on local branches, and nothing public names LeAnTeX.
 4. Work on LeAnTeX runs in worktrees of that repository (`git -C /Users/eric/Github/LeAnTeX worktree add -b
    wt-<pkg> ../LeAnTeX-wt-<pkg>`); the agent's status file still lives in an IDEiL worktree
    (`docs/status/WP7-<pkg>.md`).
@@ -816,11 +858,11 @@ inside IDEiL's tree:
 | TX1 | LeAnTeX repository, differential harness, parser and macro expander | M | — | ideil-worker | no | T1 |
 | TX2 | Layout core I: symbols, fonts, spacing, styles, scripts, fractions, big operators | M | TX1 | ideil-worker | no | T2 |
 | TX3 | Layout core II: accents, delimiters, `\sqrt`, colour, text, phantoms, kerns, rules; stop for publication | M | TX2 | ideil-worker | no | T2 |
-| TX4 | Editor and Markdown-preview back end, replacing the bitmap path | M | TX3, FE11, FE12 | ideil-worker | no | T3 |
+| TX4 | Editor and Markdown-preview back end, replacing the bitmap path; paths drawn by a real renderer | M | TX5, FE11, FE12, FE13 | ideil-worker | no | T3 |
 | TX5 | Layout rest: arrays and environments, stretchy pieces, the rest of the list | M | TX3 | ideil-worker | helper | T4 |
-| TX6 | Math in hovers and the infoview | M | TX4, TX5 | ideil-worker | no | T4 |
+| TX6 | Math in hovers and the infoview; a per-document layout cache | M | TX4, TX5 | ideil-worker | no | T4 |
 | TX7 | Build-time HTML in the Verso forks (pushed only once LeAnTeX is public) | M | TX3 | ideil-forks | no | T5 |
-| TX8 | Remove the web-view math renderer | S | TX6, QA-TX | ideil-worker | yes | T6 |
+| TX8 | Remove the web-view math renderer | S | TX6, QA-TX, DM3 | ideil-worker | yes | T6 |
 | TX9 | Math preview in docstrings inside attributes | S | — | ideil-worker | no | SCALE-PNT-5 |
 
 **TX1 — Harness and parser (stage 1).** The differential harness from the spike (`docs/research/round7/b/texspike/`)
@@ -848,8 +890,15 @@ public.
 **TX4 — Editor back end (stage 3).** `prepareFrame` lays out each formula on screen synchronously (cached by
 source, display, size), so `MathImg`'s pending state, placeholder phase and late re-layout go; `DisplayMap` keeps its
 contract. Formulas are drawn with FE11's fractional glyph and rule operations through the existing C text path
-(KaTeX faces loaded by raylib in C), or, where that is not enough, as bitmaps through the existing in-memory image
-store; no new Objective-C. `IDEIL_MATH_ENGINE=lean|katex|auto` (auto: Lean when it accepts and supports the formula,
+(KaTeX faces loaded by raylib in C); no new Objective-C. FE11's operations have no path: the display list's `path`
+items (the surd of a square root, stacked and stretchy delimiters, stretchy accents and arrows, braces, the strokes
+of `\cancel`) are **drawn by a real renderer, never approximated** — either an anti-aliased scanline rasteriser in
+Lean filling the path at device-pixel scale into the existing in-memory image store (cached by path, size and
+colour, drawn with FE11's sub-point `tile`), or a path operation in new plain C under the 100-line rule; the
+package measures both where it is cheap to, chooses, and records why. Whichever it chooses passes the pixel
+comparison against KaTeX in WebKit on formulas that exercise every path kind, at 1× and 2×. While a theme is
+edited, a formula keeps its previous picture until the one for the new ink colour is ready (the theme designer's
+question 3). `IDEIL_MATH_ENGINE=lean|katex|auto` (auto: Lean when it accepts and supports the formula,
 else today's path). Owns: **`Ideil/UI/MathImg.lean`**, **`Ideil/UI/DisplayMap.lean`**, the math part of
 `prepareFrame`; it runs after FE12 so the editor tile is not shared. Acceptance: first formula after launch ≤ 30 ms,
 a new formula ≤ 0.05 ms layout and drawn in the same frame, the keystroke frame with 420 formulas within one refresh
@@ -862,8 +911,14 @@ the parity report reaches the corpora in full, or the remaining rows are listed.
 
 **TX6 — Hovers and the infoview (stage 4b).** `MathScan` over hover and infoview Markdown; formulas as inline boxes in
 the line layout of `PxHover` / `PxInfoBody` (line height = max of text and formula), display formulas as blocks;
-hit testing of links in hovers kept. Acceptance: a docstring with `$…$` renders in its hover and in the infoview
-(stub + GUI script); clicks on hover links still land.
+hit testing of links in hovers kept. The infoview, the hover and the Markdown preview lay out their whole content
+on every frame today (`Infoview.buildAll`, `layoutLines`; found by FE13: with a 6,000-element `#eval` result or a
+900-item preview only about 10 to 80 of roughly 270 frames moved the view while scrolling): TX6 adds a
+per-document layout cache, keyed by content version, width and font metrics and invalidated by an edit, a resize,
+a theme or zoom change. Acceptance: a docstring with `$…$` renders in its hover and in the infoview (stub + GUI
+script); clicks on hover links still land; a property test that a cached layout equals a fresh one; the feel
+runner's M2 on the infoview, the hover and the Markdown preview at 110 frames per second or more while moving, at
+the load reported, with VS Code's column beside it.
 
 **TX7 — Build-time HTML in the forks (stage 5).** In the verso and verso-blueprint forks, math rendered at site build
 time into KaTeX-compatible HTML, KaTeX's CSS and fonts only, no script; formulas LeAnTeX rejects keep the client path
@@ -884,7 +939,8 @@ preview their formulas); on a copy of `/tmp/pnt7`, a count over the project of d
 math scanner sees equals the 1,598 found by the scale test (or the difference explained); TR10's lexer properties
 (spans in bounds and ordered) green if TR10 is merged, else a property test in the package; goldens unchanged.
 
-**TX8 — Remove the web-view renderer (stage 6).** After TX6 and its QA pass: `c/ideil_gui_math.m`,
+**TX8 — Remove the web-view renderer (stage 6).** After TX6 and QA-TX, the TeX track's pass in the end-of-round
+batch (section 3.9), and after DM3, the last package before it on `scripts/bundle-app.sh`: `c/ideil_gui_math.m`,
 `vendor/katex/page.html`, `katex.min.js` and `MathImg`'s pending protocol removed; ledger and credits updated.
 Acceptance: build and quick gate green; the bundle 600 KB smaller; one Objective-C file fewer in `docs/PURITY.md`.
 
@@ -894,8 +950,8 @@ Acceptance: build and quick gate green; the bundle 600 KB smaller; one Objective
 
 | Item | Licence as the files say | Treatment this round |
 |---|---|---|
-| Theorem Proving in Lean 4 | Apache-2.0 at repository level; the prose is not stated separately | treated as Apache-2.0 with notices: **bundled**, built by IDEiL's Verso pipeline; licence text shipped; attribution in THIRD-PARTY, Credits, the licences chapter; listed for the release-rights audit |
-| Lean Language Reference (4.35.0) | same | same: **bundled**; listed for the audit |
+| Theorem Proving in Lean 4 | Apache-2.0 at repository level; the prose is not stated separately | treated as Apache-2.0; built by LB1 with IDEiL's Verso pipeline, but **not bundled this round** (decision 86: it has no 4.35.0 revision and three Type Classes examples do not elaborate on 4.35.0): a link in the Library until a matching revision exists; listed for the release-rights audit |
+| Lean Language Reference (4.35.0) | Apache-2.0 at repository level; the prose is not stated separately | treated as Apache-2.0 with notices: **bundled**, built by IDEiL's Verso pipeline; licence text shipped; attribution in THIRD-PARTY, Credits, the licences chapter; listed for the release-rights audit |
 | Mathematics in Lean | same | same: **download Library**, first item; licence shown and accepted on Get; trust recorded on Get; listed for the audit |
 | Metaprogramming in Lean 4 | same | treated as Apache-2.0; **link only** this round (not among the decided items); listed for the audit |
 | Functional Programming in Lean | the original is CC BY 4.0 (Microsoft, 2023); the later modifications carry a copyright line for the Lean FRO and no stated licence; the published site shows no licence | **not bundled and not offered for download** until its author answers (the owner asks); a link only |
@@ -912,7 +968,7 @@ after the round, with its licence as found here.
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
 | LB1 | Build TPIL and the Reference (4.35.0) with IDEiL's Verso pipeline | M | — | ideil-forks | no | O3 |
-| LB2 | Bundle the two books, with notices and a place in Help | S–M | LB1, PV3 | ideil-worker | helper | O3 |
+| LB2 | Bundle the Language Reference, with notices and a place in Help; the Library catalogue | S–M | LB1, LB3, PV3, TR9, EN9 | ideil-worker | helper | O3 |
 | LB3 | Library page: Get, Update, Remove, licence gating, trust on Get | M | TR8 | ideil-worker | no | O1 |
 | LB4 | Mathematics in Lean: book tab, exercises in the editor, solutions | M | LB3 | ideil-worker | no | O2 |
 
@@ -922,12 +978,18 @@ manual), loading nothing from the network; "Open in Scratchpad" on each code blo
 link to IDEiL's `lean:` scheme). Built sizes measured and reported. Acceptance: both sites build offline; the
 sizes; a code block opens in IDEiL's scratchpad (GUI script).
 
-**LB2 — Bundle the books.** `bundle-app.sh` copies the built sites; Help ▸ Documentation's tab (and the FE14 button's
-page) lists the manual and the two books; served multi-root by `Serve`; licence texts in the bundle and the notices in
-THIRD-PARTY, Credits and the licences chapter, each saying that the books are Apache-2.0 at repository level and
-the prose is not licensed separately (the audit's row). Nothing else from the licence table enters the bundle.
-Owns: the books block of **`scripts/bundle-app.sh`** (after PV3).
-Acceptance: the bundle opens each book offline in a web tab (the web flow extended; run in the end batch); bundle size delta stated.
+**LB2 — Bundle the Language Reference.** Decision 86: only the Lean Language Reference is bundled; Theorem Proving
+in Lean becomes a link row of the Library catalogue until a revision matching IDEiL's Lean version exists.
+`bundle-app.sh` copies the built Reference site (built by `scripts/books-build.sh` with no network at build time)
+and LB3's catalogue (`mac/library/catalogue.txt`; without it the product's Library says "No Library catalogue in
+this build"); Help ▸ Documentation's tab (and the FE14 button's page) lists the manual and the Reference; served
+multi-root by `Serve`; licence texts in the bundle and the notices in THIRD-PARTY, Credits and the licences chapter,
+saying that the book is Apache-2.0 at repository level and the prose is not licensed separately (the audit's row).
+Nothing else from the licence table enters the bundle. `BUILD-OUTPUTS.json` (PV3) is written after the last change
+to any bundle file and before signing; EN9's block in the script is kept. Owns: the books block of
+**`scripts/bundle-app.sh`** (after PV3 and EN9).
+Acceptance: the bundle opens the Reference offline in a web tab (the web flow extended; run in the end batch); the
+Library shows Theorem Proving in Lean as a link; the product's Library has its catalogue; bundle size delta stated.
 
 **LB3 — Library page.** A Library tab: items with title, authors, licence, source and size; **Get** (shows the
 licence and asks for acceptance, fetches the pinned revision, records trust for the folder through TR7), **Update**
@@ -974,7 +1036,9 @@ its key files, vendored dependencies, raylib version and hashes, compiler, linke
 `BUILD-OUTPUTS.json` (executables hashed with the identity slot zeroed and the signature removed, every other bundle
 file, the manual's tree hash) in every bundle; the identity's hash covers the input manifest;
 `-ffile-prefix-map` for the toolchain path in the C shims and the Lean C compile (S-13); raylib pinned by version and
-hash (the build fails on a different bottle). Owns: **`scripts/bundle-app.sh`**, **`scripts/identity.sh`**,
+hash (the build fails on a different bottle). The bundle's copy of the manual links its Source links to the exact
+commit of the build when it is known (`blob/<commit>`; a dirty tree keeps `main`), a local docs build to `main`
+(decision 60). Owns: **`scripts/bundle-app.sh`**, **`scripts/identity.sh`**,
 **`lakefile.lean`** compile flags. Acceptance: no `/Users/` string in any shipped binary; manifests present and valid;
 the build refuses a mismatched raylib (test with a fake prefix).
 
