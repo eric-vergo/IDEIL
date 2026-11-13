@@ -670,6 +670,9 @@ test_libs
   -- FE9 begin
   | PointLayoutTests PointLayout  -- the GUI's point-first layout: resizes, sashes, derived cells
   -- FE9 end
+  -- FE11 begin
+  | SubPointTests SubPoint  -- the sub-point chrome ops and `ChromeOp.translate`
+  -- FE11 end
   -- FE9b begin
   | PxEmbedTests PxEmbed  -- composed frames embedded in the composed frame
   -- FE9b end
@@ -700,6 +703,9 @@ test_libs
   -- EN6 begin
   | DocumentPoolTests DocumentPool  -- a worker per open tab, kept until the tab closes
   -- EN6 end
+  -- EN2 begin
+  | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
+  -- EN2 end
   -- BP3 begin
   | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
   | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)
@@ -710,3 +716,6 @@ test_libs
   -- TH3 begin
   | ThRecipeTests ThRecipe  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
   -- TH3 end
+  -- TH13 begin
+  | ThScenesTests ThScenes  -- the theme designer's sample scenes
+  -- TH13 end

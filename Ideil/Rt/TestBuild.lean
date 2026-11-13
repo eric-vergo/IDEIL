@@ -34,6 +34,8 @@ def envName : Hook → String
   | .openUrl => "IDEIL_OPEN_URL"
   | .shell => "IDEIL_SHELL"
   | .shellArgs => "IDEIL_SHELL_ARGS"
+  | .guiTileShift => "IDEIL_GUI_TILE_SHIFT"
+  | .guiSubptSample => "IDEIL_GUI_SUBPT_SAMPLE"
 
 /-- The table that reads the real variables. -/
 def table : Table where

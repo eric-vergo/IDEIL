@@ -259,10 +259,11 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_px.c` (code)
 
   Pixel chrome: a store of drawing ops in window points (Lean's `ChromeOp`): rectangles, lines, UI
-  text, icons, images and clip rectangles, replayed every frame. Why not Lean: C: raylib's
-  Rectangle, Vector2 and Color pass by value. Licence: Apache-2.0. Defines `ideil_gui_px_clear`,
-  `ideil_gui_px_op`, `ideil_gui_px_text`, `ideil_gui_px_image`, `meet`, `scissor`, `marker`,
-  `replay`, `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
+  text, icons, images and clip rectangles, and the sub-point ops in signed hundredths of a point
+  (rules, glyphs, canvas blocks, the next op moved), replayed every frame. Why not Lean: C:
+  raylib's Rectangle, Vector2 and Color pass by value. Licence: Apache-2.0. Defines
+  `ideil_gui_px_clear`, `ideil_gui_px_op`, `ideil_gui_px_text`, `ideil_gui_px_image`, `meet`,
+  `scissor`, `marker`, `replay`, `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
 
 : `c/ideil_gui_scale.c` (code)
 
@@ -329,10 +330,13 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_tiles.c` (code)
 
   The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each
-  tile a block of cells (canvas pixels) drawn at a window point (Lean's `PxLayout.tiles`). Why not
-  Lean: C: raylib's DrawTexturePro and DrawRectangleV take structs by value. Licence: Apache-2.0.
-  Defines `ideil_gui_tiles`, `ideil_gui_blit`, `ideil_gui_cursor_pt`, `ideil_gui_cursor_px`,
-  `ideil_gui_set_window`.
+  tile a block of cells (canvas pixels) drawn at a window point (Lean's `PxLayout.tiles`); the
+  sub-point chrome ops (rules, glyphs of the CoreText atlas and its font-file faces, canvas blocks)
+  placed on device pixels; every tile moved by the test hook `IDEIL_GUI_TILE_SHIFT` (set from Lean,
+  test build only). Why not Lean: C: raylib's DrawTexturePro and DrawRectangleV take structs by
+  value. Licence: Apache-2.0. Defines `ideil_gui_tiles`, `ideil_gui_blit_at`,
+  `ideil_gui_tile_shift`, `ideil_gui_blit`, `ideil_gui_rule_sub`, `ideil_gui_glyph_sub`,
+  `ideil_gui_glyph_face`, `ideil_gui_cursor_pt`, `ideil_gui_cursor_px`, `ideil_gui_set_window`.
 
 : `c/ideil_gui_ui.c` (code)
 
@@ -835,8 +839,9 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_ct.m` (code)
 
-  One glyph at a time through CoreText, for the UI and editor text atlas (`c/ideil_gui_uitext.c`).
-  Why not Lean: Objective-C: CoreText and NSFont have no Lean binding. Licence: Apache-2.0. Defines
+  One glyph at a time through CoreText, for the UI and editor text atlas (`c/ideil_gui_uitext.c`),
+  and for the glyph faces of the sub-point glyph op (font files 3 to 31). Why not Lean:
+  Objective-C: CoreText and NSFont have no Lean binding. Licence: Apache-2.0. Defines
   `ideil_ct_set_font`, `base`, `ideil_ct_glyph`, `ideil_ct_metrics`.
 
 : `c/ideil_gui_idle.m` (code)
@@ -1358,7 +1363,8 @@ file := "Test-suites-and-harness"
   `supervised/external` output directly (supervised is the embedded engine in an
   `ideil-engine --serve` worker, so it must agree everywhere). Why not Lean: Shell, not Lean: it is
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
-  `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`.
+  `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`, `suite_rows`,
+  `probe_lane`.
 
 : `tests/build/local_headers.sh` (code)
 
@@ -1422,7 +1428,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `cmp1`.
+  `math`, `half`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 

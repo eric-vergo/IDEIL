@@ -82,6 +82,10 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlPxOp}
 
+{apiDecl IdeilGui.Raylib.rlGlyphFace}
+
+{apiDecl IdeilGui.Raylib.rlTileShift}
+
 {apiDecl IdeilGui.Raylib.rlPxText}
 
 {apiDecl IdeilGui.Raylib.rlPxImage}

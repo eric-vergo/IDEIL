@@ -118,22 +118,11 @@ private def lspCase (b : ByteArray) : LspCase := Reader.run b do
   let cut := stream.size - 1 - cutAt % (stream.size - lastStart)
   return { parts, sizes, cap, stream, lastStart, cut }
 
-/-- Whether a frame's header, cut short, ends in a line of blanks without its newline:
-`readLspBody` takes that line for the blank line that ends the header and throws (the row
-"`readLspBody` throws at a stream that ends in blanks" of `docs/qa/BUGS.md`), where its
-contract says `none`. -/
-private def endsInBlanks (s : ByteArray) : Bool :=
-  let tail := (s.toList.reverse.takeWhile (· != 10)).reverse
-  !tail.isEmpty && tail.all (fun x => x == 32 || x == 9 || x == 13)
-
 /-- Messages framed, read back in reads of any size. -/
 private def lspFrames : Target := {
   name := "lsp-frames"
   doc := "Engine.readLspBody: framed bodies read back whole in reads of any size; caps; cut streams"
   gen := Gen.withParams 8 (Gen.bytesOver allBytes 200)
-  knownOpen := fun b =>
-    let c := lspCase b
-    if endsInBlanks (c.stream.extract c.lastStart c.cut) then some "QA10-TR10-01" else none
   check := fun b => do
     let { parts, sizes, cap, stream, cut, .. } := lspCase b
     let n := parts.length
@@ -146,6 +135,22 @@ private def lspFrames : Target := {
       | none => break
     if got.toList.map (·.toList) != parts.map (·.toList) then
       return some s!"bodies {got.map (·.size)} vs {parts.map (·.size)}"
+    -- 1b. the same through `FrameReader` over reads of those sizes
+    let pos ← IO.mkRef 0
+    let k ← IO.mkRef 0
+    let fr ← Ideil.Engine.Client.FrameReader.new do
+      let p ← pos.get
+      let i ← k.modifyGet fun i => (i, i + 1)
+      let e := min stream.size (p + max 1 (sizes.getD (i % max sizes.size 1) 1))
+      pos.set e
+      return stream.extract p e
+    let mut got2 := #[]
+    for _ in [0:n + 1] do
+      match ← fr.next with
+      | some x => got2 := got2.push x
+      | none => break
+    if got2.toList.map (·.toList) != parts.map (·.toList) then
+      return some s!"FrameReader bodies {got2.map (·.size)} vs {parts.map (·.size)}"
     -- 2. a cap below the first body: refused before its body is read
     let first := parts.headD .empty
     if cap < first.size then

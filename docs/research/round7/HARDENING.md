@@ -156,12 +156,12 @@ would go deeper. No timeouts other than the glob were seen at these sizes.
 
 ### 2.1 What the fuzz stage found (TR10)
 
-Three defects, none a crash; each is marked known-open in the harness so the stage stays green
-until it is fixed (rows in `docs/qa/BUGS.md`):
+Three defects, none a crash; an open one is marked known-open in the harness so the stage stays
+green until it is fixed (rows in `docs/qa/BUGS.md`):
 
 | Id | Where | Finding |
 |---|---|---|
-| QA10-TR10-01 | `Engine/Client.lean` `readLspBody` | a stream that ends on a header line of blanks without its newline throws instead of ending (`none`) |
+| QA10-TR10-01 | `Engine/Client.lean` `readLspBody` | a stream that ends on a header line of blanks without its newline throws instead of ending (`none`). Fixed (EN2): a last header line without its newline ends the reading; the stored case is replayed as a regression case |
 | QA10-TR10-02 | `Lang/MarkdownLex.lean` `inlineToks` | quadratic in unmatched `[`, `![`, `<` on a line (20,000 `[`: 7.3 s); runs for the editor's Markdown highlighting too |
 | QA10-TR10-03 | `Lang/TexUnicode.lean` `approx` | quadratic in the depth of unclosed `\frac{` / `\sqrt{` (50,000: 8.2 s) |
 

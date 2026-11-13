@@ -48,4 +48,6 @@ tag := "api-IdeilGui.Backend-defs"
 
 {apiDecl IdeilGui.statusBarPt}
 
+{apiDecl IdeilGui.subWord}
+
 {apiDecl IdeilGui.cellOf}

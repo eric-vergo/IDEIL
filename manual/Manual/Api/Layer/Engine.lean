@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Manual.Api.Ideil.Engine
+import Manual.Api.Ideil.Engine.Beam
 import Manual.Api.Ideil.Engine.Client
 import Manual.Api.Ideil.Engine.Embedded
 import Manual.Api.Ideil.Engine.Embedded.CodeActions
@@ -40,6 +41,7 @@ The Engine layer: the engine interface and its implementations. Its modules, wit
 module's docstring:
 
 * {ref "api-Ideil.Engine"}[`Ideil.Engine`] — Engines
+* {ref "api-Ideil.Engine.Beam"}[`Ideil.Engine.Beam`] — lean-beam over the external engine
 * {ref "api-Ideil.Engine.Client"}[`Ideil.Engine.Client`] — Engine client core
 * {ref "api-Ideil.Engine.Embedded"}[`Ideil.Engine.Embedded`] — Embedded engine
 * {ref "api-Ideil.Engine.Embedded.CodeActions"}[`Ideil.Engine.Embedded.CodeActions`] — Embedded
@@ -69,6 +71,8 @@ module's docstring:
 * {ref "api-Ideil.Engine.Worker"}[`Ideil.Engine.Worker`] — Engine worker
 
 {include 1 Manual.Api.Ideil.Engine}
+
+{include 1 Manual.Api.Ideil.Engine.Beam}
 
 {include 1 Manual.Api.Ideil.Engine.Client}
 
