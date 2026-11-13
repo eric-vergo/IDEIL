@@ -19,7 +19,8 @@ Run from `LeanTests/Gui.lean`'s `main`. The display-rate pace itself is the back
 2. the step's event poll (`Backend.gatherInput`) comes before the step reads any input, so input
    the poll delivers is drawn in that step's frame, not the next one;
 3. an idle wait that an event ended does not by itself draw a frame: an event that changes
-   nothing (a web page's scroll, a wake-up) draws nothing;
+   nothing (a web page's scroll, a wake-up) draws nothing; after a wait that timed out the next
+   step skips the poll (the queue was empty);
 4. a window resize inside the poll draws a live frame of the state last drawn, and the same step's
    frame is drawn at the new size.
 -/
@@ -102,7 +103,16 @@ def run (check : Check) : IO Unit := do
   check "pace: an idle wait that an event ended draws no frame by itself"
     ((← idles.get) == 2 && !after.contains "end" && !after.any (·.startsWith "begin"))
     s!"{after}"
+  -- an idle wait that timed out saw an empty queue: the next step makes no trip to poll
+  let quietB := paced b log false idles (pure ())
+  let some sh ← IdeilGui.step quietB {} sh | check "pace quiet" false ""; return
+  log.set #[]
+  let some sh ← IdeilGui.step quietB {} sh | check "pace quiet 2" false ""; return
+  check "pace: after an idle wait that timed out the step skips the poll"
+    (!(← log.get).contains "gather") s!"{← log.get}"
+  discard <| Stub.take r
   -- 4. a resize inside the poll: a live frame of the shown state, then this step's at the new size
+  IdeilGui.pollDue.set true  -- (an event ended the last wait: the resize's)
   let shownAt ← IO.mkRef (none : Option Nat)
   let resizing := paced b log false idles do
     r.pixRef.set (1100 * 2, 700 * 2)

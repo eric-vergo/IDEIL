@@ -524,6 +524,11 @@ def screenOf (st : State) (l : Layout := layout st) : Screen :=
 
 /-- The shell last drawn, while the step's event poll runs (a live frame lays it out again). -/
 initialize liveShown : IO.Ref (Option Shell) ← IO.mkRef none
+/-- Whether the next step polls the window system's events: after a drawn frame, a held background
+frame or an idle wait that an event ended. An idle wait that timed out saw an empty queue, so the
+step after it skips the poll (an idle editor makes no extra trip to the main thread); an event
+that comes after the timeout ends the next wait at once. -/
+initialize pollDue : IO.Ref Bool ← IO.mkRef true
 /-- Set by a live frame: the web views as it left them (the loop's next frame starts from them and
 repaints everything). -/
 initialize liveAfter : IO.Ref (Option WebSync) ← IO.mkRef none
@@ -551,9 +556,11 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     -- or an open web tab, does not keep the loop at 60 wakeups a second (the wait itself serves
     -- WebKit's run loop, and a page's events wake it). A held background frame (the engine's
     -- progress at 2 Hz; its messages are still applied as they come) stays wanted.
-    FrameTrace.noteWake (← b.idle ms)  -- the frame trace's wake time
+    let woke ← b.idle ms
+    FrameTrace.noteWake woke  -- the frame trace's wake time
+    pollDue.set (woke || plan matches .hold _)
     return sh
-  | .draw => pure ()
+  | .draw => pollDue.set true
   let mut sh := { sh with activeUntil := now + 500, frameAt := now }
   -- With pixel chrome: the tab strips' scroll as shown (the active tab revealed from there), the
   -- panes' sizes in points,
@@ -691,9 +698,10 @@ def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (
   let pf := platformOf b
   -- The event poll first, so the input that woke the idle wait is read and drawn in this step;
   -- a window resize inside it draws the shown state live (`liveResize`).
-  if sh.prev.isSome then liveShown.set (some sh)
-  b.gatherInput
-  liveShown.set none  -- (the state stays unshared for this step's update)
+  if ← pollDue.get then
+    if sh.prev.isSome then liveShown.set (some sh)
+    b.gatherInput
+    liveShown.set none  -- (the state stays unshared for this step's update)
   -- (the frame trace's step start: after the poll, so live frames are not this frame's work)
   let t0 ← FrameTrace.stamp
   -- After live frames the canvas and the web views are as they left them: repaint from there.

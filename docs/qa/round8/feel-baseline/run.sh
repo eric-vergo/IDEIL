@@ -102,14 +102,15 @@ bottom_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim 0 -400 40 8" >> "$1"; sle
 drag_lines() { sleep "${FEEL_SETTLE:-4}"; echo "drag 420 150 400 300 100 8" >> "$1"; }
 # cpu_lines <file>: after the settle, the app's own CPU time over 10 s (ps -o time=, in 10 ms) to <file>.cpu.
 cpu_lines() {
-  sleep "${IDLE_SETTLE:-12}"; local d p; d="$(dirname "$1")"; p="$(pgrep -n -f "$d/ok.lean")"
+  sleep "${IDLE_SETTLE:-12}"; local d p; d="$(dirname "$1")"
+  p="$(pgrep -f "$d/ok.lean" | while read -r q; do [ "$(ps -o comm= -p "$q" | xargs basename)" = "$(basename "$bin")" ] && echo "$q"; done | head -1)"
   [ -n "$p" ] || { echo "no app" > "$1.cpu"; return; }
   local c0 c1; c0="$(ps -o time= -p "$p")"; sleep 10; c1="$(ps -o time= -p "$p")"
   python3 -I -c '
 import sys
 cs = lambda t: sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.strip().split(":"))))
 ms = round((cs(sys.argv[2]) - cs(sys.argv[1])) * 1000)
-print("cpu_ms_in_10s=%d percent=%.2f" % (ms, ms / 100))' "$c0" "$c1" > "$1.cpu"
+print("cpu_ms_in_10s=%d percent=%.2f pid=%s" % (ms, ms / 100, sys.argv[3]))' "$c0" "$c1" "$p" > "$1.cpu"
 }
 # The wheel scenarios' inject lines (GLFW dy > 0 is up; `l` lines, `p` precise points; ms 0: one frame).
 # notch_lines <file>: 40 single notches down, 30 ms apart.
