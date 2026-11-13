@@ -56,6 +56,11 @@ api: pass. The new `fuzz` stage (TR10, from main) fails on main's own code, not 
 `web-location: shown "/Ð%2F" for the site path "/%c3%90%2F"` (the site-path decoding against TR10's oracle);
 reported to the overseer.
 
+Third merge of main (`12342733`; lakefile test-row conflict with FE7, both kept): `--wfail` build and every
+test executable including `ideil-fuzz`, gui stub 3353 / 0 (split view 31 / 31; one load-timing failure on the
+first run, clean on the re-run), doc-check, style, api: pass. FE3's VS Code M1 figures agree with the core
+(decision file §5).
+
 ## Not run (the round's rule: the full acceptance runs once at the end of the round)
 
 `bash scripts/accept.sh`, the pty stress test (`--quick` skips it).
