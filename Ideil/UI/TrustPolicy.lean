@@ -93,12 +93,12 @@ def AppJob.effect : AppJob → Effect
   | .gitStatus .. | .gitDiff .. | .gitShow .. | .gitRun .. => .git
   | .spawnShell .. | .ptyInput .. | .ptyResize .. | .ptyKill .. => .terminal
   | .deletePath .. | .viewerOpen .. => .tool
+  | .serveSite .. => .site
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
   | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
   | .saveThemeHome .. | .pickPath .. | .checkPath .. | .recordProject .. | .saveRecent ..
   | .saveProjects .. | .saveCommandMru .. | .loadSession .. | .saveSession ..
   | .saveScratchHistory .. | .loadScratchHistory | .createFile .. | .createDir .. | .renamePath ..
-  | .serveSite .. => .site
   | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..

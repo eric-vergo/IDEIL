@@ -1,0 +1,22 @@
+# Workspace trust in the terminal UI (SECURITY S-1): a Lake project opened with an empty trust file
+# asks in a dialog and on the message line; Stay restricted (Esc) records nothing and shows the
+# banner; Workspace: Manage Trust… asks again; Trust records the project and the banner goes.
+env IDEIL_TRUST=$TMP/trust
+run mkdir -p proj && printf 'name = "proj"\n' > proj/lakefile.toml && printf 'def a := 1\n' > proj/A.lean && : > trust
+open $TMP/proj/A.lean 100x30
+expect Trust this folder\?
+expect \(Lake project\)
+expect_row -2 ^Trust proj\? Its code runs when IDEiL checks it
+expect \[Trust\] \[Stay restricted\]
+key Esc
+expect_not Trust this folder
+expect_row 0 Restricted mode: Lean, Lake, Git and the blueprint site are off for proj
+run test ! -s trust
+key F1
+type Manage Trust<Enter>
+expect Trust this folder\?
+key Left Enter
+expect Trusted proj
+expect_not Restricted mode
+run grep -q '/proj$' trust
+assert_alive
