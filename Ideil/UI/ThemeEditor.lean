@@ -79,10 +79,6 @@ def sampleGoals : UIGoals := { goals := #[{
     #[#[{ start := 0, stop := 1, kind := "local" }, { start := 4, stop := 5, kind := "literal" },
                    { start := 8, stop := 9, kind := "local" }]] }] }
 
-/-- The path the editor's gutter treats as the theme sample's (no document has it any more: the
-preview is a whole-app scene). -/
-def samplePath : System.FilePath := "theme_sample.lean"
-
 /-- Draw the theme designer into the editor's area. `drawRow` (`View.drawEditorRow`) is not used:
 the preview is the scene's own frame from the cache. -/
 def draw (scr : Screen) (s : State) (l : Layout)

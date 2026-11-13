@@ -85,24 +85,32 @@ def CardAct.texts : CardAct → String × String
   | .pin => ("p pin", "Pin") | .link => ("l link", "Link") | .source => ("g source", "Source")
   | .fix => ("f fix", "Fix") | .close => ("Esc close", "Close")
 
-/-- The controls of the card's last row for a selection: (column in the card, width in cells,
-action). The row's text is `cardKeys`; the controls are its ` · `-separated parts. -/
-def cardActions (sel : Selection) : Array (Nat × Nat × CardAct) := Id.run do
-  let acts : Array CardAct := match sel with
-    | .seed _ => #[.colour, .close]
-    | .slot .. => #[.colour, .reset, .pin, .link, .source, .fix]
+/-- The card's control rows for a selection, last row last: a seed's `Enter colour · Esc close`;
+a slot's `Enter colour · r reset · p pin` and `l link · g source · f fix` (two rows, so that both
+fit the list column's width). -/
+def cardRows (sel : Selection) : Array (Array CardAct) :=
+  match sel with
+  | .seed _ => #[#[.colour, .close]]
+  | .slot .. => #[#[.colour, .reset, .pin], #[.link, .source, .fix]]
+
+/-- The controls at the foot of the card: (row counted from the card's last, 0 the last; column
+in the card; width in cells; action). The rows' text is `cardKeys`; the controls are its
+` · `-separated parts. -/
+def cardActions (sel : Selection) : Array (Nat × Nat × Nat × CardAct) := Id.run do
+  let rs := cardRows sel
   let mut out := #[]
-  -- the line is drawn one cell in, after two spaces
-  let mut x := 3
-  for a in acts do
-    let w := a.texts.1.length
-    out := out.push (x, w, a)
-    x := x + w + 3
+  for i in [0:rs.size] do
+    -- a row is drawn one cell in, after two spaces
+    let mut x := 3
+    for a in rs[i]! do
+      let w := a.texts.1.length
+      out := out.push (rs.size - 1 - i, x, w, a)
+      x := x + w + 3
   return out
 
-/-- The card's last row in cells: its controls' keys (`  Enter colour · r reset · …`). -/
-def cardKeys (sel : Selection) : String :=
-  "  " ++ " · ".intercalate ((cardActions sel).toList.map fun (_, _, a) => a.texts.1)
+/-- The card's control rows in cells: their controls' keys (`  Enter colour · r reset · …`). -/
+def cardKeys (sel : Selection) : Array String :=
+  (cardRows sel).map fun r => "  " ++ " · ".intercalate (r.toList.map (·.texts.1))
 
 /-- The OKLCH component one of the card's strips sets (GUI). -/
 inductive Comp
@@ -176,7 +184,7 @@ def cardLines (s : State) : Array String := Id.run do
     let pages := (fs.map (·.tab)).foldl (init := #[]) fun acc t =>
       if acc.contains t then acc else acc.push t
     out := out.push s!"  feeds {fs.size} slots on {pages.size} pages, underlined"
-    return out.push (cardKeys te.sel)
+    return out ++ cardKeys te.sel
   | .slot k ch =>
     let st := s.themeSpec.get k
     let v := if ch == .fg then st.fg else st.bg
@@ -196,7 +204,7 @@ def cardLines (s : State) : Array String := Id.run do
             let via := if p.via.isEmpty then "" else s!"via {p.via} "
             out := out.push
               s!"  {via}{side} {p.other} · {verdict p.ratio p.target} · {p.place}"
-    return out.push (cardKeys te.sel)
+    return out ++ cardKeys te.sel
 
 /-- The card's rectangle: under the selected row in the list column, over the rows below it
 (`none` when it is closed or the row is not in view). -/
@@ -212,10 +220,13 @@ def drawCard (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let some r := cardRect? s rg | return scr
   let th := s.theme
   let ls := cardLines s
+  -- the control rows stay at the foot when the lines do not all fit
+  let k := (cardRows s.cur.themeEd.sel).size
   let mut scr := scr
   for i in [0:r.h] do
     scr := scr.fill (r.y + i) r.x r.w { ch := ' ', style := th.popup }
-    let line := if i + 1 == r.h && ls.size > r.h then ls.back!
+    let fromEnd := r.h - 1 - i
+    let line := if fromEnd < k && ls.size > r.h then ls.getD (ls.size - 1 - fromEnd) ""
       else ls.getD i ""
     let st : Style := if i == 0 then { th.popup with bold := true }
       else if line.endsWith "✗" || (line.splitOn "✗ ·").length > 1 then

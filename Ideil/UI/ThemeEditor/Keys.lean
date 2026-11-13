@@ -446,9 +446,10 @@ strips. -/
 def cardPress (s : State) (r : Rect) (dx dy frac : Nat) : State × Array Cmd :=
   let te := s.cur.themeEd
   if dy == 0 && dx + 2 ≥ r.w then (s.setThemeEd { te with cardOpen := false }, #[]) else
-  if dy + 1 == r.h then
-    match (cardActions te.sel).find? fun (x, w, _) => x ≤ dx && dx < x + w with
-    | some (_, _, a) =>
+  if dy + (cardRows te.sel).size ≥ r.h then
+    let fromEnd := r.h - 1 - dy
+    match (cardActions te.sel).find? fun (e, x, w, _) => e == fromEnd && x ≤ dx && dx < x + w with
+    | some (_, _, _, a) =>
       match a with
       | .colour => s.openPicker (if te.sel matches .slot _ .bg then .bg else .fg)
       | .reset => s.resetSel

@@ -106,6 +106,7 @@ import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
 import LeanTests.ThDesigner
+import LeanTests.ThPixel
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -152,10 +153,23 @@ def main : IO UInt32 := do
     ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
     -- TH5 end
+    -- TH6 begin
+    ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    -- TH6 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- TH14 end
+  -- TH6 begin
+  -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
+  if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
+    ThPixel.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- TH6 end
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then

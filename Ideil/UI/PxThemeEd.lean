@@ -49,10 +49,14 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   if rg.area.isEmpty then none
   return { rg, px }
 
-/-- The cell rectangle `r` in points. -/
+/-- The cell rectangle `r` in points: from its first cell's corner to its last cell's, plus one
+cell's whole points, so that every point of it stands for one of its cells. -/
 def Geo.pt (G : Geo) (r : Rect) : PxRect :=
   let (x, y) := G.px.cellPt G.px.tiles r.x r.y
-  ⟨x, y, r.w * G.px.geom.cellW / 100, r.h * G.px.geom.cellH / 100⟩
+  if r.w == 0 || r.h == 0 then ⟨x, y, 0, 0⟩ else
+  let (x1, y1) := G.px.cellPt G.px.tiles (r.x + r.w - 1) (r.y + r.h - 1)
+  ⟨x, y, x1 + G.px.geom.cellW / 100 - min (x1 + G.px.geom.cellW / 100) x,
+    y1 + G.px.geom.cellH / 100 - min (y1 + G.px.geom.cellH / 100) y⟩
 
 /-- The ops of a button in `r` labelled `t` in points: `primary` the primary style, else
 secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. -/
@@ -287,20 +291,21 @@ def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
         (vr.x + vr.w - min (vr.x + vr.w) tx)) 12 wfg)
   -- the pair lines: under the three strips in the GUI (the strips are the picker's painter's)
   let first := 2 + (if s.frontEnd == .gui then stripRows else 0)
-  let body := ls.extract 2 (ls.size - min ls.size 1)
-  for i in [first:cr.h - min cr.h 1] do
+  let k := (cardRows te.sel).size
+  let body := ls.extract 2 (ls.size - min ls.size k)
+  for i in [first:cr.h - min cr.h k] do
     let some t := body[i - first]? | break
     let r := rowR i
     let bad := t.endsWith "✗" || (t.splitOn "✗ ·").length > 1
     out := out.push (.text r.x (mid s r 12) (m.ellipsize 12 400 t.trimAsciiStart.toString r.w) 12
       (if bad then errFg s else wfg))
-  -- the controls of the last row
-  if cr.h ≥ 2 then
-    let y := cr.y + cr.h - 1
-    out := out.push (.rect (b.x + 6) (G.pt ⟨cr.x, y, 1, 1⟩).y (b.w - min b.w 12) 1 line)
-    for (x, w, a) in cardActions te.sel do
-      if x + w > cr.w then break
-      let r := inset (G.pt ⟨cr.x + x, y, w, 1⟩) 0 2
+  -- the control rows at the foot
+  if cr.h > k then
+    let y0 := cr.y + cr.h - k
+    out := out.push (.rect (b.x + 6) (G.pt ⟨cr.x, y0, 1, 1⟩).y (b.w - min b.w 12) 1 line)
+    for (e, x, w, a) in cardActions te.sel do
+      if x + w > cr.w then continue
+      let r := inset (G.pt ⟨cr.x + x, cr.y + cr.h - 1 - e, w, 1⟩) 0 2
       out := out ++ button s r a.texts.2 (a == .colour) 11
   return out
 
@@ -427,13 +432,14 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   if let some cr := cardRect? s rg then
     out := out.push ("theme.card", G.pt cr)
     out := out.push ("theme.card.close", G.pt ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩)
-    for (x, w, a) in cardActions s.cur.themeEd.sel do
+    for (e, x, w, a) in cardActions s.cur.themeEd.sel do
+      if e + 1 > cr.h then continue
       out := out.push (s!"theme.card.button:{a.texts.2.replace "…" ""}",
-        G.pt ⟨cr.x + x, cr.y + cr.h - min cr.h 1, w, 1⟩)
+        G.pt ⟨cr.x + x, cr.y + cr.h - 1 - e, w, 1⟩)
     if s.frontEnd == .gui && (selRgb? s).isSome then
       let (x0, n, minus, plus) := stripCols cr.w
       for k in Comp.all do
-        if k.row + 1 ≥ cr.h then continue
+        if k.row + (cardRows s.cur.themeEd.sel).size ≥ cr.h then continue
         let y := cr.y + k.row
         out := out ++ #[(s!"theme.strip:{k.label}", G.pt ⟨cr.x + x0, y, n, 1⟩),
           (s!"theme.strip:{k.label}.minus", G.pt ⟨cr.x + minus, y, 1, 1⟩),

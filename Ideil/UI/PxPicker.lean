@@ -217,7 +217,7 @@ def stripOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     let o := c.toOkLch
     let (x0, n, minus, plus) := ThemeEditor.stripCols cr.w
     for k in ThemeEditor.Comp.all do
-      if k.row + 1 ≥ cr.h then continue
+      if k.row + (ThemeEditor.cardRows s.cur.themeEd.sel).size ≥ cr.h then continue
       let y := cr.y + k.row
       let lr := G.pt ⟨cr.x + 1, y, 2, 1⟩
       out := out.push (.text lr.x (PxThemeEd.mid s lr 11 600) k.label 11 th.dim.fg 600)

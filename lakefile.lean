@@ -811,3 +811,6 @@ test_libs
   -- TH5 begin
   | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
   -- TH5 end
+  -- TH6 begin
+  | ThPixelTests ThPixel  -- the theme designer's pixel chrome
+  -- TH6 end
