@@ -5,7 +5,7 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
-#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover (default: all)
+#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -16,7 +16,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -180,6 +180,52 @@ for f in $flows; do
         else summary="$summary recover:ok"; rm -rf "$w"; fi
       fi ;;
     # TR4 end
+    # TR6 begin
+    trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
+      # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
+      # preview, build, blueprint, git refresh, restart leave no marker, no .lake, no git call and no lake, git or
+      # worker process (the app's descendants, sampled every 50 ms). Trusted (the folder in the file): all of them run.
+      w="$(mktemp -d /tmp/ideil-t1b-trust.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/marks" "$w/src" "$w/shim"
+      printf 'import Lake\nopen Lake DSL\n\n#eval (IO.FS.writeFile "%s/lakefile" "x" : IO Unit)\n\npackage marker\nlean_lib Marker\n' "$w/marks" > "$w/proj/lakefile.lean"
+      printf 'leanprover/lean4:v4.35.0\n' > "$w/proj/lean-toolchain"
+      printf '# Marker\n\nA project whose code writes a marker when it runs.\n' > "$w/src/README.md"
+      printf '#eval (do IO.FS.writeFile "%s/engine" "x"; pure "marker written" : IO String)\n' "$w/marks" > "$w/src/Marker.lean"
+      cp "$w/src/README.md" "$w/src/Marker.lean" "$w/proj/"
+      ( cd "$w/proj" && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c init.defaultBranch=main init -q \
+        && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git add . \
+        && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=t -c user.email=t@example.invalid commit -qm one ) || { echo "t1b: FAIL (trust: fixture)"; fail=1; }
+      printf '#!/bin/sh\necho "$*" >> "%s/git.log"\nexec %s "$@"\n' "$w" "$(command -v git)" > "$w/shim/git"; chmod +x "$w/shim/git"
+      : > "$w/trust-empty"; printf '%s\n' "$w/proj" > "$w/trust"
+      # trust_sample <out>: the app's descendants' names, every 50 ms, while the app runs
+      trust_sample() {
+        local pid="" i
+        for i in $(seq 1 600); do pid="$(pgrep -f "ideil-gui .*$w/proj/Marker.lean" | head -1)"; [ -n "$pid" ] && break; sleep 0.05; done
+        [ -n "$pid" ] || { echo "no-app" >> "$1"; return; }
+        while kill -0 "$pid" 2>/dev/null; do
+          ps -A -o pid=,ppid=,comm= | awk -v root="$pid" '{ par[$1]=$2; name[$1]=$3 } END { for (p in par) { q=p; while (q in par && q != root && q > 1) q=par[q]; if (q == root && p != root) { n=name[p]; sub(/.*\//, "", n); print n } } }' >> "$1"
+          sleep 0.05
+        done
+      }
+      tenv="IDEIL_ENGINE=supervised IDEIL_GIT=on PATH=$w/shim:$ELAN_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces: GUI_DRIVE_ENV is split at them
+      trust_sample "$w/children-restricted.txt" & sp=$!
+      run tr6_trust_restricted "$w/proj" "$tenv IDEIL_TRUST=$w/trust-empty" "$w/src/Marker.lean" "$w/src/README.md"; rr=$?
+      wait "$sp"
+      kids="$(sort -u "$w/children-restricted.txt" 2>/dev/null | grep -E '^(lake|git|lean|ideil-engine)$' | tr '\n' ' ')"
+      left="$(ls -A "$w/marks"; ls -A "$w/proj" | grep -E '^(\.lake|lake-manifest\.json)$')"
+      gitcalls="$([ -f "$w/git.log" ] && wc -l < "$w/git.log" | tr -d ' ' || echo 0)"
+      if [ "$rr" != 0 ]; then :
+      elif [ -n "$left" ] || [ "$gitcalls" != 0 ] || [ -n "$kids" ] || grep -q no-app "$w/children-restricted.txt" 2>/dev/null; then
+        echo "t1b: FAIL (trust restricted: left '$(echo $left)', git calls $gitcalls, processes '$kids')"; fail=1
+      else
+        trust_sample "$w/children-trusted.txt" & sp=$!
+        if run tr6_trust_trusted "$w/proj" "$tenv IDEIL_TRUST=$w/trust" "$w/src/Marker.lean"; then
+          wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
+          if [ -f "$w/marks/engine" ] && [ -f "$w/marks/lakefile" ] && [ -s "$w/git.log" ] && echo "$kids" | grep -q ideil-engine; then
+            summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; rm -rf "$w"
+          else echo "t1b: FAIL (trust trusted: markers '$(ls -A "$w/marks" | tr '\n' ' ')', git calls $(wc -l < "$w/git.log" 2>/dev/null), processes '$kids')"; fail=1; fi
+        else wait "$sp"; fi
+      fi ;;
+    # TR6 end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done

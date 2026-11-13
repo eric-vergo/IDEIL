@@ -1,0 +1,112 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.ConfigDir
+import Ideil.Project.Setup
+import Ideil.UI.TrustPolicy
+
+/-!
+# Workspace trust: the store on disk
+
+The trust records (`Ideil.UI.TrustStore`: one canonical real path per line, a record covering
+everything below it) live in `IDEIL_HOME/trust`, the settings directory's `trust` file. The
+variable `IDEIL_TRUST` overrides it: `off` switches trust off, an absolute path names another
+file (the test suites' fixture roots, or an empty file for the tests of trust itself); see
+`Ideil.UI.TrustMode.of`. Until trust is switched on by default (`onByDefault`), an unset
+`IDEIL_TRUST` means off.
+
+**The subject of a check** is the directory whose code would run, which is not always the folder
+that is open: for the engine and `lake build` it is the Lake workspace's root (`lake setup-file`
+and `lake build` elaborate that lakefile), else the loose file itself (`workspaceSubject`); for
+git it is the repository's top, the nearest directory at or above the folder with a `.git`
+(git reads that configuration, `gitSubject`). A record on a folder below the subject does not
+cover it.
+
+The checks read the store on every call (a few hundred bytes), so a record written by another
+window counts at once.
+-/
+
+namespace Ideil.Project.Trust
+
+open Ideil.UI
+
+/-- Whether trust is on when `IDEIL_TRUST` is unset: off until every test suite names its trust,
+so that switching it on changes nothing else. -/
+def onByDefault : Bool := false
+
+/-- A mode set by a test main in place of `IDEIL_TRUST` (`none`: the environment decides). -/
+initialize override : IO.Ref (Option TrustMode) ← IO.mkRef none
+
+/-- The trust mode of this process: `override`, else `IDEIL_TRUST` in the settings directory. -/
+def mode : IO TrustMode := do
+  if let some m ← override.get then return m
+  return TrustMode.of (← IO.getEnv "IDEIL_TRUST") (← ConfigDir.dir) onByDefault
+
+/-- The records of `m` (none when trust is off, there is no file, or it cannot be read). -/
+def entries (m : TrustMode) : IO (Array String) := do
+  match m with
+  | .store (some f) => return ((← ConfigDir.readText? f).map TrustStore.parse).getD #[]
+  | _ => return #[]
+
+/-- The canonical spelling of `p`: absolute, symbolic links resolved (`realpath(3)`), so
+`/tmp/x` and `/private/tmp/x` are one path; a path that does not exist stays as given. -/
+def canonical (p : System.FilePath) : IO String := do
+  ConfigDir.canonical (← absolutize p).toString
+
+/-- The trust of path `p` (a folder or a file), from the store. -/
+def levelOf (p : System.FilePath) : IO Trust := do
+  let m ← mode
+  if m == .off then return .unchecked
+  return TrustStore.decide m (← entries m) (← canonical p)
+
+/-- The directory whose code an elaboration or a build of `path` runs: its Lake workspace's root
+(`engineWorkspace?`), else `path` itself (a loose file). -/
+def workspaceSubject (path : System.FilePath) : IO System.FilePath := do
+  match ← (try engineWorkspace? path catch _ => pure none) with
+  | some ws => return ws.root
+  | none => return path
+
+/-- The directory whose configuration git reads in `root`: the nearest one at or above `root`
+with a `.git` (a directory, or a file for a worktree or submodule), else `root`. -/
+def gitSubject (root : System.FilePath) : IO System.FilePath := do
+  let abs ← absolutize root
+  let mut d := abs
+  for _ in [0:64] do
+    if ← (d / ".git").pathExists then return d
+    match d.parent with
+    | some p => if p == d then break else d := p
+    | none => break
+  return abs
+
+/-- The trust for elaborating or building `path` (`workspaceSubject`). -/
+def forWorkspace (path : System.FilePath) : IO Trust := do
+  if (← mode) == .off then return .unchecked
+  levelOf (← workspaceSubject path)
+
+/-- The trust for git in `root` (`gitSubject`). -/
+def forGit (root : System.FilePath) : IO Trust := do
+  if (← mode) == .off then return .unchecked
+  levelOf (← gitSubject root)
+
+/-- The trust store file in use; `none` when trust is off or there is no file. -/
+def file? : IO (Option System.FilePath) := do
+  match ← mode with
+  | .store (some f) => return some f
+  | _ => return none
+
+/-- Record `p` (a folder or a loose file) as trusted, by its canonical path; `false` when there is
+no store file or it could not be written. -/
+def grant (p : System.FilePath) : IO Bool := do
+  let some f ← file? | return false
+  let text := (← ConfigDir.readText? f).getD ""
+  ConfigDir.writeText f (TrustStore.add text (← canonical p))
+
+/-- Remove the record of exactly `p` (records above or below it stay); `false` when there is no
+store file or it could not be written. -/
+def revoke (p : System.FilePath) : IO Bool := do
+  let some f ← file? | return false
+  let some text ← ConfigDir.readText? f | return true
+  ConfigDir.writeText f (TrustStore.remove text (← canonical p))
+
+end Ideil.Project.Trust
