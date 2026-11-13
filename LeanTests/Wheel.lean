@@ -249,10 +249,10 @@ def consumers (check : Check) : IO Unit := do
   check "wheel consumer Welcome: taken, the selected item stays"
     (took && Welcome.selected w' == Welcome.selected w && w'.buf.cur == w.buf.cur) ""
   -- the theme editor's slot list: the rows move, the selected slot (the caret's line) stays
-  let te := (Command.run .openThemeEditor W1Welcome.gui).1
+  let te := (Command.run .openThemeEditor W1Welcome.gui).1.showPage .workbench
   let ta := ThemeEditor.area (layout te)
   consumer check "theme editor list" te (ta.x + 4) (ta.y + 6) .themeList Wheel.cellRowU
-    (fun s => ThemeEditor.listTop s (ThemeEditor.area (layout s))) caret
+    (fun s => ThemeEditor.listTop s s.themeRegions) caret
   -- the completion popup: the rows move, the selected row stays
   let items : Array UICompletionItem := (List.range 40).toArray.map fun i =>
     { label := s!"ab{i}" }

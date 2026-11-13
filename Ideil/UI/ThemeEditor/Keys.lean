@@ -52,13 +52,15 @@ def placeBox (a : Rect) (ax ay : Nat) : Rect :=
   let y := if above ≥ below then a.y else a.y + a.h - h
   ⟨x, y, w, h⟩
 
-/-- The open picker's box: in the list column (and its divider), hanging from the selected row. -/
+/-- The open picker's box: in the list column (and its divider) over the whole height of the
+designer, hanging from the selected row. -/
 def pickerRect (s : State) (l : Layout) : Option Rect :=
   if s.cur.kind != .themeEditor then none else
   s.cur.themeEd.picker.map fun _ =>
     let rg := s.themeRegions l
-    let col : Rect := if rg.list.isEmpty then rg.preview
-      else ⟨rg.list.x, rg.list.y, max rg.list.w (listCols + 1), rg.list.h⟩
+    let a := rg.area
+    let x := if rg.list.isEmpty then a.x else rg.list.x
+    let col : Rect := ⟨x, a.y, min a.w (max rg.list.w (listCols + 1)), a.h⟩
     let y := (selRowY? s rg).getD col.y
     placeBox col col.x y
 
@@ -231,11 +233,15 @@ def fixSel (s : State) : State × Array Cmd :=
       | none => (s.hintMsg s!"{te.sel.name}: no failing pair", #[])
       | some (p, _) =>
         let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
-        let bgSlot := ((paintSlot? p.bg).map (·.1)).getD .editor
+        -- the surface whose value is drawn there (Fix measures against it)
+        let bgSlot := match p.bg.drawn with
+          | .slot b .bg => b
+          | _ => ((paintSlot? p.bg).map (·.1)).getD .editor
         let (s, r) := s.ensureRecipe
         let wasDefault := (s.themeSpec.get fgSlot).fg == .default
         let r' := r.fixPair fgSlot bgSlot p.role.target
-        if r' == r then (s.hintMsg s!"{fgSlot.key}: pinned, or it cannot be fixed", #[]) else
+        if r' == r then
+          (s.hintMsg s!"{fgSlot.key}: pinned, or not an explicit colour Fix can move", #[]) else
         let (s, cmds) := s.applyRecipe r' (.slot fgSlot)
         let note := if wasDefault then " (it gets its own colour, an override)" else ""
         (s.hintMsg s!"Fixed {fgSlot.key} on {bgSlot.key}: lightness only{note}", cmds)

@@ -67,7 +67,8 @@ def jobTable : List (AppJob × Effect) :=
    (.webTabEval 1 "t" "1", .inProcess), (.readThemeFile, .inProcess), (.serveDocs, .inProcess),
    (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess),
    (.checkTrust p true, .inProcess), (.grantTrust #["/w"], .inProcess),
-   (.autoBlueprint p, .blueprint)]
+   (.autoBlueprint p, .blueprint), (.themeOwner .workbench (.cells 1 1) .terminal {} {} {} 0,
+   .inProcess), (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess)]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
 def blueprintTable : List (BlueprintOp × Effect) :=

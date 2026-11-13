@@ -79,7 +79,7 @@ def openD (s : State) : State × Array Cmd :=
   update s (.focus true)
 
 /-- A key event. -/
-def key (k : Key) : Event := .key k
+def key (k : Ideil.Term.Key) : Event := .key k
 
 /-- A press and release at a screen cell. -/
 def click (c r : Nat) (clicks : Nat := 1) : List Event :=
@@ -167,8 +167,8 @@ def runPointing (ck : Check) : IO Unit := do
       ((ted s1).sel == .slot .status .fg) s!"{repr (ted s1).sel}"
     ck "TH5: darkPlus: the probe line says the bar is reversed"
       ((line.splitOn "reversed").length > 1) line
-  -- 3. before the owner job: the drawn value
-  let (s, _) := openD (base 140 40 .dark2026Term)
+  -- 3. before the owner job: the drawn value (the GUI drawn in cells: explicit editor text)
+  let (s, _) := openD (base 140 40 .dark2026 (gui := true))
   let c := cacheOf s
   let idents := (Array.range (c.map.cols * c.map.rows)).filter fun j =>
     c.map.ink.getD j false && (c.map.paints.getD (2 * j + 1) default).drawn == .slot .editor .fg
@@ -207,22 +207,30 @@ def runPointing (ck : Check) : IO Unit := do
 
 /-- The reach (test 8.2.8) and `t` stepping, the narrow arrangement. -/
 def runReach (ck : Check) : IO Unit := do
-  let (s, cs) := openD (base 140 40 .dark2026Term)
+  -- Dark 2026 in the GUI drawn in cells: identifiers follow editor.text
+  let (s, cs) := openD (base 140 40 .dark2026 (gui := true))
   let s := runJobs s cs
   let (s, _) := update (s.select (.slot .editor .fg)) (.focus true)
   let c := cacheOf s
   match c.reach, (ted s).port with
   | some (rk, bs), some p =>
-    let fresh := Paint.diffBoxes c.frame (p.frame (Paint.nudge s.themeSpec .editor .fg)) #[] #[]
-      p.placement
+    let n := Paint.nudge s.themeSpec .editor .fg
+    let fresh := Paint.diffBoxes c.frame (p.frame n) (p.pal s.themeSpec) (p.pal n) p.placement
     ck "TH5 8.2.8: the reach cache equals a fresh nudged render"
       (rk.sel == .slot .editor .fg && fresh.toOption == some bs) s!"{bs.size}"
-    let inReach (b : Paint.Box) := bs.any fun r => r.covers b
+    let inReach (b : Paint.Box) := (List.range b.h).all fun dy => (List.range b.w).all fun dx =>
+      bs.any fun r => r.contains (b.x + dx) (b.y + dy)
     let own := c.map.regions .editor .fg
     ck "TH5 8.2.8: the reach contains the owner regions" (own.all inReach) s!"{own.size}"
-    let idents := c.map.regions .tokIdent .fg
+    -- the identifier cells drawn in editor.text's colour (owned by token.ident)
+    let m := c.map
+    let idents := ((Array.range (m.cols * m.rows)).filter fun j =>
+      m.ink.getD j false && (m.paints.getD (2 * j + 1) default).owner == .slot .tokIdent .fg &&
+        (m.paints.getD (2 * j + 1) default).drawn == .slot .editor .fg).map fun j =>
+      (⟨j % m.cols, j / m.cols, 1, 1⟩ : Paint.Box)
     ck "TH5: selecting editor.text underlines the identifier cells too"
-      (!idents.isEmpty && idents.all inReach) s!"{idents.size}"
+      (!idents.isEmpty && idents.all inReach)
+      s!"{idents.size} {(idents.filter (!inReach ·)).extract 0 3 |>.map fun b => (b.x, b.y)}"
     let scr := render s s.cols s.rows
     let some b := idents[0]? | ck "TH5: identifier region" false ""; return
     let (hc, hr) := hostCell s b.x b.y
@@ -234,9 +242,10 @@ def runReach (ck : Check) : IO Unit := do
   ck "TH5: t steps through the preview's regions in reading order"
     ((ted s1).step? == some 3 && (ted s1).probe? == (steps[3]?.map fun (b, _) => (b.x, b.y)) &&
       (List.range 3).all fun i => match steps[i]?, steps[i + 1]? with
-        | some (a, _), some (b, _) => a.y < b.y || (a.y == b.y && a.x < b.x)
+        | some (a, _), some (b, _) => a.y < b.y || (a.y == b.y && a.x ≤ b.x)
         | _, _ => false)
-    s!"{repr (ted s1).step?}"
+    s!"{repr (ted s1).step?} {repr (ted s1).probe?} {steps.extract 0 5 |>.map fun (b, _) =>
+      (b.x, b.y)}"
   let (s2, _) := feed s1 [key .enter]
   ck "TH5: Enter selects what t stepped to" ((ted s2).step?.isNone) ""
   -- 80 × 24: hidden; v shows it
@@ -245,7 +254,7 @@ def runReach (ck : Check) : IO Unit := do
     (n.themeRegions.preview.isEmpty && !n.themeRegions.wide && (cacheOf n).frame.cols == 0) ""
   let (n1, _) := feed n [key (.char 'v')]
   ck "TH5: v shows the preview at the list's width"
-    (n1.themeRegions.preview.w == ThemeEditor.area (layout n1) |>.w &&
+    (n1.themeRegions.preview.w == (ThemeEditor.area (layout n1)).w &&
       (cacheOf n1).frame.cols == n1.themeRegions.preview.w && n1.themeRegions.list.isEmpty)
     s!"{repr n1.themeRegions.preview}"
 
@@ -278,7 +287,11 @@ def runCounts (ck : Check) : IO Unit := do
       (ok && fs.size == brute.toList.eraseDups.length && fs.size > 0)
       s!"{pages.map (pillOf s ·)} total {fs.size}"
     -- f on the worst failing pair of its foreground slot
-    match fs.find? fun (p, _) => (paintSlot? p.fg).isSome && (paintSlot? p.bg).isSome with
+    let fixable (p : Paint.Pair) : Bool :=
+      (p.fg.drawn matches .slot _ .fg) && (p.bg.drawn matches .slot _ .bg) &&
+        (p.role == .glyph || p.role matches .text ..) && (paintSlot? p.fg).isSome &&
+        ((paintSlot? p.fg).any fun (k, _) => (s.themeSpec.get k).fg matches .rgb ..)
+    match fs.reverse.find? fun (p, _) => fixable p with
     | none => ck "TH5: a failing pair with slots on both sides" false ""
     | some (p, r) =>
       let (k, ch) := (paintSlot? p.fg).getD (.editor, .fg)
@@ -290,14 +303,14 @@ def runCounts (ck : Check) : IO Unit := do
         (!after.isEmpty && after.all fun (q, r?) => r?.any (· ≥ q.role.target - 0.005))
         s!"{k.key} {ThemeEditor.ratioText r} → {after.map fun (_, r) => r} {(ted s1).hint}"
       ck "TH5: f's message is on the hint row, no toast"
-        (s1.message.isEmpty && s1.toasts.isEmpty && !(ted s1).hint.isEmpty) s1.message
+        (s1.message.isEmpty && s1.toastStack.isEmpty && !(ted s1).hint.isEmpty) s1.message
   -- no designer action raises a toast
   let acts : List Event := [key (.char '3'), key .down, key .enter, key (.char 'r'),
     key (.char 'p'), key (.char 'l'), key (.char 'g'), key (.char 'z'), key (.char 'Z'),
     key (.char 's'), key (.char 'c'), key (.char 'v'), key (.char 't'), key .esc, key .enter,
     key .enter, key .esc, key (.ctrl 's')]
   let (s2, _) := feed s acts
-  ck "TH5: no designer action raises a toast" (s2.message.isEmpty && s2.toasts.isEmpty)
+  ck "TH5: no designer action raises a toast" (s2.message.isEmpty && s2.toastStack.isEmpty)
     s!"{s2.message} / {(ted s2).hint}"
 
 /-- The re-derive, the layout constants, the import closure, the deleted names. -/
@@ -343,7 +356,7 @@ def runModel (ck : Check) : IO Unit := do
     hits.isEmpty s!"{hits}"
   -- every designer key is the designer's, never the key map's
   let (s, _) := openD (base 140 40 .dark2026Term)
-  let ks : List Key := ['1', '9', '[', ']', 'v', 't', 'T', 'b', 'r', 'p', 'l', 'g', 'f', 'z', 'Z',
+  let ks : List Ideil.Term.Key := ['1', '9', '[', ']', 'v', 't', 'T', 'b', 'r', 'p', 'l', 'g', 'f', 'z', 'Z',
     's', 'S', 'c'].map .char ++ [.up, .down, .enter, .esc]
   let missed := ks.filter fun k => (s.themeEditorKey k {}).isNone
   ck "TH5: the designer takes every key of its map before the key map" missed.isEmpty

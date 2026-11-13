@@ -113,7 +113,7 @@ def drawRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) : Screen
   let base : Style := if sel then th.popupSel else th.editor
   let mut scr := scr.fill y r.x r.w { ch := ' ', style := base }
   let ratioW := 6
-  let srcW := 9
+  let srcW := 7
   let keyW := r.w - min r.w (2 + 3 + srcW + ratioW + 1)
   let swX := r.x + 2 + keyW
   let srcX := swX + 3
