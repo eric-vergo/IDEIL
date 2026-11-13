@@ -87,6 +87,7 @@ import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.FramePace
+import LeanTests.ScriptIdle
 import LeanTests.DocsButton
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
@@ -592,6 +593,9 @@ def main : IO UInt32 := do
   -- FE8 end
   SearchScaleTests.run ck  -- search box and pickers at scale
   FramePace.run ck  -- the frame loop's pace decision and its event poll
+  -- FE2 begin
+  ScriptIdle.run ck  -- the script's `idle` step asks for no frames
+  -- FE2 end
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   -- TX9 end

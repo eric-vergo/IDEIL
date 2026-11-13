@@ -89,7 +89,10 @@ mouse step at a *named target* is resolved, in the frame it runs, to the centre 
 rectangle ({ref "arch-ui-chrome-targets"}[Named Targets]) and sent as a point event, so the point
 travels the same path through the hit map as a real click; a script naming a target the frame does
 not have fails the run, so a script cannot silently click nothing. `@text:` and `@chrome:` targets
-name the first cell or chrome label showing a text. The driver of the real window
+name the first cell or chrome label showing a text. While steps remain the wrapper asks the loop for a
+frame on every tick, so the frames follow each other at the display's rate; an `idle <ms>` step waits
+without asking, so the loop idles exactly as it does without a script, and idle CPU is measured inside
+such a step or after the last one. The driver of the real window
 ({name}`IdeilGui.Raylib.driver`) saves the screenshots, performs the resizes and writes the
 geometry and targets files a test with real input reads.
 

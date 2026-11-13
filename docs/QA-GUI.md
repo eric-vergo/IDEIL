@@ -330,6 +330,8 @@ Script syntax (`IdeilGui/Script.lean`), one step per line:
 ```
 # comment
 wait <ms>                    hold the following steps for <ms> (wall clock)
+idle <ms>                    as wait, but no frames are asked for meanwhile (the loop idles as
+                             without a script: measure idle CPU inside it or after the last step)
 key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter, Esc, Tab, BS, Del,
                              Up/Down/Left/Right, Home/End, PgUp/PgDn, Space, Slash, Minus, a single
                              character; prefixes C- S- A- in any order (the tests/pty/harness_py.py
