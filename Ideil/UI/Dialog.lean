@@ -49,8 +49,9 @@ inductive DialogAction where
   | replaceAll
   /-- Run a command (the dialog closes first). -/
   | run (c : Command)
-  /-- Delete `p` (the file tree's `Delete…`). -/
-  | deletePath (p : System.FilePath)
+  /-- Delete `p` (the file tree's `Delete…`): to the Trash when `toTrash`, else for good (only
+  from a dialog that says so: no Trash, or VS Code's question after the Trash failed). -/
+  | deletePath (p : System.FilePath) (toTrash : Bool)
 deriving Repr, BEq, Inhabited
 
 /-- A modal dialog: title, body lines, buttons `(label, action)`, the selected button. -/

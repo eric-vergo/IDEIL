@@ -1,0 +1,44 @@
+# The Explorer's Delete when the Trash fails (IDEIL_TRASH names a folder that does not exist, so
+# the move fails): VS Code's question "Failed to delete using the Trash. Do you want to
+# permanently delete instead?" with Cancel selected. Enter (Cancel) deletes nothing; Delete
+# Permanently deletes the folder and its links, and nothing a link names.
+env IDEIL_ENGINE=off
+env IDEIL_TRASH=$TMP/no-such-trash
+write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
+write $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+write $TMP/proj/sub/own.txt mine\n
+write $TMP/outside/precious.txt keep\n
+run ln -s "$TMP/outside" proj/sub/ln && ln -s .. proj/sub/up
+open $TMP/proj/Main.lean 120x40
+key C-b
+expect_row 1 ^   ▸ sub
+key F6
+key Home
+key Down
+key C-p
+type >Explorer: Delete
+key Enter
+expect You can restore this folder from the Trash\.
+key Left
+key Enter
+expect Failed to delete using the Trash\. Do you want to permanently delete instead\?
+expect This action is irreversible!
+expect Delete Permanently
+# Enter: Cancel is selected
+key Enter
+expect_not Failed to delete using the Trash
+run test -f proj/sub/own.txt && test -L proj/sub/ln
+# again, and this time Delete Permanently
+key C-p
+type >Explorer: Delete
+key Enter
+expect You can restore this folder from the Trash\.
+key Left
+key Enter
+expect Failed to delete using the Trash
+key Left
+key Enter
+expect Deleted sub
+run test ! -e proj/sub
+assert_file $TMP/outside/precious.txt keep\n
+assert_file $TMP/proj/Main.lean def main : IO Unit := pure ()\n

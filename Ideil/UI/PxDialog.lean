@@ -79,7 +79,7 @@ def dialogOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   out := out.push (.rect b.x b.y b.w b.h (s.theme.bgOr .widget th.tabActiveBg) 12)
   out := out.push (.stroke b.x b.y b.w b.h (s.theme.fgOr .widgetBorder th.borderLine) 1 12)
   let warn := G.d.buttons.any fun (_, a) =>
-    a == .discard || (match a with | .deletePath _ => true | _ => false)
+    a == .discard || (match a with | .deletePath .. => true | _ => false)
   if m.icons then
     out :=
       out.push (.icon (if warn then Codicon.warning else Codicon.cp "info") (b.x + 20) (b.y + 20) 32

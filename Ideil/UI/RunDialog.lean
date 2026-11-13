@@ -62,8 +62,8 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
   | .replaceAll => (s0.setSearch fun st => { st with phase := .idle }).doReplace
   | .run c => run c s0
   -- the shell deletes, `treeMsg` answers
-  | .deletePath p =>
-    (s0.withMessage s!"Deleting {p.fileName.getD p.toString}…", #[.io (.deletePath p)])
+  | .deletePath p toTrash =>
+    (s0.withMessage s!"Deleting {p.fileName.getD p.toString}…", #[.io (.deletePath p toTrash)])
 
 /-- Keys while a dialog is up: Left / Right / Tab (Shift-Tab) move the selection, Enter runs the
 selected button, Esc the cancel one, the dialog's own keys their button; everything else is

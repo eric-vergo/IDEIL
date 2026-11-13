@@ -97,13 +97,14 @@ def ModuleFile.findSource (f : ModuleFile) : IO FilePath := do
   if ← p.pathExists then return p
   return ""
 
-/-- Every `.ilean` file below `dir`, as (path components below `dir`, file). -/
+/-- Every `.ilean` file below `dir`, as (path components below `dir`, file); a symbolic link to a
+directory is not followed (`Ideil.Rt.IO.isRealDir`), so a link cycle cannot trap the walk. -/
 partial def walk (dir : FilePath) (rel : List String := []) :
     IO (Array (List String × FilePath)) := do
   let mut out := #[]
   let es ← try dir.readDir catch _ => pure #[]
   for e in es do
-    if ← e.path.isDir then
+    if ← Ideil.Rt.IO.isRealDir e.path then
       out := out ++ (← walk e.path (rel ++ [e.fileName]))
     else if e.path.extension == some "ilean" then
       out := out.push (rel ++ [e.fileName], e.path)
@@ -304,14 +305,15 @@ def isStale (f : ModuleFile) : IO Bool := do
   | some s, some i => return s > i
   | _, _ => return false
 
-/-- Every `.lean` file below `dir`, as (path components below `dir`, file). -/
+/-- Every `.lean` file below `dir`, as (path components below `dir`, file); a symbolic link to a
+directory is not followed (`Ideil.Rt.IO.isRealDir`). -/
 partial def walkLean (dir : FilePath) (rel : List String := []) :
     IO (Array (List String × FilePath)) := do
   let mut out := #[]
   let es ← try dir.readDir catch _ => pure #[]
   for e in es do
     if e.fileName.startsWith "." then continue
-    if ← e.path.isDir then
+    if ← Ideil.Rt.IO.isRealDir e.path then
       out := out ++ (← walkLean e.path (rel ++ [e.fileName]))
     else if e.path.extension == some "lean" then
       out := out.push (rel ++ [e.fileName], e.path)

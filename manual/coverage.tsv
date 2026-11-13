@@ -418,6 +418,11 @@ pending	Library Get	library
 pending	Library fetch hardening	arch-sites-library
 pending	Library Update and Remove	library
 # LB3 end
+# FX5 begin
+pending	Delete for good never follows a symbolic link	explorer-files
+pending	Explorer Delete when the Trash fails	explorer-files
+pending	Workspace scan (Go to File, Find and Replace in Files, the sorry scan)	arch-project-files
+# FX5 end
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end

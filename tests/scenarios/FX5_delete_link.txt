@@ -1,0 +1,31 @@
+# The Explorer's Delete with no Trash (the harness's IDEIL_TRASH=off) of a folder that holds
+# symbolic links: to a folder outside the project, to a file outside it, to the project itself
+# (a cycle) and a dangling one. The folder and its links go; nothing a link names is touched
+# (the unit and property checks: LeanTests/FX5Links.lean).
+env IDEIL_ENGINE=off
+write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n
+write $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+write $TMP/proj/sub/own.txt mine\n
+write $TMP/outside/precious.txt keep\n
+write $TMP/outside/nested/deep.txt keep too\n
+run ln -s "$TMP/outside" proj/sub/ln && ln -s "$TMP/outside/precious.txt" proj/sub/f && ln -s .. proj/sub/up && ln -s nowhere proj/sub/dangling
+open $TMP/proj/Main.lean 120x40
+key C-b
+expect_row 0 ^ ▾ proj
+expect_row 1 ^   ▸ sub
+key F6
+key Home
+key Down
+key C-p
+type >Explorer: Delete
+key Enter
+expect Delete sub and everything in it\?
+expect This cannot be undone\.
+key Left
+key Enter
+expect Deleted sub
+run test ! -e proj/sub && test ! -L proj/sub
+assert_file $TMP/outside/precious.txt keep\n
+assert_file $TMP/outside/nested/deep.txt keep too\n
+assert_file $TMP/proj/Main.lean def main : IO Unit := pure ()\n
+assert_file $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n

@@ -78,8 +78,6 @@ tag := "api-Ideil.Project.Library-defs"
 
 {apiDecl Ideil.Project.Library.sizeOf}
 
-{apiDecl Ideil.Project.Library.removeTree}
-
 {apiDecl Ideil.Project.Library.trashOrRemove}
 
 {apiDecl Ideil.Project.Library.partialDir}
