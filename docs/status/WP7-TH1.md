@@ -21,4 +21,8 @@ Branch `wt-th1` in `../IDEIL-wt-th1`, from `040ddb35`. Model: Opus.
 - [x] 4. Docs: decision `docs/decisions/WP7-TH1-colour-core.md`, `docs/THIRD-PARTY.md` section
       (OKLab constants public domain; Machado matrices left out: no stated terms), Core chapter,
       API page
-- [ ] 5. `qa.sh --quick`, main merged, rebuild, own tests again
+- [x] 5. `qa.sh --quick` QA PASS before the merge (load about 27); main (`a7cd43c9`, EN5b) merged at
+      `9dc36053` (lakefile test-library rows of both sides kept; API pages and the Non-Lean chapter
+      regenerated); `lake build --wfail` and every test executable built; `ideil-gui-test` 3598 passed,
+      0 failed; `qa.sh --quick` again on the merged branch: QA PASS (the `unit` stage passed on its
+      automatic retry: "50k first frame < 150 ms" under load, unrelated)
