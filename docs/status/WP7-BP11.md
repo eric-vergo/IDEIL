@@ -24,3 +24,18 @@ here (BP13 moves them).
    fixtures' `.olean` unmaterialised (nothing imports them), so `BlueprintComparator` fails
    until they are rebuilt without the cache (`lake build VersoBlueprintComparatorFixtures`
    after removing their `Challenge.trace`); not caused by this package.
+4. Fork suites on `feat/status-tokens` (`0114c089`): `lake build`, `lake test` exit 0;
+   `generate-test-blueprints.sh` exit 0; `validate-test-blueprints.sh` (the root checkout's
+   browser venv copied in, `UV_OFFLINE=1`): generation and panel checks OK, browser suite
+   6 failed, 100 passed, 102 skipped: the same six failures as BP10's baseline (diffed), plus the
+   two new graph-colour tests passing (chromium) and skipped (firefox). The new browser tests
+   fail on the Rokicki site built at `08e77690` (no status classes) and pass on both sites built
+   at the branch.
+5. Test copies rebuilt at `0114c089` (`vbp build --reproducible` exit 0 both). Captures in
+   `docs/qa/round8/bp11/` (graph light/dark before/after for both sites, the Noperthedron
+   Summary overview before/after, computed colours per node as JSON). Light graph captures are
+   byte-identical before and after; every node's computed light colours are unchanged. Dark:
+   all 58 Rokicki and 69 Noperthedron nodes changed (table in the decision file).
+6. Fork: `feat/status-tokens` merged into `sbs` (`887c5f1f`, tree equal to the branch); pushed
+   `feat/status-tokens` and `sbs` to `origin` only. Pins not moved (BP13). Decision file
+   `docs/decisions/WP7-BP11-status-tokens.md`; FEATURES row added.
