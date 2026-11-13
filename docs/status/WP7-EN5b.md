@@ -22,3 +22,14 @@ Branch `wt-en5b` in `/Users/eric/Github/IDEIL-wt-en5b` (from `6718e57a`). Test c
 ## Steps
 
 - [x] Worktree, symlinks, build directories cloned.
+- [x] Setup.lean: record, stamps (four root files, mtime + size), one `lake env printenv` beside
+      `setup-file`, `startSetup`, `checkFile` (utility), `lateVerdict` / `judge`, `plugins` parsed.
+- [x] Engines.lean: `ProjectInfo.setup?/check?/checkFile?`, `withCheck`, `recheck`, `lateVerdict?`.
+- [x] Bridge: Poll step 1b (late warning; one restart via shutdown + `openOp`), `switchOp` recheck
+      behind `engineAllowed`.
+- [x] Tests `LeanTests/LakeReuse.lean` (engine-unit 401/0), probe `LeanTests/LakeReuseProbe.lean`
+      (`ideil-engine-test --lake-reuse-probe`); parent worktree `IDEIL-wt-en5b-base` (remove at end).
+- [x] Precompiled evidence on rok5 (plugins, not dynlibs, in Lake 5) -> decision written.
+- [x] Docs: decision file, Engine + Project chapters, FEATURES row, BUGS rows.
+- [ ] Measurements (script `/tmp/en5b-measure.sh`, output `/tmp/en5b-measure.txt`).
+- [ ] api-coverage, purity chapter, qa.sh --quick, main merged.

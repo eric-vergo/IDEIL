@@ -74,15 +74,19 @@ take the editor down with it.
 : The search path
 
   {name}`Ideil.Project.searchPath` asks Lake which `.olean` roots a file's imports live in:
-  `lake --no-build setup-file` first (`--no-build` makes it fail at once when an import is out of
-  date, so a project that was never built reports "run build" instead of starting a long build),
-  `lake env printenv LEAN_PATH` when that fails, and always `LEAN_SRC_PATH` for go to definition.
-  The project's own library directories are appended, so that a worker started for a file that
-  imports only Mathlib can still open the project's next file. Results are cached per workspace
-  and file together with the modification times of the lakefile and the manifest; a changed
-  configuration runs Lake again. Every call has a timeout. A workspace whose dependencies are not
-  downloaded runs no Lake at all ({name}`Ideil.Project.missingDeps`): Lake would start downloading,
-  and that is Build's job.
+  `lake --no-build setup-file` (`--no-build` makes it fail at once when an import is out of
+  date, so a project that was never built reports "run build" instead of starting a long build)
+  and, beside it, one `lake env printenv`, whose `LEAN_PATH` stands in when `setup-file` fails and
+  whose `LEAN_SRC_PATH` serves go to definition. The project's own library directories are
+  appended, so that a worker started for a file that imports only Mathlib can still open the
+  project's next file. The same lookup fills the project's record, from which a later file of the
+  project starts its engine at once while its own `setup-file` runs behind
+  ({ref "arch-engine-start"}[Starting in a Lake Project]). Results are cached per workspace and
+  file, records per workspace, in the app's process only, together with the modification times
+  and sizes of the root's `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and
+  `lean-toolchain`; a changed configuration runs Lake again. Every call has a timeout. A workspace
+  whose dependencies are not downloaded runs no Lake at all ({name}`Ideil.Project.missingDeps`):
+  Lake would start downloading, and that is Build's job.
 
 : Sources of other modules
 
