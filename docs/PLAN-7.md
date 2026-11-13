@@ -1793,8 +1793,8 @@ point 3); until he says yes, TX7 is developed on local branches only, and nothin
 - **LeAnTeX** (decisions 27 and 28): the private repository `eric-vergo/LeAnTeX` is created by TX1 with
   `gh repo create --private` (approved; no other agent creates a repository). Agents commit on branches in its
   worktrees and never push it; the overseer merges and pushes to the private remote. Making it public is the owner's
-  call, asked by the overseer when the parser and layout core pass the differential tests, with the KaTeX MIT notices
-  in place first; no agent changes its visibility. Until it is public, no fork branch that depends on it is pushed and
+  call, asked by the overseer after the end-of-round review (decision 28), with the KaTeX MIT notices in place
+  first; no agent changes its visibility. Until it is public, no fork branch that depends on it is pushed and
   nothing public names it.
 - **Code-OSS and KaTeX ports**: the credit goes in the module docstring's *References* and `docs/THIRD-PARTY.md`
   from the first commit (the four-line file header stays as the style gate wants it); logic is ported, not text.
@@ -1815,17 +1815,24 @@ Each row is judged in the end batch (section 3.9): the full acceptance on main f
 then one QA pass per track and the reviews, then the fix packages. A package's own gate is the quick gate of
 section 2.
 
-| Track | Done when |
-|---|---|
-| Feel | M1–M12 measured on IDEiL and VS Code on the same Mac, file and window; every IDEiL gate at or within its target in `accept.sh`; FX-FE2 merged; Eric's hand checks (wheel, trackpad, momentum, resize) listed with results |
-| Trust | TR1–TR4 findings closed with tests; workspace trust on by default with the prompt; every suite migrated; the product bundle without hooks; TR12's theorems in the `proofs` stage; the fuzz stage green; SECURITY.md rows updated with "fixed in" and "proved by" |
-| Engine | elaboration within 1.1 × `lean` on the large PrimeNumberTheoremAnd files (M11) and worker memory within 1.1 × (EN5, EN7); a worker per open file kept for every open tab, its memory shown (M12, EN6); references never "none" while checking and project-wide (EN8); the 4.36 fixture has diagnostics, goals and every request lean-beam answers, through engine rows and a GUI script; older toolchains show the limited message; 4.35 unchanged; IDEiL's toolchain files untouched |
-| Scale | SC1's re-run marks every SCALE-PNT row fixed, improved with its number, or open with a reason; FX-SC merged |
-| Blueprint | the black box gone in IDEiL's web view; node pages on both real blueprints; any built project gets a generated site behind trust; the scaffold builds |
-| TeX | LeAnTeX parity reports at every stage; the editor, preview, hovers and infoview draw math without the web view (`auto`), within the performance budget; docstrings inside attributes previewed (TX9); the web-view renderer removed; TX7 pushed if the owner made LeAnTeX public, else on local branches |
-| Library | TPIL and the Reference open offline from the bundle; the Library page gets, updates and removes on a local source with licence gating and trust; Mathematics in Lean's flow works |
-| Provenance | excerpts and checked roles in every Architecture chapter with the ratchet; manifests in the bundle; Verify This Build reports "matches"; the two-folder GUI rebuild compared; the source link points at the private repository |
-| Close | imports narrowed and tests renamed with behaviour unchanged; CL2's full run green; the report and hand-off written; agent definitions and AGENT-RULES current |
+| Track | Done when | Merged and measured so far (source; load at the time) |
+|---|---|---|
+| Feel | M1–M12 measured on IDEiL and VS Code on the same Mac, file and window; every IDEiL gate at or within its target in `accept.sh`; FE13b and FE17 merged; FX-FE2 merged; Eric's hand checks (wheel, trackpad, momentum, resize, smooth scrolling) listed with results | Merged: FE1–FE15, FE9b, FU1, FX2, FX7. FE2's table (`WP7-FE2.md`, shared machine): launch 324–536 ms (VS Code 800), M3 median 4.1–8.0 ms, M12 0 re-elaborations, idle CPU 0.9 %; M2's distance rows and M1's text x (0 pt, FE9 and FE10) are failing-mode gates. Frames: 110–118 a second back to back (FE6, load 3–18), 117.5–118.8 while panes scroll (FE13, load 25–41), 99 against 110 while the editor scrolls (FE12, not met). Large files (500,001 lines): a key 4.9–5.1 ms median, open 95–115 ms (FX2, load 14–15); far jumps 2.6–3.9 ms (FX7, load 7–8). Open: M7 197 ms against VS Code's 91 (FX3); M5 13.0 s against 7.8 s on PartialSums (FE2, before EN9 made the shared-runtime worker the default) |
+| Trust | TR1–TR4 findings closed with tests; workspace trust on by default with the prompt; every suite migrated; the product bundle without hooks; TR12's theorems in the `proofs` stage; the fuzz stage green; recovery like VS Code (TR15); SECURITY.md rows updated with "fixed in" and "proved by" | Merged: TR1–TR11, TR14, TR4b, FX5. Trust on by default since TR8, every suite through one set-up; the product build has none of the 16 hook names (TR9); fuzz 35 targets at seed 7 (TR10, FX1). Open: TR12, TR13, TR15, FX8 |
+| Engine | elaboration within 1.1 × `lean` (run with the language server's options, decision 55) on the large PrimeNumberTheoremAnd files (M11) and worker memory within 1.1 × (EN5, EN7); a worker per open file kept for every open tab, its memory shown (M12, EN6); references never "none" while checking and project-wide (EN8); the 4.36 fixture has diagnostics, goals and every request lean-beam answers; older toolchains get the language server's requests through plain `lean --server` with clear messages for what only IDEiL's engines offer (EN4); a project without `lean-toolchain` on elan's default; the shared-runtime worker with its fallback (EN9); 4.35 unchanged; IDEiL's toolchain files untouched | Merged: EN1, EN2, EN3, EN5, EN5b, EN6, EN7, EN8, EN9. Large files 1.0–1.1 × `lean` with the server's options, 1.0–1.25 × plain `lean` (EN5, load 60–90 after a reboot); worker memory 1.00 × and wall 0.78–1.05 × against `lean` with the server's and the project's options on Wiener, Erdos392, ZetaAppendix (EN7, load 13–45); Back to a checked file 0.3 s, tab switches 150–220 ms (EN6, load 8.9–11.4 for the jump run); a blueprint chapter 1.16 × `lean` with its plugins (EN9, load 9–20); a later file's engine starts 20–43 ms after the open (EN5b); external routes: engine lanes beam436, 4.34.1, 4.8.0 and 4.3.0 green (EN2, EN3). Not met under load: the 1.1 × wall-time gate of `elab-parity.sh` (EN7, EN9); EN2's 1.2 × on the tiny 4.36 fixture (2.2 ×, the server's fixed start cost). Open: EN4 |
+| Scale | SC1's re-run marks every SCALE-PNT row fixed, improved with its number, or open with a reason; FX-SC merged | SC1 not run (it runs on a quiet machine in the end batch) |
+| Blueprint | the black box gone in IDEiL's web view; node pages on both real blueprints; any built project gets a generated site behind trust; the scaffold builds; the Project Stats page on every site | Merged: BP1, BP2, BP3, the stats chain (BP8–BP11, BP13, BP16). Extraction reproduces the research's counts (81 / 232 Rokicki, 180 / 489 Noperthedron in the compatible view; BP3); the stats page on both test sites (BP13). Running: BP4. Open: BP5, BP6, BP7 |
+| TeX | LeAnTeX parity reports at every stage; the editor, preview, hovers and infoview draw math without the web view (`auto`), within the performance budget, paths by a real renderer; docstrings inside attributes previewed (TX9); the web-view renderer removed; TX7 pushed if the owner made LeAnTeX public, else on local branches | Merged: TX1, TX2 (with TX3's layout scope), TX5, TX9; all 11,242 claimed formulas laid out as KaTeX does (TX5). Running: TX4. Open: TX6, TX7, TX8 |
+| Library | the Reference opens offline from the bundle; Theorem Proving in Lean a Library link (decision 86); the Library page gets, updates and removes on a local source with licence gating and trust; Mathematics in Lean's flow works | Merged: LB1 (both books build offline: Reference 235 pages, TPIL 15), LB3. Open: LB2, LB4 |
+| Provenance | excerpts and checked roles in every Architecture chapter with the ratchet; manifests in the bundle; Verify This Build reports "matches"; the two-folder GUI rebuild compared; the source link points at the private repository at the build's commit | Merged: PV1, PV3, PV5. Open: PV2, PV4 |
+| Theme | the "Preview first" designer in both UIs with the preview drawn by the app's own code (TH15); the Check page; VS Code import and export; the light and dark pair following macOS; the terminal asked for its colours; the 41 slots drawn; designer timing within section 10 of the record on a quiet machine; the docs and screenshots | Merged: TH1–TH6, TH5b, TH13, TH14. Provenance 3.59 ms median (TH14, load 12); a seed nudge 1.21 ms (TH5, load 14), 1.96 ms with 587 pairs re-scored in the GUI (TH6, load 12); designer keys 1.3–4.7 ms median, worst p95 4.9 ms against 4 ms (TH5b, load 10.8). Running: TH15. Open: TH7, TH8, TH9, TH12, TH16, TH10 |
+| Disk image | the image opens in the Blueprint window; read back independently (DM4); the owner's hand check | Open: DM1–DM4 |
+| Close | imports narrowed and tests renamed with behaviour unchanged; CL2's full run green; the report and hand-off written; agent definitions and AGENT-RULES current | Open: CL1–CL3 |
+
+Every timing above was taken on the shared machine at the load shown. The end batch re-measures on a quiet
+machine at least: M10 and M11, the 1.1 × gate of `elab-parity.sh` on the three large files, M5 in the GUI with the
+shared-runtime worker, FE12's frames while scrolling, FX7's keys during the background lexing, TH5b's slowest key,
+TH14's provenance p95 inside the gate, EN2's 1.2 × on a larger 4.36 module, and every timing row of SC1.
 
 ### Additions to the acceptance scripts
 
@@ -1838,7 +1845,14 @@ section 2.
 | `accept.sh` | Verify This Build on the fresh bundle; no `/Users/` in shipped binaries | PV3, PV4 |
 | `accept.sh` | books open offline in the web flow | LB2 |
 | `qa.sh` | `proofs` stage (build, axiom allow-list) | TR11 |
-| `qa.sh` | `fuzz` stage (fixed seed, fixed count) | TR10 |
+| `qa.sh` | `fuzz` stage (fixed seed, fixed count) with `fuzz-build` | TR10 |
+| `qa.sh` | `icon-sync` (`mac-icon.py --check`) | LG1 |
+| `qa.sh` | `trust-suites`, `toolchain-suites` (every suite's trust and toolchain set-up) | TR8, TR5 |
+| `qa.sh` | `auto-blueprint` (the extractor on its fixture) | BP3 |
+| `qa.sh` / `accept.sh` | `provenance` (the manifests without building a bundle) | PV3 |
+| `qa.sh` / `accept.sh` | `th-provenance` (the theme designer's provenance; quick-gate presets, the full matrix in `accept.sh`) | TH14 |
+| `accept.sh` | `product-static`, `product-launch`; `trust-marker`, `trust-fsmonitor`; `elan-default` | TR9, TR8, TR5 |
+| `bundle-app.sh --dmg` | the read-back of the designed disk image | DM3 |
 | `qa.sh` / docs gate | excerpt and role checks, ratchet | PV1 |
 | engine suite | `beam436` rows; limited-mode rows on the 4.34.1 fixture | EN2–EN4 |
 | LeAnTeX | parity report and "no regression" gate in its own test run; IDEiL's math rows for `IDEIL_MATH_ENGINE` | TX1–TX4 |
