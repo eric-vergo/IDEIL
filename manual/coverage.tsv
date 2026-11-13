@@ -375,9 +375,17 @@ command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets
 pending	Theme recipes: seeds, the 188-slot rule table	arch-ui-themes-recipes
 # TH3 end
+# BP3 begin
+command	blueprintExtract	blueprint-from-code
+pending	Auto-blueprint data from a project's build	arch-sites-autobp
+pending	Auto-blueprint cache	caches
+# BP3 end
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end
 # FE11 begin
 pending	Sub-point drawing (GUI)	arch-term-layers
 # FE11 end
+# TR9 begin
+pending	Two builds of one tree	arch-gui-launch
+# TR9 end

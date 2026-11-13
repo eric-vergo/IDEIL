@@ -1,0 +1,524 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.AutoBlueprintCore
+import Ideil.Project.AutoBlueprintCache
+import Ideil.Project.Ilean
+import Ideil.Project.Trust
+import Ideil.Engine.Supervised
+import Ideil.Engine.Worker
+
+/-!
+# Auto-blueprint: a project's declarations and their dependencies, from its build
+
+The data of a generated blueprint for any built Lake project, without a blueprint in it and
+without writing into it: per module its declarations (`AutoBlueprintCore.Node`: kind, range,
+signature, docstring, status, axioms, the declarations it uses and the external constants), and
+the uses of those declarations the module's `.ilean` file records. `run` answers for a project
+root:
+
+1. **Trust.** Reading the modules imports them, which runs the project's `initialize` code, so
+   nothing happens unless the workspace may run its code (`Trust.forWorkspace` permits
+   `Effect.blueprint`): in restricted mode `run` answers `Summary.refused` and starts nothing.
+2. **The modules** (`plan`): the built modules of the root package and of its path packages
+   (`lake-manifest.json` entries of type `path`); a module that imports Verso (`Verso*`), directly
+   or through another such module, is a document, not code, and is left out; of two modules that
+   declare the same name (they cannot be imported together) the later is skipped, with the
+   modules that import it. Source modules without build output are reported (`Ilean.unbuilt`).
+3. **The cache** (`dir`, `IDEIL_AUTOBP`): one JSON per module under
+   `<cache>/<hash of the root's real path>/modules/`, keyed by the `.hash` files Lake writes next to
+   the module's `.olean`, `.olean.server`, `.olean.private` and `.ilean` (the toolchain and
+   `AutoBlueprintCore.formatTag` with them), and an `index.json`. Only the modules whose key
+   changed are read again; with every key unchanged no process starts.
+4. **The extraction** of the changed modules: for a project on IDEiL's toolchain a worker
+   (`ideil-engine --serve`, the supervised engine's executable and spawn path) started for this
+   request alone and ended after it, so the imported environment never stays in a document's
+   worker; for another toolchain the extractor's own source (`coreSource`) under that toolchain's
+   `lean --run`, at utility class.
+
+The cache directory's rules (`IDEIL_AUTOBP`, `IDEIL_HOME`, `IDEIL_CONFIG`, the platform's cache
+folder) are in `Ideil.Project.AutoBlueprintCache`; the test executables set `disabled`, and the pty
+harness sets `IDEIL_AUTOBP=off`.
+
+## Main definitions
+
+* `run`: the whole request; `Summary` its answer, `Entry` one module's data.
+* `plan`: the modules, the documents, the skipped and the unbuilt ones.
+* `coreSource`: the extractor's text, for the script route.
+-/
+
+namespace Ideil.Project.AutoBlueprint
+
+open Lean System Ideil.Rt.IO Ideil.Engine.Protocol
+open Ideil.Project.AutoBlueprintCore (Node ModuleOut Result Request formatTag)
+
+/-- The extractor's source, compiled into IDEiL: the script route runs it, with a `main`
+appended, under the project's toolchain. -/
+def coreSource : String := include_str "AutoBlueprintCore.lean"
+
+/-- The script route's file: `coreSource` and a `main` that calls `scriptMain`. -/
+def scriptText : String :=
+  coreSource ++ "\nunsafe def main (args : List String) : IO UInt32 :=\n" ++
+    "  Ideil.Project.AutoBlueprintCore.scriptMain args\n"
+
+/-- The format tag of `index.json`. -/
+def indexTag : String := "ideil-autobp-index-1"
+
+/-- The format tag of a module's file. -/
+def moduleTag : String := "ideil-autobp-module-1"
+
+/-! ### The modules -/
+
+/-- A package whose code is the project's: the root package (`""`) or a path package. -/
+structure Package where
+  /-- `""` for the root package, else the name in `lake-manifest.json`. -/
+  name : String
+  /-- Its directory. -/
+  dir : FilePath
+  deriving Inhabited, Repr, BEq
+
+/-- The path packages of `lake-manifest.json`'s text (`type` `path`), directories relative to
+`root`. -/
+def pathPackages (root : FilePath) (manifest : String) : Array Package := Id.run do
+  let some j := (Json.parse manifest).toOption | return #[]
+  let some ps := (j.getObjValAs? (Array Json) "packages").toOption | return #[]
+  let mut out := #[]
+  for p in ps do
+    if (p.getObjValAs? String "type").toOption != some "path" then continue
+    let (some name, some d) := ((p.getObjValAs? String "name").toOption,
+        (p.getObjValAs? String "dir").toOption) | continue
+    let d : FilePath := if d.startsWith "./" then (d.drop 2).toString else d
+    out := out.push { name, dir := if (d : FilePath).isAbsolute then d else root / d }
+  return out
+
+/-- A built module of the project, with what its `.ilean` file says. -/
+structure Mod where
+  /-- The module's files. -/
+  file : Ilean.ModuleFile
+  /-- The package it belongs to (`""`: the root package). -/
+  package : String
+  /-- Its direct imports. -/
+  imports : Array Name
+  /-- The names it declares. -/
+  declared : Array String
+  /-- Its `.ilean` data. -/
+  ilean : Option Server.Ilean
+  deriving Inhabited
+
+/-- What `plan` found. -/
+structure Plan where
+  /-- The modules to read, in order: the root package's, then each path package's. -/
+  code : Array Mod
+  /-- Modules left out as documents (they import Verso). -/
+  documents : Array Name
+  /-- Modules left out, with the reason. -/
+  skipped : Array (Name × String)
+  /-- Source modules without build output. -/
+  unbuilt : Array Name
+  /-- The `.olean` directories of the root, its packages and its path packages. -/
+  searchPath : Array FilePath
+  deriving Inhabited
+
+/-- Whether a module name belongs to Verso (a document genre: Verso, VersoManual,
+VersoBlueprint, …). -/
+def isVersoModule (m : Name) : Bool := (m.getRoot.toString (escape := false)).startsWith "Verso"
+
+/-- The modules whose imports reach a module `seed` holds, through `mods`, plus `seed`'s own
+(a fixpoint over the direct imports). -/
+def closeOver (mods : Array Mod) (seed : Name → Bool) : NameSet := Id.run do
+  let mut out : NameSet := {}
+  let mut changed := true
+  while changed do
+    changed := false
+    for m in mods do
+      let n := m.file.module
+      if out.contains n then continue
+      if seed n || m.imports.any fun i => out.contains i || seed i then
+        out := out.insert n
+        changed := true
+  return out
+
+/-- The modules of the project at `root` (see the module docstring). -/
+def plan (root : FilePath) : IO Plan := do
+  let manifest := (← ConfigDir.readText? (root / "lake-manifest.json")).getD ""
+  let pkgs := #[{ name := "", dir := root : Package }] ++ pathPackages root manifest
+  let mut mods : Array Mod := #[]
+  for p in pkgs do
+    for f in ← Ilean.packageModules p.name p.dir do
+      let i? ← try some <$> Ilean.load f catch _ => pure none
+      let imports := match i? with
+        | some i => i.directImports.map fun ii => ii.module.toName
+        | none => #[]
+      let declared := match i? with
+        | some i => i.decls.foldl (init := #[]) fun acc n _ => acc.push n
+        | none => #[]
+      mods := mods.push { file := f, package := p.name, imports, declared, ilean := i? }
+  -- documents: modules that import Verso, directly or through another document
+  let docs := closeOver mods fun n => isVersoModule n
+  let code := mods.filter fun m => !docs.contains m.file.module
+  -- two modules that declare one name cannot be imported together: the later one is skipped
+  let mut seen : Std.HashMap String Name := {}
+  let mut clash : Array (Name × String) := #[]
+  for m in code do
+    match m.declared.findSome? fun d => (seen.get? d).map (d, ·) with
+    | some (d, other) => clash := clash.push (m.file.module, s!"declares {d} as {other} does")
+    | none => for d in m.declared do seen := seen.insert d m.file.module
+  let clashSet : NameSet := clash.foldl (·.insert ·.1) {}
+  let dropped := closeOver code fun n => clashSet.contains n
+  let skipped := clash ++ (code.filter fun m =>
+      dropped.contains m.file.module && !clashSet.contains m.file.module).map fun m =>
+    (m.file.module, "imports a skipped module")
+  let code := code.filter fun m => !dropped.contains m.file.module
+  let mut unbuilt := #[]
+  for p in pkgs do
+    let built := (mods.filter fun m => m.package == p.name && !docs.contains m.file.module).map
+      fun m => { m.file with package := "" }
+    unbuilt := unbuilt ++ (← Ilean.unbuilt p.dir built)
+  let mut searchPath := #[]
+  for (_, d) in ← Ilean.packages root do searchPath := searchPath.push (Ilean.libDir d)
+  for p in pkgs do
+    unless p.name.isEmpty do searchPath := searchPath.push (Ilean.libDir p.dir)
+  return { code, documents := (mods.filter fun m => docs.contains m.file.module).map
+             (·.file.module),
+           skipped, unbuilt, searchPath }
+
+/-- The cache key of module `m` read by `toolchain`: the `.hash` files Lake writes next to its
+`.olean`, `.olean.server`, `.olean.private` and `.ilean` (size and modification time of the
+`.olean` when Lake wrote none). -/
+def keyOf (toolchain : String) (m : Mod) : IO String := do
+  let olean := m.file.ilean.withExtension "olean"
+  let mut parts := #[formatTag, toolchain]
+  for ext in ["olean", "olean.server", "olean.private", "ilean"] do
+    let f : FilePath := m.file.ilean.withExtension (ext ++ ".hash")
+    if let some t ← ConfigDir.readText? f then parts := parts.push s!"{ext}={t.trimAscii}"
+  if parts.size == 2 then
+    let st ← stat olean
+    parts := parts.push s!"olean@{st.size}:{st.mtimeSec}.{st.mtimeNsec}"
+  return ";".intercalate parts.toList
+
+/-! ### One module's data -/
+
+/-- A use of a declaration in a module, from its `.ilean` file. -/
+structure Ref where
+  /-- The declaration used. -/
+  name : String
+  /-- Where (LSP: 0-based lines, UTF-16 columns). -/
+  range : Lsp.Range
+  /-- The declaration the use is in. -/
+  parent : Option String := none
+  deriving ToJson, FromJson, Inhabited, BEq, Repr
+
+/-- One module's data: what `run` returns and what a module's file in the cache holds. -/
+structure Entry where
+  /-- `moduleTag`. -/
+  format : String := moduleTag
+  /-- The cache key (`keyOf`). -/
+  key : String
+  /-- The module. -/
+  module : Name
+  /-- Its package (`""`: the root package). -/
+  package : String
+  /-- Its source file, relative to the root (`""` when not found). -/
+  source : String
+  /-- Its declarations. -/
+  data : ModuleOut
+  /-- The uses of the project's declarations in the module, by position. -/
+  refs : Array Ref
+  deriving ToJson, FromJson, Inhabited
+
+/-- The uses of the declarations `names` that module `m`'s `.ilean` file records. -/
+def refsOf (m : Mod) (names : Std.HashSet String) : Array Ref := Id.run do
+  let some i := m.ilean | return #[]
+  let mut out := #[]
+  for (id, info) in i.references do
+    let .const _ n := id | continue
+    unless names.contains n do continue
+    for l in info.usages do
+      out := out.push { name := n, range := l.range, parent := l.parentDecl? }
+  let pos (r : Ref) : Nat × Nat := (r.range.start.line, r.range.start.character)
+  return out.qsort fun a b =>
+    (pos a).1 < (pos b).1 || ((pos a).1 == (pos b).1 && (pos a).2 < (pos b).2)
+
+/-- `p` relative to `root` (`p` itself when it is not below). -/
+def relTo (root p : FilePath) : String :=
+  let r := root.toString ++ "/"
+  if p.toString.startsWith r then (p.toString.drop r.length).toString else p.toString
+
+/-! ### Running the extractor -/
+
+/-- How long an extraction may take before its process is ended (`IDEIL_AUTOBP_TIMEOUT_MS`,
+default ten minutes: a cold import of a Mathlib-sized closure). -/
+def timeoutMs : IO Nat := do
+  return ((← IO.getEnv "IDEIL_AUTOBP_TIMEOUT_MS").bind String.toNat?).getD 600000
+
+/-- The lines of `fd` into `tail` (the last 20), until it ends. -/
+def drain (fd : Fd) (tail : IO.Ref (Array String)) : IO Unit := do
+  let rd ← LineReader.new fd
+  repeat
+    let some l ← rd.next | break
+    tail.modify fun t => (if t.size ≥ 20 then t.extract 1 t.size else t).push l
+  fd.close
+
+/-- Waits for `t` at most `ms`; `none` on timeout. -/
+def waitFor {α : Type} (t : Task (Except IO.Error α)) (ms : Nat) : IO (Option α) := do
+  let deadline := (← IO.monoMsNow) + ms
+  repeat
+    if ← IO.hasFinished t then return some (← IO.ofExcept t.get)
+    if (← IO.monoMsNow) ≥ deadline then return none
+    IO.sleep 50
+  return none
+
+/-- The extraction in a worker started for it: `Req.autoBlueprint` to `ideil-engine --serve` with
+the project's `.olean` directories as its search path; the worker is shut down after the answer
+(killed on a timeout). Returns the error text on failure. -/
+def viaWorker (searchPath : Array FilePath) (req : Request) : IO (Except String Unit) := do
+  let exe ← Ideil.Engine.Supervised.findWorker
+  let args : Ideil.Engine.Worker.Args := { searchPath }
+  let child ← spawn { cmd := exe, args := args.toList, stdin := .piped, stdout := .piped,
+                      stderr := .piped }
+  let (some stdin, some stdout, some stderr) := (child.stdin?, child.stdout?, child.stderr?)
+    | child.kill; return .error "worker spawn: missing pipe"
+  let tail ← IO.mkRef #[]
+  let _ ← IO.asTask (prio := .dedicated) (drain stderr tail)
+  let reader ← IO.asTask (prio := .dedicated) do
+    let rd ← LineReader.new stdout (maxLine := 1024 * 1024)
+    let mut answer : Option Resp := none
+    repeat
+      let some l ← rd.next | break
+      match decodeLine (α := Msg) l with
+      | .ok (.resp 1 r) => answer := some r; break
+      | _ => pure ()
+    return answer
+  let send (id : Nat) (r : Req) : IO Unit :=
+    try stdin.writeAll (encodeLine ({ id, req := r } : ReqMsg) ++ "\n").toUTF8 catch _ => pure ()
+  send 1 (.autoBlueprint req.modules req.own req.out req.compat)
+  let answer ← waitFor reader (← timeoutMs)
+  send 2 .shutdown
+  stdin.close
+  let finished ← waitFor (← IO.asTask child.wait) 3000
+  if finished.isNone then child.kill
+  let why := "\n".intercalate (← tail.get).toList
+  match answer with
+  | some (some (.autoBlueprint ..)) => return .ok ()
+  | some (some (.error e)) => return .error e
+  | some _ => return .error s!"the worker ended without an answer{if why.isEmpty then "" else
+      ": " ++ why}"
+  | none =>
+    child.kill
+    return .error s!"no answer within {(← timeoutMs) / 1000} s"
+
+/-- The extraction under another toolchain: `scriptText` under `bin/lean --run` with `LEAN_PATH`
+the project's `.olean` directories, at utility class. `work` holds the script and the request.
+Returns the error text on failure. -/
+def viaScript (bin : FilePath) (searchPath : Array FilePath) (req : Request) (work : FilePath) :
+    IO (Except String Unit) := do
+  let script := work / "AutoBlueprintScript.lean"
+  let reqFile := work / "request.json"
+  writeFile script scriptText
+  writeFile reqFile (toJson req).compress
+  let sysroot := (bin.parent.map (·.toString)).getD ""
+  let child ← spawn {
+    cmd := (bin / "lean").toString, args := #["--run", script.toString, reqFile.toString]
+    cwd := some work, stdin := .null, stdout := .piped, stderr := .piped, qos := .utility
+    env := #[("LEAN_PATH", some (":".intercalate (searchPath.map (·.toString)).toList)),
+             ("LEAN_SYSROOT", some sysroot)] }
+  let (some stdout, some stderr) := (child.stdout?, child.stderr?)
+    | child.kill; return .error "lean --run: missing pipe"
+  let out ← IO.mkRef #[]
+  let err ← IO.mkRef #[]
+  let _ ← IO.asTask (prio := .dedicated) (drain stdout out)
+  let _ ← IO.asTask (prio := .dedicated) (drain stderr err)
+  match ← waitFor (← IO.asTask child.wait) (← timeoutMs) with
+  | some 0 => return .ok ()
+  | some c =>
+    let why := "\n".intercalate ((← err.get) ++ (← out.get)).toList
+    return .error s!"lean --run exited with code {c}: {why}"
+  | none =>
+    child.kill
+    return .error s!"no answer within {(← timeoutMs) / 1000} s"
+
+/-! ### The request -/
+
+/-- Options of `run`. -/
+structure Options where
+  /-- Read every module again, whatever the cache holds. -/
+  force : Bool := false
+  /-- Add the research experiment's view (`AutoBlueprintCore.Compat`) to each module read. -/
+  compat : Bool := false
+  deriving Inhabited, Repr
+
+/-- The answer to `run`. -/
+structure Summary where
+  /-- The data is complete for the modules listed. -/
+  ok : Bool
+  /-- Workspace trust refused the request (restricted mode). -/
+  refused : Bool := false
+  /-- One line for the message line. -/
+  message : String
+  /-- The project's root. -/
+  root : FilePath
+  /-- Where the data was written (`none`: memory only). -/
+  dir : Option FilePath := none
+  /-- `worker`, `lean --run <toolchain>` or `cache`. -/
+  route : String := ""
+  /-- Modules read in this run. -/
+  extracted : Nat := 0
+  /-- Modules taken from the cache. -/
+  cached : Nat := 0
+  /-- Modules left out as documents. -/
+  documents : Array Name := #[]
+  /-- Modules left out, with the reason. -/
+  skipped : Array (Name × String) := #[]
+  /-- Source modules without build output. -/
+  unbuilt : Array Name := #[]
+  /-- Declarations of all modules. -/
+  declarations : Nat := 0
+  /-- Statement edges. -/
+  statementEdges : Nat := 0
+  /-- Proof edges. -/
+  proofEdges : Nat := 0
+  /-- Declarations with a `sorry` of their own. -/
+  sorryHere : Nat := 0
+  /-- Declarations that depend on a `sorry` elsewhere. -/
+  dependsOnSorry : Nat := 0
+  /-- Time to import (ms; 0 from the cache). -/
+  importMs : Nat := 0
+  /-- Time to extract (ms; 0 from the cache). -/
+  extractMs : Nat := 0
+  /-- The whole request (ms). -/
+  totalMs : Nat := 0
+  deriving Inhabited, Repr
+
+/-- `s` with the totals of `entries`. -/
+def Summary.withTotals (s : Summary) (entries : Array Entry) : Summary := Id.run do
+  let mut s := { s with declarations := 0, statementEdges := 0, proofEdges := 0, sorryHere := 0,
+                        dependsOnSorry := 0 }
+  for e in entries do
+    for n in e.data.nodes do
+      s := { s with
+        declarations := s.declarations + 1
+        statementEdges := s.statementEdges + (n.uses.filter (·.kind == "statement")).size
+        proofEdges := s.proofEdges + (n.uses.filter (·.kind == "proof")).size
+        sorryHere := s.sorryHere + (if n.status == "sorry-here" then 1 else 0)
+        dependsOnSorry := s.dependsOnSorry + (if n.status == "depends-on-sorry" then 1 else 0) }
+  return s
+
+/-- The index of a project's data (`index.json`). -/
+def indexJson (canon : String) (toolchain : String) (s : Summary) (entries : Array Entry) : Json :=
+  Json.mkObj [
+    ("format", indexTag), ("root", canon), ("toolchain", toolchain),
+    ("modules", toJson (entries.map fun e => Json.mkObj [
+      ("module", toJson e.module), ("package", e.package), ("source", e.source),
+      ("file", "modules/" ++ moduleFileName e.module),
+      ("declarations", e.data.nodes.size)])),
+    ("documents", toJson s.documents),
+    ("skipped", toJson (s.skipped.map fun (m, why) =>
+      Json.mkObj [("module", toJson m), ("reason", why)])),
+    ("unbuilt", toJson s.unbuilt),
+    ("declarations", s.declarations), ("statementEdges", s.statementEdges),
+    ("proofEdges", s.proofEdges), ("sorryHere", s.sorryHere),
+    ("dependsOnSorry", s.dependsOnSorry)]
+
+/-- The message line's text for a finished run. -/
+def Summary.line (s : Summary) : String :=
+  let unbuilt := if s.unbuilt.isEmpty then "" else
+    s!"; {s.unbuilt.size} module{if s.unbuilt.size == 1 then "" else "s"} not built"
+  s!"Auto-blueprint: {s.declarations} declarations, {s.statementEdges + s.proofEdges} \
+    dependencies in {s.extracted + s.cached} modules{unbuilt}"
+
+/-- The auto-blueprint data of the project at `root` (see the module docstring): the summary
+and one `Entry` per module. `cacheDir?` replaces `dir` (`some none`: memory only). -/
+def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option FilePath) := none) :
+    IO (Summary × Array Entry) := do
+  let t0 ← IO.monoMsNow
+  let root ← match ← (try engineWorkspace? root catch _ => pure none) with
+    | some ws => pure ws.root
+    | none => absolutize root
+  let base : Summary := { ok := false, message := "", root }
+  let trust ← Trust.forWorkspace root
+  unless trust.permits .blueprint do
+    return ({ base with refused := true, message := Ideil.UI.Trust.refusal .blueprint }, #[])
+  let ws? : Option Workspace ← (try find? root catch _ => pure none)
+  let toolchain := ((ws?.bind (·.toolchain?)).getD ideilToolchain).trimAscii.toString
+  let p ← plan root
+  let base := { base with documents := p.documents, skipped := p.skipped, unbuilt := p.unbuilt }
+  if p.code.isEmpty then
+    return ({ base with message := "Auto-blueprint: no built module of this project; build it \
+      first" }, #[])
+  let canon ← ConfigDir.canonical root.toString
+  let cache? := (← match cacheDir? with
+    | some d => pure d
+    | none => dir).map (projectDir · canon)
+  -- the modules whose cached data is current
+  let mut keys : Std.HashMap Name String := {}
+  let mut entries : Std.HashMap Name Entry := {}
+  for m in p.code do
+    let k ← keyOf toolchain m
+    keys := keys.insert m.file.module k
+    if opts.force then continue
+    let some d := cache? | continue
+    let some text ← ConfigDir.readText? (d / "modules" / moduleFileName m.file.module) | continue
+    if let .ok e := (Json.parse text >>= fromJson? : Except String Entry) then
+      if e.key == k then entries := entries.insert m.file.module e
+  let todo := p.code.filter fun m => !entries.contains m.file.module
+  let own := p.code.map (·.file.module)
+  let mut s := { base with cached := p.code.size - todo.size, extracted := todo.size,
+                           route := "cache" }
+  if !todo.isEmpty then
+    let work ← createTempDir
+    let out := work / "result.json"
+    let req : Request := { modules := todo.map (·.file.module), own, out := out.toString,
+                           compat := opts.compat }
+    let foreign := toolchain != ideilToolchain
+    let bin? ← match ws? with
+      | some ws => toolchainBin? ws
+      | none => pure none
+    let r ← if foreign then
+        match bin? with
+        | some bin => do
+          s := { s with route := s!"lean --run ({toolchain})" }
+          viaScript bin p.searchPath req work
+        | none => pure (.error s!"the project's toolchain {toolchain} is not installed")
+      else do
+        s := { s with route := "worker" }
+        viaWorker p.searchPath req
+    let res ← match r with
+      | .ok () => do
+        let text ← try readFile out catch e => do removeAll work; throw e
+        pure (Json.parse text >>= fromJson? : Except String Result)
+      | .error e => pure (.error e)
+    removeAll work
+    match res with
+    | .error e =>
+      let ms := (← IO.monoMsNow) - t0
+      return ({ s with message := s!"Auto-blueprint failed: {e}", totalMs := ms }, #[])
+    | .ok r =>
+      s := { s with importMs := r.importMs, extractMs := r.extractMs }
+      for mo in r.modules do
+        let some m := p.code.find? (·.file.module == mo.module) | continue
+        let src ← m.file.findSource
+        entries := entries.insert mo.module {
+          key := keys.getD mo.module "", module := mo.module, package := m.package,
+          source := if src.toString.isEmpty then "" else relTo root src, data := mo, refs := #[] }
+  -- the uses recorded in the `.ilean` files, for the modules read now
+  let names : Std.HashSet String := entries.fold (init := {}) fun acc _ e =>
+    e.data.nodes.foldl (fun a n => a.insert n.name.toString) acc
+  for m in todo do
+    if let some e := entries.get? m.file.module then
+      entries := entries.insert m.file.module { e with refs := refsOf m names }
+  let ordered := p.code.filterMap fun m => entries.get? m.file.module
+  let fin := { s.withTotals ordered with ok := ordered.size == p.code.size, dir := cache?,
+                                         totalMs := (← IO.monoMsNow) - t0 }
+  let fin := { fin with message := if fin.ok then fin.line else
+    s!"Auto-blueprint: {p.code.size - ordered.size} modules without data" }
+  if let some d := cache? then
+    for e in ordered do
+      if todo.any (·.file.module == e.module) then
+        discard <| ConfigDir.writeText (d / "modules" / moduleFileName e.module)
+          (toJson e).compress
+    discard <| ConfigDir.writeText (d / "index.json")
+      (indexJson canon toolchain fin ordered).compress
+  return (fin, ordered)
+
+end Ideil.Project.AutoBlueprint

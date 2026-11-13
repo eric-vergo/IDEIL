@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.ConfigDir
 import Ideil.Project.Setup
+import Ideil.Rt.TestHooks
 import Ideil.UI.TrustPolicy
 
 /-!
@@ -11,7 +12,8 @@ import Ideil.UI.TrustPolicy
 
 The trust records (`Ideil.UI.TrustStore`: one canonical real path per line, a record covering
 everything below it) live in `IDEIL_HOME/trust`, the settings directory's `trust` file. The
-variable `IDEIL_TRUST` overrides it: `off` switches trust off, an absolute path names another
+variable `IDEIL_TRUST` overrides it: `off` switches trust off (in the test build only,
+`Ideil.Rt.TestHooks.trustOffAllowed`; the product ignores it), an absolute path names another
 file (the test suites' fixture roots, or an empty file for the tests of trust itself); see
 `Ideil.UI.TrustMode.of`. Trust is on by default (`onByDefault`): an unset `IDEIL_TRUST` means the
 settings directory's `trust` file, and no records at all when there is no settings directory
@@ -48,6 +50,7 @@ initialize override : IO.Ref (Option TrustMode) ← IO.mkRef none
 def mode : IO TrustMode := do
   if let some m ← override.get then return m
   return TrustMode.of (← IO.getEnv "IDEIL_TRUST") (← ConfigDir.dir) onByDefault
+    (← Ideil.Rt.TestHooks.trustOffAllowed)
 
 /-- The records of `m` (none when trust is off, there is no file, or it cannot be read). -/
 def entries (m : TrustMode) : IO (Array String) := do

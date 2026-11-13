@@ -9,6 +9,7 @@ import Ideil.Kernel.Route
 import Ideil.Engine.Embedded.Status
 import Ideil.Core.Version
 import Ideil.Rt.Qos
+import Ideil.Project.AutoBlueprint
 
 /-!
 # The `ideil-engine` tool
@@ -40,6 +41,7 @@ output.
     ideil-engine [--engine E] --header-cycles N FILE
     ideil-engine [--engine supervised] [--timeout MS] --watch N FILE [--then FILE2]
     ideil-engine --export FILE
+    ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
                          [--interp] [--goal-timeout MS]
 
@@ -73,6 +75,24 @@ and prints every 250 ms for N seconds
 engine (as a tab switch does) and answers the query for FILE2. `--scenario` runs a fixed
 sequence (an edit, its revert, a header change, its revert, a restart) and prints the state
 after each step.
+
+## Auto-blueprint
+
+`--auto-blueprint DIR` runs `Ideil.Project.AutoBlueprint.run` on the project at `DIR` (a worker
+started for it, or the project's toolchain's `lean --run`; workspace trust applies, and the cache
+of `IDEIL_AUTOBP`) and prints
+
+    root: <root>
+    route: worker | lean --run (<toolchain>) | cache
+    modules: N (extracted E, cached C); documents D; skipped S; unbuilt U
+    declarations: X; edges: Y (statement A, proof B); sorry-here K; depends-on-sorry L
+    data: <cache folder> | memory
+    timing: import I ms; extract X ms; total T ms
+
+then one `skipped: <module> (<reason>)` and one `unbuilt: <module>` line each. `--force` reads
+every module again; `--compat` adds `compat: declarations P; edges Q`, the first research
+experiment's counts over the modules read; `--dump FILE` writes every module's data as one JSON
+array. Exit codes: 0 done, 2 failed, 3 refused by workspace trust (`message:` says why).
 
 ## Output of the queries
 
@@ -197,6 +217,7 @@ def usage : String :=
    --kernel-check FILE | --header-cycles N FILE | --watch N FILE) [--then FILE2] \
    [--checker con-leche|leanchecker]\n\
    \x20      ideil-engine --export FILE\n\
+   \x20      ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]\n\
    \x20      ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* \
    [--skip-kernel-tc] [--interp] [--goal-timeout MS]"
 
@@ -734,6 +755,60 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   eng.shutdown
   return 0
 
+/-- The worker's answer to `Req.autoBlueprint` (`Ideil.Project.AutoBlueprintCore.extract`), the
+request `Worker.serve` hands to its caller; `none` for every other request. -/
+def autoBlueprintHandler : Protocol.Req → Option (IO Protocol.Resp)
+  | .autoBlueprint modules own out compat => some do
+    let req : Ideil.Project.AutoBlueprintCore.Request :=
+      { modules, own, out := out.toString, compat }
+    let r ← unsafe Ideil.Project.AutoBlueprintCore.extract req
+    let n := r.modules.foldl (· + ·.nodes.size) 0
+    return .autoBlueprint r.modules.size n r.importMs r.extractMs
+  | _ => none
+
+/-- `--auto-blueprint DIR [--force] [--compat] [--dump FILE]` (see the module docstring). -/
+def autoBlueprint (args : List String) : IO UInt32 := do
+  let rec parse (dir? : Option String) (o : Ideil.Project.AutoBlueprint.Options)
+      (dump? : Option String) : List String →
+      Except String (Option String × Ideil.Project.AutoBlueprint.Options × Option String)
+    | [] => .ok (dir?, o, dump?)
+    | "--force" :: rest => parse dir? { o with force := true } dump? rest
+    | "--compat" :: rest => parse dir? { o with compat := true } dump? rest
+    | "--dump" :: f :: rest => parse dir? o (some f) rest
+    | x :: rest => if dir?.isNone && !x.startsWith "--" then parse (some x) o dump? rest
+      else .error s!"unexpected argument '{x}'"
+  let parsed := parse none {} none args
+  let .ok (some dir, opts, dump?) := parsed
+    | if let .error e := parsed then IO.eprintln e
+      IO.eprintln usage
+      return 1
+  let (s, entries) ← Ideil.Project.AutoBlueprint.run dir opts
+  IO.println s!"root: {s.root}"
+  if s.refused then
+    IO.println s!"message: {s.message}"
+    return 3
+  IO.println s!"route: {s.route}"
+  IO.println s!"modules: {s.extracted + s.cached} (extracted {s.extracted}, cached {s.cached}); \
+    documents {s.documents.size}; skipped {s.skipped.size}; unbuilt {s.unbuilt.size}"
+  IO.println s!"declarations: {s.declarations}; edges: {s.statementEdges + s.proofEdges} \
+    (statement {s.statementEdges}, proof {s.proofEdges}); sorry-here {s.sorryHere}; \
+    depends-on-sorry {s.dependsOnSorry}"
+  IO.println s!"data: {(s.dir.map toString).getD "memory"}"
+  if opts.compat then
+    let cs := entries.filterMap (·.data.compat)
+    let d := cs.foldl (· + ·.declarations.size) 0
+    let e := cs.foldl (· + ·.edges.size) 0
+    IO.println s!"compat: declarations {d}; edges {e}"
+  IO.println s!"timing: import {s.importMs} ms; extract {s.extractMs} ms; total {s.totalMs} ms"
+  for (m, why) in s.skipped do IO.println s!"skipped: {m} ({why})"
+  for m in s.unbuilt do IO.println s!"unbuilt: {m}"
+  if let some f := dump? then
+    Ideil.Rt.IO.writeFile f (Lean.toJson entries).compress
+  unless s.ok do
+    IO.println s!"message: {s.message}"
+    return 2
+  return 0
+
 /-- `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
 the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). Its threads run
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`). -/
@@ -746,6 +821,7 @@ def serve (args : List String) : IO UInt32 := do
     -- before `hello`: the parent sends the park signals only after it
     Ideil.Rt.Qos.keepWorkerClass
     Ideil.Engine.Worker.serve wa (← IO.Process.getPID).toNat (fun c => IO.Process.exit c)
+      (extra := autoBlueprintHandler)
     return 0
 
 /-- The entry point: `--serve` runs the worker, anything else one query (`run`). -/
@@ -754,6 +830,7 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
   if args == ["--help"] then IO.println usage; return 0
   if let "--serve" :: rest := args then return ← serve rest
+  if let "--auto-blueprint" :: rest := args then return ← autoBlueprint rest
   match parseArgs {} args with
   | .error e =>
     IO.eprintln e

@@ -761,6 +761,11 @@ tag := "commands-blueprint"
   * —
   * —
   * {ref "blueprint-freshness"}[Keeping the Blueprint Fresh]
+* * {cmd}[Blueprint: Extract from Code]
+  * —
+  * —
+  * —
+  * {ref "blueprint-from-code"}[Blueprints from Code]
 :::
 
 # Markdown

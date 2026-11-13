@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Rt.TestHooks
 import Ideil.Term.Raw
 import Ideil.UI.App.Shell
 import Ideil.UI.App.Files
@@ -49,11 +50,12 @@ private def termSize : IO (Nat × Nat) := do
   let r := if r == 0 then 24 else r.toNat
   return (c, r)
 
-/-- The terminal's platform: OSC 52 clipboard writes, OSC 2 title, the recovery shim.
-The clipboard is never read: a paste arrives as bracketed paste. -/
-def tuiPlatform (out : IO.FS.Stream) : Platform where
+/-- The terminal's platform: OSC 52 clipboard writes, OSC 2 title (followed by `mark`: the test
+build's ` — test mode`, `Ideil.Rt.TestHooks.titleMark`), the recovery shim. The clipboard is never
+read: a paste arrives as bracketed paste. -/
+def tuiPlatform (out : IO.FS.Stream) (mark : String := "") : Platform where
   setClipboard t := Ansi.write out (Ansi.osc52 t)
-  setTitle t := Ansi.write out (Ansi.osc2 t)
+  setTitle t := Ansi.write out (Ansi.osc2 (t ++ mark))
   setRecovery p t := Raw.setRecovery p t
 
 /-- Load `paths` into tabs (the first one active), with the open message of the first.
@@ -230,7 +232,7 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
         Ansi.write out (Ansi.frame sh.prev scr caps)
         sh := { sh with prev := some scr, needFrame := false }
       return sh
-    runWith hooks (tuiPlatform out) st readInput present
+    runWith hooks (tuiPlatform out (← Ideil.Rt.TestHooks.titleMark)) st readInput present
   finally
     let (_, r) ← termSize
     let tail := if noAlt then Ansi.cup (r - 1) 0 ++ "\r\n" else Ansi.altScreenOff

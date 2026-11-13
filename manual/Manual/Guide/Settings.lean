@@ -124,3 +124,8 @@ The blueprint's freshness records — the fingerprints the built sites came from
 They are only a cache: deleting them makes the next {cmd}[Blueprint: Open] check the site
 against its sources again. `IDEIL_BLUEPRINT_CACHE` moves them, and `off` keeps them in memory;
 with `IDEIL_HOME` or `IDEIL_CONFIG` set they are kept in `blueprint-cache/` of that folder.
+
+The declarations {cmd}[Blueprint: Extract from Code] reads are kept in
+`~/Library/Caches/ideil/autobp/`, one folder per project; `IDEIL_AUTOBP` moves them, `off` keeps
+them in memory, and with `IDEIL_HOME` or `IDEIL_CONFIG` set they are kept in `autobp/` of that
+folder.

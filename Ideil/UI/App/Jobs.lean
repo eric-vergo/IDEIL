@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Project.AutoBlueprint
 import Ideil.Project.BlueprintAnchors
 import Ideil.Project.BlueprintCache
 import Ideil.Project.Config
@@ -29,12 +30,13 @@ the reducer as an `Event.app` through `drainJobs`.
 ## Workspace trust
 
 `runJob` is one of the two places where workspace trust is applied (the other is the engine
-bridge's start path): a job whose effect runs the folder's code (`AppJob.effect`: the git jobs
-and serving a site) is first checked with `Ideil.UI.allowed` against the trust of its subject (the
-directory git would read, `Ideil.Project.Trust.forGit`; the Lake workspace that holds the site,
-`forWorkspace`); a refused job starts nothing and answers at once with `AppJob.refusedAnswer`.
-`git status` in a trusted folder also looks inside submodules (`Trust.fullSubmodules`). The trust
-prompt's jobs (`checkTrust`, `grantTrust`) read and write the trust store.
+bridge's start path): a job whose effect runs the folder's code (`AppJob.effect`: the git jobs,
+serving a site and reading a project's declarations) is first checked with `Ideil.UI.allowed`
+against the trust of its subject (the directory git would read, `Ideil.Project.Trust.forGit`; the
+Lake workspace that holds the site or the project, `forWorkspace`); a refused job starts nothing
+and answers at once with `AppJob.refusedAnswer`. `git status` in a trusted folder also looks inside
+submodules (`Trust.fullSubmodules`). The trust prompt's jobs (`checkTrust`, `grantTrust`) read and
+write the trust store.
 -/
 
 namespace Ideil.UI
@@ -51,6 +53,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       Ideil.Project.Trust.forGit root
     -- a site is the folder's that holds it (its Lake workspace's root, else the directory)
     | .serveSite dir => Ideil.Project.Trust.forWorkspace dir
+    | .autoBlueprint root => Ideil.Project.Trust.forWorkspace root
     -- a job of another kind that ran the folder's code would need its own subject: until it has
     -- one, it runs only with trust switched off
     | _ =>
@@ -372,6 +375,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.blueprintChecked why v)
     sh := { sh with jobs := sh.jobs.push t }
   | .webTabEval id tag js => if let some ev := pf.webTabEval then ev id tag js
+  | .autoBlueprint root =>  -- the declarations from the build, in a worker of its own
+    let t ← IO.asTask (prio := .dedicated) do
+      let (s, _) ← try Ideil.Project.AutoBlueprint.run root
+        catch e => pure ({ ok := false, message := s!"Auto-blueprint failed: {e}", root }, #[])
+      return Event.app (.autoBlueprintDone root s.ok s.message)
+    sh := { sh with jobs := sh.jobs.push t }
   return sh
 
 end Ideil.UI

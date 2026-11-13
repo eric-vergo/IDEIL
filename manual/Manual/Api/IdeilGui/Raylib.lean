@@ -184,6 +184,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlWindowFocused}
 
+{apiDecl IdeilGui.Raylib.windowFocused}
+
 {apiDecl IdeilGui.Raylib.noDragRef}
 
 {apiDecl IdeilGui.Raylib.codiconPath}
