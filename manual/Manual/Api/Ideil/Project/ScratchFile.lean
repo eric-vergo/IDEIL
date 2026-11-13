@@ -38,6 +38,8 @@ tag := "api-Ideil.Project.ScratchFile-defs"
 
 {apiDecl Ideil.Project.ScratchFile.histMax}
 
+{apiDecl Ideil.Project.ScratchFile.lineSep}
+
 {apiDecl Ideil.Project.ScratchFile.parse}
 
 {apiDecl Ideil.Project.ScratchFile.render}
