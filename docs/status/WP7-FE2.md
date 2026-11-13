@@ -23,3 +23,4 @@ default). Model: Opus. Spec: `docs/PLAN-7.md` §3.1 FE2 and the task brief. Targ
 |---|---|---|
 | 1 | (this commit) | `idle <ms>` step; `LeanTests/ScriptIdle.lean` (6 checks pass; `ideil-gui-test` 3576 passed, 0 failed) |
 | 2 | (this commit) | `qa2_cpu.sh` waits for its own launch's token beside the pid file and checks the pid runs the measured executable; `qa2_run.sh` writes the token; `tests/parity/ideil/test_qa2_pid.sh` PASS on the branch, FAIL on the parent's tools (run 2 sampled the dead pid of run 1: RSS 0, and waited 45 s for its own launch's timeout) |
+| 3 | (this commit) | `c/ideil_gui_wheelinj.c`: events on a grid of absolute times (fractional ms), so a 120 Hz stream is possible; probe key `progress` (`IdeilGui/Probe.lean`); test module renamed `LeanTests/ParityHarness.lean` (7 checks) |

@@ -4,21 +4,28 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Script
 import IdeilGui.Stub
+import IdeilGui.Probe
+import LeanTests.V3Chrome
 import LeanTests.Support
 
 /-!
-# The script's `idle` step
+# What the parity runner needs from scripted runs
 
-Run from `LeanTests/Gui.lean`'s `main`. While steps remain, a scripted run asks the loop for a
+Run from `LeanTests/Gui.lean`'s `main`; `scripts/parity.sh` drives hidden instances through these.
+
+**The `idle` step.** While steps remain, a scripted run asks the loop for a
 frame on every tick (`Backend.frameWanted`), so the loop draws at the display's rate even while a
 `wait` runs; idle CPU measured then is the cost of those frames, not of an idle editor. The
 `idle <ms>` step waits as `wait` does and asks for no frame meanwhile (`IdeilGui.Script.wrap`), so
 the parity runner (`scripts/parity.sh`, metric M9) measures idle CPU inside it. Checked with a fake
 clock on the stub backend: the step parses, no frame is wanted while it runs, frames are wanted
 again once it ends and the next step runs in that same tick.
+
+**The `progress` probe.** File open and elaboration times (metric M5) end when the engine has no
+progress line left for the file: the probe says `line <n>` while it elaborates and `idle` otherwise.
 -/
 
-namespace ScriptIdle
+namespace ParityHarness
 
 open Ideil.Term IdeilGui
 open LeanTests.Support (Check)
@@ -61,5 +68,16 @@ def run (check : Check) : IO Unit := do
   let _ ← b2.pollInput
   check "script idle: a script that ends with `idle` asks for no more frames"
     (!(← b2.frameWanted)) ""
+  -- the progress probe on a recorded state
+  let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
+  let ask : Nat → String → String → IO Unit := fun _ _ _ => pure ()
+  let some sh ← IdeilGui.step (Stub.backend r) {} { st } | check "parity probe shell" false ""
+  let st := sh.st
+  Probe.record (st.modifyDoc fun d => { d with progressLine := some 41 }) (Screen.blank 1 1)
+  let busy ← Probe.probe ask "progress"
+  Probe.record (st.modifyDoc fun d => { d with progressLine := none }) (Screen.blank 1 1)
+  let idle ← Probe.probe ask "progress"
+  check "parity probe: progress is `line <n>` (1-based) while elaborating, `idle` after"
+    (busy == "line 42" && idle == "idle") s!"{busy} {idle}"
 
-end ScriptIdle
+end ParityHarness
