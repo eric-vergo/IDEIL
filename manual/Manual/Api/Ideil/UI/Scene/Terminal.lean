@@ -30,4 +30,6 @@ tag := "api-Ideil.UI.Scene.Terminal-defs"
 
 {apiDecl Ideil.UI.Scene.Terminal.output}
 
+{apiDecl Ideil.UI.Scene.Terminal.text}
+
 {apiDecl Ideil.UI.Scene.Terminal.build}

@@ -408,6 +408,9 @@ pending	Theme designer's sample scenes	arch-ui-themes-scenes
 # TH14 begin
 pending	Theme designer's paint provenance	arch-ui-themes-provenance
 # TH14 end
+# TH12 begin
+pending	Theme slots drawn by the views	arch-ui-themes-drawn
+# TH12 end
 # TH5 begin
 pending	Theme designer, preview first, in cells	theme-editor
 # TH5 end

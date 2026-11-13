@@ -114,7 +114,8 @@ editor.text = default
   (the bar's active layout glyphs; the GUI's thick line on a dragged border); `radius` is the corner
   radius of the GUI's rounded boxes (tabs, hover, completion, quick pick, context menu, bar; 0 = square).
 - 17 slots are in the theme file, the theme editor and the VS Code snapshot mapping but no view
-  draws them yet (their docstrings in `Ideil/UI/ThemeSlot.lean` say "Not drawn yet."):
+  draws them: they wait for features IDEiL does not have (`docs/decisions/WP7-TH12-undrawn-slots.md`;
+  their docstrings in `Ideil/UI/ThemeSlot.lean` say "Not drawn yet."):
   `editor.wordHighlightBg`, `editor.ruler`, `editor.codeLens`, `editor.stickyScrollBg`,
   `chrome.activityActive`, `chrome.statusBorder`, `chrome.dropdown`, `chrome.dropdownBorder`,
   `chrome.notifyHeader`, `chrome.peekBorder`, `chrome.peekTitle`, `chrome.peekEditorBg`,

@@ -83,8 +83,8 @@ def runClicks (ck : Check) : IO Unit := do
       let p := probeOf fe id key
       let hit := if p.err.isSome then none else clickNames? p k ch
       let inRegion := hit.any fun ((x, y), _) => (regionOf p x y).startsWith region
-      ck s!"TH12: {k.key} is drawn in the {id.key} scene ({key}, {ThProv.feName fe}) and a click \
-          in the {region} names it"
+      ck s!"TH12 click: {k.key} is drawn in the {id.key} scene ({key}, {ThProv.feName fe}) and a \
+          click in the {region} names it"
         (k.drawnIn fe && hit.isSome && inRegion)
         s!"{p.err.getD ""} regions {(p.map.regions k ch).size} hit {hit.map (·.1)} in \
           {(hit.map fun ((x, y), _) => regionOf p x y).getD "-"}"
@@ -172,7 +172,7 @@ def runContrast (ck : Check) : IO Unit := do
             if r < pr.role.target - 0.005 && bad.size < 40 then
               bad := bad.push s!"{sc.id.key}/{ThProv.feName fe}: {ownerKey pr.fg} on \
                 {ownerKey pr.bg} {r} < {pr.role.target} at {pr.where_}"
-    ck s!"TH12: {key}: the newly drawn slots' measured pairs ({n}) all meet their targets"
+    ck s!"TH12 contrast: {key}: the newly drawn slots' measured pairs ({n}) all meet their targets"
       (bad.isEmpty && n > 0) s!"{bad}"
 
 /-- Checks 4: the slots no view draws are group (b). -/

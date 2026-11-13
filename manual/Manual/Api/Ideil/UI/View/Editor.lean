@@ -23,6 +23,13 @@ shortTitle := "UI.View.Editor"
 
 {apiModule Ideil.UI.View.Editor}
 
+# Types
+%%%
+tag := "api-Ideil.UI.View.Editor-types"
+%%%
+
+{apiDecl Ideil.UI.EditorFrame}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.View.Editor-defs"
@@ -31,6 +38,14 @@ tag := "api-Ideil.UI.View.Editor-defs"
 {apiDecl Ideil.UI.drawMathCells}
 
 {apiDecl Ideil.UI.drawLens}
+
+{apiDecl Ideil.UI.activeGuide?}
+
+{apiDecl Ideil.UI.occurrences}
+
+{apiDecl Ideil.UI.EditorFrame.of}
+
+{apiDecl Ideil.UI.diffChange}
 
 {apiDecl Ideil.UI.drawDiffRow}
 

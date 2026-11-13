@@ -94,8 +94,8 @@ def documentedCount (doc : String) : Option Nat := do
   let word ← (pre.splitOn "- ").getLast?
   word.trimAscii.toString.toNat?
 
-/-- The slots no view draws: those waiting for a feature IDEiL does not have (group (b) of
-`docs/decisions/WP7-TH12-undrawn-slots.md`). -/
+/-- The slots no view draws: those waiting for a feature IDEiL does not have (group (b) of the
+decision record on the undrawn slots, `LeanTests/ThDraw.lean`'s `groupB`). -/
 def undrawnCount : Nat := 17
 
 /-- The constructors of `ThemeSlot` whose docstring says "Not drawn yet." in the source `src`. -/
