@@ -618,6 +618,9 @@ test_libs
   -- EN6 begin
   | DocumentPoolTests DocumentPool  -- a worker per open tab, kept until the tab closes
   -- EN6 end
+  -- EN2 begin
+  | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client for Beam and older toolchains
+  -- EN2 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end

@@ -16,6 +16,8 @@ import LeanTests.SpawnClass
 import LeanTests.LakeReuse
 import LeanTests.DocumentPool
 import LeanTests.LakeReuseProbe
+import LeanTests.ExternalEngine
+import LeanTests.ExternalProbe
 
 /-!
 # Engine unit tests
@@ -1006,9 +1008,11 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
-`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`). -/
+`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--external-suite FILE …`
+the external engine against a real server (`LeanTests.ExternalProbe`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
+  if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
   if args == ["--document-pool"] then
     -- the document pool's checks alone
     let r ← IO.mkRef ({} : Result)
@@ -1044,6 +1048,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
   LeanTests.LakeReuse.run (fun n ok d => check r n ok d)  -- the Lake lookup reused in a project
+  LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)  -- routing, framing, Beam, trust
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"

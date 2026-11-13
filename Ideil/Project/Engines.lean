@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Engine
 import Ideil.Project.Setup
 import Ideil.Engine.SrcPath
+import Ideil.Engine.Beam
 
 /-!
 # Project-aware engine creation
@@ -12,14 +13,28 @@ import Ideil.Engine.SrcPath
 Shared by the UI (`Ideil.UI.EngineBridge.createEngine`) and the `ideil-engine`
 CLI so both resolve a Lake package's imports the same way:
 
-* **external**: `lean --server` runs with `cwd :=` the workspace root; when the
-  project's `lean-toolchain` is not IDEiL's 4.35.0 it is spawned from that
-  toolchain by full path (`Ideil.Project.toolchainBin?`). The server's file
-  worker then runs `lake setup-file` itself.
+* **external**: Lean's own language server over LSP (`Ideil.Engine.External`), with `cwd :=` the
+  workspace root. Which server is the workspace's *route* (`route`, from its `lean-toolchain`):
+
+  | Toolchain | Route | Server |
+  |---|---|---|
+  | IDEiL's 4.35.0 | `own` | `lean --server` from `PATH` (IDEiL's engines are the default here) |
+  | no `lean-toolchain` (or an empty one) | `own` | IDEiL's own `lean` by full path, never elan's default |
+  | 4.36 or newer, with Beam's plugin | `beam` | that toolchain's `lean --server` with lean-beam's plugin |
+  | any other installed toolchain | `plain` | that toolchain's `lean --server` |
+  | not installed, or malformed | `missing` | IDEiL's own `lean`, with a warning |
+
+  On the `beam` and `plain` routes the server gets Lake's search paths (`LEAN_PATH`,
+  `LEAN_SRC_PATH`, from one `lake env printenv`: `lakeEnv`), as `lake serve` gives them to the
+  server under VS Code; its file workers run `lake setup-file` themselves.
 * **embedded**: `Ideil.Project.startSetup` (Lake subprocess, cached) gives the
   `.olean` roots, passed as `Embedded.create (searchPath := …)`; the sysroot
   stays on the path. Lake's `LEAN_SRC_PATH` (or the root and `.lake/packages/*`)
   becomes `srcRoots` for go-to-definition (`Ideil.Engine.SrcPath`).
+
+The editor's guards (`Ideil.UI.EngineBridge.guardEngine`) give a project on any toolchain other
+than IDEiL's the external engine, so its route decides between Beam and the plain server; a
+project on IDEiL's toolchain keeps IDEiL's own engines.
 
 A later file of a project starts from the project record (`startSetup`), and its own
 `setup-file` runs behind the engine (`ProjectInfo.check?`); the bridge acts on its verdict
@@ -36,6 +51,7 @@ sysroot only).
 
 ## Main definitions
 
+* `Route`, `routeOf`, `route`: which server a workspace's toolchain gets.
 * `createExternal`, `createEmbedded`, `createSupervised`: the three engine kinds, each with the
   `ProjectInfo` the UI shows.
 * `ProjectInfo.recheck`, `ProjectInfo.lateVerdict?`: the file's own Lake answer behind an engine
@@ -43,6 +59,49 @@ sysroot only).
 -/
 
 namespace Ideil.Project
+
+/-- Which server the external engine runs for a workspace (`route`; the table in the module
+docstring). -/
+inductive Route where
+  /-- IDEiL's own toolchain (4.35.0, or none named): IDEiL's engines; the external engine runs
+  IDEiL's `lean`. -/
+  | own
+  /-- A toolchain of 4.36 or newer that carries Beam's plugin: its `lean --server` with the plugin
+  (`bin` is the toolchain's `bin/`, `plugin` the plugin's path). -/
+  | beam (bin plugin : System.FilePath)
+  /-- Any other installed toolchain: its plain `lean --server`. -/
+  | plain (bin : System.FilePath)
+  /-- A toolchain that is not installed, or a `lean-toolchain` that names none: IDEiL's own `lean`,
+  with a warning. -/
+  | missing (toolchain : String)
+  deriving BEq, Repr, Inhabited
+
+/-- The route's name, as the engine CLI prints it: `own`, `beam`, `plain`, `missing`. -/
+def Route.name : Route → String
+  | .own => "own"
+  | .beam .. => "beam"
+  | .plain _ => "plain"
+  | .missing _ => "missing"
+
+/-- The route of a workspace whose `lean-toolchain` holds `toolchain?`, when that toolchain's
+`bin/` is `bin?` (`none`: not installed) and its Beam plugin `plugin?`. -/
+def routeOf (toolchain? : Option String) (bin? plugin? : Option System.FilePath) : Route :=
+  match toolchain? with
+  | none => .own
+  | some t =>
+    if t.isEmpty || t == ideilToolchain then .own
+    else match bin?, plugin? with
+      | none, _ => .missing t
+      | some bin, some p => if Engine.Beam.wants t then .beam bin p else .plain bin
+      | some bin, none => .plain bin
+
+/-- The route of workspace `ws` (`routeOf` over its installed toolchain and plugin). -/
+def route (ws : Workspace) : IO Route := do
+  let bin? ← toolchainBin? ws
+  let plugin? ← match bin? with
+    | some b => Engine.Beam.pluginPath b
+    | none => pure none
+  return routeOf ws.toolchain? bin? plugin?
 
 /-- What the UI shows about the project (status bar / message line). -/
 structure ProjectInfo where
@@ -60,6 +119,8 @@ structure ProjectInfo where
   check? : Option (Task (Except IO.Error SetupResult)) := none
   /-- The file `check?` is for (absolute). -/
   checkFile? : Option System.FilePath := none
+  /-- The external engine's route (`route`); `none` for the other engines and loose files. -/
+  route? : Option Route := none
   deriving Inhabited
 
 /-- The directory of `file` (made absolute; the current directory when it has no parent). -/
@@ -67,41 +128,69 @@ def fileDir (file : System.FilePath) : IO System.FilePath := do
   let abs ← absolutize file
   return abs.parent.getD (← IO.currentDir)
 
-/-- An engine that runs `lean --server` for `file` in its project (see the module doc), with the
-project's info. `goalTimeoutMs` is the time bound of one goal request, in milliseconds. -/
+/-- Lake's search paths for the server of `ws` (`LEAN_PATH`, `LEAN_SRC_PATH`), from one
+`lake env printenv` of the workspace toolchain's `lake`; none when Lake fails or times out. -/
+def lakeServerEnv (ws : Workspace) (timeoutMs : Nat := 30000) :
+    IO (Array (String × Option String)) := do
+  let join (ps : Array System.FilePath) : String :=
+    System.SearchPath.separator.toString.intercalate (ps.map (·.toString)).toList
+  match ← lakeEnv ws (← lakeFor ws) timeoutMs with
+  | some (lp, sp) => return #[("LEAN_PATH", some (join lp)), ("LEAN_SRC_PATH", some (join sp))]
+  | none => return #[]
+
+/-- IDEiL's own `lean` by full path (`Ideil.Rt.findSysroot`), or `lean` from `PATH` with the
+reason when that toolchain is not found. -/
+def ownLean : IO (String × Option String) := do
+  match ← Ideil.Rt.findSysroot with
+  | .ok r => return ((r / "bin" / "lean").toString, none)
+  | .error why => return ("lean", some (Ideil.Rt.sysrootMissing why))
+
+/-- An engine that runs Lean's language server for `file` in its project, on the workspace's
+`route` (the table in the module docstring), with the project's info. `goalTimeoutMs` is the time
+bound of one goal request, in milliseconds. -/
 def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     IO (Engine.Engine × ProjectInfo) := do
   match ← engineWorkspace? file with
   | none =>
     -- a loose file: IDEiL's own toolchain by full path, never elan's default channel (which
     -- can mean the network); `lean` from PATH only when that toolchain is not found
-    let (lean, warning?) ← match ← Ideil.Rt.findSysroot with
-      | .ok r => pure ((r / "bin" / "lean").toString, none)
-      | .error why => pure ("lean", some (Ideil.Rt.sysrootMissing why))
+    let (lean, warning?) ← ownLean
     return (← Engine.External.create (cwd := some (← fileDir file))
       (goalTimeoutMs := goalTimeoutMs) (leanCmd := lean), { warning? })
   | some ws =>
-    let installed ← toolchainBin? ws
-    -- IDEiL's own toolchain: `lean` from PATH, as outside a project (with elan
-    -- the proxy honours `lean-toolchain` because cwd is the root; scripts/env.sh
-    -- puts the real 4.35.0 bin first). Another toolchain: its binary by full
-    -- path, so neither PATH order nor elan's default can pick the wrong one.
-    let lean : String ← match ws.foreignToolchain?, installed with
-      | some _, some bin => pure (bin / "lean").toString
-      | some _, none => pure ((← Ideil.Rt.sysroot) / "bin" / "lean").toString
-      | none, _ => pure "lean"
+    let r ← route ws
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
-    let warning? := match ws.toolchain?, installed with
-      | some t, none => some s!"toolchain {t} not installed; using {ideilToolchain}"
-      | _, _ => none
     -- The server's `lake setup-file` would download missing packages: with any
     -- missing it runs where no lakefile is (`/`: plain `lean`, the imports report themselves)
     let miss ← missingDeps ws
     let cwd : System.FilePath := if miss.isEmpty then ws.root else "/"
+    let (lean, args, label, warning?) ← match r with
+      | .own =>
+        -- IDEiL's 4.35.0: `lean` from PATH (with elan the proxy honours `lean-toolchain` because
+        -- cwd is the root; scripts/env.sh puts the real 4.35.0 bin first); no toolchain named:
+        -- IDEiL's own by full path, as for a loose file
+        if ws.toolchain?.any (!·.isEmpty) then pure ("lean", #[], "lean --server", none)
+        else do
+          let (l, w?) ← ownLean
+          pure (l, #[], "lean --server", w?)
+      | .beam bin plugin =>
+        pure ((bin / "lean").toString, Engine.Beam.serverArgs plugin, Engine.Beam.label, none)
+      | .plain bin => pure ((bin / "lean").toString, #[], "lean --server", none)
+      | .missing t =>
+        pure (((← Ideil.Rt.sysroot) / "bin" / "lean").toString, #[], "lean --server",
+          some s!"toolchain {t} not installed; using {ideilToolchain}")
     let warning? := if miss.isEmpty then warning? else some (missingDepsMessage ws miss)
-    let eng ← Engine.External.create (cwd := some cwd) (goalTimeoutMs := goalTimeoutMs)
-      (leanCmd := lean)
-    return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
+    -- Lake's search paths, as `lake serve` gives them to the server (the project's own toolchain)
+    let env ← match r with
+      | .beam .. | .plain _ => if miss.isEmpty then lakeServerEnv ws else pure #[]
+      | _ => pure #[]
+    let st ← Engine.External.start
+      { leanCmd := lean, serverArgs := args, cwd := some cwd, env, goalTimeoutMs, label }
+    let eng := Engine.External.engineOf st
+    let eng := match r with
+      | .beam .. => Engine.Beam.extend st eng
+      | _ => eng
+    return (eng, { ws? := some ws, toolchainTag? := tag, warning?, route? := some r })
 
 /-- `info` with `file`'s own check started behind its engine (`checkFile` on a dedicated task)
 when `fast` (the engine started from the project record). -/
