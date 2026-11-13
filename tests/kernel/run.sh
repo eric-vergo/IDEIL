@@ -24,8 +24,9 @@ cd "$root" || exit 1
 # shellcheck source=/dev/null
 source scripts/env.sh
 
-lake build ideil-engine ideil-kernel-test >/dev/null 2>&1 \
-  || { echo "build failed"; lake build ideil-engine ideil-kernel-test; exit 1; }
+# the shared-runtime worker too (ideil-engine-lib, ideil-engine-rt: the supervised engine's default)
+lake build ideil-engine ideil-engine-lib ideil-engine-rt ideil-kernel-test >/dev/null 2>&1 \
+  || { echo "build failed"; lake build ideil-engine ideil-engine-lib ideil-engine-rt ideil-kernel-test; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
 fx="$root/tests/fixtures"
 out="$root/.lake/kernel-test-out"

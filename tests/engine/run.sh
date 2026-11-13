@@ -33,7 +33,8 @@ update=0; serial=0
 [ "${1:-}" = "--update" ] && update=1
 [ "${1:-}" = "--serial" ] && serial=1
 
-[ -n "${ENGINE_LANE:-}" ] || lake build ideil-engine ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine ideil-engine-test; exit 1; }
+# EN9: the shared-runtime worker too (ideil-engine-lib, ideil-engine-rt: the supervised engine's default)
+[ -n "${ENGINE_LANE:-}" ] || lake build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
 tbin="$root/.lake/build/bin/ideil-engine-test"
 fx="$here/fixtures"
