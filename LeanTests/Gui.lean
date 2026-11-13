@@ -146,7 +146,8 @@ def main : IO UInt32 := do
   if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
     ThProv.runAll ck
     -- TH5 begin
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck  -- the designer
+    ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
     -- TH5 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"

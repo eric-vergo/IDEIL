@@ -10,7 +10,8 @@ import LeanTests.ThProv
 /-!
 # The theme designer in cells
 
-Run from `LeanTests/Gui.lean`'s `main`. Checks of the preview-first theme designer
+Run from `LeanTests/Gui.lean`'s `main`: the model's checks in the stub suite (`run`), the rest alone
+with `IDEIL_TH_ONLY=1` (`runAll`, `runTiming`). Checks of the preview-first theme designer
 (`Ideil/UI/ThemeEditor.lean`, `Ideil/UI/ThemePreview/Kick.lean`), driven through `update` as the
 shells drive it, with the two background jobs run in place and their answers fed back as
 `Event.app`:
@@ -364,9 +365,12 @@ def runModel (ck : Check) : IO Unit := do
   ck "TH5: the designer takes every key of its map before the key map" missed.isEmpty
     s!"{missed.map reprStr}"
 
-/-- The stub suite's checks. -/
-def run (ck : Check) : IO Unit := do
-  runModel ck
+/-- The stub suite's checks: the model (the rest probes scenes: `runAll`). -/
+def run (ck : Check) : IO Unit := runModel ck
+
+/-- The checks that probe scenes and run the jobs, alone (`IDEIL_TH_ONLY=1`, the `th-provenance`
+stage of `scripts/qa.sh`): pointing, the reach, stepping, the counts and Fix; then the timing. -/
+def runAll (ck : Check) : IO Unit := do
   runPointing ck
   runReach ck
   runCounts ck

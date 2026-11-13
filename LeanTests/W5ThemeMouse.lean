@@ -44,10 +44,9 @@ def gui (cols : Nat := 140) (rows : Nat := 40) : State :=
   let s := { s with prefs := { s.prefs with sidebar := true } }.initTheme {}
   ((s.withBar none).withChrome (some "on")).ensureVisible
 
-/-- The designer opened, its preview filled and its owner job run. -/
+/-- The designer opened, its preview filled (its jobs not run: pointing names the drawn value). -/
 private def openTE (s : State) : State :=
-  let (s, cs) := update (Command.run .openThemeEditor s).1 (.focus true)
-  ThDesigner.runJobs s cs
+  (update (Command.run .openThemeEditor s).1 (.focus true)).1
 private def kwIdx : Nat := (ThemeSlot.all.findIdx? (· == .tokKeyword)).getD 0
 private def picker (s : State) : Option Picker := s.cur.themeEd.picker
 private def prect (s : State) : Rect := (ThemeEditor.pickerRect s (layout s)).getD {}
