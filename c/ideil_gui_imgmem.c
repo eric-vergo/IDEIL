@@ -43,8 +43,8 @@ LEAN_EXPORT lean_obj_res ideil_gui_image_mem_put(b_lean_obj_arg key, b_lean_obj_
   size_t n = (size_t)w * h * 4; unsigned char *c = n && lean_sarray_size(px) >= n ? malloc(n) : NULL;
   if (c) { memcpy(c, lean_sarray_cptr(px), n); MAIN(ideil_imgmem_put(lean_string_cstr(key), c, (int)w, (int)h, 0, pct / 100.0f);); }
   return lean_io_result_mk_ok(lean_box(0)); }
-LEAN_EXPORT uint8_t ideil_gui_image_mem_has(b_lean_obj_arg key, lean_obj_arg w) {  /* 1: `key` is stored */
-  __block int i; MAIN(i = find(lean_string_cstr(key)); if (i >= 0) g_e[i].used = ++g_tick;); return i >= 0; }
+LEAN_EXPORT lean_obj_res ideil_gui_image_mem_has(b_lean_obj_arg key, lean_obj_arg w) {  /* whether `key` is stored */
+  __block int i; MAIN(i = find(lean_string_cstr(key)); if (i >= 0) g_e[i].used = ++g_tick;); return lean_io_result_mk_ok(lean_box(i >= 0)); }
 LEAN_EXPORT lean_obj_res ideil_gui_image_mem_clear(lean_obj_arg w) {  /* the frame's draws emptied */
   MAIN(g_nd = 0;); return lean_io_result_mk_ok(lean_box(0)); }
 /* One keyed draw (at most 1024 a frame): rect and clip rect in cells, or points with flags bit 15;
