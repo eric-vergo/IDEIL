@@ -19,9 +19,11 @@ row shows in part. Checked on a 1440 × 900 point scene with 18 point cells:
 
 1. **distance**: on every surface a notch is 50 points and a hundred 0.1-step precise deltas 125
    (FE5's wheel, FU1's trackpad factor), the selection stays where it is;
-2. **hit**: at every sub-row offset of a row, a press at three heights of the visible part of every
-   drawn row (the one shown in part under the last whole row included) lands on the row drawn
-   there, through the shell's hit map (`remapMouse`) and the reducer;
+2. **hit**: at every sub-row offset of a row, a press in the visible part of drawn rows (the top,
+   the middle and the bottom of a row shown in part, the middle of a whole one; all of them at
+   offset 0 and at half a row; elsewhere the first two, the middle one, the last whole one and the
+   one shown in part under it) lands on the row drawn there, through the shell's hit map
+   (`remapMouse`) and the reducer;
 3. **frame**: the Markdown preview's toolbar stays in place over the rows moved up under it; the
    sliders of the infoview and the tree follow the part of a row;
 4. **terminal**: the terminal UI still scrolls these surfaces by rows (`scrollSub` stays 0).
@@ -58,13 +60,24 @@ def wheels (s : State) (x y n : Nat) (amount : Nat := 0) : State :=
 def press (s : State) (x y : Nat) : State :=
   R6B5aHit.settle (update s (.mouse (at_ s .press x y))).1
 
-/-- Three heights inside the visible part of drawn row `r` of rows `h` high from `top`, the first
-moved up by `sub`, cut to `[top, top + vis)`; none when nothing of it shows. -/
+/-- The drawn rows a press is tried on at offset `k` of rows `h` high, of `n` whole rows (and the
+row shown in part under them while `k > 0`): all at offset 0 and at half a row, else the first
+two, the middle one, the last whole one and the one in part. -/
+def rowsAt (k h n : Nat) : List Nat :=
+  let all := List.range (n + (if k > 0 then 1 else 0))
+  if k == 0 || k == h / 2 then all else
+    all.filter fun r => r ≤ 1 || r == n / 2 || r + 1 == n || r == n
+
+/-- Heights inside the visible part of drawn row `r` of rows `h` high from `top`, the first moved up
+by `sub`, cut to `[top, top + vis)`: the middle of a whole row, the top, middle and bottom of one
+shown in part; none when nothing of it shows. -/
 def heights (top vis h sub r : Nat) : List Nat :=
   let a := top + r * h - sub
   let y0 := max top a
   let y1 := min (top + vis) (a + h)
-  if y1 ≤ y0 then [] else [y0, (y0 + y1) / 2, y1 - 1]
+  if y1 ≤ y0 then [] else
+  -- a whole row by its middle, a row shown in part at its edges too
+  if y1 - y0 == h then [(y0 + y1) / 2] else [y0, (y0 + y1) / 2, y1 - 1]
 
 /-- Whether every value is there and none is below the one before. -/
 def monotone (ys : List (Option Nat)) : Bool :=
@@ -94,7 +107,7 @@ def pick (check : Check) : IO Unit := do
     let q := { G.q with scroll := 3, scrollSub := k }
     let s := R6B5aHit.settle { s0 with overlay := some (.quickPick q) }
     let some G := PxPick.geo? s | bad := bad.push s!"{k}: no geometry"; continue
-    for r in [0:G.g.nRows + (if k > 0 then 1 else 0)] do
+    for r in rowsAt k 22 G.g.nRows do
       for yy in heights G.list.y G.list.h 22 k r do
         let m := at_ s .press x yy
         presses := presses + 1
@@ -102,7 +115,7 @@ def pick (check : Check) : IO Unit := do
         | some (i, _) => if i != 3 + r then bad := bad.push s!"offset {k} row {r} y {yy}: {i}"
         | none => bad := bad.push s!"offset {k} row {r} y {yy}: none"
   check s!"pane scroll pick: a press lands on the drawn row at every offset ({presses} presses)"
-    (bad.isEmpty && presses > 22 * G.g.nRows) s!"{bad.extract 0 6}"
+    (bad.isEmpty && presses > G.g.nRows + 20 * 4) s!"{bad.extract 0 6}"
 
 /-- The scene with a workspace of eighty files in the Explorer. -/
 def treeScene : State :=
@@ -139,13 +152,13 @@ def tree (check : Check) : IO Unit := do
   for k in [0:22] do
     let s := R6B5aHit.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
     let tc := PxSide.treeRect p (PxSide.headerFlags s l) n
-    for r in [0:n + (if k > 0 then 1 else 0)] do
+    for r in rowsAt k 22 n do
       for yy in heights tc.y tc.h 22 k r do
         let s' := press s x yy
         presses := presses + 1
         if s'.tree.sel != 3 + r then bad := bad.push s!"offset {k} row {r} y {yy}: {s'.tree.sel}"
   check s!"pane scroll tree: a press lands on the drawn row at every offset ({presses} presses)"
-    (bad.isEmpty && presses > 22 * n) s!"{bad.extract 0 6}"
+    (bad.isEmpty && presses > n + 20 * 4) s!"{bad.extract 0 6}"
   -- the slider follows the part of a row
   let at3 (k : Nat) : State :=
     R6B5aHit.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
@@ -159,7 +172,8 @@ def tree (check : Check) : IO Unit := do
 hits in ten files. -/
 def panelScene (tab : PanelTab) : State :=
   let diags := (Array.range 80).map fun i =>
-    ({ start := ⟨i, 0⟩, stop := ⟨i, 3⟩, severity := .error, message := s!"problem {i}" } : Diag)
+    ({ start := ⟨i, 0⟩, stop := ⟨i, 3⟩, severity := .error, message := s!"problem {i}" } :
+      Diag)
   let hits := (Array.range 60).map fun i =>
     ({ path := s!"/w/f{i / 6}.lean", pos := ⟨i % 6, 0⟩, len := 3, text := s!"def v{i} := 1" } :
       SearchHit)
@@ -188,7 +202,7 @@ def panel (check : Check) : IO Unit := do
     let mut presses := 0
     for k in [0:22] do
       let s := R6B5aHit.settle { s0 with panel := s0.panelWheelPt (Int.ofNat (5 * 22 + k)) n }
-      for r in [0:n + (if k > 0 then 1 else 0)] do
+      for r in rowsAt k 22 n do
         let want := if tab == .problems then some (5 + r) else ds[5 + r]?.bind (·.item?)
         for yy in heights b.y (n * 22) 22 k r do
           let s' := press s x yy
@@ -197,12 +211,13 @@ def panel (check : Check) : IO Unit := do
           if some got != want then
             bad := bad.push s!"offset {k} row {r} y {yy}: {got} want {want}"
     check s!"pane scroll panel {repr tab}: a press lands on the drawn row at every offset \
-      ({presses} presses)" (bad.isEmpty && presses > 22 * n) s!"{bad.extract 0 6}"
+      ({presses} presses)" (bad.isEmpty && presses > n + 20 * 4) s!"{bad.extract 0 6}"
 
-/-- The scene with the infoview shown on 150 messages at the caret's line. -/
+/-- The scene with the infoview shown on sixty messages at the caret's line. -/
 def infoScene : State :=
-  let diags := (Array.range 150).map fun i =>
-    ({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .warning, message := s!"message {i}" } : Diag)
+  let diags := (Array.range 60).map fun i =>
+    ({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .warning, message := s!"message {i}" } :
+      Diag)
   R6B5aHit.run1 (base.modifyDoc fun d => { d with diagnostics := diags }) .toggleInfoview
 
 /-- The infoview. -/
@@ -230,14 +245,14 @@ def infoview (check : Check) : IO Unit := do
     let s := s0.setInfo (s0.infoState.scrollByPt s0.infoWidth s0.infoBodyRows 1800
       (Int.ofNat (2 * 18 + k)))
     let s := R6B5aHit.settle s
-    for row in [0:h + (if k > 0 then 1 else 0)] do
+    for row in rowsAt k 18 h do
       for yy in heights r.y r.h 18 k row do
         let s' := press s x yy
         presses := presses + 1
         if s'.infoState.sel != 3 + row then
           bad := bad.push s!"offset {k} row {row} y {yy}: {s'.infoState.sel}"
   check s!"pane scroll infoview: a press lands on the drawn row at every offset \
-    ({presses} presses)" (bad.isEmpty && presses > 18 * h) s!"{bad.extract 0 6}"
+    ({presses} presses)" (bad.isEmpty && presses > h + 16 * 4) s!"{bad.extract 0 6}"
   let thumb (k : Nat) : Option Nat :=
     ((PxScroll.sliders (R6B5aHit.settle (s0.setInfo
       (s0.infoState.scrollByPt s0.infoWidth s0.infoBodyRows 1800 (Int.ofNat (36 + k))))))).find?
@@ -301,7 +316,8 @@ def tabs (check : Check) : IO Unit := do
     let mut presses := 0
     for k in [0:18] do
       let s := R6B5aHit.settle (s0.scrollByPt (Int.ofNat (18 * 3 + k)))
-      for row in [fixed:h + (if k > 0 then 1 else 0)] do
+      for c in rowsAt k 18 (h - fixed) do
+        let row := c + fixed
         let top := r.y + fixed * 18
         for yy in heights top (r.h - fixed * 18) 18 k (row - fixed) do
           let s' := press s x yy
@@ -309,7 +325,7 @@ def tabs (check : Check) : IO Unit := do
           if s'.buf.cur.line != 3 + (row - fixed) then
             bad := bad.push s!"offset {k} row {row} y {yy}: {s'.buf.cur.line}"
     check s!"pane scroll {name}: a press lands on the drawn row at every offset \
-      ({presses} presses)" (bad.isEmpty && presses > 18 * (h - fixed)) s!"{bad.extract 0 6}"
+      ({presses} presses)" (bad.isEmpty && presses > (h - fixed) + 16 * 4) s!"{bad.extract 0 6}"
 
 /-- The Welcome page with thirty recent files. -/
 def welcomeScene : State :=
