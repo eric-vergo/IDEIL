@@ -41,4 +41,4 @@ Branch `wt-en5b` in `/Users/eric/Github/IDEIL-wt-en5b` (from `6718e57a`). Test c
 - [x] Main (`7f3de0e3` and later) merged: conflicts in BUGS, lakefile, coverage.tsv (both sides kept);
       `lake build --wfail` and every test executable built; engine-unit 401/0; API pages and the
       Non-Lean chapter current.
-- [ ] Quick gate after the merge.
+- [x] Quick gate after the merge: `QA PASS (quick, 713s)` (unit and engine-unit passed on their retry: the 50k first-frame timing and B6 evalScratch under load).
