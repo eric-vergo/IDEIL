@@ -197,10 +197,10 @@ if [ ${#T[@]} -gt 0 ]; then
     printf '%s\n' "$cmd" >"$LOG_DIR/$n.cmd"  # for a retry (bash 3.2 has no associative arrays)
   done
   echo "== ${#names[@]} test stages at once (scripts/par.py): ${names[*]}"
-  # the long stages first; the heavy ones (several processes or a build each) at most HEAVY at once; gui-timing
+  # the long stages first; the heavy ones (several processes or builds each) at most IDEIL_TEST_HEAVY at once; gui-timing
   # once every other stage has started and few still run (scripts/par.py)
-  python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,docs,doc-check,engine-unit,auto-blueprint,feature-coverage \
-    --heavy pty,docs,doc-check,engine-unit,auto-blueprint,fuzz,provenance --late gui-timing --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
+  python3 -I scripts/par.py --logs "$LOG_DIR/par" --title qa --first pty,docs,auto-blueprint,engine-unit,provenance,doc-check,feature-coverage \
+    --heavy pty,docs,auto-blueprint,engine-unit,provenance --late gui-timing --no-slot pty "$jobs" >"$LOG_DIR/par.out" 2>&1
   # every untimed unit of the stub suite ran in a shard (the shards claimed them all), and the unit times for the
   # next run's order
   gui_logs=(); for k in $(seq 1 "$GUI_SHARDS"); do gui_logs+=("$LOG_DIR/gui-$k.log"); done
@@ -221,7 +221,14 @@ if [ ${#T[@]} -gt 0 ]; then
       # a shard runs again exactly the units it claimed (IDEIL_TEST_RERUN)
       if IDEIL_TEST_RERUN=1 bash -c "$(cat "$LOG_DIR/$n.cmd")" >"$log" 2>"$LOG_DIR/$n.stderr.log"; then
         st="ok(retried${firstfail:+; first run failed: $firstfail})"
+      else
+        st="FAIL($?)"
       fi
+    fi
+    # a failed test binary's result names the checks that failed (its FAIL lines)
+    if [ "${st%%(*}" = FAIL ]; then
+      failed="$(first_failures "$log" "$LOG_DIR/$n.stderr.log")"
+      [ -n "$failed" ] && st="${st%)}; failed: $failed)"
     fi
     # the timing stage: the checks it reported not comparable (the load stayed above the limit), named
     nc="$(sed -n 's/^NOT COMPARABLE: //p' "$LOG_DIR/$n.stderr.log" 2>/dev/null | cut -c1-70 | head -3 | paste -sd ';' - | sed 's/;/; /g')"

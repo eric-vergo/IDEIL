@@ -68,30 +68,40 @@ def loadAvg : IO Float := do
     | none => return 0
   catch _ => return 0
 
-/-- Whether this process holds the machine-wide timing lock (`withTimingLock` inside another one
-runs its action at once). -/
+/-- Whether this process holds the machine-wide timing lock, or measures without it because it
+gave up waiting (`withTimingLock` inside either runs its action at once). -/
 initialize timingLockHeld : IO.Ref Bool ← IO.mkRef false
+
+/-- The machine-wide timing lock's folder. -/
+def timingLockDir : System.FilePath := "/tmp/ideil-timing.lock"
+
+/-- Take the machine-wide timing lock (`/tmp/ideil-timing.lock`, its `owner` file naming `owner`),
+trying every half second at most `tries` times; whether it was taken. -/
+def acquireTimingLock (owner : String) (tries : Nat) : IO Bool := do
+  for _ in [0:tries] do
+    if ← (try IO.FS.createDir timingLockDir; pure true catch _ => pure false) then
+      IO.FS.writeFile (timingLockDir / "owner") (owner ++ "\n")
+      return true
+    IO.sleep 500
+  return false
+
+/-- Give the machine-wide timing lock back. -/
+def releaseTimingLock : IO Unit := do
+  try IO.FS.removeDirAll timingLockDir catch _ => pure ()
 
 /-- Run `act` under the machine-wide timing lock (`/tmp/ideil-timing.lock`, its `owner` file
 naming `owner`), waiting for it up to 20 minutes; inside another `withTimingLock` of this process
-it runs at once. The lock is given back when `act` ends or throws. -/
+(or while it measures without the lock, `timingLockHeld`) it runs at once. The lock is given back
+when `act` ends or throws. -/
 def withTimingLock {α : Type} (act : IO α) (owner : String) : IO α := do
   if ← timingLockHeld.get then return ← act
-  let dir : System.FilePath := "/tmp/ideil-timing.lock"
-  let mut taken := false
-  let mut tries := 0
-  while !taken do
-    taken ← try IO.FS.createDir dir; pure true catch _ => pure false
-    if !taken then
-      tries := tries + 1
-      if tries > 2400 then throw (IO.userError "timing lock: still held after 20 minutes")
-      IO.sleep 500
-  IO.FS.writeFile (dir / "owner") (owner ++ "\n")
+  unless ← acquireTimingLock owner 2400 do
+    throw (IO.userError "timing lock: still held after 20 minutes")
   timingLockHeld.set true
   try
     act
   finally
     timingLockHeld.set false
-    IO.FS.removeDirAll dir
+    releaseTimingLock
 
 end LeanTests.Support

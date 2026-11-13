@@ -24,12 +24,14 @@ unit without anyone listing it. What runs is picked by the environment:
   (`<i>/by`, `k/n`); with `IDEIL_TEST_RERUN` set a shard claims nothing and runs again exactly the
   units it claimed (the retry of `scripts/qa.sh`).
 * `IDEIL_TEST_SHARD=timing`: the timing units alone, one after the other, each under the
-  machine-wide timing lock (`withTimingLock`). A timing unit is one whose function's last name
-  component contains `timing` (`V1Pixel.timing`, `ThDesigner.runTiming`): its checks bound a
-  measured time. When one of its checks fails while the 1-minute load average is above
-  `IDEIL_TIMING_MAX_LOAD` (default 33) the unit runs once more; when it then still fails above that
-  load, each failed check prints `NOT COMPARABLE: <name> (load <l>)` on stderr and counts as not
-  comparable instead of failed (`notComparable`); a failure at or below that load is a failure.
+  machine-wide timing lock (`acquireTimingLock`; when other runs keep it more than
+  `IDEIL_TIMING_LOCK_WAIT` seconds in all, default 120, the rest measure without it). A timing
+  unit is one whose function's last name component contains `timing` (`V1Pixel.timing`,
+  `ThDesigner.runTiming`): its checks bound a measured time. When one of its checks fails while
+  the 1-minute load average is above `IDEIL_TIMING_MAX_LOAD` (default 33), or without the lock,
+  the unit runs once more; when it then still fails so, each failed check prints
+  `NOT COMPARABLE: <name> (<why>)` on stderr and counts as not comparable instead of failed
+  (`notComparable`); a failure at or below that load under the lock is a failure.
 * `IDEIL_TEST_UNITS=a,b,…`: the units whose function is named `a`, `b`, … (the whole name or its
   last two components, `V1Pixel.timing`), timing units included, without the lock.
 
@@ -122,20 +124,45 @@ def holdChecks (act : IO Unit) : IO (Array Held) := do
     for h in hs do h.replay
     throw e
 
-/-- A timing unit in the timing stage: under the timing lock, once more when a check failed above
-the load limit, then its checks counted, or the failed ones reported not comparable. -/
+/-- The half-second tries the timing stage has left for waiting on the timing lock
+(`IDEIL_TIMING_LOCK_WAIT` seconds in all, default 120): once they are spent, the units measure
+without it. -/
+initialize lockTriesLeft : IO.Ref (Option Nat) ← IO.mkRef none
+
+/-- One attempt at a timing unit: under the timing lock when it can be had within the tries left
+(else without it, `timingLockHeld` set so the unit's own lock calls do not wait either), its checks
+held back; the checks, the load after it, and whether it held the lock. -/
+def timingAttempt (name : String) (act : IO Unit) : IO (Array Held × Float × Bool) := do
+  let left ← match ← lockTriesLeft.get with
+    | some n => pure n
+    | none => pure ((((← IO.getEnv "IDEIL_TIMING_LOCK_WAIT").bind String.toNat?).getD 120) * 2)
+  let t0 ← IO.monoMsNow
+  let locked ← acquireTimingLock s!"timing unit {name} (ideil-gui-test)" (max left 1)
+  let spent := ((← IO.monoMsNow) - t0) / 500
+  lockTriesLeft.set (some (left - min left spent))
+  if !locked then IO.eprintln s!"timing lock busy: {name} measured without it"
+  timingLockHeld.set true
+  try
+    let hs ← holdChecks act
+    return (hs, ← loadAvg, locked)
+  finally
+    timingLockHeld.set false
+    if locked then releaseTimingLock
+
+/-- A timing unit in the timing stage (`timingAttempt`): once more when a check failed above the
+load limit or without the lock, then its checks counted, or the failed ones reported not
+comparable when it failed again so. -/
 def runTimingUnit (name : String) (act : IO Unit) : IO Unit := do
   let maxLoad ← timingMaxLoad
-  let attempt : IO (Array Held × Float) := withTimingLock (owner := s!"timing unit {name}") do
-    let hs ← holdChecks act
-    return (hs, ← loadAvg)
-  let first ← attempt
-  let bad (r : Array Held × Float) := r.1.any (!·.ok) && r.2 > maxLoad
-  let (hs, load) ← if bad first then attempt else pure first
+  let unfair (r : Array Held × Float × Bool) := r.2.1 > maxLoad || !r.2.2
+  let first ← timingAttempt name act
+  let (hs, load, locked) ← if first.1.any (!·.ok) && unfair first then timingAttempt name act
+    else pure first
   for h in hs do
-    if h.ok || load ≤ maxLoad then h.replay
+    if h.ok || !unfair (hs, load, locked) then h.replay
     else
-      IO.eprintln s!"NOT COMPARABLE: {h.name} (load {load} > {maxLoad})"
+      let why := if locked then s!"load {load} > {maxLoad}" else "timing lock busy"
+      IO.eprintln s!"NOT COMPARABLE: {h.name} ({why})"
       notComparable.modify (· + 1)
 
 /-- Run unit `i` now: under the timing stage's rule when `p` is the timing stage, with its time

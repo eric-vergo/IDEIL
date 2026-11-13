@@ -705,10 +705,11 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/par.py` (code)
 
-  Run a list of shell jobs on N workers, one log per job, and report them in list order. Why not
-  Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no
-  `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`,
-  `read_jobs`, `main`.
+  Run a list of shell jobs on N workers, one log per job, and report them in list order; fewer at
+  once under load, at most a few heavy ones together, late ones last. Why not Lean: Python, not
+  Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no `wait -n`).
+  Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`, `heavy_cap`,
+  `load_avg`, `allowed_jobs`, `read_jobs`, `main`.
 
 : `scripts/trace-stats.py` (code)
 

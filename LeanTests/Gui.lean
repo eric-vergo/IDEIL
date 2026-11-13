@@ -724,6 +724,7 @@ def main : IO UInt32 := units% do
   -- TH13 end
   -- TH14 begin
   ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
+  ThProv.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH14 end
   -- FX4 begin
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
