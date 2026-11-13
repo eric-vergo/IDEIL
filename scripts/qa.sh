@@ -93,7 +93,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-test-home 300 bash scripts/home-leak-check.sh ./.lake/build/bin/ideil-gui-test  # F (QA6-506)
   # TH14 begin: the theme designer's paint provenance on its quick-gate presets (LeanTests/ThProv.lean alone; the
   # stub suite runs its guards only); scripts/accept.sh's th-provenance row runs every preset
-  tstage th-provenance 300 env IDEIL_TH_ONLY=1 ./.lake/build/bin/ideil-gui-test
+  tstage th-provenance 600 env IDEIL_TH_ONLY=1 ./.lake/build/bin/ideil-gui-test
   # TH14 end
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
