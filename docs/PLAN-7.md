@@ -1,7 +1,8 @@
 # IDEiL round 7: feel parity, trust, and reach
 
 **Approved by the owner on 2026-11-12.** Section 8 has no open points: the owner answered the last
-three on 2026-11-12 (decisions 32–35), so everything in this file is decided. The approved overseer plan is `~/.claude/plans/federated-baking-widget.md` (its
+three on 2026-11-12 (decisions 32–35) and took decisions 36–49 later the same day (web tabs, git, testing,
+the node view, LeAnTeX names, the wheel, parallel agents), so everything in this file is decided. The approved overseer plan is `~/.claude/plans/federated-baking-widget.md` (its
 sections "IDEiL Round 7 — plan for approval" and "Round 7 — decisions from the down-select", items 1–30); this file
 is the executable version, written from main `ffad17ac` on the research of `docs/research/round7/` (starting point
 `ROUND7-OPPORTUNITIES.md`) and brought in line with the owner's final answers and the first scale-test findings
@@ -23,15 +24,16 @@ Sizes are relative: **S** small, **M** medium, **L** large. There are no time es
 The three are **Feel** (VS Code parity in layout, scrolling, pacing and latency, measured against a real VS Code),
 **Trust** (opening a project no longer runs its code unasked; the known findings fixed and the fixes proved) and
 **Reach** (lean-beam for new toolchains, blueprints for every project, a Lean TeX renderer, offline books,
-provenance a reader can check). The budget: "You can have new agents run after the others complete. The budget is
-for agents at a single time" — **five agents at once, each with one subagent**, follow-on packages queued.
+provenance a reader can check). The budget began as "You can have new agents run after the others complete. The
+budget is for agents at a single time" — five agents at once, each with one subagent; **decision 49 lifted that cap
+for the rest of the round**, and packages now run as soon as their dependencies are merged (section 4).
 
-### The decisions, compactly (1–22 from the down-select, 23–35 the answers to the plan's open points)
+### The decisions, compactly (1–22 from the down-select, 23–35 the answers to the plan's open points, 36–49 taken after the plan was written)
 
 | # | Decision | What it means here |
 |---|---|---|
 | 1 | Shape: deep on all three | every track below has full depth; nothing is a token package |
-| 2 | Five agents at a time, each with a subagent; queue the rest | section 4's lanes and queue |
+| 2 | Five agents at a time, each with a subagent; queue the rest (superseded by 49) | section 4 |
 | 3 | Point-first layout for the GUI only, ported from VS Code's splitview (MIT, credited in THIRD-PARTY and module docstrings); the terminal keeps cells | FE8–FE10 |
 | 4 | Workspace trust: a prompt on first open (Trust / Restricted for each new folder) | TR6–TR8 |
 | 5 | VS Code scroll and pacing defaults (50 pt a notch, Option × 5, smooth scrolling off, 120 Hz while moving, idle at zero CPU), **but no new Objective-C**; trackpad momentum may stay approximate | FE5, FE6, FE12; section 3.1 "Without new Objective-C" |
@@ -45,7 +47,7 @@ for agents at a single time" — **five agents at once, each with one subagent**
 | 13 | Narrow umbrella imports (`lake shake`) and rename round-numbered tests, both as the last package | CL1 |
 | 14 | The manual's source / issue link points at the private repository | PV5 |
 | 15 | Separate product build (no test hooks) and test build this round; acceptance tests both | TR9 |
-| 16 | Queued as slots free: auto-blueprint (after trust), offline library + bundled books, docs tied to code + Verify This Build. Not selected: Linux builds (deferred with Windows) | BP3–BP6, LB, PV |
+| 16 | Queued behind their dependencies: auto-blueprint (after trust), offline library + bundled books, docs tied to code + Verify This Build. Not selected: Linux builds (deferred with Windows) | BP3–BP6, LB, PV |
 | 17 | Tests independent of `elan default` (every test names its toolchain) | TR5 |
 | 18 | Round-6 leftovers, all three: Welcome logo above the title; keep Verso's light / dark control; workers detach from a hosting terminal's crash reporter in the product | FE14, BP2, FE7 |
 | 19 | The black box: Eric opened the graph directly (not from search), so not the `?terms=` bar; reproduce in IDEiL's own web view and fix | BP1 |
@@ -65,6 +67,20 @@ for agents at a single time" — **five agents at once, each with one subagent**
 | 33 | Worker memory: no budget. Memory grows with the number of open tabs (a worker on a large Mathlib file measured 3–4 GB in SCALE-PNT); EN6 shows per-worker and total worker memory in the status bar, and SC1 reports memory with 5, 10 and 20 files open | EN6, EN7, SC1; section 7 |
 | 34 | Search and picker inputs take text as typed, as in VS Code; abbreviations expand only in the editor | FE15 |
 | 35 | The first wave is confirmed as written: FE1, TR1, EN5, BP1, FE3 | section 4.3 |
+| 36 | Web tabs, IDEiL's own sites: the toolbar shows just the page path; there is no Copy Link action; the limits stay (a link acts within 2 s of a press, one action per press, at most 3 browser opens per tab in 10 s) | TR3 (merged: the toolbar shows the page path); FU1 for decision 47 |
+| 37 | Git filters defined by the opened repository stay switched off for IDEiL's automatic git calls, in a trusted folder as in a restricted one | TR2's flags; TR6 |
+| 38 | Full submodule status is shown in trusted folders only | TR6, TR7 |
+| 39 | A test-scheduler package was started and cancelled; nothing of it is merged, and the foreground slot for real-input and visible suites is unchanged (`scripts/gui-lock.sh`, `docs/QA-GUI.md`) | section 5 |
+| 40 | Per package the gate is the build with `--wfail` (test executables included), the package's own tests and `bash scripts/qa.sh --quick` ending `QA PASS`; `bash scripts/accept.sh` is not run per package | section 2, section 5 |
+| 41 | At a landing only the build on main is checked | section 5 "Landing" |
+| 42 | The full acceptance runs once, on main, as a batch at the end of the round; from TR9 on it covers the product build and the test build | sections 2 and 3.9 |
+| 43 | The independent QA passes and the reviews also run once, as a batch after the last feature package; fix packages follow the batch | section 3.9 |
+| 44 | The dependency-graph node view stays a panel over the graph: no split view, no page per node | BP2 |
+| 45 | *Reveal in Blueprint* keeps opening the chapter page | BP2 |
+| 46 | LeAnTeX: Lake package `leantex`, namespace `LeAnTeX`; the Noperthedron formula corpus stays local and uncommitted; the Rokicki corpus keeps its attribution | TX1–TX9; section 3.5 |
+| 47 | Web tabs, display: the path shown for IDEiL's own sites is percent-decoded (shown raw when decoding would give control or direction-changing characters); status messages show the site path too | TR3 (the toolbar, merged), FU1 (percent-decoding, the status messages) |
+| 48 | Wheel: over an unfocused editor group the wheel scrolls that group without moving focus; on image tabs it zooms; Shift-wheel scrolls sideways; Option-wheel is five times faster, in the terminal too; the trackpad factor is 1.25; the scroll constants are not user settings | FU1, on FE5's wheel path (merged) |
+| 49 | The cap on parallel agents is lifted for the rest of the round: scheduling follows the dependency graph (4.1) and the hot-file table (4.2) only | section 4, section 5 |
 
 **Implied and uncontested:** the fix-regardless security set (SECURITY S-2 to S-6, S-8, S-9, S-11; HARDENING's
 linear glob and input caps); QoS classes for IDEiL's processes; the Documentation button; the node page for real
@@ -108,8 +124,12 @@ round 6): `docs/FEATURES.md`, `docs/PURITY.md`, `docs/THIRD-PARTY.md`, `mac/Cred
 `scripts/qa.sh` stages, `scripts/accept.sh` rows, `Ideil/UI/Commands.lean`, `KeyMap.lean`, `State.lean` fields,
 `AppMsg.lean`, `manual/Manual.lean` chapter list, `docs/qa/BUGS.md`, `docs/NIGHT-LOG-7.md`.
 
-Common acceptance for IDEiL packages is `bash scripts/accept.sh` ending `ACCEPT PASS` on the branch with main
-merged in (AGENT-RULES "Gates"), plus the package's own evidence below. From TR9 on, that run covers both builds.
+Common acceptance for an IDEiL package (decisions 40 to 43) is the **quick gate** on the branch with main merged
+in: `lake build --wfail` including the test executables, the package's own tests and evidence as its block below
+states them (each fix with a test that fails on the parent commit and passes on the branch), and
+`bash scripts/qa.sh --quick` ending `QA PASS`. No package runs `bash scripts/accept.sh`. Where a block below names an
+`accept.sh` row or flow, the package adds the row and runs its own scripts or tests for it; the full `accept.sh` run
+is the end batch of section 3.9, once on main, and from TR9 on it covers the product build and the test build.
 
 ---
 
@@ -375,7 +395,7 @@ real path (the `within` that `BlueprintAnchors.resolveSource` uses); `Host` must
 prefixes every URL IDEiL opens; at most 32 connections with a whole-request deadline. Owns: **`Ideil/Project/Serve.lean`**,
 `c/ideil_net.c`, the URL construction in `RunWebTab.lean` / `RunDocs.lean`. Acceptance: unit tests — a link to a
 file outside the root → 403; a foreign `Host` → refused; the 33rd connection refused; the token required; the
-existing four `..` encodings still 403; manual and blueprint tabs still load (accept).
+existing four `..` encodings still 403; manual and blueprint tabs still load (the web flow, in the end batch).
 
 **TR2 — Git configuration, toolchain names, linear glob (S-4, S-9, H1).** Every git call gets
 `-c core.fsmonitor=false`, and `show` / `diff` get `--no-textconv` (defence in depth; trust is the real fix); a
@@ -392,7 +412,7 @@ The decision moves into Lean (`RunWebTab` / `RunWebJump`), the Objective-C deleg
 full. Owns: `c/ideil_gui_webview.m`, `c/ideil_gui_webview5.m`, **`Ideil/UI/RunWebTab.lean`**,
 **`Ideil/UI/RunWebJump.lean`**. Acceptance: stub tests (a jump without a recorded press is dropped; with one it
 lands; a scripted burst of external opens yields at most the limit); the blueprint `Lean` button and source links
-still work (accept's web flow).
+still work (the package's scripted web flow; `accept.sh`'s in the end batch).
 
 **TR4 — Logs, recovery copies, input caps, C1 controls (S-8, S-11, H2, S-14).** Stderr logs opened with
 `O_NOFOLLOW`, mode 0600, in the per-user temp dir (never `/tmp`); recovery copies under `IDEIL_HOME/recover/`, mode
@@ -409,7 +429,7 @@ tests name `leanprover/lean4:v4.35.0`. Proof of independence without touching Er
 whose settings name **the 4.36 toolchain as default** (installed by EN1) and whose toolchains are read-only links to
 the installed ones; `qa.sh`, the pty suite and the engine suite run green under it. If elan writes through a link,
 stop and report. Owns: test scripts and fixtures (sweep), `scripts/elan-default-check.sh` (new). Acceptance: the
-three suites green under the scratch default; the check added to `accept.sh`.
+three suites green under the scratch default; the check added to `accept.sh` as a row (run in the end batch).
 
 **TR6 — Workspace trust: model, store, chokepoint, restricted mode (S-1).** A trust record per folder in
 `IDEIL_HOME/trust` (canonical real paths; loose files per file), with an `IDEIL_TRUST=<file>|off` override for tests
@@ -438,7 +458,8 @@ state.
 `IDEIL_TRUST` override), so suites behave as today; suites that test trust use an empty file. Covers the unit and
 stub mains, the pty harness, `gui-drive.sh` and the GUI scripts, the engine suite, `accept.sh`'s journeys and
 `mac-smoke.sh`. Then the default switches to "ask". Owns: test set-up code across `LeanTests/`, `tests/`, `scripts/`
-(sweep; Sonnet helper for the mechanical part). Acceptance: `accept.sh` green with trust on; the marker and
+(sweep; Sonnet helper for the mechanical part). Acceptance: the quick gate green with trust on, and `accept.sh`
+green with trust on in the end batch; the marker and
 `core.fsmonitor` fixtures as `accept.sh` rows (restricted: nothing runs; trusted: marker written); a count of suites
 migrated equal to the count of suites.
 
@@ -449,8 +470,8 @@ mode" in the title when any is set. `bundle-app.sh` builds the product by defaul
 `--test`. The design (a build flag through the lakefile, two targets, or a generated flavour module) is the
 package's decision file. Owns: **`lakefile.lean`** targets and flags, **`scripts/bundle-app.sh`**,
 **`scripts/accept.sh`** (structure), `IdeilGui/Script.lean`, the hook reads in `UI/App/Files.lean` and
-`UI/App/Terminal.lean`. Acceptance: `accept.sh` runs the suites on the test build and checks the product
-statically (no hook names in the binary's strings, inject objects not linked) and with one launch under the GUI lock
+`UI/App/Terminal.lean`. Acceptance: `accept.sh` (run in the end batch) runs the suites on the test build and checks
+the product statically (no hook names in the binary's strings, inject objects not linked) and with one launch under the GUI lock
 (hooks set in the environment are ignored; quit by pid); both rows in the table.
 
 **TR10 — Fuzz stage.** `LeanTests/Fuzz` grown from `docs/research/round7/c/probe/FuzzProbe.lean`: generators and
@@ -483,7 +504,7 @@ properties (FE8). Batteries in the proofs package only if `String.splitOn` facts
 
 **TR14 — Visible bidirectional and invisible characters (S-10).** Bidi overrides (U+202A–202E, U+2066–2069),
 zero-width and similar characters (U+200B–200F, U+FEFF) drawn as visible markers in both UIs, as VS Code's
-`editor.unicodeHighlight` does, with a Problems row per file. Queued: it runs when a slot is free after TR9.
+`editor.unicodeHighlight` does, with a Problems row per file. It runs after TR9.
 Acceptance: a Trojan-Source fixture shows the markers in both UIs and one Problems row; goldens unchanged.
 
 ### 3.3 Engine — elaboration parity, kept workers, and lean-beam for 4.36+
@@ -809,7 +830,7 @@ math scanner sees equals the 1,598 found by the scale test (or the difference ex
 
 **TX8 — Remove the web-view renderer (stage 6).** After TX6 and its QA pass: `c/ideil_gui_math.m`,
 `vendor/katex/page.html`, `katex.min.js` and `MathImg`'s pending protocol removed; ledger and credits updated.
-Acceptance: accept green; the bundle 600 KB smaller; one Objective-C file fewer in `docs/PURITY.md`.
+Acceptance: build and quick gate green; the bundle 600 KB smaller; one Objective-C file fewer in `docs/PURITY.md`.
 
 ### 3.6 Library — offline books
 
@@ -850,7 +871,7 @@ page) lists the manual and the two books; served multi-root by `Serve`; licence 
 THIRD-PARTY, Credits and the licences chapter, each saying that the books are Apache-2.0 at repository level and
 the prose is not licensed separately (the audit's row). Nothing else from the licence table enters the bundle.
 Owns: the books block of **`scripts/bundle-app.sh`** (after PV3).
-Acceptance: the bundle opens each book offline in a web tab (accept's web flow extended); bundle size delta stated.
+Acceptance: the bundle opens each book offline in a web tab (the web flow extended; run in the end batch); bundle size delta stated.
 
 **LB3 — Library page.** A Library tab: items with title, authors, licence, source and size; **Get** (shows the
 licence and asks for acceptance, fetches the pinned revision, records trust for the folder through TR7), **Update**
@@ -956,12 +977,23 @@ FX-SC opened with the gap.
 
 ### 3.9 QA, review and fix packages
 
-After each milestone: an **independent QA pass** (`ideil-qa`, a different agent from the one that built it) on a
-pinned main commit, a **review** (`ideil-review`) of the milestone's diff, then a **fix package** (`ideil-worker`) for
-what they found. QA writes `docs/qa/round8/PASS-<id>.md` and bug rows `QA10-<pass><nn>` in `docs/qa/BUGS.md`; a review
-writes `docs/review/<id>.md`. Findings that are security matters in IDEiL's own code get SECURITY ids (section 5).
+These run **once, as a batch after the last feature package** (decisions 42 and 43), not after each milestone, in
+this order:
 
-| Milestone | Merged before | QA | Review | Fix | What QA covers |
+1. The **full acceptance** (`bash scripts/accept.sh`) on main, for the product build and for the test build, with
+   `ACCEPT PASS` on each.
+2. One **independent QA pass** per track (`ideil-qa`, a different agent from the one that built it) on a pinned main
+   commit. SC1, the scale re-run, is the Scale track's pass and runs on a quiet machine; so do the timing rows of the
+   other passes.
+3. The independent **reviews** (`ideil-review`) of each track's diff.
+4. The **fix packages** (`ideil-worker`) for what the passes and reviews found.
+5. Then TX8 (it needs QA-TX's verdict), CL1, CL2 and CL3 (section 3.10).
+
+QA writes `docs/qa/round8/PASS-<id>.md` and bug rows `QA10-<pass><nn>` in `docs/qa/BUGS.md`; a review writes
+`docs/review/<id>.md`. Findings that are security matters in IDEiL's own code get SECURITY ids (section 5). The table
+names, per track, the packages it covers and what its pass attacks.
+
+| Track | Covers | QA | Review | Fix | What QA covers |
 |---|---|---|---|---|---|
 | Feel 1 | FE2, FE3, FE4–FE7, FE14 | QA-FE1 | RV-FE1 | FX-FE1 | M2, M3, M9, M10 on IDEiL against VS Code's numbers; wheel on every surface; hand-check list for Eric (wheel, trackpad, momentum) |
 | Feel 2 | FE8–FE13 | QA-FE2 | RV-FE2 | FX-FE2 | M1 and M2 in full; layout on every resize path; sessions; the whole M-table against VS Code |
@@ -976,20 +1008,22 @@ writes `docs/review/<id>.md`. Findings that are security matters in IDEiL's own 
 | Library | LB1–LB4 | QA-LB | — | FX-LB | books offline, Library flows, licence gating |
 | Provenance | PV1–PV5 | QA-PV | RV-PV | FX-PV | Verify This Build on a fresh bundle; ratchet; excerpt freshness |
 
-Sizes: QA passes and reviews M, fix packages sized from the findings. Sonnet: no for QA and review.
+Sizes: QA passes and reviews M, fix packages sized from the findings. Sonnet: no for QA and review. A track whose
+packages are not all merged by the batch is covered by a later pass or left out of the round, and CL2 says which.
 
 ### 3.10 Close
 
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
-| CL1 | Narrow umbrella imports with `lake shake`; rename round-numbered tests | M | every other code package | ideil-worker | helper | E12, K1 |
+| CL1 | Narrow umbrella imports with `lake shake`; rename round-numbered tests | M | every other code package and the fix packages | ideil-worker | helper | E12, K1 |
 | CL2 | Final regression, report, hand-off | M | CL1 | ideil-qa | no | — |
 | CL3 | Update `.claude/agents/*.md` and `docs/AGENT-RULES.md` with what the round changed | S | CL2 | ideil-docs | no | — |
 
-**CL1** runs **solo** (no other slot active): it touches many imports and every test library. `lake shake` narrows
+**CL1** runs **alone** (no other package active): it touches many imports and every test library. `lake shake` narrows
 the umbrella imports; round-numbered test files and libraries (`LeanTests/R6*`, `R5*` and the like) get topical names,
 with the lakefile, `feature-coverage` references and FEATURES rows updated; behaviour unchanged (goldens 0 px, TUI
-scenarios byte-identical). Acceptance: accept green; the build's module count and a clean-build comparison reported.
+scenarios byte-identical). Acceptance: quick gate green and the golden suite at 0 px; the build's module count and
+a clean-build comparison reported.
 
 **CL2**: the full acceptance on merged main (both builds), the fork suites, the journeys on Rokicki and
 Noperthedron, the 4.36 fixture, the parity table against VS Code with every M-row, `docs/NIGHT-REPORT-7.md`,
@@ -1004,6 +1038,32 @@ public by then), the scale fixture and `scripts/elab-parity.sh`; retired items r
 release. It now also covers the two new MIT derivative works (the Code-OSS layout and scrolling logic, the KaTeX
 port), the bundled books and every row of the Library licence table (section 3.6), the LeAnTeX repository, and GMP /
 LGPL.
+
+### 3.11 Small packages
+
+Packages added after the plan was written, each from an owner decision of section 1.
+
+| Id | Package | Size | After | Agent | Sonnet | From |
+|---|---|---|---|---|---|---|
+| FU1 | The wheel choices and the web-tab display rules | S | FE5, TR3 | ideil-worker | no | decisions 47, 48 |
+| DOC1 | Bring PLAN-7, AGENT-RULES and PLAN-6's test-project recipe in line with later decisions | S | — | ideil-docs | yes | decisions 36–49 |
+
+**FU1 — Wheel choices and web-tab display.** FE5's wheel path (`Ideil/UI/Wheel.lean` and the wheel arms) and TR3's
+location display (`WebLocation` in `Ideil/UI/WebPolicy.lean`) did not apply every choice the owner took afterwards;
+FE15 covers none of them. Wheel (decision 48): over an unfocused editor group the wheel scrolls that group and does not
+move focus; on an image tab the wheel zooms; Shift-wheel scrolls sideways; Option-wheel is five times faster, in the
+terminal too; the trackpad factor is 1.25; the constants are fixed in code and not user settings. Web tabs (decision
+47): for IDEiL's own sites the toolbar shows just the page path, percent-decoded for display and shown raw when
+decoding would produce control or direction-changing characters; status messages show the site path too; there is no
+Copy Link action; the limits of TR3 stay unchanged (a link acts within 2 s of a press, one action per press, at most 3
+browser opens per tab in 10 s). Owns: the wheel arms FE5 changed, `Ideil/UI/WebPolicy.lean`, the status messages of
+`RunWebTab.lean`. Acceptance: stub checks for each wheel choice (unfocused group scrolls and focus stays; image zoom;
+Option × 5 in the terminal; the 1.25 factor) and for the display (decoding, the raw fallback, the status text); the
+limits' existing tests unchanged; quick gate.
+
+**DOC1 — Documents.** This file, `docs/AGENT-RULES.md` and the test-project recipe of `docs/PLAN-6.md` brought in line
+with decisions 36 to 49. Documentation only. Acceptance: `brand-check`, `style-check`, the purity ledger and the quick
+gate.
 
 ---
 
@@ -1037,8 +1097,10 @@ TeX         TX1 ─ TX2 ─ TX3 ─ (owner: make LeAnTeX public) ─ TX7 pushed
             TX9 free-standing
 Library     LB1 ─ LB2 (also PV3) ;  TR8 ─ LB3 ─ LB4
 Provenance  PV1 ─ PV2 ;  TR9 ─ PV3 ─ PV4 ;  PV5 free-standing
+Small       FE5, TR3 ─ FU1 ;  DOC1 free-standing
 Scale       EN5–EN8, FE15, FE16, BP7, TX9 ─ SC1 ─ RV-SC ─ FX-SC
-Close       everything ─ CL1 ─ CL2 ─ CL3
+Batch       last feature package ─ full acceptance ─ QA per track (SC1 on a quiet machine) ─ reviews ─ fix packages
+Close       batch and fixes ─ TX8 ─ CL1 ─ CL2 ─ CL3
 ```
 
 ### 4.2 Hot files and who owns them
@@ -1049,7 +1111,7 @@ Two packages that own the same hot file never run at the same time. Beyond the l
 |---|---|
 | `IdeilGui/Loop.lean`, `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_mbtn.c` | FE1 → FE6 (FE2 reads traces only) |
 | `Ideil/UI/State/Layout.lean`, `Ideil/UI/Layout/*`, `Ideil/UI/PxFrame.lean` | FE4 → FE9 → FE10 → FE12 → FE13 → TX4 |
-| `Ideil/UI/Reduce.lean` wheel arm, the `Run*` wheel arms | FE5 → FE13 |
+| `Ideil/UI/Reduce.lean` wheel arm, the `Run*` wheel arms | FE5 → FU1 → FE13 |
 | `Ideil/Term/Screen.lean`, `IdeilGui/Backend.lean`, `Raylib.lean`, `Stub.lean` | TR4 (one line) → FE11 → TX4 |
 | `Ideil/Rt/IO.lean` | TR4 (`LineReader`) and FE7 (spawn): never concurrently |
 | `c/ideil_sys.c`, `Engine/Supervised.lean` | FE7 (spawn) → EN6 (document lifecycle) → BP3 |
@@ -1062,7 +1124,7 @@ Two packages that own the same hot file never run at the same time. Beyond the l
 | `IdeilGui/Script.lean` | FE2 (`idle` step) → TR9 |
 | `Ideil/Project/Serve.lean`, `c/ideil_net.c` | TR1 → LB2 (multi-root listing) |
 | `Ideil/Project/Git.lean`, `Workspace.lean`, `Ignore.lean` | TR2 → TR6 and BP7 (`Workspace.lean` blueprint detection), one at a time |
-| `c/ideil_gui_webview*.m`, `RunWebTab.lean`, `RunWebJump.lean` | TR3 → BP2's IDEiL side → BP4 |
+| `c/ideil_gui_webview*.m`, `RunWebTab.lean`, `RunWebJump.lean`, `WebPolicy.lean` | TR3 → FU1 → BP2's IDEiL side → BP4 |
 | `Ideil/UI/App/Files.lean` | TR4 → TR9 |
 | `Ideil/UI/App/Jobs.lean`, `Ideil/UI/EngineBridge.lean` | EN6 (`EngineBridge.lean`) and TR6, never concurrently (EN6 first if both are ready) → TR7 → BP3 (EN2 uses neither: its routing is in `Engines.lean`) |
 | `Ideil/Engine/Client.lean`, `Ideil/Project/Engines.lean` | EN2 → EN3 → EN4 |
@@ -1070,70 +1132,58 @@ Two packages that own the same hot file never run at the same time. Beyond the l
 | `Ideil/UI/MathImg.lean`, `DisplayMap.lean` | TX4 → TX6 → TX8 |
 | `PxSide.lean`, `PxWelcome.lean` | FE14 → FE9 |
 | `scripts/bundle-app.sh`, `scripts/identity.sh`, `lakefile.lean` flags and targets | TR9 → PV3 → LB2 → TX8 |
-| `scripts/accept.sh` structure | TR9 alone; others add rows in marked blocks (FE2, TR5, TR8) but not while TR9 runs |
+| `scripts/accept.sh` structure | TR9 alone; others add rows in marked blocks (FE2, TR5, TR8) but not while TR9 runs; no package runs the script (section 2) |
 | golden references | one re-baselining package at a time (FE9, FE14, TX4), each in one commit with the reason |
-| the copies of `/tmp/pnt7` | one per package (`/tmp/pnt7-<pkg>`); timing gates (EN5, EN6, EN7, SC1) not beside another package's timing run on the copies |
+| the copies of `/tmp/pnt7` | one per package (`/tmp/pnt7-<pkg>`); timing runs take the machine-wide timing lock (section 5); EN5, EN6, EN7 and SC1 report the load average, and SC1 and the batch re-measure on a quiet machine |
 | `manual/Manual/Meta.lean`, docs gate scripts | PV1 → PV2; TR11 and EN4 add chapters through the chapter list only |
 | the forks | one fork package at a time per fork (BP1, BP2, LB1, BP4–BP6, TX7) |
 | the LeAnTeX repository | TX1 → TX2 → TX3 → TX5 (TX4, TX6 and TX9 work in IDEiL) |
 
-### 4.3 The first wave of five
+### 4.3 Scheduling: no slots or lanes
 
-| Slot | Package | Agent | Why first |
-|---|---|---|---|
-| 1 | **FE1** instrumentation | ideil-worker (Opus) | every Feel gate reads its trace |
-| 2 | **TR1** server hardening | ideil-worker (Opus) | the most exposed finding; no overlap with Feel |
-| 3 | **EN5** elaboration parity with `lean` | ideil-worker (Opus) | the largest measured gap on a real project (SCALE-PNT-1); it changes the numbers FE3, FE7 and every M-row with a checked file measure |
-| 4 | **BP1** black box | ideil-forks (Opus) | Eric's ask; small; opens the fork lane for BP2 |
-| 5 | **FE3** VS Code harness | ideil-qa (Opus) | gives the targets before any Feel change lands; its download is allowed now |
+Decision 49 removed the slots and lanes of the earlier plan, and with them the cap on agents at one time. A package
+starts as soon as every package in its *After* column is merged and no running package owns a hot file it owns
+(section 4.2); the dependency graph of 4.1 and the hot-file table of 4.2 are the whole schedule. The first wave the
+owner confirmed in decision 35 (FE1, TR1, EN5, BP1, FE3) orders nothing any more.
 
-**What changed and why.** EN5 takes slot 3 in place of EN1. EN1 (the 4.36 toolchain and the lean-beam probe)
-unblocks EN2 and TR5, but nothing on the critical path waits for it early: every project today is on 4.35 or older,
-4.36.0 is not stable, and TR5 sits late in lane 5. EN5 fixes a measured 3.3–3.4 × on the projects users open now,
-and its result belongs in the baselines the first wave records. EN1 follows EN5 in lane 3. The other High item,
-EN6, cannot be first: it needs FE7's spawn change.
+### 4.4 Checks before each dispatch
 
-No two of these share a file: FE1 owns the GUI loop's trace path, TR1 the server, EN5 `Ideil/Engine/Embedded.lean`
-and the worker's option set-up with its own script and decision file (no file of FE1's, TR1's or FE3's), BP1 the
-fork and capture folder, FE3 `tests/parity/vscode/` and its scratch folder. EN5's timing runs on a copy of
-`/tmp/pnt7` and FE3's VS Code runs are both timing work: the overseer keeps them from running at the same moment.
-
-### 4.4 What each slot picks up next
-
-Each slot has a lane; when its next package is blocked, it takes the first ready package of the shared queue below.
-A QA pass, review or fix package of a finished milestone goes ahead of feature packages in whichever slot frees
-first.
-
-| Slot | Lane, in order |
-|---|---|
-| 1 — Feel frame path | FE1 → FE4 → FE5 → FE6 → FE9 → FE10 → FE11 → FE12 → FE13 |
-| 2 — Trust | TR1 → TR2 → TR3 → TR4 → TR6 → TR7 → TR8 → TR9 → BP3 → LB3 → LB4 → TR14 |
-| 3 — Engine | EN5 → EN1 → EN7 → EN6 → EN8 → FE16 → EN2 → EN3 → EN4 → TX4 → TX6 → TX8 |
-| 4 — Forks, blueprint and LeAnTeX | BP1 → BP2 → BP7 → LB1 → TX1 → TX2 → TX3 (stop: publication question) → BP4 → BP5 → BP6 → TX5 → TX7 → LB2 |
-| 5 — Measurement, pure code, proofs, provenance | FE3 → FE7 → FE14 → FE8 → FE2 → TR11 → TR10 → TR5 → TR12 → PV5 → PV1 → PV3 → PV4 → PV2 → TR13 |
-
-Changes against the first version of this table: lane 3 starts with the engine-parity packages (EN5–EN8, then
-FE16, which needs EN8's reader) before lean-beam, because they serve every 4.35 project; FE7 moves up in lane 5
-because EN6 needs it (FE7 still never runs beside TR4); the LeAnTeX stages TX1–TX3 move to lane 4, which waits for
-BP3 (lane 2) before BP4 and so has room exactly there; TX4 and TX6 stay at the end of lane 3, because they need
-FE12 anyway. EN6 follows EN7 once FE7 is merged.
-
-**Shared queue** (by priority): the QA / RV / FX packages as milestones close; FE15 (after FE5) and TX9
-(free-standing, S); SC1 once its packages are merged; any lane package whose dependencies are met. Concurrency
-checks the overseer makes before each dispatch: the hot-file table above; FE7 not beside TR4; EN6 not beside TR6;
-TR9 not beside a package adding `accept.sh` rows; TX4 only after FE12 merged; one golden re-baseline at a time; one
-package per fork; no two timing runs (EN5, EN6, EN7, SC1, FE3) at the same moment. CL1 waits until every other code
-package is merged and runs alone; CL2 and CL3 follow.
+The hot-file checks stay, made before each dispatch: the hot-file table above; FE7 not beside TR4; EN6 not beside TR6;
+TR9 not beside a package adding `accept.sh` rows; TX4 only after FE12 is merged; one golden re-baseline at a time; one
+package per fork; timing runs only under the machine-wide timing lock of section 5. CL1 waits until every other code
+package and the fix packages are merged and runs alone; CL2 and CL3 follow. The QA, review and fix packages run as the
+batch of section 3.9, not as packages dispatched as milestones close.
 
 When TX3 is merged, the overseer asks the owner whether to make LeAnTeX public (section 3.5, point 3); until he
-says yes, TX7 is developed on local branches only and LB2, which follows it in lane 4, does not wait for it.
+says yes, TX7 is developed on local branches only and LB2 does not wait for it.
 
 ---
 
 ## 5. Round rules that differ from or add to `docs/AGENT-RULES.md`
 
-- **Budget**: five agents at a time, each allowed one subagent at a time; follow-on packages start as slots free.
-  Every dispatch names its model (Opus by default, Sonnet where the table says yes or helper).
+- **Budget**: no cap on agents at one time (decision 49); many packages run at once, each agent allowed one subagent
+  at a time, and a package starts when its dependencies are merged and its hot files are free (section 4). Every
+  dispatch names its model (Opus by default, Sonnet where the table says yes or helper).
+- **Gate per package** (decisions 40 and 41): `lake build --wfail` including the test executables, the package's own
+  tests and evidence (a fix comes with a test that fails on the parent commit and passes on the branch) and
+  `bash scripts/qa.sh --quick` ending `QA PASS`. Nobody runs `bash scripts/accept.sh` per package; the result lists
+  the acceptance checks that were not run. A test stage that fails under load, is unrelated to the change and
+  passes when re-run alone is reported, not chased.
+- **Landing**: package agents never push and never merge main themselves. When a package's gate has passed and main is
+  merged into its branch (conflicts resolved by the package: in shared ledgers both sides' rows are kept, generated
+  files regenerated with `python3 -I scripts/purity-doc.py chapter` and `bash scripts/api-coverage.sh --update`), a
+  separate integrator agent lands the branch on main under the merge lock `/tmp/ideil-merge.lock`, checks that the
+  build on main passes, pushes, writes the marker `/tmp/ideil-merged/<ID>` and removes the worktree. Only that build is
+  checked at a landing; the full acceptance waits for the end batch (section 3.9). A package whose precondition
+  packages have no marker returns "blocked" and names them.
+- **Defaults for open product choices**: a product-visible choice the spec leaves open does not stop the package. It
+  takes the option that matches VS Code, the plan's recommendation and the owner's recorded decisions, records it in
+  its decision file under "Defaults taken, pending the owner's review", and lists it in its result; the overseer
+  collects these for the owner at the end of the round.
+- **Shared machine**: with many packages running, builds are `LEAN_NUM_THREADS=8 lake build ...` outside timing
+  measurements, and a timing measurement takes the machine-wide lock `/tmp/ideil-timing.lock` (AGENT-RULES "Gates")
+  and reports the load average beside its numbers; the end batch re-measures on a quiet machine. Logs and scratch
+  files carry the package id (`/tmp/<pkg>-...`).
 - **Records**: status `docs/status/WP7-<pkg>.md`, decisions `docs/decisions/WP7-<pkg>-<topic>.md`, night log
   `docs/NIGHT-LOG-7.md`, QA `docs/qa/round8/` with bug rows `QA10-<pass><nn>`, reviews `docs/review/<id>.md`, the
   report `docs/NIGHT-REPORT-7.md`. New test files get topical names (no round or package numbers; check
@@ -1175,7 +1225,8 @@ says yes, TX7 is developed on local branches only and LB2, which follows it in l
   test trust use an empty file. No suite trusts a folder outside `/tmp` or its fixtures. TR8 is the only package that
   migrates suites in bulk; later packages add their own fixtures to the list.
 - **Product and test builds** (from TR9): suites run on the test build; product-only checks are static plus one
-  launch under the GUI lock. A test hook added later exists in the test flavour only.
+  launch under the GUI lock. A test hook added later exists in the test flavour only. The end batch runs the full
+  acceptance on both builds.
 - **LeAnTeX** (decisions 27 and 28): the private repository `eric-vergo/LeAnTeX` is created by TX1 with
   `gh repo create --private` (approved; no other agent creates a repository). Agents commit on branches in its
   worktrees and never push it; the overseer merges and pushes to the private remote. Making it public is the owner's
@@ -1186,15 +1237,20 @@ says yes, TX7 is developed on local branches only and LB2, which follows it in l
   from the first commit (the four-line file header stays as the style gate wants it); logic is ported, not text.
 - **Latency** (decision 29): gates read the app's own traces; no screen-capture tool is built; the owner's hand
   check confirms the feel.
-- **QA passes** test a pinned main commit and report against it; merges may continue meanwhile. Real-input checks
-  only under the GUI lock through the guarded tools; Eric's hand checks are listed in the pass file, not performed
-  for him.
+- **QA passes** run once per track in the end batch (section 3.9), on a pinned main commit, and report against it.
+  Real-input checks only under the GUI lock through the guarded tools; Eric's hand checks are listed in the pass
+  file, not performed for him. The foreground slot for real-input and visible suites is the GUI lock, unchanged
+  (decision 39).
 
 ---
 
 ## 6. Verification for the round
 
 ### What "done" means per track
+
+Each row is judged in the end batch (section 3.9): the full acceptance on main for the product and the test build,
+then one QA pass per track and the reviews, then the fix packages. A package's own gate is the quick gate of
+section 2.
 
 | Track | Done when |
 |---|---|
@@ -1239,7 +1295,7 @@ After the round, before any public release: the release-rights audit, then a dec
 | Momentum and precise scrolling without `NSEvent` flags feel wrong | the classifier is tested on recorded sequences; M2's distance gates hold regardless; Eric's hand check in QA-FE1; a later round can revisit the Objective-C rule with evidence |
 | 120 Hz drawing raises idle or thermal load | display rate only while something moves; M9 idle gate stays; FE1's trace records frames drawn while idle |
 | Workspace trust breaks suites or annoys on every project | behind a switch until TR8 migrates every suite; recent projects prompt once each on their next open, no migration (decision 26); the marker fixture proves restricted mode runs nothing |
-| A security fix regresses web tabs, blueprint jumps or git | each TR package keeps accept's web and git flows; QA-TR1 attacks and regresses both |
+| A security fix regresses web tabs, blueprint jumps or git | each TR package keeps the web and git flows working in its own scripted runs; the end batch's acceptance and QA-TR1 attack and regress both |
 | Proofs drift from the code they are about | the `proofs` stage fails with the theorem's name; the author fixes proof or statement in the same commit |
 | lean-beam's interfaces change (beta) | EN1's contract file pins the version; EN2 isolates Beam behind IDEiL's engine interface; older toolchains are unaffected |
 | The 4.36 toolchain or Beam leaks into IDEiL's own build | toolchain files diffed in EN1–EN4 acceptance; TR5's scratch `ELAN_HOME` only |
@@ -1248,12 +1304,13 @@ After the round, before any public release: the release-rights audit, then a dec
 | Auto-blueprint runs project code | only in the supervised worker, only for trusted folders, refused in restricted mode (test) |
 | Book builds fail on the forks' Verso or are large | LB1 measures and reports sizes before LB2 bundles anything; a book that does not build stays out of the bundle |
 | Library items bring licences IDEiL cannot honour | the gating table; nothing with an unclear licence bundled; the release audit after the round |
-| Hot-file collisions between five slots | the ownership table in 4.2; append-only ledgers union-merged; the overseer's dispatch checks |
+| Hot-file collisions between parallel packages | the ownership table in 4.2; append-only ledgers union-merged by each package when it merges main; the overseer's dispatch checks |
+| A defect that only the full acceptance would catch lands on main | the per-package quick gate and the build check at each landing; the end batch runs the full acceptance, QA and reviews, and fix packages follow it |
 | Downloads on a metered connection | only the fetches of decision 24; a book fetch above about 500 MB stops for the overseer; no suite touches the network (Library tests use a local source) |
 | Asynchronous elaboration breaks tests or behaviour that relied on message order (WP-02's reason) | tests compare by position; `IDEIL_ELAB_ASYNC=0` keeps the old order for a test that needs it; EN5's decision file records each change |
 | Kept workers exhaust memory (3–4.5 GB each on PrimeNumberTheoremAnd) | accepted by the owner (decisions 32–33): no budget, a worker per open tab until the tab closes, so memory grows with the open tabs; parked workers at utility QoS, EN7 shrinking each worker, per-worker and total memory shown in the status bar (EN6), SC1 reporting memory with 5, 10 and 20 files open, M8 against VS Code |
 | EN6 and TR6 both change the engine start path | never concurrently; the second keeps the chokepoint on the pool's spawn, with TR6's tests in its acceptance |
-| The scale fixture is lost on a reboot, or timings are disturbed by other agents' load | copies only, never the original; recreating it waits for the overseer; load average recorded beside every timing; no two timing runs at once |
+| The scale fixture is lost on a reboot, or timings are disturbed by other agents' load | copies only, never the original; recreating it waits for the overseer; the machine-wide timing lock; load average recorded beside every timing; SC1 and the batch re-measure on a quiet machine |
 | Machine and owner safety | AGENT-RULES "Never" unchanged: no restart, shutdown, logout or sleep; no global input; hidden background instances; crash-dump guards; watch mode honoured |
 
 ---
@@ -1273,3 +1330,9 @@ first wave FE1, TR1, EN5, BP1, FE3 as written (35).
 - The Library licence follow-up is in section 3.6 and the LB specs.
 - Every number in the M-table's "today" column comes from the research documents (round 6 R, F-7, PERF-PARITY,
   SCALE-PNT); none was re-measured for this plan.
+- Merged so far: in IDEiL, FE1, FE4, FE5, TR1, TR2, TR3, TR4, BP1 and BP2; in the LeAnTeX repository, TX1. Each has a
+  status file `docs/status/WP7-<ID>.md` and the marker `/tmp/ideil-merged/<ID>`. FE5 did not apply the wheel choices
+  of decision 48 and TR3 did not apply decision 47's decoding and status messages; FU1 (section 3.11) does, so
+  nothing of FU1 is covered by FE15.
+- The test projects `/tmp/rok5`, `/tmp/noper5`, `/tmp/pnt7` and `/tmp/ideil-preflight-mathlib` are recreated from
+  `docs/PLAN-6.md` "Test projects" (and `SCALE-PNT.md` §1 for `/tmp/pnt7`); a restart wipes them.
