@@ -34,6 +34,8 @@ tag := "api-Ideil.UI.Session-defs"
 
 {apiDecl Ideil.UI.State.sessionKeeps}
 
+{apiDecl Ideil.UI.State.sessionPanes}
+
 {apiDecl Ideil.UI.Session.ofState}
 
 {apiDecl Ideil.UI.State.applySessionPrefs}

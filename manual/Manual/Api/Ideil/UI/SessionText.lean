@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.SessionText"
 shortTitle := "UI.SessionText"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-project"}[Project Services],
+{ref "arch-ui-state"}[State and Events]
 
 {apiModule Ideil.UI.SessionText}
 
@@ -32,12 +33,36 @@ tag := "api-Ideil.UI.SessionText-types"
 
 {apiDecl Ideil.UI.Session}
 
+{apiDecl Ideil.UI.Session.OldCells}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.SessionText-defs"
 %%%
 
+{apiDecl Ideil.UI.Session.cellW}
+
+{apiDecl Ideil.UI.Session.cellH}
+
+{apiDecl Ideil.UI.Session.panelHead}
+
+{apiDecl Ideil.UI.Session.sidebarPtOfCols}
+
+{apiDecl Ideil.UI.Session.infoPtOfCols}
+
+{apiDecl Ideil.UI.Session.colsOfPt}
+
+{apiDecl Ideil.UI.Session.panelPtOfRows}
+
+{apiDecl Ideil.UI.Session.rowsOfPt}
+
+{apiDecl Ideil.UI.Session.splitPtOfCols}
+
+{apiDecl Ideil.UI.Session.splitColsOfPt}
+
 {apiDecl Ideil.UI.Session.tabLine}
+
+{apiDecl Ideil.UI.Session.panePts}
 
 {apiDecl Ideil.UI.Session.toLines}
 
@@ -46,6 +71,8 @@ tag := "api-Ideil.UI.SessionText-defs"
 {apiDecl Ideil.UI.Session.splitKV}
 
 {apiDecl Ideil.UI.Session.parseTab?}
+
+{apiDecl Ideil.UI.Session.ofOld}
 
 {apiDecl Ideil.UI.Session.ofLines}
 
