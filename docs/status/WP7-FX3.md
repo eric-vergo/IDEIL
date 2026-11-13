@@ -2,17 +2,24 @@
 
 Branch `wt-fx3` in `/Users/eric/Github/IDEIL-wt-fx3`, from main `769f5701`. Model: Opus. Spec: the task brief
 (no PLAN-7 block). Test copy `/tmp/rok5-fx3` (APFS copy; remove at the end). Scratch and logs `/tmp/fx3-*`.
+Decision file: `docs/decisions/WP7-FX3-goal-request.md`. Bug rows: QA10-FX204 (fixed), QA10-FX301, QA10-FX302.
 
-## Plan
+## Outcome
 
-1. Baseline M7 under the timing lock (`scripts/parity.sh --only rok`), with traces of where the time goes.
-2. Goal request: a short trailing debounce (VS Code's infoview: 50 ms, `lean4.infoview.debounceTime`), the request
-   and the answer handled every frame instead of at the 100 ms engine poll; single-flight, newest position wins.
-3. Stub test pinning the timing (one move, a burst, a held key).
-4. QA10-FX204: the guard counts the tab's own text; `onDocChanged` stops storing the buffer on every key.
-5. The three smoke flows (`scratchpad`, `sorry_tracker`, `menus`) get checks.
-6. M7 after; parity row to a failing gate; docs, BUGS, FEATURES; light gate; main merged.
+M7 (`scripts/parity.sh`, ten moves on `PartialSums.lean`, hidden instance, timing lock): before 197.7 ms median
+(p95 203.8, load 9–13); after 39.9, 39.8, 51.7, 39.2, 39.7 ms in five runs (p95 64–74, load 3–12); VS Code 91 ms
+(its infoview waits `lean4.infoview.debounceTime`, 50 ms, after every move). The time was the 100 ms engine poll,
+twice (the request waited for a poll, the answer for the next); the engine answers in about 5 ms.
 
 ## Steps
 
 - [x] 0. Worktree, symlinks, build directories cloned; build OK.
+- [x] 1. Baseline (`docs/qa/round8/parity/ideil/fx3-before`).
+- [x] 2. `Hooks.pollGoals` every tick, `GoalsPace` (rest time 50 ms, a move from rest at once); the `fgo` trace.
+- [x] 3. `LeanTests/GoalTiming.lean` (15 checks: the pace, one move, a burst, a held key, a burst in flight, the loop).
+- [x] 4. QA10-FX204: the guard reads the tab's lines; `onDocChanged` keeps a mark; two checks in `LargeFileKeys`.
+- [x] 5. Smoke flows: scratchpad and sorry tracker pressed stale cells (QA10-FX302): named targets now; `expect`
+      after every step in all three; B6/B5/M3 script checks follow.
+- [x] 6. parity.sh `--only m7`, M7 split in the note, M7 failing at 91 ms with a project; selftest with plants.
+- [x] 7. Docs: decision, BUGS, FEATURES + coverage, UiShell/Gui chapters, PURITY + chapter, API pages, README.
+- [ ] 8. Gate, main merged.
