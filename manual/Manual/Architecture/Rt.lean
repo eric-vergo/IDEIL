@@ -103,7 +103,13 @@ reference that records the exit status once the child is reaped, so
 optional timeout after which the child is killed and reaped. Its readers are dedicated threads, so
 a child that fills one pipe while the parent reads the other cannot deadlock.
 {name}`Ideil.Rt.IO.LineReader` splits a pipe into lines as they arrive (the build panel follows
-`lake build` with it). {name}`Ideil.Rt.IO.descendants` and {name}`Ideil.Rt.IO.killAll` find and
+`lake build` with it). A child's output is the project's to choose, so the reader is bounded: a
+line longer than its `maxLine` (16 MiB) is returned cut, followed by
+{name}`Ideil.Rt.IO.truncationMarker`, and the rest of it is dropped; each read is appended in
+place and each byte searched for a newline once ({name}`Ideil.Rt.IO.LineCut.find`), so a long line
+costs linear time. {name}`Ideil.Rt.IO.writePrivate` writes a file for this user only (mode 0600,
+never through a symbolic link), as the crash-recovery copies need.
+{name}`Ideil.Rt.IO.descendants` and {name}`Ideil.Rt.IO.killAll` find and
 signal a process tree, which stopping a build or an engine needs: the grandchildren a worker
 leaves behind (`lake`, `git`) are collected while they are still ours.
 

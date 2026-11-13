@@ -116,6 +116,9 @@ structure PanelState where
   sorryScroll : Nat := 0
   /-- The Sorries tab was opened (listed in the header from then on). -/
   sorriesUsed : Bool := false
+  /-- The wheel set the list tab's first row last: the pixel list starts there even when the
+  selection is outside it (a selection change clears it, `select`). -/
+  listWheel : Bool := false
 deriving Repr, Inhabited
 
 /-- The row text: `file:line:col severity: message`, the file relative to the workspace (the
@@ -202,12 +205,27 @@ def select (p : PanelState) (sel n body : Nat) : PanelState :=
   let (_, sc) := p.listPos.getD (0, 0)
   let body := max body 1
   let sc := if sel < sc then sel else if sel ≥ sc + body then sel + 1 - body else sc
+  let p := { p with listWheel := false }
   match p.tab with
   | .problems => { p with probSel := sel, probScroll := sc }
   | .references => { p with refSel := sel, refScroll := sc }
   | .search => { p with searchSel := sel, searchScroll := sc }
   | .audit => { p with auditSel := sel, auditScroll := sc }
   | .sorries => { p with sorrySel := sel, sorryScroll := sc }
+  | .build | .terminal | .scratch => p
+
+/-- The wheel: the list tab's first row moved by `d` rows (clamped to `n` rows in a body of
+`body` rows); the selection stays where it is, also outside the view. -/
+def scrollList (p : PanelState) (d : Int) (n body : Nat) : PanelState :=
+  let (_, sc) := p.listPos.getD (0, 0)
+  let sc := min (n - min n (max body 1)) (Int.toNat (Int.ofNat sc + d))
+  let p := { p with listWheel := true }
+  match p.tab with
+  | .problems => { p with probScroll := sc }
+  | .references => { p with refScroll := sc }
+  | .search => { p with searchScroll := sc }
+  | .audit => { p with auditScroll := sc }
+  | .sorries => { p with sorryScroll := sc }
   | .build | .terminal | .scratch => p
 
 end PanelState

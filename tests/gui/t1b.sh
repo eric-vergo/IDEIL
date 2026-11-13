@@ -4,8 +4,8 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture ownsrc noper nodeview fresh infoview chrome
-#        search outline v5 interrupt badtc guard termkeys tmpfiles holes (default: all)
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
+#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -16,7 +16,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -48,6 +48,22 @@ for f in $flows; do
     lean)  # round 6 F-2: the toolbar's Lean on the fixture site's pages, by mouse (QA9-202)
       w="$(bpproj)"; run f2_web_lean_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+    # TR3 begin
+    gate)  # SECURITY S-5, S-6: a page's lean: links and links to other sites act only after a press in the page
+      w="$(mktemp -d /tmp/ideil-t1b-gate.XXXXXX)"; cp tests/fixtures/web/web-gate.html "$w/"; : >"$w/inject"
+      printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
+      # the tap: once the address's place is in the log, at its middle, 200 points lower (in the page)
+      ( for _ in $(seq 1 600); do
+          xy="$(sed -n 's/^probe target web:url	\([0-9]*\) \([0-9]*\) \([0-9]*\) .*/\1 \2 \3/p' "$w/gui.log" 2>/dev/null | tail -1)"
+          if [ -n "$xy" ]; then set -- $xy; echo "tap $(( $1 + $3 / 2 )) $(( $2 + 200 )) 30" >>"$w/inject"; break; fi
+          sleep 0.1; done ) &
+      if run t1b_web_gate "$w" "IDEIL_ENGINE=off IDEIL_WEB_TEST_URL=file://$w/web-gate.html IDEIL_OPEN_URL=$w/open.sh IDEIL_GUI_INJECT=$w/inject" "$w"; then
+        np="$(grep -c pressed "$w/opened.txt")"; ns="$(grep -c script "$w/opened.txt")"
+        if [ "$np" -ge 1 ] && [ "$np" -le 3 ] && [ "$ns" = 0 ]; then summary="$summary gate:opens=$np"; rm -rf "$w"
+        else echo "t1b: FAIL (gate: browser opens: $np pressed (want 1 to 3), $ns by the page's script (want 0); $w/opened.txt)"; fail=1; fi
+      fi
+      wait ;;
+    # TR3 end
     ownsrc)  # the manual's source links: IDEiL's own source opened read-only, its bounds
       w="$(mktemp -d /tmp/ideil-t1b-ownsrc.XXXXXX)"; mkdir -p "$w/src/Ideil/Core" "$w/src/c" "$w/proj"
       cp Ideil.lean lakefile.lean "$w/src/"; cp Ideil/Core/Buffer.lean "$w/src/Ideil/Core/"; cp c/ideil_sys.c "$w/src/c/"
@@ -142,6 +158,28 @@ for f in $flows; do
         else echo "t1b: FAIL (holes: the toast's box ($tx $ty $tw $th) after the toast went: $hp per mille of the page's colour, want >= 950; $out/web_holes_after.png)"; fail=1; fi
       fi
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
+    # TR4 begin
+    recover)  # SECURITY S-11: edit, SIGKILL, open again: the copy is offered and restored; it lived only in
+      # the scratch settings folder (mode 0700 / 0600), never in the project folder, and a save removed it
+      w="$(mktemp -d /tmp/ideil-t1b-recover.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
+      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
+        bash scripts/gui-drive.sh tests/gui/tr4_recover_edit.txt tests/fixtures/ok.lean >/dev/null 2>&1 &
+      drive=$!; copy=""
+      for _ in $(seq 1 300); do
+        copy="$(ls "$w/home/recover/"*-ok.lean 2>/dev/null | head -1)"; [ -n "$copy" ] && break; sleep 0.1
+      done
+      sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
+      [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
+      inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)"
+      modes="$(stat -f %Lp "$w/home/recover" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$copy")"
+      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj" ] || [ "$modes" != 700/600 ] || grep -q unsaved "$w/proj/ok.lean"; then
+        echo "t1b: FAIL (recover: copy '$copy', pid '$pid', in the project folder '$inproj', modes $modes)"; fail=1
+      elif run tr4_recover_offer "$w/proj" "$renv" tests/fixtures/ok.lean; then
+        if [ -n "$(ls -A "$w/home/recover")" ] || ! grep -q unsaved "$w/proj/ok.lean" || [ -n "$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)" ]; then
+          echo "t1b: FAIL (recover: after the save, copies '$(ls -A "$w/home/recover")', project '$(ls -A "$w/proj")')"; fail=1
+        else summary="$summary recover:ok"; rm -rf "$w"; fi
+      fi ;;
+    # TR4 end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done

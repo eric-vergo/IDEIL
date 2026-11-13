@@ -385,6 +385,10 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
         | .web id js label =>
           IO.eprintln s!"web step: {label}"
           d.stepBegins
+          -- a click step is the user's press in the page (`WebTest.pressVerb`): IDEiL records it
+          -- before the click's navigation arrives
+          if (label.splitOn " ")[2]?.any WebTest.pressVerb then
+            evs := evs.push (.app (.webEvent "press" id "script")); injected := true
           d.web id s!"a{i + 1}" js; pc.set (i + 1)
       return evs ++ real
     endFrame := do

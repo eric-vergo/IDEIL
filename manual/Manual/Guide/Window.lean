@@ -365,5 +365,9 @@ tag := "scrollbars"
 The editor, the file tree, the infoview and the panel have overlay scrollbars at their right
 edge, as in VS Code: drag the slider, or click above or below it to move by a page. The wheel
 scrolls everything, including the lists of the overlays; with a trackpad or a wheel that tilts,
-the editor also scrolls sideways. {cmd}[View: Toggle Scrollbars] ({menu}[View ▸ Scrollbars])
-hides or shows them.
+the editor also scrolls sideways. As in VS Code, a wheel notch scrolls 50 points and a trackpad by
+the distance your fingers move, every notch counts however fast you turn the wheel, and
+{kbd}[Option] with the wheel scrolls five times as far (not in the terminal panel). In a list (the
+panel's, the quick pick's, the Welcome page) the wheel moves the view and leaves the selected row
+where it is; a key brings it back into view. {cmd}[View: Toggle Scrollbars]
+({menu}[View ▸ Scrollbars]) hides or shows them.

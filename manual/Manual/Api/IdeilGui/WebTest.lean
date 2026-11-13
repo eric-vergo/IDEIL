@@ -34,6 +34,8 @@ tag := "api-IdeilGui.WebTest-defs"
 
 {apiDecl IdeilGui.WebTest.fieldJs}
 
+{apiDecl IdeilGui.WebTest.pressVerb}
+
 {apiDecl IdeilGui.WebTest.action}
 
 {apiDecl IdeilGui.WebTest.query}

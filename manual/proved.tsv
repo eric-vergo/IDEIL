@@ -1,0 +1,10 @@
+# IDEiL module, proofs module, its title, theorem: written by `bash scripts/proofs-check.sh --update`; scripts/api-coverage.sh reads it.
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_clamp
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_line_lt
+Ideil.Core.Buffer	IdeilProofs.Core.Undo	The undo history	redo_undo
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_cons
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_go_length
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	keepWithin_length
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	redo_undo
+Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	undo_record
+Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	resolvePath_no_dotdot

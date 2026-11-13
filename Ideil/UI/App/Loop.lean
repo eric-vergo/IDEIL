@@ -81,7 +81,12 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures)
     if sh.st.dirty && (← IO.getEnv "IDEIL_RECOVERY") != some "off" then
       unless sh.st.readOnly || sh.st.cur.untitled do
-        pf.setRecovery (recoveryPath sh.st.doc.path).toString (diskText sh.st)
+        if let some rp ← Ideil.Project.Recovery.path? sh.st.doc.path then
+          -- the handler only opens the file: its directory must be there already
+          try
+            if let some d := rp.parent then Ideil.Project.Recovery.ensureDir d
+            pf.setRecovery rp.toString (diskText sh.st)
+          catch _ => pure ()
       -- and the shell's own copy, `recoveryMs` after the last dirty edit
       sh := { sh with recoverDue := some ((← IO.monoMsNow) + sh.recoveryMs) }
     sh := { sh with changed := false }

@@ -1,11 +1,11 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The web tabs' navigation delegate (shared by every tab):
- * - lean: / ideil: links are cancelled and pushed as `jump <url>` when the user followed them (`userNav`), else
- *   as `blocked <url>` (a page script's navigation; Lean only traces it);
+ * The web tabs' navigation delegate (shared by every tab); it only reports, Lean decides (Ideil.UI.WebGate):
+ * - lean: / ideil: links are cancelled and pushed as `jump <url>` when WebKit says the user followed them
+ *   (`userNav`), else as `blocked <url>` (a page script's navigation; Lean counts it);
  * - a link or form in the main frame, or a target=_blank window, to an http(s) origin other than the tab's
  *   own (the origin of the last page IDEiL loaded) is cancelled and pushed as `open <url>`: Lean opens it in
- *   the system browser (IDEIL_WEB_EXTERNAL=tab: in the tab);
+ *   the system browser (IDEIL_WEB_EXTERNAL=tab: in the tab) after a press in the page, a few at a time;
  * - other main-frame navigations are pushed as `nav <url>`; `done <url>` when a load finishes, then `hist
  *   <b><f>` (1 / 0: back / forward history exists) and `title <t>`; a failed provisional load goes to
  *   ideil_webview_failed unless a newer load superseded it (cancelled or interrupted). Main thread. Objective-C (ARC): WebKit's delegate protocols. */
@@ -29,13 +29,13 @@ static BOOL external(WKWebView *v, NSURL *u) {
   NSString *home = objc_getAssociatedObject(v, &kHome);
   return ![o isEqualToString:home ?: @""];
 }
-/* Whether a lean: / ideil: navigation comes from the user: a link activation (a click; a GUI script step's click
- * runs through evaluateJavaScript, which WebKit treats as a user gesture) that WebKit marks user-initiated
- * (`_isUserInitiated`, read only when this WebKit answers it). A page script's location change (type other) or
- * synthetic click (no gesture) is not. With IDEIL_WEB_TRACE set every such navigation is logged. */
+/* Whether a lean: / ideil: navigation may be the user's: a link activation that WebKit marks user-initiated
+ * (`_isUserInitiated`; a WebKit that does not answer it: not the user's). A page script's location change (type
+ * other) or synthetic click (no gesture) is not. Lean decides (Ideil.UI.WebGate: only after a press in the page
+ * that it recorded). With IDEIL_WEB_TRACE set every such navigation is logged. */
 static BOOL userNav(WKNavigationAction *a) {
   SEL sel = NSSelectorFromString(@"_isUserInitiated");
-  BOOL known = [a respondsToSelector:sel], gesture = known ? [[a valueForKey:@"_isUserInitiated"] boolValue] : YES;
+  BOOL known = [a respondsToSelector:sel], gesture = known ? [[a valueForKey:@"_isUserInitiated"] boolValue] : NO;
   if (getenv("IDEIL_WEB_TRACE")) NSLog(@"ideil web scheme %@ type=%ld gesture=%@", a.request.URL.absoluteString,
     (long)a.navigationType, known ? (gesture ? @"1" : @"0") : @"?");
   return a.navigationType == WKNavigationTypeLinkActivated && gesture;

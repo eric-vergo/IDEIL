@@ -57,7 +57,7 @@ def splitInfoview (check : Check) : IO Unit := do
     (!s2.cur.kind.isWeb && !l2.splitBorder.isEmpty && l2.infoview.w == 0 && s2.prefs.infoview &&
      ((s2.otherCur?.map (·.kind.isWeb)).getD false)) s!"{repr l2.splitBorder} {l2.infoview.w}"
   -- the page's `open in editor` link (a jump from the page): same
-  let (s3, _) := evs s1 [.app (.webEvent "jump" 1 "lean:decl/t")]
+  let (s3, _) := evs s1 [.app (.webEvent "focus" 1 "page"), .app (.webEvent "jump" 1 "lean:decl/t")]
   let l3 := layout s3
   check "QA8-103 open in editor from the page: the Lean group focused, the page's group still shown"
     (!s3.cur.kind.isWeb && !l3.splitBorder.isEmpty && !l3.text2.isEmpty) s!"{repr l3.splitBorder}"
@@ -211,10 +211,11 @@ def webFail (check : Check) : IO Unit := do
     (c6.any fun | .io (.webTabGo 1 "reload") => true | _ => false) ""
   -- the detached page's jump
   let (d1, _) := s5.detachWebTab 1
-  let (_, cj) := evs d1 [.app (.webEvent "jump" 1 "lean:decl/t")]
+  let (_, cj) := evs d1 [.app (.webEvent "focus" 1 "page"), .app (.webEvent "jump" 1 "lean:decl/t")]
   check "QA8-104 a jump from a detached page brings the main window forward (webTabGo id main)"
     (cj.any fun | .io (.webTabGo 1 "main") => true | _ => false) s!"{repr cj}"
-  let (_, cj2) := evs s5 [.app (.webEvent "jump" 1 "lean:decl/t")]
+  let (_, cj2) := evs s5 [.app (.webEvent "focus" 1 "page"),
+      .app (.webEvent "jump" 1 "lean:decl/t")]
   check "QA8-104 a jump from a docked page does not"
     (!cj2.any fun | .io (.webTabGo _ "main") => true | _ => false) ""
 
@@ -284,7 +285,7 @@ def smallOnes (check : Check) : IO Unit := do
     (r2.message.startsWith "Reveal in Blueprint needs a Lean declaration") r2.message
   -- stale messages: the jump's "Looking for …" goes when the file opens; "Restarting engine" when
   -- the engine is back
-  let (j, _) := evs w [.app (.webEvent "jump" 1 "lean:decl/t")]
+  let (j, _) := evs w [.app (.webEvent "focus" 1 "page"), .app (.webEvent "jump" 1 "lean:decl/t")]
   check "F-12 stale: `Looking for t in the project…` while the jump runs"
     (j.message.startsWith "Looking for t") j.message
   let (j2, _) := j.declFoundMsg "t" (some ("/w/a.lean", 0))

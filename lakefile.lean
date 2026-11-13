@@ -15,8 +15,9 @@ e.g. `lake build ideil-gui ideil-test ideil-gui-test`.
 ## Targets
 
 * `Ideil` (library): the editor, the runtime layer, the kernel and engine, projects. Its C shims
-  (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`) form the
-  static library `libideil_c`, which Lake links into every executable of the package.
+  (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`,
+  `c/ideil_errlog.c`) form the static library `libideil_c`, which Lake links into every executable
+  of the package.
 * `ideil`: the terminal editor and command line (`Main.lean`).
 * `ideil-engine`: the elaboration engine; the editor also starts it as a supervised worker
   (`--serve`).
@@ -100,8 +101,13 @@ where
           todo := todo.push h
     go todo seen
 
-/-- `c/<src>` compiled to `<buildDir>/c/<src stem>.o` with `-O2 -fPIC -Werror` and then `flags`;
-rebuilt when the contents of `src` or of a local header it includes change. -/
+/-- `-ffile-prefix-map=<toolchain>=/lean`: the toolchain's folder (under the builder's home, e.g.
+`~/.elan/toolchains/…`) is spelled `/lean` in what the compiler records of a path, such as the
+`__FILE__` of an assertion in `lean/lean.h`, so no object names the builder's account. -/
+def prefixMap : FetchM String := return s!"-ffile-prefix-map={← getLeanSysroot}=/lean"
+
+/-- `c/<src>` compiled to `<buildDir>/c/<src stem>.o` with `-O2 -fPIC -Werror`, `prefixMap` and
+then `flags`; rebuilt when the contents of `src` or of a local header it includes change. -/
 def cObj (pkg : Package) (src : String) (flags : Array String) : FetchM (Job System.FilePath) := do
   let oFile := pkg.buildDir / "c" / (System.FilePath.mk src).withExtension "o"
   let srcFile := pkg.dir / "c" / src
@@ -109,7 +115,7 @@ def cObj (pkg : Package) (src : String) (flags : Array String) : FetchM (Job Sys
   let headers : JobM BuildTrace := do
     (← localHeaders srcFile).foldlM
       (fun t h => return t.mix (← computeTrace (TextFilePath.mk h))) BuildTrace.nil
-  buildO oFile srcJob #[] (#["-O2", "-fPIC", "-Werror"] ++ flags) "cc" headers
+  buildO oFile srcJob #[] (#["-O2", "-fPIC", "-Werror", ← prefixMap] ++ flags) "cc" headers
 
 /-! ### Flag groups
 
@@ -165,6 +171,10 @@ c_objects leanInc
   | ideil_pty_o "ideil_pty.c"  -- pseudo-terminal spawn and resize, poll(2) (`Ideil.Rt.Pty`)
   | ideil_net_o "ideil_net.c"  -- loopback TCP listen / accept (`Ideil.Rt.Net`)
   | ideil_signal_o "ideil_signal.c"  -- quit signals, the children to end (`Ideil.Rt.Signal`)
+  -- TR4 begin
+  -- the stderr log files of the GUI and of the terminal UI (the per-user temporary folder)
+  | ideil_errlog_o "ideil_errlog.c"
+  -- TR4 end
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
@@ -178,7 +188,8 @@ extern_lib libideil_c pkg := do
   let o3 ← ideil_pty_o.fetch
   let o4 ← ideil_net_o.fetch
   let o5 ← ideil_signal_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5]
+  let o6 ← ideil_errlog_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6]
 
 /-! ## Lean libraries and executables -/
 
@@ -269,6 +280,14 @@ c_objects leanRaylib
   | ideil_gui_monotext_o "ideil_gui_monotext.c"
   -- the frame's end (raylib's EndDrawing in its steps) and the frame trace's timestamps
   | ideil_gui_trace_o "ideil_gui_trace.c"
+  -- TR3 begin
+  -- the web tabs' event queue (a page's own navigations take at most 48 of its 64 places)
+  | ideil_gui_webq_o "ideil_gui_webq.c"
+  -- TR3 end
+  -- FE5 begin
+  -- a test hook: wheel lines of `IDEIL_GUI_INJECT` through GLFW's scroll input
+  | ideil_gui_wheelinj_o "ideil_gui_wheelinj.c"
+  -- FE5 end
 
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
@@ -325,17 +344,17 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Ten of the GUI's objects in one static archive (the math renderer and its in-memory images,
-the web navigation delegate, the live resize, the cell run queue, the frame's end with the frame
-trace, and the test hooks `blur`, the resize hooks, the background instance and the watched
-instance). `moreLinkObjs` takes a `#[…]` literal of targets,
-which stops elaborating past 32 entries; `ideil-gui`'s literal holds 32, so further objects go in
-here. -/
+/-- Twelve of the GUI's objects in one static archive (the math renderer and its in-memory images,
+the web navigation delegate and the web tabs' event queue, the live resize, the cell run queue,
+the frame's end with the frame trace, and the test hooks `blur`, the resize hooks, the wheel
+injection, the background instance and the watched instance). `moreLinkObjs` takes a `#[…]`
+literal of targets, which stops elaborating past 32 entries; `ideil-gui`'s literal holds 32, so
+further objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
     ← ideil_gui_bg_o.fetch, ← ideil_gui_watch_o.fetch, ← ideil_gui_runq_o.fetch,
-    ← ideil_gui_trace_o.fetch]
+    ← ideil_gui_trace_o.fetch, ← ideil_gui_webq_o.fetch, ← ideil_gui_wheelinj_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
@@ -515,7 +534,16 @@ test_libs
   -- TR2 begin
   | RepoHardeningTests RepoHardening  -- what an opened folder's own files may not make IDEiL do
   -- TR2 end
+  -- TR3 begin
+  | WebGateTests WebGate  -- what a web page may make IDEiL do; the toolbar's location
+  -- TR3 end
+  -- TR4 begin
+  | LocalHardeningTests LocalHardening  -- a child's long line, an LSP header, controls, recovery
+  -- TR4 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
   -- FE4 end
+  -- FE5 begin
+  | WheelTests Wheel  -- one size-aware wheel path for every surface
+  -- FE5 end

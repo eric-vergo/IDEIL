@@ -247,6 +247,25 @@ To update: `python3 -I scripts/gen-theme-vscode.py --refresh` (writes `vscode-<v
 the slot changes against the product); moving the product to it is a decision (set `PRODUCT`,
 regenerate the Lean file and the goldens); update the version, commit and date here.
 
+<!-- FE5 begin -->
+## VS Code layout and scrolling logic (ported)
+
+- Modules: `Ideil/UI/Wheel.lean` (the wheel's distance and the notch / trackpad classifier).
+- Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
+  `src/vs/base/browser/ui/scrollbar/scrollableElement.ts` (`MouseWheelClassifier`,
+  `SCROLL_WHEEL_SENSITIVITY`, `_onMouseWheel`: 50 per wheel unit, `fastScrollSensitivity` 5,
+  `scrollPredominantAxis`, fractions rounded away from zero) and `src/vs/base/browser/mouseEvent.ts`
+  (`StandardWheelEvent`'s units); checked against the shipped VS Code 1.145.3 workbench (the scratch
+  copy of the parity harness).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; the classifier scored in integer quarters and hundredths of a
+  step; its "multiple of the previous delta" rule counts only between whole steps (the verdict picks
+  the distance here, not only the animation: `docs/decisions/WP7-FE5-wheel.md`); a remainder carried in
+  whole rows until the surfaces scroll by points.
+- Ships in: `ideil` / `ideil-gui` (compiled).
+<!-- FE5 end -->
+
 ## Codicons (VS Code icon font)
 
 - Files: `vendor/codicons/codicon.ttf` and `vendor/codicons/codicon.css` (unchanged copies), converted by
@@ -282,11 +301,33 @@ date and sha256 above.
   - the fonts: `shasum -a 256 vendor/katex/fonts/*.woff2` (e.g. `KaTeX_Main-Regular.woff2`
     `c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866`); the full list is in
     `docs/decisions/WP6-M2-renderer.md`.
-- Copyright: Khan Academy and other contributors. Licence: MIT (text in `vendor/katex/LICENSE`).
-- Required attribution: the MIT notice; Credits names "KaTeX © Khan Academy and other contributors, MIT".
+- Copyright and licence, two parts. KaTeX's code (`katex.min.js`, `katex.min.css`): Khan Academy and other
+  contributors, MIT (text in `vendor/katex/LICENSE`, identical to the `v0.19.1` tag's `LICENSE`). KaTeX's fonts
+  (`vendor/katex/fonts/*.woff2`): the licence description in each font's own name table (name ID 13) states the
+  SIL Open Font License, Version 1.1, "Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)
+  Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved Font Name KaTeX_<Family>."
+  (name ID 14: <http://scripts.sil.org/OFL>). All 20 fonts carry this notice, one Reserved Font Name per family
+  (AMS, Caligraphic, Fraktur, Main, Math, SansSerif, Script, Size1 to Size4, Typewriter). The text, with that
+  notice as the fonts give it, is `vendor/licenses/KaTeX-fonts-OFL-1.1.txt`.
+- How this was verified: the name tables of all 20 vendored woff2 files were decoded (WOFF2 header, Brotli
+  stream, `name` table) and agree; the `v0.19.1` tag's `README.md` says "KaTeX is licensed under the MIT
+  License" and its `fonts/` folder holds only font files (no separate font licence file), so the OFL statement
+  rests on the fonts' own metadata, which is where the OFL lets a notice live. The fonts of KaTeX 0.16.22 that the
+  manual ships (Verso's `-verso-data/katex/fonts`) state the same notice (checked on `KaTeX_Main-Regular`).
+- Required attribution: the MIT notice for the code; for the fonts the copyright notice and the OFL text with
+  the fonts (the notice stays in each font's metadata; the text is in `Contents/Resources/licenses/`). Credits
+  names "KaTeX © Khan Academy and other contributors, MIT; KaTeX fonts © Design Science, Inc. and Khan
+  Academy, SIL Open Font License 1.1".
+- Conditions of the OFL when the fonts are bundled (for the release-rights audit): the fonts may be bundled
+  and redistributed with software, also commercial, but not sold by themselves; each copy must carry the
+  copyright notice and the licence text (as a file, a header or metadata); the fonts and any modified version
+  stay under the OFL; a modified version must not use a Reserved Font Name (`KaTeX_*`) without written
+  permission; the licence does not apply to documents made with the fonts. IDEiL ships the fonts unmodified
+  (no subsetting, no renaming, no format conversion by IDEiL: the woff2 files are the release's own).
 - Modifications: none.
 - Ships in: the GUI app bundle as `IDEiL.app/Contents/Resources/katex/` (with `LICENSE`), the attribution in
-  `Contents/Resources/Credits.html`. Size: about 600 KB (JS 273 KB, CSS 25 KB, fonts 296 KB).
+  `Contents/Resources/Credits.html`, the font licence text in `Contents/Resources/licenses/KaTeX-fonts-OFL-1.1.txt`.
+  Size: about 600 KB (JS 273 KB, CSS 25 KB, fonts 296 KB).
 
 To update: download the release's `katex.tar.gz`, check its sha256 against the release page, copy
 `katex.min.js`, `katex.min.css`, `fonts/*.woff2` and the tag's `LICENSE` into `vendor/katex/`, keep `page.html`,
@@ -350,7 +391,8 @@ check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 r
 - Source: Verso (<https://github.com/leanprover/verso>, the `eric-vergo` fork's `sbs` branch,
   `docs/decisions/WP5-forks.md`), Apache License 2.0, Lean FRO LLC. Its `vendored-js/README` lists the
   third-party files it redistributes; those that reach the site:
-  - KaTeX 0.16.22 (Khan Academy and contributors, MIT): `-verso-data/katex/` (JS, CSS, fonts).
+  - KaTeX 0.16.22 (Khan Academy and contributors; code MIT, fonts SIL OFL 1.1 as above): `-verso-data/katex/`
+    (JS, CSS, fonts).
   - marked 17.0.5 (MarkedJS, Christopher Jeffrey; MIT): `-verso-data/marked.min.js`.
   - Popper 2.11.8 (Federico Zivolo; MIT) and Tippy.js 6.3.7 (atomiks; MIT): the hovers.
   - elasticlunr 0.9.5 (Oliver Nightingale, Wei Song; MIT) and fuzzysort 3.1.0 (Stephen Kamenar; MIT):

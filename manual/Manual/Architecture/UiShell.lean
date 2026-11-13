@@ -101,7 +101,8 @@ them reach the reducer only as events.
 
 The shell also does the file work the reducer cannot: the bytes a save writes (line endings and
 the final newline as the document recorded them), the crash-recovery copies (written two seconds
-after the last edit that left a buffer modified, removed on save and on a clean quit), and the
+after the last edit that left a buffer modified, removed on save and on a clean quit; kept in the
+settings folder, {ref "arch-project-modules"}[`Ideil.Project.Recovery`]), and the
 disk check, which stats the open files and feeds the results to the reducer's pure rule
 ({ref "arch-ui-editing-disk"}[Files Changed on Disk]). The terminal panel's shell is started on a
 pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals]) with the editor's environment, and its

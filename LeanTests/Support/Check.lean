@@ -8,6 +8,7 @@ import Ideil.Project.ThemeFile
 import Ideil.Project.Session
 import Ideil.Project.ScratchFile
 import Ideil.Project.BlueprintCache
+import Ideil.Project.Recovery
 
 /-!
 # Shared checking helpers
@@ -64,7 +65,7 @@ def failIndented (name detail : String) : String :=
   s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
 
 /-- The test mains never touch the user's settings files: config, recent list, theme, sessions,
-scratch history, blueprint fingerprints. -/
+scratch history, blueprint fingerprints; crash-recovery copies go to a fresh scratch folder. -/
 def disableHomeFiles : IO Unit := do
   Ideil.Project.Config.disabled.set true  -- never the user's ~/.config/ideil/config
   Ideil.Project.Tree.recentDisabled.set true  -- nor its recent list
@@ -72,5 +73,7 @@ def disableHomeFiles : IO Unit := do
   Ideil.Project.Session.disabled.set true  -- nor its sessions/
   Ideil.Project.ScratchFile.disabled.set true  -- nor its scratch history
   Ideil.Project.BlueprintCache.disabled.set true  -- nor blueprint fingerprint records
+  -- nor its recover/ folder
+  Ideil.Project.Recovery.dirOverride.set (some ((← Ideil.Rt.IO.createTempDir) / "recover"))
 
 end LeanTests.Support

@@ -339,7 +339,8 @@ def welcomeKey (run : Command → State → State × Array Cmd) (s : State) (k :
   | _ => none
 
 /-- The mouse on the Welcome tab: a left press on a row selects and activates it, on a recent
-row's `×` forgets the entry; the wheel moves the selection. `none` elsewhere. -/
+row's `×` forgets the entry; the wheel scrolls the page and leaves the selection alone. `none`
+elsewhere. -/
 def welcomeMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.cur.kind != .welcome || s.overlay.isSome || s.mode != .normal then none else
@@ -360,10 +361,11 @@ def welcomeMouse (run : Command → State → State × Array Cmd) (s : State) (m
         | _ => some (s, #[])
       else some (s.welcomeActivate run i)
   | .wheelUp | .wheelDown =>
-    let n := (Welcome.items s).size
-    let cur := Welcome.selected s
-    let i := if m.kind == .wheelUp then cur - min cur wheelLines else min (n - 1) (cur + wheelLines)
-    some ((s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none, #[])
+    -- the page moves, the selection stays (VS Code's Welcome is a scrolled page)
+    let h := (Welcome.area l).h
+    let mx := (Welcome.rows s).size - min (Welcome.rows s).size h
+    let (d, s) := s.wheelRows .welcome m (s.wheelUnit (some Wheel.welcomeRowPt))
+    some ({ s with welcomeTop? := some (wheelTo (Welcome.top s h) d mx, Welcome.selected s) }, #[])
   | _ => some (s, #[])
 
 end State

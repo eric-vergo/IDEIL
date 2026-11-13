@@ -36,8 +36,8 @@ def usage : String :=
      IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), \
      IDEIL_GUI_SHOT (window PNG; IDEIL_GUI_SHOT_CANVAS=1: cells only), \
      IDEIL_GUI_SHOT_MS (default 6000), IDEIL_GUI_QUIT_MS (close after, default never),\n\
-     IDEIL_GUI_STDERR=log (stderr to $TMPDIR/ideil-gui-stderr-<pid>.log; unset: stderr as \
-     inherited)"
+     IDEIL_GUI_STDERR=log (stderr to ideil-gui-stderr-<pid>.log in $TMPDIR, else the per-user \
+     temporary folder; unset: stderr as inherited)"
 
 /-- `[--engine e] [<folder>] <path>...`: the engine asked for and the paths, one tab per path; no
 path at all is the Welcome tab (no usage message). `none` for an unknown `--` option. -/
@@ -50,19 +50,32 @@ def parseArgs : List String → Option (Option String × List String)
 window: one native window with the page (`webViewDetach` of tab 1, the same window a detached web
 tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
 `kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
-terminal (`Project.Viewer`); it exits when its window closes. -/
+terminal (`Project.Viewer`); it exits when its window closes. A `lean:` link's jump goes out only
+after a press in the page (`focus`), as in a web tab (`Ideil.UI.WebGate`). -/
 def viewerMain (url : String) : IO UInt32 := do
   Raylib.rlWvPump 0  -- NSApp, a regular app
   Raylib.rlMenuBuild #["IDEiL Viewer\tQuit IDEiL Viewer\t1q\tterminate:",
     "Window\tClose Window\t1w\tperformClose:", "Window\tMinimize\t1m\tperformMiniaturize:"]
   Raylib.rlWvDetach 1 "Blueprint" url
   let out ← IO.getStdout
+  let mut gate : Ideil.UI.WebGate := {}
   repeat
     Raylib.rlWvPump 50
     let mut closed := false
     for l in ← Raylib.rlWvPoll do
-      let k := (l.splitOn "\t").headD ""
-      if k == "jump" || k == "closed" then
+      let (k, arg) := match l.splitOn "\t" with
+        | k :: _ :: rest => (k, "\t".intercalate rest)
+        | ws => (ws.headD "", "")
+      let now ← IO.monoMsNow
+      if k == "focus" then gate := gate.press now
+      let mut send := k == "closed"
+      if k == "jump" then
+        if Ideil.UI.WebGate.pageLink arg then
+          let (v, g) := gate.admit .jump now
+          gate := g
+          send := v == .allow
+        else send := true
+      if send then
         out.putStrLn l
         out.flush
       if k == "closed" then closed := true

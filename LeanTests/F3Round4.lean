@@ -160,8 +160,8 @@ private def part2 (check : Check) : IO Unit := do
   check "F3 QA7-302 Home: back to the top" (menuSel m5 == 0 && menuScroll m5 == 0) ""
   -- the wheel and the indicator rows
   let (m6, _) := evs m2 [mouse .wheelDown 20 10, mouse .wheelDown 20 10, mouse .wheelDown 20 10]
-  check "F3 QA7-302 three wheel notches scroll by three (the selection follows into the window)"
-    (menuScroll m6 == 3 && menuSel m6 == 3) s!"{menuScroll m6} {menuSel m6}"
+  check "F3 QA7-302 three wheel notches scroll by three (the selection stays)"
+    (menuScroll m6 == 3 && menuSel m6 == 0) s!"{menuScroll m6} {menuSel m6}"
   let (m7, _) := evs m6 (click 20 0)
   check "F3 QA7-302 a press on `▲` scrolls back by one" (menuScroll m7 == 2) s!"{menuScroll m7}"
   let (m8, _) := evs m7 (click 20 23)

@@ -14,7 +14,11 @@ packs each mouse event into three `UInt32`s:
   drag is in the same batch), 6 wheel left, 7 wheel right (from the wheel's x-offset); bits 3-4
   the button (raylib numbering: 0 left, 1 right, 2 middle, 3 none); bit 5 Shift, bit 6 Ctrl or
   Cmd, bit 7 Alt (Option); bits 8-23 a wheel event's size in hundredths of a step; bit 24 on a
-  kind-5 word: the pointer is outside the window after the window moved (`takeLeft`);
+  kind-5 word: the pointer is outside the window after the window moved (`takeLeft`); bit 25 on
+  a horizontal wheel word (`pairBit`): the same OS scroll event as the vertical word before it;
+- one wheel word (or pair) per OS scroll event, each with its own size: a pair becomes one event
+  on its larger axis (the vertical one on a tie, as VS Code's predominant axis), the other
+  axis's size in `Mouse.cross` (the wheel classifier reads it, nothing scrolls by it);
 - `x`, `y`: the pointer in canvas pixels (HiDPI: device pixels, as the cells).
 
 Pixels become cells here (`cellW × cellH`) and, with pixel chrome, window points (`decodePt`), so
@@ -37,6 +41,15 @@ def kindOf : UInt32 → Option MouseKind
 def buttonOf : UInt32 → MouseButton
   | 0 => .left | 1 => .right | 2 => .middle | _ => .none
 
+/-- Bit 25 of a horizontal wheel word: the same OS event as the vertical wheel word before it. -/
+def pairBit : UInt32 := 0x2000000
+
+/-- Word `i` is the horizontal half of a pair (`pairBit` after a vertical wheel word). -/
+def pairedAt (words : Array UInt32) (i : Nat) : Bool :=
+  let h := words[3 * i]!
+  i > 0 && (h &&& 7 == 6 || h &&& 7 == 7) && h &&& pairBit != 0 &&
+    (words[3 * (i - 1)]! &&& 7 == 3 || words[3 * (i - 1)]! &&& 7 == 4)
+
 /-- Decode a packed array (length a multiple of 3; a trailing partial event is ignored). -/
 def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
   let cw := max cellW 1
@@ -56,8 +69,17 @@ def decode (cellW cellH : Nat) (words : Array UInt32) : Array Mouse := Id.run do
       -- a wheel event's size (bits 8-23, hundredths of a step)
       let amount :=
         if hdr &&& 7 == 3 || hdr &&& 7 == 4 || hdr &&& 7 == 6 || hdr &&& 7 == 7 then
-        (hdr >>> 8).toNat else 0
-      out := out.push { kind, button, col := x / cw, row := y / ch, mods, amount }
+        ((hdr >>> 8) &&& 0xFFFF).toNat else 0
+      let ev : Mouse := { kind, button, col := x / cw, row := y / ch, mods, amount }
+      if pairedAt words i then
+        -- one OS event over both axes: its larger axis, the other as `cross`
+        match out.back? with
+        | some v =>
+          let one := if amount > v.amount then { ev with cross := v.amount }
+            else { v with cross := amount }
+          out := out.pop.push one
+        | none => out := out.push ev
+      else out := out.push ev
   return out
 
 /-- Bit 24 of a motion word (kind 5): the window moved or changed size under a still pointer,
@@ -100,7 +122,8 @@ def decodePt (cellW cellH dpi : Nat) (band? : Option (Nat × Nat)) (words : Arra
   -- `decode` drops a motion that comes with a button drag: pair the kept events with their words
   let buttonDrag := (List.range n).any fun i => words[3 * i]! &&& 7 == 2
   let kept := (List.range n).filter fun i =>
-    !(words[3 * i]! &&& 7 == 5 && buttonDrag) && (kindOf (words[3 * i]! &&& 7)).isSome
+    !(words[3 * i]! &&& 7 == 5 && buttonDrag) && (kindOf (words[3 * i]! &&& 7)).isSome &&
+      !pairedAt words i
   (ms.zip kept.toArray).map fun (m, i) =>
     let x := words[3 * i + 1]!.toNat
     let y := words[3 * i + 2]!.toNat

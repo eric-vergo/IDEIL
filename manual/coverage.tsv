@@ -198,7 +198,7 @@ setting	~/.config/ideil/sessions/	config-dir
 setting	~/.config/ideil/theme.conf	theme-file
 setting	~/.config/ideil/commands	config-dir
 setting	~/.config/ideil/scratch	config-dir
-setting	<file>.ideil-recover	recovery
+setting	~/.config/ideil/recover/	recovery
 setting	IDEIL_*	environment
 
 # Mouse targets, by area (a `<Area> | <Target>` line overrides its area)
@@ -307,6 +307,12 @@ pending	Detach a web tab	web-tabs
 pending	Blueprint: Reveal in Blueprint	blueprint-navigation
 pending	Jumps from the page	blueprint-navigation
 pending	Dependency graph node view	blueprint-navigation
+pending	Web tab location	web-tabs
+pending	Web tab links act only after a press in the page	web-tabs
+pending	Crash-recovery copies in the settings folder	recovery
+pending	Stderr logs	environment
+pending	A child's line over 16 MiB	arch-rt-proc
+pending	The terminal shows C1 controls	arch-term-ansi
 pending	In-process static server	blueprint-open
 pending	Menu keys with the web view focused	web-tabs
 pending	Web-view content in scripted shots	scripted-runs

@@ -161,10 +161,10 @@ private def tabs (check : Check) : IO Unit := do
   check "V5 tabs: the 3 point scrollbar on hover"
     ((PxTabs.ops hov).any (fun | .rect _ _ _ 3 _ 0 133 => true | _ => false) &&
         !(PxTabs.ops so).any (fun | .rect _ _ _ 3 _ 0 133 => true | _ => false)) ""
-  check "V5 wheel: a trackpad's precise delta in points, a step 40"
-    (State.wheelPts { kind := .wheelDown, col := 0, row := 0, amount := 250 } == 25 &&
-     State.wheelPts { kind := .wheelDown, col := 0, row := 0, amount := 100 } == 40 &&
-     State.wheelPts { kind := .wheelDown, col := 0, row := 0 } == 40) ""
+  check "V5 wheel: a trackpad's precise delta in points, a notch 50"
+    (Wheel.distanceU 250 false false == 25 * Wheel.unitsPerPt &&
+     Wheel.distanceU 100 true false == 50 * Wheel.unitsPerPt &&
+     Wheel.distanceU 0 false false == 50 * Wheel.unitsPerPt) ""
   check "V5 wheel: the backend's size bits decode"
       ((IdeilGui.Mouse.decode 10 10 #[(3 + 24 + 64000 : UInt32), 5, 5])[0]!.amount == 250) ""
 

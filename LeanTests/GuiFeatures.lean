@@ -52,7 +52,7 @@ def run (check : Check) : IO Unit := do
     let log ← Stub.take tr
     check "title: dirty shows •" (log.contains "title a.lean • — IDEiL") s!"{log}"
     -- 2. recovery copy: written `recoveryMs` after the dirty edit, removed on save
-    let rp := recoveryPath file
+    let rp := (← Ideil.Project.Recovery.path? file).getD (file.toString ++ ".none")
     let some sh ← step tb {} { sh with recoveryMs := 0, changed := true }
       | check "recovery step" false ""; return
     let written ← rp.pathExists
@@ -215,7 +215,8 @@ def run (check : Check) : IO Unit := do
     let rr ← Stub.new 60 12
     let some _ ← step (Stub.backend rr) {} { st := ls, recoveryMs := 0, recoverDue := some 0 }
       | check "read-only recovery step" false ""; return
-    check "recovery: never for a read-only tab (QA5-02)" (!(← (recoveryPath lib).pathExists)) ""
+    let libCopy := (← Ideil.Project.Recovery.path? lib).getD (lib.toString ++ ".none")
+    check "recovery: never for a read-only tab (QA5-02)" (!(← libCopy.pathExists)) ""
     -- 12. F2 with the external engine refuses before the name prompt
     let (es, _) := { stateOf "def double := 1" 80 20 with engineLabel := "external ✓" }.renameCmd
     check "rename: external engine refuses before the prompt (QA5-10)"

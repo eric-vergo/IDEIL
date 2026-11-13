@@ -436,8 +436,11 @@ def menuMouse (run : Command → State → State × Array Cmd) (s : State) (ms :
           some (s, #[]) else some (s.menuSibling m (Int.ofNat j), #[])
       | none, none => some (s, #[])
     -- the wheel scrolls a menu taller than its box
-    | .wheelUp => if inside then put (m.scrollBy (-1)) else some (s, #[])
-    | .wheelDown => if inside then put (m.scrollBy 1) else some (s, #[])
+    | .wheelUp | .wheelDown =>
+      if !inside then some (s, #[]) else
+      -- rows of the pixel menu (a terminal: one row a notch, as before)
+      let (d, s) := s.wheelRows .menu ms (s.wheelUnit (some Wheel.menuRowPt) Wheel.notchU)
+      some ({ s with overlay := some (.contextMenu (m.scrollBy d)) }, #[])
     | _ => some (s, #[])
   | _ => none
 

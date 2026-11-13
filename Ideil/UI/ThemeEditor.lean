@@ -738,21 +738,29 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .wheelUp | .wheelDown =>
     -- over the picker it adjusts the colour; over the list it scrolls it; the sample is fixed
     if !a.contains m.col m.row then none else
-    let up := m.kind == .wheelUp
     match te.picker, pickerRect s l with
-    | some p, some r =>
+    | some _, some r =>
       if r.contains m.col m.row then
-        some (match p.wheel te.flagsCol (m.col - r.x) (m.row - r.y) up m.mods.shift with
-          | some st => s.pickerStep st
-          | none => (s, #[]))
+        -- a spinner: one step per notch's worth of travel (`Wheel.notchU`), Option unscaled
+        let (d, s) := s.wheelRows .picker m Wheel.notchU (fast := false)
+        let one (acc : State × Array Cmd) (_ : Nat) : State × Array Cmd :=
+          let (s, c) := acc
+          match s.cur.themeEd.picker with
+          | some p =>
+            match p.wheel s.cur.themeEd.flagsCol (m.col - r.x) (m.row - r.y) (d < 0)
+                m.mods.shift with
+            | some st => let (s, c') := s.pickerStep st; (s, c ++ c')
+            | none => (s, c)
+          | none => (s, c)
+        some ((List.range d.natAbs).foldl one (s, #[]))
       else some (s, #[])  -- the picker hangs from the selected row: the list stays
     | _, _ =>
       if m.col - a.x ≥ leftW a || m.row ≤ a.y || m.row ≥ actionRow a then some (s, #[]) else
       let h := max (listH a) 1
       let top := listTop s a
       let maxTop := listRows.size - min listRows.size h
-      let t := if up then top - min top wheelLines else min maxTop (top + wheelLines)
-      some (s.setThemeEd { te with wheelTop? := some t }, #[])
+      let (d, s) := s.wheelRows .themeList m (s.wheelUnit (some Wheel.themeRowPt))
+      some (s.setThemeEd { te with wheelTop? := some (wheelTo top d maxTop) }, #[])
   | .release => if te.dragging then some (s.setThemeEd { te with dragging := false }, #[]) else none
   | .wheelLeft | .wheelRight => if a.contains m.col m.row then some (s, #[]) else none
   | .drag =>

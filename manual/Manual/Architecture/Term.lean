@@ -12,6 +12,7 @@ import Ideil.Term.Input
 import Ideil.Term.Encode
 import Ideil.Term.Vt
 import Ideil.Term.Raw
+import Ideil.Project.Recovery
 import Ideil.UI.Event
 
 open Verso.Genre Manual
@@ -120,7 +121,10 @@ always redraws whole glyphs. A change of size repaints everything.
 
 {name}`Ideil.Term.Ansi.frame` turns the runs into one string: cursor hidden, then for each run a
 cursor position and the cells with a style change only where the style changes, the cursor shown
-at the end. The shell writes that string with a single `putStr` and a flush
+at the end. Every cell's character goes through {name}`Ideil.Term.Screen.safeChar` there (the
+controls below U+0020 and DEL become spaces, those from U+0080 to U+009F become U+FFFD), so no
+text in a cell, whoever wrote it, can send a control sequence to the terminal. The shell writes
+that string with a single `putStr` and a flush
 ({name}`Ideil.Term.Ansi.write`), so a frame never appears half-drawn.
 
 ```lean (name := termAnsiEx)
@@ -254,8 +258,10 @@ buffering, no signals from keys), the window size, and whether a `SIGWINCH` arri
 `VMIN=0, VTIME=1`, so a read of standard input returns after at most 100 ms with or without input;
 the terminal editor's main loop uses that as its clock tick. The shim also installs the signal
 handlers that restore the terminal and write a crash-recovery copy of a modified buffer
-({name}`Ideil.Term.Raw.setRecovery`) if the process is killed — the one place where a signal
-handler, which cannot run Lean code, needs C.
+({name}`Ideil.Term.Raw.setRecovery`, at the path {name}`Ideil.Project.Recovery.path?` chose) if
+the process is killed — the one place where a signal handler, which cannot run Lean code, needs C.
+While raw, standard error goes to `ideil-stderr-<pid>.log` in `$TMPDIR` or the per-user temporary
+folder, opened by `c/ideil_errlog.c` (mode 0600, never through a link, never in the shared `/tmp`).
 
 # Testing
 %%%

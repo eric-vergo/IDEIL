@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Document
+import Ideil.Project.Recovery
 import Ideil.UI.App.Shell
 import Ideil.UI.RunDisk
 
@@ -10,7 +11,8 @@ import Ideil.UI.RunDisk
 # Shell file work
 
 What the shell does with files outside the reducer: the crash-recovery copies
-(`recoveryPath`, `syncRecovery`, `clearRecovery`), the bytes a save writes (`diskText`,
+(`syncRecovery`, `clearRecovery`, `dropRecoveryOf`; where they live is `Ideil.Project.Recovery`),
+the bytes a save writes (`diskText`,
 `docDiskText`), the message and image probe for a file being opened (`openMessage`,
 `probeImage`), the check of the open tabs against their files on disk (`checkDisk`),
 `sameOpenFile` (a tab that holds the same file under another spelling), and `openUrl`, which
@@ -21,14 +23,11 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- Where a dirty buffer is written if IDEiL dies from a signal. -/
-def recoveryPath (p : System.FilePath) : System.FilePath := p.toString ++ ".ideil-recover"
-
 /-- After `p` was saved: its recovery copy goes, whoever wrote it (this session's, or an earlier
 session's that File ▸ Restore from Recovery Copy brought back): the saved file is newer, and a
 stale copy would be offered over it next time. -/
 def dropRecoveryOf (p : System.FilePath) : IO Unit := do
-  let r := recoveryPath p
+  let some r ← Ideil.Project.Recovery.path? p | return
   if ← Ideil.Rt.IO.fileExists r then
     try Ideil.Rt.IO.remove r catch _ => pure ()
 
@@ -70,11 +69,10 @@ def openMessage (doc : Document) (extra : String) : IO String := do
   let mut parts : Array String := #[]
   if let some e := doc.loadError then
     parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
-  let rp := recoveryPath doc.path
-  if ← rp.pathExists then
-    parts :=
-      parts.push
-      s!"Recovery copy from a crash: {rp.fileName.getD rp.toString} (compare, then delete it)"
+  if let some rp ← Ideil.Project.Recovery.path? doc.path then
+    if ← Ideil.Rt.IO.fileExists rp then
+      parts := parts.push
+        "Recovery copy from a crash: File: Restore from Recovery Copy loads it, a save drops it"
   unless extra.isEmpty do parts := parts.push extra
   return "; ".intercalate parts.toList
 
@@ -86,15 +84,20 @@ def docDiskText (d : EditorDoc) : String :=
 one, on quit). -/
 def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
   if sh.recoverWritten.isEmpty then return sh
+  let mut dirtyCopies := #[]
+  for d in sh.st.allDocs do
+    if d.doc.dirty then
+      if let some rp ← Ideil.Project.Recovery.path? d.doc.path then
+        dirtyCopies := dirtyCopies.push rp
   let mut keep := #[]
   for p in sh.recoverWritten do
-    let dirty := sh.st.allDocs.any fun d => d.doc.dirty && recoveryPath d.doc.path == p
+    let dirty := dirtyCopies.contains p
     if dirty && !all then keep := keep.push p
     else try Ideil.Rt.IO.remove p catch _ => pure ()
   return { sh with recoverWritten := keep }
 
-/-- When due, write `<file>.ideil-recover` for every dirty tab with a path (both
-shells; covers SIGKILL, which the terminal's signal handler cannot), and drop the ones of
+/-- When due, write the recovery copy (`Ideil.Project.Recovery`) of every dirty tab with a path
+(both shells; covers SIGKILL, which the terminal's signal handler cannot), and drop the ones of
 tabs that are clean again. -/
 def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
   let some due := sh.recoverDue | return sh
@@ -105,9 +108,9 @@ def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
     -- never for a read-only tab (library sources under `.lake/`, outside the root)
     unless d.doc.dirty && !d.readOnly && !d.untitled && !d.doc.path.toString.isEmpty &&
       d.doc.loadError.isNone do continue
-    let p := recoveryPath d.doc.path
+    let some p ← Ideil.Project.Recovery.path? d.doc.path | continue
     try
-      Ideil.Rt.IO.writeFile p (docDiskText d)
+      Ideil.Project.Recovery.write p (docDiskText d)
       unless sh.recoverWritten.contains p do
         sh :=
           { sh with recoverWritten := sh.recoverWritten.push p }

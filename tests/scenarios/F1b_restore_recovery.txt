@@ -1,15 +1,16 @@
-# F1b (usability): "File: Restore from Recovery Copy" replaces the buffer with
-# `<file>.ideil-recover` (dirty, one undo step).
+# F1b (usability): "File: Restore from Recovery Copy" replaces the buffer with the file's
+# recovery copy, kept in the settings folder's recover/ (dirty, one undo step).
 env IDEIL_ENGINE=off
+env IDEIL_HOME=$TMP/home
 write $TMP/r.lean def r := 1\n
-write $TMP/r.lean.ideil-recover def r := 2\ndef s := 3\n
+write $RECOVER{$TMP/r.lean} def r := 2\ndef s := 3\n
 open $TMP/r.lean
 expect Recovery copy from a crash
 key F1
 type restore from
 expect File: Restore from Recovery Copy
 key Enter
-expect Restored r\.lean from r\.lean\.ideil-recover
+expect Restored r\.lean from its recovery copy
 expect_row 0 ^   1  def r := 2$
 expect_row 1 ^   2  def s := 3$
 expect_row -1 r\.lean\*

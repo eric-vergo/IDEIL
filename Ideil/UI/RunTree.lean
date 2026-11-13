@@ -150,8 +150,8 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     | .wheelUp | .wheelDown =>
       let n := s.tree.rows.size
       let mx := n - min n l.sidebar.h
-      let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
-      some ({ s with tree := { s.tree with scroll := stepBy d s.tree.scroll mx } }, #[])
+      let (d, s) := s.wheelRows .tree m (s.wheelUnit (some VsM.rowH))
+      some ({ s with tree := { s.tree with scroll := wheelTo s.tree.scroll d mx } }, #[])
     | _ => none
   | _ => none
 
@@ -220,7 +220,7 @@ def restoreRecovery (s : State) (p : System.FilePath) (t : Option String) : Stat
     else
       let cur := s.buf.cur
       let (s', cs) := s.edit (fun _ => nb.setCursor (nb.clamp cur)) .other
-      (s'.withMessage s!"Restored {name} from {name}.ideil-recover \
+      (s'.withMessage s!"Restored {name} from its recovery copy \
         ({s'.keyOf .save} saves, {s'.keyOf .undo} undoes)",
         cs)
 

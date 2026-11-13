@@ -232,11 +232,12 @@ unreadable file).
   changes; it follows tab switches.
 - **Closing.** The window's close button is the same as Ctrl-Q: with unsaved changes the
   message line asks first (press Ctrl-Q or close again to quit, Esc to stay).
-- **Recovery.** 2 s after the last edit of an unsaved tab, `<file>.ideil-recover` is written
-  next to the file (every dirty tab); saving removes it, and so does quitting normally. It
-  survives a crash or `kill -9`, and the next open of the file mentions it; the palette
-  command "File: Restore from Recovery Copy" loads it into the buffer as one undoable edit (the
-  copy itself is left for you to delete). Read-only tabs never get one.
+- **Recovery.** 2 s after the last edit of an unsaved tab, its recovery copy is written into the
+  settings folder's `recover/` (`~/.config/ideil/recover/`, mode 0600; never beside the file;
+  every dirty tab); saving removes it, and so does quitting normally. It survives a crash or
+  `kill -9`, and the next open of the file mentions it; the palette command "File: Restore from
+  Recovery Copy" loads it into the buffer as one undoable edit, and the save that follows removes
+  the copy. Read-only tabs never get one.
   `IDEIL_RECOVERY=off` turns it off (the terminal shares this, plus its signal handler).
 - **Pointer.** An I-beam over text and the find bar, a left-right arrow over the sidebar and
   infoview borders, an up-down arrow over the panel header, a hand over the tab bar and

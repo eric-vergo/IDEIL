@@ -85,6 +85,15 @@ file := "Terminal-and-system-shims-C"
   `ideil_term_winched`, `ideil_term_set_recovery`, `ideil_term_enable_raw`,
   `ideil_term_disable_raw`, `ideil_term_win_size`.
 
+: `c/ideil_errlog.c` (code)
+
+  The stderr log files of the GUI (a Finder launch) and of the terminal UI (while the screen is
+  raw): `<name>-<pid>.log` in \$TMPDIR, else the per-user temporary folder, never the shared
+  `/tmp`; opened appending, created 0600, never through a symbolic link, kept only when it is a
+  regular file of this user. Why not Lean: C: it runs before any Lean code (the GUI's entry,
+  `c/ideil_gui_main.c`) and from the tty layer's C (`c/ideil_term.c`). Licence: Apache-2.0. Defines
+  `log_dir`, `ideil_errlog_open`.
+
 
 # Test-only native code (C)
 %%%
@@ -166,8 +175,8 @@ file := "GUI-shims-C-raylib"
 
   The GUI's mouse events, pointer shape, clipboard, window title and DPI scale. Why not Lean: C:
   raylib returns Vector2 by value and must be called on the main thread. Licence: Apache-2.0.
-  Defines `push3`, `ideil_gui_mouse`, `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`,
-  `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
+  Defines `ideil_gui_push3`, `ideil_gui_mouse`, `ideil_gui_clipboard_get`,
+  `ideil_gui_clipboard_set`, `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
 
 : `c/ideil_gui_keys.c` (code)
 
@@ -189,7 +198,7 @@ file := "GUI-shims-C-raylib"
   inside one frame (a trackpad tap, an 8 ms click) leave no edge, and it keeps only a frame's last
   scroll event. Why not Lean: C: GLFW callbacks are C function pointers. Licence: Apache-2.0.
   Defines `mods_of`, `on_btn`, `on_scroll`, `ideil_gui_hook_mouse`, `ideil_gui_mouse_hooked`,
-  `ideil_gui_drain_edges`, `ideil_gui_take_wheel`.
+  `ideil_gui_glfw_window`, `ideil_gui_drain_edges`, `hund`, `ideil_gui_drain_wheel`.
 
 : `c/ideil_gui_monotext.c` (code)
 
@@ -239,6 +248,23 @@ file := "GUI-shims-C-raylib"
   Licence: Apache-2.0. Defines `ideil_gui_now_ns`, `ideil_gui_trace_on`, `ideil_gui_stamp_input`,
   `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `on_char`, `on_key`,
   `ideil_gui_trace_hook`, `ideil_gui_end_frame`.
+
+: `c/ideil_gui_wheelinj.c` (code)
+
+  Test hook: the `wheel` lines of `IDEIL_GUI_INJECT` move GLFW's pointer and hand each delta to
+  `_glfwInputScroll`, the call GLFW's `scrollWheel:` ends in (precise deltas × 0.1 as it does), so
+  the scroll callback and the whole wheel path run as for an OS event; `ms` 0 delivers a line's
+  deltas in one frame. Why not Lean: C: GLFW's input functions are C, and no new Objective-C is
+  wanted. Licence: Apache-2.0. Defines `parse`, `deliver`, `follow`,
+  `ideil_gui_wheel_inject_start`.
+
+: `c/ideil_gui_webq.c` (code)
+
+  The web tabs' event queue: "kind\\tid\\targ" lines pushed by the web views
+  (`c/ideil_gui_webview*.m`, any thread) and drained in order by Lean each frame
+  (`ideil_gui_webview_poll`). Why not Lean: C: plain memory with a lock; the strings arrive as
+  CoreFoundation strings (an NSString is one), read with CoreFoundation's C API. Licence:
+  Apache-2.0. Defines `bulk`, `utf8`, `ideil_webview_push`, `ideil_gui_webview_poll`.
 
 : `c/ideil_gui_tiles.c` (code)
 
@@ -405,10 +431,10 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
   Web tabs: one WKWebView per tab id, in a host view (`c/ideil_gui_webview3.m`) placed in the
   editor window's content view above the GL view (show: a frame in window points, top-left origin;
   hide: hidden). Why not Lean: Objective-C (ARC): WebKit and AppKit have no C or Lean API. Licence:
-  Apache-2.0. Defines `ideil_webview_push`, `ideil_webview_id`, `ideil_webview_main`,
-  `ideil_webview_get`, `ideil_webview_load`, `ideil_webview_make`, `unfocus`,
-  `ideil_gui_webview_show`, `ideil_gui_webview_hide`, `ideil_webview_forget`,
-  `ideil_gui_webview_load`, `ideil_gui_webview_go`, `ideil_gui_webview_poll`.
+  Apache-2.0. Defines `ideil_webview_id`, `ideil_webview_main`, `ideil_webview_get`,
+  `ideil_webview_load`, `ideil_webview_make`, `unfocus`, `ideil_gui_webview_show`,
+  `ideil_gui_webview_hide`, `ideil_webview_forget`, `ideil_gui_webview_load`,
+  `ideil_gui_webview_go`.
 
 : `c/ideil_gui_webview2.m` (code)
 
@@ -900,6 +926,15 @@ file := "Build-bundle-and-gate-scripts"
   `active`, `suite`, `put`, `record`, `started`, `slot_holder`, `claim`, `release`, `lockdir`,
   `lock_busy`, `front`, `pace_ms`, `pace`, `want`, `drive`, `status`, `selftest`.
 
+: `scripts/proofs-check.sh` (code)
+
+  The proofs gate (stage `proofs` of `scripts/qa.sh`): builds the theorems about IDEiL's code (the
+  Lake package proofs/, warnings as errors), runs the check's self-test on the planted faults,
+  checks every declaration's axioms against the allow-list and every theorem's docstring, and
+  compares the generated chapter and index with the committed ones. Why not Lean: Shell, not Lean:
+  it chains lake builds of a second Lake package and compares files; the checking itself is the
+  Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`.
+
 
 # Test suites and harness
 %%%
@@ -1168,7 +1203,7 @@ file := "Test-suites-and-harness"
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `App`, `unescape`, `ScenarioError`, `Scenario`.
+  Licence: Apache-2.0. Defines `App`, `unescape`, `recovery_path`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1204,7 +1239,8 @@ file := "Test-suites-and-harness"
   Terminal tests of crash safety: fatal signals, stack overflows and runaway evaluations. Why not
   Lean: Python because the test drives the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
-  equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`.
+  equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
+  `StderrLogTest`.
 
 : `tests/pty/test_editor.py` (code)
 
@@ -1498,7 +1534,8 @@ file := "QA-and-review-tools"
   bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
   Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
   into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
-  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `resize_script`.
+  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
+  `precise_lines`, `trackpad_lines`, `resize_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1659,7 +1696,7 @@ file := "Vendored-third-party"
 
 : `vendor/katex/fonts/**` (third-party)
 
-  KaTeX's 20 woff2 fonts. Why not Lean: Fonts. Licence: MIT.
+  KaTeX's 20 woff2 fonts. Why not Lean: Fonts. Licence: OFL-1.1.
 
 : `vendor/katex/LICENSE` (third-party)
 
@@ -1771,6 +1808,12 @@ file := "Manual"
   The manual's screenshots, regenerated by `scripts/docs-shots.sh`. Why not Lean: Images. Licence:
   Apache-2.0.
 
+: `manual/proved.tsv` (data)
+
+  The index of the theorems about each IDEiL module, written by `scripts/proofs-check.sh` --update;
+  `scripts/api-coverage.sh` adds a line from it to each such module's API page. Why not Lean: A
+  table read by a shell gate. Licence: Apache-2.0.
+
 
 # Documentation
 %%%
@@ -1824,3 +1867,13 @@ file := "Configuration"
 
   IDEiL's pinned Lake dependencies (lean4lean by path). Why not Lean: Lake's lock file format.
   Licence: Apache-2.0.
+
+: `proofs/lake-manifest.json` (config)
+
+  The proofs package's Lake dependencies (IDEiL and lean4lean, both by path). Why not Lean: Lake's
+  lock file format. Licence: Apache-2.0.
+
+: `proofs/lean-toolchain` (config)
+
+  The proofs package's Lean version, the same as IDEiL's. Why not Lean: elan's format. Licence:
+  Apache-2.0.
