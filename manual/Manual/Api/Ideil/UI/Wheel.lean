@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.Wheel"
 shortTitle := "UI.Wheel"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-gui"}[The GUI Shell]
 
 {apiModule Ideil.UI.Wheel}
 
