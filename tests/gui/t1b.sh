@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
 #        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome bidi books (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
+#        recover-nohome bidi books library (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -17,7 +17,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books library}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -210,6 +210,25 @@ for f in $flows; do
       books_page "fixture" "$root/tests/fixtures/web/book-page.html" "42"
       if [ -s "$tpil" ]; then books_page "tpil" "$tpil" "ok: "; else summary="$summary books-tpil:skipped(not built)"; fi ;;
     # LB1 end
+    # LB3 begin
+    library)  # the Library on a local file:// source (nothing from the network): Get (licence refused, then
+      # accepted), trust on Get, Update, Remove, a link-only item; the folders, the trust file, the browser log
+      w="$(mktemp -d /tmp/ideil-t1b-library.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/src" "$w/work" "$w/lib"
+      lv="$(sed -n 's/.*:v//p' lean-toolchain)"; gq() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$w/src" -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
+      printf 'import Lake\nopen Lake DSL\npackage book\n' > "$w/src/lakefile.lean"; printf 'leanprover/lean4:v%s\n' "$lv" > "$w/src/lean-toolchain"
+      printf 'example : 1 + 1 = 2 := rfl\n' > "$w/src/C01.lean"
+      gq init -q && gq add . && gq commit -qm one && gq tag start; c1="$(gq rev-parse HEAD)"
+      printf 'example : 2 + 2 = 4 := rfl\n' > "$w/src/C02.lean"; gq add . && gq commit -qm two && gq tag "v$lv"; c2="$(gq rev-parse HEAD)"
+      printf '[book]\ntitle = The Book\nauthors = A. Author\nkind = get\nlicence = MIT\nsource = file://%s/src\npage = https://example.invalid/book\nref = start\ncommit = %s\nupdate-tag = v{lean}\nsize = tiny\n\n[notes]\ntitle = Some Notes\nauthors = B. Author\nkind = link\nlicence = none stated\npage = https://example.invalid/notes\n' "$w" "$c1" > "$w/catalogue.txt"
+      printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : > "$w/opened.txt"; : > "$w/trust"
+      sed -e "s|@C1@|${c1:0:7}|g" -e "s|@C2@|${c2:0:7}|g" -e "s|@LIB@|$w/lib|g" tests/gui/t1b_library.txt > "$w/work/t1b_library.txt"
+      if run t1b_library "$w/work" "IDEIL_ENGINE=off IDEIL_LIBRARY=$w/lib IDEIL_LIBRARY_CATALOGUE=$w/catalogue.txt IDEIL_TRUST=$w/trust IDEIL_TRASH=off IDEIL_OPEN_URL=$w/open.sh T1B_LIBRARY_OPENED=$w/opened.txt" "$w/work"; then
+        left="$(ls -A "$w/lib")"; opened="$(cat "$w/opened.txt")"
+        if [ -z "$left" ] && [ "$opened" = "https://example.invalid/notes" ] && [ ! -s "$w/trust" ]; then
+          summary="$summary library:get-trust-update-remove"; rm -rf "$w"
+        else echo "t1b: FAIL (library: left in the Library '$(echo $left)', browser '$(echo $opened)', trust '$(cat "$w/trust")')"; fail=1; fi
+      fi ;;
+    # LB3 end
     # TR4b begin
     recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
       # per-user temporary folder (a private TMPDIR here) under ideil-recover/ (0700 / 0600), never in the project
