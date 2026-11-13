@@ -220,6 +220,18 @@ push carries `seq`, the number of mutations the worker had applied when it read 
 parent drops pushes older than its own last mutation, so a stale "not busy" can never overwrite the
 "busy" it set when it sent an update.
 
+## Scheduling
+%%%
+tag := "arch-engine-qos"
+%%%
+
+The worker runs its threads at user-initiated's priority, above the default class of other
+programs' work (a concurrent build of another project), and the supervised engine can park it:
+`Engine.setParked true` lowers its threads to utility's priority (SIGUSR1), `false` raises them
+again. The choice is kept and sent once the worker has said `hello` (before that the signal would
+end it), so a worker replaced while parked starts parked. See
+{ref "arch-rt-qos"}[Scheduling Classes and Crash Ports].
+
 ## Memory and the Watchdog
 %%%
 tag := "arch-engine-watchdog"

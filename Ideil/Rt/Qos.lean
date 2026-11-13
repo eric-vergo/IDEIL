@@ -12,13 +12,15 @@ user-initiated, default, utility and background. Under load the higher classes k
 performance cores; a utility or background process is moved to the efficiency cores first. IDEiL
 gives each of its threads and processes the class of what it does:
 
-| What | Class | Where |
-|---|---|---|
-| the Lean thread that runs the editor's loop (terminal and GUI) | user-interactive | `setSelf` at start-up |
-| the engine worker of the active file | user-initiated's priority | `keepWorkerClass` in the worker |
-| a worker whose file is not active (parked) | utility's priority (its reader thread: default's) | `park`, from the parent |
-| `lake build`, blueprint builds, the resident blueprint session | utility clamp | `SpawnArgs.qos` |
-| everything else (git, Lake queries the editor waits for) | inherited | `SpawnArgs.qos` |
+* the Lean thread that runs the editor's loop (terminal and GUI): user-interactive, `setSelf`
+  at start-up;
+* the engine worker of the active file: user-initiated's priority, `keepWorkerClass` in the
+  worker;
+* a worker whose file is not active (parked): utility's priority (its reader thread: the default
+  class's), `park` from the parent;
+* `lake build`, blueprint builds, the resident blueprint session: a utility clamp,
+  `SpawnArgs.qos`;
+* everything else (git, the Lake queries the editor waits for): inherited.
 
 Three system rules shape the worker's part. A thread's class can be set only by the thread
 itself (`pthread_set_qos_class_self_np`), and the threads the Lean runtime starts for tasks (where

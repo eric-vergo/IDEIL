@@ -255,8 +255,7 @@ private def pumpFd (fd? : Option Ideil.Rt.IO.Fd) (lines : IO.Ref (Array String))
   try pump (← Ideil.Rt.IO.LineReader.new fd) lines url finally fd.close
 
 /-- The class every build runs at, with all it starts: utility, so that the active file's worker
-and the editor keep the performance cores while a build fills the others
-(`docs/decisions/WP7-FE7-qos.md`). -/
+and the editor keep the performance cores while a build fills the others (`Ideil.Rt.Qos`). -/
 def buildQos : Ideil.Rt.IO.SpawnQos := .utility
 
 /-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos`. -/

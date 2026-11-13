@@ -73,8 +73,31 @@ file := "Terminal-and-system-shims-C"
   `IO.Process`. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`, `ideil_sys_read`,
   `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_fstat`,
   `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
-  `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_spawn`, `ideil_sys_wait`, `ideil_sys_kill`,
-  `ideil_sys_environ`, `ideil_sys_mono_ns`.
+  `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_wait`, `ideil_sys_kill`, `ideil_sys_environ`,
+  `ideil_sys_mono_ns`.
+
+: `c/ideil_spawn.c` (code)
+
+  `posix_spawnp` for `Ideil/Rt/IO.lean` with the child's spawn attributes: its quality-of-service
+  clamp (utility or background, inherited by everything it starts: builds) and, when this process
+  runs under a terminal's crash reporter (a task-level `EXC_CRASH` handler, as VS Code's Crashpad
+  sets), the crash, resource and guard exception ports reset, so an aborting child gets the
+  system's small report instead of a dump of up to 2 GiB. Why not Lean: C:
+  `posix_spawnattr_set_qos_class_np`, `posix_spawnattr_setexceptionports_np` and
+  `task_get_exception_ports` are Darwin C APIs the toolchain's IO.Process does not reach;
+  `c/ideil_sys.c` had no room under the 100-line rule. Licence: Apache-2.0. Defines
+  `foreign_crash_handler`, `child_attrs`, `ideil_sys_spawn`.
+
+: `c/ideil_qos.c` (code)
+
+  Scheduling classes of the process's threads (Ideil.Rt.Qos): the calling thread's
+  quality-of-service class (the editor's loop: user-interactive), every thread but the main one at
+  a priority offset from the default class (the engine worker: user-initiated's priority, utility's
+  when parked), and the park signals (SIGUSR1 / SIGUSR2 set a flag Lean reads). Why not Lean: C:
+  `pthread_set_qos_class_self_np`, `qos_class_self`, `task_threads` with `thread_policy_set`, and
+  sigaction are Darwin and POSIX C APIs the toolchain does not reach. Licence: Apache-2.0. Defines
+  `on_park`, `note_main`, `ideil_qos_self`, `ideil_qos_current`, `ideil_qos_threads`,
+  `ideil_qos_install_park`, `ideil_qos_parked`.
 
 : `c/ideil_term.c` (code)
 
@@ -1172,6 +1195,14 @@ file := "Test-suites-and-harness"
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
   `StderrLogTest`.
+
+: `tests/pty/test_spawn_attrs.py` (code)
+
+  Under a terminal's crash reporter (a stand-in: a Mach port set as this process's `EXC_CRASH`
+  handler), IDEiL's supervised worker that aborts leaves no dump, while an aborting direct child
+  does (the control). Why not Lean: Python because the check owns a Mach exception port through
+  ctypes from outside the processes under test, as `scripts/crashpad_off.py` does for the suites.
+  Licence: Apache-2.0. Defines `CrashCatcher`, `CrashPortsTest`.
 
 : `tests/pty/test_editor.py` (code)
 
