@@ -97,7 +97,13 @@ tag := "api-Ideil.UI.Layout.Cells-defs"
 
 {apiDecl Ideil.UI.Rect.down}
 
+{apiDecl Ideil.UI.Rect.downBy}
+
 {apiDecl Ideil.UI.Layout.barShown}
+
+{apiDecl Ideil.UI.Layout.bannerShown}
+
+{apiDecl Ideil.UI.Layout.downBy}
 
 {apiDecl Ideil.UI.Layout.compute}
 

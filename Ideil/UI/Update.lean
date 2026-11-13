@@ -449,8 +449,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
       s.overlay.isNone then
       ((s.findBlur m).openContextMenu m.col m.row, #[])
     else
-    match RunCore.commandBarMouse Command.run s m <|> RunChrome.mouse Command.run s m <|>
-      s.boundaryMouse m with
+    match RunCore.commandBarMouse Command.run s m <|> s.trustBannerMouse m <|>
+      RunChrome.mouse Command.run s m <|> s.boundaryMouse m with
     | some r => r
     | none =>
     -- the theme editor, an image tab's toolbar, a Markdown preview, a web tab's toolbar
@@ -505,6 +505,9 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
+  -- workspace trust: a check's answer, the prompt's Trust recorded
+  | .app (.trustChecked i) => s.trustCheckedMsg i
+  | .app (.trustGranted ps ok) => s.trustGrantedMsg ps ok
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app m =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
@@ -553,6 +556,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let s' := s'.pruneWebTabs
   -- a blueprint open after its build
   let (s', cmds) := let (s'', c) := s'.siteKick; (s'', cmds ++ c)
+  -- workspace trust: a new root or Lean file is checked; the prompt when nothing else is up
+  let (s', cmds) := let (s'', c) := s'.trustKick; (s'', cmds ++ c)
   -- build end, rebuild on save, page loads
   let (s', cmds) := let (s'', c) := s'.bpKick e cmds; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)

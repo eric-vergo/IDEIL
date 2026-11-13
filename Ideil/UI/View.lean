@@ -8,6 +8,7 @@ import Ideil.UI.View.Editor
 import Ideil.UI.View.Bars
 import Ideil.UI.View.Panes
 import Ideil.UI.View.Overlays
+import Ideil.UI.TrustPrompt
 
 /-!
 # View
@@ -183,7 +184,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   scr := scrF
   scr := drawMessage scr s l
   scr := drawStatus scr s l
-  scr := drawDragHighlight (drawCommandBar scr s l) s l
+  scr := drawDragHighlight (Banner.draw (drawCommandBar scr s l) s l) s l
   if let some vm := VM.Help.compute s then
     scr := (CellHelp.cells scr vm (CellHelp.rect vm cols rows) s.theme s.isGui).1
     return { scr with cursor := none }

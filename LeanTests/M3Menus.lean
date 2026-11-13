@@ -97,7 +97,11 @@ def exempt : Array (Command × String) := #[
   (.blueprintAutoRebuildToggle, "palette; the blueprint status item's menu while stale"),
   -- the Search tab's header
   (.searchToggleCase, "button"), (.searchToggleWord, "button"), (.searchToggleRegex, "button"),
-  (.toggleMathPreview, "palette (an experimental setting until the QA pass)")]
+  (.toggleMathPreview, "palette (an experimental setting until the QA pass)"),
+  -- TR7 begin
+  (.trustManage, "palette; the restricted-mode banner's Trust…"),
+  (.trustGrant, "hidden: the trust prompt's Trust button")]
+  -- TR7 end
 
 private def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree

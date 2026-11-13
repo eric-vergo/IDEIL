@@ -55,10 +55,12 @@ would touch the shared `AppMsg` ledger for a state TR7's banner shows anyway.
 with no record: a mistyped setting never trusts everything.
 
 ## Defaults taken, pending the owner's review
-1. Restricted mode still serves an already built blueprint site and checks its freshness (`serveSite`,
-   `blueprintCheck`: reading files in IDEiL's own process); building or serving with `vbp` is refused. The page's
-   actions remain under TR3's gate.
-2. A trusted folder covers everything below it (VS Code's rule); there is no "trust the parent" choice yet (TR7).
+1. Restricted mode serves and shows no site built inside the folder: serving one is its own effect, `site`, refused
+   like the other four (the owner's decision 68, carried out by TR7, `docs/decisions/WP7-TR7-trust-prompt.md`);
+   building or serving with `vbp` is refused too. The freshness check (`blueprintCheck`) reads files in IDEiL's own
+   process and stays allowed; it runs only after a site was opened.
+2. A trusted folder covers everything below it (VS Code's rule; the owner's decision 67); the prompt (TR7) offers no
+   "trust the parent" choice.
 3. The subject of a check is the Lake root or the repository's top, not the opened folder: opening a subfolder of a
    project and trusting it does not let the project's lakefile run. TR7's prompt should name the subject.
 4. The Explorer's Delete (`/usr/bin/trash`), a link's browser and the terminal's viewer window run in restricted

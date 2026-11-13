@@ -727,8 +727,15 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|
-| S-1 | P1 | **chokepoint in place (TR6, `49230de8`), off by default until TR8; the prompt is TR7**. Opening a file of a Lake project runs the project's code (the lakefile at `lake setup-file`, the file's `#eval`) and git with the folder's configuration, with no trust state anywhere | a Lake project whose lakefile and `Marker.lean` write marker files when elaborated, in a git repository; open `Marker.lean` with `IDEIL_TRUST` naming an empty file; tree, Find in Files, Markdown preview, Build Project, Blueprint Build, Git Refresh, Restart Engine | restricted mode: no marker, no `.lake`, no git call, no lake, git or worker process; the tab says the engine is off, the Build panel why | on `e5c2be6d`: the lakefile marker, `.lake` and `lake-manifest.json` written, 12 git calls, git, ideil-engine and lake started | `tests/gui/t1b.sh trust` (fails on `e5c2be6d` with the restricted script's expectations removed, passes after, with the trusted control writing both markers); `LeanTests/WorkspaceTrust.lean` |
+| S-1 | P1 | **chokepoint in place (TR6, `49230de8`), off by default until TR8; the prompt and banner are TR7's (below)**. Opening a file of a Lake project runs the project's code (the lakefile at `lake setup-file`, the file's `#eval`) and git with the folder's configuration, with no trust state anywhere | a Lake project whose lakefile and `Marker.lean` write marker files when elaborated, in a git repository; open `Marker.lean` with `IDEIL_TRUST` naming an empty file; tree, Find in Files, Markdown preview, Build Project, Blueprint Build, Git Refresh, Restart Engine | restricted mode: no marker, no `.lake`, no git call, no lake, git or worker process; the tab says the engine is off, the Build panel why | on `e5c2be6d`: the lakefile marker, `.lake` and `lake-manifest.json` written, 12 git calls, git, ideil-engine and lake started | `tests/gui/t1b.sh trust` (fails on `e5c2be6d` with the restricted script's expectations removed, passes after, with the trusted control writing both markers); `LeanTests/WorkspaceTrust.lean` |
 <!-- TR6 end -->
+<!-- TR7 begin -->
+## Round 7: TR7 (trust prompt and banner; decision 68)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| S-1 (decision 68) | P2 | **fixed (TR7)**. Restricted mode served and showed a blueprint site built inside the untrusted folder (serving was classified as work in IDEiL's own process), so the folder's pages ran their scripts in IDEiL's web view | `IDEIL_TRUST` naming an empty file; a project with a built blueprint site; Blueprint: Open | no server, no web tab; the trust prompt, and the site after Trust | on `f948af8f`: `allowed .restricted (.io (.serveSite d))` is `true`; the site is served and shown | a `lake env lean --run` check of `allowed .restricted (.io (.serveSite d))`: `true` (exit 1) on `f948af8f`, `false` (exit 0) on the branch; `LeanTests/TrustPrompt.lean`; `tests/gui/t1b.sh trust` (`tr7_trust_site`) |
+<!-- TR7 end -->
 
 <!-- TR4b begin -->
 ## Round 7: TR4b (recovery copies without a settings folder)

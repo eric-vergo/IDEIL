@@ -1,0 +1,25 @@
+# SECURITY S-1, the prompt answered (tests/gui/t1b.sh flow trust): the marker project with an empty trust file. The
+# prompt names the Lake project; Stay restricted by mouse records nothing and shows the banner; the banner's Trust…
+# opens the prompt again and its Trust (by mouse) records the project, starts the engine at once (Marker.lean's
+# `#eval` reports) and takes the banner away. The runner checks the record, the markers and the worker process.
+resize 1280 800 pt
+wait 1500
+expect tab = Marker.lean
+expect overlay ~ dialog Trust this folder? [Trust, Stay restricted]
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+expect overlay = none
+expect chrome ~ Restricted mode: Lean, Lake, Git and the blueprint site are off for proj
+expect goals ~ Restricted mode
+expect filecount $IDEIL_TRUST /proj = 0
+mouse press @banner.trust
+mouse release @banner.trust
+expect overlay ~ dialog Trust this folder?
+mouse press @dialog.button:Trust
+mouse release @dialog.button:Trust
+expect overlay = none
+expect 5000 filecount $IDEIL_TRUST /proj = 1
+expect 5000 chrome !~ Restricted mode: Lean
+expect 120000 diags = 1
+expect goals !~ Restricted mode
+quit
