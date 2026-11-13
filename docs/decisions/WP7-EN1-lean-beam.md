@@ -21,7 +21,8 @@ source for behaviour. The probe and its raw output are in `docs/research/round7/
 | Lean | `Lean (version 4.36.0-rc2, arm64-apple-darwin24.6.0, commit b35cb10cf2ced51a2fd1880cfdbf75c71ab7a35a, Release)` |
 | Lake | `Lake version 5.0.0-src+b35cb10 (Lean version 4.36.0-rc2)` |
 | Why this one | 4.36.0 is not released (the newest release on 2026-11-12 is v4.36.0-rc2 of 2026-10-27). Beam entered the release toolchains with [lean4#15665](https://github.com/leanprover/lean4/pull/15665), merged 2026-10-27, after rc1 (2026-10-14); rc2 ships it (checked: `bin/lean-beam` is present) |
-| Download | `lean-4.36.0-rc2-darwin_aarch64.tar.zst`, **637,514,990 bytes (608 MiB)**, from `releases.lean-lang.org` (size from the GitHub release asset; the elan log names that URL). Installed size **3.0 GiB** (`du -sh`). No other download |
+| Download | `lean-4.36.0-rc2-darwin_aarch64.tar.zst`, **637,514,990 bytes (608 MiB)**, fetched by elan from `releases.lean-lang.org` (the size is the GitHub release asset's of that name; the copy
+elan fetched was not weighed separately). Installed size **3.0 GiB** (`du -sh`). No other download |
 | How | `elan toolchain install leanprover/lean4:v4.36.0-rc2` (elan 4.2.3). `~/.elan/settings.toml` is unchanged before and after: `default_toolchain = "leanprover/lean4:stable"`, no overrides. IDEiL's `lean-toolchain` stays `leanprover/lean4:v4.35.0` (diff in section 9) |
 
 The Beam part of the toolchain (sizes from `ls -l`; the record is `lib/lean-beam/provenance.json`, copied to
