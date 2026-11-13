@@ -217,14 +217,32 @@ for f in $flows; do
       elif [ -n "$left" ] || [ "$gitcalls" != 0 ] || [ -n "$kids" ] || grep -q no-app "$w/children-restricted.txt" 2>/dev/null; then
         echo "t1b: FAIL (trust restricted: left '$(echo $left)', git calls $gitcalls, processes '$kids')"; fail=1
       else
+        # TR7 begin: the prompt answered by mouse (Stay restricted, then the banner's Trust…, then Trust): the record is
+        # the project's canonical path, and the engine starts at once
+        : > "$w/trust-answer"; trust_sample "$w/children-answer.txt" & sp=$!
+        if run tr7_trust_answer "$w/proj" "$tenv IDEIL_TRUST=$w/trust-answer" "$w/src/Marker.lean"; then
+          wait "$sp"; kids="$(sort -u "$w/children-answer.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
+          if [ "$(cat "$w/trust-answer")" = "$w/proj" ] && [ -f "$w/marks/engine" ] && echo "$kids" | grep -q ideil-engine; then
+            summary="$summary trust:answered-trust-ran($(echo $kids))"
+          else echo "t1b: FAIL (trust answered: record '$(cat "$w/trust-answer")', markers '$(ls -A "$w/marks" | tr '\n' ' ')', processes '$kids')"; fail=1; fi
+        else wait "$sp"; fi
+        rm -rf "$w/marks"/* "$w/proj/.lake" "$w/proj/lake-manifest.json"; : > "$w/git.log"
+        # TR7 end
         trust_sample "$w/children-trusted.txt" & sp=$!
         if run tr6_trust_trusted "$w/proj" "$tenv IDEIL_TRUST=$w/trust" "$w/src/Marker.lean"; then
           wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
           if [ -f "$w/marks/engine" ] && [ -f "$w/marks/lakefile" ] && [ -s "$w/git.log" ] && echo "$kids" | grep -q ideil-engine; then
-            summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; rm -rf "$w"
+            summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; [ "$fail" = 0 ] && rm -rf "$w"
           else echo "t1b: FAIL (trust trusted: markers '$(ls -A "$w/marks" | tr '\n' ' ')', git calls $(wc -l < "$w/git.log" 2>/dev/null), processes '$kids')"; fail=1; fi
         else wait "$sp"; fi
-      fi ;;
+      fi
+      # TR7 begin: decision 68, the fake blueprint project with its built site and an empty trust file: restricted mode
+      # serves and shows no site (Blueprint: Open leads to the prompt); after Trust (by mouse) the site is served and shown
+      w="$(bpproj)"; : > "$w/trust-empty"
+      if run tr7_trust_site "$w/proj" "$(bpenv "$w") IDEIL_TRUST=$w/trust-empty" tests/fixtures/blueprint/A.lean; then
+        summary="$summary trust:site-refused-then-served"; rm -rf "$w"; fi
+      # TR7 end
+      ;;
     # TR6 end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac

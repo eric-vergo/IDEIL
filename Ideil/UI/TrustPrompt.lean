@@ -51,20 +51,23 @@ def stayLabel : String := "Stay restricted"
 /-- What `ts` are called in one line: the names, joined (`proj`, `proj, notes.lean`). -/
 def names (ts : Array TrustSubject) : String := ", ".intercalate (ts.map (·.name)).toList
 
-/-- The body of the prompt for subjects `ts`; `why` is an optional first line (what was refused). -/
-def body (ts : Array TrustSubject) (why : String := "") : Array String :=
+/-- The body of the prompt for subjects `ts`; `why` are optional first lines (what was refused).
+Each line fits the GUI's dialog (480 points); a subject's kind comes before its path, so a long path
+loses its end, not its kind. -/
+def body (ts : Array TrustSubject) (why : Array String := #[]) : Array String :=
   let one := ts.size == 1
   let what := if ts.all (·.kind == .file) then (if one then "This file" else "These files")
     else if one then "This folder" else "These folders"
-  let head := if why.isEmpty then #[] else #[why, ""]
+  let head := if why.isEmpty then #[] else why.push ""
   head ++ #[s!"{what} can run code when IDEiL checks {if one then "it" else "them"}:"] ++
-    ts.map (fun t => s!"  {t.path}  ({t.kind.noun})") ++
-    #["", "Trust only code whose authors you trust. In restricted mode you can read, search",
-      "and edit; Lean, Lake, Git and the folder's blueprint site stay off."]
+    ts.map (fun t => s!"  {t.kind.noun}: {t.path}") ++
+    #["", s!"Trust {if one then "it" else "them"} only if you trust the authors.",
+      "Restricted mode: you can read, search and edit;",
+      "Lean, Lake, Git and the blueprint site stay off."]
 
 /-- The prompt for subjects `ts` (`why`: see `body`). The selection starts on **Stay
 restricted**, so Enter alone never trusts. -/
-def trustDialog (ts : Array TrustSubject) (why : String := "") : Dialog :=
+def trustDialog (ts : Array TrustSubject) (why : Array String := #[]) : Dialog :=
   { title, body := body ts why, sel := 1,
     buttons := #[(trustLabel, .run .trustGrant), (stayLabel, .cancel)] }
 
@@ -76,9 +79,9 @@ end TrustPrompt
 
 namespace State
 
-/-- Open the trust prompt for the restricted subjects of the root and the active file (`why`: a
-first line saying what was refused); they count as asked. `none` when nothing is restricted. -/
-def openTrustPrompt? (s : State) (why : String := "") : Option State :=
+/-- Open the trust prompt for the restricted subjects of the root and the active file (`why`: first
+lines saying what was refused); they count as asked. `none` when nothing is restricted. -/
+def openTrustPrompt? (s : State) (why : Array String := #[]) : Option State :=
   let ts := s.trust.restricted
   if !s.trust.enabled || ts.isEmpty then none else
   let fresh := (ts.map fun (t : TrustSubject) => t.path).filter (!s.trust.asked.contains ·)
@@ -94,8 +97,9 @@ def siteRefused (s : State) : Bool :=
   | some t => s.trust.enabled && !allowed t (.io (.serveSite s.blueprint.outDir))
   | none => false
 
-/-- The first line of the prompt a refused site opens. -/
-def siteWhy : String := "IDEiL serves and shows this folder's blueprint site only once you trust it."
+/-- The first lines of the prompt a refused site opens. -/
+def siteWhy : Array String :=
+  #["IDEiL shows this folder's blueprint site", "only once you trust the folder."]
 
 /-- A blueprint open (`o`) refused by workspace trust: it waits for the folder's trust
 (`SiteState.afterTrust?`) and the prompt opens, so the refusal is one press away from the site;

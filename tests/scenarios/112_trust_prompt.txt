@@ -5,7 +5,7 @@ env IDEIL_TRUST=$TMP/trust
 run mkdir -p proj && printf 'name = "proj"\n' > proj/lakefile.toml && printf 'def a := 1\n' > proj/A.lean && : > trust
 open $TMP/proj/A.lean 100x30
 expect Trust this folder\?
-expect \(Lake project\)
+expect Lake project: /
 expect_row -2 ^Trust proj\? Its code runs when IDEiL checks it
 expect \[Trust\] \[Stay restricted\]
 key Esc

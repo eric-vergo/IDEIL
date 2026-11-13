@@ -110,7 +110,7 @@ def reducer (check : Check) : IO Unit := do
   check "TR7 prompt: opens on a restricted answer, names the Lake project, Stay restricted selected"
     (match d? with
      | some d => d.title == TrustPrompt.title &&
-       d.body.any (·.contains "/w/proj  (Lake project)") &&
+       d.body.any (·.contains "Lake project: /w/proj") &&
        d.body.any (·.contains "can run code when IDEiL checks it") &&
        (d.buttons.map (·.1)) == #["Trust", "Stay restricted"] && d.sel == 1
      | none => false) s!"{repr d?}"
@@ -216,7 +216,7 @@ def site (check : Check) : IO Unit := do
     let (s', cs) := r
     check s!"TR7 {name}, restricted: nothing served or shown, the prompt instead"
       (!served cs && !opened cs && s'.webTabs.isEmpty &&
-       (s'.dialog?.any (·.body[0]? == some State.siteWhy)) &&
+       (s'.dialog?.any (·.body.extract 0 2 == State.siteWhy)) &&
        (s'.site.afterTrust?.any (·.reveal?.isSome == reveal)))
       s!"{repr cs} {repr s'.site.afterTrust?}"
   entry "Blueprint: Open" (cmd s .blueprintOpen)
@@ -274,7 +274,7 @@ def store (check : Check) : IO Unit := withTempDir fun tmp => do
   let es ← runJobs f cs
   let (s, _) := evs s es.toList
   check "TR7 recent project: prompts on its next open, naming the Lake project"
-    (s.dialog?.any (·.body.any (·.contains s!"{proj}  (Lake project)"))) s!"{repr s.dialog?}"
+    (s.dialog?.any (·.body.any (·.contains s!"Lake project: {proj}"))) s!"{repr s.dialog?}"
   check "TR7 recent project: no trust record before the answer"
     ((← IO.FS.readFile f).isEmpty) (← IO.FS.readFile f)
   let (c, r) := buttonCell s "Trust"
