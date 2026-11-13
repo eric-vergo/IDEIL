@@ -109,3 +109,9 @@ holds only `katex-0.19.1` (another package's), my `vscode/` folder having moved 
 reboot.
 
 **Not done by this package**: the `/tmp/rok5-fe3` and `/tmp/pnt7-fe3` copies are removed at hand-back.
+
+**Gate** (`bash scripts/qa.sh --quick`, branch with main `c58ac5ea`+ merged, three runs at load averages 45–130):
+every stage this package touches passes (build, purity, style, doc-check, docs, brand, layer, api, crashdump,
+home-guard self-test); the runs end `QA FAIL` only on load-bound stages — `unit` (the "50k first frame < 150 ms"
+timing check, also on its retry alone), `pty` and once `engine-unit` (stage timeouts, 124). This package changes no
+Lean source and no test those stages run. A run on a quiet machine is still owed.
