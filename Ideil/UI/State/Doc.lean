@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Document
+import Ideil.Core.Invisible
 import Ideil.Core.Undo
 import Ideil.Edit.Abbrev
 import Ideil.UI.ColorPicker
@@ -185,6 +186,9 @@ structure EditorDoc where
   /-- The display column up / down keep with the math preview on, for the caret position the last
   vertical move left (any other caret change makes it stale). -/
   goalDisp : Option (Pos × Nat) := none
+  /-- The bidirectional and invisible characters of the text, as of the last
+  `State.prepareFrame` (the tab's Problems row, `State.problems`). -/
+  invisible : Ideil.Core.Invisible.Scan := {}
 deriving Inhabited
 
 /-- A tab with no file behind it: File > New File's `untitled-N.lean`

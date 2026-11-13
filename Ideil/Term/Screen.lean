@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.Invisible
 import Ideil.Term.Width
 
 /-!
@@ -271,10 +272,13 @@ def set (s : Screen) (r c : Nat) (cell : Cell) : Screen := Id.run do
   return { s with cells := cells.set! r (row.set! c cell) }
 
 /-- The character a cell shows for `ch`: a C0 control or DEL as a space, a C1 control
-(U+0080–U+009F) as U+FFFD, anything else as itself. No character it returns is a control. -/
+(U+0080–U+009F) as U+FFFD, a bidirectional or invisible character as its marker
+(`Ideil.Core.Invisible.markerOf`), anything else as itself. No character it returns is a control
+or changes the direction of the text. -/
 def safeChar (ch : Char) : Char :=
   if ch.toNat < 0x20 || ch.toNat == 0x7f then ' '
-  else if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 then '\uFFFD' else ch
+  else if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 then '\uFFFD'
+  else Ideil.Core.Invisible.markerOf ch
 
 /-- Write `text` at (r, c) with `style`, clipped to `maxCols` cells and the screen edge.
 Characters go through `safeChar` (controls are shown as spaces or U+FFFD). Each character
