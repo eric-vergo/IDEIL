@@ -10,8 +10,9 @@ import Ideil.UI.Scratch
 
 The books IDEiL bundles (Theorem Proving in Lean, the Lean Language Reference) are Verso sites
 built by `scripts/books-build.sh`. After a book is generated, `addScratchLinks` rewrites each page:
-every Lean code block (`<code class="hl lean block" …>`, Verso's highlighted block; a run of
-blocks with only white space between them counts as one) gets, right after it, a small link `lean:scratch/<the block's code, percent-encoded>` labelled
+every Lean example (`<code class="hl lean block" …>`, Verso's highlighted block, or a run of them
+with only white space, outputs and hidden setup lines between them: see `addScratchLinks`) gets,
+right after it, a small link `lean:scratch/<its code, percent-encoded>` labelled
 "Open in Scratchpad". In IDEiL's web tab a press on it puts the code into the Scratchpad's input
 (`RunWebJump.parse?`, `Jump.scratch`); nothing runs until Enter. The links are hidden outside
 IDEiL: the page's style shows them only under `<html data-lean-links>`, which IDEiL's web view
