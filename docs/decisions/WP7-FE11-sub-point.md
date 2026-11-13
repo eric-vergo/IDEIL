@@ -94,9 +94,20 @@ None is visible in the product today: no shipped surface emits the new ops yet (
    anti-aliased fractional edges, was not taken (a 0.5-point fraction bar would be a grey two-pixel band).
 2. **Glyph sizes rounded to whole device pixels** (§2, 5).
 
-## 5. Not verified
+## 5. How it is checked, and what is not
 
-- A glyph of a font-file face (3 to 31) drawn on screen: the path is built and linked, but no shipped surface
-  draws one, and TX4 brings the KaTeX fonts. The stub test pins the calls; the C path for faces 0 to 2 is the
-  atlas the UI text already uses.
-- A mirrored glyph on screen (raylib's negative source width flips it; not shot).
+- `LeanTests/SubPoint.lean` (stub): every op's backend call with its signed hundredths, `shift` as `ui shift` before
+  a whole-point op and in the fields of the others, a frame's chrome planned and sent in order; `translate` over one
+  sample of every constructor, their number read from the environment when the test is compiled (a constructor
+  without a sample fails the test: planted once, it failed); a LeAnTeX fraction's items as ops; the terminal's
+  cell updates unchanged by chrome.
+- The golden `half_tile` (`tests/gui/golden_half_tile_mouse.txt`, 2x): every canvas tile half a point off
+  (`IDEIL_GUI_TILE_SHIFT=50,50`) and `IdeilGui.Render.subPointSample` (`IDEIL_GUI_SUBPT_SAMPLE=1`: rules, glyphs of
+  faces 0 to 2, one mirrored, a shifted text and rounded rectangle, a canvas block under a clip, at half points).
+  In the raw 2x shot the editor tile equals the unshifted shot's moved by exactly one device pixel right and down
+  (3,646,346 of 3,646,928 pixels; the rest are the overlays drawn over the tiles, which do not move); a 0.3-point
+  rule at y 700.5 covers exactly device row 1401 and a 1.25-point one rows 1409 to 1411. The reference differs from
+  `v3_1_project` by 1.9 % of its pixels (20.7 % in the worst 64-point tile), so the comparison catches a tile drawn
+  on the whole point. The nine existing goldens stay at 0 px.
+- Not verified: a glyph of a font-file face (3 to 31) on screen. The path is built and linked, and TX4 brings the
+  KaTeX fonts; the stub test pins the calls, and faces 0 to 2 go through the same atlas call on screen.

@@ -81,6 +81,34 @@ tag := "api-Ideil.Term.Screen-defs"
 
 {apiDecl Ideil.Term.ImageDraw.path}
 
+{apiDecl Ideil.Term.ChromeOp.faceUi}
+
+{apiDecl Ideil.Term.ChromeOp.faceEditor}
+
+{apiDecl Ideil.Term.ChromeOp.faceIcons}
+
+{apiDecl Ideil.Term.ChromeOp.faceFile}
+
+{apiDecl Ideil.Term.ChromeOp.faceLimit}
+
+{apiDecl Ideil.Term.ChromeOp.floorPt}
+
+{apiDecl Ideil.Term.ChromeOp.ceilPt}
+
+{apiDecl Ideil.Term.ChromeOp.bounds}
+
+{apiDecl Ideil.Term.ChromeOp.outside}
+
+{apiDecl Ideil.Term.ChromeOp.movePt}
+
+{apiDecl Ideil.Term.ChromeOp.translateSub}
+
+{apiDecl Ideil.Term.ChromeOp.translate}
+
+{apiDecl Ideil.Term.ChromeOp.unshift}
+
+{apiDecl Ideil.Term.ChromeOp.wholePt}
+
 {apiDecl Ideil.Term.Screen.blank}
 
 {apiDecl Ideil.Term.Screen.get}
