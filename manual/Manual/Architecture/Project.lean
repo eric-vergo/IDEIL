@@ -214,12 +214,14 @@ Opening a folder must not run the folder's code unasked: its lakefile runs when 
 per folder, whether any of that may start.
 
 {api}`Ideil.UI.TrustPolicy` holds the decision, pure and small. A folder's trust is
-{name}`Ideil.UI.Trust` (`trusted`, `restricted`, or `unchecked` while trust is switched off); every
-command the reducer can emit has an {name}`Ideil.UI.Effect` ({name}`Ideil.UI.Cmd.effect`, by cases
-with no catch-all, so a new command must be classified to compile), and
-{name}`Ideil.UI.allowed` refuses, in restricted mode, exactly the four effects that run the
-folder's code: git, Lake, the engine and blueprint builds. The tree, the editor, highlighting,
-search, Markdown, images, the text outline and the terminal stay.
+{name}`Ideil.UI.Trust` (`trusted`, `restricted`, or `unchecked` while trust is switched off; with
+the prompt's types in {api}`Ideil.UI.TrustState`); every command the reducer can emit has an
+{name}`Ideil.UI.Effect` ({name}`Ideil.UI.Cmd.effect`, by cases with no catch-all, so a new command
+must be classified to compile), and {name}`Ideil.UI.allowed` refuses, in restricted mode, exactly
+the five effects that run the folder's code: git, Lake, the engine, blueprint builds and serving a
+site built inside the folder (its pages' scripts would run in IDEiL's web view; IDEiL's own manual
+is not the folder's and is served in any mode). The tree, the editor, highlighting, search,
+Markdown, images, the text outline and the terminal stay.
 
 {api}`Ideil.Project.Trust` is the store: one canonical real path per line in the settings folder's
 `trust` file (or the file `IDEIL_TRUST` names; `IDEIL_TRUST=off` switches trust off; a value that is
@@ -236,6 +238,21 @@ path checks before an engine exists: {name}`Ideil.UI.EngineBridge.createEngine` 
 {name}`Ideil.UI.Trust.refusal` in restricted mode, `openOp` never falls back to another engine on
 that refusal, the document hooks show the tab as having no engine (`engine: - (restricted)`), and
 `onBuild` and `onBlueprint` put the refusal in the Build panel instead of starting Lake.
+
+The user answers in a dialog IDEiL draws itself, in both front ends ({api}`Ideil.UI.TrustPrompt`,
+{api}`Ideil.UI.RunTrust`). With trust on ({name}`Ideil.UI.TrustView`, set at start), an update hook
+asks the shell for the subjects of every new workspace root and every new active Lean file
+({name}`Ideil.UI.AppJob.checkTrust`, {name}`Ideil.Project.Trust.subjectsOf`: the Lake root, the
+repository's top, else the loose file), and opens the prompt for the restricted ones it has not
+asked about in this session. **Trust** records exactly those subjects
+({name}`Ideil.UI.AppJob.grantTrust`); its answer sends `docSwitched`, so the engine bridge's start
+path runs again for the active tab, and with it a git status. **Stay restricted** writes nothing, so
+a project of the recent list, which has no record, asks on its next open (there is no migration).
+While a subject is restricted a banner row sits under the title bar (`Layout.banner`; in pixels
+{api}`Ideil.UI.PxTrust`, VS Code's 26 point banner part), with **Trust…** and a close button. The
+blueprint's entry points (`openSite`, `buildAndServe`) refuse before anything is served and open
+the prompt, keeping the open for after **Trust**; the shell's refusal of
+{name}`Ideil.UI.AppJob.serveSite` leads to the same prompt.
 
 # Settings Files
 %%%

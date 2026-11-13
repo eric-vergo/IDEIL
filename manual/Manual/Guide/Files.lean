@@ -74,6 +74,44 @@ You can also open a folder or files from the command line or the Finder; see
 {ref "mac-open"}[Opening Files from the Finder and the Shell] and
 {ref "tui-start"}[Starting the Terminal Editor].
 
+# Workspace Trust
+%%%
+tag := "workspace-trust"
+%%%
+
+Opening a Lean project can run its code: Lake runs the project's `lakefile.lean` before it checks a
+file, the file's own `#eval` and `initialize` run when Lean checks it, git reads the repository's
+own settings, and a blueprint site built inside the folder runs its pages' scripts. So, when
+workspace trust is on, IDEiL asks before any of that happens.
+
+The first time you open a folder (or a Lean file outside any project) that you have not trusted, a
+dialog asks *Trust this folder?*. It names the folders whose code would run: the *Lake project*
+(the folder with the `lakefile.lean` or `lakefile.toml`, which can be above the folder you opened)
+and the *Git repository* (the folder with `.git`), or the *Lean file* itself. In the terminal
+editor the message line asks the same question.
+
+: {menu}[Trust]
+
+  IDEiL records those folders as trusted and starts Lean, Lake and git at once. A trusted folder
+  covers every folder and file below it.
+
+: {menu}[Stay restricted]
+
+  (or {kbd}[Esc]) Nothing is recorded. You can read, search and edit; Lean, Lake, Git and the
+  folder's blueprint site stay off, and a banner under the title bar says so. Its
+  {menu}[Trust…] asks again, its {kbd}[×] hides it for this session. IDEiL asks again the next
+  time you start it.
+
+{cmd}[Workspace: Manage Trust…] asks again at any time. In restricted mode IDEiL serves and shows
+no blueprint site built inside the folder: {menu}[Blueprint ▸ Open], Reveal in Blueprint and the
+other ways to the site lead to the trust dialog, and the site opens once you trust the folder.
+IDEiL's own manual is not the folder's and opens in any mode. Deleting to the Trash, opening a link
+in the browser and the terminal panel keep working.
+
+Folders you opened before trust existed are not trusted automatically: each asks on its next
+open. The trusted folders are listed, one per line, in the `trust` file of the settings folder;
+`IDEIL_TRUST` names another file or switches trust off ({ref "env-files"}[Files, State and Tools]).
+
 # The Explorer
 %%%
 tag := "explorer"

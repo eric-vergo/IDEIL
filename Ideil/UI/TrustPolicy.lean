@@ -23,9 +23,10 @@ classified by the most a run of it can start. Five effects run code the folder c
 `lake setup-file`, then the file's own `#eval`, `initialize` and native libraries), `blueprint`
 (`lake exe vbp`) and `site` (serving a site built inside the folder, whose pages' scripts run in
 IDEiL's web view: no site from an untrusted folder is served or shown at all; IDEiL's own manual
-is not the folder's and is served in any mode). The rest run none: work in IDEiL's own process (`inProcess`), a
-system program IDEiL chooses on the user's action that is not given the folder's code (`tool`:
-the browser, the Trash, the terminal's viewer) and the user's own shell (`terminal`). The
+is not the folder's and is served in any mode). The rest run none: work in IDEiL's own process
+(`inProcess`), a system program IDEiL chooses on the user's action that is not given the folder's
+code (`tool`: the browser, the Trash, the terminal's viewer) and the user's own shell
+(`terminal`). The
 classification has no catch-all case, so a new command does not compile until it is classified.
 
 **The decision** (`allowed`, `Trust.permits`). Restricted mode refuses exactly the five effects

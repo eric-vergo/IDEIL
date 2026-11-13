@@ -66,8 +66,9 @@ def lakeSubject (p : String) (level : Trust := .restricted) : TrustSubject :=
 
 /-- The GUI state on `/w/proj/A.lean`, root `/w/proj`, git on, trust `on`. -/
 def base (on : Bool := true) : State :=
-  let d : EditorDoc := ({ doc := { path := "/w/proj/A.lean" }, buf := Buffer.ofString "def a := 1\n" } :
-    EditorDoc).withLang
+  let d : EditorDoc :=
+    ({ doc := { path := "/w/proj/A.lean" }, buf := Buffer.ofString "def a := 1\n" } :
+      EditorDoc).withLang
   let s := LeanTests.Support.guiDocs #[d] (tree := FileTree.ofRoot "/w/proj" "/")
   { s with trust := { enabled := on }, git := { enabled := true } }
 
@@ -150,7 +151,8 @@ def reducer (check : Check) : IO Unit := do
      hasJob cs (· == .checkTrust "/w/proj/A.lean" true)) s!"{repr cs}"
   let (s4, _) := evs s4 [.app (.trustChecked
     { path := "/w/proj", subjects := #[lakeSubject "/w/proj" .trusted] }),
-    .app (.trustChecked { path := "/w/proj/A.lean", subjects := #[lakeSubject "/w/proj" .trusted] })]
+    .app (.trustChecked
+      { path := "/w/proj/A.lean", subjects := #[lakeSubject "/w/proj" .trusted] })]
   check "TR7 trusted: no banner, no prompt" ((layout s4).banner.isEmpty && s4.dialog?.isNone) ""
   let (s5, _) := evs s4 [.app (.trustGranted #["/w/proj"] false)]
   check "TR7 Trust not recorded (no trust file): said, nothing else"
@@ -189,7 +191,9 @@ def pixels (check : Check) : IO Unit := do
   check "TR7 pixel banner: Trust… and × stand for their cells of the banner row"
     (hit "banner.trust" == some (tx, l.banner.y) && hit "banner.close" == some (cx, l.banner.y))
     s!"{hit "banner.trust"} {hit "banner.close"}"
-  let opsOk := (PxTrust.ops s l).any fun | .text _ _ t _ _ _ _ => t.startsWith "Restricted" | _ => false
+  let opsOk := (PxTrust.ops s l).any fun
+    | .text _ _ t _ _ _ _ => t.startsWith "Restricted"
+    | _ => false
   check "TR7 pixel banner: drawn with its notice" opsOk ""
   match hit "banner.trust" with
   | some (c, r) =>
@@ -214,7 +218,7 @@ def site (check : Check) : IO Unit := do
   let opened (cs : Array Cmd) := cs.any (· matches .openUrl _)
   let entry (name : String) (r : State × Array Cmd) (reveal : Bool := false) : IO Unit := do
     let (s', cs) := r
-    check s!"TR7 {name}, restricted: nothing served or shown, the prompt instead"
+    check s!"TR7 site entry point, restricted: nothing served or shown, the prompt instead ({name})"
       (!served cs && !opened cs && s'.webTabs.isEmpty &&
        (s'.dialog?.any (·.body.extract 0 2 == State.siteWhy)) &&
        (s'.site.afterTrust?.any (·.reveal?.isSome == reveal)))

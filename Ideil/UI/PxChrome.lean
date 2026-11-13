@@ -270,7 +270,8 @@ breadcrumbs, panel, image and diff chrome, scrollbars) and the status bar. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   PxWelcome.ops s l ++ PxThemeEd.ops s l ++ PxThemeSample.ops s l ++ PxPicker.ops s l ++
     PxGutter.ops s l ++
-  PxWeb.ops s l ++ PxTitle.ops s l ++ PxTrust.ops s l ++ PxSide.ops s l ++ PxTabs.ops s l ++ PxInfo.ops s l ++
+  PxWeb.ops s l ++ PxTitle.ops s l ++ PxTrust.ops s l ++ PxSide.ops s l ++ PxTabs.ops s l ++
+    PxInfo.ops s l ++
     PxInfoBody.ops s l ++
   PxCrumbs.ops s l ++ PxPanel.ops s l ++ PxPanelList.allOps s l ++ PxImage.ops s l ++
     PxDiff.ops s l ++

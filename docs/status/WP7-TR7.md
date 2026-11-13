@@ -21,9 +21,14 @@ Branch `wt-tr7` in `../IDEIL-wt-tr7`, from `f948af8f`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Model
-- [ ] 2. Reducer
-- [ ] 3. Banner
-- [ ] 4. Tests
-- [ ] 5. Docs
+- [x] 1. Model (`d0731524`)
+- [x] 2. Reducer (`d0731524`)
+- [x] 3. Banner, cells and pixels (`d0731524`, `3687943a`)
+- [x] 4. Tests: `LeanTests/TrustPrompt.lean` (in `ideil-gui-test`: 3362 passed, 0 failed); scenario
+      `112_trust_prompt` OK; `t1b.sh trust` PASS (`tr6_trust_restricted` 17 expects, `tr7_trust_answer` 12,
+      `tr6_trust_trusted` 3, `tr7_trust_site` 11). Decision 68 before / after: `allowed .restricted
+      (.io (.serveSite d))` is `true` on `f948af8f` (exit 1), `false` on the branch (exit 0).
+- [x] 5. Docs: FEATURES, coverage map, guide (Files: Workspace Trust; Environment), architecture
+      (Project), SECURITY S-1, BUGS, QA-GUI, TR6 decision default 1, decision file, API pages,
+      Command Reference. `feature-coverage` PASS, `docs-coverage` PASS, style PASS.
 - [ ] 6. Gate and merge
