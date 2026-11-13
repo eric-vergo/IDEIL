@@ -15,7 +15,8 @@ would then fail in ways no message explains. So the build records the size and s
 them, here, as a constant of the program, and the supervisor compares the installed files with it
 before it starts the worker.
 
-`buildPins` is computed while this module is compiled: the `build_runtime_pins%` term reads the
+`buildPins` is computed while this module is compiled: the `build_runtime_pins%` term
+(`elabBuildRuntimePins`) reads the
 libraries of the toolchain that compiles it (the `lean` running the elaboration, the same one Lake
 links the engine library with) and hashes them with `/usr/bin/shasum`. Lake compiles a module again
 when the toolchain changes, so the constant follows the toolchain. A copy of the hashes beside the
@@ -73,10 +74,14 @@ def compilerLibDir? : IO (Option System.FilePath) := do
   let dir := root / "lib" / "lean"
   return if ← (dir / "libleanshared.dylib").pathExists then some dir else none
 
+/-- `build_runtime_pins%`: the pins of the toolchain compiling this module, as an
+`Array (String × Nat × String)` literal (`elabBuildRuntimePins`). -/
+syntax (name := buildRuntimePinsTerm) "build_runtime_pins%" : term
+
 open Lean Elab Term in
-/-- The pins of the toolchain compiling this module (`compilerLibDir?`, `readPins`), as an
-`Array (String × Nat × String)` literal; empty where there is no such toolchain. -/
-elab "build_runtime_pins%" : term => do
+/-- The elaborator of `build_runtime_pins%`: `readPins` of `compilerLibDir?`, empty where there is
+no such toolchain. -/
+@[term_elab buildRuntimePinsTerm] def elabBuildRuntimePins : TermElab := fun _ _ => do
   let pins ← match ← compilerLibDir? with
     | some dir => readPins dir
     | none => pure #[]

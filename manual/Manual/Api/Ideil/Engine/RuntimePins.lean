@@ -41,6 +41,8 @@ tag := "api-Ideil.Engine.RuntimePins-defs"
 
 {apiDecl Ideil.Engine.SharedRuntime.compilerLibDir?}
 
-{apiDecl Ideil.Engine.SharedRuntime.««termBuild_runtime_pins%»»}
+{apiDecl Ideil.Engine.SharedRuntime.buildRuntimePinsTerm}
+
+{apiDecl Ideil.Engine.SharedRuntime.elabBuildRuntimePins}
 
 {apiDecl Ideil.Engine.SharedRuntime.buildPins}
