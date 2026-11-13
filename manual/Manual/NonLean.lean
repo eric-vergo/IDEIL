@@ -1296,7 +1296,7 @@ file := "QA-and-review-tools"
   Compares the auto-blueprint's declarations and edges on a test project with the first research
   experiment's view of the same modules and sorts every difference by its cause. Why not Lean:
   Python, not Lean: an analysis of the extractor's JSON from outside the app. Licence: Apache-2.0.
-  Defines `cause`, `main`, `ecause`.
+  Defines `cause`, `edge_cause`, `main`.
 
 
 # Test suites and harness

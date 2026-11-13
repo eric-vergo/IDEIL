@@ -34,6 +34,21 @@ def cause(name, nodes):
     return "unexplained"
 
 
+def edge_cause(a, b, research, nodes, rdecls):
+    """Why an edge is on one side only (`research`: it is in the research view only)."""
+    if a.startswith("_private") or b.startswith("_private"):
+        return "an end is a private declaration"
+    if research and (a not in nodes or b not in nodes):
+        return "an end is not a declaration of the product (companion or field: folded)"
+    if not research and (a not in rdecls or b not in rdecls):
+        return "an end is not in the research view"
+    if a == b:
+        return "self edge"
+    if research:
+        return "unexplained"
+    return "through an auxiliary lemma or companion (the product walks helpers)"
+
+
 def main(argv):
     """Load the dump, compare the two views over the modules with the prefix, print the causes."""
     if len(argv) != 3:
@@ -59,21 +74,9 @@ def main(argv):
             print(f"  {v:4}  {k}")
         unexplained += counts["unexplained"]
 
-    def ecause(a, b, research):
-        """Why an edge is on one side only."""
-        if a.startswith("_private") or b.startswith("_private"):
-            return "an end is a private declaration"
-        if research and (a not in nodes or b not in nodes):
-            return "an end is not a declaration of the product (companion or field: folded)"
-        if not research and (a not in rdecls or b not in rdecls):
-            return "an end is not in the research view"
-        if a == b:
-            return "self edge"
-        return "through an auxiliary lemma or companion (the product walks helpers)" if not research \
-            else "unexplained"
     for title, es, research in (("edges in the product only", pedges - redges, False),
                                 ("edges in the research view only", redges - pedges, True)):
-        counts = Counter(ecause(a, b, research) for a, b in es)
+        counts = Counter(edge_cause(a, b, research, nodes, rdecls) for a, b in es)
         print(f"{title}: {len(es)}")
         for k, v in counts.most_common():
             print(f"  {v:4}  {k}")
