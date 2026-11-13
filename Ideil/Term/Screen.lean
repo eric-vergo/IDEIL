@@ -185,7 +185,11 @@ deriving Repr, BEq, Inhabited
 
 /-- GUI-only: a drawing op of the pixel chrome, in window points (top-left origin; HiDPI scaling
 is the backend's). Colours carry an `alpha` (255 opaque). The GUI replays the ops after the cells,
-decorations and images; the terminal ignores them. -/
+decorations and images; the terminal ignores them.
+
+The sub-point ops (`rule`, `glyph`, `tile`, `shift`) take signed coordinates in hundredths of a
+point (the unit of `Ideil.UI.UiMetrics`' advances), so a position may be fractional or lie left of
+or above the window; the raylib backend draws them on the nearest device pixel. -/
 inductive ChromeOp where
   /-- A filled rectangle, corners rounded by `radius` points. -/
   | rect (x y w h : Nat) (color : Color) (radius : Nat := 0) (alpha : Nat := 255)
@@ -215,7 +219,152 @@ inductive ChromeOp where
   times the size stays sharp (the Welcome page's logo mark); nothing when it does not load. Unlike
   `Screen.images` (an image tab's picture, under the chrome) it is drawn in op order. -/
   | image (path : String) (x y w h : Nat)
+  /-- A filled rectangle at sub-point coordinates: its top-left (x, y) and its size `w × h`, in
+  hundredths of a point (a TeX rule: a fraction bar, a box's border or background). The raylib
+  backend puts each edge on the nearest device pixel and draws a rule of non-zero size at least one
+  device pixel thick, as browsers draw borders. -/
+  | rule (x y : Int) (w h : Nat) (color : Color) (alpha : Nat := 255)
+  /-- One character `ch` of glyph face `face` (`ChromeOp.faceUi`, `faceEditor`, `faceIcons`, or a
+  font file the backend was given, `Backend.glyphFace`) at an em of `size` hundredths of a point,
+  its baseline origin at (x, y) hundredths of a point. `mirror`: reflected in the vertical line
+  through the origin, so its advance runs leftwards (TeX's `\reflectbox`). -/
+  | glyph (x y : Int) (ch : Char) (face size : Nat) (color : Color) (mirror : Bool := false)
+      (alpha : Nat := 255)
+  /-- The canvas cells `cols × rows` from (`col`, `row`), their top-left at (x, y) hundredths of a
+  point: a tile of `Screen.tiles` at a sub-point origin. Unlike those it is drawn in op order, so
+  a `clip` in force cuts it and the ops after it are drawn over it. -/
+  | tile (col row cols rows : Nat) (x y : Int)
+  /-- `op` drawn moved by (`dx`, `dy`) hundredths of a point, as `ChromeOp.translateSub` moves it:
+  a whole-point op at a sub-point or a negative position (`translate` gives it for an op its own
+  fields cannot place). -/
+  | shift (dx dy : Int) (op : ChromeOp)
 deriving Repr, BEq, Inhabited
+
+namespace ChromeOp
+
+/-- Glyph face 0: the UI font (`text`'s, regular weight). -/
+def faceUi : Nat := 0
+/-- Glyph face 1: the editor font (the cells'). -/
+def faceEditor : Nat := 1
+/-- Glyph face 2: the Codicons (`icon`'s). -/
+def faceIcons : Nat := 2
+/-- The first glyph face a backend loads from a font file (`Backend.glyphFace`); faces up to
+`faceLimit - 1` can be given one, and a face without one draws in the UI font. -/
+def faceFile : Nat := 3
+/-- One more than the highest glyph face. -/
+def faceLimit : Nat := 32
+
+/-- `v` hundredths of a point rounded down to whole points. -/
+def floorPt (v : Int) : Int := v / 100
+/-- `v` hundredths of a point rounded up to whole points. -/
+def ceilPt (v : Int) : Int := -((-v) / 100)
+
+/-- The rectangle `(x0, y0, x1, y1)`, in hundredths of a point, that holds everything `op` draws,
+or `none` for an op without an extent of its own (`clip`, `unclip`, the `tiles` marker, and a
+`tile`, whose size is the backend's cells). It may be larger than the ink, never smaller: a text
+run is taken as at most 2 em a character and 2 em high, a glyph as reaching at most 4 em from its
+origin in every direction. -/
+def bounds : ChromeOp → Option (Int × Int × Int × Int)
+  | .rect x y w h .. | .stroke x y w h .. | .image _ x y w h =>
+    some (x * 100, y * 100, (x + w) * 100, (y + h) * 100)
+  | .line x0 y0 x1 y1 _ t _ =>
+    let pad : Int := (t * 50 : Nat) + 100
+    some (min x0 x1 * 100 - pad, min y0 y1 * 100 - pad, max x0 x1 * 100 + pad,
+      max y0 y1 * 100 + pad)
+  | .text x y t size .. =>
+    some (x * 100, y * 100, (x + 2 * size * t.length) * 100, (y + 2 * size) * 100)
+  | .icon _ x y size .. => some (x * 100, y * 100, (x + size) * 100, (y + size) * 100)
+  | .shadow x y w h _ _ blur _ =>
+    let m : Int := (blur * 150 : Nat) + 100
+    some (x * 100 - m, y * 100 - m, (x + w) * 100 + m, (y + h) * 100 + m)
+  | .rule x y w h .. => some (x, y, x + w, y + h)
+  | .glyph x y _ _ size .. => some (x - 4 * size, y - 4 * size, x + 4 * size, y + 4 * size)
+  | .shift dx dy op => (bounds op).map fun (x0, y0, x1, y1) => (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
+  | .clip .. | .unclip | .tiles | .tile .. => none
+
+/-- Whether `op` certainly draws nothing inside the window: its `bounds` end at or left of the
+window's left edge or at or above its top edge. -/
+def outside (op : ChromeOp) : Bool :=
+  match op.bounds with
+  | some (_, _, x1, y1) => x1 ≤ 0 || y1 ≤ 0
+  | none => false
+
+/-- `op`, a whole-point drawing op (`rect`, `stroke`, `line`, `text`, `icon`, `shadow`, `image`),
+moved by (`dx`, `dy`) whole points in its own fields; `none` when a coordinate would fall below 0,
+and for every other op. -/
+def movePt (dx dy : Int) : ChromeOp → Option ChromeOp
+  | .rect x y w h c r a => do
+    let (x, y) ← pt2 x y; return .rect x y w h c r a
+  | .stroke x y w h c t r a => do
+    let (x, y) ← pt2 x y; return .stroke x y w h c t r a
+  | .line x0 y0 x1 y1 c t a => do
+    let (x0, y0) ← pt2 x0 y0; let (x1, y1) ← pt2 x1 y1; return .line x0 y0 x1 y1 c t a
+  | .text x y s size c wt a => do
+    let (x, y) ← pt2 x y; return .text x y s size c wt a
+  | .icon cp x y size c a => do
+    let (x, y) ← pt2 x y; return .icon cp x y size c a
+  | .shadow x y w h c r b a => do
+    let (x, y) ← pt2 x y; return .shadow x y w h c r b a
+  | .image p x y w h => do
+    let (x, y) ← pt2 x y; return .image p x y w h
+  | _ => none
+where
+  /-- (x + dx, y + dy) when both stay at or above 0. -/
+  pt2 (x y : Nat) : Option (Nat × Nat) :=
+    let (x', y') := ((x : Int) + dx, (y : Int) + dy)
+    if x' < 0 || y' < 0 then none else some (x'.toNat, y'.toNat)
+
+/-- `op` moved by (`dx`, `dy`) hundredths of a point. An op that then certainly draws nothing in
+the window (`outside`) is dropped (`none`); one partly outside is kept for the window's edge, or
+the `clip` in force, to cut. A `clip` is never dropped (its `unclip` must still match): it is moved
+to the whole points that hold the moved rectangle, cut at the window's top and left edges, and is
+empty when nothing of it is left. `unclip` and the `tiles` marker stay as they are. A whole-point
+op moved by whole points to where its fields can hold it keeps its constructor; otherwise it is
+wrapped in `shift` (a `shift`'s offsets add up, and a total of whole points is unwrapped again when
+the op's fields can hold it). The sub-point ops move in their own fields. -/
+def translateSub (dx dy : Int) : ChromeOp → Option ChromeOp
+  | .clip x y w h =>
+    let x0 := max 0 (floorPt ((x : Int) * 100 + dx))
+    let y0 := max 0 (floorPt ((y : Int) * 100 + dy))
+    let x1 := max x0 (ceilPt ((x + w : Nat) * 100 + dx))
+    let y1 := max y0 (ceilPt ((y + h : Nat) * 100 + dy))
+    some (.clip x0.toNat y0.toNat (x1 - x0).toNat (y1 - y0).toNat)
+  | .unclip => some .unclip
+  | .tiles => some .tiles
+  | .tile c r cs rs x y => some (.tile c r cs rs (x + dx) (y + dy))
+  | .rule x y w h c a => keep (.rule (x + dx) (y + dy) w h c a)
+  | .glyph x y ch f size c m a => keep (.glyph (x + dx) (y + dy) ch f size c m a)
+  | .shift a b op => translateSub (a + dx) (b + dy) op
+  | op => place dx dy op
+where
+  /-- `op` unless it is `outside`. -/
+  keep (op : ChromeOp) : Option ChromeOp := if op.outside then none else some op
+  /-- `op` drawn moved by (`ox`, `oy`) hundredths of a point: in its own fields when that is whole
+  points it can hold, else in a `shift`; `none` when `outside`. -/
+  place (ox oy : Int) (op : ChromeOp) : Option ChromeOp :=
+    if ox == 0 && oy == 0 then keep op
+    else
+      let moved := if ox % 100 == 0 && oy % 100 == 0 then movePt (ox / 100) (oy / 100) op else none
+      keep (moved.getD (.shift ox oy op))
+
+/-- `op` moved by (`dx`, `dy`) whole points (`translateSub`): an op wholly outside the window is
+dropped, one partly outside is kept for the clip to cut. -/
+def translate (dx dy : Int) (op : ChromeOp) : Option ChromeOp :=
+  translateSub (dx * 100) (dy * 100) op
+
+/-- The op under a chain of `shift`s and their total offset in hundredths of a point (`(0, 0, op)`
+for an op that is not a `shift`). -/
+def unshift : ChromeOp → Int × Int × ChromeOp
+  | .shift dx dy op => let (a, b, o) := unshift op; (a + dx, b + dy, o)
+  | op => (0, 0, op)
+
+/-- Whether `op` is a whole-point drawing op, the kind a backend draws moved by a `shift`
+(`Backend.shiftPx`); the others are moved in their own fields (`translateSub`). -/
+def wholePt : ChromeOp → Bool
+  | .rect .. | .stroke .. | .line .. | .text .. | .icon .. | .shadow .. | .image .. => true
+  | _ => false
+
+end ChromeOp
 
 /-- A frame: a grid of cells, the cursor, and the GUI-only drawing hints. -/
 structure Screen where

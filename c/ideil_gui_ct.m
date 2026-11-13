@@ -12,14 +12,14 @@
 #include <stdio.h>
 #include <string.h>
 typedef struct { float adv, asc, desc; int w, h, ox, oy; unsigned char *mask; } IdeilCtGlyph;
-static char g_file[3][1024];
-/* Font `fid`'s file (a .ttc: its first face): 1 the editor font, 2 the Codicons; 0 is the system font. */
-void ideil_ct_set_font(int fid, const char *path) { if (fid > 0 && fid < 3) snprintf(g_file[fid], 1024, "%s", path ? path : ""); }
+static char g_file[32][1024];
+/* Font `fid`'s file (a .ttc: its first face): 1 the editor font, 2 the Codicons, 3-31 glyph faces; 0 is the system font. */
+void ideil_ct_set_font(int fid, const char *path) { if (fid > 0 && fid < 32) snprintf(g_file[fid], 1024, "%s", path ? path : ""); }
 static NSFont *base(float pt, int weight, int fid) {  /* font fid at pt points and weight; nil if none */
   NSFontWeight w = weight >= 650 ? NSFontWeightBold : weight >= 500 ? NSFontWeightSemibold : NSFontWeightRegular;
   if (fid == 0) return [NSFont systemFontOfSize:pt weight:w];
   CTFontRef f = NULL;
-  const char *p = g_file[fid < 3 ? fid : 1];
+  const char *p = g_file[fid < 32 ? fid : 1];
   CFArrayRef ds = p[0] ? CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)[NSURL fileURLWithPath:@(p)]) : NULL;
   if (ds && CFArrayGetCount(ds) > 0) f = CTFontCreateWithFontDescriptor(CFArrayGetValueAtIndex(ds, 0), pt, NULL);
   if (ds) CFRelease(ds);

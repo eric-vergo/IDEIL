@@ -7,7 +7,9 @@
 # /tmp/ideil-golden.<checkout name>/ideil-golden: no random folder name in the side bar, the title or the
 # status bar; round 6 X3: one base per checkout, so worktrees can compare at the same time) and
 # tests/gui/golden_empty_mouse.txt (the empty window, cwd <base>),
-# 1440 x 900 points, Dark 2026, engine off; then compares each shot with tests/gui/golden/<name>.png
+# 1440 x 900 points, Dark 2026, engine off, and tests/gui/golden_half_tile_mouse.txt (golden_mouse.txt's first state with
+# every canvas tile drawn half a point off, IDEIL_GUI_TILE_SHIFT=50,50, and IdeilGui.Render's sample of the sub-point
+# ops, IDEIL_GUI_SUBPT_SAMPLE=1: the sub-point placement); then compares each shot with tests/gui/golden/<name>.png
 # (tests/gui/golden_cmp.py: per channel ±8, ≤ 0.5 % of the unmasked pixels at point resolution). Masked: the text
 # cursor (blink), the status bar card (`@card:status`: the check's timing). The math scripts run
 # with the preview on.
@@ -54,6 +56,9 @@ run() {
 # in the same folder, as before (its tree shows the ui.conf that run leaves); in the foreground one after the other
 b1="$(base 1)"; cp -R tests/fixtures/v3review "$b1/review"; b2="$(base 2)"
 b3="$(base 3)"; cp tests/fixtures/math/Doc.lean tests/fixtures/math/Notes.md "$b3/"
+b4="$(base 4)"; cp -R tests/fixtures/v3review "$b4/review"
+# half: the tiles half a point off and the sub-point sample (the sub-point golden), on its own copy of the project
+half() { GOLDEN_ENV="IDEIL_GUI_TILE_SHIFT=50,50 IDEIL_GUI_SUBPT_SAMPLE=1 ${GOLDEN_ENV:-}" run golden_half_tile_mouse.txt "$out/golden_half.log" "$b4" "$b4/review" "$b4/review/Review/Basic.lean"; }
 # math: the two math runs in order (round 6 M2: rendered math, KaTeX from vendor/katex, the preview on)
 math() {
   GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_mouse.txt "$out/golden_math.log" "$b3" "$b3/Doc.lean" &&
@@ -64,12 +69,13 @@ if [ "$bg" = 1 ]; then
   run golden_mouse.txt "$out/golden.log" "$b1" "$b1/review" "$b1/review/Review/Basic.lean" & p1=$!
   run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" & p2=$!
   math & p3=$!
-  for p in $p1 $p2 $p3; do wait "$p" || bad=1; done
+  half & p4=$!
+  for p in $p1 $p2 $p3 $p4; do wait "$p" || bad=1; done
 else
   run golden_mouse.txt "$out/golden.log" "$b1" "$b1/review" "$b1/review/Review/Basic.lean" &&
-    run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" && math || bad=1
+    run golden_empty_mouse.txt "$out/golden_empty.log" "$b2" && math && half || bad=1
 fi
-rm -rf "$(dirname "$b1")" "$(dirname "$b2")" "$(dirname "$b3")"
+rm -rf "$(dirname "$b1")" "$(dirname "$b2")" "$(dirname "$b3")" "$(dirname "$b4")"
 [ "$bad" = 0 ] || exit 1
 # the cursor points, in shot order, per log
 shots=(v3_1_project v3_2_split_tabs v3_3_problems v3_4_palette v3_5_tab_menu v3_6_find)
@@ -88,7 +94,7 @@ cmp1() {  # cmp1 <name> <log> <cursor "x y" or none>
 mkdir -p "$gold"
 cmp1 v3_0_empty "$out/golden_empty.log" "${cur0[0]:-none}"
 for i in "${!shots[@]}"; do cmp1 "${shots[$i]}" "$out/golden.log" "${cur1[$i]:-none}"; done
-for m in "m2_golden_doc golden_math" "m2_golden_preview golden_math_md"; do  # round 6 M2
+for m in "m2_golden_doc golden_math" "m2_golden_preview golden_math_md" "half_tile golden_half"; do  # round 6 M2; the sub-point golden
   set -- $m; cmp1 "$1" "$out/$2.log" "$(sed -n 's/^probe cursorpt	//p' "$out/$2.log" | head -1)"
 done
 if [ "$update" = 1 ]; then echo "golden: goldens updated in tests/gui/golden ($(ls "$gold" | wc -l | tr -d ' ') files)"; exit 0; fi

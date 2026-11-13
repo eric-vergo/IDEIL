@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Ideil.UI.App
+import Ideil.UI.Scene
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -221,6 +222,47 @@ front ends.
 The GUI backend takes its own palette from the theme — the default text and background, the clear
 colour, the cursor and the sixteen ANSI colours ({ref "arch-gui-render-palette"}[The Palette]).
 
+# Sample Scenes
+%%%
+tag := "arch-ui-themes-scenes"
+%%%
+
+The theme designer previews and measures ten built-in whole-app states
+({name}`Ideil.UI.Scene.Id`: the workbench, search, a context menu, a hover, completion, a dialog,
+the terminal, a diff, the split editor and Markdown). {name}`Ideil.UI.Scene.all` holds them in that
+order; each {name}`Ideil.UI.Scene.Scene` has a title, its minimum sizes, the regions it exists for,
+and a builder from the UI metrics and a size ({name}`Ideil.UI.Scene.Size`: a cell grid, or a GUI
+window's geometry). A builder starts from the `State` record defaults, never from the user's state,
+adds its documents, explorer, diagnostics, goals, panels and overlays by plain fields and by the
+reducer's own commands ({name}`Ideil.UI.Scene.Build.run`), lays the state out at the size, and
+settles it as the shell does before a frame, with the clock, the pointer, the hover delay, the
+fading scrollbars and the tooltip frozen ({name}`Ideil.UI.Scene.Build.settle`). Nothing reads a
+file or a clock, so a scene built twice draws the same frame, and a scene is independent of the
+theme: {name}`Ideil.UI.Scene.themed` re-themes a built scene with `setTheme` alone, which gives the
+frame preparing it again would. The scene library sits below the reducer's top step
+(`update`): commands go through `Command.run`, so the step that will refresh the
+designer's preview can import it.
+
+The scenes' identities, sizes and a rectangle type ({name}`Ideil.UI.Paint.Box`) live in
+{name}`Ideil.UI.Scene.Id`'s module, which imports no `State`, so the designer's state can hold them;
+`Screen` has no equality, and {name}`Ideil.UI.Scene.frameDigest` and
+{name}`Ideil.UI.Scene.sameFrame` compare frames. {name}`Ideil.UI.Scene.regionsOf` names the regions
+of a laid-out state, largest first (the cards and panes, every text line of the editor, then the
+open overlays), in window points with pixel chrome and in cells otherwise;
+{name}`Ideil.UI.Scene.regionAt?` names a place by the most specific region containing it.
+
+The reference size is where every scene is measured ({name}`Ideil.UI.Scene.refSize`). In the GUI it
+is the preview rectangle the designer's layout gives in a 1440 × 900 window with the default font
+and the side bar shown: the theme editor tab's area less a 40-cell list column (with its divider)
+and two header, four tray, one hint and one probe row ({name}`Ideil.UI.Scene.refPreview`): 887 ×
+648 points, a host cell rectangle of 122 × 36 cells. Laid out as its own window at that size, a
+scene has a grid of 114 × 33 to 115 × 34 cells, inside the host rectangle. In the terminal and the
+GUI drawn in cells it is 96 × 28 cells. A scene's minimum sizes ({name}`Ideil.UI.Scene.Scene.fits`)
+are where every region it exists for is present and inside the window, per axis: the workbench
+needs 613 points at a height of 900 and 183 at a width of 1440, 100 × 13 cells in the terminal
+(where the explorer needs 100 columns). The point layout hides no pane for lack of room, so in a
+narrower window the panes run past the right edge rather than the explorer closing.
+
 # Testing
 %%%
 tag := "arch-ui-themes-tests"
@@ -228,17 +270,22 @@ tag := "arch-ui-themes-tests"
 
 The unit suite checks the round trip of every preset through the text format, that the projected
 Dark+ equals the hand-written record, the quantisation for small terminals, the blending, the
-picker's colour conversions and its keys, and the generated Markdown table against `docs/THEMES.md`;
-the GUI suite checks that the designer's tabs partition the slots, that every foreground has a
-surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that every slot a pixel
-painter reads counts as drawn by the GUI. For recipes it checks that every slot has a rule and the
-links make no cycle, that Fit then derive reproduces every preset exactly and derive then Fit
-returns the recipe, that the `#@` lines round-trip, that every declared pair of IDEiL Dark and IDEiL
-Light meets its target, that changing one seed changes exactly the slots it feeds, and the Fix; for
-the theme file, that print then parse is the identity on the recipe, that a file of today reads as
-before, that an edited slot line wins and that hostile `#@` lines are rejected one by one. The fuzz
-stage reads random and hostile `#@` lines and whole theme files. The `theme-sync` gate regenerates
-the VS Code tables, and GUI scripts check colours in real frames.
+picker's colour conversions and its keys, and the generated Markdown table against
+`docs/THEMES.md`; the GUI suite checks that the designer's tabs partition the slots, that every
+foreground has a surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that
+every slot a pixel painter reads counts as drawn by the GUI. For recipes it checks that every slot
+has a rule and the links make no cycle, that Fit then derive reproduces every preset exactly and
+derive then Fit returns the recipe, that the `#@` lines round-trip, that every declared pair of
+IDEiL Dark and IDEiL Light meets its target, that changing one seed changes exactly the slots it
+feeds, and the Fix; for the theme file, that print then parse is the identity on the recipe, that
+a file of today reads as before, that an edited slot line wins and that hostile `#@` lines are
+rejected one by one. The fuzz stage reads random and hostile `#@` lines and whole theme files. The
+`theme-sync` gate regenerates the VS Code tables, and GUI scripts check colours in real frames.
+For the sample scenes it checks that each one builds twice to the same frame in both front ends,
+the reference size and the grids inside the host rectangle, every minimum size against its
+neighbour below, that re-theming a built scene equals preparing it again for several presets, that
+the terminal scene draws all sixteen ANSI foregrounds, that every scene renders at 80 × 24, and
+that the import closures of the scene identities and of the colour picker hold no `State` module.
 
 # Modules
 %%%
@@ -262,6 +309,18 @@ tag := "arch-ui-themes-modules"
 : {api}`Ideil.UI.ThemeEditor`, {api}`Ideil.UI.ColorPicker`, {api}`Ideil.UI.RunTheme`
 
   The theme editor tab; the colour picker; the theme commands and the shells' default preset.
+
+: {api}`Ideil.UI.Scene.Id`, {api}`Ideil.UI.Scene.Build`, {api}`Ideil.UI.Scene`
+
+  The scenes' identities, sizes, boxes and frame digests (no `State`); the pure building steps;
+  the scene table, the regions, the reference size, the minimum sizes and re-theming.
+
+: {api}`Ideil.UI.Scene.Workbench`, {api}`Ideil.UI.Scene.Search`, {api}`Ideil.UI.Scene.Menu`,
+  {api}`Ideil.UI.Scene.Hover`, {api}`Ideil.UI.Scene.Completion`, {api}`Ideil.UI.Scene.Dialog`,
+  {api}`Ideil.UI.Scene.Terminal`, {api}`Ideil.UI.Scene.Diff`, {api}`Ideil.UI.Scene.Split`,
+  {api}`Ideil.UI.Scene.Markdown`
+
+  One builder per scene.
 
 : {api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`
 
