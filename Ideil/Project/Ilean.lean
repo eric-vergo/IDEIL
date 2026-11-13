@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Server.References
+import Ideil.Rt.IO
 
 /-!
 # Built modules' `.ilean` files
@@ -230,7 +231,7 @@ def bytesContain (hay pat : ByteArray) : Bool := Id.run do
 
 /-- `f`'s `.ilean` text mentions `id` (a byte search for `keyText id`; false when unreadable). -/
 def mentions (f : ModuleFile) (id : RefIdent) : IO Bool := do
-  let bytes ← try IO.FS.readBinFile f.ilean catch _ => return false
+  let bytes ← try Ideil.Rt.IO.readBytes f.ilean catch _ => return false
   return bytesContain bytes (keyText id).toUTF8
 
 /-- A use (or the definition) of an identifier in a built module. -/
@@ -266,7 +267,7 @@ def usesOf (files : Array ModuleFile) (id : RefIdent) : IO (Array Use) := do
   let key := (keyText id).toUTF8
   let mut out := #[]
   for f in files do
-    let bytes ← try IO.FS.readBinFile f.ilean catch _ => continue
+    let bytes ← try Ideil.Rt.IO.readBytes f.ilean catch _ => continue
     unless bytesContain bytes key do continue
     let some text := String.fromUTF8? bytes | continue
     match parse text with

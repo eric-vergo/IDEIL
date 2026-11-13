@@ -42,4 +42,6 @@ tag := "api-Ideil.Project.IleanRefs-defs"
 
 {apiDecl Ideil.Project.IleanRefs.rowsOf}
 
+{apiDecl Ideil.Project.IleanRefs.identInFile?}
+
 {apiDecl Ideil.Project.IleanRefs.find}

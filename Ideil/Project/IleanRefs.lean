@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Ilean
 import Ideil.Project.Workspace
+import Ideil.Project.ConfigDir
 import Ideil.Rt.IO
 import Ideil.Engine.Types
 import Ideil.UI.Nav
@@ -36,7 +37,7 @@ open Ideil.Project (Ilean.ModuleFile)
 
 /-- `p` after `realPath` (itself when it cannot be resolved). -/
 def real (p : FilePath) : IO FilePath := do
-  try IO.FS.realPath p catch _ => pure p
+  return (← Ideil.Project.ConfigDir.canonical p.toString : String)
 
 /-- The lines of `p` (lossy UTF-8; `#[]` when it is unreadable), without their `\r`. -/
 def readLines (p : FilePath) : IO (Array String) := do
