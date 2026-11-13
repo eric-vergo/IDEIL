@@ -650,6 +650,9 @@ test_libs
   -- TR14 begin
   | InvisibleCharsTests InvisibleChars  -- bidirectional and invisible characters, the Problems row
   -- TR14 end
+  -- TR9 begin
+  | ProductBuildTests ProductBuild  -- the product honours no test hook; the test build does
+  -- TR9 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
