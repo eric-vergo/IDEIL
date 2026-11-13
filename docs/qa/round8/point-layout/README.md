@@ -1,9 +1,9 @@
 # The point-first layout on a resize: IDEiL's frame traces beside VS Code's figures
 
 The feel baseline's resize scenarios (`docs/qa/round8/feel-baseline/run.sh`: hidden background instances, the
-frame trace, 1 pixel a point, cell 7.00 × 18 points) on `wt-fe9` at `3da1e2ab`, run as
+frame trace, 1 pixel a point, cell 7.00 × 18 points) on `wt-fe9` at `1859c2f2`, run as
 `FEEL_PKG=FE9 FEEL_SETTLE=9 bash docs/qa/round8/feel-baseline/run.sh docs/qa/round8/point-layout resize-c5
-resize-c200 resize-info resize-split resize-grow-c200 drag` under the timing lock, load average 10 to 21. Each
+resize-c200 resize-info resize-split resize-grow-c200 drag` under the timing lock, load average 7 to 13. Each
 scenario shrinks the window by its right edge from 1500 to 600 points in 90 steps 8 ms apart, inside the event
 dispatch as AppKit's own resize does, so every step is a live frame. The traces and their figures
 (`scripts/trace-stats.py --json`) are in this folder.
@@ -31,27 +31,30 @@ The two-group thresholds are those of the part table: `48 + side bar + 4 + (2 ×
 
 | Figure | VS Code (caret at column 5 / 200) | Before (`resize-c5` / `resize-c200`) | After (`resize-c5` / `resize-c200`) |
 |---|---|---|---|
-| frames a second while the width changes | 117.5 [114.5–118.7] / 117.4 [116.6–120] | 117.9 / 119.7 | **120.2 / 120.0** |
-| frames one 120 Hz refresh apart | 97.8 % / 97.8 % | 71.9 % / 75.3 % | 70.8 % / 74.2 % |
-| frame interval, median / p95 | 8.3 / 9.3 ms | 7.52 / 14.93 ms, 7.44 / 13.50 ms | 6.75 / 14.09 ms, 6.52 / 14.91 ms |
-| work of a live frame, median / p95 | not measured | 5.06 / 14.08 ms, 5.90 / 12.80 ms | 4.79 / 13.45 ms, 4.77 / 13.90 ms |
+| frames a second while the width changes | 117.5 [114.5–118.7] / 117.4 [116.6–120] | 117.9 / 119.7 | **119.9 / 118.6** |
+| frames one 120 Hz refresh apart | 97.8 % / 97.8 % | 71.9 % / 75.3 % | 68.5 % / 73.0 % |
+| frame interval, median / p95 | 8.3 / 9.3 ms | 7.52 / 14.93 ms, 7.44 / 13.50 ms | 6.74 / 14.19 ms, 6.93 / 14.49 ms |
+| work of a live frame, median / p95 | not measured | 5.06 / 14.08 ms, 5.90 / 12.80 ms | 4.70 / 13.49 ms, 5.64 / 13.74 ms |
 | stale frames (drawn for another window size than the window has) | 0 % | none among the live frames; one main frame at the old size after the drag (FE6 has since removed it) | none: every live frame carries its own window size and grid, and the first main frame after the drag has the last live frame's |
 
-The other scenarios after: `resize-info` 117.7 frames a second, 76.4 % one refresh apart, work 5.23 / 13.66 ms;
-`resize-split` 119.6, 76.4 %, 5.89 / 13.56 ms; `resize-grow-c200` 120.0, 78.0 %, 5.20 / 14.20 ms.
+The other scenarios after: `resize-info` 114.6 frames a second, 70.8 % one refresh apart, work 5.12 / 13.60 ms;
+`resize-split` 117.3, 74.2 %, 4.95 / 13.83 ms; `resize-grow-c200` 120.7, 76.3 %, 4.91 / 14.68 ms. An earlier run
+of the same scenarios on `3da1e2ab` at load average 10 to 21 gave 120.2 / 120.0 frames a second and 70.8 % /
+74.2 % one refresh apart for `resize-c5` / `resize-c200`, with the same layout figures in every frame.
 
-The rate is at VS Code's and above IDEiL's floor (90 frames a second, 70 % one refresh apart). The share of
-frames one refresh apart is what these hidden instances give before and after: the injected steps come every
-8 ms against a refresh of 8.33 ms, so about a quarter of the intervals are two refreshes long. It is not VS
-Code's 97.8 %, which FE2's gate and the end-of-round run on a quiet machine with a visible window have to
-judge. A live frame costs no more than before: the layout is three small split views a frame, and the search for
-a grid that fits (several layouts a frame) is gone.
+The rate is at VS Code's and above IDEiL's floor of 90 frames a second. The share of frames one refresh apart is
+what these hidden instances give before and after, between 68 and 78 % from run to run: the injected steps come
+every 8 ms and are not tied to the display, so about a quarter of the intervals are short or long. It is at the
+70 % floor, not above it, and it is not VS Code's 97.8 %; FE2's gate and the end-of-round run on a quiet machine
+with a visible window have to judge it. A live frame costs no more than before: one layout takes 2 µs when no
+pane gives way and 5 µs when panes do (`LeanTests/PointLayout.lean` prints it), and the search for a grid that
+fits (several layouts a frame) is gone.
 
 ## The pointer stream (`drag`)
 
-A press on the text, 100 drags 8 ms apart, a release (FE6's scenario): 112 main frames, 86.3 a second while
-the stream lasts, work 3.45 ms median and 4.24 ms p95 (`drag.json`). The layout does not change during it; it is
-here because the package brief names it.
+A press on the text, 100 drags 8 ms apart, a release (FE6's scenario): 113 main frames, 89.2 a second while
+the stream lasts, 81.2 % one refresh apart, work 2.96 ms median and 3.69 ms p95 (`drag.json`). The layout does
+not change during it; it is here because the package brief names it.
 
 ## Not measured here
 

@@ -49,7 +49,8 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
 | 9 | `5e9989c9` | main `e048fb13` merged (bug rows of both sides kept) |
 | 10 | `0e3c3ce2` | the layout shortcut and its check; the panel's sash in the flow; the chrome's three parts named |
 | 11 | `238ca25f` | main `2ed307db` merged (clean) |
-| 12 | the next commits | goldens re-baselined in one commit; gate; this file |
+| 12 | `cb9cd558` | goldens re-baselined, one commit, five of nine |
+| 13 | `f52a6cb4`, `1859c2f2` and the next | BUGS row QA10-FE903 (open, not this package's); docs; traces of the final build; gate; this file |
 
 ## Verification
 
@@ -68,18 +69,30 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
   (4); the side bar without snap (2, and FE8's); the groups not proportional (3, and 3 older checks); the side
   bar's rows counted without the banner (1). A seventh, the editor part without High priority, fails only
   FE8's own tests: in this design the editor takes what the others leave by construction.
-- **Frame traces** of hidden instances (load average 10 to 21): text x 291 in all 90 live frames at column 5
-  and at column 200 (before: 196 points at once at 750 points of window); side bar 196 in every frame; 120
-  frames a second while the width changes (VS Code 117.5), 70.8 % and 74.2 % one refresh apart (before 71.9 %
-  and 75.3 %; VS Code 97.8 %); a live frame's work 4.8 ms median (before 5.1 and 5.9). Full table beside FE3's
-  figures: `docs/qa/round8/point-layout/README.md`.
-- **Scripted GUI suites**, hidden instances: `scripts/gui-smoke.sh` and `scripts/gui-regress.sh --no-idle`,
-  results below. A restored session with a 702-point side bar comes back at 702 points (the window's size is
-  applied before the first layout).
+- **Frame traces** of hidden instances, the final build at load average 7 to 13 (`resize-c5` /
+  `resize-c200`), beside FE3's VS Code figures and main before this package (FE4's traces):
+
+  | Figure | VS Code | Before | After |
+  |---|---|---|---|
+  | editor text x over 1500 → 600 points | moves 0 points | 196 points at once at 750 (side bar hidden) | 0 points: 291 in all 90 live frames, both carets |
+  | side bar | kept until the groups are 220 points wide, then to 170 | 196 → 0 at 750 points | 196 in every frame; with two groups 196 until the window is 694 points, then down to 170 |
+  | frames a second while the width changes | 117.5 / 117.4 | 117.9 / 119.7 | 119.9 / 118.6 |
+  | frames one refresh apart | 97.8 % | 71.9 % / 75.3 % | 68.5 % / 73.0 % (an earlier run: 70.8 % / 74.2 %) |
+  | work of a live frame, median | not measured | 5.06 / 5.90 ms | 4.70 / 5.64 ms |
+  | frames drawn for another window size | 0 % | one main frame after the drag | none |
+
+  The share of frames one refresh apart scatters between 68 and 78 % from run to run in these hidden instances,
+  before and after; it is at IDEiL's 70 % floor, not above it. Full tables:
+  `docs/qa/round8/point-layout/README.md`.
+- **Scripted GUI suites** on the merged head, hidden instances: `scripts/gui-smoke.sh` 72 jobs, 0 failed (the
+  new flow `point_layout` among them); `scripts/gui-regress.sh --no-idle` PASS (six flows and the goldens, the
+  golden flow watched). A restored session with a 702-point side bar comes back at 702 points (the window's
+  size is applied before the first layout).
 - **Hit digests**: 27 of 33 scenes identical to main's, compared probe by probe; the six others in the
   decision file, §5.
-- **Goldens**: four of nine identical at 0 px; five (the split states) differ in one cell column and the find
-  widget's place; re-baselined in one commit that says so.
+- **Goldens**: four of nine identical at 0 px; the five shots with two editor groups differ in one cell
+  column and the find widget's place; re-baselined in one commit (`cb9cd558`) that says so; a compare run
+  after it is at 0 px on all nine.
 
 ## Not verified
 
