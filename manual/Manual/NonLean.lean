@@ -1410,6 +1410,23 @@ file := "Test-suites-and-harness"
   runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
   Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`.
 
+: `tests/gui/nodeview_flow.py` (code)
+
+  Fill in `tests/gui/t1b_web_nodeview.txt` for one built blueprint site (`tests/gui/t1b.sh` flow
+  `nodeview`): picks a node with both columns and a Lean-only node from the site's node views, and
+  keeps the Axioms-row steps when the chosen view has that row. Why not Lean: Python because it
+  reads the site's JSON and rewrites a text template with the standard library, from the shell
+  runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`, `declaring_files`, `layout`,
+  `main`.
+
+: `tests/gui/t1b.sh` (code)
+
+  Scripted GUI flows that assert on behaviour: every check is an `expect` step in the script (the
+  app exits 3 with the step and the value it saw when one fails), so this runner only prepares the
+  files, runs `scripts/gui-drive.sh` and reports. Why not Lean: Shell, not Lean: it is the suite
+  runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
+  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`.
+
 : `tests/gui/v7_sweep.sh` (code)
 
   Run `tests/gui/v7_sweep.txt` in six configurations (Dark 2026 / Light 2026 × 1440 x 900 at 2x,

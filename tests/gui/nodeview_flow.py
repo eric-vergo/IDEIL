@@ -9,8 +9,9 @@ dependency graph) and picks a node whose view has both columns and, when there i
 whose view is Lean only, each with the file of its first declaration (`data-lean-source`) and the
 last part of its name (the line a jump lands on shows it).
 The Lean-only node is taken from another file than the first, so each jump shows. Without a
-Lean-only node the template's `#LEAN` lines are dropped; `#PICK` lines stay only when the
-chosen node has several declarations (a node with one is preferred, and one whose name only one
+Lean-only node the template's `#LEAN` lines are dropped; `#AXIOMS` lines stay only when the
+chosen node's view has an Axioms row (a site built before the fork listed axioms has none);
+`#PICK` lines stay only when the chosen node has several declarations (a node with one is preferred, and one whose name only one
 file of the project declares). Prints "both <label>" and "lean <label>"
 or "lean none"; exit 2 when the site has no node views or no node with both columns. With a
 name, the shots are `nodeview_<name>_…png`, so two sites' shots do not overwrite each other.
@@ -74,6 +75,8 @@ def main(site, template, out, name=""):
     candidates.sort(key=lambda c: (c[0] != 1, declaring_files(root, c[2][1]) != 1))
     both = (candidates[0][1], candidates[0][2]) if candidates else None
     several = bool(candidates) and candidates[0][0] > 1
+    axioms = both is not None and any(
+        l == both[0] and "bp_node_view_axioms" in h for l, h, _ in views)
     if both is None:
         print("no node with both columns")
         return 2
@@ -91,6 +94,10 @@ def main(site, template, out, name=""):
             if not lean:
                 continue
             line = line[len("#LEAN "):]
+        if line.startswith("#AXIOMS"):
+            if not axioms:
+                continue
+            line = line[len("#AXIOMS "):]
         if line.startswith("#PICK"):
             if not several:
                 continue
@@ -104,6 +111,7 @@ def main(site, template, out, name=""):
         f.write("\n".join(kept) + "\n")
     print("both " + both[0])
     print("lean " + (lean[0] if lean else "none"))
+    print("axioms " + ("yes" if axioms else "none"))
     return 0
 
 
