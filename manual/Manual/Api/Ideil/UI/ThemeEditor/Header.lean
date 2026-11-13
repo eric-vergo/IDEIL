@@ -37,6 +37,12 @@ tag := "api-Ideil.UI.ThemeEditor.Header-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.tools}
 
+{apiDecl Ideil.UI.ThemeEditor.pills.pillParts}
+
+{apiDecl Ideil.UI.ThemeEditor.pills.pillText}
+
+{apiDecl Ideil.UI.ThemeEditor.pills.form}
+
 {apiDecl Ideil.UI.ThemeEditor.pills}
 
 {apiDecl Ideil.UI.ThemeEditor.toolbarInfo}

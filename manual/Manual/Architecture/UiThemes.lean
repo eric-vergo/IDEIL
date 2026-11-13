@@ -261,9 +261,36 @@ The colour picker ({name}`Ideil.UI.Picker`) holds a colour as hue, saturation an
 an RGB edit round-trips exactly and a grey keeps its hue: a hue strip, a saturation and lightness
 grid, RGB and hex fields, the style flags and OK, Cancel and Default, by keyboard, mouse and wheel.
 It opens in the list column on the selected value (`Enter` on its card). Saving writes the theme
-file. In the GUI the picker is drawn by the pixel chrome over its cells ({api}`Ideil.UI.PxPicker`);
-the rest of the designer is its cells ({api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxThemeSample` add
-nothing yet).
+file.
+
+In the GUI the designer is laid out and driven in cells as in the terminal, and the pixel chrome
+draws every part over exactly the cells it stands for, so presses, the wheel and the pointing hand
+keep the cell rules ({api}`Ideil.UI.PxThemeEd`'s `cellAt?` answers nothing; the canvas layer of the
+hit map gives the cell under the point). {api}`Ideil.UI.PxThemeEd` draws the toolbar's buttons, the
+page pills with their `●N` and `✗N` counts, the list rows in the UI font, the card as a widget with
+its controls, the tray's seed chips and the ladder with its ratios, and the hint row; the counts and
+the list's ratios are computed once per frame (`RatioTable`: one pass over the measured pairs
+instead of one per row). {api}`Ideil.UI.PxPicker` draws the colour picker and the card's OKLCH
+strips (lightness, chroma and hue, each a band of the colours the component reaches with the
+others kept; a press on a strip sets the component, `◂ ▸` nudge it, in the mouse arm of
+`ThemeEditor/Keys.lean`). {api}`Ideil.UI.PxThemeSample` draws the preview's pixel layer: the probe
+line, which follows `s.hoverPt` (being inside `PxChrome.ops`, a pointer move over the preview
+draws a frame), a 1 point frame around the element under the pointer, and 1 point outlines around
+every box of the selection's reach. Until the GUI compositor lands the preview is the scene's
+terminal rendition and the outlines are cell outlines on it. The page pills measure their row
+with the counts (`pills.form`: full labels, short ones, or the current page alone between `◂`
+and `▸`). The designer's tab has no editor scrollbar: its list scrolls itself, in the GUI by
+points as every list of the app ({api}`Ideil.UI.RowScroll`: the first row and the points of it
+scrolled out, `ThemeEditorState.wheelSub`; the rows and the card drawn moved up by them; a press
+stands for the drawn row under its point, the row shown in part at the foot included), in the
+terminal by rows.
+
+The designer's named targets (`PxThemeEd.targets`) are `theme.button:<label>`, `theme.tab:<n>`,
+`theme.slot:<key>`, `theme.row:seed:<key>`, `theme.card`, `theme.card.close`,
+`theme.card.button:<label>`, `theme.strip:<L|C|h>` (with `.minus`, `.plus`), `theme.seed:<key>`,
+`theme.ladder:<step>`, `theme.probe`, `theme.hint`, and `theme.preview:<region>`, taken from the
+visible scene's region table (`Scene.regionsOf`, never from the decode; `status bar` is
+`theme.preview:status`). The probe key `themeslot` names the selection as the probe line does.
 
 The GUI backend takes its own palette from the theme — the default text and background, the clear
 colour, the cursor and the sixteen ANSI colours ({ref "arch-gui-render-palette"}[The Palette]).
@@ -447,5 +474,5 @@ tag := "arch-ui-themes-modules"
 
 : {api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`
 
-  The designer in pixels: the shared button style, the picker; the list and the preview add nothing
-  over their cells yet.
+  The designer in pixels over its cells: toolbar, pills with their counts, list, card, tray and hint
+  row; the picker and the card's OKLCH strips; the preview's probe line and outlines.

@@ -44,6 +44,19 @@ def listTop (s : State) (rg : Regions) : Nat :=
       then top - 1 else top
     min top maxTop
 
+/-- The points of the list's first row scrolled out above the list (GUI, by the wheel): 0 unless
+the wheel holds the list, and 0 at the last page (`RowScroll` keeps the position there). -/
+def listSub (s : State) (rg : Regions) : Nat :=
+  let te := s.cur.themeEd
+  let rs := rows te.page
+  let maxTop := rs.size - min rs.size (max rg.list.h 1)
+  match te.wheelTop? with
+  | some t => if s.pxGeom.isSome && t < maxTop then te.wheelSub else 0
+  | none => 0
+
+/-- The row height of the list in points in the GUI (a cell's height, whole points). -/
+def listRowPt (s : State) : Nat := ((s.pxGeom.map (·.cellH)).getD 1800) / 100
+
 /-- The screen row of the selected row (`none`: not in view). -/
 def selRowY? (s : State) (rg : Regions) : Option Nat :=
   let te := s.cur.themeEd
@@ -106,6 +119,16 @@ def swatch (c : Color) (base : Style) : Cell :=
 def seedColor (s : State) (sd : Seed) : Color :=
   ((s.seedRgb? sd).map ofRgb).getD .default
 
+/-- The width of a row's source column, in cells. -/
+def srcW : Nat := 7
+
+/-- A row's columns in the list column `r`: the key's width, then the screen columns of the
+swatches, the source and the ratio (the key starts at `r.x + 2`, after the marker). -/
+def rowCols (r : Rect) : Nat × Nat × Nat × Nat :=
+  let keyW := r.w - min r.w (2 + 3 + srcW + 6 + 1)
+  let swX := r.x + 2 + keyW
+  (keyW, swX, swX + 3, swX + 3 + srcW + 1)
+
 /-- Draw row `row` of a page at screen row `y` of the list column `r`. -/
 def drawRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) : Screen := Id.run do
   let th := s.theme
@@ -113,12 +136,7 @@ def drawRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) : Screen
   let sel := row.holds te.sel
   let base : Style := if sel then th.popupSel else th.editor
   let mut scr := scr.fill y r.x r.w { ch := ' ', style := base }
-  let ratioW := 6
-  let srcW := 7
-  let keyW := r.w - min r.w (2 + 3 + srcW + ratioW + 1)
-  let swX := r.x + 2 + keyW
-  let srcX := swX + 3
-  let ratioX := srcX + srcW + 1
+  let (keyW, swX, srcX, ratioX) := rowCols r
   match row with
   | .heading h =>
     scr := scr.putStr y (r.x + 1) h.toUpper { th.header with bg := base.bg, bold := true } (r.w - 1)

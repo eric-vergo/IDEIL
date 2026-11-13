@@ -1,6 +1,6 @@
 # Round 5 V5: the IDEiL pages restyled on the pixel layer (VIS-047): the key reference (View > Key
-# Reference), the Color Theme Editor, Find in Files, the sorry tracker. Mouse-only; run by
-# scripts/v3-shots.sh (tests/fixtures/v3review, Dark 2026, engine off).
+# Reference), the theme designer (its Syntax page by its pill), Find in Files, the sorry tracker.
+# Mouse-only; run by scripts/v3-shots.sh (tests/fixtures/v3review, Dark 2026, engine off).
 resize 1440 900 pt
 wait 2500
 menu Help Key Reference
@@ -13,7 +13,12 @@ mouse press @help.close
 mouse release @help.close
 wait 300
 menu View Color Theme Editor
-wait 800
+expect kind = themeEditor
+expect targets ~ theme.tab:9
+mouse press @theme.tab:3
+mouse release @theme.tab:3
+expect chrome ~ KEYWORDS
+wait 300
 shot v5_theme_editor.png
 menu Edit Find in Files…
 wait 600

@@ -56,9 +56,9 @@ def cellsAt (G : Geo) (c r n : Nat) : PxRect :=
   ⟨G.box.x + c * G.box.w / boxW, G.box.y + r * G.ch, (c + n) * G.box.w / boxW - c * G.box.w / boxW,
     G.ch⟩
 
-/-- The painter of the colour picker in points: shadow, box, title with the OK and Cancel
-actions, the hue strip, the swatches, the grid, the fields and the flags; empty without a picker. -/
-def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+/-- The colour picker in points: shadow, box, title with the OK and Cancel actions, the hue
+strip, the swatches, the grid, the fields and the flags; empty without a picker. -/
+def pickerOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some G := geo? s l | return #[]
   let th := s.theme
   let m := s.uiMetrics
@@ -185,6 +185,71 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let hr := cellsAt G 29 buttonRow (boxW - 30)
       out := out.push (.text hr.x (mid hr 11) "Tab: next field" 11 th.dim.fg)
   return out
+
+/-- How many colour segments a strip of the card is drawn in. -/
+def stripSegs : Nat := 16
+
+/-- The colour of a strip's segment `i` of `stripSegs`: component `k` of `o` at the segment's
+centre, brought into sRGB (`Color.gamutMap`). -/
+def segColor (k : ThemeEditor.Comp) (o : Ideil.Core.Color.OkLch) (i : Nat) : Color :=
+  let v := k.top * (i.toFloat + 0.5) / stripSegs.toFloat
+  ThemeRules.ofRgb (Ideil.Core.Color.Rgb.ofOkLch (k.set o v))
+
+/-- The card's OKLCH strips (GUI): per component its name, a band of the colours it reaches with
+the others kept, a ring at the value, the value and the `◂` `▸` nudges; for a default or palette
+colour one line saying there is no OKLCH value. Drawn over the card's rows `Comp.row`. -/
+def stripOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  if s.frontEnd != .gui || s.cur.kind != .themeEditor then return #[]
+  let some G := PxThemeEd.geo? s l | return #[]
+  let some cr := ThemeEditor.cardRect? s G.rg | return #[]
+  let th := s.theme
+  let m := s.uiMetrics
+  let wfg := s.theme.fgOr .widget th.editor.fg
+  let line := s.theme.fgOr .widgetBorder th.borderLine
+  let mut out : Array ChromeOp := #[]
+  match ThemeEditor.selRgb? s with
+  | none =>
+    if cr.h > 3 then
+      let r := G.ptL ⟨cr.x + 1, cr.y + 2, cr.w - min cr.w 2, 1⟩
+      out := out.push (.text r.x (PxThemeEd.mid s r 11) "not an explicit colour: no OKLCH value" 11
+        th.dim.fg)
+  | some c =>
+    let o := c.toOkLch
+    let (x0, n, minus, plus) := ThemeEditor.stripCols cr.w
+    for k in ThemeEditor.Comp.all do
+      if k.row + (ThemeEditor.cardRows s.cur.themeEd.sel).size ≥ cr.h then continue
+      let y := cr.y + k.row
+      let lr := G.ptL ⟨cr.x + 1, y, 2, 1⟩
+      out := out.push (.text lr.x (PxThemeEd.mid s lr 11 600) k.label 11 th.dim.fg 600)
+      let band := PxThemeEd.inset (G.ptL ⟨cr.x + x0, y, n, 1⟩) 0 4
+      if band.w ≥ stripSegs then
+        for i in [0:stripSegs] do
+          let sx := band.x + i * band.w / stripSegs
+          let ex := band.x + (i + 1) * band.w / stripSegs
+          out := out.push (.rect sx band.y (ex - sx) band.h (segColor k o i))
+        out := out.push (.stroke band.x band.y band.w band.h line 1 3)
+        let f := k.get o / k.top
+        let f := if f < 0 then 0 else if f > 1 then 1 else f
+        let mx := band.x + (f * band.w.toFloat).toUInt64.toNat
+        out := out ++ #[.stroke (mx - min mx 3) (band.y - min band.y 2) 6 (band.h + 4)
+          (.rgb 255 255 255) 2 2, .stroke (mx - min mx 4) (band.y - min band.y 3) 8 (band.h + 6)
+          (.rgb 0 0 0) 1 3]
+      let v := k.get o
+      let vt := ThemeEditor.compText v (k == .h)
+      let vr := G.ptL ⟨cr.x + x0 + n + 1, y, minus - min minus (x0 + n + 1), 1⟩
+      out := out.push (.text vr.x (PxThemeEd.mid s vr 11) vt 11 wfg)
+      if m.icons then
+        for (cx, nm) in #[(minus, "chevron-left"), (plus, "chevron-right")] do
+          let r := G.ptL ⟨cr.x + cx, y, 1, 1⟩
+          if PxThemeEd.hovered s r then
+            out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg)
+              VsM.radiusSmall)
+          out := out.push (.icon (Codicon.cp nm) (r.x + (r.w - min r.w 12) / 2)
+            (PxThemeEd.mid s r 12) 12 th.dim.fg)
+  return out
+
+/-- The picker's painter in points: the card's OKLCH strips and the colour picker over them. -/
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp := stripOps s l ++ pickerOps s l
 
 /-- The named targets in points: `picker`, `picker.button:<OK|Cancel|Default>`, `picker.hue` and
 `picker.grid`. -/

@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeEditor.Tray
+import Ideil.UI.RowScroll
 
 /-!
 # The theme designer's keys and mouse
@@ -25,8 +26,11 @@ Keys with the designer focused (before the key map, which never sees them):
 
 The mouse: a press on a toolbar button runs it, on a page pill shows the page, on a row selects it
 (twice: opens its card), on the preview selects what paints the element there (twice: its card), on
-a seed chip selects the seed; inside the colour picker it acts there, outside it closes it. The
-wheel scrolls the list and turns the picker's values.
+a seed chip selects the seed, on one of the card's controls runs it (and its close button closes
+it); in the GUI a press on one of the card's OKLCH strips sets that component of the colour, its
+`◂ ▸` nudge it. Inside the colour picker a press acts there, outside it closes it. Pointer motion
+over the preview moves the probe line to the element under it. The wheel scrolls the list and turns
+the picker's values.
 
 Every message of the designer goes to its hint row; it raises no toast.
 -/
@@ -523,11 +527,80 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | _ => none
     | _ => none
 
+/-- Set OKLCH component `k` of the selection's colour to `v`, live (a strip of the card). -/
+def setComp (s : State) (k : Comp) (v : Float) : State × Array Cmd :=
+  match selRgb? s with
+  | none => (s.hintMsg s!"{s.cur.themeEd.sel.name}: not an explicit colour", #[])
+  | some c =>
+    let o := Ideil.Core.Color.Rgb.ofOkLch (k.set c.toOkLch v)
+    let (s, cmds) := match s.cur.themeEd.sel with
+      | .seed sd => s.setSeedColor sd o
+      | .slot sl ch =>
+        let st := s.themeSpec.get sl
+        s.setSlotStyle sl
+          (if ch == Paint.Channel.fg then { st with fg := ofRgb o } else { st with bg := ofRgb o })
+    let hue := k == Comp.h
+    (s.hintMsg s!"{k.label} {compText (k.get o.toOkLch) hue} · {colorText (ofRgb o)}", cmds)
+
+/-- A press on the card at its row `dy` and column `dx` (`frac`: where in the cell, in hundredths):
+the controls of its last row, the close button at the end of its title, and in the GUI the
+strips. -/
+def cardPress (s : State) (r : Rect) (dx dy frac : Nat) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  if dy == 0 && dx + 2 ≥ r.w then (s.setThemeEd { te with cardOpen := false }, #[]) else
+  if dy + (cardRows te.sel).size ≥ r.h then
+    let fromEnd := r.h - 1 - dy
+    match (cardActions te.sel).find? fun (e, x, w, _) => e == fromEnd && x ≤ dx && dx < x + w with
+    | some (_, _, _, a) =>
+      match a with
+      | .colour => s.openPicker (if te.sel matches .slot _ .bg then .bg else .fg)
+      | .reset => s.resetSel
+      | .pin => s.pinSel
+      | .link => s.linkSel
+      | .source => (s.goSource, #[])
+      | .fix => s.fixSel
+      | .close => (s.setThemeEd { te with cardOpen := false }, #[])
+    | none => (s, #[])
+  else
+  match Comp.all.find? (·.row == dy), s.frontEnd == .gui, selRgb? s with
+  | some k, true, some c =>
+    let (x0, n, minus, plus) := stripCols r.w
+    let v := k.get c.toOkLch
+    if dx == minus then s.setComp k (v - k.step)
+    else if dx == plus then s.setComp k (v + k.step)
+    else if x0 ≤ dx && dx < x0 + n && n > 0 then
+      s.setComp k (k.top * ((dx - x0).toFloat + frac.toFloat / 100) / n.toFloat)
+    else (s, #[])
+  | _, _, _ => (s, #[])
+
+/-- Pointer motion over the preview (no button): the probe line follows it. `none` elsewhere. -/
+def themeEditorMotion (s : State) (m : Mouse) : Option (State × Array Cmd) := do
+  let te := s.cur.themeEd
+  if te.dragging || m.button != .none then none
+  let (x, y) ← sceneCell? s m.col m.row
+  if te.probe? == some (x, y) && !te.probeBg && te.step?.isNone then some (s, #[]) else
+  some (s.setThemeEd { te with probe? := some (x, y), probeBg := false, step? := none }, #[])
+
+/-- The screen row a press in the list column stands for: with pixel chrome and the list scrolled
+by part of a row, the drawn row under the event's point (`RowScroll.rowAt`; the row shown in part
+under the last whole row is `list.y + list.h`), else the event's row. -/
+def listPressRow (s : State) (rg : Regions) (m : Mouse) (l : Layout) : Nat :=
+  let sub := listSub s rg
+  match m.pt, l.px with
+  | some (_, y), some px =>
+    if sub == 0 || !rg.list.contains m.col m.row then m.row else
+    let (_, y0) := px.cellPt px.tiles rg.list.x rg.list.y
+    rg.list.y + min rg.list.h (RowScroll.rowAt y0 (listRowPt s) sub y)
+  | _, _ => m.row
+
 /-- A press on the designer outside the picker (`pre`: the commands of closing it). -/
 def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array Cmd :=
   let l := layout s
   let rg := s.themeRegions l
   let te := s.cur.themeEd
+  -- a press in the list column: the drawn row (the list may be scrolled by part of a row)
+  let inList := rg.list.contains m.col m.row
+  let lrow := listPressRow s rg m l
   -- the preview: select what paints the element
   match sceneCell? s m.col m.row l with
   | some (x, y) =>
@@ -548,9 +621,11 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
     | some (_, _, tb) => (s.showPage tb, pre)
     | none => (s, pre)
-  else if (cardRect? s rg).any (·.contains m.col m.row) then (s, pre)
-  else if rg.list.contains m.col m.row then
-    match rowAt? s rg m.row >>= Row.sel? with
+  else if let some cr := (cardRect? s rg).filter fun cr => inList && cr.contains m.col lrow then
+    let (s, c) := s.cardPress cr (m.col - cr.x) (lrow - cr.y) m.frac
+    (s, pre ++ c)
+  else if inList then
+    match (ThemeEditor.rows te.page)[listTop s rg + (lrow - rg.list.y)]? >>= Row.sel? with
     | some sel =>
       let same := sel == te.sel
       let s := s.select sel
@@ -603,12 +678,19 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       let h := max rg.list.h 1
       let top := listTop s rg
       let maxTop := rs.size - min rs.size h
+      -- with pixel chrome by points over the rows (VS Code's lists scroll by pixels), in the
+      -- terminal by rows
+      if s.pxGeom.isSome then
+        let sub := listSub s rg
+        let (d, s) := s.wheelRows .themeList m Wheel.unitsPerPt
+        let (t, sub) := RowScroll.move (fun _ => listRowPt s) maxTop top sub d
+        some (s.setThemeEd { s.cur.themeEd with wheelTop? := some t, wheelSub := sub }, #[]) else
       let (d, s) := s.wheelRows .themeList m (s.wheelUnit (some Wheel.themeRowPt))
       some (s.setThemeEd { s.cur.themeEd with wheelTop? := some (wheelTo top d maxTop) }, #[])
   | .release => if te.dragging then some (s.setThemeEd { te with dragging := false }, #[]) else none
   | .wheelLeft | .wheelRight => if a.contains m.col m.row then some (s, #[]) else none
   | .drag =>
-    if !te.dragging then none else
+    if !te.dragging then s.themeEditorMotion m else
     match te.picker, pickerRect s l with
     | some p, some r =>
       -- clamp to the box so a drag past the edge pins the extreme

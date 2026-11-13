@@ -877,3 +877,6 @@ test_libs
   -- TH5b begin
   | ThRecipeJobsTests ThRecipeJobs  -- the designer's recipe: its job, the theme file, Fix
   -- TH5b end
+  -- TH6 begin
+  | ThPixelTests ThPixel  -- the theme designer's pixel chrome
+  -- TH6 end

@@ -924,6 +924,16 @@ fix removes those marks and keeps the case as a regression case.
 | QA10-TH5b-03 | P3 | **fixed (TH5b: `pickerStep` compares the design, not only the styles)**. Closing the picker after a seed edit that changed no style (every slot it feeds pinned) took the edit back as "unchanged" | IDEiL Dark; pin `token.keyword`, link `token.hashCommand` to it; Palette, Keyword seed, Enter Enter, `c060e0`, Enter | The seed `#C060E0` | Before the fix: the seed back at `#FF7B72` | `tests/scenarios/TH5b_theme_recipe_restart.txt` (`Keyword +■■ #C060E0` after the restart) |
 | QA10-TH5b-04 | P3 | **fixed (TH5b: `ThemeRecipe.surfaceIn` with `onFg`, `ThemeEditor.fixSlots`)**. Fix measured a pair against its surface slot's background even when the surface drawn is that slot's foreground (text on a colour swatch), so it reported the pair as meeting its target | Dark 2026 in the GUI drawn in cells; the Editor page; a pair `editor.text on terminal.yellow` (failing) | Fix measures the drawn surface | Before the fix: "already meets 4.5" by the slot's default background | `LeanTests/ThRecipeJobs.lean` "TH5b: a on every page of Dark 2026 leaves no failure Fix could remove" |
 <!-- TH5b end -->
+<!-- TH6 begin -->
+
+## Round 7: the theme designer in pixels (TH6)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH6-01 | P2 | **fixed (TH6: `State.scrollInfo` gives the editor pane nothing to scroll on the designer's tab)**. The designer's tab kept the editor's scrollbar of its 188-line buffer in the text area's last column, so a press at the preview's right edge (its bottom-right corner among them) went to the scrollbar and never reached the designer | GUI, 1440 × 900 or 1200 × 800 points; open the theme designer; press the preview's bottom-right corner | The probe line names that element | Nothing happens to the designer (the press pages the hidden buffer) | `LeanTests/ThPixel.lean` "TH6: 1440 × 900: a press at the preview's bottom-right corner reaches themeEditorMouse" (fails on the parent) |
+| QA10-TH6-02 | P3 | **fixed (TH6: `ThemeEditor.pills.form` measures the row with the counts)**. The page pills took full labels from 94 columns and short ones from 70 without measuring the row: with the contrast counts (`✗17` …) the row of Dark 2026 needs 129 cells, so from 70 to about 128 columns the last pills fell off the row (cells and pixels), out of reach | A 140 × 40 cell window with the infoview and the panel; open the theme designer on Dark 2026 | All nine pills, with short labels or as one pill between `◂ ▸` when they do not fit | `8 Terminal` cut, `9 Check` not shown | `LeanTests/ThPixel.lean` "TH6: the page pills with their counts fit their row at every width from 60 to 199 cells" (fails with the old rule) |
+| QA10-TH6-03 | P3 | **fixed (TH6: `ThemeEditor.cardRows`, two control rows)**. The card's last row listed six controls in 58 cells, cut to the 39-cell list column, so `l link`, `g source` and `f fix` were not shown | Open the card of a slot | Every control shown and clickable | The row ended at `l…` | `LeanTests/ThPixel.lean` "TH6: the card draws its title, strips and controls" |
+<!-- TH6 end -->
 
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)
