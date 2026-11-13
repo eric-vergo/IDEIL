@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include "ideil_gui.h"
 void ideil_gui_stamp_take(void);  /* c/ideil_gui_trace.c: the drained input's arrival goes to this frame */
-static lean_object *push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) {  /* one event's three words */
+lean_object *ideil_gui_push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) {  /* one event's 3 words */
   a = lean_array_push(a, lean_box_uint32(hdr));
   a = lean_array_push(a, lean_box_uint32(x));
   return lean_array_push(a, lean_box_uint32(y));
@@ -19,7 +19,7 @@ static lean_object *push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y) 
 LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
   __block lean_object *a = lean_mk_empty_array();
   MAIN(ideil_gui_stamp_take(); int hk = ideil_gui_mouse_hooked(); Vector2 p = GetMousePosition(), d = GetMouseDelta(),
-    wv = hk ? ideil_gui_take_wheel() : GetMouseWheelMoveV(); float wh = wv.y;
+    wv = hk ? (Vector2){0, 0} : GetMouseWheelMoveV(); float wh = wv.y;
     uint32_t m = (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? 32u : 0) |
       (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL) ||
        IsKeyDown(KEY_LEFT_SUPER) || IsKeyDown(KEY_RIGHT_SUPER) ? 64u : 0) |
@@ -36,17 +36,19 @@ LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
     for (uint32_t b = 0; b < 3; b++) {
       uint32_t e = hk ? 7 : IsMouseButtonPressed(b) ? 0 : IsMouseButtonReleased(b) ? 1 : 7;
       if (e == 7 && !(seen >> b & 1) && IsMouseButtonDown(b) && moved) e = 2;
-      if (e != 7) a = push3(a, e | b << 3 | m, x, y);
+      if (e != 7) a = ideil_gui_push3(a, e | b << 3 | m, x, y);
     }
-    /* a wheel event's size in hundredths of a step in bits 8-23 (a trackpad's precise deltas) */
+    /* each scroll event with its own size (c/ideil_gui_mbtn.c); without the hooks raylib's frame sum,
+     * a wheel event's size in hundredths of a step in bits 8-23 (a trackpad's precise deltas) */
+    if (hk) a = ideil_gui_drain_wheel(a, m, x, y);
     uint32_t ay = (uint32_t)(fminf(fabsf(wh), 655.f) * 100) << 8, ax = (uint32_t)(fminf(fabsf(wv.x), 655.f) * 100) << 8;
-    if (wh > 0) a = push3(a, 3 | 3u << 3 | m | ay, x, y);
-    if (wh < 0) a = push3(a, 4 | 3u << 3 | m | ay, x, y);
-    if (wv.x > 0) a = push3(a, 6 | 3u << 3 | m | ax, x, y); /* horizontal wheel (Shift-wheel on macOS) */
-    if (wv.x < 0) a = push3(a, 7 | 3u << 3 | m | ax, x, y);
-    if (moved) a = push3(a, 5 | 3u << 3 | m, x, y);
-    if (now == 1) a = push3(a, 5 | 3u << 3 | m, (uint32_t)(nx * k), (uint32_t)(ny * k));
-    if (now == 0) a = push3(a, 5 | 3u << 3 | 1u << 24, 0, 0););
+    if (wh > 0) a = ideil_gui_push3(a, 3 | 3u << 3 | m | ay, x, y);
+    if (wh < 0) a = ideil_gui_push3(a, 4 | 3u << 3 | m | ay, x, y);
+    if (wv.x > 0) a = ideil_gui_push3(a, 6 | 3u << 3 | m | ax, x, y); /* horizontal wheel (Shift-wheel on macOS) */
+    if (wv.x < 0) a = ideil_gui_push3(a, 7 | 3u << 3 | m | ax, x, y);
+    if (moved) a = ideil_gui_push3(a, 5 | 3u << 3 | m, x, y);
+    if (now == 1) a = ideil_gui_push3(a, 5 | 3u << 3 | m, (uint32_t)(nx * k), (uint32_t)(ny * k));
+    if (now == 0) a = ideil_gui_push3(a, 5 | 3u << 3 | 1u << 24, 0, 0););
   return lean_io_result_mk_ok(a);
 }
 /* The clipboard as UTF-8 text; "" when empty or not text. */

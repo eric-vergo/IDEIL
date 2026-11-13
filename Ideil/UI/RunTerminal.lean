@@ -126,8 +126,9 @@ def termMsg (s : State) (msg : AppMsg) : Option (State × Array Cmd) :=
     if id != t.id then some (s, #[]) else some (s.setTerm { t with busy := b }, #[])
   | _ => none
 
-/-- Mouse over the terminal body: the wheel scrolls the scrollback three rows (in the alternate
-screen it sends three Up / Down keys, as xterm's alternateScroll), a left press focuses it and
+/-- Mouse over the terminal body: the wheel scrolls the scrollback by its distance in rows
+(`State.wheelRows`; three a notch in the terminal UI; in the alternate screen it sends that many
+Up / Down keys, as xterm's alternateScroll), a left press focuses it and
 starts a selection, which a drag extends (also past the body's edges, clamped)
 and the release ends. A drag that did not start in the body (the header's resize drag) goes on. -/
 def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
@@ -145,17 +146,21 @@ def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   let m := if leftStrip then { m with col := b.x } else m
   let cell : Nat × Nat := if leftStrip then (m.row - b.y, 0) else cell
   if !b.contains m.col m.row then none else
-  let wheel (up : Bool) : State × Array Cmd :=
+  -- rows of the terminal's cell height (three a notch in the terminal UI); Option is not
+  -- multiplied here (an open choice: VS Code's terminal multiplies by 5)
+  let wheel : State × Array Cmd :=
+    let (d, s) := s.wheelRows .terminal m s.wheelUnit (fast := false)
+    let up := d < 0
     if t.vt.modes.altScreen then
-      if !(t.alive || t.spawnRequested) then (s, #[]) else
+      if !(t.alive || t.spawnRequested) || d == 0 then (s, #[]) else
       let one := Terminal.keyBytes t (if up then .up else .down) {}
-      (s, #[.io (.ptyInput t.id ⟨one ++ one ++ one⟩)])
+      let keys := (List.replicate d.natAbs one).foldl (· ++ ·) ByteArray.empty
+      (s, #[.io (.ptyInput t.id ⟨keys⟩)])
     else
-      let sc := if up then min (t.scroll + 3) t.vt.maxScroll else t.scroll - min t.scroll 3
-      (s.setTerm { Terminal.clearSel t with scroll := sc }, #[])
+      -- `scroll` counts rows up from the bottom
+      (s.setTerm { Terminal.clearSel t with scroll := wheelTo t.scroll (-d) t.vt.maxScroll }, #[])
   match m.kind with
-  | .wheelUp => some (wheel true)
-  | .wheelDown => some (wheel false)
+  | .wheelUp | .wheelDown => some wheel
   | .press =>
     if m.button == .left then
       some ({ s.setTerm { t with selAnchor? := some cell, selHead := cell, selecting := true } with

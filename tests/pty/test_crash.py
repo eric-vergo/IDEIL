@@ -3,7 +3,10 @@
 """Terminal tests of crash safety: fatal signals, stack overflows and runaway evaluations.
 
 A fatal signal must restore the terminal (canonical mode, echo, the main screen) and write a
-recovery copy of a dirty buffer; a clean buffer writes none. A stack overflow in the embedded engine
+recovery copy of a dirty buffer into the settings folder's `recover/` (mode 0600, nothing beside the
+file); a clean buffer writes none. The terminal's stderr log is kept in the per-user temporary
+folder, never in the shared /tmp, and a link planted at its name is not followed; the same for the
+GUI's log (`IDEIL_GUI_STDERR=log`). A stack overflow in the embedded engine
 aborts the process but leaves the tty restored and the edit kept, and in the supervised engine ends
 only the worker. The `#eval` and size guards pick the external engine, and a runaway `#eval` is
 stopped by an engine restart (Ctrl-R) or by the supervisor replacing the stuck worker.
@@ -26,7 +29,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, ROOT  # noqa: E402
+from harness_py import App, ROOT, recovery_path  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 LEAVE_ALT = b"\x1b[?1049l"
@@ -65,9 +68,10 @@ class CrashTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def open(self, path, env, cols=100, rows=24):
-        """Start a RawLog app on `path` with `env` plus IDEIL_RECOVERY=on, and wait for the title
-        bar.
+        """Start a RawLog app on `path` with `env` plus IDEIL_RECOVERY=on and the settings folder
+        `<tmp>/home`, and wait for the title bar.
         """
+        env = dict({"IDEIL_HOME": os.path.join(self.tmp, "home")}, **env)
         env = dict(env, IDEIL_RECOVERY="on")
         a = RawLog(path, cols, rows, env=env)
         self.apps.append(a)
@@ -101,10 +105,12 @@ class CrashTest(unittest.TestCase):
 
     def check_signal(self, sig):
         """Edit a file without saving, send the app `sig`, and check that it dies with the tty
-        restored, the recovery copy written beside the file, the file untouched and the copy
-        reported on the next open.
+        restored, the recovery copy written in the settings folder (0600, nothing beside the
+        file), the file untouched and the copy reported on the next open.
         """
-        path = os.path.join(self.tmp, "s.lean")
+        proj = os.path.join(self.tmp, "proj")
+        os.makedirs(proj)
+        path = os.path.join(proj, "s.lean")
         with open(path, "w") as f:
             f.write("def a := 1\n")
         a = self.open(path, {"IDEIL_ENGINE": "off"})
@@ -118,13 +124,17 @@ class CrashTest(unittest.TestCase):
         a.signal(sig)
         self.wait_dead(a)
         self.assert_restored(a)
-        with open(path + ".ideil-recover") as f:
+        copy = recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})
+        with open(copy) as f:
             self.assertEqual(f.read(), "-- unsaveddef a := 1\n")
+        self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.dirname(copy)).st_mode & 0o777, 0o700)
+        self.assertEqual(sorted(os.listdir(proj)), ["s.lean"], "nothing beside the file")
         with open(path) as f:
             self.assertEqual(f.read(), "def a := 1\n")
         # reported on the next open
         b = self.open(path, {"IDEIL_ENGINE": "off"})
-        b.wait_for(r"Recovery copy from a crash: s\.lean\.ideil-recover")
+        b.wait_for(r"Recovery copy from a crash: File: Restore from Recovery Copy")
 
     def test_sigterm_restores_tty_and_recovers(self):
         """SIGTERM restores the tty and writes a recovery copy of the dirty buffer."""
@@ -146,7 +156,8 @@ class CrashTest(unittest.TestCase):
         a.signal(signal.SIGTERM)
         self.wait_dead(a)
         self.assert_restored(a)
-        self.assertFalse(os.path.exists(path + ".ideil-recover"))
+        self.assertFalse(os.path.exists(
+            recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})))
 
     def test_embedded_stack_overflow_recovers(self):
         """QA1-01 with the guard off: the overflow still aborts the process (Lean's
@@ -164,7 +175,9 @@ class CrashTest(unittest.TestCase):
         self.assertIn(b"ideil-stderr-%d.log" % a.pid, raw)
         # Lean's stack dump went to /tmp/ideil-crash.log, not the terminal
         self.assertLess(len(raw), 1000000)
-        with open(path + ".ideil-recover") as f:
+        copy = recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})
+        self.assertIn(copy.encode(), raw, "the notice names the recovery copy")
+        with open(copy) as f:
             self.assertTrue(f.read().startswith("-- mine\n-- Fault fixture"))
 
     def test_eval_guard_uses_external(self):
@@ -359,6 +372,119 @@ class CrashTest(unittest.TestCase):
         a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EMBEDDED_MAX_LINES": "50"})
         a.wait_for(r"IDEIL_EMBEDDED_MAX_LINES=50: using the external engine")
         a.wait_for(r"\| external ")
+
+
+GUI_BIN = os.path.join(ROOT, ".lake", "build", "bin", "ideil-gui")
+
+
+@unittest.skipUnless(sys.platform == "darwin", "the per-user temporary folder is macOS's")
+class StderrLogTest(unittest.TestCase):
+    """SECURITY S-8: with TMPDIR unset (a launch by launchd or ssh) the stderr logs of the terminal
+    UI and of the GUI go to the per-user temporary folder, never to the shared /tmp, with mode
+    0600; a symbolic link planted at a log's name, in either folder, is not followed."""
+
+    def setUp(self):
+        """A temporary directory, the per-user temporary folder, and the paths to clean up."""
+        self.tmp = tempfile.mkdtemp(prefix="ideil-log-")
+        self.user_tmp = subprocess.check_output(["getconf", "DARWIN_USER_TEMP_DIR"],
+                                                text=True).strip()
+        self.cleanup = []
+        self.apps = []
+
+    def tearDown(self):
+        """Close the apps; remove the planted links, the logs and the temporary directory."""
+        for a in self.apps:
+            a.close()
+        for p in self.cleanup:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def wrapper(self, binary, name, plant):
+        """A script that execs `binary` with its arguments (keeping its pid), first planting, when
+        `plant`, links named `<name>-<pid>.log` in /tmp and in the per-user folder to two targets in
+        the temporary directory. Returns the script's path."""
+        w = os.path.join(self.tmp, "run-%s.sh" % name)
+        lines = ["#!/bin/sh"]
+        if plant:
+            lines += ['ln -s "%s/target-shared" "/tmp/%s-$$.log"' % (self.tmp, name),
+                      'ln -s "%s/target-user" "%s/%s-$$.log"' % (self.tmp, self.user_tmp, name)]
+        lines += ['echo $$ > "%s/pid"' % self.tmp, 'exec "%s" "$@"' % binary]
+        with open(w, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        os.chmod(w, 0o755)
+        return w
+
+    def logs(self, name, pid):
+        """The log's two possible paths: (in /tmp, in the per-user folder); both cleaned up."""
+        shared = "/tmp/%s-%d.log" % (name, pid)
+        user = os.path.join(self.user_tmp, "%s-%d.log" % (name, pid))
+        self.cleanup += [shared, user]
+        return shared, user
+
+    def tui(self, plant):
+        """The terminal UI on a file with TMPDIR unset, started through `wrapper`; the app."""
+        path = os.path.join(self.tmp, "a.lean")
+        with open(path, "w") as f:
+            f.write("def a := 1\n")
+        a = App(path, env={"TMPDIR": None, "IDEIL_ENGINE": "off"},
+                binary=self.wrapper(os.path.join(ROOT, ".lake", "build", "bin", "ideil"),
+                                    "ideil-stderr", plant))
+        self.apps.append(a)
+        a.wait_for(r"IDEiL  ")
+        return a
+
+    def test_tui_log_in_user_folder(self):
+        """The terminal UI's log, while the screen is raw: in the per-user folder, 0600; not in
+        /tmp."""
+        a = self.tui(plant=False)
+        shared, user = self.logs("ideil-stderr", a.proc.pid)
+        self.assertFalse(os.path.lexists(shared), "a log in the shared /tmp")
+        self.assertTrue(os.path.isfile(user), "no log in the per-user folder")
+        self.assertEqual(os.stat(user).st_mode & 0o777, 0o600)
+
+    def test_tui_log_link_not_followed(self):
+        """Links planted at the terminal UI's log names: neither target is written."""
+        a = self.tui(plant=True)
+        self.logs("ideil-stderr", a.proc.pid)
+        a.send_keys("x")
+        a.wait_for(r"a\.lean\*")
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-shared")))
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-user")))
+
+    def gui(self, plant):
+        """`ideil-gui --no-such-option` (the usage on stderr, exit 2, no window) with
+        IDEIL_GUI_STDERR=log and TMPDIR unset, through `wrapper`; its pid."""
+        if not os.path.exists(GUI_BIN):
+            self.fail("ideil-gui is not built: lake build ideil-gui")
+        env = dict(os.environ, IDEIL_GUI_STDERR="log")
+        env.pop("TMPDIR", None)
+        r = subprocess.run([self.wrapper(GUI_BIN, "ideil-gui-stderr", plant), "--no-such-option"],
+                           env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=60)
+        self.assertEqual(r.returncode, 2)
+        with open(os.path.join(self.tmp, "pid")) as f:
+            return int(f.read())
+
+    def test_gui_log_in_user_folder(self):
+        """The GUI's log of a launch with IDEIL_GUI_STDERR=log: the usage text, in the per-user
+        folder, 0600; not in /tmp."""
+        pid = self.gui(plant=False)
+        shared, user = self.logs("ideil-gui-stderr", pid)
+        self.assertFalse(os.path.lexists(shared), "a log in the shared /tmp")
+        self.assertTrue(os.path.isfile(user), "no log in the per-user folder")
+        self.assertEqual(os.stat(user).st_mode & 0o777, 0o600)
+        with open(user) as f:
+            self.assertIn("usage", f.read().lower())
+
+    def test_gui_log_link_not_followed(self):
+        """Links planted at the GUI's log names: neither target is created or written."""
+        pid = self.gui(plant=True)
+        self.logs("ideil-gui-stderr", pid)
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-shared")))
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-user")))
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App  # noqa: E402
+from harness_py import App, recovery_path  # noqa: E402
 
 
 def alive(pid):
@@ -69,10 +69,12 @@ class F6SignalTest(unittest.TestCase):
 
     def test_restored_copy_removed_on_save(self):
         """QA9-609: after Restore from Recovery Copy and Save, the copy is gone."""
-        copy = self.path + ".ideil-recover"
+        env = {"IDEIL_RECOVERY": "on", "IDEIL_HOME": os.path.join(self.tmp, "home")}
+        copy = recovery_path(self.path, env)
+        os.makedirs(os.path.dirname(copy))
         with open(copy, "w") as f:
             f.write("def a := 2\n")
-        a = self.open({"IDEIL_RECOVERY": "on"})
+        a = self.open(env)
         a.wait_for(r"Recovery copy from a crash")
         a.send_keys("<F1>Restore from Recovery Copy<Enter>")
         a.wait_for(r"Restored R\.lean")

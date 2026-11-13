@@ -8,7 +8,8 @@ screen of every scenario is written to `tests/pty/shots/scenario-<name>.txt`.
 Format: one step per line, `<command> <argument>`. The argument is the rest of the line
 after the first space and is taken verbatim, so regexes need no quoting. Lines starting with
 `#` and blank lines are ignored. In paths, `$TMP` (a fresh temp dir per scenario), `$FIXTURES`
-and `$ROOT` are substituted. Escapes (`\n \t \r \e \s \\ \xNN \uNNNN`) are decoded only
+and `$ROOT` are substituted, then `$RECOVER{<path>}` by the place of that file's crash-recovery
+copy under the scenario's `env` (`recovery_path` in `tests/pty/harness_py.py`). Escapes (`\n \t \r \e \s \\ \xNN \uNNNN`) are decoded only
 where noted.
 
 | step | argument |

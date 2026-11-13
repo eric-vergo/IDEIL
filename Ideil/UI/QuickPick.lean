@@ -411,16 +411,14 @@ def rowAt (q : QuickPickState) (g : PickGeo) (col row : Nat) : Option (Nat × Bo
     some (k, onClose)
   | none => none
 
-/-- The wheel: move the window of `rows` item rows by `d` (clamped to the list), the
-selection kept inside it. -/
+/-- The wheel: move the window of `rows` item rows by `d` (clamped to the list); the selection
+stays where it is, also outside the window (VS Code: the wheel moves the view, a key brings the
+selection back). -/
 def scrollBy (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
   let n := q.filtered.size
   let rows := max rows 1
   if n ≤ rows then q else
-  let scroll := min (n - rows) (Int.toNat (Int.ofNat q.scroll + d))
-  let sel := if q.sel < scroll then scroll else
-    if q.sel ≥ scroll + rows then scroll + rows - 1 else q.sel
-  { q with scroll, sel }
+  { q with scroll := min (n - rows) (Int.toNat (Int.ofNat q.scroll + d)) }
 
 /-- One item row at screen row `y`: the label, the detail right-aligned when it fits (in
 `dst`), and the `×` cell at `PickGeo.closeCol` for an item with a `closeAction` (the

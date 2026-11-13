@@ -118,12 +118,19 @@ def rowOfItem (rs : Array Row) (i : Nat) : Nat := Id.run do
       k := k + 1
   return 0
 
-/-- The first row shown: 0 while the selected row (and the one under it) fit. -/
+/-- The first row shown: where the wheel left it (`State.welcomeTop?`) while the item selected
+then stays selected or the selected row is in that view; otherwise 0 while the selected row (and
+the one under it) fit. -/
 def top (s : State) (h : Nat) : Nat :=
   let rs := rows s
   let r := rowOfItem rs (selected s)
-  let t := if r + 2 > h then r + 2 - h else 0
-  min t (rs.size - min rs.size h)
+  let mx := rs.size - min rs.size h
+  match s.welcomeTop? with
+  | some (t, i) =>
+    let t := min t mx
+    if i == selected s || (t ≤ r && r < t + h) then t else
+    min (if r + 2 > h then r + 2 - h else 0) mx
+  | none => min (if r + 2 > h then r + 2 - h else 0) mx
 
 /-- The `×` cell of a recent row. -/
 def closeCol (a : Rect) : Nat := let (x0, w) := cols a; x0 + w - 1

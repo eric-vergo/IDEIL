@@ -85,6 +85,15 @@ file := "Terminal-and-system-shims-C"
   `ideil_term_winched`, `ideil_term_set_recovery`, `ideil_term_enable_raw`,
   `ideil_term_disable_raw`, `ideil_term_win_size`.
 
+: `c/ideil_errlog.c` (code)
+
+  The stderr log files of the GUI (a Finder launch) and of the terminal UI (while the screen is
+  raw): `<name>-<pid>.log` in \$TMPDIR, else the per-user temporary folder, never the shared
+  `/tmp`; opened appending, created 0600, never through a symbolic link, kept only when it is a
+  regular file of this user. Why not Lean: C: it runs before any Lean code (the GUI's entry,
+  `c/ideil_gui_main.c`) and from the tty layer's C (`c/ideil_term.c`). Licence: Apache-2.0. Defines
+  `log_dir`, `ideil_errlog_open`.
+
 
 # Test-only native code (C)
 %%%
@@ -166,8 +175,8 @@ file := "GUI-shims-C-raylib"
 
   The GUI's mouse events, pointer shape, clipboard, window title and DPI scale. Why not Lean: C:
   raylib returns Vector2 by value and must be called on the main thread. Licence: Apache-2.0.
-  Defines `push3`, `ideil_gui_mouse`, `ideil_gui_clipboard_get`, `ideil_gui_clipboard_set`,
-  `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
+  Defines `ideil_gui_push3`, `ideil_gui_mouse`, `ideil_gui_clipboard_get`,
+  `ideil_gui_clipboard_set`, `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
 
 : `c/ideil_gui_keys.c` (code)
 
@@ -189,7 +198,7 @@ file := "GUI-shims-C-raylib"
   inside one frame (a trackpad tap, an 8 ms click) leave no edge, and it keeps only a frame's last
   scroll event. Why not Lean: C: GLFW callbacks are C function pointers. Licence: Apache-2.0.
   Defines `mods_of`, `on_btn`, `on_scroll`, `ideil_gui_hook_mouse`, `ideil_gui_mouse_hooked`,
-  `ideil_gui_drain_edges`, `ideil_gui_take_wheel`.
+  `ideil_gui_glfw_window`, `ideil_gui_drain_edges`, `hund`, `ideil_gui_drain_wheel`.
 
 : `c/ideil_gui_monotext.c` (code)
 
@@ -239,6 +248,15 @@ file := "GUI-shims-C-raylib"
   Licence: Apache-2.0. Defines `ideil_gui_now_ns`, `ideil_gui_trace_on`, `ideil_gui_stamp_input`,
   `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `on_char`, `on_key`,
   `ideil_gui_trace_hook`, `ideil_gui_end_frame`.
+
+: `c/ideil_gui_wheelinj.c` (code)
+
+  Test hook: the `wheel` lines of `IDEIL_GUI_INJECT` move GLFW's pointer and hand each delta to
+  `_glfwInputScroll`, the call GLFW's `scrollWheel:` ends in (precise deltas × 0.1 as it does), so
+  the scroll callback and the whole wheel path run as for an OS event; `ms` 0 delivers a line's
+  deltas in one frame. Why not Lean: C: GLFW's input functions are C, and no new Objective-C is
+  wanted. Licence: Apache-2.0. Defines `parse`, `deliver`, `follow`,
+  `ideil_gui_wheel_inject_start`.
 
 : `c/ideil_gui_webq.c` (code)
 
@@ -986,7 +1004,8 @@ file := "QA-and-review-tools"
   bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
   Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
   into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
-  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `resize_script`.
+  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
+  `precise_lines`, `trackpad_lines`, `resize_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1336,7 +1355,7 @@ file := "Test-suites-and-harness"
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `App`, `unescape`, `ScenarioError`, `Scenario`.
+  Licence: Apache-2.0. Defines `App`, `unescape`, `recovery_path`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1372,7 +1391,8 @@ file := "Test-suites-and-harness"
   Terminal tests of crash safety: fatal signals, stack overflows and runaway evaluations. Why not
   Lean: Python because the test drives the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
-  equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`.
+  equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
+  `StderrLogTest`.
 
 : `tests/pty/test_editor.py` (code)
 

@@ -32,7 +32,8 @@ ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> 
 
 `wv` and `wh` list the frame's wheel events as signed hundredths of a step (`+` down / right;
 `+0` and `-0`: a step of unknown size, as a scripted `wheel` step sends), `-` for none; `wrem` is
-the wheel accumulator's remainder (`-`: there is no accumulator yet). A main frame's `ftc` line
+the wheel's carried remainder in signed points (`WheelState.acc`, `remField`: what the surface
+that took the last event has travelled less than its whole rows). A main frame's `ftc` line
 comes right before its `ft` line.
 
 ## Main definitions
@@ -114,11 +115,18 @@ def geom (st : State) (l : Layout) : String :=
 /-- A list field: the words joined by commas, `-` when empty. -/
 def listField (ws : Array String) : String := if ws.isEmpty then "-" else ",".intercalate ws.toList
 
+/-- The wheel's carried remainder (`WheelState.acc`) as signed points with two decimals. -/
+def remField (st : State) : String :=
+  let a := st.wheel.acc
+  let n := a.natAbs * 100 / Wheel.unitsPerPt
+  let c := n % 100
+  s!"{if a < 0 then "-" else "+"}{n / 100}.{if c < 10 then "0" else ""}{c}"
+
 /-- One frame's `ft` line (frame `n`, `live` or main, the gathered `p`, the Lean side's end `tl`,
-the backend's `te`, the layout fields `g`). -/
-def line (n : Nat) (live : Bool) (p : Pending) (tl te : Nat) (g : String) : String :=
+the backend's `te`, the layout fields `g`, the wheel's remainder `wrem`). -/
+def line (n : Nat) (live : Bool) (p : Pending) (tl te : Nat) (g : String) (wrem := "-") : String :=
   s!"ft v=1 n={n} k={if live then "live" else "main"} t0={p.t0} tw={p.wake} tl={tl} te={te} {g} \
-    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem=-"
+    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem={wrem}"
 
 /-- The trace clock when main frames are traced, else 0. -/
 def stamp : IO Nat := if mainOn then IO.monoNanosNow else pure 0
@@ -139,14 +147,14 @@ def emitMain (st : State) (l : Layout) (tl : Nat) : IO Unit := do
   let te ← IO.monoNanosNow
   let p ← pending.modifyGet (·, {})
   let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
-  IO.eprintln (line n false p tl te (geom st l))
+  IO.eprintln (line n false p tl te (geom st l) (remField st))
 
 /-- A live frame of `st` (layout `l`) was drawn, started at `t0`, handed over at `tl`. -/
 def emitLive (st : State) (l : Layout) (t0 tl : Nat) : IO Unit := do
   if !liveOn then return
   let te ← IO.monoNanosNow
   let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
-  IO.eprintln (line n true { t0 } tl te (geom st l))
+  IO.eprintln (line n true { t0 } tl te (geom st l) (remField st))
 
 /-- The trace clock when live frames are traced, else 0. -/
 def liveStamp : IO Nat := if liveOn then IO.monoNanosNow else pure 0

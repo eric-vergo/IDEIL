@@ -38,7 +38,8 @@ namespace Ideil.Rt.IO
 /-! ## Raw wrappers (`c/ideil_sys.c`) -/
 
 /-- The C binding of `open(2)` (close-on-exec): `kind` 0 opens for reading, 1 for writing (create,
-truncate), 2 for appending (create); the descriptor. -/
+truncate), 2 for appending (create), 3 as 1 but private (created with mode 0600, and never through
+a symbolic link: the call fails on one); the descriptor. -/
 @[extern "ideil_sys_open"] opaque sysOpen (path : @& String) (kind : UInt32) : IO UInt64
 /-- The C binding of `close(2)`. -/
 @[extern "ideil_sys_close"] opaque sysClose (fd : UInt64) : IO UInt64
@@ -56,8 +57,8 @@ seconds, mtime nanoseconds]`. -/
 @[extern "ideil_sys_stat"] opaque sysStat (path : @& String) : IO (Array UInt64)
 /-- The C binding of `fstat(2)`, with the layout of `sysStat`. -/
 @[extern "ideil_sys_fstat"] opaque sysFstat (fd : UInt64) : IO (Array UInt64)
-/-- The C binding of `mkdir(2)` with mode 0755. -/
-@[extern "ideil_sys_mkdir"] opaque sysMkdir (path : @& String) : IO UInt64
+/-- The C binding of `mkdir(2)` with the permission bits `mode` (less the process's umask). -/
+@[extern "ideil_sys_mkdir"] opaque sysMkdir (path : @& String) (mode : UInt32) : IO UInt64
 /-- The C binding of `unlink(2)`. -/
 @[extern "ideil_sys_unlink"] opaque sysUnlink (path : @& String) : IO UInt64
 /-- The C binding of `rmdir(2)`. -/
@@ -104,6 +105,9 @@ def openRead (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 0
 /-- Open the file at `p` for writing, creating it; it is truncated unless `append`. -/
 def openWrite (p : System.FilePath) (append := false) : IO Fd :=
   return ⟨← sysOpen p.toString (if append then 2 else 1)⟩
+/-- Open the file at `p` for writing, creating it with mode 0600 or truncating it; fails when `p`
+is a symbolic link. -/
+def openPrivate (p : System.FilePath) : IO Fd := return ⟨← sysOpen p.toString 3⟩
 /-- Close the descriptor (an error from `close(2)` is ignored). -/
 def close (f : Fd) : IO Unit := discard <| sysClose f.fd
 
@@ -250,14 +254,20 @@ def writeBytes (p : System.FilePath) (b : ByteArray) : IO Unit :=
 /-- Write the UTF-8 text `s` to `p`, creating or truncating it. -/
 def writeFile (p : System.FilePath) (s : String) : IO Unit := writeBytes p s.toUTF8
 
+/-- Write the UTF-8 text `s` to `p` for this user only (`Fd.openPrivate`: created with mode 0600,
+never through a symbolic link). -/
+def writePrivate (p : System.FilePath) (s : String) : IO Unit :=
+  withFd (Fd.openPrivate p) (·.writeAll s.toUTF8)
+
 /-! ## Directories -/
 
 /-- Entry names (no `.`/`..`), sorted. -/
 def listDir (p : System.FilePath) : IO (Array String) := do
   return (← sysListDir p.toString).qsort (· < ·)
 
-/-- Create the directory `p` (its parent must exist). -/
-def mkdir (p : System.FilePath) : IO Unit := discard <| sysMkdir p.toString
+/-- Create the directory `p` (its parent must exist) with the permission bits `mode`. -/
+def mkdir (p : System.FilePath) (mode : UInt32 := 0o755) : IO Unit :=
+  discard <| sysMkdir p.toString mode
 
 /-- `mkdir -p`. -/
 partial def mkdirAll (p : System.FilePath) : IO Unit := do
@@ -414,45 +424,108 @@ def kill (c : Child) (sig : UInt32 := 9) : IO Unit := do
 
 end Child
 
-/-- Splits a byte stream into lines (without the `\n`), decoding each lossily. -/
+/-- The longest line `LineReader.next` returns whole by default: 16 MiB. -/
+def maxLineBytes : Nat := 16 * 1024 * 1024
+
+/-- What ends a line `LineReader.next` cut at `maxLine` bytes (the rest of that line is dropped):
+` [line truncated at 16 MiB]` (in bytes when `maxLine` is not a whole number of MiB). -/
+def truncationMarker (maxLine : Nat) : String :=
+  let mib := 1024 * 1024
+  let size := if maxLine % mib == 0 then s!"{maxLine / mib} MiB" else s!"{maxLine} bytes"
+  s!" [line truncated at {size}]"
+
+/-- Splits a byte stream into lines (without the `\n`), decoding each lossily. A line longer than
+`maxLine` bytes is returned cut to its first `maxLine` bytes followed by `truncationMarker`, and
+the rest of it is dropped, so a reader holds at most `maxLine` bytes plus one read. -/
 structure LineReader where
   /-- The stream the lines are read from. -/
   fd : Fd
+  /-- The longest line returned whole. -/
+  maxLine : Nat
   /-- Unconsumed bytes are `buf[pos:]`. -/
   buf : IO.Ref ByteArray
   /-- The offset in `buf` of the first unconsumed byte. -/
   pos : IO.Ref Nat
+  /-- `buf[pos:scan]` were searched already and hold no newline. -/
+  scan : IO.Ref Nat
+  /-- Whether the reader is dropping the rest of a line it cut. -/
+  dropping : IO.Ref Bool
   /-- Whether the stream has ended. -/
   eof : IO.Ref Bool
 
-/-- A reader over `fd`. -/
-def LineReader.new (fd : Fd) : IO LineReader :=
-  return { fd, buf := ← IO.mkRef .empty, pos := ← IO.mkRef 0, eof := ← IO.mkRef false }
+/-- A reader over `fd` that returns lines of at most `maxLine` bytes whole. -/
+def LineReader.new (fd : Fd) (maxLine : Nat := maxLineBytes) : IO LineReader :=
+  return { fd, maxLine, buf := ← IO.mkRef .empty, pos := ← IO.mkRef 0, scan := ← IO.mkRef 0,
+           dropping := ← IO.mkRef false, eof := ← IO.mkRef false }
+
+/-- Where the next line of `b[pos:]` ends, as `LineReader.next` decides it. -/
+inductive LineCut where
+  /-- A whole line `b[pos:stop]`: `b[stop]` is its newline. -/
+  | line (stop : Nat)
+  /-- No newline in the first `maxLine + 1` bytes: the line is cut after `maxLine`. -/
+  | long
+  /-- More bytes are needed; `b[pos:scan]` hold no newline. -/
+  | more (scan : Nat)
+  deriving Repr, BEq
+
+/-- Where the next line of `b[pos:]` ends when `b[pos:scan]` are known to hold no newline: the
+search covers `b[max pos scan : min b.size (pos + maxLine + 1)]` only, so each byte is looked at
+once over a line's reads. -/
+def LineCut.find (b : ByteArray) (pos scan maxLine : Nat) : LineCut := Id.run do
+  let stop := min b.size (pos + maxLine + 1)
+  for i in [max pos scan:stop] do
+    if b[i]! == 10 then return .line i
+  return if b.size > pos + maxLine then .long else .more stop
 
 private def findNewline (b : ByteArray) (start : Nat) : Option Nat := Id.run do
   for i in [start:b.size] do
     if b[i]! == 10 then return some i
   return none
 
-/-- Next line, or `none` at end of stream (a final unterminated line is
-returned first). Blocks until a full line or EOF. -/
+/-- Read more of the stream into the reader: the bytes `b[pos:]` kept (moved to the front when at
+least half of `b` is consumed, so the copies stay linear in the stream) and the next read appended
+in place; at the end of the stream `eof` is set. -/
+private def LineReader.refill (r : LineReader) (b : ByteArray) (p scan : Nat) : IO Unit := do
+  let more ← r.fd.readSome
+  if more.isEmpty then
+    r.eof.set true
+    r.buf.set b; r.pos.set p; r.scan.set scan
+  else if 2 * p ≥ b.size then
+    r.buf.set (b.extract p b.size ++ more); r.pos.set 0; r.scan.set (scan - p)
+  else
+    r.buf.set (b ++ more); r.pos.set p; r.scan.set scan
+
+/-- Next line, or `none` at end of stream (a final unterminated line is returned first). Blocks
+until a full line, `maxLine` bytes of one, or EOF. -/
 partial def LineReader.next (r : LineReader) : IO (Option String) := do
-  let b ← r.buf.get
+  -- the buffer taken out of its ref, so appending to it does not copy
+  let b ← r.buf.swap .empty
   let p ← r.pos.get
-  match findNewline b p with
-  | some i =>
-    r.pos.set (i + 1)
-    return some (decodeLossy (b.extract p i))
-  | none =>
-    if ← r.eof.get then
-      if p ≥ b.size then return none
-      r.pos.set b.size
-      return some (decodeLossy (b.extract p b.size))
-    let more ← r.fd.readSome
-    if more.isEmpty then r.eof.set true
+  if ← r.dropping.get then
+    -- the rest of a cut line: dropped up to and including its newline
+    if let some i := findNewline b p then
+      r.dropping.set false
+      r.buf.set b; r.pos.set (i + 1); r.scan.set (i + 1)
+    else if ← r.eof.get then
+      r.pos.set 0; r.scan.set 0
+      return none
     else
-      r.buf.set (b.extract p b.size ++ more)
-      r.pos.set 0
+      r.refill .empty 0 0
+    return ← r.next
+  match LineCut.find b p (← r.scan.get) r.maxLine with
+  | .line i =>
+    r.buf.set b; r.pos.set (i + 1); r.scan.set (i + 1)
+    return some (decodeLossy (b.extract p i))
+  | .long =>
+    let head := decodeLossy (b.extract p (p + r.maxLine))
+    r.dropping.set true
+    r.buf.set b; r.pos.set (p + r.maxLine); r.scan.set (p + r.maxLine)
+    return some (head ++ truncationMarker r.maxLine)
+  | .more scan =>
+    if ← r.eof.get then
+      r.buf.set b; r.pos.set b.size; r.scan.set b.size
+      return if p ≥ b.size then none else some (decodeLossy (b.extract p b.size))
+    r.refill b p scan
     r.next
 
 /-- What a finished child printed and how it ended. -/

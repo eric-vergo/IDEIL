@@ -115,23 +115,25 @@ def run (check : Check) : IO Unit := do
     check s!"P1 press: a row runs its command ({name})"
       (n == 1 && s2.overlay.isNone && (s2.buf.getLine 0).startsWith "-- def a")
           s!"{n} {s2.buf.getLine 0}"
-  -- 3. the wheel scrolls the full list by wheelLines, the selection stays visible
+  -- 3. the wheel scrolls the full list by its distance (a notch: three cell rows in the
+  -- terminal, two 22-point rows with a 6-point remainder in the GUI); the selection stays
   for (name, s0) in [("tui", tui), ("gui", gui)] do
+    let rows := if s0.pxGeom.isSome then 2 else 3
     let (s1, _) := Command.palette.run s0
     let g := geo s1
     let (s2, _) := evs s1 [mouse .wheelDown (g.x0 + 3) (g.firstItem + 2) .none]
     let q := (pick? s2).getD default
-    check s!"P1 wheel: down scrolls by 3, sel visible ({name})"
-      (q.scroll == State.wheelLines && q.scroll ≤ q.sel && q.sel < q.scroll + g.nRows)
+    check s!"P1 wheel: down scrolls by a notch's rows, the selection stays ({name})"
+      (q.scroll == rows && q.sel == ((pick? s1).map (·.sel)).getD 99)
           s!"{q.scroll} {q.sel}"
     let (s3, _) :=
         evs s2 [mouse .wheelUp (g.x0 + 3) (g.firstItem + 2) .none,
           mouse .wheelUp (g.x0 + 3) g.firstItem .none]
     check s!"P1 wheel: up clamps at 0 ({name})" (((pick? s3).map (·.scroll)) == some 0) ""
-    -- the scroll is what the view draws: the first item row shows filtered[3]
+    -- the scroll is what the view draws: the first item row shows filtered[scroll]
     let scr := render s2 s2.cols s2.rows
     check s!"P1 wheel: the drawn first row follows ({name})"
-      ((scr.rowText g.firstItem).contains ((q.items[q.filtered[3]!.1]!).label))
+      ((scr.rowText g.firstItem).contains ((q.items[q.filtered[rows]!.1]!).label))
           (scr.rowText g.firstItem)
   -- 4. a press on the input row leaves the pick open (no text selection starts under it)
   for (name, s0) in [("tui", tui), ("gui", gui)] do

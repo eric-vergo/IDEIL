@@ -16,12 +16,13 @@
 static struct termios g_saved;
 static volatile int g_raw = 0;
 static int g_err = -1;               /* the real stderr while it is redirected to g_elog */
-static char g_elog[1024];            /* $TMPDIR/ideil-stderr-<pid>.log (one per process) */
+static char g_elog[1024];            /* ideil-stderr-<pid>.log (c/ideil_errlog.c; "" = none) */
 static lean_object *g_text = NULL;   /* dirty buffer text for the crash handler (owned) */
 static char g_rpath[4096];           /* where to write it; "" = nothing to recover */
 static volatile sig_atomic_t g_dying = 0, g_winch = 0;
 static struct sigaction g_old[32];
 static const int g_sigs[] = {SIGTERM, SIGHUP, SIGINT, SIGQUIT, SIGABRT, SIGSEGV, SIGBUS};
+int ideil_errlog_open(const char *name, char *out, size_t n);  /* c/ideil_errlog.c */
 static void restore_tty(void) {  /* async-signal-safe: cooked mode, main screen, cursor, no empty log */
   if (!g_raw) return; g_raw = 0; tcsetattr(STDIN_FILENO, TCSANOW, &g_saved);
   struct stat st; if (g_err >= 0 && fstat(STDERR_FILENO, &st) == 0 && st.st_size == 0) unlink(g_elog);
@@ -39,20 +40,20 @@ static void write_recovery(void) {  /* g_text to g_rpath (0600, no symlink); asy
 static void on_fatal(int sig) {
   if (!g_dying) {
     g_dying = 1; write_recovery(); restore_tty();
-    static const char a[] = "IDEiL crashed (details: ", b[] = "). Unsaved edits: <file>.ideil-recover\n";
+    static const char a[] = "IDEiL crashed (details: ", b[] = "). Unsaved edits: ";
+    const char *r = g_text != NULL && g_rpath[0] ? g_rpath : "none", *l = g_elog[0] ? g_elog : "no log";
     if ((sig == SIGSEGV || sig == SIGBUS || sig == SIGABRT) && write(STDOUT_FILENO, a, sizeof a - 1) > 0
-        && write(STDOUT_FILENO, g_elog, strlen(g_elog)) > 0) g_dying = write(STDOUT_FILENO, b, sizeof b - 1);
+        && write(STDOUT_FILENO, l, strlen(l)) > 0 && write(STDOUT_FILENO, b, sizeof b - 1) > 0
+        && write(STDOUT_FILENO, r, strlen(r)) > 0) g_dying = write(STDOUT_FILENO, "\n", 1);
   }
   sigaction(sig, &g_old[sig], NULL);
   if (sig != SIGSEGV && sig != SIGBUS) raise(sig);
 }
 static void at_exit(void) { restore_tty(); }  /* atexit: the tty back on any normal exit */
 static void on_winch(int sig) { (void)sig; g_winch = 1; }  /* SIGWINCH: only a flag, polled each tick */
-static void install_handlers(void) {  /* once: atexit, the stderr log path, on_fatal and on_winch */
+static void install_handlers(void) {  /* once: atexit, on_fatal and on_winch */
   static int done = 0; if (done) return; done = 1;
   atexit(at_exit);
-  const char *d = getenv("TMPDIR"); if (d == NULL || d[0] == 0) d = "/tmp";
-  snprintf(g_elog, sizeof g_elog, "%s%sideil-stderr-%d.log", d, d[strlen(d) - 1] == '/' ? "" : "/", (int)getpid());
   struct sigaction sa; memset(&sa, 0, sizeof sa);
   sa.sa_handler = on_fatal; sa.sa_flags = SA_ONSTACK; sigemptyset(&sa.sa_mask);
   for (size_t i = 0; i < sizeof g_sigs / sizeof g_sigs[0]; i++) sigaction(g_sigs[i], &sa, &g_old[g_sigs[i]]);
@@ -69,7 +70,7 @@ LEAN_EXPORT lean_obj_res ideil_term_set_recovery(b_lean_obj_arg path, lean_obj_a
   return lean_io_result_mk_ok(lean_box(0));
 }
 /* enableRaw : IO Unit  -- also installs the crash/exit handlers once, and sends stderr to
-   g_elog while raw (runtime dumps would corrupt the screen). O_NOFOLLOW: no symlink games. */
+   g_elog while raw (runtime dumps would corrupt the screen); see c/ideil_errlog.c. */
 LEAN_EXPORT lean_obj_res ideil_term_enable_raw(lean_obj_arg w) {
   install_handlers();
   if (!g_raw && tcgetattr(STDIN_FILENO, &g_saved) == 0) {
@@ -78,7 +79,7 @@ LEAN_EXPORT lean_obj_res ideil_term_enable_raw(lean_obj_arg w) {
     t.c_iflag &= ~(IXON | ICRNL | BRKINT | INPCK | ISTRIP); t.c_oflag &= ~(OPOST);
     t.c_cflag |= CS8; t.c_cc[VMIN] = 0; t.c_cc[VTIME] = 1; /* 100 ms read timeout */
     tcsetattr(STDIN_FILENO, TCSAFLUSH, &t); g_raw = 1;
-    int fd = open(g_elog, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
+    int fd = ideil_errlog_open("ideil-stderr", g_elog, sizeof g_elog);
     if (fd >= 0) { g_err = dup(STDERR_FILENO); dup2(fd, STDERR_FILENO); close(fd); }
   }
   return lean_io_result_mk_ok(lean_box(0));

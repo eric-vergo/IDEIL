@@ -194,8 +194,10 @@ def scratchMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if !b.contains m.col m.row then none else
   let body := b.h - 1
   match m.kind with
-  | .wheelUp => some ({ s with scratch := s.scratch.scrollBy 3 body }, #[])
-  | .wheelDown => some ({ s with scratch := s.scratch.scrollBy (-3) body }, #[])
+  | .wheelUp | .wheelDown =>
+    -- `scroll` counts rows up from the newest
+    let (d, s) := s.wheelRows .scratch m s.wheelUnit
+    some ({ s with scratch := s.scratch.scrollBy (-d) body }, #[])
   | .press =>
     if m.button != .left then none else
     match s.scratch.rowAt (layout s).panel (Panel.buttonRows .scratch) m.row with

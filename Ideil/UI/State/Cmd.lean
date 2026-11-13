@@ -38,7 +38,7 @@ inductive AppJob where
   /-- Set the GUI's editor font size to `px` points (zoom; the answer, `AppMsg.fontChanged` with
   the new grid size, comes only from a front end that can change it). -/
   | setFontSize (px : Nat)
-  /-- Read the recovery copy `<path>.ideil-recover` (answer: `AppMsg.recoveryLoaded`). -/
+  /-- Read the recovery copy of `path` (answer: `AppMsg.recoveryLoaded`). -/
   | readRecovery (path : System.FilePath)
   /-- Write the theme file, `theme.conf` in the settings directory (answer:
   `AppMsg.themeSaved`). -/

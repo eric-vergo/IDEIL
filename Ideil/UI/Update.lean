@@ -579,8 +579,11 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .focus _ => (s, #[])
 
 /-- The reducer on events (`updateCore`), plus `Cmd.setTitle` whenever the title
-(`IDEiL - name*`: active tab, dirty mark) changed. -/
+(`IDEiL - name*`: active tab, dirty mark) changed. A wheel event reaches the wheel's classifier
+first (`WheelState.accept`). -/
 def update (s : State) (e : Event) : State × Array Cmd :=
+  -- the wheel classifier sees each OS event once, before any surface takes it
+  let s := match e with | .mouse m => { s with wheel := s.wheel.accept m } | _ => s
   let (s', cmds) := s.updateCore e
   -- a visible sidebar lists its root
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)

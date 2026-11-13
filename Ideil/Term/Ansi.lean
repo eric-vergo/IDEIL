@@ -186,7 +186,8 @@ def renderUpdates (ups : Array Update) (cursor : Option (Nat × Nat)) (caps : Ca
         if cur != some cell.style then
           out := out ++ sgr cell.style caps
           cur := some cell.style
-        out := out.push cell.ch
+        -- whatever wrote the cell, no control character reaches the terminal
+        out := out.push (Screen.safeChar cell.ch)
       if eol then
         if cur != some {} then
           out := out ++ sgr0
