@@ -504,14 +504,23 @@ def regionSlug (n : String) : String :=
   let n := if n.endsWith " bar" then (n.dropEnd 4).toString else n
   (n.replace ", " " ").map fun c => if c == ' ' || c == ',' then '-' else c.toLower
 
+/-- A channel's word in target names. -/
+def chWord : Paint.Channel → String
+  | .fg => "fg"
+  | .bg => "bg"
+
 /-- The preview's regions as targets, `theme.preview:<region>` (the visible scene's region table,
 `Scene.regionsOf`, never the decode), each cut to the part of the scene the preview shows: in
-scene points moved to the preview's origin for the composed scene, else in scene cells. -/
+scene points moved to the preview's origin for the composed scene, else in scene cells. With
+them, `theme.preview.slot:<key>.<fg|bg>` for each slot channel of the visible page that the scene
+draws: a one-point target where a click names it (`clickPlace?`, from the decode). -/
 def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
   let pr := G.rg.preview
   let some c := cache? s | return #[]
   let some port := s.cur.themeEd.port | return #[]
   if pr.isEmpty then return #[]
+  -- the visible page's slots: a place of the scene where a click names the slot
+  let slots := ThemeSlot.onTab s.cur.themeEd.page
   if c.inPoints then
     let p := G.pt pr
     let mut out := #[("theme.preview", p)]
@@ -519,6 +528,11 @@ def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
       if bx.x ≥ p.w || bx.y ≥ p.h || bx.isEmpty then continue
       out := out.push (s!"theme.preview:{regionSlug n}",
         ⟨p.x + bx.x, p.y + bx.y, min bx.w (p.w - bx.x), min bx.h (p.h - bx.y)⟩)
+    for k in slots do
+      for ch in [Paint.Channel.fg, .bg] do
+        if let some ((x, y), _) := clickPlace? c.map true k ch then
+          if x < p.w && y < p.h then
+            out := out.push (s!"theme.preview.slot:{k.key}.{chWord ch}", ⟨p.x + x, p.y + y, 1, 1⟩)
     return out
   let w := min c.frame.cols pr.w
   let h := min c.frame.rows pr.h
@@ -528,6 +542,12 @@ def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
     let bw := min bx.w (w - bx.x)
     let bh := min bx.h (h - bx.y)
     out := out.push (s!"theme.preview:{regionSlug n}", G.pt ⟨pr.x + bx.x, pr.y + bx.y, bw, bh⟩)
+  for k in slots do
+    for ch in [Paint.Channel.fg, .bg] do
+      if let some ((x, y), _) := clickPlace? c.map false k ch then
+        if x < w && y < h then
+          out :=
+            out.push (s!"theme.preview.slot:{k.key}.{chWord ch}", G.pt ⟨pr.x + x, pr.y + y, 1, 1⟩)
   return out
 
 /-- The designer's named targets in points: `theme.button:<label>`, `theme.tab:<n>` (narrow:

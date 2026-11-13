@@ -82,28 +82,7 @@ def itemPad : Nat := 5
 
 /-- The status text's pieces: `(first cell column, cell width, text)`, cut at `|` (a piece of its
 own) and at runs of two or more spaces; single spaces stay inside a piece. -/
-def pieces (t : String) : Array (Nat × Nat × String) := Id.run do
-  let cs := t.toList.toArray
-  let mut out : Array (Nat × Nat × String) := #[]
-  let mut cur := ""
-  let mut start := 0
-  let mut col := 0
-  for i in [0:cs.size] do
-    let c := cs[i]!
-    let w := charWidth c
-    let sep := c == '|' || (c == ' ' && (cs[i + 1]? == some ' ' || (i > 0 && cs[i - 1]! == ' ')))
-    if sep || (c == ' ' && cur.isEmpty) then
-      let t := cur.trimAsciiEnd.toString
-      if !t.isEmpty then out := out.push (start, listWidth t.toList, t)
-      cur := ""
-      if c == '|' then out := out.push (col, 1, "|")
-    else
-      if cur.isEmpty then start := col
-      cur := cur.push c
-    col := col + w
-  let t := cur.trimAsciiEnd.toString
-  if !t.isEmpty then out := out.push (start, listWidth t.toList, t)
-  return out
+def pieces (t : String) : Array (Nat × Nat × String) := statusPieces t
 
 /-- The Codicon standing for a status glyph (`⑂` branch, `⊗` errors, `⚠` warnings). -/
 def iconOf : Char → Option Nat
@@ -254,7 +233,14 @@ def statusOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let hov := match (s.theme.get .statusItemHoverBg).bg with | .default => st.fg | c => c
   for g in segments s.uiMetrics (statusText s) p.statusItems p.geom.cellW placement do
     let over := s.hoverPt.any fun (x, y) => p.statusItems.contains x y && g.x ≤ x && x < g.x + g.w
-    out := out ++ segOps s.uiMetrics g p.statusItems fg placement (if over then some hov else none)
+    -- an error, warning or prominent item on its own background, in its own colour
+    match statusItemSlot? g.text with
+    | some k =>
+      out := out ++ segOps s.uiMetrics g p.statusItems (s.theme.fgOr k fg) placement
+        (some (s.theme.bgOr k hov))
+    | none =>
+      out := out ++
+        segOps s.uiMetrics g p.statusItems fg placement (if over then some hov else none)
   return out
 
 /-- The cell column of the status item under the point `(x, y)`, `none` when the point is not on

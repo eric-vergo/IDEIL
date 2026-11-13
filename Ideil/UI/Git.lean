@@ -56,6 +56,18 @@ def style (th : Theme) : GitMark → Style
   | added | untracked => th.gitAdded
   | deleted | conflict => th.gitDeleted
 
+/-- The colour of a file's name and letter in the file tree (VS Code's `gitDecoration.*`
+colours): `git.tree*`, else the gutter's colour of the same kind (`style`). -/
+def treeFg (th : Theme) : GitMark → Color
+  | modified | renamed => th.fgOr .gitTreeModified th.gitModified.fg
+  | added => th.fgOr .gitTreeAdded th.gitAdded.fg
+  | untracked => th.fgOr .gitTreeUntracked th.gitAdded.fg
+  | deleted => th.fgOr .gitTreeDeleted th.gitDeleted.fg
+  | conflict => th.fgOr .gitTreeConflict th.gitDeleted.fg
+
+/-- The colour of a folder holding changes, in the file tree (its name and its `•`). -/
+def dirFg (th : Theme) : Color := th.fgOr .gitTreeModified th.gitModified.fg
+
 /-- `git diff HEAD` has something to say about the file (the others get no gutter marks). -/
 def diffable : GitMark → Bool
   | modified | added | renamed => true

@@ -8,8 +8,9 @@ import Ideil.UI.Scene.Build
 # The terminal scene
 
 The integrated terminal in the panel, fed a program's output: the 8 standard and 8 bright colours
-as foregrounds and backgrounds, 256-colour and 24-bit runs, bold and reverse text, a selection and
-the cursor.
+as foregrounds and backgrounds, 256-colour and 24-bit runs, bold and reverse text, text in the
+terminal's own colours, a selection and the cursor; above it the editor with a selection it keeps
+while the terminal has the focus.
 -/
 
 namespace Ideil.UI.Scene.Terminal
@@ -37,9 +38,16 @@ def output : String := Id.run do
   out := out ++ "\r\n$ lake build"
   return out
 
-/-- The terminal scene at `sz`. -/
+/-- The editor's text above the terminal: a two-level block. -/
+def text : String :=
+  "def classify (n : Nat) : String :=\n  match n with\n  | 0 => \"zero\"\n  | k + 1 =>\n" ++
+    "    if k == 0 then \"one\"\n    else \"more\"\n"
+
+/-- The terminal scene at `sz`: the editor keeps a selection inside the inner block while the
+terminal has the focus (the selection unfocused, the block's indent guide active). -/
 def build (m : UiMetrics) (sz : Size) : State :=
-  let sample := Build.doc "Sample.lean" ThemeEditor.sampleText
+  let sample := Build.doc "Sample.lean" text
+  let sample := { sample with buf := sample.buf.setCursor ⟨4, 17⟩, anchor := some ⟨4, 7⟩ }
   let s := Build.atSize (Build.start #[sample] (Build.isPx sz)) m sz
   let s := Build.run s .toggleTerminal
   let b := Ideil.UI.Terminal.bodyRect (layout s)

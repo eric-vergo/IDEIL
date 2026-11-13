@@ -9,10 +9,11 @@ import Ideil.UI.Scene.Build
 
 The whole window at work: the theme sample's Lean text with an error, a warning, four information
 diagnostics and a `sorry`, a selection on the current line with the bracket pair at the caret and
-trailing white space; the explorer with a folder and git marks (`M`, `?`, `D`, `!`); an active, a
-dirty and a plain tab; the breadcrumbs; the infoview with goals (a case name, an inserted
-hypothesis, a removed goal) and messages; the problems panel; the status bar with engine and
-kernel labels.
+trailing white space, the gutter's added, modified and deleted marks; the explorer with a folder
+holding changes and git marks (`M`, `A`, `?`, `D`, `!`), the names in their git colours; an
+active, a dirty and a plain tab; the breadcrumbs; the infoview with goals (a case name, an
+inserted hypothesis, a removed goal) and messages; the problems panel; the status bar with engine
+and kernel labels.
 -/
 
 namespace Ideil.UI.Scene.Workbench
@@ -47,7 +48,8 @@ def entries : Array (String × Bool) :=
 
 /-- The git marks of the explorer's files. -/
 def marks : Array (System.FilePath × GitMark) :=
-  #[(Build.root / "Sample.lean", .modified), (Build.root / "notes.txt", .untracked),
+  #[(Build.root / "Sample.lean", .modified), (Build.root / "Basic.lean", .added),
+    (Build.root / "Sample" / "Util.lean", .modified), (Build.root / "notes.txt", .untracked),
     (Build.root / "Old.lean", .deleted), (Build.root / "Merge.lean", .conflict)]
 
 /-- The workbench at `sz`. -/
@@ -56,7 +58,8 @@ def build (m : UiMetrics) (sz : Size) : State :=
   let sample := { sample with
     buf := sample.buf.setCursor ⟨1, 26⟩, anchor := some ⟨1, 16⟩, diagnostics := diags,
     gitHunks := some #[{ newStart := 9, newCount := 1, oldCount := 1 },
-                       { newStart := 10, newCount := 1, oldCount := 0 }] }
+                       { newStart := 10, newCount := 1, oldCount := 0 },
+                       { newStart := 13, newCount := 0, oldCount := 1 }] }
   let basic := Build.doc "Basic.lean" "def one : Nat := 1\n"
   let basic := { basic with doc := { basic.doc with dirty := true } }
   let readme := Build.doc "README.md" "# Sample\n"
@@ -65,7 +68,7 @@ def build (m : UiMetrics) (sz : Size) : State :=
   let (tree, _) := s.tree.setChildren Build.root entries
   let s := { s with tree,
                     git := { s.git with enabled := true, root? := some Build.root, branch := "main",
-                                        marks, want := false } }
+                                        marks, dirs := #[Build.root / "Sample"], want := false } }
   let s := Build.atSize s m sz
   let s := s.applyEngineUpdate
     { path := some sample.doc.path, goals := some (goals, ⟨1, 26⟩),

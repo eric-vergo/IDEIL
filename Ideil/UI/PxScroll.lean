@@ -126,12 +126,26 @@ def shownPanes (s : State) (l : Layout := layout s) : Array Layout.ScrollPane :=
   | some p => (sliders s l).filter (shown s p) |>.map (·.pane)
   | none => #[]
 
+/-- The editor's scroll shadow while its text is scrolled down (VS Code's `.scroll-decoration`:
+`scrollbar.shadow`, inset 6 points under the editor's top edge): a 1 point line in the colour
+along the top of the gutter and the text, and the soft shadow under it, cut to the editor. Empty
+at the top of the file and for a tab that is not text. -/
+def shadowOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
+  let some p := l.px | return #[]
+  if s.cur.kind != .text || (s.scrollLine == 0 && s.cur.scrollSub == 0) then return #[]
+  if l.text.isEmpty then return #[]
+  let (x, y) := p.cellPt p.tiles l.gutter.x l.text.y
+  let (x1, _) := p.cellPt p.tiles (l.text.x + l.text.w - 1) l.text.y
+  let w := x1 + p.geom.cellW / 100 - min (x1 + p.geom.cellW / 100) x
+  let c := s.theme.fgOr .scrollbarShadow (.rgb 0 0 0)
+  return #[.clip x y w 6, .shadow x (y - min y 6) w 6 c 0 6, .unclip, .rect x y w 1 c]
+
 /-- VS Code's slider fade-out (`.monaco-scrollable-element > .invisible.fade
 { transition: opacity .8s linear }`). -/
 
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
-  let mut out := #[]
+  let mut out := shadowOps s l
   for sl in sliders s l do
     let dragging := s.drag == some (.scrollbar sl.pane)
     let hov := s.hoverPt.any fun (x, y) => sl.band.contains x y

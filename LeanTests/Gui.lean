@@ -121,6 +121,7 @@ import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
 import LeanTests.ThCheck
 import LeanTests.ThCompose
+import LeanTests.ThDraw
 import LeanTests.ThPair
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
@@ -247,6 +248,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
     -- TH15 end
+    -- TH12 begin
+    ThDraw.runAll ck  -- the slots the views started drawing
+    -- TH12 end
     -- TH9 begin
     ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
@@ -255,6 +259,14 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   -- TH14 end
+  -- TH12 begin
+  -- `IDEIL_TH12_ONLY=1`: the newly drawn slots' checks alone
+  if (← IO.getEnv "IDEIL_TH12_ONLY").isSome then
+    ThDraw.runAll ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH12 end
   -- TH9 begin
   -- `IDEIL_TH9_ONLY=1`: the light and dark pair's checks alone
   if (← IO.getEnv "IDEIL_TH9_ONLY").isSome then

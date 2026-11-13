@@ -221,19 +221,25 @@ def treeRowsFrom (s : State) (r0 count : Nat) : Array Row := Id.run do
     | some row =>
       let n := row.node
       let gm := s.git.markOf n.path
+      -- the name and its letter in the git colour (VS Code's explorer decorations); a folder
+      -- holding changes in the modified colour with a `•`
+      let changedDir := gm.isNone && n.isDir && s.git.dirs.contains n.path
       let (right, rfg) := match gm with
         | some g =>
-          (String.singleton (if g == GitMark.untracked then 'U' else g.glyph), (g.style th).fg)
-        | none => if n.isDir && s.git.dirs.contains n.path then ("•", th.dim.fg) else ("", .default)
+          (String.singleton (if g == GitMark.untracked then 'U' else g.glyph), g.treeFg th)
+        | none => if changedDir then ("•", GitMark.dirFg th) else ("", .default)
       let right := if !n.isDir && dirty.contains n.path then
         (if right.isEmpty then "●" else right ++ " ●") else right
-      let lfg := match gm with | some g => (g.style th).fg | none => fg
+      let lfg := match gm with
+        | some g => g.treeFg th
+        | none => if changedDir then GitMark.dirFg th else fg
       if row.depth == 0 && n.isDir then
         -- modern UI's pane headers: 12 point semibold, not uppercase (the workspace
         -- folder's name as it is: `.preserve-workspace-name-case`)
         out := out.push
-          { depth := 0, twistie := some n.expanded, label := n.name, fg, weight := 600, size := 12,
-                          header := true, selected := s.focus == Focus.sidebar && i == t.sel }
+          { depth := 0, twistie := some n.expanded, label := n.name,
+            fg := s.theme.fgOr .sectionHeader fg, weight := 600, size := 12, header := true,
+            selected := s.focus == Focus.sidebar && i == t.sel }
       else
         out := out.push
           { depth := row.depth - min row.depth 1,
@@ -265,8 +271,8 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
   -- the OUTLINE section
   if !orc.isEmpty then
     out := out.push
-      { depth := 0, twistie := some s.outlineOpen, label := "Outline", fg, weight := 600,
-        size := 12, header := true }
+      { depth := 0, twistie := some s.outlineOpen, label := "Outline",
+        fg := s.theme.fgOr .sectionHeader fg, weight := 600, size := 12, header := true }
     if s.outlineOpen then
       let ss := s.cur.symbols
       let body := orc.h - 1
@@ -507,7 +513,10 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
       out := out.push (.clip tc.x tc.y tc.w tc.h)
     if part && k == nt then out := out.push .unclip
     let rowHov := PxIcons.hovered s rr && !r.label.isEmpty
-    -- a header's top line inset 4 each side (`.pane-header:before`), its hover r4
+    -- a header on `sideBarSectionHeader.background`; its top line inset 4 each side
+    -- (`.pane-header:before`), its hover r4
+    if r.header then
+      out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .sectionHeader th.sidebarBg))
     if r.header && k > 0 then
       out := out.push
         (.rect (rr.x + 4) rr.y (rr.w - min rr.w 8) 1
