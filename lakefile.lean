@@ -556,3 +556,6 @@ test_libs
   -- FE6 begin
   | FramePaceTests FramePace  -- the frame loop's pace decision and its event poll
   -- FE6 end
+  -- TX9 begin
+  | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
+  -- TX9 end

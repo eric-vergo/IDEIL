@@ -40,8 +40,11 @@ what IDEiL uses it for.
 * [`rprand-zlib.txt`](licenses/rprand-zlib.txt): rprand (in raylib).
 * [`Codicons-CC-BY-4.0.txt`](licenses/Codicons-CC-BY-4.0.txt): Codicons icon font.
 * [`Codicons-code-MIT.txt`](licenses/Codicons-code-MIT.txt): Codicons code and CSS.
-* [`KaTeX-MIT.txt`](licenses/KaTeX-MIT.txt): KaTeX 0.19.1 (math in the app); KaTeX 0.16.22 in the
-  manual is under the same MIT licence.
+* [`KaTeX-MIT.txt`](licenses/KaTeX-MIT.txt): KaTeX 0.19.1's code (math in the app); KaTeX 0.16.22's
+  code in the manual is under the same MIT licence.
+* [`KaTeX-fonts-OFL-1.1.txt`](licenses/KaTeX-fonts-OFL-1.1.txt): the KaTeX fonts (both versions),
+  under the SIL Open Font License 1.1, with the copyright notice and Reserved Font Names the fonts
+  state.
 * [`VS-Code-MIT.txt`](licenses/VS-Code-MIT.txt): Visual Studio Code's theme colours.
 * [`vscode-lean4-Apache-2.0.txt`](licenses/vscode-lean4-Apache-2.0.txt): vscode-lean4 (Unicode
   abbreviations, infoview colours).
