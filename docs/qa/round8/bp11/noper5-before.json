@@ -1,0 +1,978 @@
+{
+ "light": {
+  "bg": "rgb(255, 255, 255)",
+  "nodes": [
+   {
+    "id": "bp-node--00ABlem-003Ablowup-005Fidentity-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Agap-005Fcore-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Agap-005Fleaf-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlemma-003Anopert-005Finterior-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Amain-00BB",
+    "cls": "node",
+    "fill": "rgb(219, 234, 254)",
+    "stroke": "rgb(37, 99, 235)",
+    "label": "rgb(17, 24, 39)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Areduction-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Akernel-005Fsound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlemma-003Anopert-005Fpoint-005Fsymmetric-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Amove-005Fhalfturn-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aexists-005Frup-005Fpair-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Asin-005Fwedge-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Astep-005Fouter-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Aorbit-005Fscore-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Areduced-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Astep-005Forbit-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Abern-005Fbound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Agap-005Fleaf-005Fsound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Atrig-005Ftable-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Avertex-005Fapprox-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Agroup-005Fapprox-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aaxis-005Fangle-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Acayley-005Fsurj-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Awalk-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Aouter-005Frot-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aouter-005Fview-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Agap-005Fpoly-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Arupert-005Fimplies-005Frot-005Frupert-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Arupert-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Aexists-005Fnon-005Frupert-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Arupert-005Fiff-005Frupert-005Fset-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Acayley-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Acharts-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Acayley-005Ftrace-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Acayley-005Fso3-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Acayley-005Frodrigues-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Adom-005Fleaf-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Abad-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Acover-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Atheta1-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Ape-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Abernstein-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Acoef-005Fbound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Alayout-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Apointsymmetric-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Adom-005Fleaf-005Fsound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Akcheck-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Akronecker-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Apacked-005Fbounds-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aexists-005Fface-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Astep-005Fchart-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aroot-005Fcovered-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aquick-005Ftest-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Anorm-005Fguard-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Ashadow-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Aseparation-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Amove-005Fleft-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Amove-005Fsym-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Atau-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Atau-005Fpair-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aklein-005Fsum-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-c1-005Fc2-005Fc3-005Fnorms",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Asplit-005Fcover-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Afaces-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Abox-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Anoperthedron-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aouter-005Funique-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003ApackN-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Aroot-005Fboxes-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlemma-003Anopert-005Fverts-005Fnorm-005Fle-005Fone-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   }
+  ]
+ },
+ "dark": {
+  "bg": "rgb(27, 31, 39)",
+  "nodes": [
+   {
+    "id": "bp-node--00ABlem-003Ablowup-005Fidentity-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Agap-005Fcore-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Agap-005Fleaf-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlemma-003Anopert-005Finterior-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Amain-00BB",
+    "cls": "node",
+    "fill": "rgb(219, 234, 254)",
+    "stroke": "rgb(37, 99, 235)",
+    "label": "rgb(17, 24, 39)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Areduction-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Akernel-005Fsound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlemma-003Anopert-005Fpoint-005Fsymmetric-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Amove-005Fhalfturn-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aexists-005Frup-005Fpair-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Asin-005Fwedge-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Astep-005Fouter-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Aorbit-005Fscore-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Areduced-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Astep-005Forbit-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Abern-005Fbound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Agap-005Fleaf-005Fsound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Atrig-005Ftable-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Avertex-005Fapprox-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Agroup-005Fapprox-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aaxis-005Fangle-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Acayley-005Fsurj-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Awalk-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Aouter-005Frot-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aouter-005Fview-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Agap-005Fpoly-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Arupert-005Fimplies-005Frot-005Frupert-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Arupert-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Aexists-005Fnon-005Frupert-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Arupert-005Fiff-005Frupert-005Fset-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Acayley-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Acharts-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Acayley-005Ftrace-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Acayley-005Fso3-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Acayley-005Frodrigues-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Adom-005Fleaf-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Abad-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Acover-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Atheta1-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Ape-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Abernstein-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Acoef-005Fbound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Alayout-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Apointsymmetric-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Adom-005Fleaf-005Fsound-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Akcheck-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Akronecker-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Apacked-005Fbounds-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aexists-005Fface-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Astep-005Fchart-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aroot-005Fcovered-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aquick-005Ftest-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Anorm-005Fguard-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Ashadow-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABthm-003Aseparation-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Amove-005Fleft-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Amove-005Fsym-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Atau-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Atau-005Fpair-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aklein-005Fsum-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node-c1-005Fc2-005Fc3-005Fnorms",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Asplit-005Fcover-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Afaces-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Abox-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Anoperthedron-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003Aouter-005Funique-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlem-003ApackN-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABdef-003Aroot-005Fboxes-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   },
+   {
+    "id": "bp-node--00ABlemma-003Anopert-005Fverts-005Fnorm-005Fle-005Fone-00BB",
+    "cls": "node",
+    "fill": "rgb(22, 101, 52)",
+    "stroke": "rgb(22, 163, 74)",
+    "label": "rgb(255, 255, 255)"
+   }
+  ]
+ }
+}

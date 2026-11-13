@@ -62,8 +62,8 @@ def run (check : Check) : IO Unit := do
   -- 1. the text: round trip, unknown keys, other versions
   let s1 : Session :=
     { root := "/w/p=q", active := 1, sidebar := some true, infoview := some false,
-      sidebarWidth := some 31, infoWidth := some 44, panelRows := some 7, panelVisible := true,
-      panelTab := "problems", splitWidth := 50,
+      sidebarPt := some 224, infoPt := some 318, panelPt := some 145, panelVisible := true,
+      panelTab := "problems", splitRatio := some (640, 512),
       tabs := #[{ path := "/w/p=q/A.lean" },
         { path := "/w/p=q/sub dir/B.lean", line := 2, col := 4, scrollLine := 1 }] }
   check "W2 Session.ofText (toText s) == s" (Session.ofText s1.toText == some s1) s1.toText
@@ -92,11 +92,12 @@ def run (check : Check) : IO Unit := do
      (o.map (·.active)) == some 1 && ((o.bind (·.tabs[1]?)).map (·.line)) == some 2) s!"{repr o}"
   check "W2 ofState: none without a root" (Session.ofState { st with tree := {} }).isNone ""
   check "W2 ofState: the layout (sidebar on, widths)"
-    ((o.map (·.sidebar)) == some (some true) && (o.map (·.sidebarWidth)) ==
-        some (some st.prefs.sidebarWidth)) ""
+    ((o.map (·.sidebar)) == some (some true) && (o.bind (·.sidebarPt)) ==
+        some (Session.sidebarPtOfCols st.prefs.sidebarWidth)) ""
   -- 3. applySession: the layout, one open per tab with goto, the active one last
   let sess : Session :=
-    { root := "/w/proj", active := 1, sidebarWidth := some 33, infoview := some false,
+    { root := "/w/proj", active := 1, sidebarPt := some (Session.sidebarPtOfCols 33),
+      infoview := some false,
       tabs := #[{ path := "/w/proj/A.lean" },
         { path := "/w/proj/B.lean", line := 2, col := 1, scrollLine := 1 },
                 { path := "/w/proj/C.lean", line := 3 }] }
@@ -193,7 +194,8 @@ def run (check : Check) : IO Unit := do
     let root ← Ideil.Project.Tree.rootOfDir proj
     let rs := root.toString
     let fsess : Session :=
-      { root := rs, active := 1, sidebarWidth := some 36, infoview := some true,
+      { root := rs, active := 1, sidebarPt := some (Session.sidebarPtOfCols 36),
+        infoview := some true,
         tabs := #[{ path := (root / "A.lean").toString },
           { path := (root / "B.lean").toString, line := 2 }] }
     -- The app keys the file on the real path (`/var/folders` → `/private/var/folders`)
@@ -285,7 +287,8 @@ def run (check : Check) : IO Unit := do
     let o5 := Session.ofState p5
     check "W2 script 1: the session to save: A, B (active), infoview on, width 36"
       ((o5.map (·.tabs.size)) == some 2 && (o5.map (·.active)) == some 1 &&
-       (o5.map (·.infoview)) == some (some true) && (o5.map (·.sidebarWidth)) == some (some 36))
+       (o5.map (·.infoview)) == some (some true) &&
+       (o5.bind (·.sidebarPt)) == some (Session.sidebarPtOfCols 36))
        s!"{repr o5}"
 
 end W2Session

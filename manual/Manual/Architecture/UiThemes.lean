@@ -157,8 +157,16 @@ lightness only) and {name}`Ideil.UI.ThemeRecipe.pair` (the other mode's override
 this mode's).
 The recipe is kept in `theme.conf` as `#@` lines after the slot lines
 ({name}`Ideil.UI.ThemeRecipe.toLines`, {name}`Ideil.UI.ThemeRecipe.ofLines`); a reader that does not
-know them skips them as comments. {name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared
-pairs below their target per designer page.
+know them skips them as comments. {name}`Ideil.Project.ThemeFile.toText` writes the slot lines in
+full, as without a recipe, then the recipe's lines; {name}`Ideil.Project.ThemeFile.ofText` reads
+both into {name}`Ideil.Project.ThemeFile.Contents`. The slot lines stay authoritative: a slot line
+that disagrees with what the recipe derives becomes an override and its slot is listed as edited
+outside ({name}`Ideil.Project.ThemeFile.reconcile`). A `#@` line that is too long, holds a control,
+direction-changing or invisible character ({name}`Ideil.Project.ThemeFile.hostileChar`), comes past
+the line cap or is not understood is rejected by its number, and the rest of the file still loads;
+without the `#@ recipe 1` line a file has no recipe and its `#@` lines are plain comments.
+{name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared pairs below their target per designer
+page.
 
 # Generated from VS Code
 %%%
@@ -309,22 +317,24 @@ every slot a pixel painter reads counts as drawn by the GUI. For recipes it chec
 has a rule and the links make no cycle, that Fit then derive reproduces every preset exactly and
 derive then Fit returns the recipe, that the `#@` lines round-trip, that every declared pair of
 IDEiL Dark and IDEiL Light meets its target, that changing one seed changes exactly the slots it
-feeds, and the Fix; the fuzz stage reads random `#@` lines. The `theme-sync` gate regenerates the
-VS Code tables, and GUI scripts check colours in real frames. For the sample scenes it checks
-that each one builds twice to the same frame in both front ends, the reference size and the grids
-inside the host rectangle, every minimum size against its neighbour below, that re-theming a
-built scene equals preparing it again for several presets, that the terminal scene draws all
-sixteen ANSI foregrounds, that every scene renders at 80 × 24, and that the import closures of
-the scene identities and of the colour picker hold no `State` module. For provenance it checks, on
-the ten scenes and the hit-path matrix's whole windows, in the GUI with and without pixel chrome
-and in the terminal: that the probe frames keep the real frame's shape, that every attributed
-element passes substitution and everything else is a known site, that every element drawn in a
-kept default or ANSI colour has an owner, that an element a slot owns changes when that slot alone
-is nudged, that the elements a nudge changes are exactly those the value map gives that slot, that
-the slots measured as drawn are `ThemeSlot.drawnIn`'s (apart from a table of states no scene
-shows), that the terminal at 256 and 16 colours shows the quantised slot colours, that a pair's
-ratio from provenance equals a fresh render's, and that every preset's frames are unchanged by the
-information recolour (`tests/th/frame-digests.txt`). The stub suite runs the guards; the
+feeds, and the Fix; for the theme file, that print then parse is the identity on the recipe, that
+a file of today reads as before, that an edited slot line wins and that hostile `#@` lines are
+rejected one by one. The fuzz stage reads random and hostile `#@` lines and whole theme files. The
+`theme-sync` gate regenerates the VS Code tables, and GUI scripts check colours in real frames.
+For the sample scenes it checks that each one builds twice to the same frame in both front ends, the
+reference size and the grids inside the host rectangle, every minimum size against its neighbour
+below, that re-theming a built scene equals preparing it again for several presets, that the
+terminal scene draws all sixteen ANSI foregrounds, that every scene renders at 80 × 24, and that the
+import closures of the scene identities and of the colour picker hold no `State` module. For
+provenance it checks, on the ten scenes and the hit-path matrix's whole windows, in the GUI with and
+without pixel chrome and in the terminal: that the probe frames keep the real frame's shape, that
+every attributed element passes substitution and everything else is a known site, that every element
+drawn in a kept default or ANSI colour has an owner, that an element a slot owns changes when that
+slot alone is nudged, that the elements a nudge changes are exactly those the value map gives that
+slot, that the slots measured as drawn are `ThemeSlot.drawnIn`'s (apart from a table of states no
+scene shows), that the terminal at 256 and 16 colours shows the quantised slot colours, that a
+pair's ratio from provenance equals a fresh render's, and that every preset's frames are unchanged
+by the information recolour (`tests/th/frame-digests.txt`). The stub suite runs the guards; the
 `th-provenance` stage of `scripts/qa.sh` runs the rest on each test's quick-gate presets, and the
 `th-provenance` row of `scripts/accept.sh` on every preset.
 

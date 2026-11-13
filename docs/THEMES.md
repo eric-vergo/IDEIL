@@ -725,6 +725,25 @@ them skips them as comments. The header line is required; every other line is `#
 The other seeds (`seed.error`, …, `seed.variable`) follow `seed.accent`. A line the reader does not
 understand is reported by number and skipped.
 
+Reading and writing the whole file (`Ideil/Project/ThemeFile.lean`):
+
+- **Save** (`ThemeFile.toText sp (some r)`, `ThemeFile.saveRecipe`) writes the complete slot lines
+  exactly as without a recipe, then the `#@` lines. `IDEIL_THEME=off` (and the test executables)
+  write nothing, as for every save.
+- **Load** (`ThemeFile.ofText`, `ThemeFile.readContents?`) gives the slot lines' spec (exactly what
+  `ThemeSpec.ofText` gives), the recipe, the slots edited outside and every ignored line. The slot
+  lines win: one that disagrees with what the recipe derives in its shown mode becomes an override
+  (seeds kept, no link inferred), its slot is listed as edited outside, and the shown mode's name
+  and the radius are taken from the `name` and `radius` lines.
+- **Rejected `#@` lines**, each by its 1-based number in the one launch message about ignored
+  lines: longer than 512 characters; holding a control character (C0, DEL, C1), a line or
+  paragraph separator, or a bidirectional or invisible format character; after the first 4096
+  `#@` lines; or not understood. The rest of the file still loads.
+- **No header, no recipe**: a file without `#@ recipe 1` reads exactly as before; its `#@` lines are
+  comments and none is reported.
+- Names are kept without those characters and at most 256 characters long, so that what is written
+  reads back the same.
+
 ## Where the pixel chrome takes its colours (round 5 V3)
 
 `docs/decisions/WP5-V3-chrome.md` draws VS Code's chrome from the V2 slots: the window (shell) is

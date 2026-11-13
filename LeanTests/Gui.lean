@@ -90,6 +90,8 @@ import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.PointLayout
 import LeanTests.SubPoint
+import LeanTests.CellLayout
+import LeanTests.SessionPoints
 import LeanTests.PxEmbed
 import LeanTests.FramePace
 import LeanTests.ParityHarness
@@ -97,6 +99,7 @@ import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.ThColor
 import LeanTests.ThRecipe
+import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
 import LeanTests.SearchScale
@@ -623,6 +626,10 @@ def main : IO UInt32 := do
   -- FE9b begin
   PxEmbed.run ck  -- composed frames embedded in the composed frame
   -- FE9b end
+  -- FE10 begin
+  CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
+  SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
+  -- FE10 end
   SearchScaleTests.run ck  -- search box and pickers at scale
   FramePace.run ck  -- the frame loop's pace decision and its event poll
   -- FE2 begin
@@ -640,6 +647,7 @@ def main : IO UInt32 := do
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
+  ThFile.run ck  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH1 end
   -- TH13 begin
   ThScenes.run ck  -- the theme designer's sample scenes

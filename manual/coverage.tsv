@@ -307,6 +307,7 @@ pending	Detach a web tab	web-tabs
 pending	Blueprint: Reveal in Blueprint	blueprint-navigation
 pending	Jumps from the page	blueprint-navigation
 pending	Dependency graph node view	blueprint-navigation
+pending	Blueprint sites' status colours	blueprint-navigation
 pending	Web tab location	web-tabs
 pending	Open in Scratchpad from a bundled book	scratchpad
 pending	Status messages about IDEiL's own sites	web-tabs
@@ -377,6 +378,11 @@ pending	Structured goals on lean-beam	arch-engine-external
 pending	External engine in the document pool	arch-engine-pool
 pending	A folder in restricted mode starts no external engine	arch-engine-external
 # EN2 end
+# EN3 begin
+pending	Navigation over the external engine, on both routes	engines
+pending	A request the project's server does not answer	arch-engine-external-nav
+pending	lean-beam's own requests on the Beam route	arch-engine-external-nav
+# EN3 end
 # TH3 begin
 command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets
@@ -402,3 +408,10 @@ pending	Sub-point drawing (GUI)	arch-term-layers
 # TR9 begin
 pending	Two builds of one tree	arch-gui-launch
 # TR9 end
+# FE10 begin
+pending	Terminal layout on the GUI's split views	arch-ui-views-layout
+pending	Sessions in points	sessions
+# FE10 end
+# PV3 begin
+pending	Build manifests in every bundle	arch-gui-launch
+# PV3 end

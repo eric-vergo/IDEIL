@@ -28,8 +28,6 @@ shortTitle := "UI.RunScratch"
 tag := "api-Ideil.UI.RunScratch-defs"
 %%%
 
-{apiDecl Ideil.UI.RunScratch.needsEngineMsg}
-
 {apiDecl Ideil.UI.RunScratch.engineOffMsg}
 
 {apiDecl Ideil.UI.RunScratch.needsLeanTabMsg}

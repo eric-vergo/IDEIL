@@ -253,8 +253,8 @@ def run (check : Check) : IO Unit := do
     !hasJob rc1 (fun | .saveScratchHistory _ => true | _ => false)) r1.message
   let (r2, _) := evs (typed (opened { g0 with engineLabel := "external (pid 1)" }) "#eval 1")
     [.key .enter]
-  check "B6 external engine: refused" (r2.message == RunScratch.needsEngineMsg && !isScratch
-    r2.navReq?) r2.message
+  check "B6 external engine: the commands go to the engine (lean-beam runs them)"
+    (isScratch r2.navReq? && r2.message != RunScratch.engineOffMsg) r2.message
   let ro := g0.modifyDoc fun d => { d with readOnly := true }
   let (r3, _) := evs (typed (opened ro) "#eval 1") [.key .enter]
   check "B6 read-only tab: refused" (r3.message == RunScratch.needsLeanTabMsg && !isScratch
@@ -271,10 +271,11 @@ def run (check : Check) : IO Unit := do
   check "B6 file still elaborating → ✗ row"
     (rowTexts nr'.scratch == #["#eval 2+2", Ideil.Engine.scratchNotReadyMsg] &&
     nr'.scratch.rows[1]!.kind == .err) s!"{rowTexts nr'.scratch}"
-  check "B6 external engine's bridge answer: an error row"
-    ((Ideil.UI.EngineBridge.unavailableAnswer
-    { id := 3, kind := .scratch "x", pos := ⟨0, 0⟩, path := "/w/a.lean" }).scratch.any
-    fun (i, ds) => i == 3 && ds.size == 1 && ds[0]!.severity == .error) ""
+  check "B6 an engine that cannot run the scratchpad: an error row with its message"
+    ((Ideil.UI.EngineBridge.unavailableUpdate
+    { id := 3, kind := .scratch "x", pos := ⟨0, 0⟩, path := "/w/a.lean" } {} "no").scratch.any
+    fun (i, ds) => i == 3 && ds.size == 1 && ds[0]!.severity == .error && ds[0]!.message == "no")
+    ""
   -- 4. the buttons by mouse, the history pick, a click on an output row
   let cells := buttonCells g5
   let sc : ScriptCells := {}

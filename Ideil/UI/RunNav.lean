@@ -22,8 +22,9 @@ Flow: a command puts a `NavRequest` (fresh id) into `State.navReq?`; the bridge 
 next `poll`, runs it on the engine in a background task and returns the answer in an
 `EngineUpdate` field; `applyEngineUpdate` queues it in `navInbox`, and the next `.tick`
 (`navTick`) handles it, so it can emit commands (`Cmd.openFile`). An answer whose id is not the
-latest request's is dropped. With the external engine the bridge answers
-`Not available with the external engine` instead.
+latest request's is dropped. A request the engine cannot answer (the external engine: a feature
+the project's language server lacks, or one only IDEiL's own engine has) gets an empty answer and
+the engine's message.
 
 Hooks in `Ideil/UI/Update.lean`: `navPopupKey` (completion / hover keys, first in the Esc stack),
 `navAfterKey` (popups follow edits and movements; auto completion), `navMouse` (Ctrl-click, mouse
@@ -83,9 +84,9 @@ where
     let k := Ideil.Lang.Lex.kindAt sp col
     k == .keyword || k == .sorry
 
-/-- Auto completion is allowed: an embedded engine, a writable file, not in a comment/string. -/
+/-- Auto completion is allowed: a writable file, not in a comment/string. -/
 def autoCompleteOk (s : State) : Bool :=
-  !s.engineLabel.startsWith "external" && !s.readOnly && !s.inCommentOrString s.buf.cur
+  !s.readOnly && !s.inCommentOrString s.buf.cur
 
 /-- After a typed character: `.` right after an identifier, or the second character of an
 identifier component, asks for completions (unless a popup or request is already there). -/
@@ -211,8 +212,6 @@ def renameCmd (s : State) : State × Array Cmd :=
     else (s.navRequest (.rename name), #[])
   | none =>
     -- refuse before asking for a name when no engine can answer
-    if s.engineLabel.startsWith "external" then
-      s.say "Not available with the external engine" else
     if s.readOnly then s.say "No engine for this file (read-only)" else
     let p := s.buf.cur
     let (a, b) := s.buf.wordAt p

@@ -278,8 +278,7 @@ regenerate the Lean file and the goldens); update the version, commit and date h
 - Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
   `vendor/vscode-theme/LICENSE`, the same MIT text).
 - Modifications: logic ported, not text; sizes in whole units with exact rational proportions
-  (rounded half up, as `Math.round`) instead of floating point; no DOM, sash enablement or Alt-drag;
-  `layoutFit`, which hides snap views when the container is smaller than the minimums, is IDEiL's own.
+  (rounded half up, as `Math.round`) instead of floating point; no DOM, sash enablement or Alt-drag.
 - Ships in: `ideil` / `ideil-gui` (compiled).
 <!-- FE8 end -->
 

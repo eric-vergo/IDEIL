@@ -303,11 +303,11 @@ tag := "arch-project-config"
 IDEiL keeps a few files under `~/.config/ideil/`: `config` (the window layout and the editor's
 settings), `commands` (the command palette's ten most recently used commands), `scratch` (the
 scratchpad's history), `theme.conf` (a custom theme), `sessions/` (one file per workspace: the open
-tabs and their cursors), `recent` and `projects` (recently opened files and folders), and the
-blueprint freshness cache elsewhere. Each owning module keeps its own API — `Config.load`,
-`Session.save`, `ThemeFile.load`, `ScratchFile.load`, … — and {api}`Ideil.Project.ConfigDir` holds
-what
-they share.
+tabs and their cursors, the pane sizes in points and the editor groups' ratio; the text format and
+its reader of the older form in cells are {api}`Ideil.UI.SessionText`), `recent` and `projects`
+(recently opened files and folders), and the blueprint freshness cache elsewhere. Each owning
+module keeps its own API — `Config.load`, `Session.save`, `ThemeFile.load`, `ScratchFile.load`, …
+— and {api}`Ideil.Project.ConfigDir` holds what they share.
 
 *Every file can be redirected or switched off.* Each has an `IDEIL_*` variable: a path uses another
 file, `off` reads and writes nothing. This is what keeps the test suites, which set `off` or a

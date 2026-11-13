@@ -540,23 +540,15 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let id := loc.goalsReq + 1
       loc := { loc with goalsReq := id, goalsKey := some key }
       startGoals br eng id gpos gwidth
-  -- the external engine's "not available" answers that need an update of their own
+  -- the references request's waiting message
   let mut navOut0 : Array EngineUpdate := #[]
   -- 6. navigation requests: start the latest one once the engine holds the current text
-  -- (completion 150 ms after it first appeared); the external engine answers "not available"
-  -- to everything but the outline, which it serves
+  -- (completion 150 ms after it first appeared); every engine gets them (the external engine
+  -- says itself what its server does not answer)
   if let some r := s.navReq? then
     if r.id != loc.navSeen then
       if r.path != loc.path || switching then
         if r.path != loc.path then loc := { loc with navSeen := r.id }
-      else if loc.kind == .external && r.kind != .symbols then
-        loc := { loc with navSeen := r.id }
-        let u := unavailableAnswer r
-        out := { out with message := u.message.orElse fun _ => out.message, symbols := u.symbols,
-                          audit := u.audit }
-        if u.goalHover.isSome then navOut0 := navOut0.push { goalHover := u.goalHover }
-        if u.codeActions.isSome then navOut0 := navOut0.push { codeActions := u.codeActions }
-        if u.scratch.isSome then navOut0 := navOut0.push { scratch := u.scratch }
       else
         let first := match loc.navFirstSeen with
           | some (i, t) => if i == r.id then t else now

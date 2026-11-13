@@ -20,6 +20,7 @@ import Ideil.Engine.Embedded.GoalHover
 import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.External
 import Ideil.Engine.Beam
+import Ideil.Engine.External.Nav
 import Ideil.Engine.Supervised
 import Ideil.Engine.Pool
 import Ideil.Engine.Worker
@@ -106,10 +107,12 @@ the fly (Restart, a change of engine), and wrap it in tests. Its contract, state
   `\r\n` to `\n` before elaborating.
 
 Every field other than the core eight has a default that answers "unsupported", so an engine
-implements what it can and the editor degrades gracefully: the external engine implements the core
-fields and the outline, and leaves hovers, definitions, completion, semantic tokens, references,
-rename, structured goals, declaration status, audits, kernel checks, goal hovers, code actions and
-the scratchpad at their defaults. The answer types — {name}`Ideil.Engine.Diagnostic`,
+implements what it can and the editor degrades gracefully: the external engine answers every field
+Lean's language server has a request for ({ref "arch-engine-external-nav"}[Navigation over the
+Language Server]), and the features only IDEiL's own engines have — declaration status, audits,
+kernel checks, verification, goal hovers and goal spans, which need the elaborator's environments
+and info trees in IDEiL's process — say that they need a project on Lean 4.35.0.
+The answer types — {name}`Ideil.Engine.Diagnostic`,
 {name}`Ideil.Engine.StructuredGoals`, {name}`Ideil.Engine.HoverInfo`,
 {name}`Ideil.Engine.Location`, {name}`Ideil.Engine.Completions`, {name}`Ideil.Engine.Tokens`,
 {name}`Ideil.Engine.Symbol`, {name}`Ideil.Engine.DeclStatuses`, {name}`Ideil.Engine.CodeAction`
@@ -438,6 +441,61 @@ the same text, and the server starts a new worker for it. A server that exits is
 the wire are the engine's own counter, so such a re-send never collides with the editor's next
 version.
 
+# Navigation over the Language Server
+%%%
+tag := "arch-engine-external-nav"
+%%%
+
+The requests of the engine interface that Lean's server answers are mapped onto the same answer
+types the embedded engine gives, on both routes (`Ideil.Engine.External.Nav`:
+{name}`Ideil.Engine.External.Nav.extend`, applied
+by {name}`Ideil.Project.createExternal` to every external engine), so the editor's hover, Go to
+Definition, Find All References, completion, rename, code actions and semantic highlighting take
+the same paths whichever engine answers:
+
+:::table +header
+* * Engine field
+  * Request
+* * `hoverAt`
+  * `textDocument/hover`, its markdown split into signature and docstring as the embedded engine
+    splits it
+* * `definitionAt`
+  * `textDocument/definition` (`Location` or `LocationLink`), converted against the target file's
+    text
+* * `referencesAt`, `projectReferencesAt`
+  * `textDocument/references` with the declaration: every file the server knows (its index of the
+    built modules' `.ilean` files and the open documents), which the References tab groups by file
+    in place of the `.ilean` reader the embedded engines use
+* * `completionsAt`
+  * `textDocument/completion`, ranked as the embedded engine ranks; the first items' types from
+    `completionItem/resolve`
+* * `renameAt`
+  * `textDocument/rename`, this document's edits (as with the embedded engine, the editor renames
+    in the open file and counts the other files that name it)
+* * `codeActionsAt`
+  * `textDocument/codeAction` with the diagnostics in the range; lazy actions through
+    `codeAction/resolve`
+* * `semanticTokens`
+  * `textDocument/semanticTokens/full` once the file is checked, decoded through the legend the
+    server sent in its `initialize` answer
+:::
+
+On the Beam route lean-beam's own requests come on top ({name}`Ideil.Engine.Beam.extend`): the
+structured goals of `$/lean/goalsPrev`, marked where `$/lean/goalsAfter` shows the tactic removes
+them; `Try exact? here` on each `sorry` of `$/lean/todo`, with `exact?` run in its place by
+`$/lean/runAt` without editing the file; and the scratchpad, whose commands `$/lean/runAt` runs at
+the end of the file one at a time.
+
+A request an older server does not answer comes back as "method not found" (`-32601`): its feature
+is switched off for that server ({name}`Ideil.Engine.External.Nav.ask`), the status note names the
+feature, the server and the request once, and every later request throws
+{name}`Ideil.Engine.External.Limits.unavailable` with the same message at once, without asking the
+server again. The editor's bridge shows that message in place of an error, and none for an
+automatic request. Every message about what the external engine cannot answer, the features only
+IDEiL's own engines have included, is worded in one module, `Ideil.Engine.External.Limits`
+({name}`Ideil.Engine.External.Limits.serverLacks`,
+{name}`Ideil.Engine.External.Limits.needsOwnEngine`).
+
 Further requests are added as functions over the engine's state that build their parameters with
 {name}`Ideil.Engine.External.docPosParams` and send them with
 {name}`Ideil.Engine.External.callDoc`, and as fields of the record
@@ -557,7 +615,12 @@ that a restricted folder starts no server; the engine suite's lanes `beam436`, `
 real servers of Lean 4.36 with Beam, 4.34.1 and 4.8.0: diagnostics, goals at a position, a killed
 file worker (the request ends at its deadline, the document is re-sent and checked again), the
 server killed and restarted, and shutdown; `--external-pool` drives the bridge with one server for
-two files of a project. The
+two files of a project. `LeanTests/ExternalNav.lean` checks the conversions of the navigation
+answers, Beam's extras and a fake server without hover (the feature switched off once, with one
+note); the same lanes and `oldtc43` (4.3.0, whose server has no rename) run its probe
+`--external-nav` against the real servers: hover, definition, references in other files,
+completion with types, rename, semantic tokens and code actions on every route, and on Beam the
+removed goals, `Try exact? here` and the scratchpad. The
 `LeanTests/DocumentPool.lean` checks the pool's decisions and drives the bridge with real workers
 on two files: the first file's worker is kept and parked while the second is shown, Back reaches
 it within a second without elaborating again, closing a tab stops its worker, and a killed worker's

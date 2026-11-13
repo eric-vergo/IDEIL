@@ -101,15 +101,15 @@ tag := "api-Ideil.UI.Layout.SplitView-defs"
 
 {apiDecl Ideil.UI.SplitView.ofViews}
 
+{apiDecl Ideil.UI.SplitView.proportionalOf}
+
+{apiDecl Ideil.UI.SplitView.laidOut}
+
 {apiDecl Ideil.UI.SplitView.resizeView}
 
 {apiDecl Ideil.UI.SplitView.setViewVisible}
 
 {apiDecl Ideil.UI.SplitView.distributeViewSizes}
-
-{apiDecl Ideil.UI.SplitView.fitOrder}
-
-{apiDecl Ideil.UI.SplitView.layoutFit}
 
 {apiDecl Ideil.UI.SplitView.firstSnapIndex}
 
@@ -144,3 +144,7 @@ tag := "api-Ideil.UI.Layout.SplitView-defs"
 {apiDecl Ideil.UI.SplitView.Part.panel}
 
 {apiDecl Ideil.UI.SplitView.Part.editorGroup}
+
+{apiDecl Ideil.UI.SplitView.fixedItem}
+
+{apiDecl Ideil.UI.SplitView.item}
