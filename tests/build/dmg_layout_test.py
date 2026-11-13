@@ -187,7 +187,7 @@ def planted_faults():
         "window origin": expect(origin=(0, 0)),
         "label size": expect(text_size=13),
         "icon size": expect(icon_size=96),
-        "volume name": expect(name="IDEIL"),
+        "volume name": expect(name="Other"),
         "picture path": expect(background=".background/background.png"),
     }
     for what, exp in plants.items():
