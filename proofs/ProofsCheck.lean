@@ -315,6 +315,7 @@ def load (mods : Array Name) (allowed : Array Name) : IO Report := do
 contain; `none`: it must pass). -/
 def planted : List (Name × Option String) :=
   [(`ProofsPlanted.Clean, none),
+   (`ProofsPlanted.Generated, none),
    (`ProofsPlanted.Sorry, some "sorryAx"),
    (`ProofsPlanted.Axiom, some "ProofsPlanted.Axiom.oracle"),
    (`ProofsPlanted.NativeDecide, some "native_decide"),
