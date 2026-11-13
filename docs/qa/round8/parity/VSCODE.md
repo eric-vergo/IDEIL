@@ -106,6 +106,22 @@ Cursor Down / Up between lines 60 and 61 (column 3) of `PartialSums.lean`, whose
 | keydown in the workbench → the infoview webview's DOM shows (or drops) `hN` | **91 ms** [69–361] (n 10; one outlier 361) |
 
 
+### M10 — under 24 default-QoS burners
+
+`PartialSums.lean` open; "Lean 4: Server: Restart File" from the command palette, its Enter to the Lean server's
+end of processing, five times; then 20 keys on a new comment line (file reverted after); first without, then
+beside 24 `/usr/bin/yes`. **The "idle" phase was not idle**: the machine's load average was 82–87 from other
+agents during the whole session (`load.json`), so the ratio below says nothing about VS Code and is not a target.
+
+| Figure | Without burners | With 24 burners |
+|---|---|---|
+| Restart File → end of re-elaboration, median [range] | 163 s [128–260] | 38 s [29–107] |
+| key → swap, median / p95 | 7.4 / 13.0 ms | 7.2 / 15.8 ms |
+| key → presentation, median / p95 | 23.6 / 30.0 ms | 23.7 / 33.5 ms |
+
+(The restart takes far longer than M5's open, 7.8 s: the command also refreshes the file's dependencies. Not
+analysed further.)
+
 ### M11 — elaboration of large files (PrimeNumberTheoremAnd, an APFS copy of `/tmp/pnt7` at `938912b`)
 
 Quick Open Enter → `$/lean/fileProgress` with nothing left (the full diagnostics), five fresh opens each (the tab
@@ -168,7 +184,7 @@ says which IDEiL figure (FE1 trace, FE2 probes) to compare with.
 | M7 | ≤ VS Code | **91 ms** (key → infoview DOM) | `expect goals` arrival timestamps |
 | M8 | ≤ VS Code's sum, same files | **5,158 MB** with `PartialSums.lean` (Lean 3,435 of it); 3,478 MB with big5k + wide; 3,519 MB with the 500k file | `ps` of the GUI, every worker, web content processes |
 | M9 | ≤ 1 % and ≤ VS Code | **1.7 %** with `PartialSums.lean`; 7.1 % with big5k + wide + infoview focused | idle CPU inside an `idle` step |
-| M10 | goal ≤ 1.2 × idle under 24 burners; keystroke p95 unchanged | M10ROW | same file, same burners |
+| M10 | goal ≤ 1.2 × idle under 24 burners; keystroke p95 unchanged | keystroke: key → swap p95 13.0 → 15.8 ms with the burners; the goal-latency ratio was **not measured validly** (the machine was at load ≈ 85 in both phases) | same file, same burners |
 | M11 | ≤ 1.1 × `lake env lean`; first full diagnostics ≤ VS Code's | ZetaAppendix **203 s**, Wiener **159 s** at load ≈ 80 (not a quiet-machine figure: re-measure beside EN5's run) | EN5's `elab-parity.sh` on the same copy |
 | M12 | ≤ 1 s, no re-elaboration | **0 re-elaborations in 10 switches**; the finished state is back at once | EN6's tab switch / Back scripts |
 
@@ -198,4 +214,9 @@ says which IDEiL figure (FE1 trace, FE2 probes) to compare with.
 - The 1,155-line Mathlib file of PERF-PARITY §1 (not in the fixtures; big5k and the Rokicki file were used).
 - Physical input of any kind, momentum, a dragged window edge, photons: no capture tool (decision 29), no real
   input to the copy; the owner's hand checks.
-NOTMEASURED
+- **M10's goal ratio**: both phases ran on a machine loaded by other agents (≈ 85), so idle and loaded differ by
+  noise, not by the burners. Re-run `run.sh load` on a quiet machine.
+- **M11 on a quiet machine**: as above (load ≈ 80); re-run `run.sh pnt` beside EN5's `elab-parity.sh`.
+- **M12's time to the drawn tab**: the text check of the switch matched any editor; only "no re-elaboration" is
+  measured.
+- **M2's monotone check** in 2 of 5 runs: not analysed (see M2).
