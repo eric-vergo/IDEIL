@@ -4,8 +4,8 @@
 """Write the window layout of IDEiL's disk image: the volume's `.DS_Store`.
 
 Finder reads the look of a folder's window from the `.DS_Store` file in that folder. For the disk
-image that is the file at the volume's root: where the two icons sit, the window's size with its bars
-off, the icon size, the label size and the background picture. This script writes that file from
+image that is the file at the volume's root: where the two icons sit, the window's size with its
+bars off, the icon size, the label size and the background picture. This script writes that file from
 arguments, so the build makes the designed window without scripting Finder (Finder is never scripted
 by IDEiL's tools). A developer and build tool; nothing of it ships inside the app.
 
@@ -18,8 +18,9 @@ The file. Four bytes `00 00 00 01`, then a buddy allocator whose offsets count f
 
     header      at 0, 32 bytes: 'Bud1', the root block's offset, its size, the offset again
     DSDB        block 1 at 0x20, 32 bytes: the B-tree's root node, levels, records, nodes, page size
-    root block  block 0 at 0x800, 2048 bytes: the block addresses (offset | log2 size, padded to 256
-                entries), the directory ('DSDB' -> block 1) and the 32 free lists of the buddy system
+    root block  block 0 at 0x800, 2048 bytes: the block addresses (offset | log2 size, padded to
+                256 entries), the directory ('DSDB' -> block 1) and the buddy system's 32 free
+                lists
     leaf        block 2 at 0x1000, 4096 bytes: the one B-tree node, every record in it
 
 A record is the item's name (UTF-16), a four-letter code, a four-letter type and the value. Records
@@ -353,7 +354,8 @@ def main(argv=None):
     ap.add_argument("--item", action="append", type=item, default=[], required=True,
                     help="NAME=X,Y: an item's icon centre in the window (repeat)")
     ap.add_argument("--background", help="the picture's path from the volume's root")
-    ap.add_argument("--alias-mount", help="the mount path the alias records (default /Volumes/NAME)")
+    ap.add_argument("--alias-mount",
+                    help="the mount path the alias records (default /Volumes/NAME)")
     a = ap.parse_args(argv)
     try:
         if a.background and not a.volume:
