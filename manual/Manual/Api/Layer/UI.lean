@@ -139,6 +139,8 @@ import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
 import Manual.Api.Ideil.UI.Theme
 import Manual.Api.Ideil.UI.ThemeEditor
+import Manual.Api.Ideil.UI.ThemeRecipe
+import Manual.Api.Ideil.UI.ThemeRules
 import Manual.Api.Ideil.UI.ThemeSlot
 import Manual.Api.Ideil.UI.ThemeSpec
 import Manual.Api.Ideil.UI.ThemeVsCode
@@ -336,6 +338,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
 * {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme editor tab
+* {ref "api-Ideil.UI.ThemeRecipe"}[`Ideil.UI.ThemeRecipe`] — Theme recipes
+* {ref "api-Ideil.UI.ThemeRules"}[`Ideil.UI.ThemeRules`] — Theme rules
 * {ref "api-Ideil.UI.ThemeSlot"}[`Ideil.UI.ThemeSlot`] — Theme slots
 * {ref "api-Ideil.UI.ThemeSpec"}[`Ideil.UI.ThemeSpec`] — Theme specs
 * {ref "api-Ideil.UI.ThemeVsCode"}[`Ideil.UI.ThemeVsCode`] — VS Code colours of the theme slots
@@ -633,6 +637,10 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Theme}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor}
+
+{include 1 Manual.Api.Ideil.UI.ThemeRecipe}
+
+{include 1 Manual.Api.Ideil.UI.ThemeRules}
 
 {include 1 Manual.Api.Ideil.UI.ThemeSlot}
 

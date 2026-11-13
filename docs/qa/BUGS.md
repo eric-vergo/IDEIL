@@ -847,3 +847,11 @@ fix removes those marks and keeps the case as a regression case.
 <!-- TR8 begin -->
 | QA10-TR801 | P2 | **fixed (TR8: `Ideil.Project.Trust.canonical`; `LeanTests/WorkspaceTrust.lean` "TR8 canonical: a new file through a symbolic link is under its folder's real path")**. With trust on, a new file not saved yet is restricted inside a trusted folder when the path that opened it goes through a symbolic link (`/tmp` on macOS): the trust check's canonical path left a path that does not exist as given, so `/tmp/proj/new.lean` was not under the record `/private/tmp/proj`; the trust prompt then named the file. Found by switching trust on: 15 pty tests on new files in `/tmp` stopped at the banner | Trust `/private/tmp/proj`; `ideil /tmp/proj/new.lean` (the file does not exist) | no prompt; the engine runs | the prompt for `/tmp/proj/new.lean`, restricted mode | the check fails on `44264cf9` and passes on `wt-tr8`; `qa.sh --quick` with trust on: pty 15 failures before, the eight first failures pass after |
 <!-- TR8 end -->
+<!-- TH3 begin -->
+
+## Round 7: theme rules and recipes (TH3)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH3-01 | P3 | **open (for the slot metadata, `Ideil/UI/ThemeSlot.lean`, and the Check page)**. The two shadows `chrome.scrollbarShadow` and `chrome.widgetShadow` are declared as marks on the editor (3:1), but a shadow lies on the background's dark side, where nothing reaches 3:1 below a dark background: every dark theme, IDEiL Dark included, shows them as contrast failures | `ThemeRules.failures ThemeSpec.ideilDark` | no failure for a shadow (a shadow is not a mark that has to be read), or a declared pair that can be met | `chrome.scrollbarShadow on editor.text 1.12 < 3`, `chrome.widgetShadow on editor.text 1.12 < 3` (IDEiL Light: 1.03) | `LeanTests/ThRecipe.lean` (`shadows`, listed and left out of the zero-failure check) |
+<!-- TH3 end -->

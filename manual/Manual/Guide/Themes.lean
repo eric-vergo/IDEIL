@@ -52,10 +52,22 @@ the selected one. Each theme also has its own command in the {menu}[View] menu:
 * * Light 2026
   * {cmd}[Preferences: Light 2026 Theme]
   * VS Code's current light theme
+* * IDEiL Dark
+  * {cmd}[Preferences: IDEiL Dark Theme]
+  * IDEiL's own dark theme, made from a few seed colours by written rules (below)
+* * IDEiL Light
+  * {cmd}[Preferences: IDEiL Light Theme]
+  * the same seeds and rules in the light mode
 * * Custom
   * {cmd}[Preferences: Custom Theme (theme.conf)]
   * your theme file, read again from disk
 :::
+
+The VS Code themes are exact copies of VS Code's colours. IDEiL Dark and IDEiL Light are built
+differently: from twelve *seed* colours (the background, an accent, four status colours and six
+syntax colours) and a written rule for every colour role, each solved for contrast. Every text
+colour in them reaches at least 4.5:1 against every surface it is drawn on, and every line and
+icon at least 3:1 (WCAG 2), in both modes; the light mode comes from the same seeds as the dark one.
 
 In the app, the window's title bar and the web pages (blueprints, this manual) follow the theme:
 a light theme gives them macOS's light appearance, a dark one the dark appearance.
