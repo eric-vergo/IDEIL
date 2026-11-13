@@ -1,0 +1,172 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.ThemeEditor.Preview
+
+/-!
+# The theme designer's list column
+
+The current page's rows in the list column: headings, and per slot a marker, its key, its two
+colours as swatches, where its value comes from and the worst ratio it is measured at in the
+scenes (`…` while the pair job runs, `—` for a slot no scene draws with this theme). The seeds of
+the Palette page show their colour and their ratio against the background.
+
+Markers: `●` an override, `◆` pinned, `=` linked, `▨` the default colour, `·` the rule. The list
+scrolls so that the selected row is in view, and the card (`ThemeEditor/Card.lean`) under it when
+it is open.
+-/
+
+namespace Ideil.UI
+
+namespace ThemeEditor
+
+open Ideil.Core Ideil.Term ThemePreview ThemeRules
+
+/-- The card's height in rows when open. -/
+def cardH : Nat := 10
+
+/-- The list's first row shown: the wheel's row while it holds one, else so that the selected row
+(and the open card under it) is in view. -/
+def listTop (s : State) (rg : Regions) : Nat :=
+  let te := s.cur.themeEd
+  let rs := rows te.page
+  let h := max rg.list.h 1
+  let maxTop := rs.size - min rs.size h
+  match te.wheelTop? with
+  | some t => min t maxTop
+  | none =>
+    let sel := (rowOf? te.page te.sel).getD 0
+    let need := if te.cardOpen then min (cardH + 1) h else 1
+    let top := if sel + need > h then sel + need - h else 0
+    -- a heading right above the first row stays in view
+    let top := if top > 0 && (rs[top - 1]? matches some (.heading _)) && sel + need + 1 ≤ h + top
+      then top - 1 else top
+    min top maxTop
+
+/-- The screen row of the selected row (`none`: not in view). -/
+def selRowY? (s : State) (rg : Regions) : Option Nat :=
+  let te := s.cur.themeEd
+  match rowOf? te.page te.sel with
+  | none => none
+  | some i =>
+    let top := listTop s rg
+    if i < top || i - top ≥ rg.list.h then none else some (rg.list.y + i - top)
+
+/-- The page row at screen row `row` of the list. -/
+def rowAt? (s : State) (rg : Regions) (row : Nat) : Option Row :=
+  if row < rg.list.y || row ≥ rg.list.y + rg.list.h then none else
+  (rows s.cur.themeEd.page)[listTop s rg + (row - rg.list.y)]?
+
+/-- A colour as a short text: `#RRGGBB`, `default`, `brightN`, else the theme file's form. -/
+def colorText (c : Color) : String :=
+  match c with
+  | .rgb r g b => ColorPicker.hexOf (r.toNat, g.toNat, b.toNat)
+  | .default => "default"
+  | .bright n => s!"bright{n}"
+  | c => (ThemeSpec.colorStr c).take 7 |>.toString
+
+/-- A slot's marker: pinned, override, linked, default colour, or the rule. -/
+def marker (s : State) (k : ThemeSlot) : Char :=
+  let st := s.themeSpec.get k
+  let dflt := (if k.paints.usesFg then st.fg else st.bg) == .default
+  match s.cur.themeEd.recipe? with
+  | some r =>
+    if r.isPinned k then '◆' else if (r.override? r.mode k).isSome then '●'
+    else if (r.linkOf? k).isSome then '=' else if dflt then '▨' else '·'
+  | none => if dflt then '▨' else '·'
+
+/-- Where a slot's value comes from, for the list and the card: the recipe's source, or `preset`
+before the theme has a recipe. -/
+def sourceOf (s : State) (k : ThemeSlot) : String :=
+  match s.cur.themeEd.recipe? with
+  | some r => r.source r.mode k
+  | none => "preset"
+
+/-- The ratio column of a slot: its worst measured ratio with the verdict, `…` while the pair job
+runs, `—` when no scene draws it with this theme, empty when it is drawn on no measurable pair. -/
+def ratioCol (s : State) (k : ThemeSlot) : String :=
+  match cache? s with
+  | none => "…"
+  | some c =>
+    match c.pairs with
+    | none => "…"
+    | some _ =>
+      if notDrawn c k then "—" else
+      match worst (pairsOf c k (firstChannel k)) with
+      | some (r, t) => verdict r t
+      | none => ""
+
+/-- A swatch cell of colour `c` (`·` for the default colour). -/
+def swatch (c : Color) (base : Style) : Cell :=
+  if c == .default then { ch := '·', style := base }
+  else { ch := '■', style := { fg := c, bg := c } }
+
+/-- A seed's swatch colour now. -/
+def seedColor (s : State) (sd : Seed) : Color :=
+  ((s.seedRgb? sd).map ofRgb).getD .default
+
+/-- Draw row `row` of a page at screen row `y` of the list column `r`. -/
+def drawRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) : Screen := Id.run do
+  let th := s.theme
+  let te := s.cur.themeEd
+  let sel := row.holds te.sel
+  let base : Style := if sel then th.popupSel else th.editor
+  let mut scr := scr.fill y r.x r.w { ch := ' ', style := base }
+  let ratioW := 6
+  let srcW := 7
+  let keyW := r.w - min r.w (2 + 3 + srcW + ratioW + 1)
+  let swX := r.x + 2 + keyW
+  let srcX := swX + 3
+  let ratioX := srcX + srcW + 1
+  match row with
+  | .heading h =>
+    scr := scr.putStr y (r.x + 1) h.toUpper { th.header with bg := base.bg, bold := true } (r.w - 1)
+  | .slot k =>
+    let st := s.themeSpec.get k
+    scr := scr.set y r.x { ch := marker s k, style := { th.dim with bg := base.bg } }
+    scr := scr.putStr y (r.x + 2) (ellipsize k.key keyW) base keyW
+    if k.paints.usesFg then scr := scr.set y swX (swatch st.fg base)
+    scr := scr.set y (swX + 1) (swatch st.bg base)
+    let src := if k.paints.usesFg || k.paints.usesBg then sourceOf s k else ""
+    scr := scr.putStr y srcX (ellipsize src srcW) { th.dim with bg := base.bg } srcW
+    let rc := ratioCol s k
+    let rs : Style := if rc.endsWith "✗" then { base with fg := th.messageFg .error, bold := true }
+      else { th.dim with bg := base.bg }
+    scr := scr.putStr y ratioX rc rs (r.x + r.w - min (r.x + r.w) ratioX)
+  | .seed sd =>
+    let c := seedColor s sd
+    scr := scr.set y r.x { ch := '·', style := { th.dim with bg := base.bg } }
+    scr := scr.putStr y (r.x + 2) (ellipsize sd.label keyW) base keyW
+    scr := scr.set y swX (swatch c base)
+    scr := scr.set y (swX + 1) (swatch c base)
+    let hex := match c with | .rgb .. => colorText c | _ => ""
+    scr := scr.putStr y srcX hex { th.dim with bg := base.bg } srcW
+    if sd != .background then
+      if let (some a, some b) := (s.seedRgb? sd, s.seedRgb? .background) then
+        let rt := Ideil.Core.Color.contrast a b
+        scr := scr.putStr y ratioX (ratioText rt) { th.dim with bg := base.bg }
+          (r.x + r.w - min (r.x + r.w) ratioX)
+  return scr
+
+/-- Draw the list column: the page's rows from `listTop`. -/
+def drawList (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
+  let r := rg.list
+  if r.isEmpty then return scr
+  let th := s.theme
+  let rs := rows s.cur.themeEd.page
+  let top := listTop s rg
+  let mut scr := scr
+  for i in [0:r.h] do
+    match rs[top + i]? with
+    | some row => scr := drawRow scr s r (r.y + i) row
+    | none => scr := scr.fill (r.y + i) r.x r.w { ch := ' ', style := th.editor }
+  if !rg.divider.isEmpty then
+    for i in [0:rg.divider.h] do
+      scr := scr.set (rg.divider.y + i) rg.divider.x
+        { ch := '│', style := { th.dim with bg := th.editor.bg } }
+  return scr
+
+end ThemeEditor
+
+end Ideil.UI

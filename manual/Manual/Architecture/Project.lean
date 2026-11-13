@@ -148,7 +148,16 @@ tag := "arch-project-files"
 (skipping
 `.lake`, `.git`, `node_modules` and hidden suffixes, with a cap on the number of files), finds the
 tree root for a file, keeps the recent-files and recent-projects lists, and moves files to the
-Trash. {api}`Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the
+Trash ({name}`Ideil.Project.Tree.trashWith`, which never deletes for good: a failed move throws, and
+the Explorer then asks VS Code's question before a permanent delete). The workspace walk never goes
+into a symbolic link: {name}`Ideil.Project.Tree.walkEntry` lists a link only when it names a file
+inside the workspace, so a link cycle cannot trap the scan and no file outside the workspace is
+listed, searched or replaced in as if it were inside. Every permanent delete is
+{name}`Ideil.Rt.IO.removeAll`, which decides by `lstat(2)` and unlinks a link instead of following
+it; the other recursive walks (the blueprint site's pages, the `.ilean` index) descend only into
+real directories ({name}`Ideil.Rt.IO.isRealDir`). The audit of every tree walk, with what each
+does with a link, is in the decision records (`docs/decisions/`).
+{api}`Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the
 common subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only,
 patterns anchored by an inner `/`, `*` and `?` within one name, a leading `**/` — and the rule that
 the last matching line wins. Quick open leaves out what they ignore, as VS Code does. A

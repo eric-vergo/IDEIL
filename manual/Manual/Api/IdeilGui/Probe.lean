@@ -53,6 +53,8 @@ tag := "api-IdeilGui.Probe-defs"
 
 {apiDecl IdeilGui.Probe.overlayText}
 
+{apiDecl IdeilGui.Probe.libraryText}
+
 {apiDecl IdeilGui.Probe.value}
 
 {apiDecl IdeilGui.Probe.findText?}

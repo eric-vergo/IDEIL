@@ -10,6 +10,8 @@ import Ideil.UI.SessionText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
 import Ideil.UI.TrustState
+import Ideil.UI.Paint.Types
+import Ideil.UI.LibraryState
 
 /-!
 # Async shell answers
@@ -124,6 +126,8 @@ inductive AppMsg where
   | pathRenamed (src dst : System.FilePath) (ok : Bool) (err : String := "")
   /-- `AppJob.deletePath` finished. -/
   | pathDeleted (path : System.FilePath) (ok : Bool) (err : String := "")
+  /-- `AppJob.deletePath` to the Trash failed (`err`); nothing was deleted. -/
+  | pathTrashFailed (path : System.FilePath) (err : String)
   /-- `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
   | declFound (name : String) (loc? : Option (System.FilePath × Nat))
   /-- `AppJob.scanSorries root`: every `sorry` on disk under `root` (an answer for
@@ -156,6 +160,22 @@ inductive AppMsg where
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
+  -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
+  /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for owner key
+  `ownerKey`, with the real frame's shape digest `shape` (merged only into a map of that shape). -/
+  | themeOwner (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
+      (owners : Paint.OwnerColumn)
+  /-- `AppJob.themeProbe`: the measured pairs of every scene, made for the probe keys `keys`. -/
+  | themePairs (keys : UInt64 × UInt64) (pairs : Array Paint.Pair)
+  -- the Library (`Ideil/UI/RunLibrary.lean`)
+  /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
+  | libraryScanned (scan : LibraryScan)
+  /-- A running `AppJob.libraryFetch` of item `id`: git's phase and its percentage. -/
+  | libraryProgress (id : String) (phase : String) (pct : Nat)
+  /-- `AppJob.libraryFetch` or `libraryRemove` of item `id` ended (`ok = false`: refused, failed
+  or cancelled; nothing changed); `message` is the message line's text, `inst?` the new download. -/
+  | libraryDone (id : String) (op : LibraryOp) (ok : Bool) (message : String)
+      (inst? : Option LibraryInstalled := none)
 
 deriving Repr, BEq, Inhabited
 

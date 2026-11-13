@@ -41,9 +41,14 @@ private def has (scr : Screen) (t : String) : Bool := (rows scr).any fun r =>
   (r.splitOn t).length > 1
 private def keys (s : State) (ks : List Key) : State := ks.foldl (fun s k => (updateKey s k).1) s
 private def typeStr (s : State) (t : String) : State := keys s (t.toList.map Key.char)
-private def openTE (s : State) : State := (Command.run .openThemeEditor s).1
-/-- Select slot `i` of `ThemeSlot.all` on the theme tab. -/
-def selectSlot (s : State) (i : Nat) : State := (s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none
+/-- The designer opened, its preview filled (the reducer's step). -/
+private def openTE (s : State) : State :=
+  (update (Command.run .openThemeEditor s).1 (.focus true)).1
+/-- Select slot `i` of `ThemeSlot.all` on the theme tab (its first channel), the card open. -/
+def selectSlot (s : State) (i : Nat) : State :=
+  let k := ThemeSlot.all[i]!
+  let s := s.select (.slot k (ThemeEditor.firstChannel k))
+  s.setThemeEd { s.cur.themeEd with cardOpen := true }
 private def withPanel (s : State) : State := { s with build := { s.build with visible := true } }
 
 /-- The picker's box lies inside the theme tab's area and is a whole or a compact box. -/
@@ -68,27 +73,28 @@ def themeTests (check : Check) : IO Unit := do
   let ft := frame t
   check "QA6-401: no infoview on the theme tab (preference kept)"
     ((layout t).infoview.isEmpty && t.prefs.infoview) ""
-  check "QA6-401: the sample is drawn beside the list, all of it"
-    (has ft "theorem add_zero'" && has ft "#eval greet" && has ft "def broken") s!"{rows ft}"
-  check "QA6-401: slot names are whole"
-    (has ft "editor.currentLineBorder" && has ft "editor.bracketMatchBg" &&
-      has ft "editor.currentLineBg") s!"{rows ft}"
-  check "QA6-401: the mini infoview and status strip" (has ft "⊢" && has ft "engine: ready") ""
+  check "QA6-401: the preview's workbench scene is drawn beside the list"
+    (t.themeRegions.wide && has ft "theorem add_zero'" && has ft "def greet") s!"{rows ft}"
+  let card := frame (selectSlot t ThemeSlot.currentLineBorder.index)
+  check "QA6-401: slot names are whole on the card"
+    (has card "editor.currentLineBorder · foreground" || has card "editor.currentLineBorder")
+    s!"{rows card}"
+  check "QA6-401: the preview's infoview and status bar" (has ft "⊢" && has ft "engine:") ""
   let back := (t.switchTab 0).1
   check "QA6-401: the infoview comes back on the file tab" (!(layout back).infoview.isEmpty) ""
-  -- with the panel open: the sample's 16 lines still all show
-  let tp := withPanel t
+  -- with the panel open: the preview still shows
+  let tp := openTE (withPanel g)
   let fp := frame tp
-  check "QA6-401: panel open: the whole sample" (has fp "#eval greet" && has fp "theorem add_zero'")
-    s!"{rows fp}"
-  -- a narrow area: the sample goes under the list
+  check "QA6-401: panel open: the preview shows" (has fp "theorem add_zero'") s!"{rows fp}"
+  -- a narrow area: the list alone; v shows the preview
   let n := openTE (guiState 100 50)
   let fn := frame n
-  check "QA6-401: 100 × 50 (area 72 columns): the sample under the list"
-    ((ThemeEditor.geo (ThemeEditor.area (layout n))).side == false &&
-    has fn "theorem add_zero'" && has fn "editor.currentLineBorder") s!"{rows fn}"
+  let nv := (update (keys n [.char 'v']) (.focus true)).1
+  check "QA6-401: 100 × 50 (area 72 columns): the list alone, v shows the preview"
+    (!n.themeRegions.wide && !has fn "theorem add_zero'" && has (frame nv) "theorem add_zero'")
+    s!"{rows fn}"
   -- the picker fits at 140 × 40 with the panel open (a high row and a low row)
-  let p1 := keys (selectSlot tp 5) [.enter]
+  let p1 := keys (selectSlot tp ThemeSlot.trailingWsBg.index) [.enter]
   let f1 := frame p1
   check "QA6-402: 140×40 + panel: picker on editor.trailingWsBg fits" (pickerFits p1)
     (pickerDesc p1)

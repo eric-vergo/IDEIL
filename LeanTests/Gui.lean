@@ -76,6 +76,7 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
+import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild
@@ -99,11 +100,14 @@ import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
+import LeanTests.Library
+import LeanTests.FX5Links
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
+import LeanTests.ThDesigner
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -146,10 +150,22 @@ def main : IO UInt32 := do
   -- scripts/qa.sh and scripts/accept.sh)
   if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
     ThProv.runAll ck
+    -- TH5 begin
+    ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
+    -- TH5 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- TH14 end
+  -- FX5 begin
+  -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
+  if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
+    LeanTests.FX5Links.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX5 end
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -652,6 +668,12 @@ def main : IO UInt32 := do
   -- BP3 begin
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   -- BP3 end
+  -- LB3 begin
+  LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
+  -- LB3 end
+  -- FX5 begin
+  LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
+  -- FX5 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
@@ -663,6 +685,12 @@ def main : IO UInt32 := do
   -- TH14 begin
   ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
   -- TH14 end
+  -- FX4 begin
+  LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
+  -- FX4 end
+  -- TH5 begin
+  ThDesigner.run ck  -- the preview-first theme designer in cells
+  -- TH5 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

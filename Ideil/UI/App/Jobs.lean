@@ -9,6 +9,7 @@ import Ideil.Project.Config
 import Ideil.Project.Docs
 import Ideil.Project.OwnSource
 import Ideil.Project.Git
+import Ideil.Project.Library
 import Ideil.Project.ScratchFile
 import Ideil.Project.Search
 import Ideil.Project.Serve
@@ -18,6 +19,7 @@ import Ideil.Project.Viewer
 import Ideil.UI.App.Files
 import Ideil.UI.App.Terminal
 import Ideil.UI.RunWebJump
+import Ideil.UI.ThemePreview.Kick
 
 /-!
 # Shell jobs
@@ -266,12 +268,14 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         catch e => pure (false, toString e)
       return Event.app (.pathRenamed src dst r.1 r.2)
     sh := { sh with jobs := sh.jobs.push t }
-  | .deletePath p =>
+  | .deletePath p toTrash =>
     let t ← IO.asTask do
-      -- to the Trash (`Project.moveToTrash`)
-      let r ←
-        try (if ← Ideil.Project.Tree.moveToTrash p then pure (true, "trash") else
-        pure (true, "")) catch e => pure (false, toString e)
+      -- to the Trash only (`Project.Tree.trash`): when that fails nothing is deleted and the
+      -- user is asked; for good only when a dialog said so (`Rt.IO.removeAll`: no link followed)
+      if toTrash then
+        try Ideil.Project.Tree.trash p; return Event.app (.pathDeleted p true "trash")
+        catch e => return Event.app (.pathTrashFailed p (toString e))
+      let r ← try Ideil.Rt.IO.removeAll p; pure (true, "") catch e => pure (false, toString e)
       return Event.app (.pathDeleted p r.1 r.2)
     sh := { sh with jobs := sh.jobs.push t }
   | .saveRecent files => Ideil.Project.Tree.writeRecent files
@@ -381,6 +385,41 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         catch e => pure ({ ok := false, message := s!"Auto-blueprint failed: {e}", root }, #[])
       return Event.app (.autoBlueprintDone root s.ok s.message)
     sh := { sh with jobs := sh.jobs.push t }
+  -- the theme designer's preview: pure work, the scenes rebuilt from the job's plain data
+  | .themeOwner sc size fe sp caps m key =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (shape, col) := ThemePreview.runOwner sc size fe sp caps m
+      return Event.app (.themeOwner key sc shape col)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .themeProbe ids size fe sp caps m keys =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.themePairs keys (ThemePreview.runProbe ids size fe sp caps m))
+    sh := { sh with jobs := sh.jobs.push t }
+  -- the Library begin: the page's scan, Get / Update with git's progress, Cancel, Remove
+  | .libraryScan =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.libraryScanned (← Ideil.Project.Library.scan))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .libraryFetch item ref update =>
+    let t ← IO.asTask (prio := .dedicated) do
+      -- git's progress, at most every 100 ms and on a new phase
+      let last ← IO.mkRef ("", 0, 0)
+      let emit (ph : String) (p : Nat) : IO Unit := do
+        let now ← IO.monoMsNow
+        let (lph, lp, lt) ← last.get
+        if ph != lph || (p != lp && now ≥ lt + 100) then
+          last.set (ph, p, now)
+          pushStreamed (.app (.libraryProgress item.id ph p))
+      let (ok, msg, inst?) ← Ideil.Project.Library.fetch item ref update emit
+      return Event.app (.libraryDone item.id (if update then .update else .get) ok msg inst?)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .libraryCancel id => Ideil.Project.Library.cancel id
+  | .libraryRemove id path =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (ok, msg) ← Ideil.Project.Library.remove id path
+      return Event.app (.libraryDone id .remove ok msg)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- the Library end
   return sh
 
 end Ideil.UI

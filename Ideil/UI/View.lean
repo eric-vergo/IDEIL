@@ -227,7 +227,7 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let cursor := if !s.cur.kind.isDiff then cursor else
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
   let cursor := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage ||
-    s.cur.kind.isMarkdown || s.cur.kind.isWeb then none else cursor
+    s.cur.kind.isMarkdown || s.cur.kind.isWeb || s.cur.kind == .library then none else cursor
   -- the focused terminal shows the shell's cursor (none when DECTCEM hid it)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
       Terminal.cursor? s.term (Terminal.bodyRect l) else cursor

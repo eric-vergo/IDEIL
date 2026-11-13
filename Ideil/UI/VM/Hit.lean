@@ -109,6 +109,7 @@ def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTa
   out := out.push (cells .side fun x y => PxSide.cellAt? s x y l sideRows.get)
   out := out.push (cells .crumbs fun x y => PxCrumbs.cellAt? s x y l bars.get)
   out := out.push (cells .welcome fun x y => PxWelcome.cellAt? s x y l welcome.get)
+  out := out.push (cells .library fun x y => PxLibrary.cellAt? s x y l)
   out := out.push (cells .themeEditor fun x y => PxThemeEd.cellAt? s x y l themeEd.get)
   out := out.push (cells .infoStrip fun x y => PxInfo.cellAt? s x y l infoStrip.get)
   -- the restart button

@@ -579,9 +579,8 @@ def run (check : Check) : IO Unit := do
     let ts0 := ({ stateOf "theorem t : True := trivial\n" 120 40 with isGui := true }.initTheme
         {}).setTheme .darkPlusGui
     let ts := (Command.run .openThemeEditor ts0).1
-    let ts := (List.replicate ThemeSlot.tokKeyword.index Key.down).foldl
-        (fun s k => (updateKey s k).1) ts
-    let ts := (updateKey ts .enter).1
+    let ts := ts.select (.slot .tokKeyword .fg)
+    let ts := (updateKey (updateKey ts .enter).1 .enter).1  -- the card, then the picker
     match ThemeEditor.pickerRect ts (layout ts) with
     | none => check "theme editor: picker open (U10b)" false ""
     | some pr0 =>

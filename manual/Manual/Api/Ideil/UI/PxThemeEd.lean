@@ -37,29 +37,9 @@ tag := "api-Ideil.UI.PxThemeEd-defs"
 
 {apiDecl Ideil.UI.PxThemeEd.rowH}
 
-{apiDecl Ideil.UI.PxThemeEd.barH}
-
-{apiDecl Ideil.UI.PxThemeEd.actH}
-
-{apiDecl Ideil.UI.PxThemeEd.chipW}
-
-{apiDecl Ideil.UI.PxThemeEd.flagW}
-
 {apiDecl Ideil.UI.PxThemeEd.geo?}
 
-{apiDecl Ideil.UI.PxThemeEd.rowRect}
-
-{apiDecl Ideil.UI.PxThemeEd.zones}
-
-{apiDecl Ideil.UI.PxThemeEd.barButtons}
-
-{apiDecl Ideil.UI.PxThemeEd.actionButtons}
-
-{apiDecl Ideil.UI.PxThemeEd.clips}
-
 {apiDecl Ideil.UI.PxThemeEd.button}
-
-{apiDecl Ideil.UI.PxThemeEd.listOps}
 
 {apiDecl Ideil.UI.PxThemeEd.ops}
 

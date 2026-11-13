@@ -1,0 +1,265 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.Scene
+import Ideil.UI.Paint.Pairs
+
+/-!
+# Filling the theme designer's preview cache
+
+`kick` runs at the end of the reducer's step (`update`). It does nothing unless the active tab is
+the theme designer; then, when the visible scene's key is stale, it re-themes the built scene,
+draws it, and decodes it with the value probe (`Paint.valueProbe`, `Paint.decode`), keeping the
+previous map when the probe keys are unchanged (a colour edit). It draws the selection's reach
+(the elements that change when it alone is nudged) when the selection or the keys changed, and
+re-scores the measured pairs from their provenance (`Paint.Pair.ratio`) after a colour edit.
+
+Two pure computations run off the main thread through the job runner, carrying plain data only
+(scene ids, size, front end, spec, colour depth, UI metrics and the keys they were made for); the
+runner rebuilds the scenes, which is exact because scenes are pure and independent of the theme:
+
+- `runOwner` (`AppJob.themeOwner`): the visible scene's owner column (`Paint.decodeOwners`) with
+  the real frame's shape digest; merged only into a map of the same shape, while its owner key is
+  current (`ownerMsg`);
+- `runProbe` (`AppJob.themeProbe`): the measured pairs of every scene at the reference size of the
+  front end in use (GUI pairs from the composed GUI scene, `guiCells` pairs from the cell rendition
+  under the GUI palette, terminal pairs otherwise); kept while its keys are current
+  (`pairsMsg`).
+
+In the GUI the preview shows the terminal's rendition of the scene until the GUI compositor
+lands; its counts still measure the composed GUI scenes.
+
+## References
+
+* `docs/decisions/WP7-TH5-designer.md`: the designer in cells.
+-/
+
+namespace Ideil.UI.ThemePreview
+
+open Ideil.Term Ideil.UI.Scene
+
+/-- The front end a scene is built for to show it in the preview: the terminal's rendition in the
+GUI (until the compositor composes the GUI scene into the designer), the front end itself
+otherwise. -/
+def renditionOf : ThemeSlot.FrontEnd → ThemeSlot.FrontEnd
+  | .gui => .terminal
+  | fe => fe
+
+/-- Scene `id` built for front end `fe` at `size`: the GUI with pixel chrome (`Size.px`), the GUI
+drawn in cells (a GUI state without pixel geometry), or the terminal. -/
+def buildFor (id : Scene.Id) (fe : ThemeSlot.FrontEnd) (size : Size) (m : UiMetrics) : State :=
+  let sc := Scene.get id
+  match fe with
+  | .gui => sc.build m size
+  | .guiCells => Build.settle { sc.build {} size with isGui := true }
+  | .terminal => sc.build {} size
+
+/-- A state's frame as its front end draws it: composed with pixel chrome, the cells otherwise. -/
+def frameOf (st : State) : Screen :=
+  let scr := render st st.cols st.rows
+  if st.pxGeom.isSome then PxFrame.screen st scr else scr
+
+/-- The palette a front end resolves a themed state with (empty in the terminal). -/
+def palFor (fe : ThemeSlot.FrontEnd) (st : State) : Array UInt32 :=
+  if fe == .terminal then #[] else ThemePalette.ofTheme st.theme
+
+/-- Where the terminal panel's program writes, when the panel shows the terminal. -/
+def programOf (st : State) : Array Paint.Box :=
+  if st.panel.tab != .terminal then #[] else
+  let r := Ideil.UI.Terminal.bodyRect (layout st)
+  if r.isEmpty then #[] else #[⟨r.x, r.y, r.w, r.h⟩]
+
+/-- A frame's placement for the decode: the UI metrics and the GUI's cell size. -/
+def placementOf (st : State) : Paint.Frame :=
+  { ui := st.uiMetrics, cellW := (st.pxGeom.map (·.cellW)).getD 0,
+    cellH := (st.pxGeom.map (·.cellH)).getD 0 }
+
+/-- The port of scene `id` built for `fe` at `size`. -/
+def portOf (id : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (m : UiMetrics) : Port :=
+  let base := buildFor id fe size m
+  { scene := id, size, fe, frame := fun sp => frameOf (themed base sp {}),
+    pal := fun sp => palFor fe (themed base sp {}), regions := regionsOf base,
+    program := programOf base, placement := placementOf base }
+
+/-- The owner job's work: build the scene, draw it real and with the owner probe, decode the owner
+column. Returns the real frame's shape digest, so that the column is merged only into a map of the
+same shape (an empty column when the shape gate refuses the probe frame). -/
+def runOwner (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec)
+    (caps : Ansi.Caps) (m : UiMetrics) : UInt64 × Paint.OwnerColumn :=
+  let base := buildFor scene fe size m
+  let st := themed base sp caps
+  let real := frameOf st
+  let (osp, ob) := Paint.ownerProbe sp
+  let ost := themed base osp caps
+  match Paint.decodeOwners real (frameOf ost) ob (palFor fe ost) (programOf st) with
+  | .ok o => (Paint.shapeDigest real, o)
+  | .error _ => (Paint.shapeDigest real, #[])
+
+/-- The pairs of one scene built for `fe` at `size` under `sp`: real, value and owner frames,
+decoded and paired (none when the shape gate refuses a probe frame). -/
+def scenePairs (id : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec)
+    (caps : Ansi.Caps) (m : UiMetrics) : Array Paint.Pair :=
+  let base := buildFor id fe size m
+  let st := themed base sp caps
+  let real := frameOf st
+  let (vsp, vb) := Paint.valueProbe sp
+  let vst := themed base vsp caps
+  let (osp, ob) := Paint.ownerProbe sp
+  let ost := themed base osp caps
+  match Paint.decode real (frameOf vst) vb (palFor fe st) (palFor fe vst) (placementOf st),
+      Paint.decodeOwners real (frameOf ost) ob (palFor fe ost) (programOf st) with
+  | .ok mp, .ok o => (mp.withOwners o).pairs id (regionsOf base)
+  | _, _ => #[]
+
+/-- The pair job's work: build every scene at `size`, probe, decode and pair it. -/
+def runProbe (ids : Array Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec)
+    (caps : Ansi.Caps) (m : UiMetrics) : Array Paint.Pair :=
+  ids.flatMap fun id => scenePairs id size fe sp caps m
+
+/-- The pairs' ratios under `sp` from their provenance (`Paint.Pair.ratio` with the styles and the
+palette computed once): the GUI palette of `sp` unless the front end is the terminal. -/
+def score (ps : Array Paint.Pair) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd) :
+    Array (Option Float) :=
+  let sts := Paint.stylesOf sp
+  let pal := if fe == .terminal then #[] else ThemePalette.ofTheme (Theme.ofSpec sp {})
+  ps.map fun p =>
+    match p.fg.drawn.rgb? sts pal none .fg, p.bg.drawn.rgb? sts pal none .bg with
+    | some a, some b => some (Ideil.Core.Color.contrast a b)
+    | _, _ => none
+
+/-- The slot channels a seed's colour is carried by (`ThemeRules.carries`): what its reach
+nudges. -/
+def seedChannels (sd : ThemeRules.Seed) : Array (ThemeSlot × Paint.Channel) :=
+  (ThemeRules.feeds sd).flatMap fun sl =>
+    (if (ThemeRules.carries ThemeRules.fuelSlots sl .fg).contains sd then #[(sl, .fg)] else #[]) ++
+    (if (ThemeRules.carries ThemeRules.fuelSlots sl .bg).contains sd then #[(sl, .bg)] else #[])
+
+/-- The spec with the selection alone nudged (`Paint.nudge`; every channel a seed feeds). -/
+def nudged (sp : ThemeSpec) : Selection → ThemeSpec
+  | .slot k ch => Paint.nudge sp k ch
+  | .seed sd => Paint.nudgeAll sp (seedChannels sd)
+
+/-- The selection's reach in the visible scene: the merged boxes of the elements that change when it
+alone is nudged. -/
+def reachOf (p : Port) (sp : ThemeSpec) (real : Screen) (sel : Selection) : Array Paint.Box :=
+  let n := nudged sp sel
+  match Paint.diffBoxes real (p.frame n) (p.pal sp) (p.pal n) p.placement with
+  | .ok bs => bs
+  | .error _ => #[]
+
+/-- The visible frame and its map for `key`: the port rebuilt when the scene, its size or the
+rendition changed; the previous map kept when the value-probe key is unchanged (only colours
+changed), else the value probe decoded again, with the owner column merged again when the owner key
+and the shape are unchanged. -/
+def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64)
+    (rfe : ThemeSlot.FrontEnd) (m : UiMetrics) : ThemeEditorState × Cache :=
+  let old? := te.preview
+  let keep (c : Cache) : Cache :=
+    { key, frame := Screen.blank 0 0, map := default, mapKeys := (vk, ok), shape := 0,
+      owners := c.owners, pairs := c.pairs, pairsKeys := c.pairsKeys, ratios := c.ratios,
+      scored := c.scored, reach := none }
+  match key.size with
+  | .cells 0 _ | .cells _ 0 => (te, keep (old?.getD default))
+  | _ =>
+    let port := match te.port with
+      | some p => if p.scene == key.scene && p.size == key.size && p.fe == rfe then p
+          else portOf key.scene key.size rfe m
+      | none => portOf key.scene key.size rfe m
+    let frame := port.frame sp
+    let same := old?.any fun c => c.key.scene == key.scene && c.key.size == key.size &&
+      c.key.fe == key.fe && c.mapKeys.1 == vk && c.frame.cols > 0
+    let (map, shape) := match old?, same with
+      | some c, true => (c.map, c.shape)
+      | _, _ =>
+        let (vsp, vb) := Paint.valueProbe sp
+        let shape := Paint.shapeDigest frame
+        let mp := match Paint.decode frame (port.frame vsp) vb (port.pal sp) (port.pal vsp)
+            port.placement with
+          | .ok mp => mp
+          | .error _ => default
+        let mp := match old?.bind (·.owners) with
+          | some (ok', sh', col) => if ok' == ok && sh' == shape then mp.withOwners col else mp
+          | none => mp
+        (mp, shape)
+    let base := old?.getD default
+    ({ te with port := some port },
+      { key, frame, map, mapKeys := (vk, ok), shape, owners := base.owners, pairs := base.pairs,
+        pairsKeys := base.pairsKeys, ratios := base.ratios, scored := base.scored,
+        reach := if same then base.reach else none })
+
+/-- The preview's step: refresh the visible frame when its key is stale, draw the selection's reach
+when it changed, re-score the measured pairs after a colour edit, and issue the owner job and the
+pair job when their keys are stale and no job for the same keys is running. Nothing unless the
+active tab is the theme designer. -/
+def kick (s : State) : State × Array Cmd := Id.run do
+  if s.cur.kind != .themeEditor then return (s, #[])
+  let te := s.cur.themeEd
+  let sp := s.themeSpec
+  let fe := s.frontEnd
+  let rfe := renditionOf fe
+  let rg := s.themeRegions
+  let size : Size := .cells rg.preview.w rg.preview.h
+  let key : Key :=
+    { spec := specHash sp, scene := te.scene, size, fe, caps := s.caps, metrics := 0,
+      view := .normal }
+  let vk := Paint.valueKey sp {}
+  let ok := Paint.ownerKey sp {}
+  let (te, c) := match te.preview with
+    | some c => if c.key == key then (te, c) else refresh te key sp vk ok rfe s.uiMetrics
+    | none => refresh te key sp vk ok rfe s.uiMetrics
+  let mut te := te
+  let mut c := c
+  let mut cmds : Array Cmd := #[]
+  -- the reach of the selection
+  if c.frame.cols > 0 then
+    let rk : ReachKey := { sel := te.sel, scene := te.scene, size, valueKey := vk, ownerKey := ok }
+    if (c.reach.map (·.1)) != some rk then
+      if let some p := te.port then c := { c with reach := some (rk, reachOf p sp c.frame te.sel) }
+    -- the owner column of the visible scene
+    if !c.map.owned && te.ownerWant? != some (ok, te.scene, c.shape) && c.map.paints.size > 0 then
+      te := { te with ownerWant? := some (ok, te.scene, c.shape) }
+      cmds := cmds.push (.io (.themeOwner te.scene size rfe sp {} s.uiMetrics ok))
+  -- the measured pairs of every scene
+  if c.pairsKeys != (vk, ok) then c := { c with pairs := none, ratios := #[], scored := 0 }
+  if c.pairs.isNone && te.pairsWant? != some (vk, ok) then
+    te := { te with pairsWant? := some (vk, ok) }
+    let ref := Scene.refSize (if fe == .gui then s.pxGeom else none)
+    cmds := cmds.push (.io (.themeProbe Scene.Id.all ref fe sp {} s.uiMetrics (vk, ok)))
+  if let some ps := c.pairs then
+    if c.scored != key.spec then c := { c with ratios := score ps sp fe, scored := key.spec }
+  return (s.setThemeEd { te with preview := some c }, cmds)
+
+/-- `AppMsg.themeOwner`: merge the owner column into the visible map when its owner key, scene and
+shape are the cache's; drop it otherwise. -/
+def ownerMsg (s : State) (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
+    (owners : Paint.OwnerColumn) : State × Array Cmd :=
+  (s.mapAllDocs fun d =>
+    if d.kind != .themeEditor then d else
+    let te := d.themeEd
+    let te := if te.ownerWant? == some (ownerKey, scene, shape) then { te with ownerWant? := none }
+      else te
+    match te.preview with
+    | some c =>
+      if c.mapKeys.2 == ownerKey && c.key.scene == scene && c.shape == shape && !owners.isEmpty
+          && !c.map.owned then
+        { d with themeEd := { te with preview := some { c with
+            map := c.map.withOwners owners, owners := some (ownerKey, shape, owners) } } }
+      else { d with themeEd := te }
+    | none => { d with themeEd := te }, #[])
+
+/-- `AppMsg.themePairs`: keep the measured pairs when their keys are the edited theme's; drop them
+otherwise (the theme changed while the job ran: the next step issues a new one). -/
+def pairsMsg (s : State) (keys : UInt64 × UInt64) (pairs : Array Paint.Pair) :
+    State × Array Cmd :=
+  let now := (Paint.valueKey s.themeSpec {}, Paint.ownerKey s.themeSpec {})
+  (s.mapAllDocs fun d =>
+    if d.kind != .themeEditor then d else
+    let te := d.themeEd
+    let te := if te.pairsWant? == some keys then { te with pairsWant? := none } else te
+    if keys != now then { d with themeEd := te } else
+    let c := te.preview.getD default
+    { d with themeEd := { te with preview := some { c with
+        pairs := some pairs, pairsKeys := keys, ratios := #[], scored := 0 } } }, #[])
+
+end Ideil.UI.ThemePreview

@@ -71,8 +71,8 @@ file := "Terminal-and-system-shims-C"
   policy; the Rt layer (the plan's step 2, syscall-shim IO) keeps one syscall per C wrapper and
   every decision in Lean, and `scripts/purity-check.sh` keeps `Ideil/Rt/` off `IO.FS` /
   `IO.Process`. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`, `ideil_sys_read`,
-  `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_fstat`,
-  `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
+  `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_lstat`,
+  `ideil_sys_fstat`, `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
   `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_wait`, `ideil_sys_kill`, `ideil_sys_environ`,
   `ideil_sys_mono_ns`.
 
@@ -1038,6 +1038,13 @@ file := "macOS-app-shell"
   The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
   Lean: An image in Apple's icon format. Licence: Apache-2.0.
 
+: `mac/library/catalogue.txt` (data)
+
+  The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences
+  as their files state them, sources, pinned revisions and sizes; read by Ideil.Project.Library
+  from the bundle's `Contents/Resources/library/` or the source tree. Why not Lean: Data in IDEiL's
+  `key = value` format, so an author's licence answer changes a row, not code. Licence: Apache-2.0.
+
 
 # Generators
 %%%
@@ -1101,11 +1108,13 @@ file := "QA-and-review-tools"
 
 : `scripts/elab-parity.sh` (code)
 
-  Elaboration parity with plain `lean`: interleaved runs of `lake env lean <file>` and
-  `ideil-engine --engine supervised --diags <file>` under `/usr/bin/time` -l and the machine-wide
-  timing lock; medians, spread, user + sys, RSS, diagnostic positions, an optional gate. Why not
-  Lean: Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence:
-  Apache-2.0. Defines `take_lock`, `drop_lock`, `one`, `positions`, `median`, `field`.
+  Elaboration parity with `lean` as the language server runs it: interleaved runs of
+  `lake env lean <file>` with the server's and the project's options (the baseline), plain
+  `lake env lean <file>` (the second column) and `ideil-engine --engine supervised --diags <file>`
+  under `/usr/bin/time` -l and the machine-wide timing lock; medians, spread, user + sys, RSS,
+  diagnostic positions, an optional gate. Why not Lean: Shell, not Lean: it times other programs
+  from outside with `/usr/bin/time`. Licence: Apache-2.0. Defines `take_lock`, `drop_lock`, `one`,
+  `positions`, `median`, `field`, `med`, `cpu`, `spread`, `div`, `pairs`, `projopts`.
 
 : `scripts/parity.sh` (code)
 
@@ -1509,6 +1518,13 @@ file := "Test-suites-and-harness"
   not Lean: Python because it reads the site's JSON and rewrites a text template with the standard
   library, from the shell runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`,
   `declaring_files`, `layout`, `main`.
+
+: `tests/gui/site-copy.sh` (code)
+
+  Copy a built blueprint project for a GUI flow on a real site (`tests/gui/t1b.sh` flows `nodeview`
+  and `stats`), so that IDEiL takes the copy's site as the one built from the copy's sources. Why
+  not Lean: Shell, not Lean: it prepares a directory tree for the shell runner t1b.sh before the
+  app starts. Licence: Apache-2.0.
 
 : `tests/gui/t1b.sh` (code)
 

@@ -777,6 +777,9 @@ test_libs
   -- EN6 begin
   | DocumentPoolTests DocumentPool  -- a worker per open tab, kept until the tab closes
   -- EN6 end
+  -- EN7 begin
+  | LakeServerSetupTests LakeServerSetup  -- what Lake's file setup gives the engines
+  -- EN7 end
   -- EN2 begin
   | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
   -- EN2 end
@@ -787,6 +790,12 @@ test_libs
   | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
   | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)
   -- BP3 end
+  -- LB3 begin
+  | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
+  -- LB3 end
+  -- FX5 begin
+  | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
+  -- FX5 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
@@ -802,3 +811,9 @@ test_libs
   -- TH14 begin
   | ThProvTests ThProv  -- paint provenance: probes, decode, pairs, reach
   -- TH14 end
+  -- FX4 begin
+  | WebJumpTrustTests WebJumpTrust  -- jumps out of web tabs into files, trusted and restricted
+  -- FX4 end
+  -- TH5 begin
+  | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
+  -- TH5 end

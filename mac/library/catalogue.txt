@@ -1,0 +1,126 @@
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+# The Library's catalogue: the Lean books and games the Library page lists (Ideil.UI.LibraryState
+# reads it; docs/PLAN-7.md section 3.6 is the licence table it follows). One [id] per item, then
+# `key = value` lines. Data, not code: an author's licence answer changes a row here.
+#
+# kind: get (IDEiL may download it on Get; only with a stated licence), included (bundled with
+# IDEiL), link (opened in the browser), waiting (a link, until its author answers about its
+# licence). The licences are what each item's own files state, not legal advice; every item is a
+# row of the release-rights audit. Nothing listed here is official Lean documentation.
+
+[mil]
+title = Mathematics in Lean
+authors = Jeremy Avigad, Patrick Massot
+group = Books
+kind = get
+licence = Apache-2.0
+licence-note = Apache License 2.0 at repository level; the prose is not licensed separately
+licence-url = https://github.com/leanprover-community/mathematics_in_lean/blob/HEAD/LICENSE
+source = https://github.com/leanprover-community/mathematics_in_lean.git
+page = https://leanprover-community.github.io/mathematics_in_lean/
+# the default branch, recorded on Get; the commit pin is set from the one real fetch
+ref =
+commit =
+toolchain = v4.34.0 (Mathlib 5ed29652)
+update-tag = v{lean}
+size = about 70 MB
+
+[tpil]
+title = Theorem Proving in Lean 4
+authors = Jeremy Avigad, Leonardo de Moura, Soonho Kong, Sebastian Ullrich
+group = Books
+kind = included
+licence = Apache-2.0
+licence-note = Apache License 2.0 at repository level; the prose is not licensed separately
+licence-url = https://github.com/leanprover/theorem_proving_in_lean4/blob/HEAD/LICENSE
+source = https://github.com/leanprover/theorem_proving_in_lean4
+page = https://lean-lang.org/theorem_proving_in_lean4/
+ref = 4e28129fdd58037f8f5857548d5e99fe4fb0cc57
+toolchain = v4.35.0 (book), v4.34.0 (examples)
+size = 56 MB built
+
+[reference]
+title = The Lean Language Reference (4.35.0)
+authors = The Lean developers
+group = Books
+kind = included
+licence = Apache-2.0
+licence-note = Apache License 2.0 at repository level; the prose is not licensed separately
+licence-url = https://github.com/leanprover/reference-manual/blob/HEAD/LICENSE
+source = https://github.com/leanprover/reference-manual
+page = https://lean-lang.org/doc/reference/4.35.0/
+ref = v4.35.0
+toolchain = v4.35.0
+size = 163 MB built
+
+[fpil]
+title = Functional Programming in Lean
+authors = David Thrane Christiansen
+group = Books
+kind = waiting
+licence = unclear
+licence-note = the original is CC BY 4.0 (Microsoft, 2023); the later changes state no licence
+source = https://github.com/leanprover/fp-lean
+page = https://lean-lang.org/functional_programming_in_lean/
+note = Waiting for its author's licence answer: a link until then
+
+[metaprogramming]
+title = Metaprogramming in Lean 4
+authors = Arthur Paulino, Damiano Testa, Edward Ayers, Evgenia Karunus, Henrik Böving, Jannis Limperg, Siddhartha Gadgil, Siddharth Bhat
+group = Books
+kind = link
+licence = Apache-2.0
+licence-note = Apache License 2.0 at repository level; a link only for now
+source = https://github.com/leanprover-community/lean4-metaprogramming-book
+page = https://leanprover-community.github.io/lean4-metaprogramming-book/
+
+[mechanics-of-proof]
+title = The Mechanics of Proof
+authors = Heather Macbeth
+group = Books
+kind = link
+licence = all rights reserved
+licence-note = the site says "All rights reserved"; there is no licence file
+source = https://github.com/hrmacbeth/math2001
+page = https://hrmacbeth.github.io/math2001/
+
+[hitchhikers-guide]
+title = The Hitchhiker's Guide to Logical Verification (2025)
+authors = Anne Baanen, Alexander Bentkamp, Jasmin Blanchette, Johannes Hölzl, Jannis Limperg
+group = Books
+kind = link
+licence = none stated
+licence-note = the repository has no licence file
+source = https://github.com/lean-forward/logical_verification_2025
+page = https://github.com/lean-forward/logical_verification_2025
+
+[formalising-mathematics]
+title = Formalising Mathematics (2026)
+authors = Bhavik Mehta
+group = Books
+kind = link
+licence = unclear
+licence-note = an MIT licence file naming an unrelated holder
+source = https://github.com/b-mehta/formalising-mathematics-notes
+page = https://github.com/b-mehta/formalising-mathematics-notes
+
+[nng]
+title = Natural Number Game
+authors = Kevin Buzzard, Mohammad Pedramfar, and the Lean community
+group = Games
+kind = link
+licence = Apache-2.0 (the game); GPL-3.0 (its game server)
+licence-note = a link only: IDEiL fetches and runs no game and no game server
+source = https://github.com/leanprover-community/NNG4
+page = https://adam.math.hhu.de/#/g/leanprover-community/nng4
+
+[lean-game-server]
+title = More Lean games (the Lean Game Server)
+authors = Alexander Bentkamp, Jon Eugster, and the game authors
+group = Games
+kind = link
+licence = GPL-3.0 (the server); each game its own
+licence-note = a link only: IDEiL fetches and runs no game and no game server
+source = https://github.com/leanprover-community/lean4game
+page = https://adam.math.hhu.de/
