@@ -104,7 +104,51 @@ line, so the first diagnostic comes right after the import: `EN5bProbeA.lean` (a
 is the parent `6718e57a` (worktree `IDEIL-wt-en5b-base` with the probe added), "after" this branch,
 interleaved, one run each, under the machine-wide timing lock.
 
-@@MEASUREMENTS@@
+Machine: M2 Ultra, 24 cores, shared with about twenty other agents' builds and suites; the
+one-minute load average was 18 to 60 during the runs, and the same Lake call took from 5 s to over
+30 s from one run to the next (`setup-file` alone 37 s once, against 1.9 s quiet). Every number
+below is therefore one sample at the load shown; the end-of-round batch re-measures on a quiet
+machine with the same probe. Every sample of both runs is in the tables below
+(the raw files were removed with the copies).
+
+**PrimeNumberTheoremAnd** (`/tmp/pnt7-en5b`), seconds from the open to the engine's start / to
+the first diagnostic. "t/o": the lookup's `setup-file` hit its 30 s timeout (the engine then
+starts from `LEAN_PATH` with a warning).
+
+| Run (load) | | first file (A) | second file (B) | third file (C) |
+|---|---|---|---|---|
+| 1 (18-32) | before | 4.6 / 19.5 | 10.8 / 21.3 | 15.5 / 25.1 |
+| | after | 14.4 / 20.9 | **0.026** / 6.1 | **0.024** / 11.3 |
+| 2 (32-33) | after | 25.5 / 64.7 | **0.043** / 22.0 | **0.024** / 14.0 |
+| | before | 59.9 / 112.9 (t/o) | 46.1 / 74.0 (t/o) | 60.3 / 108.3 (t/o) |
+| 3 (44-60) | after | 30.2 / 35.0 (t/o) | 19.8 / 39.9 | **0.020** / 30.6 |
+| | before | 18.1 / 44.4 | 11.7 / 22.9 | 5.1 / 9.9 |
+
+- A later file's engine starts in 20-43 ms when the record exists, against 5-60 s before (each
+  later file paid the full lookup). In run 3 the first file's lookup timed out and its `lake env`
+  did not answer either, so no record was made and the second file took the full lookup (which
+  then made the record; the third file started in 20 ms): the record is only made from a
+  successful `lake env`.
+- The time to the first diagnostic of a later file is the import of its header (Mathlib) on a
+  loaded machine; it moves with the load more than with the lookup (6-31 s after, 10-108 s
+  before).
+- The first file: the only change on its path is the second Lake run, `lake env printenv` in place
+  of `lake env printenv LEAN_SRC_PATH`, beside `setup-file` as before. Five interleaved pairs of
+  just those two commands in the same copy (load 33-38): 6.0 / 13.2 / 13.8 / 9.8 / 11.9 s before,
+  5.5 / 14.9 / 11.8 / 12.9 / 9.4 s after; medians 11.9 s and 11.8 s. The probe's first-file
+  numbers (4.6-59.9 s before, 14.4-30.2 s after) are within this machine's spread; not slower
+  is the reading the pair measurement supports, not a measured gain.
+
+**Rokicki** (`/tmp/rok5-en5b`), the same probe (files importing `RokickiConstant.Defs`,
+`.Chi4`, `.CharacterSums`). Precompiled (above), so every file takes the full lookup on both
+sides; this run only shows that nothing else changed:
+
+| Run (load) | | A | B | C |
+|---|---|---|---|---|
+| 1 (46-51) | before | 50.2 / 86.4 (t/o) | 22.6 / 50.8 | 49.6 / 82.7 (t/o) |
+| | after | 10.1 / 12.6 | 13.3 / 16.7 | 22.4 / 25.5 |
+
+The rows differ by load alone (the "before" run had two `setup-file` timeouts).
 
 ## Defaults taken, pending the owner's review
 
