@@ -14,6 +14,11 @@ docstring (`tests/parity/ideil/parity.py`).
   with a checked file, M12.
 - `m9-pairs`: idle CPU of the GUI process over 30 s inside an `idle` step and with no script, three pairs.
 
+M11's baseline is `lean` run as the language server runs it (owner's decision 55): `scripts/elab-parity.sh` gives
+`lake env lean` the server's options (`-Dinternal.cmdlineSnapshots=false -DElab.inServer=true`) and the project's
+own options from `lake setup-file`, and reports plain `lean` beside it (`docs/decisions/WP7-EN7-worker-memory.md`).
+The `ZetaConj.lean` row was taken before the project's options joined the baseline.
+
 ## The figures
 
 | Metric | Figure | IDEiL (five quick runs, or `full-1`) | VS Code | Gate |
@@ -41,6 +46,7 @@ docstring (`tests/parity/ideil/parity.py`).
 | M10 | goal latency beside 24 burners / idle | 0.21 (idle 41.2 s, burners 8.7 s; load 45–65) | not measured validly | report (not readable) |
 | M10 | scripted-key p95 beside 24 burners / without | 0.64 (19.0 → 12.2 ms) | 13.0 → 15.8 ms | report |
 | M11 | `ZetaConj.lean`: engine / lean with the server's options; / plain lean | 1.46; 2.00 (diagnostics the same) | — | report (load) |
+| M11 | the large files (EN7, `/tmp/pnt7-en7`, load 13–45): engine / lean with the server's and the project's options, wall; RSS | Wiener 1.05, 1.00; Erdos392 0.88, 1.00; ZetaAppendix 0.78, 1.00 (diagnostics the same) | — | report (load) |
 | M12 | switches that re-elaborated (a progress line within 3 s); Enter to the tab drawn | 0 of 4; 9.3 ms median, 10.9 max (`rok-2`) | 0 of 10 | report |
 
 **Reading.** The distance rows of M2 do not depend on the load and held in all five runs: they fail the gate from

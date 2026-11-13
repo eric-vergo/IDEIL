@@ -1037,6 +1037,13 @@ file := "macOS-app-shell"
   The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
   Lean: An image in Apple's icon format. Licence: Apache-2.0.
 
+: `mac/library/catalogue.txt` (data)
+
+  The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences
+  as their files state them, sources, pinned revisions and sizes; read by Ideil.Project.Library
+  from the bundle's `Contents/Resources/library/` or the source tree. Why not Lean: Data in IDEiL's
+  `key = value` format, so an author's licence answer changes a row, not code. Licence: Apache-2.0.
+
 
 # Generators
 %%%
@@ -1100,11 +1107,13 @@ file := "QA-and-review-tools"
 
 : `scripts/elab-parity.sh` (code)
 
-  Elaboration parity with plain `lean`: interleaved runs of `lake env lean <file>` and
-  `ideil-engine --engine supervised --diags <file>` under `/usr/bin/time` -l and the machine-wide
-  timing lock; medians, spread, user + sys, RSS, diagnostic positions, an optional gate. Why not
-  Lean: Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence:
-  Apache-2.0. Defines `take_lock`, `drop_lock`, `one`, `positions`, `median`, `field`.
+  Elaboration parity with `lean` as the language server runs it: interleaved runs of
+  `lake env lean <file>` with the server's and the project's options (the baseline), plain
+  `lake env lean <file>` (the second column) and `ideil-engine --engine supervised --diags <file>`
+  under `/usr/bin/time` -l and the machine-wide timing lock; medians, spread, user + sys, RSS,
+  diagnostic positions, an optional gate. Why not Lean: Shell, not Lean: it times other programs
+  from outside with `/usr/bin/time`. Licence: Apache-2.0. Defines `take_lock`, `drop_lock`, `one`,
+  `positions`, `median`, `field`, `med`, `cpu`, `spread`, `div`, `pairs`, `projopts`.
 
 : `scripts/parity.sh` (code)
 

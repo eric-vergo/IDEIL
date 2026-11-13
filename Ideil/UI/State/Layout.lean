@@ -32,7 +32,8 @@ strip is always shown and the Welcome page and the Color Theme editor have no br
 def State.layoutPrefs (s : State) : LayoutPrefs :=
   -- The inactive group's drawing takes the rule from the focused group's tab.
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
-  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then
+  let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb ||
+      k == .library then
     { s.prefs with infoview := false } else s.prefs
   -- the pixel chrome's tab strip is always shown, as VS Code's
   let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p
@@ -40,7 +41,7 @@ def State.layoutPrefs (s : State) : LayoutPrefs :=
   let p := { p with banner := s.trust.bannerShown }
   -- VS Code's Welcome page and its settings-like pages (the Color Theme editor) have no resource,
   -- so no breadcrumbs; the terminal keeps its row
-  if s.pxGeom.isSome && (k == .welcome || k == .themeEditor) then
+  if s.pxGeom.isSome && (k == .welcome || k == .themeEditor || k == .library) then
     { p with chrome := { p.chrome with breadcrumbs := false } } else p
 
 /-- Whether the GUI's command bar row is shown in the window `g`. -/

@@ -67,7 +67,12 @@ def jobTable : List (AppJob × Effect) :=
    (.webTabEval 1 "t" "1", .inProcess), (.readThemeFile, .inProcess), (.serveDocs, .inProcess),
    (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess),
    (.checkTrust p true, .inProcess), (.grantTrust #["/w"], .inProcess),
-   (.autoBlueprint p, .blueprint)]
+   (.autoBlueprint p, .blueprint),
+   -- the Library: git and the Trash in IDEiL's own folder, its scan and Cancel in process
+   (.libraryScan, .inProcess), (.libraryFetch { id := "mil", kind := .get } "" false, .tool),
+   (.libraryCancel "mil", .inProcess), (.libraryRemove "mil" p, .tool),
+   (.themeOwner .workbench (.cells 1 1) .terminal {} {} {} 0, .inProcess),
+   (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess)]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
 def blueprintTable : List (BlueprintOp × Effect) :=
@@ -89,8 +94,8 @@ private def coversCtors (xs : List Nat) (n : Nat) : Bool := (List.range n).all x
 
 /-- The predicate and the classification against the tables. -/
 def predicate (check : Check) : IO Unit := do
-  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 51, BlueprintOp 6)"
-    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 51 &&
+  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 55, BlueprintOp 6)"
+    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 55 &&
      coversCtors (blueprintTable.map (·.1.ctorIdx)) 6) ""
   let wrong := cmdTable.filter fun (c, e) => c.effect != e
   check "TR6 Cmd.effect: every command classified as the table says" wrong.isEmpty

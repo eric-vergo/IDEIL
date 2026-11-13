@@ -101,6 +101,7 @@ def exempt : Array (Command × String) := #[
   -- TR7 begin
   (.trustManage, "palette; the restricted-mode banner's Trust…"),
   (.trustGrant, "hidden: the trust prompt's Trust button"),
+  (.libraryAccept, "hidden: the Library dialogs' accept button"),
   -- TR7 end
   -- EN6 begin
   (.showEngineWorkers, "palette; the engine status item's hover shows the same list"),

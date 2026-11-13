@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeSpec
+import Ideil.UI.ThemePreview.Cache
 import Ideil.Term.Input
 import Ideil.UI.Layout
 import Ideil.Core.Hex
@@ -268,11 +269,21 @@ structure Picker where
   hexErr : String := ""
   /-- Six digits were just applied; a seventh is refused. -/
   hexDone : Bool := false
+  /-- The title's subject when it is not the slot (a seed: `Keyword seed`). -/
+  label : String := ""
 deriving Inhabited
 
-/-- The theme editor tab's own state (`EditorDoc.themeEd`): the open picker, the focused flag
-of its flags row, a grid drag in progress (the GUI's mouse drag). The selected slot is the
-buffer's cursor line. -/
+/-- A state of the theme being designed, for undo and redo: the spec and its recipe. -/
+structure ThemeSnap where
+  /-- The spec. -/
+  spec : ThemeSpec
+  /-- The recipe, once the designer has one. -/
+  recipe? : Option ThemeRecipe
+deriving Inhabited
+
+/-- The theme designer's own state (`EditorDoc.themeEd`): the page, the selection and its card,
+the preview's arrangement and cache, the recipe being edited with its undo history, the hint row's
+message, and the open colour picker. The selected slot is also the buffer's cursor line. -/
 structure ThemeEditorState where
   /-- The open picker, if any. -/
   picker : Option Picker := none
@@ -286,6 +297,48 @@ structure ThemeEditorState where
   /-- The theme when the picker opened: closing it with the styles unchanged
   (Cancel, Esc, OK on the same colour) gives the theme its name back (no `(edited)`). -/
   specAtOpen? : Option ThemeSpec := none
+  /-- The page shown (`ThemeSlot.Tab`). -/
+  page : ThemeSlot.Tab := .palette
+  /-- What is selected. -/
+  sel : ThemePreview.Selection := .seed .background
+  /-- The selection's card is open in the list column. -/
+  cardOpen : Bool := false
+  /-- `v`: the list column hidden (wide) or the preview shown instead of the list (narrow). -/
+  swapped : Bool := false
+  /-- `t` stepping: the index of the stepped region in the visible map's `steps`. -/
+  step? : Option Nat := none
+  /-- The element the probe line describes (pointed at, stepped to or clicked), in scene cells. -/
+  probe? : Option (Nat × Nat) := none
+  /-- The probe line describes the element's background (`b`), else its foreground. -/
+  probeBg : Bool := false
+  /-- The scene shown (`s`, `S`). -/
+  scene : Scene.Id := .workbench
+  /-- The recipe being edited: from the theme's preset, or fitted on the first recipe edit. -/
+  recipe? : Option ThemeRecipe := none
+  /-- The derive environment of `recipe?` in its mode, for the edits that re-derive only the
+  slots they reach. -/
+  env? : Option ThemeRecipe.Env := none
+  /-- The digest (`ThemePreview.specHash`) of the theme `recipe?` derives: a theme set from outside
+  the designer (a preset picked meanwhile) makes the recipe stale. -/
+  recipeFor : UInt64 := 0
+  /-- The theme when the designer opened (Cancel restores it). -/
+  atOpen? : Option ThemeSnap := none
+  /-- Undo history, newest last. -/
+  undo : Array ThemeSnap := #[]
+  /-- Redo history, newest last. -/
+  redo : Array ThemeSnap := #[]
+  /-- The slots (by `ThemeSlot.index`) whose style the last edit changed (the pills' `●`). -/
+  lastChanged : Array Nat := #[]
+  /-- The hint row's message (the designer raises no toast); empty: the page's keys. -/
+  hint : String := ""
+  /-- The preview's cache (`ThemePreview.kick` fills it). -/
+  preview : Option ThemePreview.Cache := none
+  /-- The visible scene, built once per scene and size. -/
+  port : Option ThemePreview.Port := none
+  /-- The owner job issued and not answered: its owner key, scene and shape. -/
+  ownerWant? : Option (UInt64 × Scene.Id × UInt64) := none
+  /-- The pair job issued and not answered: its keys. -/
+  pairsWant? : Option (UInt64 × UInt64) := none
 deriving Inhabited
 
 namespace Picker
@@ -506,7 +559,8 @@ def draw (p : Picker) (fc : Nat) (dst : Screen) (th : Theme) (x0 y0 : Nat) (cw :
   let mut scr := Screen.blank boxW boxH
   for r in [0:boxH] do scr := scr.fill (y + r) x boxW { ch := ' ', style := base }
   let fieldName := match p.field with | .fg => "foreground" | .bg => "background"
-  scr := scr.putStr y (x + 1) (ellipsize s!"{p.slot.key} · {fieldName}" titleW)
+  let subject := if p.label.isEmpty then s!"{p.slot.key} · {fieldName}" else p.label
+  scr := scr.putStr y (x + 1) (ellipsize subject titleW)
     { base with bold := true } titleW
   let btnSt : Style := { th.accent with bg := base.bg, bold := true }
   for (_, bx, bw, label) in titleCells do scr := scr.putStr y (x + bx) label btnSt bw

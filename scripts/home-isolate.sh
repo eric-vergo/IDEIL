@@ -58,6 +58,10 @@ if [ -z "${IDEIL_TRUST:-}" ]; then
   export IDEIL_TRUST="$_hi_t"
   unset _hi_t
 fi
+# The Library's downloads (docs/decisions/WP7-LB3-library.md): off unless the caller names a folder
+# (a test of the Library names a scratch one), so no suite writes a Library folder. The Python
+# twin is in home_isolate.isolate().
+export IDEIL_LIBRARY="${IDEIL_LIBRARY:-off}"
 IDEIL_OPEN_ISOLATE=(--env "HOME=$HOME" --env "CFFIXED_USER_HOME=$CFFIXED_USER_HOME"
   --env "ELAN_HOME=$ELAN_HOME" --env "IDEIL_REAL_HOME=$IDEIL_REAL_HOME" --env "PATH=$PATH"
-  --env "IDEIL_TRUST=$IDEIL_TRUST")
+  --env "IDEIL_TRUST=$IDEIL_TRUST" --env "IDEIL_LIBRARY=$IDEIL_LIBRARY")

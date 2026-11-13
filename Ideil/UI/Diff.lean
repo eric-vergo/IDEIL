@@ -147,6 +147,8 @@ inductive DocKind where
   | markdown (src : System.FilePath)
   /-- A web page (read-only; `Ideil.UI.RunWebTab`, the native view in the GUI). -/
   | web (w : WebTab)
+  /-- The Library page (`Ideil/UI/Library.lean`). -/
+  | library
 deriving BEq, Inhabited
 
 namespace DiffData

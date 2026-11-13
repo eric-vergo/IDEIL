@@ -848,7 +848,8 @@ def loadAvg : IO Float := do
 
 /-- Take the machine-wide timing lock (`/tmp/ideil-timing.lock`), waiting for it; a lock older than
 30 minutes whose owner process is gone is taken over. -/
-def withTimingLock {α : Type} (act : IO α) : IO α := do
+def withTimingLock {α : Type} (act : IO α)
+    (owner : String := "TH14 (LeanTests/ThProv.lean timing)") : IO α := do
   let dir : System.FilePath := "/tmp/ideil-timing.lock"
   let mut taken := false
   let mut tries := 0
@@ -858,7 +859,7 @@ def withTimingLock {α : Type} (act : IO α) : IO α := do
       tries := tries + 1
       if tries > 2400 then throw (IO.userError "timing lock: still held after 20 minutes")
       IO.sleep 500
-  IO.FS.writeFile (dir / "owner") "TH14 (LeanTests/ThProv.lean timing)\n"
+  IO.FS.writeFile (dir / "owner") (owner ++ "\n")
   try
     let r ← act
     IO.FS.removeDirAll dir

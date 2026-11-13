@@ -25,7 +25,8 @@ classified by the most a run of it can start. Five effects run code the folder c
 IDEiL's web view: no site from an untrusted folder is served or shown at all; IDEiL's own manual
 is not the folder's and is served in any mode). The rest run none: work in IDEiL's own process
 (`inProcess`), a system program IDEiL chooses on the user's action that is not given the folder's
-code (`tool`: the browser, the Trash, the terminal's viewer) and the user's own shell
+code (`tool`: the browser, the Trash, the terminal's viewer, the Library's git in IDEiL's own
+folder) and the user's own shell
 (`terminal`). The
 classification has no catch-all case, so a new command does not compile until it is classified.
 
@@ -51,7 +52,8 @@ inductive Effect where
   /-- Work in IDEiL's own process: files, the tree, search, settings, dialogs, web tabs. -/
   | inProcess
   /-- A system program IDEiL chooses, on the user's action, given none of the folder's code: the
-  browser for a link, the Trash, the terminal's viewer window. -/
+  browser for a link, the Trash, the terminal's viewer window, the Library's git (a download into
+  IDEiL's own folder). -/
   | tool
   /-- The terminal panel's shell, the user's own. -/
   | terminal
@@ -94,6 +96,8 @@ def AppJob.effect : AppJob → Effect
   | .gitStatus .. | .gitDiff .. | .gitShow .. | .gitRun .. => .git
   | .spawnShell .. | .ptyInput .. | .ptyResize .. | .ptyKill .. => .terminal
   | .deletePath .. | .viewerOpen .. => .tool
+  -- the Library's git runs in IDEiL's own folder, its Trash takes a download IDEiL made
+  | .libraryFetch .. | .libraryRemove .. => .tool
   | .serveSite .. => .site
   | .autoBlueprint .. => .blueprint
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
@@ -104,7 +108,8 @@ def AppJob.effect : AppJob → Effect
   | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
-  | .grantTrust .. => .inProcess
+  | .grantTrust .. | .libraryScan | .libraryCancel .. | .themeOwner .. | .themeProbe ..
+    => .inProcess
 
 /-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a
 running build session, which elaborates it; stopping and cancelling start nothing. -/
