@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.Scene.Dialog"
 shortTitle := "UI.Scene.Dialog"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
 {apiModule Ideil.UI.Scene.Dialog}
 

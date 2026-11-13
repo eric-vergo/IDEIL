@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.Scene.Hover"
 shortTitle := "UI.Scene.Hover"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
 {apiModule Ideil.UI.Scene.Hover}
 

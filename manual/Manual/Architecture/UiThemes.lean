@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Ideil.UI.App
+import Ideil.UI.Scene
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -231,7 +232,7 @@ fading scrollbars and the tooltip frozen ({name}`Ideil.UI.Scene.Build.settle`). 
 file or a clock, so a scene built twice draws the same frame, and a scene is independent of the
 theme: {name}`Ideil.UI.Scene.themed` re-themes a built scene with `setTheme` alone, which gives the
 frame preparing it again would. The scene library sits below the reducer's top step
-(`Ideil.UI.Update`): commands go through `Command.run`, so the step that will refresh the
+(`update`): commands go through `Command.run`, so the step that will refresh the
 designer's preview can import it.
 
 The scenes' identities, sizes and a rectangle type ({name}`Ideil.UI.Paint.Box`) live in
