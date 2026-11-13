@@ -20,8 +20,14 @@ the copies go to the per-user temporary folder.
 
 ## Steps
 
-- [ ] 1. Product change
-- [ ] 2. Harness isolation
-- [ ] 3. Tests (and the parent run)
-- [ ] 4. Docs
+- [x] 1. Product change (`2670b68e`): `Recovery.userTempDir`, `privateDir`, `tempDir`, `dirFrom`, `inTemp`;
+      `ensureDir` checks the temporary folder's directory; C `ideil_user_temp_dir` / `ideil_private_dir` in
+      `c/ideil_errlog.c` (log lookup shares `temp_candidate`); open message names the copy's place
+- [x] 2. Harness isolation (`33b7631a`): `harness_py.py` (`TMPDIR=<scratch home>/tmp` for launches without a
+      settings folder; `recovery_path` mirrors), `gui-drive.sh` (`GUI_DRIVE_UNSET`, same TMPDIR rule)
+- [x] 3. Tests (`33b7631a`, `87371b78`): `NoSettingsRecoveryTest` (6, pass), `LocalHardening.tempChecks`,
+      `t1b.sh recover-off` / `recover-nohome` (pass with `recover`); parent `797f579b`: 5 of 6 pty tests and
+      both GUI flows fail (no copy); TR4's pty tests, F1b scenarios pass unchanged
+- [x] 4. Docs (`8d175df1`): decision file, TR4's decision paragraph, guide (Files, Settings, Environment),
+      architecture (Project), FEATURES, BUGS, PURITY + chapter, API pages
 - [ ] 5. Gate (`qa.sh --quick`), main merged
