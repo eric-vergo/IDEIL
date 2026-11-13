@@ -24,3 +24,10 @@ default). Model: Opus. Spec: `docs/PLAN-7.md` §3.1 FE2 and the task brief. Targ
 | 1 | (this commit) | `idle <ms>` step; `LeanTests/ScriptIdle.lean` (6 checks pass; `ideil-gui-test` 3576 passed, 0 failed) |
 | 2 | (this commit) | `qa2_cpu.sh` waits for its own launch's token beside the pid file and checks the pid runs the measured executable; `qa2_run.sh` writes the token; `tests/parity/ideil/test_qa2_pid.sh` PASS on the branch, FAIL on the parent's tools (run 2 sampled the dead pid of run 1: RSS 0, and waited 45 s for its own launch's timeout) |
 | 3 | (this commit) | `c/ideil_gui_wheelinj.c`: events on a grid of absolute times (fractional ms), so a 120 Hz stream is possible; probe key `progress` (`IdeilGui/Probe.lean`); test module renamed `LeanTests/ParityHarness.lean` (7 checks) |
+| 4 | `ec05795e`…`aa02598f` | `scripts/parity.sh`, `tests/parity/ideil/{parity.py,launch_stamp.py}`, feel scenarios `wheel-stream`, `taps-long`, `idle-step/-wait/-none`; `elab-parity.sh --server`; `accept.sh` parity block; decision file, PURITY, FEATURES, BUGS (FE201–FE203), manual |
+| 5 | (running) | quick set five times (`/tmp/fe2-p1`…`p5`), full set once (`/tmp/fe2-full1`), M9 pairs (`/tmp/fe2-m9`) |
+
+## Resume notes
+
+- Run outputs live in `/tmp/fe2-*` until copied into `docs/qa/round8/parity/ideil/`.
+- Project copies `/tmp/rok5-fe2`, `/tmp/pfm-fe2`, `/tmp/pnt7-fe2`: remove at the end.
