@@ -29,7 +29,10 @@ Branch `wt-en1` in `../IDEIL-wt-en1`, from `e5c2be6d`. Model: Opus.
 - [x] 6. Main (`9bc7c18c`) merged (`0d31d692`), no conflicts; chapter and api coverage unchanged
 - [x] 7. `qa.sh --quick` after the merge: first at load ≈ 60 FAIL (`unit`, `gui-test`, `pty` timing / timeouts),
       then at load ≈ 30 **QA PASS** (346 s)
-- [x] 8. Main moved again (`6718e57a`): merged, no conflicts; `qa.sh --quick` re-run (see the hand-back)
+- [x] 8. Main moved again: `6718e57a` and then `01766ef6` merged (`231ed671`), no conflicts, chapter and api
+      coverage unchanged. `qa.sh --quick` on the final head: QA FAIL with `fuzz` (target `web-location`: shown
+      "/Ð%2F" for the site path "/%c3%90%2F", deterministic, seed 7; this branch changes no Lean code, so it comes
+      with main) and `engine-unit` (timeout under load; 363 passed, 0 failed when run alone); everything else ok
 
 ## Scratch outside the repository
 
