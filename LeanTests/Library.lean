@@ -383,8 +383,8 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (outside / "precious.txt") "keep\n"
   IO.FS.createDirAll (dest / ".lake" / "packages")
   IO.FS.writeFile (dest / "C01.lean") "x\n"
-  discard <| IO.Process.output
-    { cmd := "ln", args := #["-s", outside.toString, (dest / ".lake" / "packages" / "dep").toString] }
+  let dep := dest / ".lake" / "packages" / "dep"
+  discard <| IO.Process.output { cmd := "ln", args := #["-s", outside.toString, dep.toString] }
   discard <| IO.Process.output
     { cmd := "ln", args := #["-s", (outside / "precious.txt").toString, (dest / "f").toString] }
   let (dok, dmsg) ← Ideil.Project.Library.removeIn lib (some "off") "book" dest

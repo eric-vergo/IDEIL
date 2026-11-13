@@ -290,22 +290,22 @@ their authors ("Lean books (community)"), each with its authors, its licence as 
 state it, where it comes from, its size and what IDEiL has of it. Nothing is downloaded until you
 ask.
 
-- *Mathematics in Lean* can be downloaded: **Get** shows its licence, the source and revision, the
-  size and the folder it goes into, and downloads only after **Accept and Get** (**Cancel** is
+- *Mathematics in Lean* can be downloaded: *Get* shows its licence, the source and revision, the
+  size and the folder it goes into, and downloads only after *Accept and Get* (*Cancel* is
   selected, so {kbd}[Enter] alone accepts nothing). The download is the book's own repository,
-  fetched with `git` into IDEiL's Library folder; the row shows git's progress and a **Cancel**
+  fetched with `git` into IDEiL's Library folder; the row shows git's progress and a *Cancel*
   button while it runs. A cancelled or failed download leaves nothing behind.
 - The downloaded folder is someone else's code. When the download ends, the trust prompt
-  ({ref "workspace-trust"}[Workspace Trust]) asks about it: **Trust** lets Lean, Lake and Git run
-  there, **Stay restricted** keeps it in restricted mode until you trust it.
-- A downloaded item has **Open Folder** (the folder becomes your workspace), **Update** (the
+  ({ref "workspace-trust"}[Workspace Trust]) asks about it: *Trust* lets Lean, Lake and Git run
+  there, *Stay restricted* keeps it in restricted mode until you trust it.
+- A downloaded item has *Open Folder* (the folder becomes your workspace), *Update* (the
   revision for IDEiL's Lean version: it goes into a fresh folder, the old copy with any changes
-  you made goes to the Trash, and the prompt asks about the new one) and **Remove** (to the Trash;
+  you made goes to the Trash, and the prompt asks about the new one) and *Remove* (to the Trash;
   IDEiL forgets that you trusted it). Both ask first.
-- *Theorem Proving in Lean* and *The Lean Language Reference* come with IDEiL: **Open** shows
+- *Theorem Proving in Lean* and *The Lean Language Reference* come with IDEiL: *Open* shows
   them in {menu}[Help ▸ Documentation].
 - The other books, among them *Functional Programming in Lean* (waiting for its author's answer
-  about its licence), and the games are links: **Open in Browser** opens their pages. IDEiL
+  about its licence), and the games are links: *Open in Browser* opens their pages. IDEiL
   downloads and runs no game.
 
 {kbd}[Up] and {kbd}[Down] choose an item, {kbd}[Left] and {kbd}[Right] one of its buttons,

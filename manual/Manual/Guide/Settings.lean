@@ -134,4 +134,4 @@ What {cmd}[Help: Library] downloads is kept in `~/Library/Caches/ideil/library/`
 item ({ref "library"}[The Library]); `IDEIL_LIBRARY` moves it, `off` turns downloads off, and with
 `IDEIL_HOME` or `IDEIL_CONFIG` set it is `library/` of that folder. Unlike the other caches it
 holds your copies of the books, with any changes you made in them: remove an item with its
-**Remove** button.
+*Remove* button.
