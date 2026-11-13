@@ -63,7 +63,7 @@ time (130–140 ms).
 
 ## Resume notes
 
-- Done: gate passed on the merged head; returned to the integrator.
+- Done: main merged a third time; quick gate on that head: every stage ok but `engine-unit` (timeout 124 at load ~38; alone 483 passed, 0 failed in 81 s). The head before it passed QA PASS in full.
 - Scratch: `/tmp/fx2-prof/` (scripts `run.sh` parity+sample, `many.sh` typing N keys, `open.sh`, `locked.sh` the
   timing lock, `keys.py`/`keys2.py` per-key numbers, `prof.py` sample profiles), `/tmp/fx2-fuzz/`.
 - Worktrees for the before measurements: `/tmp/fx2-parent` (main `38eb1ff6` plus the ported checks, untracked),
