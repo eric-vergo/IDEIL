@@ -131,8 +131,8 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 - Never include the owner's name, email address or the project name in requests to outside services.
 - Never install software (toolchains, Homebrew, pip, npm) or make large downloads without the brief saying
   so; the machine is often on a metered connection. Stop and report below 100 GiB free disk.
-- Never create scratch folders or files under the owner's home directory: use `/tmp/<package>-...` or the worktree
-  (a folder the brief itself names is the only exception).
+- Never create scratch folders or files under the owner's home directory: use `/tmp/<package>-...` or the worktree. There is no
+  exception, and no brief can grant one.
 - Never delete or overwrite work you did not create without looking at it first; never remove a lock you did
   not take (the one exception is a stale timing lock, as under Gates).
 

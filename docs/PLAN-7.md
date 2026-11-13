@@ -747,10 +747,14 @@ inside IDEiL's tree:
    `/Users/eric/Github/IDEIL-wt-*` worktree); on merged main by git at a pinned revision of the private remote (Lake
    clones with Eric's own git credentials on this machine). The bundle build needs nothing else.
 3. **Made public early.** Once the parser and the layout core pass the differential tests (TX1–TX3 merged, their
-   parity reports at zero mismatches on what they claim), the package that reaches that point (TX3, normally) stops
-   before anything outward-facing and hands back; the overseer asks the owner, and only on his word does the
-   repository become public. The MIT notices for every KaTeX-derived part must be in place first (TX3's acceptance
-   checks them). Public forks may then depend on it, and TX7's branches are pushed and merged into `sbs`. Until
+   parity reports at zero mismatches on what they claim), the package that reaches that point stops before anything
+   outward-facing and hands back; the overseer asks the owner, and only on his word does the repository become
+   public. The MIT notices for every KaTeX-derived part must be in place first (the notices check, carried by TX5).
+   State: TX2 is done (LeAnTeX head `029de81`) and also delivered the layout scope of TX3: of 12,272 corpus formulas,
+   10,868 are laid out as KaTeX does with none differing, 374 use constructs not yet built, and 1,030 are rejected by
+   both. TX3 therefore does not run as a separate package; its remaining part, the notices check, is carried by TX5,
+   which is running. The publication question for the owner is open and the repository stays private until he
+   answers. Public forks may then depend on it, and TX7's branches are pushed and merged into `sbs`. Until
    then, fork work for build-time HTML stays on local branches, and nothing public names LeAnTeX.
 4. Work on LeAnTeX runs in worktrees of that repository (`git -C /Users/eric/Github/LeAnTeX worktree add -b
    wt-<pkg> ../LeAnTeX-wt-<pkg>`); the agent's status file still lives in an IDEiL worktree
@@ -785,9 +789,10 @@ implements it), fixed point at 2⁻¹⁶ em, KaTeX's metric tables generated, to
 `\binom` / `\genfrac`, big operators and limits. TX3: accents, `\left…\right` and sized delimiters, `\sqrt` as a
 path, colour, `\text`, `\operatorname`, phantoms, kerns, rules. Acceptance: height, depth and width within 1e-3 em
 of KaTeX on every formula the stage claims, per corpus, in the parity report; a worst-case formula (10 × 10 matrix
-after TX5) lays out in ≤ 1 ms. TX3 also checks that every KaTeX-derived module names its source in *References*
-and that `LICENSE-KaTeX` covers them, then **stops** and hands back for the publication question (section 3.5,
-point 3); it does not make anything public.
+after TX5) lays out in ≤ 1 ms. The notices check (every KaTeX-derived module names its source in *References* and
+`LICENSE-KaTeX` covers them) is carried by TX5 because TX2 delivered TX3's layout scope (section 3.5); the package
+that finishes it **stops** and hands back for the publication question (section 3.5, point 3) and makes nothing
+public.
 
 **TX4 — Editor back end (stage 3).** `prepareFrame` lays out each formula on screen synchronously (cached by
 source, display, size), so `MathImg`'s pending state, placeholder phase and late re-layout go; `DisplayMap` keeps its
@@ -1047,6 +1052,8 @@ Packages added after the plan was written, each from an owner decision of sectio
 |---|---|---|---|---|---|---|
 | FU1 | The wheel choices and the web-tab display rules | S | FE5, TR3 | ideil-worker | no | decisions 47, 48 |
 | DOC1 | Bring PLAN-7, AGENT-RULES and PLAN-6's test-project recipe in line with later decisions | S | — | ideil-docs | yes | decisions 36–49 |
+| DOC2 | Correct IDEiL's third-party notices: the KaTeX fonts state the SIL Open Font License 1.1, not MIT | S | — | ideil-docs | yes | licence check |
+| DOC3 | Plan upkeep: the VS Code scratch folder location and what changed since DOC1 | S | DOC1 | ideil-docs | yes | owner's rules |
 
 **FU1 — Wheel choices and web-tab display.** FE5's wheel path (`Ideil/UI/Wheel.lean` and the wheel arms) and TR3's
 location display (`WebLocation` in `Ideil/UI/WebPolicy.lean`) did not apply every choice the owner took afterwards;
@@ -1064,6 +1071,13 @@ limits' existing tests unchanged; quick gate.
 **DOC1 — Documents.** This file, `docs/AGENT-RULES.md` and the test-project recipe of `docs/PLAN-6.md` brought in line
 with decisions 36 to 49. Documentation only. Acceptance: `brand-check`, `style-check`, the purity ledger and the quick
 gate.
+
+**DOC2 — Notices.** The KaTeX font files state the SIL Open Font License 1.1, not MIT; `docs/THIRD-PARTY.md` and
+`vendor/licenses/` are corrected to say so. Documentation only.
+
+**DOC3 — Plan upkeep.** The scratch folder of section 5 moved out of the owner's home directory, AGENT-RULES lost its
+exception for named folders, and section 3.5 records the state of TX2 and TX3. Documentation only. Acceptance:
+`brand-check`, `style-check` and the purity ledger.
 
 ---
 
@@ -1154,7 +1168,7 @@ package per fork; timing runs only under the machine-wide timing lock of section
 package and the fix packages are merged and runs alone; CL2 and CL3 follow. The QA, review and fix packages run as the
 batch of section 3.9, not as packages dispatched as milestones close.
 
-When TX3 is merged, the overseer asks the owner whether to make LeAnTeX public (section 3.5, point 3); until he
+When TX5's notices check has passed, the overseer asks the owner whether to make LeAnTeX public (section 3.5, point 3); until he
 says yes, TX7 is developed on local branches only and LB2 does not wait for it.
 
 ---
@@ -1189,8 +1203,9 @@ says yes, TX7 is developed on local branches only and LB2 does not wait for it.
   report `docs/NIGHT-REPORT-7.md`. New test files get topical names (no round or package numbers; check
   `ls LeanTests` for collisions); scenario numbers continue from the highest in `tests/scenarios/`.
 - **Allowed downloads, and nothing else large**: (1) the pinned VS Code `darwin-arm64` copy and the pinned lean4
-  extension `.vsix` for FE3, into a scratch folder outside every checkout (recommended `/Users/eric/ideil-scratch/`, kept
-  across reboots so it is fetched once), launched only with its own data and extensions folders and a scratch
+  extension `.vsix` for FE3, into a scratch folder outside every checkout and outside the owner's home directory: `/tmp/ideil-vscode`,
+  overridable by `VSCODE_SCRATCH`. A reboot wipes it; FE3's fetch-and-verify script re-creates it from the pinned URL
+  and SHA-256. The copy is launched only with its own data and extensions folders and a scratch
   `HOME`; never the installed VS Code, its profile or its folders; (2) the 4.36 toolchain via `elan toolchain install`
   (EN1), with a small non-Mathlib test project made locally with that toolchain's `lake new`; (3) KaTeX 0.19.1's
   source with its test corpus (TX1); (4) shallow sources of Theorem Proving in Lean and the Language Reference (LB1)
@@ -1300,7 +1315,7 @@ After the round, before any public release: the release-rights audit, then a dec
 | lean-beam's interfaces change (beta) | EN1's contract file pins the version; EN2 isolates Beam behind IDEiL's engine interface; older toolchains are unaffected |
 | The 4.36 toolchain or Beam leaks into IDEiL's own build | toolchain files diffed in EN1–EN4 acceptance; TR5's scratch `ELAN_HOME` only |
 | LeAnTeX's long tail swallows a lane | stages ship one at a time behind `auto` with KaTeX as fallback; the parity report is the progress measure; TX8 only after QA-TX |
-| LeAnTeX reaches the public before it is ready, or without its notices | TX7 branches stay local until the owner makes it public; TX3 stops for the question and checks the KaTeX MIT notices first; no agent changes its visibility |
+| LeAnTeX reaches the public before it is ready, or without its notices | TX7 branches stay local until the owner makes it public; the notices check (carried by TX5) runs and the package stops for the question first; no agent changes its visibility |
 | Auto-blueprint runs project code | only in the supervised worker, only for trusted folders, refused in restricted mode (test) |
 | Book builds fail on the forks' Verso or are large | LB1 measures and reports sizes before LB2 bundles anything; a book that does not build stays out of the bundle |
 | Library items bring licences IDEiL cannot honour | the gating table; nothing with an unclear licence bundled; the release audit after the round |
@@ -1330,6 +1345,8 @@ first wave FE1, TR1, EN5, BP1, FE3 as written (35). Decisions 36 to 49, taken la
 - The Library licence follow-up is in section 3.6 and the LB specs.
 - Every number in the M-table's "today" column comes from the research documents (round 6 R, F-7, PERF-PARITY,
   SCALE-PNT); none was re-measured for this plan.
+- LeAnTeX: TX2 is done (head `029de81`) and covered the layout scope of TX3 (section 3.5); the notices check of TX3
+  is carried by TX5. The publication question is open; the repository stays private until the owner answers.
 - Merged so far: in IDEiL, FE1, FE4, FE5, TR1, TR2, TR3, TR4, BP1 and BP2; in the LeAnTeX repository, TX1. Each has a
   status file `docs/status/WP7-<ID>.md` and the marker `/tmp/ideil-merged/<ID>`. FE5 did not apply the wheel choices
   of decision 48 and TR3 did not apply decision 47's decoding and status messages; FU1 (section 3.11) does, so
