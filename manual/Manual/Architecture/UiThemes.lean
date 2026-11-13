@@ -164,8 +164,8 @@ Dark+ equals the hand-written record, the quantisation for small terminals, the 
 picker's colour conversions and its keys, and the generated Markdown table against
 `docs/THEMES.md`; the GUI suite checks that the designer's tabs partition the slots, that every
 foreground has a surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that
-every slot a pixel painter reads counts as drawn by the GUI. The `theme-sync` gate regenerates the VS Code tables, and GUI scripts check
-colours in real frames.
+every slot a pixel painter reads counts as drawn by the GUI. The `theme-sync` gate regenerates the
+VS Code tables, and GUI scripts check colours in real frames.
 
 # Modules
 %%%
