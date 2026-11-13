@@ -762,6 +762,9 @@ test_libs
   -- TR4 begin
   | LocalHardeningTests LocalHardening  -- a child's long line, an LSP header, controls, recovery
   -- TR4 end
+  -- TR15 begin
+  | HotExitTests HotExit  -- durable recovery copies, the restore at start, quit without a prompt
+  -- TR15 end
   -- TR6 begin
   | WorkspaceTrustTests WorkspaceTrust  -- what an opened folder may make IDEiL run
   -- TR6 end

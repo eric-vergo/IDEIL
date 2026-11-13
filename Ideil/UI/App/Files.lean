@@ -188,7 +188,8 @@ def wantedCopies (st : State) : IO (Array WantedCopy) := do
       let head : Backup := { kind := .file, root, group, index, line := c.line, col := c.col }
       if d.isUntitled then
         let name := d.doc.path.toString
-        unless Backup.goodTabName name do continue
+        -- an empty new tab holds nothing to keep
+        if d.buf.lines == #[""] || !Backup.goodTabName name then continue
         out := out.push { path := dir / Ideil.Project.Recovery.untitledName root name,
                           head := { head with kind := .untitled, path := name }, src, sig }
       else
