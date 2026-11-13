@@ -116,11 +116,24 @@ def rawLocations (j : Json) : Array (String × Lsp.Range × Lsp.Range) :=
     | some l => #[l]
     | none => #[]
 
+/-- `p` spelled under the server's working directory as the editor spells it: the server names
+files by their real path (`/private/tmp/…` for `/tmp/…`), so a path below the real path of
+`cwd` is put back below `cwd` (the project root as it was opened). -/
+def spelled (cwd? : Option System.FilePath) (p : System.FilePath) : IO System.FilePath := do
+  let some cwd := cwd? | return p
+  if cwd.toString == "/" then return p
+  let real ← try IO.FS.realPath cwd catch _ => pure cwd
+  let r := real.toString
+  if real == cwd || !(p.toString.startsWith (r ++ "/")) then return p
+  return cwd / (p.toString.drop (r.length + 1)).toString
+
 /-- The path a URI names: the open document's own path for one the server has open, else the
-`file:` URI's path (`""` for another scheme). -/
+`file:` URI's path (`spelled` under the project root; `""` for another scheme). -/
 def pathOfUri (st : State) (uri : String) : IO System.FilePath := do
   if let some d := (← st.docs.get)[uri]? then return d.path
-  return (System.Uri.fileUriToPath? uri).getD ""
+  match System.Uri.fileUriToPath? uri with
+  | some p => spelled st.cfg.cwd p
+  | none => return ""
 
 /-- The text positions in `uri` refer to: the open document's, else the file on disk (read once
 per answer, through `cache`); `none` when it cannot be read. -/

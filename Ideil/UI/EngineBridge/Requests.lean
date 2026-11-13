@@ -106,15 +106,15 @@ def serverRefsOf (docPath : System.FilePath) (name : String) (locs : Array Engin
   let mut byFile : Array (System.FilePath × Array Engine.Location) := #[]
   for l in locs do
     if l.path.toString.isEmpty then continue
-    let p ← realOr l.path
-    if p == me then continue
+    let p := l.path
+    if (← realOr p) == me then continue
     match byFile.findIdx? (·.1 == p) with
     | some k => byFile := byFile.modify k fun (f, ls) => (f, ls.push l)
     | none => byFile := byFile.push (p, #[l])
   let mut rows := #[]
   for (p, ls) in byFile.qsort (·.1.toString < ·.1.toString) do
     let lines ← Ideil.Project.IleanRefs.readLines p
-    let ro := readOnlyTarget root p && readOnlyTarget (← realOr root) p
+    let ro := readOnlyTarget root p && readOnlyTarget (← realOr root) (← realOr p)
     let sorted := ls.qsort fun a b => compare a.range.start b.range.start == .lt
     let mut seen : Array Engine.Pos := #[]
     for l in sorted do
