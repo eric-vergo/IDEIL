@@ -22,4 +22,8 @@ twice (the request waited for a poll, the answer for the next); the engine answe
       after every step in all three; B6/B5/M3 script checks follow.
 - [x] 6. parity.sh `--only m7`, M7 split in the note, M7 failing at 91 ms with a project; selftest with plants.
 - [x] 7. Docs: decision, BUGS, FEATURES + coverage, UiShell/Gui chapters, PURITY + chapter, API pages, README.
-- [ ] 8. Gate, main merged.
+- [x] 8. Gate: `lake build --wfail` (default targets) and `ideil-gui-test ideil-test ideil-engine-test ideil-product
+      ideil-gui-product`; GoalTiming/B6/B5/M3 units 235/0; `FarJump.timingWithKeys` 19/0 under the lock;
+      `ideil-engine-test --document-pool` 22/0; flows scratchpad, sorry_tracker, menus pass hidden; static checks
+      and `parity.sh --selftest` pass. Main `ccfc7b80` merged (coverage.tsv: both blocks kept), rebuilt, re-run;
+      M7 after the merge 39.8 ms (load 11). `/tmp/rok5-fx3` and `/tmp/fx3-*` removed.
