@@ -703,6 +703,9 @@ test_libs
   -- EN2 begin
   | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
   -- EN2 end
+  -- EN3 begin
+  | ExternalNavTests ExternalNav  -- navigation over the LSP client: both routes, Beam's extras
+  -- EN3 end
   -- BP3 begin
   | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
   | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)

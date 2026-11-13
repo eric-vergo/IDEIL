@@ -24,3 +24,9 @@ contract (`docs/decisions/WP7-EN1-lean-beam.md` section 7), EN2's notes.
 - [x] 0. Worktree, symlinks, build directories cloned.
 - [x] 1-2. Nav, Limits, Beam extras, `Engine.projectReferencesAt`, wired in `Project.createExternal`
       (also the loose-file path); builds.
+- [x] 3. Bridge: external requests through `startNav` (Poll's branch removed), server references
+      (`projectReferencesAt`, `serverRefsOf`), `unavailableUpdate`; UI refusals removed in
+      `RunNav.autoCompleteOk`, `RunNav.renameCmd`, `RunDocs.openDocs`.
+- [x] 4a. `LeanTests/ExternalNav.lean`: quick checks (`--external` 80/0) and the probe
+      `--external-nav`; engine lanes (EN3 block of `tests/engine/run.sh`): beam436 27/0,
+      oldtclsp 28/0, oldtc48 23/0, oldtc43 (new: 4.3.0 lacks rename) 9/0.

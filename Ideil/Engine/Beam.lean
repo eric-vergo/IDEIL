@@ -192,17 +192,23 @@ def runMessages (j : Json) : Array (Severity × String) :=
       | _ => .info
     return (sev, text)
 
-/-- The suggestions in `Try this:` messages: the text after `Try this:` on its line, or each
-`•` line after `Try these:`, without the `[apply]` marker some versions print. -/
+/-- The suggestions in `Try this:` messages: the text after `Try this:` on its line, or each line
+after a `Try this:` / `Try these:` line that ends there (`exact?`'s `Try this:\n  [apply] exact h`),
+without the `•` bullet and the `[apply]` marker. -/
 def suggestionsOf (msgs : Array (Severity × String)) : Array String := Id.run do
   let mut out := #[]
   for (_, m) in msgs do
+    let mut listed := false
     for l in m.splitOn "\n" do
       let l := l.trimAscii.toString
-      let rest? := if l.startsWith "Try this:" then some (l.drop "Try this:".length).toString
-        else if l.startsWith "• " then some (l.drop 2).toString else none
+      let header := ["Try this:", "Try these:"].find? fun (h : String) => l.startsWith h
+      let rest? := match header with
+        | some h => some (l.drop h.length).toString
+        | none => if listed then some l else none
+      if header.isSome then listed := true
       if let some r := rest? then
         let r := r.trimAscii.toString
+        let r := if r.startsWith "•" then (r.drop 1).trimAscii.toString else r
         let r := if r.startsWith "[apply]" then (r.drop "[apply]".length).trimAscii.toString else r
         unless r.isEmpty || out.contains r do out := out.push r
   return out

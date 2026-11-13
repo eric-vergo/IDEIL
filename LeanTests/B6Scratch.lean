@@ -271,10 +271,11 @@ def run (check : Check) : IO Unit := do
   check "B6 file still elaborating → ✗ row"
     (rowTexts nr'.scratch == #["#eval 2+2", Ideil.Engine.scratchNotReadyMsg] &&
     nr'.scratch.rows[1]!.kind == .err) s!"{rowTexts nr'.scratch}"
-  check "B6 external engine's bridge answer: an error row"
-    ((Ideil.UI.EngineBridge.unavailableAnswer
-    { id := 3, kind := .scratch "x", pos := ⟨0, 0⟩, path := "/w/a.lean" }).scratch.any
-    fun (i, ds) => i == 3 && ds.size == 1 && ds[0]!.severity == .error) ""
+  check "B6 an engine that cannot run the scratchpad: an error row with its message"
+    ((Ideil.UI.EngineBridge.unavailableUpdate
+    { id := 3, kind := .scratch "x", pos := ⟨0, 0⟩, path := "/w/a.lean" } {} "no").scratch.any
+    fun (i, ds) => i == 3 && ds.size == 1 && ds[0]!.severity == .error && ds[0]!.message == "no")
+    ""
   -- 4. the buttons by mouse, the history pick, a click on an output row
   let cells := buttonCells g5
   let sc : ScriptCells := {}

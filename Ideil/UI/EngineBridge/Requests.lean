@@ -7,6 +7,7 @@ import Ideil.UI.EngineBridge.Convert
 import Ideil.UI.EngineBridge.Kernel
 import Ideil.UI.FileTree
 import Ideil.Project.IleanRefs
+import Ideil.Engine.External.Limits
 
 /-!
 # Engine requests
@@ -15,8 +16,11 @@ The single-flight requests `poll` starts on background tasks: the goals at the c
 (`startGoals`), the semantic tokens of the finished prefix (`startSemTokens`) and the
 navigation requests (`startNav`: hover, definition, completion, references, symbols, rename,
 goal hover, code actions, ...; references add the other built modules' uses through
-`Ideil.Project.IleanRefs`), with the location helpers their answers need (`isUnder`,
-`readOnlyTarget`, `uiLocation`) and `unavailableAnswer`.
+`Ideil.Project.IleanRefs`, or take every file's from the language server on the external engine:
+`serverRefsOf`), with the location helpers their answers need (`isUnder`, `readOnlyTarget`,
+`uiLocation`). A request the engine cannot answer (the external engine: a feature its server
+lacks, or one only IDEiL's own engine has) throws `Engine.External.Limits.unavailable`; its
+message is shown in place of an error, and an automatic request shows none.
 
 ## Implementation notes
 
@@ -89,19 +93,44 @@ def uiLocation (docPath : System.FilePath) (l : Engine.Location) : IO UILocation
   let ro := readOnlyTarget root l.path && readOnlyTarget (← realOr root) (← realOr l.path)
   return { path := l.path, selection, module?, readOnly := ro }
 
-/-- The answer when the engine cannot run the request (external engine). The external engine
-answers the outline (`textDocument/documentSymbol`), so `poll` sends no `.symbols` request
-here; the branch answers one for any other caller. -/
-def unavailableAnswer (r : NavRequest) : EngineUpdate :=
-  { message := if r.auto then none else some "Not available with the external engine",
-    symbols := if r.kind == .symbols then some (r.id, #[]) else none
-    audit := if r.kind == .audit then some (r.id, #[]) else none
-    goalHover := if r.kind.tag == 6 then some (r.id, none) else none
-    codeActions := if r.kind.tag == 7 then some (r.id, #[]) else none
-    scratch := if r.kind.tag == 10 then
-      some (r.id,
-      #[convertDiag
-      (Engine.scratchError "Scratchpad needs the embedded or supervised engine")]) else none }
+/-- The References rows of the language server's answer `locs` outside the document `docPath`
+(the external engine's `projectReferencesAt`), grouped by file (files sorted by path), each by
+position, with the line's text; read-only as Go to Definition's targets are (`readOnlyTarget`).
+`name` is the identifier as the message line names it. -/
+def serverRefsOf (docPath : System.FilePath) (name : String) (locs : Array Engine.Location) :
+    IO UIProjectRefs := do
+  let me ← realOr (← Project.absolutize docPath)
+  let root ← match ← Project.find? docPath with
+    | some ws => pure ws.root
+    | none => pure (me.parent.getD ".")
+  let mut byFile : Array (System.FilePath × Array Engine.Location) := #[]
+  for l in locs do
+    if l.path.toString.isEmpty then continue
+    let p ← realOr l.path
+    if p == me then continue
+    match byFile.findIdx? (·.1 == p) with
+    | some k => byFile := byFile.modify k fun (f, ls) => (f, ls.push l)
+    | none => byFile := byFile.push (p, #[l])
+  let mut rows := #[]
+  for (p, ls) in byFile.qsort (·.1.toString < ·.1.toString) do
+    let lines ← Ideil.Project.IleanRefs.readLines p
+    let ro := readOnlyTarget root p && readOnlyTarget (← realOr root) p
+    let sorted := ls.qsort fun a b => compare a.range.start b.range.start == .lt
+    let mut seen : Array Engine.Pos := #[]
+    for l in sorted do
+      if seen.contains l.range.start then continue
+      seen := seen.push l.range.start
+      rows := rows.push ({ path := p, pos := uiPos l.range.start,
+                           text := lines[l.range.start.line]?.getD "", readOnly := ro } : UIRefRow)
+  return { indexed := true, name, rows }
+
+/-- The answer to `r` when the engine cannot run it (`Engine.External.Limits.unavailable`):
+`empty` with `why` on the message line (none for an automatic request), the scratchpad's with
+`why` as its message. -/
+def unavailableUpdate (r : NavRequest) (empty : EngineUpdate) (why : String) : EngineUpdate :=
+  let u := { empty with message := if r.auto then none else some why }
+  if r.kind.tag == 10 then
+    { u with scratch := some (r.id, #[convertDiag (Engine.scratchError why)]) } else u
 
 /-- Run request `r` on the engine in a background task (single-flight per kind); the answer
 goes to `navAnswers` with the op epoch it was asked at. -/
@@ -136,6 +165,23 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           let c ← eng.completionsAt ep Completion.maxItems 20
           pure { completions := some (r.id, ((c.map (·.items)).getD #[]).map uiCompletion) }
         | .references => do
+          match ← eng.projectReferencesAt ep with
+          | some locs =>
+            -- the language server's answer covers every file it knows (external engine)
+            let me ← realOr (← Project.absolutize docPath)
+            let rs ← (← locs.filterM fun l => return (← realOr l.path) == me).mapM
+              (pure ·.range)
+            let rs := (rs.qsort fun a b => compare a b == .lt).toList.eraseDups.toArray
+            let lines := (← br.loc.get).sentLines
+            let name := match rs[0]? with
+              | some a => if a.start.line == a.stop.line then
+                  String.ofList (((lines[a.start.line]?.getD "").toList.drop a.start.col).take
+                    (a.stop.col - min a.stop.col a.start.col)) else ""
+              | none => ""
+            let others ← try serverRefsOf docPath name locs catch _ => pure {}
+            pure { references := some (r.id, rs.map uiRange),
+                   referencesElsewhere := some (r.id, others) }
+          | none =>
           let rs ← eng.referencesAt ep
           -- the other built modules' uses, from their `.ilean` files, through the definition
           let others ← if rs.isEmpty then pure {} else do
@@ -186,12 +232,16 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           pure { scratch := some (r.id, (← eng.evalScratch t).map convertDiag) }
       br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
     catch e =>
-      let msg := s!"engine error: {e}"
-      -- the scratchpad shows the error as the commands' message
-      let empty := if r.kind.tag == 10 then
-        { empty with scratch := some (r.id, #[convertDiag (Engine.scratchError msg)]) } else empty
-      let u : EngineUpdate := { empty with path := some docPath, message := some msg }
-      br.sh.navAnswers.modify (·.push (epoch, u))
+      let u : EngineUpdate := match Engine.External.Limits.unavailableText? e with
+        | some why => unavailableUpdate r empty why
+        | none =>
+          let msg := s!"engine error: {e}"
+          -- the scratchpad shows the error as the commands' message
+          let empty := if r.kind.tag == 10 then
+            { empty with scratch := some (r.id, #[convertDiag (Engine.scratchError msg)]) }
+            else empty
+          { empty with message := some msg }
+      br.sh.navAnswers.modify (·.push (epoch, { u with path := some docPath }))
     finally
       br.sh.navBusy.modify (·.filter (· != tag))
 
