@@ -50,6 +50,12 @@ Second `qa.sh --quick`, on the merged head `a16105d2` (load 45–55): every stag
 `pty`, both exit 124 (the stage timeouts, 120 s and 900 s). Alone on the same head: `ideil-engine-test`
 354 / 0 (it needs more than 120 s at this load); the pty suite `Ran 245 tests in 921.778s OK (skipped=4)`.
 
+Main merged again (`d106845d`; conflicts in the `LeanTests/Gui.lean` and lakefile test rows with TX9, both
+kept): `--wfail` build and every test executable, gui stub 3353 / 0 (split view 31 / 31), doc-check, style,
+api: pass. The new `fuzz` stage (TR10, from main) fails on main's own code, not this package's:
+`web-location: shown "/Ð%2F" for the site path "/%c3%90%2F"` (the site-path decoding against TR10's oracle);
+reported to the overseer.
+
 ## Not run (the round's rule: the full acceptance runs once at the end of the round)
 
 `bash scripts/accept.sh`, the pty stress test (`--quick` skips it).
