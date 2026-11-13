@@ -22,17 +22,20 @@ Spec: `docs/PLAN-7.md` §3.3 EN8 (SCALE-PNT-4).
 | 1 | `f741d86d` | `Ideil/Project/Ilean.lean` (reader), `Ideil/Project/IleanRefs.lean` (rows), `NavAnswer.references` carries `UIProjectRefs`, `RunNav` message, `Poll` waits while checking |
 | 2 | `c72d0f5a` | `LeanTests/FindReferences.lean` (in `ideil-gui-test`), `refs` / `refcount` probes, stale mark in the pixel list |
 | 3 | `a96dce56` | guide, architecture chapter, decision file, BUGS QA10-EN801/802, FEATURES, PURITY, API pages, `scripts/ilean-refs.py`, `docs/qa/round8/references/` |
-| 4 | (next) | style fixes; GUI runs on `/tmp/pnt7-en8` |
+| 4 | `0ce95337` | style fixes |
+| 5 | `58336481` | the bridge keeps a waiting references request (`Local.refsWaiting`): the GUI run showed the outline's and code actions' automatic requests taking `navReq?` meanwhile; `State.refsReqId` |
+| 6 | `3cf1fdea` | Go to Definition answers nothing on a declaration's own name: the declaration is found among the in-file references |
+| 7 | (this commit) | GUI evidence `docs/qa/round8/references/` |
 
-## Evidence so far
+## Evidence
 
-- `ideil-gui-test`: every `FindReferences` check passes; with the wait gate disabled (`checking := … && false`)
-  the four "references while checking" checks fail ("No references found"), so the stub test fails on the
-  parent's behaviour.
-- Timing of the `.ilean` part on `/tmp/pnt7-en8` (load average 60–80, other agents' builds): 74–127 ms for
-  project declarations (`RectangleBorder` 38 rows, `HolomorphicOn` 59, `Complex.weierstrassFactor` 167);
-  listing the 9,259 package modules took 20–25 s at that load (cached after the first listing).
+- `ideil-gui-test`: every `FindReferences` check passes; with the wait gate disabled the four "references while
+  checking" checks fail ("No references found"): the stub test fails on the parent's behaviour.
+- `docs/qa/round8/references/run.sh` on `/tmp/pnt7-en8`: RectangleBorder 38/38 rows in 4 files,
+  Complex.weierstrassFactor 167/167 in 13, HolomorphicOn 59/59 in 5, each requested while the file was being
+  checked (the wait message shown, then the full list); 0 missing, 0 extra against `scripts/ilean-refs.py`.
+- `.ilean` part: 74–127 ms for these declarations (load 60–80).
 
-## Not done yet
+## Remaining
 
-- GUI runs of `docs/qa/round8/references/run.sh` (in progress), `qa.sh --quick`, merge of main.
+- `qa.sh --quick` (running), merge of main.
