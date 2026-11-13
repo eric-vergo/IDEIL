@@ -375,6 +375,11 @@ inductive Command where
   | trustManage
   /-- Workspace: Trust (the prompt's button). -/
   | trustGrant
+  -- IDEiL's own presets, derived from its theme recipe (`ThemeRecipe.ideil`).
+  /-- Preferences: IDEiL Dark Theme. -/
+  | themeIdeilDark
+  /-- Preferences: IDEiL Light Theme. -/
+  | themeIdeilLight
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -427,7 +432,8 @@ def all : Array Command := #[
   toggleMathPreview,
   helpDocs, helpAbout,
   copyLineUp, indentLines, outdentLines,
-  trustManage, trustGrant]
+  trustManage, trustGrant,
+  themeIdeilDark, themeIdeilLight]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -606,6 +612,8 @@ def title : Command → String
   | outdentLines => "Outdent Line"
   | trustManage => "Workspace: Manage Trust…"
   | trustGrant => "Workspace: Trust"
+  | themeIdeilDark => "Preferences: IDEiL Dark Theme"
+  | themeIdeilLight => "Preferences: IDEiL Light Theme"
 
 /-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments
