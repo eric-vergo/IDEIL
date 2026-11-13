@@ -383,3 +383,7 @@ pending	Auto-blueprint cache	caches
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end
+# FE10 begin
+pending	Terminal layout on the GUI's split views	arch-ui-views-layout
+pending	Sessions in points	sessions
+# FE10 end

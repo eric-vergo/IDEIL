@@ -107,8 +107,16 @@ Reader and writer stay pure (`Session.ofText`, `Session.toText`, `Session.ofOld`
 | The terminal reading a session the old GUI wrote | the cells of the file (`splitWidth = 49`) | the cells of the points (the split's 50 at 355 points; side bar 31, infoview 42, panel 8 rows as before) | the point key wins; 50 is what the GUI had on screen |
 | The terminal's layout | — | the same in all 3,711,360 compared layouts | §1 |
 
-The terminal's pty scenarios: see the status file for the suite's result on the branch (the layout code is
-unchanged in what it computes, and the session files the scenarios read are written by the same build).
+**The pty suite, screen by screen.** The whole suite (`tests/pty/run_par.py`) was run on the parent commit's
+binaries (a scratch copy of the parent's sources) and on the branch: 254 tests OK (4 skipped) and 255 OK (the
+new `test_narrow_terminal_panes`). Every test writes its last screen (`tests/pty/shots/`); of the 227 screens
+both runs wrote, 157 differ byte for byte, all in the random names of the scratch folders, which are in the
+status bar, the title and the tree. With those names, process ids, durations, spinners and the engine's
+progress and check marks normalised, 15 still differ, and each is the timing of a run, not the layout: a file
+still elaborating in one run and checked in the other (the progress bar and the `✓` marks in the gutter,
+`L1` and `con-leche ✓` in the status bar), a build log's lines, a git commit's hash, and the monkey test's
+random stop. No difference is in a pane's place or size: every border, gutter and pane edge is at the same
+column and row in both runs.
 
 ## 4. The parity rows (handed over by FE2 and FE9)
 
