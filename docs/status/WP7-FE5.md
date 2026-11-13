@@ -75,11 +75,12 @@ rate any more there (the column then gives all frames drawn while the stream ran
 
 ## Verification
 
-- `LeanTests/Wheel.lean` (37 checks in `ideil-gui-test`): the helper's tables (single notches, five and ten
+- `LeanTests/Wheel.lean` (39 checks in `ideil-gui-test`): the helper's tables (single notches, five and ten
   in a frame, a hundred 0.1-step events, a trackpad swipe with its momentum tail, Option, a reversal in
   terminal rows, the small-event rule, 40 bookkeeping cases), the classifier (notches, an accelerated wheel,
-  trackpad streams, both axes, the known misreading pinned), the C words and their points, and 17 consumers
-  (N notches travel N × 50 pt in the surface's rows plus the remainder; the selection unchanged).
+  trackpad streams, both axes, the known misreading pinned), the C words and their points, and the consumers (14 runs
+  where N notches travel N × 50 pt in the surface's rows plus the remainder and the selection is unchanged,
+  plus Shift-wheel, the horizontal clamp, Welcome and the web tab).
 - Existing checks updated where the behaviour changed on purpose: `P1PickMouse` (the pick's selection
   stays), `F3Round4` (the menu's selection stays), `M1Dialogs` (completion selection; the horizontal bound is
   `maxScrollCol`), `V5Polish` (the distance helper replaces `wheelPts`). `ResizeScroll` (QA10-FE101's test)
