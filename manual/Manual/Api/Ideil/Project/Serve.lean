@@ -22,6 +22,9 @@ shortTitle := "Project.Serve"
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:*
 {ref "arch-sites"}[Blueprints and Sites]
 
+*Proved properties:* {ref "proved-IdeilProofs.Serve"}[The static site server]
+(`resolvePath_no_dotdot`)
+
 {apiModule Ideil.Project.Serve}
 
 # Types
