@@ -135,13 +135,12 @@ def alias_target(volume, relpath, volume_name, mount_path=None):
     st = os.lstat(full)
     if not stat.S_ISREG(st.st_mode):
         raise LayoutError(f"{full}: not a regular file")
-    folders, cur = [], os.path.dirname(full)
-    while os.path.realpath(cur) != os.path.realpath(volume):
-        fst = os.lstat(cur)
+    folders = []  # the CNIDs of the enclosing folders, nearest first, the root left out
+    for k in range(len(parts) - 1, 0, -1):
+        fst = os.lstat(os.path.join(volume, *parts[:k]))
         if not stat.S_ISDIR(fst.st_mode):
-            raise LayoutError(f"{cur}: not a folder")
+            raise LayoutError(f"{'/'.join(parts[:k])}: not a folder")
         folders.append(fst.st_ino)
-        cur = os.path.dirname(cur)
     parent = os.lstat(os.path.dirname(full))
     return AliasTarget(
         volume_name=volume_name, volume_created=os.stat(volume).st_birthtime,
