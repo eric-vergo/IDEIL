@@ -296,8 +296,8 @@ tag := "sessions"
 
 For each folder, IDEiL remembers the open tabs with their cursor and scroll positions, the active
 tab, and the layout (which panes are shown and their sizes). Opening the folder again restores
-them. The sizes are kept in points, as the app lays its panes out, so a side bar comes back at the
-same width on screen whatever the editor's font size, and two editor groups come back in the
+them. The sizes are kept in points, as the app lays its panes out, so a side bar comes back at
+the same width on screen whatever the editor's font size, and two editor groups come back in the
 proportion they had, in a window of any width. The terminal editor reads the same file and shows
 the panes at the columns those points give at the default font; a session saved by an older
 IDEiL still opens. A tab with unsaved changes is restored from the file on disk (its edits are in the
