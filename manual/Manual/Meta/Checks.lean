@@ -105,8 +105,24 @@ def ledgerFunctions (purity : String) : Array (String × String) := Id.run do
         unless f.isEmpty do out := out.push (path, f)
   return out
 
+/-- Whether `path` is a C or Objective-C file (source or header), whose functions `{cfun}` names. -/
+def cSource (path : String) : Bool :=
+  [".c", ".m", ".h"].any (path.endsWith ·)
+
 /-- Whether `c` may be part of a C identifier. -/
 def cIdentChar (c : Char) : Bool := c.isAlphanum || c == '_'
+
+/-- Whether `name` occurs in `line` as a whole word followed (after white space) by `(`. -/
+def callsLike (line name : String) : Bool := Id.run do
+  let cs := line.toList.toArray
+  let ns := name.toList.toArray
+  if ns.isEmpty then return false
+  for i in [0:cs.size] do
+    if i + ns.size ≤ cs.size && (cs.extract i (i + ns.size)) == ns then
+      let before := if i == 0 then ' ' else cs[i - 1]!
+      let after := (cs.extract (i + ns.size) cs.size).toList.dropWhile (· == ' ')
+      if !cIdentChar before && after.head? == some '(' then return true
+  return false
 
 /-- The line (from 1) of the definition of C function `name` in `source`: the first line that
 starts in column 0 with neither `#`, a comment nor white space, names `name` as a whole word
@@ -119,11 +135,7 @@ def cDefinitionLine (source name : String) : Option Nat := Id.run do
     if t.isEmpty || t.endsWith ";" then continue
     let c := t.front
     if c == '#' || c == '/' || c == '*' || c == ' ' || c == '\t' then continue
-    for part in (t.splitOn name).zipIdx.drop 1 do
-      let before := (t.splitOn name)[part.2 - 1]!
-      let okBefore := before.isEmpty || !cIdentChar before.back
-      let after := part.1.trimAsciiStart.toString
-      if okBefore && after.startsWith "(" then return some n
+    if callsLike t name then return some n
   return none
 
 /-- The repository path of module `mod`'s source file: `Ideil.Core.Buffer` →

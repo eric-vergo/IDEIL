@@ -110,10 +110,10 @@ meta def cfun : RoleExpanderOf Unit
     let name ← roleArg args
     let root ← repoRoot
     let rows := ledgerFunctions (← IO.FS.readFile (root / "docs" / "PURITY.md"))
-    let files := rows.filter (·.2 == name) |>.map (·.1)
+    let files := rows.filter (fun (p, f) => f == name && cSource p) |>.map (·.1)
     let some (path : String) := files[0]?
       | throwError "`{name}` is not a function of the purity ledger (docs/PURITY.md, the last \
-          cell of a row): renamed, removed, or a typo?"
+          cell of a C or Objective-C file's row): renamed, removed, or a typo?"
     unless files.size == 1 do
       throwError "`{name}` is in the purity ledger for several files ({", ".intercalate
         files.toList}); name the file with `\{file}` instead"
