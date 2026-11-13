@@ -17,8 +17,13 @@ Branch `wt-tx9` in `../IDEIL-wt-tx9`, from `e5c2be6d`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Lexer
-- [ ] 2. Math scanner
-- [ ] 3. Tests, parent run
+- [x] 1. Lexer (`4366c368`): `scanAttr` stops at comment openers and steps over strings; `attrStep`;
+      `State.blockComment`'s third field `attr` (default 0)
+- [x] 2. Math scanner: no change needed (it matches `.blockComment ..`, so the continued docstring is
+      a block comment to it)
+- [x] 3. Tests: `LeanTests/AttrMath.lean` (in `ideil-gui-test`), 19 checks; branch 3267 passed 0
+      failed. Parent run (throw-away worktree `../IDEIL-wt-tx9-base` at `e5c2be6d`, three-argument
+      `.blockComment` written with two there): 16 of the module's checks fail, among them the
+      property test (`.attribute 0` start state pushes an empty span)
 - [ ] 4. PNT count
 - [ ] 5. Docs, gates, quick QA, merge
