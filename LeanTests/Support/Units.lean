@@ -28,8 +28,8 @@ unit without anyone listing it. What runs is picked by the environment:
   `IDEIL_TIMING_LOCK_WAIT` seconds in all, default 120, the rest measure without it). A timing
   unit is one whose function's last name component contains `timing` (`V1Pixel.timing`,
   `ThDesigner.runTiming`): its checks bound a measured time. When one of its checks fails while
-  the 1-minute load average is above `IDEIL_TIMING_MAX_LOAD` (default 33), or without the lock,
-  the unit runs once more; when it then still fails so, each failed check prints
+  the 1-minute load average is above `IDEIL_TIMING_MAX_LOAD` (default: the core count), or
+  without the lock, the unit runs once more; when it then still fails so, each failed check prints
   `NOT COMPARABLE: <name> (<why>)` on stderr and counts as not comparable instead of failed
   (`notComparable`); a failure at or below that load under the lock is a failure.
 * `IDEIL_TEST_UNITS=a,b,…`: the units whose function is named `a`, `b`, … (the whole name or its
@@ -105,11 +105,16 @@ def UnitPick.runs (p : UnitPick) (name : String) (i : Nat) : Bool :=
     let short := ".".intercalate (parts.drop (parts.length - 2))
     ns.contains name || ns.contains short
 
-/-- The 1-minute load average limit of the timing stage (`IDEIL_TIMING_MAX_LOAD`, default 33). -/
+/-- The 1-minute load average limit of the timing stage (`IDEIL_TIMING_MAX_LOAD`, default the
+number of cores: above it the processes wait for a core, and a measured time measures the wait). -/
 def timingMaxLoad : IO Float := do
   match (← IO.getEnv "IDEIL_TIMING_MAX_LOAD").bind String.toNat? with
   | some n => return n.toFloat
-  | none => return 33
+  | none =>
+    try
+      let out ← IO.Process.output { cmd := "/usr/sbin/sysctl", args := #["-n", "hw.ncpu"] }
+      return (out.stdout.trimAscii.toString.toNat?.getD 8).toFloat
+    catch _ => return 8
 
 /-- Run `act` holding its checks back; the held checks. When `act` throws, the checks it made are
 counted as they are and the error goes on. -/

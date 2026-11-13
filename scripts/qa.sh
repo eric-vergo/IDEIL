@@ -15,7 +15,7 @@
 # stderr go to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line).
 # The stub suite runs as IDEIL_GUI_SHARDS (4) shards `gui-<k>` that share out its units, and its timing checks in
 # `gui-timing` under the machine-wide timing lock: a failure there while the load stays above IDEIL_TIMING_MAX_LOAD
-# (33) is `gui-timing=ok(not comparable: <checks>)` (docs/decisions/WP7-FX9-gate-speed.md).
+# (default: the core count) is `gui-timing=ok(not comparable: <checks>)` (docs/decisions/WP7-FX9-gate-speed.md).
 # A retry covers a failed check that depends on timing (a wait that ran out under load), not a stage that ran past its
 # limit for lack of headroom: every limit is at least 1.5 times the longest run seen beside other gates
 # (docs/decisions/WP7-FX6-stage-limits.md, WP7-FX9-gate-speed.md), so `ok(retried)` means a check failed. The
@@ -99,7 +99,7 @@ if [ $FAILED -eq 0 ]; then
   # as they go (LeanTests/Support/Units.lean: each unit runs in the shard that claims it first, the costliest
   # first by the last run's unit times), each under a throwaway HOME that must stay empty
   # (scripts/home-leak-check.sh, QA6-506); its timing units in one stage, one after the other, each under the
-  # machine-wide timing lock, a failure above load IDEIL_TIMING_MAX_LOAD (33) reported not comparable
+  # machine-wide timing lock, a failure above load IDEIL_TIMING_MAX_LOAD (the core count) reported not comparable
   rm -rf "$GUI_CLAIMS"
   for k in $(seq 1 "$GUI_SHARDS"); do
     tstage "gui-$k" 150 bash scripts/home-leak-check.sh env IDEIL_TEST_SHARD="$k/$GUI_SHARDS" \

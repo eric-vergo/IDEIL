@@ -320,10 +320,11 @@ module costs, and together they run every unit once; the gate checks that the cl
 unit. Each shard runs under a throwaway home directory that must stay empty, so the home-leak
 guard covers every check while the suite runs once.
 
-A unit whose function's name ends in `timing` bounds a measured time. These run in one stage of
-their own, `gui-timing`, one after the other, each under the machine-wide timing lock
-(`/tmp/ideil-timing.lock`), started once the other stages have started and few still run. When
-such a check fails while the load average stays above 33, its unit runs once more; when it fails
+A unit whose function's last name component contains `timing` bounds a measured time. These run
+in one stage of their own, `gui-timing`, one after the other, each under the machine-wide timing
+lock (`/tmp/ideil-timing.lock`), started once the other stages have started and few still run. When
+such a check fails while the load average stays above the number of cores (the processes then wait
+for a core, and a measured time measures the wait), its unit runs once more; when it fails
 again above that load it is reported *not comparable* instead of failed (the stage passes and names
 it); at or below that load a failure fails the gate.
 

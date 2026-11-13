@@ -47,7 +47,7 @@ gates `gui-test` passed its 300 s limit, and timing checks failed under load and
    is a timing unit; the checks that bound a measured time moved into such functions (list below) and run
    in `gui-timing`, one unit after the other, each under the machine-wide timing lock, started by
    `par.py` once every other stage has started and at most two still run. A failure while the load stays
-   above 33 (`IDEIL_TIMING_MAX_LOAD`), or without the lock (other runs held it more than 120 s in all,
+   above the core count (`IDEIL_TIMING_MAX_LOAD`; above it the processes wait for a core), or without the lock (other runs held it more than 120 s in all,
    `IDEIL_TIMING_LOCK_WAIT`), runs the unit once more and is then reported `not comparable`, named in the
    stage's result, as `th-provenance`'s timing checks already did; at or below that load under the lock a
    failure fails the gate. `th-provenance` keeps its other checks (`IDEIL_TH_NO_TIMING=1`). The unit suite's
@@ -58,12 +58,17 @@ gates `gui-test` passed its 300 s limit, and timing checks failed under load and
    clone), a waiting heavy stage letting light ones start; `--late` for the timing stage. Alternative: a
    fixed lower worker count: slower on a quiet machine for no gain.
 
-## Checks moved (the count is the same: before 4,128 in `gui-test` + 108 in `th-provenance` = 4,236 distinct
-checks; after 4,100 in the shards + 33 in `gui-timing` + 103 in `th-provenance` = 4,236)
+## Checks moved
+
+The count is the same. On the branch point: 4,128 checks in `gui-test` + 108 in `th-provenance` = 4,236; after:
+4,100 in the shards + 33 in `gui-timing` + 103 in `th-provenance` = 4,236, the same names. On the merged head
+(main added `FarJump`): main's `gui-test` 4,238 + `th-provenance` 108 = 4,346; after: 4,203 in the shards + 40
+in `gui-timing` + 103 in `th-provenance` = 4,346; the whole suite in one process (4,243, the 5 theme timing
+checks now among its units) has the same names as the shards and `gui-timing` together.
 
 | From | To (timing unit) | Checks |
 |---|---|---|
-| `LargeFileKeys.run` | `LargeFileKeys.timing` (renamed: every check is a time ratio) | 10 |
+| `LargeFileKeys.run` and `FarJump.run` (`FarJump.runWithKeys`) | `FarJump.timingWithKeys` (`LargeFileKeys.timing`, then `FarJump.run`: most of their checks are time ratios on the same 500,001-line file) | 17 |
 | `R6M1Math.run` | `R6M1Math.timing` | 1 |
 | `R6M2Math.run` | `R6M2Math.timing` | 1 |
 | `V6Pages.run` | `V6Pages.infoTiming` | 1 |
@@ -87,6 +92,8 @@ a larger fixture; it has not failed in a gate).
 
 ## Defaults taken, pending the owner's review
 
-- Four shards; the timing load limit stays 33, as the existing timing checks use; the lock wait 120 s.
+- Four shards; the timing stage's load limit is the core count (24 here): the checks' own limit, 33, let
+  three of them fail at load 26 beside other agents' work (R6M2's frame 10.9 ms against 9, TH14's and TH5's
+  p95); the lock wait 120 s.
 - A timing failure without the timing lock (other runs held it) is reported not comparable, like one above
   the load limit.
