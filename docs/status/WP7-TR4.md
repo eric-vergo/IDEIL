@@ -30,4 +30,9 @@ Branch `wt-tr4` in `../IDEIL-wt-tr4`, from `bfbf3a99`. Model: Opus.
       `StderrLogTest` 3 of 4 fail there (the terminal's link test passes: it already used `O_NOFOLLOW`)
 - [x] 4. Docs (`dd49fb56`): SECURITY / HARDENING rows, BUGS, FEATURES, decision file
       `docs/decisions/WP7-TR4-logs-recovery-caps.md`, guide, architecture, PURITY + chapter, API pages
-- [ ] 5. Gates with main merged: build, test executables, `qa.sh --quick`
+- [x] 5. Gates with main merged (main still `bfbf3a99`, nothing to merge): `lake build --wfail`, `ideil-test`,
+      `ideil-gui-test` (3208 passed), `home-leak-check`, pty `test_crash` / `test_f6_signals` / F1b scenarios,
+      `t1b.sh recover` PASS; `qa.sh --quick` → QA PASS at `3d4ce87e` (an earlier run had `engine-unit` time out
+      under load and pass on its retry, and `docs` fail on missing coverage rows, fixed in `3d4ce87e`)
+
+Not run (end-of-round batch): `accept.sh`, the golden suite, the other `t1b.sh` flows.
