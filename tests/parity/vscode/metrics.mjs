@@ -6,6 +6,7 @@
 // large (M6), lean (M5 M7 M8 M9 M10 on a Rokicki copy), load (M10 alone, same copy), pnt (M11 M12 M8
 // on a PrimeNumberTheoremAnd copy), probe (prints what the page and the trace expose; for adapting selectors to a new pin),
 // scrollobs (observations of scrolling and layout details: partly visible rows, presses on them, sash drags, panel height),
+// smoothobs (editor.smoothScrolling on: which inputs are eased, the duration, the curve, a notch during an ease),
 // hotexit (what VS Code does with unsaved buffers on a kill, a quit and a restart: hotexit.mjs).
 // Each writes <out>/<session>.json: { session, pin, display, metrics: { Mx: {...} } } with the raw
 // samples, their stats (median, p90, p95, min, max) and a `method` / `sees` / `blind` text per metric.
@@ -924,6 +925,87 @@ async function scrollObs(o, s, res) {
     method: 'CDP mouse and wheel events and DOM rectangles in the page: list rows from .monaco-list-row, editor lines from .view-line, sashes pressed at their edge (offset 0) and 3 px into them' };
 }
 
+// Samples, every animation frame for `ms`, the scroll position of `kind` ('editor': the active
+// editor's lines, 'tree': the Explorer's rows) while `work` runs: [[ms from the sampler's start,
+// px], ...] (the position is minus the CSS `top` the scrollable element gives its content).
+async function sampleDuring(s, kind, ms, work) {
+  await d.inPage(s, ({ kind, ms }) => {
+    const sel = kind === 'editor' ? '.editor-group-container.active .monaco-editor .lines-content'
+      : '.explorer-folders-view .monaco-list-rows';
+    window.__fe17 = []; const t0 = performance.now();
+    const read = () => { const e = document.querySelector(sel); return e ? -parseFloat(e.style.top || '0') : null; };
+    const f = () => { const t = performance.now() - t0; window.__fe17.push([Math.round(t * 100) / 100, read()]); if (t < ms) requestAnimationFrame(f); };
+    window.__fe17.push([0, read()]); requestAnimationFrame(f);
+  }, { kind, ms });
+  const t0 = performance.now();
+  await work(t0);
+  await sleep(Math.max(0, ms - (performance.now() - t0)) + 50);
+  return d.inPage(s, () => window.__fe17);
+}
+
+// The frames of a sample that moved: the first and last change, the travel, the duration, and the
+// progress (0..1 of the travel) of every frame between, with the cubic ease-out's value at the same
+// time fraction beside it (VS Code's `easeOutCubic`, measured against the first and last change).
+function easeOf(samples) {
+  const ps = samples.filter((p) => p[1] !== null);
+  if (ps.length < 2) return null;
+  const p0 = ps[0][1]; const pn = ps[ps.length - 1][1];
+  let a = ps.findIndex((p) => p[1] !== p0); if (a < 0) return { travel: 0, frames: 0 };
+  let z = ps.length - 1; while (z > 0 && ps[z - 1][1] === pn) z--;
+  const t0 = ps[a - 1][0]; const dur = ps[z][0] - t0; const travel = pn - p0;
+  const prog = ps.slice(a - 1, z + 1).map((p) => {
+    const f = dur > 0 ? (p[0] - t0) / dur : 1;
+    return { t: Math.round((p[0] - t0) * 10) / 10, pos: p[1], progress: Math.round((p[1] - p0) / travel * 1000) / 1000,
+      easeOutCubic: Math.round((1 - (1 - f) ** 3) * 1000) / 1000 };
+  });
+  return { from: p0, to: pn, travel, frames: z - a + 1, firstChangeMs: Math.round((ps[a][0]) * 10) / 10,
+    durationMs: Math.round(dur * 10) / 10, progress: prog };
+}
+
+// Observation session for `editor.smoothScrolling` (and `workbench.list.smoothScrolling`) on: which
+// inputs are eased (a wheel notch, two and three notches during an ease, a trackpad fling, Page Down,
+// Cmd-Down, Go to Line, a press on the scroll bar's track, a notch over the Explorer), the duration,
+// the curve, the frames between the first and last position.
+async function smoothObs(o, s, res) {
+  const ob = {}; const runs = Math.max(1, o.runs);
+  const at = await editorCentre(s);
+  await mouse(s, 'mouseMoved', at.x, at.y);
+  const tryStep = async (name, f) => { step(name); try { ob[name] = []; for (let r = 0; r < runs; r++) ob[name].push(await f()); } catch (e) { ob[`${name}Error`] = String(e).slice(0, 300); } };
+  const ed = (ms, work) => sampleDuring(s, 'editor', ms, work).then(easeOf);
+  const notchAt = async (t0, ms) => { while (performance.now() - t0 < ms) await sleep(1); await wheel(s, at, 7); };
+  await tryStep('notch', async () => { await toTop(s); return ed(600, async (t0) => notchAt(t0, 40)); });
+  await tryStep('notchUp', async () => { await toTop(s); await wheel(s, at, 7 * 6); await sleep(600);
+    return ed(600, async (t0) => { while (performance.now() - t0 < 40) await sleep(1); await wheel(s, at, -7); }); });
+  await tryStep('twoNotches60', async () => { await toTop(s); return ed(700, async (t0) => { await notchAt(t0, 40); await notchAt(t0, 100); }); });
+  await tryStep('threeNotches30', async () => { await toTop(s); return ed(700, async (t0) => { await notchAt(t0, 40); await notchAt(t0, 70); await notchAt(t0, 100); }); });
+  await tryStep('reverse', async () => { await toTop(s); await wheel(s, at, 7 * 6); await sleep(600);
+    return ed(700, async (t0) => { await notchAt(t0, 40); while (performance.now() - t0 < 100) await sleep(1); await wheel(s, at, -7); }); });
+  const fling = Array.from({ length: 60 }, (_, k) => Math.round(30 * 0.93 ** k * 100) / 100);
+  await tryStep('trackpadFling', async () => { await toTop(s);
+    return sampleDuring(s, 'editor', 1200, async () => wheelTrace(s, at, fling, fling.map((_, i) => 40 + i * 8.333))).then((sm) => ({ ...easeOf(sm), raw: sm.length })); });
+  await tryStep('trackpadSmall', async () => { await toTop(s);
+    return sampleDuring(s, 'editor', 900, async () => wheelTrace(s, at, Array(40).fill(1.37), Array.from({ length: 40 }, (_, i) => 40 + i * 8.333))).then((sm) => ({ ...easeOf(sm), raw: sm.length })); });
+  await tryStep('pageDown', async () => { await toTop(s); return ed(600, async () => { await sleep(40); await d.key(s, 'PageDown'); }); });
+  await tryStep('cmdDown', async () => { await toTop(s); return ed(700, async () => { await sleep(40); await d.key(s, 'Meta+ArrowDown'); }); });
+  await tryStep('goToLine', async () => { await toTop(s); await d.key(s, 'Control+g'); await sleep(500); await s.page.keyboard.type('400', { delay: 5 });
+    return ed(700, async () => { await sleep(40); await d.key(s, 'Enter'); }); });
+  await tryStep('scrollbarTrack', async () => { await toTop(s);
+    const sb = await d.inPage(s, () => { const e = document.querySelector('.editor-group-container.active .monaco-editor .scrollbar.vertical'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.5 }; });
+    if (!sb) return null;
+    const r = await ed(700, async () => { await sleep(40); await mouse(s, 'mouseMoved', sb.x, sb.y); await mouse(s, 'mousePressed', sb.x, sb.y, 'left', 1); await mouse(s, 'mouseReleased', sb.x, sb.y, 'left', 0); });
+    await mouse(s, 'mouseMoved', at.x, at.y); return r; });
+  await tryStep('treeNotch', async () => {
+    const many = await d.inPage(s, () => { const r = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find((e) => e.innerText.trim() === 'many');
+      if (!r) return null; const b = r.getBoundingClientRect(); return { x: b.left + 40, y: b.top + b.height / 2, open: r.getAttribute('aria-expanded') }; });
+    if (many && many.open !== 'true') await click(s, many.x, many.y, 800);
+    const tw = await listRows(s, '.explorer-folders-view .monaco-list');
+    const tat = { x: Math.round(tw.viewLeft + 60), y: Math.round(tw.viewTop + 100) };
+    await wheel(s, tat, -2000); await sleep(600);
+    return sampleDuring(s, 'tree', 600, async (t0) => { while (performance.now() - t0 < 40) await sleep(1); await wheel(s, tat, 7); }).then(easeOf); });
+  res.smoothobs = { ...ob, settings: o.extraSettings,
+    method: 'CDP wheel (deltaY 7: a notch, 50 px) and key events; the scroll position read every animation frame from the CSS top of .lines-content (editor) and .monaco-list-rows (Explorer)' };
+}
+
 // Main: runs one session and writes its JSON.
 async function main() {
   const session = process.argv[2];
@@ -942,11 +1024,16 @@ async function main() {
     try { await hotexit(o, res); } catch (e) { res.error = String(e && e.stack || e); }
   } else {
     let args; let file;
-    if (session === 'feel' || session === 'large' || session === 'prepare' || session === 'probe' || session === 'scrollobs') {
+    if (session === 'feel' || session === 'large' || session === 'prepare' || session === 'probe' || session === 'scrollobs' ||
+        session === 'smoothobs') {
       o.project = d.fixtures({ ...o, big500k: session === 'large' });
       if (session === 'scrollobs') {
         obsFixtures(o.project);
         o.extraSettings = { 'terminal.integrated.gpuAcceleration': 'off', 'window.menuStyle': 'custom' };
+      }
+      if (session === 'smoothobs') {
+        obsFixtures(o.project);
+        o.extraSettings = { 'editor.smoothScrolling': true, 'workbench.list.smoothScrolling': true };
       }
       fs.writeFileSync(path.join(o.project, 'lean-toolchain'), 'leanprover/lean4:v4.35.0\n');
       file = session === 'large' ? null : 'big5k.lean';
@@ -998,6 +1085,7 @@ async function main() {
       }
       if (session === 'pnt') await pnt(o, s, res, log);
       if (session === 'scrollobs') await scrollObs(o, s, res);
+      if (session === 'smoothobs') await smoothObs(o, s, res);
     } catch (e) {
       res.error = String(e && e.stack || e);
     } finally {

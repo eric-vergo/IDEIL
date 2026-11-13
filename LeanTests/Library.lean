@@ -12,8 +12,9 @@ import LeanTests.TrustPrompt
 Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 
 1. **The catalogue** (`mac/library/catalogue.txt`, `Catalogue.parse`): it reads without a
-   problem; Mathematics in Lean is the one item with Get; the two bundled books are `included`;
-   Functional Programming in Lean waits for its author; the games are links. No row but a `get`
+   problem; Mathematics in Lean is the one item with Get; the bundled Language Reference is
+   `included`, Theorem Proving in Lean a link until it is bundled (decision 86); Functional
+   Programming in Lean waits for its author; the games are links. No row but a `get`
    one offers **Get** in any state of the page (and `Library.actions_get_only` proves it). The
    parser's rules: a `get` row without a licence or with a source that is not `https://` is a
    link, bad and repeated ids are dropped, unknown settings reported; Update's tag.
@@ -64,8 +65,8 @@ def catalogue (check : Check) : IO Unit := do
   let kind (id : String) := (items.find? (·.id == id)).map (·.kind)
   check "LB3 catalogue: Mathematics in Lean is the one item with Get"
     ((items.filter (·.kind == .get)).map (·.id) == #["mil"]) s!"{items.map (·.id)}"
-  check "LB3 catalogue: the two bundled books are included, FPIL waits, the games are links"
-    (kind "tpil" == some .included && kind "reference" == some .included &&
+  check "LB3 catalogue: the Reference is included, TPIL a link, FPIL waits, the games are links"
+    (kind "tpil" == some .link && kind "reference" == some .included &&
       kind "fpil" == some .waiting &&
       (items.filter (·.group == "Games")).all (·.kind == .link) &&
       (items.filter (·.group == "Games")).size ≥ 1) s!"{items.map fun i => (i.id, repr i.kind)}"
@@ -157,7 +158,8 @@ def page (items : Array LibraryItem) (dir : String := "/lib")
     (installed : Array LibraryInstalled := #[]) : State × Array Cmd :=
   let s : State := { docs := #[{}], cols := 140, rows := 60 }
   let (s, c1) := cmd s .libraryOpen
-  let (s, c2) := evs s [.app (.libraryScanned { items, dir, lean := "4.35.0", installed })]
+  let (s, c2) := evs s [.app (.libraryScanned
+    { items, dir, lean := "4.35.0", installed, books := #["reference"] })]
   (s, c1 ++ c2)
 
 /-- 4. The page in the reducer. -/
@@ -254,8 +256,8 @@ def reducer (check : Check) : IO Unit := do
   check "LB3 link: Open in Browser opens the page, nothing is fetched"
     (cs.any (· matches .openUrl _) && !hasJob cs (· matches .libraryFetch ..) &&
       l.overlay.isNone) s!"{repr cs}"
-  let tpil := (items.findIdx? (·.id == "tpil")).getD 0
-  let (_, cs) := keys (s.librarySelect tpil 0) [.enter]
+  let refIdx := (items.findIdx? (·.id == "reference")).getD 0
+  let (_, cs) := keys (s.librarySelect refIdx 0) [.enter]
   check "LB3 included: Open is Help: Documentation" (hasJob cs (· == .serveDocs)) s!"{repr cs}"
   -- downloads off: no Get, the note says why
   let (off, _) := page items ""

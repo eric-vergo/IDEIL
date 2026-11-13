@@ -264,7 +264,9 @@ def accept (w : WheelState) (m : Mouse) : WheelState :=
 /-- The event's signed distance in wheel units (+ down / right); `fast` lets Option
 multiply it. -/
 def distance (w : WheelState) (m : Mouse) (fast : Bool := true) : Int :=
-  let d : Int := Wheel.distanceU m.amount (m.amount == 0 || w.physical) (fast && m.mods.alt)
+  -- an eased notch's frame (`Mouse.easedPt`): its points as they are
+  let d : Int := if m.easedPt > 0 then m.easedPt * Wheel.unitsPerPt else
+    Wheel.distanceU m.amount (m.amount == 0 || w.physical) (fast && m.mods.alt)
   if m.kind == .wheelUp || m.kind == .wheelLeft then -d else d
 
 /-- Surface `sf`, whose rows are `lineU` wheel units high, takes wheel event `m`: the

@@ -38,8 +38,8 @@ that took the last event has travelled less than its whole rows); `sp` is the ed
 position in hundredths of a point (`State.scrollPos`: `sl` rows of the cell height and the part of
 a row below them, which a text tab with pixel chrome scrolls by); `lp` is the scroll position in
 hundredths of a point of the pane or list the last wheel event scrolled (`paneField`: the tree, a
-panel list, the quick pick, the hover, the infoview, Welcome), `-` when that was the editor or
-nothing. A main frame's `ftc` line
+panel list, the quick pick, the hover, the infoview, Welcome, the completion list, the build
+output, the Library page), `-` when that was the editor or nothing. A main frame's `ftc` line
 comes right before its `ft` line. A main frame's `t0` is taken right after its step's event poll
 (`Backend.gatherInput`), so the live frames of a resize inside that poll are not counted as the
 frame's work.
@@ -147,6 +147,17 @@ def paneField (st : State) : String :=
       | none, some (_, sc) => some (sc * VsM.rowH * 100)
       | none, none => none
     | some .pick => pick
+    | some .completion => st.completion?.map fun c =>
+      (c.scroll * max 1 ((st.pxGeom.map (·.cellH)).getD 100 / 100) + c.scrollSub) * 100
+    | some .panelBuild =>
+      let body := st.buildBodyRows (layout st).panel.h
+      some (st.build.firstLine body * st.rowHund + st.build.subShown body)
+    | some .library =>
+      let h := (Library.area (layout st)).h
+      let rs := Library.rows st.library
+      let t := Library.top st h
+      some (((List.range t).foldl (fun a j => a + PxLibrary.scrollH rs j) 0 +
+        Library.subShown st h) * 100)
     | some .hover => st.hover?.map (·.scrollPt * 100)
     | some .infoview => some (st.cur.info.scroll * st.rowHund + st.cur.info.subShown)
     | some .welcome =>

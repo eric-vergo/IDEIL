@@ -160,6 +160,7 @@ command	searchToggleCase	find-in-files
 command	searchToggleWord	find-in-files
 command	searchToggleRegex	find-in-files
 command	toggleMathPreview	math-settings
+command	toggleSmoothScrolling	smooth-scrolling
 command	helpDocs	help-menu
 command	helpAbout	help-menu
 
@@ -448,6 +449,9 @@ pending	Generated blueprint site's dependency graph laid out when the site is ge
 pending	Generated blueprint site's API entries	blueprint-generated-site
 pending	Generated blueprint site's Project Stats headline	blueprint-generated-site
 # BP4b end
+# LB2 begin
+pending	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
+# LB2 end
 # LB3 begin
 command	libraryOpen	library
 command	libraryAccept	library
@@ -478,6 +482,10 @@ pending	Pixel scrolling in the panes, the lists and the other tab kinds (GUI)	ar
 pending	The row a view cuts and the ends, as VS Code (GUI)	arch-ui-pane-scroll
 mouse	19 Point layout (FE13b)	window-layout
 # FE13b end
+# FE17 begin
+pending	The last surfaces by points (GUI)	arch-ui-pane-scroll
+pending	Smooth scrolling (GUI	arch-ui-smooth-scroll
+# FE17 end
 # TX4 begin
 pending	Rendered math laid out in Lean (GUI)	arch-ui-math-lean
 # TX4 end
@@ -498,3 +506,5 @@ pending	Theme designer's light and dark pair	theme-editor
 pending	Theme designer's Pair view	theme-editor
 pending	Following the macOS appearance	theme-follow
 # TH9 end
+pending	Math in hovers and the infoview	arch-ui-math-panes
+pending	Layout cache of the infoview	arch-ui-math-panes

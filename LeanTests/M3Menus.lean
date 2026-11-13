@@ -98,6 +98,9 @@ def exempt : Array (Command × String) := #[
   -- the Search tab's header
   (.searchToggleCase, "button"), (.searchToggleWord, "button"), (.searchToggleRegex, "button"),
   (.toggleMathPreview, "palette (an experimental setting until the QA pass)"),
+  -- FE17 begin
+  (.toggleSmoothScrolling, "palette (a setting, as VS Code's editor.smoothScrolling)"),
+  -- FE17 end
   -- TR7 begin
   (.trustManage, "palette; the restricted-mode banner's Trust…"),
   (.trustGrant, "hidden: the trust prompt's Trust button"),

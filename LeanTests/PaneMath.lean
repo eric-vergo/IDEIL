@@ -1,0 +1,422 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.PaneScroll
+import LeanTests.TexBackend
+import LeanTests.Support
+
+/-!
+# Formulas in hovers and the infoview, and the panes' layout cache
+
+Run from `LeanTests/Gui.lean`'s `main` (`IDEIL_TX6_ONLY=1`: these checks alone;
+`docs/decisions/WP7-TX6-pane-math.md`):
+
+1. **infoview**: a message's inline formula is drawn by LeAnTeX over its cells, a display formula is
+   a block of its rows; a formula LeAnTeX rejects shows its source (engine `lean`) or goes to KaTeX
+   (`auto`); the engine `katex` asks KaTeX for every one; the terminal shows the text as it is;
+   a theme change recolours them in the same frame.
+2. **hover**: a docstring's formulas are inline boxes on the text's baseline, a line as high as its
+   tallest formula, a display formula a centred block, drawn as glyph ops inside the box with their
+   masks for the shell; recoloured in the same frame; a formula LeAnTeX rejects shows its source.
+3. **links**: a press on the hover's `Go to Definition` row runs it at every scroll offset of a
+   docstring whose lines have formulas of different heights; a press on the contents does not.
+4. **cache**: a cached layout equals a fresh one (the infoview over generated states, contents,
+   widths and themes; the preview at every width; the hover); an unchanged pane hands the frame
+   the very layout it kept; scrolling the infoview, the preview or the hover lays nothing out, so
+   a frame's layout cost does not grow with the content's length while it is only scrolled.
+5. **timing** (`scrollTiming`, a timing unit): a scrolled frame's cost against the content's length;
+   with `IDEIL_TX6_TIMING=1` printed: opening a hover with ten formulas and an infoview
+   update with fifty, against the same contents without formulas.
+-/
+
+namespace LeanTests.PaneMath
+
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check)
+
+private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
+
+/-- A GUI state (pixel chrome, the math preview on, engine `engine`) with the infoview shown on
+`msgs` at line 0. -/
+def infoState (msgs : Array String) (engine : MathEngine := .lean) : State :=
+  let s := LeanTests.TexBackend.lean "def a := 1\ndef b := 2" engine
+  let diags := msgs.map fun m =>
+    ({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .info, message := m } : Diag)
+  R6B5aHit.run1 (s.setDiagnostics diags) .toggleInfoview
+
+/-- The rows of the infoview as text. -/
+def rowText (s : State) : Array String :=
+  Infoview.rowStrings (Infoview.buildAll s.infoState s.theme s.infoWidth).rows
+
+/-- The formulas of a frame inside the infoview's rectangle. -/
+def infoFormulas (s : State) : Array FormulaDraw :=
+  let rc := (layout s).infoview
+  (render s s.cols s.rows).formulas.filter fun d => rc.x ≤ d.x && d.x < rc.x + rc.w
+
+private def infoChecks (check : Check) : IO Unit := do
+  let msg := "the square $x^2$ and the sum\n$$\\sum_{i<n} i = \\frac{n(n-1)}{2}$$\nthat is all"
+  let s := infoState #[msg]
+  let fs := infoFormulas s
+  check "infoview: an inline and a display formula of a message drawn by LeAnTeX"
+    (fs.size == 2 && fs.any (·.place == 1) && fs.any (·.place == 2) &&
+      fs.all (·.color == s.theme.editor.fg)) s!"{fs.map (·.place)}"
+  let rows := rowText s
+  check "infoview: the inline formula over no-break spaces, the source gone"
+    (rows.any (has · "the square \u00A0") && !rows.any (has · "$x^2$") &&
+      rows.any (has · "that is all")) s!"{rows}"
+  let blk := fs.find? (·.place == 2)
+  check "infoview: the display formula takes rows of its own (its laid-out height)"
+    (blk.any (·.h ≥ 2)) s!"{blk.map (·.h)}"
+  -- a formula LeAnTeX rejects: its source (engine `lean`), KaTeX's bitmap asked (`auto`)
+  let bad := "broken $\\frac{a}$ here and $y$"
+  let sl := infoState #[bad]
+  check "infoview: a formula LeAnTeX rejects shows its source, the others drawn (engine lean)"
+    ((rowText sl).any (has · "$\\frac{a}$") && (infoFormulas sl).size == 1 &&
+      sl.mathRequests.2.isEmpty) s!"{rowText sl}"
+  let sa := infoState #[bad] (engine := .auto)
+  check "infoview: with `auto` it goes to KaTeX, as in the editor"
+    (sa.mathRequests.2.map (·.tex) == #["\\frac{a}"]) s!"{sa.mathRequests.2.map (·.tex)}"
+  let sk := infoState #[msg] (engine := .katex)
+  check "infoview: the engine katex asks KaTeX for every formula, LeAnTeX draws none"
+    (sk.mathRequests.2.size == 2 && (infoFormulas sk).isEmpty) s!"{sk.mathRequests.2.size}"
+  -- the terminal: the message as it is
+  let st := { s with pxGeom := none }
+  let plain := (Infoview.messageLines s.theme
+    { start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .info, message := msg }).size
+  check "terminal: the infoview's message text as it is (no formulas)"
+    ((rowText st).any (has · "$x^2$") && st.infoState.look?.isNone && plain == 3) ""
+  -- a theme change recolours them in the same frame
+  let light := R6B5aHit.settle (s.setTheme ThemeSpec.light2026)
+  check "infoview: a theme change recolours the formulas in the same frame"
+    (light.theme.editor.fg != s.theme.editor.fg && (infoFormulas light).size == 2 &&
+      (infoFormulas light).all (·.color == light.theme.editor.fg)) ""
+  -- the composed frame draws glyphs inside the infoview's tile
+  let fr := PxFrame.screen s (render s s.cols s.rows)
+  let some p := (layout s).px | check "infoview: geometry" false ""; return
+  let some t := p.tiles.find? (·.name == "infoview") | check "infoview: tile" false ""; return
+  let r := p.tileRect t
+  check "infoview: the formulas are glyph ops inside the infoview's tile"
+    (fr.chrome.any fun | .glyph x y _ _ _ _ _ _ => r.x * 100 ≤ x && x < (r.x + r.w) * 100 &&
+      r.y * 100 ≤ y && y < (r.y + r.h) * 100 | _ => false) ""
+
+/-! ## The hover -/
+
+/-- A docstring with formulas of different heights (inline, a tall fraction, a display block). -/
+def mathDoc : String :=
+  "The sum of $n$ odd numbers, with $\\frac{\\sqrt{a}}{\\sum_{i}^{n} b_i}$ in a line.\n\n" ++
+  "$$\\sum_{i<n} (2i+1) = n^2$$\n\n" ++
+  String.intercalate "\n\n" ((List.range 12).map fun i =>
+    if i % 3 == 0 then s!"Line {i} with $\\dfrac\{a_{i}}\{b}$ in it."
+    else s!"Line {i}: plain words and $x_{i}$.")
+
+/-- The scene of `PaneScroll` with a mouse hover on `doc` (its link row when `link`). -/
+def hoverScene (doc : String) (link : Bool := true) (s0 : State := PaneScroll.base) : State :=
+  let s0 := { s0 with mathPreview := true, mathEngine := .lean }
+  let h := Hover.ofAnswer { signature := "oddSum (n : Nat) : Nat", doc } ⟨0, 4⟩ (byMouse := true)
+  R6B5aHit.settle { s0 with hover? := some { h with gotoAnchor := link } }
+
+/-- The formula items of a flow. -/
+def formulaItems (f : PxHover.Flow) : Array (Nat × Nat × TexMath.Sized × Bool) :=
+  f.items.filterMap fun | .formula x y z c => some (x, y, z, c) | _ => none
+
+/-- A flow as text (to compare two flows). -/
+def flowText (f : PxHover.Flow) : String :=
+  s!"{f.y} {f.w} " ++ " ".intercalate (f.items.toList.map fun
+    | .text x y t z _ wt => s!"t{x},{y},{t},{z},{wt}"
+    | .rect x y w h _ r => s!"r{x},{y},{w},{h},{r}"
+    | .rule y => s!"h{y}"
+    | .formula x y z c => s!"f{x},{y},{z.width},{z.ascent},{z.descent},{z.ops.size},{c}"
+    | .image x y k w h c => s!"i{x},{y},{k},{w},{h},{c}")
+
+private def hoverChecks (check : Check) : IO Unit := do
+  let s := hoverScene mathDoc
+  let some hg := PxHover.hoverGeo? s | check "hover: geometry" false ""; return
+  let fs := formulaItems hg.flow
+  check "hover: the docstring's formulas laid out by LeAnTeX (inline, tall, display)"
+    (fs.size ≥ 14 && fs.any (·.2.2.2) && hg.flow.formulas.size == fs.size) s!"{fs.size}"
+  -- the tall fraction's line is higher than the same line with a short formula, its text lower
+  let lineOf (f : String) : Option (Nat × Nat) := do
+    let g ← PxHover.hoverGeo? (hoverScene s!"The sum, with {f} in a line.")
+    let y ← g.flow.items.findSome? fun | .text _ y "The" .. => some y | _ => none
+    return (y, g.flow.y)
+  let short := lineOf "$x$"
+  let tallL := lineOf "$\\frac{\\sqrt{a}}{\\sum_{i}^{n} b_i}$"
+  check "hover: a line is as high as its tallest formula (the text on its baseline, lower)"
+    (match short, tallL with
+      | some (y0, h0), some (y1, h1) => y1 > y0 && h1 > h0 + 4
+      | _, _ => false) s!"{short} {tallL}"
+  let texts := hg.flow.items.filterMap fun | .text _ y t .. => some (y, t) | _ => none
+  let words := texts.filter fun (_, t) => t == "odd"
+  let inl := fs.find? fun (_, _, z, c) => !c && z.ascent < 1500
+  check "hover: an inline formula's baseline is the line's text baseline"
+    (match words[0]?, inl with
+      | some (ty, _), some (_, by_, _, _) => by_ > ty * 100 && by_ < ty * 100 + 1900
+      | _, _ => false) ""
+  let ops := PxHover.hoverOps s
+  let b := hg.box
+  let glyphs := ops.filter fun | .glyph .. => true | _ => false
+  let fg := s.theme.fgOr .hover s.theme.popup.fg
+  check "hover: the formulas are glyph ops in the hover's ink, inside the box"
+    (glyphs.size ≥ 4 && glyphs.all fun
+      | .glyph x y _ _ _ c _ _ => c == fg && b.x * 100 ≤ x && x < (b.x + b.w) * 100 &&
+        b.y * 100 ≤ y + 2000 && y < (b.y + b.h) * 100 + 2000
+      | _ => false) s!"{glyphs.size}"
+  check "hover: the surd's mask goes to the shell with the frame"
+    ((PxFrame.screen s (render s s.cols s.rows)).formulas.any (!·.masks.isEmpty)) ""
+  -- recoloured in the same frame
+  let light := R6B5aHit.settle (s.setTheme ThemeSpec.light2026)
+  let fgL := light.theme.fgOr .hover light.theme.popup.fg
+  let gl := (PxHover.hoverOps light).filter fun | .glyph .. => true | _ => false
+  check "hover: a theme change recolours its formulas in the same frame"
+    (fgL != fg && gl.size == glyphs.size &&
+      gl.all fun | .glyph _ _ _ _ _ c _ _ => c == fgL | _ => false) ""
+  -- a formula LeAnTeX rejects: its source
+  let sb := hoverScene "Broken $\\frac{a}$ here."
+  let some hb := PxHover.hoverGeo? sb | check "hover: geometry 2" false ""; return
+  check "hover: a formula LeAnTeX rejects shows its source"
+    ((formulaItems hb.flow).isEmpty && hb.flow.items.any fun
+      | .text _ _ t .. => has t "\\frac{a}" | _ => false) ""
+  -- the math preview off: the docstring as before (no formula)
+  let so := R6B5aHit.settle { hoverScene mathDoc with mathPreview := false }
+  check "hover: with the math preview off its text is as written"
+    ((PxHover.hoverGeo? so).any fun g => (formulaItems g.flow).isEmpty) ""
+
+/-! ## Links in the hover -/
+
+private def linkChecks (check : Check) : IO Unit := do
+  let s0 := hoverScene mathDoc
+  let some hg := PxHover.hoverGeo? s0 | check "links: geometry" false ""; return
+  let some st := hg.status? | check "links: a status row" false ""; return
+  let mx := hg.flow.y - min hg.flow.y hg.view.h
+  let mut bad : Array String := #[]
+  let mut n := 0
+  let mut off := 0
+  while off ≤ mx do
+    let h := (s0.hover?.get!)
+    let s := R6B5aHit.settle { s0 with hover? := some { h with scrollPt := off, maxPt := mx } }
+    let some g := PxHover.hoverGeo? s | bad := bad.push s!"{off}: no geometry"; off := off + 7
+                                        continue
+    -- the link where it is drawn
+    let sl := PaneScroll.press s (st.x + 30) (g.status?.get!.y + 11)
+    n := n + 1
+    if sl.hover?.isSome || sl.focus != .editor then bad := bad.push s!"{off}: link not run"
+    -- the contents: the press is swallowed, the hover stays
+    let sc := PaneScroll.press s (g.view.x + 20) (g.view.y + g.view.h / 2)
+    if sc.hover?.isNone then bad := bad.push s!"{off}: a press on the contents closed it"
+    off := off + 7
+  check s!"links: the hover's link lands where it is drawn at every scroll offset over lines \
+    with formulas of different heights ({n} offsets)" (bad.isEmpty && n ≥ 4 && mx > 100)
+    s!"{bad.extract 0 6} {mx}"
+
+/-! ## The layout cache -/
+
+/-- A small deterministic generator. -/
+private def lcg (x : Nat) : Nat := (x * 1103515245 + 12345) % 2147483648
+
+/-- A generated infoview: goals, messages (some with formulas), collapsed parts, title fields. -/
+private def genInfo (seed : Nat) : Infoview.InfoviewState := Id.run do
+  let mut r := lcg seed
+  let ng := r % 4
+  r := lcg r
+  let goals := (Array.range ng).map fun i =>
+    ({ userName? := if i % 2 == 0 then some s!"c{i}" else none, type := s!"n + {i} = {i} + n",
+       hyps := #[{ names := #["n", "m"], type := "Nat" },
+         { names := #["h"], type := s!"n = {i}" }] }
+      : UIGoal)
+  let nm := r % 5
+  r := lcg r
+  let msgs := (Array.range nm).map fun i =>
+    ({ start := ⟨i, 0⟩, stop := ⟨i, 2⟩, severity := if i % 2 == 0 then .error else .warning,
+       message := if (seed + i) % 2 == 0 then s!"value $x_{i}^2$ is\n$$\\frac\{a}\{b_{i}}$$\nok"
+         else s!"plain message {i} with a long tail of words to wrap around the pane" } : Diag)
+  let collapsed : Array Infoview.Toggle :=
+    if r % 3 == 0 then #[.section .allMessages, .goal 0] else #[.section .allMessages]
+  r := lcg r
+  return { goals := { goals }, messagesAt := msgs, allMessages := msgs, collapsed,
+           pinned := if r % 5 == 0 then some ⟨1, 2⟩ else none, stale := r % 7 == 0,
+           buttons := r % 2 == 0, gui := true, file := "a.lean" }
+
+private def cacheChecks (check : Check) : IO Unit := do
+  -- the infoview: a layout made for one state, asked about many others
+  let s := infoState #[]
+  let lk := s.infoState.look?
+  let themes := #[s.theme, (s.setTheme ThemeSpec.light2026).theme]
+  let mut bad : Array String := #[]
+  let mut hits := 0
+  let mut n := 0
+  for a in [0:24] do
+    let sa := { genInfo a with look? := lk, mathSig := s.mathSig }
+    let wa := 30 + (a * 7) % 50
+    let lay := Infoview.Lay.make sa themes[a % 2]! wa #[] 0
+    for b in [0:24] do
+      let sb := { genInfo (if b % 4 == 0 then a else b) with look? := lk, mathSig := s.mathSig }
+      let sb := if b % 5 == 1 then Infoview.toggle sb (.section .tacticState) else sb
+      let wb := if b % 3 == 0 then wa else 30 + (b * 11) % 50
+      let th := themes[(a + b / 7) % 2]!
+      let sb := { sb with lay? := some lay }
+      n := n + 1
+      let cached := Infoview.buildAll sb th wb
+      if cached != Infoview.buildFresh sb th wb then bad := bad.push s!"{a}/{b}"
+      let sh := Infoview.buildShape sb wb
+      let fr := Infoview.buildFresh sb {} wb
+      if !(sh.toggles == fr.toggles && sh.targets == fr.targets && sh.spans == fr.spans &&
+          sh.roles == fr.roles && sh.lines == fr.lines && sh.rows.size == fr.rows.size) then
+        bad := bad.push s!"shape {a}/{b}"
+      if samePtr cached lay.built then hits := hits + 1
+  check s!"cache: a cached infoview layout equals a fresh one ({n} generated pairs, {hits} hits)"
+    (bad.isEmpty && hits > 0) s!"{bad.extract 0 6}"
+  -- the hover: the kept flow equals a fresh one, and is the one kept while it fits
+  let sh := hoverScene mathDoc
+  let some p := (layout sh).px | check "cache: geometry" false ""; return
+  let w := PxHover.innerOf (PxHover.area p)
+  let h := sh.hover?.get!
+  check "cache: the hover's kept flow equals a fresh one and is handed to the frame"
+    (flowText (PxHover.contentsCached sh p.geom h w) == flowText (PxHover.contents sh p.geom h w) &&
+      (sh.hoverFlow.any fun (_, f) => samePtr f (PxHover.contentsCached sh p.geom h w))) ""
+  check "cache: the hover's kept flow is not used for other contents"
+    (flowText (PxHover.contentsCached sh p.geom { h with doc := "other $y$" } w) ==
+      flowText (PxHover.contents sh p.geom { h with doc := "other $y$" } w)) ""
+  -- the preview: at its width the render's rows, at any other a fresh layout
+  let md := "\n".intercalate ((List.range 300).map fun i => s!"- item {i} with $x_{i}$ in it")
+  let sp := LeanTests.TexBackend.lean md .lean "/w/n.md"
+  let (sp, _) := sp.openPreview false
+  let sp := R6B5aHit.settle sp
+  let d := sp.cur
+  let wsOk := (List.range 12).all fun k =>
+    let w := 20 + k * 9
+    RunMarkdown.layoutAt d w == Infoview.layoutLines d.md.rows w
+  check "cache: the preview's kept layout equals a fresh one at every width"
+    (wsOk && samePtr (RunMarkdown.layoutOf d) d.md.built && d.md.built.rows.size ≥ 300)
+    s!"{wsOk} {d.md.built.rows.size}"
+  let light := (sp.setTheme ThemeSpec.light2026).refreshPreviews
+  check "cache: a theme change renders the preview again"
+    (!samePtr light.cur.md.built d.md.built && samePtr light.cur.md.theme light.theme) ""
+
+/-! ## Scrolling lays nothing out -/
+
+/-- The infoview scene on one message of `n` numbers (an `#eval` of `List.range n`). -/
+def evalScene (n : Nat) : State :=
+  let msg := "[" ++ ", ".intercalate ((List.range n).map toString) ++ "]"
+  let diags := #[({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .info, message := msg } : Diag)]
+  R6B5aHit.run1 (PaneScroll.base.modifyDoc fun d => { d with diagnostics := diags }) .toggleInfoview
+
+/-- The composed frame of `s` (the work a frame does in Lean). -/
+private def frameOf (s : State) : Screen := PxFrame.screen s (render s s.cols s.rows)
+
+private def scrollChecks (check : Check) : IO Unit := do
+  let s0 := evalScene 6000
+  let some p := (layout s0).px | check "scroll: geometry" false ""; return
+  let some t := p.tiles.find? (·.name == "infoview") | check "scroll: tile" false ""; return
+  let r := p.tileRect t
+  let lay0 := s0.cur.info.lay?
+  let mut s := s0
+  let mut same := lay0.isSome
+  for _ in [0:20] do
+    s := PaneScroll.wheel s (r.x + 60) (r.y + 40)
+    same := same && (match s.cur.info.lay?, lay0 with
+      | some a, some b => samePtr a b | _, _ => false)
+  check "scroll: wheeling the infoview lays nothing out (the kept layout, 20 notches)"
+    (same && s.infoState.scroll > 0 &&
+      samePtr (Infoview.buildAll s.infoState s.theme s.infoWidth) lay0.get!.built) ""
+  -- the preview
+  let md := "\n".intercalate ((List.range 900).map fun i => s!"- item {i} of the list")
+  let sp := R6B5aHit.settle ((PaneScroll.base.modifyDoc fun d =>
+    ({ d with buf := Buffer.ofString md, doc := { path := "/w/l.md" } } : EditorDoc).withLang)
+    |>.openPreview false).1
+  let b0 := sp.cur.md.built
+  let tx := (layout sp).text
+  let some pp := (layout sp).px | check "scroll: geometry 2" false ""; return
+  let (px, py) := pp.cellPt pp.tiles (tx.x + 10) (tx.y + 5)
+  let mut sq := sp
+  for _ in [0:20] do sq := PaneScroll.wheel sq px py
+  check "scroll: wheeling the Markdown preview lays nothing out (the render's rows)"
+    (sq.cur.scrollLine > 0 && samePtr sq.cur.md.built b0 &&
+      samePtr (RunMarkdown.layoutAt sq.cur tx.w) b0) s!"{sq.cur.scrollLine}"
+  -- the hover
+  let sh := hoverScene mathDoc
+  let f0 := sh.hoverFlow
+  let some hg := PxHover.hoverGeo? sh | check "scroll: hover" false ""; return
+  let mut sv := sh
+  for _ in [0:5] do sv := PaneScroll.wheel sv (hg.box.x + 30) (hg.box.y + 30)
+  check "scroll: wheeling the hover lays nothing out (the kept flow)"
+    ((sv.hover?.any (·.scrollPt > 0)) && match sv.hoverFlow, f0 with
+      | some (_, a), some (_, b) => samePtr a b | _, _ => false) ""
+
+/-! ## Timing -/
+
+/-- The median of `xs`. -/
+private def median (xs : Array Nat) : Nat := (xs.qsort (· < ·))[xs.size / 2]!
+
+/-- Microseconds of `f` (forced through `k`), median of `n` runs. -/
+private def timeUs {α : Type} (n : Nat) (f : Unit → α) (k : α → Nat) : IO Nat := do
+  let mut xs := #[]
+  for _ in [0:n] do
+    let t0 ← IO.monoNanosNow
+    let v := k (f ())
+    let t1 ← IO.monoNanosNow
+    xs := xs.push ((t1 - t0) / 1000 + v % 1)
+  return median xs
+
+private def timingRun : IO Unit := do
+  -- a hover with ten formulas, and the same words without them
+  let withF := String.intercalate "\n\n" ((List.range 10).map fun i =>
+    s!"Paragraph {i}: the value $\\frac\{a_{i}}\{b+{i}}$ is used here.")
+  let without := String.intercalate "\n\n" ((List.range 10).map fun i =>
+    s!"Paragraph {i}: the value a{i} over b plus {i} is used here.")
+  let opened (doc : String) : State :=
+    let s := { PaneScroll.base with mathPreview := true, mathEngine := .lean }
+    let h := Hover.ofAnswer { signature := "f (n : Nat) : Nat", doc } ⟨0, 4⟩ (byMouse := true)
+    { s with hover? := some h }
+  -- a fresh state each run: the formulas' layouts too (the first time they are seen)
+  let hF ← timeUs 15 (fun _ => let s := (opened withF).prepareFrame; frameOf s)
+    (·.chrome.size)
+  let hN ← timeUs 15 (fun _ => let s := (opened without).prepareFrame; frameOf s)
+    (·.chrome.size)
+  -- an infoview update with fifty formulas, and the same messages without them
+  let msgs (f : Bool) : Array Diag := (Array.range 50).map fun i =>
+    { start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .info,
+      message := if f then s!"m{i}: $x_{i}^2 + \\sqrt\{y_{i}}$" else s!"m{i}: x{i}^2 + sqrt y{i}" }
+  let s0 := { infoState #[] with texCache := {} }
+  let iF ← timeUs 15 (fun _ =>
+    let s := ({ s0 with texCache := {} }.setDiagnostics (msgs true)).prepareFrame; frameOf s)
+    (·.chrome.size)
+  let iN ← timeUs 15 (fun _ =>
+    let s := ({ s0 with texCache := {} }.setDiagnostics (msgs false)).prepareFrame; frameOf s)
+    (·.chrome.size)
+  IO.println s!"tx6 timing: hover open (prepareFrame + frame) with 10 formulas {hF} µs, \
+    without {hN} µs; infoview update with 50 formulas {iF} µs, without {iN} µs (medians of 15)"
+
+/-- The frame's cost while the infoview is only scrolled does not follow the content's length (a
+timing unit: run in the gate's timing stage under the timing lock). -/
+def scrollTiming (check : Check) : IO Unit := do
+  let s0 := evalScene 6000
+  let some p := (layout s0).px | check "scroll timing: geometry" false ""; return
+  let some t := p.tiles.find? (·.name == "infoview") | check "scroll timing: tile" false ""; return
+  let r := p.tileRect t
+  -- the frame's cost does not follow the content's length while scrolled
+  let time (s : State) : IO Nat := do
+    let t0 ← IO.monoNanosNow
+    let mut s := s
+    let mut acc := 0
+    for _ in [0:10] do
+      s := PaneScroll.wheel s (r.x + 60) (r.y + 40)
+      acc := acc + (frameOf s).chrome.size
+    let t1 ← IO.monoNanosNow
+    return (t1 - t0) / 10000 + acc % 1
+  let small ← time (evalScene 600)
+  let big ← time s0
+  IO.println s!"tx6: infoview frame while scrolled: 600 numbers {small} µs, 6000 numbers {big} µs"
+  check "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
+    (big ≤ 3 * small + 3000) s!"{small} {big}"
+  if (← IO.getEnv "IDEIL_TX6_TIMING").isSome then timingRun
+
+/-- Every check of the module (the timing checks: `scrollTiming`). -/
+def run (check : Check) : IO Unit := do
+  infoChecks check
+  hoverChecks check
+  linkChecks check
+  cacheChecks check
+  scrollChecks check
+
+end LeanTests.PaneMath

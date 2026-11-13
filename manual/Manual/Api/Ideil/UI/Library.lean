@@ -75,6 +75,8 @@ tag := "api-Ideil.UI.Library-defs"
 
 {apiDecl Ideil.UI.Library.top}
 
+{apiDecl Ideil.UI.Library.subShown}
+
 {apiDecl Ideil.UI.Library.buttonCells}
 
 {apiDecl Ideil.UI.Library.rowAt}

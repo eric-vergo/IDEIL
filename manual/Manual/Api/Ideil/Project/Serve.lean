@@ -84,6 +84,8 @@ tag := "api-Ideil.Project.Serve-defs"
 
 {apiDecl Ideil.Project.Serve.redirect}
 
+{apiDecl Ideil.Project.Serve.mountOf}
+
 {apiDecl Ideil.Project.Serve.respond}
 
 {apiDecl Ideil.Project.Serve.maxConns}

@@ -88,11 +88,15 @@ tag := "help-menu"
 
 : {menu}[Help ▸ Documentation] — {cmd}[Help: Documentation]
 
-  Opens this manual in a web tab beside your code. It is part of the app and served from your
-  machine, so it works offline; the search box at the top of every page finds pages and
-  declarations by name. While the manual's tab is open, the command (and the *Documentation*
-  button of the activity bar) brings that tab forward on the page it shows. In the terminal editor
-  the manual opens in the viewer window or your browser.
+  Opens the documentation in a web tab beside your code: a page that lists this manual and the
+  Lean books that come with the app (*The Lean Language Reference* for Lean 4.35.0, with its
+  authors, its licence and its source). All of it is part of the app and served from your
+  machine, so it works offline; the search box at the top of every page of the manual or the
+  Reference finds pages and declarations by name, and the *Open in Scratchpad* link after each of
+  the Reference's examples puts its code into the Scratchpad. Links to other sites (the Lean
+  tutorials, a book's source) open in your browser. While the documentation's tab is open, the
+  command (and the *Documentation* button of the activity bar) brings that tab forward on the page
+  it shows. In the terminal editor it opens in the viewer window or your browser.
 
 : {menu}[Help ▸ Library] — {cmd}[Help: Library]
 

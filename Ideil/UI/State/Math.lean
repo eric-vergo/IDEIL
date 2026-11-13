@@ -228,12 +228,62 @@ def mathSized? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option TexMath.
 def texSized? (s : State) (tex : String) (display : Bool) : Option TexMath.Sized :=
   (s.texDrawn? tex display).map fun l => l.sizedAt (s.texEmFor l display) s.mathDpi
 
+/-- The drawing of a formula in a pane of cells (the Markdown preview, the infoview's messages):
+`none` with the math preview off; else a formula's (key, cells, rows), none in the terminal: at
+once for one LeAnTeX draws, once its bitmap is drawn for the others (until then, and when it
+failed, `none`: the caller shows its source or its approximation). -/
+def mathLook? (s : State) : Option Infoview.MathLook :=
+  if !s.mathPreview then none else some fun tex display =>
+    match s.pxGeom with
+    | none => none
+    | some g =>
+      match s.texDrawn? tex display with
+      | some l =>
+        let em := s.texEmFor l display
+        some (TexMath.key tex display, cellsOfPt100 (l.widthAt em) g.cellW,
+          cellsOfPt100 (l.extent em) g.cellH)
+      | none =>
+        match s.mathImgKeyOf? tex display with
+        | some (key, .ready w h) =>
+          some (key, MathImg.cellsFor w g.cellW, MathImg.rowsFor h g.cellH)
+        | _ => none
+
+/-- A fingerprint of what `mathLook?` answers: the engine, the geometry and the bitmaps known
+(`mathGen`); a pane laid out with formulas is laid out again when it changes. -/
+def mathSig (s : State) : UInt64 :=
+  let g := s.pxGeom.getD { winW := 0, winH := 0, cellW := 0, cellH := 0 }
+  let engine : Nat := match s.mathEngine with | .lean => 1 | .katex => 2 | .auto => 3
+  mixHash (hash s.mathGen) (mixHash (hash engine)
+    (mixHash (hash g.fontPt) (mixHash (hash g.cellW) (mixHash (hash g.cellH) (hash g.dpi)))))
+
 /-- The formula LeAnTeX laid out (`z`) drawn in the cell rectangle `x y w h`, placed as an
 `ImageDraw` of its bitmap would be (`place`), cut at `clip`, in the editor's foreground. -/
 def texDraw (s : State) (z : TexMath.Sized) (x y w h place : Nat)
     (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.FormulaDraw :=
   { x, y, w, h, place, clip, width := z.width, ascent := z.ascent, descent := z.descent,
     ops := z.ops, masks := z.masks, color := s.theme.editor.fg }
+
+/-- `scr` with the formulas of one row of a pane of cells (its `math` and `mathBlock` spans,
+`Markdown.LB.math`, `Infoview.messageLines`): the row on screen row `y`, its cell 0 at column `x0`,
+`w` cells wide, cut at `clip`; each drawn by LeAnTeX over its no-break spaces, else as its
+bitmap. -/
+def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat × SpanRef))
+    (x0 y w : Nat) (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.Screen := Id.run do
+  let mut scr := scr
+  for (c0, c1, ref) in spans do
+    if let some key := ref.name? then
+      if ref.isMath && c0 < w then
+        let inl := ref.kind == "math"
+        let (dx, dw) := (x0 + c0, min c1 w - c0)
+        let (dh, place) := (if inl then 1 else max ref.line 1, if inl then 1 else 2)
+        match (TexMath.ofKey? key).bind fun (t, d) => s.texSized? t d with
+        | some z =>
+          scr := { scr with formulas := scr.formulas.push (s.texDraw z dx y dw dh place clip) }
+        | none =>
+          let d : Ideil.Term.ImageDraw :=
+            { src := .mem key, x := dx, y, w := dw, h := dh, place, clip }
+          scr := { scr with images := scr.images.push d }
+  return scr
 
 /-! ### The display map -/
 

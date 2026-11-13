@@ -451,7 +451,8 @@ file := "Build-bundle-and-gate-scripts"
   product by default, the test build (with the test hooks) in `dist/test`/ with --flavour test or
   --test. Why not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign,
   hdiutil, open and cp to assemble a bundle, and must work before any IDEiL binary exists. Licence:
-  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `provenance_check`, `manifest_field`.
+  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `books_problems`, `provenance_check`,
+  `manifest_field`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -1248,7 +1249,10 @@ file := "QA-and-review-tools"
   `precise_lines`, `trackpad_lines`, `trackpad_60_lines`, `trackpad_at`, `drag_lines`, `cpu_lines`,
   `idle_run`, `resize_script`, `stream_lines`, `taps_long_lines`, `stream_at`, `pane_tree_lines`,
   `pane_pick_lines`, `pane_panel_lines`, `pane_info_lines`, `pane_md_lines`, `pane_trackpad_lines`,
-  `pane_trackpad_60_lines`, `pane_script`.
+  `pane_trackpad_60_lines`, `pane_script`, `notches_at`, `cursor_at`, `pane_completion_lines`,
+  `pane_completion_tp_lines`, `pane_completion_tp60_lines`, `pane_build_lines`,
+  `pane_build_tp_lines`, `pane_build_tp60_lines`, `pane_library_lines`, `pane_library_tp_lines`,
+  `pane_library_tp60_lines`, `smooth_lines`, `smooth_idle_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1517,7 +1521,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `half`, `theme`, `cmp1`.
+  `math`, `half`, `theme`, `panes`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 
@@ -1660,14 +1664,15 @@ file := "Test-suites-and-harness"
   (resize, scrolling, typing), large (the 500k-line file), lean (file open, infoview, memory, idle
   CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy),
   scrollobs (observations of scrolling and layout details: rows a view cuts, presses on them, sash
-  drags, the panel's first height); each writes one JSON with raw samples, medians and spread, and
-  per metric what the method sees and cannot see. Why not Lean: Node, not Lean: the Playwright side
-  of the harness (see drive.mjs). Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`,
-  `farJumps`, `windowSize`, `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`,
-  `toTop`, `wheelTrace`, `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`,
-  `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `obsFixtures`, `mouse`,
-  `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`, `termView`, `welcomeView`,
-  `click`, `scrollObs`, `main`.
+  drags, the panel's first height), smoothobs (editor.smoothScrolling on: which inputs ease, the
+  duration, the curve, a notch during an ease); each writes one JSON with raw samples, medians and
+  spread, and per metric what the method sees and cannot see. Why not Lean: Node, not Lean: the
+  Playwright side of the harness (see drive.mjs). Licence: Apache-2.0. Defines `within`, `step`,
+  `waitLineFrom`, `farJumps`, `windowSize`, `resizeTo`, `settle`, `editorCentre`, `wheel`,
+  `scrollTopAfter`, `toTop`, `wheelTrace`, `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`,
+  `m2`, `m3`, `m1`, `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`,
+  `obsFixtures`, `mouse`, `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`,
+  `termView`, `welcomeView`, `click`, `scrollObs`, `sampleDuring`, `easeOf`, `smoothObs`, `main`.
 
 : `tests/parity/vscode/hotexit.mjs` (code)
 

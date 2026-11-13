@@ -816,6 +816,9 @@ test_libs
   -- FE13 begin
   | PaneScrollTests PaneScroll  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
+  -- FE17 begin
+  | SmoothScrollTests SmoothScroll  -- the smooth-scrolling setting and its eases
+  -- FE17 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
@@ -841,6 +844,9 @@ test_libs
   -- TX4 begin
   | TexBackendTests TexBackend  -- the math preview drawn by LeAnTeX
   -- TX4 end
+  -- TX6 begin
+  | PaneMathTests PaneMath  -- formulas in hovers and the infoview, the panes' layout cache
+  -- TX6 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
@@ -876,6 +882,9 @@ test_libs
   -- LB3 begin
   | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- LB2 begin
+  | DocsBooksTests DocsBooks  -- the bundled books in Help: Documentation and the Library
+  -- LB2 end
   -- FX5 begin
   | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
