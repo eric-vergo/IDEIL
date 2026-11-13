@@ -27,10 +27,11 @@ Branch `wt-en1` in `../IDEIL-wt-en1`, from `e5c2be6d`. Model: Opus.
       `0ae1c483`) and load timeouts (`unit`, `gui-test`, `gui-test-home`, `engine-unit`, `pty`, `api`, `docs`);
       each re-run alone passed (`unit` on the second try; `pty` in 1740 s, one test passed on its retry)
 - [x] 6. Main (`9bc7c18c`) merged (`0d31d692`), no conflicts; chapter and api coverage unchanged
-- [ ] 7. `qa.sh --quick` after the merge (it changed `docs/PURITY.md` and `manual/Manual/NonLean.lean`)
+- [x] 7. `qa.sh --quick` after the merge: first at load ≈ 60 FAIL (`unit`, `gui-test`, `pty` timing / timeouts),
+      then at load ≈ 30 **QA PASS** (346 s)
+- [x] 8. Main moved again (`6718e57a`): merged, no conflicts; `qa.sh --quick` re-run (see the hand-back)
 
 ## Scratch outside the repository
 
-`/tmp/en1-beam436` (fixture copy), `/tmp/en1-home` (scratch HOME), `/tmp/en1-new`, `/tmp/en1-web` (fetched Beam
-docs), `/tmp/en1-cli`, `/tmp/en1-lsp*`, `/tmp/en1-mcp1`, `/tmp/en1-elan` (link test), `/tmp/en1-*.log`: removed at
-the end. The toolchain `~/.elan/toolchains/leanprover--lean4---v4.36.0-rc2` stays (EN2, EN3, EN4, TR5 use it).
+All `/tmp/en1-*` scratch (fixture copy, scratch HOME, fetched Beam docs, probe output, the linked ELAN_HOME of
+the TR5 check) removed; only the last QA log is left until the hand-back. The toolchain `~/.elan/toolchains/leanprover--lean4---v4.36.0-rc2` stays (EN2, EN3, EN4, TR5 use it).
