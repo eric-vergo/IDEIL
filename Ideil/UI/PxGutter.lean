@@ -30,9 +30,16 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
   let col := l.gutter.x + numW + 1
   let bulb := st.lightbulbLine?
   let mut out := #[]
+  -- the group's tile: scrolled by part of a row (`PxTile.dy`), its marks move with its rows, the
+  -- row after the text has its marks too, and they are cut at the tile's rectangle
+  let tile? := p.tiles.find? fun t => t.dy > 0 && t.src.contains l.gutter.x l.gutter.y
+  let shownRows := l.gutter.h + (if tile?.isSome then 1 else 0)
+  let ptAt (c r : Nat) : Nat × Nat := match tile? with
+    | some t => p.tilePt t c r
+    | none => p.cellPt p.tiles c r
   -- math preview: the rows of `viewRows` (a display block's rows have no marks)
-  let rows := st.viewRows l.gutter.h
-  for r in [0:l.gutter.h] do
+  let rows := st.viewRows shownRows
+  for r in [0:shownRows] do
     let some (line, sub) := rows.rowAt r | break
     if sub > 0 then continue
     let diags := st.diagsOnLine line
@@ -48,7 +55,7 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
       else if isBulb && !strong then some (Codicon.cp "light-bulb", .rgb 0xFF 0xCC 0x00)
       else none
     if let some (cp, c) := mark? then
-      let (x, y) := p.cellPt p.tiles col (l.gutter.y + r)
+      let (x, y) := ptAt col (l.gutter.y + r)
       out := out.push
         (.icon cp (x - min x 3) (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 9) / 2) 9 c)
     -- the declaration's mark (`Chrome.declGlyph`: `✓` `✓✓` `✗` `?` `!` `⟳`) as a
@@ -59,11 +66,16 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
           | .proved =>
             if g == "✓✓" && numW ≥ (toString (line + 1)).length + 2 then "check-all" else "check"
           | .failed => "error" | .sorry => "question" | .warning => "warning" | .pending => "sync")
-        let (x, y) := p.cellPt p.tiles l.gutter.x (l.gutter.y + r)
+        let (x, y) := ptAt l.gutter.x (l.gutter.y + r)
         let c := match (Chrome.markStyle st.theme k).fg with | .default => st.theme.dim.fg | c => c
         out :=
           out.push (.icon cp x (y + (p.geom.cellH / 100 - min (p.geom.cellH / 100) 12) / 2) 12 c)
-  return out
+  match tile? with
+  | some t =>
+    if out.isEmpty then return out
+    let r := p.tileRect t
+    return #[.clip r.x r.y r.w r.h] ++ out ++ #[.unclip]
+  | none => return out
 
 /-- The painter of the gutter marks in points: a codicon per marked line of each group; empty
 without pixel geometry or icons. -/

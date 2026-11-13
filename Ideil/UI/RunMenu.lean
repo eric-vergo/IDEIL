@@ -65,19 +65,22 @@ def textMenu (s : State) (p : Option Pos) (col row : Nat) (r : Region) : State :
     (reveal := s.cur.lang == .lean && s.cur.kind == .text && s.blueprint.detected)) col row r
 
 /-- A right press (or Shift-F10) at screen cell (col, row): the menu for the region there.
-Nothing opens where there is nothing to offer (the status bar, the message line, borders). -/
-def openContextMenu (s : State) (col row : Nat) : State :=
+Nothing opens where there is nothing to offer (the status bar, the message line, borders). In the
+text, `textRow` is the row drawn under the pointer (`State.textRowOf`; the cell's own row by
+default). -/
+def openContextMenu (s : State) (col row : Nat) (textRow : Option Nat := none) : State :=
   let l := layout s
   match l.hit col row with
   | some .text | some .gutter =>
     let r := (l.hit col row).getD .text
     let tcol := if r == .gutter then l.text.x else col
-    let p? := s.bufPosAt tcol row
+    let trow := textRow.getD row
+    let p? := s.bufPosAt tcol trow
     let inside := match p?, s.selection? with
       | some p, some (a, b) => a ≤ p && p < b
       | _, _ => false
     if inside then { s with focus := .editor }.textMenu p? col row r else
-    let s := s.pressText { kind := .press, button := .left, col := tcol, row } tcol
+    let s := s.pressText { kind := .press, button := .left, col := tcol, row := trow } tcol
     let s := { s with drag := none }
     s.textMenu (if p?.isSome then some s.buf.cur else none) col row r
   | some .sidebar =>

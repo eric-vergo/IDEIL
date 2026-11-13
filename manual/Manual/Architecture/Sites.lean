@@ -15,6 +15,9 @@ import Ideil.Project.Viewer
 import Ideil.Project.BookLinks
 import Ideil.Project.AutoBlueprint
 import Ideil.UI.RunAutoBlueprint
+import Ideil.Project.Library
+import Ideil.UI.RunLibrary
+import Ideil.UI.PxLibrary
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -280,6 +283,67 @@ three more file types ({name}`Ideil.Project.OwnSource.relOk`,
 `.h` file, inside the source tree once links are resolved
 ({ref "own-source"}[Reading IDEiL's Own Source]).
 
+# What the Fork Computes at Build Time
+%%%
+tag := "arch-sites-stats"
+%%%
+
+The Project Stats page ({ref "blueprint-stats"}[the user's view]) and the node view's Axioms row
+are computed by IDEiL's fork of verso-blueprint while it builds the site; IDEiL has no code for
+them and only serves the pages. What the fork computes, and when, decides what the page can be
+trusted to show and what it costs a build:
+
+: With the render model
+
+  The fork's render model is captured once the generator has imported the whole blueprint (the
+  `blueprint_render_model%` default argument of `blueprintMain`). Beside the nodes, the graph and
+  the summary it carries the project statistics, `Informal.Stats.ProjectStats`, saved as the
+  traversal's `stats` overview in the form the fork's `doc/schemas/project-stats.schema.json`
+  describes. From the environment come the project's modules (those whose source lies under the
+  project's root and outside `.lake`), their declarations by kind, and for each node's
+  declarations the axioms Lean's `collectAxioms` finds, classified (a `sorry`, an extra axiom, an
+  axiom that trusts compiled code, the standard three) and memoised per declaration name and
+  environment (`Informal.Data.declarationAxioms`). The axioms are cheap because Lean answers an
+  imported declaration from its module's table of axioms: on the test projects the walk over
+  every node's declarations takes well under a millisecond. From the graph come the nodes by
+  status, overall and per chapter, and the trust ledger.
+
+: When the generator runs
+
+  The files at the root are read again (`refreshStats`), so an edit that no Lean module depends
+  on reaches the page without rebuilding the generator: the README's heading and first paragraph,
+  the licence file and its SPDX guess, `lean-toolchain`, the locked revisions of
+  `lake-manifest.json`, and a scan of every `.lean` file under the root for its blank, comment and
+  code lines. A file is *imported* when its module is in the generator's environment, *compiled*
+  when a library directory of the project holds its `.olean`, and in no build otherwise.
+
+: The headline
+
+  `vbp build` builds the challenge library before the site. The fork then reads the compiled
+  challenge with `readModuleDataParts`, without importing it (it declares the same names as the
+  solution the blueprint imports), and compares each theorem, and the definitions its type uses,
+  with the solution in the environment by `lake comparator`'s rule for the same statement. A
+  compiled challenge counts as current when each theorem's name range in it still spells the
+  theorem's name in the source; Lake decides the rebuilds.
+
+The statistics hold no version-control data and only paths relative to the root, so an unchanged
+project gives byte-identical pages on every `vbp build --reproducible`, the flag
+{name}`Ideil.Project.BlueprintCache.generatorFlags` adds when the generator has it. Measured under
+load on the test projects, the statistics take 13 to 14 ms of the capture on Rokicki's constant
+and 45 to 51 ms on the Noperthedron, and the Rokicki headline 36 to 48 ms more, on every build
+that recomputes the model, the resident session's chapter rebuilds included.
+
+Two consequences for IDEiL. The freshness fingerprint ({ref "arch-sites-fresh"}[Freshness])
+covers the generator's imports, not the files the generator reads by itself: the README, the
+licence, `comparator.json`, the challenge module and Lean files that nothing imports can change
+while the site stays `fresh`, and the page shows the change only after the next build. And a site
+from an upstream verso-blueprint has neither the page nor the Axioms row; nothing in IDEiL depends
+on them.
+
+The status colours of the graph, its legend, the summary and the stats page are one set of tokens
+with a light and a dark value each (`--bp-color-status-*`, `Informal.StatusColors`), so a project
+stylesheet that overrides one changes it everywhere.
+
 # Blueprints from Code
 %%%
 tag := "arch-sites-autobp"
@@ -359,7 +423,12 @@ is stale, a site built outside IDEiL is adopted, and records survive into a new 
 protocol: requests and their `done` lines, the `prepare` hint, a failing build, a session that
 restarts itself, Cancel, and a request for another workspace. The pty suite runs the
 blueprint flows end to end on a fixture project with a fake `lake` (`tests/fixtures/blueprint/`),
-and the GUI suites open sites in real web views. On real blueprints, the measurements are in the
+and the GUI suites open sites in real web views; the flow `stats` of {file}`tests/gui/t1b.sh`
+opens each test project's Project Stats page from the site's left bar in IDEiL's web view and
+checks its numbers, the headline card or the hint, light and dark, and the link to the summary.
+The page's markup, the statistics and the Comparator comparison are tested in the fork, on
+fixtures with a `sorry`, extra axioms, `native_decide`, and challenges that match their solution
+or differ from it in each way. On real blueprints, the measurements are in the
 project's decision records: an unchanged open is `fresh` in about a millisecond, and a one-chapter
 edit rebuilds through the resident session in a few seconds.
 
@@ -406,6 +475,51 @@ input with its newlines, and Enter runs it after the last command of the Lean fi
      manual/.lake/packages (forks of verso, subverso)
 ```
 
+# The Library
+%%%
+tag := "arch-sites-library"
+%%%
+
+The Library page lists the books and games of a catalogue that ships with IDEiL
+(`mac/library/catalogue.txt`, read by {api}`Ideil.Project.Library` from the bundle's resources or
+the source tree; the test build may name another file, so that a test's book is a local `file://`
+repository). Its format and rules are pure ({api}`Ideil.UI.LibraryState`): one `[id]` per item,
+`key = value` lines with the title, the authors, the licence as the item's files state it, the
+source, the revision Get fetches and the commit it must arrive at, the toolchain, Update's tag
+(`v{lean}`) and the size. The kind follows the licence table of the release-rights audit: `get`
+(downloadable: Mathematics in Lean), `included` (built and bundled: the two books above), `link`
+and `waiting` (opened in the browser only). The parser turns a `get` row without a stated licence,
+or with a source that is not `https://`, into a link, and the buttons of a row
+({name}`Ideil.UI.Library.actions`) never include Get for any other kind, which
+{name}`Ideil.UI.Library.actions_get_only` proves.
+
+Get and Update run git as a call of IDEiL's own in IDEiL's own folder, so workspace trust classes
+them as a program IDEiL chooses ({name}`Ideil.UI.Effect.tool`): an empty repository made with no
+template (so no hook) in a partial folder, one shallow `git fetch` of the revision, a checkout.
+Each call has the guarded arguments of IDEiL's own git calls
+({name}`Ideil.Project.Git.guardedArgs`) and more ({name}`Ideil.Project.Library.fetchGuards`): only
+the source's protocol, no hooks, no submodules, symbolic links checked out as plain files, and the
+source and the ref after `--end-of-options`. The processes start at utility class, their progress
+lines go to the item's row, and Cancel ends git and every process it started. Only a complete
+fetch replaces anything: the partial folder is renamed into place; Update first moves the old copy
+to the Trash and drops its trust record. Remove moves the folder to the Trash and drops the
+record.
+
+The downloaded folder is someone else's code, so the reducer ({api}`Ideil.UI.RunLibrary`) asks for
+its trust when a download ends and opens the trust prompt for exactly its subjects
+({name}`Ideil.UI.State.openTrustPromptFor`); the user's answer records it or leaves it restricted.
+
+```
+  catalogue ─▶ page ─▶ Get ─▶ licence dialog ─▶ git init / fetch / checkout ─▶ rename into place
+                                   │ Cancel: nothing                              │
+                                   ▼                                              ▼
+                              nothing fetched                     trust check ─▶ trust prompt
+```
+
+The folder is `IDEIL_LIBRARY`, else the rule of IDEiL's caches ({api}`Ideil.Project.CacheDir`);
+the test harnesses set `IDEIL_LIBRARY=off` and the test executables switch it off, so no suite
+writes a user's Library.
+
 # Modules
 %%%
 tag := "arch-sites-modules"
@@ -435,6 +549,12 @@ tag := "arch-sites-modules"
 : {api}`Ideil.Project.BookLinks`
 
   The Open in Scratchpad links after the code blocks of the bundled books.
+
+: {api}`Ideil.Project.Library`, {api}`Ideil.Project.CacheDir`, {api}`Ideil.UI.LibraryState`,
+  {api}`Ideil.UI.Library`, {api}`Ideil.UI.RunLibrary`, {api}`Ideil.UI.PxLibrary`
+
+  The Library: the catalogue, the folder, Get, Update and Remove; the page, its reducer and its
+  pixels.
 
 : {api}`Ideil.Project.AutoBlueprint`, {api}`Ideil.Project.AutoBlueprintCore`,
   {api}`Ideil.Project.AutoBlueprintCache`, {api}`Ideil.UI.RunAutoBlueprint`

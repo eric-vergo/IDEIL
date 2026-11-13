@@ -34,6 +34,10 @@ tag := "api-Ideil.UI.State.Layout-defs"
 
 {apiDecl Ideil.UI.State.pointInput}
 
+{apiDecl Ideil.UI.Layout.scrolledBy}
+
+{apiDecl Ideil.UI.EditorDoc.subShown}
+
 {apiDecl Ideil.UI.layout}
 
 {apiDecl Ideil.UI.State.syncPanePts}
@@ -61,6 +65,18 @@ tag := "api-Ideil.UI.State.Layout-defs"
 {apiDecl Ideil.UI.State.dirty}
 
 {apiDecl Ideil.UI.State.ensureVisible}
+
+{apiDecl Ideil.UI.State.pixelScroll}
+
+{apiDecl Ideil.UI.State.rowHund}
+
+{apiDecl Ideil.UI.State.scrollPos}
+
+{apiDecl Ideil.UI.State.scrollByPt}
+
+{apiDecl Ideil.UI.State.textRowOf}
+
+{apiDecl Ideil.UI.State.onRowAfterText}
 
 {apiDecl Ideil.UI.State.goalsMinCols}
 

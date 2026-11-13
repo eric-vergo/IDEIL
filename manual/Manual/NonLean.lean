@@ -691,7 +691,7 @@ file := "Build-bundle-and-gate-scripts"
   wake to the event's dispatch, frame work), for both versions of the C line, with a self-test. Why
   not Lean: Python, not Lean: a test tool reading logs from outside the app, run without a build;
   nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`, `pct`, `summary`,
-  `bursts`, `pacing`, `input_latency`, `wheel`, `resize`, `stats`, `selftest`, `main`.
+  `bursts`, `pacing`, `input_latency`, `position`, `wheel`, `resize`, `stats`, `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -1037,6 +1037,13 @@ file := "macOS-app-shell"
   The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
   Lean: An image in Apple's icon format. Licence: Apache-2.0.
 
+: `mac/library/catalogue.txt` (data)
+
+  The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences
+  as their files state them, sources, pinned revisions and sizes; read by Ideil.Project.Library
+  from the bundle's `Contents/Resources/library/` or the source tree. Why not Lean: Data in IDEiL's
+  `key = value` format, so an author's licence answer changes a row, not code. Licence: Apache-2.0.
+
 
 # Generators
 %%%
@@ -1181,8 +1188,8 @@ file := "QA-and-review-tools"
   Lean: Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts
   lines into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
   `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
-  `precise_lines`, `trackpad_lines`, `drag_lines`, `cpu_lines`, `idle_run`, `resize_script`,
-  `stream_lines`, `taps_long_lines`.
+  `precise_lines`, `trackpad_lines`, `trackpad_60_lines`, `trackpad_at`, `drag_lines`, `cpu_lines`,
+  `idle_run`, `resize_script`, `stream_lines`, `taps_long_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 

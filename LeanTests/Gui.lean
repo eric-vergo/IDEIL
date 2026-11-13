@@ -93,10 +93,12 @@ import LeanTests.SubPoint
 import LeanTests.CellLayout
 import LeanTests.SessionPoints
 import LeanTests.PxEmbed
+import LeanTests.PixelScroll
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
+import LeanTests.Library
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
@@ -631,6 +633,9 @@ def main : IO UInt32 := do
   -- FE9b begin
   PxEmbed.run ck  -- composed frames embedded in the composed frame
   -- FE9b end
+  -- FE12 begin
+  PixelScroll.run ck  -- pixel scrolling in the editor
+  -- FE12 end
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
@@ -649,6 +654,9 @@ def main : IO UInt32 := do
   -- BP3 begin
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   -- BP3 end
+  -- LB3 begin
+  LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
+  -- LB3 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets

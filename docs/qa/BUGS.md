@@ -937,3 +937,11 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-FE1001 | P2 | **fixed (FE10, `Session.splitRatio` in `Ideil/UI/SessionText.lean`, `State.applySessionPrefs`; `LeanTests/SessionPoints.lean` "session: a GUI split saves its groups' proportions", "… restored into a 1200-point window, the groups keep the ratio 377 : 803")**. A split restored from a session in a narrower window loses its proportions: the right group keeps its saved width in points and the left one is squeezed to its 220-point minimum | in the app, two editor groups, drag the split to 377 : 803 points in a 1440-point window, quit, reopen the folder in a 1200-point window | as VS Code: the groups keep their ratio (300 : 640 points) | 220 : 720 points: the session saved the right group's width only (`splitWidth`, `splitWidthPt`), and the restored width became the new proportions at the first layout | the same scenario run on the parent commit's code and on the branch (`docs/decisions/WP7-FE10-terminal-sessions.md`, section 3) |
 <!-- FE10 end -->
+
+<!-- LB3 begin -->
+## Round 7: LB3 (the Library)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-LB301 | P1 | **open (found by LB3, not fixed there: outside its files; the Library avoids it with its own `Ideil.Project.Library.removeTree`)**. A delete without a Trash follows a symbolic link to a directory out of the folder being deleted and deletes that directory's contents: `Ideil.Project.Tree.moveToTrashWith` falls back to `Ideil.Rt.IO.removeAll`, whose `isDir` follows links, so it lists and removes the link's target, then fails on the link itself (`not a directory`) | a folder `ex` holding a link `ex/dep → <another folder>` with a file in it; the Explorer's Delete of `ex` with `IDEIL_TRASH=off` (the test harnesses' default) or on a macOS without `/usr/bin/trash` (`moveToTrashWith (some "off") ex` in a test) | `ex` and the link removed; the other folder's file kept | the other folder's file is deleted, then the delete throws `inappropriate type (not a directory)` for `ex/dep` | seen once in a scratch check inside `LeanTests/Library.lean` (removed again); the Library's own case is `Library: LB3 shell Remove, no Trash: deleted, a symbolic link out of it removed, not followed` |
+<!-- LB3 end -->

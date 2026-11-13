@@ -21,6 +21,7 @@
 #            of big5k): 40 notches 30 ms apart; four bursts of 5 notches in one frame 500 ms apart; 100
 #            precise 1-point deltas 8 ms apart (GLFW: 0.1 step each); a trackpad swipe with its momentum
 #            tail (72 precise deltas, 8 ms apart, 180.7 points in all)
+#   wheel-trackpad-60   the same swipe replayed at 60 Hz (16.667 ms apart): the same distance (M2)
 #   wheel-stream   240 notches at the display's rate (8.333 ms apart: 120 Hz) through GLFW's input: the frames
 #            per second while the view moves (M2)
 #   taps-long        40 taps 400 ms apart (as taps; enough woken samples for an input-to-swap p95, M3)
@@ -132,10 +133,14 @@ precise_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(for i in 
 stream_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 l 8.333 $(for i in $(seq 1 240); do printf '0,-1 '; done)" >> "$1"; }
 # taps_long_lines <file>: 40 taps on text rows, 400 ms apart.
 taps_long_lines() { sleep 3; for i in $(seq 1 40); do echo "tap 420 $((150 + i % 12 * 20)) 8 1" >> "$1"; sleep 0.4; done; }
-trackpad_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(python3 -I -c '
+# trackpad_at <ms> <file>: that swipe, its deltas <ms> apart (trackpad_lines: 8 ms; trackpad_60_lines: a 60 Hz
+# replay of the same trace, 16.667 ms apart).
+trackpad_lines() { trackpad_at 8 "$1"; }
+trackpad_60_lines() { trackpad_at 16.667 "$1"; }
+trackpad_at() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p $1 $(python3 -I -c '
 sw = [0.5, 1.5, 3, 6, 9.5, 14, 18, 22, 20, 16, 12, 8, 4.5, 2, 1]
 tl = [d for d in ((300 * 93 ** k // 100 ** k + 5) // 10 / 10 for k in range(60)) if d > 0]
-print(" ".join("0,-%g" % d for d in sw + tl))')" >> "$1"; }
+print(" ".join("0,-%g" % d for d in sw + tl))')" >> "$2"; }
 resize_script() {  # resize_script <col> <infoview 0|1>: the window, the caret, then idle
   echo "wait 1000"; echo "resize 1500 900 pt"; echo "wait 500"; echo "key C-Home"
   if [ "$1" -gt 100 ]; then echo "key End"; for i in $(seq 1 60); do echo "key Left"; done
@@ -180,6 +185,8 @@ for s in $want; do
     wheel-burst) TIMEOUT=14 drive wheel-burst "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" burst_lines ;;
     wheel-precise) TIMEOUT=14 drive wheel-precise "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" precise_lines ;;
     wheel-trackpad) TIMEOUT=14 drive wheel-trackpad "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" trackpad_lines ;;
+    wheel-trackpad-60) TIMEOUT=16 drive wheel-trackpad-60 "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" \
+      trackpad_60_lines ;;
     drag) TIMEOUT=10 drive drag "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" drag_lines ;;
     idle) RUN_ENV="IDEIL_DOCS=off" idle_run idle "$scratch/idle-ed.txt" ;;
     idle-step|idle-wait|idle-none) RUN_ENV="IDEIL_DOCS=off" idle_run "$s" "$scratch/$s.txt" ;;

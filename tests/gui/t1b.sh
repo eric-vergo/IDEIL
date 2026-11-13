@@ -4,9 +4,9 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
-#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome bidi books (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview stats fresh
+#        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
+#        recover-nohome bidi books library (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -17,7 +17,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books library}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -115,6 +115,47 @@ for f in $flows; do
           run t1b_web_nodeview "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan" "$w/proj" && rm -rf "$w"
         else echo "t1b: FAIL (nodeview $nm: $picked)"; fail=1; fi
       done ;;
+    # BP13 begin
+    stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the
+      # headline card (Rokicki's challenge) or the hint (no challenge), light and dark, the Summary link; the copy is
+      # trusted (IDEIL_TRUST). T1B_STATS_PROJECTS (default /tmp/rok5 /tmp/noper5)
+      for pj in ${T1B_STATS_PROJECTS:-/tmp/rok5 /tmp/noper5}; do
+        nm="$(basename "$pj")"
+        if [ ! -f "$pj/_out/site/html-multi/Project-Stats/index.html" ]; then
+          echo "t1b: stats $nm SKIP (no Project Stats page in $pj/_out/site)"; continue; fi
+        w="$(mktemp -d /tmp/ideil-t1b-stats.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        rsync -a --exclude .lake --exclude .git "$pj/" "$w/proj/"
+        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+        mkdir -p "$w/work"; printf '%s\n' "$w/proj" > "$w/trust"
+        # the counts the page must show, for the projects whose numbers are known
+        case "$nm" in
+          rok5*) numbers="58 nodes|18|2,133|95" ;;
+          noper5*) numbers="69 nodes|165|13,616|876" ;;
+          *) numbers="" ;;
+        esac
+        theorem=""; [ -f "$pj/Comparator/Challenge.lean" ] && theorem="$(sed -n 's/^theorem \([^ ]*\).*/\1/p' "$pj/Comparator/Challenge.lean" | head -1)"
+        python3 -I - tests/gui/t1b_web_stats.txt "$w/work/t1b_web_stats.txt" "$nm" "$theorem" "$numbers" <<'PY'
+import sys
+"""Fill in the stats flow's template: the shots' name, the headline or no-headline lines, the counts."""
+tpl, out, name, theorem, numbers = sys.argv[1:6]
+nums = dict(zip(("@NODES@", "@FILES@", "@LINES@", "@DECLS@"), numbers.split("|"))) if numbers else {}
+kept = []
+for line in open(tpl, encoding="utf-8").read().splitlines():
+    for tag, keep in (("#HEADLINE ", bool(theorem)), ("#NOHEADLINE ", not theorem), ("#NUMBERS ", bool(nums))):
+        if line.startswith(tag):
+            line = line[len(tag):] if keep else None
+            break
+    if line is None:
+        continue
+    for k, v in list(nums.items()) + [("@THEOREM@", theorem), ("@NAME@", name)]:
+        line = line.replace(k, v)
+    kept.append(line)
+open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
+PY
+        echo "t1b: stats $nm: headline ${theorem:-none}"
+        run t1b_web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
+      done ;;
+    # BP13 end
     fresh)  # stale → banner → rebuild → reload of the changed page only, fresh → no build, force, rebuild on save, failure
       w="$(bpproj)"; sleep 1
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"
@@ -210,6 +251,25 @@ for f in $flows; do
       books_page "fixture" "$root/tests/fixtures/web/book-page.html" "42"
       if [ -s "$tpil" ]; then books_page "tpil" "$tpil" "ok: "; else summary="$summary books-tpil:skipped(not built)"; fi ;;
     # LB1 end
+    # LB3 begin
+    library)  # the Library on a local file:// source (nothing from the network): Get (licence refused, then
+      # accepted), trust on Get, Update, Remove, a link-only item; the folders, the trust file, the browser log
+      w="$(mktemp -d /tmp/ideil-t1b-library.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/src" "$w/work" "$w/lib"
+      lv="$(sed -n 's/.*:v//p' lean-toolchain)"; gq() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$w/src" -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
+      printf 'import Lake\nopen Lake DSL\npackage book\n' > "$w/src/lakefile.lean"; printf 'leanprover/lean4:v%s\n' "$lv" > "$w/src/lean-toolchain"
+      printf 'example : 1 + 1 = 2 := rfl\n' > "$w/src/C01.lean"
+      gq init -q && gq add . && gq commit -qm one && gq tag start; c1="$(gq rev-parse HEAD)"
+      printf 'example : 2 + 2 = 4 := rfl\n' > "$w/src/C02.lean"; gq add . && gq commit -qm two && gq tag "v$lv"; c2="$(gq rev-parse HEAD)"
+      printf '[book]\ntitle = The Book\nauthors = A. Author\nkind = get\nlicence = MIT\nsource = file://%s/src\npage = https://example.invalid/book\nref = start\ncommit = %s\nupdate-tag = v{lean}\nsize = tiny\n\n[notes]\ntitle = Some Notes\nauthors = B. Author\nkind = link\nlicence = none stated\npage = https://example.invalid/notes\n' "$w" "$c1" > "$w/catalogue.txt"
+      printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : > "$w/opened.txt"; : > "$w/trust"
+      sed -e "s|@C1@|${c1:0:7}|g" -e "s|@C2@|${c2:0:7}|g" -e "s|@LIB@|$w/lib|g" tests/gui/t1b_library.txt > "$w/work/t1b_library.txt"
+      if run t1b_library "$w/work" "IDEIL_ENGINE=off IDEIL_LIBRARY=$w/lib IDEIL_LIBRARY_CATALOGUE=$w/catalogue.txt IDEIL_TRUST=$w/trust IDEIL_TRASH=off IDEIL_OPEN_URL=$w/open.sh T1B_LIBRARY_OPENED=$w/opened.txt" "$w/work"; then
+        left="$(ls -A "$w/lib")"; opened="$(cat "$w/opened.txt")"
+        if [ -z "$left" ] && [ "$opened" = "https://example.invalid/notes" ] && [ ! -s "$w/trust" ]; then
+          summary="$summary library:get-trust-update-remove"; rm -rf "$w"
+        else echo "t1b: FAIL (library: left in the Library '$(echo $left)', browser '$(echo $opened)', trust '$(cat "$w/trust")')"; fail=1; fi
+      fi ;;
+    # LB3 end
     # TR4b begin
     recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
       # per-user temporary folder (a private TMPDIR here) under ideil-recover/ (0700 / 0600), never in the project

@@ -94,6 +94,10 @@ tag := "help-menu"
   button of the activity bar) brings that tab forward on the page it shows. In the terminal editor
   the manual opens in the viewer window or your browser.
 
+: {menu}[Help ▸ Library] — {cmd}[Help: Library]
+
+  Lean books and games to read or download ({ref "library"}[The Library]).
+
 : {menu}[Help ▸ Key Reference] — {cmd}[Help: Key Reference]
 
   Every command that has a key, with its keys, as a list over the window; {kbd}[Up],

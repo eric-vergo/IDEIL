@@ -8,6 +8,7 @@ import Ideil.UI.RunWebTab
 import Ideil.UI.ThemeEditor
 import Ideil.UI.View.StatusBar
 import Ideil.UI.Welcome
+import Ideil.UI.Library
 
 /-!
 # Editor area
@@ -507,6 +508,7 @@ rows (with display math's block rows). -/
 def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   if s.cur.kind == .themeEditor then return ThemeEditor.draw scr s l drawEditorRow
   if s.cur.kind == .welcome then return Welcome.draw scr s l
+  if s.cur.kind == .library then return Library.draw scr s l
   if let some info := s.cur.kind.image? then return drawImage scr s l info
   if let some src := s.cur.kind.markdownSrc? then return drawMarkdown scr s l src
   if s.cur.kind.isWeb then return RunWebTab.draw scr s l  -- toolbar + the native page
@@ -521,5 +523,16 @@ def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
         | some (line, k) => drawMathBlockRow scr s l r line k
         | none => scr
   return scr
+
+/-- A text tab's row after its text area, drawn at the screen row under it (`l.text.y +
+l.text.h`): what a text area one row taller shows in its last row. An editor scrolled by part of a
+row shows it at its bottom (`View.render`, `Screen.extra`). -/
+def drawEditorAfter (scr : Screen) (s : State) (l : Layout) : Screen :=
+  if s.cur.kind != .text then scr else
+  let h := l.text.h
+  match (s.viewRows (h + 1)).rowAt h with
+  | some (line, 0) => drawEditorLine scr s l h line
+  | some (line, k) => drawMathBlockRow scr s l h line k
+  | none => scr
 
 end Ideil.UI

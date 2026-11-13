@@ -12,6 +12,7 @@ import Manual.Api.Ideil.Project.BlueprintCache
 import Manual.Api.Ideil.Project.BlueprintManifest
 import Manual.Api.Ideil.Project.BookLinks
 import Manual.Api.Ideil.Project.Build
+import Manual.Api.Ideil.Project.CacheDir
 import Manual.Api.Ideil.Project.Config
 import Manual.Api.Ideil.Project.ConfigDir
 import Manual.Api.Ideil.Project.Docs
@@ -21,6 +22,7 @@ import Manual.Api.Ideil.Project.Git
 import Manual.Api.Ideil.Project.Ignore
 import Manual.Api.Ideil.Project.Ilean
 import Manual.Api.Ideil.Project.IleanRefs
+import Manual.Api.Ideil.Project.Library
 import Manual.Api.Ideil.Project.OwnSource
 import Manual.Api.Ideil.Project.Recovery
 import Manual.Api.Ideil.Project.ScratchFile
@@ -64,6 +66,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.BookLinks"}[`Ideil.Project.BookLinks`] — Open in Scratchpad links for the
   bundled books
 * {ref "api-Ideil.Project.Build"}[`Ideil.Project.Build`] — `lake build` runner
+* {ref "api-Ideil.Project.CacheDir"}[`Ideil.Project.CacheDir`] — Where IDEiL keeps a cache
 * {ref "api-Ideil.Project.Config"}[`Ideil.Project.Config`] — UI config file
 * {ref "api-Ideil.Project.ConfigDir"}[`Ideil.Project.ConfigDir`] — Settings-file plumbing
 * {ref "api-Ideil.Project.Docs"}[`Ideil.Project.Docs`] — Where the IDEiL manual is
@@ -74,6 +77,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Ilean"}[`Ideil.Project.Ilean`] — Built modules' `.ilean` files
 * {ref "api-Ideil.Project.IleanRefs"}[`Ideil.Project.IleanRefs`] — Find All References across the
   built modules
+* {ref "api-Ideil.Project.Library"}[`Ideil.Project.Library`] — The Library on disk: its folder, the
+  catalogue, Get, Update and Remove
 * {ref "api-Ideil.Project.OwnSource"}[`Ideil.Project.OwnSource`] — IDEiL's own source
 * {ref "api-Ideil.Project.Recovery"}[`Ideil.Project.Recovery`] — Where crash-recovery copies live
 * {ref "api-Ideil.Project.ScratchFile"}[`Ideil.Project.ScratchFile`] — Scratchpad history file
@@ -107,6 +112,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.Project.Build}
 
+{include 1 Manual.Api.Ideil.Project.CacheDir}
+
 {include 1 Manual.Api.Ideil.Project.Config}
 
 {include 1 Manual.Api.Ideil.Project.ConfigDir}
@@ -124,6 +131,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Ilean}
 
 {include 1 Manual.Api.Ideil.Project.IleanRefs}
+
+{include 1 Manual.Api.Ideil.Project.Library}
 
 {include 1 Manual.Api.Ideil.Project.OwnSource}
 

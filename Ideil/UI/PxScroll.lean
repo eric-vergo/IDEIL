@@ -39,14 +39,15 @@ structure Slider where
   thumb : PxRect
 deriving Inhabited
 
-/-- The points of track row `k` of a track: the side bar's rows for the tree, the tile's otherwise.
+/-- The points of track row `k` of a track: the side bar's rows for the tree, the tile's otherwise
+(an editor's track is its text area, whatever part of a row the text is scrolled by).
 -/
 def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : Nat) (r : Rect)
     (k : Nat)
     (hdr : Array Bool := #[]) : Nat :=
   match pane with
   | .tree => (PxSide.rowRectH p hdr (r.y + k - min (r.y + k) sideY)).y
-  | _ => (p.cellPt ts r.x (r.y + k)).2
+  | _ => (p.cellPt (ts.map fun t => { t with dy := 0 }) r.x (r.y + k)).2
 
 /-- The overlay sliders of the panes that scroll, with their tracks and thumbs; empty without
 pixel geometry. -/

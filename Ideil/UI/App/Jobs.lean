@@ -9,6 +9,7 @@ import Ideil.Project.Config
 import Ideil.Project.Docs
 import Ideil.Project.OwnSource
 import Ideil.Project.Git
+import Ideil.Project.Library
 import Ideil.Project.ScratchFile
 import Ideil.Project.Search
 import Ideil.Project.Serve
@@ -392,6 +393,31 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.themePairs keys (ThemePreview.runProbe ids size fe sp caps m))
     sh := { sh with jobs := sh.jobs.push t }
+  -- the Library begin: the page's scan, Get / Update with git's progress, Cancel, Remove
+  | .libraryScan =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.libraryScanned (← Ideil.Project.Library.scan))
+    sh := { sh with jobs := sh.jobs.push t }
+  | .libraryFetch item ref update =>
+    let t ← IO.asTask (prio := .dedicated) do
+      -- git's progress, at most every 100 ms and on a new phase
+      let last ← IO.mkRef ("", 0, 0)
+      let emit (ph : String) (p : Nat) : IO Unit := do
+        let now ← IO.monoMsNow
+        let (lph, lp, lt) ← last.get
+        if ph != lph || (p != lp && now ≥ lt + 100) then
+          last.set (ph, p, now)
+          pushStreamed (.app (.libraryProgress item.id ph p))
+      let (ok, msg, inst?) ← Ideil.Project.Library.fetch item ref update emit
+      return Event.app (.libraryDone item.id (if update then .update else .get) ok msg inst?)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .libraryCancel id => Ideil.Project.Library.cancel id
+  | .libraryRemove id path =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (ok, msg) ← Ideil.Project.Library.remove id path
+      return Event.app (.libraryDone id .remove ok msg)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- the Library end
   return sh
 
 end Ideil.UI

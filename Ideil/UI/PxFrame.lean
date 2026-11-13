@@ -173,8 +173,70 @@ def blitCells (host sub : Screen) (r : Rect) : Screen := Id.run do
       out := out.set (r.y + i) (r.x + j) (sub.get i j)
   return out
 
+/-! ## The editor's tiles scrolled by part of a row -/
+
+/-- An editor group's tile, whose cells scroll by points (`PxTile.dy`). -/
+def isEditorTile (t : PxTile) : Bool := t.name == "editor" || t.name == "editor2"
+
+/-- An editor tile drawn moved up by part of a row (`PxTile.dy > 0`). -/
+def scrolled (t : PxTile) : Bool := isEditorTile t && t.dy > 0
+
+/-- The tiles the frame places cells by: a scrolled editor tile also holds the row after its
+text, which the canvas has in the row under it (`Screen.extra`). -/
+def placeTiles (ts : Array PxTile) : Array PxTile :=
+  ts.map fun t => if scrolled t then { t with src := { t.src with h := t.src.h + 1 } } else t
+
+/-- The tiles as laid out before scrolling: an editor tile's rectangle is its text area whatever
+its offset (the clip rectangles of the images drawn in it). -/
+def viewTiles (ts : Array PxTile) : Array PxTile := ts.map fun t => { t with dy := 0 }
+
+/-- A scrolled editor tile (or the pieces of it outside the embeds, `cutTile`) as ops: the
+tile's rectangle as a clip; each piece's cells at their exact sub-point origin (the tile's, moved up
+by `dy`); the row after the text (the canvas row under the tile) under the last row; the clip's
+end. -/
+def scrolledOps (p : PxLayout) (t : PxTile) (pieces : Array PxTile) : Array ChromeOp :=
+  let r := p.tileRect t
+  let (cw, ch) := (p.geom.cellW, p.geom.cellH)
+  let x0 : Int := t.x * 100
+  let y0 : Int := Int.ofNat (t.y * 100) - t.dy
+  let ptOf (c rw : Nat) : Int × Int :=
+    (x0 + (c - min c t.src.x) * cw, y0 + (rw - min rw t.src.y) * ch)
+  let tiles := pieces.map fun q =>
+    let (x, y) := ptOf q.src.x q.src.y
+    ChromeOp.tile q.src.x q.src.y q.src.w q.src.h x y
+  let (_, ya) := ptOf t.src.x (t.src.y + t.src.h)
+  #[.clip r.x r.y r.w r.h] ++ tiles ++
+    #[.tile t.src.x (t.src.y + t.src.h) t.src.w 1 x0 ya, .unclip]
+
+/-- `ops` clipped to the rectangle of the scrolled editor tile that holds cell rectangle `c`
+(placed by `placeTiles`), so nothing of a row moved up by part of it shows outside the text
+area; as they are otherwise. -/
+def clipToScrolled (p : PxLayout) (ts : Array PxTile) (c : Rect) (ops : Array ChromeOp) :
+    Array ChromeOp :=
+  match (placeTiles ts).find? fun t => scrolled t && t.src.contains c.x c.y with
+  | some t =>
+    if ops.isEmpty then ops else
+    let r := p.tileRect { t with src := { t.src with h := t.src.h - 1 } }
+    #[.clip r.x r.y r.w r.h] ++ ops ++ #[.unclip]
+  | none => ops
+
+/-- The editor's caret on a row a scrolled editor tile shows only in part (its first, moved up
+under the tile's top, or the row after the text): a 2 point bar in the cursor colour, clipped to
+the tile; `none` on every other row (the caret is then the backend's cursor at `cursorPt`). -/
+def partCaret? (s : State) (p : PxLayout) (ts : Array PxTile) (cur : Option (Nat × Nat)) :
+    Option (Array ChromeOp) := do
+  let (row, col) ← cur
+  let t ← ts.find? fun t => scrolled t && t.src.contains col row ||
+    scrolled t && row == t.src.y + t.src.h && t.src.x ≤ col && col < t.src.x + t.src.w
+  if row != t.src.y && row != t.src.y + t.src.h then none
+  let (x, y) := p.tilePt t col row
+  let r := p.tileRect t
+  let color := match (s.theme.get .cursor).fg with | .default => .rgb 0xFF 0xC8 0x00 | c => c
+  return #[.clip r.x r.y r.w r.h, .rect x y 2 (p.geom.cellH / 100) color, .unclip]
+
 /-- An op moved right by `dx` and down by `dy` points. -/
 def moveOp (dx dy : Nat) : ChromeOp → ChromeOp
+  | .tile c r cs rs x y => .tile c r cs rs (x + dx * 100) (y + dy * 100)
   | .rect x y w h c rad a => .rect (x + dx) (y + dy) w h c rad a
   | .stroke x y w h c t rad a => .stroke (x + dx) (y + dy) w h c t rad a
   | .line x0 y0 x1 y1 c t a => .line (x0 + dx) (y0 + dy) (x1 + dx) (y1 + dy) c t a
@@ -192,12 +254,21 @@ def opRuns (scr : Screen) : Array ChromeOp × Array ChromeOp :=
   | some i => (scr.chrome.extract 0 i, scr.chrome.extract (i + 1) scr.chrome.size)
   | none => (#[], scr.chrome)
 
+/-- A canvas block of an embedded frame (`ChromeOp.tile`: the embed's own cells) re-based to the
+host cell rectangle `r`, where its cells are written (`blitCells`), and cut to it; other ops as
+they are. -/
+def rebase (r : Rect) : ChromeOp → ChromeOp
+  | .tile c rw cs rs x y =>
+    .tile (r.x + c) (r.y + rw) (min cs (r.w - min r.w c)) (min rs (r.h - min r.h rw)) x y
+  | op => op
+
 /-- A run of `e`'s ops moved to the preview rectangle's origin and clipped to it (none for an
-empty run). The GUI replays the ops under and over the tiles as two passes, each with its own
-clip stack, so a run never spans the marker. -/
-def clipRun (e : Embed) (ops : Array ChromeOp) : Array ChromeOp :=
+empty run); its canvas blocks re-based to the host cell rectangle `r` (`rebase`). The GUI replays
+the ops under and over the tiles as two passes, each with its own clip stack, so a run never spans
+the marker. -/
+def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
   if ops.isEmpty then #[] else
-    #[.clip e.x e.y e.w e.h] ++ ops.map (moveOp e.x e.y) ++ #[.unclip]
+    #[.clip e.x e.y e.w e.h] ++ ops.map (fun op => rebase r (moveOp e.x e.y op)) ++ #[.unclip]
 
 /-- `e`'s tiles as `Screen.tiles` numbers of the host: moved by `(e.x, e.y)`, their cells
 re-based to `(r.x, r.y)` and cut to the host cell rectangle `r`. A frame without tiles is one tile
@@ -233,26 +304,43 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   let some p := l.px | return scr
   let ts := tiles s l
   let placed := embeds.map fun e => (e, hostRect p.geom scr.cols scr.rows e)
-  let shown := placed.foldl (fun ts (_, r) => ts.flatMap (cutTile p r)) ts
+  let cut (t : PxTile) : Array PxTile :=
+    placed.foldl (fun qs (_, r) => qs.flatMap (cutTile p r)) #[t]
+  -- an editor tile scrolled by part of a row is drawn by ops before the marker (`scrolledOps`),
+  -- the others are the canvas's tiles
+  let shown := ts.flatMap fun t => if scrolled t then #[] else cut t
   let tileNums := shown.foldl (init := #[]) fun a t =>
     a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
   let tileNums := placed.foldl (fun a (e, r) => a ++ embedTiles e r) tileNums
-  let under := cardOps s p ++ embeds.flatMap fun e => clipRun e (opRuns e.frame).1
-  let over := embeds.flatMap (fun e => clipRun e (opRuns e.frame).2) ++
-    PxChrome.ops s l ++ scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++
-    PxChrome.overlayOps s l ++ PxChrome.caretOps s l
+  let scrolledRun := ts.flatMap fun t =>
+    if scrolled t then scrolledOps p t (cut { t with dy := 0 }) else #[]
+  let under := cardOps s p ++ scrolledRun ++
+    placed.flatMap fun (e, r) => clipRun e r (opRuns e.frame).1
+  -- the cells of the rows after the text are placed by the scrolled tiles too, and what is drawn
+  -- on a scrolled tile's rows is cut at its rectangle
+  let pts := placeTiles ts
+  let decoOf (d : Deco) : Array ChromeOp :=
+    let c : Rect := match d with
+      | .hline r c n _ _ _ => ⟨c, r, n, 1⟩ | .vline c r n _ _ _ => ⟨c, r, 1, n⟩
+      | .box x y w h _ _ _ => ⟨x, y, w, h⟩ | .boxFill x y w h _ _ => ⟨x, y, w, h⟩
+    clipToScrolled p ts c (decoOps s p pts d)
+  let part := partCaret? s p ts scr.cursor
+  let over := placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
+    PxChrome.ops s l ++ scr.decos.flatMap decoOf ++ borderOps s p ++
+    PxChrome.overlayOps s l ++ PxChrome.caretOps s l ++ part.getD #[]
   let chrome := under ++ #[ChromeOp.tiles] ++ over
   let scr := placed.foldl (fun h (e, r) => blitCells h e.frame r) scr
+  let vts := viewTiles ts
   let images := scr.images.map fun d =>
-    let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
-    -- a math bitmap's clip rectangle too
+    let q := rectPt p pts ⟨d.x, d.y, d.w, d.h⟩
+    -- a math bitmap's clip rectangle too (the text area, whatever its scroll)
     let clip := d.clip.map fun (x, y, w, h) =>
-      let c := rectPt p ts ⟨x, y, w, h⟩; (c.x, c.y, c.w, c.h)
+      let c := rectPt p vts ⟨x, y, w, h⟩; (c.x, c.y, c.w, c.h)
     { d with x := q.x, y := q.y, w := q.w, h := q.h, pt := true, clip }
   -- a UI input's caret is a chrome op (1 point, `caretOps`); the editor's the 2 point
-  -- cursor
-  let cursorPt := if (PxChrome.cursor? s l).isSome then
-    none else scr.cursor.map fun (r, c) => p.cellPt ts c r
+  -- cursor (an op on a row a scrolled tile shows in part, `partCaret?`)
+  let cursorPt := if (PxChrome.cursor? s l).isSome || part.isSome then
+    none else scr.cursor.map fun (r, c) => p.cellPt pts c r
   -- no text cursor over an open menu's boxes
   let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s l).any (·.box.contains x y)
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt }

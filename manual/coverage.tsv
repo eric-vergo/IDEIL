@@ -308,6 +308,10 @@ pending	Blueprint: Reveal in Blueprint	blueprint-navigation
 pending	Jumps from the page	blueprint-navigation
 pending	Dependency graph node view	blueprint-navigation
 pending	Blueprint sites' status colours	blueprint-navigation
+pending	Blueprint sites' Project Stats page	blueprint-stats
+pending	Blueprint sites' project statistics	blueprint-stats-sections
+pending	Project Stats headline	blueprint-stats-headline
+pending	Project Stats page turned off	blueprint-stats-off
 pending	Web tab location	web-tabs
 pending	Open in Scratchpad from a bundled book	scratchpad
 pending	Status messages about IDEiL's own sites	web-tabs
@@ -402,12 +406,24 @@ command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp
 pending	Auto-blueprint cache	caches
 # BP3 end
+# LB3 begin
+command	libraryOpen	library
+command	libraryAccept	library
+mouse	20 Library (LB3)	library
+pending	The Library's catalogue follows the licence table	arch-sites-library
+pending	Library Get	library
+pending	Library fetch hardening	arch-sites-library
+pending	Library Update and Remove	library
+# LB3 end
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end
 # FE11 begin
 pending	Sub-point drawing (GUI)	arch-term-layers
 # FE11 end
+# FE12 begin
+pending	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
+# FE12 end
 # TR9 begin
 pending	Two builds of one tree	arch-gui-launch
 # TR9 end

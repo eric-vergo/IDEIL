@@ -190,6 +190,19 @@ inductive AppJob where
   | themeProbe (ids : Array Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
       (spec : ThemeSpec) (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics)
       (keys : UInt64 × UInt64)
+  -- the Library (`Ideil/UI/RunLibrary.lean`)
+  /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
+  answer: `AppMsg.libraryScanned`). -/
+  | libraryScan
+  /-- **Get** (`update = false`) or **Update** catalogue item `item` at `ref` into the Library's
+  folder: git only, in IDEiL's own folder (`Project.Library.fetch`; answers:
+  `AppMsg.libraryProgress` while it runs, then `AppMsg.libraryDone`). -/
+  | libraryFetch (item : LibraryItem) (ref : String) (update : Bool)
+  /-- Cancel the running fetch of item `id` (no answer of its own: the fetch answers). -/
+  | libraryCancel (id : String)
+  /-- **Remove** item `id`'s folder `path` to the Trash and drop its trust record
+  (`Project.Library.remove`; answer: `AppMsg.libraryDone`). -/
+  | libraryRemove (id : String) (path : System.FilePath)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

@@ -35,6 +35,7 @@ import Ideil.UI.RunDialog
 import Ideil.UI.RunMouse
 import Ideil.UI.RunSorries
 import Ideil.UI.RunHelp
+import Ideil.UI.RunLibrary
 
 /-!
 # Running a command
@@ -100,6 +101,7 @@ def handlers : List CommandHandler := [
   RunHelp.handle,  -- Help: Documentation, About IDEiL
   RunTrust.handle,  -- Workspace: Manage Trust…, the trust prompt's Trust
   RunAutoBlueprint.handle,  -- Blueprint: Extract from Code
+  RunLibrary.handle,  -- Help: Library, the Library dialogs' accept
   RunCore.handle]
 
 /-- The state after command `c` and the effects to run: the first handler that implements it, or

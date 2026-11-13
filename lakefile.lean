@@ -740,6 +740,9 @@ test_libs
   -- FE9b begin
   | PxEmbedTests PxEmbed  -- composed frames embedded in the composed frame
   -- FE9b end
+  -- FE12 begin
+  | PixelScrollTests PixelScroll  -- pixel scrolling in the editor
+  -- FE12 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
@@ -781,6 +784,9 @@ test_libs
   | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
   | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)
   -- BP3 end
+  -- LB3 begin
+  | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
+  -- LB3 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
