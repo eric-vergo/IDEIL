@@ -750,10 +750,21 @@ def rowAt (st : InfoviewState) (width height r : Nat) : Nat :=
   1 + min st.scroll (maxScroll st width height) + r
 
 /-- `sel` and `scroll` back inside the rows after some disappeared (goals refresh, a
-collapse), without scrolling to `sel` (a wheel position survives). -/
-def clampRows (st : InfoviewState) (width height : Nat) : InfoviewState :=
+collapse), without scrolling to `sel` (a wheel position survives). With `rowHund` (pixel chrome:
+rows of that many hundredths of a point, `tail` under the body's whole rows) the position in
+points is kept, the part of a row too, and only clamped to the deepest one (the last row at the
+body's bottom), as VS Code's infoview page keeps its scroll position. -/
+def clampRows (st : InfoviewState) (width height : Nat) (rowHund : Nat := 0) (tail : Nat := 0) :
+    InfoviewState :=
   let n := (rowToggles st width).size
-  { st with sel := min st.sel (n - 1), scroll := min st.scroll (maxScroll st width height) }
+  let st := { st with sel := min st.sel (n - 1) }
+  if rowHund == 0 then { st with scroll := min st.scroll (maxScroll st width height) } else
+  let body := n - min n 1
+  let (mx, mxSub) := RowScroll.maxOf (fun _ => rowHund) body (height * rowHund + tail)
+  let sub := if st.subAt == st.scroll then st.scrollSub else 0
+  if st.scroll > mx || (st.scroll == mx && sub > mxSub) then
+    { st with scroll := mx, scrollSub := mxSub, subAt := mx }
+  else { st with scrollSub := sub, subAt := st.scroll }
 
 /-- A left press on row `i` (`render` indexing; 0 is the title, which only focuses):
 select it and toggle its section or goal, as Enter does. The jump target of a message row is
@@ -773,10 +784,16 @@ first row is still `subAt`; 0 otherwise). -/
 def subShown (st : InfoviewState) : Nat := if st.subAt == st.scroll then st.scrollSub else 0
 
 /-- The wheel with pixel chrome: the body moved by `d` points over rows of `rowHund` hundredths of
-a point (`RowScroll.move`), between the top and `maxScroll`; `sel` stays. -/
-def scrollByPt (st : InfoviewState) (width height rowHund : Nat) (d : Int) : InfoviewState :=
+a point (`RowScroll.move`), between the top and the deepest position: `maxScroll`, or with `tail`
+(the hundredths of a point under the body's `height` whole rows) the last row at the body's
+bottom (VS Code's infoview is a page that ends there); `sel` stays. -/
+def scrollByPt (st : InfoviewState) (width height rowHund : Nat) (d : Int) (tail : Nat := 0) :
+    InfoviewState :=
+  let body := (rowToggles st width).size - 1
+  let (mx, mxSub) := if tail == 0 then (maxScroll st width height, 0) else
+    RowScroll.maxOf (fun _ => rowHund) body (height * rowHund + tail)
   let (scroll, scrollSub) :=
-    RowScroll.move (fun _ => rowHund) (maxScroll st width height) st.scroll (subShown st) (d * 100)
+    RowScroll.move (fun _ => rowHund) mx st.scroll (subShown st) (d * 100) mxSub
   { st with scroll, scrollSub, subAt := scroll }
 
 /-- Scroll by `f cur max` (mouse wheel), keeping `sel` alone. -/

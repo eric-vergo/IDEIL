@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.State.TabStrip-defs"
 
 {apiDecl Ideil.UI.State.tabLabelMax}
 
+{apiDecl Ideil.UI.EditorDoc.restoredMark}
+
 {apiDecl Ideil.UI.EditorDoc.tabLabel}
 
 {apiDecl Ideil.UI.State.pxTabPadL}

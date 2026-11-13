@@ -163,6 +163,7 @@ def recovery (check : Check) : IO Unit := withTempDir fun tmp => do
   let some sh ← step tb {} { sh with recoveryMs := 0, changed := true }
     | check "recovery: write step" false ""; return
   check "recovery: the copy is written" (!sh.recoverWritten.isEmpty) s!"{sh.recoverWritten}"
+  waitRecoveryWrites  -- (the copy is written by a task)
   check "recovery: nothing but the user's file in the project folder"
     ((← names proj) == ["a.lean"]) s!"{← names proj}"
   check "recovery: the copy is not inside the project folder"
@@ -301,9 +302,10 @@ def recoveryChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     IO.FS.removeFile rp
     let target := tmp / "target"
     discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", target.toString, rp.toString] }
+    -- the copy is written under a temporary name and renamed over the link, which goes
     let r ← try Ideil.Project.Recovery.write rp "secret\n"; pure "written" catch _ => pure "refused"
-    check "Recovery: a link at the copy's name is not followed"
-      (r == "refused" && !(← target.pathExists)) r
+    check "Recovery: a link at the copy's name is not followed (replaced, its target not made)"
+      (!(← target.pathExists) && !(← Ideil.Rt.IO.isLink rp)) r
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 
@@ -354,7 +356,7 @@ def tempChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       { cmd := "ln", args := #["-s", (tmp / "target").toString, rp.toString] }
     let r ← try Ideil.Project.Recovery.write rp "secret\n"; pure "written" catch _ => pure "refused"
     check "Recovery: in the temporary folder, a link at the copy's name is not followed"
-      (r == "refused" && !(← (tmp / "target").pathExists)) r
+      (!(← (tmp / "target").pathExists) && !(← Ideil.Rt.IO.isLink rp)) r
   finally
     try IO.FS.removeFile rp catch _ => pure ()
 

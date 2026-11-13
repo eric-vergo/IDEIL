@@ -105,6 +105,11 @@ def flag (h : Hook) : IO Bool := return (← get h) == some "1"
 /-- Hook `h` as a number, else `default` (unset, not a number, or the product). -/
 def nat (h : Hook) (default : Nat) : IO Nat := return ((← get h).bind String.toNat?).getD default
 
+/-- A unit test's stand-in for the steps of `Ideil.Rt.IO.writeDurable`: called with the step's
+name (`"data"`, `"rename"`, `"dir"`) before it runs, it may throw to stand for a failure or a power
+cut there. Set by the unit tests only (it is no environment variable); `none` in the apps. -/
+initialize durableStandIn : IO.Ref (Option (String → IO Unit)) ← IO.mkRef none
+
 /-- Whether `IDEIL_TRUST=off` (workspace trust switched off, every folder runs everything) is
 honoured: in the test build only. The product treats `off` as unset: the records in the settings
 folder decide. -/

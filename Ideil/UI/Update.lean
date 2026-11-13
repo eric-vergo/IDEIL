@@ -404,7 +404,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- CSI Z
   | .key .tab m => if m.shift && !s.termCaptures then (s, #[]) else s.keyEvent .tab m
   | .key k m => s.keyEvent k m
-  | .closeRequest => s.updateKey (.ctrl 'q')
+  -- with recovery copies kept: quit at once, never held up by a dialog (`closeRequestQuit`)
+  | .closeRequest => s.closeRequestQuit.getD (s.updateKey (.ctrl 'q'))
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
@@ -434,7 +435,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     | none =>
     let s := s.quickPickOutside restorePreview m
     -- a press closes the menu and ends a sash drag that missed its release
-    let s := if m.kind == .press then { s.closeMenu with sash? := none } else s
+    let s := if m.kind == .press then { s.closeMenu with sash? := none, pressPt? := m.pt } else s
     -- a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
     let s := { s.navMouseClose m with centerJump := false }
     -- scrollbars, the gutter's marks, the tab strip's wheel / middle press / ‹ ›, the
@@ -495,6 +496,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.termColors ws) => ({ s with termColors? := some ws }, #[.redraw])
   | .app (.configSaved ok f) => s.configSavedMsg ok f
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n
+  | .app (.backupsLoaded r items bad) => s.backupsLoadedMsg r items bad
   | .app (.sessionIgnored why) => s.say s!"session file ignored: {why}"
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f
   | .app (.webEvent k i u) =>  -- web tabs (id > 0) and the terminal's viewer

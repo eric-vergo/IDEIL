@@ -31,7 +31,7 @@ tag := "arch-ui-shell-loop"
 
 A {name}`Ideil.UI.Shell` is the loop's state around the pure state: the last frame presented
 (`none` forces a full repaint), whether something may have changed since, the running jobs, the
-last press for counting double clicks, the pending crash-recovery write, the terminal panel's
+last press for counting double clicks, the pending recovery-copy writes, the terminal panel's
 running shell, and the GUI's own bookkeeping (the title shown, the pointer's shape, the font size).
 One iteration is {name}`Ideil.UI.tickOnce`:
 
@@ -41,8 +41,9 @@ One iteration is {name}`Ideil.UI.tickOnce`:
   drainTerminal           the terminal panel's output
   applyEvents             the tick, then each event through
                           update, and runCmds on its commands
-  (quit?)                 end the panel's shell, remove the
-                          recovery copies, stop
+  (quit?)                 end the panel's shell, write the
+                          recovery copies (hot exit) or
+                          remove them (Discard), stop
   afterTick               tell the engine about an edit,
                           schedule the recovery copy, compare
                           the active tab with the disk, poll
@@ -100,15 +101,30 @@ workspace scan, searches, git, file operations, sessions, the site server, page 
 them reach the reducer only as events.
 
 The shell also does the file work the reducer cannot: the bytes a save writes (line endings and
-the final newline as the document recorded them), the crash-recovery copies (written two seconds
-after the last edit that left a buffer modified, removed on save and on a clean quit; kept in the
-settings folder, {ref "arch-project-modules"}[`Ideil.Project.Recovery`]; the copy of a tab over
-10,000 lines is serialized and written by a task, in order with the others, and a removal waits
-for a write in flight), and the
+the final newline as the document recorded them), the recovery copies of every unsaved buffer
+(`wantedCopies`: a file's tab, a never-saved tab, the scratchpad's input; written one second after
+the last change, at most three seconds after the first change not copied yet, and only when what a
+copy is written from changed; kept in the settings folder,
+{ref "arch-project-modules"}[`Ideil.Project.Recovery`]), and the
 disk check, which stats the open files and feeds the results to the reducer's pure rule
 ({ref "arch-ui-editing-disk"}[Files Changed on Disk]). The terminal panel's shell is started on a
 pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals]) with the editor's environment, and its
 output is read without blocking on every iteration.
+
+*Recovery copies and hot exit.* A copy is never written on the main thread: `writeCopyLater`
+hands the buffer to a task, which serializes it, puts the header in front
+({name}`Ideil.UI.Backup`) and writes the copy durably (`Rt.IO.writeDurable`: a temporary name,
+`fcntl(F_FULLFSYNC)` through `c/ideil_flush.c`, a rename, the folder's entry flushed). The tasks
+form one chain, so copies land in the order they were made; a removal of a copy, and the read of
+File ▸ Restore from Recovery Copy, wait for the chain. The shell removes the copies it owns (it
+wrote them, or the state restored them: `State.restoredCopies`) once no unsaved buffer wants them.
+A quit that keeps the unsaved buffers (`State.quitKeeps`: the quit key with copies kept, the close
+button, a quit request from the system, a quit signal) writes every copy that is not current yet
+and waits for the chain before the process ends; a quit through the dialog's {menu}[Discard]
+removes them. At the start, `initialState` reads the copies of the workspace root
+(`Recovery.loadFor`; a copy that does not decode is set aside as `.bad`) and the pure
+`State.applyBackups` puts them in their tabs; an Open Folder asks for the new root's copies with
+`AppJob.loadBackups`.
 
 # The Terminal Front End
 %%%

@@ -115,13 +115,24 @@ structure Shell where
   jobs : Array (Task (Except IO.Error Event)) := #[]
   /-- Record opened files in the recent list (the real shells; off in the stub tests). -/
   recentOn : Bool := false
-  /-- Write the recovery copies at this time (ms), `recoveryMs` after the last dirty
-  edit; `none` when nothing is pending. -/
+  /-- Write the recovery copies at this time (ms), `recoveryMs` after the last change of an
+  unsaved buffer, at most `recoveryMaxMs` after the first one not copied yet; `none` when nothing
+  is pending. -/
   recoverDue : Option Nat := none
-  /-- How long after the last dirty edit the recovery copies are written (ms). -/
-  recoveryMs : Nat := 2000
-  /-- Recovery files this shell wrote and has not removed yet. -/
+  /-- How long after the last change of an unsaved buffer its copy is written (ms). -/
+  recoveryMs : Nat := 1000
+  /-- The longest a change waits for its copy while changes keep coming (ms). -/
+  recoveryMaxMs : Nat := 3000
+  /-- When the first change not copied yet came (ms). -/
+  recoverSince : Option Nat := none
+  /-- Recovery files this shell wrote (or restored) and has not removed yet. -/
   recoverWritten : Array System.FilePath := #[]
+  /-- What each copy of `recoverWritten` was last written from (`Files.WantedCopy.sig`): a copy
+  is written again only when that changed. -/
+  recoverSigs : Array (System.FilePath × UInt64) := #[]
+  /-- The unsaved buffers as of the last tick (`Files.unsavedKey`): a change (a tab saved, closed,
+  reverted, the scratchpad's input edited) schedules the copies. -/
+  recoverKey : UInt64 := 0
   /-- TUI: a large tab's text for the crash handler being serialized in a task
   (`Loop.handCrashText`), with the recovery path it is for. -/
   crashText : Option (Task (Except IO.Error String) × String) := none

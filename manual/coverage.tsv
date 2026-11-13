@@ -186,6 +186,7 @@ setting	chrome	config-file
 setting	splitWidth	config-file
 setting	blueprintAutoRebuild	config-file
 setting	mathPreview	config-file
+setting	askToSaveOnQuit	quitting
 setting	sidebarWidthPt	config-file
 setting	infoWidthPt	config-file
 setting	panelHeightPt	config-file
@@ -318,6 +319,9 @@ pending	Status messages about IDEiL's own sites	web-tabs
 pending	Web tab links act only after a press in the page	web-tabs
 pending	Crash-recovery copies in the settings folder	recovery
 pending	Crash-recovery copies without a settings folder	recovery
+pending	Recovery copies that survive a power cut	recovery
+pending	Automatic restore at start	recovery
+pending	Quit without a save prompt	quitting
 pending	Stderr logs	environment
 pending	A child's line over 16 MiB	arch-rt-proc
 pending	The terminal shows C1 controls	arch-term-ansi
@@ -459,6 +463,10 @@ pending	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
 # FE13 begin
 pending	Pixel scrolling in the panes, the lists and the other tab kinds (GUI)	arch-ui-pane-scroll
 # FE13 end
+# FE13b begin
+pending	The row a view cuts and the ends, as VS Code (GUI)	arch-ui-pane-scroll
+mouse	19 Point layout (FE13b)	window-layout
+# FE13b end
 # TX4 begin
 pending	Rendered math laid out in Lean (GUI)	arch-ui-math-lean
 # TX4 end

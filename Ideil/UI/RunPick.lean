@@ -74,7 +74,7 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
               .commandBar, #[])
         else if q.effMode == .commands then
           -- `Forget "<title>"` when the press is on a recently used row
-          let forget? := (q.rowAt g m.col m.row m.nextRow).bind fun (k, _) =>
+          let forget? := (q.rowAt g m.col m.row (m.nextRow > 0)).bind fun (k, _) =>
             (q.filtered[k]?).bind fun (i, _) =>
             (q.items[i]?).bind fun it => match it.closeAction with
               | some (.forgetMru key) => some (it.label, key) | _ => none
@@ -83,7 +83,7 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
               .text, #[])
         else swallow
       else if m.button != .left then swallow else
-      match q.rowAt g m.col m.row m.nextRow with
+      match q.rowAt g m.col m.row (m.nextRow > 0) with
       | none => swallow
       | some (k, false) => some (accept s { q with sel := k })
       | some (k, true) =>

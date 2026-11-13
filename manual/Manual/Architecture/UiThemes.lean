@@ -348,7 +348,7 @@ is the preview rectangle the designer's layout gives in a 1440 × 900 window wit
 and the side bar shown: the theme editor tab's area less a 40-cell list column (with its divider)
 and two header, four tray, one hint and one probe row ({name}`Ideil.UI.Scene.refPreview`): 887 ×
 648 points, a host cell rectangle of 122 × 36 cells. Laid out as its own window at that size, a
-scene has a grid of 114 × 33 to 115 × 34 cells, inside the host rectangle. In the terminal and the
+scene has a grid of 114 × 32 to 115 × 34 cells, inside the host rectangle. In the terminal and the
 GUI drawn in cells it is 96 × 28 cells. A scene's minimum sizes ({name}`Ideil.UI.Scene.Scene.fits`)
 are where every region it exists for is present and inside the window, per axis: the workbench
 needs 613 points at a height of 900 and 183 at a width of 1440, 100 × 13 cells in the terminal
