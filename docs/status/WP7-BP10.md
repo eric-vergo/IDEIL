@@ -52,3 +52,13 @@ here (BP13 moves them).
    moved (BP13).
 7. IDEiL gate, first run: build `--wfail` and test executables OK; `qa.sh --quick` QA FAIL only on
    `engine-unit=FAIL(124)` (timeout under load; this package changes only docs here).
+8. Main (`claude/ideil-research-scope-az6yia`) merged (no conflicts; this package changes only
+   its status and decision files); rebuilt with `--wfail` including the test executables;
+   `qa.sh --quick` → QA PASS (993 s; `unit` and `engine-unit` passed on retry under load).
+9. Cleaned up: `/tmp/rok5-bp10`, `/tmp/noper5-bp10` removed. Left in `/tmp`: `/tmp/bp10-scratch/`
+   (dump scripts, captured stats JSON, fork logs) and `/tmp/bp10-*.log`.
+
+## Not run here (for the end batch)
+
+- `bash scripts/accept.sh`; anything visible on a site (the card is BP13's); the pins (BP13);
+  `lake comparator` itself (needs `bwrap`, not on macOS) as a cross-check of the verdicts.
