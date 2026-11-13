@@ -1319,7 +1319,7 @@ After the round, before any public release: the release-rights audit, then a dec
 
 There are no open points. The owner answered the last three on 2026-11-12 and confirmed the first wave: every open
 tab keeps its worker (decision 32); no memory budget (33); search and picker inputs take text as typed (34); the
-first wave FE1, TR1, EN5, BP1, FE3 as written (35).
+first wave FE1, TR1, EN5, BP1, FE3 as written (35). Decisions 36 to 49, taken later, are in section 1.
 
 ---
 
