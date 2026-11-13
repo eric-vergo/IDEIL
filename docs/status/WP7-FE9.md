@@ -54,7 +54,7 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
 | 14 | `019800f1` | main `aa5ddaaf` merged (bug rows, coverage rows and imports of both sides kept) |
 | 15 | `87af67ea` | the gate on the merged head: QA PASS |
 | 16 | `cacd972b` | main `f9f78c30` merged (clean) |
-| 17 | the next | FE2's parity runner on the branch (three runs); the gate again: QA PASS; this file |
+| 17 | `30f975e4` and this commit | FE2's parity runner on the branch (three runs); the gate again: QA PASS; this file |
 
 ## Verification
 
@@ -99,7 +99,6 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
 - **Goldens**: four of nine identical at 0 px; the five shots with two editor groups differ in one cell
   column and the find widget's place; re-baselined in one commit (`cb9cd558`) that says so; a compare run
   after it is at 0 px on all nine.
-
 - **FE2's parity runner** (merged while this package ran), `bash scripts/parity.sh --only feel` three times on
   the merged head `cacd972b`, load averages 21 to 35. Its M1 rows, all report-only:
 
@@ -112,8 +111,12 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
 
   The layout row holds in every run. The two pacing rows follow the load (the third run was at 30 to 35). The
   side bar row has no figure any more: in these two scenarios the side bar never changes, because the editor
-  part is still 348 points wide at 600. The M1 rows are not switched to failing here (the brief leaves that to
-  FE2); what the switch needs is in the hand-back.
+  part is still 348 points wide at 600. The M1 rows are not switched to failing here: the brief leaves that to
+  FE2, whose decision file in turn names this package. What the switch needs, in
+  `tests/parity/ideil/parity.py`: the text-x row can become failing (`"M1 text x": "fail"` in `MODES`; it held
+  in FE2's five runs and in these three); the side bar row needs a figure first, either "never changed" counted
+  as met or `resize-split` read against the groups' minimum (the side bar first changes with the editor part
+  at 442 to 448 points); the two pacing rows stay report-only while the machine is loaded.
 
 ## Not verified
 
@@ -121,6 +124,8 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
   `tests/gui/a4_live_check.sh` needs the GUI lock).
 - VS Code below the side bar's 170 points and the sash snap: read from Code-OSS through FE8's port.
 - FE2's M1 gate is not switched on: its rows stay report-only (above).
+- The share of live frames one refresh apart on a quiet machine: 68 to 78 % here in hidden instances under
+  load (FE2's runner: 54 to 85 %), the floor is 70 %.
 
 ## Gate
 
