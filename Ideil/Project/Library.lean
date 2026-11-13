@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.CacheDir
+import Ideil.Project.Docs
 import Ideil.Project.Git
 import Ideil.Project.Tree
 import Ideil.Project.Trust
@@ -142,7 +143,8 @@ def scan : IO LibraryScan := do
   let installed ← match d? with
     | some d => installedIn d items
     | none => pure #[]
-  return { base with items, errors, installed, catalogue := f.toString }
+  let books := (← Ideil.Project.Docs.servedBooks).toArray
+  return { base with items, errors, installed, catalogue := f.toString, books }
 
 /-! ## Git, for a fetch -/
 

@@ -134,7 +134,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       | .error why => pure (Event.app (.docsServed none why.message))
       | .ok dir =>
         try
-          let srv ← Ideil.Project.Serve.start dir Ideil.Project.Serve.docsKey
+          -- with bundled books: the manual and each book under one token, a listing at its root
+          let (mounts, index) ← Ideil.Project.Docs.sites dir
+          let srv ← Ideil.Project.Serve.start dir Ideil.Project.Serve.docsKey mounts index
           pure (Event.app (.docsServed (some srv.url) ""))
         catch e => pure (Event.app (.docsServed none s!"Could not serve the documentation: {e}"))
     sh := pushEvent sh ev

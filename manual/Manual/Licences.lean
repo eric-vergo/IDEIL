@@ -56,8 +56,21 @@ what IDEiL uses it for.
 * [`elasticlunr-MIT.txt`](licenses/elasticlunr-MIT.txt): elasticlunr (the manual's search).
 * [`Verso-search-box.txt`](licenses/Verso-search-box.txt): fuzzysort and the W3C combobox example
   (the manual's search box).
+* [`Lean-Language-Reference-Apache-2.0.txt`](licenses/Lean-Language-Reference-Apache-2.0.txt): The
+  Lean Language Reference (4.35.0), bundled in Help ▸ Documentation: the Apache License 2.0 of its
+  repository, `leanprover/reference-manual`; the prose is not licensed separately.
+* [`Source-Sans-3-OFL-1.1.txt`](licenses/Source-Sans-3-OFL-1.1.txt),
+  [`Source-Serif-OFL-1.1.txt`](licenses/Source-Serif-OFL-1.1.txt),
+  [`Source-Code-Pro-OFL-1.1.txt`](licenses/Source-Code-Pro-OFL-1.1.txt): Adobe's Source Sans 3,
+  Source Serif and Source Code Pro (the Reference's faces), under the SIL Open Font License 1.1,
+  with the notices and the Reserved Font Name the fonts state.
+* [`Noto-Sans-Mono-OFL-1.1.txt`](licenses/Noto-Sans-Mono-OFL-1.1.txt): Noto Sans Mono (the
+  Reference's code fallback), under the SIL Open Font License 1.1.
 
 The Lean toolchain's `LICENSES` file covers what the Lean runtime links in, including the GNU
 Multiple Precision Arithmetic Library (GMP) under the GNU Lesser General Public License version 3,
 which in turn refers to the GNU General Public License version 3 (the separate file above). The
-manual's own search box carries its licence notices in `-verso-search/licenses.md` as well.
+manual's own search box carries its licence notices in `-verso-search/licenses.md` as well. The
+Reference is built by IDEiL's Verso pipeline from its repository's `v4.35.0` tag and uses the same
+Verso assets as this manual; its fonts carry their licence files in its own `static/fonts` folders
+too. Theorem Proving in Lean is not bundled (the Library links to it).

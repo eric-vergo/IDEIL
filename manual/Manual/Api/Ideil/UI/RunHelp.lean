@@ -36,6 +36,8 @@ tag := "api-Ideil.UI.RunHelp-defs"
 
 {apiDecl Ideil.UI.State.helpDocs}
 
+{apiDecl Ideil.UI.State.helpDocsAt}
+
 {apiDecl Ideil.UI.State.docsServedMsg}
 
 {apiDecl Ideil.UI.RunHelp.handle}

@@ -484,7 +484,9 @@ tag := "arch-sites-books"
 Two Lean books are built with the same pipeline as the manual: the Lean Language Reference
 (its `v4.35.0` tag) and Theorem Proving in Lean (its newest revision, written for Lean 4.33 and
 4.34: the document is built on IDEiL's 4.35.0 toolchain, its examples on Lean 4.34.0, whose
-definitions match the text). Both are Apache-2.0 at repository level. `scripts/books-build.sh`
+definitions match the text). Both are Apache-2.0 at repository level. Only the Reference is
+bundled: Theorem Proving in Lean has no revision for IDEiL's Lean version, so it stays a link of
+the Library until one exists, and nothing of it enters the app. `scripts/books-build.sh`
 fetches each pinned source once (a shallow clone, `--fetch`), builds a patched copy against the
 forks of verso and subverso that the manual pins, with their packages cloned from the manual's own
 build so that Lake fetches nothing, and generates the site. The patches make a site work offline
@@ -510,6 +512,33 @@ input with its newlines, and Enter runs it after the last command of the Lean fi
      manual/.lake/packages (forks of verso, subverso)
 ```
 
+`scripts/bundle-app.sh` runs the script for the Reference (a fresh site is not rebuilt, and no
+build touches the network) and copies the site into the bundle as
+`Contents/Resources/books/reference`, with the Library's catalogue as
+`Contents/Resources/library/catalogue.txt`. Help: Documentation
+serves the manual and the books from one server, {api}`Ideil.Project.Docs`'s
+{name}`Ideil.Project.Docs.sites`: the server's mounts ({name}`Ideil.Project.Serve.Site.mounts`)
+put the manual at `manual/` and each book at its id below the one path token, and the token's root
+is a page listing them ({name}`Ideil.Project.Docs.indexPage`: the manual, then under "Lean books
+(community)" each book with its authors, its licence as its files state it, the licence text and
+its source). Each mounted site is answered from its own root with every check of the server (the
+token, `Host` and `Origin`, `..` refused, a link out of the site refused), and a first segment
+that names no site is 404. One origin for all of them keeps the links between the listing, the
+manual and the books inside the web tab, while a link to any other site (the Reference's links
+into the tutorials, its source links) opens the browser as on every IDEiL site, so nothing in a
+bundled book needs the network. The books are found beside the manual
+({name}`Ideil.Project.Docs.booksBeside`: the bundle's `books/`, the source tree's
+`.lake/books/site`) or in `IDEIL_BOOKS`; a stand-in manual (`IDEIL_DOCS`) comes alone, and without
+a book the manual is served alone, at the root. The Library's scan records which books are
+served ({name}`Ideil.UI.LibraryScan.books`), so the Reference's *Open* shows its page in the
+documentation's tab ({name}`Ideil.UI.State.helpDocsAt`) and a build without it says so.
+
+```
+  /<token>/            the listing (Docs.indexPage)
+  /<token>/manual/…    Contents/Resources/docs/html-multi
+  /<token>/reference/… Contents/Resources/books/reference
+```
+
 # The Library
 %%%
 tag := "arch-sites-library"
@@ -522,9 +551,10 @@ repository). Its format and rules are pure ({api}`Ideil.UI.LibraryState`): one `
 `key = value` lines with the title, the authors, the licence as the item's files state it, the
 source, the revision Get fetches and the commit it must arrive at, the toolchain, Update's tag
 (`v{lean}`) and the size. The kind follows the licence table of the release-rights audit: `get`
-(downloadable: Mathematics in Lean), `included` (built and bundled: the two books above), `link`
-and `waiting` (opened in the browser only). The parser turns a `get` row without a stated licence,
-or with a source that is not `https://`, into a link, and the buttons of a row
+(downloadable: Mathematics in Lean), `included` (built and bundled: the Reference), `link` (Theorem
+Proving in Lean among them, with a note that it will be bundled when a revision for IDEiL's Lean
+version exists) and `waiting` (opened in the browser only). The parser turns a `get` row without
+a stated licence, or with a source that is not `https://`, into a link, and the buttons of a row
 ({name}`Ideil.UI.Library.actions`) never include Get for any other kind, which
 {name}`Ideil.UI.Library.actions_get_only` proves.
 

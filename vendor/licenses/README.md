@@ -36,6 +36,11 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `Tippy-MIT.txt` | Tippy.js (the manual's hovers) | the manual | Verso `vendored-js/tippy/LICENSE` |
 | `elasticlunr-MIT.txt` | elasticlunr (the manual's search) | the manual | Verso `vendored-js/elasticlunr/elasticlunr.js`, its notice |
 | `Verso-search-box.txt` | fuzzysort and the W3C combobox example (the manual's search box) | the manual | the site's `-verso-search/licenses.md`, as Verso writes it |
+| `Lean-Language-Reference-Apache-2.0.txt` | The Lean Language Reference (4.35.0): Apache License 2.0 at repository level; the prose is not licensed separately | `Contents/Resources/books/reference/` | `leanprover/reference-manual` `LICENSE` at tag `v4.35.0` (checked identical to the source `scripts/books-build.sh` built from) |
+| `Source-Sans-3-OFL-1.1.txt` | Source Sans 3 (Adobe; the Reference's text face): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/source-sans/` | that folder's `LICENSE.md` (checked identical) |
+| `Source-Serif-OFL-1.1.txt` | Source Serif (Adobe; the Reference's headings): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/source-serif/` | that folder's `LICENSE.md` (checked identical) |
+| `Source-Code-Pro-OFL-1.1.txt` | Source Code Pro (Adobe; the Reference's code): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/source-code-pro/` | that folder's `LICENSE.md` (checked identical) |
+| `Noto-Sans-Mono-OFL-1.1.txt` | Noto Sans Mono (the Noto Project Authors; the Reference's code fallback): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/noto-sans-mono/` | that folder's `OFL.txt` (checked identical) |
 
 To update: copy the new text over the file (or re-extract the excerpt), update the date or version
 above and in `docs/THIRD-PARTY.md`, and run `bash scripts/bundle-app.sh --test`.
