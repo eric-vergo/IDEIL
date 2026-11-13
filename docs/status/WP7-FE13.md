@@ -42,6 +42,23 @@ scroll settings, so no smooth-scroll setting and no ease.
 - M2: `docs/qa/round8/pane-scroll/README.md` (12,000 points for 240 notches on every surface, the trackpad swipe
   225.88 points at 60 and 120 Hz, monotone; 117.5-118.8 frames/s moving on the lists at load 25-41).
 
+| 11 | `8c5a18cf` | main `c919a741` merged (clean; `NonLean` chapter and API pages regenerated) |
+| 12 | `3d73547e` | the press checks sample the rows between the offsets (the stub suite's time) |
+
+## Gate
+
+- First `qa.sh --quick` (before the merge): every stage ok but `feature-coverage` (two FEATURES check names written
+  without the loop's `{name}`) and `docs` (`Ideil.UI.RowScroll`, `Ideil.UI.PanelRows` not named by an
+  Architecture chapter); both fixed in `230dea87`.
+- On the merged head: a run at load 30-45 ended `QA FAIL` only on `gui-test` = 124 (the stub suite, 4082 passed
+  0 failed, ran past its 120 s stage limit also on the retry alone; the suite takes 72 s of CPU with or without
+  `PaneScroll`, measured); re-run at load 13-20 on `3d73547e`: `QA PASS (quick, 276s)`, every stage ok.
+- `lake build --wfail` of `Ideil`, `IdeilGui`, `ideil-gui`, `ideil-gui-test`, `ideil-test`, `ideil-engine-test`
+  on the merged head; `ideil-gui-test` 4082 passed, 0 failed.
+- Goldens: `scripts/gui-regress.sh --no-idle --flow golden` on the merged head: `golden: PASS`, all ten at 0 px.
+- Hidden GUI flows `gui-smoke.sh --flow` quickpick, v7_tree, v5_popups, welcome, split: exit 0.
+- Not run (the end batch): `scripts/accept.sh`, `scripts/parity.sh` as a whole, the full GUI smoke.
+
 ## State
 
-Gate next (`qa.sh --quick`, goldens), then main merged.
+Done; handed back for landing.
