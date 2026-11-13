@@ -14,11 +14,11 @@ here.
 
 ## Main statements
 
-* `IdeilProofs.Buffer.clamp_line_lt`: a clamped position is on an existing line.
-* `IdeilProofs.Buffer.clamp_clamp`: clamping twice is clamping once.
+* `IdeilProofs.Core.Buffer.clamp_line_lt`: a clamped position is on an existing line.
+* `IdeilProofs.Core.Buffer.clamp_clamp`: clamping twice is clamping once.
 -/
 
-namespace IdeilProofs.Buffer
+namespace IdeilProofs.Core.Buffer
 
 open Ideil.Core
 
@@ -39,4 +39,4 @@ theorem clamp_clamp (b : Buffer) (p : Pos) (h : b.lines.size ≥ 1) :
   congr 1
   omega
 
-end IdeilProofs.Buffer
+end IdeilProofs.Core.Buffer

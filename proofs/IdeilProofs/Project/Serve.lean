@@ -12,10 +12,11 @@ the path resolution of a request target never yields a `..` segment.
 
 ## Main statements
 
-* `IdeilProofs.Serve.resolvePath_no_dotdot`: a resolved file or directory has no `..` segment.
+* `IdeilProofs.Project.Serve.resolvePath_no_dotdot`: a resolved file or directory has no `..`
+  segment.
 -/
 
-namespace IdeilProofs.Serve
+namespace IdeilProofs.Project.Serve
 
 open Ideil.Project.Serve
 
@@ -41,4 +42,4 @@ theorem resolvePath_no_dotdot (t : String) (segs : List String) (dirSlash : Bool
           (first | (obtain ⟨rfl, -⟩ := h) | subst h) <;>
           exact hany ".." (by simpa using hmem) rfl
 
-end IdeilProofs.Serve
+end IdeilProofs.Project.Serve

@@ -96,7 +96,7 @@ structure Report where
 /-! ## Finding the modules -/
 
 /-- The module names of the `.lean` files below `dir`, named from `root` (the library's source
-directory): `IdeilProofs/Undo.lean` → `IdeilProofs.Undo`. Sorted. -/
+directory): `IdeilProofs/Core/Undo.lean` → `IdeilProofs.Core.Undo`. Sorted. -/
 partial def modulesUnder (root : System.FilePath) (dir : String) : IO (Array Name) := do
   let rec walk (rel : List String) : IO (Array Name) := do
     let p := rel.foldl (· / ·) root
@@ -197,7 +197,7 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name) : IO Re
 
 /-! ## Writing the chapter and the index -/
 
-/-- The repository path of a module of the package: `proofs/IdeilProofs/Undo.lean`. -/
+/-- The repository path of a module of the package: `proofs/IdeilProofs/Core/Undo.lean`. -/
 def sourcePath (m : Name) : String :=
   "proofs/" ++ "/".intercalate (m.components.map (·.toString)) ++ ".lean"
 

@@ -13,12 +13,13 @@ snapshots than its limit allows.
 
 ## Main statements
 
-* `IdeilProofs.Undo.undo_record`: undo after `record` returns the recorded buffer.
-* `IdeilProofs.Undo.redo_undo`: redo after undo returns the buffer that was current.
-* `IdeilProofs.Undo.keepWithin_length`: the trimmed history has at most `max limit 1` entries.
+* `IdeilProofs.Core.Undo.undo_record`: undo after `record` returns the recorded buffer.
+* `IdeilProofs.Core.Undo.redo_undo`: redo after undo returns the buffer that was current.
+* `IdeilProofs.Core.Undo.keepWithin_length`: the trimmed history has at most `max limit 1`
+  entries.
 -/
 
-namespace IdeilProofs.Undo
+namespace IdeilProofs.Core.Undo
 
 open Ideil.Core
 
@@ -70,4 +71,4 @@ theorem keepWithin_length (l b : Nat) (xs : List (Buffer × Pos)) :
     have := keepWithin_go_length (l - 1) (b - min b x.1.lineCount) rest
     omega
 
-end IdeilProofs.Undo
+end IdeilProofs.Core.Undo
