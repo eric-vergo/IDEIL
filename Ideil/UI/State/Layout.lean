@@ -151,12 +151,14 @@ def State.syncPanePts (s : State) : State := Id.run do
   return { s with prefs := p, paneCell := (g.cellW, g.cellH) }
 
 /-- The split view a sash of kind `k` belongs to in the point layout of `i`, the sash's index in
-it and where the split view starts (points along its axis); `none`: not a sash, or no split. -/
+it, and the offset that turns the end of the view before the sash into the point the pointer
+holds (points along the split view's axis); `none`: not a sash, or no split. -/
 def pointSashOf (i : Layout.Points.Input) (k : Drag) : Option (SplitView × Nat × Nat) :=
   match k with
   | .sidebarBorder => some (Layout.Points.row i, Layout.Points.sideSash, 0)
   | .infoBorder => some (Layout.Points.row i, Layout.Points.infoSash, 0)
-  | .panelHeader => some (Layout.Points.column i, Layout.Points.panelSash, i.top)
+  -- the pointer holds the panel card's top edge, a gap under the editor card
+  | .panelHeader => some (Layout.Points.column i, Layout.Points.panelSash, i.top + VsM.gap)
   | .splitBorder =>
     let pn := Layout.Points.panes i
     let room := Layout.Points.groupRoom i pn.editor

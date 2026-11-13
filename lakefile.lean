@@ -591,6 +591,9 @@ test_libs
   -- FE8 begin
   | SplitViewTests SplitView  -- VS Code's split-view layout and its properties
   -- FE8 end
+  -- FE9 begin
+  | PointLayoutTests PointLayout  -- the GUI's point-first layout: resizes, sashes, derived cells
+  -- FE9 end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end
