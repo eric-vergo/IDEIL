@@ -119,7 +119,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     | .title => out := out.push (.text b.x (ty 20) Library.heading 20 fg)
     | .note t => out := out.push (.text b.x (ty 13) (m.ellipsize 13 400 t b.w) 13 dim)
     | .blank => pure ()
-    | .header t => out := out.push (.text b.x (b.y + (b.h - min b.h (m.lineBox 15)) / 2 + 3) t 15 fg)
+    | .header t =>
+      out := out.push (.text b.x (b.y + (b.h - min b.h (m.lineBox 15)) / 2 + 3) t 15 fg)
     | .item i =>
       let some it := v.scan.items[i]? | continue
       let bs := buttons s it b

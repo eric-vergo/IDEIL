@@ -395,7 +395,8 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
   for t in sh.jobs do if let .ok e ← IO.wait t then out := out.push e
   check "LB3 runJob, downloads off: refused with the reason"
     (match out with
-     | #[.app (.libraryDone "book" .get false m none)] => (m.splitOn "IDEIL_LIBRARY=off").length == 2
+     | #[.app (.libraryDone "book" .get false m none)] =>
+       (m.splitOn "IDEIL_LIBRARY=off").length == 2
      | _ => false) s!"{repr out}"
 
 /-- Every check of the module. -/

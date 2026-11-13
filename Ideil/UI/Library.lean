@@ -125,7 +125,8 @@ def status (v : LibraryView) (it : LibraryItem) : String :=
     | some b =>
       if b.id != it.id then statusOf else
       if b.op == .remove then "Removing…" else
-      if b.phase.isEmpty then s!"{b.op.doing}: connecting…" else s!"{b.op.doing}: {b.phase} {b.pct}%"
+      if b.phase.isEmpty then s!"{b.op.doing}: connecting…" else
+      s!"{b.op.doing}: {b.phase} {b.pct}%"
     | none => statusOf
   | .included => "Included with IDEiL: Open shows it in Help ▸ Documentation"
   | .link => s!"A link: it opens in your browser{note}"
@@ -143,7 +144,8 @@ where
         | .trusted => " · trusted" | .restricted => " · restricted mode" | .unchecked => ""
       s!"In the Library: {i.commit.take 7} · {Library.sizeText i.bytes}{tc}{tr}"
     | none =>
-      if v.canFetch then "Not downloaded" else "Not downloaded; downloads are off (IDEIL_LIBRARY=off)"
+      if v.canFetch then "Not downloaded" else
+        "Not downloaded; downloads are off (IDEIL_LIBRARY=off)"
 
 /-- The second row of item `it`: licence, size and source. -/
 def facts (it : LibraryItem) : String :=

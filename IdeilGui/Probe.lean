@@ -137,7 +137,8 @@ def libraryText (v : LibraryView) : String :=
   "; ".intercalate (v.scan.items.map fun it =>
     let st := match it.kind, v.busy?, v.installed? it.id with
       | .get, some b, _ =>
-        if b.id == it.id then s!"busy {(reprStr b.op).replace "Ideil.UI.LibraryOp." ""} {b.phase} {b.pct}" else
+        let op := (reprStr b.op).replace "Ideil.UI.LibraryOp." ""
+        if b.id == it.id then s!"busy {op} {b.phase} {b.pct}" else
         match v.installed? it.id with | some i => s!"in {i.commit.take 7}" | none => "out"
       | .get, none, some i => s!"in {i.commit.take 7}"
       | .get, none, none => "out"

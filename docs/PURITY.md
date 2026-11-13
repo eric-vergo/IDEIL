@@ -327,6 +327,9 @@ cells.
 | `docs/research/round7/en1/evidence/**` | data | QA and review tools | Evidence of the lean-beam probe: the CLI's JSON answers and timings, the LSP and MCP transcripts and summaries written by beam_probe.py, the toolchain's Beam provenance record (written up in the lean-beam decision record under docs/decisions/). | Recorded output of the programs under test, in their own formats. | Apache-2.0 | — |
 | `mac/logo.png` | data | macOS app shell | The Welcome page's mark (256 px), bundled as `Contents/Resources/logo.png`; drawn by scripts/mac-icon.py. | An image. | Apache-2.0 | — |
 | `mac/IDEiL.icns` | data | macOS app shell | The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by scripts/mac-icon.py. | An image in Apple's icon format. | Apache-2.0 | — |
+<!-- LB3 begin -->
+| `mac/library/catalogue.txt` | data | macOS app shell | The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences as their files state them, sources, pinned revisions and sizes; read by Ideil.Project.Library from the bundle's `Contents/Resources/library/` or the source tree. | Data in IDEiL's `key = value` format, so an author's licence answer changes a row, not code. | Apache-2.0 | — |
+<!-- LB3 end -->
 | `vendor/katex/katex.min.js` | third-party | Vendored third-party | KaTeX 0.19.1, the TeX layout engine the GUI's math renderer runs in an offscreen web view (c/ideil_gui_math.m). | Third-party JavaScript, not ported: a TeX layout engine with its fonts and metrics. | MIT | — |
 | `vendor/katex/katex.min.css` | third-party | Vendored third-party | KaTeX's style sheet. | Third-party CSS for the web view. | MIT | — |
 | `vendor/katex/fonts/**` | third-party | Vendored third-party | KaTeX's 20 woff2 fonts. | Fonts. | OFL-1.1 | — |
