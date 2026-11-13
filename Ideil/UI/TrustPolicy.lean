@@ -99,7 +99,8 @@ def AppJob.effect : AppJob → Effect
   -- the Library's git runs in IDEiL's own folder, its Trash takes a download IDEiL made
   | .libraryFetch .. | .libraryRemove .. => .tool
   | .serveSite .. => .site
-  | .autoBlueprint .. => .blueprint
+  | .autoBlueprint .. | .codeSite .. => .blueprint
+  | .serveCodeSite .. => .site
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
   | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
   | .saveThemeHome .. | .pickPath .. | .checkPath .. | .recordProject .. | .saveRecent ..
@@ -108,7 +109,7 @@ def AppJob.effect : AppJob → Effect
   | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
-  | .grantTrust .. | .libraryScan | .libraryCancel .. => .inProcess
+  | .grantTrust .. | .libraryScan | .libraryCancel .. | .codeSiteCheck .. => .inProcess
 
 /-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a
 running build session, which elaborates it; stopping and cancelling start nothing. -/
@@ -158,6 +159,8 @@ def AppJob.refusedAnswer : AppJob → Option AppMsg
   | .gitRun _ _ what => some (.gitDone what 1 s!"error: {Trust.refusal .git}")
   | .serveSite dir => some (.siteServed dir none (Trust.refusal .site))
   | .autoBlueprint root => some (.autoBlueprintDone root false (Trust.refusal .blueprint))
+  | .codeSite root _ => some (.codeSiteDone root false true (Trust.refusal .blueprint) none)
+  | .serveCodeSite _ dir => some (.siteServed dir none (Trust.refusal .site))
   | _ => none
 
 /-! ## The store -/

@@ -157,6 +157,17 @@ inductive AppMsg where
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
+  -- BP4 begin
+  -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
+  /-- `AppJob.codeSite root` finished: `ok`, refused by workspace trust, the message line's text,
+  and the site's pages when it was generated. -/
+  | codeSiteDone (root : System.FilePath) (ok refused : Bool) (message : String)
+      (dir? : Option System.FilePath)
+  /-- `AppJob.codeSiteCheck root`: the project has a Verso blueprint (`verso`); its generated
+  site's pages when there is one, and why it is out of date (`none`: up to date). -/
+  | codeSiteChecked (root : System.FilePath) (verso : Bool) (dir? : Option System.FilePath)
+      (stale? : Option String)
+  -- BP4 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
   | libraryScanned (scan : LibraryScan)

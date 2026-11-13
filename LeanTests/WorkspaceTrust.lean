@@ -68,6 +68,9 @@ def jobTable : List (AppJob × Effect) :=
    (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess),
    (.checkTrust p true, .inProcess), (.grantTrust #["/w"], .inProcess),
    (.autoBlueprint p, .blueprint),
+   -- BP4 begin
+   (.codeSite p false, .blueprint), (.codeSiteCheck p, .inProcess), (.serveCodeSite p p, .site),
+   -- BP4 end
    -- the Library: git and the Trash in IDEiL's own folder, its scan and Cancel in process
    (.libraryScan, .inProcess), (.libraryFetch { id := "mil", kind := .get } "" false, .tool),
    (.libraryCancel "mil", .inProcess), (.libraryRemove "mil" p, .tool)]

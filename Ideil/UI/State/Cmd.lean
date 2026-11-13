@@ -179,6 +179,21 @@ inductive AppJob where
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
   so runs its code; refused in restricted mode; answer: `AppMsg.autoBlueprintDone`). -/
   | autoBlueprint (root : System.FilePath)
+  -- BP4 begin
+  -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
+  /-- Generate the blueprint site of the Lake project at `root` from its build
+  (`Project.CodeSite.generate`: the auto-blueprint's extraction, which runs the project's code,
+  then the verso-blueprint generator; `force`: read every module again; refused in restricted
+  mode; answer: `AppMsg.codeSiteDone`). -/
+  | codeSite (root : System.FilePath) (force : Bool)
+  /-- Whether the project at `root` has a Verso blueprint, and whether its generated site exists
+  and is up to date (`Project.CodeSite.check`: reads the build's hash files only; answer:
+  `AppMsg.codeSiteChecked`). -/
+  | codeSiteCheck (root : System.FilePath)
+  /-- Serve the generated site `dir` of the project at `root` in process (`Project.Serve`; the
+  subject of workspace trust is `root`, not the cache folder; answer: `AppMsg.siteServed`). -/
+  | serveCodeSite (root dir : System.FilePath)
+  -- BP4 end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
   answer: `AppMsg.libraryScanned`). -/

@@ -1,0 +1,209 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.AutoBlueprint
+import Ideil.Project.BlueprintCache
+
+/-!
+# The generated blueprint site of a project without one
+
+A blueprint site for any built Lake project, generated from its compiled code: the declarations
+the auto-blueprint reads from the build (`Ideil.Project.AutoBlueprint`) are handed to the
+verso-blueprint fork's `vbp code-site`, which writes an ordinary blueprint site (a chapter per
+module, a node per declaration, the dependency graph, the summary and the Project Stats page).
+Nothing is written into the project: the data and the site live in the auto-blueprint's cache
+folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
+
+* **The data** (`dataJson`): BP3's per-module entries in the fork's input format
+  `verso-blueprint-code-1` (`code-site.json`): the same fields, axioms as names.
+* **The generator** (`generator?`): `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else a `vbp` beside
+  IDEiL's own executable (a bundle that ships one); else the project's own
+  `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site` (the fork's
+  `feat/code-site`); an older one is reported as such.
+* **Generation** (`generate`): trust first (the extraction runs the project's code, so
+  `AutoBlueprint.run` refuses in restricted mode), the data, the generator under the project's
+  root at utility class, then the record (`site.json`): the module keys the data was read with and
+  the fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`).
+* **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import) and
+  the stats inputs against the record: fresh, or stale with the reason. The site follows the
+  build: an edit is seen once it is built.
+-/
+
+namespace Ideil.Project.CodeSite
+
+open Lean System Ideil.Rt.IO
+open Ideil.Project.AutoBlueprint (Entry Summary)
+
+/-- The fork's input format tag. -/
+def formatTag : String := "verso-blueprint-code-1"
+
+/-- The format tag of the record. -/
+def recordTag : String := "ideil-code-site-1"
+
+/-- The data of `entries` in the fork's input format. -/
+def dataJson (toolchain : String) (s : Summary) (entries : Array Entry) : Json :=
+  let node (n : AutoBlueprintCore.Node) : Json :=
+    match toJson n with
+    | .obj kvs => .obj (kvs.insert "axioms" (toJson (n.axioms.map (·.name))))
+    | j => j
+  Json.mkObj [
+    ("format", formatTag), ("toolchain", toolchain),
+    ("modules", .arr (entries.map fun e => Json.mkObj [
+      ("module", toJson e.module), ("source", e.source),
+      ("declarations", .arr (e.data.nodes.map node))])),
+    ("unbuilt", toJson s.unbuilt),
+    ("skipped", toJson (s.skipped.map fun (m, why) =>
+      Json.mkObj [("module", toJson m), ("reason", why)]))]
+
+/-- The project's folder in the auto-blueprint cache (`none`: no cache directory). -/
+def folder? (root : FilePath) : IO (Option FilePath) := do
+  let canon ← ConfigDir.canonical root.toString
+  return (← AutoBlueprint.dir).map (AutoBlueprint.projectDir · canon)
+
+/-- The generated site's pages in a project folder. -/
+def siteDir (folder : FilePath) : FilePath := folder / "site" / "html-multi"
+
+/-- What a generation recorded. -/
+structure Record where
+  format : String := recordTag
+  /-- The module keys the data was read with (`AutoBlueprint.keyOf`), by module. -/
+  keys : Array (String × String)
+  /-- The fingerprint of the files the Project Stats page reads. -/
+  inputs : String
+  deriving ToJson, FromJson, Inhabited, BEq
+
+/-- The fingerprint of the files the Project Stats page reads (`BlueprintCache.statsInputs`):
+path, size and modification time of each. -/
+def inputsOf (root : FilePath) : IO String := do
+  let mut pairs : Array (String × UInt64) := #[]
+  for rel in ← BlueprintCache.statsInputs root do
+    let some st ← (try some <$> stat (root / rel) catch _ => pure none) | continue
+    pairs := pairs.push (rel, hash s!"{st.size}:{st.mtimeSec}.{st.mtimeNsec}")
+  return BlueprintCache.hex (BlueprintCache.combine pairs)
+
+/-- The project's toolchain as the auto-blueprint keys its modules. -/
+def toolchainOf (root : FilePath) : IO String := do
+  let ws? : Option Workspace ← (try find? root catch _ => pure none)
+  return ((ws?.bind (·.toolchain?)).getD ideilToolchain).trimAscii.toString
+
+/-- The current module keys of the project at `root` (no module is read). -/
+def keysOf (root : FilePath) : IO (Array (String × String)) := do
+  let toolchain ← toolchainOf root
+  let p ← AutoBlueprint.plan root
+  p.code.mapM fun m => return (m.file.module.toString, ← AutoBlueprint.keyOf toolchain m)
+
+/-- The blueprint generator: `IDEIL_BLUEPRINT_GENERATOR`, a `vbp` beside IDEiL's executable, else
+the project's own VersoBlueprint build. -/
+def generator? (root : FilePath) : IO (Option FilePath) := do
+  if let some g ← IO.getEnv "IDEIL_BLUEPRINT_GENERATOR" then
+    return if g.isEmpty || g == "off" then none else some g
+  let app ← try some <$> IO.appPath catch _ => pure none
+  let candidates := (app.bind (·.parent)).map (· / "vbp") |>.toArray |>.push
+    (root / ".lake" / "packages" / "VersoBlueprint" / ".lake" / "build" / "bin" / "vbp")
+  candidates.findM? fun c => fileExists c
+
+/-- What `generate` answers. -/
+structure Result where
+  ok : Bool
+  /-- Workspace trust refused it. -/
+  refused : Bool := false
+  /-- One line for the message line. -/
+  message : String
+  /-- The site's pages when there is a site. -/
+  dir? : Option FilePath := none
+  deriving Inhabited, Repr
+
+/-- How long the generator may run (`IDEIL_CODE_SITE_TIMEOUT_MS`, default ten minutes). -/
+def timeoutMs : IO Nat := do
+  return ((← IO.getEnv "IDEIL_CODE_SITE_TIMEOUT_MS").bind String.toNat?).getD 600000
+
+/-- Run `exe code-site` for the data `data` of the project at `root` into `out`; the error text on
+failure. -/
+def runGenerator (exe root data out : FilePath) : IO (Except String Unit) := do
+  let child ← spawn {
+    cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
+    args := #["code-site", "--data", data.toString, "--root", root.toString,
+              "--output", out.toString, "--reproducible"]
+    qos := .utility }
+  let (some stdout, some stderr) := (child.stdout?, child.stderr?)
+    | child.kill; return .error "the generator: missing pipe"
+  let tail ← IO.mkRef #[]
+  let _ ← IO.asTask (prio := .dedicated) (AutoBlueprint.drain stdout tail)
+  let _ ← IO.asTask (prio := .dedicated) (AutoBlueprint.drain stderr tail)
+  match ← AutoBlueprint.waitFor (← IO.asTask child.wait) (← timeoutMs) with
+  | some 0 => return .ok ()
+  | some c =>
+    let lines := ← tail.get
+    if lines.any (·.startsWith "unknown command 'code-site'") then
+      return .error s!"{exe} has no code-site command (verso-blueprint is too old)"
+    let last := (lines.filter (!·.trimAscii.isEmpty)).back?.getD ""
+    return .error s!"the generator exited with code {c}{if last.isEmpty then "" else ": " ++ last}"
+  | none =>
+    child.kill
+    return .error s!"the generator did not finish within {(← timeoutMs) / 1000} s"
+
+/-- The record of the last generation in `folder`, if any. -/
+def loadRecord (folder : FilePath) : IO (Option Record) := do
+  let some text ← ConfigDir.readText? (folder / "site.json") | return none
+  match (Json.parse text >>= fromJson? : Except String Record) with
+  | .ok r => return if r.format == recordTag then some r else none
+  | .error _ => return none
+
+/-- The site of the project at `root`, generated (see the module docstring). -/
+def generate (root : FilePath) (force : Bool := false) : IO Result := do
+  let (s, entries) ← AutoBlueprint.run root { force }
+  if s.refused then return { ok := false, refused := true, message := s.message }
+  if entries.isEmpty then return { ok := false, message := s.message }
+  let root := s.root
+  let some folder := s.dir | return { ok := false, message :=
+    "Blueprint: no cache folder for the generated site (IDEIL_AUTOBP is off)" }
+  let some exe ← generator? root | return { ok := false, message :=
+    "Blueprint: no site generator (verso-blueprint's vbp with code-site; \
+      IDEIL_BLUEPRINT_GENERATOR names one)" }
+  let data := folder / "code-site.json"
+  discard <| ConfigDir.writeText data (dataJson (← toolchainOf root) s entries).compress
+  let inputs ← inputsOf root
+  match ← runGenerator exe root data (folder / "site") with
+  | .error e => return { ok := false, message := s!"Blueprint: generating the site failed: {e}" }
+  | .ok () =>
+    let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs }
+    discard <| ConfigDir.writeText (folder / "site.json") (toJson rec_).compress
+    let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
+    return { ok := true, dir? := some (siteDir folder),
+             message := s!"Blueprint generated from the code: {s.declarations} declarations in \
+               {entries.size} modules{unbuilt}" }
+
+/-- Freshness of the generated site of the project at `root`: `none` when it is up to date,
+else why not (no site yet, a module built again, a module built or gone, the files of the
+stats page). -/
+def check (root : FilePath) : IO (Option String) := do
+  let some folder ← folder? root | return some "no cache folder"
+  unless ← fileExists (siteDir folder / "index.html") do return some "not generated yet"
+  let some r ← loadRecord folder | return some "no record of the last generation"
+  let now ← keysOf root
+  if now.map (·.1) != r.keys.map (·.1) then return some "the built modules changed"
+  let changed := now.filter fun (m, k) => r.keys.find? (·.1 == m) != some (m, k)
+  unless changed.isEmpty do
+    let names := (changed.extract 0 3).map (·.1)
+    return some s!"rebuilt: {", ".intercalate names.toList}\
+      {if changed.size > 3 then s!" +{changed.size - 3}" else ""}"
+  if (← inputsOf root) != r.inputs then return some "the README, licence or Lean files changed"
+  return none
+
+/-- Whether the project at `root` has a Verso blueprint: a generator file at the root
+(`BlueprintMain.lean`, `VbpMain.lean`) or `VersoBlueprint` in its Lake manifest. A `blueprint/`
+folder alone is not one (a LaTeX blueprint has one too). -/
+def versoBlueprint (root : FilePath) : IO Bool := do
+  for f in ["BlueprintMain.lean", "VbpMain.lean"] do
+    if ← fileExists (root / f) then return true
+  let manifest ← try readFile (root / "lake-manifest.json") catch _ => pure ""
+  return (manifest.splitOn "\"VersoBlueprint\"").length > 1
+
+/-- The generated site of the project at `root`, when one was generated. -/
+def existing? (root : FilePath) : IO (Option FilePath) := do
+  let some folder ← folder? root | return none
+  let d := siteDir folder
+  return if ← fileExists (d / "index.html") then some d else none
+
+end Ideil.Project.CodeSite
