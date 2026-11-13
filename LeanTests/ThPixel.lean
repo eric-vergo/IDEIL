@@ -140,11 +140,19 @@ def runPointing (ck : Check) : IO Unit := do
         | _, _ => false
       ck s!"TH6: {sz}: a press on the preview's status bar selects what paints it (the oracle)"
         (ok && (ted s1).probe? == cell) s!"{repr sel} at {repr cell}"
-      let got := IdeilGui.Probe.value s1 (render s1 s1.cols s1.rows) "themeslot"
-      -- (the script's window size)
-      if w == 1440 then
-        ck s!"TH6: {sz}: Dark+ GUI: the status bar's point selects the GUI script's slot"
-          (!want.isEmpty && got == want) s!"{got} want {want}"
+      -- the status band between the items (where the script's point falls with the real fonts;
+      -- the stub's UI metrics place the items elsewhere): the GUI script's slot
+      let band := (List.range r.w).find? fun i =>
+        match sceneAt? s (r.x + i) y with
+        | some (bx, by_) => (ThemeEditor.markAt? s bx by_).any (·.fg?.isNone)
+        | none => false
+      let gotBand := match band with
+        | some i =>
+          let sb := clickPt s (r.x + i) y
+          IdeilGui.Probe.value sb (render sb sb.cols sb.rows) "themeslot"
+        | none => "no band point"
+      ck s!"TH6: {sz}: Dark+ GUI: a press on the status band selects the GUI script's slot"
+        (!want.isEmpty && gotBand == want) s!"{gotBand} want {want}"
       -- the hover: the probe line follows the pointer, a frame for the move, the hover outline
       let sh := { s with hoverPt := some (x, y) }
       let ops := PxChrome.ops sh
