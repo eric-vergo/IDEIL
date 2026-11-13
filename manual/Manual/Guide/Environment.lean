@@ -154,8 +154,13 @@ tag := "env-look"
 * * `IDEIL_LOGO`
   * App: the logo of the Welcome tab (a PNG); `off` shows the title alone.
 * * `IDEIL_KATEX`
-  * App: the folder of the KaTeX renderer (by default the bundled one); `off` shows the Unicode
-    approximation instead of typeset math.
+  * App: the folder of the KaTeX renderer and its fonts (by default the bundled one); `off` turns
+    the web-view renderer off (formulas IDEiL's own typesetter cannot draw then keep the Unicode
+    approximation).
+* * `IDEIL_MATH_ENGINE`
+  * App: who typesets math: `auto` (the default) IDEiL's own typesetter for every formula it lays
+    out with KaTeX's metrics, KaTeX in a web view for the rest; `lean` IDEiL's own for every
+    formula; `katex` the web view for every formula.
 * * `IDEIL_UI_TEXT`
   * App: `stb` draws the interface text with the older font renderer, for comparison.
 * * `IDEIL_GUI_LIVE`
@@ -200,6 +205,13 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
     on macOS); `off` keeps them in memory.
 * * `IDEIL_AUTOBP_TIMEOUT_MS`
   * How long one extraction may take before its process is ended (default 600000: ten minutes).
+* * `IDEIL_BLUEPRINT_GENERATOR`
+  * The verso-blueprint `vbp` that generates a site from code (it must know `code-site`); `off`:
+    none. By default a `vbp` beside IDEiL's executable, else the project's own VersoBlueprint
+    build.
+* * `IDEIL_CODE_SITE_TIMEOUT_MS`
+  * How long one generation of the site may take before it is ended (default 600000: ten
+    minutes).
 * * `IDEIL_LIBRARY`
   * The folder of the Library's downloads (default `~/Library/Caches/ideil/library` on macOS);
     `off` turns downloads off, the links still open.

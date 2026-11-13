@@ -126,7 +126,9 @@ def prepareFrameGroup (s : State) : State :=
     -- date
     let (hl, math0) := (d.hl, d.math)
     let d := { d with hl := {}, math := {} }
-    let hl := hl.ensure lines (max (stop - 1) cur.line)
+    -- at most `far.budget` lines lexed here; visible lines farther down from the guessed window
+    let need := max (stop - 1) cur.line
+    let hl := (hl.ensure lines need hl.far.budget).view lines first stop
     let vis := (Array.range (stop - first)).map fun r =>
       let l := first + r
       let text := lines[l]!
@@ -142,9 +144,14 @@ def prepareFrameGroup (s : State) : State :=
         Ideil.Lang.MathScan.DocLang.ofLang d.lang
       else .none
     let math := if kind == .none && math0.kind == .none then math0
-      else math0.ensure kind hl.gen lines hl.startState (max (stop - 1) cur.line)
-        (hl.diffSince math0.gen)
-    { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey },
+      else math0.ensure kind hl.gen lines hl.startState (min need hl.valid)
+        (hl.diffSince math0.gen) hl.far.budget
+    -- (the math window starts in the lexer's: its lexer states are known from there)
+    let (math, _) := math.view kind hl.gen lines hl.startState first stop hl.far.mathLookback
+      (if hl.prov.isEmpty then 0 else hl.provFrom) hl.far.windowMax (hl.valid, hl.provFrom)
+    -- lines shown from a guess: the shell asks for the catch-up (`LexAhead`)
+    let wants := (stop > 0 && stop - 1 > hl.valid) || (kind != .none && stop > math.valid)
+    { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey, wants },
              math })
   |> fun s' =>
     -- math preview: an edit can change the block rows above the caret; keep the caret on screen
@@ -169,11 +176,58 @@ def refreshInvisible (s : State) : State :=
     { d with invisible := { inv.update d.buf.lines diff? with
                             tag := if known then some d.hl.gen else none } }
 
-/-- `prepareFrameGroup` for the focused group and the other group's visible tab, and every text
-tab's `refreshInvisible`. -/
+/-! ### Formulas LeAnTeX lays out -/
+
+/-- Formula `tex` laid out into `texCache`, its ops made for the em it is drawn at (`texEmFor`);
+the state unchanged when they are there already. -/
+def texEnsure (s : State) (tex : String) (display : Bool) : State :=
+  let k := TexMath.key tex display
+  let old := s.texCache[k]?
+  match old.getD (TexMath.layout tex display) with
+  | .error m => if old.isSome then s else { s with texCache := s.texCache.insert k (.error m) }
+  | .ok l =>
+    let em := s.texEmFor l display
+    let dpi := s.mathDpi
+    match old, l.sized with
+    | some _, some z => if z.em == em && z.dpi == dpi then s else
+        { s with texCache := s.texCache.insert k (.ok (l.ensure em dpi)) }
+    | _, _ => { s with texCache := s.texCache.insert k (.ok (l.ensure em dpi)) }
+
+/-- The formulas of the active tab that the next frame draws laid out (`texEnsure`): the editor's
+from the first row on screen to the row after the text area, line by line, so that the block rows
+a line's display formulas take are known before the rows below it are counted; a Markdown
+preview's, once after each render (unless it has more than half of `texKeep`). The work is the
+lines on screen, whatever the document's length. Past `texKeep` formulas the cache starts over.
+The caret is kept on screen when new block rows above it pushed it off. -/
+def prepareTexGroup (s : State) : State := Id.run do
+  if !s.mathLeanOn || !s.mathPreview then return s
+  let n0 := s.texCache.size
+  let mut s := if n0 > texKeep then { s with texCache := {} } else s
+  if s.mathActive then
+    let h := (layout s).text.h + 1
+    let mut rows := 0
+    let mut l := s.scrollLine
+    while rows < h && l < s.buf.lineCount do
+      for sp in s.cur.math.on l do
+        if sp.display || sp.singleLine then s := s.texEnsure sp.tex sp.display
+      rows := rows + 1 + s.mathExtraRows l
+      l := l + 1
+  if s.cur.kind.isMarkdown && !s.cur.md.texWarm then
+    if 2 * s.cur.md.math.size ≤ texKeep then
+      for (t, d) in s.cur.md.math do s := s.texEnsure t d
+    s := s.modifyDoc fun d => { d with md := { d.md with texWarm := true } }
+  if s.texCache.size == n0 || !s.mathActive then return s
+  let p := s.buf.cur
+  let th := (layout s).text.h
+  if p.line < s.scrollLine || p.line ≥ s.scrollLine + th ||
+      ((s.viewRows th).rowOf? p.line).isSome then return s
+  return s.ensureVisible
+
+/-- `prepareFrameGroup` and `prepareTexGroup` for the focused group and the other group's visible
+tab, and every text tab's `refreshInvisible`. -/
 def prepareFrame (s : State) : State :=
-  let s := s.prepareFrameGroup
-  let s := if s.isSplit then s.swapped.prepareFrameGroup.swapped else s
+  let s := s.prepareFrameGroup.prepareTexGroup
+  let s := if s.isSplit then s.swapped.prepareFrameGroup.prepareTexGroup.swapped else s
   s.refreshInvisible
 
 end State

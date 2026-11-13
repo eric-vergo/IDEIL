@@ -66,6 +66,12 @@ tag := "api-Ideil.Project.BlueprintCache-defs"
 
 {apiDecl Ideil.Project.BlueprintCache.layout}
 
+{apiDecl Ideil.Project.BlueprintCache.statsChapter}
+
+{apiDecl Ideil.Project.BlueprintCache.statsPageOn}
+
+{apiDecl Ideil.Project.BlueprintCache.statsInputs}
+
 {apiDecl Ideil.Project.BlueprintCache.lastFiles}
 
 {apiDecl Ideil.Project.BlueprintCache.compute}

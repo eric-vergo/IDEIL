@@ -187,9 +187,10 @@ deriving Repr, BEq, Inhabited
 is the backend's). Colours carry an `alpha` (255 opaque). The GUI replays the ops after the cells,
 decorations and images; the terminal ignores them.
 
-The sub-point ops (`rule`, `glyph`, `tile`, `shift`) take signed coordinates in hundredths of a
-point (the unit of `Ideil.UI.UiMetrics`' advances), so a position may be fractional or lie left of
-or above the window; the raylib backend draws them on the nearest device pixel. -/
+The sub-point ops (`rule`, `glyph`, `tile`, `shift`, `bitmap`) take signed coordinates in
+hundredths of a point (the unit of `Ideil.UI.UiMetrics`' advances), so a position may be
+fractional or lie left of or above the window; the raylib backend draws them on the nearest device
+pixel. -/
 inductive ChromeOp where
   /-- A filled rectangle, corners rounded by `radius` points. -/
   | rect (x y w h : Nat) (color : Color) (radius : Nat := 0) (alpha : Nat := 255)
@@ -238,6 +239,11 @@ inductive ChromeOp where
   a whole-point op at a sub-point or a negative position (`translate` gives it for an op its own
   fields cannot place). -/
   | shift (dx dy : Int) (op : ChromeOp)
+  /-- The mask the backend stores under `key` (`Backend.memPut`: white pixels whose alpha is the
+  coverage of a rendered formula's path), tinted with `color` and drawn at its own pixel size,
+  its top-left at (x, y) hundredths of a point on the nearest device pixel; `w × h` is its size in
+  hundredths of a point. Nothing when the backend does not hold the key. -/
+  | bitmap (key : String) (x y : Int) (w h : Nat) (color : Color) (alpha : Nat := 255)
 deriving Repr, BEq, Inhabited
 
 namespace ChromeOp
@@ -277,7 +283,7 @@ def bounds : ChromeOp → Option (Int × Int × Int × Int)
   | .shadow x y w h _ _ blur _ =>
     let m : Int := (blur * 150 : Nat) + 100
     some (x * 100 - m, y * 100 - m, (x + w) * 100 + m, (y + h) * 100 + m)
-  | .rule x y w h .. => some (x, y, x + w, y + h)
+  | .rule x y w h .. | .bitmap _ x y w h .. => some (x, y, x + w, y + h)
   | .glyph x y _ _ size .. => some (x - 4 * size, y - 4 * size, x + 4 * size, y + 4 * size)
   | .shift dx dy op => (bounds op).map fun (x0, y0, x1, y1) => (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
   | .clip .. | .unclip | .tiles | .tile .. => none
@@ -334,6 +340,7 @@ def translateSub (dx dy : Int) : ChromeOp → Option ChromeOp
   | .tile c r cs rs x y => some (.tile c r cs rs (x + dx) (y + dy))
   | .rule x y w h c a => keep (.rule (x + dx) (y + dy) w h c a)
   | .glyph x y ch f size c m a => keep (.glyph (x + dx) (y + dy) ch f size c m a)
+  | .bitmap k x y w h c a => keep (.bitmap k (x + dx) (y + dy) w h c a)
   | .shift a b op => translateSub (a + dx) (b + dy) op
   | op => place dx dy op
 where
@@ -366,6 +373,70 @@ def wholePt : ChromeOp → Bool
 
 end ChromeOp
 
+/-- GUI-only: a path of a rendered formula to fill into a mask before the frame is drawn (the
+shell rasterises it, `Ideil.Core.PathFill`, and stores it as `key`, which a `ChromeOp.bitmap`
+draws). Lengths are device pixels: the mask is `w × h` pixels, and the path's viewport lies at
+(`vx`, `vy`) in it, `vw × vh` pixels. -/
+structure MaskSpec where
+  /-- The key the mask is stored under (it names every value below). -/
+  key : String
+  /-- The SVG path data. -/
+  data : String
+  /-- The `viewBox` (four numbers). -/
+  viewBox : String
+  /-- The `preserveAspectRatio`. -/
+  aspect : String
+  /-- The mask's width, in device pixels. -/
+  w : Nat
+  /-- The mask's height, in device pixels. -/
+  h : Nat
+  /-- The viewport's left edge in the mask, in device pixels. -/
+  vx : Float
+  /-- The viewport's top edge in the mask, in device pixels. -/
+  vy : Float
+  /-- The viewport's width, in device pixels. -/
+  vw : Float
+  /-- The viewport's height, in device pixels. -/
+  vh : Float
+  /-- Drawn reflected within the viewport (TeX's `\reflectbox`). -/
+  mirror : Bool := false
+  /-- The backing scale it is drawn at, in percent. -/
+  dpi : Nat := 100
+deriving Repr, BEq, Inhabited
+
+/-- GUI-only: a formula laid out by the TeX renderer, drawn in the cell rectangle `x y w h` (like
+an `ImageDraw` of a formula's bitmap: `place` 1 inline on the row's text baseline, centred in its
+cells, 5 flush right, 9 flush left; 2 a display block at the left, centred vertically) and cut at
+`clip` (cells). `ops` draw it with its baseline origin at (0, 0), in hundredths of a point; an op
+in the colour `Color.default` takes `color`. The GUI places it (`Ideil.UI.PxFrame`); the terminal
+ignores it. -/
+structure FormulaDraw where
+  /-- The rectangle's left column. -/
+  x : Nat
+  /-- The rectangle's top row. -/
+  y : Nat
+  /-- The rectangle's width in cells. -/
+  w : Nat
+  /-- The rectangle's height in cells. -/
+  h : Nat
+  /-- How the formula sits in the rectangle (as `ImageDraw.place`). -/
+  place : Nat := 1
+  /-- The rectangle the drawing is clipped to, in cells. -/
+  clip : Option (Nat × Nat × Nat × Nat) := none
+  /-- The advance width, in hundredths of a point. -/
+  width : Nat := 0
+  /-- The extent above the baseline, in hundredths of a point. -/
+  ascent : Nat := 0
+  /-- The extent below the baseline, in hundredths of a point. -/
+  descent : Nat := 0
+  /-- The drawing ops, from the baseline origin. -/
+  ops : Array ChromeOp := #[]
+  /-- The masks the `bitmap` ops among `ops` draw. -/
+  masks : Array MaskSpec := #[]
+  /-- The ink: the colour of the ops in `Color.default`. -/
+  color : Color := .default
+deriving Repr, BEq, Inhabited
+
 /-- A frame: a grid of cells, the cursor, and the GUI-only drawing hints. -/
 structure Screen where
   /-- The width in cells. -/
@@ -394,6 +465,10 @@ structure Screen where
   scrolled by part of a row shows the line after its text from there). Not part of the grid:
   `diff`, the terminal and the probe ignore them. -/
   extra : Array (Nat × Nat × Array Cell) := #[]
+  /-- (GUI) The formulas the TeX renderer laid out, drawn over the cells where the frame places
+  them (`Ideil.UI.PxFrame.screen` turns them into chrome ops, keeping their masks here for the
+  shell). The terminal ignores them. -/
+  formulas : Array FormulaDraw := #[]
 deriving Inhabited
 
 namespace Screen

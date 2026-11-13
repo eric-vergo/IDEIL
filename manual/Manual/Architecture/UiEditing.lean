@@ -257,7 +257,8 @@ section's rows, the indent guides, the status bar's items. {api}`Ideil.UI.RunChr
 symbols once per text version while the outline or the breadcrumbs are shown, and handles presses on
 those items. The syntactic outline of a file over 10,000 lines is computed in a task, at most every
 250 ms while the text changes, and applied when it arrives: a scan of such a file takes longer than
-a frame.
+a frame. For the same reason the engine's outline of such a file is merged with the syntactic one
+(the declarations only the scanner finds) in a task too; the rows shown stay until it answers.
 
 # The Scratchpad
 %%%

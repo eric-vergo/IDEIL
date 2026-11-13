@@ -36,6 +36,11 @@ Definition of the fingerprint:
   `(path, hash)` sorted by path. `chapters`: one hash per **chapter module** (the workspace imports
   of the document module named by the generator's `%doc X`, else the generator's own workspace
   imports) over the files of that module's closure. `global` = the global inputs alone.
+* **The Project Stats page** (the verso-blueprint fork's page on every site, unless the
+  generator turns it off: `statsPageOn`) reads files no chapter imports: the README, the licence,
+  `comparator.json` and every `.lean` file under the root (`statsInputs`). They count towards
+  `total` and form one more chapter entry, `statsChapter`, so an edit to them makes the site stale
+  with the page named.
 * **mtime + size prefilter**: a file whose size and modification time (ns) are those of the last
   computation is not read; its hash and imports are reused. The common case (nothing changed)
   reads no file: one `stat` per input.
@@ -276,6 +281,46 @@ def layout (ws : Workspace) : IO (Array String × Array String) := do
           if !dirs.contains s then dirs := dirs.push s
   return (dirs, globals)
 
+/-! ## The Project Stats page -/
+
+/-- The pseudo-chapter that stands for the Project Stats page in `Fingerprint.chapters`. -/
+def statsChapter : String := "Project Stats"
+
+/-- Whether the site has the verso-blueprint fork's Project Stats page: the project's
+VersoBlueprint has it (`Commands/Stats.lean`), the generator does not turn it off
+(`statsPage := false`) and the flags do not either (`--no-stats-page`). -/
+def statsPageOn (ws : Workspace) (genText : String) (flags : Array String) : IO Bool := do
+  if flags.contains "--no-stats-page" then return false
+  if (genText.splitOn "statsPage := false").length > 1 then return false
+  let manifest ← try Ideil.Rt.IO.readFile ws.manifest catch _ => pure ""
+  let pkgDirs := (pathPackages manifest).map (fun d =>
+      if d.startsWith "/" then (d : System.FilePath) else ws.root / d) ++
+    #[ws.root / ".lake" / "packages" / "VersoBlueprint"]
+  pkgDirs.anyM fun d =>
+    Ideil.Rt.IO.fileExists (d / "src" / "VersoBlueprint" / "Commands" / "Stats.lean")
+
+/-- The files the Project Stats page reads beyond the blueprint's modules (relative to `root`,
+sorted): the README, licence and `comparator.json` at the root, and every `.lean` file under it
+outside hidden directories (the page counts the lines of each, imported or not, and the
+Comparator challenge module is one that nothing imports). -/
+partial def statsInputs (root : System.FilePath) : IO (Array String) := do
+  let names ← try Ideil.Rt.IO.listDir root catch _ => pure #[]
+  let top := names.filter fun n =>
+    let u := n.toUpper
+    n == "comparator.json" || u.startsWith "README" || u.startsWith "LICENSE" ||
+      u.startsWith "LICENCE" || u.startsWith "COPYING"
+  let rec walk (rel : String) (acc : Array String) : IO (Array String) := do
+    let dir := if rel.isEmpty then root else root / rel
+    let mut acc := acc
+    for n in ← (try Ideil.Rt.IO.listDir dir catch _ => pure #[]) do
+      if n.startsWith "." then continue
+      let r := if rel.isEmpty then n else s!"{rel}/{n}"
+      let some info ← (try some <$> Ideil.Rt.IO.stat (root / r) catch _ => pure none) | continue
+      if info.kind == .dir then acc ← walk r acc
+      else if info.kind == .file && n.endsWith ".lean" then acc := acc.push r
+    return acc
+  return (top ++ (← walk "" #[])).qsort (· < ·)
+
 /-- The stat cache of the last computation per root (memory). -/
 initialize lastFiles : IO.Ref (Std.HashMap String (Std.HashMap String FileEntry)) ← IO.mkRef {}
 
@@ -351,10 +396,24 @@ partial def compute (ws : Workspace) (info : BlueprintInfo) (flags : Array Strin
         let cl ← close [ce] {}
         let pairs := (cl.toArray.map fun (p, e) => (p, e.hash)).qsort (·.1 < ·.1)
         chapters := chapters.push (c, hex (combine pairs))
+  -- the Project Stats page reads files no chapter imports: one more "chapter" for them
+  let genText ← match gen? with
+    | some g => try Ideil.Rt.IO.readFile (ws.root / g) catch _ => pure ""
+    | none => pure ""
+  let mut statsPairs : Array (String × UInt64) := #[]
+  let mut statsFiles : Array FileEntry := #[]
+  if ← statsPageOn ws genText flags then
+    for rel in ← statsInputs ws.root do
+      if let some e ← entryFor ws.root rel old st then
+        statsFiles := statsFiles.push e
+        statsPairs := statsPairs.push (rel, e.hash)
+    chapters := chapters.push (statsChapter, hex (combine statsPairs))
   let all := sources.fold (init := (← fileRef.get).filter fun k _ => globals.contains k)
     fun m k v => m.insert k v
+  let all := statsFiles.foldl (init := all) fun m e => m.insert e.path e
   let sorted := (all.toArray.map (·.2)).qsort (·.path < ·.path)
-  let srcPairs := ((sources.toArray.map fun (p, e) => (p, e.hash)).qsort (·.1 < ·.1))
+  let srcPairs := ((sources.toArray.map fun (p, e) => (p, e.hash)).qsort (·.1 < ·.1)) ++
+    statsPairs
   let globalH := combine globalPairs
   let total := hex (mixHash globalH (combine srcPairs))
   let newest := sorted.foldl (init := (0, 0)) fun (s, n) e =>

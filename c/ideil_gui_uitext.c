@@ -35,7 +35,7 @@ static int newpage(void) {  /* a new empty page; 0 when all four are in use */
   g_npage++; g_sx = g_sy = g_sh = 0; return 1;
 }
 /* The entry of `cp` in font `fid` (0 the UI font, 1 the editor's, 2 the Codicons, 3-31 glyph faces) at `size` device pixels per em
- * (`k` per point) and `weight`, rasterised on first use. */
+ * (quarter pixels for the glyph faces 3-31: a TeX formula's sizes) (`k` per point) and `weight`, rasterised on first use. */
 IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid) {
   int key = (size * 4 + (weight >= 650 ? 2 : weight >= 500 ? 1 : 0)) * 32 + fid;
   unsigned hsh = ((unsigned)cp * 2654435761u ^ (unsigned)key * 40503u) % NENT;
@@ -45,7 +45,7 @@ IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid) {
   }
   if (g_used[hsh]) { reset(); return ideil_gui_glyph(cp, size, k, weight, fid); }
   IdeilCtGlyph c; Ent e = {cp, key, -1, 0, 0, 0, 0, 0, 0, 0};
-  if (!ideil_ct_glyph(cp, size / k, k, weight, fid, &c)) e.adv = -1;
+  if (!ideil_ct_glyph(cp, (fid >= 3 ? size / 4.0f : size) / k, k, weight, fid, &c)) e.adv = -1;
   else {
     e.adv = c.adv; e.w = c.w; e.h = c.h; e.ox = c.ox; e.oy = c.oy;
     if (c.mask && c.w < PW && c.h < PW) {

@@ -124,7 +124,7 @@ private def gui (path : String) (txt : String) (on : Bool := true) : State :=
   let s := V1Pixel.guiPx 1200 800
   let d : EditorDoc :=
       ({ buf := Buffer.ofString txt, doc := { path := path } } : EditorDoc).withLang
-  { s with docs := #[d], active := 0, mathPreview := on, mathRender := true }
+  { s with docs := #[d], active := 0, mathPreview := on, mathRender := true, mathEngine := .katex }
 
 private def at' (s : State) (p : Pos) : State := (s.setBuf (s.buf.setCursor p)).prepareFrame
 

@@ -498,9 +498,13 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.webEvent k i u) =>  -- web tabs (id > 0) and the terminal's viewer
     -- a `jump` with no tab is a page jump too
     if i > 0 || k.startsWith "viewer" || k == "jump" then s.webTabEvent k i u else s.webMsg k u
-  | .app (.siteServed d u e) => s.siteServedMsg d u e  -- the in-process site server
+  | .app (.siteServed d u e) =>  -- the in-process site server
+    -- a refused serve of the generated site waits for the trust prompt as its open does
+    if u.isNone && e == Trust.refusal .site && s.noVersoBlueprint then
+      s.codeSiteTrustRefused ((s.site.pending?.map fun o => { o with serveAsked := false }).getD {})
+    else s.siteServedMsg d u e
   -- Reveal in Blueprint
-  | .app (.revealFound n l) => s.revealFoundMsg n l
+  | .app (.revealFound n l) => (s.codeSiteRevealFound? n l).getD (s.revealFoundMsg n l)
   | .app (.readyPageFound p) => s.readyPageFoundMsg p  -- Blueprint: Ready to Prove
   | .app (.webDecls id page ds) => s.webDeclsMsg id page ds  -- the web toolbar's Lean
   -- the site against its sources
@@ -527,11 +531,17 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.libraryProgress id ph p) => s.libraryProgressMsg id ph p
   | .app (.libraryDone id op ok msg inst?) => s.libraryDoneMsg id op ok msg inst?
   | .app (.autoBlueprintDone r ok m) => s.autoBlueprintDoneMsg r ok m  -- Extract from Code
+  -- the generated blueprint site
+  | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d
+  | .app (.codeSiteChecked r verso d stale) => s.codeSiteCheckedMsg r verso d stale
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app m =>
     -- a large file's syntactic outline, from its task
     match m with
     | .leanOutline p g ss => (RunChrome.outlineAnswer s p g ss, #[])
+    -- the lexer's catch-up; a large file's merged outline
+    | .lexAhead p a => RunLexAhead.answer s p a
+    | .outlineMerge p g ss => (s.outlineMergeAnswer p g ss, #[])
     | _ =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
     match s.hunkTreeMsg m with
@@ -580,6 +590,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let s' := s'.pruneWebTabs
   -- a blueprint open after its build
   let (s', cmds) := let (s'', c) := s'.siteKick; (s'', cmds ++ c)
+  -- the generated blueprint site: a Verso blueprint or not, stale after a Lake build
+  let (s', cmds) := let (s'', c) := s'.codeSiteKick e; (s'', cmds ++ c)
   -- workspace trust: a new root or Lean file is checked; the prompt when nothing else is up
   let (s', cmds) := let (s'', c) := s'.trustKick; (s'', cmds ++ c)
   -- build end, rebuild on save, page loads

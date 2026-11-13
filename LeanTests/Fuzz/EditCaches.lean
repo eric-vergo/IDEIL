@@ -16,7 +16,12 @@ The caches a frame brings up to the text after an edit, by the change since thei
   a position, a line break, a deleted range, undo and redo, a frame at a scroll position, several
   edits between two frames); after each frame the lexer states of the valid lines equal
   `Scan.Cache.build`'s, the math spans and display lines of the scanned lines equal a fresh math
-  cache's, and the invisible-character summary equals `Invisible.Scan.ofLines`'s.
+  cache's, and the invisible-character summary equals `Invisible.Scan.ofLines`'s. Each case runs
+  twice: with the editor's line budget, and with a budget of a few lines, so that frames show
+  lines from the guessed windows and the lexer's catch-up runs (asked for after a frame, answered
+  after further edits, rebased): the guessed windows are lex chains of the current text, and once
+  the catch-up has run to the end every line's state, every visible line's frame spans and every
+  line's math spans equal a scan from nothing.
 -/
 
 namespace LeanTests.Fuzz.EditCaches
@@ -52,7 +57,72 @@ private def cachesBad (s : State) : Option String := Id.run do
   let inv := (Invisible.Scan.ofLines lines).found
   if d.invisible.found != inv then
     return some s!"invisible summary {repr d.invisible.found} vs {repr inv}"
+  -- the guessed windows: lex chains of the current text (never states of an earlier one)
+  if d.hl.snap.size == lines.size then
+    for i in [0:d.hl.prov.size - min d.hl.prov.size 1] do
+      let l := d.hl.provFrom + i
+      if (Scan.scanLine d.lang d.hl.prov[i]! (lines.getD l "")).2 != d.hl.prov[i + 1]! then
+        return some s!"lexer window at line {l} is not a chain of the current text"
+  if d.math.provGen == d.math.gen && d.hl.gen == d.math.gen then
+    for i in [0:d.math.provSpans.size] do
+      let l := d.math.provFrom + i
+      if l < d.math.valid then continue  -- (read from the exact spans)
+      let (sp, st) := MathScan.scanLine kind (d.hl.startState l) d.math.provStarts[i]! l
+        (lines.getD l "")
+      if sp != d.math.provSpans[i]! || some st != d.math.provStarts[i + 1]? then
+        return some s!"math window at line {l} is not a scan of the current text"
   return none
+
+/-- After the catch-up ran to the end: every line's state, the visible lines' frame spans and
+every line's math spans equal a scan from nothing. -/
+private def caughtUpBad (s : State) : Option String := Id.run do
+  let d := s.cur
+  let lines := d.buf.lines
+  -- (the start state of every line exact: `valid` at least the last line)
+  if d.hl.valid + 1 < lines.size then return some s!"valid {d.hl.valid} of {lines.size} lines"
+  if let some e := cachesBad s then return some e
+  let built := Scan.Cache.build d.lang lines
+  for r in [0:d.hl.vis.size] do
+    let l := d.hl.visFrom + r
+    let want := (Scan.scanLine d.lang (built.starts.getD l default) lines[l]!).1
+    if d.hl.spansFor? l != some want then return some s!"frame spans of line {l}"
+  let kind := MathScan.DocLang.ofLang d.lang
+  if d.math.kind != .none && d.math.valid < lines.size then
+    return some s!"math valid {d.math.valid} of {lines.size} lines"
+  let fresh := ({} : MathScan.Cache).ensure kind d.hl.gen lines
+    (fun l => built.starts.getD l (Scan.initState d.lang)) lines.size
+  for l in [0:lines.size] do
+    if d.math.kind != .none && d.math.on l != fresh.on l then
+      return some s!"math spans of line {l} after the catch-up"
+  return none
+
+/-- The catch-up tasks asked for and not answered yet. -/
+private abbrev Pending := Array (System.FilePath × LexAhead.Seed)
+
+/-- Ask for the catch-up the last frame wants (`RunLexAhead.kick`), queued. -/
+private def kickInto (s : State) (q : Pending) : State × Pending :=
+  let (s, jobs) := RunLexAhead.kick s
+  (s, q ++ jobs.filterMap fun | .lexAhead p sd => some (p, sd) | _ => none)
+
+/-- Run the oldest queued catch-up and hand its answer to the reducer (a rebase is queued). -/
+private def deliver (s : State) (q : Pending) : State × Pending :=
+  match q[0]? with
+  | none => (s, q)
+  | some (p, sd) =>
+    let (s, cs) := RunLexAhead.answer s p (LexAhead.run sd)
+    (s, q.extract 1 q.size ++ cs.filterMap fun | .io (.lexAhead p sd) => some (p, sd) | _ => none)
+
+/-- The view at the last line (so that a frame wants the lines to the end), then frames and
+catch-ups until none is wanted (bounded). -/
+private def settle (s : State) (q : Pending) : State := Id.run do
+  let s := s.setScrollLine (s.buf.lines.size - 1)
+  let mut (s, q) := (s.prepareFrame, q)
+  for _ in [0:12] do
+    let (s', q') := kickInto s q
+    if q'.isEmpty then return s'
+    (s, q) := deliver s' q'
+    s := s.prepareFrame
+  return s
 
 /-- One operation from two bytes, applied to `s` (`tok` the text it types). -/
 private def op (s : State) (a b : Nat) (tok : String) : State :=
@@ -71,6 +141,9 @@ private def op (s : State) (a b : Nat) (tok : String) : State :=
   | 6 => s.doRedo.1
   | _ => (at_.setScrollLine (line - min line 3)).prepareFrame
 
+/-- A line budget of a few lines: frames show guessed lines and ask for the catch-up. -/
+private def smallFar : FarLex := { budget := 2, lookback := 1, mathLookback := 1, windowMax := 6 }
+
 /-- The caches after any edits equal fresh ones. -/
 private def editCaches : Target := .pure "edit-caches"
   "after edits through the reducer, the lexer states, math spans and invisible scan of a frame \
@@ -84,14 +157,29 @@ private def editCaches : Target := .pure "edit-caches"
     let opsText := (body.drop cut).toString.toList.toArray
     let d : EditorDoc :=
       ({ buf := Buffer.ofString doc, doc := { path := "/w/F.lean" } } : EditorDoc).withLang
-    let mut s := { State.ofDoc d 80 12 with mathPreview := true }.prepareFrame
-    for i in [0:nOps] do
-      let a := (opsText.getD (2 * i) 'a').toNat
-      let c := (opsText.getD (2 * i + 1) 'b').toNat
-      s := op s a c (toks.getD ((a + c) % toks.size) "x")
-      if a % 8 == 7 then
-        if let some e := cachesBad s then return some s!"after op {i}: {e}"
-    return (cachesBad s.prepareFrame).map (s!"at the end: " ++ ·)
+    -- the editor's budget, then a budget of a few lines (guessed windows and catch-ups)
+    for small in [false, true] do
+      let far : FarLex := if small then smallFar else {}
+      let d := { d with hl := { d.hl with far } }
+      let mut s := { State.ofDoc d 80 12 with mathPreview := true }.prepareFrame
+      let mut q : Pending := #[]
+      for i in [0:nOps] do
+        let a := (opsText.getD (2 * i) 'a').toNat
+        let c := (opsText.getD (2 * i + 1) 'b').toNat
+        s := op s a c (toks.getD ((a + c) % toks.size) "x")
+        if a % 8 == 7 then
+          -- with the small budget: ask for the catch-up, or answer the oldest one asked for
+          if small then
+            match a / 8 % 3 with
+            | 1 => (s, q) := kickInto s q
+            | 2 => (s, q) := deliver s q; s := s.prepareFrame
+            | _ => pure ()
+          if let some e := cachesBad s then return some s!"after op {i} (small budget {small}): {e}"
+      if let some e := cachesBad s.prepareFrame then
+        return some s!"at the end (small budget {small}): {e}"
+      if small then
+        if let some e := caughtUpBad (settle s q) then return some s!"after the catch-up: {e}"
+    return none
 
 /-- The targets of this module. -/
 def targets : List Target := [editCaches]

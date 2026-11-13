@@ -131,10 +131,13 @@ end RunBlueprintFresh
 
 namespace State
 
-/-- The blueprint web tabs (those showing the served site). -/
+/-- The blueprint web tabs (those showing the served site, when it is the Verso blueprint's: the
+server may show a site generated from code instead, `Ideil/UI/RunCodeSite.lean`). -/
 def bpTabs (s : State) : Array WebTab :=
   match s.site.url? with
-  | some base => s.webTabs.filter fun w => (RunBlueprintFresh.pageOf base w.url).isSome
+  | some base =>
+    if s.site.dir != s.blueprint.outDir then #[] else
+    s.webTabs.filter fun w => (RunBlueprintFresh.pageOf base w.url).isSome
   | none => #[]
 
 /-- Set the freshness (and the status item's label from it). -/

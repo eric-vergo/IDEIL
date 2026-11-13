@@ -50,6 +50,10 @@ tag := "api-Ideil.Term.Screen-types"
 
 {apiDecl Ideil.Term.ChromeOp}
 
+{apiDecl Ideil.Term.MaskSpec}
+
+{apiDecl Ideil.Term.FormulaDraw}
+
 {apiDecl Ideil.Term.Screen}
 
 {apiDecl Ideil.Term.Update}

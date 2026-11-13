@@ -181,6 +181,21 @@ inductive AppJob where
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
   so runs its code; refused in restricted mode; answer: `AppMsg.autoBlueprintDone`). -/
   | autoBlueprint (root : System.FilePath)
+  -- BP4 begin
+  -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
+  /-- Generate the blueprint site of the Lake project at `root` from its build
+  (`Project.CodeSite.generate`: the auto-blueprint's extraction, which runs the project's code,
+  then the verso-blueprint generator; `force`: read every module again; refused in restricted
+  mode; answer: `AppMsg.codeSiteDone`). -/
+  | codeSite (root : System.FilePath) (force : Bool)
+  /-- Whether the project at `root` has a Verso blueprint, and whether its generated site exists
+  and is up to date (`Project.CodeSite.check`: reads the build's hash files only; answer:
+  `AppMsg.codeSiteChecked`). -/
+  | codeSiteCheck (root : System.FilePath)
+  /-- Serve the generated site `dir` of the project at `root` in process (`Project.Serve`; the
+  subject of workspace trust is `root`, not the cache folder; answer: `AppMsg.siteServed`). -/
+  | serveCodeSite (root dir : System.FilePath)
+  -- BP4 end
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`): pure work on plain data
   /-- The owner column of scene `scene` built for front end `fe` at `size` under `spec`
   (`ThemePreview.runOwner`; answer: `AppMsg.themeOwner`). -/
@@ -214,6 +229,16 @@ inductive AppJob where
   `path`, computed in a task: a large file's scan does not hold up a frame (answer:
   `AppMsg.leanOutline`). -/
   | leanOutline (path : System.FilePath) (gen : Nat) (lines : Array String)
+  /-- The lexer states and math spans of the tab of `path` brought to the end of its text from
+  `seed` (`LexAhead.run`), in a task: the lines a frame showed from a guess (answer:
+  `AppMsg.lexAhead`). -/
+  | lexAhead (path : System.FilePath) (seed : LexAhead.Seed)
+  /-- A large file's engine outline `eng` merged with its syntactic one (`Outline.engineMerge`:
+  the scan of `lines` unless `syn?` is the shown one for this text; `current`: the answer is for
+  this text), text version `gen` of the tab of `path`, in a task (answer:
+  `AppMsg.outlineMerge`). -/
+  | outlineMerge (path : System.FilePath) (gen : Nat) (eng : Array UISymbol)
+      (syn? : Option (Array UISymbol)) (current : Bool) (lines : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

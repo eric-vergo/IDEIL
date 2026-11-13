@@ -15,6 +15,7 @@
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
 #   tests/gui/idle_cpu.sh         the idle GUI sleeps (a visible, frontmost window: under the GUI lock)
 #   tests/gui/golden.sh           the golden images of the chrome's stable states
+#   tests/gui/math_parity.sh      formulas of every path kind: LeAnTeX's pixels against KaTeX's in WebKit
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): each check is a flow (the arms of `flow`) run by
 # scripts/par.py on IDEIL_TEST_JOBS workers; the scripted ones are background instances
 # (IDEIL_GUI_BACKGROUND=1: never active, off-screen) without the GUI lock; idle_cpu takes the lock
@@ -83,6 +84,11 @@ if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
   elif [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL qa6_a12: sidebar line left after Ctrl-B"; fail=1; fi
 fi
 ;;
+# TX4 begin
+math_parity)  # formulas of every path kind, LeAnTeX against KaTeX in WebKit, at 1x and 2x
+bash tests/gui/math_parity.sh "$out/math_parity" || fail=1
+;;
+# TX4 end
 qa6_a01)  # QA6-A01: CJK / subscripts / Hangul drawn (shot for the eye)
 run qa6_a01_glyphs.txt wide.lean
 ;;
@@ -154,7 +160,7 @@ exit $fail
 if [ -n "$one" ]; then flow "$one"; fi
 lake build ideil-gui >/dev/null || { echo "gui-regress: FAIL (build)"; exit 1; }
 export GUI_DRIVE_NOBUILD=1
-all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click"; [ "$idle" = 1 ] && all="$all idle_cpu"
+all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click math_parity"; [ "$idle" = 1 ] && all="$all idle_cpu"
 logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$jobs"
 for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f" "$out" "$f" "${GUI_REGRESS_UPDATE_GOLDENS:+ --update-goldens}" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)

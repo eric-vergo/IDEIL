@@ -13,6 +13,7 @@ import Manual.Api.Ideil.Project.BlueprintManifest
 import Manual.Api.Ideil.Project.BookLinks
 import Manual.Api.Ideil.Project.Build
 import Manual.Api.Ideil.Project.CacheDir
+import Manual.Api.Ideil.Project.CodeSite
 import Manual.Api.Ideil.Project.Config
 import Manual.Api.Ideil.Project.ConfigDir
 import Manual.Api.Ideil.Project.Docs
@@ -67,6 +68,8 @@ modules, with the title of each module's docstring:
   bundled books
 * {ref "api-Ideil.Project.Build"}[`Ideil.Project.Build`] — `lake build` runner
 * {ref "api-Ideil.Project.CacheDir"}[`Ideil.Project.CacheDir`] — Where IDEiL keeps a cache
+* {ref "api-Ideil.Project.CodeSite"}[`Ideil.Project.CodeSite`] — The generated blueprint site of a
+  project without one
 * {ref "api-Ideil.Project.Config"}[`Ideil.Project.Config`] — UI config file
 * {ref "api-Ideil.Project.ConfigDir"}[`Ideil.Project.ConfigDir`] — Settings-file plumbing
 * {ref "api-Ideil.Project.Docs"}[`Ideil.Project.Docs`] — Where the IDEiL manual is
@@ -113,6 +116,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Build}
 
 {include 1 Manual.Api.Ideil.Project.CacheDir}
+
+{include 1 Manual.Api.Ideil.Project.CodeSite}
 
 {include 1 Manual.Api.Ideil.Project.Config}
 

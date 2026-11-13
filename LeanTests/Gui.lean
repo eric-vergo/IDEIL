@@ -57,6 +57,7 @@ import LeanTests.F3Round5
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
 import LeanTests.LargeFileKeys
+import LeanTests.FarJump
 import LeanTests.R6F1Fixes
 import LeanTests.R6F5Fixes
 import LeanTests.R6F2Keys
@@ -101,6 +102,7 @@ import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
+import LeanTests.CodeSiteUi
 import LeanTests.Library
 import LeanTests.FX5Links
 import LeanTests.ThColor
@@ -114,6 +116,7 @@ import LeanTests.ThPixel
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
+import LeanTests.TexBackend
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
 
@@ -456,8 +459,8 @@ them, `IDEIL_TEST_SHARD=timing` the timing units under the timing lock. -/
 def main : IO UInt32 := units% do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
-  -- the large-file phase table only (`LeanTests/LargeFileKeys.lean`)
-  if (← IO.getEnv "IDEIL_LARGE_FILE_BENCH") == some "1" then LargeFileKeys.bench; return 0
+  -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
+  if ← FarJump.benchesAsked then return 0
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   -- TH14 begin
@@ -608,7 +611,8 @@ def main : IO UInt32 := units% do
   -- rendered math (LeanTests/R6M2Math.lean)
   R6M2Math.run ck
   R6M2Math.timing ck  -- a timing unit
-  LargeFileKeys.timing ck  -- a timing unit: a 500,001-line file against a 5,001-line one
+  -- a timing unit: a 500,001-line file against a 5,001-line one, its keystrokes and far jumps
+  FarJump.timingWithKeys ck
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
@@ -701,12 +705,14 @@ def main : IO UInt32 := units% do
   -- FE2 end
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
+  LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   -- TX9 end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end
   -- BP3 begin
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
+  LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   -- BP3 end
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get

@@ -41,6 +41,7 @@ import Manual.Api.Ideil.UI.Layout.Points
 import Manual.Api.Ideil.UI.Layout.Px
 import Manual.Api.Ideil.UI.Layout.Rect
 import Manual.Api.Ideil.UI.Layout.SplitView
+import Manual.Api.Ideil.UI.LexAhead
 import Manual.Api.Ideil.UI.Library
 import Manual.Api.Ideil.UI.LibraryState
 import Manual.Api.Ideil.UI.Markdown
@@ -96,6 +97,7 @@ import Manual.Api.Ideil.UI.RunBlueprint
 import Manual.Api.Ideil.UI.RunBlueprintFresh
 import Manual.Api.Ideil.UI.RunBounds
 import Manual.Api.Ideil.UI.RunChrome
+import Manual.Api.Ideil.UI.RunCodeSite
 import Manual.Api.Ideil.UI.RunCore
 import Manual.Api.Ideil.UI.RunDialog
 import Manual.Api.Ideil.UI.RunDiff
@@ -107,6 +109,7 @@ import Manual.Api.Ideil.UI.RunHelp
 import Manual.Api.Ideil.UI.RunImage
 import Manual.Api.Ideil.UI.RunInfoview
 import Manual.Api.Ideil.UI.RunLang
+import Manual.Api.Ideil.UI.RunLexAhead
 import Manual.Api.Ideil.UI.RunLibrary
 import Manual.Api.Ideil.UI.RunMarkdown
 import Manual.Api.Ideil.UI.RunMenu
@@ -163,6 +166,7 @@ import Manual.Api.Ideil.UI.State.Problems
 import Manual.Api.Ideil.UI.State.Record
 import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
+import Manual.Api.Ideil.UI.TexMath
 import Manual.Api.Ideil.UI.Theme
 import Manual.Api.Ideil.UI.ThemeEditor
 import Manual.Api.Ideil.UI.ThemeEditor.Card
@@ -261,6 +265,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Layout.Rect"}[`Ideil.UI.Layout.Rect`] — Rectangles
 * {ref "api-Ideil.UI.Layout.SplitView"}[`Ideil.UI.Layout.SplitView`] — The split view: VS Code's
   layout of a row or a column of panes
+* {ref "api-Ideil.UI.LexAhead"}[`Ideil.UI.LexAhead`] — The lexer's catch-up, off the frame
 * {ref "api-Ideil.UI.Library"}[`Ideil.UI.Library`] — The Library tab
 * {ref "api-Ideil.UI.LibraryState"}[`Ideil.UI.LibraryState`] — The Library: its catalogue, what is
   downloaded, and the reducer's view of them
@@ -323,6 +328,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunBounds"}[`Ideil.UI.RunBounds`] — Boundaries, command bar, UI config
 * {ref "api-Ideil.UI.RunChrome"}[`Ideil.UI.RunChrome`] — VS Code chrome: presses and the symbols
   request
+* {ref "api-Ideil.UI.RunCodeSite"}[`Ideil.UI.RunCodeSite`] — The generated blueprint site in the
+  reducer
 * {ref "api-Ideil.UI.RunCore"}[`Ideil.UI.RunCore`] — Core command handlers
 * {ref "api-Ideil.UI.RunDialog"}[`Ideil.UI.RunDialog`] — Dialogs, the key reference and the popups
   by mouse
@@ -336,6 +343,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunImage"}[`Ideil.UI.RunImage`] — Image tabs: open, zoom, keys and mouse
 * {ref "api-Ideil.UI.RunInfoview"}[`Ideil.UI.RunInfoview`] — Infoview commands, mouse and keys
 * {ref "api-Ideil.UI.RunLang"}[`Ideil.UI.RunLang`] — Change Language Mode
+* {ref "api-Ideil.UI.RunLexAhead"}[`Ideil.UI.RunLexAhead`] — Asking for the lexer's catch-up and
+  adopting it
 * {ref "api-Ideil.UI.RunLibrary"}[`Ideil.UI.RunLibrary`] — The Library tab: opening it, its buttons,
   the dialogs and the shell's answers
 * {ref "api-Ideil.UI.RunMarkdown"}[`Ideil.UI.RunMarkdown`] — Markdown preview tabs: open, live
@@ -402,6 +411,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.State.Record"}[`Ideil.UI.State.Record`] — Editor state record
 * {ref "api-Ideil.UI.State.TabStrip"}[`Ideil.UI.State.TabStrip`] — Tab strip metrics
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
+* {ref "api-Ideil.UI.TexMath"}[`Ideil.UI.TexMath`] — Rendered math laid out in Lean
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
 * {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme designer tab
 * {ref "api-Ideil.UI.ThemeEditor.Card"}[`Ideil.UI.ThemeEditor.Card`] — The theme designer's card
@@ -528,6 +538,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.Layout.SplitView}
 
+{include 1 Manual.Api.Ideil.UI.LexAhead}
+
 {include 1 Manual.Api.Ideil.UI.Library}
 
 {include 1 Manual.Api.Ideil.UI.LibraryState}
@@ -638,6 +650,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.RunChrome}
 
+{include 1 Manual.Api.Ideil.UI.RunCodeSite}
+
 {include 1 Manual.Api.Ideil.UI.RunCore}
 
 {include 1 Manual.Api.Ideil.UI.RunDialog}
@@ -659,6 +673,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.RunInfoview}
 
 {include 1 Manual.Api.Ideil.UI.RunLang}
+
+{include 1 Manual.Api.Ideil.UI.RunLexAhead}
 
 {include 1 Manual.Api.Ideil.UI.RunLibrary}
 
@@ -771,6 +787,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.State.TabStrip}
 
 {include 1 Manual.Api.Ideil.UI.Terminal}
+
+{include 1 Manual.Api.Ideil.UI.TexMath}
 
 {include 1 Manual.Api.Ideil.UI.Theme}
 

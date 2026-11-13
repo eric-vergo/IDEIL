@@ -14,6 +14,7 @@ import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
 import Ideil.UI.LibraryState
 import Ideil.UI.Nav
+import Ideil.UI.LexAhead
 
 /-!
 # Async shell answers
@@ -162,6 +163,17 @@ inductive AppMsg where
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
+  -- BP4 begin
+  -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
+  /-- `AppJob.codeSite root` finished: `ok`, refused by workspace trust, the message line's text,
+  and the site's pages when it was generated. -/
+  | codeSiteDone (root : System.FilePath) (ok refused : Bool) (message : String)
+      (dir? : Option System.FilePath)
+  /-- `AppJob.codeSiteCheck root`: the project has a Verso blueprint (`verso`); its generated
+  site's pages when there is one, and why it is out of date (`none`: up to date). -/
+  | codeSiteChecked (root : System.FilePath) (verso : Bool) (dir? : Option System.FilePath)
+      (stale? : Option String)
+  -- BP4 end
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
   /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for owner key
   `ownerKey`, with the real frame's shape digest `shape` (merged only into a map of that shape). -/
@@ -186,6 +198,12 @@ inductive AppMsg where
   /-- `AppJob.leanOutline path gen`: the syntactic outline of text version `gen` of the tab of
   `path`. -/
   | leanOutline (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
+  /-- `AppJob.lexAhead path`: the lexer states and math spans of the tab of `path` to the end of
+  its text, for the version the answer names. -/
+  | lexAhead (path : System.FilePath) (answer : LexAhead.Answer)
+  /-- `AppJob.outlineMerge path gen`: the engine outline of the tab of `path` merged with the
+  syntactic one, for text version `gen`. -/
+  | outlineMerge (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
 
 deriving Repr, BEq, Inhabited
 

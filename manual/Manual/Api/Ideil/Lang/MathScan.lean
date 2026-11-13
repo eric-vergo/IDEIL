@@ -70,6 +70,8 @@ tag := "api-Ideil.Lang.MathScan-defs"
 
 {apiDecl Ideil.Lang.MathScan.Cache.on}
 
+{apiDecl Ideil.Lang.MathScan.Cache.startAt}
+
 {apiDecl Ideil.Lang.MathScan.dropFrom}
 
 {apiDecl Ideil.Lang.MathScan.Cache.truncate}
@@ -77,3 +79,5 @@ tag := "api-Ideil.Lang.MathScan-defs"
 {apiDecl Ideil.Lang.MathScan.setIfChanged}
 
 {apiDecl Ideil.Lang.MathScan.Cache.ensure}
+
+{apiDecl Ideil.Lang.MathScan.Cache.view}
