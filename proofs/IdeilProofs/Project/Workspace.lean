@@ -27,12 +27,36 @@ not empty, not `.` or `..`, without `/` and without NUL; so `toolchains/<d>/bin`
 `toolchains/`. -/
 theorem toolchainDir_one_component (text d : String) (h : toolchainDir? text = some d) :
     d ≠ "" ∧ d ≠ "." ∧ d ≠ ".." ∧ '/' ∉ d.toList ∧ '\x00' ∉ d.toList := by
-  sorry
+  unfold toolchainDir? at h
+  split at h
+  · simp at h
+  · simp only at h
+    split at h
+    · rename_i hd
+      simp only [Option.some.injEq] at h
+      subst h
+      simp only [isOneComponent, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq,
+        String.contains_eq_contains_toSlice, String.Slice.contains_char_eq, String.copy_toSlice,
+        decide_eq_false_iff_not] at hd
+      obtain ⟨⟨⟨⟨he, h1⟩, h2⟩, h3⟩, h4⟩ := hd
+      exact ⟨fun h => by simp [h] at he, h1, h2, h3, h4⟩
+    · simp at h
 
 /-- A name `parseToolchain` accepts does not start with `.`, so `.`, `..` and `.hidden` are
 refused with a message. -/
 theorem parseToolchain_no_dot (text t : String) (h : parseToolchain text = .ok t) :
     ¬ t.startsWith "." := by
-  sorry
+  unfold parseToolchain at h
+  simp only at h
+  repeat (split at h; · simp at h)
+  rename_i hd
+  simp only [Except.ok.injEq] at h
+  subst h
+  simpa using hd
+
+-- The hypotheses can be met: elan's usual name maps to one directory (evaluated, since the
+-- kernel does not reduce `String.trimAscii`); `..` and `.x` are refused.
+#guard toolchainDir? "leanprover/lean4:v4.35.0\n" == some "leanprover--lean4---v4.35.0"
+#guard toolchainDir? ".." == none && toolchainDir? ".x" == none
 
 end IdeilProofs.Project.Workspace
