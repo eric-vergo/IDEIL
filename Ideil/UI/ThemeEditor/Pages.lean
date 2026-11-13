@@ -186,11 +186,6 @@ def noteRows (rp : ThemeCheck.Report) : Array Row := Id.run do
   let n := rp.notes
   let plural (k : Nat) (one many : String) : String := if k == 1 then one else many
   let mut out : Array Row := #[]
-  if rp.depth?.isSome then
-    for (p, r?) in rp.fallbacks do
-      let r := (r?.map fun r => s!" · {ratioText r}").getD ""
-      out := out.push (.note s!"16-colour fallback: {ThemeCheck.paintName p.fg} on \
-        {ThemeCheck.paintName p.bg}{r}")
   if n.terminal > 0 then
     out := out.push (.note (if rp.termKnown then
       s!"{n.terminal} {plural n.terminal "pair is" "pairs are"} measured against your \
@@ -218,15 +213,20 @@ def checkRows (rp? : Option ThemeCheck.Report) : Array Row :=
   match rp? with
   | none => #[.heading "Contrast check", .controls, .note "The scenes are being measured…"]
   | some rp =>
-    let at_ := match rp.depth? with
-      | some c => if c.has256 then " at 256 colours" else " at 16 colours"
-      | none => ""
+    let name := match rp.depth? with
+      | some c => if c.has256 then "256 colours" else "16 colours"
+      | none => "Contrast check"
     if rp.measuring then
-      #[.heading s!"Contrast check{at_}", .controls,
-        .note "Measuring the scenes at this colour depth…"] else
+      #[.heading name, .controls, .note "Measuring the scenes at this colour depth…"] else
     let fs := rp.failures
-    let top : Array Row :=
-      #[.heading s!"Contrast check{at_} · {fs.size} below target, worst first", .controls]
+    -- at a reduced depth, the values the 16-colour border swap draws in another colour
+    let swapped := rp.fallbacks.foldl (init := #[]) fun acc (p, _) =>
+      let n := ThemeCheck.paintName p.fg
+      if acc.contains n then acc else acc.push n
+    let fallback : Array Row := if swapped.isEmpty then #[] else
+      #[.note s!"16-colour fallback: {", ".intercalate swapped.toList} \
+        ({rp.fallbacks.size} {if rp.fallbacks.size == 1 then "pair" else "pairs"})"]
+    let top : Array Row := #[.heading s!"{name} · {fs.size} below target", .controls] ++ fallback
     let measured := (Array.range fs.size).filter fun i => !(fs[i]!).declared
     let declared := (Array.range fs.size).filter fun i => (fs[i]!).declared
     -- each failure's two lines, and a third saying why Fix leaves it, or that Fix gives a default

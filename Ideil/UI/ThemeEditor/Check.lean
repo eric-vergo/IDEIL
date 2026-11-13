@@ -96,8 +96,8 @@ def checkOnLine (te : ThemeEditorState) (i : Nat) : String :=
   match failureAt? te i with
   | none => ""
   | some (f, _, _) =>
-    let fb := if f.fallback then " · 16-colour fallback" else ""
-    s!"on {f.surfaceName}{fb} · {f.place}"
+    let fb := if f.fallback then "16-colour fallback · " else ""
+    s!"{fb}on {f.surfaceName} · {f.place}"
 
 /-- Whether failure `i` has a Fix to apply (24 bits, a slot holds its ink, Fix moves it). -/
 def fixable (te : ThemeEditorState) (i : Nat) : Bool :=
