@@ -6,6 +6,7 @@ import Ideil.UI.ContextMenu
 import Ideil.UI.Dialog
 import Ideil.UI.MathImg
 import Ideil.UI.TexMath
+import Ideil.UI.HoverItems
 import Ideil.UI.QuickPick
 import Ideil.UI.Scratch
 import Ideil.UI.State.Doc
@@ -530,6 +531,10 @@ structure State where
   texCache : Std.HashMap String TexMath.Entry := {}
   /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
   mathGen : Nat := 0
+  -- The hover's layout cache (`Ideil/UI/HoverFlow.lean`)
+  /-- (GUI) The open hover's laid-out contents and what they were laid out for (`prepareFrame`;
+  `PxHover.hoverGeo?` takes them while they fit). -/
+  hoverFlow : Option (PxHover.FlowKey × PxHover.Flow) := none
   /-- `IDEIL_MATH_PREVIEW` set `mathPreview` for this run only: the UI config keeps the stored
   value (cleared by the toggle command, a choice of the user). -/
   mathOverride : Bool := false

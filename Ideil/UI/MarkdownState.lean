@@ -40,6 +40,13 @@ structure MarkdownView where
   /-- The formulas of `math` are laid out in `State.texCache` (`prepareFrame` does it once after
   each render). -/
   texWarm : Bool := false
+  /-- The rows wrapped at `width` (`Infoview.layoutLines rows width`), made once per render: the
+  frames, the keys and the mouse read them (`RunMarkdown.layoutAt`) while `layFor` is `rows`. -/
+  built : Infoview.Built := {}
+  /-- The rendered lines `built` was made from (the same object as `rows` after a render). -/
+  layFor : Array Infoview.Line := #[]
+  /-- The theme the rows were rendered in (a theme change renders again). -/
+  theme : Theme := {}
 deriving Inhabited
 
 /-- The source file of a Markdown preview tab. -/

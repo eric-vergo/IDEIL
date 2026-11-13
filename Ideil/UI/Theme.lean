@@ -30,7 +30,7 @@ inductive Severity where
   | warning
   /-- Information (and hints). -/
   | info
-deriving Repr, BEq, Inhabited
+deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- `error`, `warning`, `info`: the word messages and Problems rows print, also the codicon's name
 (`Infoview`, `Panel` and `View` use it). -/

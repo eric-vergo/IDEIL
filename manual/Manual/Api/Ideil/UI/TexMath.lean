@@ -68,3 +68,7 @@ tag := "api-Ideil.UI.TexMath-defs"
 {apiDecl Ideil.UI.TexMath.Laid.extent}
 
 {apiDecl Ideil.UI.TexMath.Laid.widthAt}
+
+{apiDecl Ideil.UI.TexMath.inked}
+
+{apiDecl Ideil.UI.TexMath.snapPt}

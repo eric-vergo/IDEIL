@@ -52,13 +52,19 @@ def mathVisible (s : State) : Array (String × Bool) := Id.run do
 def mathPreviewTab (s : State) : Array (String × Bool) :=
   if s.mathPreview && s.cur.kind.isMarkdown then s.cur.md.math else #[]
 
+/-- The formulas of the infoview's messages and of the open hover (as last laid out), with the math
+preview on. -/
+def mathPanes (s : State) : Array (String × Bool) :=
+  if !s.mathPreview then #[] else
+  ((s.cur.info.lay?.map (·.formulas)).getD #[]) ++ ((s.hoverFlow.map (·.2.formulas)).getD #[])
+
 /-- The formulas to render now (marked `pending`), with the state that knows they are asked: those
 on screen that LeAnTeX does not draw (none with the engine `lean`) and whose key is unknown. Each
 key asked is remembered by its formula (`mathPrev`), so that the bitmap drawn in the old ink is
 shown while the one in a new ink is on its way. -/
 def mathRequests (s : State) : State × Array MathReq := Id.run do
   if !s.mathBitmaps then return (s, #[])
-  let mut want := s.mathVisible ++ s.mathPreviewTab
+  let mut want := s.mathVisible ++ s.mathPreviewTab ++ s.mathPanes
   if s.isSplit then
     let s2 := s.inactiveLook
     want := want ++ s2.mathVisible ++ s2.mathPreviewTab
@@ -147,21 +153,7 @@ def mathHover? (s : State) (col row : Nat) : Option HoverState := do
 /-- The Markdown preview's formulas (`Markdown.render`): `none` with the math preview off; else a
 formula's (key, cells, rows): at once for one LeAnTeX draws, once its bitmap is drawn for the
 others (the approximation until then, and always in the terminal). -/
-def mdLook (s : State) : Option Markdown.MathLook :=
-  if !s.mathPreview then none else some fun tex display =>
-    match s.pxGeom with
-    | none => none
-    | some g =>
-      match s.texDrawn? tex display with
-      | some l =>
-        let em := s.texEmFor l display
-        some (TexMath.key tex display, cellsOfPt100 (l.widthAt em) g.cellW,
-          cellsOfPt100 (l.extent em) g.cellH)
-      | none =>
-        match s.mathImgKeyOf? tex display with
-        | some (key, .ready w h) =>
-          some (key, MathImg.cellsFor w g.cellW, MathImg.rowsFor h g.cellH)
-        | _ => none
+def mdLook (s : State) : Option Markdown.MathLook := s.mathLook?
 
 /-- The cell rectangles (x, y, w, h) of the drawn formulas of the editor, in screen order:
 concealed inline spans, then display blocks (the scripted GUI's `math:<i>` targets). -/

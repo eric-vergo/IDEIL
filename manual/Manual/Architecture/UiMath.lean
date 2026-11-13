@@ -220,6 +220,32 @@ too, where KaTeX gives the same message); `lean` draws every formula with LeAnTe
 messages; `katex` keeps the web view for all. A formula still drawn by the web view keeps showing
 its previous picture while the one for a new ink colour is on its way, never its source.
 
+# Hovers and the Infoview
+%%%
+tag := "arch-ui-math-panes"
+%%%
+
+With the math preview on, the GUI draws the formulas of hovers and of the infoview's messages with
+the same engine switch, cache and path fill. The pixel hover ({api}`Ideil.UI.HoverFlow`) takes the
+docstring's formulas out before its Markdown is parsed (as the preview does) and lays each out at
+the prose's size × 1.21 as an inline box: a line is as high as the prose line or its tallest
+formula, the formulas on the text's baseline; a display formula is a centred block. The infoview
+({name}`Ideil.UI.Infoview.messageLines`) shows a message's inline formula over no-break cells under
+a math span and a display formula as a block of rows, drawn over them like the preview's
+({name}`Ideil.UI.State.mathOverRow`). A formula LeAnTeX does not draw is KaTeX's bitmap once drawn
+and its source until then, or when KaTeX rejects it too. The terminal shows hovers and messages as
+written.
+
+The three panes keep their layout across frames, keyed by what it depends on and laid out again only
+when that changes: the infoview's in the tab ({name}`Ideil.UI.Infoview.Lay`: the goals, the
+messages, the collapsed parts, the title's fields, the width, the theme and the formulas' drawing,
+{name}`Ideil.UI.State.mathSig`), the hover's in the state ({name}`Ideil.UI.PxHover.FlowKey`), the
+Markdown preview's with its render (its width, its lines and the theme). Each check compares the
+parts a frame does not replace by pointer first ({name}`Ideil.Core.sameOrEq`,
+{name}`Ideil.Core.samePtr`), so scrolling lays nothing out and a frame costs the same whatever the
+content's length; a layout that does not fit is never used, and laying out afresh gives the same
+rows.
+
 # Typing TeX
 %%%
 tag := "arch-ui-math-typing"
@@ -277,6 +303,10 @@ tag := "arch-ui-math-modules"
 : {api}`Ideil.UI.TexMath`, {api}`Ideil.Core.PathFill`, {api}`Ideil.Core.CssColor`
 
   LeAnTeX's display lists as drawing operations; the path fill; CSS colours.
+
+: {api}`Ideil.UI.HoverItems`, {api}`Ideil.UI.HoverFlow`
+
+  The pixel hover's laid-out contents, formulas included, and their cache.
 
 : {api}`Ideil.UI.MathImg`, {api}`Ideil.UI.MathView`
 

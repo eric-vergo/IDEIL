@@ -49,6 +49,8 @@ tag := "api-Ideil.UI.RunMarkdown-defs"
 
 {apiDecl Ideil.UI.RunMarkdown.rowAt}
 
+{apiDecl Ideil.UI.RunMarkdown.layoutAt}
+
 {apiDecl Ideil.UI.RunMarkdown.layoutOf}
 
 {apiDecl Ideil.UI.RunMarkdown.lineAt?}

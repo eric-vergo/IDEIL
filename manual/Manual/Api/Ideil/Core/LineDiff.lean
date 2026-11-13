@@ -39,6 +39,10 @@ tag := "api-Ideil.Core.LineDiff-defs"
 
 {apiDecl Ideil.Core.sameLines}
 
+{apiDecl Ideil.Core.sameOrEq}
+
+{apiDecl Ideil.Core.samePtr}
+
 {apiDecl Ideil.Core.LineDiff.of}
 
 {apiDecl Ideil.Core.LineDiff.andThen}

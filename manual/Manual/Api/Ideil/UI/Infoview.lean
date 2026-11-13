@@ -46,13 +46,17 @@ tag := "api-Ideil.UI.Infoview-types"
 
 {apiDecl Ideil.UI.Infoview.Toggle}
 
-{apiDecl Ideil.UI.Infoview.InfoviewState}
-
 {apiDecl Ideil.UI.Infoview.LineRole}
 
-{apiDecl Ideil.UI.Infoview.Line}
-
 {apiDecl Ideil.UI.Infoview.Built}
+
+{apiDecl Ideil.UI.Infoview.LayKey}
+
+{apiDecl Ideil.UI.Infoview.Lay}
+
+{apiDecl Ideil.UI.Infoview.InfoviewState}
+
+{apiDecl Ideil.UI.Infoview.Line}
 
 # Definitions
 %%%
@@ -66,6 +70,10 @@ tag := "api-Ideil.UI.Infoview-defs"
 {apiDecl Ideil.UI.UISpan.hoverable}
 
 {apiDecl Ideil.UI.UIGoals.toLines}
+
+{apiDecl Ideil.UI.Infoview.MathLook}
+
+{apiDecl Ideil.UI.Infoview.LayKey.fits}
 
 {apiDecl Ideil.UI.Infoview.targetStyle}
 
@@ -113,15 +121,35 @@ tag := "api-Ideil.UI.Infoview-defs"
 
 {apiDecl Ideil.UI.Infoview.layoutLines}
 
+{apiDecl Ideil.UI.Infoview.flagsOf}
+
+{apiDecl Ideil.UI.Infoview.LayKey.of}
+
+{apiDecl Ideil.UI.Infoview.buildFresh}
+
 {apiDecl Ideil.UI.Infoview.buildAll}
+
+{apiDecl Ideil.UI.Infoview.buildShape}
+
+{apiDecl Ideil.UI.Infoview.layFits}
+
+{apiDecl Ideil.UI.Infoview.Lay.make}
+
+{apiDecl Ideil.UI.Infoview.messageFormulas}
 
 {apiDecl Ideil.UI.Infoview.build}
 
 {apiDecl Ideil.UI.Infoview.rowSpans}
 
+{apiDecl Ideil.UI.SpanRef.isMath}
+
+{apiDecl Ideil.UI.Infoview.hoverSpans}
+
 {apiDecl Ideil.UI.Infoview.selectedSpan?}
 
 {apiDecl Ideil.UI.Infoview.spanAtCell?}
+
+{apiDecl Ideil.UI.Infoview.styledRow}
 
 {apiDecl Ideil.UI.Infoview.render}
 

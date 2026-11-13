@@ -37,7 +37,7 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-open Ideil.Core.Text (padLeft oneLine)
+open Ideil.Core.Text (padLeft oneLine prefixOf)
 
 /-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
@@ -81,7 +81,8 @@ def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.
       ds.find? (fun d => d.start.line < line &&
         (List.range (line - d.start.line)).all (fun k => rowCut (d.start.line + k)))
     | return scr
-  let msg := (d.message.splitOn "\n").head!.trimAscii.toString
+  -- the first line's start: the lens never reads the rest of a long message
+  let msg := ((prefixOf d.message (right - lx + 64)).splitOn "\n").head!.trimAscii.toString
   if msg.isEmpty then return scr
   let st := s.theme.lens d.severity
   let st := if st.bg == .default then { st with bg } else st
@@ -482,25 +483,13 @@ def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath)
   for (bx, label, _) in RunMarkdown.buttons src do
     if bx + label.length ≤ w then
       scr := scr.putStr a.y (x0 + bx) label { th.accent with bg := th.editor.bg, bold := true }
-  let b := Infoview.layoutLines s.cur.md.rows w
+  let b := RunMarkdown.layoutAt s.cur w
   for r in [0:a.h - 1] do
     let i := s.scrollLine + r
     let some row := b.rows[i]? | break
-    -- the formulas' bitmaps over their no-break spaces (`Markdown.LB.math`)
-    for (c0, c1, ref) in b.spans.getD i #[] do
-      if let some key := ref.name? then
-        if (ref.kind == "math" || ref.kind == "mathBlock") && c0 < w then
-          let inl := ref.kind == "math"
-          let (dx, dy, dw) := (x0 + c0, a.y + 1 + r, min c1 w - c0)
-          let (dh, place) := (if inl then 1 else max ref.line 1, if inl then 1 else 2)
-          let clip := some (x0, a.y + 1, w, a.h - 1)
-          match (TexMath.ofKey? key).bind fun (t, d) => s.texSized? t d with
-          | some z =>
-            scr := { scr with formulas := scr.formulas.push (s.texDraw z dx dy dw dh place clip) }
-          | none =>
-            let d : ImageDraw :=
-              { src := .mem key, x := dx, y := dy, w := dw, h := dh, place, clip }
-            scr := { scr with images := scr.images.push d }
+    -- the formulas over their no-break spaces (`Markdown.LB.math`)
+    scr :=
+      s.mathOverRow scr (b.spans.getD i #[]) x0 (a.y + 1 + r) w (some (x0, a.y + 1, w, a.h - 1))
     let cur := s.focus == .editor && i == s.buf.cur.line
     for x in [0:min row.size w] do
       let c := row[x]!

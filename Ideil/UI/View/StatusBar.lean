@@ -22,7 +22,7 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-open Ideil.Core.Text (padLeft oneLine)
+open Ideil.Core.Text (padLeft oneLine prefixOf)
 
 /-- The one-letter marker of a severity in the gutter's marker column. -/
 def severityMarker : Severity → Char
@@ -278,7 +278,8 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let msg? : Option (String × Style) :=
     if !s.message.isEmpty then
       let confirming := match s.mode with | .confirmQuit | .confirmClose _ => true | _ => false
-      some (oneLine s.message, if confirming then th.confirm else {})
+      some (oneLine (prefixOf s.message (cols * (maxMessageRows + 2))),
+        if confirming then th.confirm else {})
     else
       let cur := s.buf.cur
       let ds := s.diagsOnLine cur.line
@@ -287,7 +288,9 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       let under (d : Diag) := d.covers cur.line cur.col ||
         (cur.col > 0 && d.covers cur.line (cur.col - 1))
       (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
-        (s!"{d.severity.word}: {oneLine d.message}", ({ fg := th.messageFg d.severity } : Style))
+        -- the rows shown never take more than this much of a long message
+        (s!"{d.severity.word}: {oneLine (prefixOf d.message (cols * (maxMessageRows + 2)))}",
+          ({ fg := th.messageFg d.severity } : Style))
   -- nothing to say and no room for `| F1 commands` in the status bar: a dim hint on the right of
   -- the message line, so the palette is discoverable at 80 columns
   if msg?.isNone && s.mode == .normal && !(statusText s).endsWith f1Hint && cols ≥ 20 then
