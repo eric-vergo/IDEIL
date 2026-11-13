@@ -18,13 +18,13 @@ htmlSplit := .never
 
 With the math preview on (the default), the TeX in Lean comments and docstrings, in Markdown and in
 Verso documents is shown as rendered math: in the GUI typeset in Lean by LeAnTeX and drawn as
-glyphs, rules and filled paths (KaTeX's bitmaps from a web view for the few formulas it does not
-lay out), in the terminal as a Unicode approximation. The editor was a grid in which one buffer line is one screen row and a
-buffer column is a cell; rendered math breaks both, since a formula's picture is not as wide as its
-source and a display formula wants rows of its own. This chapter describes how the editor keeps
-the buffer as the truth and the screen a function of it: the scanner finds the formulas, a
-*display map* says where buffer columns and lines land on screen, and the bitmaps only ever change
-how many cells a formula takes.
+glyphs, rules and filled paths (KaTeX's bitmaps from a web view for the few formulas it does not lay
+out), in the terminal as a Unicode approximation. The editor was a grid in which one buffer line is
+one screen row and a buffer column is a cell; rendered math breaks both, since a formula's picture
+is not as wide as its source and a display formula wants rows of its own. This chapter describes how
+the editor keeps the buffer as the truth and the screen a function of it: the scanner finds the
+formulas, a *display map* says where buffer columns and lines land on screen, and the drawn
+formulas only ever change how many cells a formula takes.
 
 ```
   MathScan (per line, cached)   the spans of the text that are TeX
@@ -201,7 +201,7 @@ hundredths of a point at an em of the editor font's size × 1.21:
 * a rule (fraction bars, borders, backgrounds, dashes): a sub-point rule;
 * a path (the surd of a root, stacked and stretchy delimiters, stretchy accents and arrows, braces,
   the strokes of `\cancel`): a mask filled in Lean at device pixels
-  ({name}`Ideil.Core.PathFill`: SVG's path grammar and viewport rules, the non-zero fill rule,
+  ({api}`Ideil.Core.PathFill`: SVG's path grammar and viewport rules, the non-zero fill rule,
   exact along sixteen sample lines per pixel row) in its rectangle snapped to device pixels, as a
   browser snaps an element's box, and cut by its clip; the shell fills a mask the backend does not
   hold before it draws the frame, and a bitmap operation draws the stored mask tinted, in
