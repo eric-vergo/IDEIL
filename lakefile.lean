@@ -609,3 +609,6 @@ test_libs
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
+  -- TH1 begin
+  | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
+  -- TH1 end
