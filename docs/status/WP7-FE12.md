@@ -73,8 +73,10 @@ report-only row.
   `ideil-gui-test`, `ideil-test`, `ideil-engine-test`; `ideil-gui-test`: 4003 passed, 0 failed; `qa.sh --quick`:
   `QA PASS (quick, 355s)`, every stage ok, `engine-unit` on its retry (B6 `evalScratch` timed out under load, as in
   FE11's and FE9b's runs; this package does not touch the engine). Load average 18 to 25.
-- Not run (the end batch): `scripts/accept.sh` (the GUI smoke and regression with goldens, the bundle, the engine
-  suite in full, idle CPU, the home guard), `scripts/parity.sh` as a whole.
+- Goldens: `scripts/gui-regress.sh --no-idle --flow golden` on the merged head (hidden instances, the owner's watch
+  setting honoured): `golden: PASS`, all ten at 0 px (`half_tile` among them).
+- Not run (the end batch): `scripts/accept.sh` (the GUI smoke and the rest of the regression flows, the bundle, the
+  engine suite in full, idle CPU, the home guard), `scripts/parity.sh` as a whole.
 
 ## State
 
