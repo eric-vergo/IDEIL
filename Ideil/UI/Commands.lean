@@ -437,7 +437,7 @@ def all : Array Command := #[
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
   showEngineWorkers,
-themeIdeilDark, themeIdeilLight]
+  themeIdeilDark, themeIdeilLight]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
