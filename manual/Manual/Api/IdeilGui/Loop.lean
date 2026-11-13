@@ -91,6 +91,8 @@ tag := "api-IdeilGui.Loop-defs"
 
 {apiDecl IdeilGui.liveShown}
 
+{apiDecl IdeilGui.pollDue}
+
 {apiDecl IdeilGui.liveAfter}
 
 {apiDecl IdeilGui.present}

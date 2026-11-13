@@ -15,6 +15,27 @@ pace; the figure that does not depend on load is the delay from an idle wake to 
 load (`low-load/type.*`, load average 3–11, the pace without the later changes to the trace's `t0` and the poll
 skip, which do not touch the pace).
 
+## At a low load (load average 14–18, `low-load-ab/`, the final merged build against `f382989c`)
+
+| Metric | Scenario | Before | After |
+|---|---|---|---|
+| Frames per second while frames follow each other / one 120 Hz refresh apart | `type` | 54.4 / 6.6 % | **110.8 / 94.1 %** |
+| | `taps` (the script's stretch) | 56.7 / 5.6 % | **112.1 / 89.5 %** |
+| Frame work (step start to the work's end), median / p95 | `type` | 4.73 / 12.61 ms | 2.80 / 5.04 ms |
+| Scripted key: step start to swap, median / p95 | `type` | 9.25 / 26.92 ms | **5.63 / 14.59 ms** |
+| M3 input to swap, exact (the input woke the idle loop), median / p95 | `taps` | 24.1 / 86.4 ms (n 12) | **7.2 / 25.9 ms** (n 16) |
+| | `wheel-precise` | 19.5 / 21.5 ms (n 3) | **3.9** / 41.1 ms (n 18) |
+| M3 lower bound (arrival at the poll that took it), median | `taps` | 11.5 ms | 5.8 ms |
+| Idle wake to the event's dispatch (`wake_to_poll`), median / p95 | `taps` | 8.1 / 48.2 ms | **0.03 / 8.75 ms** |
+| | `wheel-precise` | 11.5 / 14.6 ms | **0.03 / 0.13 ms** (n 85) |
+| Woken frames without their input | `taps` | 12 of 12 | 1 |
+| Wheel travel per GLFW step (precise) | `wheel-precise` | 10.0 | 12.5 (FU1's trackpad factor 1.25, merged from main; not this package) |
+
+**M2's frames per second while scrolling cannot be read from the wheel scenarios**: the injection hook
+(`c/ideil_gui_wheelinj.c`) delivers each event through a main-thread job after its own 8 ms sleep, so its events
+arrive 16.5–18 ms apart (median, both builds) and the frames follow the events (about 60 a second in both).
+The pace itself is measured by `type` and `taps`, whose frames follow each other back to back.
+
 ## The figures
 
 | Metric | Scenario | Before | After |
@@ -34,6 +55,7 @@ skip, which do not touch the pace).
 | M3 input to swap, exact (the input woke the idle loop), median | `taps`, three repeats at load 30–57 | 48.1, 118.8, 49.3 ms | **13.3, 52.4, 24.1 ms** |
 | | `wheel-precise` | 54.3 (n 2) | **8.7** / p95 9.6 (n 5) |
 | | `wheel-notch` | 159.1 (n 3) | **10.0** / p95 45.2 (n 9) |
+| | `taps` on the final build with main `01766ef6` merged (FE7: the loop thread at user-interactive), load 44–60 (`merged/`) | — | **6.0 / p95 12.0 ms** (n 16); wake to poll 0.01 ms; no woken frame without its input; idle 0.7 % |
 | M3 lower bound (arrival at the poll that took it), median | `taps` | 74.9 | 26.2 |
 | Wheel distance (unchanged: FE5's) | `wheel-notch`, `-burst`, `-precise`, `-trackpad` | 50.0, 50.0, 10.0, 10.0 per step; posted = delivered | the same; monotone |
 | Live resize, live frames per second / one refresh apart | `resize-c200`, load 22–30 (`resize/1`) | 106.5 / 86.5 % | 117.2 / 82.0 % |
