@@ -131,7 +131,7 @@ class F3R4Test(unittest.TestCase):
         self.assertIn("▼", rows[23])
         self.assertNotIn("Redraw Screen", a.text())
         # the wheel brings the tail into view
-        self.wheel(a, 25, 10, down=True, n=12)
+        self.wheel(a, 25, 10, down=True, n=14)
         a.wait_for(r"Redraw Screen")
         rows = a.text().split("\n")
         self.assertIn("▲", rows[0])

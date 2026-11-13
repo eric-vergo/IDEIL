@@ -95,9 +95,68 @@ The presets are specs: Dark+ (the terminal's default, *projected* from `Theme.da
 building the record from the preset gives the hand-written record back field for field), its GUI
 variant, a 16-colour theme, Light+, and three built from VS Code's tables — Dark 2026 (the GUI's
 default), Dark Modern and Light 2026 — plus a terminal variant of Dark 2026 that keeps the
-terminal's own editor colours. Which preset a shell starts with depends on what it can show
-({name}`Ideil.UI.State.darkPreset`): Dark 2026 in the GUI and on a truecolour terminal, Dark+ on
-256 colours, the 16-colour theme on 16. A `theme.conf` file, or `IDEIL_THEME`, names another.
+terminal's own editor colours, and IDEiL's own IDEiL Dark and IDEiL Light, derived from a recipe
+({ref "arch-ui-themes-recipes"}[Rules and Recipes]). Which preset a shell starts with depends on
+what it can show ({name}`Ideil.UI.State.darkPreset`): Dark 2026 in the GUI and on a truecolour
+terminal, Dark+ on 256 colours, the 16-colour theme on 16. A `theme.conf` file, or `IDEIL_THEME`,
+names another.
+
+# Rules and Recipes
+%%%
+tag := "arch-ui-themes-recipes"
+%%%
+
+A {name}`Ideil.UI.ThemeRecipe` is a theme as a design rather than a list: twelve seed colours
+({name}`Ideil.UI.ThemeRules.Seed`: the background, one per mode, and eleven hues picked in the
+recipe's native mode), three controls (contrast, tint, spread), overrides per mode, pinned slots and
+links. {name}`Ideil.UI.ThemeRules.rule` gives every slot a written rule for its foreground and its
+background ({name}`Ideil.UI.ThemeRules.Rule`): a step of the neutral ladder, each a WCAG contrast
+ratio from the editor background; a neutral text tier solved on every surface the slot is drawn
+on; a seed in a tier, kept exactly as picked where it meets its target in its native mode and
+otherwise moved in lightness only, keeping its own contrast; a solid fill that carries white
+text; a seed's tint at a ladder step; a link to another slot; the default colour. A tier
+({name}`Ideil.UI.ThemeRules.Tier`) has a design ratio and a minimum, the minimum being WCAG 2's 4.5
+for text and 3 for marks (7 and 4.5 under the high contrast control).
+
+{name}`Ideil.UI.ThemeRecipe.derive` evaluates the table into a full spec in either mode,
+backgrounds first, then foregrounds along the links; an override replaces a slot's whole style. Text
+on a tinted surface is solved against the tint's ladder step (a neutral slightly harder than any
+tint of that step), so changing a seed changes exactly the slots it feeds
+({name}`Ideil.UI.ThemeRules.feeds`) and leaves the text around them alone.
+{name}`Ideil.UI.ThemeRecipe.fit` goes the other way: the seeds from their anchor slots, the controls
+from a grid search, then the fewest overrides (and links to equal slots) so that deriving
+reproduces the spec exactly; for a recipe in normal form, fitting its derived spec gives the recipe
+back. IDEiL Dark and IDEiL Light are the default recipe in its two modes; the VS Code presets stay
+exact and become recipes only through Fit.
+
+```lean (name := uiThemeRecipeEx)
+open Ideil.UI in
+#eval do
+  let r := ThemeRecipe.ideil
+  for m in [ThemeRules.ThemeMode.dark, .light] do
+    let sp := r.derive m
+    let st := sp.get .tokKeyword
+    IO.println s!"{sp.name}: {ThemeSpec.styleStr st}"
+  let back := (ThemeRecipe.ofLines r.toLines).1
+  IO.println (back == some r)
+```
+
+```leanOutput uiThemeRecipeEx
+IDEiL Dark: #FF7B72
+IDEiL Light: #89000E
+true
+```
+
+The edits the designer offers are functions on recipes: {name}`Ideil.UI.ThemeRecipe.setOverride`,
+{name}`Ideil.UI.ThemeRecipe.reset`, {name}`Ideil.UI.ThemeRecipe.pin` (the present value in both
+modes becomes an override that Fix never moves), {name}`Ideil.UI.ThemeRecipe.link?` (refused when it
+would make a cycle), {name}`Ideil.UI.ThemeRecipe.fixPair` (the one-click Fix: the foreground's
+lightness only) and {name}`Ideil.UI.ThemeRecipe.pair` (the other mode's overrides re-solved from
+this mode's).
+The recipe is kept in `theme.conf` as `#@` lines after the slot lines
+({name}`Ideil.UI.ThemeRecipe.toLines`, {name}`Ideil.UI.ThemeRecipe.ofLines`); a reader that does not
+know them skips them as comments. {name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared
+pairs below their target per designer page.
 
 # Generated from VS Code
 %%%
@@ -164,7 +223,11 @@ Dark+ equals the hand-written record, the quantisation for small terminals, the 
 picker's colour conversions and its keys, and the generated Markdown table against
 `docs/THEMES.md`; the GUI suite checks that the designer's tabs partition the slots, that every
 foreground has a surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that
-every slot a pixel painter reads counts as drawn by the GUI. The `theme-sync` gate regenerates the
+every slot a pixel painter reads counts as drawn by the GUI. For recipes it checks that every slot
+has a rule and the links make no cycle, that Fit then derive reproduces every preset exactly and
+derive then Fit returns the recipe, that the `#@` lines round-trip, that every declared pair of
+IDEiL Dark and IDEiL Light meets its target, that changing one seed changes exactly the slots it
+feeds, and the Fix; the fuzz stage reads random `#@` lines. The `theme-sync` gate regenerates the
 VS Code tables, and GUI scripts check colours in real frames.
 
 # Modules
@@ -180,6 +243,11 @@ tag := "arch-ui-themes-modules"
 : {api}`Ideil.UI.ThemeVsCode`
 
   The generated VS Code tables.
+
+: {api}`Ideil.UI.ThemeRules`, {api}`Ideil.UI.ThemeRecipe`
+
+  The rule table, seeds, ladder and tiers, the declared contrast pairs; recipes, derive, Fit, the
+  edits, the `#@` lines and IDEiL's own presets.
 
 : {api}`Ideil.UI.ThemeEditor`, {api}`Ideil.UI.ColorPicker`, {api}`Ideil.UI.RunTheme`
 

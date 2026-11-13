@@ -2578,14 +2578,14 @@ def run : IO (Nat × Nat) := do
   check "themeDarkPlus" (s2p.themeSpec == .darkPlus && (themeDiff s2p.theme Theme.dark).isEmpty)
   let (s3, _) := Command.run .colorTheme s0
   check "color theme pick" (match s3.overlay with
-    | some (.quickPick q) => q.items.size == 7 && q.title.startsWith "Color Theme" &&
+    | some (.quickPick q) => q.items.size == 9 && q.title.startsWith "Color Theme" &&
         q.items[0]!.label == "Dark 2026" && q.items[2]!.label == "Dark+" &&
         q.items[2]!.detail == "current"  -- `stOf` keeps State's darkPlus
     | _ => false)
   let (s4, _) := Command.run .colorTheme { s0 with themeCustom? := some .light }
   check "color theme pick custom" (match s4.overlay with
-    | some (.quickPick q) => q.items.size == 8 && q.items[6]!.label == "Custom (theme.conf)" &&
-        q.items[7]!.label == "Edit theme…" | _ => false)
+    | some (.quickPick q) => q.items.size == 10 && q.items[8]!.label == "Custom (theme.conf)" &&
+        q.items[9]!.label == "Edit theme…" | _ => false)
   -- Enter on "Light+" in the pick
   -- from Dark+ (current, 3rd) to Light+ (5th)
   let (s5, c5) := feedKeys s3 [.down, .down, .enter]
