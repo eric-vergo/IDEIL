@@ -1558,6 +1558,22 @@ file := "QA-and-review-tools"
   process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `status`,
   `dump`, `until`, `main`.
 
+: `docs/research/round7/en1/beam_probe.py` (code)
+
+  Research probe of lean-beam on the beam436 fixture: the Lean server with Beam's plugin (LSP) and
+  `lean-beam-mcp` (MCP) driven over stdio, every request timed, the server tree's memory sampled, a
+  transcript written (`docs/decisions/WP7-EN1-lean-beam.md`). Why not Lean: Python, not Lean: a
+  throwaway experiment that drives a foreign server from outside IDEiL with the standard library
+  only. Licence: Apache-2.0. Defines `Child`, `tree_rss`, `find`, `short`, `timed`, `lsp_probe`,
+  `mcp_call`, `mcp_probe`, `main`.
+
+: `docs/research/round7/en1/evidence/**` (data)
+
+  Evidence of the lean-beam probe: the CLI's JSON answers and timings, the LSP and MCP transcripts
+  and summaries written by `beam_probe.py`, the toolchain's Beam provenance record
+  (`docs/decisions/WP7-EN1-lean-beam.md`). Why not Lean: Recorded output of the programs under
+  test, in their own formats. Licence: Apache-2.0.
+
 
 # Vendored third-party
 %%%
