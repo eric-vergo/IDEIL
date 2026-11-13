@@ -1008,8 +1008,9 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
-`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--external-suite FILE …`
-the external engine against a real server (`LeanTests.ExternalProbe`). -/
+`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--external` only the
+external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
+`--external-suite FILE …` the external engine against a real server (`LeanTests.ExternalProbe`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
@@ -1019,6 +1020,15 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.DocumentPool.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"document-pool: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  if args == ["--external"] then
+    -- the external engine's quick checks alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
+    LeanTests.R6B3Client.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"external: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution

@@ -11,7 +11,8 @@
 #   tests/engine/run.sh --serial   # one process, every section in order (the run before round 6 X3)
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the sections are lanes (`lane <name>` blocks: one
 # per fixture of the first loop, one per editor-feature mode, then rename, hovergoal, symbols, tokens,
-# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog) run at once by scripts/par.py
+# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, and the external engine's beam436,
+# oldtclsp, oldtc48) run at once by scripts/par.py
 # (IDEIL_TEST_JOBS workers), each as `ENGINE_LANE=<name> tests/engine/run.sh` writing its own files into
 # .lake/engine-test-out (logs in its par/); then the lane `post` (checks that read other lanes' outputs).
 # The parent prints every lane's lines in lane order and the summed `engine tests: N passed, M failed`.
@@ -32,8 +33,9 @@ update=0; serial=0
 [ "${1:-}" = "--update" ] && update=1
 [ "${1:-}" = "--serial" ] && serial=1
 
-[ -n "${ENGINE_LANE:-}" ] || lake build ideil-engine >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine; exit 1; }
+[ -n "${ENGINE_LANE:-}" ] || lake build ideil-engine ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine ideil-engine-test; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
+tbin="$root/.lake/build/bin/ideil-engine-test"
 fx="$here/fixtures"
 out="$root/.lake/engine-test-out"
 # lane <name>: succeed when this process runs that lane (every lane when ENGINE_LANE is unset).
@@ -43,8 +45,9 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # roun
   for f in "$fx"/*.lean; do lanes+=("fx:$(basename "$f" .lean)"); done
   for m in hover goals2 goals2spans def refs complete actions; do lanes+=("feat:$m"); done
   lanes+=(rename hovergoal symbols tokens status scratch misc lakeproj nested rok oldtc overflow watchdog)
+  lanes+=(beam436 oldtclsp oldtc48)  # EN2: the external engine on lean-beam and on older toolchains
   for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
-  python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
+  python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,beam436,oldtclsp,oldtc48,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
   lanes+=(post)  # the checks on other lanes' outputs, after them
   ENGINE_LANE=post bash "$here/run.sh" >"$out/par/post.log" 2>&1
   P=0; F=0; again=()
@@ -538,6 +541,44 @@ else
   echo "SKIP oldtc (leanprover/lean4:v4.34.1 not installed)"
 fi
 fi  # oldtc
+# EN2 begin
+# The external engine's LSP client against real servers (LeanTests/ExternalProbe.lean): lean-beam on
+# the 4.36 fixture, plain `lean --server` on the 4.34.1 fixture and on 4.8.0. Each run: the route,
+# diagnostics, goals at a position, a killed file worker (the request ends at its deadline, the
+# document is re-sent and checked again), the server killed and restarted, shutdown. A fixture whose
+# toolchain is not installed is skipped with its name.
+# suite_rows <name> <file>: count the probe's PASS / FAIL lines; print the failures.
+suite_rows() {
+  local p f; p=$(grep -c '^PASS ' "$2"); f=$(grep -c '^FAIL ' "$2")
+  pass=$((pass + p)); fail=$((fail + f)); grep '^FAIL ' "$2"
+  if ! grep -q '^external-suite: ' "$2"; then fail=$((fail + 1)); echo "FAIL $1: no result line"; tail -5 "$2" | sed 's/^/    /'; fi
+}
+# probe_lane <lane> <fixture> <file in it> <probe args...>: copy the fixture, run the probe on the file.
+probe_lane() {
+  local l="$1" f="$2" file="$3"; shift 3
+  local tc; tc="$(cat "$root/tests/fixtures/$f/lean-toolchain")"
+  if ! ideil_toolchain_dir "$tc" >/dev/null; then echo "SKIP $l ($tc not installed)"; return 0; fi
+  local d="$out/$l-proj"; rm -rf "$d"; cp -R "$root/tests/fixtures/$f" "$d"
+  [ "$l" = oldtclsp ] && printf 'import Oldtc.Outline\n\ntheorem t (n : Nat) (h : 0 < n) : 0 < n + n := by\n  omega\n\ndef bad : Oldtc.Pair := 3\n' >"$d/Oldtc/Probe.lean"
+  "$tbin" --external-suite "$d/$file" "$@" >"$out/$l.suite" 2>&1
+  suite_rows "$l" "$out/$l.suite"
+}
+if lane beam436; then
+  probe_lane beam436 beam436 Beam436/Uses.lean --route beam --diag "9:9 warning declaration uses" --goal 9:2 --want "0 < double n"
+  # the two errors of Broken.lean, as `lake env lean` reports them
+  if ideil_toolchain_dir "$(cat "$root/tests/fixtures/beam436/lean-toolchain")" >/dev/null; then
+    "$bin" --engine external --timeout 300000 --diags "$out/beam436-proj/Beam436/Broken.lean" >"$out/beam436-broken.diags" 2>&1
+    expect_line "beam436 Broken.diags: the type error [external, beam]" '^5:20-.* error: [Tt]ype mismatch' "$out/beam436-broken.diags"
+    expect_line "beam436 Broken.diags: the failing decide [external, beam]" '^8:3-.* error: .*decide' "$out/beam436-broken.diags"
+  fi
+fi
+if lane oldtclsp; then
+  probe_lane oldtclsp oldtc Oldtc/Probe.lean --route plain --diag "6:25 error failed to synthesize" --goal 3:2 --want "0 < n + n"
+fi
+if lane oldtc48; then
+  probe_lane oldtc48 oldtc48 Oldtc48/Basic.lean --route plain --diag "9:20 error type mismatch" --goal 5:2 --want "0 < double n"
+fi
+# EN2 end
 if lane lakeproj; then
 # control: the same file outside the package cannot import Lakeproj.A
 mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"

@@ -24,10 +24,6 @@ a project copy, against the server its route starts (lean-beam on 4.36 and newer
 5. restart after a kill: the server is killed; its exit is reported, `restart` starts a new
    one (another pid), the diagnostics and the goal come back;
 6. shutdown: the server is gone.
-
-`--sanity` (a much older toolchain): the same steps; the run passes when each step either works
-or fails cleanly (an answer or a `none` within its deadline, never a hang or an exception), and
-says which.
 -/
 
 namespace LeanTests.ExternalProbe
@@ -50,8 +46,6 @@ structure Opts where
   goalMs : Nat := 4000
   /-- How long the file may take to be checked (ms). -/
   idleMs : Nat := 300000
-  /-- Works-or-fails-cleanly mode for a much older toolchain. -/
-  sanity : Bool := false
 
 /-- The options from the command line (after `--external-suite`). -/
 partial def parse (args : List String) (o : Opts := {}) : Except String Opts :=
@@ -68,7 +62,6 @@ partial def parse (args : List String) (o : Opts := {}) : Except String Opts :=
   | "--want" :: w :: rest => parse rest { o with want := w }
   | "--goal-ms" :: n :: rest => parse rest { o with goalMs := n.toNat?.getD o.goalMs }
   | "--idle-ms" :: n :: rest => parse rest { o with idleMs := n.toNat?.getD o.idleMs }
-  | "--sanity" :: rest => parse rest { o with sanity := true }
   | f :: rest => parse rest { o with file := f }
 
 /-- The pid in an engine label `… (pid N)`. -/
@@ -122,9 +115,6 @@ def run (args : List String) : IO UInt32 := do
       passed.modify (· + 1); IO.println s!"PASS {name}"
     else
       failed.modify (· + 1); IO.println s!"FAIL {name}: {detail}"
-  -- in sanity mode a step passes when it answered (or said none) in time; it says which
-  let note (name : String) (works : Bool) (detail : String) : IO Unit := do
-    IO.println s!"NOTE {name}: {if works then "works" else "fails cleanly"} ({detail})"
   let tag := s!"[{o.file.fileName.getD ""}]"
   let text ← IO.FS.readFile o.file
   let (eng, info) ← Ideil.Project.createExternal o.file (goalTimeoutMs := o.goalMs)
@@ -140,15 +130,13 @@ def run (args : List String) : IO UInt32 := do
   let ds := (← eng.diagnostics).map diagLine
   IO.println s!"diagnostics {tag}: {ds}"
   let diagsOk := o.diags.all fun w => ds.any fun d => (d.splitOn w).length > 1
-  if o.sanity then note s!"{tag} diagnostics" diagsOk s!"{ds.size} diagnostics"
-  else check s!"{tag} diagnostics" diagsOk s!"want {o.diags} in {ds}"
+  check s!"{tag} diagnostics" diagsOk s!"want {o.diags} in {ds}"
   -- 3. goals at a position
   let goalText : IO (Option String) := do
     return (← eng.goalsAt o.goal).map fun g => "\n".intercalate g.goals.toList
   let g? ← goalText
   let goalOk := g?.any fun g => (g.splitOn o.want).length > 1
-  if o.sanity then note s!"{tag} goals" goalOk s!"{g?}"
-  else check s!"{tag} goals at {o.goal.line}:{o.goal.col}" goalOk s!"{g?}"
+  check s!"{tag} goals at {o.goal.line}:{o.goal.col}" goalOk s!"{g?}"
   if route == "beam" then
     let sg? ← eng.goalsStructuredAt o.goal
     check s!"{tag} structured goals (Beam goalsPrev)"
@@ -167,14 +155,11 @@ def run (args : List String) : IO UInt32 := do
   let ms := (← IO.monoMsNow) - t0
   IO.println s!"killed workers {ws}: the goal request answered {hung?} after {ms} ms"
   let inTime := ms ≤ 2 * o.goalMs + 1500
-  if o.sanity then note s!"{tag} request after a killed worker" inTime s!"{ms} ms, {hung?}"
-  else
-    check s!"{tag} a request to a killed worker ends at its deadline" inTime s!"{ms} ms {hung?}"
+  check s!"{tag} a request to a killed worker ends at its deadline" inTime s!"{ms} ms {hung?}"
   let idle2 ← eng.waitIdle o.idleMs
   let g2? ← goalText
   let back := idle2 && g2?.any fun g => (g.splitOn o.want).length > 1
-  if o.sanity then note s!"{tag} recovery after a killed worker" back s!"{g2?}"
-  else check s!"{tag} recovered: checked again, the goal is back" back s!"idle {idle2} {g2?}"
+  check s!"{tag} recovered: checked again, the goal is back" back s!"idle {idle2} {g2?}"
   -- 5. restart after a kill of the server
   discard <| Ideil.Rt.IO.run { cmd := "kill", args := #["-9", toString pid] } (some 2000)
   let reported ← waitFor 10000 (return (← eng.status).lastError.isSome)
@@ -188,8 +173,7 @@ def run (args : List String) : IO UInt32 := do
   let g3? ← goalText
   let again := idle3 && (o.diags.all fun w => ds3.any fun d => (d.splitOn w).length > 1) &&
     g3?.any fun g => (g.splitOn o.want).length > 1
-  if o.sanity then note s!"{tag} after restart" again s!"{ds3.size} diagnostics, {g3?}"
-  else check s!"{tag} after restart: diagnostics and goal again" again s!"{ds3} {g3?}"
+  check s!"{tag} after restart: diagnostics and goal again" again s!"{ds3} {g3?}"
   -- 6. shutdown
   eng.shutdown
   let gone ← match pid2? with

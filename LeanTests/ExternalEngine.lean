@@ -6,6 +6,7 @@ import Ideil.Engine.Beam
 import Ideil.Project.Engines
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
+import LeanTests.R6B3Client
 
 /-!
 # External engine: routing, framing, Beam's answers, trust
@@ -21,6 +22,10 @@ The quick checks of the LSP client that serves lean-beam and plain `lean --serve
   `beam436` fixture when its toolchain is installed;
 * Beam's structured goals (`Beam.goalsOfJson?`) on the answer the probe of
   `docs/decisions/WP7-EN1-lean-beam.md` recorded;
+* the wire, against a fake server: a request the server sends before `initialized` is answered
+  after it (Lean 4.8's watchdog reads nothing else first and exits otherwise); a document already
+  open is made current again without a `didOpen` (a `didChange` only for a changed text);
+  `closeDoc` closes one;
 * trust: a restricted folder gets no server, and nothing is started.
 
 The engine suite's lanes (`tests/engine/run.sh`, `LeanTests.ExternalProbe`) run the real servers.
@@ -125,6 +130,82 @@ def beamGoals (check : Check) : IO Unit := do
   check "external Beam goals: anything else is none"
     ((Beam.goalsOfJson? .null).isNone && (Beam.goalsOfJson? (json% {x: 1})).isNone) ""
 
+/-- A fake server that behaves as Lean 4.8's watchdog at the start: after answering `initialize`
+it sends `client/registerCapability` and then requires `initialized` as the next message (it logs
+`bad-order` and exits with 1 otherwise). Each message is logged as `<method> <file name>` (the
+document's, for document notifications), a response as `response <id>`. -/
+def fakeOldServerPy : String := "import sys, json, os
+log_path = sys.argv[2]
+inp, out = sys.stdin.buffer, sys.stdout.buffer
+def log(s):
+    with open(log_path, 'a') as f: f.write(s + '\\n')
+def send(o):
+    b = json.dumps(o, separators=(',', ':'), sort_keys=True).encode()
+    out.write(b'Content-Length: %d\\r\\n\\r\\n' % len(b) + b); out.flush()
+def read():
+    n = None
+    while True:
+        line = inp.readline()
+        if not line: return None
+        line = line.strip()
+        if not line: break
+        if line.startswith(b'Content-Length:'): n = int(line[15:])
+    return json.loads(inp.read(n))
+m = read()
+log(m['method'])
+send({'jsonrpc': '2.0', 'id': m['id'], 'result': {'capabilities': {}}})
+send({'jsonrpc': '2.0', 'id': 'reg', 'method': 'client/registerCapability',
+      'params': {'registrations': []}})
+m = read()
+if m.get('method') != 'initialized':
+    log('bad-order'); sys.exit(1)
+log('initialized')
+while True:
+    m = read()
+    if m is None: break
+    meth = m.get('method')
+    if meth is None:
+        log('response %s' % m.get('id')); continue
+    td = m.get('params', {}).get('textDocument', {}) if isinstance(m.get('params'), dict) else {}
+    name = os.path.basename(td.get('uri', '')) if 'uri' in td else ''
+    log(('%s %s' % (meth, name)).strip())
+    if meth == 'shutdown':
+        send({'jsonrpc': '2.0', 'id': m['id'], 'result': None})
+    elif meth == 'exit':
+        sys.exit(0)
+"
+
+/-- Against `fakeOldServerPy`: the handshake's order, documents kept open, `closeDoc`. -/
+def wire (check : Check) : IO Unit := do
+  let dir ← Ideil.Rt.IO.createTempDir
+  try
+    let fake ← R6B3Client.writePy dir "fake-old-lean" fakeOldServerPy
+    let log := dir / "lsp.log"
+    let a := dir / "A.lean"
+    let b := dir / "B.lean"
+    IO.FS.writeFile a "def a := 1\n"
+    IO.FS.writeFile b "def b := 2\n"
+    let eng ← External.create (cwd := some dir) (serverArgs := #[log.toString])
+      (goalTimeoutMs := 300) (leanCmd := fake)
+    eng.openDoc a "def a := 1\n"
+    eng.openDoc b "def b := 2\n"
+    eng.openDoc a "def a := 1\n"
+    eng.openDoc b "def b := 3\n"
+    eng.closeDoc a
+    let _ ← R6B3Client.waitFor 2000 do
+      return (← R6B3Client.logLines log).contains "textDocument/didClose A.lean"
+    let st ← eng.status
+    eng.shutdown
+    let lines ← R6B3Client.logLines log
+    check "external wire: a server request before `initialized` is answered after it"
+      (lines.take 3 == ["initialize", "initialized", "response reg"] && st.lastError.isNone)
+      s!"{lines} {st.lastError}"
+    check "external wire: an open document is made current again, not opened again; closeDoc"
+      ((lines.drop 3).take 4 == ["textDocument/didOpen A.lean", "textDocument/didOpen B.lean",
+        "textDocument/didChange B.lean", "textDocument/didClose A.lean"]) s!"{lines}"
+  finally
+    discard <| (IO.FS.removeDirAll dir).toBaseIO
+
 /-- The `lean --server` processes among `pid`'s descendants (`ps` of each). -/
 private def leanChildren (pid : Nat) : IO (Array String) := do
   let mut out := #[]
@@ -169,6 +250,7 @@ def run (check : Check) : IO Unit := do
   framing check
   routing check
   beamGoals check
+  wire check
   trust check
 
 end LeanTests.ExternalEngine
