@@ -458,14 +458,16 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
       let s := s.select sel
       let te' := s.cur.themeEd
       let s := s.setThemeEd
-        { te' with step? := none, probe? := none, cardOpen := te'.cardOpen || (m.clicks ≥ 2 && same) }
+        { te' with step? := none, probe? := none,
+                   cardOpen := te'.cardOpen || (m.clicks ≥ 2 && same) }
       (s, pre)
     | none => (s, pre)
   else if rg.tray.contains m.col m.row then
     let dx := m.col - rg.tray.x
     let row := m.row - rg.tray.y
-    match (chips rg.tray.w).find? fun (r, x, sd) => r == row && x ≤ dx && dx < x + sd.label.length + 3
-    with
+    let hit := (chips rg.tray.w).find? fun (r, x, sd) =>
+      r == row && x ≤ dx && dx < x + sd.label.length + 3
+    match hit with
     | some (_, _, sd) => (s.select (.seed sd), pre)
     | none => (s, pre)
   else (s, pre)

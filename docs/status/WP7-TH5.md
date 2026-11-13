@@ -26,3 +26,11 @@ owner's decisions 70 to 74, the mock-up's "Preview first" variant. Decision file
 ## Steps
 
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake`); build current.
+- [x] 1-5. Cache, state, designer modules, kick and jobs, deletions (`a9d595de`).
+- [x] 6. Tests: `LeanTests/ThDesigner.lean`, rewritten theme checks (Unit, F4Fixes, W5ThemeMouse,
+      V6Pages, V7Polish, R6F2Misc, Wheel, GuiFeatures, WorkspaceTrust table), pty 72, 86 rewritten,
+      129 added; digest row 25 re-baselined. `ideil-gui-test` 3977 / 0, `ideil-test` 1078 / 0,
+      the four theme scenarios pass. Timing (timing lock, load 14.0): seed nudge 1.21 ms median,
+      1.23 ms p95; reach 1.45 / 1.53 ms.
+- [x] 7. Docs: FEATURES rows, guide, themes chapter, decision file, BUGS rows, API pages.
+- [ ] 8. Gate (`qa.sh --quick`), main merged.

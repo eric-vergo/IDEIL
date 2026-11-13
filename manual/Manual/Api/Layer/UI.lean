@@ -159,7 +159,18 @@ import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
 import Manual.Api.Ideil.UI.Theme
 import Manual.Api.Ideil.UI.ThemeEditor
+import Manual.Api.Ideil.UI.ThemeEditor.Card
+import Manual.Api.Ideil.UI.ThemeEditor.Edit
+import Manual.Api.Ideil.UI.ThemeEditor.Header
+import Manual.Api.Ideil.UI.ThemeEditor.Keys
+import Manual.Api.Ideil.UI.ThemeEditor.Layout
+import Manual.Api.Ideil.UI.ThemeEditor.List
+import Manual.Api.Ideil.UI.ThemeEditor.Pages
+import Manual.Api.Ideil.UI.ThemeEditor.Preview
+import Manual.Api.Ideil.UI.ThemeEditor.Tray
 import Manual.Api.Ideil.UI.ThemePalette
+import Manual.Api.Ideil.UI.ThemePreview.Cache
+import Manual.Api.Ideil.UI.ThemePreview.Kick
 import Manual.Api.Ideil.UI.ThemeRecipe
 import Manual.Api.Ideil.UI.ThemeRules
 import Manual.Api.Ideil.UI.ThemeSlot
@@ -283,10 +294,9 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.PxSide"}[`Ideil.UI.PxSide`] — The activity bar and the side bar in pixels
 * {ref "api-Ideil.UI.PxTabs"}[`Ideil.UI.PxTabs`] — The editor tab strips in pixels
 * {ref "api-Ideil.UI.PxTargets"}[`Ideil.UI.PxTargets`] — Named mouse targets
-* {ref "api-Ideil.UI.PxThemeEd"}[`Ideil.UI.PxThemeEd`] — The Color Theme Editor's slot list in
-  pixels
-* {ref "api-Ideil.UI.PxThemeSample"}[`Ideil.UI.PxThemeSample`] — The theme editor's live sample on
-  the pixel layer
+* {ref "api-Ideil.UI.PxThemeEd"}[`Ideil.UI.PxThemeEd`] — The theme designer on the pixel layer
+* {ref "api-Ideil.UI.PxThemeSample"}[`Ideil.UI.PxThemeSample`] — The theme designer's preview on the
+  pixel layer
 * {ref "api-Ideil.UI.PxTitle"}[`Ideil.UI.PxTitle`] — The title bar (the command bar row) in pixels
 * {ref "api-Ideil.UI.PxTrust"}[`Ideil.UI.PxTrust`] — The restricted-mode banner in pixels
 * {ref "api-Ideil.UI.PxWeb"}[`Ideil.UI.PxWeb`] — The web tab's toolbar in pixels
@@ -379,8 +389,27 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.State.TabStrip"}[`Ideil.UI.State.TabStrip`] — Tab strip metrics
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
-* {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme editor tab
+* {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme designer tab
+* {ref "api-Ideil.UI.ThemeEditor.Card"}[`Ideil.UI.ThemeEditor.Card`] — The theme designer's card
+* {ref "api-Ideil.UI.ThemeEditor.Edit"}[`Ideil.UI.ThemeEditor.Edit`] — The theme designer's edits
+* {ref "api-Ideil.UI.ThemeEditor.Header"}[`Ideil.UI.ThemeEditor.Header`] — The theme designer's
+  header
+* {ref "api-Ideil.UI.ThemeEditor.Keys"}[`Ideil.UI.ThemeEditor.Keys`] — The theme designer's keys and
+  mouse
+* {ref "api-Ideil.UI.ThemeEditor.Layout"}[`Ideil.UI.ThemeEditor.Layout`] — The theme designer's
+  regions
+* {ref "api-Ideil.UI.ThemeEditor.List"}[`Ideil.UI.ThemeEditor.List`] — The theme designer's list
+  column
+* {ref "api-Ideil.UI.ThemeEditor.Pages"}[`Ideil.UI.ThemeEditor.Pages`] — The theme designer's pages
+* {ref "api-Ideil.UI.ThemeEditor.Preview"}[`Ideil.UI.ThemeEditor.Preview`] — The theme designer's
+  preview
+* {ref "api-Ideil.UI.ThemeEditor.Tray"}[`Ideil.UI.ThemeEditor.Tray`] — The theme designer's tray and
+  hint row
 * {ref "api-Ideil.UI.ThemePalette"}[`Ideil.UI.ThemePalette`] — The GUI's palette from the theme
+* {ref "api-Ideil.UI.ThemePreview.Cache"}[`Ideil.UI.ThemePreview.Cache`] — The theme designer's
+  preview cache
+* {ref "api-Ideil.UI.ThemePreview.Kick"}[`Ideil.UI.ThemePreview.Kick`] — Filling the theme
+  designer's preview cache
 * {ref "api-Ideil.UI.ThemeRecipe"}[`Ideil.UI.ThemeRecipe`] — Theme recipes
 * {ref "api-Ideil.UI.ThemeRules"}[`Ideil.UI.ThemeRules`] — Theme rules
 * {ref "api-Ideil.UI.ThemeSlot"}[`Ideil.UI.ThemeSlot`] — Theme slots
@@ -721,7 +750,29 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor}
 
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Card}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Edit}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Header}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Keys}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Layout}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.List}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Pages}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Preview}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Tray}
+
 {include 1 Manual.Api.Ideil.UI.ThemePalette}
+
+{include 1 Manual.Api.Ideil.UI.ThemePreview.Cache}
+
+{include 1 Manual.Api.Ideil.UI.ThemePreview.Kick}
 
 {include 1 Manual.Api.Ideil.UI.ThemeRecipe}
 

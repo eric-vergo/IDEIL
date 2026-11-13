@@ -357,7 +357,8 @@ def runModel (ck : Check) : IO Unit := do
     hits.isEmpty s!"{hits}"
   -- every designer key is the designer's, never the key map's
   let (s, _) := openD (base 140 40 .dark2026Term)
-  let ks : List Ideil.Term.Key := ['1', '9', '[', ']', 'v', 't', 'T', 'b', 'r', 'p', 'l', 'g', 'f', 'z', 'Z',
+  let ks : List Ideil.Term.Key := ['1', '9', '[', ']', 'v', 't', 'T', 'b', 'r', 'p', 'l', 'g', 'f',
+    'z', 'Z',
     's', 'S', 'c'].map .char ++ [.up, .down, .enter, .esc]
   let missed := ks.filter fun k => (s.themeEditorKey k {}).isNone
   ck "TH5: the designer takes every key of its map before the key map" missed.isEmpty

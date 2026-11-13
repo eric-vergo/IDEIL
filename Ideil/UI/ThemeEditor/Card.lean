@@ -73,7 +73,8 @@ def cardLines (s : State) : Array String := Id.run do
       if let (some a, some b) := (c, s.seedRgb? .background) then
         out := out.push s!"  {ratioText (Ideil.Core.Color.contrast a b)} against the background"
     let fs := feeds sd
-    let pages := (fs.map (·.tab)).foldl (fun acc t => if acc.contains t then acc else acc.push t) #[]
+    let pages := (fs.map (·.tab)).foldl (init := #[]) fun acc t =>
+      if acc.contains t then acc else acc.push t
     out := out.push s!"  feeds {fs.size} slots on {pages.size} pages, underlined"
     return out.push "  Enter colour · Esc close"
   | .slot k ch =>

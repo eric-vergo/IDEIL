@@ -99,7 +99,8 @@ def ratioCol (s : State) (k : ThemeSlot) : String :=
 
 /-- A swatch cell of colour `c` (`·` for the default colour). -/
 def swatch (c : Color) (base : Style) : Cell :=
-  if c == .default then { ch := '·', style := base } else { ch := '■', style := { fg := c, bg := c } }
+  if c == .default then { ch := '·', style := base }
+  else { ch := '■', style := { fg := c, bg := c } }
 
 /-- A seed's swatch colour now. -/
 def seedColor (s : State) (sd : Seed) : Color :=
