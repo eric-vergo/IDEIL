@@ -246,7 +246,8 @@ def slowEngine (busy : IO.Ref Bool) (asked : IO.Ref Nat) : Ideil.Engine.Engine :
       if ← busy.get then return #[]
       return #[⟨⟨0, 4⟩, ⟨0, 7⟩⟩, ⟨⟨1, 8⟩, ⟨1, 11⟩⟩] }
 
-/-- A references request while the file is checked: the bridge waits, then answers in full. -/
+/-- A references request while the file is checked: the bridge waits, then answers in full,
+also when an automatic request (the outline's) took the request slot meanwhile. -/
 def bridgeTests (ck : Check) : IO Unit := withTempDir fun dir => do
   let path := dir / "Slow.lean"
   let text := "def foo := 1\nexample : foo = 1 := rfl\n"
@@ -256,8 +257,8 @@ def bridgeTests (ck : Check) : IO Unit := withTempDir fun dir => do
   let br ← EngineBridge.new {} path
   br.sh.engine.set (some (slowEngine busy asked))
   let doc : EditorDoc := { buf := Buffer.ofString text, doc := { path } }
-  let s := { State.ofDoc doc 100 30 with
-    navReq? := some { id := 1, kind := .references, pos := ⟨0, 5⟩, path }, navNextId := 2 }
+  let s0 := (State.ofDoc doc 100 30).setCursorAt ⟨0, 5⟩
+  let s := ((RunNav.handle .references s0).map (·.1)).getD s0
   let mut whileBusy : Array EngineUpdate := #[]
   let mut answer? : Option EngineUpdate := none
   let mut st := s
@@ -267,6 +268,8 @@ def bridgeTests (ck : Check) : IO Unit := withTempDir fun dir => do
     if k == 10 then
       askedWhileBusy ← asked.get
       busy.set false
+    -- the outline asks for symbols meanwhile (an automatic request takes the slot)
+    if k == 5 then st := st.navRequest .symbols (auto := true)
     let us ← EngineBridge.poll br st
     for u in us do
       st := st.applyEngineUpdate u

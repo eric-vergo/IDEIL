@@ -298,7 +298,9 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
         (if explicit && items.isEmpty then s.withMessage "No completions" else s, #[])
     | none => (s, #[])
   | .references id rs others =>
-    if !latest id then (s, #[]) else
+    -- the bridge keeps a references request until the file is checked, while automatic
+    -- requests (outline, code actions) take the slot: the latest references request counts
+    if !latest id && id != s.refsReqId then (s, #[]) else
     if rs.isEmpty && others.rows.isEmpty then s.say "No references found" else
     -- the whole line: the position's column counts from its start (the rows trim the
     -- indentation when they draw it, keeping the highlight on the name)
@@ -641,7 +643,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .gotoDefinition => some (s.navRequest .definition, #[])
   | .hover => some (s.navRequest .hover, #[])
-  | .references => some (s.navRequest .references, #[])
+  | .references => some ({ s.navRequest .references with refsReqId := s.navNextId }, #[])
   | .completion => some (s.requestCompletion false, #[])
   | .rename => some s.renameCmd
   | .outline => some (s.openOutline, #[])

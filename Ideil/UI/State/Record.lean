@@ -288,6 +288,9 @@ structure State where
   /-- The latest request id and the time it was first seen: a request without an answer frees
   the slot after `CodeActions.slotTimeoutMs`. -/
   navSeenAt : Nat × Nat := (0, 0)
+  /-- The latest Find All References request: its answer is taken even after automatic requests
+  took the slot, since the bridge keeps a references request until the file is checked. -/
+  refsReqId : Nat := 0
   /-- The sidebar's OUTLINE section is unfolded (`prefs.chrome.outlineSection`). -/
   outlineOpen : Bool := true
   /-- A single press on this file's Explorer row opened it: when it arrives the keyboard focus

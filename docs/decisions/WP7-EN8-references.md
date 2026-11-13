@@ -14,9 +14,12 @@ contain the identifier's text.
 ## The rule now
 
 - **Waiting.** `EngineBridge.poll` starts a references request only when the engine is idle (`busy` false:
-  no op in flight, no unsent edit, elaboration finished). Until then the request stays in `State.navReq?`
-  and the message says "Finding references when the file is checked…" once (`refsWaitMessage`). A newer
-  request replaces it as before; the answer is for the text the engine holds when it is computed.
+  no op in flight, no unsent edit, elaboration finished). Until then the bridge keeps the request itself
+  (`Local.refsWaiting`), because automatic requests (the outline's symbols, code actions) take the single
+  `State.navReq?` slot meanwhile, and the message says "Finding references when the file is checked…"
+  (`refsWaitMessage`). The reducer takes the answer of the latest references request (`State.refsReqId`)
+  even when another request holds the slot. A newer references request replaces the waiting one, and a
+  tab switch drops it; the answer is for the text the engine holds when it is computed.
 - **The other files.** After the engine's in-file answer, the bridge asks the same engine for the definition
   at the position and hands it to `Ideil.Project.IleanRefs.find`, which turns it into Lean's `.ilean`
   identifier and reads its uses from the built modules (`Ideil.Project.Ilean`). The References tab lists the
