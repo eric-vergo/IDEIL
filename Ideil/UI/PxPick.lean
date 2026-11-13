@@ -48,8 +48,13 @@ structure Geo where
   titleRow : Option PxRect
   /-- The input box in points. -/
   input : PxRect
-  /-- The boxes of the visible list rows in points, top to bottom. -/
+  /-- The boxes of the drawn list rows in points, top to bottom: the window's rows, moved up by
+  `sub`, and while `sub > 0` the row after them, shown in part. -/
   rows : Array PxRect
+  /-- The list's whole rows in points: the drawn rows are clipped to it. -/
+  list : PxRect := {}
+  /-- The points of the first row scrolled out above the list (`QuickPickState.scrollSub`). -/
+  sub : Nat := 0
 deriving Inhabited
 
 /-- Whether the mode's title goes on its own row (input prompts, an override title). -/
@@ -68,10 +73,15 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let input : PxRect := ⟨x + 6, y + 6 + th, w - 12, inputH⟩
   let n := max g.nRows 1
   let ry := input.y + inputH + 4
-  let rows := (Array.range g.nRows).map fun k => (⟨x + 6, ry + k * rowH, w - 12, rowH⟩ : PxRect)
+  -- scrolled by part of a row: the rows moved up by it, and the row after them shown in part
+  let sub := if g.nRows > 0 then q.scrollSub else 0
+  let drawn := g.nRows + (if sub > 0 then 1 else 0)
+  let rows := (Array.range drawn).map fun k =>
+    (⟨x + 6, RowScroll.rowY ry rowH sub k, w - 12, rowH⟩ : PxRect)
   let h := ry + n * rowH + 6 - y
   return { q, g, box := ⟨x, y, w, h⟩,
-           titleRow := if th > 0 then some ⟨x + 6, y + 4, w - 12, rowH⟩ else none, input, rows }
+           titleRow := if th > 0 then some ⟨x + 6, y + 4, w - 12, rowH⟩ else none, input, rows,
+           list := ⟨x + 6, ry, w - 12, g.nRows * rowH⟩, sub }
 
 /-- The indices of `cand`'s characters a fuzzy `query` matches (the first occurrence of each query
 character in order, case-insensitive): what the list highlights. -/
@@ -233,6 +243,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push
         (.text (r.x + 4) (r.y + (rowH - min rowH (m.lineBox font)) / 2) q.emptyText font dim)
   let hlFg := s.theme.fgOr .listHighlight th.accent.fg
+  -- the rows are cut at the list's whole rows (moved up by part of a row while scrolled)
+  let lr := G.list
+  if G.sub > 0 then out := out.push (.clip lr.x lr.y lr.w lr.h)
   for k in [0:G.rows.size] do
     let r := G.rows[k]!
     let fi := q.scroll + k
@@ -312,6 +325,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push
         (.text (x + 6) ly (m.ellipsize font 400 dir (rx - (x + 6))) font
           (if isSel then rfg else dim))
+  if G.sub > 0 then out := out.push .unclip
   return out
 
 /-- The input's text cursor (its point), the pick open. -/
@@ -334,18 +348,29 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
       | some c => if inBox c then (s.cols, s.rows) else c
       | none => (s.cols, s.rows)
   if G.input.contains x y then return (g.x0 + 2, g.inputRow)
-  match (G.rows.zipIdx.find? fun (r, _) => r.contains x y) with
+  -- the drawn row under the point (inside the list's whole rows; the row shown in part under
+  -- them stands for the last whole row's cell, `nextRow?`)
+  match (G.rows.zipIdx.find? fun (r, _) => r.contains x y && G.list.contains x y) with
   | some (r, k) =>
     let onClose := x + 22 ≥ r.x + r.w
-    return (if onClose then g.closeCol else g.x0 + 1, g.firstItem + k)
+    return (if onClose then g.closeCol else g.x0 + 1, g.firstItem + min k (g.nRows - min g.nRows 1))
   | none => return (g.x0 + 1, g.box.y)
+
+/-- Whether a point is on the row the list shows in part under its last whole row while it is
+scrolled by part of a row (the event stands for the row after the cell `cellAt?` gives). -/
+def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
+    Bool :=
+  match G? with
+  | some G =>
+    G.sub > 0 && G.list.contains x y && (G.rows[G.g.nRows]?).any (·.contains x y)
+  | none => false
 
 /-- The named targets in points: `pick`, `pick.input`, and `pick.row:<k>` and `pick.item:<label>`
 per visible row. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
   let mut out := #[("pick", G.box), ("pick.input", G.input)]
-  for k in [0:G.rows.size] do
+  for k in [0:G.g.nRows] do
     out := out.push (s!"pick.row:{k}", G.rows[k]!)
     match G.q.filtered[G.q.scroll + k]? with
     | some (i, _) =>

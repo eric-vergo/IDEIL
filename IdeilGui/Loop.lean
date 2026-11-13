@@ -225,8 +225,10 @@ grid). Events without a point (scripted cells, the terminal) are kept. -/
 def remapMouse (h : VM.Hit.Map) (m : Ideil.Term.Mouse) : Ideil.Term.Mouse :=
   match m.pt, h.s.pxGeom with
   | some (x, y), some _ =>
-    match h.cellAt? x y (m.kind == .press || m.kind == .wheelUp || m.kind == .wheelDown) with
-    | some (c, r) => { m with col := c, row := r, frac := h.frac x c r }
+    let strict := m.kind == .press || m.kind == .wheelUp || m.kind == .wheelDown
+    match h.cellAt? x y strict with
+    | some (c, r) => { m with col := c, row := r, frac := h.frac x c r,
+                              nextRow := h.nextRow x y strict }
     | none => { m with col := h.s.cols, row := h.s.rows }
   | _, _ => m
 

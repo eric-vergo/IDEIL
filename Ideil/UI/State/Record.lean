@@ -11,6 +11,7 @@ import Ideil.UI.State.Doc
 import Ideil.UI.Terminal
 import Ideil.UI.UiText
 import Ideil.UI.Wheel
+import Ideil.UI.RowScroll
 import Ideil.UI.TrustState
 
 /-!
