@@ -124,10 +124,20 @@ with open(sys.argv[1], "w") as f:
         f.write("-- line %d\n" % i)
     f.write("theorem t500k : 1 + 1 = 2 := rfl\n")' "$scratch/big/big500k.lean"
     printf -- '-- a small file\n' > "$scratch/big/small.lean"
+    # two more copies, opened fresh for the far jumps (Go to Line, a scroll-bar click): nothing lexed below their top
+    cp "$scratch/big/big500k.lean" "$scratch/big/big500k-b.lean"; cp "$scratch/big/big500k.lean" "$scratch/big/big500k-c.lean"
     { echo "resize 1440 900 pt"; echo "wait 1500"; echo "key s-p"; echo "expect 10000 overlay ~ pick"
       echo "type big500k.lean"; echo "key Enter"; echo "expect 60000 tab = big500k.lean"; echo "probe lines"
       echo "wait 1000"; echo "key C-End"; echo "probe cursor"
-      for i in $(seq 1 30); do echo "type x"; echo "wait 60"; done; echo "wait 300"; echo "quit"
+      for i in $(seq 1 30); do echo "type x"; echo "wait 60"; done; echo "wait 300"
+      # far jumps (M6): Go to Line in a fresh copy (the frame of its Enter follows the first `probe tab`), a press in the
+      # middle of the scroll bar's track in another (its frame follows the second `probe tab`)
+      echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type big500k-b.lean"; echo "key Enter"
+      echo "expect 60000 tab = big500k-b.lean"; echo "wait 1000"; echo "key C-g"; echo "expect 5000 overlay ~ pick"
+      echo "type 375000"; echo "wait 300"; echo "probe tab"; echo "key Enter"; echo "expect 5000 cursor = 375000:1"
+      echo "wait 300"; echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type big500k-c.lean"; echo "key Enter"
+      echo "expect 60000 tab = big500k-c.lean"; echo "wait 1000"; echo "probe tab"; echo "mouse click @scroll.track:editor"
+      echo "wait 1500"; echo "quit"
     } > "$scratch/big.txt"
     TIMEOUT=150 GUI_DRIVE_CWD="$scratch/big" GUI_DRIVE_NOFILE=1 drive "$out/big" big "$scratch/big.txt" "$scratch/big"
   fi

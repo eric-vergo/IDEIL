@@ -295,6 +295,37 @@ def m6(rows, d):
     s = stats(work)
     row(rows, "M6", "key work: step start to the frame handed to the backend, p95", get(s, "p95"), None, 8, "<=",
         "ms", "n %d; VS Code key to swap p95 %s ms" % (len(work), VSCODE["m6_key_p95"]) if work else "")
+    far_jumps(rows, items, b)
+
+
+def far_jump_frame(items, marker, nth, start):
+    """(work ms, input to swap ms) of the first main frame with input after the nth line containing `marker` at or
+    after `start`; (None, None) when it is missing."""
+    i, at = None, start
+    for _ in range(nth):
+        i = find_line(items, marker, at)
+        if i is None:
+            break
+        at = i + 1
+    if i is None:
+        return None, None
+    for x in items[i + 1:]:
+        if x[0] == "ft" and num(x[1], "ev") > 0 and x[1].get("k") == "main":
+            return (num(x[1], "tl") - num(x[1], "t0")) / 1e6, (x[2] - num(x[1], "t0")) / 1e6
+    return None, None
+
+
+def far_jumps(rows, items, b):
+    """M6's far jumps in fresh copies of the 500,001-line file (FX7): C-End, Go to Line, a press on the scroll bar's
+    track; the frame's work (step start to the frame handed to the backend) against one refresh at 120 Hz."""
+    start = b if b is not None else 0
+    for label, marker, nth, vs in (("C-End", "probe lines", 1, "m6_far_cend"), ("Go to Line", "probe tab", 1, "m6_far_goline"),
+                                   ("scroll-bar press", "probe tab", 2, "m6_far_thumb")):
+        work, swap = far_jump_frame(items, marker, nth, 0 if marker == "probe lines" else start)
+        row(rows, "M6", "far jump, %s: the frame's work" % label, None if work is None else round(work, 2),
+            VSCODE.get(vs), 8.3, "<=", "ms",
+            ("input to swap %.1f ms; VS Code: input to the first frame showing the lines" % swap) if swap is not None
+            else "probe missing: no far-jump frame in big/big.log")
 
 
 def m5m7m8(rows, d):
