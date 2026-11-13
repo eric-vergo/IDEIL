@@ -444,7 +444,8 @@ lock. For the Check page it checks that the list is the judged failing measured 
 first and then the declared ones, that `a` leaves nothing on Dark 2026's pages that Fix all could
 fix and says why for what it leaves, Fix on a default colour and on a reversed cell, the 16-colour
 fallback label, the depth view in the pixel GUI, that IDEiL Dark and IDEiL Light have no failure
-in any front end, and the page by mouse. The fuzz stage reads random and hostile `#@` lines and whole theme files. The
+in any front end, and the page by mouse. The fuzz stage reads random and hostile `#@` lines and
+whole theme files. The
 `theme-sync` gate regenerates the VS Code tables, and GUI scripts check colours in real frames.
 For the sample scenes it checks that each one builds twice to the same frame in both front ends, the
 reference size and the grids inside the host rectangle, every minimum size against its neighbour

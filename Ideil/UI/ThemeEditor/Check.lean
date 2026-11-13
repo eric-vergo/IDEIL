@@ -198,7 +198,8 @@ def fixCheck (s : State) (i : Nat) : State × Array Cmd :=
 /-- The measured pairs with their ratios under `sp` (`pal`: the front end's palette of `sp`). -/
 def rescore (ps : Array Paint.Pair) (sp : ThemeSpec) (pal : Array UInt32) :
     Array (Paint.Pair × Option Float) :=
-  ps.map fun p => (p, (ThemeCheck.colours? p sp pal).map fun (f, b) => Ideil.Core.Color.contrast f b)
+  ps.map fun p =>
+    (p, (ThemeCheck.colours? p sp pal).map fun (f, b) => Ideil.Core.Color.contrast f b)
 
 /-- The most passes Fix all makes over a page (a fix can move the surface of another ink). -/
 def fixAllPasses : Nat := 3

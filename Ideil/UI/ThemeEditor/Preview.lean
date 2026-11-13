@@ -146,7 +146,8 @@ def drawPreview (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   | some c =>
     -- at a reduced colour depth, the scene's terminal rendition at that depth (same shape)
     let fr := match s.cur.themeEd.depthCaps?, s.cur.themeEd.depthFrame? with
-      | some _, some (_, f) => if f.cols == c.frame.cols && f.rows == c.frame.rows then f else c.frame
+      | some _, some (_, f) =>
+        if f.cols == c.frame.cols && f.rows == c.frame.rows then f else c.frame
       | _, _ => c.frame
     let w := min fr.cols r.w
     let h := min fr.rows r.h

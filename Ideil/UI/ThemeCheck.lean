@@ -179,7 +179,8 @@ def declaredFailures (sp : ThemeSpec) (drawn : Array Bool) : Array Failure :=
     let f ← ThemeRules.drawnFg? sp d.fg
     let b ← ThemeRules.rgbOf? (sp.get d.surface).bg
     return { pair? := none, ink? := some (d.fg, false), surface? := some d.surface, inkRgb := f,
-             surfRgb := b, ratio := d.ratio, target := d.target }).qsort fun a b => a.ratio < b.ratio
+             surfRgb := b, ratio := d.ratio, target := d.target }).qsort
+    fun a b => a.ratio < b.ratio
 
 /-- The Check list: the judged measured pairs below their target, worst first, then the declared
 ones of the slots no scene draws. -/
@@ -433,7 +434,8 @@ def buildDepth (key : UInt64) (caps : Ideil.Term.Ansi.Caps) (dps? : Option (Arra
       measuring := true, termKnown := term?.isSome }
   | some dps =>
     let scored := dps.map fun d => (d.pair, d.colours?.map fun (f, b) => contrast f b)
-    let fb := (dps.filter (·.fallback)).map fun d => (d.pair, d.colours?.map fun (f, b) => contrast f b)
+    let fb := (dps.filter (·.fallback)).map fun d =>
+      (d.pair, d.colours?.map fun (f, b) => contrast f b)
     { key, failures := depthFailures dps, previews := #[], apart := #[], notes := notesOf scored,
       depth? := some caps, fallbacks := fb, termKnown := term?.isSome }
 
