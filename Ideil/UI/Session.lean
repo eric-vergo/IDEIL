@@ -250,7 +250,7 @@ def takeSessionScroll (s : State) (p : String) : State :=
   | some i =>
     let n := s.sessionScrolls[i]!.2
     let s := { s with sessionScrolls := s.sessionScrolls.eraseIdx! i }
-    s.modifyDoc fun d => { d with scrollLine := min n (d.buf.lines.size - 1) }
+    s.modifyDoc fun d => { d with scrollLine := min n (d.buf.lines.size - 1), scrollSub := 0 }
 
 /-- Milliseconds between the last change of the session and its save. -/
 def sessionDebounceMs : Nat := 2000

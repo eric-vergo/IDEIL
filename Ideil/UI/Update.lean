@@ -448,7 +448,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     -- a right press opens the context menu of the region under it
     if m.kind == .press && m.button == .right && !m.mods.ctrl && s.mode == .normal &&
       s.overlay.isNone then
-      ((s.findBlur m).openContextMenu m.col m.row, #[])
+      ((s.findBlur m).openContextMenu m.col m.row (textRow := some (s.textRowOf m)), #[])
     else
     match RunCore.commandBarMouse Command.run s m <|> s.trustBannerMouse m <|>
       RunChrome.mouse Command.run s m <|> s.boundaryMouse m with

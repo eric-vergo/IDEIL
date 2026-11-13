@@ -389,6 +389,11 @@ structure Screen where
   tiles : Array Nat := #[]
   /-- (GUI) The cursor at a window point (top-left), replacing `cursor`'s cell. -/
   cursorPt : Option (Nat × Nat) := none
+  /-- (GUI) Cells written into the canvas over the grid's own, every frame: `(row, col, cells)`
+  from column `col` of canvas row `row`, a row the window does not show from the grid (an editor
+  scrolled by part of a row shows the line after its text from there). Not part of the grid:
+  `diff`, the terminal and the probe ignore them. -/
+  extra : Array (Nat × Nat × Array Cell) := #[]
 deriving Inhabited
 
 namespace Screen
