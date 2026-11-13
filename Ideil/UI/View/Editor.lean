@@ -220,6 +220,9 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
         let ch := m.chars[i]!
         if x ≥ right then break
         let mut style : Style := base
+        -- whether a layer before the diagnostics set the foreground (a token colour, the
+        -- abbreviation, a formula's error): an information diagnostic keeps that colour
+        let mut fgSet := false
         -- 3-4: token colour
         while h : si < spans.size do
           if spans[si].stop ≤ col then si := si + 1 else break
@@ -227,6 +230,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
           let sp := spans[si]
           if sp.start ≤ col then
             let t := th.token sp.kind
+            fgSet := t.fg != .default
             style := { style with fg := if t.fg == .default then style.fg else t.fg,
                                   bold := style.bold || t.bold, italic := style.italic || t.italic }
         -- 5
@@ -245,17 +249,21 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
         if brackets.contains col then style := { style with bold := true, bg := th.bracketMatchBg }
         -- 9
         if let some (a, b) := abbrev? then
-          if a ≤ col && col < b then style := { style with underline := true, fg := th.abbrevFg }
+          if a ≤ col && col < b then
+            style := { style with underline := true, fg := th.abbrevFg }
+            fgSet := true
         -- a formula KaTeX failed on: an error's squiggle
         if mathBad.any fun (a, b) => a ≤ col && col < b then
           style := { style with fg := (th.diag .error).fg, underline := true }
+          fgSet := true
         -- 10: diagnostics last, most severe first (the first covering one wins); error and
-        -- warning set the `std` severity fg, info keeps a token colour
+        -- warning set the `std` severity fg, info keeps a colour an earlier layer set (by where
+        -- the colour came from, never by comparing colours)
         for d in diags do
           if d.covers line col then
             let ds := th.diag d.severity
             let fg := match d.severity with
-              | .info => if style.fg == base.fg then ds.fg else style.fg
+              | .info => if fgSet then style.fg else ds.fg
               | _ => ds.fg
             style := { style with fg, underline := ds.underline || style.underline }
             break
