@@ -208,6 +208,16 @@ inductive AppJob where
   `path`, computed in a task: a large file's scan does not hold up a frame (answer:
   `AppMsg.leanOutline`). -/
   | leanOutline (path : System.FilePath) (gen : Nat) (lines : Array String)
+  /-- The lexer states and math spans of the tab of `path` brought to the end of its text from
+  `seed` (`LexAhead.run`), in a task: the lines a frame showed from a guess (answer:
+  `AppMsg.lexAhead`). -/
+  | lexAhead (path : System.FilePath) (seed : LexAhead.Seed)
+  /-- A large file's engine outline `eng` merged with its syntactic one (`Outline.engineMerge`:
+  the scan of `lines` unless `syn?` is the shown one for this text; `current`: the answer is for
+  this text), text version `gen` of the tab of `path`, in a task (answer:
+  `AppMsg.outlineMerge`). -/
+  | outlineMerge (path : System.FilePath) (gen : Nat) (eng : Array UISymbol)
+      (syn? : Option (Array UISymbol)) (current : Bool) (lines : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

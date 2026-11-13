@@ -502,9 +502,13 @@ def texAt (s : State) (p : Pos) (typed : String := "\\") : Bool :=
   if !s.mathActive then false else
   let kind := Ideil.Lang.MathScan.DocLang.ofLang s.cur.lang
   let lines := s.buf.lines
-  let hl := s.cur.hl.ensure lines p.line
-  let mc := s.cur.math.ensure kind hl.gen lines hl.startState p.line
-  let st := mc.starts.getD p.line (Ideil.Lang.MathScan.MState.init kind)
+  -- (within the frame's budget: far from the exact states, the guessed window's states)
+  let hl := s.cur.hl.near lines p.line
+  let mc := s.cur.math.ensure kind hl.gen lines hl.startState (min p.line hl.valid)
+    (hl.diffSince s.cur.math.gen) hl.far.budget
+  let (mc, _) := mc.view kind hl.gen lines hl.startState p.line (p.line + 1) hl.far.lookback
+    (if hl.prov.isEmpty then 0 else hl.provFrom) hl.far.windowMax
+  let st := mc.startAt p.line
   Ideil.Lang.MathScan.inMathAt kind (hl.startState p.line) st p.line (s.buf.getLine p.line) p.col
     typed
 
