@@ -25,3 +25,4 @@ Status: notices corrected; gate run in progress (see the end of this file for th
 (fonts: OFL-1.1) and the regenerated `manual/Manual/NonLean.lean`, a comment in `scripts/bundle-app.sh`.
 
 Gate: QA PASS (quick) at cae75061.
+Main merged (no overlapping files); lake build --wfail, purity ledger, brand, style and docs-build re-run: PASS.
