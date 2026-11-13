@@ -99,6 +99,12 @@ if [ $FAILED -eq 0 ]; then
   tstage qa-retry-selftest 60 bash tests/build/qa_first_failures.sh  # round 6 F-6: a retry names the failed checks
   tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
   stage engine-unit-build 600 lake build --wfail ideil-engine-test
+  # proofs stage begin: the theorems about IDEiL's code (proofs/, its own Lake package): built with
+  # warnings as errors, the check's self-test on planted faults, every declaration's axioms against
+  # the allow-list, the generated chapter and index current (scripts/proofs-check.sh). A stage of
+  # its own, not queued: it runs lake on the root package's build as the build stages do.
+  stage proofs 900 bash scripts/proofs-check.sh
+  # proofs stage end
   tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
