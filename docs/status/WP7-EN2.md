@@ -38,5 +38,16 @@ the owner's decision 75: older toolchains get the LSP engine too).
       exited (exit code 1): Watchdog error: Cannot read LSP notification ... register_lean_watcher";
       the branch prints the type error. `ideil-fuzz --target lsp-frames` with the stored case renamed
       (not `open-`): parent `FUZZ FAIL (1 failed)`, branch `FUZZ PASS`.
-- [ ] 6. Pool join: `poolSharing .external = perProject`, `Pool.covers`, switch re-points the
-      project's engine, upkeep closes documents no tab holds; probe `--external-pool`.
+- [x] 6. Pool join (`9318729c`): `poolSharing .external = perProject`, `Pool.covers`, switch
+      re-points the project's engine, upkeep closes documents no tab holds; probe `--external-pool`
+      in lane `oldtclsp`: 6 passed. `--document-pool` (EN6's checks) 22/0 after the change.
+- [x] 7a. elab-parity on beam436 (`--kind external`, lean with the server's options), lock held, load
+      11: Uses 0.31 s lean / 0.58 s IDEiL (1.87), Broken 1.76; a raw Beam server session 0.56 s
+      median (IDEiL within 1.04 of it). Decision file says why (server-mode start, not elaboration).
+- [x] 7b. Docs (`68d10b79`, `aa7cab76`): decision file, Engine + Project chapters, FEATURES (stub
+      column), BUGS (QA10-TR10-01 fixed, QA10-EN2-01..03), HARDENING, PURITY row + chapter, API pages,
+      style-enforced entry. Static gates: style, purity, layer, toolchain-suites, trust-suites,
+      doc-check, api-coverage, feature-coverage PASS.
+- [ ] 8. Full engine suite (4.35 rows unchanged), `qa.sh --quick` in a slot, main merged.
+
+Scratch: `/tmp/en2-*` (fixture copies, logs), `../IDEIL-wt-en2-base` (parent worktree; remove at end).
