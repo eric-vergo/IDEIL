@@ -872,6 +872,14 @@ fix removes those marks and keeps the case as a regression case.
 | QA10-EN2-02 | P2 | **fixed (EN2: `External.callDoc`'s recovery, `resend`)**. A file worker killed under Lean's server (by the system, or a crash the watchdog does not see) left the file without answers: the server sends no error and no notification and keeps the requests for that file, so goals and the outline stayed empty until the next edit | kill the `lean --worker` of the open file | the next request ends at its deadline, the document is checked again and answers come back | no answer for that file until it was edited | `engine: probe_lane beam436 beam436`, `oldtclsp`, `oldtc48` ("a request to a killed worker ends at its deadline", "recovered: checked again, the goal is back") |
 | QA10-EN2-03 | P3 | **fixed (EN2: `External.request` refuses at once when the server is not running)**. A request to a server that had exited was sent into nothing and waited for its whole timeout | a goal request after the server died | an empty answer at once (the exit is already reported) | the goal timeout (5 s) on every request | `R6B3Client: engine client: external request to a dead server answers at once` |
 <!-- EN2 end -->
+<!-- TH3 begin -->
+
+## Round 7: theme rules and recipes (TH3)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH3-01 | P3 | **open (for the slot metadata, `Ideil/UI/ThemeSlot.lean`, and the Check page)**. The two shadows `chrome.scrollbarShadow` and `chrome.widgetShadow` are declared as marks on the editor (3:1), but a shadow lies on the background's dark side, where nothing reaches 3:1 below a dark background: every dark theme, IDEiL Dark included, shows them as contrast failures | `ThemeRules.failures ThemeSpec.ideilDark` | no failure for a shadow (a shadow is not a mark that has to be read), or a declared pair that can be met | `chrome.scrollbarShadow on editor.text 1.12 < 3`, `chrome.widgetShadow on editor.text 1.12 < 3` (IDEiL Light: 1.03) | `LeanTests/ThRecipe.lean` (`shadows`, listed and left out of the zero-failure check) |
+<!-- TH3 end -->
 
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)

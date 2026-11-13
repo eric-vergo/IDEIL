@@ -342,7 +342,8 @@ def run (check : Check) : IO Unit := do
          q.items[0]!.detail == "current"
      | _ => false) ""
   check "V2: presets: Dark 2026 first" (ThemeSpec.presets.map (·.name) ==
-    #["Dark 2026", "Dark Modern", "Dark+", "Dark (16 colours)", "Light+", "Light 2026"]) ""
+    #["Dark 2026", "Dark Modern", "Dark+", "Dark (16 colours)", "Light+", "Light 2026",
+      "IDEiL Dark", "IDEiL Light"]) ""
   -- 9. the GUI frame in Dark 2026: every cell painted (no terminal-default colour), the clear
   -- colour = editor bg
   let gf := { g with cols := 100, rows := 30 }.ensureVisible

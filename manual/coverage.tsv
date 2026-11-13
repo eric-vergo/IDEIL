@@ -377,6 +377,11 @@ pending	Structured goals on lean-beam	arch-engine-external
 pending	External engine in the document pool	arch-engine-pool
 pending	A folder in restricted mode starts no external engine	arch-engine-external
 # EN2 end
+# TH3 begin
+command	themeIdeilDark	theme-presets
+command	themeIdeilLight	theme-presets
+pending	Theme recipes: seeds, the 188-slot rule table	arch-ui-themes-recipes
+# TH3 end
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end

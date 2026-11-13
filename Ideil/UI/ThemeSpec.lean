@@ -387,9 +387,6 @@ def dark2026Term : ThemeSpec :=
   { darkPlus.overlay (termOverlaySlots.map fun sl => (sl, dark2026.get? sl |>.getD {})) with
     name := "Dark 2026" }
 
-/-- The built-in presets, Dark 2026 first. -/
-def presets : Array ThemeSpec := #[dark2026, darkModern, darkPlusGui, dark16, light, light2026]
-
 /-- The slot's style; `darkPlus`'s when the spec has none. -/
 def get (sp : ThemeSpec) (sl : ThemeSlot) : Style :=
   (sp.get? sl).getD ((darkPlus.get? sl).getD {})

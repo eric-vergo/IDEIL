@@ -89,8 +89,6 @@ tag := "api-Ideil.UI.ThemeSpec-defs"
 
 {apiDecl Ideil.UI.ThemeSpec.dark2026Term}
 
-{apiDecl Ideil.UI.ThemeSpec.presets}
-
 {apiDecl Ideil.UI.ThemeSpec.get}
 
 {apiDecl Ideil.UI.ThemeSpec.complete}
