@@ -1,0 +1,11 @@
+# Workspace trust and a repository's own git configuration, the control (tests/gui/t1b.sh flow trust-fsmonitor):
+# the same repository with its folder in the trust file. No prompt, no banner; Git Refresh. The runner then checks
+# that git ran and that its file system monitor still did not (IDEiL's git calls switch core.fsmonitor off).
+resize 1280 800 pt
+wait 1500
+expect tab = README.md
+expect overlay = none
+expect chrome !~ Restricted mode
+menu Git Refresh
+wait 3000
+quit

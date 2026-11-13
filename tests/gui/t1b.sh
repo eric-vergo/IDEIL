@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
 #        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome (default: all)
+#        recover-nohome (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -279,6 +279,36 @@ for f in $flows; do
       # TR7 end
       ;;
     # TR6 end
+    # TR8 begin
+    trust-fsmonitor)  # workspace trust and a repository's own configuration: a repository whose core.fsmonitor names a
+      # program that writes a marker (a plain `git status` there writes it: the fixture is live). Restricted (an empty
+      # trust file): the prompt names the repository, git is never called, the monitor never runs. Trusted (the folder
+      # in the file): git runs, and the monitor still does not (IDEiL passes -c core.fsmonitor=false to every call).
+      w="$(mktemp -d /tmp/ideil-t1b-fsmon.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/repo" "$w/marks" "$w/src" "$w/shim"
+      printf '#!/bin/sh\necho "$*" >> "%s/fsmonitor"\nexit 1\n' "$w/marks" > "$w/fsmon.sh"; chmod +x "$w/fsmon.sh"
+      printf '# Monitor\n\nA repository whose git configuration runs a program.\n' > "$w/src/README.md"; cp "$w/src/README.md" "$w/repo/"
+      g() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$w/repo" "$@"; }
+      { g -c init.defaultBranch=main init -q && g add . && g -c user.name=t -c user.email=t@example.invalid commit -qm one \
+        && g config core.fsmonitor "$w/fsmon.sh"; } || { echo "t1b: FAIL (trust-fsmonitor: fixture)"; fail=1; }
+      g status >/dev/null 2>&1
+      if [ ! -s "$w/marks/fsmonitor" ]; then echo "t1b: FAIL (trust-fsmonitor: a plain git status did not run the monitor)"; fail=1
+      else
+        rm -f "$w/marks/fsmonitor"
+        printf '#!/bin/sh\necho "$*" >> "%s/git.log"\nexec %s "$@"\n' "$w" "$(command -v git)" > "$w/shim/git"; chmod +x "$w/shim/git"
+        : > "$w/trust-empty"; printf '%s\n' "$w/repo" > "$w/trust"
+        fenv="IDEIL_ENGINE=off IDEIL_GIT=on PATH=$w/shim:$ELAN_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces: GUI_DRIVE_ENV is split at them
+        if run tr8_trust_fsmonitor_restricted "$w/repo" "$fenv IDEIL_TRUST=$w/trust-empty" "$w/repo" "$w/src/README.md"; then
+          gitcalls="$([ -f "$w/git.log" ] && wc -l < "$w/git.log" | tr -d ' ' || echo 0)"
+          if [ "$gitcalls" != 0 ] || [ -e "$w/marks/fsmonitor" ]; then
+            echo "t1b: FAIL (trust-fsmonitor restricted: git calls $gitcalls, monitor '$(cat "$w/marks/fsmonitor" 2>/dev/null)')"; fail=1
+          elif run tr8_trust_fsmonitor_trusted "$w/repo" "$fenv IDEIL_TRUST=$w/trust" "$w/repo" "$w/src/README.md"; then
+            if [ -s "$w/git.log" ] && [ ! -e "$w/marks/fsmonitor" ]; then
+              summary="$summary trust-fsmonitor:restricted-no-git,trusted-git($(wc -l < "$w/git.log" | tr -d ' '))-no-monitor"; rm -rf "$w"
+            else echo "t1b: FAIL (trust-fsmonitor trusted: git calls $(wc -l < "$w/git.log" 2>/dev/null), monitor '$(cat "$w/marks/fsmonitor" 2>/dev/null)')"; fail=1; fi
+          fi
+        fi
+      fi ;;
+    # TR8 end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done
