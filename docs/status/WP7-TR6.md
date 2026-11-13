@@ -27,4 +27,7 @@ Branch `wt-tr6` in `../IDEIL-wt-tr6`, from `e5c2be6d`. Model: Opus.
       lake-manifest.json', git calls 12, processes 'git ideil-engine lake'`
 - [x] 3. Docs: SECURITY S-1, BUGS, FEATURES, QA-GUI, PURITY + Non-Lean chapter, guide (Environment),
       architecture (Project: Workspace Trust), decision file, API pages
-- [ ] 4. Gates and merge
+- [ ] 4. Gates and merge: main (`84f44692`) merged in `78b06f98`; `api-coverage --update` and the
+      Non-Lean chapter clean after it. `qa.sh --quick` (parallel) at load 70-128: style, purity, docs fixed
+      after the first run; second run: every static gate ok, the test binaries, pty and docs timed out (124)
+      or failed load-sensitive timing checks (`50k first frame < 150 ms`, `R6M2 timing`); serial run next
