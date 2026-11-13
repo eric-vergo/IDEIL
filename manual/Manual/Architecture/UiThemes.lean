@@ -54,6 +54,18 @@ that only carry a colour use one component (the background of the `*Bg` slots, t
 the line colours), and the constructor order is the editor's order, so a slot added later is
 appended to its group without renumbering a file.
 
+Each slot also carries the theme designer's metadata, {name}`Ideil.UI.ThemeSlot.info`, read off
+the painters rather than the docstrings: the designer's tab ({name}`Ideil.UI.ThemeSlot.Tab`; Palette
+and Check hold no slot, every slot is on one of Editor, Syntax, Workbench, Widgets, Status and Git,
+Info and Panel or Terminal, by what it paints) and the subheading inside it; whether the colours
+paint text, a mark (a line, a border, an icon, a caret) or a surface
+({name}`Ideil.UI.ThemeSlot.Paints`), which sets the contrast target; the surfaces a foreground is
+drawn on, the usual one first; and the front ends that draw it
+({name}`Ideil.UI.ThemeSlot.FrontEnd`: the GUI with its pixel chrome, the GUI in cells, the
+terminal). A slot counts as drawn in a front end when one of its painters reads it, also as the
+fallback of another slot a theme leaves `default`; 41 slots are drawn nowhere yet. Slots are
+indexed by their position in {name}`Ideil.UI.ThemeSlot.all`; the metadata adds no index.
+
 A spec has a text format ({name}`Ideil.UI.ThemeSpec.toLines`, {name}`Ideil.UI.ThemeSpec.ofLines`):
 one `key = value` per line, a style being colours and flags — `#rrggbb`, `idx:N`, `std:N`,
 `bright:N` or `default`, a bare colour being the foreground, `fg:` and `bg:` for either, and the
@@ -150,8 +162,10 @@ tag := "arch-ui-themes-tests"
 The unit suite checks the round trip of every preset through the text format, that the projected
 Dark+ equals the hand-written record, the quantisation for small terminals, the blending, the
 picker's colour conversions and its keys, and the generated Markdown table against
-`docs/THEMES.md`. The `theme-sync` gate regenerates the VS Code tables, and GUI scripts check
-colours in real frames.
+`docs/THEMES.md`; the GUI suite checks that the designer's tabs partition the slots, that every
+foreground has a surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that
+every slot a pixel painter reads counts as drawn by the GUI. The `theme-sync` gate regenerates the
+VS Code tables, and GUI scripts check colours in real frames.
 
 # Modules
 %%%
@@ -160,8 +174,8 @@ tag := "arch-ui-themes-modules"
 
 : {api}`Ideil.UI.Theme`, {api}`Ideil.UI.ThemeSlot`, {api}`Ideil.UI.ThemeSpec`
 
-  The record the views draw with and the severities; the slots, their groups and keys; specs, the
-  presets and the text format.
+  The record the views draw with and the severities; the slots, their groups, keys and designer
+  metadata; specs, the presets and the text format.
 
 : {api}`Ideil.UI.ThemeVsCode`
 
