@@ -279,7 +279,7 @@ def p3Tests (check : Check) : IO Unit := do
   let scr := render ss 100 30
   let rows := (List.range 30).map scr.rowText
   check "QA6-310: truncation row and label"
-    (rows.any (fun t => (t.splitOn "… 3+ matches, search truncated").length > 1) &&
+    (rows.any (fun t => (t.splitOn "… Results cut at 20,000").length > 1) &&
     rows.any fun t => (t.splitOn "Search (3+)").length > 1) s!"{rows}"
   check "QA6-310: the row is reachable" (ss.panelListSize == 4) ""
 

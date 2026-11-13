@@ -102,9 +102,11 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
       sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
   return sh
 
-/-- The answers of the finished `Cmd.io` jobs (the shared loop's inbox). -/
+/-- The answers of the finished `Cmd.io` jobs (the shared loop's inbox), after what running jobs
+handed on (`streamed`, read after the finished jobs were seen, so a job's batches come before its
+own answer). -/
 def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
-  if sh.jobs.isEmpty then return (sh, #[])
+  if sh.jobs.isEmpty && (← streamed.get).isEmpty then return (sh, #[])
   let mut done : Array Event := #[]
   let mut rest := #[]
   for t in sh.jobs do
@@ -113,7 +115,8 @@ def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
       | .ok e => done := done.push e
       | .error _ => pure ()
     else rest := rest.push t
-  return ({ sh with jobs := rest }, done)
+  let early ← streamed.modifyGet fun es => (es, #[])
+  return ({ sh with jobs := rest }, early ++ done)
 
 /-- A quit signal (`Ideil.Rt.Signal.pending`): the dirty tabs' recovery copies are written at
 once, then the reducer quits (`AppMsg.signalQuit`, which writes the settings and the session as

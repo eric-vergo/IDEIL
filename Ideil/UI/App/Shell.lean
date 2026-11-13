@@ -176,4 +176,11 @@ def pushEvent (sh : Shell) (e : Event) : Shell :=
   let t : Task (Except IO.Error Event) := .pure (.ok e)
   { sh with jobs := sh.jobs.push t }
 
+/-- Answers a running job hands on before it ends (a search's batches), delivered by the next
+`drainJobs` ahead of the job's own answer. -/
+initialize streamed : IO.Ref (Array Event) ← IO.mkRef #[]
+
+/-- Hand on `e` from a running job's thread (`streamed`). -/
+def pushStreamed (e : Event) : IO Unit := streamed.modify (·.push e)
+
 end Ideil.UI

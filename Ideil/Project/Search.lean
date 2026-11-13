@@ -13,8 +13,9 @@ import Ideil.UI.Sorries
 
 `searchFiles` walks the workspace (`Tree.walk`, which skips `.lake`, `.git`, `node_modules` and
 the hidden suffixes) and runs the find bar's search (`Search.inLines`) over every text file: a
-file over `maxBytes`, with a NUL byte in its first 8 KiB, or not valid UTF-8 is skipped. It stops
-at `cap` hits, and early when `live` says a newer search started. `replaceOnDisk` loads each file
+file over `maxBytes`, with a NUL byte in its first 8 KiB, or not valid UTF-8 is skipped. It hands
+its hits on in batches while it runs (`Progress`), stops at `cap` hits (VS Code's 20,000), and early
+when `live` says a newer search started. `replaceOnDisk` loads each file
 with `Document.load` and writes it with `Document.save`, so CRLF line endings and the final
 newline stay as they were. The shell runs both on a job thread (`App.runCmd`). The module also
 finds where a declaration is defined (`findDecl`) and lists the `sorry`s of the workspace
@@ -53,26 +54,77 @@ def textLines? (p : System.FilePath) (maxBytes : Nat) : IO (Option (Array String
     return some buf.lines
   catch _ => return none
 
+/-- What a running search hands on (`searchFiles`'s `emit`): the hits of the files up to `upTo`
+that were not handed on before, and how many of the files it has searched. -/
+structure Progress where
+  /-- The new hits, sorted. -/
+  hits : Array SearchHit
+  /-- The last file searched (absolute); the walk goes in path order. -/
+  upTo : System.FilePath
+  /-- Files searched so far. -/
+  done : Nat
+  /-- Files to search. -/
+  total : Nat
+
+/-- `IDEIL_GUI_TRACE=1`: the search job logs `fts` lines on stderr (`searchFiles`). -/
+initialize traceOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1"
+
+/-- One `fts` trace line of search `id` at time `t` (ns, `IO.monoNanosNow`): `ev` (`batch`: hits
+handed on, `tenth`: a tenth of the files reached, `done`), the files searched of the total and the
+hits so far. -/
+def traceLine (id : Nat) (ev : String) (t done total hits : Nat) : String :=
+  s!"fts v=1 id={id} ev={ev} t={t} files={done}/{total} hits={hits}"
+
+/-- Print a trace line when tracing is on. -/
+def trace (id : Nat) (ev : String) (done total hits : Nat) : IO Unit := do
+  if traceOn then IO.eprintln (traceLine id ev (← IO.monoNanosNow) done total hits)
+
 /-- The hits of `q` under `root` (absolute paths), sorted by path, at most `cap`; the flag says
 the result is incomplete: the cap was reached, or a regular expression's step budget stopped a
-line early (the search then goes on with the next files). -/
-def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := 2000)
-    (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true) : IO (Array SearchHit × Bool) := do
+line early (the search then goes on with the next files). With `emit`, the hits are handed on
+while the search runs: the first as soon as a file has any, then at most every `everyMs`; the
+answer then holds only the hits not handed on. `traceId` names the search in the trace. -/
+def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search.cap)
+    (maxBytes : Nat := 2_000_000) (live : IO Bool := pure true)
+    (emit : Option (Progress → IO Unit) := none) (everyMs : Nat := 10) (traceId : Nat := 0) :
+    IO (Array SearchHit × Bool) := do
   if q.text.isEmpty || q.error?.isSome then return (#[], false)
   let files ← Ideil.Project.Tree.walk root
   let files := files.qsort (· < ·)
   let compiled := q.compiled?  -- once per query, not per file
-  let mut out : Array SearchHit := #[]
+  let total := files.size
+  let mut out : Array SearchHit := #[]  -- not handed on yet
+  let mut count := 0  -- every hit so far
   let mut short := false
+  let mut done := 0
+  let mut sent := false
+  let mut lastAt ← IO.monoMsNow
+  let mut tenth := false
   for rel in files do
     if !(← live) then break
     let p := root / rel
+    done := done + 1
+    if !tenth && done * 10 ≥ total then
+      tenth := true
+      trace traceId "tenth" done total count
     let some lines ← textLines? p maxBytes | continue
-    let (hs, cut, s) := Search.inLinesCut p lines q (cap - out.size) compiled
+    let (hs, cut, s) := Search.inLinesCut p lines q (cap - count) compiled
     out := out ++ hs
+    count := count + hs.size
     short := short || s
     -- at the cap the next file is searched with limit 0: any match there sets `cut`
-    if cut then return (Search.sortHits out, true)
+    if cut then
+      trace traceId "done" done total count
+      return (Search.sortHits out, true)
+    if let some f := emit then
+      let now ← IO.monoMsNow
+      if !out.isEmpty && (!sent || now ≥ lastAt + everyMs) then
+        f { hits := Search.sortHits out, upTo := p, done, total }
+        trace traceId "batch" done total count
+        out := #[]
+        sent := true
+        lastAt := now
+  trace traceId "done" done total count
   return (Search.sortHits out, short)
 
 /-- How many `.lean` files under `root` other than `exclude` mention `name` as a

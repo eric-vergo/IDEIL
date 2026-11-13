@@ -14,12 +14,17 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE15-search-scale.md
    stays `\chapter`, `\R ` stays `\R `); the editor still expands abbreviations.
 2. Go to File: a query and Enter that arrive before the workspace scan open the query's top match
    once the scan arrives; with the scan already there they open it at once.
+3. Find in Files streams: the job hands its hits on in batches (`Project.Search.searchFiles`'s
+   `emit`), the first right after the first file with a hit; the reducer adds each batch in order
+   with the open buffers' hits in place of their disk hits (`Search.addBatch`), the tab's count
+   grows and the list is drawn while the search runs; the shell delivers a job's batches before its
+   own answer (`drainJobs`); the cap is VS Code's 20,000 with a "Results cut at 20,000" row.
 -/
 
 namespace SearchScaleTests
 
 open Ideil.Core Ideil.Term Ideil.UI
-open LeanTests.Support (Check evs keys typed hasJob)
+open LeanTests.Support (Check evs keys typed hasJob frame withRtTempDir)
 
 /-- The open quick pick's query, `<closed>` without one. -/
 def queryOf (s : State) : String :=
@@ -127,9 +132,128 @@ def goToFileChecks (check : Check) : IO Unit := do
     check s!"FE15 ({ui}) a pending Enter without a match leaves the picker open"
       (v2.overlay.isSome && !cv.any (· matches .openFile _)) s!"{queryOf v2} {repr cv}"
 
+/-! ### Streamed results and the cap -/
+
+/-- A hit in `p` at (`l`, `c`), three characters long. -/
+def hit (p : System.FilePath) (l c : Nat) : SearchHit :=
+  { path := p, pos := ⟨l, c⟩, len := 3, text := "xxx" }
+
+/-- The pure checks: the count's format, the cap, `addBatch`'s order and cut. -/
+def pureChecks (check : Check) : IO Unit := do
+  check "FE15 grouped digits"
+    (Search.grouped 0 == "0" && Search.grouped 999 == "999" && Search.grouped 20000 == "20,000" &&
+      Search.grouped 1234567 == "1,234,567") (Search.grouped 1234567)
+  check "FE15 the cap is VS Code's search.maxResults (20,000)" (Search.cap == 20000) ""
+  check "FE15 the cut row names the cap" (Search.cutText.startsWith "Results cut at 20,000")
+    Search.cutText
+  let a := hit "/r/a.lean" 0 1
+  let a5 := hit "/r/a.lean" 5 0
+  let bDisk := hit "/r/b.lean" 1 0
+  let bBuf := hit "/r/b.lean" 3 2
+  let c := hit "/r/c.lean" 2 0
+  let st0 : SearchState := { running := some 1, openPaths := #["/r/b.lean"], pendingOpen := #[bBuf] }
+  let st1 := Search.addBatch st0 #[a, a5] "/r/a.lean" 1 3
+  check "FE15 addBatch: the first batch, the open file's hits still pending"
+    (st1.hits == #[a, a5] && st1.pendingOpen == #[bBuf] && st1.filesDone == 1 &&
+      st1.filesTotal == 3) s!"{repr st1.hits}"
+  let st2 := Search.addBatch st1 #[bDisk, c] "/r/c.lean" 3 3
+  check "FE15 addBatch: the buffer's hit replaces the disk hit, in path order"
+    (st2.hits == #[a, a5, bBuf, c] && st2.pendingOpen.isEmpty && !st2.truncated)
+    s!"{repr st2.hits}"
+  let st3 := Search.addBatch st1 #[bDisk, c] "/r/c.lean" 3 3 (cap := 3)
+  check "FE15 addBatch: the cap cuts and says so" (st3.hits.size == 3 && st3.truncated)
+    s!"{st3.hits.size}"
+  check "FE15 mergeSorted keeps hitLt order"
+    (Search.mergeSorted #[a, c] #[a5, bBuf] == #[a, a5, bBuf, c]) ""
+  check "FE15 the tab's count while running"
+    (Search.label st0 == "Search" && Search.label st2 == "Search (4)" &&
+      Search.label { st2 with truncated := true } == "Search (4+)") (Search.label st2)
+
+/-- The id of the search job in `cs`. -/
+def jobId? (cs : Array Cmd) : Option Nat :=
+  cs.findSome? fun | .io (.searchFiles id _ _) => some id | _ => none
+
+/-- The reducer's checks: batches grow the list and the count, the list is drawn while running,
+stale batches are dropped, the end merges the rest. -/
+def reducerChecks (check : Check) : IO Unit := do
+  for (ui, gui) in [("TUI", false), ("GUI", true)] do
+    let s0 := base gui
+    let (s1, cs) := evs (typed (Command.findInFiles.run s0).1 "theorem") [.key .enter {}]
+    let some id := jobId? cs | check s!"FE15 ({ui}) a search job" false s!"{repr cs}"; continue
+    let b1 := hit "/w/B.lean" 0 0
+    let (s2, _) := evs s1 [.app (.searchBatch id #[b1] "/w/B.lean" 1 10)]
+    -- the open A.lean comes before B.lean: its buffer's hit joins with the first batch
+    check s!"FE15 ({ui}) a batch while running: A.lean (open) and B.lean listed"
+      (s2.search.running == some id && s2.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean"] &&
+        Search.label s2.search == "Search (2)") s!"{repr (s2.search.hits.map (·.path))}"
+    if gui then
+      check s!"FE15 ({ui}) the list is drawn while the search runs" (PxPanelList.isList s2) ""
+    else
+      let scr := frame s2
+      check s!"FE15 ({ui}) the list is drawn while the search runs"
+        ((List.range s2.rows).any fun r => (scr.rowText r).contains "B.lean:1:1") ""
+    let (s3, _) := evs s2 [.app (.searchBatch (id + 7) #[hit "/w/Z.lean" 0 0] "/w/Z.lean" 2 10)]
+    check s!"FE15 ({ui}) a stale batch is dropped" (s3.search.hits.size == 2) ""
+    let (s4, _) := evs s3 [.app (.searchDone id #[hit "/w/C.lean" 0 0] false)]
+    check s!"FE15 ({ui}) the end adds the rest"
+      (s4.search.running.isNone &&
+        s4.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean", "/w/C.lean"])
+      s!"{repr (s4.search.hits.map (·.path))}"
+    -- a cut search ends with the row that says so
+    let (s5, _) := evs s1 [.app (.searchDone id #[b1] true)]
+    if !gui then
+      let scr := frame s5
+      check s!"FE15 ({ui}) the cut row"
+        ((List.range s5.rows).any fun r => (scr.rowText r).contains "Results cut at 20,000") ""
+
+/-- The job's checks on a temporary tree: batches in order, the first after the first file with a
+hit, batches and answer together equal the whole search; 20,000 hits at most. -/
+def jobChecks (check : Check) : IO Unit := withRtTempDir fun root => do
+  for i in [0:12] do
+    let body := if i % 3 == 1 then "a needle\nneedle b\n" else "nothing here\n"
+    Ideil.Rt.IO.writeFile (root / s!"f{if i < 10 then "0" else ""}{i}.txt") body
+  let (all, cutAll) ← Ideil.Project.Search.searchFiles root "needle"
+  let got ← IO.mkRef (#[] : Array Ideil.Project.Search.Progress)
+  let (rest, cut) ← Ideil.Project.Search.searchFiles root "needle"
+    (emit := some fun p => got.modify (·.push p)) (everyMs := 0)
+  let ps ← got.get
+  let streamed := ps.foldl (· ++ ·.hits) #[] ++ rest
+  check "FE15 job: batches plus the answer are the whole search"
+    (streamed == all && !cut && !cutAll && all.size == 8) s!"{all.size} {streamed.size}"
+  check "FE15 job: the first batch right after the first file with a hit"
+    (ps[0]?.any fun p => p.upTo == root / "f01.txt" && p.done == 2 && p.total == 12 &&
+      p.hits.size == 2) s!"{repr (ps.map (·.done))}"
+  check "FE15 job: batches go in path order"
+    (ps.map (·.upTo) == #[root / "f01.txt", root / "f04.txt", root / "f07.txt", root / "f10.txt"])
+    s!"{repr (ps.map (·.upTo))}"
+  -- the cap: one file with 25,000 matches
+  Ideil.Rt.IO.writeFile (root / "many.txt") (String.join (List.replicate 25000 "needle\n"))
+  let (capped, cutC) ← Ideil.Project.Search.searchFiles root "needle"
+  check "FE15 job: 20,000 hits at most, the cut said" (capped.size == 20000 && cutC)
+    s!"{capped.size}"
+
+/-- The shell delivers what a running job handed on before the job's own answer. -/
+def drainChecks (check : Check) : IO Unit := do
+  let sh : Shell := { st := base false }
+  pushStreamed (.app (.searchBatch 9 #[] "/w/a" 1 2))
+  let sh := pushEvent sh (.app (.searchDone 9 #[] false))
+  let (sh, evs1) ← drainJobs sh
+  let name (e : Event) : String := match e with
+    | .app (.searchBatch ..) => "batch"
+    | .app (.searchDone ..) => "done"
+    | _ => "other"
+  let names := evs1.map name
+  check "FE15 drainJobs: the batch before the answer" (names == #["batch", "done"]) s!"{names}"
+  let (_, evs2) ← drainJobs sh
+  check "FE15 drainJobs: nothing twice" evs2.isEmpty ""
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   typedChecks check
   goToFileChecks check
+  pureChecks check
+  reducerChecks check
+  jobChecks check
+  drainChecks check
 
 end SearchScaleTests

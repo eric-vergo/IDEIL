@@ -326,15 +326,15 @@ def headerButtonAt (t : PanelTab) (running : Bool) (panelW col : Nat) : Option C
   ((headerButtonCells t running panelW).2.find? fun (a, w, _) =>
     a ≤ col && col < a + w).map (·.2.2)
 
-/-- The Search tab's body: `Searching…`, a placeholder, or the hit rows with the match
-in the find bar's match colour. -/
+/-- The Search tab's body: `Searching…` until the first hit, a placeholder, or the hit rows with
+the match in the find bar's match colour (growing while the search runs). -/
 def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : Bool := false) :
     Screen := Id.run do
   let mut scr := scr
   let body := rc.h - 1
   if body == 0 then return scr
   let st := p.search
-  if st.running.isSome then
+  if st.running.isSome && st.hits.isEmpty then
     return scr.putStr (rc.y + 1) rc.x s!" Searching… ({st.query})" th.dim rc.w
   if st.hits.isEmpty then
     let msg := if st.query.isEmpty then
@@ -353,7 +353,7 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : B
       let st0 : Style := if k == sel then th.panelSel else th.dim
       if k == sel then scr := scr.fill y rc.x rc.w { ch := ' ', style := st0 }
       scr := scr.putStr y (rc.x + 1)
-        (ellipsize s!"… {n}+ matches, search truncated (refine the query)" (rc.w - 1)) st0
+        (ellipsize s!"… {Search.cutText}" (rc.w - 1)) st0
         (rc.w - 1)
     if h : k < n then
       let (text, a, z) := Search.row st.root st.hits[k]
