@@ -81,7 +81,7 @@ forget_copy() {
 
 if [ "$inner" = 1 ]; then
   # Inside the GUI lock: the timing lock for measuring sessions, then the driver.
-  case "$session" in prepare|probe) ;; *) take_lock ;; esac
+  case "$session" in prepare|probe|scrollobs) ;; *) take_lock ;; esac
   trap 'drop_lock' EXIT
   trap 'drop_lock; exit 143' TERM INT
   node "$here/metrics.mjs" "$session" --exe "$exe" --scratch "$scratch" --out "$out" ${args[@]+"${args[@]}"}
