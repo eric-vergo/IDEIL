@@ -37,6 +37,19 @@ FE13, LB3 merged). Model: Opus. Spec: the task brief; decisions 78 and 85. Decis
   suggest list's offset in the hit map (10 checks fail); the Welcome margin kept fixed (1 check fails).
 - Goldens: `gui-regress.sh --no-idle --flow golden` after the re-baseline: PASS, all ten at 0 px.
 
+## Gate
+
+- Main `fa1dcb86` merged (TX4's formulas joined to the rows after a view in `View.afterText?`); the two math
+  goldens TX4 regenerated re-baselined on the merged head; all ten at 0 px after.
+- `bash scripts/qa.sh --quick` on the merged head: QA PASS (quick, 450s); `engine-unit` and `th-provenance`
+  passed on their retries (load-bound timing checks). An earlier run failed `docs` and `proofs` only because
+  the worktree's `manual/.lake` and `proofs/.lake` lacked main's new `leantex` package (fetch refused); they
+  were APFS-cloned from the main checkout's.
+
+## State
+
+Done; handed back for landing.
+
 ## Not done
 
 The build output and the Library list are still by rows; the feel runner's M2 rows for the completion list,
