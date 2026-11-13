@@ -87,6 +87,7 @@ import LeanTests.ResizeScroll
 import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.SplitView
+import LeanTests.PointLayout
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
@@ -594,6 +595,9 @@ def main : IO UInt32 := do
   -- FE8 begin
   SplitViewTests.run ck  -- VS Code's split-view layout, its properties
   -- FE8 end
+  -- FE9 begin
+  PointLayout.run ck  -- the GUI's point-first layout: resizes, sashes, the derived cells
+  -- FE9 end
   SearchScaleTests.run ck  -- search box and pickers at scale
   FramePace.run ck  -- the frame loop's pace decision and its event poll
   -- FE2 begin

@@ -25,10 +25,10 @@ mouse press @split.sash
 mouse drag @tile:editor
 mouse release @tile:editor
 wait 300
-expect target split.sash = 1131 32 4 836
+expect target split.sash = 1135 32 4 836
 menu View Zoom In
 wait 300
-expect target split.sash = 1131 32 4 836
+expect target split.sash = 1135 32 4 836
 mouse press @split.sash left 2
 wait 300
 expect target split.sash = 840 32 4 836

@@ -40,12 +40,12 @@ open LeanTests.Support (Check cmd evs)
 
 /-! ## Scenes -/
 
-/-- The shell's settling after an update: the grid the composed layout fits, the frame prepared,
+/-- The shell's settling after an update: the grid the point layout derives, the frame prepared,
 the tab scroll, the pane points and the toasts synced (as `Loop.liveResize`). -/
 def settle (s : State) : State :=
   let s := match s.pxGeom with
     | some g =>
-      let (c, r) := PxFrame.fitGrid s g
+      let (c, r) := PxFrame.gridFor s g
       if c != s.cols || r != s.rows then (update s (.resize c r)).1 else s
     | none => s
   let s := s.prepareFrame
@@ -65,7 +65,7 @@ def scene (w h : Nat) (paths : Array String) (cw : Nat := 722) (ch : Nat := 1800
         EditorDoc).withLang
   let s := LeanTests.Support.guiDocs docs g.cols g.rows
   let s := { s with pxGeom := some g, uiMetrics := { icons := true } }
-  let (cols, rows) := PxFrame.fitGrid s g
+  let (cols, rows) := PxFrame.gridFor s g
   settle { s with cols, rows }
 
 /-- A command run through the reducer, then settled. -/
@@ -274,7 +274,7 @@ def timing (s : State) : IO String := do
   let key ← perCall 50 fun i =>
     let st := ((update (v i) (.key (.char 'x') {})).1).prepareFrame
     (screenOf st).chrome.size + (PxTargets.lines st).size +
-        (st.pxGeom.map fun g => (PxFrame.fitGrid st g).1).getD 0
+        (st.pxGeom.map fun g => (PxFrame.gridFor st g).1).getD 0
   return s!"compose {compose} µs, targets {targets} µs, pointer cell {pointer} µs, keystroke frame \
         {key} µs"
 

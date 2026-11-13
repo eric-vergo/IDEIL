@@ -39,12 +39,13 @@ and most tests run. Everything else in this chapter is in whole points, and VS C
 named constants (`Ideil.UI.VsM`: the 32-point title bar and tab strips, 22-point breadcrumbs and
 list rows, the 44-point activity bar, 8-point corner radii, 4-point gaps between cards).
 
-{name}`Ideil.UI.Layout.compose` turns the cell layout into a {name}`Ideil.UI.PxLayout`: the
-*cards* (title, activity bar, side bar, editor, panel, status), each a rectangle of the window,
-and the *tiles*, blocks of cells of the grid each drawn at a window point
-({name}`Ideil.UI.PxTile`). The grid itself is still drawn as one canvas; the window shows it piece
-by piece, so the side bar's cells appear inside the side-bar card, the editor's inside the editor
-card, with gaps and headers between them that no cell occupies.
+The panes' sizes in points come first ({ref "arch-ui-views-points"}[The Point Layout]), and the
+cell layout is derived from them. {name}`Ideil.UI.Layout.compose` turns the two into a
+{name}`Ideil.UI.PxLayout`: the *cards* (title, activity bar, side bar, editor, panel, status),
+each a rectangle of the window, and the *tiles*, blocks of cells of the grid each drawn at a
+window point ({name}`Ideil.UI.PxTile`). The grid itself is still drawn as one canvas; the window
+shows it piece by piece, so the side bar's cells appear inside the side-bar card, the editor's
+inside the editor card, with gaps and headers between them that no cell occupies.
 
 ```
    the reducer's grid                  the window (points)
@@ -59,7 +60,8 @@ card, with gaps and headers between them that no cell occupies.
 
 {api}`Ideil.UI.PxFrame` is the only module that knows how cells and points meet:
 {name}`Ideil.UI.PxFrame.tiles` lists the tiles, {name}`Ideil.UI.PxLayout.cellPt` places a cell,
-{name}`Ideil.UI.PxFrame.fitGrid` computes the grid that the composed layout fits in a window, and
+{name}`Ideil.UI.PxFrame.gridFor` gives the grid the point layout derives for a window,
+{name}`Ideil.UI.PxFrame.sized` the state laid out for a rectangle of any size, and
 {name}`Ideil.UI.PxFrame.screen` composes a frame: the canvas tile by tile, the cards under the
 tiles, the pixel elements over them, and the decorations, images, web views and the cursor moved
 from their cells to the points of the tiles that show those cells.
@@ -153,7 +155,7 @@ open Ideil.Core Ideil.Term Ideil.UI in
                       cellW := 722, cellH := 1800 }
   let s0 := State.ofDoc { buf := .ofString "x := 1" }
   let s := { s0 with pxGeom := some g, isGui := true }
-  let (c, r) := PxFrame.fitGrid s g
+  let (c, r) := PxFrame.gridFor s g
   let s := (s.resize c r).withChrome (some "on")
   IO.println s!"grid {c} × {r}"
   let h := VM.Hit.Map.of s

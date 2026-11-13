@@ -237,15 +237,13 @@ structure Backend where
   setTiles : Array Nat → IO Unit := fun _ => pure ()
   /-- The text cursor at a window point this frame (instead of `drawCursor`'s cell). -/
   drawCursorPt : (x y : Nat) → IO Unit := fun _ _ => pure ()
-  /-- The points the composed layout adds to the grid (window minus `cols × rows` cells), for the
-  scripted `resize` in cells. -/
-  setGridExtra : (w h : Nat) → IO Unit := fun _ _ => pure ()
+  /-- The grid the point layout derives for the window, and the points the window has beyond
+  those `cols × rows` cells. A scripted `resize` in cells sizes the window from the extras, and
+  sizes it again when the layout derives another grid (a pane opened), so the script's grid
+  stays. -/
+  setGrid : (cols rows extraW extraH : Nat) → IO Unit := fun _ _ _ _ => pure ()
   /-- The named targets' lines (`Ideil.UI.PxTargets.lines`), for `scripts/mac-drive.sh target`. -/
   setTargets : Array String → IO Unit := fun _ => pure ()
-  /-- A scripted `resize <cols> <rows>`: that grid and the window (points) it was sized to; the
-  shell keeps that grid while the window keeps that size (a panel opened later then squeezes the
-  editor instead of taking rows away from the script's cells). -/
-  scriptGrid : IO (Option (Nat × Nat × Nat × Nat)) := pure none
   -- The title bar and the window.
   /-- The unified title bar's left inset for the traffic lights (points; 0: the native title bar,
   or full screen). -/

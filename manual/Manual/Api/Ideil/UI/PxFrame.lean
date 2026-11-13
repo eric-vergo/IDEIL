@@ -33,7 +33,9 @@ tag := "api-Ideil.UI.PxFrame-defs"
 
 {apiDecl Ideil.UI.PxFrame.rectPt}
 
-{apiDecl Ideil.UI.PxFrame.fitGrid}
+{apiDecl Ideil.UI.PxFrame.gridFor}
+
+{apiDecl Ideil.UI.PxFrame.sized}
 
 {apiDecl Ideil.UI.PxFrame.decoOps}
 

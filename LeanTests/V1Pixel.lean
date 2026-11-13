@@ -21,7 +21,7 @@ targets (in points = in cells), the pixel status bar through the reducer and the
 namespace V1Pixel
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
-open LeanTests.Support (guiDoc Check)
+open LeanTests.Support (guiDoc Check tilesFit)
 
 /-- A GUI state with the chrome on and the pixel geometry of a `w × h` point window (Menlo 12 at
 `dpi`: a 7.22 × 18 point cell). -/
@@ -29,8 +29,8 @@ def guiPx (w h : Nat) (dpi : Nat := 200) (m : UiMetrics := {}) : State :=
   let g : PxGeom := { winW := w, winH := h, cellW := 722, cellH := 1800, dpi }
   let s := guiDoc "/w/a.lean" "def a := 1\ndef b := 2\n" g.cols g.rows
   let s := { s with pxGeom := some g, uiMetrics := m }
-  -- the grid the composed layout fits in the window
-  let (cols, rows) := PxFrame.fitGrid s g
+  -- the grid the point layout derives for the window
+  let (cols, rows) := PxFrame.gridFor s g
   { s with cols, rows }
 
 /-- Areas of rectangles that must tile the window. -/
@@ -80,11 +80,11 @@ def run (check : Check) : IO Unit := do
     check
         s!"V3 compose {w}x{h} @{dpi}%: cards inside the window and apart, tiles in their cards, \
               fitted"
-      (disjoint && cards.all (fun c => c.isEmpty || inside c p.window) && p.fits &&
+      (disjoint && cards.all (fun c => c.isEmpty || inside c p.window) && tilesFit p &&
        p.status == ⟨0, h - 28, w, 28⟩ && p.activity.x == 4 && p.activity.w == 44 &&
        p.tiles.all (fun t => inside (p.tileRect t) p.window) &&
-       !(PxFrame.fitGrid { s with rows := s.rows + 1 } p.geom == (s.cols, s.rows + 1)) &&
-       (layout { s with rows := s.rows + 1 }).px.any (!·.fits))
+       PxFrame.gridFor s p.geom == (s.cols, s.rows) && l.status.w == s.cols &&
+       l.status.y + 1 == s.rows)
       s!"{repr p.editor} {repr p.status} {s.cols}x{s.rows}"
     check
         s!"V3 compose {w}x{h}: tab strip 32 under the 32 title, breadcrumbs 22, text from the tile"

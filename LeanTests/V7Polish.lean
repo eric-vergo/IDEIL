@@ -123,7 +123,7 @@ def split (check : Check) : IO Unit := do
   let s0 := guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"]
   let (s, _) := cmd s0 .splitEditor
   let fit (s : State) : State :=
-      let (c, r) := PxFrame.fitGrid s s.pxGeom.get!; { s with cols := c, rows := r }
+      let (c, r) := PxFrame.gridFor s s.pxGeom.get!; { s with cols := c, rows := r }
   let s := fit s.syncPanePts
   let some p := (layout s).px | check "V7 split: px" false ""; return
   check
@@ -149,7 +149,7 @@ def split (check : Check) : IO Unit := do
   let g2 := { g with cellW := g.cellW * 15 / 12, cellH := g.cellH * 15 / 12, fontPt := 15 }
   let s2 := fit { s with pxGeom := some g2 }.syncPanePts
   check "V7 split: after a zoom the even split's border keeps its point"
-    ((layout s2).px.any fun q => q.splitX == p.splitX && q.fits)
+    ((layout s2).px.any fun q => q.splitX == p.splitX && LeanTests.Support.tilesFit q)
         s!"{((layout s2).px.map (·.splitX))} {p.splitX}"
   -- a dragged ratio (points) survives a zoom too
   let sd := fit { s with prefs :=
