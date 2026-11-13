@@ -12,6 +12,7 @@ import Ideil.UI.Config
 import Ideil.UI.SessionText
 import Ideil.UI.ThemeSpec
 import Ideil.UI.ThemeRecipe
+import Ideil.Project.ThemeFile
 import Ideil.Edit.Diff
 import LeanTests.Fuzz.Harness
 
@@ -32,7 +33,10 @@ settings files are read back after any edit by hand.
 * `build-output`: `lake` diagnostic lines come back as the same file, place and message.
 * `settings-config`, `settings-session`, `settings-theme`, `settings-recipe`: the settings, session
   and theme files and the theme file's `#@` recipe lines read, written and read again give the
-  same value.
+  same value; hostile `#@` lines (oversized, control and direction-changing characters, truncated,
+  wrong keys) are reported by number and never read.
+* `settings-theme-file`: a whole theme file with a recipe (`ThemeFile.ofText`, `toText`) read,
+  written and read again gives the same slot lines and recipe, with nothing reported.
 * `image-probe`: the image header probe is total and never gives a zero size.
 * `diff`: every line of both sides is in the side-by-side rows once, in order; equal rows hold
   equal lines; without the cap the equal rows are a longest common subsequence.
@@ -209,27 +213,75 @@ private def recipeVals : Array String :=
     "#101010 bg:#202020", "fg:default", "default", "0", "100", "999999999999999999999", "-1",
     "editor.text", "chrome.dim", "editor.codeLens", "editor.gutter", "a=b", " spaced ", "é\t", ""]
 
+/-- Lines a hostile or broken theme file may hold among its `#@` lines: oversized, control and
+direction-changing characters, truncated keys and values, slot lines. -/
+private def recipeOdd : Array String :=
+  #["", "#@", "editor.text = #FFFFFF", "#@ recipe 2", "\r", "#@ = x", "\uFEFF#@ recipe 1",
+    "#@ link.editor.codeLens", "#@ name.dark = " ++ String.ofList (List.replicate 600 'x'),
+    "#@ name.light = a\x1b[31mb", "#@ name.dark = x\u202Ey", "#@ tint = 5\x00", "#@ seed.acc",
+    "#@ override.dark.editor.te", "#@ pin = editor.gutt", "#@ name.dark = tab\there",
+    "#@ name.dark = line\u2028sep", "token.keyword = #123456 bold", "name = Mine", "radius = 3",
+    "#@ name.light = \u200Bzero", "#@ seed.accent = #3994B"]
+
 /-- A theme file's `#@` lines: the header, then lines of a known or unknown key and a value,
-mixed with slot lines, blank lines and broken ones. -/
+mixed with slot lines, blank lines, broken and hostile ones. -/
 private def recipeGen : Gen ByteArray := do
   let n ← Gen.len 24
   let mut ls := #["#@ recipe 1"]
   for _ in [0:n] do
-    if (← Gen.below 8) == 0 then
-      ls := ls.push (← Gen.pick #["", "#@", "editor.text = #FFFFFF", "#@ recipe 2", "\r",
-        "#@ = x", "\uFEFF#@ recipe 1", "#@ link.editor.codeLens"])
+    if (← Gen.below 6) == 0 then
+      ls := ls.push (← Gen.pick recipeOdd)
     else
       ls := ls.push s!"#@ {← Gen.pick recipeKeys} = {← Gen.pick recipeVals}"
   return ("\n".intercalate ls.toList).toUTF8
 
-/-- Read the recipe lines, write them, read them: the same recipe, with no line reported. -/
+/-- Whether a trimmed line is one the file reader must reject before reading it. -/
+private def hostileLine (l : String) : Bool :=
+  l.length > ThemeFile.maxRecipeLine || l.any ThemeFile.hostileChar
+
+/-- Read the recipe lines, write them, read them: the same recipe, with no line reported; a
+hostile line is reported and never read. -/
 private def settingsRecipe : Target := .pure "settings-recipe"
-  "ThemeRecipe: ofLines (toLines r) = (some r, #[]) for every r that ofLines reads" (weight := 1)
+  ("ThemeRecipe / ThemeFile.recipeOf: toLines then read = (some r, #[]) for every r read; " ++
+    "hostile #@ lines reported") (weight := 1)
   recipeGen fun b =>
-    match (ThemeRecipe.ofLines (Ideil.Core.KeyValue.lines (text b))).1 with
+    let ls := Ideil.Core.KeyValue.lines (text b)
+    let fileLevel := ThemeFile.recipeOf ls
+    let hostile := ls.zipIdx.filterMap fun (l, i) =>
+      let t := l.trimAscii.toString
+      if t.startsWith "#@" && hostileLine t then some (i + 1) else none
+    firstFail [
+      fun _ => match (ThemeRecipe.ofLines ls).1 with
+        | some r =>
+          expect (ThemeRecipe.ofLines r.toLines == (some r, #[])) fun _ =>
+            s!"recipe {("\n".intercalate r.toLines.toList).quote}"
+        | none => none,
+      fun _ => match fileLevel with
+        | (some r, bad) =>
+          expect (ThemeFile.recipeOf r.toLines == (some r, #[]) &&
+              hostile.all bad.contains && !r.toLines.any hostileLine) fun _ =>
+            s!"file recipe {("\n".intercalate r.toLines.toList).quote}, bad {bad}, hostile {hostile}"
+        | (none, bad) => expect bad.isEmpty fun _ => s!"no header but bad lines {bad}"]
+
+/-- A whole theme file with a recipe: read, write, read gives the same slot lines and recipe,
+nothing reported, nothing edited outside. Reading a file with a recipe derives it (tens of
+milliseconds for a random one), so the whole round trip runs on one input in eight (by the input's
+hash) and the others are only scanned (`ThemeFile.scan`, which must be total). -/
+private def settingsThemeFile : Target := .pure "settings-theme-file"
+  "ThemeFile: ofText (toText c.spec c.recipe) = c with nothing reported, for c = ofText t"
+  (weight := 1) recipeGen fun b =>
+    let t := text b
+    if b.hash % 8 != 0 then
+      let (sp, _, bad) := ThemeFile.scan t
+      expect (sp.styles.size == ThemeSlot.all.size && bad.all (· > 0)) fun _ => "scan"
+    else
+    let c := ThemeFile.ofText t
+    match c.recipe with
     | some r =>
-      expect (ThemeRecipe.ofLines r.toLines == (some r, #[])) fun _ =>
-        s!"recipe {("\n".intercalate r.toLines.toList).quote}"
+      let t' := ThemeFile.toText c.spec (some r)
+      let c' := ThemeFile.ofText t'
+      expect (c' == { spec := c.spec, recipe := some r }) fun _ =>
+        s!"file {t'.quote} gave {c'.bad} bad, {c'.editedOutside.map (·.key)} edited"
     | none => none
 
 /-- Image headers: PNG, GIF, BMP and JPEG magic numbers with random fields. -/
@@ -287,7 +339,7 @@ private def diff : Target := .pure "diff"
 /-- This module's targets. -/
 def targets : List Target :=
   [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, buildOutput, settingsConfig,
-    settingsSession, settingsTheme, settingsRecipe,
+    settingsSession, settingsTheme, settingsRecipe, settingsThemeFile,
     imageProbe, diff]
 
 end LeanTests.Fuzz.Project
