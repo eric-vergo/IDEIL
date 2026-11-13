@@ -313,6 +313,7 @@ pending	Crash-recovery copies in the settings folder	recovery
 pending	Stderr logs	environment
 pending	A child's line over 16 MiB	arch-rt-proc
 pending	The terminal shows C1 controls	arch-term-ansi
+pending	Bidirectional controls and invisible characters	abbreviations
 pending	In-process static server	blueprint-open
 pending	Menu keys with the web view focused	web-tabs
 pending	Web-view content in scripted shots	scripted-runs

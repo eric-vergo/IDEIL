@@ -11,6 +11,7 @@ import Ideil.Project.Document
 import Ideil.Core.Path
 import Ideil.Core.Text
 import Ideil.Core.Hex
+import Ideil.Core.Invisible
 import Ideil.Core.Url
 import Ideil.Core.KeyValue
 import Ideil.Core.Num
@@ -291,6 +292,15 @@ including the places where two similar-looking functions must stay different.
   is empty), the identifier predicate {name}`Ideil.Core.isIdentChar` and the identifier under the
   cursor, and {name}`Ideil.version`, the version string the binaries print.
 
+: {api}`Ideil.Core.Invisible` — bidirectional and invisible characters
+
+  {name}`Ideil.Core.Invisible.kind?` classes the characters that make text read differently from
+  what Lean reads: the bidirectional controls and the invisible format characters. The screen draws
+  each as its one-cell marker ({name}`Ideil.Core.Invisible.markerOf`; `Ideil.Term.charWidth` gives
+  them one cell), and {name}`Ideil.Core.Invisible.Scan` keeps a document's per-line counts, read
+  again only for the lines that changed, for the Problems row of a file that holds any. A byte
+  check ({name}`Ideil.Core.Invisible.mayHold`) passes over lines without any at the cost of a copy.
+
 ```lean (name := corePathEx)
 open Ideil.Core in
 #eval
@@ -349,6 +359,10 @@ tag := "arch-core-modules"
 {api}`Ideil.Core.Version`
 
   The `key = value` settings format, clamping, identifier characters, the version string.
+
+: {api}`Ideil.Core.Invisible`
+
+  Bidirectional and invisible characters: their class, marker and name, and the per-document scan.
 
 : {api}`Ideil.Core.Regex`
 

@@ -19,7 +19,7 @@ tag := "api-Ideil.Core.Invisible"
 shortTitle := "Core.Invisible"
 %%%
 
-*Layer:* {ref "api-layer-core"}[Core]
+*Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
 {apiModule Ideil.Core.Invisible}
 

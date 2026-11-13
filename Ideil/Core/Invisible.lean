@@ -98,26 +98,30 @@ def describe (c : Char) : String :=
   let nm := name c
   if nm.isEmpty then s!"U+{hex}" else s!"U+{hex} {nm}"
 
-/-- Whether a flagged character's encoding starts at byte `i` of `bs`. -/
-@[inline] private def startsAt (bs : ByteArray) (i : Nat) : Bool :=
-  let b := bs.get! i
+/-- The UTF-8 byte at `i` of `s` (0 past the end). -/
+@[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=
+  if h : (⟨i⟩ : String.Pos.Raw) < s.rawEndPos then s.getUTF8Byte ⟨i⟩ h else 0
+
+/-- Whether a flagged character's encoding starts at byte `i` of `s`. -/
+@[inline] private def startsAt (s : String) (i : Nat) : Bool :=
+  let b := byteAt s i
   if b < 0xD8 then false else
-  let c := bs.get! (i + 1)
-  let d := if i + 2 < bs.size then bs.get! (i + 2) else 0
+  let c := byteAt s (i + 1)
+  let d := byteAt s (i + 2)
   (b == 0xD8 && c == 0x9C) || (b == 0xEF && c == 0xBB && d == 0xBF) ||
     (b == 0xE2 && c == 0x80 && ((0x8B ≤ d && d ≤ 0x8F) || (0xAA ≤ d && d ≤ 0xAE))) ||
     (b == 0xE2 && c == 0x81 && ((0xA0 ≤ d && d ≤ 0xA4) || (0xA6 ≤ d && d ≤ 0xA9)))
 
-/-- Whether a flagged character starts at a byte of `bs` from `i` on. -/
-private def holdsFrom (bs : ByteArray) (i : Nat) : Bool :=
-  if i + 1 < bs.size then startsAt bs i || holdsFrom bs (i + 1) else false
-termination_by bs.size - i
+/-- Whether a flagged character starts at a byte of `s` from `i` on, `n` its byte size. -/
+private def holdsFrom (s : String) (n i : Nat) : Bool :=
+  if i + 1 < n then startsAt s i || holdsFrom s n (i + 1) else false
+termination_by n - i
 
 /-- Whether `line` holds a flagged character, read from its UTF-8 bytes (`D8 9C` U+061C;
-`E2 80 8B`–`8F`, `E2 80 AA`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`A9`; `EF BB BF` U+FEFF): one copy
-of the bytes and a tight loop over them, so a line without any (nearly every line, Unicode
-notation included) costs little more than a memory copy. -/
-def mayHold (line : String) : Bool := holdsFrom line.toUTF8 0
+`E2 80 8B`–`8F`, `E2 80 AA`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`A9`; `EF BB BF` U+FEFF): a loop
+over the bytes with no allocation, so a line without any (nearly every line, Unicode notation
+included) costs one pass over its bytes. -/
+def mayHold (line : String) : Bool := holdsFrom line line.utf8ByteSize 0
 
 /-- How many flagged characters `line` holds. -/
 def lineCount (line : String) : Nat :=

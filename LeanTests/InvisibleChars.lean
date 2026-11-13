@@ -194,17 +194,18 @@ def scanChecks (check : Check) : IO Unit := do
   check "Scan: a clean document has no summary" ((sc3.update cleaned).found == none) ""
 
 /-- The frame's cost of the scan on a 50,000-line document of Lean text with Unicode notation:
-the first scan, then 100 frames of an unchanged document and 100 of a document with one line
+ten first scans, then 100 frames of an unchanged document and 100 of a document with one line
 edited (CPU milliseconds, printed, not checked: the numbers depend on the machine's load). -/
 def scanTiming : IO Unit := do
   let lines : Array String := (Array.range 50000).map fun i =>
     s!"theorem t{i} (a b : ℕ) : a + b = b + a := by omega -- ∀ x, x ∈ s"
-  let (sc, first, _) ← LeanTests.Support.timedPure fun _ => Invisible.Scan.ofLines lines
+  let (sc, first, _) ← LeanTests.Support.timedPure fun _ =>
+    (List.range 10).foldl (fun _ k => Invisible.Scan.ofLines (lines.set! k "")) {}
   let (n1, same, _) ← LeanTests.Support.timedPure fun _ =>
     (List.range 100).foldl (fun n _ => n + (sc.update lines).counts.size) 0
   let (n2, edited, _) ← LeanTests.Support.timedPure fun _ =>
     (List.range 100).foldl (fun n k => n + (sc.update (lines.set! (25000 + k) "x")).counts.size) 0
-  IO.println s!"Invisible scan, 50k lines (CPU): first scan {first} ms; 100 frames unchanged \
+  IO.println s!"Invisible scan, 50k lines (CPU): ten first scans {first} ms; 100 frames unchanged \
     {same} ms; 100 frames with one line edited {edited} ms ({sc.counts.size + n1 + n2} lines)"
 
 /-- Part 4. -/
