@@ -13,8 +13,12 @@ Branch `wt-th1` in `../IDEIL-wt-th1`, from `040ddb35`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Module
-- [ ] 2. Tests
-- [ ] 3. V2Theme
-- [ ] 4. Docs
-- [ ] 5. Gates, merge
+- [x] 1. Module (`Ideil/Core/Color.lean`); imports only `Ideil.Core.Hex`
+- [x] 2. Tests: `LeanTests/ThColor.lean`, 31 checks, all pass. The `solveL` property over 1000 seeded
+      cases: 745 `ok` (each meets its target on its side after hex and back), 255 `unreachable` (each
+      one where white / black fails too)
+- [x] 3. V2Theme: `rgbOf?` gives `Rgb`, check 5 uses `Ideil.Core.Color.contrast`; its 47 checks pass
+- [x] 4. Docs: decision `docs/decisions/WP7-TH1-colour-core.md`, `docs/THIRD-PARTY.md` section
+      (OKLab constants public domain; Machado matrices left out: no stated terms), Core chapter,
+      API page
+- [ ] 5. `qa.sh --quick`, main merged, rebuild, own tests again
