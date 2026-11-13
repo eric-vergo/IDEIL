@@ -688,13 +688,14 @@ def presentTraced (b : Backend) (sh : Shell) : IO Shell := do
 /-- One frame: size, events (zoom keys taken), update, hooks, draw. `none` when the user
 quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
-  let t0 ← FrameTrace.stamp
   let pf := platformOf b
   -- The event poll first, so the input that woke the idle wait is read and drawn in this step;
   -- a window resize inside it draws the shown state live (`liveResize`).
   if sh.prev.isSome then liveShown.set (some sh)
   b.gatherInput
   liveShown.set none  -- (the state stays unshared for this step's update)
+  -- (the frame trace's step start: after the poll, so live frames are not this frame's work)
+  let t0 ← FrameTrace.stamp
   -- After live frames the canvas and the web views are as they left them: repaint from there.
   let sh := match ← liveAfter.modifyGet (·, none) with
     | some ws => { sh with prev := none, needFrame := true, webSync := ws }

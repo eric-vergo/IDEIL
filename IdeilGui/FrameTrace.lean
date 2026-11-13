@@ -34,7 +34,9 @@ ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> 
 `+0` and `-0`: a step of unknown size, as a scripted `wheel` step sends), `-` for none; `wrem` is
 the wheel's carried remainder in signed points (`WheelState.acc`, `remField`: what the surface
 that took the last event has travelled less than its whole rows). A main frame's `ftc` line
-comes right before its `ft` line.
+comes right before its `ft` line. A main frame's `t0` is taken right after its step's event poll
+(`Backend.gatherInput`), so the live frames of a resize inside that poll are not counted as the
+frame's work.
 
 ## Main definitions
 
