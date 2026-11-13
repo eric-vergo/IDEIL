@@ -34,3 +34,28 @@ Model: Opus. Spec: `docs/PLAN-7.md` §3.1 FE12, `docs/research/round7/VSCODE-PAR
   row lands on its line` (the bottom row lands one line up), restored.
 - `trace-stats.py --selftest` PASS (a pixel-scroll case added); `parity.py --selftest` PASS (the M2 trace row and
   two plants).
+
+## M2 before and after (hidden instances, the same probe)
+
+The feel runner (`docs/qa/round8/feel-baseline/run.sh`, this branch's copy, under the timing lock) on big5k, 18 point
+rows, at 1 pixel a point; "before" is main `378e6eaa` built in a scratch worktree, "after" this branch. Load average
+14 to 27 (about twenty agents; this package's own `qa.sh --quick` was running beside the "after" run), so the frame
+rates are only indicative; the end batch measures on a quiet machine.
+
+| Scenario | | events posted / delivered | travel pt | pt per step | frames that moved the text | largest step |
+|---|---|---|---|---|---|---|
+| `wheel-precise` (100 × 1 pt, 8 ms apart) | before | 100 / 100 | 125.0 | 12.5 | 7 of 86 | 18 pt (a whole row) |
+| | after | 100 / 100 | 125.0 | 12.5 | **86 of 98** | **5 pt** |
+| `wheel-trackpad` (a swipe, 72 deltas, 8 ms apart) | before | 72 / 72 | 225.88 | 12.5 | 13 of 68 | 18 pt |
+| | after | 72 / 72 | 225.88 | 12.5 | **27 of 39** | 31 pt |
+| `wheel-trackpad-60` (the same, 16.7 ms apart) | before | 72 / 72 | 225.88 | 12.5 | 10 of 78 | 54 pt |
+| | after | 72 / 72 | **225.88 (0 % off the 120 Hz run)** | 12.5 | **48 of 82** | 28 pt |
+| `wheel-notch` (40 notches 30 ms apart) | before | the run's injection did not start (0 events) | | | | |
+| | after | 40 / 40 | 2,000 | 50.0 | 40 of 50 | 50 pt |
+| `wheel-stream` (240 notches at 120 Hz) | before | 240 / 240 | 12,000 | 50.0 | 161 of 169 (80.1 frames/s moving) | 144 pt |
+| | after | 240 / 240 | 12,000 | 50.0 | 198 of 207 (99.0 frames/s moving) | 250 pt |
+
+Offsets were monotone in every run. The distances were already right before (FE5 carried the remainder); what changes
+is that the text now moves by the event's points in every frame instead of jumping a whole row when enough has
+accumulated. M2's "≥ 110 frames/s while moving" was not met under this load (99.0); it is the parity runner's
+report-only row.

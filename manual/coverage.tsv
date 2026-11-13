@@ -402,6 +402,9 @@ mouse	19 Point layout (FE9)	window-layout
 # FE11 begin
 pending	Sub-point drawing (GUI)	arch-term-layers
 # FE11 end
+# FE12 begin
+pending	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
+# FE12 end
 # TR9 begin
 pending	Two builds of one tree	arch-gui-launch
 # TR9 end
