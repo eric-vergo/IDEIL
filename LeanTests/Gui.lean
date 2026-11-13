@@ -105,6 +105,7 @@ import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
 import LeanTests.Library
+import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.ThColor
 import LeanTests.ThRecipe
@@ -774,6 +775,9 @@ def main : IO UInt32 := units% do
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- LB2 begin
+  LeanTests.DocsBooks.run ck  -- the bundled books in Help: Documentation and the Library
+  -- LB2 end
   -- FX5 begin
   LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end

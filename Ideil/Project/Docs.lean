@@ -23,6 +23,22 @@ The manual (the `manual/` Lake package, a Verso Manual site) is built into
 5. in an installed app: `/Applications/IDEiL.app`, then `~/Applications/IDEiL.app`.
 
 A directory counts only when it holds an `index.html`.
+
+## The bundled books
+
+The Lean books IDEiL bundles (`books`; today the Lean Language Reference alone) are built by
+`scripts/books-build.sh` and copied into the bundle as `Contents/Resources/books/<id>`. Help:
+Documentation serves them with the manual, under one token (`sites`, `Serve.Site.mounts`):
+`/<token>/` is a page listing what is there (`indexPage`), `/<token>/manual/` the manual,
+`/<token>/<id>/` each book. Without a book the manual is served alone, at `/<token>/`, as before.
+`booksDir` finds them:
+
+1. `IDEIL_BOOKS`: `off` leaves them out, any other value is a directory of book sites
+   (`<dir>/<id>/index.html`);
+2. with `IDEIL_DOCS` set, none: a stand-in manual comes alone;
+3. beside the manual found: `Contents/Resources/books` for the bundle's
+   `Contents/Resources/docs/html-multi`, `.lake/books/site` (where `scripts/books-build.sh` writes)
+   for the source tree's `manual/_out/html-multi`.
 -/
 
 namespace Ideil.Project.Docs
@@ -75,5 +91,124 @@ def locate : IO (Except Missing System.FilePath) := do
   for c in candidates exe (← getEnv "HOME") do
     if ← isSite c then return .ok c
   return .error .notBuilt
+
+/-! ## The bundled books -/
+
+/-- A Lean book IDEiL bundles: its id (the folder under `Contents/Resources/books`, the path under
+the documentation's token, the Library catalogue's id), title, authors, licence and source. -/
+structure Book where
+  /-- The folder, the mount name and the catalogue id. -/
+  id : String
+  /-- The book's own title. -/
+  title : String
+  /-- Its authors, as the book names them. -/
+  authors : String
+  /-- What its licence is, as its own files state it. -/
+  licence : String
+  /-- The licence text's file in `vendor/licenses` (and the manual's `licenses/`). -/
+  licenceFile : String
+  /-- The repository and revision it is built from. -/
+  source : String
+  /-- Where its source is, online. -/
+  sourceUrl : String
+deriving Repr, BEq, Inhabited
+
+/-- The books IDEiL bundles (decision 86: the Language Reference alone). -/
+def books : List Book :=
+  [{ id := "reference", title := "The Lean Language Reference (4.35.0)",
+     authors := "The Lean developers",
+     licence := "Apache License 2.0 at repository level; the prose is not licensed separately",
+     licenceFile := "Lean-Language-Reference-Apache-2.0.txt",
+     source := "leanprover/reference-manual, tag v4.35.0, built by IDEiL's Verso pipeline",
+     sourceUrl := "https://github.com/leanprover/reference-manual/tree/v4.35.0" }]
+
+/-- The mount name of the manual when books are served with it. -/
+def manualMount : String := "manual"
+
+/-- Where the books are for a manual found at `manual` (rules 3 of `booksDir`): `none` for a
+manual in neither the bundle's nor the source tree's place. -/
+def booksBeside (manual : System.FilePath) : Option System.FilePath :=
+  let cs := (manual.normalize.toString.splitOn "/").filter (!·.isEmpty)
+  let up (n : Nat) : System.FilePath :=
+    (List.range n).foldl (fun (p : System.FilePath) _ => p.parent.getD p) manual.normalize
+  if cs.drop (cs.length - 2) == ["docs", "html-multi"] then some (up 2 / "books")
+  else if cs.drop (cs.length - 3) == ["manual", "_out", "html-multi"] then
+    some (up 3 / ".lake" / "books" / "site")
+  else none
+
+/-- The books' directory (see the module doc), from the values of `IDEIL_BOOKS` and `IDEIL_DOCS`
+and the manual's directory. -/
+def booksDirOf (books? docs? : Option String) (manual : System.FilePath) :
+    Option System.FilePath :=
+  match books? with
+  | some "off" => none
+  | some d => some d
+  | none => if docs?.isSome then none else booksBeside manual
+
+/-- The books' directory for the manual at `manual` (`booksDirOf` on the environment). -/
+def booksDir (manual : System.FilePath) : IO (Option System.FilePath) :=
+  return booksDirOf (← getEnv "IDEIL_BOOKS") (← getEnv "IDEIL_DOCS") manual
+
+/-- `s` with `&`, `<`, `>` and `"` escaped for HTML. -/
+def htmlText (s : String) : String :=
+  s.foldl (init := "") fun acc c =>
+    match c with
+    | '&' => acc ++ "&amp;"
+    | '<' => acc ++ "&lt;"
+    | '>' => acc ++ "&gt;"
+    | '"' => acc ++ "&quot;"
+    | c => acc.push c
+
+/-- The page at the documentation's root when books are served with the manual: the manual, then
+each book in `present` with its authors, licence and source ("Lean books (community)", never
+"official"), and where the other books are (Help ▸ Library). It follows the system's light or
+dark appearance. -/
+def indexPage (present : List Book) : String :=
+  let book (b : Book) : String :=
+    s!"<li><a class=\"t\" href=\"{b.id}/\">{htmlText b.title}</a>" ++
+    s!"<span class=\"d\">{htmlText b.authors}</span>" ++
+    s!"<span class=\"l\">{htmlText b.licence} " ++
+    s!"(<a href=\"{manualMount}/licenses/{b.licenceFile}\">licence text</a>). Source: " ++
+    s!"<a href=\"{b.sourceUrl}\">{htmlText b.source}</a>.</span></li>"
+  "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">" ++
+  "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" ++
+  "<title>IDEiL Documentation</title><style>" ++
+  ":root{color-scheme:light dark}body{font:15px/1.5 -apple-system,system-ui,sans-serif;" ++
+  "margin:0;background:Canvas;color:CanvasText}main{max-width:46em;margin:0 auto;" ++
+  "padding:2.5em 1.5em}h1{font-size:1.6em;margin:0 0 .2em}h2{font-size:1.05em;" ++
+  "margin:2em 0 .4em}p{margin:.3em 0}ul{list-style:none;padding:0;margin:0}" ++
+  "li{padding:.7em 0;border-top:1px solid color-mix(in srgb,CanvasText 15%,transparent)}" ++
+  "a{color:LinkText}.t{font-size:1.15em;font-weight:600}.d,.l{display:block}" ++
+  ".l,.s{opacity:.75;font-size:.9em}</style></head><body><main>" ++
+  "<h1>IDEiL Documentation</h1>" ++
+  "<p class=\"s\">Everything on this page comes with IDEiL and reads offline.</p>" ++
+  "<ul><li><a class=\"t\" href=\"manual/\">The IDEiL Manual</a>" ++
+  "<span class=\"d\">Using IDEiL, how it is built, and its API reference.</span></li></ul>" ++
+  "<h2>Lean books (community)</h2><ul>" ++ String.join (present.map book) ++ "</ul>" ++
+  "<p class=\"s\">More Lean books and games: Help ▸ Library.</p></main></body></html>\n"
+
+/-- What Help: Documentation serves for the manual at `manual` with the books in `dir?`: the
+mounts (`manual/` and each book there, `<dir>/<id>/index.html`) and the listing page, or `([], "")`
+when no book is there (the manual alone). -/
+def sitesIn (dir? : Option System.FilePath) (manual : System.FilePath) :
+    IO (List (String × System.FilePath) × String) := do
+  let some dir := dir? | return ([], "")
+  let mut present := []
+  for b in books do
+    if ← isSite (dir / b.id) then present := present ++ [b]
+  if present.isEmpty then return ([], "")
+  return ((manualMount, manual) :: present.map (fun b => (b.id, dir / b.id)), indexPage present)
+
+/-- `sitesIn` for the books `booksDir` finds. -/
+def sites (manual : System.FilePath) : IO (List (String × System.FilePath) × String) := do
+  sitesIn (← booksDir manual) manual
+
+/-- The ids of the books Help: Documentation serves with the manual (none without a manual). -/
+def servedBooks : IO (List String) := do
+  match ← locate with
+  | .error _ => return []
+  | .ok m =>
+    let (mounts, _) ← sites m
+    return (mounts.map (·.1)).filter (· != manualMount)
 
 end Ideil.Project.Docs

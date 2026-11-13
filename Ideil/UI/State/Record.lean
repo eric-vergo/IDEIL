@@ -126,6 +126,9 @@ structure SiteState where
   /-- The manual's URL once Help: Documentation served it; its web tab is the one whose `site` is
   this URL. -/
   docsUrl? : Option String := none
+  /-- The page below the documentation's URL to show once the server answers (`""`: its root;
+  `reference/` when the Library's **Open** asked for a bundled book). -/
+  docsPage : String := ""
 deriving Repr, BEq, Inhabited
 
 -- BP4 begin

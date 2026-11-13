@@ -7,7 +7,9 @@
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview stats fresh
 #        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library (default: all); trust-fsmonitor (not in the default: its
-#        row in scripts/accept.sh); codesite (not in the default: it clones and builds real projects)
+#        row in scripts/accept.sh); codesite (not in the default: it clones and builds real projects);
+#        bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default dist/test/IDEiL.app;
+#        scripts/bundle-app.sh --test runs it)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -489,6 +491,25 @@ PY
       w="$(mktemp -d /tmp/ideil-t1b-bidi.XXXXXX)"
       run bidi_markers "$w" "IDEIL_ENGINE=off" tests/fixtures/bidi.lean && rm -rf "$w" ;;
     # TR14 end
+    # LB2 begin
+    bundle-books)  # the bundled Reference offline in a bundle's own app: the listing, a link inside, the page
+      # path, no request leaving the local server, Open in Scratchpad, the tutorials link to the browser, the
+      # Library's rows; the browser log holds exactly the tutorials' address
+      app="${IDEIL_BUNDLE_APP:-$root/dist/test/IDEiL.app}"
+      if [ ! -d "$app/Contents/Resources/books/reference" ]; then
+        echo "t1b: FAIL (bundle-books: no bundled Reference in $app)"; fail=1
+      else
+        w="$(mktemp -d /tmp/ideil-t1b-bundle-books.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : > "$w/opened.txt"
+        export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
+        if run t1b_bundle_books "$w" "IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=off IDEIL_OPEN_URL=$w/open.sh BOOKS_OPENED=$w/opened.txt" tests/fixtures/ok.lean; then
+          opened="$(cat "$w/opened.txt")"
+          if [ "$opened" = "https://lean-lang.org/doc/tutorials/4.35.0/" ]; then rm -rf "$w"
+          else echo "t1b: FAIL (bundle-books: the browser got '$(echo $opened)', want the tutorials' address once)"; fail=1; fi
+        fi
+        unset GUI_DRIVE_BIN
+      fi ;;
+    # LB2 end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done

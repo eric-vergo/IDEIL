@@ -15,7 +15,9 @@ import Ideil.Core.Version
   the site in a web tab (reused when one already shows it); the terminal shows it in the
   standalone viewer (`AppJob.viewerOpen`), else the browser, as Blueprint: Open does. While a web
   tab shows the manual (`docsTab?`), the command brings that tab forward on the page it shows. The
-  activity bar's Documentation item (`PxSide.Item.docs`) runs the same command.
+  activity bar's Documentation item (`PxSide.Item.docs`) runs the same command. With the bundled
+  books (`Project.Docs.sites`) the server's root lists the manual (`manual/`) and each book
+  (`reference/`); the Library's **Open** of a bundled book shows its page (`helpDocsAt`).
 * **Help: Key Reference** is the key reference (`Command.help`, alias `helpKeys`; F1's palette
   entry), run by `RunCore`.
 * **Help: About IDEiL** (`helpAbout`) shows the product line and the version. On macOS the Help
@@ -48,15 +50,29 @@ def helpDocs (s : State) : State × Array Cmd :=
   | some w => s.activateWebTab w.id none
   | none => (s.withMessage "Opening the IDEiL documentation…", #[.io .serveDocs])
 
-/-- `AppMsg.docsServed`: open the manual at `url`, or say why there is none. -/
+/-- The documentation's page `page` (a path below its URL: `reference/`, a bundled book): the
+documentation's tab loads it when one is open, else the server is asked for and the page shown
+when it answers (`SiteState.docsPage`). -/
+def helpDocsAt (s : State) (page : String) : State × Array Cmd :=
+  match s.docsTab?, s.site.docsUrl? with
+  | some w, some u => s.activateWebTab w.id (some (u ++ page))
+  | _, _ =>
+    ({ s with site := { s.site with docsPage := page } }.withMessage
+      "Opening the IDEiL documentation…", #[.io .serveDocs])
+
+/-- `AppMsg.docsServed`: open the manual at `url` (at `SiteState.docsPage` below it when one was
+asked for), or say why there is none. -/
 def docsServedMsg (s : State) (url? : Option String) (err : String) : State × Array Cmd :=
+  let page := s.site.docsPage
+  let s := { s with site := { s.site with docsPage := "" } }
   match url? with
   | none => s.say err
   | some u =>
     let s := { s with site := { s.site with docsUrl? := some u } }
-    if s.isGui then s.openWebTab u RunHelp.docsTitle (reuse := (·.url.startsWith u)) (site := u)
-    else (s.withMessage s!"Opening the documentation viewer: {s.siteShown u [u]}",
-      #[.io (.viewerOpen u)])
+    let v := u ++ page
+    if s.isGui then s.openWebTab v RunHelp.docsTitle (reuse := (·.url.startsWith u)) (site := u)
+    else (s.withMessage s!"Opening the documentation viewer: {s.siteShown v [u]}",
+      #[.io (.viewerOpen v)])
 
 end State
 

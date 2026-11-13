@@ -26,19 +26,19 @@ toolchain = v4.34.0 (Mathlib 5ed29652)
 update-tag = v{lean}
 size = about 70 MB
 
+# not bundled yet: the book has no revision for IDEiL's Lean version (4.35.0), and three of its Type
+# Classes examples do not elaborate on it; a link until such a revision exists
 [tpil]
 title = Theorem Proving in Lean 4
 authors = Jeremy Avigad, Leonardo de Moura, Soonho Kong, Sebastian Ullrich
 group = Books
-kind = included
+kind = link
 licence = Apache-2.0
 licence-note = Apache License 2.0 at repository level; the prose is not licensed separately
 licence-url = https://github.com/leanprover/theorem_proving_in_lean4/blob/HEAD/LICENSE
 source = https://github.com/leanprover/theorem_proving_in_lean4
 page = https://lean-lang.org/theorem_proving_in_lean4/
-ref = 4e28129fdd58037f8f5857548d5e99fe4fb0cc57
-toolchain = v4.35.0 (book), v4.34.0 (examples)
-size = 56 MB built
+note = A link for now: it will be bundled when a revision for this Lean version exists
 
 [reference]
 title = The Lean Language Reference (4.35.0)

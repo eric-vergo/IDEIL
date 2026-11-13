@@ -870,6 +870,9 @@ test_libs
   -- LB3 begin
   | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- LB2 begin
+  | DocsBooksTests DocsBooks  -- the bundled books in Help: Documentation and the Library
+  -- LB2 end
   -- FX5 begin
   | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
