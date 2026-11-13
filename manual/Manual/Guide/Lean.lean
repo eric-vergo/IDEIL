@@ -56,6 +56,29 @@ version; after a build that IDEiL ran itself it restarts on its own when the fil
 When you change a file's `import` lines, Lean has to load the imports again, which takes a
 moment (and, for Mathlib, a few seconds).
 
+## A Worker per Open File
+%%%
+tag := "engine-workers"
+%%%
+
+Each open Lean file has its own engine process (a *worker*), as with Lean's server in VS Code. It
+is started the first time the tab is shown and kept until you close the tab. Coming back to a
+file — another tab, the other editor group, {menu}[Go ▸ Back] after Go to Definition into another
+file of the project — shows it as it was, checked, without checking it again. A worker whose file
+is not shown runs at a lower priority, so it never slows down the one you are working in.
+
+There is no memory limit: each worker keeps its file's imports in memory (several gigabytes for a
+file that imports Mathlib), so memory grows with the open tabs, and closing a tab frees its
+worker's. With more than one worker the engine's status item shows how many there are and their
+memory together, for example `supervised ✓ (pid 4711, 3 workers) rss=9312M`; resting the pointer on
+it lists each worker's file and size, and {cmd}[Lean: Show Engine Workers] shows the same list on
+the message line (in both the window and the terminal).
+
+When a worker stops (it crashed, or it was killed from outside), a new one takes its place for
+that file at once, with your unsaved changes. Until it has checked the file again, the errors and
+warnings shown are the ones from before, the status item says `stale` (`supervised ⟳ stale`) and
+the message line says that the worker was restarted.
+
 # Diagnostics
 %%%
 tag := "diagnostics"

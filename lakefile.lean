@@ -597,6 +597,9 @@ test_libs
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end
+  -- FE2 begin
+  | ParityHarnessTests ParityHarness  -- the parity runner's script step and probe
+  -- FE2 end
   -- FE6 begin
   | FramePaceTests FramePace  -- the frame loop's pace decision and its event poll
   -- FE6 end
@@ -615,6 +618,9 @@ test_libs
   -- EN5b begin
   | LakeReuseTests LakeReuse LakeReuseProbe  -- the Lake lookup reused across a project's files
   -- EN5b end
+  -- EN6 begin
+  | DocumentPoolTests DocumentPool  -- a worker per open tab, kept until the tab closes
+  -- EN6 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end

@@ -31,8 +31,10 @@ tag := "api-Ideil.UI.EngineBridge.Types-types"
 
 {apiDecl Ideil.UI.EngineBridge.BpRun}
 
-{apiDecl Ideil.UI.EngineBridge.Shared}
-
 {apiDecl Ideil.UI.EngineBridge.Local}
+
+{apiDecl Ideil.UI.EngineBridge.DocMember}
+
+{apiDecl Ideil.UI.EngineBridge.Shared}
 
 {apiDecl Ideil.UI.EngineBridge.Bridge}

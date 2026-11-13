@@ -270,7 +270,7 @@ for f in $flows; do
           sleep 0.05
         done
       }
-      tenv="IDEIL_ENGINE=supervised IDEIL_GIT=on PATH=$w/shim:$ELAN_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces: GUI_DRIVE_ENV is split at them
+      tenv="IDEIL_ENGINE=supervised IDEIL_GIT=on PATH=$w/shim:${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin:$ELAN_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces: GUI_DRIVE_ENV is split at them
       trust_sample "$w/children-restricted.txt" & sp=$!
       run tr6_trust_restricted "$w/proj" "$tenv IDEIL_TRUST=$w/trust-empty" "$w/src/Marker.lean" "$w/src/README.md"; rr=$?
       wait "$sp"
@@ -326,7 +326,7 @@ for f in $flows; do
         rm -f "$w/marks/fsmonitor"
         printf '#!/bin/sh\necho "$*" >> "%s/git.log"\nexec %s "$@"\n' "$w" "$(command -v git)" > "$w/shim/git"; chmod +x "$w/shim/git"
         : > "$w/trust-empty"; printf '%s\n' "$w/repo" > "$w/trust"
-        fenv="IDEIL_ENGINE=off IDEIL_GIT=on PATH=$w/shim:$ELAN_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces: GUI_DRIVE_ENV is split at them
+        fenv="IDEIL_ENGINE=off IDEIL_GIT=on PATH=$w/shim:${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin:$ELAN_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces: GUI_DRIVE_ENV is split at them
         if run tr8_trust_fsmonitor_restricted "$w/repo" "$fenv IDEIL_TRUST=$w/trust-empty" "$w/repo" "$w/src/README.md"; then
           gitcalls="$([ -f "$w/git.log" ] && wc -l < "$w/git.log" | tr -d ' ' || echo 0)"
           if [ "$gitcalls" != 0 ] || [ -e "$w/marks/fsmonitor" ]; then

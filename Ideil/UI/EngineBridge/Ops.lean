@@ -13,6 +13,12 @@ flight, on a dedicated task), `openOp`, `switchOp`, `new`, and the document hook
 `onDocSwitched`, `onDocChanged`, `onSaved`, `onRestart` and `onQuit`. They record what `poll`
 must do or start an op; only `onQuit` waits, at most 3 s, for the op in flight.
 
+The supervised engine runs one worker per open document, kept in the document pool
+(`Shared.pool`, `Ideil.Engine.Pool`): `openOp` adds a new engine to it, `switchOp` makes the
+document's own engine the active one again instead of elaborating the file anew, and
+`onDocSwitched` keeps the view state of the document left beside its engine (`DocMember.snap`), so
+the return restores it. `closeMember` stops the engine of a document no tab holds any more.
+
 ## Implementation notes
 
 Every op ends by incrementing `Shared.opEpoch` (also when it threw), so a background answer
@@ -52,10 +58,43 @@ def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) : IO Unit := do
       br.sh.opEpoch.modify (· + 1)
       br.sh.opBusy.set false
 
+/-- How engines of `kind` enter the document pool: the supervised engine one worker per document;
+the embedded engine (one per process: `Lean.initSearchPath` is process-global) and the external
+engine (re-pointed at each file of its workspace) stay outside it (`none`). -/
+def poolSharing : EngineKind → Option Engine.Sharing
+  | .supervised => some .perDocument
+  | .embedded | .external => none
+
+/-- The pool key of `abs` for an engine of `kind` in workspace `root?`; `none` for a kind outside
+the pool. -/
+def poolKey (kind : EngineKind) (abs : System.FilePath) (root? : Option System.FilePath) :
+    Option String :=
+  (poolSharing kind).map fun sh => Engine.keyFor sh abs root?
+
+/-- The pool key's path for document `path`: absolute, symbolic links resolved, so `/tmp/p` and
+`/private/tmp/p` (a tab opened by name and one reached by Go to Definition) share one engine. -/
+def docKey (path : System.FilePath) : IO System.FilePath := do
+  realOr (← Project.absolutize path)
+
+/-- Records `text` as what the engine of document `abs` holds (its pool member, if any). -/
+def noteText (br : Bridge) (abs : System.FilePath) (text : String) : IO Unit := do
+  let k := (← docKey abs).toString
+  br.sh.pool.modify (·.modifyState k fun m => { m with text })
+
+/-- The active engine is no longer the active document's: its refs are cleared (the engine itself
+stays in the pool, or was shut down by the caller). -/
+def detach (br : Bridge) : IO Unit := do
+  br.sh.engine.set none
+  br.sh.engineTag.set none
+  br.sh.engineDoc.set none
+
 /-- Create the engine (if needed) and open the document with `text`. A folder in restricted
-mode gets no engine: the refusal is the op's error, never a fallback to another engine. -/
+mode gets no engine: the refusal is the op's error, never a fallback to another engine. A new
+engine of a pooled kind (`poolSharing`) joins the pool under the document's key; a member it
+replaces is shut down. -/
 def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String) :
     Option Engine.Engine → IO Unit := fun eng? => do
+  let abs ← Project.absolutize path
   let eng ← match eng? with
     | some e => pure e
     | none =>
@@ -72,11 +111,17 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
       br.sh.project.set (some info)
       br.sh.engine.set (some e)
       -- the workspace of the file's package
-      br.sh.engineTag.set (some (kind, (← Project.engineWorkspace? path).map (·.root)))
+      let root := (← Project.engineWorkspace? path).map (·.root)
+      br.sh.engineTag.set (some (kind, root))
+      if let some key := poolKey kind (← docKey abs) root then
+        let m : Engine.Pool.Member DocMember :=
+          { key, engine := e, state := { kind, root, info, text, shown := abs.toString } }
+        let old? ← br.sh.pool.modifyGet fun p => let (p', o?) := p.insert m; (o?, p')
+        if let some old := old? then try old.engine.shutdown catch _ => pure ()
       pure e
-  let abs ← Project.absolutize path
   eng.openDoc abs text
   br.sh.engineDoc.set (some abs)
+  noteText br abs text
 
 /-- Whether a tab switch goes back to the document the engine (same kind, same Lake workspace)
 already has open (Lean → Markdown → Lean). Such a switch re-sends the text as an `update`
@@ -87,14 +132,41 @@ def switchKeepsDoc (tag : Option (EngineKind × Option System.FilePath))
     (abs : System.FilePath) : Bool :=
   tag == some (kind, root) && engineDoc == some abs
 
-/-- The tab switch op: the same engine kind in the same Lake workspace is re-pointed at `path`
-(`openDoc`, a fresh elaboration, or an `update` when it already has that document open:
-`switchKeepsDoc`); otherwise the old engine is shut down and a new
-one created (`Lean.initSearchPath` is process-global, so one engine follows the tab). -/
-def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String) :
-    Option Engine.Engine → IO Unit := fun eng? => do
+/-- The tab switch op. The active engine of a pooled kind stays in the pool with its project
+(its parked level is the poll's: `poolUpkeep`). The document's own pooled engine, when the pool
+has one, becomes the active engine again: nothing is elaborated, only a text that changed since
+the tab was left is sent (`update` at `version`). Otherwise the same engine kind in the same Lake
+workspace is re-pointed at `path` (`openDoc`, a fresh elaboration, or an `update` when it already
+has that document open: `switchKeepsDoc`); else the old engine is shut down and a new one created
+(`Lean.initSearchPath` is process-global, so one embedded engine follows the tab). -/
+def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String)
+    (version : Nat := 0) : Option Engine.Engine → IO Unit := fun eng? => do
   let root := (← Project.engineWorkspace? path).map (·.root)
   let abs ← Project.absolutize path
+  -- the active engine of a pooled kind leaves the front: kept, with its project
+  if let (some _, some (k, _)) := (eng?, ← br.sh.engineTag.get) then
+    if (poolSharing k).isSome then
+      if let some d ← br.sh.engineDoc.get then
+        if let some info ← br.sh.project.get then
+          let k := (← docKey d).toString
+          br.sh.pool.modify (·.modifyState k fun m => { m with info })
+      detach br
+  let eng? ← br.sh.engine.get
+  if let some key := poolKey kind (← docKey abs) root then
+    if let some m := (← br.sh.pool.get).find? key then
+      if m.state.kind == kind then
+        -- the document's own engine: it holds the elaborated file
+        br.sh.engine.set (some m.engine)
+        br.sh.engineTag.set (some (kind, m.state.root))
+        br.sh.engineDoc.set (some abs)
+        br.sh.project.set (some m.state.info)
+        -- shown again: active at once (the poll's upkeep parks what is no longer shown)
+        m.engine.setParked false
+        br.sh.pool.modify (·.setLevel key false)
+        if m.state.text != text then
+          m.engine.update version text
+          noteText br abs text
+        return
   match eng?, ← br.sh.engineTag.get with
   | some e, some (k, r) =>
     if switchKeepsDoc (some (k, r)) (← br.sh.engineDoc.get) kind root abs then e.update 0 text
@@ -107,13 +179,22 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
         if ← engineAllowed abs then br.sh.project.set (some (← info.recheck abs))
     else
       e.shutdown
-      br.sh.engine.set none
+      detach br
       openOp br kind path text none
   | some e, none =>
     e.shutdown
-    br.sh.engine.set none
+    detach br
     openOp br kind path text none
   | none, _ => openOp br kind path text none
+
+/-- Takes the member under `key` out of the pool and shuts its engine down on a background task
+(a worker's orderly shutdown waits for its answer); the active refs are cleared when it was the
+active engine. Nothing when the pool has no such member. -/
+def closeMember (br : Bridge) (key : String) : IO Unit := do
+  let some m ← br.sh.pool.modifyGet (fun p => let (p', m?) := p.erase key; (m?, p')) | return
+  if let some d ← br.sh.engineDoc.get then
+    if (← docKey d).toString == key then detach br
+  let _ ← IO.asTask (prio := .dedicated) (try m.engine.shutdown catch _ => pure ())
 
 /-- A bridge for `cfg` whose first document is `path`: no engine yet (`onOpen` creates it), every
 flag clear. -/
@@ -145,7 +226,7 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     verdictAnswer := ← IO.mkRef none
     supervisedFailed := ← IO.mkRef none
     blueprintInfo := ← IO.mkRef none, blueprintRoot := ← IO.mkRef none, serve := ← IO.mkRef none
-    bpSeq := ← IO.mkRef 0, bpRun := ← IO.mkRef none }
+    bpSeq := ← IO.mkRef 0, bpRun := ← IO.mkRef none, pool := ← IO.mkRef {} }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets), unreadable, a language without
@@ -189,6 +270,12 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   let restricted ← if noEngineFor s then pure false else pure !(← engineAllowed path)
   let noEngine := noEngineFor s || restricted
   let l0 ← br.loc.get
+  -- the document left keeps its view state beside its pooled engine, for the return
+  if !l0.noEngine && (poolSharing l0.kind).isSome then
+    let key := (← docKey l0.path).toString
+    br.sh.pool.modify (·.modifyState key fun m => { m with snap := some l0 })
+  -- a document now in restricted mode loses the engine it had
+  if restricted then closeMember br (← docKey path).toString
   let (kind, msg) ← if noEngine then pure (l0.kind, "") else kindFor br.cfg path
   let kind ← effKind br kind
   br.loc.set { l0 with
@@ -202,7 +289,10 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     -- (`initialKernelLabel`, `check: -`) by the next `poll`, then the new tab's check runs
     restartAt := none, kernelLabelSent := false,
     projectShown := false, toolchainTag := "", projectWarning := false,
-    lastDecl? := none, lastRoute? := none, lastVerdict? := none, lastProgress := none }
+    lastDecl? := none, lastRoute? := none, lastVerdict? := none, lastProgress := none,
+    -- the labels and the stale mark are the previous document's (`restoreDoc` brings a kept
+    -- document's back)
+    lastKernelLabel := none, lastCheckLabel := none, staleUntilIdle := false }
 
 /-- `Hooks.onDocChanged`: remember the buffer and the time; `poll` sends it after the
 debounce. -/
@@ -235,7 +325,8 @@ def onRestart (br : Bridge) (_s : State) : IO Unit := do
   br.loc.modify fun l => { l with armed := true, restartAt := some now }
 
 /-- `Hooks.onQuit`: end the blueprint server and builds, wait at most 3 s for the op in flight,
-shut the engine down and kill every process the app started. -/
+shut the engines down (the active one and every kept one, side by side) and kill every process
+the app started. -/
 def onQuit (br : Bridge) : IO Unit := do
   -- every process the app started (the worker and the `lake` / `git` it runs),
   -- found now, while they are still our descendants, and killed after the shutdown
@@ -247,8 +338,13 @@ def onQuit (br : Bridge) : IO Unit := do
   let deadline := (← IO.monoMsNow) + 3000
   while (← br.sh.opBusy.get) && (← IO.monoMsNow) < deadline do
     IO.sleep 10
-  if let some e ← br.sh.engine.get then
-    e.shutdown
+  -- the active engine and every kept one, side by side
+  let kept := (← br.sh.pool.get).members.map (·.engine)
+  let active ← br.sh.engine.get
+  let pooled := (← br.sh.engineTag.get).any fun (k, _) => (poolSharing k).isSome
+  let extra := if pooled then #[] else active.toArray
+  br.sh.pool.set {}
+  Engine.shutdownAll (kept ++ extra)
   Ideil.Rt.IO.killAll kids
 
 end EngineBridge

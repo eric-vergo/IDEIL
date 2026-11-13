@@ -21,6 +21,11 @@
 #            of big5k): 40 notches 30 ms apart; four bursts of 5 notches in one frame 500 ms apart; 100
 #            precise 1-point deltas 8 ms apart (GLFW: 0.1 step each); a trackpad swipe with its momentum
 #            tail (72 precise deltas, 8 ms apart, 180.7 points in all)
+#   wheel-stream   240 notches at the display's rate (8.333 ms apart: 120 Hz) through GLFW's input: the frames
+#            per second while the view moves (M2)
+#   taps-long        40 taps 400 ms apart (as taps; enough woken samples for an input-to-swap p95, M3)
+#   idle-step, idle-wait, idle-none   as idle, on a script that is still running: inside an `idle` step (no
+#            frames asked for), inside a plain `wait` (a frame every refresh), and with no steps at all (M9)
 #   drag     a pointer stream through GLFW's input: a press on the text of big5k, 100 drags 8 ms apart (125 a
 #            second, a 120 Hz mouse's rate) selecting down and right, a release: frames while the view moves
 #            with input, and input to swap under a stream
@@ -28,6 +33,7 @@
 #            time (ps, the worker excluded) over 10 s while nothing happens, in <out>/<name>.cpu (ms and
 #            percent of a core), with the frames drawn meanwhile in the trace; idle-web the same with
 #            Help > Documentation open on a copy of tests/fixtures/web-site (the app idles on the page)
+#   IDLE_SETTLE=<s>, IDLE_SECS=<s>: the idle runs' quiet time before the CPU sample (default 12) and its length (10).
 #   FEEL_SETTLE=<s>: seconds from launch to the first resize step (default 4; more on a loaded machine,
 #            so the script has placed the caret first); the resize runs' timeouts grow with it.
 #   FEEL_REFRESH=<hz>: pace the frames at that rate instead of the display's (IDEIL_GUI_REFRESH; a 60 Hz
@@ -63,6 +69,8 @@ take_lock() {
 held=0
 trap '[ "$held" = 1 ] && rm -rf "$lock"; rm -rf "$scratch"' EXIT
 bin="${FEEL_BIN:-$root/.lake/build/bin/ideil-gui}"
+# shellcheck source=/dev/null
+source "$root/scripts/env.sh"  # the checkout's toolchain first on PATH, never elan's default
 [ -n "${FEEL_BIN:-}" ] || (cd "$root" && lake build ideil-gui >/dev/null) || { echo "feel-baseline: build failed"; exit 1; }
 # the 260-column fixture
 for i in $(seq 1 400); do printf -- '-- line %03d %s\n' "$i" "$(printf 'abcdefghij%.0s' $(seq 1 25))"; done > "$scratch/wide.lean"
@@ -105,12 +113,12 @@ cpu_lines() {
   sleep "${IDLE_SETTLE:-12}"; local d p; d="$(dirname "$1")"
   p="$(pgrep -f "$d/ok.lean" | while read -r q; do [ "$(ps -o comm= -p "$q" | xargs basename)" = "$(basename "$bin")" ] && echo "$q"; done | head -1)"
   [ -n "$p" ] || { echo "no app" > "$1.cpu"; return; }
-  local c0 c1; c0="$(ps -o time= -p "$p")"; sleep 10; c1="$(ps -o time= -p "$p")"
+  local c0 c1 w="${IDLE_SECS:-10}"; c0="$(ps -o time= -p "$p")"; sleep "$w"; c1="$(ps -o time= -p "$p")"
   python3 -I -c '
 import sys
 cs = lambda t: sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.strip().split(":"))))
 ms = round((cs(sys.argv[2]) - cs(sys.argv[1])) * 1000)
-print("cpu_ms_in_10s=%d percent=%.2f pid=%s" % (ms, ms / 100, sys.argv[3]))' "$c0" "$c1" "$p" > "$1.cpu"
+print("cpu_ms_in_%ss=%d percent=%.2f pid=%s" % (sys.argv[4], ms, ms / 10 / float(sys.argv[4]), sys.argv[3]))' "$c0" "$c1" "$p" "$w" > "$1.cpu"
 }
 # The wheel scenarios' inject lines (GLFW dy > 0 is up; `l` lines, `p` precise points; ms 0: one frame).
 # notch_lines <file>: 40 single notches down, 30 ms apart.
@@ -120,6 +128,10 @@ burst_lines() { sleep "${FEEL_SETTLE:-4}"; for i in 1 2 3 4; do echo "wheel 500 
 # precise_lines <file>: 100 precise 1-point deltas, 8 ms apart.
 precise_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(for i in $(seq 1 100); do printf '0,-1 '; done)" >> "$1"; }
 # trackpad_lines <file>: a trackpad swipe and its momentum tail, precise points 8 ms apart.
+# stream_lines <file>: 240 notches down at 120 Hz.
+stream_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 l 8.333 $(for i in $(seq 1 240); do printf '0,-1 '; done)" >> "$1"; }
+# taps_long_lines <file>: 40 taps on text rows, 400 ms apart.
+taps_long_lines() { sleep 3; for i in $(seq 1 40); do echo "tap 420 $((150 + i % 12 * 20)) 8 1" >> "$1"; sleep 0.4; done; }
 trackpad_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(python3 -I -c '
 sw = [0.5, 1.5, 3, 6, 9.5, 14, 18, 22, 20, 16, 12, 8, 4.5, 2, 1]
 tl = [d for d in ((300 * 93 ** k // 100 ** k + 5) // 10 / 10 for k in range(60)) if d > 0]
@@ -140,11 +152,13 @@ resize_script 200 0 | sed 's/^resize 1500 900 pt$/resize 900 900 pt/' > "$scratc
 { resize_script 200 0; echo "menu View Split Editor Right"; echo "wait 300"; echo "key C-Home"; echo "key End"
   for i in $(seq 1 60); do echo "key Left"; done; echo "wait 300"; } > "$scratch/rs.txt"
 
+printf 'wait 300\nidle 60000\nquit\n' > "$scratch/idle-step.txt"; printf 'wait 300\nwait 60000\nquit\n' > "$scratch/idle-wait.txt"
+: > "$scratch/idle-none.txt"
 printf 'wait 300\n' > "$scratch/idle-ed.txt"; printf 'wait 1500\nmenu Help Documentation\n' > "$scratch/idle-web.txt"
 cp -R "$root/tests/fixtures/web-site" "$scratch/docs"
 # idle_run <name> <script>: the CPU sample's line joins the figures (<out>/<name>.cpu)
 idle_run() {
-  TIMEOUT=$(( ${IDLE_SETTLE:-12} + 14 )) drive "$1" "$2" "$root/tests/fixtures/ok.lean" cpu_lines
+  TIMEOUT=$(( ${IDLE_SETTLE:-12} + ${IDLE_SECS:-10} + 4 )) drive "$1" "$2" "$root/tests/fixtures/ok.lean" cpu_lines
   cp "$scratch/$1/inject.txt.cpu" "$out/$1.cpu" 2>/dev/null; echo "feel-baseline: $1: $(cat "$out/$1.cpu" 2>/dev/null)"
 }
 take_lock
@@ -154,6 +168,8 @@ for s in $want; do
     type) drive type "$scratch/type.txt" "$root/tests/fixtures/big5k.lean" ;;
     wheel) drive wheel "$scratch/wheel.txt" "$root/tests/fixtures/big5k.lean" ;;
     taps) TIMEOUT=14 drive taps "$scratch/idle.txt" "$root/tests/fixtures/big5k.lean" taps_lines ;;
+    taps-long) TIMEOUT=24 drive taps-long "$scratch/idle.txt" "$root/tests/fixtures/big5k.lean" taps_long_lines ;;
+    wheel-stream) TIMEOUT=12 drive wheel-stream "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" stream_lines ;;
     resize-c5) TIMEOUT=9 drive resize-c5 "$scratch/r5.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-c200) TIMEOUT=9 drive resize-c200 "$scratch/r200.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-info) TIMEOUT=9 drive resize-info "$scratch/ri.txt" "$scratch/wide.lean" shrink_lines ;;
@@ -166,6 +182,7 @@ for s in $want; do
     wheel-trackpad) TIMEOUT=14 drive wheel-trackpad "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" trackpad_lines ;;
     drag) TIMEOUT=10 drive drag "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" drag_lines ;;
     idle) RUN_ENV="IDEIL_DOCS=off" idle_run idle "$scratch/idle-ed.txt" ;;
+    idle-step|idle-wait|idle-none) RUN_ENV="IDEIL_DOCS=off" idle_run "$s" "$scratch/$s.txt" ;;
     idle-web) RUN_ENV="IDEIL_DOCS=$scratch/docs" idle_run idle-web "$scratch/idle-web.txt" ;;
     *) echo "feel-baseline: unknown scenario $s"; exit 2 ;;
   esac

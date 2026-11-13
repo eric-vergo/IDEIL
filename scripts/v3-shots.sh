@@ -24,7 +24,6 @@ script="$(cd "$(dirname "${1:-$root/tests/gui/v3_reference_mouse.txt}")" && pwd)
 out="${2:-/tmp/ideil-v3-shots.$(basename "$root")}"
 mkdir -p "$out"
 cd "$root" || exit 2
-export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 [ "$(uname -s)" = "Darwin" ] || { echo "v3-shots: SKIP (not macOS)"; exit 0; }
 [ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui >/dev/null || { echo "v3-shots: FAIL (build)"; exit 1; }
 work="$(mktemp -d /tmp/ideil-v3-review.XXXXXX)"

@@ -220,6 +220,25 @@ the first open: in a hidden instance that is a timeout. The suites are opted in 
 - The gate `scripts/trust-suites-check.py` (`qa.sh` stage `trust-suites`) fails when a script starts `ideil`,
   `ideil-gui` or the bundle without going through this set-up, or a Lean test main does not set it up.
 
+### The toolchain of the suites (TR5)
+
+No suite depends on the toolchain `elan default` names (`docs/decisions/WP7-TR5-suite-toolchain.md`):
+
+- `scripts/env.sh`, which `scripts/home-isolate.sh` sources (Python: `home_isolate.pin_toolchain`, called by
+  `isolate()`), reads the checkout's `lean-toolchain` and puts that toolchain's `bin`
+  (`$ELAN_HOME/toolchains/leanprover--lean4---v4.35.0/bin`, exported as `IDEIL_SUITE_TOOLCHAIN_DIR`) first on
+  PATH, elan's proxies after it. elan is not asked, so a bare `lean` or `lake` in a suite is IDEiL's toolchain
+  wherever it runs. **A new test needs nothing** as long as its script goes through that set-up.
+- **A fixture on another toolchain** (`tests/fixtures/oldtc`, `tests/fixtures/beam436`) names it in its own
+  `lean-toolchain`; its test runs that toolchain by full path: `tc="$(ideil_toolchain_dir "$(cat
+  <fixture>/lean-toolchain)")"` in shell, `home_isolate.toolchain_dir(name)` in Python, and skips with the
+  toolchain's name when it is not installed. Never `elan toolchain list`, never a bare `lake` in such a fixture.
+- A project a test makes on the fly gets a `lean-toolchain` too; a PATH a test builds by hand keeps
+  `$IDEIL_SUITE_TOOLCHAIN_DIR/bin` before elan's.
+- The gate `scripts/toolchain-suites-check.py` (`qa.sh` stage `toolchain-suites`) fails on each of these; the
+  proof `scripts/elan-default-check.sh` (`accept.sh` row `elan-default`) runs `qa.sh --quick` and the engine suite
+  under a scratch `ELAN_HOME` whose default is the 4.36 toolchain; `--probe` runs only its two quick probes.
+
 ## Disk and crash dumps (round 6 X1)
 
 On 2026-11-11 the disk filled: `~/Library/Application Support/Code/Crashpad` held 589 GiB in 465 dumps
@@ -330,6 +349,8 @@ Script syntax (`IdeilGui/Script.lean`), one step per line:
 ```
 # comment
 wait <ms>                    hold the following steps for <ms> (wall clock)
+idle <ms>                    as wait, but no frames are asked for meanwhile (the loop idles as
+                             without a script: measure idle CPU inside it or after the last step)
 key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter, Esc, Tab, BS, Del,
                              Up/Down/Left/Right, Home/End, PgUp/PgDn, Space, Slash, Minus, a single
                              character; prefixes C- S- A- in any order (the tests/pty/harness_py.py
@@ -469,7 +490,7 @@ mouse <kind> @text:<s>[#n]          press where the frame's cells show <s> (`_` 
 mouse <kind> @chrome:<s>            press on the first pixel chrome label containing <s>
 ```
 
-Probe keys (`IdeilGui/Probe.lean`): `tab title file kind cursor line lines dirty readonly diags tabs
+Probe keys (`IdeilGui/Probe.lean`): `tab title file kind cursor line lines dirty readonly diags progress tabs
 tabs2 group docs focus mode overlay message clipboard panel sidebar infoview prefs pinned paused
 goals webtabs freshness screen chrome targets site picksel` (round 6 F-2: the blueprint server's URL, the
 quick pick's selected row), `target <name>`, `filecount <path|$VAR> <text>`,

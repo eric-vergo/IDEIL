@@ -8,7 +8,7 @@
 # and peak RSS, the ratios engine / lean (and the median of the ratios of adjacent runs), and whether both report the same diagnostics at the same
 # positions (start line:column and severity; lean's column is 0-based, the engine's 1-based).
 #
-#   scripts/elab-parity.sh [--runs N] [--engine BIN] [--gate] [--no-lock] PROJECT [FILE ...]
+#   scripts/elab-parity.sh [--runs N] [--engine BIN] [--server] [--gate] [--no-lock] PROJECT [FILE ...]
 #
 # PROJECT is a built Lake project (an APFS copy of /tmp/pnt7, never the original); FILE paths are
 # relative to it. Without files the six reference files of PrimeNumberTheoremAnd are used.
@@ -18,6 +18,10 @@
 # (mkdir; retried every 10 s; owner file "<ELAB_PARITY_OWNER or elab-parity> pid <pid>"), and removes
 # it after that file, also on failure or interrupt. A lock older than 30 minutes whose owner pid is
 # gone is removed. --no-lock skips this (for runs outside any shared machine).
+# --server: a third run per round, `lake env lean` with the language server's options
+# (-Dinternal.cmdlineSnapshots=false -DElab.inServer=true, what the editor's server runs), the reference the
+# elaboration target is measured against (owner decision 55); the median line adds "leansrv wall <s> ratio-server
+# <engine / leansrv>" and --gate then compares against it (plain lean stays the second column).
 # --gate: exit 1 unless the large files (Wiener, Erdos392, ZetaAppendix) are within 1.1x of lean's
 # median wall time, the other files within 1.2x, ZetaAppendix's user + sys within 1.3x, and every
 # file's diagnostics match. Output of each run is kept under $ELAB_PARITY_OUT (default
@@ -27,18 +31,19 @@
 set -u
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-runs=5; eng="$here/.lake/build/bin/ideil-engine"; gate=0; lock=1
+runs=5; eng="$here/.lake/build/bin/ideil-engine"; gate=0; lock=1; server=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --runs) runs="$2"; shift 2 ;;
     --engine) eng="$2"; shift 2 ;;
     --gate) gate=1; shift ;;
+    --server) server=1; shift ;;
     --no-lock) lock=0; shift ;;
-    -h|--help) sed -n '4,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,30p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
-[ $# -ge 1 ] || { sed -n '4,26p' "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n '4,30p' "$0"; exit 2; }
 proj="$1"; shift
 [ -x "$eng" ] || { echo "elab-parity: no engine at $eng" >&2; exit 2; }
 cd "$proj" || exit 2
@@ -110,6 +115,7 @@ for f in "$@"; do
   echo "## $f"
   for k in $(seq 1 "$runs"); do
     one lean "$f" "$k" "$lake" env lean "$f" | tee -a "$log"
+    [ $server = 1 ] && one leansrv "$f" "$k" "$lake" env lean -Dinternal.cmdlineSnapshots=false -DElab.inServer=true "$f" | tee -a "$log"
     one ideil "$f" "$k" "$eng" --engine supervised --timeout 1800000 --diags "$f" | tee -a "$log"
   done
   drop_lock
@@ -117,7 +123,7 @@ for f in "$@"; do
   positions lean "$f" "$b.lean.1.out" >"$b.lean.pos"; positions ideil "$f" "$b.ideil.1.out" >"$b.ideil.pos"
   nerr=$(grep -c ' error$' "$b.lean.pos"); same=yes
   cmp -s "$b.lean.pos" "$b.ideil.pos" || same=no
-  for lab in lean ideil; do
+  for lab in lean leansrv ideil; do
     grep "^run $lab " "$log" >"$b.$lab.rows"
   done
   wl=$(field wall <"$b.lean.rows" | median); wi=$(field wall <"$b.ideil.rows" | median)
@@ -132,17 +138,22 @@ for f in "$@"; do
   pratio=$(paste <(field wall <"$b.lean.rows") <(field wall <"$b.ideil.rows") |
     awk '{printf "%.4f\n", $2/$1}' | median)
   cratio=$(awk -v a="$ci" -v b="$cl" 'BEGIN{printf "%.2f", a/b}')
+  srv=""; gratio="$ratio"
+  if [ $server = 1 ]; then
+    ws=$(field wall <"$b.leansrv.rows" | median); gratio=$(awk -v a="$wi" -v b="$ws" 'BEGIN{printf "%.2f", a/b}')
+    srv=" | leansrv wall $ws ratio-server $gratio"
+  fi
   echo "median $(basename "$f") lean wall $wl ($spl) ideil wall $wi ($spi) ratio $ratio" \
     "(pairs $(printf '%.2f' "$pratio")) |" \
     "user+sys lean $cl ideil $ci ratio $cratio | sys lean $sl ideil $si |" \
-    "rss MB lean $rl ideil $ri | diagnostics same=$same errors=$nerr"
+    "rss MB lean $rl ideil $ri | diagnostics same=$same errors=$nerr$srv"
   [ $same = yes ] || diff "$b.lean.pos" "$b.ideil.pos" | head -10 | sed 's/^/  diag /'
   if [ $gate = 1 ]; then
     case "$f" in
       *Wiener.lean|*Erdos392.lean|*ZetaAppendix.lean) lim=1.10 ;;
       *) lim=1.20 ;;
     esac
-    awk -v r="$ratio" -v l="$lim" 'BEGIN{exit !(r > l)}' && { echo "GATE FAIL $f: wall ratio $ratio > $lim"; fail=1; }
+    awk -v r="$gratio" -v l="$lim" 'BEGIN{exit !(r > l)}' && { echo "GATE FAIL $f: wall ratio $gratio > $lim"; fail=1; }
     case "$f" in *ZetaAppendix.lean)
       awk -v r="$cratio" 'BEGIN{exit !(r > 1.30)}' && { echo "GATE FAIL $f: user+sys ratio $cratio > 1.30"; fail=1; } ;;
     esac

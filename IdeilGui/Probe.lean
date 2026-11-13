@@ -22,11 +22,15 @@ the text on screen, the named targets) instead of on pixels.
   path, its kind.
 * `cursor`, `line`, `lines`: `line:col` (1-based), the cursor line's text, the line count.
 * `dirty`, `readonly`, `diags`: `true` / `false`, the diagnostics count.
+* `progress`: `line <n>` while the engine elaborates line n of the file (1-based), `idle`
+  otherwise (also before the file's worker reported anything).
 * `tabs`, `tabs2`, `group`, `docs`: the focused group's tab names (`*` = dirty) joined by ` | `,
   the other group's, the focused group's index, the tab count.
 * `focus`, `mode`, `overlay`: `editor` / `sidebar` / …; the mode; `none`,
   `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]`, `popup`.
 * `message`, `clipboard`: the message (the toast's text), the internal clipboard.
+* `engine`, `workers`: the status bar's engine label, and the engine workers kept for the open
+  documents with their memory (`EngineWorkers.message`).
 * `refs`, `refcount`: the References tab's rows as `<path>:<line>:<col>` (1-based; `!` after a
   row of a file edited since its build), `; `-joined; their number.
 * `panel`, `sidebar`, `infoview`, `prefs`: the panel's tab and height (`hidden`), the side bar /
@@ -141,6 +145,8 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["dirty"] => b2s s.doc.dirty
   | ["readonly"] => b2s s.readOnly
   | ["diags"] => toString s.diagnostics.size
+  -- the engine's progress: the line it elaborates (1-based) while busy, `idle` otherwise
+  | ["progress"] => match s.cur.progressLine with | some n => s!"line {n + 1}" | none => "idle"
   | ["tabs"] => tabList s.docs
   | ["tabs2"] => (s.other?.map (tabList ·.docs)).getD "(no split)"
   | ["group"] => toString s.activeGroup
@@ -149,6 +155,8 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["mode"] => (reprStr s.mode).replace "Ideil.UI.Mode." ""
   | ["overlay"] => overlayText s
   | ["message"] => s.message
+  | ["engine"] => s.engineLabel
+  | ["workers"] => EngineWorkers.message s
   | ["clipboard"] => s.clipboard
   -- the References tab's rows: `<file>:<line>:<col>` (1-based), `!` after a stale file's
   | ["refs"] => "; ".intercalate (s.panel.refs.toList.map fun e =>

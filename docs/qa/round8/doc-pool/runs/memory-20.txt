@@ -1,0 +1,61 @@
+   2627 expect ok: tab = Rectangle.lean
+  57068 expect ok: engine ~ supervised ✓
+  57094 expect ok: overlay ~ pick
+  57421 expect ok: file ~ Mathlib/Analysis/Complex/CauchyIntegral.lean
+  59423 probe docs	2
+  85553 expect ok: engine ~ supervised ✓
+ 145559 probe engine	supervised ✓ (pid 29248, 2 workers) rss=3038M
+ 145559 probe workers	2 engine workers, 3038 MB in total: PrimeNumberTheoremAnd/Rectangle.lean  1505 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean  1533 MB
+ 148589 expect ok: overlay ~ pick
+ 148905 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/Log/Basic.lean
+ 150929 expect ok: overlay ~ pick
+ 151274 expect ok: file ~ Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean
+ 153292 expect ok: overlay ~ pick
+ 153635 expect ok: file ~ Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean
+ 155640 probe docs	5
+ 162231 expect ok: engine ~ supervised ✓
+ 222237 probe engine	supervised ✓ (pid 36555, 5 workers) rss=7307M
+ 222237 probe workers	5 engine workers, 7307 MB in total: PrimeNumberTheoremAnd/Rectangle.lean  1505 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean  1533 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean  1216 MB (parked), PrimeNumberTheoremAnd/Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean  1436 MB (parked), PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean  1617 MB
+ 225249 expect ok: overlay ~ pick
+ 225566 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/Pow/Real.lean
+ 227581 expect ok: overlay ~ pick
+ 227896 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean
+ 229911 expect ok: overlay ~ pick
+ 230236 expect ok: file ~ Mathlib/Analysis/Complex/LocallyUniformLimit.lean
+ 232245 expect ok: overlay ~ pick
+ 232574 expect ok: file ~ Mathlib/Analysis/Complex/Norm.lean
+ 234587 expect ok: overlay ~ pick
+ 234914 expect ok: file ~ ZetaConj.lean
+ 236920 probe docs	10
+ 249620 expect ok: engine ~ supervised ✓
+ 309620 probe engine	supervised ✓ (pid 42997, 10 workers) rss=14088M
+ 309620 probe workers	10 engine workers, 14088 MB in total: PrimeNumberTheoremAnd/Rectangle.lean  1505 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean  1533 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean  1216 MB (parked), PrimeNumberTheoremAnd/Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean  1436 MB (parked), PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean  1617 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Pow/Real.lean  1230 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean  1224 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/LocallyUniformLimit.lean  1529 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/Norm.lean  1022 MB (parked), PrimeNumberTheoremAnd/ZetaConj.lean  1776 MB
+ 312632 expect ok: overlay ~ pick
+ 312942 expect ok: file ~ SincKernelErrorBounds.lean
+ 314954 expect ok: overlay ~ pick
+ 315289 expect ok: file ~ HoffsteinLockhart.lean
+ 317305 expect ok: overlay ~ pick
+ 317622 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/Gamma/IntegralBounds.lean
+ 319637 expect ok: overlay ~ pick
+ 319952 expect ok: file ~ Mathlib/Analysis/Complex/DivisorIndex.lean
+ 321963 expect ok: overlay ~ pick
+ 322283 expect ok: file ~ Mathlib/NumberTheory/LSeries/RiemannZetaValues.lean
+ 324301 expect ok: overlay ~ pick
+ 324631 expect ok: file ~ Mathlib/Analysis/Asymptotics/Uniformly.lean
+ 326665 expect ok: overlay ~ pick
+ 327003 expect ok: file ~ Fourier.lean
+ 329036 expect ok: overlay ~ pick
+ 329377 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/Log/ExpGrowth.lean
+ 331390 expect ok: overlay ~ pick
+ 331714 expect ok: file ~ Mathlib/Analysis/Complex/ValueDistribution/LogCounting/Growth.lean
+ 333737 expect ok: overlay ~ pick
+ 334061 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/GammaBounds.lean
+ 336062 probe docs	20
+ 350488 expect ok: engine ~ supervised ✓
+ 410491 probe engine	supervised ✓ (pid 53380, 20 workers) rss=29690M
+ 410491 probe workers	20 engine workers, 29690 MB in total: PrimeNumberTheoremAnd/Rectangle.lean  1505 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean  1533 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean  1216 MB (parked), PrimeNumberTheoremAnd/Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean  1436 MB (parked), PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean  1617 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Pow/Real.lean  1230 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean  1224 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/LocallyUniformLimit.lean  1529 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/Norm.lean  1022 MB (parked), PrimeNumberTheoremAnd/ZetaConj.lean  1776 MB (parked), PrimeNumberTheoremAnd/SincKernelErrorBounds.lean  1577 MB (parked), PrimeNumberTheoremAnd/HoffsteinLockhart.lean  1720 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Gamma/IntegralBounds.lean  1546 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/DivisorIndex.lean  1539 MB (parked), PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/RiemannZetaValues.lean  1666 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Asymptotics/Uniformly.lean  1428 MB (parked), PrimeNumberTheoremAnd/Fourier.lean  1633 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/ExpGrowth.lean  1256 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/ValueDistribution/LogCounting/Growth.lean  1591 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/GammaBounds.lean  1646 MB
+ 413506 expect ok: overlay ~ pick
+ 413816 expect ok: tab = Rectangle.lean
+ 416819 probe docs	20
+ 416819 probe engine	supervised ✓ (pid 24548, 20 workers) rss=29690M
+ 416820 probe workers	20 engine workers, 29690 MB in total: PrimeNumberTheoremAnd/Rectangle.lean  1505 MB, PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean  1533 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean  1216 MB (parked), PrimeNumberTheoremAnd/Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean  1436 MB (parked), PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean  1617 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Pow/Real.lean  1230 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean  1224 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/LocallyUniformLimit.lean  1529 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/Norm.lean  1022 MB (parked), PrimeNumberTheoremAnd/ZetaConj.lean  1776 MB (parked), PrimeNumberTheoremAnd/SincKernelErrorBounds.lean  1577 MB (parked), PrimeNumberTheoremAnd/HoffsteinLockhart.lean  1720 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Gamma/IntegralBounds.lean  1546 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/DivisorIndex.lean  1539 MB (parked), PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/RiemannZetaValues.lean  1666 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Asymptotics/Uniformly.lean  1428 MB (parked), PrimeNumberTheoremAnd/Fourier.lean  1633 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/ExpGrowth.lean  1256 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/ValueDistribution/LogCounting/Growth.lean  1591 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/GammaBounds.lean  1646 MB (parked)

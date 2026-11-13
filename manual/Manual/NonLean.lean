@@ -452,9 +452,12 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/env.sh` (code)
 
-  Source this to put the Lean toolchain on PATH: `source scripts/env.sh`. Why not Lean: Shell, not
-  Lean: it sets the environment variables of the calling shell, which only sourcing can do, before
-  any Lean program can be located. Licence: Apache-2.0.
+  Source this to put the Lean toolchain on PATH: the toolchain this checkout's lean-toolchain
+  names, found in elan's folder by name and put first on PATH without asking elan, so no suite
+  depends on `elan default`; sourced by home-isolate.sh. `ideil_toolchain_dir` finds another
+  installed toolchain by name. Why not Lean: Shell, not Lean: it sets the environment variables of
+  the calling shell, which only sourcing can do, before any Lean program can be located. Licence:
+  Apache-2.0. Defines `ideil_toolchain_dir`.
 
 : `scripts/feature-coverage.py` (code)
 
@@ -543,9 +546,10 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/home_isolate.py` (code)
 
   The Python side of home-isolate.sh: the pty and QA suites point HOME at a per-run scratch
-  directory before they start anything. Why not Lean: Python, not Lean: the pty and QA suites are
-  Python and must set their own process environment before they spawn anything. Licence:
-  Apache-2.0. Defines `isolate`, `trust`.
+  directory, name the suites' workspace trust and pin the checkout's toolchain first on PATH (the
+  twin of env.sh) before they start anything. Why not Lean: Python, not Lean: the pty and QA suites
+  are Python and must set their own process environment before they spawn anything. Licence:
+  Apache-2.0. Defines `isolate`, `toolchain_name`, `toolchain_dir`, `pin_toolchain`, `trust`.
 
 : `scripts/identity.sh` (code)
 
@@ -682,6 +686,25 @@ file := "Build-bundle-and-gate-scripts"
   sets it up; the count of suites migrated equals the count of suites. Why not Lean: Python, not
   Lean: a gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
   `code_lines`, `launchers`, `through`, `test_mains`, `main_ok`, `check`, `selftest`, `main`.
+
+: `scripts/toolchain-suites-check.py` (code)
+
+  Toolchain gate: no suite can pick up the toolchain `elan default` names: bare `lean` / `lake`
+  outside the toolchain set-up (env.sh, home-isolate.sh, `home_isolate.py`), bare `elan`, elan's
+  proxies ahead of the pinned toolchain on PATH, a fixture or a script-made project without a
+  lean-toolchain, and a probe of the set-up under a fake elan whose default is another toolchain.
+  Why not Lean: Python, not Lean: a gate over plain source text and two shell probes that must run
+  without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
+  `scripts`, `script_findings`, `fixture_findings`, `write`, `setup_findings`, `check`, `selftest`,
+  `main`.
+
+: `scripts/elan-default-check.sh` (code)
+
+  The proof that the suites do not depend on `elan default`: a scratch `ELAN_HOME` whose default is
+  the 4.36 toolchain and whose toolchains are links to the installed ones in read-only folders;
+  qa.sh --quick and the engine suite run under it, and nothing under the real `ELAN_HOME` may
+  change. Why not Lean: Shell, not Lean: it sets up a scratch elan folder and runs the shell suite
+  runners under it. Licence: Apache-2.0. Defines `dirname_of`, `cleanup`, `under`.
 
 : `scripts/purity-doc.py` (code)
 
@@ -1028,6 +1051,16 @@ file := "QA-and-review-tools"
   Lean: Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence:
   Apache-2.0. Defines `take_lock`, `drop_lock`, `one`, `positions`, `median`, `field`.
 
+: `scripts/parity.sh` (code)
+
+  IDEiL's parity runner: metrics M1-M12 on hidden background instances (the feel runner's
+  scenarios, launches with an exec stamp, the 500,001-line file, a Rokicki copy for open, goals,
+  memory and idle CPU, FE7's goal probe beside 24 burners, elab-parity.sh --server), each stretch
+  under the machine-wide timing lock, then the table and the gate of
+  `tests/parity/ideil/parity.py`. Why not Lean: Shell, not Lean: it launches the built app and
+  engine as black boxes from outside, around the locks. Licence: Apache-2.0. Defines
+  `stop_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`, `gui_pid`.
+
 : `docs/qa/round7/tools/q.sh` (code)
 
   Test helper: keeps one pinned IDEiL test instance alive at a time and drives it only through the
@@ -1093,7 +1126,8 @@ file := "QA-and-review-tools"
   Lean: Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts
   lines into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
   `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
-  `precise_lines`, `trackpad_lines`, `drag_lines`, `cpu_lines`, `idle_run`, `resize_script`.
+  `precise_lines`, `trackpad_lines`, `drag_lines`, `cpu_lines`, `idle_run`, `resize_script`,
+  `stream_lines`, `taps_long_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1507,6 +1541,31 @@ file := "Test-suites-and-harness"
   `guard_home`, `roots`, `stat_entry`, `walk`, `app_entries`, `app_processes`, `scan`, `markers`,
   `own_crash_report`, `lsof_paths`, `compare`, `write`, `read`, `report`, `selftest`, `main`.
 
+: `tests/parity/ideil/parity.py` (code)
+
+  IDEiL's side of the parity metrics: reads a parity.sh run directory (trace-stats figures,
+  scripted-step latencies from the frame trace, process-tree samples, the M10 and M11 outputs),
+  writes one JSON and one Markdown table beside VS Code's numbers, and gates the rows marked
+  failing; samples a process tree's memory and CPU; self-test with planted regressions. Why not
+  Lean: Python, not Lean: a test tool that reads logs from outside the app, like
+  `scripts/trace-stats.py`; none of it ships. Licence: Apache-2.0. Defines `load`, `get`, `pct`,
+  `kv`, `num`, `read_log`, `find_line`, `frame_after`, `frame_before`, `step_latency`, `stats`,
+  `cpu_percent`, `row`, `m1`, `m2`, `m3`, `m4`, `m6`, `m5m7m8`, `m9`, `m10`, `m11`, `m12`,
+  `collect`, `fmt`, `verdict`, `markdown`, `gate`, `write`, `selftest`, `ps_table`, `tree`,
+  `sample_tree`, `series`, `main`.
+
+: `tests/parity/ideil/launch_stamp.py` (code)
+
+  M4's launch stamp: prints the exec time on the frame trace's clock, then replaces itself with the
+  app. Why not Lean: Python, not Lean: a shim that runs before the app exists in the process.
+  Licence: Apache-2.0. Defines `main`.
+
+: `tests/parity/ideil/test_qa2_pid.sh` (code)
+
+  Test of `qa2_cpu.sh`: two runs under one name each sample and stop their own launch, never a pid
+  file's earlier process. Why not Lean: Shell, not Lean: it checks a shell tool from outside with
+  processes it starts itself. Licence: Apache-2.0. Defines `mine`.
+
 : `tests/harness/keys.mjs` (code)
 
   Named-key vocabulary shared by daemon.mjs, cli.mjs and monkey.mjs: the bytes a terminal sends for
@@ -1553,8 +1612,7 @@ file := "Test-suites-and-harness"
   The pty suite (`tests/pty`) in parallel worker processes, with the result of one serial run. Why
   not Lean: Python, not Lean: it is the runner around the Python unittest suite and must speak its
   API. Licence: Apache-2.0. Defines `flatten`, `discover`, `has_class_fixture`, `units_of`,
-  `read_durations`, `assign`, `Tee`, `Recorder`, `pin_toolchain`, `worker`, `default_jobs`,
-  `run_shards`, `main`.
+  `read_durations`, `assign`, `Tee`, `Recorder`, `worker`, `default_jobs`, `run_shards`, `main`.
 
 : `tests/pty/test_b1.py` (code)
 
