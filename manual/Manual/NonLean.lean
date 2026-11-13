@@ -110,12 +110,16 @@ file := "Terminal-and-system-shims-C"
 
 : `c/ideil_errlog.c` (code)
 
-  The stderr log files of the GUI (a Finder launch) and of the terminal UI (while the screen is
-  raw): `<name>-<pid>.log` in \$TMPDIR, else the per-user temporary folder, never the shared
-  `/tmp`; opened appending, created 0600, never through a symbolic link, kept only when it is a
-  regular file of this user. Why not Lean: C: it runs before any Lean code (the GUI's entry,
-  `c/ideil_gui_main.c`) and from the tty layer's C (`c/ideil_term.c`). Licence: Apache-2.0. Defines
-  `log_dir`, `ideil_errlog_open`.
+  The per-user temporary folder and what lives there. The stderr log files of the GUI (a Finder
+  launch) and of the terminal UI (while the screen is raw): `<name>-<pid>.log` in \$TMPDIR, else
+  the per-user temporary folder, never the shared `/tmp`; opened appending, created 0600, never
+  through a symbolic link, kept only when it is a regular file of this user. For
+  `Ideil.Project.Recovery` (the recovery copies when there is no settings folder): the folder (only
+  when it is this user's alone), and a directory made private to this user (0700, not a link). Why
+  not Lean: C: it runs before any Lean code (the GUI's entry, `c/ideil_gui_main.c`) and from the
+  tty layer's C (`c/ideil_term.c`), and needs confstr, opens that do not follow a link and fchmod,
+  which Lean's runtime does not offer. Licence: Apache-2.0. Defines `temp_candidate`, `log_dir`,
+  `ideil_errlog_open`, `ideil_user_temp_dir`, `ideil_private_dir`.
 
 
 # Test-only native code (C)
@@ -264,13 +268,14 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui_trace.c` (code)
 
-  The frame's end (raylib's EndDrawing in its steps: batch flush, swap, the 60 Hz wait, the event
-  poll) and the frame trace's C side: the stamps of the work's end, the swap, the poll and the
-  first input's GLFW callback, the `ftc` / `fwh` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1). Why not
-  Lean: C: raylib's frame-control calls and GLFW's callbacks are C API, on the main thread.
-  Licence: Apache-2.0. Defines `ideil_gui_now_ns`, `ideil_gui_trace_on`, `ideil_gui_stamp_input`,
-  `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `on_char`, `on_key`,
-  `ideil_gui_trace_hook`, `ideil_gui_end_frame`.
+  The frame's end (raylib's EndDrawing in its steps less the event poll: batch flush, swap, the
+  wait to the display's pace) and the frame trace's C side: the stamps of the work's end, the swap,
+  the step's poll and the first input's GLFW callback, the `ftc` / `fwh` / `ft-clock` lines
+  (`IDEIL_GUI_TRACE`=1). Why not Lean: C: raylib's frame-control calls and GLFW's callbacks are C
+  API, on the main thread. Licence: Apache-2.0. Defines `ideil_gui_now_ns`, `ideil_gui_trace_on`,
+  `ideil_gui_stamp_input`, `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`,
+  `ideil_gui_stamp_begin`, `ideil_gui_stamp_poll`, `on_char`, `on_key`, `ideil_gui_trace_hook`,
+  `ideil_gui_end_frame`.
 
 : `c/ideil_gui_wheelinj.c` (code)
 
@@ -280,6 +285,16 @@ file := "GUI-shims-C-raylib"
   deltas in one frame. Why not Lean: C: GLFW's input functions are C, and no new Objective-C is
   wanted. Licence: Apache-2.0. Defines `parse`, `deliver`, `follow`,
   `ideil_gui_wheel_inject_start`.
+
+: `c/ideil_gui_pace.c` (code)
+
+  The frame's pace and the loop's event poll: frames that follow each other end on a grid one
+  refresh interval of the window's display apart (the rate from GLFW, asked again every half second
+  of drawing; `IDEIL_GUI_REFRESH` fixes it), the wait on a critical kqueue timer;
+  `ideil_gui_poll_events`, raylib's PollInputEvents at the start of every loop step. Why not Lean:
+  C: raylib's and GLFW's calls are C API, the timer is the kernel's; no new Objective-C is wanted.
+  Licence: Apache-2.0. Defines `now_ns`, `refresh_hz`, `ideil_gui_pace_interval`, `wait_until`,
+  `ideil_gui_pace_wait`, `ideil_gui_poll_events`.
 
 : `c/ideil_gui_webq.c` (code)
 
@@ -571,8 +586,8 @@ file := "Generators"
   Draw the IDEiL app icon (`mac/IDEiL.icns`) and its welcome-page mark (`mac/logo.png`). Why not
   Lean: Python because it is image drawing with Pillow and a few standard-library calls, with no
   build needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
-  `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `describe`, `contact_sheet`,
-  `main`.
+  `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `same_pixels`, `check`,
+  `sizes_sheet`, `describe`, `contact_sheet`, `main`.
 
 
 # Build, bundle and gate scripts
@@ -639,9 +654,23 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/docs-build.sh` (code)
 
-  Build the IDEiL manual and check it (the docs gate). Why not Lean: Shell, not Lean: it
-  orchestrates lake, shasum and grep over the generated site, and must run without a built IDEiL.
-  Licence: Apache-2.0. Defines `fingerprint`, `generator_problems`, `example_messages`, `selftest`.
+  Build the IDEiL manual and check it (the docs gate): the highlighted sources of the quoted
+  modules, the pages that use checked roles elaborated again when what they read changed, the
+  manual, the role checks, the site. Why not Lean: Shell, not Lean: it orchestrates lake, shasum
+  and grep over the generated site, and must run without a built IDEiL. Licence: Apache-2.0.
+  Defines `generator_problems`, `example_messages`, `selftest`, `fingerprint`, `hl_modules`,
+  `hl_stamp`, `checking_pages`, `checks_stamp`, `highlight`, `role_checks`.
+
+: `scripts/docs-ratchet.py` (code)
+
+  The manual's ratchet on plain names: per chapter, the spans in backticks that could be a checked
+  role (\{file\}, \{env\}, \{cfun\}, \{api\}, \{name\}); the chapters of `manual/ratchet.tsv` may
+  not gain any; with a self-test. Why not Lean: Python, not Lean: a gate over the manual's sources,
+  git and two Markdown tables, run without a build (the repository's tooling is Python and shell).
+  Licence: Apache-2.0. Defines `read`, `table_cells`, `unquote`, `env_registry`,
+  `ledger_functions`, `tracked_paths`, `api_modules`, `declarations`, `suffix_index`, `Registries`,
+  `prose_spans`, `chapters`, `count`, `load_ratchet`, `save_ratchet`, `run`, `selftest`,
+  `update_rows`, `main`.
 
 : `scripts/docs-coverage.sh` (code)
 
@@ -854,11 +883,11 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/trace-stats.py` (code)
 
   The frame trace's reader: an `IDEIL_GUI_TRACE`=1 log turned into the parity metrics' figures
-  (live-resize pacing and layout, scroll distance and rate, input to swap, frame work), with a
-  self-test. Why not Lean: Python, not Lean: a test tool reading logs from outside the app, run
-  without a build; nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`,
-  `pct`, `summary`, `bursts`, `pacing`, `input_latency`, `wheel`, `resize`, `stats`, `selftest`,
-  `main`.
+  (live-resize pacing and layout, scroll distance and rate, input to swap, the wait from an idle
+  wake to the event's dispatch, frame work), for both versions of the C line, with a self-test. Why
+  not Lean: Python, not Lean: a test tool reading logs from outside the app, run without a build;
+  nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`, `pct`, `summary`,
+  `bursts`, `pacing`, `input_latency`, `wheel`, `resize`, `stats`, `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -1041,11 +1070,12 @@ file := "QA-and-review-tools"
 
   The feel baseline: hidden background instances with the frame trace on, one scenario per run
   (typing, wheel, taps through the GLFW path, live shrink with the caret near and far; a grow, a
-  bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
-  Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
-  into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
+  bottom-edge shrink and grow, two editor groups; scroll events through GLFW; a 125 Hz pointer
+  drag; the idle loop's CPU with and without a web tab), each run's trace and figures. Why not
+  Lean: Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts
+  lines into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
   `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
-  `precise_lines`, `trackpad_lines`, `resize_script`.
+  `precise_lines`, `trackpad_lines`, `drag_lines`, `cpu_lines`, `idle_run`, `resize_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1186,6 +1216,39 @@ file := "QA-and-review-tools"
   drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from outside the
   process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `status`,
   `dump`, `until`, `main`.
+
+: `docs/research/round7/en1/beam_probe.py` (code)
+
+  Research probe of lean-beam on the beam436 fixture: the Lean server with Beam's plugin (LSP) and
+  `lean-beam-mcp` (MCP) driven over stdio, every request timed, the server tree's memory sampled, a
+  transcript written (written up in the lean-beam decision record under `docs/decisions`/). Why not
+  Lean: Python, not Lean: a throwaway experiment that drives a foreign server from outside IDEiL
+  with the standard library only. Licence: Apache-2.0. Defines `Child`, `tree_rss`, `find`,
+  `short`, `timed`, `lsp_probe`, `crash_worker`, `mcp_call`, `mcp_probe`, `main`.
+
+: `docs/research/round7/en1/evidence/**` (data)
+
+  Evidence of the lean-beam probe: the CLI's JSON answers and timings, the LSP and MCP transcripts
+  and summaries written by `beam_probe.py`, the toolchain's Beam provenance record (written up in
+  the lean-beam decision record under `docs/decisions`/). Why not Lean: Recorded output of the
+  programs under test, in their own formats. Licence: Apache-2.0.
+
+: `scripts/ilean-refs.py` (code)
+
+  Counts a declaration's uses across a built Lake project straight from its .ilean files (the list
+  Find All References must show), lists the most used declarations, and compares IDEiL's References
+  rows with the count. Why not Lean: Python, not Lean: an independent check from outside the app
+  that must not share IDEiL's .ilean reader; run without a build. Licence: Apache-2.0. Defines
+  `ileans`, `load`, `const_key`, `table`, `top`, `uses`, `expected`, `shown`, `compare`,
+  `selftest`, `main`.
+
+: `docs/qa/round8/references/run.sh` (code)
+
+  Find All References on a built project: hidden background instances ask for three declarations'
+  references while the file is being checked, and their rows are compared with
+  `scripts/ilean-refs.py`'s count. Why not Lean: Shell, not Lean: it launches the built app from
+  outside (`qa2_run.sh`) and compares its log with an independent count. Licence: Apache-2.0.
+  Defines `decl`.
 
 
 # Test suites and harness
@@ -1455,7 +1518,8 @@ file := "Test-suites-and-harness"
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `App`, `unescape`, `recovery_path`, `ScenarioError`, `Scenario`.
+  Licence: Apache-2.0. Defines `App`, `unescape`, `settings_folder`, `no_settings_folder`,
+  `run_tmpdir`, `user_temp_dir`, `recovery_path`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1492,7 +1556,7 @@ file := "Test-suites-and-harness"
   Lean: Python because the test drives the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
-  `StderrLogTest`.
+  `StderrLogTest`, `NoSettingsRecoveryTest`.
 
 : `tests/pty/test_spawn_attrs.py` (code)
 
@@ -1849,6 +1913,12 @@ file := "Manual"
 
   Which manual section documents each `docs/FEATURES.md` row (`scripts/docs-coverage.sh`). Why not
   Lean: A table read by a shell gate. Licence: Apache-2.0.
+
+: `manual/ratchet.tsv` (data)
+
+  The ratchet's committed counts: per gated chapter, the plain spans that could be checked roles,
+  by kind (`scripts/docs-ratchet.py`). Why not Lean: A table read by a Python gate. Licence:
+  Apache-2.0.
 
 : `manual/static/**` (data)
 

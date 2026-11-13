@@ -30,6 +30,7 @@ import Manual.Architecture.GuiRender
 import Manual.Architecture.GuiWeb
 import Manual.Architecture.GuiTesting
 import Manual.Architecture.Testing
+import Manual.Architecture.Docs
 
 open Verso.Genre Manual
 open IdeilManual
@@ -85,6 +86,9 @@ input; web tabs, menus and the math renderer; testing the GUI.
 
 *{ref "arch-testing"}[The Test System]* The test layers, scripted GUI runs, the feature registry,
 and the gates.
+
+*{ref "arch-docs"}[The Manual and Its Checks]* What a page can refer to so that a rename fails the
+build: excerpts of the code, checked paths, variables and C functions, and the ratchet.
 :::
 
 {include 1 Manual.Architecture.Overview}
@@ -138,3 +142,5 @@ and the gates.
 {include 1 Manual.Architecture.GuiTesting}
 
 {include 1 Manual.Architecture.Testing}
+
+{include 1 Manual.Architecture.Docs}

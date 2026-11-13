@@ -5,7 +5,8 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
-#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust (default: all)
+#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
+#        recover-nohome (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -16,7 +17,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -180,6 +181,40 @@ for f in $flows; do
         else summary="$summary recover:ok"; rm -rf "$w"; fi
       fi ;;
     # TR4 end
+    # TR4b begin
+    recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
+      # per-user temporary folder (a private TMPDIR here) under ideil-recover/ (0700 / 0600), never in the project
+      # folder, the home directory or /tmp itself; offered with its place, restored, and a save removed it
+      w="$(mktemp -d /tmp/ideil-t1b-recover.XXXXXX)"; mkdir -p "$w/proj" "$w/T"; chmod 700 "$w/T"
+      rdir="$(cd "$w/T" && pwd -P)/ideil-recover"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on TMPDIR=$w/T"; unset_=""
+      if [ "$f" = recover-off ]; then renv="$renv IDEIL_HOME=off"; else unset_=HOME; fi
+      GUI_DRIVE_UNSET="$unset_" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 \
+        GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" bash scripts/gui-drive.sh tests/gui/tr4_recover_edit.txt tests/fixtures/ok.lean \
+        >/dev/null 2>&1 &
+      drive=$!; copy=""
+      for _ in $(seq 1 300); do
+        copy="$(ls "$rdir/"*-ok.lean 2>/dev/null | head -1)"; [ -n "$copy" ] && break; sleep 0.1
+      done
+      sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
+      [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
+      inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)"
+      inhome="$(find "$HOME" -name '*-ok.lean' 2>/dev/null)"; intmp="$(ls -d /tmp/ideil-recover* 2>/dev/null)"
+      modes="$(stat -f %Lp "$rdir" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$copy")"
+      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj$inhome$intmp" ] || [ "$modes" != 700/600 ] \
+          || grep -q unsaved "$w/proj/ok.lean"; then
+        echo "t1b: FAIL ($f: copy '$copy', pid '$pid', in the project folder '$inproj', home '$inhome', /tmp '$intmp', modes $modes)"
+        fail=1
+      else
+        export GUI_DRIVE_UNSET="$unset_"
+        if run tr4b_recover_offer "$w/proj" "$renv" tests/fixtures/ok.lean; then
+          if [ -n "$(ls -A "$rdir")" ] || ! grep -q unsaved "$w/proj/ok.lean" \
+              || [ -n "$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)" ]; then
+            echo "t1b: FAIL ($f: after the save, copies '$(ls -A "$rdir")', project '$(ls -A "$w/proj")')"; fail=1
+          else summary="$summary $f:ok"; rm -rf "$w"; fi
+        fi
+        unset GUI_DRIVE_UNSET
+      fi ;;
+    # TR4b end
     # TR6 begin
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
       # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
@@ -217,14 +252,32 @@ for f in $flows; do
       elif [ -n "$left" ] || [ "$gitcalls" != 0 ] || [ -n "$kids" ] || grep -q no-app "$w/children-restricted.txt" 2>/dev/null; then
         echo "t1b: FAIL (trust restricted: left '$(echo $left)', git calls $gitcalls, processes '$kids')"; fail=1
       else
+        # TR7 begin: the prompt answered by mouse (Stay restricted, then the banner's Trust…, then Trust): the record is
+        # the project's canonical path, and the engine starts at once
+        : > "$w/trust-answer"; trust_sample "$w/children-answer.txt" & sp=$!
+        if run tr7_trust_answer "$w/proj" "$tenv IDEIL_TRUST=$w/trust-answer" "$w/src/Marker.lean"; then
+          wait "$sp"; kids="$(sort -u "$w/children-answer.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
+          if [ "$(cat "$w/trust-answer")" = "$w/proj" ] && [ -f "$w/marks/engine" ] && echo "$kids" | grep -q ideil-engine; then
+            summary="$summary trust:answered-trust-ran($(echo $kids))"
+          else echo "t1b: FAIL (trust answered: record '$(cat "$w/trust-answer")', markers '$(ls -A "$w/marks" | tr '\n' ' ')', processes '$kids')"; fail=1; fi
+        else wait "$sp"; fi
+        rm -rf "$w/marks"/* "$w/proj/.lake" "$w/proj/lake-manifest.json"; : > "$w/git.log"
+        # TR7 end
         trust_sample "$w/children-trusted.txt" & sp=$!
         if run tr6_trust_trusted "$w/proj" "$tenv IDEIL_TRUST=$w/trust" "$w/src/Marker.lean"; then
           wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
           if [ -f "$w/marks/engine" ] && [ -f "$w/marks/lakefile" ] && [ -s "$w/git.log" ] && echo "$kids" | grep -q ideil-engine; then
-            summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; rm -rf "$w"
+            summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; [ "$fail" = 0 ] && rm -rf "$w"
           else echo "t1b: FAIL (trust trusted: markers '$(ls -A "$w/marks" | tr '\n' ' ')', git calls $(wc -l < "$w/git.log" 2>/dev/null), processes '$kids')"; fail=1; fi
         else wait "$sp"; fi
-      fi ;;
+      fi
+      # TR7 begin: decision 68, the fake blueprint project with its built site and an empty trust file: restricted mode
+      # serves and shows no site (Blueprint: Open leads to the prompt); after Trust (by mouse) the site is served and shown
+      w="$(bpproj)"; : > "$w/trust-empty"
+      if run tr7_trust_site "$w/proj" "$(bpenv "$w") IDEIL_TRUST=$w/trust-empty" tests/fixtures/blueprint/A.lean; then
+        summary="$summary trust:site-refused-then-served"; rm -rf "$w"; fi
+      # TR7 end
+      ;;
     # TR6 end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac

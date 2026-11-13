@@ -67,8 +67,9 @@ tag := "arch-gui-backend"
 
 : Waiting and live frames
 
-  `frameWanted`, `idle` (wait up to some milliseconds for input), `drawOnly` and `setLiveHook`
-  (frames drawn from inside a window resize).
+  `frameWanted`, `idle` (wait up to some milliseconds for input), `gatherInput` (the window
+  system's event poll, the first call of every step), `drawOnly` and `setLiveHook` (frames drawn
+  from inside a window resize).
 
 Every field but the core ones has a default that does what a backend without the feature does: no
 clipboard, no menu bar, no pixel chrome, no web views, no math. The canvas is *persistent*: cells
@@ -126,6 +127,12 @@ the command bar and the chrome, the theme, whether KaTeX is available), opens th
 menu bar, installs the live-resize hook and repeats {name}`IdeilGui.step`, one iteration of
 the shared loop per frame:
 
+* the window system's event poll (`Backend.gatherInput`, raylib's `PollInputEvents` in
+  `c/ideil_gui_pace.c`): GLFW's callbacks fill the input queues, AppKit dispatches every queued
+  event (a web page's scroll goes to its view here) and a window resize draws live frames
+  ({ref "arch-gui-resize"}[Live Resize]); the poll comes first so that the input that woke the
+  idle wait is read, and drawn, in this step (after an idle wait that timed out the queue was
+  empty, and the step skips the poll);
 * the shell's own events: a restored session's window size, once;
 * {name}`IdeilGui.readInput`: the geometry first (the window and cell sizes into the state,
   and the grid that the composed layout fits, which may be a resize), then the mouse events with
@@ -139,27 +146,38 @@ the shared loop per frame:
 * {name}`IdeilGui.present`.
 
 `present` draws a frame only when something changed (a state change, a timed change due such as a
-toast expiring or a tooltip's delay, or the backend asking); otherwise it waits in
-`Backend.idle` — on the main thread, for a Cocoa event or a timeout — so an idle editor uses no CPU.
-The wait is 16 ms while input is recent and 200 ms otherwise; input ends it at once. An open web
+toast expiring or a tooltip's delay, or the backend asking: {name}`IdeilGui.tickPlan`, a pure
+function); otherwise it waits in `Backend.idle` — on the main thread, for a Cocoa event or a
+timeout — so an idle editor uses no CPU. The wait is 16 ms while input is recent and 200 ms
+otherwise; input ends it at once, and the next step's poll takes the event: a frame follows only if
+the event changed something, so a web page's scroll or a wake-up draws nothing. An open web
 tab changes nothing: the wait itself runs the main run loop, where WebKit does its work, and every
 event a page sends (a navigation, a title, a click) ends the wait, so an idle page costs what an
 idle editor costs. Frames that only follow background work, such as the
 engine's progress, come at most twice a second once the user has not typed for 300 ms, so a long
-elaboration does not keep the app at sixty frames a second. Before a frame, `present` sends what
-changed of the window's title, appearance (light or dark, from the theme), palette and pointer
+elaboration does not keep the app drawing at the display's rate. Before a frame, `present` sends
+what changed of the window's title, appearance (light or dark, from the theme), palette and pointer
 shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.screenOf`: the
 cells, the pixel chrome, a tooltip), draws it, records it for the scripted runs' probes, and makes
 the native web views follow ({ref "arch-gui-web"}[Web Tabs]).
 
-The frame ends in `c/ideil_gui_trace.c`, which does raylib's `EndDrawing` in its steps: flush the GL
-batch, swap, wait to the 60 Hz pace from the previous frame's end, poll the events (where GLFW calls
-the input callbacks, so input that arrives during a frame is read by the next one). Taking the call
-apart lets the frame trace stamp the end of the frame's work and the swap. With
+The frame ends in `c/ideil_gui_trace.c`, which does raylib's `EndDrawing` in its steps, less the
+event poll (the next step's first call): flush the GL batch, swap, then wait to the display's pace
+(`c/ideil_gui_pace.c`). Frames that follow each other end on a grid one refresh interval apart: the
+interval is the refresh rate of the display the window is on, from GLFW (120 Hz on a 120 Hz or
+ProMotion display, 60 on a 60 Hz one), asked again on the first frame half a second after the last
+query, so a window moved to another display takes its rate; `IDEIL_GUI_REFRESH=<hz>` fixes it for
+tests. The wait is a one-shot kqueue timer marked critical, which the kernel does not coalesce (a
+plain sleep woke more than a millisecond late in an app that is not frontmost, enough to miss a
+refresh at 120 Hz); a frame that took longer than its slot waits for the next one, and after a
+pause the grid starts again at the next frame, which therefore never waits. So a moving view (a
+scroll, a drag, a fade) draws at the display's rate and a still one draws nothing. Taking the call
+apart also lets the frame trace stamp the end of the frame's work and the swap. With
 `IDEIL_GUI_TRACE=1` every drawn frame logs an `ft` line ({name}`IdeilGui.FrameTrace.line`: its
 step's start, the idle wait's wake, the Lean side's end and the backend's, the layout as drawn, the
-wheel events) and the C side an `ftc` line (the work's end, the swap, the poll, the arrival of the
-frame's first input at its GLFW callback) and an `fwh` line per scroll event; C and Lean read the
+wheel events) and the C side an `ftc` line (the work's end, the swap, the step's poll and the one
+before it, the arrival of the frame's first input at its GLFW callback, the pace) and an `fwh`
+line per scroll event; C and Lean read the
 same monotonic clock. `scripts/trace-stats.py` turns such a log into frame rates, input to swap,
 scroll distances and the layout's movement during a resize, the figures the Feel gates read (the
 line format is in the module docstring of `IdeilGui.FrameTrace`).
@@ -182,7 +200,8 @@ tag := "arch-gui-resize"
 %%%
 
 While the user drags a window's edge, AppKit runs its own event loop inside the backend's event
-poll, which sits in `endFrame` — on the main thread, inside a job the Lean thread is waiting for.
+poll, the first call of a step (`gatherInput`) — on the main thread, inside a job the Lean thread
+is waiting for.
 No Lean frame would be drawn until the drag ends, and the window would show the last frame
 stretched. Instead, GLFW's resize callback (chained after raylib's, so raylib's sizes are already
 updated) asks for a frame at the new size: it sets a request and waits; the Lean thread, which is
@@ -191,12 +210,13 @@ waiting in the job queue anyway, sees the request and runs the stored closure,
 a second job slot, which the main thread serves from inside the callback. Lean objects stay on the
 Lean thread and raylib calls on the main thread, as everywhere else.
 
-A live frame lays out the state that `present` was drawing at the new size, exactly as the resize
-event will (the composed grid, the reducer's pure resize, `prepareFrame`), draws it whole and
-moves the web views; it reads no input, runs no reducer step, no command and no engine poll, and
-keeps nothing but the web views' positions, so the loop's next frame repaints everything and
-handles the real resize once. A nested resize during a live frame is ignored. The same path serves
-the green button's zoom animation. `IDEIL_GUI_LIVE=off` restores the old behaviour.
+A live frame lays out the state last drawn at the new size, exactly as the resize event will (the
+composed grid, the reducer's pure resize, `prepareFrame`), draws it whole and moves the web views;
+it reads no input, runs no reducer step, no command and no engine poll, and keeps nothing but the
+web views' positions, so the same step, once the poll returns, handles the real resize and draws
+its frame at the new size, repainting everything. A nested resize during a live frame is ignored.
+The same path serves the green button's zoom animation. `IDEIL_GUI_LIVE=off` restores the old
+behaviour.
 
 AppKit sets the next size only when the live frame returns, so the frame's cost is the resize's
 pace: to follow the pointer at the display's refresh (8.3 ms at 120 Hz) a live frame must fit in
@@ -252,8 +272,8 @@ tag := "arch-gui-modules"
 
 : {api}`IdeilGui.Loop`
 
-  The frame loop: `run`, `step`, `readInput`, `present`, `liveResize`, zoom, the pointer's shape,
-  the window title.
+  The frame loop: `run`, `step`, `readInput`, `present` and its pace decision `tickPlan`,
+  `liveResize`, zoom, the pointer's shape, the window title.
 
 : {api}`IdeilGui.FrameTrace`
 

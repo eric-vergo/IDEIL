@@ -165,7 +165,7 @@ private def queryOf (s : State) : String :=
 private def keys (s : State) (ks : List Key) : State :=
   ks.foldl (fun s k => (s.updateKey k).1) s
 
-/-- The checks of paste and abbreviations in the Find in Files box and the palette. -/
+/-- The checks of paste in the Find in Files box and the palette (the text as typed). -/
 def inputTests (check : Check) : IO Unit := do
   let g0 : State :=
     { (State.ofDoc { buf := Buffer.ofString "def a := 1" } 140 40) with isGui := true }
@@ -184,27 +184,14 @@ def inputTests (check : Check) : IO Unit := do
   let (p0, _) := Command.palette.run g0
   let (_, cp) := update p0 (.key (.ctrl 'v') { ctrl := true, cmd := true })
   check "QA6-304: Cmd-V in the palette" (cp.contains .requestPaste) s!"{repr cp}"
-  -- abbreviations: `\R` + Space / Tab, eager `\alpha`, Backspace, Esc, Enter searches
+  -- the box takes the text as typed: Unicode abbreviations expand in the editor only (VS Code's
+  -- inputs; `LeanTests/SearchScale.lean` has the full table), a pasted `ℝ` is searched for
   let qs (ks : List Key) := queryOf (keys f0 ks)
-  check "QA6-304: \\R Space → ℝ and the space" (qs [.char '\\', .char 'R', .char ' '] == "ℝ ")
+  check "QA6-304: \\R Space stays as typed" (qs [.char '\\', .char 'R', .char ' '] == "\\R ")
     (qs [.char '\\', .char 'R', .char ' '])
-  check "QA6-304: \\R Tab → ℝ" (qs [.char '\\', .char 'R', .tab] == "ℝ")
-    (qs [.char '\\', .char 'R', .tab])
-  check "QA6-304: x\\alpha → xα (eager)"
-    (qs [.char 'x', .char '\\', .char 'a', .char 'l', .char 'p', .char 'h', .char 'a'] == "xα")
-    (qs [.char 'x', .char '\\', .char 'a', .char 'l', .char 'p', .char 'h', .char 'a'])
-  check "QA6-304: Backspace in a pending abbreviation"
-    (qs [.char '\\', .char 'R', .backspace, .char 'N', .char ' '] == "ℕ ")
-    (qs [.char '\\', .char 'R', .backspace, .char 'N', .char ' '])
-  let fe := keys f0 [.char '\\', .char 'R', .esc]
-  check "QA6-304: Esc drops the pending \\ and keeps the box" (queryOf fe == "\\R") (queryOf fe)
-  let fe2 := keys fe [.char ' ']
-  check "QA6-304: after Esc the text stays literal" (queryOf fe2 == "\\R ") (queryOf fe2)
-  let (fx, cx) := (keys f0 [.char '\\', .char 'R']).updateKey .enter
-  check "QA6-304: \\R Enter searches for ℝ" (fx.overlay.isNone && fx.panel.search.query == "ℝ")
-    s!"{fx.panel.search.query} {repr cx}"
-  let off := keys { f0 with abbrevEnabled := false } [.char '\\', .char 'R', .char ' ']
-  check "QA6-304: abbreviations off → literal" (queryOf off == "\\R ") (queryOf off)
+  let (fx, cx) := (keys f1 []).updateKey .enter
+  check "QA6-304: a pasted ℝ, Enter searches for ℝ"
+    (fx.overlay.isNone && fx.panel.search.query == "ℝ") s!"{fx.panel.search.query} {repr cx}"
   -- the GUI loop: the stub clipboard reaches the box through `requestPaste`
   let rec_ ← Stub.new 140 40
   let b := Stub.backend rec_
@@ -292,7 +279,7 @@ def p3Tests (check : Check) : IO Unit := do
   let scr := render ss 100 30
   let rows := (List.range 30).map scr.rowText
   check "QA6-310: truncation row and label"
-    (rows.any (fun t => (t.splitOn "… 3+ matches, search truncated").length > 1) &&
+    (rows.any (fun t => (t.splitOn "… Results cut at 20,000").length > 1) &&
     rows.any fun t => (t.splitOn "Search (3+)").length > 1) s!"{rows}"
   check "QA6-310: the row is reachable" (ss.panelListSize == 4) ""
 

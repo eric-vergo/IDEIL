@@ -116,7 +116,12 @@ tag := "navigation"
 : Find All References
 
   {kbd}[Shift-F12] lists every use of the name at the cursor in the panel's *References* tab,
-  grouped by file; a click jumps to one.
+  grouped by file; a click jumps to one. The open file's uses come first, then the uses in every
+  other built module of the project and its packages, as Lean's server finds them in the build's
+  `.ilean` files. A file changed since the last build is marked *edited since its build* (its
+  lines may have moved), and the message says how many of the project's modules are not built:
+  their uses are not known until you build. Asked while the file is still being checked, the
+  request waits — *Finding references when the file is checked…* — and then lists them all.
 
 # Rename
 %%%

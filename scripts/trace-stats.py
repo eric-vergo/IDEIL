@@ -7,6 +7,7 @@ figures (docs/PLAN-7.md section 3.1): M1 live-resize pacing and layout stability
 wheel event, frames per second while moving, monotone offsets), M3 input to swap, and the frame work.
 
     python3 -I scripts/trace-stats.py [--refresh HZ] [--json] [--from NS] [--to NS] <log>...
+    (--refresh: the display's rate for the one-refresh shares; default the pace the trace recorded, else 120)
     python3 -I scripts/trace-stats.py --selftest
 
 Definitions (all from the trace's own stamps; nothing is inferred from wall clocks outside it; the first
@@ -16,13 +17,23 @@ frame, the launch's, is left out):
   interval        between consecutive frames' swaps (main: ftc.s; live: ft.te), in a burst (gaps < 100 ms).
   one refresh     an interval below 1.5 refresh periods (the frame made the next refresh).
   rate            frames per second over a burst: (n - 1) / (last swap - first swap); bursts of 10+ frames.
-  input to swap   a main frame N with drained GLFW input (ftc.in > 0) got it from the poll at the end of the
-                  frame before, N-1 (GLFW calls back only inside that poll). The event arrived after N-1's step
-                  began (before it, the idle wait would have woken on it: a wake, ft.tw, is then that arrival)
-                  and before N-1's poll began (ftc.q). So: upper = ftc.s(N) - ft.t0(N-1), exact when N-1 was
-                  woken; woken = ftc.s(N) - ft.tw(N-1) for those; lower = ftc.s(N) - ftc.q(N-1); and the
-                  callback to the swap alone. For scripted input (ev > 0, ni = 0): step start to swap (script
-                  events enter at the step's start, so that is work and swap only).
+  input to swap   ftc v=1 (the poll at the frame's end): a main frame N with drained GLFW input (ftc.in > 0)
+                  got it from the poll at the end of the frame before, N-1 (GLFW calls back only inside that
+                  poll). The event arrived after N-1's step began (before it, the idle wait would have woken
+                  on it: a wake, ft.tw, is then that arrival) and before N-1's poll began (ftc.q). So: upper =
+                  ftc.s(N) - ft.t0(N-1), exact when N-1 was woken; woken = ftc.s(N) - ft.tw(N-1) for those;
+                  lower = ftc.s(N) - ftc.q(N-1); and the callback to the swap alone.
+                  ftc v=2 (the poll at the start of the frame's step, ftc.q; the poll before it ftc.qp): frame
+                  N's input came from its own poll (ftc.in >= ftc.q; input left by an earlier poll that drew
+                  nothing is not counted). It arrived after the previous poll began and before this one: upper
+                  = ftc.s - ftc.qp, exact when the idle wait woke on it after that poll (ft.tw > ftc.qp):
+                  woken = ftc.s - ft.tw; lower = ftc.s - ftc.q. For scripted input (ev > 0, ni = 0): step start
+                  to swap (script events enter at the step's start, so that is work and swap only).
+  wake to poll    for a frame whose step followed an idle wait that an event ended (ft.tw > 0): the wake to
+                  the start of the poll that dispatched the event (ftc.q of that frame: in v1 the poll at its
+                  end, after its drawing and the pace's wait; in v2 the poll at its start). Every queued
+                  event, a web page's scroll among them, waits this long before AppKit dispatches it.
+                  woken_without_input: such frames drawn with no event (v1: the input came a frame later).
   wheel           per wheel frame: lines moved (the change of ft.sl from the previous frame) per wheel event
                   the reducer got; distance in points = lines x the cell height; frames per second while
                   scrolling = rate over the bursts of frames whose sl changed; monotone = every change in a
@@ -133,11 +144,28 @@ def pacing(ts, refresh):
 def input_latency(fs):
     """M3: input to swap over the main frames (see the module docstring)."""
     upper, lower, woken, cb, scripted, prev = [], [], [], [], [], None
+    wake_poll, woken_bare = [], 0
     for f in fs:
         c = f.get("c")
         if not c:
             continue
-        s, cin = num(c, "s"), num(c, "in")
+        s, cin, v2 = num(c, "s"), num(c, "in"), num(c, "v") >= 2
+        tw = num(f, "tw")
+        if tw and (not v2 or tw > num(c, "qp")):
+            wake_poll.append(num(c, "q") - tw)
+            if not num(f, "ev"):
+                woken_bare += 1
+        if v2:
+            if cin and cin >= num(c, "q"):
+                cb.append(s - cin)
+                upper.append(s - (num(c, "qp") or num(c, "q")))
+                lower.append(s - num(c, "q"))
+                if tw and tw > num(c, "qp"):
+                    woken.append(s - tw)
+            elif num(f, "ev") and not num(c, "ni"):
+                scripted.append(s - num(f, "t0"))
+            prev = f
+            continue
         if cin and prev is not None:
             # the input came in the previous frame's poll: it arrived after that frame's step began (earlier,
             # the idle wait would have woken on it) and before its poll began
@@ -151,7 +179,8 @@ def input_latency(fs):
         prev = f
     return {"input_to_swap_upper": summary(upper), "input_to_swap_lower": summary(lower),
             "input_to_swap_woken": summary(woken), "callback_to_swap": summary(cb),
-            "scripted_step_to_swap": summary(scripted)}
+            "scripted_step_to_swap": summary(scripted), "wake_to_poll": summary(wake_poll),
+            "woken_without_input": woken_bare}
 
 
 def wheel(fs, refresh):
@@ -235,15 +264,20 @@ def resize(fs, refresh):
             "frame_ms": summary([num(f, "te") - num(f, "t0") for f in lv])}
 
 
-def stats(recs, refresh=120, t_from=0, t_to=None):
-    """Every figure of a parsed trace, as a dict (frames between t_from and t_to by their step start)."""
+def stats(recs, refresh=None, t_from=0, t_to=None):
+    """Every figure of a parsed trace, as a dict (frames between t_from and t_to by their step start). The
+    refresh is `refresh` Hz, else the pace the trace recorded (ftc v=2 `r`, the median), else 120."""
     fs = [f for f in frames(recs) if num(f, "t0") >= t_from and (t_to is None or num(f, "t0") <= t_to)]
+    paces = [num(d, "r") for tag, d in recs if tag == "ftc" and num(d, "r")]
+    if refresh is None:
+        refresh = round(1e9 / statistics.median(paces), 1) if paces else 120
     # the first frame is the launch's (M4), not a steady frame
     fs = [f for f in fs if not (f.get("k") == "main" and f.get("n") == "1")]
     main = [f for f in fs if f.get("k") == "main"]
     clocks = {d.get("src"): num(d, "t") for tag, d in recs if tag == "ft-clock"}
     work = [num(f["c"], "w") - num(f, "t0") for f in main if "c" in f]
-    return {"frames": {"main": len(main), "live": len(fs) - len(main),
+    return {"refresh_hz": refresh, "paced_hz": round(1e9 / statistics.median(paces), 1) if paces else None,
+            "frames": {"main": len(main), "live": len(fs) - len(main),
                        "main_without_input": sum(1 for f in main if not num(f, "ev"))},
             "clock_lean_minus_c_ms": round((clocks["lean"] - clocks["c"]) / 1e6, 2) if len(clocks) == 2 else None,
             "work": summary(work), "swap": summary([num(f["c"], "s") - num(f["c"], "w") for f in main if "c" in f]),
@@ -280,6 +314,24 @@ def selftest():
             (r["latency"]["input_to_swap_lower"]["median"], 5.33), (r["latency"]["callback_to_swap"]["median"], 6.0),
             (r["resize"]["live_frames"], 10), (r["resize"]["side"], [170, 196]),
             (r["resize"]["side_changes"][0]["win"], "900x900"), (r["frames"]["main_without_input"], 4)]
+    # ftc v=2: the poll at the step's start; 6 frames 8.33 ms apart, a woken one (frame 2) with its input
+    log2 = []
+    for i in range(6):
+        b = t + i * 8_333_333
+        q, qp = b + 100_000, (b - 8_233_333 if i else 0)
+        tw = b if i == 2 else 0
+        cin = b + 200_000 if i in (2, 4) else 0
+        log2.append(f"ftc v=2 n={i + 1} b={b + ms} w={b + 3 * ms} s={b + 4 * ms} p={b + 8_333_333} in={cin} "
+                    f"ni={1 if cin else 0} nw=0 q={q} qp={qp} r=8333333")
+        log2.append(f"ft v=1 n={i + 2} k=main t0={b} tw={tw} tl={b + ms} te={b + 8 * ms} win=1000x700 "
+                    f"grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 sl=0 sc=0 cl=0 cc=0 "
+                    f"ev={1 if cin else 0} wv=- wh=- wrem=-")
+    r2 = stats(parse(log2))
+    want += [(r2["refresh_hz"], 120.0), (r2["latency"]["input_to_swap_woken"]["median"], 4.0),
+             (r2["latency"]["input_to_swap_lower"]["median"], 3.9),
+             (r2["latency"]["input_to_swap_upper"]["median"], 12.23),
+             (r2["latency"]["wake_to_poll"]["median"], 0.1), (r2["latency"]["woken_without_input"], 0),
+             (r["latency"]["woken_without_input"], 0)]
     bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]
     print("trace-stats selftest:", "PASS" if not bad else f"FAIL {bad}")
     return 0 if not bad else 1
@@ -289,7 +341,7 @@ def main(argv):
     """Command line: the figures of each log, as JSON (--json) or indented text."""
     if "--selftest" in argv:
         return selftest()
-    refresh, as_json, t_from, t_to, paths, i = 120, False, 0, None, [], 0
+    refresh, as_json, t_from, t_to, paths, i = None, False, 0, None, [], 0
     while i < len(argv):
         a = argv[i]
         if a == "--refresh":

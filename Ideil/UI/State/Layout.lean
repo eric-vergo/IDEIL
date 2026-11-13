@@ -36,6 +36,8 @@ def layout (s : State) : Layout :=
     { s.prefs with infoview := false } else s.prefs
   -- the pixel chrome's tab strip is always shown, as VS Code's
   let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p
+  -- the workspace-trust banner while the root or the active file is in restricted mode
+  let p := { p with banner := s.trust.bannerShown }
   -- VS Code's Welcome page and its settings-like pages (the Color Theme editor) have no resource,
   -- so no breadcrumbs; the terminal keeps its row
   let p := if s.pxGeom.isSome && (k == .welcome || k == .themeEditor) then

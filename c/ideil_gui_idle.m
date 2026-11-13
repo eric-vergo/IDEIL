@@ -1,8 +1,8 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * The GUI's idle wait: when nothing changed, IdeilGui.Loop skips the frame (no BeginDrawing / EndDrawing,
- * so raylib neither swaps nor polls) and waits here, on the main thread, up to `ms` for a Cocoa event. The
- * event is only peeked (dequeue:NO), so raylib's next PollInputEvents takes it with its edges intact. Also
+ * nothing swapped) and waits here, on the main thread, up to `ms` for a Cocoa event. The
+ * event is only peeked (dequeue:NO), so the next step's PollInputEvents (c/ideil_gui_pace.c) takes it with its edges intact. Also
  * the wake-up and the window appearance. Objective-C (ARC): the AppKit event queue has no C or Lean API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"

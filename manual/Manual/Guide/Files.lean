@@ -26,11 +26,11 @@ tag := "welcome"
 %%%
 
 When IDEiL starts without a file, and after {menu}[File ▸ Close Folder], it shows the *Welcome*
-tab: the actions {menu}[Open Folder…], {menu}[Open File…] and {menu}[New File] under *Start*,
-then your recent folders and recent files. Click a row, or move to it with {kbd}[Up] and
-{kbd}[Down] and press {kbd}[Enter]. The {kbd}[×] at the end of a recent row removes it from the
-list. {menu}[View ▸ Welcome] brings the tab back at any time; {kbd}[Esc] closes it when another
-tab is open.
+tab: the IDEiL logo above the title, the actions {menu}[Open Folder…], {menu}[Open File…] and
+{menu}[New File] under *Start*, then your recent folders and recent files. Click a row, or move to
+it with {kbd}[Up] and {kbd}[Down] and press {kbd}[Enter]. The {kbd}[×] at the end of a recent row
+removes it from the list. {menu}[View ▸ Welcome] brings the tab back at any time; {kbd}[Esc]
+closes it when another tab is open.
 
 :::shot "welcome" "The Welcome tab: Open Folder, Open File, New File, recent lists"
 The Welcome tab.
@@ -73,6 +73,44 @@ the folder you are in.
 You can also open a folder or files from the command line or the Finder; see
 {ref "mac-open"}[Opening Files from the Finder and the Shell] and
 {ref "tui-start"}[Starting the Terminal Editor].
+
+# Workspace Trust
+%%%
+tag := "workspace-trust"
+%%%
+
+Opening a Lean project can run its code: Lake runs the project's `lakefile.lean` before it checks a
+file, the file's own `#eval` and `initialize` run when Lean checks it, git reads the repository's
+own settings, and a blueprint site built inside the folder runs its pages' scripts. So, when
+workspace trust is on, IDEiL asks before any of that happens.
+
+The first time you open a folder (or a Lean file outside any project) that you have not trusted, a
+dialog asks *Trust this folder?*. It names the folders whose code would run: the *Lake project*
+(the folder with the `lakefile.lean` or `lakefile.toml`, which can be above the folder you opened)
+and the *Git repository* (the folder with `.git`), or the *Lean file* itself. In the terminal
+editor the message line asks the same question.
+
+: {menu}[Trust]
+
+  IDEiL records those folders as trusted and starts Lean, Lake and git at once. A trusted folder
+  covers every folder and file below it.
+
+: {menu}[Stay restricted]
+
+  (or {kbd}[Esc]) Nothing is recorded. You can read, search and edit; Lean, Lake, Git and the
+  folder's blueprint site stay off, and a banner under the title bar says so. Its
+  {menu}[Trust…] asks again, its {kbd}[×] hides it for this session. IDEiL asks again the next
+  time you start it.
+
+{cmd}[Workspace: Manage Trust…] asks again at any time. In restricted mode IDEiL serves and shows
+no blueprint site built inside the folder: {menu}[Blueprint ▸ Open], Reveal in Blueprint and the
+other ways to the site lead to the trust dialog, and the site opens once you trust the folder.
+IDEiL's own manual is not the folder's and opens in any mode. Deleting to the Trash, opening a link
+in the browser and the terminal panel keep working.
+
+Folders you opened before trust existed are not trusted automatically: each asks on its next
+open. The trusted folders are listed, one per line, in the `trust` file of the settings folder;
+`IDEIL_TRUST` names another file or switches trust off ({ref "env-files"}[Files, State and Tools]).
 
 # The Explorer
 %%%
@@ -125,7 +163,9 @@ tag := "quick-open"
 way the command palette filters commands (`basicl` finds `Mathlib/Basic/Lemmas.lean`). Files that
 the project's `.gitignore` (and `.git/info/exclude`) ignores are left out, as are build output
 folders such as `.lake`. {kbd}[Enter] opens the selected file; if it is already open in a tab,
-that tab comes to the front.
+that tab comes to the front. The folder's file list is read when the box opens; an {kbd}[Enter]
+typed before it is there opens the best match as soon as it arrives. The query is taken as typed:
+Unicode abbreviations such as `\alpha` expand in the editor only.
 
 The prefixes `>`, `@` and `:` turn the same box into the command palette, the file's symbols and
 Go to Line; see {ref "palette"}[The Command Palette].
@@ -239,8 +279,12 @@ tag := "recovery"
 While a file has unsaved changes, IDEiL writes a recovery copy of it two seconds after you stop
 typing; once the tab is saved (or its changes undone) the copy is removed. The copies are kept in
 your settings folder, in `~/.config/ideil/recover/` (readable by you only), never in the folder of
-the file, so they cannot end up in a repository or a synced folder. If IDEiL (or the machine) stops
-before you saved, open the file again: the message line says that a recovery copy is there. Run
+the file, so they cannot end up in a repository or a synced folder. When IDEiL runs without a
+settings folder (`IDEIL_HOME=off`, or with no home directory), the copies go to your own temporary
+folder instead (`ideil-recover/` in `$TMPDIR`, or in the per-user temporary folder macOS gives you;
+never the shared `/tmp`), readable by you only; they survive a crash of IDEiL but not a restart of
+the machine. If IDEiL (or the machine) stops before you saved, open the file again: the message line
+says that a recovery copy is there and where it is kept. Run
 {cmd}[File: Restore from Recovery Copy] and the tab's text becomes the recovery copy's, as one
 unsaved change: {kbd}[Cmd-S] keeps it (and removes the copy), {kbd}[Cmd-Z] undoes it. The terminal
 editor also writes the copies when it is killed by a signal.

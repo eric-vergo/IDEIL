@@ -78,6 +78,10 @@ structure RefEntry where
   pos : Pos
   /-- The line's text. -/
   text : String
+  /-- Another file that changed after its build: the position may have moved. -/
+  stale : Bool := false
+  /-- A file outside the workspace's own sources (a package): opened read-only. -/
+  readOnly : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- The bottom panel's tabs: the active one and each list tab's rows, selection and scroll. -/
@@ -128,19 +132,25 @@ def Problem.row (p : Problem) : String :=
   let msg := ((p.message.splitOn "\n").headD "").trimAscii.toString
   s!"{p.label}:{p.pos.line + 1}:{p.pos.col + 1} {p.severity.word}: {msg}"
 
+/-- What a reference row of a file edited since its build says after its place. -/
+def RefEntry.staleMark : String := "(edited since its build)"
+
 /-- The row text: `name:line:col text` (the file name; 1-based line and column, as the status
-bar and the Problems tab). -/
+bar and the Problems tab); a file edited since its build adds `RefEntry.staleMark` after the
+place. -/
 def RefEntry.row (r : RefEntry) : String :=
   let name := (r.path.fileName).getD r.path.toString
-  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1} {r.text.trimAscii.toString}"
+  let mark := if r.stale then s!" {RefEntry.staleMark}" else ""
+  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1}{mark} {r.text.trimAscii.toString}"
 
 namespace PanelState
 
-/-- Show a references list (Shift-F12) in the References tab. -/
-def setReferences (p : PanelState) (refs : Array (System.FilePath × Pos × String)) :
-    PanelState :=
+/-- Show a references list (Shift-F12) in the References tab: this file's rows `refs`, then the
+other files' rows `others`. -/
+def setReferences (p : PanelState) (refs : Array (System.FilePath × Pos × String))
+    (others : Array RefEntry := #[]) : PanelState :=
   { p with tab := .references, refSel := 0, refScroll := 0,
-           refs := refs.map fun (path, pos, text) => { path, pos, text } }
+           refs := refs.map (fun (path, pos, text) => { path, pos, text }) ++ others }
 
 /-- Show a list in a list tab (the Audit tab; a generalisation of `setReferences`). -/
 def setList (p : PanelState) (t : PanelTab) (rows : Array AuditRow) : PanelState :=
@@ -326,15 +336,15 @@ def headerButtonAt (t : PanelTab) (running : Bool) (panelW col : Nat) : Option C
   ((headerButtonCells t running panelW).2.find? fun (a, w, _) =>
     a ≤ col && col < a + w).map (·.2.2)
 
-/-- The Search tab's body: `Searching…`, a placeholder, or the hit rows with the match
-in the find bar's match colour. -/
+/-- The Search tab's body: `Searching…` until the first hit, a placeholder, or the hit rows with
+the match in the find bar's match colour (growing while the search runs). -/
 def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : Bool := false) :
     Screen := Id.run do
   let mut scr := scr
   let body := rc.h - 1
   if body == 0 then return scr
   let st := p.search
-  if st.running.isSome then
+  if st.running.isSome && st.hits.isEmpty then
     return scr.putStr (rc.y + 1) rc.x s!" Searching… ({st.query})" th.dim rc.w
   if st.hits.isEmpty then
     let msg := if st.query.isEmpty then
@@ -353,7 +363,7 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : B
       let st0 : Style := if k == sel then th.panelSel else th.dim
       if k == sel then scr := scr.fill y rc.x rc.w { ch := ' ', style := st0 }
       scr := scr.putStr y (rc.x + 1)
-        (ellipsize s!"… {n}+ matches, search truncated (refine the query)" (rc.w - 1)) st0
+        (ellipsize s!"… {Search.cutText}" (rc.w - 1)) st0
         (rc.w - 1)
     if h : k < n then
       let (text, a, z) := Search.row st.root st.hits[k]

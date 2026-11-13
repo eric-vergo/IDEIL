@@ -29,11 +29,12 @@ the reducer as an `Event.app` through `drainJobs`.
 ## Workspace trust
 
 `runJob` is one of the two places where workspace trust is applied (the other is the engine
-bridge's start path): a job whose effect runs the folder's code (`AppJob.effect`, today the git
-jobs) is first checked with `Ideil.UI.allowed` against the trust of the directory git would read
-(`Ideil.Project.Trust.forGit`); a refused job starts nothing and answers at once with
-`AppJob.refusedAnswer`. `git status` in a trusted folder also looks inside submodules
-(`Trust.fullSubmodules`).
+bridge's start path): a job whose effect runs the folder's code (`AppJob.effect`: the git jobs
+and serving a site) is first checked with `Ideil.UI.allowed` against the trust of its subject (the
+directory git would read, `Ideil.Project.Trust.forGit`; the Lake workspace that holds the site,
+`forWorkspace`); a refused job starts nothing and answers at once with `AppJob.refusedAnswer`.
+`git status` in a trusted folder also looks inside submodules (`Trust.fullSubmodules`). The trust
+prompt's jobs (`checkTrust`, `grantTrust`) read and write the trust store.
 -/
 
 namespace Ideil.UI
@@ -48,6 +49,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   let trust ← match job with
     | .gitStatus _ root | .gitDiff _ root _ | .gitShow root _ | .gitRun root .. =>
       Ideil.Project.Trust.forGit root
+    -- a site is the folder's that holds it (its Lake workspace's root, else the directory)
+    | .serveSite dir => Ideil.Project.Trust.forWorkspace dir
     -- a job of another kind that ran the folder's code would need its own subject: until it has
     -- one, it runs only with trust switched off
     | _ =>
@@ -144,12 +147,19 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       let (sh', r) ← closeTerminal sh
       sh := sh'
       if let some (i, code) := r then sh := pushEvent sh (.app (.ptyExited i code))
-  -- find / replace in files on a job thread; a newer search stops the older one
+  -- find / replace in files on a job thread, its hits handed on in batches while it runs; a newer
+  -- search stops the older one
   | .searchFiles id root q =>
     Ideil.Project.Search.latest.set id
     let t ← IO.asTask (prio := .dedicated) do
       let live : IO Bool := return (← Ideil.Project.Search.latest.get) == id
-      let (hits, cut) ← Ideil.Project.Search.searchFiles root q (live := live)
+      -- the first batch waits (at most 100 ms) until a frame shows it, the rest go at once
+      let first ← IO.mkRef true
+      let emit (p : Ideil.Project.Search.Progress) : IO Unit := do
+        let e := Event.app (.searchBatch id p.hits p.upTo p.done p.total)
+        if ← first.modifyGet (fun b => (b, false)) then pushStreamedShown e else pushStreamed e
+      let (hits, cut) ←
+        Ideil.Project.Search.searchFiles root q (live := live) (emit := some emit) (traceId := id)
       return Event.app (.searchDone id hits cut)
     sh := { sh with jobs := sh.jobs.push t }
   | .countMentions root name excl msg =>
@@ -282,6 +292,15 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   | .saveSession sess =>
     let (ok, f) ← Ideil.Project.Session.save sess
     sh := pushEvent sh (.app (.sessionSaved ok f))
+  -- workspace trust: a check (small reads; synchronous) and the prompt's Trust
+  | .checkTrust path file =>
+    let subjects ← try Ideil.Project.Trust.subjectsOf path file catch _ => pure #[]
+    sh := pushEvent sh (.app (.trustChecked { path := path.toString, subjects }))
+  | .grantTrust paths =>
+    let mut ok := !paths.isEmpty
+    for p in paths do
+      ok := (← try Ideil.Project.Trust.grant p catch _ => pure false) && ok
+    sh := pushEvent sh (.app (.trustGranted paths ok))
   -- web tabs, the site server, Reveal in Blueprint, the terminal's viewer
   | .webTabGo id verb => if let some go := pf.webTabGo then go id verb
   | .serveSite dir =>

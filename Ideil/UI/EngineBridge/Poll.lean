@@ -93,6 +93,9 @@ def supervisedDetail (label : String) : String :=
   | _ :: rest :: _ => s!" (pid {rest}"
   | _ => ""
 
+/-- The message while a references request waits for the file to be checked. -/
+def refsWaitMessage : String := "Finding references when the file is checked…"
+
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
 def stallMs : Nat := 10000
@@ -426,10 +429,24 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         loc := { loc with navFirstSeen := some (r.id, first) }
         let waited := r.kind != .completion || now ≥ first + 150
         let ready := waited && !(← br.sh.opBusy.get) && loc.pending.isNone && err.isNone
-        if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
+        if r.kind == .references && busy then
+          -- references wait until the file is checked: the engine's answer covers only the
+          -- finished prefix until then, and an empty one would read as "no references"; the
+          -- request is kept here, as automatic requests take the slot meanwhile
+          loc := { loc with navSeen := r.id, refsWaiting := some r }
+          if !r.auto then navOut0 := navOut0.push { message := some refsWaitMessage }
+        else if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
           if let some eng := eng? then
             loc := { loc with navSeen := r.id }
             startNav br eng r (← br.sh.opEpoch.get) (goalWidth := gwidth)
+  -- 6b. the references request kept while the file was checked starts once it is (dropped when
+  -- the tab changed)
+  if let some r := loc.refsWaiting then
+    if r.path != loc.path then loc := { loc with refsWaiting := none }
+    else if !busy && err.isNone && !(← br.sh.navBusy.get).contains r.kind.tag then
+      if let some eng := eng? then
+        loc := { loc with refsWaiting := none }
+        startNav br eng r (← br.sh.opEpoch.get) (goalWidth := gwidth)
   let mut navOut : Array EngineUpdate := navOut0.map ({ · with path := some loc.path })
   for (epoch, u) in ← br.sh.navAnswers.swap #[] do
     -- rename edits are positions in the text they were computed for

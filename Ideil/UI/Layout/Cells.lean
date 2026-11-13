@@ -115,6 +115,8 @@ structure LayoutPrefs where
   /-- The panel card's height in points (its border, the 35 point header and the body; 0: not
   known yet). -/
   panelPt : Nat := 0
+  /-- The workspace-trust banner row is shown (under the command bar; `State.trust`). -/
+  banner : Bool := false
   /-- The split's right group width in points (its border column included), set with
   `splitWidth` by a border drag or a session; used while `splitWidth` is the right group's cell
   width. 0: none (the split is by cells, or even when `splitWidth` is 0). -/
@@ -129,6 +131,9 @@ structure Layout where
   /-- The command bar (row 0, full width; `h = 0` when off). Every other pane is one
   row lower when it is shown. -/
   commandBar : Rect := {}
+  /-- The workspace-trust banner (the row under the command bar, full width; `h = 0` when off).
+  Every pane below it is one row lower when it is shown. -/
+  banner : Rect := {}
   /-- `w = 0` when hidden; includes its right border column. -/
   sidebar : Rect := {}
   /-- `h = 0` when hidden (one document). -/
@@ -209,6 +214,8 @@ inductive Region
   | findBar
   /-- The command bar. -/
   | commandBar
+  /-- The workspace-trust banner. -/
+  | banner
   /-- The breadcrumbs row. -/
   | breadcrumbs
   /-- The other editor group's gutter. -/
@@ -363,35 +370,51 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
 /-- `r` one row lower. -/
 def _root_.Ideil.UI.Rect.down (r : Rect) : Rect := { r with y := r.y + 1 }
 
+/-- `r` `n` rows lower. -/
+def _root_.Ideil.UI.Rect.downBy (r : Rect) (n : Nat) : Rect := { r with y := r.y + n }
+
 /-- Whether the command bar is shown (it needs 8 rows and `commandBarMinCols`). -/
 def barShown (p : LayoutPrefs) (cols rows : Nat) : Bool :=
   p.commandBar && cols ≥ p.commandBarMinCols && rows ≥ 8
 
-/-- `computeBase`, and with the command bar shown: the bar on row 0 and every other
-rectangle of the `rows - 1` layout one row lower. -/
+/-- Whether the trust banner is shown: asked for, and the window keeps 8 rows for the rest. -/
+def bannerShown (p : LayoutPrefs) (rows : Nat) : Bool :=
+  p.banner && rows ≥ 8 + (if p.commandBar then 1 else 0)
+
+/-- Every rectangle of `l` `n` rows lower (an empty optional one stays empty). -/
+def downBy (l : Layout) (n : Nat) : Layout :=
+  let opt (r : Rect) : Rect := if r.isEmpty then {} else r.downBy n
+  { l with
+    sidebar := l.sidebar.downBy n
+    tabBar := l.tabBar.downBy n
+    breadcrumbs := opt l.breadcrumbs
+    gutter := l.gutter.downBy n
+    text := l.text.downBy n
+    infoview := l.infoview.downBy n
+    panel := l.panel.downBy n
+    find := l.find.downBy n
+    message := l.message.downBy n
+    status := l.status.downBy n
+    gutter2 := opt l.gutter2
+    text2 := opt l.text2
+    tabBar2 := opt l.tabBar2
+    breadcrumbs2 := opt l.breadcrumbs2
+    splitBorder := opt l.splitBorder }
+
+/-- `computeBase`, with the command bar and the trust banner when shown: the bar on row 0, the
+banner under it, and every other rectangle of the shorter layout that many rows lower. -/
 def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
     (lineCount : Nat := 0) (split : Option (Nat × Bool) := none) (lineCount2 : Nat := 0) : Layout :=
-  if !barShown p cols rows then
+  let bar := barShown p cols rows
+  let ban := bannerShown { p with commandBar := bar } rows
+  let top := (if bar then 1 else 0) + (if ban then 1 else 0)
+  if top == 0 then
     computeBase p cols rows docCount b findRows lineCount split lineCount2 else
-  let l := computeBase p cols (rows - 1) docCount b findRows lineCount split lineCount2
+  let l := computeBase p cols (rows - top) docCount b findRows lineCount split lineCount2
   if l.tooSmall then l else
-  { l with
-    commandBar := ⟨0, 0, cols, 1⟩
-    sidebar := Rect.down l.sidebar
-    tabBar := Rect.down l.tabBar
-    breadcrumbs := if l.breadcrumbs.isEmpty then {} else Rect.down l.breadcrumbs
-    gutter := Rect.down l.gutter
-    text := Rect.down l.text
-    infoview := Rect.down l.infoview
-    panel := Rect.down l.panel
-    find := Rect.down l.find
-    message := Rect.down l.message
-    status := Rect.down l.status
-    gutter2 := if l.gutter2.isEmpty then {} else Rect.down l.gutter2
-    text2 := if l.text2.isEmpty then {} else Rect.down l.text2
-    tabBar2 := if l.tabBar2.isEmpty then {} else Rect.down l.tabBar2
-    breadcrumbs2 := if l.breadcrumbs2.isEmpty then {} else Rect.down l.breadcrumbs2
-    splitBorder := if l.splitBorder.isEmpty then {} else Rect.down l.splitBorder }
+  { l.downBy top with
+    commandBar := if bar then ⟨0, 0, cols, 1⟩ else {}
+    banner := if ban then ⟨0, top - 1, cols, 1⟩ else {} }
 
 /-- The GUI's wide border hits: the sidebar's border from two cells left of it to one
 cell right, the infoview's from one cell left to one right (rows of the pane only). -/
@@ -415,6 +438,7 @@ borders take ±1 cell more (`wideBorder?`). -/
 def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   if l.tooSmall then none
   else if l.commandBar.contains col row then some .commandBar
+  else if l.banner.contains col row then some .banner
   else if let some r := (if wide then l.wideBorder? col row else none) then some r
   else if l.status.contains col row then some .status
   else if l.message.contains col row then some .message
@@ -445,7 +469,11 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let H := g.winH
   let cmd := !l.commandBar.isEmpty
   -- under a unified title bar the row is always there (the traffic lights are on it)
-  let top := if cmd || g.titleInset > 0 then VsM.titleH else VsM.gap
+  let titled := cmd || g.titleInset > 0
+  -- the trust banner right under the title bar, full width; the cards start below it
+  let banY := if titled then VsM.titleH else 0
+  let banH := if l.banner.isEmpty then 0 else VsM.bannerH
+  let top := (if titled then VsM.titleH else VsM.gap) + banH
   let statusTop := H - min H VsM.statusAreaH
   let bottom := statusTop - min statusTop VsM.gap
   let sideW := l.sidebar.w
@@ -458,6 +486,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let rows := l.status.y + 1
   let mut rowY : Array (Nat × Nat) := Array.replicate rows (0, 0)
   if cmd then rowY := rowY.set! l.commandBar.y (0, VsM.titleH)
+  if banH > 0 then rowY := rowY.set! l.banner.y (banY, banH)
   let tabTop := top + 1
   let mut y := tabTop
   -- the editor column: the tab strip, the breadcrumbs, the text rows
@@ -542,6 +571,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   return { p0 with
     overflow := cutAny
     title := if cmd then ⟨0, 0, W, VsM.titleH⟩ else {}
+    banner := if banH > 0 then ⟨0, banY, W, banH⟩ else {}
     activity := ⟨VsM.actX, top, VsM.actW, bottom - min bottom top⟩
     sidebar := if sideW > 0 then ⟨actRight, top, sw, bottom - min bottom top⟩ else {}
     editor := ⟨ex, top, right - min right ex, edBottom - min edBottom top⟩

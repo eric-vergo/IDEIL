@@ -70,6 +70,8 @@ The activity bar is the column of icons at the far left. Its buttons:
 * *Source Control* opens the git menu; its badge counts the changed files (see
   {ref "git"}[Source Control]);
 * *Blueprint* runs {cmd}[Blueprint: Open] (see {ref "blueprint"}[Blueprints]);
+* *Documentation* opens this manual in a web tab, or brings its tab forward on the page it shows
+  ({cmd}[Help: Documentation], see {ref "help-menu"}[The Help Menu]);
 * the gear at the bottom opens the *Manage* menu: {menu}[Command Palette…],
   {menu}[Keyboard Shortcuts], {menu}[Color Theme…] and {menu}[Color Theme Editor]. The palette
   command for the same menu is {cmd}[Manage…].

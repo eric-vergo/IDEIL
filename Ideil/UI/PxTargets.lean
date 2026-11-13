@@ -142,6 +142,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
   out := out ++ PxScroll.targets s l
   out := out ++ PxPick.targets s l
   out := out ++ PxTitle.targets s l
+  out := out ++ PxTrust.targets s l
   out := out ++ PxFind.targets s l
   out := out ++ PxWeb.targets s l  -- the web tab's toolbar
   out := out ++ PxHover.targets s l ++ PxHelp.targets s l ++ PxThemeEd.targets s l
@@ -177,7 +178,7 @@ def tooltipText (name : String) : Option String :=
   match name with
   | "activity:explorer" => some "Explorer" | "activity:search" => some "Search"
   | "activity:scm" => some "Source Control" | "activity:blueprint" => some "Blueprint"
-  | "activity:settings" => some "Manage"
+  | "activity:docs" => some "Documentation" | "activity:settings" => some "Manage"
   | "title.menu" =>
     some "Application Menu" | "title.back" => some "Go Back" | "title.forward" => some "Go Forward"
   | "title.sidebar" => some "Toggle Primary Side Bar" | "title.panel" => some "Toggle Panel"

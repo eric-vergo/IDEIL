@@ -1,0 +1,1 @@
+{"ok":true,"result":{"document_progress":{"done":true,"updates":16,"range_end_line":11},"goals":[{"goal_prefix":"⊢ ","hyps":[{"names":["a","b"],"type":"Nat"}],"target":"a + b + (a + b) = a + a + (b + b)"}],"workspace":{"root":"/private/tmp/en1-beam436"}}}

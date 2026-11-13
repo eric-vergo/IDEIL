@@ -298,6 +298,11 @@ tag := "commands-files"
   * —
   * —
   * {ref "explorer-files"}[Creating, Renaming and Deleting Files]
+* * {cmd}[Workspace: Manage Trust…]
+  * —
+  * —
+  * —
+  * {ref "workspace-trust"}[Workspace Trust]
 :::
 
 # Editing Text

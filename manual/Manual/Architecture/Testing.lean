@@ -264,10 +264,12 @@ tag := "arch-testing-gates"
   chapter {ref "proved-properties"}[Proved Properties] and the API pages' links to it are current.
   The check is a Lean program (`proofs/ProofsCheck.lean`) with a self-test on planted faults.
 
-: `abbrev-sync`, `theme-sync`
+: `abbrev-sync`, `theme-sync`, `icon-sync`
 
   The generated abbreviation table and the VS Code theme tables are regenerated from their vendored
-  sources and must match the committed ones.
+  sources and must match the committed ones; the app icon (`mac/IDEiL.icns`) and the Welcome
+  page's mark (`mac/logo.png`) are redrawn by `scripts/mac-icon.py --check` and must match the
+  committed images pixel for pixel.
 
 : `home-leak`, `crashdump`
 

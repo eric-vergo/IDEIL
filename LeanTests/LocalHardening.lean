@@ -30,7 +30,11 @@ Parts 1 to 5 (`behaviour`) use only APIs that existed before the fix (`LineReade
 `readLspBody`, `Screen.putStr`, `Ansi.frame`, the GUI loop's `step`, `openMessage`), so they run
 unchanged against the parent commit, where they fail. Part 6 (`afterFix`) checks the functions
 the fix added: `LineCut.find`, a small `maxLine`, `truncationMarker`, `Screen.safeChar`,
-`Recovery.fileName` / `fnv1a64`, the copy's place, its modes and a planted link.
+`Recovery.fileName` / `fnv1a64`, the copy's place, its modes and a planted link; and with no
+settings folder (`IDEIL_HOME=off`, no `HOME`) the per-user temporary folder (`dirFrom`,
+`userTempDir`, `privateDir`, a copy written there). The end-to-end runs of those two cases are
+`tests/pty/test_crash.py` (`NoSettingsRecoveryTest`) and `tests/gui/t1b.sh` (`recover-off`,
+`recover-nohome`), which set the environment the app starts with.
 -/
 
 namespace LocalHardening
@@ -303,11 +307,63 @@ def recoveryChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   finally
     Ideil.Project.Recovery.dirOverride.set saved
 
+/-- With no settings folder: where the directory is (both cases), the per-user temporary folder,
+the private directory's checks, and a copy written in the temporary folder's recovery directory. -/
+def tempChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let t : System.FilePath := "/T"
+  let off := Ideil.Project.ConfigDir.dirFor (some "off") none (some "/h")
+  let noHome := Ideil.Project.ConfigDir.dirFor none none none
+  check "Recovery: IDEIL_HOME=off and no HOME: the temporary folder's directory"
+    (Ideil.Project.Recovery.dirFrom off (some t) == some (t / "ideil-recover") &&
+      Ideil.Project.Recovery.dirFrom noHome (some t) == some (t / "ideil-recover")) ""
+  check "Recovery: a settings folder wins; no folder at all, no directory"
+    (Ideil.Project.Recovery.dirFrom (Ideil.Project.ConfigDir.dirFor none none (some "/h")) (some t)
+        == some ((("/h" : System.FilePath) / ".config" / "ideil" / "recover")) &&
+      Ideil.Project.Recovery.dirFrom off none == none) ""
+  let some base ← Ideil.Project.Recovery.userTempDir
+    | check "Recovery: a per-user temporary folder" false ""
+  let others := ((← modeOf base).toList.drop 1).all fun c => "0145".contains c
+  check "Recovery: the temporary folder is not the shared /tmp, and only this user writes it"
+    (base.toString != "/tmp" && base.toString != "/private/tmp" && others)
+    s!"{base} {← modeOf base}"
+  -- the private directory: created 0700, a wider mode of ours tightened, a link or a file refused
+  let pd := tmp / "priv"
+  let PD (p : System.FilePath) (create := false) := Ideil.Project.Recovery.privateDir p create
+  check "privateDir: a missing directory is not one" (!(← PD pd)) ""
+  check "privateDir: created with mode 0700" ((← PD pd true) && (← modeOf pd) == "700")
+    (← modeOf pd)
+  discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["755", pd.toString] }
+  check "privateDir: a wider mode is set back to 0700" ((← PD pd) && (← modeOf pd) == "700")
+    (← modeOf pd)
+  let link := tmp / "link"
+  discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", pd.toString, link.toString] }
+  check "privateDir: a link to a directory is refused" (!(← PD link) && !(← PD link true)) ""
+  IO.FS.writeFile (tmp / "file") ""
+  check "privateDir: a file is refused" (!(← PD (tmp / "file") true)) ""
+  -- a copy in the temporary folder's recovery directory: 0700 / 0600, and gone afterwards
+  let d := Ideil.Project.Recovery.tempDirIn base
+  check "Recovery: tempDir is the temporary folder's directory"
+    ((← Ideil.Project.Recovery.tempDir) == some d && (← Ideil.Project.Recovery.inTemp d)) s!"{d}"
+  let rp := Ideil.Project.Recovery.pathIn d (← Ideil.Project.Recovery.canonicalOf (tmp / "t.lean"))
+  try
+    Ideil.Project.Recovery.write rp "def t := 2\n"
+    check "Recovery: in the temporary folder, folder 0700, copy 0600"
+      ((← modeOf d) == "700" && (← modeOf rp) == "600") s!"{← modeOf d} {← modeOf rp}"
+    IO.FS.removeFile rp
+    discard <| Ideil.Rt.IO.run
+      { cmd := "ln", args := #["-s", (tmp / "target").toString, rp.toString] }
+    let r ← try Ideil.Project.Recovery.write rp "secret\n"; pure "written" catch _ => pure "refused"
+    check "Recovery: in the temporary folder, a link at the copy's name is not followed"
+      (r == "refused" && !(← (tmp / "target").pathExists)) r
+  finally
+    try IO.FS.removeFile rp catch _ => pure ()
+
 /-- Part 6. -/
 def afterFix (check : Check) : IO Unit := do
   lineChecks check
   charChecks check
   recoveryChecks check
+  tempChecks check
 
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
