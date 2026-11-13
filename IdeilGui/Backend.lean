@@ -297,6 +297,9 @@ structure Backend where
   (where an inline formula's baseline goes); 0 when unknown. -/
   monoBase : IO Nat := pure 0
   -- Rendered math and the palette.
+  /-- The directory of KaTeX's fonts (`KaTeX_Main-Regular.woff2`, …) that formulas LeAnTeX lays
+  out are drawn in (`""`: none, the glyphs fall back to the UI font). -/
+  mathFonts : IO String := pure ""
   /-- The math renderer is there (KaTeX found, not `IDEIL_KATEX=off`); the loop asks once. -/
   mathAvailable : IO Bool := pure false
   /-- Queue formula `tex` (inline or `display`, `sizePt`, ink `rgba` 0xRRGGBBAA) to be rendered as

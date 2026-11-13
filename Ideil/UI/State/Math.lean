@@ -10,14 +10,17 @@ import Ideil.UI.State.Access
 
 The math preview's view of the active tab: whether it applies (`mathActive`), which spans the
 caret, the selection and the diagnostics reveal, the rendered bitmaps, their keys and errors, and
-the display map (`lineMap`, `viewRows`, `editorCellOff?`, `mathBlockAt?`, `displaySpan?`) that
-turns buffer lines into screen rows when display math takes rows of its own.
+the formulas LeAnTeX lays out (`texDrawn?`, `mathShown?`), and the display map (`lineMap`,
+`viewRows`, `editorCellOff?`, `mathBlockAt?`, `displaySpan?`) that turns buffer lines into screen
+rows when display math takes rows of its own.
 
 ## Implementation notes
 
-Without bitmaps (the terminal, or the GUI before KaTeX answered) a concealed span shows a Unicode
-approximation (`placeholderCells` wide, one block row for display math); a span with a bitmap
-takes the bitmap's cells and rows; a span KaTeX failed on shows its source.
+In the GUI a formula LeAnTeX draws (`MathEngine`) takes the cells and rows of its laid-out size
+at once. Otherwise, without a bitmap (the terminal, or the GUI before KaTeX answered) a concealed
+span shows a Unicode approximation (`placeholderCells` wide, one block row for display math); a
+span with a bitmap takes the bitmap's cells and rows; a span KaTeX failed on shows its source.
+While the bitmap for a new ink colour is on its way, the one for the old colour is shown.
 
 ## References
 
@@ -60,9 +63,33 @@ def mathKeyOf (s : State) (tex : String) (display : Bool) : String :=
   let g := s.pxGeom.getD { winW := 0, winH := 0, cellW := 0, cellH := 0 }
   MathImg.key tex display g.fontPt s.theme.editor.fg g.dpi
 
+/-- The key of formula `tex`'s bitmap without the ink colour (`mathPrev`'s keys). -/
+def mathKeyAnyInk (s : State) (tex : String) (display : Bool) : String :=
+  let g := s.pxGeom.getD { winW := 0, winH := 0, cellW := 0, cellH := 0 }
+  MathImg.key tex display g.fontPt .default g.dpi
+
+/-- The bitmap of formula `tex` to show and what is known of it: its own; while that is on its way
+(or not asked yet), the last one drawn of the formula in another ink colour (a theme change keeps
+the old picture until the new one arrives); `none`: nothing known, or no bitmaps. -/
+def mathImgKeyOf? (s : State) (tex : String) (display : Bool) : Option (String × MathImg) :=
+  if !s.mathBitmaps then none else
+  let k := s.mathKeyOf tex display
+  let own := s.mathImgs[k]?
+  match own with
+  | some (.ready ..) | some (.failed _) => own.map (k, ·)
+  | _ =>
+    match (s.mathPrev[s.mathKeyAnyInk tex display]?).bind fun k' =>
+        (s.mathImgs[k']?).map (k', ·) with
+    | some (k', .ready w h) => some (k', .ready w h)
+    | _ => own.map (k, ·)
+
+/-- `mathImgKeyOf?` of span `sp`'s formula. -/
+def mathImgKey? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option (String × MathImg) :=
+  s.mathImgKeyOf? sp.tex sp.display
+
 /-- What is known of span `sp`'s bitmap (`none`: nothing asked yet, or no bitmaps). -/
 def mathImg? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option MathImg :=
-  if !s.mathBitmaps then none else s.mathImgs[s.mathKeyOf sp.tex sp.display]?
+  (s.mathImgKey? sp).map (·.2)
 
 /-- An inline bitmap `h` points high that would have to shrink below 70 % to fit its row (the
 renderer fits an inline formula into the row and a quarter row above and below) on a 1× display:
@@ -73,18 +100,6 @@ def mathTooTall (s : State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool
   | some g => !sp.display && g.dpi < 200 && h * 100 * 14 > g.cellH * 30
   | none => false
 
-/-- The key of span `sp` when its bitmap is drawn. -/
-def mathReadyKey? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :=
-  match s.mathImg? sp with
-  | some (.ready _ h) => if s.mathTooTall sp h then none else some (s.mathKeyOf sp.tex sp.display)
-  | _ => none
-
-/-- KaTeX's message for span `sp` when it failed (the span shows its source, squiggled). -/
-def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :=
-  match s.mathImg? sp with
-  | some (.failed e) => if e.isEmpty then none else some e
-  | _ => none
-
 /-- KaTeX's message as the hover and the block row show it: `KaTeX: ` once (KaTeX's own messages
 start with `KaTeX parse error: `). -/
 def mathErrorText (e : String) : String :=
@@ -92,20 +107,129 @@ def mathErrorText (e : String) : String :=
   let e := (e.dropPrefix? "KaTeX: ").map (·.toString) |>.getD e
   s!"KaTeX: {e}"
 
-/-- The cells a concealed span takes: its bitmap's width once drawn, else the Unicode
-approximation's (`placeholderCells`). -/
+/-! ### Formulas LeAnTeX lays out -/
+
+/-- At most this many formulas are kept laid out (`texCache`); past it only the ones this frame
+needs are kept. -/
+def texKeep : Nat := 4096
+
+/-- LeAnTeX draws formulas: the GUI with pixel geometry, unless `IDEIL_MATH_ENGINE=katex`. -/
+def mathLeanOn (s : State) : Bool := s.mathEngine != .katex && s.pxGeom.isSome
+
+/-- The formulas' em in hundredths of a point: the editor font's size × 1.21 (KaTeX's
+`font-size: 1.21em`). -/
+def mathEm (s : State) : Nat := (s.pxGeom.map (·.fontPt)).getD 12 * 121
+
+/-- The backing scale, percent. -/
+def mathDpi (s : State) : Nat := (s.pxGeom.map (·.dpi)).getD 100
+
+/-- Formula `tex` as LeAnTeX lays it out: from `texCache`, else laid out now. -/
+def texLook (s : State) (tex : String) (display : Bool) : TexMath.Entry :=
+  (s.texCache[TexMath.key tex display]?).getD (TexMath.layout tex display)
+
+/-- The layout of formula `tex` when LeAnTeX draws it: it is laid out, and with the engine `auto`
+every glyph has KaTeX's own metrics (else the KaTeX bitmap draws it). -/
+def texDrawn? (s : State) (tex : String) (display : Bool) : Option TexMath.Laid :=
+  if !s.mathLeanOn then none else
+  match s.texLook tex display with
+  | .ok l => if s.mathEngine == .lean || l.exact then some l else none
+  | .error _ => none
+
+/-- LeAnTeX's message for formula `tex` with the engine `lean` (with `auto` a formula it rejects
+goes to KaTeX, whose message is the same). -/
+def texError? (s : State) (tex : String) (display : Bool) : Option String :=
+  if !s.mathLeanOn || s.mathEngine != .lean then none else
+  match s.texLook tex display with
+  | .error m => some m
+  | .ok _ => none
+
+/-- The em a formula is drawn at: the editor's; an inline formula taller than its row and a
+quarter row above and below is scaled down to fit them (as its bitmap is). -/
+def texEmFor (s : State) (l : TexMath.Laid) (display : Bool) : Nat :=
+  let em := s.mathEm
+  match s.pxGeom with
+  | some g =>
+    let band := g.cellH * 3 / 2
+    let ext := l.extent em
+    if display || ext ≤ band || ext == 0 then em else max 1 (em * band / ext)
+  | none => em
+
+/-- How span `sp` is drawn in the GUI. -/
+inductive MathShown where
+  /-- By LeAnTeX, at an em of `em` hundredths of a point. -/
+  | tex (l : TexMath.Laid) (em : Nat)
+  /-- As the bitmap `key`, `w × h` points. -/
+  | bitmap (key : String) (w h : Nat)
+deriving Inhabited
+
+/-- How span `sp` is drawn in the GUI: by LeAnTeX, or as its bitmap once drawn; `none` (the
+approximation, or the source) otherwise and for an inline formula too tall for its row at 1×
+(`mathTooTall`). -/
+def mathShown? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option MathShown :=
+  match s.texDrawn? sp.tex sp.display with
+  | some l =>
+    if s.mathTooTall sp ((l.extent s.mathEm + 99) / 100) then none
+    else some (.tex l (s.texEmFor l sp.display))
+  | none =>
+    match s.mathImgKey? sp with
+    | some (k, .ready w h) => if s.mathTooTall sp h then none else some (.bitmap k w h)
+    | _ => none
+
+/-- The key of span `sp` when it is drawn: `TexMath.key` for a formula LeAnTeX draws, else its
+bitmap's. -/
+def mathReadyKey? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :=
+  match s.mathShown? sp with
+  | some (.tex ..) => some (TexMath.key sp.tex sp.display)
+  | some (.bitmap k ..) => some k
+  | none => none
+
+/-- KaTeX's message for span `sp` when it failed (the span shows its source, squiggled): LeAnTeX's
+with the engine `lean`, else the bitmap renderer's. -/
+def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :=
+  match s.texError? sp.tex sp.display with
+  | some e => some e
+  | none =>
+    if (s.texDrawn? sp.tex sp.display).isSome then none else
+    match s.mathImg? sp with
+    | some (.failed e) => if e.isEmpty then none else some e
+    | _ => none
+
+/-- Cells of `cellW` (points × 100) that `w` hundredths of a point take (at least 1). -/
+def cellsOfPt100 (w cellW : Nat) : Nat := max 1 ((w + cellW - 1) / max cellW 1)
+
+/-- The cells a concealed span takes: its drawn width (LeAnTeX's, or its bitmap's once drawn),
+else the Unicode approximation's (`placeholderCells`). -/
 def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   if sp.display then 0 else
-  match s.mathImg?  sp, s.pxGeom with
-  | some (.ready w h), some g =>
-    if s.mathTooTall sp h then placeholderCells sp else MathImg.cellsFor w g.cellW
+  match s.mathShown? sp, s.pxGeom with
+  | some (.tex l em), some g => cellsOfPt100 (l.widthAt em) g.cellW
+  | some (.bitmap _ w _), some g => MathImg.cellsFor w g.cellW
   | _, _ => placeholderCells sp
 
-/-- The block rows a display span takes below its line: its bitmap's height once drawn, else one. -/
+/-- The block rows a display span takes below its line: its drawn height (LeAnTeX's, or its
+bitmap's once drawn), else one. -/
 def mathBlockRows (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
-  match s.mathImg? sp, s.pxGeom with
-  | some (.ready _ h), some g => MathImg.rowsFor h g.cellH
+  match s.mathShown? sp, s.pxGeom with
+  | some (.tex l em), some g => cellsOfPt100 (l.extent em) g.cellH
+  | some (.bitmap _ _ h), some g => MathImg.rowsFor h g.cellH
   | _, _ => 1
+
+/-- The ops of the formula LeAnTeX draws for span `sp` (`none` when it does not draw it). -/
+def mathSized? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option TexMath.Sized :=
+  match s.mathShown? sp with
+  | some (.tex l em) => some (l.sizedAt em s.mathDpi)
+  | _ => none
+
+/-- The ops of formula `tex` when LeAnTeX draws it (a Markdown preview's: no span, no row fit). -/
+def texSized? (s : State) (tex : String) (display : Bool) : Option TexMath.Sized :=
+  (s.texDrawn? tex display).map fun l => l.sizedAt (s.texEmFor l display) s.mathDpi
+
+/-- The formula LeAnTeX laid out (`z`) drawn in the cell rectangle `x y w h`, placed as an
+`ImageDraw` of its bitmap would be (`place`), cut at `clip`, in the editor's foreground. -/
+def texDraw (s : State) (z : TexMath.Sized) (x y w h place : Nat)
+    (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.FormulaDraw :=
+  { x, y, w, h, place, clip, width := z.width, ascent := z.ascent, descent := z.descent,
+    ops := z.ops, masks := z.masks, color := s.theme.editor.fg }
 
 /-! ### The display map -/
 

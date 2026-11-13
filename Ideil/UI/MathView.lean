@@ -52,26 +52,36 @@ def mathVisible (s : State) : Array (String × Bool) := Id.run do
 def mathPreviewTab (s : State) : Array (String × Bool) :=
   if s.mathPreview && s.cur.kind.isMarkdown then s.cur.md.math else #[]
 
-/-- The formulas to render now (marked `pending`), with the state that knows they are asked. -/
+/-- The formulas to render now (marked `pending`), with the state that knows they are asked: those
+on screen that LeAnTeX does not draw and whose key is unknown. A formula whose bitmap is drawn is
+remembered as the one to show while a bitmap in another ink is on its way (`mathPrev`). -/
 def mathRequests (s : State) : State × Array MathReq := Id.run do
   if !s.mathBitmaps then return (s, #[])
   let mut want := s.mathVisible ++ s.mathPreviewTab
   if s.isSplit then
     let s2 := s.inactiveLook
     want := want ++ s2.mathVisible ++ s2.mathPreviewTab
+  want := want.filter fun (t, d) => (s.texDrawn? t d).isNone
   if want.isEmpty then return (s, #[])
   let size := (s.pxGeom.map (·.fontPt)).getD 12
   let mut imgs := s.mathImgs
+  let mut prev := s.mathPrev
   if imgs.size > mathKeep then
     let keys := want.map fun (t, d) => s.mathKeyOf t d
     imgs := imgs.filter fun k _ => keys.contains k
+    prev := prev.filter fun _ k => keys.contains k
   let mut reqs : Array MathReq := #[]
+  let mut changed := false
   for (tex, display) in want do
     let key := s.mathKeyOf tex display
+    if let some (.ready ..) := imgs[key]? then
+      let ak := s.mathKeyAnyInk tex display
+      if prev[ak]? != some key then prev := prev.insert ak key; changed := true
     if imgs.contains key then continue
     imgs := imgs.insert key (.pending s.nowMs)
     reqs := reqs.push { key, tex, display, sizePt := size, color := s.theme.editor.fg }
-  return ({ s with mathImgs := imgs }, reqs)
+  if reqs.isEmpty && !changed && imgs.size == s.mathImgs.size then return (s, #[])
+  return ({ s with mathImgs := imgs, mathPrev := prev }, reqs)
 
 /-- Take the renderer's answers. -/
 def mathResults (s : State) (rs : Array MathResult) : State := Id.run do
@@ -135,15 +145,23 @@ def mathHover? (s : State) (col row : Nat) : Option HoverState := do
   return Hover.ofAnswer h ⟨sp.line, sp.start⟩ (byMouse := true) (layout s).text.w
 
 /-- The Markdown preview's formulas (`Markdown.render`): `none` with the math preview off; else a
-formula's (key, cells, rows) once its bitmap is drawn (the approximation until then, and always in
-the terminal). -/
+formula's (key, cells, rows): at once for one LeAnTeX draws, once its bitmap is drawn for the
+others (the approximation until then, and always in the terminal). -/
 def mdLook (s : State) : Option Markdown.MathLook :=
   if !s.mathPreview then none else some fun tex display =>
-    let key := s.mathKeyOf tex display
-    match s.mathBitmaps, s.mathImgs[key]?, s.pxGeom with
-    | true, some (.ready w h), some g =>
-      some (key, MathImg.cellsFor w g.cellW, MathImg.rowsFor h g.cellH)
-    | _, _, _ => none
+    match s.pxGeom with
+    | none => none
+    | some g =>
+      match s.texDrawn? tex display with
+      | some l =>
+        let em := s.texEmFor l display
+        some (TexMath.key tex display, cellsOfPt100 (l.widthAt em) g.cellW,
+          cellsOfPt100 (l.extent em) g.cellH)
+      | none =>
+        match s.mathImgKeyOf? tex display with
+        | some (key, .ready w h) =>
+          some (key, MathImg.cellsFor w g.cellW, MathImg.rowsFor h g.cellH)
+        | _ => none
 
 /-- The cell rectangles (x, y, w, h) of the drawn formulas of the editor, in screen order:
 concealed inline spans, then display blocks (the scripted GUI's `math:<i>` targets). -/
@@ -170,12 +188,18 @@ def mathCellRects (s : State) : Array (Nat × Nat × Nat × Nat) := Id.run do
           (t.x + lead - s.scrollCol, t.y + r, t.w - (lead - s.scrollCol), s.mathBlockRows sp)
   return out
 
-/-- Bitmaps known: ready, pending, failed. -/
+/-- Formulas known: ready (bitmaps drawn, and formulas LeAnTeX laid out), pending (bitmaps), failed
+(bitmaps, and formulas LeAnTeX rejects with the engine `lean`). -/
 def mathCounts (s : State) : Nat × Nat × Nat :=
-  s.mathImgs.fold (init := (0, 0, 0)) fun (r, p, f) _ v => match v with
+  let b := s.mathImgs.fold (init := (0, 0, 0)) fun (r, p, f) _ v => match v with
     | .ready .. => (r + 1, p, f)
     | .pending _ => (r, p + 1, f)
     | .failed _ => (r, p, f + 1)
+  if !s.mathLeanOn then b else
+  s.texCache.fold (init := b) fun (r, p, f) k e =>
+    match e, TexMath.ofKey? k with
+    | .ok l, _ => if s.mathEngine == .lean || l.exact then (r + 1, p, f) else (r, p, f)
+    | .error _, _ => if s.mathEngine == .lean then (r, p, f + 1) else (r, p, f)
 
 end State
 

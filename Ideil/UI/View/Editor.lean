@@ -209,9 +209,12 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
         let prevB := sp.start == 0 || blank m.chars[sp.start - 1]?
         let nextB := blank m.chars[sp.stop]?
         let place := if prevB && !nextB then 5 else if !prevB && nextB then 9 else 1
-        let d : ImageDraw := { src := .mem key, x, y, w := n, h := 1, place,
-                               clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
-        scr := { scr with images := scr.images.push d }
+        let clip := some (l.text.x, l.text.y, l.text.w, l.text.h)
+        match s.mathSized? sp with
+        | some z => scr := { scr with formulas := scr.formulas.push (s.texDraw z x y n 1 place clip) }
+        | none =>
+          let d : ImageDraw := { src := .mem key, x, y, w := n, h := 1, place, clip }
+          scr := { scr with images := scr.images.push d }
       | none => scr := drawMathCells scr y x n sp.tex base
       x := x + cells
       col := sp.stop
@@ -347,10 +350,13 @@ private def drawMathBlockRow (scr : Screen) (s : State) (l : Layout) (r line k :
     -- the bitmap over the block's rows (clipped to the text area), or KaTeX's message
     match s.mathReadyKey? sp, s.mathError? sp with
     | some key, _ =>
-      let d : ImageDraw :=
-        { src := .mem key, x, y := l.text.y + r, w := right - x, h := s.mathBlockRows sp,
-                             place := 2, clip := some (l.text.x, l.text.y, l.text.w, l.text.h) }
-      { scr with images := scr.images.push d }
+      let clip := some (l.text.x, l.text.y, l.text.w, l.text.h)
+      let (y, w, h) := (l.text.y + r, right - x, s.mathBlockRows sp)
+      match s.mathSized? sp with
+      | some z => { scr with formulas := scr.formulas.push (s.texDraw z x y w h 2 clip) }
+      | none =>
+        let d : ImageDraw := { src := .mem key, x, y, w, h, place := 2, clip }
+        { scr with images := scr.images.push d }
     | none, some e =>
       scr.putStr (l.text.y + r) x (State.mathErrorText e)
         { s.theme.dim with fg := (s.theme.diag .error).fg } (right - x)
@@ -487,11 +493,15 @@ def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath)
       if let some key := ref.name? then
         if (ref.kind == "math" || ref.kind == "mathBlock") && c0 < w then
           let inl := ref.kind == "math"
-          let d : ImageDraw :=
-            { src := .mem key, x := x0 + c0, y := a.y + 1 + r, w := min c1 w - c0,
-              h := if inl then 1 else max ref.line 1, place := if inl then 1 else 2,
-              clip := some (x0, a.y + 1, w, a.h - 1) }
-          scr := { scr with images := scr.images.push d }
+          let (dx, dy, dw) := (x0 + c0, a.y + 1 + r, min c1 w - c0)
+          let (dh, place) := (if inl then 1 else max ref.line 1, if inl then 1 else 2)
+          let clip := some (x0, a.y + 1, w, a.h - 1)
+          match (TexMath.ofKey? key).bind fun (t, d) => s.texSized? t d with
+          | some z =>
+            scr := { scr with formulas := scr.formulas.push (s.texDraw z dx dy dw dh place clip) }
+          | none =>
+            let d : ImageDraw := { src := .mem key, x := dx, y := dy, w := dw, h := dh, place, clip }
+            scr := { scr with images := scr.images.push d }
     let cur := s.focus == .editor && i == s.buf.cur.line
     for x in [0:min row.size w] do
       let c := row[x]!

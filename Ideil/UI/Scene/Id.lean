@@ -107,14 +107,15 @@ def frameDigest (scr : Screen) : UInt64 := Id.run do
       h := mixHash h (cellHash c)
   -- the GUI parts are few; their printed form covers every field
   let rest := s!"{repr scr.cursor}|{repr scr.decos}|{repr scr.images}|{repr scr.webs}|\
-    {repr scr.chrome}|{scr.tiles}|{repr scr.cursorPt}"
+    {repr scr.chrome}|{scr.tiles}|{repr scr.cursorPt}" ++
+    (if scr.formulas.isEmpty then "" else s!"|{repr scr.formulas}")
   return mixHash h (hash rest)
 
 /-- Whether two frames are equal in every part (`Screen` has no `BEq`). -/
 def sameFrame (a b : Screen) : Bool :=
   a.cols == b.cols && a.rows == b.rows && a.cells == b.cells && a.cursor == b.cursor &&
     a.decos == b.decos && a.images == b.images && a.webs == b.webs && a.chrome == b.chrome &&
-    a.tiles == b.tiles && a.cursorPt == b.cursorPt
+    a.tiles == b.tiles && a.cursorPt == b.cursorPt && a.formulas == b.formulas
 
 end Scene
 

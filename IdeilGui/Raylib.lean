@@ -430,6 +430,17 @@ def katexDir : IO String := do
     if ← (c / "page.html").pathExists then return c.toString
   return ""
 
+/-- The directory of KaTeX's fonts: `fonts` of the bundled KaTeX (`IDEIL_KATEX` when it names a
+directory; `IDEIL_KATEX=off` turns the web view off, not the fonts), `""` when there is none. -/
+def mathFontsDir : IO String := do
+  let given := (← IO.getEnv "IDEIL_KATEX").filter (· != "off")
+  let dir := (← IO.appPath).parent.getD "."
+  let cands := (given.map (fun g => [System.FilePath.mk g])).getD [] ++
+    [dir / ".." / "Resources" / "katex", dir / ".." / ".." / ".." / "vendor" / "katex"]
+  for c in cands do
+    if ← (c / "fonts" / "KaTeX_Main-Regular.woff2").pathExists then return (c / "fonts").toString
+  return ""
+
 /-- Whether the renderer's page was loaded: it is loaded on the first formula, so a session
 without math starts no web process. -/
 initialize mathStarted : IO.Ref Bool ← IO.mkRef false
@@ -674,6 +685,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
           (d.place.toUInt32 ||| if d.pt then 0x8000 else 0)
         cx.toUInt32 cy.toUInt32 cw.toUInt32 ch.toUInt32
   mathAvailable := return !(← katexDir).isEmpty
+  mathFonts := mathFontsDir
   mathRender := mathRender
   mathPoll := mathPoll
   webViewShow i url x y w h := do
