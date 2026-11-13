@@ -22,6 +22,8 @@ import Ideil.Engine.External
 import Ideil.Engine.Beam
 import Ideil.Engine.External.Nav
 import Ideil.Engine.Supervised
+import Ideil.Engine.SharedRuntime
+import Ideil.Engine.RuntimePins
 import Ideil.Engine.Pool
 import Ideil.Engine.Worker
 import Ideil.Engine.SrcPath
@@ -233,18 +235,20 @@ answer with other options restarts its engine. Its `plugins` — the shared libr
 packages, which a Verso blueprint chapter imports fourteen of — are handed to the import, each once
 per process, when the process can load them ({name}`Ideil.Engine.Embedded.hostsPlugins`, in
 `Ideil.Engine.Embedded.Plugins`). A plugin is linked against the toolchain's shared Lean runtime,
-`libleanshared.dylib`; the engine executable carries the runtime statically, as every Lake
-executable on macOS does, and cannot load it (the library is not found, and if it were, the plugin
-would run on a second copy of the runtime). The static worker therefore elaborates such a file with
-those packages interpreted from their `.olean` files, with the same diagnostics as Lean's server
-and more time: a blueprint chapter that Lean's server checks in about 7 s takes about 25 s. A
-worker linked against the shared runtime loads them and checks the chapter in the server's time.
+`libleanshared.dylib`, so only a process that runs on that runtime can load it: the supervised
+engine's default worker does ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]); the
+built-in `ideil-engine` and the embedded engine carry the runtime statically, as every Lake
+executable on macOS does, and elaborate such a file with those packages interpreted from their
+`.olean` files — the same diagnostics as Lean's server, in about three times its time on a
+blueprint chapter.
 
 A project with precompiled libraries (a lakefile of the workspace turns `precompileModules` on or
-declares an `extern_lib`, or a file's answer listed shared libraries or plugins) starts from the
-record only when the engine cannot load plugins: then a file elaborates the same way with or
-without its own answer. An engine that can load them would elaborate such a file differently
-without them, so there its files take the full lookup.
+declares an `extern_lib`, or a file's answer listed shared libraries or plugins) starts a later file
+from the record only when the engine cannot load plugins: then a file elaborates the same way with
+or without its own answer. An engine that loads them takes the full lookup for such a project's
+files: a quick start would lack the plugins and, for a blueprint chapter, the library's own Lake
+options, show wrong diagnostics until its late answer restarts it, and save nothing on the chapters
+it restarts; the measurements are in `docs/decisions/WP7-EN9-shared-runtime-worker.md`.
 
 The lookup's Lake runs use four threads ({name}`Ideil.Project.lookupThreads`) unless
 `LEAN_NUM_THREADS` is set: with one thread per core, Lake's up-to-date check of a Mathlib-sized
@@ -279,6 +283,53 @@ lock. A poller pushes `status` and `diagnostics` every 50 ms when they change (d
 ten times a second while busy), and the same push runs, forced, right before every response — so
 the answer to `waitIdle` always follows the final diagnostics. The end of standard input (the
 parent died) ends the worker.
+
+## The Shared-Runtime Worker
+%%%
+tag := "arch-engine-shared-runtime"
+%%%
+
+The worker a supervised engine starts is chosen by
+{name}`Ideil.Engine.SharedRuntime.workerCommand`. By default it is IDEiL's engine on the installed
+Lean toolchain's own shared runtime, so that Lake's plugins can be loaded as Lean's server loads
+them:
+
+```
+  ideil-engine-rt  <toolchain>/lib/lean  …/libideil_engine.dylib  --serve …
+     │ dlopen by absolute path: libleanshared, _1, _2, libInit_shared, libLake_shared
+     │ dlopen: libideil_engine.dylib (its @rpath/… references bind to those copies)
+     └ ideil_engine_main → the engine's main; plugins later bind to the same copies
+```
+
+`ideil-engine-rt` (`c/ideil_engine_rt.c`) is a small C program linked against the system's
+libraries only, with no rpath; the supervisor passes it the toolchain's library folder and the
+engine library, so no user's path is built into anything IDEiL ships. `libideil_engine.dylib` is
+`ideil-engine`'s own objects linked as Lake links a plugin (the lakefile's `ideil-engine-lib`),
+with `@rpath` install names and an exported entry (`c/ideil_engine_entry.c`). A worker knows it
+may load plugins because the image that holds its Lean runtime is `libleanshared.dylib`
+({name}`Ideil.Rt.runtimeIsShared`).
+
+Before the first such worker, the supervisor checks the toolchain's five runtime libraries against
+the sizes and sha256 that IDEiL's build recorded ({name}`Ideil.Engine.SharedRuntime.buildPins`, a
+constant computed while `Ideil.Engine.RuntimePins` is compiled, from the toolchain that compiles
+it): sizes first, the hashes (about 0.09 s for all five) only when every size matches
+({name}`Ideil.Engine.SharedRuntime.verify`). The verdict is kept for the process with each file's
+path, size and modification time ({name}`Ideil.Engine.SharedRuntime.check`); a later engine
+stats the five files and reuses it, so a new tab costs nothing more.
+
+When a library is missing or differs, or the launcher and the engine library are not beside the
+running program, the engine runs the built-in `ideil-engine` instead, and the first engine of the
+run shows the message once: the toolchain and its folder, what was wrong, and that Lake's plugins
+are not loaded, so files that import precompiled packages check slower. A shared-runtime worker
+whose launcher exits with {name}`Ideil.Engine.SharedRuntime.launchFailedCode` before it said
+`hello` (a library that passed the check but does not load) is replaced by the built-in engine for
+its document ({name}`Ideil.Engine.Supervised.Fallback`), and the rest of the run uses the built-in
+engine. `IDEIL_WORKER_RUNTIME=builtin` chooses the built-in engine from the start; `IDEIL_WORKER_EXE`
+names a worker program of one's own, as before.
+
+A plugin's code runs inside the worker: a crash in it ends that document's worker only, which the
+supervised engine replaces as it replaces any worker that died (the document keeps its diagnostics,
+{ref "arch-engine-pool"}[A Worker per Document]).
 
 ## The Protocol
 %%%
@@ -611,7 +662,10 @@ prints the answer in a stable text form (1-based positions, machine paths replac
 `$ROOT`, `$DIR`) that the engine suite diffs against expected output. Further modes exist for the
 memory tests: `--header-cycles N` toggles the first import N times and prints the parent's and the
 worker's memory each time, and `--watch` prints the worker's process id, busy flag, CPU time and
-notes every 250 ms. Exit codes: 0 success, 1 usage, 2 engine failure or timeout.
+notes every 250 ms. `--runtime-pins` prints the runtime libraries IDEiL was built against and
+`--runtime-check [DIR]` checks the installed ones against them, twice, with the time each check
+took; a supervised engine's one-time message is printed as `engine note: …`. Exit codes: 0 success,
+1 usage, 2 engine failure or timeout.
 
 The engines are created for a file by {api}`Ideil.Project.Engines`, which resolves the project's
 search path, source roots and toolchain first ({ref "arch-project-workspace"}[Workspaces and
@@ -650,7 +704,15 @@ on two files: the first file's worker is kept and parked while the second is sho
 it within a second without elaborating again, closing a tab stops its worker, and a killed worker's
 document keeps its diagnostics, marked stale, until the replacement has checked it. The
 `IDEIL_FAULT` hooks of the worker (exit on the first goal request, hang before `hello`) let these
-suites produce crashes and stalls on demand.
+suites produce crashes and stalls on demand. `LeanTests/SharedRuntime.lean` checks the
+shared-runtime worker: the build's pins against the installed toolchain, the check's verdicts and
+when it is made again, the worker chosen by default and its diagnostics against the built-in
+engine's, stand-in toolchain folders with a library missing or replaced (the built-in engine, the
+message once), and a launcher that cannot load the libraries (the built-in engine takes the file
+over). The engine suite's lane `plugins` builds `tests/fixtures/pluginproj`, a precompiled library
+whose elaborator can only run natively: the default worker runs it, the built-in engine cannot, and
+a crash in it ends the worker only; the lane `runtime` runs the supervised engine and
+`--runtime-check` against stand-in toolchains (`LEAN_SYSROOT`).
 
 # Modules
 %%%
@@ -686,6 +748,11 @@ tag := "arch-engine-modules"
 : {api}`Ideil.Engine.Supervised`, {api}`Ideil.Engine.Worker`, {api}`Ideil.Engine.Protocol`
 
   The supervised engine and its watchdog; the worker process; the wire format.
+
+: {api}`Ideil.Engine.SharedRuntime`, {api}`Ideil.Engine.RuntimePins`
+
+  Which worker a supervised engine starts: the shared-runtime worker after the check of the
+  toolchain's runtime libraries against the build's pins, or the built-in engine with a message.
 
 : {api}`Ideil.Engine.Pool`
 

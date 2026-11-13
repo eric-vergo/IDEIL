@@ -24,6 +24,7 @@ gives the field's default.
 ## Main definitions
 
 * `create`: spawns the worker and returns the `Engine`.
+* `Fallback`: the worker to switch to when the first one cannot be launched.
 * `State`, `Conn`: the supervisor's state and its connection to the current worker.
 * `WatchCfg`, `WatchSample`, `WatchAct`, `watchDecide`, `StuckRun`, `stuckStep`, `stuckDecide`: the
   watchdog's policy, as pure functions.
@@ -46,7 +47,10 @@ over its RSS at the start, answering `scratchRssRestartedMsg`.
 
 A worker that dies is reported once in `status.lastError` (`worker exited (exit code N): <stderr
 tail>`); pending requests answer their defaults, and a request to a dead worker is refused at
-once; `restart` starts a new one. A worker that has not said `hello` within `helloMs` (on macOS,
+once; `restart` starts a new one. A launcher that cannot start its worker (`Fallback`: the
+shared-runtime worker's launcher, `Ideil.Engine.SharedRuntime`) is replaced instead by the
+fallback's worker with the current document, after its requests were failed, and `waitIdle`
+waits for that worker. A worker that has not said `hello` within `helloMs` (on macOS,
 one blocked behind a permission prompt) is labelled `[no answer]` and noted once.
 
 Scheduling: the worker runs its threads at user-initiated's priority; `Engine.setParked true`

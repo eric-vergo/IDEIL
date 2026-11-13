@@ -121,6 +121,33 @@ file := "Terminal-and-system-shims-C"
   which Lean's runtime does not offer. Licence: Apache-2.0. Defines `temp_candidate`, `log_dir`,
   `ideil_errlog_open`, `ideil_user_temp_dir`, `ideil_private_dir`.
 
+: `c/ideil_rtcheck.c` (code)
+
+  What the shared-runtime worker's check needs (Ideil.Rt.SharedRuntime): the sha256 of a file, read
+  1 MiB at a time (the toolchain's 170 MB runtime library in a tenth of a second), and the file of
+  the loaded image that holds the Lean runtime (the executable when linked statically,
+  libleanshared.dylib on the shared runtime), from which the worker knows it may load Lake's
+  plugins. Why not Lean: C: CommonCrypto's digest and dladdr are system C APIs the toolchain does
+  not reach; a sha256 in Lean over 170 MB would cost seconds. Licence: Apache-2.0. Defines
+  `ideil_sha256_file`, `ideil_runtime_image`.
+
+: `c/ideil_engine_rt.c` (code)
+
+  The shared-runtime worker's launcher `ideil-engine-rt`
+  (`docs/decisions/WP7-EN9-shared-runtime-worker.md`): loads the Lean toolchain's runtime libraries
+  by the absolute paths the supervisor passes (after checking them against the hashes compiled into
+  the app), then `libideil_engine.dylib`, and runs the engine; no rpath, no `DYLD_*` variable, no
+  user path in the binary. Why not Lean: C: it runs before any Lean runtime exists in the process
+  (it is what loads that runtime), linked against the system's libraries only. Licence: Apache-2.0.
+  Defines `load`, `main`.
+
+: `c/ideil_engine_entry.c` (code)
+
+  The engine library's exported entry `ideil_engine_main`, linked into `libideil_engine.dylib`
+  only: Lean compiles the root module's `main` with hidden visibility, which a library does not
+  export, so this function calls it for the launcher. Why not Lean: C: an exported symbol of a
+  library, which Lean code cannot declare. Licence: Apache-2.0. Defines `ideil_engine_main`.
+
 
 # Test-only native code (C)
 %%%
@@ -1388,7 +1415,7 @@ file := "Test-suites-and-harness"
   `ideil-engine --serve` worker, so it must agree everywhere). Why not Lean: Shell, not Lean: it is
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
   `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`, `suite_rows`,
-  `probe_lane`, `nav_rows`, `nav_copy`.
+  `probe_lane`, `nav_rows`, `nav_copy`, `standin`.
 
 : `tests/build/provenance.sh` (code)
 

@@ -12,6 +12,7 @@ import Ideil.Rt.Interp
 import Ideil.Rt.Signal
 import Ideil.Rt.Sysroot
 import Ideil.Rt.Qos
+import Ideil.Rt.SharedRuntime
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -330,6 +331,11 @@ tag := "arch-rt-modules"
 : {api}`Ideil.Rt.Net`, {api}`Ideil.Rt.Proc`
 
   Loopback listen and accept; a process's memory and CPU time.
+
+: {api}`Ideil.Rt.SharedRuntime`
+
+  The sha256 of a file and the image that holds the Lean runtime, for the shared-runtime worker's
+  check ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]).
 
 : {api}`Ideil.Rt.TestHooks`, {api}`Ideil.Rt.TestBuild`
 
