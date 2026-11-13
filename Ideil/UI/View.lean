@@ -235,7 +235,16 @@ def afterText? (s : State) (l : Layout) :
     Option ((Nat × Nat × Array Cell) × Array ImageDraw × Array Deco) := do
   if s.pxGeom.isNone || s.cur.subShown == 0 || l.text.isEmpty || l.tooSmall then none
   let y := l.text.y + l.text.h
-  let scr := drawEditorAfter (Screen.blank s.cols (y + 1)) s l
+  -- a text tab draws the one row; a diff or Markdown preview tab its area one row taller, of which
+  -- the last row, its images and decorations are kept
+  let scr := if s.cur.kind == .text then drawEditorAfter (Screen.blank s.cols (y + 1)) s l else
+    let taller := { l with text := { l.text with h := l.text.h + 1 },
+                           gutter := { l.gutter with h := l.gutter.h + 1 } }
+    let scr := drawEditor (Screen.blank s.cols (y + 1)) s taller
+    { scr with images := scr.images.filter (·.y == y),
+               decos := scr.decos.filter fun
+                 | .hline r .. => r == y | .vline _ r n .. => r ≤ y && y < r + n
+                 | .box _ r _ h .. => r ≤ y && y < r + h | .boxFill _ r _ h .. => r ≤ y && y < r + h }
   let row := (scr.cells.getD y #[]).extract l.gutter.x (l.text.x + l.text.w)
   let row := (({ cols := row.size, rows := 1, cells := #[row] } : Screen).fillDefaults
     s.theme.editor).cells.getD 0 row
@@ -259,7 +268,7 @@ def afterInfo? (s : State) (l : Layout) : Option (Nat × Nat × Array Cell) := d
 scrolled by part of a row and the caret's line is the one shown there: its cell (row, column). -/
 def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
   if s.pxGeom.isNone || s.cur.subShown == 0 || s.overlay.isSome || s.mode != .normal then none
-  if s.focus == .panel then none
+  if s.focus == .panel || s.cur.kind != .text then none
   let t := l.text
   let (cx, ry) ← s.editorCellOff? (t.h + 1) s.buf.cur
   if ry != t.h || cx > t.w then none

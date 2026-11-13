@@ -194,10 +194,10 @@ def placeTiles (ts : Array PxTile) : Array PxTile :=
 its offset (the clip rectangles of the images drawn in it). -/
 def viewTiles (ts : Array PxTile) : Array PxTile := ts.map fun t => { t with dy := 0 }
 
-/-- A scrolled editor tile (or the pieces of it outside the embeds, `cutTile`) as ops: the
-tile's rectangle as a clip; each piece's cells at their exact sub-point origin (the tile's, moved up
-by `dy`); the row after the text (the canvas row under the tile) under the last row; the clip's
-end. -/
+/-- A scrolled tile (or the pieces of it outside the embeds, `cutTile`) as ops: the tile's
+rectangle as a clip; each piece's cells at their exact sub-point origin (the tile's, moved up by
+`dy`); the row after the text (the canvas row under the tile) under the last row; the tile's
+`fixed` rows at their place over them; the clip's end. -/
 def scrolledOps (p : PxLayout) (t : PxTile) (pieces : Array PxTile) : Array ChromeOp :=
   let r := p.tileRect t
   let (cw, ch) := (p.geom.cellW, p.geom.cellH)
@@ -209,8 +209,11 @@ def scrolledOps (p : PxLayout) (t : PxTile) (pieces : Array PxTile) : Array Chro
     let (x, y) := ptOf q.src.x q.src.y
     ChromeOp.tile q.src.x q.src.y q.src.w q.src.h x y
   let (_, ya) := ptOf t.src.x (t.src.y + t.src.h)
+  -- the rows that stay in place (a Markdown preview's toolbar) over the rows moved up under them
+  let fixed := if t.fixed == 0 then #[] else
+    #[ChromeOp.tile t.src.x t.src.y t.src.w (min t.fixed t.src.h) x0 (t.y * 100)]
   #[.clip r.x r.y r.w r.h] ++ tiles ++
-    #[.tile t.src.x (t.src.y + t.src.h) t.src.w 1 x0 ya, .unclip]
+    #[.tile t.src.x (t.src.y + t.src.h) t.src.w 1 x0 ya] ++ fixed ++ #[.unclip]
 
 /-- `ops` clipped to the rectangle of the scrolled editor tile that holds cell rectangle `c`
 (placed by `placeTiles`), so nothing of a row moved up by part of it shows outside the text
