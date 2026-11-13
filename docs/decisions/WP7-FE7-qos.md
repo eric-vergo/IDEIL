@@ -93,8 +93,24 @@ below. Probe: the research study's (`docs/research/round7/c/sched/sched.sh`): `i
 (the file imports `Mathlib.Analysis.SpecialFunctions.Pow.Real`; three small proofs, the goal in an
 induction step), wall time of the whole command, five runs per condition, median; the parent
 commit's binary (`e5c2be6d`) and this branch's interleaved, under the machine-wide timing lock.
+Three runs per condition instead of five, to keep the locked stretch short.
 
-MEASUREMENTS
+Taken 2026-11-12 21:41–21:54 while 15–20 other agents built and tested on the machine: the
+one-minute load average was 61–117 on 24 cores throughout (printed per run), so "idle" was not
+idle, and in the idle runs `lake setup-file` timed out after 30 s before the engine started.
+
+| Condition | `e5c2be6d` runs (s) | median | branch runs (s) | median | branch / parent |
+|---|---|---|---|---|---|
+| "idle" (load 61–78) | 162.8 (cold), 89.8, 86.9 | 89.8 | 61.3, 75.1, 76.6 | 75.1 | 0.84 |
+| 24 burners (load 86–117) | 35.8, 55.1, 37.3 | 37.3 | 29.2, 29.6, 19.8 | 29.2 | 0.78 |
+
+Reading: in the same conditions, interleaved, the branch's worker finished 16–22 % sooner than
+the parent's, the effect expected from running above other programs' default-class work. M10's
+ratio (burners / idle) cannot be read from these runs: the idle column includes Lake's 30 s
+timeout and the machine was oversubscribed fourfold, so the burners column came out faster than
+the idle one for both binaries. The research's quiet-machine figures (idle 3.5 s, 24 burners 4.9 s,
+24 burners at background class 3.8 s) are the reference; the end-of-round batch re-measures M10 on
+a quiet machine with this probe (or FE2's goal-latency probe once it lands).
 
 ## Defaults taken, pending the owner's review
 
