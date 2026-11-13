@@ -695,6 +695,9 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_GUI_LIVE` | env | none | `R6A4Resize: A4 live frame: ends with live frame 1100 700, no end`; `R6A4Resize: A4 live frame at 1200 × 760 = the loop own frame after the resize (same Screen)` | n.a. (GUI only) | `a4_resize_mouse` | `docs/status/WP6-A4.md` (`tests/gui/a4_live_check.sh`; `off`: the old stretched frames, the test baseline) |
 | `IDEIL_GUI_LIVE_LOG` | env | n.a. (debug output only: it adds a trace / self-check, no user-visible behaviour) | n.a. | n.a. | n.a. | `docs/status/WP6-A4.md` (`live <w> <h> …` lines) |
 | `IDEIL_GUI_BATCH` | env | n.a. (a comparison setting: the renderer's vertex buffers, no user-visible behaviour) | n.a. | n.a. | n.a. | `docs/decisions/WP6-F7-resize.md` (compose 9.4 ms at `1`, 1.6 ms at the default 16) |
+<!-- FE6 begin -->
+| `IDEIL_GUI_REFRESH` | env | none | `FramePace: pace: nothing changed, input recent`; `FramePace: pace: the key the poll delivered is in this step's frame`; `FramePace: pace: an idle wait that an event ended draws no frame by itself`; `FramePace: pace: a resize inside the poll draws a live frame` | n.a. (GUI only) | none | `docs/qa/round8/pacing/README.md` (frames at the display's rate while moving, none while still; `60` stands for a 60 Hz display; `docs/decisions/WP7-FE6-pacing.md`) |
+<!-- FE6 end -->
 | `IDEIL_GUI_LIVE_MARK` | env | n.a. (test hook: the size probe in captures, `tests/gui/a4_probe.py`) | n.a. | n.a. | n.a. | `docs/status/WP6-A4.md` (`tests/gui/a4_live_check.sh`) |
 | `IDEIL_GUI_INJECT` | env | n.a. (test hook: in-process taps for `tests/gui/mac_tap_check.sh`) | n.a. | n.a. | n.a. | `docs/QA-GUI.md` "Safety" (`tests/gui/mac_tap_check.sh`) |
 | `IDEIL_QUICKOPEN_IGNORED` | env | none | `F3Round5: QA8-306 quick open's scan: the sources, no _out (gitignored, and a default) nor *.log` | none | none | none |
