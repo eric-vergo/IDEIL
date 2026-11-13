@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.CodeSite
+import LeanTests.CodeSiteUi
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 
@@ -24,11 +25,13 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
    come before `code-site`; the generator gets the `PATH` given, and the message's clause follows
    it: a `PATH` with a stand-in `dot` (Graphviz), one without (the page), and one whose `dot` the
    generator cannot run (the page, after its warning); a failing generator's last line.
+5. **The message line** (the reducer): after Blueprint: Open generated the site, the build message
+   with its Graphviz clause goes with the open and is on the message line once the tab is open.
 -/
 
 namespace LeanTests.SiteGenerator
 
-open LeanTests.Support (Check withTempDir)
+open LeanTests.Support (Check withTempDir evs cmd hasJob)
 open Ideil.Project.SiteGenerator
 
 /-- Writes `text` to `p` (its folder created) and makes it executable when `exec`. -/
@@ -179,10 +182,26 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   check "run: a failing generator: its exit code and last line"
     (shown r == "error: the generator exited with code 3: the last line") (shown r)
 
+private def shown' (check : Check) : IO Unit := do
+  let msg := "Blueprint generated from the code: 3 declarations in 1 modules; the graph is laid \
+    out in the page (no Graphviz `dot` on the PATH)"
+  let (s, _) := cmd LeanTests.CodeSiteUi.plain .blueprintOpen
+  let (s, _) := LeanTests.CodeSiteUi.checked s none
+  let (s, c) := evs s [.app (.codeSiteDone "/w/proj" true false msg
+    (some LeanTests.CodeSiteUi.siteDir))]
+  check "message: the build message goes with the open while the generated site is served"
+    ((s.site.pending?.bind (·.note?)) == some msg && hasJob c (· matches .serveCodeSite ..))
+    s.message
+  let (s, _) := evs s [.app (.siteServed LeanTests.CodeSiteUi.siteDir
+    (some "http://127.0.0.1:8200/") "")]
+  check "message: the build message replaces the opening message once the tab is open"
+    (s.message == msg && (s.curWeb?.map (·.url)) == some "http://127.0.0.1:8200/") s.message
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   lookup check
   graphviz check
   runs check
+  shown' check
 
 end LeanTests.SiteGenerator

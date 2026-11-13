@@ -9,7 +9,7 @@ resize 1440 900 pt
 wait 1500
 menu Blueprint Open
 # the extraction imports the project, then the app's generator writes the site
-expect 600000 message ~ @CLAUSE@
+expect 300000 message ~ @CLAUSE@
 expect 120000 site ~ http://
 expect 120000 webtabs ~ http://127.0.0.1:
 expect 20000 page 1 js document.body.innerText.includes('generated from the compiled Lean code') = true

@@ -287,15 +287,20 @@ def webDeclsMsg (s : State) (id : Nat) (page : String) (ds : Array (String × Ar
 -- F2 end
 
 /-- Open the site at `base` (`page#anchor` when revealing): a web tab (reused when one shows
-this site), the terminal's viewer, or the browser. -/
+this site), the terminal's viewer, or the browser; in the first two `o.note?` replaces the
+opening message. -/
 def openSiteAt (s : State) (base : String) (o : SiteOpen) : State × Array Cmd :=
   let url := match o.reveal? with
     | some (p, a) => RunWebJump.nodeUrl base p a
     | none => base
   let shown := s.siteShown url [base]
   if o.browser then (s.withMessage s!"Opening {shown} in the browser", #[.openUrl url]) else
-  if s.isGui then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith base)) (site := base)
-  else (s.withMessage s!"Opening the blueprint viewer: {shown}", #[.io (.viewerOpen url)])
+  let (s, c) :=
+    if s.isGui then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith base)) (site := base)
+    else (s.withMessage s!"Opening the blueprint viewer: {shown}", #[.io (.viewerOpen url)])
+  match o.note? with
+  | some n => (s.withMessage n, c)
+  | none => (s, c)
 
 /-- Serve the built site (or build it first) and open it then. -/
 def askSite (s : State) (o : SiteOpen) : State × Array Cmd :=

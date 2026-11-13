@@ -108,6 +108,9 @@ structure SiteOpen where
   serveAsked : Bool := false
   /-- Build and Serve: serve only, open nothing. -/
   serveOnly : Bool := false
+  /-- The message once the site is open, instead of the opening message (the generated site's
+  build message). -/
+  note? : Option String := none
 deriving Repr, BEq, Inhabited
 
 /-- The in-process site server (`Project.Serve`, `AppMsg.siteServed`). -/
