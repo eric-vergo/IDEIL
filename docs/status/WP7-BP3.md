@@ -33,4 +33,17 @@ Branch `wt-bp3` in `/Users/eric/Github/IDEIL-wt-bp3`, from `aa5ddaaf`. Model: Op
       every difference of the product explained by `compare.py`; timing under the lock, load 11-14).
 - [x] 5a. FEATURES, PURITY, qa stage `auto-blueprint`, pty default `IDEIL_AUTOBP=off`, manual
       (Sites architecture, guide, environment, caches), command reference, API pages, decision file.
-- [ ] 5b. `qa.sh --quick`; main merged; rebuild; own tests again.
+- [x] 5b. First `qa.sh --quick` (unmerged): style and docs failed on this package's manual text
+      (a record name in a Verso text, two long lines, `**` emphasis); fixed, docs build PASS alone.
+- [x] 5c. Main (`f9f78c30`) merged in `eb2bdec1` (no conflicts; ledgers union-merged by git);
+      `lake build --wfail` and every test executable; API pages and the Non-Lean chapter current;
+      `ideil-engine-test --auto-blueprint` 25 passed, 0 failed.
+- [x] 5d. `qa.sh --quick` on the merged tree: `QA PASS (quick, 180s)` (unit passed on its retry:
+      the load-sensitive `50k first frame < 150 ms`).
+- [x] 6. `/tmp/rok5-bp3`, `/tmp/noper5-bp3`, scratch and logs removed.
+
+## Not run
+
+`bash scripts/accept.sh` (the round's batch), the pty stress test (`--quick` skips it), GUI flows
+(no real-input or hidden-instance flow was added: the command is palette-only and stub-tested), the
+timing again on a quiet machine.
