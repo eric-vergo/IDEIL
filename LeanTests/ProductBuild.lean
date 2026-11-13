@@ -70,8 +70,8 @@ def product (check : Check) : IO Unit := withTable none do
   check "product: the panel's shell keeps every variable but the terminal's own"
     ((← names).isEmpty && !Ideil.UI.termEnvDropped "IDEIL_SHELL" (← names)) ""
   let m := Ideil.UI.TrustMode.of (some "off") (some "/h") true (offAllowed := false)
-  check "product: IDEIL_TRUST=off is the settings folder's trust file" (m == .store (some "/h/trust"))
-    ""
+  check "product: IDEIL_TRUST=off is the settings folder's trust file"
+    (m == .store (some "/h/trust")) ""
   let m ← Ideil.Project.Trust.mode
   check "product: Trust.mode is never off" (m != .off) ""
 

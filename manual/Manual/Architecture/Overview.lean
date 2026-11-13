@@ -44,6 +44,13 @@ IDEiL is one Lake package that builds three programs from one code base:
   command-line tool that runs one engine query on a file, which the engine tests use
   ({ref "arch-engine-tool"}[The `ideil-engine` Tool]).
 
+The terminal editor and the app are each built twice from the same modules: as the **product**
+(`ideil-product`, `ideil-gui-product`; roots `ProductMain.lean`, `IdeilGui/ProductMain.lean`), which
+is what the bundle ships, and as the **test build** (`ideil`, `ideil-gui`; the roots above), which
+also honours the test hooks the suites drive it with: step scripts, injected input, a URL program,
+the terminal panel's shell, shots and background instances. The product reads none of them and
+does not contain their names ({ref "arch-gui-launch"}[Launch and the Bundle]).
+
 Around them, the editor starts and supervises other programs, each only through IDEiL's own
 process layer ({ref "arch-rt-proc"}[Processes]) and never on the UI thread:
 

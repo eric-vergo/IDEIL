@@ -151,7 +151,11 @@ it on a folder, a file, or both:
 .lake/build/bin/ideil ~/src/my-project/MyProject/Basic.lean
 ```
 
-It has the same commands, menus and panes as the app, with {kbd}[Ctrl] for {kbd}[Cmd]. The `≡`
+This `ideil` is the test build, which the test suites drive through test hooks (environment
+variables, {ref "scripted-runs"}[Testing and Scripted Runs]); the terminal editor that
+`bundle-app.sh` writes beside the app (`dist/ideil`, from `lake build ideil-product`) is the same
+program without them. It has the same commands, menus and panes as the app, with {kbd}[Ctrl] for
+{kbd}[Cmd]. The `≡`
 button at the top left opens the menus; the mouse works in terminals that report it. Web pages —
 a blueprint, this manual — open in a small viewer window when you are at the Mac, and in your
 browser otherwise. `--engine supervised|embedded|external` picks the engine;

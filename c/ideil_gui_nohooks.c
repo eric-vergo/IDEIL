@@ -7,8 +7,9 @@
  * c/ideil_gui.c, c/ideil_gui_input.c, IdeilGui.Raylib). C: they replace C and Objective-C entry points. */
 #ifdef __APPLE__
 #include "ideil_gui.h"
-/* No injected input: no follower thread (c/ideil_gui_inject.m, c/ideil_gui_wheelinj.c). */
+/* No injected input: no follower thread (c/ideil_gui_inject.m) */
 void ideil_gui_inject_start(void) {}
+/* and no wheel lines (c/ideil_gui_wheelinj.c). */
 void ideil_gui_wheel_inject_start(void) {}
 /* No injected press: c/ideil_gui_mbtn.c takes GLFW's pointer, where a real press is. */
 int ideil_gui_event_point(double *x, double *y) { (void)x; (void)y; return 0; }

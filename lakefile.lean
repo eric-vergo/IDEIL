@@ -233,7 +233,8 @@ lean_exe ideil where
   supportInterpreter := true
 
 -- TR9 begin
-/-- The terminal editor, the product (`scripts/bundle-app.sh` ships it as `ideil`): no test hooks. -/
+/-- The terminal editor, the product (`scripts/bundle-app.sh` ships it as `ideil`): no test
+hooks. -/
 lean_exe «ideil-product» where
   root := `ProductMain
   supportInterpreter := true

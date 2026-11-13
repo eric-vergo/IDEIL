@@ -78,9 +78,7 @@ import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
--- TR9 begin
 import LeanTests.ProductBuild
--- TR9 end
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes

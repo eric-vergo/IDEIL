@@ -202,7 +202,8 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
   * `off`: no git integration.
 * * `IDEIL_TRUST`
   * Workspace trust: the file of trusted folders (one path per line; default `trust` in the
-    settings folder), or `off`. In a folder no line covers (restricted mode) git, Lake, the Lean
+    settings folder), or `off` (the test build only; the app as shipped treats it as unset). In a
+    folder no line covers (restricted mode) git, Lake, the Lean
     engine and blueprint builds do not run and no blueprint site built in the folder is served;
     the editor, the tree, search, Markdown, images and the terminal work as always. IDEiL asks
     before it trusts a folder ({ref "workspace-trust"}[Workspace Trust]). Trust is on by default;
@@ -210,12 +211,14 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
 * * `IDEIL_QUICKOPEN_IGNORED`
   * `show`: Go to File lists the files `.gitignore` ignores too.
 * * `IDEIL_SHELL`
-  * The terminal panel's shell (default `$SHELL`, else `/bin/zsh`).
+  * Test build only: the terminal panel's shell (default, and always in the app as shipped:
+    `$SHELL`, else `/bin/zsh`).
 * * `IDEIL_SHELL_ARGS`
-  * Its arguments, separated by spaces (default `-l`, a login shell; empty for none).
+  * Test build only: its arguments, separated by spaces (default `-l`, a login shell; empty for
+    none).
 * * `IDEIL_OPEN_URL`
-  * The program that opens a URL in the browser (default `/usr/bin/open` on macOS, `xdg-open`
-    elsewhere).
+  * Test build only: the program that opens a URL in the browser (default, and always in the app
+    as shipped: `/usr/bin/open` on macOS, `xdg-open` elsewhere).
 * * `IDEIL_VIEWER`
   * Terminal editor: `off` opens web pages in the browser, never in the viewer window; `force` skips
     the check for a window session.
@@ -267,7 +270,14 @@ tag := "scripted-runs"
 %%%
 
 IDEiL's tests drive the real app from scripts and inspect what it draws; these variables are their
-interface, and are useful for anyone automating IDEiL. `IDEIL_GUI_SCRIPT` names a file of steps, one
+interface. Those that drive the app or run a program in its place — the step script, the demo,
+shots, the timed close, the unfocused look, injected input, background instances, and from other
+tables `IDEIL_OPEN_URL`, `IDEIL_SHELL`, `IDEIL_SHELL_ARGS` and `IDEIL_TRUST=off` — are *test hooks*:
+only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
+test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
+`lake build ideil-product ideil-gui-product`) ignores them, so a program that can change your
+environment cannot use them to drive IDEiL or to run something whenever it opens a link; the
+other variables here are diagnostics and work in both. `IDEIL_GUI_SCRIPT` names a file of steps, one
 per line: `wait <ms>`, `key <name>`, `type <text>`, `mouse press|release|drag|wheel <col> <row>` (or
 `@<target>`, a named item of the window such as `@status:gotoLine` or `@web:back`), `move`,
 `menu <Menu> <Item>`, `resize`, `shot <file.png>`, `expect <probe> <op> <text>` (wait until the

@@ -125,6 +125,9 @@ evaluated in the tab's view; a click made this way counts as the user's, so a te
 tag := "arch-gui-testing-parallel"
 %%%
 
+Scripts, injected input and background instances are test hooks: the test build the suites run
+honours them, the product does not ({ref "arch-gui-launch"}[Launch and the Bundle]).
+
 A scripted run does not need the screen: with `IDEIL_GUI_BACKGROUND=1` the app never becomes the
 active application and none of its windows is ever on a screen, while it still draws, composes and
 takes screenshots. Such *background instances* run side by side, and beside a run that does need

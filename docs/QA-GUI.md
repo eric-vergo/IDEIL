@@ -239,6 +239,26 @@ No suite depends on the toolchain `elan default` names (`docs/decisions/WP7-TR5-
   proof `scripts/elan-default-check.sh` (`accept.sh` row `elan-default`) runs `qa.sh --quick` and the engine suite
   under a scratch `ELAN_HOME` whose default is the 4.36 toolchain; `--probe` runs only its two quick probes.
 
+### The test build and the product (TR9)
+
+Every hook a suite uses (`IDEIL_GUI_SCRIPT`, `IDEIL_GUI_DEMO`, `IDEIL_GUI_SHOT*`, `IDEIL_GUI_QUIT_MS`,
+`IDEIL_GUI_UNFOCUSED`, `IDEIL_GUI_INJECT`, `IDEIL_GUI_BACKGROUND`, `IDEIL_WATCH_*`, `IDEIL_OPEN_URL`,
+`IDEIL_SHELL`, `IDEIL_SHELL_ARGS`, `IDEIL_TRUST=off`) is honoured by the **test build** only
+(`docs/decisions/WP7-TR9-product-build.md`):
+
+- The suites run the test build, as before: `lake build ideil ideil-gui` (`.lake/build/bin/ideil`,
+  `ideil-gui`) and the test bundle `dist/test/IDEiL.app` (`bash scripts/bundle-app.sh --flavour test`;
+  `--test` builds it and runs its checks). Its window and terminal titles end with ` — test mode` while a hook
+  is set. **A new suite needs nothing.**
+- The **product** (`lake build ideil-product ideil-gui-product`, the default bundle `dist/IDEiL.app`) ignores
+  all of them and does not even contain their names. Never point a scripted suite at it: the script is ignored
+  and the run waits for its timeout. It is checked by `bash scripts/product-check.sh static <app>` (no hook
+  name, no test object) and `launch <app>` (one launch under the GUI lock with every hook set; quit by pid).
+- **A new test hook** is a constructor of `Ideil.Rt.TestHooks.Hook`, read with `TestHooks.get`, and its
+  variable's name in `Ideil.Rt.TestBuild.envName`, nowhere else; a C-side hook goes into a test object of
+  the lakefile's `ideil_gui_hooks_a` with an inert stand-in in `c/ideil_gui_nohooks.c`. `product-check.sh
+  static` reads the names from those places.
+
 ## Disk and crash dumps (round 6 X1)
 
 On 2026-11-11 the disk filled: `~/Library/Application Support/Code/Crashpad` held 589 GiB in 465 dumps
@@ -379,7 +399,7 @@ Frame rules: each frame runs steps until a `wait` that has not elapsed, or a `sh
 `quit` (one of those per frame). `shot` is deferred to a frame in which no scripted event was
 injected, so the PNG shows the effect of every step before it. The engine is asynchronous: put
 a `wait` (1–3 s) before a shot that should show goals or diagnostics. A parse error makes the
-app exit 1 with `IDEIL_GUI_SCRIPT <file>: line N: …` on stderr. `IDEIL_GUI_DEMO=1` runs the
+app exit 1 with `step script <file>: line N: …` on stderr. `IDEIL_GUI_DEMO=1` runs the
 built-in script `Script.demo`. The old variables still work: `IDEIL_GUI_SHOT=<png>` (one shot
 after `IDEIL_GUI_SHOT_MS`, default 6000) and `IDEIL_GUI_QUIT_MS`; `IDEIL_GUI_SHOT_CANVAS=1` makes
 every shot the pre-QA-0 canvas texture (cells only: no pane lines, tab boxes or cursor).
