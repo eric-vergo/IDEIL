@@ -66,6 +66,7 @@ def siteDir (folder : FilePath) : FilePath := folder / "site" / "html-multi"
 
 /-- What a generation recorded. -/
 structure Record where
+  /-- `recordTag`. -/
   format : String := recordTag
   /-- The module keys the data was read with (`AutoBlueprint.keyOf`), by module. -/
   keys : Array (String × String)
@@ -105,6 +106,7 @@ def generator? (root : FilePath) : IO (Option FilePath) := do
 
 /-- What `generate` answers. -/
 structure Result where
+  /-- The site was generated. -/
   ok : Bool
   /-- Workspace trust refused it. -/
   refused : Bool := false
