@@ -49,6 +49,14 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   `tests/harness/node_modules` from the main checkout (**never `git add` either link, never write through
   them**), and clone the build directories with APFS copies: `cp -c -R <main>/.lake .lake` and
   `cp -c -R <main>/manual/.lake manual/.lake`. A fresh clone may need `lake build IdeilGui.Main` once.
+- A round's plan may set a lighter per-package gate (the build, the package's own tests and
+  `bash scripts/qa.sh --quick`) with the full acceptance, the independent QA passes and the reviews as one batch at
+  the end of the round. It may also name an integrator agent that lands finished branches on main under a merge lock
+  (a package agent's branch has main merged into it and passes its gate first; the integrator checks the build on
+  main, pushes and removes the worktree). Package agents still never push and never merge into the main branch
+  themselves; read the round's plan for which applies.
+- Several packages run at once, so give logs and scratch files names that carry the package id
+  (`/tmp/<pkg>-build.log`), never a generic name in a folder other agents share.
 - Commit after every completed step and keep a status file current (`docs/status/<pkg>.md`): the network
   drops and sessions are resumed from the transcript and that file.
 - An agent may run one subagent at a time for mechanical or collection work, reviews what it returns and stays
@@ -69,10 +77,17 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   after changing public declarations or docstrings), `layer`, `purity` (every non-Lean file has a header,
   per-function comments and a row in `docs/PURITY.md`; `python3 -I scripts/purity-doc.py chapter` regenerates
   the manual's Non-Lean chapter), `brand`, `docs` (the manual builds; coverage of FEATURES rows and modules),
-  `feature-coverage`, `theme-sync`, `crashdump`.
+  `feature-coverage`, `theme-sync`, `crashdump`. `bash scripts/qa.sh --quick` is the shorter run that a round's
+  plan may name as the per-package gate.
 - `bash scripts/accept.sh` — the whole acceptance (build, qa, pty, engine, docs bundle, GUI smoke and
   regression with goldens, bundle test, menu check, idle CPU, crash dumps, home guard). A package is done when
-  this ends `ACCEPT PASS` on the branch with `main` merged in, unless the brief names a smaller gate.
+  this ends `ACCEPT PASS` on the branch with `main` merged in, unless the brief or the round's plan names a smaller
+  gate (then the acceptance runs as a batch on main at the end of the round and the result lists what the package
+  did not run).
+- On a shared machine run builds as `LEAN_NUM_THREADS=8 lake build ...`, except inside a timing measurement. A timing
+  run takes the machine-wide timing lock first: `mkdir /tmp/ideil-timing.lock` (retry until it succeeds), write the
+  package id into its `owner` file, keep the stretch short, report the load average beside the numbers, and remove the
+  lock when done and on failure. A lock older than 30 minutes whose owner is gone may be removed.
 - Lean files: licence header without a copyright line
   (`Released under Apache 2.0 license as described in the file LICENSE.` /
   `Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)`), at most 100 columns, no ticket or round
@@ -116,8 +131,10 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 - Never include the owner's name, email address or the project name in requests to outside services.
 - Never install software (toolchains, Homebrew, pip, npm) or make large downloads without the brief saying
   so; the machine is often on a metered connection. Stop and report below 100 GiB free disk.
+- Never create scratch folders or files under the owner's home directory: use `/tmp/<package>-...` or the worktree
+  (a folder the brief itself names is the only exception).
 - Never delete or overwrite work you did not create without looking at it first; never remove a lock you did
-  not take.
+  not take (the one exception is a stale timing lock, as under Gates).
 
 ## Forks
 
