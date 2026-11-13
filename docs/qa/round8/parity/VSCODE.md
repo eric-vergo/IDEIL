@@ -23,8 +23,8 @@ level (IDEiL: its own event queue; VS Code: CDP), so the OS input path is outsid
 
 ## Results
 
-Sessions of 2026-11-12, 23:56–00:14 UTC (`feel`, `launch`, `large`) and LEANTIME (`lean`, `pnt`); load averages
-8–32 over one minute (other agents' suites).
+Sessions of 2026-11-12, 23:56–00:14 UTC (`feel`, `launch`, `large`) and 2026-11-13, 00:44–01:54 UTC (`lean`, `pnt`); load averages
+8–86 over one minute (other agents' suites).
 
 ### M1 — window width 1500 → 600 points
 
@@ -106,6 +106,31 @@ Cursor Down / Up between lines 60 and 61 (column 3) of `PartialSums.lean`, whose
 | keydown in the workbench → the infoview webview's DOM shows (or drops) `hN` | **91 ms** [69–361] (n 10; one outlier 361) |
 
 
+### M11 — elaboration of large files (PrimeNumberTheoremAnd, an APFS copy of `/tmp/pnt7` at `938912b`)
+
+Quick Open Enter → `$/lean/fileProgress` with nothing left (the full diagnostics), five fresh opens each (the tab
+closed between; the worker ends with it). **The machine's load average was 72–86 throughout** (other agents'
+builds and suites, 24 cores), so these are not the numbers of a quiet machine: SCALE-PNT measured `lake env lean`
+at 17.6–21 s (ZetaAppendix) and 8.8 s (Wiener) at load ≈ 8.
+
+| File | Lines | VS Code (lean4 extension, `lake serve`, `Elab.async` on), median [range] |
+|---|---|---|
+| `PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean` | 5,805 | 203 s [124–348] |
+| `PrimeNumberTheoremAnd/Wiener.lean` | 4,391 | 159 s [141–181] |
+
+For the gate (M11 is relative: ≤ 1.1 × `lake env lean` and first full diagnostics ≤ VS Code's) the two must be
+measured in the same quiet window as EN5's `elab-parity.sh`; `bash tests/parity/vscode/run.sh pnt --runs 5
+--project <copy>` does the VS Code half.
+
+### M12 — return to an elaborated file
+
+Both files open and elaborated; Quick Open to the other tab, ten switches.
+
+| Figure | VS Code |
+|---|---|
+| re-elaborations after a switch (Lean log: new "processing" notifications for that file within 3 s) | **0 of 10**: each file keeps its worker while its tab is open |
+| time to the finished state | immediate: the diagnostics and goals are kept; the harness's "shown" figure (52 ms [38–119]) only bounds the switch's first frame, its text check matched any editor and is not a text-drawn time |
+
 ### M8 — memory (resident set, sum over the copy's process tree)
 
 | Session, files open | Total | main | renderers | GPU and utility helpers | extension hosts | Lean (lake serve, watchdog, workers) |
@@ -113,7 +138,7 @@ Cursor Down / Up between lines 60 and 61 (column 3) of `PartialSums.lean`, whose
 | `feel`: big5k + wide, infoview | 3,478 MB | 269 | 1,253 (2) | 597 (5) | 265 (2) | 1,094 (3) |
 | `large`: 500k-line file, infoview | 3,519 MB | 282 | 902 | 536 | 412 | 1,386 |
 | `lean`: `PartialSums.lean`, infoview | 5,158 MB | 249 | 853 (2) | 353 (4) | 268 (2) | 3,435: lake serve 671, watchdog and worker 2,764 (2) |
-MEMROWS
+| `pnt`: ZetaAppendix + Wiener (both elaborated), infoview | **9,104 MB** | 187 | 617 (2) | 283 (4) | 280 (2) | 7,737: lake serve 587, watchdog and two workers 7,150 (3) |
 
 ### M9 — idle CPU (whole tree, % of one core, five 10 s windows after 20 s of quiet)
 
@@ -122,7 +147,7 @@ MEMROWS
 | `feel` (big5k, wide, infoview; editor focused) | **7.1 %** [7.0–7.4] |
 | `large` (one window) | 1.5 % |
 | `lean` (`PartialSums.lean` elaborated, infoview) | **1.7 %** [1.5–1.8] |
-CPUROWS
+| `pnt` (two large files elaborated; one window) | 1.4 % |
 ## Targets for FE2
 
 The gate side of each row is PLAN-7 §3.1's; this table fills in the VS Code numbers it refers to. "Same method"
@@ -144,8 +169,8 @@ says which IDEiL figure (FE1 trace, FE2 probes) to compare with.
 | M8 | ≤ VS Code's sum, same files | **5,158 MB** with `PartialSums.lean` (Lean 3,435 of it); 3,478 MB with big5k + wide; 3,519 MB with the 500k file | `ps` of the GUI, every worker, web content processes |
 | M9 | ≤ 1 % and ≤ VS Code | **1.7 %** with `PartialSums.lean`; 7.1 % with big5k + wide + infoview focused | idle CPU inside an `idle` step |
 | M10 | goal ≤ 1.2 × idle under 24 burners; keystroke p95 unchanged | M10ROW | same file, same burners |
-| M11 | ≤ 1.1 × `lake env lean`; first full diagnostics ≤ VS Code's | M11ROW | EN5's `elab-parity.sh` on the same copy |
-| M12 | ≤ 1 s, no re-elaboration | M12ROW | EN6's tab switch / Back scripts |
+| M11 | ≤ 1.1 × `lake env lean`; first full diagnostics ≤ VS Code's | ZetaAppendix **203 s**, Wiener **159 s** at load ≈ 80 (not a quiet-machine figure: re-measure beside EN5's run) | EN5's `elab-parity.sh` on the same copy |
+| M12 | ≤ 1 s, no re-elaboration | **0 re-elaborations in 10 switches**; the finished state is back at once | EN6's tab switch / Back scripts |
 
 ## What each method sees and cannot see
 
