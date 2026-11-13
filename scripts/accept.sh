@@ -8,6 +8,7 @@
 #      (tests/pty/run_par.py), the engine suite (tests/engine/run.sh), docs-build + the bundle's assembly,
 #      gui-smoke and gui-regress (background GUI instances: never active, off-screen), mac-smoke's
 #      lock-free part (environment, TUI, mathlib-check);
+#   2b. the parity gate (scripts/parity.sh, after the lock-free checks: their load is not in its figures);
 #   3. the short locked tail under the GUI lock /tmp/ideil-gui.lock (scripts/gui-lock.sh): bundle-app's
 #      two launches, mac-menu-check, mac-smoke's locked part (lights-check; gui-smoke and the bundle test
 #      are reused from 2), idle-cpu: the checks that activate an app or need its visible window;
@@ -66,7 +67,7 @@ row() { NAMES+=("$1"); RES+=("$2"); SECS+=("$3"); NOTE+=("$4"); LOGS+=("$5"); T_
 # want <check>: succeed when the check is part of this run (--only, --no-mac, --no-engine).
 want() {
   [ -n "$only" ] && { case "$only" in *",$1,"*) ;; *) return 1 ;; esac; }
-  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu) [ "$mac" = 1 ] ;; *) return 0 ;; esac
+  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|parity) [ "$mac" = 1 ] ;; *) return 0 ;; esac
 }
 # reused <check>: succeed (and add its row) when <check> passed on this tree state and --force is off.
 reused() {
@@ -84,6 +85,7 @@ summary() {
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; build) pat='Build completed|error' ;;
     trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;  # TR8
+    parity) pat='^parity( gate)?: (PASS|FAIL)' ;;  # FE2
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
@@ -163,6 +165,16 @@ add_rows() {
   done
 }
 [ ${#free[@]} -gt 0 ] && add_rows "$P" "${free[@]}"
+# FE2 begin: the parity gate on hidden instances (scripts/parity.sh's quick set: M1-M4, M6 and M9 against VS Code's
+# numbers; the rows tests/parity/ideil/parity.py MODES marks failing fail it, the others are reported in its table),
+# after the lock-free checks so their load is not in the figures; it takes the machine-wide timing lock itself
+if [ "$built" = 1 ] && want parity && ! reused parity; then
+  ta=$(now)
+  if PARITY_OWNER=accept bash scripts/parity.sh --gate --only feel,launch,big --out "$L/parity" >"$L/parity.log" 2>&1; then pr=PASS; else pr=FAIL; fi
+  row parity "$pr" "$(python3 -c "print(round($(now) - $ta))")" "$(summary parity "$L/parity.log")" "$L/parity.log" "$ta" "$(now)"
+  [ "$pr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-parity "$L/parity.log"
+fi
+# FE2 end
 # the bundle test and mac-smoke's locked part need a bundle of this tree: assembled above, or reused
 for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = docs-bundle ] && [ "${RES[$i]}" = FAIL ] && bundle_bad=1; done
 

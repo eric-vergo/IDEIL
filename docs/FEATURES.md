@@ -696,7 +696,7 @@ and the command row says whether the behaviour is tested.
 | `IDEIL_WATCH_NORAISE` | env | none | none | n.a. (GUI only) | none | test hook (round 6 W1, `c/ideil_gui_watch.m`: `1` opens a watched window without raising it; set by `scripts/watch.sh drive` after the owner brought another app to the front) |
 | `IDEIL_GUI_NO_DIALOGS` | env | none | `W1Welcome: W1 stub: no dialogs → the path prompt` | none | `welcome_mouse` | test hook |
 | `IDEIL_GUI_QUIT_MS` | env | n.a. (test hook: the harnesses themselves set it) | n.a. | n.a. | n.a. | test hook; `scripts/mac-menu-check.sh` |
-| `IDEIL_GUI_SCRIPT` | env | none | none | none | `qa_smoke`; `targets_mouse` | test hook |
+| `IDEIL_GUI_SCRIPT` | env | none | `ParityHarness: script idle: idle <ms> parses; without a number it is an error`; `ParityHarness: script idle: no frame is wanted while an idle step runs`; `ParityHarness: script idle: when it ends the next step runs in that tick and frames are wanted again`; `ParityHarness: parity probe: progress is line <n> (1-based) while elaborating, idle after` | none | `qa_smoke`; `targets_mouse` | test hook; the `idle` step and the `progress` probe serve `scripts/parity.sh` (`docs/decisions/WP7-FE2-parity.md`) |
 | `IDEIL_GUI_SHOT` | env | none | none | none | `qa_smoke` | test hook |
 | `IDEIL_GUI_SHOT_CANVAS` | env | n.a. (test hook: the harnesses themselves set it) | n.a. | n.a. | n.a. | test hook |
 | `IDEIL_GUI_SHOT_DIR` | env | none | none | none | `qa_smoke` | test hook |

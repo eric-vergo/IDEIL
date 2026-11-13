@@ -22,6 +22,8 @@ the text on screen, the named targets) instead of on pixels.
   path, its kind.
 * `cursor`, `line`, `lines`: `line:col` (1-based), the cursor line's text, the line count.
 * `dirty`, `readonly`, `diags`: `true` / `false`, the diagnostics count.
+* `progress`: `line <n>` while the engine elaborates line n of the file (1-based), `idle`
+  otherwise (also before the file's worker reported anything).
 * `tabs`, `tabs2`, `group`, `docs`: the focused group's tab names (`*` = dirty) joined by ` | `,
   the other group's, the focused group's index, the tab count.
 * `focus`, `mode`, `overlay`: `editor` / `sidebar` / …; the mode; `none`,
@@ -143,6 +145,8 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["dirty"] => b2s s.doc.dirty
   | ["readonly"] => b2s s.readOnly
   | ["diags"] => toString s.diagnostics.size
+  -- the engine's progress: the line it elaborates (1-based) while busy, `idle` otherwise
+  | ["progress"] => match s.cur.progressLine with | some n => s!"line {n + 1}" | none => "idle"
   | ["tabs"] => tabList s.docs
   | ["tabs2"] => (s.other?.map (tabList ·.docs)).getD "(no split)"
   | ["group"] => toString s.activeGroup

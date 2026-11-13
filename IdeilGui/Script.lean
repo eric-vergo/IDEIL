@@ -17,6 +17,7 @@ per line (`docs/QA-GUI.md`):
 ```
 # comment
 wait <ms>
+idle <ms>             wait without asking for frames (the loop idles as without a script)
 key <name>            harness key names: C-s, F9, S-F10, A-Grave, Enter, Esc, <C-b>, C-=, s-- (Cmd)
 type <text>           the rest of the line, one character event each (`\alpha` stays literal)
 mouse press|release|click|drag|wheel|hwheel <col> <row> [left|right|middle] [count]
@@ -58,6 +59,9 @@ open Ideil.Term
 inductive Step
   /-- `wait <ms>`: the next steps run `ms` milliseconds later. -/
   | wait (ms : Nat)
+  /-- `idle <ms>`: as `wait`, and no frames are asked for while it runs, so the loop idles as it
+  does without a script (idle CPU is measured inside such a step). -/
+  | idle (ms : Nat)
   /-- `key`, `type` and `mouse` lines: events delivered in one frame. -/
   | input (evs : Array Event)
   /-- `move <col> <row>`: pointer motion to a cell (the pointer stays there for hover). -/
@@ -210,6 +214,7 @@ def parseLine (line : String) : Except String (Option Step) := do
     match s.toNat? with | some n => pure n | none => throw s!"not a number: '{s}'"
   match words with
   | ["wait", ms] => return some (.wait (← nat ms))
+  | ["idle", ms] => return some (.idle (← nat ms))
   | ["key", k] =>
     match keyEvent k with
     | some e => return some (.input #[e])
@@ -316,6 +321,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
   let t0 ← d.now
   let pc ← IO.mkRef 0
   let waitUntil ← IO.mkRef (none : Option Nat)
+  -- an `idle` step is running: its `wait` asks for no frames
+  let quiet ← IO.mkRef false
   let pending ← IO.mkRef (none : Option String)
   let envShotDone ← IO.mkRef false
   let quitReq ← IO.mkRef false
@@ -338,11 +345,12 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
       repeat
         if let some t ← waitUntil.get then
           if now < t then break
-          waitUntil.set none
+          waitUntil.set none; quiet.set false
         let i ← pc.get
         let some st := steps[i]? | break
         match st with
         | .wait ms => waitUntil.set (some (now + ms)); pc.set (i + 1)
+        | .idle ms => waitUntil.set (some (now + ms)); quiet.set true; pc.set (i + 1)
         | .input es => evs := evs ++ es; injected := true; pc.set (i + 1)
         | .move c r =>
           evs := evs.push (.mouse { kind := .drag, button := .none, col := c, row := r })
@@ -412,9 +420,10 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           closedAt.set (some ((← frames.get) - 1))
           return true
       b.shouldClose
-    -- frames while the script runs, a shot is due or the geometry file is stale
+    -- frames while the script runs (not inside an `idle` step), a shot is due or the geometry
+    -- file is stale
     frameWanted := do
-      if (← pc.get) < steps.size || (← pending.get).isSome then return true
+      if ((← pc.get) < steps.size && !(← quiet.get)) || (← pending.get).isSome then return true
       if shotEnv.isSome && !(← envShotDone.get) then return true
       if let some (_, line) := d.geometry then
         if (← line) != (← lastGeo.get) then return true

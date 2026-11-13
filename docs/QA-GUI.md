@@ -349,6 +349,8 @@ Script syntax (`IdeilGui/Script.lean`), one step per line:
 ```
 # comment
 wait <ms>                    hold the following steps for <ms> (wall clock)
+idle <ms>                    as wait, but no frames are asked for meanwhile (the loop idles as
+                             without a script: measure idle CPU inside it or after the last step)
 key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter, Esc, Tab, BS, Del,
                              Up/Down/Left/Right, Home/End, PgUp/PgDn, Space, Slash, Minus, a single
                              character; prefixes C- S- A- in any order (the tests/pty/harness_py.py
@@ -491,7 +493,7 @@ mouse <kind> @text:<s>[#n]          press where the frame's cells show <s> (`_` 
 mouse <kind> @chrome:<s>            press on the first pixel chrome label containing <s>
 ```
 
-Probe keys (`IdeilGui/Probe.lean`): `tab title file kind cursor line lines dirty readonly diags tabs
+Probe keys (`IdeilGui/Probe.lean`): `tab title file kind cursor line lines dirty readonly diags progress tabs
 tabs2 group docs focus mode overlay message clipboard panel sidebar infoview prefs pinned paused
 goals webtabs freshness screen chrome targets site picksel` (round 6 F-2: the blueprint server's URL, the
 quick pick's selected row), `target <name>`, `filecount <path|$VAR> <text>`,

@@ -600,6 +600,9 @@ test_libs
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end
+  -- FE2 begin
+  | ParityHarnessTests ParityHarness  -- the parity runner's script step and probe
+  -- FE2 end
   -- FE6 begin
   | FramePaceTests FramePace  -- the frame loop's pace decision and its event poll
   -- FE6 end
