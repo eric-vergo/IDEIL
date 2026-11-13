@@ -27,13 +27,51 @@ namespace IdeilProofs.Project.Recovery
 
 open Ideil.Project.Recovery
 
+/-- No hex digit is `/`. -/
+private theorem digitChar_ne_slash : ∀ k, k < 16 → k.digitChar ≠ '/' := by
+  decide
+
+/-- No hex numeral holds `/`. -/
+private theorem mem_toDigits (n : Nat) : ∀ c ∈ Nat.toDigits 16 n, c ≠ '/' := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    rw [Nat.toDigits_eq_ite (by decide)]
+    split
+    · rename_i h
+      simp [digitChar_ne_slash n h]
+    · intro c hc
+      simp only [List.mem_append, List.mem_singleton] at hc
+      rcases hc with hc | rfl
+      · exact ih (n / 16) (by omega) c hc
+      · exact digitChar_ne_slash _ (Nat.mod_lt _ (by decide))
+
+
 /-- The name of a recovery copy is one path component: not empty, not `.` or `..`, without `/`,
 whatever the canonical path it is made from. So `pathIn d canon` (`d / fileName canon`) lies
 directly in `d`. -/
 theorem fileName_one_component (canon : String) :
     fileName canon ≠ "" ∧ fileName canon ≠ "." ∧ fileName canon ≠ ".." ∧
       '/' ∉ (fileName canon).toList := by
-  sorry
+  have hl : (fileName canon).toList =
+      (List.replicate (16 - (Nat.toDigits 16 (fnv1a64 canon).toNat).length) '0' ++
+        Nat.toDigits 16 (fnv1a64 canon).toNat) ++ '-' ::
+      ((((canon.splitOn "/").getLast?.getD "").toList.take maxNameChars).map
+        fun c => if nameChar c then c else '_') := by
+    simp [fileName, Ideil.Core.Hex.hexLower]
+  have hdash : '-' ∈ (fileName canon).toList := by simp [hl]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro h; simp [h] at hdash
+  · intro h; simp [h] at hdash
+  · intro h; simp [h] at hdash
+  · rw [hl]
+    simp only [List.mem_append, List.mem_cons, List.mem_map, not_or]
+    refine ⟨⟨?_, fun h => mem_toDigits _ _ h rfl⟩, by decide, ?_⟩
+    · intro h; have := List.eq_of_mem_replicate h; exact absurd this (by decide)
+    · rintro ⟨c, -, hc⟩
+      split at hc
+      · rename_i hn; subst hc; simp [nameChar] at hn
+      · exact absurd hc (by decide)
+
 
 /-- The recovery directory is `recover/` in the settings folder when there is one, else
 `ideil-recover/` in the per-user temporary folder when there is one; with neither there is none,
@@ -42,10 +80,11 @@ theorem dirFrom_eq_some (home temp : Option System.FilePath) (d : System.FilePat
     dirFrom home temp = some d ↔
       (∃ h, home = some h ∧ d = h / "recover") ∨
         (home = none ∧ ∃ t, temp = some t ∧ d = t / "ideil-recover") := by
-  sorry
+  rcases home with _ | h <;> rcases temp with _ | t <;>
+    simp [dirFrom, dirIn, tempDirIn, eq_comm]
 
 /-- Without a settings folder and a temporary folder there is no recovery directory. -/
 theorem dirFrom_none : dirFrom none none = none := by
-  sorry
+  rfl
 
 end IdeilProofs.Project.Recovery
