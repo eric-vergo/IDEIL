@@ -8,7 +8,7 @@ Branch `wt-r7c` from main `fb090bb9`. Research only; nothing outside `docs/resea
 | PERF-PARITY.md | done (VS Code side design only; IDEiL hidden-instance trace) |
 | HARDENING.md | done (fuzz run: `fuzz-run.txt`) |
 | SECURITY.md | done (server probes verified) |
-| PROVABLE-PROPERTIES.md | done (spike: `proofs/`, 8 theorems) |
+| PROVABLE-PROPERTIES.md | done (spike: 8 theorems, now in the package `proofs/` at the repository root) |
 | DOCS-CODE-PROVENANCE-BUILDS.md | done (two-folder build: `repro.txt`) |
 
 Evidence here:
@@ -16,7 +16,6 @@ Evidence here:
 - `probe/`: a Lake package requiring IDEiL by path (`lake build` there; its `.lake` is ignored):
   `serve-probe` (the site server on a folder), `fuzz-probe` (random inputs, 14 parsers),
   `osc-probe` (out-of-range indexing behaviour).
-- `proofs/`: the proof spike, same arrangement.
 - `sched/`: the scheduling scripts and their output.
 - Merge note: `sched/*.sh` are shell files under `docs/`; if the purity gate covers `docs/`, they
   need a ledger row or a move before this branch is merged.
