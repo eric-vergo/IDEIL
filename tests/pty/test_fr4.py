@@ -132,7 +132,7 @@ class FR4Test(unittest.TestCase):
         a = self.open([lean, md], engine=None, extra={"IDEIL_DEBOUNCE_MS": "0"})
         status = lambda: a.text().split("\n")[-1]
         a.wait_until(lambda x: "supervised ✓" in status(), "engine idle", timeout)
-        workers = lambda: sorted(p for p, c in a.descendants() if c == "ideil-engine")
+        workers = lambda: sorted(a.engine_workers())
         first = workers()
         self.assertEqual(len(first), 1, first)
         seen = set(first)

@@ -20,6 +20,7 @@ import Ideil.Project.Viewer
 import Ideil.UI.App.Files
 import Ideil.UI.App.Terminal
 import Ideil.UI.RunWebJump
+import Ideil.UI.ThemePreview.Kick
 
 /-!
 # Shell jobs
@@ -72,6 +73,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask do
       return Event.app (.dirLoaded p (← Ideil.Project.Tree.listEntries p))
     sh := { sh with jobs := sh.jobs.push t }
+  -- a large file's syntactic outline, off the frame
+  | .leanOutline p g lines =>
+    -- (`lazyPure`: the scan runs in the task, not while the task is made)
+    let t ← IO.asTask do
+      return Event.app (.leanOutline p g (← IO.lazyPure fun _ => Outline.symbols .lean lines))
+    sh := { sh with jobs := sh.jobs.push t }
   | .scanWorkspace root =>
     let t ← IO.asTask (prio := .dedicated) do
       -- with the root's quick-open ignore rules
@@ -87,6 +94,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
                                jobs := sh.jobs.push t }
   -- "File: Restore from Recovery Copy"
   | .readRecovery p =>
+    waitRecoveryWrites  -- (a copy a task is writing is read once written)
     let text ← match ← Ideil.Project.Recovery.path? p with
       | some rp => if ← Ideil.Rt.IO.fileExists rp then
           (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none
@@ -270,12 +278,14 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         catch e => pure (false, toString e)
       return Event.app (.pathRenamed src dst r.1 r.2)
     sh := { sh with jobs := sh.jobs.push t }
-  | .deletePath p =>
+  | .deletePath p toTrash =>
     let t ← IO.asTask do
-      -- to the Trash (`Project.moveToTrash`)
-      let r ←
-        try (if ← Ideil.Project.Tree.moveToTrash p then pure (true, "trash") else
-        pure (true, "")) catch e => pure (false, toString e)
+      -- to the Trash only (`Project.Tree.trash`): when that fails nothing is deleted and the
+      -- user is asked; for good only when a dialog said so (`Rt.IO.removeAll`: no link followed)
+      if toTrash then
+        try Ideil.Project.Tree.trash p; return Event.app (.pathDeleted p true "trash")
+        catch e => return Event.app (.pathTrashFailed p (toString e))
+      let r ← try Ideil.Rt.IO.removeAll p; pure (true, "") catch e => pure (false, toString e)
       return Event.app (.pathDeleted p r.1 r.2)
     sh := { sh with jobs := sh.jobs.push t }
   | .saveRecent files => Ideil.Project.Tree.writeRecent files
@@ -409,6 +419,16 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       catch e => pure (Event.app (.siteServed dir none s!"{e}"))
     sh := pushEvent sh ev
   -- BP4 end
+  -- the theme designer's preview: pure work, the scenes rebuilt from the job's plain data
+  | .themeOwner sc size fe sp caps m key =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let (shape, col) := ThemePreview.runOwner sc size fe sp caps m
+      return Event.app (.themeOwner key sc shape col)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .themeProbe ids size fe sp caps m keys =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.themePairs keys (ThemePreview.runProbe ids size fe sp caps m))
+    sh := { sh with jobs := sh.jobs.push t }
   -- the Library begin: the page's scan, Get / Update with git's progress, Cancel, Remove
   | .libraryScan =>
     let t ← IO.asTask (prio := .dedicated) do

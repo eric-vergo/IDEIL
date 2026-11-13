@@ -31,7 +31,8 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     try
       match ← sh.st.doc.save sh.st.buf (force := sh.st.overwriteArmed) with
       | .saved doc =>
-        sh := { sh with st := sh.st.markSaved doc }
+        -- (a crash-handler text still being serialized is for the text before the save)
+        sh := { sh with st := sh.st.markSaved doc, crashText := none, crashTextStale := false }
         pf.setRecovery "" ""
         sh ← clearRecovery sh
         dropRecoveryOf doc.path
@@ -92,6 +93,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     sh := { sh with st := { st with docs, message, other? } }
     sh ← clearRecovery sh
     if st.dirty && !sh.st.dirty then
+      sh := { sh with crashText := none, crashTextStale := false }
       pf.setRecovery "" ""
       for u in ← hooks.onSaved sh.st do
         sh := { sh with st := sh.st.applyEngineUpdate u }

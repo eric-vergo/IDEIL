@@ -56,6 +56,7 @@ import LeanTests.F12Round5
 import LeanTests.F3Round5
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
+import LeanTests.LargeFileKeys
 import LeanTests.R6F1Fixes
 import LeanTests.R6F5Fixes
 import LeanTests.R6F2Keys
@@ -76,6 +77,7 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
+import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild
@@ -94,17 +96,21 @@ import LeanTests.CellLayout
 import LeanTests.SessionPoints
 import LeanTests.PxEmbed
 import LeanTests.PixelScroll
+import LeanTests.PaneScroll
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
 import LeanTests.Library
+import LeanTests.FX5Links
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
+import LeanTests.ThDesigner
+import LeanTests.ThPixel
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -140,6 +146,8 @@ private def stateOf (text : String) (cols rows : Nat) : State :=
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  -- the large-file phase table only (`LeanTests/LargeFileKeys.lean`)
+  if (← IO.getEnv "IDEIL_LARGE_FILE_BENCH") == some "1" then LargeFileKeys.bench; return 0
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   -- TH14 begin
@@ -147,10 +155,35 @@ def main : IO UInt32 := do
   -- scripts/qa.sh and scripts/accept.sh)
   if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
     ThProv.runAll ck
+    -- TH5 begin
+    ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
+    -- TH5 end
+    -- TH6 begin
+    ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    -- TH6 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- TH14 end
+  -- TH6 begin
+  -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
+  if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
+    ThPixel.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- TH6 end
+  -- FX5 begin
+  -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
+  if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
+    LeanTests.FX5Links.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX5 end
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -559,6 +592,7 @@ def main : IO UInt32 := do
   R6M1Math.run ck
   -- rendered math (LeanTests/R6M2Math.lean)
   R6M2Math.run ck
+  LargeFileKeys.run ck
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
@@ -632,6 +666,9 @@ def main : IO UInt32 := do
   -- FE12 begin
   PixelScroll.run ck  -- pixel scrolling in the editor
   -- FE12 end
+  -- FE13 begin
+  PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
+  -- FE13 end
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
@@ -654,6 +691,9 @@ def main : IO UInt32 := do
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- FX5 begin
+  LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
+  -- FX5 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
@@ -665,6 +705,12 @@ def main : IO UInt32 := do
   -- TH14 begin
   ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
   -- TH14 end
+  -- FX4 begin
+  LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
+  -- FX4 end
+  -- TH5 begin
+  ThDesigner.run ck  -- the preview-first theme designer in cells
+  -- TH5 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

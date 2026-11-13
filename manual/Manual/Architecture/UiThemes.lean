@@ -204,21 +204,71 @@ of `docs/THEMES.md` is generated from the same rows.
 tag := "arch-ui-themes-editor"
 %%%
 
-*Preferences: Color Theme Editor* opens a read-only tab whose buffer holds one line per slot, so
-the movement keys, the caret's line and `Ln N` are the selected slot. The left half lists the slots
-under their groups with swatches, hex values and flags; the right half is a *live sample*: a fixed
-Lean file in a throwaway document, lexed by `prepareFrame` and drawn by the editor's own row
-drawing with canned diagnostics, git marks, a selection, a small infoview and a status strip. Since
-the sample is drawn by the same code as the editor, from the same theme, it cannot drift from what
-the theme looks like in use, and every edit shows at once, there and in every other tab.
+*Preferences: Color Theme Editor* opens the theme designer, "preview first": a read-only tab whose
+buffer holds one line per slot (the caret's line and `Ln N` are the selected slot), drawn in cells
+in every front end ({api}`Ideil.UI.ThemeEditor`). Its regions ({name}`Ideil.UI.ThemeEditor.regions`)
+are two header rows (toolbar; page pills with their `●` and `✗` counts), a 39-cell list column with
+the current page's rows and the selection's card under its row, the preview beside it with a probe
+line under it, a tray of seeds and the ladder, and a hint row. When the preview would be smaller
+than 60 × 16 cells (640 points in the GUI) the list fills the body and `v` swaps it for the
+preview.
+
+The preview is never drawn by the designer. {name}`Ideil.UI.ThemePreview.kick` runs at the end of
+the reducer's step (it does nothing unless the designer is the active tab): it builds the visible
+sample scene once per scene and size ({ref "arch-ui-themes-scenes"}[Sample Scenes]), re-themes it
+with the edited theme, draws it with the app's own `render`, decodes it with the value probe
+({ref "arch-ui-themes-provenance"}[Paint Provenance]) and stores frame and map in the designer's
+cache ({name}`Ideil.UI.ThemePreview.Cache`, plain data that names no `State`; the built scene is
+reached through closures, {name}`Ideil.UI.ThemePreview.Port`). Drawing copies the cached cells,
+palette-relative colours kept, and underlines the selection's reach: the elements that change when
+it alone is nudged. Two pure jobs run off the main thread: `AppJob.themeOwner` decodes the visible
+scene's owner column, merged only into a map of the same shape while its owner key is current, and
+`AppJob.themeProbe` measures the pairs of every scene at the reference size of the front end in
+use, kept while their probe keys are current. A colour edit that changes neither key re-scores every
+pair from its provenance without drawing anything. In the GUI the preview shows the scene's terminal
+rendition until the GUI compositor lands, while the counts measure the composed GUI scenes.
+
+A click on the preview selects the slot that controls the element (its owner; before the owner job
+answers, the slot whose value is drawn); `g` selects the value it follows. Edits change the theme's
+recipe ({ref "arch-ui-themes-recipes"}[Recipes]) and re-derive only the slots they can reach
+({name}`Ideil.UI.ThemeEditor.rederive`); a VS Code preset is fitted to seeds on its first edit.
+Every edit re-themes the whole window live; undo, redo and Cancel keep the theme with its recipe.
+The designer raises no toast: its messages go to its hint row.
 
 The colour picker ({name}`Ideil.UI.Picker`) holds a colour as hue, saturation and lightness, so that
 an RGB edit round-trips exactly and a grey keeps its hue: a hue strip, a saturation and lightness
 grid, RGB and hex fields, the style flags and OK, Cancel and Default, by keyboard, mouse and wheel.
-Saving writes `~/.config/ideil/theme.conf`. In the GUI the slot list, the picker and the sample's
-frame are drawn by the pixel chrome over the same cells ({api}`Ideil.UI.PxThemeEd`,
-{api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`), so the editor's cell rules serve both
-front ends.
+It opens in the list column on the selected value (`Enter` on its card). Saving writes the theme
+file.
+
+In the GUI the designer is laid out and driven in cells as in the terminal, and the pixel chrome
+draws every part over exactly the cells it stands for, so presses, the wheel and the pointing hand
+keep the cell rules ({api}`Ideil.UI.PxThemeEd`'s `cellAt?` answers nothing; the canvas layer of the
+hit map gives the cell under the point). {api}`Ideil.UI.PxThemeEd` draws the toolbar's buttons, the
+page pills with their `●N` and `✗N` counts, the list rows in the UI font, the card as a widget with
+its controls, the tray's seed chips and the ladder with its ratios, and the hint row; the counts and
+the list's ratios are computed once per frame (`RatioTable`: one pass over the measured pairs
+instead of one per row). {api}`Ideil.UI.PxPicker` draws the colour picker and the card's OKLCH
+strips (lightness, chroma and hue, each a band of the colours the component reaches with the
+others kept; a press on a strip sets the component, `◂ ▸` nudge it, in the mouse arm of
+`ThemeEditor/Keys.lean`). {api}`Ideil.UI.PxThemeSample` draws the preview's pixel layer: the probe
+line, which follows `s.hoverPt` (being inside `PxChrome.ops`, a pointer move over the preview
+draws a frame), a 1 point frame around the element under the pointer, and 1 point outlines around
+every box of the selection's reach. Until the GUI compositor lands the preview is the scene's
+terminal rendition and the outlines are cell outlines on it. The page pills measure their row
+with the counts (`pills.form`: full labels, short ones, or the current page alone between `◂`
+and `▸`). The designer's tab has no editor scrollbar: its list scrolls itself, in the GUI by
+points as every list of the app ({api}`Ideil.UI.RowScroll`: the first row and the points of it
+scrolled out, `ThemeEditorState.wheelSub`; the rows and the card drawn moved up by them; a press
+stands for the drawn row under its point, the row shown in part at the foot included), in the
+terminal by rows.
+
+The designer's named targets (`PxThemeEd.targets`) are `theme.button:<label>`, `theme.tab:<n>`,
+`theme.slot:<key>`, `theme.row:seed:<key>`, `theme.card`, `theme.card.close`,
+`theme.card.button:<label>`, `theme.strip:<L|C|h>` (with `.minus`, `.plus`), `theme.seed:<key>`,
+`theme.ladder:<step>`, `theme.probe`, `theme.hint`, and `theme.preview:<region>`, taken from the
+visible scene's region table (`Scene.regionsOf`, never from the decode; `status bar` is
+`theme.preview:status`). The probe key `themeslot` names the selection as the probe line does.
 
 The GUI backend takes its own palette from the theme — the default text and background, the clear
 colour, the cursor and the sixteen ANSI colours ({ref "arch-gui-render-palette"}[The Palette]).
@@ -359,7 +409,23 @@ tag := "arch-ui-themes-modules"
 
 : {api}`Ideil.UI.ThemeEditor`, {api}`Ideil.UI.ColorPicker`, {api}`Ideil.UI.RunTheme`
 
-  The theme editor tab; the colour picker; the theme commands and the shells' default preset.
+  The theme designer tab and its drawing; the colour picker and the designer's state; the theme
+  commands and the shells' default preset.
+
+: {api}`Ideil.UI.ThemeEditor.Layout`, {api}`Ideil.UI.ThemeEditor.Edit`,
+  {api}`Ideil.UI.ThemeEditor.Pages`, {api}`Ideil.UI.ThemeEditor.Preview`,
+  {api}`Ideil.UI.ThemeEditor.List`, {api}`Ideil.UI.ThemeEditor.Card`,
+  {api}`Ideil.UI.ThemeEditor.Header`, {api}`Ideil.UI.ThemeEditor.Tray`,
+  {api}`Ideil.UI.ThemeEditor.Keys`
+
+  The designer's regions; its edits (recipe, partial re-derive, undo); pages and counts; the
+  preview, pointing and the probe line; the list column; the card; the header; tray and hint row;
+  keys and mouse.
+
+: {api}`Ideil.UI.ThemePreview.Cache`, {api}`Ideil.UI.ThemePreview.Kick`
+
+  The preview's cache (no `State`); the reducer's step that fills it, the owner and pair jobs'
+  work and their answers.
 
 : {api}`Ideil.UI.Scene.Id`, {api}`Ideil.UI.Scene.Build`, {api}`Ideil.UI.Scene`
 
@@ -381,4 +447,5 @@ tag := "arch-ui-themes-modules"
 
 : {api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`
 
-  The theme editor's slot list, picker and sample in pixels.
+  The designer in pixels over its cells: toolbar, pills with their counts, list, card, tray and hint
+  row; the picker and the card's OKLCH strips; the preview's probe line and outlines.

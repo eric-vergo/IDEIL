@@ -152,7 +152,15 @@ tab, which follows the new name (as do the tabs of every file in a renamed folde
 Explorer, {kbd}[F2] renames the selected file.
 
 Delete asks first, in a dialog. On macOS a deleted file or folder goes to the Trash, so it can be
-put back from there; its tab closes.
+put back from there; its tab closes. When the move to the Trash fails, IDEiL asks, as VS Code
+does, whether to delete it permanently instead; {menu}[Cancel] is selected, and nothing is deleted
+for good unless you choose {menu}[Delete Permanently]. Where there is no Trash, the first dialog
+already says that the delete cannot be undone.
+
+A symbolic link is never followed by a delete: deleting a folder that holds a link removes the link
+and leaves what it names alone, even when that is a folder outside the project. Go to File and Find
+in Files list a link to a file inside the folder, but do not go into a link to a folder, so a link
+loop does not stall them and nothing outside the folder shows up as if it were in it.
 
 # Going to a File by Name
 %%%

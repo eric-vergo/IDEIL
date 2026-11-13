@@ -11,6 +11,7 @@ import Manual.Api.Ideil.Core.Hex
 import Manual.Api.Ideil.Core.Ident
 import Manual.Api.Ideil.Core.Invisible
 import Manual.Api.Ideil.Core.KeyValue
+import Manual.Api.Ideil.Core.LineDiff
 import Manual.Api.Ideil.Core.Num
 import Manual.Api.Ideil.Core.Path
 import Manual.Api.Ideil.Core.Regex
@@ -41,6 +42,8 @@ module's docstring:
 * {ref "api-Ideil.Core.Ident"}[`Ideil.Core.Ident`] — Identifier characters
 * {ref "api-Ideil.Core.Invisible"}[`Ideil.Core.Invisible`] — Bidirectional and invisible characters
 * {ref "api-Ideil.Core.KeyValue"}[`Ideil.Core.KeyValue`] — The `key = value` text format
+* {ref "api-Ideil.Core.LineDiff"}[`Ideil.Core.LineDiff`] — What changed between two versions of a
+  document's lines
 * {ref "api-Ideil.Core.Num"}[`Ideil.Core.Num`] — Small numeric helpers
 * {ref "api-Ideil.Core.Path"}[`Ideil.Core.Path`] — Path helpers (pure, no file system)
 * {ref "api-Ideil.Core.Regex"}[`Ideil.Core.Regex`] — Regular expressions without backtracking
@@ -62,6 +65,8 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Core.Invisible}
 
 {include 1 Manual.Api.Ideil.Core.KeyValue}
+
+{include 1 Manual.Api.Ideil.Core.LineDiff}
 
 {include 1 Manual.Api.Ideil.Core.Num}
 

@@ -44,6 +44,8 @@ tag := "api-Ideil.UI.RunTheme-defs"
 
 {apiDecl Ideil.UI.State.themeReadMsg}
 
+{apiDecl Ideil.UI.State.themeSay}
+
 {apiDecl Ideil.UI.State.themeSavedMsg}
 
 {apiDecl Ideil.UI.RunTheme.handle}

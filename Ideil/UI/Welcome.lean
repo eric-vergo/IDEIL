@@ -118,19 +118,57 @@ def rowOfItem (rs : Array Row) (i : Nat) : Nat := Id.run do
       k := k + 1
   return 0
 
+/-- The points a row takes on the pixel page, down to the next row's top: the title 36 and its
+subtitle 28, a blank 12, a heading 34, the other rows 24 (`PxWelcome.placed`). -/
+def advancePt : Row → Nat
+  | .title => 64
+  | .blank => 12
+  | .header _ => 34
+  | _ => 24
+
+/-- The largest first row: in the terminal (and without pixel geometry) the rows past a page of
+`h` rows; with pixel chrome the first row from which the rest fit on the page under its 40 point
+top margin (the page is drawn in points, its rows taller than cells). -/
+def maxTop (s : State) (h : Nat) : Nat := Id.run do
+  let rs := rows s
+  let cellMax := rs.size - min rs.size h
+  let l := layout s
+  let some p := l.px | return cellMax
+  let a := area l
+  let (_, y) := p.cellPt p.tiles a.x a.y
+  let bot := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
+  let room := bot - min bot (y + 40)
+  -- from the last row up while the rows fit
+  let mut used := 0
+  let mut t := rs.size
+  for k in [0:rs.size] do
+    let j := rs.size - 1 - k
+    let adv := advancePt rs[j]!
+    if used + adv > room then break
+    used := used + adv
+    t := j
+  return t
+
 /-- The first row shown: where the wheel left it (`State.welcomeTop?`) while the item selected
 then stays selected or the selected row is in that view; otherwise 0 while the selected row (and
 the one under it) fit. -/
 def top (s : State) (h : Nat) : Nat :=
   let rs := rows s
   let r := rowOfItem rs (selected s)
-  let mx := rs.size - min rs.size h
+  let mx := maxTop s h
   match s.welcomeTop? with
   | some (t, i) =>
     let t := min t mx
     if i == selected s || (t ≤ r && r < t + h) then t else
     min (if r + 2 > h then r + 2 - h else 0) mx
   | none => min (if r + 2 > h then r + 2 - h else 0) mx
+
+/-- The points the pixel page's first row is scrolled out by (`State.welcomeSub`, while the wheel's
+first row is the page's: `top`); 0 otherwise. -/
+def subShown (s : State) (h : Nat) : Nat :=
+  match s.welcomeTop? with
+  | some (t, _) => if s.pxGeom.isSome && top s h == t then s.welcomeSub else 0
+  | none => 0
 
 /-- The `×` cell of a recent row. -/
 def closeCol (a : Rect) : Nat := let (x0, w) := cols a; x0 + w - 1

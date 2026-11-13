@@ -115,6 +115,9 @@ structure PxTile where
   a row, `EditorDoc.scrollSub`); the tile's rectangle, the part of the window it shows, stays at
   `y`. -/
   dy : Nat := 0
+  /-- The tile's first rows that stay in place while its cells are moved up by `dy` (a Markdown
+  preview's toolbar row); the rows under them are drawn moved up. -/
+  fixed : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- Every region in window points. The reducer's grid stays a uniform cell grid (the canvas); the
@@ -208,7 +211,8 @@ def tileRect (p : PxLayout) (t : PxTile) : PxRect :=
 /-- The point of a cell's top-left corner inside tile `t` (moved up by its `dy`, to the whole
 point at or above; a row past the tile's last continues its rows). -/
 def tilePt (p : PxLayout) (t : PxTile) (col row : Nat) : Nat × Nat :=
-  let down : Int := Int.ofNat ((row - min row t.src.y) * p.geom.cellH) - t.dy
+  let k := row - min row t.src.y
+  let down : Int := Int.ofNat (k * p.geom.cellH) - (if k < t.fixed then 0 else t.dy)
   (t.x + (col - min col t.src.x) * p.geom.cellW / 100,
     Int.toNat (t.y + Int.fdiv down 100))
 
@@ -242,6 +246,14 @@ def bandCell (p : PxLayout) (x y : Nat) : Nat × Nat := Id.run do
     if d < best then best := d; row := i
   return (col, row)
 
+/-- The row of tile `t` drawn under point `y` (inside its rectangle), from its first: the rows
+under its `fixed` ones moved up by `dy`; the part of the row after its last that a scrolled tile
+shows at its bottom is `t.src.h`. -/
+def tileRowAt (p : PxLayout) (t : PxTile) (y : Nat) : Nat :=
+  let ch := max p.geom.cellH 1
+  let d := (y - min y t.y) * 100
+  if d < t.fixed * ch then d / ch else (d + t.dy) / ch
+
 /-- The cell under a point: the topmost tile holding it, else (`strict = false`) by the bands. -/
 def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := false) :
     Option (Nat × Nat) :=
@@ -250,8 +262,15 @@ def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := fal
     -- the row drawn under the point (its cells moved up by `dy`); the part of the next row a
     -- scrolled tile shows at its bottom stands for its last row
     some (t.src.x + (x - t.x) * 100 / max p.geom.cellW 1,
-    t.src.y + min (t.src.h - min t.src.h 1) (((y - t.y) * 100 + t.dy) / max p.geom.cellH 1))
+    t.src.y + min (t.src.h - min t.src.h 1) (p.tileRowAt t y))
   | none => if strict then none else some (p.bandCell x y)
+
+/-- Whether a point is on the part of the row after a scrolled tile's last row that the tile
+shows at its bottom (`cellAt?` gives the last row's cell there). -/
+def nextRowAt (p : PxLayout) (ts : Array PxTile) (x y : Nat) : Bool :=
+  match ts.reverse.find? (fun t => (p.tileRect t).contains x y) with
+  | some t => t.dy > 0 && p.tileRowAt t y ≥ t.src.h
+  | none => false
 
 /-- The cell under a point, by the tiles only (`cellAt?` strict, over `tiles`). -/
 def cellAt (p : PxLayout) (x y : Nat) : Option (Nat × Nat) := p.cellAt? p.tiles x y true

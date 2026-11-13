@@ -58,7 +58,7 @@ def jobTable : List (AppJob × Effect) :=
    (.saveCommandMru #[], .inProcess), (.loadSession p, .inProcess),
    (.saveSession default, .inProcess), (.saveScratchHistory #[], .inProcess),
    (.loadScratchHistory, .inProcess), (.createFile p, .inProcess), (.createDir p, .inProcess),
-   (.renamePath p p, .inProcess), (.deletePath p, .tool), (.findDecl p "x", .inProcess),
+   (.renamePath p p, .inProcess), (.deletePath p false, .tool), (.findDecl p "x", .inProcess),
    (.scanSorries p, .inProcess), (.webTabGo 1 "back", .inProcess),
    (.serveSite p, .site), (.findNode p "x", .inProcess),
    (.viewerOpen "http://x", .tool), (.viewerNext, .inProcess),
@@ -73,7 +73,9 @@ def jobTable : List (AppJob × Effect) :=
    -- BP4 end
    -- the Library: git and the Trash in IDEiL's own folder, its scan and Cancel in process
    (.libraryScan, .inProcess), (.libraryFetch { id := "mil", kind := .get } "" false, .tool),
-   (.libraryCancel "mil", .inProcess), (.libraryRemove "mil" p, .tool)]
+   (.libraryCancel "mil", .inProcess), (.libraryRemove "mil" p, .tool),
+   (.themeOwner .workbench (.cells 1 1) .terminal {} {} {} 0, .inProcess),
+   (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess)]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
 def blueprintTable : List (BlueprintOp × Effect) :=

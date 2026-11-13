@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Buffer
+import Ideil.Core.LineDiff
 import Ideil.Lang.Lex
 import Ideil.Lang.Scan
 import Ideil.Edit.Brackets
@@ -102,22 +103,28 @@ structure HighlightCache where
   /-- The language `lex` was scanned with (`State.prepareFrame` resets the cache
   when the document's language changes). -/
   lang : Lang := .lean
+  /-- The last changes of `snap`, under the `gen` each started from: the per-line caches that
+  follow this one (the math spans, the scan for invisible characters) get the change since their
+  own version from here (`diffSince`) instead of comparing every line again. -/
+  log : LineLog := {}
 deriving Inhabited
 
 namespace HighlightCache
 
 /-- The cache now describes `new` (it described `c.snap`): the first changed line `a`, the
-common suffix `k`, then a splice so new line `j > a` keeps old line `j - delta`'s state. -/
-def invalidateFrom (c : HighlightCache) (new : Array String) : HighlightCache := Id.run do
+common suffix `k` (`LineDiff.of`, or `diff?` when the caller knows the change from `c.snap` to
+`new`), then a splice so new line `j > a` keeps old line `j - delta`'s state. The change is logged
+under the old `gen` (`log`). -/
+def invalidateFrom (c : HighlightCache) (new : Array String) (diff? : Option LineDiff := none) :
+    HighlightCache := Id.run do
   let old := c.snap
   let on := old.size
   let nn := new.size
   let m := min on nn
-  let mut a := 0
-  while a < m && old[a]! == new[a]! do a := a + 1
+  -- (the frame's call hands the text this cache already describes: the same array)
+  if diff?.isNone && sameLines old new then return { c with snap := new }
+  let ⟨a, k⟩ := diff?.getD (LineDiff.of old new)
   if a == m && on == nn then return { c with snap := new }
-  let mut k := 0
-  while k < m - a && old[on - 1 - k]! == new[nn - 1 - k]! do k := k + 1
   let lex := if c.lex.starts.size != on + 1 then
       -- a cache that never described `old` (should not happen): start over
       ({ starts := #[Scan.initState c.lang] } : Scan.Cache).insertLines 0 nn
@@ -129,8 +136,17 @@ def invalidateFrom (c : HighlightCache) (new : Array String) : HighlightCache :=
     if fresh then nn
     else if c.dirtyEnd > on - k then c.dirtyEnd + nn - on
     else nn - k
-  { c with lex, snap := new, gen := c.gen + 1, dirtyEnd := max dirtyEnd (nn - k),
-           valid := if fresh then 0 else min c.valid a }
+  -- the stored chain is consistent from the first line after the splice: the state of line
+  -- `a + 1 + inserted` on (index `a` keeps the prefix's state, which an earlier edit's lower
+  -- `valid` may reach first)
+  let spliced := min nn (a + 1 + (nn - on))
+  { c with lex, snap := new, gen := c.gen + 1, dirtyEnd := max dirtyEnd (max (nn - k) spliced),
+           valid := if fresh then 0 else min c.valid a, log := c.log.push c.gen on ⟨a, k⟩ }
+
+/-- The change from the text of version `g` (a `gen` this cache had) to `snap`, when the log
+still holds every step; `none` otherwise. -/
+def diffSince (c : HighlightCache) (g : Nat) : Option LineDiff :=
+  c.log.since g c.gen c.snap.size
 
 /-- Make lines `[0, upTo]` valid (clamped to the buffer), re-lexing from `valid` and stopping
 early once the lexer state converges with the stored one past `dirtyEnd`. -/
@@ -141,6 +157,7 @@ def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat) : HighlightC
   let upTo := min upTo (n - 1)
   if c.valid > upTo then return { c with lastLexed := 0 }
   let mut starts := c.lex.starts
+  let c := { c with lex := {} }  -- (`starts` unshared, so it is written in place)
   let mut i := c.valid
   let mut valid := c.valid
   let mut dirtyEnd := c.dirtyEnd
@@ -149,7 +166,9 @@ def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat) : HighlightC
     let e := (Scan.scanLine c.lang starts[i]! lines[i]!).2
     count := count + 1
     let same := starts[i+1]! == e
-    starts := starts.set! (i+1) e
+    -- written only when it changed (the array is shared with earlier states in the GUI, so a
+    -- write copies it; typing rarely changes a line's end state)
+    if !same then starts := starts.set! (i+1) e
     i := i + 1
     if same && i ≥ dirtyEnd then
       valid := n; dirtyEnd := 0; break
@@ -163,6 +182,11 @@ def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat) : HighlightC
 
 /-- A fresh cache for `lang`. -/
 def forLang (lang : Lang) : HighlightCache := { lang, lex := { starts := #[Scan.initState lang] } }
+
+/-- `c` started over for `lang` (`forLang`), its `gen` carried on: a version number is never used
+for two texts, so a cache that follows this one (`diffSince`) is never handed a wrong change. -/
+def reset (c : HighlightCache) (lang : Lang) : HighlightCache :=
+  { forLang lang with gen := c.gen + 1 }
 
 /-- Scanner state at the start of line `l` (exact for `l ≤ valid`). -/
 def startState (c : HighlightCache) (l : Nat) : Scan.LineState :=

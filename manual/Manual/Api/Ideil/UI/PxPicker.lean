@@ -39,6 +39,14 @@ tag := "api-Ideil.UI.PxPicker-defs"
 
 {apiDecl Ideil.UI.PxPicker.cellsAt}
 
+{apiDecl Ideil.UI.PxPicker.pickerOps}
+
+{apiDecl Ideil.UI.PxPicker.stripSegs}
+
+{apiDecl Ideil.UI.PxPicker.segColor}
+
+{apiDecl Ideil.UI.PxPicker.stripOps}
+
 {apiDecl Ideil.UI.PxPicker.ops}
 
 {apiDecl Ideil.UI.PxPicker.targets}

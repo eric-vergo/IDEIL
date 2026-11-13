@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Run
+import Ideil.UI.ThemePreview.Kick
 
 /-!
 # Reducer
@@ -513,6 +514,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.ownSourceFound rel root loc?) => s.ownSourceFoundMsg rel root loc?
   -- Custom Theme re-reads the file
   | .app (.themeRead sp? p) => s.themeReadMsg sp? p
+  | .app (.themeOwner k sc sh o) => ThemePreview.ownerMsg s k sc sh o  -- the designer's preview
+  | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
@@ -532,6 +535,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.codeSiteChecked r verso d stale) => s.codeSiteCheckedMsg r verso d stale
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app m =>
+    -- a large file's syntactic outline, from its task
+    match m with
+    | .leanOutline p g ss => (RunChrome.outlineAnswer s p g ss, #[])
+    | _ =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
     match s.hunkTreeMsg m with
     | some r => r
@@ -570,7 +577,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   -- re-scan on save / F5
   let (s', cmds) := let (s'', c) := s'.sorriesKick e cmds; (s'', cmds ++ c)
   let s' := s'.codeActionsKick e cmds  -- edit generation, debounced code-action requests
-  let s' := RunChrome.kick s'  -- the outline's symbols, once per text version
+  -- the outline's symbols, once per text version
+  let (s', cmds) := let (s'', c) := RunChrome.kick s'; (s'', cmds ++ c)
   -- Markdown previews follow their source (300 ms) and the width
   let s' := s'.refreshPreviews
   let (s', cmds) := let (s'', c) := s'.termSync; (s'', cmds ++ c)  -- pty follows the panel
@@ -586,6 +594,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.bpKick e cmds; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.configKick (cmds.any (· matches .quit)); (s'', c ++ cmds)
   let (s', cmds) := let (s'', c) := s'.sessionKick (cmds.any (· matches .quit)); (s'', c ++ cmds)
+  -- the theme designer's preview: nothing unless the designer is the active tab
+  let (s', cmds) := let (s'', c) := ThemePreview.kick s'; (s'', cmds ++ c)
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 end State

@@ -49,6 +49,8 @@ the text on screen, the named targets) instead of on pixels.
   window points, `none`), the window the frame was laid out for (points; `cells <cols> <rows>`
   without pixel chrome).
 * `hovertext`: the hover box's signature and doc (`none`).
+* `themeslot`: the theme designer's selection as the probe line names it (`chrome.status bg`,
+  `token.keyword`, `seed keyword`; `none` on another tab).
 * `math`: `ready R pending P failed F drawn D` (formula bitmaps known, and drawn this frame).
 * `find`, `search`: the find bar (query, count, the case / word / regex toggles; `closed`) and the
   Search view (query, hits, ` running`, the toggles).
@@ -238,6 +240,12 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["window"] => match s.pxGeom with  -- the window the frame was laid out for (points)
     | some g => s!"{g.winW} {g.winH}"
     | none => s!"cells {s.cols} {s.rows}"
+  -- the theme designer's selection: `chrome.status bg`, `token.keyword`, `seed keyword`
+  | ["themeslot"] =>
+    if s.cur.kind != .themeEditor then "none" else
+    match s.cur.themeEd.sel with
+    | .slot k ch => ThemeEditor.chName k ch
+    | .seed sd => s!"seed {sd.key}"
   | ["target", n] => match PxTargets.find? s n with
     | some r => s!"{r.x} {r.y} {r.w} {r.h}"
     | none => "none"

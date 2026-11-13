@@ -79,8 +79,15 @@ Tuning for the worker process of the supervised engine; the defaults suit most m
 :::table +header
 * * Variable
   * Effect
+* * `IDEIL_WORKER_RUNTIME`
+  * `builtin`: the supervised engine runs IDEiL's built-in engine (`ideil-engine`) instead of the
+    shared-runtime worker; Lake's plugins are then not loaded, so files that import precompiled
+    packages (Verso documents, blueprints) check slower. By default IDEiL uses the shared-runtime
+    worker whenever the Lean toolchain's runtime libraries are the ones it was built with, and
+    falls back to the built-in engine by itself, with a message, when they are not.
 * * `IDEIL_WORKER_EXE`
-  * The worker program; by default `ideil-engine` next to IDEiL, else on the `PATH`.
+  * The worker program, run with the worker's arguments; by default the shared-runtime worker
+    (`ideil-engine-rt` next to IDEiL), else `ideil-engine` next to IDEiL, else on the `PATH`.
 * * `IDEIL_WORKER_HELLO_MS`
   * How long to wait for a new worker to answer before saying it is not responding (default 10000
     ms); a system permission prompt can block it.

@@ -6,126 +6,72 @@ import Ideil.UI.View
 import Ideil.UI.Codicon
 
 /-!
-# The Color Theme Editor's slot list in pixels
+# The theme designer on the pixel layer
 
-An IDEiL page (no VS Code original), restyled after the chrome's settings-like lists
-(`docs/decisions/WP5-V5-pages.md`): over the cell list (`ThemeEditor.draw` stays: the terminal's
-page and every cell rule), a 32 point bar with the buttons in VS Code's button styles (Save primary,
-Reset / Light+ secondary) and the theme's name; 22 point rows in the UI font: group headers 13
-semibold, slot rows with the key, the foreground and background colours as rounded chips (r3, a 1
-point border) with their hex, the B I U R flags; the selected slot on
-`list.activeSelectionBackground` with the focus outline; the slot action row at the bottom as small
-secondary buttons. The live sample on the right stays the editor's own cells, the colour picker its
-cell box (the list's ops are clipped around it). Each drawn row or control stands for its cell
-(`cellAt?`), so presses, double presses, the wheel and the hand pointer keep the cell rules; the
-rows scroll so the selected slot is in view. -/
+The designer is laid out and driven in cells (`Ideil/UI/ThemeEditor.lean`) in every front end;
+with pixel chrome this painter draws its parts in the UI font over the cells they stand for, the
+mock-up's "Preview first" look: the toolbar's buttons (VS Code's primary and secondary buttons,
+`button`) and the theme's name with its counts; the page pills, each with its `●N` (changed by the
+last edit) and `✗N` (contrast problems; `✗…` while the scenes are measured), the current one on
+`list.inactiveSelectionBackground` with the tab underline; the list column on the side bar's
+background: headings, and per row its marker, key, colour chips, source and ratio (a failing one in
+the error colour), the selected row on `list.activeSelectionBackground` with the focus outline,
+the hovered one on `list.hoverBackground`; the card under the selected row as a widget (r6,
+`shadow-lg`) with its value, pair lines and the controls of its last row as small buttons (the
+OKLCH strips are `PxPicker`'s); the tray's seed chips and the ladder with each step's ratio against
+`S0`; the hint row. The preview's probe line and outlines are `PxThemeSample`'s.
+
+Every part is drawn over exactly the cells it stands for, so presses, the wheel and the pointing
+hand keep the cell rules (`cellAt?` answers `none`: the canvas layer gives the cell under the
+point). The wheel scrolls the list by points (`RowScroll`, as every list of the app): its rows and
+the card under the selected one are drawn moved up by the part of a row scrolled out
+(`ThemeEditor.listSub`), clipped to the list, the next row shown in part; a press there stands for
+the drawn row (`ThemeEditor/Keys.lean` reads it from the event's point).
+
+## References
+
+* `docs/decisions/WP7-TH6-pixel-chrome.md`: the designer's pixel chrome.
+-/
 
 namespace Ideil.UI.PxThemeEd
 
-open Ideil.Term ThemeEditor
+open Ideil.Term ThemeEditor ThemePreview
 
-/-- The height of a slot list row (points). -/
+/-- The height of a list row of the designer in points (the wheel's unit over its list). -/
 def rowH : Nat := 22
-/-- The height of the bar with the buttons and the theme's name (points). -/
-def barH : Nat := 32
-/-- The height of the slot action row at the bottom (points). -/
-def actH : Nat := 30
-/-- The width of a colour chip with its hex (points). -/
-def chipW : Nat := 104
-/-- The width of one of the B I U R flags (points). -/
-def flagW : Nat := 18
 
-/-- The slot list's geometry in points: its box, the rows drawn and the picker's box. -/
+/-- The designer's geometry: its regions in cells and the pixel layout that places them. -/
 structure Geo where
-  /-- The list's rectangle in points. -/
-  box : PxRect
-  /-- The list's rectangle in cells. -/
-  cells : Rect
-  /-- The first list row drawn (`ThemeEditor.listRows` index) and how many fit. -/
-  first : Nat
-  /-- The number of list rows that fit. -/
-  shown : Nat
-  /-- The cell list's first row (`listTop`). -/
-  top : Nat
-  /-- The picker's box in points (the list is not drawn there). -/
-  picker? : Option PxRect
+  /-- The designer's regions in cells. -/
+  rg : Regions
+  /-- The pixel layout. -/
+  px : PxLayout
+  /-- The points the list column's rows (and the card under the selected one) are drawn moved up:
+  the list scrolled by part of a row (`ThemeEditor.listSub`). -/
+  up : Nat := 0
 deriving Inhabited
 
-/-- The slot list's geometry; `none` outside a theme editor tab or without pixel geometry. -/
+/-- The designer's geometry; `none` outside the designer's tab or without pixel geometry. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
-  -- also under an overlay (the quick pick is drawn over it; V5 left the cell page
-  -- showing)
   if s.cur.kind != .themeEditor then none
-  let p ← l.px
-  let a := area l
-  if a.w == 0 || a.h == 0 then none
-  let la := listRect a
-  let (x, y) := p.cellPt p.tiles la.x la.y
-  let ed := p.editor
-  let bot := ed.y + ed.h - min (ed.y + ed.h) 1
-  let w := la.w * p.geom.cellW / 100
-  let box : PxRect := ⟨x, y, w, bot - min bot y⟩
-  let shown := (box.h - min box.h (barH + actH)) / rowH
-  let top := listTop s a
-  let sel := rowOfSlot (selected s)
-  let n := min shown (listH a)
-  let first := if n > 0 && sel ≥ top + n then sel + 1 - n else top
-  let picker? := (pickerRect s l).filter (!·.isEmpty) |>.map fun r =>
-    let (px, py) := p.cellPt p.tiles r.x r.y
-    (⟨px, py, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩ : PxRect)
-  return { box, cells := la, first, shown := n, top, picker? }
+  let px ← l.px
+  let rg := s.themeRegions l
+  if rg.area.isEmpty then none
+  return { rg, px, up := listSub s rg }
 
-/-- Row `k` of the drawn list. -/
-def rowRect (G : Geo) (k : Nat) : PxRect := ⟨G.box.x, G.box.y + barH + k * rowH, G.box.w, rowH⟩
+/-- The cell rectangle `r` in points: from its first cell's corner to its last cell's, plus one
+cell's whole points, so that every point of it stands for one of its cells. -/
+def Geo.pt (G : Geo) (r : Rect) : PxRect :=
+  let (x, y) := G.px.cellPt G.px.tiles r.x r.y
+  if r.w == 0 || r.h == 0 then ⟨x, y, 0, 0⟩ else
+  let (x1, y1) := G.px.cellPt G.px.tiles (r.x + r.w - 1) (r.y + r.h - 1)
+  ⟨x, y, x1 + G.px.geom.cellW / 100 - min (x1 + G.px.geom.cellW / 100) x,
+    y1 + G.px.geom.cellH / 100 - min (y1 + G.px.geom.cellH / 100) y⟩
 
-/-- A slot row's zones: the key, the foreground chip, the background chip, the flags. -/
-def zones (r : PxRect) : PxRect × PxRect × PxRect × PxRect :=
-  let flX := r.x + r.w - min (r.x + r.w) (16 + 4 * flagW)
-  let bgX := flX - min flX (chipW + 12)
-  let fgX := bgX - min bgX (chipW + 8)
-  (⟨r.x, r.y, fgX - min fgX r.x, r.h⟩, ⟨fgX, r.y, chipW, r.h⟩, ⟨bgX, r.y, chipW, r.h⟩,
-    ⟨flX, r.y, 4 * flagW, r.h⟩)
-
-/-- The bar's buttons and the action row's controls in points: (rect, cell column offset). -/
-def barButtons (s : State) (G : Geo) : Array (PxRect × Nat × String) := Id.run do
-  let m := s.uiMetrics
-  let mut x := G.box.x + 16
-  let mut out := #[]
-  for (bx, label, _) in buttons do
-    let t := (label.drop 1 |>.dropEnd 1).toString
-    let w := m.widthPt 13 400 t + 2 * 10
-    out := out.push (⟨x, G.box.y + 4, w, 24⟩, bx, t)
-    x := x + w + 8
-  return out
-
-/-- The slot action row's controls in points: (rect, cell column offset, action, label). -/
-def actionButtons (s : State) (G : Geo) (l : Layout := layout s) :
-    Array (PxRect × Nat × SlotAction × String) := Id.run do
-  let m := s.uiMetrics
-  let mut x := G.box.x + 16
-  let y := G.box.y + G.box.h - min (G.box.y + G.box.h) (actH - 3)
-  let mut out := #[]
-  for (bx, _, act) in actionCellsFit (area l) do
-    let t := match act with
-      | .pickFg =>
-        "Foreground…" | .dfltFg => "Default fg" | .pickBg => "Background…" | .dfltBg => "Default bg"
-      | .flag j => String.singleton (flagLetters.getD j 'R')
-    let w := m.widthPt 12 400 t + (match act with | .flag _ => 12 | _ => 16)
-    out := out.push (⟨x, y, w, 22⟩, bx, act, t)
-    x := x + w + 6
-  return out
-
-/-- The regions of the list's box outside the picker's box (the ops are drawn in each). -/
-def clips (G : Geo) : Array PxRect :=
-  match G.picker? with
-  | none => #[G.box]
-  | some pr =>
-    let b := G.box
-    let top : PxRect := ⟨b.x, b.y, b.w, pr.y - min pr.y b.y⟩
-    let bot : PxRect := ⟨b.x, pr.y + pr.h, b.w, b.y + b.h - min (b.y + b.h) (pr.y + pr.h)⟩
-    let left : PxRect := ⟨b.x, pr.y, pr.x - min pr.x b.x, pr.h⟩
-    let right : PxRect := ⟨pr.x + pr.w, pr.y, b.x + b.w - min (b.x + b.w) (pr.x + pr.w), pr.h⟩
-    #[top, bot, left, right].filter (!·.isEmpty)
+/-- The cell rectangle `r` of the list column in points, moved up as its rows are drawn. -/
+def Geo.ptL (G : Geo) (r : Rect) : PxRect :=
+  let q := G.pt r
+  { q with y := q.y - min q.y G.up }
 
 /-- The ops of a button in `r` labelled `t` in points: `primary` the primary style, else
 secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. -/
@@ -157,134 +103,437 @@ def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat :=
                 400) t)) / 2) (r.y + (r.h - min r.h (m.lineBox size)) / 2) t size fg
                   (if on then 700 else 400)]
 
-/-- The ops of the slot list in points: the bar, the group headers, the slot rows with their
-chips and flags, and the action row. -/
-def listOps (s : State) (G : Geo) (l : Layout := layout s) : Array ChromeOp := Id.run do
+/-- The y of text of `size` and `weight` centred in `r`. -/
+def mid (s : State) (r : PxRect) (size : Nat) (weight : Nat := 400) : Nat :=
+  r.y + (r.h - min r.h (s.uiMetrics.lineBox size weight)) / 2
+
+/-- `r` shrunk by `dx` and `dy` points on each side. -/
+def inset (r : PxRect) (dx dy : Nat) : PxRect :=
+  ⟨r.x + dx, r.y + dy, r.w - min r.w (2 * dx), r.h - min r.h (2 * dy)⟩
+
+/-- Whether the pointer is over `r`. -/
+def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
+
+/-- A colour chip in `r`: the colour with a 1 point border, or for the default colour an outline
+crossed by a diagonal (the cell list's `·`). -/
+def chip (s : State) (r : PxRect) (c : Color) (radius : Nat := 2) : Array ChromeOp :=
+  let line := s.theme.borderLine
+  if c == .default then
+    #[.stroke r.x r.y r.w r.h s.theme.dim.fg 1 radius,
+      .line (r.x + 1) (r.y + r.h - min (r.y + r.h) 2) (r.x + r.w - min (r.x + r.w) 2) (r.y + 1)
+        s.theme.dim.fg]
+  else #[.rect r.x r.y r.w r.h c radius, .stroke r.x r.y r.w r.h line 1 radius]
+
+/-- The error colour of a failing ratio. -/
+def errFg (s : State) : Color := s.theme.messageFg .error
+
+/-- The list's text colour on a selected row. -/
+def selFg (s : State) : Color := s.theme.fgOr .listActiveSel s.theme.editor.fg
+
+/-- The toolbar and the page pills. -/
+def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let th := s.theme
   let m := s.uiMetrics
-  let b := G.box
-  let fg := th.editor.fg
-  let dim := th.dim.fg
-  let line := th.borderLine
-  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h th.editor.bg]
-  for (r, _, t) in barButtons s G do
-    out := out ++ button s r t (t == "Save")
-  let lastB := ((barButtons s G).back?.map fun (r, _, _) => r.x + r.w).getD (b.x + 16)
-  out := out.push (.text (lastB + 16) (b.y + 4 + (24 - min 24 (m.lineBox 13)) / 2)
-    (m.ellipsize 13 400 s!"Theme: {s.themeSpec.name}" (b.x + b.w - min (b.x + b.w) (lastB + 32))) 13
-      dim)
-  let sel := selected s
-  let focused := s.focus == .editor
-  for k in [0:G.shown] do
-    let r := rowRect G k
-    match listRows[G.first + k]? with
-    | none => pure ()
-    | some (.header g) =>
-      out :=
-        out.push (.text (r.x + 16) (r.y + (rowH - min rowH (m.lineBox 13 600)) / 2 + 2) g 13 fg 600)
-    | some (.slot i) =>
-      let sl := ThemeSlot.all[i]!
-      let st := s.themeSpec.get sl
-      let isSel := i == sel
-      let hov := s.hoverPt.any fun (x, y) => r.contains x y
-      if isSel then
-        out := out.push
-          (.rect (r.x + 4) r.y (r.w - min r.w 8) r.h
-            (if focused then
-              s.theme.bgOr .listActiveSel th.tabActiveBg else
-                s.theme.bgOr .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
-        if focused then
+  let rg := G.rg
+  -- the failing pairs once for the counts of every pill
+  let fs? := (cache? s).bind failures
+  let mut out : Array ChromeOp := #[]
+  let t := rg.toolbar
+  if !t.isEmpty then
+    let b := G.pt t
+    out := out.push (.rect b.x b.y b.w b.h th.editor.bg)
+    let ts := tools t.w
+    for (x, label, tool) in ts do
+      let r := inset (G.pt ⟨t.x + x, t.y, label.length, 1⟩) 0 1
+      out := out ++ button s r ((label.drop 1).dropEnd 1).toString (tool == .save) 12
+    let ix := ((ts.back?.map fun (x, l, _) => x + l.length + 2)).getD 1
+    let ir := G.pt ⟨t.x + ix, t.y, t.w - min t.w ix, 1⟩
+    out := out.push
+      (.text ir.x (mid s ir 12) (m.ellipsize 12 400 (toolbarInfo s t.w fs?) ir.w) 12 th.dim.fg)
+  let p := rg.pages
+  if !p.isEmpty then
+    let b := G.pt p
+    out := out ++ #[.rect b.x b.y b.w b.h th.editor.bg,
+      .rect b.x (b.y + b.h - min (b.y + b.h) 1) b.w 1 th.borderLine]
+    let cur := s.cur.themeEd.page
+    let form := pills.form s p.w fs?
+    let narrow := form.isNone
+    for (x, w, tb) in pills s p.w fs? do
+      let r := inset (G.pt ⟨p.x + x, p.y, w, 1⟩) 0 1
+      let on := tb == cur && (!narrow || w > 1)
+      if on then
+        out := out ++ #[.rect r.x r.y r.w r.h (s.theme.bgOr .listInactiveSel th.tabActiveBg) 4,
+          .rect r.x (r.y + r.h - min (r.y + r.h) 2) r.w 2 th.tabUnderline]
+      else if hovered s r then
+        out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg) 4)
+      if narrow && w == 1 then
+        let nm := if x == 0 then "chevron-left" else "chevron-right"
+        if m.icons then
           out := out.push
-            (.stroke (r.x + 4) r.y (r.w - min r.w 8) r.h
-              (s.theme.fgOr .listFocusOutline th.accent.fg) 1 VsM.radiusSmall)
-      else if hov then
-        out := out.push
-          (.rect (r.x + 4) r.y (r.w - min r.w 8) r.h (s.theme.bgOr .listHover th.tabActiveBg)
-            VsM.radiusSmall)
-      let (kz, fz, bz, flz) := zones r
-      let ty := r.y + (rowH - min rowH (m.lineBox 13)) / 2
+            (.icon (Codicon.cp nm) (r.x + (r.w - min r.w 12) / 2) (mid s r 12) 12 th.dim.fg)
+        else out := out.push (.text r.x (mid s r 12) (if x == 0 then "◂" else "▸") 12 th.dim.fg)
+        continue
+      let (n, label, dot, bad) := pills.pillParts s tb (form.getD true) fs?
+      let label := if narrow then s!"{label} {n}/{ThemeSlot.Tab.all.size}" else label
+      let ty := mid s r 12
+      let mut x := r.x + 4
+      if !narrow then
+        out := out.push (.text x ty (toString n) 12 th.dim.fg)
+        x := x + m.widthPt 12 400 (toString n) + 4
+      let wt := if on then 600 else 400
+      out := out.push (.text x ty label 12 (if on then th.editor.fg else th.dim.fg) wt)
+      x := x + m.widthPt 12 wt label + 4
+      if !dot.isEmpty then
+        out := out.push (.text x ty dot 11 (s.theme.fgOr .listHighlight th.accent.fg) 600)
+        x := x + m.widthPt 11 600 dot + 3
+      if !bad.isEmpty then
+        out := out.push (.text x ty bad 11 (if bad == "✗…" then th.dim.fg else errFg s) 600)
+  return out
+
+/-- What the list's ratio column needs of the measured pairs, per slot (`ThemeSlot.index`): the
+worst measurable ratio and its target of the slot's foreground and of its background, and whether
+any pair draws or is owned by the slot. One pass over the pairs per frame (`ratioCol` scans them
+per row). -/
+structure RatioTable where
+  /-- The worst ratio and its target of each slot's foreground. -/
+  fg : Array (Option (Float × Float))
+  /-- The same of each slot's background. -/
+  bg : Array (Option (Float × Float))
+  /-- Whether a measured pair draws the slot or is owned by it. -/
+  drawn : Array Bool
+deriving Inhabited
+
+/-- The ratio table of the measured pairs (`none` while the scenes are measured). -/
+def ratioTable (c : Cache) : Option RatioTable := do
+  let ps ← c.pairs
+  let n := ThemeSlot.all.size
+  let mut t : RatioTable :=
+    { fg := Array.replicate n none, bg := Array.replicate n none, drawn := Array.replicate n false }
+  let mark (t : RatioTable) (p : Paint.Paint) : RatioTable :=
+    let t := match p.owner? with
+      | some (k, _) => { t with drawn := t.drawn.setIfInBounds k.index true }
+      | none => t
+    match p.drawn with
+    | .slot k _ | .viaDefault k _ => { t with drawn := t.drawn.setIfInBounds k.index true }
+    | _ => t
+  for p in ps do t := mark (mark t p.fg) p.bg
+  let lower (a : Array (Option (Float × Float))) (i : Nat) (r target : Float) :=
+    match a.getD i none with
+    | some (w, _) => if r < w then a.setIfInBounds i (some (r, target)) else a
+    | none => a.setIfInBounds i (some (r, target))
+  for (p, r?) in c.scoredPairs do
+    let some r := r? | continue
+    if p.role == .surface then continue
+    if let some (k, .fg) := paintSlot? p.fg then
+      t := { t with fg := lower t.fg k.index r p.role.target }
+    if let some (k, .bg) := paintSlot? p.bg then
+      t := { t with bg := lower t.bg k.index r p.role.target }
+  return t
+
+/-- The ratio column of slot `k` from the table: `ratioCol`'s text (`…` while measuring, `—` for a
+slot no scene draws, the worst ratio with its verdict, empty without a measurable pair). -/
+def ratioText? (t? : Option RatioTable) (k : ThemeSlot) : String :=
+  match t? with
+  | none => "…"
+  | some t =>
+    if !t.drawn.getD k.index false then "—" else
+    match (if firstChannel k == .fg then t.fg else t.bg).getD k.index none with
+    | some (r, target) => verdict r target
+    | none => ""
+
+/-- One row of the list column at cell row `y` (`rt?`: the ratio table). -/
+def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable := none) :
+    Array ChromeOp := Id.run do
+  let th := s.theme
+  let m := s.uiMetrics
+  let lr := G.rg.list
+  let r := G.ptL ⟨lr.x, y, lr.w, 1⟩
+  let te := s.cur.themeEd
+  let sel := row.holds te.sel
+  let focused := s.focus == .editor
+  let mut out : Array ChromeOp := #[]
+  if sel then
+    let rr := inset r 2 0
+    out := out.push (.rect rr.x rr.y rr.w rr.h (if focused then
+      s.theme.bgOr .listActiveSel th.tabActiveBg else
+        s.theme.bgOr .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
+    if focused then
       out := out.push
-        (.text (kz.x + 16) ty (m.ellipsize 13 400 sl.key (kz.w - min kz.w 24)) 13
-          (if isSel && focused then s.theme.fgOr .listActiveSel fg else fg))
-      let chip (z : PxRect) (c : Color) (off : Bool) : Array ChromeOp :=
-        let cy := z.y + (z.h - 14) / 2
-        let sw := if c == .default then
-          #[.stroke z.x cy 14 14 dim 1 3, .line (z.x + 2) (cy + 12) (z.x + 12) (cy + 2) dim]
-          else #[.rect z.x cy 14 14 c 3, .stroke z.x cy 14 14 line 1 3]
-        sw ++
-          #[.text (z.x + 20) (z.y + (z.h - min z.h (m.lineBox 12)) / 2) (colorText c) 12
-            (if off then th.dim.fg else dim)]
-      out := out ++ chip fz st.fg sl.bgOnly ++ chip bz st.bg false
-      for j in [0:4] do
-        let on := ColorPicker.flagOf st j
-        let t := String.singleton (flagLetters.getD j 'R')
-        let fx := flz.x + j * flagW
-        out := out.push
-          (.text
-            (fx +
-              (flagW -
-                min flagW
-                (m.widthPt 12
-                  (if on then
-                    700 else
-                      400) t)) / 2) (r.y + (rowH - min rowH (m.lineBox 12)) / 2) t 12
-                        (if on then
-                          s.theme.fgOr .listHighlight th.accent.fg else
-                            th.dim.fg) (if on then 700 else 400))
-  -- the slot action row for the selected slot
-  let selSl := ThemeSlot.all[sel]!
-  let selSt := s.themeSpec.get selSl
-  let ay := b.y + b.h - min (b.y + b.h) actH
-  out := out.push (.rect (b.x + 8) ay (b.w - min b.w 16) 1 line)
-  for (r, _, act, t) in actionButtons s G l do
-    let on := match act with | .flag j => ColorPicker.flagOf selSt j | _ => false
-    out := out ++ button s r t false 12 (actionDim selSl act) on
+        (.stroke rr.x rr.y rr.w rr.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1
+          VsM.radiusSmall)
+  else if hovered s r && (row.sel?).isSome then
+    let rr := inset r 2 0
+    out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listHover th.tabActiveBg)
+      VsM.radiusSmall)
+  let fg := if sel && focused then selFg s else s.theme.fgOr .sidebarFg th.editor.fg
+  let (keyW, swX, srcX, ratioX) := rowCols lr
+  let at_ (col w : Nat) : PxRect := G.ptL ⟨col, y, w, 1⟩
+  let sw (col : Nat) : PxRect := inset (at_ col 1) 1 3
+  let text (col w : Nat) (t : String) (size : Nat) (c : Color) (wt : Nat := 400) : ChromeOp :=
+    let q := at_ col w
+    .text q.x (mid s q size wt) (m.ellipsize size wt t q.w) size c wt
+  let ratio (t : String) (c : Color) (wt : Nat) : ChromeOp :=
+    let q := at_ ratioX (lr.x + lr.w - min (lr.x + lr.w) ratioX)
+    let w := m.widthPt 11 wt t
+    .text (q.x + q.w - min (q.x + q.w) (w + 6)) (mid s q 11 wt) t 11 c wt
+  match row with
+  | .heading h =>
+    out := out.push (text (lr.x + 1) (lr.w - 1) h.toUpper 11 th.dim.fg 700)
+  | .slot k =>
+    let st := s.themeSpec.get k
+    let mk := marker s k
+    let mc := if mk == '●' then s.theme.fgOr .listHighlight th.accent.fg else th.dim.fg
+    out := out.push (text lr.x 2 (String.singleton mk) 12 mc (if mk == '●' then 700 else 400))
+    out := out.push (text (lr.x + 2) keyW k.key 12 fg)
+    if k.paints.usesFg then out := out ++ chip s (sw swX) st.fg
+    out := out ++ chip s (sw (swX + 1)) st.bg
+    if k.paints.usesFg || k.paints.usesBg then
+      out := out.push (text srcX srcW (sourceOf s k) 11 th.dim.fg)
+    let rc := ratioText? rt? k
+    if !rc.isEmpty then
+      out := out.push (if rc.endsWith "✗" then ratio rc (errFg s) 600 else ratio rc th.dim.fg 400)
+  | .seed sd =>
+    let c := seedColor s sd
+    out := out.push (text lr.x 2 "·" 12 th.dim.fg)
+    out := out.push (text (lr.x + 2) keyW sd.label 12 fg)
+    out := out ++ chip s (inset (G.ptL ⟨swX, y, 2, 1⟩) 1 3) c
+    if c matches .rgb .. then out := out.push (text srcX srcW (colorText c) 11 th.dim.fg)
+    if sd != .background then
+      if let (some a, some b) := (s.seedRgb? sd, s.seedRgb? .background) then
+        out := out.push (ratio (ratioText (Ideil.Core.Color.contrast a b)) th.dim.fg 400)
   return out
 
-/-- The painter of the slot list in points, clipped around the picker's box; empty outside a
-theme editor tab. -/
-def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
-  let some G := geo? s l | return #[]
-  let body := listOps s G l
-  let mut out := #[]
-  for c in clips G do
-    out := (out.push (.clip c.x c.y c.w c.h) ++ body).push .unclip
+/-- The list column: its rows from `listTop`, and the divider. -/
+def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
+  let th := s.theme
+  let lr := G.rg.list
+  if lr.isEmpty then return #[]
+  let b := G.pt lr
+  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (s.theme.bgOr .sidebar th.editor.bg)]
+  let rs := rows s.cur.themeEd.page
+  let top := listTop s G.rg
+  let rt? := (cache? s).bind ratioTable
+  -- scrolled by part of a row: the rows moved up and clipped, the next row shown in part
+  let n := if G.up > 0 then lr.h + 1 else lr.h
+  let mut rowsOps : Array ChromeOp := #[]
+  for i in [0:n] do
+    if let some row := rs[top + i]? then rowsOps := rowsOps ++ rowOps s G (lr.y + i) row rt?
+  out := if G.up > 0 then (out.push (.clip b.x b.y b.w b.h) ++ rowsOps).push .unclip
+    else out ++ rowsOps
+  let d := G.rg.divider
+  if !d.isEmpty then
+    let db := G.pt d
+    out := out ++ #[.rect db.x db.y db.w db.h th.editor.bg,
+      .rect (db.x + db.w / 2) db.y 1 db.h th.borderLine]
   return out
 
-/-- The cell a point on the list stands for (`none`: not on the list, or on the picker). -/
-def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
-    Option (Nat × Nat) := do
-  let G ← G?
-  if !G.box.contains x y then none
-  if G.picker?.any (·.contains x y) then none
-  let a := G.cells
-  if let some (_, bx, _) := (barButtons s G).find? (·.1.contains x y) then
-    return (a.x + bx + 1, a.y)
-  if let some (_, bx, _, _) := (actionButtons s G l).find? (·.1.contains x y) then
-    return (a.x + bx + 1, a.y + a.h - 1)
-  let k := (y - min y (G.box.y + barH)) / rowH
-  if y < G.box.y + barH || k ≥ G.shown then return (s.cols, s.rows)
-  let j := G.first + k
-  if j < G.top || j - G.top ≥ listH (area l) then return (s.cols, s.rows)
-  let row := a.y + 1 + (j - G.top)
-  let (_, fgX, bgX, flX) := slotCols (area l)
-  let (_, fz, bz, flz) := zones (rowRect G k)
-  if fz.contains x y then return (a.x + fgX, row)
-  if bz.contains x y then return (a.x + bgX, row)
-  if flz.contains x y then return (a.x + flX + min 3 ((x - flz.x) / flagW), row)
-  return (a.x + 2, row)
+/-- The card under the selected row: the widget, the title with its close button, the value, the
+pair lines below the strips (GUI) and the controls of its last row. -/
+def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
+  let some cr := cardRect? s G.rg | return #[]
+  let th := s.theme
+  let m := s.uiMetrics
+  let b := G.ptL cr
+  let wbg := s.theme.bgOr .widget th.tabActiveBg
+  let wfg := s.theme.fgOr .widget th.editor.fg
+  let line := s.theme.fgOr .widgetBorder th.borderLine
+  let mut out : Array ChromeOp :=
+    #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) 6 12 36, .rect b.x b.y b.w b.h wbg 6,
+      .stroke b.x b.y b.w b.h line 1 6]
+  let te := s.cur.themeEd
+  let ls := cardLines s
+  let rowR (i : Nat) (c0 : Nat := 1) (w : Nat := cr.w - min cr.w 2) : PxRect :=
+    G.ptL ⟨cr.x + c0, cr.y + i, w, 1⟩
+  -- the title and its close button
+  let t0 := rowR 0 1 (cr.w - min cr.w 4)
+  out := out.push (.text t0.x (mid s t0 13 600) (m.ellipsize 13 600 te.sel.name t0.w) 13 wfg 600)
+  let xr := G.ptL ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩
+  if hovered s xr then
+    out := out.push (.rect xr.x xr.y xr.w xr.h (s.theme.bgOr .toolbarHoverBg wbg) VsM.radiusSmall)
+  if m.icons then
+    out := out.push (.icon (Codicon.cp "close") (xr.x + (xr.w - min xr.w 14) / 2) (mid s xr 14) 14
+      (s.theme.fgOr .iconFg wfg))
+  -- the value: a chip and its text
+  if cr.h > 2 then
+    let vr := rowR 1 1
+    let c := match te.sel with
+      | .seed sd => seedColor s sd
+      | .slot k ch => let st := s.themeSpec.get k; if ch == .fg then st.fg else st.bg
+    let cw := 2 * G.px.geom.cellW / 100
+    out := out ++ chip s ⟨vr.x, vr.y + 3, cw, vr.h - min vr.h 6⟩ c
+    let tx := vr.x + cw + 6
+    out := out.push
+      (.text tx (mid s vr 12) (m.ellipsize 12 400 ((ls.getD 1 "").trimAsciiStart.toString)
+        (vr.x + vr.w - min (vr.x + vr.w) tx)) 12 wfg)
+  -- the pair lines: under the three strips in the GUI (the strips are the picker's painter's)
+  let first := 2 + (if s.frontEnd == .gui then stripRows else 0)
+  let k := (cardRows te.sel).size
+  let body := ls.extract 2 (ls.size - min ls.size k)
+  for i in [first:cr.h - min cr.h k] do
+    let some t := body[i - first]? | break
+    let r := rowR i
+    let bad := t.endsWith "✗" || (t.splitOn "✗ ·").length > 1
+    out := out.push (.text r.x (mid s r 12) (m.ellipsize 12 400 t.trimAsciiStart.toString r.w) 12
+      (if bad then errFg s else wfg))
+  -- the control rows at the foot
+  if cr.h > k then
+    let y0 := cr.y + cr.h - k
+    out := out.push (.rect (b.x + 6) (G.ptL ⟨cr.x, y0, 1, 1⟩).y (b.w - min b.w 12) 1 line)
+    for (e, x, w, a) in cardActions te.sel do
+      if x + w > cr.w then continue
+      let r := inset (G.ptL ⟨cr.x + x, cr.y + cr.h - 1 - e, w, 1⟩) 0 2
+      out := out ++ button s r a.texts.2 (a == .colour) 11
+  return out
 
-/-- The named targets in points: `theme.list`, `theme.button:<label>`, `theme.action:<label>` and
-`theme.slot:<key>` per drawn slot row. -/
+/-- The tray: the seed chips, the ladder with each step's ratio against `S0`. -/
+def trayOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
+  let tr := G.rg.tray
+  if tr.isEmpty then return #[]
+  let th := s.theme
+  let b := G.pt tr
+  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h th.editor.bg,
+    .rect b.x b.y b.w 1 th.borderLine]
+  let label (row : Nat) (t : String) : ChromeOp :=
+    let r := G.pt ⟨tr.x, tr.y + row, 7, 1⟩
+    .text (r.x + 4) (mid s r 10 700) t 10 th.dim.fg 700
+  out := out.push (label 0 "SEEDS")
+  let te := s.cur.themeEd
+  let focused := s.focus == .editor
+  for (row, x, sd) in chips tr.w do
+    if row ≥ tr.h || x + 2 > tr.w then continue
+    let r := inset (G.pt ⟨tr.x + x, tr.y + row, sd.label.length + 3, 1⟩) 0 1
+    if te.sel == .seed sd then
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listActiveSel th.tabActiveBg) 4)
+      if focused then
+        out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1 4)
+    else if hovered s r then
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg) 4)
+    out := out ++ chip s (inset (G.pt ⟨tr.x + x, tr.y + row, 2, 1⟩) 1 3) (seedColor s sd) 3
+    let lr := G.pt ⟨tr.x + x + 3, tr.y + row, sd.label.length, 1⟩
+    out := out.push (.text lr.x (mid s lr 12) sd.label 12
+      (if te.sel == .seed sd && focused then selFg s else th.editor.fg))
+  if tr.h < 4 then return out
+  out := out.push (label 2 "LADDER")
+  let lad := ladder s
+  let s0 := (lad[0]?.map (·.2)).getD ⟨0, 0, 0⟩
+  let mut x := 7
+  for (st, c) in lad do
+    if x + 6 > tr.w then break
+    let lr := G.pt ⟨tr.x + x, tr.y + 2, 2, 1⟩
+    out := out.push (.text lr.x (mid s lr 10) st.label 10 th.dim.fg)
+    out := out ++ chip s (inset (G.pt ⟨tr.x + x + 2, tr.y + 2, 3, 1⟩) 0 2) (ThemeRules.ofRgb c) 3
+    let rr := G.pt ⟨tr.x + x, tr.y + 3, 6, 1⟩
+    out := out.push
+      (.text rr.x (mid s rr 10) (ratioText (Ideil.Core.Color.contrast c s0)) 10 th.dim.fg)
+    x := x + 6
+  return out
+
+/-- The hint row: the designer's message, else the keys. -/
+def hintOps (s : State) (G : Geo) : Array ChromeOp :=
+  let hr := G.rg.hint
+  if hr.isEmpty then #[] else
+  let th := s.theme
+  let b := G.pt hr
+  let te := s.cur.themeEd
+  let (t, c, wt) := if te.hint.isEmpty then (pageKeys s, th.dim.fg, 400)
+    else (te.hint, th.editor.fg, 600)
+  #[.rect b.x b.y b.w b.h th.editor.bg,
+    .text (b.x + 6) (mid s b 11 wt) (s.uiMetrics.ellipsize 11 wt t (b.w - min b.w 12)) 11 c wt]
+
+/-- The designer's ops in points: toolbar, pills, list, card, tray and hint row; empty outside
+the designer. -/
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  match geo? s l with
+  | none => #[]
+  | some G => headerOps s G ++ listOps s G ++ cardOps s G ++ trayOps s G ++ hintOps s G
+
+/-- The cell a point on the designer stands for: none (its parts are drawn over their cells,
+which take the presses). -/
+def cellAt? (_s : State) (_x _y : Nat) (_l : Layout := layout _s) (_G? : Option Geo := none) :
+    Option (Nat × Nat) := none
+
+/-- A region's name as a target: without ` bar`, lower case, a space or comma as `-`
+(`status bar` → `status`, `editor, line 3` → `editor-line-3`). -/
+def regionSlug (n : String) : String :=
+  let n := if n.endsWith " bar" then (n.dropEnd 4).toString else n
+  (n.replace ", " " ").map fun c => if c == ' ' || c == ',' then '-' else c.toLower
+
+/-- The preview's regions as targets, `theme.preview:<region>` (the visible scene's region table,
+`Scene.regionsOf`, never the decode), each cut to the part of the scene the preview shows. -/
+def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
+  let pr := G.rg.preview
+  let some c := cache? s | return #[]
+  let some port := s.cur.themeEd.port | return #[]
+  if pr.isEmpty then return #[]
+  let w := min c.frame.cols pr.w
+  let h := min c.frame.rows pr.h
+  let mut out := #[("theme.preview", G.pt ⟨pr.x, pr.y, w, h⟩)]
+  for (bx, n) in port.regions do
+    if bx.x ≥ w || bx.y ≥ h || bx.isEmpty then continue
+    let bw := min bx.w (w - bx.x)
+    let bh := min bx.h (h - bx.y)
+    out := out.push (s!"theme.preview:{regionSlug n}", G.pt ⟨pr.x + bx.x, pr.y + bx.y, bw, bh⟩)
+  return out
+
+/-- The designer's named targets in points: `theme.button:<label>`, `theme.tab:<n>` (narrow:
+`theme.tab:prev` and `theme.tab:next` too), `theme.list`, `theme.slot:<key>` and
+`theme.row:seed:<key>` per drawn row, `theme.card`, `theme.card.close`,
+`theme.card.button:<label>`, `theme.strip:<L|C|h>` with `.minus` and `.plus` (GUI),
+`theme.seed:<key>`, `theme.ladder:<step>`, `theme.probe`, `theme.hint`, and the preview's regions
+(`previewTargets`). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
-  let mut out := #[("theme.list", G.box)]
-  for (r, _, t) in barButtons s G do out := out.push (s!"theme.button:{t}", r)
-  for (r, _, _, t) in actionButtons s G l do
-    out := out.push (s!"theme.action:{t.map fun c => if c == ' ' then '_' else c}", r)
-  for k in [0:G.shown] do
-    if let some (.slot i) := listRows[G.first + k]? then
-      out := out.push (s!"theme.slot:{(ThemeSlot.all[i]!).key}", rowRect G k)
-  return out
+  let rg := G.rg
+  let mut out : Array (String × PxRect) := #[]
+  if !rg.toolbar.isEmpty then
+    for (x, label, _) in tools rg.toolbar.w do
+      out := out.push (s!"theme.button:{((label.drop 1).dropEnd 1).toString}",
+        G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, label.length, 1⟩)
+  let fs? := (cache? s).bind failures
+  let narrow := (pills.form s rg.pages.w fs?).isNone
+  if !rg.pages.isEmpty then
+    for (x, w, tb) in pills s rg.pages.w fs? do
+      let n := if narrow && w == 1 then (if x == 0 then "prev" else "next")
+        else toString (pageIndex tb + 1)
+      out := out.push (s!"theme.tab:{n}", G.pt ⟨rg.pages.x + x, rg.pages.y, w, 1⟩)
+  if !rg.list.isEmpty then
+    out := out.push ("theme.list", G.pt rg.list)
+    let rs := rows s.cur.themeEd.page
+    let top := listTop s rg
+    for i in [0:rg.list.h] do
+      let r := G.ptL ⟨rg.list.x, rg.list.y + i, rg.list.w, 1⟩
+      match rs[top + i]? with
+      | some (.slot k) => out := out.push (s!"theme.slot:{k.key}", r)
+      | some (.seed sd) => out := out.push (s!"theme.row:seed:{sd.key}", r)
+      | _ => pure ()
+  if let some cr := cardRect? s rg then
+    out := out.push ("theme.card", G.ptL cr)
+    out := out.push ("theme.card.close", G.ptL ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩)
+    for (e, x, w, a) in cardActions s.cur.themeEd.sel do
+      if e + 1 > cr.h then continue
+      out := out.push (s!"theme.card.button:{a.texts.2.replace "…" ""}",
+        G.ptL ⟨cr.x + x, cr.y + cr.h - 1 - e, w, 1⟩)
+    if s.frontEnd == .gui && (selRgb? s).isSome then
+      let (x0, n, minus, plus) := stripCols cr.w
+      for k in Comp.all do
+        if k.row + (cardRows s.cur.themeEd.sel).size ≥ cr.h then continue
+        let y := cr.y + k.row
+        out := out ++ #[(s!"theme.strip:{k.label}", G.ptL ⟨cr.x + x0, y, n, 1⟩),
+          (s!"theme.strip:{k.label}.minus", G.ptL ⟨cr.x + minus, y, 1, 1⟩),
+          (s!"theme.strip:{k.label}.plus", G.ptL ⟨cr.x + plus, y, 1, 1⟩)]
+  if !rg.tray.isEmpty then
+    for (row, x, sd) in chips rg.tray.w do
+      if row ≥ rg.tray.h then continue
+      out := out.push (s!"theme.seed:{sd.key}",
+        G.pt ⟨rg.tray.x + x, rg.tray.y + row, sd.label.length + 3, 1⟩)
+  if rg.tray.h ≥ 4 then
+    let mut x := 7
+    for (st, _) in ladder s do
+      if x + 6 > rg.tray.w then break
+      out := out.push (s!"theme.ladder:{st.label}", G.pt ⟨rg.tray.x + x, rg.tray.y + 2, 6, 2⟩)
+      x := x + 6
+  if !rg.probe.isEmpty then out := out.push ("theme.probe", G.pt rg.probe)
+  if !rg.hint.isEmpty then out := out.push ("theme.hint", G.pt rg.hint)
+  return out ++ previewTargets s G
 
 end Ideil.UI.PxThemeEd

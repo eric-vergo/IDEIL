@@ -23,19 +23,6 @@ shortTitle := "UI.ThemeEditor"
 
 {apiModule Ideil.UI.ThemeEditor}
 
-# Types
-%%%
-tag := "api-Ideil.UI.ThemeEditor-types"
-%%%
-
-{apiDecl Ideil.UI.ThemeEditor.ListRow}
-
-{apiDecl Ideil.UI.ThemeEditor.Geo}
-
-{apiDecl Ideil.UI.ThemeEditor.SlotAction}
-
-{apiDecl Ideil.UI.ThemeEditor.SampleGeo}
-
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeEditor-defs"
@@ -43,116 +30,12 @@ tag := "api-Ideil.UI.ThemeEditor-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.sampleText}
 
-{apiDecl Ideil.UI.ThemeEditor.sampleLines}
-
 {apiDecl Ideil.UI.ThemeEditor.sampleDiags}
 
 {apiDecl Ideil.UI.ThemeEditor.sampleGoals}
-
-{apiDecl Ideil.UI.ThemeEditor.samplePath}
-
-{apiDecl Ideil.UI.ThemeEditor.sampleDoc}
-
-{apiDecl Ideil.UI.ThemeEditor.listRows}
-
-{apiDecl Ideil.UI.ThemeEditor.rowOfSlot}
-
-{apiDecl Ideil.UI.ThemeEditor.keyW}
-
-{apiDecl Ideil.UI.ThemeEditor.area}
-
-{apiDecl Ideil.UI.ThemeEditor.listFullW}
-
-{apiDecl Ideil.UI.ThemeEditor.sampleMinW}
-
-{apiDecl Ideil.UI.ThemeEditor.geo}
-
-{apiDecl Ideil.UI.ThemeEditor.listRect}
-
-{apiDecl Ideil.UI.ThemeEditor.leftW}
-
-{apiDecl Ideil.UI.ThemeEditor.listH}
-
-{apiDecl Ideil.UI.ThemeEditor.selected}
-
-{apiDecl Ideil.UI.ThemeEditor.listTop}
-
-{apiDecl Ideil.UI.ThemeEditor.slotCols}
-
-{apiDecl Ideil.UI.ThemeEditor.flagLetters}
-
-{apiDecl Ideil.UI.ThemeEditor.buttons}
-
-{apiDecl Ideil.UI.ThemeEditor.SlotAction.label}
-
-{apiDecl Ideil.UI.ThemeEditor.actionCells}
-
-{apiDecl Ideil.UI.ThemeEditor.actionRow}
-
-{apiDecl Ideil.UI.ThemeEditor.actionCellsFit}
-
-{apiDecl Ideil.UI.ThemeEditor.actionDim}
-
-{apiDecl Ideil.UI.ThemeEditor.actionAt?}
-
-{apiDecl Ideil.UI.ThemeEditor.colorText}
-
-{apiDecl Ideil.UI.ThemeEditor.dfltRgb}
-
-{apiDecl Ideil.UI.ThemeEditor.selY}
-
-{apiDecl Ideil.UI.ThemeEditor.placeBox}
-
-{apiDecl Ideil.UI.ThemeEditor.pickerRect}
-
-{apiDecl Ideil.UI.ThemeEditor.sampleState}
-
-{apiDecl Ideil.UI.ThemeEditor.sampleGeo}
-
-{apiDecl Ideil.UI.ThemeEditor.sampleLayout}
-
-{apiDecl Ideil.UI.ThemeEditor.sampleIv}
-
-{apiDecl Ideil.UI.ThemeEditor.sampleStatus}
-
-{apiDecl Ideil.UI.ThemeEditor.infoSlotAt}
-
-{apiDecl Ideil.UI.ThemeEditor.slotAtSample}
 
 {apiDecl Ideil.UI.ThemeEditor.draw}
 
 {apiDecl Ideil.UI.ThemeEditor.decos}
 
 {apiDecl Ideil.UI.ThemeEditor.clickable}
-
-{apiDecl Ideil.UI.State.setThemeEd}
-
-{apiDecl Ideil.UI.State.editedName}
-
-{apiDecl Ideil.UI.State.setSlotStyle}
-
-{apiDecl Ideil.UI.State.selectedSlot}
-
-{apiDecl Ideil.UI.State.clearWheel}
-
-{apiDecl Ideil.UI.State.selInView}
-
-{apiDecl Ideil.UI.State.openPicker}
-
-{apiDecl Ideil.UI.State.pickerStep}
-
-{apiDecl Ideil.UI.State.toggleSlotFlag}
-
-{apiDecl Ideil.UI.State.slotAction}
-
-{apiDecl Ideil.UI.State.selectSlotOf}
-
-{apiDecl Ideil.UI.State.saveThemeEd}
-
-{apiDecl Ideil.UI.State.openThemeEditor}
-
-{apiDecl Ideil.UI.State.themeEditorKey}
-
-{apiDecl Ideil.UI.State.themeEditorMouse}
-
-{apiDecl Ideil.UI.ThemeEditor.handle}

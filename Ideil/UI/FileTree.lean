@@ -77,6 +77,10 @@ structure FileTree where
   sel : Nat := 0
   /-- The first row shown. -/
   scroll : Nat := 0
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the tree (below
+  that row's height, `rowPt`): the tree scrolls by points; 0 at rest, after a key and in the
+  terminal. -/
+  scrollSub : Nat := 0
   /-- Listings requested from the shell and not answered yet. -/
   pending : Array System.FilePath := #[]
   /-- A reveal waiting for a listing (`expandPath` continues when it arrives). -/
@@ -162,6 +166,17 @@ def node? (t : FileTree) (p : System.FilePath) : Option TreeNode := findNode? t.
 def modify (t : FileTree) (p : System.FilePath) (f : TreeNode → TreeNode) : FileTree :=
   { t with rootNode := modifyNode t.rootNode p f }
 
+/-- A pane header's height in points (modern UI's `applyPaneHeaderSize`): a workspace folder's
+row in the GUI tree. -/
+def headerPt : Nat := 28
+
+/-- The height in points of row `i` of the tree's rows `rs` (`FileTree.rows`) in the GUI: a
+workspace folder's header 28, the other rows VS Code's 22. -/
+def rowPt (rs : Array TreeRow) (i : Nat) : Nat :=
+  match rs[i]? with
+  | some r => if r.depth == 0 && r.node.isDir then headerPt else VsM.rowH
+  | none => VsM.rowH
+
 /-- Row index of path `p`, when it is visible. -/
 def rowOf? (t : FileTree) (p : System.FilePath) : Option Nat := t.rows.findIdx? (·.path == p)
 
@@ -173,7 +188,9 @@ def fixScroll (t : FileTree) (h : Nat) : FileTree :=
   let scroll :=
     if sel < t.scroll then sel else if sel ≥ t.scroll + h then sel + 1 - h else t.scroll
   let scroll := min scroll (n - min n h)
-  { t with sel, scroll }
+  -- the part of a row stays while the first row does, unless the selection is on it (shown whole)
+  { t with sel, scroll,
+           scrollSub := if scroll == t.scroll && sel != scroll then t.scrollSub else 0 }
 
 /-- Ask for a listing of `p` unless one is already pending; returns the dirs to list. -/
 def request (t : FileTree) (p : System.FilePath) : FileTree × Array System.FilePath :=

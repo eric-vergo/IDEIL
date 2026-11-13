@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.PxThemeEd-types"
 
 {apiDecl Ideil.UI.PxThemeEd.Geo}
 
+{apiDecl Ideil.UI.PxThemeEd.RatioTable}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxThemeEd-defs"
@@ -37,32 +39,48 @@ tag := "api-Ideil.UI.PxThemeEd-defs"
 
 {apiDecl Ideil.UI.PxThemeEd.rowH}
 
-{apiDecl Ideil.UI.PxThemeEd.barH}
-
-{apiDecl Ideil.UI.PxThemeEd.actH}
-
-{apiDecl Ideil.UI.PxThemeEd.chipW}
-
-{apiDecl Ideil.UI.PxThemeEd.flagW}
-
 {apiDecl Ideil.UI.PxThemeEd.geo?}
 
-{apiDecl Ideil.UI.PxThemeEd.rowRect}
+{apiDecl Ideil.UI.PxThemeEd.Geo.pt}
 
-{apiDecl Ideil.UI.PxThemeEd.zones}
-
-{apiDecl Ideil.UI.PxThemeEd.barButtons}
-
-{apiDecl Ideil.UI.PxThemeEd.actionButtons}
-
-{apiDecl Ideil.UI.PxThemeEd.clips}
+{apiDecl Ideil.UI.PxThemeEd.Geo.ptL}
 
 {apiDecl Ideil.UI.PxThemeEd.button}
 
+{apiDecl Ideil.UI.PxThemeEd.mid}
+
+{apiDecl Ideil.UI.PxThemeEd.inset}
+
+{apiDecl Ideil.UI.PxThemeEd.hovered}
+
+{apiDecl Ideil.UI.PxThemeEd.chip}
+
+{apiDecl Ideil.UI.PxThemeEd.errFg}
+
+{apiDecl Ideil.UI.PxThemeEd.selFg}
+
+{apiDecl Ideil.UI.PxThemeEd.headerOps}
+
+{apiDecl Ideil.UI.PxThemeEd.ratioTable}
+
+{apiDecl Ideil.UI.PxThemeEd.ratioText?}
+
+{apiDecl Ideil.UI.PxThemeEd.rowOps}
+
 {apiDecl Ideil.UI.PxThemeEd.listOps}
+
+{apiDecl Ideil.UI.PxThemeEd.cardOps}
+
+{apiDecl Ideil.UI.PxThemeEd.trayOps}
+
+{apiDecl Ideil.UI.PxThemeEd.hintOps}
 
 {apiDecl Ideil.UI.PxThemeEd.ops}
 
 {apiDecl Ideil.UI.PxThemeEd.cellAt?}
+
+{apiDecl Ideil.UI.PxThemeEd.regionSlug}
+
+{apiDecl Ideil.UI.PxThemeEd.previewTargets}
 
 {apiDecl Ideil.UI.PxThemeEd.targets}

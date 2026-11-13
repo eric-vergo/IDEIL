@@ -46,7 +46,7 @@ only what was there before.
 **Remove** moves the folder to the Trash (`Ideil.Project.Tree.moveToTrashWith`) and drops the
 trust record IDEiL wrote for it on **Trust** (`Ideil.Project.Trust.revoke`). Where there is no
 Trash (`IDEIL_TRASH=off`) the folder is deleted without following a symbolic link out of it
-(`removeTree`).
+(`Ideil.Rt.IO.removeAll`).
 
 Nothing here runs the downloaded code: Get runs only git, and the folder is a workspace like any
 other, restricted until the user trusts it through the trust prompt.
@@ -253,11 +253,12 @@ def guardedGit (repo : FilePath) (source : String) (args : Array String) (id : S
     | return .failed "a filter of the repository cannot be switched off"
   runGit repo (fetchGuards source ++ argv) id emit
 
-/-- The size of the files under `p` in bytes (a folder the Library just checked out, which holds
-no symbolic link: `fetchGuards`). -/
+/-- The size of the files under `p` in bytes. A symbolic link counts nothing and is not followed
+(a download holds none, `fetchGuards`, but a folder the user built in may). -/
 partial def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
   if depth == 0 then return 0
-  let st ← try stat p catch _ => return 0
+  let st ← try lstat p catch _ => return 0
+  if st.kind == .link then return 0
   if st.kind != .dir then return st.size
   let mut n := 0
   for e in ← (try listDir p catch _ => pure #[]) do
@@ -265,33 +266,14 @@ partial def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
     n := n + (← sizeOf (p / e) (depth - 1))
   return n
 
-/-- Delete `p` for good without following a symbolic link out of it: an entry whose canonical
-path is not its own place under `p` is a link (or under one), and only the link is removed. A
-download holds no link (`fetchGuards`), but a folder the user built in may (Lake's packages). -/
-partial def removeTree (p : FilePath) : IO Unit := do
-  let canon ← Ideil.Project.Trust.canonical p
-  let place ← match p.parent, p.fileName with
-    | some up, some n => pure ((System.FilePath.mk (← Ideil.Project.Trust.canonical up)) / n)
-    | _, _ => pure (System.FilePath.mk canon)
-  if canon != place.toString then
-    discard <| sysUnlink p.toString  -- `p` itself is a link: only the link goes
-    return
-  if ← isDir p then
-    for e in ← listDir p do
-      if e == "." || e == ".." then continue
-      let c := p / e
-      if (← Ideil.Project.Trust.canonical c) != ((System.FilePath.mk canon) / e).toString then
-        discard <| sysUnlink c.toString
-      else removeTree c
-  remove p
-
-/-- Move `p` to the Trash (`trash`: the `IDEIL_TRASH` value), else delete it with `removeTree`;
+/-- Move `p` to the Trash (`trash`: the `IDEIL_TRASH` value), else delete it with
+`Ideil.Rt.IO.removeAll` (which never follows a symbolic link out of it);
 `true`: it went to a Trash. -/
 def trashOrRemove (trash : Option String) (p : FilePath) : IO Bool := do
   if ← Ideil.Project.Tree.trashAvailableWith trash then
     Ideil.Project.Tree.moveToTrashWith trash p
   else
-    removeTree p
+    removeAll p
     return false
 
 /-- A fresh name for a partial folder of item `id` in `d`. -/
@@ -322,7 +304,7 @@ def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
   mkdirAll d
   let tmp ← partialDir d item.id
   let done (r : Bool × String × Option LibraryInstalled) : IO _ := do
-    unless r.1 do try removeTree tmp catch _ => pure ()
+    unless r.1 do try removeAll tmp catch _ => pure ()
     return r
   -- a repository of IDEiL's own: no template (so no hook), then the one fetch and the checkout
   let r ← runGit d (Ideil.Project.Git.baseArgs ++ #["init", "-q", "--template=", tmp.toString])

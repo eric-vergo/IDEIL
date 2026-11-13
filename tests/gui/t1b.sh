@@ -103,17 +103,19 @@ for f in $flows; do
         run t1b_web_noper "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan" "$w/noper" && rm -rf "$w"
       else echo "t1b: noper SKIP (no built site at /tmp/noper5/_out/site)"; fi ;;
     nodeview)  # the dependency graph's node view on the real sites (WebKit): statement beside Lean, Lean alone,
-      # lean: links, the toolbar's Lean on #node=, light and dark; T1B_NODEVIEW_PROJECTS (default /tmp/rok5 /tmp/noper5)
+      # lean: links, the toolbar's Lean on #node=, light and dark; the copy trusted (IDEIL_TRUST) and its site
+      # fresh; T1B_NODEVIEW_PROJECTS (default /tmp/rok5 /tmp/noper5)
       for pj in ${T1B_NODEVIEW_PROJECTS:-/tmp/rok5 /tmp/noper5}; do
         nm="$(basename "$pj")"
         if [ ! -f "$pj/_out/site/html-multi/-verso-data/blueprint-node-views.json" ]; then
           echo "t1b: nodeview $nm SKIP (no node views in $pj/_out/site)"; continue; fi
-        w="$(mktemp -d /tmp/ideil-t1b-nodeview.XXXXXX)"; rsync -a --exclude .lake --exclude .git "$pj/" "$w/proj/"
+        # the copy's site taken as built from its sources (no rebuild), the copy trusted (tests/gui/site-copy.sh)
+        w="$(mktemp -d /tmp/ideil-t1b-nodeview.XXXXXX)"; bash tests/gui/site-copy.sh "$pj" "$w"; w="$(cd "$w" && pwd -P)"
         bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
         mkdir -p "$w/work"
         if picked="$(python3 -I tests/gui/nodeview_flow.py "$w/proj/_out/site/html-multi" tests/gui/t1b_web_nodeview.txt "$w/work/t1b_web_nodeview.txt" "$nm")"; then
           echo "t1b: nodeview $nm: $(echo $picked)"
-          run t1b_web_nodeview "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan" "$w/proj" && rm -rf "$w"
+          run t1b_web_nodeview "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
         else echo "t1b: FAIL (nodeview $nm: $picked)"; fail=1; fi
       done ;;
     # BP13 begin
@@ -125,9 +127,9 @@ for f in $flows; do
         if [ ! -f "$pj/_out/site/html-multi/Project-Stats/index.html" ]; then
           echo "t1b: stats $nm SKIP (no Project Stats page in $pj/_out/site)"; continue; fi
         w="$(mktemp -d /tmp/ideil-t1b-stats.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-        rsync -a --exclude .lake --exclude .git "$pj/" "$w/proj/"
+        bash tests/gui/site-copy.sh "$pj" "$w"  # the site taken as built from its sources; $w/trust
         bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
-        mkdir -p "$w/work"; printf '%s\n' "$w/proj" > "$w/trust"
+        mkdir -p "$w/work"
         # the counts the page must show, for the projects whose numbers are known
         case "$nm" in
           rok5*) numbers="58 nodes|18|2,133|95" ;;

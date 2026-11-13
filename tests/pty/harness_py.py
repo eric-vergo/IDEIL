@@ -32,8 +32,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import crashpad_off  # noqa: E402
 import home_isolate  # noqa: E402
+
 sys.path.pop(0)
 crashpad_off.detach()
+# The names of an engine worker process: the shared-runtime worker's launcher (the default) and the
+# built-in engine (its fallback).
+ENGINE_WORKERS = ("ideil-engine-rt", "ideil-engine")
 # Round 6 F-6: HOME (and CFFIXED_USER_HOME) is a per-run scratch directory for every app this suite
 # starts, so not even a product bug can write the real ~/.config/ideil (scripts/home_isolate.py).
 SCRATCH_HOME = home_isolate.isolate()
@@ -368,9 +372,16 @@ class App:
                 todo.append(k)
         return out
 
+    def engine_workers(self):
+        """PIDs of the app's engine workers: the shared-runtime worker (`ideil-engine-rt`) or the
+        built-in one (`ideil-engine`)."""
+        return [p for p, c in self.descendants() if c in ENGINE_WORKERS]
+
     def kill_child(self, name, sig=signal.SIGKILL):
-        """Send `sig` to every descendant whose comm is `name` (e.g. "lean"). Returns pids."""
-        pids = [p for p, c in self.descendants() if c == name or c == name[:15]]
+        """Send `sig` to every descendant whose comm is `name` (e.g. "lean"; `a|b` for either).
+        Returns pids."""
+        names = name.split("|")
+        pids = [p for p, c in self.descendants() if any(c == n or c == n[:15] for n in names)]
         for p in pids:
             os.kill(p, sig)
         return pids
@@ -665,7 +676,7 @@ class Scenario:
         self.env[arg.strip()] = None
 
     def do_kill_child(self, arg):
-        """kill_child <name>  (SIGKILL every descendant process named <name>; at least one;
+        """kill_child <name>  (SIGKILL every descendant process named <name>, `a|b` for either; at least one;
         E4b)"""
         pids = self.need_app().kill_child(arg.strip())
         if not pids:

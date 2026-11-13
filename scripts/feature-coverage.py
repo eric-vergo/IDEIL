@@ -39,7 +39,8 @@ from collections import OrderedDict, defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEATURES = os.path.join(ROOT, "docs", "FEATURES.md")
 LAYERS = ["unit", "stub", "pty", "gui script", "real QA"]
-UNIT_FILES = {"Unit", "Engine", "Kernel", "Rt", "Interp", "SpawnClass", "LakeReuse", "LakeServerSetup"}  # SpawnClass, LakeReuse, LakeServerSetup: run by Engine
+UNIT_FILES = {"Unit", "Engine", "Kernel", "Rt", "Interp", "SpawnClass", "LakeReuse", "LakeServerSetup",
+              "SharedRuntime"}  # SpawnClass, LakeReuse, LakeServerSetup, SharedRuntime: run by Engine
 SECTIONS = OrderedDict([
     ("Commands", "command"), ("Menu items", "menu"), ("Key bindings", "key"),
     ("Mouse targets", "mouse"), ("Settings and environment", "setting"), ("Pending", "pending"),

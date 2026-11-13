@@ -125,13 +125,14 @@ def pageDecls (path : System.FilePath) : IO (Array (String × Array String)) := 
   let m ← try readFile (site / "-verso-data" / "blueprint-manifest.json") catch _ => pure ""
   return own ++ Ideil.Project.BlueprintManifest.graphNodeDecls m
 
-/-- The `.html` pages under `dir` (relative, `/`-separated), sorted. -/
+/-- The `.html` pages under `dir` (relative, `/`-separated), sorted; a symbolic link to a
+directory is not followed (`isRealDir`), so a link cycle cannot trap the walk. -/
 partial def pages (dir : System.FilePath) (rel : String := "") : IO (Array String) := do
   let mut out : Array String := #[]
   for n in (← listDir dir).qsort (· < ·) do
     let p := dir / n
     let r := if rel.isEmpty then n else rel ++ "/" ++ n
-    if ← isDir p then out := out ++ (← pages p r)
+    if ← isRealDir p then out := out ++ (← pages p r)
     else if n.endsWith ".html" then out := out.push r
   return out
 

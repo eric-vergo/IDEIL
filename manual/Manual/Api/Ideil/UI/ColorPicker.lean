@@ -36,6 +36,8 @@ tag := "api-Ideil.UI.ColorPicker-types"
 
 {apiDecl Ideil.UI.Picker}
 
+{apiDecl Ideil.UI.ThemeSnap}
+
 {apiDecl Ideil.UI.ThemeEditorState}
 
 {apiDecl Ideil.UI.Picker.Step}

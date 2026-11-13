@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.AppMsg
 import Ideil.UI.Find
+import Ideil.UI.UiText
 
 /-!
 # Shell commands
@@ -113,9 +114,10 @@ inductive AppJob where
   | createDir (path : System.FilePath)
   /-- Rename or move `src` to `dst` (fails when `dst` exists; answer: `AppMsg.pathRenamed`). -/
   | renamePath (src dst : System.FilePath)
-  /-- Move a file or a directory tree to the Trash, or delete it where there is none (answer:
-  `AppMsg.pathDeleted`). -/
-  | deletePath (path : System.FilePath)
+  /-- Move a file or a directory tree to the Trash (`toTrash`; a failure is answered with
+  `AppMsg.pathTrashFailed` and nothing is deleted), or delete it for good, never following a
+  symbolic link out of it (`Ideil.Rt.IO.removeAll`; answer: `AppMsg.pathDeleted`). -/
+  | deletePath (path : System.FilePath) (toTrash : Bool)
   /-- Find declaration `name` in the `.lean` files under `root`
   (`Project.Search.findDecl`; answer: `AppMsg.declFound`). -/
   | findDecl (root : System.FilePath) (name : String)
@@ -194,6 +196,16 @@ inductive AppJob where
   subject of workspace trust is `root`, not the cache folder; answer: `AppMsg.siteServed`). -/
   | serveCodeSite (root dir : System.FilePath)
   -- BP4 end
+  -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`): pure work on plain data
+  /-- The owner column of scene `scene` built for front end `fe` at `size` under `spec`
+  (`ThemePreview.runOwner`; answer: `AppMsg.themeOwner`). -/
+  | themeOwner (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd) (spec : ThemeSpec)
+      (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (ownerKey : UInt64)
+  /-- The measured pairs of scenes `ids` built for front end `fe` at `size` under `spec`
+  (`ThemePreview.runProbe`; answer: `AppMsg.themePairs`). -/
+  | themeProbe (ids : Array Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
+      (spec : ThemeSpec) (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics)
+      (keys : UInt64 × UInt64)
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
   answer: `AppMsg.libraryScanned`). -/
@@ -207,6 +219,10 @@ inductive AppJob where
   /-- **Remove** item `id`'s folder `path` to the Trash and drop its trust record
   (`Project.Library.remove`; answer: `AppMsg.libraryDone`). -/
   | libraryRemove (id : String) (path : System.FilePath)
+  /-- The syntactic outline (`Outline.symbols .lean`) of `lines`, text version `gen` of the tab of
+  `path`, computed in a task: a large file's scan does not hold up a frame (answer:
+  `AppMsg.leanOutline`). -/
+  | leanOutline (path : System.FilePath) (gen : Nat) (lines : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

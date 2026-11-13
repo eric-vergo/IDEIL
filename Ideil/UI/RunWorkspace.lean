@@ -363,7 +363,15 @@ def welcomeMouse (run : Command → State → State × Array Cmd) (s : State) (m
   | .wheelUp | .wheelDown =>
     -- the page moves, the selection stays (VS Code's Welcome is a scrolled page)
     let h := (Welcome.area l).h
-    let mx := (Welcome.rows s).size - min (Welcome.rows s).size h
+    let mx := Welcome.maxTop s h
+    -- with pixel chrome by points over the rows' heights (`Welcome.advancePt`), in the terminal
+    -- by rows
+    if s.pxGeom.isSome then
+      let rs := Welcome.rows s
+      let (d, s) := s.wheelRows .welcome m Wheel.unitsPerPt
+      let (t, sub) := RowScroll.move (fun j => Welcome.advancePt (rs.getD j .blank)) mx
+        (Welcome.top s h) (Welcome.subShown s h) d
+      some ({ s with welcomeTop? := some (t, Welcome.selected s), welcomeSub := sub }, #[]) else
     let (d, s) := s.wheelRows .welcome m (s.wheelUnit (some Wheel.welcomeRowPt))
     some ({ s with welcomeTop? := some (wheelTo (Welcome.top s h) d mx, Welcome.selected s) }, #[])
   | _ => some (s, #[])

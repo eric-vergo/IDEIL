@@ -281,7 +281,7 @@ mouse	15 Polish (V5) | Pixel hover (signature, docstring, Go to Definition)	hove
 mouse	15 Polish (V5) | Pixel suggest widget (`suggest`, `suggest.row:<k>`, `suggest.item:<label>`)	completion
 mouse	15 Polish (V5) | Tab strip scrolling by points (wheel, reveal, `@tab:` scroll into view)	tabs
 mouse	15 Polish (V5) | Key reference in pixels (`help`, `help.close`)	help-menu
-mouse	15 Polish (V5) | Theme editor list in pixels (`theme.list`, `theme.slot:<key>`, `theme.button:<label>`, `theme.action:<label>`)	theme-editor
+mouse	15 Polish (V5) | Theme designer in pixels (`theme.list`, `theme.slot:<key>`, `theme.tab:<n>`, `theme.button:<label>`, `theme.card.button:<label>`), drawn over the cells they stand for	theme-editor
 mouse	16 Pages (V6)	window
 mouse	16 Pages (V6) | Infoview body in pixels (`infoview.section:<name>`, `infoview.goal:<n>`, `infoview.restart`)	infoview
 mouse	16 Pages (V6) | Panel list rows in pixels: Search / References as a file tree, Sorries, Audit (`panel.row:<n>`, `panel.file:<name>`)	panel
@@ -371,6 +371,9 @@ pending	Lake lookup reused across a project's files	arch-engine-start
 # EN5b end
 # EN7 begin
 pending	The engines elaborate a project file with what `lake setup-file` reports	arch-engine-start
+pending	The supervised engine's worker runs on the installed Lean toolchain's shared runtime	arch-engine-shared-runtime
+pending	Before the first shared-runtime worker starts	arch-engine-shared-runtime
+pending	A crash in a plugin ends that file's worker only	arch-engine-shared-runtime
 # EN7 end
 # EN6 begin
 command	showEngineWorkers	engine-workers
@@ -401,6 +404,12 @@ pending	Theme designer's sample scenes	arch-ui-themes-scenes
 # TH14 begin
 pending	Theme designer's paint provenance	arch-ui-themes-provenance
 # TH14 end
+# TH5 begin
+pending	Theme designer, preview first, in cells	theme-editor
+# TH5 end
+# TH6 begin
+pending	Theme designer in pixels	theme-editor
+# TH6 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp
@@ -424,6 +433,11 @@ pending	Library Get	library
 pending	Library fetch hardening	arch-sites-library
 pending	Library Update and Remove	library
 # LB3 end
+# FX5 begin
+pending	Delete for good never follows a symbolic link	explorer-files
+pending	Explorer Delete when the Trash fails	explorer-files
+pending	Workspace scan (Go to File, Find and Replace in Files, the sorry scan)	arch-project-files
+# FX5 end
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end
@@ -433,6 +447,9 @@ pending	Sub-point drawing (GUI)	arch-term-layers
 # FE12 begin
 pending	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
 # FE12 end
+# FE13 begin
+pending	Pixel scrolling in the panes, the lists and the other tab kinds (GUI)	arch-ui-pane-scroll
+# FE13 end
 # TR9 begin
 pending	Two builds of one tree	arch-gui-launch
 # TR9 end

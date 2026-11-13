@@ -225,25 +225,23 @@ def search (check : Check) : IO Unit := do
   let sel := { sc with panel := { sc.panel with searchSel := 0 } }
   check "V7 search: the selection's file stays open" ((PxPanelList.drows sel).size == 5) ""
 
-/-- Item 5: the theme editor's live sample on the pixel layer. -/
+/-- Item 5: the theme designer's preview is the app's own drawing of a sample scene: no pixel
+painter of its own draws a copy of the infoview or the status bar. -/
 def sample (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
-  let te := (Command.run .openThemeEditor s).1
-  let ops := PxThemeSample.ops te
-  check
-      "V7 sample: the mini infoview's section head is the pane's (UI font 13, chevron, the goal \
-            count bold)"
-    (ops.any (· matches .text _ _ "Tactic state" 13 _ 400 _) &&
-        ops.any (· matches .text _ _ "1 goal" 13 _ 600 _) &&
-     ops.any (fun | .icon c _ _ 16 _ _ => c == Codicon.cp "chevron-down" | _ => false))
-     s!"{ops.size}"
-  check "V7 sample: the status strip in the UI font (12)"
-      (ops.any (· matches .text _ _ "Ln 9, Col 11" 12 _ _ _)) ""
-  check "V7 sample: the same ops as the pane's drawing for the same rows (one function)"
-    (let st : Infoview.InfoviewState := { ThemeEditor.sampleIv with gui := true }
-     (PxInfoBody.rowOps te st #[]).isEmpty) ""
-  check "V7 sample: nothing under an open picker or on another tab" ((PxThemeSample.ops s).isEmpty)
-      ""
+  let te := (update (Command.run .openThemeEditor s).1 (.focus true)).1
+  let te := (update (te.select (.slot .editor .fg)) (.focus true)).1
+  let fr := render te te.cols te.rows
+  let rg := te.themeRegions
+  let txt := (List.range rg.preview.h).map fun i => fr.rowText (rg.preview.y + i)
+  -- the preview's own pixel layer is the probe line and outlines: no copy of the scene's text
+  let own := (PxThemeSample.ops te).filterMap fun | .text _ _ t .. => some t | _ => none
+  check "V7 sample: the preview shows the scene's infoview and status bar, drawn by the app"
+    (own.size ≤ 1 && !own.any (fun t => (t.splitOn "⊢").length > 1 ||
+        (t.splitOn "engine:").length > 1) &&
+      txt.any (fun t => (t.splitOn "⊢").length > 1) &&
+      txt.any (fun t => (t.splitOn "engine:").length > 1)) s!"{txt.take 3} {own}"
+  check "V7 sample: nothing on another tab" ((PxThemeSample.ops s).isEmpty) ""
 
 /-- Item 6: the Build output's links. -/
 def output (check : Check) : IO Unit := do

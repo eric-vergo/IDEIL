@@ -18,9 +18,10 @@ right after the context menu's `menuMouse`:
 * a right press inside the box closes the pick and opens a context menu: on the anchored input
   row the bar's (`ContextMenu.forBar`), in the command palette `ContextMenu.forPalette`; in other
   picks it is swallowed;
-* the wheel scrolls the list (`QuickPickState.scrollBy`, `State.wheelRows` rows of the pixel
-  pick's row height), the selection stays where it is; drags, releases, motion and other
-  presses inside are swallowed;
+* the wheel scrolls the list, with pixel chrome by points (`QuickPickState.scrollByPt`: the rows
+  drawn moved up by the part of a row, as VS Code's list), in the terminal by rows
+  (`QuickPickState.scrollBy`), through `State.wheelRows`; the selection stays where it is;
+  drags, releases, motion and other presses inside are swallowed;
 * a press outside the box returns `none`: the caller replaces the state with
   `quickPickOutside` (Esc's exact state) and handles the press as usual, so a click in the text
   places the cursor.
@@ -73,7 +74,7 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
               .commandBar, #[])
         else if q.effMode == .commands then
           -- `Forget "<title>"` when the press is on a recently used row
-          let forget? := (q.rowAt g m.col m.row).bind fun (k, _) =>
+          let forget? := (q.rowAt g m.col m.row m.nextRow).bind fun (k, _) =>
             (q.filtered[k]?).bind fun (i, _) =>
             (q.items[i]?).bind fun it => match it.closeAction with
               | some (.forgetMru key) => some (it.label, key) | _ => none
@@ -82,7 +83,7 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
               .text, #[])
         else swallow
       else if m.button != .left then swallow else
-      match q.rowAt g m.col m.row with
+      match q.rowAt g m.col m.row m.nextRow with
       | none => swallow
       | some (k, false) => some (accept s { q with sel := k })
       | some (k, true) =>
@@ -101,6 +102,11 @@ def quickPickMouse (accept : State → QuickPickState → State × Array Cmd)
                            (.quickPick { q with sel := min k (q.filtered.size - 1) }) }, cs)
     | .wheelUp | .wheelDown =>
       if !inside then swallow else
+      -- with pixel chrome by points (VS Code's list scrolls by pixels), in the terminal by rows
+      if s.pxGeom.isSome then
+        let (d, s) := s.wheelRows .pick m Wheel.unitsPerPt
+        some ({ s with overlay := some (.quickPick (q.scrollByPt d g.nRows Wheel.pickRowPt)) },
+          #[]) else
       let (d, s) := s.wheelRows .pick m (s.wheelUnit (some Wheel.pickRowPt))
       some ({ s with overlay := some (.quickPick (q.scrollBy d g.nRows)) }, #[])
     | _ => swallow
