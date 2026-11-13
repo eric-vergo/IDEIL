@@ -602,6 +602,7 @@ test_libs
   -- FE9b end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
+  | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
   -- FE10 end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale

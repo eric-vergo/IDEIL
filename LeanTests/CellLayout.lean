@@ -28,7 +28,8 @@ namespace CellLayoutTests
 open Ideil.UI LeanTests.Support
 
 /-- Whether `r` lies inside a `cols × rows` grid (an empty rectangle always does). -/
-def inside (r : Rect) (cols rows : Nat) : Bool := r.isEmpty || (r.x + r.w ≤ cols && r.y + r.h ≤ rows)
+def inside (r : Rect) (cols rows : Nat) : Bool :=
+  r.isEmpty || (r.x + r.w ≤ cols && r.y + r.h ≤ rows)
 
 /-- Every rectangle of `l`. -/
 def rects (l : Layout) : List Rect :=

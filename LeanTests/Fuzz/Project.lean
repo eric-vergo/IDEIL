@@ -171,7 +171,9 @@ private def settingsToks : Array String :=
     "infoWidthPt", "panelHeightPt", "splitWidthPt", "chrome", "mathPreview", "webFrame", "window",
     "active", "root", "tab", "panelTab", "panelVisible", "name", "radius", "editor.background",
     "keyword", "#ff00ff", "bold", "italic", "true", "false", "on", "off", "\r\n", "\uFEFF", "é",
-    "\t", "999999999999999999999", "-1"]
+    "\t", "999999999999999999999", "-1",
+    -- a session's ratio and the old form's cell keys
+    "splitRatio", "sidebarWidth", "infoWidth", "panelRows", "splitWidth", "auto"]
 
 /-- Read, write, read: the same settings. -/
 private def settingsConfig : Target := .pure "settings-config"
