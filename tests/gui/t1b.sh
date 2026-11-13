@@ -130,7 +130,7 @@ for f in $flows; do
         # the counts the page must show, for the projects whose numbers are known
         case "$nm" in
           rok5*) numbers="58 nodes|18|2,133|95" ;;
-          noper5*) numbers="69 nodes|165|13,616|861" ;;
+          noper5*) numbers="69 nodes|165|13,616|876" ;;
           *) numbers="" ;;
         esac
         theorem=""; [ -f "$pj/Comparator/Challenge.lean" ] && theorem="$(sed -n 's/^theorem \([^ ]*\).*/\1/p' "$pj/Comparator/Challenge.lean" | head -1)"
