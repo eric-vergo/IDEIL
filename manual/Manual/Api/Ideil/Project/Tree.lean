@@ -30,6 +30,8 @@ tag := "api-Ideil.Project.Tree-defs"
 
 {apiDecl Ideil.Project.Tree.listEntries}
 
+{apiDecl Ideil.Project.Tree.walkEntry}
+
 {apiDecl Ideil.Project.Tree.walkCapped}
 
 {apiDecl Ideil.Project.Tree.walk}
@@ -76,6 +78,8 @@ tag := "api-Ideil.Project.Tree-defs"
 
 {apiDecl Ideil.Project.Tree.trashAvailable}
 
-{apiDecl Ideil.Project.Tree.moveToTrashWith}
+{apiDecl Ideil.Project.Tree.trashWith}
 
-{apiDecl Ideil.Project.Tree.moveToTrash}
+{apiDecl Ideil.Project.Tree.trash}
+
+{apiDecl Ideil.Project.Tree.moveToTrashWith}

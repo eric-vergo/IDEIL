@@ -66,6 +66,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.sysStat}
 
+{apiDecl Ideil.Rt.IO.sysLstat}
+
 {apiDecl Ideil.Rt.IO.sysFstat}
 
 {apiDecl Ideil.Rt.IO.sysMkdir}
@@ -112,6 +114,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.stat}
 
+{apiDecl Ideil.Rt.IO.lstat}
+
 {apiDecl Ideil.Rt.IO.Fd.stat}
 
 {apiDecl Ideil.Rt.IO.mtime?}
@@ -119,6 +123,10 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.fileExists}
 
 {apiDecl Ideil.Rt.IO.isDir}
+
+{apiDecl Ideil.Rt.IO.isLink}
+
+{apiDecl Ideil.Rt.IO.isRealDir}
 
 {apiDecl Ideil.Rt.IO.withFd}
 
