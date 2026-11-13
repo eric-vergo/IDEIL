@@ -205,7 +205,8 @@ def moveChecks (check : Check) : IO Unit := do
   let br ← bridge st
   let log ← ticks br st {} 0 20 5 fun _ => 10
   st.auto.set false
-  let line (t : Nat) := if t < 5000 then 10 else if t < 5010 then 60 else if t < 5020 then 61 else 62
+  let line (t : Nat) :=
+    if t < 5000 then 10 else if t < 5010 then 60 else if t < 5020 then 61 else 62
   let log ← ticks br st { log with sent := #[], shown := #[] } 5000 5400 5 line
     (releaseAt := fun t => t == 5200 || t == 5300)
   check "goals: a burst while a request is in flight asks for the resting position once it ends"

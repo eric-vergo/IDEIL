@@ -471,11 +471,13 @@ private def part4 (check : Check) : IO Unit := do
   check "M3 script: the panel menu's Build shows the Build tab"
       (g6.panel.tab == .build && g6.build.visible && g6.overlay.isNone) ""
   let steps := (Script.parse script).toOption.getD #[]
-  check "M3 script: parses, mouse-only steps"
-      (steps.size > 10 && (script.splitOn "\n").all fun ln =>
+  -- (`expect` and `probe` read the state: no input)
+  check "M3 script: parses, mouse-only steps, checked by expect"
+      (steps.size > 10 && (script.splitOn "\nexpect ").length > 6 &&
+      (script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
     w.isEmpty || w.startsWith "#" ||
-    ["wait", "move", "mouse", "menu", "resize", "shot", "quit"].contains w)
+    ["wait", "move", "mouse", "menu", "resize", "shot", "quit", "expect", "probe"].contains w)
     (match Script.parse script with | .ok st => s!"{st.size} steps" | .error e => e)
   -- 8. the pty scenario `tests/scenarios/94_tui_menus.txt` (120×40, the defaults): its 1-based
   -- cells
