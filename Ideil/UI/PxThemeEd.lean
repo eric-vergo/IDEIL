@@ -501,7 +501,9 @@ def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
 
 /-- The designer's named targets in points: `theme.button:<label>`, `theme.tab:<n>` (narrow:
 `theme.tab:prev` and `theme.tab:next` too), `theme.list`, `theme.slot:<key>` and
-`theme.row:seed:<key>` per drawn row, `theme.card`, `theme.card.close`,
+`theme.row:seed:<key>` per drawn row, on the Check page `theme.check:<i>` per failure's first line,
+`theme.check.fix:<i>` its Fix button and `theme.check.button:<depth|fixall|fit>`, `theme.card`,
+`theme.card.close`,
 `theme.card.button:<label>`, `theme.strip:<L|C|h>` with `.minus` and `.plus` (GUI),
 `theme.seed:<key>`, `theme.ladder:<step>`, `theme.probe`, `theme.hint`, and the preview's regions
 (`previewTargets`). -/
@@ -537,9 +539,9 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
         if fixable te j then
           out := out.push (s!"theme.check.fix:{j}", G.ptL ⟨rg.list.x + bx, y, bw, 1⟩)
       | some .controls =>
-        for (x, label, _) in controls te do
-          out := out.push (s!"theme.check.button:{((label.drop 1).dropEnd 1).toString}",
-            G.ptL ⟨rg.list.x + x, y, label.length, 1⟩)
+        for (x, label, c) in controls te do
+          let n := match c with | .depth => "depth" | .fixAll => "fixall" | .fit => "fit"
+          out := out.push (s!"theme.check.button:{n}", G.ptL ⟨rg.list.x + x, y, label.length, 1⟩)
       | _ => pure ()
   if let some cr := cardRect? s rg then
     out := out.push ("theme.card", G.ptL cr)
