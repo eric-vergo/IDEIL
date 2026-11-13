@@ -62,7 +62,7 @@ def findIn (scr : Screen) (r : Rect) (word : String) : Option (Nat × Nat) := Id
   return none
 
 /-- The design state with `token.keyword` selected (the Syntax page) and the theme fitted. -/
-def kwState (s : State) : State := (s.ensureRecipe.1).select (.slot .tokKeyword .fg)
+def kwState (s : State) : State := (ThDesigner.withRecipe s).select (.slot .tokKeyword .fg)
 
 /-- The design state on the Workbench page (longer than the list), its first slot selected. -/
 def longPage (s : State) : State := s.showPage .workbench
@@ -134,7 +134,7 @@ def run (check : Check) : IO Unit := do
       fun (c, rr) => ThemeEditor.clickable pH c rr) ""
   -- 3. the compact box (100×24: 13 free rows at most) keeps the flags, has no buttons row
   -- the first slot of the Editor page whose picker gets the compact box at 100×24
-  let te24 := (openTE (gui 100 24)).ensureRecipe.1
+  let te24 := ThDesigner.withRecipe (openTE (gui 100 24))
   let sm := ((ThemeSlot.onTab .editor).toList.map fun k =>
       keys (te24.select (.slot k (ThemeEditor.firstChannel k))) [.enter,
         .enter]).find?

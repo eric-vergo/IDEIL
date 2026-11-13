@@ -109,7 +109,7 @@ def AppJob.effect : AppJob → Effect
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
   | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
   | .grantTrust .. | .libraryScan | .libraryCancel .. | .themeOwner .. | .themeProbe ..
-  | .leanOutline .. => .inProcess
+  | .leanOutline .. | .themeRecipe .. => .inProcess
   | .lexAhead .. => .inProcess
   | .outlineMerge .. => .inProcess
 

@@ -29,7 +29,8 @@ plus the fewest overrides that make `derive` reproduce it exactly.
 * `ThemeRecipe.derive`: the spec of a recipe in a mode.
 * `ThemeRecipe.fit`: a spec to a recipe; `derive (fit sp m) m == sp.complete` for every spec.
 * `ThemeRecipe.setOverride`, `reset`, `pin`, `unpin`, `link?`, `unlink`, `setSeed`: edits.
-* `ThemeRecipe.fixPair`: the one-click Fix, lightness only.
+* `ThemeRecipe.fixPairIn`, `ThemeRecipe.fixPair`: the one-click Fix, lightness only, on either side
+  of the surface; `ThemeRecipe.fixJointIn`: every pair of one foreground fixed together.
 * `ThemeRecipe.pair`: the other mode's overrides re-solved from this mode's.
 * `ThemeRecipe.toLines`, `ThemeRecipe.ofLines`: the `#@` lines of `theme.conf`.
 * `ThemeRules.feeds`, `ThemeRules.affects`: the slots a seed colours, and those it can change.
@@ -446,6 +447,51 @@ def pin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
   let i := (r.pins.findIdx? (·.index > sl.index)).getD r.pins.size
   { r with pins := r.pins.insertIdxIfInBounds i sl }
 
+/-- The slots a slot's value is read from: its link, its rules' links and the surfaces its text is
+solved on. -/
+def readsOf (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
+  (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1) ++ sl.surfaces
+
+/-- The slots slot `sl`'s value can depend on (`readsOf`, followed), by `index`, `sl` included. -/
+def dependsOn (r : ThemeRecipe) (sl : ThemeSlot) : Array Bool := Id.run do
+  let mut set := ThemeSlot.all.map (· == sl)
+  let mut todo := [sl]
+  let mut fuel := fuelSlots * fuelSlots
+  while fuel > 0 do
+    fuel := fuel - 1
+    match todo with
+    | [] => break
+    | x :: rest =>
+      todo := rest
+      for y in r.readsOf x do
+        if !set.getD y.index false then
+          set := set.set! y.index true
+          todo := y :: todo
+  return set
+
+/-- Slot `sl`'s style in mode `m`, as `derive` gives it, without deriving the rest: the
+environment's tints and the backgrounds only of the slots it depends on (`dependsOn`), and its own
+style. -/
+def styleAt (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
+  let need := r.dependsOn sl
+  let e : Env :=
+    ⟨r, m, Step.all.map (stepRgb r m),
+      ThemeSlot.all.map fun s => if need.getD s.index false then tintOf? r m s else none⟩
+  let bgs := ThemeSlot.all.map fun s =>
+    if need.getD s.index false then bgCh e fuelSlots s else .default
+  styleIn e bgs sl
+
+/-- `pin r sl`, for a recipe whose shown mode derives `sp`: the shown mode's value is read from
+`sp` instead of a whole `derive`, the other mode's from `styleAt`. -/
+def pinWith (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) : ThemeRecipe :=
+  if r.isPinned sl then r else
+  let keep (r : ThemeRecipe) (m : ThemeMode) : ThemeRecipe :=
+    if (r.override? m sl).isSome then r
+    else r.setOverride m sl (if m == r.mode then sp.get sl else r.styleAt m sl)
+  let r := keep (keep r .dark) .light
+  let i := (r.pins.findIdx? (·.index > sl.index)).getD r.pins.size
+  { r with pins := r.pins.insertIdxIfInBounds i sl }
+
 /-- Unpin slot `sl` (its overrides stay). -/
 def unpin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
   { r with pins := r.pins.filter (· != sl) }
@@ -484,21 +530,104 @@ def source (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : String :=
 
 /-! ### Fix -/
 
-/-- The one-click Fix: slot `fg`'s foreground against slot `bg`'s background (the editor's when that
-is not an explicit colour) moved in lightness only, on the side it is on, until it reaches `target`
-(to white or black when it cannot); the new value becomes an override (also when the foreground
-was the default colour). A pinned slot, or a pair that already meets the target, is left alone. -/
-def fixPair (r : ThemeRecipe) (fg bg : ThemeSlot) (target : Float) : ThemeRecipe :=
-  if r.isPinned fg then r else
-  let sp := r.derive r.mode
-  let back := (rgbOf? (sp.get bg).bg).orElse fun _ => rgbOf? (sp.get .editor).bg
-  match drawnFg? sp fg, back with
+/-- What the one-click Fix did to a pair, or why it left it alone (`fixPairIn`). -/
+inductive FixResult where
+  /-- The foreground was moved to lightness `l` (hue and chroma kept: the colour is the 8-bit,
+  gamut-mapped colour of the old hue and chroma at `l`); `flipped`: to the other side of the
+  surface, because its own side could not reach the target. -/
+  | fixed (r : ThemeRecipe) (l : Float) (flipped : Bool)
+  /-- The pair already meets its target. -/
+  | meets
+  /-- The foreground's slot is pinned: Fix never moves a pin. -/
+  | pinned
+  /-- The foreground or the surface has no explicit colour to measure. -/
+  | notExplicit
+  /-- No lightness of the foreground's hue reaches the target on that surface: white reaches
+  `white`, black reaches `black`, both below it. -/
+  | unreachable (white black : Float)
+deriving Repr, BEq, Inhabited
+
+/-- The surface a pair is drawn on, in `sp`: slot `bg`'s background (the editor's when that is not
+an explicit colour), or, with `onFg`, slot `bg`'s drawn foreground (a cell whose surface is a
+slot's foreground colour, as a colour swatch is drawn). -/
+def surfaceIn (sp : ThemeSpec) (bg : ThemeSlot) (onFg : Bool := false) : Option Rgb :=
+  if onFg then drawnFg? sp bg
+  else (rgbOf? (sp.get bg).bg).orElse fun _ => rgbOf? (sp.get .editor).bg
+
+/-- The one-click Fix, on the spec `sp` the recipe derives in its mode (passed in, so that the
+designer, which holds it, derives nothing): slot `fg`'s foreground against its surface
+(`surfaceIn sp bg onFg`) moved in lightness only, to the lightness nearest the surface that meets
+`target` on the rounded 8-bit colour (`solveL`): on the side of the surface it is on, else, when
+that side cannot reach the target (a foreground darker than a dark surface), on the other side. The
+new value becomes an override (also when the foreground was the default colour); nothing else
+changes. A pinned slot, a pair that already meets the target and a pair no lightness can fix are
+left alone, and the answer says which. -/
+def fixPairIn (r : ThemeRecipe) (sp : ThemeSpec) (fg bg : ThemeSlot) (target : Float)
+    (onFg : Bool := false) : FixResult :=
+  if r.isPinned fg then .pinned else
+  match drawnFg? sp fg, surfaceIn sp bg onFg with
   | some f, some b =>
-    if Ideil.Core.Color.contrast f b ≥ target then r else
+    if Ideil.Core.Color.contrast f b ≥ target then .meets else
     let lch := f.toOkLch
-    let dir := if relLum f ≥ relLum b then Dir.lighter else Dir.darker
-    r.setOverride r.mode fg { sp.get fg with fg := ofRgb (solveOrExtreme lch.h lch.c b target dir) }
-  | _, _ => r
+    let own := if relLum f ≥ relLum b then Dir.lighter else Dir.darker
+    let set (x : Rgb) : ThemeRecipe := r.setOverride r.mode fg { sp.get fg with fg := ofRgb x }
+    match solveL lch.h lch.c b target own with
+    | .ok l x => .fixed (set x) l false
+    | .unreachable .. =>
+      match solveL lch.h lch.c b target (flip own) with
+      | .ok l x => .fixed (set x) l true
+      | .unreachable .. =>
+        .unreachable (Ideil.Core.Color.contrast Rgb.white b)
+          (Ideil.Core.Color.contrast Rgb.black b)
+  | _, _ => .notExplicit
+
+/-- Fix every pair of slot `fg`'s foreground at once (`surfaces`: each pair's surface slot,
+whether the surface is that slot's foreground, and its target), in lightness only: the lightness
+nearest the foreground's own that meets every target together, on whichever side of each surface.
+The candidates are the lightnesses `solveL` finds for each surface on each side (the edges of the
+lightnesses that meet it), so the nearest common one is among them. `flipped` when the new colour
+is on the other side of the worst surface. A pinned slot, pairs that all meet their targets already
+and pairs no one lightness can fix together are left alone; for those, `unreachable` gives what
+white and black reach on the worst surface. -/
+def fixJointIn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot)
+    (surfaces : Array (ThemeSlot × Bool × Float)) : FixResult :=
+  if r.isPinned fg then .pinned else
+  let bs := surfaces.filterMap fun (b, onFg, t) => (surfaceIn sp b onFg).map (·, t)
+  match drawnFg? sp fg, bs.isEmpty with
+  | some f, false =>
+    let meetsAll (x : Rgb) : Bool := bs.all fun (b, t) => Ideil.Core.Color.contrast x b ≥ t
+    if meetsAll f then .meets else
+    let lch := f.toOkLch
+    let ratio (b : Rgb) := Ideil.Core.Color.contrast f b
+    -- the worst surface: the lowest ratio against its target
+    let worst := (bs.foldl (init := none) fun acc (b, t) =>
+      match acc with
+      | some (b', t') => if ratio b / t < ratio b' / t' then some (b, t) else acc
+      | none => some (b, t)).getD (Rgb.black, 1)
+    let cands := bs.flatMap fun (b, t) => #[Dir.lighter, Dir.darker].filterMap fun d =>
+      match solveL lch.h lch.c b t d with
+      | .ok l x => some (l, x)
+      | .unreachable .. => none
+    let best := (cands.filter fun (_, x) => meetsAll x).foldl (init := none) fun acc (l, x) =>
+      match acc with
+      | some (l', _) => if Float.abs (l - lch.l) < Float.abs (l' - lch.l) then some (l, x) else acc
+      | none => some (l, x)
+    match best with
+    | some (l, x) =>
+      let own := relLum f ≥ relLum worst.1
+      .fixed (r.setOverride r.mode fg { sp.get fg with fg := ofRgb x }) l
+        ((relLum x ≥ relLum worst.1) != own)
+    | none =>
+      .unreachable (Ideil.Core.Color.contrast Rgb.white worst.1)
+        (Ideil.Core.Color.contrast Rgb.black worst.1)
+  | _, _ => .notExplicit
+
+/-- The one-click Fix (`fixPairIn` on the recipe's own derive): the recipe with the pair fixed, or
+unchanged when Fix leaves it alone. -/
+def fixPair (r : ThemeRecipe) (fg bg : ThemeSlot) (target : Float) : ThemeRecipe :=
+  match r.fixPairIn (r.derive r.mode) fg bg target with
+  | .fixed r' _ _ => r'
+  | _ => r
 
 /-! ### Fit -/
 
@@ -721,6 +850,43 @@ def ofLines (ls : Array String) (base : ThemeRecipe := ideil) :
         | none => (r, seen, bad.push (i + 1))
   (if seen then some r else none, bad)
 
+/-! ### The designer's recipe of a theme, and its edits as data -/
+
+/-- The mode of a spec without a recipe: light when the editor background is an explicit light
+colour. -/
+def modeOfSpec (sp : ThemeSpec) : ThemeMode :=
+  match (sp.get .editor).bg with
+  | .rgb r g b => if r.toNat + g.toNat + b.toNat > 384 then .light else .dark
+  | _ => .dark
+
+/-- An edit of the designer as data, so that one made before the designer's recipe arrives can be
+kept and applied, in order, when it does. -/
+inductive Edit where
+  /-- Slot `sl` gets style `st` (an override). -/
+  | override (sl : ThemeSlot) (st : Style)
+  /-- Seed `sd` gets colour `c` in the recipe's mode. -/
+  | seed (sd : Seed) (c : Rgb)
+  /-- Slot `sl` goes back to its rule. -/
+  | reset (sl : ThemeSlot)
+  /-- Slot `sl` is pinned, or unpinned when it is. -/
+  | togglePin (sl : ThemeSlot)
+  /-- Slot `sl` is unlinked when it is linked, else linked to `to?` (the value it was seen to
+  follow when the key was pressed), else to the first value its rule reads. -/
+  | toggleLink (sl : ThemeSlot) (to? : Option ThemeSlot)
+  /-- Fix the pair of slot `fg`'s foreground on slot `bg`'s background, or on its foreground with
+  `onFg` (`fixPairIn`). -/
+  | fix (fg bg : ThemeSlot) (target : Float) (onFg : Bool)
+  /-- Fix every pair of slot `fg`'s foreground together (`fixJointIn`). -/
+  | fixJoint (fg : ThemeSlot) (surfaces : Array (ThemeSlot × Bool × Float))
+deriving Repr, BEq, Inhabited
+
+/-- Whether edit `b` replaces edit `a` when it comes straight after it (a colour dragged in the
+picker): the same slot's style, or the same seed's colour. -/
+def Edit.supersedes : Edit → Edit → Bool
+  | .override a _, .override b _ => a == b
+  | .seed a _, .seed b _ => a == b
+  | _, _ => false
+
 end ThemeRecipe
 
 /-! ### Features of the rule table that need a recipe -/
@@ -758,6 +924,17 @@ def recipe? (sp : ThemeSpec) : Option (ThemeRecipe × ThemeMode) :=
   if sp == ideilDark then some (ThemeRecipe.ideil, .dark)
   else if sp == ideilLight then some ({ ThemeRecipe.ideil with mode := .light }, .light)
   else none
+
+/-- The recipe the theme designer edits for `sp`: a recipe-native preset's own (`recipe?`), else
+`sp` fitted to seeds in its mode (`ThemeRecipe.fit`, exact: the recipe derives `sp`), named as `sp`.
+A `fit` costs about 150 ms, so the designer runs this in a job. -/
+def designRecipe (sp : ThemeSpec) : ThemeRecipe :=
+  match sp.recipe? with
+  | some (r, m) => { r with mode := m }
+  | none =>
+    let m := ThemeRecipe.modeOfSpec sp
+    let r := ThemeRecipe.fit sp m
+    { r.setName m sp.name with mode := m }
 
 end ThemeSpec
 

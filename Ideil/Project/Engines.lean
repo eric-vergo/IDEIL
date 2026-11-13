@@ -7,6 +7,7 @@ import Ideil.Project.Setup
 import Ideil.Engine.SrcPath
 import Ideil.Engine.Beam
 import Ideil.Engine.External.Nav
+import Ideil.Engine.SharedRuntime
 
 /-!
 # Project-aware engine creation
@@ -261,22 +262,42 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
     return (eng, ← withCheck info ws file fast)
 
-/-- The embedded engine in an `ideil-engine --serve` worker (`Engine.Supervised`). The
-project is resolved here as in `createEmbedded`; the worker gets the result as
-arguments, so it never runs Lake itself. `interp`: the worker shows `#eval` results through
-`Ideil.Rt.Interp` (the editor's setting; the CLI passes `false`). Throws when the worker
+/-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`) with the worker's own
+command line `args`: the launcher's arguments first, and the built-in engine as the fallback of a
+shared-runtime worker whose launch fails (`SharedRuntime.noteLaunchFailure` gives its message). -/
+def startWorker (cmd : Engine.SharedRuntime.WorkerCmd) (args : Array String)
+    (goalTimeoutMs : Nat) : IO Engine.Engine :=
+  let fallback? := cmd.fallback?.map fun exe =>
+    { code := Engine.SharedRuntime.launchFailedCode, exe := exe.toString, args
+      onSwitch := fun tail => some <$> Engine.SharedRuntime.noteLaunchFailure tail }
+  Engine.Supervised.create cmd.exe (cmd.pre ++ args) goalTimeoutMs (fallback? := fallback?)
+    (note? := cmd.note?)
+
+/-- The embedded engine in a worker process (`Engine.Supervised`): the shared-runtime worker,
+which loads Lake's plugins, or the built-in `ideil-engine --serve`
+(`Engine.SharedRuntime.workerCommand`). The project is resolved here as in `createEmbedded`; the
+worker gets the result as arguments, so it never runs Lake itself. `interp`: the worker shows
+`#eval` results through `Ideil.Rt.Interp` (the editor's setting; the CLI passes `false`).
+`servePrecompiled?`: whether a later file of a project with precompiled libraries may start from
+the project record (default: only for a worker that cannot load plugins; see `startSetup`).
+`worker?`: the worker to run instead of `workerCommand`'s choice. Throws when the worker
 executable is missing (`Supervised.findWorker`). -/
 def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
-    (skipKernelTC : Bool := false) (interp : Bool := true) :
+    (skipKernelTC : Bool := false) (interp : Bool := true)
+    (servePrecompiled? : Option Bool := none)
+    (worker? : Option Engine.SharedRuntime.WorkerCmd := none) :
     IO (Engine.Engine × ProjectInfo) := do
-  let exe ← Engine.Supervised.findWorker
+  let cmd ← match worker? with
+    | some w => pure w
+    | none => Engine.SharedRuntime.workerCommand
   let base : Engine.Worker.Args := { skipKernelTC, interp, goalTimeoutMs }
   match ← engineWorkspace? file with
   | none =>
-    return (← Engine.Supervised.create exe base.toList goalTimeoutMs, {})
+    return (← startWorker cmd base.toList goalTimeoutMs, {})
   | some ws =>
-    let hostsPlugins ← Engine.Embedded.linksSharedLean exe
-    let (r, fast) ← startSetup ws file (servePrecompiled := !hostsPlugins)
+    let hostsPlugins := cmd.shared
+    let (r, fast) ← startSetup ws file
+      (servePrecompiled := servePrecompiled?.getD !hostsPlugins)
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     let warning? := match ws.foreignToolchain? with
       | some t =>
@@ -286,7 +307,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let args : Engine.Worker.Args :=
       { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots,
                   plugins := r.plugins, options := r.options }
-    let eng ← Engine.Supervised.create exe args.toList goalTimeoutMs
+    let eng ← startWorker cmd args.toList goalTimeoutMs
     let info : ProjectInfo :=
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
     return (eng, ← withCheck info ws file fast)

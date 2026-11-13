@@ -123,7 +123,7 @@ class TestMathlibWatchdog(unittest.TestCase):
         a = self.a = App(HEAVY, 200, ROWS, env={"IDEIL_ENGINE": None, "IDEIL_WORKER_MAX_RSS_MB": "1500",
                                                 "IDEIL_DEBOUNCE_MS": "0"})
         a.wait_until(lambda x: "supervised ✓" in x.row(STATUS_ROW), "engine idle", IDLE_TIMEOUT)
-        workers = lambda: sorted(p for p, c in a.descendants() if c == "ideil-engine")
+        workers = lambda: sorted(a.engine_workers())
         first = workers()
         self.assertEqual(len(first), 1, first)
         seen = set(first)

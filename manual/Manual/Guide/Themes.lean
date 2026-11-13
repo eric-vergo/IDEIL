@@ -104,36 +104,46 @@ The theme designer: the current page's values on the left, the preview of the ap
 
 : Choosing a value
 
-  Move with {kbd}[Up] and {kbd}[Down], or click a row. A click on the preview selects the value
-  that controls what you clicked (a keyword, an identifier, the status bar…), and the line under
-  the preview says what paints it: `token.ident · follows editor.text · on editor.text bg`, the
-  contrast and its target. {kbd}[g] goes to the value it follows. {kbd}[t] and {kbd}[Shift-T] step
-  through the preview's regions in reading order, {kbd}[Enter] selects the one stepped to, {kbd}[b]
-  switches between its text and its background. {kbd}[s] and {kbd}[Shift-S] show the next or
-  previous scene. Where the selection paints, the preview underlines it.
+  Move with {kbd}[Up] and {kbd}[Down], or click a row (click a page's pill to show the page, a
+  seed in the tray to select the seed). The line under the preview says what paints the element
+  under the pointer as you move over it: `token.ident · follows editor.text · on editor.text bg`,
+  the contrast and its target; in the window the element is framed. A click on the preview selects
+  the value that controls what you clicked (a keyword, an identifier, the status bar…). {kbd}[g]
+  goes to the value it follows. {kbd}[t] and {kbd}[Shift-T] step through the preview's regions in
+  reading order, {kbd}[Enter] selects the one stepped to, {kbd}[b] switches between its text and
+  its background. {kbd}[s] and {kbd}[Shift-S] show the next or previous scene. Where the selection
+  paints, the preview underlines it, and in the window outlines it too.
 
 : The card
 
   {kbd}[Enter] opens the selection's card under its row: its value, where it comes from (a rule of
   the theme's recipe, an override, a pin, a link), and its contrast against every surface it is
   drawn on, with a place for each (`on editor.selection · 3.94✗ · editor, line 9`); rows marked
-  `via` are drawn through a value that follows this one. {kbd}[Esc] closes it.
+  `via` are drawn through a value that follows this one. Its last rows hold its controls, which you
+  can click: `Enter colour`, `r reset`, `p pin`, `l link`, `g source`, `f fix`. {kbd}[Esc] (or the
+  card's close button in the window) closes it. In the window the card also shows the colour's
+  OKLCH lightness, chroma and hue as three strips: click a strip to set that value, or its `◂ ▸`
+  to nudge it.
 
 : Changing a colour
 
-  {kbd}[Enter] on the card opens the colour picker on the selection. The picker has a hue strip, a
-  saturation and lightness grid, R, G, B and hex fields, and the flags. Click or drag on the strip
-  and the grid, use the arrow keys ({kbd}[Shift] for finer steps), the wheel, the `◂ ▸` buttons of
-  the fields, or type six hex digits. {menu}[OK] ({kbd}[Enter]) keeps the colour, {menu}[Cancel]
-  ({kbd}[Esc]) puts back the one the picker opened with, {menu}[Default] uses the default colour of
-  the terminal or window. On the Palette page the picker changes a seed, and every value made from
-  it follows.
+  {kbd}[Enter] on the card (or its {menu}[Colour…] button) opens the colour picker on the
+  selection. The picker has a hue strip, a saturation and lightness grid, R, G, B and hex fields,
+  and the flags. Click or drag on the strip and the grid, use the arrow keys ({kbd}[Shift] for
+  finer steps), the wheel, the `◂ ▸` buttons of the fields, or type six hex digits. {menu}[OK]
+  ({kbd}[Enter]) keeps the colour, {menu}[Cancel] ({kbd}[Esc]) puts back the one the picker opened
+  with, {menu}[Default] uses the default colour of the terminal or window. On the Palette page the
+  picker changes a seed, and every value made from it follows.
 
 : Fixing contrast
 
   {kbd}[f] fixes the selected value's worst contrast problem by changing its lightness only, until
-  it meets its target (4.5 for text, 3 for marks); a pinned value never moves. A problem never
-  stops you from saving.
+  it meets its target (4.5 for text, 3 for marks); a pinned value never moves. When the value
+  cannot reach the target on its own side of the surface (black text on a dark background), Fix
+  moves it to the other side and says so; when no lightness reaches the target on that surface,
+  the bottom row says so and what white and black would reach. {kbd}[a] fixes every problem on the
+  page at once, each value against all the surfaces it is drawn on, so that a fix keeps the pairs
+  that were fine. A problem never stops you from saving.
 
 : Rules, pins and links
 
@@ -146,14 +156,25 @@ The theme designer: the current page's values on the left, the preview of the ap
   {kbd}[z] and {kbd}[Shift-Z] (or {menu}[Undo] and {menu}[Redo]) undo and redo, {menu}[Cancel]
   returns to the theme you opened the designer with. {menu}[Save] (or {kbd}[Cmd-S] in the tab, or
   {cmd}[Preferences: Save Theme]) writes the theme to `~/.config/ideil/theme.conf`; nothing is
-  written before. An edited theme is called `<theme> (edited)`. The designer's messages appear on
-  its bottom row.
+  written before. It writes every colour, as before, and the design they were made from: the
+  seeds, the overrides, the pins and the links. When IDEiL starts again with that file, the
+  designer shows them as you left them. An edited theme is called `<theme> (edited)`. The
+  designer's messages appear on its bottom row.
+
+: Preparing the design
+
+  A theme that was not made in the designer (a VS Code theme) is first turned into seeds and
+  overrides that give exactly the same colours. That takes a moment and happens in the background
+  as the designer opens; until it is done the list's source column says `preset`. Edits and a
+  Save you make meanwhile are kept and applied, in order, as soon as it is ready.
 
 : The preview's size
 
   {kbd}[v] hides the list so the preview gets the whole width. When the window is too small for
-  both, the list fills the tab and {kbd}[v] shows the preview instead. In the GUI the preview shows
-  the scene as the terminal draws it for now.
+  both, the list fills the tab and {kbd}[v] shows the preview instead. The page pills shorten their
+  names, or show one page between `◂` and `▸`, when the row is too narrow for all of them. In the
+  window the preview still shows the scene as the terminal draws it (the line under it says
+  "terminal rendition"); the designer around it is drawn in the window's own fonts and controls.
 
 # The Theme File
 %%%
@@ -179,12 +200,15 @@ a colour alone for the foreground, `fg:` and `bg:` for both, and any of the flag
 not mention keep Dark+'s colours; a line IDEiL cannot read is skipped, and IDEiL says once at
 start which line was the first one skipped.
 
-A theme file can also hold the theme's recipe (the seeds, controls, overrides and pins it was made
-from, for both the light and the dark mode), as lines that start with `#@` after the colour lines.
-Older versions of IDEiL skip them as comments and still read every colour. The colour lines win: if
-you edit one by hand, IDEiL keeps your value as an override of the recipe and marks the role as
-edited outside the designer. A `#@` line that is damaged, too long or holds control characters is
-skipped and counted in the start-up message; the rest of the theme still loads.
+A theme file can also hold the theme's recipe (the seeds, controls, overrides, pins and links it
+was made from, for both the light and the dark mode), as lines that start with `#@` after the
+colour lines. The designer's Save writes them; {cmd}[Preferences: Save Theme] outside the designer
+writes the colours only, and keeps the recipe that is already in the file when the colours are the
+file's own. Older versions of IDEiL skip them as comments and still read every colour. The colour
+lines win: if you edit one by hand, IDEiL keeps your value as an override of the recipe, and the
+designer says so on its bottom row the next time it opens. A `#@` line that is damaged, too long or
+holds control characters is skipped and counted in the start-up message; the rest of the theme
+still loads.
 
 `IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
 Light+; `dark` for the default dark theme; a path for another theme file (read at start, written

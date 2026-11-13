@@ -24,7 +24,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness_py  # noqa: E402
-from harness_py import App, ROOT  # noqa: E402
+from harness_py import App, ENGINE_WORKERS, ROOT  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 TEST_TIMEOUT = 60
@@ -264,13 +264,13 @@ class SupervisedEngineUI(_EngineUI, unittest.TestCase):
     ENGINE = "supervised"
 
     def test_kill_worker_recovers(self):
-        """Killing the `ideil-engine` worker shows an engine error, then a new worker replaces it
+        """Killing the engine worker (`ideil-engine-rt`, or `ideil-engine`) shows an engine error, then a new worker replaces it
         and the diagnostics return.
         """
         a = self.app(self.fixture("type_error.lean"))
         self.wait_marker(a, 0, "E")
         self.idle(a)
-        kids = a.kill_child("ideil-engine")
+        kids = a.kill_child("|".join(ENGINE_WORKERS))
         self.assertTrue(kids, "no ideil-engine worker: %r" % a.descendants())
         t0 = time.time()
         a.wait_for(r"supervised ✗", timeout=10)
@@ -278,7 +278,7 @@ class SupervisedEngineUI(_EngineUI, unittest.TestCase):
         self.idle(a, timeout=30)
         self.wait_marker(a, 0, "E")
         log("supervised: kill to recovered diagnostics %.2f s" % (time.time() - t0))
-        new = [p for p, c in a.descendants() if c == "ideil-engine"]
+        new = a.engine_workers()
         self.assertTrue(new and not set(new) & set(kids))
         a.wait_until(lambda x: "engine error" not in msg_area(x) and "Type mismatch" in msg_area(x),
                      "engine error cleared after the restart", timeout=10)

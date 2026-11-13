@@ -14,6 +14,7 @@ import Manual.Api.Ideil.Rt.Net
 import Manual.Api.Ideil.Rt.Proc
 import Manual.Api.Ideil.Rt.Pty
 import Manual.Api.Ideil.Rt.Qos
+import Manual.Api.Ideil.Rt.SharedRuntime
 import Manual.Api.Ideil.Rt.Signal
 import Manual.Api.Ideil.Rt.Sysroot
 import Manual.Api.Ideil.Rt.TestBuild
@@ -49,6 +50,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Rt.Proc"}[`Ideil.Rt.Proc`] — Process sampling
 * {ref "api-Ideil.Rt.Pty"}[`Ideil.Rt.Pty`] — `Ideil.Rt.Pty`: pseudo-terminals and `poll(2)`
 * {ref "api-Ideil.Rt.Qos"}[`Ideil.Rt.Qos`] — Scheduling classes of IDEiL's threads and processes
+* {ref "api-Ideil.Rt.SharedRuntime"}[`Ideil.Rt.SharedRuntime`] — The runtime calls of the
+  shared-runtime worker's check
 * {ref "api-Ideil.Rt.Signal"}[`Ideil.Rt.Signal`] — Quit signals and the process's children
 * {ref "api-Ideil.Rt.Sysroot"}[`Ideil.Rt.Sysroot`] — IDEiL's own Lean toolchain
 * {ref "api-Ideil.Rt.TestBuild"}[`Ideil.Rt.TestBuild`] — The test build's hook table
@@ -73,6 +76,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Rt.Pty}
 
 {include 1 Manual.Api.Ideil.Rt.Qos}
+
+{include 1 Manual.Api.Ideil.Rt.SharedRuntime}
 
 {include 1 Manual.Api.Ideil.Rt.Signal}
 

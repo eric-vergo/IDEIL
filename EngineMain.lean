@@ -42,12 +42,18 @@ output.
     ideil-engine [--engine supervised] [--timeout MS] --watch N FILE [--then FILE2]
     ideil-engine --export FILE
     ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]
+    ideil-engine --runtime-pins
+    ideil-engine --runtime-check [DIR]
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
                          [--interp] [--goal-timeout MS]
 
 `E` is `embedded` (the default), `supervised` or `external`. `--engine supervised` runs the
-embedded engine in an `ideil-engine --serve` worker spawned from this executable's own path
-(`Ideil.Engine.Supervised`); its output is the embedded engine's. The engine is created by
+embedded engine in a worker process (`Ideil.Engine.Supervised`): the shared-runtime worker
+`ideil-engine-rt` beside this executable, or `ideil-engine --serve` itself
+(`Ideil.Engine.SharedRuntime.workerCommand`; a fallback's one-time message is printed as
+`engine note: …`); its output is the embedded engine's. `--runtime-pins` prints the runtime
+libraries IDEiL was built against, `--runtime-check` checks the installed ones against them
+(twice, the second from the kept verdict, with the time each took). The engine is created by
 `Ideil.Project.Engines`, as in the editor: inside a Lake workspace the external server runs in
 the root with the project's toolchain and the embedded engine gets Lake's search path; outside
 one, the server runs next to the file and the embedded engine uses the sysroot.
@@ -218,6 +224,7 @@ def usage : String :=
    [--checker con-leche|leanchecker]\n\
    \x20      ideil-engine --export FILE\n\
    \x20      ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]\n\
+   \x20      ideil-engine --runtime-pins | --runtime-check [DIR]\n\
    \x20      ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* \
    [--skip-kernel-tc] [--interp] [--goal-timeout MS]"
 
@@ -615,6 +622,8 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   let idle ← eng.waitIdle a.timeoutMs
   let t1 ← IO.monoMsNow
   let st ← eng.status
+  -- the one-shot note (the built-in engine taking over from the shared-runtime worker, ...)
+  if let some n := st.note? then IO.eprintln s!"engine note: {n}"
   if a.verbose then
     IO.eprintln s!"[{st.label}] idle={idle} elapsed={t1 - t0}ms lastError={st.lastError}"
   if let some e := st.lastError then
@@ -824,6 +833,31 @@ def serve (args : List String) : IO UInt32 := do
       (extra := autoBlueprintHandler)
     return 0
 
+/-- `--runtime-pins`: the runtime libraries IDEiL was built against, one `<name> <bytes>
+<sha256>` line each (`SharedRuntime.buildPins`). -/
+def runtimePins : IO UInt32 := do
+  for p in Ideil.Engine.SharedRuntime.buildPins do IO.println s!"{p.name} {p.bytes} {p.sha256}"
+  return 0
+
+/-- `--runtime-check [DIR]`: the shared-runtime worker's check of the toolchain's runtime
+libraries in `DIR` (default: IDEiL's toolchain's `lib/lean`), made twice as a supervisor makes
+it (the second answered from the kept verdict): `verdict=<ok|missing|mismatch> hashed=<bool>
+ms=<elapsed>` per check, then the reason. Exit 0 when the libraries match, 1 otherwise. -/
+def runtimeCheck (dir? : Option String) : IO UInt32 := do
+  let dir ← match dir? with
+    | some d => pure (System.FilePath.mk d)
+    | none => pure ((← Ideil.Rt.sysroot) / "lib" / "lean")
+  let mut last := Ideil.Engine.SharedRuntime.Verdict.ok
+  for _ in [0:2] do
+    let t0 ← IO.monoNanosNow
+    let (v, hashed) ← Ideil.Engine.SharedRuntime.check dir
+    let us := ((← IO.monoNanosNow) - t0) / 1000
+    let name := match v with | .ok => "ok" | .missing _ => "missing" | .mismatch .. => "mismatch"
+    IO.println s!"verdict={name} hashed={hashed} ms={us / 1000}.{us % 1000 / 100}"
+    last := v
+  if let some why := last.why? then IO.println why
+  return if last == .ok then 0 else 1
+
 /-- The entry point: `--serve` runs the worker, anything else one query (`run`). -/
 def main (args : List String) : IO UInt32 := do
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
@@ -831,6 +865,8 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--help"] then IO.println usage; return 0
   if let "--serve" :: rest := args then return ← serve rest
   if let "--auto-blueprint" :: rest := args then return ← autoBlueprint rest
+  if args == ["--runtime-pins"] then return ← runtimePins
+  if let "--runtime-check" :: rest := args then return ← runtimeCheck rest.head?
   match parseArgs {} args with
   | .error e =>
     IO.eprintln e

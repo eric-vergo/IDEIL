@@ -234,9 +234,13 @@ def sample (check : Check) : IO Unit := do
   let fr := render te te.cols te.rows
   let rg := te.themeRegions
   let txt := (List.range rg.preview.h).map fun i => fr.rowText (rg.preview.y + i)
+  -- the preview's own pixel layer is the probe line and outlines: no copy of the scene's text
+  let own := (PxThemeSample.ops te).filterMap fun | .text _ _ t .. => some t | _ => none
   check "V7 sample: the preview shows the scene's infoview and status bar, drawn by the app"
-    ((PxThemeSample.ops te).isEmpty && txt.any (fun t => (t.splitOn "⊢").length > 1) &&
-      txt.any (fun t => (t.splitOn "engine:").length > 1)) s!"{txt.take 3}"
+    (own.size ≤ 1 && !own.any (fun t => (t.splitOn "⊢").length > 1 ||
+        (t.splitOn "engine:").length > 1) &&
+      txt.any (fun t => (t.splitOn "⊢").length > 1) &&
+      txt.any (fun t => (t.splitOn "engine:").length > 1)) s!"{txt.take 3} {own}"
   check "V7 sample: nothing on another tab" ((PxThemeSample.ops s).isEmpty) ""
 
 /-- Item 6: the Build output's links. -/

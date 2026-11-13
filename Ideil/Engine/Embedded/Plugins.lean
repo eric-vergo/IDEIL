@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Rt.IO
+import Ideil.Rt.SharedRuntime
 
 /-!
 # Embedded engine: Lake's plugin libraries
@@ -16,10 +17,13 @@ A plugin is linked against the toolchain's shared Lean runtime (`@rpath/libleans
 through `libLake_shared.dylib`). A process that carries the runtime statically, as a Lake
 executable does on macOS, cannot host it: `dlopen` fails (no `libleanshared.dylib` on the search
 path), and if it found one the plugin would run on a second copy of the runtime, with its own
-allocator, task manager and extension registry. `hostsPlugins` therefore reads the running
-executable's Mach-O load commands, and the import is given the plugins only when the process links
-`libleanshared.dylib` itself; otherwise they are left out (`pluginsLeftOut` counts them) and the
-file is elaborated as before, its precompiled packages interpreted.
+allocator, task manager and extension registry. The import is therefore given the plugins only
+when the process runs on the shared runtime (`hostsPlugins`: the image holding the runtime is
+`libleanshared.dylib`, as in the shared-runtime worker `ideil-engine-rt`,
+`Ideil.Engine.SharedRuntime`); otherwise they are left out (`pluginsLeftOut` counts them) and the
+file is elaborated as before, its precompiled packages interpreted. `linksSharedLean` reads an
+executable's Mach-O load commands, for a worker program the supervisor is told to run
+(`IDEIL_WORKER_EXE`).
 
 Lean never unloads a plugin and refuses to load one twice, so each is handed to the first import
 of the process only (`takePlugins`).
@@ -28,7 +32,8 @@ of the process only (`takePlugins`).
 
 * `machOLinksSharedLean`: whether a Mach-O header names `libleanshared.dylib` among its
   libraries.
-* `linksSharedLean`, `hostsPlugins`: the same for a file and for this process.
+* `linksSharedLean`: the same for an executable file.
+* `hostsPlugins`: whether this process runs on the shared runtime.
 * `takePlugins`: the plugins an import of this process is given.
 
 ## References
@@ -84,11 +89,11 @@ def linksSharedLean (exe : System.FilePath) : IO Bool := do
 
 private builtin_initialize hostsRef : IO.Ref (Option Bool) ← IO.mkRef none
 
-/-- Whether this process can load Lake's plugins: its executable links the shared Lean runtime
-(`linksSharedLean`; read once). -/
+/-- Whether this process can load Lake's plugins: it runs on the shared Lean runtime
+(`Ideil.Rt.runtimeIsShared`; asked once). -/
 def hostsPlugins : IO Bool := do
   if let some h ← hostsRef.get then return h
-  let h ← linksSharedLean (← IO.appPath)
+  let h ← Ideil.Rt.runtimeIsShared
   hostsRef.set (some h)
   return h
 

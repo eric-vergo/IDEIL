@@ -284,4 +284,16 @@ def run (check : Check) : IO Unit := do
   outlineChecks check small big
   IO.println s!"far jump checks: {(← IO.monoMsNow) - t0} ms"
 
+/-- `LargeFileKeys.run`, then `run`: the large-file checks in one call of the GUI test binary. -/
+def runWithKeys (check : Check) : IO Unit := do
+  LargeFileKeys.run check
+  run check
+
+/-- With `IDEIL_LARGE_FILE_BENCH=1` or `IDEIL_FAR_JUMP_BENCH=1`, prints that table and answers
+true (the test binary then stops); false otherwise. -/
+def benchesAsked : IO Bool := do
+  if (← IO.getEnv "IDEIL_LARGE_FILE_BENCH") == some "1" then LargeFileKeys.bench; return true
+  if (← IO.getEnv "IDEIL_FAR_JUMP_BENCH") == some "1" then bench; return true
+  return false
+
 end FarJump

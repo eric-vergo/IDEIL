@@ -155,7 +155,7 @@ def run (check : Check) : IO Unit := do
      Ideil.Lang.MarkdownLex.isAutolink "a@b.org" && !Ideil.Lang.MarkdownLex.isAutolink "a b:c") ""
   -- Cancel with the colour unchanged gives the theme its name back
   let th0 := (gui #[tdoc "/w/a.lean"] "/w")
-  let (th1, _) := Command.run .openThemeEditor th0
+  let th1 := LeanTests.Support.withRecipe (Command.run .openThemeEditor th0).1
   let (th2, _) := th1.openPicker .fg
   let name0 := th2.themeSpec.name
   let some pk := th2.cur.themeEd.picker | check "F1 QA7-109 picker" false ""; return

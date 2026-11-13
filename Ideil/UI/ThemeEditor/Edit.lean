@@ -9,8 +9,16 @@ import Ideil.UI.ThemeEditor.Layout
 
 Every edit of the designer changes the recipe (`ThemeRecipe`: seeds, overrides, pins, links) and
 re-derives the theme from it, live: `State.setTheme` re-themes the whole window, and the preview
-follows on the next step. A VS Code preset has no recipe of its own; the first edit that needs one
-fits the theme to seeds (`ThemeRecipe.fit`, exact: the theme does not change).
+follows on the next step.
+
+The recipe is prepared off the main thread (`AppJob.themeRecipe`, issued by `ThemePreview.kick`
+when the designer shows a theme without a current recipe): the theme file's recipe when the theme
+in use is the file's, else a recipe-native preset's own, else the theme fitted to seeds
+(`ThemeRecipe.fit`, exact; about 150 ms). Until it arrives the list's source column shows `preset`,
+and an edit is kept as data (`ThemeRecipe.Edit`, `queueEdit`) and applied, in order, when it does
+(`recipeMsg`); so is a Save. An answer for a theme that is no longer the one in use is dropped. No
+designer key derives the whole theme on the main thread: edits re-derive what they reach, undo and
+Fix read the spec the designer holds.
 
 `rederive` re-derives only the slots an edit can reach: the slots whose rules use the edited seed
 (or the edited slot itself), closed under what a slot's value is read from (the rule table's links,
@@ -39,8 +47,7 @@ def Rule.uses (sd : Seed) : Rule → Bool
 
 /-- The slots a slot's value is read from: its recipe link, its rules' links and the surfaces its
 text is solved on. -/
-def readsFrom (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
-  (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1) ++ sl.surfaces
+def readsFrom (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot := r.readsOf sl
 
 /-- `start` (by `ThemeSlot.index`) closed under `readsFrom`: every slot whose value can change when
 the slots in `start` change. -/
@@ -115,14 +122,12 @@ def rederive (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec) (t : Touc
 
 /-! ### The theme's mode and recipe -/
 
-/-- The mode of a spec: light when the editor background is an explicit light colour. -/
+/-- The mode of a spec: its recipe's for IDEiL's presets, else light when the editor background is
+an explicit light colour (`ThemeRecipe.modeOfSpec`). -/
 def modeOf (sp : ThemeSpec) : ThemeMode :=
   match (ThemeSpec.recipe? sp) with
   | some (_, m) => m
-  | none =>
-    match (sp.get .editor).bg with
-    | .rgb r g b => if r.toNat + g.toNat + b.toNat > 384 then .light else .dark
-    | _ => .dark
+  | none => ThemeRecipe.modeOfSpec sp
 
 /-- The name of an edited theme: `<name> (edited)` (once). -/
 def editedName (n : String) : String := if n.endsWith " (edited)" then n else n ++ " (edited)"
@@ -146,38 +151,37 @@ def setThemeEd (s : State) (te : ThemeEditorState) : State := s.modifyDoc fun d 
 /-- The designer's message on its hint row (it raises no toast). -/
 def hintMsg (s : State) (m : String) : State := s.setThemeEd { s.cur.themeEd with hint := m }
 
-/-- The designer's recipe: the one it holds, the theme's own (IDEiL Dark and Light), or the theme
-fitted to seeds (exact). Kept with its environment. -/
-def ensureRecipe (s : State) : State × ThemeRecipe :=
+/-- The designer's recipe when it is the theme in use's (`recipeFor`); `none` while the recipe job
+runs. -/
+def recipeNow? (s : State) : Option ThemeRecipe :=
   let te := s.cur.themeEd
-  let sp := s.themeSpec
-  match te.recipe?, te.env?, te.recipeFor == ThemePreview.specHash sp with
-  | some r, some _, true => (s, r)
-  | _, _, _ =>
-    let r := match ThemeSpec.recipe? sp with
-      | some (r, m) => { r with mode := m }
-      | none =>
-        let m := modeOf sp
-        let r := ThemeRecipe.fit sp m
-        { r.setName m sp.name with mode := m }
-    let (_, e) := deriveAll r
-    (s.setThemeEd { te with recipe? := some r, env? := some e,
-                            recipeFor := ThemePreview.specHash sp }, r)
+  match te.recipe?, te.env? with
+  | some r, some _ => if te.recipeFor == ThemePreview.specHash s.themeSpec then some r else none
+  | _, _ => none
+
+/-- Keep edit `ed` until the recipe arrives (replacing the previous one when it is the same slot's
+or seed's colour, as a picker drag makes them), saying so on the hint row. -/
+def queueEdit (s : State) (ed : ThemeRecipe.Edit) (what : String) : State :=
+  let te := s.cur.themeEd
+  let pending := match te.pending.back? with
+    | some last => if last.supersedes ed then te.pending.pop.push ed else te.pending.push ed
+    | none => te.pending.push ed
+  (s.setThemeEd { te with pending }).hintMsg
+    s!"{what}: applied when the recipe is ready (it is being prepared)"
 
 /-- The theme now, for undo. -/
 def themeSnap (s : State) : ThemeSnap := { spec := s.themeSpec, recipe? := s.cur.themeEd.recipe? }
 
-/-- Make recipe `r'` the theme (re-deriving what `t` reaches), live: the theme is renamed
-`<name> (edited)`, the previous theme goes on the undo history, and the slots whose style changed
-are remembered for the page pills' `●` counts. -/
-def applyRecipe (s : State) (r' : ThemeRecipe) (t : Touch) : State × Array Cmd :=
-  let (s, r0) := s.ensureRecipe
+/-- Make recipe `r'` (an edit of the designer's recipe `r0`), whose spec in its mode is `sp` and
+environment `e`, the theme, live: the theme is renamed `<name> (edited)`, the previous theme goes
+on the undo history, and the slots whose style changed are remembered for the page pills' `●`
+counts. -/
+def applyDerived (s : State) (r0 r' : ThemeRecipe) (sp : ThemeSpec) (e : ThemeRecipe.Env) :
+    State × Array Cmd :=
   let te := s.cur.themeEd
   let old := s.themeSpec
   let r' := r'.setName r'.mode (editedName (r0.name r0.mode))
-  let (sp, e) := match te.env? with
-    | some e => rederive r' e old t
-    | none => deriveAll r'
+  let sp := { sp with name := r'.name r'.mode }
   if sp.styles == old.styles then
     (s.setThemeEd { te with recipe? := some r', env? := some e }, #[]) else
   let changed := (sp.styles.zip old.styles).zipIdx.filterMap fun (((_, a), (_, b)), i) =>
@@ -190,28 +194,76 @@ def applyRecipe (s : State) (r' : ThemeRecipe) (t : Touch) : State × Array Cmd 
   (s.setThemeEd { te with recipe? := some r', env? := some e, undo, redo, lastChanged := changed,
                           recipeFor := ThemePreview.specHash sp }, #[.redraw])
 
+/-- `applyDerived` for recipe `r'`, re-deriving only what `t` reaches from the theme in use. -/
+def applyRecipe (s : State) (r0 r' : ThemeRecipe) (t : Touch) : State × Array Cmd :=
+  let (sp, e) := match s.cur.themeEd.env? with
+    | some e => rederive r' e s.themeSpec t
+    | none => deriveAll r'
+  s.applyDerived r0 r' sp e
+
+/-- Apply edit `ed` to the designer's recipe `r` (`applyRecipe`); an edit that changes nothing
+(a link that would make a cycle, a pair Fix leaves alone) leaves the theme as it is. -/
+def applyEdit (s : State) (r : ThemeRecipe) (ed : ThemeRecipe.Edit) : State × Array Cmd :=
+  match ed with
+  | .override sl st =>
+    if s.themeSpec.get sl == st then (s, #[]) else
+    s.applyRecipe r (r.setOverride r.mode sl st) (.slot sl)
+  | .seed sd c =>
+    if r.seeds.get sd r.mode == c then (s, #[]) else
+    s.applyRecipe r (r.setSeed sd r.mode c) (.seed sd)
+  | .reset sl => s.applyRecipe r (r.reset r.mode sl) (.slot sl)
+  | .togglePin sl =>
+    s.applyRecipe r (if r.isPinned sl then r.unpin sl else r.pinWith s.themeSpec sl) (.slot sl)
+  | .toggleLink sl to? =>
+    match r.linkOf? sl with
+    | some _ => s.applyRecipe r (r.unlink sl) (.slot sl)
+    | none =>
+      match (to? <|> (r.follows sl).head?) >>= r.link? sl with
+      | some r' => s.applyRecipe r r' (.slot sl)
+      | none => (s, #[])
+  | .fix fg bg target onFg =>
+    match r.fixPairIn s.themeSpec fg bg target onFg with
+    | .fixed r' _ _ => s.applyRecipe r r' (.slot fg)
+    | _ => (s, #[])
+  | .fixJoint fg surfaces =>
+    match r.fixJointIn s.themeSpec fg surfaces with
+    | .fixed r' _ _ => s.applyRecipe r r' (.slot fg)
+    | _ => (s, #[])
+
+/-- Apply edit `ed` now when the recipe is ready, else keep it until it is (`queueEdit`, with
+`what` for the hint row). -/
+def designEdit (s : State) (ed : ThemeRecipe.Edit) (what : String) : State × Array Cmd :=
+  match s.recipeNow? with
+  | some r => if s.cur.themeEd.pending.isEmpty then s.applyEdit r ed else (s.queueEdit ed what, #[])
+  | none => (s.queueEdit ed what, #[])
+
 /-- Give slot `sl` style `st`, live, as an override of the recipe. -/
 def setSlotStyle (s : State) (sl : ThemeSlot) (st : Style) : State × Array Cmd :=
-  if s.themeSpec.get sl == st then (s, #[]) else
-  let (s, r) := s.ensureRecipe
-  s.applyRecipe (r.setOverride r.mode sl st) (.slot sl)
+  if s.themeSpec.get sl == st && s.cur.themeEd.pending.isEmpty then (s, #[]) else
+  s.designEdit (.override sl st) sl.key
 
 /-- Set seed `sd` (in the recipe's mode) to `c`, live. -/
 def setSeedColor (s : State) (sd : Seed) (c : Rgb) : State × Array Cmd :=
-  let (s, r) := s.ensureRecipe
-  if r.seeds.get sd r.mode == c then (s, #[]) else
-  s.applyRecipe (r.setSeed sd r.mode c) (.seed sd)
+  s.designEdit (.seed sd c) s!"{sd.label} seed"
 
-/-- A seed's colour now: the recipe's, else its anchor slot's in the theme. -/
+/-- A seed's colour now: the recipe's (the last one queued while it is being prepared), else its
+anchor slot's in the theme. -/
 def seedRgb? (s : State) (sd : Seed) : Option Rgb :=
-  match s.cur.themeEd.recipe? with
-  | some r => some (r.seeds.get sd r.mode)
-  | none => anchorRgb? s.themeSpec sd
+  let te := s.cur.themeEd
+  let queued := te.pending.foldl (init := none) fun acc ed =>
+    match ed with
+    | .seed sd' c => if sd' == sd then some c else acc
+    | _ => acc
+  match queued, te.recipe? with
+  | some c, _ => some c
+  | none, some r => some (r.seeds.get sd r.mode)
+  | none, none => anchorRgb? s.themeSpec sd
 
-/-- Restore a snapshot of the theme. -/
+/-- Restore a snapshot of the theme (its recipe's environment rebuilt; the spec is the
+snapshot's, so nothing is derived). -/
 def restoreSnap (s : State) (sn : ThemeSnap) : State :=
   let te := s.cur.themeEd
-  let env? := sn.recipe?.map fun r => (deriveAll r).2
+  let env? := sn.recipe?.map fun r => ThemeRecipe.env r r.mode
   (s.setTheme sn.spec).setThemeEd
     { te with recipe? := sn.recipe?, env?, lastChanged := #[],
               recipeFor := ThemePreview.specHash sn.spec }
@@ -219,6 +271,9 @@ def restoreSnap (s : State) (sn : ThemeSnap) : State :=
 /-- `z`: undo the last edit. -/
 def undoTheme (s : State) : State × Array Cmd :=
   let te := s.cur.themeEd
+  if !te.pending.isEmpty then
+    (s.setThemeEd { te with pending := te.pending.pop, hint := "Undone (it was not applied yet)" },
+      #[]) else
   match te.undo.back? with
   | none => (s.hintMsg "Nothing to undo", #[])
   | some sn =>
@@ -251,6 +306,59 @@ def cancelTheme (s : State) : State × Array Cmd :=
     let te := s.cur.themeEd
     (s.setThemeEd { te with undo := te.undo.push now, redo := #[],
                             hint := s!"Changes cancelled: {sn.spec.name}" }, #[.redraw])
+
+/-- Save from the designer (`AppJob.saveThemeHome`), with the recipe; asked for before the recipe
+arrived, the save is made when it does (`recipeMsg`). -/
+def saveThemeEd (s : State) : State × Array Cmd :=
+  match s.recipeNow? with
+  | some r => (s.hintMsg "Saving theme…", #[.io (.saveThemeHome s.themeSpec (some r))])
+  | none =>
+    ((s.setThemeEd { s.cur.themeEd with saveWanted := true }).hintMsg
+      "Saving when the recipe is ready (it is being prepared)", #[])
+
+/-- The hint row's note about slots whose line in the theme file was edited outside the designer:
+their lines won and are overrides now. -/
+def outsideNote (outside : Array ThemeSlot) : String :=
+  match outside.toList with
+  | [] => ""
+  | [sl] => s!"{sl.key} was edited outside the designer: its line in the theme file is kept, \
+      as an override"
+  | sl :: _ =>
+    s!"{outside.size} slots were edited outside the designer ({sl.key}, …): their lines in the \
+      theme file are kept, as overrides"
+
+/-- `AppMsg.themeRecipe`: the designer's recipe for the theme of digest `key` arrived. It is taken
+when that theme is still the one in use and the designer has no recipe yet (else dropped: a newer
+job, issued by `kick`, prepares the right one); then the edits made meanwhile are applied in order,
+a Save asked for meanwhile is made, and the hint row says once which slots the theme file had
+edited outside the designer. While the designer is not the active tab the answer is dropped and
+`kick` asks again when it is. -/
+def recipeMsg (s : State) (key : UInt64) (r : ThemeRecipe) (outside : Array ThemeSlot) :
+    State × Array Cmd :=
+  let forget (te : ThemeEditorState) : ThemeEditorState :=
+    if te.recipeWant? == some key then { te with recipeWant? := none } else te
+  if s.cur.kind != .themeEditor then
+    (s.mapAllDocs fun d => if d.kind != .themeEditor then d else
+      { d with themeEd := forget d.themeEd }, #[]) else
+  let te := forget s.cur.themeEd
+  let s := s.setThemeEd te
+  if key != ThemePreview.specHash s.themeSpec || s.recipeNow?.isSome then (s, #[]) else
+  let s := s.setThemeEd
+    { te with recipe? := some r, env? := some (ThemeRecipe.env r r.mode), recipeFor := key,
+              pending := #[], saveWanted := false }
+  -- the edits made while it was prepared, in order
+  let (s, cmds) := te.pending.foldl (init := (s, #[])) fun (s, cs) ed =>
+    match s.recipeNow? with
+    | some r => let (s, c) := s.applyEdit r ed; (s, cs ++ c)
+    | none => (s, cs)
+  let (s, cmds) := if te.saveWanted then
+      let (s, c) := s.saveThemeEd; (s, cmds ++ c) else (s, cmds)
+  let n := te.pending.size
+  let parts := #[outsideNote outside,
+    if n == 0 then "" else s!"recipe ready: {n} {if n == 1 then "edit" else "edits"} applied",
+    if te.saveWanted then "saving theme…" else ""]
+  let note := " · ".intercalate (parts.filter (!·.isEmpty)).toList
+  (if note.isEmpty then s else s.hintMsg note, cmds)
 
 end State
 
