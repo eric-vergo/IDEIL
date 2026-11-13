@@ -22,3 +22,19 @@ brief (no PLAN-7 block). Precondition LB3 merged (`/tmp/ideil-merged/LB3`). Scra
 ## Steps
 
 - [x] 0. Worktree, symlinks, `.lake` clones.
+- [x] 1. Reproduced: `LeanTests/FX5Links.lean` on the parent's code: 0 passed, 9 failed (the
+      outside folder's contents deleted, `not a directory`; the cycle case even deleted the
+      scratch folder above it through `../..`; the scan and Find in Files hang on a link cycle and
+      list files outside the workspace). Commit `5caaa55f`.
+- [x] 2-4. Fix (`8259d20a`): `lstat` in `c/ideil_sys.c` (`ideil_sys_lstat`, kind 3), `Kind.link`,
+      `lstat`, `isLink`, `isRealDir`; `removeAll` / `remove` never follow a link; the Library's
+      `removeTree` removed (it calls `removeAll`), `sizeOf` does not follow links; `Tree.walkEntry`
+      (walks list a link only when it names a file inside the workspace, never descend through
+      one); `pageHashes`, `BlueprintAnchors.pages`, `Ilean.walk`, `Ilean.walkLean` descend only
+      into real directories. Trash: `DialogAction.deletePath p toTrash`, `Cmd.deletePath p
+      toTrash`, `Tree.trashWith` / `trash` (never delete for good), `AppMsg.pathTrashFailed`,
+      `treeTrashFailedDialog` (VS Code's question, Cancel selected). `ideil-gui-test` with
+      `IDEIL_FX5_ONLY=1`: 14 passed, 0 failed.
+- [x] 5. Scenarios `tests/scenarios/FX5_delete_link.txt`, `FX5_delete_link_trash_failed.txt`:
+      fail on the parent (sources checked out from `f5621a3a`, `ideil` rebuilt), pass on the
+      branch (`858e7196`).
