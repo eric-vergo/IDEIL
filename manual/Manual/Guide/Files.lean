@@ -176,7 +176,8 @@ you open there replaces. The group with the focus is the one commands act on.
 : Focusing a group
 
   Click in it, press {kbd}[Cmd-1] or {kbd}[Cmd-2], or {cmd}[View: Focus Other Editor Group]
-  ({kbd}[Ctrl-K O] in the terminal) for the other one.
+  ({kbd}[Ctrl-K O] in the terminal) for the other one. The wheel over the other group scrolls it
+  without focusing it, as in VS Code: the focus, the caret and the selection stay where they are.
 
 : Moving a tab
 
