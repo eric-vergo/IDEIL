@@ -152,8 +152,11 @@ def query (eng : Engine) : Req → IO Resp
   | r => return .error s!"not a query: {repr r}"
 
 /-- The worker's main loop: creates the embedded engine, says `hello` with `pid`, starts the
-50 ms poller and serves requests from stdin until EOF or `shutdown`; then calls `exit 0`. -/
-partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit := do
+50 ms poller and serves requests from stdin until EOF or `shutdown`; then calls `exit 0`. A
+request `extra` answers (`some`) runs on a thread of its own like a query: the caller's handler
+for the requests that are not `Engine` fields (`Req.autoBlueprint`). -/
+partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit)
+    (extra : Req → Option (IO Resp) := fun _ => none) : IO Unit := do
   if (← IO.getEnv "IDEIL_FAULT") == some "worker-hang-hello" then
     IO.sleep (((← IO.getEnv "IDEIL_FAULT_HANG_MS").bind String.toNat?).getD 60000).toUInt32
   let eng ← Embedded.create a.goalTimeoutMs a.skipKernelTC (searchPath := a.searchPath)
@@ -201,7 +204,7 @@ partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit) : IO Unit :=
           respond o eng id r
       | _ =>
         let _ ← IO.asTask (prio := .dedicated) do
-          let r ← try query eng req catch e => pure (.error (toString e))
+          let r ← try (extra req).getD (query eng req) catch e => pure (.error (toString e))
           respond o eng id r
   exit 0
 

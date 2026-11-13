@@ -80,6 +80,7 @@ def menus : Array (String × Array MenuDef) := #[
     c "Dark Modern Theme" .themeDarkModern, c "Dark+ Theme" .themeDarkPlus,
     c "Dark Theme (16 Colours)" .themeDark16,
     c "Light+ Theme" .themeLight, c "Light 2026 Theme" .themeLight2026,
+    c "IDEiL Dark Theme" .themeIdeilDark, c "IDEiL Light Theme" .themeIdeilLight,
     c "Custom Theme (theme.conf)" .themeCustom, sep,
     c "Change Language Mode…" .changeLanguage,
     c "Markdown: Open Preview" .mdPreview, c "Open Preview to the Side" .mdPreviewSide,

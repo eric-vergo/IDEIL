@@ -5,8 +5,8 @@ sidebar-hidden cf595bc486b445de 37554
 panel-problems fc8a7343fdf4d051 38445
 panel-terminal 908eabfc37ff7ec1 28874
 infoview 7a9939c4e5e583c2 28794
-split 77ddf6170394875e 38068
-split-panel-infoview a0c4bd5bec5aa2be 38447
+split 4dc76b394ad5c1d6 38068
+split-panel-infoview 0edbbbd8275d31ed 38447
 find 0fa0eeee5c4fecb9 28848
 find-replace 05bd28cb83466945 28930
 palette 9466c6e56a993754 38904
@@ -18,7 +18,7 @@ hover 4c4a43120cd7ade5 28280
 completion 588b9b3841d45509 28388
 toast 68305cfce192d64b 28280
 web 3bddca57a8333aac 37878
-web-side 01f74957d9c63e30 38068
+web-side bca44548c66e702c 38068
 image 0864468dd8278061 28280
 diff 4873c1a6bf807340 28118
 welcome 01a5d513e5a6ce9d 28092
@@ -28,6 +28,6 @@ search-side 1153205c001ea489 38310
 tree-new-file 8864b36b27d02c43 38229
 math dae18ebdb7b52f0a 28766
 zoom-in 870adb167b26d9d2 37764
-zoom-out 10c561bd2d5c0b5a 38452
-min-window 55d5232ee3cc4f26 8814
-min-window-find 4c6a3867f1db472d 8843
+zoom-out 8cd8da2f686c087c 38452
+min-window 7f6554d5ea568399 9165
+min-window-find dff44b7327a2fb7d 9194

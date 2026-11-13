@@ -117,6 +117,9 @@ structure SiteState where
   /-- A blueprint open refused in restricted mode, run again once the folder is trusted
   (`Ideil/UI/RunTrust.lean`). -/
   afterTrust? : Option SiteOpen := none
+  /-- Blueprint: Extract from Code refused in restricted mode, run once the folder is trusted
+  (`Ideil/UI/RunAutoBlueprint.lean`). -/
+  extractAfterTrust : Bool := false
   /-- The manual's URL once Help: Documentation served it; its web tab is the one whose `site` is
   this URL. -/
   docsUrl? : Option String := none
@@ -409,6 +412,10 @@ structure State where
   tabScrollPx? : Option (Nat × Nat) := none
   /-- The cell size (points × 100) the pane sizes were last synced at (`syncPanePts`; 0: never). -/
   paneCell : Nat × Nat := (0, 0)
+  /-- A sash drag of the pixel chrome in progress (the side bar's, the infoview's, the panel's or
+  the split's border): the split view's drag (`SplitView.dragStart`) and the sash's position in
+  points when it started; set by the drag's first motion, cleared by its release. -/
+  sash? : Option (SplitView.Drag × Nat) := none
   /-- Scrollbar sliders fading out (VS Code's 800 ms `fade`): the pane and when its slider
   stopped being shown (`State.nowMs` clock); dropped when the fade ends. -/
   sliderFades : Array (Layout.ScrollPane × Nat) := #[]

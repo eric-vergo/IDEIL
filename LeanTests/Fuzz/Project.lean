@@ -11,6 +11,7 @@ import Ideil.UI.Image
 import Ideil.UI.Config
 import Ideil.UI.SessionText
 import Ideil.UI.ThemeSpec
+import Ideil.UI.ThemeRecipe
 import Ideil.Edit.Diff
 import LeanTests.Fuzz.Harness
 
@@ -29,8 +30,9 @@ settings files are read back after any edit by hand.
 * `toolchain`: a `lean-toolchain` text gives a directory that is one path component, or none.
 * `recovery-name`: a recovery copy's name is one safe path component for any path.
 * `build-output`: `lake` diagnostic lines come back as the same file, place and message.
-* `settings-config`, `settings-session`, `settings-theme`: the settings, session and theme files
-  read, written and read again give the same value.
+* `settings-config`, `settings-session`, `settings-theme`, `settings-recipe`: the settings, session
+  and theme files and the theme file's `#@` recipe lines read, written and read again give the
+  same value.
 * `image-probe`: the image header probe is total and never gives a zero size.
 * `diff`: every line of both sides is in the side-by-side rows once, in order; equal rows hold
   equal lines; without the cap the equal rows are a longest common subsequence.
@@ -193,6 +195,43 @@ private def settingsTheme : Target := .pure "settings-theme"
     let th := ThemeSpec.ofText (text b)
     expect (ThemeSpec.ofText th.toText == th) fun _ => s!"theme {th.toText.quote}"
 
+/-- Keys of the theme file's `#@` recipe lines, with a few that are not. -/
+private def recipeKeys : Array String :=
+  #["native", "mode", "name.dark", "name.light", "radius", "seed.background.dark",
+    "seed.background.light", "seed.accent", "seed.keyword", "seed.background", "contrast", "tint",
+    "spread", "override.dark.editor.text", "override.light.token.keyword",
+    "override.dark.editor.gutter", "override.dusk.editor.text", "pin", "link.editor.codeLens",
+    "link.chrome.dim", "link.editor.gutter", "shade", ""]
+
+/-- Values of recipe lines, good and bad. -/
+private def recipeVals : Array String :=
+  #["dark", "light", "normal", "high", "#3994BC", "#FFF", "#12345G", "std:3 bold", "idx:300",
+    "#101010 bg:#202020", "fg:default", "default", "0", "100", "999999999999999999999", "-1",
+    "editor.text", "chrome.dim", "editor.codeLens", "editor.gutter", "a=b", " spaced ", "é\t", ""]
+
+/-- A theme file's `#@` lines: the header, then lines of a known or unknown key and a value,
+mixed with slot lines, blank lines and broken ones. -/
+private def recipeGen : Gen ByteArray := do
+  let n ← Gen.len 24
+  let mut ls := #["#@ recipe 1"]
+  for _ in [0:n] do
+    if (← Gen.below 8) == 0 then
+      ls := ls.push (← Gen.pick #["", "#@", "editor.text = #FFFFFF", "#@ recipe 2", "\r",
+        "#@ = x", "\uFEFF#@ recipe 1", "#@ link.editor.codeLens"])
+    else
+      ls := ls.push s!"#@ {← Gen.pick recipeKeys} = {← Gen.pick recipeVals}"
+  return ("\n".intercalate ls.toList).toUTF8
+
+/-- Read the recipe lines, write them, read them: the same recipe, with no line reported. -/
+private def settingsRecipe : Target := .pure "settings-recipe"
+  "ThemeRecipe: ofLines (toLines r) = (some r, #[]) for every r that ofLines reads" (weight := 1)
+  recipeGen fun b =>
+    match (ThemeRecipe.ofLines (Ideil.Core.KeyValue.lines (text b))).1 with
+    | some r =>
+      expect (ThemeRecipe.ofLines r.toLines == (some r, #[])) fun _ =>
+        s!"recipe {("\n".intercalate r.toLines.toList).quote}"
+    | none => none
+
 /-- Image headers: PNG, GIF, BMP and JPEG magic numbers with random fields. -/
 private def imageProbe : Target := .pure "image-probe"
   "Image.probe?: total on any bytes; a size it gives is never zero"
@@ -248,7 +287,7 @@ private def diff : Target := .pure "diff"
 /-- This module's targets. -/
 def targets : List Target :=
   [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, buildOutput, settingsConfig,
-    settingsSession, settingsTheme,
+    settingsSession, settingsTheme, settingsRecipe,
     imageProbe, diff]
 
 end LeanTests.Fuzz.Project

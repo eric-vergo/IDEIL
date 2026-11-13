@@ -174,6 +174,11 @@ inductive AppJob where
   /-- Record `paths` as trusted, the answer to the prompt's **Trust** (`Project.Trust.grant`;
   synchronous; answer: `AppMsg.trustGranted`). -/
   | grantTrust (paths : Array String)
+  -- the auto-blueprint (`Ideil/UI/RunAutoBlueprint.lean`)
+  /-- Read the declarations of the Lake project at `root` from its build
+  (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
+  so runs its code; refused in restricted mode; answer: `AppMsg.autoBlueprintDone`). -/
+  | autoBlueprint (root : System.FilePath)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

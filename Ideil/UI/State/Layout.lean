@@ -14,22 +14,22 @@ editor's rows and columns, `ensureVisible`, and `resize` with its clamp (`clampS
 
 ## Implementation notes
 
-The layout is computed in cells (`Layout.compute`). With pixel chrome the GUI also keeps each
-pane's size in points (`LayoutPrefs.sidebarPt`, `infoPt`, `panelPt`, `splitPt`): a zoom changes
-the cell size, and the points keep the panes the same size on screen. `syncPanePts` keeps the two
-in step; `layout` hands the points to the pixel layout only while the cells shown are the
-preference's (not clamped by a small window).
+In the terminal the layout is computed in cells (`Layout.compute`). With pixel chrome it is
+computed in points (`Layout.Points`, VS Code's split views) from each pane's size in points
+(`LayoutPrefs.sidebarPt`, `infoPt`, `panelPt`, `splitProp`), and the cells are derived: a zoom
+changes the cell size, and the points keep the panes the same size on screen. `syncPanePts` keeps
+the cell preferences in step with the points and keeps the sizes each layout gave.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
-/-- Where every pane goes for the state's window size. -/
-def layout (s : State) : Layout :=
-  -- Tabs without an engine get no infoview, so their room goes to the content: the Color Theme
-  -- tab (the editor's live sample), a diff (both sides get the width), the Welcome tab, a
-  -- Markdown preview, a web tab. The preference is kept; other tabs show the infoview again.
+/-- The layout preferences in force for the shown tab: tabs without an engine get no infoview, so
+their room goes to the content (the Color Theme tab, a diff, the Welcome tab, a Markdown preview,
+a web tab; the preference is kept, other tabs show the infoview again); with pixel chrome the tab
+strip is always shown and the Welcome page and the Color Theme editor have no breadcrumbs. -/
+def State.layoutPrefs (s : State) : LayoutPrefs :=
   -- The inactive group's drawing takes the rule from the focused group's tab.
   let k := if s.drawingOther then (s.otherCur?.map (·.kind)).getD s.cur.kind else s.cur.kind
   let p := if k == .themeEditor || k == .welcome || k.isDiff || k.isMarkdown || k.isWeb then
@@ -40,56 +40,73 @@ def layout (s : State) : Layout :=
   let p := { p with banner := s.trust.bannerShown }
   -- VS Code's Welcome page and its settings-like pages (the Color Theme editor) have no resource,
   -- so no breadcrumbs; the terminal keeps its row
-  let p := if s.pxGeom.isSome && (k == .welcome || k == .themeEditor) then
+  if s.pxGeom.isSome && (k == .welcome || k == .themeEditor) then
     { p with chrome := { p.chrome with breadcrumbs := false } } else p
-  -- the automatic panel height in points (a third of the window at the default editor font's
-  -- 18 point rows, at most 10 rows: `BuildPanel.height`), so a zoom keeps it
-  let p := match s.pxGeom with
-    | some g => if p.panelRows.isNone && s.build.visible then
-        let head := 2 + VsM.paneTitleH
-        let auto := head + (min 10 (g.winH / 18 / 3) - 1) * 18
-        { p with panelRows := some (max 2 (1 + (auto - head) * 100 / max g.cellH 1)),
-                 panelPt := auto }
-      else p
-    | none => p
+
+/-- Whether the GUI's command bar row is shown in the window `g`. -/
+def State.barShownPx (p : LayoutPrefs) (g : PxGeom) : Bool :=
+  Layout.barShown p (g.winW * 100 / max g.cellW 1) 8
+
+/-- What the point layout lays the window `g` out from (`Layout.Points.Input`): the pane sizes in
+points of the preferences `p` (from the cells while the points are not known yet), the panel's
+automatic height (a third of the window at the default editor font's 18 point rows, at most 10
+rows: `BuildPanel.height`, so a zoom keeps it), the editor groups' proportions. -/
+def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.Input :=
+  let cw := max g.cellW 1
+  let ch := max g.cellH 1
+  let top := Layout.cardsTop (State.barShownPx p g || g.titleInset > 0) p.banner
+  let head := 2 + VsM.paneTitleH
+  let panel := match p.panelRows with
+    | none => head + (min 10 (g.winH / 18 / 3) - 1) * 18
+    | some r => if p.panelPt > 0 then p.panelPt else head + (r - min r 1) * ch / 100
+  let split : Layout.Points.Split := if s.other?.isNone then .one else
+    match p.splitProp with
+    | some (l, r) => .ratio l r
+    | none => if p.splitWidth == 0 then .even
+      else .right (if p.splitPt > 0 then p.splitPt else Layout.splitPtOf p.splitWidth cw)
+  { winW := g.winW, top, bottom := Layout.cardsBottom g.winH,
+    side := if p.sidebarPt > 0 then p.sidebarPt else p.sidebarWidth * cw / 100,
+    sideShown := p.sidebar,
+    info := if p.infoPt > 0 then p.infoPt else (p.infoWidth * cw + 99) / 100,
+    infoShown := p.infoview, split, panel, panelShown := s.build.visible }
+
+/-- Where every pane goes for the state's window size. In the terminal: `Layout.compute` over the
+cells. With pixel chrome: the point layout (`Layout.Points`) over the window's points, and the
+cells derived from it (`Layout.Points.cells`), so the layout is a function of the state and the
+window size in points alone; then every pane in points (`Layout.withPx`). -/
+def layout (s : State) : Layout :=
+  let p := s.layoutPrefs
+  let findRows := (s.find?.map (·.rows)).getD 0
+  let lc2 := (s.otherCur?.map (·.buf.lineCount)).getD 0
+  match s.pxGeom with
+  | some g =>
+    let i := s.pointInput p g
+    let pn := Layout.Points.panes i
+    Layout.Points.cells p i pn g.cellW g.cellH (State.barShownPx p g) p.banner s.docCount findRows
+      s.buf.lineCount (s.other?.map fun _ => s.activeGroup == 1) lc2
+    -- the tree's 22 point rows, then every pane in points
+    |>.pxSidebar s.pxGeom
+    |>.withPx s.pxGeom
+  | none =>
   -- the gutter follows the line count, of the other group's tab too
   let go (p : LayoutPrefs) :=
-    Layout.compute p s.cols s.rows s.docCount s.build ((s.find?.map (·.rows)).getD 0)
-      s.buf.lineCount
-      (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1))
-      ((s.otherCur?.map (·.buf.lineCount)).getD 0)
+    Layout.compute p s.cols s.rows s.docCount s.build findRows s.buf.lineCount
+      (s.other?.map fun _ => (s.prefs.splitWidth, s.activeGroup == 1)) lc2
   let l := go p
   -- the infoview yields to a split that would not fit beside it (the user's groups stay; the
   -- preference is kept, so the infoview shows again once both fit)
-  let l := if s.other?.isSome && p.infoview && l.splitBorder.isEmpty then
-      let l' := go { p with infoview := false }
-      if l'.splitBorder.isEmpty then l else l'
-    else l
-  -- the side bar's, the panel's, the infoview's and the split's sizes in points when the cells
-  -- shown are the preference's (not clamped by the window; the split also when it is even)
-  let l := match s.pxGeom with
-    | none => l
-    | some g =>
-      let sidePt := if l.sidebar.w > 0 && p.sidebarPt > 0 &&
-          l.sidebar.w == Layout.sidebarWidthFor p s.cols then p.sidebarPt else 0
-      let panelPt := if l.panel.h > 0 && p.panelPt > 0 && p.panelRows == some l.panel.h &&
-          p.panelPt ≥ 2 + VsM.paneTitleH + (l.panel.h - 1) * g.cellH / 100 then p.panelPt else 0
-      let infoPt := if l.infoview.w > 0 && p.infoPt > 0 && l.infoview.w == p.infoWidth then
-        p.infoPt else 0
-      let edEnd := if l.infoview.w > 0 then l.infoview.x else s.cols
-      let rw := edEnd - min edEnd l.splitBorder.x
-      let splitPt := if l.splitBorder.isEmpty || p.splitWidth == 0 || p.splitPt == 0 ||
-          rw != p.splitWidth then 0 else p.splitPt
-      let splitEven := !l.splitBorder.isEmpty && p.splitWidth == 0
-      { l with sidePt, panelPt, infoPt, splitPt, splitEven }
-  -- the tree's 22 point rows, then every pane in points
-  l.pxSidebar s.pxGeom
-    |>.withPx s.pxGeom
+  if s.other?.isSome && p.infoview && l.splitBorder.isEmpty then
+    let l' := go { p with infoview := false }
+    if l'.splitBorder.isEmpty then l else l'
+  else l
 
 /-- The pane sizes made the points' (GUI with pixel chrome). After a zoom (the cell size changed
-since the last sync) the cells follow the points; otherwise a change of the cells (a key, a drag,
-a double click, the config, the session) sets the points (`n` cells: `n × cell`), and points not
-known yet (an old config) come from the cells. -/
+since the last sync) the cells follow the points; otherwise a change of the cells (a key, a
+double click, the config, the session) sets the points (`n` cells: `n × cell`), and points not
+known yet (an old config) come from the cells. Then the sizes the point layout gives the panes
+are kept as theirs, as VS Code's split views keep their views' sizes from one layout to the next:
+a side bar that gave way to a narrow window stays at that width when the window grows again (the
+editor takes the room), and a split read from a session gets its proportions. -/
 def State.syncPanePts (s : State) : State := Id.run do
   let some g := s.pxGeom | return s
   let cw := max g.cellW 1
@@ -102,29 +119,89 @@ def State.syncPanePts (s : State) : State := Id.run do
   let zoom := s.paneCell != (0, 0) && s.paneCell != (g.cellW, g.cellH)
   let mut p := s.prefs
   if zoom then
-    if p.sidebarPt > 0 then
-      p := { p with sidebarWidth := max Layout.minSidebarWidth (cellsOf p.sidebarPt) }
-    -- the infoview's and the split's cells are those that fit in their points (floor: the
-    -- infoview's tile and the split border are point-exact)
-    if p.infoPt > 0 then p := { p with infoWidth := max Layout.minInfoWidth (p.infoPt * 100 / cw) }
+    if p.sidebarPt > 0 then p := { p with sidebarWidth := cellsOf p.sidebarPt }
+    if p.infoPt > 0 then p := { p with infoWidth := p.infoPt * 100 / cw }
     if p.splitPt > 0 && p.splitWidth > 0 then
       p := { p with splitWidth := Layout.splitCellsOf p.splitPt cw }
-    if p.panelPt > 0 && p.panelRows.isSome then
-      p := { p with panelRows := some (max 2 (rowsOf p.panelPt)) }
+    if p.panelPt > 0 && p.panelRows.isSome then p := { p with panelRows := some (rowsOf p.panelPt) }
   else
     if p.sidebarPt == 0 || cellsOf p.sidebarPt != p.sidebarWidth then
       p := { p with sidebarPt := ptOf p.sidebarWidth }
     if p.infoPt == 0 || p.infoPt * 100 / cw != p.infoWidth then
       p := { p with infoPt := (p.infoWidth * cw + 99) / 100 }
-    if p.splitWidth == 0 then p := { p with splitPt := 0 }
+    if p.splitWidth == 0 then p := { p with splitPt := 0, splitProp := none }
     else if p.splitPt == 0 || Layout.splitCellsOf p.splitPt cw != p.splitWidth then
-      p := { p with splitPt := Layout.splitPtOf p.splitWidth cw }
+      p := { p with splitPt := Layout.splitPtOf p.splitWidth cw, splitProp := none }
     match p.panelRows with
     | none => p := { p with panelPt := 0 }
     | some r =>
       if p.panelPt == 0 || rowsOf p.panelPt != r then p := { p with panelPt := ptOfRows r }
+  -- the sizes the layout gave, and the cells that follow from them
+  let l := layout { s with prefs := p }
+  if l.sidePt > 0 then p := { p with sidebarPt := l.sidePt, sidebarWidth := cellsOf l.sidePt }
+  if l.infoPt > 0 then p := { p with infoPt := l.infoPt, infoWidth := l.infoPt * 100 / cw }
+  if l.splitPt > 0 && p.splitWidth > 0 then
+    let room := (l.px.map (·.splitRoom)).getD 0
+    p := { p with splitPt := l.splitPt, splitWidth := Layout.splitCellsOf l.splitPt cw,
+                  splitProp := p.splitProp.orElse fun _ =>
+                    some (room - min room l.splitPt, l.splitPt) }
+  if p.panelRows.isSome && l.panelPt > 0 then
+    p := { p with panelPt := l.panelPt, panelRows := some (rowsOf l.panelPt) }
   if p == s.prefs && s.paneCell == (g.cellW, g.cellH) then return s
   return { s with prefs := p, paneCell := (g.cellW, g.cellH) }
+
+/-- The split view a sash of kind `k` belongs to in the point layout of `i`, the sash's index in
+it, and the offset that turns the end of the view before the sash into the point the pointer
+holds (points along the split view's axis); `none`: not a sash, or no split. -/
+def pointSashOf (i : Layout.Points.Input) (k : Drag) : Option (SplitView × Nat × Nat) :=
+  match k with
+  | .sidebarBorder => some (Layout.Points.row i, Layout.Points.sideSash, 0)
+  | .infoBorder => some (Layout.Points.row i, Layout.Points.infoSash, 0)
+  -- the pointer holds the panel card's top edge, a gap under the editor card
+  | .panelHeader => some (Layout.Points.column i, Layout.Points.panelSash, i.top + VsM.gap)
+  | .splitBorder =>
+    let pn := Layout.Points.panes i
+    let room := Layout.Points.groupRoom i pn.editor
+    (Layout.Points.proportionsOf i.split room).map fun (l, r) =>
+      -- the groups start at the editor card's inner left edge
+      (Layout.Points.groups l r room, Layout.Points.splitSash,
+        Layout.Points.actPt + pn.side + VsM.gap + 1)
+  | _ => none
+
+/-- A sash of the pixel chrome dragged to `pos` (points along its axis: x for the side bar's, the
+infoview's and the split's border, y for the panel's top edge), as VS Code's split views drag a
+sash (`SplitView.dragStart`, `dragTo`, `dragEnd`): the first motion starts the drag at the
+sash's position, every motion resizes from the sizes at the start, the views on either side
+clamped to their limits (the side bar snaps shut more than half its minimum below it, and opens
+again when dragged back), and the new sizes become the panes' (the split's as its proportions).
+Other drags, and `s` without pixel geometry, are unchanged. -/
+def State.sashDragTo (s : State) (k : Drag) (pos : Nat) : State := Id.run do
+  let some g := s.pxGeom | return s
+  let cw := max g.cellW 1
+  let ch := max g.cellH 1
+  let i := s.pointInput s.layoutPrefs g
+  let some (sv, idx, origin) := pointSashOf i k | return s
+  let (d, start) := s.sash?.getD (sv.dragStart idx, origin + sv.offsets.getD (idx + 1) 0)
+  let sv := (sv.dragTo d ((pos : Int) - start)).dragEnd
+  let at_ (n : Nat) := SplitView.itemAt sv.items n
+  let mut p := s.prefs
+  match k with
+  | .sidebarBorder | .infoBorder =>
+    let sd := at_ 1
+    let pt := if sd.visible then sd.size else sd.cachedSize.getD p.sidebarPt
+    p := { p with sidebar := sd.visible, sidebarPt := pt,
+                  sidebarWidth := (pt * 100 + cw / 2) / cw }
+    let inf := at_ 4
+    if inf.visible && i.infoShown then
+      p := { p with infoPt := inf.size, infoWidth := inf.size * 100 / cw }
+  | .panelHeader =>
+    let pt := (at_ 2).size
+    let head := 2 + VsM.paneTitleH
+    p := { p with panelPt := pt, panelRows := some (1 + (pt - min pt head) * 100 / ch) }
+  | _ =>
+    let (l, r) := ((at_ 0).size, (at_ 1).size)
+    p := { p with splitProp := some (l, r), splitPt := r, splitWidth := Layout.splitCellsOf r cw }
+  return { s with prefs := p, sash? := some (d, start) }
 
 /-- The pane sizes to save: the points, and the cells at the default editor font
 (Menlo 12: what a terminal or an older build reads), so the cells written do not depend on the zoom

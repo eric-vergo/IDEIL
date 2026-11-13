@@ -1051,6 +1051,16 @@ file := "QA-and-review-tools"
   Lean: Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence:
   Apache-2.0. Defines `take_lock`, `drop_lock`, `one`, `positions`, `median`, `field`.
 
+: `scripts/parity.sh` (code)
+
+  IDEiL's parity runner: metrics M1-M12 on hidden background instances (the feel runner's
+  scenarios, launches with an exec stamp, the 500,001-line file, a Rokicki copy for open, goals,
+  memory and idle CPU, FE7's goal probe beside 24 burners, elab-parity.sh --server), each stretch
+  under the machine-wide timing lock, then the table and the gate of
+  `tests/parity/ideil/parity.py`. Why not Lean: Shell, not Lean: it launches the built app and
+  engine as black boxes from outside, around the locks. Licence: Apache-2.0. Defines
+  `stop_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`, `gui_pid`.
+
 : `docs/qa/round7/tools/q.sh` (code)
 
   Test helper: keeps one pinned IDEiL test instance alive at a time and drives it only through the
@@ -1116,7 +1126,8 @@ file := "QA-and-review-tools"
   Lean: Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts
   lines into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
   `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
-  `precise_lines`, `trackpad_lines`, `drag_lines`, `cpu_lines`, `idle_run`, `resize_script`.
+  `precise_lines`, `trackpad_lines`, `drag_lines`, `cpu_lines`, `idle_run`, `resize_script`,
+  `stream_lines`, `taps_long_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1290,6 +1301,13 @@ file := "QA-and-review-tools"
   `scripts/ilean-refs.py`'s count. Why not Lean: Shell, not Lean: it launches the built app from
   outside (`qa2_run.sh`) and compares its log with an independent count. Licence: Apache-2.0.
   Defines `decl`.
+
+: `docs/qa/round8/autobp/compare.py` (code)
+
+  Compares the auto-blueprint's declarations and edges on a test project with the first research
+  experiment's view of the same modules and sorts every difference by its cause. Why not Lean:
+  Python, not Lean: an analysis of the extractor's JSON from outside the app. Licence: Apache-2.0.
+  Defines `cause`, `edge_cause`, `main`.
 
 
 # Test suites and harness
@@ -1529,6 +1547,31 @@ file := "Test-suites-and-harness"
   harness from outside both apps and must work without a build. Licence: Apache-2.0. Defines
   `guard_home`, `roots`, `stat_entry`, `walk`, `app_entries`, `app_processes`, `scan`, `markers`,
   `own_crash_report`, `lsof_paths`, `compare`, `write`, `read`, `report`, `selftest`, `main`.
+
+: `tests/parity/ideil/parity.py` (code)
+
+  IDEiL's side of the parity metrics: reads a parity.sh run directory (trace-stats figures,
+  scripted-step latencies from the frame trace, process-tree samples, the M10 and M11 outputs),
+  writes one JSON and one Markdown table beside VS Code's numbers, and gates the rows marked
+  failing; samples a process tree's memory and CPU; self-test with planted regressions. Why not
+  Lean: Python, not Lean: a test tool that reads logs from outside the app, like
+  `scripts/trace-stats.py`; none of it ships. Licence: Apache-2.0. Defines `load`, `get`, `pct`,
+  `kv`, `num`, `read_log`, `find_line`, `frame_after`, `frame_before`, `step_latency`, `stats`,
+  `cpu_percent`, `row`, `m1`, `m2`, `m3`, `m4`, `m6`, `m5m7m8`, `m9`, `m10`, `m11`, `m12`,
+  `collect`, `fmt`, `verdict`, `markdown`, `gate`, `write`, `selftest`, `ps_table`, `tree`,
+  `sample_tree`, `series`, `main`.
+
+: `tests/parity/ideil/launch_stamp.py` (code)
+
+  M4's launch stamp: prints the exec time on the frame trace's clock, then replaces itself with the
+  app. Why not Lean: Python, not Lean: a shim that runs before the app exists in the process.
+  Licence: Apache-2.0. Defines `main`.
+
+: `tests/parity/ideil/test_qa2_pid.sh` (code)
+
+  Test of `qa2_cpu.sh`: two runs under one name each sample and stop their own launch, never a pid
+  file's earlier process. Why not Lean: Shell, not Lean: it checks a shell tool from outside with
+  processes it starts itself. Licence: Apache-2.0. Defines `mine`.
 
 : `tests/harness/keys.mjs` (code)
 

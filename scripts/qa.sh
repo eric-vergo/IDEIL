@@ -114,6 +114,10 @@ if [ $FAILED -eq 0 ]; then
   stage proofs 900 bash scripts/proofs-check.sh
   # proofs stage end
   tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
+  # BP3 begin: the auto-blueprint extractor on its fixture (it builds small Lake projects with
+  # IDEiL's toolchain and, when installed, 4.34.1 and 4.36.0-rc2; LeanTests/AutoBlueprint.lean)
+  tstage auto-blueprint 900 ./.lake/build/bin/ideil-engine-test --auto-blueprint
+  # BP3 end
   # TR10 begin
   # the fuzz stage (LeanTests/FuzzMain.lean): the stored cases of tests/fixtures/fuzz replayed, the
   # harness's self-test on planted bugs, the extreme inputs, every target at a fixed seed and count;

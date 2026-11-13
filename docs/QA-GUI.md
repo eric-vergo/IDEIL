@@ -349,6 +349,8 @@ Script syntax (`IdeilGui/Script.lean`), one step per line:
 ```
 # comment
 wait <ms>                    hold the following steps for <ms> (wall clock)
+idle <ms>                    as wait, but no frames are asked for meanwhile (the loop idles as
+                             without a script: measure idle CPU inside it or after the last step)
 key <name>                   C-s, <C-b>, F9, S-F10, A-Grave, C-=, C-Home, Enter, Esc, Tab, BS, Del,
                              Up/Down/Left/Right, Home/End, PgUp/PgDn, Space, Slash, Minus, a single
                              character; prefixes C- S- A- in any order (the tests/pty/harness_py.py
@@ -367,7 +369,9 @@ menu <Menu> <Item>           a menu-bar item by its titles (`IdeilGui.Menu.menus
                              `menu View Command Palette…`: the event the macOS menu bar sends for
                              a mouse choice (`AppMsg.command`); unknown or native items are a
                              parse error (WP4-P1)
-resize <cols> <rows>         resize the window to that many cells (at the current cell size)
+resize <cols> <rows>         resize the window to that many cells (at the current cell size); the
+                             window is sized again for that grid whenever a pane opens or closes,
+                             until a `resize … pt`, so the script's cells keep their places
 shot <png>                   PNG of the window content, taken at the end of a frame
 quit                         press the close button; a dirty buffer asks and the driver confirms
                              with Ctrl-Q five frames later, as a user would
@@ -455,7 +459,8 @@ The GUI's chrome is drawn in window points between VS Code's floating cards
 
 - in a step script: `mouse press @tab:ok.lean`, `mouse press @status:gotoLine right`, `move @tree:a.lean`
   (the names: the decision file's "Named targets"; a missing name makes the app exit with an error);
-  `resize 1440 900 pt` sizes the window in points (`resize <cols> <rows>` still gives that grid);
+  `resize 1440 900 pt` sizes the window in points (`resize <cols> <rows>` gives that grid and
+  keeps it: the grid follows the window, so the window follows the script's grid);
 - with real input: `scripts/mac-drive.sh targets` lists the names, `target <name>` prints the
   screen point, `clicktarget <name> [n]` clicks it; `cell <col> <row>` maps through the tile that
   shows the cell (the targets file `$TMPDIR/ideil-gui-targets-<pid>.txt`);
@@ -488,7 +493,7 @@ mouse <kind> @text:<s>[#n]          press where the frame's cells show <s> (`_` 
 mouse <kind> @chrome:<s>            press on the first pixel chrome label containing <s>
 ```
 
-Probe keys (`IdeilGui/Probe.lean`): `tab title file kind cursor line lines dirty readonly diags tabs
+Probe keys (`IdeilGui/Probe.lean`): `tab title file kind cursor line lines dirty readonly diags progress tabs
 tabs2 group docs focus mode overlay message clipboard panel sidebar infoview prefs pinned paused
 goals webtabs freshness screen chrome targets site picksel` (round 6 F-2: the blueprint server's URL, the
 quick pick's selected row), `target <name>`, `filecount <path|$VAR> <text>`,

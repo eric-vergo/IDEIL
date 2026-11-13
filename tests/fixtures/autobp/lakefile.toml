@@ -1,0 +1,9 @@
+# The auto-blueprint fixture (LeanTests/AutoBlueprint.lean): sorries, axioms, a compiler-trusted
+# axiom, private declarations, an edge only through a helper, `module` files, and two modules that
+# declare one name. No dependencies; the test builds a copy of it.
+name = "autobpfix"
+defaultTargets = ["AutoBpFix"]
+
+[[lean_lib]]
+name = "AutoBpFix"
+globs = ["AutoBpFix.*"]

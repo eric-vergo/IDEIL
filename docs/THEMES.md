@@ -5,7 +5,8 @@ IDEiL's colours are data: a `ThemeSpec` (`Ideil/UI/ThemeSpec.lean`) gives every 
 V2): **Dark 2026** (VS Code's default dark theme; the default of the GUI and of a truecolour
 terminal), **Dark Modern**, **Dark+** (the default before V2; the GUI uses its own chrome
 variant; the default on a 256-colour terminal), **Dark (16 colours)** (picked automatically on a
-16-colour terminal), **Light+** and **Light 2026** (VS Code's).
+16-colour terminal), **Light+** and **Light 2026** (VS Code's), and IDEiL's own **IDEiL Dark** and
+**IDEiL Light**, derived from a recipe (below, "Theme recipes").
 
 ## Choosing a theme
 
@@ -13,7 +14,8 @@ variant; the default on a 256-colour terminal), **Dark (16 colours)** (picked au
   a theme file was read), `Preferences: Light Theme`, `Preferences: Dark 2026 Theme (Reset)` (the
   built-in default; it was `Preferences: Dark+ Theme (Reset)` before V2), `Preferences: Dark+
   Theme`, `Preferences: Dark Modern Theme`, `Preferences: Light 2026 Theme` (round 5 V2),
-  `Preferences: Dark 16-Colour Theme`, `Preferences: Custom Theme (theme.conf)`,
+  `Preferences: Dark 16-Colour Theme`, `Preferences: IDEiL Dark Theme`, `Preferences: IDEiL Light
+  Theme` (also in View), `Preferences: Custom Theme (theme.conf)`,
   `Preferences: Save Theme` (writes the current theme to the theme file). Changes apply at once
   to every tab and pane, in both shells.
 - `IDEIL_THEME` at launch:
@@ -665,6 +667,63 @@ outside the original 74, which older `theme.conf` files do not list:
 - **Front ends** (`drawnIn`, `drawn`, `guiOnly`, `terminalOnly`): the GUI with its pixel chrome,
   the GUI in cells, the terminal. A slot read only as the fallback of another (`tabActiveBg` under
   an unset `chrome.widget`) counts as drawn.
+
+## Theme recipes
+
+`Ideil/UI/ThemeRules.lean` and `Ideil/UI/ThemeRecipe.lean` describe a theme by **seeds and rules**.
+
+- **Seeds** (`Seed`): `background` (one per mode), `accent`, `error`, `warning`, `info` (also git's
+  "modified"), `success` (also "added"), `keyword`, `string`, `number`, `function`, `attribute`,
+  `variable`. The hues are picked in the recipe's `native` mode; in that mode a seed is used as
+  picked wherever it meets its target, in the other mode its lightness is solved so that it keeps
+  its own contrast (hue and chroma kept).
+- **Controls**: `contrast` (`normal`: text 4.5, marks 3; `high`: text 7, marks 4.5), `tint` (per
+  cent of the background's chroma the neutrals carry), `spread` (per cent of the ladder's distances).
+- **Ladder** (`Step`): `S0` is the background; `S1` 1.06 (side bar, panel, status bar, tabs), `S2`
+  1.12 (popups, menus, widgets), `S3` 1.18 (current line), `S4` 1.30 (hover rows, selection), `S5`
+  1.55 (selected rows), `S6` 1.85, `K1`–`K3` 2.4 / 2.7 / 3.0 (scrollbar), `SH` 1.12 on the
+  background's own side (shadows): WCAG ratios from `S0`, away from it.
+- **Tiers** (`Tier`): text (design 9), strong (12), muted (5), comment (5.5), mark (3.2), a seed as
+  text, a seed's bright variant (its own contrast × 1.25); the minimum is the WCAG target above.
+- **Rules** (`Rule`, one for the foreground and one for the background of every slot, `rule`): a
+  ladder step, a neutral tier solved on every surface the slot is drawn on, a seed in a tier, a
+  solid fill that carries white text, a seed's tint at a ladder step, a link to another slot, a fixed
+  colour, the default, or one rule per mode. Text on a tinted surface is solved against the tint's
+  step times 1.05, so a seed's hue never moves the text around it.
+- **Overrides** (per mode, a slot's whole style), **pins** (frozen: an override in both modes that
+  Fix never moves), **links** (a slot's colours follow another slot's; a cycle is refused).
+- **Fit** (`ThemeRecipe.fit`): any spec becomes seeds (from the anchor slots `Seed.anchor`),
+  controls (grid search) and the fewest overrides, with links where an equal slot reproduces a slot;
+  deriving the result reproduces the spec exactly. The shipped presets fit to 110–144 overrides;
+  IDEiL Dark to none.
+- **Contrast**: every declared pair of IDEiL Dark and IDEiL Light (each foreground against every
+  surface `surfaces` lists) meets its target, except the two shadows (`chrome.scrollbarShadow`,
+  `chrome.widgetShadow`), which no colour below a dark background can make 3:1.
+  `ThemeRules.failuresOnTab` counts the failing declared pairs per designer page.
+
+The recipe is kept in `theme.conf` as `#@` lines after the slot lines; a build that does not know
+them skips them as comments. The header line is required; every other line is `#@ key = value`:
+
+```
+#@ recipe 1
+#@ native = dark
+#@ mode = dark
+#@ name.dark = IDEiL Dark
+#@ name.light = IDEiL Light
+#@ radius = 6
+#@ seed.background.dark = #14161A
+#@ seed.background.light = #FCFCFD
+#@ seed.accent = #3994BC
+#@ contrast = normal
+#@ tint = 100
+#@ spread = 100
+#@ override.light.token.keyword = #010203 bold
+#@ pin = editor.gutter
+#@ link.editor.codeLens = chrome.dim
+```
+
+The other seeds (`seed.error`, …, `seed.variable`) follow `seed.accent`. A line the reader does not
+understand is reported by number and skipped.
 
 ## Where the pixel chrome takes its colours (round 5 V3)
 

@@ -48,13 +48,13 @@ def wide (w h : Nat) (line col : Nat) (text : String := wideText) : State :=
   s.ensureVisible
 
 /-- The window resized to `w × h` points as the GUI's frame does it: the geometry, the grid the
-composed layout fits in it, then the reducer's `.resize`. -/
+point layout derives for it, then the reducer's `.resize`. -/
 def resizePt (s : State) (w h : Nat) : State :=
   match s.pxGeom with
   | none => s
   | some g =>
     let s := { s with pxGeom := some { g with winW := w, winH := h } }
-    let (cols, rows) := PxFrame.fitGrid s s.pxGeom.get!
+    let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
     if cols == s.cols && rows == s.rows then s else (update s (.resize cols rows)).1
 
 /-- Where document column 0 is drawn, in hundredths of a point: the text's left edge less the
@@ -85,15 +85,18 @@ def runOne (check : Check) : IO Unit := do
     (contentX a1 == contentX a && contentX a2 == contentX a)
     s!"{contentX a} {contentX a1} {contentX a2}"
   let b := wide 1500 900 0 202
-  -- 1490 … 780: the side bar card stays (below 100 columns it is hidden: the layout's rule)
+  -- 1490 … 780: the side bar card stays (the editor is above its minimum)
   let steps := (List.range 72).map fun i => 1500 - 10 * (i + 1)
   let path := steps.scanl (fun s w => resizePt s w 900) b
   check "resize keeps scroll: 1500 → 780 pt in 10-point steps: scrollCol and the text's x kept"
     (path.all fun s => s.scrollCol == b.scrollCol && contentX s == contentX b && sideW s > 0)
     s!"{(path.map (·.scrollCol)).eraseDups} {(path.map contentX).eraseDups}"
   let narrow := [770, 700, 640].scanl (fun s w => resizePt s w 900) path.getLast!
-  check "resize keeps scroll: … and on to 640 pt, the side bar hidden: scrollCol still kept"
-    (narrow.all (·.scrollCol == b.scrollCol) && sideW narrow.getLast! == 0)
+  -- no pane is hidden by a resize (VS Code): at 640 points the editor is still above its
+  -- minimum, so the side bar keeps its width and the text its x
+  check "resize keeps scroll: … and on to 640 pt, the side bar kept: scrollCol and the x kept"
+    (narrow.all fun s => s.scrollCol == b.scrollCol && sideW s == sideW b &&
+      contentX s == contentX b)
     s!"{narrow.map (·.scrollCol)}"
   let back := steps.reverse.foldl (fun s w => resizePt s w 900) narrow.getLast!
   let back := resizePt back 1500 900

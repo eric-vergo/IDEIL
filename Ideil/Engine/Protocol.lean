@@ -28,7 +28,10 @@ newline) over `Ideil.Rt.IO` pipes:
 
 Every `Engine` field is one `Req` constructor answered by one `Resp` constructor: a new field
 adds one of each, one case in `Worker.query` (or `Worker.serve` for a mutation) and one line in
-`Supervised`. `status` and `diagnostics` are not requested: the worker pushes them
+`Supervised`. `Req.autoBlueprint` is the one request that is not an `Engine` field: the worker
+answers it through the handler its caller passes to `Worker.serve` (`EngineMain`), since the
+extractor sits in the Project layer, and `Ideil.Project.AutoBlueprint` sends it to a worker it
+starts for that request alone. `status` and `diagnostics` are not requested: the worker pushes them
 (`Notify.status`, `Notify.diagnostics`) and the parent mirrors them in refs, so they stay
 non-blocking.
 
@@ -91,6 +94,12 @@ inductive Req where
   | codeActionsAt (range : Range)
   /-- `Engine.evalScratch`; answered by `Resp.scratch`. -/
   | evalScratch (text : String)
+  /-- Not an `Engine` field: the auto-blueprint extraction (`Ideil.Project.AutoBlueprintCore`),
+  sent to a worker started for it alone. Imports `modules` (running their initialisers), reads
+  their declarations, with `own` the project's modules (edges and ownership), and writes the
+  result to `out`; `compat` adds the research experiment's view. Answered by
+  `Resp.autoBlueprint`, or `Resp.error` by a worker that cannot extract. -/
+  | autoBlueprint (modules own : Array Lean.Name) (out : System.FilePath) (compat : Bool)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 /-- Semantic tokens flattened to `[line, col, len, kindIdx]*` (a `Token` object per entry is
@@ -170,6 +179,9 @@ inductive Resp where
   | codeActions (cas : Array CodeAction)
   /-- `evalScratch`'s answer. -/
   | scratch (ds : Array Diagnostic)
+  /-- `Req.autoBlueprint`'s answer: the result is in the request's file; the counts and timings
+  (ms) of the extraction. -/
+  | autoBlueprint (modules declarations importMs extractMs : Nat)
   deriving BEq, Repr, Inhabited, ToJson, FromJson
 
 /-- A push from the worker, not asked for. `seq` is the number of mutations the worker had
