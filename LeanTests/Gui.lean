@@ -198,6 +198,8 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TH6 end
   return none
 
+-- one `do` block of every module's run: deeper than the default limit
+set_option maxRecDepth 1024 in
 /-- Runs every check of the GUI test binary and prints the totals. -/
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
