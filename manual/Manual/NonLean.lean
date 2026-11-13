@@ -338,263 +338,21 @@ file := "GUI-shims-C-raylib"
   `ideil_gui_deco_clear`, `ideil_gui_deco`, `ideil_gui_replay_decos`.
 
 
-# GUI shims (Objective-C, AppKit and WebKit)
-%%%
-tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
-file := "GUI-shims-Objective-C-AppKit-and-WebKit"
-%%%
-
-: `c/ideil_gui_cocoa.m` (code)
-
-  IDEiL.app's start-up, on the main thread before the Lean thread (from `ideil_gui_entry`,
-  `c/ideil_gui_main.c`). Why not Lean: Objective-C (ARC): the open-document event and the alert are
-  Cocoa API, and LaunchServices delivers the document to the process it started. Licence:
-  Apache-2.0. Defines `output`, `governed`, `setupPath`, `noToolchain`,
-  `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
-
-: `c/ideil_gui_ct.m` (code)
-
-  One glyph at a time through CoreText, for the UI and editor text atlas (`c/ideil_gui_uitext.c`).
-  Why not Lean: Objective-C: CoreText and NSFont have no Lean binding. Licence: Apache-2.0. Defines
-  `ideil_ct_set_font`, `base`, `ideil_ct_glyph`, `ideil_ct_metrics`.
-
-: `c/ideil_gui_idle.m` (code)
-
-  The GUI's idle wait: when nothing changed, IdeilGui.Loop skips the frame (no BeginDrawing /
-  EndDrawing, so raylib neither swaps nor polls) and waits here, on the main thread, up to `ms` for
-  a Cocoa event. Why not Lean: Objective-C (ARC): the AppKit event queue has no C or Lean API.
-  Licence: Apache-2.0. Defines `ideil_gui_idle`, `ideil_gui_wake`, `ideil_gui_set_appearance`.
-
-: `c/ideil_gui_bg.m` (code)
-
-  A test hook, the background instance: with `IDEIL_GUI_BACKGROUND`=1 the app never becomes the
-  active or frontmost application and none of its windows is ever on a screen, so scripted runs can
-  go side by side and next to a real-input run. Why not Lean: Objective-C (ARC): AppKit and the
-  Objective-C runtime's method replacement. Licence: Apache-2.0. Defines `ideil_gui_background`,
-  `park`, `order`, `policy`, `keep`, `noArg`, `noBool`, `noOpts`, `noFrom`, `board`, `swap`,
-  `ideil_gui_bg_install`.
-
-: `c/ideil_gui_watch.m` (code)
-
-  A test hook, the watched instance: with `IDEIL_GUI_BACKGROUND`=watch (`scripts/watch.sh`'s
-  watched flows) the background instance's windows are shown instead of parked: click-through,
-  raised once without the app becoming active, the editor window captioned with
-  `IDEIL_WATCH_CAPTION` in a small click-through panel. Why not Lean: Objective-C (ARC): AppKit
-  windows and panels. Licence: Apache-2.0. Defines `caption`, `ideil_gui_watch_show`.
-
-: `c/ideil_gui_inject.m` (code)
-
-  The pointer seen by AppKit, and in-process test input. Why not Lean: Objective-C (ARC): NSEvent
-  and NSApp are AppKit API, and GLFW exposes neither the dispatched event nor an injection hook.
-  Licence: Apache-2.0. Defines `ideil_gui_event_point`, `ideil_gui_frame_changed`,
-  `ideil_gui_pointer_now`, `post1`, `where`, `follow`, `ideil_gui_inject_start`.
-
-: `c/ideil_gui_inject2.m` (code)
-
-  A test hook of `IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`): `blur` makes a small titled window of
-  this process, at the bottom right of the screen, the key window, so the main window is not key,
-  as when another app is in front. Why not Lean: Objective-C (ARC): AppKit windows have no C or
-  Lean API. Licence: Apache-2.0. Defines `ideil_gui_inject_blur`.
-
-: `c/ideil_gui_inject3.m` (code)
-
-  Test hooks: the lines of `$IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`) that are not taps; nothing
-  leaves the process. Why not Lean: Objective-C (ARC): NSEvent and NSWindow are AppKit API.
-  Licence: Apache-2.0. Defines `win`, `post`, `run`, `ask`, `ideil_gui_inject_more`,
-  `ideil_gui_live_mark`.
-
-: `c/ideil_gui_live.m` (code)
-
-  Live resize: while AppKit's live-resize loop runs inside raylib's poll, GLFW's size callbacks ask
-  the waiting Lean thread for a frame at the new size, drawn and swapped without polling. Why not
-  Lean: Objective-C (ARC): GLFW's C callbacks, raylib's SwapScreenBuffer and NSWindow.inLiveResize.
-  Licence: Apache-2.0. Defines `call_lean`, `ideil_gui_live_frame`, `on_size`, `on_scale`,
-  `ideil_gui_live_hook`, `ideil_gui_present_only`, `ideil_gui_live_taken`, `ideil_gui_live_set`.
-
-: `c/ideil_gui_mac.h` (code)
-
-  Declarations shared by the Objective-C files of ideil-gui (`c/ideil_gui_*.m`). Why not Lean:
-  Objective-C because the declarations use AppKit and WebKit types. Licence: Apache-2.0.
-
-: `c/ideil_gui_math.m` (code)
-
-  The math renderer: one WKWebView in no window, a non-persistent data store, loading the bundled
-  KaTeX page (`vendor/katex/page.html`) once. Why not Lean: Objective-C: WebKit. Licence:
-  Apache-2.0. Defines `push`, `ideil_gui_math_lost`, `scaleNow`, `store`, `batch`, `fail`,
-  `ideil_gui_math_init`, `ideil_gui_math_render`, `ideil_gui_math_poll`, `IdeilMathNav`.
-
-: `c/ideil_gui_menu.m` (code)
-
-  The macOS menu bar and activation. Why not Lean: Objective-C (ARC): NSMenu, `target/action` and
-  activation are AppKit. Licence: Apache-2.0. Defines `ideil_gui_cocoa_activate`, `item`,
-  `ideil_gui_menu_build`, `ideil_gui_menu_poll`, `IdeilMenuTarget`.
-
-: `c/ideil_gui_open.m` (code)
-
-  The Open Folder / Open File panel and the documents sent to the running app (`open -a IDEiL x`, a
-  Dock or Finder drop, Open With). Why not Lean: Objective-C (ARC): NSOpenPanel and the Apple Event
-  manager are AppKit API on the main thread. Licence: Apache-2.0. Defines `ideil_gui_pick_path`,
-  `ideil_gui_open_poll`, `IdeilDocs`.
-
-: `c/ideil_gui_titlebar.m` (code)
-
-  The unified title bar (unless `IDEIL_TITLEBAR`=native): a full-size content view under a
-  transparent, title-less title bar, so the GLFW view draws IDEiL's 32 point title row and the
-  traffic lights sit centred over its left end. Why not Lean: Objective-C (ARC): NSWindow style
-  masks, standard buttons and event monitors are AppKit API. Licence: Apache-2.0. Defines `place`,
-  `nodrag`, `logged`, `ideil_gui_title_unify`, `ideil_gui_title_inset`, `ideil_gui_window_focused`,
-  `ideil_gui_title_nodrag`.
-
-: `c/ideil_gui_webeval.m` (code)
-
-  Runs a script written in Lean (the blueprint freshness banner, the reload that keeps the scroll
-  position: `Ideil/UI/RunBlueprintFresh.lean`) in a web tab's page, on the main thread; a tab
-  without a view is a no-op. Why not Lean: Objective-C (ARC): WKWebView has no C or Lean API.
-  Licence: Apache-2.0. Defines `ideil_gui_webview_eval`.
-
-: `c/ideil_gui_webfind.m` (code)
-
-  Find in a web tab's page. Why not Lean: Objective-C (ARC): WKWebView and the responder chain are
-  WebKit / AppKit API. Licence: Apache-2.0. Defines `focusedPage`, `ideil_webview_find_on`,
-  `ideil_webview_find`.
-
-: `c/ideil_gui_webtest.m` (code)
-
-  A test hook: the scripted GUI's page queries. Why not Lean: Objective-C (ARC): WKWebView and
-  NSWindow are WebKit / AppKit API. Licence: Apache-2.0. Defines `answer`, `buttonIn`, `winInfo`,
-  `ideil_gui_webview_query`.
-
-: `c/ideil_gui_webview.m` (code)
-
-  Web tabs: one WKWebView per tab id, in a host view (`c/ideil_gui_webview3.m`) placed in the
-  editor window's content view above the GL view (show: a frame in window points, top-left origin;
-  hide: hidden). Why not Lean: Objective-C (ARC): WebKit and AppKit have no C or Lean API. Licence:
-  Apache-2.0. Defines `ideil_webview_id`, `ideil_webview_main`, `ideil_webview_get`,
-  `ideil_webview_load`, `ideil_webview_make`, `unfocus`, `ideil_gui_webview_show`,
-  `ideil_gui_webview_hide`, `ideil_webview_forget`, `ideil_gui_webview_load`,
-  `ideil_gui_webview_go`.
-
-: `c/ideil_gui_webview2.m` (code)
-
-  Web tabs in their own windows. Why not Lean: Objective-C (ARC): NSWindow and WKWebView are AppKit
-  / WebKit API. Licence: Apache-2.0. Defines `drop`, `ideil_gui_webview_detach`,
-  `ideil_gui_webview_dock`, `ideil_gui_webview_close`, `ideil_gui_webview_snapshot`,
-  `ideil_gui_webview_pump`, `IdeilTabWin`.
-
-: `c/ideil_gui_webview3.m` (code)
-
-  The host view of each tab's WKWebView: keeps what the page leaves (keys, clicks, scrolls) from
-  the editor's view, reports clicks in the page, routes Cmd keys between page, menu bar and IDEiL.
-  Why not Lean: Objective-C (ARC): NSView subclassing and the responder chain are AppKit API.
-  Licence: Apache-2.0. Defines `packed`, `ideil_webview_host`, `ideil_webview_host_drop`,
-  `ideil_webview_focused`, `ideil_webview_edit`, `ideil_webview_key`, `IdeilWebHost`.
-
-: `c/ideil_gui_webview4.m` (code)
-
-  Web tabs: the website data store, the failed-load page, raising the editor window and the keys
-  after an overlay, and the holes in a docked page where IDEiL's pixel overlays are (so a toast,
-  menu, quick pick or dialog is never hidden by a page). Main thread. Why not Lean: Objective-C
-  (ARC): WebKit, AppKit and Core Animation. Licence: Apache-2.0. Defines `ideil_webview_store`,
-  `esc`, `ideil_webview_failed`, `ideil_webview_raise_main`, `ideil_webview_refocus`,
-  `ideil_gui_webview_holes`.
-
-: `c/ideil_gui_webview5.m` (code)
-
-  The web tabs' navigation delegate: lean: / ideil: links the user follows become jumps (a page
-  script's are only reported), links to other origins open in the system browser, navigations,
-  loads, history and titles are reported to Lean. Why not Lean: Objective-C (ARC): WebKit's
-  delegate protocols. Licence: Apache-2.0. Defines `originOf`, `ideil_webview_set_home`,
-  `external`, `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
-
-
-# macOS app shell
-%%%
-tag := "non-lean-macos-app-shell"
-file := "macOS-app-shell"
-%%%
-
-: `mac/Credits.html` (code)
-
-  The Credits panel of About IDEiL: the third-party software and data the app bundle contains, with
-  their licences. Why not Lean: HTML because AppKit's About panel shows a Credits.html as rich
-  text; no script. Licence: Apache-2.0.
-
-: `mac/Info.plist` (code)
-
-  IDEiL.app's bundle description: name, bundle id, version, the executable, the icon and the
-  `.lean` document type. Why not Lean: An XML property list because macOS reads only this format
-  from `Contents/Info.plist`; it holds no logic. Licence: Apache-2.0.
-
-: `mac/logo.png` (data)
-
-  The Welcome page's mark (256 px), bundled as `Contents/Resources/logo.png`; drawn by
-  `scripts/mac-icon.py`. Why not Lean: An image. Licence: Apache-2.0.
-
-: `mac/IDEiL.icns` (data)
-
-  The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
-  Lean: An image in Apple's icon format. Licence: Apache-2.0.
-
-
-# Generators
-%%%
-tag := "non-lean-generators"
-file := "Generators"
-%%%
-
-: `scripts/gen-abbrev.py` (code)
-
-  Build-time generator for `Ideil/Lang/AbbrevTable.lean` from vscode-lean4's abbreviations.json.
-  Why not Lean: Python because it reads a third-party JSON file and writes text, and the standard
-  library does that without a build step. Licence: Apache-2.0. Defines `lean_str`, `entries`,
-  `generate`, `main`.
-
-: `scripts/gen-codicons.py` (code)
-
-  Build-time generator for `Ideil/UI/Codicon.lean` (codicon name to code point) from codicon.css.
-  Why not Lean: Python because it reads a third-party CSS file and writes text, and the standard
-  library does that without a build step. Licence: Apache-2.0. Defines `main`.
-
-: `scripts/gen-img-fixtures.py` (code)
-
-  Writer of the image test fixtures `tests/fixtures/img`/\{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg\}.
-  Why not Lean: Python because the encoders are a few lines of struct and zlib byte packing in the
-  standard library, with no build step. Licence: Apache-2.0. Defines `png`, `gif`, `bmp`, `jpeg`,
-  `main`.
-
-: `scripts/gen-theme-vscode.py` (code)
-
-  Build-time generator for `Ideil/UI/ThemeVsCode.lean`: the VS Code colours of IDEiL's theme slots.
-  Why not Lean: Python because it reads third-party formats (VS Code's theme JSON, the minified
-  workbench JavaScript bundle and extension manifests) with regular expressions and the standard
-  library, with no build step, and writes a Lean source file. Licence: Apache-2.0. Defines
-  `ExtractError`, `round_half_up`, `round_float`, `Col`, `blend_hex`, `Minified`, `Registry`,
-  `Expr`, `Theme`, `mapping_keys`, `Source`, `resolve`, `extract`, `rows_of`, `lean_str`, `emit`,
-  `dump_snapshot`, `load_snapshot`, `snapshot_from_lean`, `diff`, `print_diff`, `self_test`, `lum`,
-  `installed`, `pick_preset`, `main`.
-
-: `scripts/gen-vt-fixtures.py` (code)
-
-  Writer of the VT emulator fixtures `tests/fixtures/vt`/ for `Ideil/Term/Vt.lean`'s tests. Why not
-  Lean: Python because the recorded cases need a real pty (os.openpty, subprocess) and the expected
-  screens come from the pyte terminal model, neither of which exists in Lean here. Licence:
-  Apache-2.0. Defines `write`, `write_txt`, `pyte_rows`, `psp`, `hand`, `record`, `do_record`,
-  `recorded_txt`, `main`.
-
-: `scripts/mac-icon.py` (code)
-
-  Draw the IDEiL app icon (`mac/IDEiL.icns`) and its welcome-page mark (`mac/logo.png`). Why not
-  Lean: Python because it is image drawing with Pillow and a few standard-library calls, with no
-  build needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
-  `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `same_pixels`, `check`,
-  `sizes_sheet`, `describe`, `contact_sheet`, `main`.
-
-
 # Build, bundle and gate scripts
 %%%
 tag := "non-lean-build-bundle-and-gate-scripts"
 file := "Build-bundle-and-gate-scripts"
 %%%
+
+: `scripts/books-build.sh` (code)
+
+  Build the Lean books IDEiL bundles (the Language Reference, Theorem Proving in Lean) offline on
+  the forks of verso and subverso: pinned shallow sources, patched copies, the Open in Scratchpad
+  links (`ideil-book-links`), offline checks, freshness reuse. Why not Lean: Shell, not Lean: it
+  orchestrates git, lake and the books' own generators on third-party trees and must run without a
+  built IDEiL; its JSON and text edits use Python's standard library. Licence: Apache-2.0. Defines
+  `pin`, `fork_pins`, `fingerprint`, `setup_print`, `fetch_src`, `patch_manifest`, `edit`,
+  `packages`, `setup`, `generate`, `check`.
 
 : `scripts/accept.sh` (code)
 
@@ -1004,6 +762,258 @@ file := "Build-bundle-and-gate-scripts"
   Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`.
 
 
+# GUI shims (Objective-C, AppKit and WebKit)
+%%%
+tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"
+file := "GUI-shims-Objective-C-AppKit-and-WebKit"
+%%%
+
+: `c/ideil_gui_cocoa.m` (code)
+
+  IDEiL.app's start-up, on the main thread before the Lean thread (from `ideil_gui_entry`,
+  `c/ideil_gui_main.c`). Why not Lean: Objective-C (ARC): the open-document event and the alert are
+  Cocoa API, and LaunchServices delivers the document to the process it started. Licence:
+  Apache-2.0. Defines `output`, `governed`, `setupPath`, `noToolchain`,
+  `ideil_gui_cocoa_prelaunch`, `IdeilLaunch`.
+
+: `c/ideil_gui_ct.m` (code)
+
+  One glyph at a time through CoreText, for the UI and editor text atlas (`c/ideil_gui_uitext.c`).
+  Why not Lean: Objective-C: CoreText and NSFont have no Lean binding. Licence: Apache-2.0. Defines
+  `ideil_ct_set_font`, `base`, `ideil_ct_glyph`, `ideil_ct_metrics`.
+
+: `c/ideil_gui_idle.m` (code)
+
+  The GUI's idle wait: when nothing changed, IdeilGui.Loop skips the frame (no BeginDrawing /
+  EndDrawing, so raylib neither swaps nor polls) and waits here, on the main thread, up to `ms` for
+  a Cocoa event. Why not Lean: Objective-C (ARC): the AppKit event queue has no C or Lean API.
+  Licence: Apache-2.0. Defines `ideil_gui_idle`, `ideil_gui_wake`, `ideil_gui_set_appearance`.
+
+: `c/ideil_gui_bg.m` (code)
+
+  A test hook, the background instance: with `IDEIL_GUI_BACKGROUND`=1 the app never becomes the
+  active or frontmost application and none of its windows is ever on a screen, so scripted runs can
+  go side by side and next to a real-input run. Why not Lean: Objective-C (ARC): AppKit and the
+  Objective-C runtime's method replacement. Licence: Apache-2.0. Defines `ideil_gui_background`,
+  `park`, `order`, `policy`, `keep`, `noArg`, `noBool`, `noOpts`, `noFrom`, `board`, `swap`,
+  `ideil_gui_bg_install`.
+
+: `c/ideil_gui_watch.m` (code)
+
+  A test hook, the watched instance: with `IDEIL_GUI_BACKGROUND`=watch (`scripts/watch.sh`'s
+  watched flows) the background instance's windows are shown instead of parked: click-through,
+  raised once without the app becoming active, the editor window captioned with
+  `IDEIL_WATCH_CAPTION` in a small click-through panel. Why not Lean: Objective-C (ARC): AppKit
+  windows and panels. Licence: Apache-2.0. Defines `caption`, `ideil_gui_watch_show`.
+
+: `c/ideil_gui_inject.m` (code)
+
+  The pointer seen by AppKit, and in-process test input. Why not Lean: Objective-C (ARC): NSEvent
+  and NSApp are AppKit API, and GLFW exposes neither the dispatched event nor an injection hook.
+  Licence: Apache-2.0. Defines `ideil_gui_event_point`, `ideil_gui_frame_changed`,
+  `ideil_gui_pointer_now`, `post1`, `where`, `follow`, `ideil_gui_inject_start`.
+
+: `c/ideil_gui_inject2.m` (code)
+
+  A test hook of `IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`): `blur` makes a small titled window of
+  this process, at the bottom right of the screen, the key window, so the main window is not key,
+  as when another app is in front. Why not Lean: Objective-C (ARC): AppKit windows have no C or
+  Lean API. Licence: Apache-2.0. Defines `ideil_gui_inject_blur`.
+
+: `c/ideil_gui_inject3.m` (code)
+
+  Test hooks: the lines of `$IDEIL_GUI_INJECT` (`c/ideil_gui_inject.m`) that are not taps; nothing
+  leaves the process. Why not Lean: Objective-C (ARC): NSEvent and NSWindow are AppKit API.
+  Licence: Apache-2.0. Defines `win`, `post`, `run`, `ask`, `ideil_gui_inject_more`,
+  `ideil_gui_live_mark`.
+
+: `c/ideil_gui_live.m` (code)
+
+  Live resize: while AppKit's live-resize loop runs inside raylib's poll, GLFW's size callbacks ask
+  the waiting Lean thread for a frame at the new size, drawn and swapped without polling. Why not
+  Lean: Objective-C (ARC): GLFW's C callbacks, raylib's SwapScreenBuffer and NSWindow.inLiveResize.
+  Licence: Apache-2.0. Defines `call_lean`, `ideil_gui_live_frame`, `on_size`, `on_scale`,
+  `ideil_gui_live_hook`, `ideil_gui_present_only`, `ideil_gui_live_taken`, `ideil_gui_live_set`.
+
+: `c/ideil_gui_mac.h` (code)
+
+  Declarations shared by the Objective-C files of ideil-gui (`c/ideil_gui_*.m`). Why not Lean:
+  Objective-C because the declarations use AppKit and WebKit types. Licence: Apache-2.0.
+
+: `c/ideil_gui_math.m` (code)
+
+  The math renderer: one WKWebView in no window, a non-persistent data store, loading the bundled
+  KaTeX page (`vendor/katex/page.html`) once. Why not Lean: Objective-C: WebKit. Licence:
+  Apache-2.0. Defines `push`, `ideil_gui_math_lost`, `scaleNow`, `store`, `batch`, `fail`,
+  `ideil_gui_math_init`, `ideil_gui_math_render`, `ideil_gui_math_poll`, `IdeilMathNav`.
+
+: `c/ideil_gui_menu.m` (code)
+
+  The macOS menu bar and activation. Why not Lean: Objective-C (ARC): NSMenu, `target/action` and
+  activation are AppKit. Licence: Apache-2.0. Defines `ideil_gui_cocoa_activate`, `item`,
+  `ideil_gui_menu_build`, `ideil_gui_menu_poll`, `IdeilMenuTarget`.
+
+: `c/ideil_gui_open.m` (code)
+
+  The Open Folder / Open File panel and the documents sent to the running app (`open -a IDEiL x`, a
+  Dock or Finder drop, Open With). Why not Lean: Objective-C (ARC): NSOpenPanel and the Apple Event
+  manager are AppKit API on the main thread. Licence: Apache-2.0. Defines `ideil_gui_pick_path`,
+  `ideil_gui_open_poll`, `IdeilDocs`.
+
+: `c/ideil_gui_titlebar.m` (code)
+
+  The unified title bar (unless `IDEIL_TITLEBAR`=native): a full-size content view under a
+  transparent, title-less title bar, so the GLFW view draws IDEiL's 32 point title row and the
+  traffic lights sit centred over its left end. Why not Lean: Objective-C (ARC): NSWindow style
+  masks, standard buttons and event monitors are AppKit API. Licence: Apache-2.0. Defines `place`,
+  `nodrag`, `logged`, `ideil_gui_title_unify`, `ideil_gui_title_inset`, `ideil_gui_window_focused`,
+  `ideil_gui_title_nodrag`.
+
+: `c/ideil_gui_webeval.m` (code)
+
+  Runs a script written in Lean (the blueprint freshness banner, the reload that keeps the scroll
+  position: `Ideil/UI/RunBlueprintFresh.lean`) in a web tab's page, on the main thread; a tab
+  without a view is a no-op. Why not Lean: Objective-C (ARC): WKWebView has no C or Lean API.
+  Licence: Apache-2.0. Defines `ideil_gui_webview_eval`.
+
+: `c/ideil_gui_webfind.m` (code)
+
+  Find in a web tab's page. Why not Lean: Objective-C (ARC): WKWebView and the responder chain are
+  WebKit / AppKit API. Licence: Apache-2.0. Defines `focusedPage`, `ideil_webview_find_on`,
+  `ideil_webview_find`.
+
+: `c/ideil_gui_webtest.m` (code)
+
+  A test hook: the scripted GUI's page queries. Why not Lean: Objective-C (ARC): WKWebView and
+  NSWindow are WebKit / AppKit API. Licence: Apache-2.0. Defines `answer`, `buttonIn`, `winInfo`,
+  `ideil_gui_webview_query`.
+
+: `c/ideil_gui_webview.m` (code)
+
+  Web tabs: one WKWebView per tab id, in a host view (`c/ideil_gui_webview3.m`) placed in the
+  editor window's content view above the GL view (show: a frame in window points, top-left origin;
+  hide: hidden). Why not Lean: Objective-C (ARC): WebKit and AppKit have no C or Lean API. Licence:
+  Apache-2.0. Defines `ideil_webview_id`, `ideil_webview_main`, `ideil_webview_get`,
+  `ideil_webview_load`, `ideil_webview_make`, `unfocus`, `ideil_gui_webview_show`,
+  `ideil_gui_webview_hide`, `ideil_webview_forget`, `ideil_gui_webview_load`,
+  `ideil_gui_webview_go`.
+
+: `c/ideil_gui_webview2.m` (code)
+
+  Web tabs in their own windows. Why not Lean: Objective-C (ARC): NSWindow and WKWebView are AppKit
+  / WebKit API. Licence: Apache-2.0. Defines `drop`, `ideil_gui_webview_detach`,
+  `ideil_gui_webview_dock`, `ideil_gui_webview_close`, `ideil_gui_webview_snapshot`,
+  `ideil_gui_webview_pump`, `IdeilTabWin`.
+
+: `c/ideil_gui_webview3.m` (code)
+
+  The host view of each tab's WKWebView: keeps what the page leaves (keys, clicks, scrolls) from
+  the editor's view, reports clicks in the page, routes Cmd keys between page, menu bar and IDEiL.
+  Why not Lean: Objective-C (ARC): NSView subclassing and the responder chain are AppKit API.
+  Licence: Apache-2.0. Defines `packed`, `ideil_webview_host`, `ideil_webview_host_drop`,
+  `ideil_webview_focused`, `ideil_webview_edit`, `ideil_webview_key`, `IdeilWebHost`.
+
+: `c/ideil_gui_webview4.m` (code)
+
+  Web tabs: the website data store, the failed-load page, raising the editor window and the keys
+  after an overlay, and the holes in a docked page where IDEiL's pixel overlays are (so a toast,
+  menu, quick pick or dialog is never hidden by a page). Main thread. Why not Lean: Objective-C
+  (ARC): WebKit, AppKit and Core Animation. Licence: Apache-2.0. Defines `ideil_webview_store`,
+  `esc`, `ideil_webview_failed`, `ideil_webview_raise_main`, `ideil_webview_refocus`,
+  `ideil_gui_webview_holes`.
+
+: `c/ideil_gui_webview5.m` (code)
+
+  The web tabs' navigation delegate: lean: / ideil: links the user follows become jumps (a page
+  script's are only reported), links to other origins open in the system browser, navigations,
+  loads, history and titles are reported to Lean. Why not Lean: Objective-C (ARC): WebKit's
+  delegate protocols. Licence: Apache-2.0. Defines `originOf`, `ideil_webview_set_home`,
+  `external`, `userNav`, `ideil_webview_delegate`, `IdeilTabDelegate`, `superseded`.
+
+
+# macOS app shell
+%%%
+tag := "non-lean-macos-app-shell"
+file := "macOS-app-shell"
+%%%
+
+: `mac/Credits.html` (code)
+
+  The Credits panel of About IDEiL: the third-party software and data the app bundle contains, with
+  their licences. Why not Lean: HTML because AppKit's About panel shows a Credits.html as rich
+  text; no script. Licence: Apache-2.0.
+
+: `mac/Info.plist` (code)
+
+  IDEiL.app's bundle description: name, bundle id, version, the executable, the icon and the
+  `.lean` document type. Why not Lean: An XML property list because macOS reads only this format
+  from `Contents/Info.plist`; it holds no logic. Licence: Apache-2.0.
+
+: `mac/logo.png` (data)
+
+  The Welcome page's mark (256 px), bundled as `Contents/Resources/logo.png`; drawn by
+  `scripts/mac-icon.py`. Why not Lean: An image. Licence: Apache-2.0.
+
+: `mac/IDEiL.icns` (data)
+
+  The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
+  Lean: An image in Apple's icon format. Licence: Apache-2.0.
+
+
+# Generators
+%%%
+tag := "non-lean-generators"
+file := "Generators"
+%%%
+
+: `scripts/gen-abbrev.py` (code)
+
+  Build-time generator for `Ideil/Lang/AbbrevTable.lean` from vscode-lean4's abbreviations.json.
+  Why not Lean: Python because it reads a third-party JSON file and writes text, and the standard
+  library does that without a build step. Licence: Apache-2.0. Defines `lean_str`, `entries`,
+  `generate`, `main`.
+
+: `scripts/gen-codicons.py` (code)
+
+  Build-time generator for `Ideil/UI/Codicon.lean` (codicon name to code point) from codicon.css.
+  Why not Lean: Python because it reads a third-party CSS file and writes text, and the standard
+  library does that without a build step. Licence: Apache-2.0. Defines `main`.
+
+: `scripts/gen-img-fixtures.py` (code)
+
+  Writer of the image test fixtures `tests/fixtures/img`/\{a.png,a.gif,a.bmp,a.jpg,b.jpg,a.svg\}.
+  Why not Lean: Python because the encoders are a few lines of struct and zlib byte packing in the
+  standard library, with no build step. Licence: Apache-2.0. Defines `png`, `gif`, `bmp`, `jpeg`,
+  `main`.
+
+: `scripts/gen-theme-vscode.py` (code)
+
+  Build-time generator for `Ideil/UI/ThemeVsCode.lean`: the VS Code colours of IDEiL's theme slots.
+  Why not Lean: Python because it reads third-party formats (VS Code's theme JSON, the minified
+  workbench JavaScript bundle and extension manifests) with regular expressions and the standard
+  library, with no build step, and writes a Lean source file. Licence: Apache-2.0. Defines
+  `ExtractError`, `round_half_up`, `round_float`, `Col`, `blend_hex`, `Minified`, `Registry`,
+  `Expr`, `Theme`, `mapping_keys`, `Source`, `resolve`, `extract`, `rows_of`, `lean_str`, `emit`,
+  `dump_snapshot`, `load_snapshot`, `snapshot_from_lean`, `diff`, `print_diff`, `self_test`, `lum`,
+  `installed`, `pick_preset`, `main`.
+
+: `scripts/gen-vt-fixtures.py` (code)
+
+  Writer of the VT emulator fixtures `tests/fixtures/vt`/ for `Ideil/Term/Vt.lean`'s tests. Why not
+  Lean: Python because the recorded cases need a real pty (os.openpty, subprocess) and the expected
+  screens come from the pyte terminal model, neither of which exists in Lean here. Licence:
+  Apache-2.0. Defines `write`, `write_txt`, `pyte_rows`, `psp`, `hand`, `record`, `do_record`,
+  `recorded_txt`, `main`.
+
+: `scripts/mac-icon.py` (code)
+
+  Draw the IDEiL app icon (`mac/IDEiL.icns`) and its welcome-page mark (`mac/logo.png`). Why not
+  Lean: Python because it is image drawing with Pillow and a few standard-library calls, with no
+  build needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
+  `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `same_pixels`, `check`,
+  `sizes_sheet`, `describe`, `contact_sheet`, `main`.
+
+
 # QA and review tools
 %%%
 tag := "non-lean-qa-and-review-tools"
@@ -1398,7 +1408,16 @@ file := "Test-suites-and-harness"
   app exits 3 with the step and the value it saw when one fails), so this runner only prepares the
   files, runs `scripts/gui-drive.sh` and reports. Why not Lean: Shell, not Lean: it is the suite
   runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
-  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`.
+  Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`.
+
+: `tests/gui/nodeview_flow.py` (code)
+
+  Fill in `tests/gui/t1b_web_nodeview.txt` for one built blueprint site (`tests/gui/t1b.sh` flow
+  `nodeview`): picks a node with both columns and a Lean-only node from the site's node views, and
+  keeps the Axioms-row steps when the chosen view has that row. Why not Lean: Python because it
+  reads the site's JSON and rewrites a text template with the standard library, from the shell
+  runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`, `declaring_files`, `layout`,
+  `main`.
 
 : `tests/gui/v7_sweep.sh` (code)
 

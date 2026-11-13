@@ -32,6 +32,8 @@ the text on screen, the named targets) instead of on pixels.
 * `panel`, `sidebar`, `infoview`, `prefs`: the panel's tab and height (`hidden`), the side bar /
   infoview shown, the layout preferences.
 * `pinned`, `paused`, `goals`: the infoview's pin and pause, the goal lines.
+* `scratch`, `scratchrows`: the Scratchpad's input (a newline as `⏎`), its output rows
+  (`cmd|ok|err|info: text`, ` / `-joined).
 * `webtabs`: `id url [detached] [failed]` of each web tab, `; `-joined.
 * `freshness`: the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`),
   its status label, ` building` while a build runs.
@@ -161,6 +163,9 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["pinned"] => b2s s.infoState.pinned.isSome
   | ["paused"] => b2s s.infoState.paused
   | ["goals"] => " / ".intercalate s.cur.goalsText.toList
+  | ["scratch"] => Scratch.shown s.scratch.input
+  | ["scratchrows"] => " / ".intercalate (s.scratch.rows.toList.map fun r =>
+      s!"{(reprStr r.kind).replace "Ideil.UI.ScratchKind." ""}: {Scratch.shown r.text}")
   | ["webtabs"] => "; ".intercalate (s.webTabs.toList.map fun w =>
       s!"{w.id} \
         {w.url}{if w.detached then " detached" else ""}{if w.failed then " failed" else ""}")

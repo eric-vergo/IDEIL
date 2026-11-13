@@ -7,6 +7,7 @@ import Manual.Meta
 import Manual.Api.Ideil.Project.BlueprintAnchors
 import Manual.Api.Ideil.Project.BlueprintCache
 import Manual.Api.Ideil.Project.BlueprintManifest
+import Manual.Api.Ideil.Project.BookLinks
 import Manual.Api.Ideil.Project.Build
 import Manual.Api.Ideil.Project.Config
 import Manual.Api.Ideil.Project.ConfigDir
@@ -51,6 +52,8 @@ modules, with the title of each module's docstring:
   the fingerprint and its cache
 * {ref "api-Ideil.Project.BlueprintManifest"}[`Ideil.Project.BlueprintManifest`] — The blueprint
   manifest, for Reveal's fallback
+* {ref "api-Ideil.Project.BookLinks"}[`Ideil.Project.BookLinks`] — Open in Scratchpad links for the
+  bundled books
 * {ref "api-Ideil.Project.Build"}[`Ideil.Project.Build`] — `lake build` runner
 * {ref "api-Ideil.Project.Config"}[`Ideil.Project.Config`] — UI config file
 * {ref "api-Ideil.Project.ConfigDir"}[`Ideil.Project.ConfigDir`] — Settings-file plumbing
@@ -84,6 +87,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.BlueprintCache}
 
 {include 1 Manual.Api.Ideil.Project.BlueprintManifest}
+
+{include 1 Manual.Api.Ideil.Project.BookLinks}
 
 {include 1 Manual.Api.Ideil.Project.Build}
 

@@ -588,6 +588,9 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- LB1 begin
+  | BooksTests Books  -- Open in Scratchpad from a bundled book's code block
+  -- LB1 end
   -- FE8 begin
   | SplitViewTests SplitView  -- VS Code's split-view layout and its properties
   -- FE8 end

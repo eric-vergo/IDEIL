@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
 #        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome bidi (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
+#        recover-nohome bidi books (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -17,7 +17,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -41,6 +41,27 @@ bpproj() {
 # bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
 # embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
 bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_B1_TAG=ideil-b1-$(basename "$1")"; }
+# books_page <tag> <page> <result>: the flow t1b_books on <page> (a file), its first Open in Scratchpad link;
+# <result>: text of an output row after Enter. The template gets the page's title and the start of its code.
+books_page() {
+  local w; w="$(mktemp -d "/tmp/ideil-t1b-books-$1.XXXXXX")"
+  python3 -I - tests/gui/t1b_books.txt "$2" "$3" "$1" >"$w/t1b_books.txt" <<'PY' || { echo "t1b: FAIL (books $1: no link on $2)"; fail=1; return 1; }
+import re, sys, urllib.parse
+"""Fill in the books flow's template from the page: its title, the start of its first link's code."""
+tpl, page, result, tag = sys.argv[1:5]
+html = open(page, encoding="utf-8").read()
+title = re.search(r"<title>([^<]*)</title>", html).group(1)
+code = urllib.parse.unquote(re.search(r'href="lean:scratch/([^"]*)"', html).group(1))
+shown = code.replace("\n", "⏎").replace("\t", " ")[:30]
+out = open(tpl, encoding="utf-8").read()
+for k, v in (("@TITLE@", title), ("@CODE@", shown), ("@RESULT@", result), ("@TAG@", tag)):
+    out = out.replace(k, v)
+sys.stdout.write(out)
+PY
+  if run t1b_books "$w" "IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=off IDEIL_WEB_TEST_URL=file://$2" tests/fixtures/ok.lean; then
+    summary="$summary($1)"; rm -rf "$w"
+  fi
+}
 for f in $flows; do
   case "$f" in
     web)  # open, navigation, lean:decl, Reveal, history, find bar, detach / dock / close
@@ -181,6 +202,14 @@ for f in $flows; do
         else summary="$summary recover:ok"; rm -rf "$w"; fi
       fi ;;
     # TR4 end
+    # LB1 begin
+    books)  # Open in Scratchpad: a book page's code block into the Scratchpad beside a Lean file, then Enter runs
+      # it; on tests/fixtures/web/book-page.html, and on a page of the built Theorem Proving in Lean when
+      # scripts/books-build.sh has built it (IDEIL_BOOKS_DIR, default .lake/books)
+      tpil="${IDEIL_BOOKS_DIR:-$root/.lake/books}/site/tpil/Dependent-Type-Theory/index.html"
+      books_page "fixture" "$root/tests/fixtures/web/book-page.html" "42"
+      if [ -s "$tpil" ]; then books_page "tpil" "$tpil" "ok: "; else summary="$summary books-tpil:skipped(not built)"; fi ;;
+    # LB1 end
     # TR4b begin
     recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
       # per-user temporary folder (a private TMPDIR here) under ideil-recover/ (0700 / 0600), never in the project

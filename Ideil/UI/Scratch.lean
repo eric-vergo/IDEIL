@@ -19,6 +19,11 @@ rows oldest first (`›` before a command, `✓` before its results, `✗` befor
 lines of a message indented) and the input line `λ> …` last, with the screen cursor in it while
 the panel has the focus. `scroll` counts rows scrolled up from the bottom (0: the newest rows).
 
+The input may hold several lines: a page's `lean:scratch/` link (`Scratch.linkPrefix`, the
+"Open in Scratchpad" links of the bundled books, `Ideil.Project.BookLinks`) puts a whole code
+block there, newlines kept, and Enter sends it as it is; the input line and the command rows draw
+a newline as `⏎` (`Scratch.shown`). Typed and pasted text stays one line.
+
 The reducer (keys, mouse, the request / answer flow, the history file) is
 `Ideil/UI/RunScratch.lean`; the history itself is kept here (`pushHistory`, `histUp` / `histDown`
 with the typed draft restored past the newest entry), capped at `histMax` entries.
@@ -50,6 +55,20 @@ deriving Repr, BEq, Inhabited
 
 /-- The number of history entries kept (`Ideil.Project.ScratchFile.histMax` agrees). -/
 def Scratch.histMax : Nat := 200
+
+/-- The prefix of a link that puts code into the scratchpad's input:
+`lean:scratch/<percent-encoded code>`. Written by a book's build (`Ideil.Project.BookLinks`),
+read by `RunWebJump.parse?`. -/
+def Scratch.linkPrefix : String := "lean:scratch/"
+
+/-- The largest code (UTF-8 bytes) such a link carries: a longer code block gets no link, and a
+longer link is not acted on. -/
+def Scratch.linkMaxBytes : Nat := 65536
+
+/-- Text of the input or of a command as drawn on one row: a newline as `⏎`, a tab or a carriage
+return as a space; one character for one, so columns and the cursor stay where they were. -/
+def Scratch.shown (t : String) : String :=
+  t.map fun c => if c == '\n' then '⏎' else if c == '\t' || c == '\r' then ' ' else c
 
 /-- The scratchpad's state. -/
 structure ScratchState where
@@ -276,12 +295,12 @@ def draw (scr : Screen) (st : ScratchState) (rc : Rect) (th : Theme) (bRows : Na
     let txtStyle : Style :=
       if r.kind == .err then { fg := (th.diag .error).fg }
       else if r.kind == .cmd then { bold := true } else {}
-    scr := scr.putStr (b.y + i) (b.x + 2) (ellipsize r.text w) txtStyle w
+    scr := scr.putStr (b.y + i) (b.x + 2) (ellipsize (Scratch.shown r.text) w) txtStyle w
   -- the input line, last
   let y := b.y + n
   scr := scr.putStr y b.x prompt { th.accent with bold := true } b.w
   let sc := st.inputScroll b.w
-  let shown := String.ofList (st.input.toList.drop sc)
+  let shown := String.ofList ((Scratch.shown st.input).toList.drop sc)
   let w := b.w - min b.w prompt.length
   scr := scr.putStr y (b.x + prompt.length) (ellipsize shown w) {} w
   return scr
@@ -292,7 +311,8 @@ def cursor? (st : ScratchState) (rc : Rect) (bRows : Nat) : Option (Nat × Nat) 
   if b.h == 0 || b.w == 0 then none else
   let sc := st.inputScroll b.w
   let cx :=
-    prompt.length + listWidth (st.input.toList.drop sc |>.take (st.cursor - min st.cursor sc))
+    prompt.length +
+      listWidth ((Scratch.shown st.input).toList.drop sc |>.take (st.cursor - min st.cursor sc))
   if cx < b.w then some (b.y + b.h - 1, b.x + cx) else none
 
 /-- What screen row `row` of the body is: `some (some i)` the output row with absolute index `i`
