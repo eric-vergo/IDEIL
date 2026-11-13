@@ -36,3 +36,9 @@ the copies go to the per-user temporary folder.
       the rest timeouts and timing checks); run 2 (after the merge) QA FAIL only on `pty=FAIL(124)` (stage
       timeout: shards 4-7 did not finish in 900 s), every other stage ok; the pty suite re-run alone
       (`run_par.py`, load 57-73): 251 tests, all shards OK.
+- [x] 6. Main merged again twice (TR6: `4cad318b`, conflicts in `t1b.sh` and FEATURES, both sides kept; FE7, EN5,
+      FE14, FE3: `56387a6d`, a PURITY ledger conflict, both rows kept, chapter regenerated). Run 3 of
+      `qa.sh --quick` (after `4cad318b`): every stage ok (unit, gui-test, pty, docs included) except `fuzz=FAIL(1)`:
+      `web-location: shown "/Ð%2F" for the site path "/%c3%90%2F"`, deterministic, also alone, in code this package
+      does not touch. After `56387a6d`: rebuilt `--wfail`, own tests, `t1b.sh` recover flows, gui-test, style,
+      purity, docs-coverage, layer pass; the full quick gate was not repeated.
