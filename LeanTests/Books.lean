@@ -99,7 +99,8 @@ def run (check : Check) : IO Unit := do
   let twoBlocks := "<html><head></head><div><code class=\"hl lean block\">def a := 1\n</code>\n " ++
     "<code class=\"hl lean block\">#eval a\n</code><pre class=\"hl lean lean-output " ++
     "information\">1</pre><code class=\"hl lean block\">#eval a + 1</code>\n" ++
-    "<pre class=\"hl lean lean-output information\">2</pre></div><p>x</p><code class=\"hl lean block\">" ++
+    "<pre class=\"hl lean lean-output information\">2</pre>" ++
+    "</div><p>x</p><code class=\"hl lean block\">" ++
     "#check a</code></html>"
   let (o2, n2) := BookLinks.addScratchLinks twoBlocks
   check "Books adjacent blocks (outputs between) are one example: one link after the last output"
