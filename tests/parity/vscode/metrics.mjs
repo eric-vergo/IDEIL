@@ -561,7 +561,7 @@ async function m10(o, s, res, log) {
 // M11 and M12 on a PrimeNumberTheoremAnd copy: elaboration to done; return to an elaborated tab.
 async function pnt(o, s, res, log) {
   step('M11');
-  const files = [['ZetaAppendix.lean', 'IEANTN/ZetaAppendix.lean'], ['Wiener.lean', 'PrimeNumberTheoremAnd/Wiener.lean']];
+  const files = [['ZetaAppendix.lean', 'PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean'], ['Wiener.lean', 'PrimeNumberTheoremAnd/Wiener.lean']];
   const m11 = {};
   for (const [name, rel] of files) {
     const runs = [];
