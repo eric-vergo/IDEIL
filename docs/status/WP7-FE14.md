@@ -18,4 +18,9 @@ Spec: `docs/PLAN-7.md` §3.1 FE14, decision 18. Decision file: `docs/decisions/W
 
 ## State
 
-- Step 0: worktree set up (symlinks, APFS clones). Nothing built yet.
+- Done: implementation `f7daa634`; hit digests `7cfd76eb`; FEATURES `396415d7`; goldens `591032fc` (one
+  commit, reason stated; compare run after it at 0 px, watched path, hidden because another agent held the
+  GUI lock); decision, BUGS rows, guide, MAC-APP `77deed7d`; API pages.
+- Own tests: `ideil-gui-test` FE14 / A1b / V3 checks pass (the only failure, `R6M2 timing`, is load: load
+  average about 60); flow `bash scripts/gui-smoke.sh <out> --flow docs_button` passes.
+- Next: `bash scripts/qa.sh --quick`, merge main, rebuild, own tests again.
