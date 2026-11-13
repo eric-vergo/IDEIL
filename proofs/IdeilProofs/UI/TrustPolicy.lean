@@ -42,13 +42,13 @@ code. Which effect a command has is `Cmd.effect`'s table; that the table names e
 a command can start is checked by the unit tests over every constructor, not here. -/
 theorem allowed_restricted_iff (c : Cmd) :
     allowed .restricted c = true ↔ c.effect.runsFolderCode = false := by
-  sorry
+  simp [allowed, Trust.permits]
 
 /-- The effects that run the folder's code are git, Lake, the engine, blueprint builds and
 serving the folder's site; the terminal, IDEiL's own tools and in-process work are not. -/
 theorem runsFolderCode_iff (e : Effect) :
     e.runsFolderCode = true ↔ e = .git ∨ e = .lake ∨ e = .engine ∨ e = .blueprint ∨ e = .site := by
-  sorry
+  cases e <;> simp [Effect.runsFolderCode]
 
 /-- Serving a site built inside a restricted folder is refused (both the blueprint's site and a
 code site), and the refused job still answers, with restricted mode's message, so the reducer is
@@ -57,30 +57,37 @@ theorem allowed_restricted_serveSite (d root : System.FilePath) :
     allowed .restricted (.io (.serveSite d)) = false ∧
       allowed .restricted (.io (.serveCodeSite root d)) = false ∧
       (AppJob.serveSite d).refusedAnswer = some (.siteServed d none (Trust.refusal .site)) := by
-  sorry
+  simp [allowed, Trust.permits, Cmd.effect, AppJob.effect, Effect.runsFolderCode,
+    AppJob.refusedAnswer]
 
 /-- Trust switched off (`unchecked`) permits every effect that a trusted folder permits, which is
 every effect: behaviour is as before trust existed. -/
 theorem permits_unchecked : Trust.permits .unchecked = Trust.permits .trusted := by
-  sorry
+  funext e
+  simp [Trust.permits]
 
 /-- Record `e` covers the canonical path `p` exactly when `p` is `e` or continues it after a `/`:
 the record `/a/b` covers `/a/b/c` but not the sibling `/a/bc`. -/
 theorem coversOne_iff (e p : String) :
     TrustStore.coversOne e p = true ↔ p = e ∨ ∃ r, p = e ++ "/" ++ r := by
-  sorry
+  simp only [TrustStore.coversOne, Bool.or_eq_true, beq_iff_eq, String.startsWith_string_iff]
+  refine or_congr Iff.rfl ⟨fun ⟨t, ht⟩ => ⟨String.ofList t, ?_⟩, fun ⟨r, hr⟩ => ⟨r.toList, ?_⟩⟩
+  · apply String.toList_injective
+    simp [← ht]
+  · simp [hr]
 
 /-- The record `/a/b` covers `/a/b/c` and not `/a/bc`. -/
 example : TrustStore.coversOne "/a/b" "/a/b/c" = true ∧
     TrustStore.coversOne "/a/b" "/a/bc" = false := by
-  sorry
+  simp [TrustStore.coversOne]
 
 /-- With trust on (a store, with or without a file), the canonical path `p` is trusted exactly when
 some record covers it, and restricted otherwise; it is never `unchecked`. -/
 theorem decide_store (f : Option System.FilePath) (es : Array String) (p : String) :
     (TrustStore.decide (.store f) es p = .trusted ↔ ∃ e ∈ es, TrustStore.coversOne e p = true) ∧
       TrustStore.decide (.store f) es p ≠ .unchecked := by
-  sorry
+  simp only [TrustStore.decide, TrustStore.covers, ← Array.any_eq_true']
+  by_cases h : (es.any fun x => TrustStore.coversOne x p) = true <;> simp [h]
 
 /-- `IDEIL_TRUST` = `env?` switches trust off exactly when it is `off` in a build that honours it
 (`offAllowed`), or when it is unset or empty and trust is off by default. Any other value,
@@ -91,17 +98,26 @@ theorem mode_off_iff (env? : Option String) (dir? : Option System.FilePath)
       (env? = some "off" ∧ offAllowed = true) ∨
         ((env? = none ∨ env? = some "" ∨ (env? = some "off" ∧ offAllowed = false)) ∧
           onByDefault = false) := by
-  sorry
+  unfold TrustMode.of TrustMode.of.byDefault
+  rcases env? with _ | v
+  · cases onByDefault <;> simp
+  · by_cases hv : v = "off"
+    · subst hv; cases offAllowed <;> cases onByDefault <;> simp
+    · by_cases he : v = ""
+      · subst he; cases onByDefault <;> simp
+      · have : v.isEmpty = false := by simpa using he
+        cases onByDefault <;> simp [hv, he, this] <;> split <;> simp
 
 /-- The product build (trust on by default, `off` not honoured) never switches trust off, whatever
 the environment says. -/
 theorem mode_product_ne_off (env? : Option String) (dir? : Option System.FilePath) :
     TrustMode.of env? dir? true false ≠ .off := by
-  sorry
+  intro h
+  rcases (mode_off_iff env? dir? true false).1 h with ⟨-, h⟩ | ⟨-, h⟩ <;> simp at h
 
 /-- In the test build `IDEIL_TRUST=off` does switch trust off, so `mode_off_iff`'s first case is
 reachable. -/
 example (dir? : Option System.FilePath) : TrustMode.of (some "off") dir? true true = .off := by
-  sorry
+  simp [TrustMode.of]
 
 end IdeilProofs.UI.TrustPolicy

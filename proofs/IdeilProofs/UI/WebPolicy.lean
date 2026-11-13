@@ -24,7 +24,7 @@ loop, which a proof cannot unfold.
 * `IdeilProofs.UI.WebPolicy.admit_uses_press`: after an action is allowed (or refused for the
   limit), the next request is refused until the page is pressed again.
 * `IdeilProofs.UI.WebPolicy.admit_opens_bounded`: the record never counts more than `openLimit`
-  external opens in any window, from the empty record on, whatever the requests and the clock.
+  external opens in a window, from the empty record on, whatever the requests.
 -/
 
 namespace IdeilProofs.UI.WebPolicy
@@ -36,7 +36,15 @@ before `now` and not after it. -/
 theorem admit_allow_recent (g : WebGate) (a : WebAct) (now : Nat)
     (h : (g.admit a now).1 = .allow) :
     ∃ t, g.pressAt? = some t ∧ t ≤ now ∧ now ≤ t + WebGate.pressWindowMs := by
-  sorry
+  have hr : g.recent now = true := by
+    cases hr : g.recent now
+    · simp [WebGate.admit, WebGate.verdict, hr] at h
+    · rfl
+  unfold WebGate.recent at hr
+  split at hr
+  · rename_i t ht
+    exact ⟨t, ht, by simpa using hr⟩
+  · simp at hr
 
 /-- A press allows one action: once a request was allowed (or refused for the open limit, which
 uses the press up too), every following request is refused for want of a press, until the page
@@ -44,34 +52,62 @@ is pressed again. -/
 theorem admit_uses_press (g : WebGate) (a : WebAct) (now : Nat)
     (h : (g.admit a now).1 ≠ .noPress) (a' : WebAct) (later : Nat) :
     ((g.admit a now).2.admit a' later).1 = .noPress := by
-  sorry
+  unfold WebGate.admit at h ⊢
+  split at h <;> rename_i hv
+  · simp [WebGate.verdict, WebGate.recent]
+  · simp [WebGate.verdict, WebGate.recent]
+  · simp at h
 
 /-- The external opens counted at every time are at most `openLimit` (the invariant of
 `admit_opens_bounded`). -/
 def Bounded (g : WebGate) : Prop := ∀ t, (g.recentOpens t).length ≤ WebGate.openLimit
 
-/-- The empty record and a press keep `Bounded`. -/
+/-- A new tab's record (no opens yet) is `Bounded`. -/
 theorem bounded_empty : Bounded {} := by
-  sorry
+  intro t
+  simp [WebGate.recentOpens, WebGate.openLimit]
 
 /-- A press keeps `Bounded`. -/
-theorem bounded_press (g : WebGate) (now : Nat) (h : Bounded g) : Bounded (g.press now) := by
-  sorry
+theorem bounded_press (g : WebGate) (now : Nat) (h : Bounded g) : Bounded (g.press now) :=
+  h
 
-/-- `admit` keeps `Bounded`: at no time do more than `openLimit` allowed external opens lie in one
-window of `openWindowMs`, whatever the requests and in whatever order the clock gives their
-times. With `bounded_empty` and `bounded_press`, every record a tab reaches is bounded. -/
+/-- `admit` keeps `Bounded`, whatever the request and the time: with `bounded_empty` and
+`bounded_press`, the record of every tab, after any sequence of presses and requests, never counts
+more than `openLimit` opens in a window of `openWindowMs`. The record forgets an open once it has
+left the window at the time of a later request, so with the shell's clock never going back this
+bounds the opens allowed in every window; a clock that went back is not covered. -/
 theorem admit_opens_bounded (g : WebGate) (a : WebAct) (now : Nat) (h : Bounded g) :
     Bounded (g.admit a now).2 := by
-  sorry
+  intro t
+  unfold WebGate.admit
+  split
+  · rename_i hv
+    cases a with
+    | jump => exact h t
+    | openExternal =>
+      have hlt : (g.recentOpens now).length < WebGate.openLimit := by
+        simp only [WebGate.verdict] at hv
+        split at hv
+        · simp at hv
+        · split at hv
+          · assumption
+          · simp at hv
+      have hsub : ((g.recentOpens now).filter
+          fun t' => t' ≤ t && t < t' + WebGate.openWindowMs).length ≤
+          (g.recentOpens now).length := List.length_filter_le _ _
+      show (List.filter _ (now :: g.recentOpens now)).length ≤ _
+      rw [List.filter_cons]
+      split <;> (try simp only [List.length_cons]) <;> omega
+  · exact h t
+  · exact h t
 
 /-- A press 1 ms before allows a jump, and the second jump on that press is refused. -/
 example : (((({} : WebGate).press 5).admit .jump 6).1 = .allow) ∧
     (((({} : WebGate).press 5).admit .jump 6).2.admit .jump 7).1 = .noPress := by
-  sorry
+  decide
 
 /-- A fourth pressed external open within the window is refused for the limit. -/
 example : ((({ opens := [1, 2, 3] } : WebGate).press 4).admit .openExternal 5).1 = .tooMany := by
-  sorry
+  decide
 
 end IdeilProofs.UI.WebPolicy

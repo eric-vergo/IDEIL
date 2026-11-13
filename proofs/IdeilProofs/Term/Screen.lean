@@ -30,10 +30,25 @@ theorem safeChar_safe (ch : Char) :
     let c := Screen.safeChar ch
     0x20 ≤ c.toNat ∧ c.toNat ≠ 0x7f ∧ ¬ (0x80 ≤ c.toNat ∧ c.toNat < 0xa0) ∧
       Ideil.Core.Invisible.isFlagged c = false := by
-  sorry
+  open Ideil.Core.Invisible in
+  intro c
+  simp only [c, Screen.safeChar]
+  split
+  · simp [isFlagged, kind?]
+  · split
+    · simp [isFlagged, kind?]
+    · rename_i h1 h2
+      simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq, not_or, Bool.and_eq_true, not_and,
+        Nat.not_lt] at h1 h2
+      unfold markerOf
+      split
+      · rename_i k hk
+        cases k <;> simp [marker, isFlagged, kind?]
+      · rename_i hk
+        refine ⟨by omega, by omega, by omega, by simp [isFlagged, hk]⟩
 
 /-- An ordinary character is shown as itself. -/
 example : Screen.safeChar 'a' = 'a' := by
-  sorry
+  decide
 
 end IdeilProofs.Term.Screen

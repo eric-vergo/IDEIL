@@ -28,15 +28,38 @@ theorem isFlagged_iff (c : Char) :
       c.toNat = 0x061C ∨ (0x200B ≤ c.toNat ∧ c.toNat ≤ 0x200F) ∨
         (0x202A ≤ c.toNat ∧ c.toNat ≤ 0x202E) ∨ (0x2060 ≤ c.toNat ∧ c.toNat ≤ 0x2064) ∨
         (0x2066 ≤ c.toNat ∧ c.toNat ≤ 0x2069) ∨ c.toNat = 0xFEFF := by
-  sorry
+  simp only [isFlagged, kind?]
+  split
+  · simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+    omega
+  · split
+    · simp only [Option.isSome_some, true_iff]
+      rename_i h
+      simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq] at h
+      omega
+    · split
+      · simp only [Option.isSome_some, true_iff]
+        rename_i h
+        simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq] at h
+        omega
+      · simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+        rename_i h1 h2 h3
+        simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq, not_or,
+          not_and, Nat.not_le] at h1 h2 h3
+        omega
 
 /-- The character drawn for any character is never flagged: a flagged one becomes its marker
 (`⇄` or `▯`), any other stays itself. -/
 theorem markerOf_not_flagged (c : Char) : isFlagged (markerOf c) = false := by
-  sorry
+  unfold markerOf
+  split
+  · rename_i k _
+    cases k <;> simp [marker, isFlagged, kind?]
+  · rename_i h
+    simp [isFlagged, h]
 
 /-- The right-to-left override is flagged and drawn as `⇄`. -/
-example : isFlagged '‮' = true ∧ markerOf '‮' = '⇄' := by
-  sorry
+example : isFlagged '\u202E' = true ∧ markerOf '\u202E' = '⇄' := by
+  decide
 
 end IdeilProofs.Core.Invisible
