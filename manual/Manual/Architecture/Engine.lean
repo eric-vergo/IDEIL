@@ -134,7 +134,10 @@ reporter has filled in. Elaboration is asynchronous (`Elab.async`), as in the la
 `lean`: proofs and kernel checks run as tasks on all cores, so the snapshot tree gains children
 whose messages arrive out of source order, and the engine sorts the diagnostics by position
 before anyone reads them; `IDEIL_ELAB_ASYNC=0` gives the single-threaded order back.
-`scripts/elab-parity.sh` measures a file's elaboration against `lake env lean`.
+`scripts/elab-parity.sh` measures a file's elaboration against `lean` run as the language server
+runs it, which is what VS Code does: `lake env lean` with the server's options
+(`-Dinternal.cmdlineSnapshots=false -DElab.inServer=true`) and the project's own options, the
+baseline of its gate; plain `lean` is reported beside it.
 
 The editor's requests run the toolchain's own request handlers in process
 ({api}`Ideil.Engine.Embedded.Requests`): each gets a fresh request context over the current snapshot
@@ -222,10 +225,31 @@ every import is up to date. IDEiL pays it once per project:
   setup is the first file's. {name}`Ideil.Project.ProjectInfo.recheck` judges the new file's own
   answer the same way, at once when it is cached.
 
+What else `setup-file` reports goes to the engine as Lean's file worker uses it. Its `options` (the
+lakefile's `leanOptions` for the file's package and library: `autoImplicit`, `warn.sorry`,
+Mathlib's linter set) become the elaboration's options, under `Elab.async` and `Elab.inServer`
+({name}`Ideil.Engine.Embedded.elabOpts`); a later file starts with the record's options, and a late
+answer with other options restarts its engine. Its `plugins` — the shared libraries of precompiled
+packages, which a Verso blueprint chapter imports fourteen of — are handed to the import, each once
+per process, when the process can load them ({name}`Ideil.Engine.Embedded.hostsPlugins`, in
+`Ideil.Engine.Embedded.Plugins`). A plugin is linked against the toolchain's shared Lean runtime,
+`libleanshared.dylib`; the engine executable carries the runtime statically, as every Lake
+executable on macOS does, and cannot load it (the library is not found, and if it were, the plugin
+would run on a second copy of the runtime). The static worker therefore elaborates such a file with
+those packages interpreted from their `.olean` files, with the same diagnostics as Lean's server
+and more time: a blueprint chapter that Lean's server checks in about 7 s takes about 25 s. A
+worker linked against the shared runtime loads them and checks the chapter in the server's time.
+
 A project with precompiled libraries (a lakefile of the workspace turns `precompileModules` on or
-declares an `extern_lib`, or a file's answer listed shared libraries or plugins) does not start
-from the record: which libraries a file needs depends on its imports, and an engine without them
-elaborates differently from Lean's server. Such files take the full lookup, as before.
+declares an `extern_lib`, or a file's answer listed shared libraries or plugins) starts from the
+record only when the engine cannot load plugins: then a file elaborates the same way with or
+without its own answer. An engine that can load them would elaborate such a file differently
+without them, so there its files take the full lookup.
+
+The lookup's Lake runs use four threads ({name}`Ideil.Project.lookupThreads`) unless
+`LEAN_NUM_THREADS` is set: with one thread per core, Lake's up-to-date check of a Mathlib-sized
+import graph spends tens of seconds of system time in the kernel's file-metadata locks when other
+programs work on the disk at the same time.
 
 The record and the per-file answers live in the app's process only. They are keyed by the
 workspace root and hold while `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and

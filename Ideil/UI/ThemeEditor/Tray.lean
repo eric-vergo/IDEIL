@@ -1,0 +1,117 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.ThemeEditor.Header
+
+/-!
+# The theme designer's tray and hint row
+
+The tray is docked along the bottom: two rows of seed chips (a two-cell swatch and the seed's
+name; a press selects the seed), then the neutral ladder `S0 … SH` as swatches with each step's
+ratio against `S0` underneath. The ladder is the recipe's; before the theme has a recipe it is the
+ladder IDEiL's rules would give its background.
+
+The hint row under it shows the designer's own messages (it raises no toast), else the keys.
+-/
+
+namespace Ideil.UI
+
+namespace ThemeEditor
+
+open Ideil.Core Ideil.Term ThemePreview ThemeRules
+
+/-- The seed chips of a tray of width `w`: (row 0 or 1, x offset, seed). -/
+def chips (w : Nat) : Array (Nat × Nat × Seed) := Id.run do
+  let mut out := #[]
+  let mut x := 7
+  let mut row := 0
+  for sd in Seed.all do
+    let cw := sd.label.length + 4
+    if x + cw > w && row == 0 then
+      row := 1
+      x := 7
+    out := out.push (row, x, sd)
+    x := x + cw
+  return out
+
+/-- The ladder's colours: the recipe's environment, else the rules' ladder on the theme's
+background. -/
+def ladder (s : State) : Array (Step × Ideil.Core.Color.Rgb) :=
+  match s.cur.themeEd.env? with
+  | some e => Step.all.map fun st => (st, e.step st)
+  | none =>
+    let m := modeOf s.themeSpec
+    let r : ThemeRecipe := match anchorRgb? s.themeSpec .background with
+      | some bg => { ThemeRecipe.ideil with seeds := ThemeRecipe.ideil.seeds.set .background m bg }
+      | none => ThemeRecipe.ideil
+    Step.all.map fun st => (st, r.stepRgb m st)
+
+/-- Draw the tray. -/
+def drawTray (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
+  let r := rg.tray
+  if r.isEmpty then return scr
+  let th := s.theme
+  let base : Style := th.editor
+  let dim : Style := { th.dim with bg := th.editor.bg }
+  let mut scr := scr
+  for i in [0:r.h] do scr := scr.fill (r.y + i) r.x r.w { ch := ' ', style := base }
+  scr := scr.putStr r.y r.x "SEEDS" { dim with bold := true } 6
+  let te := s.cur.themeEd
+  for (row, x, sd) in chips r.w do
+    if row ≥ r.h || x + 2 > r.w then continue
+    let c := seedColor s sd
+    let y := r.y + row
+    scr := scr.set y (r.x + x) (swatch c base)
+    scr := scr.set y (r.x + x + 1) (swatch c base)
+    let st := if te.sel == .seed sd then th.popupSel else base
+    scr := scr.putStr y (r.x + x + 3) sd.label st (r.w - min r.w (x + 3))
+  if r.h < 4 then return scr
+  scr := scr.putStr (r.y + 2) r.x "LADDER" { dim with bold := true } 7
+  let lad := ladder s
+  let s0 := (lad[0]?.map (·.2)).getD ⟨0, 0, 0⟩
+  let mut x := 7
+  for (st, c) in lad do
+    if x + 6 > r.w then break
+    let col := ofRgb c
+    scr := scr.putStr (r.y + 2) (r.x + x) st.label dim 3
+    scr := scr.set (r.y + 2) (r.x + x + 2) { ch := '■', style := { fg := col, bg := col } }
+    scr := scr.set (r.y + 2) (r.x + x + 3) { ch := '■', style := { fg := col, bg := col } }
+    scr := scr.putStr (r.y + 3) (r.x + x) (ratioText (Ideil.Core.Color.contrast c s0)) dim 5
+    x := x + 6
+  return scr
+
+/-- The keys of the current page, for the hint row. -/
+def pageKeys (s : State) : String :=
+  let te := s.cur.themeEd
+  if te.picker.isSome then "Tab next field · Enter applies · Esc restores" else
+  if te.step?.isSome then "t / T next / previous · Enter select · b background · Esc stop" else
+  if te.page == .palette then
+    "↑↓ seed · Enter card · 1-9 [ ] page · t step · s scene · v preview · z/Z undo · Esc close"
+  else
+    "↑↓ row · Enter card · r reset · p pin · l link · g source · f fix · b fg/bg · t step · \
+      s scene · v preview · z/Z undo · Esc close"
+
+/-- Draw the hint row: the designer's message, else the keys. -/
+def drawHint (scr : Screen) (s : State) (rg : Regions) : Screen :=
+  let r := rg.hint
+  if r.isEmpty then scr else
+  let th := s.theme
+  let te := s.cur.themeEd
+  let (t, st) := if te.hint.isEmpty then (pageKeys s, { th.dim with bg := th.editor.bg })
+    else (te.hint, { th.editor with bold := true })
+  let scr := scr.fill r.y r.x r.w { ch := ' ', style := th.editor }
+  scr.putStr r.y (r.x + 1) (ellipsize t (r.w - min r.w 1)) st (r.w - min r.w 1)
+
+/-- Draw the probe line under the preview. -/
+def drawProbe (scr : Screen) (s : State) (rg : Regions) : Screen :=
+  let r := rg.probe
+  if r.isEmpty then scr else
+  let th := s.theme
+  let scr := scr.fill r.y r.x r.w { ch := ' ', style := th.editor }
+  scr.putStr r.y (r.x + 1) (ellipsize (probeLine s) (r.w - min r.w 1))
+    { th.dim with bg := th.editor.bg } (r.w - min r.w 1)
+
+end ThemeEditor
+
+end Ideil.UI

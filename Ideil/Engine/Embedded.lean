@@ -13,6 +13,7 @@ import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.Embedded.Tokens
 import Ideil.Engine.Embedded.Completion
 import Ideil.Engine.Embedded.Status
+import Ideil.Engine.Embedded.Plugins
 import Ideil.Engine.SrcPath
 import Ideil.Rt.Interp
 import Ideil.Kernel.Route
@@ -71,14 +72,16 @@ open Lean Lean.Language Lean.Server
 -- `DocState`, `ReportState`, `State` and `toEditableDocument` are in
 -- `Ideil.Engine.Embedded.Requests` (shared with the request modules).
 
-/-- The elaboration options: as in the language server (`Elab.inServer`, `Elab.async`).
-`IDEIL_ELAB_ASYNC=0` turns asynchronous elaboration off (one thread, the old message order).
-`skipKernelTC`: do not send declarations to the C++ kernel (the kernel routes `lean4lean` and
-`skip`). -/
-def elabOpts (skipKernelTC : Bool := false) : IO Options := do
-  let async := (← IO.getEnv "IDEIL_ELAB_ASYNC") != some "0"
-  let opts : Options := {}
-  let opts := Elab.async.set opts async
+/-- The elaboration options, built as the language server builds a file worker's
+(`Lean.Server.FileWorker.setupImports`): the project's options from Lake (`project`, the
+`leanOptions` of the lakefile that `lake setup-file` reports), `Elab.async` on unless they set it,
+`Elab.inServer` always. `IDEIL_ELAB_ASYNC=0` turns asynchronous elaboration off (one thread, the
+old message order). `skipKernelTC`: do not send declarations to the C++ kernel (the kernel routes
+`lean4lean` and `skip`). -/
+def elabOpts (skipKernelTC : Bool := false) (project : LeanOptions := {}) : IO Options := do
+  let opts := project.toOptions
+  let opts := if (← IO.getEnv "IDEIL_ELAB_ASYNC") == some "0" then Elab.async.set opts false
+    else Elab.async.setIfNotSet opts true
   -- Same as the language server: affects `#eval`, initializers, etc.
   let opts := Elab.inServer.set opts true
   let opts := if skipKernelTC then debug.skipKernelTC.set opts true else opts
@@ -87,13 +90,15 @@ def elabOpts (skipKernelTC : Bool := false) : IO Options := do
 /-- How many times this process has imported a header. Imported environments are never freed
 in-process (the language server restarts its worker on a header change instead), so each new
 import keeps its memory, about 0.4 GB for `Init` alone; `Ideil.UI.EngineBridge` switches to the
-import Ideil.Rt.Sysroot
 external engine past `IDEIL_EMBEDDED_MAX_IMPORTS`. -/
 builtin_initialize importCount : IO.Ref Nat ← IO.mkRef 0
 
 /-- Header callback: imports straight from the header, no `lake setup-file`. Counts the import
-in `importCount`. -/
-def setupImports (mod : Name) (opts : Options) (stx : Elab.HeaderSyntax) :
+in `importCount`. `plugins`: the project's plugin libraries (Lake's `plugins`), loaded by the
+import as the language server's are when this process can host them, each once
+(`Ideil.Engine.Embedded.Plugins`). -/
+def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
+    (stx : Elab.HeaderSyntax) :
     ProcessingT IO (Except Lean.Language.Lean.HeaderProcessedSnapshot
       Lean.Language.Lean.SetupImportsResult) := do
   -- `importModules` (via `withImporting`) resets the initializer flag when it
@@ -101,18 +106,22 @@ def setupImports (mod : Name) (opts : Options) (stx : Elab.HeaderSyntax) :
   -- needs it set again; see the same workaround in `Lean.Elab.runFrontend`.
   unsafe Lean.enableInitializersExecution
   importCount.modify (· + 1)
+  let plugins ← takePlugins plugins
   return .ok {
     mainModuleName := mod
     isModule := stx.isModule
     imports := stx.imports
     opts
+    plugins := plugins.map Lean.Plugin.ofFilePath
   }
 
-/-- A fresh incremental processor for main module `mod`. -/
-def mkProcessor (mod : Name) (skipKernelTC : Bool := false) :
+/-- A fresh incremental processor for main module `mod`, with the project's options and
+plugins (`create`). -/
+def mkProcessor (mod : Name) (skipKernelTC : Bool := false) (project : LeanOptions := {})
+    (plugins : Array System.FilePath := #[]) :
     IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
-  let opts ← elabOpts skipKernelTC
-  Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts))
+  let opts ← elabOpts skipKernelTC project
+  Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts plugins))
 
 -- `tagOf` and `convertMessages` (visible + tagged silent diagnostics) are in
 -- `Ideil.Engine.Embedded.Status`, which `declStatus` shares.
@@ -410,10 +419,12 @@ def initProcess : IO Unit := do
 search path is process-global, so the last `create` wins. `dynlibs` are
 loaded once (precompiled modules of the project). `srcRoots`: source
 directories of the project for go-to-definition (`Ideil.Engine.SrcPath.projectRoots`);
-`LEAN_SRC_PATH` and the sysroot's `src/lean{/lake,}` are added around them. -/
+`LEAN_SRC_PATH` and the sysroot's `src/lean{/lake,}` are added around them. `options`: the
+project's options from Lake (`elabOpts`); `plugins`: its plugin libraries (`setupImports`). -/
 def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
     (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[])
-    (srcRoots : Array System.FilePath := #[]) :
+    (srcRoots : Array System.FilePath := #[]) (options : LeanOptions := {})
+    (plugins : Array System.FilePath := #[]) :
     IO Engine := do
   initProcess
   unless searchPath.isEmpty do
@@ -421,7 +432,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
   for d in dynlibs do
     try Lean.loadDynlib d catch _ => pure ()
   let st : State := {
-    processor := ← IO.mkRef (← mkProcessor `_root_ skipKernelTC)
+    processor := ← IO.mkRef (← mkProcessor `_root_ skipKernelTC options plugins)
     doc := ← IO.mkRef none
     report := ← IO.mkRef {}
     genCounter := ← IO.mkRef 0
@@ -440,7 +451,7 @@ def create (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false)
       -- a fresh processor does not know the old snapshots: cancel them
       if let some d ← st.doc.get then cancelDoc d
       let mod ← moduleFromDocumentUri (← pathToUri path)
-      st.processor.set (← mkProcessor mod skipKernelTC)
+      st.processor.set (← mkProcessor mod skipKernelTC options plugins)
     current.set (some (path, version, text))
     startRun st path version text
   return {

@@ -70,7 +70,9 @@ def jobTable : List (AppJob × Effect) :=
    (.autoBlueprint p, .blueprint),
    -- the Library: git and the Trash in IDEiL's own folder, its scan and Cancel in process
    (.libraryScan, .inProcess), (.libraryFetch { id := "mil", kind := .get } "" false, .tool),
-   (.libraryCancel "mil", .inProcess), (.libraryRemove "mil" p, .tool)]
+   (.libraryCancel "mil", .inProcess), (.libraryRemove "mil" p, .tool),
+   (.themeOwner .workbench (.cells 1 1) .terminal {} {} {} 0, .inProcess),
+   (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess)]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
 def blueprintTable : List (BlueprintOp × Effect) :=

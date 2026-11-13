@@ -22,7 +22,7 @@ web-side bca44548c66e702c 38068
 image 0864468dd8278061 28280
 diff 4873c1a6bf807340 28118
 welcome 01a5d513e5a6ce9d 28092
-theme-editor 12fe895ea90ed9bc 29253
+theme-editor 62dfdfe7b1e9d830 28146
 markdown bac55c3babc2874b 28172
 search-side 1153205c001ea489 38310
 tree-new-file 8864b36b27d02c43 38229

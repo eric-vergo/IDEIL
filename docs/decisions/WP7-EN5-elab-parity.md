@@ -7,6 +7,17 @@ other agents' suites throughout; the one-minute load average is printed beside e
 project: an APFS copy of `/tmp/pnt7` (PrimeNumberTheoremAnd at `938912b`, toolchain 4.35.0).
 Measurement script: `scripts/elab-parity.sh` (interleaved runs under the machine-wide timing lock).
 
+## The yardstick (owner's decision 55)
+
+The 1.1x target is measured against `lean` run as the language server runs it, which is what VS
+Code does, not against plain command-line `lean`. `scripts/elab-parity.sh` therefore takes `lake
+env lean -Dinternal.cmdlineSnapshots=false -DElab.inServer=true`, with the project's own options
+(`setup-file`'s `options`, which the server and, since EN7, the engine elaborate with), as the
+baseline of its ratios and of `--gate`, and reports plain `lean` as a second column
+(`docs/decisions/WP7-EN7-worker-memory.md`). The tables below were taken before that change, against
+plain `lean` without the project's options; the `lean-srv` row of the first table is the
+server-mode figure.
+
 ## What was changed
 
 1. **`Elab.async` is on by default** (`Embedded.elabOpts`), as in Lean's language server and in

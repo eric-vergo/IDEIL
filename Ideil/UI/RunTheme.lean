@@ -103,14 +103,21 @@ def themeReadMsg (s : State) (spec? : Option ThemeSpec) (path : String) : State 
       s.say
         s!"No {(System.FilePath.mk path).fileName.getD path} (Preferences: Save Theme writes one)"
 
+/-- A message about the theme: on the theme designer's hint row while it is the active tab (the
+designer raises no toast), else on the message line. -/
+def themeSay (s : State) (m : String) : State :=
+  if s.cur.kind == .themeEditor then
+    s.modifyDoc fun d => { d with themeEd := { d.themeEd with hint := m } }
+  else s.withMessage m
+
 /-- `AppMsg.themeSaved`: the saved theme becomes the Custom entry, or the status line says why
 nothing was written. -/
 def themeSavedMsg (s : State) (ok : Bool) (path : String := "theme.conf") : State × Array Cmd :=
   if ok then
-    ({ s with themeCustom? := some s.themeSpec, message := s!"Theme saved to {path}" }, #[])
+    ({ s with themeCustom? := some s.themeSpec }.themeSay s!"Theme saved to {path}", #[])
   else if path.isEmpty then
-    s.say "Theme not saved (no theme file: IDEIL_THEME=off)"
-  else s.say s!"Theme not saved: could not write {path}"
+    (s.themeSay "Theme not saved (no theme file: IDEIL_THEME=off)", #[])
+  else (s.themeSay s!"Theme not saved: could not write {path}", #[])
 
 end State
 

@@ -73,7 +73,7 @@ class SettingsDirTest(unittest.TestCase):
         land in IDEIL_CONFIG's directory; HOME stays empty."""
         a = self.open()
         a.send_keys("<F1>Color Theme Editor<Enter>")
-        a.wait_for(r"\[Save\] \[Reset\]")
+        a.wait_for(r"\[Save\]")
         a.send_keys("<C-s>")
         a.wait_for(r"Theme saved to " + self.cfg.replace("/", ".") + ".theme.conf", 10)
         a.send_keys("<Esc>")
@@ -90,7 +90,7 @@ class SettingsDirTest(unittest.TestCase):
         root = os.path.join(self.tmp, "ideilhome")
         a = self.open(IDEIL_CONFIG=None, IDEIL_HOME=root)
         a.send_keys("<F1>Color Theme Editor<Enter>")
-        a.wait_for(r"\[Save\] \[Reset\]")
+        a.wait_for(r"\[Save\]")
         a.send_keys("<C-s>")
         a.wait_for(r"Theme saved to", 10)
         a.send_keys("<Esc><C-q>")
@@ -105,7 +105,7 @@ class SettingsDirTest(unittest.TestCase):
         ~/.config/ideil/theme.conf) and the status line says so."""
         a = self.open(IDEIL_THEME="off", IDEIL_SESSION="off")
         a.send_keys("<F1>Color Theme Editor<Enter>")
-        a.wait_for(r"\[Save\] \[Reset\]")
+        a.wait_for(r"\[Save\]")
         a.send_keys("<C-s>")
         a.wait_for(r"Theme not saved \(no theme file", 10)
         time.sleep(0.5)

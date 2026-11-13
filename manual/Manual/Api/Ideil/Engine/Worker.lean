@@ -49,4 +49,6 @@ tag := "api-Ideil.Engine.Worker-defs"
 
 {apiDecl Ideil.Engine.Worker.query}
 
+{apiDecl Ideil.Engine.Worker.Args.leanOptions}
+
 {apiDecl Ideil.Engine.Worker.serve}
