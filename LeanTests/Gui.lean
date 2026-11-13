@@ -568,6 +568,7 @@ def main : IO UInt32 := units% do
   V3Chrome.overlays ck
   V5Polish.run ck
   V6Pages.run ck
+  V6Pages.infoTiming ck  -- a timing unit
   V7Polish.run ck
   R6A1bLogo.run ck
   -- Dark 2026 (LeanTests/V2Theme.lean)
@@ -591,8 +592,10 @@ def main : IO UInt32 := units% do
   B7Ready.run ck
   -- blueprint freshness (LeanTests/B9Fresh.lean)
   B9Fresh.run ck
+  B9Fresh.realTiming ck  -- a timing unit: the real projects, when there
   -- the Lean outline everywhere (LeanTests/O1Outline.lean)
   O1Outline.run ck
+  O1Outline.timing ck  -- a timing unit
   -- the feature matrix's gap tests (LeanTests/T1Coverage.lean)
   T1Coverage.run ck
   -- the QA fixes (LeanTests/F12Round5.lean)
@@ -601,9 +604,11 @@ def main : IO UInt32 := units% do
   F3Round5.run ck
   -- the inline math preview's model (LeanTests/R6M1Math.lean)
   R6M1Math.run ck
+  R6M1Math.timing ck  -- a timing unit: the timing stage runs it
   -- rendered math (LeanTests/R6M2Math.lean)
   R6M2Math.run ck
-  LargeFileKeys.run ck
+  R6M2Math.timing ck  -- a timing unit
+  LargeFileKeys.timing ck  -- a timing unit: a 500,001-line file against a 5,001-line one
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
@@ -618,7 +623,9 @@ def main : IO UInt32 := units% do
   T1bHarness.findClose ck
   -- regex engine, find toggles, web targets, external links (LeanTests/R6A3*.lean)
   R6A3Regex.run ck
+  R6A3Regex.timing ck  -- a timing unit
   R6A3Find.run ck
+  R6A3Find.scanTiming ck  -- a timing unit
   R6A4Resize.run ck  -- live resize
   R6F1Fixes.run ck  -- the QA fixes
   R6F5Fixes.run ck  -- the third QA pass's findings
@@ -632,10 +639,12 @@ def main : IO UInt32 := units% do
   -- TR1 end
   -- TR2 begin
   RepoHardening.run ck  -- an opened folder's git config, toolchain name, .gitignore
+  RepoHardening.globTiming ck  -- a timing unit: the pathological glob
   LeanTests.WebGate.run ck  -- what a web page may make IDEiL do; the toolbar's location
   -- TR2 end
   -- TR4 begin
   LocalHardening.run ck  -- a child's long line, an LSP header, controls, recovery copies, the build
+  LocalHardening.lineTiming ck  -- a timing unit: a 15 MiB line
   -- TR4 end
   -- TR6 begin
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
@@ -653,6 +662,7 @@ def main : IO UInt32 := units% do
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
   R6F7Resize.run ck  -- window resizing
+  R6F7Resize.fillTiming ck  -- a timing unit
   R6RFixes.run ck  -- the final regression's fixes
   -- the hit path and the frame, pinned over a matrix of states
   R6B5aHit.run ck
@@ -720,9 +730,12 @@ def main : IO UInt32 := units% do
   -- FX4 end
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
+  ThDesigner.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH5 end
   -- TH5b begin
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
+  ThRecipeJobs.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThPixel.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH5b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"

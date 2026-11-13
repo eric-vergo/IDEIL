@@ -199,26 +199,6 @@ def run (check : Check) : IO Unit := do
       if x.name == "u" then { x with range := (⟨1, 0⟩, x.range.2) } else x
   check "O1b merge: an engine range starting at `open … in` still matches"
       (Outline.mergeLean earlier uc == earlier) ""
-  -- 7. timing: 50k lines (the template of `50k first frame` in LeanTests/Unit.lean)
-  let t := (← IO.monoMsNow) % 2
-  let tmpl : Array String := #[
-    "theorem foo_bar (h h' : Nat) : h + h' = h' + h := by",
-    "  simp [Nat.add_comm] -- done",
-    "/-- A doc comment for the next definition. -/",
-    "def value (n : Nat) : String := s!\"value {n} and {{esc}}\" ++ \"str\\n\"",
-    "@[simp] lemma t₁ : (0x1F : Nat) = 31 := rfl",
-    "",
-    "example : ∀ x : Nat, x = x := fun x => rfl",
-    "  have h : 1 + 1 = 2 := by decide"]
-  let big := (Array.range (50000 + t)).map fun i => tmpl[i % tmpl.size]!
-  -- CPU time, so a loaded machine does not fail it
-  let (bs, ms, wall) ← LeanTests.Support.timedPure fun _ => Outline.symbols .lean big
-  IO.println s!"O1 syntactic Lean outline: 50k lines, {bs.size} symbols in {ms} ms CPU ({wall} ms \
-    wall)"
-  -- 150 ms: the M2 Ultra convention for a full pass over 50k lines
-  -- (docs/decisions/mac-m2-ultra-timing.md)
-  check "O1 scanner: 50k lines < 150 ms" (ms < 150 && bs.size == (big.size + 1) / 2)
-      s!"{ms} ms CPU, {bs.size} symbols"
   -- 8. the external engine's answer decoding
   let fm := Lean.FileMap.ofString "namespace A\ndef x := 1\nend A\n"
   let hier := Lean.Json.parse
@@ -390,5 +370,28 @@ def run (check : Check) : IO Unit := do
         { d with editGen := d.editGen + 1 })
   check "O1 state: an outline task never answered is given up" ((job c5).map (·.2.1) == some 2)
     s!"{c5.size}"
+
+/-- The scanner's time on 50k lines (the template of `50k first frame` in LeanTests/Unit.lean): a
+timing unit, the timing stage of `scripts/qa.sh` runs it. -/
+def timing (check : Check) : IO Unit := do
+  let t := (← IO.monoMsNow) % 2
+  let tmpl : Array String := #[
+    "theorem foo_bar (h h' : Nat) : h + h' = h' + h := by",
+    "  simp [Nat.add_comm] -- done",
+    "/-- A doc comment for the next definition. -/",
+    "def value (n : Nat) : String := s!\"value {n} and {{esc}}\" ++ \"str\\n\"",
+    "@[simp] lemma t₁ : (0x1F : Nat) = 31 := rfl",
+    "",
+    "example : ∀ x : Nat, x = x := fun x => rfl",
+    "  have h : 1 + 1 = 2 := by decide"]
+  let big := (Array.range (50000 + t)).map fun i => tmpl[i % tmpl.size]!
+  -- CPU time, so a loaded machine does not fail it
+  let (bs, ms, wall) ← LeanTests.Support.timedPure fun _ => Outline.symbols .lean big
+  IO.println s!"O1 syntactic Lean outline: 50k lines, {bs.size} symbols in {ms} ms CPU ({wall} ms \
+    wall)"
+  -- 150 ms: the M2 Ultra convention for a full pass over 50k lines
+  -- (docs/decisions/mac-m2-ultra-timing.md)
+  check "O1 scanner: 50k lines < 150 ms" (ms < 150 && bs.size == (big.size + 1) / 2)
+      s!"{ms} ms CPU, {bs.size} symbols"
 
 end O1Outline

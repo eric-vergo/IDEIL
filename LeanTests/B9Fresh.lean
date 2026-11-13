@@ -544,8 +544,9 @@ private def reducer (check : Check) : IO Unit := do
     ((RunBlueprintFresh.bannerJs "stale" "a \"b\" <c>").contains "ideil-bp-banner" &&
     (RunBlueprintFresh.jsStr "a\"b\n<") == "\"a\\\"b\\n\\u003c\"") ""
 
-/-- The real projects, when there (`/tmp/noper5`, `/tmp/rok5`): compute (cold, then warm). -/
-def real (check : Check) : IO Unit := do
+/-- The real projects, when there (`/tmp/noper5`, `/tmp/rok5`): compute (cold, then warm). A
+timing unit: the timing stage of `scripts/qa.sh` runs it. -/
+def realTiming (check : Check) : IO Unit := do
   for (name, dir) in [("Noperthedron", "/tmp/noper5"), ("Rokicki", "/tmp/rok5")] do
     unless ← Ideil.Rt.IO.fileExists (dir ++ "/lakefile.lean") <||> Ideil.Rt.IO.fileExists
       (dir ++ "/lakefile.toml") do continue
@@ -566,6 +567,5 @@ def run (check : Check) : IO Unit := do
   project check
   auto check
   reducer check
-  real check
 
 end B9Fresh

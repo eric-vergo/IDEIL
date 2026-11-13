@@ -99,6 +99,9 @@ def lineLinear (check : Check) : IO Unit := do
   check "child line: a 15 MiB line is split in linear time (under 1.5 s)" (ok && dt < 1500)
     s!"{dt} ms, {ls.map (·.size)} lines"
 
+/-- `lineLinear` as a timing unit (the timing stage of `scripts/qa.sh` runs it). -/
+def lineTiming (check : Check) : IO Unit := lineLinear check
+
 /-! ## 2. An LSP header -/
 
 /-- A header announcing 1 GiB: refused before any byte of the body is read. -/
@@ -213,7 +216,6 @@ def buildPaths (check : Check) : IO Unit := do
 /-- Parts 1 to 5. -/
 def behaviour (check : Check) : IO Unit := do
   lineCap check
-  lineLinear check
   lspCap check
   controls check
   recovery check

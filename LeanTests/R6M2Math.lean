@@ -321,7 +321,9 @@ private def miscChecks (check : Check) : IO Unit := do
       (pd.buf.cur.line < h && rows ≤ h && rows + 3 > h)
     s!"line {pd.buf.cur.line} rows {rows} h {h}"
 
-private def timing (check : Check) : IO Unit := do
+/-- The keystroke frame with the bitmaps drawn, timed (a timing unit: the timing stage of
+`scripts/qa.sh` runs it). -/
+def timing (check : Check) : IO Unit := do
   let body := (List.range 2000).map fun i =>
     if i % 2 ==
         0 then s!"-- $\\alpha_\{{i % 7}}$ and $x^2 + \\beta$ {i}" else s!"def d{i} : Nat := {i}"
@@ -371,6 +373,5 @@ def run (check : Check) : IO Unit := do
   shellChecks check
   markdownChecks check
   miscChecks check
-  timing check
 
 end R6M2Math

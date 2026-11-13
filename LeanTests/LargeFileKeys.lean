@@ -312,8 +312,10 @@ def outlineChecks (check : Check) : IO Unit := do
       {(t2 - t1) / 1000} µs, {syms.size} symbols")
   check "large file: the outline task scans in the task, not while it is made" ok d
 
-/-- Runs the checks of this module, reporting each through `check`. -/
-def run (check : Check) : IO Unit := do
+/-- Runs the checks of this module, reporting each through `check`. Each bounds a measured time
+against the small file's, so the module is one timing unit (the timing stage of `scripts/qa.sh`
+runs it). -/
+def timing (check : Check) : IO Unit := do
   let t0 ← IO.monoMsNow
   let (small, big) := (bigState 5000, bigState 500000)
   frameChecks check small big
