@@ -166,6 +166,14 @@ inductive AppJob where
   /-- The file of an `ideil:source/<rel>:<line>:<col>` link of the manual, in IDEiL's own source
   (`Project.OwnSource.locate`, `resolve`; answer: `AppMsg.ownSourceFound`). -/
   | findOwnSource (rel : String) (line : Nat)
+  -- workspace trust (`Ideil/UI/RunTrust.lean`)
+  /-- The trust subjects of `path`, a workspace root (`file = false`: its Lake workspace's root
+  and its repository's top) or a Lean file (`file = true`: its Lake workspace's root, else the
+  file), with their levels (`Project.Trust.subjectsOf`; answer: `AppMsg.trustChecked`). -/
+  | checkTrust (path : System.FilePath) (file : Bool)
+  /-- Record `paths` as trusted, the answer to the prompt's **Trust** (`Project.Trust.grant`;
+  synchronous; answer: `AppMsg.trustGranted`). -/
+  | grantTrust (paths : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

@@ -1,0 +1,159 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.State
+import Ideil.UI.TrustPolicy
+
+/-!
+# The trust prompt and the restricted-mode banner
+
+The surfaces of workspace trust, drawn by IDEiL in both front ends (no native dialog):
+
+* **The prompt** (`trustDialog`, `State.openTrustPrompt`): a modal `Dialog` titled
+  "Trust this folder?" whose body says that the folder can run code when IDEiL checks it and names
+  each subject (`TrustSubject`: the Lake project, the Git repository, or the Lean file, by path),
+  with **Trust** (`Command.trustGrant`: the shell records exactly those subjects) and **Stay
+  restricted** (the dialog's cancel button; Esc too). The message line says the same in one line,
+  so the terminal UI's message line asks as well. Stay restricted writes nothing; the subjects
+  are not asked again in this session (`TrustView.asked`), and the next session asks again.
+* **The banner** (`Banner`): a row under the command bar, across the window, while a subject of
+  the workspace root or of the active Lean file is in restricted mode (`TrustView.bannerShown`):
+  the restricted-mode notice, a **Trust…** button that opens the prompt, and a `×` that closes
+  the banner for those subjects for this session (the command `Workspace: Manage Trust…` still
+  opens the prompt). The cells are drawn here (`Banner.draw`); the GUI draws the same row in
+  pixels (`Ideil.UI.PxTrust`), each control over its cells, so one mouse rule (`Banner.hitAt`)
+  serves both.
+
+The reducer side (the checks, the answers, the grant) is `Ideil/UI/RunTrust.lean`.
+
+## References
+
+* `docs/decisions/WP7-TR7-trust-prompt.md`; VS Code's workspace trust dialog and its
+  restricted-mode banner (`src/vs/workbench/contrib/workspace/browser/workspace.contribution.ts`).
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace TrustPrompt
+
+/-- The prompt's title. -/
+def title : String := "Trust this folder?"
+
+/-- The **Trust** button's label. -/
+def trustLabel : String := "Trust"
+
+/-- The **Stay restricted** button's label. -/
+def stayLabel : String := "Stay restricted"
+
+/-- What `ts` are called in one line: the names, joined (`proj`, `proj, notes.lean`). -/
+def names (ts : Array TrustSubject) : String := ", ".intercalate (ts.map (·.name)).toList
+
+/-- The body of the prompt for subjects `ts`; `why` is an optional first line (what was refused). -/
+def body (ts : Array TrustSubject) (why : String := "") : Array String :=
+  let one := ts.size == 1
+  let what := if ts.all (·.kind == .file) then (if one then "This file" else "These files")
+    else if one then "This folder" else "These folders"
+  let head := if why.isEmpty then #[] else #[why, ""]
+  head ++ #[s!"{what} can run code when IDEiL checks {if one then "it" else "them"}:"] ++
+    ts.map (fun t => s!"  {t.path}  ({t.kind.noun})") ++
+    #["", "Trust only code whose authors you trust. In restricted mode you can read, search",
+      "and edit; Lean, Lake, Git and the folder's blueprint site stay off."]
+
+/-- The prompt for subjects `ts` (`why`: see `body`). The selection starts on **Stay
+restricted**, so Enter alone never trusts. -/
+def trustDialog (ts : Array TrustSubject) (why : String := "") : Dialog :=
+  { title, body := body ts why, sel := 1,
+    buttons := #[(trustLabel, .run .trustGrant), (stayLabel, .cancel)] }
+
+/-- The message line while the prompt is up (the terminal UI reads it as the question). -/
+def question (ts : Array TrustSubject) : String :=
+  s!"Trust {names ts}? Its code runs when IDEiL checks it ({trustLabel} / {stayLabel})"
+
+end TrustPrompt
+
+namespace State
+
+/-- Open the trust prompt for the restricted subjects of the root and the active file (`why`: a
+first line saying what was refused); they count as asked. `none` when nothing is restricted. -/
+def openTrustPrompt? (s : State) (why : String := "") : Option State :=
+  let ts := s.trust.restricted
+  if !s.trust.enabled || ts.isEmpty then none else
+  let fresh := (ts.map fun (t : TrustSubject) => t.path).filter (!s.trust.asked.contains ·)
+  let s := { s with trust := { s.trust with asked := s.trust.asked ++ fresh } }
+  some ({ s.openDialog (TrustPrompt.trustDialog ts why) with
+          message := TrustPrompt.question ts })
+
+/-- The blueprint site of this workspace is refused by workspace trust: its Lake project is known
+to be in restricted mode (`allowed` over `AppJob.serveSite`). With no answer yet the shell's
+chokepoint decides. -/
+def siteRefused (s : State) : Bool :=
+  match s.trust.lakeLevel? with
+  | some t => s.trust.enabled && !allowed t (.io (.serveSite s.blueprint.outDir))
+  | none => false
+
+/-- The first line of the prompt a refused site opens. -/
+def siteWhy : String := "IDEiL serves and shows this folder's blueprint site only once you trust it."
+
+/-- A blueprint open (`o`) refused by workspace trust: it waits for the folder's trust
+(`SiteState.afterTrust?`) and the prompt opens, so the refusal is one press away from the site;
+with nothing to ask (the prompt was answered by another window) the refusal is said. -/
+def trustSiteRefused (s : State) (o : SiteOpen) : State × Array Cmd :=
+  let s := { s with site := { s.site with pending? := none, afterTrust? := some o } }
+  match s.openTrustPrompt? siteWhy with
+  | some s => (s, #[])
+  | none => s.say (Trust.refusal .site)
+
+end State
+
+namespace Banner
+
+/-- The banner's text for subjects `ts`. -/
+def text (ts : Array TrustSubject) : String :=
+  s!"Restricted mode: Lean, Lake, Git and the blueprint site are off for {TrustPrompt.names ts}"
+
+/-- The **Trust…** button's label. -/
+def trustLabel : String := "Trust…"
+
+/-- A control of the banner. -/
+inductive Hit
+  /-- **Trust…**: open the prompt. -/
+  | trust
+  /-- `×`: close the banner for this session. -/
+  | close
+deriving Repr, BEq, Inhabited
+
+/-- The cells of the controls on a banner row `r`: (**Trust…**'s first column, its width, the
+`×`'s column). -/
+def cols (r : Rect) : Nat × Nat × Nat :=
+  let w := trustLabel.length + 2
+  let close := r.x + r.w - min (r.x + r.w) 3
+  (close - min close (w + 2), w, close)
+
+/-- The control under cell (col, row) of layout `l`. -/
+def hitAt (l : Layout) (col row : Nat) : Option Hit :=
+  let r := l.banner
+  if r.isEmpty || row != r.y then none else
+  let (tx, tw, cx) := cols r
+  if tx ≤ col && col < tx + tw then some .trust
+  else if cx ≤ col && col < cx + 2 then some .close else none
+
+/-- Draw the banner of state `s` into its row of layout `l`: the notice on the left, ` Trust… `
+and `×` at the right, in the panel header's style. -/
+def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  let r := l.banner
+  if r.isEmpty then return scr
+  let st := s.theme.panelHeader
+  let mut scr := scr.fill r.y r.x r.w { ch := ' ', style := st }
+  let (tx, tw, cx) := cols r
+  scr := scr.putStr r.y (r.x + 1) (ellipsize (text s.trust.bannerSubjects) (tx - min tx (r.x + 2)))
+    st
+  scr := scr.putStr r.y tx s!" {trustLabel} " { st with underline := true } tw
+  scr := scr.putStr r.y cx "×" st
+  return scr
+
+end Banner
+
+end Ideil.UI

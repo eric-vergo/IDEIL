@@ -1,0 +1,137 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.RunWebJump
+
+/-!
+# Workspace trust: the checks, the prompt's answers, the banner's mouse
+
+The reducer side of the trust prompt and banner (`Ideil/UI/TrustPrompt.lean`). With trust on
+(`TrustView.enabled`, set by the shell at start from `IDEIL_TRUST`):
+
+* **The checks** (`trustKick`, an update hook): every new workspace root (an opened folder, Open
+  Recent, the folder IDEiL started in) and every new active Lean file asks the shell for its
+  subjects (`AppJob.checkTrust`); the answers (`trustCheckedMsg`) fill `TrustView.root?` /
+  `doc?`. There is no migration: a project of the recent list has no trust record until the user
+  answers, so it is asked about on its next open like any new folder.
+* **The prompt** opens from the hook as soon as a restricted subject has not been put to the
+  user in this session and no other dialog or overlay is up (`State.openTrustPrompt?`).
+* **Trust** (`Command.trustGrant`): the shell records the subjects (`AppJob.grantTrust`); the
+  answer (`trustGrantedMsg`) checks the root and the file again, sends `Cmd.docSwitched` (the
+  engine bridge's start path runs again for the active tab and opens the engine) and a git status
+  (`gitKick` asks for one after a `docSwitched`), and runs a blueprint open the refusal kept
+  (`SiteState.afterTrust?`).
+* **Stay restricted** closes the prompt and writes nothing.
+* `Workspace: Manage Trust…` (`trustManage`) opens the prompt for the restricted subjects.
+* **The banner's mouse** (`trustBannerMouse`): **Trust…** opens the prompt, `×` closes the banner.
+
+With trust off nothing here runs: no check is sent, no prompt or banner is shown.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace State
+
+/-- The active tab's file when it is a Lean file the engine would elaborate (absolute; `""`
+otherwise): the file a trust check is about. -/
+def trustDocKey (s : State) : String :=
+  if s.cur.kind != .text || !s.cur.lang.hasEngine || s.cur.isUntitled ||
+    s.doc.path.toString.isEmpty then "" else (s.absPath s.doc.path).toString
+
+/-- Update hook: a check for a new root or active Lean file; the prompt once nothing else is up. -/
+def trustKick (s : State) : State × Array Cmd := Id.run do
+  if !s.trust.enabled then return (s, #[])
+  let mut v := s.trust
+  let mut out : Array Cmd := #[]
+  let root := s.tree.root.toString
+  if root != v.rootAsked then
+    v := { v with rootAsked := root, root? := none }
+    unless root.isEmpty do out := out.push (.io (.checkTrust root false))
+  let doc := s.trustDocKey
+  if doc != v.docAsked then
+    v := { v with docAsked := doc, doc? := none }
+    unless doc.isEmpty do out := out.push (.io (.checkTrust doc true))
+  let s := { s with trust := v }
+  -- the prompt waits for a free screen (no dialog, menu, pick or other mode)
+  if v.toAsk.isEmpty || s.overlay.isSome || s.mode != .normal then return (s, out)
+  match s.openTrustPrompt? with
+  | some s => return (s, out)
+  | none => return (s, out)
+
+/-- `AppMsg.trustChecked`: the answer for the root or the active file (an answer for a path no
+longer asked about is dropped). -/
+def trustCheckedMsg (s : State) (i : TrustInfo) : State × Array Cmd :=
+  let v := s.trust
+  let v := if i.path == v.rootAsked then { v with root? := some i } else v
+  let v := if i.path == v.docAsked then { v with doc? := some i } else v
+  ({ s with trust := v }, #[])
+
+/-- The prompt's **Trust**: record the restricted subjects of the root and the active file. -/
+def trustGrant (s : State) : State × Array Cmd :=
+  let ps := s.trust.restricted.map (·.path)
+  if ps.isEmpty then s.say "Nothing here is in restricted mode" else
+  (s.withMessage s!"Trusting {TrustPrompt.names s.trust.restricted}…", #[.io (.grantTrust ps)])
+
+/-- `AppMsg.trustGranted`: check again, start the engine and git, run a kept blueprint open. -/
+def trustGrantedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array Cmd :=
+  if !ok then
+    s.say "Could not record the trust: no trust file is set (IDEIL_TRUST) or it cannot be written"
+  else
+  let names := ", ".intercalate (ps.map fun p => (System.FilePath.mk p).fileName.getD p).toList
+  -- the answers are asked for again (`trustKick`); until they come the subjects count as trusted
+  let up (i : TrustInfo) : TrustInfo :=
+    { i with subjects := i.subjects.map fun t =>
+               if ps.contains t.path then { t with level := .trusted } else t }
+  let v := s.trust
+  let s := { s with trust := { v with root? := v.root?.map up, doc? := v.doc?.map up,
+                                      rootAsked := "", docAsked := "" } }
+  let s := s.withMessage s!"Trusted {names}: Lean, Lake, Git and the blueprint site are on"
+  let cs : Array Cmd := #[.docSwitched, .redraw]
+  match s.site.afterTrust? with
+  | some o =>
+    let (s, c) := { s with site := { s.site with afterTrust? := none } }.openSite o
+    (s, cs ++ c)
+  | none => (s, cs)
+
+/-- `Workspace: Manage Trust…`: the prompt for the restricted subjects. -/
+def trustManage (s : State) : State × Array Cmd :=
+  if !s.trust.enabled then s.say "Workspace trust is off (IDEIL_TRUST=off): everything runs" else
+  match s.openTrustPrompt? with
+  | some s => (s, #[])
+  | none =>
+    let ts := ((s.trust.root?.map (·.subjects)).getD #[]) ++
+      ((s.trust.doc?.map (·.subjects)).getD #[])
+    if ts.isEmpty then s.say "Nothing here runs code of its own: there is nothing to trust" else
+    s.say s!"Trusted: {TrustPrompt.names ts}"
+
+/-- The mouse on the banner: a left press on **Trust…** opens the prompt, on `×` closes the banner
+for its subjects (this session); elsewhere on the row nothing. `none`: not on the banner. -/
+def trustBannerMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  let l := layout s
+  if l.banner.isEmpty || !l.banner.contains m.col m.row then none else
+  if m.kind != .press || m.button != .left then some (s, #[]) else
+  match Banner.hitAt l m.col m.row with
+  | some .trust => some s.trustManage
+  | some .close =>
+    let ps := s.trust.bannerSubjects.map (·.path)
+    some ({ s with trust := { s.trust with hidden := s.trust.hidden ++ ps } }.withMessage
+      "Restricted mode stays on; Workspace: Manage Trust… asks again", #[.redraw])
+  | none => some (s, #[])
+
+end State
+
+namespace RunTrust
+
+/-- The trust commands; `none`: not ours. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .trustManage => some s.trustManage
+  | .trustGrant => some s.trustGrant
+  | _ => none
+
+end RunTrust
+
+end Ideil.UI
