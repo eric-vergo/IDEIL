@@ -17,6 +17,7 @@ import Ideil.UI.PxTrust
 import Ideil.UI.PxDialog
 import Ideil.UI.PxInfo
 import Ideil.UI.PxWelcome
+import Ideil.UI.PxLibrary
 import Ideil.UI.PxWeb
 import Ideil.UI.PxHover
 import Ideil.UI.PxHelp
@@ -268,7 +269,7 @@ def statusCol? (s : State) (x y : Nat) (l : Layout := layout s) : Option Nat := 
 (Welcome, theme editor, gutter, web toolbar, title bar, trust banner, side bar, tabs, infoview,
 breadcrumbs, panel, image and diff chrome, scrollbars) and the status bar. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
-  PxWelcome.ops s l ++ PxThemeEd.ops s l ++ PxThemeSample.ops s l ++ PxPicker.ops s l ++
+  PxWelcome.ops s l ++ PxLibrary.ops s l ++ PxThemeEd.ops s l ++ PxThemeSample.ops s l ++ PxPicker.ops s l ++
     PxGutter.ops s l ++
   PxWeb.ops s l ++ PxTitle.ops s l ++ PxTrust.ops s l ++ PxSide.ops s l ++ PxTabs.ops s l ++
     PxInfo.ops s l ++
