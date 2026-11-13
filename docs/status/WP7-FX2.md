@@ -57,11 +57,13 @@ time (130–140 ms).
 | 6 | `b0e40bbf` | pointer checks from the first line; one-pass suffix |
 | 7 | `92ac8226` | open: CRLF check, one-pass split, the guard's line count |
 | 8 | `07b19af2`, `f32087ae` | acceptance checks, one per cause |
-| 9 | (this commit) | docs: decision, BUGS, manual chapters, API pages, style |
+| 9 | `d276c012` | docs: decision, BUGS, manual chapters, API pages, style |
+| 10 | `6bfacd06`, `ea11116a` | main merged twice (the Library's and the theme designer's jobs kept beside the outline task's) |
+| 11 | (log) | checks robust under load: each place positioned once, slow frames counted against the small file's; quick gate QA PASS on the merged head |
 
 ## Resume notes
 
-- Next: `qa.sh --quick` in a gate slot; merge main; rebuild; own tests; return.
+- Done: gate passed on the merged head; returned to the integrator.
 - Scratch: `/tmp/fx2-prof/` (scripts `run.sh` parity+sample, `many.sh` typing N keys, `open.sh`, `locked.sh` the
   timing lock, `keys.py`/`keys2.py` per-key numbers, `prof.py` sample profiles), `/tmp/fx2-fuzz/`.
 - Worktrees for the before measurements: `/tmp/fx2-parent` (main `38eb1ff6` plus the ported checks, untracked),
