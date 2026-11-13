@@ -364,16 +364,13 @@ def normScroll (m : ContextMenu) : ContextMenu :=
 def select (m : ContextMenu) (i : Nat) : ContextMenu :=
   { m with sel := min (m.items.size - 1) i }.normScroll
 
-/-- Scroll by `d` rows (a wheel notch, the indicator rows); the selection follows into the
-window, as `QuickPickState.scrollBy`. -/
+/-- Scroll by `d` rows (the wheel, the indicator rows); the selection stays where it is, as
+`QuickPickState.scrollBy` (the pointer's motion selects the row under it). -/
 def scrollBy (m : ContextMenu) (d : Int) : ContextMenu :=
   if !m.overflow then m else
   let rows := max 1 m.bodyRows
   let maxScroll := m.items.size - min m.items.size rows
-  let scroll := min maxScroll (Int.toNat (max 0 (Int.ofNat m.scroll + d)))
-  let sel :=
-    if m.sel < scroll then scroll else if m.sel ≥ scroll + rows then scroll + rows - 1 else m.sel
-  { m with scroll, sel }
+  { m with scroll := min maxScroll (Int.toNat (max 0 (Int.ofNat m.scroll + d))) }
 
 /-- The indicator row under screen cell (col, row): `some false` the `▲` row, `some true` the
 `▼` row; `none` elsewhere (or a menu that does not scroll). -/

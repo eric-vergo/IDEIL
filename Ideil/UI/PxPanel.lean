@@ -161,11 +161,13 @@ def bodyRect (p : PxLayout) : PxRect :=
   ⟨h.x, y, h.w, bot - min bot y⟩
 
 /-- The Problems list's rows in pixels: (first problem shown, rows that fit). The cell
-list keeps the selection inside its 18 point rows; the 22 point rows show a window that holds it. -/
+list keeps the selection inside its 18 point rows; the 22 point rows show a window that holds it,
+unless the wheel moved the view last (`PanelState.listWheel`). -/
 def problemWindow (s : State) (p : PxLayout) : Nat × Nat :=
   let n := (bodyRect p).h / VsM.rowH
   let (sel, sc) := s.panel.listPos.getD (0, 0)
-  let start := max sc (sel + 1 - min (sel + 1) n)
+  -- after the wheel the view is the wheel's, wherever the selection is
+  let start := if s.panel.listWheel then sc else max sc (sel + 1 - min (sel + 1) n)
   (start, n)
 
 /-- The Problems tab's rows as VS Code's markers list: 22 high, the severity codicon

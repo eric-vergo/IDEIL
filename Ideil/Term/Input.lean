@@ -136,6 +136,9 @@ structure Mouse where
   /-- (GUI) A wheel event's size in hundredths of a wheel step as the OS delivered it (a
   trackpad's precise deltas, momentum included); 0: unknown (one step). -/
   amount : Nat := 0
+  /-- (GUI) A wheel event's other axis, in hundredths of a step: the same OS event also moved the
+  axis it does not scroll (only the larger one does); the wheel classifier reads it. 0: none. -/
+  cross : Nat := 0
   /-- (GUI) Where the pointer is inside its cell, in hundredths of the cell's width (0 from the
   terminal and scripted cells): a text press rounds to the nearest glyph boundary. -/
   frac : Nat := 0

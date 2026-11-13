@@ -164,6 +164,15 @@ same monotonic clock. `scripts/trace-stats.py` turns such a log into frame rates
 scroll distances and the layout's movement during a resize, the figures the Feel gates read (the
 line format is in the module docstring of `IdeilGui.FrameTrace`).
 
+Scroll events reach the reducer one by one, each with its own size: `c/ideil_gui_mbtn.c` queues
+every GLFW scroll callback with its offsets, `IdeilGui.Mouse.decode` makes one mouse event of each
+(an event over both axes on its larger axis, the other kept as `Mouse.cross`), `Ideil.UI.update`
+gives it to the wheel's notch-or-trackpad classifier first, and every scrollable surface turns it
+into rows through `State.wheelRows` (`Ideil.UI.Wheel`: VS Code's 50 points a notch, a
+trackpad delta by its points, Option × 5, the remainder carried to the next event). The test hook
+`c/ideil_gui_wheelinj.c` feeds `IDEIL_GUI_INJECT`'s `wheel` lines into GLFW's own scroll input, so
+hidden instances exercise the same path.
+
 # Live Resize
 %%%
 tag := "arch-gui-resize"

@@ -597,21 +597,42 @@ def pressText (s : State) (m : Mouse) (col : Nat) : State :=
       else ⟨p.line, (s.buf.getLine p.line).length⟩
     (s.setBuf (s.buf.setCursor stop)).setAnchor (some ⟨p.line, 0⟩)
 
-/-- Wheel scroll step. -/
-def wheelLines : Nat := 3
+/-- A surface's row height for the wheel, in wheel units (`Wheel.unitsPerPt`): with pixel chrome
+`rowPt` points (`none`: the editor's cell height), in the terminal UI `cell` (`Wheel.cellRowU`:
+three rows a notch, as before). -/
+def wheelUnit (s : State) (rowPt : Option Nat := none) (cell : Nat := Wheel.cellRowU) : Nat :=
+  match s.pxGeom with
+  | some g => match rowPt with
+    | some p => p * Wheel.unitsPerPt
+    | none => max (g.cellH * Wheel.unitsPerPt / 100) 1
+  | none => cell
+
+/-- Surface `sf`, whose rows are `lineU` wheel units high (`wheelUnit`), takes wheel
+event `m`: the rows to move (+ down / right) and the state carrying the remainder
+(`WheelState.take`; `fast := false`: Option does not multiply). Every wheel consumer goes
+through here. -/
+def wheelRows (s : State) (sf : Wheel.Surface) (m : Mouse) (lineU : Nat) (fast : Bool := true) :
+    Int × State :=
+  let (n, w) := s.wheel.take sf m lineU fast
+  (n, { s with wheel := w })
+
+/-- `cur` moved by `d` rows, clamped to `[0, mx]`. -/
+def wheelTo (cur : Nat) (d : Int) (mx : Nat) : Nat := min mx (Int.toNat (Int.ofNat cur + d))
 
 -- horizontal wheel, drag-select auto-scroll
 
-/-- Columns one horizontal wheel step scrolls. -/
-def hwheelCols : Nat := 4
-
-/-- Scroll the editor sideways by `d` columns, clamped to the widest line in view (the next
-key's `ensureVisible` pulls the cursor back into view, as after the vertical wheel). -/
+/-- Scroll the editor sideways by `d` columns, clamped to `maxScrollCol` (the widest line on
+screen, as a resize clamps); the caret may leave the view. -/
 def hscrollBy (s : State) (d : Int) : State :=
-  let h := max s.editorRows 1
-  let mx := (List.range h).foldl (fun m i => max m (s.buf.getLine (s.scrollLine + i)).length) 0
-  let mx := mx - min mx 1
-  s.setScroll s.scrollLine (min mx (Int.toNat (Int.ofNat s.scrollCol + d)))
+  s.setScroll s.scrollLine (min s.maxScrollCol (Int.toNat (Int.ofNat s.scrollCol + d)))
+
+/-- The editor of the focused group takes a horizontal wheel event (the horizontal wheel or
+Shift-wheel): columns of the cell width (`Wheel.cellColU` in the terminal UI). -/
+def wheelCols (s : State) (m : Mouse) : State :=
+  let unit := match s.pxGeom with
+    | some g => max (g.cellW * Wheel.unitsPerPt / 100) 1 | none => Wheel.cellColU
+  let (n, s) := s.wheelRows (.editorCols s.activeGroup) m unit
+  s.hscrollBy n
 
 /-- On every tick: a selection drag held past the text's top / bottom edge scrolls one line and
 extends the selection to the edge row. -/
@@ -685,23 +706,25 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
   -- the horizontal wheel (GUI x-offset; SGR 66/67) and Shift-wheel scroll the editor sideways
   | .wheelLeft | .wheelRight =>
     match region with
-    | some .text | some .gutter =>
-      (s.hscrollBy (if m.kind == .wheelLeft then -(Int.ofNat hwheelCols) else Int.ofNat hwheelCols),
-      #[])
+    | some .text | some .gutter => (if s.cur.kind.isWeb then s else s.wheelCols m, #[])
     | _ => (s, #[])
   | .wheelUp | .wheelDown =>
+    -- a web tab's page scrolls itself (the web view takes the OS events): its text is not shown
+    if s.cur.kind.isWeb && (region == some .text || region == some .gutter) then (s, #[]) else
     if m.mods.shift && (region == some .text || region == some .gutter) then
-      (s.hscrollBy (if m.kind == .wheelUp then -(Int.ofNat hwheelCols) else Int.ofNat hwheelCols),
+      -- sideways: the vertical event's size on the horizontal axis
+      (s.wheelCols { m with kind := if m.kind == .wheelUp then .wheelLeft else .wheelRight },
         #[]) else
-    let d : Int := if m.kind == .wheelUp then -(Int.ofNat wheelLines) else Int.ofNat wheelLines
-    let pane? : Option Focus := match region with
-      | some .text | some .gutter => some .editor
-      | some .sidebar | some .sidebarBorder => some .sidebar
-      | some .infoview | some .infoBorder => some .infoview
-      | some .panel | some .panelHeader => some .panel
+    let pane? : Option (Focus × Wheel.Surface) := match region with
+      | some .text | some .gutter => some (.editor, .editor s.activeGroup)
+      | some .sidebar | some .sidebarBorder => some (.sidebar, .tree)
+      | some .infoview | some .infoBorder => some (.infoview, .infoview)
+      | some .panel | some .panelHeader => some (.panel, .panelBuild)
       | _ => none
     match pane? with
-    | some p => (s.scrollPaneBy p (stepBy d), #[])
+    | some (p, sf) =>
+      let (d, s) := s.wheelRows sf m s.wheelUnit
+      (s.scrollPaneBy p fun cur mx => wheelTo cur d mx, #[])
     | none => (s, #[])
   | .press =>
     if m.button != .left then (s, #[]) else

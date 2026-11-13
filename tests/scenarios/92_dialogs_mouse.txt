@@ -61,11 +61,11 @@ expect IDEiL keys \(Esc closes
 click 3 10
 expect_not IDEiL keys
 expect q\.lean\*
-# Shift-wheel over the text scrolls sideways by 4 columns (SGR 69 = shift + wheel down; the clip marker `«`
-# takes the first cell); the horizontal wheel (SGR 66 = left) scrolls back
+# Shift-wheel over the text (SGR 69 = shift + wheel down) and the horizontal wheel (SGR 66 = left): every
+# line fits the view, so nothing scrolls sideways (the bound is the widest line's end, as in VS Code; the
+# stub checks of LeanTests/Wheel.lean and M1Dialogs scroll a wide file)
 raw \e[<69;20;3M
-expect_row 0 ^   1  «rem t \(p q
-expect_not xtheorem
+expect_row 0 ^   1  xtheorem t
 raw \e[<66;20;3M
 expect_row 0 ^   1  xtheorem t
 # Ctrl-W: the close dialog ([Save] [Discard] [Cancel]); [Cancel] keeps the tab, [Discard] closes it

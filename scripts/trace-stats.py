@@ -27,7 +27,12 @@ frame, the launch's, is left out):
                   the reducer got; distance in points = lines x the cell height; frames per second while
                   scrolling = rate over the bursts of frames whose sl changed; monotone = every change in a
                   gesture (frames less than 300 ms apart) has the same sign, where only changes within 200 ms
-                  of a frame with wheel events count; fwh: the raw GLFW events.
+                  of a frame with wheel events count; fwh: the raw GLFW events. Travel: the change of sl
+                  from the frame before the first wheel event to the last frame, in points, plus the change
+                  of the carried remainder (ft.wrem); posted = GLFW scroll events (fwh), delivered = wheel
+                  events the reducer got (wv); steps = the reducer's sizes summed (a size of 0, a scripted
+                  step, is 1); travel per step = travel / the GLFW offsets' sum (or / steps without fwh):
+                  50 for notches, 10 for precise deltas (GLFW's 0.1 a point).
   resize          live frames: rate and one-refresh share; the editor text x (tx), where document column 0 is
                   drawn (content_x = tx - sc x the cell width: what moves on screen), side bar width (side),
                   infoview width (info), scrollCol (sc) over the drag, and the window widths at which side
@@ -153,6 +158,8 @@ def wheel(fs, refresh):
     """M2: distance per wheel event, frames per second while scrolling, monotone gestures, raw events."""
     per_event, moving, signs, gestures, raw, last_t, prev = [], [], [], [], [], 0, None
     lh, wheel_t = None, None
+    rem = lambda f: float(f.get("wrem", "-")) if f.get("wrem", "-") not in ("-", "") else 0.0
+    start, last, steps, delivered = None, None, 0.0, 0
     for f in fs:
         if f.get("k") != "main":
             continue
@@ -165,6 +172,13 @@ def wheel(fs, refresh):
         raw += [float(w.get("dy", 0)) for w in f.get("fwh", [])]
         if evs:
             wheel_t = t
+            delivered += len(evs)
+            steps += sum((abs(int(w)) or 100) / 100 for w in evs)
+            if start is None:
+                start = prevf if prev is not None else f
+        if start is not None:
+            last = f
+        prevf = f
         if prev is not None:
             dl = sl - prev
             if evs:
@@ -179,7 +193,14 @@ def wheel(fs, refresh):
         prev = sl
     if signs:
         gestures.append(signs)
-    return {"lines_per_event": sorted(set(round(x, 2) for x in per_event)), "events": len(per_event),
+    travel = None
+    if start is not None and lh:
+        travel = round((num(last, "sl") - num(start, "sl")) * lh + rem(last) - rem(start), 2)
+    dy_sum = sum(abs(x) for x in raw)
+    per_step = round(travel / dy_sum, 2) if travel is not None and dy_sum else (
+        round(travel / steps, 2) if travel is not None and steps else None)
+    return {"posted": len(raw), "delivered": delivered, "steps": round(steps, 2), "glfw_dy_sum": round(dy_sum, 4),
+            "travel_pt": travel, "travel_per_step": per_step,"lines_per_event": sorted(set(round(x, 2) for x in per_event)), "events": len(per_event),
             "line_height_pt": lh, "points_per_event": sorted(set(round(x * lh, 1) for x in per_event)) if lh else None,
             "moving": pacing(moving, refresh), "gestures": len(gestures),
             "monotone": all(len(set(g)) == 1 for g in gestures), "glfw_events": len(raw),
@@ -254,6 +275,7 @@ def selftest():
     want = [(r["clock_lean_minus_c_ms"], 2.0), (r["work"]["median"], 3.0), (r["swap"]["median"], 1.0),
             (r["main_pacing"]["one_refresh"], 100.0), (r["wheel"]["lines_per_event"], [3.0]),
             (r["wheel"]["points_per_event"], [54.0]), (r["wheel"]["monotone"], True),
+            (r["wheel"]["travel_pt"], 432.0), (r["wheel"]["steps"], 8.0), (r["wheel"]["delivered"], 8),
             (r["latency"]["input_to_swap_upper"]["median"], 12.33), (r["latency"]["input_to_swap_woken"]["n"], 1),
             (r["latency"]["input_to_swap_lower"]["median"], 5.33), (r["latency"]["callback_to_swap"]["median"], 6.0),
             (r["resize"]["live_frames"], 10), (r["resize"]["side"], [170, 196]),

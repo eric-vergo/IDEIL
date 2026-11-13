@@ -10,6 +10,7 @@ import Ideil.UI.Scratch
 import Ideil.UI.State.Doc
 import Ideil.UI.Terminal
 import Ideil.UI.UiText
+import Ideil.UI.Wheel
 
 /-!
 # Editor state record
@@ -435,6 +436,14 @@ structure State where
   /-- The directory of IDEiL's own source last opened from a manual link
   (`AppMsg.ownSourceFound`; empty: none yet): the status bar names a read-only tab under it. -/
   ownSourceRoot : String := ""
+  -- The wheel (`Ideil/UI/Wheel.lean`; `Reduce.lean` `State.wheelRows`)
+  /-- The wheel's classifier and the remainder carried for the surface that took the last
+  event. -/
+  wheel : WheelState := {}
+  /-- The Welcome page's first row as the wheel left it, and the item selected then
+  (`Welcome.top`): kept while that item stays selected or the selected row is in view; `none`:
+  the page follows the selection. -/
+  welcomeTop? : Option (Nat × Nat) := none
 deriving Inhabited
 
 end Ideil.UI

@@ -135,11 +135,15 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.pressText}
 
-{apiDecl Ideil.UI.State.wheelLines}
+{apiDecl Ideil.UI.State.wheelUnit}
 
-{apiDecl Ideil.UI.State.hwheelCols}
+{apiDecl Ideil.UI.State.wheelRows}
+
+{apiDecl Ideil.UI.State.wheelTo}
 
 {apiDecl Ideil.UI.State.hscrollBy}
+
+{apiDecl Ideil.UI.State.wheelCols}
 
 {apiDecl Ideil.UI.State.dragAutoScroll}
 
