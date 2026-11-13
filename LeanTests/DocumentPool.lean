@@ -1,0 +1,271 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Engine.Pool
+import Ideil.Project.Document
+import Ideil.Project.Trust
+import Ideil.UI.EngineBridge
+import Ideil.UI.EngineWorkers
+import LeanTests.SpawnClass
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+
+/-!
+# The document pool: a worker per open tab
+
+Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
+
+1. **The pool's decisions** (`pure`): keys per document and per project, insertion that replaces,
+   removal, the members no tab holds (`unheld`), the level changes for the shown documents
+   (`levelChanges`), the memory total; the engine label's tail with several workers
+   (`poolDetail`), the view state restored on a return (`restoreDoc`), and the worker list the
+   status bar's hover and *Lean: Show Engine Workers* show.
+2. **The bridge** (`bridge`), with real supervised workers on two loose files: the first file's
+   worker is kept, parked, while the second tab is shown; Back on the first tab reaches the same
+   worker (same process) and shows its finished state with its diagnostics within 1 s, without
+   elaborating it again; the label counts two workers; closing the second tab stops its worker;
+   a SIGKILL of the first file's worker during its next elaboration keeps the diagnostics shown
+   (the label says `stale`, the message line says the worker was restarted), a new worker
+   replaces it, and the quit stops every worker.
+
+Trust is switched off for the bridge part (`Trust.override`): the temporary folder is a loose
+folder this suite creates, and trust is not what it tests.
+-/
+
+namespace LeanTests.DocumentPool
+
+open LeanTests.Support (Check withTempDir)
+open Ideil.UI Ideil.Engine
+
+/-! ## 1. Decisions -/
+
+/-- A stand-in engine (nothing runs). -/
+def nullEngine : Engine where
+  openDoc _ _ := pure ()
+  update _ _ := pure ()
+  status := pure { busy := false, progressLine := none, lastError := none, label := "" }
+  diagnostics := pure #[]
+  goalsAt _ := pure none
+  waitIdle _ := pure true
+  restart := pure ()
+  shutdown := pure ()
+
+/-- An engine whose `memoryMb` is `mb?`. -/
+def memEngine (mb? : Option Nat) : Engine := { nullEngine with memoryMb := pure mb? }
+
+/-- The pool's pure decisions and the bridge's pure helpers. -/
+def pure' (check : Check) : IO Unit := do
+  check "pool: a supervised document is its own key, a per-project engine its root's"
+    (keyFor .perDocument "/w/A.lean" (some "/w") == "/w/A.lean" &&
+     keyFor .perProject "/w/A.lean" (some "/w") == "project:/w" &&
+     keyFor .perProject "/x/L.lean" none == "project:/x/L.lean") ""
+  let m (k : String) (mb? : Option Nat := none) : Pool.Member Nat :=
+    { key := k, engine := memEngine mb?, state := 0 }
+  let (p, r1) := (({} : Pool Nat).insert (m "/a")).1.insert (m "/b")
+  let (p, r2) := p.insert { m "/a" with state := 7 }
+  check "pool: inserting under a kept key replaces the member and hands the old one back"
+    (r1.isNone && r2.map (·.state) == some 0 && p.size == 2 &&
+     (p.find? "/a").map (·.state) == some 7 && p.keys == #["/a", "/b"]) s!"{p.keys}"
+  let (p2, gone) := p.erase "/a"
+  check "pool: erase removes the member and returns it"
+    (gone.isSome && p2.keys == #["/b"] && !p2.contains "/a") s!"{p2.keys}"
+  check "pool: the members no open tab holds"
+    (p.unheld #["/b", "/c"] == #["/a"] && (p.unheld #["/a", "/b"]).isEmpty) ""
+  let lc := p.levelChanges #["/b"]
+  let p3 := lc.foldl (fun q (k, l) => q.setLevel k l) p
+  check "pool: a document not shown is parked, a shown one active, each level sent once"
+    (lc == #[("/a", true)] && (p3.levelChanges #["/b"]).isEmpty &&
+     p3.levelChanges #["/a"] == #[("/a", false), ("/b", true)]) s!"{lc}"
+  let q := ((({} : Pool Nat).insert (m "/a" (some 3000))).1.insert (m "/b" (some 2500))).1
+  let us ← q.usage
+  check "pool: the memory of every member and the total"
+    (us.map (·.mb?) == #[some 3000, some 2500] && Pool.totalMb us == some 5500 &&
+     Pool.totalMb #[] == none) s!"{repr us}"
+  check "label: one worker keeps the worker's own tail; several give their count and total"
+    (EngineBridge.poolDetail " (pid 12) rss=300M" 1 (some 300) == " (pid 12) rss=300M" &&
+     EngineBridge.poolDetail " (pid 12) rss=300M" 3 (some 900) == " (pid 12, 3 workers) rss=900M" &&
+     EngineBridge.poolDetail "" 2 none == " (2 workers)")
+    (EngineBridge.poolDetail " (pid 12) rss=300M" 3 (some 900))
+  let snap : EngineBridge.Local :=
+    { version := 4, lastDiags := #[{ range := ⟨⟨1, 0⟩, ⟨1, 3⟩⟩, severity := .error,
+                                     message := "x" }],
+      openCheckDone := true, projectShown := true, toolchainTag := " [v4.34.1]",
+      lastCheckLabel := some "check: ✓", label := "supervised ✓", wasBusy := false }
+  let cur : EngineBridge.Local := { path := "/a", wasBusy := true, label := "" }
+  let r := EngineBridge.restoreDoc cur snap
+  check "return: the document's view state comes back, the engine is read afresh"
+    (r.version == 4 && r.lastDiags.size == 1 && r.openCheckDone && r.projectShown &&
+     r.toolchainTag == " [v4.34.1]" && r.lastCheckLabel == some "check: ✓" && r.wasBusy &&
+     r.label == "" && r.path == "/a") ""
+  let ws : Array EngineWorker := #[{ file := "/w/src/A.lean", mb? := some 3104, parked := false },
+    { file := "/w/B.lean", mb? := some 2900, parked := true },
+    { file := "/elsewhere/C.lean", mb? := none, parked := true }]
+  let s : State := { engineWorkers := ws, tree := { root := "/w" }, engineLabel := "supervised ✓" }
+  let hov := (EngineWorkers.hoverText s).getD ""
+  check "hover: the workers, their files and memory, and the total"
+    (hov.startsWith "3 engine workers, 6004 MB in total\nsrc/A.lean  3104 MB\nB.lean  2900 MB \
+       (parked)\nC.lean  … (parked)" &&
+     (EngineWorkers.hoverText { s with engineWorkers := #[] }).isNone) hov
+  check "command: Lean: Show Engine Workers lists them on the message line"
+    (EngineWorkers.message s == "3 engine workers, 6004 MB in total: src/A.lean  3104 MB, \
+       B.lean  2900 MB (parked), C.lean  … (parked)" &&
+     EngineWorkers.message { s with engineWorkers := #[] } ==
+       "No engine workers are kept (supervised engine)") (EngineWorkers.message s)
+
+/-! ## 2. The bridge -/
+
+/-- The worker pid in an engine label (`(pid N)` or `(pid N, K workers)`). -/
+def pidIn (label : String) : Option Nat :=
+  match label.splitOn " (pid " with
+  | _ :: rest :: _ => (rest.takeWhile Char.isDigit).toString.toNat?
+  | _ => none
+
+/-- Whether process `pid` is alive. -/
+def alive (pid : Nat) : IO Bool := do
+  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-o", "pid=", "-p", toString pid] }
+    | return false
+  return !o.stdout.trimAscii.isEmpty
+
+/-- What the bridge's polls reported, accumulated: the label, the diagnostics, the messages and
+the worker list. -/
+structure Seen where
+  /-- The last engine label. -/
+  label : String := ""
+  /-- Every label sent. -/
+  labels : Array String := #[]
+  /-- The last diagnostics. -/
+  diags : Option (Array Diag) := none
+  /-- Every diagnostics update. -/
+  diagUpdates : Array (Array Diag) := #[]
+  /-- Every message. -/
+  messages : Array String := #[]
+  /-- The last worker list. -/
+  workers : Option (Array EngineWorker) := none
+
+/-- Polls `hk` with state `s` every 20 ms, folding the updates for `s`'s document into `seen`,
+until `done` holds or `ms` passed; whether it held. -/
+def pollUntil (hk : Hooks) (s : State) (seen : IO.Ref Seen) (done : Seen → Bool)
+    (ms : Nat := 60000) : IO Bool := do
+  let stop := (← IO.monoMsNow) + ms
+  repeat
+    for u in ← hk.poll s do
+      if u.path.any (· != s.doc.path) then continue
+      seen.modify fun v => Id.run do
+        let mut v := v
+        if let some l := u.engineLabel then v := { v with label := l, labels := v.labels.push l }
+        if let some d := u.diagnostics then
+          v := { v with diags := some d, diagUpdates := v.diagUpdates.push d }
+        if let some m := u.message then v := { v with messages := v.messages.push m }
+        if let some w := u.workers then v := { v with workers := some w }
+        return v
+    if done (← seen.get) then return true
+    if (← IO.monoMsNow) ≥ stop then return false
+    IO.sleep 20
+  return false
+
+/-- The document's finished state: the label idle and the one error of the file shown. -/
+def finished (v : Seen) : Bool :=
+  v.label.startsWith "supervised ✓" && (v.diags.map (·.size)) == some 1
+
+/-- The bridge on two loose files (see the module docstring, part 2). -/
+def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let a := tmp / "A.lean"
+  let b := tmp / "B.lean"
+  -- A takes about 3 s to check (the sleep comes before its one error), B checks at once
+  IO.FS.writeFile a "#eval IO.sleep 3000\ndef a : Nat := 1\nexample : a = 2 := rfl\n"
+  IO.FS.writeFile b "def b : Nat := 2\nexample : b = 3 := rfl\n"
+  let load (f : System.FilePath) : IO EditorDoc := do
+    let (doc, buf) ← Ideil.Core.Document.load f
+    return ({ doc, buf } : EditorDoc).withLang
+  let da ← load a
+  let db ← load b
+  let sA : State := { docs := #[da, db], active := 0, cols := 120, rows := 30,
+                      tree := { root := tmp } }
+  let sB : State := { sA with active := 1 }
+  let br ← EngineBridge.new { kind := .supervised, checker := .off } a
+  let hk := EngineBridge.hooks br
+  let seen ← IO.mkRef ({} : Seen)
+  try
+    hk.onOpen sA
+    let okA ← pollUntil hk sA seen finished
+    let pidA? := pidIn (← seen.get).label
+    check "pool bridge: the first file is checked by its worker" (okA && pidA?.isSome)
+      (← seen.get).label
+    -- the second tab
+    seen.set {}
+    hk.onDocSwitched sB
+    let okB ← pollUntil hk sB seen finished
+    let pidB? := pidIn (← seen.get).label
+    check "pool bridge: the second file gets a worker of its own"
+      (okB && pidB?.isSome && pidB? != pidA?) s!"{pidA?} {pidB?}"
+    let pA := pidA?.getD 0
+    let pr ← LeanTests.SpawnClass.waitFor pA LeanTests.SpawnClass.isParked
+    check "pool bridge: the first file's worker is kept, parked, while the second is shown"
+      ((← alive pA) && LeanTests.SpawnClass.isParked pr) s!"{pr}"
+    -- Back
+    seen.set {}
+    let t0 ← IO.monoMsNow
+    hk.onDocSwitched sA
+    let back ← pollUntil hk sA seen finished 10000
+    let backMs := (← IO.monoMsNow) - t0
+    let v ← seen.get
+    check "pool bridge: Back reaches the same worker, finished with its diagnostics, within 1 s"
+      (back && pidIn v.label == pidA? && backMs ≤ 1000) s!"{backMs} ms, {v.labels}"
+    check "pool bridge: nothing is elaborated again on Back (no progress line, no empty list)"
+      (!v.labels.any (·.contains " L") && !v.diagUpdates.any (·.isEmpty)) s!"{v.labels}"
+    let pr ← LeanTests.SpawnClass.waitFor pA (·.any (· ≥ 33))
+    check "pool bridge: the shown document's worker is active again" (pr.any (· ≥ 33)) s!"{pr}"
+    let two ← pollUntil hk sA seen (fun v => v.label.contains "2 workers" &&
+      (v.workers.map (·.size)) == some 2) 5000
+    check "pool bridge: the label counts both workers and the list names both files"
+      (two && ((← seen.get).workers.getD #[]).any (·.file == b.toString)) (← seen.get).label
+    -- close the second tab
+    let sOne : State := { sA with docs := #[da], active := 0 }
+    let pB := pidB?.getD 0
+    let closed ← pollUntil hk sOne seen (fun _ => false) 600
+    let stopDeadline := (← IO.monoMsNow) + 10000
+    while (← alive pB) && (← IO.monoMsNow) < stopDeadline do
+      discard <| hk.poll sOne
+      IO.sleep 50
+    check "pool bridge: closing a tab stops its worker, the other is kept"
+      (!closed && !(← alive pB) && (← alive pA) &&
+        (← br.sh.pool.get).keys == #[a.toString]) s!"{(← br.sh.pool.get).keys}"
+    -- the worker dies during its next elaboration: an edit, then SIGKILL 1 s later
+    seen.set { diags := some ((← seen.get).diags.getD #[]) }
+    let text := "#eval IO.sleep 3000\ndef a : Nat := 1\nexample : a = 2 := rfl\n-- edited\n"
+    let sEd : State := sOne.modifyDoc fun d => { d with buf := Ideil.Core.Buffer.ofString text }
+    hk.onDocChanged sEd
+    let busy ← pollUntil hk sEd seen (·.label.startsWith "supervised ⟳") 10000
+    IO.sleep 1000
+    let tKill ← IO.monoMsNow
+    discard <| Ideil.Rt.IO.sysKill pA.toUInt64 9
+    let shownBefore := ((← seen.get).diags.map (·.size)).getD 0
+    let again ← pollUntil hk sEd seen (fun v => (pidIn v.label).any (· != pA)) 10000
+    let respawnMs := (← IO.monoMsNow) - tKill
+    let done ← pollUntil hk sEd seen finished 60000
+    let v ← seen.get
+    check "pool bridge: a killed worker is replaced for its document"
+      (busy && again && done && respawnMs ≤ 5000) s!"{respawnMs} ms, {v.labels}"
+    check "pool bridge: its diagnostics stay, marked stale, until the new worker is idle"
+      (shownBefore == 1 && !v.diagUpdates.any (·.isEmpty) &&
+        v.labels.any (·.contains " stale") && !v.label.contains "stale")
+      s!"{v.diagUpdates.map (·.size)} {v.labels}"
+    check "pool bridge: the message line says the worker was restarted"
+      (v.messages.contains EngineBridge.workerRestartedMessage) s!"{v.messages}"
+    let pNew := (pidIn v.label).getD 0
+    hk.onQuit
+    check "pool bridge: the quit stops every worker" (!(← alive pNew) && !(← alive pA)) ""
+  catch e =>
+    hk.onQuit
+    check "pool bridge: no exception" false (toString e)
+
+/-- Every check of the module. -/
+def run (check : Check) : IO Unit := do
+  pure' check
+  let old ← Ideil.Project.Trust.override.get
+  Ideil.Project.Trust.override.set (some .off)
+  try bridge check finally Ideil.Project.Trust.override.set old
+
+end LeanTests.DocumentPool

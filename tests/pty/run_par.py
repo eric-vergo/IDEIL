@@ -198,22 +198,10 @@ class Recorder(unittest.TextTestResult):
         self._rec(test, "unexpected success")
 
 
-def pin_toolchain():
-    """Set ELAN_TOOLCHAIN to the repository's toolchain (its lean-toolchain, the one IDEiL is built
-    with) unless the caller set it: a `lean` started outside any project (the external engine on a
-    standalone file) then needs no network lookup of elan's default channel (14 s on a slow link, and
-    parallel lookups time out). Projects are unaffected: IDEiL runs a project's own toolchain by its
-    path (Ideil.Project.binDir), not through elan."""
-    if not os.environ.get("ELAN_TOOLCHAIN"):
-        with open(os.path.join(os.path.dirname(os.path.dirname(HERE)), "lean-toolchain"), encoding="utf-8") as f:
-            os.environ["ELAN_TOOLCHAIN"] = f.read().strip()
-
-
 def worker(ids_file, out_json, log_path):
     """Run the test ids in `ids_file` (one per line, in order) and write their records as JSON."""
     with open(ids_file, encoding="utf-8") as f:
         ids = [l.strip() for l in f if l.strip()]
-    pin_toolchain()
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     by_id = {t.id(): t for t in discover()}

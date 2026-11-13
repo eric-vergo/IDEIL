@@ -152,7 +152,6 @@ exit $fail
 }
 
 if [ -n "$one" ]; then flow "$one"; fi
-export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 lake build ideil-gui >/dev/null || { echo "gui-regress: FAIL (build)"; exit 1; }
 export GUI_DRIVE_NOBUILD=1
 all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click"; [ "$idle" = 1 ] && all="$all idle_cpu"

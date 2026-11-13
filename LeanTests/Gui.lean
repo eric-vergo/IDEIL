@@ -42,6 +42,7 @@ import LeanTests.V2Theme
 import LeanTests.B1Blueprint
 import LeanTests.B4Docs
 import LeanTests.B6Scratch
+import LeanTests.Books
 import LeanTests.M1Dialogs
 import LeanTests.M2Mouse
 import LeanTests.M3Menus
@@ -509,6 +510,7 @@ def main : IO UInt32 := do
   B4Docs.run ck
   -- the scratchpad (LeanTests/B6Scratch.lean)
   B6Scratch.run ck
+  Books.run ck  -- Open in Scratchpad from a book's code block (LeanTests/Books.lean)
   -- dialogs, popups, find bar (LeanTests/M1Dialogs.lean)
   M1Dialogs.run ck
   -- scrollbars, gutter, status, tabs, panel, tree (LeanTests/M2Mouse.lean)

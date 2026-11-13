@@ -6,6 +6,7 @@ import Ideil.UI.PxFrame
 import Ideil.UI.RunChrome
 import Ideil.UI.MathView  -- the `math:<i>` targets
 import Ideil.UI.VM.Types
+import Ideil.UI.EngineWorkers
 
 /-!
 # Named mouse targets
@@ -208,8 +209,13 @@ def tooltipText (name : String) : Option String :=
 def tooltip? (s : State) (l : Layout := layout s) : Option (String × PxRect) := do
   let (x, y) ← s.hoverPt
   if s.nowMs < s.hoverSince + tooltipDelay || s.drag.isSome || s.overlay.isSome then none
-  let (n, r) ← (targets s l).reverse.find? fun (n, r) => r.contains x y && (tooltipText n).isSome
-  return ((tooltipText n).getD "", r)
+  let (n, r) ← (targets s l).reverse.find? fun (n, r) => r.contains x y && (tipOf s n).isSome
+  return ((tipOf s n).getD "", r)
+where
+  /-- `tooltipText`, and the status bar's engine item: its kept workers and their memory
+  (`EngineWorkers.hoverText`, several lines). -/
+  tipOf (s : State) (n : String) : Option String :=
+    if n == "status:engine" then EngineWorkers.hoverText s else tooltipText n
 
 /-- The tooltip's box and ops. -/
 def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
@@ -217,8 +223,10 @@ def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
   let some p := l.px | return #[]
   let m := s.uiMetrics
   let th := s.theme
-  let w := m.widthPt 13 400 t + 16
-  let h := m.lineBox 13 + 8
+  -- a tooltip of several lines (the engine item's worker list) is as wide as its widest line
+  let ls := (t.splitOn "\n").toArray
+  let w := ls.foldl (fun a ln => max a (m.widthPt 13 400 ln)) 0 + 16
+  let h := m.lineBox 13 * ls.size + 8
   let side := r.x + r.w ≤ p.activity.x + p.activity.w
   let (bx, by0) := if side then (r.x + r.w + 6, r.y + (r.h - min r.h h) / 2)
     else
@@ -229,8 +237,9 @@ def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
   let bg := match (th.get .hover).bg with | .default => th.tabActiveBg | c => c
   let bd := match (th.get .hoverBorder).fg with | .default => th.borderLine | c => c
   let fg := match (th.get .hover).fg with | .default => th.editor.fg | c => c
-  #[.shadow bx by0 w h (.rgb 0 0 0) 4 8 36, .rect bx by0 w h bg 4, .stroke bx by0 w h bd 1 4,
-    .text (bx + 8) (by0 + 4) t 13 fg]
+  let box : Array ChromeOp :=
+    #[.shadow bx by0 w h (.rgb 0 0 0) 4 8 36, .rect bx by0 w h bg 4, .stroke bx by0 w h bd 1 4]
+  box ++ (ls.zipIdx.map fun (ln, i) => .text (bx + 8) (by0 + 4 + i * m.lineBox 13) ln 13 fg)
 
 /-- The targets file's lines: `name x y w h` (points; names have no spaces) for the targets `ts` of
 state `s` (by default its own). -/

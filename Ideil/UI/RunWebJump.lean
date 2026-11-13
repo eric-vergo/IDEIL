@@ -8,6 +8,8 @@ import Ideil.UI.RunBlueprint
 import Ideil.UI.RunWeb
 import Ideil.UI.Chrome
 import Ideil.Core.Path
+import Ideil.Core.Url
+import Ideil.UI.RunScratch
 import Ideil.UI.TrustPrompt
 
 /-!
@@ -19,6 +21,11 @@ import Ideil.UI.TrustPrompt
   `.lake/packages/*`); a bare `lean:Name` is a `decl`; any other URL says it is not a
   Lean link. With two editor groups and the web tab focused, the file opens in the other group.
   A page's link acts only right after a press in that page (`WebGate.admit`, `webTabEvent`).
+* **Open in Scratchpad** (`lean:scratch/<code>`, percent-encoded, at most
+  `Scratch.linkMaxBytes`): the code goes into the Scratchpad's input, newlines kept, and the
+  Scratchpad gets the focus; nothing runs until Enter, which runs it after the last command of
+  the active Lean file (with two groups and the web tab focused, the other group's, as for a
+  jump). The bundled books' code blocks carry these links (`Ideil.Project.BookLinks`).
 * **The toolbar's `Lean`** (`webLean`; the detached window's strip button too): the
   declarations the page documents, read from the built page (`AppJob.pageDecls`, the
   `data-lean-decls` anchors, asked when a site page loads): the node the URL's fragment names (a
@@ -63,6 +70,8 @@ inductive Jump where
   /-- `ideil:source/<path>:<line>:<col>`: a file of IDEiL's own source (the manual's API
   reference), opened read-only (`Project.OwnSource`). -/
   | ownSource (path : String) (line col : Nat)
+  /-- `lean:scratch/<code>`: put `code` into the Scratchpad's input (it is not run). -/
+  | scratch (code : String)
 deriving Repr, BEq, Inhabited
 
 /-- Percent-decoding (UTF-8); the text unchanged when malformed. -/
@@ -92,10 +101,18 @@ def sourcePos? (s : String) : Option (String × Nat × Nat) :=
   | _ => none
 
 /-- `lean:decl/<Name>`, `lean:source/<path>:<line>:<col>`, `lean:<Name>`,
-`ideil:source/<path>:<line>:<col>`; `none` for any other URL. -/
+`ideil:source/<path>:<line>:<col>`, `lean:scratch/<code>` (code that is empty, longer than
+`Scratch.linkMaxBytes` or not percent-encoded UTF-8 is refused); `none` for any other URL. -/
 def parse? (url : String) : Option Jump :=
   if url.toLower.startsWith "ideil:source/" then
     (sourcePos? (url.drop 13).toString).map fun (p, l, c) => .ownSource p l c
+  else
+  if url.toLower.startsWith Scratch.linkPrefix then
+    match Url.percentDecode (url.drop Scratch.linkPrefix.length).toString with
+    | some code =>
+      if code.trimAscii.isEmpty || code.utf8ByteSize > Scratch.linkMaxBytes then none
+      else some (.scratch code)
+    | none => none
   else
   if !url.toLower.startsWith "lean:" then none else
   let rest := (url.drop 5).toString
@@ -124,6 +141,10 @@ def sitePage? (base url : String) : Option String :=
   let rel := pctDecode (pg.drop base.length).toString
   let rel := if rel.isEmpty || rel.endsWith "/" then rel ++ "index.html" else rel
   if rel.startsWith "/" || (rel.splitOn "/").contains ".." then none else some rel
+
+/-- The message after a page's code went into the Scratchpad. -/
+def scratchFilledMsg : String :=
+  "The code is in the Scratchpad: Enter runs it after the active Lean file's last command"
 
 /-- The answer of `Lean` on a page that documents no declaration. -/
 def noDeclMsg : String :=
@@ -194,6 +215,15 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
   | some (.ownSource p l _) =>
     let (s, c) := s.toOtherGroupForJump
     (s.withMessage s!"Opening IDEiL's source {p}:{l}…", c.push (.io (.findOwnSource p l)))
+  | some (.scratch code) =>
+    -- with a split the other group's file gives the context the code runs in
+    let (s, c) := s.toOtherGroupForJump
+    let (s, c2) := s.scratchFill code
+    -- only the missing Lean file is told here: the engine label still names the web tab's
+    -- engine until the next poll, and Enter says itself why it cannot run
+    let msg := if s.scratchBlocked? == some RunScratch.needsLeanTabMsg then
+      RunScratch.needsLeanTabMsg else RunWebJump.scratchFilledMsg
+    (s.withMessage msg, c ++ c2)
   | none => s.say s!"Not a Lean link: {url}"
 
 /-- `AppMsg.ownSourceFound`: open the file of IDEiL's own source read-only at its line (`root`

@@ -43,8 +43,10 @@ private def firstLine (s : String) : String :=
 /-- `poll` for a tab without an engine: say so once. -/
 def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdate) := do
   -- no open tab needs the engine (a tab's language changed away from Lean): it is shut down
-  -- (its worker exits); a Lean tab later creates a new one (`switchOp`)
-  if !anyEngineTab s && !(← br.sh.opBusy.get) && (← br.sh.engine.get).isSome then
+  -- (its worker exits); a Lean tab later creates a new one (`switchOp`). A kept engine is the
+  -- pool's to stop (`poolUpkeep`)
+  let pooled := (← br.sh.engineTag.get).any fun (k, _) => (poolSharing k).isSome
+  if !anyEngineTab s && !pooled && !(← br.sh.opBusy.get) && (← br.sh.engine.get).isSome then
     runOp br fun eng? => do
       if let some e := eng? then e.shutdown
       br.sh.engine.set none
@@ -96,6 +98,92 @@ def supervisedDetail (label : String) : String :=
 /-- The message while a references request waits for the file to be checked. -/
 def refsWaitMessage : String := "Finding references when the file is checked…"
 
+/-- `cur` (the state `onDocSwitched` reset for the document switched to) with the per-document
+view state of `snap`, the same document's `Local` when its tab was left: the versions and the text
+its kept engine holds, its diagnostics, its labels, its project and check bookkeeping. The engine
+is read afresh on the next poll (`wasBusy`), as after any switch. -/
+def restoreDoc (cur snap : Local) : Local :=
+  { cur with
+    version := snap.version, sentLines := snap.sentLines, lastDiags := snap.lastDiags,
+    openCheckDone := snap.openCheckDone, kernelRetries := snap.kernelRetries,
+    checkWanted := snap.checkWanted, armed := snap.armed, staleUntilIdle := snap.staleUntilIdle,
+    projectShown := snap.projectShown, toolchainTag := snap.toolchainTag,
+    projectWarning := snap.projectWarning, lastKernelLabel := snap.lastKernelLabel,
+    lastCheckLabel := snap.lastCheckLabel }
+
+/-- The engine label's tail with several kept workers: the active worker's pid, how many workers
+are kept and their memory together, ` (pid N, K workers) rss=TM`; `single` (the active worker's own
+` (pid N) rss=NM`) with one worker or none. -/
+def poolDetail (single : String) (workers : Nat) (totalMb? : Option Nat) : String :=
+  if workers ≤ 1 then single else
+  let pid := match single.splitOn " (pid " with
+    | _ :: rest :: _ => ((rest.splitOn ")").headD "")
+    | _ => ""
+  let head := if pid.isEmpty then s!" ({workers} workers)" else s!" (pid {pid}, {workers} workers)"
+  match totalMb? with
+  | some t => s!"{head} rss={t}M"
+  | none => head
+
+/-- The message when a document's worker stopped and a new one took its place. -/
+def workerRestartedMessage : String :=
+  "Engine worker stopped and was restarted: the diagnostics shown are from before, \
+    until the file is checked again"
+
+/-- How often (ms) the bridge reads the pool's memory for the status bar (the workers' own
+samples are refreshed every few seconds by their watchdogs). -/
+def memoryPollMs : Nat := 2000
+
+/-- How often (ms) the bridge checks the pool against the open tabs (`poolUpkeep`). -/
+def upkeepMs : Nat := 250
+
+/-- The documents of the open tabs of both editor groups that would use an engine (absolute
+paths), and those shown in a group (each group's active tab). -/
+def openEngineDocs (s : State) : IO (Array String × Array String) := do
+  let need (d : EditorDoc) := d.kind == .text && d.lang.hasEngine && !d.readOnly &&
+    d.doc.loadError.isNone && !d.isUntitled
+  let groups := #[(s.docs, s.active)] ++ (s.other?.map fun g => #[(g.docs, g.active)]).getD #[]
+  let mut held := #[]
+  let mut shown := #[]
+  for (docs, active) in groups do
+    for h : i in [0:docs.size] do
+      let d := docs[i]
+      if need d then
+        let k := (← docKey d.doc.path).toString
+        held := held.push k
+        if i == active then shown := shown.push k
+  return (held, shown)
+
+/-- The pool against the open tabs, at most every `upkeepMs`: the engine of a document no tab
+holds any more is shut down (closing a tab stops its worker), and each kept engine gets its level:
+active while its document is shown in an editor group, parked otherwise (`Engine.setParked`).
+Nothing while an op is in flight, so the active engine is never taken from under it. -/
+def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local := do
+  if now < loc.lastUpkeepMs + upkeepMs || (← br.sh.opBusy.get) then return loc
+  let loc := { loc with lastUpkeepMs := now }
+  let pool ← br.sh.pool.get
+  if pool.size == 0 then return loc
+  let (held, shown) ← openEngineDocs s
+  for key in pool.unheld held do closeMember br key
+  for (key, parked) in (← br.sh.pool.get).levelChanges shown do
+    if let some m := (← br.sh.pool.get).find? key then
+      m.engine.setParked parked
+      br.sh.pool.modify (·.setLevel key parked)
+  return loc
+
+/-- The kept workers and their memory (`EngineUpdate.workers`), when they changed since `loc`
+last sent them, at most every `memoryPollMs`; and the total for the engine label. -/
+def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
+    IO (Local × Option (Array EngineWorker)) := do
+  if now < loc.lastMemMs + memoryPollMs then return (loc, none)
+  let pool ← br.sh.pool.get
+  let us ← pool.usage
+  let loc := { loc with lastMemMs := now }
+  if us == loc.workersSent then return (loc, none)
+  -- each worker under the path its tab shows (the key is the canonical one)
+  let shown (k : String) := ((pool.find? k).map (·.state.shown)).getD k
+  return ({ loc with workersSent := us },
+    some (us.map fun u => { file := shown u.key, mb? := u.mb?, parked := u.parked }))
+
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
 def stallMs : Nat := 10000
@@ -115,7 +203,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let cfg := br.cfg
   let mut loc ← br.loc.get
   if loc.noEngine then
-    let base ← pollNoEngine br s loc
+    br.loc.set (← poolUpkeep br s loc now)
+    let base ← pollNoEngine br s (← br.loc.get)
     -- the Build panel and the blueprint mirror also for tabs without an engine
     let loc0 ← br.loc.get
     let (loc1, d?, firstDone) ← pollBuild br s loc0
@@ -138,11 +227,24 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- 0. the active tab changed: open it once no op is in flight
   if loc.switchWanted && !(← br.sh.opBusy.get) then
     let epoch ← br.sh.opEpoch.get
-    loc :=
-      { loc with switchWanted := false, pending := none, version := 0, switchEpoch := epoch + 1,
-                      sentLines := s.buf.lines }
+    -- the document's kept engine, if the pool has one, and its view state from when it was left
+    -- (a per-document key needs no workspace root)
+    let key ← docKey loc.path
+    let pool ← br.sh.pool.get
+    let kept? := (poolKey loc.kind key none).bind pool.find?
+    let kept? := kept?.filter (·.state.kind == loc.kind)
+    match kept?.bind (·.state.snap) with
+    | some snap =>
+      loc := { restoreDoc loc snap with switchWanted := false, pending := none,
+                                        version := snap.version + 1, switchEpoch := epoch + 1,
+                                        sentLines := s.buf.lines }
+    | none =>
+      loc :=
+        { loc with switchWanted := false, pending := none, version := 0, switchEpoch := epoch + 1,
+                        sentLines := s.buf.lines }
     if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
-    runOp br (switchOp br loc.kind loc.path (stateText s))
+    runOp br (switchOp br loc.kind loc.path (stateText s) (version := loc.version))
+  loc ← poolUpkeep br s loc now
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
   -- 1. scheduled or forced restart
   if let some t := loc.restartAt then
@@ -150,9 +252,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       -- unsent edits ride along with the restart
       let edited := loc.pending.isSome
       let v := loc.version + 1
+      -- a supervised worker that died is replaced for this document only; its last diagnostics
+      -- stay, marked stale, until the new worker has checked the file
+      let died := loc.kind == .supervised && loc.shownError.isSome
+      if died then out := { out with message := some workerRestartedMessage }
       -- `shownError` stays: the old error is still in the refs until the restart
       -- op clears it, and must not be re-announced as a new one
-      loc := { loc with restartAt := none, pending := none, version := v, sentLines := s.buf.lines }
+      loc := { loc with restartAt := none, pending := none, version := v, sentLines := s.buf.lines,
+                        staleUntilIdle := loc.staleUntilIdle || died }
       let text := stateText s
       runOp br fun eng? => do
         match eng? with
@@ -202,6 +309,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- a one-shot engine note (`worker restarted at N MB`)
   if let some n := st?.bind (·.note?) then
     if out.message.isNone then out := { out with message := some n }
+    -- the watchdog replaced the worker (memory, a loop that did not stop): the same stale rule
+    if n.startsWith "worker restarted" then loc := { loc with staleUntilIdle := true }
   let err := (st?.bind (·.lastError)) <|> (← br.sh.opError.get)
   let busy := opBusy || switching || loc.pending.isSome || (st?.map (·.busy)).getD false
   if busy && !loc.wasBusy then
@@ -222,6 +331,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       out :=
         { out with checkLabel := some "check: n/a (external)" }
     else out := { out with checkLabel := some "check: -" }
+    -- a document back on its kept engine shows its labels as they were
+    if let some k := loc.lastKernelLabel then out := { out with kernelLabel := some k }
+    if let some c := loc.lastCheckLabel then out := { out with checkLabel := some c }
   if err != loc.shownError then
     -- recovered: drop the stale "engine error" message
     if err.isNone && s.message.startsWith "engine error" then
@@ -232,6 +344,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       let auto := loc.kind != .embedded && loc.armed && loc.restartAt.isNone
       if auto then
         loc := { loc with armed := false, restartAt := some (now + cfg.autoRestartDelayMs) }
+        -- what the document showed before the worker stopped stays until its replacement is idle
+        if loc.kind == .supervised then loc := { loc with staleUntilIdle := true }
       let hint := if auto then " (restarting in 1 s)"
         else s!" ({KeyMap.keyName cfg.gui .restartEngine} restarts)"
       -- the goals will not be updated by this engine: no `(updating…)`
@@ -243,8 +357,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let progressTag := progressTagOf progress? err.isSome
   -- the worker's pid and RSS after the label (`View.statusText` drops them when the bar
   -- is narrow)
+  let (loc', workers?) ← poolMemory br loc now
+  loc := loc'
+  if workers?.isSome then out := { out with workers := workers? }
   let detail := if loc.kind == .supervised then
-    (st?.map fun st => supervisedDetail st.label).getD "" else ""
+    poolDetail ((st?.map fun st => supervisedDetail st.label).getD "") loc.workersSent.size
+      (Engine.Pool.totalMb loc.workersSent)
+    else ""
   -- a supervised engine that is still being created after `stallMs` (its
   -- `lake` children or the worker blocked, e.g. by a macOS permission prompt), or a worker
   -- that never said `hello`: `supervised ○ (worker not responding: …)` and one message
@@ -256,7 +375,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if creatingStalled && !loc.stallShown && out.message.isNone then
     out := { out with message := some s!"Engine: {Engine.Supervised.stalledNote}" }
   loc := { loc with stallShown := creatingStalled }
-  let label := s!"{loc.kind.name} {mark}{progressTag}{loc.toolchainTag}{detail}"
+  -- the replacement of a worker that stopped is idle: its diagnostics are read (step 4)
+  if loc.staleUntilIdle && !busy && err.isNone then
+    loc := { loc with staleUntilIdle := false }
+    -- the restart message has done its job: the message line shows the cursor's diagnostic again
+    if s.message == workerRestartedMessage && out.message.isNone then
+      out := { out with message := some "" }
+  let staleTag := if loc.staleUntilIdle then " stale" else ""
+  let label := s!"{loc.kind.name} {mark}{progressTag}{staleTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
     loc := { loc with label }
     out := { out with engineLabel := some label }
@@ -266,7 +392,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if finished && err.isNone then loc := { loc with armed := true }
     let due := if busy then now - loc.busySinceMs ≥ cfg.progressiveAfterMs
       else finished || now - loc.lastDiagPollMs ≥ cfg.idlePollMs
-    if due then
+    -- a replaced worker's document keeps its last diagnostics until the new worker is idle
+    if due && !loc.staleUntilIdle then
       let ds ← eng.diagnostics
       loc := { loc with lastDiagPollMs := now }
       if finished || ds != loc.lastDiags then
@@ -453,9 +580,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending.isSome) then
       navOut := navOut.push { path := u.path, message := some "Rename cancelled: the file changed" }
     else navOut := navOut.push u
+  -- the labels this document shows, kept with it for a return (`restoreDoc`)
+  if let some k := out.kernelLabel then loc := { loc with lastKernelLabel := some k }
+  if let some c := out.checkLabel then loc := { loc with lastCheckLabel := some c }
   br.loc.set loc
-  let empty := out.engineLabel.isNone && out.diagnostics.isNone && out.goalsText.isNone &&
-    out.goals.isNone && out.infoStale.isNone &&
+  let empty := out.engineLabel.isNone && out.workers.isNone && out.diagnostics.isNone &&
+    out.goalsText.isNone && out.goals.isNone && out.infoStale.isNone &&
     out.message.isNone && out.kernelLabel.isNone && out.checkLabel.isNone && out.build.isNone &&
     out.semTokens.isNone && out.symbols.isNone &&
     out.declStatus.isNone && out.progressLine.isNone && out.audit.isNone &&

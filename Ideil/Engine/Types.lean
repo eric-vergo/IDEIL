@@ -637,6 +637,11 @@ structure Engine where
   threads at utility's priority, `Ideil.Rt.Qos`); `false` makes it active again
   (user-initiated's priority, how a worker starts). Non-blocking; nothing for the other engines. -/
   setParked : Bool → IO Unit := fun _ => pure ()
+  /-- The resident memory (MB) of the process this engine runs its document in, as last sampled
+  (the supervised engine's watchdog samples its worker every few seconds); `none` before the
+  first sample and for the engines without a process of their own. Non-blocking: reads state
+  only. -/
+  memoryMb : IO (Option Nat) := pure none
 
 /-! ### Scratchpad answers -/
 

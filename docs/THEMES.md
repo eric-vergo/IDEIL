@@ -124,6 +124,14 @@ editor.text = default
   `git.diffRemovedTextBg`, `git.treeAdded`, `git.treeModified`, `git.treeDeleted`,
   `git.treeUntracked`, `git.treeIgnored`, `git.treeConflict`, `terminal.text`, `terminal.cursor`,
   `terminal.selectionBg`. Every other slot is drawn.
+- Which front end draws a slot is part of its metadata (`ThemeSlot.drawnIn`, see "The theme
+  designer's metadata" below). Drawn by the terminal only: `chrome.border`, `chrome.borderActive`,
+  `chrome.helpBorder` (cell borders the GUI leaves blank). Drawn only by the GUI in cells
+  (`IDEIL_PX_CHROME=off`): `panel.edge` and `panel.findEdge` (the pixel chrome draws the panel and
+  the find widget as cards). Drawn by the GUI only: `infoview.goal`, `infoview.hyp`,
+  `infoview.turnstile`, `infoview.case` (the terminal keeps its own goal styles), `editor.cursor`
+  and the sixteen `terminal.*` ANSI colours (the terminal shows its own), and the chrome the pixel
+  painters draw.
 - Drawn since WP3-U4: `panel.progress` (the gutter's `▎` from the line elaboration is at down to
   the end of the file; Dark+ `#E09030`, 16 colours `std:3`, Light+ `#B86E00`) and `diag.lens*`
   (the error lens text after a line: the whole style is used, italic included; Dark+
@@ -633,6 +641,30 @@ outside the original 74, which older `theme.conf` files do not list:
 | `terminal.brightMagenta` | `ansiBrightMagenta` (extra) |
 | `terminal.brightCyan` | `ansiBrightCyan` (extra) |
 | `terminal.brightWhite` | `ansiBrightWhite` (extra) |
+
+## The theme designer's metadata
+
+`Ideil/UI/ThemeSlot.lean` gives every slot (`ThemeSlot.info`, read off the painters):
+
+- **Tab** (`tab`): Editor, Syntax, Workbench, Widgets, Status and Git, Info and Panel, Terminal,
+  by what the slot paints (`panel.progress` is on Editor, `chrome.success` on Info and Panel,
+  `editor.abbrevFg` on Syntax). Palette (the seeds) and Check (the audit) hold no slot.
+- **Subheading** (`heading`) inside the tab, in the designer's order (`headings`): Editor has Text
+  and gutter, Current line and selection, Highlights, Guides and whitespace, Overlays; Syntax has
+  Keywords, Names, Literals, Comments, Plain text; Workbench has Title and command bar, Activity
+  bar, Side bar, Tabs, Breadcrumbs, Lists, Borders, Scrollbars, Toolbars, Text and accents; Widgets
+  has Popups and quick pick, Widgets and find, Inputs, Buttons, Menus, Completion, Hover,
+  Notifications, Peek; Status and Git has Status bar, Diagnostics, Messages, Error lens, Git
+  marks, Diff, Git tree; Info and Panel has Infoview, Panel; Terminal has Terminal, ANSI colours,
+  Bright ANSI colours.
+- **What it paints** (`paints`): text, a mark (a line, border, guide, icon or caret: a 3:1 contrast
+  target instead of 4.5:1), a surface, or text or a mark on its own surface.
+- **Surfaces** (`surfaces`, `surface`): the backgrounds its foreground is drawn on, the usual one
+  first; a slot with its own surface lists itself first. Code text lists the editor, the current
+  line, the selection, find and bracket matches and the diff lines.
+- **Front ends** (`drawnIn`, `drawn`, `guiOnly`, `terminalOnly`): the GUI with its pixel chrome,
+  the GUI in cells, the terminal. A slot read only as the fallback of another (`tabActiveBg` under
+  an unset `chrome.widget`) counts as drawn.
 
 ## Where the pixel chrome takes its colours (round 5 V3)
 

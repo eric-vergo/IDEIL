@@ -29,3 +29,5 @@ tag := "api-Ideil.Core.Url-defs"
 %%%
 
 {apiDecl Ideil.Core.Url.percentDecode}
+
+{apiDecl Ideil.Core.Url.percentEncode}

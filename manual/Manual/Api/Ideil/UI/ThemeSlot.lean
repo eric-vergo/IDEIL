@@ -30,6 +30,16 @@ tag := "api-Ideil.UI.ThemeSlot-types"
 
 {apiDecl Ideil.UI.ThemeSlot}
 
+{apiDecl Ideil.UI.ThemeSlot.Tab}
+
+{apiDecl Ideil.UI.ThemeSlot.Paints}
+
+{apiDecl Ideil.UI.ThemeSlot.FrontEnd}
+
+{apiDecl Ideil.UI.ThemeSlot.Reach}
+
+{apiDecl Ideil.UI.ThemeSlot.Info}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeSlot-defs"
@@ -46,3 +56,43 @@ tag := "api-Ideil.UI.ThemeSlot-defs"
 {apiDecl Ideil.UI.ThemeSlot.ofKey?}
 
 {apiDecl Ideil.UI.ThemeSlot.index}
+
+{apiDecl Ideil.UI.ThemeSlot.Tab.all}
+
+{apiDecl Ideil.UI.ThemeSlot.Tab.label}
+
+{apiDecl Ideil.UI.ThemeSlot.Tab.isVirtual}
+
+{apiDecl Ideil.UI.ThemeSlot.Paints.usesFg}
+
+{apiDecl Ideil.UI.ThemeSlot.Paints.usesBg}
+
+{apiDecl Ideil.UI.ThemeSlot.Paints.isText}
+
+{apiDecl Ideil.UI.ThemeSlot.FrontEnd.all}
+
+{apiDecl Ideil.UI.ThemeSlot.Reach.has}
+
+{apiDecl Ideil.UI.ThemeSlot.info}
+
+{apiDecl Ideil.UI.ThemeSlot.tab}
+
+{apiDecl Ideil.UI.ThemeSlot.heading}
+
+{apiDecl Ideil.UI.ThemeSlot.paints}
+
+{apiDecl Ideil.UI.ThemeSlot.surfaces}
+
+{apiDecl Ideil.UI.ThemeSlot.surface}
+
+{apiDecl Ideil.UI.ThemeSlot.drawnIn}
+
+{apiDecl Ideil.UI.ThemeSlot.drawn}
+
+{apiDecl Ideil.UI.ThemeSlot.guiOnly}
+
+{apiDecl Ideil.UI.ThemeSlot.terminalOnly}
+
+{apiDecl Ideil.UI.ThemeSlot.onTab}
+
+{apiDecl Ideil.UI.ThemeSlot.headings}

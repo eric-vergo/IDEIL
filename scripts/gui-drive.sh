@@ -39,8 +39,6 @@ script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [ -f "$script" ] || { echo "gui-drive: no script $1" >&2; exit 2; }
 shift
 cd "$root" || exit 2
-export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
-prefix="$(lean --print-prefix 2>/dev/null)"; [ -n "$prefix" ] && export PATH="$prefix/bin:$PATH"
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-drive: SKIP (not macOS)"; exit 0; }
 bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/ideil-gui}"
 [ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || lake build ideil-gui >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }

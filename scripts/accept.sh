@@ -84,6 +84,7 @@ summary() {
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; build) pat='Build completed|error' ;;
     trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;  # TR8
+    elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
 }
@@ -164,6 +165,21 @@ add_rows() {
 [ ${#free[@]} -gt 0 ] && add_rows "$P" "${free[@]}"
 # the bundle test and mac-smoke's locked part need a bundle of this tree: assembled above, or reused
 for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = docs-bundle ] && [ "${RES[$i]}" = FAIL ] && bundle_bad=1; done
+
+# TR5 begin: the suites under a scratch ELAN_HOME whose default is another toolchain than the checkout's
+# (scripts/elan-default-check.sh: qa.sh --quick, which runs the pty suite, and the engine suite; the real
+# ELAN_HOME only read). After the lock-free checks and alone: it runs the same suites in this checkout (their
+# lake builds, the engine suite's output folder).
+if [ "$built" = 1 ] && want elan-default && ! reused elan-default; then
+  ta=$(now)
+  if ELAN_DEFAULT_OUT="$L/elan-default" bash scripts/elan-default-check.sh >"$L/elan-default.log" 2>&1; then
+    row elan-default PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary elan-default "$L/elan-default.log")" "$L/elan-default.log" "$ta" "$(now)"
+    IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-elan-default "$L/elan-default.log"
+  else
+    row elan-default FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(summary elan-default "$L/elan-default.log")" "$L/elan-default.log" "$ta" "$(now)"
+  fi
+fi
+# TR5 end
 
 # ------------------------------------------------------------------ 3. the locked tail
 TL="$L/tail"; mkdir -p "$TL"; TJ="$TL/jobs.tsv"; : >"$TJ"; tail=()

@@ -12,6 +12,7 @@ set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # a crashing run writes no crash dump
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE" || exit 2
+source scripts/env.sh  # the checkout's toolchain first on PATH, never elan's default
 SECS="${1:-600}"
 [ $# -gt 0 ] && shift
 lake build --wfail ideil-fuzz >/dev/null || { echo "fuzz-long: the build failed" >&2; exit 2; }
