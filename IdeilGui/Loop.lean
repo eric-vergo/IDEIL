@@ -563,7 +563,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if sh.st.pxGeom.isSome then sh := { sh with st := sh.st.syncTabScroll.syncPanePts }
   -- and the stacked toasts.
   if sh.st.pxGeom.isSome then sh := { sh with st := PxDialog.noteMessage sh.st }
-  let t := guiTitle sh.st
+  let t := Ideil.Term.Screen.safeText (guiTitle sh.st)  -- a file name's markers
   if t != sh.shownTitle then
     b.setTitle t
     sh := { sh with shownTitle := t }

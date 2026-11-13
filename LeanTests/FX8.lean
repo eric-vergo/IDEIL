@@ -5,6 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.Tree
 import Ideil.Project.Search
 import Ideil.UI.WebPolicy
+import IdeilGui.Stub
+import IdeilGui.Loop
 import LeanTests.Support
 
 /-!
@@ -21,13 +23,18 @@ out, a dangling link, a link cycle, a chain of links leading out and a link to a
 skipped, and the scan ends. Replace in Files (`Search.replaceOnDisk`) writes through a link inside
 and refuses a file whose link was swapped to point outside after the search.
 
+**Names drawn by the pixel chrome** (`Screen.safeText` in the GUI's text op, its measurement
+and the window title): a file whose name holds U+202E shows the marker `⇄` in the tab, the
+Explorer, the Problems panel, the breadcrumbs and the title, and the character itself is never
+drawn; a name without such characters is drawn as it is.
+
 **A web tab's shown location** (`WebLocation.shown`) stays raw when its decoded text would hold
 an invisible formatting character, as it does for control and bidirectional characters.
 -/
 
 namespace LeanTests.FX8
 
-open LeanTests.Support (Check withRtTempDir)
+open LeanTests.Support (Check withRtTempDir guiDoc)
 open Ideil.UI
 
 /-- Run `sh -c script` in `cwd` (links are made with `ln -s`: the toolchain has no call for it). -/
@@ -142,8 +149,54 @@ def webShown (check : Check) : IO Unit := do
   check "FX8 web location: ordinary escapes still decode"
     (WebLocation.shown (base ++ "It%27s%20%C3%BC/") [base] == "/It's ü/") ""
 
+/-- The texts one frame of the stub GUI shell with pixel chrome draws (`ui text` lines, their
+text as Lean wrote it) and the window titles it set, for `st`. -/
+def drawn (st : State) : IO (Array String × Array String) := do
+  let r ← IdeilGui.Stub.new 120 33
+  r.pixRef.set (1440, 1200)
+  r.dpiRef.set 200
+  r.fontRef.set 12
+  let pb := { IdeilGui.Stub.backend r with pixelChrome := true }
+  let some _ ← IdeilGui.step pb {} { st := { st with pxGeom := none } } | return (#[], #[])
+  let log ← IdeilGui.Stub.take r
+  return (log.filter (·.startsWith "ui text"), log.filter (·.startsWith "title "))
+
+/-- The name `ab‮cd.lean` (U+202E after `ab`) open in a tab, listed in the Explorer, with a
+Problems row (its text holds U+202E too) and the breadcrumbs. -/
+def bidiState (name : String) : State :=
+  let s := guiDoc ("/w/" ++ name : String) "def a := 1 -- \u202E\n" 120 33
+  let s := { s with tree := (s.tree.setChildren "/w" #[(name, false)] 20).1,
+                    panel := { s.panel with tab := .problems } }
+  s.prepareFrame
+
+/-- A file name holding U+202E is drawn with its marker on every pixel-chrome surface. -/
+def shownNames (check : Check) : IO Unit := do
+  let name := "ab\u202Ecd.lean"
+  let (texts, titles) ← drawn (bidiState name)
+  let marked := "ab⇄cd.lean"
+  let rawIn (l : String) : Bool := l.contains '\u202E' || (l.splitOn "\\u202e").length > 1 ||
+    (l.splitOn "\\u{202e}").length > 1
+  check "FX8 shown names: U+202E is never drawn by the pixel chrome"
+    (!texts.isEmpty && !texts.any rawIn) s!"{texts}"
+  let withName := texts.filter fun l => (l.splitOn marked).length > 1
+  check "FX8 shown names: the tab, the Explorer, Problems and the breadcrumbs show the marker"
+    (withName.size ≥ 4) s!"{withName.size}: {texts}"
+  check "FX8 shown names: the window title shows the marker"
+    (titles.any (fun l => (l.splitOn marked).length > 1) && !titles.any rawIn) s!"{titles}"
+  -- a plain name draws exactly as before: the same lines with the plain name's own text
+  let (plain, _) ← drawn (bidiState "abcd.lean")
+  check "FX8 shown names: a plain name is drawn as it is"
+    ((plain.filter fun l => (l.splitOn "abcd.lean").length > 1).size ≥ 4) s!"{plain}"
+  -- the shared function and the measurement agree with the cells
+  let m : UiMetrics := {}
+  check "FX8 safeText: markers as in the cells; measured as drawn"
+    (Ideil.Term.Screen.safeText "a\u202Eb\u200Bc" == "a⇄b▯c" &&
+      Ideil.Term.Screen.safeText "plain é ⊢" == "plain é ⊢" &&
+      m.width 13 400 "a\u202Eb" == m.width 13 400 "a⇄b") ""
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
+  shownNames check
   webShown check
   inside check
   walks check
