@@ -183,6 +183,9 @@ def main : IO UInt32 := do
     ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
     -- TH6 end
+    -- TH7 begin
+    ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
+    -- TH7 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -737,6 +740,9 @@ def main : IO UInt32 := do
   -- TH5 end
   -- TH5b begin
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
+  -- TH7 begin
+  ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
+  -- TH7 end
   -- TH5b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"

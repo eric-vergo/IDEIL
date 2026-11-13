@@ -413,6 +413,9 @@ pending	Theme designer's recipe kept	theme-editor
 # TH6 begin
 pending	Theme designer in pixels	theme-editor
 # TH6 end
+# TH7 begin
+pending	Theme designer's Check page	theme-editor
+# TH7 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp
