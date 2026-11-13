@@ -1,0 +1,7 @@
+# SECURITY S-11, end to end (tests/gui/t1b.sh flow recover): edit ok.lean and leave it unsaved; the
+# runner waits for the recovery copy in the scratch settings folder, then kills the app with SIGKILL.
+resize 140 40
+wait 500
+type -- unsaved by the recovery flow
+expect dirty = true
+wait 120000
