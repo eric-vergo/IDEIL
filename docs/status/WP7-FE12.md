@@ -23,11 +23,14 @@ Model: Opus. Spec: `docs/PLAN-7.md` §3.1 FE12, `docs/research/round7/VSCODE-PAR
 | Step | Commit | What |
 |---|---|---|
 | 0 | `5f57a88e` | worktree set up; status file |
-| 1 | `see git log` | scroll state, `PxTile.dy`, the frame (ops while scrolled, `Screen.extra`), the reducer's drawn row, the trace's `sp=` and trace-stats |
-| 2 | | `LeanTests/PixelScroll.lean`; FE5's editor wheel checks and the trace line check read points now |
-| 3 | | decision file, FEATURES row, architecture (UiChrome, Gui) and guide (Window), the M2 trace row (`parity.py`) and the `wheel-trackpad-60` scenario |
+| 1 | `b2a572f9` | scroll state, `PxTile.dy`, the frame (ops while scrolled, `Screen.extra`), the reducer's drawn row, the trace's `sp=` and trace-stats |
+| 2 | `f35396b0` | `LeanTests/PixelScroll.lean`; FE5's editor wheel checks and the trace line check read points now |
+| 3 | `c4b9037e`, `40d94460`, `10853d5f`, `40e622e1` | decision file, FEATURES row, architecture (UiChrome, Gui) and guide (Window), the M2 trace row (`parity.py`) and the `wheel-trackpad-60` scenario |
 
-## Evidence so far
+| 4 | `2927ee8d` | main `5a111536` merged (TH14, PV3, BP13; clean); Non-Lean chapter and API pages regenerated (no change) |
+| 5 | `2780536a` | the M2 traces before and after |
+
+## Evidence
 
 - `ideil-gui-test`: 3985 passed, 0 failed (the `R6B5aHit` digests and `PxEmbed`'s 13 checks unchanged, nothing
   re-pinned). Planted fault (the reducer's drawn-row reading removed): `FAIL: pixel scroll hit: a press on a drawn
@@ -61,3 +64,18 @@ Offsets were monotone in every run. The distances were already right before (FE5
 is that the text now moves by the event's points in every frame instead of jumping a whole row when enough has
 accumulated. M2's "≥ 110 frames/s while moving" was not met under this load (99.0); it is the parity runner's
 report-only row.
+
+## Gate
+
+- First `qa.sh --quick` (before the merge): every stage ok but `docs` (`docs-coverage`: the FEATURES row had no
+  section in `manual/coverage.tsv`; fixed in `40e622e1`); `engine-unit` passed on its retry.
+- On the merged head `2780536a` (main `5a111536`): `lake build --wfail` of `Ideil`, `IdeilGui`, `ideil-gui`,
+  `ideil-gui-test`, `ideil-test`, `ideil-engine-test`; `ideil-gui-test`: 4003 passed, 0 failed; `qa.sh --quick`:
+  `QA PASS (quick, 355s)`, every stage ok, `engine-unit` on its retry (B6 `evalScratch` timed out under load, as in
+  FE11's and FE9b's runs; this package does not touch the engine). Load average 18 to 25.
+- Not run (the end batch): `scripts/accept.sh` (the GUI smoke and regression with goldens, the bundle, the engine
+  suite in full, idle CPU, the home guard), `scripts/parity.sh` as a whole.
+
+## State
+
+Done; handed back for landing.
