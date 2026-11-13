@@ -346,7 +346,12 @@ def welcomeMouse (run : Command → State → State × Array Cmd) (s : State) (m
     Option (State × Array Cmd) :=
   if s.cur.kind != .welcome || s.overlay.isSome || s.mode != .normal then none else
   let l := layout s
-  if !(Welcome.area l).contains m.col m.row then none else
+  -- the wheel anywhere on the pixel page (a point between its rows has no cell)
+  let onPage := match m.kind, m.pt with
+    | .wheelUp, some (x, y) | .wheelDown, some (x, y) =>
+      (PxWelcome.area? s l).any (·.contains x y)
+    | _, _ => false
+  if !onPage && !(Welcome.area l).contains m.col m.row then none else
   let s := { s.refreshWelcome with focus := .editor }
   match m.kind with
   | .press =>
