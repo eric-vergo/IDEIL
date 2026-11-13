@@ -17,9 +17,9 @@ after it, a small link `lean:scratch/<the block's code, percent-encoded>` labell
 IDEiL: the page's style shows them only under `<html data-lean-links>`, which IDEiL's web view
 sets on every page it shows.
 
-The code of a block is its text with the tags dropped, the hover boxes Verso puts inside a block
-(`<span class="hover-container">…</span>`: an example's messages) left out, and the character
-references decoded. A block whose code is empty or longer than `Scratch.linkMaxBytes` gets no
+The code of a block is its text with the tags dropped, what Verso puts inside a block that is not
+code left out (`hiddenClasses`: the hover boxes with an example's messages, the tactic states),
+and the character references decoded. A block whose code is empty or longer than `Scratch.linkMaxBytes` gets no
 link. Rewriting a page twice changes nothing the second time (a page with the style already in
 it is returned as it is).
 
@@ -141,8 +141,18 @@ def decodeEntities (s : String) : String := Id.run do
     | _ => out := out ++ "&" ++ p
   return out
 
+/-- The classes of the elements Verso puts inside a code block that are not code: the hover
+boxes with an example's messages and the tactic states shown when a tactic is clicked. -/
+def hiddenClasses : List String := ["hover-container", "hover-info", "tactic-state"]
+
+/-- The classes in the `class` attribute of the tag `tag` (its whole text, `<` to `>`). -/
+def classes (tag : String) : List String :=
+  match tag.splitOn " class=\"" with
+  | _ :: rest :: _ => (((rest.splitOn "\"").headD "").splitOn " ").filter (!·.isEmpty)
+  | _ => []
+
 /-- The code of a block: the text of `b`'s bytes `[i, j)` (the block's content) with the tags
-dropped, the elements of class `hover-container` left out, the references decoded. -/
+dropped, the `span`s of a class in `hiddenClasses` left out, the references decoded. -/
 def blockCode (b : ByteArray) (i j : Nat) : String := Id.run do
   let mut out : ByteArray := .empty
   let mut k := i
@@ -150,7 +160,7 @@ def blockCode (b : ByteArray) (i j : Nat) : String := Id.run do
     if b[k]! == 60 then  -- `<`
       let e := tagEnd b k
       let tag := String.fromUTF8? (b.extract k e) |>.getD ""
-      if opens b k "span" && (tag.splitOn "hover-container").length > 1 then
+      if opens b k "span" && (classes tag).any hiddenClasses.contains then
         k := closeOf b e "span"
       else k := e
     else

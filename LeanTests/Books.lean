@@ -35,7 +35,7 @@ open Ideil.Core Ideil.UI Ideil.Project
 open LeanTests.Support (Check evs hasJob)
 
 /-- A page in Verso's markup: a code block with an example's messages inside it (a hover box with
-its own nested `code`), character references, and inline code. -/
+its own nested `code`), a tactic with its goal state, character references, and inline code. -/
 def page : String :=
   "<html><head><title>T</title></head><body><p>Text with <code class=\"hl lean inline\">" ++
   "x</code>.</p><code class=\"hl lean block\" data-lean-context=\"c\"><span class=\"keyword " ++
@@ -43,12 +43,15 @@ def page : String :=
   "<span class=\"hover-container\"><span class=\"hover-info messages\"><code class=\"verso-" ++
   "message information\"><span class=\"text\">42</span></code></span></span><span>f</span>" ++
   "</span><span class=\"inter-text\"> : Nat := 6 &lt;&lt;&lt; 1 &amp;&amp;&amp; 7\n</span>" ++
+  "<span class=\"tactic\"><label for=\"tactic-state-1\"><span>by</span></label><input " ++
+  "type=\"checkbox\" class=\"tactic-toggle\" id=\"tactic-state-1\"><span class=\"tactic-state\">" ++
+  "<span class=\"goal\">⊢ True</span></span></span><span> trivial\n</span>" ++
   "<span>#eval</span><span class=\"inter-text\"> </span><span>f</span>\n</code>" ++
   "<p>after</p><code class=\"hl lean block\"><span class=\"inter-text\">  \n</span></code>" ++
   "</body></html>"
 
 /-- The code of the first block of `page`, as the link must carry it. -/
-def pageCode : String := "def f : Nat := 6 <<< 1 &&& 7\n#eval f"
+def pageCode : String := "def f : Nat := 6 <<< 1 &&& 7\nby trivial\n#eval f"
 
 /-- The code carried by the `n`-th link of a rewritten page, decoded. -/
 def linkCode? (html : String) (n : Nat) : Option String :=
@@ -73,7 +76,7 @@ def run (check : Check) : IO Unit := do
   -- 2. the page rewrite
   let (out, n) := BookLinks.addScratchLinks page
   check "Books addScratchLinks: one link (the blank block gets none)" (n == 1) s!"{n}"
-  check "Books the link's code: no hover box, references decoded, newlines kept"
+  check "Books the link's code: no hover box, no tactic state, references decoded, newlines kept"
     (linkCode? out 0 == some pageCode) s!"{linkCode? out 0}"
   check "Books the link follows the block's own end tag (nested code inside skipped)"
     ((out.splitOn "#eval</span><span class=\"inter-text\"> </span><span>f</span>\n</code><div \
@@ -93,6 +96,15 @@ def run (check : Check) : IO Unit := do
     ((BookLinks.addScratchLinks s!"<code class=\"hl lean block\">{big}</code>").2 == 0) ""
   check "Books references: numeric, hex, unknown kept"
     (BookLinks.decodeEntities "&#60;&#x3E;&quot;&bogus;&amp" == "<>\"&bogus;&amp") ""
+  -- the GUI flow's fixture page is what the writer makes of its raw page
+  let fx ← IO.FS.readFile "tests/fixtures/web/book-page.html"
+  let raw := (fx.replace BookLinks.style "").splitOn "<div class=\"ideil-scratch-link\">"
+  let raw := match raw with
+    | [a, b] => a ++ "</div>".intercalate ((b.splitOn "</div>").drop 1)
+    | _ => ""
+  check "Books tests/fixtures/web/book-page.html is the writer's output for its raw page"
+    (BookLinks.addScratchLinks raw == (fx, 1) &&
+      linkCode? fx 0 == some "def triple (n : Nat) : Nat := 3 * n\n#eval triple 14") ""
   -- 3. refused links
   check "Books lean:scratch/: empty, blank, malformed or too long refused"
     (RunWebJump.parse? Scratch.linkPrefix == none &&

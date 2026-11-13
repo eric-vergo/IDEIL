@@ -213,7 +213,11 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
     -- with a split the other group's file gives the context the code runs in
     let (s, c) := s.toOtherGroupForJump
     let (s, c2) := s.scratchFill code
-    (s.withMessage ((s.scratchBlocked?).getD RunWebJump.scratchFilledMsg), c ++ c2)
+    -- only the missing Lean file is told here: the engine label still names the web tab's
+    -- engine until the next poll, and Enter says itself why it cannot run
+    let msg := if s.scratchBlocked? == some RunScratch.needsLeanTabMsg then
+      RunScratch.needsLeanTabMsg else RunWebJump.scratchFilledMsg
+    (s.withMessage msg, c ++ c2)
   | none => s.say s!"Not a Lean link: {url}"
 
 /-- `AppMsg.ownSourceFound`: open the file of IDEiL's own source read-only at its line (`root`
