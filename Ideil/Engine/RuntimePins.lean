@@ -60,7 +60,8 @@ def readPins (dir : System.FilePath) : IO (Array Pin) := do
   let out ← IO.Process.output
     { cmd := "/usr/bin/shasum", args := #["-a", "256"] ++ paths.map (·.toString) }
   if out.exitCode != 0 then return #[]
-  let sums := (out.stdout.splitOn "\n").filterMap fun l => (l.splitOn " ").head?.filter (·.length == 64)
+  let sums := (out.stdout.splitOn "\n").filterMap fun l =>
+    (l.splitOn " ").head?.filter (·.length == 64)
   if sums.length != libNames.size then return #[]
   (libNames.zip sums.toArray).mapM fun (n, h) => do
     return { name := n, bytes := (← (dir / n).metadata).byteSize.toNat, sha256 := h }

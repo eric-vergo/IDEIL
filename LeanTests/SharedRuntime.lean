@@ -179,7 +179,8 @@ def worker (check : Check) : IO Unit := withTempDir fun tmp => do
   let w ← workerCommand (libDir? := some (tmp / "swapped"))
   check "EN9 fallback: another library in a library's place gives the built-in engine"
     (!w.shared && w.note?.any (fun n =>
-      (n.splitOn "libLake_shared.dylib is not the one IDEiL was built with").length > 1)) s!"{w.note?}"
+      (n.splitOn "libLake_shared.dylib is not the one IDEiL was built with").length > 1))
+    s!"{w.note?}"
   let (dFall, note?, _) ← runWith file w
   check "EN9 fallback: the built-in engine's diagnostics, the message on its first status"
     (msgs dFall == msgs dStatic && note? == w.note?) s!"{msgs dFall} {note?}"

@@ -1021,6 +1021,10 @@ pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav 
 navigation requests against a real server (`LeanTests.ExternalNav`); `--auto-blueprint` only the
 auto-blueprint extractor's, with its fixture builds (`LeanTests.AutoBlueprint`). -/
 def main (args : List String) : IO UInt32 := do
+  if let "--lake-reuse-probe" :: "--late" :: "--serve-precompiled" :: v :: files := args then
+    return ← LeanTests.LakeReuseProbe.runLate (some (v == "true")) files
+  if let "--lake-reuse-probe" :: "--late" :: files := args then
+    return ← LeanTests.LakeReuseProbe.runLate none files
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
