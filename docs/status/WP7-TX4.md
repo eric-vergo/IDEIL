@@ -43,6 +43,15 @@ LeAnTeX: `/Users/eric/Github/LeAnTeX` at `370b7f8` (its pushed `main`), required
 - Goldens (`gui-regress.sh --flow golden`): the nine non-math ones at 0 px; the two math ones re-baselined.
 - Timings: `docs/decisions/WP7-TX4-lean-math.md` section 4.
 
+## Gate
+
+- Merged head (main `985659ae`, FX7 and TH5b/TH6/EN9 in): `lake build --wfail` of `Ideil`, `IdeilGui`, `ideil-gui`,
+  `ideil-gui-product`, `ideil-gui-test`, `ideil-test`, `ideil-engine-test`, `ideil-engine`; `ideil-gui-test` 4211
+  passed, 0 failed; `math_parity.sh` PASS; `qa.sh --quick`: `QA PASS (quick, 805s)`, retried alone and passed:
+  `gui-test`, `gui-test-home` (time cap under load), `engine-unit` (B6 `evalScratch`). Load average 20 to 37.
+- Not run (end batch): `scripts/accept.sh`, the full `gui-smoke.sh` and `gui-regress.sh` (run here: the golden flow,
+  `math_parity`, and the smoke flows `m1_math`, `m2_math`, `m2_markdown`, `m2_verso`, `m2_error`, `markdown`).
+
 ## Resume notes
 
 - `.lake/packages/leantex`, `manual/.lake/packages/leantex`, `proofs/.lake/packages/leantex`: clones of the local
