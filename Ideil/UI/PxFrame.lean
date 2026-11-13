@@ -388,7 +388,8 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   -- the formulas LeAnTeX laid out first, under everything else drawn over the tiles (where the
   -- formulas' bitmaps are drawn)
   let vts := viewTiles ts
-  let over := scr.formulas.flatMap (formulaOps p pts vts) ++ placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
+  let over := scr.formulas.flatMap (formulaOps p pts vts) ++
+    placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
     PxChrome.ops s l ++ scr.decos.flatMap decoOf ++ borderOps s p ++
     PxChrome.overlayOps s l ++ PxChrome.caretOps s l ++ part.getD #[]
   let chrome := under ++ #[ChromeOp.tiles] ++ over

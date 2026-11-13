@@ -211,7 +211,8 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
         let place := if prevB && !nextB then 5 else if !prevB && nextB then 9 else 1
         let clip := some (l.text.x, l.text.y, l.text.w, l.text.h)
         match s.mathSized? sp with
-        | some z => scr := { scr with formulas := scr.formulas.push (s.texDraw z x y n 1 place clip) }
+        | some z =>
+          scr := { scr with formulas := scr.formulas.push (s.texDraw z x y n 1 place clip) }
         | none =>
           let d : ImageDraw := { src := .mem key, x, y, w := n, h := 1, place, clip }
           scr := { scr with images := scr.images.push d }
@@ -500,7 +501,8 @@ def drawMarkdown (scr : Screen) (s : State) (l : Layout) (src : System.FilePath)
           | some z =>
             scr := { scr with formulas := scr.formulas.push (s.texDraw z dx dy dw dh place clip) }
           | none =>
-            let d : ImageDraw := { src := .mem key, x := dx, y := dy, w := dw, h := dh, place, clip }
+            let d : ImageDraw :=
+              { src := .mem key, x := dx, y := dy, w := dw, h := dh, place, clip }
             scr := { scr with images := scr.images.push d }
     let cur := s.focus == .editor && i == s.buf.cur.line
     for x in [0:min row.size w] do

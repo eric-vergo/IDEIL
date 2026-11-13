@@ -68,7 +68,8 @@ private def fillChecks (check : Check) : IO Unit := do
   let one := (PathFill.mask bar v 10 6).getD .empty
   let two := (PathFill.mask (bar ++ " " ++ bar) v 10 6).getD .empty
   check "fill: overlapping parts count once (non-zero rule), at their anti-aliased edges too"
-    (one.data == two.data && one.data.any (fun b => 0 < b && b < 200)) s!"{one.data.toList} {two.data.toList}"
+    (one.data == two.data && one.data.any (fun b => 0 < b && b < 200))
+    s!"{one.data.toList} {two.data.toList}"
   let circ := "M50 0 A50 50 0 1 1 50 100 A50 50 0 1 1 50 0 Z"
   let m := (PathFill.mask circ { vbW := 100, vbH := 100, w := 100, h := 100 } 100 100).getD .empty
   let area := (total m).toFloat / 255
@@ -117,7 +118,9 @@ def opsOf (tex : String) (display : Bool := false) : Option TexMath.Sized :=
 private def opsChecks (check : Check) : IO Unit := do
   match opsOf "\\frac{a}{b}" with
   | some z =>
-    let glyphs := z.ops.filterMap fun | .glyph x y c f _ col _ _ => some (x, y, c, f, col) | _ => none
+    let glyphs := z.ops.filterMap fun
+      | .glyph x y c f _ col _ _ => some (x, y, c, f, col)
+      | _ => none
     let rules := z.ops.filter fun | .rule .. => true | _ => false
     check "ops: a fraction is two glyphs of Math-Italic and a rule, in the ink"
       (glyphs.size == 2 && rules.size == 1 &&
@@ -175,7 +178,8 @@ private def opsChecks (check : Check) : IO Unit := do
   check "ops: the twenty faces as glyph faces 3 to 22, in KaTeX's file names"
     (TexMath.faces.size == 20 && TexMath.faces[0]! == (3, "KaTeX_AMS-Regular.woff2") &&
       TexMath.faceOf "Main-Regular" == 11) s!"{TexMath.faces}"
-  check "ops: keys carry their formula" (TexMath.ofKey? (TexMath.key "x^2" true) == some ("x^2", true))
+  check "ops: keys carry their formula"
+    (TexMath.ofKey? (TexMath.key "x^2" true) == some ("x^2", true))
     ""
 
 /-! ## 4. The reducer -/
@@ -194,7 +198,8 @@ private def reducerChecks (check : Check) : IO Unit := do
     ((s.mathShown? sp0) matches some (.tex ..) &&
       !(s.mathRequests.2.any (·.tex == "x^2"))) s!"{s.mathRequests.2.map (·.tex)}"
   check "auto: its cells come from its laid-out width (`x²` is two cells' worth)"
-    (s.mathCells sp0 == 2 && (s.lineMap 0).cells < "-- the square $x^2$ here".length) s!"{s.mathCells sp0}"
+    (s.mathCells sp0 == 2 && (s.lineMap 0).cells < "-- the square $x^2$ here".length)
+    s!"{s.mathCells sp0}"
   check "auto: a formula LeAnTeX rejects goes to KaTeX"
     (s.mathRequests.2.map (·.tex) == #["\\frac{a}"]) s!"{s.mathRequests.2.map (·.tex)}"
   let sb := (s.cur.math.on 3).find? (·.display)
@@ -291,7 +296,8 @@ private def shellChecks (check : Check) : IO Unit := do
   let fonts := (TexMath.faces.map (·.2)).all fun f => f.endsWith ".woff2"
   check "shell: KaTeX's faces are its woff2 files, shipped unmodified (vendor/katex/fonts)" fonts ""
   for (_, f) in TexMath.faces do
-    check s!"shell: vendor/katex/fonts/{f} exists" (← (System.FilePath.mk "vendor/katex/fonts" / f).pathExists) ""
+    let there ← (System.FilePath.mk "vendor/katex/fonts" / f).pathExists
+    check s!"shell: vendor/katex/fonts/{f} exists" there ""
 
 /-! ## 7. Cost -/
 
@@ -344,7 +350,7 @@ private def costChecks (check : Check) : IO Unit := do
     2560×1400 pt, {shown} formulas drawn) {frameUs} µs; a new formula laid out and made into ops \
     {newUs.toFloat / 10} µs (load average in the run's report)"
   check "cost: the keystroke frame draws the 420 formulas" (shown ≥ 420 && k > 0) s!"{shown}"
-  check "cost: the keystroke frame with 420 formulas stays under 25 ms on the stub (a loaded machine)"
+  check "cost: the keystroke frame with 420 formulas under 25 ms on the stub (a loaded machine)"
     (frameUs < 25000) s!"{frameUs} µs"
 
 /-! ## 8. The TeX approximation -/
@@ -357,7 +363,7 @@ private def approxChecks (check : Check) : IO Unit := do
   let b := Ideil.Lang.TexUnicode.approx (deep 4000)
   let t2 ← IO.monoNanosNow
   let (d1, d2) := ((t1 - t0).toFloat, (t2 - t1).toFloat)
-  check "approx: nested unclosed \\frac{ is linear (4 times the input, well under 10 times the time)"
+  check "approx: nested unclosed \\frac{ is linear (4 times the input, under 10 times the time)"
     (a.length > 0 && b.length > 0 && d2 < 10 * d1 + 2e6) s!"{d1} {d2}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/

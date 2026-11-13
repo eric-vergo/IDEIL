@@ -104,15 +104,17 @@ layers that the terminal ignores and the GUI draws, in this order, over the cell
   sidebar and the panels are separate tiles of one grid), and the `tiles` chrome operation marks
   which operations go under them; `cursorPt` places the cursor at a window point.
 
-  Four operations place things finer than a point: a rule (a filled rectangle), a glyph (one
+  Five operations place things finer than a point: a rule (a filled rectangle), a glyph (one
   character of a glyph face: the UI font, the editor font, the Codicons, or a font file the backend
   was given, such as a KaTeX face), a tile (a block of the canvas drawn in operation order, so a
-  clip cuts it) and a shift (any whole-point operation moved). Their coordinates are signed
+  clip cuts it), a shift (any whole-point operation moved) and a bitmap (a mask the backend stores,
+  tinted when drawn: a rendered formula's path). Their coordinates are signed
   hundredths of a point, the unit of the UI text's advances, so a position may be fractional or lie
   left of or above the window; the GUI puts each on the nearest device pixel, and a rule of
   non-zero size is at least one device pixel thick, as a browser draws a border. They serve pixel
-  scrolling (a tile at a sub-row offset under a clip) and the TeX renderer's display lists (glyphs
-  and rules at the positions the layout gives). {name}`Ideil.Term.ChromeOp.translate` moves any
+  scrolling (a tile at a sub-row offset under a clip) and the TeX renderer's display lists (glyphs,
+  rules and paths at the positions the layout gives: a frame's `formulas`, which the composed frame
+  turns into these operations, {ref "arch-ui-math-lean"}[Math Laid Out in Lean]). {name}`Ideil.Term.ChromeOp.translate` moves any
   operation by a signed offset: one wholly outside the window is dropped (judged by
   {name}`Ideil.Term.ChromeOp.bounds`, which may overstate an operation's extent but never
   understates it), one partly outside is kept for the clip to cut, a clip is moved and never

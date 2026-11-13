@@ -163,6 +163,7 @@ import Manual.Api.Ideil.UI.State.Problems
 import Manual.Api.Ideil.UI.State.Record
 import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
+import Manual.Api.Ideil.UI.TexMath
 import Manual.Api.Ideil.UI.Theme
 import Manual.Api.Ideil.UI.ThemeEditor
 import Manual.Api.Ideil.UI.ThemeEditor.Card
@@ -402,6 +403,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.State.Record"}[`Ideil.UI.State.Record`] — Editor state record
 * {ref "api-Ideil.UI.State.TabStrip"}[`Ideil.UI.State.TabStrip`] — Tab strip metrics
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
+* {ref "api-Ideil.UI.TexMath"}[`Ideil.UI.TexMath`] — Rendered math laid out in Lean
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
 * {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme designer tab
 * {ref "api-Ideil.UI.ThemeEditor.Card"}[`Ideil.UI.ThemeEditor.Card`] — The theme designer's card
@@ -771,6 +773,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.State.TabStrip}
 
 {include 1 Manual.Api.Ideil.UI.Terminal}
+
+{include 1 Manual.Api.Ideil.UI.TexMath}
 
 {include 1 Manual.Api.Ideil.UI.Theme}
 
