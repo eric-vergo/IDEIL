@@ -835,6 +835,9 @@ test_libs
   -- TX4 begin
   | TexBackendTests TexBackend  -- the math preview drawn by LeAnTeX
   -- TX4 end
+  -- TX6 begin
+  | PaneMathTests PaneMath  -- formulas in hovers and the infoview, the panes' layout cache
+  -- TX6 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end

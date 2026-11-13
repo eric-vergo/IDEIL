@@ -99,6 +99,7 @@ import LeanTests.SessionPoints
 import LeanTests.PxEmbed
 import LeanTests.PixelScroll
 import LeanTests.PaneScroll
+import LeanTests.PaneMath
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
@@ -161,6 +162,19 @@ def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   return some (if res.failed == 0 then 0 else 1)
 -- TH7 end
 
+-- TX6 begin
+/-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
+and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
+def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_TX6_ONLY").isNone then return none
+  LeanTests.PaneMath.run ck
+  PaneScroll.run ck
+  LeanTests.TexBackend.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- TX6 end
+
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -216,6 +230,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TH7 begin
   if let some code ← th7Only r ck then return some code
   -- TH7 end
+  -- TX6 begin
+  if let some code ← tx6Only r ck then return some code
+  -- TX6 end
   return none
 
 -- one `do` block of every module's run: deeper than the default limit
@@ -746,6 +763,9 @@ def main : IO UInt32 := do
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   -- TX9 end
+  -- TX6 begin
+  LeanTests.PaneMath.run ck  -- formulas in hovers and the infoview, the panes' layout cache
+  -- TX6 end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end

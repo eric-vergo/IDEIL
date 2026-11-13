@@ -63,10 +63,11 @@ def infoState (s : State) : Infoview.InfoviewState :=
 /-- Goal requests are allowed (not while the infoview is paused with `‖`). -/
 def goalsAllowed (s : State) : Bool := !s.cur.info.paused
 
-/-- `s` with the active document's infoview state `st` (the focus flag is not stored: `infoState`
-derives it from `State.focus`). -/
+/-- `s` with the active document's infoview state `st` (the focus flag and the formulas' drawing
+are not stored: `infoState` derives them from the state). -/
 def setInfo (s : State) (st : Infoview.InfoviewState) : State :=
-  s.modifyDoc fun d => { d with info := { st with focused := false } }
+  -- the formulas' drawing is the frame's (`infoState`), never kept: it holds the state it came from
+  s.modifyDoc fun d => { d with info := { st with focused := false, look? := none } }
 
 /-- Doc-level infoview fields of an engine update (already checked to be for the active
 document). Auto-show: the first non-empty goals of a document show the hidden pane once,

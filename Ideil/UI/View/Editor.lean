@@ -37,7 +37,7 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-open Ideil.Core.Text (padLeft oneLine)
+open Ideil.Core.Text (padLeft oneLine prefixOf)
 
 /-- Whether `(line, col)` lies in the half-open range `[a, b)`. -/
 @[inline] private def inRange (a b : Pos) (line col : Nat) : Bool :=
@@ -81,7 +81,8 @@ def drawLens (scr : Screen) (s : State) (line y x right : Nat) (bg : Ideil.Term.
       ds.find? (fun d => d.start.line < line &&
         (List.range (line - d.start.line)).all (fun k => rowCut (d.start.line + k)))
     | return scr
-  let msg := (d.message.splitOn "\n").head!.trimAscii.toString
+  -- the first line's start: the lens never reads the rest of a long message
+  let msg := ((prefixOf d.message (right - lx + 64)).splitOn "\n").head!.trimAscii.toString
   if msg.isEmpty then return scr
   let st := s.theme.lens d.severity
   let st := if st.bg == .default then { st with bg } else st
