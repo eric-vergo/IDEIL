@@ -377,6 +377,20 @@ def shell (check : Check) : IO Unit := withTempDir fun tmp => do
     (rok && !(← dest.pathExists) && (← (trash / "book").pathExists) &&
       ((← IO.FS.readFile tf).splitOn (toString dest)).length == 1 && !rbad &&
       (← (tmp / "src" / "C01.lean").pathExists)) rmsg
+  -- no Trash: deleted for good, a link out of the folder removed and not followed
+  let outside := tmp / "outside"
+  IO.FS.createDirAll outside
+  IO.FS.writeFile (outside / "precious.txt") "keep\n"
+  IO.FS.createDirAll (dest / ".lake" / "packages")
+  IO.FS.writeFile (dest / "C01.lean") "x\n"
+  discard <| IO.Process.output
+    { cmd := "ln", args := #["-s", outside.toString, (dest / ".lake" / "packages" / "dep").toString] }
+  discard <| IO.Process.output
+    { cmd := "ln", args := #["-s", (outside / "precious.txt").toString, (dest / "f").toString] }
+  let (dok, dmsg) ← Ideil.Project.Library.removeIn lib (some "off") "book" dest
+  check "LB3 shell Remove, no Trash: deleted, a symbolic link out of it removed, not followed"
+    (dok && dmsg == "deleted" && !(← dest.pathExists) &&
+      (← (outside / "precious.txt").pathExists)) dmsg
   -- Cancel ends git and what it started
   let t ← IO.asTask do
     Ideil.Project.Library.runGit tmp #["-c", "alias.lb3wait=!sleep 30", "lb3wait"] "slow"

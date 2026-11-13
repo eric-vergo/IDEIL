@@ -43,8 +43,10 @@ the item's folder by a rename; for Update the old copy first goes to the Trash, 
 record is dropped (the new revision is other code). A refused, cancelled or failed fetch leaves
 only what was there before.
 
-**Remove** moves the folder to the Trash (`Ideil.Project.Tree.moveToTrash`) and drops the trust
-record IDEiL wrote for it on **Trust** (`Ideil.Project.Trust.revoke`).
+**Remove** moves the folder to the Trash (`Ideil.Project.Tree.moveToTrashWith`) and drops the
+trust record IDEiL wrote for it on **Trust** (`Ideil.Project.Trust.revoke`). Where there is no
+Trash (`IDEIL_TRASH=off`) the folder is deleted without following a symbolic link out of it
+(`removeTree`).
 
 Nothing here runs the downloaded code: Get runs only git, and the folder is a workspace like any
 other, restricted until the user trusts it through the trust prompt.
@@ -263,6 +265,35 @@ partial def sizeOf (p : FilePath) (depth : Nat := 64) : IO Nat := do
     n := n + (← sizeOf (p / e) (depth - 1))
   return n
 
+/-- Delete `p` for good without following a symbolic link out of it: an entry whose canonical
+path is not its own place under `p` is a link (or under one), and only the link is removed. A
+download holds no link (`fetchGuards`), but a folder the user built in may (Lake's packages). -/
+partial def removeTree (p : FilePath) : IO Unit := do
+  let canon ← Ideil.Project.Trust.canonical p
+  let place ← match p.parent, p.fileName with
+    | some up, some n => pure ((System.FilePath.mk (← Ideil.Project.Trust.canonical up)) / n)
+    | _, _ => pure (System.FilePath.mk canon)
+  if canon != place.toString then
+    discard <| sysUnlink p.toString  -- `p` itself is a link: only the link goes
+    return
+  if ← isDir p then
+    for e in ← listDir p do
+      if e == "." || e == ".." then continue
+      let c := p / e
+      if (← Ideil.Project.Trust.canonical c) != ((System.FilePath.mk canon) / e).toString then
+        discard <| sysUnlink c.toString
+      else removeTree c
+  remove p
+
+/-- Move `p` to the Trash (`trash`: the `IDEIL_TRASH` value), else delete it with `removeTree`;
+`true`: it went to a Trash. -/
+def trashOrRemove (trash : Option String) (p : FilePath) : IO Bool := do
+  if ← Ideil.Project.Tree.trashAvailableWith trash then
+    Ideil.Project.Tree.moveToTrashWith trash p
+  else
+    removeTree p
+    return false
+
 /-- A fresh name for a partial folder of item `id` in `d`. -/
 def partialDir (d : FilePath) (id : String) : IO FilePath := do
   return d / s!".{id}.partial-{← monoNanos}"
@@ -291,7 +322,7 @@ def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
   mkdirAll d
   let tmp ← partialDir d item.id
   let done (r : Bool × String × Option LibraryInstalled) : IO _ := do
-    unless r.1 do try removeAll tmp catch _ => pure ()
+    unless r.1 do try removeTree tmp catch _ => pure ()
     return r
   -- a repository of IDEiL's own: no template (so no hook), then the one fetch and the checkout
   let r ← runGit d (Ideil.Project.Git.baseArgs ++ #["init", "-q", "--template=", tmp.toString])
@@ -323,7 +354,7 @@ def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
   if update && (← fileExists dest) then
     discard <| (try Ideil.Project.Trust.revoke dest catch _ => pure false)
     let old ← try
-        let t ← Ideil.Project.Tree.moveToTrashWith trash dest
+        let t ← trashOrRemove trash dest
         pure (some t)
       catch _ => pure none
     if old.isNone then
@@ -357,7 +388,7 @@ def removeIn (d : FilePath) (trash : Option String) (id : String) (path : FilePa
   -- the trust record first, while the folder still exists (its canonical path)
   discard <| (try Ideil.Project.Trust.revoke path catch _ => pure false)
   try
-    let t ← Ideil.Project.Tree.moveToTrashWith trash path
+    let t ← trashOrRemove trash path
     return (true, if t then "moved to the Trash" else "deleted")
   catch e => return (false, s!"Could not remove {id}: {e}")
 
