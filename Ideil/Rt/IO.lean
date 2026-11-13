@@ -36,10 +36,8 @@ This module uses none of the toolchain's file, process or async modules (the
 ## Spawn attributes
 
 Every child is started with two attributes (`c/ideil_spawn.c`). Its quality-of-service class
-(`SpawnArgs.qos`): `inherit` leaves it to the system (a child's main thread starts at the class of
-the thread that spawned it), `ownThreads` starts that thread at utility instead (the engine worker,
-which sets its other threads' priorities itself), and `utility` and `background` clamp the child and
-everything it starts, which is how builds stay off the cores the active file's worker and the UI
+(`SpawnArgs.qos`): `inherit` leaves it to the system, and `utility` and `background` clamp the child
+and everything it starts, which is how builds stay off the cores the active file's worker and the UI
 need. And, when this
 process runs under a terminal's crash reporter (a task-level `EXC_CRASH` handler, as VS Code's
 Crashpad sets for every process in its terminal), the child's crash, resource and guard exception
@@ -359,11 +357,6 @@ inductive SpawnQos where
   | utility
   /-- A clamp at background: efficiency cores only and throttled I/O. -/
   | background
-  /-- No clamp, and the child's main thread starts at utility whatever the spawning thread's class:
-  for the engine worker, which sets its other threads' priorities itself (`Ideil.Rt.Qos`). A Lean
-  program's main thread waits for the thread that runs `main` all its life, and a waiting thread
-  lends its class to the thread it waits for, so it must not hold that thread above utility. -/
-  | ownThreads
   deriving BEq, Inhabited, Repr
 
 /-- The number `c/ideil_spawn.c` reads for `q`. -/
@@ -371,7 +364,6 @@ def SpawnQos.code : SpawnQos → UInt32
   | .inherit => 0
   | .utility => 1
   | .background => 2
-  | .ownThreads => 3
 
 /-- How to start a child process. -/
 structure SpawnArgs where

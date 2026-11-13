@@ -16,7 +16,7 @@ gives each of its threads and processes the class of what it does:
 |---|---|---|
 | the Lean thread that runs the editor's loop (terminal and GUI) | user-interactive | `setSelf` at start-up |
 | the engine worker of the active file | user-initiated's priority | `keepWorkerClass` in the worker |
-| a worker whose file is not active (parked) | utility's priority | `park`, from the parent |
+| a worker whose file is not active (parked) | utility's priority (its reader thread: default's) | `park`, from the parent |
 | `lake build`, blueprint builds, the resident blueprint session | utility clamp | `SpawnArgs.qos` |
 | everything else (git, Lake queries the editor waits for) | inherited | `SpawnArgs.qos` |
 
@@ -31,9 +31,11 @@ class (`threads`, Mach's precedence policy: 37 is user-initiated's priority, 20 
 every `periodMs` so that the threads the runtime starts later are included. Those threads must
 not be given a class of their own: a thread with one cannot be put below its class's priority.
 The process's main thread is left out: in a Lean program it only waits for the thread that runs
-`main`, and a waiting thread lends its priority to the one it waits for, so a raised main thread
-would hold the worker's reader thread up when it is parked. It starts at utility instead
-(`SpawnQos.ownThreads`).
+`main` (the worker's reader), and a waiting thread lends its priority to the one it waits for;
+raised once, it would hold the reader up when the worker is parked. Left at its start-up class
+(capped at the default), it still lends the default's priority, so a parked worker's reader
+thread stays at 31 while its other threads go to 20. The reader is idle while its document is not
+the active one, so that costs nothing.
 
 The parent parks a worker with SIGUSR1 and makes it active again with SIGUSR2 (`park`): a
 signal reaches the worker at once even while its reader thread is busy with a mutation, needs no

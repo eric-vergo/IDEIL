@@ -17,9 +17,10 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
    that sleeps) runs clamped at utility, priority 20, whatever class the thread that started it
    had; so does everything it starts.
 2. **A parked worker** (`behaviour`): after `Engine.setParked true` every thread of the supervised
-   worker runs at utility's priority or below; after `setParked false` they are above the default
-   class's again (user-initiated's, 37), and a worker started while parked is parked from its
-   `hello`.
+   worker runs at utility's priority or below, except the process's main thread and the reader
+   thread it waits for, which stay at the default class's (`Ideil.Rt.Qos`); after
+   `setParked false` the threads are above the default class's again (user-initiated's, 37), and
+   a worker started while parked is parked from its `hello`.
 3. **Spawn and thread classes** (`afterFix`): `SpawnArgs.qos` at `utility` and `background`
    clamps a child, `inherit` leaves it alone; `Qos.setSelf` and `Qos.current` agree; the park
    signals' numbers.
@@ -64,6 +65,11 @@ def pidOf (label : String) : Option Nat :=
   | _ :: rest :: _ => ((rest.splitOn ")").headD "").toNat?
   | _ => none
 
+/-- A parked worker's priorities: at most two threads (the main thread and the reader) above
+utility's priority, none above the default class's. -/
+def isParked (p : Array Nat) : Bool :=
+  p.size ≥ 3 && p.all (· ≤ 31) && (p.filter (· > 22)).size ≤ 2
+
 /-- Part 1: the resident blueprint session of a stand-in `lake` runs at utility (≤ 22). -/
 def buildChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let lake := tmp / "lake"
@@ -89,9 +95,8 @@ def workerChecks (check : Check) : IO Unit := do
     let some pid := pidOf (← eng.status).label
       | check "SpawnClass: the worker's pid in the label" false (← eng.status).label
     eng.setParked true
-    let p ← waitFor pid (·.all (· ≤ 22))
-    check "SpawnClass: a parked worker runs at utility's priority" (!p.isEmpty && p.all (· ≤ 22))
-      s!"{p}"
+    let p ← waitFor pid isParked
+    check "SpawnClass: a parked worker runs at utility's priority" (isParked p) s!"{p}"
     eng.setParked false
     let p ← waitFor pid (·.any (· ≥ 33))
     check "SpawnClass: an active worker runs above the default class" (p.any (· ≥ 33)) s!"{p}"
@@ -100,9 +105,9 @@ def workerChecks (check : Check) : IO Unit := do
     let _ ← eng.waitIdle 60000
     let some pid2 := pidOf (← eng.status).label
       | check "SpawnClass: the new worker's pid" false (← eng.status).label
-    let p ← waitFor pid2 (·.all (· ≤ 22))
+    let p ← waitFor pid2 isParked
     check "SpawnClass: a worker started while parked is parked"
-      (pid2 != pid && !p.isEmpty && p.all (· ≤ 22)) s!"{pid} → {pid2}: {p}"
+      (pid2 != pid && isParked p) s!"{pid} → {pid2}: {p}"
   finally
     eng.shutdown
 

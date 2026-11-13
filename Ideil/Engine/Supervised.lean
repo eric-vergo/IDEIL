@@ -286,8 +286,6 @@ def spawn (st : State) : IO Unit := do
     stdin := .piped
     stdout := .piped
     stderr := .piped
-    -- its threads' priorities are its own (`Ideil.Rt.Qos.keepWorkerClass`), not the spawner's
-    qos := .ownThreads
   }
   let child ← Ideil.Rt.IO.spawn sa
   let (some stdin, some stdout, some stderr) := (child.stdin?, child.stdout?, child.stderr?)
