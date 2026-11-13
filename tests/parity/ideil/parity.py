@@ -370,7 +370,7 @@ def m11(rows, d):
         p = ln.split()
         f = p[1]
         srv = next((float(p[i + 1]) for i in range(len(p) - 1) if p[i] == "ratio-server"), None)
-        plain = next((float(p[i + 1]) for i in range(len(p) - 1) if p[i] == "ratio"), None)
+        plain = next((float(p[i + 1]) for i in range(len(p) - 1) if p[i] in ("ratio-plain", "ratio")), None)
         lim = 1.1 if f in ("Wiener.lean", "Erdos392.lean", "ZetaAppendix.lean") else 1.2
         row(rows, "M11", "elaboration: %s, engine / lean with the server's options" % f, srv, None, lim, "<=", "x",
             "plain lean: %s x; %s" % (plain, "diagnostics same" if "same=yes" in ln else "diagnostics differ"))
