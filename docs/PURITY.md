@@ -318,6 +318,10 @@ cells.
 | `.gitattributes` | config | Configuration | git's per-path attributes. | git's format. | Apache-2.0 | — |
 | `lean-toolchain` | config | Configuration | The Lean version IDEiL builds with (v4.35.0). | elan's format. | Apache-2.0 | — |
 | `lake-manifest.json` | config | Configuration | IDEiL's pinned Lake dependencies (lean4lean by path). | Lake's lock file format. | Apache-2.0 | — |
+<!-- EN8 begin -->
+| `scripts/ilean-refs.py` | code | QA and review tools | Counts a declaration's uses across a built Lake project straight from its .ilean files (the list Find All References must show), lists the most used declarations, and compares IDEiL's References rows with the count. | Python, not Lean: an independent check from outside the app that must not share IDEiL's .ilean reader; run without a build. | Apache-2.0 | ileans, load, const_key, table, top, uses, expected, shown, compare, selftest, main |
+| `docs/qa/round8/references/run.sh` | code | QA and review tools | Find All References on a built project: hidden background instances ask for three declarations' references while the file is being checked, and their rows are compared with scripts/ilean-refs.py's count. | Shell, not Lean: it launches the built app from outside (qa2_run.sh) and compares its log with an independent count. | Apache-2.0 | decl |
+<!-- EN8 end -->
 <!-- ledger:end -->
 
 ## Built or shipped, but not tracked

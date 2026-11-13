@@ -15,6 +15,8 @@ import Manual.Api.Ideil.Project.Document
 import Manual.Api.Ideil.Project.Engines
 import Manual.Api.Ideil.Project.Git
 import Manual.Api.Ideil.Project.Ignore
+import Manual.Api.Ideil.Project.Ilean
+import Manual.Api.Ideil.Project.IleanRefs
 import Manual.Api.Ideil.Project.OwnSource
 import Manual.Api.Ideil.Project.Recovery
 import Manual.Api.Ideil.Project.ScratchFile
@@ -56,6 +58,9 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Engines"}[`Ideil.Project.Engines`] — Project-aware engine creation
 * {ref "api-Ideil.Project.Git"}[`Ideil.Project.Git`] — Git: the process side
 * {ref "api-Ideil.Project.Ignore"}[`Ideil.Project.Ignore`] — Git ignore rules for quick open
+* {ref "api-Ideil.Project.Ilean"}[`Ideil.Project.Ilean`] — Built modules' `.ilean` files
+* {ref "api-Ideil.Project.IleanRefs"}[`Ideil.Project.IleanRefs`] — Find All References across the
+  built modules
 * {ref "api-Ideil.Project.OwnSource"}[`Ideil.Project.OwnSource`] — IDEiL's own source
 * {ref "api-Ideil.Project.Recovery"}[`Ideil.Project.Recovery`] — Where crash-recovery copies live
 * {ref "api-Ideil.Project.ScratchFile"}[`Ideil.Project.ScratchFile`] — Scratchpad history file
@@ -92,6 +97,10 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Git}
 
 {include 1 Manual.Api.Ideil.Project.Ignore}
+
+{include 1 Manual.Api.Ideil.Project.Ilean}
+
+{include 1 Manual.Api.Ideil.Project.IleanRefs}
 
 {include 1 Manual.Api.Ideil.Project.OwnSource}
 

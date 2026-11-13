@@ -1558,6 +1558,23 @@ file := "QA-and-review-tools"
   process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `status`,
   `dump`, `until`, `main`.
 
+: `scripts/ilean-refs.py` (code)
+
+  Counts a declaration's uses across a built Lake project straight from its .ilean files (the list
+  Find All References must show), lists the most used declarations, and compares IDEiL's References
+  rows with the count. Why not Lean: Python, not Lean: an independent check from outside the app
+  that must not share IDEiL's .ilean reader; run without a build. Licence: Apache-2.0. Defines
+  `ileans`, `load`, `const_key`, `table`, `top`, `uses`, `expected`, `shown`, `compare`,
+  `selftest`, `main`.
+
+: `docs/qa/round8/references/run.sh` (code)
+
+  Find All References on a built project: hidden background instances ask for three declarations'
+  references while the file is being checked, and their rows are compared with
+  `scripts/ilean-refs.py`'s count. Why not Lean: Shell, not Lean: it launches the built app from
+  outside (`qa2_run.sh`) and compares its log with an independent count. Licence: Apache-2.0.
+  Defines `decl`.
+
 
 # Vendored third-party
 %%%

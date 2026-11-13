@@ -10,6 +10,9 @@ IDEiL's reader (Ideil/Project/Ilean.lean): the reference list Find All Reference
     python3 -I scripts/ilean-refs.py <project> NAME...          every use (and the definition) of each
                                                                 declaration: one `<file>:<line>` per line,
                                                                 the file relative to the project, 1-based
+    python3 -I scripts/ilean-refs.py <project> --compare NAME FILE  compare IDEiL's References rows (FILE: the
+                                                                GUI's `probe refs` value) with NAME's uses;
+                                                                exit 1 on a missing or extra `<file>:<line>`
     python3 -I scripts/ilean-refs.py --selftest
 
 Only the root package's modules are read (`<project>/.lake/build/lib/lean`), the scope IDEiL uses for a
@@ -97,10 +100,47 @@ def uses(root, names):
             print(f"{f}:{line}")
 
 
+def expected(root, name):
+    """The sorted `<file>:<line>` list of NAME's uses (one per use, as `uses` prints them)."""
+    t = table(root)
+    rows = [r for (m, n), rs in t.items() if n == name for r in rs]
+    seen = sorted({(os.path.relpath(r[0], root), r[1] + 1, r[2]) for r in rows})
+    return [f"{f}:{line}" for f, line, _ in seen]
+
+
+def shown(root, value):
+    """The sorted `<file>:<line>` list of a `probe refs` value (`<path>:<line>:<col>[!]`, `; `-joined)."""
+    real = os.path.realpath(root)
+    out = []
+    for item in value.strip().split("; "):
+        if not item:
+            continue
+        path, line, _ = item.rstrip("!").rsplit(":", 2)
+        out.append(f"{os.path.relpath(os.path.realpath(path), real)}:{line}")
+    return sorted(out)
+
+
+def compare(root, name, path):
+    """Print the uses IDEiL missed and the rows it added; 0 when they agree."""
+    with open(path, encoding="utf-8") as h:
+        got = shown(root, h.read())
+    want = expected(root, name)
+    missing = [x for x in want if x not in got or want.count(x) > got.count(x)]
+    extra = [x for x in got if x not in want or got.count(x) > want.count(x)]
+    print(f"{name}: expected {len(want)} uses in {len({w.rsplit(':', 1)[0] for w in want})} files, "
+          f"IDEiL lists {len(got)}; missing {len(set(missing))}, extra {len(set(extra))}")
+    for x in sorted(set(missing)):
+        print(f"  missing {x}")
+    for x in sorted(set(extra)):
+        print(f"  extra {x}")
+    return 0 if not missing and not extra else 1
+
+
 def selftest():
     """Check const_key on both identifier forms; exit 0 when they hold."""
     assert const_key('{"c":{"m":"A.B","n":"A.f"}}') == ("A.B", "A.f")
     assert const_key('{"f":{"m":"A.B","i":"_uniq.1"}}') is None
+    assert shown("/nonexistent", "/nonexistent/A.lean:3:5; /nonexistent/B.lean:1:1!") == ["A.lean:3", "B.lean:1"]
     print("ilean-refs selftest ok")
     return 0
 
@@ -113,6 +153,8 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     root = argv[0]
+    if argv[1] == "--compare" and len(argv) == 4:
+        return compare(root, argv[2], argv[3])
     if argv[1] == "--top":
         top(root, int(argv[2]) if len(argv) > 2 else 10)
     else:
