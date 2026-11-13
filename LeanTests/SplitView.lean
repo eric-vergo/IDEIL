@@ -308,7 +308,8 @@ def properties (check : Check) : IO Unit := do
       | none => true
       | some sv =>
         let a := sv.layout (s1 r)
-        (sz a 0 : Int) == (sz sv 0 : Int) + (s1 r : Int) - sv.size && a.sizes.drop 1 == sv.sizes.drop 1
+        (sz a 0 : Int) == (sz sv 0 : Int) + (s1 r : Int) - sv.size &&
+          a.sizes.drop 1 == sv.sizes.drop 1
   report "split view: property: a layout to s' and back to s gives the first sizes when \
       nothing was clamped" <| forAll 2000 fun r => match highCase r with
       | none => true
