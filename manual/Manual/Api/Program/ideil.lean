@@ -14,7 +14,7 @@ import Manual.ApiMeta
 open Verso.Genre Manual
 open IdeilManual
 
-#doc (Manual) "ideil: the terminal editor" =>
+#doc (Manual) "ideil: the terminal editor (test build)" =>
 %%%
 tag := "api-Main"
 shortTitle := "ideil"
@@ -31,10 +31,8 @@ have no signatures here, only their docstrings.
 {apiSource "Main.lean" 1}
 
 ```apiMarkdown
-The entry point of `ideil`, IDEiL's terminal UI: parses the command line, picks the engine,
-kernel route and checker (flag, then `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER`, then the
-default), creates the engine bridge and runs the shared shell loop (`Ideil.UI.App`) on the
-terminal. `ideil --blueprint-status DIR` prints the blueprint's freshness without the editor.
+The root of the terminal editor that the suites run (`lake build ideil`): `Ideil.Cli.main` with
+the test hooks installed first (`Ideil.Rt.TestBuild`). The product is `ProductMain.lean`.
 ```
 
 # Usage
@@ -59,59 +57,10 @@ IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (de
 tag := "api-Main-defs"
 %%%
 
-{apiSource "Main.lean" 23}
-
-```apiMarkdown
-**`usage`** (def)
-
-The usage text, with the version and the environment variables that matter at start.
-```
-
-{apiSource "Main.lean" 32}
-
-```apiMarkdown
-**`Flags`** (structure)
-
-The command-line flags; `none` means the environment variable or the default.
-```
-
-{apiSource "Main.lean" 34}
-
-```apiMarkdown
-**`Flags.engine?`** (field)
-
-`--engine`: `embedded`, `supervised`, `external` or `off`.
-```
-
-{apiSource "Main.lean" 36}
-
-```apiMarkdown
-**`Flags.kernel?`** (field)
-
-`--kernel`: the kernel route, `cpp`, `lean4lean` or `skip`.
-```
-
-{apiSource "Main.lean" 38}
-
-```apiMarkdown
-**`Flags.checker?`** (field)
-
-`--checker`: the external checker, `con-leche`, `leanchecker` or `off`.
-```
-
-{apiSource "Main.lean" 42}
-
-```apiMarkdown
-**`parseArgs`** (def)
-
-Flags (in any order), then the paths (one tab each; none, or a folder first, see
-`Launch.splitArgs`); `none` fields mean the default. `none` overall: a flag after a path.
-```
-
-{apiSource "Main.lean" 50}
+{apiSource "Main.lean" 16}
 
 ```apiMarkdown
 **`main`** (def)
 
-Runs the editor; the exit code (2 for a usage error).
+Install the test hooks, then run the terminal editor.
 ```
