@@ -10,7 +10,8 @@ docs/research/round7/DOCS-CODE-PROVENANCE-BUILDS.md):
   * BUILD-INPUTS.json: the flavour (product or test), the source (commit, tree, dirty flag, the
     hash of src/MANIFEST's entry lines, where the manual's Source links point), the Lean toolchain
     with the hashes of its key files (among them the runtime libraries the shared-runtime worker
-    loads, `RUNTIME_LIBS`), the vendored dependencies, raylib (version and hashes, as
+    loads, `RUNTIME_LIBS`), the Lake packages pinned by git (their revisions: LeAnTeX), the
+    vendored dependencies, raylib (version and hashes, as
     pinned in lakefile.lean `raylibPin`), the C compiler, the linkers and the SDK, the build
     settings, and the host (for information). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
@@ -205,6 +206,13 @@ def sdk_of(rsp):
     return os.path.realpath(m.group(1)) if m else ""
 
 
+def lake_packages():
+    """The git packages lake-manifest.json pins (LeAnTeX), by name: their pinned revision. The URL is
+    left out (a private repository is not named in a bundle)."""
+    m = json.load(open(os.path.join(ROOT, "lake-manifest.json"), encoding="utf-8"))
+    return {p["name"]: {"rev": p.get("rev", "")} for p in m.get("packages", []) if p.get("type") == "git"}
+
+
 def inputs(args):
     """Write BUILD-INPUTS.json (see the module docstring) to args.out."""
     tc = toolchain_dir()
@@ -243,6 +251,7 @@ def inputs(args):
         "toolchain": {"name": toolchain, "lean": run([os.path.join(tc, "bin/lean"), "--version"]) if tc else "",
                       "files": tc_files},
         "lake_manifest_sha256": sha256_file(os.path.join(ROOT, "lake-manifest.json")),
+        "lake_packages": lake_packages(),
         "vendored": vendored,
         "raylib": {"prefix": mapped(prefix), "version": version, "pinned": found == pin, "files": found},
         "compiler": {"cc": run(["cc", "--version"]),

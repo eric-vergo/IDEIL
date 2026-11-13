@@ -37,6 +37,7 @@ import Ideil.UI.RunMouse
 import Ideil.UI.RunSorries
 import Ideil.UI.RunHelp
 import Ideil.UI.RunLibrary
+import Ideil.UI.RunCodeSite
 import Ideil.UI.RunLexAhead
 
 /-!
@@ -92,6 +93,8 @@ def handlers : List CommandHandler := [
   RunMarkdown.handle,  -- Markdown: Open Preview (to the Side)
   RunSplit.handle,  -- the split editor
   RunWeb.handle,  -- Open URL in Web View, Close Web View
+  -- a project without a Verso blueprint: its generated site (before the Verso blueprint's)
+  RunCodeSite.handle,
   RunWebTab.handle, RunWebJump.handle,  -- web tabs; Blueprint: Open (web tab), Reveal
   RunBlueprintFresh.handle,  -- Blueprint: Rebuild (force), Toggle Rebuild on Save
   -- Blueprint: Build / Build and Serve / Stop / Open…, Build: Cancel

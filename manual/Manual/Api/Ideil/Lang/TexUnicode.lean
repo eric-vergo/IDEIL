@@ -38,6 +38,10 @@ tag := "api-Ideil.Lang.TexUnicode-defs"
 
 {apiDecl Ideil.Lang.TexUnicode.letterFont}
 
+{apiDecl Ideil.Lang.TexUnicode.maxDepth}
+
+{apiDecl Ideil.Lang.TexUnicode.rawGroup}
+
 {apiDecl Ideil.Lang.TexUnicode.go}
 
 {apiDecl Ideil.Lang.TexUnicode.arg}

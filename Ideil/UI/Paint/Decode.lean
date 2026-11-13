@@ -520,7 +520,8 @@ def skeleton (scr : Screen) (fr : Frame) (gui : Bool) : SlotMap := Id.run do
       let bgElem := if role == .surface then e else
         let (cx, cy) := box.centre
         surfaceAt rects base over cx cy shell
-      ops := ops.push { box, role, over, elem := e, bgElem }
+      let edge := match (opBase op).2.2 with | .stroke _ _ _ _ _ t .. => max t 1 | _ => 0
+      ops := ops.push { box, role, over, elem := e, bgElem, edge }
       match (opBase op).2.2 with
       | .rect .. | .rule .. => rects := rects.push (box, e, over)
       | _ => pure ()
@@ -653,21 +654,22 @@ def SlotMap.atCell? (m : SlotMap) (col row : Nat) : Option Mark :=
   if col < m.cols && row < m.rows then some (m.cellMark (row * m.cols + col)) else none
 
 /-- What paints scene point (`x`, `y`): the topmost op over the cells there, then the cell, then
-the topmost op under the cells (in the map's units: points with tiles, cells otherwise). -/
+the topmost op under the cells (in the map's units: points with tiles, cells otherwise). An outline
+paints only its line (`OpMark.hits`), so the cells inside a card's border answer for themselves. -/
 def SlotMap.at? (m : SlotMap) (x y : Nat) : Option Mark := Id.run do
   let band := m.index.getD (y / 16) #[]
   let mut i := band.size
   while i > 0 do
     i := i - 1
     let o := m.ops[band[i]!]!
-    if o.over && o.box.contains x y then return some (m.opMark o)
+    if o.over && o.hits x y then return some (m.opMark o)
   if let some (c, r) := m.cellAt? x y then
     if m.shown.getD (r * m.cols + c) false then return m.atCell? c r
   i := band.size
   while i > 0 do
     i := i - 1
     let o := m.ops[band[i]!]!
-    if !o.over && o.box.contains x y then return some (m.opMark o)
+    if !o.over && o.hits x y then return some (m.opMark o)
   return none
 
 /-- Whether a paint is owned by slot channel `k`/`ch`. -/

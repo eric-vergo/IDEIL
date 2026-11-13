@@ -8,12 +8,19 @@ import Ideil.UI.Paint.Pairs
 /-!
 # Filling the theme designer's preview cache
 
-`kick` runs at the end of the reducer's step (`update`). It does nothing unless the active tab is
-the theme designer; then, when the visible scene's key is stale, it re-themes the built scene,
-draws it, and decodes it with the value probe (`Paint.valueProbe`, `Paint.decode`), keeping the
-previous map when the probe keys are unchanged (a colour edit). It draws the selection's reach
-(the elements that change when it alone is nudged) when the selection or the keys changed, and
-re-scores the measured pairs from their provenance (`Paint.Pair.ratio`) after a colour edit.
+`kick` runs at the end of the reducer's step (`update`) and in the GUI's live resize. It does
+nothing unless the active tab is the theme designer; then, when the visible scene's key is stale,
+it re-themes the built scene, draws it, and decodes it with the value probe (`Paint.valueProbe`,
+`Paint.decode`), keeping the previous map when the probe keys are unchanged (a colour edit). It
+draws the selection's reach (the elements that change when it alone is nudged) when the selection
+or the keys changed, and re-scores the measured pairs from their provenance (`Paint.Pair.ratio`)
+after a colour edit. In a live resize (`live`) it only draws the scene at the new size; the probes,
+the reach and the jobs wait for the reducer's next step.
+
+In the GUI with pixel chrome the scene is composed by the app's own pipeline (`render` and
+`PxFrame.screen`) at the preview's size in points, with the window's cell metrics and UI metrics,
+and resolved with the scene's own palette for the window frame to embed (`Cache.shown`); its map
+and reach are in scene points. In the terminal and the GUI drawn in cells it is the scene's cells.
 
 Two pure computations run off the main thread through the job runner, carrying plain data only
 (scene ids, size, front end, spec, colour depth, UI metrics and the keys they were made for); the
@@ -27,9 +34,6 @@ runner rebuilds the scenes, which is exact because scenes are pure and independe
   under the GUI palette, terminal pairs otherwise); kept while its keys are current
   (`pairsMsg`).
 
-In the GUI the preview shows the terminal's rendition of the scene until the GUI compositor
-lands; its counts still measure the composed GUI scenes.
-
 ## References
 
 * `docs/decisions/WP7-TH5-designer.md`: the designer in cells.
@@ -38,13 +42,6 @@ lands; its counts still measure the composed GUI scenes.
 namespace Ideil.UI.ThemePreview
 
 open Ideil.Term Ideil.UI.Scene
-
-/-- The front end a scene is built for to show it in the preview: the terminal's rendition in the
-GUI (until the compositor composes the GUI scene into the designer), the front end itself
-otherwise. -/
-def renditionOf : ThemeSlot.FrontEnd → ThemeSlot.FrontEnd
-  | .gui => .terminal
-  | fe => fe
 
 /-- Scene `id` built for front end `fe` at `size`: the GUI with pixel chrome (`Size.px`), the GUI
 drawn in cells (a GUI state without pixel geometry), or the terminal. -/
@@ -153,7 +150,8 @@ rendition changed; the previous map kept when the value-probe key is unchanged (
 changed), else the value probe decoded again, with the owner column merged again when the owner key
 and the shape are unchanged. -/
 def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64)
-    (rfe : ThemeSlot.FrontEnd) (m : UiMetrics) : ThemeEditorState × Cache :=
+    (m : UiMetrics) (live : Bool := false) : ThemeEditorState × Cache :=
+  let rfe := key.fe
   let old? := te.preview
   let keep (c : Cache) : Cache :=
     { key, frame := Screen.blank 0 0, map := default, mapKeys := (vk, ok), shape := 0,
@@ -167,6 +165,15 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
           else portOf key.scene key.size rfe m
       | none => portOf key.scene key.size rfe m
     let frame := port.frame sp
+    let realPal := port.pal sp
+    let shown := if rfe == .gui then frame.resolve realPal else Screen.blank 0 0
+    let base := old?.getD default
+    -- a live resize: the scene at its new size, its map and reach after the resize
+    if live then
+      ({ te with port := some port },
+        { key, frame, shown, map := default, mapKeys := (0, ok), shape := 0, owners := base.owners,
+          pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
+          scored := base.scored, reach := none }) else
     let same := old?.any fun c => c.key.scene == key.scene && c.key.size == key.size &&
       c.key.fe == key.fe && c.mapKeys.1 == vk && c.frame.cols > 0
     let (map, shape) := match old?, same with
@@ -174,7 +181,7 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
       | _, _ =>
         let (vsp, vb) := Paint.valueProbe sp
         let shape := Paint.shapeDigest frame
-        let mp := match Paint.decode frame (port.frame vsp) vb (port.pal sp) (port.pal vsp)
+        let mp := match Paint.decode frame (port.frame vsp) vb realPal (port.pal vsp)
             port.placement with
           | .ok mp => mp
           | .error _ => default
@@ -182,32 +189,47 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
           | some (ok', sh', col) => if ok' == ok && sh' == shape then mp.withOwners col else mp
           | none => mp
         (mp, shape)
-    let base := old?.getD default
     ({ te with port := some port },
-      { key, frame, map, mapKeys := (vk, ok), shape, owners := base.owners, pairs := base.pairs,
-        pairsKeys := base.pairsKeys, ratios := base.ratios, scored := base.scored,
+      { key, frame, shown, map, mapKeys := (vk, ok), shape, owners := base.owners,
+        pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
+        scored := base.scored,
         reach := if same then base.reach else none })
+
+/-- The size the visible scene is laid out at: in the GUI with pixel chrome the preview's points
+with the window's cell metrics (its geometry otherwise, in focus: a scene is frozen), else the
+preview's cells; zero while the preview is hidden. -/
+def previewSize (s : State) (l : Layout := layout s) : Size :=
+  let rg := s.themeRegions l
+  match s.frontEnd, s.pxGeom, ThemeEditor.previewPt? s l with
+  | .gui, some g, some p => .px { g with winW := p.w, winH := p.h, focused := true }
+  | .gui, _, _ => .cells 0 0
+  | _, _, _ => .cells rg.preview.w rg.preview.h
 
 /-- The preview's step: refresh the visible frame when its key is stale, draw the selection's reach
 when it changed, re-score the measured pairs after a colour edit, and issue the owner job and the
 pair job when their keys are stale and no job for the same keys is running. Nothing unless the
-active tab is the theme designer. -/
-def kick (s : State) : State × Array Cmd := Id.run do
+active tab is the theme designer. In a live resize (`live`: the GUI's, where no command runs) only
+the visible frame is drawn again, at its new size. -/
+def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
   if s.cur.kind != .themeEditor then return (s, #[])
   let te := s.cur.themeEd
   let sp := s.themeSpec
   let fe := s.frontEnd
-  let rfe := renditionOf fe
-  let rg := s.themeRegions
-  let size : Size := .cells rg.preview.w rg.preview.h
+  let rfe := fe
+  let size := previewSize s
   let key : Key :=
     { spec := specHash sp, scene := te.scene, size, fe, caps := s.caps, metrics := 0,
       view := .normal }
   let vk := Paint.valueKey sp {}
   let ok := Paint.ownerKey sp {}
+  if live then
+    if te.preview.any (·.key == key) then return (s, #[])
+    let (te, c) := refresh te key sp vk ok s.uiMetrics (live := true)
+    return (s.setThemeEd { te with preview := some c }, #[])
   let (te, c) := match te.preview with
-    | some c => if c.key == key then (te, c) else refresh te key sp vk ok rfe s.uiMetrics
-    | none => refresh te key sp vk ok rfe s.uiMetrics
+    | some c =>
+      if c.key == key && c.mapKeys.1 == vk then (te, c) else refresh te key sp vk ok s.uiMetrics
+    | none => refresh te key sp vk ok s.uiMetrics
   let mut te := te
   let mut c := c
   let mut cmds : Array Cmd := #[]

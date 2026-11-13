@@ -72,8 +72,6 @@ tag := "api-Ideil.UI.PxFrame-defs"
 
 {apiDecl Ideil.UI.PxFrame.partCaret?}
 
-{apiDecl Ideil.UI.PxFrame.moveOp}
-
 {apiDecl Ideil.UI.PxFrame.opRuns}
 
 {apiDecl Ideil.UI.PxFrame.rebase}
@@ -81,6 +79,14 @@ tag := "api-Ideil.UI.PxFrame-defs"
 {apiDecl Ideil.UI.PxFrame.clipRun}
 
 {apiDecl Ideil.UI.PxFrame.embedTiles}
+
+{apiDecl Ideil.UI.PxFrame.inked}
+
+{apiDecl Ideil.UI.PxFrame.snapPt}
+
+{apiDecl Ideil.UI.PxFrame.formulaOrigin}
+
+{apiDecl Ideil.UI.PxFrame.formulaOps}
 
 {apiDecl Ideil.UI.PxFrame.screen}
 

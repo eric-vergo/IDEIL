@@ -24,6 +24,8 @@ import Manual.Api.Ideil.UI.Dialog
 import Manual.Api.Ideil.UI.Diff
 import Manual.Api.Ideil.UI.DisplayMap
 import Manual.Api.Ideil.UI.DocsUrl
+import Manual.Api.Ideil.UI.Draw.Embed
+import Manual.Api.Ideil.UI.Draw.Frame
 import Manual.Api.Ideil.UI.EngineWorkers
 import Manual.Api.Ideil.UI.Event
 import Manual.Api.Ideil.UI.FileTree
@@ -99,6 +101,7 @@ import Manual.Api.Ideil.UI.RunBlueprint
 import Manual.Api.Ideil.UI.RunBlueprintFresh
 import Manual.Api.Ideil.UI.RunBounds
 import Manual.Api.Ideil.UI.RunChrome
+import Manual.Api.Ideil.UI.RunCodeSite
 import Manual.Api.Ideil.UI.RunCore
 import Manual.Api.Ideil.UI.RunDialog
 import Manual.Api.Ideil.UI.RunDiff
@@ -167,6 +170,7 @@ import Manual.Api.Ideil.UI.State.Problems
 import Manual.Api.Ideil.UI.State.Record
 import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
+import Manual.Api.Ideil.UI.TexMath
 import Manual.Api.Ideil.UI.Theme
 import Manual.Api.Ideil.UI.ThemeEditor
 import Manual.Api.Ideil.UI.ThemeEditor.Card
@@ -246,6 +250,9 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.DisplayMap"}[`Ideil.UI.DisplayMap`] — The editor's display map
   (inline math preview)
 * {ref "api-Ideil.UI.DocsUrl"}[`Ideil.UI.DocsUrl`] — Hosted documentation URLs
+* {ref "api-Ideil.UI.Draw.Embed"}[`Ideil.UI.Draw.Embed`] — The theme designer's preview as an
+  embedded frame
+* {ref "api-Ideil.UI.Draw.Frame"}[`Ideil.UI.Draw.Frame`] — The window's frame
 * {ref "api-Ideil.UI.EngineWorkers"}[`Ideil.UI.EngineWorkers`] — Engine workers, as the user sees
   them
 * {ref "api-Ideil.UI.Event"}[`Ideil.UI.Event`] — Events
@@ -331,6 +338,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunBounds"}[`Ideil.UI.RunBounds`] — Boundaries, command bar, UI config
 * {ref "api-Ideil.UI.RunChrome"}[`Ideil.UI.RunChrome`] — VS Code chrome: presses and the symbols
   request
+* {ref "api-Ideil.UI.RunCodeSite"}[`Ideil.UI.RunCodeSite`] — The generated blueprint site in the
+  reducer
 * {ref "api-Ideil.UI.RunCore"}[`Ideil.UI.RunCore`] — Core command handlers
 * {ref "api-Ideil.UI.RunDialog"}[`Ideil.UI.RunDialog`] — Dialogs, the key reference and the popups
   by mouse
@@ -412,6 +421,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.State.Record"}[`Ideil.UI.State.Record`] — Editor state record
 * {ref "api-Ideil.UI.State.TabStrip"}[`Ideil.UI.State.TabStrip`] — Tab strip metrics
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
+* {ref "api-Ideil.UI.TexMath"}[`Ideil.UI.TexMath`] — Rendered math laid out in Lean
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
 * {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme designer tab
 * {ref "api-Ideil.UI.ThemeEditor.Card"}[`Ideil.UI.ThemeEditor.Card`] — The theme designer's card
@@ -503,6 +513,10 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.DisplayMap}
 
 {include 1 Manual.Api.Ideil.UI.DocsUrl}
+
+{include 1 Manual.Api.Ideil.UI.Draw.Embed}
+
+{include 1 Manual.Api.Ideil.UI.Draw.Frame}
 
 {include 1 Manual.Api.Ideil.UI.EngineWorkers}
 
@@ -654,6 +668,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.RunChrome}
 
+{include 1 Manual.Api.Ideil.UI.RunCodeSite}
+
 {include 1 Manual.Api.Ideil.UI.RunCore}
 
 {include 1 Manual.Api.Ideil.UI.RunDialog}
@@ -789,6 +805,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.State.TabStrip}
 
 {include 1 Manual.Api.Ideil.UI.Terminal}
+
+{include 1 Manual.Api.Ideil.UI.TexMath}
 
 {include 1 Manual.Api.Ideil.UI.Theme}
 

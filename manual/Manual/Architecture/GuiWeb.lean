@@ -185,7 +185,10 @@ once, at the display's pixel density, each cropped to its ink and stored in the 
 store under its key. The answers wake the idle wait, the loop polls them into the state, and the
 next frame lays the formulas out at their real size. A key the store still holds is answered at
 once without typesetting, and a bitmap the store evicted is reported lost and asked for again.
-`IDEIL_KATEX=off` keeps the Unicode approximation.
+`IDEIL_KATEX=off` keeps the Unicode approximation. Since math is laid out in Lean
+({ref "arch-ui-math-lean"}[Math Laid Out in Lean]) the web view draws only the formulas LeAnTeX
+does not: those with a character KaTeX has no metrics for, and those it rejects (with
+`IDEIL_MATH_ENGINE=katex`, all of them).
 
 # Testing
 %%%

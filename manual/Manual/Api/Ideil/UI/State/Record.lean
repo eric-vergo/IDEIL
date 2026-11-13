@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.State.Record-types"
 
 {apiDecl Ideil.UI.SiteState}
 
+{apiDecl Ideil.UI.CodeSiteView}
+
 {apiDecl Ideil.UI.TreeOpKind}
 
 {apiDecl Ideil.UI.TreeOp}

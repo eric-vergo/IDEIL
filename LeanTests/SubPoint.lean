@@ -47,7 +47,7 @@ def ctorName : ChromeOp → String
   | .rect .. => "rect" | .stroke .. => "stroke" | .line .. => "line" | .text .. => "text"
   | .icon .. => "icon" | .clip .. => "clip" | .unclip => "unclip" | .tiles => "tiles"
   | .shadow .. => "shadow" | .image .. => "image" | .rule .. => "rule" | .glyph .. => "glyph"
-  | .tile .. => "tile" | .shift .. => "shift"
+  | .tile .. => "tile" | .shift .. => "shift" | .bitmap .. => "bitmap"
 
 /-- A colour for the samples. -/
 def red : Color := .rgb 200 30 40
@@ -116,7 +116,8 @@ def samples : Array ChromeOp := #[
   .rect 10 20 30 40 red 4, .stroke 10 20 30 40 red 2 4, .line 10 20 50 20 red 2,
   .text 10 20 "abc" 13 red 600, .icon 0xea60 10 20 16 red, .clip 10 20 30 40, .unclip, .tiles,
   .shadow 10 20 30 40 red 6 8, .image "/logo.png" 10 20 30 40, .rule 1000 2000 3000 4 red,
-  .glyph 1000 2000 'x' 3 1452 red, .tile 0 0 40 10 1000 2000, .shift 50 50 (.rect 10 20 30 40 red)]
+  .glyph 1000 2000 'x' 3 1452 red, .tile 0 0 40 10 1000 2000, .shift 50 50 (.rect 10 20 30 40 red),
+  .bitmap "p0123" 1000 2000 1500 700 red]
 
 /-- What `translate 3 4` gives for a sample: the same op 3 points right and 4 down. -/
 def movedBy34 : ChromeOp → Option ChromeOp
@@ -134,6 +135,7 @@ def movedBy34 : ChromeOp → Option ChromeOp
   | .glyph x y ch f n c m a => some (.glyph (x + 300) (y + 400) ch f n c m a)
   | .tile c r cs rs x y => some (.tile c r cs rs (x + 300) (y + 400))
   | .shift dx dy op => some (.shift (dx + 300) (dy + 400) op)
+  | .bitmap k x y w h c a => some (.bitmap k (x + 300) (y + 400) w h c a)
 
 /-- What a move wholly outside the window (`translate (-1000) (-1000)`) gives: nothing for a
 drawing op; a `clip` stays (its `unclip` must match), empty; the marker and `unclip` stay; a

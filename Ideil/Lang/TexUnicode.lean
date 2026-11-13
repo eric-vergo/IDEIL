@@ -171,11 +171,33 @@ private def accent (name a : String) : Option String :=
     | [c] => some ((pre.lookup c).map String.singleton |>.getD (String.singleton c ++ mark))
     | _ => some (atom a ++ mark)
 
+/-- Groups nested deeper than this are shown as their source: every level copies what it
+approximated into its own text, so without a bound nested groups (`\frac{\frac{…`) cost the
+square of their length. -/
+def maxDepth : Nat := 32
+
+/-- The source of the group whose content starts at `i` (blanks squashed later), up to its closing
+`}` at depth 0, and the index after it. -/
+def rawGroup (cs : Array Char) (i : Nat) : String × Nat := Id.run do
+  let mut out := ""
+  let mut depth := 0
+  let mut i := i
+  while i < cs.size do
+    let c := cs[i]!
+    if c == '}' then
+      if depth == 0 then return (out, i + 1)
+      depth := depth - 1
+    if c == '{' then depth := depth + 1
+    out := out.push c; i := i + 1
+  return (out, i)
+
 mutual
 
 /-- Approximate `cs[i:]` up to a closing `}` at depth 0 (when `inGroup`): text and the index
-after it. -/
-partial def go (cs : Array Char) (i : Nat) (inGroup : Bool) : String × Nat := Id.run do
+after it. `d` is the groups' nesting (past `maxDepth` a group is its source). -/
+partial def go (cs : Array Char) (i : Nat) (inGroup : Bool) (d : Nat := 0) : String × Nat :=
+    Id.run do
+  if inGroup && d > maxDepth then return rawGroup cs i
   let mut out := ""
   let mut i := i
   while i < cs.size do
@@ -184,32 +206,32 @@ partial def go (cs : Array Char) (i : Nat) (inGroup : Bool) : String × Nat := I
       if inGroup then return (out, i + 1)
       i := i + 1; continue
     if c == '{' then
-      let (t, j) := go cs (i + 1) true
+      let (t, j) := go cs (i + 1) true (d + 1)
       out := out ++ t; i := j; continue
     if c == '^' || c == '_' then
-      let (t, j) := arg cs (i + 1)
+      let (t, j) := arg cs (i + 1) d
       out := out ++ script (c == '^') t; i := j; continue
     if c == '\'' then out := out ++ "′"; i := i + 1; continue
     if c == '~' then out := out.push ' '; i := i + 1; continue
     if c == '&' then out := out.push ' '; i := i + 1; continue
     if c == '\\' then
-      let (t, j) := cmd cs i
+      let (t, j) := cmd cs i d
       out := out ++ t; i := j; continue
     out := out.push c; i := i + 1
   return (out, i)
 
-/-- One argument at `i` (blanks skipped): a group, a command or one character. -/
-partial def arg (cs : Array Char) (i : Nat) : String × Nat := Id.run do
+/-- One argument at `i` (blanks skipped): a group, a command or one character; `d` as for `go`. -/
+partial def arg (cs : Array Char) (i : Nat) (d : Nat) : String × Nat := Id.run do
   let mut i := i
   while i < cs.size && cs[i]! == ' ' do i := i + 1
   if i ≥ cs.size then return ("", i)
   let c := cs[i]!
-  if c == '{' then return go cs (i + 1) true
-  if c == '\\' then return cmd cs i
+  if c == '{' then return go cs (i + 1) true (d + 1)
+  if c == '\\' then return cmd cs i d
   return (String.singleton c, i + 1)
 
-/-- The command at `i` (the backslash) and its arguments. -/
-partial def cmd (cs : Array Char) (i : Nat) : String × Nat := Id.run do
+/-- The command at `i` (the backslash) and its arguments; `d` as for `go`. -/
+partial def cmd (cs : Array Char) (i : Nat) (d : Nat) : String × Nat := Id.run do
   let mut j := i + 1
   while j < cs.size && cs[j]!.isAlpha do j := j + 1
   -- a one-character command such as `\,` or `\{`
@@ -219,8 +241,8 @@ partial def cmd (cs : Array Char) (i : Nat) : String × Nat := Id.run do
     return ((command? k).getD k, j + 1)
   let name := String.ofList (cs.extract (i + 1) j).toList
   if name == "frac" || name == "dfrac" || name == "tfrac" then
-    let (a, j1) := arg cs j
-    let (b, j2) := arg cs j1
+    let (a, j1) := arg cs j d
+    let (b, j2) := arg cs j1 d
     return (atom a ++ "⁄" ++ atom b, j2)
   if name == "sqrt" then
     -- `\sqrt[n]{x}`: `∛x`, `∜x`, else the index raised (`ⁿ√x`)
@@ -233,30 +255,30 @@ partial def cmd (cs : Array Char) (i : Nat) : String × Nat := Id.run do
         let mut e := k + 1
         while e < cs.size && cs[e]! != ']' do e := e + 1
         return e
-      let n := (go (cs.extract (k + 1) e) 0 false).1
-      let (a, j1) := arg cs (e + 1)
+      let n := (go (cs.extract (k + 1) e) 0 false d).1
+      let (a, j1) := arg cs (e + 1) d
       let n := n.trimAscii.toString
       let root := if n == "3" then "∛" else if n == "4" then "∜" else script true n ++ "√"
       return (root ++ atom a, j1)
-    let (a, j1) := arg cs j
+    let (a, j1) := arg cs j d
     return ("√" ++ atom a, j1)
   if name == "binom" || name == "dbinom" || name == "tbinom" then
-    let (a, j1) := arg cs j
-    let (b, j2) := arg cs j1
+    let (a, j1) := arg cs j d
+    let (b, j2) := arg cs j1 d
     return ("C(" ++ a.trimAscii.toString ++ "," ++ b.trimAscii.toString ++ ")", j2)
   if name == "pmod" then
-    let (a, j1) := arg cs j
+    let (a, j1) := arg cs j d
     return (" (mod " ++ a.trimAscii.toString ++ ")", j1)
   if name == "bmod" || name == "mod" then return (" mod ", j)
   if (accents.any (·.1 == name)) || name == "vec" || name == "overrightarrow" then
-    let (a, j1) := arg cs j
+    let (a, j1) := arg cs j d
     return ((accent name a).getD a, j1)
   if name == "mathbb" || name == "mathcal" || name == "mathscr" then
-    let (a, j1) := arg cs j
+    let (a, j1) := arg cs j d
     return (String.ofList (a.toList.map (letterFont (name == "mathbb"))), j1)
-  if textCmds.contains name then return arg cs j
+  if textCmds.contains name then return arg cs j d
   if name == "begin" || name == "end" then
-    let (_, j1) := arg cs j
+    let (_, j1) := arg cs j d
     return ("", j1)
   match command? name with
   | some t => return (t, j)

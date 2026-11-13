@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Project.AutoBlueprint
 import Ideil.Project.BlueprintAnchors
 import Ideil.Project.BlueprintCache
+import Ideil.Project.CodeSite
 import Ideil.Project.Config
 import Ideil.Project.Docs
 import Ideil.Project.OwnSource
@@ -56,6 +57,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     -- a site is the folder's that holds it (its Lake workspace's root, else the directory)
     | .serveSite dir => Ideil.Project.Trust.forWorkspace dir
     | .autoBlueprint root => Ideil.Project.Trust.forWorkspace root
+    -- the generated site's subject is the project it is generated from, not the cache folder
+    | .codeSite root _ | .serveCodeSite root _ => Ideil.Project.Trust.forWorkspace root
     -- a job of another kind that ran the folder's code would need its own subject: until it has
     -- one, it runs only with trust switched off
     | _ =>
@@ -421,6 +424,30 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         catch e => pure ({ ok := false, message := s!"Auto-blueprint failed: {e}", root }, #[])
       return Event.app (.autoBlueprintDone root s.ok s.message)
     sh := { sh with jobs := sh.jobs.push t }
+  -- BP4 begin
+  -- the generated blueprint site: generate (extract, then the generator), check, serve
+  | .codeSite root force =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let r ← try Ideil.Project.CodeSite.generate root force
+        catch e => pure { ok := false, message := s!"Blueprint: generating the site failed: {e}" }
+      return Event.app (.codeSiteDone root r.ok r.refused r.message r.dir?)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .codeSiteCheck root =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let verso ← try Ideil.Project.CodeSite.versoBlueprint root catch _ => pure false
+      let dir? ← try Ideil.Project.CodeSite.existing? root catch _ => pure none
+      let stale? ← if dir?.isNone then pure none else
+        try Ideil.Project.CodeSite.check root catch e => pure (some s!"{e}")
+      return Event.app (.codeSiteChecked root verso dir? stale?)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .serveCodeSite root dir =>
+    let ev ← try
+        let key ← Ideil.Project.Session.canonical root.toString
+        let srv ← Ideil.Project.Serve.start dir key
+        pure (Event.app (.siteServed dir (some srv.url) ""))
+      catch e => pure (Event.app (.siteServed dir none s!"{e}"))
+    sh := pushEvent sh ev
+  -- BP4 end
   -- the theme designer's preview: pure work, the scenes rebuilt from the job's plain data
   | .themeOwner sc size fe sp caps m key =>
     let t ← IO.asTask (prio := .dedicated) do
