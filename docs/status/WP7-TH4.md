@@ -19,8 +19,14 @@ Branch `wt-th4` in `../IDEIL-wt-th4`, from `a6c074f2`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Reader and writer
-- [ ] 2. Tests
-- [ ] 3. Fuzz
-- [ ] 4. Docs
-- [ ] 5. Gate and merge
+- [x] 1. Reader and writer (`Contents`, `ofText`, `toText`, `recipeOf`, `reconcile`, `scan`,
+      `readContents?`, `loadContents`, `saveWith`, `saveRecipe`; launch message counts rejected
+      `#@` lines)
+- [x] 2. Tests: `LeanTests/ThFile.lean` (14 checks, in `ideil-gui-test`): 3784 passed, 0 failed
+- [x] 3. Fuzz: `settings-recipe` extended (file-level reader, hostile lines), new
+      `settings-theme-file` (whole file round trip on one input in eight); a planted bug (filter
+      removed) is found and shrunk to `#@ recipe 1\n#@name.light=<U+200B>`; `ideil-fuzz --seed 7
+      --count 2000`: FUZZ PASS, 37 targets
+- [x] 4. Docs: THEMES.md, guide (theme file), architecture chapter (themes), FEATURES row refs,
+      decision file, BUGS row QA10-TH4-01, API pages
+- [ ] 5. Gate and merge: build `--wfail` with every test executable ok; `qa.sh --quick` running
