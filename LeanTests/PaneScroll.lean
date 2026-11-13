@@ -395,9 +395,11 @@ def welcome (check : Check) : IO Unit := do
   let mut bad : Array String := #[]
   let mut presses := 0
   let mut cut := 0
-  for d in [0:24] do
-    -- `d` points: 0.08 of a step is 0.8 points, 1 point at the trackpad's 1.25
-    let s := if d == 0 then s0 else wheels s0 (r.x + 100) (r.y + 200) 1 (d * 8)
+  -- `d` points for `d` < 24 (0.08 of a step is 0.8 points, 1 point at the trackpad's 1.25), then
+  -- three and four notches: past the first row, which takes the top margin with it
+  for d in [0:26] do
+    let s := if d == 0 then s0 else if d < 24 then wheels s0 (r.x + 100) (r.y + 200) 1 (d * 8)
+      else wheels s0 (r.x + 100) (r.y + 200) (d - 21)
     let t := Welcome.top s h
     let sub := Welcome.subShown s h
     let mut y : Int := Int.ofNat (r.y + (if t == 0 then 40 + drop else 0)) - sub
