@@ -37,7 +37,7 @@ def retryMs : Nat := 3000
 
 /-- Above this many lines the syntactic outline is recomputed at most every `synThrottleMs`, in a
 task (`synJob`): a scan of such a file takes longer than a frame. -/
-def synBigLines : Nat := 10000
+def synBigLines : Nat := Outline.bigLines
 /-- The least time between two syntactic outlines of a big file (ms). -/
 def synThrottleMs : Nat := 250
 /-- A big file's outline task not answered after this many milliseconds is given up (the tab was

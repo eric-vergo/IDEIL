@@ -48,6 +48,10 @@ structure PxGeom where
   /-- The editor font's em in points (Menlo 12; zoom changes it): the pixel popups'
   code is drawn in it (`ChromeOp.text` with `PxHover.mono`). -/
   fontPt : Nat := 12
+  /-- The editor row's text baseline below the cell's top, in hundredths of a point (where an
+  inline formula's baseline goes); 0: unknown (half the cell plus 0.35 em, as the backend's
+  estimate). -/
+  monoBase : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-! VS Code 1.145.2's floating-panels ("modern UI") metrics in points, measured on the

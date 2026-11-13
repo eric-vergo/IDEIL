@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.Highlight-types"
 
 {apiDecl Ideil.UI.SemLines}
 
+{apiDecl Ideil.UI.FarLex}
+
 {apiDecl Ideil.UI.HighlightCache}
 
 # Definitions
@@ -52,6 +54,14 @@ tag := "api-Ideil.UI.Highlight-defs"
 {apiDecl Ideil.UI.HighlightCache.reset}
 
 {apiDecl Ideil.UI.HighlightCache.startState}
+
+{apiDecl Ideil.UI.HighlightCache.exactAt}
+
+{apiDecl Ideil.UI.HighlightCache.view}
+
+{apiDecl Ideil.UI.HighlightCache.near}
+
+{apiDecl Ideil.UI.HighlightCache.adopt}
 
 {apiDecl Ideil.UI.HighlightCache.startOfLean}
 

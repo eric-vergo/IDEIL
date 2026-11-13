@@ -84,6 +84,13 @@ the first launch of the session.
 | key → swap at its end, median / p95 (3 runs) | **5.0 ms** [4.9–5.6] / 11.6 ms [10.4–15.8] |
 | key → presentation, median | 20.7 ms [19.4–21.5] |
 | memory with it open (sum of the tree) | 3,519 MB |
+| far jump from the top, input → first frame showing the lines: C-End (Cmd-Down), 3 runs | **12 ms** [12–13] |
+| far jump: Go to Line 375000 (Ctrl-G, Enter), 3 runs | **9 ms** [9–9] |
+| far jump: the scroll bar's slider dragged to the end | no figure (a slider drag over CDP did not move the view) |
+
+The far-jump rows (FX7, `metrics.mjs` `farJumps`, session `large`, load average 8.2 at the start) are in-page
+`requestAnimationFrame` times, not presentation; VS Code shows the file uncoloured in its large-file mode, so it has no
+colours to catch up.
 
 VS Code switches on its large-file mode (no tokenisation and some features off) above 300k lines.
 

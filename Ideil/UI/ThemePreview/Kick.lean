@@ -211,6 +211,19 @@ def kick (s : State) : State × Array Cmd := Id.run do
   let mut te := te
   let mut c := c
   let mut cmds : Array Cmd := #[]
+  -- the theme designer's recipe begin
+  -- the designer's recipe, prepared off the main thread when the theme in use has none (a theme
+  -- set from outside the designer makes the one it holds stale); edits queued for a theme that
+  -- is no longer the one in use are dropped
+  if te.recipe?.isSome && te.recipeFor != key.spec then
+    te := { te with recipe? := none, env? := none }
+  if te.recipe?.isNone && te.recipeWant? != some key.spec then
+    if te.recipeWant?.isSome && (!te.pending.isEmpty || te.saveWanted) then
+      te := { te with pending := #[], saveWanted := false,
+                      hint := "The theme changed: the edits waiting for its recipe were dropped" }
+    te := { te with recipeWant? := some key.spec }
+    cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp) key.spec))
+  -- the theme designer's recipe end
   -- the reach of the selection
   if c.frame.cols > 0 then
     let rk : ReachKey := { sel := te.sel, scene := te.scene, size, valueKey := vk, ownerKey := ok }

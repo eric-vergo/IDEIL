@@ -23,6 +23,13 @@ shortTitle := "UI.State.Math"
 
 {apiModule Ideil.UI.State.Math}
 
+# Types
+%%%
+tag := "api-Ideil.UI.State.Math-types"
+%%%
+
+{apiDecl Ideil.UI.State.MathShown}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.State.Math-defs"
@@ -38,19 +45,51 @@ tag := "api-Ideil.UI.State.Math-defs"
 
 {apiDecl Ideil.UI.State.mathKeyOf}
 
+{apiDecl Ideil.UI.State.mathKeyAnyInk}
+
+{apiDecl Ideil.UI.State.mathImgKeyOf?}
+
+{apiDecl Ideil.UI.State.mathImgKey?}
+
 {apiDecl Ideil.UI.State.mathImg?}
 
 {apiDecl Ideil.UI.State.mathTooTall}
+
+{apiDecl Ideil.UI.State.mathErrorText}
+
+{apiDecl Ideil.UI.State.texKeep}
+
+{apiDecl Ideil.UI.State.mathLeanOn}
+
+{apiDecl Ideil.UI.State.mathEm}
+
+{apiDecl Ideil.UI.State.mathDpi}
+
+{apiDecl Ideil.UI.State.texLook}
+
+{apiDecl Ideil.UI.State.texDrawn?}
+
+{apiDecl Ideil.UI.State.texError?}
+
+{apiDecl Ideil.UI.State.texEmFor}
+
+{apiDecl Ideil.UI.State.mathShown?}
 
 {apiDecl Ideil.UI.State.mathReadyKey?}
 
 {apiDecl Ideil.UI.State.mathError?}
 
-{apiDecl Ideil.UI.State.mathErrorText}
+{apiDecl Ideil.UI.State.cellsOfPt100}
 
 {apiDecl Ideil.UI.State.mathCells}
 
 {apiDecl Ideil.UI.State.mathBlockRows}
+
+{apiDecl Ideil.UI.State.mathSized?}
+
+{apiDecl Ideil.UI.State.texSized?}
+
+{apiDecl Ideil.UI.State.texDraw}
 
 {apiDecl Ideil.UI.State.lineMapAt}
 

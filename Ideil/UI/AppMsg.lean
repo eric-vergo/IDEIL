@@ -9,10 +9,12 @@ import Ideil.UI.PickKind
 import Ideil.UI.SessionText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
+import Ideil.UI.ThemeRecipe
 import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
 import Ideil.UI.LibraryState
 import Ideil.UI.Nav
+import Ideil.UI.LexAhead
 
 /-!
 # Async shell answers
@@ -179,6 +181,11 @@ inductive AppMsg where
       (owners : Paint.OwnerColumn)
   /-- `AppJob.themeProbe`: the measured pairs of every scene, made for the probe keys `keys`. -/
   | themePairs (keys : UInt64 × UInt64) (pairs : Array Paint.Pair)
+  -- the theme designer's recipe begin
+  /-- `AppJob.themeRecipe`: the designer's recipe for the theme of digest `key`, and the slots
+  whose line in the theme file was edited outside the designer (now overrides). -/
+  | themeRecipe (key : UInt64) (recipe : ThemeRecipe) (editedOutside : Array ThemeSlot)
+  -- the theme designer's recipe end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
   | libraryScanned (scan : LibraryScan)
@@ -191,6 +198,12 @@ inductive AppMsg where
   /-- `AppJob.leanOutline path gen`: the syntactic outline of text version `gen` of the tab of
   `path`. -/
   | leanOutline (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
+  /-- `AppJob.lexAhead path`: the lexer states and math spans of the tab of `path` to the end of
+  its text, for the version the answer names. -/
+  | lexAhead (path : System.FilePath) (answer : LexAhead.Answer)
+  /-- `AppJob.outlineMerge path gen`: the engine outline of the tab of `path` merged with the
+  syntactic one, for text version `gen`. -/
+  | outlineMerge (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
 
 deriving Repr, BEq, Inhabited
 

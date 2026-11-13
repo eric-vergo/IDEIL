@@ -510,11 +510,35 @@ structure Cache where
   /-- The scanned lines on which display math ends, ascending: the lines whose block rows the
   editor's scrollbar and its row arithmetic add up, without visiting every line. -/
   display : Array Nat := #[]
+  /-- The guessed window's first line (`provSpans[i]` holds line `provFrom + i`'s spans). -/
+  provFrom : Nat := 0
+  /-- The guessed window: the spans of lines `[provFrom, provFrom + provSpans.size)`, scanned for
+  the text of `provGen` from a guessed state at `provFrom` (`Cache.view`); lines a frame shows past
+  `valid` until the exact scan reaches them. -/
+  provSpans : Array (Array MathSpan) := #[]
+  /-- The scanner state at the start of each line of the window, plus the next one. -/
+  provStarts : Array MState := #[]
+  /-- The highlight generation the window was scanned for (it is used only while `gen` is that). -/
+  provGen : Nat := 0
+  /-- What the lexer states the window was scanned with depend on (`Cache.view`'s `lexKey`): a
+  window is extended only while that is the same. -/
+  provLex : Nat × Nat := (0, 0)
 deriving Inhabited
 
-/-- The spans that end on line `l` (none when the line is not scanned yet). -/
+/-- The spans that end on line `l`: the exact ones of a scanned line, else the guessed window's
+when it covers the line (none otherwise). -/
 def Cache.on (c : Cache) (l : Nat) : Array MathSpan :=
-  if l < c.valid then c.spans.getD l #[] else #[]
+  if l < c.valid then c.spans.getD l #[]
+  else if c.provGen == c.gen && c.provFrom ≤ l then c.provSpans.getD (l - c.provFrom) #[]
+  else #[]
+
+/-- The scanner state at the start of line `l`: exact up to `valid`, else the guessed window's
+when it covers the line, else the document's first state. -/
+def Cache.startAt (c : Cache) (l : Nat) : MState :=
+  if l ≤ c.valid then c.starts.getD l (MState.init c.kind)
+  else if c.provGen == c.gen && c.provFrom ≤ l && l < c.provFrom + c.provStarts.size then
+    c.provStarts[l - c.provFrom]!
+  else MState.init c.kind
 
 /-- `xs` without its elements from index `n` on. -/
 def dropFrom {α : Type} (xs : Array α) (n : Nat) : Array α := Id.run do
@@ -542,8 +566,8 @@ whole array), and a keystroke rarely changes a line's spans or its end state. -/
 given, is the change from the cache's lines to `lines` (`HighlightCache.diffSince` of its `gen`),
 so the first changed line is known without comparing the lines before it. -/
 def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
-    (lexStart : Nat → Scan.LineState) (upTo : Nat) (diff? : Option Ideil.Core.LineDiff := none) :
-    Cache := Id.run do
+    (lexStart : Nat → Scan.LineState) (upTo : Nat) (diff? : Option Ideil.Core.LineDiff := none)
+    (budget : Nat := lines.size + 1) : Cache := Id.run do
   let fresh := c.kind != kind
   let mut c := if fresh then { kind } else c
   if kind == .none then return c
@@ -555,9 +579,17 @@ def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
       | some df => if fresh then (Ideil.Core.LineDiff.of old lines).pre else min df.pre m
       | none => (Ideil.Core.LineDiff.of old lines).pre
     let a := if old.size == lines.size && d == m then c.valid else min d c.valid
-    c := { c.truncate a with gen, snap := lines }
+    -- the guessed window keeps the lines above the first changed one (`d`), now for `gen`
+    let keep := if c.provGen == c.gen && !fresh && d ≥ c.provFrom then d - c.provFrom else 0
+    let c' := if keep == 0 then { c with provSpans := #[], provStarts := #[] } else
+      { c with provSpans := c.provSpans.extract 0 (min keep c.provSpans.size),
+               provStarts := c.provStarts.extract 0 (min (keep + 1) c.provStarts.size),
+               provGen := gen }
+    c := { c'.truncate a with gen, snap := lines }
   if c.starts.isEmpty then c := { c with starts := #[MState.init kind] }
   let stop := min (upTo + 1) lines.size
+  -- (a frame's `budget`: lines farther down are shown from the guessed window, `Cache.view`)
+  let stop := if stop > c.valid + budget then c.valid else stop
   let mut spans := c.spans
   let mut starts := c.starts
   let mut display := c.display
@@ -574,5 +606,45 @@ def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
     starts := setIfChanged starts (i + 1) st'
     i := i + 1
   return { c with spans, starts, display, valid := max c.valid i }
+
+/-- Spans for the lines `[first, stop)` of `lines` (highlight generation `gen`, after `ensure`):
+nothing to do when they are all scanned; otherwise the guessed window is made to cover the lines
+past `valid`, extended from its last state when it is for this text, starts above them and ends
+at most `lookback` lines above, else scanned anew `lookback` lines above them (not above `lo`, the
+first line whose lexer state `lexStart` knows past its exact ones), from the exact state at
+`valid` when that is where it starts, else from the document's first state with the Verso flag of
+the last exact state. `lexKey` names the guesses `lexStart` gives past its exact states (the
+highlight cache's `valid` and window start): a window scanned with other guesses is scanned anew,
+so that the spans shown always follow the colours shown. The lines scanned are returned with the
+cache. -/
+def Cache.view (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
+    (lexStart : Nat → Scan.LineState) (first stop lookback lo : Nat) (windowMax : Nat := 4000)
+    (lexKey : Nat × Nat := (0, 0)) : Cache × Nat := Id.run do
+  let stop := min stop lines.size
+  if kind == .none || c.kind != kind || stop ≤ c.valid then return (c, 0)
+  let need := max first c.valid
+  let mine := c.provGen == gen && c.provLex == lexKey && !c.provStarts.isEmpty
+  let wEnd := c.provFrom + c.provSpans.size
+  if mine && c.provFrom ≤ need && stop ≤ wEnd then return (c, 0)
+  let extend := mine && c.provFrom ≤ need && need ≤ wEnd + lookback &&
+    stop - c.provFrom ≤ windowMax
+  let w0 := max c.valid (max (need - min need lookback) lo)
+  let guess : MState := { MState.init kind with verso := (c.starts.getD c.valid {}).verso }
+  let (w0, spans, starts) :=
+    if extend then (c.provFrom, c.provSpans, c.provStarts)
+    else (w0, #[], #[if w0 == c.valid then c.starts.getD c.valid guess else guess])
+  let c := { c with provSpans := #[], provStarts := #[] }  -- (the window's arrays unshared)
+  let mut spans := spans
+  let mut starts := starts
+  let mut i := w0 + spans.size
+  let mut count := 0
+  while i < stop do
+    let (sp, st') := scanLine kind (lexStart i) starts.back! i lines[i]!
+    spans := spans.push sp
+    starts := starts.push st'
+    i := i + 1
+    count := count + 1
+  return ({ c with provFrom := w0, provSpans := spans, provStarts := starts, provGen := gen,
+                   provLex := lexKey }, count)
 
 end Ideil.Lang.MathScan

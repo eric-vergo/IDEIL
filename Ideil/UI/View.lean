@@ -196,9 +196,10 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
                              gutter := { l.gutter with h := l.gutter.h + 1 } }
       let scr' := drawEditor scr s taller
       -- the formulas' clip stays the area
-      { scr' with images := scr'.images.map fun d =>
-          { d with clip := d.clip.map fun (x, y, w, h) =>
-              (x, y, w, if y + h > l.text.y + l.text.h then h - min h 1 else h) } }
+      let cut (c : Option (Nat × Nat × Nat × Nat)) := c.map fun (x, y, w, h) =>
+        (x, y, w, if y + h > l.text.y + l.text.h then h - min h 1 else h)
+      { scr' with images := scr'.images.map fun d => { d with clip := cut d.clip },
+                  formulas := scr'.formulas.map fun d => { d with clip := cut d.clip } }
     else drawEditor scr s l
   scr := drawSplit scr s l
   let rc := l.infoview
@@ -256,10 +257,10 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
 /-- The row after an editor group's text area while its tab is scrolled by part of a row (with
 pixel chrome, `EditorDoc.scrollSub`): `drawEditorAfter`'s gutter and text cells from the gutter's
 column, at the screen row under the text area, with the formula images and the decorations drawn
-on that row; `none` otherwise. `s` draws the group (the other group: `inactiveLook`), `l` is its
-layout. -/
+on that row (and the formulas LeAnTeX draws there); `none` otherwise. `s` draws the group (the
+other group: `inactiveLook`), `l` is its layout. -/
 def afterText? (s : State) (l : Layout) (others : Bool := true) :
-    Option ((Nat × Nat × Array Cell) × Array ImageDraw × Array Deco) := do
+    Option ((Nat × Nat × Array Cell) × (Array ImageDraw × Array FormulaDraw) × Array Deco) := do
   if s.pxGeom.isNone || s.cur.subShown == 0 || l.text.isEmpty || l.tooSmall then none
   if !others && s.cur.kind != .text then none
   let y := l.text.y + l.text.h
@@ -269,7 +270,7 @@ def afterText? (s : State) (l : Layout) (others : Bool := true) :
     let taller := { l with text := { l.text with h := l.text.h + 1 },
                            gutter := { l.gutter with h := l.gutter.h + 1 } }
     let scr := drawEditor (Screen.blank s.cols (y + 1)) s taller
-    { scr with images := scr.images.filter (·.y == y),
+    { scr with images := scr.images.filter (·.y == y), formulas := scr.formulas.filter (·.y == y),
                decos := scr.decos.filter fun
                  | .hline r .. => r == y | .vline _ r n .. => r ≤ y && y < r + n
                  | .box _ r _ h .. => r ≤ y && y < r + h
@@ -277,7 +278,7 @@ def afterText? (s : State) (l : Layout) (others : Bool := true) :
   let row := (scr.cells.getD y #[]).extract l.gutter.x (l.text.x + l.text.w)
   let row := (({ cols := row.size, rows := 1, cells := #[row] } : Screen).fillDefaults
     s.theme.editor).cells.getD 0 row
-  return ((y, l.gutter.x, row), scr.images, scr.decos)
+  return ((y, l.gutter.x, row), (scr.images, scr.formulas), scr.decos)
 
 /-- The caret on the row after the text area (`afterText?`), when the focused group's tab is
 scrolled by part of a row and the caret's line is the one shown there: its cell (row, column). -/
@@ -307,7 +308,8 @@ def render (s : State) (cols rows : Nat) : Screen :=
     (y, x, (({ cols := row.size, rows := 1, cells := #[row] } : Screen).fillDefaults
       s.theme.editor).cells.getD 0 row) }
   let c := if afters.isEmpty then c else
-    { c with extra := c.extra ++ afters.map (·.1), images := c.images ++ afters.flatMap (·.2.1),
+    { c with extra := c.extra ++ afters.map (·.1), images := c.images ++ afters.flatMap (·.2.1.1),
+             formulas := c.formulas ++ afters.flatMap (·.2.1.2),
              decos := c.decos ++ afters.flatMap (·.2.2),
              cursor := c.cursor.orElse fun _ => afterTextCursor? s l }
   -- the cells' own decorations (the pixel indent guides) first, none under the hover

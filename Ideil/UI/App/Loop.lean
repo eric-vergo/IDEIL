@@ -177,8 +177,12 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
     return none
   let sh ← try afterTick hooks pf sh pollMs
     catch err => reportFault sh "the engine poll" err
-  -- lex the visible rows, bracket pair, semantic overlay (the only place that lexes)
-  return some (← present { sh with st := sh.st.prepareFrame })
+  -- lex the visible rows, bracket pair, semantic overlay (the only place that lexes); the lines it
+  -- showed from a guess are lexed by a task, asked for at once
+  let (st, jobs) := RunLexAhead.kick sh.st.prepareFrame
+  let mut sh := { sh with st }
+  for j in jobs do sh ← runJob pf sh j
+  return some (← present sh)
 
 /-- Iterate `tickOnce` until quit. A `repeat` loop, so a long session does not grow the stack. -/
 def runWith (hooks : Hooks) (pf : Platform) (initial : State) (readInput : Shell → IO (Array Event))

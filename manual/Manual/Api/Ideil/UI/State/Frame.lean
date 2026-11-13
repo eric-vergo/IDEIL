@@ -48,4 +48,8 @@ tag := "api-Ideil.UI.State.Frame-defs"
 
 {apiDecl Ideil.UI.State.refreshInvisible}
 
+{apiDecl Ideil.UI.State.texEnsure}
+
+{apiDecl Ideil.UI.State.prepareTexGroup}
+
 {apiDecl Ideil.UI.State.prepareFrame}

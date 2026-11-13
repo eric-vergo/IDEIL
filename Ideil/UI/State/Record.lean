@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.ContextMenu
 import Ideil.UI.Dialog
 import Ideil.UI.MathImg
+import Ideil.UI.TexMath
 import Ideil.UI.QuickPick
 import Ideil.UI.Scratch
 import Ideil.UI.State.Doc
@@ -494,6 +495,15 @@ structure State where
   mathRender : Bool := false
   /-- What the reducer knows of each formula's bitmap, by key (`MathImg.key`). -/
   mathImgs : Std.HashMap String MathImg := {}
+  /-- The bitmaps last asked for each formula, newest first (at most four), by its key without the
+  colour (`State.mathKeyAnyInk`): the newest drawn one is shown while the bitmap for a new ink
+  colour is on its way. -/
+  mathPrev : Std.HashMap String (Array String) := {}
+  /-- Who draws formulas in the GUI (`IDEIL_MATH_ENGINE`; `IdeilGui.Loop` sets it). -/
+  mathEngine : MathEngine := .auto
+  /-- The formulas LeAnTeX laid out, by `TexMath.key`: filled by `prepareFrame` for the formulas on
+  screen and the Markdown previews', at most `State.texKeep` of them. -/
+  texCache : Std.HashMap String TexMath.Entry := {}
   /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
   mathGen : Nat := 0
   /-- `IDEIL_MATH_PREVIEW` set `mathPreview` for this run only: the UI config keeps the stored

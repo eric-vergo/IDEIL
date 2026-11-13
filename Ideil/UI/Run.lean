@@ -37,6 +37,7 @@ import Ideil.UI.RunSorries
 import Ideil.UI.RunHelp
 import Ideil.UI.RunLibrary
 import Ideil.UI.RunCodeSite
+import Ideil.UI.RunLexAhead
 
 /-!
 # Running a command

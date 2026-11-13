@@ -282,7 +282,24 @@ structure Backend where
   (its first face for a collection); an empty path takes it back, and a face without a file draws
   in the UI font. -/
   glyphFace : (face : Nat) → (path : String) → IO Unit := fun _ _ => pure ()
+  /-- The mask stored under `key`, tinted `color` and drawn at its own pixel size with its top-left
+  at (x, y) on the nearest device pixel, in op order (`ChromeOp.bitmap`). -/
+  drawBitmapSub : (key : String) → (x y : Int) → (color : UInt32) → IO Unit := fun _ _ _ _ =>
+    pure ()
+  /-- Store the RGBA pixels `px` (`w × h`, row by row) under `key`, drawn at `dpi` percent device
+  pixels a point (a rendered formula's path mask, `Screen.formulas`). -/
+  memPut : (key : String) → (px : ByteArray) → (w h dpi : Nat) → IO Unit := fun _ _ _ _ _ =>
+    pure ()
+  /-- Whether the backend holds the image `key` (it evicts the least recently used past its
+  budget). -/
+  memHas : (key : String) → IO Bool := fun _ => pure false
+  /-- The editor row's text baseline below the cell's top, in hundredths of a device pixel
+  (where an inline formula's baseline goes); 0 when unknown. -/
+  monoBase : IO Nat := pure 0
   -- Rendered math and the palette.
+  /-- The directory of KaTeX's fonts (`KaTeX_Main-Regular.woff2`, …) that formulas LeAnTeX lays
+  out are drawn in (`""`: none, the glyphs fall back to the UI font). -/
+  mathFonts : IO String := pure ""
   /-- The math renderer is there (KaTeX found, not `IDEIL_KATEX=off`); the loop asks once. -/
   mathAvailable : IO Bool := pure false
   /-- Queue formula `tex` (inline or `display`, `sizePt`, ink `rgba` 0xRRGGBBAA) to be rendered as

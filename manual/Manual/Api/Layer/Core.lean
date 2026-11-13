@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Manual.Api.Ideil.Core.Buffer
 import Manual.Api.Ideil.Core.Color
+import Manual.Api.Ideil.Core.CssColor
 import Manual.Api.Ideil.Core.Document
 import Manual.Api.Ideil.Core.Hex
 import Manual.Api.Ideil.Core.Ident
@@ -14,6 +15,7 @@ import Manual.Api.Ideil.Core.KeyValue
 import Manual.Api.Ideil.Core.LineDiff
 import Manual.Api.Ideil.Core.Num
 import Manual.Api.Ideil.Core.Path
+import Manual.Api.Ideil.Core.PathFill
 import Manual.Api.Ideil.Core.Regex
 import Manual.Api.Ideil.Core.Text
 import Manual.Api.Ideil.Core.Undo
@@ -37,6 +39,7 @@ module's docstring:
 
 * {ref "api-Ideil.Core.Buffer"}[`Ideil.Core.Buffer`] — Text buffer
 * {ref "api-Ideil.Core.Color"}[`Ideil.Core.Color`] — Colour science
+* {ref "api-Ideil.Core.CssColor"}[`Ideil.Core.CssColor`] — CSS colours
 * {ref "api-Ideil.Core.Document"}[`Ideil.Core.Document`] — Documents
 * {ref "api-Ideil.Core.Hex"}[`Ideil.Core.Hex`] — Hexadecimal digits
 * {ref "api-Ideil.Core.Ident"}[`Ideil.Core.Ident`] — Identifier characters
@@ -46,6 +49,7 @@ module's docstring:
   document's lines
 * {ref "api-Ideil.Core.Num"}[`Ideil.Core.Num`] — Small numeric helpers
 * {ref "api-Ideil.Core.Path"}[`Ideil.Core.Path`] — Path helpers (pure, no file system)
+* {ref "api-Ideil.Core.PathFill"}[`Ideil.Core.PathFill`] — Filling SVG paths
 * {ref "api-Ideil.Core.Regex"}[`Ideil.Core.Regex`] — Regular expressions without backtracking
 * {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`] — Small string helpers
 * {ref "api-Ideil.Core.Undo"}[`Ideil.Core.Undo`] — Undo/redo
@@ -55,6 +59,8 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Core.Buffer}
 
 {include 1 Manual.Api.Ideil.Core.Color}
+
+{include 1 Manual.Api.Ideil.Core.CssColor}
 
 {include 1 Manual.Api.Ideil.Core.Document}
 
@@ -71,6 +77,8 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Core.Num}
 
 {include 1 Manual.Api.Ideil.Core.Path}
+
+{include 1 Manual.Api.Ideil.Core.PathFill}
 
 {include 1 Manual.Api.Ideil.Core.Regex}
 

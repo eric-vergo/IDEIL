@@ -59,11 +59,19 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 
 {apiDecl Ideil.UI.State.hintMsg}
 
-{apiDecl Ideil.UI.State.ensureRecipe}
+{apiDecl Ideil.UI.State.recipeNow?}
+
+{apiDecl Ideil.UI.State.queueEdit}
 
 {apiDecl Ideil.UI.State.themeSnap}
 
+{apiDecl Ideil.UI.State.applyDerived}
+
 {apiDecl Ideil.UI.State.applyRecipe}
+
+{apiDecl Ideil.UI.State.applyEdit}
+
+{apiDecl Ideil.UI.State.designEdit}
 
 {apiDecl Ideil.UI.State.setSlotStyle}
 
@@ -78,3 +86,9 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 {apiDecl Ideil.UI.State.redoTheme}
 
 {apiDecl Ideil.UI.State.cancelTheme}
+
+{apiDecl Ideil.UI.State.saveThemeEd}
+
+{apiDecl Ideil.UI.State.outsideNote}
+
+{apiDecl Ideil.UI.State.recipeMsg}

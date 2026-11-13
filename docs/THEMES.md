@@ -728,8 +728,12 @@ understand is reported by number and skipped.
 Reading and writing the whole file (`Ideil/Project/ThemeFile.lean`):
 
 - **Save** (`ThemeFile.toText sp (some r)`, `ThemeFile.saveRecipe`) writes the complete slot lines
-  exactly as without a recipe, then the `#@` lines. `IDEIL_THEME=off` (and the test executables)
-  write nothing, as for every save.
+  exactly as without a recipe, then the `#@` lines. The designer's Save (`AppJob.saveThemeHome`
+  with its recipe) writes the whole recipe: seeds, controls, both modes' overrides, pins, links,
+  names, radius. *Preferences: Save Theme* outside the designer (`ThemeFile.save`) writes the slot
+  lines and keeps the file's recipe only when the file's slot lines are already the theme's
+  (`ThemeFile.keptRecipe`): a theme never opened in the designer gets no recipe. `IDEIL_THEME=off`
+  (and the test executables) write nothing, as for every save.
 - **Load** (`ThemeFile.ofText`, `ThemeFile.readContents?`) gives the slot lines' spec (exactly what
   `ThemeSpec.ofText` gives), the recipe, the slots edited outside and every ignored line. The slot
   lines win: one that disagrees with what the recipe derives in its shown mode becomes an override
@@ -741,6 +745,11 @@ Reading and writing the whole file (`Ideil/Project/ThemeFile.lean`):
   `#@` lines; or not understood. The rest of the file still loads.
 - **No header, no recipe**: a file without `#@ recipe 1` reads exactly as before; its `#@` lines are
   comments and none is reported.
+- **When it is read**: start-up reads the slot lines only (`ThemeFile.choose`), as before. The
+  designer asks for its recipe in a job (`AppJob.themeRecipe`) when it shows a theme without one:
+  the file's (`ThemeFile.designerRecipe`, reconciled with the slot lines) when the theme in use is
+  the file's, else IDEiL Dark's or IDEiL Light's own, else the theme fitted to seeds. The slots
+  edited outside are named once on the designer's hint row.
 - Names are kept without those characters and at most 256 characters long, so that what is written
   reads back the same.
 

@@ -26,6 +26,7 @@ void ideil_gui_replay_decos(float k);
 void ideil_gui_replay_images(float k); void ideil_gui_images_unload(void);
 /* c/ideil_gui_imgmem.c: the keyed bitmaps (math), replayed and unloaded by the above. */
 void ideil_gui_replay_mem(float k); void ideil_gui_imgmem_unload(void);
+void ideil_imgmem_draw_sub(const char *key, float x, float y, Color c, float kp);  /* chrome op 14 */
 /* c/ideil_gui_font.c */
 void ideil_gui_load_font(const char *path, int size);
 Font *ideil_gui_font_for(int cp);

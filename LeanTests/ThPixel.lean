@@ -310,7 +310,7 @@ moving over the preview, and the whole frame (`render`, `PxFrame.screen`) with i
 gated: the end-of-round batch measures on a quiet machine. -/
 def runTiming (ck : Check) : IO Unit := do
   let s0 := openAt 1440 900 .ideilDark
-  let (s0, _) := s0.ensureRecipe
+  let s0 := ThDesigner.withRecipe s0
   let s0 := (feedG (s0.select (.seed .keyword)) [.focus true])
   let nudge (i : Nat) : Nat :=
     let c := ThemeRecipe.ideil.seeds.get .keyword .dark

@@ -51,7 +51,8 @@ the text on screen, the named targets) instead of on pixels.
 * `hovertext`: the hover box's signature and doc (`none`).
 * `themeslot`: the theme designer's selection as the probe line names it (`chrome.status bg`,
   `token.keyword`, `seed keyword`; `none` on another tab).
-* `math`: `ready R pending P failed F drawn D` (formula bitmaps known, and drawn this frame).
+* `math`: `ready R pending P failed F drawn D` (formulas known: bitmaps and LeAnTeX's layouts;
+  drawn this frame: bitmaps and formulas LeAnTeX laid out).
 * `find`, `search`: the find bar (query, count, the case / word / regex toggles; `closed`) and the
   Search view (query, hits, ` running`, the toggles).
 * `library`: the Library page's items as `<id> <state> [<buttons>]` (`; `-joined; state `in
@@ -220,9 +221,10 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["picksel"] => match s.overlay with  -- the quick pick's selected row
     | some (.quickPick q) => (q.selected?.map (·.label)).getD "none"
     | _ => "none"
-  | ["math"] =>  -- the formulas' bitmaps and the ones drawn this frame
+  | ["math"] =>  -- the formulas known and the ones drawn this frame
     let (r, p, f) := s.mathCounts
-    let drawn := (scr.images.filter fun d => match d.src with | .mem _ => true | _ => false).size
+    let drawn := (scr.images.filter fun d => match d.src with | .mem _ => true | _ => false).size +
+      scr.formulas.size
     s!"ready {r} pending {p} failed {f} drawn {drawn}"
   | ["cursorpt"] => match scr.cursorPt with
     | some (x, y) => s!"{x} {y}"

@@ -186,6 +186,19 @@ def symbols (lang : Lang) (lines : Array String) : Array UISymbol :=
   | .lean => leanSymbols lines
   | _ => #[]
 
+/-- Above this many lines a Lean file's syntactic outline, and its merge with the engine's, are
+computed in a task: a scan of such a file takes longer than a frame. -/
+def bigLines : Nat := 10000
+
+/-- What a Lean tab shows for a non-empty engine outline `eng`: the engine's rows plus the
+declarations only the syntactic scanner finds (`mergeLean`), the scanner's rows being `syn?` (the
+shown syntactic outline, when it is for this text) or a scan of `lines`; for an answer to an older
+text (`current = false`) only the rows the current text still has (`reanchorLean`). -/
+def engineMerge (eng : Array UISymbol) (syn? : Option (Array UISymbol)) (current : Bool)
+    (lines : Array String) : Array UISymbol :=
+  let syn := syn?.getD (leanSymbols lines)
+  if current then mergeLean eng syn else reanchorLean eng syn lines
+
 end Outline
 
 end Ideil.UI

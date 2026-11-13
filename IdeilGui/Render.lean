@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Backend
 import Ideil.Rt.TestHooks
+import Ideil.Core.PathFill
 
 /-!
 # A screen as backend calls
@@ -16,7 +17,8 @@ left one, and the right one when the run does not clear to the end of the line):
 overhang its cell (`●`, wide symbols), and the old sliver must go. The stored layers (decorations,
 images, pixel chrome, tiles) are sent whole, a clear and then every item, only when they differ from
 the previous frame's (on a repaint: always; the tiles when there are any). `plan` is pure, so the
-stub tests pin the calls; `frame` makes them.
+stub tests pin the calls; `frame` makes them, after filling the masks of the frame's formulas that
+the backend does not hold (`fillMasks`).
 -/
 
 namespace IdeilGui
@@ -152,6 +154,7 @@ def drawOp (b : Backend) : ChromeOp → IO Unit
   | .glyph x y ch face size col m a => do
     b.drawGlyphSub x y ch face size m (← b.resolveColor col a true)
   | .tile c r cs rs x y => b.drawTileSub c r cs rs x y
+  | .bitmap k x y _ _ col a => do b.drawBitmapSub k x y (← b.resolveColor col a true)
   | .shift .. => pure ()
 
 /-- One chrome op as backend calls. A `shift` of a whole-point drawing op becomes `shiftPx` before
@@ -194,11 +197,38 @@ def subPointSampleOn : IO Bool := do
 def withSample (on : Bool) (scr : Screen) : Screen :=
   if on then { scr with chrome := scr.chrome ++ subPointSample } else scr
 
+/-- The masks the last frame drew: the most recently used in the backend's store, so still there. -/
+initialize masksShown : IO.Ref (Std.HashSet String) ← IO.mkRef {}
+
+/-- The masks of `scr`'s formulas (`MaskSpec`) that the backend may not hold, filled
+(`Ideil.Core.PathFill.fill`) and stored (`Backend.memPut`): those the last frame did not draw and
+the backend does not have. A path that does not parse stores nothing (its op draws nothing). -/
+def fillMasks (b : Backend) (scr : Screen) : IO Unit := do
+  let shown ← masksShown.get
+  if scr.formulas.isEmpty then
+    if !shown.isEmpty then masksShown.set {}
+    return
+  let mut now : Std.HashSet String := {}
+  for d in scr.formulas do
+    for m in d.masks do
+      if now.contains m.key then continue
+      now := now.insert m.key
+      if shown.contains m.key then continue
+      if ← b.memHas m.key then continue
+      let some (minX, minY, vbW, vbH) := Ideil.Core.PathFill.parseViewBox m.viewBox | continue
+      let v : Ideil.Core.PathFill.Viewport :=
+        { minX, minY, vbW, vbH, x := m.vx, y := m.vy, w := m.vw, h := m.vh, aspect := m.aspect,
+          mirror := m.mirror }
+      if let some px := Ideil.Core.PathFill.fill m.data v m.w m.h then
+        b.memPut m.key px m.w m.h m.dpi
+  masksShown.set now
+
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. `live` ends it
 with `drawOnly` (a frame drawn from inside a window resize: no pace wait) instead of `endFrame`. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Unit := do
   let on ← subPointSampleOn
   let (prev, scr) := (prev.map (withSample on), withSample on scr)
+  fillMasks b scr
   let lost ← b.beginFrame
   -- a repaint without decorations still has to drop the ones the backend keeps
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear

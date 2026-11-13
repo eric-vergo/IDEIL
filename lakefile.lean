@@ -101,6 +101,11 @@ package ideil where
 the clone that `scripts/bootstrap.sh` makes and patches with `vendor/patches/lean4lean.patch`. -/
 require lean4lean from "vendor/lean4lean"
 
+/-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list): the math
+preview lays formulas out with it. A git dependency at a pinned revision of its private repository;
+Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
+require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "370b7f8885f2ab4d1ec28fc0c2bb1fd558d4df18"
+
 /-! ## C and Objective-C objects -/
 
 /-- The raylib installation the GUI compiles and links against: `$RAYLIB_PREFIX`, else Homebrew's
@@ -819,6 +824,9 @@ test_libs
   -- TX9 begin
   | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
   -- TX9 end
+  -- TX4 begin
+  | TexBackendTests TexBackend  -- the math preview drawn by LeAnTeX
+  -- TX4 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
@@ -862,6 +870,9 @@ test_libs
   -- FX2 begin
   | LargeFileKeysTests LargeFileKeys  -- keystrokes in a very large file: the frame's phases
   -- FX2 end
+  -- FX7 begin
+  | FarJumpTests FarJump  -- far jumps in very large files: the frame, the catch-up, the outline
+  -- FX7 end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end
@@ -877,6 +888,9 @@ test_libs
   -- TH5 begin
   | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
   -- TH5 end
+  -- TH5b begin
+  | ThRecipeJobsTests ThRecipeJobs  -- the designer's recipe: its job, the theme file, Fix
+  -- TH5b end
   -- TH6 begin
   | ThPixelTests ThPixel  -- the theme designer's pixel chrome
   -- TH6 end

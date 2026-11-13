@@ -407,6 +407,9 @@ pending	Theme designer's paint provenance	arch-ui-themes-provenance
 # TH5 begin
 pending	Theme designer, preview first, in cells	theme-editor
 # TH5 end
+# TH5b begin
+pending	Theme designer's recipe kept	theme-editor
+# TH5b end
 # TH6 begin
 pending	Theme designer in pixels	theme-editor
 # TH6 end
@@ -450,6 +453,9 @@ pending	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
 # FE13 begin
 pending	Pixel scrolling in the panes, the lists and the other tab kinds (GUI)	arch-ui-pane-scroll
 # FE13 end
+# TX4 begin
+pending	Rendered math laid out in Lean (GUI)	arch-ui-math-lean
+# TX4 end
 # TR9 begin
 pending	Two builds of one tree	arch-gui-launch
 # TR9 end

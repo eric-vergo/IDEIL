@@ -138,8 +138,12 @@ The theme designer: the current page's values on the left, the preview of the ap
 : Fixing contrast
 
   {kbd}[f] fixes the selected value's worst contrast problem by changing its lightness only, until
-  it meets its target (4.5 for text, 3 for marks); a pinned value never moves. A problem never
-  stops you from saving.
+  it meets its target (4.5 for text, 3 for marks); a pinned value never moves. When the value
+  cannot reach the target on its own side of the surface (black text on a dark background), Fix
+  moves it to the other side and says so; when no lightness reaches the target on that surface,
+  the bottom row says so and what white and black would reach. {kbd}[a] fixes every problem on the
+  page at once, each value against all the surfaces it is drawn on, so that a fix keeps the pairs
+  that were fine. A problem never stops you from saving.
 
 : Rules, pins and links
 
@@ -152,8 +156,17 @@ The theme designer: the current page's values on the left, the preview of the ap
   {kbd}[z] and {kbd}[Shift-Z] (or {menu}[Undo] and {menu}[Redo]) undo and redo, {menu}[Cancel]
   returns to the theme you opened the designer with. {menu}[Save] (or {kbd}[Cmd-S] in the tab, or
   {cmd}[Preferences: Save Theme]) writes the theme to `~/.config/ideil/theme.conf`; nothing is
-  written before. An edited theme is called `<theme> (edited)`. The designer's messages appear on
-  its bottom row.
+  written before. It writes every colour, as before, and the design they were made from: the
+  seeds, the overrides, the pins and the links. When IDEiL starts again with that file, the
+  designer shows them as you left them. An edited theme is called `<theme> (edited)`. The
+  designer's messages appear on its bottom row.
+
+: Preparing the design
+
+  A theme that was not made in the designer (a VS Code theme) is first turned into seeds and
+  overrides that give exactly the same colours. That takes a moment and happens in the background
+  as the designer opens; until it is done the list's source column says `preset`. Edits and a
+  Save you make meanwhile are kept and applied, in order, as soon as it is ready.
 
 : The preview's size
 
@@ -187,12 +200,15 @@ a colour alone for the foreground, `fg:` and `bg:` for both, and any of the flag
 not mention keep Dark+'s colours; a line IDEiL cannot read is skipped, and IDEiL says once at
 start which line was the first one skipped.
 
-A theme file can also hold the theme's recipe (the seeds, controls, overrides and pins it was made
-from, for both the light and the dark mode), as lines that start with `#@` after the colour lines.
-Older versions of IDEiL skip them as comments and still read every colour. The colour lines win: if
-you edit one by hand, IDEiL keeps your value as an override of the recipe and marks the role as
-edited outside the designer. A `#@` line that is damaged, too long or holds control characters is
-skipped and counted in the start-up message; the rest of the theme still loads.
+A theme file can also hold the theme's recipe (the seeds, controls, overrides, pins and links it
+was made from, for both the light and the dark mode), as lines that start with `#@` after the
+colour lines. The designer's Save writes them; {cmd}[Preferences: Save Theme] outside the designer
+writes the colours only, and keeps the recipe that is already in the file when the colours are the
+file's own. Older versions of IDEiL skip them as comments and still read every colour. The colour
+lines win: if you edit one by hand, IDEiL keeps your value as an override of the recipe, and the
+designer says so on its bottom row the next time it opens. A `#@` line that is damaged, too long or
+holds control characters is skipped and counted in the start-up message; the rest of the theme
+still loads.
 
 `IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
 Light+; `dark` for the default dark theme; a path for another theme file (read at start, written
