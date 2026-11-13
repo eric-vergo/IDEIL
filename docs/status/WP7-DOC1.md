@@ -9,7 +9,8 @@ Package DOC1 of round 7. Documentation only: `docs/PLAN-7.md`, `docs/AGENT-RULES
 - PLAN-7: done (decisions 36-49, sections 2, 3.9, 3.11, 4.3, 4.4, 5, 6, inputs).
 - AGENT-RULES: done.
 - PLAN-6 test projects: done.
-- Gate (`brand-check`, `style-check`, `purity-doc.py ledger`, `qa.sh --quick`): not run.
+- Gate: `brand-check` PASS, `style-check` PASS, `purity-doc.py ledger` 0 problems, `qa.sh --quick` QA PASS (333 s).
+- Main (`e5c2be6d`) merged: already up to date.
 
 ## Not verified / not run
 
