@@ -1,0 +1,450 @@
+{
+ "meta": {
+  "commit": "aa02598f",
+  "bin": "/Users/eric/Github/IDEIL-wt-fe2/.lake/build/bin/ideil-gui",
+  "date": "2026-11-13 02:47",
+  "load": [
+   [
+    "start",
+    "47.94"
+   ],
+   [
+    "rok",
+    "47.94"
+   ],
+   [
+    "rok-end",
+    "64.50"
+   ],
+   [
+    "m10-idle",
+    "64.46"
+   ],
+   [
+    "m10-burners",
+    "45.27"
+   ],
+   [
+    "m10-end",
+    "51.51"
+   ],
+   [
+    "m11",
+    "51.51"
+   ],
+   [
+    "m11-end",
+    "25.09"
+   ],
+   [
+    "end",
+    "25.09"
+   ]
+  ]
+ },
+ "rows": [
+  {
+   "metric": "M1",
+   "key": "M1 rate",
+   "figure": "rate: live frames/s, caret c5",
+   "ideil": null,
+   "vscode": 117.4,
+   "target": 90,
+   "op": ">=",
+   "unit": "/s",
+   "pass": null,
+   "mode": "report",
+   "note": "floor 90 (VS Code's rate is the goal)"
+  },
+  {
+   "metric": "M1",
+   "key": "M1 one refresh",
+   "figure": "one refresh: live frames one refresh apart, caret c5",
+   "ideil": null,
+   "vscode": 97.8,
+   "target": 70,
+   "op": ">=",
+   "unit": "%",
+   "pass": null,
+   "mode": "report",
+   "note": "floor 70 %"
+  },
+  {
+   "metric": "M1",
+   "key": "M1 text x",
+   "figure": "text x: document column 0 moves while the side bar keeps its width, caret c5",
+   "ideil": null,
+   "vscode": 0,
+   "target": 0,
+   "op": "<=",
+   "unit": "pt",
+   "pass": null,
+   "mode": "report",
+   "note": ""
+  },
+  {
+   "metric": "M1",
+   "key": "M1 side bar",
+   "figure": "side bar: editor width when the side bar first changes, caret c5",
+   "ideil": null,
+   "vscode": 220,
+   "target": 220,
+   "op": "<=",
+   "unit": "pt",
+   "pass": null,
+   "mode": "report",
+   "note": ""
+  },
+  {
+   "metric": "M1",
+   "key": "M1 rate",
+   "figure": "rate: live frames/s, caret c200",
+   "ideil": null,
+   "vscode": 117.4,
+   "target": 90,
+   "op": ">=",
+   "unit": "/s",
+   "pass": null,
+   "mode": "report",
+   "note": "floor 90 (VS Code's rate is the goal)"
+  },
+  {
+   "metric": "M1",
+   "key": "M1 one refresh",
+   "figure": "one refresh: live frames one refresh apart, caret c200",
+   "ideil": null,
+   "vscode": 97.8,
+   "target": 70,
+   "op": ">=",
+   "unit": "%",
+   "pass": null,
+   "mode": "report",
+   "note": "floor 70 %"
+  },
+  {
+   "metric": "M1",
+   "key": "M1 text x",
+   "figure": "text x: document column 0 moves while the side bar keeps its width, caret c200",
+   "ideil": null,
+   "vscode": 0,
+   "target": 0,
+   "op": "<=",
+   "unit": "pt",
+   "pass": null,
+   "mode": "report",
+   "note": ""
+  },
+  {
+   "metric": "M1",
+   "key": "M1 side bar",
+   "figure": "side bar: editor width when the side bar first changes, caret c200",
+   "ideil": null,
+   "vscode": 220,
+   "target": 220,
+   "op": "<=",
+   "unit": "pt",
+   "pass": null,
+   "mode": "report",
+   "note": ""
+  },
+  {
+   "metric": "M2",
+   "key": "M2 notch",
+   "figure": "notch: points per notch, 40 notches 30 ms apart",
+   "ideil": null,
+   "vscode": 50.0,
+   "target": null,
+   "op": null,
+   "unit": "pt",
+   "pass": null,
+   "mode": "fail",
+   "note": ""
+  },
+  {
+   "metric": "M2",
+   "key": "M2 burst",
+   "figure": "burst: points per notch, 4 x 5 notches in one frame",
+   "ideil": null,
+   "vscode": 50.0,
+   "target": null,
+   "op": null,
+   "unit": "pt",
+   "pass": null,
+   "mode": "fail",
+   "note": ""
+  },
+  {
+   "metric": "M2",
+   "key": "M2 precise",
+   "figure": "precise: points per GLFW step (0.1 a point; 12.5 = 1.25 a point)",
+   "ideil": null,
+   "vscode": 12.8,
+   "target": null,
+   "op": null,
+   "unit": "pt",
+   "pass": null,
+   "mode": "fail",
+   "note": "owner decision 48: trackpad factor 1.25"
+  },
+  {
+   "metric": "M2",
+   "key": "M2 posted",
+   "figure": "posted: every GLFW scroll event reaches the reducer",
+   "ideil": null,
+   "vscode": true,
+   "target": true,
+   "op": "==",
+   "unit": "",
+   "pass": null,
+   "mode": "fail",
+   "note": ""
+  },
+  {
+   "metric": "M2",
+   "key": "M2 monotone",
+   "figure": "monotone: offsets monotone per gesture",
+   "ideil": null,
+   "vscode": null,
+   "target": true,
+   "op": "==",
+   "unit": "",
+   "pass": null,
+   "mode": "fail",
+   "note": ""
+  },
+  {
+   "metric": "M2",
+   "key": "M2 rate",
+   "figure": "rate: frames/s while a 120 Hz notch stream scrolls",
+   "ideil": null,
+   "vscode": 120.0,
+   "target": 110,
+   "op": ">=",
+   "unit": "/s",
+   "pass": null,
+   "mode": "report",
+   "note": ""
+  },
+  {
+   "metric": "M2",
+   "key": "M2 latency",
+   "figure": "latency: wheel event to swap (woken frames), median",
+   "ideil": null,
+   "vscode": 15.8,
+   "target": null,
+   "op": null,
+   "unit": "ms",
+   "pass": null,
+   "mode": "report",
+   "note": "reported only"
+  },
+  {
+   "metric": "M3",
+   "key": "M3 p95",
+   "figure": "p95: input to swap, exact (the input woke the idle loop)",
+   "ideil": null,
+   "vscode": 10.9,
+   "target": 12,
+   "op": "<=",
+   "unit": "ms",
+   "pass": null,
+   "mode": "report",
+   "note": ""
+  },
+  {
+   "metric": "M3",
+   "key": "M3 median",
+   "figure": "median: input to swap, exact",
+   "ideil": null,
+   "vscode": 5.3,
+   "target": 5.3,
+   "op": "<=",
+   "unit": "ms",
+   "pass": null,
+   "mode": "report",
+   "note": ""
+  },
+  {
+   "metric": "M4",
+   "key": "M4 launch",
+   "figure": "launch: exec to the first frame's swap, median",
+   "ideil": null,
+   "vscode": 800.0,
+   "target": 800.0,
+   "op": "<=",
+   "unit": "ms",
+   "pass": null,
+   "mode": "report",
+   "note": "hidden instance; VS Code: process start to first contentful paint"
+  },
+  {
+   "metric": "M5",
+   "key": "M5 text",
+   "figure": "text: Go to File Enter to the text drawn",
+   "ideil": 98.76,
+   "vscode": 38.0,
+   "target": 38.0,
+   "op": "<=",
+   "unit": "ms",
+   "pass": false,
+   "mode": "report",
+   "note": ""
+  },
+  {
+   "metric": "M5",
+   "key": "M5 elaboration",
+   "figure": "elaboration: Enter to the end of elaboration (no progress line)",
+   "ideil": 111753.59,
+   "vscode": 7800.0,
+   "target": 8580,
+   "op": "<=",
+   "unit": "ms",
+   "pass": false,
+   "mode": "report",
+   "note": "within 10 % of VS Code"
+  },
+  {
+   "metric": "M7",
+   "key": "M7 goals",
+   "figure": "goals: cursor move to the goals drawn, median",
+   "ideil": 254.06,
+   "vscode": 91.0,
+   "target": 91.0,
+   "op": "<=",
+   "unit": "ms",
+   "pass": false,
+   "mode": "report",
+   "note": "n 10, p95 289.16"
+  },
+  {
+   "metric": "M8",
+   "key": "M8 memory",
+   "figure": "memory: GUI and workers, PartialSums.lean checked, infoview open (RSS sum)",
+   "ideil": 1891,
+   "vscode": 5158.0,
+   "target": 5158.0,
+   "op": "<=",
+   "unit": "MB",
+   "pass": true,
+   "mode": "report",
+   "note": "ideil-engine 1672; ideil-gui 218"
+  },
+  {
+   "metric": "M9",
+   "key": "M9",
+   "figure": "idle CPU with the file checked (GUI and workers)",
+   "ideil": 0.6,
+   "vscode": 1.7,
+   "target": 1.0,
+   "op": "<=",
+   "unit": "%",
+   "pass": true,
+   "mode": "report",
+   "note": "inside an idle step"
+  },
+  {
+   "metric": "M6",
+   "key": "M6 open",
+   "figure": "open: Go to File Enter to the text drawn",
+   "ideil": null,
+   "vscode": null,
+   "target": null,
+   "op": null,
+   "unit": "",
+   "pass": null,
+   "mode": "report",
+   "note": "probe missing: no big/big.log"
+  },
+  {
+   "metric": "M6",
+   "key": "M6 key work",
+   "figure": "key work: step start to the work's end, p95",
+   "ideil": null,
+   "vscode": null,
+   "target": null,
+   "op": null,
+   "unit": "",
+   "pass": null,
+   "mode": "report",
+   "note": "probe missing: no big/big.log"
+  },
+  {
+   "metric": "M9",
+   "key": "M9",
+   "figure": "idle CPU inside an idle step (ok.lean)",
+   "ideil": null,
+   "vscode": 7.1,
+   "target": 1.0,
+   "op": "<=",
+   "unit": "%",
+   "pass": null,
+   "mode": "report",
+   "note": "no script None %; inside a plain wait None %"
+  },
+  {
+   "metric": "M9",
+   "key": "M9 harness",
+   "figure": "harness: idle step minus no script, absolute",
+   "ideil": null,
+   "vscode": null,
+   "target": 0.2,
+   "op": "<=",
+   "unit": "% of a core",
+   "pass": null,
+   "mode": "report",
+   "note": "the scripted instance idles as a script-less one"
+  },
+  {
+   "metric": "M10",
+   "key": "M10 goals",
+   "figure": "goals: median goal latency beside 24 burners / idle",
+   "ideil": 0.21,
+   "vscode": null,
+   "target": 1.2,
+   "op": "<=",
+   "unit": "x",
+   "pass": true,
+   "mode": "report",
+   "note": "idle 41.18 s, burners 8.65 s (n 5, 5)"
+  },
+  {
+   "metric": "M10",
+   "key": "M10 keys",
+   "figure": "keys: keystroke p95 beside 24 burners / without",
+   "ideil": 0.64,
+   "vscode": null,
+   "target": 1.2,
+   "op": "<=",
+   "unit": "x",
+   "pass": true,
+   "mode": "report",
+   "note": "p95 19.0 -> 12.16 ms (scripted key, step start to swap)"
+  },
+  {
+   "metric": "M11",
+   "key": "M11 elaboration",
+   "figure": "elaboration: ZetaConj.lean, engine / lean with the server's options",
+   "ideil": 1.46,
+   "vscode": null,
+   "target": 1.2,
+   "op": "<=",
+   "unit": "x",
+   "pass": false,
+   "mode": "report",
+   "note": "plain lean: 2.0 x; diagnostics same"
+  },
+  {
+   "metric": "M12",
+   "key": "M12 return",
+   "figure": "return: re-elaborations after a tab switch",
+   "ideil": null,
+   "vscode": 0,
+   "target": 0,
+   "op": "<=",
+   "unit": "",
+   "pass": null,
+   "mode": "report",
+   "note": "probe missing: EN6 (kept workers) not merged"
+  }
+ ]
+}

@@ -1,0 +1,589 @@
+#!/usr/bin/env python3
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""IDEiL's side of the parity metrics (docs/PLAN-7.md section 3.1, M1-M12): reads one run directory written by
+scripts/parity.sh and turns it into one JSON and one Markdown table, each figure beside VS Code's number
+(docs/qa/round8/parity/VSCODE.md, FE3) and its target; then the gate.
+
+    python3 -I tests/parity/ideil/parity.py collect <run-dir>      writes <run-dir>/parity.json and PARITY.md
+    python3 -I tests/parity/ideil/parity.py gate <run-dir>         exit 1 when a failing row fails
+    python3 -I tests/parity/ideil/parity.py series <run-dir>...    one line per row over several runs
+    python3 -I tests/parity/ideil/parity.py tree <pid> <secs> <out>  memory and CPU of a process tree (M8, M9)
+    python3 -I tests/parity/ideil/parity.py --selftest
+
+The run directory (scripts/parity.sh): feel/<scenario>.json (scripts/trace-stats.py on the frame trace of
+docs/qa/round8/feel-baseline/run.sh's scenarios) and feel/idle-*.cpu; launch/launch-<k>.log (M4); big/big.log
+(M6); rok/rok.log and rok.mem (M5, M7, M8, M9 with a Lean file); m10/goals.txt and m10/type-{idle,burn}.json
+(M10); m11/elab.txt (scripts/elab-parity.sh --server, M11); meta.json (commit, binary, load averages).
+
+Each row has a mode: `fail` rows fail the gate when IDEiL misses the target or the probe produced nothing;
+`report` rows are shown and never fail it. A metric becomes `fail` when the package that owns it has landed and
+it passed with margin in five consecutive runs on this machine (docs/decisions/WP7-FE2-parity.md); MODES below
+is the one place that says which.
+
+Latencies from scripted steps (M5, M6, M7) are read from the frame trace: a step that injects input runs at the
+start of the first frame drawn after the step's stderr marker line (an `expect ok` or a `probe` line), so the
+input's time is that frame's ft.t0; an `expect` is satisfied by the frame drawn before its `expect ok` line, so
+the effect was on screen at that frame's swap (its ftc.s). While steps remain the loop draws every refresh, so
+both ends are exact to a frame.
+Python, not Lean: a test tool that reads logs and figures from outside the app, like scripts/trace-stats.py.
+"""
+import json
+import os
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+# VS Code's numbers, docs/qa/round8/parity/VSCODE.md (pinned VS Code 1.145.3, lean4 0.0.241, this Mac).
+VSCODE = {
+    "m1_rate": 117.4, "m1_one": 97.8, "m1_tx": 0, "m1_side_ed": 220,
+    "m2_notch": 50.0, "m2_precise": 12.8, "m2_rate": 120.0, "m2_lat": 15.8,
+    "m3_med": 5.3, "m3_p95": 10.9, "m4": 800.0, "m5_text": 38.0, "m5_diag": 7800.0,
+    "m6_open": 113.0, "m6_key_p95": 11.6, "m7": 91.0, "m8_lean": 5158.0, "m8_feel": 3478.0,
+    "m9_lean": 1.7, "m9_feel": 7.1,
+}
+
+# Which rows fail the gate (`fail`) and which are reported only (`report`); a row not named is `report`.
+# M1 belongs to FE9 (point-first layout, still running). See the decision file for each choice.
+MODES = {
+    "M2 notch": "fail", "M2 burst": "fail", "M2 precise": "fail", "M2 posted": "fail", "M2 monotone": "fail",
+}
+
+
+def load(path):
+    """The JSON at `path`, or None when it is missing or unreadable."""
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def get(d, *keys):
+    """d[k0][k1]... or None when any step is missing."""
+    for k in keys:
+        if not isinstance(d, dict) or k not in d:
+            return None
+        d = d[k]
+    return d
+
+
+def pct(xs, q):
+    """The q-quantile (0..1) of xs by the nearest-rank rule; None for no values."""
+    if not xs:
+        return None
+    s = sorted(xs)
+    return s[min(len(s) - 1, max(0, int(round(q * len(s) + 0.5)) - 1))]
+
+
+def kv(words):
+    """`key=value` words as a dict."""
+    d = {}
+    for w in words:
+        k, sep, v = w.partition("=")
+        if sep:
+            d[k] = v
+    return d
+
+
+def num(d, k):
+    """d[k] as an int (0 when missing or not a number)."""
+    try:
+        return int(float(d.get(k, 0)))
+    except ValueError:
+        return 0
+
+
+def read_log(path):
+    """A GUI log as a list of items in order: ("ft", dict, swap_ns) for drawn frames (the swap from the ftc line
+    before it, else the frame's te), ("line", text) for every other line. None when the file is missing."""
+    try:
+        with open(path, errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    out, last_ftc = [], None
+    for ln in lines:
+        parts = ln.split()
+        tag = parts[0] if parts else ""
+        if tag == "ftc":
+            last_ftc = kv(parts[1:])
+        elif tag == "ft":
+            d = kv(parts[1:])
+            swap = num(last_ftc, "s") if last_ftc and d.get("k") == "main" else num(d, "te")
+            out.append(("ft", d, swap or num(d, "te")))
+            last_ftc = None
+        elif tag not in ("fwh", "ft-clock"):
+            out.append(("line", ln))
+    return out
+
+
+def find_line(items, pat, start=0):
+    """The index of the first line item at or after `start` containing `pat`; None when there is none."""
+    for i in range(start, len(items)):
+        if items[i][0] == "line" and pat in items[i][1]:
+            return i
+    return None
+
+
+def frame_after(items, i):
+    """The first frame item after index i, or None."""
+    for j in range(i + 1, len(items)):
+        if items[j][0] == "ft":
+            return items[j]
+    return None
+
+
+def frame_before(items, i):
+    """The last frame item before index i, or None."""
+    for j in range(i - 1, -1, -1):
+        if items[j][0] == "ft":
+            return items[j]
+    return None
+
+
+def step_latency(items, start_pat, end_pat, start=0):
+    """(ms, index of the end line): from the frame that ran the steps after the first line containing
+    `start_pat` (its t0) to the swap of the frame before the next line containing `end_pat`; (None, None) when
+    either is missing."""
+    a = find_line(items, start_pat, start)
+    if a is None:
+        return None, None
+    b = find_line(items, end_pat, a + 1)
+    if b is None:
+        return None, None
+    fa, fb = frame_after(items, a), frame_before(items, b)
+    if not fa or not fb or fb[2] < num(fa[1], "t0"):
+        return None, b
+    return round((fb[2] - num(fa[1], "t0")) / 1e6, 2), b
+
+
+def stats(xs):
+    """n, median, p95, max of a list of numbers (rounded), or None for an empty list."""
+    if not xs:
+        return None
+    return {"n": len(xs), "median": round(statistics.median(xs), 2), "p95": round(pct(xs, 0.95), 2),
+            "max": round(max(xs), 2)}
+
+
+def cpu_percent(path):
+    """The percent of a core from a `.cpu` sample line (`... percent=<x> ...`), or None."""
+    try:
+        with open(path) as f:
+            return float(kv(f.read().split()).get("percent"))
+    except (OSError, TypeError, ValueError):
+        return None
+
+
+def row(rows, metric, figure, ideil, vscode=None, target=None, op=None, unit="", note=""):
+    """Append one table row; `pass` is the comparison `ideil op target` (None when either is missing)."""
+    ok = None
+    if ideil is not None and target is not None and op:
+        ok = {"<=": ideil <= target, ">=": ideil >= target, "==": ideil == target}[op]
+    key = metric + " " + figure.split(":")[0] if ":" in figure else metric
+    rows.append({"metric": metric, "key": key, "figure": figure, "ideil": ideil, "vscode": vscode,
+                 "target": target, "op": op, "unit": unit, "pass": ok, "mode": MODES.get(key, "report"),
+                 "note": note})
+
+
+def m1(rows, d):
+    """M1: live-resize pacing and the layout during a shrink (FE1's resize scenarios)."""
+    for sc in ("resize-c5", "resize-c200"):
+        j = load(os.path.join(d, "feel", sc + ".json"))
+        rate, one = get(j, "resize", "pacing", "rate"), get(j, "resize", "pacing", "one_refresh")
+        cap = sc.replace("resize-", "caret ")
+        row(rows, "M1", "rate: live frames/s, " + cap, rate, VSCODE["m1_rate"], 90, ">=", "/s",
+            "floor 90 (VS Code's rate is the goal)")
+        row(rows, "M1", "one refresh: live frames one refresh apart, " + cap, one, VSCODE["m1_one"], 70, ">=",
+            "%", "floor 70 %")
+        track = get(j, "resize", "track") or []
+        side0 = track[0]["side"] if track else None
+        xs = [int(t["content_x"]) for t in track if t["side"] == side0]
+        row(rows, "M1", "text x: document column 0 moves while the side bar keeps its width, " + cap,
+            (max(xs) - min(xs)) if xs else None, VSCODE["m1_tx"], 0, "<=", "pt")
+        ch = get(j, "resize", "side_changes") or []
+        edw = int(ch[0]["editor_w"][0]) if ch else None
+        row(rows, "M1", "side bar: editor width when the side bar first changes, " + cap, edw,
+            VSCODE["m1_side_ed"], 220, "<=", "pt", "none: it never changed" if j and not ch else "")
+
+
+def m2(rows, d):
+    """M2: wheel distance per notch and per precise point, events kept, rate while moving, monotone."""
+    notch, burst = load(os.path.join(d, "feel", "wheel-notch.json")), load(os.path.join(d, "feel", "wheel-burst.json"))
+    prec, stream = load(os.path.join(d, "feel", "wheel-precise.json")), load(os.path.join(d, "feel", "wheel-stream.json"))
+    tps = get(notch, "wheel", "travel_per_step")
+    row(rows, "M2", "notch: points per notch, 40 notches 30 ms apart", tps, VSCODE["m2_notch"], None, None, "pt")
+    rows[-1]["pass"] = None if tps is None else abs(tps - 50) <= 1
+    tps = get(burst, "wheel", "travel_per_step")
+    row(rows, "M2", "burst: points per notch, 4 x 5 notches in one frame", tps, VSCODE["m2_notch"], None, None, "pt")
+    rows[-1]["pass"] = None if tps is None else abs(tps - 50) <= 1
+    tps = get(prec, "wheel", "travel_per_step")
+    row(rows, "M2", "precise: points per GLFW step (0.1 a point; 12.5 = 1.25 a point)", tps, VSCODE["m2_precise"],
+        None, None, "pt", "owner decision 48: trackpad factor 1.25")
+    rows[-1]["pass"] = None if tps is None else abs(tps - 12.5) <= 0.1
+    kept = None
+    if all(x is not None for x in (notch, burst, prec)):
+        kept = all(get(j, "wheel", "posted") == get(j, "wheel", "delivered") and get(j, "wheel", "posted")
+                   for j in (notch, burst, prec))
+    row(rows, "M2", "posted: every GLFW scroll event reaches the reducer", kept, True, True, "==")
+    mono = None if stream is None or notch is None else bool(get(stream, "wheel", "monotone")) and \
+        bool(get(notch, "wheel", "monotone"))
+    row(rows, "M2", "monotone: offsets monotone per gesture", mono, None, True, "==")
+    rate = get(stream, "wheel", "moving", "rate")
+    row(rows, "M2", "rate: frames/s while a 120 Hz notch stream scrolls", rate, VSCODE["m2_rate"], 110, ">=", "/s")
+    lat = get(stream, "latency", "input_to_swap_woken", "median")
+    row(rows, "M2", "latency: wheel event to swap (woken frames), median", lat, VSCODE["m2_lat"], None, None, "ms",
+        "reported only")
+
+
+def m3(rows, d):
+    """M3: input to swap through the GLFW path (40 taps woken from idle)."""
+    j = load(os.path.join(d, "feel", "taps-long.json"))
+    w = get(j, "latency", "input_to_swap_woken")
+    n = get(w, "n")
+    row(rows, "M3", "p95: input to swap, exact (the input woke the idle loop)", get(w, "p95"), VSCODE["m3_p95"],
+        12, "<=", "ms", "n %s" % n if n else "")
+    row(rows, "M3", "median: input to swap, exact", get(w, "median"), VSCODE["m3_med"], VSCODE["m3_med"], "<=", "ms")
+
+
+def m4(rows, d):
+    """M4: the process's exec to the first frame's swap (hidden instance, the launch's stamp)."""
+    xs = []
+    for k in range(1, 10):
+        items = read_log(os.path.join(d, "launch", "launch-%d.log" % k))
+        if items is None:
+            break
+        t = next((kv(x[1].split()[1:]).get("t") for x in items if x[0] == "line" and x[1].startswith("parity-launch ")), None)
+        f = next((x for x in items if x[0] == "ft" and x[1].get("k") == "main"), None)
+        if t and f:
+            xs.append((f[2] - int(t)) / 1e6)
+    s = stats(xs)
+    row(rows, "M4", "launch: exec to the first frame's swap, median", get(s, "median"), VSCODE["m4"], VSCODE["m4"],
+        "<=", "ms", ("n %d; " % len(xs) if xs else "") + "hidden instance; VS Code: process start to first contentful paint")
+
+
+def m6(rows, d):
+    """M6: the 500,001-line file: Go to File Enter to its text, and keystroke work at its end."""
+    items = read_log(os.path.join(d, "big", "big.log"))
+    if items is None:
+        for f in ("open: Go to File Enter to the text drawn", "key work: step start to the work's end, p95"):
+            row(rows, "M6", f, None, note="probe missing: no big/big.log")
+        return
+    ms, b = step_latency(items, "expect ok: overlay ~ pick", "expect ok: tab = big500k.lean")
+    row(rows, "M6", "open: Go to File Enter to the text drawn", ms, VSCODE["m6_open"], 1000, "<=", "ms")
+    work = []
+    if b is not None:
+        start = find_line(items, "probe cursor", b)
+        for x in items[(start or len(items)):]:
+            if x[0] == "ft" and num(x[1], "ev") > 0 and x[1].get("k") == "main":
+                work.append((num(x[1], "tl") - num(x[1], "t0")) / 1e6)
+    s = stats(work)
+    row(rows, "M6", "key work: step start to the frame handed to the backend, p95", get(s, "p95"), None, 8, "<=",
+        "ms", "n %d; VS Code key to swap p95 %s ms" % (len(work), VSCODE["m6_key_p95"]) if work else "")
+
+
+def m5m7m8(rows, d):
+    """M5, M7, M8 and M9 with a Lean file (a copy of the Rokicki project, PartialSums.lean)."""
+    items = read_log(os.path.join(d, "rok", "rok.log"))
+    why = "probe missing: no project copy (parity.sh --rok)"
+    if items is None:
+        for m, f in (("M5", "text: Go to File Enter to the text drawn"), ("M5", "elaboration: Enter to the end"),
+                     ("M7", "goals: cursor move to the goals drawn, median"), ("M8", "memory: GUI and workers"),
+                     ("M9", "idle CPU with the file checked")):
+            row(rows, m, f, None, note=why)
+        return
+    ms, _ = step_latency(items, "expect ok: overlay ~ pick", "expect ok: tab = PartialSums.lean")
+    row(rows, "M5", "text: Go to File Enter to the text drawn", ms, VSCODE["m5_text"], VSCODE["m5_text"], "<=", "ms")
+    ms, _ = step_latency(items, "expect ok: overlay ~ pick", "expect ok: progress = idle")
+    row(rows, "M5", "elaboration: Enter to the end of elaboration (no progress line)", ms, VSCODE["m5_diag"],
+        round(VSCODE["m5_diag"] * 1.1), "<=", "ms", "within 10 % of VS Code")
+    lat, i = [], 0
+    while True:
+        ms, b = step_latency(items, "probe line", "expect ok: goals", i)
+        if b is None:
+            break
+        if ms is not None:
+            lat.append(ms)
+        i = b + 1
+    s = stats(lat)
+    row(rows, "M7", "goals: cursor move to the goals drawn, median", get(s, "median"), VSCODE["m7"], VSCODE["m7"],
+        "<=", "ms", "n %d, p95 %s" % (len(lat), get(s, "p95")) if lat else "")
+    mem = load(os.path.join(d, "rok", "rok.mem"))
+    row(rows, "M8", "memory: GUI and workers, PartialSums.lean checked, infoview open (RSS sum)", get(mem, "total_mb"),
+        VSCODE["m8_lean"], VSCODE["m8_lean"], "<=", "MB",
+        "; ".join("%s %s" % (k, v) for k, v in (get(mem, "by_name") or {}).items()))
+    row(rows, "M9", "idle CPU with the file checked (GUI and workers)", get(mem, "cpu_percent"),
+        VSCODE["m9_lean"], 1.0, "<=", "%", "inside an idle step")
+
+
+def m9(rows, d):
+    """M9: idle CPU of the GUI process inside an idle step, against no script at all and a plain wait."""
+    step, none = cpu_percent(os.path.join(d, "feel", "idle-step.cpu")), cpu_percent(os.path.join(d, "feel", "idle-none.cpu"))
+    wait = cpu_percent(os.path.join(d, "feel", "idle-wait.cpu"))
+    row(rows, "M9", "idle CPU inside an idle step (ok.lean)", step, VSCODE["m9_feel"], 1.0, "<=", "%",
+        "no script %s %%; inside a plain wait %s %%" % (none, wait))
+    diff = None if step is None or none is None else round(abs(step - none), 2)
+    row(rows, "M9", "harness: idle step minus no script, absolute", diff, None, 0.2, "<=", "% of a core",
+        "the scripted instance idles as a script-less one")
+
+
+def m10(rows, d):
+    """M10: goal latency beside 24 default-class burners against idle; keystroke p95 with and without."""
+    idle, burn = [], []
+    try:
+        with open(os.path.join(d, "m10", "goals.txt")) as f:
+            for ln in f:
+                p = ln.split()
+                if len(p) >= 3 and p[0] in ("idle", "burn"):
+                    (idle if p[0] == "idle" else burn).append(float(p[2]))
+    except OSError:
+        pass
+    ratio = round(statistics.median(burn) / statistics.median(idle), 2) if idle and burn else None
+    row(rows, "M10", "goals: median goal latency beside 24 burners / idle", ratio, None, 1.2, "<=", "x",
+        ("idle %s s, burners %s s (n %d, %d)" % (round(statistics.median(idle), 2), round(statistics.median(burn), 2),
+                                               len(idle), len(burn))) if ratio else "probe missing: no m10/goals.txt")
+    a = get(load(os.path.join(d, "m10", "type-idle.json")), "latency", "scripted_step_to_swap", "p95")
+    b = get(load(os.path.join(d, "m10", "type-burn.json")), "latency", "scripted_step_to_swap", "p95")
+    r = round(b / a, 2) if a and b else None
+    row(rows, "M10", "keys: keystroke p95 beside 24 burners / without", r, None, 1.2, "<=", "x",
+        "p95 %s -> %s ms (scripted key, step start to swap)" % (a, b) if r else "")
+
+
+def m11(rows, d):
+    """M11: elaboration against lean with the language server's options and plain lean (elab-parity.sh)."""
+    try:
+        with open(os.path.join(d, "m11", "elab.txt")) as f:
+            lines = [ln for ln in f if ln.startswith("median ")]
+    except OSError:
+        lines = []
+    if not lines:
+        row(rows, "M11", "elaboration / lean -DElab.inServer", None, note="probe missing: parity.sh --pnt")
+    for ln in lines:
+        p = ln.split()
+        f = p[1]
+        srv = next((float(p[i + 1]) for i in range(len(p) - 1) if p[i] == "ratio-server"), None)
+        plain = next((float(p[i + 1]) for i in range(len(p) - 1) if p[i] == "ratio"), None)
+        lim = 1.1 if f in ("Wiener.lean", "Erdos392.lean", "ZetaAppendix.lean") else 1.2
+        row(rows, "M11", "elaboration: %s, engine / lean with the server's options" % f, srv, None, lim, "<=", "x",
+            "plain lean: %s x; %s" % (plain, "diagnostics same" if "same=yes" in ln else "diagnostics differ"))
+
+
+def m12(rows, d):
+    """M12: return to an elaborated file (EN6's kept workers): four Go to File switches between two checked files
+    of the Rokicki copy; Enter to the tab drawn, and switches after which a progress line showed within 3 s."""
+    items = read_log(os.path.join(d, "rok", "rok.log"))
+    marks = [i for i, x in enumerate(items or []) if x[0] == "line" and x[1].startswith("probe docs")]
+    if not marks:
+        row(rows, "M12", "return: switches that re-elaborated", None, 0, 0, "<=", "",
+            "probe missing: no project copy (parity.sh --rok)")
+        row(rows, "M12", "switch: Go to File Enter to the tab drawn, max", None, None, 1000, "<=", "ms")
+        return
+    lat, again = [], 0
+    for k, m in enumerate(marks):
+        end = marks[k + 1] if k + 1 < len(marks) else len(items)
+        ms, _ = step_latency(items, "expect ok: overlay ~ pick", "expect ok: tab =", m)
+        if ms is not None:
+            lat.append(ms)
+        if any(x[0] == "line" and x[1].startswith("probe progress") and "line " in x[1] for x in items[m:end]):
+            again += 1
+    row(rows, "M12", "return: switches that re-elaborated", again, 0, 0, "<=", "",
+        "of %d switches (a progress line within 3 s)" % len(marks))
+    row(rows, "M12", "switch: Go to File Enter to the tab drawn, max", max(lat) if lat else None, None, 1000, "<=",
+        "ms", "median %s" % (get(stats(lat), "median")))
+
+
+def collect(d):
+    """Every metric's rows for run directory d, with the run's metadata."""
+    rows = []
+    for f in (m1, m2, m3, m4, m5m7m8, m6, m9, m10, m11, m12):
+        f(rows, d)
+    return {"meta": load(os.path.join(d, "meta.json")) or {}, "rows": rows}
+
+
+def fmt(v):
+    """A table cell for a value."""
+    if v is None:
+        return "—"
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    return ("%.2f" % v).rstrip("0").rstrip(".") if isinstance(v, float) else str(v)
+
+
+def verdict(r):
+    """PASS / FAIL for a failing row (a missing figure fails), else the comparison's result in lower case."""
+    if r["mode"] == "fail":
+        return "PASS" if r["pass"] else "FAIL"
+    return {True: "pass (report)", False: "miss (report)", None: "report"}[r["pass"]]
+
+
+def markdown(res):
+    """The Markdown table of a collected run."""
+    m = res["meta"]
+    out = ["# IDEiL parity run", "",
+           "Commit `%s`, binary `%s`, %s. Load averages (1 min): %s." % (
+               m.get("commit", "?"), m.get("bin", "?"), m.get("date", "?"),
+               ", ".join("%s %s" % (k, v) for k, v in m.get("load", []))), "",
+           "| Metric | Figure | IDEiL | VS Code | Target | Result | Note |", "|---|---|---|---|---|---|---|"]
+    for r in res["rows"]:
+        tgt = "%s %s" % (r["op"], fmt(r["target"])) if r["op"] else "—"
+        out.append("| %s | %s | %s %s | %s | %s | %s | %s |" % (
+            r["metric"], r["figure"], fmt(r["ideil"]), r["unit"] if r["ideil"] is not None else "", fmt(r["vscode"]),
+            tgt, verdict(r), r["note"]))
+    return "\n".join(out) + "\n"
+
+
+def gate(res):
+    """The failing rows that fail (list of figures); empty when the gate passes."""
+    return [r["metric"] + " " + r["figure"] for r in res["rows"] if r["mode"] == "fail" and not r["pass"]]
+
+
+def write(path, obj):
+    """Write obj as JSON (or text) to path."""
+    with open(path, "w") as f:
+        f.write(obj if isinstance(obj, str) else json.dumps(obj, indent=1) + "\n")
+
+
+def selftest():
+    """A synthetic run that passes the gate, then planted regressions that must each fail it."""
+    good = {
+        "wheel-notch": {"wheel": {"travel_per_step": 50.0, "posted": 40, "delivered": 40, "monotone": True}},
+        "wheel-burst": {"wheel": {"travel_per_step": 50.0, "posted": 20, "delivered": 20, "monotone": True}},
+        "wheel-precise": {"wheel": {"travel_per_step": 12.5, "posted": 100, "delivered": 100, "monotone": True}},
+        "wheel-stream": {"wheel": {"monotone": True, "moving": {"rate": 118.0}},
+                         "latency": {"input_to_swap_woken": {"median": 6.0}}},
+        "taps-long": {"latency": {"input_to_swap_woken": {"n": 80, "median": 5.0, "p95": 9.0}}},
+    }
+    plants = [("wheel-notch", ("wheel", "travel_per_step"), 54.0, "M2 notch"),
+              ("wheel-burst", ("wheel", "delivered"), 4, "M2 posted"),
+              ("wheel-precise", ("wheel", "travel_per_step"), 10.0, "M2 precise"),
+              ("wheel-stream", ("wheel", "monotone"), False, "M2 monotone"),
+              ("wheel-notch", None, None, "M2 notch")]
+    errs = []
+    with tempfile.TemporaryDirectory(prefix="fe2-parity-selftest.") as t:
+        os.makedirs(os.path.join(t, "feel"))
+
+        def put(data):
+            """Write the synthetic scenario figures."""
+            for k, v in data.items():
+                p = os.path.join(t, "feel", k + ".json")
+                if v is None:
+                    if os.path.exists(p):
+                        os.remove(p)
+                else:
+                    write(p, v)
+        put(good)
+        res = collect(t)
+        if gate(res):
+            errs.append("a good run fails the gate: %s" % gate(res))
+        if "| M2 |" not in markdown(res):
+            errs.append("the table has no M2 row")
+        for sc, path, val, key in plants:
+            bad = json.loads(json.dumps(good))
+            if path is None:
+                bad[sc] = None
+            else:
+                bad[sc][path[0]][path[1]] = val
+            put(bad)
+            f = gate(collect(t))
+            if not any(x.startswith(key.split()[0]) and key.split()[1] in x for x in f):
+                errs.append("planted %s=%s in %s did not fail %s (failed: %s)" % (path, val, sc, key, f))
+            put(good)
+        # a report row never fails the gate, however far it misses
+        bad = json.loads(json.dumps(good))
+        bad["taps-long"]["latency"]["input_to_swap_woken"]["p95"] = 500.0
+        put(bad)
+        if MODES.get("M3 p95") != "fail" and gate(collect(t)):
+            errs.append("a report row failed the gate")
+    for e in errs:
+        print("selftest:", e)
+    print("parity selftest: %s" % ("FAIL" if errs else "PASS"))
+    return 1 if errs else 0
+
+
+def ps_table():
+    """Every process as (pid, ppid, rss KB, cputime seconds, command name)."""
+    out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,rss=,cputime=,comm="], capture_output=True, text=True).stdout
+    rows = []
+    for ln in out.splitlines():
+        p = ln.split(None, 4)
+        if len(p) < 5:
+            continue
+        t = 0.0
+        for part in p[3].split(":"):
+            t = t * 60 + float(part)
+        rows.append((int(p[0]), int(p[1]), int(p[2]), t, os.path.basename(p[4])))
+    return rows
+
+
+def tree(rows, root):
+    """The rows of `root` and every descendant of it."""
+    kids, keep, todo = {}, [], [root]
+    for r in rows:
+        kids.setdefault(r[1], []).append(r)
+    by = {r[0]: r for r in rows}
+    if root in by:
+        keep.append(by[root])
+    while todo:
+        for r in kids.get(todo.pop(), []):
+            keep.append(r)
+            todo.append(r[0])
+    return keep
+
+
+def sample_tree(pid, secs, out):
+    """Write {total_mb, by_name, cpu_percent, processes} for the process tree of `pid`: resident memory now,
+    CPU (user + system) of the processes alive at both ends of a `secs` window, as a percent of one core."""
+    a = tree(ps_table(), pid)
+    time.sleep(secs)
+    b = tree(ps_table(), pid)
+    t0 = {r[0]: r[3] for r in a}
+    cpu = sum(r[3] - t0[r[0]] for r in b if r[0] in t0)
+    names = {}
+    for r in a:
+        names[r[4]] = names.get(r[4], 0) + r[2]
+    write(out, {"pid": pid, "total_mb": round(sum(r[2] for r in a) / 1024), "processes": len(a),
+                "by_name": {k: round(v / 1024) for k, v in sorted(names.items(), key=lambda x: -x[1])},
+                "cpu_percent": round(100 * cpu / secs, 2), "secs": secs})
+
+
+def series(dirs):
+    """One line per row over several run directories: the figures in order, and whether each passed."""
+    runs = [collect(d) for d in dirs]
+    for i, r in enumerate(runs[0]["rows"]):
+        vals = [fmt(x["rows"][i]["ideil"]) for x in runs]
+        oks = "".join({True: "+", False: "-", None: "?"}[x["rows"][i]["pass"]] for x in runs)
+        print("%-4s %-70s %-7s %s  [%s]" % (r["metric"], r["figure"][:70], r["mode"], " ".join(vals), oks))
+
+
+def main(argv):
+    """Command line: collect, gate, series or --selftest."""
+    if argv[1:2] == ["--selftest"]:
+        return selftest()
+    if argv[1:2] == ["tree"] and len(argv) == 5:
+        sample_tree(int(argv[2]), float(argv[3]), argv[4])
+        return 0
+    if len(argv) < 3 or argv[1] not in ("collect", "gate", "series"):
+        print(__doc__.split("\n\n")[1])
+        return 2
+    if argv[1] == "series":
+        series(argv[2:])
+        return 0
+    d = argv[2]
+    res = collect(d)
+    write(os.path.join(d, "parity.json"), res)
+    write(os.path.join(d, "PARITY.md"), markdown(res))
+    if argv[1] == "collect":
+        print(markdown(res))
+        return 0
+    f = gate(res)
+    for x in f:
+        print("parity gate: FAIL %s" % x)
+    n = sum(1 for r in res["rows"] if r["mode"] == "fail")
+    print("parity: %s (%d failing rows checked, %d reported)" % ("FAIL" if f else "PASS", n, len(res["rows"]) - n))
+    return 1 if f else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

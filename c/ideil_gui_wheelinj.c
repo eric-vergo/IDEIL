@@ -7,14 +7,17 @@
  * _glfwInputScroll, the call GLFW's -[GLFWContentView scrollWheel:] ends in, so IDEiL's scroll callback
  * (c/ideil_gui_mbtn.c) and raylib's run exactly as for an OS event. `l`: the deltas are lines (a mouse
  * notch is 1); `p`: points of a precise device, multiplied by 0.1 first as scrollWheel: does for
- * hasPreciseScrollingDeltas. `ms` apart; 0: all in one main-thread job, so they reach one frame. Not
- * covered: AppKit's routing and scrollWheel:'s reading of the NSEvent. Nothing leaves the process. C:
- * GLFW's internal input functions are C, and new Objective-C is not wanted here. */
+ * hasPreciseScrollingDeltas. `ms` apart (fractions allowed: 8.333 is a 120 Hz stream) on a grid of
+ * absolute times from the first, so the time a delivery waits for the main thread is not added to the
+ * next gap; 0: all in one main-thread job, so they reach one frame. Not covered: AppKit's
+ * routing and scrollWheel:'s reading of the NSEvent. Nothing leaves the process. C: GLFW's internal
+ * input functions are C, and new Objective-C is not wanted here. */
 #ifdef __APPLE__
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include "ideil_gui.h"
 typedef struct GLFWwindow GLFWwindow;
@@ -24,9 +27,9 @@ void _glfwInputCursorPos(GLFWwindow *w, double x, double y);
 #define NV 512
 static double g_dx[NV], g_dy[NV];
 /* Parse one `wheel` line into the arrays; the number of deltas (0: not a wheel line). */
-static int parse(const char *line, double *x, double *y, char *unit, int *ms) {
+static int parse(const char *line, double *x, double *y, char *unit, double *ms) {
   int off = 0;
-  if (sscanf(line, "wheel %lf %lf %c %d %n", x, y, unit, ms, &off) < 4 || !off) return 0;
+  if (sscanf(line, "wheel %lf %lf %c %lf %n", x, y, unit, ms, &off) < 4 || !off) return 0;
   int n = 0; const char *p = line + off; double a, b; int k;
   while (n < NV && sscanf(p, "%lf,%lf%n", &a, &b, &k) == 2) {
     double f = *unit == 'p' ? 0.1 : 1.0;  /* GLFW: precise deltas x 0.1 */
@@ -50,11 +53,16 @@ static void *follow(void *arg) {  /* the follower thread: new complete lines, ev
       while (fgets(line, sizeof line, f)) {
         if (!strchr(line, '\n')) break;  /* a line still being written */
         off = ftell(f);
-        double x, y; char unit = 'l'; int ms = 0, n = parse(line, &x, &y, &unit, &ms);
+        double x, y, ms = 0; char unit = 'l'; int n = parse(line, &x, &y, &unit, &ms);
         if (!n) continue;
-        fprintf(stderr, "inject wheel %d events %c %d ms\n", n, unit, ms);
+        fprintf(stderr, "inject wheel %d events %c %g ms\n", n, unit, ms);
         if (ms <= 0) { deliver(x, y, 0, n); continue; }
-        for (int i = 0; i < n; i++) { deliver(x, y, i, i + 1); usleep((useconds_t)ms * 1000); }
+        uint64_t t0 = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+        for (int i = 0; i < n; i++) {  /* event i at t0 + i x ms, whatever the delivery took */
+          uint64_t due = t0 + (uint64_t)(i * ms * 1e6), now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+          if (due > now) usleep((useconds_t)((due - now) / 1000));
+          deliver(x, y, i, i + 1);
+        }
       }
       fclose(f);
     }
