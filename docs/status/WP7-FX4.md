@@ -47,6 +47,19 @@ Worktree `../IDEIL-wt-fx4`, branch `wt-fx4` (from `bc9cb051`). Test copies `/tmp
    Ready to Prove). The same set before the change (`/tmp/fx4-sib-before.log`, without nodeview):
    all PASS. `nodeview` after the change: PASS in two runs of both copies before this set.
    Ledger row, Non-Lean chapter, BUGS row QA10-FX401, FEATURES row of the node view.
+7. Gate: `lake build --wfail` and the test and product executables; `qa.sh --quick` on the branch
+   before the merge failed only in `doc-check` ("IdeilGui/ProductMain.lean: not built": the product
+   executable had not been built in this worktree yet; the stage passed alone after
+   `lake build ideil-gui-product ideil-product`). Main merged (`5361b01c`; conflicts in the
+   lakefile's test table, `LeanTests/Gui.lean` and `docs/qa/BUGS.md` against TH5: both sides
+   kept); `purity-doc.py chapter`, `api-coverage.sh --update` (no change); rebuilt with `--wfail`
+   including the test and product executables; `qa.sh --quick` → `QA PASS (quick, 671s)` (unit,
+   gui-test, gui-test-home and engine-unit passed on the retry: the first runs timed out under load
+   or missed the 50k-first-frame timing). `t1b.sh nodeview stats` on the copies PASS on the merged
+   head (23 / 23, 28 / 27 expects).
+8. Cleaned up: `/tmp/rok5-fx4`, `/tmp/noper5-fx4`, the failed flows' directories
+   `/tmp/ideil-t1b-nodeview.*` of this package, `/tmp/fx4-dbg*`, `/tmp/fx4-scratch`. Left:
+   `/tmp/fx4-*.log`, the captures `/tmp/fx4-t1b*/`.
 
 ## Not run here (for the end batch)
 
