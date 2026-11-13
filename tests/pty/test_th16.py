@@ -62,6 +62,7 @@ class FakeTerm(App):
 
     def __init__(self, path, cols=80, rows=24, env=None, answer="now", pieces=1, gap=0.08,
                  binary=BIN):
+        """Start the app under the fake terminal (the reader thread starts in `App.__init__`)."""
         self.answer, self.pieces, self.gap = answer, pieces, gap
         self.raw = bytearray()
         self.query_at = None

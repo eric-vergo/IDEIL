@@ -86,7 +86,8 @@ def runParser (ck : Check) : IO Unit := do
   let q := ColorQuery.query
   ck "TH16: the query asks OSC 10, 11 and 4;0..15, then the device attributes"
     (q.startsWith "\x1b]10;?\x1b\\\x1b]11;?\x1b\\\x1b]4;0;?\x1b\\" &&
-      (q.splitOn "\x1b]4;").length == 17 && q.endsWith "\x1b]4;15;?\x1b\\\x1b[c") (toString (repr q))
+      (q.splitOn "\x1b]4;").length == 17 && q.endsWith "\x1b]4;15;?\x1b\\\x1b[c")
+    (toString (repr q))
   let good : List (String × ColorQuery.Reply) :=
     [("10;rgb:ffff/0000/8080", .color 0 0xFF0080FF), ("11;rgb:1/2/3", .color 1 0x112233FF),
      ("4;0;rgb:00/7f/fF", .color 2 0x007FFFFF), ("4;15;rgb:abc/def/012", .color 17 0xABDE01FF),

@@ -234,7 +234,8 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   try
     -- the query after raw mode: in cooked mode the tty would echo the answers
     Ansi.write out ((if noAlt then "" else Ansi.altScreenOn) ++ Ansi.pasteOn ++
-      (if mouse then Ansi.mouseOn ++ Ansi.focusOn else "") ++ (if ask then ColorQuery.query else ""))
+      (if mouse then Ansi.mouseOn ++ Ansi.focusOn else "") ++
+      (if ask then ColorQuery.query else ""))
     if ask then win.set { sentAt? := some (← Ideil.Rt.IO.monoMs) }
     let readInput (sh : Shell) : IO (Array Event) := do
       let (cols, rows) ← termSize
@@ -260,7 +261,8 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
       if w.due now d.answered then
         win.set { w with closed := true }
         dec.modify fun (d, l) => ({ d with accept := false }, l)
-        if d.colors.known > 0 then return resize ++ evs.push (Event.app (.termColors d.colors.words))
+        if d.colors.known > 0 then
+          return resize ++ evs.push (Event.app (.termColors d.colors.words))
       return resize ++ evs
     let present (sh : Shell) : IO Shell := do
       let mut sh := sh

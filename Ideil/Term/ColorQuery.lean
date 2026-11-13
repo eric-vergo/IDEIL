@@ -138,7 +138,8 @@ def index (bs : List UInt8) : Res Nat :=
         match dig b with
         | none => .bad
         | some y =>
-          if x == 0 || x * 10 + y ≥ 16 then .bad else (lit [0x3b] r).bind fun _ r => .ok (x * 10 + y) r
+          if x == 0 || x * 10 + y ≥ 16 then .bad
+          else (lit [0x3b] r).bind fun _ r => .ok (x * 10 + y) r
 
 /-- The store entry an answer is for: `10;` (0), `11;` (1) or `4;n;` with `n` below 16 (`2 + n`). -/
 def entry (bs : List UInt8) : Res Nat :=
@@ -190,7 +191,8 @@ def Store.set (s : Store) (i : Nat) (w : UInt32) : Store :=
   if i < s.words.size then { words := s.words.set! i w } else s
 
 /-- How many entries were answered. -/
-def Store.known (s : Store) : Nat := s.words.foldl (fun n w => if w &&& 0xFF == 0 then n else n + 1) 0
+def Store.known (s : Store) : Nat :=
+  s.words.foldl (fun n w => if w &&& 0xFF == 0 then n else n + 1) 0
 
 /-- Whether palette word `w` is an answered colour (alpha not 0). -/
 def isKnown (w : UInt32) : Bool := w &&& 0xFF != 0

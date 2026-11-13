@@ -29,3 +29,19 @@ Spec: the theme designer's architecture record ("TH16", section 6.4), the owner'
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake` and `manual/.lake`).
 - [x] Evidence: GNU screen 4.00.03 (the system's) neither forwards nor answers OSC 10 / 11 / 4
       queries and answers DA1 itself (`ESC [ ? 1 ; 2 c`); tmux is not installed here.
+- [x] 1-4. `ColorQuery`, the decoder's OSC arm (held prefixes, the virtual `ESC` after a flushed
+      Esc, the held partial attributes answer), the shell's query / window / exit drain,
+      `State.termColors?` / `AppMsg.termColors`, scoring and the marks.
+- [x] 5. Tests: `LeanTests/ThTermColors.lean` (stub suite 4264 / 0; `IDEIL_TH_ONLY` 108 / 0 with
+      the dark16 checks), `tests/pty/test_th16.py` 8 / 8; on the parent `f15bfe2b` (throw-away
+      worktree `../IDEIL-wt-th16-base`) the never-typed tests fail (answer text in the editor);
+      the exit test fails with the drain removed (`LEFT[1b5d3130…]`). Fuzz targets `color-reply`
+      (against a reference reading) and `input-answers`: 100,000 inputs each, pass.
+- [x] 6. Docs: guide (Themes, Environment), architecture (Term "Input Decoding", themes
+      "Paint Provenance"), FEATURES rows, decision file, BUGS rows QA10-TH16-01/02, ledger row.
+- [ ] 7. Gate, main merged.
+
+## Measurements
+
+- First screen (pty, medians of 3, load average 8.1 / 17.6 / 26.1): query off 0.293 s, silent
+  terminal 0.286 s, answering terminal 0.244 s.

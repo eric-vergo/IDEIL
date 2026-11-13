@@ -110,9 +110,7 @@ import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
 import LeanTests.ThDesigner
--- TH16 begin
 import LeanTests.ThTermColors
--- TH16 end
 import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
 import LeanTests.SearchScale

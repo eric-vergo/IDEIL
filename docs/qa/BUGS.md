@@ -996,3 +996,12 @@ fix removes those marks and keeps the case as a regression case.
 <!-- TX4 begin -->
 | QA10-TX401 | P2 | **fixed (TX4: `Ideil.Core.PathFill.coverage`, exact non-zero spans on sixteen sample lines a row)**. Found while building the path fill, before it shipped: a signed-area accumulation fill (font rasterisers' method) counted KaTeX's surd vinculum twice at its anti-aliased edges (the surd's outline and a separate bar cover the same 0.04 em), so the vinculum came out two solid device pixels thick instead of 1.16 | `\sqrt{x}` drawn with `IDEIL_MATH_ENGINE=lean` at 2x beside the KaTeX bitmap (`tests/gui/math_parity.sh`) | a vinculum of 1.16 device pixels' ink, as WebKit draws it | two rows at full ink | `TexBackend: fill: overlapping parts count once (non-zero rule), at their anti-aliased edges too`; `docs/decisions/WP7-TX4-lean-math.md` |
 <!-- TX4 end -->
+<!-- TH16 begin -->
+
+## Round 7: the terminal's colours (TH16)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH16-01 | P2 | **fixed (TH16: the input decoder's OSC arm, `Ideil.Term.Input`, and `Ideil.Term.ColorQuery`)**. A terminal's answer to an OSC query (`ESC ] 11 ; rgb:… ST`) reaching the terminal UI was decoded as Alt-] followed by its text, which went into the editor, a dialog, the find widget or the terminal panel's shell | in the terminal UI, let the terminal write `ESC ]10;rgb:d0d0/d0d0/d0d0 ESC \` to IDEiL's input (the pty test's fake terminal does) while the editor has focus | the answer is taken out of the input; nothing is typed | `10;rgb:d0d0/d0d0/d0d0` typed into the buffer (Go to Line box: `> 10;rgb:d0d0/d0d0/d0d03`) | `tests/pty/test_th16.py::TermColorsTest.test_never_typed_silent_then_late` fails on the parent `f15bfe2b` (the editor never shows `abcddef foo`) and passes on the branch |
+| QA10-TH16-02 | P3 | **fixed (TH16: `drainAnswers` in `Ideil/UI/App.lean`)**. Found while building the query, before it shipped: a quit while the terminal's answers were on their way left them for the shell (echoed in cooked mode, readable by the next program) | the pty test's fake terminal answers 0.3 s after the query; quit at once | nothing left for the shell | without the drain the next program read the answers (`LEFT[1b5d31303b7267623a…]`) | `tests/pty/test_th16.py::TermColorsTest.test_nothing_left_after_exit` fails with the drain removed, passes with it |
+<!-- TH16 end -->

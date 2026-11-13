@@ -9,6 +9,7 @@ import Ideil.Term.Width
 import Ideil.Term.Ansi
 import Ideil.Term.Base64
 import Ideil.Term.Input
+import Ideil.Term.ColorQuery
 import Ideil.Term.Encode
 import Ideil.Term.Vt
 import Ideil.Term.Raw
@@ -184,6 +185,31 @@ no new bytes flushes it, so a lone Esc is delivered as Esc rather than waiting f
 Alt-something. A paste whose end marker has not arrived yet is accumulated in a byte array and only
 the new bytes are searched for the marker, so a multi-megabyte paste is decoded in linear time.
 
+The decoder also takes the terminal's answers out of the input. At start-up the terminal shell
+asks the terminal for its colours ({api}`Ideil.Term.ColorQuery`): `OSC 10 ; ?` and `OSC 11 ; ?`
+(the default foreground and background) and `OSC 4 ; n ; ?` for the 16 palette entries, each ended
+by ST, then a device attributes request (`CSI c`) which nearly every terminal answers, in order,
+after the colours. The shell sends them once raw mode is on (in cooked mode the tty would echo the
+answers) and only when both ends are a terminal and no multiplexer is in between: GNU screen
+neither forwards nor answers the colour queries and answers the attributes request itself, and a
+multiplexer's colour answer would describe its own idea of the colours. Start-up does not wait.
+
+An answer never becomes an event. `ESC ]` followed by a digit starts an OSC string, read up to BEL
+or ST, a control, or {name}`Ideil.Term.ColorQuery.maxBody` bytes; the body is parsed strictly
+({name}`Ideil.Term.ColorQuery.parse`: `10;`, `11;` or `4;n;` with `n` below 16, then `rgb:` and
+three channels of 1 to 4 hex digits), and a colour answer is stored in the decoder while the query
+window is open (`accept`); everything else is dropped. A device attributes answer (`CSI ? … c`,
+`CSI > … c`) is noted and dropped; it closes the window. Answers that arrive in pieces are not
+flushed as keys by a read timeout: an unterminated OSC string that may still become an answer is
+kept, and while the attributes answer is outstanding (`hold`) so are a bare `ESC ]` and an
+unfinished `ESC [ ?`; when a timeout has already delivered an answer's `ESC` as the Esc key, the
+next read is decoded behind a virtual `ESC` that only ever completes an answer. The one key a split
+answer can still produce is that Esc. The window closes at the attributes answer or after
+{name}`Ideil.Term.ColorQuery.limitMs`; the shell then hands what was answered to the state as an
+`AppMsg.termColors` message, and later answers change nothing. A quit while the attributes answer
+is outstanding reads the input for the rest of the window before leaving raw mode, so no answer
+reaches the shell after IDEiL exits.
+
 ```lean (name := termInputEx)
 open Ideil.Term in
 #eval do
@@ -324,6 +350,11 @@ tag := "arch-term-modules"
 : {api}`Ideil.Term.Input`
 
   Keys, modifiers, mouse and the decoder's `InputEvent`; the incremental input decoder.
+
+: {api}`Ideil.Term.ColorQuery`
+
+  The start-up query for the terminal's colours, the strict parser of its answers, the stored
+  colours and the query window.
 
 : {api}`Ideil.Term.Vt`, {api}`Ideil.Term.Encode`
 

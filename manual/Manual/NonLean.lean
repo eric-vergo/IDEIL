@@ -1931,6 +1931,16 @@ file := "Test-suites-and-harness"
   equivalent in this repository. Licence: Apache-2.0. Defines `ensure_big50k`, `_Timeout`,
   `_alarm`, `StressTest`.
 
+: `tests/pty/test_th16.py` (code)
+
+  Terminal tests of the colour query: a fake terminal that answers, one that does not, late and
+  split answers in the editor, a dialog, the find widget and the terminal panel, nothing left after
+  exit, nothing sent when the output is not a terminal, the start-up time. Why not Lean: Python
+  because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+  process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this
+  repository. Licence: Apache-2.0. Defines `answers`, `FakeTerm`, `assert_no_leak`,
+  `TermColorsTest`.
+
 : `tests/pty/test_t1b.py` (code)
 
   Terminal tests of settings whose effect is on the raw output stream, not on the screen. Why not

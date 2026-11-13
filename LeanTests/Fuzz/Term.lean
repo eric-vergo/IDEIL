@@ -145,7 +145,8 @@ private def inputChunks : Target := .pure "input-chunks"
     return expect (whole == parts) fun _ => s!"whole {repr whole} vs chunked {repr parts}"
 
 /-- Bytes of colour answers and their near misses. -/
-private def replyToks : Array String := #["10;", "11;", "4;", "12;", "1", "15;", "16;", "0;", "rgb:",
+private def replyToks : Array String := #["10;", "11;", "4;", "12;", "1", "15;", "16;", "0;",
+  "rgb:",
   "rgba:", "RGB:", "#", "/", ";", "?", "0", "7", "9", "a", "f", "F", "g", "ff", "ffff", "fffff",
   "d0d0", " ", "\x07", "\x1b"]
 
@@ -178,7 +179,8 @@ private def replyGen : Gen ByteArray := do
   let head ← Gen.pick #["10;", "11;", "4;0;", "4;15;", "4;9;", "4;10;", "4;16;", "4;01;", "12;",
     "1;", "4;", "10"]
   let lit ← Gen.pick #["rgb:", "rgb:", "rgb:", "rgba:", "RGB:", "rgb", ""]
-  let chan : Gen String := Gen.pick #["0", "7f", "fff", "ffff", "FfFf", "a5", "fffff", "", "g", "d0d0"]
+  let chan : Gen String :=
+    Gen.pick #["0", "7f", "fff", "ffff", "FfFf", "a5", "fffff", "", "g", "d0d0"]
   let sep : Gen String := Gen.pick #["/", "/", "/", "/", ";", ""]
   let tail ← Gen.pick #["", "", "", "/", " ", "/0"]
   return s!"{head}{lit}{← chan}{← sep}{← chan}{← sep}{← chan}{tail}".toUTF8
@@ -242,7 +244,8 @@ private def inputAnswers : Target := .pure "input-answers"
     let cut ← Reader.byte
     let _ ← Reader.byte
     -- any byte stands for one of the typed characters (a shrunk input may hold any byte)
-    let typed : ByteArray := ⟨(← Reader.rest).data.map fun x => typedBytes[x.toNat % typedBytes.size]!⟩
+    let typed : ByteArray :=
+      ⟨(← Reader.rest).data.map fun x => typedBytes[x.toNat % typedBytes.size]!⟩
     let at_ := cut * typed.size / 256
     let input := typed.extract 0 at_ ++ ⟨ans.toArray⟩ ++ typed.extract at_ typed.size
     let rs := reads input seed maxRead
@@ -266,7 +269,8 @@ private def inputAnswers : Target := .pure "input-answers"
       | .key (.char _) _ => false
       | ev => ev != .key .esc
     return firstFail [
-      fun _ => expect (chars == text typed) fun _ => s!"typed {repr (text typed)}, got {repr chars}",
+      fun _ => expect (chars == text typed) fun _ =>
+        s!"typed {repr (text typed)}, got {repr chars}",
       fun _ => expect others.isEmpty fun _ => s!"other events {repr others}",
       fun _ => expect (d.colors.words[e]! == w && w != 0) fun _ =>
         s!"entry {e}: stored {d.colors.words[e]!}, answer {w}"]
