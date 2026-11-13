@@ -50,10 +50,29 @@ the frame spans and the math spans equal a scan from nothing. 2,000 inputs plus 
 | 4 | `3591911f` | rebase without the log; math window kept across edits; catch-up trace line |
 | 5 | `cfed9665` | `VSCODE.md` rows, `parity.py` VS Code numbers |
 | 6 | `8fc976ae` | decision file, BUGS rows, architecture chapters (UiViews, UiEditing), API pages, ledger |
+| 7 | `33632783` | main merged; gate passed on the merged head |
+
+## Gate
+
+- First `qa.sh --quick` (before the merge, load 36–44): `docs` failed on this package's chapter (`{name}` for a module;
+  fixed), `gui-test` failed alone on `LB3 shell runGit: Cancel ends git and its child within a second` (not this
+  package), `pty` timed out with `test_qa6_a10_big_paste_is_fast` at 361 s of CPU and 655 s wall; the same test passes
+  alone (0.33–0.42 s CPU, also beside 40 busy processes) and the whole pty suite passed alone (260 tests, OK); a
+  simulated paste of 40,000 lines in 2 kB pieces with the catch-up answered every fifth piece costs 0.45 ms a piece.
+- Main `39596fc0` merged (one conflict in `TrustPolicy.lean`, both sides kept; `LeanTests/Gui.lean`'s `main` reached
+  the recursion limit with both sides' lines, so this package's four lines became two: `FarJump.benchesAsked`,
+  `FarJump.runWithKeys`); `lake build --wfail` of `Ideil`, `IdeilGui`, `ideil`, `ideil-gui`, `ideil-test`,
+  `ideil-gui-test`, `ideil-engine-test`, `ideil-fuzz`; `qa.sh --quick` on the merged head `33632783`:
+  `QA PASS (quick, 452s)`, every stage ok (`ideil-gui-test` 4135 passed, 0 failed).
+- Paired parity runs on the merged head at load 58–60 (noisy): far jumps parent 1,196 / 898 / 1,214 ms, branch 11.2 /
+  12.2 / 14.5 ms; keys median 5.5 (parent) vs 6.1 ms (branch), p95 11.8 vs 24.8 ms (two spikes); the catch-up 6.1 s
+  at that load, so all 30 keys ran beside it. At load 7–8 the keys were 5.26 / 6.40 ms (parent) against 5.65–5.99 /
+  7.28–7.33 ms (branch, before the math window was kept across edits). The end batch should re-measure the key row on
+  a quiet machine.
+- Not run: `scripts/accept.sh` (the round's batch), goldens, the GUI smoke.
 
 ## Resume notes
 
-- Scratch: `/tmp/fx7-parent` (parent worktree, `git worktree remove --force` at the end), `/tmp/fx7-parity-*`,
-  `/tmp/fx7-vscode*`, `/tmp/fx7-guitest.log`, `/tmp/fx7-qa*.log`, `/tmp/fx7-fuzz-found`, `/tmp/fx7-hl.bak`,
-  `/tmp/fx7-rla.bak`.
-- Next: quick gate, main merged, rebuild, own tests again.
+- Done; the parent worktree was removed. Scratch left: `/tmp/fx7-parity-{parent,branch2,branch4,final-parent,
+  final-branch}` (parity run directories), `/tmp/fx7-vscode3` (VS Code's figures), `/tmp/fx7-pty.log`,
+  `/tmp/fx7-qa{1,2}.log`.
