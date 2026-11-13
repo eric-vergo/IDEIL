@@ -53,3 +53,32 @@ FX4 in `/tmp/ideil-merged/`.
    the graph); `accept.sh` row `codesite` (not run here). `lake build --wfail` and every test and
    product executable built; `ideil-engine-test --auto-blueprint` 27 passed, `ideil-gui-test`
    4239 passed, 0 failed.
+9. Fork browser suite (`validate-test-blueprints.sh`, root venv copied, `UV_OFFLINE=1`): 6
+   failed, 112 passed, 114 skipped — the baseline's six (diffed), plus the six new checks.
+   `codesite` flow on APFS clones of `/tmp/rok5-bp4b`, `/tmp/noper5-bp4b` (pin moved to the
+   fork head, `lake build VersoBlueprint vbp`) and `/tmp/pnt7-bp4b`, generator the Rokicki
+   copy's `vbp`: PASS — Rokicki 34 expects (with freshness) and the restricted case 8,
+   Noperthedron 30, PNT passed its run; captures `/tmp/bp4b-t1b/`. The fork worktree's own
+   `vbp` uses upstream verso (`304b8561`), whose pages have no theme control: the flows use a
+   generator built in a test project (verso `ea2e2ab3`). `site-copy.sh` drops `.lake`, which a
+   generated site needs, so the copies are `cp -c -R` clones.
+10. Fork `feat/code-site-complete` merged into `sbs` (`5c89fe5d`, tree equal to the branch);
+    pushed `feat/code-site-complete` and `sbs` to `origin` only.
+11. Light gate (decisions 94/95): `lake build --wfail` and every test and product executable;
+    `ideil-engine-test --auto-blueprint` 27 passed; `ideil-gui-test` 4407 passed (one run 4406 / 1
+    failed under load, passed on the re-run); style, brand, purity, layer, local headers,
+    feature coverage, API coverage, trust suites PASS; the manual's Sites and Blueprint guide
+    modules built. `docs-coverage.sh` fails only on BP7's three rows from main (no section).
+    Main merged (`077adca0`; `tests/gui/t1b.sh` header resolved keeping both).
+12. **Pins moved** (last step): `/tmp/rok5`, `/tmp/noper5` VersoBlueprint `3fdb6b90` →
+    `5c89fe5d` (copies rebuilt at the pin: `lake build VersoBlueprint vbp`, `vbp build
+    --reproducible`; their `.lake`, `_out`, `lake-manifest.json` swapped in at 17:15; `lake
+    build VersoBlueprint vbp` in place is a no-op); verso `ea2e2ab3`, subverso `7202fb62`
+    unchanged; the manual pins nothing of verso-blueprint; `/tmp/pnt7` has no VersoBlueprint.
+    `docs/PLAN-6.md` "Test projects" updated.
+
+## Not run here (for the end batch)
+
+- `bash scripts/accept.sh` (with the new `codesite` row) and `qa.sh --quick` (decisions 94/95).
+- The generated sites in Safari; a machine without Graphviz (the page's layout path is covered
+  by the fork's tests only); timings in IDEiL's WebKit (Chromium figures above).
