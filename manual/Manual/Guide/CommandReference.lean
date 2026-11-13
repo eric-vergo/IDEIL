@@ -948,6 +948,11 @@ tag := "commands-themes"
   * —
   * —
   * {ref "theme-presets"}[Choosing a Theme]
+* * {cmd}[Preferences: Follow macOS Appearance]
+  * {menu}[View ▸ Follow macOS Appearance]
+  * —
+  * —
+  * {ref "theme-follow"}[Following the macOS Appearance]
 :::
 
 # The Terminal Editor
@@ -1086,6 +1091,7 @@ same menus and entries, without the app-only ones).
   * {menu}[IDEiL Dark Theme]: {cmd}[Preferences: IDEiL Dark Theme]
   * {menu}[IDEiL Light Theme]: {cmd}[Preferences: IDEiL Light Theme]
   * {menu}[Custom Theme (theme.conf)]: {cmd}[Preferences: Custom Theme (theme.conf)]
+  * {menu}[Follow macOS Appearance]: {cmd}[Preferences: Follow macOS Appearance]
   * {menu}[Change Language Mode…]: {cmd}[Change Language Mode]
   * {menu}[Markdown: Open Preview]: {cmd}[Markdown: Open Preview]
   * {menu}[Open Preview to the Side]: {cmd}[Markdown: Open Preview to the Side]

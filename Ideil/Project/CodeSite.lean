@@ -16,7 +16,10 @@ Nothing is written into the project: the data and the site live in the auto-blue
 folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
 
 * **The data** (`dataJson`): BP3's per-module entries in the fork's input format
-  `verso-blueprint-code-1` (`code-site.json`): the same fields, axioms as names.
+  `verso-blueprint-code-1` (`code-site.json`): the same fields, axioms as names; each
+  declaration's constant occurrences (from the `.ilean` file) and, once for the project, the
+  hover of every constant they mention (signature and docstring), so the generated pages show
+  the source excerpts highlighted, with hovers.
 * **The generator** (`generator?`): `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else a `vbp` beside
   IDEiL's own executable (a bundle that ships one); else the project's own
   `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site` (the fork's
@@ -24,7 +27,10 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
 * **Generation** (`generate`): trust first (the extraction runs the project's code, so
   `AutoBlueprint.run` refuses in restricted mode), the data, the generator under the project's
   root at utility class, then the record (`site.json`): the module keys the data was read with and
-  the fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`).
+  the fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The
+  generator gets the project's Lean installation as `LEAN_SYSROOT`: for a project with a
+  Comparator challenge it imports the solution from the project's build to compare it, as a
+  Verso blueprint site does.
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import) and
   the stats inputs against the record: fresh, or stale with the reason. The site follows the
   build: an edit is seen once it is built.
@@ -41,6 +47,17 @@ def formatTag : String := "verso-blueprint-code-1"
 /-- The format tag of the record. -/
 def recordTag : String := "ideil-code-site-1"
 
+/-- The hovers of `entries`, each constant once (the first module's). -/
+def hoversOf (entries : Array Entry) : Array AutoBlueprintCore.Hover := Id.run do
+  let mut seen : NameSet := {}
+  let mut out := #[]
+  for e in entries do
+    for h in e.data.hovers do
+      unless seen.contains h.name do
+        seen := seen.insert h.name
+        out := out.push h
+  return out
+
 /-- The data of `entries` in the fork's input format. -/
 def dataJson (toolchain : String) (s : Summary) (entries : Array Entry) : Json :=
   let node (n : AutoBlueprintCore.Node) : Json :=
@@ -48,6 +65,7 @@ def dataJson (toolchain : String) (s : Summary) (entries : Array Entry) : Json :
     | .obj kvs => .obj (kvs.insert "axioms" (toJson (n.axioms.map (·.name))))
     | j => j
   Json.mkObj [
+    ("hovers", toJson (hoversOf entries)),
     ("format", formatTag), ("toolchain", toolchain),
     ("modules", .arr (entries.map fun e => Json.mkObj [
       ("module", toJson e.module), ("source", e.source),
@@ -120,13 +138,21 @@ structure Result where
 def timeoutMs : IO Nat := do
   return ((← IO.getEnv "IDEIL_CODE_SITE_TIMEOUT_MS").bind String.toNat?).getD 600000
 
+/-- The Lean installation of the project at `root` (its toolchain under elan), when installed. -/
+def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
+  let ws? : Option Workspace ← (try find? root catch _ => pure none)
+  let some ws := ws? | return none
+  return (← toolchainBin? ws).bind (·.parent)
+
 /-- Run `exe code-site` for the data `data` of the project at `root` into `out`; the error text on
 failure. -/
 def runGenerator (exe root data out : FilePath) : IO (Except String Unit) := do
+  let sysroot? ← sysrootOf? root
   let child ← spawn {
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
     args := #["code-site", "--data", data.toString, "--root", root.toString,
               "--output", out.toString, "--reproducible"]
+    env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[]
     qos := .utility }
   let (some stdout, some stderr) := (child.stdout?, child.stderr?)
     | child.kill; return .error "the generator: missing pipe"

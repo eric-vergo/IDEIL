@@ -184,6 +184,10 @@ def run (check : Check) : IO Unit := do
       (isIdentChar 'x' && isIdentChar '_' && isIdentChar '\'' &&
     isIdentChar '₁' && isIdentChar 'α' && !isIdentChar 'λ' && !isIdentChar '.' && !isIdentChar ' ')
     ""
+
+/-- The time bounds, catastrophic for backtracking engines (CPU time): a timing unit, the timing
+stage of `scripts/qa.sh` runs it. -/
+def timing (check : Check) : IO Unit := do
   -- time bounds: catastrophic for backtracking engines
   let as10k := String.ofList (List.replicate 10000 'a')
   let pats := #["(a*)*b", "(a|aa)*b", "(a+)+b", "(a|a)*b", "(.*)*b", "((a*)*)*$b", "(a?){30}a{30}b"]

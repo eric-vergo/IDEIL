@@ -496,6 +496,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.signalQuit sig) => ({ s with message := s!"Quitting on signal {sig}" }, #[.quit])
   -- the terminal's colours, for the theme designer's contrast figures
   | .app (.termColors ws) => ({ s with termColors? := some ws }, #[.redraw])
+  -- the macOS appearance, for the theme that follows it
+  | .app (.appearance light) => s.followSystem light
   | .app (.configSaved ok f) => s.configSavedMsg ok f
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n
   | .app (.backupsLoaded r items bad) => s.backupsLoadedMsg r items bad

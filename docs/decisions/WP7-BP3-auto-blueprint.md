@@ -97,7 +97,7 @@ by `projectDir` (16 hex digits of the hash of the root's real path):
 
 ```
 { "format", "key", "module", "package", "source",
-  "data": { "module", "nodes": [Node, … by source position], "compat"? },
+  "data": { "module", "nodes": [Node, … by source position], "hovers": [Hover], "compat"? },
   "refs": [{ "name", "range", "parent"? }, … by position] }
 Node = { "name" (the constant, a private one with its `_private` prefix), "display" (as written),
          "kind" (theorem | def | instance | structure | class | inductive | axiom | opaque),
@@ -106,12 +106,19 @@ Node = { "name" (the constant, a private one with its `_private` prefix), "displ
          "axioms": [{ "name", "class" }] (display order), "attrs" (simp, instance, reducible,
          irreducible, noncomputable, deprecated, implemented_by, extern),
          "uses": [{ "name", "kind" (statement | proof) }] (sorted by name: edges to declarations
-         of any module of the project), "external": [name] (constants of other packages, sorted) }
+         of any module of the project), "external": [name] (constants of other packages, sorted),
+         "occurrences": [{ "range", "name", "isDef" }] (every constant, of any package, the
+         declaration's source mentions, by position, from the module's `.ilean`; `isDef`: the
+         constant's own declaration) }
+Hover = { "name", "signature" (as for nodes), "doc"? (at most 4,000 characters, cut at a
+          paragraph) } (each constant the module's nodes mention, once)
 ```
 
 Ranges are LSP ranges as in the `.ilean` files (`{"start": {"line", "character"}, "end": …}`, 0-based
 lines, UTF-16 columns). `refs` are the uses of the project's declarations the module's `.ilean`
-records (`parent`: the declaration the use is in). Readers check `format` and refuse another. In
+records (`parent`: the declaration the use is in). The extractor's result carries the format tag
+`ideil-autobp-2` (`AutoBlueprintCore.formatTag`), which is part of every module's cache key, so
+data cached by an older extractor is read again. Readers check `format` and refuse another. In
 process, `AutoBlueprint.run root` returns the same `Entry` array with a `Summary`.
 
 ## Defaults taken, pending the owner's review

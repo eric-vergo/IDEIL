@@ -15,7 +15,8 @@ it re-themes the built scene, draws it, and decodes it with the value probe (`Pa
 draws the selection's reach (the elements that change when it alone is nudged) when the selection
 or the keys changed, and re-scores the measured pairs from their provenance (`Paint.Pair.ratio`)
 after a colour edit. In a live resize (`live`) it only draws the scene at the new size; the probes,
-the reach and the jobs wait for the reducer's next step.
+the reach and the jobs wait for the reducer's next step. With the Pair view it also draws the scene
+in the recipe's other mode at the same size (`otherStep`), for display only.
 
 In the GUI with pixel chrome the scene is composed by the app's own pipeline (`render` and
 `PxFrame.screen`) at the preview's size in points, with the window's cell metrics and UI metrics,
@@ -211,6 +212,26 @@ def previewSize (s : State) (l : Layout := layout s) : Size :=
   | .gui, _, _ => .cells 0 0
   | _, _, _ => .cells rg.preview.w rg.preview.h
 
+/-- The Pair view's second preview for the designer state `te` of `s`, whose visible scene's key
+is `key`: the scene themed with the recipe's other mode (`ThemeEditor.otherSpec`, derived again
+only where the recipe changed for that mode) and drawn by the same port, so at the same size,
+then resolved with the other mode's own palette (the terminal keeps its colours). Kept while its
+key is unchanged; none without the Pair view, its region, the recipe or the port. -/
+def otherStep (s : State) (te : ThemeEditorState) (key : Key) : ThemeEditorState :=
+  let rg := s.themeRegions
+  match te.pairView && !rg.other.isEmpty, te.recipe?, te.port with
+  | true, some r, some port =>
+    if te.recipeFor != key.spec || port.size != key.size || port.scene != key.scene then
+      { te with other? := none } else
+    let held@(_, osp, _) := ThemeEditor.otherSpec r te.otherFor?
+    let okey := { key with spec := specHash osp }
+    if te.other?.any (·.key == okey) then { te with otherFor? := some held } else
+    let frame := port.frame osp
+    let shown := if port.fe == .terminal then frame else frame.resolve (port.pal osp)
+    { te with otherFor? := some held,
+              other? := some { key := okey, mode := r.mode.other, frame, shown } }
+  | _, _, _ => { te with other? := none }
+
 /-- The preview's step: refresh the visible frame when its key is stale, draw the selection's reach
 when it changed, re-score the measured pairs after a colour edit, and issue the owner job and the
 pair job when their keys are stale and no job for the same keys is running. Nothing unless the
@@ -231,7 +252,7 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
   if live then
     if te.preview.any (·.key == key) then return (s, #[])
     let (te, c) := refresh te key sp vk ok s.uiMetrics (live := true)
-    return (s.setThemeEd { te with preview := some c }, #[])
+    return (s.setThemeEd (otherStep s { te with preview := some c } key), #[])
   let (te, c) := match te.preview with
     | some c =>
       if c.key == key && c.mapKeys.1 == vk then (te, c) else refresh te key sp vk ok s.uiMetrics
@@ -277,7 +298,8 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
       let viaTerm := term?.isSome &&
         ((score ps sp fe).zip ratios).any fun (a, b) => a.isNone && b.isSome
       c := { c with ratios, scored := scoreKey, termMeasured := viaTerm }
-  return (s.setThemeEd { te with preview := some c }, cmds)
+  -- the Pair view's other mode
+  return (s.setThemeEd (otherStep s { te with preview := some c } key), cmds)
 
 /-- `AppMsg.themeOwner`: merge the owner column into the visible map when its owner key, scene and
 shape are the cache's; drop it otherwise. -/

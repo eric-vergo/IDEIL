@@ -96,6 +96,7 @@ summary() {
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; build) pat='Build completed|error' ;;
     trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;  # TR8
+    codesite) pat='^t1b: (PASS|FAIL|codesite .* SKIP)' ;;  # BP4b
     parity) pat='^parity( gate)?: (PASS|FAIL)' ;;  # FE2
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
     product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|links the)' ;;  # TR9
@@ -144,6 +145,12 @@ if [ "$built" = 1 ]; then
   job trust-marker "bash tests/gui/t1b.sh $(printf %q "$L/trust-marker") trust"
   job trust-fsmonitor "bash tests/gui/t1b.sh $(printf %q "$L/trust-fsmonitor") trust-fsmonitor"
   # TR8 end
+  # BP4b begin: the blueprint site generated from a project's build (tests/gui/t1b.sh flow codesite, hidden
+  # instances) on APFS clones of the shared test projects (/tmp/rok5, /tmp/noper5, /tmp/pnt7; a missing one is
+  # skipped): generated, opened, the graph from its build-time layout, a node view, the ego view, the search box,
+  # a hover in a source excerpt, and on Rokicki freshness after an edit and a build
+  job codesite "bash tests/gui/t1b.sh $(printf %q "$L/codesite") codesite"
+  # BP4b end
   if [ ${#free[@]} -gt 0 ]; then
     echo "accept: lock-free checks at once: ${free[*]}"
     # the suites are coordinators: their own jobs take the machine-wide test slots (scripts/par.py)

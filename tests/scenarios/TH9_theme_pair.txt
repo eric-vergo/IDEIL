@@ -1,0 +1,34 @@
+# The theme designer's Pair view and Mode switch in the terminal (140x40, truecolour, IDEiL Dark):
+# `P` shows the workbench scene twice, the dark mode's on the left and the light mode's on the right,
+# each with its own colours (an editor cell of each preview: IDEiL Dark's #14161A, IDEiL Light's
+# #FCFCFD); the probe row names both. `m` shows and edits the light mode, live: the window turns
+# light and the light preview becomes the edited one; `z` undoes it. `P` again: one preview.
+env IDEIL_COLORS=24
+env IDEIL_THEME=off
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 140x40
+type <F1>IDEiL Dark Theme<Enter>
+expect Color theme: IDEiL Dark
+type <F1>Color Theme Editor<Enter>
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
+expect Mode Dark\|Light
+expect \[Pair P\]
+type P
+expect Pair: the scene in both modes
+expect Light · m shows and edits this mode
+expect_cell 6 70 bg=14161a
+expect_cell 6 120 bg=fcfcfd
+shot theme_pair
+type m
+expect IDEiL Light ● edited
+expect Dark · m shows and edits this mode
+expect_cell 6 70 bg=14161a
+expect_cell 6 120 bg=fcfcfd
+type z
+expect Undone
+expect IDEiL Dark
+expect Light · m shows and edits this mode
+type P
+expect One preview
+expect_not m shows and edits this mode
+key Esc

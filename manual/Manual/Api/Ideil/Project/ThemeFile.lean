@@ -90,3 +90,7 @@ tag := "api-Ideil.Project.ThemeFile-defs"
 {apiDecl Ideil.Project.ThemeFile.saveHome}
 
 {apiDecl Ideil.Project.ThemeFile.designerRecipe}
+
+{apiDecl Ideil.Project.ThemeFile.followOf}
+
+{apiDecl Ideil.Project.ThemeFile.loadFollow}

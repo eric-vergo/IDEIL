@@ -229,13 +229,14 @@ private def recipeKeys : Array String :=
     "seed.background.light", "seed.accent", "seed.keyword", "seed.background", "contrast", "tint",
     "spread", "override.dark.editor.text", "override.light.token.keyword",
     "override.dark.editor.gutter", "override.dusk.editor.text", "pin", "link.editor.codeLens",
-    "link.chrome.dim", "link.editor.gutter", "shade", ""]
+    "link.chrome.dim", "link.editor.gutter", "pair", "follow", "shade", ""]
 
 /-- Values of recipe lines, good and bad. -/
 private def recipeVals : Array String :=
   #["dark", "light", "normal", "high", "#3994BC", "#FFF", "#12345G", "std:3 bold", "idx:300",
     "#101010 bg:#202020", "fg:default", "default", "0", "100", "999999999999999999999", "-1",
-    "editor.text", "chrome.dim", "editor.codeLens", "editor.gutter", "a=b", " spaced ", "é\t", ""]
+    "editor.text", "chrome.dim", "editor.codeLens", "editor.gutter", "a=b", " spaced ", "é\t",
+    "on", "off", "yes", ""]
 
 /-- Lines a hostile or broken theme file may hold among its `#@` lines: oversized, control and
 direction-changing characters, truncated keys and values, slot lines. -/

@@ -717,10 +717,11 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/par.py` (code)
 
-  Run a list of shell jobs on N workers, one log per job, and report them in list order. Why not
-  Lean: Python, not Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no
-  `wait -n`). Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`,
-  `read_jobs`, `main`.
+  Run a list of shell jobs on N workers, one log per job, and report them in list order; fewer at
+  once under load, at most a few heavy ones together, late ones last. Why not Lean: Python, not
+  Lean: a small process pool for the shell test runners (bash 3.2 on macOS has no `wait -n`).
+  Licence: Apache-2.0. Defines `default_jobs`, `slot_count`, `try_slot`, `give_slot`, `heavy_cap`,
+  `load_avg`, `allowed_jobs`, `read_jobs`, `main`.
 
 : `scripts/trace-stats.py` (code)
 
@@ -875,6 +876,21 @@ file := "Build-bundle-and-gate-scripts"
   compares the generated chapter and index with the committed ones. Why not Lean: Shell, not Lean:
   it chains lake builds of a second Lake package and compares files; the checking itself is the
   Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`.
+
+
+# GUI shims (C, CoreFoundation)
+%%%
+tag := "non-lean-gui-shims-c-corefoundation"
+file := "GUI-shims-C-CoreFoundation"
+%%%
+
+: `c/ideil_gui_appear.c` (code)
+
+  The system's light or dark appearance for a theme that follows the macOS appearance: the global
+  preferences domain's `AppleInterfaceStyle` read (after dropping the process's cached copy),
+  `Dark` or absent; read only, no system setting is changed. Why not Lean: C: CoreFoundation's
+  preferences API is C; no new Objective-C is wanted. Licence: Apache-2.0. Defines
+  `ideil_gui_system_light`.
 
 
 # GUI shims (Objective-C, AppKit and WebKit)

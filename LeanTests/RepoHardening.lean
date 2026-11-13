@@ -194,7 +194,8 @@ private def leastNs (k : Nat) (f : Unit → Bool) : IO (Nat × Bool) := do
 
 /-- The pathological pattern, decided fast: against HARDENING's name (refused by its last
 letter), against names that end in `b` (so every position is followed: one too short to match,
-one that matches), and through a whole rule. -/
+one that matches), and through a whole rule. A timing unit: the timing stage of `scripts/qa.sh`
+runs it. -/
 def globTiming (check : Check) : IO Unit := do
   let pat := String.join (List.replicate 20 "*a") ++ "*b"
   let as (n : Nat) := String.ofList (List.replicate n 'a')
@@ -207,11 +208,11 @@ def globTiming (check : Check) : IO Unit := do
   check "TR2 glob: the same pattern in a `.gitignore`, one path, under 1 ms"
     (!r && ns < 1000000) s!"{ns} ns, ignored {r}"
 
-/-- The behaviour checks (parts 1 to 3): they need only what existed before the fix. -/
+/-- The behaviour checks (parts 1 to 3; the glob's time, `globTiming`, is a unit of its own):
+they need only what existed before the fix. -/
 def behaviour (check : Check) : IO Unit := do
   gitConfig check
   toolchainNames check
-  globTiming check
 
 /-! ## 4. The pure functions of the fix -/
 
