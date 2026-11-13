@@ -308,8 +308,6 @@ initialize targetsRef : IO.Ref (Array String) ← IO.mkRef #[]
 /-- A scripted `resize <cols> <rows>` that came before the first composed frame, when the layout's
 extras are not known yet; applied once they are. -/
 initialize pendingResize : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
-/-- The last scripted grid and the window (points) it was sized to (`Backend.scriptGrid`). -/
-initialize scriptGridRef : IO.Ref (Option (Nat × Nat × Nat × Nat)) ← IO.mkRef none
 
 /-- The named-targets file `$TMPDIR/ideil-gui-targets-<pid>.txt`, which
 `scripts/mac-drive.sh target` reads. -/
@@ -503,7 +501,6 @@ def resizeCells (cols rows : Nat) : IO Unit := do
   | some (ew, eh) =>
     let k := max 1 (← rlDpiScale).toNat
     let (w, h) := (cols * cw * 100 / k + ew, rows * ch * 100 / k + eh)
-    scriptGridRef.set (some (cols, rows, w, h))
     rlSetWindow w.toUInt32 h.toUInt32
   | none =>
     if (← bandPt.get) > 0 then pendingResize.set (some (cols, rows))
@@ -705,7 +702,6 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     if rs == (← noDragRef.get) then return
     noDragRef.set rs
     rlTitleNoDrag rs
-  scriptGrid := scriptGridRef.get
   setGridExtra w h := do
     gridExtra.set (some (w, h))
     if let some (c, r) ← pendingResize.modifyGet (·, none) then resizeCells c r

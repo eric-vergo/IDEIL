@@ -242,10 +242,6 @@ structure Backend where
   setGridExtra : (w h : Nat) → IO Unit := fun _ _ => pure ()
   /-- The named targets' lines (`Ideil.UI.PxTargets.lines`), for `scripts/mac-drive.sh target`. -/
   setTargets : Array String → IO Unit := fun _ => pure ()
-  /-- A scripted `resize <cols> <rows>`: that grid and the window (points) it was sized to; the
-  shell keeps that grid while the window keeps that size (a panel opened later then squeezes the
-  editor instead of taking rows away from the script's cells). -/
-  scriptGrid : IO (Option (Nat × Nat × Nat × Nat)) := pure none
   -- The title bar and the window.
   /-- The unified title bar's left inset for the traffic lights (points; 0: the native title bar,
   or full screen). -/

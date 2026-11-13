@@ -17,7 +17,8 @@ show those cells.
 This module is the only place that knows how cells and points meet:
 - `tiles s`: the layout's tiles (every overlay has its pixel widget, so none is a tile);
 - `cellPt`, `rectPt`: a cell (rectangle) of the grid → window points;
-- `fitGrid s g`: the grid (cols, rows) the composed layout fits in the window `g`;
+- `gridFor s g`: the grid (cols, rows) the point layout derives for the window `g`, and
+  `sized s w h`: the state laid out in a window of `w × h` points;
 - `screen s scr`: the composed frame of `render`'s `scr`.
 
 The other way, a window point → the grid cell a mouse event there stands for, is the frame's hit
@@ -39,56 +40,22 @@ def rectPt (p : PxLayout) (ts : Array PxTile) (r : Rect) : PxRect :=
   let (x, y) := p.cellPt ts r.x r.y
   ⟨x, y, r.w * p.geom.cellW / 100, r.h * p.geom.cellH / 100⟩
 
-/-- The grid (cols, rows) whose composed layout fits the window `g`: the most rows that fit (at
-least 3). -/
-def fitGrid (s : State) (g : PxGeom) : Nat × Nat := Id.run do
-  -- a side bar card in points: its cells plus the editor's columns in the
-  -- rest
-  let cols0 := g.composedCols
-  let cols := Id.run do
-    let l0 := layout { s with cols := cols0, rows := max s.rows 12, pxGeom := some g }
-    if l0.sidePt == 0 then return cols0
-    let c1 := l0.sidebar.w + (g.winW - min g.winW (58 + l0.sidePt)) * 100 / max g.cellW 1
-    let l1 := layout { s with cols := c1, rows := max s.rows 12, pxGeom := some g }
-    return if l1.sidebar.w == l0.sidebar.w && l1.sidePt == l0.sidePt then c1 else cols0
-  -- a point-exact infoview: the editor's columns in the room it leaves, then its cells
-  let cols := Id.run do
-    let l1 := layout { s with cols, rows := max s.rows 12, pxGeom := some g }
-    if l1.infoPt == 0 || l1.infoview.w == 0 then return cols
-    let side := if l1.sidebar.w > 0 then
-      (if l1.sidePt > 0 then l1.sidePt else l1.sidebar.w * g.cellW / 100) else 0
-    let room := g.winW - min g.winW (58 + side + l1.infoPt)
-    let c2 := l1.sidebar.w + room * 100 / max g.cellW 1 + l1.infoview.w
-    let l2 := layout { s with cols := c2, rows := max s.rows 12, pxGeom := some g }
-    return if l2.infoview.w == l1.infoview.w && l2.infoPt == l1.infoPt && l2.sidebar.w ==
-      l1.sidebar.w then c2 else cols
-  -- a point-exact split: each group the columns that fit in its points
-  let cols := Id.run do
-    if s.other?.isNone then return cols
-    let l3 := layout { s with cols, rows := max s.rows 12, pxGeom := some g }
-    let some p3 := l3.px | return cols
-    if p3.splitCol == 0 then return cols
-    let cw := max g.cellW 1
-    let ew := cols - min cols (l3.sidebar.w + l3.infoview.w)
-    let a := (p3.splitRoom - min p3.splitRoom p3.splitRightPt) * 100 / cw
-    let b := Layout.splitCellsOf p3.splitRightPt cw
-    -- the even split's cells: the right group `ew / 2` (border included), the left the rest
-    let want := if l3.splitEven then min (2 * a) (2 * b + 1) else a + b
-    let c3 := cols - ew + want
-    if c3 == cols then return cols
-    let l4 := layout { s with cols := c3, rows := max s.rows 12, pxGeom := some g }
-    let ok := l4.px.any fun p4 =>
-      p4.splitCol > 0 && p4.splitRightPt == p3.splitRightPt && p4.splitRoom == p3.splitRoom &&
-      l4.sidebar.w == l3.sidebar.w && l4.infoview.w == l3.infoview.w
-    return if ok then c3 else cols
-  let hi := g.winH * 100 / max g.cellH 1 + 1
-  for i in [0:hi] do
-    let rows := hi - i
-    if rows < 3 then break
-    let l := layout { s with cols, rows, pxGeom := some g }
-    if l.tooSmall then continue
-    if l.px.any (·.fits) then return (cols, rows)
-  return (cols, 3)
+/-- The grid (cols, rows) of the state's layout in the window `g`: the cells the point layout
+derives from the window's points (`Layout.Points.cells`). -/
+def gridFor (s : State) (g : PxGeom) : Nat × Nat :=
+  let l := layout { s with pxGeom := some g }
+  (l.status.w, l.status.y + 1)
+
+/-- `s` laid out in a window of `w × h` points (its cell size and the rest of its geometry kept;
+`s` unchanged without one): the geometry and the grid of that window, so `layout`, `View.render`
+and `screen` draw the state into a rectangle of that size, whatever the real window's size. -/
+def sized (s : State) (w h : Nat) : State :=
+  match s.pxGeom with
+  | none => s
+  | some g =>
+    let g := { g with winW := w, winH := h }
+    let (cols, rows) := gridFor s g
+    { s with pxGeom := some g, cols, rows }
 
 /-- A decoration as chrome ops in points (`rectPt` of its cells). -/
 def decoOps (s : State) (p : PxLayout) (ts : Array PxTile) (d : Deco) : Array ChromeOp :=

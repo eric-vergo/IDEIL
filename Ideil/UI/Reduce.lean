@@ -656,43 +656,30 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
   let l := layout s
   let region := l.hit m.col m.row
   match m.kind with
-  | .release => ({ s with drag := none, dragAt? := none }, #[])  -- auto-scroll ends
+  -- auto-scroll and a sash drag end
+  | .release => ({ s with drag := none, dragAt? := none, sash? := none }, #[])
   | .drag =>
     match s.drag with
     | some .sidebarBorder =>
+      match s.pxGeom, m.pt with
+      -- with pixel chrome the sash follows the pointer by points (VS Code's split view: the
+      -- side bar snaps shut far enough below its minimum)
+      | some _, some (x, _) => (s.sashDragTo .sidebarBorder x, #[])
+      | _, _ =>
       let hi := s.cols - l.infoview.w - Layout.gutterCols - 20
       let w := max Layout.minSidebarWidth (min (m.col + 1) hi)
-      -- with pixel chrome the card follows the pointer by points
-      match s.pxGeom, m.pt with
-      | some g, some (x, _) =>
-        let cw := max g.cellW 1
-        -- VS Code's 170
-        let pt := max Layout.minSidebarPt (min (x - min x (VsM.actX + VsM.actW)) (hi * cw / 100))
-        ({ s with
-           prefs :=
-             { s.prefs with
-               sidebarPt := pt,
-               sidebarWidth :=
-                 max Layout.minSidebarWidth ((pt * 100 + cw / 2) / cw) } }.ensureVisible,
-          #[])
-      | _, _ =>
       ({ s with prefs := { s.prefs with sidebarWidth := w } }.ensureVisible, #[])
     | some .infoBorder =>
+      match s.pxGeom, m.pt with
+      | some _, some (x, _) => (s.sashDragTo .infoBorder x, #[])
+      | _, _ =>
       -- stops where the shown sidebar still fits
       let w :=
         max Layout.minInfoWidth (min (s.cols - m.col) (Layout.maxInfoWidth s.cols l.sidebar.w))
       ({ s with prefs := { s.prefs with infoWidth := w } }.ensureVisible, #[])
     | some .panelHeader =>
-      -- with pixel chrome the card follows the pointer by points
       match s.pxGeom, m.pt with
-      | some g, some (_, y) =>
-        let bottom := g.winH - min g.winH (VsM.statusAreaH + VsM.gap)
-        let head := 2 + VsM.paneTitleH
-        let pt := max (head + 2 * g.cellH / 100) (bottom - min bottom y)
-        let rows := 1 + (pt - min pt head) * 100 / max g.cellH 1
-        ({ s with
-           prefs := { s.prefs with panelPt := pt, panelRows := some (max 2 rows) } }.ensureVisible,
-          #[])
+      | some _, some (_, y) => (s.sashDragTo .panelHeader y, #[])
       | _, _ =>
       ({ s with prefs := { s.prefs with panelRows := some (s.rows - 2 - m.row) } }.ensureVisible,
         #[])

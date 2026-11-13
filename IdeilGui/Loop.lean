@@ -344,13 +344,9 @@ hover point and its fades, rendered formulas). Pointer motion reaches the reduce
 cell (`Mouse.dedupMotion`). -/
 def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   let sh ← pxSync b sh  -- first: the grid follows from the geometry
-  -- With pixel chrome the grid is the one the composed layout fits in the window.
+  -- With pixel chrome the grid is the one the point layout derives from the window's points.
   let (cols, rows) ← match sh.st.pxGeom with
-    | some g =>
-      match ← b.scriptGrid with
-      | some (c, r, w, h) =>
-          pure (if g.winW == w && g.winH == h then (c, r) else PxFrame.fitGrid sh.st g)
-      | none => pure (PxFrame.fitGrid sh.st g)
+    | some g => pure (PxFrame.gridFor sh.st g)
     | none => b.size
   let mut evs : Array Event := #[]
   if cols != sh.st.cols || rows != sh.st.rows then evs := evs.push (.resize cols rows)
@@ -598,7 +594,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     b.setTargets h.lines
     b.setTitleNoDrag (PxTitle.noDrag sh.st h.l)  -- the unified title bar's controls
     -- the extras of the grid this window fits (not the state's: a resize may still be on its way)
-    let (fc, fr) := PxFrame.fitGrid sh.st g
+    let (fc, fr) := PxFrame.gridFor sh.st g
     b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100))
       (g.winH - min g.winH (fr * g.cellH / 100))
   let tl ← FrameTrace.stamp  -- (the frame trace: the Lean side's end)
@@ -624,7 +620,7 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
 /-- A frame drawn from inside a window resize (AppKit's live-resize loop, the zoom animation, full
 screen, a display with another scale), while the loop waits in the step's event poll
 (`Backend.gatherInput`, `Backend.setLiveHook`). The shown state `sh` is laid out at the window's
-new size as the resize event will lay it out (`pxSync`, `fitGrid`, the reducer's pure
+new size as the resize event will lay it out (`pxSync`, `gridFor`, the reducer's pure
 `closeMenu.resize`, `prepareFrame`) and drawn whole, ending in `drawOnly`; no input is read, the
 reducer, the commands and the engine do not run, and nothing is kept but the web views' positions
 (`liveAfter`): the same step, once the poll returns, handles the real resize. -/
@@ -632,7 +628,7 @@ def liveResize (b : Backend) (sh : Shell) : IO Shell := do
   let t0 ← FrameTrace.liveStamp
   let sh ← pxSync b sh
   let (cols, rows) ← match sh.st.pxGeom with
-    | some g => pure (PxFrame.fitGrid sh.st g)
+    | some g => pure (PxFrame.gridFor sh.st g)
     | none => b.size
   let st :=
     if cols != sh.st.cols || rows != sh.st.rows then (sh.st.closeMenu.resize cols rows) else sh.st
