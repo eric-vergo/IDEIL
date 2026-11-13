@@ -179,6 +179,10 @@ inductive AppJob where
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
   so runs its code; refused in restricted mode; answer: `AppMsg.autoBlueprintDone`). -/
   | autoBlueprint (root : System.FilePath)
+  /-- The syntactic outline (`Outline.symbols .lean`) of `lines`, text version `gen` of the tab of
+  `path`, computed in a task: a large file's scan does not hold up a frame (answer:
+  `AppMsg.leanOutline`). -/
+  | leanOutline (path : System.FilePath) (gen : Nat) (lines : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

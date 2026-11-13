@@ -192,6 +192,9 @@ structure EditorDoc where
   symbolsSyn : Bool := false
   /-- The `editGen` the syntactic outline was computed for, and when (ms). -/
   symbolsSynAt : Option (Nat × Nat) := none
+  /-- A large file's syntactic outline being computed in a task (`AppJob.leanOutline`): the
+  `editGen` it is for, and when it was asked for (ms). -/
+  symbolsSynJob : Option (Nat × Nat) := none
   /-- The symbols around the cursor (`enclosingSyms`), for (cursor, a fingerprint of `symbols`):
   refreshed once per frame by `prepareFrame` instead of a scan of every symbol each time the
   breadcrumbs, the outline section and the targets ask. -/

@@ -10,6 +10,7 @@ import Ideil.UI.SessionText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
 import Ideil.UI.TrustState
+import Ideil.UI.Nav
 
 /-!
 # Async shell answers
@@ -156,6 +157,9 @@ inductive AppMsg where
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
+  /-- `AppJob.leanOutline path gen`: the syntactic outline of text version `gen` of the tab of
+  `path`. -/
+  | leanOutline (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
 
 deriving Repr, BEq, Inhabited
 

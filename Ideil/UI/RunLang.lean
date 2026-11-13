@@ -43,7 +43,7 @@ def setLang (s : State) (l : Lang) : State × Array Cmd :=
   let s := s.modifyDoc fun d =>
     { d with lang := l, hl := HighlightCache.forLang l, semTokens := none, abbrev? := none,
              symbols := #[], symbolsAsk := none, symbolsGot := none, diagnostics := #[],
-             symbolsSyn := false, symbolsSynAt := none,
+             symbolsSyn := false, symbolsSynAt := none, symbolsSynJob := none,
              declStatus := none, progressLine := none }
   (s.withMessage s!"Language: {l.name}", #[.docSwitched])
 

@@ -68,6 +68,11 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask do
       return Event.app (.dirLoaded p (← Ideil.Project.Tree.listEntries p))
     sh := { sh with jobs := sh.jobs.push t }
+  -- a large file's syntactic outline, off the frame
+  | .leanOutline p g lines =>
+    let t ← IO.asTask do
+      return Event.app (.leanOutline p g (Outline.symbols .lean lines))
+    sh := { sh with jobs := sh.jobs.push t }
   | .scanWorkspace root =>
     let t ← IO.asTask (prio := .dedicated) do
       -- with the root's quick-open ignore rules
