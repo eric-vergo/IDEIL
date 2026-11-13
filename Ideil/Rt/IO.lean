@@ -12,7 +12,8 @@ wrappers (open/read/write/close/fstat/lseek, stat/lstat/mkdir/opendir+readdir/
 unlink/rmdir/rename, pipe/waitpid/kill, environ, clock_gettime), and
 `c/ideil_spawn.c`, `posix_spawnp` with the child's spawn attributes.
 All policy is Lean: buffering, whole-file reads, UTF-8 validation, `mkdir -p`,
-recursive removal (never through a symbolic link), environment merging, the timeout loop, line splitting.
+recursive removal (never through a symbolic link), environment merging, the timeout loop, line
+splitting.
 This module uses none of the toolchain's file, process or async modules (the
 `FS`/`Process` namespaces under `IO`, nor the libuv bindings); checked by
 `scripts/purity-check.sh`.

@@ -221,7 +221,8 @@ def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
           #[s!"Are you sure you want to delete '{name}'\
             {if isDir then " and its contents" else ""}?",
                      s!"You can restore this {if isDir then "folder" else "file"} from the Trash."],
-                   buttons := #[("Move to Trash", .deletePath p true), ("Cancel", .cancel)], sel := 1 }
+                   buttons := #[("Move to Trash", .deletePath p true), ("Cancel", .cancel)],
+                   sel := 1 }
   else
   s.openDialog
     { title := "Delete",

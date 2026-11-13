@@ -155,8 +155,8 @@ inside the workspace, so a link cycle cannot trap the scan and no file outside t
 listed, searched or replaced in as if it were inside. Every permanent delete is
 {name}`Ideil.Rt.IO.removeAll`, which decides by `lstat(2)` and unlinks a link instead of following
 it; the other recursive walks (the blueprint site's pages, the `.ilean` index) descend only into
-real directories ({name}`Ideil.Rt.IO.isRealDir`). The audit of every tree walk is in
-`docs/decisions/WP7-FX5-links.md`.
+real directories ({name}`Ideil.Rt.IO.isRealDir`). The audit of every tree walk, with what each
+does with a link, is in the decision records (`docs/decisions/`).
 {api}`Ideil.Project.Ignore` reads the root's `.gitignore` and `.git/info/exclude`, with the
 common subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only,
 patterns anchored by an inner `/`, `*` and `?` within one name, a leading `**/` — and the rule that
