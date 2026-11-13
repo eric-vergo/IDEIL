@@ -25,8 +25,8 @@ positions), cut toward the start; the end is the target exactly (`Ease.pos_done`
 the notch, again over 125 ms (VS Code's `combine`: the wheel adds to the future position).
 
 The positions here are plain integers in any unit (the editor's are hundredths of a point, rounded
-to whole points by `step`); the reducer keeps the eases (`SmoothState`) and the shell's tick advances
-them (`Ideil.UI.RunSmooth`).
+to whole points by `step`); the reducer keeps the eases (`SmoothState`) and the shell's tick
+advances them (`Ideil.UI.RunSmooth`).
 
 ## Main definitions
 
@@ -48,7 +48,8 @@ namespace Ideil.UI.SmoothScroll
 
 open Ideil.Term
 
-/-- An ease's duration in milliseconds: VS Code's `smoothScrollDuration` with smooth scrolling on. -/
+/-- An ease's duration in milliseconds: VS Code's `smoothScrollDuration` with smooth scrolling
+on. -/
 def durationMs : Nat := 125
 
 /-- A distance of more than this many views, in tenths, eases as two parts (VS Code: 2.5). -/

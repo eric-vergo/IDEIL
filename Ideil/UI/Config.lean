@@ -104,8 +104,8 @@ structure UIConfig where
   /-- Inline math preview (`none`: the default, `mathPreviewDefault`, which is on; written only
   when it differs from the saved value). -/
   mathPreview : Option Bool := none
-  /-- Smooth scrolling (`none`: off, the default, as VS Code's `editor.smoothScrolling`; written only
-  when it differs from the saved value). -/
+  /-- Smooth scrolling (`none`: off, the default, as VS Code's `editor.smoothScrolling`; written
+  only when it differs from the saved value). -/
   smoothScrolling : Option Bool := none
   /-- Quit asks to save unsaved buffers, as before hot exit (`askToSaveOnQuit = on`; `none`: off,
   the default: a quit keeps them as recovery copies and the next start restores them). Written

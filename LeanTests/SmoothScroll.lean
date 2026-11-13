@@ -10,8 +10,8 @@ import LeanTests.Support
 # Smooth scrolling
 
 Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE17-smooth-scrolling.md`). With the
-`smoothScrolling` setting on, a wheel notch and the editor's keys and jumps ease to their target over
-125 ms on VS Code's curve, as observed in the pinned VS Code (`docs/qa/round8/fe17-vscode/`):
+`smoothScrolling` setting on, a wheel notch and the editor's keys and jumps ease to their target
+over 125 ms on VS Code's curve, as observed in the pinned VS Code (`docs/qa/round8/fe17-vscode/`):
 
 1. **the curve** (`SmoothScroll.Ease`): a 50 point notch's positions at 120 Hz frames are within two
    points of VS Code's observed ones, frame by frame, and it ends at the target exactly; a jump of
@@ -160,9 +160,11 @@ def list (check : Check) : IO Unit := do
   let s0 := R6B5aHit.run1 (tick (scene true) 1000) .palette
   let some G := PxPick.geo? s0 | check "smooth list: geometry" false ""; return
   let (x, y) := (G.list.x + 40, G.list.y + 30)
-  let pos (s : State) : Nat := ((PaneScroll.pickOf s).map fun q => q.scroll * 22 + q.scrollSub).getD 0
+  let pos (s : State) : Nat :=
+    ((PaneScroll.pickOf s).map fun q => q.scroll * 22 + q.scrollSub).getD 0
   let s1 := PaneScroll.wheel s0 x y
-  check "smooth list: right after a notch the list is where it was" (pos s1 == 0 && s1.smooth.active)
+  check "smooth list: right after a notch the list is where it was"
+    (pos s1 == 0 && s1.smooth.active)
     s!"{pos s1}"
   -- frames 7 to 19 ms apart, two more notches during the ease
   let gaps := [7, 19, 11, 8, 16, 9, 13, 7, 18, 8, 12, 10, 17, 9, 8, 14, 9, 11, 19, 8, 12, 7, 15]
@@ -196,7 +198,8 @@ def setting (check : Check) : IO Unit := do
   check "smooth setting: the config switches it on" s.smoothScroll ""
   let (t, _) := update s (.app (.command .toggleSmoothScrolling))
   check "smooth setting: the palette command switches it off, and the change is saved"
-    (!t.smoothScroll && t.uiConfig.smoothScrolling == some false) s!"{repr t.uiConfig.smoothScrolling}"
+    (!t.smoothScroll && t.uiConfig.smoothScrolling == some false)
+    s!"{repr t.uiConfig.smoothScrolling}"
   let (t2, _) := update t (.app (.command .toggleSmoothScrolling))
   check "smooth setting: on again, saved as on"
     (t2.smoothScroll && t2.uiConfig.smoothScrolling == some true) ""
@@ -254,7 +257,8 @@ def libraryPage (check : Check) : IO Unit := do
   let many := (List.range 6).foldl (fun a k => a ++ items.map fun it =>
     { it with id := s!"{it.id}{k}" }) #[]
   let s := R6B5aHit.run1 (R6B5aHit.scene 1440 700 #["/w/a.lean"]) .libraryOpen
-  let s0 := R6B5aHit.runE s [.app (.libraryScanned { items := many, dir := "/lib", lean := "4.35.0" })]
+  let s0 := R6B5aHit.runE s
+    [.app (.libraryScanned { items := many, dir := "/lib", lean := "4.35.0" })]
   let some r := PxLibrary.area? s0 | check "points library: the page" false ""; return
   let (x, y) := (r.x + 200, r.y + r.h / 2)
   let h := (Library.area (layout s0)).h

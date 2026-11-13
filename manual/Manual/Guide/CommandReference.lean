@@ -120,6 +120,11 @@ tag := "commands-window"
   * —
   * app only
   * {ref "scrollbars"}[Scrollbars]
+* * {cmd}[View: Toggle Smooth Scrolling]
+  * —
+  * —
+  * app only
+  * {ref "smooth-scrolling"}[Smooth Scrolling]
 :::
 
 # Files, Tabs and Editor Groups

@@ -177,7 +177,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .toggleSmoothScrolling =>
     let on := !s.smoothScroll
     let msg := if on then
-      "Smooth scrolling on: a mouse-wheel notch, Page Up / Page Down and jumps in the editor ease         to their target"
+      "Smooth scrolling on: a mouse-wheel notch, Page Up / Page Down and jumps in the editor \
+        ease to their target"
       else "Smooth scrolling off"
     some ({ s with smoothScroll := on, message := msg }, #[.redraw])
   | _ => none
