@@ -59,6 +59,8 @@ tag := "api-Ideil.UI.Layout.Points-defs"
 
 {apiDecl Ideil.UI.Layout.Points.rowOf}
 
+{apiDecl Ideil.UI.Layout.Points.laidOut}
+
 {apiDecl Ideil.UI.Layout.Points.row}
 
 {apiDecl Ideil.UI.Layout.Points.sizeAt}

@@ -111,17 +111,19 @@ def borderOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out ++ st p.panel (s.theme.fgOr .panelBorder line)
   return out
 
-/-- The composed frame of `scr` (`render s`): tiles, chrome (cards, `.tiles`, borders, the pixel
-elements, the decorations in points), images and the cursor at their points. `scr` unchanged
-without pixel geometry. -/
+/-- The composed frame of `scr` (`render s`): the tiles, the chrome in three parts (the ops under
+the tiles: the cards; the `.tiles` marker, where the canvas's tiles are drawn; the ops over them:
+the pixel elements, the decorations in points, the cards' borders, the overlays, the caret), and
+the images and the cursor at their points. `scr` unchanged without pixel geometry. -/
 def screen (s : State) (scr : Screen) (l : Layout := layout s) : Screen := Id.run do
   let some p := l.px | return scr
   let ts := tiles s l
   let tileNums := ts.foldl (init := #[]) fun a t =>
     a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
-  let chrome := cardOps s p ++ #[ChromeOp.tiles] ++ PxChrome.ops s l ++
-    scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++ PxChrome.overlayOps s l ++
-      PxChrome.caretOps s l
+  let under := cardOps s p
+  let over := PxChrome.ops s l ++ scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++
+    PxChrome.overlayOps s l ++ PxChrome.caretOps s l
+  let chrome := under ++ #[ChromeOp.tiles] ++ over
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
     -- a math bitmap's clip rectangle too

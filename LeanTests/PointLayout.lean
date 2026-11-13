@@ -32,7 +32,11 @@ sizes kept) and through mouse events in window points, as a pointer sends them:
 5. **narrow windows**: every pane is shown at 640 points, a split is never refused;
 6. **a function of the state and a size**: `PxFrame.sized` lays a state out for any rectangle,
    whatever grid the state carries;
-7. **the trust banner**: the cards start under it and their rows fit.
+7. **the trust banner**: the cards start under it and their rows fit;
+8. **the shortcut**: a split view that is laid out already is not laid out again
+   (`Layout.Points.laidOut`), and that gives what `SplitView.layout` gives.
+
+It also prints what one layout costs (`timing`).
 -/
 
 namespace PointLayout
@@ -502,8 +506,62 @@ def banner (check : Check) : IO Unit := do
       l.sidebar.h < (layout plain).sidebar.h)
     s!"rows {l.sidebar.h} (without the banner {(layout plain).sidebar.h}) card {repr p.sidebar}"
 
+/-! ## 8. The shortcut -/
+
+/-- `Layout.Points.laidOut` skips `SplitView.layout` for a split view that is laid out already;
+over a grid of inputs the three split views it gives are the ones `SplitView.layout` gives. -/
+def shortcut (check : Check) : IO Unit := do
+  let mut n := 0
+  let mut same := 0
+  let mut bad : Array String := #[]
+  for k in List.range 60 do
+    let w := 300 + 29 * k
+    for (side, sideShown) in [(0, false), (150, true), (170, true), (202, true), (700, true)] do
+      for (info, infoShown) in [(0, false), (120, true), (289, true)] do
+        for split in [Layout.Points.Split.one, .even, .ratio 400 700, .right 500,
+            .ratio 571 571] do
+          let i : Layout.Points.Input :=
+            { winW := w, top := 32, bottom := 300 + w / 3, side, sideShown, info, infoShown,
+              split, panel := 199, panelShown := k % 2 == 0 }
+          n := n + 1
+          let r := Layout.Points.rowOf i
+          let room := Layout.Points.groupRoom i (Layout.Points.sizeAt (Layout.Points.row i) 3)
+          let h := i.bottom - min i.bottom i.top
+          let c := Layout.Points.columnOf i h
+          let okGroups := match Layout.Points.proportionsOf i.split room with
+            | none => true
+            | some (l, rt) =>
+              Layout.Points.groups l rt room == (Layout.Points.groupsOf l rt).layout room
+          if r.layout w == r then same := same + 1
+          if !(Layout.Points.row i == r.layout w && Layout.Points.column i == c.layout h &&
+              okGroups) then
+            bad := bad.push s!"{w} side {side} {sideShown} info {info} {infoShown} {repr split}"
+  check s!"point layout: the shortcut for a split view that is laid out already gives what \
+      SplitView.layout gives ({n} inputs)"
+    (bad.isEmpty && n == 4500 && same > n / 5 && same < n * 4 / 5)
+    s!"{bad.toList.take 3} (the layout changes nothing in {same} of {n})"
+
+/-! ## The layout's cost -/
+
+/-- Prints what one `layout` costs (two groups, the panel and the infoview at 1440 × 900 points):
+with every pane at the size the last layout gave it, and in a window 500 points narrower before
+the sizes are synced, where the split views hand the difference out. Not a check: the frame's
+budget is measured by the frame traces. -/
+def timing : IO Unit := do
+  let s := R6B5aHit.run1 (R6B5aHit.run1 (R6B5aHit.run1
+    (R6B5aHit.scene 1440 900 #["/w/a.lean", "/w/b.lean"]) .splitEditor) .problems) .toggleInfoview
+  let narrow := { s with pxGeom := s.pxGeom.map fun g => { g with winW := 940 } }
+  -- (the argument keeps the work in the loop)
+  let v (t : State) (i : Nat) : State :=
+    { t with nowMs := t.nowMs + (if i == 1000000000 then 1 else 0) }
+  let fits ← R6B5aHit.perCall 2000 fun i => (layout (v s i)).status.w
+  let gives ← R6B5aHit.perCall 2000 fun i => (layout (v narrow i)).status.w
+  IO.println s!"point layout: one layout {fits} µs when every pane keeps its size, {gives} µs \
+    when panes give way (1440 × 900 pt, split, panel, infoview)"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
+  timing
   resizeText check 5
   resizeText check 200
   giveWay check
@@ -514,5 +572,6 @@ def run (check : Check) : IO Unit := do
   narrow check
   pure_ check
   banner check
+  shortcut check
 
 end PointLayout

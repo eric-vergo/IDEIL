@@ -6,8 +6,10 @@
 # beyond it; no pane is hidden. Grown back to 1500 points the side bar and the infoview keep their 170 and
 # the editor takes the room, the split even. Then the side bar's sash: dragged onto the activity bar it
 # snaps the side bar shut, dragged back in the same drag it opens again (at 170 points under the title
-# bar's forward arrow), and it follows the pointer to the command centre. Mouse-only:
-# wait/mouse/menu/resize/shot/quit steps and `expect` steps on the named targets' rectangles.
+# bar's forward arrow), and it follows the pointer to the command centre. Last the panel's sash: dragged
+# up to the title bar it stops where the editor card is 70 points high, dragged down to the status bar the
+# panel keeps its 77 points. Mouse-only: wait/mouse/menu/resize/shot/quit steps and `expect` steps on the
+# named targets' rectangles.
 resize 1500 900 pt
 wait 1500
 expect 5000 window = 1500 900
@@ -48,4 +50,18 @@ mouse release @title.centre
 wait 300
 expect target card:sidebar = 48 32 702 836
 shot point_layout_wide.png
+menu View Problems
+expect target card:editor = 754 32 742 633
+expect target card:panel = 754 669 742 199
+mouse press @panel.sash
+mouse drag @title.centre
+expect target card:editor = 754 32 742 70
+expect target card:panel = 754 106 742 762
+mouse drag @status:problems
+expect target card:editor = 754 32 742 755
+expect target card:panel = 754 791 742 77
+mouse release @status:problems
+wait 300
+expect target card:panel = 754 791 742 77
+shot point_layout_panel.png
 quit

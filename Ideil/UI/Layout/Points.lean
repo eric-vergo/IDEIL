@@ -39,7 +39,7 @@ cards at the points.
 ## Main definitions
 
 * `Points.Input`, `Points.Panes`, `Points.Split`: the sizes in, the panes out.
-* `Points.row`, `Points.groups`, `Points.column`: the three split views, laid out.
+* `Points.row`, `Points.groups`, `Points.column`: the three split views, laid out (`laidOut`).
 * `Points.panes`: every pane in points; `Points.cells`: the cell `Layout` of the panes.
 * `Points.sideSash`, `Points.infoSash`, `Points.splitSash`: the sash indexes of a drag.
 
@@ -159,9 +159,22 @@ def rowOf (i : Input) : SplitView :=
     fixedItem VsM.gap]
   { items, size := (items.map (·.size)).sum }
 
-/-- The root row laid out at the window's width (Code-OSS `layout`: no view is hidden; below the
-minimums the views overflow). -/
-def row (i : Input) : SplitView := (rowOf i).layout i.winW
+/-- `sv` laid out in a container of `size` (Code-OSS `layout`: no view is hidden; below the
+minimums the views overflow). When `sv` is that size already, its views add up to it, each shown
+view is within its limits and the saved proportions are the sizes, `SplitView.layout` has nothing
+to hand out and clamps nothing, so `sv` is the answer as it stands. That is every layout in which
+no pane has to give way, and `layout` is run many times a frame. -/
+def laidOut (sv : SplitView) (size : Nat) : SplitView :=
+  let within (it : Item) : Bool :=
+    !it.visible || (it.view.minimumSize ≤ it.size && it.view.maximumSize.all (it.size ≤ ·))
+  let saved := match sv.proportions with
+    | none => true
+    | some ps => ps == sv.items.map fun it => some it.size
+  if sv.size == size && sv.contentSize == size && saved && sv.items.all within then sv
+  else sv.layout size
+
+/-- The root row laid out at the window's width. -/
+def row (i : Input) : SplitView := laidOut (rowOf i) i.winW
 
 /-- The size of view `k` of `sv`. -/
 def sizeAt (sv : SplitView) (k : Nat) : Nat := (itemAt sv.items k).size
@@ -184,7 +197,7 @@ def proportionsOf (sp : Split) (room : Nat) : Option (Nat × Nat) :=
 
 /-- The editor groups laid out in `room` points (proportional: the saved ratio survives any
 size; each group at least 220, overflowing below that). -/
-def groups (l r room : Nat) : SplitView := (groupsOf l r).layout room
+def groups (l r room : Nat) : SplitView := laidOut (groupsOf l r) room
 
 /-- The editor column before it is laid out in `h` points: the editor card takes what the panel
 and the gap leave, at least its 70. -/
@@ -198,7 +211,7 @@ def columnOf (i : Input) (h : Nat) : SplitView :=
 /-- The editor column laid out between the cards' top and bottom edges. -/
 def column (i : Input) : SplitView :=
   let h := i.bottom - min i.bottom i.top
-  (columnOf i h).layout h
+  laidOut (columnOf i h) h
 
 /-- Every pane in points for the input `i`. -/
 def panes (i : Input) : Panes :=

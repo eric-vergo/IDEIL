@@ -52,7 +52,10 @@ shared with the point layout (`Layout.place`, `Layout.belowTop`).
    Rebuilding from the pane sizes gives the same result, because the High view is the only one without a maximum:
    after any layout it holds whatever the others leave, so "the previous layout" is known from the Low views'
    sizes alone (`Layout.Points.rowOf`). For that to hold, the sizes a layout gives must become the panes' sizes,
-   which `State.syncPanePts` does once a frame (§4, 1).
+   which `State.syncPanePts` does once a frame (§4, 1). A rebuilt split view whose sizes already fill the
+   window with every view inside its limits is the answer as it stands, and `SplitView.layout` is not run on it
+   (`Layout.Points.laidOut`): `layout` is called many times a frame, and this is the case of every frame in
+   which no pane gives way.
 2. **Sash drags through the split view.** The four sashes (side bar, infoview, split, panel) used to have four
    hand-written rules. They now run `SplitView.dragStart`, `dragTo` and `dragEnd` (`State.sashDragTo`), with the
    drag kept in `State.sash?` from the first motion to the release, so limits, the order in which neighbours give
