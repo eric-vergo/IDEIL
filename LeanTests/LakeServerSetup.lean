@@ -133,6 +133,21 @@ def plugins (check : Check) : IO Unit := do
   let left ← Ideil.Engine.Embedded.takePlugins (fps #["/p/libA.dylib", "/p/libB.dylib"])
   check "EN7 takePlugins: a process that cannot host plugins gives the import none"
     (left.isEmpty && (← Ideil.Engine.Embedded.pluginsLeftOut.get) == 2) ""
+  let preRec : ProjectRecord :=
+    { root := "/w", stamp := #[], leanPath := #[], srcPath := #[], precompiled := true }
+  check "EN7 quick start: a precompiled project is served to an engine that cannot load plugins"
+    (preRec.serves "/w" #[] "/w/A.lean" (servePrecompiled := true) &&
+     !preRec.serves "/w" #[] "/w/A.lean") ""
+  let started : SetupResult := { searchPath := fps #["/w/lib"] }
+  let late : SetupResult := { started with plugins := fps #["/p/libA.dylib"] }
+  let info (hosts : Bool) : ProjectInfo :=
+    { setup? := some started, check? := some (Task.pure (.ok late)),
+      checkFile? := some "/w/A.lean", hostsPlugins := hosts }
+  let vStatic ← (info false).lateVerdict? (some "/w/A.lean")
+  let vShared ← (info true).lateVerdict? (some "/w/A.lean")
+  check "EN7 late answer: plugins count only for an engine that can load them"
+    (vStatic == some .same && vShared == some (.restart (restartReason 0 1)))
+    s!"{repr vStatic} {repr vShared}"
   -- a static worker given the toolchain's own plugin library elaborates without it
   withTempDir fun tmp => do
     let tmp ← IO.FS.realPath tmp

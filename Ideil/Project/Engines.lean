@@ -33,7 +33,10 @@ CLI so both resolve a Lake package's imports the same way:
 * **embedded**: `Ideil.Project.startSetup` (Lake subprocess, cached) gives the
   `.olean` roots, passed as `Embedded.create (searchPath := …)`; the sysroot
   stays on the path. Lake's `LEAN_SRC_PATH` (or the root and `.lake/packages/*`)
-  becomes `srcRoots` for go-to-definition (`Ideil.Engine.SrcPath`).
+  becomes `srcRoots` for go-to-definition (`Ideil.Engine.SrcPath`). Lake's `options` and
+  `plugins` for the file go to the engine too (`--options`, `--plugin` for the supervised
+  worker), which elaborates with the options and loads the plugins when it can
+  (`ProjectInfo.hostsPlugins`).
 
 The editor's guards (`Ideil.UI.EngineBridge.guardEngine`) give a project on any toolchain other
 than IDEiL's the external engine, so its route decides between Beam and the plain server; a
@@ -124,6 +127,9 @@ structure ProjectInfo where
   checkFile? : Option System.FilePath := none
   /-- The external engine's route (`route`); `none` for the other engines and loose files. -/
   route? : Option Route := none
+  /-- Whether the engine can load Lake's plugins (`Engine.Embedded.hostsPlugins`); when it
+  cannot, a late answer's plugins do not count. -/
+  hostsPlugins : Bool := true
   deriving Inhabited
 
 /-- The directory of `file` (made absolute; the current directory when it has no parent). -/
@@ -226,7 +232,8 @@ def ProjectInfo.lateVerdict? (info : ProjectInfo) (doc? : Option System.FilePath
   if !(← IO.hasFinished t) then return none
   if doc? != some f then return none
   match t.get with
-  | .ok late => return some (← judge started late)
+  | .ok late =>
+    return some (← judge started (if info.hostsPlugins then late else { late with plugins := #[] }))
   | .error e => return some (.warn s!"lake setup-file: {e}")
 
 /-- An engine that runs Lean inside this process for `file`, with the project's `.olean` roots on
@@ -237,7 +244,8 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
   match ← engineWorkspace? file with
   | none => return (← Engine.Embedded.create goalTimeoutMs skipKernelTC, {})
   | some ws =>
-    let (r, fast) ← startSetup ws file
+    let hostsPlugins ← Engine.Embedded.hostsPlugins
+    let (r, fast) ← startSetup ws file (servePrecompiled := !hostsPlugins)
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     -- oleans of another toolchain cannot be imported by this process
     let warning? := match ws.foreignToolchain? with
@@ -249,8 +257,8 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let eng ← Engine.Embedded.create goalTimeoutMs skipKernelTC (searchPath := r.searchPath)
       (dynlibs := r.dynlibs) (srcRoots := srcRoots) (plugins := r.plugins)
       (options := ((Lean.Json.parse r.options >>= Lean.fromJson?).toOption).getD {})
-    return (eng, ← withCheck { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r }
-      ws file fast)
+    return (eng, ← withCheck
+      { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins } ws file fast)
 
 /-- The embedded engine in an `ideil-engine --serve` worker (`Engine.Supervised`). The
 project is resolved here as in `createEmbedded`; the worker gets the result as
@@ -266,7 +274,8 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
   | none =>
     return (← Engine.Supervised.create exe base.toList goalTimeoutMs, {})
   | some ws =>
-    let (r, fast) ← startSetup ws file
+    let hostsPlugins ← Engine.Embedded.linksSharedLean exe
+    let (r, fast) ← startSetup ws file (servePrecompiled := !hostsPlugins)
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     let warning? := match ws.foreignToolchain? with
       | some t =>
@@ -277,7 +286,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
       { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots,
                   plugins := r.plugins, options := r.options }
     let eng ← Engine.Supervised.create exe args.toList goalTimeoutMs
-    return (eng, ← withCheck { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r }
-      ws file fast)
+    return (eng, ← withCheck
+      { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins } ws file fast)
 
 end Ideil.Project

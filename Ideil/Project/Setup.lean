@@ -37,8 +37,14 @@ source path, whether the project has precompiled libraries). `startSetup` lets a
 same project start its engine at once from that record, and `checkFile` then runs the file's own
 `setup-file` behind it at utility class; `lateVerdict` says what its answer means for the running
 engine (nothing, a late warning, or one restart with the file's own setup). A project with
-precompiled libraries does not start from the record: a missing library changes what elaboration
-does (`docs/decisions/WP7-EN5b-lake-reuse.md`).
+precompiled libraries starts from the record only for an engine that cannot load Lake's plugins
+(the static worker, `Ideil.Engine.Embedded.Plugins`): for one that can, a missing library changes
+what elaboration does (`docs/decisions/WP7-EN5b-lake-reuse.md`,
+`docs/decisions/WP7-EN7-worker-memory.md`).
+
+`setup-file`'s `options` (the lakefile's `leanOptions` for the file's package and library) are
+kept (`SetupResult.options`): the engines elaborate with them, as Lean's server does. The lookup's
+Lake runs use `lookupThreads` threads unless `LEAN_NUM_THREADS` is set.
 
 Answers are cached per (workspace root, file) and records per root, in the app's process only,
 together with the stamps (modification time and size) of the `watchedFiles`: `lakefile.lean`,
@@ -423,10 +429,13 @@ def setup (r : ProjectRecord) : SetupResult :=
   { searchPath := r.leanPath, srcPath := r.srcPath, options := r.options, source := "project" }
 
 /-- Whether `r` may serve `file` of the workspace at `root` whose watched files stamp as `stamp`:
-the same root, unchanged files, `file` inside the root, and no precompiled libraries. -/
+the same root, unchanged files, `file` inside the root, and no precompiled libraries unless
+`servePrecompiled` (an engine that cannot load Lake's plugins elaborates such a file the same way
+with or without its own answer). -/
 def serves (r : ProjectRecord) (root : System.FilePath) (stamp : Array FileStamp)
-    (file : System.FilePath) : Bool :=
-  r.root == root && r.stamp == stamp && Ideil.Core.Path.isUnder file root && !r.precompiled
+    (file : System.FilePath) (servePrecompiled : Bool := false) : Bool :=
+  r.root == root && r.stamp == stamp && Ideil.Core.Path.isUnder file root &&
+    (!r.precompiled || servePrecompiled)
 
 /-- `r` after a file's own late answer: its roots are added, and shared libraries or plugins in it
 mark the project as precompiled. An answer with a warning changes nothing. -/
@@ -526,14 +535,14 @@ def searchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 300
 /-- The setup an engine for `file` starts with, and whether it came from the project record
 (`true`: the file's own `setup-file` has not run, and `checkFile` must run behind the engine). The
 file's own cached answer when there is one; else the record when it serves the file
-(`ProjectRecord.serves`) and no dependency is missing; else the full lookup (`searchPath`), which
-fills the record. -/
-def startSetup (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
-    IO (SetupResult × Bool) := do
+(`ProjectRecord.serves`, with `servePrecompiled` for an engine that cannot load plugins) and no
+dependency is missing; else the full lookup (`searchPath`), which fills the record. -/
+def startSetup (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000)
+    (servePrecompiled : Bool := false) : IO (SetupResult × Bool) := do
   let file ← absolutize file
   if let some r ← cached? ws file then return (r, false)
   if let some rec ← record? ws then
-    if rec.serves ws.root rec.stamp file && (← missingDeps ws).isEmpty then
+    if rec.serves ws.root rec.stamp file servePrecompiled && (← missingDeps ws).isEmpty then
       return (rec.setup, true)
   return (← searchPath ws file timeoutMs, false)
 
