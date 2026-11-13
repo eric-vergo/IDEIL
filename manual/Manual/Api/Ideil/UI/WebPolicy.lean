@@ -60,4 +60,12 @@ tag := "api-Ideil.UI.WebPolicy-defs"
 
 {apiDecl Ideil.UI.WebGate.pageLink}
 
+{apiDecl Ideil.UI.WebLocation.unsafeChar}
+
+{apiDecl Ideil.UI.WebLocation.keptByte}
+
+{apiDecl Ideil.UI.WebLocation.decodePart}
+
+{apiDecl Ideil.UI.WebLocation.forDisplay}
+
 {apiDecl Ideil.UI.WebLocation.shown}

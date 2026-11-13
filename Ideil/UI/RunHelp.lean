@@ -45,7 +45,8 @@ def docsServedMsg (s : State) (url? : Option String) (err : String) : State × A
   | none => s.say err
   | some u =>
     if s.isGui then s.openWebTab u RunHelp.docsTitle (reuse := (·.url.startsWith u)) (site := u)
-    else (s.withMessage s!"Opening the documentation viewer: {u}", #[.io (.viewerOpen u)])
+    else (s.withMessage s!"Opening the documentation viewer: {s.siteShown u [u]}",
+      #[.io (.viewerOpen u)])
 
 end State
 

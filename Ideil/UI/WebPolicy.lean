@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Path
+import Ideil.Core.Url
 
 /-!
 # What a web tab's page may make IDEiL do, and how its location is shown
@@ -24,8 +25,13 @@ the decision, so a WebKit that stopped answering cannot make IDEiL act on a page
 
 **The location** (`WebLocation.shown`). IDEiL's own sites (the manual and the blueprint, served
 by `Ideil.Project.Serve` at `http://127.0.0.1:<port>/<token>/`) show the page's path in the site
-(`/`, `/Chapter-One/#intro`); any other page shows its whole address. The tab keeps the real
-address: Open in Browser and the history use it.
+(`/`, `/Chapter-One/#intro`), its path and fragment percent-decoded for display
+(`WebLocation.forDisplay`: `/It's ü dir/` for `/It%27s%20%C3%BC%20dir/`); any other page shows its
+whole address as it is. The toolbar, the tab name and the status messages about these pages all
+show it. A part whose decoding fails, or would show a control character or one that changes the
+text's direction (which could make a path read as another), is shown raw; the escapes of `/`,
+`?`, `#` and `%` stay, so the decoded text names the same page. The tab keeps the real address:
+Open in Browser and the history use it.
 
 ## References
 
@@ -121,14 +127,67 @@ namespace WebLocation
 
 open Ideil.Core.Path (withSlash)
 
-/-- The location shown for `url` (toolbar, tab name): on one of IDEiL's own sites (`bases`, each
-a server's base `http://127.0.0.1:<port>/<token>/`) the page's path in the site, starting with
-`/`; any other page its whole address. -/
+/-- A character a decoded location never shows: a control character (C0, DEL, C1), a line or
+paragraph separator, or one that changes the text's direction (the Arabic letter mark, the
+left-to-right and right-to-left marks, the embeddings, overrides and isolates). -/
+def unsafeChar (c : Char) : Bool :=
+  let n := c.toNat
+  n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || n == 0x061C || n == 0x200E || n == 0x200F ||
+    n == 0x2028 || n == 0x2029 || (0x202A ≤ n && n ≤ 0x202E) || (0x2066 ≤ n && n ≤ 0x2069)
+
+/-- A byte whose escape stays as it is in a decoded location: `/`, `?`, `#` and `%` would make the
+text name another page (as browsers' address bars keep them). -/
+def keptByte (b : Nat) : Bool := b == 0x2F || b == 0x3F || b == 0x23 || b == 0x25
+
+/-- `part` (a path or a fragment) percent-decoded for display, the escapes of `keptByte` left as
+they are; `none` when an escape is malformed, the bytes are not UTF-8, or the text would show an
+`unsafeChar`. -/
+def decodePart (part : String) : Option String := Id.run do
+  let cs := part.toList.toArray
+  -- runs to decode, and the kept escapes between them
+  let mut chunks : Array (Bool × String) := #[]
+  let mut run := ""
+  let mut i := 0
+  while i < cs.size do
+    let c := cs[i]!
+    let kept? : Option String := if c != '%' then none else
+      match cs[i+1]?.bind Ideil.Core.Hex.hexVal?, cs[i+2]?.bind Ideil.Core.Hex.hexVal? with
+      | some a, some b =>
+        if keptByte (a * 16 + b) then some (String.ofList (cs.extract i (i + 3)).toList) else none
+      | _, _ => none
+    match kept? with
+    | some k => chunks := (chunks.push (false, run)).push (true, k); run := ""; i := i + 3
+    | none => run := run.push c; i := i + 1
+  chunks := chunks.push (false, run)
+  let mut out := ""
+  for (kept, t) in chunks do
+    if kept then out := out ++ t else
+    match Ideil.Core.Url.percentDecode t with
+    | some d => if d.any unsafeChar then return none else out := out ++ d
+    | none => return none
+  return some out
+
+/-- A page's address within its site (`path?query#fragment`) as shown: the path and the fragment
+decoded (`decodePart`, each raw when that fails), the query as it is. -/
+def forDisplay (rest : String) : String :=
+  let (pq, frag?) := match rest.splitOn "#" with
+    | p :: f :: more => (p, some ("#".intercalate (f :: more)))
+    | _ => (rest, none)
+  let (path, query?) := match pq.splitOn "?" with
+    | p :: q :: more => (p, some ("?".intercalate (q :: more)))
+    | _ => (pq, none)
+  let dec (t : String) : String := (decodePart t).getD t
+  dec path ++ ((query?.map ("?" ++ ·)).getD "") ++ ((frag?.map fun f => "#" ++ dec f).getD "")
+
+/-- The location shown for `url` (toolbar, tab name, status messages): on one of IDEiL's own
+sites (`bases`, each a server's base `http://127.0.0.1:<port>/<token>/`) the page's path in the
+site, starting with `/`, decoded for display (`forDisplay`); any other page its whole address as
+it is. -/
 def shown (url : String) (bases : List String) : String :=
   match bases.find? fun b => !b.isEmpty && (url ++ "/").startsWith (withSlash b) with
   | some b =>
     let b := withSlash b
-    if url.length < b.length then "/" else "/" ++ (url.drop b.length).toString
+    if url.length < b.length then "/" else "/" ++ forDisplay (url.drop b.length).toString
   | none => url
 
 end WebLocation

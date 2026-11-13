@@ -133,8 +133,10 @@ structure Local where
   path : System.FilePath := "untitled.lean"
   /-- Its engine (`Config.kind` after the guards). -/
   kind : EngineKind := .embedded
-  /-- Read-only or unreadable tab: no engine work at all. -/
+  /-- Read-only or unreadable tab, or one in restricted mode: no engine work at all. -/
   noEngine : Bool := false
+  /-- The tab has no engine because its folder is in restricted mode (`engineAllowed`). -/
+  restricted : Bool := false
   /-- The no-engine labels were sent for this tab (`pollNoEngine` sends them once). -/
   noEngineShown : Bool := false
   /-- The "not responding" message was shown for the engine being created. -/

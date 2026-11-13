@@ -57,7 +57,8 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
       loc := { loc with navSeen := r.id }
       br.loc.set loc
       if !r.auto then
-        let what := if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})"
+        let what := if loc.restricted then "(restricted mode)"
+          else if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})"
           else if s.cur.isUntitled then "(untitled: save it first)" else "(read-only)"
         nav := #[{ path := some loc.path, message := some s!"No engine for this file {what}",
                    symbols := if r.kind == .symbols then some (r.id, #[]) else none,
@@ -65,15 +66,18 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
   if loc.noEngineShown then return nav
   br.loc.set { loc with noEngineShown := true }
   -- an untitled tab gets its engine once saved
-  let why := if !s.cur.lang.hasEngine then s!"{s.cur.lang.name}"
+  let why := if loc.restricted then "restricted"
+    else if !s.cur.lang.hasEngine then s!"{s.cur.lang.name}"
     else if s.cur.isUntitled then "untitled"
     else if s.readOnly then "read-only" else "unreadable"
-  let label := if !s.cur.lang.hasEngine then "engine: -" else s!"engine: - ({why})"
+  let label := if !s.cur.lang.hasEngine && !loc.restricted then "engine: -"
+    else s!"engine: - ({why})"
+  let note := if loc.restricted then s!"({Trust.refusal .engine})" else s!"({why} file; no engine)"
   return #[{ path := some loc.path, engineLabel := some label,
              kernelLabel := some "kernel: -", checkLabel := some "check: -", diagnostics :=
                some #[],
-             goalsText := some #[s!"({why} file; no engine)"],
-             goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }] ++ nav
+             goalsText := some #[note],
+             goals := some ({ note? := some note }, s.buf.cur) }] ++ nav
 
 /-- The label's ` L42` (1-based) while elaboration is at 0-based line 41; nothing when
 idle, when the line is unknown or after an error. -/

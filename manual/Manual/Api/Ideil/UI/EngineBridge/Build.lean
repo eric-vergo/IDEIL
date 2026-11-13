@@ -29,6 +29,8 @@ shortTitle := "UI.EngineBridge.Build"
 tag := "api-Ideil.UI.EngineBridge.Build-defs"
 %%%
 
+{apiDecl Ideil.UI.EngineBridge.refuse}
+
 {apiDecl Ideil.UI.EngineBridge.onBuild}
 
 {apiDecl Ideil.UI.EngineBridge.blueprintWs}
