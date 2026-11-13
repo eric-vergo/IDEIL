@@ -9,9 +9,10 @@ import Ideil.Term.Screen
 # Scene identities, sizes and frame digests
 
 The types the theme designer's state holds about its built-in sample scenes, kept in a module that
-imports no `State`: which scene (`Scene.Id`), the size it is laid out at (`Scene.Size`), a
-rectangle in scene points or cells (`Paint.Box`), and the frame comparison the scene tests use
-(`frameDigest`, `sameFrame`; `Screen` has no `BEq`).
+imports no `State`: which scene (`Scene.Id`), the size it is laid out at (`Scene.Size`) and the
+frame comparison the scene tests use (`frameDigest`, `sameFrame`; `Screen` has no `BEq`). A
+rectangle in scene points or cells (`Paint.Box`) is declared with the other provenance types in
+`Ideil/UI/Paint/Types.lean`, which imports this module.
 
 The scenes themselves (`Ideil/UI/Scene.lean`) import the whole state and reducer, so the designer
 state (`Ideil/UI/ColorPicker.lean`) refers to them only through this module.
@@ -24,28 +25,6 @@ state (`Ideil/UI/ColorPicker.lean`) refers to them only through this module.
 namespace Ideil.UI
 
 open Ideil.Term
-
-namespace Paint
-
-/-- A rectangle in scene points (GUI) or scene cells (terminal, the GUI drawn in cells). -/
-structure Box where
-  /-- The left edge. -/
-  x : Nat
-  /-- The top edge. -/
-  y : Nat
-  /-- The width. -/
-  w : Nat
-  /-- The height. -/
-  h : Nat
-deriving BEq, Repr, Inhabited, Hashable
-
-/-- Whether the box has no area. -/
-def Box.isEmpty (b : Box) : Bool := b.w == 0 || b.h == 0
-
-/-- Whether the box lies inside a `w × h` area at the origin. -/
-def Box.inside (b : Box) (w h : Nat) : Bool := b.x + b.w ≤ w && b.y + b.h ≤ h
-
-end Paint
 
 namespace Scene
 

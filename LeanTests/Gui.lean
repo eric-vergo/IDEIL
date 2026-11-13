@@ -93,6 +93,7 @@ import LeanTests.SubPoint
 import LeanTests.CellLayout
 import LeanTests.SessionPoints
 import LeanTests.PxEmbed
+import LeanTests.PixelScroll
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
@@ -102,6 +103,7 @@ import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
 import LeanTests.ThScenes
+import LeanTests.ThProv
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -139,6 +141,15 @@ def main : IO UInt32 := do
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
+  -- TH14 begin
+  -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (the th-provenance stage and row of
+  -- scripts/qa.sh and scripts/accept.sh)
+  if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
+    ThProv.runAll ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- TH14 end
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -617,6 +628,9 @@ def main : IO UInt32 := do
   -- FE9b begin
   PxEmbed.run ck  -- composed frames embedded in the composed frame
   -- FE9b end
+  -- FE12 begin
+  PixelScroll.run ck  -- pixel scrolling in the editor
+  -- FE12 end
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
@@ -646,6 +660,9 @@ def main : IO UInt32 := do
   -- TH13 begin
   ThScenes.run ck  -- the theme designer's sample scenes
   -- TH13 end
+  -- TH14 begin
+  ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
+  -- TH14 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

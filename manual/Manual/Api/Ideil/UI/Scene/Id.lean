@@ -28,8 +28,6 @@ shortTitle := "UI.Scene.Id"
 tag := "api-Ideil.UI.Scene.Id-types"
 %%%
 
-{apiDecl Ideil.UI.Paint.Box}
-
 {apiDecl Ideil.UI.Scene.Id}
 
 {apiDecl Ideil.UI.Scene.Size}
@@ -38,10 +36,6 @@ tag := "api-Ideil.UI.Scene.Id-types"
 %%%
 tag := "api-Ideil.UI.Scene.Id-defs"
 %%%
-
-{apiDecl Ideil.UI.Paint.Box.isEmpty}
-
-{apiDecl Ideil.UI.Paint.Box.inside}
 
 {apiDecl Ideil.UI.Scene.Id.all}
 

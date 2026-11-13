@@ -165,7 +165,7 @@ def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
   | .editor2 =>  -- the other group's active tab scrolls in place (the focus stays)
     { s with other? := s.other?.map fun g => { g with docs := g.docs.modify g.active fun d =>
         let mx := d.buf.lineCount - min d.buf.lineCount 1
-        { d with scrollLine := min top mx } } }
+        { d with scrollLine := min top mx, scrollSub := 0 } } }
   | .tree =>
     let l := layout s
     let vis := l.sidebar.h - min l.sidebar.h (Chrome.outlineRows s l)

@@ -43,3 +43,5 @@ tag := "api-Ideil.UI.View.Editor-defs"
 {apiDecl Ideil.UI.drawMarkdown}
 
 {apiDecl Ideil.UI.drawEditor}
+
+{apiDecl Ideil.UI.drawEditorAfter}
