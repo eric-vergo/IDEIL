@@ -244,6 +244,32 @@ def caption (s : State) : String :=
   | some c => s!"as a {if c.has256 then "256" else "16"}-colour terminal shows it · "
   | none => ""
 
+/-- The mode's name as the designer shows it. -/
+def modeName (m : ThemeRules.ThemeMode) : String := if m == .light then "Light" else "Dark"
+
+/-- The Pair view's second preview copied into `scr` at its region (the other mode's scene; its
+cells resolved with that mode's palette except in the terminal, whose palette draws them); with
+the scene composed in points the region is left empty for the window frame's second embed; `…`
+until the recipe and the scene are ready. -/
+def drawOther (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
+  let r := rg.other
+  if r.isEmpty then return scr
+  let th := s.theme
+  let mut scr := scr
+  -- the column between the two previews, and the region itself
+  if r.x > 0 then
+    for i in [0:r.h] do scr := scr.fill (r.y + i) (r.x - 1) 1 { ch := ' ', style := th.editor }
+  for i in [0:r.h] do scr := scr.fill (r.y + i) r.x r.w { ch := ' ', style := th.editor }
+  match s.cur.themeEd.other?, cache? s with
+  | some o, some c =>
+    if c.inPoints then return scr
+    let fr := o.shown
+    for y in [0:min fr.rows r.h] do
+      for x in [0:min fr.cols r.w] do
+        scr := scr.set (r.y + y) (r.x + x) (fr.get y x)
+    return scr
+  | _, _ => return scr.putStr r.y r.x "…" th.dim r.w
+
 /-- The probe line's text: the probed element, else the selection and what to do. -/
 def probeLine (s : State) : String :=
   let te := s.cur.themeEd

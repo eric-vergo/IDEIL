@@ -72,6 +72,31 @@ icon at least 3:1 (WCAG 2), in both modes; the light mode comes from the same se
 In the app, the window's title bar and the web pages (blueprints, this manual) follow the theme:
 a light theme gives them macOS's light appearance, a dark one the dark appearance.
 
+# Following the macOS Appearance
+%%%
+tag := "theme-follow"
+%%%
+
+{cmd}[Preferences: Follow macOS Appearance] ({menu}[View ▸ Follow macOS Appearance], or the last
+row of the Color Theme list) makes the window app follow the system: while macOS is dark it shows
+the dark theme, while macOS is light the light one, and it changes as soon as the system does
+(within half a second), the title bar and the web pages with it. Run the command again to stop.
+This is VS Code's `window.autoDetectColorScheme`:
+
+* On IDEiL Dark or IDEiL Light, or on a theme made in the theme designer as a light and dark pair,
+  the two themes are that pair's two modes. Otherwise they are Dark 2026 and Light 2026, as in
+  VS Code, until you choose others.
+* While it is on, a theme you choose by hand becomes the theme for the appearance macOS has now
+  (the Color Theme list says which: "Color Theme for the macOS dark appearance"); the theme for the
+  other appearance stays. VS Code does the same with its "preferred dark" and "preferred light"
+  themes.
+* In the theme designer, {kbd}[Shift-M] or its {menu}[Follow macOS] button follows the
+  appearance with the pair you are designing; saving the theme keeps that, and IDEiL follows the
+  appearance from its next start. A theme chosen from the list is not saved, as with any theme.
+
+IDEiL only reads the system's appearance; it never changes it. The terminal `ideil` does not
+follow it (the command says so there).
+
 :::callout "note"
 Choosing a theme changes the colours for this session. To keep a theme, save it with
 {cmd}[Preferences: Save Theme]: IDEiL writes it to `~/.config/ideil/theme.conf` and starts with
@@ -201,6 +226,26 @@ The theme designer: the current page's values on the left, the preview of the ap
   as the designer opens; until it is done the list's source column says `preset`. Edits and a
   Save you make meanwhile are kept and applied, in order, as soon as it is ready.
 
+: Dark and light
+
+  The toolbar's {menu}[Mode] switch shows which mode of the theme you are editing, `Dark` or
+  `Light`. {kbd}[m] (or a click on the other side) shows and edits the other mode, in the preview
+  and in the whole window. A theme made in one mode gets its other mode the first time you switch:
+  each colour you changed keeps its hue and keeps the contrast it had, solved again against the
+  other mode's background, a pinned colour is copied as it is, and every contrast target the first
+  mode meets is met in the other one too. From then on you edit the two modes like one: a seed's
+  colour belongs to both modes (the backgrounds and your changes to single values belong to one).
+  {kbd}[o] generates the other mode again from the one you are editing, replacing what you had
+  changed there; {kbd}[z] undoes it. Save keeps both modes.
+
+: Both modes side by side
+
+  {kbd}[Shift-P] (or the tray's {menu}[Pair] button) shows the scene twice, the dark mode on the
+  left and the light mode on the right, each in its own colours; the line under the previews says
+  which one you are editing. Pointing and the outlines work on that one; the other shows what an
+  edit does to the other mode. {kbd}[Shift-P] again shows one preview. The previews need the
+  window to be wide enough for two; below that one preview is shown.
+
 : The preview's size
 
   {kbd}[v] hides the list so the preview gets the whole width. When the window is too small for
@@ -256,7 +301,9 @@ file's own. Older versions of IDEiL skip them as comments and still read every c
 lines win: if you edit one by hand, IDEiL keeps your value as an override of the recipe, and the
 designer says so on its bottom row the next time it opens. A `#@` line that is damaged, too long or
 holds control characters is skipped and counted in the start-up message; the rest of the theme
-still loads.
+still loads. A theme made as a light and dark pair says so with `#@ pair = on`, and one that
+follows the macOS appearance with `#@ follow = on`; the colour lines are those of the mode you
+saved in. A file without these lines is read exactly as before.
 
 `IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
 Light+; `dark` for the default dark theme; a path for another theme file (read at start, written

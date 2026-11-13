@@ -50,4 +50,8 @@ def leadingSpaces (l : String) : Nat := (l.toList.takeWhile (· == ' ')).length
 /-- Newlines replaced by spaces (one display row). -/
 def oneLine (s : String) : String := s.map fun c => if c == '\n' then ' ' else c
 
+/-- The first `n` codepoints of `s` (all of it when shorter), in time proportional to `n` (a row
+that shows a message's start never reads the rest of a long one). -/
+def prefixOf (s : String) (n : Nat) : String := (s.take n).toString
+
 end Ideil.Core.Text

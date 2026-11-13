@@ -36,6 +36,8 @@ tag := "api-Ideil.UI.RunTheme-defs"
 
 {apiDecl Ideil.UI.State.initTheme}
 
+{apiDecl Ideil.UI.State.followMode}
+
 {apiDecl Ideil.UI.State.applyTheme}
 
 {apiDecl Ideil.UI.State.themePickItems}

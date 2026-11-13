@@ -35,26 +35,39 @@ def infoWidth (s : State) : Nat :=
 /-- Body rows of the infoview (below its title row). -/
 def infoBodyRows (s : State) : Nat := (layout s).infoview.h - 1
 
-/-- The active document's infoview with the message sections for the cursor line (or the
-pinned line) and the focus flag: what `render`, `rowToggles` and the pane keys see. -/
+/-- The line whose messages the infoview shows: the pinned one, else the cursor's. -/
+def infoLine (s : State) : Nat := (s.cur.info.pinned.map (·.line)).getD s.buf.cur.line
+
+/-- The active document's infoview with the message sections for `infoLine`, the focus flag, the
+title's fields and the formulas' drawing: what `render`, `rowToggles` and the pane keys see. -/
 def infoState (s : State) : Infoview.InfoviewState :=
   let st := s.cur.info
-  let l := (st.pinned.map (·.line)).getD s.buf.cur.line
+  let l := s.infoLine
   -- a read-only tab has no engine to answer, so its title follows the cursor
   let pos := if s.readOnly then st.pinned.getD s.buf.cur else st.pos
-  let st := { st.withDiags s.diagnostics l with focused := s.focus == Focus.infoview, pos }
+  -- the messages as the last layout took them while the diagnostics and the line are the same (the
+  -- same arrays, so the layout fits by pointer: `Infoview.LayKey.fits`)
+  let st := match st.lay? with
+    | some c =>
+      if c.line == l && Ideil.Core.sameOrEq c.diags s.diagnostics then
+        { st with messagesAt := c.key.messagesAt, allMessages := c.key.allMessages }
+      else st.withDiags s.diagnostics l
+    | none => st.withDiags s.diagnostics l
+  let st := { st with focused := s.focus == Focus.infoview, pos }
   -- the restart button only where there is an engine to restart; the pixel GUI's colours
   { st with buttons := s.prefs.chrome.infoButtons, file := s.cur.tabName,
             restart := !s.readOnly && s.cur.lang.hasEngine,
-            gui := s.pxGeom.isSome }
+            gui := s.pxGeom.isSome, look? := if s.pxGeom.isSome then s.mathLook? else none,
+            mathSig := s.mathSig }
 
 /-- Goal requests are allowed (not while the infoview is paused with `‖`). -/
 def goalsAllowed (s : State) : Bool := !s.cur.info.paused
 
-/-- `s` with the active document's infoview state `st` (the focus flag is not stored: `infoState`
-derives it from `State.focus`). -/
+/-- `s` with the active document's infoview state `st` (the focus flag and the formulas' drawing
+are not stored: `infoState` derives them from the state). -/
 def setInfo (s : State) (st : Infoview.InfoviewState) : State :=
-  s.modifyDoc fun d => { d with info := { st with focused := false } }
+  -- the formulas' drawing is the frame's (`infoState`), never kept: it holds the state it came from
+  s.modifyDoc fun d => { d with info := { st with focused := false, look? := none } }
 
 /-- Doc-level infoview fields of an engine update (already checked to be for the active
 document). Auto-show: the first non-empty goals of a document show the hidden pane once,

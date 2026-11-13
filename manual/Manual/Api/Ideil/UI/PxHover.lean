@@ -29,12 +29,6 @@ shortTitle := "UI.PxHover"
 tag := "api-Ideil.UI.PxHover-types"
 %%%
 
-{apiDecl Ideil.UI.PxHover.Item}
-
-{apiDecl Ideil.UI.PxHover.Flow}
-
-{apiDecl Ideil.UI.PxHover.Run}
-
 {apiDecl Ideil.UI.PxHover.HoverGeo}
 
 {apiDecl Ideil.UI.PxHover.SuggestGeo}
@@ -44,53 +38,19 @@ tag := "api-Ideil.UI.PxHover-types"
 tag := "api-Ideil.UI.PxHover-defs"
 %%%
 
-{apiDecl Ideil.UI.PxHover.mono}
-
-{apiDecl Ideil.UI.PxHover.ePt}
-
-{apiDecl Ideil.UI.PxHover.monoAdv}
-
-{apiDecl Ideil.UI.PxHover.monoW}
-
-{apiDecl Ideil.UI.PxHover.lineH}
-
-{apiDecl Ideil.UI.PxHover.proseSize}
-
-{apiDecl Ideil.UI.PxHover.proseLine}
-
-{apiDecl Ideil.UI.PxHover.maxInner}
-
-{apiDecl Ideil.UI.PxHover.padX}
-
-{apiDecl Ideil.UI.PxHover.padY}
-
-{apiDecl Ideil.UI.PxHover.blockGap}
-
 {apiDecl Ideil.UI.PxHover.statusRowH}
 
 {apiDecl Ideil.UI.PxHover.lighten20}
 
-{apiDecl Ideil.UI.PxHover.runsOf}
-
-{apiDecl Ideil.UI.PxHover.words}
-
-{apiDecl Ideil.UI.PxHover.paraItems}
-
-{apiDecl Ideil.UI.PxHover.codeItems}
-
-{apiDecl Ideil.UI.PxHover.Flow.add}
-
-{apiDecl Ideil.UI.PxHover.contents}
-
 {apiDecl Ideil.UI.PxHover.anchorCell?}
-
-{apiDecl Ideil.UI.PxHover.area}
 
 {apiDecl Ideil.UI.PxHover.place}
 
 {apiDecl Ideil.UI.PxHover.hoverGeo?}
 
 {apiDecl Ideil.UI.PxHover.hoverOps}
+
+{apiDecl Ideil.UI.PxHover.formulaMasks}
 
 {apiDecl Ideil.UI.PxHover.kindIcon}
 

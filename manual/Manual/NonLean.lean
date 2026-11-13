@@ -451,7 +451,8 @@ file := "Build-bundle-and-gate-scripts"
   product by default, the test build (with the test hooks) in `dist/test`/ with --flavour test or
   --test. Why not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign,
   hdiutil, open and cp to assemble a bundle, and must work before any IDEiL binary exists. Licence:
-  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `provenance_check`, `manifest_field`.
+  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `books_problems`, `provenance_check`,
+  `manifest_field`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -876,6 +877,21 @@ file := "Build-bundle-and-gate-scripts"
   compares the generated chapter and index with the committed ones. Why not Lean: Shell, not Lean:
   it chains lake builds of a second Lake package and compares files; the checking itself is the
   Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`.
+
+
+# GUI shims (C, CoreFoundation)
+%%%
+tag := "non-lean-gui-shims-c-corefoundation"
+file := "GUI-shims-C-CoreFoundation"
+%%%
+
+: `c/ideil_gui_appear.c` (code)
+
+  The system's light or dark appearance for a theme that follows the macOS appearance: the global
+  preferences domain's `AppleInterfaceStyle` read (after dropping the process's cached copy),
+  `Dark` or absent; read only, no system setting is changed. Why not Lean: C: CoreFoundation's
+  preferences API is C; no new Objective-C is wanted. Licence: Apache-2.0. Defines
+  `ideil_gui_system_light`.
 
 
 # GUI shims (Objective-C, AppKit and WebKit)
@@ -1502,7 +1518,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `half`, `theme`, `cmp1`.
+  `math`, `half`, `theme`, `panes`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 

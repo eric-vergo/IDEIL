@@ -16,6 +16,8 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
   `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX and IDEiL's
   `page.html`), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
   `docs/html-multi/` (the manual: IDEiL's text and Verso's assets; it carries `licenses/` too),
+  `books/reference/` (the Lean Language Reference, see below), `library/catalogue.txt` (the
+  Library's catalogue, IDEiL's data),
   `src/` (IDEiL's own source: the Lean, C and Objective-C files, the lakefile, the toolchain and
   manifest files, `LICENSE` and `src/MANIFEST`; no third-party code);
 - the terminal editor `dist/ideil` next to the app is the same Lean code without raylib.
@@ -421,6 +423,36 @@ check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 r
   `Contents/Resources/docs/html-multi/`. IDEiL's own pieces of the site (its stylesheet as a Lean string,
   `ideil-logo.png`) are IDEiL's.
 
+
+<!-- LB2 begin -->
+## The Lean Language Reference (bundled book)
+
+- What: The Lean Language Reference for Lean 4.35.0, bundled as `Contents/Resources/books/reference/`
+  and served with the manual in Help ▸ Documentation (`Ideil.Project.Docs`); the only bundled book
+  (decision 86: Theorem Proving in Lean is a Library link until a revision for IDEiL's Lean version
+  exists, and nothing of it ships).
+- Source: <https://github.com/leanprover/reference-manual>, tag `v4.35.0` =
+  `54e83e8e886c960ae86deb160e52c8f234290364`, fetched shallow by `scripts/books-build.sh --fetch` and built
+  offline by it with the forks' Verso (`verso` `ea2e2ab3`, `subverso` `7202fb62`, the manual's pins).
+- Licence: the repository's `LICENSE` is the Apache License 2.0, at repository level; the prose is not
+  licensed separately, so the whole book is treated as Apache-2.0 (a row of the release-rights audit). The
+  repository has no `NOTICE` file. Text: `vendor/licenses/Lean-Language-Reference-Apache-2.0.txt`
+  (identical to the tag's `LICENSE`).
+- What else the site carries:
+  - its own page assets (`static/`: theme and print styles and scripts, `lean_logo.svg`, screenshots), from
+    the same repository, Apache-2.0;
+  - fonts in `static/fonts/`, each folder with its licence file: Source Sans 3, Source Serif and Source Code
+    Pro (Adobe, Reserved Font Name "Source") and Noto Sans Mono (the Noto Project Authors), all SIL Open
+    Font License 1.1; texts in `vendor/licenses/` (`Source-Sans-3-OFL-1.1.txt`, `Source-Serif-OFL-1.1.txt`,
+    `Source-Code-Pro-OFL-1.1.txt`, `Noto-Sans-Mono-OFL-1.1.txt`, identical to the site's files);
+  - Verso's assets (KaTeX 0.16.22, marked, Popper, Tippy.js, elasticlunr, fuzzysort, the W3C combobox
+    example), the same files as the manual's (section above).
+- Modifications (to the build copy only, `scripts/books-build.sh`): the analytics script of the page head
+  dropped, root-absolute asset paths made relative, the five references into the separate tutorials site made
+  plain links to <https://lean-lang.org/doc/tutorials/4.35.0/> (they open in the browser), remote
+  cross-reference configuration emptied, and an "Open in Scratchpad" link added after each example
+  (`ideil-book-links`, IDEiL's). The fonts are unmodified. Ships in: `Contents/Resources/books/reference/`.
+<!-- LB2 end -->
 
 <!-- TH1 begin -->
 ## Colour-science constants

@@ -720,6 +720,15 @@ them skips them as comments. The header line is required; every other line is `#
 The other seeds (`seed.error`, …, `seed.variable`) follow `seed.accent`. A line the reader does not
 understand is reported by number and skipped.
 
+A recipe made in both modes (a light and dark pair: the designer generated or edited its other
+mode) adds `#@ pair = on`; one that follows the macOS appearance adds `#@ follow = on`; both take
+`on` or `off`. A recipe of one mode writes neither line, so its file is as before, and a file
+without them reads as one mode that does not follow. A build from before the pair reports the two
+lines as not understood and reads the rest. The slot lines are those of the mode the theme was
+saved in (`#@ mode`); the designer takes the file's recipe in the other mode when that is the theme
+in use (`ThemeFile.designerRecipe`), and a pair that follows starts following at launch
+(`ThemeFile.loadFollow`).
+
 Reading and writing the whole file (`Ideil/Project/ThemeFile.lean`):
 
 - **Save** (`ThemeFile.toText sp (some r)`, `ThemeFile.saveRecipe`) writes the complete slot lines

@@ -99,12 +99,14 @@ import LeanTests.SessionPoints
 import LeanTests.PxEmbed
 import LeanTests.PixelScroll
 import LeanTests.PaneScroll
+import LeanTests.PaneMath
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
 import LeanTests.Library
+import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.ThColor
 import LeanTests.ThRecipe
@@ -118,6 +120,7 @@ import LeanTests.ThPixel
 import LeanTests.ThCheck
 import LeanTests.ThCompose
 import LeanTests.ThDraw
+import LeanTests.ThPair
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -162,6 +165,20 @@ def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   return some (if res.failed == 0 then 0 else 1)
 -- TH7 end
 
+-- TX6 begin
+/-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
+and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
+def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_TX6_ONLY").isNone then return none
+  LeanTests.PaneMath.run ck
+  LeanTests.PaneMath.scrollTiming ck
+  PaneScroll.run ck
+  LeanTests.TexBackend.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- TX6 end
+
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -204,6 +221,10 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     -- TH12 begin
     ThDraw.runAll ck  -- the slots the views started drawing
     -- TH12 end
+    -- TH9 begin
+    ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
+    -- TH9 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
@@ -216,6 +237,16 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   -- TH12 end
+  -- TH9 begin
+  -- `IDEIL_TH9_ONLY=1`: the light and dark pair's checks alone
+  if (← IO.getEnv "IDEIL_TH9_ONLY").isSome then
+    ThPair.run ck
+    ThPair.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH9 end
   -- TH6 begin
   -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
   if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
@@ -228,6 +259,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TH7 begin
   if let some code ← th7Only r ck then return some code
   -- TH7 end
+  -- TX6 begin
+  if let some code ← tx6Only r ck then return some code
+  -- TX6 end
   return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
@@ -776,6 +810,10 @@ def main : IO UInt32 := units% do
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   -- TX9 end
+  -- TX6 begin
+  LeanTests.PaneMath.run ck  -- formulas in hovers and the infoview, the panes' layout cache
+  LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
+  -- TX6 end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end
@@ -786,6 +824,9 @@ def main : IO UInt32 := units% do
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- LB2 begin
+  LeanTests.DocsBooks.run ck  -- the bundled books in Help: Documentation and the Library
+  -- LB2 end
   -- FX5 begin
   LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
@@ -820,6 +861,10 @@ def main : IO UInt32 := units% do
   ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
   ThCheck.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH7 end
+  -- TH9 begin
+  ThPair.run ck  -- the light and dark pair: generation, the #@ lines, the Mode switch
+  ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  -- TH9 end
   -- TH5b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"

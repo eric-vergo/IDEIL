@@ -48,6 +48,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlSetAppearance}
 
+{apiDecl IdeilGui.Raylib.rlSystemLight}
+
 {apiDecl IdeilGui.Raylib.rlDynPending}
 
 {apiDecl IdeilGui.Raylib.rlPoll}

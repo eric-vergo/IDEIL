@@ -31,10 +31,13 @@ plus the fewest overrides that make `derive` reproduce it exactly.
 * `ThemeRecipe.setOverride`, `reset`, `pin`, `unpin`, `link?`, `unlink`, `setSeed`: edits.
 * `ThemeRecipe.fixPairIn`, `ThemeRecipe.fixPair`: the one-click Fix, lightness only, on either side
   of the surface; `ThemeRecipe.fixJointIn`: every pair of one foreground fixed together.
-* `ThemeRecipe.pair`: the other mode's overrides re-solved from this mode's.
+* `ThemeRecipe.pair`: the other mode's overrides re-solved from this mode's;
+  `ThemeRecipe.pairUp`: the other mode generated (re-solved, then every contrast target this mode
+  meets met there too), making the recipe a pair.
 * `ThemeRecipe.toLines`, `ThemeRecipe.ofLines`: the `#@` lines of `theme.conf`.
 * `ThemeRules.feeds`, `ThemeRules.affects`: the slots a seed colours, and those it can change.
 * `ThemeSpec.ideilDark`, `ThemeSpec.ideilLight`, `ThemeSpec.presets`.
+* `ThemeFollow`, `ThemeChoice`: following the macOS appearance, and the theme for each.
 
 ## Implementation notes
 
@@ -164,6 +167,12 @@ structure ThemeRecipe where
   pins : Array ThemeSlot := #[]
   /-- The links: a slot and the slot whose colours it follows, sorted by the first. -/
   links : Array (ThemeSlot × ThemeSlot) := #[]
+  /-- Whether the recipe is a light and dark pair: its other mode was generated from the shown one
+  (`pairUp`) or edited, so switching the mode never generates it again. -/
+  paired : Bool := false
+  /-- Whether the theme follows the macOS appearance: the dark mode while the system is dark, the
+  light mode while it is light. -/
+  follow : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace ThemeRecipe
@@ -855,6 +864,51 @@ def pair (r : ThemeRecipe) (src : ThemeMode) : ThemeRecipe :=
   r1.withOverrides dst <| (r1.overrides dst).map fun (sl, st) =>
     (sl, if r.isPinned sl then st else { st with fg := mapFg sl st.fg })
 
+/-- The declared pairs of `sp` (`declaredPairs`) that meet their targets, as (foreground, surface).
+-/
+def metPairs (sp : ThemeSpec) : Array (ThemeSlot × ThemeSlot) :=
+  (declaredPairs sp).filterMap fun p => if p.fails then none else some (p.fg, p.surface)
+
+/-- The name the other mode of a theme named `n` in mode `src` gets when it is generated: `Dark`
+and `Light` swapped in the name, unless that gives a name in `taken` (a built-in theme's) or the
+name has neither word; then the other mode's word in parentheses after it. -/
+def otherName (n : String) (src : ThemeMode) (taken : Array String := #[]) : String :=
+  let (a, b) := if src == .dark then ("Dark", "Light") else ("Light", "Dark")
+  let swapped := b.intercalate (n.splitOn a)
+  if (n.splitOn a).length > 1 && !taken.contains swapped then swapped
+  else s!"{n} ({b.toLower})"
+
+/-- **Generate the other mode** from mode `src`: its overrides re-solved (`pair`; pinned slots
+copied as they are), then, in lightness only, every unpinned foreground of a declared pair that
+meets its target in `src` but not in the other mode moved until all its such pairs meet theirs
+together (`fixJointIn`, a few passes, since a moved foreground can carry slots linked to it). The
+recipe becomes a pair (`paired`); the other mode's name is made from `src`'s (`otherName`) while it
+is still the default one, never to a name in `taken`. -/
+def pairUp (r : ThemeRecipe) (src : ThemeMode) (taken : Array String := #[]) : ThemeRecipe :=
+    Id.run do
+  let dst := src.other
+  let met := metPairs (r.derive src)
+  let mut r' := { r.pair src with mode := dst }
+  for _ in [0:4] do
+    let sp := r'.derive dst
+    let ps := declaredPairs sp
+    -- the foregrounds with a pair met in `src` and failing here
+    let bad := ps.filter fun p => p.fails && met.contains (p.fg, p.surface) && !r'.isPinned p.fg
+    if bad.isEmpty then break
+    let fgs := bad.foldl (init := (#[] : Array ThemeSlot)) fun a p =>
+      if a.contains p.fg then a else a.push p.fg
+    let mut moved := false
+    for fg in fgs do
+      let surfaces := (ps.filter fun p => p.fg == fg && met.contains (p.fg, p.surface)).map
+        fun p => (p.surface, false, p.target)
+      match r'.fixJointIn sp fg surfaces with
+      | .fixed r2 _ _ => r' := r2; moved := true
+      | _ => pure ()
+    if !moved then break
+  if r'.name dst == ideil.name dst && r.name src != ideil.name src then
+    r' := r'.setName dst (otherName (r.name src) src taken)
+  return { r' with mode := r.mode, paired := true }
+
 /-! ### The `#@` lines -/
 
 /-- The first recipe line; a file without it has no recipe. -/
@@ -870,6 +924,9 @@ def toLines (r : ThemeRecipe) : Array String :=
   ((Seed.all.filter (· != .background)).map fun s =>
     kv s!"seed.{s.key}" (r.seeds.get s .dark).hex) ++
   #[kv "contrast" r.contrast.key, kv "tint" (toString r.tint), kv "spread" (toString r.spread)] ++
+  -- a recipe of one mode prints as it always did
+  (if r.paired then #[kv "pair" "on"] else #[]) ++
+  (if r.follow then #[kv "follow" "on"] else #[]) ++
   (ThemeMode.all.flatMap fun m => (r.overrides m).map fun (sl, st) =>
     kv s!"override.{m.key}.{sl.key}" (ThemeSpec.styleStr st)) ++
   r.pins.map (fun sl => kv "pin" sl.key) ++
@@ -879,6 +936,12 @@ def toLines (r : ThemeRecipe) : Array String :=
 def rgb? (v : String) : Option Rgb :=
   match ThemeSpec.parseColor? v with
   | some (.rgb a b c) => some ⟨a, b, c⟩
+  | _ => none
+
+/-- `on` or `off` as a flag. -/
+def onOff? : String → Option Bool
+  | "on" => some true
+  | "off" => some false
   | _ => none
 
 /-- One recipe line's `key = value` applied to `r`; `none` when the line is not understood. -/
@@ -895,6 +958,8 @@ def applyLine (r : ThemeRecipe) (k v : String) : Option ThemeRecipe :=
   | ["contrast"] => (Contrast.ofKey? v).map fun c => { r with contrast := c }
   | ["tint"] => v.toNat?.map fun n => { r with tint := n }
   | ["spread"] => v.toNat?.map fun n => { r with spread := n }
+  | ["pair"] => (onOff? v).map fun b => { r with paired := b }
+  | ["follow"] => (onOff? v).map fun b => { r with follow := b }
   | "override" :: m :: rest => do
     r.setOverride (← ThemeMode.ofKey? m) (← ThemeSlot.ofKey? (".".intercalate rest))
       (← ThemeSpec.parseStyle? v)
@@ -955,6 +1020,13 @@ inductive Edit where
   draws it), drawn as `ink`, on the surface colours with their targets: one surface with `fixOn`,
   several together with `fixJointOn`. -/
   | fixOn (fg : ThemeSlot) (inkBg : Bool) (ink : Rgb) (surfaces : Array (Rgb × Float))
+  /-- Show and edit mode `m` (the Mode switch), the other mode generated first when the recipe is
+  not a pair yet (`pairUp`). -/
+  | mode (m : ThemeMode)
+  /-- Generate the other mode again from the shown one (`pairUp`). -/
+  | generate
+  /-- Follow the macOS appearance, or stop. -/
+  | follow (on : Bool)
 deriving Repr, BEq, Inhabited
 
 /-- Whether edit `b` replaces edit `a` when it comes straight after it (a colour dragged in the
@@ -1014,5 +1086,62 @@ def designRecipe (sp : ThemeSpec) : ThemeRecipe :=
     { r.setName m sp.name with mode := m }
 
 end ThemeSpec
+
+/-! ### Following the macOS appearance -/
+
+/-- The theme for one appearance while following the macOS appearance: a theme as it is, or a
+recipe shown in that appearance's mode (a light and dark pair). -/
+inductive ThemeChoice where
+  /-- This theme. -/
+  | spec (sp : ThemeSpec)
+  /-- The recipe in the appearance's mode. -/
+  | recipe (r : ThemeRecipe)
+deriving BEq, Inhabited
+
+/-- The theme of a choice in mode `m`. -/
+def ThemeChoice.specIn : ThemeChoice → ThemeMode → ThemeSpec
+  | .spec sp, _ => sp
+  | .recipe r, m => r.derive m
+
+/-- Following the macOS appearance (VS Code's `window.autoDetectColorScheme`): whether it is on,
+and the theme for each appearance (`workbench.preferredDarkColorTheme` and
+`workbench.preferredLightColorTheme`, Dark 2026 and Light 2026 until one is picked). -/
+structure ThemeFollow where
+  /-- Whether the theme follows the system's appearance. -/
+  on : Bool := false
+  /-- The theme while the system is dark. -/
+  dark : ThemeChoice := .spec .dark2026
+  /-- The theme while the system is light. -/
+  light : ThemeChoice := .spec .light2026
+deriving BEq, Inhabited
+
+namespace ThemeFollow
+
+/-- The choice for mode `m`. -/
+def get (f : ThemeFollow) : ThemeMode → ThemeChoice
+  | .dark => f.dark
+  | .light => f.light
+
+/-- The follow with mode `m`'s choice set to `c`. -/
+def set (f : ThemeFollow) (m : ThemeMode) (c : ThemeChoice) : ThemeFollow :=
+  match m with
+  | .dark => { f with dark := c }
+  | .light => { f with light := c }
+
+/-- Following on with recipe `r`'s two modes for the two appearances. -/
+def ofPair (r : ThemeRecipe) : ThemeFollow := { on := true, dark := .recipe r, light := .recipe r }
+
+/-- The follow with every recipe choice replaced by recipe `r` (an edit of the pair). -/
+def withRecipe (f : ThemeFollow) (r : ThemeRecipe) : ThemeFollow :=
+  let up : ThemeChoice → ThemeChoice
+    | .recipe _ => .recipe r
+    | c => c
+  { f with dark := up f.dark, light := up f.light }
+
+/-- Whether a choice of the follow is a recipe (the pair the designer edits). -/
+def ofRecipe (f : ThemeFollow) : Bool :=
+  (f.dark matches .recipe _) || (f.light matches .recipe _)
+
+end ThemeFollow
 
 end Ideil.UI

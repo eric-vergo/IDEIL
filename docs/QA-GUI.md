@@ -501,6 +501,10 @@ expect [ms] <key…> <op> <pattern>   wait (default 10000 ms) until probe <key> 
                                     else the app logs `ideil-gui script: expect failed (step n, ms):
                                     <key> <op> <pattern>; got: <value>` and exits 3
 probe <key…>                        print `probe <key>\t<value>` (newlines as ⏎) on stderr
+appearance light|dark               the system appearance the app reads from now on (its own
+                                    read, `Backend.systemLight`, answers so; the system's
+                                    setting is never touched): tests of following the macOS
+                                    appearance
 web <id> <verb> [arg]               act in web tab <id>'s page: click <css>, clicktext <text>,
                                     type <text>, key Enter|S-Enter|Esc, scroll <y>, eval <js>,
                                     find (the in-page find bar), button <title> / close (the

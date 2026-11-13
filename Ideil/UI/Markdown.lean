@@ -363,7 +363,7 @@ def parse (lines : Array String) : Array Block := Id.run do
 /-! ### Math -/
 
 /-- A formula's bitmap when the GUI has drawn it: (key, cells, rows). -/
-abbrev MathLook := String → Bool → Option (String × Nat × Nat)
+abbrev MathLook := Infoview.MathLook
 
 /-- One formula taken out of the text: its TeX, display or inline, and its bitmap when drawn. -/
 structure MathInl where

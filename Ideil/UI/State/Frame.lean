@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.State.Layout
+import Ideil.UI.State.Engine
+import Ideil.UI.HoverFlow
 
 /-!
 # Frame preparation
@@ -223,12 +225,33 @@ def prepareTexGroup (s : State) : State := Id.run do
       ((s.viewRows th).rowOf? p.line).isSome then return s
   return s.ensureVisible
 
+/-- The active tab's infoview laid out for the next frame when its last layout does not fit (its
+contents, width, theme or formulas' drawing changed: `Infoview.layFits`), its messages' formulas
+laid out first (`texEnsure`). An infoview that is only scrolled lays nothing out: the frame takes
+the layout kept in the tab (`Infoview.buildAll`). -/
+def prepareInfoLay (s : State) : State := Id.run do
+  let rc := (layout s).infoview
+  if rc.isEmpty || rc.w < 2 then return s
+  let w := rc.w - 1
+  let l := s.infoLine
+  let st := s.infoState
+  if st.layFits s.theme w s.diagnostics l then return s
+  let mut s := s
+  -- the messages' formulas laid out first, so that the rows know their cells
+  let fs := if st.look?.isSome then Infoview.messageFormulas st.messagesAt else #[]
+  if s.mathLeanOn then
+    for (t, d) in fs do s := s.texEnsure t d
+  let st := s.infoState
+  let lay := Infoview.Lay.make st s.theme w s.diagnostics l fs
+  return s.modifyDoc fun d => { d with info := { d.info with lay? := some lay } }
+
 /-- `prepareFrameGroup` and `prepareTexGroup` for the focused group and the other group's visible
-tab, and every text tab's `refreshInvisible`. -/
+tab, every text tab's `refreshInvisible`, the infoview's layout (`prepareInfoLay`) and the hover's
+(`PxHover.prepareHoverFlow`). -/
 def prepareFrame (s : State) : State :=
   let s := s.prepareFrameGroup.prepareTexGroup
   let s := if s.isSplit then s.swapped.prepareFrameGroup.prepareTexGroup.swapped else s
-  s.refreshInvisible
+  PxHover.prepareHoverFlow s.refreshInvisible.prepareInfoLay
 
 end State
 

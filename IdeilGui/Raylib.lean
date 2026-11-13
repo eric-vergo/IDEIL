@@ -106,6 +106,9 @@ it early. -/
 /-- The application's appearance, light (Aqua) or dark (Dark Aqua), so the title bar follows the
 theme (`c/ideil_gui_idle.m`). Main thread. -/
 @[extern "ideil_gui_set_appearance"] opaque rlSetAppearance (light : Bool) : IO Unit
+/-- Whether the system's appearance is light (`c/ideil_gui_appear.c`: the global preferences'
+`AppleInterfaceStyle`, read only). Any thread. -/
+@[extern "ideil_gui_system_light"] opaque rlSystemLight : IO Bool
 /-- Whether the last frame met code points no loaded font has (`c/ideil_gui_glyphs.c`): the next
 frame loads fallback fonts for them, so the loop draws one more frame. Reads C state only. -/
 @[extern "ideil_gui_dyn_pending"] opaque rlDynPending : IO Bool
@@ -613,6 +616,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   idle ms := rlIdle ms.toUInt32
   gatherInput := rlPollEvents
   setAppearance := rlSetAppearance
+  systemLight := return some (← rlSystemLight)
   pollEvents := return Keys.decode (← rlPoll)
   shouldClose := rlShouldClose
   size := do

@@ -35,17 +35,24 @@ def drawInfoview (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   for r in [0:rc.h] do
     scr := scr.set (rc.y + r) left { ch := borderGlyph s, style := s.theme.border }
   let st := s.infoState
-  let rows := Infoview.render st s.theme w
-  let put (scr : Screen) (y : Nat) (row : Array Cell) : Screen := Id.run do
+  -- the layout the frame keeps (`Infoview.buildAll`); only the rows on screen are styled and put
+  let b := Infoview.buildAll st s.theme w
+  let rows := b.rows
+  let put (scr : Screen) (y : Nat) (k : Nat) (row : Array Cell) : Screen := Id.run do
+    let row := Infoview.styledRow st s.theme b k row
     let mut scr := scr
     for x in [0:row.size] do
       scr := scr.set y (left + 1 + x) row[x]!
     return scr
-  if let some row := rows[0]? then scr := put scr rc.y row
-  let first := 1 + min st.scroll (st.maxScroll w (rc.h - 1))
+  if let some row := rows[0]? then scr := put scr rc.y 0 row
+  let body := rows.size - min rows.size 1
+  let first := 1 + min st.scroll (body - min body (rc.h - 1))
   for i in [0:rc.h - 1] do
     if let some row := rows[first + i]? then
-      scr := put scr (rc.y + 1 + i) row
+      scr := put scr (rc.y + 1 + i) (first + i) row
+      -- the messages' formulas over their cells (`Infoview.messageLines`)
+      scr := s.mathOverRow scr (b.spans.getD (first + i) #[]) (left + 1) (rc.y + 1 + i) w
+        (some (left + 1, rc.y + 1, w, rc.h - 1))
   return scr
 
 /-- The sidebar: the file tree (`FileTree.draw`) with a `│` border on its right, git marks

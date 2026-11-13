@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.View
 import Ideil.UI.Codicon
 import Ideil.UI.PxPick
+import Ideil.UI.HoverFlow
 
 /-!
 # The editor's popups in pixels
@@ -40,32 +41,6 @@ namespace Ideil.UI.PxHover
 
 open Ideil.Term Ideil.Lang
 
-/-- `ChromeOp.text`'s weight plus this is the editor font on its fixed advance
-(`c/ideil_gui_uitext.c`: font 1, the line box centred in a line of `round(1.5 em)`). -/
-def mono : Nat := 1000
-
-/-- The editor font's em (points). -/
-def ePt (g : PxGeom) : Nat := max 6 g.fontPt
-/-- The editor font's advance at `size` (points × 100). -/
-def monoAdv (g : PxGeom) (size : Nat) : Nat := g.cellW * size / ePt g
-/-- Width of `t` in the editor font at `size`, whole points (wide characters two cells). -/
-def monoW (g : PxGeom) (size : Nat) (t : String) : Nat :=
-    (listWidth t.toList * monoAdv g size + 99) / 100
-/-- The editor's line height (points). -/
-def lineH (g : PxGeom) : Nat := max 1 (g.cellH / 100)
-
-/-- VS Code's prose metrics in the hover: 13 on 19 (`line-height: 1.5em`). -/
-def proseSize : Nat := 13
-/-- The line height of the hover's prose (points). -/
-def proseLine : Nat := 19
-/-- The widest the hover's contents may be (points), `--vscode-hover-maxWidth` 500. -/
-def maxInner : Nat := 500
-/-- The hover's horizontal padding (points). -/
-def padX : Nat := 8
-/-- The hover's vertical padding (points). -/
-def padY : Nat := 4
-/-- The gap between two blocks of the hover (points). -/
-def blockGap : Nat := 8
 /-- The height of the hover's status row (points), VS Code's 22. -/
 def statusRowH : Nat := 22
 
@@ -76,228 +51,6 @@ def lighten20 : Color → Color
     .rgb (min 255 (r.toNat * 6 / 5)).toUInt8 (min 255 (g.toNat * 6 / 5)).toUInt8
       (min 255 (b.toNat * 6 / 5)).toUInt8
   | c => c
-
-/-! ### Laid-out contents (content coordinates: x from the left padding, y from the top padding) -/
-
-/-- One painted element of the hover's contents, in content coordinates (points). -/
-inductive Item where
-  /-- Text at its line's top-left; `weight` ≥ `mono`: the editor font. -/
-  | text (x y : Nat) (t : String) (size : Nat) (color : Color) (weight : Nat := 400)
-  /-- A filled rectangle at (`x`, `y`) of size `w × h` with the corner `radius` (points). -/
-  | rect (x y w h : Nat) (color : Color) (radius : Nat := 0)
-  /-- A separator across the widget at `y`. -/
-  | rule (y : Nat)
-deriving Repr, BEq, Inhabited
-
-/-- The contents laid out so far: the items, the next block's top and the widest line. -/
-structure Flow where
-  /-- The placed items. -/
-  items : Array Item := #[]
-  /-- Where the next block starts. -/
-  y : Nat := 0
-  /-- The widest line placed. -/
-  w : Nat := 0
-  /-- A block has been placed (the next one gets `blockGap` above it). -/
-  any : Bool := false
-deriving Inhabited
-
-/-- One inline run of a paragraph. -/
-structure Run where
-  /-- The run's text. -/
-  t : String
-  /-- Whether the run is a code span (drawn in the editor font on a code background). -/
-  code : Bool := false
-  /-- Whether the run is bold. -/
-  bold : Bool := false
-  /-- Whether the run is a link (drawn in the link colour). -/
-  link : Bool := false
-deriving Inhabited
-
-/-- Markdown inlines as runs (code spans, bold, emphasis as plain, links). -/
-partial def runsOf (xs : Array MarkdownLex.Inline) (bold link : Bool := false) : Array Run :=
-  xs.foldl (init := #[]) fun out x => out ++ match x with
-    | .text s => #[{ t := Markdown.decodeEntities s, bold, link }]
-    | .code s => #[{ t := s, code := true, bold, link }]
-    | .bold s => runsOf (MarkdownLex.inlines s) true link
-    | .em s => runsOf (MarkdownLex.inlines s) bold link
-    | .link t u =>
-      let r := runsOf (MarkdownLex.inlines t) bold true; if r.isEmpty then
-        #[{ t := u, link := true }] else r
-    | .image alt _ => #[{ t := s!"[image: {Markdown.decodeEntities alt}]" }]
-    | .html h => if h.toLower.startsWith "<br" then #[{ t := " " }] else #[]
-
-/-- The words of the runs (a word keeps its run's style; spaces end words). -/
-def words (rs : Array Run) : Array (Run × Bool) := Id.run do
-  -- (word, a space follows)
-  let mut out : Array (Run × Bool) := #[]
-  for r in rs do
-    if r.code then out := out.push (r, false); continue
-    let parts := (r.t.splitOn " ").toArray
-    for i in [0:parts.size] do
-      let w := parts[i]!
-      let sp := i + 1 < parts.size
-      if w.isEmpty then
-        if sp && !out.isEmpty then out := out.modify (out.size - 1) fun (a, _) => (a, true)
-        continue
-      out := out.push ({ r with t := w }, sp)
-  return out
-
-/-- A paragraph's runs wrapped at `width` from `x0` (continuation lines from `indent`), from the
-flow's `y`: its items and height. -/
-def paraItems (s : State) (g : PxGeom) (rs : Array Run) (x0 indent width y : Nat)
-    (fg link codeBg : Color) : Array Item × Nat × Nat := Id.run do
-  let m := s.uiMetrics
-  let lb := m.lineBox proseSize
-  let ty (ly : Nat) := ly + (proseLine - min proseLine lb) / 2
-  let cpad := (proseSize * 4 + 5) / 10  -- `padding: 0 .4em`
-  let space := m.widthPt proseSize 400 " "
-  let mut out : Array Item := #[]
-  let mut x := x0
-  let mut ly := y
-  let mut widest := 0
-  let mut first := true
-  for (r, sp) in words rs do
-    let wt := if r.bold then 700 else 400
-    let w := if r.code then monoW g proseSize r.t + 2 * cpad else m.widthPt proseSize wt r.t
-    if !first && x + w > width && x > indent then
-      ly := ly + proseLine
-      x := indent
-    first := false
-    if r.code then
-      out := out.push (.rect x (ly + 1) w (proseLine - 2) codeBg 3)
-      out := out.push
-        (.text (x + cpad) (ly + (proseLine - min proseLine (proseSize * 3 / 2)) / 2) r.t proseSize
-          (if r.link then link else fg) (mono + (if r.bold then 700 else 400)))
-    else
-      out := out.push (.text x (ty ly) r.t proseSize (if r.link then link else fg) wt)
-    x := x + w
-    widest := max widest x
-    if sp then x := x + space
-  return (out, ly + proseLine - y, widest)
-
-/-- Code lines in the editor font from `y`, Lean's colours when `lean`, wrapped at `width`. -/
-def codeItems (s : State) (g : PxGeom) (ls : Array String) (lean : Bool) (width y : Nat)
-    (fg : Color) : Array Item × Nat × Nat := Id.run do
-  let th := s.theme
-  let adv := max 1 (monoAdv g (ePt g))
-  let perLine := max 8 (width * 100 / adv)
-  let lh := lineH g
-  let mut st := Lex.State.normal
-  let mut out : Array Item := #[]
-  let mut ly := y
-  let mut widest := 0
-  for line in ls do
-    let (segs, st') := if lean then Markdown.leanSegs th st line else (#[(line, ({} : Style))], st)
-    st := st'
-    -- wrap by cells
-    let mut col := 0
-    for (t, sty) in segs do
-      let c := if sty.fg == .default then fg else sty.fg
-      let mut run := ""
-      for ch in t.toList do
-        let cw := charWidth ch
-        if col + cw > perLine then
-          if !run.isEmpty then
-            out := out.push
-              (.text ((col - min col (listWidth run.toList)) * adv / 100) ly run (ePt g) c
-                (mono + (if sty.bold then 700 else 400)))
-          run := ""
-          widest := max widest (col * adv / 100)
-          ly := ly + lh
-          col := 0
-        run := run.push ch
-        col := col + cw
-      if !run.isEmpty then
-        out := out.push
-          (.text ((col - min col (listWidth run.toList)) * adv / 100) ly run (ePt g) c
-            (mono + (if sty.bold then 700 else 400)))
-    widest := max widest ((col * adv + 99) / 100)
-    ly := ly + lh
-  return (out, ly - y, widest)
-
-/-- Add a block's items to the flow (8 points above every block but the first). -/
-def Flow.add (f : Flow) (its : Array Item) (h w : Nat) (gap : Nat := blockGap) : Flow :=
-  let y0 := if f.any then f.y + gap else f.y
-  { items := f.items ++ its.map (fun
-      | .text x y t z c wt => .text x (y + y0) t z c wt
-      | .rect x y w h c r => .rect x (y + y0) w h c r
-      | .rule y => .rule (y + y0)), y := y0 + h, w := max f.w w, any := true }
-
-/-- The hover's contents laid out at most `width` wide: the signature, a rule, the docstring. -/
-def contents (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flow := Id.run do
-  let th := s.theme
-  let fg := s.theme.fgOr .hover th.popup.fg
-  let link := s.theme.fgOr .abbrevFg th.accent.fg
-  let codeBg := th.currentLineBg  -- `textCodeBlock.background` (#242526 in Dark 2026)
-  let codeBg := if codeBg == .default then th.tabActiveBg else codeBg
-  let mut f : Flow := {}
-  let sig := if h.sig.isEmpty then
-    String.intercalate "\n" (h.all.extract 0 h.sigRows).toList else h.sig
-  if !sig.trimAscii.isEmpty then
-    let (its, hh, ww) := codeItems s g (sig.splitOn "\n").toArray true width 0 fg
-    f := f.add its hh ww
-  let doc := h.doc.trimAscii.toString
-  if doc.isEmpty && h.sig.isEmpty && h.sigRows == 0 then
-    -- no structure known: the box's rows as plain prose
-    for l in h.all do
-      let (its, hh, ww) := paraItems s g #[{ t := l }] 0 0 width 0 fg link codeBg
-      f := f.add its hh ww 0
-    return f
-  if doc.isEmpty then return f
-  if f.any then
-    -- `hr { margin: 4px -8px -4px }` after the block's 8: the rule 8 below, the text 4 under it
-    f := { f with items := f.items.push (.rule (f.y + blockGap)), y := f.y + blockGap + 1 }
-    f := { f with any := false, y := f.y + 4 }
-  for b in Markdown.parse (doc.splitOn "\n").toArray do
-    match b with
-    | .para inl | .heading _ inl =>
-      let bold := match b with | .heading .. => true | _ => false
-      let rs := (runsOf inl).map fun r => { r with bold := r.bold || bold }
-      if rs.all (·.t.trimAscii.isEmpty) then continue
-      let (its, hh, ww) := paraItems s g rs 0 0 width 0 fg link codeBg
-      f := f.add its hh ww
-    | .code info ls =>
-      let lang := info.toLower
-      let (its, hh, ww) :=
-        codeItems s g ls (lang == "lean" || lang == "lean4" || lang.isEmpty) width 0 fg
-      f := f.add its hh ww
-    | .list ordered start items =>
-      let mut its : Array Item := #[]
-      let mut y := 0
-      let mut ww := 0
-      let mut k := 0
-      for (lv, inl) in items do
-        let ind := 20 + 16 * lv
-        let marker := if ordered && lv == 0 then s!"{start + k}." else "•"
-        if lv == 0 then k := k + 1
-        its := its.push
-          (.text (ind - min ind 14)
-            (y + (proseLine - min proseLine (s.uiMetrics.lineBox proseSize)) / 2) marker proseSize
-            fg)
-        let (is2, hh, w2) := paraItems s g (runsOf inl) ind ind width y fg link codeBg
-        its := its ++ is2
-        y := y + hh
-        ww := max ww w2
-      f := f.add its y ww
-    | .quote paras =>
-      for p in paras do
-        let (its, hh, ww) := paraItems s g (runsOf p) 10 10 width 0 th.dim.fg link codeBg
-        f := f.add (#[.rect 0 0 3 hh th.borderLine] ++ its) hh ww
-    | .rule =>
-      f :=
-        { f with items := f.items.push (.rule (f.y + blockGap)), y := f.y + blockGap + 1,
-                 any := false }
-      f := { f with y := f.y + 4 }
-    | .image alt _ =>
-      let (its, hh, ww) :=
-        paraItems s g #[{ t := s!"[image: {alt}]" }] 0 0 width 0 th.dim.fg link codeBg
-      f := f.add its hh ww
-    | .table header _ rows =>
-      for r in #[header] ++ rows do
-        let rs := r.foldl (init := #[]) fun a c => a ++ runsOf c ++ #[{ t := "  " }]
-        let (its, hh, ww) := paraItems s g rs 0 0 width 0 fg link codeBg
-        f := f.add its hh ww 0
-  return f
 
 /-! ### Placement -/
 
@@ -313,11 +66,6 @@ def anchorCell? (s : State) (l : Layout) (h : HoverState) : Option (Nat × Nat) 
       (inf.x + 1 + c,
         if rc.y > 0 && rc.y + rc.h ≤ inf.y + inf.h && rc.y ≥ 1 then rc.y - 1 else rc.y)
   | none => cellOf s l h.anchor
-
-/-- Room for a popup: the editor card inside its border (the gutter and the infoview included). -/
-def area (p : PxLayout) : PxRect :=
-  ⟨p.editor.x + 1, p.textTop, p.editor.w - min p.editor.w 2,
-    p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) (p.textTop + 1)⟩
 
 /-- A `w × h` box for an anchor line at `(ax, ay)` (its height `lh`) inside `a`: below the line
 when it fits there or has the more room, else above; moved left to stay inside; the height cut to
@@ -362,8 +110,8 @@ def hoverGeo? (s : State) (l : Layout := layout s) : Option HoverGeo := do
   let ts := p.tiles
   let (ax, ay) := p.cellPt ts ac ar
   let a := area p
-  let inner := min maxInner (a.w - min a.w (2 * padX + 2))
-  let f := contents s g h inner
+  let inner := innerOf a
+  let f := contentsCached s g h inner
   let statusH := if h.hasLink then statusRowH + 1 else 0
   let natH := 2 + 2 * padY + f.y + statusH
   -- VS Code's content hover: at most its room; here also at most half the editor (≥ 250)
@@ -392,6 +140,7 @@ def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let b := hg.box
   let bg := s.theme.bgOr .hover th.popup.bg
   let border := s.theme.fgOr .hoverBorder th.borderLine
+  let fg := s.theme.fgOr .hover th.popup.fg
   let mut out : Array ChromeOp := #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) VsM.radius 12 36,
     .rect b.x b.y b.w b.h bg VsM.radius]
   let v := hg.view
@@ -407,6 +156,21 @@ def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     | .rule y =>
       if y < hg.off || y > hg.off + v.h then continue
       out := out.push (.rect (b.x + 1) (v.y + y - min (v.y + y) hg.off) (b.w - min b.w 2) 1 border)
+    | .formula x y z center =>
+      -- the baseline origin on a whole device pixel; out of view: nothing
+      let top : Int := (v.y : Int) * 100 + y - z.ascent - (hg.off : Int) * 100
+      let vy : Int := (v.y : Int) * 100
+      if top + z.ascent + z.descent < vy || top > vy + (v.h : Int) * 100 then
+        continue
+      let cx := if center then (v.w * 100 - min (v.w * 100) z.width) / 2 else 0
+      let ox := TexMath.snapPt s.mathDpi ((v.x : Int) * 100 + x + cx)
+      let oy := TexMath.snapPt s.mathDpi (top + z.ascent)
+      out := out ++ z.ops.filterMap fun op => (TexMath.inked fg op).translateSub ox oy
+    | .image x y k w h center =>
+      if y + h < hg.off || y > hg.off + v.h then continue
+      let cx := if center then (v.w - min v.w w) / 2 else 0
+      out := out.push (.bitmap k ((v.x + x + cx : Nat) * 100)
+        ((v.y + y - min (v.y + y) hg.off : Nat) * 100) (w * 100) (h * 100) (.rgb 255 255 255))
   out := out.push .unclip
   -- the slider (the pointer over the box, contents taller than the view)
   let hov := s.hoverPt.any fun (x, y) => b.contains x y
@@ -428,6 +192,17 @@ def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     out := out.push (.text (r.x + padX) ty HoverState.linkText 12 lc)
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   return out
+
+/-- The masks the hover's formulas draw (`ChromeOp.bitmap`), as one `FormulaDraw` without ops for
+the shell to fill (`IdeilGui.Render.fillMasks`); none without formulas. -/
+def formulaMasks (s : State) (l : Layout := layout s) : Array FormulaDraw :=
+  match hoverGeo? s l with
+  | some hg =>
+    let ms := hg.flow.items.foldl (init := #[]) fun a it => match it with
+      | .formula _ _ z _ => a ++ z.masks
+      | _ => a
+    if ms.isEmpty then #[] else #[{ x := 0, y := 0, w := 0, h := 0, masks := ms }]
+  | none => #[]
 
 /-! ### The suggest widget -/
 

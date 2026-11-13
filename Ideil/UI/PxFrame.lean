@@ -273,16 +273,23 @@ def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
       ops.filterMap (fun op => (op.translate e.x e.y).map (rebase r)) ++ #[.unclip]
 
 /-- `e`'s tiles as `Screen.tiles` numbers of the host: moved by `(e.x, e.y)`, their cells
-re-based to `(r.x, r.y)` and cut to the host cell rectangle `r`. A frame without tiles is one tile
-of its whole grid at (0, 0). -/
-def embedTiles (e : Embed) (r : Rect) : Array Nat := Id.run do
+re-based to `(r.x, r.y)` and cut to the host cell rectangle `r`, and, with the host's cell size
+(`cellW`, `cellH` in hundredths of a point; 0: not cut), to the cells that start inside the
+embed's points (a scene's grid can be wider than the points it is composed at, and a tile of it
+would otherwise reach past the embed, over whatever is beside it). A frame without tiles is one
+tile of its whole grid at (0, 0). -/
+def embedTiles (e : Embed) (r : Rect) (cellW cellH : Nat := 0) : Array Nat := Id.run do
   let f := e.frame
   let nums := if f.tiles.isEmpty then #[0, 0, f.cols, f.rows, 0, 0] else f.tiles
+  -- the cells that start within `room` points
+  let fit (room c : Nat) : Nat := if c == 0 then room else (room * 100 + c - 1) / c
   let mut out : Array Nat := #[]
   for k in [0:nums.size / 6] do
     let n (i : Nat) := nums[6 * k + i]!
     let w := min (n 2) (r.w - min r.w (n 0))
     let h := min (n 3) (r.h - min r.h (n 1))
+    let w := if cellW == 0 then w else min w (fit (e.w - min e.w (n 4)) cellW)
+    let h := if cellH == 0 then h else min h (fit (e.h - min e.h (n 5)) cellH)
     if w > 0 && h > 0 then
       out := out ++ #[r.x + n 0, r.y + n 1, w, h, e.x + n 4, e.y + n 5]
   return out
@@ -291,18 +298,10 @@ def embedTiles (e : Embed) (r : Rect) : Array Nat := Id.run do
 
 /-- `op` in the ink `ink` when it is drawn in `Color.default` (a formula's material without a
 colour of its own). -/
-def inked (ink : Color) : ChromeOp → ChromeOp
-  | .glyph x y ch f size .default m a => .glyph x y ch f size ink m a
-  | .rule x y w h .default a => .rule x y w h ink a
-  | .bitmap k x y w h .default a => .bitmap k x y w h ink a
-  | op => op
+def inked (ink : Color) : ChromeOp → ChromeOp := TexMath.inked ink
 
 /-- `v` hundredths of a point on the nearest device pixel at `dpi` percent. -/
-def snapPt (dpi : Nat) (v : Int) : Int :=
-  let d : Int := max 1 dpi
-  -- round (v · dpi / 10000) device pixels, back in hundredths of a point
-  let px := (2 * v * d + 10000) / 20000
-  px * 10000 / d
+def snapPt (dpi : Nat) (v : Int) : Int := TexMath.snapPt dpi v
 
 /-- The baseline origin of formula `d` in the window, in hundredths of a point, its cell rectangle
 at `a` (points): a display block (`place` 2) at the rectangle's left, centred vertically; an
@@ -366,7 +365,8 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   let shown := ts.flatMap fun t => if scrolled t then #[] else cut t
   let tileNums := shown.foldl (init := #[]) fun a t =>
     a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
-  let tileNums := placed.foldl (fun a (e, r) => a ++ embedTiles e r) tileNums
+  let tileNums := placed.foldl
+    (fun a (e, r) => a ++ embedTiles e r p.geom.cellW p.geom.cellH) tileNums
   -- an empty tile list means a frame without a pixel layout (the whole grid at the origin): when
   -- every tile is drawn by ops (an editor showing a row in part, alone), one empty tile says there
   -- is a layout
@@ -408,8 +408,9 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   -- no text cursor over an open menu's boxes
   let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s l).any (·.box.contains x y)
   -- the formulas stay for their masks (the shell fills them before the frame is drawn), with the
-  -- embedded frames' own
-  let formulas := scr.formulas ++ placed.flatMap fun (e, _) => e.frame.formulas
+  -- embedded frames' own and the hover's
+  let formulas := scr.formulas ++ placed.flatMap (fun (e, _) => e.frame.formulas) ++
+    PxHover.formulaMasks s l
   let cursor := if termCaret then none else scr.cursor
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursor, cursorPt, formulas }
 

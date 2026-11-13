@@ -6,6 +6,7 @@ import Ideil.UI.ContextMenu
 import Ideil.UI.Dialog
 import Ideil.UI.MathImg
 import Ideil.UI.TexMath
+import Ideil.UI.HoverItems
 import Ideil.UI.QuickPick
 import Ideil.UI.Scratch
 import Ideil.UI.State.Doc
@@ -126,6 +127,9 @@ structure SiteState where
   /-- The manual's URL once Help: Documentation served it; its web tab is the one whose `site` is
   this URL. -/
   docsUrl? : Option String := none
+  /-- The page below the documentation's URL to show once the server answers (`""`: its root;
+  `reference/` when the Library's **Open** asked for a bundled book). -/
+  docsPage : String := ""
 deriving Repr, BEq, Inhabited
 
 -- BP4 begin
@@ -318,6 +322,12 @@ structure State where
   themeCustom? : Option ThemeSpec := none
   /-- The start theme from `IDEIL_THEME` / the file; `none` = the shell's built-in Dark+. -/
   themeStart? : Option ThemeSpec := none
+  /-- Following the macOS appearance, and the theme for each appearance
+  (`Ideil/UI/ThemeEditor/Edit.lean`, `State.followSystem`). -/
+  themeFollow : ThemeFollow := {}
+  /-- GUI: the system's appearance last read (`some true`: light); `none` before the first read
+  and in the terminal, which does not read it. -/
+  sysLight? : Option Bool := none
   /-- The terminal panel (`Ideil/UI/Terminal.lean`, reducer `RunTerminal.lean`). -/
   term : TerminalState := {}
   /-- The error lens (first line of a line's most severe diagnostic after its text);
@@ -524,6 +534,10 @@ structure State where
   texCache : Std.HashMap String TexMath.Entry := {}
   /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
   mathGen : Nat := 0
+  -- The hover's layout cache (`Ideil/UI/HoverFlow.lean`)
+  /-- (GUI) The open hover's laid-out contents and what they were laid out for (`prepareFrame`;
+  `PxHover.hoverGeo?` takes them while they fit). -/
+  hoverFlow : Option (PxHover.FlowKey × PxHover.Flow) := none
   /-- `IDEIL_MATH_PREVIEW` set `mathPreview` for this run only: the UI config keeps the stored
   value (cleared by the toggle command, a choice of the user). -/
   mathOverride : Bool := false

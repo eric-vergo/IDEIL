@@ -89,25 +89,19 @@ inductive Touch
   /-- Anything else: everything is derived again. -/
   | all
 
-/-- The spec of the edited recipe `r'`, from the spec `sp` and environment `e` of the recipe before
-the edit: only the slots the edit reaches are derived again (`closure`); a background or control
-edit, or a spec not in slot order, derives everything. -/
-def rederive (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec) (t : Touch) :
-    ThemeSpec × ThemeRecipe.Env :=
+/-- `rederive` from the set of slots that changed (`none`: everything), by index; `seeds` when a
+seed changed (its tints move with it). -/
+def rederiveSet (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec)
+    (start? : Option (Array Bool)) (seeds : Bool) : ThemeSpec × ThemeRecipe.Env :=
   let inOrder := sp.styles.size == ThemeSlot.all.size &&
     (sp.styles.zip ThemeSlot.all).all fun ((a, _), b) => a == b
-  let start? : Option (Array Bool) := match t with
-    | .seed .background | .all => none
-    | .seed sd => some (usersOf sd)
-    | .slot sl => some (only sl)
   match start?, inOrder && e.m == r'.mode with
   | some start, true => Id.run do
     let touched := closure r' start
     -- a seed's tints move with it; the ladder does not
-    let tints := match t with
-      | .seed _ => (ThemeSlot.all.zip e.tints).map fun (sl, old) =>
+    let tints := if seeds then (ThemeSlot.all.zip e.tints).map fun (sl, old) =>
           if touched.getD sl.index false then ThemeRecipe.tintOf? r' r'.mode sl else old
-      | _ => e.tints
+      else e.tints
     let e' : ThemeRecipe.Env := { e with r := r', tints }
     let mut bgs := sp.styles.map (·.2.bg)
     for sl in ThemeSlot.all do
@@ -120,6 +114,66 @@ def rederive (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec) (t : Touc
     return ({ name := r'.name r'.mode, radiusPx := r'.radiusPx, styles }, e')
   | _, _ => deriveAll r'
 
+/-- The spec of the edited recipe `r'`, from the spec `sp` and environment `e` of the recipe before
+the edit: only the slots the edit reaches are derived again (`closure`); a background or control
+edit, or a spec not in slot order, derives everything. -/
+def rederive (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec) (t : Touch) :
+    ThemeSpec × ThemeRecipe.Env :=
+  let start? : Option (Array Bool) := match t with
+    | .seed .background | .all => none
+    | .seed sd => some (usersOf sd)
+    | .slot sl => some (only sl)
+  rederiveSet r' e sp start? (t matches .seed _)
+
+/-! ### The other mode of a pair -/
+
+/-- What mode `m` of recipe `r` is derived from: the recipe shown in `m`, without what only the
+other mode reads (its overrides, its name) and what derives nothing (pins, the pair and follow
+flags); two recipes that give mode `m` the same theme compare equal. The other mode's background
+stays when `m` is not the mode the seeds were picked in: there a seed keeps the contrast it has on
+the background of its own mode. -/
+def inputsFor (r : ThemeRecipe) (m : ThemeMode) : ThemeRecipe :=
+  let o := m.other
+  let r := (r.withOverrides o #[]).setName o ""
+  -- the seeds' own mode derives without the other mode's background
+  let r := if m == r.native then r.setSeed .background o Rgb.black else r
+  { r with mode := m, pins := #[], paired := false, follow := false }
+
+/-- The slots (by index) whose style in mode `m` can differ between recipes `a` and `b` (as
+`inputsFor m` reduces them): the users of a changed seed, the slots whose override or link
+changed, closed by `rederiveSet`; `none` when a control, the native mode, the radius or a
+background changed (everything). The flag says whether a seed changed. -/
+def changedIn (a b : ThemeRecipe) (m : ThemeMode) : Option (Array Bool) × Bool := Id.run do
+  if a.native != b.native || a.contrast != b.contrast || a.tint != b.tint ||
+      a.spread != b.spread || a.radiusPx != b.radiusPx ||
+      ThemeMode.all.any (fun md => a.seeds.get .background md != b.seeds.get .background md) then
+    return (none, true)
+  let mut set := ThemeSlot.all.map fun _ => false
+  let mut seeds := false
+  for sd in Seed.all do
+    if sd != .background && a.seeds.get sd m != b.seeds.get sd m then
+      seeds := true
+      set := (set.zip (usersOf sd)).map fun (x, y) => x || y
+  for sl in ThemeSlot.all do
+    if a.override? m sl != b.override? m sl || a.linkOf? sl != b.linkOf? sl then
+      set := set.set! sl.index true
+  return (some set, seeds)
+
+/-- The other mode's theme of recipe `r` for the Pair view, from the one held (`held?`: the
+inputs it was derived from, its spec and environment): the same when the inputs are unchanged,
+else derived again where they changed (`changedIn`, `rederiveSet`), or whole. -/
+def otherSpec (r : ThemeRecipe) (held? : Option (ThemeRecipe × ThemeSpec × ThemeRecipe.Env)) :
+    ThemeRecipe × ThemeSpec × ThemeRecipe.Env :=
+  let m := r.mode.other
+  let n := inputsFor r m
+  match held? with
+  | some (n0, sp, e) =>
+    if n0 == n then (n0, sp, e) else
+    let (start?, seeds) := changedIn n0 n m
+    let (sp', e') := rederiveSet n e sp start? seeds
+    (n, sp', e')
+  | none => let (sp, e) := deriveAll n; (n, sp, e)
+
 /-! ### The theme's mode and recipe -/
 
 /-- The mode of a spec: its recipe's for IDEiL's presets, else light when the editor background is
@@ -128,6 +182,9 @@ def modeOf (sp : ThemeSpec) : ThemeMode :=
   match (ThemeSpec.recipe? sp) with
   | some (_, m) => m
   | none => ThemeRecipe.modeOfSpec sp
+
+/-- The names a generated mode is never given: the built-in themes'. -/
+def takenNames : Array String := ThemeSpec.presets.map (·.name)
 
 /-- The name of an edited theme: `<name> (edited)` (once). -/
 def editedName (n : String) : String := if n.endsWith " (edited)" then n else n ++ " (edited)"
@@ -180,8 +237,11 @@ def applyDerived (s : State) (r0 r' : ThemeRecipe) (sp : ThemeSpec) (e : ThemeRe
     State × Array Cmd :=
   let te := s.cur.themeEd
   let old := s.themeSpec
-  let r' := r'.setName r'.mode (editedName (r0.name r0.mode))
+  let r' := r'.setName r'.mode (editedName (r0.name r'.mode))
   let sp := { sp with name := r'.name r'.mode }
+  -- a pair that follows the macOS appearance follows its edits
+  let s := if s.themeFollow.on && s.themeFollow.ofRecipe then
+    { s with themeFollow := s.themeFollow.withRecipe r' } else s
   if sp.styles == old.styles then
     (s.setThemeEd { te with recipe? := some r', env? := some e }, #[]) else
   let changed := (sp.styles.zip old.styles).zipIdx.filterMap fun (((_, a), (_, b)), i) =>
@@ -200,6 +260,13 @@ def applyRecipe (s : State) (r0 r' : ThemeRecipe) (t : Touch) : State × Array C
     | some e => rederive r' e s.themeSpec t
     | none => deriveAll r'
   s.applyDerived r0 r' sp e
+
+/-- Show and edit mode `m` of the designer's recipe `r`, live (the Mode switch): the other mode is
+generated first when the recipe is not a pair yet (`ThemeRecipe.pairUp`). -/
+def showMode (s : State) (r : ThemeRecipe) (m : ThemeMode) : State × Array Cmd :=
+  if r.mode == m then (s, #[]) else
+  let r1 := if r.paired then r else r.pairUp r.mode takenNames
+  s.applyRecipe r1 { r1 with mode := m } .all
 
 /-- Apply edit `ed` to the designer's recipe `r` (`applyRecipe`); an edit that changes nothing
 (a link that would make a cycle, a pair Fix leaves alone) leaves the theme as it is. -/
@@ -236,6 +303,24 @@ def applyEdit (s : State) (r : ThemeRecipe) (ed : ThemeRecipe.Edit) : State × A
     match res with
     | .fixed r' _ _ => s.applyRecipe r r' (.slot fg)
     | _ => (s, #[])
+  | .mode m => s.showMode r m
+  | .generate =>
+    let r' := r.pairUp r.mode takenNames
+    let te := s.cur.themeEd
+    let s := if s.themeFollow.on && s.themeFollow.ofRecipe then
+      { s with themeFollow := s.themeFollow.withRecipe r' } else s
+    (s.setThemeEd { te with recipe? := some r', undo := te.undo.push s.themeSnap, redo := #[] },
+      #[.redraw])
+  | .follow on =>
+    -- a recipe that follows is a pair
+    let r' := { (if on && !r.paired then r.pairUp r.mode takenNames else r) with follow := on }
+    let s := { s with themeFollow := if on then ThemeFollow.ofPair r'
+                                     else { s.themeFollow with on := false } }
+    let s := s.setThemeEd { s.cur.themeEd with recipe? := some r' }
+    -- following starts at once when the system's appearance is known
+    match on, s.sysLight? with
+    | true, some light => s.showMode r' (if light then .light else .dark)
+    | _, _ => (s, #[.redraw])
 
 /-- Apply edit `ed` now when the recipe is ready, else keep it until it is (`queueEdit`, with
 `what` for the hint row). -/
@@ -366,6 +451,96 @@ def recipeMsg (s : State) (key : UInt64) (r : ThemeRecipe) (outside : Array Them
     if te.saveWanted then "saving theme…" else ""]
   let note := " · ".intercalate (parts.filter (!·.isEmpty)).toList
   (if note.isEmpty then s else s.hintMsg note, cmds)
+
+/-! ### The Mode switch, the Pair view and following the macOS appearance -/
+
+/-- `m` and the header's Mode switch: show and edit the other mode, live (`Edit.mode`). -/
+def switchMode (s : State) : State × Array Cmd :=
+  let m := match s.recipeNow? with
+    | some r => r.mode.other
+    | none => (modeOf s.themeSpec).other
+  s.designEdit (.mode m) s!"Mode {if m == .light then "Light" else "Dark"}"
+
+/-- `o`: generate the other mode again from the shown one (`Edit.generate`). -/
+def generateOther (s : State) : State × Array Cmd :=
+  let (s, c) := s.designEdit .generate "The other mode"
+  if s.cur.themeEd.pending.isEmpty then
+    (s.hintMsg "The other mode was generated from this one (z undoes it)", c) else (s, c)
+
+/-- `M` and the header's Follow macOS control: follow the macOS appearance with this pair, or
+stop (`Edit.follow`). -/
+def toggleFollow (s : State) : State × Array Cmd :=
+  let on := !s.themeFollow.on
+  let (s, c) := s.designEdit (.follow on) "Follow macOS"
+  let what := if on then "Following the macOS appearance: this pair's dark and light modes"
+    else "No longer following the macOS appearance"
+  (if s.cur.themeEd.pending.isEmpty then s.hintMsg what else s, c)
+
+/-- `P` and the tray's Pair control: the Pair view on or off. -/
+def togglePair (s : State) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  let on := !te.pairView
+  let s := s.setThemeEd { te with pairView := on, other? := if on then te.other? else none }
+  (s.hintMsg (if on then "Pair: the scene in both modes (P again: one preview)"
+    else "One preview"), #[.redraw])
+
+/-- The system's appearance is now `light` (the GUI reads it; `AppMsg.appearance`). While the
+theme follows the macOS appearance the matching theme is applied, live: the designer's pair in
+that mode (on the designer's tab, through its Mode switch, so its edits and its undo stay; on any
+other designer tab its recipe follows), else the theme chosen for that appearance
+(`ThemeFollow`). The window's title bar and the web tabs follow the theme's appearance. With
+following off only the reading is kept. -/
+def followSystem (s : State) (light : Bool) (force : Bool := false) : State × Array Cmd :=
+  let changed := s.sysLight? != some light
+  let s := { s with sysLight? := some light }
+  let f := s.themeFollow
+  if !f.on || !(changed || force) then (s, #[]) else
+  let m : ThemeMode := if light then .light else .dark
+  -- the designer's tab with the pair: its own Mode switch
+  match f.get m, s.cur.kind == .themeEditor, s.recipeNow? with
+  | .recipe _, true, some r => s.showMode r m
+  | c, _, _ =>
+    let sp := c.specIn m
+    if sp == s.themeSpec then (s, #[]) else
+    let old := ThemePreview.specHash s.themeSpec
+    let s := s.setTheme sp
+    -- a designer tab that holds this pair keeps it, in the new mode
+    let s := match c with
+      | .recipe r => s.mapAllDocs fun (d : EditorDoc) =>
+          if d.kind != DocKind.themeEditor || d.themeEd.recipeFor != old || d.themeEd.recipe?.isNone
+          then d
+          else
+            let r := { r with mode := m }
+            { d with themeEd := { d.themeEd with recipe? := some r,
+                                                 env? := some (ThemeRecipe.env r m),
+                                                 recipeFor := ThemePreview.specHash sp } }
+      | .spec _ => s
+    (s.themeSay s!"Color theme: {sp.name} (the macOS appearance is \
+      {if light then "light" else "dark"})", #[.redraw])
+
+/-- Preferences: Follow macOS Appearance (GUI), on or off. On the designer's tab it is the
+designer's Follow macOS control (`toggleFollow`: this pair). Elsewhere following starts with the
+pair in use when the theme in use is one (IDEiL Dark or Light; the pair a designer tab holds for
+it), else with the themes chosen for each appearance (Dark 2026 and Light 2026 until one is
+picked, as VS Code); the theme for the present appearance is applied at once. -/
+def followMacCmd (s : State) : State × Array Cmd :=
+  if !s.isGui then (s.themeSay "Following the macOS appearance needs the GUI", #[]) else
+  if s.cur.kind == .themeEditor then s.toggleFollow else
+  if s.themeFollow.on then
+    ({ s with themeFollow := { s.themeFollow with on := false } }.themeSay
+      "No longer following the macOS appearance", #[]) else
+  let key := ThemePreview.specHash s.themeSpec
+  let held := s.docs.findSome? fun d =>
+    if d.kind == DocKind.themeEditor && d.themeEd.recipeFor == key then
+      d.themeEd.recipe?.filter (·.paired) else none
+  let f := match ThemeSpec.recipe? s.themeSpec, held with
+    | _, some r => ThemeFollow.ofPair r
+    | some (r, m), none => ThemeFollow.ofPair { r with mode := m }
+    | none, none => { s.themeFollow with on := true }
+  let s := { s with themeFollow := f }.themeSay "Following the macOS appearance"
+  match s.sysLight? with
+  | some light => s.followSystem light (force := true)
+  | none => (s, #[.redraw])
 
 end State
 

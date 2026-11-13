@@ -31,6 +31,8 @@ tag := "api-Ideil.Project.Docs-types"
 
 {apiDecl Ideil.Project.Docs.Missing}
 
+{apiDecl Ideil.Project.Docs.Book}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.Docs-defs"
@@ -45,3 +47,23 @@ tag := "api-Ideil.Project.Docs-defs"
 {apiDecl Ideil.Project.Docs.isSite}
 
 {apiDecl Ideil.Project.Docs.locate}
+
+{apiDecl Ideil.Project.Docs.books}
+
+{apiDecl Ideil.Project.Docs.manualMount}
+
+{apiDecl Ideil.Project.Docs.booksBeside}
+
+{apiDecl Ideil.Project.Docs.booksDirOf}
+
+{apiDecl Ideil.Project.Docs.booksDir}
+
+{apiDecl Ideil.Project.Docs.htmlText}
+
+{apiDecl Ideil.Project.Docs.indexPage}
+
+{apiDecl Ideil.Project.Docs.sitesIn}
+
+{apiDecl Ideil.Project.Docs.sites}
+
+{apiDecl Ideil.Project.Docs.servedBooks}

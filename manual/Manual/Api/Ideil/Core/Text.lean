@@ -41,3 +41,5 @@ tag := "api-Ideil.Core.Text-defs"
 {apiDecl Ideil.Core.Text.leadingSpaces}
 
 {apiDecl Ideil.Core.Text.oneLine}
+
+{apiDecl Ideil.Core.Text.prefixOf}
