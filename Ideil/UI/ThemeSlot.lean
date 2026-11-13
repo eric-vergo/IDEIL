@@ -1241,9 +1241,24 @@ def terminalOnly (sl : ThemeSlot) : Bool :=
 /-- The slots on tab `tb`, in `all`'s order. -/
 def onTab (tb : Tab) : Array ThemeSlot := all.filter (·.tab == tb)
 
-/-- The subheadings of tab `tb`, in the order their first slot comes in `all`. -/
-def headings (tb : Tab) : Array String :=
-  (onTab tb).foldl (fun acc sl => if acc.contains sl.heading then acc else acc.push sl.heading) #[]
+/-- The subheadings of tab `tb`, in the designer's order (every slot's `heading` is one of its
+tab's). -/
+def headings : Tab → List String
+  | .palette | .check => []
+  | .editor =>
+    ["Text and gutter", "Current line and selection", "Highlights", "Guides and whitespace",
+      "Overlays"]
+  | .syntax => ["Keywords", "Names", "Literals", "Comments", "Plain text"]
+  | .workbench =>
+    ["Title and command bar", "Activity bar", "Side bar", "Tabs", "Breadcrumbs", "Lists",
+      "Borders", "Scrollbars", "Toolbars", "Text and accents"]
+  | .widgets =>
+    ["Popups and quick pick", "Widgets and find", "Inputs", "Buttons", "Menus", "Completion",
+      "Hover", "Notifications", "Peek"]
+  | .statusGit =>
+    ["Status bar", "Diagnostics", "Messages", "Error lens", "Git marks", "Diff", "Git tree"]
+  | .infoPanel => ["Infoview", "Panel"]
+  | .terminal => ["Terminal", "ANSI colours", "Bright ANSI colours"]
 
 end ThemeSlot
 

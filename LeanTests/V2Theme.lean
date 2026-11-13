@@ -126,8 +126,10 @@ def designerChecks (check : Check) (doc : String) : IO Unit := do
   check "TH2: the designer's examples: panel.progress Editor, chrome.success Info and Panel, \
       editor.abbrevFg Syntax"
     (progress.tab == .editor && success.tab == .infoPanel && abbrevFg.tab == .syntax) ""
-  check "TH2: every tab has subheadings, every slot one" (Tab.all.all fun tb =>
-    tb.isVirtual || !(headings tb).isEmpty && (onTab tb).all (!·.heading.isEmpty)) ""
+  check "TH2: every subheading of a tab has a slot, every slot's subheading is its tab's"
+    (Tab.all.all fun tb =>
+      (headings tb).all (fun h => (onTab tb).any (·.heading == h)) &&
+      (onTab tb).all fun sl => (headings tb).contains sl.heading) ""
   let noSurface := all.filter fun sl => sl.paints.usesFg && !sl.paints.usesBg && sl.surface.isNone
   check "TH2: every slot with a foreground but no background has a surface" noSurface.isEmpty
     s!"{noSurface.map (·.key)}"
