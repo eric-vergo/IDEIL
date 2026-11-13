@@ -181,9 +181,20 @@ only. -/
 `size` points, `weight` (≥ 600 bold). Main thread. -/
 @[extern "ideil_gui_px_text"]
 opaque rlPxText (x y : UInt32) (text : @& String) (size weight color : UInt32) : IO Unit
-/-- Appends an image op: the PNG at `path` stretched into the rectangle `x y w h` (points). Main
-thread. -/
-@[extern "ideil_gui_px_image"] opaque rlPxImage (path : @& String) (x y w h : UInt32) : IO Unit
+/-- Appends an op naming a string: `kind` 9, the PNG at `path` stretched into the rectangle
+`x y w h` (points); 14, the stored mask keyed `path` with its top-left at (`x`, `y`) hundredths of
+a point (signed words, `subWord`), tinted `color`. Main thread. -/
+@[extern "ideil_gui_px_image"]
+opaque rlPxImage (path : @& String) (x y w h kind color : UInt32) : IO Unit
+/-- Stores the RGBA pixels `px` (`w × h`) under `key`, at `pct / 100` device pixels a point
+(`c/ideil_gui_imgmem.c`). -/
+@[extern "ideil_gui_image_mem_put"]
+opaque rlImageMemPut (key : @& String) (px : @& ByteArray) (w h pct : UInt32) : IO Unit
+/-- Whether the image store holds `key`. -/
+@[extern "ideil_gui_image_mem_has"] opaque rlImageMemHas (key : @& String) : IO Bool
+/-- The editor row's text baseline below the cell's top, in hundredths of a device pixel
+(`c/ideil_gui_monotext.c`). Main thread. -/
+@[extern "ideil_gui_mono_base_x100"] opaque rlMonoBase : IO UInt32
 /-- The width of `text` in the UI font at `size` points and `weight`, in hundredths of a point.
 Main thread. -/
 @[extern "ideil_gui_ui_measure"] opaque rlUiMeasure (text : @& String) (size weight : UInt32) :
@@ -417,6 +428,17 @@ def katexDir : IO String := do
   let dir := (← IO.appPath).parent.getD "."
   for c in [dir / ".." / "Resources" / "katex", dir / ".." / ".." / ".." / "vendor" / "katex"] do
     if ← (c / "page.html").pathExists then return c.toString
+  return ""
+
+/-- The directory of KaTeX's fonts: `fonts` of the bundled KaTeX (`IDEIL_KATEX` when it names a
+directory; `IDEIL_KATEX=off` turns the web view off, not the fonts), `""` when there is none. -/
+def mathFontsDir : IO String := do
+  let given := (← IO.getEnv "IDEIL_KATEX").filter (· != "off")
+  let dir := (← IO.appPath).parent.getD "."
+  let cands := (given.map (fun g => [System.FilePath.mk g])).getD [] ++
+    [dir / ".." / "Resources" / "katex", dir / ".." / ".." / ".." / "vendor" / "katex"]
+  for c in cands do
+    if ← (c / "fonts" / "KaTeX_Main-Regular.woff2").pathExists then return (c / "fonts").toString
   return ""
 
 /-- Whether the renderer's page was loaded: it is loaded on the first formula, so a session
@@ -663,6 +685,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
           (d.place.toUInt32 ||| if d.pt then 0x8000 else 0)
         cx.toUInt32 cy.toUInt32 cw.toUInt32 ch.toUInt32
   mathAvailable := return !(← katexDir).isEmpty
+  mathFonts := mathFontsDir
   mathRender := mathRender
   mathPoll := mathPoll
   webViewShow i url x y w h := do
@@ -705,7 +728,11 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   clipPx x y w h := rlPxOp 5 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 0 0 0 0
   unclipPx := rlPxOp 6 0 0 0 0 0 0 0 0
   iconsAvailable := return !(← codiconPath).isEmpty
-  drawImagePx p x y w h := rlPxImage p x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
+  drawImagePx p x y w h := rlPxImage p x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 9 0
+  drawBitmapSub k x y col := rlPxImage k (subWord x) (subWord y) 0 0 14 col
+  memPut k px w h dpi := rlImageMemPut k px w.toUInt32 h.toUInt32 dpi.toUInt32
+  memHas k := rlImageMemHas k
+  monoBase := return (← rlMonoBase).toNat
   drawRuleSub x y w h col := rlPxOp 10 (subWord x) (subWord y) w.toUInt32 h.toUInt32 0 0 col 0
   drawGlyphSub x y ch face size m col :=
     rlPxOp 11 (subWord x) (subWord y) size.toUInt32 face.toUInt32 (if m then 1 else 0) 0 col

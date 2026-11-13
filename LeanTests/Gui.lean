@@ -102,6 +102,7 @@ import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
+import LeanTests.CodeSiteUi
 import LeanTests.Library
 import LeanTests.FX5Links
 import LeanTests.ThColor
@@ -115,6 +116,7 @@ import LeanTests.ThPixel
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
+import LeanTests.TexBackend
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
 
@@ -685,12 +687,14 @@ def main : IO UInt32 := do
   -- FE2 end
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
+  LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   -- TX9 end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end
   -- BP3 begin
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
+  LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   -- BP3 end
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get

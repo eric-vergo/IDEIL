@@ -133,7 +133,8 @@ def mdRender (th : Theme) (d : EditorDoc) (width : Nat) (look : Option Markdown.
   -- the formulas to ask the GUI for
   let math := if look.isNone then #[] else
     (Markdown.formulas (d.md.text.splitOn "\n").toArray).map fun sp => (sp.tex, sp.display)
-  { d with md := { d.md with rows, width, dueAt := none, math, mathOn := look.isSome, mathGen },
+  { d with md := { d.md with rows, width, dueAt := none, math, mathOn := look.isSome, mathGen,
+                             texWarm := false },
            buf := buf.setCursor ⟨min d.buf.cur.line (buf.lineCount - 1), 0⟩,
            scrollLine := min d.scrollLine (buf.lineCount - 1), anchor := none }
 

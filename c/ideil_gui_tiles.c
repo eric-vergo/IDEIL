@@ -61,11 +61,11 @@ void ideil_gui_rule_sub(float x, float y, float w, float h, Color c, float kp) {
   if (y1 <= y0) y1 = y0 + 1;
   DrawRectangleRec((Rectangle){x0 / kp, y0 / kp, (x1 - x0) / kp, (y1 - y0) / kp}, c);
 }
-/* Glyph `cp` (kind 11) of `face` at an em of `size` points from the CoreText atlas (c/ideil_gui_uitext.c),
- * its baseline origin at (x, y) points on the nearest device pixel; `mirror`: reflected in the
+/* Glyph `cp` (kind 11) of `face` at an em of `size` points from the CoreText atlas (c/ideil_gui_uitext.c), the em
+ * rounded to whole device pixels (a quarter of one for a font-file face), its baseline origin at (x, y) points on the nearest device pixel; `mirror`: reflected in the
  * vertical through the origin. A face without a font file draws in the UI font (face 0). */
 void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, Color c, float kp) {
-  int fid = face < 3 ? face : face < 32 && g_face[face] ? face : 0, px = (int)(size * kp + 0.5f);
+  int fid = face < 3 ? face : face < 32 && g_face[face] ? face : 0, px = (int)(size * kp * (fid >= 3 ? 4 : 1) + 0.5f);
   if (fid < 0 || px <= 0) return;
   IdeilGlyph *e = ideil_gui_glyph(cp, px, fid == 1 ? 1 : kp, 400, fid);  /* font 1's entries: k 1 */
   if (e->adv < 0 || e->page < 0) return;

@@ -276,6 +276,11 @@ inductive Command where
   | blueprintOpenBrowser
   /-- Blueprint: Extract from Code (`RunAutoBlueprint`): the declarations from the build. -/
   | blueprintExtract
+  -- BP4 begin
+  /-- Blueprint: Open Site Generated from Code (`RunCodeSite`): the site generated from the
+  project's build, also for a project that has a Verso blueprint. -/
+  | blueprintCodeSite
+  -- BP4 end
   /-- Build: Cancel. -/
   | buildCancel
   /-- The hosted documentation page of the identifier at the cursor (`RunDocs`). -/
@@ -446,7 +451,8 @@ def all : Array Command := #[
   showEngineWorkers,
   themeIdeilDark, themeIdeilLight,
   blueprintExtract,
-  libraryOpen, libraryAccept]
+  libraryOpen, libraryAccept,
+  blueprintCodeSite]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -587,6 +593,7 @@ def title : Command → String
   | blueprintOpen => "Blueprint: Open"
   | blueprintOpenWeb => "Blueprint: Open in Web View"
   | blueprintExtract => "Blueprint: Extract from Code"
+  | blueprintCodeSite => "Blueprint: Open Site Generated from Code"
   | libraryOpen => "Help: Library"
   | libraryAccept => "Library: Accept"
   | blueprintOpenBrowser => "Blueprint: Open in Browser"

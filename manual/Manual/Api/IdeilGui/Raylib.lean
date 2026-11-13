@@ -90,6 +90,12 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlPxImage}
 
+{apiDecl IdeilGui.Raylib.rlImageMemPut}
+
+{apiDecl IdeilGui.Raylib.rlImageMemHas}
+
+{apiDecl IdeilGui.Raylib.rlMonoBase}
+
 {apiDecl IdeilGui.Raylib.rlUiMeasure}
 
 {apiDecl IdeilGui.Raylib.rlUiAdvances}
@@ -205,6 +211,8 @@ tag := "api-IdeilGui.Raylib-defs"
 {apiDecl IdeilGui.Raylib.rlImageMem}
 
 {apiDecl IdeilGui.Raylib.katexDir}
+
+{apiDecl IdeilGui.Raylib.mathFontsDir}
 
 {apiDecl IdeilGui.Raylib.mathStarted}
 

@@ -1,0 +1,264 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.RunBlueprintFresh
+
+/-!
+# The generated blueprint site in the reducer
+
+A project without a Verso blueprint gets a blueprint site generated from its compiled code
+(`Ideil.Project.CodeSite`): **Blueprint: Open** (and Open in Web View / in Browser) opens it,
+**Blueprint: Open Site Generated from Code** opens it in any project (one with a Verso blueprint
+too; the in-process server then serves the generated site until the blueprint is opened again),
+generating it first when there is none; **Blueprint: Build** generates it again from the modules
+whose build changed, **Blueprint: Rebuild (force)** from every module; **Reveal in Blueprint**
+finds the declaration's node in it. The handler comes before `RunWebJump.handle`, and it takes
+these commands only when the workspace has no Verso blueprint: no blueprint was detected, or the
+shell answered that the detected `blueprint/` folder is not a Verso one (a LaTeX blueprint; the
+check `AppJob.codeSiteCheck` is sent once per root while no site of the detected blueprint exists).
+
+* **Open**: the shell is asked first (`codeSiteCheck`): a site generated before is served at once
+  (`AppJob.serveCodeSite`, the in-process server; `AppMsg.siteServed` opens it as for any site) and,
+  when the check found it stale, generated again in the background; with no site the open waits
+  for the generation (`AppJob.codeSite`).
+* **Freshness**: the site follows the build. When a Lake build ends while the site is shown, the
+  shell checks it (`codeSiteKick`); out of date → the pages get the blueprint banner
+  (`RunBlueprintFresh.bannerJs`) and the site is generated again; when that ends the site's tabs
+  reload where they were (`RunBlueprintFresh.keepReloadJs`).
+* **Workspace trust**: generating reads the project's environment, which runs its code, and no site
+  of a restricted folder is served or shown: in a folder known to be restricted the open waits for
+  the trust prompt (`CodeSiteView.afterTrust?`, resumed by `codeSiteAfterTrust` from
+  `State.trustGrantedMsg`); with no answer yet the shell's chokepoint refuses the jobs and their
+  refusal (`AppMsg.codeSiteDone` with `refused`, `AppMsg.siteServed` with the refusal) leads to the
+  same prompt.
+-/
+
+namespace Ideil.UI
+
+namespace State
+
+/-- The project the generated site is of: the workspace root. -/
+def codeRoot (s : State) : System.FilePath := s.bpRoot
+
+/-- The workspace has no Verso blueprint: none was detected, or the detected folder is not one. -/
+def noVersoBlueprint (s : State) : Bool :=
+  !s.tree.root.toString.isEmpty &&
+    (!s.blueprint.detected ||
+      (s.codeSite.root == s.codeRoot.toString && s.codeSite.verso? == some false &&
+        !s.blueprint.outExists))
+
+/-- The generated site is refused by workspace trust: the Lake project is known to be restricted. -/
+def codeSiteRefused (s : State) : Bool :=
+  match s.trust.lakeLevel? with
+  | some t => s.trust.enabled && !allowed t (.io (.codeSite s.codeRoot false))
+  | none => false
+
+/-- The first lines of the prompt a refused generated site opens. -/
+def codeSiteWhy : Array String :=
+  #["IDEiL generates this folder's blueprint site from its build,",
+    "which runs the project's code,",
+    "only once you trust the folder."]
+
+/-- `s` with the generated site's view for the current root (a new root starts afresh). -/
+def codeView (s : State) : CodeSiteView :=
+  if s.codeSite.root == s.codeRoot.toString then s.codeSite
+  else { root := s.codeRoot.toString, buildSeen := s.codeSite.buildSeen }
+
+/-- `s` with view `v`. -/
+def withCode (s : State) (v : CodeSiteView) : State := { s with codeSite := v }
+
+/-- The web tabs that show the generated site. -/
+def codeSiteTabs (s : State) : Array WebTab :=
+  match s.site.url? with
+  | some base =>
+    if s.site.dir != s.codeSite.dir || s.codeSite.dir.isEmpty then #[]
+    else s.webTabs.filter (·.url.startsWith base)
+  | none => #[]
+
+/-- The banner on the generated site's tabs. -/
+def codeSiteBanner (s : State) (kind text : String) : Array Cmd :=
+  s.codeSiteTabs.map fun w =>
+    .io (.webTabEval w.id s!"banner-{kind}" (RunBlueprintFresh.bannerJs kind text))
+
+/-- A refused open: it waits for the folder's trust and the prompt opens. -/
+def codeSiteTrustRefused (s : State) (o : SiteOpen) : State × Array Cmd :=
+  let s := s.withCode
+    { s.codeView with pending? := none, afterTrust? := some o, generating := false }
+  match s.openTrustPrompt? codeSiteWhy with
+  | some s => (s, #[])
+  | none => s.say (Trust.refusal .blueprint)
+
+/-- Serve the generated site `dir` and open it then (`o`). -/
+def serveCodeSite (s : State) (dir : String) (o : SiteOpen) : State × Array Cmd :=
+  match s.site.url? with
+  | some base =>
+    if s.site.dir == dir then s.openSiteAt base o
+    else
+      ({ s with site := { s.site with pending? := some { o with serveAsked := true } },
+                message := "Serving the generated blueprint…" },
+        #[.io (.serveCodeSite s.codeRoot dir)])
+  | none =>
+    ({ s with site := { s.site with pending? := some { o with serveAsked := true } },
+              message := "Serving the generated blueprint…" },
+      #[.io (.serveCodeSite s.codeRoot dir)])
+
+/-- Generate the site (`force`: every module read again), unless a generation runs. -/
+def generateCodeSite (s : State) (force : Bool) (msg : String) : State × Array Cmd :=
+  let v := s.codeView
+  if v.generating then (s.withCode { v with again := true }, #[]) else
+  ((s.withCode { v with generating := true, again := false }).withMessage msg,
+    #[.io (.codeSite s.codeRoot force), .redraw])
+
+/-- Blueprint: Open (and its forms) on a project without a Verso blueprint. -/
+def openCodeSite (s : State) (o : SiteOpen) (forced : Bool := false) : State × Array Cmd :=
+  if s.codeSiteRefused then s.codeSiteTrustRefused o else
+  let v := { s.codeView with forced := forced || s.codeView.forced }
+  if !v.dir.isEmpty then
+    let (s, cs) := s.withCode v |>.serveCodeSite v.dir o
+    -- the site is shown as it is; is it up to date?
+    if v.checking || v.generating then (s, cs)
+    else (s.withCode { s.codeView with checking := true },
+      cs.push (.io (.codeSiteCheck s.codeRoot)))
+  else
+    ((s.withCode { v with pending? := some o, checking := true }).withMessage
+        "No Verso blueprint: looking for a site generated from the compiled code…",
+      #[.io (.codeSiteCheck s.codeRoot), .redraw])
+
+/-- `AppMsg.codeSiteChecked`. -/
+def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
+    (dir? : Option System.FilePath) (stale? : Option String) : State × Array Cmd :=
+  if root.toString != s.codeRoot.toString then (s, #[]) else
+  let v := { s.codeView with checking := false, verso? := some verso,
+                             dir := (dir?.map (·.toString)).getD s.codeView.dir }
+  let s := s.withCode v
+  match v.pending? with
+  | some o =>
+    if verso && !v.forced then
+      -- a Verso blueprint after all: the usual open
+      (s.withCode { v with pending? := none }).openSite o
+    else if v.dir.isEmpty then
+      s.generateCodeSite false (if v.forced then
+          "Generating the blueprint site from the compiled code…"
+        else "No Verso blueprint: generating a blueprint site from the compiled code…")
+    else
+      let (s, cs) := (s.withCode { v with pending? := none }).serveCodeSite v.dir o
+      match stale? with
+      | some why =>
+        let (s, c2) := s.generateCodeSite false s!"Blueprint out of date ({why}): regenerating…"
+        (s.withCode { s.codeSite with stale? := some why }, cs ++ c2)
+      | none => (s, cs)
+  | none =>
+    match stale?, v.dir.isEmpty with
+    | some why, false =>
+      let (s, cs) := s.generateCodeSite false s!"Blueprint out of date ({why}): regenerating…"
+      let s := s.withCode { s.codeSite with stale? := some why }
+      (s, cs ++ s.codeSiteBanner "building"
+        s!"⟳ Regenerating the blueprint ({why}): the pages reload when it is done")
+    | _, _ => (s, #[])
+
+/-- `AppMsg.codeSiteDone`. -/
+def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (message : String)
+    (dir? : Option System.FilePath) : State × Array Cmd :=
+  if root.toString != s.codeRoot.toString then (s, #[]) else
+  let v := { s.codeView with generating := false }
+  if refused then s.withCode v |>.codeSiteTrustRefused (v.pending?.getD {}) else
+  if !ok then
+    let s := (s.withCode { v with pending? := none, again := false }).withMessage message
+    (s, #[.redraw] ++ s.codeSiteBanner "failed" s!"Blueprint generation failed: {message}")
+  else
+  let dir := (dir?.map (·.toString)).getD v.dir
+  let v := { v with dir, stale? := none }
+  let s := (s.withCode v).withMessage message
+  -- a check found it stale while this ran: once more
+  if v.again then s.generateCodeSite false message else
+  match v.pending? with
+  | some o => (s.withCode { v with pending? := none, forced := false }).serveCodeSite dir o
+  | none =>
+    -- generated again in the background: the tabs that show it reload where they were
+    let tabs := s.codeSiteTabs
+    (s.withCode { s.codeSite with restore := tabs.map (·.id) }, #[.redraw] ++ tabs.map fun w =>
+      .io (.webTabEval w.id "keep-reload" RunBlueprintFresh.keepReloadJs))
+
+/-- Reveal in Blueprint in the generated site: the node of the declaration at the cursor. -/
+def revealCodeSite (s : State) : State × Array Cmd :=
+  if !(s.cur.kind matches .text) || s.cur.lang != .lean then
+    s.say "Reveal in Blueprint needs a Lean declaration: put the cursor on one in a Lean file" else
+  let name := s.declAtCursor
+  if name.isEmpty then s.say "No declaration at the cursor" else
+  let v := s.codeView
+  if v.dir.isEmpty then s.say "No generated blueprint yet (Blueprint: Open)" else
+  ((s.withCode { v with revealing := true }).withMessage s!"Looking for {name} in the blueprint…",
+    #[.io (.findNode v.dir name)])
+
+/-- `AppMsg.revealFound` for the generated site (`none`: not ours). -/
+def codeSiteRevealFound? (s : State) (name : String) (loc? : Option (String × String)) :
+    Option (State × Array Cmd) :=
+  if !s.codeSite.revealing then none else
+  let s := s.withCode { s.codeSite with revealing := false }
+  some <| match loc? with
+    | some l => s.openCodeSite { reveal? := some l }
+    | none => s.say s!"{name} has no node in the generated blueprint"
+
+/-- After **Trust**: a kept open of the generated site runs. -/
+def codeSiteAfterTrust (s : State) : State × Array Cmd :=
+  match s.codeSite.afterTrust? with
+  | some o => (s.withCode { s.codeSite with afterTrust? := none }).openCodeSite o
+  | none => (s, #[])
+
+/-- Update hook: a root with a detected blueprint but no site is asked whether it is a Verso
+one (once, on a tick: the blueprint mirror is applied there); the end of a Lake build while the
+generated site is shown asks whether it is stale. -/
+def codeSiteKick (s : State) (e : Ideil.Term.Event) : State × Array Cmd := Id.run do
+  let running := s.build.data.running && s.build.data.kind == .lake
+  let v := s.codeView
+  let mut s := s
+  let mut out : Array Cmd := #[]
+  if s.tree.root.toString.isEmpty then return (s, out)
+  -- is the detected blueprint a Verso one?
+  if e matches .tick _ && s.blueprint.detected && !s.blueprint.outExists && v.verso?.isNone &&
+      !v.checking && s.codeSite.root != s.codeRoot.toString then
+    s := s.withCode { v with checking := true }
+    out := out.push (.io (.codeSiteCheck s.codeRoot))
+  let v := s.codeView
+  if v.buildSeen && !running && !v.dir.isEmpty && !v.checking && !v.generating &&
+      !s.codeSiteTabs.isEmpty then
+    s := s.withCode { v with checking := true }
+    out := out.push (.io (.codeSiteCheck s.codeRoot))
+  if s.codeSite.buildSeen != running then
+    s := s.withCode { s.codeView with buildSeen := running }
+  -- a tab reloaded after a generation: back to where it was
+  if let .app (.webEvent "done" id _) := e then
+    if s.codeSite.restore.contains id then
+      s := s.withCode { s.codeSite with restore := s.codeSite.restore.filter (· != id) }
+      out := out.push (.io (.webTabEval id "restore-scroll" RunBlueprintFresh.restoreJs))
+  return (s, out)
+
+end State
+
+namespace RunCodeSite
+
+/-- Blueprint: Open / Open in Web View / Open in Browser, Build, Rebuild (force) and Reveal on a
+project without a Verso blueprint; `none` otherwise (the Verso blueprint's handlers take them). -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  if c == .blueprintCodeSite then
+    some <| if s.tree.root.toString.isEmpty then
+        s.say "The generated blueprint needs an open folder"
+      else s.openCodeSite {} (forced := true)
+  else
+  if !s.noVersoBlueprint then none else
+  match c with
+  | .blueprintOpen | .blueprintOpenWeb => some (s.openCodeSite {})
+  | .blueprintOpenBrowser => some (s.openCodeSite { browser := true })
+  | .blueprintBuild =>
+    some <| if s.codeSiteRefused then s.codeSiteTrustRefused { serveOnly := true } else
+      s.generateCodeSite false "Generating the blueprint site from the compiled code…"
+  | .blueprintRebuildForce =>
+    some <| if s.codeSiteRefused then s.codeSiteTrustRefused { serveOnly := true } else
+      s.generateCodeSite true "Generating the blueprint site from every module…"
+  | .blueprintReveal => some s.revealCodeSite
+  | _ => none
+
+end RunCodeSite
+
+end Ideil.UI

@@ -21,7 +21,8 @@ Checks for blueprint freshness (whether the built site is stale), run from `Lean
    imports from a path package, the manifest, the toolchain, the lakefile, the generator, the
    document module, the flags); unrelated files do not; the chapter map names only the chapter hit;
    `check` / `commit` / adoption; records in a cache directory read back by a new process (memory
-   cleared); `disabled` / `off` write nothing.
+   cleared); `disabled` / `off` write nothing. With the Project Stats page, the files it reads
+   (README, licence, `comparator.json`, unimported modules) make the site stale; without, not.
 3. The pure debounce / queue rules (`BpAuto`, time injected).
 4. The reducer: Open asks a check; fresh → no build; stale → a background build (no Build panel),
    the status item and the banner; the build's end reloads only the tabs whose page changed and
@@ -560,10 +561,54 @@ def real (check : Check) : IO Unit := do
         s!"cold {c.ms} ms ({c.files.size} files), warm {w.ms} ms {w.reads} read"
     forget ws.root
 
+/-- A site with the Project Stats page: the files the page reads and no chapter imports (the
+README, the licence, `comparator.json`, an unimported module such as a Comparator challenge)
+make it stale, naming the page; without the page they do not count. -/
+private def statsPage (check : Check) : IO Unit := do
+  let root ← Ideil.Rt.IO.createTempDir
+  try
+    mkProject root
+    write (root / "LICENSE") "Apache
+"
+    write (root / "Comparator" / "Challenge.lean") "theorem c : True := trivial
+"
+    write (root / ".lake" / "packages" / "VersoBlueprint" / "src" / "VersoBlueprint" /
+      "Commands" / "Stats.lean") "-- the page
+"
+    let some ws ← find? root | check "B9 stats fixture project found" false ""; return
+    let some info ← ws.blueprint? | check "B9 stats fixture blueprint found" false ""; return
+    forget root
+    let fp0 ← compute ws info #[]
+    check "B9 stats page: the page's inputs are one more chapter entry"
+      (fp0.chapters.any (·.1 == statsChapter) &&
+        ["README.md", "LICENSE", "Other.lean", "Comparator/Challenge.lean"].all fun p =>
+          fp0.files.any (·.path == p)) s!"{fp0.chapters.map (·.1)}"
+    let mut ok := true
+    let mut detail := ""
+    for (f, t) in [("README.md", "a new description\n"), ("LICENSE", "MIT\n"),
+        ("Comparator/Challenge.lean", "theorem c : 1 = 1 := rfl\n"),
+        ("Other.lean", "theorem other : 2 = 2 := rfl\n"), ("comparator.json", "{}\n")] do
+      let before ← compute ws info #[]
+      write (root / f) t
+      let after ← compute ws info #[]
+      let stale := staleChapters before.chapters after.chapters
+      if before.total == after.total || stale != #[statsChapter] then
+        ok := false; detail := detail ++ s!"{f}: {stale} "
+    check "B9 stats page: README, licence, comparator.json, an unimported module make it stale"
+      ok detail
+    let off ← compute ws info #["--no-stats-page"]
+    write (root / "README.md") "once more\n"
+    let off2 ← compute ws info #["--no-stats-page"]
+    check "B9 stats page: turned off (--no-stats-page), those files do not count"
+      (!off.chapters.any (·.1 == statsChapter) && off.total == off2.total) ""
+  finally
+    Ideil.Rt.IO.removeAll root
+
 /-- The blueprint freshness checks. -/
 def run (check : Check) : IO Unit := do
   pure1 check
   project check
+  statsPage check
   auto check
   reducer check
   real check

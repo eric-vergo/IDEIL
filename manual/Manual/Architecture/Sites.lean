@@ -387,6 +387,41 @@ whose key changed and starts no process when none did. `Blueprint: Extract from 
 ({api}`Ideil.UI.RunAutoBlueprint`) runs it from the editor and puts the counts on the message
 line; the generated site reads the cache.
 
+# The Generated Site
+%%%
+tag := "arch-sites-generated"
+%%%
+
+A project without a Verso blueprint gets a site drawn from the auto-blueprint's data. Where the
+generator lives was a choice (recorded with the decision records): it is in the
+verso-blueprint fork, `vbp code-site`, which reads a schema of its own (`verso-blueprint-code-1`,
+the fork's `doc/schemas/code-site.schema.json`) and turns it into the same Blueprint state and
+render model a written blueprint gives its generator, so the site has the fork's chapters, node
+cards, dependency graph, node views, summary and Project Stats page with nothing drawn twice.
+
+{api}`Ideil.Project.CodeSite` joins the two: `generate` runs the extraction (trust first), writes
+the data in the fork's format beside the auto-blueprint's cache (`code-site.json`), runs the
+generator under the project's root at utility class into `<cache>/<project>/site/`, and records the
+module keys it read and a fingerprint of the files the Project Stats page reads (`site.json`).
+`check` compares the current keys (Lake's `.hash` files, nothing imported) and that fingerprint with
+the record. `generator?` finds the `vbp`: `IDEIL_BLUEPRINT_GENERATOR`, beside IDEiL's executable,
+else the project's own VersoBlueprint build.
+
+{api}`Ideil.UI.RunCodeSite` takes Blueprint: Open, Build, Rebuild (force) and Reveal before the
+Verso blueprint's handlers when the workspace has none (no blueprint detected, or the shell's check
+found that the detected `blueprint/` folder has no Verso generator), and Open Site Generated from
+Code in any workspace. The jobs are `AppJob.codeSite` (a `blueprint` effect: it imports the
+project), `codeSiteCheck` (in process) and `serveCodeSite`, whose trust subject is the project, not
+the cache folder that holds the site; the server is the project's in-process one, so the web tab's
+toolbar, its `Lean` button and the `lean:` links work as on any site. Freshness follows the build:
+the end of a Lake build while the site is shown asks for a check, a stale site is regenerated in the
+background under the freshness banner, and its tabs reload in place.
+
+The Verso blueprint's own fingerprint ({ref "arch-sites-fresh"}[Freshness]) also counts, when the
+site has the Project Stats page, the files the page reads and no chapter imports:
+{name}`Ideil.Project.BlueprintCache.statsInputs` (README, licence, `comparator.json`, every Lean
+file under the root) as one more chapter entry, `statsChapter`.
+
 # The Viewer for the Terminal Editor
 %%%
 tag := "arch-sites-viewer"
@@ -561,6 +596,11 @@ tag := "arch-sites-modules"
 
   A project's declarations and their dependencies from its build: the request and its routes, the
   extractor (also the other toolchains' script), the cache directory, the command.
+
+: {api}`Ideil.Project.CodeSite`, {api}`Ideil.UI.RunCodeSite`
+
+  The generated site of a project without a Verso blueprint: the data in the fork's format, the
+  generator, the record and the freshness check; Blueprint: Open and its kin in the reducer.
 
 The blueprint builds themselves, one-shot and resident, are in {api}`Ideil.Project.Build`
 ({ref "arch-project-build"}[Builds]).

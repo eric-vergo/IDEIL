@@ -82,6 +82,14 @@ tag := "api-Ideil.UI.PxFrame-defs"
 
 {apiDecl Ideil.UI.PxFrame.embedTiles}
 
+{apiDecl Ideil.UI.PxFrame.inked}
+
+{apiDecl Ideil.UI.PxFrame.snapPt}
+
+{apiDecl Ideil.UI.PxFrame.formulaOrigin}
+
+{apiDecl Ideil.UI.PxFrame.formulaOps}
+
 {apiDecl Ideil.UI.PxFrame.screen}
 
 {apiDecl Ideil.UI.PxFrame.webRect}

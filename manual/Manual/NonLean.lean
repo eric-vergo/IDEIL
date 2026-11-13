@@ -219,10 +219,12 @@ file := "GUI-shims-C-raylib"
 
   Images from memory: a store of straight-alpha RGBA bitmaps by key (the math renderer's formulas,
   `c/ideil_gui_math.m`), uploaded as textures on first draw, least recently used evicted past 64 MB
-  or 2048 entries. Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by value inside
-  the frame. Licence: Apache-2.0. Defines `find`, `drop`, `lru`, `ideil_imgmem_info`,
-  `ideil_imgmem_put`, `ideil_gui_image_mem_clear`, `ideil_gui_image_mem`, `ideil_gui_replay_mem`,
-  `ideil_gui_imgmem_unload`.
+  or 2048 entries; and the masks of rendered formulas' paths (white, the alpha their coverage),
+  tinted in chrome op order. Why not Lean: C: raylib's Texture2D, Image and Rectangle pass by value
+  inside the frame. Licence: Apache-2.0. Defines `find`, `drop`, `lru`, `ideil_imgmem_info`,
+  `ideil_imgmem_put`, `ideil_gui_image_mem_put`, `ideil_gui_image_mem_has`,
+  `ideil_gui_image_mem_clear`, `ideil_gui_image_mem`, `tex`, `ideil_imgmem_draw_sub`,
+  `ideil_gui_replay_mem`, `ideil_gui_imgmem_unload`.
 
 : `c/ideil_gui_input.c` (code)
 
@@ -280,7 +282,7 @@ file := "GUI-shims-C-raylib"
   The editor's cell glyphs from the shared CoreText atlas (the editor font with CoreText's
   cascade), centred in their cells, wide fallback glyphs rasterised at the size that fits. Why not
   Lean: C: raylib's DrawTexturePro takes structs by value. Licence: Apache-2.0. Defines
-  `ideil_gui_mono_font`, `ideil_gui_mono_base`, `ideil_gui_mono_draw`.
+  `ideil_gui_mono_font`, `ideil_gui_mono_base`, `ideil_gui_mono_draw`, `ideil_gui_mono_base_x100`.
 
 : `c/ideil_gui_px.c` (code)
 
@@ -616,17 +618,18 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/build-manifest.py` (code)
 
-  The build manifests of a bundle: BUILD-INPUTS.json (flavour, source, toolchain, vendored
-  dependencies, raylib, compilers, SDK, settings) and BUILD-OUTPUTS.json (every file's hash, Mach-O
-  files normalised: signature cut off, identity slot reset; the manual's tree hash), their check
-  against a bundle, and the check that no binary holds a `/Users`/ path but the toolchain's own.
-  Why not Lean: Python, not Lean: it runs while `scripts/bundle-app.sh` assembles the bundle,
-  before any IDEiL binary of the build may be run, and it reads git, the compilers and the bytes of
-  the binaries. Licence: Apache-2.0. Defines `sha256_bytes`, `sha256_file`, `mapped`, `run`,
-  `tree_hash`, `macho_load_commands`, `reset_slot`, `normal_macho`, `file_entry`, `raylib_pin`,
-  `toolchain_dir`, `sdk_of`, `inputs`, `write_json`, `value_problems`, `extras`, `bundle_files`,
-  `outputs_doc`, `outputs`, `identity_of`, `check`, `report`, `user_strings`, `allowed_strings`,
-  `paths`, `selftest`, `fake_macho`, `argparse_ns`, `quiet`, `raises`, `main`.
+  The build manifests of a bundle: BUILD-INPUTS.json (flavour, source, toolchain, the Lake packages
+  pinned by git, vendored dependencies, raylib, compilers, SDK, settings) and BUILD-OUTPUTS.json
+  (every file's hash, Mach-O files normalised: signature cut off, identity slot reset; the manual's
+  tree hash), their check against a bundle, and the check that no binary holds a `/Users`/ path but
+  the toolchain's own. Why not Lean: Python, not Lean: it runs while `scripts/bundle-app.sh`
+  assembles the bundle, before any IDEiL binary of the build may be run, and it reads git, the
+  compilers and the bytes of the binaries. Licence: Apache-2.0. Defines `sha256_bytes`,
+  `sha256_file`, `mapped`, `run`, `tree_hash`, `macho_load_commands`, `reset_slot`, `normal_macho`,
+  `file_entry`, `raylib_pin`, `toolchain_dir`, `sdk_of`, `lake_packages`, `inputs`, `write_json`,
+  `value_problems`, `extras`, `bundle_files`, `outputs_doc`, `outputs`, `identity_of`, `check`,
+  `report`, `user_strings`, `allowed_strings`, `paths`, `selftest`, `fake_macho`, `argparse_ns`,
+  `quiet`, `raises`, `main`.
 
 : `scripts/layer-check.sh` (code)
 
@@ -1536,6 +1539,20 @@ file := "Test-suites-and-harness"
   `golden_cmp.py`. Why not Lean: Python because it is PNG decoding and pixel counting in the
   standard library, with no build needed. Licence: Apache-2.0. Defines `read_png`, `column_count`,
   `main`.
+
+: `tests/gui/math_parity.py` (code)
+
+  Compares formulas drawn by LeAnTeX with the same formulas drawn by KaTeX in WebKit, band by band,
+  on two shots of the editor (`tests/gui/math_parity.sh`). Why not Lean: Python with the standard
+  library only (the PNG reader of `tests/gui/png_probe.py`): a test tool that reads the app's shots
+  from outside; nothing of it ships. Licence: Apache-2.0. Defines `ink_map`, `bands`, `ink_box`,
+  `profile_shift`, `profiles`, `get`, `compare`, `main`.
+
+: `tests/gui/math_parity.sh` (code)
+
+  The pixel comparison of the math preview's two engines on every kind of path of the display list,
+  at 1x and 2x, as hidden background instances. Why not Lean: Shell, not Lean: it runs the built
+  app from outside and compares its shots with a Python probe. Licence: Apache-2.0. Defines `shot`.
 
 : `tests/gui/nodeview_flow.py` (code)
 

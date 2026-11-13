@@ -299,6 +299,59 @@ def embedTiles (e : Embed) (r : Rect) : Array Nat := Id.run do
       out := out ++ #[r.x + n 0, r.y + n 1, w, h, e.x + n 4, e.y + n 5]
   return out
 
+/-! ## Formulas -/
+
+/-- `op` in the ink `ink` when it is drawn in `Color.default` (a formula's material without a
+colour of its own). -/
+def inked (ink : Color) : ChromeOp → ChromeOp
+  | .glyph x y ch f size .default m a => .glyph x y ch f size ink m a
+  | .rule x y w h .default a => .rule x y w h ink a
+  | .bitmap k x y w h .default a => .bitmap k x y w h ink a
+  | op => op
+
+/-- `v` hundredths of a point on the nearest device pixel at `dpi` percent. -/
+def snapPt (dpi : Nat) (v : Int) : Int :=
+  let d : Int := max 1 dpi
+  -- round (v · dpi / 10000) device pixels, back in hundredths of a point
+  let px := (2 * v * d + 10000) / 20000
+  px * 10000 / d
+
+/-- The baseline origin of formula `d` in the window, in hundredths of a point, its cell rectangle
+at `a` (points): a display block (`place` 2) at the rectangle's left, centred vertically; an
+inline formula (`place` 1, 5, 9) on the row's text baseline (`PxGeom.monoBase`), centred in its
+cells, flush right (5) or flush left (9), kept within a quarter row above and below the row (the
+placement of a formula's bitmap, `c/ideil_gui_imgmem.c`); on a whole device pixel. -/
+def formulaOrigin (g : PxGeom) (a : PxRect) (d : FormulaDraw) : Int × Int :=
+  let ch : Int := g.cellH
+  let base : Int := if g.monoBase > 0 then g.monoBase else g.cellH / 2 + g.fontPt * 35
+  let (ax, ay, aw, ah) : Int × Int × Int × Int := (a.x * 100, a.y * 100, a.w * 100, a.h * 100)
+  let (w, asc, desc) : Int × Int × Int := (d.width, d.ascent, d.descent)
+  let (ox, oy) :=
+    if d.place == 2 then (ax, ay + max 0 ((ah - asc - desc) / 2) + asc)
+    else
+      let (top, bot) := (ay - ch / 4, ay + ah + ch / 4)
+      let al := d.place % 16 / 4
+      let ox := if al == 1 then ax + aw - w else if al == 2 then ax else ax + (aw - w) / 2
+      let oy := ay + base
+      let oy := if oy - asc < top then top + asc else oy
+      (ox, if oy + desc > bot then bot - desc else oy)
+  (snapPt g.dpi ox, snapPt g.dpi oy)
+
+/-- Formula `d`'s ops at their place in the window (`formulaOrigin` of its cell rectangle, placed
+by the tiles `pts`), in its ink, cut at its clip rectangle (placed by `vts`, the text area whatever
+its scroll) when the formula's box crosses it. -/
+def formulaOps (p : PxLayout) (pts vts : Array PxTile) (d : FormulaDraw) : Array ChromeOp :=
+  let a := rectPt p pts ⟨d.x, d.y, d.w, d.h⟩
+  let (ox, oy) := formulaOrigin p.geom a d
+  let ops := d.ops.filterMap fun op => (inked d.color op).translateSub ox oy
+  match d.clip with
+  | none => ops
+  | some (x, y, w, h) =>
+    let c := rectPt p vts ⟨x, y, w, h⟩
+    let inside := c.x * 100 ≤ ox && c.y * 100 ≤ oy - d.ascent &&
+      ox + d.width ≤ (c.x + c.w) * 100 && oy + d.descent ≤ (c.y + c.h) * 100
+    if inside || ops.isEmpty then ops else #[.clip c.x c.y c.w c.h] ++ ops ++ #[.unclip]
+
 /-! ## The frame -/
 
 /-- The composed frame of `scr` (`render s`): the tiles, the chrome in three parts (the ops under
@@ -343,12 +396,15 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
       | .box x y w h _ _ _ => ⟨x, y, w, h⟩ | .boxFill x y w h _ _ => ⟨x, y, w, h⟩
     clipToScrolled p ts c (decoOps s p pts d)
   let part := partCaret? s p ts scr.cursor
-  let over := placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
+  -- the formulas LeAnTeX laid out first, under everything else drawn over the tiles (where the
+  -- formulas' bitmaps are drawn)
+  let vts := viewTiles ts
+  let over := scr.formulas.flatMap (formulaOps p pts vts) ++
+    placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
     PxChrome.ops s l ++ scr.decos.flatMap decoOf ++ borderOps s p ++
     PxChrome.overlayOps s l ++ PxChrome.caretOps s l ++ part.getD #[]
   let chrome := under ++ #[ChromeOp.tiles] ++ over
   let scr := placed.foldl (fun h (e, r) => blitCells h e.frame r) scr
-  let vts := viewTiles ts
   let images := scr.images.map fun d =>
     let q := rectPt p pts ⟨d.x, d.y, d.w, d.h⟩
     -- a math bitmap's clip rectangle too (the text area, whatever its scroll)
@@ -361,7 +417,10 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
     none else scr.cursor.map fun (r, c) => p.cellPt pts c r
   -- no text cursor over an open menu's boxes
   let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s l).any (·.box.contains x y)
-  return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt }
+  -- the formulas stay for their masks (the shell fills them before the frame is drawn), with the
+  -- embedded frames' own
+  let formulas := scr.formulas ++ placed.flatMap fun (e, _) => e.frame.formulas
+  return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt, formulas }
 
 /-- A web view's rectangle in points (the tile showing its top-left cell). -/
 def webRect (s : State) (d : WebDraw) (l : Layout := layout s) : Option (Nat × Nat × Nat × Nat) :=

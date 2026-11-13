@@ -14,7 +14,8 @@
  * point), 5 clip (a b c d), 6 unclip, 7 the tiles' place, 8 a shadow (a b c d, e radius, f blur), 9 an
  * image (a b c d, s pool offset of its path; c/ideil_gui_image.c); in hundredths of a point, signed
  * (c/ideil_gui_tiles.c draws them): 10 a rule (a b c d), 11 glyph s (a b baseline origin, c em, d face,
- * e 1: mirrored), 12 canvas cells (a b c d) at (e, f), 13 the next op moved by (a, b). */
+ * e 1: mirrored), 12 canvas cells (a b c d) at (e, f), 13 the next op moved by (a, b), 14 a stored mask (s pool
+ * offset of its key) tinted, top-left (a, b) (c/ideil_gui_imgmem.c). */
 typedef struct { uint8_t kind; int32_t a, b, c, d, e, f; uint32_t color, s; } Op;
 #define NOPS 4096
 #define NPOOL 65536
@@ -39,13 +40,14 @@ LEAN_EXPORT lean_obj_res ideil_gui_px_text(uint32_t x, uint32_t y, b_lean_obj_ar
     g_ops[g_nops++] = (Op){3, x, y, size, weight, 0, 0, color, (uint32_t)g_npool}; g_npool += (int)n + 1; }
   return lean_io_result_mk_ok(lean_box(0));
 }
-/* Append an image op: the file's path into the pool, stretched into (x, y, w, h) points. */
+/* Append an op naming a string (into the pool): kind 9, the image file `path` stretched into (x, y, w, h)
+ * points; kind 14, the mask keyed `path` at (x, y) hundredths of a point, tinted `color`. */
 LEAN_EXPORT lean_obj_res ideil_gui_px_image(b_lean_obj_arg path, uint32_t x, uint32_t y, uint32_t w,
-    uint32_t h, lean_obj_arg wo) {
+    uint32_t h, uint32_t kind, uint32_t color, lean_obj_arg wo) {
   const char *t = lean_string_cstr(path); size_t n = strlen(t);
   if (g_nops < NOPS && g_npool + (int)n + 1 <= NPOOL) {
     memcpy(g_pool + g_npool, t, n + 1);
-    g_ops[g_nops++] = (Op){9, x, y, w, h, 0, 0, 0, (uint32_t)g_npool}; g_npool += (int)n + 1; }
+    g_ops[g_nops++] = (Op){(uint8_t)kind, x, y, w, h, 0, 0, color, (uint32_t)g_npool}; g_npool += (int)n + 1; }
   return lean_io_result_mk_ok(lean_box(0));
 }
 static Rectangle meet(Rectangle a, Rectangle b) {  /* the intersection of two rectangles */
@@ -76,6 +78,7 @@ static void replay(float k, int from, int to) {
     case 10: ideil_gui_rule_sub(p->a / h, p->b / h, p->c / h, p->d / h, col, kp); break;
     case 11: ideil_gui_glyph_sub((int)p->s, p->a / h, p->b / h, p->c / h, p->d, p->e, col, kp); break;
     case 12: ideil_gui_blit_at(p->a, p->b, p->c, p->d, p->e / h, p->f / h, k); break;
+    case 14: ideil_imgmem_draw_sub(g_pool + p->s, p->a / h, p->b / h, col, kp); break;
     case 5: if (depth > 0) r = meet(r, stack[depth - 1]);
             if (depth < 8) stack[depth++] = r;
             scissor(r); break;
