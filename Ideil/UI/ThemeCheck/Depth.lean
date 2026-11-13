@@ -186,8 +186,12 @@ def kick (s : State) : State × Array Cmd := Id.run do
         let rkey := mixHash (mixHash (specHash sp) (mixHash c.pairsKeys.1 c.pairsKeys.2))
           (mixHash (mixHash (hash (reprStr s.frontEnd)) (if r?.isSome then 1 else 0)) (hash term?))
         if (te.check?.map (·.key)) != some rkey then
-          te := { te with check? := some (build rkey ps c.scoredPairs sp
-            (palFor s.frontEnd sp) term?) }
+          -- what was worked out for the previous report is kept (at most a few thousand entries)
+          let memo := match te.check? with
+            | some old => if old.memo.size > 4096 then {} else old.memo
+            | none => {}
+          te := { te with check? := some { build rkey ps c.scoredPairs sp
+            (palFor s.frontEnd sp) term? with memo } }
         -- each failure's Fix, worked out once its row is in view (and the selected one's)
         if let (some rp, some r) := (te.check?, r?) then
           let s' := s.setThemeEd te

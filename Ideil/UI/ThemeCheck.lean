@@ -421,7 +421,38 @@ structure Report where
   measuring : Bool := false
   /-- Whether the terminal's own colours were known (reported by the terminal). -/
   termKnown : Bool := false
+  /-- The Fix previews and Fix all verdicts worked out so far, by what they depend on
+  (`previewKey`, `jointKey`), carried into the next report so that an edit solves again only what
+  it changed. -/
+  memo : Std.HashMap UInt64 (Option Preview × Option Bool) := {}
 deriving Inhabited
+
+/-- An 8-bit colour's digest. -/
+def rgbKey (c : Rgb) : UInt64 := hash (c.r.toNat * 65536 + c.g.toNat * 256 + c.b.toNat)
+
+/-- What failure `f`'s Fix depends on: its ink's slot and channel, whether that slot is pinned and
+holds the default colour, its colours and its target. -/
+def previewKey (r : ThemeRecipe) (sp : ThemeSpec) (f : Failure) : UInt64 :=
+  let ink := match f.ink? with
+    | some (k, b) => mixHash (hash k.index) (mixHash (hash b)
+        (mixHash (hash (r.isPinned k)) (hash (isDefault sp k b))))
+    | none => 0
+  mixHash 1 (mixHash ink (mixHash (rgbKey f.inkRgb)
+    (mixHash (rgbKey f.surfRgb) (hash (f.target * 100).toUInt64))))
+
+/-- What Fix all's verdict on failure `f`'s ink depends on: the ink, whether it is pinned, and its
+job (its colour and every surface with its target). -/
+def jointKey (r : ThemeRecipe) (jobs : Array (ThemeSlot × Bool × Rgb × Array (Rgb × Float)))
+    (f : Failure) : UInt64 :=
+  match f.ink? with
+  | none => 2
+  | some (k, b) =>
+    let job := jobs.find? fun (k', b', _) => k' == k && b' == b
+    let jh := match job with
+      | some (_, _, ink, bs) => bs.foldl (init := rgbKey ink) fun h (c, t) =>
+          mixHash h (mixHash (rgbKey c) (hash (t * 100).toUInt64))
+      | none => 3
+    mixHash 2 (mixHash (hash k.index) (mixHash (hash b) (mixHash (hash (r.isPinned k)) jh)))
 
 /-- Failure `i`'s Fix, when it has been worked out. -/
 def Report.preview? (rp : Report) (i : Nat) : Option Preview := rp.previews[i]?.join
@@ -460,15 +491,20 @@ def fill (rp : Report) (r : ThemeRecipe) (sp : ThemeSpec) (ids : Array Nat) : Re
   for i in ids do
     let some f := rp.failures[i]? | continue
     if (rp.previews[i]?.join).isSome then continue
-    let pv := preview r sp f
-    rp := { rp with previews := rp.previews.setIfInBounds i (some pv) }
-    let apart := if !(pv.result matches .fixed ..) then false else
-      -- another failure of the same ink already solved
-      let same := (Array.range rp.failures.size).find? fun j =>
-        (rp.apart[j]?.join).isSome && (rp.failures[j]!).ink? == f.ink?
-      match same with
-      | some j => rp.apartAt j
-      | none => apartOf r sp rp.jobs f
+    let pk := previewKey r sp f
+    let pv := match rp.memo[pk]? with
+      | some (some pv, _) => pv
+      | _ => preview r sp f
+    rp := { rp with previews := rp.previews.setIfInBounds i (some pv),
+                    memo := rp.memo.insert pk (some pv, none) }
+    let mut apart := false
+    if pv.result matches .fixed .. then
+      let jk := jointKey r rp.jobs f
+      match rp.memo[jk]? with
+      | some (_, some v) => apart := v
+      | _ =>
+        apart := apartOf r sp rp.jobs f
+        rp := { rp with memo := rp.memo.insert jk (none, some apart) }
     rp := { rp with apart := rp.apart.setIfInBounds i (some apart) }
   return rp
 
