@@ -18,8 +18,12 @@ Preconditions FE5 and TR3 merged on main (`/tmp/ideil-merged/`). Decision file:
 - [x] 7. Docs (guide: Files, Window, Blueprint; architecture: Gui, GuiWeb), FEATURES rows, BUGS
       rows QA10-FU101…103, decision file, API pages
 - [x] 8. Gate: `qa.sh --quick` (see Gate below)
-- [x] 9. Main `84f44692`+ merged (`1d2c0497`), `lake build --wfail` and the test executables
-      rebuilt, own tests re-run (`ideil-gui-test` 3269 passed, 0 failed)
+- [x] 9. Main merged twice (`1d2c0497`, then `9bc7c18c` in `0c3e0eb8`; `docs/qa/BUGS.md`: both
+      sides' rows kept), generated files regenerated (no change), `lake build --wfail` and the
+      test executables rebuilt, own tests re-run: every FU1 check passes; `feature-coverage`,
+      `style`, `purity` PASS on the merged tree. At load 55 the timing checks "R6M2 timing" and
+      "50k first frame" failed (they passed at load 37 before the second merge, which touched
+      neither).
 
 ## Gate
 
