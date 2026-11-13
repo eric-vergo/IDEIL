@@ -14,9 +14,15 @@ code block, and measure the sizes.
 - The Reference's `v4.35.0` tag pins verso `304b856` and subverso `892d6dc`, exactly the base of the
   forks' `sbs`; it builds on the forks unchanged in substance.
 - TPIL has no 4.35.0 state: its newest revision (2026-08-14) is on `v4.34.0-rc1` (book) and `v4.33.0`
-  (examples), with a Verso older than `v4.35.0`. Chosen: that revision, built on IDEiL's 4.35.0
-  toolchain and the forks (no source change was needed for 4.35.0). Alternatives were an older pinned
-  toolchain (would need a toolchain download, not allowed) or waiting for an upstream bump.
+  (examples), with a Verso older than `v4.35.0`. Chosen: that revision; the book (Verso, the
+  document) on IDEiL's 4.35.0 and the forks, the examples project on **Lean 4.34.0**, an installed
+  toolchain. The book and its examples already run on different toolchains upstream (they talk
+  through SubVerso's JSON, the same fork revision on both sides). All examples on 4.35.0 was tried
+  first: every chapter built except Type Classes, whose examples show the definition of `ite` /
+  `dite` by cases on `Decidable` and `#check @decide`, which Lean 4.35.0 changed (`Decidable` now
+  carries `decide` and a `Reflects` proof), so three examples no longer elaborate. Rewriting the
+  authors' prose for 4.35 is not ours to do; 4.34.0 shows the text as written. Alternatives: a newer
+  upstream TPIL (none yet), or the book's own `v4.33.0` (a toolchain download, not allowed).
 - Both were fetched shallow (75 MB and 72 MB checked out; GitHub's whole-history sizes 470 MB and
   39 MB, under the 500 MB stop).
 
@@ -85,7 +91,8 @@ holds.
    still put in and the message says a Lean file is needed.
 3. **The link's place and look**: a small right-aligned "Open in Scratchpad" under each block, in
    the page's link colour; no icon.
-4. **TPIL at its last pre-4.35.0 revision, built on 4.35.0** (above).
+4. **TPIL at its newest revision, the book on 4.35.0 and its examples on 4.34.0** (above): the
+   Type Classes chapter describes `Decidable` as it was before 4.35.0, as upstream's text does.
 5. **The Reference without the tutorials**: its links into them open the published tutorials in the
    browser.
 

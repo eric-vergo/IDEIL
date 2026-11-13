@@ -7,9 +7,10 @@
 #
 # Books (default: both): `reference`, the Lean Language Reference (leanprover/reference-manual,
 # tag v4.35.0), and `tpil`, Theorem Proving in Lean 4 (leanprover/theorem_proving_in_lean4,
-# master at 4e28129, the last revision before 4.35.0 shipped; its book and examples are built
-# on IDEiL's 4.35.0 toolchain). Both are Apache-2.0 at repository level (docs/decisions/
-# WP7-LB1-books.md). Everything lives under IDEIL_BOOKS_DIR (default <repo>/.lake/books):
+# master at 4e28129, written for Lean 4.33 / 4.34: its book is built on IDEiL's 4.35.0 toolchain
+# and the forks, its examples on Lean 4.34.0, an installed toolchain whose definitions match the
+# text, where 4.35.0 changed `Decidable`). Both are Apache-2.0 at repository level
+# (docs/decisions/WP7-LB1-books.md). Everything lives under IDEIL_BOOKS_DIR (default <repo>/.lake/books):
 #   src/<book>    the pinned shallow source, fetched by --fetch only (the one network access);
 #   build/<book>  a copy of it, patched (below), with its own .lake: the forks of verso and
 #                 subverso at the manual's pins (manual/lake-manifest.json) and their dependencies,
@@ -54,6 +55,7 @@ for a in "$@"; do
   esac
 done
 books="${books:-reference tpil}"
+tpil_examples_toolchain="leanprover/lean4:v4.34.0"
 
 # pin BOOK: prints "<url> <ref> <revision>" of BOOK's pinned source.
 pin() {
@@ -165,7 +167,11 @@ PY
     tpil)
       [ -d "$keep/book" ] && mv "$keep/book" "$b/book/.lake"
       [ -d "$keep/examples" ] && mv "$keep/examples" "$b/examples/.lake"
-      cp lean-toolchain "$b/book/lean-toolchain"; cp lean-toolchain "$b/examples/lean-toolchain"
+      cp lean-toolchain "$b/book/lean-toolchain"; echo "$tpil_examples_toolchain" >"$b/examples/lean-toolchain"
+      [ -d "${ELAN_HOME:-$IDEIL_REAL_HOME/.elan}/toolchains/$(echo "$tpil_examples_toolchain" | sed 's|/|--|; s|:|---|')" ] || {
+        echo "books-build: tpil: the toolchain $tpil_examples_toolchain is not installed" >&2; return 1; }
+      # Lake does not track the examples' toolchain or their extracted JSON: a new setup rebuilds the book
+      rm -rf "$b/book/.lake/build" "$b/examples/.lake/build"
       edit "$b/book/lakefile.toml" '[[require]]
 name = "verso"
 git = "https://github.com/leanprover/verso.git"

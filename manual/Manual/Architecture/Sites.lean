@@ -324,8 +324,9 @@ tag := "arch-sites-books"
 %%%
 
 Two Lean books are built with the same pipeline as the manual: the Lean Language Reference
-(its `v4.35.0` tag) and Theorem Proving in Lean (the last revision before 4.35.0, built on IDEiL's
-4.35.0 toolchain). Both are Apache-2.0 at repository level. `scripts/books-build.sh` fetches each
+(its `v4.35.0` tag) and Theorem Proving in Lean (its newest revision, written for Lean 4.33 and
+4.34: the document is built on IDEiL's 4.35.0 toolchain, its examples on Lean 4.34.0, whose
+definitions match the text). Both are Apache-2.0 at repository level. `scripts/books-build.sh` fetches each
 pinned source once (a shallow clone, `--fetch`), builds a patched copy against the forks of verso
 and subverso that the manual pins, with their packages cloned from the manual's own build so that
 Lake fetches nothing, and generates the site. The patches make a site work offline and under a
