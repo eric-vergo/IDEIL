@@ -55,7 +55,7 @@ def jobTable : List (AppJob × Effect) :=
    (.saveThemeHome default (some ThemeRecipe.ideil), .inProcess), (.pickPath .folder p, .inProcess),
    (.checkPath .file p, .inProcess), (.recordProject p, .inProcess),
    (.saveRecent #[], .inProcess), (.saveProjects #[], .inProcess),
-   (.saveCommandMru #[], .inProcess), (.loadSession p, .inProcess),
+   (.saveCommandMru #[], .inProcess), (.loadSession p, .inProcess), (.loadBackups p, .inProcess),
    (.saveSession default, .inProcess), (.saveScratchHistory #[], .inProcess),
    (.loadScratchHistory, .inProcess), (.createFile p, .inProcess), (.createDir p, .inProcess),
    (.renamePath p p, .inProcess), (.deletePath p false, .tool), (.findDecl p "x", .inProcess),
@@ -98,8 +98,8 @@ private def coversCtors (xs : List Nat) (n : Nat) : Bool := (List.range n).all x
 
 /-- The predicate and the classification against the tables. -/
 def predicate (check : Check) : IO Unit := do
-  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 55, BlueprintOp 6)"
-    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 55 &&
+  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 56, BlueprintOp 6)"
+    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 56 &&
      coversCtors (blueprintTable.map (·.1.ctorIdx)) 6) ""
   let wrong := cmdTable.filter fun (c, e) => c.effect != e
   check "TR6 Cmd.effect: every command classified as the table says" wrong.isEmpty

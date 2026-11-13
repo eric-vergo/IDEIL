@@ -102,8 +102,11 @@ def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
   let (nb, nl) := Document.parse (Document.toLf s.doc.crlf b.text)
   let (s, _) := s.edit (fun _ => nb.setCursor (nb.clamp ⟨b.line, b.col⟩)) .other
   if !s.doc.dirty then (s, false) else
+  -- a file changed on disk since: the notice says so already, the disk check need not again
+  let noticed := if b.kind == .file && it.diskMtime != b.mtime then it.diskMtime else none
   let s := s.modifyDoc fun d =>
     { d with restored := some (restoreNotice it), undo := d.undo.breakGroup,
+             diskNoticed := noticed.orElse fun _ => d.diskNoticed,
              doc := { d.doc with finalNewline := nl,
                                  mtime := if b.kind == .file && it.disk.isSome then b.mtime
                                    else d.doc.mtime } }

@@ -38,6 +38,7 @@ the text on screen, the named targets) instead of on pixels.
 * `pinned`, `paused`, `goals`: the infoview's pin and pause, the goal lines.
 * `scratch`, `scratchrows`: the Scratchpad's input (a newline as `⏎`), its output rows
   (`cmd|ok|err|info: text`, ` / `-joined).
+* `restored`: the active tab's notice when it was restored from its recovery copy (`none`).
 * `webtabs`: `id url [detached] [failed]` of each web tab, `; `-joined.
 * `freshness`: the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`),
   its status label, ` building` while a build runs.
@@ -192,6 +193,7 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["paused"] => b2s s.infoState.paused
   | ["goals"] => " / ".intercalate s.cur.goalsText.toList
   | ["scratch"] => Scratch.shown s.scratch.input
+  | ["restored"] => s.cur.restored.getD "none"
   | ["scratchrows"] => " / ".intercalate (s.scratch.rows.toList.map fun r =>
       s!"{(reprStr r.kind).replace "Ideil.UI.ScratchKind." ""}: {Scratch.shown r.text}")
   | ["webtabs"] => "; ".intercalate (s.webTabs.toList.map fun w =>
