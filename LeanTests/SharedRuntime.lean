@@ -156,6 +156,12 @@ def worker (check : Check) : IO Unit := withTempDir fun tmp => do
         "lake build ideil-engine-rt ideil-engine-lib"
   noted.set false
   broken.set none
+  if (← IO.getEnv "IDEIL_WORKER_RUNTIME") == some "builtin" then
+    -- the suite runs on the fallback: the default's checks do not apply
+    let cmd ← workerCommand
+    check "EN9 worker: IDEIL_WORKER_RUNTIME=builtin gives the built-in engine, without a message"
+      (!cmd.shared && cmd.exe == ⟨static⟩ && cmd.note?.isNone) s!"{cmd.exe}"
+    return
   let cmd ← workerCommand
   check "EN9 worker: the default is the shared-runtime worker on the installed toolchain"
     (cmd.shared && cmd.exe == launcher && cmd.pre == #[(← libDir).toString, lib.toString] &&

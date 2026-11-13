@@ -38,9 +38,14 @@ Test copies `/tmp/pnt7-en9`, `/tmp/rok5-en9` (APFS copies; delete when done). Sc
 - [x] 6. Bundle: launcher in Contents/MacOS, library in Contents/Frameworks (stamped, signed, no rpath);
       `--same` and paths checks; pins vs BUILD-INPUTS.json (`build-manifest.py` records the five libs);
       product-check covers both. Product assembly `--no-docs` into /tmp: provenance PASS, static PASS.
-- [ ] 7. Measurements (running: `/tmp/en9-scratch/measure.sh`, results in `/tmp/en9-scratch/m/`).
-- [ ] 8. Docs: decision file; Engine/Rt chapters, guide, BUGS, FEATURES, PURITY done (uncommitted parts
-      committed with this step).
+- [x] 7. Measurements (decision file sections 3, 6, 8): check 88-91 ms first, 0.0 kept; PartialSums chapter
+      shared 8.61 s vs lean+plugins 7.44 s (1.16), built-in 25.99 s (3.35); gate before/after under load
+      9.9-31: RSS 1.00 both, wall noisy both sides (fails 1x before, 2x after); start rule: full lookup kept.
+- [x] 8. Docs: decision file; Engine/Rt chapters, guide, BUGS, FEATURES, PURITY, THIRD-PARTY, API pages.
+- [x] 8b. Suites: run.sh 403/0 (shared), 400/3 on builtin before the lanes cleared the variable (now 3/0, 5/0);
+      engine-unit 504/0 (shared), builtin 500/4 before the default-only checks were guarded (15/0 now);
+      kernel 11/0. Parent (37045a00, throw-away worktree, removed): plugin fixture crashes (134), no
+      `--runtime-check`, no fallback note.
 - [ ] 9. Gate (build, own tests, qa.sh --quick), main merged.
 
 Resume notes: do not rebuild while `/tmp/en9-scratch/measure.sh` runs (it uses `.lake/build/bin`).

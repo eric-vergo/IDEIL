@@ -705,9 +705,11 @@ if lane plugins; then  # EN9 lane: Lake's plugins in the shared-runtime worker (
 # default worker loads it and runs `#plug_mode` natively ("native 42", as `lean --plugin` does); the built-in
 # engine interprets the library and stops where the C-only function is called (as `lean` without the plugin
 # does). A crash in the plugin ends that file's worker only: the supervisor reports it and exits normally.
+# These two lanes are about the default worker: they clear IDEIL_WORKER_RUNTIME, so a run of the suite on
+# the fallback (IDEIL_WORKER_RUNTIME=builtin) still checks the default here.
 pp="$(cd "$(mktemp -d /tmp/ideil-en9-plug.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/pluginproj/." "$pp/proj"
 (cd "$pp/proj" && lake build && lake setup-file Native.lean) >"$out/pluginproj-build.log" 2>&1
-"$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" >"$out/plugin-native.diags" 2>"$out/plugin-native.err"
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" >"$out/plugin-native.diags" 2>"$out/plugin-native.err"
 if grep -qx '3:1-3:11 info: native 42' "$out/plugin-native.diags"; then pass=$((pass+1)); else
   fail=$((fail+1)); echo "FAIL plugins: the default worker runs the plugin natively"
   sed 's/^/    /' "$out/plugin-native.diags" "$out/plugin-native.err" | head -8; fi
@@ -717,7 +719,7 @@ if grep -q "Could not find native implementation of external declaration 'native
   pass=$((pass+1)); else
   fail=$((fail+1)); echo "FAIL plugins: the built-in engine interprets the library"
   sed 's/^/    /' "$out/plugin-builtin.diags" "$out/plugin-builtin.err" | head -8; fi
-"$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Crash.lean" >"$out/plugin-crash.diags" 2>"$out/plugin-crash.err"
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Crash.lean" >"$out/plugin-crash.diags" 2>"$out/plugin-crash.err"
 rc=$?
 if [ $rc -eq 2 ] && grep -q '^engine error: worker exited (exit code 139)' "$out/plugin-crash.err"; then
   pass=$((pass+1)); else
@@ -745,7 +747,7 @@ standin() {
   esac
 }
 mkdir -p "$st/loose"; cp "$root/tests/fixtures/type_error.lean" "$st/loose/"
-"$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" >"$out/rt-default.diags" 2>"$out/rt-default.err"
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" >"$out/rt-default.diags" 2>"$out/rt-default.err"
 "$bin" --runtime-check >"$out/rt-check.out" 2>&1; rc=$?
 if [ $rc -eq 0 ] && head -1 "$out/rt-check.out" | grep -q '^verdict=ok hashed=true' \
     && sed -n 2p "$out/rt-check.out" | grep -q '^verdict=ok hashed=false' && ! grep -q 'engine note' "$out/rt-default.err"; then
@@ -756,7 +758,7 @@ for mode in missing swapped; do
     missing) want="the runtime library libleanshared_2.dylib is missing" ;;
     swapped) want="the runtime library libLake_shared.dylib is not the one IDEiL was built with" ;;
   esac
-  LEAN_SYSROOT="$st/$mode" "$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" \
+  env -u IDEIL_WORKER_RUNTIME LEAN_SYSROOT="$st/$mode" "$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" \
     >"$out/rt-$mode.diags" 2>"$out/rt-$mode.err"
   if grep -qF "engine note: leanprover/lean4:v4.35.0 ($st/$mode/lib/lean): $want" "$out/rt-$mode.err" \
       && grep -qF "using IDEiL's built-in engine: Lake's plugins are not loaded" "$out/rt-$mode.err" \
