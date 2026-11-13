@@ -146,16 +146,18 @@ function fence() {
   ].join('\n');
 }
 
-// Starts one VS Code session: clones the profile, writes settings and argv.json, spawns the copy,
-// connects over CDP and returns { browser, page, pid, t0, dir, port, ... }.
+// Starts one VS Code session: clones the profile (`o.keepData`: keeps the profile of an earlier launch
+// of the same name, so a later start sees what the earlier one left), writes settings and argv.json,
+// spawns the copy, connects over CDP and returns { browser, page, pid, t0, dir, port, ... }.
 async function launch(o, name, args) {
   checkHome();
   const scratch = o.scratch;
   const dir = path.join(o.out, 'runs', name);
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
   const data = path.join(dir, 'data');
-  if (fs.existsSync(path.join(scratch, 'data-template'))) {
+  const keep = !!o.keepData && fs.existsSync(data);
+  if (!keep) fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  if (!keep && fs.existsSync(path.join(scratch, 'data-template'))) {
     execFileSync('cp', ['-c', '-R', path.join(scratch, 'data-template'), data]);
   }
   fs.mkdirSync(path.join(data, 'User'), { recursive: true });

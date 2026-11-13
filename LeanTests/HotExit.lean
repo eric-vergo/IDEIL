@@ -134,6 +134,17 @@ def durableChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     s!"{names}"
   -- the folder holds this user's files only
   check "durable: the recovery folder is 0700" ((← modeOf d) == "700") (← modeOf d)
+  -- what a copy costs the writing task (the delay before a copy is chosen against it)
+  let small := String.ofList (List.replicate 1000 'x')
+  let big := String.ofList (List.replicate 7000000 'y')
+  let time (t : String) (n : Nat) : IO Nat := do
+    let mut ts := #[]
+    for _ in [0:n] do
+      let t0 ← IO.monoNanosNow
+      Ideil.Project.Recovery.write p t
+      ts := ts.push ((← IO.monoNanosNow) - t0)
+    return (ts.qsort (· < ·))[n / 2]! / 1000
+  IO.println s!"durable copy write (median): 1 KB {← time small 9} µs, 7 MB {← time big 3} µs"
 
 /-! ## 3. Restore -/
 

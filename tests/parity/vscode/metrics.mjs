@@ -4,7 +4,8 @@
 //   node metrics.mjs <session> --exe <exe> --scratch <dir> --out <dir> [--runs 5] [--project <dir>]
 // Sessions: prepare (first start: profile template), launch (M4), feel (M1 M2 M3 on big5k / wide),
 // large (M6), lean (M5 M7 M8 M9 M10 on a Rokicki copy), load (M10 alone, same copy), pnt (M11 M12 M8
-// on a PrimeNumberTheoremAnd copy), probe (prints what the page and the trace expose; for adapting selectors to a new pin).
+// on a PrimeNumberTheoremAnd copy), probe (prints what the page and the trace expose; for adapting selectors to a new pin),
+// hotexit (what VS Code does with unsaved buffers on a kill, a quit and a restart: hotexit.mjs).
 // Each writes <out>/<session>.json: { session, pin, display, metrics: { Mx: {...} } } with the raw
 // samples, their stats (median, p90, p95, min, max) and a `method` / `sees` / `blind` text per metric.
 // Contract: see drive.mjs (it launches, isolates and guards); this file only decides what to do in a
@@ -14,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import * as d from './drive.mjs';
+import { hotexit } from './hotexit.mjs';
 
 const { sleep, now, stats } = d;
 
@@ -657,6 +659,8 @@ async function main() {
   if (session === 'launch') {
     o.project = d.fixtures(o);
     await launchRuns(o, res);
+  } else if (session === 'hotexit') {
+    try { await hotexit(o, res); } catch (e) { res.error = String(e && e.stack || e); }
   } else {
     let args; let file;
     if (session === 'feel' || session === 'large' || session === 'prepare' || session === 'probe') {

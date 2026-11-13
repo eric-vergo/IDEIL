@@ -357,11 +357,19 @@ every change that matters and synchronously right before a quit, the scratchpad 
 command. The file names on disk are fixed by their owners (a session file is named by a hash of the
 workspace root's real path) and must not change, since they name existing users' files.
 
-*Crash-recovery copies* live in the settings folder too, in `recover/`, never beside the user's
-file: {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit FNV-1a hash of its
-canonical path and its file name (a fixed function, so a later IDEiL finds the copies of an earlier
-one, and the next open of the file finds its copy), and {name}`Ideil.Project.Recovery.write` creates
-the folder with mode 0700 and the copy with mode 0600, never through a symbolic link. Without a
+*Recovery copies* of unsaved buffers live in the settings folder too, in `recover/`, never beside
+the user's file: {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit FNV-1a
+hash of its canonical path and its file name (a fixed function, so a later IDEiL finds the copies of
+an earlier one, and the next open of the file finds its copy); a never-saved tab's copy and the
+scratchpad's are named after the workspace root and the tab's name
+({name}`Ideil.Project.Recovery.untitledName`, {name}`Ideil.Project.Recovery.scratchName`), never after
+the text. {name}`Ideil.Project.Recovery.write` creates the folder with mode 0700 and writes the copy
+durably with mode 0600 (`Rt.IO.writeDurable`: a temporary name opened without following a link,
+flushed to the disk itself with `fcntl(F_FULLFSYNC)`, renamed into place, the folder's entry
+flushed), so once a write returns the copy survives a power cut. A copy is a header and the text
+({name}`Ideil.UI.Backup`); read back it is untrusted input: {name}`Ideil.Project.Recovery.scan` takes
+regular files only, of bounded size, and {name}`Ideil.UI.Backup.decode` refuses a damaged header,
+path or text, which {name}`Ideil.Project.Recovery.loadFor` sets aside as `.bad`. Without a
 settings folder (`IDEIL_HOME=off`, no `HOME`) the folder is `ideil-recover/` in the per-user
 temporary folder ({name}`Ideil.Project.Recovery.tempDir`):
 {name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR` when it is a directory of this user
@@ -430,4 +438,4 @@ tag := "arch-project-modules"
 
 : {api}`Ideil.Project.Recovery`
 
-  Where the crash-recovery copies live and how a copy is found again.
+  Where the recovery copies live, how they are written durably, found and read back.
