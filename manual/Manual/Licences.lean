@@ -66,6 +66,31 @@ what IDEiL uses it for.
   with the notices and the Reserved Font Name the fonts state.
 * [`Noto-Sans-Mono-OFL-1.1.txt`](licenses/Noto-Sans-Mono-OFL-1.1.txt): Noto Sans Mono (the
   Reference's code fallback), under the SIL Open Font License 1.1.
+* [`Verso-Blueprint-Apache-2.0.txt`](licenses/Verso-Blueprint-Apache-2.0.txt): verso-blueprint, the
+  blueprint site generator in the app: Apache 2.0, as its source files state (its repository has
+  no licence file).
+* [`SubVerso-Apache-2.0.txt`](licenses/SubVerso-Apache-2.0.txt),
+  [`Verso-Slides-Apache-2.0.txt`](licenses/Verso-Slides-Apache-2.0.txt),
+  [`Illuminate-Apache-2.0.txt`](licenses/Illuminate-Apache-2.0.txt): SubVerso, verso-slides and
+  Illuminate, in the generator.
+* [`MD4Lean-MIT.txt`](licenses/MD4Lean-MIT.txt), [`md4c-MIT.txt`](licenses/md4c-MIT.txt): MD4Lean
+  and md4c, in the generator.
+* [`D3-ISC.txt`](licenses/D3-ISC.txt),
+  [`d3-graphviz-BSD-3-Clause.txt`](licenses/d3-graphviz-BSD-3-Clause.txt),
+  [`hpcc-js-wasm-Apache-2.0.txt`](licenses/hpcc-js-wasm-Apache-2.0.txt): D3, d3-graphviz and
+  @hpcc-js/wasm, the dependency graph's renderer in the sites the generator writes.
+* [`Graphviz-EPL-1.0.txt`](licenses/Graphviz-EPL-1.0.txt): Graphviz 12.1.0, compiled to WebAssembly
+  inside @hpcc-js/wasm, under the Eclipse Public License 1.0; its source code is at
+  <https://gitlab.com/graphviz/graphviz> (tag `12.1.0`).
+* [`Expat-MIT.txt`](licenses/Expat-MIT.txt): Expat, in the Graphviz WebAssembly module.
+* [`reveal.js-MIT.txt`](licenses/reveal.js-MIT.txt),
+  [`highlight.js-BSD-3-Clause.txt`](licenses/highlight.js-BSD-3-Clause.txt): reveal.js and
+  highlight.js styles, which verso-slides compiles into the generator.
+* [`Source-Sans-Pro-OFL-1.1.txt`](licenses/Source-Sans-Pro-OFL-1.1.txt),
+  [`League-Gothic-OFL.txt`](licenses/League-Gothic-OFL.txt): Source Sans Pro and League Gothic,
+  reveal.js theme fonts in the generator. The other theme fonts verso-slides compiles in (Lato,
+  Montserrat, Open Sans, News Cycle, Quicksand and Ubuntu, from Google Fonts) come without a licence
+  text in its source.
 
 The Lean toolchain's `LICENSES` file covers what the Lean runtime links in, including the GNU
 Multiple Precision Arithmetic Library (GMP) under the GNU Lesser General Public License version 3,

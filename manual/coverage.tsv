@@ -452,6 +452,10 @@ pending	Generated blueprint site's dependency graph laid out when the site is ge
 pending	Generated blueprint site's API entries	blueprint-generated-site
 pending	Generated blueprint site's Project Stats headline	blueprint-generated-site
 # BP4b end
+# BP4c begin
+pending	Generated blueprint site from the generator shipped in the app	blueprint-generated-site
+pending	Generated blueprint site's build message says how the dependency graph was laid out	blueprint-generated-site
+# BP4c end
 # LB2 begin
 pending	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
 # LB2 end

@@ -9,7 +9,8 @@
 #        recover-nohome hotexit hotexit-quit bidi books library (default: all); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
-#        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it)
+#        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); bundle-codesite (likewise: the generated
+#        blueprint site from the bundle's own generator, with and without a stand-in Graphviz `dot` on the PATH)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -512,6 +513,70 @@ PY
         unset GUI_DRIVE_BIN
       fi ;;
     # LB2 end
+    # BP4c begin
+    bundle-codesite)  # the generated blueprint site from a bundle's own generator: a built copy of the autobp
+      # fixture (no VersoBlueprint), trusted, no IDEIL_BLUEPRINT_GENERATOR. Three runs: the bundle as it is (an
+      # app puts the toolchain, Homebrew's and /usr/local's bin before the PATH it was given, so its `dot` is the
+      # first of those that has one); then the same files in a folder not named .app, which keeps the PATH it is
+      # given: with a stand-in `dot` first (it logs each call and runs Graphviz's dot when the machine has one),
+      # and without one. Each run checks the build message's clause, the site, its graph and, when it can be told
+      # apart, where the graph's layout came from; the stand-in is called in its run only.
+      app="${IDEIL_BUNDLE_APP:-$root/dist/test/IDEiL.app}"
+      if [ ! -f "$app/Contents/Frameworks/libideil_vbp.dylib" ]; then
+        echo "t1b: FAIL (bundle-codesite: no generator in $app)"; fail=1
+      else
+        w="$(mktemp -d /tmp/ideil-t1b-bundle-codesite.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        cp -c -R tests/fixtures/autobp "$w/proj"; rm -rf "$w/proj/.lake"; printf '%s\n' "$w/proj" > "$w/trust"
+        (cd "$w/proj" && lake build >"$w/build.log" 2>&1) || { echo "t1b: FAIL (bundle-codesite: the fixture did not build; $w/build.log)"; fail=1; }
+        cp -c -R "$app" "$w/plain"
+        real_dot=""; for d in /opt/homebrew/bin/dot /usr/local/bin/dot; do [ -z "$real_dot" ] && [ -x "$d" ] && real_dot="$d"; done
+        mkdir -p "$w/standin"
+        { printf '#!/bin/sh\necho "$*" >> "%s/dot.log"\n' "$w"
+          if [ -n "$real_dot" ]; then printf 'exec "%s" "$@"\n' "$real_dot"
+          else printf '[ "$1" = -V ] && { echo "dot - stand-in" >&2; exit 0; }\ncat\n'; fi; } > "$w/standin/dot"
+        chmod +x "$w/standin/dot"
+        base="$(dirname "$(command -v lean)"):/usr/bin:/bin:/usr/sbin:/sbin"
+        export GUI_DRIVE_UNSET="IDEIL_BLUEPRINT_GENERATOR"
+        ok=1
+        for run_ in app dot nodot; do
+          layout=1
+          case "$run_" in
+            app) bin_="$app/Contents/MacOS/IDEiL"; path_="$base"
+                 if [ -n "$real_dot" ]; then clause="the graph was laid out with Graphviz ($real_dot)"; src=build
+                 else clause="the graph is laid out in the page (no Graphviz \`dot\` on the PATH)"; src=page; fi ;;
+            dot) bin_="$w/plain/Contents/MacOS/IDEiL"; path_="$w/standin:$base"; src=build
+                 clause="the graph was laid out with Graphviz ($w/standin/dot)"
+                 [ -n "$real_dot" ] || layout=0 ;;  # a stand-in that is not Graphviz draws nothing
+            nodot) bin_="$w/plain/Contents/MacOS/IDEiL"; path_="$base"; src=page
+                 clause="the graph is laid out in the page (no Graphviz \`dot\` on the PATH)" ;;
+          esac
+          mkdir -p "$w/work-$run_"
+          python3 -I - tests/gui/t1b_bundle_codesite.txt "$w/work-$run_/t1b_bundle_codesite.txt" "$run_" "$clause" "$src" "$layout" <<'PY'
+import sys
+"""Fill in the bundle-codesite flow's template: the run's name, the message clause, the layout source."""
+tpl, out, name, clause, source, layout = sys.argv[1:7]
+kept = []
+for line in open(tpl, encoding="utf-8").read().splitlines():
+    if line.startswith("#LAYOUT "):
+        if layout != "1":
+            continue
+        line = line[len("#LAYOUT "):]
+    elif line.startswith("#"):
+        kept.append(line)
+        continue
+    kept.append(line.replace("@NAME@", name).replace("@CLAUSE@", clause).replace("@SOURCE@", source))
+open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
+PY
+          : > "$w/dot.log"
+          export GUI_DRIVE_BIN="$bin_"; run t1b_bundle_codesite "$w/work-$run_" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_AUTOBP=$w/autobp-$run_ PATH=$path_" "$w/proj" || ok=0
+          if [ "$run_" = dot ] && [ ! -s "$w/dot.log" ]; then echo "t1b: FAIL (bundle-codesite: the stand-in dot was not called)"; fail=1; ok=0; fi
+          if [ "$run_" != dot ] && [ -s "$w/dot.log" ]; then echo "t1b: FAIL (bundle-codesite $run_: the stand-in dot was called)"; fail=1; ok=0; fi
+        done
+        if find "$w/proj" -name vbp -o -name VersoBlueprint | grep -q .; then echo "t1b: FAIL (bundle-codesite: a VersoBlueprint in the project)"; fail=1; ok=0; fi
+        unset GUI_DRIVE_UNSET GUI_DRIVE_BIN
+        [ $ok = 1 ] && rm -rf "$w"
+      fi ;;
+    # BP4c end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done
