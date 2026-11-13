@@ -4,8 +4,8 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
-# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
-#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
+# Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview stats fresh
+#        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
 #        recover-nohome bidi books (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
@@ -17,7 +17,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -115,6 +115,47 @@ for f in $flows; do
           run t1b_web_nodeview "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan" "$w/proj" && rm -rf "$w"
         else echo "t1b: FAIL (nodeview $nm: $picked)"; fail=1; fi
       done ;;
+    # BP13 begin
+    stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the
+      # headline card (Rokicki's challenge) or the hint (no challenge), light and dark, the Summary link; the copy is
+      # trusted (IDEIL_TRUST). T1B_STATS_PROJECTS (default /tmp/rok5 /tmp/noper5)
+      for pj in ${T1B_STATS_PROJECTS:-/tmp/rok5 /tmp/noper5}; do
+        nm="$(basename "$pj")"
+        if [ ! -f "$pj/_out/site/html-multi/Project-Stats/index.html" ]; then
+          echo "t1b: stats $nm SKIP (no Project Stats page in $pj/_out/site)"; continue; fi
+        w="$(mktemp -d /tmp/ideil-t1b-stats.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        rsync -a --exclude .lake --exclude .git "$pj/" "$w/proj/"
+        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+        mkdir -p "$w/work"; printf '%s\n' "$w/proj" > "$w/trust"
+        # the counts the page must show, for the projects whose numbers are known
+        case "$nm" in
+          rok5*) numbers="58 nodes|18|2,133|95" ;;
+          noper5*) numbers="69 nodes|165|13,616|861" ;;
+          *) numbers="" ;;
+        esac
+        theorem=""; [ -f "$pj/Comparator/Challenge.lean" ] && theorem="$(sed -n 's/^theorem \([^ ]*\).*/\1/p' "$pj/Comparator/Challenge.lean" | head -1)"
+        python3 -I - tests/gui/t1b_web_stats.txt "$w/work/t1b_web_stats.txt" "$nm" "$theorem" "$numbers" <<'PY'
+import sys
+"""Fill in the stats flow's template: the shots' name, the headline or no-headline lines, the counts."""
+tpl, out, name, theorem, numbers = sys.argv[1:6]
+nums = dict(zip(("@NODES@", "@FILES@", "@LINES@", "@DECLS@"), numbers.split("|"))) if numbers else {}
+kept = []
+for line in open(tpl, encoding="utf-8").read().splitlines():
+    for tag, keep in (("#HEADLINE ", bool(theorem)), ("#NOHEADLINE ", not theorem), ("#NUMBERS ", bool(nums))):
+        if line.startswith(tag):
+            line = line[len(tag):] if keep else None
+            break
+    if line is None:
+        continue
+    for k, v in list(nums.items()) + [("@THEOREM@", theorem), ("@NAME@", name)]:
+        line = line.replace(k, v)
+    kept.append(line)
+open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
+PY
+        echo "t1b: stats $nm: headline ${theorem:-none}"
+        run t1b_web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
+      done ;;
+    # BP13 end
     fresh)  # stale → banner → rebuild → reload of the changed page only, fresh → no build, force, rebuild on save, failure
       w="$(bpproj)"; sleep 1
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"

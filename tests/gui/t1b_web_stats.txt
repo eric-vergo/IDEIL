@@ -1,0 +1,55 @@
+# The Project Stats page of a real blueprint site, in IDEiL's web view (WebKit) (tests/gui/t1b.sh flow `stats`;
+# a template: the runner fills in @NAME@ — the project, for the shots — and keeps the `#HEADLINE` lines for a site
+# whose project has a Comparator challenge (@THEOREM@ is its theorem), the `#NOHEADLINE` lines otherwise, and the
+# `#NUMBERS` lines with @NODES@ @FILES@ @LINES@ @DECLS@ — the counts the page must show — when the runner knows the
+# project). A copy of the project without .lake, a fake toolchain, engine off, the copy trusted, as t1b_web_nodeview.
+# The page is in the site's own left bar (Verso's table of contents), opens from there, shows the project's numbers
+# and its headline card (or the one-line hint), reads in light and in dark through Verso's own control, and links
+# to the Summary.
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 60000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
+web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')
+# the site's left bar has the page, and a press on its entry opens it
+expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
+web 1 click #toc a[href*="Project-Stats"]
+expect 20000 page 1 url ~ Project-Stats
+expect 20000 page 1 count .bp_project_stats = 1
+expect page 1 count .bp_stats_identity = 1
+expect page 1 count .bp_stats_progress .bp_stats_bar = 1
+expect page 1 count .bp_stats_size = 1
+expect page 1 count .bp_stats_build = 1
+expect page 1 count .bp_stats_trust .bp_stats_ledger = 1
+expect page 1 js document.querySelectorAll('.bp_stats_chapters tbody tr').length>0 = true
+#NUMBERS expect page 1 text .bp_stats_progress .bp_stats_lead ~ @NODES@
+#NUMBERS expect page 1 text [data-bp-stat="files"] .bp_stats_tile_value = @FILES@
+#NUMBERS expect page 1 text [data-bp-stat="lines"] .bp_stats_tile_value = @LINES@
+#NUMBERS expect page 1 text [data-bp-stat="declarations"] .bp_stats_tile_value = @DECLS@
+#HEADLINE # the headline card: the challenge's theorem, proved, on the standard axioms
+#HEADLINE expect page 1 count .bp_stats_band.bp_stats_headline = 1
+#HEADLINE expect page 1 text .bp_stats_theorem_name = @THEOREM@
+#HEADLINE expect page 1 attr data-bp-verdict .bp_stats_theorem = proved
+#HEADLINE expect page 1 count .bp_stats_headline_hint = 0
+#NOHEADLINE # no Comparator challenge: no card, the one-line hint
+#NOHEADLINE expect page 1 count .bp_stats_band.bp_stats_headline = 0
+#NOHEADLINE expect page 1 count .bp_stats_headline_hint = 1
+#NOHEADLINE expect page 1 text .bp_stats_headline_hint ~ Comparator challenge
+expect page 1 attr data-theme html = light
+expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_band')).backgroundColor.match(/\d+/g).slice(0,3).map(Number);return c[0]+c[1]+c[2]>600?'light':'dark'})() = light
+expect page 1 js document.scrollingElement.scrollWidth<=document.scrollingElement.clientWidth = true
+shot stats_@NAME@_light.png
+# Verso's own light / dark control turns the page dark
+web 1 click [data-verso-theme-toggle] [data-theme-choice="dark"]
+expect page 1 attr data-theme html = dark
+expect 5000 page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_band')).backgroundColor.match(/\d+/g).slice(0,3).map(Number);return c[0]+c[1]+c[2]>600?'light':'dark'})() = dark
+expect page 1 js (()=>{const t=getComputedStyle(document.querySelector('.bp_stats_lead')).color.match(/\d+/g).slice(0,3).map(Number);return t[0]+t[1]+t[2]>450?'light text':'dark text'})() = light text
+#HEADLINE expect page 1 attr data-bp-verdict .bp_stats_theorem = proved
+#NOHEADLINE expect page 1 count .bp_stats_headline_hint = 1
+shot stats_@NAME@_dark.png
+# the link to the Summary for the detailed breakdown
+web 1 click .bp_stats_summary_link a
+expect 20000 page 1 url ~ Blueprint-Summary
+expect 20000 page 1 count .bp_summary = 1
+quit
