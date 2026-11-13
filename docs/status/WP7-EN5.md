@@ -23,7 +23,11 @@ Branch `wt-en5` in `/Users/eric/Github/IDEIL-wt-en5` (from `ae46c73d`). Test cop
 - [x] Campaign 1 (lost with /tmp in the power cut; medians kept in the decision file).
 - [x] Campaign 2 after the reboot (large files done; small files and rok not re-measured, load 60-90): outputs in `.lake/en5-campaign/` (survives /tmp), copies
       `/tmp/en5-pnt`, `/tmp/en5-rok`; driver `/private/tmp/claude-501/en5/campaign.sh`.
-- [ ] GUI hidden-instance check, typing latency, idle CPU, worker memory.
-- [ ] Docs: decision file, manual (Environment, Engine chapter), FEATURES/PURITY rows.
+- [ ] GUI hidden-instance check, typing latency, idle CPU: not done (load 60-90 after the reboot); left
+      to the end-of-round batch. Worker memory from the CLI runs is in the decision file.
+- [x] Docs: decision file, manual (Environment, Engine chapter), PURITY row, WP-02 note.
 - [x] Main merged (`bfbf3a99`), build --wfail and test executables green after the power cut.
-- [ ] `bash scripts/qa.sh --quick` (the gate now; no accept.sh). Remove `IDEIL-wt-en5-base`, copies.
+- [x] Main `84f44692` merged; build --wfail green; engine suite 308/308 after the merge.
+- [ ] `qa.sh --quick` at load 80-90: QA FAIL only on load: unit (two UI timing checks), engine-unit
+      and pty (120 s / 900 s caps). Unbounded reruns: engine-unit 354/354 (282 s), pty 245 OK (1451 s).
+- [x] Baseline worktree and /tmp copies removed.
