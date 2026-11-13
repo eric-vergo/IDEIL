@@ -88,6 +88,10 @@ structure BuildPanel where
   sel : Option Nat := none
   /-- First output line shown; `none` follows the tail (or the selected entry). -/
   scroll : Option Nat := none
+  /-- (GUI) The hundredths of a point of the first line shown that the wheel scrolled out above
+  the body (below the line's height), while `scroll` is set (`subShown`): VS Code's Output view
+  scrolls by pixels. -/
+  scrollSub : Nat := 0
   deriving Repr, Inhabited
 
 namespace BuildPanel
@@ -118,6 +122,15 @@ def firstLine (p : BuildPanel) (body : Nat) : Nat :=
     match selLine? with
     | some l => if l + body > n then maxFirst else l - min l (body / 2)
     | none => maxFirst
+
+/-- The hundredths of a point the first line shown is scrolled out by in a body of `body` rows:
+`scrollSub` while `scroll` is set above the deepest first line (where the body shows whole
+lines), 0 otherwise. -/
+def subShown (p : BuildPanel) (body : Nat) : Nat :=
+  let n := p.data.lines.size
+  match p.scroll with
+  | some f => if f < n - min body n then p.scrollSub else 0
+  | none => 0
 
 /-- Draw the pane at column `x`, row `top`, `cols` wide and `h` rows high: the header row
 (` Build: <summary>` and the keys), then the output from `firstLine` on, the selected entry's

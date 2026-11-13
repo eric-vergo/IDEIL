@@ -100,6 +100,19 @@ def Layout.infoScrolledBy (l : Layout) (sub : Nat) : Layout :=
       { p with tiles := p.tiles.map fun t =>
           if t.name == "infoview" then { t with dy := sub } else t } }
 
+/-- `l` with its panel tile's cells drawn moved up by `sub` hundredths of a point (the part of a
+line the build output is scrolled by, `BuildPanel.subShown`), its first `fixed` rows (the button
+row over the output) kept in place. -/
+def Layout.panelScrolledBy (l : Layout) (sub fixed : Nat) : Layout :=
+  if sub == 0 then l else
+  { l with px := l.px.map fun p =>
+      { p with tiles := p.tiles.map fun t =>
+          if t.name == "panel" then { t with dy := sub, fixed } else t } }
+
+/-- The build output's rows in a panel `h` rows high (its header and button row taken off). -/
+def State.buildBodyRows (s : State) (h : Nat) : Nat :=
+  h - min h (1 + Panel.buttonRows s.panel.tab s.build.data.running)
+
 /-- Whether a tab of this kind scrolls by points with pixel chrome (VS Code's editor, diff editor
 and Markdown preview do): a text, diff or Markdown preview tab. The other kinds scroll by rows or
 not at all (Welcome scrolls by its own points, an image zooms, a web page scrolls itself). -/
@@ -137,6 +150,10 @@ def layout (s : State) : Layout :=
     |>.infoScrolledBy s.cur.info.subShown
     -- the row in part under the whole rows for the tabs that scroll by points
     |>.tailsFor s.cur.scrollsByPt ((s.otherCur?.map (·.scrollsByPt)).getD true)
+    -- and the build output's
+    |> fun l => if s.panel.tab != .build then l else
+      l.panelScrolledBy (s.build.subShown (s.buildBodyRows l.panel.h))
+        (Panel.buttonRows .build s.build.data.running)
   | none =>
   -- the gutter follows the line count, of the other group's tab too
   let go (p : LayoutPrefs) :=

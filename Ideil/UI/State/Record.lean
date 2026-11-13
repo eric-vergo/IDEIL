@@ -12,6 +12,7 @@ import Ideil.UI.State.Doc
 import Ideil.UI.Terminal
 import Ideil.UI.UiText
 import Ideil.UI.Wheel
+import Ideil.UI.SmoothScroll
 import Ideil.UI.RowScroll
 import Ideil.UI.TrustState
 import Ideil.UI.LibraryState
@@ -547,6 +548,13 @@ structure State where
   row's height, `Welcome.advancePt`), while `welcomeTop?` is the page's first row
   (`Welcome.subShown`). -/
   welcomeSub : Nat := 0
+  -- Smooth scrolling (`Ideil/UI/SmoothScroll.lean`, `RunSmooth.lean`)
+  /-- The `smoothScrolling` setting (VS Code's `editor.smoothScrolling`; Preferences: Toggle
+  Smooth Scrolling): with pixel chrome a wheel notch, and in the editor a key or a jump that
+  scrolls, ease to the target over 125 ms. Off unless switched on. -/
+  smoothScroll : Bool := false
+  /-- The eases in progress (`SmoothScroll.SmoothState`). -/
+  smooth : SmoothScroll.SmoothState := {}
 deriving Inhabited
 
 end Ideil.UI

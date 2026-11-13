@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Run
+import Ideil.UI.RunSmooth
 import Ideil.UI.ThemePreview.Kick
 import Ideil.UI.ThemeCheck.Depth
 
@@ -579,7 +580,8 @@ first (`WheelState.accept`). -/
 def update (s : State) (e : Event) : State × Array Cmd :=
   -- the wheel classifier sees each OS event once, before any surface takes it
   let s := match e with | .mouse m => { s with wheel := s.wheel.accept m } | _ => s
-  let (s', cmds) := s.updateCore e
+  -- with smooth scrolling on, the eases (`RunSmooth`); otherwise the reducer itself
+  let (s', cmds) := s.smoothStep (fun s e => s.updateCore e) e
   -- a visible sidebar lists its root
   let (s', cmds) := let (s'', c) := s'.treeKick; (s'', cmds ++ c)
   let (s', cmds) := let (s'', c) := s'.gitKick e cmds; (s'', cmds ++ c)
