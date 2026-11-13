@@ -5,7 +5,7 @@ Branch `wt-th2` in `../IDEIL-wt-th2`, from `fb7a1574`. Model: Opus.
 ## Plan
 
 1. Scan the painters: for every slot, which code draws it, in the GUI and in the terminal.
-2. `Ideil/UI/ThemeSlot.lean` (functions only): `Page` (the designer's tabs), `page`, `section`,
+2. `Ideil/UI/ThemeSlot.lean` (functions only): `Tab` (the designer's tabs), `tab`, `heading`,
    `Paints` (text / mark / surface / text on its own surface), `surfaces`, `drawnIn`, `drawn`,
    `guiOnly`, `tuiOnly`.
 3. `LeanTests/V2Theme.lean`: partition, surfaces, not-drawn set, per-front-end tags.
@@ -15,8 +15,9 @@ Branch `wt-th2` in `../IDEIL-wt-th2`, from `fb7a1574`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Painter scan
-- [ ] 2. Metadata
-- [ ] 3. Tests
-- [ ] 4. Docs
+- [x] 1. Painter scan (findings in `docs/decisions/WP7-TH2-slot-metadata.md`)
+- [x] 2. Metadata: `ThemeSlot.info` (one line per slot), `Tab`, `Paints`, `FrontEnd`, `Reach`
+- [x] 3. Tests: 9 `TH2:` checks in `LeanTests/V2Theme.lean`; `ideil-gui-test` 3611 passed, 0
+      failed; a mutation (one drawn slot marked undrawn) fails 4 of them
+- [x] 4. Docs: THEMES.md, the themes chapter, decision file, API pages
 - [ ] 5. Gate and merge
