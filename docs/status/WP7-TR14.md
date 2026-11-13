@@ -26,4 +26,8 @@ Branch `wt-tr14` in `../IDEIL-wt-tr14`, from `e5c2be6d`. Model: Opus.
       one Problems row, status bar ⚠ 1).
 - [x] 6. Docs: SECURITY S-10, BUGS, FEATURES, decision file `docs/decisions/WP7-TR14-markers.md`, guide
       (Editing), architecture (Term, UiViews), API pages
+- [x] 6b. Cost: the scan keeps no per-line counts for a document without flagged characters; a byte check
+      without allocation before the character scan. Unit `highlight: 50k lines` row, parent build (refresh
+      off) against the branch, same minutes, load 42-47: first frame 127-134 ms wall (130 ms CPU) both;
+      frame after a keystroke 0-1 ms both. Ten first scans of 50k lines 70 ms CPU (load 44).
 - [ ] 7. Gate: `qa.sh --quick`; merge main

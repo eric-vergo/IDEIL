@@ -112,16 +112,20 @@ def describe (c : Char) : String :=
     (b == 0xE2 && c == 0x80 && ((0x8B ≤ d && d ≤ 0x8F) || (0xAA ≤ d && d ≤ 0xAE))) ||
     (b == 0xE2 && c == 0x81 && ((0xA0 ≤ d && d ≤ 0xA4) || (0xA6 ≤ d && d ≤ 0xA9)))
 
-/-- Whether a flagged character starts at a byte of `s` from `i` on, `n` its byte size. -/
-private def holdsFrom (s : String) (n i : Nat) : Bool :=
-  if i + 1 < n then startsAt s i || holdsFrom s n (i + 1) else false
-termination_by n - i
+/-- Whether a flagged character starts at a byte of `s` from `i` on. Bytes below `0xD8` (every
+ASCII byte and every continuation byte) are passed over with one read. -/
+private def holdsFrom (s : String) (i : Nat) : Bool :=
+  if h : i < s.utf8ByteSize then
+    if s.getUTF8Byte ⟨i⟩ h < 0xD8 then holdsFrom s (i + 1)
+    else startsAt s i || holdsFrom s (i + 1)
+  else false
+termination_by s.utf8ByteSize - i
 
 /-- Whether `line` holds a flagged character, read from its UTF-8 bytes (`D8 9C` U+061C;
 `E2 80 8B`–`8F`, `E2 80 AA`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`A9`; `EF BB BF` U+FEFF): a loop
 over the bytes with no allocation, so a line without any (nearly every line, Unicode notation
 included) costs one pass over its bytes. -/
-def mayHold (line : String) : Bool := holdsFrom line line.utf8ByteSize 0
+def mayHold (line : String) : Bool := holdsFrom line 0
 
 /-- How many flagged characters `line` holds. -/
 def lineCount (line : String) : Nat :=
@@ -151,7 +155,7 @@ deriving BEq, Repr, Inhabited
 structure Scan where
   /-- The lines `counts` describes. -/
   snap : Array String := #[]
-  /-- How many flagged characters each line of `snap` holds. -/
+  /-- How many flagged characters each line of `snap` holds; empty when none does. -/
   counts : Array Nat := #[]
   /-- The summary: `none` when no line holds a flagged character. -/
   found : Option Found := none
@@ -174,8 +178,11 @@ def summarize (lines : Array String) (counts : Array Nat) : Option Found := Id.r
   return some { count := total, line := l, col, first }
 
 /-- `c` brought up to `lines`: the lines before the first changed one and after the last changed
-one keep their counts (equal strings compare by pointer first, so an unchanged document costs one
-comparison per line); the lines between are read again. -/
+one are not read again (equal strings compare by pointer first, so an unchanged document costs
+one comparison per line); the lines between are. A document without any flagged character (nearly
+every one) keeps no per-line counts, so an edit costs the comparisons and the changed lines. With
+some, the counts of the changed lines are replaced and the summary updated from them, unless the
+first flagged character was among them or after them. -/
 def update (c : Scan) (lines : Array String) : Scan := Id.run do
   let old := c.snap
   let on := old.size
@@ -186,15 +193,25 @@ def update (c : Scan) (lines : Array String) : Scan := Id.run do
   if a == on && a == nn then return c
   let mut k := 0
   while a + k < m && old[on - 1 - k]! == lines[nn - 1 - k]! do k := k + 1
+  let mid := (lines.extract a (nn - k)).map lineCount
+  let midTotal := mid.foldl (· + ·) 0
+  let some f := c.found
+    | if midTotal == 0 then return { snap := lines }
+      -- the first flagged characters: count every line (the changed ones are all of them when
+      -- nothing was kept)
+      let counts := if a == 0 && k == 0 then mid else lines.map lineCount
+      return { snap := lines, counts, found := summarize lines counts }
+  let total := (f.count + midTotal) - (c.counts.extract a (on - k)).foldl (· + ·) 0
   let counts := if on == nn then Id.run do
-      -- the usual edit: the same number of lines, the changed ones written in place
+      -- the same number of lines: the changed ones written in place
       let mut cs := c.counts
-      for i in [a:nn - k] do cs := cs.set! i (lineCount lines[i]!)
+      for h : j in [0:mid.size] do cs := cs.set! (a + j) mid[j]
       return cs
-    else
-      c.counts.extract 0 a ++ (lines.extract a (nn - k)).map lineCount ++
-        c.counts.extract (on - k) on
-  return { snap := lines, counts, found := summarize lines counts }
+    else c.counts.extract 0 a ++ mid ++ c.counts.extract (on - k) on
+  if total == 0 then return { snap := lines }
+  -- the first one is before the changed lines: it stays where it is
+  let found := if f.line < a then some { f with count := total } else summarize lines counts
+  return { snap := lines, counts, found }
 
 /-- The scan of `lines` from nothing. -/
 def ofLines (lines : Array String) : Scan := ({} : Scan).update lines

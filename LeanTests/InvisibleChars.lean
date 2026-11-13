@@ -177,10 +177,14 @@ def scanChecks (check : Check) : IO Unit := do
   check "Scan: an edit that removes the first moves the summary on"
     (sc2.found == some { count := 2, line := 3, col := 1, first := '\u200B' }) s!"{repr sc2.found}"
   let inserted := #["\u2066x"] ++ edited
+  let cleaned' := #["plain", "ab", "plain", "cd", "plain"]
   let sc3 := sc2.update inserted
   check "Scan: an inserted line before the others"
     (sc3.found == some { count := 3, line := 0, col := 0, first := '\u2066' } &&
       sc3.counts.size == inserted.size) s!"{repr sc3.found}"
+  let sc4 := (sc3.update cleaned').update edited
+  check "Scan: flagged characters again after a clean document"
+    (sc4.found == (Invisible.Scan.ofLines edited).found && sc4.found.isSome) s!"{repr sc4.found}"
   check "Scan: the same as a scan from nothing"
     (sc3.found == (Invisible.Scan.ofLines inserted).found &&
       sc3.counts == (Invisible.Scan.ofLines inserted).counts) ""
@@ -191,22 +195,22 @@ def scanChecks (check : Check) : IO Unit := do
       ((List.range 0x10000).all fun n =>
         Invisible.mayHold (Char.ofNat n).toString == Invisible.isFlagged (Char.ofNat n))) ""
   let cleaned := #["plain", "plain"]
-  check "Scan: a clean document has no summary" ((sc3.update cleaned).found == none) ""
+  check "Scan: a clean document has no summary and keeps no counts"
+    ((sc3.update cleaned).found == none && (sc3.update cleaned).counts.isEmpty) ""
 
-/-- The frame's cost of the scan on a 50,000-line document of Lean text with Unicode notation:
-ten first scans, then 100 frames of an unchanged document and 100 of a document with one line
-edited (CPU milliseconds, printed, not checked: the numbers depend on the machine's load). -/
+/-- The cost of the scan on a 50,000-line document of Lean text with Unicode notation: ten first
+scans, then 100 frames of an unchanged document (CPU milliseconds, printed, not checked: the
+numbers depend on the machine's load). The frame after a keystroke is measured with the rest of
+the frame by the unit suite's `highlight: 50k lines` row. -/
 def scanTiming : IO Unit := do
   let lines : Array String := (Array.range 50000).map fun i =>
     s!"theorem t{i} (a b : ℕ) : a + b = b + a := by omega -- ∀ x, x ∈ s"
   let (sc, first, _) ← LeanTests.Support.timedPure fun _ =>
     (List.range 10).foldl (fun _ k => Invisible.Scan.ofLines (lines.set! k "")) {}
   let (n1, same, _) ← LeanTests.Support.timedPure fun _ =>
-    (List.range 100).foldl (fun n _ => n + (sc.update lines).counts.size) 0
-  let (n2, edited, _) ← LeanTests.Support.timedPure fun _ =>
-    (List.range 100).foldl (fun n k => n + (sc.update (lines.set! (25000 + k) "x")).counts.size) 0
+    (List.range 100).foldl (fun n _ => n + (sc.update lines).snap.size) 0
   IO.println s!"Invisible scan, 50k lines (CPU): ten first scans {first} ms; 100 frames unchanged \
-    {same} ms; 100 frames with one line edited {edited} ms ({sc.counts.size + n1 + n2} lines)"
+    {same} ms ({n1} lines)"
 
 /-- Part 4. -/
 def afterFix (check : Check) : IO Unit := do
