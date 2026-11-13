@@ -1565,7 +1565,7 @@ file := "QA-and-review-tools"
   transcript written (`docs/decisions/WP7-EN1-lean-beam.md`). Why not Lean: Python, not Lean: a
   throwaway experiment that drives a foreign server from outside IDEiL with the standard library
   only. Licence: Apache-2.0. Defines `Child`, `tree_rss`, `find`, `short`, `timed`, `lsp_probe`,
-  `mcp_call`, `mcp_probe`, `main`.
+  `crash_worker`, `mcp_call`, `mcp_probe`, `main`.
 
 : `docs/research/round7/en1/evidence/**` (data)
 

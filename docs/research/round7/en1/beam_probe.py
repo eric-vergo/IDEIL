@@ -275,11 +275,37 @@ def lsp_probe(root, out, cmd):
                                          "position": use_pos}, timeout=20),
     ]
     res["rss_end_kib"], res["procs_end"] = tree_rss(ch.proc.pid)
+    res["crash"] = crash_worker(ch, u, doc, use_pos, new)
     res["server_requests"] = [r.get("method") for r in ch.server_requests]
     ms, _ = ch.request("shutdown", None, 30)
     ch.notify("exit", None)
     res["shutdown_ms"] = ms
     res["exit_code"] = ch.stop()
+    return res
+
+
+def crash_worker(ch, u, doc, pos, text):
+    """Kill the file worker of `u` with SIGKILL, then ask for a hover, send an edit (version 3)
+    and wait for its diagnostics: what the server answers at each step."""
+    _, procs = tree_rss(ch.proc.pid)
+    pids = subprocess.run(["pgrep", "-f", "--worker " + u], capture_output=True,
+                          text=True).stdout.split()
+    pids = [int(p) for p in pids if int(p) in {q["pid"] for q in procs}]
+    res = {"killed": pids}
+    for p in pids:
+        os.kill(p, 9)
+    time.sleep(1)
+    n0 = len(ch.notes)
+    res["hover_after_kill"] = timed(ch, "textDocument/hover", {"textDocument": doc,
+                                                              "position": pos}, timeout=30)
+    ch.notify("textDocument/didChange", {"textDocument": {"uri": u, "version": 3},
+                                         "contentChanges": [{"text": text + "\n"}]})
+    res["wait_after_edit"] = timed(ch, "textDocument/waitForDiagnostics",
+                                   {"uri": u, "version": 3}, timeout=120)
+    res["hover_after_edit"] = timed(ch, "textDocument/hover", {"textDocument": doc,
+                                                              "position": pos}, timeout=30)
+    res["notes"] = [short(n, 400) for _, n in ch.notes[n0:]
+                    if n.get("method") != "$/lean/fileProgress"]
     return res
 
 
