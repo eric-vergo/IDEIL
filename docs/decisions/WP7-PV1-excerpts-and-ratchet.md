@@ -71,8 +71,13 @@ lower. So:
   source is gone is ignored), not from the API pages (which list 4,120 public declarations and no
   constructors). Lean's own constants are not counted (`{name}` accepts them, but the ratchet is about
   IDEiL's names).
-- Counts on the branch's base: 326 plain spans in 51 chapters (env 136, file 123, cfun 8, module 9,
-  name 50); `manual/Manual/Guide/Environment.lean` alone has 106 (its variable tables).
+- **C functions count only with an underscore in the name**: the ledger also lists file-local helpers
+  (`where`, `find`, `has`, `fail`), which in prose are nearly always English or Lean (`where` was the
+  first false hit, in the new chapter). The role itself accepts every ledger function of a C or
+  Objective-C file.
+- Counts with this package's chapter added: 318 plain spans in 52 chapters (env 136, file 123, cfun 0,
+  module 9, name 50); `manual/Manual/Guide/Environment.lean` alone has 106 (its variable tables). The
+  gated chapter, "The Manual and Its Checks", is at 0 of every kind.
 
 ## The checks that renames fail
 `manual/tests/RoleChecks.lean`, elaborated by the docs build with `lake env lean` after the manual's
