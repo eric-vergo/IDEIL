@@ -30,7 +30,8 @@ From left to right, an IDEiL window holds:
 : The side bar
 
   The *Explorer* (the folder's files) with an *Outline* of the active file below it. The
-  activity bar at its edge switches to *Search*, *Source Control* and *Blueprint*.
+  activity bar at its edge switches to *Search*, *Source Control* and *Blueprint*, and opens the
+  *Documentation*.
   {kbd}[Cmd-B] shows or hides the side bar.
 
 : The editor groups

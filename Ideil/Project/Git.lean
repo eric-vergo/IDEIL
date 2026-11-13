@@ -24,7 +24,8 @@ that file can name programs for git to run. What IDEiL starts on its own — `st
 * every call gets `-c core.fsmonitor=false` (no file system monitor program or daemon);
 * `diff` and `show` get `--no-textconv` (and `diff` keeps `--no-ext-diff`): no diff driver program;
 * `status` gets `--ignore-submodules=dirty`, so git starts no `status` inside a submodule, whose
-  own configuration is not looked at;
+  own configuration is not looked at, except in a folder the user trusted (`fullSubmodules`,
+  `Ideil.UI.Trust.fullSubmodules`), where a submodule's own changes are marked too;
 * every filter driver that the repository's configuration (scope `local` or `worktree`) defines
   is switched off for the call (`-c filter.<name>.clean=` and the same for `smudge`, `process`,
   and `required=false`): its names come from `git config --show-scope --name-only --get-regexp`,
@@ -81,14 +82,16 @@ def filterOffArgs (n : String) : Array String :=
 
 /-- The full arguments of a call IDEiL makes on its own (`args` starts with the subcommand),
 given the repository's filter drivers (`localFilters`); `none` when a driver's name cannot be
-switched off, and then the call is not made. See the module docstring for what is added. -/
-def guardedArgs (filters : Array String) (args : Array String) : Option (Array String) :=
+switched off, and then the call is not made. `fullSubmodules` (a trusted folder) leaves out
+`--ignore-submodules=dirty`. See the module docstring for what is added. -/
+def guardedArgs (filters : Array String) (args : Array String) (fullSubmodules : Bool := false) :
+    Option (Array String) :=
   if !filters.all filterNameOk then none
   else
     let sub := args.getD 0 ""
     let extra : Array String :=
       if sub == "diff" || sub == "show" then #["--no-textconv"]
-      else if sub == "status" then #["--ignore-submodules=dirty"]
+      else if sub == "status" && !fullSubmodules then #["--ignore-submodules=dirty"]
       else #[]
     let cmd := if args.isEmpty then #[] else #[sub] ++ extra ++ args.extract 1 args.size
     some (baseArgs ++ filters.flatMap filterOffArgs ++ cmd)
@@ -109,21 +112,24 @@ def spawn (root : System.FilePath) (argv : Array String) : IO (Option Ideil.Rt.I
 /-- Run `git args` in `root` as a call IDEiL makes on its own (`guardedArgs`): first the
 repository's filter drivers are read (configuration only), then the call is made with them
 switched off. `none` when git could not be started, timed out, the drivers could not be read, or
-one of them cannot be switched off. -/
-def git (root : System.FilePath) (args : Array String) : IO (Option Ideil.Rt.IO.Output) := do
+one of them cannot be switched off. `fullSubmodules` as for `guardedArgs`. -/
+def git (root : System.FilePath) (args : Array String) (fullSubmodules : Bool := false) :
+    IO (Option Ideil.Rt.IO.Output) := do
   let some c ← spawn root
       (baseArgs ++ #["config", "-z", "--show-scope", "--name-only", "--get-regexp", "^filter\\."])
     | return none
   -- 1: no filter entry at all; anything else but 0 is a failure, and then nothing runs
   if c.exitCode != 0 && c.exitCode != 1 then return none
   let filters := if c.exitCode == 0 then localFilters c.stdout else #[]
-  let some argv := guardedArgs filters args | return none
+  let some argv := guardedArgs filters args fullSubmodules | return none
   spawn root argv
 
 /-- `git status --porcelain=v1 -z -b` in `root`: the branch (`HEAD@abc1234` when detached) and
-the marked paths below `root` (absolute). `none`: not a repository, or git failed. -/
-def status (root : System.FilePath) : IO (Option (String × Array (System.FilePath × GitMark))) := do
-  let some o ← git root #["status", "--porcelain=v1", "-z", "-b"] | return none
+the marked paths below `root` (absolute). `none`: not a repository, or git failed.
+`fullSubmodules` (a trusted folder) also marks a submodule with changes inside it. -/
+def status (root : System.FilePath) (fullSubmodules : Bool := false) :
+    IO (Option (String × Array (System.FilePath × GitMark))) := do
+  let some o ← git root #["status", "--porcelain=v1", "-z", "-b"] fullSubmodules | return none
   if o.exitCode != 0 then return none
   let pfx : String := match ← git root #["rev-parse", "--show-prefix"] with
     | some p => if p.exitCode == 0 then p.stdout.trimAscii.toString else ""

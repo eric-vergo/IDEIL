@@ -89,6 +89,8 @@ def main (args : List String) : IO UInt32 := do
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
   if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
   if args == ["--help"] then IO.println usage; return 0
+  -- this thread runs the editor's loop: it draws and answers input (`Ideil.Rt.Qos`)
+  discard <| Ideil.Rt.Qos.setSelf .userInteractive
   if let "--viewer" :: url :: _ := args then IO.Process.exit (← viewerMain url).toUInt8
   launchTrace "main"  -- the launch's phases with IDEIL_GUI_TRACE=1
   Launch.cleanStale  -- per-process files of killed instances, a day old

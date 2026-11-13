@@ -50,6 +50,8 @@ tag := "api-Ideil.UI.PxSide-defs"
 
 {apiDecl Ideil.UI.PxSide.cpSection}
 
+{apiDecl Ideil.UI.PxSide.cpLibrary}
+
 {apiDecl Ideil.UI.PxSide.Item.key}
 
 {apiDecl Ideil.UI.PxSide.Item.icon}

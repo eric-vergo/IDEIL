@@ -35,6 +35,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.supervisedDetail}
 
+{apiDecl Ideil.UI.EngineBridge.refsWaitMessage}
+
 {apiDecl Ideil.UI.EngineBridge.stallMs}
 
 {apiDecl Ideil.UI.EngineBridge.supervisedStalled}

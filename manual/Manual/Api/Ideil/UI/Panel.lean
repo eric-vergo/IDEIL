@@ -45,6 +45,8 @@ tag := "api-Ideil.UI.Panel-defs"
 
 {apiDecl Ideil.UI.Problem.row}
 
+{apiDecl Ideil.UI.RefEntry.staleMark}
+
 {apiDecl Ideil.UI.RefEntry.row}
 
 {apiDecl Ideil.UI.PanelState.setReferences}

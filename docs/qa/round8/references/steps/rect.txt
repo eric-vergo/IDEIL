@@ -1,0 +1,16 @@
+# Find All References on RectangleBorder (Rectangle.lean:40) asked while the file is still being checked: the
+# request waits, then lists the uses in every built module.
+resize 1440 900 pt
+expect 60000 tab = Rectangle.lean
+menu Go Go to Line…
+type 40:6
+key Enter
+menu Go Find All References
+expect 60000 message ~ Finding references when the file is checked
+probe message
+expect 1800000 refcount != 0
+probe message
+probe refcount
+probe refs
+shot refs.png
+quit

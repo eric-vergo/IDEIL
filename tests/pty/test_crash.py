@@ -6,7 +6,10 @@ A fatal signal must restore the terminal (canonical mode, echo, the main screen)
 recovery copy of a dirty buffer into the settings folder's `recover/` (mode 0600, nothing beside the
 file); a clean buffer writes none. The terminal's stderr log is kept in the per-user temporary
 folder, never in the shared /tmp, and a link planted at its name is not followed; the same for the
-GUI's log (`IDEIL_GUI_STDERR=log`). A stack overflow in the embedded engine
+GUI's log (`IDEIL_GUI_STDERR=log`). With no settings folder (`IDEIL_HOME=off`, or no `HOME`) the
+recovery copies go to the per-user temporary folder (`<TMPDIR>/ideil-recover/`, never the shared
+/tmp): written, found again and restored after a kill, removed on save and on a clean quit, and a
+link planted at the folder's name is refused. A stack overflow in the embedded engine
 aborts the process but leaves the tty restored and the edit kept, and in the supervised engine ends
 only the worker. The `#eval` and size guards pick the external engine, and a runaway `#eval` is
 stopped by an engine restart (Ctrl-R) or by the supervisor replacing the stuck worker.
@@ -19,6 +22,7 @@ repository.
 """
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -29,7 +33,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, ROOT, recovery_path  # noqa: E402
+from harness_py import App, ROOT, SCRATCH_HOME, recovery_path  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 LEAVE_ALT = b"\x1b[?1049l"
@@ -485,6 +489,159 @@ class StderrLogTest(unittest.TestCase):
         self.logs("ideil-gui-stderr", pid)
         self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-shared")))
         self.assertFalse(os.path.lexists(os.path.join(self.tmp, "target-user")))
+
+
+class NoSettingsRecoveryTest(unittest.TestCase):
+    """Recovery copies with no settings folder: in the per-user temporary folder."""
+
+    def setUp(self):
+        """A project folder with one file and a private temporary folder (`T`, mode 0700)."""
+        self.tmp = tempfile.mkdtemp(prefix="ideil-tr4b-")
+        self.proj = os.path.join(self.tmp, "proj")
+        os.makedirs(self.proj)
+        self.path = os.path.join(self.proj, "n.lean")
+        with open(self.path, "w") as f:
+            f.write("def a := 1\n")
+        self.tdir = os.path.join(self.tmp, "T")
+        os.makedirs(self.tdir, mode=0o700)
+        self.apps, self.extra = [], []
+        self.tmp_before = set(os.listdir("/tmp"))
+
+    def tearDown(self):
+        """Close every app; remove the scratch folder and any copy a test left elsewhere."""
+        for a in self.apps:
+            a.close()
+        for p in self.extra:
+            if os.path.lexists(p):
+                os.remove(p)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def open(self, env, cols=100, rows=24):
+        """Start the app on the file with `env` plus IDEIL_RECOVERY=on and no engine."""
+        a = App(self.path, cols, rows, env=dict(env, IDEIL_RECOVERY="on", IDEIL_ENGINE="off"))
+        self.apps.append(a)
+        a.wait_start(r"IDEiL  ")
+        return a
+
+    def edit_until_copied(self, env):
+        """Edit the file without saving and wait until its copy is written; the copy's path."""
+        copy = recovery_path(self.path, env)
+        self.assertIsNotNone(copy)
+        a = self.open(env)
+        a.send_keys("-- unsaved")
+        a.wait_for(r"n\.lean\*")
+        a.wait_until(lambda x: os.path.exists(copy), "the recovery copy written", 10)
+        return a, copy
+
+    def assert_nowhere_else(self, copy):
+        """Nothing beside the file, nothing in the scratch home, nothing new in /tmp itself."""
+        self.assertEqual(sorted(os.listdir(self.proj)), ["n.lean"], "nothing beside the file")
+        name = os.path.basename(copy)
+        found = [os.path.join(d, f) for d, _, fs in os.walk(SCRATCH_HOME) for f in fs if f == name]
+        self.assertEqual(found, [], "nothing in the home directory")
+        new = set(os.listdir("/tmp")) - self.tmp_before
+        self.assertEqual([n for n in new if "recover" in n or n == name], [], "nothing in /tmp")
+
+    def check_case(self, env):
+        """Edit, wait for the copy, SIGKILL; the copy is in `<TMPDIR>/ideil-recover/` (0700 /
+        0600) and nowhere else; opened again the file offers it, naming where it is; Restore from
+        Recovery Copy brings the text back; a save removes the copy."""
+        a, copy = self.edit_until_copied(env)
+        self.assertEqual(os.path.dirname(copy),
+                         os.path.join(os.path.realpath(self.tdir), "ideil-recover"))
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        with open(copy) as f:
+            self.assertEqual(f.read(), "-- unsaveddef a := 1\n")
+        self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.dirname(copy)).st_mode & 0o777, 0o700)
+        self.assert_nowhere_else(copy)
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "def a := 1\n")
+        b = self.open(env, cols=320)
+        b.wait_for(r"Recovery copy from a crash: File: Restore from Recovery Copy")
+        b.wait_for(re.escape("(the copy: %s, in the temporary folder until a restart)" % copy))
+        b.send_keys("<F1>Restore from Recovery Copy<Enter>")
+        b.wait_for(r"Restored n\.lean")
+        b.send_keys("<C-s>")
+        b.wait_for(r"Saved")
+        b.wait_until(lambda x: not os.path.exists(copy), "the copy removed on save", 5)
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "-- unsaveddef a := 1\n")
+        self.assert_nowhere_else(copy)
+
+    def test_ideil_home_off(self):
+        """IDEIL_HOME=off: the copy in the per-user temporary folder, offered and restored."""
+        self.check_case({"IDEIL_HOME": "off", "TMPDIR": self.tdir})
+
+    def test_no_home(self):
+        """HOME unset: the copy in the per-user temporary folder, offered and restored."""
+        self.check_case({"HOME": None, "IDEIL_HOME": None, "TMPDIR": self.tdir})
+
+    def test_clean_quit_removes_copy(self):
+        """Quitting and discarding the edit removes the copy in the temporary folder."""
+        env = {"IDEIL_HOME": "off", "TMPDIR": self.tdir}
+        a, copy = self.edit_until_copied(env)
+        a.send_keys("<C-q>")
+        a.wait_for(r"Unsaved changes in n\.lean")
+        a.send_keys("<C-q>")
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertFalse(os.path.exists(copy), "the copy removed on a clean quit")
+
+    def test_shared_tmp_not_used(self):
+        """TMPDIR=/tmp (shared, other users may write it): the copy goes to the per-user folder
+        the system names instead, never into /tmp."""
+        env = {"IDEIL_HOME": "off", "TMPDIR": "/tmp"}
+        user = subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True,
+                              text=True).stdout.strip()
+        self.assertTrue(user, "the system names a per-user temporary folder")
+        copy = recovery_path(self.path, env)
+        self.extra.append(copy)
+        self.assertEqual(os.path.dirname(copy),
+                         os.path.join(os.path.realpath(user), "ideil-recover"))
+        a, _ = self.edit_until_copied(env)
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
+        self.assertFalse(os.path.lexists("/tmp/ideil-recover"))
+        self.assertFalse(os.path.lexists("/private/tmp/ideil-recover"))
+        self.assert_nowhere_else(copy)
+
+    def test_harness_gives_own_tmpdir(self):
+        """A launch without a settings folder and without a TMPDIR of the test's gets this run's
+        scratch temporary folder (tests/pty/harness_py.py), so no run sees another's copies."""
+        copy = recovery_path(self.path, {"IDEIL_HOME": "off"})
+        self.assertTrue(copy.startswith(os.path.realpath(SCRATCH_HOME) + "/"), copy)
+        a = self.open({"IDEIL_HOME": "off"})
+        a.send_keys("-- unsaved")
+        a.wait_until(lambda x: os.path.exists(copy), "the copy in the run's folder", 10)
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        os.remove(copy)
+
+    def test_planted_link_refused(self):
+        """A link planted at `<TMPDIR>/ideil-recover`: no copy is written through it and no copy is
+        offered from its target."""
+        env = {"IDEIL_HOME": "off", "TMPDIR": self.tdir}
+        target = os.path.join(self.tmp, "elsewhere")
+        os.makedirs(target, mode=0o700)
+        os.symlink(target, os.path.join(self.tdir, "ideil-recover"))
+        copy = os.path.join(target, os.path.basename(recovery_path(self.path, env)))
+        a = self.open(env)
+        a.send_keys("-- unsaved")
+        a.wait_for(r"n\.lean\*")
+        time.sleep(3.5)  # the copy is due two seconds after the edit
+        self.assertEqual(os.listdir(target), [], "nothing written through the link")
+        a.signal(signal.SIGKILL)
+        a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
+        self.assertTrue(os.path.islink(os.path.join(self.tdir, "ideil-recover")))
+        self.assertEqual(sorted(os.listdir(self.proj)), ["n.lean"])
+        with open(copy, "w") as f:  # a copy in the link's target is not offered either
+            f.write("planted\n")
+        b = self.open(env)
+        b.wait_for(r"n\.lean")
+        time.sleep(0.5)
+        self.assertNotIn("Recovery copy", "\n".join(b.screen.display))
 
 
 if __name__ == "__main__":

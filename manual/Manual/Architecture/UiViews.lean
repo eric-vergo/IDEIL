@@ -76,6 +76,53 @@ pointer. With pixel chrome the GUI also keeps each pane's size in points, becaus
 the cell size and the panes should keep their size on screen; the state keeps the two in step, and
 the layout hands the points to the pixel layout only while the cells shown are the preference's.
 
+# The Split View
+%%%
+tag := "arch-ui-views-splitview"
+%%%
+
+{name}`Ideil.UI.SplitView` is VS Code's layout of a row or a column of panes, ported from Code-OSS's
+`splitview.ts` (MIT; the module's references and `docs/THIRD-PARTY.md` name the files and the
+commit). Each view has a minimum, an optional maximum, a priority and a snap flag. When the
+container changes size ({name}`Ideil.UI.SplitView.layout`), the change goes to the High views
+first and to the Low views last, each clamped to its limits, so in the workbench row (activity
+bar fixed, side bar Low with 170 points and snap, editor High with 220, infoview Low with 170) a
+window resize moves only the editor's right edge until the editor is at its minimum. A
+proportional split view (the editor groups) keeps each view's saved share instead, so a split's
+ratio survives any window size. A dragged sash ({name}`Ideil.UI.SplitView.dragTo`) moves the views
+on both sides of it, and dragging a snap view more than half its minimum below that minimum hides
+it with its size remembered; {name}`Ideil.UI.SplitView.setViewVisible` hides and shows a view at
+the size it had. Code-OSS lets the views overflow a container smaller than their minimums;
+{name}`Ideil.UI.SplitView.layoutFit` hides snap views instead, and shows them again when there is
+room. The unit is the caller's: points in the GUI, cells in the terminal.
+
+```lean (name := uiSplitEx)
+open Ideil.UI SplitView in
+#eval do
+  let row := SplitView.ofViews
+    [(Part.activityBar 48, 48), (Part.sideBar, 196),
+     (Part.editorW, 1256)] 1500
+  for w in [1500, 900, 460, 400] do
+    IO.println s!"{w}: {(row.layout w).sizes}"
+  let fit := row.layoutFit 400
+  IO.println s!"400, fitted: {fit.sizes}"
+```
+
+```leanOutput uiSplitEx
+1500: [48, 196, 1256]
+900: [48, 196, 656]
+460: [48, 192, 220]
+400: [48, 170, 220]
+400, fitted: [48, 0, 352]
+```
+
+The module is written for proof: folds over lists and structural recursion, natural-number sizes,
+exact proportions. Its tests check, over generated split views, the properties a proof would
+state: every view within its limits, the sizes summing to the container whenever the limits
+allow, a resize that changes only the High view while it stays within its limits, a layout to
+another size and back that returns the first sizes when nothing was clamped, and a proportional
+layout that depends only on the saved proportions.
+
 # Drawing a Frame
 %%%
 tag := "arch-ui-views-render"
@@ -225,6 +272,11 @@ tag := "arch-ui-views-modules"
 
   The umbrella; `Rect` in cells and `PxRect` in points; the preferences, `Layout.compute`, the hit
   regions and the composition into the pixel layout.
+
+: {api}`Ideil.UI.Layout.SplitView`
+
+  VS Code's split-view layout of a row or a column of panes, in any unit: layout by priority or
+  proportion, sash drags with snap, hidden views with their cached size, the workbench part table.
 
 : {api}`Ideil.UI.State.Layout`, {api}`Ideil.UI.State.Frame`, {api}`Ideil.UI.State.TabStrip`
 

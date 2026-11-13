@@ -57,7 +57,8 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
       loc := { loc with navSeen := r.id }
       br.loc.set loc
       if !r.auto then
-        let what := if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})"
+        let what := if loc.restricted then "(restricted mode)"
+          else if !s.cur.lang.hasEngine then s!"({s.cur.lang.name})"
           else if s.cur.isUntitled then "(untitled: save it first)" else "(read-only)"
         nav := #[{ path := some loc.path, message := some s!"No engine for this file {what}",
                    symbols := if r.kind == .symbols then some (r.id, #[]) else none,
@@ -65,15 +66,18 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
   if loc.noEngineShown then return nav
   br.loc.set { loc with noEngineShown := true }
   -- an untitled tab gets its engine once saved
-  let why := if !s.cur.lang.hasEngine then s!"{s.cur.lang.name}"
+  let why := if loc.restricted then "restricted"
+    else if !s.cur.lang.hasEngine then s!"{s.cur.lang.name}"
     else if s.cur.isUntitled then "untitled"
     else if s.readOnly then "read-only" else "unreadable"
-  let label := if !s.cur.lang.hasEngine then "engine: -" else s!"engine: - ({why})"
+  let label := if !s.cur.lang.hasEngine && !loc.restricted then "engine: -"
+    else s!"engine: - ({why})"
+  let note := if loc.restricted then s!"({Trust.refusal .engine})" else s!"({why} file; no engine)"
   return #[{ path := some loc.path, engineLabel := some label,
              kernelLabel := some "kernel: -", checkLabel := some "check: -", diagnostics :=
                some #[],
-             goalsText := some #[s!"({why} file; no engine)"],
-             goals := some ({ note? := some s!"({why} file; no engine)" }, s.buf.cur) }] ++ nav
+             goalsText := some #[note],
+             goals := some ({ note? := some note }, s.buf.cur) }] ++ nav
 
 /-- The label's ` L42` (1-based) while elaboration is at 0-based line 41; nothing when
 idle, when the line is unknown or after an error. -/
@@ -87,6 +91,9 @@ def supervisedDetail (label : String) : String :=
   match label.splitOn " (pid " with
   | _ :: rest :: _ => s!" (pid {rest}"
   | _ => ""
+
+/-- The message while a references request waits for the file to be checked. -/
+def refsWaitMessage : String := "Finding references when the file is checked…"
 
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
@@ -399,10 +406,24 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         loc := { loc with navFirstSeen := some (r.id, first) }
         let waited := r.kind != .completion || now ≥ first + 150
         let ready := waited && !(← br.sh.opBusy.get) && loc.pending.isNone && err.isNone
-        if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
+        if r.kind == .references && busy then
+          -- references wait until the file is checked: the engine's answer covers only the
+          -- finished prefix until then, and an empty one would read as "no references"; the
+          -- request is kept here, as automatic requests take the slot meanwhile
+          loc := { loc with navSeen := r.id, refsWaiting := some r }
+          if !r.auto then navOut0 := navOut0.push { message := some refsWaitMessage }
+        else if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
           if let some eng := eng? then
             loc := { loc with navSeen := r.id }
             startNav br eng r (← br.sh.opEpoch.get) (goalWidth := gwidth)
+  -- 6b. the references request kept while the file was checked starts once it is (dropped when
+  -- the tab changed)
+  if let some r := loc.refsWaiting then
+    if r.path != loc.path then loc := { loc with refsWaiting := none }
+    else if !busy && err.isNone && !(← br.sh.navBusy.get).contains r.kind.tag then
+      if let some eng := eng? then
+        loc := { loc with refsWaiting := none }
+        startNav br eng r (← br.sh.opEpoch.get) (goalWidth := gwidth)
   let mut navOut : Array EngineUpdate := navOut0.map ({ · with path := some loc.path })
   for (epoch, u) in ← br.sh.navAnswers.swap #[] do
     -- rename edits are positions in the text they were computed for

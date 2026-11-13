@@ -15,6 +15,8 @@ import Manual.Api.Ideil.Project.Document
 import Manual.Api.Ideil.Project.Engines
 import Manual.Api.Ideil.Project.Git
 import Manual.Api.Ideil.Project.Ignore
+import Manual.Api.Ideil.Project.Ilean
+import Manual.Api.Ideil.Project.IleanRefs
 import Manual.Api.Ideil.Project.OwnSource
 import Manual.Api.Ideil.Project.Recovery
 import Manual.Api.Ideil.Project.ScratchFile
@@ -24,6 +26,7 @@ import Manual.Api.Ideil.Project.Session
 import Manual.Api.Ideil.Project.Setup
 import Manual.Api.Ideil.Project.ThemeFile
 import Manual.Api.Ideil.Project.Tree
+import Manual.Api.Ideil.Project.Trust
 import Manual.Api.Ideil.Project.Viewer
 import Manual.Api.Ideil.Project.Workspace
 
@@ -56,6 +59,9 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Engines"}[`Ideil.Project.Engines`] — Project-aware engine creation
 * {ref "api-Ideil.Project.Git"}[`Ideil.Project.Git`] — Git: the process side
 * {ref "api-Ideil.Project.Ignore"}[`Ideil.Project.Ignore`] — Git ignore rules for quick open
+* {ref "api-Ideil.Project.Ilean"}[`Ideil.Project.Ilean`] — Built modules' `.ilean` files
+* {ref "api-Ideil.Project.IleanRefs"}[`Ideil.Project.IleanRefs`] — Find All References across the
+  built modules
 * {ref "api-Ideil.Project.OwnSource"}[`Ideil.Project.OwnSource`] — IDEiL's own source
 * {ref "api-Ideil.Project.Recovery"}[`Ideil.Project.Recovery`] — Where crash-recovery copies live
 * {ref "api-Ideil.Project.ScratchFile"}[`Ideil.Project.ScratchFile`] — Scratchpad history file
@@ -67,6 +73,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file
 * {ref "api-Ideil.Project.Tree"}[`Ideil.Project.Tree`] — File system side of the file tree and quick
   open
+* {ref "api-Ideil.Project.Trust"}[`Ideil.Project.Trust`] — Workspace trust: the store on disk
 * {ref "api-Ideil.Project.Viewer"}[`Ideil.Project.Viewer`] — The standalone web viewer for the
   terminal `ideil`
 * {ref "api-Ideil.Project.Workspace"}[`Ideil.Project.Workspace`] — Lake workspace detection
@@ -93,6 +100,10 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.Project.Ignore}
 
+{include 1 Manual.Api.Ideil.Project.Ilean}
+
+{include 1 Manual.Api.Ideil.Project.IleanRefs}
+
 {include 1 Manual.Api.Ideil.Project.OwnSource}
 
 {include 1 Manual.Api.Ideil.Project.Recovery}
@@ -110,6 +121,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.ThemeFile}
 
 {include 1 Manual.Api.Ideil.Project.Tree}
+
+{include 1 Manual.Api.Ideil.Project.Trust}
 
 {include 1 Manual.Api.Ideil.Project.Viewer}
 

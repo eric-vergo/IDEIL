@@ -5,7 +5,8 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
-#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover bidi (default: all)
+#        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
+#        recover-nohome bidi (default: all)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -16,7 +17,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover bidi}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -180,6 +181,86 @@ for f in $flows; do
         else summary="$summary recover:ok"; rm -rf "$w"; fi
       fi ;;
     # TR4 end
+    # TR4b begin
+    recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
+      # per-user temporary folder (a private TMPDIR here) under ideil-recover/ (0700 / 0600), never in the project
+      # folder, the home directory or /tmp itself; offered with its place, restored, and a save removed it
+      w="$(mktemp -d /tmp/ideil-t1b-recover.XXXXXX)"; mkdir -p "$w/proj" "$w/T"; chmod 700 "$w/T"
+      rdir="$(cd "$w/T" && pwd -P)/ideil-recover"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on TMPDIR=$w/T"; unset_=""
+      if [ "$f" = recover-off ]; then renv="$renv IDEIL_HOME=off"; else unset_=HOME; fi
+      GUI_DRIVE_UNSET="$unset_" GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 \
+        GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" bash scripts/gui-drive.sh tests/gui/tr4_recover_edit.txt tests/fixtures/ok.lean \
+        >/dev/null 2>&1 &
+      drive=$!; copy=""
+      for _ in $(seq 1 300); do
+        copy="$(ls "$rdir/"*-ok.lean 2>/dev/null | head -1)"; [ -n "$copy" ] && break; sleep 0.1
+      done
+      sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"
+      [ -n "$pid" ] && kill -9 "$pid"; wait "$drive" 2>/dev/null
+      inproj="$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)"
+      inhome="$(find "$HOME" -name '*-ok.lean' 2>/dev/null)"; intmp="$(ls -d /tmp/ideil-recover* 2>/dev/null)"
+      modes="$(stat -f %Lp "$rdir" 2>/dev/null)/$([ -n "$copy" ] && stat -f %Lp "$copy")"
+      if [ -z "$copy" ] || [ -z "$pid" ] || [ -n "$inproj$inhome$intmp" ] || [ "$modes" != 700/600 ] \
+          || grep -q unsaved "$w/proj/ok.lean"; then
+        echo "t1b: FAIL ($f: copy '$copy', pid '$pid', in the project folder '$inproj', home '$inhome', /tmp '$intmp', modes $modes)"
+        fail=1
+      else
+        export GUI_DRIVE_UNSET="$unset_"
+        if run tr4b_recover_offer "$w/proj" "$renv" tests/fixtures/ok.lean; then
+          if [ -n "$(ls -A "$rdir")" ] || ! grep -q unsaved "$w/proj/ok.lean" \
+              || [ -n "$(ls -A "$w/proj" | grep -vx -e ok.lean -e gui.log -e timeout)" ]; then
+            echo "t1b: FAIL ($f: after the save, copies '$(ls -A "$rdir")', project '$(ls -A "$w/proj")')"; fail=1
+          else summary="$summary $f:ok"; rm -rf "$w"; fi
+        fi
+        unset GUI_DRIVE_UNSET
+      fi ;;
+    # TR4b end
+    # TR6 begin
+    trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
+      # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
+      # preview, build, blueprint, git refresh, restart leave no marker, no .lake, no git call and no lake, git or
+      # worker process (the app's descendants, sampled every 50 ms). Trusted (the folder in the file): all of them run.
+      w="$(mktemp -d /tmp/ideil-t1b-trust.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/marks" "$w/src" "$w/shim"
+      printf 'import Lake\nopen Lake DSL\n\n#eval (IO.FS.writeFile "%s/lakefile" "x" : IO Unit)\n\npackage marker\nlean_lib Marker\n' "$w/marks" > "$w/proj/lakefile.lean"
+      printf 'leanprover/lean4:v4.35.0\n' > "$w/proj/lean-toolchain"
+      printf '# Marker\n\nA project whose code writes a marker when it runs.\n' > "$w/src/README.md"
+      printf '#eval (do IO.FS.writeFile "%s/engine" "x"; pure "marker written" : IO String)\n' "$w/marks" > "$w/src/Marker.lean"
+      cp "$w/src/README.md" "$w/src/Marker.lean" "$w/proj/"
+      ( cd "$w/proj" && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c init.defaultBranch=main init -q \
+        && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git add . \
+        && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=t -c user.email=t@example.invalid commit -qm one ) || { echo "t1b: FAIL (trust: fixture)"; fail=1; }
+      printf '#!/bin/sh\necho "$*" >> "%s/git.log"\nexec %s "$@"\n' "$w" "$(command -v git)" > "$w/shim/git"; chmod +x "$w/shim/git"
+      : > "$w/trust-empty"; printf '%s\n' "$w/proj" > "$w/trust"
+      # trust_sample <out>: the app's descendants' names, every 50 ms, while the app runs
+      trust_sample() {
+        local pid="" i
+        for i in $(seq 1 600); do pid="$(pgrep -f "ideil-gui .*$w/proj/Marker.lean" | head -1)"; [ -n "$pid" ] && break; sleep 0.05; done
+        [ -n "$pid" ] || { echo "no-app" >> "$1"; return; }
+        while kill -0 "$pid" 2>/dev/null; do
+          ps -A -o pid=,ppid=,comm= | awk -v root="$pid" '{ par[$1]=$2; name[$1]=$3 } END { for (p in par) { q=p; while (q in par && q != root && q > 1) q=par[q]; if (q == root && p != root) { n=name[p]; sub(/.*\//, "", n); print n } } }' >> "$1"
+          sleep 0.05
+        done
+      }
+      tenv="IDEIL_ENGINE=supervised IDEIL_GIT=on PATH=$w/shim:$ELAN_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces: GUI_DRIVE_ENV is split at them
+      trust_sample "$w/children-restricted.txt" & sp=$!
+      run tr6_trust_restricted "$w/proj" "$tenv IDEIL_TRUST=$w/trust-empty" "$w/src/Marker.lean" "$w/src/README.md"; rr=$?
+      wait "$sp"
+      kids="$(sort -u "$w/children-restricted.txt" 2>/dev/null | grep -E '^(lake|git|lean|ideil-engine)$' | tr '\n' ' ')"
+      left="$(ls -A "$w/marks"; ls -A "$w/proj" | grep -E '^(\.lake|lake-manifest\.json)$')"
+      gitcalls="$([ -f "$w/git.log" ] && wc -l < "$w/git.log" | tr -d ' ' || echo 0)"
+      if [ "$rr" != 0 ]; then :
+      elif [ -n "$left" ] || [ "$gitcalls" != 0 ] || [ -n "$kids" ] || grep -q no-app "$w/children-restricted.txt" 2>/dev/null; then
+        echo "t1b: FAIL (trust restricted: left '$(echo $left)', git calls $gitcalls, processes '$kids')"; fail=1
+      else
+        trust_sample "$w/children-trusted.txt" & sp=$!
+        if run tr6_trust_trusted "$w/proj" "$tenv IDEIL_TRUST=$w/trust" "$w/src/Marker.lean"; then
+          wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine)$' | tr '\n' ' ')"
+          if [ -f "$w/marks/engine" ] && [ -f "$w/marks/lakefile" ] && [ -s "$w/git.log" ] && echo "$kids" | grep -q ideil-engine; then
+            summary="$summary trust:restricted-clean,trusted-ran($(echo $kids))"; rm -rf "$w"
+          else echo "t1b: FAIL (trust trusted: markers '$(ls -A "$w/marks" | tr '\n' ' ')', git calls $(wc -l < "$w/git.log" 2>/dev/null), processes '$kids')"; fail=1; fi
+        else wait "$sp"; fi
+      fi ;;
+    # TR6 end
     # TR14 begin
     bidi)  # SECURITY S-10: bidirectional and invisible characters shown as markers, one Problems row
       w="$(mktemp -d /tmp/ideil-t1b-bidi.XXXXXX)"

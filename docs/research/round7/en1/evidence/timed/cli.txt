@@ -1,0 +1,9 @@
+serve_ready_ms 2051
+12804 sync Beam436/Uses.lean
+373 sync Beam436/Uses.lean
+444 hover Beam436/Uses.lean 1 11 34
+599 hover Beam436/Uses.lean 1 11 34
+635 hover Beam436/Uses.lean 1 11 34
+290 goals before Beam436/Uses.lean 1 5 2
+317 run-at Beam436/Uses.lean 1 9 2 omega
+156 --version

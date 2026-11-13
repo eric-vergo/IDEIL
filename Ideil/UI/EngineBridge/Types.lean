@@ -133,8 +133,10 @@ structure Local where
   path : System.FilePath := "untitled.lean"
   /-- Its engine (`Config.kind` after the guards). -/
   kind : EngineKind := .embedded
-  /-- Read-only or unreadable tab: no engine work at all. -/
+  /-- Read-only or unreadable tab, or one in restricted mode: no engine work at all. -/
   noEngine : Bool := false
+  /-- The tab has no engine because its folder is in restricted mode (`engineAllowed`). -/
+  restricted : Bool := false
   /-- The no-engine labels were sent for this tab (`pollNoEngine` sends them once). -/
   noEngineShown : Bool := false
   /-- The "not responding" message was shown for the engine being created. -/
@@ -206,6 +208,9 @@ structure Local where
   navSeen : Nat := 0
   /-- When the bridge first saw the pending request (id, ms): completion waits 150 ms. -/
   navFirstSeen : Option (Nat × Nat) := none
+  /-- A references request taken while the file was being checked: it starts once the file is
+  checked (automatic requests may take `State.navReq?` meanwhile). -/
+  refsWaiting : Option NavRequest := none
   /-- When the last `declStatus` request went out (ms). -/
   lastDeclMs : Nat := 0
   /-- Last declaration statuses (op epoch, line texts) before the kernel merge. -/

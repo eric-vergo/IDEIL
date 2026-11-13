@@ -39,7 +39,7 @@ inductive Kind where
   | keyword
   /-- A `#command` at the start of a line. -/
   | hashCommand
-  /-- An attribute, `@[…]`. -/
+  /-- An attribute, `@[…]`, but the comments inside it, which are `comment` or `docComment`. -/
   | attribute
   /-- `sorry`, `admit` or `stop`. -/
   | sorry
@@ -59,8 +59,10 @@ inductive Kind where
 inductive State where
   /-- In code. -/
   | normal
-  /-- Inside a block comment at nesting `depth`; `doc` for a doc comment or module doc. -/
-  | blockComment (depth : Nat) (doc : Bool)
+  /-- Inside a block comment at nesting `depth`; `doc` for a doc comment or module doc. `attr` is
+  the bracket depth of the attribute `@[…]` the comment sits in (0 when it is in code): when the
+  comment closes, the line goes on in that attribute. -/
+  | blockComment (depth : Nat) (doc : Bool) (attr : Nat := 0)
   /-- Inside a string literal. `holeDepth = 0`: string characters; `holeDepth > 0`: code inside an
   interpolation hole (brace nesting depth). -/
   | string (interp : Bool) (holeDepth : Nat)
@@ -206,17 +208,38 @@ private def scanRaw (cs : Array Char) (j hashes : Nat) : Nat × Bool := Id.run d
     j := j + 1
   return (n, false)
 
-/-- Scan attribute text from `j` with bracket depth `depth`; returns the end and the depth left. -/
-private def scanAttr (cs : Array Char) (j depth : Nat) : Nat × Nat := Id.run do
+/-- Scan attribute text from `j` with bracket depth `depth`, stepping over string literals (a string
+not closed on the line runs to its end); returns the end, the depth left and whether the scan
+stopped at the opener of a block or line comment (with depth left). -/
+private def scanAttr (cs : Array Char) (j depth : Nat) : Nat × Nat × Bool := Id.run do
   let n := cs.size
   let mut j := j
   let mut d := depth
   while j < n && d > 0 do
     let c := cs[j]!
-    if c == '[' then d := d + 1
-    else if c == ']' then d := d - 1
-    j := j + 1
-  return (j, d)
+    if (c == '/' || c == '-') && at? cs (j+1) == '-' then return (j, d, true)
+    if c == '"' then j := (scanStrBody cs (j + 1) false).1
+    else
+      if c == '[' then d := d + 1
+      else if c == ']' then d := d - 1
+      j := j + 1
+  return (j, d, false)
+
+/-- Lex attribute text that starts at column `a` (the `@` of `@[`, or where a line goes on inside
+the attribute), scanning from `j` at bracket depth `d > 0`. It stops at the attribute's end, at the
+end of the line, or after a comment opened inside the brackets, which gets its own `comment` /
+`docComment` span as anywhere else. Returns the spans, where it stopped and the state there. -/
+private def attrStep (cs : Array Char) (a j d : Nat) : Array Span × Nat × State := Id.run do
+  let n := cs.size
+  let (e, d', opener) := scanAttr cs j d
+  let mut out : Array Span := if e > a then #[⟨a, e, .attribute⟩] else #[]
+  if !opener then return (out, e, if d' == 0 then .normal else .attribute d')
+  if cs[e]! == '-' then return (out.push ⟨e, n, .comment⟩, n, .attribute d')
+  let c2 := at? cs (e+2)
+  let doc := (c2 == '-' && at? cs (e+3) != '/') || c2 == '!'
+  let (k, cd) := scanComment cs (e + 2) 1
+  out := out.push ⟨e, k, if doc then .docComment else .comment⟩
+  return (out, k, if cd == 0 then .attribute d' else .blockComment cd doc d')
 
 /-- End of one name component starting at `k` (`«…»` or `isIdFirst isIdRest*`). -/
 private def compEnd (cs : Array Char) (k : Nat) : Nat := Id.run do
@@ -292,10 +315,10 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
   let mut first := st == .normal   -- no token yet on a line that starts in code
   while i < n do
     match st with
-    | .blockComment d doc =>
+    | .blockComment d doc r =>
       let (j, d') := scanComment cs i d
-      out := out.push ⟨i, j, if doc then .docComment else .comment⟩
-      st := if d' == 0 then .normal else .blockComment d' doc
+      if j > i then out := out.push ⟨i, j, if doc then .docComment else .comment⟩
+      st := if d' != 0 then .blockComment d' doc r else if r == 0 then .normal else .attribute r
       i := j
     | .rawString h =>
       let (j, closed) := scanRaw cs i h
@@ -304,11 +327,10 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
       i := j
     | .attribute d =>
       if isWs cs[i]! then i := i + 1
+      else if d == 0 then st := .normal
       else
-        let (j, d') := scanAttr cs i d
-        out := out.push ⟨i, j, .attribute⟩
-        st := if d' == 0 then .normal else .attribute d'
-        i := j
+        let (sp, j, st') := attrStep cs i i d
+        out := out ++ sp; st := st'; i := j
     | .string interp 0 =>
       let (j, e) := scanStrBody cs i interp
       if j > i then out := out.push ⟨i, j, .string⟩
@@ -332,7 +354,7 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
           let doc := (c2 == '-' && at? cs (i+3) != '/') || c2 == '!'
           let (j, d') := scanComment cs (i + 2) 1
           out := out.push ⟨i, j, if doc then .docComment else .comment⟩
-          if d' != 0 then st := .blockComment d' doc
+          if d' != 0 then st := .blockComment d' doc 0
           i := j
         else if c == '"' then
           let (j, e) := scanStrBody cs (i + 1) false
@@ -387,10 +409,8 @@ def scanLine (st : State) (line : String) : Array Span × State := Id.run do
           let j := numberEnd cs i
           out := out.push ⟨i, j, .number⟩; i := j
         else if c == '@' && c1 == '[' && hole == 0 then
-          let (j, d') := scanAttr cs (i + 2) 1
-          out := out.push ⟨i, j, .attribute⟩
-          if d' != 0 then st := .attribute d'
-          i := j
+          let (sp, j, st') := attrStep cs i (i + 2) 1
+          out := out ++ sp; st := st'; i := j
         else if c == 'λ' || c == '∀' || c == '∃' then
           out := out.push ⟨i, i+1, .keyword⟩; i := i + 1
         else if hole > 0 && c == '}' then

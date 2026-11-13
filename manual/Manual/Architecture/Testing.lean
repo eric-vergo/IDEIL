@@ -56,6 +56,12 @@ tag := "arch-testing-layers"
   File and process calls against the real system; the IR interpreter against Lean's own evaluator
   on a corpus of fifty programs; the kernel checks ({ref "arch-kernel-tests"}[Kernel Checks]).
 
+: Fuzz — `ideil-fuzz` (`LeanTests/FuzzMain.lean`, `LeanTests/Fuzz/`)
+
+  Random inputs for every parser and pure helper that reads text IDEiL did not write, each
+  checked against an oracle; failing inputs are shrunk and kept as regression cases
+  ({ref "arch-testing-fuzz"}[Fuzzing]).
+
 : Pty — `python3 -m unittest discover -s tests/pty`
 
   The real terminal editor `ideil`, run in a pseudo-terminal and read through the `pyte` terminal
@@ -180,6 +186,46 @@ The manual has the same discipline ({ref "arch-testing-gates"}[Gates]): every ro
 map to a section of the User Guide, and the Key and Command References are generated from the same
 registry.
 
+# Fuzzing
+%%%
+tag := "arch-testing-fuzz"
+%%%
+
+An opened project's files, the output of the tools run on it, the bytes a program prints in the
+terminal and the requests a local process sends to the site server are all input IDEiL did not
+write. `ideil-fuzz` feeds the code that reads them random inputs and checks each result against an
+*oracle*: a round trip (decoding what the encoder wrote, parsing what the printer wrote), a
+reference (the linear `.gitignore` glob against the backtracking definition it replaced, the find
+bar's matcher against a set-based matcher, the diff against a longest common subsequence), an
+equivalence (a stream fed whole or in reads of any size, a lexer cache updated after an edit or
+built from scratch) or an invariant (spans inside their line and in order, the terminal's cursor
+inside its grid, an allowed web action after a recent press, a recovery copy's name one safe path
+component). `ideil-fuzz --list` names the targets and what each checks.
+
+Every input is a byte string. A target's generator writes bytes biased towards its grammar (the
+delimiters, escapes and keywords that change its state), and a target that needs parameters — a
+grid size, an edit, how a stream is cut into reads — reads them from the input's first bytes,
+zero past the end, so every byte string is an input of every target. That keeps one shrinker and
+one file format for all of them. A check also fails when the code under test panics: an index out
+of range prints a message on Lean's standard error and goes on, so the harness points that stream
+at a buffer while each input runs.
+
+A failing input is *shrunk* — chunks deleted, then single bytes replaced by simpler ones, as long
+as it still fails — and written as `tests/fixtures/fuzz/<target>/<hash>.bin`. Every run replays the
+stored cases first. A case named `open-<hash>.bin` is a defect that is known and not fixed: it is
+replayed and reported but does not fail the run, and its target says which inputs show it, so
+the random inputs that hit it are counted rather than failed; the fix removes both marks.
+
+Inputs too large for the random targets run once each and are timed: nesting a hundred thousand
+deep, a megabyte of one delimiter, a hundred thousand terminal parameters, a glob of twenty stars.
+They catch a recursive parser that would exhaust the stack and a scan that has turned quadratic.
+
+The `fuzz` stage of `scripts/qa.sh` runs the replay, a self-test of the harness (bugs planted in
+copies of two real parsers must be found and shrunk to the smallest failing input, a planted panic
+caught, a written case replayed), the extreme inputs and every target on a fixed number of inputs
+from a fixed seed, so the stage is the same on every run. `scripts/fuzz-long.sh` runs the targets
+on request at fresh random seeds with longer inputs for a given time, printing each seed it used.
+
 # Gates
 %%%
 tag := "arch-testing-gates"
@@ -210,6 +256,14 @@ tag := "arch-testing-gates"
   variable is described, the generated references are current, and every module outside the user
   interface is described by an Architecture chapter.
 
+: `proofs` — `scripts/proofs-check.sh`
+
+  The theorems about IDEiL's code, in the separate Lake package `proofs/`, build with warnings as
+  errors; every declaration there rests only on `propext`, `Classical.choice` and `Quot.sound`
+  (no `sorry`, no axiom of its own, no `native_decide`), every theorem has a docstring, and the
+  chapter {ref "proved-properties"}[Proved Properties] and the API pages' links to it are current.
+  The check is a Lean program (`proofs/ProofsCheck.lean`) with a self-test on planted faults.
+
 : `abbrev-sync`, `theme-sync`
 
   The generated abbreviation table and the VS Code theme tables are regenerated from their vendored
@@ -232,7 +286,8 @@ tag := "arch-testing-modules"
 
 The test code lives outside the `Ideil` library: `LeanTests/` (the test executables' mains and
 modules, and `LeanTests/Support`, the shared helpers: the check callback and counter, event
-builders, mouse helpers, GUI fixtures, temporary directories), `tests/` (fixtures, scenarios, the
+builders, mouse helpers, GUI fixtures, temporary directories; `LeanTests/Fuzz`, the fuzz harness
+and its targets), `tests/` (fixtures, scenarios, the
 pty suite, the engine and kernel suites, the GUI scripts and goldens, the terminal harness) and
 `scripts/` (the gates and the suite runners). The two production modules written for the tests are
 {api}`IdeilGui.Script` and {api}`IdeilGui.Probe` in the GUI shell, and {api}`IdeilGui.Stub`, the

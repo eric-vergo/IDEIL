@@ -56,6 +56,8 @@ tag := "api-Ideil.UI.EngineBridge.Config-defs"
 
 {apiDecl Ideil.UI.EngineBridge.kindFor}
 
+{apiDecl Ideil.UI.EngineBridge.engineAllowed}
+
 {apiDecl Ideil.UI.EngineBridge.createEngine}
 
 {apiDecl Ideil.UI.EngineBridge.supervisedFallbackMessage}

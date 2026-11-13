@@ -202,7 +202,9 @@ typing anything. {kbd}[Backspace] shortens the name, {kbd}[Esc] or a cursor move
 as typed, and `\\` gives a backslash. Some abbreviations place the cursor inside the result
 (`\<>` gives `⟨⟩` with the cursor between the brackets).
 
-Abbreviations work in Lean and Markdown files. Inside a TeX formula of a comment or a Markdown
+Abbreviations work in Lean and Markdown files, in the editor only: the search box, the command
+palette, Go to File and the other prompts take the text as typed, as in VS Code (see
+{ref "find-in-files"}[Searching Files]). Inside a TeX formula of a comment or a Markdown
 text the backslash starts a TeX command instead, so `$\alpha$` stays as you type it (see
 {ref "math"}[Math Preview]). {cmd}[Toggle Unicode Abbreviations]
 ({menu}[View ▸ Unicode Abbreviations])
