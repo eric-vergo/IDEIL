@@ -151,8 +151,25 @@ no use for them (Build is `lake build`).
 
 ## 5. Measured
 
-*(Filled from the timed stretch under the timing lock, section 5a; the probe runs of section 4 were taken at load
-averages 83–93 on 24 cores and agree in kind.)*
+**The machine was heavily loaded throughout** (15–20 agents at work): the timed stretch ran under the machine-wide
+timing lock from 21:38 to 21:41 at **load averages 71–101** (1-minute) on 24 cores; the other probe runs were at
+75–93. Every number is the observed one and is noisy: start-up figures of repeated runs differ by a factor of up
+to 30. They show orders of magnitude, not budgets; the end-of-round batch re-measures on a quiet machine.
+Raw: `evidence/timed/` (summaries, `load.txt`, `cli.txt`, `lean-cli.txt`) and the other `evidence/` folders.
+
+| What (fixture copy, built) | A: LSP + plugin | A without the plugin (`lean --server`) | B: MCP | C: CLI |
+|---|---|---|---|---|
+| Start to `initialize` answered | 0.14–4.8 s (6 runs) | 0.15 s | 0.06–0.16 s | `serve` to "running" 2.1 s |
+| Start to diagnostics of Uses and Broken (two workers, cold) | 4.6–21.2 s (5 runs) | 4.6 s (1 run) | `lean_sync` of Uses, cold: 3.9–4.3 s | first `sync` 9.2–12.8 s |
+| An unsaved edit to its diagnostics (Uses) | 0.21–0.26 s | 0.22 s | — (disk only) | — (disk only) |
+| Warm request, median of 5 | hover 1.5 ms, definition 6 ms, references 26 ms, completion 51 ms (first 375 ms), `plainGoal` 7 ms, `goalsPrev` 6 ms, `runAt` 8 ms, `todo` 11 ms, workspace symbol 72 ms | the same order (hover 20 ms, completion 40 ms; the medians move with the load) | goals 33 ms, hover 14 ms, definition 39 ms, references 26 ms, todo 22 ms, `run_at` 23 ms, sync 4 ms | 290–640 ms per command (a process start each; `--version` alone 156 ms) |
+| Memory (RSS) with two files open | server 113 MB + 401 + 403 MB workers (+ 58 MB `lake env` parent) = 975 MB | server 78 MB + 398 + 399 MB (+ 57 MB) = 931 MB | `lean-beam-mcp` 64 MB + server 95 MB + one worker 405 MB = 547 MB (one file) | `lean-beam` 58 MB + daemon 62 MB + server 338 MB + two workers 402–406 MB = 1.27 GB |
+| `shutdown` + `exit` to exit | 31–109 ms, exit code 0 | 62 ms | EOF to exit 134–189 ms | `stop` 378 ms |
+
+The batch compiler for comparison (EN2's budget is "within 1.2 × `lean`"): `lake env lean` on `Basic.lean`
+3.8–8.2 s, on `Uses.lean` 2.2–7.7 s (three runs each, same stretch) — mostly process start and importing `Init`
+under load; the server's 4.6 s for two files at once is of the same order. The plugin costs ≈ 35 MB in the server
+process; its start-up cost could not be separated from the load noise.
 
 ## 6. The options for EN2
 
