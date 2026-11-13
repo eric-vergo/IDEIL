@@ -891,3 +891,6 @@ test_libs
   -- TH6 begin
   | ThPixelTests ThPixel  -- the theme designer's pixel chrome
   -- TH6 end
+  -- TH16 begin
+  | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
+  -- TH16 end

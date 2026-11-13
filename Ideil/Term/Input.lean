@@ -308,6 +308,12 @@ private def scanOsc : List UInt8 → List UInt8 → Option (List UInt8 × Bool �
     else scanOsc (b :: acc) rest
   | _, [] => none
 
+/-- Whether a CSI body may still become a device attributes answer: empty, or `?` or `>` then
+digits and `;`. -/
+private def isAttrsPrefix : List UInt8 → Bool
+  | b :: rest => (b == 0x3f || b == 0x3e) && rest.all fun c => (c ≥ 0x30 && c ≤ 0x39) || c == 0x3b
+  | [] => true
+
 /-- Decode an OSC string, `ESC ]` followed by a digit (`body` starts after the `]`). A terminated
 colour answer is a `reply`; anything else is dropped. When the input ends inside the string it
 is `incomplete`, also with `force` while it may still become a colour answer (so a split answer is
@@ -337,7 +343,9 @@ def decodeOneEv (force : Bool) (bs : List UInt8) (hold : Bool := false) : StepEv
       else .ev (.key (.char ']') { alt := true }) (b :: body)
     | 0x5b :: body =>
       match splitCsi [] body with
-      | none => if force then .ev (.key .esc) rest else .incomplete
+      | none =>
+        -- with `hold`, an unfinished attributes answer (`?` or `>`, then digits and `;`)
+        if force && !(hold && isAttrsPrefix body) then .ev (.key .esc) rest else .incomplete
       | some (ps, fin, after) =>
         let params := utf8Lossy ps
         if params == "200" && fin == 0x7e then
@@ -436,6 +444,13 @@ structure Decoder where
   answered : Bool := false
   /-- The colours the terminal answered while `accept` was on. -/
   colors : ColorQuery.Store := {}
+  /-- With `hold`, the last read timeout flushed a bare `ESC` as the Esc key: if the next read
+  starts with `]` or `[`, it may be the rest of an answer split right after its `ESC`. -/
+  escFlushed : Bool := false
+  /-- `pending` starts with an `ESC` that was already delivered as the Esc key (`escFlushed`): it
+  only completes an answer of the terminal, and is dropped when the bytes turn out to be anything
+  else. -/
+  virtEsc : Bool := false
 deriving Inhabited
 
 /-- The decoder after the terminal's answers `rs`: colour answers stored while `accept` is on, an
@@ -459,6 +474,14 @@ private def findMark (b : ByteArray) (start : Nat) : Option Nat := Id.run do
       return some i
   return none
 
+/-- Whether bytes read right after a flushed `ESC` may be the rest of an answer of the terminal:
+`]` and a digit, `[` and `?` or `>`, or a lone `]` or `[`. -/
+private def startsAnswer : List UInt8 → Bool
+  | 0x5d :: b :: _ => b ≥ 0x30 && b ≤ 0x39
+  | 0x5b :: b :: _ => b == 0x3f || b == 0x3e
+  | [0x5d] | [0x5b] => true
+  | _ => false
+
 /-- Feed a chunk read from stdin. An empty chunk means the read timed out,
 which flushes any pending partial sequence (e.g. a bare `Esc`). -/
 partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array InputEvent :=
@@ -478,18 +501,31 @@ partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Ar
         let (d', es) := { d with paste? := none, pending := [] }.feedEvents rest
         (d', #[ev] ++ es)
   | none =>
-  if chunk.isEmpty then
-    if d.pending.isEmpty then (d, #[])
-    else
-      let (es, rs, rest) := decodeAllRep true d.pending d.hold
-      ({ d.withReplies rs with pending := rest }, es)
+  let force := chunk.isEmpty
+  let bs := d.pending ++ chunk.toList
+  -- the rest of an answer split right after its `ESC`, which a read timeout flushed as Esc: it
+  -- is decoded behind a virtual `ESC` that completes an answer only and is dropped otherwise
+  let wasVirt := d.virtEsc
+  let virt := wasVirt || (!force && d.escFlushed && d.pending.isEmpty && startsAnswer bs)
+  let d := { d with escFlushed := false, virtEsc := false, pending := [] }
+  let (d, bs, held) := if !virt then (d, bs, false) else
+    let vs := if wasVirt then bs else 0x1b :: bs
+    match decodeOneEv force vs (d.hold && vs.length > 2) with
+    | .reply .dropped _ => (d, vs.drop 1, false)
+    | .reply r rest => (d.withReplies #[r], rest, false)
+    | .incomplete => ({ d with pending := vs, virtEsc := true }, [], true)
+    | _ => (d, vs.drop 1, false)
+  if held || bs.isEmpty then (d, #[]) else
+  let (es, rs, rest) := decodeAllRep force bs d.hold
+  if force then
+    -- a bare `ESC` flushed as Esc while an answer is outstanding
+    let flushedEsc := d.hold && bs.getLast? == some 0x1b && es.back? == some (.key .esc)
+    ({ d.withReplies rs with pending := rest, escFlushed := flushedEsc }, es)
   else
-    let (es, rs, rest) := decodeAllRep false (d.pending ++ chunk.toList) d.hold
     let d := d.withReplies rs
     -- an unfinished paste: switch to the `ByteArray` accumulator
     if rest.take pasteStart.length == pasteStart then
-      ({ d with paste? := some (ByteArray.mk (rest.drop pasteStart.length).toArray),
-                pending := [] }, es)
+      ({ d with paste? := some (ByteArray.mk (rest.drop pasteStart.length).toArray) }, es)
     else ({ d with pending := rest }, es)
 
 /-- Key-only `feedEvents`. -/
