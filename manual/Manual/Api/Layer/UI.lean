@@ -118,6 +118,19 @@ import Manual.Api.Ideil.UI.RunWeb
 import Manual.Api.Ideil.UI.RunWebJump
 import Manual.Api.Ideil.UI.RunWebTab
 import Manual.Api.Ideil.UI.RunWorkspace
+import Manual.Api.Ideil.UI.Scene
+import Manual.Api.Ideil.UI.Scene.Build
+import Manual.Api.Ideil.UI.Scene.Completion
+import Manual.Api.Ideil.UI.Scene.Dialog
+import Manual.Api.Ideil.UI.Scene.Diff
+import Manual.Api.Ideil.UI.Scene.Hover
+import Manual.Api.Ideil.UI.Scene.Id
+import Manual.Api.Ideil.UI.Scene.Markdown
+import Manual.Api.Ideil.UI.Scene.Menu
+import Manual.Api.Ideil.UI.Scene.Search
+import Manual.Api.Ideil.UI.Scene.Split
+import Manual.Api.Ideil.UI.Scene.Terminal
+import Manual.Api.Ideil.UI.Scene.Workbench
 import Manual.Api.Ideil.UI.Scratch
 import Manual.Api.Ideil.UI.Scrollbar
 import Manual.Api.Ideil.UI.Search
@@ -320,6 +333,19 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunWebTab"}[`Ideil.UI.RunWebTab`] — Web tabs
 * {ref "api-Ideil.UI.RunWorkspace"}[`Ideil.UI.RunWorkspace`] — Open Folder / Open File / Open Recent
   and the workspace switch
+* {ref "api-Ideil.UI.Scene"}[`Ideil.UI.Scene`] — The theme designer's sample scenes
+* {ref "api-Ideil.UI.Scene.Build"}[`Ideil.UI.Scene.Build`] — Building sample scenes
+* {ref "api-Ideil.UI.Scene.Completion"}[`Ideil.UI.Scene.Completion`] — The completion scene
+* {ref "api-Ideil.UI.Scene.Dialog"}[`Ideil.UI.Scene.Dialog`] — The dialog scene
+* {ref "api-Ideil.UI.Scene.Diff"}[`Ideil.UI.Scene.Diff`] — The diff scene
+* {ref "api-Ideil.UI.Scene.Hover"}[`Ideil.UI.Scene.Hover`] — The hover scene
+* {ref "api-Ideil.UI.Scene.Id"}[`Ideil.UI.Scene.Id`] — Scene identities, sizes and frame digests
+* {ref "api-Ideil.UI.Scene.Markdown"}[`Ideil.UI.Scene.Markdown`] — The Markdown scene
+* {ref "api-Ideil.UI.Scene.Menu"}[`Ideil.UI.Scene.Menu`] — The menu scene
+* {ref "api-Ideil.UI.Scene.Search"}[`Ideil.UI.Scene.Search`] — The search scene
+* {ref "api-Ideil.UI.Scene.Split"}[`Ideil.UI.Scene.Split`] — The split scene
+* {ref "api-Ideil.UI.Scene.Terminal"}[`Ideil.UI.Scene.Terminal`] — The terminal scene
+* {ref "api-Ideil.UI.Scene.Workbench"}[`Ideil.UI.Scene.Workbench`] — The workbench scene
 * {ref "api-Ideil.UI.Scratch"}[`Ideil.UI.Scratch`] — Scratchpad: the pure state and its drawing
 * {ref "api-Ideil.UI.Scrollbar"}[`Ideil.UI.Scrollbar`] — Scrollbars
 * {ref "api-Ideil.UI.Search"}[`Ideil.UI.Search`] — Project-wide search and replace: the pure side
@@ -602,6 +628,32 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.RunWebTab}
 
 {include 1 Manual.Api.Ideil.UI.RunWorkspace}
+
+{include 1 Manual.Api.Ideil.UI.Scene}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Build}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Completion}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Dialog}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Diff}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Hover}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Id}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Markdown}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Menu}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Search}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Split}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Terminal}
+
+{include 1 Manual.Api.Ideil.UI.Scene.Workbench}
 
 {include 1 Manual.Api.Ideil.UI.Scratch}
 

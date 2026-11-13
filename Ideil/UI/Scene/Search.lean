@@ -43,7 +43,8 @@ def build (m : UiMetrics) (sz : Size) : State :=
   -- a query typed into the palette
   let s := match s.overlay with
     | some (.quickPick q) =>
-      { s with overlay := some (.quickPick { q with query := "theme", selectAll := false }.refresh) }
+      let q := { q with query := "theme", selectAll := false }.refresh
+      { s with overlay := some (.quickPick q) }
     | _ => s
   Build.settle s
 

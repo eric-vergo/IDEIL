@@ -22,7 +22,8 @@ def left : Array String :=
 /-- The newer version: a line changed, one removed, two added. -/
 def right : Array String :=
   #["def one : Nat := 1", "def two : Nat := 1 + 1", "def three : Nat := 3",
-    "def four : Nat := 4", "theorem t : one + two = three := rfl", "theorem u : two + two = four := rfl"]
+    "def four : Nat := 4", "theorem t : one + two = three := rfl",
+    "theorem u : two + two = four := rfl"]
 
 /-- The diff scene at `sz`. -/
 def build (m : UiMetrics) (sz : Size) : State :=

@@ -170,7 +170,8 @@ def Scene.regions (sc : Scene) (m : UiMetrics) (sz : Size) : Array (Paint.Box ×
 /-! ## The scenes -/
 
 /-- The GUI's default cell metrics (Menlo 12) and DPI at a window size. -/
-def defaultGeom (w h : Nat) : PxGeom := { winW := w, winH := h, cellW := 722, cellH := 1800, dpi := 200 }
+def defaultGeom (w h : Nat) : PxGeom :=
+  { winW := w, winH := h, cellW := 722, cellH := 1800, dpi := 200 }
 
 /-- Every scene, in `Id` order. The minimum sizes are measured with `fits` on the default cell
 metrics (`defaultGeom`) and the UI metrics with icons (`LeanTests/ThScenes.lean` checks each one
@@ -230,7 +231,8 @@ def refCells : Nat × Nat := (96, 28)
 the theme editor tab's area (`ThemeEditor.area`: gutter and text; the side bar shown, no infoview,
 no panel) less the list column on the left and the header, tray, hint and probe rows. -/
 def refPreview (g : PxGeom) (f : DesignerFrame := {}) : PxRect :=
-  let host := Build.atSize (Build.start #[Build.doc "Sample.lean" ""] true) { icons := true } (.px g)
+  let host := Build.start #[Build.doc "Sample.lean" ""] true
+  let host := Build.atSize host { icons := true } (.px g)
   let s := Build.run host .openThemeEditor
   let l := layout s
   match l.px with

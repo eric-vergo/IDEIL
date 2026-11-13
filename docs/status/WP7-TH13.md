@@ -8,7 +8,7 @@ Spec: the theme designer's architecture record (sections 4.1, 8.1, 11 "TH13"). D
 
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake`); build clean.
 - [x] 1. `Scene/Id.lean`, `Scene/Build.lean`, the ten scene modules, `Scene.lean` (first draft builds).
-- [ ] 2. Measure the reference size, host cell rectangle, scene grid and every minimum on FE9's layout.
-- [ ] 3. `LeanTests/ThScenes.lean` (acceptance checks), registered in the stub suite.
-- [ ] 4. Docs: decision file, architecture chapter, FEATURES row, API pages.
+- [x] 2. Measure the reference size, host cell rectangle, scene grid and every minimum on FE9's layout.
+- [x] 3. `LeanTests/ThScenes.lean` (acceptance checks), registered in the stub suite.
+- [x] 4. Docs: decision file, architecture chapter, FEATURES row, API pages.
 - [ ] 5. Gate (`--wfail`, own tests, `qa.sh --quick`), main merged.
