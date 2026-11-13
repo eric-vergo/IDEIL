@@ -10,7 +10,8 @@
 #   4. quit:    IDEiL > Quit IDEiL (routed through Command.quit) ends the clean process.
 # Prints PASS/FAIL per step and overall. Leaves every process it did not start alone.
 # Usage: bash scripts/mac-menu-check.sh [--allow-installed] [path/to/IDEiL.app] [shot-dir]
-#   default app: the tree's dist/IDEiL.app only (a test never launches the installed app; a
+#   default app: the tree's test bundle dist/test/IDEiL.app only (its timed close is a test hook, which
+#   the product ignores; a test never launches the installed app; a
 #   path under /Applications or ~/Applications is refused unless --allow-installed); shots:
 #   /tmp/ideil-menu-shots
 # Exit status: 0 when every step passed, 1 on a failed step or an app that does not start, 2 when
@@ -26,8 +27,8 @@ allow=0
 if [ "${1:-}" = --allow-installed ]; then allow=1; shift; fi
 app="${1:-}"
 if [ -z "$app" ]; then
-  [ -d "$root/dist/IDEiL.app" ] || { echo "mac-menu-check: FAIL (no dist/IDEiL.app: run bash scripts/bundle-app.sh)"; exit 2; }
-  app="$root/dist/IDEiL.app"
+  [ -d "$root/dist/test/IDEiL.app" ] || { echo "mac-menu-check: FAIL (no dist/test/IDEiL.app: run bash scripts/bundle-app.sh --flavour test)"; exit 2; }
+  app="$root/dist/test/IDEiL.app"
 fi
 shots="${2:-/tmp/ideil-menu-shots}"; mkdir -p "$shots"
 [ -d "$app" ] || { echo "mac-menu-check: FAIL (no app at $app)"; exit 1; }
