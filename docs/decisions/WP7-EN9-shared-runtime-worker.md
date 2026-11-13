@@ -124,7 +124,35 @@ record; EN7 relaxed it for engines that cannot load plugins. With the shared-run
 two candidates are: the full lookup for such a project's files (EN5b's rule), or a quick start from
 the record followed by one restart when the file's late answer lists plugins.
 
-MEASUREMENTS-STARTRULE
+Measured with `ideil-engine-test --lake-reuse-probe --late --serve-precompiled false|true` on
+`/tmp/rok5-en9` (one process opens the files in turn as tabs, acting on each late answer as the
+bridge does), three interleaved rounds of four files: `RokickiConstant/Defs.lean` first (the full
+lookup fills the record), then the blueprint chapter `PartialSums.lean`, the math file `Chi4.lean`
+and the chapter `Introduction.lean`. Milliseconds from the open until the file is checked:
+
+| Round (load) | rule | PartialSums (chapter) | Chi4 (math) | Introduction (chapter) |
+|---|---|---|---|---|
+| 1 (15-33) | full lookup | 15,812 | 41,650 | 27,237 |
+| 1 | quick start + restart | 59,082 (restarted) | 30,103 | 20,612 (restarted) |
+| 2 (26-39) | full lookup | 30,609 | 14,162 | 8,564 |
+| 2 | quick start + restart | 13,419 (restarted) | 6,447 | 4,714 (restarted) |
+| 3 (22-27) | full lookup | 10,709 | 5,749 | 3,661 |
+| 3 | quick start + restart | 16,414 (restarted) | 4,779 | 5,705 (restarted) |
+
+Every chapter's quick start was restarted (its late answer lists the 14 plugins and the blueprint
+library's own options), and in the functional runs before these a chapter's quick start showed 7
+wrong errors (the math library's options) until the restart. On the quietest round the restart
+cost a chapter 1.5-2 s over the full lookup (the import done twice), while a math file gained about
+1 s; under heavier load the lookup's own time dominates and the numbers scatter (a single
+`setup-file` took 3-22 s).
+
+**Decision: the full lookup stays** for a precompiled project's files when the worker loads
+plugins (EN5b's rule; `startSetup (servePrecompiled := !hostsPlugins)` as EN7 left it). A quick
+start saves a math file about a second and costs every chapter more than that, and shows wrong
+diagnostics on a chapter until it restarts. The finer rule EN7 suggested (serve from the record
+unless the file's library is one whose files listed plugins, kept per source folder) would give
+the math files their quick start without touching the chapters; it is left for a later package.
+`createSupervised (servePrecompiled? := …)` takes either rule, for the probe.
 
 ## 7. GMP, for the release audit (not decided here)
 
@@ -143,9 +171,42 @@ it, through the built-in engine and its own static GMP.
 
 ## 8. Measurements
 
-MEASUREMENTS-PLUGINS
+### A blueprint chapter with its plugins
 
-MEASUREMENTS-GATE
+`scripts/elab-parity.sh --runs 3` on `/tmp/rok5-en9`, `blueprint/RokickiBlueprint/PartialSums.lean`,
+with `--lean-arg --plugin=…` for each of the 14 plugins `lake setup-file` lists for the chapter, so
+that both `lean` columns load them as Lean's server does; the engine's column is the whole
+`ideil-engine --engine supervised --diags` run, Lake's lookup included (load 8.70-20.14):
+
+| Worker | `lean` server mode, plugins (wall) | engine (wall) | ratio (pairs) | engine user + sys | peak RSS lean / engine | diagnostics |
+|---|---|---|---|---|---|---|
+| shared-runtime (default) | 7.44 s (7.17-9.00) | 8.61 s (8.25-8.77) | 1.16 (1.11) | 12.25 s | 3,357 / 3,363 MB | same, 0 errors |
+| built-in (fallback, as before EN9) | 7.75 s (7.09-8.75) | 25.99 s (25.46-27.64) | 3.35 (3.35) | 30.00 s | 3,359 / 3,360 MB | same, 0 errors |
+
+The shared-runtime worker checks the chapter within 1.2x of Lean's server, the difference being
+the lookup (`lake setup-file` and `lake env`, which VS Code's server pays too); the built-in engine
+takes 3.35x, as EN7 measured. The plugin fixture of the engine suite shows the plugins really run:
+`#plug_mode` answers `native 42` in the default worker, as `lean --plugin` does.
+
+### EN7's memory and time gate, before and after
+
+`scripts/elab-parity.sh --runs 3 --gate /tmp/pnt7-en9` on the three large files; "before" is the
+built-in worker (`IDEIL_WORKER_RUNTIME=builtin`: the statically linked `ideil-engine`, the worker of
+the parent commit), "after" the shared-runtime worker; the baseline `lean` with the server's and
+the project's options (load 9.9-31.0 through both runs):
+
+| File | before: wall ratio (pairs) | after: wall ratio (pairs) | before: user + sys ratio | after | before: RSS ratio | after | diagnostics |
+|---|---|---|---|---|---|---|---|
+| `Wiener.lean` | 0.87 (1.10) | 1.12 (1.40) | 1.13 | 0.99 | 1.00 (3,094 MB) | 1.00 (3,096 MB) | same, both |
+| `IEANTN/Erdos392.lean` | 0.95 (0.93) | 1.11 (0.96) | 1.10 | 1.25 | 1.00 (4,582 MB) | 1.00 (4,583 MB) | same, both |
+| `IEANTN/ZetaAppendix.lean` | 1.36 (1.36) | 0.98 (0.97) | 1.28 | 1.10 | 1.00 (4,017 MB) | 0.99 (4,013 MB) | same (16 errors), both |
+
+Memory is unchanged (every RSS ratio 0.99-1.00, against EN7's 1.00). The wall ratios moved both
+ways with the load, on both sides: the gate's 1.1x wall limit failed once before (ZetaAppendix,
+1.36) and twice after (Wiener 1.12, Erdos392 1.11, whose pairs ratios are 1.40 and 0.96); single
+`lean` runs ranged from 22.9 to 54.7 s on one file in the same stretch. Nothing in these numbers is
+attributable to the worker's runtime: the same objects run, only the runtime's linkage differs.
+The end-of-round batch re-runs the gate on a quiet machine.
 
 ## Defaults taken, pending the owner's review
 
