@@ -12,11 +12,20 @@ Branch `wt-fx9` in `/Users/eric/Github/IDEIL-wt-fx9`. Scratch: `/tmp/fx9-*`.
 - [x] 2a. `LeanTests/Support/Units.lean`: `units% do` makes every `f … ck` / `f … r` line of the stub
       suite's `main` a unit; `IDEIL_TEST_SHARD`, `IDEIL_TEST_UNITS`, `IDEIL_TEST_UNIT_TIMES`. The inline
       checks of `LeanTests/Gui.lean` moved into `coreChecks` (unit 0). Same 4,128 check names.
-- [ ] 2b. Dynamic claiming of units by the shards (`IDEIL_TEST_CLAIMS`), cost order (`IDEIL_TEST_COSTS`).
-- [ ] 2c. Timing checks moved into `timing` units; the TH timing into the registry.
-- [ ] 2d. `qa.sh` stages: shards under the HOME guard, `gui-timing`, `th-provenance` without timing.
-- [ ] 2e. `par.py`: admission by cores and load, heavy stages spread.
-- [ ] 3. Proof: ten runs, planted failures, equal counts, limits lowered.
+- [x] 2b. Dynamic claiming of units by the shards (`IDEIL_TEST_CLAIMS`), cost order (`IDEIL_TEST_COSTS`),
+      claims recorded per shard, `IDEIL_TEST_RERUN` for the retry.
+- [x] 2c. Timing checks moved into timing units (list in `docs/decisions/WP7-FX9-gate-speed.md`); the five TH
+      timing checks into the registry; bounded lock wait; not comparable above load 33 or without the lock.
+- [x] 2d. `qa.sh` stages `gui-1..4` (under the HOME guard), `gui-timing`, `th-provenance` without timing;
+      the claims' coverage checked; failed stages name their checks.
+- [x] 2e. `par.py`: admission by cores and load, at most `IDEIL_TEST_HEAVY` heavy stages, `--late`.
+- [x] 3a. Equal check counts: 4,128 + 108 = 4,236 before; 4,100 + 33 + 103 = 4,236 after, names equal.
+- [x] 3b. Planted failures, first run (`/tmp/fx9-qa-planted1.log`): `gui-1=FAIL(1; failed: planted failure B;
+      planted failure D)`, `gui-2=FAIL(1; failed: planted failure A; planted failure C)`,
+      `gui-timing=FAIL(1; failed: planted timing failure; …)`. Shards 3 and 4 started after the plants were
+      claimed; second run with longer plants under way. The not-comparable path by hand: `IDEIL_TIMING_MAX_LOAD=0`
+      gives `1 not comparable` and exit 0; `=1000` gives the failure and exit 1.
+- [ ] 3c. Ten runs side by side; before figures from the base tree `/tmp/fx9-base` (3e075d1c).
 - [ ] 4. Main merged, gate.
 
 ## Measurements (load average beside each figure)
