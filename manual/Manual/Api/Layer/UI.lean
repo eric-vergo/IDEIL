@@ -172,8 +172,11 @@ import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
 import Manual.Api.Ideil.UI.TexMath
 import Manual.Api.Ideil.UI.Theme
+import Manual.Api.Ideil.UI.ThemeCheck
+import Manual.Api.Ideil.UI.ThemeCheck.Depth
 import Manual.Api.Ideil.UI.ThemeEditor
 import Manual.Api.Ideil.UI.ThemeEditor.Card
+import Manual.Api.Ideil.UI.ThemeEditor.Check
 import Manual.Api.Ideil.UI.ThemeEditor.Edit
 import Manual.Api.Ideil.UI.ThemeEditor.Header
 import Manual.Api.Ideil.UI.ThemeEditor.Keys
@@ -423,8 +426,13 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
 * {ref "api-Ideil.UI.TexMath"}[`Ideil.UI.TexMath`] — Rendered math laid out in Lean
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
+* {ref "api-Ideil.UI.ThemeCheck"}[`Ideil.UI.ThemeCheck`] — The contrast check
+* {ref "api-Ideil.UI.ThemeCheck.Depth"}[`Ideil.UI.ThemeCheck.Depth`] — The contrast check at a
+  reduced colour depth, and the Check page's step
 * {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme designer tab
 * {ref "api-Ideil.UI.ThemeEditor.Card"}[`Ideil.UI.ThemeEditor.Card`] — The theme designer's card
+* {ref "api-Ideil.UI.ThemeEditor.Check"}[`Ideil.UI.ThemeEditor.Check`] — The theme designer's Check
+  page
 * {ref "api-Ideil.UI.ThemeEditor.Edit"}[`Ideil.UI.ThemeEditor.Edit`] — The theme designer's edits
 * {ref "api-Ideil.UI.ThemeEditor.Header"}[`Ideil.UI.ThemeEditor.Header`] — The theme designer's
   header
@@ -810,9 +818,15 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.Theme}
 
+{include 1 Manual.Api.Ideil.UI.ThemeCheck}
+
+{include 1 Manual.Api.Ideil.UI.ThemeCheck.Depth}
+
 {include 1 Manual.Api.Ideil.UI.ThemeEditor}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Card}
+
+{include 1 Manual.Api.Ideil.UI.ThemeEditor.Check}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor.Edit}
 

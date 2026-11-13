@@ -115,6 +115,7 @@ import LeanTests.ThDesigner
 import LeanTests.ThTermColors
 import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
+import LeanTests.ThCheck
 import LeanTests.ThCompose
 import LeanTests.ThDraw
 import LeanTests.SearchScale
@@ -134,7 +135,7 @@ every other `LeanTests` module that has a `run`.
 
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 
-open LeanTests.Support (Result count failIndented disableHomeFiles typeStr)
+open LeanTests.Support (Result count failIndented disableHomeFiles typeStr notComparableNote)
 
 /-- One check; a failure prints `FAIL: <name>` and the detail on the next line. -/
 def check (r : IO.Ref Result) (name : String) (ok : Bool) (detail : String := "") : IO Unit :=
@@ -148,6 +149,18 @@ def runRows (log : Array String) : List Nat :=
 
 private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
+
+-- TH7 begin
+/-- `IDEIL_TH7_ONLY=1`: the Check page's checks alone, with the exit code; `none` otherwise. -/
+def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_TH7_ONLY").isNone then return none
+  ThCheck.run ck
+  ThCheck.runAll ck
+  if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- TH7 end
 
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
@@ -180,6 +193,10 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
     -- TH6 end
+    -- TH7 begin
+    ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
+    -- TH7 end
     -- TH15 begin
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
@@ -208,35 +225,14 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   -- TH6 end
+  -- TH7 begin
+  if let some code ← th7Only r ck then return some code
+  -- TH7 end
   return none
 
--- one `do` block of every module's run: deeper than the default limit
-set_option maxRecDepth 1024 in
-/-- Runs every check of the GUI test binary and prints the totals. -/
-def main : IO UInt32 := do
-  let r ← IO.mkRef ({} : Result)
-  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
-  -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
-  if ← FarJump.benchesAsked then return 0
-  -- what each test module's `run` gets
-  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
-  if let some code ← thSuites r ck then return code
-  -- TR15 begin
-  -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
-  if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
-    LeanTests.HotExit.run ck
-    let res ← r.get
-    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  -- TR15 end
-  -- FX5 begin
-  -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
-  if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
-    LeanTests.FX5Links.run ck
-    let res ← r.get
-    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  -- FX5 end
+/-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
+them early, its check failed). -/
+def coreChecks (r : IO.Ref Result) : IO Unit := do
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"
@@ -310,7 +306,7 @@ def main : IO UInt32 := do
   let lr ← Stub.new 60 12
   let lb := Stub.backend lr
   lr.keys.set #[.char 'h', .char 'i', .enter]
-  let some sh ← step lb {} { st := stateOf "" 60 12 } | check r "loop step" false; return 1
+  let some sh ← step lb {} { st := stateOf "" 60 12 } | check r "loop step" false; return
   check r "loop: typed text" (sh.st.buf.lines == #["hi", ""]) s!"{sh.st.buf.lines}"
   -- typing marks the buffer dirty, which retitles the window before the frame (in the GUI's own
   -- `name • — IDEiL` format)
@@ -319,11 +315,11 @@ def main : IO UInt32 := do
   let log := log.filter (!·.startsWith "title ")
   check r "loop: one frame presented" (log[0]? == some "begin" && log.back? == some "end")
   lr.sizeRef.set (80, 20)
-  let some sh ← step lb {} sh | check r "loop resize" false; return 1
+  let some sh ← step lb {} sh | check r "loop resize" false; return
   check r "loop: resize"
       (sh.st.cols == 80 && sh.st.rows == 20 && runRows (← Stub.take lr) == List.range 20)
   lr.keys.set #[.fn 9]
-  let some sh ← step lb {} sh | check r "loop goals" false; return 1
+  let some sh ← step lb {} sh | check r "loop goals" false; return
   check r "loop: F9 toggles goals" sh.st.showGoals
   let log ← Stub.take lr
   check r "loop: F9 shows the infoview's Tactic state" ((runs log).any fun l =>
@@ -331,29 +327,29 @@ def main : IO UInt32 := do
   -- F1 draws the palette box, typing filters, Enter runs the command
   let _ ← Stub.take lr
   lr.keys.set #[.fn 1]
-  let some sh ← step lb {} sh | check r "palette step" false; return 1
+  let some sh ← step lb {} sh | check r "palette step" false; return
   let log ← Stub.take lr
   check r "loop: F1 draws the palette"
       ((runs log).any fun l => (l.splitOn QuickPick.commandsTitle).length > 1)
     s!"{log}"
   lr.keys.set ("toggle infov".toList.map Key.char).toArray
-  let some sh ← step lb {} sh | check r "palette filter step" false; return 1
+  let some sh ← step lb {} sh | check r "palette filter step" false; return
   let log ← Stub.take lr
   check r "loop: typing filters"
       (((runs log).any fun l => (l.splitOn "Lean: Toggle Infoview").length > 1) &&
     !((runs log).any fun l => (l.splitOn "File: Save").length > 1)) s!"{log}"
   lr.keys.set #[.enter]
-  let some sh ← step lb {} sh | check r "palette enter step" false; return 1
+  let some sh ← step lb {} sh | check r "palette enter step" false; return
   check r "loop: Enter runs the command" (!sh.st.showGoals && sh.st.overlay.isNone)
   -- Ctrl-F draws the find bar; F10 shows the panel's Problems tab
   let _ ← Stub.take lr
   lr.keys.set #[.ctrl 'f']
-  let some sh ← step lb {} sh | check r "find step" false; return 1
+  let some sh ← step lb {} sh | check r "find step" false; return
   let log ← Stub.take lr
   check r "loop: Ctrl-F draws the find bar" (sh.st.find?.isSome &&
     (runs log).any fun l => (l.splitOn "Find:").length > 1) s!"{log}"
   lr.keys.set #[.esc, .fn 10]
-  let some sh ← step lb {} sh | check r "problems step" false; return 1
+  let some sh ← step lb {} sh | check r "problems step" false; return
   let log ← Stub.take lr
   check r "loop: F10 shows the problems panel" (sh.st.find?.isNone && sh.st.build.visible &&
     (runs log).any fun l => (l.splitOn "[Problems (0)]").length > 1) s!"{log}"
@@ -369,7 +365,7 @@ def main : IO UInt32 := do
   let s0 := ((stateOf "theorem t : p := by\n  exact hp\n" 100 20).applyEngineUpdate
     { goals := some (g, ⟨1, 2⟩) })
   ir.keys.set #[.fn 6, .down, .enter]
-  let some sh ← step ib {} { st := s0 } | check r "infoview step" false; return 1
+  let some sh ← step ib {} { st := s0 } | check r "infoview step" false; return
   let log ← Stub.take ir
   check r "infoview: auto-shown, Enter collapses the goal" (sh.st.showGoals &&
     sh.st.cur.info.isCollapsed (.goal 0) &&
@@ -391,18 +387,18 @@ def main : IO UInt32 := do
   mr.events.set #[.resize 70 15]
   mr.sizeRef.set (70, 15)
   let some sh ← step mb {} { st := typeStr (stateOf "" 60 12) "ab" }
-    | check r "event step" false; return 1
+    | check r "event step" false; return
   check r "step: resize event"
       (sh.st.cols == 70 && sh.st.rows == 15 && runRows (← Stub.take mr) == List.range 15)
   check r "step: click counted" (sh.lastClick.map (·.2.2.2) == some 1)
   mr.mouseRef.set #[{ kind := .press, col := 7, row := 1 }]
-  let some sh ← step mb {} sh | check r "double click step" false; return 1
+  let some sh ← step mb {} sh | check r "double click step" false; return
   check r "step: double click" (sh.lastClick.map (·.2.2.2) == some 2)
   mr.closeRef.set true
-  let some sh ← step mb {} sh | check r "close asks" false; return 1
+  let some sh ← step mb {} sh | check r "close asks" false; return
   check r "step: close on dirty asks"
       (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
-  let some sh ← step mb {} sh | check r "close edge" false; return 1
+  let some sh ← step mb {} sh | check r "close edge" false; return
   check r "step: close is edge-triggered" (sh.st.mode == .confirmQuit)
   mr.closeRef.set true
   let quit ← step mb {} sh
@@ -425,10 +421,10 @@ def main : IO UInt32 := do
   let or_ ← Stub.new 60 12
   let ob := Stub.backend or_
   let sh0 : Shell := { st := stateOf "def a := 1" 60 12 }
-  let some sh1 ← step ob {} sh0 | check r "openFile step" false; return 1
+  let some sh1 ← step ob {} sh0 | check r "openFile step" false; return
   let _ ← Stub.take or_
   let sh2 ← runCmds {} (platformOf ob) sh1 #[.openFile other]
-  let some sh3 ← step ob {} sh2 | check r "openFile frame" false; return 1
+  let some sh3 ← step ob {} sh2 | check r "openFile frame" false; return
   let log ← Stub.take or_
   check r "openFile: second tab active" (sh3.st.docs.size == 2 && sh3.st.active == 1 &&
     sh3.st.buf.lines == #["def other := 1"]) s!"{sh3.st.docs.size} {sh3.st.buf.lines}"
@@ -441,7 +437,7 @@ def main : IO UInt32 := do
   -- Ctrl-V with the stub clipboard pastes; without one the internal clipboard is used
   or_.clipRef.set (some "clip!")
   or_.keys.set #[.ctrl 'v']
-  let some sh4 ← step ob {} sh3 | check r "paste step" false; return 1
+  let some sh4 ← step ob {} sh3 | check r "paste step" false; return
   check r "ctrl-v pastes the platform clipboard" (sh4.st.buf.lines == #["clip!def other := 1"])
     s!"{sh4.st.buf.lines}"
   or_.clipRef.set none
@@ -469,12 +465,12 @@ def main : IO UInt32 := do
   let ar ← Stub.new 60 12
   let ab := Stub.backend ar
   ar.keys.set ("\\alp".toList.map Key.char).toArray
-  let some sa ← step ab {} { st := stateOf "" 60 12 } | check r "abbrev step" false; return 1
+  let some sa ← step ab {} { st := stateOf "" 60 12 } | check r "abbrev step" false; return
   let log ← Stub.take ar
   check r "loop: pending abbreviation underlined" ((runs log).any fun l =>
     (l.splitOn "alp\" fg=").length > 1 && (l.splitOn "underline").length > 1) s!"{runs log}"
   ar.keys.set ("ha".toList.map Key.char).toArray
-  let some sa ← step ab {} sa | check r "abbrev step 2" false; return 1
+  let some sa ← step ab {} sa | check r "abbrev step 2" false; return
   let log ← Stub.take ar
   check r "loop: \\alpha becomes α, no underline" (sa.st.buf.lines == #["α"] &&
     ((runs log).any fun l => (l.splitOn "\"α").length > 1) &&
@@ -489,7 +485,7 @@ def main : IO UInt32 := do
   let tb := Stub.backend tr
   let tst := { stateOf "def a := 1" 120 30 with tree := FileTree.ofRoot ttmp ttmp }
   tr.keys.set #[.ctrl 'b']
-  let some ts0 ← step tb {} { st := tst } | check r "tree step" false; return 1
+  let some ts0 ← step tb {} { st := tst } | check r "tree step" false; return
   -- the listing comes back as `Event.app (.dirLoaded …)` on a later frame
   let mut ts := ts0
   for _ in [0:200] do
@@ -497,9 +493,9 @@ def main : IO UInt32 := do
     IO.sleep 5
     let some ts' ← step tb {} ts | break
     ts := ts'
-  let some ts1 ← step tb {} ts | check r "tree frame" false; return 1
+  let some ts1 ← step tb {} ts | check r "tree frame" false; return
   let _ ← Stub.take tr
-  let some ts2 ← step tb {} { ts1 with prev := none } | check r "tree full frame" false; return 1
+  let some ts2 ← step tb {} { ts1 with prev := none } | check r "tree full frame" false; return
   let log ← Stub.take tr
   let rootName := (Path.normPath ttmp).fileName.getD ""
   check r "Ctrl-B shows the tree" (ts2.st.prefs.sidebar &&
@@ -512,7 +508,7 @@ def main : IO UInt32 := do
   check r "click on a row emits openFile" (cc == #[.openFile (Path.normPath ttmp / "zz.lean")])
       s!"{repr cc}"
   tr.mouseRef.set #[click]
-  let some ts3 ← step tb {} ts2 | check r "tree click step" false; return 1
+  let some ts3 ← step tb {} ts2 | check r "tree click step" false; return
   check r "click opens the file in a tab"
       (ts3.st.docs.size == 2 && ts3.st.buf.lines == #["def zz := 2"])
     s!"{ts3.st.docs.size} {ts3.st.buf.lines}"
@@ -541,6 +537,37 @@ def main : IO UInt32 := do
   let log ← Stub.take rec_
   check r "P7: completion popup drawn" ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
     (runs log).any (fun l => (l.splitOn "pred").length > 1)) s!"{runs log}"
+
+-- one `do` block of every module's run: deeper than the default limit
+set_option maxRecDepth 1024 in
+/-- Runs every check of the GUI test binary and prints the totals. Each line `f … ck` or `f … r`
+below is a test unit (`LeanTests/Support/Units.lean`): `IDEIL_TEST_SHARD=k/n` runs one shard of
+them, `IDEIL_TEST_SHARD=timing` the timing units under the timing lock. -/
+def main : IO UInt32 := units% do
+  let r ← IO.mkRef ({} : Result)
+  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
+  if ← FarJump.benchesAsked then return 0
+  -- what each test module's `run` gets
+  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
+  if let some code ← thSuites r ck then return code
+  -- TR15 begin
+  -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
+  if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
+    LeanTests.HotExit.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- TR15 end
+  -- FX5 begin
+  -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
+  if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
+    LeanTests.FX5Links.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX5 end
+  coreChecks r  -- the checks of this file
   -- GUI layer checks (LeanTests/GuiFeatures.lean)
   GuiFeatures.run ck
   -- fix pass (LeanTests/FAFixes.lean)
@@ -610,6 +637,7 @@ def main : IO UInt32 := do
   V3Chrome.overlays ck
   V5Polish.run ck
   V6Pages.run ck
+  V6Pages.infoTiming ck  -- a timing unit
   V7Polish.run ck
   R6A1bLogo.run ck
   -- Dark 2026 (LeanTests/V2Theme.lean)
@@ -633,8 +661,10 @@ def main : IO UInt32 := do
   B7Ready.run ck
   -- blueprint freshness (LeanTests/B9Fresh.lean)
   B9Fresh.run ck
+  B9Fresh.realTiming ck  -- a timing unit: the real projects, when there
   -- the Lean outline everywhere (LeanTests/O1Outline.lean)
   O1Outline.run ck
+  O1Outline.timing ck  -- a timing unit
   -- the feature matrix's gap tests (LeanTests/T1Coverage.lean)
   T1Coverage.run ck
   -- the QA fixes (LeanTests/F12Round5.lean)
@@ -643,9 +673,12 @@ def main : IO UInt32 := do
   F3Round5.run ck
   -- the inline math preview's model (LeanTests/R6M1Math.lean)
   R6M1Math.run ck
+  R6M1Math.timing ck  -- a timing unit: the timing stage runs it
   -- rendered math (LeanTests/R6M2Math.lean)
   R6M2Math.run ck
-  FarJump.runWithKeys ck
+  R6M2Math.timing ck  -- a timing unit
+  -- a timing unit: a 500,001-line file against a 5,001-line one, its keystrokes and far jumps
+  FarJump.timingWithKeys ck
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
@@ -660,7 +693,9 @@ def main : IO UInt32 := do
   T1bHarness.findClose ck
   -- regex engine, find toggles, web targets, external links (LeanTests/R6A3*.lean)
   R6A3Regex.run ck
+  R6A3Regex.timing ck  -- a timing unit
   R6A3Find.run ck
+  R6A3Find.scanTiming ck  -- a timing unit
   R6A4Resize.run ck  -- live resize
   R6F1Fixes.run ck  -- the QA fixes
   R6F5Fixes.run ck  -- the third QA pass's findings
@@ -674,10 +709,12 @@ def main : IO UInt32 := do
   -- TR1 end
   -- TR2 begin
   RepoHardening.run ck  -- an opened folder's git config, toolchain name, .gitignore
+  RepoHardening.globTiming ck  -- a timing unit: the pathological glob
   LeanTests.WebGate.run ck  -- what a web page may make IDEiL do; the toolbar's location
   -- TR2 end
   -- TR4 begin
   LocalHardening.run ck  -- a child's long line, an LSP header, controls, recovery copies, the build
+  LocalHardening.lineTiming ck  -- a timing unit: a 15 MiB line
   -- TR4 end
   -- TR15 begin
   LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
@@ -698,6 +735,7 @@ def main : IO UInt32 := do
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
   R6F7Resize.run ck  -- window resizing
+  R6F7Resize.fillTiming ck  -- a timing unit
   R6RFixes.run ck  -- the final regression's fixes
   -- the hit path and the frame, pinned over a matrix of states
   R6B5aHit.run ck
@@ -761,19 +799,28 @@ def main : IO UInt32 := do
   -- TH13 end
   -- TH14 begin
   ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
+  ThProv.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH14 end
   -- FX4 begin
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
   -- FX4 end
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
+  ThDesigner.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH5 end
   -- TH16 begin
   ThTermColors.run ck  -- the terminal's colours: query, parser, decoder, scoring
   -- TH16 end
   -- TH5b begin
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
+  ThRecipeJobs.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThPixel.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThCompose.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  -- TH7 begin
+  ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
+  ThCheck.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  -- TH7 end
   -- TH5b end
   let res ← r.get
-  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"
   return if res.failed == 0 then 0 else 1

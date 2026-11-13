@@ -290,10 +290,10 @@ def fixChecks (ck : Check) : IO Unit := do
   let spg := rg.derive .dark
   match rg.fixPairIn spg .editor .selection 7 with
   | .unreachable w b =>
-    let note := ThemeEditor.fixNote .editor .selection 7 false (.unreachable w b)
+    let note := (ThemeCheck.reason? (.unreachable w b)).getD ""
     ck "TH5b: a pair no lightness can fix is reported with the best white and black give"
       (w < 7 && b < 7 && rg.fixPair .editor .selection 7 == rg &&
-        (note.splitOn "no lightness reaches").length > 1) note
+        (note.splitOn "no lightness of its hue reaches").length > 1) note
   | other => ck "TH5b: the mid-grey pair is out of reach" false s!"{repr other}"
   ck "TH5b: Fix never moves a pin"
     ((r.pin .ansiBlack).fixPairIn sp .ansiBlack .terminal 3 == .pinned) ""
@@ -375,9 +375,9 @@ def runScenes (ck : Check) : IO Unit := do
   -- leave that one alone)
   for (tb, withPin) in ThemeSlot.Tab.all.flatMap fun tb => #[(tb, false), (tb, true)] do
     let sp := s.showPage tb
-    let fs := (ThemeEditor.failures (cacheOf sp)).getD #[]
+    let fs := (ThemeEditor.failuresNow? sp).getD #[]
     let pinned? := if !withPin then none else
-      (ThemeEditor.failuresOn fs tb).back?.bind fun (p, _) => (paintSlot? p.fg).map (·.1)
+      (ThemeEditor.failuresOn fs tb).back?.bind fun f => f.ink?.map (·.1)
     let sp := match pinned?, (ted sp).recipe? with
       | some k, some r => (sp.applyRecipe r (r.pinWith sp.themeSpec k) (.slot k)).1
       | _, _ => sp
@@ -385,20 +385,20 @@ def runScenes (ck : Check) : IO Unit := do
     let (sa, ca) := feed sp [key (.char 'a')]
     let sa := runJobs sa ca
     if pinned?.map sa.themeSpec.get != pinnedStyle then moved := moved.push tb.label
-    match ThemeEditor.failures (cacheOf sa), (ted sa).recipe? with
-    | some fs', some r =>
+    match ThemeEditor.failuresNow? sa, (ted sa).recipe?, (cacheOf sa).pairs with
+    | some fs', some r, some ps =>
       let (n0, n1) := ((ThemeEditor.failuresOn fs tb).size, (ThemeEditor.failuresOn fs' tb).size)
       if withPin then continue
       if n0 > 0 then summary := summary.push s!"{tb.label} {n0}→{n1}"
       if n1 < n0 then fewer := true
-      for (p, _) in ThemeEditor.failuresOn fs' tb do
-        match paintSlot? p.fg with
-        | some (k, ch) =>
-          let (fg, bg, _) := ThemeEditor.fixSlots p k ch
-          if let .fixed .. := r.fixJointIn sa.themeSpec fg (ThemeEditor.fixSurfaces (cacheOf sa) fg)
-          then left := left.push s!"{tb.label}: {fg.key} on {bg.key}"
-        | none => pure ()
-    | _, _ => left := left.push s!"{tb.label}: no pairs or recipe"
+      -- what Fix all would still do: nothing for any remaining failure of the page
+      let pal := ThemeCheck.palFor sa.frontEnd sa.themeSpec
+      let jobs := ThemeCheck.joint (ThemeEditor.failuresOn fs' tb)
+        (State.rescore ps sa.themeSpec pal) sa.themeSpec pal
+      for (k, inkBg, ink, bs) in jobs do
+        if let .fixed .. := r.fixJointOn sa.themeSpec k inkBg ink bs then
+          left := left.push s!"{tb.label}: {ThemeCheck.chanName k inkBg}"
+    | _, _, _ => left := left.push s!"{tb.label}: no pairs or recipe"
   IO.println s!"  TH5b: a on Dark 2026, failing pairs per page before → after: {summary}"
   ck "TH5b: a on every page of Dark 2026 leaves no failure Fix could remove, and moves no pin"
     (left.isEmpty && moved.isEmpty && fewer) s!"{left.toList.take 6} moved {moved} {summary}"

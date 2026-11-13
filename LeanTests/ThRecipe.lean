@@ -280,8 +280,10 @@ private def feedChecks (ck : Check) : IO Unit := do
       let extreme (sp : ThemeSpec) (sl : ThemeSlot) : Bool :=
         [(sp.get sl).fg, (sp.get sl).bg].any fun c => c == ofRgb Rgb.white || c == ofRgb Rgb.black
       let still := fed.filter (!changed.contains ·)
+      -- what changes besides the fed slots is solved on a surface the seed feeds (the border on
+      -- the accent's solid fill of a selected row)
       let exact := if s == .background then changed.all (affects s).contains
-        else changed.all fed.contains && still.all fun sl => extreme d sl && extreme d' sl
+        else changed.all (affects s).contains && still.all fun sl => extreme d sl && extreme d' sl
       if !still.isEmpty then
         IO.println s!"  TH3 {m.key}: {s.key} feeds {keys still}, held at white or black"
       if !exact then

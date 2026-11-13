@@ -19,8 +19,13 @@ statements and proofs in ordinary mathematical language, their dependency graph,
 node a link to the Lean declaration that formalises it. IDEiL works with blueprints written in
 Verso with [VersoBlueprint](https://github.com/leanprover/verso-blueprint): it builds the site with
 `lake exe vbp build`, serves it from inside the editor, and shows it in a tab beside your code,
-with links in both directions. A project has a blueprint when it has a `BlueprintMain.lean` or a
-`VbpMain.lean`, a `blueprint/` folder, or VersoBlueprint among its dependencies.
+with links in both directions. A project has a Verso blueprint when it has a `BlueprintMain.lean`
+or a `VbpMain.lean`, or VersoBlueprint among its dependencies; a `blueprint/` folder alone is not
+one. A `blueprint/` folder in [leanblueprint](https://github.com/PatrickMassot/leanblueprint)'s
+layout (a `src/web.tex`, `src/plastex.cfg` or `src/content.tex`, or TeX with `\lean{…}` macros) is
+a *LaTeX blueprint*: IDEiL recognises it but does not build it, and its Blueprint commands open the
+site generated from the project's build instead ({ref "blueprint-generated-site"}[A Site for Any
+Project]).
 
 The same web tabs show this manual, documentation pages and any other web page.
 
@@ -356,16 +361,23 @@ once. {cmd}[Blueprint: Open Site Generated from Code] opens the generated site i
 with a Verso blueprint too.
 
 - *Home* says what the site covers and lists the modules that are not built yet.
-- One chapter per module, one node per declaration: theorems are numbered as theorems, everything
-  else as definitions. Each node shows its Lean side: the signature, the docstring, the source
-  (folded) and whether it is proved. There is no informal statement, so the cards and the graph's
-  node views show Lean at full width.
-- *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint; a click opens
-  the node view with the declarations it uses and is used by and the axioms it rests on. With more
-  than 300 declarations it opens on the module view.
+- One chapter per module, starting with the module's docstrings, one node per declaration:
+  theorems are numbered as theorems, everything else as definitions. Each node shows its Lean side:
+  the signature, the docstring (as Markdown), the source (folded) highlighted with a hover on each
+  constant (its signature and docstring), where it is defined (a link to GitHub when the project is
+  a GitHub checkout), a *Neighbourhood* link and whether it is proved. There is no informal
+  statement, so the cards and the graph's node views show Lean at full width. Local variables have
+  no hover and there are no tactic states: those need the file elaborated again.
+- *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint, laid out when the
+  site is generated so the graph is drawn at once; a click opens the node view with the
+  declarations it uses and is used by and the axioms it rests on. With more than 300 declarations it
+  opens on the module view. *Neighbourhood* (in the node view and on each declaration's card) shows
+  just the declaration, what it uses and what uses it, one to three hops (the *Hops* list).
+- The search box finds declarations by name, modules by name and words of the docstrings.
 - *Blueprint Summary* and *Project Stats* ({ref "blueprint-stats"}[Project Stats]) as on a Verso
-  blueprint. The headline card needs the solution's environment, which the generator does not load:
-  a project with a Comparator challenge shows it as not compared.
+  blueprint. A project with a Comparator challenge gets the headline card compared as on a Verso
+  blueprint (generating then takes longer: the solution is loaded from the build); without a
+  challenge there is no card, and when the comparison cannot be made the card says why.
 - The `lean:` links open the declaration in the editor, the toolbar's `Lean` button lists the
   page's declarations, and {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
 
@@ -373,7 +385,12 @@ The site follows the build: when a Lake build ends while it is shown, IDEiL chec
 module was built again (or the README, the licence or a Lean file the Project Stats page counts
 changed) the page gets the *out of date* banner, the site is generated again from the changed
 modules, and the open pages reload where they were. {cmd}[Blueprint: Build] generates it again from
-the changed modules, {cmd}[Blueprint: Rebuild (force)] from every module.
+the changed modules, {cmd}[Blueprint: Rebuild (force)] from every module, and
+{cmd}[Blueprint: Build and Serve] serves it (generated first when there is none).
+
+A project with a LaTeX blueprint (leanblueprint) gets the same generated site: its Blueprint
+commands first say `This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it`,
+and no `lake exe vbp` runs. In a restricted folder the trust prompt comes first and says the same.
 
 Nothing is written into the project: the site lives in the cache folder ({ref "caches"}[Caches]),
 beside the declarations it was drawn from. Generating it reads the project's build, which runs the

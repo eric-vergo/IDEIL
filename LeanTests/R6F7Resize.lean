@@ -71,6 +71,11 @@ def run (check : Check) : IO Unit := do
   let over := wide.set 0 2 { ch := 'a' }
   check "F7 Screen.set: overwriting a wide glyph's first half still blanks its continuation"
     (over.get 0 2 == { ch := 'a' } && !(over.get 0 3).cont) s!"{repr (over.get 0 3)}"
+
+/-- Filling an 800 × 300 grid cell by cell costs linear time (CPU time): a timing unit, the timing
+stage of `scripts/qa.sh` runs it. -/
+def fillTiming (check : Check) : IO Unit := do
+  let cell : Cell := { ch := 'x', style := { bold := true } }
   let (big, cpu, _) ← LeanTests.Support.timed do
     let mut s := Screen.blank 800 300
     for r in [0:300] do s := s.fill r 0 800 cell

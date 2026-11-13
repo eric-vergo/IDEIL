@@ -361,7 +361,9 @@ private def editorChecks (check : Check) : IO Unit := do
 
 /-! ## Timing -/
 
-private def timing (check : Check) : IO Unit := do
+/-- The keystroke frame with the math preview on, timed (a timing unit: the timing stage of
+`scripts/qa.sh` runs it). -/
+def timing (check : Check) : IO Unit := do
   -- a 2000-line Lean file, 50 formulas on screen (two per comment line), GUI-sized grid
   let body := (List.range 2000).map fun i =>
     if i % 2 == 0 then s!"-- $\\alpha_{i}$ and $x^2 + \\beta$ {i}" else s!"def d{i} : Nat := {i}"
@@ -395,6 +397,5 @@ def run (check : Check) : IO Unit := do
   scanAndApprox check
   mapChecks check
   editorChecks check
-  timing check
 
 end R6M1Math

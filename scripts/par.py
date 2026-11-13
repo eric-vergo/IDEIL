@@ -11,8 +11,16 @@ group with stdin from /dev/null and stdout + stderr to `<DIR>/<name>.log`. `-j` 
 IDEIL_TEST_JOBS, else min(8, cores / 3); `--serial` is `-j 1`. A line per finished job goes to stderr
 as it happens (`[k/n] name ok 12.3 s`). At the end, in file order: with `--print-logs`, every job's log
 (so the merged output is the serial run's output), then one line per job (`<title>: <name> ok|FAIL(rc)
-<secs> s <log>`), and `<DIR>/summary.tsv` (name, status, seconds, log). An interrupt (SIGINT/SIGTERM)
+<secs> s <log>`), and `<DIR>/summary.tsv` (name, status, seconds, log, start offset in seconds). An interrupt (SIGINT/SIGTERM)
 kills every running job's process group.
+
+Admission (so a gate starts no more than the machine can run): a job starts only while fewer than
+`allowed` jobs run, where `allowed` is the worker count N while the 1-minute load average is at most the
+number of cores, and N × cores / load (at least 2) above it, re-read before each start. `--heavy A,B,...`:
+jobs that each keep several cores busy (a build, a suite of their own processes); at most IDEIL_TEST_HEAVY
+(default max(2, cores / 6)) of them run at once, and a waiting heavy job lets the next light one start
+first. `--late A,B,...`: jobs that start only once every other job has started and at most two others still
+run (a timing stage that wants a quieter machine). A held job is said once on stderr (`hold: ...`).
 
 Machine-wide slots (round 6 X3): before it starts a job, par.py takes one of IDEIL_TEST_SLOTS slots (default
 cores / 2; 0 = no limit), an exclusive `flock` on /tmp/ideil-test-slots/slot-<k>, held by par.py (not the job)
@@ -76,6 +84,30 @@ def give_slot(fd):
         os.close(fd)
 
 
+def heavy_cap():
+    """IDEIL_TEST_HEAVY, else max(2, cores / 6): the heavy jobs that may run at once."""
+    v = os.environ.get("IDEIL_TEST_HEAVY", "")
+    if v.isdigit() and int(v) > 0:
+        return int(v)
+    return max(2, (os.cpu_count() or 12) // 6)
+
+
+def load_avg():
+    """The 1-minute load average (0 when it cannot be read)."""
+    try:
+        return os.getloadavg()[0]
+    except OSError:
+        return 0.0
+
+
+def allowed_jobs(n, load, cores):
+    """How many jobs may run at once with N workers at this load: N up to one per core of load, then
+    N x cores / load, at least 2 (and at most N)."""
+    if load <= cores:
+        return n
+    return max(min(2, n), min(n, int(n * cores / load)))
+
+
 def read_jobs(path):
     """The (name, command) pairs of a job file; exits 2 on a malformed line or a duplicate name."""
     jobs, seen = [], set()
@@ -106,6 +138,8 @@ def main(argv):
     ap.add_argument("--print-logs", action="store_true")
     ap.add_argument("--first", default="")
     ap.add_argument("--no-slot", default="")
+    ap.add_argument("--heavy", default="")
+    ap.add_argument("--late", default="")
     ap.add_argument("jobfile")
     a = ap.parse_args(argv)
     jobs = read_jobs(a.jobfile)
@@ -129,18 +163,53 @@ def main(argv):
     signal.signal(signal.SIGTERM, kill_all)
     sys.stderr.write("%s: %d jobs on %d worker(s), logs in %s\n" % (a.title, len(jobs), n, a.logs))
     free = set(names) if a.no_slot == "*" else set(x for x in a.no_slot.split(",") if x)
+    heavy = set(x for x in a.heavy.split(",") if x)
+    late = set(x for x in a.late.split(",") if x)
+    cap, cores, held = heavy_cap(), os.cpu_count() or 1, set()
+    started = {}
+
+    def hold(name, why):
+        """Say once on stderr why job `name` waits."""
+        if name not in held:
+            held.add(name)
+            sys.stderr.write("hold: %s (%s)\n" % (name, why))
+
+    def eligible():
+        """The queue position of the first job that may start now, or None."""
+        n_heavy = sum(1 for _p, i, _t, _s in running.values() if jobs[i][0] in heavy)
+        others_left = any(jobs[i][0] not in late for i in queue)
+        n_others = sum(1 for _p, i, _t, _s in running.values() if jobs[i][0] not in late)
+        for pos, i in enumerate(queue):
+            name = jobs[i][0]
+            if name in heavy and n_heavy >= cap:
+                hold(name, "%d heavy jobs run" % n_heavy)
+                continue
+            if name in late and (others_left or n_others > 2):
+                hold(name, "late: other jobs still run")
+                continue
+            return pos
+        return None
+
     while queue or running:
         while queue and len(running) < n:
-            i = queue[0]
+            load = load_avg()
+            if running and len(running) >= allowed_jobs(n, load, cores):
+                hold("next", "load %.1f on %d cores: %d at once" % (load, cores, allowed_jobs(n, load, cores)))
+                break
+            pos = eligible()
+            if pos is None:
+                break
+            i = queue[pos]
             name, cmd = jobs[i]
             slot = -1 if name in free else try_slot()
             if slot is None:
                 break
-            queue.pop(0)
+            queue.pop(pos)
             log = os.path.join(a.logs, name + ".log")
             p = subprocess.Popen(["bash", "-c", cmd], stdin=subprocess.DEVNULL,
                                  stdout=open(log, "w"), stderr=subprocess.STDOUT, start_new_session=True)
             running[p.pid] = (p, i, time.time(), slot)
+            started[i] = time.time() - t_all
         pid, status = os.waitpid(-1, os.WNOHANG) if running else (0, 0)
         if pid == 0:
             time.sleep(0.2)
@@ -168,7 +237,7 @@ def main(argv):
             log = os.path.join(a.logs, name + ".log")
             st = "ok" if rc == 0 else "FAIL(%d)" % rc
             bad += rc != 0
-            tsv.write("%s\t%s\t%.1f\t%s\n" % (name, st, secs, log))
+            tsv.write("%s\t%s\t%.1f\t%s\t%.1f\n" % (name, st, secs, log, started.get(i, 0.0)))
             out.write("%s: %-24s %-8s %6.1f s  %s\n" % (a.title, name, st, secs, log))
     out.write("%s: %d jobs, %d failed, %.1f s on %d worker(s)\n" % (a.title, len(jobs), bad, time.time() - t_all, n))
     return 1 if bad else 0

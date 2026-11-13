@@ -420,6 +420,9 @@ pending	Theme designer's recipe kept	theme-editor
 # TH6 begin
 pending	Theme designer in pixels	theme-editor
 # TH6 end
+# TH7 begin
+pending	Theme designer's Check page	theme-editor
+# TH7 end
 # TH15 begin
 pending	Theme designer's preview composed in the GUI	theme-editor
 # TH15 end
@@ -437,9 +440,17 @@ pending	Generated blueprint site for a project without a Verso blueprint	bluepri
 pending	Generated blueprint site freshness	blueprint-generated-site
 pending	Generated blueprint site behind workspace trust	blueprint-generated-site
 pending	Verso blueprint freshness with the Project Stats page	blueprint-freshness
+pending	leanblueprint folders recognised	blueprint-generated-site
+pending	A failed build or blueprint run whose output has no parsed error	lake-build
+pending	"imports not built" names the first unbuilt import	lake-build
 setting	IDEIL_BLUEPRINT_GENERATOR	blueprint-generated-site
 setting	IDEIL_CODE_SITE_TIMEOUT_MS	blueprint-generated-site
 # BP4 end
+# BP4b begin
+pending	Generated blueprint site's dependency graph laid out when the site is generated	blueprint-generated-site
+pending	Generated blueprint site's API entries	blueprint-generated-site
+pending	Generated blueprint site's Project Stats headline	blueprint-generated-site
+# BP4b end
 # LB3 begin
 command	libraryOpen	library
 command	libraryAccept	library

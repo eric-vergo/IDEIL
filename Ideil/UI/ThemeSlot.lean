@@ -1074,10 +1074,11 @@ def info : ThemeSlot → Info
   | .tabInactiveBg => ⟨.workbench, "Tabs", .fill, [], gc⟩
   | .tabUnderline => ⟨.workbench, "Tabs", .mark, [.tabActive, .tabActiveBg], gc⟩
   | .border => ⟨.workbench, "Borders", .mark, [.editor, .sidebar], t⟩
-  | .borderLine => ⟨.workbench, "Borders", .mark, [.editor, .titleBar, .sidebar, .panel], gct⟩
+  | .borderLine =>
+    ⟨.workbench, "Borders", .mark, [.editor, .titleBar, .sidebar, .panel, .popupSel], gct⟩
   | .borderActive => ⟨.workbench, "Borders", .mark, [.editor, .sidebar], t⟩
   | .header => ⟨.workbench, "Text and accents", .textFill, [.header, .editor, .sidebar], gct⟩
-  | .dim => ⟨.workbench, "Text and accents", .text, panes, gct⟩
+  | .dim => ⟨.workbench, "Text and accents", .text, panes ++ [.listInactiveSel, .menuSel], gct⟩
   | .status => ⟨.statusGit, "Status bar", .textFill, [.status], gct⟩
   | .confirm => ⟨.statusGit, "Status bar", .textFill, [.confirm, .editor], ct⟩
   | .popup => ⟨.widgets, "Popups and quick pick", .textFill, [.popup], gct⟩
@@ -1115,12 +1116,12 @@ def info : ThemeSlot → Info
   | .scrollbarSliderHoverBg => ⟨.workbench, "Scrollbars", .fill, [], g⟩
   | .scrollbarSliderActiveBg => ⟨.workbench, "Scrollbars", .fill, [], g⟩
   | .scrollbarShadow => ⟨.workbench, "Scrollbars", .mark, [.editor], g⟩
-  | .focusBorder => ⟨.workbench, "Borders", .mark, [.input, .widget, .popup], g⟩
+  | .focusBorder => ⟨.workbench, "Borders", .mark, [.input, .widget, .popup, .button], g⟩
   | .widget => ⟨.widgets, "Widgets and find", .textFill, [.widget], g⟩
   | .widgetBorder => ⟨.widgets, "Widgets and find", .mark, [.widget, .editor], g⟩
   | .widgetShadow => ⟨.widgets, "Widgets and find", .mark, [.editor], g⟩
   | .input => ⟨.widgets, "Inputs", .textFill, [.input], g⟩
-  | .inputBorder => ⟨.widgets, "Inputs", .mark, [.input, .widget], g⟩
+  | .inputBorder => ⟨.widgets, "Inputs", .mark, [.input, .widget, .buttonSecondary], g⟩
   | .inputPlaceholder => ⟨.widgets, "Inputs", .text, [.input, .popup], g⟩
   | .dropdown => ⟨.widgets, "Inputs", .textFill, [.dropdown], no⟩
   | .dropdownBorder => ⟨.widgets, "Inputs", .mark, [.dropdown], no⟩
@@ -1131,7 +1132,8 @@ def info : ThemeSlot → Info
   | .listActiveSel => ⟨.workbench, "Lists", .textFill, [.listActiveSel], g⟩
   | .listInactiveSel => ⟨.workbench, "Lists", .textFill, [.listInactiveSel], g⟩
   | .listHover => ⟨.workbench, "Lists", .textFill, [.listHover], g⟩
-  | .listFocusOutline => ⟨.workbench, "Lists", .mark, [.listActiveSel, .sidebar], g⟩
+  | .listFocusOutline =>
+    ⟨.workbench, "Lists", .mark, [.listActiveSel, .sidebar, .suggestSelBg], g⟩
   | .listHighlight => ⟨.workbench, "Lists", .text, [.popup, .popupSel, .sidebar], g⟩
   | .menu => ⟨.widgets, "Menus", .textFill, [.menu], g⟩
   | .menuSel => ⟨.widgets, "Menus", .textFill, [.menuSel], g⟩

@@ -42,6 +42,8 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.recordTag}
 
+{apiDecl Ideil.Project.CodeSite.hoversOf}
+
 {apiDecl Ideil.Project.CodeSite.dataJson}
 
 {apiDecl Ideil.Project.CodeSite.folder?}
@@ -57,6 +59,8 @@ tag := "api-Ideil.Project.CodeSite-defs"
 {apiDecl Ideil.Project.CodeSite.generator?}
 
 {apiDecl Ideil.Project.CodeSite.timeoutMs}
+
+{apiDecl Ideil.Project.CodeSite.sysrootOf?}
 
 {apiDecl Ideil.Project.CodeSite.runGenerator}
 
