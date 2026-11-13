@@ -37,12 +37,19 @@ the owner's decisions 32, 33, 56.
       ZetaAppendix's own worker, ✓ with its 25 diagnostics, at the first probe 0.3 s after the
       tab change; ten tab switches and ten split focus changes all reach kept workers.
 - [x] 6b. Memory with 2 / 5 / 10 tabs (`runs/memory-10*.txt`): status bar = ps exactly at 2 and 5.
-- [ ] 6c. 20-file run (`steps/memory.txt`), switch timing (`steps/switch.txt`), kill
-      (`steps/restart.txt`, runner `/tmp/en6-scratch/killwatch.sh`).
+- [x] 6c. 20-file run: 20 workers, one per file, none replaced; status bar = ps (0 %) at 2, 5, 10,
+      20 tabs (3,038 / 7,307 / 14,088 / 29,690 MB). Switch timing: ✓ on the target's own worker
+      150-220 ms after each of 10 switches, no progress line. Kill: diagnostics kept (stale),
+      message, new worker 1.25 s, edit kept. All in `docs/qa/round8/doc-pool/`.
 - [x] 7a. Docs: decision file, FEATURES, BUGS, coverage rows, architecture (Engine, UiShell,
       UiViews), guide (Lean: A Worker per Open File), command reference, API pages.
 - [x] 7b. `ideil-gui-test` 3567 passed 0 failed (WorkspaceTrust included); `t1b.sh trust` PASS.
-- [ ] 7c. Quick gate, main merged.
+- [x] 7c. First quick gate: pty failed twice in code of this package (the restart message stayed
+      after recovery; a switch carried the previous tab's check label); fixed (`641e4e1c`), both
+      tests pass alone. Second quick gate: `QA PASS (quick, 264s)`.
+- [x] 7d. Main `2ed307db` merged (TH2 only; no file of this package): build `--wfail` with every
+      test executable, `--document-pool` 22/0, generated files current.
+- [x] 8. `/tmp/pnt7-en6`, scratch and logs removed.
 
 Scratch outside the repo: `/tmp/pnt7-en6` (copy), `/tmp/en6-scratch/` (runners), `/tmp/en6-*`
 logs, `/tmp/en6-t1b`. Never hold the timing lock with a loop that can fall through: use
