@@ -109,6 +109,7 @@ import LeanTests.CodeSiteUi
 import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
+import LeanTests.FX8
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
@@ -619,6 +620,14 @@ def main : IO UInt32 := units% do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- FX5 end
+  -- FX8 begin
+  -- `IDEIL_FX8_ONLY=1`: the links in the workspace scan, shown names and delete dialogs alone
+  if (← IO.getEnv "IDEIL_FX8_ONLY").isSome then
+    LeanTests.FX8.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- FX8 end
   coreChecks r  -- the checks of this file
   -- GUI layer checks (LeanTests/GuiFeatures.lean)
   GuiFeatures.run ck
@@ -849,6 +858,9 @@ def main : IO UInt32 := units% do
   -- FX5 begin
   LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
+  -- FX8 begin
+  LeanTests.FX8.run ck  -- links in the workspace scan, shown names, delete dialogs
+  -- FX8 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets

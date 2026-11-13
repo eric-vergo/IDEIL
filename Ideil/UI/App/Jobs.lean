@@ -204,9 +204,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.mentions msg name (← Ideil.Project.Search.filesMentioning root name excl))
     sh := { sh with jobs := sh.jobs.push t }
-  | .replaceInFiles id edits r q =>
+  | .replaceInFiles id root edits r q =>
     let t ← IO.asTask (prio := .dedicated) do
-      let (files, hits) ← Ideil.Project.Search.replaceOnDisk edits r q
+      let (files, hits) ← Ideil.Project.Search.replaceOnDisk root edits r q
       return Event.app (.replacedOnDisk id files hits)
     sh := { sh with jobs := sh.jobs.push t }
   -- git on job threads (5 s timeout each)

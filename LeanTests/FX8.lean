@@ -1,0 +1,135 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.Tree
+import Ideil.Project.Search
+import LeanTests.Support
+
+/-!
+# Symbolic links in the workspace scan
+
+Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FX8_ONLY=1` runs these alone).
+Every tree is built in a fresh temporary directory (`withRtTempDir`, removed without following a
+link), and every link points inside it.
+
+**The workspace scan** (`Tree.walkCapped`, behind Go to File, Find and Replace in Files and the
+sorry scan) follows a symbolic link when its target, fully resolved, stays inside the workspace:
+a linked folder is searched, a linked file is listed once, each real folder is walked once. A link
+out, a dangling link, a link cycle, a chain of links leading out and a link to an ancestor are
+skipped, and the scan ends. Replace in Files (`Search.replaceOnDisk`) writes through a link inside
+and refuses a file whose link was swapped to point outside after the search.
+-/
+
+namespace LeanTests.FX8
+
+open LeanTests.Support (Check withRtTempDir)
+open Ideil.UI
+
+/-- Run `sh -c script` in `cwd` (links are made with `ln -s`: the toolchain has no call for it). -/
+def sh (cwd : System.FilePath) (script : String) : IO Unit := do
+  let o ← IO.Process.output { cmd := "/bin/sh", args := #["-c", script], cwd := some cwd }
+  if o.exitCode != 0 then throw (IO.userError s!"sh: {script}: {o.stderr}")
+
+/-- Run `act` on a dedicated thread for at most 10 s: its result, `none` when it did not end. -/
+def within10s {α} (act : IO α) : IO (Option α) := do
+  let t ← IO.asTask (prio := .dedicated) act
+  for _ in [0:400] do
+    if ← IO.hasFinished t then
+      return match t.get with | .ok a => some a | .error _ => none
+    IO.sleep 25
+  return none
+
+/-- The workspace `ws` under `tmp` and the folder `out` beside it, each file holding `needle`:
+
+* `pkg → .lake/pkg` a link to a folder inside that only the link reaches (`.lake` is skipped by
+  name), holding `P.lean`;
+* `alias → sub` a link to a folder that is walked for real (`sub/A.lean`);
+* `In.lean → Real.lean` a link to a file inside;
+* `ext → ../out`, `Out.lean → ../out/O.lean` links out;
+* `c1 → c2 → c3 → .lake/deep` a chain of links ending inside; `x1 → x2 → ../out` one ending out;
+* `sub/up → ..` (the workspace itself), `sub/upup → ../..` (above it): links to ancestors;
+* `loop/self → .`, `cyc1 → cyc2 → cyc1`: link cycles;
+* `gone → nowhere`: a dangling link. -/
+def fixture (tmp : System.FilePath) : IO System.FilePath := do
+  let w := tmp / "ws"
+  for d in [w / "sub", w / "loop", w / ".lake" / "pkg", w / ".lake" / "deep", tmp / "out"] do
+    IO.FS.createDirAll d
+  for (f, t) in [(w / "Real.lean", "def needle := 0\n"), (w / "sub" / "A.lean", "-- needle a\n"),
+      (w / ".lake" / "pkg" / "P.lean", "-- needle p\n"),
+      (w / ".lake" / "deep" / "D.lean", "-- needle d\n"), (tmp / "out" / "O.lean", "-- needle o\n")]
+  do IO.FS.writeFile f t
+  sh w "ln -s .lake/pkg pkg && ln -s sub alias && ln -s Real.lean In.lean && \
+    ln -s ../out ext && ln -s ../out/O.lean Out.lean && \
+    ln -s .lake/deep c3 && ln -s c3 c2 && ln -s c2 c1 && ln -s ../out x2 && ln -s x2 x1 && \
+    ln -s .. sub/up && ln -s ../.. sub/upup && ln -s . loop/self && \
+    ln -s cyc2 cyc1 && ln -s cyc1 cyc2 && ln -s nowhere gone"
+  return w
+
+/-- The files the walk is expected to list in `fixture`: the real ones, the linked file, the
+folder only a link reaches and the end of the inside chain (under the first link to it). -/
+def expected : Array String :=
+  #["In.lean", "Real.lean", "c1/D.lean", "pkg/P.lean", "sub/A.lean"]
+
+/-- The scan and Find in Files over `fixture`. -/
+def walks (check : Check) : IO Unit := withRtTempDir fun tmp => do
+  let w ← fixture tmp
+  let scan? ← within10s (Ideil.Project.Tree.walkCapped w)
+  check "FX8 scan: links out, dangling, cycles and ancestors end the scan" scan?.isSome ""
+  let files := ((scan?.map (·.1)).getD #[]).qsort (· < ·)
+  check "FX8 scan: a linked folder inside is walked, a linked file listed, nothing outside"
+    (files == expected) s!"{files}"
+  check "FX8 scan: each real folder once (alias → sub, c2 and c3 not listed again)"
+    (!files.any fun f => f.startsWith "alias/" || f.startsWith "c2/" || f.startsWith "c3/")
+    s!"{files}"
+  let rules ← Ideil.Project.Tree.quickOpenRules w
+  let (qo, _) ← Ideil.Project.Tree.walkCapped w (rules := rules)
+  check "FX8 Go to File: a package folder linked into the workspace is listed under the link"
+    (qo.contains "pkg/P.lean" && !qo.any (·.startsWith ".lake/")) s!"{qo}"
+  let q : SearchQuery := { text := "needle" }
+  let hits? ← within10s (Ideil.Project.Search.searchFiles w q)
+  check "FX8 Find in Files: ends on the fixture" hits?.isSome ""
+  let rels := (((hits?.map (·.1)).getD #[]).map fun h =>
+    (Ideil.Core.Path.relTo? h.path w).getD h.path.toString).qsort (· < ·)
+  check "FX8 Find in Files: hits through inside links, none in the folder outside"
+    (rels == expected) s!"{rels}"
+
+/-- Replace in Files writes through a link inside and never outside, also when a link is swapped
+in after the search. -/
+def replace (check : Check) : IO Unit := withRtTempDir fun tmp => do
+  let w ← fixture tmp
+  let q : SearchQuery := { text := "needle" }
+  let (hits, _) ← Ideil.Project.Search.searchFiles w q
+  -- after the search, `In.lean` (a link inside) is pointed at the file outside
+  sh w "rm In.lean && ln -s ../out/O.lean In.lean"
+  let (files, n) ← Ideil.Project.Search.replaceOnDisk w hits "pin" q
+  let o ← IO.FS.readFile (tmp / "out" / "O.lean")
+  check "FX8 Replace in Files: a link swapped to point outside after the search is not written"
+    (o == "-- needle o\n") s!"{o}"
+  let p ← IO.FS.readFile (w / ".lake" / "pkg" / "P.lean")
+  let d ← IO.FS.readFile (w / ".lake" / "deep" / "D.lean")
+  let r ← IO.FS.readFile (w / "Real.lean")
+  check "FX8 Replace in Files: writes the real files behind inside links, and the real ones"
+    (p == "-- pin p\n" && d == "-- pin d\n" && r == "def pin := 0\n" && files == 4 && n == 4)
+    s!"{files} files, {n} hits; {p} {d} {r}"
+  -- a hit naming a path outside the workspace (as a stale or forged list could) is refused
+  let outPath := tmp / "out" / "O.lean"
+  let outHit : SearchHit := { path := outPath, pos := { line := 0, col := 3 }, len := 6
+                              text := "-- needle o" }
+  let (f2, _) ← Ideil.Project.Search.replaceOnDisk w #[outHit] "pin" q
+  check "FX8 Replace in Files: a file outside the workspace is never written"
+    (f2 == 0 && (← IO.FS.readFile (tmp / "out" / "O.lean")) == "-- needle o\n") ""
+
+/-- The pure check every link decision goes through. -/
+def inside (check : Check) : IO Unit := do
+  let i := Ideil.Project.Tree.insideReal
+  check "FX8 insideReal: the root and below it, not a sibling with the same prefix"
+    (i "/w" "/w" && i "/w" "/w/a" && !i "/w" "/wx/a" && !i "/w" "/" && i "/" "/a") ""
+
+/-- Every check of this module. -/
+def run (check : Check) : IO Unit := do
+  inside check
+  walks check
+  replace check
+
+end LeanTests.FX8

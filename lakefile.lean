@@ -888,6 +888,9 @@ test_libs
   -- FX5 begin
   | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
+  -- FX8 begin
+  | FX8Tests FX8  -- links in the workspace scan, shown names, delete dialogs
+  -- FX8 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
