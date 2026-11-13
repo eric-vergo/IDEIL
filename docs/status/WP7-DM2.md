@@ -14,4 +14,13 @@ variants `/tmp/dm2-variants/`. Evidence `docs/qa/round8/dm/`.
 - [x] 5. Ledger (PURITY) and NonLean chapter, qa stage `dmg-art-sync` beside icon-sync, Testing chapter, MAC-APP.md,
       decision `docs/decisions/WP7-DM2-blueprint-art.md`. No FEATURES row: nothing user-visible until the build
       places the art (DM3 adds the row).
-- [ ] 6. Light gate; main merged; rebuilt; status.
+- [x] 6. Light gate: `lake build --wfail` (default targets) OK before and after merging main (`74fa5f68` ->
+      merge `6d3fb393`); `dmg-art.py --check` PASS (plates: white 4.59:1, black 4.58:1; planted pixel change and
+      encoding-only change both fail it); style, brand, purity, layer, local_headers, docs-coverage,
+      `mac-icon.py --check` PASS; manual modules Manual.Architecture.Testing and Manual.NonLean build.
+      `mac/IDEiL.icns` unchanged; no `scripts/__pycache__` from the art script.
+
+## Outcome
+
+Font-free art committed (`mac/dmg-background.png`, `@2x`); comparison renders (stroke letters vs DejaVu Sans Mono)
+in `docs/qa/round8/dm/` and `/tmp/dm2-variants/`. Defaults pending the owner: see the decision file.
