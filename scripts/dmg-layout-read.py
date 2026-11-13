@@ -235,9 +235,9 @@ def read_store(data):
         if code == b"Iloc" and kind == b"blob" and len(value) == 16:
             store["iloc"][name] = struct.unpack(">II8s", value)
         elif name == "." and code in (b"bwsp", b"icvp") and kind == b"blob":
-            store["window"][code.decode()] = plist(value, code.decode())
+            store["window"][code.decode("latin-1")] = plist(value, code.decode("latin-1"))
         elif name == ".":
-            store["window"][code.decode()] = (kind.decode(), value)
+            store["window"][code.decode("latin-1")] = (kind.decode("latin-1"), value)
     icvp = store["window"].get("icvp", {})
     if isinstance(icvp.get("backgroundImageAlias"), bytes):
         store["alias"] = read_alias(icvp["backgroundImageAlias"])
@@ -278,7 +278,7 @@ def alias_problems(alias, exp):
     want = {"version": 2, "kind": 0, "volume": exp["name"], "fs": b"H+", "file": parts[-1],
             "levels": (-1, -1)}
     out += [f"alias {k} is {alias[k]!r}, expected {v!r}" for k, v in want.items() if alias[k] != v]
-    texts = {2: ":".join([exp["name"]] + parts), 18: rel}
+    texts = {2: exp["name"] + ":" + ":\0".join(parts), 18: rel}
     for code, v in texts.items():
         if t.get(code, b"").decode("mac_roman") != v:
             out.append(f"alias tag {code} is {t.get(code)!r}, expected {v!r}")

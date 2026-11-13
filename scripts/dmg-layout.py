@@ -5,14 +5,15 @@
 
 Finder reads the look of a folder's window from the `.DS_Store` file in that folder. For the disk
 image that is the file at the volume's root: where the two icons sit, the window's size with its
-bars off, the icon size, the label size and the background picture. This script writes that file from
-arguments, so the build makes the designed window without scripting Finder (Finder is never scripted
-by IDEiL's tools). A developer and build tool; nothing of it ships inside the app.
+bars off, the icon size, the label size and the background picture. This script writes that file
+from arguments, so the build makes the designed window without scripting Finder (Finder is never
+scripted by IDEiL's tools). A developer and build tool; nothing of it ships inside the app.
 
 Python because it is byte packing with `struct` and `plistlib` from the standard library, with no
-build step, like `scripts/mac-icon.py`. The format was learnt by reading the MIT-licensed `ds_store`
-and `mac_alias` projects; no code of theirs is copied or ported, and `scripts/dmg-layout-read.py` is
-an independent reader that the test (`tests/build/dmg_layout_test.py`) checks this writer with.
+build step, like `scripts/mac-icon.py`. The format is the one the MIT-licensed `ds_store` and
+`mac_alias` projects read and write; no code of theirs is copied or ported. The independent reader
+`scripts/dmg-layout-read.py` is what the test (`tests/build/dmg_layout_test.py`) checks this writer
+with.
 
 The file. Four bytes `00 00 00 01`, then a buddy allocator whose offsets count from byte 4:
 
@@ -35,10 +36,15 @@ the name `.`:
 
 The background picture is referenced by a classic (version 2) alias record, the Alias Manager's
 format: volume name, volume and file creation dates, the folder and file catalogue node ids (CNID,
-the inode numbers HFS+ reports), the Carbon path `IDEiL:.background:background.tiff`, the path from
-the volume's root and the volume's mount path. The inputs come from `os.stat` on the mounted image;
-the mount path written is `/Volumes/<volume name>`, where the image mounts on the user's machine,
-unless `--alias-mount` says otherwise. The writer refuses to write a file that contains `/Users/`.
+the inode numbers HFS+ reports), the Carbon path `IDEiL:.background:` + NUL + `background.tiff`,
+the path from the volume's root and the volume's mount path, field for field and tag for tag as
+macOS's own Alias Manager writes them (the test compares the two on a scratch image), without the
+Alias Manager's alias of the image file itself, which would record a path on the build machine. The
+header's two dates are local time and the high-resolution dates UTC, as the Alias Manager writes
+them. The inputs come from `os.stat` on the mounted image (the root folder's creation time is the
+volume's); the mount path written is `/Volumes/<volume name>`, where the image mounts on the user's
+machine, unless `--alias-mount` says otherwise. The writer refuses to write a file that contains
+`/Users/`.
 
 Usage (geometry in points; the Blueprint design's values):
 
@@ -58,6 +64,7 @@ import plistlib
 import stat
 import struct
 import sys
+import time
 
 # Seconds from 1904-01-01 (the HFS epoch) to 1970-01-01.
 HFS_EPOCH = 2082844800
@@ -70,8 +77,10 @@ ROOT_BLOCK = (0, 0x800, 11)
 DSDB_BLOCK = (1, 0x20, 5)
 LEAF_BLOCK = (2, 0x1000, 12)
 HEADER_SPAN = (0, 5)
-# The alias's disk type: 0 is a fixed disk (what the known working writers record for an image).
-DISK_FIXED = 0
+# The alias's disk type and volume attributes as macOS's own Alias Manager (FSNewAliasFromPath)
+# records them for a file on an attached HFS+ image: 5, an ejectable disk; attributes 0x0D02.
+DISK_EJECTABLE = 5
+VOLUME_ATTRIBUTES = 0x0D02
 # Alias tags (the Alias Manager's extra-info codes).
 TAG_FOLDER_NAME, TAG_CNID_PATH, TAG_CARBON_PATH = 0, 1, 2
 TAG_UNICODE_NAME, TAG_UNICODE_VOLUME = 14, 15
@@ -142,13 +151,15 @@ def alias_target(volume, relpath, volume_name, mount_path=None):
         folder_cnids=folders)
 
 
-def hfs_seconds(t):
-    """Unix seconds as HFS seconds (since 1904), clamped to an unsigned 32-bit field."""
-    return max(0, min(0xFFFFFFFF, int(t) + HFS_EPOCH))
+def hfs_local_seconds(t):
+    """Unix seconds as the alias header's date: HFS seconds (since 1904) in local time, as the
+    Alias Manager writes them, clamped to an unsigned 32-bit field."""
+    local = int(t) + time.localtime(int(t)).tm_gmtoff
+    return max(0, min(0xFFFFFFFF, local + HFS_EPOCH))
 
 
 def hfs_hires(t):
-    """Unix seconds as the alias's high-resolution date: HFS seconds in 1/65536 s units."""
+    """Unix seconds as the alias's high-resolution date: HFS seconds (UTC) in 1/65536 s units."""
     return max(0, min(2**64 - 1, int(round((t + HFS_EPOCH) * 65536))))
 
 
@@ -183,15 +194,18 @@ def utf16_counted(s):
 
 def alias_record(t):
     """The classic version-2 alias record of the background picture described by `t`."""
-    carbon = ":".join([t.volume_name] + [p.replace(":", "/") for p in t.posix_path.split("/") if p])
+    # The Carbon path as the Alias Manager writes it: `Volume:folder:` and a zero byte before each
+    # further name (`IDEiL:.background:\0background.tiff`); a colon in a name becomes a slash.
+    names = [p.replace(":", "/") for p in t.posix_path.split("/") if p]
+    carbon = t.volume_name + ":" + ":\0".join(names)
     body = struct.pack(">HH", 2, 0)  # version 2; kind 0 is a file
     body += pascal(t.volume_name, 28, "volume name")
-    body += struct.pack(">I", hfs_seconds(t.volume_created)) + b"H+"
-    body += struct.pack(">HI", DISK_FIXED, t.parent_cnid)
+    body += struct.pack(">I", hfs_local_seconds(t.volume_created)) + b"H+"
+    body += struct.pack(">HI", DISK_EJECTABLE, t.parent_cnid)
     body += pascal(t.file_name, 64, "file name")
-    body += struct.pack(">II", t.file_cnid, hfs_seconds(t.file_created))
+    body += struct.pack(">II", t.file_cnid, hfs_local_seconds(t.file_created))
     body += bytes(8)  # file type and creator
-    body += struct.pack(">hhIH", -1, -1, 0, 0) + bytes(10)  # levels from / to, attributes, fs id
+    body += struct.pack(">hhIH", -1, -1, VOLUME_ATTRIBUTES, 0) + bytes(10)  # levels, attrs, fs id
     tags = tag(TAG_FOLDER_NAME, mac_roman(t.folder_name, "folder name"))
     tags += tag(TAG_HIRES_VOLUME_DATE, struct.pack(">Q", hfs_hires(t.volume_created)))
     tags += tag(TAG_HIRES_DATE, struct.pack(">Q", hfs_hires(t.file_created)))
