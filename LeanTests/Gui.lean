@@ -105,6 +105,7 @@ import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
+import LeanTests.SiteGenerator
 import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
@@ -809,6 +810,9 @@ def main : IO UInt32 := units% do
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   -- BP3 end
+  -- BP4c begin
+  LeanTests.SiteGenerator.run ck  -- the generator IDEiL runs and the Graphviz clause
+  -- BP4c end
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end

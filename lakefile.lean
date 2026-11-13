@@ -872,6 +872,9 @@ test_libs
   -- BP4 begin
   | CodeSiteUiTests CodeSiteUi  -- the generated blueprint site (`ideil-gui-test`)
   -- BP4 end
+  -- BP4c begin
+  | SiteGeneratorTests SiteGenerator  -- the generator IDEiL runs, Graphviz (`ideil-gui-test`)
+  -- BP4c end
   -- BP7 begin
   | NotBuiltImportsTests NotBuiltImports  -- the named "imports not built" warning (engine suite)
   | BlueprintFoldersTests BlueprintFolders  -- Verso and LaTeX blueprint folders (`ideil-gui-test`)
