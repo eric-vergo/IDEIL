@@ -331,7 +331,7 @@ def runTiming (ck : Check) : IO Unit := do
   let mut lines : Array String := #[]
   for (w, h) in #[(1440, 900), (2560, 1440)] do
     let s0 := openAt w h .ideilDark
-    let (s0, _) := s0.ensureRecipe
+    let s0 := ThDesigner.withRecipe s0
     let s0 := feedG (s0.select (.seed .keyword)) [.focus true]
     let c0 := cacheOf s0
     let nudge (i : Nat) : Nat :=

@@ -144,14 +144,9 @@ def runRows (log : Array String) : List Nat :=
 private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
-/-- Runs every check of the GUI test binary and prints the totals. -/
-def main : IO UInt32 := do
-  let r ← IO.mkRef ({} : Result)
-  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
-  -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
-  if ← FarJump.benchesAsked then return 0
-  -- what each test module's `run` gets
-  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
+/-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
+their exit code, `none` when none is asked for. -/
+private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   -- TH14 begin
   -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (the th-provenance stage and row of
   -- scripts/qa.sh and scripts/accept.sh)
@@ -163,7 +158,7 @@ def main : IO UInt32 := do
       if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
       let res ← r.get
       IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
-      return if res.failed == 0 then 0 else 1
+      return some (if res.failed == 0 then 0 else 1)
     ThProv.runAll ck
     -- TH5 begin
     ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
@@ -183,7 +178,7 @@ def main : IO UInt32 := do
     -- TH15 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
+    return some (if res.failed == 0 then 0 else 1)
   -- TH14 end
   -- TH6 begin
   -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
@@ -192,8 +187,19 @@ def main : IO UInt32 := do
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
+    return some (if res.failed == 0 then 0 else 1)
   -- TH6 end
+  return none
+
+/-- Runs every check of the GUI test binary and prints the totals. -/
+def main : IO UInt32 := do
+  let r ← IO.mkRef ({} : Result)
+  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
+  if ← FarJump.benchesAsked then return 0
+  -- what each test module's `run` gets
+  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
+  if let some code ← thSuites r ck then return code
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
