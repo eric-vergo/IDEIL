@@ -24,6 +24,8 @@ is the text-format key (`docs/THEMES.md`).
 * `ThemeSlot.all`, `group`, `key`, `ofKey?`, `index`: the editor's order, its headings, the
   theme file's keys.
 * `ThemeSlot.bgOnly`: the slots whose picker edits the background.
+* `ThemeSlot.info` and its parts `tab`, `heading`, `paints`, `surfaces`, `drawnIn`: the theme
+  designer's metadata, read off the painters; `drawn`, `guiOnly`, `terminalOnly` from them.
 -/
 
 namespace Ideil.UI
@@ -849,6 +851,414 @@ def ofKey? (k : String) : Option ThemeSlot := all.find? (·.key == k)
 /-- The position in `all`: the constructor index (`all` lists the constructors in order, which a
 unit test checks). -/
 def index (sl : ThemeSlot) : Nat := sl.ctorIdx
+
+/-! ### The theme designer's metadata
+
+What each slot paints, read off the painters (the cell views, the pixel painters `Px*` and the GUI
+backend's palette): the designer's tab and the subheading inside it, whether the slot colours text,
+a mark or a surface, the surfaces its foreground is drawn on, and the front ends that draw it. -/
+
+/-- A tab of the theme designer. `palette` (the seeds) and `check` (the audit) hold no slot; every
+slot is on exactly one of the others, by what it paints. -/
+inductive Tab where
+  /-- The seeds and the controls; no slot. -/
+  | palette
+  /-- The editor's text area: text, gutter, current line, selection, highlights, guides. -/
+  | editor
+  /-- Token and semantic colours. -/
+  | syntax
+  /-- The window's structure: title and command bar, activity bar, side bar, tabs, lists. -/
+  | workbench
+  /-- Floating widgets and controls: popups, quick pick, menus, hovers, inputs, buttons. -/
+  | widgets
+  /-- The status bar, the severities (diagnostics, messages, lens) and git. -/
+  | statusGit
+  /-- The infoview and the panel. -/
+  | infoPanel
+  /-- The terminal panel and the sixteen ANSI colours. -/
+  | terminal
+  /-- The contrast audit; no slot. -/
+  | check
+deriving Repr, BEq, Inhabited, DecidableEq
+
+/-- Every tab, in the designer's order. -/
+def Tab.all : Array Tab :=
+  #[.palette, .editor, .syntax, .workbench, .widgets, .statusGit, .infoPanel, .terminal, .check]
+
+/-- The tab's label. -/
+def Tab.label : Tab → String
+  | .palette => "Palette"
+  | .editor => "Editor"
+  | .syntax => "Syntax"
+  | .workbench => "Workbench"
+  | .widgets => "Widgets"
+  | .statusGit => "Status and Git"
+  | .infoPanel => "Info and Panel"
+  | .terminal => "Terminal"
+  | .check => "Check"
+
+/-- Whether the tab holds no slot of its own (`palette`, `check`). -/
+def Tab.isVirtual : Tab → Bool
+  | .palette | .check => true
+  | _ => false
+
+/-- What a slot's colours paint. A text colour needs 4.5:1 against its surface (3:1 for large
+text), a mark (a line, a border, a guide, an icon, a caret) 3:1; a fill is a surface. -/
+inductive Paints where
+  /-- The foreground colours text on other slots' surfaces. -/
+  | text
+  /-- The foreground colours a non-text mark on other slots' surfaces. -/
+  | mark
+  /-- The background is a surface; the foreground is not used. -/
+  | fill
+  /-- Text on the slot's own surface (both colours used). -/
+  | textFill
+  /-- A mark on the slot's own surface (both colours used). -/
+  | markFill
+deriving Repr, BEq, Inhabited, DecidableEq
+
+/-- Whether the foreground is drawn. -/
+def Paints.usesFg : Paints → Bool
+  | .fill => false
+  | _ => true
+
+/-- Whether the background is drawn (the slot is a surface). -/
+def Paints.usesBg : Paints → Bool
+  | .fill | .textFill | .markFill => true
+  | _ => false
+
+/-- Whether the foreground is text (rather than a mark). -/
+def Paints.isText : Paints → Bool
+  | .text | .textFill => true
+  | _ => false
+
+/-- A front end that draws slots. -/
+inductive FrontEnd where
+  /-- The GUI with its pixel chrome (the default). -/
+  | gui
+  /-- The GUI drawn in cells only (`IDEIL_PX_CHROME=off`). -/
+  | guiCells
+  /-- The terminal UI. -/
+  | terminal
+deriving Repr, BEq, Inhabited, DecidableEq
+
+/-- Every front end. -/
+def FrontEnd.all : Array FrontEnd := #[.gui, .guiCells, .terminal]
+
+/-- The front ends a slot is drawn in: some painter of that front end reads the slot, also as
+the fallback of another slot that a theme leaves `default`. -/
+structure Reach where
+  /-- Drawn by the GUI with pixel chrome. -/
+  gui : Bool
+  /-- Drawn by the GUI in cells (`IDEIL_PX_CHROME=off`). -/
+  guiCells : Bool
+  /-- Drawn by the terminal UI. -/
+  terminal : Bool
+deriving Repr, BEq, Inhabited, DecidableEq
+
+/-- Whether the reach includes the front end `fe`. -/
+def Reach.has (r : Reach) : FrontEnd → Bool
+  | .gui => r.gui
+  | .guiCells => r.guiCells
+  | .terminal => r.terminal
+
+/-- A slot's metadata (`ThemeSlot.info`). -/
+structure Info where
+  /-- The designer's tab. -/
+  tab : Tab
+  /-- The role subheading inside the tab. -/
+  heading : String
+  /-- What the colours paint. -/
+  paints : Paints
+  /-- The surfaces the foreground is drawn on, the usual one first; a slot with its own surface
+  lists itself first (its foreground falls back to the next ones when its background is
+  `default`). Empty for a fill. -/
+  surfaces : List ThemeSlot
+  /-- The front ends that draw the slot. -/
+  reach : Reach
+deriving Repr, Inhabited
+
+/-- Drawn by every front end. -/
+private def gct : Reach := ⟨true, true, true⟩
+/-- Drawn by both GUIs. -/
+private def gc : Reach := ⟨true, true, false⟩
+/-- Drawn by the pixel GUI only. -/
+private def g : Reach := ⟨true, false, false⟩
+/-- Drawn in cells only (the cell GUI and the terminal). -/
+private def ct : Reach := ⟨false, true, true⟩
+/-- Drawn by the cell GUI only (lines the pixel chrome replaced, which the terminal ignores). -/
+private def c : Reach := ⟨false, true, false⟩
+/-- Drawn by the terminal only. -/
+private def t : Reach := ⟨false, false, true⟩
+/-- Not drawn yet. -/
+private def no : Reach := ⟨false, false, false⟩
+
+/-- The surfaces code text is drawn on: the editor, the current line, the selection, find and
+bracket matches, the diff tab's lines. -/
+private def code : List ThemeSlot :=
+  [.editor, .currentLineBg, .selection, .findMatchBg, .findCurrentBg, .bracketMatchBg,
+    .diffAddedBg, .diffRemovedBg]
+
+/-- The surfaces of plain chrome text: the editor, the side bar, the panel, popups, widgets. -/
+private def panes : List ThemeSlot := [.editor, .sidebar, .panel, .popup, .widget]
+
+/-- The surfaces of the file tree's labels: the side bar, its selected and hovered rows. -/
+private def tree : List ThemeSlot := [.sidebar, .listActiveSel, .listHover]
+
+/-- The surfaces of the GUI's sixteen ANSI cell colours: the terminal panel, the panel, the
+editor. -/
+private def ansi : List ThemeSlot := [.terminal, .panel, .editor]
+
+/-- The slot's metadata, read off the painters (see the module doc). -/
+def info : ThemeSlot → Info
+  -- Editor
+  | .editor => ⟨.editor, "Text and gutter", .textFill, code, gct⟩
+  | .gutter => ⟨.editor, "Text and gutter", .textFill, [.gutter, .editor], gct⟩
+  | .gutterCurrent => ⟨.editor, "Text and gutter", .text, [.editor], gct⟩
+  | .currentLineBg => ⟨.editor, "Current line and selection", .fill, [], gct⟩
+  | .selection => ⟨.editor, "Current line and selection", .fill, [], gct⟩
+  | .trailingWsBg => ⟨.editor, "Highlights", .fill, [], gct⟩
+  | .bracketMatchBg => ⟨.editor, "Highlights", .fill, [], gct⟩
+  | .findMatchBg => ⟨.editor, "Highlights", .fill, [], gct⟩
+  | .findCurrentBg => ⟨.editor, "Highlights", .fill, [], gct⟩
+  | .abbrevFg => ⟨.syntax, "Plain text", .text, [.currentLineBg, .editor, .hover], gct⟩
+  | .indentGuide => ⟨.editor, "Guides and whitespace", .mark, [.editor, .sidebar], gct⟩
+  | .currentLineBorder => ⟨.editor, "Current line and selection", .mark, [.editor], no⟩
+  | .indentGuideActive => ⟨.editor, "Guides and whitespace", .mark, [.editor], no⟩
+  | .bracketMatchBorder => ⟨.editor, "Highlights", .mark, [.bracketMatchBg, .editor], no⟩
+  | .selectionHighlightBg => ⟨.editor, "Highlights", .fill, [], no⟩
+  | .wordHighlightBg => ⟨.editor, "Highlights", .fill, [], no⟩
+  | .inactiveSelectionBg => ⟨.editor, "Current line and selection", .fill, [], no⟩
+  | .cursor => ⟨.editor, "Text and gutter", .mark, [.editor, .currentLineBg, .selection], gc⟩
+  | .whitespace => ⟨.editor, "Guides and whitespace", .mark, [.editor, .currentLineBg], no⟩
+  | .hoverHighlightBg => ⟨.editor, "Highlights", .fill, [], no⟩
+  | .ruler => ⟨.editor, "Guides and whitespace", .mark, [.editor], no⟩
+  | .codeLens => ⟨.editor, "Overlays", .text, [.editor], no⟩
+  | .linkActive => ⟨.widgets, "Hover", .text, [.hover, .panel], g⟩
+  | .stickyScrollBg => ⟨.editor, "Overlays", .fill, [], no⟩
+  -- Tokens and semantic colours
+  | .tokKeyword => ⟨.syntax, "Keywords", .text, code, gct⟩
+  | .tokHashCommand => ⟨.syntax, "Keywords", .text, code, gct⟩
+  | .tokComment => ⟨.syntax, "Comments", .text, code, gct⟩
+  | .tokDocComment => ⟨.syntax, "Comments", .text, code, gct⟩
+  | .tokString => ⟨.syntax, "Literals", .text, code, gct⟩
+  | .tokInterp => ⟨.syntax, "Literals", .text, code, gct⟩
+  | .tokChar => ⟨.syntax, "Literals", .text, code, gct⟩
+  | .tokNumber => ⟨.syntax, "Literals", .text, code, gct⟩
+  | .tokAttribute => ⟨.syntax, "Keywords", .text, code, gct⟩
+  | .tokSorry => ⟨.syntax, "Keywords", .text, code, gct⟩
+  | .tokSymbol => ⟨.syntax, "Plain text", .text, code, gct⟩
+  | .tokIdent => ⟨.syntax, "Names", .text, code, gct⟩
+  | .tokText => ⟨.syntax, "Plain text", .text, code, gct⟩
+  | .semFunction => ⟨.syntax, "Names", .text, code, gct⟩
+  | .semVariable => ⟨.syntax, "Names", .text, code, gct⟩
+  | .semProperty => ⟨.syntax, "Names", .text, code, gct⟩
+  -- Chrome
+  | .tabBar => ⟨.workbench, "Tabs", .textFill, [.tabBar], ct⟩
+  | .tabActive => ⟨.workbench, "Tabs", .textFill, [.tabActive, .tabActiveBg], gct⟩
+  | .tabActiveBg => ⟨.workbench, "Tabs", .fill, [], g⟩
+  | .tabInactiveBg => ⟨.workbench, "Tabs", .fill, [], gc⟩
+  | .tabUnderline => ⟨.workbench, "Tabs", .mark, [.tabActive, .tabActiveBg], gc⟩
+  | .border => ⟨.workbench, "Borders", .mark, [.editor, .sidebar], t⟩
+  | .borderLine => ⟨.workbench, "Borders", .mark, [.editor, .titleBar, .sidebar, .panel], gct⟩
+  | .borderActive => ⟨.workbench, "Borders", .mark, [.editor, .sidebar], t⟩
+  | .header => ⟨.workbench, "Text and accents", .textFill, [.header, .editor, .sidebar], gct⟩
+  | .dim => ⟨.workbench, "Text and accents", .text, panes, gct⟩
+  | .status => ⟨.statusGit, "Status bar", .textFill, [.status], gct⟩
+  | .confirm => ⟨.statusGit, "Status bar", .textFill, [.confirm, .editor], ct⟩
+  | .popup => ⟨.widgets, "Popups and quick pick", .textFill, [.popup], gct⟩
+  | .popupSel => ⟨.widgets, "Popups and quick pick", .textFill, [.popupSel], gct⟩
+  | .promptBorder => ⟨.widgets, "Popups and quick pick", .mark, [.popup], ct⟩
+  | .helpBorder => ⟨.widgets, "Widgets and find", .mark, [.editor], t⟩
+  | .commandBar => ⟨.workbench, "Title and command bar", .textFill, [.commandBar], gct⟩
+  | .accent => ⟨.workbench, "Text and accents", .text, panes, gct⟩
+  | .breadcrumbFg => ⟨.workbench, "Breadcrumbs", .text, [.breadcrumbBg, .editor], gct⟩
+  | .success => ⟨.infoPanel, "Infoview", .text, [.editor], gct⟩
+  | .sidebar => ⟨.workbench, "Side bar", .fill, [], gct⟩
+  | .sidebarFg => ⟨.workbench, "Side bar", .text, [.sidebar], g⟩
+  | .sidebarTitle => ⟨.workbench, "Side bar", .text, [.sidebar], g⟩
+  | .sectionHeader => ⟨.workbench, "Side bar", .textFill, [.sectionHeader, .sidebar], no⟩
+  | .sectionHeaderBorder => ⟨.workbench, "Side bar", .mark, [.sidebar], g⟩
+  | .activityBar => ⟨.workbench, "Activity bar", .markFill, [.activityBar], g⟩
+  | .activityBarInactiveFg => ⟨.workbench, "Activity bar", .mark, [.activityBar], g⟩
+  | .activityBarActiveBorder => ⟨.workbench, "Activity bar", .mark, [.activityBar], no⟩
+  | .activityBarActiveBg => ⟨.workbench, "Activity bar", .fill, [], g⟩
+  | .activityBarBorder => ⟨.workbench, "Activity bar", .mark, [.activityBar, .titleBar], g⟩
+  | .badge => ⟨.workbench, "Activity bar", .textFill, [.badge], g⟩
+  | .tabBorder => ⟨.workbench, "Tabs", .mark, [.tabBarBorder, .tabActive], g⟩
+  | .tabBarBorder => ⟨.workbench, "Tabs", .markFill, [.tabBarBorder], g⟩
+  | .tabHover => ⟨.workbench, "Tabs", .textFill, [.tabHover], g⟩
+  | .tabInactiveFg => ⟨.workbench, "Tabs", .text, [.tabBarBorder, .tabInactiveBg], g⟩
+  | .tabUnfocusedActiveFg => ⟨.workbench, "Tabs", .text, [.tabActive, .tabActiveBg], g⟩
+  | .breadcrumbBg => ⟨.workbench, "Breadcrumbs", .fill, [], g⟩
+  | .breadcrumbFocusFg => ⟨.workbench, "Breadcrumbs", .text, [.breadcrumbBg, .editor], g⟩
+  | .statusBarBorder => ⟨.statusGit, "Status bar", .mark, [.status], no⟩
+  | .statusItemHoverBg => ⟨.statusGit, "Status bar", .fill, [], g⟩
+  | .statusItemProminent => ⟨.statusGit, "Status bar", .textFill, [.statusItemProminent], no⟩
+  | .statusItemError => ⟨.statusGit, "Status bar", .textFill, [.statusItemError], no⟩
+  | .statusItemWarning => ⟨.statusGit, "Status bar", .textFill, [.statusItemWarning], no⟩
+  | .scrollbarSliderBg => ⟨.workbench, "Scrollbars", .fill, [], g⟩
+  | .scrollbarSliderHoverBg => ⟨.workbench, "Scrollbars", .fill, [], g⟩
+  | .scrollbarSliderActiveBg => ⟨.workbench, "Scrollbars", .fill, [], g⟩
+  | .scrollbarShadow => ⟨.workbench, "Scrollbars", .mark, [.editor], no⟩
+  | .focusBorder => ⟨.workbench, "Borders", .mark, [.input, .widget, .popup], g⟩
+  | .widget => ⟨.widgets, "Widgets and find", .textFill, [.widget], g⟩
+  | .widgetBorder => ⟨.widgets, "Widgets and find", .mark, [.widget, .editor], g⟩
+  | .widgetShadow => ⟨.widgets, "Widgets and find", .mark, [.editor], g⟩
+  | .input => ⟨.widgets, "Inputs", .textFill, [.input], g⟩
+  | .inputBorder => ⟨.widgets, "Inputs", .mark, [.input, .widget], g⟩
+  | .inputPlaceholder => ⟨.widgets, "Inputs", .text, [.input, .popup], g⟩
+  | .dropdown => ⟨.widgets, "Inputs", .textFill, [.dropdown], no⟩
+  | .dropdownBorder => ⟨.widgets, "Inputs", .mark, [.dropdown], no⟩
+  | .button => ⟨.widgets, "Buttons", .textFill, [.button], g⟩
+  | .buttonHoverBg => ⟨.widgets, "Buttons", .fill, [], g⟩
+  | .buttonBorder => ⟨.widgets, "Buttons", .mark, [.button, .widget], g⟩
+  | .buttonSecondary => ⟨.widgets, "Buttons", .textFill, [.buttonSecondary], g⟩
+  | .listActiveSel => ⟨.workbench, "Lists", .textFill, [.listActiveSel], g⟩
+  | .listInactiveSel => ⟨.workbench, "Lists", .textFill, [.listInactiveSel], g⟩
+  | .listHover => ⟨.workbench, "Lists", .textFill, [.listHover], g⟩
+  | .listFocusOutline => ⟨.workbench, "Lists", .mark, [.listActiveSel, .sidebar], g⟩
+  | .listHighlight => ⟨.workbench, "Lists", .text, [.popup, .popupSel, .sidebar], g⟩
+  | .menu => ⟨.widgets, "Menus", .textFill, [.menu], g⟩
+  | .menuSel => ⟨.widgets, "Menus", .textFill, [.menuSel], g⟩
+  | .menuBorder => ⟨.widgets, "Menus", .mark, [.menu], g⟩
+  | .menuSeparator => ⟨.widgets, "Menus", .mark, [.menu], no⟩
+  | .suggest => ⟨.widgets, "Completion", .textFill, [.suggest], g⟩
+  | .suggestSelBg => ⟨.widgets, "Completion", .fill, [], g⟩
+  | .suggestBorder => ⟨.widgets, "Completion", .mark, [.suggest], g⟩
+  | .suggestHighlight => ⟨.widgets, "Completion", .text, [.suggest, .suggestSelBg], g⟩
+  | .hover => ⟨.widgets, "Hover", .textFill, [.hover], g⟩
+  | .hoverBorder => ⟨.widgets, "Hover", .mark, [.hover], g⟩
+  | .notification => ⟨.widgets, "Notifications", .textFill, [.notification], g⟩
+  | .notificationBorder => ⟨.widgets, "Notifications", .mark, [.notification], g⟩
+  | .notificationHeader => ⟨.widgets, "Notifications", .textFill, [.notificationHeader], no⟩
+  | .peekBorder => ⟨.widgets, "Peek", .mark, [.peekEditorBg], no⟩
+  | .peekTitle => ⟨.widgets, "Peek", .textFill, [.peekTitle], no⟩
+  | .peekEditorBg => ⟨.widgets, "Peek", .fill, [], no⟩
+  | .peekResult => ⟨.widgets, "Peek", .textFill, [.peekResult], no⟩
+  | .peekMatchBg => ⟨.widgets, "Peek", .fill, [], no⟩
+  | .titleBar => ⟨.workbench, "Title and command bar", .textFill, [.titleBar], g⟩
+  | .titleBarBorder => ⟨.workbench, "Title and command bar", .mark, [.titleBar], no⟩
+  | .commandBarBorder =>
+    ⟨.workbench, "Title and command bar", .mark, [.commandBar, .titleBar], g⟩
+  | .editorGroupBorder => ⟨.workbench, "Borders", .mark, [.editor, .titleBar], g⟩
+  | .iconFg => ⟨.workbench, "Toolbars", .mark, [.editor, .widget, .panel, .sidebar], g⟩
+  | .toolbarHoverBg => ⟨.workbench, "Toolbars", .fill, [], g⟩
+  | .sashHover => ⟨.workbench, "Borders", .mark, [.titleBar], g⟩
+  | .pickerGroup => ⟨.widgets, "Popups and quick pick", .text, [.popup], no⟩
+  | .pickerGroupBorder => ⟨.widgets, "Popups and quick pick", .mark, [.popup], g⟩
+  -- Infoview
+  | .infoGoal => ⟨.infoPanel, "Infoview", .text, [.editor], g⟩
+  | .infoHyp => ⟨.infoPanel, "Infoview", .text, [.editor], g⟩
+  | .infoTurnstile => ⟨.infoPanel, "Infoview", .text, [.editor], g⟩
+  | .infoCase => ⟨.infoPanel, "Infoview", .text, [.editor], g⟩
+  | .infoStale => ⟨.infoPanel, "Infoview", .text, [.editor], gct⟩
+  -- Panel
+  | .panelHeader => ⟨.infoPanel, "Panel", .textFill, [.panelHeader], gct⟩
+  | .panelSel => ⟨.infoPanel, "Panel", .textFill, [.panelSel], gct⟩
+  | .panelError => ⟨.infoPanel, "Panel", .text, [.panel, .editor, .widget], gct⟩
+  | .panelEdge => ⟨.infoPanel, "Panel", .mark, [.panel, .editor], c⟩
+  | .findEdge => ⟨.widgets, "Widgets and find", .mark, [.widget, .editor], c⟩
+  | .progress => ⟨.editor, "Text and gutter", .mark, [.gutter, .editor], gct⟩
+  | .panel => ⟨.infoPanel, "Panel", .textFill, [.panel], g⟩
+  | .panelBorder => ⟨.infoPanel, "Panel", .mark, [.panel, .titleBar], g⟩
+  | .panelTitleInactive => ⟨.infoPanel, "Panel", .text, [.panel], g⟩
+  -- Diagnostics
+  | .diagError => ⟨.statusGit, "Diagnostics", .text, code, gct⟩
+  | .diagWarning => ⟨.statusGit, "Diagnostics", .text, code, gct⟩
+  | .diagInfo => ⟨.statusGit, "Diagnostics", .text, code, gct⟩
+  | .msgError => ⟨.statusGit, "Messages", .text, [.editor, .notification, .widget], gct⟩
+  | .msgWarning => ⟨.statusGit, "Messages", .text, [.editor, .notification, .widget], gct⟩
+  | .msgInfo => ⟨.statusGit, "Messages", .text, [.editor, .notification, .widget], gct⟩
+  | .lensError => ⟨.statusGit, "Error lens", .text, [.editor, .currentLineBg], gct⟩
+  | .lensWarning => ⟨.statusGit, "Error lens", .text, [.editor, .currentLineBg], gct⟩
+  | .lensInfo => ⟨.statusGit, "Error lens", .text, [.editor, .currentLineBg], gct⟩
+  | .diagHint => ⟨.statusGit, "Diagnostics", .mark, [.editor], no⟩
+  -- Git
+  | .gitAdded => ⟨.statusGit, "Git marks", .text, [.editor, .gutter, .sidebar], gct⟩
+  | .gitModified => ⟨.statusGit, "Git marks", .text, [.editor, .gutter, .sidebar], gct⟩
+  | .gitDeleted => ⟨.statusGit, "Git marks", .text, [.editor, .gutter, .sidebar], gct⟩
+  | .diffAddedBg => ⟨.statusGit, "Diff", .fill, [], gct⟩
+  | .diffRemovedBg => ⟨.statusGit, "Diff", .fill, [], gct⟩
+  | .diffAddedTextBg => ⟨.statusGit, "Diff", .fill, [], no⟩
+  | .diffRemovedTextBg => ⟨.statusGit, "Diff", .fill, [], no⟩
+  | .gitTreeAdded => ⟨.statusGit, "Git tree", .text, tree, no⟩
+  | .gitTreeModified => ⟨.statusGit, "Git tree", .text, tree, no⟩
+  | .gitTreeDeleted => ⟨.statusGit, "Git tree", .text, tree, no⟩
+  | .gitTreeUntracked => ⟨.statusGit, "Git tree", .text, tree, no⟩
+  | .gitTreeIgnored => ⟨.statusGit, "Git tree", .text, tree, no⟩
+  | .gitTreeConflict => ⟨.statusGit, "Git tree", .text, tree, no⟩
+  -- Terminal
+  | .terminal => ⟨.terminal, "Terminal", .textFill, [.terminal], no⟩
+  | .terminalCursor => ⟨.terminal, "Terminal", .mark, [.terminal], no⟩
+  | .terminalSelectionBg => ⟨.terminal, "Terminal", .fill, [], no⟩
+  | .ansiBlack => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
+  | .ansiRed => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
+  | .ansiGreen => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
+  | .ansiYellow => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
+  | .ansiBlue => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
+  | .ansiMagenta => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
+  | .ansiCyan => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
+  | .ansiWhite => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
+  | .ansiBrightBlack => ⟨.terminal, "Bright ANSI colours", .text, ansi, gc⟩
+  | .ansiBrightRed => ⟨.terminal, "Bright ANSI colours", .text, ansi, gc⟩
+  | .ansiBrightGreen => ⟨.terminal, "Bright ANSI colours", .text, ansi, gc⟩
+  | .ansiBrightYellow => ⟨.terminal, "Bright ANSI colours", .text, ansi, gc⟩
+  | .ansiBrightBlue => ⟨.terminal, "Bright ANSI colours", .text, ansi, gc⟩
+  | .ansiBrightMagenta => ⟨.terminal, "Bright ANSI colours", .text, ansi, gc⟩
+  | .ansiBrightCyan => ⟨.terminal, "Bright ANSI colours", .text, ansi, gc⟩
+  | .ansiBrightWhite => ⟨.terminal, "Bright ANSI colours", .text, ansi, gc⟩
+
+/-- The designer's tab the slot is on (never a virtual one). -/
+def tab (sl : ThemeSlot) : Tab := sl.info.tab
+
+/-- The role subheading inside the slot's tab. -/
+def heading (sl : ThemeSlot) : String := sl.info.heading
+
+/-- What the slot's colours paint. -/
+def paints (sl : ThemeSlot) : Paints := sl.info.paints
+
+/-- The surfaces the slot's foreground is drawn on, the usual one first (`Info.surfaces`). -/
+def surfaces (sl : ThemeSlot) : List ThemeSlot := sl.info.surfaces
+
+/-- The usual surface of the slot's foreground: itself when it has its own surface, `none` for a
+fill. -/
+def surface (sl : ThemeSlot) : Option ThemeSlot := sl.surfaces.head?
+
+/-- Whether front end `fe` draws the slot. -/
+def drawnIn (sl : ThemeSlot) (fe : FrontEnd) : Bool := sl.info.reach.has fe
+
+/-- Whether any front end draws the slot (the rest are kept for a complete theme file). -/
+def drawn (sl : ThemeSlot) : Bool := FrontEnd.all.any sl.drawnIn
+
+/-- Whether only the GUI draws the slot (with or without its pixel chrome). -/
+def guiOnly (sl : ThemeSlot) : Bool := sl.drawn && !sl.drawnIn .terminal
+
+/-- Whether only the terminal draws the slot. -/
+def terminalOnly (sl : ThemeSlot) : Bool :=
+  sl.drawnIn .terminal && !sl.drawnIn .gui && !sl.drawnIn .guiCells
+
+/-- The slots on tab `tb`, in `all`'s order. -/
+def onTab (tb : Tab) : Array ThemeSlot := all.filter (·.tab == tb)
+
+/-- The subheadings of tab `tb`, in the designer's order (every slot's `heading` is one of its
+tab's). -/
+def headings : Tab → List String
+  | .palette | .check => []
+  | .editor =>
+    ["Text and gutter", "Current line and selection", "Highlights", "Guides and whitespace",
+      "Overlays"]
+  | .syntax => ["Keywords", "Names", "Literals", "Comments", "Plain text"]
+  | .workbench =>
+    ["Title and command bar", "Activity bar", "Side bar", "Tabs", "Breadcrumbs", "Lists",
+      "Borders", "Scrollbars", "Toolbars", "Text and accents"]
+  | .widgets =>
+    ["Popups and quick pick", "Widgets and find", "Inputs", "Buttons", "Menus", "Completion",
+      "Hover", "Notifications", "Peek"]
+  | .statusGit =>
+    ["Status bar", "Diagnostics", "Messages", "Error lens", "Git marks", "Diff", "Git tree"]
+  | .infoPanel => ["Infoview", "Panel"]
+  | .terminal => ["Terminal", "ANSI colours", "Bright ANSI colours"]
 
 end ThemeSlot
 
