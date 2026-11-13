@@ -365,7 +365,10 @@ check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 r
     big numbers (`___gmpz_*` symbols). LGPL code linked statically into a distributed binary carries the
     LGPL's relinking obligations (offer the object files or the means to relink against another GMP);
     the Lean toolchain's own binaries are in the same position. Open question for the owner before a
-    public binary release (`docs/decisions/WP6-E-purity.md`). The LGPL v3 text ships in the
+    public binary release (`docs/decisions/WP6-E-purity.md`). The shared-runtime engine worker
+    (`libideil_engine.dylib`) holds no GMP: it runs on the copy inside the user's installed
+    toolchain (`libleanshared.dylib`), which IDEiL does not distribute; the other binaries still
+    carry it statically (`docs/decisions/WP7-EN9-shared-runtime-worker.md`, section 7). The LGPL v3 text ships in the
     toolchain's `LICENSES` file (`vendor/licenses/Lean-4-bundled-LICENSES.txt`); the GPL v3 it
     refers to is `vendor/licenses/GNU-GPL-3.0.txt`. The MIT texts of mimalloc and libuv are not in
     the toolchain's files; `vendor/licenses/` has them from the projects' repositories
