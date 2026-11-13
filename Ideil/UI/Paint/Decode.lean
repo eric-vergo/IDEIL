@@ -14,7 +14,8 @@ A frame and its probe frame are compared element by element (cells and ops, neve
   row by row, the shown background then the shown foreground (swapped under `reverse`; a `cont`
   cell repeats its left neighbour); then every op that carries a colour (`rect`, `stroke`, `line`,
   `text`, `icon`, `shadow`, `rule`, `glyph`, also under a `shift`); then, in a GUI frame without
-  pixel chrome, the decorations;
+  pixel chrome, the decorations; then, in a GUI frame that shows the text cursor, the cursor
+  (the backend draws it in the palette's cursor colour);
 - **the shape gate** (`shapeError?`): both frames have the same size, glyphs, flags, op count, op
   geometry (text, weight and alpha included), decorations and tiles, else `ShapeError`;
 - **the value decode** (`decode`): each element of the value probe decodes through the code book
@@ -37,7 +38,7 @@ The decode builds no strings and keeps lookups in arrays and the code book.
 namespace Ideil.UI.Paint
 
 open Ideil.Term
-open Ideil.UI.ThemePalette (wordIn defaultFg defaultBg defaultLine)
+open Ideil.UI.ThemePalette (wordIn defaultFg defaultBg defaultLine defaultCursor)
 
 /-! ## Frames -/
 
@@ -66,6 +67,8 @@ inductive ShapeError
   | decos
   /-- The tiles differ. -/
   | tiles
+  /-- The cursors differ. -/
+  | cursor
   /-- An owner column of the wrong length. -/
   | column (want got : Nat)
 deriving BEq, Repr, Inhabited
@@ -78,6 +81,7 @@ def ShapeError.toString : ShapeError → String
   | .op i => s!"op {i} differs in geometry"
   | .decos => "decorations differ"
   | .tiles => "tiles differ"
+  | .cursor => "cursors differ"
   | .column w g => s!"owner column of {g} entries for {w} elements"
 
 instance : ToString ShapeError := ⟨ShapeError.toString⟩
@@ -150,6 +154,7 @@ def shapeError? (a b : Screen) (gui : Bool) : Option ShapeError := Id.run do
     for h : i in [0:a.decos.size] do
       if !sameDecoShape a.decos[i] b.decos[i]! then return some .decos
   if a.tiles != b.tiles then return some .tiles
+  if a.cursor != b.cursor || a.cursorPt != b.cursorPt then return some .cursor
   return none
 
 /-- A digest of a frame's shape only: its size, glyphs and flags, op count, op geometry, text,
@@ -176,16 +181,21 @@ def shapeDigest (scr : Screen) : UInt64 := Id.run do
 /-- The number of ops of a frame that carry a colour. -/
 def colorOps (scr : Screen) : Nat := scr.chrome.foldl (fun n op => if (opColor op).isSome then n + 1 else n) 0
 
+/-- Whether a GUI frame shows the text cursor (drawn by the backend in the palette's cursor
+colour). -/
+def showsCursor (scr : Screen) : Bool := scr.cursor.isSome || scr.cursorPt.isSome
+
 /-- The number of elements of a frame: two per cell, one per op with a colour and, in a GUI
-frame, one per decoration. -/
+frame, one per decoration and one for the text cursor. -/
 def elemCount (scr : Screen) (gui : Bool) : Nat :=
-  2 * scr.cols * scr.rows + colorOps scr + (if gui then scr.decos.size else 0)
+  2 * scr.cols * scr.rows + colorOps scr +
+    (if gui then scr.decos.size + (if showsCursor scr then 1 else 0) else 0)
 
 /-- The palette slot channel behind a palette default: the editor's text or background, or the
 decoration line. -/
 def defaultSlot (dflt : Nat) : ThemeSlot × Channel :=
   if dflt == defaultFg then (.editor, .fg) else if dflt == defaultLine then (.borderLine, .fg)
-  else (.editor, .bg)
+  else if dflt == defaultCursor then (.cursor, .fg) else (.editor, .bg)
 
 /-- The palette index of a palette-relative colour (`std`, `bright`, `idx` under 16). -/
 def ansiIndex? : Color → Option Nat
@@ -434,6 +444,7 @@ and whether it is a cell's. A continuation cell repeats its left neighbour's res
     for h : i in [0:a.decos.size] do
       let (_, d) := decoBox a.decos[i]
       out := out.push (f (decoColor a.decos[i]) (decoColor (b.decos[i]!)) d 255 false false)
+    if showsCursor a then out := out.push (f .default .default defaultCursor 255 false false)
   return out
 
 /-! ## The map's skeleton -/
@@ -513,6 +524,15 @@ def skeleton (scr : Screen) (fr : Frame) (gui : Bool) : SlotMap := Id.run do
       let bgElem := if role == .surface then e else 2 * (b.y * scr.cols + b.x)
       ops := ops.push { box := b, role, over := true, elem := e, bgElem }
       e := e + 1
+    -- the text cursor: a bar at its point, or its cell
+    let caret : Option (Box × Nat) := match scr.cursorPt, scr.cursor with
+      | some (x, y), _ => some (⟨x, y, 2, max 1 (fr.cellH / 100)⟩,
+          surfaceAt rects base true (x + 1) (y + fr.cellH / 200) shell)
+      | none, some (r, c) =>
+        some (((base.cellBox? r c).getD ⟨c, r, 1, 1⟩), 2 * (r * scr.cols + c))
+      | none, none => none
+    if let some (b, bgElem) := caret then
+      ops := ops.push { box := b, role := .line, over := true, elem := e, bgElem }
   return { base with ops, index := buildIndex ops }
 
 /-! ## Decoding -/

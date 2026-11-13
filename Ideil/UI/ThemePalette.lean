@@ -71,6 +71,8 @@ line. -/
 def defaultFg : Nat := 0
 /-- The palette index of the default background. -/
 def defaultBg : Nat := 1
+/-- The palette index of the text cursor's colour. -/
+def defaultCursor : Nat := 2
 /-- The palette index of a decoration line's default. -/
 def defaultLine : Nat := 3
 
