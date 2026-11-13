@@ -103,8 +103,8 @@ UI keeps lines (`scrollSub` stays 0). The window shows one row more than the cel
 point on the partly shown bottom row is given its last row by the hit map (the region stays the
 text) and the reducer reads the drawn row from the point ({name}`Ideil.UI.State.textRowOf`): a
 press, a drag, Ctrl-click, the hover at rest and the context menu land on the line drawn there. The
-highlight data covers that row too (`State.prepareFrameGroup`). The choices are in
-`docs/decisions/WP7-FE12-pixel-scroll.md`.
+highlight data covers that row too (`State.prepareFrameGroup`). The choices between the ways to
+show that row and to name it in the hit map are in the decision records (`docs/decisions/`).
 
 # The Chrome as Operations
 %%%

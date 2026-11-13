@@ -68,20 +68,23 @@ def frameOf (s : State) : Screen := PxFrame.screen s (render s s.cols s.rows)
 def distance (check : Check) : IO Unit := do
   let d (s : State) (es : List Event) : Int :=
     Int.ofNat (R6B5aHit.runE s es).scrollPos - Int.ofNat s.scrollPos
-  check "pixel scroll: one notch is 50 points" (d base [wheel base] == 5000) s!"{d base [wheel base]}"
+  check "pixel scroll: one notch is 50 points" (d base [wheel base] == 5000)
+    s!"{d base [wheel base]}"
   check "pixel scroll: five notches in one frame are 250 points"
     (d base (List.replicate 5 (wheel base)) == 25000) ""
   check "pixel scroll: a hundred 0.1-step precise deltas are 125 points (1.25 a point)"
     (d base (List.replicate 100 (wheel base 10)) == 12500)
     s!"{d base (List.replicate 100 (wheel base 10))}"
-  check "pixel scroll: Option makes a notch 250 points" (d base [wheel base (alt := true)] == 25000) ""
+  check "pixel scroll: Option makes a notch 250 points"
+    (d base [wheel base (alt := true)] == 25000) ""
   -- a stream: monotone, and always rows of the cell height and the part of a row below them
   let (_, ok, mono) := (List.range 240).foldl (init := (base, true, true)) fun (s, ok, mono) _ =>
     let s' := R6B5aHit.runE s [wheel s]
     let rh := s'.rowHund
     (s', ok && s'.scrollSub < rh && s'.scrollPos == s'.scrollLine * rh + s'.scrollSub,
       mono && s'.scrollPos ≥ s.scrollPos)
-  check "pixel scroll: a 240-notch stream moves monotonically, rows and a part of a row" (ok && mono)
+  check "pixel scroll: a 240-notch stream moves monotonically, rows and a part of a row"
+    (ok && mono)
     s!"{ok} {mono}"
   -- a recorded trackpad swipe (hundredths of a step: GLFW's tenth of a point) with its momentum
   -- tail, replayed one event a frame (120 Hz) and two a frame (60 Hz)

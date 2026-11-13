@@ -263,8 +263,9 @@ def rebase (r : Rect) : ChromeOp → ChromeOp
   | op => op
 
 /-- A run of `e`'s ops moved to the preview rectangle's origin and clipped to it (none for an
-empty run); its canvas blocks re-based to the host cell rectangle `r` (`rebase`). The GUI replays the ops under and over the tiles as two passes, each with its own
-clip stack, so a run never spans the marker. -/
+empty run); its canvas blocks re-based to the host cell rectangle `r` (`rebase`). The GUI replays
+the ops under and over the tiles as two passes, each with its own clip stack, so a run never spans
+the marker. -/
 def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
   if ops.isEmpty then #[] else
     #[.clip e.x e.y e.w e.h] ++ ops.map (fun op => rebase r (moveOp e.x e.y op)) ++ #[.unclip]
@@ -303,7 +304,8 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   let some p := l.px | return scr
   let ts := tiles s l
   let placed := embeds.map fun e => (e, hostRect p.geom scr.cols scr.rows e)
-  let cut (t : PxTile) : Array PxTile := placed.foldl (fun qs (_, r) => qs.flatMap (cutTile p r)) #[t]
+  let cut (t : PxTile) : Array PxTile :=
+    placed.foldl (fun qs (_, r) => qs.flatMap (cutTile p r)) #[t]
   -- an editor tile scrolled by part of a row is drawn by ops before the marker (`scrolledOps`),
   -- the others are the canvas's tiles
   let shown := ts.flatMap fun t => if scrolled t then #[] else cut t
