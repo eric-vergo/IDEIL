@@ -363,3 +363,6 @@ pending	Restricted mode serves and shows no site	workspace-trust
 # EN5b begin
 pending	Lake lookup reused across a project's files	arch-engine-start
 # EN5b end
+# FE9 begin
+mouse	19 Point layout (FE9)	window-layout
+# FE9 end
