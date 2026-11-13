@@ -278,6 +278,20 @@ tag := "arch-testing-gates"
   folders). Test scripts detach from an inherited crash reporter first, so a child that aborts
   writes a small report instead of a full memory dump.
 
+: `toolchain-suites`, `elan-default`
+
+  No suite depends on the toolchain `elan default` names. `scripts/env.sh` (sourced by
+  `scripts/home-isolate.sh`, so by every suite; `scripts/home_isolate.py` is its Python twin) puts
+  the `bin` of the toolchain the checkout's `lean-toolchain` names first on `PATH`, found in elan's
+  folder by name without asking elan. A fixture names its own toolchain in its `lean-toolchain`;
+  its tests run that toolchain by full path, or skip and name it when it is not installed.
+  `scripts/toolchain-suites-check.py` fails on a bare `lean`, `lake` or `elan` that could reach
+  elan's choice, on a Lake project among the fixtures without a `lean-toolchain` and on elan's
+  proxies ahead of the pinned toolchain, and probes the set-up under a fake elan whose default is
+  another toolchain. `scripts/elan-default-check.sh` (a row of `scripts/accept.sh`) runs
+  `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the 4.36
+  toolchain, with the installed toolchains linked in read-only folders.
+
 The gates are shell or Python, not Lean, on purpose: each must run before anything is built, or
 around binaries from outside, and each says so in its header.
 
