@@ -747,3 +747,12 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | QA10-FE1503 | P3 | **fixed (FE15: batches through `Ideil.UI.streamed`, `Search.addBatch`, cap 20,000; `SearchScale` "FE15 job: …", "FE15 addBatch: …")**. SCALE-PNT-10 (streaming, cap): Find in Files shows nothing until the whole search is done, and stops at 2,000 hits with the true count unknown | `^theorem\s` (regular expression) and `simp` on PrimeNumberTheoremAnd | 3,954 and 9,636 hits; the first hits while the search runs | 2,000 and 2,000, nothing shown until the end; after: 3,954 and 9,636, the first `simp` hit drawn about 26 ms after the job found it, at file 17 of 281, a tenth (29 files) reached at about 49 ms (five runs, `docs/qa/round8/search/README.md`) | `docs/research/round7/s1/search.txt` |
 | QA10-FE1504 | P3 | **fixed (FE15, `PxPanelList.drows` counts each file's rows in one pass)**. The pixel Search list's grouping copied the rest of the hit list for every file row: quadratic in the hits, drawn every frame | a 20,000-hit search in the GUI | linear | found while raising the cap (at 2,000 it did not show) | code reading |
 <!-- FE15 end -->
+<!-- TX9 begin -->
+
+## Round 7: TX9 (comments inside attributes, SCALE-PNT-5)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TX901 | P1 | **fixed (TX9: the attribute scan gives a comment inside the brackets its own span, `State.blockComment`'s `attr` field carries it over lines; `LeanTests/AttrMath.lean`; `docs/decisions/WP7-TX9-attribute-comments.md`)**. A docstring inside an attribute (`@[blueprint (statement := /-- … -/)]`) is neither coloured as a comment nor previewed as math | open `docs/research/round7/s1/math_attr_repro.txt` as a `.lean` file with the preview on | the formulas of theorems `d` and `e` rendered, their docstrings in the comment colour | 2 of 4 docstrings render; the whole `@[…]` in the attribute colour | `docs/research/round7/SCALE-PNT.md` row SCALE-PNT-5, `docs/research/round7/s1/math_attr_repro.jpg` |
+| QA10-TX902 | P2 | **fixed (TX9, `AttrMath` "brackets inside the docstring …", "brackets and comment openers in a string …")**. Brackets inside a string or a comment within an attribute count for its depth, so `$[a, b]$` in a docstring or `"use [x"` in a string ends the attribute early or keeps it open over the following lines | `@[deprecated "a [b"] def x := 1` | the attribute ends at its `]` | the following code coloured as attribute | `LeanTests/AttrMath.lean` |
+<!-- TX9 end -->

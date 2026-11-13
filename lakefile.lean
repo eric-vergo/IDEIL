@@ -550,3 +550,6 @@ test_libs
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end
+  -- TX9 begin
+  | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
+  -- TX9 end
