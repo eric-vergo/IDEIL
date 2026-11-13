@@ -78,24 +78,28 @@ Engine-suite lanes (`tests/engine/run.sh`), each against a copy of its fixture:
 | `oldtclsp` | 4.34.1, plain | 12 passed, and the pool run through the bridge: 6 passed (one server for two files, a worker per file, Back without elaborating, a closed tab closes its document, the quit ends the server) |
 | `oldtc48` | 4.8.0, plain | 12 passed (after the handshake fix; before it the server exited at start) |
 
-Elaboration time on `beam436` (`scripts/elab-parity.sh --kind external`, with the language server's
-options for `lean`: `--plugin=… -Dexperimental.module=true`; five interleaved runs each, under the
-timing lock, load average 11.0 to 11.4 on 24 cores):
+Elaboration time on `beam436`, with `scripts/elab-parity.sh --kind external --server` (the owner's
+decision 55: the yardstick is `lean` with the language server's options, the `leansrv` column:
+`-Dinternal.cmdlineSnapshots=false -DElab.inServer=true`, here with Beam's
+`--plugin=… -Dexperimental.module=true` as well); interleaved runs under the timing lock:
 
-| File | `lake env lean` | IDEiL (external, Beam) | Ratio | Diagnostics |
-|---|---|---|---|---|
-| `Uses.lean` (the largest module) | 0.31 s (0.25-0.51) | 0.58 s (0.57-0.63) | 1.87 | same |
-| `Broken.lean` | 0.33 s (0.26-0.35) | 0.58 s (0.57-0.60) | 1.76 | same (2 errors) |
+| File | `lean` | `leansrv` | IDEiL (external, Beam) | IDEiL / `leansrv` | Diagnostics | Load |
+|---|---|---|---|---|---|---|
+| `Uses.lean` (the fixture's largest module, 12 lines; 5 runs) | 0.28 s | 0.24 s | 0.53 s (0.51-0.55) | 2.21 | same | 14.3-15.6 |
+| `Broken.lean` (5 runs) | 0.23 s | 0.23 s | 0.51 s (0.50-0.57) | 2.22 | same (2 errors) | 14.3-15.3 |
+| `Big.lean`, 900 lines made in the copy for this measurement (300 `omega` proofs; 3 runs) | 1.60 s | 1.75 s | 2.13 s (2.06-2.80) | 1.22 | same | 12.5-14.3 |
 
-The fixture's files take a third of a second, so the fixed cost of server mode dominates: the file
-worker's own `lake setup-file` (0.14 s measured alone) and a second `lean` process. A raw session
-with Lean's server and Beam's plugin, driven by a 40-line script (initialize, didOpen,
-waitForDiagnostics, shutdown), took 0.42-0.59 s (median 0.56 s) on `Uses.lean` at the same load:
-IDEiL's engine is within 1.04 of Lean's server itself. Against batch `lean` the 1.2 budget is not
-met on this fixture, and cannot be by any client of Lean's server: the difference is the server
-mode's start, not elaboration. A second interleaved run (raw server against IDEiL) was started under
-the lock but the load rose from 11 to 36 within it and the numbers spread by a factor of ten; they
-are not used. The end-of-round batch re-measures on a quiet machine.
+**The 1.2 budget is not met on the fixture**: its modules take a quarter of a second, and the fixed
+cost of Lean's server mode is about as much again — the file worker's own `lake setup-file` (0.14 s
+measured alone), a second `lean` process, the handshake. That cost is Lean's server's, not the
+client's: a raw session with Lean's server and Beam's plugin, driven by a 40-line script
+(initialize, didOpen, waitForDiagnostics, shutdown), took a median of 0.56 s on `Uses.lean` at load
+11 (IDEiL: 0.58 s in the same stretch), and on `Big.lean` 2.35-4.14 s wall with 6.3-6.7 s user and
+2.6-4.3 s system time, where IDEiL took 2.98-5.24 s wall with 5.3-6.8 s user and 3.4-6.8 s system
+(load 18-21: the wall times spread too much to rank, the CPU times match). The higher CPU of both
+over `lean` is the server mode's own (snapshot reporting through two processes). On the 900-line
+module, where the start cost is amortised, IDEiL is at 1.22 × `leansrv`. VS Code pays the same server
+start. The end-of-round batch re-measures on a quiet machine.
 
 ## Defaults taken, pending the owner's review
 
