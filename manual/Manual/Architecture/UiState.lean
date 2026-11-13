@@ -140,8 +140,8 @@ a declaration's source, run a script in a web page, and so on.
 
 A job answers with exactly one {name}`Ideil.UI.AppMsg`, named in its docstring; a project search
 also hands its hits on in batches while it runs ({name}`Ideil.UI.AppMsg.searchBatch`, through
-{name}`Ideil.UI.streamed`, which {name}`Ideil.UI.drainJobs` delivers before the job's own answer), so
-the Search tab fills while the search goes on. Most run in a task,
+{name}`Ideil.UI.streamed`, which {name}`Ideil.UI.drainJobs` delivers before the job's own
+answer), so the Search tab fills while the search goes on. Most run in a task,
 and their answers reach the reducer on a later iteration; a few are *synchronous* — the shell
 finishes them before it runs the next command — because they are small writes that must be on disk
 before a quit (the settings, the session, the scratchpad's history) or because they block on the
@@ -165,10 +165,13 @@ open Ideil.Core Ideil.Term Ideil.UI in
   let hit : SearchHit :=
     { path := "/p/A.lean", pos := ⟨3, 2⟩, len := 5,
       text := "  sorry" }
-  let batch := AppMsg.searchBatch 1 #[hit] "/p/A.lean" 1 4
+  let batch :=
+    AppMsg.searchBatch 1 #[hit] "/p/A.lean" 1 4
   let (s, _) := s.update (.app batch)
-  IO.println s!"{s.search.hits.size} hit while running: {s.search.running.isSome}"
-  let (s, _) := s.update (.app (AppMsg.searchDone 1 #[] false))
+  IO.println s!"{s.search.hits.size} hit while \
+    running: {s.search.running.isSome}"
+  let done := AppMsg.searchDone 1 #[] false
+  let (s, _) := s.update (.app done)
   IO.println s!"{s.search.hits.size} hit, Search tab: \
     {s.panel.tab == PanelTab.search}"
 ```
