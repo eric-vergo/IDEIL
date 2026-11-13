@@ -30,6 +30,18 @@ is read, not changed (`sbs` at `2aabae89`).
    adds only output, verbose, PDF and reproducible flags), so `--no-stats-page` works only on a
    generator run by hand; in IDEiL, `statsPage := false` is the way. Documented.
 
+7. Gate: `lake build --wfail` and every product and test executable; `bash scripts/qa.sh --quick`
+   first run QA FAIL (quick, 1003 s) only on `pty=FAIL(124)`: one shard hung in
+   `test_fa.FATest.test_qa6_a10_big_paste_is_fast` under load (its worker and app, both mine,
+   stopped by pid); the pty suite alone then passed (255 tests, OK, skipped 4).
+8. Main merged (`1a4f5742`; no conflicts; it touched `docs/FEATURES.md` and `manual/coverage.tsv`,
+   which this package also changed); `purity-doc.py chapter` and `api-coverage.sh --update` (no
+   change); rebuilt with `--wfail` including the product and test executables; `qa.sh --quick` →
+   QA PASS (quick, 502 s; `gui-test`, `gui-test-home`, `engine-unit`, `th-provenance` passed on
+   retry under load). The built manual has the new sections.
+9. Cleaned up: `/tmp/rok5-bp16`, `/tmp/bp16-bpcache` removed. Left in `/tmp`: `/tmp/bp16-*.log`,
+   `/tmp/bp16-pty/`.
+
 ## Not run here (for the end batch)
 
 - `bash scripts/accept.sh`; no screenshot of the page in the manual (see the decision file).
