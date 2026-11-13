@@ -115,6 +115,10 @@ structure EditorDoc where
   doc : Document := { path := "untitled.lean" }
   /-- First buffer line shown in the editor area (0-based). -/
   scrollLine : Nat := 0
+  /-- The scroll position's part below `scrollLine`, in hundredths of a point (GUI with pixel
+  chrome, text tabs: less than the cell height; the first row is drawn this far above the text
+  area's top). Always 0 in the terminal UI, which scrolls by lines. -/
+  scrollSub : Nat := 0
   /-- First codepoint column shown in the editor area (0-based). -/
   scrollCol : Nat := 0
   /-- Selection anchor; the selection is `[min anchor cur, max anchor cur)`. -/

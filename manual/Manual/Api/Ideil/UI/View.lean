@@ -32,4 +32,8 @@ tag := "api-Ideil.UI.View-defs"
 
 {apiDecl Ideil.UI.decorations}
 
+{apiDecl Ideil.UI.afterText?}
+
+{apiDecl Ideil.UI.afterTextCursor?}
+
 {apiDecl Ideil.UI.render}

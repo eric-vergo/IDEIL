@@ -18,6 +18,7 @@ import LeanTests.DocumentPool
 import LeanTests.LakeReuseProbe
 import LeanTests.ExternalEngine
 import LeanTests.ExternalProbe
+import LeanTests.ExternalNav
 import LeanTests.AutoBlueprint
 
 /-!
@@ -645,13 +646,13 @@ def codeActionTests (r : IO.Ref Result) : IO Unit := do
       (fun e => (e.start.line, e.start.col, e.stop.col, e.newText)) == #[(1, 2, 8, "exact h")])
   let req : Ideil.UI.NavRequest :=
     { id := 4, kind := .codeActions 3, pos := ⟨3, 0⟩, path := "a.lean" }
-  let ua := Ideil.UI.EngineBridge.unavailableAnswer req
-  check r "external: code actions not available (message, empty answer)"
-    (ua.message == some "Not available with the external engine" && ua.codeActions.map (·.1) ==
-      some 4 &&
+  let empty : Ideil.UI.EngineUpdate := { codeActions := some (4, #[]) }
+  let ua := Ideil.UI.EngineBridge.unavailableUpdate req empty "Code actions: no"
+  check r "unavailable: the engine's message and the empty answer"
+    (ua.message == some "Code actions: no" && ua.codeActions.map (·.1) == some 4 &&
      (ua.codeActions.map (·.2.isEmpty)).getD false)
-  check r "external: no message for the automatic request"
-    (Ideil.UI.EngineBridge.unavailableAnswer { req with auto := true }).message.isNone
+  check r "unavailable: no message for the automatic request"
+    (Ideil.UI.EngineBridge.unavailableUpdate { req with auto := true } empty "x").message.isNone
   check r "NavKind.codeActions tag 7" ((Ideil.UI.NavKind.codeActions 3).tag == 7)
 
 open Ideil.Engine in
@@ -1012,12 +1013,16 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 `--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--external` only the
 external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
 `--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
-pool membership through the bridge (`LeanTests.ExternalProbe`); `--auto-blueprint` only the
+pool membership through the bridge (`LeanTests.ExternalProbe`); `--external-nav FILE …` its
+navigation requests against a real server (`LeanTests.ExternalNav`); `--auto-blueprint` only the
 auto-blueprint extractor's, with its fixture builds (`LeanTests.AutoBlueprint`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
   if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
+  if let "--external-nav" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return ← LeanTests.ExternalNav.probe rest
   if args == ["--auto-blueprint"] then
     -- the extractor's checks alone: they build Lake projects
     let r ← IO.mkRef ({} : Result)
@@ -1040,6 +1045,7 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.Support.trustFixtureRoots
     LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
     LeanTests.R6B3Client.run (fun n ok d => check r n ok d)
+    LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"external: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -1073,6 +1079,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
   LeanTests.LakeReuse.run (fun n ok d => check r n ok d)  -- the Lake lookup reused in a project
   LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)  -- routing, framing, Beam, trust
+  LeanTests.ExternalNav.run (fun n ok d => check r n ok d)  -- navigation over the LSP client
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"

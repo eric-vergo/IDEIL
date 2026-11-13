@@ -49,11 +49,19 @@ computes a {name}`Ideil.UI.Layout`, one {name}`Ideil.UI.Rect` per pane:
 
 {name}`Ideil.UI.layout` feeds it the state, and every view, every mouse rule and every
 scroll computation reads the same rectangles, so a pane is never drawn in one place and hit in
-another. When space runs out in the terminal, the panes give way in a fixed order: the panel below
-twelve rows, the side bar below a hundred columns, the infoview when it no longer fits beside a
-usable editor; a window below the minimum shows one line saying so. The terminal tests pin the
-geometry of a plain 80 × 24 terminal: the text at column 6, 74 wide and 22 high, the message line
-on row 22 and the status bar on row 23.
+another. The panes are sized by the GUI's split views, in cells
+({ref "arch-ui-views-splitview"}[The Split View]): the row of side bar, editor and infoview
+({name}`Ideil.UI.Layout.cellRow`: the editor High, the infoview Low with at least 20 columns, so
+the infoview gives way before the editor goes under 30), the editor groups
+({name}`Ideil.UI.Layout.cellGroups`: proportional, each group at least 30 columns) and the column
+of editor and panel ({name}`Ideil.UI.Layout.cellColumn`: the panel gives way before the editor
+goes under three rows). What a terminal cannot do is clip a pane at its edge, as the GUI's window
+clips the panes that overflow it, so the terminal first decides which panes it shows: the panel
+not below twelve rows, the side bar not below a hundred columns nor where it would narrow the
+editor or the infoview, the infoview not where it no longer fits beside a usable editor, the split
+not below 80 editor columns; a window below the minimum shows one line saying so. The terminal
+tests pin the geometry of a plain 80 × 24 terminal: the text at column 6, 74 wide and 22 high, the
+message line on row 22 and the status bar on row 23.
 
 ```lean (name := uiLayoutEx)
 open Ideil.UI in
@@ -95,9 +103,10 @@ proportional split view (the editor groups) keeps each view's saved share instea
 ratio survives any window size. A dragged sash ({name}`Ideil.UI.SplitView.dragTo`) moves the views
 on both sides of it, and dragging a snap view more than half its minimum below that minimum hides
 it with its size remembered; {name}`Ideil.UI.SplitView.setViewVisible` hides and shows a view at
-the size it had. Code-OSS lets the views overflow a container smaller than their minimums;
-{name}`Ideil.UI.SplitView.layoutFit` hides snap views instead, and shows them again when there is
-room. The unit is the caller's: points in the GUI, cells in the terminal.
+the size it had. As in Code-OSS, a container smaller than the views' minimums is overflowed, not
+fitted by hiding views: the GUI's window clips the overflow at its edge, and the terminal, which
+cannot, chooses its panes before the layout ({ref "arch-ui-views-layout"}[The Layout]). The unit is
+the caller's: points in the GUI, cells in the terminal.
 
 ```lean (name := uiSplitEx)
 open Ideil.UI SplitView in
@@ -107,8 +116,6 @@ open Ideil.UI SplitView in
      (Part.editorW, 1256)] 1500
   for w in [1500, 900, 460, 400] do
     IO.println s!"{w}: {(row.layout w).sizes}"
-  let fit := row.layoutFit 400
-  IO.println s!"400, fitted: {fit.sizes}"
 ```
 
 ```leanOutput uiSplitEx
@@ -116,7 +123,6 @@ open Ideil.UI SplitView in
 900: [48, 196, 656]
 460: [48, 192, 220]
 400: [48, 170, 220]
-400, fitted: [48, 0, 352]
 ```
 
 The module is written for proof: folds over lists and structural recursion, natural-number sizes,
@@ -185,7 +191,7 @@ so it always holds what the others leave. For that, the sizes a layout gives bec
 sizes once a frame ({name}`Ideil.UI.State.syncPanePts`): a side bar that gave way to a narrow
 window keeps that width when the window grows again, as in VS Code. A rebuilt split view that
 already fills the window, with every view inside its limits, is used as it stands
-({name}`Ideil.UI.Layout.Points.laidOut`): the layout runs many times a frame, and this is every
+({name}`Ideil.UI.SplitView.laidOut`): the layout runs many times a frame, and this is every
 frame in which no pane gives way. The layout is thus a function of the state and a size in points
 and nothing else, and {name}`Ideil.UI.PxFrame.sized` lays a state out for any rectangle. A dragged
 border goes through the same split views ({name}`Ideil.UI.State.sashDragTo`): the drag starts at
@@ -349,8 +355,9 @@ tag := "arch-ui-views-modules"
 
 : {api}`Ideil.UI.Layout`, {api}`Ideil.UI.Layout.Rect`, {api}`Ideil.UI.Layout.Cells`
 
-  The umbrella; `Rect` in cells and `PxRect` in points; the preferences, `Layout.compute`, the hit
-  regions and the composition into the pixel layout.
+  The umbrella; `Rect` in cells and `PxRect` in points; the preferences, `Layout.compute` (the
+  terminal's layout on the split views, in cells), the hit regions and the composition into the
+  pixel layout.
 
 : {api}`Ideil.UI.Layout.SplitView`
 

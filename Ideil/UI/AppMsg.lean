@@ -10,6 +10,7 @@ import Ideil.UI.SessionText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
 import Ideil.UI.TrustState
+import Ideil.UI.LibraryState
 import Ideil.UI.Nav
 
 /-!
@@ -157,6 +158,15 @@ inductive AppMsg where
   /-- `AppJob.autoBlueprint root` finished (`ok = false`: refused or failed); `message` is the
   message line's text. -/
   | autoBlueprintDone (root : System.FilePath) (ok : Bool) (message : String)
+  -- the Library (`Ideil/UI/RunLibrary.lean`)
+  /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
+  | libraryScanned (scan : LibraryScan)
+  /-- A running `AppJob.libraryFetch` of item `id`: git's phase and its percentage. -/
+  | libraryProgress (id : String) (phase : String) (pct : Nat)
+  /-- `AppJob.libraryFetch` or `libraryRemove` of item `id` ended (`ok = false`: refused, failed
+  or cancelled; nothing changed); `message` is the message line's text, `inst?` the new download. -/
+  | libraryDone (id : String) (op : LibraryOp) (ok : Bool) (message : String)
+      (inst? : Option LibraryInstalled := none)
   /-- `AppJob.leanOutline path gen`: the syntactic outline of text version `gen` of the tab of
   `path`. -/
   | leanOutline (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)

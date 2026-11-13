@@ -885,6 +885,14 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TH3-01 | P3 | **open (for the slot metadata, `Ideil/UI/ThemeSlot.lean`, and the Check page)**. The two shadows `chrome.scrollbarShadow` and `chrome.widgetShadow` are declared as marks on the editor (3:1), but a shadow lies on the background's dark side, where nothing reaches 3:1 below a dark background: every dark theme, IDEiL Dark included, shows them as contrast failures | `ThemeRules.failures ThemeSpec.ideilDark` | no failure for a shadow (a shadow is not a mark that has to be read), or a declared pair that can be met | `chrome.scrollbarShadow on editor.text 1.12 < 3`, `chrome.widgetShadow on editor.text 1.12 < 3` (IDEiL Light: 1.03) | `LeanTests/ThRecipe.lean` (`shadows`, listed and left out of the zero-failure check) |
 <!-- TH3 end -->
+<!-- TH14 begin -->
+
+## Round 7: paint provenance (TH14)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH14-01 | P2 | **fixed (TH14: `Ideil/UI/View/Editor.lean`, the information recolour by provenance)**. Under an information diagnostic, a token whose colour equals the editor text's (a theme that colours `#eval` or keywords like the text, or an imported VS Code theme that does) lost its colour to the information colour, because the recolour compared the cell's colour with the editor text's instead of asking whether a token had set it | Dark 2026 with `token.hashCommand` set to `editor.text`'s colour; the theme designer's workbench scene; the `#eval` under its information diagnostic | `#eval` keeps the command keyword's colour, as it does with any other colour | `#eval` drawn in the information colour (`#59A4F9`) | `ThProv: TH14: a keyword coloured as the editor text keeps its colour under an information diagnostic` fails on the parent `a48e9fd4`, passes on the branch; every preset's frames unchanged (`tests/th/frame-digests.txt`, 300 frames) |
+<!-- TH14 end -->
 
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)
@@ -902,6 +910,13 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TR901 | P2 | **fixed (TR9: `Ideil.Rt.TestHooks`, the product roots `ProductMain.lean`, `IdeilGui/ProductMain.lean`, `c/ideil_gui_nohooks.c`; SECURITY S-12)**. The shipped app and terminal editor honoured the test hooks: a step script (`IDEIL_GUI_SCRIPT`), injected input (`IDEIL_GUI_INJECT`), the program that receives every URL IDEiL opens (`IDEIL_OPEN_URL`), the terminal panel's program (`IDEIL_SHELL`), shots and a timed close, background instances and `IDEIL_TRUST=off` | `bash scripts/product-check.sh static <the bundle's IDEiL and ideil>` | no hook variable named in the shipped binaries, no test object linked; a launch with every hook set honours none | on `f9f78c30` the binaries `bundle-app.sh` shipped (`.lake/build/bin/ideil-gui`, `ideil`) name 19 hook variables and link the test objects | `product-check.sh static` FAIL on the parent's binaries, PASS on `ideil-product`, `ideil-gui-product` and the product bundle; `product-check.sh launch` PASS on the product bundle, `--control` PASS on the test bundle; `LeanTests/ProductBuild.lean` |
 <!-- TR9 end -->
+<!-- PV3 begin -->
+## Round 7: PV3 (build manifests)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-PV301 | P3 | **fixed (PV3: `scripts/identity.sh` `dirty`)**. A bundle built with an untracked file among the shipped source (a new `Ideil/*.lean` not yet added) named a clean commit in its identity, though no commit holds that file | in a clone, add `Ideil/Planted.lean` untracked, then `bash scripts/identity.sh source <dir>` | `commit <c>-dirty` (the file ships, so the tree is not the commit's) | `commit <c>`, no `-dirty`: only tracked changes counted | `tests/build/provenance.sh` "an untracked shipped file: the identity says -dirty" (fails on `b4b995e6`'s `identity.sh`) |
+<!-- PV3 end -->
 
 <!-- TH4 begin -->
 ## Round 7: the recipe in theme.conf (TH4)
@@ -910,3 +925,19 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TH4-01 | P3 | **fixed (TH4: `ThemeFile.recipeOf`, `hostileChar`, `cleanName`; `LeanTests/ThFile.lean` "TH4: hostile #@ lines are rejected line by line", fuzz `settings-recipe`)**. The recipe line reader alone (`ThemeRecipe.ofLines`) takes a theme name with control, bidirectional or invisible characters and lines of any length, so a hand-edited or hostile `theme.conf` could put an escape sequence or a direction override into the theme's name | a `theme.conf` with `#@ recipe 1` and `#@ name.light = a<U+200B>` or `#@ name.dark = evil<ESC>[31m` | the line is rejected by number and counted in the launch message; the rest loads | read as the name (the fuzz target, with the file-level filter removed, shrinks it to `#@ recipe 1\n#@name.light=<U+200B>`) | `docs/status/WP7-TH4.md` |
 <!-- TH4 end -->
+
+<!-- FE10 begin -->
+## Round 7: FE10 (sessions in points)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-FE1001 | P2 | **fixed (FE10, `Session.splitRatio` in `Ideil/UI/SessionText.lean`, `State.applySessionPrefs`; `LeanTests/SessionPoints.lean` "session: a GUI split saves its groups' proportions", "… restored into a 1200-point window, the groups keep the ratio 377 : 803")**. A split restored from a session in a narrower window loses its proportions: the right group keeps its saved width in points and the left one is squeezed to its 220-point minimum | in the app, two editor groups, drag the split to 377 : 803 points in a 1440-point window, quit, reopen the folder in a 1200-point window | as VS Code: the groups keep their ratio (300 : 640 points) | 220 : 720 points: the session saved the right group's width only (`splitWidth`, `splitWidthPt`), and the restored width became the new proportions at the first layout | the same scenario run on the parent commit's code and on the branch (`docs/decisions/WP7-FE10-terminal-sessions.md`, section 3) |
+<!-- FE10 end -->
+
+<!-- LB3 begin -->
+## Round 7: LB3 (the Library)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-LB301 | P1 | **open (found by LB3, not fixed there: outside its files; the Library avoids it with its own `Ideil.Project.Library.removeTree`)**. A delete without a Trash follows a symbolic link to a directory out of the folder being deleted and deletes that directory's contents: `Ideil.Project.Tree.moveToTrashWith` falls back to `Ideil.Rt.IO.removeAll`, whose `isDir` follows links, so it lists and removes the link's target, then fails on the link itself (`not a directory`) | a folder `ex` holding a link `ex/dep → <another folder>` with a file in it; the Explorer's Delete of `ex` with `IDEIL_TRASH=off` (the test harnesses' default) or on a macOS without `/usr/bin/trash` (`moveToTrashWith (some "off") ex` in a test) | `ex` and the link removed; the other folder's file kept | the other folder's file is deleted, then the delete throws `inappropriate type (not a directory)` for `ex/dep` | seen once in a scratch check inside `LeanTests/Library.lean` (removed again); the Library's own case is `Library: LB3 shell Remove, no Trash: deleted, a symbolic link out of it removed, not followed` |
+<!-- LB3 end -->

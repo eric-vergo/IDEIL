@@ -23,18 +23,3 @@ shortTitle := "IdeilGui.Palette"
 {ref "arch-gui-render"}[GUI Rendering and Input]
 
 {apiModule IdeilGui.Palette}
-
-# Definitions
-%%%
-tag := "api-IdeilGui.Palette-defs"
-%%%
-
-{apiDecl IdeilGui.Palette.legacy}
-
-{apiDecl IdeilGui.Palette.ansiSlots}
-
-{apiDecl IdeilGui.Palette.word}
-
-{apiDecl IdeilGui.Palette.ofTheme}
-
-{apiDecl IdeilGui.Palette.hexOf}

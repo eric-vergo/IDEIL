@@ -16,7 +16,8 @@ import Ideil.UI.Debounce
   size. A modified tab is saved by path; its
   content comes from disk when restored (the recovery copy keeps the edits). Diff, theme, Welcome,
   image and preview tabs are never saved.
-* `State.applySession sess keepActive`: the layout first (session over the UI config), then one
+* `State.applySession sess keepActive`: the layout first (session over the UI config; the pane
+  sizes are points, the cells derived: `applySessionPrefs`), then one
   `Cmd.openFile p (goto := some ⟨line, col⟩)` per tab not already open, the active tab last
   (`goto` is always set, so the opens are not places in the Back history; a tab already open
   keeps its cursor). `keepActive`: the active tab stays active (it is re-selected last).
@@ -62,6 +63,45 @@ def sessionKeeps (d : EditorDoc) : Bool :=
 
 end State
 
+namespace State
+
+/-- The pane sizes the session saves, in points (`Session`'s fields): with pixel chrome the panes'
+own points (where one is not known yet, its cells at the window's cell); in the terminal its cells
+at the default editor font's cell (`Session.cellW`). The panel's height only when one was chosen
+(else the panel's own rule); the split as the groups' proportions when known, else as its right
+group's width; neither while the split is at half. -/
+def sessionPanes (s : State) : Session → Session := fun sess =>
+  let p := s.prefs
+  match s.pxGeom with
+  | some g =>
+    let cw := max g.cellW 1
+    let ch := max g.cellH 1
+    let pos (n : Nat) : Option Nat := (some n).filter (· > 0)
+    { sess with
+      sidebarPt := (pos p.sidebarPt).getD (p.sidebarWidth * cw / 100)
+      infoPt := (pos p.infoPt).getD ((p.infoWidth * cw + 99) / 100)
+      panelPt := p.panelRows.map fun r =>
+        (pos p.panelPt).getD (Session.panelHead + (r - min r 1) * ch / 100)
+      splitRatio := if p.splitWidth == 0 then none else p.splitProp
+      splitPt := if p.splitWidth == 0 || p.splitProp.isSome then none
+        else some ((pos p.splitPt).getD (Layout.splitPtOf p.splitWidth cw)) }
+  | none =>
+    let l := layout s
+    -- the terminal's split as drawn: the left group's cells and the right group's (its border)
+    let ratio := if l.splitBorder.isEmpty || p.splitWidth == 0 then none else
+      let ew := s.cols - min s.cols (l.sidebar.w + l.infoview.w)
+      let left := l.splitBorder.x - min l.splitBorder.x l.sidebar.w
+      some (Session.sidebarPtOfCols left, Session.splitPtOfCols (ew - min ew left))
+    { sess with
+      sidebarPt := some (Session.sidebarPtOfCols p.sidebarWidth)
+      infoPt := some (Session.infoPtOfCols p.infoWidth)
+      panelPt := p.panelRows.map Session.panelPtOfRows
+      splitRatio := ratio
+      splitPt := if p.splitWidth == 0 || ratio.isSome then none
+        else some (Session.splitPtOfCols p.splitWidth) }
+
+end State
+
 /-- The session of `s` (module doc); `none` without a workspace root. -/
 def Session.ofState (s : State) : Option Session :=
   let root := s.tree.root.toString
@@ -83,36 +123,49 @@ def Session.ofState (s : State) : Option Session :=
   let infoview := if s.infoAuto && s.prefs.infoview then
       (s.sessionSaved.bind (·.infoview)).orElse fun _ => s.configSaved.infoview
     else some s.prefs.infoview
-  let (sp, pts) := s.savedPanes
-  return some { root, tabs, active, sidebar := some s.prefs.sidebar, infoview,
-                sidebarWidth := some sp.sidebarWidth, infoWidth := some sp.infoWidth,
-                panelRows := sp.panelRows, panelVisible := s.build.visible,
-                panelTab := panelTabName s.panel.tab, splitWidth := sp.splitWidth,
-                panePts := pts,
-                window := s.pxGeom.map fun g => (g.winW, g.winH) }
+  return some <| s.sessionPanes
+    { root, tabs, active, sidebar := some s.prefs.sidebar, infoview,
+      panelVisible := s.build.visible, panelTab := panelTabName s.panel.tab,
+      window := s.pxGeom.map fun g => (g.winW, g.winH) }
 
 namespace State
 
-/-- The session's layout over the current one (unset fields keep theirs; sizes clamped as the
-UI config's are). -/
+/-- The session's layout over the current one (unset fields keep theirs). The points become the
+panes' sizes and the cells are derived from them: at the window's cell with pixel chrome (the cell
+they were derived at is noted, so the first layout at another cell size keeps the points and
+derives the cells again, `syncPanePts`), at the default editor font's cell in the terminal; the
+cells are clamped as the UI config's are. A split with proportions comes back with them (the GUI;
+the terminal, whose split is its right group's width, takes the right group's). -/
 def applySessionPrefs (s : State) (sess : Session) : State :=
   let p := s.prefs
-  let p := { p with
-    sidebar := sess.sidebar.getD p.sidebar, infoview := sess.infoview.getD p.infoview,
-    sidebarWidth := (sess.sidebarWidth.map fun n =>
-      max Layout.minSidebarWidth (clampTo UIConfig.sidebarRange n)).getD p.sidebarWidth,
-    infoWidth := (sess.infoWidth.map fun n =>
-      max Layout.minInfoWidth (clampTo UIConfig.infoRange n)).getD p.infoWidth,
-    panelRows := sess.panelRows.map (clampTo UIConfig.panelRange),
-    splitWidth := sess.splitWidth,
-    -- the session's points (0 when it has cells only: the points follow its cells at the next
-    -- sync)
-    sidebarPt := (sess.panePts.clamp.sidebar.orElse fun _ =>
-      sess.sidebarWidth.map fun _ => 0).getD p.sidebarPt,
-    infoPt := (sess.panePts.clamp.info.orElse fun _ =>
-      sess.infoWidth.map fun _ => 0).getD p.infoPt,
-    panelPt := sess.panePts.clamp.panel.getD 0, splitPt := sess.panePts.clamp.split.getD 0 }
-  let s := { s with prefs := p, build := { s.build with visible := sess.panelVisible },
+  let (cw, ch) := match s.pxGeom with
+    | some g => (max g.cellW 1, max g.cellH 1)
+    | none => (Session.cellW, Session.cellH)
+  let cols (pt : Nat) : Nat := (pt * 100 + cw / 2) / cw
+  let side (pt : Nat) : Nat := max Layout.minSidebarWidth (clampTo UIConfig.sidebarRange (cols pt))
+  let info (pt : Nat) : Nat := max Layout.minInfoWidth (clampTo UIConfig.infoRange (cols pt))
+  let rows (pt : Nat) : Nat :=
+    clampTo UIConfig.panelRange (1 + (pt - min pt Session.panelHead) * 100 / ch)
+  let p := match sess.sidebarPt with
+    | some pt => { p with sidebarPt := pt, sidebarWidth := side pt }
+    | none => p
+  let p := match sess.infoPt with
+    | some pt => { p with infoPt := pt, infoWidth := info pt }
+    | none => p
+  let p := match sess.panelPt with
+    | some pt => { p with panelPt := pt, panelRows := some (rows pt) }
+    | none => { p with panelPt := 0, panelRows := none }
+  -- the right group's points: the saved right group's, or the split width's
+  let right := (sess.splitRatio.map (·.2)).orElse fun _ => sess.splitPt
+  let prop := if s.pxGeom.isSome then sess.splitRatio else none
+  let p := match right with
+    | some pt =>
+      { p with splitPt := pt, splitWidth := Layout.splitCellsOf pt cw, splitProp := prop }
+    | none => { p with splitPt := 0, splitWidth := 0, splitProp := none }
+  let s := { s with prefs := { p with sidebar := sess.sidebar.getD p.sidebar,
+                                      infoview := sess.infoview.getD p.infoview },
+                    paneCell := if s.pxGeom.isSome then (cw, ch) else s.paneCell,
+                    build := { s.build with visible := sess.panelVisible },
                     panel := { s.panel with tab := (panelTabOf? sess.panelTab).getD s.panel.tab } }
   let s := { s with windowWant := sess.window }  -- the GUI shell sizes the window
   if sess.infoview.isSome then { s with infoAuto := false } else s
@@ -197,7 +250,7 @@ def takeSessionScroll (s : State) (p : String) : State :=
   | some i =>
     let n := s.sessionScrolls[i]!.2
     let s := { s with sessionScrolls := s.sessionScrolls.eraseIdx! i }
-    s.modifyDoc fun d => { d with scrollLine := min n (d.buf.lines.size - 1) }
+    s.modifyDoc fun d => { d with scrollLine := min n (d.buf.lines.size - 1), scrollSub := 0 }
 
 /-- Milliseconds between the last change of the session and its save. -/
 def sessionDebounceMs : Nat := 2000

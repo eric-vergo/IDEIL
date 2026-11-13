@@ -105,15 +105,16 @@ def part2 (check : Check) : IO Unit := do
       "T1 session of a split: both groups' tabs, the focused group first, its tab active, the width"
     ((o.map (·.tabs.map (·.path))) ==
         some #[s!"{root}/B.lean", s!"{root}/A.lean", s!"{root}/C.lean"] &&
-     (o.map (·.active)) == some 0 && (o.map (·.splitWidth)) == some 47) s!"{repr o}"
+     (o.map (·.active)) == some 0 &&
+       (o.bind (·.splitRatio)).map (·.2) == some (Session.splitPtOfCols 47)) s!"{repr o}"
   -- a fresh split's blank tab is not saved
   let o1 := Session.ofState s1
   check "T1 session of a fresh split: the blank right-group tab is left out"
     ((o1.map (·.tabs.size)) == some 3) s!"{repr (o1.map (·.tabs.map (·.path)))}"
   -- through the file text and back, then restored into a fresh window
   let back := o.bind fun x => Session.ofText x.toText
-  check "T1 session text: a split session round-trips (splitWidth line kept)"
-    (back == o && (o.map fun x => (x.toText.splitOn "splitWidth = 47").length == 2) == some true) ""
+  check "T1 session text: a split session round-trips (its splitRatio line kept)"
+    (back == o && (o.map fun x => (x.toText.splitOn "splitRatio = ").length == 2) == some true) ""
   match back with
   | none => check "T1 session restore" false "no session"
   | some sess =>

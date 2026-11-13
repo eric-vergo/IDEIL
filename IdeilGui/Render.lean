@@ -103,6 +103,13 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       -- (only in a diff: a full repaint covers every cell anyway)
       else if prev.isSome && endCol < scr.cols && !(scr.get row endCol).cont then
         out := out ++ splitRun row endCol #[scr.get row endCol]
+  -- The cells outside the grid (`Screen.extra`), every frame, after the grid's; where the
+  -- previous frame had others, the grid's own cells are painted back there first
+  if let some p := prev then
+    for (row, col, cells) in p.extra do
+      if !scr.extra.any fun (r, c, cs) => r == row && c == col && cs.size == cells.size then
+        out := out ++ splitRun row col ((scr.cells.getD row #[]).extract col (col + cells.size))
+  for (row, col, cells) in scr.extra do out := out ++ splitRun row col cells
   -- The backend keeps the decorations and replays them every frame; resend on change. A full
   -- repaint (`prev = none`: zoom, Ctrl-B's layout change, a lost canvas) always clears them,
   -- since the backend may still hold the previous frame's lines.

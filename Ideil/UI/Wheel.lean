@@ -151,6 +151,8 @@ inductive Surface
   | image
   /-- The tab strip (points). -/
   | tabStrip
+  /-- The Library page. -/
+  | library
 deriving BEq, Repr, Inhabited
 
 /-! ### The classifier -/

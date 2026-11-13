@@ -24,6 +24,7 @@ the same elan requirement as the app (below). Round 3's final build (R, 2026-10-
 | `Contents/Resources/codicon.ttf` | round 5 V1: `vendor/codicons/codicon.ttf` (Codicons 0.0.46-24, © Microsoft, CC BY 4.0), the pixel chrome's icons; `IdeilGui.Raylib.codiconPath` finds it next to the executable (`IDEIL_CODICONS=<file>\|off` overrides; without it the status bar shows its text glyphs) |
 | `Contents/Resources/Credits.html` | round 5 V1: `mac/Credits.html`, the credits About IDEiL shows (the Codicons attribution) |
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean`; declares the `.lean` document type so the app appears under Open With |
+| `Contents/Resources/BUILD-INPUTS.json`, `BUILD-OUTPUTS.json` | `scripts/build-manifest.py` (`docs/decisions/WP7-PV3-build-manifests.md`): what went into the build (flavour, commit, tree, dirty flag, source hash, toolchain and its key files' hashes, vendored dependencies, raylib as pinned in `lakefile.lean`, compilers, linkers, SDK, settings, host) and the hash of every file that came out (executables with the signature cut off and the identity slot reset); the identity's `inputs` field is the hash of the first; `bundle-app.sh` checks the signed bundle against both and refuses a binary holding a `/Users/` path other than the Lean toolchain's own |
 
 The app is signed ad hoc (`CODESIGN_IDENTITY` for a real identity). It runs on the Mac that
 built it; a copy downloaded or built on another Mac is not notarized, so Gatekeeper refuses its

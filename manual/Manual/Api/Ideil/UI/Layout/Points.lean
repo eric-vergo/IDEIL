@@ -53,13 +53,7 @@ tag := "api-Ideil.UI.Layout.Points-defs"
 
 {apiDecl Ideil.UI.Layout.Points.editorMin}
 
-{apiDecl Ideil.UI.Layout.Points.fixedItem}
-
-{apiDecl Ideil.UI.Layout.Points.item}
-
 {apiDecl Ideil.UI.Layout.Points.rowOf}
-
-{apiDecl Ideil.UI.Layout.Points.laidOut}
 
 {apiDecl Ideil.UI.Layout.Points.row}
 

@@ -217,10 +217,12 @@ def run (check : Check) : IO Unit := do
       | check "read-only recovery step" false ""; return
     let libCopy := (← Ideil.Project.Recovery.path? lib).getD (lib.toString ++ ".none")
     check "recovery: never for a read-only tab (QA5-02)" (!(← libCopy.pathExists)) ""
-    -- 12. F2 with the external engine refuses before the name prompt
-    let (es, _) := { stateOf "def double := 1" 80 20 with engineLabel := "external ✓" }.renameCmd
-    check "rename: external engine refuses before the prompt (QA5-10)"
-      (es.overlay.isNone && es.message == "Not available with the external engine") es.message
+    -- 12. F2 with the external engine asks for the name as with the others (the language server
+    -- renames)
+    let (es, _) := ({ stateOf "def double := 1" 80 20 with engineLabel := "external ✓" }.setCursorAt
+      ⟨0, 5⟩).renameCmd
+    check "rename: the external engine gets the name prompt"
+      (es.overlay.isSome && es.message != "Not available with the external engine") es.message
     -- 13. decorations: two tabs (the second active), F9 at 100x30 with the GUI theme
     let fb := tmp / "b.lean"
     IO.FS.writeFile fb "def b := 2\n"

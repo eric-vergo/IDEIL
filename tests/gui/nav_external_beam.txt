@@ -1,0 +1,48 @@
+# Navigation over the external engine on the lean-beam route (scripts/gui-smoke.sh flow nav_external): gui-drive.sh
+# runs a hidden ideil-gui on Beam436/Uses.lean of a built copy of tests/fixtures/beam436 (Lean 4.36.0-rc2 with
+# lean-beam's plugin: the editor runs the external engine, Lean's server with Beam). Each step is checked by an
+# `expect` on the editor's state: the hover of `double` (its docstring), Go to Definition into Basic.lean and Go Back,
+# Find All References (the uses in Basic.lean too), the completion list, the quick fixes on the `sorry` (Beam's
+# `Try exact? here`), and the infoview's goals at a tactic (Beam's structured goals).
+resize 120 36
+expect 180000 engine ~ external ✓
+key C-g
+type 12:35
+key Enter
+expect cursor = 12:35
+key s-k
+key s-i
+expect 20000 hovertext ~ Twice a natural number
+shot nav_beam_hover.png
+key Esc
+key F12
+expect 20000 tab = Basic.lean
+expect cursor = 6:5
+key C--
+expect 20000 tab = Uses.lean
+expect cursor = 12:35
+key S-F12
+expect 20000 refs ~ Basic.lean:6:5
+expect refs ~ Uses.lean:12:34
+shot nav_beam_refs.png
+key Esc
+key C-g
+type 10:3
+key Enter
+key C-.
+expect 30000 chrome ~ Try exact? here
+shot nav_beam_quickfix.png
+key Esc
+key C-g
+type 6:3
+key Enter
+expect 20000 goals ~ double (a + b) = double a + double b
+key C-End
+key Enter
+key Enter
+type #check dou
+key C-Space
+expect 20000 chrome ~ Nat → Nat
+shot nav_beam_completion.png
+key Esc
+quit

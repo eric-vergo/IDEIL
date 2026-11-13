@@ -179,6 +179,19 @@ inductive AppJob where
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
   so runs its code; refused in restricted mode; answer: `AppMsg.autoBlueprintDone`). -/
   | autoBlueprint (root : System.FilePath)
+  -- the Library (`Ideil/UI/RunLibrary.lean`)
+  /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
+  answer: `AppMsg.libraryScanned`). -/
+  | libraryScan
+  /-- **Get** (`update = false`) or **Update** catalogue item `item` at `ref` into the Library's
+  folder: git only, in IDEiL's own folder (`Project.Library.fetch`; answers:
+  `AppMsg.libraryProgress` while it runs, then `AppMsg.libraryDone`). -/
+  | libraryFetch (item : LibraryItem) (ref : String) (update : Bool)
+  /-- Cancel the running fetch of item `id` (no answer of its own: the fetch answers). -/
+  | libraryCancel (id : String)
+  /-- **Remove** item `id`'s folder `path` to the Trash and drop its trust record
+  (`Project.Library.remove`; answer: `AppMsg.libraryDone`). -/
+  | libraryRemove (id : String) (path : System.FilePath)
   /-- The syntactic outline (`Outline.symbols .lean`) of `lines`, text version `gen` of the tab of
   `path`, computed in a task: a large file's scan does not hold up a frame (answer:
   `AppMsg.leanOutline`). -/

@@ -385,6 +385,11 @@ inductive Command where
   | themeIdeilDark
   /-- Preferences: IDEiL Light Theme. -/
   | themeIdeilLight
+  -- The Library (`RunLibrary`): the tab; `libraryAccept` is its dialogs' accept (hidden).
+  /-- Help: Library: the Lean books and games, with Get, Update and Remove. -/
+  | libraryOpen
+  /-- The Library dialog's accept: Accept and Get, Update, Remove (the dialog's button). -/
+  | libraryAccept
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -440,7 +445,8 @@ def all : Array Command := #[
   trustManage, trustGrant,
   showEngineWorkers,
   themeIdeilDark, themeIdeilLight,
-  blueprintExtract]
+  blueprintExtract,
+  libraryOpen, libraryAccept]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -460,6 +466,7 @@ def hidden : Command → Bool
   | scratchFill _ => true  -- the history pick's accept
   | treeOpAccept => true  -- the name prompt's accept
   | trustGrant => true  -- the trust prompt's button
+  | libraryAccept => true  -- the Library dialog's button
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -580,6 +587,8 @@ def title : Command → String
   | blueprintOpen => "Blueprint: Open"
   | blueprintOpenWeb => "Blueprint: Open in Web View"
   | blueprintExtract => "Blueprint: Extract from Code"
+  | libraryOpen => "Help: Library"
+  | libraryAccept => "Library: Accept"
   | blueprintOpenBrowser => "Blueprint: Open in Browser"
   | buildCancel => "Build: Cancel"
   | openDocs => "Go: Open Documentation"
@@ -645,6 +654,7 @@ def noMru : Command → Bool
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true
   | treeOpAccept => true
   | trustGrant => true
+  | libraryAccept => true
   | _ => false
 
 /-- The Help menu's Key Reference (the key reference overlay, `Mode.help`): the same command as

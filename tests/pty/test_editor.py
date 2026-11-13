@@ -3,9 +3,9 @@
 """End-to-end editor tests over a pseudo-terminal.
 
 The editor core runs with the engine off, so the status bar is deterministic: typing, saving and
-reopening, navigation in a 5000-line file, resize and full redraw, the unsaved-changes quit
-confirmation, undo and redo, the key reference from the palette, and the infoview with bracketed
-paste.
+reopening, navigation in a 5000-line file, resize and full redraw, the panes of a narrowing
+terminal, the unsaved-changes quit confirmation, undo and redo, the key reference from the palette,
+and the infoview with bracketed paste.
 
     python3 -m unittest discover -s tests/pty -v
 
@@ -114,6 +114,41 @@ class EditorTest(unittest.TestCase):
         a.send_keys("<C-Home>")
         a.wait_for(r"Ln 1, Col 1 ")
         self.assertTrue(a.row(0).startswith("    1  -- line 1"))
+
+    def test_narrow_terminal_panes(self):
+        """A narrowing terminal shows fewer panes instead of cutting one off at its edge: the side
+        bar goes below 100 columns, the infoview gives way down to its 20 columns before the editor
+        goes under 30, and with the infoview at its minimum the editor has what is left.
+        """
+        cfg = os.path.join(self.tmp, "config")
+
+        def infoview_col(x):
+            """The infoview's border column on row 0 (its title follows it), or None."""
+            i = x.row(0).find("\u2502 Infoview")
+            return None if i < 0 else i
+
+        def at(a, cols, side, info_w):
+            """Resize to `cols` and wait for the side bar to be shown or not and the infoview
+            `info_w` columns wide (0: hidden), its border on the screen's last columns."""
+            a.resize(cols, 20)
+            a.wait_until(lambda x: (x.row(0).lstrip().startswith("\u25b8") == side) and
+                         (infoview_col(x) == (cols - info_w if info_w else None)),
+                         "%d columns: side bar %s, infoview %d" % (cols, side, info_w))
+        with open(cfg, "w") as f:
+            f.write("sidebar = on\ninfoview = on\nsidebarWidth = 28\ninfoWidth = 40\n")
+        a = self.app(os.path.join(FIXTURES, "ok.lean"), cols=120, rows=20,
+                     env={"IDEIL_CONFIG": cfg})
+        at(a, 120, True, 40)
+        at(a, 99, False, 40)
+        at(a, 60, False, 30)
+        at(a, 57, False, 27)
+        at(a, 56, False, 0)
+        with open(cfg, "w") as f:
+            f.write("sidebar = off\ninfoview = on\ninfoWidth = 20\n")
+        b = self.app(os.path.join(FIXTURES, "ok.lean"), cols=45, rows=20,
+                     env={"IDEIL_CONFIG": cfg})
+        at(b, 45, False, 20)
+        self.assertTrue(b.row(1).startswith("   2    constructor"))
 
     def test_resize_and_redraw(self):
         """After a resize the app repaints at the new size, and Ctrl-L restores a wiped screen

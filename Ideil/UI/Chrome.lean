@@ -115,8 +115,9 @@ def breadcrumbParts (s : State) : Array (String × Crumb) := Id.run do
   -- a diff tab's path is a pseudo path (`<right> ⇄ <left title>`): its one crumb is the tab's
   -- title (`A.lean ⇄ B.lean`, left first)
   if s.cur.kind.isDiff then return #[(s.doc.displayName, .file)]
-  -- the Color Theme, Welcome and web tabs' paths are pseudo paths too
-  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isWeb then
+  -- the Color Theme, Welcome, Library and web tabs' paths are pseudo paths too
+  if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind == .library ||
+    s.cur.kind.isWeb then
     return #[(s.doc.displayName, .file)]
   -- an untitled tab (`untitled-N.lean`, no file yet) has no directory: its relative name must
   -- not be resolved against the process's cwd; nor has the Close Tab placeholder `untitled.lean`

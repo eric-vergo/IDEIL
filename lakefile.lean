@@ -78,10 +78,24 @@ API, which Homebrew's dynamic library does not export. The macOS SDK comes from 
 
 open Lake DSL
 
+-- PV3 begin
+/-- `-ffile-prefix-map=<toolchain>=/lean` for the C that Lean generates, as `prefixMap` is for the
+shims: the toolchain folder of the running Lake (`IO.appPath` is `<toolchain>/bin/lake`), so a
+path the compiler records under it never names the builder's account (SECURITY S-13). Given as
+`weakLeancArgs`, outside the trace: today's objects carry no such path, so the flag changes no
+byte and must not force every object to be compiled again. -/
+def leancPrefixMap : IO (Array String) := do
+  let tc := ((← IO.appPath).parent.bind (·.parent)).getD "."
+  return #[s!"-ffile-prefix-map={tc}=/lean"]
+-- PV3 end
+
 package ideil where
   -- Every implicit argument is declared: an unknown identifier in a signature is an error, not a
   -- new variable.
   leanOptions := #[⟨`autoImplicit, false⟩]
+  -- PV3 begin
+  weakLeancArgs := run_io leancPrefixMap
+  -- PV3 end
 
 /-- The Lean-written kernel that replays declarations for the kernel check. A path dependency on
 the clone that `scripts/bootstrap.sh` makes and patches with `vendor/patches/lean4lean.patch`. -/
@@ -94,6 +108,45 @@ require lean4lean from "vendor/lean4lean"
 def raylibPrefix : IO String := do
   if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
   return "/opt/homebrew/opt/raylib"
+
+-- PV3 begin
+/-- The raylib the GUI is built with, pinned: the version that `include/raylib.h` defines as
+`RAYLIB_VERSION`, and the sha256 of each file of the prefix that the GUI compiles or links
+against (the Homebrew bottle of raylib 6.2 for macOS 26 on arm64). Another raylib fails the GUI
+build (`raylibCheck`); moving to another raylib is a change of these lines.
+`scripts/build-manifest.py inputs` records the same values in the bundle's `BUILD-INPUTS.json`. -/
+def raylibPin : String × Array (String × String) :=
+  ("6.2", #[
+    ("lib/libraylib.a", "e76a28f34f2da001e10edee380506237dd879ee47d673887ff580b8c449330f3"),
+    ("include/raylib.h", "7cb38915fa10786af6284abb68d56f1508bf3da2e74d93b9874950981c1fbab9"),
+    ("include/raymath.h", "553b0709a3256c33fe3508035b8e9dac77546bea6a2afdca1ec3dc0fd68f4a79"),
+    ("include/rcamera.h", "d5b02c7d2a523f88c7f4248047be5292a085c9e47a71b460c43575e218f96293"),
+    ("include/rlgl.h", "424d6d7ac018d94cc137b2b489b004aa6ac20045955ebef1c9d2ccfd3ee9bc8e")])
+
+/-- Fails unless the raylib at `pfx` is the pinned one (`raylibPin`): the version, then every
+file's sha256 (one `shasum` run). The error names each difference and the pin's place. -/
+def raylibCheck (pfx : String) : IO Unit := do
+  let (version, files) := raylibPin
+  let header : System.FilePath := pfx ++ "/include/raylib.h"
+  unless ← header.pathExists do
+    throw <| IO.userError s!"raylib: {header} not found (RAYLIB_PREFIX names the raylib prefix)"
+  let found := ((← IO.FS.lines header).findSome? fun l =>
+    if l.startsWith "#define RAYLIB_VERSION " then (l.splitOn "\"")[1]? else none).getD "?"
+  let mut problems : Array String := #[]
+  unless found == version do
+    problems := problems.push s!"version {found}, the pin is {version}"
+  let paths : Array String := files.map fun (f, _) => pfx ++ "/" ++ f
+  let missing ← paths.filterM fun (f : String) => return !(← System.FilePath.pathExists f)
+  for f in missing do problems := problems.push s!"{f} missing"
+  if missing.isEmpty then
+    let out ← IO.Process.output { cmd := "shasum", args := #["-a", "256"] ++ paths }
+    let sums := out.stdout.splitOn "\n" |>.filterMap fun l => (l.splitOn " ").head?
+    for ((f, want), got) in files.zip sums.toArray do
+      unless got == want do problems := problems.push s!"{f}: sha256 {got}, the pin is {want}"
+  unless problems.isEmpty do
+    throw <| IO.userError <| s!"raylib at {pfx} is not the pinned build " ++
+      s!"(lakefile.lean `raylibPin`): " ++ ", ".intercalate problems.toList
+-- PV3 end
 
 /-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as
 the compiler does for quotes: against the directory of the file that includes it, then against
@@ -140,8 +193,11 @@ suffix already selects Objective-C. -/
 namespace CFlags
 /-- Lean's C headers (`lean/lean.h`), for files that take or return Lean objects. -/
 def leanInc : FetchM (Array String) := return #["-I", (← getLeanIncludeDir).toString]
-/-- raylib's headers. -/
-def raylib : FetchM (Array String) := return #["-I", (← raylibPrefix) ++ "/include"]
+/-- raylib's headers, from the pinned raylib only (`raylibCheck`). -/
+def raylib : FetchM (Array String) := do
+  let pfx ← raylibPrefix
+  raylibCheck pfx
+  return #["-I", pfx ++ "/include"]
 /-- Lean's and raylib's headers. -/
 def leanRaylib : FetchM (Array String) := return (← leanInc) ++ (← raylib)
 /-- Lean's headers, deprecation warnings off: macOS 26 deprecates
@@ -348,6 +404,14 @@ c_objects leanRaylib
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
 c_objects raylib
   | ideil_gui_main_o "ideil_gui_main.c"
+
+-- PV3 begin
+/-- The raylib pin checked on its own (`lake build raylib_pin`), as the GUI's objects check it:
+`tests/build/provenance.sh` runs it on the installed raylib and on a fake prefix. -/
+target raylib_pin : Unit := do
+  raylibCheck (← raylibPrefix)
+  return Job.nil
+-- PV3 end
 
 -- Objective-C with ARC.
 c_objects objc
@@ -676,6 +740,13 @@ test_libs
   -- FE9b begin
   | PxEmbedTests PxEmbed  -- composed frames embedded in the composed frame
   -- FE9b end
+  -- FE12 begin
+  | PixelScrollTests PixelScroll  -- pixel scrolling in the editor
+  -- FE12 end
+  -- FE10 begin
+  | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
+  | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
+  -- FE10 end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end
@@ -706,10 +777,16 @@ test_libs
   -- EN2 begin
   | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
   -- EN2 end
+  -- EN3 begin
+  | ExternalNavTests ExternalNav  -- navigation over the LSP client: both routes, Beam's extras
+  -- EN3 end
   -- BP3 begin
   | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
   | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)
   -- BP3 end
+  -- LB3 begin
+  | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
+  -- LB3 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
@@ -725,3 +802,6 @@ test_libs
   -- TH13 begin
   | ThScenesTests ThScenes  -- the theme designer's sample scenes
   -- TH13 end
+  -- TH14 begin
+  | ThProvTests ThProv  -- paint provenance: probes, decode, pairs, reach
+  -- TH14 end

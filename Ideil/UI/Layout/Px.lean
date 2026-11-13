@@ -111,6 +111,10 @@ structure PxTile where
   y : Nat
   /-- What the tile shows (`text`, `tabs`, …; tests and the probe read it). -/
   name : String := ""
+  /-- The cells are drawn this many hundredths of a point above `y` (an editor scrolled by part of
+  a row, `EditorDoc.scrollSub`); the tile's rectangle, the part of the window it shows, stays at
+  `y`. -/
+  dy : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- Every region in window points. The reducer's grid stays a uniform cell grid (the canvas); the
@@ -196,14 +200,17 @@ def spanW (p : PxLayout) (c w : Nat) : Nat :=
 /-- The band of row `r` (`(0, 0)` past the grid). -/
 def rowBand (p : PxLayout) (r : Nat) : Nat × Nat := p.rowY.getD r (0, 0)
 
-/-- A tile's rectangle in points. -/
+/-- A tile's rectangle in points: the part of the window it shows (its cells moved up by `dy`
+are cut there). -/
 def tileRect (p : PxLayout) (t : PxTile) : PxRect :=
   ⟨t.x, t.y, t.src.w * p.geom.cellW / 100, t.src.h * p.geom.cellH / 100⟩
 
-/-- The point of a cell's top-left corner inside tile `t`. -/
+/-- The point of a cell's top-left corner inside tile `t` (moved up by its `dy`, to the whole
+point at or above; a row past the tile's last continues its rows). -/
 def tilePt (p : PxLayout) (t : PxTile) (col row : Nat) : Nat × Nat :=
+  let down : Int := Int.ofNat ((row - min row t.src.y) * p.geom.cellH) - t.dy
   (t.x + (col - min col t.src.x) * p.geom.cellW / 100,
-    t.y + (row - min row t.src.y) * p.geom.cellH / 100)
+    Int.toNat (t.y + Int.fdiv down 100))
 
 /-- The last tile of `ts` holding cell (col, row). -/
 def tileOf? (ts : Array PxTile) (col row : Nat) : Option PxTile :=
@@ -240,8 +247,10 @@ def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := fal
     Option (Nat × Nat) :=
   match ts.reverse.find? (fun t => (p.tileRect t).contains x y) with
   | some t =>
+    -- the row drawn under the point (its cells moved up by `dy`); the part of the next row a
+    -- scrolled tile shows at its bottom stands for its last row
     some (t.src.x + (x - t.x) * 100 / max p.geom.cellW 1,
-    t.src.y + (y - t.y) * 100 / max p.geom.cellH 1)
+    t.src.y + min (t.src.h - min t.src.h 1) (((y - t.y) * 100 + t.dy) / max p.geom.cellH 1))
   | none => if strict then none else some (p.bandCell x y)
 
 /-- The cell under a point, by the tiles only (`cellAt?` strict, over `tiles`). -/

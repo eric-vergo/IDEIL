@@ -22,8 +22,9 @@ Flow: a command puts a `NavRequest` (fresh id) into `State.navReq?`; the bridge 
 next `poll`, runs it on the engine in a background task and returns the answer in an
 `EngineUpdate` field; `applyEngineUpdate` queues it in `navInbox`, and the next `.tick`
 (`navTick`) handles it, so it can emit commands (`Cmd.openFile`). An answer whose id is not the
-latest request's is dropped. With the external engine the bridge answers
-`Not available with the external engine` instead.
+latest request's is dropped. A request the engine cannot answer (the external engine: a feature
+the project's language server lacks, or one only IDEiL's own engine has) gets an empty answer and
+the engine's message.
 
 Hooks in `Ideil/UI/Update.lean`: `navPopupKey` (completion / hover keys, first in the Esc stack),
 `navAfterKey` (popups follow edits and movements; auto completion), `navMouse` (Ctrl-click, mouse
@@ -83,9 +84,9 @@ where
     let k := Ideil.Lang.Lex.kindAt sp col
     k == .keyword || k == .sorry
 
-/-- Auto completion is allowed: an embedded engine, a writable file, not in a comment/string. -/
+/-- Auto completion is allowed: a writable file, not in a comment/string. -/
 def autoCompleteOk (s : State) : Bool :=
-  !s.engineLabel.startsWith "external" && !s.readOnly && !s.inCommentOrString s.buf.cur
+  !s.readOnly && !s.inCommentOrString s.buf.cur
 
 /-- After a typed character: `.` right after an identifier, or the second character of an
 identifier component, asks for completions (unless a popup or request is already there). -/
@@ -211,8 +212,6 @@ def renameCmd (s : State) : State × Array Cmd :=
     else (s.navRequest (.rename name), #[])
   | none =>
     -- refuse before asking for a name when no engine can answer
-    if s.engineLabel.startsWith "external" then
-      s.say "Not available with the external engine" else
     if s.readOnly then s.say "No engine for this file (read-only)" else
     let p := s.buf.cur
     let (a, b) := s.buf.wordAt p
@@ -394,9 +393,10 @@ def hoverRestMs : Nat := 600
 /-- The buffer position under screen cell (col, row), when it is on text. -/
 def bufPosAt (s : State) (col row : Nat) : Option Pos :=
   let l := layout s
-  if l.hit col row != some .text then none else
+  -- (the row after the text area an editor scrolled by part of a row shows, `textRowOf`, too)
+  if l.hit col row != some .text && !s.onRowAfterText col row then none else
   -- math preview: rows and columns through the display map (a block row is no text position)
-  match (s.viewRows l.text.h).rowAt (row - l.text.y) with
+  match (s.viewRows (l.text.h + 1)).rowAt (row - l.text.y) with
   | some (line, 0) =>
     let c := (s.lineMap line).toBuffer (col - l.text.x) 0
     if c ≥ (s.buf.getLine line).length then none else some ⟨line, c⟩
@@ -522,14 +522,16 @@ def navMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   if m.kind == .drag && m.button == .none then
     let moved := match s.mouseRest? with
-      | some (c, r, _) => c != m.col || r != m.row
+      | some (c, r, _) => c != m.col || r != s.textRowOf m
       | none => true
     if !moved then some (s, #[]) else
     let hover? := if s.hover?.any (·.byMouse) then none else s.hover?
+    -- the row drawn under the pointer (`textRowOf`: the partly shown one after the text too)
     some
-      ({ s with mouseRest? := some (m.col, m.row, s.nowMs), mouseHoverAsked := false, hover? }, #[])
+      ({ s with mouseRest? := some (m.col, s.textRowOf m, s.nowMs), mouseHoverAsked := false,
+                hover? }, #[])
   else if m.kind == .press && m.button == .left && m.mods.ctrl then
-    match s.bufPosAt m.col m.row with
+    match s.bufPosAt m.col (s.textRowOf m) with
     | some p =>
       some
         ((s.setCursorAt p).navRequest .definition |>.ensureVisible |> ({ · with focus := .editor }),

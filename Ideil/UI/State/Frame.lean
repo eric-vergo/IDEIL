@@ -117,7 +117,8 @@ def prepareFrameGroup (s : State) : State :=
     let d := if d.hl.lang != d.lang then { d with hl := d.hl.reset d.lang } else d
     let lines := d.buf.lines
     let n := lines.size
-    let h := (layout s).text.h
+    -- scrolled by part of a row: the row after the text area shows too
+    let h := (layout s).text.h + (if d.scrollSub > 0 then 1 else 0)
     let first := min d.scrollLine n
     let stop := min (d.scrollLine + h) n
     let cur := d.buf.cur

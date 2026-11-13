@@ -68,6 +68,7 @@ def reloadDoc (d : EditorDoc) (doc : Document) (buf : Buffer) : EditorDoc :=
   let b := buf.setCursor (buf.clamp d.buf.cur)
   { d with buf := b, doc := { doc with displayName := d.doc.displayName }, undo := {},
            anchor := none, scrollLine := min d.scrollLine (b.lineCount - min b.lineCount 1),
+           scrollSub := if d.scrollLine + 1 < b.lineCount then d.scrollSub else 0,
            savedLines := none, overwriteArmed := false, diskNoticed := none,
            editGen := d.editGen + 1, gitHunks := none, abbrev? := none }
 

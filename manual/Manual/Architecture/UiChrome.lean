@@ -77,6 +77,35 @@ two passes, each with its own clip stack, so a clip never spans the marker. The 
 elements, borders, overlays and caret stay over the embed. Without embeds the frame is what it
 was.
 
+A text tab in the GUI scrolls by points, as VS Code's editor does
+({ref "arch-ui-pixel-scroll"}[Pixel Scrolling]): the first row is drawn part of a row above the
+text area's top. Its tile then carries that offset ({name}`Ideil.UI.PxTile`'s `dy`, set by
+{name}`Ideil.UI.Layout.scrolledBy`), so every cell placed by it moves with the text, and
+{name}`Ideil.UI.PxFrame.screen` draws it by operations before the tile marker instead of as a
+tile ({name}`Ideil.UI.PxFrame.scrolledOps`): a clip to the text area, the tile's rows at their
+exact origin in hundredths of a point, the row after the text, the clip's end. That row is drawn
+into the canvas row under the text area, which the window never shows from the grid (the frame's
+`extra` cells). What is drawn on the scrolled rows is cut at the text area
+({name}`Ideil.UI.PxFrame.clipToScrolled`); the caret on a row shown only in part is a clipped bar
+({name}`Ideil.UI.PxFrame.partCaret?`). At offset 0 the frame is the one it always was.
+
+# Pixel Scrolling
+%%%
+tag := "arch-ui-pixel-scroll"
+%%%
+
+The editor's scroll position is a number of points per document: {name}`Ideil.UI.EditorDoc`'s
+`scrollLine` rows of the cell height and `scrollSub` hundredths of a point below them
+({name}`Ideil.UI.State.scrollPos`). The wheel moves it by whole points
+({name}`Ideil.UI.State.scrollByPt`, VS Code's integer scroll position), keys and jumps by lines,
+which put a row at the top; a key reveals a caret on the row moved up under the top. The terminal
+UI keeps lines (`scrollSub` stays 0). The window shows one row more than the cell grid holds, so a
+point on the partly shown bottom row is given its last row by the hit map (the region stays the
+text) and the reducer reads the drawn row from the point ({name}`Ideil.UI.State.textRowOf`): a
+press, a drag, Ctrl-click, the hover at rest and the context menu land on the line drawn there. The
+highlight data covers that row too (`State.prepareFrameGroup`). The choices between the ways to
+show that row and to name it in the hit map are in the decision records (`docs/decisions/`).
+
 # The Chrome as Operations
 %%%
 tag := "arch-ui-chrome-ops"

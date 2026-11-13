@@ -1,0 +1,13 @@
+version = 1
+root = /Users/me/proj
+active = 1
+sidebar = on
+infoview = on
+sidebarWidth = 31
+infoWidth = 44
+panelRows = 9
+panelVisible = on
+panelTab = build
+splitWidth = 47
+tab = /Users/me/proj/A.lean	0	1	0
+tab = /Users/me/proj/B.lean	2	1	0

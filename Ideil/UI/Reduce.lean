@@ -582,7 +582,8 @@ def placeCursorOn (s : State) (line col : Nat) (frac : Nat) : State :=
 def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
   let t := (layout s).text
   -- math preview: a press on a display block's row puts the caret on its formula (revealing it)
-  match (s.viewRows t.h).rowAt (row - t.y) with
+  -- (the row after the text area too: an editor scrolled by part of a row shows it)
+  match (s.viewRows (t.h + 1)).rowAt (row - t.y) with
   | some (line, k) =>
     if k > 0 then
       match s.displaySpan? line k with
@@ -595,11 +596,13 @@ def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
 extends the selection instead), 2 select the word, 3 the line. Closes the undo group. -/
 def pressText (s : State) (m : Mouse) (col : Nat) : State :=
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
+  -- the row drawn under the pointer (the partly shown one after the text too)
+  let row := s.textRowOf m
   if m.mods.shift then
     let a := s.anchor.getD s.buf.cur
-    (s.placeCursor col m.row m.frac).setAnchor (some a)
+    (s.placeCursor col row m.frac).setAnchor (some a)
   else
-  let s := (s.placeCursor col m.row m.frac).setAnchor none
+  let s := (s.placeCursor col row m.frac).setAnchor none
   let p := s.buf.cur
   match m.clicks with
   | 1 => { s with drag := some .select }
@@ -700,7 +703,7 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some .select =>
       let a := s.anchor.getD s.buf.cur
       -- the cell is kept; past the text's edge the tick keeps scrolling (`dragAutoScroll`)
-      ({ ((s.placeCursor (max m.col l.text.x) m.row (if m.col < l.text.x then 0 else
+      ({ ((s.placeCursor (max m.col l.text.x) (s.textRowOf m) (if m.col < l.text.x then 0 else
         m.frac)).setAnchor (some a)).ensureVisible with
          dragAt? := some (m.col, m.row) }, #[])
     | _ => (s, #[])  -- `splitBorder` / `tab` are `RunSplit.splitMouse`'s
@@ -723,6 +726,14 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       | some .panel | some .panelHeader => some (.panel, .panelBuild)
       | _ => none
     match pane? with
+    -- a text tab with pixel chrome scrolls by whole points (VS Code's integer scroll position)
+    | some (.editor, sf) =>
+      if s.pixelScroll then
+        let (d, s) := s.wheelRows sf m Wheel.unitsPerPt
+        (s.scrollByPt d, #[])
+      else
+        let (d, s) := s.wheelRows sf m s.wheelUnit
+        (s.scrollPaneBy .editor fun cur mx => wheelTo cur d mx, #[])
     | some (p, sf) =>
       let (d, s) := s.wheelRows sf m s.wheelUnit
       (s.scrollPaneBy p fun cur mx => wheelTo cur d mx, #[])

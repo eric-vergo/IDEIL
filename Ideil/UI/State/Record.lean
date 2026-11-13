@@ -12,6 +12,7 @@ import Ideil.UI.Terminal
 import Ideil.UI.UiText
 import Ideil.UI.Wheel
 import Ideil.UI.TrustState
+import Ideil.UI.LibraryState
 
 /-!
 # Editor state record
@@ -394,6 +395,9 @@ structure State where
   -- Workspace trust (`Ideil/UI/RunTrust.lean`)
   /-- The trust of the workspace root and the active Lean file, as the shell last answered. -/
   trust : TrustView := {}
+  -- The Library (`Ideil/UI/RunLibrary.lean`)
+  /-- The Library page's catalogue, downloads, running fetch and selection. -/
+  library : LibraryView := {}
   -- Pixel chrome
   /-- The window's pixel geometry (the GUI shell sets it every frame); `none`: cells
   only (the terminal, the stub tests that do not ask for pixel chrome). -/

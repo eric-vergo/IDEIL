@@ -46,9 +46,12 @@ VSCODE = {
 }
 
 # Which rows fail the gate (`fail`) and which are reported only (`report`); a row not named is `report`.
-# M1 belongs to FE9 (point-first layout, still running). See the decision file for each choice.
+# M1's text-x row fails the gate since the point layout landed (0 points in eight runs); its pacing rows follow
+# the machine's load and its side bar row has run three times, so they stay reported. See the decision files.
 MODES = {
+    "M1 text x": "fail",
     "M2 notch": "fail", "M2 burst": "fail", "M2 precise": "fail", "M2 posted": "fail", "M2 monotone": "fail",
+    "M2 trace": "fail",
 }
 
 
@@ -206,7 +209,11 @@ def m1(rows, d):
         ch = get(j, "resize", "side_changes") or []
         edw = int(ch[0]["editor_w"][0]) if ch else None
         row(rows, "M1", "side bar: editor width when the side bar first changes, " + cap, edw,
-            VSCODE["m1_side_ed"], 220, "<=", "pt", "none: it never changed" if j and not ch else "")
+            VSCODE["m1_side_ed"], 220, "<=", "pt", "none: it never changed (met)" if j and not ch else "")
+        if j and not ch:
+            # the side bar kept its width through the whole shrink: the target (it changes only once the
+            # editor is at 220 points) is met
+            rows[-1]["pass"] = True
 
 
 def m2(rows, d):
@@ -231,6 +238,12 @@ def m2(rows, d):
     mono = None if stream is None or notch is None else bool(get(stream, "wheel", "monotone")) and \
         bool(get(notch, "wheel", "monotone"))
     row(rows, "M2", "monotone: offsets monotone per gesture", mono, None, True, "==")
+    # the same recorded trackpad trace posted 8 ms apart (120 Hz) and 16.7 ms apart (60 Hz): the distance
+    # does not depend on the rate
+    t120 = get(load(os.path.join(d, "feel", "wheel-trackpad.json")), "wheel", "travel_pt")
+    t60 = get(load(os.path.join(d, "feel", "wheel-trackpad-60.json")), "wheel", "travel_pt")
+    dev = round(abs(t60 - t120) * 100 / t120, 2) if t60 is not None and t120 else None
+    row(rows, "M2", "trace: a trackpad trace at 60 Hz against 120 Hz, distance off by", dev, None, 5, "<=", "%")
     rate = get(stream, "wheel", "moving", "rate")
     row(rows, "M2", "rate: frames/s while a 120 Hz notch stream scrolls", rate, VSCODE["m2_rate"], 110, ">=", "/s")
     lat = get(stream, "latency", "input_to_swap_woken", "median")
@@ -451,15 +464,25 @@ def selftest():
         "wheel-notch": {"wheel": {"travel_per_step": 50.0, "posted": 40, "delivered": 40, "monotone": True}},
         "wheel-burst": {"wheel": {"travel_per_step": 50.0, "posted": 20, "delivered": 20, "monotone": True}},
         "wheel-precise": {"wheel": {"travel_per_step": 12.5, "posted": 100, "delivered": 100, "monotone": True}},
+        "wheel-trackpad": {"wheel": {"travel_pt": 225.0}},
+        "wheel-trackpad-60": {"wheel": {"travel_pt": 225.0}},
         "wheel-stream": {"wheel": {"monotone": True, "moving": {"rate": 118.0}},
                          "latency": {"input_to_swap_woken": {"median": 6.0}}},
         "taps-long": {"latency": {"input_to_swap_woken": {"n": 80, "median": 5.0, "p95": 9.0}}},
     }
+    for sc in ("resize-c5", "resize-c200"):
+        good[sc] = {"resize": {"pacing": {"rate": 117.0, "one_refresh": 90.0}, "side_changes": [],
+                               "track": [{"side": 196, "content_x": 291}, {"side": 196, "content_x": 291}]}}
     plants = [("wheel-notch", ("wheel", "travel_per_step"), 54.0, "M2 notch"),
               ("wheel-burst", ("wheel", "delivered"), 4, "M2 posted"),
               ("wheel-precise", ("wheel", "travel_per_step"), 10.0, "M2 precise"),
               ("wheel-stream", ("wheel", "monotone"), False, "M2 monotone"),
-              ("wheel-notch", None, None, "M2 notch")]
+              ("wheel-trackpad-60", ("wheel", "travel_pt"), 200.0, "M2 trace"),
+              ("wheel-trackpad-60", None, None, "M2 trace"),
+              ("wheel-notch", None, None, "M2 notch"),
+              ("resize-c5", ("resize", "track"), [{"side": 196, "content_x": 291}, {"side": 196, "content_x": 487}],
+               "M1 text"),
+              ("resize-c200", None, None, "M1 text")]
     errs = []
     with tempfile.TemporaryDirectory(prefix="fe2-parity-selftest.") as t:
         os.makedirs(os.path.join(t, "feel"))
@@ -479,6 +502,9 @@ def selftest():
             errs.append("a good run fails the gate: %s" % gate(res))
         if "| M2 |" not in markdown(res):
             errs.append("the table has no M2 row")
+        side = [r for r in res["rows"] if r["key"] == "M1 side bar"]
+        if len(side) != 2 or not all(r["pass"] for r in side):
+            errs.append("a side bar that never changed is not counted as met: %s" % side)
         for sc, path, val, key in plants:
             bad = json.loads(json.dumps(good))
             if path is None:

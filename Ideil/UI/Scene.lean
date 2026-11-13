@@ -12,6 +12,7 @@ import Ideil.UI.Scene.Terminal
 import Ideil.UI.Scene.Diff
 import Ideil.UI.Scene.Split
 import Ideil.UI.Scene.Markdown
+import Ideil.UI.Paint.Types
 
 /-!
 # The theme designer's sample scenes

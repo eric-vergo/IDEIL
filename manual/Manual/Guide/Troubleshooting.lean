@@ -33,10 +33,12 @@ tag := "trouble-lean"
 
   Restart the engine with {kbd}[Cmd-R]: Lean loads the imports again.
 
-: Hovers, Go to Definition and completion say `Not available with the external engine`.
+: A feature says `… is not available: the Lean server of v4.x does not answer …`.
 
-  The file is checked by the external engine, which gives diagnostics, goals and the outline only.
-  IDEiL uses it when the project is on a different Lean version than IDEiL's own (4.35.0; the
+  The file is checked by the external engine, the project's own Lean language server, and that
+  Lean version's server has no answer for the request (rename on Lean 4.3, for example). IDEiL
+  says so once and leaves the feature off for the project; the rest works. IDEiL uses it
+  when the project is on a different Lean version than IDEiL's own (4.35.0; the
   notification says so when the file opens), for a file longer than 10,000 lines, and when you
   chose it. See {ref "engines"}[Engines and Toolchains].
 
