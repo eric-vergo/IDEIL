@@ -87,7 +87,8 @@ def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
   let mut dirtyCopies := #[]
   for d in sh.st.allDocs do
     if d.doc.dirty then
-      if let some rp ← Ideil.Project.Recovery.path? d.doc.path then dirtyCopies := dirtyCopies.push rp
+      if let some rp ← Ideil.Project.Recovery.path? d.doc.path then
+        dirtyCopies := dirtyCopies.push rp
   let mut keep := #[]
   for p in sh.recoverWritten do
     let dirty := dirtyCopies.contains p

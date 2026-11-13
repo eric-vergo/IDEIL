@@ -235,13 +235,14 @@ on {cmd}[Sidebar: Refresh], before a diff or an audit, and every few seconds for
 tag := "recovery"
 %%%
 
-While a file has unsaved changes, IDEiL writes a recovery copy next to it, `<file>.ideil-recover`,
-two seconds after you stop typing; once the tab is saved (or its changes undone) the copy is
-removed. If IDEiL (or the machine) stops
-before you saved, open the file again and run {cmd}[File: Restore from Recovery Copy]: the tab's
-text becomes the recovery copy's, as one unsaved change: {kbd}[Cmd-S] keeps it, {kbd}[Cmd-Z]
-undoes it. The
-terminal editor also writes the copies when it is killed by a signal.
+While a file has unsaved changes, IDEiL writes a recovery copy of it two seconds after you stop
+typing; once the tab is saved (or its changes undone) the copy is removed. The copies are kept in
+your settings folder, in `~/.config/ideil/recover/` (readable by you only), never in the folder of
+the file, so they cannot end up in a repository or a synced folder. If IDEiL (or the machine) stops
+before you saved, open the file again: the message line says that a recovery copy is there. Run
+{cmd}[File: Restore from Recovery Copy] and the tab's text becomes the recovery copy's, as one
+unsaved change: {kbd}[Cmd-S] keeps it (and removes the copy), {kbd}[Cmd-Z] undoes it. The terminal
+editor also writes the copies when it is killed by a signal.
 
 # Sessions
 %%%

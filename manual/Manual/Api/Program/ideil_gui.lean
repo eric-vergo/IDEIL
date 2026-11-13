@@ -57,7 +57,8 @@ env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, IDEIL_EVAL_GU
 IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), IDEIL_GUI_SHOT
     (window PNG; IDEIL_GUI_SHOT_CANVAS=1: cells only), IDEIL_GUI_SHOT_MS (default 6000),
     IDEIL_GUI_QUIT_MS (close after, default never),
-IDEIL_GUI_STDERR=log (stderr to $TMPDIR/ideil-gui-stderr-<pid>.log; unset: stderr as inherited)
+IDEIL_GUI_STDERR=log (stderr to ideil-gui-stderr-<pid>.log in $TMPDIR, else the per-user temporary
+    folder; unset: stderr as inherited)
 ```
 
 # Declarations

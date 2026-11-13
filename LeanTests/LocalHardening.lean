@@ -166,8 +166,8 @@ def recovery (check : Check) : IO Unit := withTempDir fun tmp => do
   -- after a crash: the file opened again finds its copy
   let (doc, _) ← Document.load file
   let msg ← openMessage doc ""
-  check "recovery: found again when the file is opened" (msg.startsWith "Recovery copy from a crash")
-    msg
+  check "recovery: found again when the file is opened"
+    (msg.startsWith "Recovery copy from a crash") msg
   tr.keys.set #[.ctrl 's']
   let some _ ← step tb {} sh | check "recovery: save step" false ""; return
   let (doc', _) ← Document.load file
@@ -276,7 +276,8 @@ def recoveryChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   check "Recovery: at most 64 characters of the file's name" (long.length == 16 + 1 + 64) long
   check "Recovery: '..' and '/' give one component starting with a hex digit"
     ((["..", ".", "/", "", "a/.."].map Ideil.Project.Recovery.fileName).all fun n =>
-      !n.contains '/' && n != ".." && n != "." && (n.front.isDigit || ('a' ≤ n.front && n.front ≤ 'f')))
+      !n.contains '/' && n != ".." && n != "." &&
+        (n.front.isDigit || ('a' ≤ n.front && n.front ≤ 'f')))
     ""
   let saved ← Ideil.Project.Recovery.dirOverride.get
   let home := tmp / "home" / "recover"

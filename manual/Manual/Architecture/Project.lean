@@ -17,6 +17,7 @@ import Ideil.Project.Config
 import Ideil.Project.Session
 import Ideil.Project.ThemeFile
 import Ideil.Project.ScratchFile
+import Ideil.Project.Recovery
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -251,6 +252,14 @@ every change that matters and synchronously right before a quit, the scratchpad 
 command. The file names on disk are fixed by their owners (a session file is named by a hash of the
 workspace root's real path) and must not change, since they name existing users' files.
 
+*Crash-recovery copies* live in the settings folder too, in `recover/`, never beside the user's
+file: {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit FNV-1a hash of its
+canonical path and its file name (a fixed function, so a later IDEiL finds the copies of an earlier
+one, and the next open of the file finds its copy), and {name}`Ideil.Project.Recovery.write` creates
+the folder with mode 0700 and the copy with mode 0600, never through a symbolic link. Without a
+settings folder there are no copies; the test executables point
+{name}`Ideil.Project.Recovery.dirOverride` at a scratch folder.
+
 The formats themselves — `key = value` lines — are the user interface's data types (`UIConfig`,
 `Session`, `ThemeSpec`), built on {ref "arch-core-helpers"}[the core's settings format].
 
@@ -301,3 +310,7 @@ tag := "arch-project-modules"
 
   The shared settings-file plumbing; the configuration and command history, session, theme and
   scratchpad history files.
+
+: {api}`Ideil.Project.Recovery`
+
+  Where the crash-recovery copies live and how a copy is found again.

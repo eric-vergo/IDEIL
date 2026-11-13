@@ -16,9 +16,10 @@ written with mode 0600 and never through a symbolic link. So a copy cannot be co
 or read by another user with the project, and `.gitignore` plays no part.
 
 A copy is found again after a crash by its name alone, which the file's canonical path decides
-(`fileName`): 16 hex digits of the path's 64-bit FNV-1a hash (`fnv1a64`, fixed by its definition,
-so a later IDEiL finds the copies of an earlier one), `-`, and the file's own name with every character
-outside `A–Z a–z 0–9 . _ -` replaced by `_` (at most 64 of them), e.g. `3f9a…c2-Basic.lean`. The
+(`fileName`): 16 hex digits of the path's 64-bit FNV-1a hash (`fnv1a64`, fixed by its
+definition, so a later IDEiL finds the copies of an earlier one), `-`, and the file's own name with
+every character outside `A–Z a–z 0–9 . _ -` replaced by `_` (at most 64 of them), e.g.
+`3f9a…c2-Basic.lean`. The
 hash keeps two files of the same name apart; the name is there for a person looking in the
 folder. Opening the file again computes the same name, so the open message and File ▸ Restore
 from Recovery Copy find the copy; a save of the file removes it.
