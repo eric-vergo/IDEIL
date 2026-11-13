@@ -40,7 +40,7 @@ Worktree `../IDEIL-wt-fx4`, branch `wt-fx4` (from `bc9cb051`). Test copies `/tmp
    file. On the parent (no `site-copy.sh`) the four copy checks fail; on the branch all 14 pass
    (`gui stub: 4017 passed, 0 failed`).
 6. Sibling flows on the branch, on the `-fx4` copies (`/tmp/fx4-sib-after.log`): `t1b.sh nodeview
-   stats web lean gate gesture ownsrc books noper` → PASS (nodeview 23 / 23 expects, stats 28 /
+   stats web lean gate gesture ownsrc books noper` → PASS (noper reads `/tmp/noper5`, its path fixed in the flow; nodeview 23 / 23 expects, stats 28 /
    27, web 36 with lean:decl and Reveal in Blueprint, lean 10, gate 10 with 3 opens, gesture 15,
    ownsrc (`d4_source`, the stub-level counterpart of `d4_bundle_source.txt`) 13, books on the
    fixture page 18 (the TPIL book is not built here: skipped), noper 22 with lean:decl, Reveal and
