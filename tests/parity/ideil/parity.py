@@ -51,6 +51,7 @@ VSCODE = {
 MODES = {
     "M1 text x": "fail",
     "M2 notch": "fail", "M2 burst": "fail", "M2 precise": "fail", "M2 posted": "fail", "M2 monotone": "fail",
+    "M2 trace": "fail",
 }
 
 
@@ -237,6 +238,12 @@ def m2(rows, d):
     mono = None if stream is None or notch is None else bool(get(stream, "wheel", "monotone")) and \
         bool(get(notch, "wheel", "monotone"))
     row(rows, "M2", "monotone: offsets monotone per gesture", mono, None, True, "==")
+    # the same recorded trackpad trace posted 8 ms apart (120 Hz) and 16.7 ms apart (60 Hz): the distance
+    # does not depend on the rate
+    t120 = get(load(os.path.join(d, "feel", "wheel-trackpad.json")), "wheel", "travel_pt")
+    t60 = get(load(os.path.join(d, "feel", "wheel-trackpad-60.json")), "wheel", "travel_pt")
+    dev = round(abs(t60 - t120) * 100 / t120, 2) if t60 is not None and t120 else None
+    row(rows, "M2", "trace: a trackpad trace at 60 Hz against 120 Hz, distance off by", dev, None, 5, "<=", "%")
     rate = get(stream, "wheel", "moving", "rate")
     row(rows, "M2", "rate: frames/s while a 120 Hz notch stream scrolls", rate, VSCODE["m2_rate"], 110, ">=", "/s")
     lat = get(stream, "latency", "input_to_swap_woken", "median")
@@ -457,6 +464,8 @@ def selftest():
         "wheel-notch": {"wheel": {"travel_per_step": 50.0, "posted": 40, "delivered": 40, "monotone": True}},
         "wheel-burst": {"wheel": {"travel_per_step": 50.0, "posted": 20, "delivered": 20, "monotone": True}},
         "wheel-precise": {"wheel": {"travel_per_step": 12.5, "posted": 100, "delivered": 100, "monotone": True}},
+        "wheel-trackpad": {"wheel": {"travel_pt": 225.0}},
+        "wheel-trackpad-60": {"wheel": {"travel_pt": 225.0}},
         "wheel-stream": {"wheel": {"monotone": True, "moving": {"rate": 118.0}},
                          "latency": {"input_to_swap_woken": {"median": 6.0}}},
         "taps-long": {"latency": {"input_to_swap_woken": {"n": 80, "median": 5.0, "p95": 9.0}}},
@@ -468,6 +477,8 @@ def selftest():
               ("wheel-burst", ("wheel", "delivered"), 4, "M2 posted"),
               ("wheel-precise", ("wheel", "travel_per_step"), 10.0, "M2 precise"),
               ("wheel-stream", ("wheel", "monotone"), False, "M2 monotone"),
+              ("wheel-trackpad-60", ("wheel", "travel_pt"), 200.0, "M2 trace"),
+              ("wheel-trackpad-60", None, None, "M2 trace"),
               ("wheel-notch", None, None, "M2 notch"),
               ("resize-c5", ("resize", "track"), [{"side": 196, "content_x": 291}, {"side": 196, "content_x": 487}],
                "M1 text"),

@@ -187,7 +187,8 @@ every GLFW scroll callback with its offsets, `IdeilGui.Mouse.decode` makes one m
 (an event over both axes on its larger axis, the other kept as `Mouse.cross`), `Ideil.UI.update`
 gives it to the wheel's notch-or-trackpad classifier first, and every scrollable surface turns it
 into rows through `State.wheelRows` (`Ideil.UI.Wheel`: VS Code's 50 points a notch, a
-trackpad delta at 1.25 points a point, Option × 5, the remainder carried to the next event). A
+trackpad delta at 1.25 points a point, Option × 5, the remainder carried to the next event; a
+text tab by whole points, {ref "arch-ui-pixel-scroll"}[Pixel Scrolling]). A
 wheel over the editor group without the focus is handled on the swapped groups
 (`State.swapped`) and the groups swap back, so that group scrolls while the focus, the popups and
 the focused group's caret and selection stay. The test hook
