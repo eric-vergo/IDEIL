@@ -38,3 +38,34 @@ Preconditions BP4, BP4b, BP7, BP3, FX4, EN9: all in `/tmp/ideil-merged/`.
   math, 2,458 without (all 402 attribute statements of its 104 built modules are matched; the
   other attribute statements are in its 130 unbuilt modules, which the extraction cannot read;
   its `blueprint/src/` TeX has no `\lean{…}` node, only the macros, used as the prelude).
+- [x] 6. Extraction timing on the Rokicki copy (`ideil-engine --auto-blueprint --force`, three
+      interleaved runs each, timing lock, load 17.0-28.9, `/tmp/bp5-timing.txt`): built-in worker
+      (as before) import 28.6 s median (10.6-30.0), total 41.6 s (24.3-83.7); shared-runtime
+      worker import 13.0 s (9.1-20.4), total 36.6 s (25.3-78.4); 0 plugins on Rokicki (its code
+      modules import nothing precompiled), so the difference is the runtime and the plugin lookup
+      (`lake setup-file`, its lakefiles precompile). The end batch re-measures on a quiet machine.
+- [x] 7. Docs: FEATURES rows (BP5 block), coverage lines, Sites and Blueprint chapters, API pages
+      regenerated, decision `docs/decisions/WP7-BP5-statements.md`.
+- [x] 8. Flows: `t1b.sh nodeview` (Rokicki, `site-copy.sh` copy): PASS, 26 expects (3 new: a
+      Rebuild (force) whose fake build writes only a new manifest, then the toolbar's Lean says
+      "No Lean declaration on this page" instead of the jump it gave before; on the parent the tab
+      kept the old answer and jumped). `codesite` template: the probe's layout per project and a
+      statement probe opened by its `#node=` URL (informal column, KaTeX, no error); project `stmt`
+      (the statements fixture, built by the flow).
+- [x] 9. Fork suites on `feat/code-site-statements` (`5af08881`): `lake build`, `lake test` exit
+      0; `validate-test-blueprints.sh` (root venv copied, `UV_OFFLINE=1`): 6 failed, 115 passed,
+      117 skipped (the baseline 112 / 114 plus the 3 new checks). The six, all on the written
+      `preview_runtime_showcase`, none touching the code-site modules:
+      `test_generated_slides_render_static_shell_and_rewrite_links`,
+      `test_single_page_custom_graph_clients_use_generated_api_urls`,
+      `test_graph_remains_interactive_after_variant_switch`,
+      `test_external_declaration_docstrings_render_markdown`,
+      `test_proof_uses_multiple_dependencies_loads_panel_previews`,
+      `test_grouped_statement_and_proof_uses_columns_align`. The harness materialised the
+      showcase project's git dependencies in the fresh worktree (lean-vir, ProofWidgets, subverso,
+      verso-slides, verso, Cli, illuminate, plausible, MD4Lean; small source fetches, no Mathlib).
+      Merged into `sbs` (`c5918d6f`, tree equal to the branch); pushed `feat/code-site-statements`
+      and `sbs` to `origin` only.
+- [x] 10. Copies `/tmp/rok5-bp5`, `/tmp/noper5-bp5` moved to VersoBlueprint `c5918d6f` (manifest
+      rev edited, the commit fetched from the local clone, `lake build VersoBlueprint vbp`, `lake
+      exe vbp build --output _out/site --reproducible`).
