@@ -56,7 +56,8 @@ Preconditions: BP3, FU1, BP13 in `/tmp/ideil-merged/`.
    no Verso blueprint, 2,866 declarations, module view). Captures `/tmp/bp4-t1b/`.
 10. Main merged again (`811e63a6`; `Run.lean`, `TrustPolicy.lean` both sides kept);
     `manual/` and `proofs/` package dirs got the root's `leantex` checkout (a failed fetch had
-    left empty clones); rebuilt `--wfail` with every executable; `qa.sh --quick` (see result).
+    left empty clones); rebuilt `--wfail` with every executable; `qa.sh --quick` → QA PASS (quick,
+    877 s; `gui-test`, `gui-test-home`, `engine-unit` passed on their retry under load).
 
 ## Not run here (for the end batch)
 
