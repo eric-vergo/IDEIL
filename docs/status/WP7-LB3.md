@@ -40,7 +40,8 @@ Preconditions: TR8 merged (`/tmp/ideil-merged/TR8`). Scratch `/tmp/lb3-*`.
       flow list, keeps both (`stats`, `library`). Build `--wfail` with every test executable; API pages
       and the Non-Lean chapter regenerated. `qa.sh --quick` on the merged head: one run failed only
       `gui-test` at its 120 s cap under load (alone: 4050 passed, 0 failed, 53 s); the next run
-      `QA PASS (quick, 168s)`. `t1b.sh library` on the merged head: PASS, 24 expects.
+      `QA PASS (quick, 168s)`. `t1b.sh library` on the merged head: PASS, 24 expects. Main merged
+      again (`bc9cb051`, BP16: FEATURES, Sites, coverage map); `qa.sh --quick`: `QA PASS (quick, 310s)`.
 
 ## Not run
 
