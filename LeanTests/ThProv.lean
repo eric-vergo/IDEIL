@@ -29,9 +29,11 @@ sample scenes:
    `editor.text`, the pairs' ratios from provenance after a colour edit;
 5. the cost of the visible scene's probes and of the owner job, under the machine-wide timing lock.
 
-The quick run (the stub suite) runs each test on the record's quick-gate presets and the ten
-scenes; `IDEIL_TH_FULL=1` runs every preset of `Paint.presetMatrix` on the ten scenes and on the
-pure whole-window states of `LeanTests/R6B5aHit.lean` (`scripts/accept.sh`, `th-provenance`).
+The stub suite runs the guards and the codes (`run`). The rest runs alone (`runAll`, with
+`IDEIL_TH_ONLY=1`): the quick run, the `th-provenance` stage of `scripts/qa.sh`, takes each test's
+quick-gate presets and the ten scenes; `IDEIL_TH_FULL=1` runs every preset of `Paint.presetMatrix`
+on the ten scenes and on the pure whole-window states of `LeanTests/R6B5aHit.lean` (the
+`th-provenance` row of `scripts/accept.sh`).
 -/
 
 namespace ThProv
@@ -609,6 +611,7 @@ def runCodes (ck : Check) : IO Unit := do
     ""
   -- the codes
   let cs := codes
+  ck "TH14: the written-out codes are the allocation's" (cs == allocateCodes avoid) ""
   let distinct := cs.size == (cs.toList.eraseDups).length
   ck s!"TH14: {cs.size} distinct codes, one per slot channel and four per tested channel"
     (distinct && cs.size == channelCount + 4 * sideChannels.size) ""
@@ -937,9 +940,15 @@ Dark+ GUI, dark16 and the terminal defaults), Dark Modern for the 16-colour bord
 def quickKeys : Array String :=
   #["dark2026", "light2026", "darkPlusGui", "dark16", "darkModern", "darkPlus", "dark2026Term"]
 
-/-- Run the checks: the quick run, or with `IDEIL_TH_FULL=1` every preset on the ten scenes and
-the whole-window states. -/
+/-- The stub suite's part: the guards and the codes (the record's tests run alone, `runAll`). -/
 def run (ck : Check) : IO Unit := do
+  runGuards ck
+  runCodes ck
+
+/-- Every check, alone (`IDEIL_TH_ONLY=1`, the `th-provenance` stage of `scripts/qa.sh`): the quick
+run, or with `IDEIL_TH_FULL=1` every preset on the ten scenes and the whole-window states (the
+`th-provenance` row of `scripts/accept.sh`). -/
+def runAll (ck : Check) : IO Unit := do
   runGuards ck
   runCodes ck
   let full := (← IO.getEnv "IDEIL_TH_FULL").isSome

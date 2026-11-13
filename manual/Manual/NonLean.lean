@@ -1916,6 +1916,13 @@ file := "Test-data"
   and checked by `LeanTests/R6B5aHit.lean`. Why not Lean: A table of digests read by a Lean test.
   Licence: Apache-2.0.
 
+: `tests/th/frame-digests.txt` (fixture)
+
+  The digests of every preset's frame of every sample scene in the GUI with and without pixel
+  chrome and in the terminal, written before the editor's information recolour compared provenance
+  and checked by `LeanTests/ThProv.lean`. Why not Lean: A table of digests read by a Lean test.
+  Licence: Apache-2.0.
+
 : `tests/gui/docs_project/**` (fixture)
 
   A small Lean project the manual's screenshots are taken on. Why not Lean: Test input. Licence:

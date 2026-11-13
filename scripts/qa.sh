@@ -10,7 +10,7 @@
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the build stages run first, one after the other;
 # then every test stage at once (scripts/par.py, IDEIL_TEST_JOBS workers; logs as before), the pty suite
 # sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
-# stage, or `gui-test`, `gui-test-home`, `engine-unit` (the test binaries' timing checks are load-sensitive),
+# stage, or `gui-test`, `gui-test-home`, `engine-unit`, `th-provenance` (the test binaries' timing checks are load-sensitive),
 # is run once more alone and reported `<stage>=ok(retried)` when it then passes; their stdout and stderr go
 # to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line). The summary line lists the stages in the order of the serial run.
 # IDEIL_QA_LOG_DIR: where the per-stage logs go. Prints one PASS/FAIL summary line; exits 0 when
@@ -88,6 +88,10 @@ if [ $FAILED -eq 0 ]; then
   stage gui-test-build 600 lake build --wfail ideil-gui-test
   tstage gui-test 120 ./.lake/build/bin/ideil-gui-test
   tstage gui-test-home 120 bash scripts/home-leak-check.sh ./.lake/build/bin/ideil-gui-test  # F (QA6-506)
+  # TH14 begin: the theme designer's paint provenance on its quick-gate presets (LeanTests/ThProv.lean alone; the
+  # stub suite runs its guards only); scripts/accept.sh's th-provenance row runs every preset
+  tstage th-provenance 300 env IDEIL_TH_ONLY=1 ./.lake/build/bin/ideil-gui-test
+  # TH14 end
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
   tstage layer 60 bash scripts/layer-check.sh  # round 6 B6: imports go down scripts/layers.txt; the UI core imports no Lean.*
@@ -171,7 +175,7 @@ if [ ${#T[@]} -gt 0 ]; then
   for n in "${names[@]}"; do
     st="$(awk -F'\t' -v f="$n" '$1 == f { print $2 }' "$LOG_DIR/par/summary.tsv")"
     log="$LOG_DIR/$n.log"
-    case "$n" in unit|gui-test|gui-test-home|engine-unit) retry=1 ;; *) retry=0 ;; esac
+    case "$n" in unit|gui-test|gui-test-home|engine-unit|th-provenance) retry=1 ;; *) retry=0 ;; esac  # TH14: th-provenance
     if [ "$st" != ok ] && [ $retry = 1 ]; then  # the test binaries' timing checks are load-sensitive: once more, alone
       echo "== $n: failed under load ($st), once more alone"; cp "$log" "$LOG_DIR/$n.first.log"
       # round 6 F-6: the first attempt's stderr (the test binaries' FAIL lines) is kept too, and the

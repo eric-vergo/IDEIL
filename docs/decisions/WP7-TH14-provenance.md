@@ -92,10 +92,13 @@ better or a necessary shape, the code wins:
 3. **`IdeilGui.Palette` as an `export`.** The shell's names (`IdeilGui.Palette.word`, `ofTheme`,
    `legacy`, `ansiSlots`, `hexOf`) are aliases of the UI core's, so `Raylib.lean` and `Loop.lean`
    keep their code and no second definition exists.
-4. **The accept row runs the suite alone.** `IDEIL_TH_ONLY=1 ideil-gui-test` runs `ThProv` without
-   the rest of the stub suite (a `TH14` block at the start of `LeanTests/Gui.lean`'s `main`), after
-   the lock-free checks, so its timing check meets a quiet machine; a separate executable would
-   add a target to every build.
+4. **The record's tests run alone.** The stub suite (`ideil-gui-test`) runs only the guards and the
+   codes: it has a 120-second limit in `scripts/qa.sh` that it already nearly fills under load. The
+   rest runs as `IDEIL_TH_ONLY=1 ideil-gui-test` (a `TH14` block at the start of
+   `LeanTests/Gui.lean`'s `main`): the `th-provenance` stage of `scripts/qa.sh` (the quick run, 300
+   seconds, retried alone once like the other test binaries) and the `th-provenance` row of
+   `scripts/accept.sh` (every preset, after the lock-free checks so the timing check meets a quiet
+   machine). A separate executable would add a target to every build.
 
 ## 3. Measured
 
@@ -104,7 +107,7 @@ Dark 2026 with one explicit slot changed per run, 40 runs, under `/tmp/ideil-tim
 load 12.3: real render and composition, value probe, its render and composition, and the decode
 3.59 ms median, 3.98 ms p95 (budget 10 ms); the owner job (owner probe, its render and composition,
 the real render and the owner decode) 2.67 ms median, 3.06 ms p95 (budget 10 ms). The quick run of
-`ThProv` takes about 16 s; the full matrix about 130 s.
+`ThProv` takes about 16 s at load 7 to 15; the full matrix about 130 s.
 
 ## 4. Defaults taken, pending the owner's review
 

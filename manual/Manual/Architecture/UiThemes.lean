@@ -324,8 +324,9 @@ is nudged, that the elements a nudge changes are exactly those the value map giv
 the slots measured as drawn are `ThemeSlot.drawnIn`'s (apart from a table of states no scene
 shows), that the terminal at 256 and 16 colours shows the quantised slot colours, that a pair's
 ratio from provenance equals a fresh render's, and that every preset's frames are unchanged by the
-information recolour (`tests/th/frame-digests.txt`). The quick run takes the record's quick-gate
-presets; `scripts/accept.sh` runs every preset.
+information recolour (`tests/th/frame-digests.txt`). The stub suite runs the guards; the
+`th-provenance` stage of `scripts/qa.sh` runs the rest on each test's quick-gate presets, and the
+`th-provenance` row of `scripts/accept.sh` on every preset.
 
 # Modules
 %%%

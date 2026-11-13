@@ -137,9 +137,10 @@ def main : IO UInt32 := do
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   -- TH14 begin
-  -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (scripts/accept.sh's th-provenance row)
+  -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (the th-provenance stage and row of
+  -- scripts/qa.sh and scripts/accept.sh)
   if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
-    ThProv.run ck
+    ThProv.runAll ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
@@ -644,7 +645,7 @@ def main : IO UInt32 := do
   ThScenes.run ck  -- the theme designer's sample scenes
   -- TH13 end
   -- TH14 begin
-  ThProv.run ck  -- paint provenance: probes, decode, pairs, reach
+  ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
   -- TH14 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
