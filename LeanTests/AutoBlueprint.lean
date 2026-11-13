@@ -45,8 +45,10 @@ def pure' (check : Check) : IO Unit := do
     (dirFor (some "/c") none (some "/h") none true == some "/c" &&
       dirFor (some "off") none (some "/h") none true == none)
   ck check "autobp dirFor: IDEIL_HOME, IDEIL_CONFIG, the macOS cache folder"
-    (dirFor none none (some "/h") none true (some "/ih") == some (("/ih" : System.FilePath) / "autobp") &&
-      dirFor none (some "/x/config") (some "/h") none true == some (("/x" : System.FilePath) / "autobp") &&
+    (dirFor none none (some "/h") none true (some "/ih") ==
+        some (("/ih" : System.FilePath) / "autobp") &&
+      dirFor none (some "/x/config") (some "/h") none true ==
+        some (("/x" : System.FilePath) / "autobp") &&
       dirFor none (some "off") (some "/h") none true == none &&
       dirFor none none (some "/h") none true ==
         some (("/h" : System.FilePath) / "Library" / "Caches" / "ideil" / "autobp"))
@@ -87,7 +89,8 @@ def build (t : String) (dir : System.FilePath) : IO Bool := do
 
 /-- A copy of the fixture in `dir` with toolchain `t`. -/
 def copyFixture (dir : System.FilePath) (t : String) : IO Unit := do
-  let o ← IO.Process.output { cmd := "cp", args := #["-R", "tests/fixtures/autobp/.", dir.toString] }
+  let o ← IO.Process.output
+    { cmd := "cp", args := #["-R", "tests/fixtures/autobp/.", dir.toString] }
   if o.exitCode != 0 then throw (IO.userError s!"cp: {o.stderr}")
   IO.FS.writeFile (dir / "lean-toolchain") (t ++ "\n")
 
@@ -178,7 +181,8 @@ def fixture (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
       s2.declarations == 19 && statusOf es2 "uses_open" == "depends-on-sorry") s!"{repr s2}"
   -- a changed module is read again, the others are not
   let src := proj / "AutoBpFix" / "Sorry.lean"
-  IO.FS.writeFile src ((← IO.FS.readFile src).replace "n + 0 = n := by sorry" "n + 0 = n := by simp")
+  let text ← IO.FS.readFile src
+  IO.FS.writeFile src (text.replace "n + 0 = n := by sorry" "n + 0 = n := by simp")
   let rebuilt ← build ideilToolchain proj
   let (s3, es3) ← run proj {} (some (some cache))
   ck check "autobp cache: the rebuilt module read again, the unchanged ones kept"

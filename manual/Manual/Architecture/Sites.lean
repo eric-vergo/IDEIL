@@ -13,6 +13,8 @@ import Ideil.Project.Docs
 import Ideil.Project.OwnSource
 import Ideil.Project.Viewer
 import Ideil.Project.BookLinks
+import Ideil.Project.AutoBlueprint
+import Ideil.UI.RunAutoBlueprint
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -278,6 +280,47 @@ three more file types ({name}`Ideil.Project.OwnSource.relOk`,
 `.h` file, inside the source tree once links are resolved
 ({ref "own-source"}[Reading IDEiL's Own Source]).
 
+# Blueprints from Code
+%%%
+tag := "arch-sites-autobp"
+%%%
+
+A project without a blueprint still has the data a blueprint is drawn from: its declarations, what
+they depend on and how far they are proved. {api}`Ideil.Project.AutoBlueprint` reads it from the
+project's build, without elaborating anything and without writing into the project
+(`docs/research/round7/AUTO-BLUEPRINT.md` §2, `docs/decisions/WP7-BP3-auto-blueprint.md`).
+
+*Where it runs.* Reading the declarations means importing the project's modules, which runs the
+project's `initialize` code, so it happens only for a folder the user trusts
+({ref "arch-project-trust"}[Workspace Trust]: {name}`Ideil.Project.AutoBlueprint.run` checks
+{name}`Ideil.Project.Trust.forWorkspace` itself, and the shell's chokepoint refuses
+`AppJob.autoBlueprint` first) and never in the editor's process. For a project on IDEiL's toolchain
+it runs in an `ideil-engine --serve` worker started for that request alone, through the supervised
+engine's executable and the same spawn: the request `Req.autoBlueprint` is the one worker request
+that is not an `Engine` field, answered through the handler `EngineMain` passes to
+{name}`Ideil.Engine.Worker.serve`, and the worker is shut down after the answer, so the imported
+environment (2–3 GB with Mathlib) never stays in a document's worker. For another toolchain the
+extractor's own source, compiled into IDEiL as text ({name}`Ideil.Project.AutoBlueprint.coreSource`),
+runs under that toolchain's `lean --run` at utility class.
+
+*What it reads.* {api}`Ideil.Project.AutoBlueprintCore` imports only `Lean`, so the same file is
+the script. For every constant of the project's own modules it decides whether it is a declaration
+(not an internal detail, a source range of its own, not a companion Lean generates for an inductive
+type), and records its kind, ranges, signature, docstring, status, axioms (classified as the
+verso-blueprint fork classifies them) and the declarations its type and value use, walking through
+auxiliary lemmas and matchers to the next declaration. {name}`Ideil.Project.AutoBlueprint.plan`
+chooses the modules (the root package's and its path packages'; a module that imports Verso is a
+document; of two modules that declare one name, the later is skipped) and lists the source modules
+without build output; the `.ilean` files ({ref "arch-project-ilean"}[Built Modules]) add the uses of
+each declaration.
+
+*The cache.* One JSON file per module, keyed by the `.hash` files Lake writes beside the module's
+`.olean`, `.olean.server`, `.olean.private` and `.ilean`, under
+{api}`Ideil.Project.AutoBlueprintCache`'s directory (`IDEIL_AUTOBP`); a run reads only the modules
+whose key changed and starts no process when none did. `Blueprint: Extract from Code`
+({api}`Ideil.UI.RunAutoBlueprint`) runs it from the editor and puts the counts on the message
+line; the generated site reads the cache.
+
 # The Viewer for the Terminal Editor
 %%%
 tag := "arch-sites-viewer"
@@ -317,6 +360,15 @@ blueprint flows end to end on a fixture project with a fake `lake` (`tests/fixtu
 and the GUI suites open sites in real web views. On real blueprints, the measurements are in the
 project's decision records: an unchanged open is `fresh` in about a millisecond, and a one-chapter
 edit rebuilds through the resident session in a few seconds.
+
+The auto-blueprint is tested on a fixture project (`tests/fixtures/autobp`: a `sorry`, a theorem that
+depends on it, an axiom, `native_decide`, a private theorem, an edge only through an auxiliary
+lemma, a `module` file, two modules that declare one name), built in a temporary directory by
+`ideil-engine-test --auto-blueprint` (`LeanTests/AutoBlueprint.lean`): restricted mode starts
+nothing; the worker's data is checked declaration by declaration; a second run reads no module and a
+rebuilt module alone is read again; under 4.34.1 and 4.36.0-rc2, when installed, the script route
+gives the same declarations. `LeanTests/AutoBlueprintUi.lean` checks the command, its trust prompt
+and the shell's chokepoint.
 
 # The Bundled Books
 %%%
@@ -381,6 +433,12 @@ tag := "arch-sites-modules"
 : {api}`Ideil.Project.BookLinks`
 
   The Open in Scratchpad links after the code blocks of the bundled books.
+
+: {api}`Ideil.Project.AutoBlueprint`, {api}`Ideil.Project.AutoBlueprintCore`,
+  {api}`Ideil.Project.AutoBlueprintCache`, {api}`Ideil.UI.RunAutoBlueprint`
+
+  A project's declarations and their dependencies from its build: the request and its routes, the
+  extractor (also the other toolchains' script), the cache directory, the command.
 
 The blueprint builds themselves, one-shot and resident, are in {api}`Ideil.Project.Build`
 ({ref "arch-project-build"}[Builds]).

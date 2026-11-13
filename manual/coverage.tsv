@@ -370,3 +370,8 @@ pending	A worker per open Lean file	engine-workers
 pending	Engine workers' memory	engine-workers
 pending	A worker that stops	engine-workers
 # EN6 end
+# BP3 begin
+command	blueprintExtract	blueprint-from-code
+pending	Auto-blueprint data from a project's build	arch-sites-autobp
+pending	Auto-blueprint cache	caches
+# BP3 end

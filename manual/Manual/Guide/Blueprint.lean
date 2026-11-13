@@ -138,6 +138,29 @@ tag := "blueprint-ready"
 {cmd}[Blueprint: Ready to Prove] opens the blueprint's own *Ready to Prove* page, when the site
 has one: the nodes whose dependencies are all done, so that they can be worked on next.
 
+# Blueprints from Code
+%%%
+tag := "blueprint-from-code"
+%%%
+
+A project without a blueprint still has its declarations and their dependencies.
+{cmd}[Blueprint: Extract from Code] reads them from the project's build: every theorem,
+definition, structure, class and instance of the project's own modules, its signature and
+docstring, whether it is proved, has a `sorry`, depends on one or uses other axioms, and which of
+the project's declarations it uses. The message line then gives the counts, for example
+`Auto-blueprint: 805 declarations, 3679 dependencies in 47 modules`, and says when some of the
+project's modules have not been built yet.
+
+- Nothing is written into the project and nothing is built: build the project first
+  ({cmd}[Lean: Build Project (lake build)]); modules without build output are listed as not built.
+- Reading the build loads the project's modules, which runs the project's code, so it works only
+  in a folder you trust ({ref "workspace-trust"}[Workspace Trust]). In restricted mode the command
+  opens the trust prompt instead, and runs once you choose **Trust**.
+- A project on another Lean version is read with that version's own `lean`, which must be
+  installed (through elan).
+- The data is kept in the cache folder ({ref "caches"}[Caches]), one file per module, so a second
+  run only reads the modules rebuilt since.
+
 # Web Tabs
 %%%
 tag := "web-tabs"
