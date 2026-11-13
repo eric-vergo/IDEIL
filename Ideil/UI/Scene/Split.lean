@@ -7,8 +7,10 @@ import Ideil.UI.Scene.Build
 /-!
 # The split scene
 
-Two editor groups: the theme sample on the left, focused, and a second file on the right, drawn in
-the unfocused group's look.
+Two editor groups: the theme sample on the left, focused, and a second file moved to the right
+group, drawn in the unfocused group's look; the move's message shows as a notification (a toast in
+the GUI, the message line in the terminal). The toast lives here because the app hides toasts
+while a dialog is open, so the dialog scene cannot show one.
 -/
 
 namespace Ideil.UI.Scene.Split
@@ -21,8 +23,9 @@ def build (m : UiMetrics) (sz : Size) : State :=
   let basic := Build.doc "Basic.lean"
     "def one : Nat := 1\n\ntheorem one_pos : 0 < one := by\n  decide\n"
   let s := Build.atSize (Build.start #[sample, basic] (Build.isPx sz)) m sz
-  let s := Build.run (Build.settle { s with active := 1 }) .splitEditor
+  let (s, _) := (Build.settle { s with active := 1 }).moveTabToOther 1
   -- the focus back on the left group
-  Build.run s .focusPrev
+  let (s, _) := s.focusGroup 0
+  Build.settle s
 
 end Ideil.UI.Scene.Split

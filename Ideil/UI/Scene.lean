@@ -52,10 +52,12 @@ structure Scene where
   id : Id
   /-- The name the designer shows. -/
   title : String
-  /-- The smallest GUI window (width, height) in points at which every region the scene exists for
-  is shown whole under the app's own layout (`fits`). -/
+  /-- The smallest GUI window in points at which every region the scene exists for is shown under
+  the app's own layout (`fits`), per axis: the width from which the scene fits at every width up to
+  1440 at a height of 900, and the height from which it fits at every height up to 900 at a width
+  of 1440 (the default cell metrics). -/
   minPt : Nat × Nat
-  /-- The same in terminal cells. -/
+  /-- The same in terminal cells, per axis against a 136 × 36 terminal. -/
   minCells : Nat × Nat
   /-- The region names that must be shown for the scene to show what it is for. -/
   needs : Array String
@@ -78,12 +80,14 @@ def panelName (s : State) : String :=
 /-- The named regions of a laid-out state, largest first, so that the last region containing a
 place is the most specific one (`regionAt?`). With pixel chrome the boxes are in window points:
 the cards, the panes, the editor's lines, then the overlays (find widget, completion list, hover,
-quick pick, context menu, dialog, toast). Without it they are in cells: the panes and the editor's
-lines. -/
+quick pick, context menu, dialog, the notification toast). Without it they are in cells: the panes,
+the editor's lines and the same overlays (the notification is the message line while it shows a
+message). -/
 def regionsOf (s : State) : Array (Paint.Box × String) := Id.run do
   let l := layout s
   let mut out : Array (Paint.Box × String) := #[]
-  let lineCount := s.buf.lines.size
+  -- the editor's lines are named in text tabs only (a diff tab's rows are not lines)
+  let lineCount := if s.cur.kind == .text then s.buf.lines.size else 0
   match l.px with
   | some p =>
     let ts := PxFrame.tiles s l
@@ -115,7 +119,7 @@ def regionsOf (s : State) : Array (Paint.Box × String) := Id.run do
     if let some g := PxPick.geo? s l then out := add (px g.box) "quick pick" out
     for b in PxMenu.boxes s l do out := add (px b.box) "context menu" out
     if let some g := PxDialog.geo? s l then out := add (px g.box) "dialog" out
-    if let some (b, _) := PxDialog.toast? s then out := add (px b) "toast" out
+    if let some (b, _) := PxDialog.toast? s then out := add (px b) "notification" out
   | none =>
     let add (r : Rect) (n : String) (out : Array (Paint.Box × String)) :=
       if r.isEmpty then out else out.push (⟨r.x, r.y, r.w, r.h⟩, n)
@@ -131,9 +135,16 @@ def regionsOf (s : State) : Array (Paint.Box × String) := Id.run do
     out := add l.tabBar2 "other group's tab strip" out
     out := add l.text2 "other group" out
     out := add l.infoview "infoview" out
-    out := add l.find "find bar" out
     for r in [0:min l.text.h (lineCount - min lineCount s.scrollLine)] do
       out := add ⟨l.text.x, l.text.y + r, l.text.w, 1⟩ s!"editor, line {s.scrollLine + r + 1}" out
+    out := add l.find "find widget" out
+    if let some c := s.completion? then out := add (completionRect s l c) "completion list" out
+    if let some h := s.hover? then out := add (hoverRect s l h) "hover" out
+    if let some (_, g) := s.pickGeo? then out := add g.box "quick pick" out
+    if let some (.contextMenu m) := s.overlay then
+      out := add (contextMenuRect s m) "context menu" out
+    if let some d := s.dialog? then out := add (d.rect s.cols s.rows) "dialog" out
+    if !s.message.isEmpty then out := add l.message "notification" out
   return out
 
 /-- The name of the most specific region containing the place `(x, y)` (points in the GUI, cells
@@ -156,42 +167,36 @@ def Size.withArea (sz : Size) (w h : Nat) : Size :=
 def Scene.regions (sc : Scene) (m : UiMetrics) (sz : Size) : Array (Paint.Box × String) :=
   regionsOf (sc.build m sz)
 
-/-- Whether every region the scene needs is shown whole at `sz`: present, not empty, and inside
-the window (or the grid). -/
-def Scene.fits (sc : Scene) (m : UiMetrics) (sz : Size) : Bool :=
-  let rs := sc.regions m sz
-  let (w, h) := sz.area
-  sc.needs.all fun n => rs.any fun (b, n') => n' == n && !b.isEmpty && b.inside w h
-
 /-! ## The scenes -/
 
 /-- The GUI's default cell metrics (Menlo 12) and DPI at a window size. -/
 def defaultGeom (w h : Nat) : PxGeom := { winW := w, winH := h, cellW := 722, cellH := 1800, dpi := 200 }
 
 /-- Every scene, in `Id` order. The minimum sizes are measured with `fits` on the default cell
-metrics (`defaultGeom`) and the default UI metrics with icons. -/
+metrics (`defaultGeom`) and the UI metrics with icons (`LeanTests/ThScenes.lean` checks each one
+against its neighbour below). -/
 def all : Array Scene := #[
-  { id := .workbench, title := "Workbench", minPt := (617, 412), minCells := (100, 21),
+  { id := .workbench, title := "Workbench", minPt := (613, 183), minCells := (100, 13),
     needs := #["explorer", "editor", "infoview", "problems", "status bar"],
     build := Workbench.build },
-  { id := .search, title := "Search", minPt := (556, 351), minCells := (60, 15),
+  { id := .search, title := "Search", minPt := (444, 184), minCells := (12, 13),
     needs := #["editor", "find widget", "search", "quick pick", "status bar"],
     build := Search.build },
-  { id := .menu, title := "Context menu", minPt := (556, 351), minCells := (60, 15),
+  { id := .menu, title := "Context menu", minPt := (439, 101), minCells := (8, 3),
     needs := #["editor", "context menu", "status bar"], build := Menu.build },
-  { id := .hover, title := "Hover", minPt := (556, 351), minCells := (60, 15),
+  { id := .hover, title := "Hover", minPt := (443, 228), minCells := (11, 9),
     needs := #["editor", "hover", "status bar"], build := Hover.build },
-  { id := .completion, title := "Completion", minPt := (556, 351), minCells := (60, 15),
+  { id := .completion, title := "Completion", minPt := (443, 426), minCells := (28, 20),
     needs := #["editor", "completion list", "status bar"], build := Completion.build },
-  { id := .dialog, title := "Dialog and toast", minPt := (556, 351), minCells := (60, 15),
-    needs := #["editor", "dialog", "toast", "status bar"], build := Dialog.build },
-  { id := .terminal, title := "Terminal", minPt := (556, 351), minCells := (60, 15),
+  { id := .dialog, title := "Dialog", minPt := (439, 122), minCells := (8, 3),
+    needs := #["editor", "dialog", "status bar"], build := Dialog.build },
+  { id := .terminal, title := "Terminal", minPt := (444, 183), minCells := (8, 13),
     needs := #["editor", "terminal", "status bar"], build := Terminal.build },
-  { id := .diff, title := "Diff", minPt := (556, 351), minCells := (60, 15),
+  { id := .diff, title := "Diff", minPt := (439, 101), minCells := (8, 3),
     needs := #["editor", "status bar"], build := Diff.build },
-  { id := .split, title := "Split editor", minPt := (556, 351), minCells := (60, 15),
-    needs := #["editor", "other group", "status bar"], build := Split.build },
-  { id := .markdown, title := "Markdown", minPt := (556, 351), minCells := (60, 15),
+  { id := .split, title := "Split editor", minPt := (660, 117), minCells := (108, 4),
+    needs := #["editor", "other group", "notification", "status bar"], build := Split.build },
+  { id := .markdown, title := "Markdown", minPt := (439, 101), minCells := (8, 3),
     needs := #["editor", "status bar"], build := Markdown.build }]
 
 /-- The scene with id `i`. -/
@@ -222,16 +227,16 @@ def refWindow : Nat × Nat := (1440, 900)
 def refCells : Nat × Nat := (96, 28)
 
 /-- The preview rectangle in window points that the designer's layout gives in the window `g`:
-the designer tab's text area (the side bar shown, no infoview, no panel) less the list column
-on the left and the header, tray, hint and probe rows. -/
+the theme editor tab's area (`ThemeEditor.area`: gutter and text; the side bar shown, no infoview,
+no panel) less the list column on the left and the header, tray, hint and probe rows. -/
 def refPreview (g : PxGeom) (f : DesignerFrame := {}) : PxRect :=
-  let host := Build.start #[Build.doc "theme" ""] true
-  let s := Build.atSize host { icons := true } (.px g)
+  let host := Build.atSize (Build.start #[Build.doc "Sample.lean" ""] true) { icons := true } (.px g)
+  let s := Build.run host .openThemeEditor
   let l := layout s
   match l.px with
   | none => {}
   | some p =>
-    let t := PxFrame.rectPt p (PxFrame.tiles s l) l.text
+    let t := PxFrame.rectPt p (PxFrame.tiles s l) (ThemeEditor.area l)
     let dx := (f.listCols * g.cellW + 99) / 100
     let top := f.headerRows * g.cellH / 100
     let bottom := (f.trayRows + f.hintRows + f.probeRows) * g.cellH / 100
@@ -252,10 +257,18 @@ def refSize (gui : Option PxGeom) : Size :=
     .px { g with winW := r.w, winH := r.h }
   | none => .cells refCells.1 refCells.2
 
-/-- The scene grid: the cells a scene laid out at `sz` has (its own window's grid). -/
-def sceneGrid (m : UiMetrics) (sz : Size) : Nat × Nat :=
-  let s := (get .workbench).build m sz
+/-- The scene grid: the cells scene `i` laid out at `sz` has (its own window's grid). -/
+def sceneGrid (i : Id) (m : UiMetrics) (sz : Size) : Nat × Nat :=
+  let s := (get i).build m sz
   (s.cols, s.rows)
+
+/-- Whether every region the scene needs is shown at `sz`: present, not empty and inside the window
+(or the grid). The app places its overlays inside the window and clips them to the terminal's
+screen, so an overlay counts once it is drawn. -/
+def Scene.fits (sc : Scene) (m : UiMetrics) (sz : Size) : Bool :=
+  let rs := sc.regions m sz
+  let (w, h) := sz.area
+  sc.needs.all fun n => rs.any fun (b, n') => n' == n && !b.isEmpty && b.inside w h
 
 /-! ## Themes -/
 

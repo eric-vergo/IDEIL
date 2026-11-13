@@ -61,13 +61,13 @@ inductive Id
   | hover
   /-- The completion list with kinds. -/
   | completion
-  /-- A dialog and a toast. -/
+  /-- A dialog. -/
   | dialog
   /-- The integrated terminal with ANSI, 256-colour and 24-bit output. -/
   | terminal
   /-- A diff tab with added, removed and changed lines. -/
   | diff
-  /-- Two editor groups, the unfocused one dimmed. -/
+  /-- Two editor groups, the unfocused one dimmed, and a notification. -/
   | split
   /-- A Markdown document. -/
   | markdown
