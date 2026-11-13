@@ -213,7 +213,7 @@ def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
 def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
   let name := p.fileName.getD p.toString
   -- with a Trash (`trashOn`), VS Code's wording and the item goes there
-  -- (`Project.Tree.moveToTrash`); without one, it is deleted for good
+  -- (`Project.Tree.trash`); without one, it is deleted for good
   if s.trashOn then
     s.openDialog
       { title := "Delete",
@@ -221,14 +221,25 @@ def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
           #[s!"Are you sure you want to delete '{name}'\
             {if isDir then " and its contents" else ""}?",
                      s!"You can restore this {if isDir then "folder" else "file"} from the Trash."],
-                   buttons := #[("Move to Trash", .deletePath p), ("Cancel", .cancel)], sel := 1 }
+                   buttons := #[("Move to Trash", .deletePath p true), ("Cancel", .cancel)], sel := 1 }
   else
   s.openDialog
     { title := "Delete",
       body :=
         #[s!"Delete {name}{if isDir then " and everything in it" else ""}?",
           "This cannot be undone."],
-                 buttons := #[("Delete", .deletePath p), ("Cancel", .cancel)], sel := 1 }
+                 buttons := #[("Delete", .deletePath p false), ("Cancel", .cancel)], sel := 1 }
+
+/-- The move of `p` to the Trash failed (`err`): VS Code's question, whether to delete it for
+good instead, `[Delete Permanently] [Cancel]` with Cancel selected; nothing is deleted without
+the yes. -/
+def treeTrashFailedDialog (s : State) (p : System.FilePath) (err : String) : State :=
+  let name := p.fileName.getD p.toString
+  (s.withMessage s!"Could not move {name} to the Trash: {err}").openDialog
+    { title := "Delete",
+      body := #["Failed to delete using the Trash. Do you want to permanently delete instead?",
+                "This action is irreversible!"],
+      buttons := #[("Delete Permanently", .deletePath p false), ("Cancel", .cancel)], sel := 1 }
 
 /-- Enter (or the accept row) in the name prompt: the job for the shell. -/
 def treeOpAccept (s : State) : State × Array Cmd :=
@@ -305,6 +316,7 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       (s, #[]) else s.treeRelist (dst.parent.getD dst) none
     let s := { s with tree := { s.tree with revealing := some dst } }
     some (s.withMessage s!"Renamed to {dst.fileName.getD dst.toString}", c ++ c2 ++ #[.docSwitched])
+  | .pathTrashFailed p err => some (s.treeTrashFailedDialog p err, #[])
   | .pathDeleted p ok err =>
     if !ok then some (s.say s!"Could not delete {p.fileName.getD p.toString}: {err}") else
     let cwd := s.tree.cwd

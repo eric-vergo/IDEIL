@@ -675,7 +675,7 @@ private def part5 (check : Check) : IO Unit := do
       ((keys gD1 [.enter]).2.isEmpty && (keys gD1 [.esc]).1.overlay.isNone) ""
   let (gD3, cD3) := evs gD1 (click (dialogButtonCell gD1 0).1 (dialogButtonCell gD1 0).2)
   check "M2 tree: [Delete] runs the job"
-      (cD3 == #[.io (.deletePath "/w/ok.lean")] && gD3.overlay.isNone &&
+      (cD3 == #[.io (.deletePath "/w/ok.lean" false)] && gD3.overlay.isNone &&
         gD3.message.startsWith "Deleting ok.lean") s!"{repr cD3} {gD3.message}"
   let (gD4, cD4) := evs gD3 [.app (.pathDeleted "/w/ok.lean" true)]
   check "M2 tree: the deleted file's tab closes; the root is listed again"
@@ -867,7 +867,7 @@ private def part6 (check : Check) : IO Unit := do
   let (x28, _) := evs x27 (click delCell.1 delCell.2)
   let (x29, cx29) := evs x28 (click deleteCell.1 deleteCell.2)
   check "M2 script: [Cancel] keeps the folder, [Delete] deletes it"
-      (cx26.isEmpty && x26.overlay.isNone && cx29 == #[.io (.deletePath "/w/new-folder")] &&
+      (cx26.isEmpty && x26.overlay.isNone && cx29 == #[.io (.deletePath "/w/new-folder" false)] &&
         x29.overlay.isNone) s!"{repr cx29}"
   let steps := (Script.parse script).toOption.getD #[]
   check "M2 script: parses, mouse-only steps"

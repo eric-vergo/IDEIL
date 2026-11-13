@@ -125,6 +125,8 @@ inductive AppMsg where
   | pathRenamed (src dst : System.FilePath) (ok : Bool) (err : String := "")
   /-- `AppJob.deletePath` finished. -/
   | pathDeleted (path : System.FilePath) (ok : Bool) (err : String := "")
+  /-- `AppJob.deletePath` to the Trash failed (`err`); nothing was deleted. -/
+  | pathTrashFailed (path : System.FilePath) (err : String)
   /-- `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
   | declFound (name : String) (loc? : Option (System.FilePath × Nat))
   /-- `AppJob.scanSorries root`: every `sorry` on disk under `root` (an answer for

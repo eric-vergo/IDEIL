@@ -21,11 +21,17 @@ destructive call is pointed only inside it.
 3. **Read-only walks**: the workspace scan (`Tree.walkCapped`, which Go to File and Find in Files
    use) ends on a link cycle, and lists no file outside the workspace through a link; Find in
    Files (`Search.searchFiles`) ends too and finds nothing outside.
+4. **The Trash fallback**: a delete confirmed for the Trash never deletes for good
+   (`Tree.trashWith` throws and keeps the item, also with no Trash at all); when the Trash fails,
+   VS Code's question with Cancel selected, whose Enter and Esc delete nothing and whose
+   **Delete Permanently** asks the shell for the permanent delete. The shell's side of both runs
+   in the terminal scenarios `tests/scenarios/FX5_delete_link*.txt`.
 -/
 
 namespace LeanTests.FX5Links
 
-open LeanTests.Support (Check withTempDir)
+open LeanTests.Support (Check withTempDir keys guiDoc hasJob)
+open Ideil.UI
 
 /-- Run `sh -c script` in `cwd` (links are made with `ln -s`: the toolchain has no call for it). -/
 def sh (cwd : System.FilePath) (script : String) : IO Unit := do
@@ -203,10 +209,47 @@ def walks (check : Check) : IO Unit := withTempDir fun tmp => do
   check "FX5 Find in Files: no hit in a file outside the workspace"
     (hitFiles.qsort (· < ·) == #["In.lean", "Real.lean"]) s!"{hitFiles}"
 
+/-- 4. The Trash fallback: the dialogs, and a move to the Trash that never deletes for good. -/
+def fallback (check : Check) : IO Unit := do
+  let s := guiDoc "/w/a.lean" "def a := 1\n"
+  let act (s : State) : Option (Array DialogAction) := s.dialog?.map (·.buttons.map (·.2))
+  let noDelete (cs : Array Cmd) : Bool := !hasJob cs (· matches .deletePath ..)
+  check "FX5 Delete dialogs: Move to Trash asks for the Trash, the no-Trash Delete for good"
+    (act ({ s with trashOn := true }.treeDeleteDialog "/w/d" true) ==
+        some #[.deletePath "/w/d" true, .cancel] &&
+      act ({ s with trashOn := false }.treeDeleteDialog "/w/d" true) ==
+        some #[.deletePath "/w/d" false, .cancel]) ""
+  let (f, c) := LeanTests.Support.evs { s with trashOn := true }
+    [.app (.pathTrashFailed "/w/d" "trash: it failed")]
+  check "FX5 Trash failed: VS Code's question, Delete Permanently or Cancel, Cancel selected"
+    (noDelete c && (f.dialog?.map fun d => (d.body, d.buttons.map (·.1), d.sel)) ==
+      some (#["Failed to delete using the Trash. Do you want to permanently delete instead?",
+        "This action is irreversible!"], #["Delete Permanently", "Cancel"], 1) &&
+      f.message == "Could not move d to the Trash: trash: it failed")
+    s!"{repr c} {repr (f.dialog?.map fun d => (d.body, d.sel))}"
+  let (fe, ce) := keys f [.enter]
+  let (fx, cx) := keys f [.esc]
+  check "FX5 Trash failed: Enter (Cancel selected) and Esc delete nothing"
+    (noDelete ce && noDelete cx && fe.dialog?.isNone && fx.dialog?.isNone) s!"{repr ce}"
+  let (fy, cy) := keys f [.left, .enter]
+  check "FX5 Trash failed: Delete Permanently asks for the permanent delete"
+    (cy == #[.io (.deletePath "/w/d" false)] && fy.dialog?.isNone) s!"{repr cy}"
+  withTempDir fun tmp => do
+    IO.FS.createDirAll (tmp / "d")
+    IO.FS.writeFile (tmp / "d" / "x.txt") "x\n"
+    let missing := (tmp / "no-trash").toString
+    let r1 ← try Ideil.Project.Tree.trashWith (some missing) (tmp / "d"); pure ""
+      catch e => pure (toString e)
+    let r2 ← try Ideil.Project.Tree.trashWith (some "off") (tmp / "d"); pure ""
+      catch e => pure (toString e)
+    check "FX5 trashWith: a failed move and no Trash both throw and keep the item"
+      (!r1.isEmpty && !r2.isEmpty && (← (tmp / "d" / "x.txt").pathExists)) s!"{r1} / {r2}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   removal check
   property check
   walks check
+  fallback check
 
 end LeanTests.FX5Links

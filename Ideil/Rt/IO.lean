@@ -8,11 +8,11 @@ import Ideil.Rt.Signal
 # `Ideil.Rt.IO`: files, directories, processes and the clock over POSIX
 
 Every operation here goes through `c/ideil_sys.c`, a set of one-syscall
-wrappers (open/read/write/close/fstat/lseek, stat/mkdir/opendir+readdir/
+wrappers (open/read/write/close/fstat/lseek, stat/lstat/mkdir/opendir+readdir/
 unlink/rmdir/rename, pipe/waitpid/kill, environ, clock_gettime), and
 `c/ideil_spawn.c`, `posix_spawnp` with the child's spawn attributes.
 All policy is Lean: buffering, whole-file reads, UTF-8 validation, `mkdir -p`,
-recursive removal, environment merging, the timeout loop, line splitting.
+recursive removal (never through a symbolic link), environment merging, the timeout loop, line splitting.
 This module uses none of the toolchain's file, process or async modules (the
 `FS`/`Process` namespaces under `IO`, nor the libuv bindings); checked by
 `scripts/purity-check.sh`.
@@ -74,6 +74,9 @@ opaque sysLseek (fd : UInt64) (off : Int64) (whence : UInt32) : IO UInt64
 /-- The C binding of `stat(2)`: `#[kind (0 file, 1 directory, 2 other), size in bytes, mtime
 seconds, mtime nanoseconds]`. -/
 @[extern "ideil_sys_stat"] opaque sysStat (path : @& String) : IO (Array UInt64)
+/-- The C binding of `lstat(2)`, with the layout of `sysStat` and kind 3 for a symbolic link (the
+link itself, not what it names). -/
+@[extern "ideil_sys_lstat"] opaque sysLstat (path : @& String) : IO (Array UInt64)
 /-- The C binding of `fstat(2)`, with the layout of `sysStat`. -/
 @[extern "ideil_sys_fstat"] opaque sysFstat (fd : UInt64) : IO (Array UInt64)
 /-- The C binding of `mkdir(2)` with the permission bits `mode` (less the process's umask). -/
@@ -167,6 +170,8 @@ inductive Kind where
   | dir
   /-- Anything else (device, socket, ...). -/
   | other
+  /-- A symbolic link (only `lstat` reports one: `stat` follows it). -/
+  | link
   deriving BEq, Inhabited, Repr
 
 /-- File metadata. -/
@@ -182,11 +187,13 @@ structure Stat where
   deriving BEq, Inhabited, Repr
 
 private def decodeStat (a : Array UInt64) : Stat :=
-  { kind := match a[0]! with | 0 => .file | 1 => .dir | _ => .other
+  { kind := match a[0]! with | 0 => .file | 1 => .dir | 3 => .link | _ => .other
     size := a[1]!.toNat, mtimeSec := a[2]!.toNat, mtimeNsec := a[3]!.toNat }
 
 /-- Metadata of the file at `p` (symbolic links are followed). -/
 def stat (p : System.FilePath) : IO Stat := return decodeStat (← sysStat p.toString)
+/-- Metadata of `p` itself: a symbolic link is reported as `.link`, not followed. -/
+def lstat (p : System.FilePath) : IO Stat := return decodeStat (← sysLstat p.toString)
 /-- Metadata of the open descriptor. -/
 def Fd.stat (f : Fd) : IO Stat := return decodeStat (← sysFstat f.fd)
 
@@ -198,9 +205,17 @@ def mtime? (p : System.FilePath) : IO (Option (Nat × Nat)) := do
 def fileExists (p : System.FilePath) : IO Bool := do
   try discard <| stat p; return true catch _ => return false
 
-/-- Whether `p` is an existing directory. -/
+/-- Whether `p` is an existing directory (a symbolic link to one counts). -/
 def isDir (p : System.FilePath) : IO Bool := do
   try return (← stat p).kind == .dir catch _ => return false
+
+/-- Whether `p` itself is a symbolic link (dangling or not). -/
+def isLink (p : System.FilePath) : IO Bool := do
+  try return (← lstat p).kind == .link catch _ => return false
+
+/-- Whether `p` is a directory and not a symbolic link to one: what a walk may descend into. -/
+def isRealDir (p : System.FilePath) : IO Bool := do
+  try return (← lstat p).kind == .dir catch _ => return false
 
 /-! ## Whole files -/
 
@@ -297,17 +312,20 @@ partial def mkdirAll (p : System.FilePath) : IO Unit := do
     if parent != p && !parent.toString.isEmpty then mkdirAll parent
   try mkdir p catch e => unless ← isDir p do throw e
 
-/-- Remove a file or an empty directory. -/
+/-- Remove a file, a symbolic link (the link itself, never what it names) or an empty
+directory. -/
 def remove (p : System.FilePath) : IO Unit := do
-  if ← isDir p then discard <| sysRmdir p.toString else discard <| sysUnlink p.toString
+  if ← isRealDir p then discard <| sysRmdir p.toString else discard <| sysUnlink p.toString
 
-/-- `rm -r` (does not follow into symlinked directories: `stat` reports the
-target, so a symlink to a directory is removed with `rmdir`, which fails;
-callers use it only on directories they created). -/
+/-- `rm -r` that never follows a symbolic link: a link anywhere in the tree, `p` itself included,
+is unlinked and nothing behind it is touched (a link to a folder outside `p`, to a file, a
+dangling link, a link cycle). Only a real directory (`lstat`) is listed and descended into, so
+the removal never leaves `p`. -/
 partial def removeAll (p : System.FilePath) : IO Unit := do
-  if ← isDir p then
+  if (← lstat p).kind == .dir then
     for e in ← listDir p do removeAll (p / e)
-  remove p
+    discard <| sysRmdir p.toString
+  else discard <| sysUnlink p.toString
 
 /-- Rename `src` to `dst`. -/
 def rename (src dst : System.FilePath) : IO Unit :=

@@ -113,9 +113,10 @@ inductive AppJob where
   | createDir (path : System.FilePath)
   /-- Rename or move `src` to `dst` (fails when `dst` exists; answer: `AppMsg.pathRenamed`). -/
   | renamePath (src dst : System.FilePath)
-  /-- Move a file or a directory tree to the Trash, or delete it where there is none (answer:
-  `AppMsg.pathDeleted`). -/
-  | deletePath (path : System.FilePath)
+  /-- Move a file or a directory tree to the Trash (`toTrash`; a failure is answered with
+  `AppMsg.pathTrashFailed` and nothing is deleted), or delete it for good, never following a
+  symbolic link out of it (`Ideil.Rt.IO.removeAll`; answer: `AppMsg.pathDeleted`). -/
+  | deletePath (path : System.FilePath) (toTrash : Bool)
   /-- Find declaration `name` in the `.lean` files under `root`
   (`Project.Search.findDecl`; answer: `AppMsg.declFound`). -/
   | findDecl (root : System.FilePath) (name : String)

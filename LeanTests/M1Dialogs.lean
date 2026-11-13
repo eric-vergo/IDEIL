@@ -253,10 +253,10 @@ def run (check : Check) : IO Unit := do
   check "M1 dialog: run c closes and runs the command"
       (match (keys dr [.enter]).1.overlay with | some (.quickPick _) => true | _ => false) ""
   let dd := tuiDirty.openDialog
-      { title := "Delete", buttons := #[("Delete", .deletePath "/w/x.lean"), ("Cancel", .cancel)] }
+      { title := "Delete", buttons := #[("Delete", .deletePath "/w/x.lean" false), ("Cancel", .cancel)] }
   check "M1 dialog: deletePath arm (M2: the shell's delete job)"
       ((keys dd [.enter]).1.overlay.isNone && (keys dd [.enter]).2 ==
-        #[.io (.deletePath "/w/x.lean")]) ""
+        #[.io (.deletePath "/w/x.lean" false)]) ""
   -- 7. drawing: the TUI frame, the GUI's blank frame + `deco box`, the selected button
   let scrQ := render q 80 24
   let rq := (dialogOf q).get!.rect 80 24

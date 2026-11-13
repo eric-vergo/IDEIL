@@ -58,7 +58,7 @@ def jobTable : List (AppJob × Effect) :=
    (.saveCommandMru #[], .inProcess), (.loadSession p, .inProcess),
    (.saveSession default, .inProcess), (.saveScratchHistory #[], .inProcess),
    (.loadScratchHistory, .inProcess), (.createFile p, .inProcess), (.createDir p, .inProcess),
-   (.renamePath p p, .inProcess), (.deletePath p, .tool), (.findDecl p "x", .inProcess),
+   (.renamePath p p, .inProcess), (.deletePath p false, .tool), (.findDecl p "x", .inProcess),
    (.scanSorries p, .inProcess), (.webTabGo 1 "back", .inProcess),
    (.serveSite p, .site), (.findNode p "x", .inProcess),
    (.viewerOpen "http://x", .tool), (.viewerNext, .inProcess),

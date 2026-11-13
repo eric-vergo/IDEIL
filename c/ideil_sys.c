@@ -41,15 +41,16 @@ LEAN_EXPORT lean_obj_res ideil_sys_write(uint64_t fd, b_lean_obj_arg a, uint64_t
 }
 LEAN_EXPORT lean_obj_res ideil_sys_lseek(uint64_t fd, int64_t off, uint32_t wh, lean_obj_arg w) {  /* whence 0 set, 1 cur, 2 end; the offset */
   return OKU(lseek((int)fd, off, wh == 0 ? SEEK_SET : wh == 1 ? SEEK_CUR : SEEK_END), NULL); }
-/* stat4: #[kind (0 file, 1 dir, 2 other), size in bytes, mtime s, mtime ns] for _stat (path) and _fstat (fd) */
+/* stat4: #[kind (0 file, 1 dir, 2 other, 3 symbolic link: lstat only), size in bytes, mtime s, mtime ns] for _stat, _lstat, _fstat */
 static lean_obj_res stat4(int r, struct stat *s, b_lean_obj_arg p) {
   if (r < 0) return ERR(p);
-  uint64_t v[4] = {S_ISREG(s->st_mode) ? 0 : S_ISDIR(s->st_mode) ? 1 : 2, (uint64_t)s->st_size,
+  uint64_t v[4] = {S_ISREG(s->st_mode) ? 0 : S_ISDIR(s->st_mode) ? 1 : S_ISLNK(s->st_mode) ? 3 : 2, (uint64_t)s->st_size,
                    (uint64_t)s->st_mtim.tv_sec, (uint64_t)s->st_mtim.tv_nsec};
   lean_object *a = lean_mk_empty_array();
   for (int i = 0; i < 4; i++) a = lean_array_push(a, lean_box_uint64(v[i]));
   return OK(a); }
 LEAN_EXPORT lean_obj_res ideil_sys_stat(b_lean_obj_arg p, lean_obj_arg w) { struct stat s; return stat4(stat(S(p), &s), &s, p); }
+LEAN_EXPORT lean_obj_res ideil_sys_lstat(b_lean_obj_arg p, lean_obj_arg w) { struct stat s; return stat4(lstat(S(p), &s), &s, p); }  /* a link itself */
 LEAN_EXPORT lean_obj_res ideil_sys_fstat(uint64_t fd, lean_obj_arg w) { struct stat s; return stat4(fstat((int)fd, &s), &s, NULL); }
 LEAN_EXPORT lean_obj_res ideil_sys_mkdir(b_lean_obj_arg p, uint32_t mode, lean_obj_arg w) { return OKU(mkdir(S(p), (mode_t)mode), p); }  /* mkdir(2) with mode */
 LEAN_EXPORT lean_obj_res ideil_sys_unlink(b_lean_obj_arg p, lean_obj_arg w) { return OKU(unlink(S(p)), p); }  /* unlink(2) of a file */
