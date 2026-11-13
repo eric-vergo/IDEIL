@@ -258,10 +258,18 @@ Per-package exclusions are listed under each package ("Conflicts").
 
 ## Test projects
 
-Three projects under `/tmp`: `/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`. `/tmp` is wiped by a
-restart (2026-11-10 16:28, 2026-11-11), so every package that needs one checks first and recreates it. Pins:
-Mathlib `v4.35.0` (`56a00585`), verso `sbs` `ea2e2ab3`, verso-blueprint `sbs` `fad89488` (round 7
-BP2: the graph's node views), subverso `sbs` `7202fb62`. **Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
+Four projects under `/tmp`: `/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib` and, from round 7,
+`/tmp/pnt7` (recipe below). `/tmp` is wiped by a restart (2026-11-10 16:28, 2026-11-11), so every package that needs
+one checks first and recreates it. Current pins (the same in the manifests of `/tmp/rok5` and `/tmp/noper5`):
+
+| Package | Revision |
+|---|---|
+| Mathlib | `v4.35.0`, `56a00585` |
+| verso (`sbs`) | `ea2e2ab3` |
+| subverso (`sbs`) | `7202fb62` |
+| VersoBlueprint (verso-blueprint `sbs`) | `fad89488` |
+
+**Offline-friendly recipe** (T0, 2026-11-11, on a phone hotspot: 25 MiB received in all, about
 11 min; `docs/status/WP6-T0.md`): no Mathlib clone and no olean download. The package checkouts come from
 local git clones, the oleans from `~/.cache/mathlib` (`lake exe cache get` printed `No files to download`).
 
@@ -283,9 +291,14 @@ cd /tmp/rok5
 # never push this edit; plus the local generator edits below
 D=.lake/packages; mkdir -p $D
 for p in mathlib batteries aesop Qq plausible LeanSearchClient importGraph proofwidgets Cli illuminate MD4Lean verso-slides; do
-  cp -c -R "$SRC/$p" $D/$p && rm -rf $D/$p/.lake; done
+  cp -c -R "$SRC/$p" $D/$p && rm -rf "${D:?}/${p:?}/.lake"; done
 for n in verso subverso verso-blueprint; do t=$n; [ $n = verso-blueprint ] && t=VersoBlueprint
   git clone -q --no-checkout /Users/eric/Github/$n $D/$t; done
+# a --no-checkout clone has no files: check each out at its pin (the table above) before `lake update`,
+# or Lake sees local changes in the working tree and does nothing
+git -C $D/verso checkout -q -f ea2e2ab3
+git -C $D/subverso checkout -q -f 7202fb62
+git -C $D/VersoBlueprint checkout -q -f fad89488
 # the remote URL must be the one the lakefile names, or Lake deletes the checkout and clones again
 git -C $D/verso remote set-url origin https://github.com/eric-vergo/verso
 git -C $D/subverso remote set-url origin https://github.com/eric-vergo/subverso
@@ -314,7 +327,7 @@ T=/tmp/ideil-preflight-mathlib; mkdir -p $T/.lake/packages && cd $T
 # lakefile.toml, lean-toolchain, PreflightMathlib.lean: exactly as in scripts/preflight.sh "mathlib cache"
 for p in mathlib batteries aesop Qq plausible LeanSearchClient importGraph proofwidgets; do
   cp -c -R /tmp/rok5/.lake/packages/$p .lake/packages/$p; done
-~/.elan/bin/lake update && ~/.elan/bin/lake build        # < 1 MiB, 30 s
+~/.elan/bin/lake update && ~/.elan/bin/lake build        # < 1 MiB, 30 s; `lake update` also fetches Cli
 ```
 
 Guard for a metered link: run each `lake` step under a byte counter and stop it when it starts downloading
@@ -326,12 +339,20 @@ recipe (`git clone` of everything, `lake update`, `lake exe cache get`) still wo
 Local-only generator edits (HANDOFF round 5): `(sideBySide := true)` and `(sidebar? := some { links := #[…] })`
 as the last arguments of `blueprintMainWithPreviewData` in `BlueprintMain.lean` (Rokicki: `{ label := "GitHub",
 href := "https://github.com/eric-vergo/Rokicki-s-Constant" }`) / `Main.lean` (Noperthedron: GitHub
-`https://github.com/ejgallego/verso-noperthedron`, Upstream `https://github.com/jcreedcmu/Noperthedron`), and a
+`https://github.com/ejgallego/verso-noperthedron`, Upstream `https://github.com/jcreedcmu/Noperthedron`; in
+`Main.lean` the two arguments go after the `(extraSteps := [ ... ])` argument), and a
 line `{blueprint_work_queue}` before `{blueprint_graph}` in `blueprint/RokickiBlueprint.lean` / `Contents.lean`
 (`t1b_web_noper` opens Ready to Prove). After each push to a fork's `sbs`: `~/.elan/bin/lake update VersoBlueprint
 verso subverso && ~/.elan/bin/lake exe vbp build --output _out/site --reproducible` in both copies. Packages work
 on APFS clones (`cp -c -R /tmp/rok5 /tmp/<pkg>-rok`), never on the originals, so parallel packages do not race.
 The 4.34.1 toolchain must stay installed for `tests/fixtures/oldtc`.
+
+**PrimeNumberTheoremAnd** (`/tmp/pnt7`, round 7): a shallow clone at `938912b` on toolchain 4.35.0 with Mathlib
+`56a00585`, built, 233 modules. The recipe is `docs/research/round7/SCALE-PNT.md` section 1 (Mathlib and its siblings
+copied from `/tmp/ideil-preflight-mathlib`, `checkdecls` from `/tmp/noper5`, three small packages fetched shallowly).
+One extra step is needed there: set the Mathlib package's `origin` URL to the manifest's `.git` form
+(`https://github.com/leanprover-community/mathlib4.git`), or Lake sees a different URL and re-clones the package.
+Packages work on APFS copies named `/tmp/pnt7-<pkg>` and never write to the original.
 
 **Math fixture** (M1 creates it, everyone reuses it): `tests/fixtures/math/` with `Doc.lean` (docstrings, module
 doc, line and block comments holding `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, escaped `\$`, an unclosed `$`, `$` inside
