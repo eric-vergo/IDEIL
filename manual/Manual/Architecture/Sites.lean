@@ -336,7 +336,8 @@ the pin, the script, the forks' pins and the link writer decides whether a built
 fresh, as for the manual.
 
 After generating, the executable `ideil-book-links` (in the manual's package) runs
-{api}`Ideil.Project.BookLinks` over every page: after each Lean code block it adds a small link,
+{api}`Ideil.Project.BookLinks` over every page: after each Lean example (a run of code blocks with
+only white space, their outputs and hidden setup lines between them) it adds a small link,
 {name}`Ideil.Project.BookLinks.linkLabel`, to `lean:scratch/<the block's code, percent-encoded>`.
 The code is the block's text without what Verso puts inside a block that is not code
 ({name}`Ideil.Project.BookLinks.hiddenClasses`: an example's messages, the tactic states). The links

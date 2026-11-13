@@ -96,6 +96,24 @@ def run (check : Check) : IO Unit := do
     ((BookLinks.addScratchLinks s!"<code class=\"hl lean block\">{big}</code>").2 == 0) ""
   check "Books references: numeric, hex, unknown kept"
     (BookLinks.decodeEntities "&#60;&#x3E;&quot;&bogus;&amp" == "<>\"&bogus;&amp") ""
+  let twoBlocks := "<html><head></head><div><code class=\"hl lean block\">def a := 1\n</code>\n " ++
+    "<code class=\"hl lean block\">#eval a\n</code><pre class=\"hl lean lean-output information\">" ++
+    "1</pre><code class=\"hl lean block\">#eval a + 1</code>\n<pre class=\"hl lean lean-output " ++
+    "information\">2</pre></div><p>x</p><code class=\"hl lean block\">" ++
+    "#check a</code></html>"
+  let (o2, n2) := BookLinks.addScratchLinks twoBlocks
+  check "Books adjacent blocks (outputs between) are one example: one link after the last output"
+    (n2 == 2 && linkCode? o2 0 == some "def a := 1\n#eval a\n#eval a + 1" &&
+      linkCode? o2 1 == some "#check a" &&
+      (o2.splitOn "2</pre><div class=\"ideil-scratch-link\">").length == 2) s!"{n2}"
+  let hidden := "<html><head></head><div class=\"example\">\n<div class=\"hidden\">\n" ++
+    "<code class=\"hl lean block\">namespace Ex\n</code></div>\n<code class=\"hl lean block\">" ++
+    "def f := 1</code>\n<div class=\"hidden\"><code class=\"hl lean block\">end Ex</code></div>" ++
+    "\n</div></html>"
+  let (o3, n3) := BookLinks.addScratchLinks hidden
+  check "Books an example's hidden setup lines join its code; the link after the hidden end"
+    (n3 == 1 && linkCode? o3 0 == some "namespace Ex\ndef f := 1\nend Ex" &&
+      (o3.splitOn "end Ex</code></div>\n<div class=\"ideil-scratch-link\">").length == 2) s!"{n3}"
   -- the GUI flow's fixture page is what the writer makes of its raw page
   let fx ← IO.FS.readFile "tests/fixtures/web/book-page.html"
   let raw := (fx.replace BookLinks.style "").splitOn "<div class=\"ideil-scratch-link\">"

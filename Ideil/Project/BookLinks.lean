@@ -10,8 +10,8 @@ import Ideil.UI.Scratch
 
 The books IDEiL bundles (Theorem Proving in Lean, the Lean Language Reference) are Verso sites
 built by `scripts/books-build.sh`. After a book is generated, `addScratchLinks` rewrites each page:
-every Lean code block (`<code class="hl lean block" …>`, Verso's highlighted block) gets, right
-after it, a small link `lean:scratch/<the block's code, percent-encoded>` labelled
+every Lean code block (`<code class="hl lean block" …>`, Verso's highlighted block; a run of
+blocks with only white space between them counts as one) gets, right after it, a small link `lean:scratch/<the block's code, percent-encoded>` labelled
 "Open in Scratchpad". In IDEiL's web tab a press on it puts the code into the Scratchpad's input
 (`RunWebJump.parse?`, `Jump.scratch`); nothing runs until Enter. The links are hidden outside
 IDEiL: the page's style shows them only under `<html data-lean-links>`, which IDEiL's web view
@@ -168,19 +168,66 @@ def blockCode (b : ByteArray) (i j : Nat) : String := Id.run do
       k := k + 1
   return decodeEntities ((String.fromUTF8? out).getD "")
 
-/-- Page `html` with an "Open in Scratchpad" link after each Lean code block, and the links'
-style before `</head>`; the number of links added. A page without code blocks, or already
-rewritten, comes back unchanged with `0`. -/
+/-- The first index `≥ i` of `b` that is not ASCII white space. -/
+def skipSpace (b : ByteArray) (i : Nat) : Nat := Id.run do
+  let mut k := i
+  while k < b.size && (b[k]! == 32 || b[k]! == 10 || b[k]! == 13 || b[k]! == 9) do k := k + 1
+  return k
+
+/-- The opening of the block Verso shows a command's output in, after the command's code block. -/
+def outputOpen : String := "<pre class=\"hl lean lean-output"
+
+/-- The opening of a division a book hides (an example's setup lines, such as `namespace`). -/
+def hiddenOpen : String := "<div class=\"hidden\">"
+
+/-- Is ASCII white space. -/
+def isSpace (c : UInt8) : Bool := c == 32 || c == 10 || c == 13 || c == 9
+
+/-- Is the code block starting at `i` the first thing in a hidden division (`hiddenOpen` and white
+space just before it)? -/
+def inHidden (b : ByteArray) (i : Nat) : Bool := Id.run do
+  let mut j := i
+  while j > 0 && isSpace b[j - 1]! do j := j - 1
+  let n := hiddenOpen.utf8ByteSize
+  return j ≥ n && bytesAt b (j - n) hiddenOpen
+
+/-- From `i`, just after a code block of an example with `depth` hidden divisions open: skip white
+space, output blocks (`outputOpen`), closing tags of the open hidden divisions and, when
+`enter`, openings of new ones. The index reached and the hidden divisions still open. -/
+def skipBetween (b : ByteArray) (i depth : Nat) (enter : Bool) : Nat × Nat := Id.run do
+  let mut k := skipSpace b i
+  let mut d := depth
+  repeat
+    if bytesAt b k outputOpen then k := skipSpace b (closeOf b (tagEnd b k) "pre")
+    else if enter && bytesAt b k hiddenOpen then
+      d := d + 1
+      k := skipSpace b (tagEnd b k)
+    else if d > 0 && bytesAt b k "</div>" then
+      d := d - 1
+      k := skipSpace b (k + 6)
+    else break
+  return (k, d)
+
+/-- Page `html` with an "Open in Scratchpad" link after each Lean example, and the links' style
+before `</head>`; the number of links added. An example is a run of Lean code blocks with nothing
+between them but white space, the blocks with their output (`outputOpen`) and the edges of hidden
+divisions (`hiddenOpen`, an example's setup lines): a book may write each command as its own block.
+Its link carries the code of all its blocks, hidden ones included, joined by newlines, and comes
+after the last block, its outputs and the hidden divisions it closes. A page without code blocks,
+or already rewritten, comes back unchanged with `0`. -/
 def addScratchLinks (html : String) : String × Nat := Id.run do
   if (html.splitOn linkClass).length > 1 then return (html, 0)
   let b := html.toUTF8
   let mut out : ByteArray := .empty
   let mut k := 0
   let mut n := 0
+  let mut run : Array String := #[]  -- the code of the blocks of the current example
+  let mut depth := 0  -- hidden divisions open in the current example
   repeat
     match findFrom b k blockOpen with
     | none => break
     | some i =>
+      if run.isEmpty && depth == 0 && inHidden b i then depth := 1
       let openEnd := tagEnd b i
       let e := closeOf b openEnd "code"
       out := out ++ b.extract k e
@@ -188,8 +235,20 @@ def addScratchLinks (html : String) : String × Nat := Id.run do
       -- the content ends where the block's own end tag starts
       let contentEnd := if e ≥ openEnd + 7 then e - 7 else openEnd
       let code := (blockCode b openEnd contentEnd).trimAsciiEnd.toString
-      if !code.trimAscii.isEmpty && code.utf8ByteSize ≤ Scratch.linkMaxBytes then
-        out := out ++ (linkHtml code).toUTF8
+      if !code.trimAscii.isEmpty then run := run.push code
+      -- another block next: the same example, the link comes after it
+      let (next, d) := skipBetween b e depth true
+      if bytesAt b next blockOpen then
+        depth := d
+        continue
+      let (stop, _) := skipBetween b e depth false
+      out := out ++ b.extract k stop
+      k := stop
+      let all := "\n".intercalate run.toList
+      run := #[]
+      depth := 0
+      if !all.trimAscii.isEmpty && all.utf8ByteSize ≤ Scratch.linkMaxBytes then
+        out := out ++ (linkHtml all).toUTF8
         n := n + 1
   out := out ++ b.extract k b.size
   if n == 0 then return (html, 0)

@@ -69,8 +69,14 @@ The spec allowed a fork feature or a build-time link to IDEiL's `lean:` scheme. 
   normally in a browser.
 
 The code of a block is its text without what Verso nests inside a block that is not code (hover
-boxes with an example's messages, tactic states: found by surveying the classes inside all 1888
-blocks of the Reference). Blocks over 64 KiB or blank get no link.
+boxes with an example's messages, tactic states: found by surveying the classes inside all the
+Reference's blocks). One link per **example**, not per block: TPIL writes each command of an
+example as its own block, with its output in a `pre.lean-output` after it and its setup lines
+(`namespace Ex`, `end Ex`) in a `div.hidden`; a run of blocks with only white space, outputs and
+the edges of hidden divisions between them is one example, and its link carries all of its code,
+hidden lines included, after its last block and output. TPIL: 565 links for its 565 examples (a
+link per block gave 1837, and a block alone often lacks the definitions above it). The Reference:
+1684 links. Code over 64 KiB or blank gets no link.
 
 ### The Scratchpad side
 

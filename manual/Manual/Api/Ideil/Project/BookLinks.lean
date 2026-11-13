@@ -59,4 +59,16 @@ tag := "api-Ideil.Project.BookLinks-defs"
 
 {apiDecl Ideil.Project.BookLinks.blockCode}
 
+{apiDecl Ideil.Project.BookLinks.skipSpace}
+
+{apiDecl Ideil.Project.BookLinks.outputOpen}
+
+{apiDecl Ideil.Project.BookLinks.hiddenOpen}
+
+{apiDecl Ideil.Project.BookLinks.isSpace}
+
+{apiDecl Ideil.Project.BookLinks.inHidden}
+
+{apiDecl Ideil.Project.BookLinks.skipBetween}
+
 {apiDecl Ideil.Project.BookLinks.addScratchLinks}
