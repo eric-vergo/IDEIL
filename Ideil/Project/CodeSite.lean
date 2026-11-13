@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.AutoBlueprint
+import Ideil.Project.CodeSiteStatements
 import Ideil.Project.BlueprintCache
 
 /-!
@@ -19,7 +20,10 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   `verso-blueprint-code-1` (`code-site.json`): the same fields, axioms as names; each
   declaration's constant occurrences (from the `.ilean` file) and, once for the project, the
   hover of every constant they mention (signature and docstring), so the generated pages show
-  the source excerpts highlighted, with hovers.
+  the source excerpts highlighted, with hovers; each declaration's informal statement when the
+  project has one (`CodeSiteStatements.gather`: a Verso blueprint's manifest, a leanblueprint
+  folder's TeX, LeanArchitect's attribute docstrings, docstrings with math) and the TeX macros its
+  formulas need (`texPrelude`), so the node views show the statement beside the Lean side.
 * **The generator** (`generator?`): `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else a `vbp` beside
   IDEiL's own executable (a bundle that ships one); else the project's own
   `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site` (the fork's
@@ -58,14 +62,20 @@ def hoversOf (entries : Array Entry) : Array AutoBlueprintCore.Hover := Id.run d
         out := out.push h
   return out
 
-/-- The data of `entries` in the fork's input format. -/
-def dataJson (toolchain : String) (s : Summary) (entries : Array Entry) : Json :=
+/-- The data of `entries` in the fork's input format, with the informal statements and the TeX
+prelude of `g`. -/
+def dataJson (toolchain : String) (s : Summary) (entries : Array Entry)
+    (g : CodeSiteStatements.Gathered := {}) : Json :=
   let node (n : AutoBlueprintCore.Node) : Json :=
     match toJson n with
-    | .obj kvs => .obj (kvs.insert "axioms" (toJson (n.axioms.map (·.name))))
+    | .obj kvs =>
+      let kvs := kvs.insert "axioms" (toJson (n.axioms.map (·.name)))
+      .obj <| match g.statements.get? n.name.toString with
+        | some st => kvs.insert "statement" st.toJson
+        | none => kvs
     | j => j
   Json.mkObj [
-    ("hovers", toJson (hoversOf entries)),
+    ("hovers", toJson (hoversOf entries)), ("texPrelude", g.prelude),
     ("format", formatTag), ("toolchain", toolchain),
     ("modules", .arr (entries.map fun e => Json.mkObj [
       ("module", toJson e.module), ("source", e.source),
@@ -132,6 +142,8 @@ structure Result where
   message : String
   /-- The site's pages when there is a site. -/
   dir? : Option FilePath := none
+  /-- How many declarations got an informal statement from each source. -/
+  counts : CodeSiteStatements.Counts := {}
   deriving Inhabited, Repr
 
 /-- How long the generator may run (`IDEIL_CODE_SITE_TIMEOUT_MS`, default ten minutes). -/
@@ -190,7 +202,8 @@ def generate (root : FilePath) (force : Bool := false) : IO Result := do
     "Blueprint: no site generator (verso-blueprint's vbp with code-site; \
       IDEIL_BLUEPRINT_GENERATOR names one)" }
   let data := folder / "code-site.json"
-  discard <| ConfigDir.writeText data (dataJson (← toolchainOf root) s entries).compress
+  let g ← CodeSiteStatements.gather root entries
+  discard <| ConfigDir.writeText data (dataJson (← toolchainOf root) s entries g).compress
   let inputs ← inputsOf root
   match ← runGenerator exe root data (folder / "site") with
   | .error e => return { ok := false, message := s!"Blueprint: generating the site failed: {e}" }
@@ -198,9 +211,9 @@ def generate (root : FilePath) (force : Bool := false) : IO Result := do
     let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs }
     discard <| ConfigDir.writeText (folder / "site.json") (toJson rec_).compress
     let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
-    return { ok := true, dir? := some (siteDir folder),
+    return { ok := true, dir? := some (siteDir folder), counts := g.counts,
              message := s!"Blueprint generated from the code: {s.declarations} declarations in \
-               {entries.size} modules{unbuilt}" }
+               {entries.size} modules{unbuilt}; {g.counts.line}" }
 
 /-- Freshness of the generated site of the project at `root`: `none` when it is up to date,
 else why not (no site yet, a module built again, a module built or gone, the files of the
