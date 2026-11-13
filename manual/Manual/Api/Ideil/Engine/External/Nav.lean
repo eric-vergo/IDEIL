@@ -19,7 +19,7 @@ tag := "api-Ideil.Engine.External.Nav"
 shortTitle := "Engine.External.Nav"
 %%%
 
-*Layer:* {ref "api-layer-engine"}[Engine]
+*Layer:* {ref "api-layer-engine"}[Engine] · *Architecture:* {ref "arch-engine"}[The Engines]
 
 {apiModule Ideil.Engine.External.Nav}
 
