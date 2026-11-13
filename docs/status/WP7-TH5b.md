@@ -51,6 +51,15 @@ Spec: the task brief (no block in `docs/PLAN-7.md`). Decision file:
       th-provenance passed on its retry: this package's timing check, contended mid-stretch, so an
       over-budget stretch is now measured once more, each row keeping its better run).
 
+      Main (`39596fc0`, TH6) merged at `5cd74223`: conflicts only in the shared ledgers
+      (`LeanTests/Gui.lean`, `lakefile.lean`, `docs/FEATURES.md`, `docs/qa/BUGS.md`,
+      `manual/coverage.tsv`; both sides kept); TH6's `ThPixel` timing took the removed
+      `ensureRecipe` and now takes the recipe's answer (`ThDesigner.withRecipe`). Build `--wfail`
+      with the test executables; `ideil-test` 1078 / 0, `ideil-gui-test` 4128 / 0, scenarios TH5b,
+      62, 72, 86, 129 pass; th-only 105 / 3 at load 32 (the three timing checks, TH14's, TH5's and
+      this one, all contended); `qa.sh --quick` QA PASS (1340 s; unit, gui-test and gui-test-home
+      passed on their retry; th-provenance passed, its timing not comparable at load 63).
+
 Not run (end-of-round batch, by the rules of this run): `accept.sh`, the goldens, the GUI scripts,
 a hand test in the GUI. The parent was not built to run the new scenario on it (it fails there by
 construction: the parent's Save writes no `#@` line).
