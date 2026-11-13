@@ -7,6 +7,7 @@ import LeanTests.Fuzz.Text
 import LeanTests.Fuzz.Term
 import LeanTests.Fuzz.Net
 import LeanTests.Fuzz.Project
+import LeanTests.Fuzz.Streams
 
 /-!
 # `ideil-fuzz`: random inputs for IDEiL's parsers
@@ -33,7 +34,7 @@ open LeanTests.Fuzz
 
 /-- Every target, in the order they run. -/
 def allTargets : List Target := Text.targets ++ Term.targets ++ Net.targets ++
-  Project.targets
+  Project.targets ++ Streams.targets
 
 /-- The options of a run. -/
 structure Opts where

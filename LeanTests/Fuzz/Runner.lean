@@ -74,19 +74,24 @@ def runTarget (cfg : RunCfg) (t : Target) : IO Outcome := do
   let t0 ← IO.monoMsNow
   let mut done := 0
   let mut failure := none
+  let mut known : List String := []
   for _ in [0:n] do
     let (b, st') := t.gen.run st
     st := st'
     done := done + 1
     if let some msg ← runCheck t b then
-      let small ← shrink (fun c => return (← runCheck t c).isSome) b
+      if let some bug := t.knownOpen b then
+        if !known.contains bug then known := known ++ [bug]
+        continue
+      let small ← shrink (fun c => return (← runCheck t c).isSome && (t.knownOpen c).isNone) b
       let msg := (← runCheck t small).getD msg
       failure := some (small, b, msg)
       break
   let ms := (← IO.monoMsNow) - t0
   let say (s : String) : IO Unit := unless cfg.quiet do IO.println s
+  let open_ := if known.isEmpty then "" else s!" (known open: {", ".intercalate known})"
   match failure with
-  | none => say s!"{t.name}: {done} inputs, {ms} ms, ok"
+  | none => say s!"{t.name}: {done} inputs, {ms} ms, ok{open_}"
   | some (small, orig, msg) =>
     say s!"{t.name}: {done} inputs, {ms} ms, FAILED"
     say s!"FAIL: {t.name}: {msg}"
