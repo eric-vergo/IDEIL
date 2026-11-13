@@ -48,39 +48,39 @@ def typedChecks (check : Check) : IO Unit := do
     let f0 := (Command.findInFiles.run s0).1
     for q in ["\\chapter", "\\R ", "x\\alpha", "t\\d+", "\\\\", "\\to"] do
       let f1 := typed f0 q
-      check s!"FE15 ({ui}) Find in Files shows `{q}` as typed" (queryOf f1 == q) (queryOf f1)
+      check s!"FE15 Find in Files shows `{q}` as typed ({ui})" (queryOf f1 == q) (queryOf f1)
       let (f2, cs) := evs f1 [.key .enter {}]
-      check s!"FE15 ({ui}) Find in Files searches for `{q}` as typed"
+      check s!"FE15 Find in Files searches for `{q}` as typed ({ui})"
         (f2.search.query == q && hasJob cs fun | .searchFiles _ _ sq => sq.text == q | _ => false)
         s!"{f2.search.query} {repr cs}"
     -- Tab and Space after a backslash sequence are text too
     let ft := (evs (typed f0 "\\R") [.key .tab {}]).1
-    check s!"FE15 ({ui}) Tab after `\\R` leaves the query alone" (queryOf ft == "\\R") (queryOf ft)
+    check s!"FE15 Tab after `\\R` leaves the query alone ({ui})" (queryOf ft == "\\R") (queryOf ft)
     -- `.*` turned on afterwards searches for the same text
     let (fr, _) := evs (typed f0 "t\\d+") [.key .enter {}]
     let (fr2, cr) := Command.searchToggleRegex.run fr
-    check s!"FE15 ({ui}) `.*` on after `t\\d+` searches for `t\\d+`"
+    check s!"FE15 `.*` on after `t\\d+` searches for `t\\d+` ({ui})"
       (fr2.search.query == "t\\d+" &&
         hasJob cr fun | .searchFiles _ _ sq => sq.regex && sq.text == "t\\d+" | _ => false)
       fr2.search.query
     -- Replace in Files: the query and the replacement
     let r0 := (Command.replaceInFiles.run s0).1
     let r1 := typed r0 "\\alpha"
-    check s!"FE15 ({ui}) Replace in Files' query as typed" (queryOf r1 == "\\alpha") (queryOf r1)
+    check s!"FE15 Replace in Files' query as typed ({ui})" (queryOf r1 == "\\alpha") (queryOf r1)
     let r2 := typed (evs r1 [.key .enter {}]).1 "\\beta"
-    check s!"FE15 ({ui}) Replace in Files' replacement as typed" (queryOf r2 == "\\beta")
+    check s!"FE15 Replace in Files' replacement as typed ({ui})" (queryOf r2 == "\\beta")
       (queryOf r2)
     -- the command palette and Go to File
     let p1 := typed (Command.palette.run s0).1 "\\alpha "
-    check s!"FE15 ({ui}) the palette's query as typed" (queryOf p1 == "\\alpha ") (queryOf p1)
+    check s!"FE15 the palette's query as typed ({ui})" (queryOf p1 == "\\alpha ") (queryOf p1)
     let q1 := typed (Command.quickOpen.run s0).1 "\\to"
-    check s!"FE15 ({ui}) Go to File's query as typed" (queryOf q1 == "\\to") (queryOf q1)
+    check s!"FE15 Go to File's query as typed ({ui})" (queryOf q1 == "\\to") (queryOf q1)
     -- with the editor's abbreviations switched off nothing changes either
     let o1 := typed (Command.findInFiles.run { s0 with abbrevEnabled := false }).1 "\\chapter"
-    check s!"FE15 ({ui}) abbreviations off: as typed too" (queryOf o1 == "\\chapter") (queryOf o1)
+    check s!"FE15 abbreviations off: as typed too ({ui})" (queryOf o1 == "\\chapter") (queryOf o1)
     -- the editor still expands
     let e1 := typed s0 "\\alpha "
-    check s!"FE15 ({ui}) the editor still expands `\\alpha `"
+    check s!"FE15 the editor still expands `\\alpha ` ({ui})"
       ((e1.buf.getLine 0).startsWith "α ") (e1.buf.getLine 0)
 
 /-! ### Go to File: the query and Enter in one frame -/
@@ -97,39 +97,39 @@ def goToFileChecks (check : Check) : IO Unit := do
     let s0 := base gui
     -- the scan is asked for by Go to File; the query and Enter come before its answer
     let (q0, c0) := s0.openQuickOpen
-    check s!"FE15 ({ui}) Go to File asks for the workspace scan"
+    check s!"FE15 Go to File asks for the workspace scan ({ui})"
       (hasJob c0 fun | .scanWorkspace _ => true | _ => false) s!"{repr c0}"
     let keysIn := "ZetaConj".toList.map (fun c => Event.key (.char c) {}) ++ [.key .enter {}]
     let (q1, c1) := evs q0 keysIn
-    check s!"FE15 ({ui}) Enter before the scan keeps the picker open"
+    check s!"FE15 Enter before the scan keeps the picker open ({ui})"
       (q1.overlay.isSome && !opens c1 "/w/Lib/ZetaConj.lean") s!"{queryOf q1} {repr c1}"
     let (q2, c2) := evs q1 [scanned]
-    check s!"FE15 ({ui}) the scan's answer opens the query's top match"
+    check s!"FE15 the scan's answer opens the query's top match ({ui})"
       (q2.overlay.isNone && opens c2 "/w/Lib/ZetaConj.lean") s!"{queryOf q2} {repr c2}"
     -- in one step: the query, Enter and the scan's answer
     let (q3, c3) := evs q0 (keysIn ++ [scanned])
-    check s!"FE15 ({ui}) query, Enter and scan in one frame open the file"
+    check s!"FE15 query, Enter and scan in one frame open the file ({ui})"
       (q3.overlay.isNone && opens c3 "/w/Lib/ZetaConj.lean") s!"{queryOf q3} {repr c3}"
     -- with the scan there already, at once
     let (r0, _) := evs q0 [scanned]
     let (r1, c4) := evs r0 [.key .esc {}]
     let (r2, _) := r1.openQuickOpen
     let (r3, c5) := evs r2 keysIn
-    check s!"FE15 ({ui}) with the scan cached, the query and Enter open the file at once"
+    check s!"FE15 with the scan cached, the query and Enter open the file at once ({ui})"
       (r3.overlay.isNone && opens c5 "/w/Lib/ZetaConj.lean" && c4.isEmpty) s!"{repr c5}"
     -- a query typed after the pending Enter cancels it; Esc closes as usual
     let (t1, _) := evs q1 [.key (.char 'x') {}]
     let (t2, ct) := evs t1 [scanned]
-    check s!"FE15 ({ui}) typing after a pending Enter cancels it"
+    check s!"FE15 typing after a pending Enter cancels it ({ui})"
       (t2.overlay.isSome && !opens ct "/w/Lib/ZetaConj.lean") s!"{queryOf t2} {repr ct}"
     let (u1, _) := evs q1 [.key .esc {}]
     let (u2, cu) := evs u1 [scanned]
-    check s!"FE15 ({ui}) Esc after a pending Enter: nothing opens"
+    check s!"FE15 Esc after a pending Enter: nothing opens ({ui})"
       (u2.overlay.isNone && !opens cu "/w/Lib/ZetaConj.lean") s!"{repr cu}"
     -- no match once the scan arrived: the picker stays open, nothing opens
     let (v1, _) := evs q0 ("qqqq".toList.map (fun c => Event.key (.char c) {}) ++ [.key .enter {}])
     let (v2, cv) := evs v1 [scanned]
-    check s!"FE15 ({ui}) a pending Enter without a match leaves the picker open"
+    check s!"FE15 a pending Enter without a match leaves the picker open ({ui})"
       (v2.overlay.isSome && !cv.any (· matches .openFile _)) s!"{queryOf v2} {repr cv}"
 
 /-! ### Streamed results and the cap -/
@@ -151,7 +151,8 @@ def pureChecks (check : Check) : IO Unit := do
   let bDisk := hit "/r/b.lean" 1 0
   let bBuf := hit "/r/b.lean" 3 2
   let c := hit "/r/c.lean" 2 0
-  let st0 : SearchState := { running := some 1, openPaths := #["/r/b.lean"], pendingOpen := #[bBuf] }
+  let st0 : SearchState :=
+    { running := some 1, openPaths := #["/r/b.lean"], pendingOpen := #[bBuf] }
   let st1 := Search.addBatch st0 #[a, a5] "/r/a.lean" 1 3
   check "FE15 addBatch: the first batch, the open file's hits still pending"
     (st1.hits == #[a, a5] && st1.pendingOpen == #[bBuf] && st1.filesDone == 1 &&
@@ -179,23 +180,24 @@ def reducerChecks (check : Check) : IO Unit := do
   for (ui, gui) in [("TUI", false), ("GUI", true)] do
     let s0 := base gui
     let (s1, cs) := evs (typed (Command.findInFiles.run s0).1 "theorem") [.key .enter {}]
-    let some id := jobId? cs | check s!"FE15 ({ui}) a search job" false s!"{repr cs}"; continue
+    let some id := jobId? cs | check s!"FE15 a search job ({ui})" false s!"{repr cs}"; continue
     let b1 := hit "/w/B.lean" 0 0
     let (s2, _) := evs s1 [.app (.searchBatch id #[b1] "/w/B.lean" 1 10)]
     -- the open A.lean comes before B.lean: its buffer's hit joins with the first batch
-    check s!"FE15 ({ui}) a batch while running: A.lean (open) and B.lean listed"
-      (s2.search.running == some id && s2.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean"] &&
+    check s!"FE15 a batch while running: A.lean (open) and B.lean listed ({ui})"
+      (s2.search.running == some id &&
+        s2.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean"] &&
         Search.label s2.search == "Search (2)") s!"{repr (s2.search.hits.map (·.path))}"
     if gui then
-      check s!"FE15 ({ui}) the list is drawn while the search runs" (PxPanelList.isList s2) ""
+      check s!"FE15 the list is drawn while the search runs ({ui})" (PxPanelList.isList s2) ""
     else
       let scr := frame s2
-      check s!"FE15 ({ui}) the list is drawn while the search runs"
+      check s!"FE15 the list is drawn while the search runs ({ui})"
         ((List.range s2.rows).any fun r => (scr.rowText r).contains "B.lean:1:1") ""
     let (s3, _) := evs s2 [.app (.searchBatch (id + 7) #[hit "/w/Z.lean" 0 0] "/w/Z.lean" 2 10)]
-    check s!"FE15 ({ui}) a stale batch is dropped" (s3.search.hits.size == 2) ""
+    check s!"FE15 a stale batch is dropped ({ui})" (s3.search.hits.size == 2) ""
     let (s4, _) := evs s3 [.app (.searchDone id #[hit "/w/C.lean" 0 0] false)]
-    check s!"FE15 ({ui}) the end adds the rest"
+    check s!"FE15 the end adds the rest ({ui})"
       (s4.search.running.isNone &&
         s4.search.hits.map (·.path.toString) == #["/w/A.lean", "/w/B.lean", "/w/C.lean"])
       s!"{repr (s4.search.hits.map (·.path))}"
@@ -203,7 +205,7 @@ def reducerChecks (check : Check) : IO Unit := do
     let (s5, _) := evs s1 [.app (.searchDone id #[b1] true)]
     if !gui then
       let scr := frame s5
-      check s!"FE15 ({ui}) the cut row"
+      check s!"FE15 the cut row ({ui})"
         ((List.range s5.rows).any fun r => (scr.rowText r).contains "Results cut at 20,000") ""
 
 /-- The job's checks on a temporary tree: batches in order, the first after the first file with a
