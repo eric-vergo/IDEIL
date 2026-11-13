@@ -251,10 +251,56 @@ def runElements (ck : Check) : IO Unit := do
   let some sa := clickAt? s "theme.seed:keyword" | ck "TH6: theme.seed:keyword" false ""; return
   ck "TH6: a press on a seed chip selects the seed" ((ted sa).sel == .seed .keyword) ""
 
+/-- The list scrolls by points in the GUI (FE13's `RowScroll`): a wheel notch moves it by the
+notch's points, the rows drawn moved up by the part of a row, and a press on the row shown in part
+under the last whole row selects that row. -/
+def runScroll (ck : Check) : IO Unit := do
+  -- the longest page
+  let tabs := ThemeSlot.Tab.all
+  let i := (List.range tabs.size).foldl (init := 0) fun b j =>
+    if (ThemeEditor.rows (tabs.getD j .palette)).size > (ThemeEditor.rows (tabs.getD b .palette)).size
+    then j else b
+  let s := feedG (openAt 1440 900 .dark2026) [.key (.char (Char.ofNat (49 + i)))]
+  let some lb := PxTargets.find? s "theme.list" | ck "TH6 scroll: theme.list" false ""; return
+  let wheel := IdeilGui.remapMouse (VM.Hit.Map.of s)
+    { kind := .wheelDown, col := 0, row := 0, pt := some (lb.x + 40, lb.y + 40) }
+  let s1 := feedG s [.mouse wheel]
+  let te := ted s1
+  let rg := s1.themeRegions
+  let sub := ThemeEditor.listSub s1 rg
+  let h := ThemeEditor.listRowPt s1
+  ck "TH6 scroll: a wheel notch over the list moves it by its points (rows and part of a row)"
+    (te.wheelTop?.isSome && sub > 0 && sub < h &&
+      ((te.wheelTop?.getD 0) * h + sub) % 50 == 0)
+    s!"{repr te.wheelTop?} {sub} page {i + 1}: {(ThemeEditor.rows te.page).size} rows, {rg.list.h} shown"
+  -- the first drawn row starts above the list's top
+  let ys := (PxThemeEd.listOps s1 (PxThemeEd.geo? s1).get!).filterMap fun
+    | .text _ y .. => some y | _ => none
+  ck "TH6 scroll: the rows are drawn moved up by the part of a row, clipped to the list"
+    (ys.any (· < lb.y) && (PxThemeEd.listOps s1 (PxThemeEd.geo? s1).get!).any (· matches .clip ..))
+    s!"{ys.extract 0 3} {lb.y}"
+  -- a press on the row shown in part under the last whole row (one more notch while that row is
+  -- a heading)
+  let partSel (s : State) : Option Selection :=
+    let rg := s.themeRegions
+    (ThemeEditor.rows (ted s).page)[ThemeEditor.listTop s rg + rg.list.h]? >>= ThemeEditor.Row.sel?
+  let s1 := if (partSel s1).isSome then s1 else
+    feedG s1 [.mouse (IdeilGui.remapMouse (VM.Hit.Map.of s1) wheel)]
+  let te := ted s1
+  let sub := ThemeEditor.listSub s1 rg
+  let y := lb.y + lb.h - 2
+  let k := RowScroll.rowAt lb.y h sub y
+  let want := (ThemeEditor.rows te.page)[ThemeEditor.listTop s1 rg + k]? >>= ThemeEditor.Row.sel?
+  let s2 := clickPt s1 (lb.x + 60) y
+  ck "TH6 scroll: a press on the row shown in part selects that row"
+    (k == rg.list.h && want.isSome && some (ted s2).sel == want)
+    s!"{k} {repr want} list {repr rg.list} box {repr lb} sub {sub} h {h} y {y}"
+
 /-- The checks that run the jobs (alone: `IDEIL_TH_ONLY=1`, or `IDEIL_TH6_ONLY=1`). -/
 def runAll (ck : Check) : IO Unit := do
   runPointing ck
   runElements ck
+  runScroll ck
 
 /-! ## Timing -/
 

@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeEditor.Tray
+import Ideil.UI.RowScroll
 
 /-!
 # The theme designer's keys and mouse
@@ -482,11 +483,26 @@ def themeEditorMotion (s : State) (m : Mouse) : Option (State × Array Cmd) := d
   if te.probe? == some (x, y) && !te.probeBg && te.step?.isNone then some (s, #[]) else
   some (s.setThemeEd { te with probe? := some (x, y), probeBg := false, step? := none }, #[])
 
+/-- The screen row a press in the list column stands for: with pixel chrome and the list scrolled
+by part of a row, the drawn row under the event's point (`RowScroll.rowAt`; the row shown in part
+under the last whole row is `list.y + list.h`), else the event's row. -/
+def listPressRow (s : State) (rg : Regions) (m : Mouse) (l : Layout) : Nat :=
+  let sub := listSub s rg
+  match m.pt, l.px with
+  | some (_, y), some px =>
+    if sub == 0 || !rg.list.contains m.col m.row then m.row else
+    let (_, y0) := px.cellPt px.tiles rg.list.x rg.list.y
+    rg.list.y + min rg.list.h (RowScroll.rowAt y0 (listRowPt s) sub y)
+  | _, _ => m.row
+
 /-- A press on the designer outside the picker (`pre`: the commands of closing it). -/
 def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array Cmd :=
   let l := layout s
   let rg := s.themeRegions l
   let te := s.cur.themeEd
+  -- a press in the list column: the drawn row (the list may be scrolled by part of a row)
+  let inList := rg.list.contains m.col m.row
+  let lrow := listPressRow s rg m l
   -- the preview: select what paints the element
   match sceneCell? s m.col m.row l with
   | some (x, y) =>
@@ -507,11 +523,11 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
     | some (_, _, tb) => (s.showPage tb, pre)
     | none => (s, pre)
-  else if let some cr := (cardRect? s rg).filter (·.contains m.col m.row) then
-    let (s, c) := s.cardPress cr (m.col - cr.x) (m.row - cr.y) m.frac
+  else if let some cr := (cardRect? s rg).filter fun cr => inList && cr.contains m.col lrow then
+    let (s, c) := s.cardPress cr (m.col - cr.x) (lrow - cr.y) m.frac
     (s, pre ++ c)
-  else if rg.list.contains m.col m.row then
-    match rowAt? s rg m.row >>= Row.sel? with
+  else if inList then
+    match (ThemeEditor.rows te.page)[listTop s rg + (lrow - rg.list.y)]? >>= Row.sel? with
     | some sel =>
       let same := sel == te.sel
       let s := s.select sel
@@ -564,6 +580,13 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       let h := max rg.list.h 1
       let top := listTop s rg
       let maxTop := rs.size - min rs.size h
+      -- with pixel chrome by points over the rows (VS Code's lists scroll by pixels), in the
+      -- terminal by rows
+      if s.pxGeom.isSome then
+        let sub := listSub s rg
+        let (d, s) := s.wheelRows .themeList m Wheel.unitsPerPt
+        let (t, sub) := RowScroll.move (fun _ => listRowPt s) maxTop top sub d
+        some (s.setThemeEd { s.cur.themeEd with wheelTop? := some t, wheelSub := sub }, #[]) else
       let (d, s) := s.wheelRows .themeList m (s.wheelUnit (some Wheel.themeRowPt))
       some (s.setThemeEd { s.cur.themeEd with wheelTop? := some (wheelTo top d maxTop) }, #[])
   | .release => if te.dragging then some (s.setThemeEd { te with dragging := false }, #[]) else none

@@ -80,6 +80,8 @@ tag := "api-Ideil.UI.ThemeEditor.Keys-defs"
 
 {apiDecl Ideil.UI.State.themeEditorMotion}
 
+{apiDecl Ideil.UI.State.listPressRow}
+
 {apiDecl Ideil.UI.State.themeEditorPress}
 
 {apiDecl Ideil.UI.State.themeEditorMouse}

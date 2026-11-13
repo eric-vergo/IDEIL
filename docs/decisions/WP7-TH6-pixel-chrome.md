@@ -46,7 +46,13 @@ GUI before the GUI compositor (TH15) lands.**
    0.52 ms per pointer move (`failures` recomputed for every pill, every list row scanning all
    measured pairs); computing the failures once and a per-slot ratio table in one pass brings the
    designer's pixel ops to 0.20 ms (median, load 12; section 10's budget is 0.5 ms).
-6. **The editor pane has nothing to scroll on the designer's tab** (`State.scrollInfo`): the
+6. **The list scrolls by points on FE13's `RowScroll`**, and a press in the list reads the drawn
+   row from the event's window point (`Mouse.pt`) in the designer's own press arm, instead of a
+   `nextRow` arm for the designer in `VM/Hit.lean` (the hit map's owner's file): the cell rules see
+   the drawn row, the row shown in part at the foot included. The pointing hand
+   (`ThemeEditor.clickable`) still reads the cell under the point, so it can be a row off by up to
+   the points scrolled out.
+7. **The editor pane has nothing to scroll on the designer's tab** (`State.scrollInfo`): the
    designer's list scrolls itself; the hidden buffer's scrollbar took the presses at the preview's
    right edge.
 

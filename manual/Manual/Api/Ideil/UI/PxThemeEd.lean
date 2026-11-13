@@ -43,6 +43,8 @@ tag := "api-Ideil.UI.PxThemeEd-defs"
 
 {apiDecl Ideil.UI.PxThemeEd.Geo.pt}
 
+{apiDecl Ideil.UI.PxThemeEd.Geo.ptL}
+
 {apiDecl Ideil.UI.PxThemeEd.button}
 
 {apiDecl Ideil.UI.PxThemeEd.mid}

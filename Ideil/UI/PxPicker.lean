@@ -210,7 +210,7 @@ def stripOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   match ThemeEditor.selRgb? s with
   | none =>
     if cr.h > 3 then
-      let r := G.pt ⟨cr.x + 1, cr.y + 2, cr.w - min cr.w 2, 1⟩
+      let r := G.ptL ⟨cr.x + 1, cr.y + 2, cr.w - min cr.w 2, 1⟩
       out := out.push (.text r.x (PxThemeEd.mid s r 11) "not an explicit colour: no OKLCH value" 11
         th.dim.fg)
   | some c =>
@@ -219,9 +219,9 @@ def stripOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     for k in ThemeEditor.Comp.all do
       if k.row + (ThemeEditor.cardRows s.cur.themeEd.sel).size ≥ cr.h then continue
       let y := cr.y + k.row
-      let lr := G.pt ⟨cr.x + 1, y, 2, 1⟩
+      let lr := G.ptL ⟨cr.x + 1, y, 2, 1⟩
       out := out.push (.text lr.x (PxThemeEd.mid s lr 11 600) k.label 11 th.dim.fg 600)
-      let band := PxThemeEd.inset (G.pt ⟨cr.x + x0, y, n, 1⟩) 0 4
+      let band := PxThemeEd.inset (G.ptL ⟨cr.x + x0, y, n, 1⟩) 0 4
       if band.w ≥ stripSegs then
         for i in [0:stripSegs] do
           let sx := band.x + i * band.w / stripSegs
@@ -236,11 +236,11 @@ def stripOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
           (.rgb 0 0 0) 1 3]
       let v := k.get o
       let vt := ThemeEditor.compText v (k == .h)
-      let vr := G.pt ⟨cr.x + x0 + n + 1, y, minus - min minus (x0 + n + 1), 1⟩
+      let vr := G.ptL ⟨cr.x + x0 + n + 1, y, minus - min minus (x0 + n + 1), 1⟩
       out := out.push (.text vr.x (PxThemeEd.mid s vr 11) vt 11 wfg)
       if m.icons then
         for (cx, nm) in #[(minus, "chevron-left"), (plus, "chevron-right")] do
-          let r := G.pt ⟨cr.x + cx, y, 1, 1⟩
+          let r := G.ptL ⟨cr.x + cx, y, 1, 1⟩
           if PxThemeEd.hovered s r then
             out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .toolbarHoverBg th.tabActiveBg)
               VsM.radiusSmall)

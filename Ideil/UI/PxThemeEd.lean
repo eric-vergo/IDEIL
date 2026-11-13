@@ -23,7 +23,10 @@ OKLCH strips are `PxPicker`'s); the tray's seed chips and the ladder with each s
 
 Every part is drawn over exactly the cells it stands for, so presses, the wheel and the pointing
 hand keep the cell rules (`cellAt?` answers `none`: the canvas layer gives the cell under the
-point). The list scrolls by whole rows (`ThemeEditor.listTop`).
+point). The wheel scrolls the list by points (`RowScroll`, as every list of the app): its rows and
+the card under the selected one are drawn moved up by the part of a row scrolled out
+(`ThemeEditor.listSub`), clipped to the list, the next row shown in part; a press there stands for
+the drawn row (`ThemeEditor/Keys.lean` reads it from the event's point).
 
 ## References
 
@@ -43,6 +46,9 @@ structure Geo where
   rg : Regions
   /-- The pixel layout. -/
   px : PxLayout
+  /-- The points the list column's rows (and the card under the selected one) are drawn moved up:
+  the list scrolled by part of a row (`ThemeEditor.listSub`). -/
+  up : Nat := 0
 deriving Inhabited
 
 /-- The designer's geometry; `none` outside the designer's tab or without pixel geometry. -/
@@ -51,7 +57,7 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let px ← l.px
   let rg := s.themeRegions l
   if rg.area.isEmpty then none
-  return { rg, px }
+  return { rg, px, up := listSub s rg }
 
 /-- The cell rectangle `r` in points: from its first cell's corner to its last cell's, plus one
 cell's whole points, so that every point of it stands for one of its cells. -/
@@ -61,6 +67,11 @@ def Geo.pt (G : Geo) (r : Rect) : PxRect :=
   let (x1, y1) := G.px.cellPt G.px.tiles (r.x + r.w - 1) (r.y + r.h - 1)
   ⟨x, y, x1 + G.px.geom.cellW / 100 - min (x1 + G.px.geom.cellW / 100) x,
     y1 + G.px.geom.cellH / 100 - min (y1 + G.px.geom.cellH / 100) y⟩
+
+/-- The cell rectangle `r` of the list column in points, moved up as its rows are drawn. -/
+def Geo.ptL (G : Geo) (r : Rect) : PxRect :=
+  let q := G.pt r
+  { q with y := q.y - min q.y G.up }
 
 /-- The ops of a button in `r` labelled `t` in points: `primary` the primary style, else
 secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. -/
@@ -236,7 +247,7 @@ def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable 
   let th := s.theme
   let m := s.uiMetrics
   let lr := G.rg.list
-  let r := G.pt ⟨lr.x, y, lr.w, 1⟩
+  let r := G.ptL ⟨lr.x, y, lr.w, 1⟩
   let te := s.cur.themeEd
   let sel := row.holds te.sel
   let focused := s.focus == .editor
@@ -256,7 +267,7 @@ def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable 
       VsM.radiusSmall)
   let fg := if sel && focused then selFg s else s.theme.fgOr .sidebarFg th.editor.fg
   let (keyW, swX, srcX, ratioX) := rowCols lr
-  let at_ (col w : Nat) : PxRect := G.pt ⟨col, y, w, 1⟩
+  let at_ (col w : Nat) : PxRect := G.ptL ⟨col, y, w, 1⟩
   let sw (col : Nat) : PxRect := inset (at_ col 1) 1 3
   let text (col w : Nat) (t : String) (size : Nat) (c : Color) (wt : Nat := 400) : ChromeOp :=
     let q := at_ col w
@@ -285,7 +296,7 @@ def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable 
     let c := seedColor s sd
     out := out.push (text lr.x 2 "·" 12 th.dim.fg)
     out := out.push (text (lr.x + 2) keyW sd.label 12 fg)
-    out := out ++ chip s (inset (G.pt ⟨swX, y, 2, 1⟩) 1 3) c
+    out := out ++ chip s (inset (G.ptL ⟨swX, y, 2, 1⟩) 1 3) c
     if c matches .rgb .. then out := out.push (text srcX srcW (colorText c) 11 th.dim.fg)
     if sd != .background then
       if let (some a, some b) := (s.seedRgb? sd, s.seedRgb? .background) then
@@ -302,8 +313,13 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let rs := rows s.cur.themeEd.page
   let top := listTop s G.rg
   let rt? := (cache? s).bind ratioTable
-  for i in [0:lr.h] do
-    if let some row := rs[top + i]? then out := out ++ rowOps s G (lr.y + i) row rt?
+  -- scrolled by part of a row: the rows moved up and clipped, the next row shown in part
+  let n := if G.up > 0 then lr.h + 1 else lr.h
+  let mut rowsOps : Array ChromeOp := #[]
+  for i in [0:n] do
+    if let some row := rs[top + i]? then rowsOps := rowsOps ++ rowOps s G (lr.y + i) row rt?
+  out := if G.up > 0 then (out.push (.clip b.x b.y b.w b.h) ++ rowsOps).push .unclip
+    else out ++ rowsOps
   let d := G.rg.divider
   if !d.isEmpty then
     let db := G.pt d
@@ -317,7 +333,7 @@ def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let some cr := cardRect? s G.rg | return #[]
   let th := s.theme
   let m := s.uiMetrics
-  let b := G.pt cr
+  let b := G.ptL cr
   let wbg := s.theme.bgOr .widget th.tabActiveBg
   let wfg := s.theme.fgOr .widget th.editor.fg
   let line := s.theme.fgOr .widgetBorder th.borderLine
@@ -327,11 +343,11 @@ def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let te := s.cur.themeEd
   let ls := cardLines s
   let rowR (i : Nat) (c0 : Nat := 1) (w : Nat := cr.w - min cr.w 2) : PxRect :=
-    G.pt ⟨cr.x + c0, cr.y + i, w, 1⟩
+    G.ptL ⟨cr.x + c0, cr.y + i, w, 1⟩
   -- the title and its close button
   let t0 := rowR 0 1 (cr.w - min cr.w 4)
   out := out.push (.text t0.x (mid s t0 13 600) (m.ellipsize 13 600 te.sel.name t0.w) 13 wfg 600)
-  let xr := G.pt ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩
+  let xr := G.ptL ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩
   if hovered s xr then
     out := out.push (.rect xr.x xr.y xr.w xr.h (s.theme.bgOr .toolbarHoverBg wbg) VsM.radiusSmall)
   if m.icons then
@@ -362,10 +378,10 @@ def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   -- the control rows at the foot
   if cr.h > k then
     let y0 := cr.y + cr.h - k
-    out := out.push (.rect (b.x + 6) (G.pt ⟨cr.x, y0, 1, 1⟩).y (b.w - min b.w 12) 1 line)
+    out := out.push (.rect (b.x + 6) (G.ptL ⟨cr.x, y0, 1, 1⟩).y (b.w - min b.w 12) 1 line)
     for (e, x, w, a) in cardActions te.sel do
       if x + w > cr.w then continue
-      let r := inset (G.pt ⟨cr.x + x, cr.y + cr.h - 1 - e, w, 1⟩) 0 2
+      let r := inset (G.ptL ⟨cr.x + x, cr.y + cr.h - 1 - e, w, 1⟩) 0 2
       out := out ++ button s r a.texts.2 (a == .colour) 11
   return out
 
@@ -485,26 +501,26 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     let rs := rows s.cur.themeEd.page
     let top := listTop s rg
     for i in [0:rg.list.h] do
-      let r := G.pt ⟨rg.list.x, rg.list.y + i, rg.list.w, 1⟩
+      let r := G.ptL ⟨rg.list.x, rg.list.y + i, rg.list.w, 1⟩
       match rs[top + i]? with
       | some (.slot k) => out := out.push (s!"theme.slot:{k.key}", r)
       | some (.seed sd) => out := out.push (s!"theme.row:seed:{sd.key}", r)
       | _ => pure ()
   if let some cr := cardRect? s rg then
-    out := out.push ("theme.card", G.pt cr)
-    out := out.push ("theme.card.close", G.pt ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩)
+    out := out.push ("theme.card", G.ptL cr)
+    out := out.push ("theme.card.close", G.ptL ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩)
     for (e, x, w, a) in cardActions s.cur.themeEd.sel do
       if e + 1 > cr.h then continue
       out := out.push (s!"theme.card.button:{a.texts.2.replace "…" ""}",
-        G.pt ⟨cr.x + x, cr.y + cr.h - 1 - e, w, 1⟩)
+        G.ptL ⟨cr.x + x, cr.y + cr.h - 1 - e, w, 1⟩)
     if s.frontEnd == .gui && (selRgb? s).isSome then
       let (x0, n, minus, plus) := stripCols cr.w
       for k in Comp.all do
         if k.row + (cardRows s.cur.themeEd.sel).size ≥ cr.h then continue
         let y := cr.y + k.row
-        out := out ++ #[(s!"theme.strip:{k.label}", G.pt ⟨cr.x + x0, y, n, 1⟩),
-          (s!"theme.strip:{k.label}.minus", G.pt ⟨cr.x + minus, y, 1, 1⟩),
-          (s!"theme.strip:{k.label}.plus", G.pt ⟨cr.x + plus, y, 1, 1⟩)]
+        out := out ++ #[(s!"theme.strip:{k.label}", G.ptL ⟨cr.x + x0, y, n, 1⟩),
+          (s!"theme.strip:{k.label}.minus", G.ptL ⟨cr.x + minus, y, 1, 1⟩),
+          (s!"theme.strip:{k.label}.plus", G.ptL ⟨cr.x + plus, y, 1, 1⟩)]
   if !rg.tray.isEmpty then
     for (row, x, sd) in chips rg.tray.w do
       if row ≥ rg.tray.h then continue

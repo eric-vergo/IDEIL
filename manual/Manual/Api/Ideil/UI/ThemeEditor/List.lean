@@ -32,6 +32,10 @@ tag := "api-Ideil.UI.ThemeEditor.List-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.listTop}
 
+{apiDecl Ideil.UI.ThemeEditor.listSub}
+
+{apiDecl Ideil.UI.ThemeEditor.listRowPt}
+
 {apiDecl Ideil.UI.ThemeEditor.selRowY?}
 
 {apiDecl Ideil.UI.ThemeEditor.rowAt?}

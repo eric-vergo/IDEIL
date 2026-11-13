@@ -44,6 +44,19 @@ def listTop (s : State) (rg : Regions) : Nat :=
       then top - 1 else top
     min top maxTop
 
+/-- The points of the list's first row scrolled out above the list (GUI, by the wheel): 0 unless
+the wheel holds the list, and 0 at the last page (`RowScroll` keeps the position there). -/
+def listSub (s : State) (rg : Regions) : Nat :=
+  let te := s.cur.themeEd
+  let rs := rows te.page
+  let maxTop := rs.size - min rs.size (max rg.list.h 1)
+  match te.wheelTop? with
+  | some t => if s.pxGeom.isSome && t < maxTop then te.wheelSub else 0
+  | none => 0
+
+/-- The row height of the list in points in the GUI (a cell's height, whole points). -/
+def listRowPt (s : State) : Nat := ((s.pxGeom.map (·.cellH)).getD 1800) / 100
+
 /-- The screen row of the selected row (`none`: not in view). -/
 def selRowY? (s : State) (rg : Regions) : Option Nat :=
   let te := s.cur.themeEd
