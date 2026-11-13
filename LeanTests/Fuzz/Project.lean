@@ -260,7 +260,8 @@ private def settingsRecipe : Target := .pure "settings-recipe"
         | (some r, bad) =>
           expect (ThemeFile.recipeOf r.toLines == (some r, #[]) &&
               hostile.all bad.contains && !r.toLines.any hostileLine) fun _ =>
-            s!"file recipe {("\n".intercalate r.toLines.toList).quote}, bad {bad}, hostile {hostile}"
+            s!"file recipe {("\n".intercalate r.toLines.toList).quote}, bad {bad}, " ++
+              s!"hostile {hostile}"
         | (none, bad) => expect bad.isEmpty fun _ => s!"no header but bad lines {bad}"]
 
 /-- A whole theme file with a recipe: read, write, read gives the same slot lines and recipe,
