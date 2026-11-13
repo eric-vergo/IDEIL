@@ -37,9 +37,22 @@ TH15 and FE6, decision 81 (no colour-blindness view).
       `c/ideil_gui_appear.c`, `Backend.systemLight`, `Loop.appearanceEvents`, the script step
       `appearance light|dark`, probe keys `theme`, `follow`, `appearance`, `themepair`; launch
       from the file's `#@ follow = on`.
-- [x] 5a. Stub checks (`IDEIL_TH9_ONLY=1`: 72 / 0).
+- [x] 5a. Stub checks (`IDEIL_TH9_ONLY=1`: 84 / 0 with the GUI, loop and timing checks).
+- [x] 5b. GUI: a defect found and fixed: an embed's tiles ran past the embed (BUGS QA10-TH9-01;
+      `PxFrame.embedTiles`; the check fails without the cut). Hidden run of
+      `tests/gui/th9_pair_follow.txt` passes (web page `prefers-color-scheme` follows); registered
+      in `scripts/gui-smoke.sh` (flow `th9_pair`). `tests/scenarios/TH9_theme_pair.txt` passes.
+      Golden `theme_designer` regenerated (toolbar row and Pair control only; every other 0 px);
+      hit digest row 25 re-baselined (32 other rows unchanged). `theme_mouse` hidden run passes.
+- [x] 5c. Timing (timing lock, load 16.8): 1440 × 900: seed nudge with the Pair view 6.1 / 7.6 ms
+      (one preview 3.9 / 5.0; the other mode's derive 0.19, its draw and resolve 1.9), the light
+      background 14.3 / 28.5 (one preview 15.7 / 28.9), window frame two embeds 1.18, one 1.09,
+      live resize 4.4 / 4.6; 2560 × 1440: nudge 7.2 / 12.9 (one 5.5 / 8.9), frame 2.5 / 2.4,
+      live 6.7 / 10.3. Over the 4 ms budget: the nudge with two previews at both sizes, live
+      resize; not hidden.
+- [x] 6. Docs: FEATURES rows, coverage map, guide, architecture chapter, THEMES.md, QA-GUI.md,
+      decision file, BUGS row, API pages, command reference, purity chapter.
 
 ## Resume notes
 
-- Next: GUI checks and timing in `ThPair.runAll` / `runTiming`; the hidden GUI script
-  (`tests/gui/th9_pair_follow.txt`); the pty scenario; docs; gate.
+- Next: the quick gate (take a slot), main merged, rebuild, own tests.

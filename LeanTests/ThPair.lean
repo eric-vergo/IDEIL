@@ -497,8 +497,8 @@ against the record's budgets (section 14): a seed nudge with the Pair view (both
 other mode derived again and drawn) and with one preview, a nudge of the shown mode's own
 background (the other preview kept) with both and with one preview, the window frame with two
 embeds and with one, the live resize with both, and the parts of the difference (the other mode
-derived again, its scene drawn and resolved). Reported with the load average; no budget fails the check (the end of the
-round re-measures on a quiet machine). -/
+derived again, its scene drawn and resolved). Reported with the load average; no budget fails the
+check (the end of the round re-measures on a quiet machine). -/
 def runTiming (ck : Check) : IO Unit := do
   let mut lines : Array String := #[]
   for (w, h) in #[(1440, 900), (2560, 1440)] do

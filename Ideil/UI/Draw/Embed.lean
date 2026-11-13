@@ -42,8 +42,8 @@ def designerEmbed (s : State) (l : Layout := layout s) : Option Embed := do
            frame := c.shown }
 
 /-- The Pair view's second embed: the scene in the other mode (`ThemeEditorState.other?`, resolved
-with that mode's own palette) at the second preview's corner, the first preview's size; `none` without the Pair view,
-outside the GUI with pixel chrome or before it is drawn. -/
+with that mode's own palette) at the second preview's corner, the first preview's size; `none`
+without the Pair view, outside the GUI with pixel chrome or before it is drawn. -/
 def otherEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   if s.cur.kind != .themeEditor || s.frontEnd != .gui then none
   let c ← s.cur.themeEd.preview
