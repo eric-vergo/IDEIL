@@ -39,6 +39,13 @@ Spec: `docs/PLAN-7.md` §3.3 EN8 (SCALE-PNT-4).
 ## Gate
 
 - `61c58e6b`: runtime IO through `Ideil.Rt.IO.readBytes` and `ConfigDir.canonical` (the purity gate).
+- Landing round 1: main `6718e57a` merged (`5ebcbaa3`; conflicts in `BUGS.md`, `lakefile.lean` and the import
+  block of `manual/Manual/Architecture/Project.lean`, both sides kept in each), then main `4d93b368` (no
+  conflicts); generated files regenerated. `--wfail` build and test executables pass; `ideil-gui-test` 3451
+  passed, 0 failed (every `FindReferences` check); `ideil-engine-test` alone 363 passed. `qa.sh --quick` (load
+  about 40): every stage ok except `engine-unit` (cut by its time limit under load; passes alone) and `fuzz`
+  (`web-location`: shown "/Ð%2F" for the site path "/%c3%90%2F", deterministic with seed 7; this branch changes
+  no web code, so the failure comes from main).
 - `4d502eba`: main `9bc7c18c` merged (conflicts only in the ledgers: both sides kept; `NonLean.lean` and the API
   pages regenerated).
 - `qa.sh --quick` on the merged tree (load 50–140): every stage ok except `engine-unit` and `pty`, both cut by
