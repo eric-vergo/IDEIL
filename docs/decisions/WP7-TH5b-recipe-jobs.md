@@ -21,7 +21,7 @@ in `App/Jobs.lean`), `ThemePreview.kick`, `ThemeEditor/Edit.lean` (`recipeNow?`,
   know whether the file has a recipe. Rejected.
 - *Read the recipe at start-up*: the start-up path would pay a derive for a recipe only the
   designer uses. Start-up still reads the slot lines only (`ThemeFile.choose`, unchanged; measured
-  0.95 ms median for a Dark 2026 file without a recipe, 1.04 ms with one, load 14 to 18).
+  0.85 ms median for a Dark 2026 file without a recipe, 0.93 ms with one, load 10.8).
 
 ## 2. An edit made before the recipe arrives is kept and applied when it does
 
@@ -58,9 +58,10 @@ in `App/Jobs.lean`), `ThemePreview.kick`, `ThemeEditor/Edit.lean` (`recipeNow?`,
   environment only (the snapshot holds the spec), Fix reads the spec the designer holds, and a pin
   computes its other mode's value for that slot alone (`ThemeRecipe.styleAt`: the environment's
   tints and the backgrounds only of the slots it depends on; equal to `derive`'s for every slot, both
-  modes, four recipes). Measured, compiled, under the timing lock (load 17.8): every designer key and
-  click 1.4 to 5.0 ms median, worst p95 7.4 ms (`f` that fixes); the first colour edit 1.1 ms with
-  the recipe, 0.02 ms while it is prepared (before: 152.7 ms).
+  modes, four recipes). Measured, compiled, under the timing lock (load 10.8): every designer key and
+  click 1.3 to 4.7 ms median, worst p95 4.9 ms (`a` fixing the Terminal page); the first colour
+  edit 1.05 ms median with the recipe, 0.01 ms while it is prepared (before: the fit and a whole
+  derive, 143.3 ms median).
 
 ## Defaults taken, pending the owner's review
 

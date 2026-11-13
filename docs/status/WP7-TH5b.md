@@ -38,9 +38,19 @@ Spec: the task brief (no block in `docs/PLAN-7.md`). Decision file:
       `a` on Dark 2026, timing), `tests/scenarios/TH5b_theme_recipe_restart.txt`; the theme tests
       that edit before the recipe feed its answer (`LeanTests.Support.withRecipe`). `ideil-test`
       1078 / 0, `ideil-gui-test` 4096 / 0, th-only 75 / 0, the scenario passes.
-      Timing (compiled, timing lock, load 17.8): every designer key and click 1.4 to 5.0 ms median,
-      worst p95 7.4 ms; first colour edit 1.10 ms (recipe ready), 0.02 ms (being prepared); before:
-      152.7 ms; start-up read 0.94 ms (no recipe) / 1.04 ms (with), code unchanged.
+      Timing (compiled, timing lock, load 10.8): every designer key and click 1.3 to 4.7 ms median,
+      worst p95 4.9 ms; first colour edit 1.05 ms (recipe ready), 0.01 ms (being prepared); before:
+      143.3 ms; start-up read 0.85 ms (no recipe) / 0.93 ms (with), code unchanged.
 - [x] 5. Docs: guide, themes chapter, THEMES.md, FEATURES row, coverage row, decision file, BUGS
       (QA10-TH5-02 closed; QA10-TH5b-01 to 04), API pages.
-- [ ] 6. Gate: `qa.sh --quick`; main merged; rebuild; own tests again.
+- [x] 6. Gate: main (`f2a088d5`) merged at `d51ad28b`: `qa.sh --quick` QA PASS (1057 s; unit,
+      gui-test and gui-test-home passed on their retry: other packages' timing checks under load).
+      Main (`c5d22788`, EN9) merged at `5e606342` (only shared ledgers overlap): purity chapter and
+      API pages unchanged; build `--wfail` with the test executables; `ideil-test` 1078 / 0,
+      `ideil-gui-test` 4128 / 0, scenarios TH5b, 72, 129 pass; `qa.sh --quick` QA PASS (371 s;
+      th-provenance passed on its retry: this package's timing check, contended mid-stretch, so an
+      over-budget stretch is now measured once more, each row keeping its better run).
+
+Not run (end-of-round batch, by the rules of this run): `accept.sh`, the goldens, the GUI scripts,
+a hand test in the GUI. The parent was not built to run the new scenario on it (it fails there by
+construction: the parent's Save writes no `#@` line).
