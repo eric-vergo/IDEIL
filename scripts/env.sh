@@ -31,7 +31,10 @@ ideil_toolchain_dir() {
 if [ "$(uname -s)" = "Darwin" ]; then
   export ELAN_HOME="${ELAN_HOME:-$HOME/.elan}"
   case ":$PATH:" in *":$ELAN_HOME/bin:"*) ;; *) export PATH="$ELAN_HOME/bin:$PATH" ;; esac
-  IDEIL_SUITE_TOOLCHAIN="$(tr -d '[:space:]' <"$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lean-toolchain")"
+  # this file's folder: BASH_SOURCE in bash, the zsh prompt escape %x when sourced from zsh
+  _ideil_env="${BASH_SOURCE[0]:-${(%):-%x}}"
+  IDEIL_SUITE_TOOLCHAIN="$(tr -d '[:space:]' <"$(cd "$(dirname "$_ideil_env")/.." && pwd)/lean-toolchain")"
+  unset _ideil_env
   export IDEIL_SUITE_TOOLCHAIN
   if IDEIL_SUITE_TOOLCHAIN_DIR="$(ideil_toolchain_dir "$IDEIL_SUITE_TOOLCHAIN")"; then
     export IDEIL_SUITE_TOOLCHAIN_DIR
