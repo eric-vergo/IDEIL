@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Lean.Data.Json
 import Ideil.Project.Workspace
 import Ideil.Project.ConfigDir
+import Ideil.Project.DefaultTarget
 import Ideil.Rt.IO
 import Ideil.Core.Path
 
@@ -41,6 +42,11 @@ precompiled libraries starts from the record only for an engine that cannot load
 (the static worker, `Ideil.Engine.Embedded.Plugins`): for one that can, a missing library changes
 what elaboration does (`docs/decisions/WP7-EN5b-lake-reuse.md`).
 
+When `setup-file` reports imports that are not built, the warning names the first unbuilt module
+(`firstUnbuilt?`) and says how to build it (`notBuiltMessage`): Build (F7) when a plain
+`lake build` builds it, else `lake build <Module>` (`Ideil.Project.DefaultTarget`). The same text
+arrives late, through `checkFile`, for a file whose engine started from the project record.
+
 `setup-file`'s `options` (the lakefile's `leanOptions` for the file's package and library) are
 kept (`SetupResult.options`): the engines elaborate with them, as Lean's server does. The lookup's
 Lake runs use `lookupThreads` threads unless `LEAN_NUM_THREADS` is set.
@@ -75,7 +81,7 @@ structure SetupResult where
   options : String := "{}"
   /-- `setup-file` / `printenv` / `project` (the project record) / `none`. -/
   source : String := "none"
-  /-- Problem for the user (e.g. "imports not built: run build (F7)"). -/
+  /-- Problem for the user (e.g. "imports not built: A.B; run build (F7)"). -/
   warning? : Option String := none
   /-- Lake's `LEAN_SRC_PATH` (package and dependency source directories) for
   go-to-definition (`Ideil.Engine.SrcPath`); `#[]` when Lake failed. -/
@@ -329,8 +335,64 @@ def lakeFor (ws : Workspace) : IO System.FilePath := do
   if let some l ← lakeOverride.get then return l
   return (← binDir (some ws)) / "lake"
 
-/-- The warning when `setup-file` reports imports that are not built (its exit code 3). -/
+/-- The warning when `setup-file` reports imports that are not built (its exit code 3) and the
+module cannot be named. -/
 def notBuiltWarning : String := "imports not built: run build (F7)"
+
+/-- The warning for imports that are not built, naming module `m?` (`firstUnbuilt?`): Build (F7)
+when `lake build` builds it (`inDefault? = some true`); `lake build <m>` when it is outside the
+default target, or when that is not known (the explicit command is right in every case). -/
+def notBuiltMessage (m? : Option String) (inDefault? : Option Bool) : String :=
+  match m?, inDefault? with
+  | none, _ => notBuiltWarning
+  | some m, some true => s!"imports not built: {m}; run build (F7)"
+  | some m, some false =>
+    s!"imports not built: {m} is outside the default target; run lake build {m}"
+  | some m, none => s!"imports not built: {m}; run lake build {m}"
+
+/-- The modules Lake reports out of date in a `--no-build` run's output: the `M` of each
+`✖ [i/n] Building M` line, in order, once each. -/
+def lakeUnbuilt (out : String) : Array String := Id.run do
+  let mut ms := #[]
+  for l in out.splitOn "\n" do
+    let l := l.trimAscii.toString
+    unless l.startsWith "✖" do continue
+    match l.splitOn "] Building " with
+    | [_, m] =>
+      let m := (m.trimAscii.toString.splitOn " ").headD ""
+      if !m.isEmpty && !ms.contains m then ms := ms.push m
+    | _ => pure ()
+  return ms
+
+/-- The first module the file at `file` imports that is not built: the first of its direct
+imports with no `.olean` in the project's library directories (`projectLibDirs`) or the
+toolchain's, else the first that Lake's output (`lakeOut`, `lakeUnbuilt`) reports out of date,
+else the first module Lake reports. -/
+def firstUnbuilt? (ws : Workspace) (file : System.FilePath) (lakeOut : String) :
+    IO (Option String) := do
+  let text ← try Ideil.Rt.IO.readFile file catch _ => pure ""
+  let imps ← DefaultTarget.importsOf text file.toString
+  let tcLib := (← binDir (some ws)).parent.map (· / "lib" / "lean")
+  let libs := (← projectLibDirs ws) ++ tcLib.toArray
+  for m in imps do
+    let built ← libs.anyM fun d =>
+      Ideil.Rt.IO.fileExists ((DefaultTarget.moduleFile d m).withExtension "olean")
+    if !built then return some m
+  let reported := lakeUnbuilt lakeOut
+  if let some m := imps.find? reported.contains then return some m
+  return reported[0]?
+
+/-- The warning for `file`'s unbuilt imports (`notBuiltMessage`): the module named, and whether
+F7 builds it (`DefaultTarget.inDefault?`, for a module of the root package only). -/
+def notBuiltFor (ws : Workspace) (file : System.FilePath) (lakeOut : String) : IO String := do
+  let m? ← try firstUnbuilt? ws file lakeOut catch _ => pure none
+  let inDef ← match m? with
+    | some m =>
+      if ← Ideil.Rt.IO.fileExists (DefaultTarget.moduleFile ws.root m) then
+        try DefaultTarget.inDefault? ws m catch _ => pure none
+      else pure none
+    | none => pure none
+  return notBuiltMessage m? inDef
 
 /-- `lake --no-build setup-file <file>` alone: the `.olean` roots of the file's imports and the
 shared libraries they need, or a result holding only a warning (not built, failed, timed out, bad
@@ -346,7 +408,8 @@ def runSetupFile (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat
     match parseSetupFile out with
     | .ok r => return r
     | .error e => return { warning? := some s!"lake setup-file: bad output ({e})" }
-  | some (3, _, _) => return { warning? := some notBuiltWarning }
+  | some (3, out, err) =>
+    return { warning? := some (← notBuiltFor ws file (out ++ "\n" ++ err)) }
   | some (c, out, err) =>
     return { warning? := some s!"lake setup-file failed ({c}): {lastLines (out ++ err)}" }
   | none => return { warning? := some s!"lake setup-file timed out after {timeoutMs / 1000} s" }

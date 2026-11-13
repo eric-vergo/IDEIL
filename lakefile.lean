@@ -863,6 +863,10 @@ test_libs
   -- BP4 begin
   | CodeSiteUiTests CodeSiteUi  -- the generated blueprint site (`ideil-gui-test`)
   -- BP4 end
+  -- BP7 begin
+  | NotBuiltImportsTests NotBuiltImports  -- the named "imports not built" warning (engine suite)
+  | BlueprintFoldersTests BlueprintFolders  -- Verso and LaTeX blueprint folders (`ideil-gui-test`)
+  -- BP7 end
   -- LB3 begin
   | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end

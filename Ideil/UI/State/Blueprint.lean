@@ -33,6 +33,9 @@ structure BlueprintUpdate where
   outExists? : Option Bool := none
   /-- A blueprint build finished (once per run: its `seq`). -/
   finished? : Option BlueprintFinished := none
+  /-- The workspace has a LaTeX blueprint (leanblueprint's layout,
+  `Workspace.latexBlueprint?`) and no Verso one. -/
+  latex? : Option Bool := none
 deriving Repr, BEq, Inhabited
 
 /-- The blueprint as the reducer sees it (`State.blueprint`, mirrored by
@@ -40,6 +43,9 @@ deriving Repr, BEq, Inhabited
 structure BlueprintState where
   /-- The workspace has a Verso blueprint. -/
   detected : Bool := false
+  /-- The workspace has a LaTeX blueprint (leanblueprint) and no Verso one: IDEiL does not build
+  it (`latexMsg`); its Blueprint commands take the site generated from the compiled code. -/
+  latex : Bool := false
   /-- Its `_out/site/html-multi` directory (empty when none). -/
   outDir : String := ""
   /-- The preview server's URL while it runs. -/
@@ -67,8 +73,16 @@ def apply (b : BlueprintState) (u : BlueprintUpdate) : BlueprintState :=
   { b with detected := u.detected?.getD b.detected, outDir := u.outDir?.getD b.outDir,
            url? := u.url?.getD b.url?, serving := u.serving?.getD b.serving,
            building := u.building?.getD b.building, lastExit? := u.exit?.getD b.lastExit?,
-           outExists := u.outExists?.getD b.outExists,
+           outExists := u.outExists?.getD b.outExists, latex := u.latex?.getD b.latex,
            finished? := u.finished?.orElse fun _ => b.finished? }
+
+/-- What the Blueprint commands say on a workspace with a LaTeX blueprint (`latex`). -/
+def latexMsg : String :=
+  "This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it"
+
+/-- `latexMsg` as the trust prompt's first lines (a dialog line holds about 55 characters). -/
+def latexWhy : Array String :=
+  #["This project has a LaTeX blueprint (leanblueprint);", "IDEiL does not build it."]
 
 /-- The server's port (`8123` for `http://localhost:8123/`), read from its URL. -/
 def port? (b : BlueprintState) : Option Nat := b.url?.bind fun u =>

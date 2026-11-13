@@ -408,8 +408,8 @@ the record. `generator?` finds the `vbp`: `IDEIL_BLUEPRINT_GENERATOR`, beside ID
 else the project's own VersoBlueprint build.
 
 {api}`Ideil.UI.RunCodeSite` takes Blueprint: Open, Build, Rebuild (force) and Reveal before the
-Verso blueprint's handlers when the workspace has none (no blueprint detected, or the shell's check
-found that the detected `blueprint/` folder has no Verso generator), and Open Site Generated from
+Verso blueprint's handlers when the workspace has none (no Verso blueprint detected, or the shell's
+check found that the detected one has no Verso generator), and Open Site Generated from
 Code in any workspace. The jobs are `AppJob.codeSite` (a `blueprint` effect: it imports the
 project), `codeSiteCheck` (in process) and `serveCodeSite`, whose trust subject is the project, not
 the cache folder that holds the site; the server is the project's in-process one, so the web tab's

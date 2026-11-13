@@ -21,7 +21,9 @@ subprocess (`Ideil.Project.Setup`, `Ideil.Project.Build`).
 * `toolchainBin?`, `binDir`: the `bin/` of the toolchain a workspace asks for.
 * `parseToolchain`, `toolchainDir?`, `Workspace.toolchainProblem?`: a `lean-toolchain` that names
   no usable toolchain, and the one directory under `toolchains/` of one that does.
-* `Workspace.blueprint?`: the workspace's Verso blueprint, if any.
+* `Workspace.blueprint?`, `versoMarker?`: the workspace's Verso blueprint, if any.
+* `Workspace.latexBlueprint?`, `latexBlueprintAt?`, `LatexBlueprint.texFiles`: a LaTeX blueprint
+  in leanblueprint's layout (recognised, never built).
 
 ## Toolchain
 
@@ -190,14 +192,14 @@ def binDir (w? : Option Workspace) : IO System.FilePath := do
     if let some b ← toolchainBin? w then return b
   return (← Ideil.Rt.sysroot) / "bin"
 
-/-! ## Verso blueprint -/
+/-! ## Blueprints: Verso and LaTeX -/
 
 /-- A Verso blueprint in a workspace (`Workspace.blueprint?`). -/
 structure BlueprintInfo where
   /-- The workspace root (`lake exe vbp build` runs there). -/
   root : System.FilePath
-  /-- The marker that detected it: `BlueprintMain.lean` / `VbpMain.lean`, the `blueprint/`
-  directory, or `lake-manifest.json` when only the manifest names `VersoBlueprint`. -/
+  /-- The marker that detected it: `BlueprintMain.lean` / `VbpMain.lean` at the root, or
+  `lake-manifest.json` when only the manifest names `VersoBlueprint`. -/
   mainFile : System.FilePath
   /-- Where `vbp build` writes the site: `<root>/_out/site/html-multi`. -/
   outDir : System.FilePath
@@ -207,17 +209,90 @@ structure BlueprintInfo where
 def blueprintOutDir (root : System.FilePath) : System.FilePath :=
   root / "_out" / "site" / "html-multi"
 
-/-- The workspace's Verso blueprint, if any: `BlueprintMain.lean` or `VbpMain.lean`
-at the root, a `blueprint/` directory, or `"VersoBlueprint"` in `lake-manifest.json`. -/
-def Workspace.blueprint? (w : Workspace) : IO (Option BlueprintInfo) := do
-  let mk (m : System.FilePath) : BlueprintInfo :=
-    { root := w.root, mainFile := m, outDir := blueprintOutDir w.root }
+/-- The marker of a Verso blueprint in the project at `root`: `BlueprintMain.lean` or
+`VbpMain.lean` at the root, else `lake-manifest.json` when it names `"VersoBlueprint"`. A
+`blueprint/` folder alone is not one: a LaTeX blueprint (`latexBlueprintAt?`) has one too. -/
+def versoMarker? (root : System.FilePath) : IO (Option System.FilePath) := do
   for f in ["BlueprintMain.lean", "VbpMain.lean"] do
-    if ← Ideil.Rt.IO.fileExists (w.root / f) then return some (mk (w.root / f))
-  if ← Ideil.Rt.IO.isDir (w.root / "blueprint") then return some (mk (w.root / "blueprint"))
-  if ← Ideil.Rt.IO.fileExists w.manifest then
-    let text ← try Ideil.Rt.IO.readFile w.manifest catch _ => pure ""
-    if (text.splitOn "\"VersoBlueprint\"").length > 1 then return some (mk w.manifest)
+    if ← Ideil.Rt.IO.fileExists (root / f) then return some (root / f)
+  let manifest := root / "lake-manifest.json"
+  if ← Ideil.Rt.IO.fileExists manifest then
+    let text ← try Ideil.Rt.IO.readFile manifest catch _ => pure ""
+    if (text.splitOn "\"VersoBlueprint\"").length > 1 then return some manifest
   return none
+
+/-- The workspace's Verso blueprint, if any (`versoMarker?`). -/
+def Workspace.blueprint? (w : Workspace) : IO (Option BlueprintInfo) := do
+  let some m ← versoMarker? w.root | return none
+  return some { root := w.root, mainFile := m, outDir := blueprintOutDir w.root }
+
+/-- A LaTeX blueprint in leanblueprint's layout (`latexBlueprintAt?`): IDEiL does not build it;
+its TeX is what a generated site's LaTeX column reads. -/
+structure LatexBlueprint where
+  /-- The workspace root. -/
+  root : System.FilePath
+  /-- The blueprint folder: `<root>/blueprint`. -/
+  dir : System.FilePath
+  /-- Where its TeX lives: `<root>/blueprint/src`, or the folder itself when it has no `src/`. -/
+  srcDir : System.FilePath
+  /-- The file that identified it: one of `latexMarkers`, or a TeX file with a `\lean{…}`. -/
+  marker : System.FilePath
+  deriving Repr, Inhabited, BEq
+
+/-- The files of leanblueprint's layout in `blueprint/src/` (any one identifies the folder). -/
+def latexMarkers : Array String := #["web.tex", "plastex.cfg", "content.tex"]
+
+/-- At most this many TeX files are read when no marker file names the layout. -/
+def latexScanFiles : Nat := 64
+
+/-- TeX files larger than this are not read for a `\lean{` macro. -/
+def latexScanBytes : Nat := 4 * 1024 * 1024
+
+/-- The `.tex` files under `dir` (and one level of folders below it), sorted, at most `limit`.
+Symbolic links to folders are not followed. -/
+def texFilesIn (dir : System.FilePath) (limit : Nat := 10000) : IO (Array System.FilePath) := do
+  let names ← try Ideil.Rt.IO.listDir dir catch _ => pure #[]
+  let mut out := #[]
+  let mut subs := #[]
+  for n in names do
+    let p := dir / n
+    if n.endsWith ".tex" then out := out.push p
+    else if !n.startsWith "." then
+      if ← Ideil.Rt.IO.isRealDir p then subs := subs.push p
+  for d in subs do
+    for n in ← (try Ideil.Rt.IO.listDir d catch _ => pure #[]) do
+      if n.endsWith ".tex" then out := out.push (d / n)
+  return out.extract 0 limit
+
+/-- Whether TeX `text` uses leanblueprint's `\lean{…}` macro. -/
+def hasLeanMacro (text : String) : Bool := (text.splitOn "\\lean{").length > 1
+
+/-- The LaTeX blueprint of the project at `root`, if any: a `blueprint/` folder in
+leanblueprint's layout, one of `latexMarkers` in its `src/` (or in the folder itself), or else a
+TeX file there (`texFilesIn`, at most `latexScanFiles` files of at most `latexScanBytes`) with a
+`\lean{…}` macro. Only reads files: nothing of the project runs. -/
+def latexBlueprintAt? (root : System.FilePath) : IO (Option LatexBlueprint) := do
+  let dir := root / "blueprint"
+  unless ← Ideil.Rt.IO.isRealDir dir do return none
+  let srcDir := if ← Ideil.Rt.IO.isRealDir (dir / "src") then dir / "src" else dir
+  for m in latexMarkers do
+    if ← Ideil.Rt.IO.fileExists (srcDir / m) then
+      return some { root, dir, srcDir, marker := srcDir / m }
+  for f in ← texFilesIn srcDir latexScanFiles do
+    let small ← try pure (decide ((← Ideil.Rt.IO.stat f).size ≤ latexScanBytes))
+      catch _ => pure false
+    if !small then continue
+    let text ← try Ideil.Rt.IO.readFile f catch _ => pure ""
+    if hasLeanMacro text then return some { root, dir, srcDir, marker := f }
+  return none
+
+/-- The workspace's LaTeX blueprint, if any (`latexBlueprintAt?`). A workspace can have both a
+Verso blueprint and a LaTeX one; the Verso one is what Blueprint: Build builds. -/
+def Workspace.latexBlueprint? (w : Workspace) : IO (Option LatexBlueprint) :=
+  latexBlueprintAt? w.root
+
+/-- The TeX files of a LaTeX blueprint (`texFilesIn` its `srcDir`), sorted. -/
+def LatexBlueprint.texFiles (b : LatexBlueprint) : IO (Array System.FilePath) :=
+  texFilesIn b.srcDir
 
 end Ideil.Project

@@ -16,6 +16,7 @@ import Manual.Api.Ideil.Project.CacheDir
 import Manual.Api.Ideil.Project.CodeSite
 import Manual.Api.Ideil.Project.Config
 import Manual.Api.Ideil.Project.ConfigDir
+import Manual.Api.Ideil.Project.DefaultTarget
 import Manual.Api.Ideil.Project.Docs
 import Manual.Api.Ideil.Project.Document
 import Manual.Api.Ideil.Project.Engines
@@ -72,6 +73,8 @@ modules, with the title of each module's docstring:
   project without one
 * {ref "api-Ideil.Project.Config"}[`Ideil.Project.Config`] — UI config file
 * {ref "api-Ideil.Project.ConfigDir"}[`Ideil.Project.ConfigDir`] — Settings-file plumbing
+* {ref "api-Ideil.Project.DefaultTarget"}[`Ideil.Project.DefaultTarget`] — What a plain `lake build`
+  builds
 * {ref "api-Ideil.Project.Docs"}[`Ideil.Project.Docs`] — Where the IDEiL manual is
 * {ref "api-Ideil.Project.Document"}[`Ideil.Project.Document`] — Documents on disk: load and save
 * {ref "api-Ideil.Project.Engines"}[`Ideil.Project.Engines`] — Project-aware engine creation
@@ -122,6 +125,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Config}
 
 {include 1 Manual.Api.Ideil.Project.ConfigDir}
+
+{include 1 Manual.Api.Ideil.Project.DefaultTarget}
 
 {include 1 Manual.Api.Ideil.Project.Docs}
 
