@@ -1,8 +1,11 @@
 # IDEiL round 7: feel parity, trust, and reach
 
-**Approved by the owner on 2026-11-12.** Section 8 has no open points: the owner answered the last
-three on 2026-11-12 (decisions 32–35) and took decisions 36–49 later the same day (web tabs, git, testing,
-the node view, LeAnTeX names, the wheel, parallel agents), so everything in this file is decided. The approved overseer plan is `~/.claude/plans/federated-baking-widget.md` (its
+**Approved by the owner on 2026-11-12.** The owner answered the plan's last open points on 2026-11-12
+(decisions 32–35), took decisions 36–49 later the same day (web tabs, git, testing, the node view, LeAnTeX
+names, the wheel, parallel agents) and decisions 50–93 during the run (recovery, the engine, trust, the
+proofs, scrolling, the theme designer, the stats page, the disk image, the books, the toolchain); he also
+added features during the run, which section 3.12 specifies. Section 8 lists what is still to be put to
+him. The approved overseer plan is `~/.claude/plans/federated-baking-widget.md` (its
 sections "IDEiL Round 7 — plan for approval" and "Round 7 — decisions from the down-select", items 1–30); this file
 is the executable version, written from main `ffad17ac` on the research of `docs/research/round7/` (starting point
 `ROUND7-OPPORTUNITIES.md`) and brought in line with the owner's final answers and the first scale-test findings
@@ -25,21 +28,25 @@ The three are **Feel** (VS Code parity in layout, scrolling, pacing and latency,
 **Trust** (opening a project no longer runs its code unasked; the known findings fixed and the fixes proved) and
 **Reach** (lean-beam for new toolchains, blueprints for every project, a Lean TeX renderer, offline books,
 provenance a reader can check). The budget began as "You can have new agents run after the others complete. The
-budget is for agents at a single time" — five agents at once, each with one subagent; **decision 49 lifted that cap
-for the rest of the round**, and packages now run as soon as their dependencies are merged (section 4).
+budget is for agents at a single time" — five agents at once, each with one subagent; the owner's number now is
+**at most six package agents at once** (2026-11-13; decision 49's row), and a package runs when its dependencies are
+merged, its hot files are free and a place under the cap is open (section 4).
 
-### The decisions, compactly (1–22 from the down-select, 23–35 the answers to the plan's open points, 36–49 taken after the plan was written)
+### The decisions, compactly (1–22 from the down-select, 23–35 the answers to the plan's open points, 36–49 taken after the plan was written, 50–93 taken during the run)
+
+Where a later decision replaces an earlier one, the earlier row is rewritten to today's meaning and names the
+decision that replaced it.
 
 | # | Decision | What it means here |
 |---|---|---|
 | 1 | Shape: deep on all three | every track below has full depth; nothing is a token package |
-| 2 | Five agents at a time, each with a subagent; queue the rest (superseded by 49) | section 4 |
+| 2 | Agents at a time: five, each with a subagent, at first; replaced by decision 49 and then by the owner's cap of six (decision 49's row) | section 4 |
 | 3 | Point-first layout for the GUI only, ported from VS Code's splitview (MIT, credited in THIRD-PARTY and module docstrings); the terminal keeps cells | FE8–FE10 |
 | 4 | Workspace trust: a prompt on first open (Trust / Restricted for each new folder) | TR6–TR8 |
 | 5 | VS Code scroll and pacing defaults (50 pt a notch, Option × 5, smooth scrolling off, 120 Hz while moving, idle at zero CPU), **but no new Objective-C**; trackpad momentum may stay approximate | FE5, FE6, FE12; section 3.1 "Without new Objective-C" |
-| 6 | External engine via the FRO's lean-beam (4.36+ toolchains); older toolchains stay limited, with a clear message | EN1–EN4 |
+| 6 | External engine via the FRO's lean-beam for 4.36+ toolchains. Its second half ("older toolchains stay limited") is **replaced by decision 75**: older toolchains go through plain `lean --server` with the same client | EN1–EN4 |
 | 7 | Toolchain bump to 4.36 only after 4.36.0 stable, String-ordering audit first; for lean-beam work now, install the 4.36 toolchain via elan plus a small non-Mathlib 4.36 test project | EN1; nothing bumps IDEiL's own toolchain |
-| 8 | Bundle the Apache-licensed books (Theorem Proving in Lean, the Language Reference); the rest via a download Library, Mathematics in Lean first; FPIL waits on the author; Mechanics of Proof and the Hitchhiker's Guide are links; games user-download only (narrowed by 31) | LB1–LB4; section 3.6 licence table |
+| 8 | Bundle the Apache-licensed books; the rest via a download Library, Mathematics in Lean first; FPIL waits on the author; Mechanics of Proof and the Hitchhiker's Guide are links; games are links (narrowed by 31). **Narrowed by decision 86 for this round**: only the Language Reference is bundled; Theorem Proving in Lean is a Library link until a revision matching IDEiL's Lean version exists | LB1–LB4; section 3.6 licence table |
 | 9 | The TeX renderer in its own private repository (named by 27) | TX1–TX9; section 3.5 "The repository" |
 | 10 | Tooling stays Python and shell; no porting of gates or generators | no G-packages |
 | 11 | GMP / LGPL left to the release audit | out |
@@ -59,7 +66,7 @@ for the rest of the round**, and packages now run as soon as their dependencies 
 | 25 | Resize: VS Code's rule in both directions (scroll kept and clamped; the caret may leave the view) | FE4 |
 | 26 | Workspace trust and existing recent projects: **no migration** — each prompts on its next open | TR7 |
 | 27 | The renderer and its repository are named **LeAnTeX**: a private repository `eric-vergo/LeAnTeX`, created by the TX1 agent with `gh repo create --private` (approved), required by IDEiL as a dependency | TX1–TX9; section 3.5 |
-| 28 | LeAnTeX is **made public early**, once its parser and layout core pass the differential tests, so the public forks can depend on it; publishing is outward-facing: the package that reaches that point stops and the overseer asks the owner; the MIT notices for the KaTeX-derived parts are in place first. Until then fork work for build-time HTML stays on local branches | TX3, TX7; section 3.5 |
+| 28 | LeAnTeX is made public **after the end-of-round review**, not early (the owner, 2026-11-12, replacing "public once the parser and layout core pass the differential tests"); the overseer asks him at that point; the MIT notices for the KaTeX-derived parts are in place first; until then TX7's fork work stays on local branches and nothing public names LeAnTeX | TX7; section 3.5 |
 | 29 | Latency: gates use the app's own traces; the owner confirms feel by hand; no capture tool | FE1–FE3, FE6 |
 | 30 | The plan is approved (2026-11-12) | this file |
 | 31 | Games: links only this round | LB3 |
@@ -79,8 +86,52 @@ for the rest of the round**, and packages now run as soon as their dependencies 
 | 45 | *Reveal in Blueprint* keeps opening the chapter page | BP2 |
 | 46 | LeAnTeX: Lake package `leantex`, namespace `LeAnTeX`; the Noperthedron formula corpus stays local and uncommitted; the Rokicki corpus keeps its attribution | TX1–TX9; section 3.5 |
 | 47 | Web tabs, display: the path shown for IDEiL's own sites is percent-decoded (shown raw when decoding would give control or direction-changing characters); status messages show the site path too | TR3 (the toolbar, merged), FU1 (percent-decoding, the status messages) |
-| 48 | Wheel: over an unfocused editor group the wheel scrolls that group without moving focus; on image tabs it zooms; Shift-wheel scrolls sideways; Option-wheel is five times faster, in the terminal too; the trackpad factor is 1.25; the scroll constants are not user settings | FU1, on FE5's wheel path (merged) |
-| 49 | The cap on parallel agents is lifted for the rest of the round: scheduling follows the dependency graph (4.1) and the hot-file table (4.2) only | section 4, section 5 |
+| 48 | Wheel: over an unfocused editor group the wheel scrolls that group without moving focus; on image tabs it zooms; Shift-wheel scrolls sideways; Option-wheel is five times faster, in the terminal too; the trackpad factor is 1.25; the scroll constants are not user settings. **Decision 83 replaces it for one setting**: smooth scrolling, off by default | FU1 (merged); FE17 |
+| 49 | Parallel agents: the cap was lifted on 2026-11-12, then **set by the owner to at most six package agents at once** (2026-11-13: "Let's bring it down to six"); landings by the integrator and read-only design runs do not count; scheduling follows the dependency graph (4.1), the hot-file table (4.2) and that cap | section 4, section 5 |
+| 50 | Clean-up of the owner's home approved and done: the stray harness preference file deleted, `~/ideil-scratch` gone (its KaTeX checkout moved to LeAnTeX's git-ignored `.cache/katex-0.19.1`, where the tools look by default) | section 5 (no scratch folder in the home) |
+| 51 | Old `<file>.ideil-recover` copies beside files stay ignored (not read once) | TR4 |
+| 52 | Recovery copies also when there is no settings folder: in the per-user temp folder, never the shared `/tmp` ("wait, i changed my mind; lets do recovery copies") | TR4b |
+| 53 | Recovery like VS Code: copies flushed to the disk as they are written (power-cut safe) and restored automatically on the next start after a crash or a restart; unsaved files reopen with their content and a notice on each tab, never-saved scratch buffers included | TR15 |
+| 54 | Without a settings folder the copies stay in the per-user temp folder and cover crashes only | TR4b, TR15 |
+| 55 | The elaboration target ("within 1.1 × of `lean`") is measured against `lean` run with the language server's options, which is what VS Code runs ("VS Code's mode"); against plain `lean` the figure is reported beside it | EN5, EN7 (`scripts/elab-parity.sh --gate`), FE2's M11 row |
+| 56 | Lake lookup: reused across files — the first file of a project pays `lake setup-file`; later tabs start from the remembered project-wide path while the per-file check runs behind | EN5b |
+| 57 | Proofs are strict: the three standard axioms only (`propext`, `Classical.choice`, `Quot.sound`); no `native_decide`, no `bv_decide`, no marked exceptions | TR11's allow-list, TR12, TR13 |
+| 58 | The proofs chapter is its own part, "Proved Properties", after the API Reference, with live statements (the manual build depends on `proofs/`); every public theorem is listed and helpers are private | TR11, TR12, TR13 |
+| 59 | LeAnTeX: the layout fixtures (about 13 MB) stay committed; the LICENSE appendix keeps the Apache template line; its own fixed dash pattern; unknown colour names are passed through; the other defaults (scaled points, glyph advances from the fonts, optional line width for display-mode tags) stand | TX2, TX5 (merged) |
+| 60 | Manual source links point at the exact commit of the build when it is known, else `main`; the footer says the repository is private; the Credits wording for the KaTeX fonts stands | PV3, PV5 (merged) |
+| 61 | Attributes: strings inside `@[…]` keep the attribute colour; every comment kind inside gets the comment colour; no separate preview setting for docstrings inside attributes | TX9 (merged) |
+| 62 | The engine keeps `Elab.inServer` on (the same rules as VS Code's server) | EN5 (merged) |
+| 63 | Test gates: a defect the fuzzer finds in another package's file is recorded and marked known-open, and the stage stays green until the fix lands; fuzz seed 7 with 2,000 inputs per target; a child's output line over 16 MiB is cut with a marker | TR10, TR4 (merged) |
+| 64 | FU1's defaults stand: Option-wheel is five times faster also in full-screen terminal programs; messages about IDEiL's own sites show the site path, never the token; the shown location decodes path and fragment only; external addresses are shown raw | FU1 (merged) |
+| 65 | Clean-up approved and done: the crash reports and the one crash-reporter bookkeeping file left by FE3's VS Code test copy deleted; the preference file shared with the owner's VS Code left untouched | FE3 |
+| 66 | Workspace trust checks the folder where the code runs: the Lake root (engine, builds) or the repository top (git); the prompt names that folder (stricter than VS Code) | TR6, TR7 (merged) |
+| 67 | A trusted folder covers every folder below it, as in VS Code | TR6 (merged) |
+| 68 | Built sites from an untrusted folder are refused until it is trusted ("Refuse until trusted"); TR6's "allow viewing" is replaced | TR7 (merged); every flow that opens a project's site grants trust first |
+| 69 | In restricted mode, Delete to the Trash, opening a link in the browser and the terminal's viewer window keep working; with trust switched off, git status keeps ignoring submodule changes (decision 38) | TR6, TR7 (merged) |
+| 70 | Theme designer layout: **"Preview first"** (layout study variant 3, "For the color selection, variant 3 looks great"), chosen against the study's recommendation (Top tabs): a large preview of the whole app in the middle, a narrow list of the current page on the left, the selected value's card in the list column, a tray of seeds and the ladder along the bottom | TH5, TH6, TH15; `docs/research/round7/THEME-DESIGNER.md` |
+| 71 | The preview is drawn by the app's own drawing code from a sample state, so it cannot drift; pointing works on everything the app draws; the contrast check measures the pairs the app really draws. The owner accepted that the designer's interface arrives late in the round | TH13, TH14, TH5, TH15 |
+| 72 | Preview content: built-in sample scenes only, the same for everyone and repeatable in tests, never the user's own window | TH13 |
+| 73 | Designer extras: a count of contrast problems on each page tab, and in a value's card its contrast against every surface it is drawn on | TH5, TH6 |
+| 74 | Designer keys: `f` fixes the selected failure, `a` fixes all on the page, `F` runs Fit to theme | TH5, TH5b, TH7 |
+| 75 | Older toolchains are no longer limited ("Let's revert that decision"): projects on a toolchain older than 4.36 (other than the pinned 4.35.0, which keeps IDEiL's own engines) get hover, definition, references, completion and the other requests Lean's server answers through plain `lean --server`, with the same client as the lean-beam route and without Beam's extras; a request an old server does not answer switches that feature off with a message; a clear message only for what IDEiL's own engines alone offer (kernel check, verify, declaration status); tested on toolchains already installed (4.34.1 the main fixture, much older ones as sanity checks), no downloads. Replaces the second half of decision 6 | EN2, EN3 (merged), EN4 |
+| 76 | Narrow windows follow VS Code ("Let's duplicate vscode behavior"): the root row is laid out by the Code-OSS rule (panes overflow and are clipped, nothing is hidden automatically), the editor-group split stays proportional, and VS Code is followed wherever it has an equivalent; the infoview keeps the plan's table (no snap) | FE9, FE10 (merged) |
+| 77 | Engine worker: **"Ship it, verified, with fallback"** — the supervised worker runs on the installed 4.35.0 toolchain's shared runtime (as `lean` and VS Code's server do), so it loads the plugin libraries of projects with precompiled modules; it is the default; before it starts, the toolchain's runtime libraries are checked against the hashes recorded at build time, and on a mismatch or a missing library IDEiL falls back to the built-in engine with a clear one-time message | EN9 (merged) |
+| 78 | Scrolling details FE12 and FE13 left different from VS Code: **"All as VS Code"** — observed in VS Code first, then matched: the partly visible row under the last whole row is shown at rest; a press on a partly visible row reveals it; the completion list, the build output and the Library list scroll by points; the Welcome page's margin and the infoview's position across goal updates follow VS Code; every golden is re-baselined once | FE13b |
+| 79 | The documentation package DOC4 runs now | DOC4 |
+| 80 | Quitting with unsaved changes: **"As VS Code: no prompt"** — Quit (the menu, the key, macOS restarting) writes the recovery copies durably and exits; the next start restores every unsaved buffer with a notice on its tab; closing a single tab still asks; one setting brings the question on quit back | TR15 |
+| 81 | The theme designer's colour-blindness view: **none this round** — no matrices are derived or added; the Check page says the view is not available | TH17 dropped; TH7 builds no simulation code |
+| 82 | Terminal presets that use the terminal's own colours: **"Ask the terminal"** — the standard colour queries at start-up with a short time limit; replies are untrusted input parsed with bounds; terminals that do not answer stay "not measurable" | TH16 |
+| 83 | Smooth scrolling: **"Build it, off by default"** — one setting, as VS Code's `editor.smoothScrolling` (off unless switched on; wheel notches ease). Replaces decision 48 for this one setting | FE17 |
+| 84 | The workspace scan (Go to File, Find and Replace in Files, the sorry scan) and symbolic links: **"Inside the workspace only"** — links whose resolved targets stay inside the workspace are followed, with loop detection; nothing outside the workspace is listed, searched or rewritten (VS Code follows all links) | FX8 |
+| 85 | The two layout differences FE9 left: **"Match VS Code in both"** — a divider drag is measured from the point where the pointer was pressed; the bottom panel's automatic height is a third of the window. Built with decision 78, so the goldens change once | FE13b |
+| 86 | Theorem Proving in Lean in the bundle: **"Leave TPIL out for now"** — only the Lean Language Reference is bundled; TPIL is a link in the Library until a revision matching IDEiL's Lean version exists (it has no 4.35.0 revision; three Type Classes examples do not elaborate on 4.35.0). Narrows decision 8 | LB2, LB3's catalogue |
+| 87 | A site path shown in a web tab's toolbar or in a message falls back to its raw, encoded form also when the decoded text contains invisible formatting characters (zero-width space U+200B, word joiner U+2060, byte-order mark U+FEFF and their kin), not only control and bidirectional characters | FX8 |
+| 88 | A Lake project with no `lean-toolchain` file uses **elan's default toolchain, as VS Code and the command line do**; IDEiL reads the default and never changes it; when it is not IDEiL's own version the project runs through the external engine route and the status item names the toolchain. Replaces EN2's default (IDEiL's own toolchain by full path) | EN4 |
+| 89 | The verso-blueprint fork's old feature worktrees whose branches are fully merged into `sbs` are removed, each checked first (merged, no uncommitted files); unmerged ones stay and are reported; the artifact cache stays. Done by the overseer while no fork package runs | between BP4 and BP5 |
+| 90 | Delete dialogs in the Explorer: VS Code's wording and a Retry button on a failed permanent delete, with **Cancel selected** (the destructive button is never pre-selected: a deliberate difference from VS Code, for safety) | FX8 |
+| 91 | Frame rate on battery: **no cap, as VS Code** (macOS's Low Power Mode lowers the display rate system-wide); nothing is built | — |
+| 92 | raylib stays the graphics library ("nevermind, lets just use raylib"); nothing is ported; the pin stays strict as PV3 built it, and its mismatch message says what was expected, what was found and how to update the pin | FX8 (the message) |
+| 93 | `scripts/bootstrap.sh` installs the pinned toolchain and leaves the machine's default toolchain alone; it prints how to set the default for those who want it | FX8 |
 
 **Implied and uncontested:** the fix-regardless security set (SECURITY S-2 to S-6, S-8, S-9, S-11; HARDENING's
 linear glob and input caps); QoS classes for IDEiL's processes; the Documentation button; the node page for real
