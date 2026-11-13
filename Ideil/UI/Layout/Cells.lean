@@ -613,10 +613,15 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let mut tiles : Array PxTile := #[]
   -- the side bar has no tile: it is drawn in pixels (`PxSide`)
   -- each editor group: gutter and text together
+  -- the hundredths of a point of the editor card's height under `rows` whole rows from `y0` (its
+  -- bottom border's point kept): where the row after the last is drawn in part
+  let tailOf (y0 rows : Nat) : Nat :=
+    let room := (edBottom - min edBottom (y0 + 1)) * 100
+    min (room - min room (rows * ch)) (ch - min ch 1)
   let grp (gut txt : Rect) (n : String) : Option PxTile :=
     if gut.isEmpty && txt.isEmpty then none else
     some { src := ⟨gut.x, gut.y, gut.w + txt.w, max gut.h txt.h⟩, x := x gut.x, y := textTop,
-           name := n }
+           name := n, tail := tailOf textTop (max gut.h txt.h) }
   if let some t := grp l.gutter l.text "editor" then tiles := tiles.push t
   if let some t := grp l.gutter2 l.text2 "editor2" then tiles := tiles.push t
   -- the infoview: its title row in the tab band, the body under it
@@ -624,7 +629,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
     if inf.h > 1 then
       tiles :=
         tiles.push { src := ⟨inf.x, inf.y + 1, inf.w, inf.h - 1⟩, x := ix, y := tabTop + VsM.tabH,
-                     name := "infoview" }
+                     name := "infoview", tail := tailOf (tabTop + VsM.tabH) (inf.h - 1) }
   -- the tab strips, the breadcrumbs (`PxTabs`, `PxCrumbs`) and the title bar (`PxTitle`) are
   -- drawn in pixels too; the panel body is a tile
   if pH > 0 then

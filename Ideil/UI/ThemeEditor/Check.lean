@@ -196,11 +196,11 @@ def fixCheck (s : State) (i : Nat) : State × Array Cmd :=
   | none => (s.hintMsg "No failure to fix", #[])
 
 /-- The measured pairs with their ratios under `sp` (`pal`: the front end's palette of `sp`). -/
-def rescore (ps : Array Paint.Pair) (sp : ThemeSpec) (pal : Array UInt32) :
-    Array (Paint.Pair × Option Float) :=
+def rescore (ps : Array Paint.Pair) (sp : ThemeSpec) (pal : Array UInt32)
+    (term? : Option (Array UInt32) := none) : Array (Paint.Pair × Option Float) :=
   let sts := Paint.stylesOf sp
   ps.map fun p =>
-    (p, (ThemeCheck.coloursIn p sts pal).map fun (f, b) => Ideil.Core.Color.contrast f b)
+    (p, (ThemeCheck.coloursIn p sts pal term?).map fun (f, b) => Ideil.Core.Color.contrast f b)
 
 /-- The most passes Fix all makes over a page (a fix can move the surface of another ink). -/
 def fixAllPasses : Nat := 3
@@ -217,11 +217,12 @@ def fixAll (s : State) : State × Array Cmd :=
   | none => (s.hintMsg "The scenes are being measured; try again in a moment", #[])
   | some ps =>
     let fe := s.frontEnd
+    let term? := if fe == .terminal then s.termColors? else none
     let jobsIn (sp : ThemeSpec) :=
       let pal := ThemeCheck.palFor fe sp
-      let scored := rescore ps sp pal
-      let fs := failuresOn (ThemeCheck.failuresOf ps scored sp pal) te.page
-      ThemeCheck.joint fs scored sp pal
+      let scored := rescore ps sp pal term?
+      let fs := failuresOn (ThemeCheck.failuresOf ps scored sp pal term?) te.page
+      ThemeCheck.joint fs scored sp pal term?
     let jobs0 := jobsIn s.themeSpec
     if jobs0.isEmpty then (s.hintMsg s!"{te.page.label}: no failing pair", #[]) else
     match s.recipeNow? with

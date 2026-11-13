@@ -56,8 +56,8 @@ def jobs (s : State) (cmds : Array Cmd) (rounds : Nat := 4) : State := Id.run do
           some (update s (.app (.themePairs keys (runProbe ids size fe sp caps m))))
         | .io (.themeRecipe sp _ k) =>
           some (update s (.app (.themeRecipe k sp.designRecipe #[])))
-        | .io (.themeDepth ids size sp caps m k) =>
-          some (update s (.app (.themeDepth k (ThemeCheck.runDepth ids size sp caps m))))
+        | .io (.themeDepth ids size sp caps m term? k) =>
+          some (update s (.app (.themeDepth k (ThemeCheck.runDepth ids size sp caps m term?))))
         | _ => none
       if let some (s', c') := r then
         s := s'
@@ -287,7 +287,7 @@ def depthChecks (ck : Check) : IO Unit := do
   let g0 := openIn .dark2026 "px"
   let (g, cs) := feed g0 [key (.char '9'), key (.char 'q')]
   let issued := cs.filterMap fun
-    | .io (.themeDepth _ size _ caps _ _) => some (size, caps)
+    | .io (.themeDepth _ size _ caps _ _ _) => some (size, caps)
     | _ => none
   let g := go (jobs g cs) []
   let cap := ThemeEditor.probeLine g

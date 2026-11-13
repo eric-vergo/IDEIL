@@ -18,13 +18,15 @@ point scene with 18 point rows:
    125 (1.25 points a point), Option a notch 250; a stream of 240 notches moves monotonically and
    the position is always rows and the part of a row below them; a recorded trackpad swipe with its
    momentum tail replayed at 60 and at 120 frames a second travels the same distance;
-2. **frame**: at offset 0 the editor is a tile of the canvas, as before; at every offset of one row
-   height the editor is drawn by ops before the tiles marker (its rectangle as the clip, its rows at
-   the exact sub-point origin, the row after the text under them) and that row's cells are in
-   `Screen.extra`;
+2. **frame**: the pane's points under the text area's whole rows show the next line in part, at
+   rest too (VS Code's); at rest and at every offset of one row height the editor is drawn by ops
+   before the tiles marker (its rectangle, whole rows and those points, as the clip, its rows at the
+   exact sub-point origin, the rows after the text under them: two where the offset and the points
+   reach the second) and those rows' cells are in `Screen.extra`;
 3. **hit**: a press on any visible part of any drawn row, at every offset of one row height, puts
    the caret on the line drawn there (through the shell's hit map, `remapMouse`), the partly shown
-   bottom row included; the hit map gives the drawn row's cell;
+   bottom rows included, and scrolls a line shown in part whole into view (VS Code's reveal; a
+   whole line does not move); the hit map gives the drawn row's cell;
 4. **follow**: the caret (a clipped op on a row shown in part, the cursor elsewhere), a text
    cell's point, the formula images (their clip stays the text area) and the sliders (they do not
    move); a key reveals a caret on the row moved up under the top; the terminal UI scrolls by lines;
@@ -113,33 +115,41 @@ def inTiles (scr : Screen) (src : Rect) : Bool :=
 def frame (check : Check) : IO Unit := do
   let s0 := by_ base (18 * 3)
   let some (p, t) := editorTile s0 | check "pixel scroll: an editor tile" false ""
-  let f0 := frameOf s0
-  check "pixel scroll: at offset 0 the editor is a canvas tile, no tile ops, no extra row"
-    (s0.scrollSub == 0 && inTiles f0 t.src && f0.extra.isEmpty &&
-      !f0.chrome.any fun | .tile .. => true | _ => false) ""
   let r := p.tileRect t
   let h := (layout s0).text.h
+  let status := p.rowY.size - 1
+  -- the 900 point window leaves points under the text area's whole rows: the row after them is
+  -- drawn there in part at rest too, as VS Code draws the line its view cuts
+  check "pixel scroll: the editor's pane has points under its whole rows (less than a row)"
+    (t.tail > 0 && t.tail < 1800 && r.h == (h * 1800 + t.tail) / 100) s!"{t.tail}"
   let mut bad : Array String := #[]
-  for k in [1:18] do
+  for k in [0:18] do
     let s := by_ s0 k
     let f := frameOf s
     let some m := f.chrome.findIdx? (· == .tiles) | bad := bad.push s!"{k}: no marker"
     let under := f.chrome.extract 0 m
+    let ya : Int := Int.ofNat (t.y * 100 + t.src.h * 1800) - k * 100
+    -- a second row after the text when the offset and the points under the rows reach into it
+    let two := k * 100 + t.tail > 1800
     let want : Array ChromeOp :=
       #[.clip r.x r.y r.w r.h, .tile t.src.x t.src.y t.src.w t.src.h (t.x * 100)
           (Int.ofNat (t.y * 100) - k * 100),
-        .tile t.src.x (t.src.y + t.src.h) t.src.w 1 (t.x * 100)
-          (Int.ofNat (t.y * 100 + t.src.h * 1800) - k * 100), .unclip]
+        .tile t.src.x (t.src.y + t.src.h) t.src.w 1 (t.x * 100) ya] ++
+      (if two then #[ChromeOp.tile t.src.x status t.src.w 1 (t.x * 100) (ya + 1800)] else #[]) ++
+      #[.unclip]
     let ops := (List.range (under.size + 1 - min (under.size + 1) want.size)).any fun i =>
       under.extract i (i + want.size) == want
-    let line := s.scrollLine + h
-    let lineText := s!"def v{line} : Nat := {line}"
-    let after := f.extra.any fun (row, col, cells) =>
-      row == t.src.y + h && col == t.src.x &&
-        ((String.ofList (cells.toList.map (·.ch))).splitOn lineText).length == 2
+    let shows (row line : Nat) : Bool :=
+      let lineText := s!"def v{line} : Nat := {line}"
+      f.extra.any fun (rw, col, cells) =>
+        rw == row && col == t.src.x &&
+          ((String.ofList (cells.toList.map (·.ch))).splitOn lineText).length == 2
+    let after := shows (t.src.y + h) (s.scrollLine + h) &&
+      (!two || shows status (s.scrollLine + h + 1))
     if !(s.scrollSub == k * 100 && ops && !inTiles f t.src && after) then
       bad := bad.push s!"{k}: sub {s.scrollSub} ops {ops} tiles {inTiles f t.src} after {after}"
-  check "pixel scroll: at every offset of a row the editor is clip, tile, the row after, unclip"
+  check "pixel scroll: at rest and at every offset of a row the editor is clip, tile, the rows \
+      after (one, two where the offset and the points under the rows reach the second), unclip"
     bad.isEmpty s!"{bad}"
 
 /-- Part 3: presses at every offset of one row height on every drawn row. -/
@@ -154,9 +164,11 @@ def hits (check : Check) : IO Unit := do
   let mut bad : Array String := #[]
   let mut cells : Array String := #[]
   let mut presses := 0
+  let mut reveal : Array String := #[]
+  let view := h * 1800 + t.tail
   for k in [0:18] do
     let s := by_ s0 k
-    for row in [0:h + 1] do
+    for row in [0:h + 2] do
       -- the part of the drawn row inside the text area
       let top := r.y * 100 + row * 1800
       let top := if top ≥ k * 100 then top - k * 100 else 0
@@ -171,6 +183,12 @@ def hits (check : Check) : IO Unit := do
         presses := presses + 1
         if s'.buf.cur.line != s.scrollLine + row then
           bad := bad.push s!"offset {k} row {row} y {y}: line {s'.buf.cur.line}"
+        -- the line pressed is drawn whole after the press (VS Code reveals it); a whole one does
+        -- not move
+        let top := (s.scrollLine + row) * 1800
+        let whole (q : State) : Bool := top ≥ q.scrollPos && top + 1800 ≤ q.scrollPos + view
+        if !whole s' || (whole s && s'.scrollPos != s.scrollPos) then
+          reveal := reveal.push s!"offset {k} row {row}: {s.scrollPos} → {s'.scrollPos}"
         -- the hit map's cell: the drawn row, the last row for the part of the row after the text
         if hm.cellAt? x y true != some (l.text.x + 5, l.text.y + min row (h - 1)) then
           cells := cells.push s!"offset {k} row {row} y {y}: {hm.cellAt? x y true}"
@@ -178,6 +196,8 @@ def hits (check : Check) : IO Unit := do
     (bad.isEmpty && presses > 18 * h) s!"{bad.extract 0 6}"
   check "pixel scroll hit: the hit map gives the drawn row's cell" cells.isEmpty
     s!"{cells.extract 0 6}"
+  check "pixel scroll hit: a press on a line shown in part scrolls it whole into view, a press on \
+      a whole line does not scroll" reveal.isEmpty s!"{reveal.extract 0 6}"
 
 /-- The caret ops of a frame: a 2 point bar inside a clip. -/
 def partCaret (f : Screen) : Option (Nat × Nat) := Id.run do

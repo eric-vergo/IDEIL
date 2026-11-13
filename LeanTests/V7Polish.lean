@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.V6Pages
 import LeanTests.Support
+import Ideil.UI.Draw.Frame
 
 /-!
 # Visual and interaction leftovers
@@ -231,9 +232,15 @@ def sample (check : Check) : IO Unit := do
   let s := guiDocs 1440 900 #["/w/a.lean"]
   let te := (update (Command.run .openThemeEditor s).1 (.focus true)).1
   let te := (update (te.select (.slot .editor .fg)) (.focus true)).1
-  let fr := render te te.cols te.rows
+  -- the window's frame, the composed scene embedded in it: its cells and its ops' texts in the
+  -- preview
+  let fr := Draw.frame te
   let rg := te.themeRegions
-  let txt := (List.range rg.preview.h).map fun i => fr.rowText (rg.preview.y + i)
+  let p := (ThemeEditor.previewPt? te).getD {}
+  let txt := (List.range rg.preview.h).map (fun i => fr.rowText (rg.preview.y + i)) ++
+    (fr.chrome.filterMap fun
+      | .text x y t .. => if p.contains x y then some t else none
+      | _ => none).toList
   -- the preview's own pixel layer is the probe line and outlines: no copy of the scene's text
   let own := (PxThemeSample.ops te).filterMap fun | .text _ _ t .. => some t | _ => none
   check "V7 sample: the preview shows the scene's infoview and status bar, drawn by the app"

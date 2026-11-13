@@ -269,6 +269,9 @@ tag := "env-terminal"
   * `1`: leave the mouse to the terminal (its own selection), no mouse in IDEiL.
 * * `IDEIL_NO_ALT_SCREEN`
   * `1`: draw on the normal screen instead of the alternate one.
+* * `IDEIL_TERM_COLORS`
+  * `off`: do not ask the terminal for its colours at start-up (the theme designer then reports
+    contrast against the terminal's own colours as not measurable).
 :::
 
 # Blueprints

@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Term.ColorQuery
 
 /-!
 # Input decoding
@@ -16,9 +17,19 @@ terminal can say. The shells' own `Event` (`Ideil.UI.Event`) adds resize, window
 close, clock tick and async answers; `Event.ofInput` embeds an input event in it.
 The key-only API (`decodeOne`, `decodeAll`, `Decoder.feed`, `decodeString`) is kept
 through `InputEvent.toKey?`.
+
+The decoder also recognises what the terminal says back to IDEiL's own queries
+(`Ideil.Term.ColorQuery`): an OSC string (`ESC ]` and a digit, up to BEL or ST) and a device
+attributes answer (`CSI ? … c`, `CSI > … c`). Neither ever becomes an event: a colour answer is
+stored in the decoder while the query window is open (`Decoder.accept`), everything else is
+dropped. An unterminated OSC string that may still become a colour answer is kept across a read
+timeout instead of being flushed as keys, so an answer split across reads never arrives as typed
+text; with `Decoder.hold` (the attributes answer is outstanding) a bare `ESC ]` is kept too.
 -/
 
 namespace Ideil.Term
+
+open ColorQuery (Reply)
 
 /-- A decoded key, without its modifiers (see `Mods`). -/
 inductive Key where
@@ -142,10 +153,11 @@ structure Mouse where
   /-- (GUI) Where the pointer is inside its cell, in hundredths of the cell's width (0 from the
   terminal and scripted cells): a text press rounds to the nearest glyph boundary. -/
   frac : Nat := 0
-  /-- (GUI) The point is on the row a list scrolled by part of a row shows in part under its last
-  whole row: `row` is the last whole row's cell, and the event stands for the row after it (the
-  hit map's `nextRow`; false from the terminal and scripted cells). -/
-  nextRow : Bool := false
+  /-- (GUI) The point is on a row a list shows in part under its last whole row (scrolled by part of
+  a row, or its pane taller than its whole rows): `row` is the last whole row's cell, and the event
+  stands for the row this many after it (1 or 2; the hit map's `nextRow`; 0 from the terminal and
+  scripted cells). -/
+  nextRow : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- What the terminal's input decoder produces: a key with its modifiers, a mouse report or a
@@ -190,6 +202,8 @@ inductive StepEv where
   | ev (e : InputEvent) (rest : List UInt8)
   /-- Bytes that mean nothing were consumed; `rest` is what follows. -/
   | skip (rest : List UInt8)
+  /-- The terminal's answer to a query was consumed; `rest` is what follows. -/
+  | reply (r : Reply) (rest : List UInt8)
   /-- The input ends inside a sequence; more bytes are needed. -/
   | incomplete
 
@@ -281,21 +295,67 @@ private def utf8Len (b : UInt8) : Nat :=
   if b < 0x80 then 1 else if b &&& 0xe0 == 0xc0 then 2
   else if b &&& 0xf0 == 0xe0 then 3 else if b &&& 0xf8 == 0xf0 then 4 else 1
 
-/-- Decode one event. With `force`, never report `incomplete` (timeout flush). -/
-def decodeOneEv (force : Bool) : List UInt8 → StepEv
+/-- The bytes of an OSC string after `ESC ]`, up to its terminator: BEL or ST (`ESC \`), or the
+first byte that cannot be in one (a control, DEL, a byte above `0x7f`, an `ESC` not followed by
+`\`), at which decoding resumes; at most `ColorQuery.maxBody + 1` bytes are read. `none` when
+the input ends inside it. Returns (body, terminated, rest). -/
+private def scanOsc : List UInt8 → List UInt8 → Option (List UInt8 × Bool × List UInt8)
+  | acc, 0x07 :: rest => some (acc.reverse, true, rest)
+  | acc, 0x1b :: 0x5c :: rest => some (acc.reverse, true, rest)
+  | _, [0x1b] => none
+  | acc, b :: rest =>
+    if b < 0x20 || b ≥ 0x7f || acc.length > ColorQuery.maxBody then
+      some (acc.reverse, false, b :: rest)
+    else scanOsc (b :: acc) rest
+  | _, [] => none
+
+/-- Whether a CSI body may still become a device attributes answer: empty, or `?` or `>` then
+digits and `;`. -/
+private def isAttrsPrefix : List UInt8 → Bool
+  | b :: rest => (b == 0x3f || b == 0x3e) && rest.all fun c => (c ≥ 0x30 && c ≤ 0x39) || c == 0x3b
+  | [] => true
+
+/-- Decode an OSC string, `ESC ]` followed by a digit (`body` starts after the `]`). A terminated
+colour answer is a `reply`; anything else is dropped. When the input ends inside the string it
+is `incomplete`, also with `force` while it may still become a colour answer (so a split answer is
+never flushed as keys); with `force` and a body that cannot, it is dropped. -/
+private def oscStep (force : Bool) (body : List UInt8) : StepEv :=
+  match scanOsc [] body with
+  | some (b, true, rest) => .reply (ColorQuery.reply b) rest
+  | some (_, false, rest) => .reply .dropped rest
+  | none =>
+    if !force then .incomplete else
+    let b := body.filter (· != 0x1b)
+    if ColorQuery.isPrefix b then .incomplete else .reply .dropped []
+
+/-- Decode one event. With `force`, never report `incomplete` (timeout flush), except for an
+unfinished OSC string that may still become a colour answer and, with `hold`, a bare `ESC ]`. -/
+def decodeOneEv (force : Bool) (bs : List UInt8) (hold : Bool := false) : StepEv :=
+  match bs with
   | [] => .incomplete
   | 0x1b :: rest =>
     match rest with
     | [] => if force then .ev (.key .esc) [] else .incomplete
+    -- the terminal's answer to an OSC query (a digit after `ESC ]`); a bare `ESC ]` waits for
+    -- the next byte, so that an answer split right after it is still recognised
+    | [0x5d] => if force && !hold then .ev (.key (.char ']') { alt := true }) [] else .incomplete
+    | 0x5d :: b :: body =>
+      if b ≥ 0x30 && b ≤ 0x39 then oscStep force (b :: body)
+      else .ev (.key (.char ']') { alt := true }) (b :: body)
     | 0x5b :: body =>
       match splitCsi [] body with
-      | none => if force then .ev (.key .esc) rest else .incomplete
+      | none =>
+        -- with `hold`, an unfinished attributes answer (`?` or `>`, then digits and `;`)
+        if force && !(hold && isAttrsPrefix body) then .ev (.key .esc) rest else .incomplete
       | some (ps, fin, after) =>
         let params := utf8Lossy ps
         if params == "200" && fin == 0x7e then
           match findPasteEnd [] after with
           | some (content, after') => .ev (.key (.paste (utf8Lossy content))) after'
           | none => if force then .ev (.key (.paste (utf8Lossy after))) [] else .incomplete
+        -- a device attributes answer to IDEiL's query
+        else if fin == 0x63 && (params.startsWith "?" || params.startsWith ">") then
+          .reply .attrs after
         else match csiEvent params (Char.ofNat fin.toNat) with
           | some e => .ev e after
           | none => .skip after
@@ -332,24 +392,34 @@ def decodeOneEv (force : Bool) : List UInt8 → StepEv
         | some s => .ev (.key (.char (s.toList.headD '�'))) (all.drop n)
         | none => .ev (.key .unknown) rest
 
-/-- Decode as many events as possible; returns events and the undecoded tail. -/
-def decodeAllEv (force : Bool) (bs : List UInt8) : Array InputEvent × List UInt8 := Id.run do
+/-- Decode as many events as possible; returns the events, the terminal's answers and the
+undecoded tail (`hold`: as for `decodeOneEv`). -/
+def decodeAllRep (force : Bool) (bs : List UInt8) (hold : Bool := false) :
+    Array InputEvent × Array Reply × List UInt8 := Id.run do
   let mut evs := #[]
+  let mut reps := #[]
   let mut cur := bs
   -- every step consumes at least one byte, so `bs.length + 1` steps suffice
   for _ in [0:bs.length + 1] do
     if cur.isEmpty then break
-    match decodeOneEv force cur with
+    match decodeOneEv force cur hold with
     | .ev e rest => evs := evs.push e; cur := rest
     | .skip rest => cur := rest
+    | .reply r rest => reps := reps.push r; cur := rest
     | .incomplete => break
-  return (evs, cur)
+  return (evs, reps, cur)
+
+/-- Decode as many events as possible; returns events and the undecoded tail (the terminal's
+answers are consumed and left out). -/
+def decodeAllEv (force : Bool) (bs : List UInt8) : Array InputEvent × List UInt8 :=
+  let (evs, _, rest) := decodeAllRep force bs
+  (evs, rest)
 
 /-- Decode one key (legacy API): events without a key view are reported as `unknown`. -/
 def decodeOne (force : Bool) (bs : List UInt8) : Step :=
   match decodeOneEv force bs with
   | .ev e rest => .key (e.toKey?.getD .unknown) rest
-  | .skip rest => .key .unknown rest
+  | .skip rest | .reply _ rest => .key .unknown rest
   | .incomplete => .incomplete
 
 /-- Decode as many keys as possible; returns keys and the undecoded tail. -/
@@ -366,7 +436,32 @@ structure Decoder where
   so far, kept as a `ByteArray` and only the new chunk scanned for the end: re-decoding the whole
   `List` pending on every chunk would make a 2 MB paste quadratic. -/
   paste? : Option ByteArray := none
+  /-- Whether colour answers are stored (the query window is open). -/
+  accept : Bool := false
+  /-- Whether the terminal's attributes answer is outstanding: a bare `ESC ]` is then kept across
+  a read timeout (it may be the start of a colour answer). -/
+  hold : Bool := false
+  /-- Whether a device attributes answer arrived. -/
+  answered : Bool := false
+  /-- The colours the terminal answered while `accept` was on. -/
+  colors : ColorQuery.Store := {}
+  /-- With `hold`, the last read timeout flushed a bare `ESC` as the Esc key: if the next read
+  starts with `]` or `[`, it may be the rest of an answer split right after its `ESC`. -/
+  escFlushed : Bool := false
+  /-- `pending` starts with an `ESC` that was already delivered as the Esc key (`escFlushed`): it
+  only completes an answer of the terminal, and is dropped when the bytes turn out to be anything
+  else. -/
+  virtEsc : Bool := false
 deriving Inhabited
+
+/-- The decoder after the terminal's answers `rs`: colour answers stored while `accept` is on, an
+attributes answer noted (and `hold` ended); dropped strings change nothing. -/
+def Decoder.withReplies (d : Decoder) (rs : Array Reply) : Decoder :=
+  rs.foldl (init := d) fun d r =>
+    match r with
+    | .color i w => if d.accept then { d with colors := d.colors.set i w } else d
+    | .attrs => { d with answered := true, hold := false }
+    | .dropped => d
 
 private def pasteStart : List UInt8 := [0x1b, 0x5b, 0x32, 0x30, 0x30, 0x7e]
 private def pasteEndMark : ByteArray := ⟨#[0x1b, 0x5b, 0x32, 0x30, 0x31, 0x7e]⟩
@@ -380,6 +475,14 @@ private def findMark (b : ByteArray) (start : Nat) : Option Nat := Id.run do
       return some i
   return none
 
+/-- Whether bytes read right after a flushed `ESC` may be the rest of an answer of the terminal:
+`]` and a digit, `[` and `?` or `>`, or a lone `]` or `[`. -/
+private def startsAnswer : List UInt8 → Bool
+  | 0x5d :: b :: _ => b ≥ 0x30 && b ≤ 0x39
+  | 0x5b :: b :: _ => b == 0x3f || b == 0x3e
+  | [0x5d] | [0x5b] => true
+  | _ => false
+
 /-- Feed a chunk read from stdin. An empty chunk means the read timed out,
 which flushes any pending partial sequence (e.g. a bare `Esc`). -/
 partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Array InputEvent :=
@@ -387,29 +490,44 @@ partial def Decoder.feedEvents (d : Decoder) (chunk : ByteArray) : Decoder × Ar
   | some buf =>
     if chunk.isEmpty then
       -- a timeout flushes the paste received so far
-      ({}, #[.key (.paste (utf8Lossy buf.toList))])
+      ({ d with paste? := none, pending := [] }, #[.key (.paste (utf8Lossy buf.toList))])
     else
       let start := buf.size - min buf.size (pasteEndMark.size - 1)
       let buf := buf ++ chunk
       match findMark buf start with
-      | none => ({ paste? := some buf }, #[])
+      | none => ({ d with paste? := some buf }, #[])
       | some i =>
         let ev : InputEvent := .key (.paste (utf8Lossy (buf.extract 0 i).toList))
         let rest := buf.extract (i + pasteEndMark.size) buf.size
-        let (d', es) := ({} : Decoder).feedEvents rest
+        let (d', es) := { d with paste? := none, pending := [] }.feedEvents rest
         (d', #[ev] ++ es)
   | none =>
-  if chunk.isEmpty then
-    if d.pending.isEmpty then (d, #[])
-    else
-      let (es, rest) := decodeAllEv true d.pending
-      ({ pending := rest }, es)
+  let force := chunk.isEmpty
+  let bs := d.pending ++ chunk.toList
+  -- the rest of an answer split right after its `ESC`, which a read timeout flushed as Esc: it
+  -- is decoded behind a virtual `ESC` that completes an answer only and is dropped otherwise
+  let wasVirt := d.virtEsc
+  let virt := wasVirt || (!force && d.escFlushed && d.pending.isEmpty && startsAnswer bs)
+  let d := { d with escFlushed := false, virtEsc := false, pending := [] }
+  let (d, bs, held) := if !virt then (d, bs, false) else
+    let vs := if wasVirt then bs else 0x1b :: bs
+    match decodeOneEv force vs (d.hold && vs.length > 2) with
+    | .reply .dropped _ => (d, vs.drop 1, false)
+    | .reply r rest => (d.withReplies #[r], rest, false)
+    | .incomplete => ({ d with pending := vs, virtEsc := true }, [], true)
+    | _ => (d, vs.drop 1, false)
+  if held || bs.isEmpty then (d, #[]) else
+  let (es, rs, rest) := decodeAllRep force bs d.hold
+  if force then
+    -- a bare `ESC` flushed as Esc while an answer is outstanding
+    let flushedEsc := d.hold && bs.getLast? == some 0x1b && es.back? == some (.key .esc)
+    ({ d.withReplies rs with pending := rest, escFlushed := flushedEsc }, es)
   else
-    let (es, rest) := decodeAllEv false (d.pending ++ chunk.toList)
+    let d := d.withReplies rs
     -- an unfinished paste: switch to the `ByteArray` accumulator
     if rest.take pasteStart.length == pasteStart then
-      ({ paste? := some (ByteArray.mk (rest.drop pasteStart.length).toArray) }, es)
-    else ({ pending := rest }, es)
+      ({ d with paste? := some (ByteArray.mk (rest.drop pasteStart.length).toArray) }, es)
+    else ({ d with pending := rest }, es)
 
 /-- Key-only `feedEvents`. -/
 def Decoder.feed (d : Decoder) (chunk : ByteArray) : Decoder × Array Key :=

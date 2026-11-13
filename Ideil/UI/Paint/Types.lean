@@ -228,7 +228,17 @@ structure OpMark where
   /-- The element of the surface under it: the topmost earlier rect of the same pass under its
   centre, else the cell's background there, else the under-tile rect (its own for a fill). -/
   bgElem : Nat
+  /-- For an outline (a stroke), its line's thickness: it paints only that far inside its box's
+  edges; 0 for everything else, which paints its whole box. -/
+  edge : Nat := 0
 deriving BEq, Repr, Inhabited
+
+/-- Whether the op paints the place (`x`, `y`): inside its box, and for an outline within its
+line's thickness of the box's edges. -/
+def OpMark.hits (o : OpMark) (x y : Nat) : Bool :=
+  o.box.contains x y &&
+    (o.edge == 0 || x < o.box.x + o.edge || y < o.box.y + o.edge ||
+      x + o.edge ≥ o.box.x + o.box.w || y + o.edge ≥ o.box.y + o.box.h)
 
 /-- The owner of each element of a frame in the decode's element order (per cell, row by row, its
 shown background then its shown foreground; then the ops that carry a colour; then, in the GUI

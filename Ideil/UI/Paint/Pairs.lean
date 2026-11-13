@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Paint.Decode
 import Ideil.Core.Color
+import Ideil.Term.ColorQuery
 
 /-!
 # Paint provenance: the pairs
@@ -98,9 +99,15 @@ inductive Side
   | bg
 deriving BEq, Repr, Inhabited
 
+/-- Entry `i` of the terminal's reported colours (`#[fg, bg, ansi 0 … 15]`, palette words; an
+entry the terminal did not answer is 0, alpha 0: `Ideil.Term.ColorQuery.Store`). -/
+def termRgb? (term? : Option (Array UInt32)) (i : Nat) : Option Rgb :=
+  term?.bind fun t => t[i]?.bind fun w =>
+    if Ideil.Term.ColorQuery.isKnown w then some (ThemePalette.rgbOf w) else none
+
 /-- The 8-bit colour of a theme colour under the GUI palette `pal` for a role whose default is
 entry `dflt`; under a terminal (`pal` empty) only an explicit colour, or the terminal's reported
-colours `term?` (`#[fg, bg, ansi 0 … 15]`). -/
+colours `term?` (`termRgb?`). -/
 def colorRgb? (pal : Array UInt32) (term? : Option (Array UInt32)) (c : Color) (dflt : Nat) :
     Option Rgb :=
   if !pal.isEmpty then some (ThemePalette.rgbOf (ThemePalette.wordIn pal c dflt)) else
@@ -110,11 +117,10 @@ def colorRgb? (pal : Array UInt32) (term? : Option (Array UInt32)) (c : Color) (
     if n ≥ 16 then
       let (r, g, b) := Ansi.idxRgb (n % 256)
       some ⟨r.toUInt8, g.toUInt8, b.toUInt8⟩
-    else term?.bind fun t => t[2 + n]?.map ThemePalette.rgbOf
-  | .std n => term?.bind fun t => t[2 + n % 8]?.map ThemePalette.rgbOf
-  | .bright n => term?.bind fun t => t[10 + n % 8]?.map ThemePalette.rgbOf
-  | .default => term?.bind fun t => t[if dflt == ThemePalette.defaultFg then 0 else 1]?.map
-      ThemePalette.rgbOf
+    else termRgb? term? (2 + n)
+  | .std n => termRgb? term? (2 + n % 8)
+  | .bright n => termRgb? term? (10 + n % 8)
+  | .default => termRgb? term? (if dflt == ThemePalette.defaultFg then 0 else 1)
 
 /-- The colour a paint has under the spec `sp` (its styles in `ThemeSlot.all` order, `sts`) and
 the palette `pal` (empty in the terminal): a slot's current value; the palette's default or ANSI
@@ -150,5 +156,11 @@ def Pair.ratio (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
 /-- Whether a pair can be measured (neither side computed nor the terminal's unknown colour). -/
 def Pair.measurable (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
     (term? : Option (Array UInt32) := none) : Bool := (p.ratio sp pal term?).isSome
+
+/-- Whether the pair is measured only thanks to the terminal's reported colours `term?`: it has a
+ratio with them and none without. -/
+def Pair.termMeasured (p : Pair) (sp : ThemeSpec) (pal : Array UInt32)
+    (term? : Option (Array UInt32)) : Bool :=
+  term?.isSome && (p.ratio sp pal none).isNone && (p.ratio sp pal term?).isSome
 
 end Ideil.UI.Paint

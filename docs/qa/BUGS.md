@@ -784,6 +784,7 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 <!-- FE6 end -->
 <!-- FE13 begin -->
 | QA10-FE1301 | P3 | **fixed (FE13, `PaneScroll` "pane scroll welcome: a notch is 50 points over the page's rows")**. With pixel chrome the Welcome page's wheel stopped at the cell grid's last page (rows less the cell rows of the area), but the page is drawn in points with taller rows, so a page with many recent files could not be scrolled to its last rows | the GUI, thirty recent files, Welcome, the wheel down over the page | the page scrolls until its last row shows | the page does not move (its rows fit in the cells) | `LeanTests/PaneScroll.lean` (`welcome`); `Welcome.maxTop` |
+| QA10-FE13b01 | P3 | **fixed (FE13b, `PaneScroll` "pane scroll welcome: at its end the last row ends at the page's bottom")**. With pixel chrome a wheel event over the Welcome page between two rows (a blank row, a heading, the margin) was dropped: the hit map gives such a point no cell, and the page's mouse handler took only events whose cell was in the page's area, so once the page had scrolled the pointer onto a gap the wheel stopped. The wheel is now the page's anywhere in its rectangle in points (`State.welcomeMouse`). |
 <!-- FE13 end -->
 <!-- FU1 begin -->
 | QA10-FU101 | P2 | **fixed (FU1, `Wheel` "wheel over the other group: …")**. The wheel over the editor group without the focus focuses it before scrolling it (VS Code scrolls it and leaves the focus); the caret and selection the user was working with lose the focus | split the editor, select text in one group, turn the wheel over the other | that group scrolls; the focus, the caret and the selection stay | the other group takes the focus | `LeanTests/Wheel.lean` part 5 |
@@ -939,6 +940,16 @@ fix removes those marks and keeps the case as a regression case.
 | QA10-TH6-03 | P3 | **fixed (TH6: `ThemeEditor.cardRows`, two control rows)**. The card's last row listed six controls in 58 cells, cut to the 39-cell list column, so `l link`, `g source` and `f fix` were not shown | Open the card of a slot | Every control shown and clickable | The row ended at `l…` | `LeanTests/ThPixel.lean` "TH6: the card draws its title, strips and controls" |
 <!-- TH6 end -->
 
+<!-- TH15 begin -->
+## Round 7: the theme designer's composed preview (TH15)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH15-01 | P3 | **fixed (TH15: `ThemeEditor.clickable` reads the list's drawn row from the pointer's point, `State.listRowAt`)**. With the designer's list scrolled by part of a row, the pointing hand read the cell under the pointer while the rows are drawn moved up by the points scrolled out, so it could answer for the row above or below the one drawn there (a hand over a heading, an arrow over a row) | GUI; the theme designer on its longest page; one wheel notch over the list; move the pointer down the list | The hand over every selectable row drawn under the pointer, the arrow over headings | The hand one row off over the part of each row scrolled out | `LeanTests/ThCompose.lean` "TH15 hand: with the list scrolled by part of a row the pointing hand follows the drawn row" (fails with the cell's row) |
+| QA10-TH15-02 | P2 | **fixed (TH15: `ChromeOp.translate` in `PxFrame.clipRun`)**. An embedded frame's ops were moved by a local helper that left the sub-point ops (`rule`, `glyph`) and `shift` where they were, so they would have been drawn at the embedded frame's own origin, outside the preview | An embedded frame with a sub-point op | The op moved with the rest of the frame | The op left at its own place (clipped away) | `LeanTests/ThCompose.lean` "TH15: every scene embedded equals the scene composed alone, translated (cells, ops, tiles)"; `LeanTests/SubPoint.lean` covers every constructor of `translate` |
+| QA10-TH15-03 | P1 | **fixed (TH15: `OpMark.edge`, `OpMark.hits`: an outline paints only its line in `SlotMap.at?`)**. Pointing at the composed preview answered with a card's 1 point outline wherever the point lay inside the card, because an outline's box is the whole card and it is drawn over the cells: the scene's editor text, gutter and lines all named `chrome.editorGroupBorder` | GUI; the theme designer; move the pointer over the preview's editor text | The probe line names the token under the pointer, a click selects it | `chrome.editorGroupBorder · on editor.text bg`, and a click selects the border | `LeanTests/ThCompose.lean` "TH15: a point inside the scene's editor card names the cell there, not the card's outline" (fails with outlines answering for their whole box) |
+<!-- TH15 end -->
+
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)
 
@@ -1000,3 +1011,12 @@ fix removes those marks and keeps the case as a regression case.
 <!-- TX4 begin -->
 | QA10-TX401 | P2 | **fixed (TX4: `Ideil.Core.PathFill.coverage`, exact non-zero spans on sixteen sample lines a row)**. Found while building the path fill, before it shipped: a signed-area accumulation fill (font rasterisers' method) counted KaTeX's surd vinculum twice at its anti-aliased edges (the surd's outline and a separate bar cover the same 0.04 em), so the vinculum came out two solid device pixels thick instead of 1.16 | `\sqrt{x}` drawn with `IDEIL_MATH_ENGINE=lean` at 2x beside the KaTeX bitmap (`tests/gui/math_parity.sh`) | a vinculum of 1.16 device pixels' ink, as WebKit draws it | two rows at full ink | `TexBackend: fill: overlapping parts count once (non-zero rule), at their anti-aliased edges too`; `docs/decisions/WP7-TX4-lean-math.md` |
 <!-- TX4 end -->
+<!-- TH16 begin -->
+
+## Round 7: the terminal's colours (TH16)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH16-01 | P2 | **fixed (TH16: the input decoder's OSC arm, `Ideil.Term.Input`, and `Ideil.Term.ColorQuery`)**. A terminal's answer to an OSC query (`ESC ] 11 ; rgb:… ST`) reaching the terminal UI was decoded as Alt-] followed by its text, which went into the editor, a dialog, the find widget or the terminal panel's shell | in the terminal UI, let the terminal write `ESC ]10;rgb:d0d0/d0d0/d0d0 ESC \` to IDEiL's input (the pty test's fake terminal does) while the editor has focus | the answer is taken out of the input; nothing is typed | `10;rgb:d0d0/d0d0/d0d0` typed into the buffer (Go to Line box: `> 10;rgb:d0d0/d0d0/d0d03`) | `tests/pty/test_th16.py::TermColorsTest.test_never_typed_silent_then_late` fails on the parent `f15bfe2b` (the editor never shows `abcddef foo`) and passes on the branch |
+| QA10-TH16-02 | P3 | **fixed (TH16: `drainAnswers` in `Ideil/UI/App.lean`)**. Found while building the query, before it shipped: a quit while the terminal's answers were on their way left them for the shell (echoed in cooked mode, readable by the next program) | the pty test's fake terminal answers 0.3 s after the query; quit at once | nothing left for the shell | without the drain the next program read the answers (`LEFT[1b5d31303b7267623a…]`) | `tests/pty/test_th16.py::TermColorsTest.test_nothing_left_after_exit` fails with the drain removed, passes with it |
+<!-- TH16 end -->

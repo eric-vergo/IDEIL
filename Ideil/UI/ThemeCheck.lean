@@ -215,7 +215,7 @@ structure Notes where
   ownColour : Nat := 0
   /-- How many distinct pairs have a fixed colour that is not part of the theme. -/
   constant : Nat := 0
-  /-- How many distinct pairs use the terminal's own colours. -/
+  /-- How many distinct pairs use the terminal's own colours (measured when it reported them). -/
   terminal : Nat := 0
 deriving Inhabited
 
@@ -228,8 +228,9 @@ def notesOf (scored : Array (Paint.Pair × Option Float)) : Notes := Id.run do
     let k := pairId p
     if seen.contains k then continue
     seen := seen.insert k
+    let term (q : Paint.Paint) : Bool := q.drawn matches .termDefault | .termAnsi _
     match kindOf p r? with
-    | .judged => pure ()
+    | .judged => if term p.fg || term p.bg then n := { n with terminal := n.terminal + 1 }
     | .program => n := { n with program := n.program + 1 }
     | .ownColour => n := { n with ownColour := n.ownColour + 1 }
     | .computed => n := { n with computed := n.computed.push p }

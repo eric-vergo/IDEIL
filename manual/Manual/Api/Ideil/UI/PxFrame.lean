@@ -72,8 +72,6 @@ tag := "api-Ideil.UI.PxFrame-defs"
 
 {apiDecl Ideil.UI.PxFrame.partCaret?}
 
-{apiDecl Ideil.UI.PxFrame.moveOp}
-
 {apiDecl Ideil.UI.PxFrame.opRuns}
 
 {apiDecl Ideil.UI.PxFrame.rebase}

@@ -78,6 +78,10 @@ tag := "api-Ideil.UI.Layout.Px-defs"
 
 {apiDecl Ideil.UI.PxGeom.windowFor}
 
+{apiDecl Ideil.UI.PxTile.inPart}
+
+{apiDecl Ideil.UI.PxTile.rowsAfter}
+
 {apiDecl Ideil.UI.PxLayout.colX}
 
 {apiDecl Ideil.UI.Layout.splitCellsOf}

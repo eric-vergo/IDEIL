@@ -130,14 +130,15 @@ open ThemeRules ThemePreview
 /-- The Check list (`ThemeCheck.failuresOf`): the judged measured pairs below their target, worst
 first, then the declared pairs of the slots no scene draws, under spec `sp` resolved as front end
 `fe` draws it; `none` while the pair job runs. -/
-def failures (c : Cache) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd) :
-    Option (Array ThemeCheck.Failure) := do
+def failures (c : Cache) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd)
+    (term? : Option (Array UInt32) := none) : Option (Array ThemeCheck.Failure) := do
   let ps ← c.pairs
-  return ThemeCheck.failuresOf ps c.scoredPairs sp (ThemeCheck.palFor fe sp)
+  return ThemeCheck.failuresOf ps c.scoredPairs sp (ThemeCheck.palFor fe sp) term?
 
 /-- The Check list of the designer on the active tab (`none` while the pair job runs). -/
 def failuresNow? (s : State) : Option (Array ThemeCheck.Failure) :=
-  s.cur.themeEd.preview.bind (failures · s.themeSpec s.frontEnd)
+  let term? := if s.frontEnd == .terminal then s.termColors? else none
+  s.cur.themeEd.preview.bind (failures · s.themeSpec s.frontEnd term?)
 
 /-- The failures on page `tb`: those whose ink belongs to a slot on it (the Check page: all). -/
 def failuresOn (fs : Array ThemeCheck.Failure) (tb : ThemeSlot.Tab) : Array ThemeCheck.Failure :=
@@ -172,6 +173,14 @@ def notDrawn (c : Cache) (k : ThemeSlot) : Bool :=
         | .slot k' _ | .viaDefault k' _ => k' == k
         | _ => false
     !ps.any fun p => has p.fg || has p.bg
+
+/-- The terminal's reported colours the designer measures with: the state's in the terminal, none
+in the GUI. -/
+def renditionTerm (s : State) : Option (Array UInt32) :=
+  if s.frontEnd == .terminal then s.termColors? else none
+
+/-- What a figure measured with the terminal's own colours is marked with. -/
+def termMark : String := "measured against your terminal's colours"
 
 /-- A ratio as the list shows it: `4.52`. -/
 def ratioText (r : Float) : String := ThemeCheck.ratioStr r

@@ -120,21 +120,23 @@ def depthScenePairs (id : Scene.Id) (size : Size) (sp : ThemeSpec) (caps : Ansi.
 
 /-- The depth job's work: every scene's pairs at depth `caps`. -/
 def runDepth (ids : Array Scene.Id) (size : Size) (sp : ThemeSpec) (caps : Ansi.Caps)
-    (m : UiMetrics) : Array DepthPair :=
-  ids.flatMap fun id => depthScenePairs id size sp caps m
+    (m : UiMetrics) (term? : Option (Array UInt32) := none) : Array DepthPair :=
+  ids.flatMap fun id => depthScenePairs id size sp caps m term?
 
 /-- What the depth job and the depth view are made for: the theme and the depth. -/
-def depthKey (sp : ThemeSpec) (caps : Ansi.Caps) : UInt64 :=
-  mixHash (specHash sp) (hash caps.colors)
+def depthKey (sp : ThemeSpec) (caps : Ansi.Caps) (term? : Option (Array UInt32) := none) :
+    UInt64 :=
+  mixHash (mixHash (specHash sp) (hash caps.colors)) (hash term?)
 
 /-- The depth view's port of scene `id` at `size`: its terminal rendition, built once. -/
 def depthPortOf (id : Scene.Id) (size : Size) (m : UiMetrics) : DepthPort :=
   let base := buildFor id .terminal size m
   { scene := id, size, frame := fun sp caps => quantizeCells caps (frameOf (themed base sp caps)) }
 
-/-- The terminal's own colours, `#[fg, bg, ansi 0 … 15]`, when the terminal reported them; IDEiL
-does not ask it yet, so they are unknown and the pairs drawn in them are not measurable. -/
-def termColours? (_s : State) : Option (Array UInt32) := none
+/-- The terminal's own colours the Check page measures with, `#[fg, bg, ansi 0 … 15]`: what the
+terminal answered at start-up (`State.termColors?`), in the terminal only; `none` otherwise, and
+then the pairs drawn in them are not measurable. -/
+def termColours? (s : State) : Option (Array UInt32) := termFor s s.frontEnd
 
 /-- The Check page's step (after `ThemePreview.kick`): the depth job and the depth view's frame
 while a reduced depth is shown, and the Check page's report while it is shown; nothing unless the
@@ -151,11 +153,11 @@ def kick (s : State) : State × Array Cmd := Id.run do
   match te.depthCaps? with
   | none => if te.depthFrame?.isSome then te := { te with depthFrame? := none }
   | some caps =>
-    let dkey := depthKey sp caps
+    let dkey := depthKey sp caps term?
     if (te.depth?.map (·.1)) != some dkey && te.depthWant? != some dkey then
       te := { te with depthWant? := some dkey }
       cmds := cmds.push (.io (.themeDepth Scene.Id.all (Scene.refSize none) sp caps s.uiMetrics
-        dkey))
+        term? dkey))
     -- the visible scene at that depth
     let rg := s.themeRegions
     let size : Size := .cells rg.preview.w rg.preview.h
@@ -171,7 +173,7 @@ def kick (s : State) : State × Array Cmd := Id.run do
   if te.page == .check then
     match te.depthCaps?, te.preview with
     | some caps, _ =>
-      let dkey := depthKey sp caps
+      let dkey := depthKey sp caps term?
       let dps? := te.depth?.bind fun (k, ps) => if k == dkey then some ps else none
       let rkey := mixHash dkey (if dps?.isSome then 1 else 0)
       if (te.check?.map (·.key)) != some rkey then
@@ -182,7 +184,7 @@ def kick (s : State) : State × Array Cmd := Id.run do
       | some ps =>
         let r? := if te.recipe?.isSome && te.recipeFor == specHash sp then te.recipe? else none
         let rkey := mixHash (mixHash (specHash sp) (mixHash c.pairsKeys.1 c.pairsKeys.2))
-          (mixHash (hash (reprStr s.frontEnd)) (if r?.isSome then 1 else 0))
+          (mixHash (mixHash (hash (reprStr s.frontEnd)) (if r?.isSome then 1 else 0)) (hash term?))
         if (te.check?.map (·.key)) != some rkey then
           te := { te with check? := some (build rkey ps c.scoredPairs sp
             (palFor s.frontEnd sp) term?) }
@@ -204,11 +206,12 @@ def kick (s : State) : State × Array Cmd := Id.run do
 drop them otherwise. -/
 def depthMsg (s : State) (key : UInt64) (pairs : Array DepthPair) : State × Array Cmd :=
   let sp := s.themeSpec
+  let term? := termColours? s
   (s.mapAllDocs fun d =>
     if d.kind != .themeEditor then d else
     let te := d.themeEd
     let te := if te.depthWant? == some key then { te with depthWant? := none } else te
-    let current := te.depthCaps?.any fun caps => depthKey sp caps == key
+    let current := te.depthCaps?.any fun caps => depthKey sp caps term? == key
     { d with themeEd := if current then { te with depth? := some (key, pairs) } else te }, #[])
 
 end Ideil.UI.ThemeCheck

@@ -507,14 +507,23 @@ def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     if r.isEmpty || !r.contains m.col m.row then none else
     match m.kind, wheel .completion with
     | .press, _ =>
+      -- the row drawn under the point (`Mouse.nextRow`: the one shown in part under the list)
       if m.button == .left then
-        some (s.completionAcceptRow c (c.scroll + (m.row - r.y))) else some (s, #[])
-    | _, some (d, s) =>
-      -- the list moves, the selected row stays (VS Code's suggest widget)
+        some (s.completionAcceptRow c (c.scroll + (m.row - r.y) + m.nextRow)) else some (s, #[])
+    | _, some (d, s') =>
+      -- the list moves, the selected row stays (VS Code's suggest widget); with pixel chrome by
+      -- points over rows of the editor's line height, in the terminal by rows
       let n := c.filtered.size
       let rows := max c.rows 1
-      let scroll := min (n - min n rows) (Int.toNat (Int.ofNat c.scroll + d))
-      some ({ s with completion? := some { c with scroll } }, #[])
+      match s.pxGeom with
+      | some g =>
+        let (d, s) := s.wheelRows .completion m Wheel.unitsPerPt
+        let (scroll, scrollSub) :=
+          RowScroll.move (fun _ => max 1 (g.cellH / 100)) (n - min n rows) c.scroll c.scrollSub d
+        some ({ s with completion? := some { c with scroll, scrollSub } }, #[])
+      | none =>
+        let scroll := min (n - min n rows) (Int.toNat (Int.ofNat c.scroll + d))
+        some ({ s' with completion? := some { c with scroll } }, #[])
     | _, _ => some (s, #[])
   | none =>
   match s.hover? with

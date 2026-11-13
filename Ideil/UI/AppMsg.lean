@@ -154,6 +154,9 @@ inductive AppMsg where
   without the unsaved-changes prompt (the dirty tabs' recovery copies are written first); the
   quit writes the settings and the session as a normal quit does. -/
   | signalQuit (sig : Nat)
+  /-- The terminal answered the start-up colour query (`Ideil.Term.ColorQuery`): its default
+  foreground and background and 16 palette entries as palette words, an unanswered entry 0. -/
+  | termColors (words : Array UInt32)
   -- workspace trust (`Ideil/UI/RunTrust.lean`)
   /-- `AppJob.checkTrust`: the subjects of the path asked about and their levels. -/
   | trustChecked (info : TrustInfo)

@@ -72,9 +72,8 @@ def rowAt? (s : State) (p : PxLayout) (x y : Nat) : Option DRow := do
   -- the drawn row under the point (moved up by the part of a row the wheel scrolled out; the row
   -- after the window, shown in part, has its own cell)
   let sub := viewSub s
-  if sub > 0 && y ≥ b.y + n * VsM.rowH then none
   let i := RowScroll.rowAt b.y VsM.rowH sub y
-  if i ≥ n + (if sub > 0 then 1 else 0) then none
+  if i ≥ n + PxPanel.listAfter b n sub then none
   ds[start + i]?
 
 /-- The painter of the list tabs' rows in points; empty unless a list tab with items is shown. -/
@@ -88,7 +87,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let bg := s.theme.bgOr .panel th.editor.bg
   let ds := drows s
   let (start, n) := window s p ds
-  -- the rows moved up by the part of a row the wheel scrolled out, cut at the whole rows
+  -- the rows moved up by the part of a row the wheel scrolled out, cut at the body
   let (rects, c) := listRows b n (viewSub s)
   let mut out : Array
     ChromeOp :=

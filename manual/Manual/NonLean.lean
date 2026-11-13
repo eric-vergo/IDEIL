@@ -1492,7 +1492,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `half`, `cmp1`.
+  `math`, `half`, `theme`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 
@@ -1633,13 +1633,16 @@ file := "Test-suites-and-harness"
 
   The VS Code side of the parity harness, sessions: prepare, probe, launch (launch time), feel
   (resize, scrolling, typing), large (the 500k-line file), lean (file open, infoview, memory, idle
-  CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy);
-  each writes one JSON with raw samples, medians and spread, and per metric what the method sees
-  and cannot see. Why not Lean: Node, not Lean: the Playwright side of the harness (see drive.mjs).
-  Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`, `farJumps`, `windowSize`,
-  `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`, `toTop`, `wheelTrace`,
-  `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`, `launchRuns`, `m5`,
-  `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `main`.
+  CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy),
+  scrollobs (observations of scrolling and layout details: rows a view cuts, presses on them, sash
+  drags, the panel's first height); each writes one JSON with raw samples, medians and spread, and
+  per metric what the method sees and cannot see. Why not Lean: Node, not Lean: the Playwright side
+  of the harness (see drive.mjs). Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`,
+  `farJumps`, `windowSize`, `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`,
+  `toTop`, `wheelTrace`, `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`,
+  `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `obsFixtures`, `mouse`,
+  `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`, `termView`, `welcomeView`,
+  `click`, `scrollObs`, `main`.
 
 : `tests/parity/vscode/run.sh` (code)
 
@@ -1931,6 +1934,16 @@ file := "Test-suites-and-harness"
   equivalent in this repository. Licence: Apache-2.0. Defines `ensure_big50k`, `_Timeout`,
   `_alarm`, `StressTest`.
 
+: `tests/pty/test_th16.py` (code)
+
+  Terminal tests of the colour query: a fake terminal that answers, one that does not, late and
+  split answers in the editor, a dialog, the find widget and the terminal panel, nothing left after
+  exit, nothing sent when the output is not a terminal, the start-up time. Why not Lean: Python
+  because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+  process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this
+  repository. Licence: Apache-2.0. Defines `answers`, `FakeTerm`, `assert_no_leak`,
+  `TermColorsTest`.
+
 : `tests/pty/test_t1b.py` (code)
 
   Terminal tests of settings whose effect is on the raw output stream, not on the screen. Why not
@@ -2007,6 +2020,13 @@ file := "Test-data"
   chrome and in the terminal, written before the editor's information recolour compared provenance
   and checked by `LeanTests/ThProv.lean`. Why not Lean: A table of digests read by a Lean test.
   Licence: Apache-2.0.
+
+: `tests/th/screen-digests.txt` (fixture)
+
+  The digests of the window frame the GUI shell draws (`IdeilGui.screenOf`) for every `R6B5aHit`
+  state, written before the theme designer's preview was composed into the window and checked by
+  `LeanTests/ThCompose.lean`. Why not Lean: A table of digests read by a Lean test. Licence:
+  Apache-2.0.
 
 : `tests/gui/docs_project/**` (fixture)
 

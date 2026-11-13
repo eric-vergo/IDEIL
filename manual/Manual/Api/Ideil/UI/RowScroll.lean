@@ -35,6 +35,8 @@ tag := "api-Ideil.UI.RowScroll-defs"
 
 {apiDecl Ideil.UI.RowScroll.move}
 
+{apiDecl Ideil.UI.RowScroll.maxOf}
+
 {apiDecl Ideil.UI.RowScroll.pos}
 
 {apiDecl Ideil.UI.RowScroll.ofPos}

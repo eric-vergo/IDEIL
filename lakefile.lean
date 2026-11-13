@@ -897,3 +897,9 @@ test_libs
   -- TH7 begin
   | ThCheckTests ThCheck  -- the theme designer's Check page
   -- TH7 end
+  -- TH15 begin
+  | ThComposeTests ThCompose  -- the theme designer's preview composed into the window
+  -- TH15 end
+  -- TH16 begin
+  | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
+  -- TH16 end

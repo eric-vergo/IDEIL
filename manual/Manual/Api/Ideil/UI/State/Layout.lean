@@ -36,6 +36,8 @@ tag := "api-Ideil.UI.State.Layout-defs"
 
 {apiDecl Ideil.UI.Layout.scrolledBy}
 
+{apiDecl Ideil.UI.Layout.tailsFor}
+
 {apiDecl Ideil.UI.Layout.infoScrolledBy}
 
 {apiDecl Ideil.UI.EditorDoc.scrollsByPt}
@@ -79,6 +81,12 @@ tag := "api-Ideil.UI.State.Layout-defs"
 {apiDecl Ideil.UI.State.scrollPos}
 
 {apiDecl Ideil.UI.State.scrollByPt}
+
+{apiDecl Ideil.UI.State.textRowsAfter}
+
+{apiDecl Ideil.UI.State.textViewHund}
+
+{apiDecl Ideil.UI.State.revealTextRow}
 
 {apiDecl Ideil.UI.State.textRowOf}
 

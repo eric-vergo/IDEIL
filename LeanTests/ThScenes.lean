@@ -95,8 +95,8 @@ def run (ck : Check) : IO Unit := do
   let grids := Scene.all.map fun sc => (sc.id.key, sceneGrid sc.id metrics (refSize (some geom)))
   ck "TH13: every scene's grid at the GUI reference size fits in the host cell rectangle"
     (grids.all fun (_, (c, r)) => c ≤ host.1 && r ≤ host.2) s!"{grids}"
-  ck "TH13: the workbench's scene grid at the GUI reference size is 114 × 33"
-    (sceneGrid .workbench metrics (refSize (some geom)) == (114, 33)) s!"{grids}"
+  ck "TH13: the workbench's scene grid at the GUI reference size is 114 × 32"
+    (sceneGrid .workbench metrics (refSize (some geom)) == (114, 32)) s!"{grids}"
   -- 3. the workbench's regions, and just under its minimum width
   let wb := get .workbench
   let rs := wb.regions metrics (refSize (some geom))

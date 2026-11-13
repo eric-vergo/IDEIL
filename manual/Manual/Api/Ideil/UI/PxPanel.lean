@@ -56,6 +56,8 @@ tag := "api-Ideil.UI.PxPanel-defs"
 
 {apiDecl Ideil.UI.PxPanel.problemWindow}
 
+{apiDecl Ideil.UI.PxPanel.listAfter}
+
 {apiDecl Ideil.UI.PxPanel.listRows}
 
 {apiDecl Ideil.UI.PxPanel.problemOps}

@@ -60,13 +60,14 @@ def wheels (s : State) (x y n : Nat) (amount : Nat := 0) : State :=
 def press (s : State) (x y : Nat) : State :=
   R6B5aHit.settle (update s (.mouse (at_ s .press x y))).1
 
-/-- The drawn rows a press is tried on at offset `k` of rows `h` high, of `n` whole rows (and the
-row shown in part under them while `k > 0`): all at offset 0 and at half a row, else the first
-two, the middle one, the last whole one and the one in part. -/
+/-- The drawn rows a press is tried on at offset `k` of rows `h` high, of `n` whole rows and the
+two after them (shown in part where the view reaches them: `heights` gives none elsewhere): all at
+offset 0 and at half a row, else the first two, the middle one, the last whole one and the two
+after it. -/
 def rowsAt (k h n : Nat) : List Nat :=
-  let all := List.range (n + (if k > 0 then 1 else 0))
+  let all := List.range (n + 2)
   if k == 0 || k == h / 2 then all else
-    all.filter fun r => r ≤ 1 || r == n / 2 || r + 1 == n || r == n
+    all.filter fun r => r ≤ 1 || r == n / 2 || r + 1 ≥ n
 
 /-- Heights inside the visible part of drawn row `r` of rows `h` high from `top`, the first moved up
 by `sub`, cut to `[top, top + vis)`: the middle of a whole row, the top, middle and bottom of one
@@ -111,7 +112,7 @@ def pick (check : Check) : IO Unit := do
       for yy in heights G.list.y G.list.h 22 k r do
         let m := at_ s .press x yy
         presses := presses + 1
-        match q.rowAt G.g m.col m.row m.nextRow with
+        match q.rowAt G.g m.col m.row (m.nextRow > 0) with
         | some (i, _) => if i != 3 + r then bad := bad.push s!"offset {k} row {r} y {yy}: {i}"
         | none => bad := bad.push s!"offset {k} row {r} y {yy}: none"
   check s!"pane scroll pick: a press lands on the drawn row at every offset ({presses} presses)"
@@ -149,16 +150,33 @@ def tree (check : Check) : IO Unit := do
   let mut bad : Array String := #[]
   let mut presses := 0
   let n := PxSide.treeRows s0 l
+  let tail := PxSide.treeTail s0 l p hdr
+  check "pane scroll tree: the side bar has points under the tree's whole rows (less than a row)"
+    (tail > 0 && tail < 22) s!"{tail}"
+  let mut atRest := 0
   for k in [0:22] do
     let s := R6B5aHit.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
-    let tc := PxSide.treeRect p (PxSide.headerFlags s l) n
+    let tc := PxSide.treeRect p (PxSide.headerFlags s l) n tail
     for r in rowsAt k 22 n do
       for yy in heights tc.y tc.h 22 k r do
         let s' := press s x yy
         presses := presses + 1
+        if k == 0 && r ≥ n then atRest := atRest + 1
         if s'.tree.sel != 3 + r then bad := bad.push s!"offset {k} row {r} y {yy}: {s'.tree.sel}"
-  check s!"pane scroll tree: a press lands on the drawn row at every offset ({presses} presses)"
-    (bad.isEmpty && presses > n + 20 * 4) s!"{bad.extract 0 6}"
+  check s!"pane scroll tree: a press lands on the drawn row at every offset, the rows shown in \
+      part under the whole ones at rest too ({presses} presses)"
+    (bad.isEmpty && presses > n + 20 * 4 && atRest > 0) s!"{bad.extract 0 6} {atRest}"
+  -- the deepest position: the last row ends at the bottom of the tree's view
+  let sEnd := wheels s0 x (r2.y + 5) 200
+  let hs := FileTree.rowPt sEnd.tree.rows
+  let total := (List.range sEnd.tree.rows.size).foldl (fun a j => a + hs j) 0
+  -- (its OUTLINE section has the settled document's symbols by then: the tree's view is shorter)
+  let lE := layout sEnd
+  let some pE := lE.px | check "pane scroll tree: geometry at the end" false ""; return
+  let hE := PxSide.headerFlags sEnd lE
+  let view := (PxSide.treeRect pE hE (PxSide.treeRows sEnd lE) (PxSide.treeTail sEnd lE pE hE)).h
+  check "pane scroll tree: at its end the last row ends at the bottom of the tree's view"
+    (pos sEnd + view == total) s!"{pos sEnd} + {view} vs {total}"
   -- the slider follows the part of a row
   let at3 (k : Nat) : State :=
     R6B5aHit.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
@@ -204,14 +222,20 @@ def panel (check : Check) : IO Unit := do
       let s := R6B5aHit.settle { s0 with panel := s0.panelWheelPt (Int.ofNat (5 * 22 + k)) n }
       for r in rowsAt k 22 n do
         let want := if tab == .problems then some (5 + r) else ds[5 + r]?.bind (·.item?)
-        for yy in heights b.y (n * 22) 22 k r do
+        for yy in heights b.y b.h 22 k r do
           let s' := press s x yy
           presses := presses + 1
           let got := if tab == .problems then s'.panel.probSel else s'.panel.searchSel
           if some got != want then
             bad := bad.push s!"offset {k} row {r} y {yy}: {got} want {want}"
-    check s!"pane scroll panel {repr tab}: a press lands on the drawn row at every offset \
-      ({presses} presses)" (bad.isEmpty && presses > n + 20 * 4) s!"{bad.extract 0 6}"
+    check s!"pane scroll panel {repr tab}: a press lands on the drawn row at every offset, the \
+      rows shown in part under the whole ones at rest too ({presses} presses)"
+      (bad.isEmpty && presses > n + 20 * 4 && b.h % 22 > 0) s!"{bad.extract 0 6} {b.h}"
+    -- the deepest position: the last row at the bottom of the body
+    let total := if tab == .problems then 80 else ds.size
+    let sEnd := wheels s0 x (b.y + 30) 200
+    check s!"pane scroll panel {repr tab}: at its end the last row ends at the body's bottom"
+      (view sEnd + b.h == total * 22) s!"{view sEnd} + {b.h} vs {total * 22}"
 
 /-- The scene with the infoview shown on sixty messages at the caret's line. -/
 def infoScene : State :=
@@ -251,8 +275,20 @@ def infoview (check : Check) : IO Unit := do
         presses := presses + 1
         if s'.infoState.sel != 3 + row then
           bad := bad.push s!"offset {k} row {row} y {yy}: {s'.infoState.sel}"
-  check s!"pane scroll infoview: a press lands on the drawn row at every offset \
-    ({presses} presses)" (bad.isEmpty && presses > h + 16 * 4) s!"{bad.extract 0 6}"
+  check s!"pane scroll infoview: a press lands on the drawn row at every offset, the rows shown \
+    in part under the whole ones at rest too ({presses} presses)"
+    (bad.isEmpty && presses > h + 16 * 4 && t.tail > 0) s!"{bad.extract 0 6} {t.tail}"
+  -- the deepest position: the last row at the bottom of the body; a goals update keeps the
+  -- position in points (the part of a row too)
+  let sEnd := wheels s0 x (r.y + 40) 200
+  let body := (Infoview.rowToggles sEnd.infoState sEnd.infoWidth).size - 1
+  check "pane scroll infoview: at its end the last row ends at the body's bottom"
+    (pos sEnd + h * 1800 + t.tail == body * 1800) s!"{pos sEnd} {h} {t.tail} {body}"
+  let sMid := wheels s0 x (r.y + 40) 1 30
+  let u : EngineUpdate := { goals := some (sMid.infoState.goals, sMid.infoState.pos) }
+  let sUp := sMid.applyInfoUpdate u
+  check "pane scroll infoview: a goals update keeps the position in points, the part of a row too"
+    (pos sMid % 1800 > 0 && pos sUp == pos sMid) s!"{pos sMid} → {pos sUp}"
   let thumb (k : Nat) : Option Nat :=
     ((PxScroll.sliders (R6B5aHit.settle (s0.setInfo
       (s0.infoState.scrollByPt s0.infoWidth s0.infoBodyRows 1800 (Int.ofNat (36 + k))))))).find?
@@ -339,35 +375,124 @@ def welcome (check : Check) : IO Unit := do
   let some r := PxWelcome.area? s0 l | check "pane scroll welcome: geometry" false ""; return
   let rs := Welcome.rows s0
   let h := (Welcome.area l).h
+  let drop := if PxWelcome.showsLogo s0 r l then PxWelcome.logoShift else 0
+  -- the page's position in points: its top margin is part of the first row's travel
   let pos (s : State) : Nat :=
     let t := Welcome.top s h
-    ((rs.extract 0 t).foldl (fun a row => a + Welcome.advancePt row) 0) + Welcome.subShown s h
+    (if t > 0 then 40 + drop else 0) +
+      ((rs.extract 0 t).foldl (fun a row => a + Welcome.advancePt row) 0) + Welcome.subShown s h
   let s1 := wheel s0 (r.x + 100) (r.y + 200)
   check "pane scroll welcome: a notch is 50 points over the page's rows"
     (pos s1 == 50 && Welcome.selected s1 == Welcome.selected s0) s!"{pos s1}"
-  -- every point on a drawn selectable row stands for that row's cell, under the top margin
+  -- the page scrolls as one: its top margin moves up with the rows (VS Code's Welcome page)
+  let titleY (s : State) : Option Nat :=
+    ((PxWelcome.placed s r l).find? (·.row == .title)).map (·.box.y)
+  check "pane scroll welcome: the top margin scrolls with the page (the title 30 points higher)"
+    (titleY s0 == some (r.y + 40 + drop) && titleY (wheels s0 (r.x + 100) (r.y + 200) 1 240) ==
+      some (r.y + 40 + drop - 30))
+    s!"{titleY s0} {titleY (wheels s0 (r.x + 100) (r.y + 200) 1 240)}"
+  -- every point on a drawn selectable row stands for that row's cell, the row the page's bottom
+  -- cuts too
   let mut bad : Array String := #[]
   let mut presses := 0
-  for d in [0:24] do
-    -- `d` points: 0.08 of a step is 0.8 points, 1 point at the trackpad's 1.25
-    let s := if d == 0 then s0 else wheels s0 (r.x + 100) (r.y + 200) 1 (d * 8)
+  let mut cut := 0
+  -- `d` points for `d` < 24 (0.08 of a step is 0.8 points, 1 point at the trackpad's 1.25), then
+  -- three and four notches: past the first row, which takes the top margin with it
+  for d in [0:26] do
+    let s := if d == 0 then s0 else if d < 24 then wheels s0 (r.x + 100) (r.y + 200) 1 (d * 8)
+      else wheels s0 (r.x + 100) (r.y + 200) (d - 21)
     let t := Welcome.top s h
     let sub := Welcome.subShown s h
-    let mut y := r.y + 40 - sub
+    let mut y : Int := Int.ofNat (r.y + (if t == 0 then 40 + drop else 0)) - sub
     for j in [t:rs.size] do
       let row := rs[j]!
       let bh := match row with | .title => 36 | .blank => 12 | .header _ => 34 | _ => 24
-      if y ≥ r.y + r.h then break
-      if Welcome.selectable row && y ≥ r.y + 40 then
-        let yy := y + bh / 2
-        if yy < r.y + r.h then
-          let m := at_ s .press (r.x + 100) yy
-          presses := presses + 1
-          if m.row != (Welcome.area l).y + (j - t) then
-            bad := bad.push s!"sub {sub} row {j} y {yy}: {m.row}"
-      y := y + Welcome.advancePt row
-  check s!"pane scroll welcome: a press stands for the drawn row ({presses} presses)"
-    (bad.isEmpty && presses > 24) s!"{bad.extract 0 6}"
+      if y ≥ Int.ofNat (r.y + r.h) then break
+      let y0 := max (Int.ofNat r.y) y
+      let y1 := min (Int.ofNat (r.y + r.h)) (y + bh)
+      if Welcome.selectable row && y1 > y0 then
+        let yy := ((y0 + y1) / 2).toNat
+        let m := at_ s .press (r.x + 100) yy
+        presses := presses + 1
+        if y + bh > Int.ofNat (r.y + r.h) then cut := cut + 1
+        if m.row != (Welcome.area l).y + (j - t) then
+          bad := bad.push s!"sub {sub} row {j} y {yy}: {m.row}"
+      y := y + Int.ofNat (Welcome.advancePt row)
+  check s!"pane scroll welcome: a press stands for the drawn row, the one the page cuts too \
+      ({presses} presses)" (bad.isEmpty && presses > 24 && cut > 0) s!"{bad.extract 0 6} {cut}"
+  -- the deepest position: the last row at the page's bottom
+  let sEnd := wheels s0 (r.x + 100) (r.y + 200) 100
+  let total := 40 + drop + rs.foldl (fun a row => a + Welcome.advancePt row) 0
+  check "pane scroll welcome: at its end the last row ends at the page's bottom"
+    (pos sEnd + r.h == total) s!"{pos sEnd} {r.h} {total}"
+
+/-- The scene with the completion list open on sixty items (`w000` …), more than its rows. -/
+def complScene : State :=
+  let s := base.setBuf ((Buffer.ofString "w").setCursor ⟨0, 1⟩)
+  let items : Array UICompletionItem := (Array.range 60).map fun i =>
+    { label := s!"w{if i < 10 then "0" else ""}{i}", kind := "function" }
+  match CompletionState.make items ⟨0, 0⟩ s.buf with
+  | some c => R6B5aHit.settle { s with completion? := some c }
+  | none => s
+
+/-- `s` after the wheel events of `amounts` (hundredths of a step), `per` of them in each pass of
+the shell's point events (one a frame at 120 Hz, two at 60 Hz), settled after each pass. -/
+def swipe (s : State) (x y : Nat) (amounts : List Nat) (per : Nat) : State := Id.run do
+  let mut s := s
+  let mut rest := amounts
+  while !rest.isEmpty do
+    let now := rest.take per
+    rest := rest.drop per
+    let (s', ms) := pxEvents s (now.toArray.map fun a => at_ s .wheelDown x y a)
+    s := R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
+  return s
+
+/-- A recorded trackpad swipe with its momentum tail (hundredths of a step), as FE12's. -/
+def swipeTrace : List Nat := [30, 60, 90, 120, 150, 150, 120, 100, 80, 64, 51, 41, 33, 26, 21, 17,
+  13, 11, 9, 7, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1]
+
+/-- The completion list (VS Code's suggest widget scrolls by pixels). -/
+def completion (check : Check) : IO Unit := do
+  let s0 := complScene
+  let some sg := PxHover.suggestGeo? s0 | check "pane scroll completion: geometry" false ""; return
+  let x := sg.box.x + 60
+  let y := sg.box.y + 10
+  let ih := sg.itemH
+  let pos (s : State) : Nat := (s.completion?.map fun c => c.scroll * ih + c.scrollSub).getD 0
+  let s1 := wheel s0 x y
+  check "pane scroll completion: a notch is 50 points, the selection stays"
+    (pos s1 == 50 && s1.completion?.map (·.sel) == s0.completion?.map (·.sel)) s!"{pos s1}"
+  check "pane scroll completion: a hundred 0.1-step precise deltas are 125 points"
+    (pos (wheels s0 x y 100 10) == 125) s!"{pos (wheels s0 x y 100 10)}"
+  -- one direction: a stream of notches never moves back
+  let ps := (List.range 30).foldl (fun (acc : List Nat × State) _ =>
+    let s := wheel acc.2 x y; (acc.1 ++ [pos s], s)) ([], s0)
+  check "pane scroll completion: a stream of notches moves one way, to the list's end"
+    (monotone (ps.1.map some) && ps.1.getLast? == some ((60 - sg.rows) * ih)) s!"{ps.1}"
+  let s120 := swipe s0 x y swipeTrace 1
+  let s60 := swipe s0 x y swipeTrace 2
+  -- the editor's travel for the same swipe (FE12's measured path) is the reference
+  let some (ep, et) := ((layout base).px.bind fun p =>
+      (p.tiles.find? (·.name == "editor")).map (p, ·)) | check "pane scroll: editor" false ""
+  let er := ep.tileRect et
+  let ed := (swipe base (er.x + 200) (er.y + 200) swipeTrace 1).scrollPos / 100
+  check "pane scroll completion: a trackpad swipe travels the same distance at 120 and 60 Hz, \
+      the editor's distance" (pos s120 == pos s60 && pos s120 == ed) s!"{pos s120} {pos s60} {ed}"
+  -- a press on the drawn row accepts it, at every offset of a row
+  let mut bad : Array String := #[]
+  let mut presses := 0
+  for k in [0:ih] do
+    let s := R6B5aHit.settle { s0 with completion? := s0.completion?.map fun c =>
+      { c with scroll := 3, scrollSub := k } }
+    for r in rowsAt k ih sg.rows do
+      for yy in heights (sg.box.y + 1) (sg.rows * ih) ih k r do
+        let s' := press s x yy
+        presses := presses + 1
+        let want := s!"w{if 3 + r < 10 then "0" else ""}{3 + r}"
+        if s'.buf.getLine 0 != want then
+          bad := bad.push s!"offset {k} row {r} y {yy}: {s'.buf.getLine 0}"
+  check s!"pane scroll completion: a press accepts the drawn row at every offset ({presses} \
+      presses)" (bad.isEmpty && presses > sg.rows + 16 * 4) s!"{bad.extract 0 6}"
 
 /-- The terminal UI scrolls these surfaces by rows. -/
 def terminal (check : Check) : IO Unit := do
@@ -390,6 +515,7 @@ def run (check : Check) : IO Unit := do
   hover check
   tabs check
   welcome check
+  completion check
   terminal check
 
 end PaneScroll

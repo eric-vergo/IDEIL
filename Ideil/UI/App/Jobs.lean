@@ -461,9 +461,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- the theme designer's recipe end
   -- the theme designer's Check page begin
   -- every scene at a reduced colour depth: pure work, the scenes rebuilt from the job's plain data
-  | .themeDepth ids size sp caps m key =>
+  | .themeDepth ids size sp caps m term? key =>
     let t ← IO.asTask (prio := .dedicated) do
-      return Event.app (.themeDepth key (ThemeCheck.runDepth ids size sp caps m))
+      return Event.app (.themeDepth key (ThemeCheck.runDepth ids size sp caps m term?))
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's Check page end
   -- the Library begin: the page's scan, Get / Update with git's progress, Cancel, Remove

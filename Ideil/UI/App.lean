@@ -20,6 +20,13 @@ for at most 100 ms, then makes one `read(2)` of what stdin has; the window size 
 are checked once per tick. A lone Esc is sent on after 50 ms of stdin silence (so a split
 `ESC [ A` is not cut). The terminal is restored in a `finally`.
 
+Once raw mode is on, the terminal is asked for its colours (`Ideil.Term.ColorQuery`; nothing is
+sent unless both ends are a terminal and no multiplexer is in between). Start-up does not wait
+for the answers: the input decoder takes them out of the input stream as they come, and when the
+terminal's attributes answer arrives or the time limit passes the colours go to the state as
+`AppMsg.termColors`. A quit while answers are outstanding reads them (for the rest of the time
+limit at most) before the terminal goes back to cooked mode, which would echo them to the shell.
+
 The command dispatch (`runCmds`), the event feed (`applyEvents`), the per-tick
 engine work (`afterTick`) and the loop (`runWith`) are shared with the GUI shell
 (`IdeilGui.Loop`); what differs between the two is a `Platform`.
@@ -58,6 +65,23 @@ def tuiPlatform (out : IO.FS.Stream) (mark : String := "") : Platform where
   setTitle t := Ansi.write out (Ansi.osc2 (t ++ mark))
   setRecovery p t := Raw.setRecovery p t
   keepsCrashText := true
+
+/-- Read the terminal's outstanding answers to the colour query before cooked mode: for the rest of
+the query window at most, ending early at the attributes answer (`ColorQuery.Window.exitWaitMs`).
+What is read goes through the decoder and is thrown away. -/
+private def drainAnswers (dec : IO.Ref (Input.Decoder × Nat)) (win : ColorQuery.Window) :
+    IO Unit := do
+  -- each round waits at most 50 ms or reads a chunk; the time limit ends the loop before the
+  -- bound unless stdin delivers input on every round
+  for _ in [0:ColorQuery.limitMs / 10 + 1] do
+    let (d, _) ← dec.get
+    let wait := win.exitWaitMs (← Ideil.Rt.IO.monoMs) d.answered
+    if wait == 0 then return
+    let ready ← Ideil.Rt.poll #[(⟨0⟩, .input)] (min wait 50)
+    if ready[0]! then
+      let chunk ← Ideil.Rt.IO.Fd.readSome ⟨0⟩ 4096
+      if chunk.isEmpty then return
+      dec.modify fun (d, l) => ((d.feedEvents chunk).1, l)
 
 /-- Load `paths` into tabs (the first one active), with the open message of the first.
 `root?` is a folder argument (`Launch.splitArgs`): the workspace root is its Lake
@@ -200,12 +224,19 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
   -- the start theme (`IDEIL_THEME`, theme.conf) quantised for `caps`
   let st := st.initTheme caps
   hooks.onOpen st
+  -- whether to ask the terminal for its colours (both ends a terminal, no multiplexer)
+  let ask := ColorQuery.wanted (← (← IO.getStdin).isTty) (← out.isTty)
+    (← IO.getEnv "IDEIL_TERM_COLORS") (← IO.getEnv "TMUX") (← IO.getEnv "STY") (← IO.getEnv "TERM")
+  -- the decoder and when stdin last delivered bytes (ms); the colour query's window
+  let dec ← IO.mkRef (({ accept := ask, hold := ask } : Input.Decoder), (0 : Nat))
+  let win ← IO.mkRef ({} : ColorQuery.Window)
   Raw.enableRaw
   try
+    -- the query after raw mode: in cooked mode the tty would echo the answers
     Ansi.write out ((if noAlt then "" else Ansi.altScreenOn) ++ Ansi.pasteOn ++
-      (if mouse then Ansi.mouseOn ++ Ansi.focusOn else ""))
-    -- the decoder and when stdin last delivered bytes (ms)
-    let dec ← IO.mkRef (({} : Input.Decoder), (0 : Nat))
+      (if mouse then Ansi.mouseOn ++ Ansi.focusOn else "") ++
+      (if ask then ColorQuery.query else ""))
+    if ask then win.set { sentAt? := some (← Ideil.Rt.IO.monoMs) }
     let readInput (sh : Shell) : IO (Array Event) := do
       let (cols, rows) ← termSize
       let resize := if cols != sh.st.cols || rows != sh.st.rows then #[Event.resize cols rows] else
@@ -223,6 +254,15 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
         else if now ≥ last + 50 then
           let (d', es) := d.feedEvents chunk; (es.map Event.ofInput, (d', last))
         else (#[], (d, last))
+      -- the colour query's window closes at the attributes answer or the time limit; what was
+      -- answered by then goes to the state, later answers are dropped by the decoder
+      let w ← win.get
+      let (d, _) ← dec.get
+      if w.due now d.answered then
+        win.set { w with closed := true }
+        dec.modify fun (d, l) => ({ d with accept := false }, l)
+        if d.colors.known > 0 then
+          return resize ++ evs.push (Event.app (.termColors d.colors.words))
       return resize ++ evs
     let present (sh : Shell) : IO Shell := do
       let mut sh := sh
@@ -235,6 +275,7 @@ def run (paths : Array System.FilePath) (hooks : Hooks := {}) (startMsg : String
       return sh
     runWith hooks (tuiPlatform out (← Ideil.Rt.TestHooks.titleMark)) st readInput present
   finally
+    drainAnswers dec (← win.get)
     let (_, r) ← termSize
     let tail := if noAlt then Ansi.cup (r - 1) 0 ++ "\r\n" else Ansi.altScreenOff
     Ansi.write out (Ansi.sgr0 ++ (if mouse then Ansi.focusOff ++ Ansi.mouseOff else "") ++

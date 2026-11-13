@@ -206,8 +206,23 @@ The theme designer: the current page's values on the left, the preview of the ap
   {kbd}[v] hides the list so the preview gets the whole width. When the window is too small for
   both, the list fills the tab and {kbd}[v] shows the preview instead. The page pills shorten their
   names, or show one page between `◂` and `▸`, when the row is too narrow for all of them. In the
-  window the preview still shows the scene as the terminal draws it (the line under it says
-  "terminal rendition"); the designer around it is drawn in the window's own fonts and controls.
+  window the preview is the app itself, drawn at the preview's size by the same code that draws
+  the window, in its fonts, icons and controls; pointing names exactly what you point at, and the
+  places an edit of the selection would change are outlined. Resizing the window lays the preview
+  out again as you drag.
+
+: The terminal's own colours
+
+  In the terminal, some themes (Dark (16 colours), and the terminal's default foreground and
+  background under any theme) draw with the terminal's own colours, which only the terminal
+  knows. When `ideil` starts it asks the terminal for them, once: its default foreground and
+  background and its 16 palette colours. It does not wait for the answer; the answer arrives
+  within half a second or is ignored. Contrast figures that could only be computed with those
+  colours then say "measured against your terminal's colours" (on the card, on the line under the
+  preview, and after the counts in the toolbar), and the page counts include them. A terminal
+  that does not answer leaves those figures "not measurable". Nothing is asked when the output is
+  not a terminal, inside tmux or GNU screen (which answer for themselves, or not at all), or with
+  `IDEIL_TERM_COLORS=off`; the window app never asks.
 
 # The Theme File
 %%%

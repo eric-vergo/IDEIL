@@ -126,9 +126,14 @@ def advancePt : Row → Nat
   | .header _ => 34
   | _ => 24
 
+/-- The points the logo mark moves the title and the rows under it down by (`PxWelcome`). -/
+def logoShiftPt : Nat := 68
+
 /-- The largest first row: in the terminal (and without pixel geometry) the rows past a page of
-`h` rows; with pixel chrome the first row from which the rest fit on the page under its 40 point
-top margin (the page is drawn in points, its rows taller than cells). -/
+`h` rows; with pixel chrome the row the page shows first at its deepest position (the page
+scrolls as one, its 40 point top margin above the first row, and the logo's shift when a logo is
+known; the last row at the page's bottom: `RowScroll.maxOf`; the page is drawn in points, its rows
+taller than cells). -/
 def maxTop (s : State) (h : Nat) : Nat := Id.run do
   let rs := rows s
   let cellMax := rs.size - min rs.size h
@@ -137,17 +142,9 @@ def maxTop (s : State) (h : Nat) : Nat := Id.run do
   let a := area l
   let (_, y) := p.cellPt p.tiles a.x a.y
   let bot := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
-  let room := bot - min bot (y + 40)
-  -- from the last row up while the rows fit
-  let mut used := 0
-  let mut t := rs.size
-  for k in [0:rs.size] do
-    let j := rs.size - 1 - k
-    let adv := advancePt rs[j]!
-    if used + adv > room then break
-    used := used + adv
-    t := j
-  return t
+  let drop := if s.uiMetrics.logo.isEmpty then 0 else logoShiftPt
+  let hs (j : Nat) : Nat := advancePt (rs.getD j .blank) + (if j == 0 then 40 + drop else 0)
+  return (RowScroll.maxOf hs rs.size (bot - min bot y)).1
 
 /-- The first row shown: where the wheel left it (`State.welcomeTop?`) while the item selected
 then stays selected or the selected row is in that view; otherwise 0 while the selected row (and

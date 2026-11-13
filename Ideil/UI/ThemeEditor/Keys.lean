@@ -496,21 +496,27 @@ def cardPress (s : State) (r : Rect) (dx dy frac : Nat) : State × Array Cmd :=
 def themeEditorMotion (s : State) (m : Mouse) : Option (State × Array Cmd) := do
   let te := s.cur.themeEd
   if te.dragging || m.button != .none then none
-  let (x, y) ← sceneCell? s m.col m.row
+  let (x, y) ← previewAt? s m.col m.row m.pt
   if te.probe? == some (x, y) && !te.probeBg && te.step?.isNone then some (s, #[]) else
   some (s.setThemeEd { te with probe? := some (x, y), probeBg := false, step? := none }, #[])
 
-/-- The screen row a press in the list column stands for: with pixel chrome and the list scrolled
-by part of a row, the drawn row under the event's point (`RowScroll.rowAt`; the row shown in part
-under the last whole row is `list.y + list.h`), else the event's row. -/
-def listPressRow (s : State) (rg : Regions) (m : Mouse) (l : Layout) : Nat :=
+/-- The screen row a pointer at host cell (`col`, `row`) and window point `pt?` stands for in the
+list column: with pixel chrome and the list scrolled by part of a row, the drawn row under the
+point (`RowScroll.rowAt`; the row shown in part under the last whole row is `list.y + list.h`),
+else the cell's row. -/
+def listRowAt (s : State) (rg : Regions) (col row : Nat) (pt? : Option (Nat × Nat))
+    (l : Layout) : Nat :=
   let sub := listSub s rg
-  match m.pt, l.px with
+  match pt?, l.px with
   | some (_, y), some px =>
-    if sub == 0 || !rg.list.contains m.col m.row then m.row else
+    if sub == 0 || !rg.list.contains col row then row else
     let (_, y0) := px.cellPt px.tiles rg.list.x rg.list.y
     rg.list.y + min rg.list.h (RowScroll.rowAt y0 (listRowPt s) sub y)
-  | _, _ => m.row
+  | _, _ => row
+
+/-- The screen row a press in the list column stands for (`listRowAt` of the event). -/
+def listPressRow (s : State) (rg : Regions) (m : Mouse) (l : Layout) : Nat :=
+  listRowAt s rg m.col m.row m.pt l
 
 /-- A press on the designer outside the picker (`pre`: the commands of closing it). -/
 def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array Cmd :=
@@ -521,7 +527,7 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
   let inList := rg.list.contains m.col m.row
   let lrow := listPressRow s rg m l
   -- the preview: select what paints the element
-  match sceneCell? s m.col m.row l with
+  match previewAt? s m.col m.row m.pt l with
   | some (x, y) =>
     let s := s.selectAtCell x y
     let s := if m.clicks ≥ 2 then s.setThemeEd { s.cur.themeEd with cardOpen := true } else s

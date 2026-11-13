@@ -79,6 +79,8 @@ tag := "api-Ideil.UI.Paint.Types-defs"
 
 {apiDecl Ideil.UI.Paint.Role.target}
 
+{apiDecl Ideil.UI.Paint.OpMark.hits}
+
 {apiDecl Ideil.UI.Paint.OwnerColumn}
 
 {apiDecl Ideil.UI.Paint.cellRole}
