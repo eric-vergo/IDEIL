@@ -5,14 +5,16 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import IdeilGui.Backend
 import IdeilGui.Menu
 import IdeilGui.WebTest
+import Ideil.Rt.TestHooks
 
 /-!
 # Scripted GUI runs
 
 Scripts drive the real window (and the stub tests) through steps instead of real input:
 `IDEIL_GUI_SCRIPT=<file>` (or `IDEIL_GUI_DEMO=1`), plus the timers `IDEIL_GUI_SHOT` (one shot
-after `IDEIL_GUI_SHOT_MS`) and `IDEIL_GUI_QUIT_MS` (close after that long). A script is one step
-per line (`docs/QA-GUI.md`):
+after `IDEIL_GUI_SHOT_MS`) and `IDEIL_GUI_QUIT_MS` (close after that long). These are test hooks:
+only the test build reads them (`Ideil.Rt.TestHooks`; the product runs no script). A script is
+one step per line (`docs/QA-GUI.md`):
 
 ```
 # comment
@@ -443,7 +445,7 @@ abbreviation turns it into `α`), put the cursor in the proof, open the infoview
 show the file tree (Ctrl-B twice), open the command palette (F1) and close it (Esc), zoom in and
 out again (Cmd-=, Cmd--: the font atlas is rebuilt twice, the layout ends as it started;
 Control-minus is Go Back on macOS). -/
-def demo : String := "# IDEIL_GUI_DEMO=1 (IdeilGui/Script.lean)
+def demo : String := "# the built-in demonstration (IdeilGui/Script.lean)
 wait 500
 key C-End
 key Enter
@@ -460,14 +462,15 @@ key s-=
 key s--
 "
 
-/-- The steps from the environment: `IDEIL_GUI_SCRIPT=<file>` (a parse error is thrown, so the
-app exits non-zero), else `demo` when `IDEIL_GUI_DEMO=1`, else none. -/
+/-- The steps of the test build's hooks: the `guiScript` hook's file (`IDEIL_GUI_SCRIPT`; a parse
+error is thrown, so the app exits non-zero), else `demo` with the `guiDemo` hook, else none.
+Always none in the product (`Ideil.Rt.TestHooks`). -/
 def fromEnv : IO (Array Step) := do
-  if let some f ← IO.getEnv "IDEIL_GUI_SCRIPT" then
+  if let some f ← Ideil.Rt.TestHooks.get .guiScript then
     match parse (← IO.FS.readFile f) with
     | .ok s => return s
-    | .error e => throw (IO.userError s!"IDEIL_GUI_SCRIPT {f}: {e}")
-  if (← IO.getEnv "IDEIL_GUI_DEMO") == some "1" then
+    | .error e => throw (IO.userError s!"step script {f}: {e}")
+  if ← Ideil.Rt.TestHooks.flag .guiDemo then
     return (parse demo).toOption.getD #[]
   return #[]
 

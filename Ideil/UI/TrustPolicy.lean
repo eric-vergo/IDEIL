@@ -165,13 +165,14 @@ inductive TrustMode where
 deriving Repr, BEq, Inhabited
 
 /-- The mode for `IDEIL_TRUST` = `env?`, the settings directory `dir?` and the default `onByDefault`
-(whether trust is on when the variable is unset or empty): `off`; an absolute path, that file;
-unset or empty, `<dir>/trust` when on by default, else `off`; any other value, on with no file
-(fail closed). -/
-def TrustMode.of (env? : Option String) (dir? : Option System.FilePath) (onByDefault : Bool) :
-    TrustMode :=
+(whether trust is on when the variable is unset or empty): `off` when `offAllowed` (the test
+build, `Ideil.Rt.TestHooks.trustOffAllowed`), else as unset; an absolute path, that file; unset
+or empty, `<dir>/trust` when on by default, else `off`; any other value, on with no file (fail
+closed). -/
+def TrustMode.of (env? : Option String) (dir? : Option System.FilePath) (onByDefault : Bool)
+    (offAllowed : Bool := true) : TrustMode :=
   match env? with
-  | some "off" => .off
+  | some "off" => if offAllowed then .off else byDefault
   | some v =>
     if v.isEmpty then byDefault
     else if v.startsWith "/" then .store (some v) else .store none

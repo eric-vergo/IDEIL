@@ -1,0 +1,27 @@
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * The product's stand-ins for the GUI's C test objects (lakefile.lean's ideil_gui_hooks_a: in-process input,
+ * background and watched instances, the scripted GUI's page queries, the size probe, whether a step script
+ * runs), so that IDEiL.app links none of them: each does nothing, and reads no environment variable. The
+ * shared code calls them as in the test build (c/ideil_gui_keys.c, c/ideil_gui_mbtn.c, c/ideil_gui_menu.m,
+ * c/ideil_gui.c, c/ideil_gui_input.c, IdeilGui.Raylib). C: they replace C and Objective-C entry points. */
+#ifdef __APPLE__
+#include "ideil_gui.h"
+/* No injected input: no follower thread (c/ideil_gui_inject.m, c/ideil_gui_wheelinj.c). */
+void ideil_gui_inject_start(void) {}
+void ideil_gui_wheel_inject_start(void) {}
+/* No injected press: c/ideil_gui_mbtn.c takes GLFW's pointer, where a real press is. */
+int ideil_gui_event_point(double *x, double *y) { (void)x; (void)y; return 0; }
+/* Never a background instance (c/ideil_gui_bg.m): the app activates as any app does. */
+int ideil_gui_background(void) { return 0; }
+/* No size probe (c/ideil_gui_inject3.m). */
+void ideil_gui_live_mark(void) {}
+/* No step script (c/ideil_gui_testhooks.c). */
+int ideil_gui_scripted(void) { return 0; }
+/* No page queries (c/ideil_gui_webtest.m): the product runs no script that asks them. */
+LEAN_EXPORT lean_obj_res ideil_gui_webview_query(uint32_t i, b_lean_obj_arg tag, b_lean_obj_arg js,
+    lean_obj_arg w) {
+  (void)i; (void)tag; (void)js; (void)w;
+  return lean_io_result_mk_ok(lean_box(0));
+}
+#endif
