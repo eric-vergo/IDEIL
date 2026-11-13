@@ -85,3 +85,8 @@ Counts on this head: the whole suite in one process 4,406 = 4,364 in four claimi
 `gui-timing`; `IDEIL_TH_ONLY=1` 171 = 164 with `IDEIL_TH_NO_TIMING=1` + its 7 timing checks, all in
 `gui-timing` (a theme timing check's name says `not comparable` when its own load rule applies, so names are
 compared with that in mind).
+
+Quick gate on `7533779d` (main merged, `d2393311`): `QA FAIL (quick, 296s)`, every stage ok but `docs=FAIL(1)`:
+`docs-coverage: FAIL` on three pending FEATURES rows of BP7 (FEATURES.md:858-860, "BP7: no section in
+manual/coverage.tsv"), which came from main. No stage retried; the stub-suite stages and `gui-timing` passed.
+The gate before it (`b3f15aca`, one merge earlier) passed: `QA PASS (quick, 442s)`.
