@@ -167,8 +167,8 @@ def jumpChecks (check : Check) (small big : State) : IO Unit := do
     table := table.push d
     if !ok then misses := misses.push d
   IO.println s!"far jumps: {"; ".intercalate table.toList}"
-  check "far jump: the frame after C-End, Go to Line and a scroll-bar click in 500,001 lines at most \
-    4 × the same jump in 5,001 lines" misses.isEmpty ("; ".intercalate misses.toList)
+  check "far jump: the frame after C-End, Go to Line and a scroll-bar click in 500,001 lines at \
+    most 4 × the same jump in 5,001 lines" misses.isEmpty ("; ".intercalate misses.toList)
   -- the frame after C-End showed guessed lines and asks for the catch-up; its answer is adopted
   let (s1, _) ← jumpFrame big .cEnd
   let lexed := s1.cur.hl.lastLexed

@@ -294,6 +294,22 @@ the tab; the views only read it.
   cache. A cache writes an entry only when it changes: the GUI's state is shared with other
   threads, and a write to a shared array copies all of it.
 
+: Far from the exact states: the guessed window and the catch-up
+
+  A frame lexes at most a budget of lines past the exact states ({name}`Ideil.UI.FarLex`, 1,000
+  lines). A jump far down a large file (the end, Go to Line, a drag of the scroll bar's thumb) shows
+  the visible lines from a guessed window instead: they are lexed over the current text from the
+  language's first state 1,000 lines above the view (the math spans from 200 lines above), which
+  gave the exact start state at every one of 25,276 lines sampled across Mathlib (with 200 lines,
+  31 were wrong). The window is cut at every
+  change above its lines, so it never holds a state of an earlier text. After such a frame the
+  shell asks for the catch-up ({name}`Ideil.UI.LexAhead`, {name}`Ideil.UI.RunLexAhead`): a task
+  lexes and scans the rest of the text, and the reducer adopts its answer when it is for the tab's
+  current text, or, when edits came in meanwhile, starts the next task from it through the change
+  since its version, so typing during the catch-up costs the task only the lines that changed.
+  Until the answer arrives (about 1.2 s for 500,000 lines on a quiet machine) a wrong guess shows
+  wrong colours on the visible lines; nothing on the main thread is linear in the line count.
+
 : The visible rows' spans
 
   The token spans of the rows on screen, with the semantic overlay applied, and the bracket pair at
@@ -388,3 +404,8 @@ tag := "arch-ui-views-modules"
 : {api}`Ideil.UI.Highlight`, {api}`Ideil.UI.Scrollbar`
 
   The incremental highlight cache and the semantic tokens; the scrollbars' geometry and state.
+
+: {api}`Ideil.UI.LexAhead`, {api}`Ideil.UI.RunLexAhead`
+
+  The lexer's catch-up in a task: its seed, the catch-up itself and the rebase onto a newer text;
+  asking for it after a frame that showed guessed lines, and adopting its answer.
