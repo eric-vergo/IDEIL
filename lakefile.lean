@@ -550,3 +550,6 @@ test_libs
   -- LB1 begin
   | BooksTests Books  -- Open in Scratchpad from a bundled book's code block
   -- LB1 end
+  -- TX9 begin
+  | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
+  -- TX9 end

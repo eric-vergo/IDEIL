@@ -318,3 +318,6 @@ LeanTests/R6F6Fixes.lean
 # TR1 begin
 LeanTests/ServeHardening.lean
 # TR1 end
+# TR11 begin
+proofs/
+# TR11 end

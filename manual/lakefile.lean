@@ -21,6 +21,9 @@ package «ideil-manual» where
 require subverso from git "https://github.com/eric-vergo/subverso" @ "sbs"
 require verso from git "https://github.com/eric-vergo/verso" @ "sbs"
 require ideil from ".."
+-- the theorems about IDEiL's code, for the chapter "Proved Properties" (built by the docs, never
+-- by the app)
+require «ideil-proofs» from "../proofs"
 
 lean_lib Manual where
   roots := #[`Manual]
