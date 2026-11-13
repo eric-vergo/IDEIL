@@ -18,3 +18,24 @@ Preconditions: BP3, FU1, BP13 in `/tmp/ideil-merged/`.
    `f3cb76a7` (the generator), `98118c2c` (Lean test `BlueprintCodeSite`), `aa53070f` (MANUAL,
    schema). Spike on the copies: Rokicki 87 declarations generated in 4.3 s; PNT 2,866
    declarations (104 built modules, 130 unbuilt).
+3. IDEiL: `Ideil/Project/CodeSite.lean` (data in the fork's format, generator lookup, generation,
+   record, freshness check), `Ideil/UI/RunCodeSite.lean` (Blueprint: Open / Build / Rebuild
+   (force) / Reveal on a project without a Verso blueprint, Open Site Generated from Code
+   anywhere, the Lake-build-end check, background regeneration with the banner, reload in place),
+   jobs `codeSite` / `codeSiteCheck` / `serveCodeSite` (trust subject: the project), the Verso
+   probe on ticks. Stats-chain follow-up (a): `BlueprintCache.statsInputs` / `statsChapter`.
+   Tests: `LeanTests/CodeSiteUi.lean` (reducer, shell jobs, record), `B9Fresh` stats-page checks
+   (fail on the parent: README and unimported files did not change the fingerprint),
+   `WorkspaceTrust` table. `ideil-gui-test`: 4122 passed, 0 failed.
+4. Fork: `eac6f4fc` node-view signature rows get their editor link. Fork suites at `eac6f4fc`:
+   `lake build`, `lake test` exit 0 (Comparator fixtures rebuilt without the artifact cache);
+   `validate-test-blueprints.sh` (root venv copied, `UV_OFFLINE=1`): 6 failed, 106 passed, 108
+   skipped, the same six as the baseline. `feat/code-site` merged into `sbs` (`f8a37f71`); pushed
+   `feat/code-site` and `sbs` to `origin` only.
+5. Copies `/tmp/rok5-bp4`, `/tmp/noper5-bp4` moved to `f8a37f71` (manifest rev edited, commit
+   fetched from the local clone, `lake build VersoBlueprint vbp`, `vbp build --reproducible`).
+   GUI flow `t1b.sh codesite` (`tests/gui/t1b_web_codesite.txt`, `_restricted.txt`): on an APFS
+   clone of each copy, trusted through `IDEIL_TRUST`.
+6. Main merged (`55c62b3d`; conflicts in `Cmd.lean`, `AppMsg.lean`, `TrustPolicy.lean`,
+   `Jobs.lean` resolved keeping both sides); `lake build --wfail` and every test and product
+   executable built.
