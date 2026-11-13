@@ -55,8 +55,9 @@ are unchanged.
 - **Seeds** from the anchors where they are explicit colours, **controls** by a coordinate search
   over a grid (spread, tint, contrast) starting from the defaults, with the base recipe's value kept
   among equals and no link read, so that the search depends only on the seeds and the spec and
-  fitting is idempotent. *A full grid search* gave the same answers at five times the cost;
-  *starting from the base recipe's controls* was not idempotent. Rejected.
+  fitting is idempotent. *A full grid search* needs 70 derives against the search's 14;
+  *starting from the base recipe's controls* was not idempotent (a second Fit of Dark 2026 moved the
+  spread). Rejected.
 - **Overrides** backgrounds first, then foregrounds, each in the order of the links, so that a slot
   that follows an overridden slot needs no override of its own; a link to an equal earlier-found
   slot replaces an override where it reproduces the slot exactly (`inferLinks`). The tolerance of the

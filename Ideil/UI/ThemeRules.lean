@@ -712,7 +712,8 @@ def drawnFg? (sp : ThemeSpec) (sl : ThemeSlot) : Option Rgb :=
 /-- The surfaces a slot's foreground is drawn on, given the slots' backgrounds: a slot with its own
 surface is drawn on that alone while its background is set; the next ones in
 `ThemeSlot.surfaces` take over when it is the default colour. The editor's text is the exception:
-its list is every code surface (the current line, the selection, the matches), all drawn under it. -/
+its list is every code surface (the current line, the selection, the matches), all drawn under
+it. -/
 def drawnOn (bgOf : ThemeSlot → Color) (sl : ThemeSlot) : List ThemeSlot :=
   match sl.surfaces with
   | su :: rest => if sl.paints.usesBg && su == sl && sl != .editor then

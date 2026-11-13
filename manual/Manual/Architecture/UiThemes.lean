@@ -96,9 +96,10 @@ building the record from the preset gives the hand-written record back field for
 variant, a 16-colour theme, Light+, and three built from VS Code's tables — Dark 2026 (the GUI's
 default), Dark Modern and Light 2026 — plus a terminal variant of Dark 2026 that keeps the
 terminal's own editor colours, and IDEiL's own IDEiL Dark and IDEiL Light, derived from a recipe
-({ref "arch-ui-themes-recipes"}[Rules and Recipes]). Which preset a shell starts with depends on what it can show
-({name}`Ideil.UI.State.darkPreset`): Dark 2026 in the GUI and on a truecolour terminal, Dark+ on
-256 colours, the 16-colour theme on 16. A `theme.conf` file, or `IDEIL_THEME`, names another.
+({ref "arch-ui-themes-recipes"}[Rules and Recipes]). Which preset a shell starts with depends on
+what it can show ({name}`Ideil.UI.State.darkPreset`): Dark 2026 in the GUI and on a truecolour
+terminal, Dark+ on 256 colours, the 16-colour theme on 16. A `theme.conf` file, or `IDEIL_THEME`,
+names another.
 
 # Rules and Recipes
 %%%
@@ -145,10 +146,11 @@ true
 ```
 
 The edits the designer offers are functions on recipes: {name}`Ideil.UI.ThemeRecipe.setOverride`,
-{name}`Ideil.UI.ThemeRecipe.reset`, {name}`Ideil.UI.ThemeRecipe.pin` (the present value in both modes
-becomes an override that Fix never moves), {name}`Ideil.UI.ThemeRecipe.link?` (refused when it would
-make a cycle), {name}`Ideil.UI.ThemeRecipe.fixPair` (the one-click Fix: the foreground's lightness
-only) and {name}`Ideil.UI.ThemeRecipe.pair` (the other mode's overrides re-solved from this mode's).
+{name}`Ideil.UI.ThemeRecipe.reset`, {name}`Ideil.UI.ThemeRecipe.pin` (the present value in both
+modes becomes an override that Fix never moves), {name}`Ideil.UI.ThemeRecipe.link?` (refused when it
+would make a cycle), {name}`Ideil.UI.ThemeRecipe.fixPair` (the one-click Fix: the foreground's
+lightness only) and {name}`Ideil.UI.ThemeRecipe.pair` (the other mode's overrides re-solved from
+this mode's).
 The recipe is kept in `theme.conf` as `#@` lines after the slot lines
 ({name}`Ideil.UI.ThemeRecipe.toLines`, {name}`Ideil.UI.ThemeRecipe.ofLines`); a reader that does not
 know them skips them as comments. {name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared

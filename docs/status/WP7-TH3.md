@@ -22,8 +22,12 @@ Branch `wt-th3` in `../IDEIL-wt-th3`, from `2ed307db`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Rules module
-- [ ] 2. Recipe module
-- [ ] 3. Tests and fuzz target
-- [ ] 4. Docs
+- [x] 1. Rules module (`Ideil/UI/ThemeRules.lean`)
+- [x] 2. Recipe module (`Ideil/UI/ThemeRecipe.lean`); commands `themeIdeilDark`, `themeIdeilLight`
+      (Color Theme pick, palette, View menu); `ThemeSpec.presets` moved to the recipe module
+- [x] 3. Tests: `LeanTests/ThRecipe.lean`, 23 checks; `ideil-gui-test` 3675 passed, 0 failed;
+      fuzz target `settings-recipe` (a planted bug is found and shrunk; 462,500 inputs in a 60 s
+      long run, FUZZ PASS)
+- [x] 4. Docs: guide and architecture chapter, THEMES.md, FEATURES rows, coverage map, decision
+      file, BUGS row QA10-TH3-01, API pages
 - [ ] 5. Gate and merge

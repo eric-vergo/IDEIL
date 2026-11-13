@@ -114,7 +114,8 @@ private def r2 (x : Float) : String := toString ((x * 100).round / 100)
 terminal's Dark 2026, each with the mode it is in. -/
 private def fitted : Array (ThemeSpec × ThemeMode) :=
   ThemeSpec.presets.map (fun sp =>
-    (sp, if sp.name.startsWith "Light" || sp.name == "IDEiL Light" then ThemeMode.light else .dark)) ++
+    (sp, if sp.name.startsWith "Light" || sp.name == "IDEiL Light" then ThemeMode.light
+      else .dark)) ++
   #[(ThemeSpec.darkPlus, .dark), (ThemeSpec.dark2026Term, .dark)]
 
 /-- The shadows: a mark that no colour below a dark background can make 3:1 (and that VS Code

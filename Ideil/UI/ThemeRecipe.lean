@@ -13,7 +13,8 @@ per-mode overrides, pinned slots and links between slots. `derive` evaluates the
 gives both. `fit` goes the other way: any spec (a VS Code preset, a user's theme file) becomes seeds
 plus the fewest overrides that make `derive` reproduce it exactly.
 
-* **Seeds** (`Seeds`): the background per mode, and eleven hues picked in the recipe's `native` mode.
+* **Seeds** (`Seeds`): the background per mode, and eleven hues picked in the recipe's `native`
+  mode.
   In that mode a seed is used exactly as picked wherever it meets its target; in the other mode its
   hue and chroma are kept and its lightness is solved so that it keeps its own contrast.
 * **Controls**: `contrast` (normal or high targets), `tint` (per cent of the background's chroma the
@@ -89,7 +90,8 @@ deriving Repr, BEq, Inhabited
 namespace Seeds
 
 /-- `#RRGGBB` as a colour (only for the literal table below). -/
-private def h (v : Nat) : Rgb := ⟨(v / 65536 % 256).toUInt8, (v / 256 % 256).toUInt8, (v % 256).toUInt8⟩
+private def h (v : Nat) : Rgb :=
+  ⟨(v / 65536 % 256).toUInt8, (v / 256 % 256).toUInt8, (v % 256).toUInt8⟩
 
 /-- IDEiL's seeds: the hues of VS Code's Dark 2026, picked for the dark mode (the error and the
 attribute a little lighter, so that they keep 4.5 on the selection). -/
@@ -169,7 +171,8 @@ namespace ThemeRecipe
 def ideil : ThemeRecipe := {}
 
 /-- The theme's name in mode `m`. -/
-def name (r : ThemeRecipe) (m : ThemeMode) : String := if m == .dark then r.nameDark else r.nameLight
+def name (r : ThemeRecipe) (m : ThemeMode) : String :=
+  if m == .dark then r.nameDark else r.nameLight
 
 /-- The recipe with mode `m`'s name set. -/
 def setName (r : ThemeRecipe) (m : ThemeMode) (n : String) : ThemeRecipe :=
@@ -180,7 +183,8 @@ def overrides (r : ThemeRecipe) (m : ThemeMode) : Array (ThemeSlot × Style) :=
   if m == .dark then r.overDark else r.overLight
 
 /-- The recipe with mode `m`'s overrides replaced. -/
-def withOverrides (r : ThemeRecipe) (m : ThemeMode) (xs : Array (ThemeSlot × Style)) : ThemeRecipe :=
+def withOverrides (r : ThemeRecipe) (m : ThemeMode) (xs : Array (ThemeSlot × Style)) :
+    ThemeRecipe :=
   if m == .dark then { r with overDark := xs } else { r with overLight := xs }
 
 /-- The slot's override in mode `m`. -/
