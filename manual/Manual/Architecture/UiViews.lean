@@ -183,7 +183,9 @@ Map]): the line's buffer columns from the horizontal scroll on, as text segments
 and, with the math preview, concealed formulas drawn as their rendered cells. Each cell's style is
 the result of *decoration layers* applied in order, a later layer winning: the syntax colours, the
 semantic tokens, the current line, indent guides, the git marks, the selection, the find matches,
-the bracket pair, the pending Unicode abbreviation, the diagnostics' underlines, the error lens.
+the bracket pair, the pending Unicode abbreviation, the diagnostics' underlines, the error lens;
+last, a bidirectional or invisible character ({name}`Ideil.Core.Invisible.kind?`) is replaced by
+its marker in the warning colour, boxed with pixel chrome.
 Every layer is keyed by the buffer column, never by the screen column, so wide characters and
 concealed formulas do not shift a decoration onto the wrong text.
 
@@ -227,6 +229,13 @@ the tab; the views only read it.
 
   The formulas of the lines down to the bottom of the screen, and the outline symbols around the
   caret (the breadcrumbs), each recomputed only when the text or the caret moved.
+
+: The bidirectional and invisible characters ({name}`Ideil.Core.Invisible.Scan`)
+
+  Per line of every open text tab, how many such characters it holds and where the first is, and
+  the document's summary, which the Problems tab's row for the file is made of. The lines the text
+  shares with the last frame keep their counts (the common prefix and suffix, one pointer
+  comparison per line); only the lines between are read again.
 
 The rule that `prepareFrame` is the only place that lexes keeps the reducer cheap — a key press
 does not lex — and makes a frame's cost proportional to what changed and what is visible.

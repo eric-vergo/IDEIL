@@ -9,6 +9,7 @@ import Ideil.UI.PickKind
 import Ideil.UI.SessionText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
+import Ideil.UI.TrustState
 
 /-!
 # Async shell answers
@@ -145,6 +146,12 @@ inductive AppMsg where
   without the unsaved-changes prompt (the dirty tabs' recovery copies are written first); the
   quit writes the settings and the session as a normal quit does. -/
   | signalQuit (sig : Nat)
+  -- workspace trust (`Ideil/UI/RunTrust.lean`)
+  /-- `AppJob.checkTrust`: the subjects of the path asked about and their levels. -/
+  | trustChecked (info : TrustInfo)
+  /-- `AppJob.grantTrust`: the subjects recorded as trusted (`ok = false`: no trust file, or it
+  could not be written). -/
+  | trustGranted (paths : Array String) (ok : Bool)
 
 deriving Repr, BEq, Inhabited
 

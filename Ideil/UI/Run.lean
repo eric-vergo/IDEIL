@@ -28,6 +28,7 @@ import Ideil.UI.RunWeb
 import Ideil.UI.RunBlueprint
 import Ideil.UI.RunWebJump
 import Ideil.UI.RunBlueprintFresh
+import Ideil.UI.RunTrust
 import Ideil.UI.RunDocs
 import Ideil.UI.RunScratch
 import Ideil.UI.RunDialog
@@ -97,6 +98,7 @@ def handlers : List CommandHandler := [
   RunTreeOps.handle,  -- Explorer: New File… / New Folder… / Rename… / Delete…
   RunSorries.handle,  -- Lean: Sorry Tracker
   RunHelp.handle,  -- Help: Documentation, About IDEiL
+  RunTrust.handle,  -- Workspace: Manage Trust…, the trust prompt's Trust
   RunCore.handle]
 
 /-- The state after command `c` and the effects to run: the first handler that implements it, or

@@ -16,7 +16,8 @@ Run from `LeanTests/Gui.lean`'s `main`:
 
 1. **the predicate** (`allowed`) over a command of every constructor of `Cmd`, `AppJob` and
    `BlueprintOp`, against a table written out here: restricted mode refuses exactly git, Lake,
-   the engine and blueprint builds; trusted and unchecked allow everything;
+   the engine, blueprint builds and serving the folder's site; trusted and unchecked allow
+   everything;
 2. **the store's text and the mode** (`TrustStore`, `TrustMode.of`): which records cover which
    paths, the file's edits, `IDEIL_TRUST`'s values;
 3. **the store on disk** (`Ideil.Project.Trust`, with `Trust.override`): records by canonical
@@ -56,12 +57,13 @@ def jobTable : List (AppJob × Effect) :=
    (.loadScratchHistory, .inProcess), (.createFile p, .inProcess), (.createDir p, .inProcess),
    (.renamePath p p, .inProcess), (.deletePath p, .tool), (.findDecl p "x", .inProcess),
    (.scanSorries p, .inProcess), (.webTabGo 1 "back", .inProcess),
-   (.serveSite p, .inProcess), (.findNode p "x", .inProcess),
+   (.serveSite p, .site), (.findNode p "x", .inProcess),
    (.viewerOpen "http://x", .tool), (.viewerNext, .inProcess),
    (.findSource p "a.lean" 1, .inProcess), (.stopSite, .inProcess),
    (.findReadyPage p, .inProcess), (.blueprintCheck p default, .inProcess),
    (.webTabEval 1 "t" "1", .inProcess), (.readThemeFile, .inProcess), (.serveDocs, .inProcess),
-   (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess)]
+   (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess),
+   (.checkTrust p true, .inProcess), (.grantTrust #["/w"], .inProcess)]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
 def blueprintTable : List (BlueprintOp × Effect) :=
@@ -83,22 +85,24 @@ private def coversCtors (xs : List Nat) (n : Nat) : Bool := (List.range n).all x
 
 /-- The predicate and the classification against the tables. -/
 def predicate (check : Check) : IO Unit := do
-  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 49, BlueprintOp 6)"
-    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 49 &&
+  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 51, BlueprintOp 6)"
+    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 51 &&
      coversCtors (blueprintTable.map (·.1.ctorIdx)) 6) ""
   let wrong := cmdTable.filter fun (c, e) => c.effect != e
   check "TR6 Cmd.effect: every command classified as the table says" wrong.isEmpty
     s!"{wrong.map fun (c, e) => (repr c, repr c.effect, repr e)}"
-  let folderCode := [Effect.git, .lake, .engine, .blueprint]
+  let folderCode := [Effect.git, .lake, .engine, .blueprint, .site]
   let bad := cmdTable.filter fun (c, _) =>
     allowed .restricted c == folderCode.contains c.effect
-  check "TR6 allowed: restricted refuses exactly git, Lake, the engine and blueprint builds"
+  check "TR6 allowed: restricted refuses exactly git, Lake, the engine, blueprint builds and the \
+    folder's site"
     bad.isEmpty s!"{bad.map (repr ·.1)}"
   check "TR6 allowed: trusted and unchecked allow every command"
     (cmdTable.all fun (c, _) => allowed .trusted c && allowed .unchecked c) ""
   let refused := cmdTable.filter fun (c, _) => !allowed .restricted c
-  check "TR6 allowed: restricted refuses 10 of the table's commands (4 git jobs, build, restart, \
-    4 blueprint operations)" (refused.length == 10) s!"{refused.map (repr ·.1)}"
+  check "TR6 allowed: restricted refuses 11 of the table's commands (4 git jobs, build, restart, \
+    4 blueprint operations, serving the folder's site)" (refused.length == 11)
+    s!"{refused.map (repr ·.1)}"
   check "TR6 refusedAnswer: every refused job answers (the reducer never waits for it)"
     (jobTable.all fun (j, _) => allowed .restricted (.io j) || j.refusedAnswer.isSome) ""
   check "TR6 refusedAnswer: git status answers 'not read', git run says why"

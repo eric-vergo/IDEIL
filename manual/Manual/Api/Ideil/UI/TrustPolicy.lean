@@ -28,8 +28,6 @@ shortTitle := "UI.TrustPolicy"
 tag := "api-Ideil.UI.TrustPolicy-types"
 %%%
 
-{apiDecl Ideil.UI.Trust}
-
 {apiDecl Ideil.UI.Effect}
 
 {apiDecl Ideil.UI.TrustMode}

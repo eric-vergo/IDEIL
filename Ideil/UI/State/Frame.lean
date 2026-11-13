@@ -149,10 +149,18 @@ def prepareFrameGroup (s : State) : State :=
         ((s'.viewRows h).rowOf? p.line).isSome then s'
     else s'.ensureVisible
 
-/-- `prepareFrameGroup` for the focused group and the other group's visible tab. -/
+/-- Every text tab's scan of bidirectional and invisible characters brought up to its text
+(only lines that changed since the last frame are read again). -/
+def refreshInvisible (s : State) : State :=
+  s.mapAllDocs fun d =>
+    if d.kind != .text then d else { d with invisible := d.invisible.update d.buf.lines }
+
+/-- `prepareFrameGroup` for the focused group and the other group's visible tab, and every text
+tab's `refreshInvisible`. -/
 def prepareFrame (s : State) : State :=
   let s := s.prepareFrameGroup
-  if s.isSplit then s.swapped.prepareFrameGroup.swapped else s
+  let s := if s.isSplit then s.swapped.prepareFrameGroup.swapped else s
+  s.refreshInvisible
 
 end State
 

@@ -160,11 +160,13 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       { st.applySessionPrefs sess with
         active, sessionSaved := some sess, sessionRestored? := some sess }
     | none => st
-  -- `$HOME` for a `~` in the path prompt; whether deletes can go to the Trash
+  -- `$HOME` for a `~` in the path prompt; whether deletes can go to the Trash; workspace trust
+  -- on or off (`IDEIL_TRUST`), so the reducer checks each new root and Lean file
   let st :=
     { st with
       sessionOn, homeDir := (← IO.getEnv "HOME").getD "",
-      trashOn := ← Ideil.Project.Tree.trashAvailable }
+      trashOn := ← Ideil.Project.Tree.trashAvailable,
+      trust := { enabled := (← Ideil.Project.Trust.mode) != .off } }
   -- the session's right group again (the active tab's group focused)
   let st := State.splitRestored st rightPaths
   -- no file: the Welcome tab, and the folder's tree in the sidebar

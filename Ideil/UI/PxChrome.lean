@@ -13,6 +13,7 @@ import Ideil.UI.PxPick
 import Ideil.UI.PxMenu
 import Ideil.UI.PxFind
 import Ideil.UI.PxTitle
+import Ideil.UI.PxTrust
 import Ideil.UI.PxDialog
 import Ideil.UI.PxInfo
 import Ideil.UI.PxWelcome
@@ -264,12 +265,13 @@ def statusCol? (s : State) (x y : Nat) (l : Layout := layout s) : Option Nat := 
     p.geom.cellW p.statusItems.x x
 
 /-- Every pixel chrome op of the frame below the overlays, bottom to top: each painter's ops
-(Welcome, theme editor, gutter, web toolbar, title bar, side bar, tabs, infoview, breadcrumbs,
-panel, image and diff chrome, scrollbars) and the status bar. -/
+(Welcome, theme editor, gutter, web toolbar, title bar, trust banner, side bar, tabs, infoview,
+breadcrumbs, panel, image and diff chrome, scrollbars) and the status bar. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   PxWelcome.ops s l ++ PxThemeEd.ops s l ++ PxThemeSample.ops s l ++ PxPicker.ops s l ++
     PxGutter.ops s l ++
-  PxWeb.ops s l ++ PxTitle.ops s l ++ PxSide.ops s l ++ PxTabs.ops s l ++ PxInfo.ops s l ++
+  PxWeb.ops s l ++ PxTitle.ops s l ++ PxTrust.ops s l ++ PxSide.ops s l ++ PxTabs.ops s l ++
+    PxInfo.ops s l ++
     PxInfoBody.ops s l ++
   PxCrumbs.ops s l ++ PxPanel.ops s l ++ PxPanelList.allOps s l ++ PxImage.ops s l ++
     PxDiff.ops s l ++
