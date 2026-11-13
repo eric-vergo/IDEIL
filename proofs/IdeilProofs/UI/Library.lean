@@ -24,6 +24,7 @@ open Ideil.UI Ideil.UI.Library
 copy puts it under the proofs package's axiom check and in the chapter. -/
 theorem actions_get_only (v : LibraryView) (it : LibraryItem) (h : it.kind ≠ .get) :
     Action.get ∉ actions v it := by
-  sorry
+  unfold actions
+  cases hk : it.kind <;> simp_all <;> split <;> simp
 
 end IdeilProofs.UI.Library
