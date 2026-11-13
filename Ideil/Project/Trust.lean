@@ -25,6 +25,11 @@ cover it.
 
 The checks read the store on every call (a few hundred bytes), so a record written by another
 window counts at once.
+
+**The prompt's subjects** (`subjectsOf`): the trust prompt and banner (`Ideil/UI/RunTrust.lean`)
+name the directories above, the Lake root and the repository's top of an opened folder (when it
+has them) and the Lake root (else the file) of an active Lean file, and **Trust** records exactly
+those (`grant`).
 -/
 
 namespace Ideil.Project.Trust
@@ -88,6 +93,32 @@ def forWorkspace (path : System.FilePath) : IO Trust := do
 def forGit (root : System.FilePath) : IO Trust := do
   if (← mode) == .off then return .unchecked
   levelOf (← gitSubject root)
+
+/-- The nearest directory at or above `root` with a `.git` (a directory, or a file for a worktree
+or submodule); `none` when there is none. -/
+def gitTop? (root : System.FilePath) : IO (Option System.FilePath) := do
+  let top ← gitSubject root
+  return if ← (top / ".git").pathExists then some top else none
+
+/-- The subjects of a trust check of `path` (`AppJob.checkTrust`): for a workspace root
+(`file = false`) its Lake workspace's root and its repository's top, each when there is one; for
+a file its Lake workspace's root, else the file itself. One subject per canonical path (a Lake
+root that is also the repository's top is named once, as the Lake project), each with its level
+(`levelOf`). -/
+def subjectsOf (path : System.FilePath) (file : Bool) : IO (Array TrustSubject) := do
+  let lake? ← (try engineWorkspace? path catch _ => pure none)
+  let mut cands : Array (System.FilePath × TrustSubjectKind) := #[]
+  match lake? with
+  | some ws => cands := cands.push (ws.root, .lakeRoot)
+  | none => if file then cands := cands.push (path, .file)
+  unless file do
+    if let some top ← gitTop? path then cands := cands.push (top, .gitTop)
+  let mut out : Array TrustSubject := #[]
+  for (p, kind) in cands do
+    let c ← canonical p
+    unless out.any (·.path == c) do
+      out := out.push { path := c, kind, level := ← levelOf p }
+  return out
 
 /-- The trust store file in use; `none` when trust is off or there is no file. -/
 def file? : IO (Option System.FilePath) := do

@@ -468,7 +468,10 @@ PLAN-3 infoview checklist), `t1b_chrome` (every chrome target by name with its e
 a page script's `lean:` link and links to other sites refused, pressed ones act, at most three browser
 opens, a real in-process tap recorded as a press), `tr6_trust_restricted` / `tr6_trust_trusted` (flow `trust`:
 a marker project with an empty trust file, then with its folder trusted; the runner checks the markers, `.lake`,
-a logging `git` shim and the app's descendant processes).
+a logging `git` shim and the app's descendant processes; the trust prompt answered Stay restricted by mouse first),
+`tr7_trust_answer` (the same flow: the prompt answered by mouse, Stay restricted, the banner's Trust…, then Trust;
+the runner checks the record and the worker) and `tr7_trust_site` (a built blueprint in restricted mode: Blueprint:
+Open serves nothing and opens no web tab, only the prompt; after Trust the site is served and shown).
 Limits: patterns lose repeated spaces (`2 goals` for `Tactic state  2 goals`); key routing into a
 focused page (Cmd-F, Cmd-C) is native and stays real-input QA.
 

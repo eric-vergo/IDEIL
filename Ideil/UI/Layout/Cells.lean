@@ -116,6 +116,8 @@ structure LayoutPrefs where
   /-- The panel card's height in points (its border, the 35 point header and the body; 0: not
   known yet). -/
   panelPt : Nat := 0
+  /-- The workspace-trust banner row is shown (under the command bar; `State.trust`). -/
+  banner : Bool := false
   /-- The split's right group width in points (its border column included), as last laid out;
   the session stores it. 0: none (even when `splitWidth` is 0). -/
   splitPt : Nat := 0
@@ -133,6 +135,9 @@ structure Layout where
   /-- The command bar (row 0, full width; `h = 0` when off). Every other pane is one
   row lower when it is shown. -/
   commandBar : Rect := {}
+  /-- The workspace-trust banner (the row under the command bar, full width; `h = 0` when off).
+  Every pane below it is one row lower when it is shown. -/
+  banner : Rect := {}
   /-- `w = 0` when hidden; includes its right border column. -/
   sidebar : Rect := {}
   /-- `h = 0` when hidden (one document). -/
@@ -214,6 +219,8 @@ inductive Region
   | findBar
   /-- The command bar. -/
   | commandBar
+  /-- The workspace-trust banner. -/
+  | banner
   /-- The breadcrumbs row. -/
   | breadcrumbs
   /-- The other editor group's gutter. -/
@@ -378,39 +385,57 @@ def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (f
 /-- `r` one row lower. -/
 def _root_.Ideil.UI.Rect.down (r : Rect) : Rect := { r with y := r.y + 1 }
 
+/-- `r` `n` rows lower. -/
+def _root_.Ideil.UI.Rect.downBy (r : Rect) (n : Nat) : Rect := { r with y := r.y + n }
+
 /-- Whether the command bar is shown (it needs 8 rows and `commandBarMinCols`). -/
 def barShown (p : LayoutPrefs) (cols rows : Nat) : Bool :=
   p.commandBar && cols ≥ p.commandBarMinCols && rows ≥ 8
 
-/-- `l` (a layout of every row but the first) under a command bar on row 0, `cols` wide: every
-other rectangle one row lower. -/
-def belowBar (l : Layout) (cols : Nat) : Layout :=
-  { l with
-    commandBar := ⟨0, 0, cols, 1⟩
-    sidebar := Rect.down l.sidebar
-    tabBar := Rect.down l.tabBar
-    breadcrumbs := if l.breadcrumbs.isEmpty then {} else Rect.down l.breadcrumbs
-    gutter := Rect.down l.gutter
-    text := Rect.down l.text
-    infoview := Rect.down l.infoview
-    panel := Rect.down l.panel
-    find := Rect.down l.find
-    message := Rect.down l.message
-    status := Rect.down l.status
-    gutter2 := if l.gutter2.isEmpty then {} else Rect.down l.gutter2
-    text2 := if l.text2.isEmpty then {} else Rect.down l.text2
-    tabBar2 := if l.tabBar2.isEmpty then {} else Rect.down l.tabBar2
-    breadcrumbs2 := if l.breadcrumbs2.isEmpty then {} else Rect.down l.breadcrumbs2
-    splitBorder := if l.splitBorder.isEmpty then {} else Rect.down l.splitBorder }
+/-- Whether the trust banner is shown: asked for, and the window keeps 8 rows for the rest. -/
+def bannerShown (p : LayoutPrefs) (rows : Nat) : Bool :=
+  p.banner && rows ≥ 8 + (if p.commandBar then 1 else 0)
 
-/-- `computeBase`, and with the command bar shown: the bar on row 0 and every other
-rectangle of the `rows - 1` layout one row lower. -/
+/-- Every rectangle of `l` `n` rows lower (an empty optional one stays empty). -/
+def downBy (l : Layout) (n : Nat) : Layout :=
+  let opt (r : Rect) : Rect := if r.isEmpty then {} else r.downBy n
+  { l with
+    sidebar := l.sidebar.downBy n
+    tabBar := l.tabBar.downBy n
+    breadcrumbs := opt l.breadcrumbs
+    gutter := l.gutter.downBy n
+    text := l.text.downBy n
+    infoview := l.infoview.downBy n
+    panel := l.panel.downBy n
+    find := l.find.downBy n
+    message := l.message.downBy n
+    status := l.status.downBy n
+    gutter2 := opt l.gutter2
+    text2 := opt l.text2
+    tabBar2 := opt l.tabBar2
+    breadcrumbs2 := opt l.breadcrumbs2
+    splitBorder := opt l.splitBorder }
+
+/-- `l` (a layout of the rows under the top rows) below the command bar (`bar`: row 0) and the
+trust banner (`ban`: the row under it), each `cols` wide: every rectangle of `l` that many rows
+lower. -/
+def belowTop (l : Layout) (cols : Nat) (bar ban : Bool) : Layout :=
+  let top := (if bar then 1 else 0) + (if ban then 1 else 0)
+  { l.downBy top with
+    commandBar := if bar then ⟨0, 0, cols, 1⟩ else {}
+    banner := if ban then ⟨0, top - 1, cols, 1⟩ else {} }
+
+/-- `computeBase`, with the command bar and the trust banner when shown: the bar on row 0, the
+banner under it, and every other rectangle of the shorter layout that many rows lower. -/
 def compute (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
     (lineCount : Nat := 0) (split : Option (Nat × Bool) := none) (lineCount2 : Nat := 0) : Layout :=
-  if !barShown p cols rows then
+  let bar := barShown p cols rows
+  let ban := bannerShown { p with commandBar := bar } rows
+  let top := (if bar then 1 else 0) + (if ban then 1 else 0)
+  if top == 0 then
     computeBase p cols rows docCount b findRows lineCount split lineCount2 else
-  let l := computeBase p cols (rows - 1) docCount b findRows lineCount split lineCount2
-  if l.tooSmall then l else l.belowBar cols
+  let l := computeBase p cols (rows - top) docCount b findRows lineCount split lineCount2
+  if l.tooSmall then l else l.belowTop cols bar ban
 
 /-- The GUI's wide border hits: the sidebar's border from two cells left of it to one
 cell right, the infoview's from one cell left to one right (rows of the pane only). -/
@@ -434,6 +459,7 @@ borders take ±1 cell more (`wideBorder?`). -/
 def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   if l.tooSmall then none
   else if l.commandBar.contains col row then some .commandBar
+  else if l.banner.contains col row then some .banner
   else if let some r := (if wide then l.wideBorder? col row else none) then some r
   else if l.status.contains col row then some .status
   else if l.message.contains col row then some .message
@@ -455,6 +481,17 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   else if l.text2.contains col row then some .text2
   else none
 
+/-- The cards' top edge in points: under the title row (`titled`: the command bar is shown, or
+the unified title bar has the traffic lights on it), else the window's margin; and under the
+trust banner when `banner`. -/
+def cardsTop (titled banner : Bool) : Nat :=
+  (if titled then VsM.titleH else VsM.gap) + (if banner then VsM.bannerH else 0)
+
+/-- The cards' bottom edge in points in a window `winH` high: the margin over the status area. -/
+def cardsBottom (winH : Nat) : Nat :=
+  let statusTop := winH - min winH VsM.statusAreaH
+  statusTop - min statusTop VsM.gap
+
 /-- The composed layout of `l` in the window `g` (`PxLayout`; the composition is described in
 the module's references). The cards take the sizes in points of `l` (`sidePt`, `editorPt`,
 `infoPt`, `splitPt`, `editorHPt`, `panelPt`: the point layout's, `Layout.Points`); where those
@@ -466,9 +503,13 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let H := g.winH
   let cmd := !l.commandBar.isEmpty
   -- under a unified title bar the row is always there (the traffic lights are on it)
-  let top := if cmd || g.titleInset > 0 then VsM.titleH else VsM.gap
+  let titled := cmd || g.titleInset > 0
+  -- the trust banner right under the title bar, full width; the cards start below it
+  let banY := if titled then VsM.titleH else 0
+  let banH := if l.banner.isEmpty then 0 else VsM.bannerH
+  let top := cardsTop titled (!l.banner.isEmpty)
   let statusTop := H - min H VsM.statusAreaH
-  let bottom := statusTop - min statusTop VsM.gap
+  let bottom := cardsBottom H
   let sideW := l.sidebar.w
   let sw := if sideW > 0 then l.sidePt else 0
   let actRight := VsM.actX + VsM.actW
@@ -481,6 +522,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let rows := l.status.y + 1
   let mut rowY : Array (Nat × Nat) := Array.replicate rows (0, 0)
   if cmd then rowY := rowY.set! l.commandBar.y (0, VsM.titleH)
+  if banH > 0 then rowY := rowY.set! l.banner.y (banY, banH)
   let tabTop := top + 1
   let mut y := tabTop
   -- the editor column: the tab strip, the breadcrumbs, the text rows
@@ -556,6 +598,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   return { p0 with
     overflow := cutAny
     title := if cmd then ⟨0, 0, W, VsM.titleH⟩ else {}
+    banner := if banH > 0 then ⟨0, banY, W, banH⟩ else {}
     activity := ⟨VsM.actX, top, VsM.actW, bottom - min bottom top⟩
     sidebar := if sideW > 0 then ⟨actRight, top, sw, bottom - min bottom top⟩ else {}
     editor := ⟨ex, top, right - min right ex, l.editorHPt⟩
@@ -580,8 +623,8 @@ def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
 point rows (VS Code's list rows) as its card holds; the reducer's sidebar rectangle is cut to
 them. -/
 def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
-  let top := if l.commandBar.isEmpty && g.titleInset == 0 then VsM.gap else VsM.titleH
-  let bottom := g.winH - min g.winH (VsM.statusAreaH + VsM.gap)
+  let top := cardsTop (!l.commandBar.isEmpty || g.titleInset > 0) (!l.banner.isEmpty)
+  let bottom := cardsBottom g.winH
   -- room for two 28 point section headers (the folder's, OUTLINE's; `PxSide.headerH`)
   (bottom - min bottom (top + 2 + VsM.paneTitleH + 12)) / VsM.rowH
 

@@ -317,6 +317,7 @@ pending	A child's line over 16 MiB	arch-rt-proc
 pending	The terminal shows C1 controls	arch-term-ansi
 pending	Scheduling classes	arch-rt-qos
 pending	Children started from a terminal with a crash reporter	arch-rt-qos
+pending	Bidirectional controls and invisible characters	abbreviations
 pending	In-process static server	blueprint-open
 pending	Menu keys with the web view focused	web-tabs
 pending	Web-view content in scripted shots	scripted-runs
@@ -352,3 +353,13 @@ pending	Find in Files lists at most 20,000 hits	find-in-files
 setting	~/.config/ideil/trust	env-files
 pending	Workspace trust	env-files
 # TR6 end
+# TR7 begin
+command	trustManage	workspace-trust
+command	trustGrant	workspace-trust
+mouse	18 Workspace trust (TR7)	workspace-trust
+pending	Trust prompt	workspace-trust
+pending	Restricted mode serves and shows no site	workspace-trust
+# TR7 end
+# EN5b begin
+pending	Lake lookup reused across a project's files	arch-engine-start
+# EN5b end

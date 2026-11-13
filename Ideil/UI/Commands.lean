@@ -369,6 +369,12 @@ inductive Command where
   | indentLines
   /-- Outdent Line: the cursor's lines outdented by one unit (VS Code's `outdentLines`). -/
   | outdentLines
+  -- Workspace trust (`RunTrust`): the prompt for the restricted subjects; `trustGrant` is the
+  -- prompt's **Trust** (hidden: it records the subjects the prompt names).
+  /-- Workspace: Manage Trust… -/
+  | trustManage
+  /-- Workspace: Trust (the prompt's button). -/
+  | trustGrant
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -420,7 +426,8 @@ def all : Array Command := #[
   findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,
   toggleMathPreview,
   helpDocs, helpAbout,
-  copyLineUp, indentLines, outdentLines]
+  copyLineUp, indentLines, outdentLines,
+  trustManage, trustGrant]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -439,6 +446,7 @@ def hidden : Command → Bool
   | setLanguage _ => true  -- a pick's accept, never in the palette or its MRU
   | scratchFill _ => true  -- the history pick's accept
   | treeOpAccept => true  -- the name prompt's accept
+  | trustGrant => true  -- the trust prompt's button
   | _ => false
 
 /-- Palette and key-reference title. -/
@@ -596,6 +604,8 @@ def title : Command → String
   | copyLineUp => "Copy Line Up"
   | indentLines => "Indent Line"
   | outdentLines => "Outdent Line"
+  | trustManage => "Workspace: Manage Trust…"
+  | trustGrant => "Workspace: Trust"
 
 /-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments
@@ -617,6 +627,7 @@ def noMru : Command → Bool
   -- panel buttons, a pick's accept
   | scratchFill _ | scratchRun | scratchClear | scratchHistory => true
   | treeOpAccept => true
+  | trustGrant => true
   | _ => false
 
 /-- The Help menu's Key Reference (the key reference overlay, `Mode.help`): the same command as

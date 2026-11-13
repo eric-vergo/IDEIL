@@ -8,9 +8,9 @@ import Ideil.UI.State.Groups
 # Problems rows and the outline's empty text
 
 Lists derived from the open documents for the panel and the side bar: the Problems tab's rows
-(`problems`: every open document's diagnostics, then the build entries about files that are not
-open; `problemLabel`) and `outlineEmptyText`, what the OUTLINE section says when the active tab
-has no symbols.
+(`problems`: every open document's diagnostics and its bidirectional or invisible characters,
+then the build entries about files that are not open; `problemLabel`, `invisibleMessage`) and
+`outlineEmptyText`, what the OUTLINE section says when the active tab has no symbols.
 -/
 
 namespace Ideil.UI
@@ -29,17 +29,28 @@ def problemLabel (s : State) (p : System.FilePath) : String :=
   if !root.toString.isEmpty && Path.isStrictlyUnder abs root then Path.relToOr abs root
   else if p.toString.startsWith "/" then p.fileName.getD p.toString else p.toString
 
-/-- Problems: every open document's diagnostics (tab order, by position), then the build
-entries about files that are not open. -/
+/-- The Problems message of a tab holding bidirectional or invisible characters. -/
+def invisibleMessage (f : Ideil.Core.Invisible.Found) : String :=
+  let what := if f.count == 1 then "1 bidirectional or invisible Unicode character"
+    else s!"{f.count} bidirectional or invisible Unicode characters"
+  s!"{what} (first: {Ideil.Core.Invisible.describe f.first}): the text may read differently \
+    from what Lean reads"
+
+/-- Problems: every open document's diagnostics and, when its text holds bidirectional or
+invisible characters (as of the last `prepareFrame`), one warning at the first of them (tab
+order, by position); then the build entries about files that are not open. -/
 def problems (s : State) : Array Problem := Id.run do
   let mut out : Array Problem := #[]
   -- both groups' tabs
   for d in s.allDocs do
-    let ds := d.diagnostics.qsort fun a b => decide (a.start < b.start)
     let label := s.problemLabel d.doc.path
-    for x in ds do
-      out := out.push { severity := x.severity, path := d.doc.path, label,
-                        pos := x.start, message := x.message }
+    let mut rows : Array Problem := d.diagnostics.map fun x =>
+      { severity := x.severity, path := d.doc.path, label, pos := x.start, message := x.message }
+    if d.kind == .text then
+      if let some f := d.invisible.found then
+        rows := rows.push { severity := .warning, path := d.doc.path, label,
+                            pos := ⟨f.line, f.col⟩, message := invisibleMessage f }
+    out := out ++ rows.qsort fun a b => decide (a.pos < b.pos)
   for e in s.build.data.entries do
     let isOpen := if e.file.isEmpty then e.inOpenFile
       else s.allDocs.any (·.doc.path.toString == e.file)

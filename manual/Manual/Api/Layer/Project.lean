@@ -69,7 +69,8 @@ modules, with the title of each module's docstring:
   file system side
 * {ref "api-Ideil.Project.Serve"}[`Ideil.Project.Serve`] — In-process static site server
 * {ref "api-Ideil.Project.Session"}[`Ideil.Project.Session`] — Session files
-* {ref "api-Ideil.Project.Setup"}[`Ideil.Project.Setup`] — Per-file search paths
+* {ref "api-Ideil.Project.Setup"}[`Ideil.Project.Setup`] — Per-file search paths and the project
+  record
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file
 * {ref "api-Ideil.Project.Tree"}[`Ideil.Project.Tree`] — File system side of the file tree and quick
   open

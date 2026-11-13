@@ -36,6 +36,8 @@ def State.layoutPrefs (s : State) : LayoutPrefs :=
     { s.prefs with infoview := false } else s.prefs
   -- the pixel chrome's tab strip is always shown, as VS Code's
   let p := if s.pxGeom.isSome then { p with tabsAlways := true } else p
+  -- the workspace-trust banner while the root or the active file is in restricted mode
+  let p := { p with banner := s.trust.bannerShown }
   -- VS Code's Welcome page and its settings-like pages (the Color Theme editor) have no resource,
   -- so no breadcrumbs; the terminal keeps its row
   if s.pxGeom.isSome && (k == .welcome || k == .themeEditor) then
@@ -52,8 +54,7 @@ rows: `BuildPanel.height`, so a zoom keeps it), the editor groups' proportions. 
 def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.Input :=
   let cw := max g.cellW 1
   let ch := max g.cellH 1
-  let top := if State.barShownPx p g || g.titleInset > 0 then VsM.titleH else VsM.gap
-  let statusTop := g.winH - min g.winH VsM.statusAreaH
+  let top := Layout.cardsTop (State.barShownPx p g || g.titleInset > 0) p.banner
   let head := 2 + VsM.paneTitleH
   let panel := match p.panelRows with
     | none => head + (min 10 (g.winH / 18 / 3) - 1) * 18
@@ -63,7 +64,7 @@ def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.
     | some (l, r) => .ratio l r
     | none => if p.splitWidth == 0 then .even
       else .right (if p.splitPt > 0 then p.splitPt else Layout.splitPtOf p.splitWidth cw)
-  { winW := g.winW, top, bottom := statusTop - min statusTop VsM.gap,
+  { winW := g.winW, top, bottom := Layout.cardsBottom g.winH,
     side := if p.sidebarPt > 0 then p.sidebarPt else p.sidebarWidth * cw / 100,
     sideShown := p.sidebar,
     info := if p.infoPt > 0 then p.infoPt else (p.infoWidth * cw + 99) / 100,
@@ -81,7 +82,7 @@ def layout (s : State) : Layout :=
   | some g =>
     let i := s.pointInput p g
     let pn := Layout.Points.panes i
-    Layout.Points.cells p i pn g.cellW g.cellH (State.barShownPx p g) s.docCount findRows
+    Layout.Points.cells p i pn g.cellW g.cellH (State.barShownPx p g) p.banner s.docCount findRows
       s.buf.lineCount (s.other?.map fun _ => s.activeGroup == 1) lc2
     -- the tree's 22 point rows, then every pane in points
     |>.pxSidebar s.pxGeom

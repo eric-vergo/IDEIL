@@ -1,0 +1,19 @@
+# SECURITY S-10: bidirectional controls and invisible characters are shown as one-cell markers
+# (`⇄`, `▯`) in the warning colour, and the file gets one Problems row at the first of them.
+# The fixture's line 3 holds a right-to-left override and two isolates with their pop inside a
+# string, line 4 a zero-width space inside an identifier. pyte would apply wcwidth to the raw
+# characters; the app sends only the markers, so the rows line up.
+copy $FIXTURES/bidi.lean $TMP/bidi.lean
+open $TMP/bidi.lean 100x30
+expect_row 2 ^   3    if user == "admin⇄ ⇄-- check the role⇄ ⇄" then 1 else 0$
+expect_row 3 ^   4  def ok▯ay := 1$
+expect_not [\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]
+expect_cell_re 2 ⇄ fg=brown
+expect_cell_re 3 ▯ fg=brown
+# the cursor steps over a marker as over any character
+key Down Down Down End
+expect_row -1 Ln 4, Col 15
+key F10
+expect \[Problems \(1\)\]
+expect bidi\.lean:3:20 warning: 5 bidirectional or invisible Unicode characters \(first: U\+202E
+shot bidi_markers

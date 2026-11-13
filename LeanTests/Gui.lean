@@ -75,6 +75,8 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
+import LeanTests.TrustPrompt
+import LeanTests.InvisibleChars
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -566,6 +568,12 @@ def main : IO UInt32 := do
   -- TR6 begin
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
   -- TR6 end
+  -- TR7 begin
+  LeanTests.TrustPrompt.run ck  -- the trust prompt and the restricted-mode banner
+  -- TR7 end
+  -- TR14 begin
+  LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row
+  -- TR14 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes

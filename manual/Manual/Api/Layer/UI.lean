@@ -74,6 +74,7 @@ import Manual.Api.Ideil.UI.PxTargets
 import Manual.Api.Ideil.UI.PxThemeEd
 import Manual.Api.Ideil.UI.PxThemeSample
 import Manual.Api.Ideil.UI.PxTitle
+import Manual.Api.Ideil.UI.PxTrust
 import Manual.Api.Ideil.UI.PxWeb
 import Manual.Api.Ideil.UI.PxWelcome
 import Manual.Api.Ideil.UI.QuickPick
@@ -109,6 +110,7 @@ import Manual.Api.Ideil.UI.RunTerminal
 import Manual.Api.Ideil.UI.RunTheme
 import Manual.Api.Ideil.UI.RunTree
 import Manual.Api.Ideil.UI.RunTreeOps
+import Manual.Api.Ideil.UI.RunTrust
 import Manual.Api.Ideil.UI.RunWeb
 import Manual.Api.Ideil.UI.RunWebJump
 import Manual.Api.Ideil.UI.RunWebTab
@@ -141,6 +143,8 @@ import Manual.Api.Ideil.UI.ThemeSlot
 import Manual.Api.Ideil.UI.ThemeSpec
 import Manual.Api.Ideil.UI.ThemeVsCode
 import Manual.Api.Ideil.UI.TrustPolicy
+import Manual.Api.Ideil.UI.TrustPrompt
+import Manual.Api.Ideil.UI.TrustState
 import Manual.Api.Ideil.UI.UiText
 import Manual.Api.Ideil.UI.Update
 import Manual.Api.Ideil.UI.VM.CellHit
@@ -254,6 +258,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.PxThemeSample"}[`Ideil.UI.PxThemeSample`] — The theme editor's live sample on
   the pixel layer
 * {ref "api-Ideil.UI.PxTitle"}[`Ideil.UI.PxTitle`] — The title bar (the command bar row) in pixels
+* {ref "api-Ideil.UI.PxTrust"}[`Ideil.UI.PxTrust`] — The restricted-mode banner in pixels
 * {ref "api-Ideil.UI.PxWeb"}[`Ideil.UI.PxWeb`] — The web tab's toolbar in pixels
 * {ref "api-Ideil.UI.PxWelcome"}[`Ideil.UI.PxWelcome`] — The Welcome tab in pixels
 * {ref "api-Ideil.UI.QuickPick"}[`Ideil.UI.QuickPick`] — QuickPick
@@ -298,6 +303,8 @@ modules, with the title of each module's docstring:
   side
 * {ref "api-Ideil.UI.RunTreeOps"}[`Ideil.UI.RunTreeOps`] — Explorer: New File… / New Folder… /
   Rename… / Delete…
+* {ref "api-Ideil.UI.RunTrust"}[`Ideil.UI.RunTrust`] — Workspace trust: the checks, the prompt's
+  answers, the banner's mouse
 * {ref "api-Ideil.UI.RunWeb"}[`Ideil.UI.RunWeb`] — Open URL in Web View
 * {ref "api-Ideil.UI.RunWebJump"}[`Ideil.UI.RunWebJump`] — Web tab jumps, the blueprint in a web
   tab, Reveal in Blueprint
@@ -334,6 +341,10 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.ThemeVsCode"}[`Ideil.UI.ThemeVsCode`] — VS Code colours of the theme slots
 * {ref "api-Ideil.UI.TrustPolicy"}[`Ideil.UI.TrustPolicy`] — Workspace trust: what an opened folder
   may make IDEiL run
+* {ref "api-Ideil.UI.TrustPrompt"}[`Ideil.UI.TrustPrompt`] — The trust prompt and the
+  restricted-mode banner
+* {ref "api-Ideil.UI.TrustState"}[`Ideil.UI.TrustState`] — Workspace trust: the levels, the subjects
+  of a check and the reducer's view of them
 * {ref "api-Ideil.UI.UiText"}[`Ideil.UI.UiText`] — UI font metrics
 * {ref "api-Ideil.UI.Update"}[`Ideil.UI.Update`] — Reducer
 * {ref "api-Ideil.UI.VM.CellHit"}[`Ideil.UI.VM.CellHit`] — The cell front end's hit map
@@ -493,6 +504,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.PxTitle}
 
+{include 1 Manual.Api.Ideil.UI.PxTrust}
+
 {include 1 Manual.Api.Ideil.UI.PxWeb}
 
 {include 1 Manual.Api.Ideil.UI.PxWelcome}
@@ -563,6 +576,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.RunTreeOps}
 
+{include 1 Manual.Api.Ideil.UI.RunTrust}
+
 {include 1 Manual.Api.Ideil.UI.RunWeb}
 
 {include 1 Manual.Api.Ideil.UI.RunWebJump}
@@ -626,6 +641,10 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.ThemeVsCode}
 
 {include 1 Manual.Api.Ideil.UI.TrustPolicy}
+
+{include 1 Manual.Api.Ideil.UI.TrustPrompt}
+
+{include 1 Manual.Api.Ideil.UI.TrustState}
 
 {include 1 Manual.Api.Ideil.UI.UiText}
 

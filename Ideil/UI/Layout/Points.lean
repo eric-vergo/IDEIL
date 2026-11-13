@@ -216,10 +216,11 @@ def panes (i : Input) : Panes :=
 columns are those that fit in its points (the side bar's rounded), the editor's rows those that
 fit in its card under the tab strip and the breadcrumbs, the panel's those that fit in its card
 under its header; the find bar's rows and the message and status rows are the overlays' and the
-status area's. `cmd`: the command bar is on row 0; `twoGroups`: the split, `activeRight` its
-focused side. The sizes in points go with it for `compose`. -/
-def cells (p : LayoutPrefs) (i : Input) (pn : Panes) (cw ch : Nat) (cmd : Bool) (docCount : Nat)
-    (findRows lineCount : Nat) (split : Option Bool) (lineCount2 : Nat) : Layout :=
+status area's. `cmd`: the command bar is on row 0; `ban`: the trust banner is on the row under
+it; `split`: two groups, and whether the right one is focused. The sizes in points go with it
+for `compose`. -/
+def cells (p : LayoutPrefs) (i : Input) (pn : Panes) (cw ch : Nat) (cmd ban : Bool)
+    (docCount findRows lineCount : Nat) (split : Option Bool) (lineCount2 : Nat) : Layout :=
   let cw := max cw 1
   let ch := max ch 1
   let sideW := if pn.side > 0 then max 1 ((pn.side * 100 + cw / 2) / cw) else 0
@@ -241,7 +242,7 @@ def cells (p : LayoutPrefs) (i : Input) (pn : Panes) (cw ch : Nat) (cmd : Bool) 
   let rows := tabH + bcH + edRows + panelH + findRows + 2
   let l := Layout.place cols rows sideW infoW (split.map fun r => (rw, r)) tabH bcH panelH
     findRows (Layout.gutterColsFor lineCount) (Layout.gutterColsFor lineCount2)
-  let l := if cmd then l.belowBar cols else l
+  let l := l.belowTop cols cmd ban
   { l with sidePt := pn.side, infoPt := pn.info, splitPt := if split.isSome then pn.right else 0,
            editorPt := pn.editor, editorHPt := pn.editorH, panelPt := pn.panel }
 
