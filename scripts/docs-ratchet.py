@@ -18,7 +18,7 @@ block or a %%% block) and its text is, in this order:
   cfun    a C or Objective-C function of the purity ledger (docs/PURITY.md) whose name has a `_` (the
           ledger also lists file-local helpers such as `where` or `find`, which are mostly English): {cfun};
   module  a module with an API page (`{apiModule M}` in manual/Manual/Api/): {api};
-  name    a constant IDEiL defines (Ideil…, IdeilGui…, from the build's .ilean files), written in full or as a
+  name    a constant IDEiL defines (`Ideil…`, `IdeilGui…`, from the build's .ilean files), written in full or as a
           dotted suffix of exactly one such name (`Serve.stop`): {name}. A single word is never counted
           (`update`, `State`).
 The chapters are the hand-written pages of the manual (files with `#doc` under manual/Manual/, without the

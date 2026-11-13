@@ -20,7 +20,7 @@ shortTitle := "Core.Buffer"
 %%%
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
-{ref "arch-ui-state"}[State and Events]
+{ref "arch-docs"}[The Manual and Its Checks], {ref "arch-ui-state"}[State and Events]
 
 {apiModule Ideil.Core.Buffer}
 

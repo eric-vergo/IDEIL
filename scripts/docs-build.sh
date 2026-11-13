@@ -10,20 +10,23 @@
 # docstrings of the API reference). This script
 #   1. computes the fingerprint of its inputs: every manual/**/*.lean, the screenshots in
 #      manual/static/, the licence texts in vendor/licenses/, manual/lakefile.lean,
-#      manual/lake-manifest.json, manual/lean-toolchain, mac/logo.png, and IDEiL's Lean sources
-#      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API
-#      reference shows; shasum of the sorted (path, content hash) list;
+#      manual/lake-manifest.json, manual/lean-toolchain, mac/logo.png, IDEiL's Lean sources
+#      (*.lean under Ideil/ IdeilGui/ and the root), whose docstrings the API reference shows and
+#      whose code the excerpts quote, and what the checked roles read (docs/FEATURES.md,
+#      docs/PURITY.md, the C and Objective-C sources, the list of tracked paths); shasum of the
+#      sorted (path, content hash) list and the hash of the tracked paths;
 #   2. when manual/_out/.fingerprint holds that value and the site is there, says "fresh" and stops
 #      (unless --force);
 #   3. otherwise builds the highlighted source of the modules the manual quotes (`{declSource}`,
 #      `{declSig}`: SubVerso's `highlighted` facet, `lake build +M:highlighted` in manual/, for every
 #      module with a JSON in manual/.lake/build/highlighted/ and every module a page asked for in
-#      manual/.lake/build/highlighted-wanted/); when a JSON changed, it removes the Lake traces of the
-#      pages that quote code, so Lake elaborates them again; a build that fails having asked for new
-#      modules is retried once after they are built (Manual.Meta.Excerpt says why this keeps an
-#      excerpt current); likewise, when the registries the checked roles read changed (FEATURES,
-#      PURITY, the tracked paths, the C sources), the pages using {file}, {env} or {cfun} are
-#      elaborated again;
+#      manual/.lake/build/highlighted-wanted/); when what the checked roles read changed since the
+#      last build (those JSONs, FEATURES, PURITY, the tracked paths, the C sources), it removes the
+#      Lake traces of the pages that use {file}, {env}, {cfun}, {declSource} or {declSig}, so Lake
+#      elaborates them again (Lake tracks a page's source and imports only); a build that fails
+#      having asked for new modules is retried once after they are built (Manual.Meta.Excerpt says
+#      why this keeps an excerpt current); after the build, elaborates manual/tests/RoleChecks.lean
+#      and fails unless its broken uses give exactly their expected errors;
 #      then builds (`lake build` in manual/: a warning fails the gate) and generates the site
 #      (`lake exe ideil-manual --output _out`, run in manual/) into manual/_out/html-multi, and
 #      writes the fingerprint; the build fails, with no fingerprint written, when the generator
