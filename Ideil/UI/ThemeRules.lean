@@ -32,7 +32,7 @@ surface `ThemeSlot.surfaces` lists) and the per-page count of those below their 
 
 ## Main definitions
 
-* `Mode`, `Seed`, `Contrast`, `Step`, `Tier`, `Ch`, `Rule`, `SlotRule`.
+* `ThemeMode`, `Seed`, `Contrast`, `Step`, `Tier`, `Ch`, `Rule`, `SlotRule`.
 * `rule`: the 188-row table. `Seed.anchor`: the slot that shows a seed as it is.
 * `Rule.carries`, `Rule.seedsVia`, `chanSeeds`, `linkDepth`: what a rule reads.
 * `Pair`, `declaredPairs`, `failures`, `failuresOnTab`.
@@ -53,7 +53,7 @@ open Ideil.Core.Color (Rgb)
 /-! ### Modes, seeds, controls -/
 
 /-- A theme's mode: one recipe derives both. -/
-inductive Mode where
+inductive ThemeMode where
   /-- Light text on a dark background. -/
   | dark
   /-- Dark text on a light background. -/
@@ -61,21 +61,21 @@ inductive Mode where
 deriving Repr, BEq, Inhabited, DecidableEq
 
 /-- Both modes, dark first. -/
-def Mode.all : Array Mode := #[.dark, .light]
+def ThemeMode.all : Array ThemeMode := #[.dark, .light]
 
 /-- The mode's word in the recipe lines. -/
-def Mode.key : Mode → String
+def ThemeMode.key : ThemeMode → String
   | .dark => "dark"
   | .light => "light"
 
 /-- The mode of a word of the recipe lines. -/
-def Mode.ofKey? : String → Option Mode
+def ThemeMode.ofKey? : String → Option ThemeMode
   | "dark" => some .dark
   | "light" => some .light
   | _ => none
 
 /-- The other mode. -/
-def Mode.other : Mode → Mode
+def ThemeMode.other : ThemeMode → ThemeMode
   | .dark => .light
   | .light => .dark
 
@@ -333,7 +333,7 @@ inductive Rule where
 deriving Repr, BEq, Inhabited
 
 /-- The rule in mode `m` (the side of a `dual`). -/
-def Rule.inMode (m : Mode) : Rule → Rule
+def Rule.inMode (m : ThemeMode) : Rule → Rule
   | .dual d l => if m == .dark then d.inMode m else l.inMode m
   | r => r
 
@@ -711,10 +711,11 @@ def drawnFg? (sp : ThemeSpec) (sl : ThemeSlot) : Option Rgb :=
 
 /-- The surfaces a slot's foreground is drawn on, given the slots' backgrounds: a slot with its own
 surface is drawn on that alone while its background is set; the next ones in
-`ThemeSlot.surfaces` take over when it is the default colour. -/
+`ThemeSlot.surfaces` take over when it is the default colour. The editor's text is the exception:
+its list is every code surface (the current line, the selection, the matches), all drawn under it. -/
 def drawnOn (bgOf : ThemeSlot → Color) (sl : ThemeSlot) : List ThemeSlot :=
   match sl.surfaces with
-  | su :: rest => if sl.paints.usesBg && su == sl then
+  | su :: rest => if sl.paints.usesBg && su == sl && sl != .editor then
       (if bgOf sl == .default then rest else [su]) else su :: rest
   | [] => []
 

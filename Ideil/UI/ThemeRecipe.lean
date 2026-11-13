@@ -91,16 +91,16 @@ namespace Seeds
 /-- `#RRGGBB` as a colour (only for the literal table below). -/
 private def h (v : Nat) : Rgb := ⟨(v / 65536 % 256).toUInt8, (v / 256 % 256).toUInt8, (v % 256).toUInt8⟩
 
-/-- IDEiL's seeds: the hues of VS Code's Dark 2026, picked for the dark mode (the error a little
-lighter, so that it keeps 4.5 on the selection). -/
+/-- IDEiL's seeds: the hues of VS Code's Dark 2026, picked for the dark mode (the error and the
+attribute a little lighter, so that they keep 4.5 on the selection). -/
 def ideil : Seeds :=
   { bgDark := h 0x14161A, bgLight := h 0xFCFCFD, accent := h 0x3994BC, error := h 0xFF6E69,
     warning := h 0xCCA700, info := h 0x59A4F9, success := h 0x73C991, keyword := h 0xFF7B72,
-    string := h 0xA5D6FF, number := h 0xB5CEA8, function := h 0xD2A8FF, attr := h 0x569CD6,
+    string := h 0xA5D6FF, number := h 0xB5CEA8, function := h 0xD2A8FF, attr := h 0x70B7F2,
     var := h 0xC9D1D9 }
 
 /-- The seed's colour; the background's in mode `m`. -/
-def get (ss : Seeds) (s : Seed) (m : Mode) : Rgb :=
+def get (ss : Seeds) (s : Seed) (m : ThemeMode) : Rgb :=
   match s with
   | .background => if m == .dark then ss.bgDark else ss.bgLight
   | .accent => ss.accent
@@ -116,7 +116,7 @@ def get (ss : Seeds) (s : Seed) (m : Mode) : Rgb :=
   | .variable => ss.var
 
 /-- The seeds with seed `s` (the background of mode `m`) set to `c`. -/
-def set (ss : Seeds) (s : Seed) (m : Mode) (c : Rgb) : Seeds :=
+def set (ss : Seeds) (s : Seed) (m : ThemeMode) (c : Rgb) : Seeds :=
   match s with
   | .background => if m == .dark then { ss with bgDark := c } else { ss with bgLight := c }
   | .accent => { ss with accent := c }
@@ -142,9 +142,9 @@ structure ThemeRecipe where
   /-- The GUI corner radius in points. -/
   radiusPx : Nat := 6
   /-- The mode the seeds were picked in. -/
-  native : Mode := .dark
+  native : ThemeMode := .dark
   /-- The mode shown and edited. -/
-  mode : Mode := .dark
+  mode : ThemeMode := .dark
   /-- The seed colours. -/
   seeds : Seeds := Seeds.ideil
   /-- The contrast control. -/
@@ -169,22 +169,22 @@ namespace ThemeRecipe
 def ideil : ThemeRecipe := {}
 
 /-- The theme's name in mode `m`. -/
-def name (r : ThemeRecipe) (m : Mode) : String := if m == .dark then r.nameDark else r.nameLight
+def name (r : ThemeRecipe) (m : ThemeMode) : String := if m == .dark then r.nameDark else r.nameLight
 
 /-- The recipe with mode `m`'s name set. -/
-def setName (r : ThemeRecipe) (m : Mode) (n : String) : ThemeRecipe :=
+def setName (r : ThemeRecipe) (m : ThemeMode) (n : String) : ThemeRecipe :=
   if m == .dark then { r with nameDark := n } else { r with nameLight := n }
 
-/-- Mode `m`'s overrides. -/
-def overrides (r : ThemeRecipe) (m : Mode) : Array (ThemeSlot × Style) :=
+/-- ThemeMode `m`'s overrides. -/
+def overrides (r : ThemeRecipe) (m : ThemeMode) : Array (ThemeSlot × Style) :=
   if m == .dark then r.overDark else r.overLight
 
 /-- The recipe with mode `m`'s overrides replaced. -/
-def withOverrides (r : ThemeRecipe) (m : Mode) (xs : Array (ThemeSlot × Style)) : ThemeRecipe :=
+def withOverrides (r : ThemeRecipe) (m : ThemeMode) (xs : Array (ThemeSlot × Style)) : ThemeRecipe :=
   if m == .dark then { r with overDark := xs } else { r with overLight := xs }
 
 /-- The slot's override in mode `m`. -/
-def override? (r : ThemeRecipe) (m : Mode) (sl : ThemeSlot) : Option Style :=
+def override? (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Option Style :=
   ((r.overrides m).find? (·.1 == sl)).map (·.2)
 
 /-- The slot a slot follows, if linked. -/
@@ -195,7 +195,7 @@ def linkOf? (r : ThemeRecipe) (sl : ThemeSlot) : Option ThemeSlot :=
 def isPinned (r : ThemeRecipe) (sl : ThemeSlot) : Bool := r.pins.contains sl
 
 /-- The number of overrides in mode `m`. -/
-def overrideCount (r : ThemeRecipe) (m : Mode) : Nat := (r.overrides m).size
+def overrideCount (r : ThemeRecipe) (m : ThemeMode) : Nat := (r.overrides m).size
 
 /-- `xs` with `sl`'s entry replaced by `v` (or added), sorted by slot. -/
 def putSorted {α : Type} (xs : Array (ThemeSlot × α)) (sl : ThemeSlot) (v : α) :
@@ -206,20 +206,24 @@ def putSorted {α : Type} (xs : Array (ThemeSlot × α)) (sl : ThemeSlot) (v : �
 
 /-! ### Evaluation -/
 
-/-- What `derive` evaluates in: the recipe, the mode and the ladder's colours. -/
+/-- What `derive` evaluates in: the recipe, the mode, the ladder's colours and the tinted surfaces.
+-/
 structure Env where
   /-- The recipe. -/
   r : ThemeRecipe
   /-- The mode. -/
-  m : Mode
+  m : ThemeMode
   /-- The ladder's colours, by `Step.all`'s order. -/
   steps : Array Rgb
+  /-- For each slot whose background rule is a tint (by `index`): that tint, and the neutral text
+  is solved against while the slot shows it (`solveSurface`). -/
+  tints : Array (Option (Rgb × Rgb))
 
 /-- The background of the mode (`S0`). -/
 def Env.s0 (e : Env) : Rgb := e.r.seeds.get .background e.m
 
 /-- The neutrals' hue and chroma: the background's hue, `tint` per cent of its chroma. -/
-def neutral (r : ThemeRecipe) (m : Mode) : Float × Float :=
+def neutral (r : ThemeRecipe) (m : ThemeMode) : Float × Float :=
   let c := (r.seeds.get .background m).toOkLch
   (c.h, c.c * r.tint.toFloat / 100)
 
@@ -246,21 +250,44 @@ def atRatio (s0 : Rgb) (h c ratio : Float) (below : Bool) : Rgb :=
   solveOrExtreme h c s0 ratio dir
 
 /-- A ladder step's colour. -/
-def stepRgb (r : ThemeRecipe) (m : Mode) (st : Step) : Rgb :=
+def stepRgb (r : ThemeRecipe) (m : ThemeMode) (st : Step) : Rgb :=
   let s0 := r.seeds.get .background m
   if st == .s0 then s0 else
   let (h, c) := neutral r m
   atRatio s0 h c (ladderRatio r st) st.below
 
+/-- A seed's tint at a ladder step (`Rule.tint`). -/
+def tintRgb (r : ThemeRecipe) (m : ThemeMode) (s : Seed) (pct : Nat) (st : Step) : Rgb :=
+  let lch := (r.seeds.get s m).toOkLch
+  atRatio (r.seeds.get .background m) lch.h (lch.c * pct.toFloat / 100) (ladderRatio r st) st.below
+
+/-- How much harder than its ladder step a tinted surface is taken to be: a tint is solved to the
+step's ratio from `S0` and lands within an 8-bit step above it, well inside this margin. -/
+def tintMargin : Float := 1.05
+
+/-- A slot's tint and its stand-in for solving text, when its background rule is a tint. -/
+def tintOf? (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Option (Rgb × Rgb) :=
+  match (rule sl).bg.inMode m with
+  | .tint s p st =>
+    let (h, c) := neutral r m
+    some (tintRgb r m s p st,
+      atRatio (r.seeds.get .background m) h c (ladderRatio r st * tintMargin) st.below)
+  | _ => none
+
 /-- The environment of mode `m`. -/
-def env (r : ThemeRecipe) (m : Mode) : Env := ⟨r, m, Step.all.map (stepRgb r m)⟩
+def env (r : ThemeRecipe) (m : ThemeMode) : Env :=
+  ⟨r, m, Step.all.map (stepRgb r m), ThemeSlot.all.map (tintOf? r m)⟩
 
 /-- A step's colour from the environment. -/
 def Env.step (e : Env) (st : Step) : Rgb := e.steps.getD st.ctorIdx e.s0
 
+/-- The share of the extreme's ratio a colour solved short of white or black aims at. -/
+def nearExtreme : Float := 0.97
+
 /-- The colour of hue `h` and chroma `c` that meets `design` on every surface, on the side of the
-first surface with more room; where `design` is out of reach, that side's extreme (white or black)
-if it meets `minimum`; else the same on the other side; else the roomier side's extreme. -/
+first surface with more room; where `design` is out of reach but white (or black) meets `minimum`,
+the colour just short of it (`nearExtreme`, never below `minimum`); else the same on the other side;
+else the roomier side's extreme. -/
 def solveOn (h c : Float) (surfaces : List Rgb) (design minimum : Float) : Rgb :=
   let first := surfaces.headD Rgb.black
   let dir := Dir.toward first
@@ -273,14 +300,17 @@ def solveOn (h c : Float) (surfaces : List Rgb) (design minimum : Float) : Rgb :
   -- the design ratio on the roomier side; else that side's extreme if it meets the minimum;
   -- the same on the other side; else the roomier side's extreme
   let try? (d : Dir) : Option Rgb :=
-    match solveL h c (hardest d) design d with
+    let b := hardest d
+    match solveL h c b design d with
     | .ok _ x => some x
-    | .unreachable best _ =>
-      if Ideil.Core.Color.meets d (hardest d) minimum best then some best else none
+    | .unreachable best ratio =>
+      if !Ideil.Core.Color.meets d b minimum best then none else
+      -- as much contrast as keeps the hue: just short of the extreme, never below the minimum
+      some (solveOrExtreme h c b (max minimum (ratio * nearExtreme)) d)
   (try? dir).getD <| (try? (flip dir)).getD dir.extreme
 
 /-- A seed in a tier on the given surfaces (`Rule.seed`). -/
-def seedRgb (r : ThemeRecipe) (m : Mode) (s : Seed) (t : Tier) (surfaces : List Rgb) : Rgb :=
+def seedRgb (r : ThemeRecipe) (m : ThemeMode) (s : Seed) (t : Tier) (surfaces : List Rgb) : Rgb :=
   let c := r.seeds.get s m
   let minT := t.minimum r.contrast
   let dir := Dir.toward (surfaces.headD Rgb.black)
@@ -291,17 +321,12 @@ def seedRgb (r : ThemeRecipe) (m : Mode) (s : Seed) (t : Tier) (surfaces : List 
   solveOn lch.h lch.c surfaces (max (t.design r.contrast) (own * t.gain)) minT
 
 /-- A solid fill of a seed that carries white text (`Rule.solid`). -/
-def solidRgb (r : ThemeRecipe) (m : Mode) (s : Seed) (hover : Bool) : Rgb :=
+def solidRgb (r : ThemeRecipe) (m : ThemeMode) (s : Seed) (hover : Bool) : Rgb :=
   let c := r.seeds.get s m
   let t := Tier.minimum r.contrast .text + (if hover then 0.75 else 0)
   if !hover && Ideil.Core.Color.meets .darker Rgb.white t c then c else
   let lch := c.toOkLch
   solveOrExtreme lch.h lch.c Rgb.white t .darker
-
-/-- A seed's tint at a ladder step (`Rule.tint`). -/
-def tintRgb (r : ThemeRecipe) (m : Mode) (s : Seed) (pct : Nat) (st : Step) : Rgb :=
-  let lch := (r.seeds.get s m).toOkLch
-  atRatio (r.seeds.get .background m) lch.h (lch.c * pct.toFloat / 100) (ladderRatio r st) st.below
 
 /-- A background rule's colour; `rec` reads another slot's background. Foreground-only rules give
 the default colour (the table has none as a background). -/
@@ -329,12 +354,22 @@ def bgCh (e : Env) : Nat → ThemeSlot → Color
 /-- Every slot's background, by `index`. -/
 def bgTable (e : Env) : Array Color := ThemeSlot.all.map (bgCh e fuelSlots)
 
-/-- The explicit colours of the surfaces a slot is drawn on (`ThemeRules.drawnOn`); a default one
-counts as `S0`. -/
+/-- The colour text is solved against for surface `su`: its background, except that while it
+shows its rule's tint it is replaced by the neutral at the tint's step ratio times `tintMargin` (at
+least as hard as any tint of that step), so that text does not move when only the tint's hue does;
+a default background counts as `S0`. -/
+def solveSurface (e : Env) (bgs : Array Color) (su : ThemeSlot) : Rgb :=
+  let actual := (rgbOf? (bgs.getD su.index .default)).getD e.s0
+  match e.tints.getD su.index none with
+  | some (t, stand) => if actual == t then stand else actual
+  | none => actual
+
+/-- The colours text is solved against for slot `sl`: those of the surfaces it is drawn on
+(`ThemeRules.drawnOn`, `solveSurface`). -/
 def surfacesOf (e : Env) (bgs : Array Color) (sl : ThemeSlot) : List Rgb :=
   match drawnOn (fun su => bgs.getD su.index .default) sl with
   | [] => [e.s0]
-  | xs => xs.map fun su => (rgbOf? (bgs.getD su.index .default)).getD e.s0
+  | xs => xs.map (solveSurface e bgs)
 
 /-- A foreground rule's colour for slot `sl`; `rec` reads another slot's foreground. -/
 def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → Color) :
@@ -373,7 +408,7 @@ def styleIn (e : Env) (bgs : Array Color) (sl : ThemeSlot) : Style :=
 
 /-- The spec of the recipe in mode `m` (the recipe's own mode by default): every slot's style by
 its override, its link or its rule. -/
-def derive (r : ThemeRecipe) (m : Mode := r.mode) : ThemeSpec :=
+def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   let e := env r m
   let bgs := bgTable e
   { name := r.name m, radiusPx := r.radiusPx,
@@ -381,7 +416,7 @@ def derive (r : ThemeRecipe) (m : Mode := r.mode) : ThemeSpec :=
 
 /-- The rule's style of a slot in mode `m`, ignoring its own override and link (what reset gives,
 with the other slots as they are). -/
-def ruleStyle (r : ThemeRecipe) (m : Mode) (sl : ThemeSlot) : Style :=
+def ruleStyle (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
   let r' := { r with links := r.links.filter (·.1 != sl) }
   let r' := r'.withOverrides m ((r'.overrides m).filter (·.1 != sl))
   (r'.derive m).get sl
@@ -389,19 +424,19 @@ def ruleStyle (r : ThemeRecipe) (m : Mode) (sl : ThemeSlot) : Style :=
 /-! ### Edits -/
 
 /-- Set slot `sl`'s style in mode `m` (an override). -/
-def setOverride (r : ThemeRecipe) (m : Mode) (sl : ThemeSlot) (st : Style) : ThemeRecipe :=
+def setOverride (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) (st : Style) : ThemeRecipe :=
   r.withOverrides m (putSorted (r.overrides m) sl st)
 
 /-- Reset slot `sl` to its rule in mode `m`: its override goes, and so does its pin. The rule may
 give the default colour. -/
-def reset (r : ThemeRecipe) (m : Mode) (sl : ThemeSlot) : ThemeRecipe :=
+def reset (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : ThemeRecipe :=
   let r := r.withOverrides m ((r.overrides m).filter (·.1 != sl))
   { r with pins := r.pins.filter (· != sl) }
 
 /-- Pin slot `sl`: its present value in each mode becomes an override, and it stays there. -/
 def pin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
   if r.isPinned sl then r else
-  let keep (r : ThemeRecipe) (m : Mode) : ThemeRecipe :=
+  let keep (r : ThemeRecipe) (m : ThemeMode) : ThemeRecipe :=
     if (r.override? m sl).isSome then r else r.setOverride m sl ((r.derive m).get sl)
   let r := keep (keep r .dark) .light
   let i := (r.pins.findIdx? (·.index > sl.index)).getD r.pins.size
@@ -430,11 +465,11 @@ def unlink (r : ThemeRecipe) (s : ThemeSlot) : ThemeRecipe :=
   { r with links := r.links.filter (·.1 != s) }
 
 /-- Set a seed (the background of mode `m`). -/
-def setSeed (r : ThemeRecipe) (s : Seed) (m : Mode) (c : Rgb) : ThemeRecipe :=
+def setSeed (r : ThemeRecipe) (s : Seed) (m : ThemeMode) (c : Rgb) : ThemeRecipe :=
   { r with seeds := r.seeds.set s m c }
 
 /-- Where slot `sl`'s value comes from in mode `m`, for the designer's source column. -/
-def source (r : ThemeRecipe) (m : Mode) (sl : ThemeSlot) : String :=
+def source (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : String :=
   if r.isPinned sl then "pinned" else
   if (r.override? m sl).isSome then "override" else
   match r.linkOf? sl with
@@ -470,23 +505,29 @@ def tintGrid : List Nat := [0, 50, 100, 150, 200]
 def spreadGrid : List Nat := [50, 75, 100, 125, 150, 175, 200]
 
 /-- The number of slots whose style in `derive r m` differs from `sp`'s. -/
-def mismatches (r : ThemeRecipe) (sp : ThemeSpec) (m : Mode) : Nat :=
+def mismatches (r : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode) : Nat :=
   let d := r.derive m
   (ThemeSlot.all.filter fun sl => d.get sl != sp.get sl).size
 
-/-- The candidate with the fewest mismatches; the first among equals (`cur` is tried first). -/
-def best (sp : ThemeSpec) (m : Mode) (cur : ThemeRecipe) (cands : List ThemeRecipe) :
-    ThemeRecipe :=
-  (cands.foldl (init := (cur, mismatches cur sp m)) fun (b, n) c =>
-    let k := mismatches c sp m
-    if k < n then (c, k) else (b, n)).1
+/-- The value of `vals` whose candidate has the fewest mismatches; among equals `prefer` if it is
+one of them, else the first. -/
+def best {α : Type} [BEq α] (sp : ThemeSpec) (m : ThemeMode) (prefer : α) (vals : List α)
+    (cand : α → ThemeRecipe) : α :=
+  let scored := vals.map fun v => (v, mismatches (cand v) sp m)
+  let low := scored.foldl (fun a (_, k) => min a k) (scored.headD (prefer, 0)).2
+  let ties := (scored.filter (·.2 == low)).map (·.1)
+  if ties.contains prefer then prefer else ties.headD prefer
 
-/-- The controls `fit` settles on: spread, then tint, then contrast, each the value with the fewest
-mismatches (the starting value kept among equals). -/
-def fitControls (r : ThemeRecipe) (sp : ThemeSpec) (m : Mode) : ThemeRecipe :=
-  let r := best sp m r (spreadGrid.map fun v => { r with spread := v })
-  let r := best sp m r (tintGrid.map fun v => { r with tint := v })
-  best sp m r ([Contrast.normal, .high].map fun v => { r with contrast := v })
+/-- The controls `fit` settles on, by a coordinate search from the defaults (spread, then tint,
+then contrast), each the grid value with the fewest mismatches, `base`'s value among equals. The
+search reads no link, so it depends only on the seeds, the pins and `sp`. -/
+def fitControls (r : ThemeRecipe) (base : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode) :
+    ThemeRecipe :=
+  let r := { r with links := #[], spread := 100, tint := 100, contrast := .normal }
+  let r := { r with spread := best sp m base.spread spreadGrid fun v => { r with spread := v } }
+  let r := { r with tint := best sp m base.tint tintGrid fun v => { r with tint := v } }
+  let c := best sp m base.contrast [Contrast.normal, .high] fun v => { r with contrast := v }
+  { r with contrast := c, links := base.links }
 
 /-- A link that reproduces slot `sl` of `sp` in mode `m`: an earlier slot with the same colours on
 the channels `sl` uses, when `sl`'s flags are its rule's and the link makes no cycle. -/
@@ -499,30 +540,34 @@ def linkFor? (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) : Option ThemeR
       (!p.usesBg || (t.paints.usesBg && (sp.get t).bg == st.bg))
   (ThemeSlot.all.find? same).bind fun t => r.link? sl t
 
-/-- The fuel-bounded depth of a slot along the foreground links (the recipe's and the rules'). -/
-def fgDepth (r : ThemeRecipe) : Nat → ThemeSlot → Nat
+/-- The fuel-bounded depth of a slot along the links of channel `ch` (the recipe's and the rules').
+-/
+def depth (r : ThemeRecipe) (ch : Ch) : Nat → ThemeSlot → Nat
   | 0, _ => 0
   | n + 1, sl =>
-    let ruleLinks : List (ThemeSlot × Ch) := Rule.links (ThemeRules.rule sl).fg
+    let ruleLinks : List (ThemeSlot × Ch) := Rule.links ((ThemeRules.rule sl).get ch)
+    let uses := if ch == .fg then sl.paints.usesFg else sl.paints.usesBg
     let next : List ThemeSlot := match r.linkOf? sl with
-      | some t => if sl.paints.usesFg then [t] else []
-      | none => (ruleLinks.filter fun p => p.2 == Ch.fg).map (·.1)
-    next.foldl (fun a t => max a (fgDepth r n t + 1)) 0
+      | some t => if uses then [t] else []
+      | none => (ruleLinks.filter fun p => p.2 == ch).map (·.1)
+    next.foldl (fun a t => max a (depth r ch n t + 1)) 0
+
+/-- The slots in the order of their depth along channel `ch`'s links, then by `index`. -/
+def linkOrder (r : ThemeRecipe) (ch : Ch) : Array ThemeSlot :=
+  ThemeSlot.all.qsort fun a b =>
+    let (da, db) := (depth r ch fuelSlots a, depth r ch fuelSlots b)
+    da < db || (da == db && a.index < b.index)
 
 /-- Overrides (and, with `inferLinks`, links) that make mode `m` reproduce `sp`: backgrounds first,
 then foregrounds along the links, then any slot still different (none, unless a surface moved). -/
-def exactify (r : ThemeRecipe) (sp : ThemeSpec) (m : Mode) (inferLinks : Bool) : ThemeRecipe :=
+def exactify (r : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode) (inferLinks : Bool) : ThemeRecipe :=
   let e := env r m
-  let bgs := bgTable e
-  let r := ThemeSlot.all.foldl (init := r) fun r sl =>
-    if bgs.getD sl.index .default != (sp.get sl).bg then r.setOverride m sl (sp.get sl) else r
-  let order := ThemeSlot.all.qsort fun a b =>
-    let (da, db) := (fgDepth r fuelSlots a, fgDepth r fuelSlots b)
-    da < db || (da == db && a.index < b.index)
-  let r := order.foldl (init := r) fun r sl =>
+  let r := (linkOrder r .bg).foldl (init := r) fun r sl =>
+    if bgCh { e with r } fuelSlots sl != (sp.get sl).bg then r.setOverride m sl (sp.get sl) else r
+  let bgs := bgTable { e with r }
+  let r := (linkOrder r .fg).foldl (init := r) fun r sl =>
     if (r.override? m sl).isSome then r else
-    let e := env r m
-    if styleIn e (bgTable e) sl == sp.get sl then r else
+    if styleIn { e with r } bgs sl == sp.get sl then r else
     match if inferLinks then linkFor? r sp sl else none with
     | some r' => r'
     | none => r.setOverride m sl (sp.get sl)
@@ -536,7 +581,7 @@ anchor slots where those are explicit colours (else `base`'s), picked in mode `m
 from a grid search; then the fewest overrides, with links where an equal slot reproduces a slot
 (`inferLinks`). The other mode's background and overrides, the names of the other mode, the pins and
 the links come from `base`; a pinned slot keeps an override. -/
-def fit (sp : ThemeSpec) (m : Mode) (base : ThemeRecipe := ideil) (inferLinks : Bool := true) :
+def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLinks : Bool := true) :
     ThemeRecipe :=
   let sp := sp.complete
   let seeds := Seed.all.foldl (init := base.seeds) fun ss s =>
@@ -548,7 +593,7 @@ def fit (sp : ThemeSpec) (m : Mode) (base : ThemeRecipe := ideil) (inferLinks : 
   let r := { base with seeds, native := m, mode := m, radiusPx := sp.radiusPx }
   let r := (r.setName m sp.name).withOverrides m
     (base.pins.map fun sl => (sl, sp.get sl))
-  exactify (fitControls r sp m) sp m inferLinks
+  exactify (fitControls r base sp m) sp m inferLinks
 
 /-- Links that would reproduce slots of `sp` to within `tol` in ΔE OK: each slot (that draws a
 foreground) with the first earlier slot whose explicit colours on the channels it uses are all that
@@ -573,7 +618,7 @@ def inferLinks (sp : ThemeSpec) (tol : Float := 0.02) : Array (ThemeSlot × Them
 explicit background keeps its hue and chroma at the ratio it had from `src`'s background, now from
 the other background; an explicit foreground keeps its hue and chroma at the ratio it had on its
 surface, now on that surface in the other mode. -/
-def pair (r : ThemeRecipe) (src : Mode) : ThemeRecipe :=
+def pair (r : ThemeRecipe) (src : ThemeMode) : ThemeRecipe :=
   let dst := src.other
   let sSrc := r.derive src
   let bSrc := r.seeds.get .background src
@@ -619,7 +664,7 @@ def toLines (r : ThemeRecipe) : Array String :=
   ((Seed.all.filter (· != .background)).map fun s =>
     kv s!"seed.{s.key}" (r.seeds.get s .dark).hex) ++
   #[kv "contrast" r.contrast.key, kv "tint" (toString r.tint), kv "spread" (toString r.spread)] ++
-  (Mode.all.flatMap fun m => (r.overrides m).map fun (sl, st) =>
+  (ThemeMode.all.flatMap fun m => (r.overrides m).map fun (sl, st) =>
     kv s!"override.{m.key}.{sl.key}" (ThemeSpec.styleStr st)) ++
   r.pins.map (fun sl => kv "pin" sl.key) ++
   r.links.map fun (s, t) => kv s!"link.{s.key}" t.key
@@ -633,11 +678,11 @@ def rgb? (v : String) : Option Rgb :=
 /-- One recipe line's `key = value` applied to `r`; `none` when the line is not understood. -/
 def applyLine (r : ThemeRecipe) (k v : String) : Option ThemeRecipe :=
   match k.splitOn "." with
-  | ["native"] => (Mode.ofKey? v).map fun m => { r with native := m }
-  | ["mode"] => (Mode.ofKey? v).map fun m => { r with mode := m }
-  | ["name", m] => (Mode.ofKey? m).map fun m => r.setName m v
+  | ["native"] => (ThemeMode.ofKey? v).map fun m => { r with native := m }
+  | ["mode"] => (ThemeMode.ofKey? v).map fun m => { r with mode := m }
+  | ["name", m] => (ThemeMode.ofKey? m).map fun m => r.setName m v
   | ["radius"] => v.toNat?.map fun n => { r with radiusPx := n }
-  | ["seed", "background", m] => do r.setSeed .background (← Mode.ofKey? m) (← rgb? v)
+  | ["seed", "background", m] => do r.setSeed .background (← ThemeMode.ofKey? m) (← rgb? v)
   | ["seed", s] => do
     let s ← Seed.ofKey? s
     if s == .background then none else r.setSeed s .dark (← rgb? v)
@@ -645,7 +690,7 @@ def applyLine (r : ThemeRecipe) (k v : String) : Option ThemeRecipe :=
   | ["tint"] => v.toNat?.map fun n => { r with tint := n }
   | ["spread"] => v.toNat?.map fun n => { r with spread := n }
   | "override" :: m :: rest => do
-    r.setOverride (← Mode.ofKey? m) (← ThemeSlot.ofKey? (".".intercalate rest))
+    r.setOverride (← ThemeMode.ofKey? m) (← ThemeSlot.ofKey? (".".intercalate rest))
       (← ThemeSpec.parseStyle? v)
   | ["pin"] => (ThemeSlot.ofKey? v).map fun sl =>
     if r.isPinned sl then r else
@@ -705,7 +750,7 @@ def presets : Array ThemeSpec :=
 
 /-- The recipe and mode of a recipe-native preset (`none` for the others, which `fit` turns into
 recipes). -/
-def recipe? (sp : ThemeSpec) : Option (ThemeRecipe × Mode) :=
+def recipe? (sp : ThemeSpec) : Option (ThemeRecipe × ThemeMode) :=
   if sp == ideilDark then some (ThemeRecipe.ideil, .dark)
   else if sp == ideilLight then some ({ ThemeRecipe.ideil with mode := .light }, .light)
   else none
