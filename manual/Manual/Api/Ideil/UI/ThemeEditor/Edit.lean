@@ -47,9 +47,19 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.deriveAll}
 
+{apiDecl Ideil.UI.ThemeEditor.rederiveSet}
+
 {apiDecl Ideil.UI.ThemeEditor.rederive}
 
+{apiDecl Ideil.UI.ThemeEditor.inputsFor}
+
+{apiDecl Ideil.UI.ThemeEditor.changedIn}
+
+{apiDecl Ideil.UI.ThemeEditor.otherSpec}
+
 {apiDecl Ideil.UI.ThemeEditor.modeOf}
+
+{apiDecl Ideil.UI.ThemeEditor.takenNames}
 
 {apiDecl Ideil.UI.ThemeEditor.editedName}
 
@@ -68,6 +78,8 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 {apiDecl Ideil.UI.State.applyDerived}
 
 {apiDecl Ideil.UI.State.applyRecipe}
+
+{apiDecl Ideil.UI.State.showMode}
 
 {apiDecl Ideil.UI.State.applyEdit}
 
@@ -92,3 +104,15 @@ tag := "api-Ideil.UI.ThemeEditor.Edit-defs"
 {apiDecl Ideil.UI.State.outsideNote}
 
 {apiDecl Ideil.UI.State.recipeMsg}
+
+{apiDecl Ideil.UI.State.switchMode}
+
+{apiDecl Ideil.UI.State.generateOther}
+
+{apiDecl Ideil.UI.State.toggleFollow}
+
+{apiDecl Ideil.UI.State.togglePair}
+
+{apiDecl Ideil.UI.State.followSystem}
+
+{apiDecl Ideil.UI.State.followMacCmd}

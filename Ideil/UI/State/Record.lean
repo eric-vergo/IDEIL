@@ -321,6 +321,12 @@ structure State where
   themeCustom? : Option ThemeSpec := none
   /-- The start theme from `IDEIL_THEME` / the file; `none` = the shell's built-in Dark+. -/
   themeStart? : Option ThemeSpec := none
+  /-- Following the macOS appearance, and the theme for each appearance
+  (`Ideil/UI/ThemeEditor/Edit.lean`, `State.followSystem`). -/
+  themeFollow : ThemeFollow := {}
+  /-- GUI: the system's appearance last read (`some true`: light); `none` before the first read
+  and in the terminal, which does not read it. -/
+  sysLight? : Option Bool := none
   /-- The terminal panel (`Ideil/UI/Terminal.lean`, reducer `RunTerminal.lean`). -/
   term : TerminalState := {}
   /-- The error lens (first line of a line's most severe diagnostic after its text);

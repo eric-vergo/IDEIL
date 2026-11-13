@@ -29,3 +29,7 @@ tag := "api-Ideil.UI.Draw.Embed-defs"
 %%%
 
 {apiDecl Ideil.UI.Draw.designerEmbed}
+
+{apiDecl Ideil.UI.Draw.otherEmbed}
+
+{apiDecl Ideil.UI.Draw.designerEmbeds}

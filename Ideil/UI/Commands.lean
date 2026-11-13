@@ -390,6 +390,9 @@ inductive Command where
   | themeIdeilDark
   /-- Preferences: IDEiL Light Theme. -/
   | themeIdeilLight
+  /-- Preferences: Follow macOS Appearance: the dark theme while the system is dark, the light
+  one while it is light (on or off; GUI). -/
+  | themeFollowMac
   -- The Library (`RunLibrary`): the tab; `libraryAccept` is its dialogs' accept (hidden).
   /-- Help: Library: the Lean books and games, with Get, Update and Remove. -/
   | libraryOpen
@@ -449,7 +452,7 @@ def all : Array Command := #[
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
   showEngineWorkers,
-  themeIdeilDark, themeIdeilLight,
+  themeIdeilDark, themeIdeilLight, themeFollowMac,
   blueprintExtract,
   libraryOpen, libraryAccept,
   blueprintCodeSite]
@@ -639,6 +642,7 @@ def title : Command → String
   | showEngineWorkers => "Lean: Show Engine Workers"
   | themeIdeilDark => "Preferences: IDEiL Dark Theme"
   | themeIdeilLight => "Preferences: IDEiL Light Theme"
+  | themeFollowMac => "Preferences: Follow macOS Appearance"
 
 /-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments

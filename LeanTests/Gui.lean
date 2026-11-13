@@ -118,6 +118,7 @@ import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
 import LeanTests.ThCheck
 import LeanTests.ThCompose
+import LeanTests.ThPair
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -201,10 +202,24 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
     -- TH15 end
+    -- TH9 begin
+    ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
+    -- TH9 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   -- TH14 end
+  -- TH9 begin
+  -- `IDEIL_TH9_ONLY=1`: the light and dark pair's checks alone
+  if (← IO.getEnv "IDEIL_TH9_ONLY").isSome then
+    ThPair.run ck
+    ThPair.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH9 end
   -- TH6 begin
   -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
   if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
@@ -812,6 +827,10 @@ def main : IO UInt32 := units% do
   ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
   ThCheck.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH7 end
+  -- TH9 begin
+  ThPair.run ck  -- the light and dark pair: generation, the #@ lines, the Mode switch
+  ThPair.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  -- TH9 end
   -- TH5b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"

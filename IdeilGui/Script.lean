@@ -40,6 +40,8 @@ expect [ms] <key…> <op> <pattern>   wait until probe <key> (IdeilGui.Probe) sa
 probe <key…>          print `probe <key>\t<value>` on stderr
 web <id> <verb> [arg] act inside web tab <id>'s page (IdeilGui.WebTest: click, clicktext,
                       type, key, scroll, eval, find, button, close)
+appearance light|dark the system appearance the app reads from now on (simulated inside the
+                      app: the system's setting is never touched)
 ```
 
 `parse` is pure. `wrap` is a `Backend` wrapper that injects the steps' events at the right frames
@@ -82,6 +84,9 @@ inductive Step
   | probe (key : String)
   /-- Run `js` (`WebTest.action`; `label` is the step's text) in web tab `id`'s page. -/
   | web (id : Nat) (js label : String)
+  /-- `appearance light|dark`: from now on the run reads that system appearance (the app's own
+  read of it, simulated; the system's setting is never touched). -/
+  | appearance (light : Bool)
 deriving Repr, BEq, Inhabited
 
 /-- `expect`'s operators: `~` contains, `!~` does not contain, `=` / `!=` (both sides
@@ -256,6 +261,8 @@ def parseLine (line : String) : Except String (Option Step) := do
       return some (.expect ms (" ".intercalate key) op (" ".intercalate pat))
     | [] => throw s!"bad step '{t}' (no operator: ~ !~ = !=)"
   | "probe" :: key@(_ :: _) => return some (.probe (" ".intercalate key))
+  | ["appearance", "light"] => return some (.appearance true)
+  | ["appearance", "dark"] => return some (.appearance false)
   | "web" :: id :: verb :: arg =>
     let some n := id.toNat? | throw s!"bad web tab id '{id}'"
     match WebTest.action verb (" ".intercalate arg) with
@@ -333,6 +340,8 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
   let lastGeo ← IO.mkRef ""
   let expectSince ← IO.mkRef (none : Option Nat)
   let expectStarted ← IO.mkRef (none : Option Nat)
+  -- the system appearance an `appearance` step set (the backend's own read until one runs)
+  let appear ← IO.mkRef (none : Option Bool)
   let takeShot (p : String) : IO Unit := do
     if d.shotBeforeEnd then d.shot p else pending.set (some p)
   return { b with
@@ -401,7 +410,12 @@ def wrap (b : Backend) (steps : Array Step) (d : Driver := {})
           if (label.splitOn " ")[2]?.any WebTest.pressVerb then
             evs := evs.push (.app (.webEvent "press" id "script")); injected := true
           d.web id s!"a{i + 1}" js; pc.set (i + 1)
+        | .appearance light => appear.set (some light); pc.set (i + 1)
       return evs ++ real
+    systemLight := do
+      match ← appear.get with
+      | some l => return some l
+      | none => b.systemLight
     endFrame := do
       if let some (p, ms) := shotEnv then
         if !(← envShotDone.get) && (← d.now) ≥ t0 + ms then

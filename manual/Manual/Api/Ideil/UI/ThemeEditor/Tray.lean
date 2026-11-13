@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.ThemeEditor.Tray-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.chips}
 
+{apiDecl Ideil.UI.ThemeEditor.pairCtl}
+
 {apiDecl Ideil.UI.ThemeEditor.ladder}
 
 {apiDecl Ideil.UI.ThemeEditor.drawTray}
@@ -37,5 +39,11 @@ tag := "api-Ideil.UI.ThemeEditor.Tray-defs"
 {apiDecl Ideil.UI.ThemeEditor.pageKeys}
 
 {apiDecl Ideil.UI.ThemeEditor.drawHint}
+
+{apiDecl Ideil.UI.ThemeEditor.probeRects}
+
+{apiDecl Ideil.UI.ThemeEditor.probeLineIn}
+
+{apiDecl Ideil.UI.ThemeEditor.otherCaption}
 
 {apiDecl Ideil.UI.ThemeEditor.drawProbe}

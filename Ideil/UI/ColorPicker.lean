@@ -367,6 +367,13 @@ structure ThemeEditorState where
   depthPort? : Option ThemeCheck.DepthPort := none
   /-- `F` asked for the recipe to be fitted to the theme again (not read from the theme file). -/
   fitAsked : Bool := false
+  /-- `P`: the Pair view, the scene in both modes side by side. -/
+  pairView : Bool := false
+  /-- The other mode's theme for the Pair view: the recipe it was derived from (as
+  `ThemePreview.otherInputs` reduces it), the spec and its derive environment. -/
+  otherFor? : Option (ThemeRecipe × ThemeSpec × ThemeRecipe.Env) := none
+  /-- The Pair view's second preview (`ThemePreview.kick` fills it). -/
+  other? : Option ThemePreview.OtherView := none
 deriving Inhabited
 
 namespace Picker

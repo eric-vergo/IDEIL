@@ -443,6 +443,11 @@ pending	"imports not built" names the first unbuilt import	lake-build
 setting	IDEIL_BLUEPRINT_GENERATOR	blueprint-generated-site
 setting	IDEIL_CODE_SITE_TIMEOUT_MS	blueprint-generated-site
 # BP4 end
+# BP4b begin
+pending	Generated blueprint site's dependency graph laid out when the site is generated	blueprint-generated-site
+pending	Generated blueprint site's API entries	blueprint-generated-site
+pending	Generated blueprint site's Project Stats headline	blueprint-generated-site
+# BP4b end
 # LB2 begin
 pending	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
 # LB2 end
@@ -489,3 +494,10 @@ pending	Sessions in points	sessions
 # PV3 begin
 pending	Build manifests in every bundle	arch-gui-launch
 # PV3 end
+# TH9 begin
+command	themeFollowMac	theme-follow
+mouse	15 Polish (V5) | Theme designer's Mode switch, Follow macOS and Pair controls (`theme.mode:dark`, `theme.mode:light`, `theme.follow`, `theme.pair`; the Pair view's second preview `theme.preview.other`)	theme-editor
+pending	Theme designer's light and dark pair	theme-editor
+pending	Theme designer's Pair view	theme-editor
+pending	Following the macOS appearance	theme-follow
+# TH9 end
