@@ -30,4 +30,9 @@ the copies go to the per-user temporary folder.
       both GUI flows fail (no copy); TR4's pty tests, F1b scenarios pass unchanged
 - [x] 4. Docs (`8d175df1`): decision file, TR4's decision paragraph, guide (Files, Settings, Environment),
       architecture (Project), FEATURES, BUGS, PURITY + chapter, API pages
-- [ ] 5. Gate (`qa.sh --quick`), main merged
+- [x] 5. Coverage row (`manual/coverage.tsv`); main (`9a167c23`) merged in `d2c1d52a`, rebuilt `--wfail` with the
+      test executables, own tests and `t1b.sh recover recover-off recover-nohome` pass after the merge.
+      `qa.sh --quick` under load 60-95: run 1 (before the merge) QA FAIL (docs-coverage: the missing row, fixed;
+      the rest timeouts and timing checks); run 2 (after the merge) QA FAIL only on `pty=FAIL(124)` (stage
+      timeout: shards 4-7 did not finish in 900 s), every other stage ok; the pty suite re-run alone
+      (`run_par.py`, load 57-73): 251 tests, all shards OK.
