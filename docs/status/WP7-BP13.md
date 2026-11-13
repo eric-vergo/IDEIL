@@ -44,3 +44,18 @@ Worktree `../IDEIL-wt-bp13`, branch `wt-bp13` (from `77b6adf5`). Fork work: vers
    step where the view's `lean:` link should open the declaration (the jump is requested, no
    file opens); it fails the same way on a copy of the site built at the old pin, so it does not
    come from this package.
+7. Gate: `lake build --wfail` and the test and product executables; `bash scripts/qa.sh --quick`
+   → QA PASS (quick, 715 s; `engine-unit` passed on retry under load). Main merged (`0ab6aa6b`;
+   no conflicts; it touched `docs/FEATURES.md` and `manual/coverage.tsv`, which this package also
+   changed); `purity-doc.py chapter` and `api-coverage.sh --update` (no change); rebuilt with
+   `--wfail` including the test and product executables; `t1b.sh stats` PASS on the shared sites
+   again; `qa.sh --quick` → QA PASS (quick, 368 s; `engine-unit` passed on retry).
+8. Cleaned up: fork worktree `.worktrees/project-stats-page` and `_out/project-stats-page` removed
+   (branch merged and pushed); `/tmp/rok5-bp13`, `/tmp/noper5-bp13` removed. Left in `/tmp`:
+   `/tmp/bp13-scratch/`, `/tmp/bp13-t1b/` (captures) and `/tmp/bp13-*.log`.
+
+## Not run here (for the end batch)
+
+- `bash scripts/accept.sh`; the page in Safari or on a published site; the 390 px check in WebKit
+  (done in Playwright Chromium); a site with an open trust ledger or a failing challenge (fixture
+  views in the Lean test cover the markup).
