@@ -83,3 +83,5 @@ Scratch: `/tmp/en2-qa3.log`, `/tmp/en2-lane3-*.log`, `/tmp/en2-unit3.log`, `/tmp
       unchanged after regeneration. `lake build --wfail` with every executable: 956 jobs, ok.
 - [x] Own tests after the merge: lanes beam436 15/0, oldtclsp 18/0, oldtc48 12/0; `ideil-fuzz --target
       lsp-frames` FUZZ PASS; unit 1073/0; engine-unit 440/0.
+- [x] `qa.sh --quick` (slot held, load 20-31): `QA PASS (quick, 672s)`; gui-test (R6M2 frame timing) and
+      engine-unit (B6 evalScratch) passed on their retries under load.
