@@ -278,7 +278,7 @@ cells.
 | `mac/IDEiL.icns` | data | macOS app shell | The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by scripts/mac-icon.py. | An image in Apple's icon format. | Apache-2.0 | — |
 | `vendor/katex/katex.min.js` | third-party | Vendored third-party | KaTeX 0.19.1, the TeX layout engine the GUI's math renderer runs in an offscreen web view (c/ideil_gui_math.m). | Third-party JavaScript, not ported: a TeX layout engine with its fonts and metrics. | MIT | — |
 | `vendor/katex/katex.min.css` | third-party | Vendored third-party | KaTeX's style sheet. | Third-party CSS for the web view. | MIT | — |
-| `vendor/katex/fonts/**` | third-party | Vendored third-party | KaTeX's 20 woff2 fonts. | Fonts. | MIT | — |
+| `vendor/katex/fonts/**` | third-party | Vendored third-party | KaTeX's 20 woff2 fonts. | Fonts. | OFL-1.1 | — |
 | `vendor/katex/LICENSE` | third-party | Vendored third-party | KaTeX's licence text, bundled with it. | Licence text. | MIT | — |
 | `vendor/katex/page.html` | code | Vendored third-party | IDEiL's math page (not part of KaTeX): loaded once into the offscreen web view, its `ideilRender` typesets a batch of formulas and returns their rectangles. | HTML and JavaScript because it runs inside the web view that hosts KaTeX. | Apache-2.0 | — |
 | `vendor/codicons/codicon.ttf` | third-party | Vendored third-party | The Codicons icon font, bundled as `Contents/Resources/codicon.ttf`. | A font. | CC-BY-4.0 | — |
