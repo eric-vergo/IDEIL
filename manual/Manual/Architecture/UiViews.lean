@@ -100,10 +100,12 @@ room. The unit is the caller's: points in the GUI, cells in the terminal.
 open Ideil.UI SplitView in
 #eval do
   let row := SplitView.ofViews
-    [(Part.activityBar 48, 48), (Part.sideBar, 196), (Part.editorW, 1256)] 1500
+    [(Part.activityBar 48, 48), (Part.sideBar, 196),
+     (Part.editorW, 1256)] 1500
   for w in [1500, 900, 460, 400] do
     IO.println s!"{w}: {(row.layout w).sizes}"
-  IO.println s!"400, fitted: {(row.layoutFit 400).sizes}"
+  let fit := row.layoutFit 400
+  IO.println s!"400, fitted: {fit.sizes}"
 ```
 
 ```leanOutput uiSplitEx

@@ -3,18 +3,40 @@
 Branch `wt-fe8` (worktree `/Users/eric/Github/IDEIL-wt-fe8`), cut from `e5c2be6d`. Model: Opus.
 Spec: `docs/PLAN-7.md` §3.1 FE8, decision 3. Decision file: `docs/decisions/WP7-FE8-point-first.md`.
 
-## Plan
+## What changed
 
-1. `Ideil/UI/Layout/SplitView.lean` (new, pure): the port of Code-OSS `splitview.ts` (`layout`, `resize` with
-   priorities, `distributeEmptySpace`, `relayout`, `resizeView`, `setViewVisible`, `distributeViewSizes`, sash
-   drags with snap, cached sizes of hidden views, saved proportions), the workbench part table, and `layoutFit`.
-2. `LeanTests/SplitView.lean` (run by `ideil-gui-test`): property tests over generated split views and the two
-   cases FE4 measured (the side bar at 750 points; the split's right group).
-3. Credit (module docstring, `docs/THIRD-PARTY.md`), decision file, architecture chapter, api coverage.
-4. Gate: `lake build --wfail`, the test executables, `bash scripts/qa.sh --quick`; merge main.
+- `Ideil/UI/Layout/SplitView.lean` (new, pure, imported by the `Ideil/UI/Layout.lean` umbrella): the port of
+  Code-OSS `splitview.ts` at `ba311972` — `layout` (by priority, or by saved proportions), `resizeCore` /
+  `resizeSnap` (Code-OSS `resize`), `distributeEmptySpace`, `relayout`, `resizeView`, `setViewVisible` with
+  the cached size, `distributeViewSizes`, `saveProportions`, the sash drag (`dragStart`, `dragTo`, `dragEnd`,
+  `findFirstSnapIndex`); `minimumSize` / `maximumSize` for nesting; `offsets`; the part table `SplitView.Part`;
+  and IDEiL's `layoutFit` (hides snap views when the container is below the minimums). Lists and folds, one
+  structurally recursive scan; no `partial`, no `while`.
+- `LeanTests/SplitView.lean` (run by `ideil-gui-test`; lakefile row `SplitViewTests`): 31 checks — FE4's two
+  measured cases, sash drags and snap, hide / show, `resizeView`, `distributeViewSizes`, the editor column, and
+  eight properties over 2000 generated split views each.
+- Credit: module docstring *References*; `docs/THIRD-PARTY.md` (FE8 block in "VS Code layout and scrolling
+  logic (ported)"); `mac/Credits.html` (FE8 block).
+- Architecture: `manual/Manual/Architecture/UiViews.lean`, section "The Split View" (with a checked example)
+  and the Modules entry. API pages regenerated.
 
 ## Step log
 
 | Step | Commit | What |
 |---|---|---|
-| 0 | (this commit) | worktree set up; status file |
+| 0 | `05bc6de8` | worktree set up; status file |
+| 1 | `cfd7c055` | module and tests (31 checks pass; three planted faults each caught: priority order dropped, rounding to floor, snap limit without the half minimum) |
+| 2 | `6fd2b770` | credit, decision file, architecture section, api pages |
+| 3 | (next) | line lengths; `qa.sh --quick` |
+
+## Verification
+
+- `LeanTests/SplitView.lean`: 31 / 31 (run through a scratch main over `SplitViewTests.run`). Non-vacuity of the
+  generated cases (of 2000): feasible container 1155; one High view within its limits 386; proportional with
+  saved proportions and two or more views 1600; `layoutFit` hiding a view 245; drags with all views shown 875.
+- Planted faults (reverted): visiting views without priorities (5 checks fail); `⌊w × s / Σw⌋` instead of
+  rounding (1); a snap limit without the half minimum (3).
+
+## Not run (the round's rule: the full acceptance runs once at the end of the round)
+
+`bash scripts/accept.sh`, the pty stress test (`--quick` skips it).
