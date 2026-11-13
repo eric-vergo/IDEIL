@@ -1,0 +1,198 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import IdeilGui.Stub
+import IdeilGui.Loop
+import LeanTests.Support
+import LeanTests.V3Chrome
+
+/-!
+# Bidirectional and invisible characters are shown
+
+Run from `LeanTests/Gui.lean`'s `main`, on the fixture `tests/fixtures/bidi.lean` (a string
+holding a right-to-left override and two left-to-right isolates with their pop, and an
+identifier with a zero-width space: five characters, the first on line 3, column 20):
+
+1. **The terminal UI** (`terminal`): the editor's rows show a `⇄` for each bidirectional control
+   and a `▯` for the zero-width space, in the warning colour; the frame sent to the terminal holds
+   none of the five characters.
+2. **The GUI** (`gui`): the GUI loop with the stub backend draws the same markers and none of the
+   characters, and with pixel chrome boxes each marker cell.
+3. **Problems** (`problems`): one warning row for the file, at the first character, naming it.
+
+Parts 1 to 3 (`behaviour`) use only APIs that existed before the markers (`initialState`,
+`State.prepareFrame`, `render`, `Ansi.frame`, the GUI loop's `step`, `State.problems`), so they
+run unchanged against the parent commit, where they fail. Part 4 (`afterFix`) checks the
+functions the change added: `Invisible.kind?`, `markerOf`, `describe`, the incremental `Scan`, the
+one-cell width, `Screen.safeChar` and the VT emulator.
+-/
+
+namespace LeanTests.InvisibleChars
+
+open LeanTests.Support (Check)
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+
+/-- The fixture. -/
+def fixture : System.FilePath := "tests/fixtures/bidi.lean"
+
+/-- The flagged characters of the fixture. -/
+def flagged : List Char := ['\u202E', '\u2066', '\u2069', '\u200B']
+
+/-- Whether `t` holds any of the fixture's flagged characters. -/
+def holdsFlagged (t : String) : Bool := t.any (flagged.contains ·)
+
+/-- How often `c` occurs in `t`. -/
+def countOf (t : String) (c : Char) : Nat := t.foldl (fun n x => if x == c then n + 1 else n) 0
+
+/-! ## 1. The terminal UI -/
+
+/-- The fixture in the terminal UI at 80 × 24. -/
+def terminal (check : Check) : IO Unit := do
+  let s ← initialState #[fixture] "" 80 24
+  let s := s.prepareFrame
+  let scr := render s 80 24
+  let rows := (List.range 24).map scr.rowText
+  let row3 := rows.find? (·.startsWith "   3 ") |>.getD ""
+  let row4 := rows.find? (·.startsWith "   4 ") |>.getD ""
+  check "terminal: the string's bidirectional controls show as ⇄"
+    (row3.endsWith "if user == \"admin⇄ ⇄-- check the role⇄ ⇄\" then 1 else 0") row3
+  check "terminal: the zero-width space shows as ▯" (row4.endsWith "def ok▯ay := 1") row4
+  check "terminal: no row holds a bidirectional or invisible character"
+    (!rows.any holdsFlagged) (toString (repr rows))
+  -- the marker's cell in the warning colour
+  let y := (rows.findIdx? (·.startsWith "   3 ")).getD 0
+  let cells := scr.cells[y]!
+  let markerCells := cells.filter (·.ch == '⇄')
+  check "terminal: the markers are in the warning colour"
+    (markerCells.size == 4 && markerCells.all (·.style.fg == (s.theme.diag .warning).fg))
+    s!"{markerCells.size} markers, {repr (markerCells.map (·.style.fg))}"
+  let out := Ansi.frame none scr
+  check "terminal: the frame sent to the terminal holds none of the characters"
+    (!holdsFlagged out && countOf out '⇄' == 4 && countOf out '▯' == 1)
+    s!"⇄ {countOf out '⇄'}, ▯ {countOf out '▯'}"
+
+/-! ## 2. The GUI -/
+
+/-- The fixture in the GUI loop (stub backend), 100 × 30 cells. -/
+def gui (check : Check) : IO Unit := do
+  let st0 ← initialState #[fixture] "" 100 30
+  let tr ← Stub.new 100 30
+  let tb := Stub.backend tr
+  let some _ ← step tb {} { st := st0 } | check "gui: first step" false ""; return
+  let log ← Stub.take tr
+  let runs := log.filter (·.startsWith "run ")
+  let text := "\n".intercalate runs.toList
+  check "gui: the bidirectional controls are drawn as ⇄, the zero-width space as ▯"
+    (countOf text '⇄' == 4 && countOf text '▯' == 1) s!"⇄ {countOf text '⇄'}, ▯ {countOf text '▯'}"
+  check "gui: no run draws a bidirectional or invisible character" (!holdsFlagged text)
+    (toString (repr (runs.filter holdsFlagged)))
+
+/-- With pixel chrome every marker cell is boxed in the warning colour (VS Code's border). -/
+def guiBoxes (check : Check) : IO Unit := do
+  let text ← IO.FS.readFile fixture
+  let st := { (V3Chrome.guiDocs 1440 900 #[fixture.toString]) with pxGeom := none }
+  let st := { st with docs := st.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
+  let (tr, tb) ← V3Chrome.pxShell 1440 900
+  let some _ ← step tb {} { st } | check "gui boxes: first step" false ""; return
+  let log ← Stub.take tr
+  let warn := Stub.colorStr (st.theme.diag .warning).fg
+  let boxes := log.filter fun l =>
+    l.startsWith "deco box " && (l.splitOn s!" 1 1 {warn} ").length > 1
+  check "gui: with pixel chrome each of the five markers is boxed" (boxes.size == 5)
+    s!"{boxes.size}: {log.filter (·.startsWith "deco box ")}"
+
+/-! ## 3. Problems -/
+
+/-- One warning row for the file, at its first flagged character. -/
+def problems (check : Check) : IO Unit := do
+  let s ← initialState #[fixture] "" 80 24
+  let s := s.prepareFrame
+  let ps := s.problems.filter fun p => (p.message.splitOn "bidirectional").length > 1
+  check "problems: one row for the file with bidirectional or invisible characters"
+    (ps.size == 1) s!"{repr s.problems}"
+  if h : 0 < ps.size then
+    let p := ps[0]
+    check "problems: a warning at the first character (line 3, column 20), naming it"
+      (p.severity == .warning && p.pos == ⟨2, 19⟩ &&
+        (p.message.splitOn "5 bidirectional or invisible").length > 1 &&
+        (p.message.splitOn "U+202E RIGHT-TO-LEFT OVERRIDE").length > 1)
+      s!"{repr p}"
+  -- a file without any: no row
+  let clean ← initialState #["tests/fixtures/wide.lean"] "" 80 24
+  check "problems: a file without them has no such row"
+    (!(clean.prepareFrame.problems.any fun p => (p.message.splitOn "bidirectional").length > 1))
+    s!"{repr clean.problems}"
+
+/-- Parts 1 to 3. -/
+def behaviour (check : Check) : IO Unit := do
+  terminal check
+  gui check
+  problems check
+
+/-! ## 4. The functions the change added -/
+
+/-- The classes, the markers, the names, the width, `safeChar` and the VT emulator. -/
+def charChecks (check : Check) : IO Unit := do
+  let bidi := [0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+    0x2066, 0x2067, 0x2068, 0x2069]
+  let invisible := [0x200B, 0x200C, 0x200D, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0xFEFF]
+  let plain := [0x20, 0x41, 0x061B, 0x061D, 0x200A, 0x2010, 0x2029, 0x202F, 0x2065, 0x206A,
+    0xFEFE, 0xFF00, 0x2200]
+  let kindOf (n : Nat) := Invisible.kind? (Char.ofNat n)
+  check "Invisible: the bidirectional controls" (bidi.all (kindOf · == some .bidi))
+    s!"{bidi.filter (kindOf · != some .bidi)}"
+  check "Invisible: the invisible format characters"
+    (invisible.all (kindOf · == some .invisible)) s!"{invisible.filter (kindOf · != some .invisible)}"
+  check "Invisible: their neighbours are not flagged" (plain.all (kindOf · == none))
+    s!"{plain.filter (kindOf · != none)}"
+  let all := bidi ++ invisible
+  check "Invisible: each flagged character takes one cell"
+    (all.all (charWidth (Char.ofNat ·) == 1)) s!"{all.filter (charWidth (Char.ofNat ·) != 1)}"
+  check "Invisible: safeChar shows the marker"
+    (bidi.all (Screen.safeChar (Char.ofNat ·) == '⇄') &&
+      invisible.all (Screen.safeChar (Char.ofNat ·) == '▯') && Screen.safeChar 'a' == 'a') ""
+  check "Invisible: describe" (Invisible.describe '\u202E' == "U+202E RIGHT-TO-LEFT OVERRIDE" &&
+    Invisible.describe '\uFEFF' == "U+FEFF ZERO WIDTH NO-BREAK SPACE")
+    (Invisible.describe '\u202E')
+  let s := (Screen.blank 6 1).putStr 0 0 "a\u200Bb\u202Ec"
+  check "Invisible: putStr gives each its own cell with the marker"
+    (s.rowText 0 == "a▯b⇄c ") (s.rowText 0)
+  -- the VT emulator drops them, as terminals that give them no width do
+  let vt := (VtScreen.new 6 1).feed "a\u200Bb\u202Ec".toUTF8
+  let row := String.ofList ((vt.grid.getD 0 #[]).toList.map (·.ch))
+  check "Invisible: the terminal panel's emulator drops them" (row.startsWith "abc") row
+
+/-- `Scan.update` reads only the lines that changed and keeps the summary right. -/
+def scanChecks (check : Check) : IO Unit := do
+  let lines : Array String := #["plain", "a\u202Eb", "plain", "c\u200Bd\u200B", "plain"]
+  let sc := Invisible.Scan.ofLines lines
+  check "Scan: the summary of a document"
+    (sc.found == some { count := 3, line := 1, col := 1, first := '\u202E' }) s!"{repr sc.found}"
+  let edited := lines.set! 1 "ab"
+  let sc2 := sc.update edited
+  check "Scan: an edit that removes the first moves the summary on"
+    (sc2.found == some { count := 2, line := 3, col := 1, first := '\u200B' }) s!"{repr sc2.found}"
+  let inserted := (edited.insertAt! 0 "\u2066x")
+  let sc3 := sc2.update inserted
+  check "Scan: an inserted line before the others"
+    (sc3.found == some { count := 3, line := 0, col := 0, first := '\u2066' } &&
+      sc3.hits.size == inserted.size) s!"{repr sc3.found}"
+  check "Scan: the same as a scan from nothing"
+    (sc3.found == (Invisible.Scan.ofLines inserted).found &&
+      sc3.hits == (Invisible.Scan.ofLines inserted).hits) ""
+  let cleaned := #["plain", "plain"]
+  check "Scan: a clean document has no summary" ((sc3.update cleaned).found == none) ""
+
+/-- Part 4. -/
+def afterFix (check : Check) : IO Unit := do
+  guiBoxes check
+  charChecks check
+  scanChecks check
+
+/-- Every check of the module. -/
+def run (check : Check) : IO Unit := do
+  behaviour check
+  afterFix check
+
+end LeanTests.InvisibleChars

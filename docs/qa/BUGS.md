@@ -722,6 +722,13 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | S-14 | P3 | **fixed (TR4, `d1c9dee8`)**. C1 controls (U+0080–U+009F) reach the terminal as they are, and a control written straight into a cell is sent to the terminal | `Screen.putStr` of `a\u0085b\u009bc`; a cell set to ESC or BEL | U+FFFD for C1, nothing but text from a cell | the controls in the output | `LeanTests/LocalHardening.lean` `controls` (fails on `bfbf3a99`), `charChecks` |
 | H2 | P2 | **fixed (TR4, `d1c9dee8`)**. `LineReader.next` has no maximum line and re-appends its buffer on every read; `readLspBody` trusts any `Content-Length` | a child that prints 1 GiB without a newline (`#eval IO.println (String.replicate 10^9 'x')` reaches it); an LSP header announcing 1 GiB | the first 16 MiB and ` [line truncated at 16 MiB]`, the next line whole, in linear time; the header refused before the body is read | the 1 GiB line not read in 90 s; a 15 MiB line 4.1 s; the 1 GiB body read | `LeanTests/LocalHardening.lean` `lineCap`, `lineLinear`, `lspCap` (fail on `bfbf3a99`; 1.8 s, 84 ms and refused after), `lineChecks` |
 <!-- TR4 end -->
+<!-- TR14 begin -->
+## Round 7: TR14 (bidirectional and invisible characters; id from `docs/research/round7/SECURITY.md`)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| S-10 | P2 | **fixed (TR14, `38f5a342`)**. Bidirectional controls and invisible characters are shown as they are: text under review can read differently from what Lean reads (Trojan Source); the terminal UI also sends them to the terminal, which gives them no width, so the rest of the row shifts | open `tests/fixtures/bidi.lean` in either UI | each shows as a visible marker in its own cell; the file has a Problems entry (VS Code's `editor.unicodeHighlight`, `editor.renderControlCharacters`) | the controls reorder or vanish; zero-width characters take no cell; no Problems entry | `LeanTests/InvisibleChars.lean` `behaviour` fails on `e5c2be6d`; `tests/scenarios/112_bidi_markers.txt`; `tests/gui/t1b.sh bidi` |
+<!-- TR14 end -->
 
 ## Round 7: FE1 (QA10-FE1, found by the frame trace)
 

@@ -74,6 +74,7 @@ import LeanTests.ServeHardening
 import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
+import LeanTests.InvisibleChars
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -556,6 +557,9 @@ def main : IO UInt32 := do
   -- TR4 begin
   LocalHardening.run ck  -- a child's long line, an LSP header, controls, recovery copies, the build
   -- TR4 end
+  -- TR14 begin
+  LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row
+  -- TR14 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes

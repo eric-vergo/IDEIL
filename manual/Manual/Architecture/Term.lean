@@ -122,8 +122,11 @@ always redraws whole glyphs. A change of size repaints everything.
 {name}`Ideil.Term.Ansi.frame` turns the runs into one string: cursor hidden, then for each run a
 cursor position and the cells with a style change only where the style changes, the cursor shown
 at the end. Every cell's character goes through {name}`Ideil.Term.Screen.safeChar` there (the
-controls below U+0020 and DEL become spaces, those from U+0080 to U+009F become U+FFFD), so no
-text in a cell, whoever wrote it, can send a control sequence to the terminal. The shell writes
+controls below U+0020 and DEL become spaces, those from U+0080 to U+009F become U+FFFD, the
+bidirectional and invisible characters of {name}`Ideil.Core.Invisible.kind?` their one-cell
+marker), so no text in a cell, whoever wrote it, can send a control sequence to the terminal or
+change the direction of the row. {name}`Ideil.Term.charWidth` gives those characters one cell, and
+the VT emulator of the terminal panel drops them, as terminals that give them no width do. The shell writes
 that string with a single `putStr` and a flush
 ({name}`Ideil.Term.Ansi.write`), so a frame never appears half-drawn.
 
