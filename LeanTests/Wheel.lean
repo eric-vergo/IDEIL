@@ -23,8 +23,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE5-wheel.md`).
 3. The C words (`IdeilGui.Mouse.decode`): one event per OS scroll event, a pair to its larger
    axis with the other as `cross`.
 4. Every consumer: N notches move the surface N × 50 points' worth (rows × its row height plus the
-   remainder, nothing dropped), and the selection (caret, list selection, Welcome item, menu row,
-   completion row, theme slot) does not move.
+   remainder, nothing dropped; a text tab with pixel chrome by whole points), and the selection
+   (caret, list selection, Welcome item, menu row, completion row, theme slot) does not move.
 -/
 
 namespace WheelTests
@@ -178,9 +178,9 @@ def consumers (check : Check) : IO Unit := do
   -- the editor, pixel chrome (18-point rows, 7-point columns)
   let e := ResizeScroll.wide 1200 800 5 3
   let l := layout e
-  let cellU (s : State) : Nat := s.wheelUnit
-  consumer check "editor (vertical)" e (l.text.x + 3) (l.text.y + 2) (.editor 0) (cellU e)
-    (fun s => s.scrollLine) caret
+  -- a text tab with pixel chrome scrolls by points (its position in wheel units, rows of one)
+  let posU (s : State) : Int := Int.ofNat (s.scrollPos * Wheel.unitsPerPt / 100)
+  consumer check "editor (vertical)" e (l.text.x + 3) (l.text.y + 2) (.editor 0) 1 posU caret
   let colU := (e.pxGeom.map fun g => g.cellW * Wheel.unitsPerPt / 100).getD 1
   consumer check "editor (horizontal wheel)" e (l.text.x + 3) (l.text.y + 2) (.editorCols 0) colU
     (fun s => s.scrollCol) caret (horiz := true)
@@ -196,7 +196,7 @@ def consumers (check : Check) : IO Unit := do
   let g := g.setBuf ((Buffer.ofString ResizeScroll.wideText).setCursor ⟨5, 3⟩)
   let gl := layout g
   consumer check "editor (the focused one of two groups)" g (gl.text.x + 3) (gl.text.y + 2)
-    (.editor g.activeGroup) (cellU g) (fun s => s.scrollLine) caret
+    (.editor g.activeGroup) 1 posU caret
   -- the terminal UI's editor: three rows a notch
   let t := (State.ofDoc { buf := Buffer.ofString ResizeScroll.wideText } 100 30).ensureVisible
   let tl := layout t
@@ -295,7 +295,8 @@ def choices (check : Check) : IO Unit := do
     (some ⟨4, 1⟩)
   let gl := layout g
   let (c2, r2) := (gl.text2.x + 3, gl.text2.y + 2)
-  let otherTop (s : State) : Nat := s.swapped.scrollLine
+  -- (the other group's text tab scrolls by points: its position in points)
+  let otherTop (s : State) : Nat := s.swapped.scrollPos / 100
   let same (a b : State) : Bool :=
     a.activeGroup == b.activeGroup && a.focus == b.focus && a.buf.cur == b.buf.cur &&
       a.anchor == b.anchor && a.scrollLine == b.scrollLine &&
@@ -305,7 +306,7 @@ def choices (check : Check) : IO Unit := do
   check "wheel over the other group: it scrolls 3 × 50 pt, focus, caret and selection stay"
     (gl.text2.w > 0 && same g g' && rows > 0 &&
       g'.wheel.at? == some (.editor (1 - g.activeGroup)) &&
-      rows * g.wheelUnit + g'.wheel.acc == Int.ofNat (3 * Wheel.notchU))
+      rows * Int.ofNat Wheel.unitsPerPt + g'.wheel.acc == Int.ofNat (3 * Wheel.notchU))
     s!"rows {rows} group {g.activeGroup}→{g'.activeGroup} focus {repr g'.focus} \
       caret {caret g}→{caret g'}"
   -- the focus elsewhere (the Explorer) stays there too
