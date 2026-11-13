@@ -14,8 +14,9 @@ package's (DM3).
    reference record. Where the details were not settled from the format's descriptions, the
    writer follows macOS: the disk type is 5 (ejectable), the volume attributes are 0x0D02, the
    header's two dates are local time (the high-resolution tags are UTC), and the Carbon path has a
-   zero byte before the file name (`IDEiL:.background:` NUL `background.tiff`). The test compares the two
-   records header byte for byte and tag for tag on every run where `hdiutil` exists. Alternative:
+   zero byte before the file name (`IDEiL:.background:` NUL `background.tiff`). The test
+   compares the two records header byte for byte and tag for tag on every run where `hdiutil`
+   exists. Alternative:
    follow the reference projects (rejected: the record macOS makes on the same volume is the
    stronger evidence of what macOS resolves).
 2. **The alias leaves out the Alias Manager's tag 20**, the alias of the disk-image file itself:
