@@ -28,4 +28,16 @@ Preconditions LB1, LB3, PV3, EN9, TR9: markers present. Scratch `/tmp/lb2-*` (bo
       THIRD-PARTY, Credits, Licences chapter; flow `t1b_bundle_books` (t1b.sh `bundle-books`), d4 through the
       listing.
 - [x] 7. Docs, FEATURES, coverage, ledger, decision file, BUGS QA10-LB201/202, API pages (`d1dfe1a5`..`a0db8cd3`).
-- [ ] 6. Test bundle (`/tmp/lb2-dist-test`), the flow on it, product bundle sizes, main merged.
+- [x] 6. Test bundle assembled (manual + Reference; provenance PASS); `t1b.sh bundle-books` on it: PASS,
+      41 expects; d4 flow through the listing: PASS, 8 expects; `licence_problems` and `books_problems` on it:
+      none; planted faults (an extra book, a changed page, a network script, a changed font licence, TPIL
+      included in the catalogue) each reported. Product bundles: product-check static PASS, provenance PASS.
+      Size: 535,757,138 bytes without the Reference (`--no-books`), 702,909,431 with it: +167,152,293 bytes
+      (the site is 164,576 KiB allocated; BUILD-OUTPUTS.json 98 KB to 295 KB).
+- [x] 8. Main (`2744d375`) merged (`aaf4f3ac`; coverage.tsv and t1b.sh conflicts: both sides kept); rebuilt
+      `--wfail` with ideil-gui-test, ideil-test, ideil-fuzz and both products; own stub units 261/0; static
+      checks PASS; the changed manual chapters build.
+
+Not run: `bundle-app.sh --test` as a whole (its `open` launches activate the app; end batch), accept.sh,
+qa.sh, the full web flow on the installed bundle (end batch). Scratch removed at the end except
+`/tmp/lb2-books` (the built Reference, IDEIL_BOOKS_DIR for the end batch).
