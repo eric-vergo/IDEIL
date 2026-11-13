@@ -506,3 +506,5 @@ pending	Theme designer's light and dark pair	theme-editor
 pending	Theme designer's Pair view	theme-editor
 pending	Following the macOS appearance	theme-follow
 # TH9 end
+pending	Math in hovers and the infoview	arch-ui-math-panes
+pending	Layout cache of the infoview	arch-ui-math-panes
