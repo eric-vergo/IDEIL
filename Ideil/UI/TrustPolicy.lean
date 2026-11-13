@@ -95,6 +95,7 @@ def AppJob.effect : AppJob → Effect
   | .spawnShell .. | .ptyInput .. | .ptyResize .. | .ptyKill .. => .terminal
   | .deletePath .. | .viewerOpen .. => .tool
   | .serveSite .. => .site
+  | .autoBlueprint .. => .blueprint
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
   | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
   | .saveThemeHome .. | .pickPath .. | .checkPath .. | .recordProject .. | .saveRecent ..
@@ -152,6 +153,7 @@ def AppJob.refusedAnswer : AppJob → Option AppMsg
   | .gitShow _ p => some (.gitShown p none)
   | .gitRun _ _ what => some (.gitDone what 1 s!"error: {Trust.refusal .git}")
   | .serveSite dir => some (.siteServed dir none (Trust.refusal .site))
+  | .autoBlueprint root => some (.autoBlueprintDone root false (Trust.refusal .blueprint))
   | _ => none
 
 /-! ## The store -/

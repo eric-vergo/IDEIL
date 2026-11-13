@@ -670,6 +670,9 @@ test_libs
   -- FE9 begin
   | PointLayoutTests PointLayout  -- the GUI's point-first layout: resizes, sashes, derived cells
   -- FE9 end
+  -- FE9b begin
+  | PxEmbedTests PxEmbed  -- composed frames embedded in the composed frame
+  -- FE9b end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end
@@ -697,6 +700,10 @@ test_libs
   -- EN6 begin
   | DocumentPoolTests DocumentPool  -- a worker per open tab, kept until the tab closes
   -- EN6 end
+  -- BP3 begin
+  | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
+  | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)
+  -- BP3 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end

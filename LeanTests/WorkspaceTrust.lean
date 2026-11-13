@@ -66,7 +66,8 @@ def jobTable : List (AppJob × Effect) :=
    (.findReadyPage p, .inProcess), (.blueprintCheck p default, .inProcess),
    (.webTabEval 1 "t" "1", .inProcess), (.readThemeFile, .inProcess), (.serveDocs, .inProcess),
    (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess),
-   (.checkTrust p true, .inProcess), (.grantTrust #["/w"], .inProcess)]
+   (.checkTrust p true, .inProcess), (.grantTrust #["/w"], .inProcess),
+   (.autoBlueprint p, .blueprint)]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
 def blueprintTable : List (BlueprintOp × Effect) :=
@@ -103,8 +104,9 @@ def predicate (check : Check) : IO Unit := do
   check "TR6 allowed: trusted and unchecked allow every command"
     (cmdTable.all fun (c, _) => allowed .trusted c && allowed .unchecked c) ""
   let refused := cmdTable.filter fun (c, _) => !allowed .restricted c
-  check "TR6 allowed: restricted refuses 11 of the table's commands (4 git jobs, build, restart, \
-    4 blueprint operations, serving the folder's site)" (refused.length == 11)
+  check "TR6 allowed: restricted refuses 12 of the table's commands (4 git jobs, build, restart, \
+    4 blueprint operations, serving the folder's site, reading its declarations)"
+    (refused.length == 12)
     s!"{refused.map (repr ·.1)}"
   check "TR6 refusedAnswer: every refused job answers (the reducer never waits for it)"
     (jobTable.all fun (j, _) => allowed .restricted (.io j) || j.refusedAnswer.isSome) ""

@@ -82,6 +82,7 @@ import Manual.Api.Ideil.UI.PxWelcome
 import Manual.Api.Ideil.UI.QuickPick
 import Manual.Api.Ideil.UI.Reduce
 import Manual.Api.Ideil.UI.Run
+import Manual.Api.Ideil.UI.RunAutoBlueprint
 import Manual.Api.Ideil.UI.RunBlueprint
 import Manual.Api.Ideil.UI.RunBlueprintFresh
 import Manual.Api.Ideil.UI.RunBounds
@@ -271,6 +272,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.QuickPick"}[`Ideil.UI.QuickPick`] — QuickPick
 * {ref "api-Ideil.UI.Reduce"}[`Ideil.UI.Reduce`] — Reducer building blocks
 * {ref "api-Ideil.UI.Run"}[`Ideil.UI.Run`] — Running a command
+* {ref "api-Ideil.UI.RunAutoBlueprint"}[`Ideil.UI.RunAutoBlueprint`] — Blueprint: Extract from Code
 * {ref "api-Ideil.UI.RunBlueprint"}[`Ideil.UI.RunBlueprint`] — Blueprint build, serve and cancel
 * {ref "api-Ideil.UI.RunBlueprintFresh"}[`Ideil.UI.RunBlueprintFresh`] — Blueprint freshness in the
   reducer
@@ -528,6 +530,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Reduce}
 
 {include 1 Manual.Api.Ideil.UI.Run}
+
+{include 1 Manual.Api.Ideil.UI.RunAutoBlueprint}
 
 {include 1 Manual.Api.Ideil.UI.RunBlueprint}
 

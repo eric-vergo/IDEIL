@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunWebJump
+import Ideil.UI.RunAutoBlueprint
 
 /-!
 # Workspace trust: the checks, the prompt's answers, the banner's mouse
@@ -20,8 +21,8 @@ The reducer side of the trust prompt and banner (`Ideil/UI/TrustPrompt.lean`). W
 * **Trust** (`Command.trustGrant`): the shell records the subjects (`AppJob.grantTrust`); the
   answer (`trustGrantedMsg`) checks the root and the file again, sends `Cmd.docSwitched` (the
   engine bridge's start path runs again for the active tab and opens the engine) and a git status
-  (`gitKick` asks for one after a `docSwitched`), and runs a blueprint open the refusal kept
-  (`SiteState.afterTrust?`).
+  (`gitKick` asks for one after a `docSwitched`), and runs a blueprint open or an extraction the
+  refusal kept (`SiteState.afterTrust?`, `SiteState.extractAfterTrust`).
 * **Stay restricted** closes the prompt and writes nothing.
 * `Workspace: Manage Trust…` (`trustManage`) opens the prompt for the restricted subjects.
 * **The banner's mouse** (`trustBannerMouse`): **Trust…** opens the prompt, `×` closes the banner.
@@ -93,6 +94,11 @@ def trustGrantedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array
                                       rootAsked := "", docAsked := "" } }
   let s := s.withMessage s!"Trusted {names}: Lean, Lake, Git and the blueprint site are on"
   let cs : Array Cmd := #[.docSwitched, .redraw]
+  -- Blueprint: Extract from Code, kept by its refusal
+  let (s, cs) := if s.site.extractAfterTrust && !s.tree.root.toString.isEmpty then
+      ({ s with site := { s.site with extractAfterTrust := false } },
+        cs.push (.io (.autoBlueprint s.tree.root)))
+    else (s, cs)
   match s.site.afterTrust? with
   | some o =>
     let (s, c) := { s with site := { s.site with afterTrust? := none } }.openSite o

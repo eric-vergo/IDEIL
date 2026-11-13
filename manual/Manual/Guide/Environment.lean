@@ -188,6 +188,11 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
 * * `IDEIL_BLUEPRINT_CACHE`
   * The blueprint freshness records (default `~/Library/Caches/ideil/blueprint` on macOS); `off`
     keeps them in memory.
+* * `IDEIL_AUTOBP`
+  * The declarations Blueprint: Extract from Code reads (default `~/Library/Caches/ideil/autobp`
+    on macOS); `off` keeps them in memory.
+* * `IDEIL_AUTOBP_TIMEOUT_MS`
+  * How long one extraction may take before its process is ended (default 600000: ten minutes).
 * * `IDEIL_TRASH`
   * Where the Explorer's Delete puts things: by default the macOS Trash (through `/usr/bin/trash`);
     a folder; or `off` to delete for good.

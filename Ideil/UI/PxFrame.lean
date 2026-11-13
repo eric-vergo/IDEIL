@@ -19,11 +19,39 @@ This module is the only place that knows how cells and points meet:
 - `cellPt`, `rectPt`: a cell (rectangle) of the grid → window points;
 - `gridFor s g`: the grid (cols, rows) the point layout derives for the window `g`, and
   `sized s w h`: the state laid out in a window of `w × h` points;
-- `screen s scr`: the composed frame of `render`'s `scr`.
+- `screen s scr`: the composed frame of `render`'s `scr`, with other composed frames (`Embed`)
+  placed in it.
 
 The other way, a window point → the grid cell a mouse event there stands for, is the frame's hit
 map (`Ideil/UI/VM/Hit.lean`).
 -/
+
+namespace Ideil.UI
+
+/-- A composed frame placed in another (`PxFrame.screen`'s `embeds`): the theme designer's
+preview of the app. `x y w h` is the preview rectangle in window points, `col row` the top-left of
+the **host cell rectangle**, the host cells the preview covers (`PxFrame.hostRect`). `frame` is a
+frame of `PxFrame.screen` (its chrome in points from (0, 0), its tiles indexing its own cells), or
+a plain cell frame (no tiles: its whole grid at (0, 0)); its grid must fit in the host cell
+rectangle, and what lies outside is cut off. -/
+structure Embed where
+  /-- The preview rectangle's left edge, in window points. -/
+  x : Nat
+  /-- The preview rectangle's top edge, in window points. -/
+  y : Nat
+  /-- The preview rectangle's width, in points. -/
+  w : Nat
+  /-- The preview rectangle's height, in points. -/
+  h : Nat
+  /-- The host cell rectangle's left column. -/
+  col : Nat
+  /-- The host cell rectangle's top row. -/
+  row : Nat
+  /-- The embedded frame. -/
+  frame : Ideil.Term.Screen
+deriving Inhabited
+
+end Ideil.UI
 
 namespace Ideil.UI.PxFrame
 
@@ -111,19 +139,110 @@ def borderOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out ++ st p.panel (s.theme.fgOr .panelBorder line)
   return out
 
+/-! ## Embedded frames -/
+
+/-- The host cell rectangle of `e` in a host grid of `cols × rows` cells with cells of the size `g`
+gives: from `(e.col, e.row)`, the cells that `e.w × e.h` points cover (a cell partly covered
+counts), cut at the grid's edge. -/
+def hostRect (g : PxGeom) (cols rows : Nat) (e : Embed) : Rect :=
+  let up (n d : Nat) : Nat := (n * 100 + max d 1 - 1) / max d 1
+  ⟨e.col, e.row, min (up e.w g.cellW) (cols - min cols e.col),
+    min (up e.h g.cellH) (rows - min rows e.row)⟩
+
+/-- The pieces of tile `t` outside the cell rectangle `r`, at most four (above, left, right,
+below), each at the points where `t` shows its cells; `t` itself when they do not meet. -/
+def cutTile (p : PxLayout) (r : Rect) (t : PxTile) : Array PxTile :=
+  let s := t.src
+  let x0 := max s.x r.x
+  let x1 := min (s.x + s.w) (r.x + r.w)
+  let y0 := max s.y r.y
+  let y1 := min (s.y + s.h) (r.y + r.h)
+  if x1 ≤ x0 || y1 ≤ y0 then #[t] else
+    let piece (c rw w h : Nat) : Array PxTile :=
+      if w == 0 || h == 0 then #[] else
+        let (x, y) := p.tilePt t c rw
+        #[{ t with src := ⟨c, rw, w, h⟩, x, y }]
+    piece s.x s.y s.w (y0 - s.y) ++ piece s.x y0 (x0 - s.x) (y1 - y0) ++
+      piece x1 y0 (s.x + s.w - x1) (y1 - y0) ++ piece s.x y1 s.w (s.y + s.h - y1)
+
+/-- `sub`'s cells written into `host` from `(r.x, r.y)`, those inside the rectangle `r` only. -/
+def blitCells (host sub : Screen) (r : Rect) : Screen := Id.run do
+  let mut out := host
+  for i in [0:min sub.rows r.h] do
+    for j in [0:min sub.cols r.w] do
+      out := out.set (r.y + i) (r.x + j) (sub.get i j)
+  return out
+
+/-- An op moved right by `dx` and down by `dy` points. -/
+def moveOp (dx dy : Nat) : ChromeOp → ChromeOp
+  | .rect x y w h c rad a => .rect (x + dx) (y + dy) w h c rad a
+  | .stroke x y w h c t rad a => .stroke (x + dx) (y + dy) w h c t rad a
+  | .line x0 y0 x1 y1 c t a => .line (x0 + dx) (y0 + dy) (x1 + dx) (y1 + dy) c t a
+  | .text x y s sz c wt a => .text (x + dx) (y + dy) s sz c wt a
+  | .icon cp x y sz c a => .icon cp (x + dx) (y + dy) sz c a
+  | .clip x y w h => .clip (x + dx) (y + dy) w h
+  | .shadow x y w h c rad b a => .shadow (x + dx) (y + dy) w h c rad b a
+  | .image path x y w h => .image path (x + dx) (y + dy) w h
+  | op => op
+
+/-- A frame's ops under its tiles and over them, split at its `.tiles` marker (all over without
+one, as the GUI draws them). -/
+def opRuns (scr : Screen) : Array ChromeOp × Array ChromeOp :=
+  match scr.chrome.findIdx? (· == .tiles) with
+  | some i => (scr.chrome.extract 0 i, scr.chrome.extract (i + 1) scr.chrome.size)
+  | none => (#[], scr.chrome)
+
+/-- A run of `e`'s ops moved to the preview rectangle's origin and clipped to it (none for an
+empty run). The GUI replays the ops under and over the tiles as two passes, each with its own
+clip stack, so a run never spans the marker. -/
+def clipRun (e : Embed) (ops : Array ChromeOp) : Array ChromeOp :=
+  if ops.isEmpty then #[] else
+    #[.clip e.x e.y e.w e.h] ++ ops.map (moveOp e.x e.y) ++ #[.unclip]
+
+/-- `e`'s tiles as `Screen.tiles` numbers of the host: moved by `(e.x, e.y)`, their cells
+re-based to `(r.x, r.y)` and cut to the host cell rectangle `r`. A frame without tiles is one tile
+of its whole grid at (0, 0). -/
+def embedTiles (e : Embed) (r : Rect) : Array Nat := Id.run do
+  let f := e.frame
+  let nums := if f.tiles.isEmpty then #[0, 0, f.cols, f.rows, 0, 0] else f.tiles
+  let mut out : Array Nat := #[]
+  for k in [0:nums.size / 6] do
+    let n (i : Nat) := nums[6 * k + i]!
+    let w := min (n 2) (r.w - min r.w (n 0))
+    let h := min (n 3) (r.h - min r.h (n 1))
+    if w > 0 && h > 0 then
+      out := out ++ #[r.x + n 0, r.y + n 1, w, h, e.x + n 4, e.y + n 5]
+  return out
+
+/-! ## The frame -/
+
 /-- The composed frame of `scr` (`render s`): the tiles, the chrome in three parts (the ops under
 the tiles: the cards; the `.tiles` marker, where the canvas's tiles are drawn; the ops over them:
 the pixel elements, the decorations in points, the cards' borders, the overlays, the caret), and
-the images and the cursor at their points. `scr` unchanged without pixel geometry. -/
-def screen (s : State) (scr : Screen) (l : Layout := layout s) : Screen := Id.run do
+the images and the cursor at their points. `scr` unchanged without pixel geometry.
+
+Each of `embeds` (none by default, which leaves the frame as it is) is placed in it: its cells
+written into the grid at its host cell rectangle (`hostRect`), the host's tiles cut around that
+rectangle (`cutTile`), its tiles appended (`embedTiles`), its ops under its tiles put before the
+host's `.tiles` marker and its ops over them straight after it, each run clipped to the preview
+rectangle (`clipRun`); the host's pixel elements, decorations, borders, overlays and caret stay
+over it. Only an embed's cells, tiles and chrome are taken: a composed frame has its decorations
+as ops, and a preview has no images, web views or cursor. -/
+def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array Embed := #[]) :
+    Screen := Id.run do
   let some p := l.px | return scr
   let ts := tiles s l
-  let tileNums := ts.foldl (init := #[]) fun a t =>
+  let placed := embeds.map fun e => (e, hostRect p.geom scr.cols scr.rows e)
+  let shown := placed.foldl (fun ts (_, r) => ts.flatMap (cutTile p r)) ts
+  let tileNums := shown.foldl (init := #[]) fun a t =>
     a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
-  let under := cardOps s p
-  let over := PxChrome.ops s l ++ scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++
+  let tileNums := placed.foldl (fun a (e, r) => a ++ embedTiles e r) tileNums
+  let under := cardOps s p ++ embeds.flatMap fun e => clipRun e (opRuns e.frame).1
+  let over := embeds.flatMap (fun e => clipRun e (opRuns e.frame).2) ++
+    PxChrome.ops s l ++ scr.decos.flatMap (decoOps s p ts) ++ borderOps s p ++
     PxChrome.overlayOps s l ++ PxChrome.caretOps s l
   let chrome := under ++ #[ChromeOp.tiles] ++ over
+  let scr := placed.foldl (fun h (e, r) => blitCells h e.frame r) scr
   let images := scr.images.map fun d =>
     let q := rectPt p ts ⟨d.x, d.y, d.w, d.h⟩
     -- a math bitmap's clip rectangle too

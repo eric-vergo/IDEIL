@@ -4,6 +4,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Manual.Api.Ideil.Project.AutoBlueprint
+import Manual.Api.Ideil.Project.AutoBlueprintCache
+import Manual.Api.Ideil.Project.AutoBlueprintCore
 import Manual.Api.Ideil.Project.BlueprintAnchors
 import Manual.Api.Ideil.Project.BlueprintCache
 import Manual.Api.Ideil.Project.BlueprintManifest
@@ -46,6 +49,12 @@ shortTitle := "Project"
 The Project layer: workspaces, builds, files, search, git, settings and sessions on disk, sites. Its
 modules, with the title of each module's docstring:
 
+* {ref "api-Ideil.Project.AutoBlueprint"}[`Ideil.Project.AutoBlueprint`] — Auto-blueprint: a
+  project's declarations and their dependencies, from its build
+* {ref "api-Ideil.Project.AutoBlueprintCache"}[`Ideil.Project.AutoBlueprintCache`] — Where the
+  auto-blueprint data is kept
+* {ref "api-Ideil.Project.AutoBlueprintCore"}[`Ideil.Project.AutoBlueprintCore`] — The
+  auto-blueprint extractor
 * {ref "api-Ideil.Project.BlueprintAnchors"}[`Ideil.Project.BlueprintAnchors`] — Blueprint node of a
   declaration
 * {ref "api-Ideil.Project.BlueprintCache"}[`Ideil.Project.BlueprintCache`] — Blueprint freshness:
@@ -81,6 +90,12 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Viewer"}[`Ideil.Project.Viewer`] — The standalone web viewer for the
   terminal `ideil`
 * {ref "api-Ideil.Project.Workspace"}[`Ideil.Project.Workspace`] — Lake workspace detection
+
+{include 1 Manual.Api.Ideil.Project.AutoBlueprint}
+
+{include 1 Manual.Api.Ideil.Project.AutoBlueprintCache}
+
+{include 1 Manual.Api.Ideil.Project.AutoBlueprintCore}
 
 {include 1 Manual.Api.Ideil.Project.BlueprintAnchors}
 
