@@ -3,8 +3,8 @@
 // The parity metrics on the VS Code side (docs/PLAN-7.md section 3.1, M1-M12), one session per call:
 //   node metrics.mjs <session> --exe <exe> --scratch <dir> --out <dir> [--runs 5] [--project <dir>]
 // Sessions: prepare (first start: profile template), launch (M4), feel (M1 M2 M3 on big5k / wide),
-// large (M6), lean (M5 M7 M8 M9 M10 on a Rokicki copy), pnt (M11 M12 M8 on a PrimeNumberTheoremAnd
-// copy), probe (prints what the page and the trace expose; for adapting selectors to a new pin).
+// large (M6), lean (M5 M7 M8 M9 M10 on a Rokicki copy), load (M10 alone, same copy), pnt (M11 M12 M8
+// on a PrimeNumberTheoremAnd copy), probe (prints what the page and the trace expose; for adapting selectors to a new pin).
 // Each writes <out>/<session>.json: { session, pin, display, metrics: { Mx: {...} } } with the raw
 // samples, their stats (median, p90, p95, min, max) and a `method` / `sees` / `blind` text per metric.
 // Contract: see drive.mjs (it launches, isolates and guards); this file only decides what to do in a
@@ -512,7 +512,9 @@ async function m10(o, s, res, log) {
       await d.key(s, 'Meta+W'); await sleep(2000);
       step(`M10 reopen ${r}`);
       const t = await d.quickOpen(s, path.join(o.project, 'RokickiConstant', 'PartialSums.lean'));
-      await d.waitText(s, 'Partial sums of eventually periodic', 30000);
+      // A reopened file comes back at its old scroll position (line 61), so wait for a word on
+      // both the first screen and that one.
+      await d.waitText(s, 'EventuallyPeriodic', 30000);
       await sleep(800); // the editor restores its view state just after the text shows
       const tg = now();
       for (let a = 0; a < 3; a++) {
@@ -669,6 +671,12 @@ async function main() {
         await m5(o, s, res, log, 'PartialSums.lean', 'Partial sums of eventually periodic');
         await m7(o, s, res);
         await m8m9(o, s, res, '');
+        await m10(o, s, res, log);
+      }
+      if (session === 'load') {
+        const before = log.count('PartialSums.lean');
+        await d.quickOpen(s, path.join(o.project, 'RokickiConstant', 'PartialSums.lean'));
+        await log.done('PartialSums.lean', before, 240000);
         await m10(o, s, res, log);
       }
       if (session === 'pnt') await pnt(o, s, res, log);

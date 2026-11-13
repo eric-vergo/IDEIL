@@ -17,7 +17,8 @@ Watched, under the real home (VSCODE_GUARD_HOME, else IDEIL_REAL_HOME, else HOME
   HTTPStorages, WebKit, Logs/DiagnosticReports and Application Support/CrashReporter: every new or
   changed entry is listed; one named for the copy (its bundle id) or a crash report of the copy
   (its header names that bundle id or a path in the scratch folder: the only files whose contents
-  are read) is a failure;
+  are read) that is new or changed is a failure (one that is gone was removed by someone else: the
+  fence keeps the copy from writing there);
 - every `com.microsoft.VSCode*` entry of ~/Library/Preferences, Caches, HTTPStorages, WebKit and
   Saved Application State;
 - the installed app's processes (pid and start time).
@@ -216,7 +217,7 @@ def compare(old, new, lsof_file=None):
             continue
         what = "new" if a is None else "gone" if b is None else "changed"
         base = os.path.basename(p)
-        if any(n in base for n in OWN_NAMES) or (b is not None and own_crash_report(p)):
+        if b is not None and (any(n in base for n in OWN_NAMES) or own_crash_report(p)):
             fails.append(f"{what} in the real Library by the scratch copy: {p}")
         else:
             notes.append(f"{what} (another app's): {p}")
