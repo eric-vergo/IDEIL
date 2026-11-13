@@ -37,6 +37,10 @@ Branch `wt-th3` in `../IDEIL-wt-th3`, from `2ed307db`. Model: Opus.
       merged branch: every stage ok except `engine-unit` (timeout 124 under load, the failing check
       EN6's "pool bridge: the first file's worker is kept"); `ideil-engine-test` alone: 423 passed,
       0 failed.
+- [x] 6. Landing round 1: main (`980cc6b8`, FE9) merged; the conflicts in `docs/qa/BUGS.md` and
+      `manual/coverage.tsv` were two blocks appended at the same place (TH3, FE9): both kept.
+      Purity chapter and API pages regenerated (unchanged). Build `--wfail` with every test
+      executable: ok; `ideil-gui-test` 3723 passed, 0 failed; `qa.sh --quick` on the merge: QA PASS (669 s; `engine-unit` passed on its retry, the first run failing B6 evalScratch under load).
 
 ## Measurements (load average 12 to 40, not under the timing lock)
 
