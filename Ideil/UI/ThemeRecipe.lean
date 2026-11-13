@@ -447,11 +447,38 @@ def pin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
   let i := (r.pins.findIdx? (·.index > sl.index)).getD r.pins.size
   { r with pins := r.pins.insertIdxIfInBounds i sl }
 
-/-- Slot `sl`'s style in mode `m`, without deriving the other slots' foregrounds: the
-environment, every background and the slot's own style. -/
+/-- The slots a slot's value is read from: its link, its rules' links and the surfaces its text is
+solved on. -/
+def readsOf (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
+  (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1) ++ sl.surfaces
+
+/-- The slots slot `sl`'s value can depend on (`readsOf`, followed), by `index`, `sl` included. -/
+def dependsOn (r : ThemeRecipe) (sl : ThemeSlot) : Array Bool := Id.run do
+  let mut set := ThemeSlot.all.map (· == sl)
+  let mut todo := [sl]
+  let mut fuel := fuelSlots * fuelSlots
+  while fuel > 0 do
+    fuel := fuel - 1
+    match todo with
+    | [] => break
+    | x :: rest =>
+      todo := rest
+      for y in r.readsOf x do
+        if !set.getD y.index false then
+          set := set.set! y.index true
+          todo := y :: todo
+  return set
+
+/-- Slot `sl`'s style in mode `m`, as `derive` gives it, without deriving the rest: the environment's
+tints and the backgrounds only of the slots it depends on (`dependsOn`), and its own style. -/
 def styleAt (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
-  let e := env r m
-  styleIn e (bgTable e) sl
+  let need := r.dependsOn sl
+  let e : Env :=
+    ⟨r, m, Step.all.map (stepRgb r m),
+      ThemeSlot.all.map fun s => if need.getD s.index false then tintOf? r m s else none⟩
+  let bgs := ThemeSlot.all.map fun s =>
+    if need.getD s.index false then bgCh e fuelSlots s else .default
+  styleIn e bgs sl
 
 /-- `pin r sl`, for a recipe whose shown mode derives `sp`: the shown mode's value is read from
 `sp` instead of a whole `derive`, the other mode's from `styleAt`. -/

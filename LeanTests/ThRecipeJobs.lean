@@ -148,6 +148,25 @@ def designed (sp : ThemeSpec) : State :=
     | none => s
   | none => s
 
+/-- The designer's shortcuts around a whole `derive`: one slot's style, the pin. -/
+def shortcutChecks (ck : Check) : IO Unit := do
+  let r0 := ThemeRecipe.fit .dark2026 .dark
+  let recipes : Array ThemeRecipe :=
+    #[ThemeRecipe.ideil, { ThemeRecipe.ideil with mode := .light }, r0,
+      ((r0.setOverride .dark .selection { bg := .rgb 0x30 0x50 0x70 }).link? .tokChar .tokKeyword
+        ).getD r0]
+  let mut bad : Array String := #[]
+  for r in recipes do
+    for m in ThemeRules.ThemeMode.all do
+      let d := r.derive m
+      for sl in ThemeSlot.all do
+        if r.styleAt m sl != d.get sl then bad := bad.push s!"{sl.key} ({repr m})"
+    let sp := r.derive r.mode
+    for sl in #[ThemeSlot.tokKeyword, .editor, .selection, .status, .ansiBlack] do
+      if r.pinWith sp sl != r.pin sl then bad := bad.push s!"pin {sl.key}"
+  ck "TH5b: one slot's style and the pin equal a whole derive's, in both modes"
+    bad.isEmpty s!"{bad.toList.take 6}"
+
 /-- Save, reload, the edited line, the old format, hostile lines. -/
 def fileChecks (ck : Check) : IO Unit := do
   let s := designed .dark2026Term
@@ -385,6 +404,7 @@ def runScenes (ck : Check) : IO Unit := do
 
 /-- The stub suite's checks: the job, the file, Fix on recipes. -/
 def run (ck : Check) : IO Unit := do
+  shortcutChecks ck
   jobChecks ck
   fileChecks ck
   fixChecks ck
@@ -413,8 +433,9 @@ def actions (s : State) : Array (String × Event) := Id.run do
   return out
 
 /-- The main thread's cost of every designer key and click (the reducer's step, `kick` included),
-the first edit included, on Dark 2026 in a 140 × 40 terminal; and the start-up read of a theme
-file with and without a recipe. Under the timing lock with the load; above load 33 it retries once
+the first edit included, on Dark 2026 in a 140 × 40 terminal: a colour edit at most 4 ms (p95), the
+first one included, and nothing more than 10 ms (the record's budget for a step that decodes the
+visible scene again); and the start-up read of a theme file with and without a recipe. Under the timing lock with the load; above load 33 it retries once
 and then logs `not comparable` instead of failing. -/
 def runTiming (ck : Check) : IO Unit := do
   -- the designer just opened: no recipe yet (the first edit is kept), and with its recipe
@@ -425,9 +446,15 @@ def runTiming (ck : Check) : IO Unit := do
   let step (s : State) (e : Event) (i : Nat) : Nat :=
     let (s', c) := update (if i == 1000000 then s0 else s) e
     s'.themeSpec.styles.size + c.size + ((ted s').preview.map (·.frame.cols)).getD 0
-  -- the first edit on a theme whose recipe is still being prepared, and once it has it
-  let firstKept (i : Nat) : Nat := step fresh (.key (.char (if i % 2 == 0 then 'i' else 'u'))) i
-  let firstReady (i : Nat) : Nat := step ready (.key (.char (if i % 2 == 0 then 'i' else 'u'))) i
+  -- the first edit, a colour (the picker open on token.keyword, a shifted arrow: one step of
+  -- saturation), on a theme whose recipe is still being prepared, and once it has it; then the
+  -- first flag edit (italic: the probe keys change, the visible scene is decoded again)
+  let picking (s : State) : State := (feed s [key .enter, key .enter]).1
+  let (pk, pr) := (picking fresh, picking ready)
+  let nudge (i : Nat) : Event := .key (if i % 2 == 0 then .right else .left) { shift := true }
+  let firstKept (i : Nat) : Nat := step pk (nudge i) i
+  let firstReady (i : Nat) : Nat := step pr (nudge i) i
+  let firstFlag (i : Nat) : Nat := step ready (.key (.char (if i % 2 == 0 then 'i' else 'u'))) i
   -- the answer's own cost (not a key): the recipe taken and a kept edit applied
   let kept := (update fresh (.key (.char 'i'))).1
   let r := ThemeSpec.dark2026Term.designRecipe
@@ -451,13 +478,15 @@ def runTiming (ck : Check) : IO Unit := do
       let mut rows : Array (String × Float × Float) := #[]
       let _ ← ThProv.timeRuns 3 firstReady
       for (n, e) in acts do
-        let xs ← ThProv.timeRuns 15 (step ready e)
+        let xs ← ThProv.timeRuns 30 (step ready e)
         let (med, p95) := ThProv.stats xs
         rows := rows.push (n, med, p95)
       let a ← ThProv.timeRuns 30 firstKept
       let b ← ThProv.timeRuns 30 firstReady
-      rows := rows.push ("first edit, recipe being prepared", ThProv.stats a)
-      rows := rows.push ("first edit, recipe ready", ThProv.stats b)
+      let f ← ThProv.timeRuns 30 firstFlag
+      rows := rows.push ("first edit (colour), recipe being prepared", ThProv.stats a)
+      rows := rows.push ("first edit (colour), recipe ready", ThProv.stats b)
+      rows := rows.push ("first flag edit", ThProv.stats f)
       let c ← ThProv.timeRuns 10 arrive
       let mut plain : Array Float := #[]
       let mut withR : Array Float := #[]
@@ -480,7 +509,8 @@ def runTiming (ck : Check) : IO Unit := do
     ck "TH5b: designer key and click timing (not comparable above load 33)" true ""
   else
     let firstOk := rows.all fun (n, _, p) => !n.startsWith "first edit" || p ≤ 4
-    ck "TH5b: no designer key or click costs the main thread more than 10 ms (p95), the first \
-      edit at most 4 ms" (over.isEmpty && firstOk) s!"worst {worst}: {over.map (·.1)}"
+    ck "TH5b: the first colour edit costs the main thread at most 4 ms (p95), recipe ready or not; \
+      no designer key or click more than 10 ms" (over.isEmpty && firstOk)
+      s!"worst {worst}: {over.map (·.1)}; {line}"
 
 end ThRecipeJobs

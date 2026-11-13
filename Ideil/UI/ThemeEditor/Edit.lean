@@ -47,8 +47,7 @@ def Rule.uses (sd : Seed) : Rule → Bool
 
 /-- The slots a slot's value is read from: its recipe link, its rules' links and the surfaces its
 text is solved on. -/
-def readsFrom (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
-  (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1) ++ sl.surfaces
+def readsFrom (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot := r.readsOf sl
 
 /-- `start` (by `ThemeSlot.index`) closed under `readsFrom`: every slot whose value can change when
 the slots in `start` change. -/
