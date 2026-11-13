@@ -46,7 +46,12 @@ Test copies `/tmp/pnt7-en9`, `/tmp/rok5-en9` (APFS copies; delete when done). Sc
       engine-unit 504/0 (shared), builtin 500/4 before the default-only checks were guarded (15/0 now);
       kernel 11/0. Parent (37045a00, throw-away worktree, removed): plugin fixture crashes (134), no
       `--runtime-check`, no fallback note.
-- [ ] 9. Gate (build, own tests, qa.sh --quick), main merged.
+- [x] 9. Gate: first quick gate failed pty (tests matched the worker by the name `ideil-engine`; the harness
+      now knows `ideil-engine-rt` too) and docs (a generated API page of an unnamed syntax; named now);
+      engine-unit and gui-test-home timed out under load (49 s and 82 s alone). Second: QA PASS (217 s).
+      Main `f2a088d5` merged (no conflicts; shared ledgers and the lakefile changed on both sides),
+      rebuilt `--wfail` with every test executable and both products, own tests re-run, QA PASS (321 s).
+- [x] 10. Copies `/tmp/rok5-en9`, `/tmp/pnt7-en9`, scratch and logs removed.
 
-Resume notes: do not rebuild while `/tmp/en9-scratch/measure.sh` runs (it uses `.lake/build/bin`).
-`c/ideil_engine_entry.c` changed (LEAN_EXPORT) after the last build: rebuild `ideil-engine-lib`.
+Not run (end batch): `accept.sh`, `bundle-app.sh --test` (its launches; its new checks were run by hand
+on a product assembly), the golden and GUI smoke suites, a notarized signing.
