@@ -857,7 +857,7 @@ inside IDEiL's tree:
 |---|---|---|---|---|---|---|
 | TX1 | LeAnTeX repository, differential harness, parser and macro expander | M | — | ideil-worker | no | T1 |
 | TX2 | Layout core I: symbols, fonts, spacing, styles, scripts, fractions, big operators | M | TX1 | ideil-worker | no | T2 |
-| TX3 | Layout core II: accents, delimiters, `\sqrt`, colour, text, phantoms, kerns, rules; stop for publication | M | TX2 | ideil-worker | no | T2 |
+| TX3 | Layout core II: accents, delimiters, `\sqrt`, colour, text, phantoms, kerns, rules (delivered by TX2; its notices check by TX5) | M | TX2 | ideil-worker | no | T2 |
 | TX4 | Editor and Markdown-preview back end, replacing the bitmap path; paths drawn by a real renderer | M | TX5, FE11, FE12, FE13 | ideil-worker | no | T3 |
 | TX5 | Layout rest: arrays and environments, stretchy pieces, the rest of the list | M | TX3 | ideil-worker | helper | T4 |
 | TX6 | Math in hovers and the infoview; a per-document layout cache | M | TX4, TX5 | ideil-worker | no | T4 |
@@ -884,8 +884,8 @@ path, colour, `\text`, `\operatorname`, phantoms, kerns, rules. Acceptance: heig
 of KaTeX on every formula the stage claims, per corpus, in the parity report; a worst-case formula (10 × 10 matrix
 after TX5) lays out in ≤ 1 ms. The notices check (every KaTeX-derived module names its source in *References* and
 `LICENSE-KaTeX` covers them) is carried by TX5 because TX2 delivered TX3's layout scope (section 3.5); the package
-that finishes it **stops** and hands back for the publication question (section 3.5, point 3) and makes nothing
-public.
+that finished it (TX5, merged) made nothing public; the publication question comes after the end-of-round review
+(section 3.5, point 3).
 
 **TX4 — Editor back end (stage 3).** `prepareFrame` lays out each formula on screen synchronously (cached by
 source, display, size), so `MathImg`'s pending state, placeholder phase and late re-layout go; `DisplayMap` keeps its
@@ -1854,7 +1854,7 @@ TH14's provenance p95 inside the gate, EN2's 1.2 × on a larger 4.36 module, and
 | `accept.sh` | `product-static`, `product-launch`; `trust-marker`, `trust-fsmonitor`; `elan-default` | TR9, TR8, TR5 |
 | `bundle-app.sh --dmg` | the read-back of the designed disk image | DM3 |
 | `qa.sh` / docs gate | excerpt and role checks, ratchet | PV1 |
-| engine suite | `beam436` rows; limited-mode rows on the 4.34.1 fixture | EN2–EN4 |
+| engine suite | `beam436` rows; lanes for the plain `lean --server` route on the installed 4.34.1, 4.8.0 and 4.3.0 toolchains | EN2–EN4 |
 | LeAnTeX | parity report and "no regression" gate in its own test run; IDEiL's math rows for `IDEIL_MATH_ENGINE` | TX1–TX4 |
 | engine suite | a worker kept across a tab switch and Back on a small fixture; stale diagnostics kept after a worker kill | EN6 |
 | `scripts/elab-parity.sh` | M11 on a copy of `/tmp/pnt7` (not in `accept.sh`: `/tmp` does not survive a reboot); run by EN5, EN7, SC1 and CL2 | EN5 |
@@ -1877,7 +1877,7 @@ After the round, before any public release: the release-rights audit, then a dec
 | lean-beam's interfaces change (beta) | EN1's contract file pins the version; EN2 isolates Beam behind IDEiL's engine interface; older toolchains are unaffected |
 | The 4.36 toolchain or Beam leaks into IDEiL's own build | toolchain files diffed in EN1–EN4 acceptance; TR5's scratch `ELAN_HOME` only |
 | LeAnTeX's long tail swallows a lane | stages ship one at a time behind `auto` with KaTeX as fallback; the parity report is the progress measure; TX8 only after QA-TX |
-| LeAnTeX reaches the public before it is ready, or without its notices | TX7 branches stay local until the owner makes it public; the notices check (carried by TX5) runs and the package stops for the question first; no agent changes its visibility |
+| LeAnTeX reaches the public before it is ready, or without its notices | TX7 branches stay local until the owner makes it public; the notices check (carried by TX5) has passed; the owner decides after the end-of-round review; no agent changes its visibility |
 | Auto-blueprint runs project code | only in the supervised worker, only for trusted folders, refused in restricted mode (test) |
 | Book builds fail on the forks' Verso or are large | LB1 measures and reports sizes before LB2 bundles anything; a book that does not build stays out of the bundle |
 | Library items bring licences IDEiL cannot honour | the gating table; nothing with an unclear licence bundled; the release audit after the round |
