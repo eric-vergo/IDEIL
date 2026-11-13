@@ -1,0 +1,37 @@
+# IDEiL parity run
+
+Commit `8da763d2`, binary `/Users/eric/Github/IDEIL-wt-fe2/.lake/build/bin/ideil-gui`, 2026-11-13 02:57. Load averages (1 min): start 13.30, feel 18.19, launch-big 18.19, launch-big-end 17.89, end 17.89.
+
+| Metric | Figure | IDEiL | VS Code | Target | Result | Note |
+|---|---|---|---|---|---|---|
+| M1 | rate: live frames/s, caret c5 | 118.2 /s | 117.4 | >= 90 | pass (report) | floor 90 (VS Code's rate is the goal) |
+| M1 | one refresh: live frames one refresh apart, caret c5 | 83.1 % | 97.8 | >= 70 | pass (report) | floor 70 % |
+| M1 | text x: document column 0 moves while the side bar keeps its width, caret c5 | 0 pt | 0 | <= 0 | pass (report) |  |
+| M1 | side bar: editor width when the side bar first changes, caret c5 | 508 pt | 220 | <= 220 | miss (report) |  |
+| M1 | rate: live frames/s, caret c200 | 116 /s | 117.4 | >= 90 | pass (report) | floor 90 (VS Code's rate is the goal) |
+| M1 | one refresh: live frames one refresh apart, caret c200 | 78.7 % | 97.8 | >= 70 | pass (report) | floor 70 % |
+| M1 | text x: document column 0 moves while the side bar keeps its width, caret c200 | 0 pt | 0 | <= 0 | pass (report) |  |
+| M1 | side bar: editor width when the side bar first changes, caret c200 | 508 pt | 220 | <= 220 | miss (report) |  |
+| M2 | notch: points per notch, 40 notches 30 ms apart | 50 pt | 50 | — | PASS |  |
+| M2 | burst: points per notch, 4 x 5 notches in one frame | 50 pt | 50 | — | PASS |  |
+| M2 | precise: points per GLFW step (0.1 a point; 12.5 = 1.25 a point) | 12.5 pt | 12.8 | — | PASS | owner decision 48: trackpad factor 1.25 |
+| M2 | posted: every GLFW scroll event reaches the reducer | yes  | yes | == yes | PASS |  |
+| M2 | monotone: offsets monotone per gesture | yes  | — | == yes | PASS |  |
+| M2 | rate: frames/s while a 120 Hz notch stream scrolls | 93 /s | 120 | >= 110 | miss (report) |  |
+| M2 | latency: wheel event to swap (woken frames), median | 16.55 ms | 15.8 | — | report | reported only |
+| M3 | p95: input to swap, exact (the input woke the idle loop) | 27.35 ms | 10.9 | <= 12 | miss (report) | n 29 |
+| M3 | median: input to swap, exact | 8.02 ms | 5.3 | <= 5.3 | miss (report) |  |
+| M4 | launch: exec to the first frame's swap, median | 535.73 ms | 800 | <= 800 | pass (report) | n 3; hidden instance; VS Code: process start to first contentful paint |
+| M5 | text: Go to File Enter to the text drawn | —  | — | — | report | probe missing: no project copy (parity.sh --rok) |
+| M5 | elaboration: Enter to the end | —  | — | — | report | probe missing: no project copy (parity.sh --rok) |
+| M7 | goals: cursor move to the goals drawn, median | —  | — | — | report | probe missing: no project copy (parity.sh --rok) |
+| M8 | memory: GUI and workers | —  | — | — | report | probe missing: no project copy (parity.sh --rok) |
+| M9 | idle CPU with the file checked | —  | — | — | report | probe missing: no project copy (parity.sh --rok) |
+| M6 | open: Go to File Enter to the text drawn | 267.29 ms | 113 | <= 1000 | pass (report) |  |
+| M6 | key work: step start to the frame handed to the backend, p95 | 129.47 ms | — | <= 8 | miss (report) | n 31; VS Code key to swap p95 11.6 ms |
+| M9 | idle CPU inside an idle step (ok.lean) | 1.7 % | 7.1 | <= 1 | miss (report) | no script 0.6 %; inside a plain wait 30.2 % |
+| M9 | harness: idle step minus no script, absolute | 1.1 % of a core | — | <= 0.2 | miss (report) | the scripted instance idles as a script-less one |
+| M10 | goals: median goal latency beside 24 burners / idle | —  | — | <= 1.2 | report | probe missing: no m10/goals.txt |
+| M10 | keys: keystroke p95 beside 24 burners / without | —  | — | <= 1.2 | report |  |
+| M11 | elaboration / lean -DElab.inServer | —  | — | — | report | probe missing: parity.sh --pnt |
+| M12 | return: re-elaborations after a tab switch | —  | 0 | <= 0 | report | probe missing: EN6 (kept workers) not merged |
