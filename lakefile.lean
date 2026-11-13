@@ -615,6 +615,9 @@ test_libs
   -- EN5b begin
   | LakeReuseTests LakeReuse LakeReuseProbe  -- the Lake lookup reused across a project's files
   -- EN5b end
+  -- EN6 begin
+  | DocumentPoolTests DocumentPool  -- a worker per open tab, kept until the tab closes
+  -- EN6 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end

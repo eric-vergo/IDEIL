@@ -622,6 +622,11 @@ tag := "commands-lean"
   * —
   * —
   * {ref "sorries"}[The Sorry Tracker]
+* * {cmd}[Lean: Show Engine Workers]
+  * —
+  * —
+  * —
+  * {ref "engine-workers"}[A Worker per Open File]
 :::
 
 # The Infoview

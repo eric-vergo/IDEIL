@@ -35,11 +35,23 @@ tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 
 {apiDecl Ideil.UI.EngineBridge.runOp}
 
+{apiDecl Ideil.UI.EngineBridge.poolSharing}
+
+{apiDecl Ideil.UI.EngineBridge.poolKey}
+
+{apiDecl Ideil.UI.EngineBridge.docKey}
+
+{apiDecl Ideil.UI.EngineBridge.noteText}
+
+{apiDecl Ideil.UI.EngineBridge.detach}
+
 {apiDecl Ideil.UI.EngineBridge.openOp}
 
 {apiDecl Ideil.UI.EngineBridge.switchKeepsDoc}
 
 {apiDecl Ideil.UI.EngineBridge.switchOp}
+
+{apiDecl Ideil.UI.EngineBridge.closeMember}
 
 {apiDecl Ideil.UI.EngineBridge.new}
 

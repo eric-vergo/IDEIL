@@ -1,0 +1,37 @@
+# EN6 (document pool): an edit near the top of ZetaAppendix.lean starts a re-elaboration; 20 s into
+# it the worker is killed from outside (kill -9 of the app's ideil-engine child, by the runner once
+# `probe cursor` is logged). The document keeps its diagnostics (marked stale), the message line
+# says the worker was restarted, a new worker starts at once with the unsaved edit, and the file
+# ends checked with the same diagnostics.
+resize 1440 900 pt
+expect 30000 tab = ZetaAppendix.lean
+expect 1800000 engine ~ supervised ✓
+probe diags
+probe engine
+menu Go Go to Line…
+type 79:26
+key Enter
+key End
+key Space
+expect 20000 engine ~ supervised ⟳
+probe cursor
+wait 20500
+probe engine
+probe diags
+wait 1000
+probe engine
+probe diags
+probe message
+wait 1000
+probe engine
+probe diags
+probe dirty
+wait 2000
+probe engine
+probe diags
+probe message
+expect 1800000 engine ~ supervised ✓
+probe engine
+probe diags
+probe dirty
+quit
