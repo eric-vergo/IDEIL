@@ -34,9 +34,11 @@ names, so it follows the key map of the shell (the macOS app's own keys included
 def State.keyOf (s : State) (c : Command) : String := KeyMap.keyName s.isGui c
 
 /-- The quit confirmation names the unsaved files (two, then a count) and offers
-Save All (`Ctrl-S` while it is shown). -/
-def State.quitPromptFor (s : State) : String :=
-  let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+Save All (`Ctrl-S` while it is shown); `unsaved := false` (the unsaved buffers are kept for the
+next start) names only the terminal's command. -/
+def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
+  let names := if !unsaved then #[] else
+    (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   -- a command running in the terminal panel is named too (quitting ends it)
@@ -49,9 +51,10 @@ def State.quitPromptFor (s : State) : String :=
 
 /-- The quit dialog shown with `Mode.confirmQuit`: `[Save All] [Discard] [Cancel]`
 (`[Quit] [Cancel]` when only the terminal's command is in the way); Ctrl-Q discards and Ctrl-S
-saves all, as the message-line prompt's keys did. -/
-def State.quitDialog (s : State) : Dialog :=
-  let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+saves all, as the message-line prompt's keys did. `unsaved := false`: as `quitPromptFor`. -/
+def State.quitDialog (s : State) (unsaved : Bool := true) : Dialog :=
+  let names := if !unsaved then #[] else
+    (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   let term := if s.term.busy && s.term.alive then
@@ -232,7 +235,12 @@ def switchTab (s : State) (i : Nat) (record : Bool := true) : State × Array Cmd
   if i ≥ s.docs.size || i == s.active then (s, #[]) else
   let s := if record then s.recordNav else s
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
-  ({ s with active := i, focus := .editor }, #[.docSwitched])
+  let s := { s with active := i, focus := .editor }
+  -- a tab restored from its recovery copy says so while it has unsaved changes
+  let s := match s.cur.restored with
+    | some n => if s.cur.doc.dirty then s.withMessage n else s
+    | none => s
+  (s, #[.docSwitched])
 
 /-- The next tab, wrapping to the first (`switchTab`). -/
 def nextTab (s : State) : State × Array Cmd := s.switchTab ((s.active + 1) % s.docs.size)
@@ -852,6 +860,7 @@ def markSaved (s : State) (doc : Document) : State :=
     let abs := Path.absOf doc.path s.tree.cwd
     let ro := FileTree.readOnlyUnder s.tree.root abs
     s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
+  let s := s.modifyDoc fun d => { d with restored := none }
   let s := { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
   -- saving lakefile / manifest / toolchain changes the engine's search path

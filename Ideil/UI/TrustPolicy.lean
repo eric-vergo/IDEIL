@@ -103,7 +103,7 @@ def AppJob.effect : AppJob → Effect
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
   | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
   | .saveThemeHome .. | .pickPath .. | .checkPath .. | .recordProject .. | .saveRecent ..
-  | .saveProjects .. | .saveCommandMru .. | .loadSession .. | .saveSession ..
+  | .saveProjects .. | .saveCommandMru .. | .loadSession .. | .saveSession .. | .loadBackups ..
   | .saveScratchHistory .. | .loadScratchHistory | .createFile .. | .createDir .. | .renamePath ..
   | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..

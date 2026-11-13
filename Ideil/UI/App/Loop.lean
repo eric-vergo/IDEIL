@@ -71,19 +71,31 @@ def applyEvents (hooks : Hooks) (pf : Platform) (sh : Shell) (evs : Array Event)
       sh ← try checkDisk hooks sh true false catch err => reportFault sh "the disk check" err
   return sh
 
-/-- Hand the terminal's crash handler (`Platform.setRecovery`) the active tab's text for the
-recovery path `rp`: at once for a tab of at most `recoveryTaskLines` lines; a larger one is
-serialized in a task, one at a time (an edit while one runs marks the handler's text stale, and
-`crashTextDone` starts the next once that one is handed over). Until then the handler holds the
-text of an earlier edit. -/
+/-- The header of the active tab's recovery copy (`Backup`, text empty) for the terminal's crash
+handler: a file's tab, as `wantedCopies` writes it. -/
+def crashHead (sh : Shell) : IO Backup := do
+  let st := sh.st
+  let c := st.buf.cur
+  return { kind := .file, path := (Path.normPath (st.absPath st.doc.path)).toString,
+           root := ← copyRoot st, time := ← Ideil.Project.Recovery.nowSeconds,
+           mtime := st.doc.mtime, group := if st.isSplit then st.activeGroup else 0,
+           index := st.active, line := c.line, col := c.col }
+
+/-- Hand the terminal's crash handler (`Platform.setRecovery`) the active tab's recovery copy
+(`crashHead` and the tab's text, `Backup.encode`) for the recovery path `rp`: at once for a tab of
+at most `recoveryTaskLines` lines; a larger one is serialized in a task, one at a time (an edit
+while one runs marks the handler's text stale, and `crashTextDone` starts the next once that one is
+handed over). Until then the handler holds the text of an earlier edit. -/
 def handCrashText (pf : Platform) (sh : Shell) (rp : String) : IO Shell := do
+  let head ← crashHead sh
   if sh.st.buf.lines.size ≤ recoveryTaskLines then
-    pf.setRecovery rp (diskText sh.st)
+    pf.setRecovery rp { head with text := diskText sh.st }.encode
     return { sh with crashText := none, crashTextStale := false }
   if sh.crashText.isSome then return { sh with crashTextStale := true }
-  -- the task holds only the text (see `writeRecoveryLater`) and serializes it itself
+  -- the task holds only the text (see `writeCopyLater`) and serializes it itself
   let (buf, crlf, nl) := (sh.st.buf, sh.st.doc.crlf, sh.st.doc.finalNewline)
-  let t ← IO.asTask (IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl))
+  let t ← IO.asTask (IO.lazyPure fun _ =>
+    { head with text := Document.fromLf crlf (Document.serialize buf nl) }.encode)
   return { sh with crashText := some (t, rp), crashTextStale := false }
 
 /-- A crash-handler text serialized by a task, handed over once ready while the active tab is
@@ -93,7 +105,7 @@ def crashTextDone (pf : Platform) (sh : Shell) : IO Shell := do
   let some (t, rp) := sh.crashText | return sh
   unless ← IO.hasFinished t do return sh
   let sh := { sh with crashText := none }
-  let still := sh.st.dirty && !sh.st.readOnly && !sh.st.cur.untitled &&
+  let still := sh.st.dirty && !sh.st.readOnly && !sh.st.cur.isUntitled &&
     ((← Ideil.Project.Recovery.path? sh.st.doc.path).map (·.toString)) == some rp
   if !still then return { sh with crashTextStale := false }
   if let .ok text := t.get then pf.setRecovery rp text
@@ -103,24 +115,28 @@ def crashTextDone (pf : Platform) (sh : Shell) : IO Shell := do
 copy), then poll the hooks, at most every `pollMs` (0 = every tick). -/
 def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) : IO Shell := do
   let mut sh := sh
+  let now ← IO.monoMsNow
   if sh.changed then
     hooks.onDocChanged sh.st
     -- what the crash handler writes if the process dies before the next save
     -- (`IDEIL_RECOVERY=off`: the test harness, which kills apps on repo fixtures); only where
     -- there is a handler (the terminal), so the GUI never serializes the buffer for it
-    if sh.st.dirty && (← IO.getEnv "IDEIL_RECOVERY") != some "off" then
-      unless sh.st.readOnly || sh.st.cur.untitled || !pf.keepsCrashText do
+    if sh.st.dirty && !(← recoveryOff) then
+      unless sh.st.readOnly || sh.st.cur.isUntitled || !pf.keepsCrashText do
         if let some rp ← Ideil.Project.Recovery.path? sh.st.doc.path then
           -- the handler only opens the file: its directory must be there already
           try
             if let some d := rp.parent then Ideil.Project.Recovery.ensureDir d
             sh ← handCrashText pf sh rp.toString
           catch _ => pure ()
-      -- and the shell's own copy, `recoveryMs` after the last dirty edit
-      sh := { sh with recoverDue := some ((← IO.monoMsNow) + sh.recoveryMs) }
+      -- and the shell's own copies, `recoveryMs` after the last change
+      sh := scheduleRecovery sh now
     sh := { sh with changed := false }
+  -- a tab saved, closed or reverted, the scratchpad's input edited: the copies follow
+  let key := unsavedKey sh.st
+  if key != sh.recoverKey then
+    sh := scheduleRecovery { sh with recoverKey := key } now
   sh ← crashTextDone pf sh
-  let now ← IO.monoMsNow
   sh ← syncRecovery sh now
   -- the active tab changed, or `RunDisk.pollMs` passed: compare it with the disk
   if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) ||
@@ -149,12 +165,18 @@ def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
   let early ← streamed.modifyGet fun es => (es, #[])
   return ({ sh with jobs := rest }, early ++ done)
 
+/-- Before a quit that keeps the unsaved buffers (a quit signal, or `State.quitKeeps`): every
+unsaved buffer's copy written now and on the disk before the process ends. -/
+def keepCopies (sh : Shell) : IO Shell := do
+  let sh ← syncRecovery { sh with recoverDue := some 0 } 0 (force := true)
+  waitRecoveryWrites
+  return sh
+
 /-- A quit signal (`Ideil.Rt.Signal.pending`): the dirty tabs' recovery copies are written at
-once, then the reducer quits (`AppMsg.signalQuit`, which writes the settings and the session as
-a normal quit does), without the unsaved-changes prompt. -/
+once (`keepCopies`), then the reducer quits (`AppMsg.signalQuit`, which writes the settings and the
+session as a normal quit does), without the unsaved-changes prompt. -/
 def signalQuit (hooks : Hooks) (pf : Platform) (sh : Shell) (sig : UInt32) : IO Shell := do
-  let sh ← syncRecovery { sh with recoverDue := some 0 } 1
-  waitRecoveryWrites  -- (the copies of large tabs written before the quit)
+  let sh ← keepCopies sh
   let sh ← try applyEvents hooks pf { sh with sigQuit := true } #[.app (.signalQuit sig.toNat)]
     catch e => reportFault sh "the quit signal" e
   return { sh with quit := true, sigQuit := true }
@@ -172,8 +194,10 @@ def tickOnce (hooks : Hooks) (pf : Platform) (readInput : Shell → IO (Array Ev
   if sh.quit then
     -- the shell ends with the app (SIGHUP, then SIGKILL after 100 ms)
     discard <| closeTerminal sh
-    -- a clean quit leaves no recovery copy behind (the user chose to quit); a signal keeps them
-    unless sh.sigQuit do discard <| clearRecovery sh (all := true)
+    -- a quit that keeps the unsaved buffers (hot exit, a signal) writes their copies first; one
+    -- that discards them (the quit dialog's Discard) removes the copies
+    if sh.sigQuit || sh.st.quitKeeps then discard <| keepCopies sh
+    else discard <| clearRecovery sh (all := true)
     return none
   let sh ← try afterTick hooks pf sh pollMs
     catch err => reportFault sh "the engine poll" err

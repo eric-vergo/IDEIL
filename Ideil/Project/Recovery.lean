@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Std.Time
+import Std.Data.HashMap
 import Ideil.Core.Hex
 import Ideil.Core.Path
 import Ideil.Project.Document
@@ -135,17 +136,18 @@ def canonicalOf (p : System.FilePath) : IO String := do
   let abs := Ideil.Core.Path.absOf p (← IO.currentDir)
   ConfigDir.canonical abs.toString
 
-/-- The last `(file, copy)` pair `path?` computed: the terminal hands the copy's path to its
-signal handler on every edit, and this keeps that from resolving the same path each time. -/
-initialize lastPath : IO.Ref (Option (System.FilePath × System.FilePath)) ← IO.mkRef none
+/-- The copies `path?` computed, by the file's path as given: the terminal hands the copy's path to
+its signal handler on every edit and the shell computes every unsaved tab's copy on each write, and
+this keeps that from resolving the same path each time. -/
+initialize pathCache : IO.Ref (Std.HashMap String System.FilePath) ← IO.mkRef {}
 
 /-- Where the recovery copy of the file `p` is kept (`none`: no recovery directory). -/
 def path? (p : System.FilePath) : IO (Option System.FilePath) := do
   let some d ← dir | return none
-  if let some (q, r) := ← lastPath.get then
-    if q == p && r.parent == some d then return some r
+  if let some r := (← pathCache.get)[p.toString]? then
+    if r.parent == some d then return some r
   let r := pathIn d (← canonicalOf p)
-  lastPath.set (some (p, r))
+  pathCache.modify fun m => (if m.size > 4096 then {} else m).insert p.toString r
   return some r
 
 /-- Create the recovery directory `d` (and its parents) for this user only: mode 0700. The one in

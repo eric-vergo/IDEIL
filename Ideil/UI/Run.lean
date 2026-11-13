@@ -24,6 +24,7 @@ import Ideil.UI.RunLang
 import Ideil.UI.RunMru
 import Ideil.UI.RunMarkdown
 import Ideil.UI.RunSplit
+import Ideil.UI.RunBackup
 import Ideil.UI.RunWeb
 import Ideil.UI.RunBlueprint
 import Ideil.UI.RunWebJump
