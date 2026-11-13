@@ -56,6 +56,23 @@ A press on the text, 100 drags 8 ms apart, a release (FE6's scenario): 113 main 
 the stream lasts, 81.2 % one refresh apart, work 2.96 ms median and 3.69 ms p95 (`drag.json`). The layout does
 not change during it; it is here because the package brief names it.
 
+## FE2's parity runner on this branch
+
+`bash scripts/parity.sh --only feel` (FE2, merged while this package ran) three times on the merged head
+`cacd972b`, load averages 21 to 35; the tables are in [`parity/`](parity/). Its M1 rows, for the caret at
+column 5 / 200:
+
+| Row | Run 1 | Run 2 | Run 3 | FE2's five runs on main |
+|---|---|---|---|---|
+| live frames a second (floor 90) | 116.5 / 106.8 | 115.7 / 116.4 | 72.3 / 70.8 | 109 to 120 |
+| live frames one refresh apart (floor 70 %) | 76.4 % / 85.4 % | 85.4 % / 78.7 % | 59.6 % / 53.9 % | 74 to 91 % |
+| document column 0 moves while the side bar keeps its width | 0 pt | 0 pt | 0 pt | 0 pt |
+| editor width when the side bar first changes (at most 220) | no figure | no figure | no figure | 508 pt |
+
+The layout row holds in every run. The two pacing rows follow the load: the third run was at 30 to 35. The last
+row has no figure because the side bar no longer changes in these two scenarios; the scenario in which it does
+is `resize-split` above, where it first changes with the editor part at its 442 points (two groups of 220).
+
 ## Not measured here
 
 - A visible window and AppKit's own live resize (`tests/gui/a4_live_check.sh`, under the GUI lock): the

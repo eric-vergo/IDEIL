@@ -1,8 +1,8 @@
 # WP7-FE9 status: point-first GUI layout
 
 Branch `wt-fe9` (worktree `/Users/eric/Github/IDEIL-wt-fe9`), cut from main `7f3de0e3` (FE8, FE14, FE6, LG1
-merged); main `a7cd43c9` (TR7, TR14, EN5b), `e048fb13` (TR8, TH1, BP8, LB1), `2ed307db` (TH2) and `aa5ddaaf`
-(EN6, TR5) merged. Model: Opus, then Fable.
+merged); main `a7cd43c9` (TR7, TR14, EN5b), `e048fb13` (TR8, TH1, BP8, LB1), `2ed307db` (TH2), `aa5ddaaf`
+(EN6, TR5) and `f9f78c30` (FE2, BP9) merged. Model: Opus, then Fable.
 Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file:
 `docs/decisions/WP7-FE9-point-layout.md`. Measurements: `docs/qa/round8/point-layout/README.md`.
 
@@ -52,11 +52,13 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
 | 12 | `cb9cd558` | goldens re-baselined, one commit, five of nine |
 | 13 | `f52a6cb4`, `1859c2f2`, `bb6b337b` | BUGS row QA10-FE903 (open, not this package's); docs; traces of the final build |
 | 14 | `019800f1` | main `aa5ddaaf` merged (bug rows, coverage rows and imports of both sides kept) |
-| 15 | the next | the gate on the merged head; this file |
+| 15 | `87af67ea` | the gate on the merged head: QA PASS |
+| 16 | `cacd972b` | main `f9f78c30` merged (clean) |
+| 17 | the next | FE2's parity runner on the branch (three runs); the gate again: QA PASS; this file |
 
 ## Verification
 
-- **Stub suite** (`ideil-gui-test`) on the merged head `019800f1`: 3677 passed, 0 failed; unit 1073 / 0.
+- **Stub suite** (`ideil-gui-test`) on the merged head `cacd972b`: 3684 passed, 0 failed; unit 1073 / 0.
 - **Cost**: one `layout` takes 2 µs when every pane keeps its size and 5 µs when panes give way (two groups,
   panel, infoview at 1440 × 900 points; printed by `PointLayout`). The stub frame beside main's binary, run
   alternately at load 15 to 26: composed frame 912 to 967 µs (main 872), named targets 251 to 276 µs (241),
@@ -98,12 +100,27 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
   column and the find widget's place; re-baselined in one commit (`cb9cd558`) that says so; a compare run
   after it is at 0 px on all nine.
 
+- **FE2's parity runner** (merged while this package ran), `bash scripts/parity.sh --only feel` three times on
+  the merged head `cacd972b`, load averages 21 to 35. Its M1 rows, all report-only:
+
+  | Row | Run 1 | Run 2 | Run 3 | Before (FE2's five runs on main) |
+  |---|---|---|---|---|
+  | live frames a second, caret at 5 / 200 (floor 90) | 116.5 / 106.8 | 115.7 / 116.4 | 72.3 / 70.8 | 109 to 120 |
+  | live frames one refresh apart (floor 70 %) | 76.4 % / 85.4 % | 85.4 % / 78.7 % | 59.6 % / 53.9 % | 74 to 91 % |
+  | document column 0 moves while the side bar keeps its width | 0 pt / 0 pt | 0 pt / 0 pt | 0 pt / 0 pt | 0 pt |
+  | editor width when the side bar first changes (at most 220) | none | none | none | 508 pt (hidden at once) |
+
+  The layout row holds in every run. The two pacing rows follow the load (the third run was at 30 to 35). The
+  side bar row has no figure any more: in these two scenarios the side bar never changes, because the editor
+  part is still 348 points wide at 600. The M1 rows are not switched to failing here (the brief leaves that to
+  FE2); what the switch needs is in the hand-back.
+
 ## Not verified
 
 - A visible window, real pointer input and AppKit's own live resize (the end-of-round batch;
   `tests/gui/a4_live_check.sh` needs the GUI lock).
 - VS Code below the side bar's 170 points and the sash snap: read from Code-OSS through FE8's port.
-- FE2's M1 gate is not switched on (FE2 is not merged).
+- FE2's M1 gate is not switched on: its rows stay report-only (above).
 
 ## Gate
 
@@ -134,3 +151,6 @@ The round's gate: the build with `--wfail` and the test executables, the package
   docs-selftest=ok engine-unit-build=ok engine-unit=ok style=ok doc-check=ok abbrev-sync=ok theme-sync=ok
   icon-sync=ok menu-check-guard=ok feature-coverage=ok pty=ok docs=ok crashdump=ok proofs=ok fuzz-build=ok
   local-headers=ok layer=ok trust-suites=ok toolchain-suites=ok fuzz=ok api=ok`.
+- **Fourth run**, after main `f9f78c30` (FE2, BP9) was merged (head `cacd972b`, this file and the parity
+  tables uncommitted), load average 16 to 36: `QA PASS (quick, 170s)`, the same 33 stages, each `ok`, none
+  retried. The package's flows and `scripts/gui-regress.sh --no-idle` (goldens at 0 px) pass on that head too.
