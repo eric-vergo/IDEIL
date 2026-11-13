@@ -58,6 +58,8 @@ tag := "api-Ideil.UI.PxFrame-defs"
 
 {apiDecl Ideil.UI.PxFrame.isEditorTile}
 
+{apiDecl Ideil.UI.PxFrame.scrollsByPt}
+
 {apiDecl Ideil.UI.PxFrame.scrolled}
 
 {apiDecl Ideil.UI.PxFrame.placeTiles}

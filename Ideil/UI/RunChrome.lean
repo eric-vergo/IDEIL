@@ -35,65 +35,99 @@ def retryMs : Nat := 3000
 
 /-! ### The syntactic outline -/
 
-/-- Above this many lines the syntactic outline is recomputed at most every `synThrottleMs`. -/
+/-- Above this many lines the syntactic outline is recomputed at most every `synThrottleMs`, in a
+task (`synJob`): a scan of such a file takes longer than a frame. -/
 def synBigLines : Nat := 10000
 /-- The least time between two syntactic outlines of a big file (ms). -/
 def synThrottleMs : Nat := 250
+/-- A big file's outline task not answered after this many milliseconds is given up (the tab was
+saved under another name, or the answer was lost), so a new one may start. -/
+def synJobLostMs : Nat := 5000
+
+/-- Ask for the syntactic outline of text version `g` of the active tab in a task
+(`AppJob.leanOutline`, answered by `outlineAnswer`), unless one is being computed. -/
+def synJob (s : State) (g : Nat) : State × Array Cmd :=
+  if s.cur.symbolsSynJob.any fun (_, t) => s.nowMs < t + synJobLostMs then (s, #[]) else
+  (s.modifyDoc fun d => { d with symbolsSynJob := some (g, s.nowMs) },
+   #[.io (.leanOutline s.doc.path g s.buf.lines)])
 
 /-- The syntactic Lean outline for the current text, while no engine answer is shown
 (the tab's symbols are empty or syntactic). It does not touch `symbolsGot`/`symbolsAsk`, so the
-engine request below still goes out; a non-empty answer replaces it (`RunNav`). -/
-def synKick (s : State) (g : Nat) : State :=
+engine request below still goes out; a non-empty answer replaces it (`RunNav`). A file over
+`synBigLines` lines gets it from a task (`synJob`), at most every `synThrottleMs`. -/
+def synKick (s : State) (g : Nat) : State × Array Cmd :=
   let d := s.cur
-  if d.lang != .lean then s else
+  if d.lang != .lean then (s, #[]) else
+  let big := d.buf.lines.size > synBigLines
   -- engine rows for an older text follow the current one at once (deleted or
   -- undone declarations go, moved ones re-anchor), until the next answer replaces them
   if !(d.symbols.isEmpty || d.symbolsSyn) then
     if d.symbolsGot.isNone || d.symbolsGot == some g || (d.symbolsSynAt.map (·.1)) == some g then
-      s else
-    if d.buf.lines.size > synBigLines &&
-      (d.symbolsSynAt.any fun (_, t) => s.nowMs < t + synThrottleMs) then s else
-    s.modifyDoc fun d =>
+      (s, #[]) else
+    if big && (d.symbolsSynAt.any fun (_, t) => s.nowMs < t + synThrottleMs) then (s, #[]) else
+    if big then synJob s g else
+    (s.modifyDoc fun d =>
       { d with symbols := Outline.reanchorLean d.symbols (Outline.symbols .lean d.buf.lines)
                  d.buf.lines,
-               symbolsSynAt := some (g, s.nowMs) }
+               symbolsSynAt := some (g, s.nowMs) }, #[])
   else
   let due := match d.symbolsSynAt with
-    | some (sg, t) => sg != g && (d.buf.lines.size ≤ synBigLines || s.nowMs ≥ t + synThrottleMs)
+    | some (sg, t) => sg != g && (!big || s.nowMs ≥ t + synThrottleMs)
     | none => true
-  if !due then s else
-  s.modifyDoc fun d =>
+  if !due then (s, #[]) else
+  if big then synJob s g else
+  (s.modifyDoc fun d =>
     { d with symbols := Outline.symbols .lean d.buf.lines, symbolsSyn := true,
-             symbolsSynAt := some (g, s.nowMs) }
+             symbolsSynAt := some (g, s.nowMs) }, #[])
+
+/-- A big file's syntactic outline `syms` of text version `g` arrived (`AppMsg.leanOutline`):
+applied to the tab of `path` that asked for it, as `synKick` applies a scan (engine rows for an
+older text re-anchored on it, else shown as the outline), and dated when it was asked for, so the
+next one waits `synThrottleMs` from there. An answer nobody waits for is dropped. -/
+def outlineAnswer (s : State) (path : System.FilePath) (g : Nat) (syms : Array UISymbol) :
+    State :=
+  s.mapAllDocs fun d =>
+    match d.symbolsSynJob with
+    | some (jg, t) =>
+      if d.doc.path != path || jg != g then d else
+      let d := { d with symbolsSynJob := none }
+      if d.lang != .lean then d else
+      if !(d.symbols.isEmpty || d.symbolsSyn) then
+        if d.symbolsGot == some d.editGen then d else
+        { d with symbols := Outline.reanchorLean d.symbols syms d.buf.lines,
+                 symbolsSynAt := some (g, t) }
+      else { d with symbols := syms, symbolsSyn := true, symbolsSynAt := some (g, t) }
+    | none => d
+
 /-- Ask for the symbols when they are shown and older than the text. -/
-def kick (s : State) : State :=
+def kick (s : State) : State × Array Cmd :=
   let c := s.prefs.chrome
   let l := layout s
   let shown := c.breadcrumbs && !l.breadcrumbs.isEmpty || c.outlineSection && !l.sidebar.isEmpty
   -- read-only tabs get the pure outlines too (no engine request below)
-  if !shown || s.mode != .normal || !(s.cur.kind matches .text) then s else
+  if !shown || s.mode != .normal || !(s.cur.kind matches .text) then (s, #[]) else
   let g := s.cur.editGen
-  if s.cur.symbolsGot == some g then s else
+  if s.cur.symbolsGot == some g then (s, #[]) else
   -- a language without an engine gets its outline here, purely
   if !s.cur.lang.hasEngine then
-    s.modifyDoc fun d =>
-      { d with symbols := Outline.symbols d.lang d.buf.lines, symbolsGot := some g }
+    (s.modifyDoc fun d =>
+      { d with symbols := Outline.symbols d.lang d.buf.lines, symbolsGot := some g }, #[])
   else
   -- Lean shows its syntactic outline at once; the engine's answer replaces it (also the
   -- external engine's, `textDocument/documentSymbol`)
-  let s := synKick s g
-  if s.readOnly then s else
+  let (s, cmds) := synKick s g
+  if s.readOnly then (s, cmds) else
   -- asked for this version less than `retryMs` ago: wait (the bridge drops a request made
   -- before it knows the document, and an engine still elaborating answers no symbols, which
   -- are not cached, so the request is repeated)
-  if s.cur.symbolsAsk.any fun (_, ag, t) => ag == g && s.nowMs < t + retryMs then s else
+  if s.cur.symbolsAsk.any fun (_, ag, t) => ag == g && s.nowMs < t + retryMs then (s, cmds) else
   let mine (id : Nat) := s.cur.symbolsAsk.any (·.1 == id)
   let free := s.completionPending?.isNone && s.navReq?.all fun r =>
     r.id ≤ s.navAnswered || mine r.id
-  if !free then s else
+  if !free then (s, cmds) else
   let id := s.navNextId
   let s := s.navRequest .symbols (auto := true)
-  s.modifyDoc fun d => { d with symbolsAsk := some (id, g, s.nowMs) }
+  (s.modifyDoc fun d => { d with symbolsAsk := some (id, g, s.nowMs) }, cmds)
 
 /-- First codepoint index of `pat` in `t`. -/
 def findSub (t pat : String) : Option Nat := Id.run do
@@ -315,7 +349,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | none => none
   | some .infoview =>
     if !c.infoButtons then none else
-    match RunInfoview.rowUnder s m.col m.row with
+    match RunInfoview.rowUnder s m.col m.row m.nextRow with
     | some 0 =>
       match Infoview.titleButtonAt s.infoState (m.col - l.infoview.x - 1) with
       | some Infoview.Toggle.pin => some (RunInfoview.pin s)

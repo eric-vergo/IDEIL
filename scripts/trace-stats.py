@@ -35,7 +35,8 @@ frame, the launch's, is left out):
                   event, a web page's scroll among them, waits this long before AppKit dispatches it.
                   woken_without_input: such frames drawn with no event (v1: the input came a frame later).
   wheel           per wheel frame: lines moved (the change of the scroll position from the previous frame, in
-                  rows: ft.sp over the cell height when the trace has it, else ft.sl) per wheel event the
+                  rows: ft.lp, a pane's or list's position, when the trace scrolled one, else ft.sp over the
+                  cell height when the trace has it, else ft.sl) per wheel event the
                   reducer got; distance in points = lines x the cell height; frames per second while
                   scrolling = rate over the bursts of frames whose position changed; monotone = every change in a
                   gesture (frames less than 300 ms apart) has the same sign, where only changes within 200 ms
@@ -184,13 +185,23 @@ def input_latency(fs):
             "woken_without_input": woken_bare}
 
 
-def position(f, lh):
-    """The editor's scroll position in rows: ft.sp (hundredths of a point) over the row height when the
-    trace has it (pixel scrolling), else the first shown line ft.sl."""
+def position(f, lh, pane=False):
+    """The scroll position in rows. `pane` (the trace scrolled a pane or list, `has_pane`): ft.lp
+    (hundredths of a point; `-` before the first wheel event, where the panes start at their top: 0)
+    over the row height. Otherwise the editor's: ft.sp over the row height when the trace has it (pixel
+    scrolling), else the first shown line ft.sl."""
+    if pane and lh:
+        lp = f.get("lp", "-")
+        return float(lp) / 100 / lh if lp not in ("-", "") else 0.0
     sp = f.get("sp", "-")
     if sp not in ("-", "") and lh:
         return float(sp) / 100 / lh
     return num(f, "sl")
+
+
+def has_pane(fs):
+    """Whether the trace's wheel scrolled a pane or list (some main frame has an ft.lp position)."""
+    return any(f.get("lp", "-") not in ("-", "") for f in fs if f.get("k") == "main")
 
 
 def wheel(fs, refresh):
@@ -199,6 +210,7 @@ def wheel(fs, refresh):
     lh, wheel_t = None, None
     rem = lambda f: float(f.get("wrem", "-")) if f.get("wrem", "-") not in ("-", "") else 0.0
     start, last, steps, delivered = None, None, 0.0, 0
+    pane = has_pane(fs)
     for f in fs:
         if f.get("k") != "main":
             continue
@@ -206,7 +218,7 @@ def wheel(fs, refresh):
         cell = f.get("cell", "-")
         if "x" in cell and lh is None:
             lh = int(cell.split("x")[1]) / 100
-        sl = position(f, lh)
+        sl = position(f, lh, pane)
         evs = [w for w in f.get("wv", "-").split(",") if w != "-"]
         raw += [float(w.get("dy", 0)) for w in f.get("fwh", [])]
         if evs:
@@ -234,7 +246,7 @@ def wheel(fs, refresh):
         gestures.append(signs)
     travel = None
     if start is not None and lh:
-        travel = round((position(last, lh) - position(start, lh)) * lh + rem(last) - rem(start), 2)
+        travel = round((position(last, lh, pane) - position(start, lh, pane)) * lh + rem(last) - rem(start), 2)
     dy_sum = sum(abs(x) for x in raw)
     per_step = round(travel / dy_sum, 2) if travel is not None and dy_sum else (
         round(travel / steps, 2) if travel is not None and steps else None)
@@ -242,7 +254,7 @@ def wheel(fs, refresh):
             "travel_pt": travel, "travel_per_step": per_step,"lines_per_event": sorted(set(round(x, 2) for x in per_event)), "events": len(per_event),
             "line_height_pt": lh, "points_per_event": sorted(set(round(x * lh, 1) for x in per_event)) if lh else None,
             "moving": pacing(moving, refresh), "gestures": len(gestures),
-            "monotone": all(len(set(g)) == 1 for g in gestures), "glfw_events": len(raw),
+            "monotone": all(len(set(g)) == 1 for g in gestures), "glfw_events": len(raw), "pane": pane,
             "glfw_dy": sorted(set(raw))[:20]}
 
 
@@ -354,6 +366,18 @@ def selftest():
     r3 = stats(parse(log3))
     want += [(r3["wheel"]["travel_pt"], 250.0), (r3["wheel"]["travel_per_step"], 50.0),
              (r3["wheel"]["monotone"], True)]
+    # a pane scrolled by points: the editor's sp stays, lp (the tree's position) moves 50 points a
+    # notch, `-` before the first wheel event
+    log4 = []
+    for i in range(6):
+        b = t + i * 8_333_333
+        lp = str(i * 5000) if i else "-"
+        log4.append(f"ft v=1 n={i + 2} k=main t0={b} tw=0 tl={b + ms} te={b + 8 * ms} win=1000x700 "
+                    f"grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 sl=0 sc=0 cl=0 "
+                    f"cc=0 ev={1 if i else 0} wv={'+100' if i else '-'} wh=- wrem=+0.00 sp=0 lp={lp}")
+    r4 = stats(parse(log4))
+    want += [(r4["wheel"]["travel_pt"], 250.0), (r4["wheel"]["travel_per_step"], 50.0),
+             (r4["wheel"]["pane"], True), (r3["wheel"]["pane"], False)]
     bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]
     print("trace-stats selftest:", "PASS" if not bad else f"FAIL {bad}")
     return 0 if not bad else 1

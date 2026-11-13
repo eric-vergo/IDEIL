@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.View
 import Ideil.UI.PxIcons
+import Ideil.UI.PanelRows
 
 /-!
 # The panel header and the Problems list in pixels
@@ -53,10 +54,6 @@ structure Pill where
   /-- The pill's box in points. -/
   box : PxRect
 deriving Inhabited
-
-/-- The header's rectangle (35 points under the panel card's top border). -/
-def header (p : PxLayout) : PxRect :=
-    ⟨p.panel.x + 1, p.panel.y + 1, p.panel.w - min p.panel.w 2, VsM.paneTitleH⟩
 
 /-- The panel's tab pills in header order, with their boxes in points. -/
 def pills (s : State) (p : PxLayout) : Array Pill := Id.run do
@@ -153,22 +150,20 @@ def emptyOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     (m.ellipsize font 400 msg (h.w - min h.w 28)) font
     (s.theme.fgOr .panel s.theme.editor.fg)]
 
-/-- The body under the header (points). -/
-def bodyRect (p : PxLayout) : PxRect :=
-  let h := header p
-  let y := h.y + h.h
-  let bot := p.panel.y + p.panel.h - min (p.panel.y + p.panel.h) 1
-  ⟨h.x, y, h.w, bot - min bot y⟩
-
 /-- The Problems list's rows in pixels: (first problem shown, rows that fit). The cell
 list keeps the selection inside its 18 point rows; the 22 point rows show a window that holds it,
-unless the wheel moved the view last (`PanelState.listWheel`). -/
+unless the wheel moved the view last (`PanelState.listWheel`; `PxPanelList.problemStart`). -/
 def problemWindow (s : State) (p : PxLayout) : Nat × Nat :=
   let n := (bodyRect p).h / VsM.rowH
-  let (sel, sc) := s.panel.listPos.getD (0, 0)
-  -- after the wheel the view is the wheel's, wherever the selection is
-  let start := if s.panel.listWheel then sc else max sc (sel + 1 - min (sel + 1) n)
-  (start, n)
+  (PxPanelList.problemStart s n, n)
+
+/-- The list rows' rectangles of a window of `n` rows in the body `b`, the first moved up by `sub`
+points (the part of a row the wheel scrolled out), with the row after the window, shown in part,
+while `sub > 0`; and the clip of the rows: the body at rest, its whole rows while scrolled. -/
+def listRows (b : PxRect) (n sub : Nat) : Array PxRect × PxRect :=
+  let drawn := n + (if sub > 0 then 1 else 0)
+  ((Array.range drawn).map fun k => ⟨b.x, RowScroll.rowY b.y VsM.rowH sub k, b.w, VsM.rowH⟩,
+    if sub > 0 then ⟨b.x, b.y, b.w, min b.h (n * VsM.rowH)⟩ else b)
 
 /-- The Problems tab's rows as VS Code's markers list: 22 high, the severity codicon
 (16, `editorError/Warning/Info.foreground`), the message (13), then dim the file and `[Ln, Col]`;
@@ -188,10 +183,11 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let (start, n) := problemWindow s p
   let (sel, _) := s.panel.listPos.getD (0, 0)
   let focused := s.focus == Focus.panel
-  out := out.push (.clip b.x b.y b.w b.h)
-  for i in [0:n] do
+  let (rects, c) := listRows b n (PxPanelList.viewSub s)
+  out := out.push (.clip c.x c.y c.w c.h)
+  for i in [0:rects.size] do
     let some q := probs[start + i]? | break
-    let r : PxRect := ⟨b.x, b.y + i * VsM.rowH, b.w, VsM.rowH⟩
+    let r := rects[i]!
     let hov := PxIcons.hovered s r
     if start + i == sel then
       out := out.push
@@ -316,9 +312,13 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Na
   let b := bodyRect p
   if s.panel.tab == .problems && !s.problems.isEmpty && b.contains x y then
     let (start, n) := problemWindow s p
-    let i := (y - b.y) / VsM.rowH
+    let sub := PxPanelList.viewSub s
+    -- the drawn row under the point (moved up by the part of a row the wheel scrolled out; the
+    -- row after the window, shown in part, has its own cell)
+    let i := RowScroll.rowAt b.y VsM.rowH sub y
     let (_, sc) := s.panel.listPos.getD (0, 0)
-    if i < n && start + i < s.problems.size then
+    if i < n + (if sub > 0 then 1 else 0) && (sub == 0 || y < b.y + n * VsM.rowH) &&
+        start + i < s.problems.size then
       return (l.panel.x + 2, l.panel.y + 1 + (start + i - sc))
     return (s.cols, s.rows)
   if !h.contains x y then none

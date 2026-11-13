@@ -123,6 +123,10 @@ structure PanelState where
   /-- The wheel set the list tab's first row last: the pixel list starts there even when the
   selection is outside it (a selection change clears it, `select`). -/
   listWheel : Bool := false
+  /-- (GUI) The view the wheel set with pixel chrome: the tab, its first display row and the
+  points of it scrolled out above the list (below the 22 point row height); read while
+  `listWheel` holds for that tab (`PxPanelList.view?`). -/
+  listView : Option (PanelTab × Nat × Nat) := none
 deriving Repr, Inhabited
 
 /-- The row text: `file:line:col severity: message`, the file relative to the workspace (the

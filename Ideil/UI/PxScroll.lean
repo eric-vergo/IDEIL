@@ -49,6 +49,26 @@ def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : 
   | .tree => (PxSide.rowRectH p hdr (r.y + k - min (r.y + k) sideY)).y
   | _ => (p.cellPt (ts.map fun t => { t with dy := 0 }) r.x (r.y + k)).2
 
+/-- A slider's thumb offset in points from its track's top, for the panes that scroll by points
+(the editor groups, the infoview, the tree): the scroll position (its rows of `unit` hundredths of
+a point and the part of a row, `sub`) over the largest, times the room the thumb moves in (the
+track's `trackH` less the thumb's `thumbH`); `none` for the other panes. -/
+def thumbY (s : State) (l : Layout) (pane : Layout.ScrollPane) (trackH thumbH : Nat) :
+    Option Nat := do
+  let p ← l.px
+  let (sub, unit) ← match pane with
+    | .editor => if s.pixelScroll then some (s.cur.subShown, p.geom.cellH) else none
+    | .editor2 => (s.otherCur?.filter (·.scrollsByPt)).map fun d => (d.subShown, p.geom.cellH)
+    | .infoview => some (s.cur.info.subShown, p.geom.cellH)
+    | .tree => some (PxSide.treeSub s * 100, VsM.rowH * 100)
+    | .panel => none
+  let i ← s.scrollInfo pane
+  if i.total ≤ i.visible then none
+  let unit := max unit 1
+  let mx := (i.total - i.visible) * unit
+  let pos := min mx (i.top * unit + sub)
+  return pos * (trackH - min trackH thumbH) / mx
+
 /-- The overlay sliders of the panes that scroll, with their tracks and thumbs; empty without
 pixel geometry. -/
 def sliders (s : State) (l : Layout := layout s) : Array Slider := Id.run do
@@ -73,8 +93,12 @@ def sliders (s : State) (l : Layout := layout s) : Array Slider := Id.run do
     let y1 := rowY p ts pane l.sidebar.y r (r.h - min r.h 1) hdr + rh
     let t0 := rowY p ts pane l.sidebar.y r off hdr
     let t1 := rowY p ts pane l.sidebar.y r (off + len - min (off + len) 1) hdr + rh
+    -- a pane that scrolls by points: the thumb at its exact share of the position (rows and the
+    -- part of a row, `thumbY`), as VS Code's slider follows the pixel scroll position
+    let th := t1 - min t1 t0
+    let t0 := (thumbY s l pane (y1 - min y1 y0) th).map (y0 + ·) |>.getD t0
     out := out.push { pane, track := r, band := ⟨right - min right w, y0, w, y1 - min y1 y0⟩,
-                      thumb := ⟨right - min right w, t0, w, t1 - min t1 t0⟩ }
+                      thumb := ⟨right - min right w, t0, w, th⟩ }
   return out
 
 /-- The side bar's sash: the gap between its card and the editor card. -/

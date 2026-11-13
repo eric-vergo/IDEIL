@@ -24,11 +24,53 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
+/-! ### Recovery copies of large tabs, written by a task
+
+A tab over `recoveryTaskLines` lines takes longer to serialize and write than a frame (about 12 ms
+for 500,000 lines, 7 MB), so its copy is written by a task: the copy on disk is the previous one
+until the task ends. The writes form one chain (`recoveryWrites`): each starts when the one before
+it ended, so copies land in the order they were made, and every removal of a copy, and the read of
+File ▸ Restore from Recovery Copy, waits for the chain first (`waitRecoveryWrites`), so a write
+never lands after the removal of its copy. A quit waits for it too. -/
+
+/-- The bytes a save of tab `d` would write. -/
+def docDiskText (d : EditorDoc) : String :=
+  Document.fromLf d.doc.crlf (Document.serialize d.buf d.doc.finalNewline)
+
+/-- Above this many lines a tab's text for the recovery copy and the crash handler is serialized
+in a task, not in the frame. -/
+def recoveryTaskLines : Nat := 10000
+
+/-- The last recovery-copy write still running in a task, if any (the chain's end). -/
+initialize recoveryWrites : IO.Ref (Option (Task (Except IO.Error Unit))) ← IO.mkRef none
+
+/-- Wait until every recovery copy handed to a task is written. -/
+def waitRecoveryWrites : IO Unit := do
+  if let some t ← recoveryWrites.get then
+    discard <| IO.wait t
+    recoveryWrites.set none
+
+/-- Write the recovery copy `p` of tab `d` in a task, after the writes before it. -/
+def writeRecoveryLater (p : System.FilePath) (d : EditorDoc) : IO Unit := do
+  -- the task holds only the text it writes (what it holds is made shareable between threads when
+  -- the task starts, a pass over all of it), and serializes it itself (`lazyPure`)
+  let (buf, crlf, nl) := (d.buf, d.doc.crlf, d.doc.finalNewline)
+  let act : IO Unit := do
+    try
+      Ideil.Project.Recovery.write p
+        (← IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl))
+    catch _ => pure ()
+  let t ← match ← recoveryWrites.get with
+    | some prev => IO.bindTask prev fun _ => IO.asTask act
+    | none => IO.asTask act
+  recoveryWrites.set (some t)
+
 /-- After `p` was saved: its recovery copy goes, whoever wrote it (this session's, or an earlier
 session's that File ▸ Restore from Recovery Copy brought back): the saved file is newer, and a
 stale copy would be offered over it next time. -/
 def dropRecoveryOf (p : System.FilePath) : IO Unit := do
   let some r ← Ideil.Project.Recovery.path? p | return
+  waitRecoveryWrites
   if ← Ideil.Rt.IO.fileExists r then
     try Ideil.Rt.IO.remove r catch _ => pure ()
 
@@ -81,10 +123,6 @@ def openMessage (doc : Document) (extra : String) : IO String := do
   unless extra.isEmpty do parts := parts.push extra
   return "; ".intercalate parts.toList
 
-/-- The bytes a save of tab `d` would write. -/
-def docDiskText (d : EditorDoc) : String :=
-  Document.fromLf d.doc.crlf (Document.serialize d.buf d.doc.finalNewline)
-
 /-- Remove the recovery files this shell wrote whose tab is clean now (`all`: every
 one, on quit). -/
 def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
@@ -94,16 +132,17 @@ def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
     if d.doc.dirty then
       if let some rp ← Ideil.Project.Recovery.path? d.doc.path then
         dirtyCopies := dirtyCopies.push rp
-  let mut keep := #[]
-  for p in sh.recoverWritten do
-    let dirty := dirtyCopies.contains p
-    if dirty && !all then keep := keep.push p
-    else try Ideil.Rt.IO.remove p catch _ => pure ()
+  let (keep, gone) := sh.recoverWritten.partition fun p => dirtyCopies.contains p && !all
+  -- a copy a task is still writing is removed once written
+  unless gone.isEmpty do waitRecoveryWrites
+  for p in gone do
+    try Ideil.Rt.IO.remove p catch _ => pure ()
   return { sh with recoverWritten := keep }
 
 /-- When due, write the recovery copy (`Ideil.Project.Recovery`) of every dirty tab with a path
 (both shells; covers SIGKILL, which the terminal's signal handler cannot), and drop the ones of
-tabs that are clean again. -/
+tabs that are clean again. A tab over `recoveryTaskLines` lines gets its copy from a task
+(`writeRecoveryLater`). -/
 def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
   let some due := sh.recoverDue | return sh
   if now < due then return sh
@@ -115,7 +154,8 @@ def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
       d.doc.loadError.isNone do continue
     let some p ← Ideil.Project.Recovery.path? d.doc.path | continue
     try
-      Ideil.Project.Recovery.write p (docDiskText d)
+      if d.buf.lines.size > recoveryTaskLines then writeRecoveryLater p d
+      else Ideil.Project.Recovery.write p (docDiskText d)
       unless sh.recoverWritten.contains p do
         sh :=
           { sh with recoverWritten := sh.recoverWritten.push p }

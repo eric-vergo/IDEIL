@@ -74,16 +74,33 @@ def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.
 /-- `l` with its editor tiles' cells drawn moved up by the part of a row their tabs are scrolled
 by (`PxTile.dy`): `sub1` for the focused group's tile (`editor`), `sub2` for the other group's
 (`editor2`). -/
-def Layout.scrolledBy (l : Layout) (sub1 sub2 : Nat) : Layout :=
+def Layout.scrolledBy (l : Layout) (sub1 sub2 : Nat) (fixed1 fixed2 : Nat := 0) : Layout :=
   if sub1 == 0 && sub2 == 0 then l else
   { l with px := l.px.map fun p =>
       { p with tiles := p.tiles.map fun t =>
-          if t.name == "editor" then { t with dy := sub1 }
-          else if t.name == "editor2" then { t with dy := sub2 } else t } }
+          if t.name == "editor" then { t with dy := sub1, fixed := fixed1 }
+          else if t.name == "editor2" then { t with dy := sub2, fixed := fixed2 } else t } }
 
-/-- The part of a row a tab is scrolled by, as drawn: a text tab's `scrollSub`, 0 for the other
-kinds (they scroll by rows). -/
-def EditorDoc.subShown (d : EditorDoc) : Nat := if d.kind == .text then d.scrollSub else 0
+/-- `l` with its infoview tile's cells drawn moved up by `sub` hundredths of a point (the part of a
+row the infoview's body is scrolled by, `InfoviewState.subShown`). -/
+def Layout.infoScrolledBy (l : Layout) (sub : Nat) : Layout :=
+  if sub == 0 then l else
+  { l with px := l.px.map fun p =>
+      { p with tiles := p.tiles.map fun t =>
+          if t.name == "infoview" then { t with dy := sub } else t } }
+
+/-- Whether a tab of this kind scrolls by points with pixel chrome (VS Code's editor, diff editor
+and Markdown preview do): a text, diff or Markdown preview tab. The other kinds scroll by rows or
+not at all (Welcome scrolls by its own points, an image zooms, a web page scrolls itself). -/
+def EditorDoc.scrollsByPt (d : EditorDoc) : Bool :=
+  d.kind == .text || d.kind.isDiff || d.kind.isMarkdown
+
+/-- The part of a row a tab is scrolled by, as drawn: `scrollSub` for the kinds that scroll by
+points (`scrollsByPt`), 0 for the others. -/
+def EditorDoc.subShown (d : EditorDoc) : Nat := if d.scrollsByPt then d.scrollSub else 0
+
+/-- The rows at the top of a tab's text area that do not scroll: a Markdown preview's toolbar. -/
+def EditorDoc.fixedRows (d : EditorDoc) : Nat := if d.kind.isMarkdown then 1 else 0
 
 /-- Where every pane goes for the state's window size. In the terminal: `Layout.compute` over the
 cells. With pixel chrome: the point layout (`Layout.Points`) over the window's points, and the
@@ -103,7 +120,10 @@ def layout (s : State) : Layout :=
     |>.pxSidebar s.pxGeom
     |>.withPx s.pxGeom
     -- the editor tiles moved by the part of a row their tabs are scrolled by
-    |>.scrolledBy s.cur.subShown ((s.otherCur?.map (·.subShown)).getD 0)
+    |>.scrolledBy s.cur.subShown ((s.otherCur?.map (·.subShown)).getD 0) s.cur.fixedRows
+      ((s.otherCur?.map (·.fixedRows)).getD 0)
+    -- and the infoview's
+    |>.infoScrolledBy s.cur.info.subShown
   | none =>
   -- the gutter follows the line count, of the other group's tab too
   let go (p : LayoutPrefs) :=
@@ -335,9 +355,10 @@ def ensureVisible (s : State) : State :=
   let s := s.setScroll sl sc
   if p.line == sl && s.scrollSub > 0 then s.setScrollPos sl 0 else s
 
-/-- Whether the active tab scrolls by points: the GUI with pixel chrome and a text tab. The
-terminal UI and the other tab kinds scroll by whole rows. -/
-def pixelScroll (s : State) : Bool := s.pxGeom.isSome && s.cur.kind == .text
+/-- Whether the active tab scrolls by points: the GUI with pixel chrome and a text, diff or
+Markdown preview tab (`EditorDoc.scrollsByPt`). The terminal UI and the other tab kinds scroll by
+whole rows. -/
+def pixelScroll (s : State) : Bool := s.pxGeom.isSome && s.cur.scrollsByPt
 
 /-- The editor's row height in hundredths of a point (the cell height; 100 without pixel
 geometry). -/
@@ -369,7 +390,7 @@ def textRowOf (s : State) (m : Ideil.Term.Mouse) : Nat :=
     match p.tiles.find? fun t => t.name == "editor" && t.dy > 0 with
     | some t =>
       if (p.tileRect t).contains x y then
-        t.src.y + ((y - t.y) * 100 + t.dy) / max p.geom.cellH 1
+        t.src.y + p.tileRowAt t y
       else m.row
     | none => m.row
   | _, _ => m.row

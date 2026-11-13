@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.Reduce
 import Ideil.UI.KeyMap
 import Ideil.UI.VM.CellHit
+import Ideil.UI.PanelRows
 
 /-!
 # Find bar, panel tabs, diagnostics navigation, back / forward
@@ -546,12 +547,17 @@ def findPanelMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       let body := s.panelBody
       match m.kind with
       | .wheelUp | .wheelDown =>
-        -- the view moves, the selection stays (VS Code's lists)
+        -- the view moves, the selection stays (VS Code's lists); with pixel chrome by points
+        -- over the display rows (`panelWheelPt`), in the terminal by rows
+        if let some g := s.pxGeom then
+          let (d, s) := s.wheelRows .panelList m Wheel.unitsPerPt
+          -- the body holds fewer (22 point) rows than cells
+          let shown := match (layout s).px with
+            | some p => (PxPanel.bodyRect p).h / VsM.rowH
+            | none => max 1 (body * g.cellH / (VsM.rowH * 100))
+          some ({ s with panel := s.panelWheelPt d shown }, #[]) else
         let (d, s) := s.wheelRows .panelList m (s.wheelUnit (some VsM.rowH))
-        -- with pixel chrome the body holds fewer (22 point) rows than cells
-        let shown := match s.pxGeom with
-          | some g => max 1 (body * g.cellH / (VsM.rowH * 100)) | none => body
-        some ({ s with panel := s.panel.scrollList d n shown }, #[])
+        some ({ s with panel := s.panel.scrollList d n body }, #[])
       | .press =>
         if m.button != .left then none else
         -- the rows start under the button row (Work Queue, Sorries)

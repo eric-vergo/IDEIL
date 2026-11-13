@@ -56,6 +56,7 @@ import LeanTests.F12Round5
 import LeanTests.F3Round5
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
+import LeanTests.LargeFileKeys
 import LeanTests.R6F1Fixes
 import LeanTests.R6F5Fixes
 import LeanTests.R6F2Keys
@@ -76,6 +77,7 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
+import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.ProductBuild
@@ -94,6 +96,7 @@ import LeanTests.CellLayout
 import LeanTests.SessionPoints
 import LeanTests.PxEmbed
 import LeanTests.PixelScroll
+import LeanTests.PaneScroll
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
@@ -142,6 +145,8 @@ private def stateOf (text : String) (cols rows : Nat) : State :=
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  -- the large-file phase table only (`LeanTests/LargeFileKeys.lean`)
+  if (← IO.getEnv "IDEIL_LARGE_FILE_BENCH") == some "1" then LargeFileKeys.bench; return 0
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   -- TH14 begin
@@ -586,6 +591,7 @@ def main : IO UInt32 := do
   R6M1Math.run ck
   -- rendered math (LeanTests/R6M2Math.lean)
   R6M2Math.run ck
+  LargeFileKeys.run ck
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
@@ -659,6 +665,9 @@ def main : IO UInt32 := do
   -- FE12 begin
   PixelScroll.run ck  -- pixel scrolling in the editor
   -- FE12 end
+  -- FE13 begin
+  PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
+  -- FE13 end
   -- FE10 begin
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
@@ -694,6 +703,9 @@ def main : IO UInt32 := do
   -- TH14 begin
   ThProv.run ck  -- paint provenance's guards and codes (the rest: IDEIL_TH_ONLY=1)
   -- TH14 end
+  -- FX4 begin
+  LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
+  -- FX4 end
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
   -- TH5 end

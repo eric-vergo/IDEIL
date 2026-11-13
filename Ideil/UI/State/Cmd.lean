@@ -204,6 +204,10 @@ inductive AppJob where
   /-- **Remove** item `id`'s folder `path` to the Trash and drop its trust record
   (`Project.Library.remove`; answer: `AppMsg.libraryDone`). -/
   | libraryRemove (id : String) (path : System.FilePath)
+  /-- The syntactic outline (`Outline.symbols .lean`) of `lines`, text version `gen` of the tab of
+  `path`, computed in a task: a large file's scan does not hold up a frame (answer:
+  `AppMsg.leanOutline`). -/
+  | leanOutline (path : System.FilePath) (gen : Nat) (lines : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

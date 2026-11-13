@@ -44,6 +44,10 @@ tag := "api-Ideil.UI.VM.Hit-defs"
 
 {apiDecl Ideil.UI.VM.Hit.Map.pointAt?}
 
+{apiDecl Ideil.UI.VM.Hit.Map.surfaceAt?}
+
+{apiDecl Ideil.UI.VM.Hit.Map.nextRow}
+
 {apiDecl Ideil.UI.VM.Hit.Map.cellAt?}
 
 {apiDecl Ideil.UI.VM.Hit.Map.actionAt?}
