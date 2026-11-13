@@ -36,5 +36,18 @@ Branch `wt-tr15` in `../IDEIL-wt-tr15`, from `3f84b1a8`. Model: Opus. Specificat
       3557 / 3152 µs, start 4357 / 4165 µs, middle 3509 / 3591 µs (unchanged within noise)
 - [x] 6. Guide (Files: Quitting, Recovery of Unsaved Changes; Settings; Environment; Terminal), architecture
       (Shell, Project), FEATURES, coverage, BUGS, PURITY + chapter, API pages
-- [ ] 7. VS Code observed (`run.sh hotexit`), decision file
-- [ ] 8. Quick gate; main merged; rebuild; own tests again
+- [x] 7. VS Code observed (`run.sh hotexit`, results `/tmp/tr15-vscode/hotexit.json`, guard clean), decision file
+- [x] 8. Quick gate (QA PASS); main merged twice (TH16, BP4, TX4 among others; BUGS rows of both sides; the GUI test
+      main's `maxRecDepth`; the AppJob sample count 59; `manual/` and `proofs/` got the root's `leantex` checkout,
+      as BP4 did); rebuilt `--wfail` with every executable; own tests again (61 stub checks, 41 pty tests, the five
+      `t1b.sh` flows, fuzz); `qa.sh --quick` on the merged head: `QA PASS (quick, 432s)` (`engine-unit` and
+      `th-provenance` on their retry under load)
+
+## Not run
+
+`bash scripts/accept.sh` (the round's end batch), the golden suite, the full `t1b.sh` list, a real power cut, a real
+log-out or restart of macOS, VS Code's restricted mode.
+
+## State
+
+Done; handed back for landing.
