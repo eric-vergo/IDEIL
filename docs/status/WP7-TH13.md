@@ -12,3 +12,9 @@ Spec: the theme designer's architecture record (sections 4.1, 8.1, 11 "TH13"). D
 - [x] 3. `LeanTests/ThScenes.lean` (acceptance checks), registered in the stub suite.
 - [x] 4. Docs: decision file, architecture chapter, FEATURES row, API pages.
 - [ ] 5. Gate (`--wfail`, own tests, `qa.sh --quick`), main merged.
+
+## Gate
+
+- `bash scripts/qa.sh --quick` on `wt-th13` before the merge of main: first run `QA FAIL` (`docs`: the
+  themes chapter did not import the scene modules; `api`: pages stale after the last edits), fixed;
+  second run `QA PASS (quick, 149s)`, every stage ok, none retried.
