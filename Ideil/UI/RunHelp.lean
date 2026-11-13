@@ -13,7 +13,9 @@ import Ideil.Core.Version
   shell finds the built site with `Project.Docs.locate` and serves it with `Project.Serve` under
   the key `docs`, so it runs beside a served blueprint). The answer (`AppMsg.docsServed`) opens
   the site in a web tab (reused when one already shows it); the terminal shows it in the
-  standalone viewer (`AppJob.viewerOpen`), else the browser, as Blueprint: Open does.
+  standalone viewer (`AppJob.viewerOpen`), else the browser, as Blueprint: Open does. While a web
+  tab shows the manual (`docsTab?`), the command brings that tab forward on the page it shows. The
+  activity bar's Documentation item (`PxSide.Item.docs`) runs the same command.
 * **Help: Key Reference** is the key reference (`Command.help`, alias `helpKeys`; F1's palette
   entry), run by `RunCore`.
 * **Help: About IDEiL** (`helpAbout`) shows the product line and the version. On macOS the Help
@@ -35,15 +37,23 @@ end RunHelp
 
 namespace State
 
-/-- Help: Documentation (see the module doc). -/
+/-- The web tab showing the manual (its `site` is the served manual's URL), if one is open. -/
+def docsTab? (s : State) : Option WebTab := do
+  let u ← s.site.docsUrl?
+  s.webTabs.find? (·.site == u)
+
+/-- Help: Documentation and the activity bar's Documentation item (see the module doc). -/
 def helpDocs (s : State) : State × Array Cmd :=
-  (s.withMessage "Opening the IDEiL documentation…", #[.io .serveDocs])
+  match s.docsTab? with
+  | some w => s.activateWebTab w.id none
+  | none => (s.withMessage "Opening the IDEiL documentation…", #[.io .serveDocs])
 
 /-- `AppMsg.docsServed`: open the manual at `url`, or say why there is none. -/
 def docsServedMsg (s : State) (url? : Option String) (err : String) : State × Array Cmd :=
   match url? with
   | none => s.say err
   | some u =>
+    let s := { s with site := { s.site with docsUrl? := some u } }
     if s.isGui then s.openWebTab u RunHelp.docsTitle (reuse := (·.url.startsWith u)) (site := u)
     else (s.withMessage s!"Opening the documentation viewer: {u}", #[.io (.viewerOpen u)])
 
