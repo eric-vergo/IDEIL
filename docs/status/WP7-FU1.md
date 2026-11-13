@@ -2,17 +2,46 @@
 
 Branch `wt-fu1` (worktree `../IDEIL-wt-fu1`), cut from `e5c2be6d`. Model: Opus.
 Spec: the task brief (no PLAN-7 block yet); owner decisions 36/47 (web tabs) and 48 (wheel).
-Preconditions FE5 and TR3 merged on main (`/tmp/ideil-merged/`).
+Preconditions FE5 and TR3 merged on main (`/tmp/ideil-merged/`). Decision file:
+`docs/decisions/WP7-FU1-follow-ups.md`.
 
 ## Steps
 
-- [ ] 0. Worktree, status file
-- [ ] 1. Tests first (five changes), parent failures recorded
-- [ ] 2. Wheel over the unfocused group scrolls it without moving focus, caret, selection
-- [ ] 3. Option-wheel × 5 in the terminal
-- [ ] 4. Trackpad factor 1.25
-- [ ] 5. `WebLocation.shown` percent-decodes path and fragment for display
-- [ ] 6. Status messages show the site path; `f5_web_interrupt.txt` repaired
-- [ ] 7. Docs (guide, architecture, FEATURES, BUGS, decision), API pages
-- [ ] 8. Gate: build `--wfail`, test executables, own tests, `qa.sh --quick`
+- [x] 0. Worktree, status file
+- [x] 1. Tests first (`9c…` "tests first" commit): on the parent code `ideil-gui-test` gave
+      3249 passed, **20 failed** — exactly the new and changed checks (the five changes)
+- [x] 2. Wheel over the unfocused group scrolls it in place (`RunSplit.splitMouse`: swapped groups)
+- [x] 3. Option-wheel × 5 in the terminal (scrollback and alternate-screen keys)
+- [x] 4. Trackpad factor 1.25 (`Wheel.trackpadPct`; wheel units now 1/600 pt so nothing drifts)
+- [x] 5. `WebLocation.shown` percent-decodes path and fragment for display (`forDisplay`)
+- [x] 6. Status messages show the site path (`State.siteShown`); `f5_web_interrupt.txt` repaired
+- [x] 7. Docs (guide: Files, Window, Blueprint; architecture: Gui, GuiWeb), FEATURES rows, BUGS
+      rows QA10-FU101…103, decision file, API pages
+- [ ] 8. Gate: `qa.sh --quick`
 - [ ] 9. Main merged, rebuild, own tests
+
+## Evidence
+
+- `ideil-gui-test`: parent (tests only) 3249 passed, 20 failed; branch 3269 passed, 0 failed.
+  `ideil-test` 1073 passed, 0 failed. `lake build --wfail` clean.
+- GUI flows, hidden instances: `bash tests/gui/t1b.sh /tmp/fu1-t1b interrupt gate web` PASS
+  (`f5_web_interrupt` 19 expects); `gui-smoke.sh --flow` split, dialogs, image, v5_tabs exit 0.
+- The repaired flow's new check catches the old script: the old root-absolute navigation with the
+  new `expect page 1 count .node != 0` fails at step 18 (`got: 0`, the server's 404 text).
+- Wheel traces (`docs/qa/round8/wheel/fu1/`, `run.sh` scenarios under the timing lock, load
+  72–80, so frame counts are not comparable; distances are):
+
+  | Scenario | FE5 after | FU1 |
+  |---|---|---|
+  | `wheel-notch` (40 notches) | 2,000 pt, 50.0 a step | 2,000 pt, 50.0 a step |
+  | `wheel-precise` (100 × 1 pt) | 100 pt, 10.0 a step | 125 pt, 12.5 a step |
+  | `wheel-trackpad` (72 deltas, 180.7 pt) | 180.7 pt | 225.88 pt (180.7 × 1.25) |
+
+  posted = delivered in every run. The owner's hand check now expects `travel_per_step` 12.5 for
+  the trackpad (FE5's status, hand checks).
+
+## Not verified
+
+- A real trackpad against VS Code (the 1.25 figure is inferred from VS Code's source).
+- A real wheel over the other group of a visible window (the hidden runs and the stub cover the
+  reducer path; AppKit routing is FE5's hand check).
