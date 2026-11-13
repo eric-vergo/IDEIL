@@ -126,8 +126,8 @@ controls below U+0020 and DEL become spaces, those from U+0080 to U+009F become 
 bidirectional and invisible characters of {name}`Ideil.Core.Invisible.kind?` their one-cell
 marker), so no text in a cell, whoever wrote it, can send a control sequence to the terminal or
 change the direction of the row. {name}`Ideil.Term.charWidth` gives those characters one cell, and
-the VT emulator of the terminal panel drops them, as terminals that give them no width do. The shell writes
-that string with a single `putStr` and a flush
+the VT emulator of the terminal panel drops them, as terminals that give them no width do. The
+shell writes that string with a single `putStr` and a flush
 ({name}`Ideil.Term.Ansi.write`), so a frame never appears half-drawn.
 
 ```lean (name := termAnsiEx)

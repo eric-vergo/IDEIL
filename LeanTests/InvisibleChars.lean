@@ -143,7 +143,8 @@ def charChecks (check : Check) : IO Unit := do
   check "Invisible: the bidirectional controls" (bidi.all (kindOf · == some .bidi))
     s!"{bidi.filter (kindOf · != some .bidi)}"
   check "Invisible: the invisible format characters"
-    (invisible.all (kindOf · == some .invisible)) s!"{invisible.filter (kindOf · != some .invisible)}"
+    (invisible.all (kindOf · == some .invisible))
+    s!"{invisible.filter (kindOf · != some .invisible)}"
   check "Invisible: their neighbours are not flagged" (plain.all (kindOf · == none))
     s!"{plain.filter (kindOf · != none)}"
   let all := bidi ++ invisible
@@ -152,7 +153,8 @@ def charChecks (check : Check) : IO Unit := do
     s!"{all.filter fun n => charWidth (Char.ofNat n) != 1}"
   check "Invisible: safeChar shows the marker"
     (bidi.all (fun n => Screen.safeChar (Char.ofNat n) == '⇄') &&
-      invisible.all (fun n => Screen.safeChar (Char.ofNat n) == '▯') && Screen.safeChar 'a' == 'a') ""
+      invisible.all (fun n => Screen.safeChar (Char.ofNat n) == '▯') &&
+      Screen.safeChar 'a' == 'a') ""
   check "Invisible: describe" (Invisible.describe '\u202E' == "U+202E RIGHT-TO-LEFT OVERRIDE" &&
     Invisible.describe '\uFEFF' == "U+FEFF ZERO WIDTH NO-BREAK SPACE")
     (Invisible.describe '\u202E')
