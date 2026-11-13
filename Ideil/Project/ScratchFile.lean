@@ -10,9 +10,10 @@ import Ideil.Project.ConfigDir
 
 `~/.config/ideil/scratch` holds the scratchpad's command history: one command per line, oldest
 first, at most `histMax` (200); a newline inside a command (code put there by a book's
-"Open in Scratchpad" link) is written as U+2028 LINE SEPARATOR and read back as a newline. `IDEIL_SCRATCH_HISTORY=<path>` uses another file,
-`IDEIL_SCRATCH_HISTORY=off` reads and writes nothing (the pty harness, the GUI drive script and
-the test bundle default); the test executables set `disabled`. Read by the shell's
+"Open in Scratchpad" link) is written as U+2028 LINE SEPARATOR and read back as a newline.
+`IDEIL_SCRATCH_HISTORY=<path>` uses another file, `IDEIL_SCRATCH_HISTORY=off` reads and writes
+nothing (the pty harness, the GUI drive script and the test bundle default); the test executables
+set `disabled`. Read by the shell's
 `AppJob.loadScratchHistory` when the scratchpad is first opened, written by
 `AppJob.saveScratchHistory` after every command (tiny, synchronous).
 -/

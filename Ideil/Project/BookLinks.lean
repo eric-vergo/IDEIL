@@ -19,9 +19,9 @@ sets on every page it shows.
 
 The code of a block is its text with the tags dropped, what Verso puts inside a block that is not
 code left out (`hiddenClasses`: the hover boxes with an example's messages, the tactic states),
-and the character references decoded. A block whose code is empty or longer than `Scratch.linkMaxBytes` gets no
-link. Rewriting a page twice changes nothing the second time (a page with the style already in
-it is returned as it is).
+and the character references decoded. A block whose code is empty or longer than
+`Scratch.linkMaxBytes` gets no link. Rewriting a page twice changes nothing the second time (a
+page with the style already in it is returned as it is).
 
 The scan works on the page's UTF-8 bytes: every delimiter it looks for is ASCII, so a match never
 splits a character. Pure; the executable `ideil-book-links` (`manual/BookLinks.lean`) walks a
