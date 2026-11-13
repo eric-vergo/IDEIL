@@ -51,7 +51,9 @@ def run (check : Check) : IO Unit := do
       "V3 frame: tiles = the layout's but those drawn by ops (6 numbers each), a tiles marker \
             after the cards, no cell decorations"
     -- the editor tiles that show a row in part are drawn by ops (`PxFrame.scrolledOps`)
-    (scr.tiles.size == 6 * ((PxFrame.tiles s).filter (!PxFrame.scrolled ·)).size &&
+    -- (all of them by ops: one empty tile, so the frame still has a pixel layout)
+    (scr.tiles.size == 6 * max 1 ((PxFrame.tiles s).filter (!PxFrame.scrolled ·)).size &&
+     scr.tiles.size > 0 &&
      scr.decos.isEmpty &&
      (scr.chrome.findIdx? (· == .tiles)).any (· ≥ 2) && scr.chrome[0]? ==
      some (.rect 0 0 1440 900 (s.theme.get .titleBar).bg)) ""

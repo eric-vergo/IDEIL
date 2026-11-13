@@ -326,6 +326,10 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   let tileNums := shown.foldl (init := #[]) fun a t =>
     a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
   let tileNums := placed.foldl (fun a (e, r) => a ++ embedTiles e r) tileNums
+  -- an empty tile list means a frame without a pixel layout (the whole grid at the origin): when
+  -- every tile is drawn by ops (an editor showing a row in part, alone), one empty tile says there
+  -- is a layout
+  let tileNums := if tileNums.isEmpty then #[0, 0, 0, 0, 0, 0] else tileNums
   let scrolledRun := ts.flatMap fun t =>
     if scrolled t then scrolledOps p t (cut { t with dy := 0 }) else #[]
   let under := cardOps s p ++ scrolledRun ++
