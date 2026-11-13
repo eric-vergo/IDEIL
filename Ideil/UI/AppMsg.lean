@@ -156,6 +156,10 @@ inductive AppMsg where
   /-- The terminal answered the start-up colour query (`Ideil.Term.ColorQuery`): its default
   foreground and background and 16 palette entries as palette words, an unanswered entry 0. -/
   | termColors (words : Array UInt32)
+  /-- The GUI read the system's appearance, `light` or dark, and it changed (or was read for
+  the first time): while the theme follows the macOS appearance the matching theme is applied
+  (`State.followSystem`). -/
+  | appearance (light : Bool)
   -- workspace trust (`Ideil/UI/RunTrust.lean`)
   /-- `AppJob.checkTrust`: the subjects of the path asked about and their levels. -/
   | trustChecked (info : TrustInfo)

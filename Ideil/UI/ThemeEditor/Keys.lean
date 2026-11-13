@@ -738,6 +738,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .openThemeEditor => some s.openThemeEditor
   | .resetTheme => some (s.applyTheme s.darkPreset)
   | .saveTheme => if s.cur.kind == .themeEditor then some s.saveThemeEd else none
+  | .themeFollowMac => some s.followMacCmd
   | _ => none
 
 end ThemeEditor

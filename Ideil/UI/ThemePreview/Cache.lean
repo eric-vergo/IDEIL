@@ -17,6 +17,7 @@ state (`Ideil/UI/ColorPicker.lean`) can hold it:
 - `Key`, `ReachKey`: what the visible frame and the selection's reach were made from;
 - `Port`: the visible scene, built once per scene and size, reached through closures over the
   built state (the record's opaque handle: the closures' types name no `State`);
+- `OtherView`: the Pair view's second preview, the scene in the other mode;
 - `Cache`: the visible frame, its decoded map, the owner column once the owner job returns, the
   measured pairs of every scene once the pair job returns, their scores under the edited theme,
   and the selection's reach.
@@ -156,6 +157,21 @@ structure Cache where
   /-- Where the selection paints in the visible scene: the merged boxes of the elements that change
   when it alone is nudged (`Paint.diffBoxes`). -/
   reach : Option (ReachKey × Array Paint.Box) := none
+
+/-- The Pair view's second preview: the visible scene themed with the other mode, drawn at the
+same size. -/
+structure OtherView where
+  /-- What it was made from: the other mode's spec digest mixed with the scene, size and front
+  end. -/
+  key : UInt64
+  /-- Its mode. -/
+  mode : ThemeRules.ThemeMode
+  /-- The frame as its front end draws it (palette-relative colours kept). -/
+  frame : Screen
+  /-- The frame resolved with the other mode's own palette (the GUI: the embed; the GUI drawn in
+  cells: the cells copied); the terminal keeps `frame`'s colours, which its palette draws. -/
+  shown : Screen
+deriving Inhabited
 
 instance : Inhabited Cache :=
   ⟨{ key := default, frame := Screen.blank 0 0, map := default, mapKeys := (0, 0), shape := 0 }⟩

@@ -22,7 +22,9 @@ Commands: `colorTheme` (a quick pick of the presets, plus "Custom (theme.conf)" 
 was read), `saveTheme` (`Cmd.io (.saveTheme spec)`, answered by `AppMsg.themeSaved`),
 `resetThemeDark`, `themeLight`, `themeDark16`, `themeCustom`, `themeDarkPlus`, `themeDarkModern`,
 `themeLight2026`, and IDEiL's own presets `themeIdeilDark`, `themeIdeilLight` (derived from
-`ThemeRecipe.ideil`, listed after VS Code's).
+`ThemeRecipe.ideil`, listed after VS Code's). In the GUI the pick ends with "Follow macOS
+appearance" (`themeFollowMac`, `State.followMacCmd`); while it is on, the pick's title names the
+present appearance and a theme picked becomes the theme for it (`applyTheme`, as VS Code).
 -/
 
 namespace Ideil.UI
@@ -49,8 +51,20 @@ def initTheme (s : State) (caps : Ideil.Term.Ansi.Caps) : State :=
   let s := { s with caps }
   s.setTheme (s.themeStart?.getD s.darkPreset)
 
-/-- `setTheme` from a command: a message and a full repaint. -/
+/-- The mode of the system's appearance while following it: the appearance last read, else the
+theme's own mode. -/
+def followMode (s : State) : ThemeRules.ThemeMode :=
+  match s.sysLight? with
+  | some light => if light then .light else .dark
+  | none => ThemeRecipe.modeOfSpec s.themeSpec
+
+/-- `setTheme` from a command (a theme picked by hand): a message and a full repaint. While the
+theme follows the macOS appearance the theme becomes the one for the present appearance (as VS
+Code's theme pick sets `workbench.preferredDarkColorTheme` or `…LightColorTheme` while
+`window.autoDetectColorScheme` is on). -/
 def applyTheme (s : State) (sp : ThemeSpec) : State × Array Cmd :=
+  let s := if s.themeFollow.on then
+    { s with themeFollow := s.themeFollow.set s.followMode (.spec sp) } else s
   ({ s.setTheme sp with message := s!"Color theme: {sp.name}" }, #[.redraw])
 
 /-- The Color Theme list: one item per preset (and the file's spec), the current one marked. -/
@@ -76,12 +90,17 @@ def themePickItems (s : State) : Array PickItem :=
    | some sp =>
      #[{ label := "Custom (theme.conf)", detail := cur sp, action := .command .themeCustom }]
    | none => #[]) ++
-  #[{ label := "Edit theme…", detail := "Color Theme Editor", action := .command .openThemeEditor }]
+  #[{ label := "Edit theme…", detail := "Color Theme Editor", action := .command .openThemeEditor }] ++
+  (if s.isGui then
+    #[{ label := "Follow macOS appearance", detail := if s.themeFollow.on then "on" else "off",
+        action := .command .themeFollowMac }] else #[])
 
 /-- `s` with the Color Theme pick open, its selection on the theme in use. -/
 def openThemePick (s : State) : State :=
   let q := ({ mode := .symbols, symbols := s.themePickItems, gui := s.isGui,
-              titleOverride? := some "Color Theme (Enter applies, Esc closes)" } :
+              titleOverride? := some (if s.themeFollow.on then
+                s!"Color Theme for the macOS {s.followMode.key} appearance (Enter applies, Esc closes)"
+                else "Color Theme (Enter applies, Esc closes)") } :
                 QuickPickState).refresh
   -- the selection starts on the theme in use
   let q :=
