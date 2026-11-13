@@ -746,3 +746,12 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | QA10-FU102 | P3 | **fixed (FU1, `WebGate` "messages: …")**. Status messages about IDEiL's own sites ("Opening …", "Cannot load …", "Blueprint served at …", Open in Browser, the terminal's viewers) show the whole address with the server's token while the toolbar shows the site path | Help ▸ Documentation, or Blueprint: Open | the message names the page as the toolbar does (`/`, `/Chapter-One/`) | `Opening http://127.0.0.1:<port>/<token>/` | `LeanTests/WebGate.lean` part 5 |
 | QA10-FU103 | P3 | **fixed (FU1)**. The scripted flow `tests/gui/f5_web_interrupt.txt` navigated with root-absolute addresses (`location.href='/Chapter-One/'`), which leave the site under the server's token and load the server's 404 text; the flow still passed because it only checked that no load failed | `bash tests/gui/t1b.sh <out> interrupt` with the old script and an added `expect page 1 count .node != 0` | each navigation reaches a page of the site | step 18: `page 1 count .node` is 0 (the 404 text) | the repaired flow checks `.node` after every navigation |
 <!-- FU1 end -->
+<!-- TX9 begin -->
+
+## Round 7: TX9 (comments inside attributes, SCALE-PNT-5)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TX901 | P1 | **fixed (TX9: the attribute scan gives a comment inside the brackets its own span, `State.blockComment`'s `attr` field carries it over lines; `LeanTests/AttrMath.lean`; `docs/decisions/WP7-TX9-attribute-comments.md`)**. A docstring inside an attribute (`@[blueprint (statement := /-- … -/)]`) is neither coloured as a comment nor previewed as math | open `docs/research/round7/s1/math_attr_repro.txt` as a `.lean` file with the preview on | the formulas of theorems `d` and `e` rendered, their docstrings in the comment colour | 2 of 4 docstrings render; the whole `@[…]` in the attribute colour | `docs/research/round7/SCALE-PNT.md` row SCALE-PNT-5, `docs/research/round7/s1/math_attr_repro.jpg` |
+| QA10-TX902 | P2 | **fixed (TX9, `AttrMath` "brackets inside the docstring …", "brackets and comment openers in a string …")**. Brackets inside a string or a comment within an attribute count for its depth, so `$[a, b]$` in a docstring or `"use [x"` in a string ends the attribute early or keeps it open over the following lines | `@[deprecated "a [b"] def x := 1` | the attribute ends at its `]` | the following code coloured as attribute | `LeanTests/AttrMath.lean` |
+<!-- TX9 end -->

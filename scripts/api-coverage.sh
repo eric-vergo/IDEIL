@@ -19,7 +19,10 @@
 # the module docstrings in the sources (the one-line summaries of the index pages are their
 # `# Title`s), the Architecture chapters (manual/Manual/Architecture/*.lean: a chapter that names a
 # module in backticks covers it, as scripts/docs-coverage.sh reads it; the module's page links
-# back to it), the allow-list manual/api-allow.txt, and the `--help` text of the three programs.
+# back to it), the allow-list manual/api-allow.txt, the `--help` text of the three programs, and
+# the index of the theorems about each module, manual/proved.tsv (written by
+# scripts/proofs-check.sh --update; a module with theorems gets a line linking the manual's chapter
+# Proved Properties).
 # Output: manual/Manual/Api.lean (the part page: the layers), manual/Manual/Api/Layer/<Layer>.lean
 # (one index page per layer: its modules with their summaries), manual/Manual/Api/<module path>.lean
 # (one page per importable module: `{apiModule}`, then `{apiDecl}` per public declaration in source
@@ -266,12 +269,26 @@ for r in rows:
 problems = []
 stats = {"modules": 0, "decls": 0, "blocks": 0, "pending_modules": 0, "pending_missing": 0}
 
+# the theorems about each module (manual/proved.tsv, written by scripts/proofs-check.sh --update):
+# module -> {(proofs module, its title): [theorem, ...]}
+proved = {}
+if os.path.exists(os.path.join("manual", "proved.tsv")):
+    for line in open(os.path.join("manual", "proved.tsv"), encoding="utf-8").read().splitlines():
+        f = line.split("\t")
+        if len(f) == 4 and not line.startswith("#"):
+            proved.setdefault(f[0], {}).setdefault((f[1], f[2]), []).append(f[3])
+
 def context_line(mod, path):
     parts = [f"*Layer:* {{ref \"api-layer-{layer_of[mod].lower()}\"}}[{layer_of[mod]}]"]
     ch = chapters_of(mod)
     if ch:
         parts.append("*Architecture:* " + ", ".join(f'{{ref "{t}"}}[{esc(n)}]' for t, n in ch))
-    return " · ".join(parts) + "\n\n"
+    line = " · ".join(parts) + "\n\n"
+    if mod in proved:
+        line += "*Proved properties:* " + "; ".join(
+            f'{{ref "proved-{pm}"}}[{esc(t)}] (' + ", ".join(f"`{n}`" for n in ns) + ")"
+            for (pm, t), ns in sorted(proved[mod].items())) + "\n\n"
+    return line
 
 def module_page(mod, path):
     rs = by_module.get(mod, [])
