@@ -1,0 +1,42 @@
+# queries.txt on /tmp/pnt7-fe15 (ms since launch; probe lines and expects)
+    901 expect ok: tab = README.md
+    925 expect ok: overlay ~ pick
+    976 expect ok: search ~ riemannZeta
+   5682 expect ok: search !~ running
+   5682 probe search	riemannZeta 1341 case=smart word=false regex=false
+   5753 expect ok: overlay ~ pick
+   5886 expect ok: search ~ zeta
+   9885 expect ok: search !~ running
+   9885 probe search	zeta 3606 case=smart word=false regex=false
+   9901 expect ok: overlay ~ pick
+  10167 expect ok: search ~ ζ
+  13090 expect ok: search !~ running
+  13090 probe search	ζ 729 case=smart word=false regex=false
+  13105 expect ok: overlay ~ pick
+  13161 expect ok: search ~ simp
+  17989 expect ok: search !~ running
+  17989 probe search	simp 9636 case=smart word=false regex=false
+  18023 expect ok: overlay ~ pick
+  18067 expect ok: search ~ ‖·‖
+  20462 expect ok: search !~ running
+  20462 probe search	‖·‖ 6 case=smart word=false regex=false
+  20510 expect ok: overlay ~ pick
+  20611 expect ok: search ~ \chapter
+  23879 expect ok: search !~ running
+  23879 probe search	\chapter 10 case=smart word=false regex=false
+  24438 expect ok: overlay ~ pick
+  24481 expect ok: search ~ term
+  29769 expect ok: search !~ running
+  29769 probe search	term 389 case=smart word=true regex=false
+  31069 expect ok: overlay ~ pick
+  31153 expect ok: search ~ (theorem|lemma)\s+\w*[Zz]eta
+  34638 expect ok: search !~ running
+  34638 probe search	(theorem|lemma)\s+\w*[Zz]eta 265 case=smart word=false regex=true
+  34721 expect ok: overlay ~ pick
+  34900 expect ok: search ~ ^theorem\s
+  37871 expect ok: search !~ running
+  37871 probe search	^theorem\s 3954 case=smart word=false regex=true
+  37937 expect ok: overlay ~ pick
+  38043 expect ok: search ~ \$[^$]+\$
+  41036 expect ok: search !~ running
+  41036 probe search	\$[^$]+\$ 6808 case=smart word=false regex=true

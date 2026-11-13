@@ -84,6 +84,7 @@ import LeanTests.ResizeScroll
 import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.DocsButton
+import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
 import LeanTests.R6B5aHit
@@ -578,6 +579,7 @@ def main : IO UInt32 := do
   -- FE8 begin
   SplitViewTests.run ck  -- VS Code's split-view layout, its properties
   -- FE8 end
+  SearchScaleTests.run ck  -- search box and pickers at scale
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   -- TX9 end

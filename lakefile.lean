@@ -579,6 +579,9 @@ test_libs
   -- FE8 begin
   | SplitViewTests SplitView  -- VS Code's split-view layout and its properties
   -- FE8 end
+  -- FE15 begin
+  | SearchScaleTests SearchScale  -- search box and pickers at scale
+  -- FE15 end
   -- FE7 begin
   | SpawnClassTests SpawnClass  -- the classes of builds, workers and threads (`ideil-engine-test`)
   -- FE7 end
