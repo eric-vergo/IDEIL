@@ -389,6 +389,17 @@ current spec ({name}`Ideil.UI.Paint.Pair.ratio`), so a colour edit that changes 
 drawing. Where an edit of a slot shows is measured, not read from owners: the scene is drawn with
 that slot alone nudged ({name}`Ideil.UI.Paint.nudge`) and diffed ({name}`Ideil.UI.Paint.diffBoxes`).
 
+A side the terminal draws in its own colours (`termDefault`, `termAnsi`, and in the terminal a
+slot whose value is the default or one of the 16 entries) has a colour only when the terminal
+answered the start-up query ({ref "arch-term-input"}[Input Decoding]): `State.termColors?` holds
+its default foreground and background and 16 entries as palette words, an unanswered entry 0, and
+the designer passes it to {name}`Ideil.UI.Paint.Pair.ratio` as `term?` in the terminal only
+({name}`Ideil.UI.ThemeEditor.renditionTerm`). The pair scoring in `kick` folds it into the key the
+ratios were scored under, so the answer re-scores every pair when it arrives, and notes whether
+any ratio exists only thanks to it ({name}`Ideil.UI.Paint.Pair.termMeasured`); the card, the probe
+line and the toolbar then mark those figures {name}`Ideil.UI.ThemeEditor.termMark`. Without an
+answer they stay not measurable.
+
 The editor's information diagnostic recolours the cells whose foreground no earlier layer set (no
 token colour, abbreviation or formula error), by where the colour came from rather than by
 comparing it with the editor text's, so a token coloured exactly as the text keeps its colour and

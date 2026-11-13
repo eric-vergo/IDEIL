@@ -492,6 +492,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.command c) => s.menuCommand c  -- the macOS menu bar
   | .app (.themeSaved ok f) => s.themeSavedMsg ok f  -- names the path written
   | .app (.signalQuit sig) => ({ s with message := s!"Quitting on signal {sig}" }, #[.quit])
+  -- the terminal's colours, for the theme designer's contrast figures
+  | .app (.termColors ws) => ({ s with termColors? := some ws }, #[.redraw])
   | .app (.configSaved ok f) => s.configSavedMsg ok f
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n
   | .app (.backupsLoaded r items bad) => s.backupsLoadedMsg r items bad

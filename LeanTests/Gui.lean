@@ -112,6 +112,7 @@ import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
 import LeanTests.ThDesigner
+import LeanTests.ThTermColors
 import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
 import LeanTests.ThCompose
@@ -163,6 +164,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
       IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
       return some (if res.failed == 0 then 0 else 1)
     ThProv.runAll ck
+    -- TH16 begin
+    ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
+    -- TH16 end
     -- TH5 begin
     ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
@@ -750,6 +754,9 @@ def main : IO UInt32 := do
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
   -- TH5 end
+  -- TH16 begin
+  ThTermColors.run ck  -- the terminal's colours: query, parser, decoder, scoring
+  -- TH16 end
   -- TH5b begin
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
   -- TH5b end

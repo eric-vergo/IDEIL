@@ -135,13 +135,15 @@ GUI drawn in cells, none for the terminal's (which never resolves). -/
 def renditionPal (s : State) : Array UInt32 :=
   if s.frontEnd == .terminal then #[] else ThemePalette.ofTheme s.theme
 
+/-- A mark's ink on its surface as a pair. -/
+def markPair? (s : State) (mk : Paint.Mark) : Option Paint.Pair := do
+  let fg ← mk.fg?
+  return { fg, bg := mk.bg, role := mk.role, scene := s.cur.themeEd.scene, place := ⟨0, 0, 0, 0⟩,
+           where_ := "", count := 1 }
+
 /-- The ratio of a mark's ink on its surface under the edited theme (`none`: not measurable). -/
 def markRatio? (s : State) (mk : Paint.Mark) : Option Float := do
-  let fg ← mk.fg?
-  let p : Paint.Pair :=
-    { fg, bg := mk.bg, role := mk.role, scene := s.cur.themeEd.scene, place := ⟨0, 0, 0, 0⟩,
-      where_ := "", count := 1 }
-  p.ratio s.themeSpec (renditionPal s)
+  (← markPair? s mk).ratio s.themeSpec (renditionPal s) (renditionTerm s)
 
 /-- The probe line's text for scene cell (`x`, `y`): what paints it, the surface, the ratio and
 its target; `b` (`probeBg`) describes the background. -/
@@ -159,8 +161,12 @@ def probeText (s : State) (x y : Nat) : String :=
       let fg := mk.fg?.getD mk.bg
       let on := s!" · on {paintText mk.bg}"
       let rev := if reversed then " · reversed" else ""
+      let viaTerm := (markPair? s mk).any fun p =>
+        p.termMeasured s.themeSpec (renditionPal s) (renditionTerm s)
       let r := match markRatio? s mk with
-        | some r => s!" · {verdict r mk.role.target} target {ratioText mk.role.target}"
+        | some r =>
+          s!" · {verdict r mk.role.target} target {ratioText mk.role.target}" ++
+            (if viaTerm then s!" · {termMark}" else "")
         | none => " · not measurable"
       s!"{paintText fg}{rev}{on}{r} · {region}"
   | _, _ => ""

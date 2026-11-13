@@ -420,6 +420,9 @@ pending	Theme designer in pixels	theme-editor
 # TH15 begin
 pending	Theme designer's preview composed in the GUI	theme-editor
 # TH15 end
+# TH16 begin
+pending	Terminal colours	theme-editor
+# TH16 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp

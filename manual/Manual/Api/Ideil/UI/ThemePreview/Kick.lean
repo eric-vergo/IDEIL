@@ -48,6 +48,8 @@ tag := "api-Ideil.UI.ThemePreview.Kick-defs"
 
 {apiDecl Ideil.UI.ThemePreview.score}
 
+{apiDecl Ideil.UI.ThemePreview.termFor}
+
 {apiDecl Ideil.UI.ThemePreview.seedChannels}
 
 {apiDecl Ideil.UI.ThemePreview.nudged}
