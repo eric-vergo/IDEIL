@@ -238,10 +238,10 @@ the terminal editor, the editor font from `IDEIL_GUI_FONT`, the loop over the ra
 by the script runner. Two roots run it. {api}`IdeilGui.ProductMain` is the product, the app as
 shipped (`ideil-gui-product`): it honours no test hook and links none of the C test objects, but
 `c/ideil_gui_nohooks.c` in their place. {api}`IdeilGui.Main` is the test build the suites run
-(`ideil-gui`): it installs the test hooks first ({name}`Ideil.Rt.TestBuild.install`), so step
+(`ideil-gui`): it installs the test hooks first (`install` of {api}`Ideil.Rt.TestBuild`), so step
 scripts, injected input, shots, a timed close and background instances work, and its title ends
 with "test mode" while one is set. Every hook is read through {name}`Ideil.Rt.TestHooks.get`,
-whose table only the test build fills, and only {name}`Ideil.Rt.TestBuild` names the variables,
+whose table only the test build fills, and only that module names the variables,
 so the product's binary does not contain them. Started as `ideil-gui --viewer <url>` it is only a
 web view, which the terminal editor uses to show a site
 ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
