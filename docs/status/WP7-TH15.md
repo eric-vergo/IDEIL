@@ -35,4 +35,16 @@ TH6. Decision file: `docs/decisions/WP7-TH15-compositor.md`.
 - [x] 6. Golden `theme_designer` (`golden: PASS`, every existing golden 0 px, watched as the
       owner's toggle says); timing under the lock (load 11.5): 1440 × 900 within every budget,
       2560 × 1440 over in four rows; docs, decision, BUGS, API pages.
-- [ ] 7. Gate; main merged; the manual shot `theme-editor`.
+- [x] 7. Pointing found every point inside a card answering for its outline (the manual shot's
+      probe line named `chrome.editorGroupBorder` over the editor's text): `OpMark.edge`,
+      `OpMark.hits`, a check that fails with the old answer (`da13ff47`). The manual shot
+      `theme-editor` regenerated, hidden, under the GUI lock.
+- [x] 8. Gate. First quick gate (before merging main): only `purity` (Non-Lean chapter stale) and
+      `docs` (a coverage row) failed; fixed. Main merged twice (TH5b, FX7; then TX4, BP4, DOC4):
+      the theme suites' filters moved into `thSuites` (the test main hit its recursion limit),
+      `withRecipe` in the timing, the golden script waits for the recipe and the designer golden
+      regenerated (TH5b's header counts). On the final merged head: `lake build --wfail` of
+      `Ideil`, `IdeilGui`, `ideil-gui`, `ideil-gui-test`, `ideil-test`, `ideil-engine-test`;
+      `IDEIL_TH_ONLY=1` 132 / 0; the stub suite 4135 / 0; `QA PASS (quick, 595s)` (`gui-test`,
+      `gui-test-home` on their retry); hidden `theme_mouse` passes; goldens: `theme_designer` and
+      the v3 / half-tile goldens 0 px, `m2_golden_doc` (TX4's) fails by 3455 px.
