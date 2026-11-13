@@ -36,9 +36,10 @@ open Ideil.Core
 namespace EngineBridge
 
 /-- Goals at `p` for the infoview: `goalsStructuredAt` at `width`, falling back to the plain
-`goalsAt` text when it answers `none` (external engine, or nothing at the position). -/
-def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : Nat) :
-    IO Unit := do
+`goalsAt` text when it answers `none` (external engine, or nothing at the position). `onAnswer`
+runs on the task once the answer is left in `Shared.goalsAnswer`. -/
+def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width : Nat)
+    (onAnswer : IO Unit := pure ()) : IO Unit := do
   br.sh.goalsBusy.set true
   let _ ← IO.asTask (prio := .dedicated) do
     try
@@ -51,6 +52,7 @@ def startGoals (br : Bridge) (eng : Engine.Engine) (id : Nat) (p : Pos) (width :
       br.sh.goalsAnswer.set (some (id, plainGoalsOf none))
     finally
       br.sh.goalsBusy.set false
+      try onAnswer catch _ => pure ()
 
 /-- Ask for the semantic tokens of the finished prefix in a background task (single-flight). -/
 def startSemTokens (br : Bridge) (eng : Engine.Engine) (epoch : Nat)

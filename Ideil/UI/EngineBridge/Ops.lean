@@ -299,7 +299,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   br.loc.set { l0 with
     path, kind, noEngine, restricted, noEngineShown := false, switchWanted := !noEngine,
     switchMsg := msg,
-    pending := none, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
+    pending := false, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelRetries := 0,
     kernelDiags := #[], wasBusy := true, label := "", checkWanted := false,
     routeWanted := false,
@@ -312,11 +312,12 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     -- document's back)
     lastKernelLabel := none, lastCheckLabel := none, staleUntilIdle := false }
 
-/-- `Hooks.onDocChanged`: remember the buffer and the time; `poll` sends it after the
-debounce. -/
-def onDocChanged (br : Bridge) (s : State) : IO Unit := do
+/-- `Hooks.onDocChanged`: mark the text as edited and remember the time; `poll` sends the
+state's text after the debounce. The buffer itself is not kept here: a record shared with the
+background tasks would hold the tab's lines, and every next edit would copy the whole array. -/
+def onDocChanged (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
-  br.loc.modify fun l => { l with pending := some (s.buf, s.doc.finalNewline), lastEditMs := now }
+  br.loc.modify fun l => { l with pending := true, lastEditMs := now }
 
 /-- The kernel badge before any lean4lean result. -/
 def initialKernelLabel (cfg : Config) (kind : EngineKind := cfg.kind) : String :=
