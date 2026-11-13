@@ -68,11 +68,25 @@ tag := "api-Ideil.UI.PxSide-defs"
 
 {apiDecl Ideil.UI.PxSide.titleActions}
 
+{apiDecl Ideil.UI.PxSide.treeRows}
+
+{apiDecl Ideil.UI.PxSide.treeSub}
+
+{apiDecl Ideil.UI.PxSide.treeRowsFrom}
+
+{apiDecl Ideil.UI.PxSide.treeAfter?}
+
 {apiDecl Ideil.UI.PxSide.rows}
 
 {apiDecl Ideil.UI.PxSide.headerH}
 
 {apiDecl Ideil.UI.PxSide.rowRectH}
+
+{apiDecl Ideil.UI.PxSide.drawnRect}
+
+{apiDecl Ideil.UI.PxSide.afterRect}
+
+{apiDecl Ideil.UI.PxSide.treeRect}
 
 {apiDecl Ideil.UI.PxSide.headerFlags}
 
@@ -94,7 +108,13 @@ tag := "api-Ideil.UI.PxSide-defs"
 
 {apiDecl Ideil.UI.PxSide.ops}
 
+{apiDecl Ideil.UI.PxSide.sideCol}
+
+{apiDecl Ideil.UI.PxSide.treeRowAt?}
+
 {apiDecl Ideil.UI.PxSide.cellAt?}
+
+{apiDecl Ideil.UI.PxSide.nextRow?}
 
 {apiDecl Ideil.UI.PxSide.actionAt?}
 

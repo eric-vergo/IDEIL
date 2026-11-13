@@ -98,6 +98,10 @@ tag := "api-Ideil.UI.Layout.Px-defs"
 
 {apiDecl Ideil.UI.PxLayout.bandCell}
 
+{apiDecl Ideil.UI.PxLayout.tileRowAt}
+
 {apiDecl Ideil.UI.PxLayout.cellAt?}
+
+{apiDecl Ideil.UI.PxLayout.nextRowAt}
 
 {apiDecl Ideil.UI.PxLayout.cellAt}

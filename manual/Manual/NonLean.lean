@@ -691,7 +691,8 @@ file := "Build-bundle-and-gate-scripts"
   wake to the event's dispatch, frame work), for both versions of the C line, with a self-test. Why
   not Lean: Python, not Lean: a test tool reading logs from outside the app, run without a build;
   nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`, `pct`, `summary`,
-  `bursts`, `pacing`, `input_latency`, `position`, `wheel`, `resize`, `stats`, `selftest`, `main`.
+  `bursts`, `pacing`, `input_latency`, `position`, `has_pane`, `wheel`, `resize`, `stats`,
+  `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -1191,7 +1192,9 @@ file := "QA-and-review-tools"
   lines into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
   `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
   `precise_lines`, `trackpad_lines`, `trackpad_60_lines`, `trackpad_at`, `drag_lines`, `cpu_lines`,
-  `idle_run`, `resize_script`, `stream_lines`, `taps_long_lines`.
+  `idle_run`, `resize_script`, `stream_lines`, `taps_long_lines`, `stream_at`, `pane_tree_lines`,
+  `pane_pick_lines`, `pane_panel_lines`, `pane_info_lines`, `pane_md_lines`, `pane_trackpad_lines`,
+  `pane_trackpad_60_lines`, `pane_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1875,7 +1878,7 @@ file := "Test-suites-and-harness"
   not Lean: Python because the scenarios drive the real `ideil` binary through a pseudo-terminal
   from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `_Timeout`, `_alarm`, `ScenarioTest`,
-  `_make`, `ScenarioInventory`.
+  `_make`, `duplicate_numbers`, `ScenarioInventory`.
 
 : `tests/pty/test_stress.py` (code)
 

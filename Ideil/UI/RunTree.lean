@@ -125,7 +125,9 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     match m.kind with
     | .press =>
       if m.button != .left then none else
-      let i := s.tree.scroll + (m.row - l.sidebar.y)
+      -- the drawn row (the row shown in part under the last whole one: `Mouse.nextRow`)
+      let i := s.tree.scroll + (m.row - l.sidebar.y) +
+        (if m.nextRow && s.tree.scrollSub > 0 then 1 else 0)
       let s := { s with focus := .sidebar }
       -- no folder open: the first row's `[Open Folder…]`
       if s.tree.root.toString.isEmpty && m.row == l.sidebar.y &&
@@ -148,8 +150,16 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         | none => some (s', cs)
       else some (s, #[])
     | .wheelUp | .wheelDown =>
-      let n := s.tree.rows.size
+      let rs := s.tree.rows
+      let n := rs.size
       let mx := n - min n l.sidebar.h
+      -- with pixel chrome by points over the rows' heights (VS Code's tree scrolls by pixels),
+      -- in the terminal by rows
+      if s.pxGeom.isSome then
+        let (d, s) := s.wheelRows .tree m Wheel.unitsPerPt
+        let (scroll, scrollSub) :=
+          RowScroll.move (FileTree.rowPt rs) mx s.tree.scroll s.tree.scrollSub d
+        some ({ s with tree := { s.tree with scroll, scrollSub } }, #[]) else
       let (d, s) := s.wheelRows .tree m (s.wheelUnit (some VsM.rowH))
       some ({ s with tree := { s.tree with scroll := wheelTo s.tree.scroll d mx } }, #[])
     | _ => none

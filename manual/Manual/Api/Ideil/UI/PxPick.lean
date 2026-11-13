@@ -68,4 +68,6 @@ tag := "api-Ideil.UI.PxPick-defs"
 
 {apiDecl Ideil.UI.PxPick.cellAt?}
 
+{apiDecl Ideil.UI.PxPick.nextRow?}
+
 {apiDecl Ideil.UI.PxPick.targets}

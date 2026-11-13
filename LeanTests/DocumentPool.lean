@@ -143,26 +143,43 @@ structure Seen where
   /-- The last worker list. -/
   workers : Option (Array EngineWorker) := none
 
+/-- Polls `hk` once with state `s`, folding the updates for `s`'s document into `seen`. -/
+def pollOnce (hk : Hooks) (s : State) (seen : IO.Ref Seen) : IO Unit := do
+  for u in ← hk.poll s do
+    if u.path.any (· != s.doc.path) then continue
+    seen.modify fun v => Id.run do
+      let mut v := v
+      if let some l := u.engineLabel then v := { v with label := l, labels := v.labels.push l }
+      if let some d := u.diagnostics then
+        v := { v with diags := some d, diagUpdates := v.diagUpdates.push d }
+      if let some m := u.message then v := { v with messages := v.messages.push m }
+      if let some w := u.workers then v := { v with workers := some w }
+      return v
+
 /-- Polls `hk` with state `s` every 20 ms, folding the updates for `s`'s document into `seen`,
 until `done` holds or `ms` passed; whether it held. -/
 def pollUntil (hk : Hooks) (s : State) (seen : IO.Ref Seen) (done : Seen → Bool)
     (ms : Nat := 60000) : IO Bool := do
   let stop := (← IO.monoMsNow) + ms
   repeat
-    for u in ← hk.poll s do
-      if u.path.any (· != s.doc.path) then continue
-      seen.modify fun v => Id.run do
-        let mut v := v
-        if let some l := u.engineLabel then v := { v with label := l, labels := v.labels.push l }
-        if let some d := u.diagnostics then
-          v := { v with diags := some d, diagUpdates := v.diagUpdates.push d }
-        if let some m := u.message then v := { v with messages := v.messages.push m }
-        if let some w := u.workers then v := { v with workers := some w }
-        return v
+    pollOnce hk s seen
     if done (← seen.get) then return true
     if (← IO.monoMsNow) ≥ stop then return false
     IO.sleep 20
   return false
+
+/-- Polls `hk` with state `s` every 20 ms, folding the updates into `seen` (the bridge parks a
+worker only in its polls), until the priorities of process `pid` satisfy `ok` or `ms` passed; the
+last reading. -/
+def pollForLevel (hk : Hooks) (s : State) (seen : IO.Ref Seen) (pid : Nat) (ok : Array Nat → Bool)
+    (ms : Nat := 30000) : IO (Array Nat) := do
+  let stop := (← IO.monoMsNow) + ms
+  let mut p ← LeanTests.SpawnClass.priorities pid
+  while !(ok p && !p.isEmpty) && (← IO.monoMsNow) < stop do
+    pollOnce hk s seen
+    IO.sleep 20
+    p ← LeanTests.SpawnClass.priorities pid
+  return p
 
 /-- The document's finished state: the label idle and the one error of the file shown. -/
 def finished (v : Seen) : Bool :=
@@ -201,7 +218,7 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     check "pool bridge: the second file gets a worker of its own"
       (okB && pidB?.isSome && pidB? != pidA?) s!"{pidA?} {pidB?}"
     let pA := pidA?.getD 0
-    let pr ← LeanTests.SpawnClass.waitFor pA LeanTests.SpawnClass.isParked
+    let pr ← pollForLevel hk sB seen pA LeanTests.SpawnClass.isParked
     check "pool bridge: the first file's worker is kept, parked, while the second is shown"
       ((← alive pA) && LeanTests.SpawnClass.isParked pr) s!"{pr}"
     -- Back

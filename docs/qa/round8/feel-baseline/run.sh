@@ -24,6 +24,12 @@
 #   wheel-trackpad-60   the same swipe replayed at 60 Hz (16.667 ms apart): the same distance (M2)
 #   wheel-stream   240 notches at the display's rate (8.333 ms apart: 120 Hz) through GLFW's input: the frames
 #            per second while the view moves (M2)
+#   pane-tree, pane-pick, pane-problems, pane-search, pane-infoview, pane-markdown   the wheel-stream (240
+#            notches at 120 Hz) over a pane or list that scrolls by points, the window at 1500 x 900 points: the
+#            Explorer on a folder of 1500 files, Go to File over them, Problems with 700 errors, the Search list
+#            of Find in Files `def` over them, the infoview on a 6000-element `#eval`, a Markdown preview of 900
+#            list items (the trace's `lp`: the pane's position; the preview is the editor tile's `sp`)
+#   pane-tree-trackpad, pane-tree-trackpad-60   the trackpad swipe over the Explorer at 120 and 60 Hz
 #   taps-long        40 taps 400 ms apart (as taps; enough woken samples for an input-to-swap p95, M3)
 #   idle-step, idle-wait, idle-none   as idle, on a script that is still running: inside an `idle` step (no
 #            frames asked for), inside a plain `wait` (a frame every refresh), and with no steps at all (M9)
@@ -131,13 +137,29 @@ precise_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(for i in 
 # trackpad_lines <file>: a trackpad swipe and its momentum tail, precise points 8 ms apart.
 # stream_lines <file>: 240 notches down at 120 Hz.
 stream_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 l 8.333 $(for i in $(seq 1 240); do printf '0,-1 '; done)" >> "$1"; }
+# stream_at <x> <y> <file>: 240 notches down at 120 Hz over window point (x, y), after PANE_SETTLE seconds.
+stream_at() { sleep "${PANE_SETTLE:-6}"; echo "wheel $1 $2 l 8.333 $(for i in $(seq 1 240); do printf '0,-1 '; done)" >> "$3"; }
+# pane_tree_lines <file>: the stream over the Explorer's rows.
+pane_tree_lines() { stream_at 150 400 "$1"; }
+# pane_pick_lines <file>: the stream over the quick pick's rows.
+pane_pick_lines() { stream_at 750 200 "$1"; }
+# pane_panel_lines <file>: the stream over the panel's list.
+pane_panel_lines() { stream_at 700 780 "$1"; }
+# pane_info_lines <file>: the stream over the infoview's body.
+pane_info_lines() { stream_at 1350 400 "$1"; }
+# pane_md_lines <file>: the stream over a Markdown preview's rows.
+pane_md_lines() { stream_at 700 400 "$1"; }
 # taps_long_lines <file>: 40 taps on text rows, 400 ms apart.
 taps_long_lines() { sleep 3; for i in $(seq 1 40); do echo "tap 420 $((150 + i % 12 * 20)) 8 1" >> "$1"; sleep 0.4; done; }
 # trackpad_at <ms> <file>: that swipe, its deltas <ms> apart (trackpad_lines: 8 ms; trackpad_60_lines: a 60 Hz
 # replay of the same trace, 16.667 ms apart).
 trackpad_lines() { trackpad_at 8 "$1"; }
 trackpad_60_lines() { trackpad_at 16.667 "$1"; }
-trackpad_at() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p $1 $(python3 -I -c '
+# pane_trackpad_lines <file>, pane_trackpad_60_lines <file>: the swipe over the Explorer at 120 and 60 Hz.
+pane_trackpad_lines() { PANE_AT="150 400" trackpad_at 8 "$1"; }
+pane_trackpad_60_lines() { PANE_AT="150 400" trackpad_at 16.667 "$1"; }
+# trackpad_at <ms> <file>: the swipe's precise deltas <ms> apart, at PANE_AT (default the editor's text).
+trackpad_at() { sleep "${PANE_SETTLE:-${FEEL_SETTLE:-4}}"; echo "wheel ${PANE_AT:-500 300} p $1 $(python3 -I -c '
 sw = [0.5, 1.5, 3, 6, 9.5, 14, 18, 22, 20, 16, 12, 8, 4.5, 2, 1]
 tl = [d for d in ((300 * 93 ** k // 100 ** k + 5) // 10 / 10 for k in range(60)) if d > 0]
 print(" ".join("0,-%g" % d for d in sw + tl))')" >> "$2"; }
@@ -157,6 +179,21 @@ resize_script 200 0 | sed 's/^resize 1500 900 pt$/resize 900 900 pt/' > "$scratc
 { resize_script 200 0; echo "menu View Split Editor Right"; echo "wait 300"; echo "key C-Home"; echo "key End"
   for i in $(seq 1 60); do echo "key Left"; done; echo "wait 300"; } > "$scratch/rs.txt"
 
+# the pane scenarios' folder (1500 one-line files, a Markdown list of 900 items, 700 errors, a long #eval) and
+# their scripts: the window at 1500 x 900 points, then the pane opened
+mkdir -p "$scratch/many"
+for i in $(seq 1 1500); do printf 'def f%04d := %d\n' "$i" "$i" > "$scratch/many/f$(printf %04d "$i").lean"; done
+for i in $(seq 1 900); do printf -- '- item %d of the list\n' "$i"; done > "$scratch/many/list.md"
+for i in $(seq 1 700); do printf 'example : %d = %d := rfl\n' "$i" "$((i + 1))"; done > "$scratch/many/errs.lean"
+printf '#eval (List.range 6000)\n' > "$scratch/many/eval.lean"
+# pane_script <step>...: the window at 1500 x 900 points, then the steps.
+pane_script() { echo "wait 1000"; echo "resize 1500 900 pt"; echo "wait 500"; printf '%s\n' "$@"; echo "wait 300"; }
+pane_script > "$scratch/p-tree.txt"
+pane_script "menu Go Go to File…" "wait 1500" > "$scratch/p-pick.txt"
+pane_script "wait 4000" "menu View Problems" > "$scratch/p-problems.txt"
+pane_script "menu Edit Find in Files…" "type def" "key Enter" "wait 2000" > "$scratch/p-search.txt"
+pane_script "menu View Toggle Infoview" "wait 4000" > "$scratch/p-info.txt"
+pane_script "menu View Markdown: Open Preview" "wait 500" > "$scratch/p-md.txt"
 printf 'wait 300\nidle 60000\nquit\n' > "$scratch/idle-step.txt"; printf 'wait 300\nwait 60000\nquit\n' > "$scratch/idle-wait.txt"
 : > "$scratch/idle-none.txt"
 printf 'wait 300\n' > "$scratch/idle-ed.txt"; printf 'wait 1500\nmenu Help Documentation\n' > "$scratch/idle-web.txt"
@@ -188,6 +225,19 @@ for s in $want; do
     wheel-trackpad-60) TIMEOUT=16 drive wheel-trackpad-60 "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" \
       trackpad_60_lines ;;
     drag) TIMEOUT=10 drive drag "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" drag_lines ;;
+    pane-tree) TIMEOUT=16 drive pane-tree "$scratch/p-tree.txt" "$scratch/many" pane_tree_lines ;;
+    pane-tree-trackpad) TIMEOUT=16 drive pane-tree-trackpad "$scratch/p-tree.txt" "$scratch/many" \
+      pane_trackpad_lines ;;
+    pane-tree-trackpad-60) TIMEOUT=16 drive pane-tree-trackpad-60 "$scratch/p-tree.txt" \
+      "$scratch/many" pane_trackpad_60_lines ;;
+    pane-pick) TIMEOUT=16 drive pane-pick "$scratch/p-pick.txt" "$scratch/many" pane_pick_lines ;;
+    pane-problems) TIMEOUT=24 PANE_SETTLE=12 drive pane-problems "$scratch/p-problems.txt" \
+      "$scratch/many/errs.lean" pane_panel_lines ;;
+    pane-search) TIMEOUT=20 PANE_SETTLE=9 drive pane-search "$scratch/p-search.txt" "$scratch/many" \
+      pane_panel_lines ;;
+    pane-infoview) TIMEOUT=24 PANE_SETTLE=12 drive pane-infoview "$scratch/p-info.txt" "$scratch/many/eval.lean" \
+      pane_info_lines ;;
+    pane-markdown) TIMEOUT=16 drive pane-markdown "$scratch/p-md.txt" "$scratch/many/list.md" pane_md_lines ;;
     idle) RUN_ENV="IDEIL_DOCS=off" idle_run idle "$scratch/idle-ed.txt" ;;
     idle-step|idle-wait|idle-none) RUN_ENV="IDEIL_DOCS=off" idle_run "$s" "$scratch/$s.txt" ;;
     idle-web) RUN_ENV="IDEIL_DOCS=$scratch/docs" idle_run idle-web "$scratch/idle-web.txt" ;;

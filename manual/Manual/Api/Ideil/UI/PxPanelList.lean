@@ -24,27 +24,12 @@ shortTitle := "UI.PxPanelList"
 
 {apiModule Ideil.UI.PxPanelList}
 
-# Types
-%%%
-tag := "api-Ideil.UI.PxPanelList-types"
-%%%
-
-{apiDecl Ideil.UI.PxPanelList.DRow}
-
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxPanelList-defs"
 %%%
 
 {apiDecl Ideil.UI.PxPanelList.font}
-
-{apiDecl Ideil.UI.PxPanelList.drows}
-
-{apiDecl Ideil.UI.PxPanelList.itemCount}
-
-{apiDecl Ideil.UI.PxPanelList.isList}
-
-{apiDecl Ideil.UI.PxPanelList.DRow.item?}
 
 {apiDecl Ideil.UI.PxPanelList.window}
 

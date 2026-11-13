@@ -734,6 +734,14 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       else
         let (d, s) := s.wheelRows sf m s.wheelUnit
         (s.scrollPaneBy .editor fun cur mx => wheelTo cur d mx, #[])
+    -- the infoview with pixel chrome by points (its tile drawn moved up by the part of a row)
+    | some (.infoview, sf) =>
+      if s.pxGeom.isSome then
+        let (d, s) := s.wheelRows sf m Wheel.unitsPerPt
+        (s.setInfo (s.infoState.scrollByPt s.infoWidth s.infoBodyRows s.rowHund d), #[])
+      else
+        let (d, s) := s.wheelRows sf m s.wheelUnit
+        (s.scrollPaneBy .infoview fun cur mx => wheelTo cur d mx, #[])
     | some (p, sf) =>
       let (d, s) := s.wheelRows sf m s.wheelUnit
       (s.scrollPaneBy p fun cur mx => wheelTo cur d mx, #[])

@@ -9,6 +9,7 @@ import Ideil.UI.Theme
 import Ideil.UI.Fuzzy
 import Ideil.UI.KeyMap
 import Ideil.UI.PickKind
+import Ideil.UI.RowScroll
 import Ideil.Core.Text
 
 /-!
@@ -136,6 +137,10 @@ structure QuickPickState where
   sel : Nat := 0
   /-- The first row shown, an index into `filtered`. -/
   scroll : Nat := 0
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the list (below
+  the row height): the list scrolls by points (`scrollByPt`); 0 at rest, after a key and in the
+  terminal. -/
+  scrollSub : Nat := 0
   /-- Cursor before a go-to-line preview; Esc restores it. -/
   previewOrigin? : Option Pos := none
   /-- Files quick open lists: the open tabs and the workspace scan. -/
@@ -296,7 +301,7 @@ def refresh (q : QuickPickState) : QuickPickState :=
     let base := (pathSplit q.query).2
     let ranked := Fuzzy.rank base ((items.extract nf items.size).map (·.label))
     let filtered := (Array.range nf).map (·, 0) ++ ranked.map fun (i, sc) => (i + nf, sc)
-    { q with items, filtered, sel := 0, scroll := 0 }
+    { q with items, filtered, sel := 0, scroll := 0, scrollSub := 0 }
   | none =>
   let items : Array PickItem := match q.effMode with
     | .commands => commandItems q.gui q.mru
@@ -314,7 +319,7 @@ def refresh (q : QuickPickState) : QuickPickState :=
   let filtered := match q.effMode with
     | .line | .input _ _ => items.zipIdx.map fun (_, i) => (i, 0)
     | m => Fuzzy.rank q.filterText (items.map (·.label)) (path := m == .files)
-  { q with items, filtered, sel := 0, scroll := 0 }
+  { q with items, filtered, sel := 0, scroll := 0, scrollSub := 0 }
 
 /-- The selected item, if any. -/
 def selected? (q : QuickPickState) : Option PickItem :=
@@ -333,7 +338,9 @@ def moveSel (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
   let rows := max rows 1
   let scroll := if sel < q.scroll then sel else
     if sel ≥ q.scroll + rows then sel + 1 - rows else q.scroll
-  { q with sel, scroll }
+  -- the part of a row stays while the first row does, unless the selection is on it (shown whole)
+  { q with sel, scroll,
+           scrollSub := if scroll == q.scroll && sel != scroll then q.scrollSub else 0 }
 
 /-- The box rectangle (x, y, w, h) for a `cols × rows` window. -/
 def rect (q : QuickPickState) (cols rows : Nat) : Nat × Nat × Nat × Nat :=
@@ -398,10 +405,12 @@ def _root_.Ideil.UI.PickGeo.closeCol (g : PickGeo) : Nat := g.box.x + g.box.w - 
 
 /-- The filtered index of the item drawn under screen cell (col, row), and whether the
 cell is the row's `×` (only for an item with a `closeAction`); `none` on the title and input
-rows, an empty row or outside the box. -/
-def rowAt (q : QuickPickState) (g : PickGeo) (col row : Nat) : Option (Nat × Bool) :=
+rows, an empty row or outside the box. `next`: the point is on the row after the last whole row,
+shown in part while the list is scrolled by part of a row (`Mouse.nextRow`; `row` the last's). -/
+def rowAt (q : QuickPickState) (g : PickGeo) (col row : Nat) (next : Bool := false) :
+    Option (Nat × Bool) :=
   if !g.box.contains col row || row < g.firstItem || row ≥ g.firstItem + g.nRows then none else
-  let k := q.scroll + (row - g.firstItem)
+  let k := q.scroll + (row - g.firstItem) + (if next && q.scrollSub > 0 then 1 else 0)
   match q.filtered[k]? with
   | some (i, _) =>
     let onClose := (q.items[i]?.bind (·.closeAction)).isSome && col == g.closeCol
@@ -415,7 +424,17 @@ def scrollBy (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
   let n := q.filtered.size
   let rows := max rows 1
   if n ≤ rows then q else
-  { q with scroll := min (n - rows) (Int.toNat (Int.ofNat q.scroll + d)) }
+  { q with scroll := min (n - rows) (Int.toNat (Int.ofNat q.scroll + d)), scrollSub := 0 }
+
+/-- The wheel with pixel chrome: the list's position moved by `d` points over rows of `h` points
+(`RowScroll.move`), between the top and the first row of the last window of `rows` rows; the
+selection stays where it is. -/
+def scrollByPt (q : QuickPickState) (d : Int) (rows h : Nat) : QuickPickState :=
+  let n := q.filtered.size
+  let rows := max rows 1
+  if n ≤ rows then q else
+  let (scroll, scrollSub) := RowScroll.move (fun _ => h) (n - rows) q.scroll q.scrollSub d
+  { q with scroll, scrollSub }
 
 /-- One item row at screen row `y`: the label, the detail right-aligned when it fits (in
 `dst`), and the `×` cell at `PickGeo.closeCol` for an item with a `closeAction` (the

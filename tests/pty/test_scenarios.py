@@ -70,7 +70,37 @@ for _p in _files:
     setattr(ScenarioTest, _name, _make(_p))
 
 
+# Numbers that two older scenario files share (they were numbered before the check existed and are
+# cited by those names in the history); no number may be added here, a new scenario takes a free one.
+SHARED_NUMBERS = {"12": 2, "62": 2}
+
+
+def duplicate_numbers(names):
+    """The numeric prefixes (`112` of `112_trust_prompt.txt`) that more files carry than
+    SHARED_NUMBERS allows, as a sorted list of `number: file, file` strings.
+    """
+    by = {}
+    for n in names:
+        head = n.split("_", 1)[0]
+        if head.isdigit():
+            by.setdefault(head, []).append(n)
+    return ["%s: %s" % (k, ", ".join(sorted(v))) for k, v in sorted(by.items())
+            if len(v) > SHARED_NUMBERS.get(k, 1)]
+
+
 class ScenarioInventory(unittest.TestCase):
+    def test_numbers_unique(self):
+        """No two scenario files carry the same number (the two named in SHARED_NUMBERS excepted)."""
+        dup = duplicate_numbers([os.path.basename(p) for p in _files])
+        self.assertEqual(dup, [], "scenario numbers used twice: " + "; ".join(dup))
+
+    def test_numbers_check_fails_on_a_planted_duplicate(self):
+        """The check names a planted duplicate and passes the real inventory's shared pairs."""
+        planted = ["05_a.txt", "112_x.txt", "112_y.txt", "12_p.txt", "12_q.txt", "12_r.txt", "T1_z.txt"]
+        self.assertEqual(duplicate_numbers(planted), ["112: 112_x.txt, 112_y.txt",
+                                                      "12: 12_p.txt, 12_q.txt, 12_r.txt"])
+        self.assertEqual(duplicate_numbers(["12_a.txt", "12_b.txt", "62_a.txt", "62_b.txt"]), [])
+
     def test_scenarios_present(self):
         """At least eight scenario files were found."""
         self.assertGreaterEqual(len(_files), 8, "expected at least 8 scenario files")
