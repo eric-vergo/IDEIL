@@ -214,7 +214,8 @@ def generate (root : FilePath) (force : Bool := false) : IO Result := do
     let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
     let note := (s.note?.map (· ++ "; ")).getD ""
     return { ok := true, dir? := some (siteDir folder), counts := g.counts,
-             message := s!"{note}Blueprint generated from the code: {s.declarations} declarations in \
+             message := s!"{note}Blueprint generated from the code: {s.declarations} \
+               declarations in \
                {entries.size} modules{unbuilt}; {g.counts.line}" }
 
 /-- Freshness of the generated site of the project at `root`: `none` when it is up to date,

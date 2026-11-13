@@ -655,8 +655,8 @@ structure Gathered where
 /-- The informal statements of the declarations of `entries` in the project at `root`, from the
 four sources of the module docstring in their order of trust; `site?` replaces the Verso
 blueprint's built site (`blueprintOutDir root`). -/
-def gather (root : System.FilePath) (entries : Array Entry) (site? : Option System.FilePath := none) :
-    IO Gathered := do
+def gather (root : System.FilePath) (entries : Array Entry)
+    (site? : Option System.FilePath := none) : IO Gathered := do
   -- 1. the blueprint manifest
   let site := site?.getD (blueprintOutDir root)
   let data := site / "-verso-data"

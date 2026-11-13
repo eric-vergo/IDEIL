@@ -387,7 +387,8 @@ with a Verso blueprint too.
   blueprint (generating then takes longer: the solution is loaded from the build); without a
   challenge there is no card, and when the comparison cannot be made the card says why.
 - The `lean:` links open the declaration in the editor, the toolbar's `Lean` button lists the
-  page's declarations (read again whenever the site is rebuilt), and {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
+  page's declarations (read again whenever the site is rebuilt), and
+  {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
 
 The site follows the build: when a Lake build ends while it is shown, IDEiL checks it, and when a
 module was built again (or the README, the licence or a Lean file the Project Stats page counts

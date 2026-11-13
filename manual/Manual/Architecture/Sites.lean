@@ -422,7 +422,8 @@ math. Everything read is the project's text: the readers are linear with bounded
 sizes, escape every Markdown-active character of the prose, keep links only to web and mail
 addresses and never put a `$` inside a formula (fuzz targets `tex-statement`, `attr-statement`,
 `html-statement`); the generator reads the Markdown with raw HTML as text and renders the formulas
-as Blueprint math after the prelude, so the graph's node view shows them too. `generator?` finds the `vbp`: `IDEIL_BLUEPRINT_GENERATOR`, beside IDEiL's executable,
+as Blueprint math after the prelude, so the graph's node view shows them too. `generator?` finds
+the `vbp`: `IDEIL_BLUEPRINT_GENERATOR`, beside IDEiL's executable,
 else the project's own VersoBlueprint build.
 
 {api}`Ideil.UI.RunCodeSite` takes Blueprint: Open, Build, Rebuild (force) and Reveal before the
@@ -435,7 +436,8 @@ toolbar, its `Lean` button and the `lean:` links work as on any site. Freshness 
 the end of a Lake build while the site is shown asks for a check, a stale site is regenerated in the
 background under the freshness banner, and its tabs reload in place. When a blueprint build or a
 regeneration ends, the site's web tabs also forget the page declarations they read
-(`State.webDeclsRefresh` in `Ideil.UI.RunWebJump`) and ask again: a rebuild can change only the manifest, from
+(`State.webDeclsRefresh` in `Ideil.UI.RunWebJump`) and ask again: a rebuild can change only the
+manifest, from
 which a graph page's node declarations are read, so the toolbar's `Lean` would otherwise keep the
 old answer.
 

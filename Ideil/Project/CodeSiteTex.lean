@@ -407,7 +407,8 @@ def specials : List Char := ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '!', 
 
 /-- `t` as Markdown text: every character of `specials` escaped. -/
 def escapeText (t : String) : String :=
-  t.foldl (init := "") fun acc c => if specials.contains c then (acc.push '\\').push c else acc.push c
+  t.foldl (init := "") fun acc c =>
+    if specials.contains c then (acc.push '\\').push c else acc.push c
 
 /-- A formula as written, cleaned for KaTeX and the Markdown math span: no blank line in it (it
 would end the paragraph), no `\label`, and no `$` (a Markdown math span takes no escapes, so even

@@ -138,7 +138,8 @@ def fixture (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
   -- trusted: through a worker
   let (s, es) ← run proj {} (some (some cache))
   ck check "autobp worker run: ok, every module read by the worker"
-    (s.ok && s.route.startsWith "worker (" && s.extracted == 4 && s.cached == 0 && s.unbuilt.isEmpty)
+    (s.ok && s.route.startsWith "worker (" && s.extracted == 4 && s.cached == 0 &&
+      s.unbuilt.isEmpty)
     s!"{repr s}"
   ck check "autobp counts: 19 declarations, 8 statement and 6 proof edges"
     (s.declarations == 19 && s.statementEdges == 8 && s.proofEdges == 6 && s.sorryHere == 1 &&

@@ -39,7 +39,7 @@ private def tex (check : Check) : IO Unit := do
   let ns := CodeSiteTex.nodes "\\begin{theorem}[Big]\\label{t}\\lean{A.b, A.c}\\leanok\\uses{x}\n\
     For $x$. % a comment with \\lean{Not.this}\n\\end{theorem}\n\\begin{proof}\\uses{y} Easy.\
     \\end{proof}\\begin{lemma}\\lean{L}\\end{lemma}\\begin{center}\\lean{Not.env}\\end{center}"
-  check "statements tex: environments with title, label, \\lean names, uses and proof"
+  check "statements tex: environments with title, label, Lean names, uses and proof"
     (ns.size == 2 && ns[0]!.title == some "Big" && ns[0]!.label == some "t" &&
       ns[0]!.lean == #["A.b", "A.c"] && ns[0]!.uses == #["x", "y"] &&
       ns[0]!.proof.any (has · "Easy") && !has ns[0]!.statement "Not.this" && ns[1]!.lean == #["L"])
@@ -83,7 +83,7 @@ private def attrs (check : Check) : IO Unit := do
     -- (statement := /-- commented out -/)\n  (statement := /-- For $x \\in \\R$,\n  \
     /- nested -/ done. -/) (proof := /-- Easy. -/)]\ntheorem t : True := trivial"
   let a := CodeSiteStatements.attrStatement? src
-  check "statements attribute: LeanArchitect's statement, title and proof, past strings and comments"
+  check "statements attribute: LeanArchitect's statement, title and proof, past strings, comments"
     (a.any fun a => a.title == some "T \\]" && has a.statement "$x \\in \\R$" &&
       has a.statement "done." && !has a.statement "commented" && a.proof == some "Easy.")
     s!"{repr a}"
@@ -119,7 +119,8 @@ private def manifest (check : Check) : IO Unit := do
     (sts.size == 1 && sts[0]!.1 == "A.b" && sts[0]!.2.text == "Stated $x$." &&
       sts[0]!.2.proof == some "Proved." && sts[0]!.2.source == .manifest) s!"{repr sts}"
   let page := "<script>\n      window.bpTexPreludeTable = Object.assign({}, \
-    window.bpTexPreludeTable || {}, {\"default\":\"\\\\newcommand{\\\\N}{\\\\mathbb{N}}\"});</script>"
+    window.bpTexPreludeTable || {}, {\"default\":\
+    \"\\\\newcommand{\\\\N}{\\\\mathbb{N}}\"});</script>"
   check "statements manifest: the written blueprint's TeX prelude from its front page"
     (CodeSiteStatements.versoPrelude page == "\\newcommand{\\N}{\\mathbb{N}}" &&
       CodeSiteStatements.versoPrelude "<html></html>" == "") (CodeSiteStatements.versoPrelude page)
