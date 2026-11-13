@@ -78,3 +78,10 @@ or timed out in the ten runs. The retries and the failure in the table are in `e
 
 `docs`, `pty`, `engine-unit`, `auto-blueprint` at 0 s; `provenance` held for the heavy cap until 28 s; at load
 44 admission allowed 4 stages at once, so the light stages started from 147 s on; `gui-timing` last.
+
+## Last merge of main (TH7's `ThCheck.runTiming` registered as a timing unit)
+
+Counts on this head: the whole suite in one process 4,406 = 4,364 in four claiming shards + 42 in
+`gui-timing`; `IDEIL_TH_ONLY=1` 171 = 164 with `IDEIL_TH_NO_TIMING=1` + its 7 timing checks, all in
+`gui-timing` (a theme timing check's name says `not comparable` when its own load rule applies, so names are
+compared with that in mind).

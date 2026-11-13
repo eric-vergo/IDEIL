@@ -283,26 +283,29 @@ def runCounts (ck : Check) : IO Unit := do
   ck "TH5: a stale owner answer is dropped" (!(cacheOf st).map.owned) ""
   let s := runJobs s cs
   let c := cacheOf s
-  match ThemeEditor.failures c with
+  match ThemeEditor.failuresNow? s with
   | none => ck "TH5: the pairs arrived" false ""
   | some fs =>
     let pages := #[ThemeSlot.Tab.editor, .syntax, .workbench, .widgets, .statusGit, .infoPanel,
       .terminal]
     let ok := pages.all fun tb =>
-      let n := (fs.filter fun (p, _) => (paintSlot? p.fg).any (·.1.tab == tb)).size
+      let n := (fs.filter fun f => f.page? == some tb).size
       let pill := pillOf s tb
       if n == 0 then !((pill.splitOn "✗").length > 1) else pill.endsWith s!"✗{n}"
-    let brute := (c.scoredPairs.filter fun (p, r) => failing p r).map fun (p, _) =>
-      ThemeEditor.pairId p
+    -- the judged failing pairs, distinct, and the declared failures of the slots no scene draws
+    let brute := (c.scoredPairs.filter fun (p, r) =>
+      failing p r && ThemeCheck.kindOf p r == .judged).map fun (p, _) => ThemeCheck.pairId p
+    let declared := (fs.filter (·.declared)).size
     ck "TH5: Dark 2026's page counts equal the failing measured pairs"
-      (ok && fs.size == brute.toList.eraseDups.length && fs.size > 0)
+      (ok && fs.size == brute.toList.eraseDups.length + declared && fs.size > 0)
       s!"{pages.map (pillOf s ·)} total {fs.size}"
     -- f on the worst failing pair of its foreground slot
     let fixable (p : Paint.Pair) : Bool :=
       (p.fg.drawn matches .slot _ .fg) && (p.bg.drawn matches .slot _ .bg) &&
         (p.role == .glyph || p.role matches .text ..) && (paintSlot? p.fg).isSome &&
         ((paintSlot? p.fg).any fun (k, _) => (s.themeSpec.get k).fg matches .rgb ..)
-    match fs.reverse.find? fun (p, _) => fixable p with
+    let pairs := fs.filterMap fun f => f.pair?.map (·, f.ratio)
+    match pairs.reverse.find? fun (p, _) => fixable p with
     | none => ck "TH5: a failing pair with slots on both sides" false ""
     | some (p, r) =>
       let (k, ch) := (paintSlot? p.fg).getD (.editor, .fg)

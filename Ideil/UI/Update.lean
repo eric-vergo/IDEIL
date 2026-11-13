@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Run
 import Ideil.UI.ThemePreview.Kick
+import Ideil.UI.ThemeCheck.Depth
 
 /-!
 # Reducer
@@ -521,6 +522,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themeOwner k sc sh o) => ThemePreview.ownerMsg s k sc sh o  -- the designer's preview
   | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
   | .app (.themeRecipe k r o) => s.recipeMsg k r o  -- the designer's recipe
+  | .app (.themeDepth k ps) => ThemeCheck.depthMsg s k ps  -- the Check page at a reduced depth
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
@@ -604,6 +606,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := s'.sessionKick (cmds.any (· matches .quit)); (s'', c ++ cmds)
   -- the theme designer's preview: nothing unless the designer is the active tab
   let (s', cmds) := let (s'', c) := ThemePreview.kick s'; (s'', cmds ++ c)
+  -- the designer's Check page: its report, the colour depth's job and view
+  let (s', cmds) := let (s'', c) := ThemeCheck.kick s'; (s'', cmds ++ c)
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 end State

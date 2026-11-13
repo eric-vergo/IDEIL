@@ -115,6 +115,7 @@ import LeanTests.ThDesigner
 import LeanTests.ThTermColors
 import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
+import LeanTests.ThCheck
 import LeanTests.ThCompose
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
@@ -148,6 +149,18 @@ def runRows (log : Array String) : List Nat :=
 private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
+-- TH7 begin
+/-- `IDEIL_TH7_ONLY=1`: the Check page's checks alone, with the exit code; `none` otherwise. -/
+def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_TH7_ONLY").isNone then return none
+  ThCheck.run ck
+  ThCheck.runAll ck
+  if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- TH7 end
+
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -179,6 +192,10 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
     -- TH6 end
+    -- TH7 begin
+    ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
+    -- TH7 end
     -- TH15 begin
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
@@ -196,6 +213,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   -- TH6 end
+  -- TH7 begin
+  if let some code ← th7Only r ck then return some code
+  -- TH7 end
   return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
@@ -784,6 +804,10 @@ def main : IO UInt32 := units% do
   ThRecipeJobs.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   ThPixel.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   ThCompose.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  -- TH7 begin
+  ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
+  ThCheck.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  -- TH7 end
   -- TH5b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"

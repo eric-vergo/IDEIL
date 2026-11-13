@@ -307,12 +307,56 @@ pointing hand reads the same row from the pointer's point), in the terminal by r
 The designer's named targets (`PxThemeEd.targets`) are `theme.button:<label>`, `theme.tab:<n>`,
 `theme.slot:<key>`, `theme.row:seed:<key>`, `theme.card`, `theme.card.close`,
 `theme.card.button:<label>`, `theme.strip:<L|C|h>` (with `.minus`, `.plus`), `theme.seed:<key>`,
-`theme.ladder:<step>`, `theme.probe`, `theme.hint`, and `theme.preview:<region>`, taken from the
+`theme.ladder:<step>`, `theme.probe`, `theme.hint`, on the Check page `theme.check:<i>`,
+`theme.check.fix:<i>` and `theme.check.button:<depth|fixall|fit>`, and `theme.preview:<region>`,
+taken from the
 visible scene's region table (`Scene.regionsOf`, never from the decode; `status bar` is
 `theme.preview:status`). The probe key `themeslot` names the selection as the probe line does.
 
 The GUI backend takes its own palette from the theme — the default text and background, the clear
 colour, the cursor and the sixteen ANSI colours ({ref "arch-gui-render-palette"}[The Palette]).
+
+# The Check Page
+%%%
+tag := "arch-ui-themes-check"
+%%%
+
+The designer's page 9 is built on the measured pairs ({ref "arch-ui-themes-provenance"}[Paint
+Provenance]) by {api}`Ideil.UI.ThemeCheck`, a pure module below the designer's state. A measured
+pair is *judged* against its WCAG 2 target (`Paint.Role.target`; a mark slot's ink in cells, a
+border or a guide, is a line at 3:1, `Paint.cellRole`) unless the theme does not decide it
+(`ThemeCheck.kindOf`): a side the terminal's program chose (its output's colours, and a surface in
+an ANSI colour, the background swatches it writes), ink drawn in its own surface's colour, a colour
+the drawing code computes, a fixed colour outside the theme, or the terminal's own colours, which
+IDEiL does not know (TH16 will ask the terminal; `ThemeCheck.termColours?` is where its answer goes,
+and `Pair.ratio` and `ThemeCheck.colours?` take it as `term?`). The Check list
+(`ThemeCheck.failuresOf`) is the judged pairs below their target, distinct by paints and role,
+worst first, then the declared pairs (`ThemeRules.failures`) of the slots no front end draws,
+shadows apart. The page pills' `✗N` count the list's failures whose ink belongs to a slot of the
+page, so the counts, the list and Fix agree.
+
+Fix (`ThemeCheck.preview`, `ThemeRecipe.fixOn`) starts from the colours measured and moves the
+channel the element actually draws: a reversed cell's ink is its slot's background, so Fix moves
+that (`ThemeRecipe.inkIn`, `setInk`); the owner of the ink is the slot changed, which turns a
+`.default` owner into an override, said on the row before it is applied. Fix all
+(`ThemeCheck.joint`, `ThemeRecipe.fixJointOn`) takes each failing ink once, with every judged pair
+it draws (failing or not) and its declared failures, and solves one lightness for all of them; an
+ink no single lightness can fix is left, and the page says why (`ThemeCheck.Report.apart`,
+`reason?`). The report (`ThemeCheck.Report`: the list, each failure's Fix and the notes on what is
+not judged) is built by `ThemeCheck.kick`, which runs after `ThemePreview.kick` at the end of the
+reducer's step, only while the page is shown and when the spec, the probe keys, the recipe or the
+depth changed.
+
+Depth (`q`) is the terminal rendition in every front end ({api}`Ideil.UI.ThemeCheck.Depth`): the
+job `AppJob.themeDepth` builds every scene for the terminal at its reference size, decodes the
+truecolour real frame with both probes into its map, draws the real spec at 256 or 16 colours,
+attributes each element by position through the map and measures it with the colour that depth
+draws (`Ansi.quantize`; the first sixteen entries the theme's `terminal.ansi*` colours). An
+element whose colour is not the quantised value of the slot the map names is the 16-colour border
+swap, labelled "16-colour fallback". The preview shows the visible scene's rendition at that depth
+(drawn on the step, one render), captioned "as a 256-colour terminal shows it". No GUI frame is
+measured at reduced depth: the GUI never quantises. There is no colour-blindness view (the owner's
+decision); `c` says so.
 
 # Sample Scenes
 %%%
@@ -426,7 +470,12 @@ dropped and earlier edits and saves applied, that Save and a restart keep the se
 overrides (also through the pty harness), that Fix on seeded pairs reaches the target or says it
 cannot, by lightness alone and never on a pin, that `a` leaves no failure on Dark 2026's pages that
 Fix could remove, and the main thread's cost of every designer key and click under the timing
-lock. The fuzz stage reads random and hostile `#@` lines and whole theme files. The
+lock. For the Check page it checks that the list is the judged failing measured pairs worst
+first and then the declared ones, that `a` leaves nothing on Dark 2026's pages that Fix all could
+fix and says why for what it leaves, Fix on a default colour and on a reversed cell, the 16-colour
+fallback label, the depth view in the pixel GUI, that IDEiL Dark and IDEiL Light have no failure
+in any front end, and the page by mouse. The fuzz stage reads random and hostile `#@` lines and
+whole theme files. The
 `theme-sync` gate regenerates the VS Code tables, and GUI scripts check colours in real frames.
 For the sample scenes it checks that each one builds twice to the same frame in both front ends, the
 reference size and the grids inside the host rectangle, every minimum size against its neighbour
@@ -478,6 +527,12 @@ tag := "arch-ui-themes-modules"
   The designer's regions; its edits (recipe, partial re-derive, undo); pages and counts; the
   preview, pointing and the probe line; the list column; the card; the header; tray and hint row;
   keys and mouse.
+
+: {api}`Ideil.UI.ThemeCheck`, {api}`Ideil.UI.ThemeCheck.Depth`, {api}`Ideil.UI.ThemeEditor.Check`
+
+  The contrast check (which pairs are judged, the Check list, Fix and Fix all, the report; no
+  `State`); the depth job's work, the Check page's step and the depth answer; the Check page's
+  rows, keys and Fix.
 
 : {api}`Ideil.UI.ThemePreview.Cache`, {api}`Ideil.UI.ThemePreview.Kick`
 

@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeSpec
 import Ideil.UI.ThemePreview.Cache
+import Ideil.UI.ThemeCheck
 import Ideil.Term.Input
 import Ideil.UI.Layout
 import Ideil.Core.Hex
@@ -350,6 +351,22 @@ structure ThemeEditorState where
   pending : Array ThemeRecipe.Edit := #[]
   /-- A Save asked for before the recipe arrived: made, with the recipe, when it does. -/
   saveWanted : Bool := false
+  /-- The Check page's report (`ThemeCheck.Report`), built while the page is shown. -/
+  check? : Option ThemeCheck.Report := none
+  /-- The selected failure of the Check list (its index). -/
+  checkSel : Nat := 0
+  /-- `q`: the colour depth the preview and the Check page show (`none`: 24 bits). -/
+  depthCaps? : Option Ansi.Caps := none
+  /-- The depth job's answer: its key and every scene's pairs at that depth. -/
+  depth? : Option (UInt64 × Array ThemeCheck.DepthPair) := none
+  /-- The depth job issued and not answered: its key. -/
+  depthWant? : Option UInt64 := none
+  /-- The visible scene at the depth shown, with what it was drawn for. -/
+  depthFrame? : Option (UInt64 × Screen) := none
+  /-- The visible scene's terminal rendition for the depth view, built once per scene and size. -/
+  depthPort? : Option ThemeCheck.DepthPort := none
+  /-- `F` asked for the recipe to be fitted to the theme again (not read from the theme file). -/
+  fitAsked : Bool := false
 deriving Inhabited
 
 namespace Picker

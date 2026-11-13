@@ -1,0 +1,26 @@
+# The theme designer's Check page in a 16-colour terminal (140x40, Dark Modern picked: its borders are explicit colours): `9` shows the
+# Check page, `q` twice checks the scenes as a 16-colour terminal draws them; the preview's caption
+# says so and the Check page labels the pairs whose colour the 16-colour border swap replaces
+# ("16-colour fallback"). `q` again returns to 24-bit colour.
+env IDEIL_COLORS=16
+env IDEIL_THEME=off
+timeout 30
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 140x40
+type <F1>Preferences: Color Theme<Enter>
+type Dark Modern<Enter>
+expect_not Color Theme \(Enter applies
+type <F1>Color Theme Editor<Enter>
+expect 9 Check
+type 9
+expect CONTRAST CHECK
+type q
+expect as a 256-colour terminal shows it
+type q
+expect as a 16-colour terminal shows it
+expect 16 COLOURS · \d+ BELOW TARGET
+expect 16-colour fallback
+shot check_depth16
+type q
+expect_not as a 16-colour terminal shows it
+key Esc

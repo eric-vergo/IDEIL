@@ -63,9 +63,9 @@ tag := "api-Ideil.UI.ThemeEditor.Pages-defs"
 
 {apiDecl Ideil.UI.ThemePreview.Selection.name}
 
-{apiDecl Ideil.UI.ThemeEditor.pairId}
-
 {apiDecl Ideil.UI.ThemeEditor.failures}
+
+{apiDecl Ideil.UI.ThemeEditor.failuresNow?}
 
 {apiDecl Ideil.UI.ThemeEditor.failuresOn}
 
@@ -82,3 +82,11 @@ tag := "api-Ideil.UI.ThemeEditor.Pages-defs"
 {apiDecl Ideil.UI.ThemeEditor.ratioText}
 
 {apiDecl Ideil.UI.ThemeEditor.verdict}
+
+{apiDecl Ideil.UI.ThemeEditor.noteRows}
+
+{apiDecl Ideil.UI.ThemeEditor.checkRows}
+
+{apiDecl Ideil.UI.ThemeEditor.pageRows}
+
+{apiDecl Ideil.UI.ThemeEditor.selRow?}

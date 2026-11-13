@@ -19,8 +19,13 @@ statements and proofs in ordinary mathematical language, their dependency graph,
 node a link to the Lean declaration that formalises it. IDEiL works with blueprints written in
 Verso with [VersoBlueprint](https://github.com/leanprover/verso-blueprint): it builds the site with
 `lake exe vbp build`, serves it from inside the editor, and shows it in a tab beside your code,
-with links in both directions. A project has a blueprint when it has a `BlueprintMain.lean` or a
-`VbpMain.lean`, a `blueprint/` folder, or VersoBlueprint among its dependencies.
+with links in both directions. A project has a Verso blueprint when it has a `BlueprintMain.lean`
+or a `VbpMain.lean`, or VersoBlueprint among its dependencies; a `blueprint/` folder alone is not
+one. A `blueprint/` folder in [leanblueprint](https://github.com/PatrickMassot/leanblueprint)'s
+layout (a `src/web.tex`, `src/plastex.cfg` or `src/content.tex`, or TeX with `\lean{…}` macros) is
+a *LaTeX blueprint*: IDEiL recognises it but does not build it, and its Blueprint commands open the
+site generated from the project's build instead ({ref "blueprint-generated-site"}[A Site for Any
+Project]).
 
 The same web tabs show this manual, documentation pages and any other web page.
 
@@ -373,7 +378,12 @@ The site follows the build: when a Lake build ends while it is shown, IDEiL chec
 module was built again (or the README, the licence or a Lean file the Project Stats page counts
 changed) the page gets the *out of date* banner, the site is generated again from the changed
 modules, and the open pages reload where they were. {cmd}[Blueprint: Build] generates it again from
-the changed modules, {cmd}[Blueprint: Rebuild (force)] from every module.
+the changed modules, {cmd}[Blueprint: Rebuild (force)] from every module, and
+{cmd}[Blueprint: Build and Serve] serves it (generated first when there is none).
+
+A project with a LaTeX blueprint (leanblueprint) gets the same generated site: its Blueprint
+commands first say `This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it`,
+and no `lake exe vbp` runs. In a restricted folder the trust prompt comes first and says the same.
 
 Nothing is written into the project: the site lives in the cache folder ({ref "caches"}[Caches]),
 beside the declarations it was drawn from. Generating it reads the project's build, which runs the

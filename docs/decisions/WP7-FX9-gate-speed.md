@@ -80,7 +80,7 @@ checks now among its units) has the same names as the shards and `gui-timing` to
 | `R6F7Resize.run` (`Screen.fill`) | `R6F7Resize.fillTiming` | 1 |
 | `B9Fresh.run` (`real`) | `B9Fresh.realTiming` | 2 |
 | `V1Pixel.timing` | (already a timing unit) | 1 |
-| `th-provenance` | `ThProv.runTiming`, `ThDesigner.runTiming`, `ThRecipeJobs.runTiming`, `ThPixel.runTiming`, `ThCompose.runTiming` | 6 |
+| `th-provenance` | `ThProv.runTiming`, `ThDesigner.runTiming`, `ThRecipeJobs.runTiming`, `ThPixel.runTiming`, `ThCompose.runTiming`, `ThCheck.runTiming` | 7 |
 
 Not moved: checks on a simulated clock (the frame pace, fades, debounces: they read the state's `nowMs`),
 and `LB3 shell runGit: Cancel ends git and its child within a second` (a one-second bound on a kill, part of

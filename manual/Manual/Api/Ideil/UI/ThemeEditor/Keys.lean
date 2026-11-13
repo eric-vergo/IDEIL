@@ -32,17 +32,15 @@ tag := "api-Ideil.UI.ThemeEditor.Keys-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.pickerRect}
 
-{apiDecl Ideil.UI.ThemeEditor.fixSlots}
-
-{apiDecl Ideil.UI.ThemeEditor.fixSurfaces}
-
-{apiDecl Ideil.UI.ThemeEditor.fixNote}
-
 {apiDecl Ideil.UI.State.selectedSlot}
 
 {apiDecl Ideil.UI.State.selectSlotOf}
 
 {apiDecl Ideil.UI.State.select}
+
+{apiDecl Ideil.UI.State.showFailureValue}
+
+{apiDecl Ideil.UI.State.checkPress}
 
 {apiDecl Ideil.UI.State.showPage}
 
@@ -63,8 +61,6 @@ tag := "api-Ideil.UI.ThemeEditor.Keys-defs"
 {apiDecl Ideil.UI.State.linkSel}
 
 {apiDecl Ideil.UI.State.fixSel}
-
-{apiDecl Ideil.UI.State.fixPagePasses}
 
 {apiDecl Ideil.UI.State.fixPage}
 

@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Ideil.Project.Workspace
 import Ideil.Project.Setup
+import Ideil.Project.DefaultTarget
 import Ideil.Project.Engines
 import Ideil.Project.Build
 import Ideil.Project.Tree
@@ -90,6 +91,27 @@ take the editor down with it.
   whose dependencies are not downloaded runs no Lake at all ({name}`Ideil.Project.missingDeps`):
   Lake would start downloading, and that is Build's job.
 
+: Imports that are not built
+
+  When `setup-file` exits with Lake's "out of date" code, the warning names the module and the
+  command that builds it ({name}`Ideil.Project.notBuiltFor`): the first of the file's direct imports
+  (read with Lean's own header parser, `Lean.parseImports'`) without an `.olean` in the project's
+  or the toolchain's library directories, else the first that Lake's `✖ … Building M` lines
+  report. {api}`Ideil.Project.DefaultTarget` reads the lakefile, without running it, for what a
+  plain `lake build` builds (the default targets' roots and globs and the root package's modules
+  they import); Build (F7) is offered only for a module in that set, `lake build <Module>` for any
+  other. The late answer of a file that started from the project record carries the same text.
+
+: Blueprint folders
+
+  {name}`Ideil.Project.Workspace.blueprint?` finds a Verso blueprint by its generator file at the
+  root (`BlueprintMain.lean`, `VbpMain.lean`) or `VersoBlueprint` in the manifest
+  ({name}`Ideil.Project.versoMarker?`); a `blueprint/` folder alone is not one.
+  {name}`Ideil.Project.latexBlueprintAt?` recognises leanblueprint's layout in `blueprint/` (one of
+  {name}`Ideil.Project.latexMarkers` in `src/`, or a TeX file with a `\lean{…}` macro): IDEiL never
+  builds it, and {name}`Ideil.Project.LatexBlueprint.texFiles` lists its TeX for a generated site's
+  LaTeX column. Both only read files, so they run in a restricted folder too.
+
 : Sources of other modules
 
   The engine's {api}`Ideil.Engine.SrcPath` resolves a module name to its `.lean` file for go to
@@ -116,7 +138,9 @@ lines as they arrive, a third waits for the exit code, and the editor reads a
 {name}`Ideil.Project.Snapshot` each tick, which only reads references.
 {name}`Ideil.Project.parseLocation` recognises both of the forms in which Lean reports a problem in
 build output (`error: Path/File.lean:6:8: msg` from Lake and `Path/File.lean:6:8: error: msg` from
-`lean`), so build errors appear in the Problems list and in files that are not open.
+`lean`), so build errors appear in the Problems list and in files that are not open. A failed run
+whose output has none says so honestly: {name}`Ideil.Project.finishedSummary` quotes its last error
+line ({name}`Ideil.Project.lastErrorLine?`) instead of `0 errors`.
 
 ```lean (name := projectBuildEx)
 open Ideil.Project in
@@ -405,8 +429,13 @@ tag := "arch-project-modules"
 
 : {api}`Ideil.Project.Workspace`, {api}`Ideil.Project.Setup`
 
-  The workspace and its toolchain; the search path from Lake (and the source path the engine's
-  {api}`Ideil.Engine.SrcPath` searches).
+  The workspace and its toolchain, its Verso or LaTeX blueprint; the search path from Lake (and
+  the source path the engine's {api}`Ideil.Engine.SrcPath` searches) and the "imports not built"
+  warning.
+
+: {api}`Ideil.Project.DefaultTarget`
+
+  What a plain `lake build` builds, read from the lakefile.
 
 : {api}`Ideil.Project.Engines`
 

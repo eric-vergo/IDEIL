@@ -863,6 +863,10 @@ test_libs
   -- BP4 begin
   | CodeSiteUiTests CodeSiteUi  -- the generated blueprint site (`ideil-gui-test`)
   -- BP4 end
+  -- BP7 begin
+  | NotBuiltImportsTests NotBuiltImports  -- the named "imports not built" warning (engine suite)
+  | BlueprintFoldersTests BlueprintFolders  -- Verso and LaTeX blueprint folders (`ideil-gui-test`)
+  -- BP7 end
   -- LB3 begin
   | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
@@ -902,6 +906,9 @@ test_libs
   -- TH6 begin
   | ThPixelTests ThPixel  -- the theme designer's pixel chrome
   -- TH6 end
+  -- TH7 begin
+  | ThCheckTests ThCheck  -- the theme designer's Check page
+  -- TH7 end
   -- TH15 begin
   | ThComposeTests ThCompose  -- the theme designer's preview composed into the window
   -- TH15 end

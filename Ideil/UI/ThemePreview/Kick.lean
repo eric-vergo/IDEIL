@@ -250,7 +250,8 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
       te := { te with pending := #[], saveWanted := false,
                       hint := "The theme changed: the edits waiting for its recipe were dropped" }
     te := { te with recipeWant? := some key.spec }
-    cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp) key.spec))
+    -- (`F` asks for a fit of the theme as it is, never the theme file's recipe)
+    cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp && !te.fitAsked) key.spec))
   -- the theme designer's recipe end
   -- the reach of the selection
   if c.frame.cols > 0 then
