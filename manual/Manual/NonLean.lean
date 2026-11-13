@@ -571,8 +571,8 @@ file := "Generators"
   Draw the IDEiL app icon (`mac/IDEiL.icns`) and its welcome-page mark (`mac/logo.png`). Why not
   Lean: Python because it is image drawing with Pillow and a few standard-library calls, with no
   build needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
-  `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `describe`, `contact_sheet`,
-  `main`.
+  `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `same_pixels`, `check`,
+  `sizes_sheet`, `describe`, `contact_sheet`, `main`.
 
 
 # Build, bundle and gate scripts
