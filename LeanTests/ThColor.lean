@@ -131,7 +131,8 @@ def run (ck : Check) : IO Unit := do
   ck "wcag #767676 on white = 4.54" (near r76 4.54 0.005) s!"{r76}"
   ck "wcag black on white = 21" (near (contrast Rgb.black Rgb.white) 21 1e-9) ""
   ck "wcag a colour on itself = 1" (near (contrast ⟨12, 200, 99⟩ ⟨12, 200, 99⟩) 1 1e-12) ""
-  ck "wcag luminance of white and black" (near (relLum Rgb.white) 1 1e-9 && relLum Rgb.black == 0) ""
+  ck "wcag luminance of white and black"
+    (near (relLum Rgb.white) 1 1e-9 && relLum Rgb.black == 0) ""
   let sym := (rgbs 11 200).toList.zip (rgbs 12 200).toList |>.all fun (a, b) =>
     contrast a b == contrast b a && contrast a b ≥ 1 && contrast a b ≤ 21
   ck "wcag ratio symmetric, within [1, 21]" sym ""
@@ -146,7 +147,8 @@ def run (ck : Check) : IO Unit := do
   let hexBack := (rgbs 2 1000).all fun c => ofHex? c.hex == some c
   ck "hex reads back" hexBack ""
   ck "rounding clamps and maps NaN to 0"
-    (toByte (-1) == 0 && toByte 2 == 255 && toByte (0.0 / 0.0) == 0 && toByte (127.5 / 255) == 128 &&
+    (toByte (-1) == 0 && toByte 2 == 255 && toByte (0.0 / 0.0) == 0 &&
+     toByte (127.5 / 255) == 128 &&
      toByte (127.4 / 255) == 127) ""
   -- 4. gamut mapping
   let inside := (rgbs 3 300).all fun c =>
@@ -166,7 +168,8 @@ def run (ck : Check) : IO Unit := do
   ck "gamut map never adds chroma" gained.isEmpty s!"{repr (gained.take 3)}"
   let outOf := (lchs 6 1000).filter fun c => 0.05 < c.l && c.l < 0.95 && !c.toLinear.inUnit
   let mapped := outOf.filter fun c => (gamutMap c).inUnit
-  ck "gamut map: the seeded set has colours outside sRGB" (outOf.size > 300 && mapped.size == outOf.size)
+  ck "gamut map: the seeded set has colours outside sRGB"
+    (outOf.size > 300 && mapped.size == outOf.size)
     s!"{outOf.size}"
   -- 5. solveL
   let cs := cases 7 1000

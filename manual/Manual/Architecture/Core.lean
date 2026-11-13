@@ -344,9 +344,10 @@ and a file that is not text (the editor opens no tab for it); the overwrite dial
 suite checks the UTF-8 error that names the offending byte. The shared helpers have their own suite
 (`LeanTests/R6B2Helpers.lean`), which pins the rules this chapter calls deliberate — both path
 normalisations on the same inputs, both `relTo`s, the output case of every hex formatter, the
-`=`-in-value rule of each settings format — so a future clean-up cannot merge them by accident. The colour core has its own suite
-(`LeanTests/ThColor.lean`): published OKLab values of the sRGB primaries and white, known WCAG ratios,
-and seeded property tests of the round trips, the gamut mapping and the lightness solver. See
+`=`-in-value rule of each settings format — so a future clean-up cannot merge them by accident.
+The colour core has its own suite (`LeanTests/ThColor.lean`): published OKLab values of the sRGB
+primaries and white, known WCAG ratios, and seeded property tests of the round trips, the gamut
+mapping and the lightness solver. See
 {ref "arch-testing"}[The Test System].
 
 # Modules
@@ -385,7 +386,8 @@ tag := "arch-core-modules"
 
 : {api}`Ideil.Core.Color`
 
-  OKLab and OKLCH, gamut mapping, WCAG 2 contrast, the lightness solver, colour-blindness simulation.
+  OKLab and OKLCH, gamut mapping, WCAG 2 contrast, the lightness solver, colour-blindness
+  simulation.
 
 : {api}`Ideil.Core.Regex`
 
