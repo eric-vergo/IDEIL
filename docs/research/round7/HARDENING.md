@@ -166,7 +166,8 @@ until it is fixed (rows in `docs/qa/BUGS.md`):
 | QA10-TR10-03 | `Lang/TexUnicode.lean` `approx` | quadratic in the depth of unclosed `\frac{` / `\sqrt{` (50,000: 8.2 s) |
 
 No target found a panic or a property failure elsewhere: at the stage's seed, in a run of
-2,000 inputs a target, and in a long run at random seeds with inputs four times as long.
+2,000 inputs a target, and in a long run of 21 rounds at random seeds with inputs four times as
+long (2.28 million inputs).
 
 ## 3. A fuzz / property framework in Lean
 

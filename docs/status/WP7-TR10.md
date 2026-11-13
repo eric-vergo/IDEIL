@@ -38,4 +38,8 @@ Branch `wt-tr10` in `../IDEIL-wt-tr10`, from `e5c2be6d`. Model: Opus.
   replay 17 cases + 1 open, self-test ok, extremes ok, FUZZ PASS (about 12 s at load average 60).
 - Self-test: planted range off-by-one found and shrunk to a 3-byte 1-minimal input; planted
   encoder bug shrunk to `"%"`; planted panic caught and shrunk to `"#"`; written cases replayed.
-- Long run (`--long 900 --count 3000`, scale 4, random seeds): no failure beyond the known one.
+- Long run (`--long 900 --count 3000`, scale 4): 21 rounds at random seeds, 2,283,750 inputs,
+  FUZZ PASS (no failure beyond the known open one).
+- First `qa.sh --quick` (load average about 80): fuzz=ok (13.2 s), every gate ok; unit, gui-test-home,
+  engine-unit and pty failed on timing checks and timeouts under load (none touch files of this
+  package).

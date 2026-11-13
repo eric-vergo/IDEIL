@@ -27,8 +27,9 @@ and events: these parsers read untrusted text.
 * `web-gate`: over any sequence of presses and page requests, every allowed action follows an
   unused press of the last 2 s, a press allows one action, external opens are at most 3 in any
   10 s, and a jump right after a press is allowed.
-* `web-location`: the toolbar's location of a page on IDEiL's own site is its path in the site
-  (the base and the shown path give the address back); any other page shows its address.
+* `web-location`: the toolbar's location of a page on IDEiL's own site is its path in the site,
+  as it is or percent-decoded (never decoded into a control or direction-changing character);
+  any other page shows its address.
 -/
 
 namespace LeanTests.Fuzz.Net
@@ -198,19 +199,31 @@ private def webGate : Target := .pure "web-gate"
         if v == .tooMany then used := true
     return none
 
-/-- The toolbar's location: the site path on IDEiL's sites, the address elsewhere. -/
+/-- A control character or one that changes the direction of text (the bidirectional marks,
+embeddings, overrides and isolates). -/
+private def unsafeShown (c : Char) : Bool :=
+  c.toNat < 0x20 || (0x7f ≤ c.toNat && c.toNat < 0xa0) || c == '\u061c' ||
+    (0x200e ≤ c.toNat && c.toNat ≤ 0x200f) || (0x202a ≤ c.toNat && c.toNat ≤ 0x202e) ||
+    (0x2066 ≤ c.toNat && c.toNat ≤ 0x2069)
+
+/-- The toolbar's location: the site path on IDEiL's sites, the address elsewhere. The site path
+is the address's rest as it is, or percent-decoded for display; a decoded path never shows a
+control or direction-changing character that the address did not hold as it is. -/
 private def webLocation : Target := .pure "web-location"
-  "WebLocation.shown: on IDEiL's site the path in the site (base + path = address), else the URL"
+  "WebLocation.shown: on IDEiL's site its path in the site (raw or decoded), else the URL"
   (Gen.withParams 1 (Gen.tokens (chars "/a.#?%" ++ #["http://127.0.0.1:5/k", "http://127.0.0.1:5",
-    "/k/", "index.html", "%2F", "https://x/"]) 12)) fun b => Reader.run b do
+    "/k/", "index.html", "%2F", "https://x/", "%e2%80%ae", "%0a", "%20", "%c3%a9"]) 12)) fun b =>
+    Reader.run b do
     let which ← Reader.below 3
     let url := text (← Reader.rest)
     let base := #["http://127.0.0.1:5/k/", "http://127.0.0.1:5/k", ""][which]!
     let s := WebLocation.shown url [base]
     let b := Ideil.Core.Path.withSlash base
     return if !base.isEmpty && (url ++ "/").startsWith b then
-      expect (s.startsWith "/" && (b ++ (s.drop 1).toString == url || url ++ "/" == b)) fun _ =>
-        s!"shown {s.quote}"
+      let raw := if url.length < b.length then "/" else "/" ++ (url.drop b.length).toString
+      expect (s == raw || (Ideil.Core.Url.percentDecode raw == some s &&
+          !(s.any unsafeShown && !raw.any unsafeShown))) fun _ =>
+        s!"shown {s.quote} for the site path {raw.quote}"
     else expect (s == url) fun _ => s!"shown {s.quote} for a foreign page"
 
 /-- This module's targets. -/
