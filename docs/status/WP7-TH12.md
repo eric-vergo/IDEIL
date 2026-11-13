@@ -35,7 +35,7 @@ merged). Model: Opus. Spec: the task brief and the theme designer's architecture
 - [x] 6. Timing (FE1's feel runner, interleaved, the same main as base, load 10-24): wheel stream
       113-120 / 105-120 frames a second, frame work median 3.3-3.5 / 3.5-3.9 ms, taps' woken input to
       swap median 4.1-5.9 / 4.8-5.4 ms (before / after): within noise.
-- [x] 7. Light gate: build `--wfail` (Ideil, IdeilGui, ideil, ideil-gui, ideil-test, ideil-gui-test);
+- [x] 7. Light gate: build `--wfail` (`Ideil`, `IdeilGui`, `ideil`, `ideil-gui`, `ideil-test`, `ideil-gui-test`);
       `IDEIL_TH12_ONLY` 53/0, `IDEIL_TH_ONLY` (no timing) 229/0, `IDEIL_TH9_ONLY` 84/0, 45 related stub
       units 1436/0, `ideil-test` 1078/0, 29 related pty scenarios OK; static checks pass (docs-coverage
       fails only on TX6's two pending rows from main).
