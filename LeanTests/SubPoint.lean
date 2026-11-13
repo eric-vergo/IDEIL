@@ -99,11 +99,15 @@ def stubCalls (check : Check) : IO Unit := do
   check "stub: a frame sends the sub-point ops in order"
     (ui == #["ui clear", "ui rect 0 0 10 10 c81e28ff", "ui tiles-here", "ui tile 0 0 4 2 50 50",
       "ui rule 100 200 300 4 c81e28ff"]) s!"{ui}"
-  let p := IdeilGui.plan (some scr) { scr with chrome := scr.chrome.push (.glyph 0 0 'a' 0 1200 red) }
+  let scr2 := { scr with chrome := scr.chrome.push (.glyph 0 0 'a' 0 1200 red) }
+  let p := IdeilGui.plan (some scr) scr2
   check "stub: a changed sub-point op resends the chrome"
     (p.any (· == .chromeClear) && p.any (· == .chrome (.glyph 0 0 'a' 0 1200 red))) s!"{repr p}"
   check "stub: an unchanged frame sends no chrome"
     (!(IdeilGui.plan (some scr) scr).any (· == .chromeClear)) ""
+  check "stub: the sample hook is off by default"
+    (!IdeilGui.subPointSampleOn && (IdeilGui.withSample scr).chrome == scr.chrome &&
+      IdeilGui.subPointSample.all (·.bounds.all fun (_, _, x1, y1) => x1 > 0 && y1 > 0)) ""
 
 /-! ## 2. Translate, per constructor -/
 

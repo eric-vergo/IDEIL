@@ -8,7 +8,8 @@
 # status bar; round 6 X3: one base per checkout, so worktrees can compare at the same time) and
 # tests/gui/golden_empty_mouse.txt (the empty window, cwd <base>),
 # 1440 x 900 points, Dark 2026, engine off, and tests/gui/golden_half_tile_mouse.txt (golden_mouse.txt's first state with
-# every canvas tile drawn half a point off, IDEIL_GUI_TILE_SHIFT=50,50: the sub-point placement); then compares each shot with tests/gui/golden/<name>.png
+# every canvas tile drawn half a point off, IDEIL_GUI_TILE_SHIFT=50,50, and IdeilGui.Render's sample of the sub-point
+# ops, IDEIL_GUI_SUBPT_SAMPLE=1: the sub-point placement); then compares each shot with tests/gui/golden/<name>.png
 # (tests/gui/golden_cmp.py: per channel ±8, ≤ 0.5 % of the unmasked pixels at point resolution). Masked: the text
 # cursor (blink), the status bar card (`@card:status`: the check's timing). The math scripts run
 # with the preview on.
@@ -56,8 +57,8 @@ run() {
 b1="$(base 1)"; cp -R tests/fixtures/v3review "$b1/review"; b2="$(base 2)"
 b3="$(base 3)"; cp tests/fixtures/math/Doc.lean tests/fixtures/math/Notes.md "$b3/"
 b4="$(base 4)"; cp -R tests/fixtures/v3review "$b4/review"
-# half: the tiles half a point off (the sub-point golden), on its own copy of the project
-half() { GOLDEN_ENV="IDEIL_GUI_TILE_SHIFT=50,50 ${GOLDEN_ENV:-}" run golden_half_tile_mouse.txt "$out/golden_half.log" "$b4" "$b4/review" "$b4/review/Review/Basic.lean"; }
+# half: the tiles half a point off and the sub-point sample (the sub-point golden), on its own copy of the project
+half() { GOLDEN_ENV="IDEIL_GUI_TILE_SHIFT=50,50 IDEIL_GUI_SUBPT_SAMPLE=1 ${GOLDEN_ENV:-}" run golden_half_tile_mouse.txt "$out/golden_half.log" "$b4" "$b4/review" "$b4/review/Review/Basic.lean"; }
 # math: the two math runs in order (round 6 M2: rendered math, KaTeX from vendor/katex, the preview on)
 math() {
   GOLDEN_ENV="IDEIL_MATH_PREVIEW=on ${GOLDEN_ENV:-}" run golden_math_mouse.txt "$out/golden_math.log" "$b3" "$b3/Doc.lean" &&
