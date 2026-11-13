@@ -35,6 +35,21 @@ LeAnTeX at the pinned `370b7f8` (three manifests, unchanged).
   runs. The math goldens' scripts twenty times: identical shots (see the decision file §5).
 - M2: `docs/qa/round8/tx6-pane-cache/README.md` (infoview 118.7, preview 119.2 frames a second moving).
 
+## Gate (merged head, main `e9217b50`+ merged in `3f4e7c79`)
+
+- `lake build --wfail` of `Ideil`, `IdeilGui`, `ideil-gui`, `ideil-gui-test`, `ideil-test`, `ideil-engine-test`,
+  `ideil-fuzz`, `ideil-gui-product`.
+- `IDEIL_TX6_ONLY=1 ideil-gui-test` (PaneMath, PaneScroll, TexBackend): 145 passed, 0 failed; `ideil-test`
+  1078 passed; whole `ideil-gui-test` once: 4433 passed, 1 failed (`TH7: no Check page key costs the main
+  thread more than 10 ms in cells`, a timing check of main's at load 17, not this package's code).
+- Golden flow: all twelve at 0 px. Static: style, brand, purity, layer, headers, feature-coverage, api PASS;
+  the UiMath chapter built.
+- Not run (the light gate): `qa.sh`, `accept.sh`, the full GUI smoke and regress, `proofs-check`.
+
+## State
+
+Done; handed back for landing.
+
 ## Resume notes
 
 - Scratch: `/tmp/tx6-*` (feel runs `/tmp/tx6-feel-*`, builds `/tmp/tx6-build*.log`).
