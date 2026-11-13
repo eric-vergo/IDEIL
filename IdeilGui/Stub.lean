@@ -74,7 +74,10 @@ structure Rec where
   `ui text <x> <y> <size> <weight> <color> "…"`, `ui rect <x> <y> <w> <h> <color>`,
   `ui round …  r<radius>`, `ui stroke … r<radius> t<thick>`,
   `ui line <x0> <y0> <x1> <y1> t<thick> <color>`, `ui icon <hex code point> <x> <y> <size> <color>`,
-  `ui clip <x> <y> <w> <h>`, `ui unclip` (colours as 8 hex digits). -/
+  `ui clip <x> <y> <w> <h>`, `ui unclip`; the sub-point ops in hundredths of a point, as given:
+  `ui rule <x> <y> <w> <h> <color>`, `ui glyph <x> <y> <hex code point> f<face> s<size> <color>`
+  (` mirror` appended when mirrored), `ui tile <col> <row> <cols> <rows> <x> <y>`,
+  `ui shift <dx> <dy>`, and `glyph face <face> <path>` (colours as 8 hex digits). -/
   ptRef : IO.Ref (Option (Nat × Nat))
   /-- The status band's height in points (`setStatusBand` sets it and logs `ui band <pt>`). -/
   bandRef : IO.Ref Nat
@@ -239,6 +242,13 @@ def backend (r : Rec) : Backend where
   clipPx x y w h := r.log.modify (·.push s!"ui clip {x} {y} {w} {h}")
   unclipPx := r.log.modify (·.push "ui unclip")
   drawImagePx p x y w h := r.log.modify (·.push s!"ui image {x} {y} {w} {h} {p}")
+  drawRuleSub x y w h col := r.log.modify (·.push s!"ui rule {x} {y} {w} {h} {hex8 col}")
+  drawGlyphSub x y ch face size m col :=
+    r.log.modify (·.push (s!"ui glyph {x} {y} {String.ofList (Nat.toDigits 16 ch.toNat)} \
+      f{face} s{size} {hex8 col}" ++ if m then " mirror" else ""))
+  drawTileSub c row cs rs x y := r.log.modify (·.push s!"ui tile {c} {row} {cs} {rs} {x} {y}")
+  shiftPx dx dy := r.log.modify (·.push s!"ui shift {dx} {dy}")
+  glyphFace f p := r.log.modify (·.push s!"glyph face {f} {p}")
   windowPt := do
     let (w, h) ← r.pixRef.get
     let d := max (← r.dpiRef.get) 1

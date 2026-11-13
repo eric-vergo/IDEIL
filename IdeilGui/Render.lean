@@ -126,8 +126,8 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       out := out.push (.cursor c r)
   return out
 
-/-- One chrome op as backend calls, its colour resolved by the backend. -/
-def drawChrome (b : Backend) : ChromeOp → IO Unit
+/-- One chrome op that is not a `shift` as backend calls, its colour resolved by the backend. -/
+def drawOp (b : Backend) : ChromeOp → IO Unit
   | .rect x y w h col r a => do
     let c ← b.resolveColor col a false
     if r == 0 then b.drawRectPx x y w h c else b.drawRoundRectPx x y w h r c
@@ -140,6 +140,21 @@ def drawChrome (b : Backend) : ChromeOp → IO Unit
   | .tiles => b.chromeTilesMark
   | .shadow x y w h col r blur a => do b.shadowPx x y w h r blur (← b.resolveColor col a false)
   | .image p x y w h => b.drawImagePx p x y w h
+  | .rule x y w h col a => do b.drawRuleSub x y w h (← b.resolveColor col a false)
+  | .glyph x y ch face size col m a => do
+    b.drawGlyphSub x y ch face size m (← b.resolveColor col a true)
+  | .tile c r cs rs x y => b.drawTileSub c r cs rs x y
+  | .shift .. => pure ()
+
+/-- One chrome op as backend calls. A `shift` of a whole-point drawing op becomes `shiftPx` before
+it; any other op under a `shift` is moved in its own fields (`ChromeOp.translateSub`), and dropped
+when that leaves it wholly outside the window. -/
+def drawChrome (b : Backend) (op : ChromeOp) : IO Unit :=
+  match ChromeOp.unshift op with
+  | (0, 0, o) => drawOp b o
+  | (dx, dy, o) =>
+    if o.wholePt then do b.shiftPx dx dy; drawOp b o
+    else (ChromeOp.translateSub dx dy o).forM (drawOp b)
 
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. `live` ends it
 with `drawOnly` (a frame drawn from inside a window resize: no pace wait) instead of `endFrame`. -/

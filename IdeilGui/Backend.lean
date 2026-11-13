@@ -263,6 +263,25 @@ structure Backend where
   drawImagePx : (path : String) → (x y w h : Nat) → IO Unit := fun _ _ _ _ _ => pure ()
   /-- The logo mark's PNG for the Welcome page (`UiMetrics.logo`); empty: none. -/
   logoPath : IO String := pure ""
+  -- Sub-point ops (`ChromeOp.rule`, `glyph`, `tile`, `shift`): coordinates in hundredths of a
+  -- point, signed. Stored and replayed like the other chrome ops.
+  /-- A filled rectangle `w × h` at (x, y), each edge on the nearest device pixel and at least one
+  device pixel thick when not empty (`ChromeOp.rule`). -/
+  drawRuleSub : (x y : Int) → (w h : Nat) → (color : UInt32) → IO Unit := fun _ _ _ _ _ => pure ()
+  /-- Character `ch` of glyph face `face` at an em of `size`, its baseline origin at (x, y) on the
+  nearest device pixel, `mirror`ed in the vertical through the origin (`ChromeOp.glyph`). -/
+  drawGlyphSub : (x y : Int) → (ch : Char) → (face size : Nat) → (mirror : Bool) →
+      (color : UInt32) → IO Unit := fun _ _ _ _ _ _ _ => pure ()
+  /-- The canvas cells `cols × rows` from (`col`, `row`), their top-left at (x, y) on the nearest
+  device pixel, drawn in op order under the clip in force (`ChromeOp.tile`). -/
+  drawTileSub : (col row cols rows : Nat) → (x y : Int) → IO Unit := fun _ _ _ _ _ _ => pure ()
+  /-- The next chrome op, a whole-point drawing op (`ChromeOp.wholePt`), is drawn moved by
+  (`dx`, `dy`) (`ChromeOp.shift`). -/
+  shiftPx : (dx dy : Int) → IO Unit := fun _ _ => pure ()
+  /-- Glyph face `face` (`ChromeOp.faceFile` up to `faceLimit - 1`) is the font file at `path`
+  (its first face for a collection); an empty path takes it back, and a face without a file draws
+  in the UI font. -/
+  glyphFace : (face : Nat) → (path : String) → IO Unit := fun _ _ => pure ()
   -- Rendered math and the palette.
   /-- The math renderer is there (KaTeX found, not `IDEIL_KATEX=off`); the loop asks once. -/
   mathAvailable : IO Bool := pure false
@@ -293,6 +312,10 @@ for 12). -/
 def lineHeightPt (pt : Nat) : Nat := (pt * 3 + 1) / 2
 /-- VS Code's status bar height in points (`StatusbarPart.HEIGHT`). -/
 def statusBarPt : Nat := 22
+
+/-- A signed number as a 32-bit word in two's complement: how the raylib backend passes the
+sub-point ops' coordinates to C, which reads them back as `int32_t`. -/
+def subWord (v : Int) : UInt32 := UInt32.ofNat (v % 4294967296).toNat
 
 /-- Whole pixels from metrics × 100 (`fontMetrics`), rounded up so glyphs never overlap. -/
 def cellOf (m : Nat × Nat) : Nat × Nat := (max 1 ((m.1 + 99) / 100), max 1 ((m.2 + 99) / 100))

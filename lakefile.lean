@@ -597,6 +597,9 @@ test_libs
   -- FE9 begin
   | PointLayoutTests PointLayout  -- the GUI's point-first layout: resizes, sashes, derived cells
   -- FE9 end
+  -- FE11 begin
+  | SubPointTests SubPoint  -- the sub-point chrome ops and `ChromeOp.translate`
+  -- FE11 end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end

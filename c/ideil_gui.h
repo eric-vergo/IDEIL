@@ -67,6 +67,9 @@ int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp);
 void ideil_gui_image_px(const char *path, Rectangle r);  /* c/ideil_gui_image.c, chrome op 9 */
 /* c/ideil_gui_tiles.c (the canvas tile by tile, the cursor at a point); _px.c's under layer */
 void ideil_gui_blit(float k); void ideil_gui_cursor_px(float k); void ideil_gui_replay_px_under(float k);
+void ideil_gui_blit_at(int col, int row, int cols, int rows, float x, float y, float k);  /* the sub-point ops */
+void ideil_gui_rule_sub(float x, float y, float w, float h, Color c, float kp);
+void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, Color c, float kp);
 /* c/ideil_gui_shape.c (anti-aliased rounded rectangles) */
 void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp); void ideil_gui_shape_unload(void);
 void ideil_gui_batch_init(void);  /* rlgl's multi-buffered batch */

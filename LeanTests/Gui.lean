@@ -88,6 +88,7 @@ import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.PointLayout
+import LeanTests.SubPoint
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
@@ -599,6 +600,9 @@ def main : IO UInt32 := do
   -- FE9 begin
   PointLayout.run ck  -- the GUI's point-first layout: resizes, sashes, the derived cells
   -- FE9 end
+  -- FE11 begin
+  LeanTests.SubPoint.run ck  -- the sub-point chrome ops and `ChromeOp.translate`
+  -- FE11 end
   SearchScaleTests.run ck  -- search box and pickers at scale
   FramePace.run ck  -- the frame loop's pace decision and its event poll
   -- FE2 begin
