@@ -89,6 +89,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
                                jobs := sh.jobs.push t }
   -- "File: Restore from Recovery Copy"
   | .readRecovery p =>
+    waitRecoveryWrites  -- (a copy a task is writing is read once written)
     let text ← match ← Ideil.Project.Recovery.path? p with
       | some rp => if ← Ideil.Rt.IO.fileExists rp then
           (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none

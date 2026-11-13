@@ -93,6 +93,16 @@ def report (label : String) (ps : Array Phases) : String :=
 
 /-- Prints the phase table for the parity file and a small one. -/
 def bench : IO Unit := do
+  if (← IO.getEnv "FX2_REC") == some "1" then
+    let s := bigState 500000
+    for _ in [0:3] do
+      let t0 ← IO.monoNanosNow
+      let txt ← IO.lazyPure fun _ => docDiskText s.cur
+      let t1 ← IO.monoNanosNow
+      Ideil.Project.Recovery.write "/tmp/fx2-prof/rec/copy.lean" txt
+      let t2 ← IO.monoNanosNow
+      IO.println s!"diskText {(t1 - t0) / 1000} µs ({txt.utf8ByteSize} bytes), write {(t2 - t1) / 1000} µs"
+    return
   if let some k := (← IO.getEnv "FX2_KEYS").bind String.toNat? then
     let s := bigState 500000
     let ps ← keys s ⟨s.buf.lines.size - 2, 0⟩ k

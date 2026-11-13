@@ -57,6 +57,7 @@ def tuiPlatform (out : IO.FS.Stream) (mark : String := "") : Platform where
   setClipboard t := Ansi.write out (Ansi.osc52 t)
   setTitle t := Ansi.write out (Ansi.osc2 (t ++ mark))
   setRecovery p t := Raw.setRecovery p t
+  keepsCrashText := true
 
 /-- Load `paths` into tabs (the first one active), with the open message of the first.
 `root?` is a folder argument (`Launch.splitArgs`): the workspace root is its Lake
