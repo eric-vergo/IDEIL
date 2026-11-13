@@ -57,6 +57,7 @@ import LeanTests.F3Round5
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
 import LeanTests.LargeFileKeys
+import LeanTests.FarJump
 import LeanTests.R6F1Fixes
 import LeanTests.R6F5Fixes
 import LeanTests.R6F2Keys
@@ -146,6 +147,8 @@ def main : IO UInt32 := do
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   -- the large-file phase table only (`LeanTests/LargeFileKeys.lean`)
   if (← IO.getEnv "IDEIL_LARGE_FILE_BENCH") == some "1" then LargeFileKeys.bench; return 0
+  -- the far-jump table only (`LeanTests/FarJump.lean`)
+  if (← IO.getEnv "IDEIL_FAR_JUMP_BENCH") == some "1" then FarJump.bench; return 0
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   -- TH14 begin
@@ -578,6 +581,7 @@ def main : IO UInt32 := do
   -- rendered math (LeanTests/R6M2Math.lean)
   R6M2Math.run ck
   LargeFileKeys.run ck
+  FarJump.run ck
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)

@@ -520,6 +520,9 @@ structure Cache where
   provStarts : Array MState := #[]
   /-- The highlight generation the window was scanned for (it is used only while `gen` is that). -/
   provGen : Nat := 0
+  /-- What the lexer states the window was scanned with depend on (`Cache.view`'s `lexKey`): a
+  window is extended only while that is the same. -/
+  provLex : Nat × Nat := (0, 0)
 deriving Inhabited
 
 /-- The spans that end on line `l`: the exact ones of a scanned line, else the guessed window's
@@ -604,14 +607,17 @@ past `valid`, extended from its last state when it is for this text, starts abov
 at most `lookback` lines above, else scanned anew `lookback` lines above them (not above `lo`, the
 first line whose lexer state `lexStart` knows past its exact ones), from the exact state at
 `valid` when that is where it starts, else from the document's first state with the Verso flag of
-the last exact state. The lines scanned are returned with the cache. -/
+the last exact state. `lexKey` names the guesses `lexStart` gives past its exact states (the
+highlight cache's `valid` and window start): a window scanned with other guesses is scanned anew,
+so that the spans shown always follow the colours shown. The lines scanned are returned with the
+cache. -/
 def Cache.view (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
-    (lexStart : Nat → Scan.LineState) (first stop lookback lo : Nat) (windowMax : Nat := 4000) :
-    Cache × Nat := Id.run do
+    (lexStart : Nat → Scan.LineState) (first stop lookback lo : Nat) (windowMax : Nat := 4000)
+    (lexKey : Nat × Nat := (0, 0)) : Cache × Nat := Id.run do
   let stop := min stop lines.size
   if kind == .none || c.kind != kind || stop ≤ c.valid then return (c, 0)
   let need := max first c.valid
-  let mine := c.provGen == gen && !c.provStarts.isEmpty
+  let mine := c.provGen == gen && c.provLex == lexKey && !c.provStarts.isEmpty
   let wEnd := c.provFrom + c.provSpans.size
   if mine && c.provFrom ≤ need && stop ≤ wEnd then return (c, 0)
   let extend := mine && c.provFrom ≤ need && need ≤ wEnd + lookback &&
@@ -632,6 +638,7 @@ def Cache.view (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
     starts := starts.push st'
     i := i + 1
     count := count + 1
-  return ({ c with provFrom := w0, provSpans := spans, provStarts := starts, provGen := gen }, count)
+  return ({ c with provFrom := w0, provSpans := spans, provStarts := starts, provGen := gen,
+                   provLex := lexKey }, count)
 
 end Ideil.Lang.MathScan

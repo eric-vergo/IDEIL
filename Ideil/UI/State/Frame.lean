@@ -147,8 +147,8 @@ def prepareFrameGroup (s : State) : State :=
       else math0.ensure kind hl.gen lines hl.startState (min need hl.valid)
         (hl.diffSince math0.gen) hl.far.budget
     -- (the math window starts in the lexer's: its lexer states are known from there)
-    let (math, _) := math.view kind hl.gen lines hl.startState first stop hl.far.lookback
-      (if hl.prov.isEmpty then 0 else hl.provFrom) hl.far.windowMax
+    let (math, _) := math.view kind hl.gen lines hl.startState first stop hl.far.mathLookback
+      (if hl.prov.isEmpty then 0 else hl.provFrom) hl.far.windowMax (hl.valid, hl.provFrom)
     -- lines shown from a guess: the shell asks for the catch-up (`LexAhead`)
     let wants := (stop > 0 && stop - 1 > hl.valid) || (kind != .none && stop > math.valid)
     { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey, wants },

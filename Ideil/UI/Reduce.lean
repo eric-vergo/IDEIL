@@ -506,8 +506,8 @@ def texAt (s : State) (p : Pos) (typed : String := "\\") : Bool :=
   let hl := s.cur.hl.near lines p.line
   let mc := s.cur.math.ensure kind hl.gen lines hl.startState (min p.line hl.valid)
     (hl.diffSince s.cur.math.gen) hl.far.budget
-  let (mc, _) := mc.view kind hl.gen lines hl.startState p.line (p.line + 1) hl.far.lookback
-    (if hl.prov.isEmpty then 0 else hl.provFrom) hl.far.windowMax
+  let (mc, _) := mc.view kind hl.gen lines hl.startState p.line (p.line + 1) hl.far.mathLookback
+    (if hl.prov.isEmpty then 0 else hl.provFrom) hl.far.windowMax (hl.valid, hl.provFrom)
   let st := mc.startAt p.line
   Ideil.Lang.MathScan.inMathAt kind (hl.startState p.line) st p.line (s.buf.getLine p.line) p.col
     typed

@@ -80,8 +80,11 @@ structure FarLex where
   shown from a guessed window while a task lexes the rest (`HighlightCache.view`). -/
   budget : Nat := 1000
   /-- A guessed window starts this many lines above the first line it must show, from the
-  language's first state, so that a comment or string opened a little above it is seen. -/
-  lookback : Nat := 200
+  language's first state, so that a comment or string opened above it is seen. -/
+  lookback : Nat := 1000
+  /-- The math spans' guessed window starts this many lines above the first line it must show
+  (a display block or a fence in a comment rarely spans more). -/
+  mathLookback : Nat := 200
   /-- A window that would grow past this many lines is started again from a new guess. -/
   windowMax : Nat := 4000
 deriving Repr, BEq, Inhabited
