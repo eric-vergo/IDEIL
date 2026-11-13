@@ -13,13 +13,14 @@
  * (c/ideil_gui_live.m). Main thread. C: raylib's and GLFW's calls are C API, the wait is Mach's. */
 #ifdef __APPLE__
 #include <mach/mach_time.h>
+#include <sys/event.h>
 #include <stdlib.h>
 #include <time.h>
 #include "ideil_gui.h"
 void ideil_gui_stamp_poll(void);  /* c/ideil_gui_trace.c: the poll's start, for the frame trace */
 #define FALLBACK_HZ 60
 #define QUERY_NS 500000000ull  /* the rate is asked again at most every half second of drawing */
-static uint64_t g_interval, g_queried, g_prev_end;  /* ns of CLOCK_UPTIME_RAW (Mach's clock) */
+static uint64_t g_interval, g_queried, g_next;  /* ns of CLOCK_UPTIME_RAW; g_next: the last frame's slot */
 static int g_fixed = -1;  /* IDEIL_GUI_REFRESH, read once: the rate in Hz, 0 when unset */
 static uint64_t now_ns(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
 /* The refresh rate the frames are paced to, in Hz: IDEIL_GUI_REFRESH, else the window's display's,
@@ -39,17 +40,28 @@ uint64_t ideil_gui_pace_interval(void) {
   if (!g_interval || t - g_queried >= QUERY_NS) { g_interval = 1000000000ull / refresh_hz(); g_queried = t; }
   return g_interval;
 }
-/* Sleep until `ns` of CLOCK_UPTIME_RAW (mach_wait_until's deadline, in Mach time units). */
+/* Sleep until `ns` of CLOCK_UPTIME_RAW: a one-shot kqueue timer marked critical, which the kernel does not
+ * coalesce with others (a plain sleep in an app that is not frontmost woke 1.3 ms late, enough to miss
+ * every 120 Hz refresh); mach_wait_until if the kqueue is not there. */
 static void wait_until(uint64_t ns) {
+  static int kq = -2;
+  if (kq == -2) kq = kqueue();
+  uint64_t t = now_ns();
+  if (ns <= t) return;
+  struct kevent ev;
+  EV_SET(&ev, 1, EVFILT_TIMER, EV_ADD | EV_ONESHOT, NOTE_NSECONDS | NOTE_CRITICAL, (int64_t)(ns - t), NULL);
+  if (kq >= 0 && kevent(kq, &ev, 1, &ev, 1, NULL) >= 0) return;
   static mach_timebase_info_data_t tb;
   if (!tb.denom) mach_timebase_info(&tb);
   mach_wait_until(ns * tb.denom / tb.numer);
 }
-/* After the swap: wait until one interval after the previous frame's end, then mark this end. */
+/* After the swap: frames that follow each other end on a grid one interval apart (a late wake-up does
+ * not delay the next frame); after a pause longer than one interval the grid starts again at this frame. */
 void ideil_gui_pace_wait(void) {
   uint64_t iv = ideil_gui_pace_interval(), t = now_ns();
-  if (g_prev_end && t < g_prev_end + iv) wait_until(g_prev_end + iv);
-  g_prev_end = now_ns();
+  if (!g_next || t > g_next + iv) { g_next = t; return; }
+  g_next += iv;
+  wait_until(g_next);
 }
 /* The event poll (GLFW's, through raylib's PollInputEvents): the callbacks fill the input queues the
  * step then drains (c/ideil_gui_keys.c, c/ideil_gui_mbtn.c); AppKit dispatches every queued event, a live

@@ -80,6 +80,7 @@ import LeanTests.R6F7Resize
 import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
 import LeanTests.Wheel
+import LeanTests.FramePace
 import LeanTests.R6RFixes
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
@@ -564,6 +565,7 @@ def main : IO UInt32 := do
   FrameTraceTests.run ck  -- the frame trace's lines
   ResizeScroll.run ck  -- the editor's scroll kept on a resize
   WheelTests.run ck  -- one size-aware wheel path for every surface
+  FramePace.run ck  -- the frame loop's pace decision and its event poll
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

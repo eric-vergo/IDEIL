@@ -539,3 +539,6 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- FE6 begin
+  | FramePaceTests FramePace  -- the frame loop's pace decision and its event poll
+  -- FE6 end
