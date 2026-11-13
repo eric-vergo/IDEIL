@@ -30,12 +30,16 @@ Branch `wt-tr9` in `../IDEIL-wt-tr9`, from `f9f78c30`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Lean hook table and reads
-- [ ] 2. Roots and Lake targets
-- [ ] 3. C objects
-- [ ] 4. bundle-app.sh, product-check.sh
-- [ ] 5. accept.sh
-- [ ] 6. Tests, docs, gates, merge
+- [x] 1. Lean hook table and reads (`40916dae`)
+- [x] 2. Roots and Lake targets (`40916dae`)
+- [x] 3. C objects (`40916dae`): product binaries hold no hook name (`strings`), no test object
+- [x] 4. bundle-app.sh, product-check.sh (`bb02c46c`): product bundle and test bundle assembled
+      (`--no-docs`, `/tmp/tr9-dist`, `/tmp/tr9-dist-test`); `static` PASS on the product, FAIL on the
+      test bundle and on the parent's shipped binaries (19 names); `launch --control` PASS on the test
+      bundle (hidden); `launch` PASS on the product, once, under the GUI lock (quit by pid, exit 143)
+- [x] 5. accept.sh (`f6b6369c`): both bundles, rows `product-static`, `product-launch`; not run (end batch)
+- [x] 6a. Tests (`LeanTests/ProductBuild.lean`), docs, ledgers, API pages
+- [ ] 6b. Gate: `qa.sh --quick`; main merged
 
 ## Resume notes
 
