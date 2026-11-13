@@ -106,6 +106,31 @@ press, a drag, Ctrl-click, the hover at rest and the context menu land on the li
 highlight data covers that row too (`State.prepareFrameGroup`). The choices between the ways to
 show that row and to name it in the hit map are in the decision records (`docs/decisions/`).
 
+# Pixel Scrolling in the Panes and Lists
+%%%
+tag := "arch-ui-pane-scroll"
+%%%
+
+The other surfaces that scroll by points keep the same pair: the first row shown, the index every
+key and press rule already reads, and the points of it scrolled out above the surface
+({name}`Ideil.UI.RowScroll.move` walks rows of any height, so the Explorer's 28 point folder header
+and its 22 point rows scroll as one list). The quick pick, the Explorer tree, the panel's lists and
+the Welcome page are drawn in points: their painters move the rows up by the part of a row, clip
+them to the surface's whole rows and draw the row after them in part
+({name}`Ideil.UI.PxPick.geo?`, {name}`Ideil.UI.PxSide.drawnRect`, {name}`Ideil.UI.PxPanel.listRows`,
+{name}`Ideil.UI.PxWelcome.placed`); the panel lists keep the wheel's view on their display rows,
+file heads included ({name}`Ideil.UI.PxPanelList.view?`), and the cell list's first item follows
+it. The infoview, a diff and a Markdown preview are tiles of the canvas, as the editor is: their
+tiles carry the offset, and a preview's toolbar row is the tile's `fixed` row, which stays in place
+over the rows moved up under it. Their rows after the area are drawn in the frame's one pass
+({name}`Ideil.UI.withRowAfter`). A hover scrolls its laid-out contents by points; the GUI shell
+gives it its scroll range before the reducer moves it ({name}`Ideil.UI.PxHover.wheelEvents`). The
+sliders of the surfaces that scroll by points sit at their exact share of the position
+({name}`Ideil.UI.PxScroll.thumbY`). A press on the row a list shows in part under its last whole
+row is that row's: the hit map gives the last whole row's cell and marks the event
+({name}`Ideil.Term.Mouse`'s `nextRow`), and each surface's reducer counts one row more. At rest
+(no part of a row) every frame is the one it always was; the terminal UI scrolls by rows.
+
 # The Chrome as Operations
 %%%
 tag := "arch-ui-chrome-ops"

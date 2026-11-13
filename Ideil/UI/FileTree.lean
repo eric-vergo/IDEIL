@@ -189,7 +189,8 @@ def fixScroll (t : FileTree) (h : Nat) : FileTree :=
     if sel < t.scroll then sel else if sel ≥ t.scroll + h then sel + 1 - h else t.scroll
   let scroll := min scroll (n - min n h)
   -- the part of a row stays while the first row does, unless the selection is on it (shown whole)
-  { t with sel, scroll, scrollSub := if scroll == t.scroll && sel != scroll then t.scrollSub else 0 }
+  { t with sel, scroll,
+           scrollSub := if scroll == t.scroll && sel != scroll then t.scrollSub else 0 }
 
 /-- Ask for a listing of `p` unless one is already pending; returns the dirs to list. -/
 def request (t : FileTree) (p : System.FilePath) : FileTree × Array System.FilePath :=

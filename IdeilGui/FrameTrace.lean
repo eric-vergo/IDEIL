@@ -186,7 +186,8 @@ def emitMain (st : State) (l : Layout) (tl : Nat) : IO Unit := do
   let te ← IO.monoNanosNow
   let p ← pending.modifyGet (·, {})
   let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
-  IO.eprintln (line n false p tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st))
+  IO.eprintln
+    (line n false p tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st))
 
 /-- A live frame of `st` (layout `l`) was drawn, started at `t0`, handed over at `tl`. -/
 def emitLive (st : State) (l : Layout) (t0 tl : Nat) : IO Unit := do

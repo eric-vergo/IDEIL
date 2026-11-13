@@ -272,7 +272,8 @@ def afterText? (s : State) (l : Layout) (others : Bool := true) :
     { scr with images := scr.images.filter (·.y == y),
                decos := scr.decos.filter fun
                  | .hline r .. => r == y | .vline _ r n .. => r ≤ y && y < r + n
-                 | .box _ r _ h .. => r ≤ y && y < r + h | .boxFill _ r _ h .. => r ≤ y && y < r + h }
+                 | .box _ r _ h .. => r ≤ y && y < r + h
+                 | .boxFill _ r _ h .. => r ≤ y && y < r + h }
   let row := (scr.cells.getD y #[]).extract l.gutter.x (l.text.x + l.text.w)
   let row := (({ cols := row.size, rows := 1, cells := #[row] } : Screen).fillDefaults
     s.theme.editor).cells.getD 0 row

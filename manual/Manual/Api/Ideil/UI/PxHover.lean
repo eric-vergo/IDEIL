@@ -114,4 +114,6 @@ tag := "api-Ideil.UI.PxHover-defs"
 
 {apiDecl Ideil.UI.PxHover.cellAt?}
 
+{apiDecl Ideil.UI.PxHover.wheelEvents}
+
 {apiDecl Ideil.UI.PxHover.targets}

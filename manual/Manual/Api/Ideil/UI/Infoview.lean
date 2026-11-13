@@ -145,6 +145,10 @@ tag := "api-Ideil.UI.Infoview-defs"
 
 {apiDecl Ideil.UI.Infoview.press}
 
+{apiDecl Ideil.UI.Infoview.subShown}
+
+{apiDecl Ideil.UI.Infoview.scrollByPt}
+
 {apiDecl Ideil.UI.Infoview.scrollBy}
 
 {apiDecl Ideil.UI.Infoview.messagesOn}

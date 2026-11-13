@@ -20,8 +20,8 @@ right after the context menu's `menuMouse`:
   picks it is swallowed;
 * the wheel scrolls the list, with pixel chrome by points (`QuickPickState.scrollByPt`: the rows
   drawn moved up by the part of a row, as VS Code's list), in the terminal by rows
-  (`QuickPickState.scrollBy`), through `State.wheelRows`; the selection stays where it is; drags, releases, motion and other
-  presses inside are swallowed;
+  (`QuickPickState.scrollBy`), through `State.wheelRows`; the selection stays where it is;
+  drags, releases, motion and other presses inside are swallowed;
 * a press outside the box returns `none`: the caller replaces the state with
   `quickPickOutside` (Esc's exact state) and handles the press as usual, so a click in the text
   places the cursor.

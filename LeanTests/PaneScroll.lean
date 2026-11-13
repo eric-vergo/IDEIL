@@ -55,7 +55,8 @@ def wheels (s : State) (x y n : Nat) (amount : Nat := 0) : State :=
   (List.range n).foldl (fun s _ => wheel s x y amount) s
 
 /-- `s` after a left press at (`x`, `y`), settled. -/
-def press (s : State) (x y : Nat) : State := R6B5aHit.settle (update s (.mouse (at_ s .press x y))).1
+def press (s : State) (x y : Nat) : State :=
+  R6B5aHit.settle (update s (.mouse (at_ s .press x y))).1
 
 /-- Three heights inside the visible part of drawn row `r` of rows `h` high from `top`, the first
 moved up by `sub`, cut to `[top, top + vis)`; none when nothing of it shows. -/

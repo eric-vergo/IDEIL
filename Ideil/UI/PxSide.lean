@@ -621,8 +621,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool :
 
 /-- Whether a point is on the row after the tree's whole rows, shown in part while the tree is
 scrolled by part of a row (the event stands for the row after the cell `cellAt?` gives). -/
-def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool := headerFlags s l) :
-    Bool :=
+def nextRow? (s : State) (x y : Nat) (l : Layout := layout s)
+    (hdr : Array Bool := headerFlags s l) : Bool :=
   match l.px with
   | some p => treeRowAt? s l p hdr x y == some (treeRows s l)
   | none => false

@@ -339,7 +339,8 @@ def moveSel (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
   let scroll := if sel < q.scroll then sel else
     if sel ≥ q.scroll + rows then sel + 1 - rows else q.scroll
   -- the part of a row stays while the first row does, unless the selection is on it (shown whole)
-  { q with sel, scroll, scrollSub := if scroll == q.scroll && sel != scroll then q.scrollSub else 0 }
+  { q with sel, scroll,
+           scrollSub := if scroll == q.scroll && sel != scroll then q.scrollSub else 0 }
 
 /-- The box rectangle (x, y, w, h) for a `cols × rows` window. -/
 def rect (q : QuickPickState) (cols rows : Nat) : Nat × Nat × Nat × Nat :=

@@ -67,6 +67,10 @@ tag := "api-Ideil.UI.FileTree-defs"
 
 {apiDecl Ideil.UI.FileTree.modify}
 
+{apiDecl Ideil.UI.FileTree.headerPt}
+
+{apiDecl Ideil.UI.FileTree.rowPt}
+
 {apiDecl Ideil.UI.FileTree.rowOf?}
 
 {apiDecl Ideil.UI.FileTree.fixScroll}

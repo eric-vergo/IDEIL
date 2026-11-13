@@ -94,9 +94,7 @@ import LeanTests.CellLayout
 import LeanTests.SessionPoints
 import LeanTests.PxEmbed
 import LeanTests.PixelScroll
--- FE13 begin
 import LeanTests.PaneScroll
--- FE13 end
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
