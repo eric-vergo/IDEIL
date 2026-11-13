@@ -398,6 +398,7 @@ cells.
 | `Ideil/Kernel/Verify.lean` | 1 | `IO.FS.withIsolatedStreams` around `LeanExport.dumpConstants` | The reused exporter prints with `IO.println`; capturing it means redirecting the runtime's thread-local stdout, which only the runtime can do. File and process IO here is on `Ideil.Rt.IO`. |
 | `Ideil/Kernel/Route.lean` | 1 | `IO.FS.withIsolatedStreams` around lean4lean's replay | Same: silences library output on the runtime's stdout/stderr. |
 | `Ideil/Project/Serve.lean` | 1 | `IO.FS.realPath` in `FS.disk` (round 7: the site server reads a file only at a real path inside the root's real path, SECURITY S-2) | Same as `ConfigDir.lean` above (`realpath(3)` is not in the shim); `ConfigDir.canonical` returns the unresolved path on failure, which a containment check must not accept. |
+| `Ideil/Project/AutoBlueprintCore.lean` | 2 | `IO.FS.writeFile` of the extraction's result, `IO.FS.readFile` of the script route's request | The file is also run on its own, as a script, under another toolchain's `lean --run` (the auto-blueprint's route for projects not on IDEiL's toolchain), where no IDEiL module exists: it may import only `Lean`, so it uses the toolchain's file IO. |
 <!-- purity-allow:end -->
 
 Not matched by the grep but still on the runtime everywhere: `IO.monoMsNow`/`IO.sleep`/`IO.getEnv`/`IO.currentDir` (UI and engines; `Ideil.Rt.IO.monoMs`/`getEnv` exist and the moved files use them), `IO.asTask` threads, allocation, `String`/`ByteArray`, and the embedded engine's own file reads inside `Lean.Elab` (toolchain code, reused by design).
