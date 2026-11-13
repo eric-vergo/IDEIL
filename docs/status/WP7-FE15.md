@@ -49,4 +49,16 @@ Branch `wt-fe15` (worktree `../IDEIL-wt-fe15`), cut from `e5c2be6d`; main merged
 | 5 | merge of main `09c5a012` | clean merge; generated files unchanged |
 | 6 | `03224891` | first batch waits for a drawn frame; first-hit evidence |
 | 7 | merge of main (TX9) | ledger conflicts (lakefile, Gui.lean, BUGS) kept both sides |
-| 8 | (this) | quick gate on the merged branch |
+| 8 | merge of main (FE7, TR6, FE14, TR10, …) | ledger conflicts (FEATURES, BUGS, lakefile, coverage) kept both sides; `--wfail` build, `ideil-gui-test` 3396/0, `ideil-test` 1073/0 |
+| 9 | (this) | quick gate on the merged branch: see below |
+
+## Gate
+
+`bash scripts/qa.sh --quick` on the merged branch: `QA FAIL (quick, 1292s)` with every stage ok except
+`fuzz` (FAIL: `web-location: shown "/Ð%2F" for the site path "/%c3%90%2F"`, deterministic, in the web
+tab's location display and TR10's oracle; this branch changes no web code), `pty` and `engine-unit`
+(timeouts at load 45-120). Re-run alone: `ideil-engine-test` 363/0, the pty suite 246 tests OK
+(715 s). Earlier runs on this branch: the stub suites' timing checks (R6M1, R6M2, 50k first frame,
+2 MB paste) failed only under load and passed on retry or alone.
+
+Not run (the round's batch at the end): `bash scripts/accept.sh` and everything only it runs.
