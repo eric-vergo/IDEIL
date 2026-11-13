@@ -251,9 +251,10 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
     cursor.bind fun (y, x) => let x := x + t.w / 2 + 1; if x < t.x + t.w then some (y, x) else none
   let cursor := if s.cur.kind == .themeEditor || s.cur.kind == .welcome || s.cur.kind.isImage ||
     s.cur.kind.isMarkdown || s.cur.kind.isWeb || s.cur.kind == .library then none else cursor
-  -- the focused terminal shows the shell's cursor (none when DECTCEM hid it)
+  -- the focused terminal shows the shell's cursor (none when DECTCEM hid it); the GUI draws it
+  -- as a block cell (`Terminal.draw`)
   let cursor := if s.focus == .panel && s.panel.tab == .terminal then
-      Terminal.cursor? s.term (Terminal.bodyRect l) else cursor
+      (if s.isGui then none else Terminal.cursor? s.term (Terminal.bodyRect l)) else cursor
   -- the focused scratchpad shows its cursor in the input line
   let cursor := if s.focus == .panel && s.panel.tab == .scratch then
       s.scratch.cursor? l.panel (Panel.buttonRows .scratch) else cursor

@@ -59,8 +59,9 @@ def drawSidebar (scr : Screen) (s : State) (l : Layout) : Screen :=
   let orc := Chrome.outlineRect s l
   let scr := FileTree.draw scr s.tree s.theme { l.sidebar with h := l.sidebar.h - orc.h } dirty
     (some (abs s.doc.path)) (s.focus == .sidebar)
-    (borderGlyph s) (fun p => (s.git.markOf p).map fun m => (m.glyph, m.style s.theme))
-    (s.git.dirs.contains ·)
+    (borderGlyph s)
+    (fun p => (s.git.markOf p).map fun m => (m.glyph, ({ fg := m.treeFg s.theme } : Style)))
+    (s.git.dirs.contains ·) (GitMark.dirFg s.theme)
   -- no folder open: an `[Open Folder…]` button on the first row
   let scr := if !s.tree.root.toString.isEmpty || l.sidebar.h ≤ orc.h then scr else
     scr.putStr l.sidebar.y l.sidebar.x (" " ++ FileTree.openFolderButton)
@@ -133,7 +134,8 @@ def drawPanel (scr : Screen) (s : State) (l : Layout) : Screen :=
       4 + Ideil.Term.listWidth
       (Panel.headerButtonCells s.panel.tab s.build.data.running l.panel.w).1.toList
   let scr := Panel.draw scr s.panel s.build s.problems l.panel s.theme reserve s.isGui
-  let scr := if s.panel.tab == .terminal then Terminal.draw scr s.term l.panel s.theme else scr
+  let scr := if s.panel.tab == .terminal then
+      Terminal.draw scr s.term l.panel s.theme (s.isGui && s.focus == .panel) else scr
   let scr := if s.panel.tab == .scratch then
     s.scratch.draw scr l.panel s.theme (Panel.buttonRows .scratch) else scr
   -- ` ⤢ ×` on the right of the header

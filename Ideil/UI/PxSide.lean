@@ -221,13 +221,18 @@ def treeRowsFrom (s : State) (r0 count : Nat) : Array Row := Id.run do
     | some row =>
       let n := row.node
       let gm := s.git.markOf n.path
+      -- the name and its letter in the git colour (VS Code's explorer decorations); a folder
+      -- holding changes in the modified colour with a `•`
+      let changedDir := gm.isNone && n.isDir && s.git.dirs.contains n.path
       let (right, rfg) := match gm with
         | some g =>
-          (String.singleton (if g == GitMark.untracked then 'U' else g.glyph), (g.style th).fg)
-        | none => if n.isDir && s.git.dirs.contains n.path then ("•", th.dim.fg) else ("", .default)
+          (String.singleton (if g == GitMark.untracked then 'U' else g.glyph), g.treeFg th)
+        | none => if changedDir then ("•", GitMark.dirFg th) else ("", .default)
       let right := if !n.isDir && dirty.contains n.path then
         (if right.isEmpty then "●" else right ++ " ●") else right
-      let lfg := match gm with | some g => (g.style th).fg | none => fg
+      let lfg := match gm with
+        | some g => g.treeFg th
+        | none => if changedDir then GitMark.dirFg th else fg
       if row.depth == 0 && n.isDir then
         -- modern UI's pane headers: 12 point semibold, not uppercase (the workspace
         -- folder's name as it is: `.preserve-workspace-name-case`)

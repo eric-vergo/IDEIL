@@ -55,23 +55,24 @@ inductive ThemeSlot where
   | abbrevFg
   /-- The indent guides (`│`) in the editor and the file tree. -/
   | indentGuide
-  /-- The border of the current line (`editor.lineHighlightBorder`). Not drawn yet. -/
+  /-- The outline of the current line in the GUI while nothing is selected, when the theme gives the
+  line no background (`editor.lineHighlightBorder`). -/
   | currentLineBorder
-  /-- The active indent guide (`editorIndentGuide.activeBackground1`). Not drawn yet. -/
+  /-- The indent guide of the block around the cursor (`editorIndentGuide.activeBackground1`). -/
   | indentGuideActive
-  /-- The border of the matching bracket pair (`editorBracketMatch.border`). Not drawn yet. -/
+  /-- The outline of the bracket pair around the cursor, in the GUI (`editorBracketMatch.border`). -/
   | bracketMatchBorder
-  /-- Other occurrences of the selection (`editor.selectionHighlightBackground`). Not drawn yet. -/
+  /-- The other occurrences of the selected text (`editor.selectionHighlightBackground`). -/
   | selectionHighlightBg
   /-- Occurrences of the word at the cursor (`editor.wordHighlightBackground`). Not drawn yet. -/
   | wordHighlightBg
-  /-- The selection in an unfocused editor (`editor.inactiveSelectionBackground`). Not drawn yet. -/
+  /-- The selection of an editor without the focus (`editor.inactiveSelectionBackground`). -/
   | inactiveSelectionBg
   /-- The text cursor in the GUI. -/
   | cursor
-  /-- Visible whitespace characters (`editorWhitespace.foreground`). Not drawn yet. -/
+  /-- The blanks inside the selection, shown as `·` (`editorWhitespace.foreground`). -/
   | whitespace
-  /-- The highlight under a hover's word (`editor.hoverHighlightBackground`). Not drawn yet. -/
+  /-- The background of the word a hover is shown for (`editor.hoverHighlightBackground`). -/
   | hoverHighlightBg
   /-- The editor's column rulers (`editorRuler.foreground`). Not drawn yet. -/
   | ruler
@@ -352,38 +353,45 @@ inductive ThemeSlot where
   /-- Hint diagnostics (`editorHint.foreground`). Not drawn yet. -/
   | diagHint
   -- Git
-  /-- Added lines: the gutter mark and the tree's added / untracked marks. -/
+  /-- Added lines: the gutter mark (the tree's added and untracked files when `git.treeAdded` and
+  `git.treeUntracked` are default). -/
   | gitAdded
-  /-- Modified lines: the gutter mark, the tree's mark and the diff tab's changed rows. -/
+  /-- Modified lines: the gutter mark, the diff tab's changed rows (the tree's modified files when
+  `git.treeModified` is default). -/
   | gitModified
-  /-- Deleted lines: the gutter mark and the tree's deleted mark. -/
+  /-- Deleted lines: the gutter mark (the tree's deleted and conflicting files when
+  `git.treeDeleted` and `git.treeConflict` are default). -/
   | gitDeleted
   /-- The background of added (and changed) lines of the right side of a diff tab. -/
   | diffAddedBg
   /-- The background of removed (and changed) lines of the left side of a diff tab. -/
   | diffRemovedBg
-  /-- Added text inside a diff line (`diffEditor.insertedTextBackground`). Not drawn yet. -/
+  /-- The added text of a diff tab's right side (`diffEditor.insertedTextBackground`). -/
   | diffAddedTextBg
-  /-- Removed text inside a diff line (`diffEditor.removedTextBackground`). Not drawn yet. -/
+  /-- The removed text of a diff tab's left side (`diffEditor.removedTextBackground`). -/
   | diffRemovedTextBg
-  /-- An added file's name in the tree (`gitDecoration.addedResourceForeground`). Not drawn yet. -/
+  /-- An added file's name and letter in the tree (`gitDecoration.addedResourceForeground`). -/
   | gitTreeAdded
-  /-- A modified file in the tree (`gitDecoration.modifiedResourceForeground`). Not drawn yet. -/
+  /-- A modified file's name and letter, and a folder holding changes, in the tree
+  (`gitDecoration.modifiedResourceForeground`). -/
   | gitTreeModified
-  /-- A deleted file in the tree (`gitDecoration.deletedResourceForeground`). Not drawn yet. -/
+  /-- A deleted file's name and letter in the tree (`gitDecoration.deletedResourceForeground`). -/
   | gitTreeDeleted
-  /-- An untracked file in the tree (`gitDecoration.untrackedResourceForeground`). Not drawn yet. -/
+  /-- An untracked file's name and letter in the tree
+  (`gitDecoration.untrackedResourceForeground`). -/
   | gitTreeUntracked
   /-- An ignored file in the tree (`gitDecoration.ignoredResourceForeground`). Not drawn yet. -/
   | gitTreeIgnored
-  /-- A conflicting file in the tree (`gitDecoration.conflicting*`). Not drawn yet. -/
+  /-- A conflicting file's name and letter in the tree
+  (`gitDecoration.conflictingResourceForeground`). -/
   | gitTreeConflict
   -- Terminal
-  /-- The terminal panel's text and background (`terminal.foreground`). Not drawn yet. -/
+  /-- The terminal panel's text and background where the program leaves the default colours
+  (`terminal.foreground`, `terminal.background`). -/
   | terminal
-  /-- The terminal panel's cursor (`terminalCursor.foreground`). Not drawn yet. -/
+  /-- The focused terminal panel's block cursor, in the GUI (`terminalCursor.foreground`). -/
   | terminalCursor
-  /-- The terminal panel's selection (`terminal.selectionBackground`). Not drawn yet. -/
+  /-- The terminal panel's selection (`terminal.selectionBackground`). -/
   | terminalSelectionBg
   /-- ANSI colour 0 (black) of the GUI's cells (`terminal.ansiBlack`). -/
   | ansiBlack
@@ -1023,15 +1031,15 @@ def info : ThemeSlot → Info
   | .findCurrentBg => ⟨.editor, "Highlights", .fill, [], gct⟩
   | .abbrevFg => ⟨.syntax, "Plain text", .text, [.currentLineBg, .editor, .hover], gct⟩
   | .indentGuide => ⟨.editor, "Guides and whitespace", .mark, [.editor, .sidebar], gct⟩
-  | .currentLineBorder => ⟨.editor, "Current line and selection", .mark, [.editor], no⟩
-  | .indentGuideActive => ⟨.editor, "Guides and whitespace", .mark, [.editor], no⟩
-  | .bracketMatchBorder => ⟨.editor, "Highlights", .mark, [.bracketMatchBg, .editor], no⟩
-  | .selectionHighlightBg => ⟨.editor, "Highlights", .fill, [], no⟩
+  | .currentLineBorder => ⟨.editor, "Current line and selection", .mark, [.editor], gc⟩
+  | .indentGuideActive => ⟨.editor, "Guides and whitespace", .mark, [.editor], gct⟩
+  | .bracketMatchBorder => ⟨.editor, "Highlights", .mark, [.bracketMatchBg, .editor], gc⟩
+  | .selectionHighlightBg => ⟨.editor, "Highlights", .fill, [], gct⟩
   | .wordHighlightBg => ⟨.editor, "Highlights", .fill, [], no⟩
-  | .inactiveSelectionBg => ⟨.editor, "Current line and selection", .fill, [], no⟩
+  | .inactiveSelectionBg => ⟨.editor, "Current line and selection", .fill, [], gct⟩
   | .cursor => ⟨.editor, "Text and gutter", .mark, [.editor, .currentLineBg, .selection], gc⟩
-  | .whitespace => ⟨.editor, "Guides and whitespace", .mark, [.editor, .currentLineBg], no⟩
-  | .hoverHighlightBg => ⟨.editor, "Highlights", .fill, [], no⟩
+  | .whitespace => ⟨.editor, "Guides and whitespace", .mark, [.editor, .currentLineBg], gct⟩
+  | .hoverHighlightBg => ⟨.editor, "Highlights", .fill, [], gct⟩
   | .ruler => ⟨.editor, "Guides and whitespace", .mark, [.editor], no⟩
   | .codeLens => ⟨.editor, "Overlays", .text, [.editor], no⟩
   | .linkActive => ⟨.widgets, "Hover", .text, [.hover, .panel], g⟩
@@ -1180,18 +1188,18 @@ def info : ThemeSlot → Info
   | .gitDeleted => ⟨.statusGit, "Git marks", .text, [.editor, .gutter, .sidebar], gct⟩
   | .diffAddedBg => ⟨.statusGit, "Diff", .fill, [], gct⟩
   | .diffRemovedBg => ⟨.statusGit, "Diff", .fill, [], gct⟩
-  | .diffAddedTextBg => ⟨.statusGit, "Diff", .fill, [], no⟩
-  | .diffRemovedTextBg => ⟨.statusGit, "Diff", .fill, [], no⟩
-  | .gitTreeAdded => ⟨.statusGit, "Git tree", .text, tree, no⟩
-  | .gitTreeModified => ⟨.statusGit, "Git tree", .text, tree, no⟩
-  | .gitTreeDeleted => ⟨.statusGit, "Git tree", .text, tree, no⟩
-  | .gitTreeUntracked => ⟨.statusGit, "Git tree", .text, tree, no⟩
+  | .diffAddedTextBg => ⟨.statusGit, "Diff", .fill, [], gct⟩
+  | .diffRemovedTextBg => ⟨.statusGit, "Diff", .fill, [], gct⟩
+  | .gitTreeAdded => ⟨.statusGit, "Git tree", .text, tree, gct⟩
+  | .gitTreeModified => ⟨.statusGit, "Git tree", .text, tree, gct⟩
+  | .gitTreeDeleted => ⟨.statusGit, "Git tree", .text, tree, gct⟩
+  | .gitTreeUntracked => ⟨.statusGit, "Git tree", .text, tree, gct⟩
   | .gitTreeIgnored => ⟨.statusGit, "Git tree", .text, tree, no⟩
-  | .gitTreeConflict => ⟨.statusGit, "Git tree", .text, tree, no⟩
+  | .gitTreeConflict => ⟨.statusGit, "Git tree", .text, tree, gct⟩
   -- Terminal
-  | .terminal => ⟨.terminal, "Terminal", .textFill, [.terminal], no⟩
-  | .terminalCursor => ⟨.terminal, "Terminal", .mark, [.terminal], no⟩
-  | .terminalSelectionBg => ⟨.terminal, "Terminal", .fill, [], no⟩
+  | .terminal => ⟨.terminal, "Terminal", .textFill, [.terminal], gct⟩
+  | .terminalCursor => ⟨.terminal, "Terminal", .mark, [.terminal], gc⟩
+  | .terminalSelectionBg => ⟨.terminal, "Terminal", .fill, [], gct⟩
   | .ansiBlack => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
   | .ansiRed => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
   | .ansiGreen => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩

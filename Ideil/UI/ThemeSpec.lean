@@ -228,7 +228,7 @@ def extraSlotStyle (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Style :=
   (legacyGui sl).getD ((ThemeVsCode.rowOf? rows sl).map (·.style) |>.getD {})
 
 /-- The dark values of the slots `ofTheme` does not read off a `Theme` (`themeSlot?` gives
-`none`). -/
+`none`): VS Code Dark+'s, except the terminal panel's, which follow the panel. -/
 def darkExtras : ThemeSlot → Style
   | .indentGuide => { fg := hex 0x404040 }
   | .currentLineBorder => { fg := hex 0x282828 }
@@ -246,6 +246,9 @@ def darkExtras : ThemeSlot → Style
   | .gitDeleted => { fg := hex 0xC74E39 }
   | .diffAddedBg => { bg := hex 0x373D29 }
   | .diffRemovedBg => { bg := hex 0x4B1818 }
+  -- the terminal panel keeps the panel's and the editor's colours (in the terminal UI, the
+  -- terminal's own)
+  | .terminal | .terminalCursor | .terminalSelectionBg => {}
   | sl => extraSlotStyle ThemeVsCode.darkPlusVsRows sl
 
 /-- The same for a 16-colour terminal. -/
@@ -258,6 +261,12 @@ def extras16 : ThemeSlot → Style
   | .gitModified => { fg := Color.yellow }
   | .diffAddedBg => { bg := Color.green }
   | .diffRemovedBg => { bg := Color.red }
+  | .gitTreeAdded | .gitTreeUntracked => { fg := Color.green }
+  | .gitTreeModified => { fg := Color.yellow }
+  | .gitTreeDeleted | .gitTreeConflict => { fg := .bright 1 }
+  | .gitTreeIgnored => { fg := Color.gray }
+  | .diffAddedTextBg => { bg := .bright 2 }
+  | .diffRemovedTextBg => { bg := .bright 1 }
   | sl => darkExtras sl
 
 /-- A complete spec from a `Theme` structure (and `extras` for the slots it has no field for). -/

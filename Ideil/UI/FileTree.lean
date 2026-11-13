@@ -305,11 +305,14 @@ def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
 def openFolderButton : String := "[Open Folder…]"
 
 /-- Draw into the sidebar rect: the rows, then the border column on the right. `dirty` and
-`openPaths` are absolute normalised paths; `active` is the active document. -/
+`openPaths` are absolute normalised paths; `active` is the active document. A file with a git
+mark (`git`: its letter and style) shows its name in the mark's colour, a folder holding changes
+(`gitDir`) its name and its `•` in `dirFg`, except on the selected row. -/
 def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array System.FilePath)
     (active : Option System.FilePath) (focused : Bool) (glyph : Char := '│')
     (git : System.FilePath → Option (Char × Style) := fun _ => none)
-    (gitDir : System.FilePath → Bool := fun _ => false) : Screen := Id.run do
+    (gitDir : System.FilePath → Bool := fun _ => false) (dirFg : Color := th.dim.fg) :
+    Screen := Id.run do
   if rc.isEmpty then return scr
   let mut scr := scr
   let inner := rc.w - 1
@@ -337,11 +340,18 @@ def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array S
       -- the git mark (` M`, in its style) before `●`; a directory with marks below: ` •`
       let g : Option (Char × Style) := match git n.path with
         | some gm => some gm
-        | none => if n.isDir && gitDir n.path then some ('•', th.dim) else none
+        | none => if n.isDir && gitDir n.path then some ('•', { fg := dirFg }) else none
       let gsuf := match g with | some (c, _) => s!" {c}" | none => ""
       let room := inner - min inner (Ideil.Term.listWidth pre.toList + mark.length + gsuf.length)
       let shown := pre ++ ellipsize n.name room
       scr := scr.putStr (rc.y + r) rc.x (shown ++ gsuf ++ mark) st inner
+      -- the name in the mark's colour (not on the selected row)
+      if let some (_, gst) := g then
+        if !isSel then
+          let x0 := rc.x + Ideil.Term.listWidth pre.toList
+          let x1 := min (rc.x + Ideil.Term.listWidth shown.toList) (rc.x + inner)
+          for x in [x0:x1] do
+            scr := scr.modifyStyle (rc.y + r) x fun c => { c with fg := gst.fg }
       if let some (c, gst) := g then
         let x := rc.x + Ideil.Term.listWidth shown.toList + 1
         if x < rc.x + inner then
