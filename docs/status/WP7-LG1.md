@@ -18,4 +18,12 @@ Spec: the task brief (no PLAN-7 block); the owner's values in the main checkout'
 
 ## State
 
-- Worktree set up.
+- Done: script `mac-icon.py` (tuned `ideil`, `IDEIL_BACKGROUND` / `IDEIL_TURNSTILE`, `--check`, `--sizes`);
+  regenerated `mac/IDEiL.icns`, `mac/logo.png`, `icon-sync` qa stage (`897d0fec`); golden `v3_0_empty`
+  re-baselined in one commit (`b87f3d12`; golden.sh then 9/9 at 0 px); evidence in `docs/qa/round8/logo/`,
+  decision `docs/decisions/WP7-LG1-logo.md`, MAC-APP, PURITY + NonLean chapter.
+- Comparison with the tuner (1024 px, inside the tile, outline excluded): 1 level vs Chromium's render of the
+  tuner's SVG and vs a Python re-implementation; outline max 45 / 22.
+- Contrast: weakest 2.6 : 1 (render) / 2.5 : 1 (analytic) at the top of the stem; before 4.6 / 4.5.
+- Drift check: `--check` FAILs with the new script on the old files, PASSes after regenerating.
+- Next: `qa.sh --quick` (gate slot), merge main, rebuild, own checks.
