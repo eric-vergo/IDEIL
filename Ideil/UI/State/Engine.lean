@@ -96,7 +96,11 @@ def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
     (u.hover.map fun (i, h) => NavAnswer.hover i h).toArray ++
     (u.definitions.map fun (i, l) => NavAnswer.definitions i l).toArray ++
     (u.completions.map fun (i, c) => NavAnswer.completions i c).toArray ++
-    (u.references.map fun (i, r) => NavAnswer.references i r).toArray ++
+    (u.references.map fun (i, r) =>
+      let others := match u.referencesElsewhere with
+        | some (j, o) => if j == i then o else {}
+        | none => {}
+      NavAnswer.references i r others).toArray ++
     (u.renameEdits.map fun (i, e) => NavAnswer.renameEdits i e).toArray ++
     (u.symbols.map fun (i, x) => NavAnswer.symbols i x).toArray ++
     (u.goalHover.map fun (i, h) => NavAnswer.goalHover i h).toArray ++

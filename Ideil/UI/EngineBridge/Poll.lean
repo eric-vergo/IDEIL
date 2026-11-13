@@ -88,6 +88,9 @@ def supervisedDetail (label : String) : String :=
   | _ :: rest :: _ => s!" (pid {rest}"
   | _ => ""
 
+/-- The message while a references request waits for the file to be checked. -/
+def refsWaitMessage : String := "Finding references when the file is checked…"
+
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
 def stallMs : Nat := 10000
@@ -398,7 +401,14 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           | none => now
         loc := { loc with navFirstSeen := some (r.id, first) }
         let waited := r.kind != .completion || now ≥ first + 150
-        let ready := waited && !(← br.sh.opBusy.get) && loc.pending.isNone && err.isNone
+        -- references wait until the file is checked: the engine's answer covers only the
+        -- finished prefix until then, and an empty one would read as "no references"
+        let checking := r.kind == .references && busy
+        if checking && loc.refsWaitShown != r.id then
+          loc := { loc with refsWaitShown := r.id }
+          if !r.auto then navOut0 := navOut0.push { message := some refsWaitMessage }
+        let ready := waited && !checking && !(← br.sh.opBusy.get) && loc.pending.isNone &&
+          err.isNone
         if ready && !(← br.sh.navBusy.get).contains r.kind.tag then
           if let some eng := eng? then
             loc := { loc with navSeen := r.id }

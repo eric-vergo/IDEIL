@@ -176,6 +176,30 @@ def mentionsText (msg name : String) (n : Nat) : String :=
         mention{if n == 1 then "s" else ""} {name}: Find in Files"
   msg.replace mentionsPending tail
 
+/-- `n` and the noun, plural unless `n = 1` (`1 file`, `3 files`). -/
+def countOf (n : Nat) (noun : String) : String :=
+  s!"{n} {noun}{if n == 1 then "" else "s"}"
+
+/-- The message of a references answer with `n` rows in this file and the built modules' rows
+`o` (`o.indexed`): `12 references in 4 files (Enter jumps)`, or `3 references in this file (Enter
+jumps); no other built module uses Foo.bar`; then the other files edited since their build and the
+workspace's modules that are not built, when there are any. -/
+def projectRefsText (n : Nat) (o : UIProjectRefs) : String :=
+  let files := (o.rows.foldl (init := (#[] : Array System.FilePath)) fun acc r =>
+    if acc.contains r.path then acc else acc.push r.path)
+  let staleFiles := (o.rows.filter (·.stale)).foldl (init := (#[] : Array System.FilePath))
+    fun acc r => if acc.contains r.path then acc else acc.push r.path
+  let base := if o.rows.isEmpty then
+      s!"{countOf n "reference"} in this file (Enter jumps); no other built module uses {o.name}"
+    else
+      s!"{countOf (n + o.rows.size) "reference"} in \
+        {countOf (files.size + (if n > 0 then 1 else 0)) "file"} (Enter jumps)"
+  let stale := if staleFiles.isEmpty then ""
+    else s!"; {countOf staleFiles.size "file"} edited since the build (lines may have moved)"
+  let unbuilt := if o.unbuilt == 0 then ""
+    else s!"; {countOf o.unbuilt "module"} not built (their uses are missing)"
+  base ++ stale ++ unbuilt
+
 /-- Open the input box pre-filled with the identifier under the cursor; on Enter
 (`pickAccepted?`), ask the engine for the edits. -/
 def renameCmd (s : State) : State × Array Cmd :=
@@ -273,13 +297,22 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
         let explicit := latest id && !auto
         (if explicit && items.isEmpty then s.withMessage "No completions" else s, #[])
     | none => (s, #[])
-  | .references id rs =>
+  | .references id rs others =>
     if !latest id then (s, #[]) else
-    if rs.isEmpty then s.say "No references found" else
+    if rs.isEmpty && others.rows.isEmpty then s.say "No references found" else
     -- the whole line: the position's column counts from its start (the rows trim the
     -- indentation when they draw it, keeping the highlight on the name)
     let rows := rs.map fun (a, _) => (s.doc.path, a, s.buf.getLine a.line)
     let n := rs.size
+    if others.indexed then
+      -- the other built modules' uses, from their `.ilean` files, after this file's rows
+      let ents := others.rows.map fun r =>
+        ({ path := r.path, pos := r.pos, text := r.text, stale := r.stale,
+           readOnly := r.readOnly } : RefEntry)
+      let s := { s with panel := s.panel.setReferences rows ents,
+                        build := { s.build with visible := true }, focus := .panel,
+                        message := projectRefsText n others }
+      (s.normalizeFocus, #[]) else
     -- only this file's references; the other files that mention the name are counted
     let name := match rs[0]? with | some (a, b) => s.buf.textRange a b | none => ""
     let base := s!"{n} reference{if n == 1 then "" else "s"} in this file (Enter jumps)"

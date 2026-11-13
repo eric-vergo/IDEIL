@@ -78,6 +78,10 @@ structure RefEntry where
   pos : Pos
   /-- The line's text. -/
   text : String
+  /-- Another file that changed after its build: the position may have moved. -/
+  stale : Bool := false
+  /-- A file outside the workspace's own sources (a package): opened read-only. -/
+  readOnly : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-- The bottom panel's tabs: the active one and each list tab's rows, selection and scroll. -/
@@ -128,19 +132,25 @@ def Problem.row (p : Problem) : String :=
   let msg := ((p.message.splitOn "\n").headD "").trimAscii.toString
   s!"{p.label}:{p.pos.line + 1}:{p.pos.col + 1} {p.severity.word}: {msg}"
 
+/-- What a reference row of a file edited since its build says after its place. -/
+def RefEntry.staleMark : String := "(edited since its build)"
+
 /-- The row text: `name:line:col text` (the file name; 1-based line and column, as the status
-bar and the Problems tab). -/
+bar and the Problems tab); a file edited since its build adds `RefEntry.staleMark` after the
+place. -/
 def RefEntry.row (r : RefEntry) : String :=
   let name := (r.path.fileName).getD r.path.toString
-  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1} {r.text.trimAscii.toString}"
+  let mark := if r.stale then s!" {RefEntry.staleMark}" else ""
+  s!"{name}:{r.pos.line + 1}:{r.pos.col + 1}{mark} {r.text.trimAscii.toString}"
 
 namespace PanelState
 
-/-- Show a references list (Shift-F12) in the References tab. -/
-def setReferences (p : PanelState) (refs : Array (System.FilePath × Pos × String)) :
-    PanelState :=
+/-- Show a references list (Shift-F12) in the References tab: this file's rows `refs`, then the
+other files' rows `others`. -/
+def setReferences (p : PanelState) (refs : Array (System.FilePath × Pos × String))
+    (others : Array RefEntry := #[]) : PanelState :=
   { p with tab := .references, refSel := 0, refScroll := 0,
-           refs := refs.map fun (path, pos, text) => { path, pos, text } }
+           refs := refs.map (fun (path, pos, text) => { path, pos, text }) ++ others }
 
 /-- Show a list in a list tab (the Audit tab; a generalisation of `setReferences`). -/
 def setList (p : PanelState) (t : PanelTab) (rows : Array AuditRow) : PanelState :=
