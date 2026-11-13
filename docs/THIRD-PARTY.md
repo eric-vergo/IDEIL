@@ -265,6 +265,23 @@ regenerate the Lean file and the goldens); update the version, commit and date h
   whole rows until the surfaces scroll by points.
 - Ships in: `ideil` / `ideil-gui` (compiled).
 <!-- FE5 end -->
+<!-- FE8 begin -->
+- Modules: `Ideil/UI/Layout/SplitView.lean` (the split-view layout: a row or a column of panes on a
+  resize, a sash drag, a show or hide; the workbench part table).
+- Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
+  `src/vs/base/browser/ui/splitview/splitview.ts` (`SplitView.layout`, `resize`, `distributeEmptySpace`,
+  `relayout`, `resizeView`, `setViewVisible`, `distributeViewSizes`, `saveProportions`, `onSashStart`,
+  `onSashChange`, `findFirstSnapIndex`, `ViewItem.setVisible`, `LayoutPriority`),
+  `src/vs/base/common/arrays.ts` (`pushToStart`, `pushToEnd`); the part limits and priorities from
+  `src/vs/workbench/browser/layout.ts` and `src/vs/workbench/browser/parts/` (`sidebarPart.ts`,
+  `editorPart.ts`, `editor.ts`, `panelPart.ts`, `auxiliaryBarPart.ts`).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; sizes in whole units with exact rational proportions
+  (rounded half up, as `Math.round`) instead of floating point; no DOM, sash enablement or Alt-drag;
+  `layoutFit`, which hides snap views when the container is smaller than the minimums, is IDEiL's own.
+- Ships in: `ideil` / `ideil-gui` (compiled).
+<!-- FE8 end -->
 
 ## Codicons (VS Code icon font)
 
