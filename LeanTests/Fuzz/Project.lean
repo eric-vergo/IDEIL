@@ -148,7 +148,8 @@ private def recoveryName : Target := .pure "recovery-name"
         (cs.drop 17).all Recovery.nameChar && isOneComponent n) fun _ =>
       s!"name {n.quote}"
 
-/-- The pieces of a recovery copy: its first line, header lines good and bad, the blank line, text. -/
+/-- The pieces of a recovery copy: its first line, header lines good and bad, the blank line,
+text. -/
 private def copyToks : Array String :=
   #[Backup.magic ++ "\n", "kind = file\n", "kind = untitled\n", "kind = scratch\n",
     "kind = dir\n", "path = /a/b.lean\n", "path = untitled-1.lean\n", "path = a/../b\n",

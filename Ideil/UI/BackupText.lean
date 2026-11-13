@@ -116,13 +116,15 @@ def badChar (c : Char) : Bool :=
 /-- An absolute, normalised path of at most `maxPathBytes` bytes without `badChar`s or blanks at
 its ends. -/
 def goodAbsPath (p : String) : Bool :=
-  p.startsWith "/" && p.trimAscii.toString == p && p.utf8ByteSize ≤ maxPathBytes && !p.any badChar &&
+  p.startsWith "/" && p.trimAscii.toString == p && p.utf8ByteSize ≤ maxPathBytes &&
+    !p.any badChar &&
     (Ideil.Core.Path.normPath p).toString == p
 
 /-- An untitled tab's name: one path component of at most 255 bytes without `badChar`s or blanks
 at its ends, not `.` or `..`. -/
 def goodTabName (n : String) : Bool :=
-  !n.isEmpty && n.trimAscii.toString == n && n.utf8ByteSize ≤ 255 && !n.any badChar && !n.any (· == '/') && n != "." &&
+  !n.isEmpty && n.trimAscii.toString == n && n.utf8ByteSize ≤ 255 && !n.any badChar &&
+    !n.any (· == '/') && n != "." &&
     n != ".."
 
 /-- Whether `b` can be written and read back: its path fits its kind, its root is empty or a

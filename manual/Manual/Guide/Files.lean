@@ -269,8 +269,8 @@ since quitting ends it. Before quitting, IDEiL saves the window's layout and the
 session.
 
 To be asked about unsaved files on quit instead, as before, set `askToSaveOnQuit = on` in the
-settings file ({ref "settings"}[Settings]): {kbd}[Cmd-Q] then shows a dialog that names the files and
-offers {menu}[Save All], {menu}[Discard] (which also drops their recovery copies) and
+settings file ({ref "settings"}[Settings]): {kbd}[Cmd-Q] then shows a dialog that names the files
+and offers {menu}[Save All], {menu}[Discard] (which also drops their recovery copies) and
 {menu}[Cancel]. The window's close button and a quit from macOS still never wait for it. When
 IDEiL keeps no recovery copies (`IDEIL_RECOVERY=off`), quitting with unsaved files always asks.
 

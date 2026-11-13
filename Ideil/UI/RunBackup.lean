@@ -26,13 +26,14 @@ the next start (or an Open Folder of that root) brings every one back.
   scratchpad's copy fills its input line when that is empty. The copies restored are handed to the
   shell (`restoredCopies`), which owns them from then on: a save, a revert, closing the tab or a
   quit that discards removes them.
-* **Quit** (`State.quitAsks`, `State.quitCommand` in `Ideil/UI/RunCore.lean`): with copies kept (`backupsOn`) a quit asks only when the setting
-  `askToSaveOnQuit` is on (or a command runs in the terminal); otherwise it quits at once and
-  keeps the copies (`quitKeeps`; the shell writes every unsaved buffer's copy before it ends).
-  Without copies (no recovery folder, `IDEIL_RECOVERY=off`) the quit asks as before, so nothing is
-  lost silently. The window's close button and a quit request from the system (`Event.closeRequest`,
-  which the system also sends at log-out and restart) never wait on a dialog while copies are
-  kept (`closeRequestQuit`). Closing one tab with unsaved changes still asks.
+* **Quit** (`State.quitAsks`, `State.quitCommand` in `Ideil/UI/RunCore.lean`): with copies kept
+  (`backupsOn`) a quit asks only when the setting `askToSaveOnQuit` is on (or a command runs in the
+  terminal); otherwise it quits at once and keeps the copies (`quitKeeps`; the shell writes every
+  unsaved buffer's copy before it ends). Without copies (no recovery folder, `IDEIL_RECOVERY=off`)
+  the quit asks as before, so nothing is lost silently. The window's close button and a quit
+  request from the system (`Event.closeRequest`, which the system also sends at log-out and
+  restart) never wait on a dialog while copies are kept (`closeRequestQuit`). Closing one tab with
+  unsaved changes still asks.
 -/
 
 namespace Ideil.UI
@@ -141,7 +142,8 @@ def applyBackups (s : State) (items : Array RestoreItem) (bad : Array String) : 
   let (s, n, copies) := match items.find? (·.backup.kind == .scratch) with
     | some it =>
       if !s.scratch.input.isEmpty || it.backup.text.isEmpty then (s, n, copies) else
-      let row : ScratchRow := { text := s!"Restored the unsent input from {it.stamp}", kind := .info }
+      let row : ScratchRow :=
+        { text := s!"Restored the unsent input from {it.stamp}", kind := .info }
       ({ s with scratch := { (s.scratch.setInput it.backup.text) with
                              rows := s.scratch.rows.push row } }, n + 1, copies.push it.copy)
     | none => (s, n, copies)

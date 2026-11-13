@@ -88,7 +88,8 @@ def writeCopyLater (w : WantedCopy) : IO Unit := do
           IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl)
         | .text t => pure t
       if text.utf8ByteSize ≤ Backup.maxTextBytes then
-        Ideil.Project.Recovery.write p ({ head with text, time := ← Ideil.Project.Recovery.nowSeconds }).encode
+        let time ← Ideil.Project.Recovery.nowSeconds
+        Ideil.Project.Recovery.write p ({ head with text, time }).encode
     catch _ => pure ()
   let t ← match ← recoveryWrites.get with
     | some prev => IO.bindTask prev fun _ => IO.asTask act

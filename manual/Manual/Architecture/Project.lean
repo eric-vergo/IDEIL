@@ -362,14 +362,14 @@ the user's file: {name}`Ideil.Project.Recovery.path?` names the copy of a file b
 hash of its canonical path and its file name (a fixed function, so a later IDEiL finds the copies of
 an earlier one, and the next open of the file finds its copy); a never-saved tab's copy and the
 scratchpad's are named after the workspace root and the tab's name
-({name}`Ideil.Project.Recovery.untitledName`, {name}`Ideil.Project.Recovery.scratchName`), never after
-the text. {name}`Ideil.Project.Recovery.write` creates the folder with mode 0700 and writes the copy
-durably with mode 0600 (`Rt.IO.writeDurable`: a temporary name opened without following a link,
-flushed to the disk itself with `fcntl(F_FULLFSYNC)`, renamed into place, the folder's entry
+({name}`Ideil.Project.Recovery.untitledName`, {name}`Ideil.Project.Recovery.scratchName`), never
+after the text. {name}`Ideil.Project.Recovery.write` creates the folder with mode 0700 and writes
+the copy durably with mode 0600 (`Rt.IO.writeDurable`: a temporary name opened without following a
+link, flushed to the disk itself with `fcntl(F_FULLFSYNC)`, renamed into place, the folder's entry
 flushed), so once a write returns the copy survives a power cut. A copy is a header and the text
-({name}`Ideil.UI.Backup`); read back it is untrusted input: {name}`Ideil.Project.Recovery.scan` takes
-regular files only, of bounded size, and {name}`Ideil.UI.Backup.decode` refuses a damaged header,
-path or text, which {name}`Ideil.Project.Recovery.loadFor` sets aside as `.bad`. Without a
+({name}`Ideil.UI.Backup`); read back it is untrusted input: {name}`Ideil.Project.Recovery.scan`
+takes regular files only, of bounded size, and {name}`Ideil.UI.Backup.decode` refuses a damaged
+header, path or text, which {name}`Ideil.Project.Recovery.loadFor` sets aside as `.bad`. Without a
 settings folder (`IDEIL_HOME=off`, no `HOME`) the folder is `ideil-recover/` in the per-user
 temporary folder ({name}`Ideil.Project.Recovery.tempDir`):
 {name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR` when it is a directory of this user

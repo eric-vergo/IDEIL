@@ -74,8 +74,9 @@ infoWidthPt = 280
 * * `blueprintAutoRebuild`
   * `on` or `off`: {ref "blueprint-freshness"}[rebuilding the blueprint on save] (on unless set)
 * * `askToSaveOnQuit`
-  * `on` or `off`: whether quitting asks about files with unsaved changes ({ref "quitting"}[Quitting];
-    off unless set: they are kept as recovery copies and restored at the next start)
+  * `on` or `off`: whether quitting asks about files with unsaved changes
+    ({ref "quitting"}[Quitting]; off unless set: they are kept as recovery copies and restored at
+    the next start)
 * * `webFrame`
   * kept from older versions of IDEiL, which had a separate web window; no longer used
 :::
