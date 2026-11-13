@@ -37,4 +37,16 @@ decisions 70 to 74, the mock-up's "Preview first" variant; TH5's notes. Decision
       1.62 / 1.80 ms, designer pixel ops per pointer move 0.20 / 0.22 ms (0.52 / 0.57 before the
       once-per-frame counts), whole frame 1.06 / 1.33 ms.
 - [x] 7. Docs: FEATURES rows, guide, chapter, decision file, BUGS rows, API pages.
-- [ ] 8. Gate.
+- [x] 8. Gate. First `qa.sh --quick` (before the merge): every stage ok but `feature-coverage` (check
+      names written with the loop's size; `f4_theme` is a by-hand script), fixed; `gui-test`,
+      `gui-test-home`, `engine-unit` passed on their retry (load 15 to 20). Main merged at the merge
+      commit after `fe4fa01d` (FE13, FX2, FX4, FX6 among it; clean). FE13 had landed, so the list moved
+      to its `RowScroll` (`abfa094f`). On the merged head: `lake build --wfail` of `Ideil`,
+      `IdeilGui`, `ideil-gui`, `ideil-gui-test`, `ideil-test`, `ideil-engine-test`; `ideil-gui-test`
+      4095 / 0; `IDEIL_TH_ONLY=1` 104 / 0; unit 1078 / 0; pty 72, 86, 129, 62, `test_f6` OK; hidden
+      runs of `theme_mouse`, `v7_theme` (twice), `docs_theme`, `f4_theme`, `v5_pages_mouse` and one
+      `v7_sweep` configuration (29 shots) pass. Quick gate on the merged head: first run failed only
+      in `docs` (`{name}` on the `RowScroll` module), fixed; re-run: `QA PASS (quick, 809s)`, `unit`,
+      `gui-test`, `gui-test-home`, `engine-unit` on their retry (load 14 to 45).
+
+Not run (end-of-round batch): `accept.sh`, the goldens, the full `gui-smoke.sh`, a hand test.
