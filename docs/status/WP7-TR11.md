@@ -20,10 +20,16 @@ Branch `wt-tr11` in `../IDEIL-wt-tr11`, from `e5c2be6d`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. package and theorems
-- [ ] 2. checker
-- [ ] 3. script, self-test
-- [ ] 4. qa stage
-- [ ] 5. manual chapter, API line
-- [ ] 6. docs, ledgers
-- [ ] 7. gate, merge
+- [x] 1. package and theorems (`4d688493`; tree mirrored in `e0023eea`): `proofs/IdeilProofs/Core/Undo.lean`,
+      `Core/Buffer.lean`, `Project/Serve.lean`; all eight build unchanged against main
+- [x] 2. checker `proofs/ProofsCheck.lean` (`57f63059`): axioms of every declaration, docstrings, titles;
+      writes the chapter and `manual/proved.tsv`; a hash of what the chapter shows
+- [x] 3. `scripts/proofs-check.sh` and the self-test on `tests/fixtures/proofs/ProofsPlanted/*` (clean,
+      sorry, axiom, native_decide, undocumented, untitled; `sorryAx` on the list still refused): all ok.
+      A `sorry` planted in `proofs/IdeilProofs/` fails the gate at the build (`--wfail`), and the check
+      alone names `sorryAx`
+- [x] 4. `qa.sh` stage `proofs` in its own marked block (`d1d0109b`)
+- [x] 5. manual requires `../proofs`; chapter in `Manual.lean`'s list (`a272a6d1`); API line (`bf...`)
+- [x] 6. STYLE "Pure code" and "Proofs", PURITY rows (TR11 block), style-enforced `proofs/`, Testing
+      chapter, decision file `docs/decisions/WP7-TR11-proofs-package.md`
+- [ ] 7. gate (`qa.sh --quick`), merge main
