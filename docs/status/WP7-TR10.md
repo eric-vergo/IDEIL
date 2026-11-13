@@ -30,7 +30,8 @@ Branch `wt-tr10` in `../IDEIL-wt-tr10`, from `e5c2be6d`. Model: Opus.
 - [x] 5. Findings QA10-TR10-01 (LSP reader, open case stored), -02 (Markdown inline quadratic),
       -03 (TeX approximation quadratic); BUGS rows, HARDENING §2.1; 17 seeded regression cases
 - [x] 6. Docs: Testing chapter "Fuzzing", HARDENING, decision `docs/decisions/WP7-TR10-fuzz.md`
-- [ ] 7. `qa.sh --quick`; main merged; rebuild; own tests again
+- [x] 7. `qa.sh --quick` (twice, before and after merging main `84f44692`+ at `727b989e`); main
+      merged; `lake build --wfail` and the test executables rebuilt; `ideil-fuzz` FUZZ PASS again
 
 ## Evidence so far
 
@@ -43,3 +44,10 @@ Branch `wt-tr10` in `../IDEIL-wt-tr10`, from `e5c2be6d`. Model: Opus.
 - First `qa.sh --quick` (load average about 80): fuzz=ok (13.2 s), every gate ok; unit, gui-test-home,
   engine-unit and pty failed on timing checks and timeouts under load (none touch files of this
   package).
+- Second `qa.sh --quick`, after the merge (load average 70–85): fuzz=ok, proofs=ok, every gate ok;
+  unit (`50k first frame < 150 ms`), gui-test (`R6M2 … under 9 ms`), engine-unit (`B6 evalScratch`
+  timeouts) and pty (stage timeout) failed under load. Run again alone: `ideil-test`,
+  `ideil-gui-test`, `ideil-engine-test` pass with no failed check; the pty suite alone: see the
+  hand-back.
+
+Not run (end-of-round batch, by the rules of this run): `accept.sh`, the golden suite, GUI flows.
