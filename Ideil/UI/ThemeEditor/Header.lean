@@ -57,18 +57,25 @@ def pills (s : State) (w : Nat) : Array (Nat × Nat × ThemeSlot.Tab) := Id.run 
     x := x + t.length + 1
   return out
 where
-  /-- A pill's text: `3 Syntax ●2 ✗1`. -/
-  pillText (s : State) (tb : ThemeSlot.Tab) (full : Bool) : String :=
+  /-- A pill's parts: its number, its label, `●N` (empty: none changed) and `✗N` or `✗…`
+  (empty: no problem). -/
+  pillParts (s : State) (tb : ThemeSlot.Tab) (full : Bool) : Nat × String × String × String :=
     let n := pageIndex tb + 1
     let label := if full then tb.label else shortLabel tb
     let changed := (s.cur.themeEd.lastChanged.filter fun i =>
       (ThemeSlot.all[i]?.map (·.tab)) == some tb).size
-    let dot := if changed > 0 then s!" ●{changed}" else ""
+    let dot := if changed > 0 then s!"●{changed}" else ""
     let bad := match (cache? s).bind failures with
-      | none => if tb.isVirtual && tb != ThemeSlot.Tab.check then "" else " ✗…"
+      | none => if tb.isVirtual && tb != ThemeSlot.Tab.check then "" else "✗…"
       | some fs =>
         let k := if tb == ThemeSlot.Tab.check then fs.size else (failuresOn fs tb).size
-        if k > 0 then s!" ✗{k}" else ""
+        if k > 0 then s!"✗{k}" else ""
+    (n, label, dot, bad)
+  /-- A pill's text: `3 Syntax ●2 ✗1`. -/
+  pillText (s : State) (tb : ThemeSlot.Tab) (full : Bool) : String :=
+    let (n, label, dot, bad) := pillParts s tb full
+    let dot := if dot.isEmpty then "" else " " ++ dot
+    let bad := if bad.isEmpty then "" else " " ++ bad
     s!"{n} {label}{dot}{bad}"
 
 /-- The toolbar's text after the buttons: name, `● edited`, mode and counts. -/

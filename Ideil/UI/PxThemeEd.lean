@@ -8,27 +8,51 @@ import Ideil.UI.Codicon
 /-!
 # The theme designer on the pixel layer
 
-The theme designer is drawn in cells (`Ideil/UI/ThemeEditor.lean`) in every front end; this
-painter adds nothing over it yet, so presses, the wheel and the pointing hand follow the cell rules
-(`ThemeEditor.clickable`). What it keeps is the button style the other pixel painters share
-(`button`: VS Code's primary and secondary buttons), used by the colour picker and the infoview.
+The designer is laid out and driven in cells (`Ideil/UI/ThemeEditor.lean`) in every front end;
+with pixel chrome this painter draws its parts in the UI font over the cells they stand for, the
+mock-up's "Preview first" look: the toolbar's buttons (VS Code's primary and secondary buttons,
+`button`) and the theme's name with its counts; the page pills, each with its `●N` (changed by the
+last edit) and `✗N` (contrast problems; `✗…` while the scenes are measured), the current one on
+`list.inactiveSelectionBackground` with the tab underline; the list column on the side bar's
+background: headings, and per row its marker, key, colour chips, source and ratio (a failing one in
+the error colour), the selected row on `list.activeSelectionBackground` with the focus outline,
+the hovered one on `list.hoverBackground`; the card under the selected row as a widget (r6,
+`shadow-lg`) with its value, pair lines and the controls of its last row as small buttons (the
+OKLCH strips are `PxPicker`'s); the tray's seed chips and the ladder with each step's ratio against
+`S0`; the hint row. The preview's probe line and outlines are `PxThemeSample`'s.
+
+Every part is drawn over exactly the cells it stands for, so presses, the wheel and the pointing
+hand keep the cell rules (`cellAt?` answers `none`: the canvas layer gives the cell under the
+point). The list scrolls by whole rows (`ThemeEditor.listTop`).
 -/
 
 namespace Ideil.UI.PxThemeEd
 
-open Ideil.Term
+open Ideil.Term ThemeEditor ThemePreview
 
 /-- The height of a list row of the designer in points (the wheel's unit over its list). -/
 def rowH : Nat := 22
 
-/-- The designer's geometry in points (none yet: the designer is its cells). -/
+/-- The designer's geometry: its regions in cells and the pixel layout that places them. -/
 structure Geo where
-  /-- The list's rectangle in points. -/
-  box : PxRect
+  /-- The designer's regions in cells. -/
+  rg : Regions
+  /-- The pixel layout. -/
+  px : PxLayout
 deriving Inhabited
 
-/-- The designer's geometry in points; `none`: the designer is drawn in cells. -/
-def geo? (_s : State) (_l : Layout := layout _s) : Option Geo := none
+/-- The designer's geometry; `none` outside the designer's tab or without pixel geometry. -/
+def geo? (s : State) (l : Layout := layout s) : Option Geo := do
+  if s.cur.kind != .themeEditor then none
+  let px ← l.px
+  let rg := s.themeRegions l
+  if rg.area.isEmpty then none
+  return { rg, px }
+
+/-- The cell rectangle `r` in points. -/
+def Geo.pt (G : Geo) (r : Rect) : PxRect :=
+  let (x, y) := G.px.cellPt G.px.tiles r.x r.y
+  ⟨x, y, r.w * G.px.geom.cellW / 100, r.h * G.px.geom.cellH / 100⟩
 
 /-- The ops of a button in `r` labelled `t` in points: `primary` the primary style, else
 secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. -/
@@ -60,14 +84,373 @@ def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat :=
                 400) t)) / 2) (r.y + (r.h - min r.h (m.lineBox size)) / 2) t size fg
                   (if on then 700 else 400)]
 
-/-- The designer's ops in points: none (the designer is its cells). -/
-def ops (_s : State) (_l : Layout := layout _s) : Array ChromeOp := #[]
+/-- The y of text of `size` and `weight` centred in `r`. -/
+def mid (s : State) (r : PxRect) (size : Nat) (weight : Nat := 400) : Nat :=
+  r.y + (r.h - min r.h (s.uiMetrics.lineBox size weight)) / 2
 
-/-- The cell a point on the designer stands for: none (its cells take the presses). -/
+/-- `r` shrunk by `dx` and `dy` points on each side. -/
+def inset (r : PxRect) (dx dy : Nat) : PxRect :=
+  ⟨r.x + dx, r.y + dy, r.w - min r.w (2 * dx), r.h - min r.h (2 * dy)⟩
+
+/-- Whether the pointer is over `r`. -/
+def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
+
+/-- A colour chip in `r`: the colour with a 1 point border, or for the default colour an outline
+crossed by a diagonal (the cell list's `·`). -/
+def chip (s : State) (r : PxRect) (c : Color) (radius : Nat := 2) : Array ChromeOp :=
+  let line := s.theme.borderLine
+  if c == .default then
+    #[.stroke r.x r.y r.w r.h s.theme.dim.fg 1 radius,
+      .line (r.x + 1) (r.y + r.h - min (r.y + r.h) 2) (r.x + r.w - min (r.x + r.w) 2) (r.y + 1)
+        s.theme.dim.fg]
+  else #[.rect r.x r.y r.w r.h c radius, .stroke r.x r.y r.w r.h line 1 radius]
+
+/-- The error colour of a failing ratio. -/
+def errFg (s : State) : Color := s.theme.messageFg .error
+
+/-- The list's text colour on a selected row. -/
+def selFg (s : State) : Color := s.theme.fgOr .listActiveSel s.theme.editor.fg
+
+/-- The toolbar and the page pills. -/
+def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
+  let th := s.theme
+  let m := s.uiMetrics
+  let rg := G.rg
+  let mut out : Array ChromeOp := #[]
+  let t := rg.toolbar
+  if !t.isEmpty then
+    let b := G.pt t
+    out := out.push (.rect b.x b.y b.w b.h th.editor.bg)
+    let ts := tools t.w
+    for (x, label, tool) in ts do
+      let r := inset (G.pt ⟨t.x + x, t.y, label.length, 1⟩) 0 1
+      out := out ++ button s r ((label.drop 1).dropEnd 1).toString (tool == .save) 12
+    let ix := ((ts.back?.map fun (x, l, _) => x + l.length + 2)).getD 1
+    let ir := G.pt ⟨t.x + ix, t.y, t.w - min t.w ix, 1⟩
+    out := out.push
+      (.text ir.x (mid s ir 12) (m.ellipsize 12 400 (toolbarInfo s t.w) ir.w) 12 th.dim.fg)
+  let p := rg.pages
+  if !p.isEmpty then
+    let b := G.pt p
+    out := out ++ #[.rect b.x b.y b.w b.h th.editor.bg,
+      .rect b.x (b.y + b.h - min (b.y + b.h) 1) b.w 1 th.borderLine]
+    let cur := s.cur.themeEd.page
+    let narrow := p.w < 70
+    for (x, w, tb) in pills s p.w do
+      let r := inset (G.pt ⟨p.x + x, p.y, w, 1⟩) 0 1
+      let on := tb == cur && (!narrow || w > 1)
+      if on then
+        out := out ++ #[.rect r.x r.y r.w r.h (s.theme.bgOr .listInactiveSel th.tabActiveBg) 4,
+          .rect r.x (r.y + r.h - min (r.y + r.h) 2) r.w 2 th.tabUnderline]
+      else if hovered s r then
+        out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg) 4)
+      if narrow && w == 1 then
+        let nm := if x == 0 then "chevron-left" else "chevron-right"
+        if m.icons then
+          out := out.push
+            (.icon (Codicon.cp nm) (r.x + (r.w - min r.w 12) / 2) (mid s r 12) 12 th.dim.fg)
+        else out := out.push (.text r.x (mid s r 12) (if x == 0 then "◂" else "▸") 12 th.dim.fg)
+        continue
+      let (n, label, dot, bad) := pills.pillParts s tb (p.w ≥ 94)
+      let label := if narrow then s!"{label} {n}/{ThemeSlot.Tab.all.size}" else label
+      let ty := mid s r 12
+      let mut x := r.x + 4
+      if !narrow then
+        out := out.push (.text x ty (toString n) 12 th.dim.fg)
+        x := x + m.widthPt 12 400 (toString n) + 4
+      let wt := if on then 600 else 400
+      out := out.push (.text x ty label 12 (if on then th.editor.fg else th.dim.fg) wt)
+      x := x + m.widthPt 12 wt label + 4
+      if !dot.isEmpty then
+        out := out.push (.text x ty dot 11 (s.theme.fgOr .listHighlight th.accent.fg) 600)
+        x := x + m.widthPt 11 600 dot + 3
+      if !bad.isEmpty then
+        out := out.push (.text x ty bad 11 (if bad == "✗…" then th.dim.fg else errFg s) 600)
+  return out
+
+/-- One row of the list column at cell row `y`. -/
+def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) : Array ChromeOp := Id.run do
+  let th := s.theme
+  let m := s.uiMetrics
+  let lr := G.rg.list
+  let r := G.pt ⟨lr.x, y, lr.w, 1⟩
+  let te := s.cur.themeEd
+  let sel := row.holds te.sel
+  let focused := s.focus == .editor
+  let mut out : Array ChromeOp := #[]
+  if sel then
+    let rr := inset r 2 0
+    out := out.push (.rect rr.x rr.y rr.w rr.h (if focused then
+      s.theme.bgOr .listActiveSel th.tabActiveBg else
+        s.theme.bgOr .listInactiveSel th.tabActiveBg) VsM.radiusSmall)
+    if focused then
+      out := out.push
+        (.stroke rr.x rr.y rr.w rr.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1
+          VsM.radiusSmall)
+  else if hovered s r && (row.sel?).isSome then
+    let rr := inset r 2 0
+    out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listHover th.tabActiveBg)
+      VsM.radiusSmall)
+  let fg := if sel && focused then selFg s else s.theme.fgOr .sidebarFg th.editor.fg
+  let (keyW, swX, srcX, ratioX) := rowCols lr
+  let at_ (col w : Nat) : PxRect := G.pt ⟨col, y, w, 1⟩
+  let sw (col : Nat) : PxRect := inset (at_ col 1) 1 3
+  let text (col w : Nat) (t : String) (size : Nat) (c : Color) (wt : Nat := 400) : ChromeOp :=
+    let q := at_ col w
+    .text q.x (mid s q size wt) (m.ellipsize size wt t q.w) size c wt
+  let ratio (t : String) (c : Color) (wt : Nat) : ChromeOp :=
+    let q := at_ ratioX (lr.x + lr.w - min (lr.x + lr.w) ratioX)
+    let w := m.widthPt 11 wt t
+    .text (q.x + q.w - min (q.x + q.w) (w + 6)) (mid s q 11 wt) t 11 c wt
+  match row with
+  | .heading h =>
+    out := out.push (text (lr.x + 1) (lr.w - 1) h.toUpper 11 th.dim.fg 700)
+  | .slot k =>
+    let st := s.themeSpec.get k
+    let mk := marker s k
+    let mc := if mk == '●' then s.theme.fgOr .listHighlight th.accent.fg else th.dim.fg
+    out := out.push (text lr.x 2 (String.singleton mk) 12 mc (if mk == '●' then 700 else 400))
+    out := out.push (text (lr.x + 2) keyW k.key 12 fg)
+    if k.paints.usesFg then out := out ++ chip s (sw swX) st.fg
+    out := out ++ chip s (sw (swX + 1)) st.bg
+    if k.paints.usesFg || k.paints.usesBg then
+      out := out.push (text srcX srcW (sourceOf s k) 11 th.dim.fg)
+    let rc := ratioCol s k
+    if !rc.isEmpty then
+      out := out.push (if rc.endsWith "✗" then ratio rc (errFg s) 600 else ratio rc th.dim.fg 400)
+  | .seed sd =>
+    let c := seedColor s sd
+    out := out.push (text lr.x 2 "·" 12 th.dim.fg)
+    out := out.push (text (lr.x + 2) keyW sd.label 12 fg)
+    out := out ++ chip s (inset (G.pt ⟨swX, y, 2, 1⟩) 1 3) c
+    if c matches .rgb .. then out := out.push (text srcX srcW (colorText c) 11 th.dim.fg)
+    if sd != .background then
+      if let (some a, some b) := (s.seedRgb? sd, s.seedRgb? .background) then
+        out := out.push (ratio (ratioText (Ideil.Core.Color.contrast a b)) th.dim.fg 400)
+  return out
+
+/-- The list column: its rows from `listTop`, and the divider. -/
+def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
+  let th := s.theme
+  let lr := G.rg.list
+  if lr.isEmpty then return #[]
+  let b := G.pt lr
+  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (s.theme.bgOr .sidebar th.editor.bg)]
+  let rs := rows s.cur.themeEd.page
+  let top := listTop s G.rg
+  for i in [0:lr.h] do
+    if let some row := rs[top + i]? then out := out ++ rowOps s G (lr.y + i) row
+  let d := G.rg.divider
+  if !d.isEmpty then
+    let db := G.pt d
+    out := out ++ #[.rect db.x db.y db.w db.h th.editor.bg,
+      .rect (db.x + db.w / 2) db.y 1 db.h th.borderLine]
+  return out
+
+/-- The card under the selected row: the widget, the title with its close button, the value, the
+pair lines below the strips (GUI) and the controls of its last row. -/
+def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
+  let some cr := cardRect? s G.rg | return #[]
+  let th := s.theme
+  let m := s.uiMetrics
+  let b := G.pt cr
+  let wbg := s.theme.bgOr .widget th.tabActiveBg
+  let wfg := s.theme.fgOr .widget th.editor.fg
+  let line := s.theme.fgOr .widgetBorder th.borderLine
+  let mut out : Array ChromeOp :=
+    #[.shadow b.x b.y b.w b.h (.rgb 0 0 0) 6 12 36, .rect b.x b.y b.w b.h wbg 6,
+      .stroke b.x b.y b.w b.h line 1 6]
+  let te := s.cur.themeEd
+  let ls := cardLines s
+  let rowR (i : Nat) (c0 : Nat := 1) (w : Nat := cr.w - min cr.w 2) : PxRect :=
+    G.pt ⟨cr.x + c0, cr.y + i, w, 1⟩
+  -- the title and its close button
+  let t0 := rowR 0 1 (cr.w - min cr.w 4)
+  out := out.push (.text t0.x (mid s t0 13 600) (m.ellipsize 13 600 te.sel.name t0.w) 13 wfg 600)
+  let xr := G.pt ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩
+  if hovered s xr then
+    out := out.push (.rect xr.x xr.y xr.w xr.h (s.theme.bgOr .toolbarHoverBg wbg) VsM.radiusSmall)
+  if m.icons then
+    out := out.push (.icon (Codicon.cp "close") (xr.x + (xr.w - min xr.w 14) / 2) (mid s xr 14) 14
+      (s.theme.fgOr .iconFg wfg))
+  -- the value: a chip and its text
+  if cr.h > 2 then
+    let vr := rowR 1 1
+    let c := match te.sel with
+      | .seed sd => seedColor s sd
+      | .slot k ch => let st := s.themeSpec.get k; if ch == .fg then st.fg else st.bg
+    let cw := 2 * G.px.geom.cellW / 100
+    out := out ++ chip s ⟨vr.x, vr.y + 3, cw, vr.h - min vr.h 6⟩ c
+    let tx := vr.x + cw + 6
+    out := out.push
+      (.text tx (mid s vr 12) (m.ellipsize 12 400 ((ls.getD 1 "").trimAsciiStart.toString)
+        (vr.x + vr.w - min (vr.x + vr.w) tx)) 12 wfg)
+  -- the pair lines: under the three strips in the GUI (the strips are the picker's painter's)
+  let first := 2 + (if s.frontEnd == .gui then stripRows else 0)
+  let body := ls.extract 2 (ls.size - min ls.size 1)
+  for i in [first:cr.h - min cr.h 1] do
+    let some t := body[i - first]? | break
+    let r := rowR i
+    let bad := t.endsWith "✗" || (t.splitOn "✗ ·").length > 1
+    out := out.push (.text r.x (mid s r 12) (m.ellipsize 12 400 t.trimAsciiStart.toString r.w) 12
+      (if bad then errFg s else wfg))
+  -- the controls of the last row
+  if cr.h ≥ 2 then
+    let y := cr.y + cr.h - 1
+    out := out.push (.rect (b.x + 6) (G.pt ⟨cr.x, y, 1, 1⟩).y (b.w - min b.w 12) 1 line)
+    for (x, w, a) in cardActions te.sel do
+      if x + w > cr.w then break
+      let r := inset (G.pt ⟨cr.x + x, y, w, 1⟩) 0 2
+      out := out ++ button s r a.texts.2 (a == .colour) 11
+  return out
+
+/-- The tray: the seed chips, the ladder with each step's ratio against `S0`. -/
+def trayOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
+  let tr := G.rg.tray
+  if tr.isEmpty then return #[]
+  let th := s.theme
+  let b := G.pt tr
+  let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h th.editor.bg,
+    .rect b.x b.y b.w 1 th.borderLine]
+  let label (row : Nat) (t : String) : ChromeOp :=
+    let r := G.pt ⟨tr.x, tr.y + row, 7, 1⟩
+    .text (r.x + 4) (mid s r 10 700) t 10 th.dim.fg 700
+  out := out.push (label 0 "SEEDS")
+  let te := s.cur.themeEd
+  let focused := s.focus == .editor
+  for (row, x, sd) in chips tr.w do
+    if row ≥ tr.h || x + 2 > tr.w then continue
+    let r := inset (G.pt ⟨tr.x + x, tr.y + row, sd.label.length + 3, 1⟩) 0 1
+    if te.sel == .seed sd then
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listActiveSel th.tabActiveBg) 4)
+      if focused then
+        out := out.push (.stroke r.x r.y r.w r.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1 4)
+    else if hovered s r then
+      out := out.push (.rect r.x r.y r.w r.h (s.theme.bgOr .listHover th.tabActiveBg) 4)
+    out := out ++ chip s (inset (G.pt ⟨tr.x + x, tr.y + row, 2, 1⟩) 1 3) (seedColor s sd) 3
+    let lr := G.pt ⟨tr.x + x + 3, tr.y + row, sd.label.length, 1⟩
+    out := out.push (.text lr.x (mid s lr 12) sd.label 12
+      (if te.sel == .seed sd && focused then selFg s else th.editor.fg))
+  if tr.h < 4 then return out
+  out := out.push (label 2 "LADDER")
+  let lad := ladder s
+  let s0 := (lad[0]?.map (·.2)).getD ⟨0, 0, 0⟩
+  let mut x := 7
+  for (st, c) in lad do
+    if x + 6 > tr.w then break
+    let lr := G.pt ⟨tr.x + x, tr.y + 2, 2, 1⟩
+    out := out.push (.text lr.x (mid s lr 10) st.label 10 th.dim.fg)
+    out := out ++ chip s (inset (G.pt ⟨tr.x + x + 2, tr.y + 2, 3, 1⟩) 0 2) (ThemeRules.ofRgb c) 3
+    let rr := G.pt ⟨tr.x + x, tr.y + 3, 6, 1⟩
+    out := out.push
+      (.text rr.x (mid s rr 10) (ratioText (Ideil.Core.Color.contrast c s0)) 10 th.dim.fg)
+    x := x + 6
+  return out
+
+/-- The hint row: the designer's message, else the keys. -/
+def hintOps (s : State) (G : Geo) : Array ChromeOp :=
+  let hr := G.rg.hint
+  if hr.isEmpty then #[] else
+  let th := s.theme
+  let b := G.pt hr
+  let te := s.cur.themeEd
+  let (t, c, wt) := if te.hint.isEmpty then (pageKeys s, th.dim.fg, 400)
+    else (te.hint, th.editor.fg, 600)
+  #[.rect b.x b.y b.w b.h th.editor.bg,
+    .text (b.x + 6) (mid s b 11 wt) (s.uiMetrics.ellipsize 11 wt t (b.w - min b.w 12)) 11 c wt]
+
+/-- The designer's ops in points: toolbar, pills, list, card, tray and hint row; empty outside
+the designer. -/
+def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
+  match geo? s l with
+  | none => #[]
+  | some G => headerOps s G ++ listOps s G ++ cardOps s G ++ trayOps s G ++ hintOps s G
+
+/-- The cell a point on the designer stands for: none (its parts are drawn over their cells,
+which take the presses). -/
 def cellAt? (_s : State) (_x _y : Nat) (_l : Layout := layout _s) (_G? : Option Geo := none) :
     Option (Nat × Nat) := none
 
-/-- The designer's named targets in points: none yet. -/
-def targets (_s : State) (_l : Layout := layout _s) : Array (String × PxRect) := #[]
+/-- A region's name as a target: without ` bar`, lower case, a space or comma as `-`
+(`status bar` → `status`, `editor, line 3` → `editor-line-3`). -/
+def regionSlug (n : String) : String :=
+  let n := if n.endsWith " bar" then (n.dropEnd 4).toString else n
+  (n.replace ", " " ").map fun c => if c == ' ' || c == ',' then '-' else c.toLower
+
+/-- The preview's regions as targets, `theme.preview:<region>` (the visible scene's region table,
+`Scene.regionsOf`, never the decode), each cut to the part of the scene the preview shows. -/
+def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
+  let pr := G.rg.preview
+  let some c := cache? s | return #[]
+  let some port := s.cur.themeEd.port | return #[]
+  if pr.isEmpty then return #[]
+  let w := min c.frame.cols pr.w
+  let h := min c.frame.rows pr.h
+  let mut out := #[("theme.preview", G.pt ⟨pr.x, pr.y, w, h⟩)]
+  for (bx, n) in port.regions do
+    if bx.x ≥ w || bx.y ≥ h || bx.isEmpty then continue
+    let bw := min bx.w (w - bx.x)
+    let bh := min bx.h (h - bx.y)
+    out := out.push (s!"theme.preview:{regionSlug n}", G.pt ⟨pr.x + bx.x, pr.y + bx.y, bw, bh⟩)
+  return out
+
+/-- The designer's named targets in points: `theme.button:<label>`, `theme.tab:<n>` (narrow:
+`theme.tab:prev` and `theme.tab:next` too), `theme.list`, `theme.slot:<key>` and
+`theme.row:seed:<key>` per drawn row, `theme.card`, `theme.card.close`,
+`theme.card.button:<label>`, `theme.strip:<L|C|h>` with `.minus` and `.plus` (GUI),
+`theme.seed:<key>`, `theme.ladder:<step>`, `theme.probe`, `theme.hint`, and the preview's regions
+(`previewTargets`). -/
+def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
+  let some G := geo? s l | return #[]
+  let rg := G.rg
+  let mut out : Array (String × PxRect) := #[]
+  if !rg.toolbar.isEmpty then
+    for (x, label, _) in tools rg.toolbar.w do
+      out := out.push (s!"theme.button:{((label.drop 1).dropEnd 1).toString}",
+        G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, label.length, 1⟩)
+  let narrow := rg.pages.w < 70
+  if !rg.pages.isEmpty then
+    for (x, w, tb) in pills s rg.pages.w do
+      let n := if narrow && w == 1 then (if x == 0 then "prev" else "next")
+        else toString (pageIndex tb + 1)
+      out := out.push (s!"theme.tab:{n}", G.pt ⟨rg.pages.x + x, rg.pages.y, w, 1⟩)
+  if !rg.list.isEmpty then
+    out := out.push ("theme.list", G.pt rg.list)
+    let rs := rows s.cur.themeEd.page
+    let top := listTop s rg
+    for i in [0:rg.list.h] do
+      let r := G.pt ⟨rg.list.x, rg.list.y + i, rg.list.w, 1⟩
+      match rs[top + i]? with
+      | some (.slot k) => out := out.push (s!"theme.slot:{k.key}", r)
+      | some (.seed sd) => out := out.push (s!"theme.row:seed:{sd.key}", r)
+      | _ => pure ()
+  if let some cr := cardRect? s rg then
+    out := out.push ("theme.card", G.pt cr)
+    out := out.push ("theme.card.close", G.pt ⟨cr.x + cr.w - min cr.w 2, cr.y, 2, 1⟩)
+    for (x, w, a) in cardActions s.cur.themeEd.sel do
+      out := out.push (s!"theme.card.button:{a.texts.2.replace "…" ""}",
+        G.pt ⟨cr.x + x, cr.y + cr.h - min cr.h 1, w, 1⟩)
+    if s.frontEnd == .gui && (selRgb? s).isSome then
+      let (x0, n, minus, plus) := stripCols cr.w
+      for k in Comp.all do
+        if k.row + 1 ≥ cr.h then continue
+        let y := cr.y + k.row
+        out := out ++ #[(s!"theme.strip:{k.label}", G.pt ⟨cr.x + x0, y, n, 1⟩),
+          (s!"theme.strip:{k.label}.minus", G.pt ⟨cr.x + minus, y, 1, 1⟩),
+          (s!"theme.strip:{k.label}.plus", G.pt ⟨cr.x + plus, y, 1, 1⟩)]
+  if !rg.tray.isEmpty then
+    for (row, x, sd) in chips rg.tray.w do
+      if row ≥ rg.tray.h then continue
+      out := out.push (s!"theme.seed:{sd.key}",
+        G.pt ⟨rg.tray.x + x, rg.tray.y + row, sd.label.length + 3, 1⟩)
+  if rg.tray.h ≥ 4 then
+    let mut x := 7
+    for (st, _) in ladder s do
+      if x + 6 > rg.tray.w then break
+      out := out.push (s!"theme.ladder:{st.label}", G.pt ⟨rg.tray.x + x, rg.tray.y + 2, 6, 2⟩)
+      x := x + 6
+  if !rg.probe.isEmpty then out := out.push ("theme.probe", G.pt rg.probe)
+  if !rg.hint.isEmpty then out := out.push ("theme.hint", G.pt rg.hint)
+  return out ++ previewTargets s G
 
 end Ideil.UI.PxThemeEd

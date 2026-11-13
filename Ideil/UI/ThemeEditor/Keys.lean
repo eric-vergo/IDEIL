@@ -425,6 +425,59 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | _ => none
     | _ => none
 
+/-- Set OKLCH component `k` of the selection's colour to `v`, live (a strip of the card). -/
+def setComp (s : State) (k : Comp) (v : Float) : State × Array Cmd :=
+  match selRgb? s with
+  | none => (s.hintMsg s!"{s.cur.themeEd.sel.name}: not an explicit colour", #[])
+  | some c =>
+    let o := Ideil.Core.Color.Rgb.ofOkLch (k.set c.toOkLch v)
+    let (s, cmds) := match s.cur.themeEd.sel with
+      | .seed sd => s.setSeedColor sd o
+      | .slot sl ch =>
+        let st := s.themeSpec.get sl
+        s.setSlotStyle sl
+          (if ch == Paint.Channel.fg then { st with fg := ofRgb o } else { st with bg := ofRgb o })
+    let hue := k == Comp.h
+    (s.hintMsg s!"{k.label} {compText (k.get o.toOkLch) hue} · {colorText (ofRgb o)}", cmds)
+
+/-- A press on the card at its row `dy` and column `dx` (`frac`: where in the cell, in hundredths):
+the controls of its last row, the close button at the end of its title, and in the GUI the
+strips. -/
+def cardPress (s : State) (r : Rect) (dx dy frac : Nat) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  if dy == 0 && dx + 2 ≥ r.w then (s.setThemeEd { te with cardOpen := false }, #[]) else
+  if dy + 1 == r.h then
+    match (cardActions te.sel).find? fun (x, w, _) => x ≤ dx && dx < x + w with
+    | some (_, _, a) =>
+      match a with
+      | .colour => s.openPicker (if te.sel matches .slot _ .bg then .bg else .fg)
+      | .reset => s.resetSel
+      | .pin => s.pinSel
+      | .link => s.linkSel
+      | .source => (s.goSource, #[])
+      | .fix => s.fixSel
+      | .close => (s.setThemeEd { te with cardOpen := false }, #[])
+    | none => (s, #[])
+  else
+  match Comp.all.find? (·.row == dy), s.frontEnd == .gui, selRgb? s with
+  | some k, true, some c =>
+    let (x0, n, minus, plus) := stripCols r.w
+    let v := k.get c.toOkLch
+    if dx == minus then s.setComp k (v - k.step)
+    else if dx == plus then s.setComp k (v + k.step)
+    else if x0 ≤ dx && dx < x0 + n && n > 0 then
+      s.setComp k (k.top * ((dx - x0).toFloat + frac.toFloat / 100) / n.toFloat)
+    else (s, #[])
+  | _, _, _ => (s, #[])
+
+/-- Pointer motion over the preview (no button): the probe line follows it. `none` elsewhere. -/
+def themeEditorMotion (s : State) (m : Mouse) : Option (State × Array Cmd) := do
+  let te := s.cur.themeEd
+  if te.dragging || m.button != .none then none
+  let (x, y) ← sceneCell? s m.col m.row
+  if te.probe? == some (x, y) && !te.probeBg && te.step?.isNone then some (s, #[]) else
+  some (s.setThemeEd { te with probe? := some (x, y), probeBg := false, step? := none }, #[])
+
 /-- A press on the designer outside the picker (`pre`: the commands of closing it). -/
 def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array Cmd :=
   let l := layout s
@@ -450,7 +503,9 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
     | some (_, _, tb) => (s.showPage tb, pre)
     | none => (s, pre)
-  else if (cardRect? s rg).any (·.contains m.col m.row) then (s, pre)
+  else if let some cr := (cardRect? s rg).filter (·.contains m.col m.row) then
+    let (s, c) := s.cardPress cr (m.col - cr.x) (m.row - cr.y) m.frac
+    (s, pre ++ c)
   else if rg.list.contains m.col m.row then
     match rowAt? s rg m.row >>= Row.sel? with
     | some sel =>
@@ -510,7 +565,7 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .release => if te.dragging then some (s.setThemeEd { te with dragging := false }, #[]) else none
   | .wheelLeft | .wheelRight => if a.contains m.col m.row then some (s, #[]) else none
   | .drag =>
-    if !te.dragging then none else
+    if !te.dragging then s.themeEditorMotion m else
     match te.picker, pickerRect s l with
     | some p, some r =>
       -- clamp to the box so a drag past the edge pins the extreme
