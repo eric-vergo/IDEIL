@@ -6,7 +6,8 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview stats fresh
 #        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome bidi books library (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
+#        recover-nohome bidi books library (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh);
+#        codesite (not in the default: it clones and builds real projects)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -156,6 +157,62 @@ PY
         run t1b_web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
       done ;;
     # BP13 end
+    # BP4 begin
+    codesite)  # the blueprint site generated from a project's build (WebKit): generated, served and opened, the graph,
+      # a node view with Lean alone, its editor link and back; on the Rokicki copy an edit and a Lake build make it
+      # stale, regenerate it and reload the page; a restricted folder gets the trust prompt and no site. Each project
+      # is an APFS clone of a built one, trusted (IDEIL_TRUST); the generator is IDEIL_BLUEPRINT_GENERATOR (default
+      # the clone's own VersoBlueprint build, else the Rokicki project's). T1B_CODESITE_PROJECTS (default /tmp/rok5
+      # /tmp/noper5 /tmp/pnt7)
+      for pj in ${T1B_CODESITE_PROJECTS:-/tmp/rok5 /tmp/noper5 /tmp/pnt7}; do
+        nm="$(basename "$pj")"
+        if [ ! -d "$pj/.lake/build/lib/lean" ]; then echo "t1b: codesite $nm SKIP (not built: $pj)"; continue; fi
+        w="$(mktemp -d /tmp/ideil-t1b-codesite.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        cp -c -R "$pj" "$w/proj"; mkdir -p "$w/work" "$w/work-r"; printf '%s\n' "$w/proj" > "$w/trust"; : > "$w/trust-empty"
+        gen="${IDEIL_BLUEPRINT_GENERATOR:-}"
+        for g in "$w/proj/.lake/packages/VersoBlueprint/.lake/build/bin/vbp" /tmp/rok5/.lake/packages/VersoBlueprint/.lake/build/bin/vbp; do
+          [ -z "$gen" ] && [ -x "$g" ] && "$g" code-site --help >/dev/null 2>&1 && gen="$g"; done
+        if [ -z "$gen" ]; then echo "t1b: codesite $nm SKIP (no vbp with code-site)"; rm -rf "$w"; continue; fi
+        # the probe declaration: a public theorem of a known module, else of the first module that has one
+        case "$nm" in
+          rok5*) node=RokickiConstant.tendsto_exp_re_of_exp_eq_LFunction; file=RokickiConstant/CharacterSums.lean ;;
+          noper5*) node=Cayley.vIdx_surj; file=Noperthedron/Cayley/Soundness/Approx.lean ;;
+          pnt7*) node=Complex.hasDerivAt_ofReal; file=PrimeNumberTheoremAnd/Auxiliary.lean ;;
+          *) echo "t1b: codesite $nm SKIP (no probe declaration known)"; rm -rf "$w"; continue ;;
+        esac
+        if [ -f "$pj/BlueprintMain.lean" ] || grep -q '"VersoBlueprint"' "$pj/lake-manifest.json" 2>/dev/null; then
+          open='key s-S-p
+type Blueprint: Open Site Generated from Code
+key Enter'
+        else open='menu Blueprint Open'; fi
+        fresh=0; case "$nm" in rok5*) fresh=1 ;; esac
+        python3 -I - tests/gui/t1b_web_codesite.txt "$w/work/t1b_web_codesite.txt" "$nm" "$open" "$node" "$file" "$fresh" <<'PY'
+import sys
+"""Fill in the codesite flow's template: the shots' name, the open, the probe, the #FRESH lines."""
+tpl, out, name, opn, node, file, fresh = sys.argv[1:8]
+kept = []
+for line in open(tpl, encoding="utf-8").read().splitlines():
+    if line.startswith("#FRESH "):
+        if fresh != "1":
+            continue
+        line = line[len("#FRESH "):]
+    line = (line.replace("@OPEN@", opn).replace("@NAME@", name).replace("@NODE@", node)
+                .replace("@FILE@", file).replace("@SHORT@", node.split(".")[-1]))
+    kept.append(line)
+open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
+PY
+        echo "t1b: codesite $nm: probe $node, generator $gen"
+        env_="IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp"
+        ok=1
+        GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-1800} run t1b_web_codesite "$w/work" "$env_" "$w/proj" "$w/proj/$file" || ok=0
+        [ -d "$w/autobp" ] && [ -z "$(find "$w/proj" -newer "$w/trust" -name 'code-site.json' 2>/dev/null)" ] || { echo "t1b: FAIL (codesite $nm: data written into the project)"; fail=1; ok=0; }
+        case "$nm" in rok5*)
+          run t1b_web_codesite_restricted "$w/work-r" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust-empty IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp-r" "$w/proj" || ok=0
+          [ -d "$w/autobp-r" ] && { echo "t1b: FAIL (codesite restricted: the extraction ran)"; fail=1; ok=0; } ;;
+        esac
+        [ $ok = 1 ] && rm -rf "$w"
+      done ;;
+    # BP4 end
     fresh)  # stale → banner → rebuild → reload of the changed page only, fresh → no build, force, rebuild on save, failure
       w="$(bpproj)"; sleep 1
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"

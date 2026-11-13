@@ -1,0 +1,52 @@
+# A blueprint site generated from a real project's build, in IDEiL's web view (WebKit) (tests/gui/t1b.sh flow
+# `codesite`; a template: the runner fills in @NAME@ — the project, for the shots —, @OPEN@ — how the site is opened:
+# Blueprint: Open on a project without a Verso blueprint, else the palette's Open Site Generated from Code —, the
+# probe declaration @NODE@ with its file @FILE@ and short name @SHORT@, and keeps the `#FRESH` lines for the project
+# whose freshness is checked (an edit of @FILE@, a Lake build). An APFS clone of the built project, the clone
+# trusted (IDEIL_TRUST), the generator named by IDEIL_BLUEPRINT_GENERATOR.
+# The site is generated, served and opened; it says what it is; the graph has the project's nodes; the probe's node
+# view shows its Lean side alone, its editor link opens the declaration, and the tab is still on the view after
+# going back; after an edit and a build the page gets the out-of-date banner and reloads with the new declaration.
+resize 1440 900 pt
+wait 1500
+@OPEN@
+expect 600000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
+expect 20000 page 1 js document.body.innerText.includes('generated from the compiled Lean code') = true
+web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')
+expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
+web 1 clicktext Dependency Graph
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+expect page 1 js JSON.parse(document.querySelector('script.bp-graph-data').textContent).nodes.some(n=>n.label==='@NODE@') = true
+shot codesite_@NAME@_graph.png
+# the probe's node view: Lean alone, full width (in its module's view when the graph is large)
+web 1 eval (()=>{const [k]=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})();const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===k));if(s&&s.value!==k){s.value=k;s.dispatchEvent(new Event('change',{bubbles:true}))}return k})()
+expect 60000 page 1 js (()=>{const [,id]=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})();return !!document.getElementById(id)})() = true
+web 1 eval (()=>{const [,id]=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})();document.getElementById(id).dispatchEvent(new MouseEvent('click',{bubbles:true}));return id})()
+expect 20000 page 1 attr data-bp-node-view-layout .bp_graph_preview .bp_node_view = lean
+expect page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @NODE@
+expect page 1 js document.querySelector('.bp_graph_preview .bp_node_view').textContent.includes('@SHORT@') = true
+shot codesite_@NAME@_node.png
+# its editor link opens the declaration; back to the web tab, on the same view
+web 1 click .bp_graph_preview .bp_node_view a.bp_lean_jump
+expect 30000 file ~ @FILE@
+expect line ~ @SHORT@
+key C-End
+key C-1
+expect 10000 kind = web 1
+expect page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @NODE@
+#FRESH # an edit and a Lake build: the site is out of date, generated again, and the page reloads with it
+#FRESH key C-2
+#FRESH expect 10000 file ~ @FILE@
+#FRESH key C-End
+#FRESH key Enter
+#FRESH type theorem codesite_fresh_probe : True := trivial
+#FRESH key Enter
+#FRESH key s-s
+#FRESH menu Lean Build Project
+#FRESH expect 600000 page 1 count #ideil-bp-banner = 1
+#FRESH expect 900000 page 1 js (document.querySelector('script.bp-graph-data')||{textContent:''}).textContent.includes('codesite_fresh_probe') = true
+#FRESH expect page 1 count #ideil-bp-banner = 0
+#FRESH shot codesite_@NAME@_fresh.png
+quit

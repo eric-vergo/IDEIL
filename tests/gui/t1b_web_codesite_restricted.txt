@@ -1,0 +1,17 @@
+# The generated blueprint site in a restricted folder (tests/gui/t1b.sh flow `codesite`): the folder answered Stay
+# restricted, Blueprint: Open on a project without a Verso blueprint opens the trust prompt instead; nothing is
+# generated, served or shown.
+resize 1280 800 pt
+wait 1500
+expect 20000 overlay ~ dialog Trust this folder? [Trust, Stay restricted]
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+expect overlay = none
+expect 10000 chrome ~ Restricted mode
+menu Blueprint Open
+expect overlay ~ dialog Trust this folder?
+expect chrome ~ IDEiL generates this folder's blueprint site
+wait 3000
+expect site = none
+expect webtabs !~ http
+quit
