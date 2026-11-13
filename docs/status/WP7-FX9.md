@@ -35,7 +35,9 @@ Branch `wt-fx9` in `/Users/eric/Github/IDEIL-wt-fx9`. Scratch: `/tmp/fx9-*`.
       `IDEIL_TR15_ONLY` kept). Counts on this head: the whole suite in one process 4,379 = 4,338 in four
       claiming shards + 41 in `gui-timing`, the same names; `IDEIL_TH_ONLY=1` 143 = 137 with
       `IDEIL_TH_NO_TIMING=1` + 6 timing checks, all among `gui-timing`'s.
-- [ ] 4c. Quick gate on the merged head.
+- [x] 4c. Quick gate on the merged head `b3f15aca`: QA PASS (quick, 442 s); `gui-3=ok(retried)`: its first
+      run failed `FX4 trusted folder: the graph page's declarations: the node view's from the manifest`
+      (`LeanTests/WebJumpTrust.lean`, a wait on the web tab's page; passed alone on the retry).
 
 ## Measurements (load average beside each figure)
 
