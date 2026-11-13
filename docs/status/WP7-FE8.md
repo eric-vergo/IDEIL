@@ -66,6 +66,11 @@ button tests, both kept; lakefile merged cleanly): purity chapter and api pages 
 `--wfail` build of the library and every executable; gui stub 3365 / 0 (split view 31 / 31; one R6M2 timing
 failure at load 49 on the first run, clean on the re-run at load 59).
 
+Fifth merge of main (`df01b0ed`, main `4d93b368`; `LeanTests/Gui.lean` and lakefile test-row conflicts with
+FE15's search-scale tests, both kept): purity chapter and api pages regenerated (no change); style and
+doc-check pass; `--wfail` build of the library and every executable; gui stub 3450 / 0 (split view 31 / 31;
+one R6M2 timing failure at load 43 on the first run, clean on the re-run at load 37).
+
 ## Not run (the round's rule: the full acceptance runs once at the end of the round)
 
 `bash scripts/accept.sh`, the pty stress test (`--quick` skips it).
