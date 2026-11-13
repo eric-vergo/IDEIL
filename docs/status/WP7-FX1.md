@@ -9,8 +9,12 @@ Spec: the hot-fix brief (no PLAN-7 block). Preconditions TR10 and FU1 merged (`/
       `ideil-fuzz --seed 7 --count 2000 --target web-location` fails with
       `shown "/Ð%2F" for the site path "/%c3%90%2F"`; the shrunk input stored as
       `tests/fixtures/fuzz/web-location/d1a1b855c333ce7e.bin`
-- [ ] 1. Oracle: an independent reference decoder of the decided rule, plus the safety check
-- [ ] 2. Runs: seed 7, ten other seeds at a larger count, the stored cases, the self-test
-- [ ] 3. BUGS row, Testing chapter if it describes the old check
+- [x] 1. Oracle: reference decoder `refShown` (+ `refPart`, own hex and unsafe list), safety check
+      `noNewUnsafe`; generator starts 3 in 4 addresses on the site; planted mutations of
+      `WebPolicy` (no `%25` kept, no U+2028 check, query decoded, no unsafe check, fragment not
+      decoded, fallback not raw) each caught at seed 7, count 2000
+- [x] 2. Runs: seed 7 stage FUZZ PASS (18 cases, selftest ok); seeds 1-5, 11, 42, 99, 1234, 31337
+      at count 50000 for the target, PASS; seed 9 scale 4 count 20000 PASS
+- [x] 3. BUGS row QA10-FX101; the Testing chapter does not describe the old check (unchanged)
 - [ ] 4. Gate (build, fuzz stage, ideil-test, ideil-gui-test, style, doc-check, purity, layer)
 - [ ] 5. Main merged, rebuilt, own tests re-run
