@@ -463,6 +463,10 @@ pending	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
 # FE13 begin
 pending	Pixel scrolling in the panes, the lists and the other tab kinds (GUI)	arch-ui-pane-scroll
 # FE13 end
+# FE13b begin
+pending	The row a view cuts and the ends, as VS Code (GUI)	arch-ui-pane-scroll
+mouse	19 Point layout (FE13b)	window-layout
+# FE13b end
 # TX4 begin
 pending	Rendered math laid out in Lean (GUI)	arch-ui-math-lean
 # TX4 end

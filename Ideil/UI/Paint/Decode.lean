@@ -370,15 +370,26 @@ def decoBox : Deco → Box × Nat
 def decoColor : Deco → Color
   | .hline _ _ _ _ c _ | .vline _ _ _ _ c _ | .box _ _ _ _ c _ _ | .boxFill _ _ _ _ c _ => c
 
+/-- A frame's tiles (6 numbers each): the canvas's (`Screen.tiles`) and the blocks its chrome draws
+by `tile` operations (a view that shows a row in part), at their whole point. The one-row
+operations are left out: they draw the rows after a view from canvas rows whose grid cells are
+another row's (`Screen.extra`), or a fixed row the block already holds. -/
+def frameTiles (scr : Screen) : Array Nat :=
+  scr.tiles ++ scr.chrome.flatMap fun
+    | .tile c r cs rs x y => if rs ≤ 1 then #[] else
+      #[c, r, cs, rs, (x / 100).toNat, (y / 100).toNat]
+    | _ => #[]
+
 /-- The cells shown: inside a tile of a frame with tiles, every cell otherwise (row by row). -/
 def shownCells (scr : Screen) : Array Bool := Id.run do
   if scr.tiles.isEmpty then return Array.replicate (scr.cols * scr.rows) true
+  let tiles := frameTiles scr
   let mut out := Array.replicate (scr.cols * scr.rows) false
-  for t in [0:scr.tiles.size / 6] do
-    let c0 := scr.tiles[6 * t]!
-    let r0 := scr.tiles[6 * t + 1]!
-    for r in [r0:min scr.rows (r0 + scr.tiles[6 * t + 3]!)] do
-      for c in [c0:min scr.cols (c0 + scr.tiles[6 * t + 2]!)] do
+  for t in [0:tiles.size / 6] do
+    let c0 := tiles[6 * t]!
+    let r0 := tiles[6 * t + 1]!
+    for r in [r0:min scr.rows (r0 + tiles[6 * t + 3]!)] do
+      for c in [c0:min scr.cols (c0 + tiles[6 * t + 2]!)] do
         out := out.set! (r * scr.cols + c) true
   return out
 
@@ -496,7 +507,7 @@ def skeleton (scr : Screen) (fr : Frame) (gui : Bool) : SlotMap := Id.run do
     !c.cont && (c.ch != ' ' || c.style.underline)
   let base : SlotMap :=
     { cols := scr.cols, rows := scr.rows, paints := #[], ink, shown := shownCells scr, ops := #[],
-      tiles := scr.tiles, cellW := if scr.tiles.isEmpty then 0 else fr.cellW,
+      tiles := frameTiles scr, cellW := if scr.tiles.isEmpty then 0 else fr.cellW,
       cellH := if scr.tiles.isEmpty then 0 else fr.cellH }
   let mut ops : Array OpMark := #[]
   let mut rects : Array (Box × Nat × Bool) := #[]

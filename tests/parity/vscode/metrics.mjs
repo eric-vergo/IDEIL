@@ -5,6 +5,7 @@
 // Sessions: prepare (first start: profile template), launch (M4), feel (M1 M2 M3 on big5k / wide),
 // large (M6), lean (M5 M7 M8 M9 M10 on a Rokicki copy), load (M10 alone, same copy), pnt (M11 M12 M8
 // on a PrimeNumberTheoremAnd copy), probe (prints what the page and the trace expose; for adapting selectors to a new pin),
+// scrollobs (observations of scrolling and layout details: partly visible rows, presses on them, sash drags, panel height),
 // hotexit (what VS Code does with unsaved buffers on a kill, a quit and a restart: hotexit.mjs).
 // Each writes <out>/<session>.json: { session, pin, display, metrics: { Mx: {...} } } with the raw
 // samples, their stats (median, p90, p95, min, max) and a `method` / `sees` / `blind` text per metric.
@@ -645,6 +646,284 @@ async function probe(o, s, res) {
   res.probe.usage = d.treeUsage(s);
 }
 
+// The observation session's extra files: 120 small files (a tree longer than its view) and a file of
+// 80 distinct words (a suggestion list longer than its view).
+function obsFixtures(dir) {
+  const many = path.join(dir, 'many'); fs.mkdirSync(many, { recursive: true });
+  for (let i = 1; i <= 120; i++) fs.writeFileSync(path.join(many, `f${String(i).padStart(3, '0')}.lean`), `-- file ${i}\n`);
+  fs.writeFileSync(path.join(dir, 'words.lean'), Array.from({ length: 80 }, (_, i) => `-- word${String(i).padStart(3, '0')}`).join('\n') + '\n');
+}
+
+// A CDP mouse event of `type` at (x, y).
+async function mouse(s, type, x, y, button = 'left', buttons = 0) {
+  await s.cdp.send('Input.dispatchMouseEvent', { type, x, y, button, buttons, clickCount: 1 });
+}
+
+// A left press at (x, y), moves to (x + dx, y + dy) in ten steps, and the release there.
+async function dragBy(s, x, y, dx, dy) {
+  await mouse(s, 'mouseMoved', x, y);
+  await mouse(s, 'mousePressed', x, y, 'left', 1);
+  for (let i = 1; i <= 10; i++) await mouse(s, 'mouseMoved', x + dx * i / 10, y + dy * i / 10, 'left', 1);
+  await mouse(s, 'mouseReleased', x + dx, y + dy, 'left', 0);
+  await sleep(400);
+}
+
+// The rows of the list (or tree) whose root matches `sel`: the list's view rectangle, its rows'
+// tops and heights relative to it, and whether the last drawn row is cut by the bottom.
+async function listRows(s, sel) {
+  return d.inPage(s, (sel) => {
+    const list = document.querySelector(sel);
+    if (!list) return null;
+    const v = (list.querySelector('.monaco-scrollable-element') || list).getBoundingClientRect();
+    const rows = [...list.querySelectorAll('.monaco-list-row')].map((r) => {
+      const b = r.getBoundingClientRect();
+      return { top: Math.round((b.top - v.top) * 100) / 100, h: b.height, text: r.innerText.split('\n')[0].slice(0, 40) };
+    }).sort((a, b) => a.top - b.top);
+    const shown = rows.filter((r) => r.top + r.h > 0 && r.top < v.height);
+    const last = shown[shown.length - 1];
+    const rowsEl = list.querySelector('.monaco-list-rows');
+    return { viewH: v.height, viewTop: v.top, viewLeft: v.left, viewW: v.width, rowH: rows[0]?.h ?? null,
+      first: shown[0] ?? null, last: last ?? null, shownCount: shown.length,
+      lastCut: !!last && last.top + last.h > v.height + 0.5, rowsTop: rowsEl ? rowsEl.style.top : null };
+  }, sel);
+}
+
+// An editor's view: the view rectangle, the line height, the first and last drawn lines, whether
+// the last is cut by the bottom, and the caret's place from the status bar.
+async function editorView(s, sel = '.editor-group-container.active .monaco-editor') {
+  return d.inPage(s, (sel) => {
+    const ed = document.querySelector(sel);
+    if (!ed) return null;
+    const g = ed.querySelector('.overflow-guard').getBoundingClientRect();
+    const ls = [...ed.querySelectorAll('.view-lines .view-line')].map((l) => {
+      const b = l.getBoundingClientRect();
+      return { top: Math.round((b.top - g.top) * 100) / 100, h: b.height, text: l.textContent.replace(/ /g, ' ').slice(0, 30) };
+    }).sort((a, b) => a.top - b.top);
+    const shown = ls.filter((l) => l.top + l.h > 0 && l.top < g.height);
+    const caret = [...document.querySelectorAll('.statusbar-item')].map((n) => n.innerText).find((t) => /Ln \d+/.test(t)) || null;
+    return { viewTop: g.top, viewLeft: g.left, viewW: g.width, viewH: g.height, lineH: ls[0]?.h ?? null,
+      first: shown[0] ?? null, last: shown[shown.length - 1] ?? null, shownCount: shown.length,
+      lastCut: shown.length ? shown[shown.length - 1].top + shown[shown.length - 1].h > g.height + 0.5 : null, caret };
+  }, sel);
+}
+
+// The rectangle of the first element matching `sel` (null when none).
+async function rectOf(s, sel) {
+  return d.inPage(s, (sel) => { const e = document.querySelector(sel); if (!e) return null;
+    const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }, sel);
+}
+
+// The vertical or horizontal sash whose centre line is nearest to `at`.
+async function sashNear(s, orient, at) {
+  return d.inPage(s, ({ orient, at }) => {
+    const ss = [...document.querySelectorAll(`.monaco-sash.${orient}`)].map((e) => e.getBoundingClientRect())
+      .filter((b) => b.width > 0 && b.height > 0);
+    const c = (b) => (orient === 'vertical' ? b.left + b.width / 2 : b.top + b.height / 2);
+    ss.sort((a, b) => Math.abs(c(a) - at) - Math.abs(c(b) - at));
+    const b = ss[0]; return b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null;
+  }, { orient, at });
+}
+
+// Drags the sash nearest to `at` by `delta`, pressed `off` px into it at `cross` along it; the
+// measured size before and after.
+async function sashDrag(s, orient, at, cross, off, delta, measure) {
+  const sh = await sashNear(s, orient, at);
+  if (!sh) return null;
+  const m0 = await measure();
+  const x = orient === 'vertical' ? sh.x + off : cross; const y = orient === 'vertical' ? cross : sh.y + off;
+  await dragBy(s, x, y, orient === 'vertical' ? delta : 0, orient === 'vertical' ? 0 : delta);
+  const m1 = await measure();
+  return { sash: sh, pressOffset: off, pointerMoved: delta, before: m0, after: m1, change: Math.round((m1 - m0) * 100) / 100 };
+}
+
+// The terminal's view: its first DOM row, the rows' transform, the row height, the scroll top of
+// its scrolled element and the slider's place.
+async function termView(s) {
+  return d.inPage(s, () => {
+    const t = document.querySelector('.terminal-wrapper.active .xterm') || document.querySelector('.xterm');
+    if (!t) return null;
+    const rows = t.querySelector('.xterm-rows');
+    const sc = [...t.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 4);
+    const sl = t.querySelector('.slider');
+    const b = t.getBoundingClientRect();
+    return { firstRow: rows?.firstElementChild?.textContent ?? null, rowsTransform: rows ? getComputedStyle(rows).transform : null,
+      rowH: rows?.firstElementChild?.getBoundingClientRect().height ?? null, scrollTop: sc ? sc.scrollTop : null,
+      sliderTop: sl ? sl.style.top : null, rect: { x: b.left, y: b.top, w: b.width, h: b.height } };
+  });
+}
+
+// The Welcome page's container, its header, the element that scrolls and its scroll top.
+async function welcomeView(s) {
+  return d.inPage(s, () => {
+    const c = document.querySelector('.gettingStartedContainer');
+    const h = c && c.querySelector('.header, h1');
+    const sc = c ? [...c.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible') : null;
+    const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    return { container: r(c), header: r(h), headerText: h ? h.innerText.slice(0, 40) : null, scroller: sc ? String(sc.className).slice(0, 60) : null,
+      scrollerRect: r(sc), scrollTop: sc ? sc.scrollTop : null };
+  });
+}
+
+// A left click at (x, y) (move, press, release) and a short wait.
+async function click(s, x, y, wait = 500) {
+  await mouse(s, 'mouseMoved', x, y); await mouse(s, 'mousePressed', x, y, 'left', 1);
+  await mouse(s, 'mouseReleased', x, y, 'left', 0); await sleep(wait);
+}
+
+// Observation session for scrolling and layout details: the partly visible row at rest in the
+// editor and the lists, a press on it, which surfaces scroll by pixels (suggest, Output, terminal,
+// menus), the Welcome page, a divider drag from an off-centre press, the panel's first height.
+async function scrollObs(o, s, res) {
+  const shots = path.join(o.out, 'scrollobs'); fs.mkdirSync(shots, { recursive: true });
+  const shot = async (name) => { try { await s.page.screenshot({ path: path.join(shots, `${name}.png`) }); } catch { /* optional */ } };
+  const ob = {};
+  const at = await editorCentre(s);
+  const st = async () => (await d.geometry(s)).scrollTop;
+  const tryStep = async (name, f) => { step(name); try { await f(); } catch (e) { ob[`${name}Error`] = String(e).slice(0, 300); } };
+  await tryStep('editor', async () => {
+    ob.editorRest = await editorView(s); await shot('editor-rest');
+    const v = ob.editorRest; const cut = v.viewH - v.last.top;
+    const k = ((v.lineH / 2 - cut) % v.lineH + v.lineH) % v.lineH;
+    if (Math.round(k) > 0) await wheel(s, at, Math.round(k));
+    await sleep(300);
+    const before = await editorView(s); const top0 = await st();
+    await click(s, at.x, before.viewTop + before.last.top + (before.viewH - before.last.top) / 2);
+    const after = await editorView(s); await shot('editor-press-bottom');
+    ob.editorPressBottom = { wheel: Math.round(k), scrollBefore: top0, before: before.last, caretBefore: before.caret,
+      scrollAfter: await st(), caretAfter: after.caret, lastAfter: after.last };
+    await toTop(s); await wheel(s, at, Math.round(3.5 * v.lineH)); await sleep(300);
+    const b2 = await editorView(s); const t2 = await st();
+    await click(s, at.x, b2.viewTop + Math.max(1, (b2.first.top + b2.first.h) / 2), 1000);
+    ob.editorPressTop = { scrollBefore: t2, first: b2.first, scrollAfter: await st(), caretAfter: (await editorView(s)).caret };
+    // the same line pressed again lower in its visible part, 1.5 s after the first press
+    await sleep(1000); await toTop(s); await wheel(s, at, Math.round(3.5 * v.lineH)); await sleep(300);
+    const b3 = await editorView(s);
+    await click(s, at.x, b3.viewTop + Math.max(1, b3.first.top + b3.first.h - 1), 1000);
+    ob.editorPressTop2 = { scrollBefore: await st(), first: b3.first, caretAfter: (await editorView(s)).caret, firstAfter: (await editorView(s)).first };
+  });
+  const tree = '.explorer-folders-view .monaco-list';
+  await tryStep('tree', async () => {
+    // the folder of 120 files opened, so the tree is longer than its view
+    const many = await d.inPage(s, () => { const r = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].find((e) => e.innerText.trim() === 'many');
+      if (!r) return null; const b = r.getBoundingClientRect(); return { x: b.left + 40, y: b.top + b.height / 2 }; });
+    if (many) await click(s, many.x, many.y, 800);
+    ob.treeRest = await listRows(s, tree); await shot('tree-rest');
+    const t = ob.treeRest;
+    if (t && t.lastCut) {
+      await click(s, t.viewLeft + 60, t.viewTop + t.last.top + (t.viewH - t.last.top) / 2, 700);
+      ob.treePressBottom = { pressedRow: t.last, after: await listRows(s, tree) }; await shot('tree-press-bottom');
+    }
+    const tw = await listRows(s, tree);
+    await wheel(s, { x: Math.round(tw.viewLeft + 60), y: Math.round(tw.viewTop + 100) }, 7); await sleep(300);
+    ob.treeWheel7 = await listRows(s, tree);
+    if (ob.treeWheel7 && ob.treeWheel7.first && ob.treeWheel7.first.top < 0) {
+      const f = ob.treeWheel7.first;
+      await click(s, tw.viewLeft + 60, tw.viewTop + (f.top + f.h) / 2, 700);
+      ob.treePressTop = { pressedRow: f, after: await listRows(s, tree) };
+    }
+  });
+  await tryStep('panel', async () => {
+    ob.windowInner = await d.inPage(s, () => ({ w: window.innerWidth, h: window.innerHeight }));
+    ob.workbench = await rectOf(s, '.monaco-workbench');
+    ob.editorPartBefore = await rectOf(s, '.part.editor');
+    await d.key(s, 'Meta+J'); await sleep(900);
+    ob.panelFirst = await rectOf(s, '.part.panel'); ob.editorPartWithPanel = await rectOf(s, '.part.editor');
+    await shot('panel-first');
+    const p0 = ob.panelFirst; const panelH = async () => (await rectOf(s, '.part.panel')).h;
+    ob.panelSash = [];
+    for (const off of [0, 3]) ob.panelSash.push(await sashDrag(s, 'horizontal', p0.y, p0.x + p0.w / 2, off, -40, panelH));
+  });
+  await tryStep('terminal', async () => {
+    await d.key(s, 'Meta+Shift+P'); await sleep(600); await s.page.keyboard.type('Terminal: Create New Terminal', { delay: 10 });
+    await sleep(800); await d.key(s, 'Enter'); await sleep(3500);
+    await s.page.keyboard.type('seq 1 600\n', { delay: 10 }); await sleep(1500);
+    const t0 = await termView(s);
+    if (!t0) return;
+    const tat = { x: Math.round(t0.rect.x + t0.rect.w / 2), y: Math.round(t0.rect.y + t0.rect.h / 2) };
+    const seq = [t0];
+    for (const dy of [-5, -5, -10, -30]) { await wheel(s, tat, dy); await sleep(250); seq.push(await termView(s)); }
+    ob.terminal = { steps: [-5, -5, -10, -30], seq }; await shot('terminal');
+  });
+  await tryStep('output', async () => {
+    await d.key(s, 'Meta+Shift+U'); await sleep(1500);
+    await d.key(s, 'Meta+Shift+P'); await sleep(600); await s.page.keyboard.type('Output: Show Output Channels', { delay: 10 });
+    await sleep(800); await d.key(s, 'Enter'); await sleep(800); await s.page.keyboard.type('Main', { delay: 10 });
+    await sleep(600); await d.key(s, 'Enter'); await sleep(1500);
+    const outSel = '.part.panel .monaco-editor';
+    // the panel made short enough for the log to scroll
+    const pp = await rectOf(s, '.part.panel');
+    await sashDrag(s, 'horizontal', pp.y, pp.x + pp.w / 2, 1, 230, async () => 0);
+    ob.outputRest = await editorView(s, outSel); await shot('output-rest');
+    if (!ob.outputRest) return;
+    const oat = { x: Math.round(ob.outputRest.viewLeft + 200), y: Math.round(ob.outputRest.viewTop + ob.outputRest.viewH / 2) };
+    await wheel(s, oat, -2000); await sleep(300); ob.outputTop = await editorView(s, outSel);
+    await wheel(s, oat, 7); await sleep(300); ob.outputWheel7 = await editorView(s, outSel); await shot('output');
+  });
+  await d.key(s, 'Meta+J'); await sleep(500);
+  await tryStep('suggest', async () => {
+    await d.quickOpen(s, path.join(o.project, 'words.lean')); await sleep(1500);
+    await d.key(s, 'Meta+ArrowDown'); await d.key(s, 'Enter'); await s.page.keyboard.type('w'); await sleep(200);
+    await d.key(s, 'Control+Space'); await sleep(1500);
+    const sug = '.suggest-widget .monaco-list';
+    ob.suggestRest = await listRows(s, sug); await shot('suggest-rest');
+    if (!ob.suggestRest) return;
+    const sat = { x: Math.round(ob.suggestRest.viewLeft + 40), y: Math.round(ob.suggestRest.viewTop + 30) };
+    await wheel(s, sat, 7); await sleep(300); ob.suggestWheel7 = await listRows(s, sug);
+    await wheel(s, sat, 7); await sleep(300); ob.suggestWheel14 = await listRows(s, sug); await shot('suggest-wheel');
+    const sr = ob.suggestWheel14;
+    if (sr && sr.lastCut) {
+      await mouse(s, 'mouseMoved', sat.x, sr.viewTop + sr.last.top + (sr.viewH - sr.last.top) / 2);
+      await mouse(s, 'mousePressed', sat.x, sr.viewTop + sr.last.top + (sr.viewH - sr.last.top) / 2, 'left', 1);
+      await sleep(300);
+      ob.suggestPressBottom = { pressedRow: sr.last, afterPress: await listRows(s, sug) };
+      await mouse(s, 'mouseReleased', sat.x, sr.viewTop + sr.last.top + (sr.viewH - sr.last.top) / 2, 'left', 0);
+    }
+    await d.key(s, 'Escape'); await sleep(200); await d.key(s, 'Escape'); await sleep(200);
+  });
+  await tryStep('menu', async () => {
+    const ec = await editorCentre(s);
+    await mouse(s, 'mouseMoved', ec.x, ec.y); await mouse(s, 'mousePressed', ec.x, ec.y, 'right', 2);
+    await mouse(s, 'mouseReleased', ec.x, ec.y, 'right', 0); await sleep(800);
+    ob.contextMenu = await d.inPage(s, () => {
+      const all = (root) => [root, ...[...root.querySelectorAll('*')].flatMap((e) => (e.shadowRoot ? all(e.shadowRoot) : []))];
+      const m = all(document).map((r) => r.querySelector('.monaco-menu')).find(Boolean);
+      if (!m) return null;
+      const sc = m.querySelector('.monaco-scrollable-element') || m;
+      const b = m.getBoundingClientRect();
+      return { rect: { x: b.left, y: b.top, w: b.width, h: b.height }, scrollH: sc.scrollHeight, clientH: sc.clientHeight,
+        items: m.querySelectorAll('.action-item').length, scrollbar: !!m.querySelector('.scrollbar.vertical') };
+    });
+    await shot('context-menu');
+    await d.key(s, 'Escape'); await sleep(300);
+  });
+  await tryStep('sashes', async () => {
+    const sideW = async () => (await rectOf(s, '.part.sidebar')).w;
+    const sb = await rectOf(s, '.part.sidebar');
+    ob.sideSash = [];
+    for (const off of [0, 3]) ob.sideSash.push(await sashDrag(s, 'vertical', sb.x + sb.w, sb.y + 200, off, 40, sideW));
+    await d.key(s, 'Meta+Backslash'); await sleep(900);
+    const leftW = async () => d.inPage(s, () => document.querySelector('.editor-group-container').getBoundingClientRect().width);
+    const g0 = await rectOf(s, '.editor-group-container');
+    ob.groupSash = [];
+    for (const off of [0, 3]) ob.groupSash.push(await sashDrag(s, 'vertical', g0.x + g0.w, g0.y + 200, off, 40, leftW));
+    await shot('sashes');
+  });
+  await tryStep('welcome', async () => {
+    await resizeTo(s, 1440, 520); await sleep(700);
+    await d.key(s, 'Meta+Shift+P'); await sleep(600); await s.page.keyboard.type('Help: Welcome', { delay: 10 });
+    await sleep(800); await d.key(s, 'Enter'); await sleep(3000);
+    ob.welcomeRest = await welcomeView(s); await shot('welcome-rest');
+    const w = ob.welcomeRest && ob.welcomeRest.container;
+    if (w) {
+      await wheel(s, { x: Math.round(w.x + w.w / 2), y: Math.round(w.y + w.h / 2) }, 40); await sleep(500);
+      ob.welcomeWheel40 = await welcomeView(s); await shot('welcome-wheel');
+    }
+    await windowSize(s);
+  });
+  res.scrollobs = { ...ob, shots,
+    method: 'CDP mouse and wheel events and DOM rectangles in the page: list rows from .monaco-list-row, editor lines from .view-line, sashes pressed at their edge (offset 0) and 3 px into them' };
+}
+
 // Main: runs one session and writes its JSON.
 async function main() {
   const session = process.argv[2];
@@ -663,8 +942,12 @@ async function main() {
     try { await hotexit(o, res); } catch (e) { res.error = String(e && e.stack || e); }
   } else {
     let args; let file;
-    if (session === 'feel' || session === 'large' || session === 'prepare' || session === 'probe') {
+    if (session === 'feel' || session === 'large' || session === 'prepare' || session === 'probe' || session === 'scrollobs') {
       o.project = d.fixtures({ ...o, big500k: session === 'large' });
+      if (session === 'scrollobs') {
+        obsFixtures(o.project);
+        o.extraSettings = { 'terminal.integrated.gpuAcceleration': 'off', 'window.menuStyle': 'custom' };
+      }
       fs.writeFileSync(path.join(o.project, 'lean-toolchain'), 'leanprover/lean4:v4.35.0\n');
       file = session === 'large' ? null : 'big5k.lean';
       args = [o.project, ...(file ? [path.join(o.project, file)] : [])];
@@ -714,6 +997,7 @@ async function main() {
         await m10(o, s, res, log);
       }
       if (session === 'pnt') await pnt(o, s, res, log);
+      if (session === 'scrollobs') await scrollObs(o, s, res);
     } catch (e) {
       res.error = String(e && e.stack || e);
     } finally {

@@ -157,13 +157,18 @@ def problemWindow (s : State) (p : PxLayout) : Nat × Nat :=
   let n := (bodyRect p).h / VsM.rowH
   (PxPanelList.problemStart s n, n)
 
+/-- The rows after a window of `n` rows of 22 points in the body `b` that the body shows in part:
+as many as the part of a row the wheel scrolled out (`sub`) and the points under the whole rows
+reach into (0 to 2), as VS Code's lists draw the rows their view cuts. -/
+def listAfter (b : PxRect) (n sub : Nat) : Nat :=
+  (sub + (b.h - min b.h (n * VsM.rowH)) + VsM.rowH - 1) / VsM.rowH
+
 /-- The list rows' rectangles of a window of `n` rows in the body `b`, the first moved up by `sub`
-points (the part of a row the wheel scrolled out), with the row after the window, shown in part,
-while `sub > 0`; and the clip of the rows: the body at rest, its whole rows while scrolled. -/
+points (the part of a row the wheel scrolled out), with the rows after the window the body shows in
+part (`listAfter`); and the clip of the rows: the body. -/
 def listRows (b : PxRect) (n sub : Nat) : Array PxRect × PxRect :=
-  let drawn := n + (if sub > 0 then 1 else 0)
-  ((Array.range drawn).map fun k => ⟨b.x, RowScroll.rowY b.y VsM.rowH sub k, b.w, VsM.rowH⟩,
-    if sub > 0 then ⟨b.x, b.y, b.w, min b.h (n * VsM.rowH)⟩ else b)
+  let drawn := n + listAfter b n sub
+  ((Array.range drawn).map fun k => ⟨b.x, RowScroll.rowY b.y VsM.rowH sub k, b.w, VsM.rowH⟩, b)
 
 /-- The Problems tab's rows as VS Code's markers list: 22 high, the severity codicon
 (16, `editorError/Warning/Info.foreground`), the message (13), then dim the file and `[Ln, Col]`;
@@ -317,8 +322,7 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Na
     -- row after the window, shown in part, has its own cell)
     let i := RowScroll.rowAt b.y VsM.rowH sub y
     let (_, sc) := s.panel.listPos.getD (0, 0)
-    if i < n + (if sub > 0 then 1 else 0) && (sub == 0 || y < b.y + n * VsM.rowH) &&
-        start + i < s.problems.size then
+    if i < n + listAfter b n sub && start + i < s.problems.size then
       return (l.panel.x + 2, l.panel.y + 1 + (start + i - sc))
     return (s.cols, s.rows)
   if !h.contains x y then none

@@ -43,9 +43,11 @@ def tiny : Screen :=
     chrome := #[.rect 0 0 10 10 (.rgb 1 2 3), .tiles, .text 1 2 "hi" 12 (.rgb 4 5 6)],
     tiles := #[0, 0, 1, 1, 3, 4] }
 
-/-- The host's layout, its pixel layout and its editor tile. -/
+/-- The host's layout, its pixel layout and its editor tile: the editor as a tile of the canvas
+(the row its pane shows in part under its whole rows left out, `Layout.tailsFor`; a tile that
+shows rows in part is drawn by ops, its pieces as the scrolled tile's). -/
 def hostParts : Option (Layout × PxLayout × PxTile) := do
-  let l := layout host
+  let l := (layout host).tailsFor false false
   let p ← l.px
   let t ← p.tiles.find? (·.name == "editor")
   return (l, p, t)

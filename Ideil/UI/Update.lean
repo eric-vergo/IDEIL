@@ -435,7 +435,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     | none =>
     let s := s.quickPickOutside restorePreview m
     -- a press closes the menu and ends a sash drag that missed its release
-    let s := if m.kind == .press then { s.closeMenu with sash? := none } else s
+    let s := if m.kind == .press then { s.closeMenu with sash? := none, pressPt? := m.pt } else s
     -- a press closes the popups; Ctrl-click goes to the definition; motion (GUI) rests
     let s := { s.navMouseClose m with centerJump := false }
     -- scrollbars, the gutter's marks, the tab strip's wheel / middle press / ‹ ›, the

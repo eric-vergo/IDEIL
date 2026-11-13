@@ -138,9 +138,10 @@ namespace Ideil.UI.State
 open PxPanelList in
 /-- The wheel over a list tab with pixel chrome: the window of `n` rows of 22 points moved by `d`
 points over the tab's display rows (`RowScroll.move`), kept between the top and the first row of the
-last window; the cell list's first item follows (the item of the first row shown), the selection
+last window (with `view`, the body's height in points: the last row at its bottom); the cell list's
+first item follows (the item of the first row shown), the selection
 stays where it is. -/
-def panelWheelPt (s : State) (d : Int) (n : Nat) : PanelState :=
+def panelWheelPt (s : State) (d : Int) (n : Nat) (view : Nat := 0) : PanelState :=
   let pn := s.panel
   let probs := pn.tab == .problems
   let ds := if probs then #[] else drows s
@@ -149,7 +150,11 @@ def panelWheelPt (s : State) (d : Int) (n : Nat) : PanelState :=
   let (st, sub) := match view? s with
     | some v => v
     | none => (if probs then problemStart s n else windowStart s n ds, 0)
-  let (st, sub) := RowScroll.move (fun _ => VsM.rowH) (total - min total n) st sub d
+  -- the deepest position: the last row at the bottom of a body `view` points high (VS Code's
+  -- lists), else the first row of the last window
+  let (mx, mxSub) := if view > 0 then RowScroll.maxOf (fun _ => VsM.rowH) total view
+    else (total - min total n, 0)
+  let (st, sub) := RowScroll.move (fun _ => VsM.rowH) mx st sub d mxSub
   let sc := if probs then st else ((ds[st]?.bind DRow.item?).getD 0)
   let pn := { pn with listWheel := true, listView := some (pn.tab, st, sub) }
   match pn.tab with

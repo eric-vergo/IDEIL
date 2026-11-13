@@ -1642,13 +1642,16 @@ file := "Test-suites-and-harness"
 
   The VS Code side of the parity harness, sessions: prepare, probe, launch (launch time), feel
   (resize, scrolling, typing), large (the 500k-line file), lean (file open, infoview, memory, idle
-  CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy);
-  each writes one JSON with raw samples, medians and spread, and per metric what the method sees
-  and cannot see. Why not Lean: Node, not Lean: the Playwright side of the harness (see drive.mjs).
-  Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`, `farJumps`, `windowSize`,
-  `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`, `toTop`, `wheelTrace`,
-  `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`, `launchRuns`, `m5`,
-  `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `main`.
+  CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy),
+  scrollobs (observations of scrolling and layout details: rows a view cuts, presses on them, sash
+  drags, the panel's first height); each writes one JSON with raw samples, medians and spread, and
+  per metric what the method sees and cannot see. Why not Lean: Node, not Lean: the Playwright side
+  of the harness (see drive.mjs). Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`,
+  `farJumps`, `windowSize`, `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`,
+  `toTop`, `wheelTrace`, `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`,
+  `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `obsFixtures`, `mouse`,
+  `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`, `termView`, `welcomeView`,
+  `click`, `scrollObs`, `main`.
 
 : `tests/parity/vscode/hotexit.mjs` (code)
 

@@ -595,7 +595,7 @@ def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
   let t := (layout s).text
   -- math preview: a press on a display block's row puts the caret on its formula (revealing it)
   -- (the row after the text area too: an editor scrolled by part of a row shows it)
-  match (s.viewRows (t.h + 1)).rowAt (row - t.y) with
+  match (s.viewRows (t.h + 2)).rowAt (row - t.y) with
   | some (line, k) =>
     if k > 0 then
       match s.displaySpan? line k with
@@ -605,11 +605,17 @@ def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
   | none => s.placeCursorOn (min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)) col frac
 
 /-- A left press in the text: 1 click places the cursor and starts a selection drag (Shift
-extends the selection instead), 2 select the word, 3 the line. Closes the undo group. -/
+extends the selection instead), 2 select the word, 3 the line. Closes the undo group. The row
+pressed is made whole when it was shown in part (`State.revealTextRow`), as VS Code reveals the
+line a press puts the caret on. -/
 def pressText (s : State) (m : Mouse) (col : Nat) : State :=
-  let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
-  -- the row drawn under the pointer (the partly shown one after the text too)
+  -- the row drawn under the pointer (the partly shown ones after the text too)
   let row := s.textRowOf m
+  (pressTextAt s m col row).revealTextRow (row - min row (layout s).text.y)
+where
+  /-- The press's effect on the caret and the selection at screen row `row`. -/
+  pressTextAt (s : State) (m : Mouse) (col row : Nat) : State :=
+  let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   if m.mods.shift then
     let a := s.anchor.getD s.buf.cur
     (s.placeCursor col row m.frac).setAnchor (some a)
@@ -750,7 +756,10 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some (.infoview, sf) =>
       if s.pxGeom.isSome then
         let (d, s) := s.wheelRows sf m Wheel.unitsPerPt
-        (s.setInfo (s.infoState.scrollByPt s.infoWidth s.infoBodyRows s.rowHund d), #[])
+        -- the points under the body's whole rows (`PxTile.tail`): the last row ends at its bottom
+        let tail := ((layout s).px.bind fun p =>
+          (p.tiles.find? (·.name == "infoview")).map (·.tail)).getD 0
+        (s.setInfo (s.infoState.scrollByPt s.infoWidth s.infoBodyRows s.rowHund d tail), #[])
       else
         let (d, s) := s.wheelRows sf m s.wheelUnit
         (s.scrollPaneBy .infoview fun cur mx => wheelTo cur d mx, #[])

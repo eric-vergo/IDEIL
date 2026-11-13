@@ -69,7 +69,12 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
     let s := s.modifyDoc fun d => { d with info := d.info.apply g pos d.diagnostics,
                                            goalsText := g.toLines }
     -- rows that disappeared (fewer goals, "No goals") take `sel` / `scroll` with them
-    let s := s.setInfo (s.infoState.clampRows s.infoWidth s.infoBodyRows)
+    -- with pixel chrome the position in points is kept (the part of a row too), only clamped
+    let (rh, tail) := match s.pxGeom, (layout s).px with
+      | some g, some p =>
+        (max g.cellH 1, ((p.tiles.find? (·.name == "infoview")).map (·.tail)).getD 0)
+      | _, _ => (0, 0)
+    let s := s.setInfo (s.infoState.clampRows s.infoWidth s.infoBodyRows rh tail)
     let info := s.cur.info
     if info.autoShown then s
     else if s.showGoals then
