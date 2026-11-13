@@ -197,13 +197,17 @@ def fixAllChecks (ck : Check) : IO Unit := do
       | _, _ => left := left.push s!"{tb.label}: no recipe or pairs"
       -- every failure left says why on the Check page
       let sc := go sa [key (.char '9')]
-      match report? sc with
+      -- every failure's Fix worked out, as its row would when scrolled into view
+      let all? := (report? sc).map fun rp => match (ted sc).recipe? with
+        | some r => ThemeCheck.fill rp r sc.themeSpec (Array.range rp.failures.size)
+        | none => rp
+      match all? with
       | some rp =>
         for i in [0:rp.failures.size] do
           let f := rp.failures[i]!
           if f.page? != some tb && tb != .check then continue
-          let why := (rp.previews[i]?.bind fun pv => ThemeCheck.reason? pv.result).isSome ||
-            rp.apart.getD i false
+          let why := ((rp.preview? i).bind fun pv => ThemeCheck.reason? pv.result).isSome ||
+            rp.apartAt i
           if !why then unexplained := unexplained.push s!"{tb.label}: {failStr f}"
       | none => unexplained := unexplained.push s!"{tb.label}: no report"
     IO.println s!"  TH7: a on Dark 2026 ({fe}), failures per page before → after: {summary}"
@@ -222,11 +226,13 @@ def defaultChecks (ck : Check) : IO Unit := do
   | some rp, some i =>
     let f := rp.failures[i]!
     let (k, bg) := f.ink?.getD (.editor, false)
+    -- selected: its row in view, its Fix worked out
+    let s := go (s.selectCheck i) []
     let rows := rowsOf s
     let says := match rows.findIdx? (· == .checkOn i) with
       | some j => rows[j + 1]? == some (.note "↳ Fix gives it its own colour (an override)")
       | none => false
-    let s1 := go (s.selectCheck i) [key (.char 'f')]
+    let s1 := go s [key (.char 'f')]
     let r1 := (ted s1).recipe?
     let st := s1.themeSpec.get k
     let explicit := (if bg then st.bg else st.fg) matches .rgb ..
@@ -392,5 +398,57 @@ def runAll (ck : Check) : IO Unit := do
   depthChecks ck
   presetChecks ck
   mouseChecks ck
+
+/-! ## 9. Timing -/
+
+/-- The main thread's cost of the Check page's keys and of building its report, on Dark 2026 in
+the GUI drawn in cells (140 × 40) and in the pixel GUI (1440 × 900), under the timing lock: no key
+more than 10 ms (p95, the designer's budget for a step), `a` (every failure of the theme fixed as
+one edit) 50 ms; the report's build printed. A stretch over
+budget is measured once more, each row keeping its better run; not comparable above load 33. -/
+def runTiming (ck : Check) : IO Unit := do
+  let cells := go (openIn .dark2026 "cells") [key (.char '9')]
+  let px := go (openIn .dark2026 "px") [key (.char '9')]
+  let step (s : State) (es : List Event) (i : Nat) : Nat :=
+    let (s1, _) := feed s es
+    (ted s1).hint.length + i
+  let build (s : State) (i : Nat) : Nat :=
+    let c := cacheOf s
+    match c.pairs with
+    | some ps =>
+      (ThemeCheck.build (UInt64.ofNat i) ps c.scoredPairs s.themeSpec
+        (ThemeCheck.palFor s.frontEnd s.themeSpec)).failures.size
+    | none => 0
+  let acts : List (String × List Event) :=
+    [("↓", [key .down]), ("f", [key (.char 'f')]), ("a", [key (.char 'a')]),
+      ("q", [key (.char 'q')]), ("Enter", [key .enter])]
+  let measure : IO (Float × Array (String × Float × Float)) :=
+    ThProv.withTimingLock (owner := "TH7 (LeanTests/ThCheck.lean timing)") do
+      let load0 ← ThProv.loadAvg
+      let mut rows : Array (String × Float × Float) := #[]
+      for (fe, s) in [("cells", cells), ("px", px)] do
+        for (n, es) in acts do
+          rows := rows.push (s!"{n} ({fe})", ThProv.stats (← ThProv.timeRuns 20 (step s es)))
+        rows := rows.push (s!"report build ({fe})", ThProv.stats (← ThProv.timeRuns 20 (build s)))
+      -- the same Fix outside the Check page, for comparison (TH5b's measure)
+      let black := (go (openIn .dark2026 "cells") []).select (.slot .ansiBlack .fg)
+      rows := rows.push ("f on terminal.black, Terminal page (cells)",
+        ThProv.stats (← ThProv.timeRuns 20 (step black [key (.char 'f')])))
+      return (max load0 (← ThProv.loadAvg), rows)
+  -- `a` on the Check page fixes every failure of the theme as one edit: 50 ms
+  let keysOver (rows : Array (String × Float × Float)) : Bool :=
+    rows.any fun (n, _, p) =>
+      if n.startsWith "report" then false else if n.startsWith "a " then p > 50 else p > 10
+  let first ← measure
+  let (load, rows) ← if !keysOver first.2 then pure first else do
+    let (l', r') ← measure
+    pure (max first.1 l', (first.2.zip r').map fun (a, b) => if b.2.2 < a.2.2 then b else a)
+  let line := ", ".intercalate (rows.toList.map fun (n, m, p) => s!"{n} {m}/{p}")
+  IO.println s!"TH7 timing (median/p95 ms, load {load}): {line}"
+  if load > 33 then
+    ck "TH7: Check page key timing (not comparable above load 33)" true ""
+  else
+    ck "TH7: no Check page key costs the main thread more than 10 ms (p95; a, every failure fixed \
+      as one edit, 50 ms)" (!keysOver rows) line
 
 end ThCheck

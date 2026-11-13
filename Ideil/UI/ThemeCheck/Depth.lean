@@ -185,7 +185,18 @@ def kick (s : State) : State × Array Cmd := Id.run do
           (mixHash (hash (reprStr s.frontEnd)) (if r?.isSome then 1 else 0))
         if (te.check?.map (·.key)) != some rkey then
           te := { te with check? := some (build rkey ps c.scoredPairs sp
-            (palFor s.frontEnd sp) r? term?) }
+            (palFor s.frontEnd sp) term?) }
+        -- each failure's Fix, worked out once its row is in view (and the selected one's)
+        if let (some rp, some r) := (te.check?, r?) then
+          let s' := s.setThemeEd te
+          let rg := s'.themeRegions
+          let top := ThemeEditor.listTop s' rg
+          let rows := ThemeEditor.pageRows te .check
+          let inView := ((rows.extract top (top + rg.list.h + 1)).filterMap fun
+            | .check i | .checkOn i => some i
+            | _ => none).push te.checkSel
+          let ids := inView.filter fun i => (rp.preview? i).isNone
+          if !ids.isEmpty then te := { te with check? := some (fill rp r sp ids) }
     | none, none => pure ()
   return ((s.setThemeEd te), cmds)
 

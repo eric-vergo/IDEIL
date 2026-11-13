@@ -152,6 +152,7 @@ def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   if (← IO.getEnv "IDEIL_TH7_ONLY").isNone then return none
   ThCheck.run ck
   ThCheck.runAll ck
+  if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
@@ -185,6 +186,7 @@ def main : IO UInt32 := do
     -- TH6 end
     -- TH7 begin
     ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
     -- TH7 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"

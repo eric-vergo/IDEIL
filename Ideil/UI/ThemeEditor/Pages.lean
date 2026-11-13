@@ -232,11 +232,11 @@ def checkRows (rp? : Option ThemeCheck.Report) : Array Row :=
     -- each failure's two lines, and a third saying why Fix leaves it, or that Fix gives a default
     -- colour its own colour
     let why (i : Nat) : Option String :=
-      let pv? := rp.previews[i]?
+      let pv? := rp.preview? i
       match pv?.bind fun pv => ThemeCheck.reason? pv.result with
       | some w => some s!"↳ {w}"
       | none =>
-        if rp.apart.getD i false then
+        if rp.apartAt i then
           some "↳ Fix all leaves it: no one lightness meets all its surfaces"
         else if pv?.any (·.makesOverride) then
           some "↳ Fix gives it its own colour (an override)"

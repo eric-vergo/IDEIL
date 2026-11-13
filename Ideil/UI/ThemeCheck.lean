@@ -128,6 +128,14 @@ terminal (which never resolves). -/
 def palFor (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec) : Array UInt32 :=
   if fe == .terminal then #[] else ThemePalette.ofTheme (Theme.ofSpec sp {})
 
+/-- A measured pair's colours (ink, surface) under the styles `sts` (`Paint.stylesOf`) and the
+palette `pal`, when both are known. -/
+def coloursIn (p : Paint.Pair) (sts : Array Ideil.Term.Style) (pal : Array UInt32)
+    (term? : Option (Array UInt32) := none) : Option (Rgb × Rgb) := do
+  let f ← p.fg.drawn.rgb? sts pal term? .fg
+  let b ← p.bg.drawn.rgb? sts pal term? .bg
+  return (f, b)
+
 /-- A measured pair's colours under `sp` (ink, surface), when both are known. -/
 def colours? (p : Paint.Pair) (sp : ThemeSpec) (pal : Array UInt32)
     (term? : Option (Array UInt32) := none) : Option (Rgb × Rgb) := do
@@ -140,6 +148,7 @@ def colours? (p : Paint.Pair) (sp : ThemeSpec) (pal : Array UInt32)
 pairs with their ratios under `sp`). -/
 def measuredFailures (scored : Array (Paint.Pair × Option Float)) (sp : ThemeSpec)
     (pal : Array UInt32) (term? : Option (Array UInt32) := none) : Array Failure := Id.run do
+  let sts := Paint.stylesOf sp
   let mut seen : Std.HashSet UInt64 := {}
   let mut out : Array Failure := #[]
   for (p, r?) in scored do
@@ -149,7 +158,7 @@ def measuredFailures (scored : Array (Paint.Pair × Option Float)) (sp : ThemeSp
     let k := pairId p
     if seen.contains k then continue
     seen := seen.insert k
-    let (f, b) := (colours? p sp pal term?).getD (⟨0, 0, 0⟩, ⟨0, 0, 0⟩)
+    let (f, b) := (coloursIn p sts pal term?).getD (⟨0, 0, 0⟩, ⟨0, 0, 0⟩)
     out := out.push { pair? := some p, ink? := inkSlot? p, surface? := surfaceSlot? p,
                       inkRgb := f, surfRgb := b, ratio := r, target := p.role.target }
   return out.qsort fun a b => a.ratio < b.ratio
@@ -275,17 +284,27 @@ failures. The ink's colour is the one measured on its worst failure. -/
 def joint (fs : Array Failure) (scored : Array (Paint.Pair × Option Float)) (sp : ThemeSpec)
     (pal : Array UInt32) (term? : Option (Array UInt32) := none) :
     Array (ThemeSlot × Bool × Rgb × Array (Rgb × Float)) := Id.run do
+  let sts := Paint.stylesOf sp
+  let inkKey (k : ThemeSlot) (inkBg : Bool) : Nat := 2 * k.index + (if inkBg then 1 else 0)
+  -- the failing inks
+  let mut want : Std.HashSet Nat := {}
+  for f in fs do
+    if let some (k, inkBg) := f.ink? then want := want.insert (inkKey k inkBg)
+  -- the surfaces of each failing ink's judged pairs, in one pass
+  let mut bySlot : Std.HashMap Nat (Array (Rgb × Float)) := {}
+  for (p, r?) in scored do
+    let some (k, inkBg) := inkSlot? p | continue
+    if !want.contains (inkKey k inkBg) || p.role == .surface || kindOf p r? != .judged then
+      continue
+    if let some (_, b) := coloursIn p sts pal term? then
+      let e := (b, p.role.target)
+      let cur := bySlot.getD (inkKey k inkBg) #[]
+      unless cur.any (· == e) do bySlot := bySlot.insert (inkKey k inkBg) (cur.push e)
   let mut out : Array (ThemeSlot × Bool × Rgb × Array (Rgb × Float)) := #[]
   for f in fs do
     let some (k, inkBg) := f.ink? | continue
     if out.any fun (k', b', _) => k' == k && b' == inkBg then continue
-    let mut surfaces : Array (Rgb × Float) := #[]
-    for (p, r?) in scored do
-      if p.role == .surface || kindOf p r? != .judged || inkSlot? p != some (k, inkBg) then
-        continue
-      if let some (_, b) := colours? p sp pal term? then
-        let e := (b, p.role.target)
-        unless surfaces.any (· == e) do surfaces := surfaces.push e
+    let mut surfaces : Array (Rgb × Float) := bySlot.getD (inkKey k inkBg) #[]
     for g in fs do
       if g.ink? == some (k, inkBg) then
         let e := (g.surfRgb, g.target)
@@ -375,16 +394,22 @@ def depthFailures (dps : Array DepthPair) : Array Failure := Id.run do
 
 /-! ### The report the Check page shows -/
 
-/-- What the Check page shows, built when it is shown and kept while its inputs are unchanged. -/
+/-- What the Check page shows, built when it is shown and kept while its inputs are unchanged.
+Each failure's Fix is worked out when its row comes into view (`fill`): a solve per failure costs
+more than the rest of the report together. -/
 structure Report where
   /-- What it was built from (`ThemePreview.specHash`, the probe keys, the recipe, the depth). -/
   key : UInt64
   /-- The Check list. -/
   failures : Array Failure
-  /-- What Fix does to each failure (empty at a reduced depth: Fix acts on the 24-bit colours). -/
-  previews : Array Preview
-  /-- Per failure: Fix all cannot fix its ink together with the ink's other surfaces. -/
-  apart : Array Bool
+  /-- What Fix does to each failure, once its row has been in view (none at a reduced depth: Fix
+  acts on the 24-bit colours; none while the recipe is prepared). -/
+  previews : Array (Option Preview)
+  /-- Per failure, once its row has been in view: Fix all cannot fix its ink together with the
+  ink's other surfaces. -/
+  apart : Array (Option Bool)
+  /-- Fix all's work per failing ink (`joint`), for `apart`. -/
+  jobs : Array (ThemeSlot × Bool × Rgb × Array (Rgb × Float)) := #[]
   /-- The measured pairs that are not judged. -/
   notes : Notes
   /-- The colour depth checked (`none`: 24 bits). -/
@@ -396,6 +421,12 @@ structure Report where
   /-- Whether the terminal's own colours were known (reported by the terminal). -/
   termKnown : Bool := false
 deriving Inhabited
+
+/-- Failure `i`'s Fix, when it has been worked out. -/
+def Report.preview? (rp : Report) (i : Nat) : Option Preview := rp.previews[i]?.join
+
+/-- Whether Fix all leaves failure `i`, when it has been worked out. -/
+def Report.apartAt (rp : Report) (i : Nat) : Bool := (rp.apart[i]?.join).getD false
 
 /-- Whether Fix all leaves failure `f` (its ink, at one lightness, cannot meet all its surfaces
 together, or it is pinned): `jobs` are `joint`'s. -/
@@ -411,19 +442,34 @@ def apartOf (r : ThemeRecipe) (sp : ThemeSpec)
       | _ => true
     | none => true
 
-/-- The report at 24 bits: the Check list with each failure's Fix, and the notes (`r?`: the
-designer's recipe, `none` while it is prepared). -/
+/-- The report at 24 bits: the Check list, Fix all's work and the notes; each failure's Fix is
+`fill`ed in when its row comes into view. -/
 def build (key : UInt64) (ps : Array Paint.Pair) (scored : Array (Paint.Pair × Option Float))
-    (sp : ThemeSpec) (pal : Array UInt32) (r? : Option ThemeRecipe)
-    (term? : Option (Array UInt32) := none) : Report :=
+    (sp : ThemeSpec) (pal : Array UInt32) (term? : Option (Array UInt32) := none) : Report :=
   let fs := failuresOf ps scored sp pal term?
-  let previews := match r? with
-    | some r => fs.map (preview r sp)
-    | none => #[]
-  let apart := match r? with
-    | some r => let jobs := joint fs scored sp pal term?; fs.map (apartOf r sp jobs)
-    | none => #[]
-  { key, failures := fs, previews, apart, notes := notesOf scored, termKnown := term?.isSome }
+  { key, failures := fs, previews := fs.map fun _ => none, apart := fs.map fun _ => none,
+    jobs := joint fs scored sp pal term?, notes := notesOf scored, termKnown := term?.isSome }
+
+/-- The report with the Fix of failures `ids` worked out (with recipe `r` on spec `sp`), and
+whether Fix all leaves them (only where Fix alone fixes one: otherwise its row says why already;
+each ink's joint solve shared by its failures). Nothing at a reduced depth. -/
+def fill (rp : Report) (r : ThemeRecipe) (sp : ThemeSpec) (ids : Array Nat) : Report := Id.run do
+  if rp.depth?.isSome then return rp
+  let mut rp := rp
+  for i in ids do
+    let some f := rp.failures[i]? | continue
+    if (rp.previews[i]?.join).isSome then continue
+    let pv := preview r sp f
+    rp := { rp with previews := rp.previews.setIfInBounds i (some pv) }
+    let apart := if !(pv.result matches .fixed ..) then false else
+      -- another failure of the same ink already solved
+      let same := (Array.range rp.failures.size).find? fun j =>
+        (rp.apart[j]?.join).isSome && (rp.failures[j]!).ink? == f.ink?
+      match same with
+      | some j => rp.apartAt j
+      | none => apartOf r sp rp.jobs f
+    rp := { rp with apart := rp.apart.setIfInBounds i (some apart) }
+  return rp
 
 /-- The report at a reduced depth `caps` from the depth job's pairs (`none` while it runs). -/
 def buildDepth (key : UInt64) (caps : Ideil.Term.Ansi.Caps) (dps? : Option (Array DepthPair))
