@@ -559,3 +559,6 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- FE7 begin
+  | SpawnClassTests SpawnClass  -- the classes of builds, workers and threads (`ideil-engine-test`)
+  -- FE7 end

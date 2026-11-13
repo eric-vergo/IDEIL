@@ -1,11 +1,11 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Scheduling classes of this process's threads (Ideil.Rt.Qos). macOS sets a thread's quality-of-service
- * class only from the thread itself, and the threads the Lean runtime starts for tasks begin at the default
- * class; so the calling thread gets a class (the UI thread), and every thread of the process can be given a
- * priority offset from the default (the engine worker: user-initiated's priority while its file is active,
- * utility's while it is parked). SIGUSR1 parks the process and SIGUSR2 makes it active again: the handlers
- * only set a flag that Lean reads. Which offset for which state is Lean's.
+ * class only from the thread itself, the threads the Lean runtime starts for tasks begin without one, and a
+ * process that is not an application in front is capped at the default class; so the calling thread gets a
+ * class (the UI thread), and every thread of the process can be given a priority offset from the default
+ * (the engine worker: user-initiated's priority while its file is active, utility's while it is parked).
+ * SIGUSR1 parks the process and SIGUSR2 makes it active again: the handlers only set a flag that Lean reads. Which offset for which state is Lean's.
  * C: pthread_set_qos_class_self_np, task_threads with thread_policy_set, and sigaction are Darwin and POSIX C
  * APIs the toolchain does not reach. */
 #include <lean/lean.h>
@@ -17,6 +17,9 @@
 #include <mach/thread_policy.h>
 #include <pthread.h>
 #include <pthread/qos.h>
+/* the classes by their number in Ideil.Rt.Qos.Class.code */
+static const qos_class_t k[] = {QOS_CLASS_DEFAULT, QOS_CLASS_USER_INTERACTIVE, QOS_CLASS_USER_INITIATED,
+                                QOS_CLASS_UTILITY, QOS_CLASS_BACKGROUND};
 #endif
 static volatile sig_atomic_t g_parked = 0;
 static void on_park(int sig) { g_parked = sig == SIGUSR1; }  /* async-signal-safe: a flag only */
@@ -24,12 +27,20 @@ static void on_park(int sig) { g_parked = sig == SIGUSR1; }  /* async-signal-saf
  * 2 user-initiated, 3 utility, 4 background; 0 on success, else the error number */
 LEAN_EXPORT lean_obj_res ideil_qos_self(uint32_t cls, lean_obj_arg w) {
 #ifdef __APPLE__
-  static const qos_class_t k[] = {QOS_CLASS_DEFAULT, QOS_CLASS_USER_INTERACTIVE, QOS_CLASS_USER_INITIATED,
-                                  QOS_CLASS_UTILITY, QOS_CLASS_BACKGROUND};
   if (cls > 4) return lean_io_result_mk_ok(lean_box_uint32(EINVAL));
   return lean_io_result_mk_ok(lean_box_uint32((uint32_t)pthread_set_qos_class_self_np(k[cls], 0)));
 #else
   (void)cls; return lean_io_result_mk_ok(lean_box_uint32(0));
+#endif
+}
+/* current : IO UInt32 -- the calling thread's class, numbered as for setSelf (5: none of those) */
+LEAN_EXPORT lean_obj_res ideil_qos_current(lean_obj_arg w) {
+#ifdef __APPLE__
+  qos_class_t q = qos_class_self(); uint32_t i = 0;
+  while (i < 5 && k[i] != q) i++;
+  return lean_io_result_mk_ok(lean_box_uint32(i));
+#else
+  return lean_io_result_mk_ok(lean_box_uint32(0));
 #endif
 }
 /* threads : Int32 → IO UInt32 -- every thread of this process scheduled at the task's base priority plus

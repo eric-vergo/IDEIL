@@ -20,13 +20,16 @@ gives each of its threads and processes the class of what it does:
 | `lake build`, blueprint builds, the resident blueprint session | utility clamp | `SpawnArgs.qos` |
 | everything else (git, Lake queries the editor waits for) | inherited | `SpawnArgs.qos` |
 
-Two system rules shape the worker's part. A thread's class can be set only by the thread itself
-(`pthread_set_qos_class_self_np`), and the threads the Lean runtime starts for tasks (where the
-elaborator's work runs) begin at the default class; so the worker cannot give them a class, and
-instead sets every thread's priority relative to the default class (`threads`, Mach's precedence
-policy), again every `periodMs` so that the threads the runtime starts later are included. And
-the class a child is spawned with can only lower it (`posix_spawnattr_set_qos_class_np` accepts
-utility and background), so the parent clamps builds at spawn and the worker raises itself.
+Three system rules shape the worker's part. A thread's class can be set only by the thread
+itself (`pthread_set_qos_class_self_np`), and the threads the Lean runtime starts for tasks (where
+the elaborator's work runs) begin without one. A process that is not an application in front
+(a child of the editor, a command in a terminal) has its classes capped at the default: asking
+for user-initiated there changes nothing. And the class a child is spawned with can only lower it
+(`posix_spawnattr_set_qos_class_np` accepts utility and background). So the parent clamps builds
+at spawn, and the worker sets every one of its threads to a priority relative to the default
+class (`threads`, Mach's precedence policy: 37 is user-initiated's priority, 20 utility's), again
+every `periodMs` so that the threads the runtime starts later are included. Those threads must
+not be given a class of their own: a thread with one cannot be put below its class's priority.
 
 The parent parks a worker with SIGUSR1 and makes it active again with SIGUSR2 (`park`): a
 signal reaches the worker at once even while its reader thread is busy with a mutation, needs no
@@ -34,7 +37,7 @@ answer, and is read by the same loop that re-applies the priority.
 
 ## Main definitions
 
-* `Class`, `setSelf`: the calling thread's class.
+* `Class`, `setSelf`, `current`: the calling thread's class.
 * `Level`, `threads`: every thread of the process at the priority of a level.
 * `keepWorkerClass`: the worker's loop (installs the park signals; re-applies the level).
 * `park`: the parent's side.
@@ -83,8 +86,18 @@ error number. -/
 /-- Whether the last park signal received was SIGUSR1 (`false` before any). -/
 @[extern "ideil_qos_parked"] opaque parked : IO Bool
 
+/-- The C binding of `qos_class_self` (`c/ideil_qos.c`): the calling thread's class, numbered as
+`Class.code` (5: another). -/
+@[extern "ideil_qos_current"] opaque sysCurrent : IO UInt32
+
 /-- Give the calling thread the class `c`; whether the system accepted it. -/
 def setSelf (c : Class) : IO Bool := return (← sysSelf c.code) == 0
+
+/-- The class the calling thread asked for (`none`: unspecified or another). Under a cap (a
+process that is not an application in front) it runs at most at the default class's priority. -/
+def current : IO (Option Class) := do
+  return [Class.default, .userInteractive, .userInitiated, .utility, .background].find?
+    (·.code == (← sysCurrent))
 
 /-- The state of an engine worker. -/
 inductive Level where
@@ -106,12 +119,10 @@ def threads (l : Level) : IO Nat := return (← sysThreads l.importance).toNat
 /-- How often `keepWorkerClass` re-applies the level, in milliseconds. -/
 def periodMs : Nat := 100
 
-/-- The engine worker's classes, for the rest of the process's life: the calling thread starts at
-the default class (a child's main thread inherits its spawner's class, which in the editor is
-user-interactive), the park signals are installed, and a dedicated task applies the current level
-to every thread now and every `periodMs`, so that the runtime's later threads follow. -/
+/-- The engine worker's priorities, for the rest of the process's life: the park signals are
+installed, and a dedicated task applies the current level to every thread now and every
+`periodMs`, so that the runtime's later threads follow. -/
 def keepWorkerClass : IO Unit := do
-  discard <| setSelf .default
   installPark
   let level := fun (p : Bool) => if p then Level.parked else Level.active
   discard <| threads (level (← parked))

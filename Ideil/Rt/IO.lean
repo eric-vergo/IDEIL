@@ -37,8 +37,10 @@ This module uses none of the toolchain's file, process or async modules (the
 
 Every child is started with two attributes (`c/ideil_spawn.c`). Its quality-of-service class
 (`SpawnArgs.qos`): `inherit` leaves it to the system (a child's main thread starts at the class of
-the thread that spawned it), `utility` and `background` clamp the child and everything it starts,
-which is how builds stay off the cores the active file's worker and the UI need. And, when this
+the thread that spawned it), `default` starts that thread at the default class instead (the engine
+worker, which sets its own priorities), and `utility` and `background` clamp the child and
+everything it starts, which is how builds stay off the cores the active file's worker and the UI
+need. And, when this
 process runs under a terminal's crash reporter (a task-level `EXC_CRASH` handler, as VS Code's
 Crashpad sets for every process in its terminal), the child's crash, resource and guard exception
 ports are reset, so a child that aborts gets the system's small crash report instead of a memory
@@ -90,8 +92,8 @@ seconds, mtime nanoseconds]`. -/
 @[extern "ideil_sys_pipe"] opaque sysPipe : IO UInt64
 /-- The C binding of `posix_spawnp` (`c/ideil_spawn.c`): `argv` (`argv[0]` looked up on `PATH`),
 `envp` (empty: inherit), `cwd` (`""`: inherit), the descriptors the child gets as 0, 1 and 2 and
-its class `qos` (0 inherit, 1 utility, 2 background); the pid. Under a terminal's crash reporter
-the child's crash exception ports are reset (module docstring). -/
+its class `qos` (`SpawnQos.code`); the pid. Under a terminal's crash reporter the child's crash
+exception ports are reset (module docstring). -/
 @[extern "ideil_sys_spawn"] opaque sysSpawn (argv envp : @& Array String) (cwd : @& String)
     (f0 f1 f2 qos : UInt32) : IO UInt64
 /-- The C binding of `waitpid`: 0 while the child runs, else 1 plus its exit status (128 + signal
@@ -357,6 +359,10 @@ inductive SpawnQos where
   | utility
   /-- A clamp at background: efficiency cores only and throttled I/O. -/
   | background
+  /-- No clamp, and the child's main thread starts at the default class whatever the spawning
+  thread's (the engine worker: a thread that waits for another lends it its class, and the Lean
+  runtime's main thread waits for the thread that runs `main` all its life). -/
+  | default
   deriving BEq, Inhabited, Repr
 
 /-- The number `c/ideil_spawn.c` reads for `q`. -/
@@ -364,6 +370,7 @@ def SpawnQos.code : SpawnQos → UInt32
   | .inherit => 0
   | .utility => 1
   | .background => 2
+  | .default => 3
 
 /-- How to start a child process. -/
 structure SpawnArgs where

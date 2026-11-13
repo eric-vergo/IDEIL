@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #ifdef __APPLE__
 #include <mach/mach.h>
+#include <pthread.h>
 #include <pthread/spawn.h>
 #endif
 extern char **environ;
@@ -38,11 +39,22 @@ static void child_attrs(posix_spawnattr_t *at, uint32_t qos) {
     posix_spawnattr_setexceptionports_np(at, EXC_MASK_CRASH | EXC_MASK_RESOURCE | EXC_MASK_GUARD, MACH_PORT_NULL,
                                          EXCEPTION_DEFAULT, THREAD_STATE_NONE);
 }
+/* qos 3: the child's main thread starts at the default class instead of the caller's (a child's main thread
+ * inherits the class of the thread that spawns it): the calling thread is at default for the call */
+static qos_class_t enter(uint32_t qos, int *rel) {
+  qos_class_t q = qos_class_self(); *rel = 0;
+  if (qos == 3) { pthread_get_qos_class_np(pthread_self(), &q, rel); pthread_set_qos_class_self_np(QOS_CLASS_DEFAULT, 0); }
+  return q;
+}
+static void leave(uint32_t qos, qos_class_t q, int rel) { if (qos == 3) pthread_set_qos_class_self_np(q, rel); }
 #else
-static void child_attrs(posix_spawnattr_t *at, uint32_t qos) { (void)at; (void)qos; }  /* no classes here */
+typedef int qos_class_t;  /* no classes here */
+static void child_attrs(posix_spawnattr_t *at, uint32_t qos) { (void)at; (void)qos; }
+static qos_class_t enter(uint32_t qos, int *rel) { (void)qos; *rel = 0; return 0; }
+static void leave(uint32_t qos, qos_class_t q, int rel) { (void)qos; (void)q; (void)rel; }
 #endif
 /* posix_spawnp: argv (argv[0] looked up on PATH), envp (empty: inherit), cwd ("": inherit), child fds 0/1/2,
- * qos (0 inherit, 1 utility, 2 background); the pid */
+ * qos (0 inherit, 1 utility, 2 background, 3 default); the pid */
 LEAN_EXPORT lean_obj_res ideil_sys_spawn(b_lean_obj_arg argv, b_lean_obj_arg envp, b_lean_obj_arg cwd,
     uint32_t f0, uint32_t f1, uint32_t f2, uint32_t qos, lean_obj_arg w) {
   size_t n = lean_array_size(argv), m = lean_array_size(envp);
@@ -54,7 +66,9 @@ LEAN_EXPORT lean_obj_res ideil_sys_spawn(b_lean_obj_arg argv, b_lean_obj_arg env
   posix_spawn_file_actions_adddup2(&fa, f2, 2);
   if (lean_string_size(cwd) > 1) posix_spawn_file_actions_addchdir_np(&fa, S(cwd));
   posix_spawnattr_t at; posix_spawnattr_init(&at); child_attrs(&at, qos);
+  int rel; qos_class_t q = enter(qos, &rel);
   pid_t pid; int e = n ? posix_spawnp(&pid, av[0], &fa, &at, av, m ? ev : environ) : EINVAL;
+  leave(qos, q, rel);
   posix_spawnattr_destroy(&at); posix_spawn_file_actions_destroy(&fa); free(av); free(ev);
   if (e) { errno = e; return lean_io_result_mk_error(lean_decode_io_error(errno, n ? lean_array_get_core(argv, 0) : NULL)); }
   return lean_io_result_mk_ok(lean_box_uint64((uint64_t)pid));

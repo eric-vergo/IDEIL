@@ -1,0 +1,143 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Engine.Supervised
+import Ideil.Engine.Worker
+import Ideil.Project.Build
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+
+/-!
+# The scheduling classes of IDEiL's children and threads
+
+Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
+
+1. **A build** (`behaviour`): a blueprint build's resident session (here a stand-in `lake`
+   that sleeps) runs clamped at utility, priority 20, whatever class the thread that started it
+   had; so does everything it starts.
+2. **A parked worker** (`behaviour`): after `Engine.setParked true` every thread of the supervised
+   worker runs at utility's priority or below; after `setParked false` they are above the default
+   class's again (user-initiated's, 37), and a worker started while parked is parked from its
+   `hello`.
+3. **Spawn and thread classes** (`afterFix`): `SpawnArgs.qos` at `utility` and `background`
+   clamps a child, `inherit` leaves it alone; `Qos.setSelf` and `Qos.current` agree; the park
+   signals' numbers.
+
+Priorities are read with `ps -M` (each thread's current priority: at most its base priority,
+lower for a thread that used CPU), so the checks compare against bounds between the classes'
+priorities (background 4, utility 20, default 31, user-initiated 37) rather than exact values.
+Parts 1 and 2 use only APIs that existed before the classes (`Build.startResidentBuild`,
+`Supervised.create`, the engine's status label) apart from `setParked`, which the parent commit
+did not have; part 1 fails there.
+-/
+
+namespace LeanTests.SpawnClass
+
+open LeanTests.Support (Check withTempDir)
+
+/-- The current priority of every thread of `pid`, from `ps -M` (`#[]` when it is gone). -/
+def priorities (pid : Nat) : IO (Array Nat) := do
+  let some o ← Ideil.Rt.IO.run { cmd := "/bin/ps", args := #["-M", "-p", toString pid] }
+    | return #[]
+  let rows := (o.stdout.splitOn "\n").drop 1
+  return rows.toArray.filterMap fun l =>
+    -- the PRI column is the one number with a scheduling-policy letter after it (`31T`)
+    (l.splitOn " ").findSome? fun t =>
+      if t.length ≥ 2 && (t.back.isUpper) && (t.dropEnd 1).all Char.isDigit then
+        (t.dropEnd 1).toString.toNat?
+      else none
+
+/-- Poll `priorities pid` every 50 ms for up to `ms` until `ok` holds for them; the last
+reading. -/
+def waitFor (pid : Nat) (ok : Array Nat → Bool) (ms : Nat := 3000) : IO (Array Nat) := do
+  let deadline := (← IO.monoMsNow) + ms
+  let mut p ← priorities pid
+  while !(ok p && !p.isEmpty) && (← IO.monoMsNow) < deadline do
+    IO.sleep 50
+    p ← priorities pid
+  return p
+
+/-- The pid in an engine status label (`… (pid N)`). -/
+def pidOf (label : String) : Option Nat :=
+  match label.splitOn " (pid " with
+  | _ :: rest :: _ => ((rest.splitOn ")").headD "").toNat?
+  | _ => none
+
+/-- Part 1: the resident blueprint session of a stand-in `lake` runs at utility (≤ 22). -/
+def buildChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let lake := tmp / "lake"
+  IO.FS.writeFile lake "#!/bin/sh\nexec /bin/sleep 30\n"
+  discard <| Ideil.Rt.IO.run { cmd := "chmod", args := #["+x", lake.toString] }
+  let (run, _) ← Ideil.Project.startResidentBuild tmp lake #["exe", "vbp"] false
+  let some c := run.child?
+    | check "SpawnClass: the stand-in build started" false ""; return
+  let p ← waitFor c.pid.toNat (fun p => p.all (· ≤ 22))
+  check "SpawnClass: a blueprint build runs at utility" (!p.isEmpty && p.all (· ≤ 22)) s!"{p}"
+  Ideil.Project.stopResident
+
+/-- Part 2: a parked supervised worker at utility's priority, active again above the default;
+a worker started while parked is parked. -/
+def workerChecks (check : Check) : IO Unit := do
+  let exe? ← try some <$> Ideil.Engine.Supervised.findWorker catch _ => pure none
+  let some exe := exe? | check "SpawnClass: the worker executable found" false ""; return
+  let eng ← Ideil.Engine.Supervised.create exe
+    ({ goalTimeoutMs := 5000 } : Ideil.Engine.Worker.Args).toList 5000
+  try
+    eng.openDoc "/tmp/ideil-spawn-class.lean" "def two := 2\n"
+    let _ ← eng.waitIdle 60000
+    let some pid := pidOf (← eng.status).label
+      | check "SpawnClass: the worker's pid in the label" false (← eng.status).label
+    eng.setParked true
+    let p ← waitFor pid (·.all (· ≤ 22))
+    check "SpawnClass: a parked worker runs at utility's priority" (!p.isEmpty && p.all (· ≤ 22))
+      s!"{p}"
+    eng.setParked false
+    let p ← waitFor pid (·.any (· ≥ 33))
+    check "SpawnClass: an active worker runs above the default class" (p.any (· ≥ 33)) s!"{p}"
+    eng.setParked true
+    eng.restart
+    let _ ← eng.waitIdle 60000
+    let some pid2 := pidOf (← eng.status).label
+      | check "SpawnClass: the new worker's pid" false (← eng.status).label
+    let p ← waitFor pid2 (·.all (· ≤ 22))
+    check "SpawnClass: a worker started while parked is parked"
+      (pid2 != pid && !p.isEmpty && p.all (· ≤ 22)) s!"{pid} → {pid2}: {p}"
+  finally
+    eng.shutdown
+
+/-- Parts 1 and 2. -/
+def behaviour (check : Check) : IO Unit := do
+  buildChecks check
+  workerChecks check
+
+/-- Part 3. -/
+def afterFix (check : Check) : IO Unit := do
+  let cases : List (Ideil.Rt.IO.SpawnQos × (Nat → Bool) × String) :=
+    [(.utility, (decide <| · ≤ 22), "utility"), (.background, (decide <| · ≤ 6), "background"),
+     (.inherit, (decide <| · ≥ 24), "inherited")]
+  for (q, ok, what) in cases do
+    let c ← Ideil.Rt.IO.spawn { cmd := "/bin/sleep", args := #["30"], stdout := .null,
+                                stderr := .null, qos := q }
+    let p ← waitFor c.pid.toNat (·.all ok)
+    check s!"SpawnClass: a child spawned {what}" (!p.isEmpty && p.all ok) s!"{p}"
+    c.kill
+    discard <| c.wait
+  -- on a thread of its own, so that the test's own threads keep their class
+  let t ← IO.asTask (prio := .dedicated) do
+    let ok ← Ideil.Rt.Qos.setSelf .userInteractive
+    return (ok, ← Ideil.Rt.Qos.current)
+  match t.get with
+  | .ok (ok, cur) =>
+    check "SpawnClass: setSelf and current agree" (ok && cur == some .userInteractive)
+      s!"{ok} {repr cur}"
+  | .error e => check "SpawnClass: setSelf and current agree" false (toString e)
+  check "SpawnClass: the park signals are SIGUSR1 and SIGUSR2 (macOS)"
+    (Ideil.Rt.Qos.parkSignal true == 30 && Ideil.Rt.Qos.parkSignal false == 31) ""
+
+/-- Every check of the module. -/
+def run (check : Check) : IO Unit := do
+  behaviour check
+  afterFix check
+
+end LeanTests.SpawnClass
