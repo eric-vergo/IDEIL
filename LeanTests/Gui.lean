@@ -89,6 +89,7 @@ import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.FramePace
 import LeanTests.DocsButton
+import LeanTests.AutoBlueprintUi
 import LeanTests.ThColor
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
@@ -601,6 +602,9 @@ def main : IO UInt32 := do
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end
+  -- BP3 begin
+  LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
+  -- BP3 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end

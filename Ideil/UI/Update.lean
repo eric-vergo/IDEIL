@@ -508,6 +508,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- workspace trust: a check's answer, the prompt's Trust recorded
   | .app (.trustChecked i) => s.trustCheckedMsg i
   | .app (.trustGranted ps ok) => s.trustGrantedMsg ps ok
+  | .app (.autoBlueprintDone r ok m) => s.autoBlueprintDoneMsg r ok m  -- Extract from Code
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app m =>
     -- a pending Revert hunk's HEAD text, the tree operations' answers
