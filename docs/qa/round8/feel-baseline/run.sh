@@ -33,6 +33,7 @@
 #            time (ps, the worker excluded) over 10 s while nothing happens, in <out>/<name>.cpu (ms and
 #            percent of a core), with the frames drawn meanwhile in the trace; idle-web the same with
 #            Help > Documentation open on a copy of tests/fixtures/web-site (the app idles on the page)
+#   IDLE_SETTLE=<s>, IDLE_SECS=<s>: the idle runs' quiet time before the CPU sample (default 12) and its length (10).
 #   FEEL_SETTLE=<s>: seconds from launch to the first resize step (default 4; more on a loaded machine,
 #            so the script has placed the caret first); the resize runs' timeouts grow with it.
 #   FEEL_REFRESH=<hz>: pace the frames at that rate instead of the display's (IDEIL_GUI_REFRESH; a 60 Hz
@@ -110,12 +111,12 @@ cpu_lines() {
   sleep "${IDLE_SETTLE:-12}"; local d p; d="$(dirname "$1")"
   p="$(pgrep -f "$d/ok.lean" | while read -r q; do [ "$(ps -o comm= -p "$q" | xargs basename)" = "$(basename "$bin")" ] && echo "$q"; done | head -1)"
   [ -n "$p" ] || { echo "no app" > "$1.cpu"; return; }
-  local c0 c1; c0="$(ps -o time= -p "$p")"; sleep 10; c1="$(ps -o time= -p "$p")"
+  local c0 c1 w="${IDLE_SECS:-10}"; c0="$(ps -o time= -p "$p")"; sleep "$w"; c1="$(ps -o time= -p "$p")"
   python3 -I -c '
 import sys
 cs = lambda t: sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.strip().split(":"))))
 ms = round((cs(sys.argv[2]) - cs(sys.argv[1])) * 1000)
-print("cpu_ms_in_10s=%d percent=%.2f pid=%s" % (ms, ms / 100, sys.argv[3]))' "$c0" "$c1" "$p" > "$1.cpu"
+print("cpu_ms_in_%ss=%d percent=%.2f pid=%s" % (sys.argv[4], ms, ms / 10 / float(sys.argv[4]), sys.argv[3]))' "$c0" "$c1" "$p" "$w" > "$1.cpu"
 }
 # The wheel scenarios' inject lines (GLFW dy > 0 is up; `l` lines, `p` precise points; ms 0: one frame).
 # notch_lines <file>: 40 single notches down, 30 ms apart.
@@ -155,7 +156,7 @@ printf 'wait 300\n' > "$scratch/idle-ed.txt"; printf 'wait 1500\nmenu Help Docum
 cp -R "$root/tests/fixtures/web-site" "$scratch/docs"
 # idle_run <name> <script>: the CPU sample's line joins the figures (<out>/<name>.cpu)
 idle_run() {
-  TIMEOUT=$(( ${IDLE_SETTLE:-12} + 14 )) drive "$1" "$2" "$root/tests/fixtures/ok.lean" cpu_lines
+  TIMEOUT=$(( ${IDLE_SETTLE:-12} + ${IDLE_SECS:-10} + 4 )) drive "$1" "$2" "$root/tests/fixtures/ok.lean" cpu_lines
   cp "$scratch/$1/inject.txt.cpu" "$out/$1.cpu" 2>/dev/null; echo "feel-baseline: $1: $(cat "$out/$1.cpu" 2>/dev/null)"
 }
 take_lock
