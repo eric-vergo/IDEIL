@@ -93,6 +93,8 @@ tag := "api-Ideil.UI.Layout.Cells-defs"
 
 {apiDecl Ideil.UI.Layout.panelHeight}
 
+{apiDecl Ideil.UI.Layout.place}
+
 {apiDecl Ideil.UI.Layout.computeBase}
 
 {apiDecl Ideil.UI.Rect.down}
@@ -105,15 +107,19 @@ tag := "api-Ideil.UI.Layout.Cells-defs"
 
 {apiDecl Ideil.UI.Layout.downBy}
 
+{apiDecl Ideil.UI.Layout.belowTop}
+
 {apiDecl Ideil.UI.Layout.compute}
 
 {apiDecl Ideil.UI.Layout.wideBorder?}
 
 {apiDecl Ideil.UI.Layout.hit}
 
-{apiDecl Ideil.UI.Layout.compose}
+{apiDecl Ideil.UI.Layout.cardsTop}
 
-{apiDecl Ideil.UI.PxLayout.fits}
+{apiDecl Ideil.UI.Layout.cardsBottom}
+
+{apiDecl Ideil.UI.Layout.compose}
 
 {apiDecl Ideil.UI.Layout.hitPt}
 

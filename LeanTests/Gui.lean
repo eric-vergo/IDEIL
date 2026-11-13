@@ -88,10 +88,12 @@ import LeanTests.ResizeScroll
 import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.SplitView
+import LeanTests.PointLayout
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.ThColor
+import LeanTests.ThRecipe
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -598,6 +600,9 @@ def main : IO UInt32 := do
   -- FE8 begin
   SplitViewTests.run ck  -- VS Code's split-view layout, its properties
   -- FE8 end
+  -- FE9 begin
+  PointLayout.run ck  -- the GUI's point-first layout: resizes, sashes, the derived cells
+  -- FE9 end
   SearchScaleTests.run ck  -- search box and pickers at scale
   FramePace.run ck  -- the frame loop's pace decision and its event poll
   -- FE2 begin
@@ -611,6 +616,7 @@ def main : IO UInt32 := do
   -- FE14 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
+  ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
   -- TH1 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"

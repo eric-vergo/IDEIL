@@ -667,6 +667,9 @@ test_libs
   -- FE8 begin
   | SplitViewTests SplitView  -- VS Code's split-view layout and its properties
   -- FE8 end
+  -- FE9 begin
+  | PointLayoutTests PointLayout  -- the GUI's point-first layout: resizes, sashes, derived cells
+  -- FE9 end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end
@@ -697,3 +700,6 @@ test_libs
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
+  -- TH3 begin
+  | ThRecipeTests ThRecipe  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
+  -- TH3 end

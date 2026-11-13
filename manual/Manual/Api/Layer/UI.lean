@@ -37,6 +37,7 @@ import Manual.Api.Ideil.UI.Infoview
 import Manual.Api.Ideil.UI.KeyMap
 import Manual.Api.Ideil.UI.Layout
 import Manual.Api.Ideil.UI.Layout.Cells
+import Manual.Api.Ideil.UI.Layout.Points
 import Manual.Api.Ideil.UI.Layout.Px
 import Manual.Api.Ideil.UI.Layout.Rect
 import Manual.Api.Ideil.UI.Layout.SplitView
@@ -140,6 +141,8 @@ import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
 import Manual.Api.Ideil.UI.Theme
 import Manual.Api.Ideil.UI.ThemeEditor
+import Manual.Api.Ideil.UI.ThemeRecipe
+import Manual.Api.Ideil.UI.ThemeRules
 import Manual.Api.Ideil.UI.ThemeSlot
 import Manual.Api.Ideil.UI.ThemeSpec
 import Manual.Api.Ideil.UI.ThemeVsCode
@@ -217,6 +220,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.KeyMap"}[`Ideil.UI.KeyMap`] — Key map
 * {ref "api-Ideil.UI.Layout"}[`Ideil.UI.Layout`] — Layout (re-export)
 * {ref "api-Ideil.UI.Layout.Cells"}[`Ideil.UI.Layout.Cells`] — Layout
+* {ref "api-Ideil.UI.Layout.Points"}[`Ideil.UI.Layout.Points`] — The point-first layout of the GUI
 * {ref "api-Ideil.UI.Layout.Px"}[`Ideil.UI.Layout.Px`] — The pixel layout's types
 * {ref "api-Ideil.UI.Layout.Rect"}[`Ideil.UI.Layout.Rect`] — Rectangles
 * {ref "api-Ideil.UI.Layout.SplitView"}[`Ideil.UI.Layout.SplitView`] — The split view: VS Code's
@@ -339,6 +343,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
 * {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme editor tab
+* {ref "api-Ideil.UI.ThemeRecipe"}[`Ideil.UI.ThemeRecipe`] — Theme recipes
+* {ref "api-Ideil.UI.ThemeRules"}[`Ideil.UI.ThemeRules`] — Theme rules
 * {ref "api-Ideil.UI.ThemeSlot"}[`Ideil.UI.ThemeSlot`] — Theme slots
 * {ref "api-Ideil.UI.ThemeSpec"}[`Ideil.UI.ThemeSpec`] — Theme specs
 * {ref "api-Ideil.UI.ThemeVsCode"}[`Ideil.UI.ThemeVsCode`] — VS Code colours of the theme slots
@@ -432,6 +438,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Layout}
 
 {include 1 Manual.Api.Ideil.UI.Layout.Cells}
+
+{include 1 Manual.Api.Ideil.UI.Layout.Points}
 
 {include 1 Manual.Api.Ideil.UI.Layout.Px}
 
@@ -638,6 +646,10 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Theme}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor}
+
+{include 1 Manual.Api.Ideil.UI.ThemeRecipe}
+
+{include 1 Manual.Api.Ideil.UI.ThemeRules}
 
 {include 1 Manual.Api.Ideil.UI.ThemeSlot}
 

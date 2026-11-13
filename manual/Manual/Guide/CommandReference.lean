@@ -918,6 +918,16 @@ tag := "commands-themes"
   * —
   * —
   * {ref "theme-presets"}[Choosing a Theme]
+* * {cmd}[Preferences: IDEiL Dark Theme]
+  * {menu}[View ▸ IDEiL Dark Theme]
+  * —
+  * —
+  * {ref "theme-presets"}[Choosing a Theme]
+* * {cmd}[Preferences: IDEiL Light Theme]
+  * {menu}[View ▸ IDEiL Light Theme]
+  * —
+  * —
+  * {ref "theme-presets"}[Choosing a Theme]
 :::
 
 # The Terminal Editor
@@ -1053,6 +1063,8 @@ same menus and entries, without the app-only ones).
   * {menu}[Dark Theme (16 Colours)]: {cmd}[Preferences: Dark 16-Colour Theme]
   * {menu}[Light+ Theme]: {cmd}[Preferences: Light Theme]
   * {menu}[Light 2026 Theme]: {cmd}[Preferences: Light 2026 Theme]
+  * {menu}[IDEiL Dark Theme]: {cmd}[Preferences: IDEiL Dark Theme]
+  * {menu}[IDEiL Light Theme]: {cmd}[Preferences: IDEiL Light Theme]
   * {menu}[Custom Theme (theme.conf)]: {cmd}[Preferences: Custom Theme (theme.conf)]
   * {menu}[Change Language Mode…]: {cmd}[Change Language Mode]
   * {menu}[Markdown: Open Preview]: {cmd}[Markdown: Open Preview]

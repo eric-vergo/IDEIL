@@ -29,7 +29,8 @@ move <col> <row>      pointer motion (hover)
 move @<name>          pointer motion to a named target
 menu <Menu> <Item>    a menu-bar item by its titles (`menu View Command Palette…`): the event the
                       macOS menu bar sends for a mouse choice
-resize <cols> <rows>  resize the window to that many cells
+resize <cols> <rows>  resize the window to that many cells, and keep that grid (the window is
+                      sized again when a pane opens or closes) until a `resize … pt`
 resize <w> <h> pt     resize the window to w × h points
 shot <png>            save this frame as a PNG
 quit                  press the close button (a dirty buffer asks; Ctrl-Q confirms)
@@ -67,7 +68,7 @@ inductive Step
   | input (evs : Array Event)
   /-- `move <col> <row>`: pointer motion to a cell (the pointer stays there for hover). -/
   | move (col row : Nat)
-  /-- `resize <cols> <rows>`: the window to that many cells. -/
+  /-- `resize <cols> <rows>`: the window to that many cells; the grid is kept from then on. -/
   | resize (cols rows : Nat)
   /-- `resize <w> <h> pt`: the window in points (the reference state's 1440 × 900). -/
   | resizePt (w h : Nat)

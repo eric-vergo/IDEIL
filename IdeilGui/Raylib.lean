@@ -301,16 +301,18 @@ initialize pointerPoint : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
 initialize pointerLeftRef : IO.Ref Bool ← IO.mkRef false
 /-- The status band's height in points (0: the status bar is the last cell row). -/
 initialize bandPt : IO.Ref Nat ← IO.mkRef 0
-/-- The points the composed layout adds to the cell grid (`Backend.setGridExtra`); `none` until the
+/-- The points the composed layout adds to the cell grid (`Backend.setGrid`); `none` until the
 first composed frame. -/
 initialize gridExtra : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
+/-- The grid a script asked for with `resize <cols> <rows>`, and the times the window was sized
+for it since the layout last had that grid; `none` without one, and once the script sizes the
+window in points. -/
+initialize scriptGrid : IO.Ref (Option (Nat × Nat × Nat)) ← IO.mkRef none
 /-- The targets file's last lines (the file is written only when they change). -/
 initialize targetsRef : IO.Ref (Array String) ← IO.mkRef #[]
 /-- A scripted `resize <cols> <rows>` that came before the first composed frame, when the layout's
 extras are not known yet; applied once they are. -/
 initialize pendingResize : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
-/-- The last scripted grid and the window (points) it was sized to (`Backend.scriptGrid`). -/
-initialize scriptGridRef : IO.Ref (Option (Nat × Nat × Nat × Nat)) ← IO.mkRef none
 
 /-- The named-targets file `$TMPDIR/ideil-gui-targets-<pid>.txt`, which
 `scripts/mac-drive.sh target` reads. -/
@@ -503,15 +505,15 @@ def gridRowsOf (rows : Nat) : IO Nat := do
   return if (← bandPt.get) > 0 then rows - min rows 1 else rows
 
 /-- Resizes the window to `cols × rows` cells at the current cell size: with the composed layout,
-the window that layout needs for that grid; before the first composed frame of a pixel-chrome
-window, the request waits for the layout (`pendingResize`). -/
+the window that layout needs for that grid (the grid follows the window, so the window is given
+the points of that many cells and what the layout has beside them); before the first composed
+frame of a pixel-chrome window, the request waits for the layout (`pendingResize`). -/
 def resizeCells (cols rows : Nat) : IO Unit := do
   let (cw, ch) ← cellSize.get
   match ← gridExtra.get with
   | some (ew, eh) =>
     let k := max 1 (← rlDpiScale).toNat
     let (w, h) := (cols * cw * 100 / k + ew, rows * ch * 100 / k + eh)
-    scriptGridRef.set (some (cols, rows, w, h))
     rlSetWindow w.toUInt32 h.toUInt32
   | none =>
     if (← bandPt.get) > 0 then pendingResize.set (some (cols, rows))
@@ -713,10 +715,17 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     if rs == (← noDragRef.get) then return
     noDragRef.set rs
     rlTitleNoDrag rs
-  scriptGrid := scriptGridRef.get
-  setGridExtra w h := do
+  setGrid cols rows w h := do
     gridExtra.set (some (w, h))
     if let some (c, r) ← pendingResize.modifyGet (·, none) then resizeCells c r
+    else if let some (c, r, tries) ← scriptGrid.get then
+      -- a script's grid: when a pane opened and the layout derives another one, the window is
+      -- sized for the script's again (a few times at most: the window has a smallest size)
+      if (c, r) == (cols, rows) then
+        if tries != 0 then scriptGrid.set (some (c, r, 0))
+      else if tries < 4 then
+        scriptGrid.set (some (c, r, tries + 1))
+        resizeCells c r
   setTargets ls := do
     if ls == (← targetsRef.get) then return
     targetsRef.set ls
@@ -758,8 +767,9 @@ def driver : IO Script.Driver := do
   let shot (p : String) : IO Unit := do
     rlShot p canvas
     unless canvas do shotPending.set (some p)  -- the web pages are drawn in after `endFrame`
-  return { shot := fun p => shot (place p), shotBeforeEnd := !canvas, resize := resizeCells,
-           resizePt := fun w h => rlSetWindow w.toUInt32 h.toUInt32,
+  return { shot := fun p => shot (place p), shotBeforeEnd := !canvas,
+           resize := fun c r => do scriptGrid.set (some (c, r, 0)); resizeCells c r,
+           resizePt := fun w h => do scriptGrid.set none; rlSetWindow w.toUInt32 h.toUInt32,
            geometry := some (← geometryPath, geometryLine), atExit := removeProcessFiles,
            probe := Probe.probe fun i tag js => rlWvQuery i.toUInt32 tag js,
            web := fun i tag js => rlWvQuery i.toUInt32 tag js, exitOnFail := true,

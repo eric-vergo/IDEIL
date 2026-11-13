@@ -28,9 +28,19 @@ shortTitle := "UI.State.Layout"
 tag := "api-Ideil.UI.State.Layout-defs"
 %%%
 
+{apiDecl Ideil.UI.State.layoutPrefs}
+
+{apiDecl Ideil.UI.State.barShownPx}
+
+{apiDecl Ideil.UI.State.pointInput}
+
 {apiDecl Ideil.UI.layout}
 
 {apiDecl Ideil.UI.State.syncPanePts}
+
+{apiDecl Ideil.UI.pointSashOf}
+
+{apiDecl Ideil.UI.State.sashDragTo}
 
 {apiDecl Ideil.UI.State.savedPanes}
 

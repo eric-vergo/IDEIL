@@ -160,11 +160,11 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.gridExtra}
 
+{apiDecl IdeilGui.Raylib.scriptGrid}
+
 {apiDecl IdeilGui.Raylib.targetsRef}
 
 {apiDecl IdeilGui.Raylib.pendingResize}
-
-{apiDecl IdeilGui.Raylib.scriptGridRef}
 
 {apiDecl IdeilGui.Raylib.targetsPath}
 
