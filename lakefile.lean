@@ -897,6 +897,9 @@ test_libs
   -- TH15 begin
   | ThComposeTests ThCompose  -- the theme designer's preview composed into the window
   -- TH15 end
+  -- TH9 begin
+  | ThPairTests ThPair  -- the light and dark pair, the Pair view, following the macOS appearance
+  -- TH9 end
   -- TH16 begin
   | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
   -- TH16 end
