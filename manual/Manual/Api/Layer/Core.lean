@@ -5,9 +5,11 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Manual.Api.Ideil.Core.Buffer
+import Manual.Api.Ideil.Core.Color
 import Manual.Api.Ideil.Core.Document
 import Manual.Api.Ideil.Core.Hex
 import Manual.Api.Ideil.Core.Ident
+import Manual.Api.Ideil.Core.Invisible
 import Manual.Api.Ideil.Core.KeyValue
 import Manual.Api.Ideil.Core.Num
 import Manual.Api.Ideil.Core.Path
@@ -33,9 +35,11 @@ The Core layer: text, buffers, undo, regex, small pure helpers. Its modules, wit
 module's docstring:
 
 * {ref "api-Ideil.Core.Buffer"}[`Ideil.Core.Buffer`] — Text buffer
+* {ref "api-Ideil.Core.Color"}[`Ideil.Core.Color`] — Colour science
 * {ref "api-Ideil.Core.Document"}[`Ideil.Core.Document`] — Documents
 * {ref "api-Ideil.Core.Hex"}[`Ideil.Core.Hex`] — Hexadecimal digits
 * {ref "api-Ideil.Core.Ident"}[`Ideil.Core.Ident`] — Identifier characters
+* {ref "api-Ideil.Core.Invisible"}[`Ideil.Core.Invisible`] — Bidirectional and invisible characters
 * {ref "api-Ideil.Core.KeyValue"}[`Ideil.Core.KeyValue`] — The `key = value` text format
 * {ref "api-Ideil.Core.Num"}[`Ideil.Core.Num`] — Small numeric helpers
 * {ref "api-Ideil.Core.Path"}[`Ideil.Core.Path`] — Path helpers (pure, no file system)
@@ -47,11 +51,15 @@ module's docstring:
 
 {include 1 Manual.Api.Ideil.Core.Buffer}
 
+{include 1 Manual.Api.Ideil.Core.Color}
+
 {include 1 Manual.Api.Ideil.Core.Document}
 
 {include 1 Manual.Api.Ideil.Core.Hex}
 
 {include 1 Manual.Api.Ideil.Core.Ident}
+
+{include 1 Manual.Api.Ideil.Core.Invisible}
 
 {include 1 Manual.Api.Ideil.Core.KeyValue}
 

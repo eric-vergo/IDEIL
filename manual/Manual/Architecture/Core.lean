@@ -11,11 +11,13 @@ import Ideil.Project.Document
 import Ideil.Core.Path
 import Ideil.Core.Text
 import Ideil.Core.Hex
+import Ideil.Core.Invisible
 import Ideil.Core.Url
 import Ideil.Core.KeyValue
 import Ideil.Core.Num
 import Ideil.Core.Ident
 import Ideil.Core.Version
+import Ideil.Core.Color
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -291,6 +293,31 @@ including the places where two similar-looking functions must stay different.
   is empty), the identifier predicate {name}`Ideil.Core.isIdentChar` and the identifier under the
   cursor, and {name}`Ideil.version`, the version string the binaries print.
 
+: {api}`Ideil.Core.Invisible` — bidirectional and invisible characters
+
+  {name}`Ideil.Core.Invisible.kind?` classes the characters that make text read differently from
+  what Lean reads: the bidirectional controls and the invisible format characters. The screen draws
+  each as its one-cell marker ({name}`Ideil.Core.Invisible.markerOf`; `Ideil.Term.charWidth` gives
+  them one cell), and {name}`Ideil.Core.Invisible.Scan` keeps a document's per-line counts, read
+  again only for the lines that changed, for the Problems row of a file that holds any. A byte
+  check ({name}`Ideil.Core.Invisible.mayHold`) passes over lines without any at the cost of a copy.
+
+: {api}`Ideil.Core.Color` — colour science
+
+  The arithmetic the theme designer builds on. An 8-bit colour ({name}`Ideil.Core.Color.Rgb`) goes
+  to linear light and to Björn Ottosson's OKLab and its polar form OKLCH (lightness, chroma, hue in
+  degrees) and back. {name}`Ideil.Core.Color.gamutMap` brings an OKLCH colour inside sRGB as CSS
+  Color 4 does it: a binary search on chroma, at the same lightness and hue, for a colour whose
+  clipped version is within the just-noticeable difference 0.02 (ΔE OK) of it; the result is always
+  inside sRGB. {name}`Ideil.Core.Color.relLum` and {name}`Ideil.Core.Color.contrast` are WCAG 2's
+  relative luminance and contrast ratio (no APCA). {name}`Ideil.Core.Color.solveL` finds the
+  lightness, for a given hue and chroma, at which a colour first reaches a contrast target on the
+  lighter or the darker side of a background; it tests the rounded 8-bit colour, so the answer still
+  holds when written as hex, and it says when even white or black falls short. Colour-blindness
+  simulation applies a 3×3 matrix in linear light ({name}`Ideil.Core.Color.simulateWith`); the
+  matrices themselves are not included yet ({name}`Ideil.Core.Color.simulate?` answers `none`)
+  until the terms of the published values are cleared.
+
 ```lean (name := corePathEx)
 open Ideil.Core in
 #eval
@@ -317,7 +344,10 @@ and a file that is not text (the editor opens no tab for it); the overwrite dial
 suite checks the UTF-8 error that names the offending byte. The shared helpers have their own suite
 (`LeanTests/R6B2Helpers.lean`), which pins the rules this chapter calls deliberate — both path
 normalisations on the same inputs, both `relTo`s, the output case of every hex formatter, the
-`=`-in-value rule of each settings format — so a future clean-up cannot merge them by accident. See
+`=`-in-value rule of each settings format — so a future clean-up cannot merge them by accident.
+The colour core has its own suite (`LeanTests/ThColor.lean`): published OKLab values of the sRGB
+primaries and white, known WCAG ratios, and seeded property tests of the round trips, the gamut
+mapping and the lightness solver. See
 {ref "arch-testing"}[The Test System].
 
 # Modules
@@ -349,6 +379,15 @@ tag := "arch-core-modules"
 {api}`Ideil.Core.Version`
 
   The `key = value` settings format, clamping, identifier characters, the version string.
+
+: {api}`Ideil.Core.Invisible`
+
+  Bidirectional and invisible characters: their class, marker and name, and the per-document scan.
+
+: {api}`Ideil.Core.Color`
+
+  OKLab and OKLCH, gamut mapping, WCAG 2 contrast, the lightness solver, colour-blindness
+  simulation.
 
 : {api}`Ideil.Core.Regex`
 

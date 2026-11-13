@@ -22,6 +22,7 @@ import Ideil.Engine.External
 import Ideil.Engine.Supervised
 import Ideil.Engine.Worker
 import Ideil.Engine.SrcPath
+import Ideil.Project.Engines
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -178,6 +179,54 @@ The embedded engine is also where `#eval` results meet IDEiL's IR interpreter
 process, a scratchpad command that runs code (`#eval`, `run_cmd`, …) is refused, because a runaway
 evaluation there could neither be stopped nor kept from growing the editor's memory; the supervised
 engine runs it in the worker instead.
+
+# Starting in a Lake Project
+%%%
+tag := "arch-engine-start"
+%%%
+
+The embedded and supervised engines cannot ask Lake themselves: they are given the `.olean`
+roots, the shared libraries and the source roots when they start
+({ref "arch-project-workspace"}[Workspaces and Lake]). Lean's own server runs the full
+`lake setup-file` for every file it opens and keeps nothing between files; on a Mathlib-sized
+project that is about two seconds before the first line elaborates, most of it Lake checking that
+every import is up to date. IDEiL pays it once per project:
+
+: The first file of a project
+
+  The full lookup ({name}`Ideil.Project.searchPath`): `lake --no-build setup-file` for the file and,
+  beside it, one `lake env printenv`, whose `LEAN_PATH` (every package's library directory) and
+  `LEAN_SRC_PATH` fill the project's record ({name}`Ideil.Project.ProjectRecord`) without making
+  the lookup longer.
+
+: A later file of the same project
+
+  {name}`Ideil.Project.startSetup` returns the record's project-wide path at once, and the engine
+  starts from it; the file's own `setup-file` then runs behind it at utility class
+  ({name}`Ideil.Project.checkFile`, kept in {name}`Ideil.Project.ProjectInfo.check?`). When it
+  answers, {name}`Ideil.Project.lateVerdict` decides: the same roots and no library the engine
+  lacks — nothing visible happens; imports not built — the usual warning appears, late; other
+  roots or a shared library — the bridge replaces the engine once with the file's own setup (now
+  cached) and the message line says why. The answers of the replaced engine are dropped as on a
+  tab switch, so no diagnostic from the quick start stays on the screen.
+
+: A running engine pointed at another file
+
+  A tab switch inside one workspace keeps the engine (the bridge's `switchOp`), whose
+  setup is the first file's. {name}`Ideil.Project.ProjectInfo.recheck` judges the new file's own
+  answer the same way, at once when it is cached.
+
+A project with precompiled libraries (a lakefile of the workspace turns `precompileModules` on or
+declares an `extern_lib`, or a file's answer listed shared libraries or plugins) does not start
+from the record: which libraries a file needs depends on its imports, and an engine without them
+elaborates differently from Lean's server. Such files take the full lookup, as before.
+
+The record and the per-file answers live in the app's process only. They are keyed by the
+workspace root and hold while `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and
+`lean-toolchain` in the root keep their modification times and sizes; a finished build forgets
+them ({name}`Ideil.Project.invalidate`). Every path that runs Lake here starts behind the
+workspace-trust check of `createEngine` and `openOp`, so a folder in restricted mode runs no Lake
+and gets no record.
 
 # The Supervised Engine and Its Worker
 %%%

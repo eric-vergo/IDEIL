@@ -545,7 +545,7 @@ file := "Build-bundle-and-gate-scripts"
   The Python side of home-isolate.sh: the pty and QA suites point HOME at a per-run scratch
   directory before they start anything. Why not Lean: Python, not Lean: the pty and QA suites are
   Python and must set their own process environment before they spawn anything. Licence:
-  Apache-2.0. Defines `isolate`.
+  Apache-2.0. Defines `isolate`, `trust`.
 
 : `scripts/identity.sh` (code)
 
@@ -674,6 +674,14 @@ file := "Build-bundle-and-gate-scripts"
   Result stamps keyed on the tree state, so a check that passed on exactly this tree is not run a
   second time. Why not Lean: Shell, not Lean: it combines git and shasum output for the shell test
   runners. Licence: Apache-2.0. Defines `key`.
+
+: `scripts/trust-suites-check.py` (code)
+
+  Trust gate: every script that starts IDEiL goes through the suites' workspace trust
+  (`scripts/home-isolate.sh`, `home_isolate.py`, or a launcher that does) and every Lean test main
+  sets it up; the count of suites migrated equals the count of suites. Why not Lean: Python, not
+  Lean: a gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
+  `code_lines`, `launchers`, `through`, `test_mains`, `main_ok`, `check`, `selftest`, `main`.
 
 : `scripts/purity-doc.py` (code)
 

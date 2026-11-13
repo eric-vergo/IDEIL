@@ -10,6 +10,7 @@ import Ideil.UI.Chrome
 import Ideil.Core.Path
 import Ideil.Core.Url
 import Ideil.UI.RunScratch
+import Ideil.UI.TrustPrompt
 
 /-!
 # Web tab jumps, the blueprint in a web tab, Reveal in Blueprint
@@ -38,6 +39,11 @@ import Ideil.UI.RunScratch
   open waits in `State.site.pending?` and `siteKick` (an update hook) sends the serve request once
   the build ended and the site exists. The terminal shows it in the standalone viewer
   (`AppJob.viewerOpen`, `ideil-gui --viewer`), else the browser.
+* **Workspace trust**: a folder in restricted mode has no site served or shown. `openSite` (which
+  Blueprint: Open and its variants, Reveal, Ready to Prove and the terminal's viewer all go
+  through) and `buildAndServe` open the trust prompt instead (`State.trustSiteRefused`), keeping
+  the open for after **Trust**; the shell refuses `AppJob.serveSite` too (its answer, the refusal,
+  leads to the same prompt). IDEiL's own manual is served in any mode (`RunHelp`).
 * **Reveal in Blueprint** (`reveal`): the declaration at the cursor (the innermost outline
   declaration with its namespaces, else the identifier there) → `AppJob.findNode` (the
   `data-lean-decls` anchors, else the manifest) → the node's page and anchor in the blueprint tab
@@ -310,6 +316,8 @@ first, else built first. -/
 def openSite (s : State) (o : SiteOpen := {}) : State × Array Cmd :=
   let b := s.blueprint
   if !b.detected && b.outDir.isEmpty then s.say "No Verso blueprint in this workspace" else
+  -- workspace trust: no site of a folder in restricted mode is served or shown
+  if s.siteRefused then s.trustSiteRefused o else
   let (s, cs) := match s.site.url? with
     | some base =>
       if s.site.dir == b.outDir && b.outExists then s.openSiteAt base o else s.askSite o
@@ -334,6 +342,10 @@ def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (er
       else { s with site := { s.site with pending? := none } }.openSiteAt u o
     | none => s.say s!"Blueprint served at {s.siteShown u}"
   | none =>
+    -- refused by workspace trust at the shell: the prompt, the open kept for after it
+    if err == Trust.refusal .site then
+      s.trustSiteRefused ((s.site.pending?.map fun o => { o with serveAsked := false }).getD {})
+    else
     ({ s with site := { s.site with pending? := none },
               message := s!"Could not serve the blueprint: {err}" }, #[])
 
@@ -383,6 +395,7 @@ def reveal (s : State) : State × Array Cmd :=
 /-- Blueprint: Build and Serve: `vbp build`, and the site served in process (at once
 when it exists, else once the build made it). -/
 def buildAndServe (s : State) : State × Array Cmd :=
+  if s.siteRefused then s.trustSiteRefused { serveOnly := true } else
   let outDir := s.blueprint.outDir
   let exists_ := s.blueprint.outExists
   let (s, cs) := RunBlueprint.startBuild s

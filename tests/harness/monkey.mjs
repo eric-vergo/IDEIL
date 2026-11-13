@@ -38,6 +38,12 @@ const ALLOW_QS = flag("--allow-quit-save");
 const NO_SHOT = flag("--no-shot");
 const env = {};
 argv.forEach((a, i) => { if (a === "--env") { const kv = argv[i + 1]; const j = kv.indexOf("="); env[kv.slice(0, j)] = kv.slice(j + 1); } });
+// Workspace trust: a launch under scripts/home-isolate.sh inherits IDEIL_TRUST, the file that trusts the
+// fixture roots; without it the app would stop at the trust prompt, so the soak refuses to start.
+if (!process.env.IDEIL_TRUST && !env.IDEIL_TRUST) {
+  console.error("monkey: IDEIL_TRUST is unset: source scripts/home-isolate.sh first (or pass --env IDEIL_TRUST=<file>)");
+  process.exit(2);
+}
 
 // mulberry32: small seeded PRNG so a failing seed can be replayed.
 function rng(seed) {

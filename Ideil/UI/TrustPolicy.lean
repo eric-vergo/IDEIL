@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.State.Cmd
+import Ideil.UI.TrustState
 
 /-!
 # Workspace trust: what an opened folder may make IDEiL run
@@ -11,21 +12,24 @@ Pure decisions for workspace trust, kept apart from the store on disk (`Ideil.Pr
 and from the places that apply them (the job interpreter `Ideil.UI.runJob` and the engine
 bridge's start path), so that properties of them can be stated and proved on their own.
 
-**The state** (`Trust`). A folder (or a loose file) is `trusted` when the user said so (a record
-in the trust store), `restricted` when trust is switched on and there is no record, and
-`unchecked` when trust is switched off (`IDEIL_TRUST=off`, or the default before it is switched
-on): everything then runs as it did before trust existed.
+**The state** (`Trust`, in `Ideil.UI.TrustState`). A folder (or a loose file) is `trusted` when
+the user said so (a record in the trust store), `restricted` when trust is switched on and there
+is no record, and `unchecked` when trust is switched off (`IDEIL_TRUST=off`): everything then runs
+as it did before trust existed.
 
 **The effects** (`Effect`, `Cmd.effect`, `AppJob.effect`). Every command the reducer can emit is
-classified by the most a run of it can start. Four effects run code the folder chooses: `git`
+classified by the most a run of it can start. Five effects run code the folder chooses: `git`
 (its configuration), `lake` (its lakefile, at `lake build`), `engine` (the lakefile at
-`lake setup-file`, then the file's own `#eval`, `initialize` and native libraries) and
-`blueprint` (`lake exe vbp`). The rest run none: work in IDEiL's own process (`inProcess`), a
-system program IDEiL chooses on the user's action that is not given the folder's code (`tool`:
-the browser, the Trash, the terminal's viewer) and the user's own shell (`terminal`). The
+`lake setup-file`, then the file's own `#eval`, `initialize` and native libraries), `blueprint`
+(`lake exe vbp`) and `site` (serving a site built inside the folder, whose pages' scripts run in
+IDEiL's web view: no site from an untrusted folder is served or shown at all; IDEiL's own manual
+is not the folder's and is served in any mode). The rest run none: work in IDEiL's own process
+(`inProcess`), a system program IDEiL chooses on the user's action that is not given the folder's
+code (`tool`: the browser, the Trash, the terminal's viewer) and the user's own shell
+(`terminal`). The
 classification has no catch-all case, so a new command does not compile until it is classified.
 
-**The decision** (`allowed`, `Trust.permits`). Restricted mode refuses exactly the four effects
+**The decision** (`allowed`, `Trust.permits`). Restricted mode refuses exactly the five effects
 that run the folder's code; trusted and unchecked allow everything. Restricted mode keeps the
 tree, the editor, highlighting, search, Markdown, images, the text outline and the terminal.
 
@@ -41,16 +45,6 @@ with no record at all, so a mistyped setting never trusts everything.
 -/
 
 namespace Ideil.UI
-
-/-- The trust of the folder (or loose file) a command acts on. -/
-inductive Trust where
-  /-- The user trusted it: a record in the trust store covers it. -/
-  | trusted
-  /-- Trust is on and no record covers it: nothing of the folder's runs. -/
-  | restricted
-  /-- Trust is switched off: everything runs, as before trust existed. -/
-  | unchecked
-deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- The most that running a command can start. -/
 inductive Effect where
@@ -70,13 +64,16 @@ inductive Effect where
   | engine
   /-- A blueprint build or serve run (`lake exe vbp`): the folder's lakefile and generator. -/
   | blueprint
+  /-- Serving or showing a site built inside the folder: its pages' scripts would run in IDEiL's
+  web view, and the folder chose them. -/
+  | site
 deriving Repr, BEq, DecidableEq, Inhabited
 
 namespace Effect
 
 /-- The effect can run code that the folder chooses. -/
 def runsFolderCode : Effect → Bool
-  | .git | .lake | .engine | .blueprint => true
+  | .git | .lake | .engine | .blueprint | .site => true
   | .inProcess | .tool | .terminal => false
 
 /-- The words for the effect in restricted mode's messages. -/
@@ -88,6 +85,7 @@ def noun : Effect → String
   | .lake => "Lake builds"
   | .engine => "the Lean engine"
   | .blueprint => "blueprint builds"
+  | .site => "this folder's blueprint site"
 
 end Effect
 
@@ -96,14 +94,16 @@ def AppJob.effect : AppJob → Effect
   | .gitStatus .. | .gitDiff .. | .gitShow .. | .gitRun .. => .git
   | .spawnShell .. | .ptyInput .. | .ptyResize .. | .ptyKill .. => .terminal
   | .deletePath .. | .viewerOpen .. => .tool
+  | .serveSite .. => .site
   | .listDir .. | .scanWorkspace .. | .setFontSize .. | .readRecovery .. | .saveTheme ..
   | .saveConfig .. | .searchFiles .. | .countMentions .. | .replaceInFiles .. | .readFile ..
   | .saveThemeHome .. | .pickPath .. | .checkPath .. | .recordProject .. | .saveRecent ..
   | .saveProjects .. | .saveCommandMru .. | .loadSession .. | .saveSession ..
   | .saveScratchHistory .. | .loadScratchHistory | .createFile .. | .createDir .. | .renamePath ..
-  | .findDecl .. | .scanSorries .. | .webTabGo .. | .serveSite .. | .findNode .. | .viewerNext
+  | .findDecl .. | .scanSorries .. | .webTabGo .. | .findNode .. | .viewerNext
   | .findSource .. | .stopSite | .findReadyPage .. | .blueprintCheck .. | .webTabEval ..
-  | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. => .inProcess
+  | .readThemeFile | .serveDocs | .pageDecls .. | .findOwnSource .. | .checkTrust ..
+  | .grantTrust .. => .inProcess
 
 /-- What running blueprint operation `op` can start: a build, a serve run, or a file sent to a
 running build session, which elaborates it; stopping and cancelling start nothing. -/
@@ -151,6 +151,7 @@ def AppJob.refusedAnswer : AppJob → Option AppMsg
   | .gitDiff id _ p => some (.gitDiff id p #[])
   | .gitShow _ p => some (.gitShown p none)
   | .gitRun _ _ what => some (.gitDone what 1 s!"error: {Trust.refusal .git}")
+  | .serveSite dir => some (.siteServed dir none (Trust.refusal .site))
   | _ => none
 
 /-! ## The store -/

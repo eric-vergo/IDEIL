@@ -411,11 +411,13 @@ def reverseIndex (vt : VtScreen) : VtScreen :=
   else vt
 
 /-- Write the printable character `ch` at the cursor, handling DEC graphics, wide glyphs, auto-wrap,
-insert mode and the deferred wrap; zero-width characters are dropped. -/
+insert mode and the deferred wrap; zero-width characters are dropped, and so are the
+bidirectional and invisible format characters (`Ideil.Core.Invisible`), as terminals that give
+them no width do. -/
 def printChar (vt : VtScreen) (ch : Char) : VtScreen := Id.run do
   let ch := if vt.cur.graphics then decGraphics ch else ch
   let w := charWidth ch
-  if w == 0 then return vt
+  if w == 0 || Ideil.Core.Invisible.isFlagged ch then return vt
   let mut vt := vt
   let autoWrap := vt.modes.autoWrap
   if vt.cur.wrapPending && autoWrap then

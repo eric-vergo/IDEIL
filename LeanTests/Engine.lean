@@ -13,6 +13,8 @@ import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.R6B3Client
 import LeanTests.SpawnClass
+import LeanTests.LakeReuse
+import LeanTests.LakeReuseProbe
 
 /-!
 # Engine unit tests
@@ -1001,12 +1003,15 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   cli.shutdown
   IO.FS.removeFile f
 
-/-- Runs every engine test group and prints the totals; the exit code is 1 on any failure. -/
-def main : IO UInt32 := do
+/-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
+`--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`). -/
+def main (args : List String) : IO UInt32 := do
+  if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
   let env ← importModules #[{ module := `Init }] {} (loadExts := true)
   let r ← IO.mkRef ({} : Result)
+  LeanTests.Support.trustFixtureRoots  -- the engine bridge's trust: the fixture roots trusted
   classifyTests r
   declsTests r env
   tagTests r
@@ -1029,6 +1034,7 @@ def main : IO UInt32 := do
   goalWidthTests r
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
+  LeanTests.LakeReuse.run (fun n ok d => check r n ok d)  -- the Lake lookup reused in a project
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

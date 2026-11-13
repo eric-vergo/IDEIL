@@ -727,8 +727,15 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|
-| S-1 | P1 | **chokepoint in place (TR6, `49230de8`), off by default until TR8; the prompt is TR7**. Opening a file of a Lake project runs the project's code (the lakefile at `lake setup-file`, the file's `#eval`) and git with the folder's configuration, with no trust state anywhere | a Lake project whose lakefile and `Marker.lean` write marker files when elaborated, in a git repository; open `Marker.lean` with `IDEIL_TRUST` naming an empty file; tree, Find in Files, Markdown preview, Build Project, Blueprint Build, Git Refresh, Restart Engine | restricted mode: no marker, no `.lake`, no git call, no lake, git or worker process; the tab says the engine is off, the Build panel why | on `e5c2be6d`: the lakefile marker, `.lake` and `lake-manifest.json` written, 12 git calls, git, ideil-engine and lake started | `tests/gui/t1b.sh trust` (fails on `e5c2be6d` with the restricted script's expectations removed, passes after, with the trusted control writing both markers); `LeanTests/WorkspaceTrust.lean` |
+| S-1 | P1 | **chokepoint in place (TR6, `49230de8`), off by default until TR8; the prompt and banner are TR7's (below)**. Opening a file of a Lake project runs the project's code (the lakefile at `lake setup-file`, the file's `#eval`) and git with the folder's configuration, with no trust state anywhere | a Lake project whose lakefile and `Marker.lean` write marker files when elaborated, in a git repository; open `Marker.lean` with `IDEIL_TRUST` naming an empty file; tree, Find in Files, Markdown preview, Build Project, Blueprint Build, Git Refresh, Restart Engine | restricted mode: no marker, no `.lake`, no git call, no lake, git or worker process; the tab says the engine is off, the Build panel why | on `e5c2be6d`: the lakefile marker, `.lake` and `lake-manifest.json` written, 12 git calls, git, ideil-engine and lake started | `tests/gui/t1b.sh trust` (fails on `e5c2be6d` with the restricted script's expectations removed, passes after, with the trusted control writing both markers); `LeanTests/WorkspaceTrust.lean` |
 <!-- TR6 end -->
+<!-- TR7 begin -->
+## Round 7: TR7 (trust prompt and banner; decision 68)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| S-1 (decision 68) | P2 | **fixed (TR7)**. Restricted mode served and showed a blueprint site built inside the untrusted folder (serving was classified as work in IDEiL's own process), so the folder's pages ran their scripts in IDEiL's web view | `IDEIL_TRUST` naming an empty file; a project with a built blueprint site; Blueprint: Open | no server, no web tab; the trust prompt, and the site after Trust | on `f948af8f`: `allowed .restricted (.io (.serveSite d))` is `true`; the site is served and shown | a `lake env lean --run` check of `allowed .restricted (.io (.serveSite d))`: `true` (exit 1) on `f948af8f`, `false` (exit 0) on the branch; `LeanTests/TrustPrompt.lean`; `tests/gui/t1b.sh trust` (`tr7_trust_site`) |
+<!-- TR7 end -->
 
 <!-- TR4b begin -->
 ## Round 7: TR4b (recovery copies without a settings folder)
@@ -737,6 +744,14 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 |---|---|---|---|---|---|---|
 | TR4b-1 | P3 | **fixed (TR4b)**. With no settings folder (`IDEIL_HOME=off`, or no `HOME`) no crash-recovery copy is written, so unsaved text is lost in a crash | `IDEIL_HOME=off`, `IDEIL_RECOVERY=on`; modify a file without saving, wait two seconds, `kill -9` the app, open the file again | the copy in `ideil-recover/` of the per-user temporary folder (never `/tmp`), offered on the next open | no copy anywhere; nothing offered | `tests/pty/test_crash.py` `NoSettingsRecoveryTest` (5 of 6 fail on `797f579b`: no copy within 10 s; the planted-link test passes there, since nothing is written); `tests/gui/t1b.sh recover-off`, `recover-nohome` (both fail on `797f579b`: no copy) |
 <!-- TR4b end -->
+
+<!-- TR14 begin -->
+## Round 7: TR14 (bidirectional and invisible characters; id from `docs/research/round7/SECURITY.md`)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| S-10 | P2 | **fixed (TR14, `38f5a342`)**. Bidirectional controls and invisible characters are shown as they are: text under review can read differently from what Lean reads (Trojan Source); the terminal UI also sends them to the terminal, which gives them no width, so the rest of the row shifts | open `tests/fixtures/bidi.lean` in either UI | each shows as a visible marker in its own cell; the file has a Problems entry (VS Code's `editor.unicodeHighlight`, `editor.renderControlCharacters`) | the controls reorder or vanish; zero-width characters take no cell; no Problems entry | `LeanTests/InvisibleChars.lean` `behaviour` fails on `e5c2be6d`; `tests/scenarios/112_bidi_markers.txt`; `tests/gui/t1b.sh bidi` |
+<!-- TR14 end -->
 
 ## Round 7: FE1 (QA10-FE1, found by the frame trace)
 
@@ -820,3 +835,15 @@ fix removes those marks and keeps the case as a regression case.
 <!-- FX1 begin -->
 | QA10-FX101 | P2 | **fixed (FX1: `LeanTests/Fuzz/Net.lean` `web-location` checks the reference decoder `refShown` and, separately, `noNewUnsafe`; case `tests/fixtures/fuzz/web-location/d1a1b855c333ce7e.bin`)**. The `fuzz` stage of `scripts/qa.sh` fails on main at every run, which stops every package's quick gate (found by TR4b and FE15 in their gates): the `web-location` check accepted only the raw site path or its complete percent-decoding, written before the decided display rule (path and fragment decoded except the escapes of `/ ? # %`, query raw); `WebLocation.shown` follows that rule | `./.lake/build/bin/ideil-fuzz --seed 7 --count 2000 --target web-location` | `FUZZ PASS`; `/%c3%90%2F` shown as `/Ð%2F` | `FAIL: web-location: shown "/Ð%2F" for the site path "/%c3%90%2F"` | the stored case fails the check on `01766ef6` and passes on `wt-fx1` |
 <!-- FX1 end -->
+
+<!-- EN5b begin -->
+## Round 7: EN5b (the Lake lookup reused across a project's files)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-EN5b-01 | P3 | **fixed (EN5b, `ProjectInfo.recheck`, `switchOp`; `LeanTests/LakeReuse.lean`)**. A tab switch to another file of the same workspace kept the engine and its setup, which was the first file's: the new file's own Lake answer was never asked, so its "imports not built" warning never appeared and a library or root only it needs was never loaded | open `A.lean` of a project, then `B.lean` whose imports are not built (or need a library `A.lean`'s do not) | B's warning, or an engine with B's setup | the first file's setup, no warning for B | `LakeReuse: EN5b switch to a third file: its own setup-file runs and is judged` |
+| QA10-EN5b-02 | P2 | **open (for the owner of the engines, `Ideil/Engine/Embedded.lean`, `Ideil/Engine/Worker.lean`)**. The engines do not load the shared libraries of precompiled modules: Lake 5 (Lean 4.35) lists them under `plugins` in `setup-file`'s answer, Lean's server passes them to `processHeader`, and IDEiL passes only `dynlibs` (empty for these). A file that imports a package with `precompileModules := true` (Rokicki's blueprint chapters: Verso, VersoBlueprint, MD4Lean) elaborates without their native code | `lake --no-build setup-file blueprint/RokickiBlueprint/Introduction.lean` in a Rokicki copy | the 14 plugin libraries loaded by the engine, as by Lean's server | none loaded: their code is interpreted where the `.olean` holds it, and an `extern` declaration without it cannot run; whether a chapter's diagnostics differ was not checked | `docs/decisions/WP7-EN5b-lake-reuse.md` ("Precompiled libraries"); `SetupResult.plugins` now parsed, used only to mark the project |
+<!-- EN5b end -->
+<!-- TR8 begin -->
+| QA10-TR801 | P2 | **fixed (TR8: `Ideil.Project.Trust.canonical`; `LeanTests/WorkspaceTrust.lean` "TR8 canonical: a new file through a symbolic link is under its folder's real path")**. With trust on, a new file not saved yet is restricted inside a trusted folder when the path that opened it goes through a symbolic link (`/tmp` on macOS): the trust check's canonical path left a path that does not exist as given, so `/tmp/proj/new.lean` was not under the record `/private/tmp/proj`; the trust prompt then named the file. Found by switching trust on: 15 pty tests on new files in `/tmp` stopped at the banner | Trust `/private/tmp/proj`; `ideil /tmp/proj/new.lean` (the file does not exist) | no prompt; the engine runs | the prompt for `/tmp/proj/new.lean`, restricted mode | the check fails on `44264cf9` and passes on `wt-tr8`; `qa.sh --quick` with trust on: pty 15 failures before, the eight first failures pass after |
+<!-- TR8 end -->

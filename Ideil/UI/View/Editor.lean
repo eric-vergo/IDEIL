@@ -14,9 +14,10 @@ import Ideil.UI.Welcome
 
 The cell painter of the editor area, `drawEditor`, and what it draws per tab kind: text rows
 with every decoration layer (gutter, diagnostics, selection, find matches, highlight, lenses,
-math cells: `drawEditorLine`), display-math block rows, the two halves of a diff tab
-(`drawDiffRow`), an image tab (`drawImage`, with `images` and `splitImages`, the GUI's textures
-over it) and a Markdown preview (`drawMarkdown`). The theme editor, Welcome and web tabs have
+math cells, the markers of bidirectional and invisible characters: `drawEditorLine`),
+display-math block rows, the two halves of a diff tab (`drawDiffRow`), an image tab
+(`drawImage`, with `images` and `splitImages`, the GUI's textures over it) and a Markdown preview
+(`drawMarkdown`). The theme editor, Welcome and web tabs have
 painters of their own (`Ideil.UI.ThemeEditor`, `Ideil.UI.Welcome`, `Ideil.UI.RunWebTab`).
 
 ## Implementation notes
@@ -93,8 +94,9 @@ overlay (already merged into the frame spans by `State.prepareFrame`), 5. traili
 bg (not on the cursor line), 6. selection bg, 7. find matches (`State.findMatches?`),
 8. matching bracket pair (bold + bg), 9. pending abbreviation underline
 (`State.pendingAbbrev?`), 10. diagnostics: underline, and error/warning set the fg to the `std`
-severity colour (info keeps a token fg). Without frame data (no `prepareFrame` since the last
-edit) layers 3-4 are skipped. -/
+severity colour (info keeps a token fg), 11. a bidirectional or invisible character
+(`Ideil.Core.Invisible`): its marker in the warning colour, boxed with pixel chrome. Without
+frame data (no `prepareFrame` since the last edit) layers 3-4 are skipped. -/
 private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat) : Screen :=
   Id.run do
   if line ≥ s.buf.lineCount then return scr
@@ -258,6 +260,15 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
             style := { style with fg, underline := ds.underline || style.underline }
             break
         let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
+        -- a bidirectional or invisible character: its one-cell marker in the warning colour,
+        -- with pixel chrome also boxed (VS Code's unicode highlight border)
+        let ch ← match Invisible.kind? ch with
+          | some k =>
+            style := { style with fg := (th.diag .warning).fg }
+            if s.pxGeom.isSome then
+              scr := { scr with decos := scr.decos.push (.box x y 1 1 (th.diag .warning).fg) }
+            pure (Invisible.marker k)
+          | none => pure ch
         -- x advances by the cell width: a wide glyph and its continuation share the
         -- style (so an underline covers both), a zero-width mark is dropped, a wide glyph
         -- that does not fit before the right edge shows as a space
@@ -350,7 +361,7 @@ private def drawDiffHalf (scr : Screen) (s : State) (y x0 w : Nat) (text : Optio
   let right := x0 + w
   let mut x := x0
   for ch in t.toList.drop s.scrollCol do
-    let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
+    let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else Invisible.markerOf ch
     let cw := charWidth ch
     if x + cw > right then break
     if cw == 2 then

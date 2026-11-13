@@ -76,15 +76,19 @@ take the editor down with it.
 : The search path
 
   {name}`Ideil.Project.searchPath` asks Lake which `.olean` roots a file's imports live in:
-  `lake --no-build setup-file` first (`--no-build` makes it fail at once when an import is out of
-  date, so a project that was never built reports "run build" instead of starting a long build),
-  `lake env printenv LEAN_PATH` when that fails, and always `LEAN_SRC_PATH` for go to definition.
-  The project's own library directories are appended, so that a worker started for a file that
-  imports only Mathlib can still open the project's next file. Results are cached per workspace
-  and file together with the modification times of the lakefile and the manifest; a changed
-  configuration runs Lake again. Every call has a timeout. A workspace whose dependencies are not
-  downloaded runs no Lake at all ({name}`Ideil.Project.missingDeps`): Lake would start downloading,
-  and that is Build's job.
+  `lake --no-build setup-file` (`--no-build` makes it fail at once when an import is out of
+  date, so a project that was never built reports "run build" instead of starting a long build)
+  and, beside it, one `lake env printenv`, whose `LEAN_PATH` stands in when `setup-file` fails and
+  whose `LEAN_SRC_PATH` serves go to definition. The project's own library directories are
+  appended, so that a worker started for a file that imports only Mathlib can still open the
+  project's next file. The same lookup fills the project's record, from which a later file of the
+  project starts its engine at once while its own `setup-file` runs behind
+  ({ref "arch-engine-start"}[Starting in a Lake Project]). Results are cached per workspace and
+  file, records per workspace, in the app's process only, together with the modification times
+  and sizes of the root's `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and
+  `lean-toolchain`; a changed configuration runs Lake again. Every call has a timeout. A workspace
+  whose dependencies are not downloaded runs no Lake at all ({name}`Ideil.Project.missingDeps`):
+  Lake would start downloading, and that is Build's job.
 
 : Sources of other modules
 
@@ -244,20 +248,27 @@ Opening a folder must not run the folder's code unasked: its lakefile runs when 
 per folder, whether any of that may start.
 
 {api}`Ideil.UI.TrustPolicy` holds the decision, pure and small. A folder's trust is
-{name}`Ideil.UI.Trust` (`trusted`, `restricted`, or `unchecked` while trust is switched off); every
-command the reducer can emit has an {name}`Ideil.UI.Effect` ({name}`Ideil.UI.Cmd.effect`, by cases
-with no catch-all, so a new command must be classified to compile), and
-{name}`Ideil.UI.allowed` refuses, in restricted mode, exactly the four effects that run the
-folder's code: git, Lake, the engine and blueprint builds. The tree, the editor, highlighting,
-search, Markdown, images, the text outline and the terminal stay.
+{name}`Ideil.UI.Trust` (`trusted`, `restricted`, or `unchecked` while trust is switched off; with
+the prompt's types in {api}`Ideil.UI.TrustState`); every command the reducer can emit has an
+{name}`Ideil.UI.Effect` ({name}`Ideil.UI.Cmd.effect`, by cases with no catch-all, so a new command
+must be classified to compile), and {name}`Ideil.UI.allowed` refuses, in restricted mode, exactly
+the five effects that run the folder's code: git, Lake, the engine, blueprint builds and serving a
+site built inside the folder (its pages' scripts would run in IDEiL's web view; IDEiL's own manual
+is not the folder's and is served in any mode). The tree, the editor, highlighting, search,
+Markdown, images, the text outline and the terminal stay.
 
 {api}`Ideil.Project.Trust` is the store: one canonical real path per line in the settings folder's
 `trust` file (or the file `IDEIL_TRUST` names; `IDEIL_TRUST=off` switches trust off; a value that is
 neither is trust on with no record). A record covers its path and everything below it. The subject
 of a check is the directory whose code would run: the Lake workspace's root for the engine and
 builds ({name}`Ideil.Project.Trust.workspaceSubject`), the repository's top for git
-({name}`Ideil.Project.Trust.gitSubject`). Trust is off by default
-({name}`Ideil.Project.Trust.onByDefault`) until every test suite names its trust.
+({name}`Ideil.Project.Trust.gitSubject`). Trust is on by default
+({name}`Ideil.Project.Trust.onByDefault`). The test suites name their own store: the scratch home
+of every suite (`scripts/home-isolate.sh`, `scripts/home_isolate.py`) holds a trust file naming the
+fixture roots (`/tmp`, `$TMPDIR` and the checkout), exported as `IDEIL_TRUST` to every launch, and
+the Lean test mains set {name}`Ideil.Project.Trust.override` to such a file; the tests of trust
+itself name an empty file. `scripts/trust-suites-check.py` (a `qa.sh` stage) fails when a script
+starts IDEiL without going through that set-up.
 
 The decision is applied where processes start, in two places. The job interpreter,
 {name}`Ideil.UI.runJob`, checks every job whose effect runs the folder's code before it starts and
@@ -266,6 +277,21 @@ path checks before an engine exists: {name}`Ideil.UI.EngineBridge.createEngine` 
 {name}`Ideil.UI.Trust.refusal` in restricted mode, `openOp` never falls back to another engine on
 that refusal, the document hooks show the tab as having no engine (`engine: - (restricted)`), and
 `onBuild` and `onBlueprint` put the refusal in the Build panel instead of starting Lake.
+
+The user answers in a dialog IDEiL draws itself, in both front ends ({api}`Ideil.UI.TrustPrompt`,
+{api}`Ideil.UI.RunTrust`). With trust on ({name}`Ideil.UI.TrustView`, set at start), an update hook
+asks the shell for the subjects of every new workspace root and every new active Lean file
+({name}`Ideil.UI.AppJob.checkTrust`, {name}`Ideil.Project.Trust.subjectsOf`: the Lake root, the
+repository's top, else the loose file), and opens the prompt for the restricted ones it has not
+asked about in this session. *Trust* records exactly those subjects
+({name}`Ideil.UI.AppJob.grantTrust`); its answer sends `docSwitched`, so the engine bridge's start
+path runs again for the active tab, and with it a git status. *Stay restricted* writes nothing, so
+a project of the recent list, which has no record, asks on its next open (there is no migration).
+While a subject is restricted a banner row sits under the title bar (`Layout.banner`; in pixels
+{api}`Ideil.UI.PxTrust`, VS Code's 26 point banner part), with *Trust…* and a close button. The
+blueprint's entry points (`openSite`, `buildAndServe`) refuse before anything is served and open
+the prompt, keeping the open for after *Trust*; the shell's refusal of
+{name}`Ideil.UI.AppJob.serveSite` leads to the same prompt.
 
 # Settings Files
 %%%

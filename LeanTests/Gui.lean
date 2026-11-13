@@ -76,6 +76,8 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
+import LeanTests.TrustPrompt
+import LeanTests.InvisibleChars
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -87,6 +89,7 @@ import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.FramePace
 import LeanTests.DocsButton
+import LeanTests.ThColor
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -568,6 +571,12 @@ def main : IO UInt32 := do
   -- TR6 begin
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
   -- TR6 end
+  -- TR7 begin
+  LeanTests.TrustPrompt.run ck  -- the trust prompt and the restricted-mode banner
+  -- TR7 end
+  -- TR14 begin
+  LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row
+  -- TR14 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
@@ -592,6 +601,9 @@ def main : IO UInt32 := do
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end
+  -- TH1 begin
+  ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
+  -- TH1 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

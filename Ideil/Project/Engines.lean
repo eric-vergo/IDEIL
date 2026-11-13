@@ -16,10 +16,15 @@ CLI so both resolve a Lake package's imports the same way:
   project's `lean-toolchain` is not IDEiL's 4.35.0 it is spawned from that
   toolchain by full path (`Ideil.Project.toolchainBin?`). The server's file
   worker then runs `lake setup-file` itself.
-* **embedded**: `Ideil.Project.searchPath` (Lake subprocess, cached) gives the
+* **embedded**: `Ideil.Project.startSetup` (Lake subprocess, cached) gives the
   `.olean` roots, passed as `Embedded.create (searchPath := …)`; the sysroot
   stays on the path. Lake's `LEAN_SRC_PATH` (or the root and `.lake/packages/*`)
   becomes `srcRoots` for go-to-definition (`Ideil.Engine.SrcPath`).
+
+A later file of a project starts from the project record (`startSetup`), and its own
+`setup-file` runs behind the engine (`ProjectInfo.check?`); the bridge acts on its verdict
+(`ProjectInfo.lateVerdict?`). `ProjectInfo.recheck` starts the same check when a running engine is
+pointed at another file of its project.
 
 The workspace is `engineWorkspace?`'s (a path package of an enclosing workspace uses that
 workspace), and a workspace whose dependencies are not downloaded runs no Lake (the warning says
@@ -33,6 +38,8 @@ sysroot only).
 
 * `createExternal`, `createEmbedded`, `createSupervised`: the three engine kinds, each with the
   `ProjectInfo` the UI shows.
+* `ProjectInfo.recheck`, `ProjectInfo.lateVerdict?`: the file's own Lake answer behind an engine
+  that started without it.
 -/
 
 namespace Ideil.Project
@@ -45,6 +52,14 @@ structure ProjectInfo where
   toolchainTag? : Option String := none
   /-- One-line problem for the message line (not built, setup failed, …). -/
   warning? : Option String := none
+  /-- The search path and libraries the engine started with (embedded and supervised engines in a
+  project). -/
+  setup? : Option SetupResult := none
+  /-- The file's own `setup-file`, running behind an engine that started without it
+  (`checkFile`); `none` once the bridge has read its verdict. -/
+  check? : Option (Task (Except IO.Error SetupResult)) := none
+  /-- The file `check?` is for (absolute). -/
+  checkFile? : Option System.FilePath := none
   deriving Inhabited
 
 /-- The directory of `file` (made absolute; the current directory when it has no parent). -/
@@ -88,6 +103,40 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
       (leanCmd := lean)
     return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
 
+/-- `info` with `file`'s own check started behind its engine (`checkFile` on a dedicated task)
+when `fast` (the engine started from the project record). -/
+def withCheck (info : ProjectInfo) (ws : Workspace) (file : System.FilePath) (fast : Bool) :
+    IO ProjectInfo := do
+  if !fast then return info
+  let file ← absolutize file
+  let t ← IO.asTask (prio := .dedicated) (checkFile ws file)
+  return { info with check? := some t, checkFile? := some file }
+
+/-- `info` after its engine was pointed at `file`, another file of the same workspace: `file`'s
+own answer judged against the engine's setup, at once when it is cached, else by `checkFile`
+behind the engine. An engine without a setup (external, outside a project) is left alone, and so
+is a workspace whose dependencies are missing (no Lake runs there). -/
+def ProjectInfo.recheck (info : ProjectInfo) (file : System.FilePath) : IO ProjectInfo := do
+  let (some ws, some _) := (info.ws?, info.setup?) | return info
+  let file ← absolutize file
+  if let some r ← cached? ws file then
+    return { info with check? := some (Task.pure (.ok r)), checkFile? := some file }
+  if !(← missingDeps ws).isEmpty then return { info with check? := none, checkFile? := none }
+  withCheck info ws file true
+
+/-- The verdict of `info`'s finished check for the engine's document `doc?` (`judge` against
+`info.setup?`): `none` while it runs, when there is none, or when the engine has moved on to
+another file (the answer is cached for that file's next start). A check that threw counts as a
+warning. -/
+def ProjectInfo.lateVerdict? (info : ProjectInfo) (doc? : Option System.FilePath) :
+    IO (Option LateVerdict) := do
+  let (some t, some f, some started) := (info.check?, info.checkFile?, info.setup?) | return none
+  if !(← IO.hasFinished t) then return none
+  if doc? != some f then return none
+  match t.get with
+  | .ok late => return some (← judge started late)
+  | .error e => return some (.warn s!"lake setup-file: {e}")
+
 /-- An engine that runs Lean inside this process for `file`, with the project's `.olean` roots on
 its search path, and the project's info. `goalTimeoutMs` as in `createExternal`; `skipKernelTC`
 turns off the kernel typechecking of the declarations. -/
@@ -96,7 +145,7 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
   match ← engineWorkspace? file with
   | none => return (← Engine.Embedded.create goalTimeoutMs skipKernelTC, {})
   | some ws =>
-    let r ← searchPath ws file
+    let (r, fast) ← startSetup ws file
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     -- oleans of another toolchain cannot be imported by this process
     let warning? := match ws.foreignToolchain? with
@@ -107,7 +156,8 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
     let eng ← Engine.Embedded.create goalTimeoutMs skipKernelTC (searchPath := r.searchPath)
       (dynlibs := r.dynlibs) (srcRoots := srcRoots)
-    return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
+    return (eng, ← withCheck { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r }
+      ws file fast)
 
 /-- The embedded engine in an `ideil-engine --serve` worker (`Engine.Supervised`). The
 project is resolved here as in `createEmbedded`; the worker gets the result as
@@ -123,7 +173,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
   | none =>
     return (← Engine.Supervised.create exe base.toList goalTimeoutMs, {})
   | some ws =>
-    let r ← searchPath ws file
+    let (r, fast) ← startSetup ws file
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
     let warning? := match ws.foreignToolchain? with
       | some t =>
@@ -133,6 +183,7 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let args : Engine.Worker.Args :=
       { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots }
     let eng ← Engine.Supervised.create exe args.toList goalTimeoutMs
-    return (eng, { ws? := some ws, toolchainTag? := tag, warning? })
+    return (eng, ← withCheck { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r }
+      ws file fast)
 
 end Ideil.Project

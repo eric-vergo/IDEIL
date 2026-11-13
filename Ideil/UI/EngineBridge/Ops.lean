@@ -101,6 +101,10 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
     else if k == kind && r == root then
       e.openDoc abs text
       br.sh.engineDoc.set (some abs)
+      -- the engine's setup is another file's: this file's own Lake answer is judged behind it
+      -- (Lake runs only where the engine may: the same trust question as `openOp`)
+      if let some info ← br.sh.project.get then
+        if ← engineAllowed abs then br.sh.project.set (some (← info.recheck abs))
     else
       e.shutdown
       br.sh.engine.set none

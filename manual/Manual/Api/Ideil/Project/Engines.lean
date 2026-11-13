@@ -40,6 +40,12 @@ tag := "api-Ideil.Project.Engines-defs"
 
 {apiDecl Ideil.Project.createExternal}
 
+{apiDecl Ideil.Project.withCheck}
+
+{apiDecl Ideil.Project.ProjectInfo.recheck}
+
+{apiDecl Ideil.Project.ProjectInfo.lateVerdict?}
+
 {apiDecl Ideil.Project.createEmbedded}
 
 {apiDecl Ideil.Project.createSupervised}

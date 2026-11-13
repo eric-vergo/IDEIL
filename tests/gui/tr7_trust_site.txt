@@ -1,0 +1,24 @@
+# Decision 68 (tests/gui/t1b.sh flow trust): restricted mode serves and shows no site built inside the folder. The
+# fake blueprint project with its built site and an empty trust file: Stay restricted by mouse, then Blueprint: Open
+# starts no server and opens no web tab, only the trust prompt (with why); its Trust (by mouse) serves the site and
+# shows it in a web tab.
+resize 1280 800 pt
+wait 1500
+expect overlay ~ dialog Trust this folder? [Trust, Stay restricted]
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+expect overlay = none
+expect 10000 chrome ~ Restricted mode
+menu Blueprint Open
+expect overlay ~ dialog Trust this folder?
+expect chrome ~ IDEiL shows this folder's blueprint site
+wait 1500
+expect site = none
+expect webtabs !~ http
+expect kind = text
+mouse press @dialog.button:Trust
+mouse release @dialog.button:Trust
+expect 15000 site ~ http://
+expect 15000 kind ~ web
+expect webtabs ~ http://
+quit

@@ -575,6 +575,12 @@ test_libs
   -- TR6 begin
   | WorkspaceTrustTests WorkspaceTrust  -- what an opened folder may make IDEiL run
   -- TR6 end
+  -- TR7 begin
+  | TrustPromptTests TrustPrompt  -- the trust prompt and the restricted-mode banner
+  -- TR7 end
+  -- TR14 begin
+  | InvisibleCharsTests InvisibleChars  -- bidirectional and invisible characters, the Problems row
+  -- TR14 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
@@ -606,3 +612,9 @@ test_libs
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
+  -- EN5b begin
+  | LakeReuseTests LakeReuse LakeReuseProbe  -- the Lake lookup reused across a project's files
+  -- EN5b end
+  -- TH1 begin
+  | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
+  -- TH1 end
