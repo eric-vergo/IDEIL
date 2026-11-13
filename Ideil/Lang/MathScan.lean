@@ -502,6 +502,9 @@ structure Cache where
   spans : Array (Array MathSpan) := #[]
   /-- The scanner state at the start of each scanned line, plus the next one. -/
   starts : Array MState := #[{}]
+  /-- The scanned lines on which display math ends, ascending: the lines whose block rows the
+  editor's scrollbar and its row arithmetic add up, without visiting every line. -/
+  display : Array Nat := #[]
 deriving Inhabited
 
 /-- Lines with valid spans. -/
@@ -509,6 +512,22 @@ def Cache.valid (c : Cache) : Nat := c.spans.size
 
 /-- The spans that end on line `l` (none when the line is not scanned yet). -/
 def Cache.on (c : Cache) (l : Nat) : Array MathSpan := c.spans.getD l #[]
+
+/-- `xs` without its elements from index `n` on, popped in place (no copy when `xs` is not
+shared, unlike `extract`). -/
+def dropFrom {α : Type} (xs : Array α) (n : Nat) : Array α := Id.run do
+  let mut xs := xs
+  while xs.size > n do xs := xs.pop
+  return xs
+
+/-- The cache with only lines `[0, a)` scanned (and the start state of line `a` kept). -/
+def Cache.truncate (c : Cache) (a : Nat) : Cache := Id.run do
+  -- the arrays taken out of `c` first, so that each is unshared while it shrinks
+  let (spans, starts, display) := (c.spans, c.starts, c.display)
+  let c := { c with spans := #[], starts := #[], display := #[] }
+  let mut display := display
+  while display.back?.any (· ≥ a) do display := display.pop
+  return { c with spans := dropFrom spans a, starts := dropFrom starts (a + 1), display }
 
 /-- Bring the cache to `lines` (highlight generation `gen`) and scan up to line `upTo`.
 `lexStart l` is the editor scanner's start state of line `l` (exact up to `upTo`). -/
@@ -523,19 +542,21 @@ def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
     let mut d := 0
     while d < m && old[d]! == lines[d]! do d := d + 1
     let a := if old.size == lines.size && d == m then c.valid else min d c.valid
-    c := { c with gen, snap := lines, spans := c.spans.extract 0 a,
-                   starts := c.starts.extract 0 (a + 1) }
+    c := { c.truncate a with gen, snap := lines }
   if c.starts.isEmpty then c := { c with starts := #[MState.init kind] }
   let stop := min (upTo + 1) lines.size
   let mut spans := c.spans
   let mut starts := c.starts
+  let mut display := c.display
+  c := { c with spans := #[], starts := #[], display := #[] }  -- (the arrays above unshared)
   let mut i := spans.size
   while i < stop do
     let st := starts.getD i (MState.init kind)
     let (sp, st') := scanLine kind (lexStart i) st i lines[i]!
+    if sp.any (·.display) then display := display.push i
     spans := spans.push sp
     starts := starts.push st'
     i := i + 1
-  return { c with spans, starts }
+  return { c with spans, starts, display }
 
 end Ideil.Lang.MathScan

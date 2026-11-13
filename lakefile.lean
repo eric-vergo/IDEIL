@@ -716,6 +716,9 @@ test_libs
   -- TH3 begin
   | ThRecipeTests ThRecipe  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
   -- TH3 end
+  -- FX2 begin
+  | LargeFileKeysTests LargeFileKeys  -- keystrokes in a very large file: the frame's phases
+  -- FX2 end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end
