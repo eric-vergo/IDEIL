@@ -662,6 +662,14 @@ file := "Build-bundle-and-gate-scripts"
   builds the dump with lake and hands it to `scripts/feature-coverage.py`, which does the text
   processing of the Markdown matrix. Licence: Apache-2.0.
 
+: `scripts/fuzz-long.sh` (code)
+
+  The long fuzz run on request: ideil-fuzz (`LeanTests/FuzzMain.lean`) at fresh random seeds with
+  longer inputs until the time is up, printing every seed; failing inputs are shrunk and written to
+  `tests/fixtures/fuzz/<target>`/ as regression cases. Why not Lean: Shell, not Lean: it builds the
+  executable and starts it with crash dumps switched off (`scripts/crashpad-off.sh`). Licence:
+  Apache-2.0.
+
 : `scripts/gui-drive.sh` (code)
 
   Run ideil-gui under a step script (`IDEIL_GUI_SCRIPT`, `IdeilGui/Script.lean`, `docs/QA-GUI.md`)

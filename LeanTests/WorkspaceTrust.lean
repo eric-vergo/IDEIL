@@ -1,0 +1,323 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.Document
+import Ideil.Project.Trust
+import Ideil.UI.App.Commands
+import Ideil.UI.EngineBridge
+import LeanTests.RepoHardening
+import LeanTests.Support
+
+/-!
+# Workspace trust
+
+Run from `LeanTests/Gui.lean`'s `main`:
+
+1. **the predicate** (`allowed`) over a command of every constructor of `Cmd`, `AppJob` and
+   `BlueprintOp`, against a table written out here: restricted mode refuses exactly git, Lake,
+   the engine and blueprint builds; trusted and unchecked allow everything;
+2. **the store's text and the mode** (`TrustStore`, `TrustMode.of`): which records cover which
+   paths, the file's edits, `IDEIL_TRUST`'s values;
+3. **the store on disk** (`Ideil.Project.Trust`, with `Trust.override`): records by canonical
+   path, through a symbolic link, granted and revoked, the subjects of the engine and of git;
+4. **the chokepoint**: in restricted mode the git jobs answer at once and start no task, the
+   engine bridge creates no engine (the tab says why) and refuses `lake build` and the blueprint in
+   the Build panel, and a Lake project whose lakefile and file write markers when elaborated is
+   left without a marker and without `.lake`; `git status` looks inside a submodule only in a
+   trusted folder.
+
+The same marker project in the real app, restricted and then trusted, is the `trust` flow of
+`tests/gui/t1b.sh`.
+-/
+
+namespace LeanTests.WorkspaceTrust
+
+open LeanTests.Support (Check withTempDir)
+open Ideil.Core Ideil.Term Ideil.UI
+
+/-! ## 1. The predicate over every command -/
+
+/-- A job of every `AppJob` constructor with the effect it must have. -/
+def jobTable : List (AppJob × Effect) :=
+  let p : System.FilePath := "/w/a.lean"
+  [(.listDir p, .inProcess), (.scanWorkspace p, .inProcess), (.setFontSize 14, .inProcess),
+   (.readRecovery p, .inProcess), (.saveTheme default, .inProcess),
+   (.saveConfig default, .inProcess), (.spawnShell 1 p 80 24, .terminal),
+   (.ptyInput 1 default, .terminal), (.ptyResize 1 80 24, .terminal), (.ptyKill 1, .terminal),
+   (.searchFiles 1 p {}, .inProcess), (.countMentions p "x" p "", .inProcess),
+   (.replaceInFiles 1 #[] "y", .inProcess), (.gitStatus 1 p, .git), (.gitDiff 1 p p, .git),
+   (.gitShow p p, .git), (.gitRun p #["commit"] "commit", .git), (.readFile p, .inProcess),
+   (.saveThemeHome default, .inProcess), (.pickPath .folder p, .inProcess),
+   (.checkPath .file p, .inProcess), (.recordProject p, .inProcess),
+   (.saveRecent #[], .inProcess), (.saveProjects #[], .inProcess),
+   (.saveCommandMru #[], .inProcess), (.loadSession p, .inProcess),
+   (.saveSession default, .inProcess), (.saveScratchHistory #[], .inProcess),
+   (.loadScratchHistory, .inProcess), (.createFile p, .inProcess), (.createDir p, .inProcess),
+   (.renamePath p p, .inProcess), (.deletePath p, .tool), (.findDecl p "x", .inProcess),
+   (.scanSorries p, .inProcess), (.webTabGo 1 "back", .inProcess),
+   (.serveSite p, .inProcess), (.findNode p "x", .inProcess),
+   (.viewerOpen "http://x", .tool), (.viewerNext, .inProcess),
+   (.findSource p "a.lean" 1, .inProcess), (.stopSite, .inProcess),
+   (.findReadyPage p, .inProcess), (.blueprintCheck p default, .inProcess),
+   (.webTabEval 1 "t" "1", .inProcess), (.readThemeFile, .inProcess), (.serveDocs, .inProcess),
+   (.pageDecls 1 p "a.html" "a", .inProcess), (.findOwnSource "a.lean" 1, .inProcess)]
+
+/-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
+def blueprintTable : List (BlueprintOp × Effect) :=
+  [(.build, .blueprint), (.serve, .blueprint), (.stop, .inProcess), (.cancelBuild, .inProcess),
+   (.buildForce, .blueprint), (.prepare "/w/a.lean", .blueprint)]
+
+/-- A command of every `Cmd` constructor (every job and blueprint operation under `io` and
+`blueprint`) with its effect. -/
+def cmdTable : List (Cmd × Effect) :=
+  [(.save, .inProcess), (.saveAll, .inProcess), (.quit, .inProcess), (.redraw, .inProcess),
+   (.docChanged, .inProcess), (.restartEngine, .engine), (.build, .lake),
+   (.setClipboard "x", .inProcess), (.requestPaste, .inProcess), (.setTitle "t", .inProcess),
+   (.openFile "/w/a.lean", .inProcess), (.docSwitched, .inProcess), (.checkDisk, .inProcess),
+   (.openUrl "https://example.invalid", .tool)] ++
+  jobTable.map (fun (j, e) => (.io j, e)) ++ blueprintTable.map (fun (o, e) => (.blueprint o, e))
+
+/-- The indices `0 … n - 1` all occur in `xs`. -/
+private def coversCtors (xs : List Nat) (n : Nat) : Bool := (List.range n).all xs.contains
+
+/-- The predicate and the classification against the tables. -/
+def predicate (check : Check) : IO Unit := do
+  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 49, BlueprintOp 6)"
+    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 49 &&
+     coversCtors (blueprintTable.map (·.1.ctorIdx)) 6) ""
+  let wrong := cmdTable.filter fun (c, e) => c.effect != e
+  check "TR6 Cmd.effect: every command classified as the table says" wrong.isEmpty
+    s!"{wrong.map fun (c, e) => (repr c, repr c.effect, repr e)}"
+  let folderCode := [Effect.git, .lake, .engine, .blueprint]
+  let bad := cmdTable.filter fun (c, _) =>
+    allowed .restricted c == folderCode.contains c.effect
+  check "TR6 allowed: restricted refuses exactly git, Lake, the engine and blueprint builds"
+    bad.isEmpty s!"{bad.map (repr ·.1)}"
+  check "TR6 allowed: trusted and unchecked allow every command"
+    (cmdTable.all fun (c, _) => allowed .trusted c && allowed .unchecked c) ""
+  let refused := cmdTable.filter fun (c, _) => !allowed .restricted c
+  check "TR6 allowed: restricted refuses 10 of the table's commands (4 git jobs, build, restart, \
+    4 blueprint operations)" (refused.length == 10) s!"{refused.map (repr ·.1)}"
+  check "TR6 refusedAnswer: every refused job answers (the reducer never waits for it)"
+    (jobTable.all fun (j, _) => allowed .restricted (.io j) || j.refusedAnswer.isSome) ""
+  check "TR6 refusedAnswer: git status answers 'not read', git run says why"
+    (AppJob.refusedAnswer (.gitStatus 7 "/w") == some (.gitStatus 7 {}) &&
+     (match AppJob.refusedAnswer (.gitRun "/w" #["commit"] "commit") with
+      | some (.gitDone "commit" 1 out) => (Git.failReason out).contains "Restricted mode"
+      | _ => false)) ""
+  check "TR6 fullSubmodules: only in a trusted folder"
+    (Trust.trusted.fullSubmodules && !Trust.restricted.fullSubmodules &&
+     !Trust.unchecked.fullSubmodules) ""
+  let g := Ideil.Project.Git.guardedArgs #[] #["status", "-z"] (fullSubmodules := true)
+  check "TR6 guardedArgs: a trusted status has no --ignore-submodules, keeps the monitor off"
+    (g == some #["-c", "core.fsmonitor=false", "status", "-z"]) s!"{g}"
+
+/-! ## 2. The store's text and the mode -/
+
+/-- Records, coverage, edits and `IDEIL_TRUST`'s values. -/
+def storeText (check : Check) : IO Unit := do
+  let es := TrustStore.parse "# trusted\n/a/b\n\n  /c/d/  \nrel/x\n/e/f.lean\n"
+  check "TR6 parse: absolute records, trimmed, no trailing slash; comments, blanks, relative \
+    lines dropped" (es == #["/a/b", "/c/d", "/e/f.lean"]) s!"{es}"
+  let cov := TrustStore.covers es
+  check "TR6 covers: the record and everything below it"
+    (cov "/a/b" && cov "/a/b/x.lean" && cov "/a/b/c/d" && cov "/c/d/e" && cov "/e/f.lean") ""
+  check "TR6 covers: a sibling sharing a prefix, a parent, another file: not covered"
+    (!cov "/a/bc" && !cov "/a/b.lean" && !cov "/a" && !cov "/e/f.lean2" && !cov "/c") ""
+  check "TR6 covers: no record covers nothing; `/` covers every absolute path"
+    (!TrustStore.covers #[] "/a" && TrustStore.covers (TrustStore.parse "/\n") "/x/y") ""
+  check "TR6 decide: off is unchecked whatever the records; a store decides by coverage"
+    (TrustStore.decide .off #[] "/a" == .unchecked &&
+     TrustStore.decide (.store none) #["/a"] "/a/x" == .trusted &&
+     TrustStore.decide (.store (some "/t")) #["/a"] "/b" == .restricted) ""
+  let t1 := TrustStore.add "" "/a/b/"
+  let t2 := TrustStore.add t1 "/a/b"
+  let t3 := TrustStore.add "/x" "/y"
+  check "TR6 add: once, without the trailing slash, on its own line"
+    (t1 == "/a/b\n" && t2 == t1 && t3 == "/x\n/y\n") s!"{t1.quote} {t2.quote} {t3.quote}"
+  let r := TrustStore.remove "# c\n/a\n/a/b\n/a\n" "/a"
+  check "TR6 remove: exactly that record, other lines kept" (r == "# c\n/a/b\n") r.quote
+  let m (e : Option String) (on : Bool) := TrustMode.of e (some "/h") on
+  check "TR6 IDEIL_TRUST: off; an absolute file; unset or empty follows the default"
+    (m (some "off") true == .off && m (some "/t/f") false == .store (some "/t/f") &&
+     m none false == .off && m (some "") false == .off && m none true == .store (some "/h/trust") &&
+     TrustMode.of none none true == .store none) ""
+  check "TR6 IDEIL_TRUST: any other value turns trust on with no record (fail closed)"
+    (m (some "on") false == .store none && m (some "rel/file") false == .store none &&
+     m (some "OFF") false == .store none) ""
+
+/-! ## 3. The store on disk -/
+
+/-- Run `f` with the trust mode `m` in place of the environment's. -/
+def withMode {α : Type} (m : TrustMode) (f : IO α) : IO α := do
+  let old ← Ideil.Project.Trust.override.get
+  Ideil.Project.Trust.override.set (some m)
+  try f finally Ideil.Project.Trust.override.set old
+
+/-- Records by canonical path, granted and revoked; the subjects of the engine and of git. -/
+def storeDisk (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let f := tmp / "home" / "trust"
+  let proj := tmp / "proj"
+  IO.FS.createDirAll (proj / "sub" / "deeper")
+  IO.FS.createDirAll (tmp / "projX")
+  IO.FS.writeFile (proj / "lakefile.toml") "name = \"proj\"\n"
+  IO.FS.writeFile (proj / "sub" / "deeper" / "A.lean") "def a := 1\n"
+  IO.FS.createDirAll (proj / ".git")
+  let link := tmp / "link"
+  discard <| Ideil.Rt.IO.run { cmd := "ln", args := #["-s", proj.toString, link.toString] }
+  let lvl (p : System.FilePath) := withMode (.store (some f)) (Ideil.Project.Trust.levelOf p)
+  check "TR6 store: nothing recorded: restricted (no file yet)" ((← lvl proj) == .restricted) ""
+  let ok ← withMode (.store (some f)) (Ideil.Project.Trust.grant link)
+  let text ← IO.FS.readFile f
+  check "TR6 grant: written by the canonical path (the link resolved)"
+    (ok && text == s!"{proj}\n") text.quote
+  check "TR6 store: the folder, a file below it and the link are trusted; a sibling is not"
+    ((← lvl proj) == .trusted && (← lvl (proj / "sub" / "deeper" / "A.lean")) == .trusted &&
+     (← lvl link) == .trusted && (← lvl (tmp / "projX")) == .restricted) ""
+  let sub := proj / "sub" / "deeper"
+  let wsT ← withMode (.store (some f)) (Ideil.Project.Trust.forWorkspace (sub / "A.lean"))
+  let gitT ← withMode (.store (some f)) (Ideil.Project.Trust.forGit sub)
+  check "TR6 subjects: the engine's is the Lake root, git's the repository top"
+    ((← Ideil.Project.Trust.workspaceSubject (sub / "A.lean")) == proj &&
+     (← Ideil.Project.Trust.gitSubject sub) == proj && wsT == .trusted && gitT == .trusted) ""
+  -- a record on a folder below the Lake root does not cover the lakefile that would run
+  discard <| withMode (.store (some f)) (Ideil.Project.Trust.revoke proj)
+  discard <| withMode (.store (some f)) (Ideil.Project.Trust.grant sub)
+  let wsT ← withMode (.store (some f)) (Ideil.Project.Trust.forWorkspace (sub / "A.lean"))
+  let gitT ← withMode (.store (some f)) (Ideil.Project.Trust.forGit sub)
+  let fileT ← lvl (sub / "A.lean")
+  check "TR6 subjects: a record below the Lake root and the repository top covers neither"
+    (wsT == .restricted && gitT == .restricted && fileT == .trusted) s!"{repr wsT} {repr gitT}"
+  check "TR6 revoke: only the exact record went"
+    ((← IO.FS.readFile f) == s!"{sub}\n") (← IO.FS.readFile f).quote
+  let offT ← withMode .off (Ideil.Project.Trust.levelOf (tmp / "projX"))
+  let noFile ← withMode (.store none) (Ideil.Project.Trust.levelOf proj)
+  let noGrant ← withMode (.store none) (Ideil.Project.Trust.grant proj)
+  check "TR6 store: off is unchecked; on without a file trusts nothing and records nothing"
+    (offT == .unchecked && noFile == .restricted && !noGrant) ""
+
+/-! ## 4. The chokepoint -/
+
+/-- A Lake project in `dir` whose lakefile and `Marker.lean` each write a marker into `marks` when
+elaborated. -/
+def markerProject (dir marks : System.FilePath) : IO System.FilePath := do
+  IO.FS.createDirAll dir
+  IO.FS.createDirAll marks
+  IO.FS.writeFile (dir / "lakefile.lean")
+    s!"import Lake\nopen Lake DSL\n\n\
+      #eval (IO.FS.writeFile \"{marks / "lakefile"}\" \"x\" : IO Unit)\n\n\
+      package marker\nlean_lib Marker\n"
+  IO.FS.writeFile (dir / "lean-toolchain") s!"{Ideil.Project.ideilToolchain}\n"
+  IO.FS.writeFile (dir / "Marker.lean")
+    s!"#eval (IO.FS.writeFile \"{marks / "engine"}\" \"x\" : IO Unit)\n"
+  return dir / "Marker.lean"
+
+/-- A state whose one tab is `path`, loaded from disk. -/
+def stateOn (path : System.FilePath) : IO State := do
+  let (doc, buf) ← Document.load path
+  let root := path.parent.getD "/"
+  return { docs := #[({ doc, buf } : EditorDoc).withLang], cols := 120, rows := 30,
+           tree := { root } }
+
+/-- Git jobs in restricted mode: an answer at once, no task; in a trusted folder `git status`
+marks a submodule with changes inside it, without trust it does not. -/
+def gitJobs (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let (repo, _) ← RepoHardening.gitFixture tmp
+  IO.FS.writeFile (repo / "sub" / "s.txt") "changed inside the submodule\n"
+  let f := tmp / "trust"
+  IO.FS.writeFile f ""
+  let sh0 : Shell := { st := {} }
+  let jobs : Array AppJob := #[.gitStatus 1 repo, .gitDiff 2 repo (repo / "a.txt"),
+    .gitShow repo (repo / "a.txt"), .gitRun repo #["commit", "-m", "x"] "commit"]
+  let sh ← withMode (.store (some f)) do
+    let mut sh := sh0
+    for j in jobs do sh ← runJob {} sh j
+    pure sh
+  -- each answer is already there (a finished task, no git started) and is the refusal
+  let mut evs : Array Event := #[]
+  for t in sh.jobs do
+    if ← IO.hasFinished t then
+      if let .ok e := t.get then evs := evs.push e
+  let want := jobs.filterMap fun j => j.refusedAnswer.map Event.app
+  check "TR6 runJob, restricted: the four git jobs answer at once with their refusal"
+    (sh.jobs.size == 4 && evs == want) s!"{sh.jobs.size} tasks, {evs.size} answers"
+  -- the answer of one `gitStatus` job, run to its end
+  let statusWith (m : TrustMode) : IO GitAnswer := withMode m do
+    let sh ← runJob {} sh0 (.gitStatus 9 repo)
+    let some t := sh.jobs[0]? | return {}
+    match ← IO.wait t with
+    | .ok (.app (.gitStatus _ a)) => return a
+    | _ => return {}
+  let unchecked ← statusWith .off
+  IO.FS.writeFile f s!"{repo}\n"
+  let trusted ← statusWith (.store (some f))
+  let marked (a : GitAnswer) := a.entries.any fun (p, _) => p.fileName == some "sub"
+  check "TR6 git status: the submodule's own change is marked only in a trusted folder"
+    (trusted.ok && unchecked.ok && marked trusted && !marked unchecked)
+    s!"trusted {trusted.entries.map (·.1)} unchecked {unchecked.entries.map (·.1)}"
+
+/-- The engine bridge in restricted mode: no engine for the marker project's file (the tab says
+why), `lake build` and the blueprint refused in the Build panel, no marker and no `.lake`. -/
+def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let marks := tmp / "marks"
+  let file ← markerProject (tmp / "proj") marks
+  let f := tmp / "trust"
+  IO.FS.writeFile f ""
+  let s ← stateOn file
+  withMode (.store (some f)) do
+    let br ← EngineBridge.new { kind := .supervised } file
+    let hk := EngineBridge.hooks br
+    hk.onOpen s
+    let ups ← hk.poll s
+    let loc ← br.loc.get
+    let label := (ups.findSome? (·.engineLabel)).getD ""
+    let goals := ((ups.findSome? (·.goalsText)).getD #[]).toList
+    check "TR6 bridge, restricted: the tab has no engine and says why"
+      (loc.noEngine && loc.restricted && label == "engine: - (restricted)" &&
+       goals.any (·.contains "Restricted mode") && (← br.sh.engine.get).isNone &&
+       !(← br.sh.opBusy.get)) s!"{label} {goals}"
+    let thrown ← try
+        discard <| EngineBridge.createEngine br.cfg .embedded file
+        pure ""
+      catch e => pure (toString e)
+    check "TR6 createEngine, restricted: refused before anything runs"
+      (thrown.contains "Restricted mode") thrown
+    hk.onBuild s
+    let lines ← match ← br.sh.build.get with
+      | some r => pure (← r.snapshot).lines
+      | none => pure #[]
+    check "TR6 onBuild, restricted: the Build panel says why, no lake"
+      (lines.any (·.contains "Lake builds are off")) s!"{lines}"
+    hk.onBlueprint s .build
+    let lines ← match ← br.sh.build.get with
+      | some r => pure (← r.snapshot).lines
+      | none => pure #[]
+    check "TR6 onBlueprint, restricted: the Build panel says why, no vbp"
+      (lines.any (·.contains "blueprint builds are off")) s!"{lines}"
+    hk.onRestart s
+    discard <| hk.poll s
+    IO.sleep 300
+    discard <| hk.poll s
+    hk.onQuit
+  let ms ← RepoHardening.markers marks
+  check "TR6 bridge, restricted: no marker, no `.lake`, no manifest"
+    (ms.isEmpty && !(← (tmp / "proj" / ".lake").pathExists) &&
+     !(← (tmp / "proj" / "lake-manifest.json").pathExists)) s!"{ms}"
+  IO.FS.writeFile f s!"{tmp / "proj"}\n"
+  let ok ← withMode (.store (some f)) (EngineBridge.engineAllowed file)
+  let ok2 ← withMode .off (EngineBridge.engineAllowed file)
+  check "TR6 engineAllowed: trusted and unchecked allow the engine" (ok && ok2) ""
+
+/-- Every check of the module. -/
+def run (check : Check) : IO Unit := do
+  predicate check
+  storeText check
+  storeDisk check
+  gitJobs check
+  bridge check
+
+end LeanTests.WorkspaceTrust

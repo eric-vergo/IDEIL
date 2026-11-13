@@ -137,6 +137,12 @@ def webTab? (s : State) (id : Nat) : Option WebTab := s.webTabs.find? (·.id == 
 /-- The location shown for web tab `w` (`RunWebTab.locationOf`, the served blueprint known). -/
 def webLocation (s : State) (w : WebTab) : String := RunWebTab.locationOf w s.site.url?
 
+/-- Address `url` as a status message shows it, as the toolbar would (`WebLocation.shown`): a
+page of one of IDEiL's own sites (`sites`, the served blueprint, the sites of the web tabs) by
+its path in the site, any other address whole. -/
+def siteShown (s : State) (url : String) (sites : List String := []) : String :=
+  WebLocation.shown url (sites ++ s.site.url?.toList ++ s.webTabs.toList.map (·.site))
+
 /-- The active tab's web tab (live copy). -/
 def curWeb? (s : State) : Option WebTab := s.cur.kind.web?.bind fun w =>
     (s.webTab? w.id).orElse fun _ => some w
@@ -178,15 +184,16 @@ base of the IDEiL site `url` is on (its pages show their path, `WebTab.site`). T
 the browser. -/
 def openWebTab (s : State) (url title : String) (side : Bool := false)
     (reuse : WebTab → Bool := fun _ => false) (site : String := "") : State × Array Cmd :=
-  if !s.isGui then (s.withMessage s!"Opening {url} in the browser", #[.openUrl url]) else
+  if !s.isGui then
+    (s.withMessage s!"Opening {s.siteShown url [site]} in the browser", #[.openUrl url]) else
   match s.webTabs.find? reuse with
   | some w =>
     let s := if site.isEmpty then s else s.setWebTab { w with site }
     s.activateWebTab w.id (some url)
   | none =>
     let w : WebTab := { id := s.webNext, url, title, site }
-    let s :=
-      { s with webTabs := s.webTabs.push w, webNext := s.webNext + 1, message := s!"Opening {url}" }
+    let s := { s with webTabs := s.webTabs.push w, webNext := s.webNext + 1,
+                      message := s!"Opening {s.siteShown url [site]}" }
     let d := RunWebTab.docOf w
     if side && (s.isSplit || s.splitRefused?.isNone) then s.openInOtherGroup d
     else (s.openDoc d, #[.docSwitched])
@@ -247,7 +254,8 @@ def webAction (s : State) (w : WebTab) : RunWebTab.Action → State × Array Cmd
   -- after a failed load the view holds the error page: load the URL again
   | .reload =>
     if w.failed then (s.loadWebTab w.id w.url, #[]) else (s, #[.io (.webTabGo w.id "reload")])
-  | .browser => (s.withMessage s!"Opening {w.url} in the browser", #[.openUrl w.url])
+  | .browser =>
+    (s.withMessage s!"Opening {s.siteShown w.url [w.site]} in the browser", #[.openUrl w.url])
   | .detach => s.detachWebTab w.id
   | .lean => (s, #[])
 
@@ -260,10 +268,12 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
     -- WebKit answers a URL it refuses (a restricted port such as 9) with an empty page, no failure
     if arg == "about:blank" && w.url != "about:blank" && !w.url.isEmpty then
       ({ s.setWebTab { w with failed := true } with
-          message := s!"Cannot load {w.url}: WebKit refused it or got no page (⟳ tries again)" },
+          message := s!"Cannot load {s.siteShown w.url [w.site]}: WebKit refused it or got no \
+            page (⟳ tries again)" },
             #[]) else
     -- the loaded page answers the message that announced it (stale message rough edge)
     let s := if s.message.startsWith "Opening http" || s.message.startsWith "Opening file:" ||
+        s.message == s!"Opening {s.siteShown w.url [w.site]}" ||
         (w.failed && s.message.startsWith "Cannot load ") then s.clearMessage else s
     (s.setWebTab { w with url := arg, failed := false }, #[])
   | "title", some w =>
@@ -295,7 +305,7 @@ def webTabMsg (s : State) (kind : String) (id : Nat) (arg : String) : State × A
       | [] => (w.url, "")
     let why := if why.isEmpty then "" else s!": {why}"
     ({ s.setWebTab { w with url := u, failed := true } with message :=
-                              s!"Cannot load {u}{why} (⟳ tries again)" }, #[])
+                              s!"Cannot load {s.siteShown u [w.site]}{why} (⟳ tries again)" }, #[])
   | "fail", none => s.say s!"Web view: could not load {arg}"
   | "focus", some w => (s.setWebTab { w with gate := w.gate.press s.nowMs }).focusWebTab id
   | "dock", _ => s.dockWebTab id

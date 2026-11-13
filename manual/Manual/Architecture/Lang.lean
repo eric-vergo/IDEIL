@@ -71,7 +71,9 @@ A {name}`Ideil.Lang.Lex.Span` is a half-open range of codepoint columns and a
 `symbol`, …); the spans of a line are sorted and do not overlap, and a column no span covers is
 plain text. The state is whatever the language must carry from one line to the next: for Lean, an
 open block comment and its nesting depth, a string (with the brace depth of an interpolation hole
-inside it), a raw string and its number of `#`s, an attribute `@[…]` spread over lines.
+inside it), a raw string and its number of `#`s, an attribute `@[…]` spread over lines (with its
+bracket depth, which a block comment opened inside the brackets also keeps, to go back to when it
+closes).
 
 The model exists for the editor's sake. Because the state at the start of each line is all a line
 needs, the editor keeps one state per line ({name}`Ideil.Lang.Lex.LexCache` for Lean,
@@ -109,7 +111,9 @@ tag := "arch-lang-lex"
 {name}`Ideil.Lang.Lex.scanLine` lexes one line of Lean 4. It recognises line, block and doc
 comments (block comments nest, as in Lean), string literals with their escapes, interpolated
 strings (`s!"…{x}…"` — the code inside a hole is lexed as code, and the braces get the `interp`
-kind), raw strings `r#"…"#`, character literals, numbers, `#`-commands, attributes, the words
+kind), raw strings `r#"…"#`, character literals, numbers, `#`-commands, attributes (a comment
+inside the brackets, such as the docstring of `@[blueprint (statement := /-- … -/)]`, gets its own
+`comment` or `docComment` span, and string literals there do not count for the brackets), the words
 `sorry`, `admit` and `stop`, and a static list of keywords. Identifiers follow Lean's own rules:
 {name}`Ideil.Lang.Lex.isIdFirst` and {name}`Ideil.Lang.Lex.isIdRest` are copies of the 4.35
 toolchain's definitions (letter-like symbols, Greek but `λ Π Σ`, Latin-1 and Latin Extended-A
@@ -216,9 +220,9 @@ and the GUI shell. The rules depend on the kind of text ({name}`Ideil.Lang.MathS
 : Lean files
 
   Only inside comments, doc comments and module docs — the Lean lexer's `comment` and
-  `docComment` spans — never in strings or code. The delimiters are `$…$`, `$$…$$`, `\(…\)`,
-  `\[…\]` and Verso's roles `` $`…` `` and `` $$`…` ``. Markdown code spans and fenced blocks inside
-  a comment hold no math.
+  `docComment` spans, those inside an attribute's brackets included — never in strings or code.
+  The delimiters are `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and Verso's roles `` $`…` `` and
+  `` $$`…` ``. Markdown code spans and fenced blocks inside a comment hold no math.
 
 : Markdown files
 
@@ -309,8 +313,12 @@ tag := "arch-lang-tests"
 The unit suite has the Lean lexer's cases (comments nested and across lines, every string form,
 interpolation holes, attributes over lines, identifiers with subscripts and letter-like symbols)
 and the cache's convergence (how many lines an edit, an opened and a closed block comment
-re-lex, and the splices). `LeanTests/C1Lang.lean` covers the language table and the six other
-scanners. `LeanTests/R6M1Math.lean` holds a table of math cases for Lean, Markdown and Verso text
+re-lex, and the splices). `LeanTests/AttrMath.lean` has the comments inside attributes (their spans,
+the state over lines, the math scanner and the stub GUI's rendered formulas on them) and the
+lexer's properties over random lines from every start state (spans in bounds, non-empty, ordered
+and disjoint; an edit re-lexed through the cache gives the states of a fresh build).
+`LeanTests/C1Lang.lean` covers the language table and the six other scanners.
+`LeanTests/R6M1Math.lean` holds a table of math cases for Lean, Markdown and Verso text
 (each delimiter, escapes, `$` in strings and code, code spans, fences, multi-line display blocks,
 typing into a formula), runs the scanner over the fixture files in `tests/fixtures/math/`, and a
 table of TeX approximations. The declaration heads are pinned by the shared-helpers suite
