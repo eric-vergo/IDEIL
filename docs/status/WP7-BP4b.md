@@ -33,3 +33,23 @@ FX4 in `/tmp/ideil-merged/`.
    data and the first view prerendered as SVG, `f6c9fd63` sidebar names wrap after dots.
    Search on the generated Rokicki site: `chi4_ne` → the declaration, `Chi4` → module and
    declarations, `nontrivial character` → docstring text (before: 0 results).
+6. Fork `570a3440` the headline computed as on a Verso site (the solution imported from the
+   project's build; `--no-comparator`): Rokicki's generated Project Stats card "Theorem 1.2
+   rho_irrational, Proved, the standard axioms" (was "not compared"); generation 3.7 → 30 s
+   (Mathlib import), only with a challenge. `a38480f3`, `6b46dac7` Lean test
+   `BlueprintCodeSiteApi`; `e98d8ca7` neighbourhood links relative to the site root (pages
+   have `<base href="./../">`); `d722d2e2` browser test `test_code_site_runtime.py` (6 checks,
+   Chromium); `23288f19` MANUAL and schema. Fork `lake build`, `lake test` exit 0 (Comparator
+   fixtures rebuilt without the artifact cache first).
+7. Time to a drawn graph (headless Chromium, timing lock, load 10–17, external requests
+   blocked; `/tmp/bp4b-scratch/ttg-*.txt`), median of three, before → after: first view drawn
+   Rokicki 0.42 → 0.33 s (interactive 0.50 s), Noperthedron 0.43 → 0.33 s (0.48 s), PNT
+   0.47 → 0.34 s (0.57 s); switching to the full view Noperthedron 3.58 → 0.55 s (805 nodes),
+   PNT 2.28 → 1.07 s (2,866 nodes).
+8. IDEiL: `LEAN_SYSROOT` for the generator (`CodeSite.sysrootOf?`); tests: `AutoBlueprint`
+   (occurrences, hovers, the script route's occurrences), `CodeSiteUi` (occurrences and hovers
+   in the data); FEATURES rows, the Sites chapter, the BP3 schema record; the `codesite` flow
+   extended (build-time layout, ego view and hops, search, a hover in a source excerpt, back to
+   the graph); `accept.sh` row `codesite` (not run here). `lake build --wfail` and every test and
+   product executable built; `ideil-engine-test --auto-blueprint` 27 passed, `ideil-gui-test`
+   4239 passed, 0 failed.
