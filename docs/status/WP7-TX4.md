@@ -28,7 +28,20 @@ LeAnTeX: `/Users/eric/Github/LeAnTeX` at `370b7f8` (its pushed `main`), required
 
 | Step | Commit | What |
 |---|---|---|
-| 0 | | worktree set up; status file; dependency pinned |
+| 0 | `793a2c95` | worktree set up; status file; LeAnTeX required by git at `370b7f8` (three manifests) |
+| 1 | `1a237fe3` | path fill, CSS colours, `TexMath` (display list to ops), `ChromeOp.bitmap`, the mask store in C |
+| 2 | (next) | `prepareTexGroup`, `Screen.formulas`, `PxFrame.formulaOps`, `fillMasks`, faces registered, `IDEIL_MATH_ENGINE`; the old picture kept on the bitmap path |
+| 3 | (…) | IO shims fixed (a crash on the first frame), exact non-zero fill, snapped viewports, quarter-pixel TeX glyphs, `tests/gui/math_parity.sh` |
+| 4 | (…) | `LeanTests/TexBackend.lean`; the approximation bounded (QA10-TR10-03); goldens re-baselined (own commit) |
+| 5 | (…) | probe, m1 flow on the KaTeX engine, docs, ledgers, decision file, `math_parity` flow in `gui-regress.sh`, build manifest |
+
+## Evidence
+
+- `ideil-gui-test`: 4171 passed, 0 failed (TexBackend's checks among them).
+- `tests/gui/math_parity.sh`: PASS (`docs/qa/round8/tx4-math-parity.txt`); planted fault (paths not drawn): FAIL on
+  every fixture.
+- Goldens (`gui-regress.sh --flow golden`): the nine non-math ones at 0 px; the two math ones re-baselined.
+- Timings: `docs/decisions/WP7-TX4-lean-math.md` section 4.
 
 ## Resume notes
 
