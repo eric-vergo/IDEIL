@@ -287,11 +287,12 @@ def resolveTargets (st : State) (evs : Array Event) (anchoredShifted : Bool := f
     | _ => (out.push e, bad)
 
 /-- The pointer events the GUI shell handles in points (the tab strip's scrollbar thumb, the
-search tree's twisties, the toasts' close buttons): taken from the events, their effect on the
-state. -/
+search tree's twisties, the hover's scroll range, the toasts' close buttons): taken from the
+events, their effect on the state. -/
 def pxEvents (st : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   let (st, ms) := PxTabs.thumbEvents st ms
   let (st, ms) := PxPanelList.twistieEvents st ms
+  let (st, ms) := PxHover.wheelEvents st ms
   PxDialog.toastEvents st ms
 
 /-- Whether `pxEvents` changed nothing drawn between `a` and `b`. -/
