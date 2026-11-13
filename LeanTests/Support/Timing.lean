@@ -55,4 +55,43 @@ def timedPure {α : Type} (f : Unit → α) : IO (α × Nat × Nat) := do
   let cpu := match c0, c1 with | some x, some y => y - x | _, _ => w1 - w0
   return (a, cpu, w1 - w0)
 
+/-- The 1-minute load average, from `sysctl` (0 when it cannot be read). -/
+def loadAvg : IO Float := do
+  try
+    let out ← IO.Process.output { cmd := "/usr/sbin/sysctl", args := #["-n", "vm.loadavg"] }
+    let toks := (out.stdout.splitOn " ").filter fun t => !t.isEmpty && t != "{" && t != "}"
+    match toks.head? with
+    | some t =>
+      let (i, f) := match t.splitOn "." with | [a, b] => (a, b) | [a] => (a, "") | _ => ("0", "")
+      let den := (10 : Float) ^ f.length.toFloat
+      return i.toNat!.toFloat + f.toNat!.toFloat / den
+    | none => return 0
+  catch _ => return 0
+
+/-- Whether this process holds the machine-wide timing lock (`withTimingLock` inside another one
+runs its action at once). -/
+initialize timingLockHeld : IO.Ref Bool ← IO.mkRef false
+
+/-- Run `act` under the machine-wide timing lock (`/tmp/ideil-timing.lock`, its `owner` file
+naming `owner`), waiting for it up to 20 minutes; inside another `withTimingLock` of this process
+it runs at once. The lock is given back when `act` ends or throws. -/
+def withTimingLock {α : Type} (act : IO α) (owner : String) : IO α := do
+  if ← timingLockHeld.get then return ← act
+  let dir : System.FilePath := "/tmp/ideil-timing.lock"
+  let mut taken := false
+  let mut tries := 0
+  while !taken do
+    taken ← try IO.FS.createDir dir; pure true catch _ => pure false
+    if !taken then
+      tries := tries + 1
+      if tries > 2400 then throw (IO.userError "timing lock: still held after 20 minutes")
+      IO.sleep 500
+  IO.FS.writeFile (dir / "owner") (owner ++ "\n")
+  timingLockHeld.set true
+  try
+    act
+  finally
+    timingLockHeld.set false
+    IO.FS.removeDirAll dir
+
 end LeanTests.Support
