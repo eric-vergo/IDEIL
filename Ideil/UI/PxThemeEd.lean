@@ -141,7 +141,8 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
     out := out ++ #[.rect b.x b.y b.w b.h th.editor.bg,
       .rect b.x (b.y + b.h - min (b.y + b.h) 1) b.w 1 th.borderLine]
     let cur := s.cur.themeEd.page
-    let narrow := p.w < 70
+    let form := pills.form s p.w fs?
+    let narrow := form.isNone
     for (x, w, tb) in pills s p.w fs? do
       let r := inset (G.pt ⟨p.x + x, p.y, w, 1⟩) 0 1
       let on := tb == cur && (!narrow || w > 1)
@@ -157,7 +158,7 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
             (.icon (Codicon.cp nm) (r.x + (r.w - min r.w 12) / 2) (mid s r 12) 12 th.dim.fg)
         else out := out.push (.text r.x (mid s r 12) (if x == 0 then "◂" else "▸") 12 th.dim.fg)
         continue
-      let (n, label, dot, bad) := pills.pillParts s tb (p.w ≥ 94) fs?
+      let (n, label, dot, bad) := pills.pillParts s tb (form.getD true) fs?
       let label := if narrow then s!"{label} {n}/{ThemeSlot.Tab.all.size}" else label
       let ty := mid s r 12
       let mut x := r.x + 4
@@ -466,9 +467,10 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     for (x, label, _) in tools rg.toolbar.w do
       out := out.push (s!"theme.button:{((label.drop 1).dropEnd 1).toString}",
         G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, label.length, 1⟩)
-  let narrow := rg.pages.w < 70
+  let fs? := (cache? s).bind failures
+  let narrow := (pills.form s rg.pages.w fs?).isNone
   if !rg.pages.isEmpty then
-    for (x, w, tb) in pills s rg.pages.w ((cache? s).bind failures) do
+    for (x, w, tb) in pills s rg.pages.w fs? do
       let n := if narrow && w == 1 then (if x == 0 then "prev" else "next")
         else toString (pageIndex tb + 1)
       out := out.push (s!"theme.tab:{n}", G.pt ⟨rg.pages.x + x, rg.pages.y, w, 1⟩)

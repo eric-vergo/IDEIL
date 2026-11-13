@@ -199,6 +199,12 @@ def runElements (ck : Check) : IO Unit := do
     let bad := (ThemeEditor.failuresOn fs .syntax).size
     ck "TH6: the pills show their ✗ counts once the scenes are measured"
       (!tx.contains "✗…" && (bad == 0 || tx.contains s!"✗{bad}")) s!"syntax {bad}"
+  -- the pill row fits its row at every width, with the counts (full, short or one pill)
+  let over := (List.range 140).filter fun i =>
+    let w := 60 + i
+    !((ThemeEditor.pills s w).all fun (x, n, _) => x + n ≤ w)
+  ck "TH6: the page pills with their counts fit their row at every width from 60 to 199 cells"
+    over.isEmpty s!"{over.map (60 + ·)}"
   let rt := (cacheOf s).ratioTableOf
   let differ := ThemeSlot.all.filter fun k =>
     PxThemeEd.ratioText? rt k != ThemeEditor.ratioCol s k

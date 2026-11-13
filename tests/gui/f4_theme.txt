@@ -15,8 +15,14 @@ key C-p
 type >Color Theme Editor
 key Enter
 expect kind = themeEditor
-expect targets ~ theme.preview:status
+expect targets ~ theme.tab:9
 shot f4_te_open.png
+# beside the panes the designer is narrow: v shows the preview at the list's place, v again the list
+key v
+expect targets ~ theme.preview:status
+shot f4_te_preview.png
+key v
+expect targets ~ theme.list
 # a row near the top of the Syntax page: its card, then the picker
 key 3
 key Down

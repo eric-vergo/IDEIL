@@ -7,6 +7,7 @@ expect kind = themeEditor
 expect 20000 chrome !~ ✗…
 mouse press @theme.tab:3
 mouse release @theme.tab:3
+expect targets ~ theme.slot:token.keyword
 mouse press @theme.slot:token.keyword left 2
 mouse release @theme.slot:token.keyword
 expect targets ~ theme.card
