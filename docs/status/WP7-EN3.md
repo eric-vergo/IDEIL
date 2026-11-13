@@ -1,0 +1,26 @@
+# WP7-EN3 status: navigation and completion over the external engine (lean-beam and plain `lean --server`)
+
+Branch `wt-en3` in `/Users/eric/Github/IDEIL-wt-en3`, from `64275a53` (main with EN2). Model: Opus.
+Specification: the task brief (PLAN-7 EN3 block, the owner's decision 75: both routes), EN1's
+contract (`docs/decisions/WP7-EN1-lean-beam.md` section 7), EN2's notes.
+
+## Plan
+
+1. `Ideil/Engine/External/Nav.lean` (both routes): hover, definition, references (in-file and
+   every file), completion (+ resolve), rename, code actions (+ resolve), semantic tokens (the
+   server's legend); a method the server lacks (-32601) switches its feature off with a one-time
+   note; `Ideil/Engine/External/Limits.lean`: every "not available" message in one place (EN4).
+2. `Ideil/Engine/Beam.lean`: goalsAfter (removed marks), todo + runAt (`Try exact? here`), runAt
+   (scratchpad).
+3. Bridge: the external engine's requests go through `startNav` (Poll's "not available" branch
+   removed); references from the server on the external engine; the unavailable messages. UI
+   refusals of the external engine for rename, auto completion and Open Documentation removed.
+4. Tests: unit (converters, a fake server for -32601), engine rows on beam436, oldtc (4.34.1),
+   oldtc48 (4.8.0); GUI scripts per route (hidden instance).
+5. Docs: decision file, FEATURES, Engine chapter, guide, BUGS; api coverage; gate; main merged.
+
+## Steps
+
+- [x] 0. Worktree, symlinks, build directories cloned.
+- [x] 1-2. Nav, Limits, Beam extras, `Engine.projectReferencesAt`, wired in `Project.createExternal`
+      (also the loose-file path); builds.

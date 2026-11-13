@@ -17,8 +17,10 @@ declaration status, code actions, kernel checks and the scratchpad. Three implem
 * `Ideil.Engine.Supervised`: runs the embedded engine in a child process (`ideil-engine --serve`,
   `Ideil.Engine.Worker`) and replaces that process when it would import again; it answers every
   field the embedded engine answers.
-* `Ideil.Engine.External`: drives a `lean --server` child process over LSP; it implements the
-  first eight fields and `symbols`, and leaves the others at their defaults.
+* `Ideil.Engine.External`: drives Lean's own language server (`lean --server`, with lean-beam's
+  plugin on 4.36 and newer) over LSP; it answers every field the server has a request for
+  (`Ideil.Engine.External.Nav`, `Ideil.Engine.Beam`), and the features only IDEiL's own engine has
+  say so (`Ideil.Engine.External.Limits`).
 
 Every field after the first eight has a default that answers "unsupported" (`none`, `#[]`), so an
 engine implements what it can and the editor degrades gracefully.
@@ -598,6 +600,11 @@ structure Engine where
   /-- Embedded and supervised. Definition + usages of the identifier under the cursor, this
   file only. -/
   referencesAt : Pos → IO (Array Range) := fun _ => pure #[]
+  /-- External. Every use of the identifier under the cursor in every file the language server
+  knows (its index of the built modules and the open documents), the declaration included; `none`
+  for the engines that answer this file only (`referencesAt`; the editor then reads the other
+  files' uses from their `.ilean`). -/
+  projectReferencesAt : Pos → IO (Option (Array Location)) := fun _ => pure none
   /-- Embedded and supervised. In-file rename edits; `none` when the identifier is not defined
   in this file (imported constant) or nothing is under the cursor. -/
   renameAt : Pos → (newName : String) → IO (Option (Array TextEdit)) := fun _ _ => pure none

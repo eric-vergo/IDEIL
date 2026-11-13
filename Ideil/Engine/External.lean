@@ -43,9 +43,11 @@ them. A request made with `recover := true` that reaches its deadline therefore 
 document (`resend`: the same text as a new version), which makes the server start a new worker;
 at most once per `recoverEveryMs`.
 
-Further requests (navigation, completion, Beam's) are added as functions over `State` that build
-their parameters with `docPosParams` and send them with `callDoc`, and as fields of the `Engine`
-record `engineOf` returns (`{ engineOf st with hoverAt := … }`).
+The navigation requests of both routes (`Ideil.Engine.External.Nav`) and Beam's own
+(`Ideil.Engine.Beam`) are functions over `State` that build their parameters with `docPosParams`
+and send them with `callDoc`; their `extend` adds them to the `Engine` record `engineOf` returns.
+A method the server answers with `methodNotFound` switches its feature off (`State.off`), with a
+one-shot note for the message line (`State.notes`, read by `status`).
 
 ## Implementation notes
 
@@ -87,6 +89,9 @@ structure Config where
   initTimeoutMs : Nat := 30000
   /-- The name in the status label and the exit report (`lean --server`, `lean --server + beam`). -/
   label : String := "lean --server"
+  /-- The project's toolchain as the status bar tags it (`v4.8.0`), for the messages about what
+  its server does not answer; empty for IDEiL's own. -/
+  toolchain : String := ""
 
 /-- The connection to one server: its `Client.Link` (generation, liveness, exit code), the child
 and the parent's end of its stdin. -/
@@ -157,6 +162,9 @@ def Reply.result? : Reply → Option Json
 file, a version that is not the current one). -/
 def contentModified : Int := -32801
 
+/-- LSP's code for "the server has no handler for this method" (an older server). -/
+def methodNotFound : Int := -32601
+
 /-- The engine's state, shared by the UI thread, the reader and the stderr task. -/
 structure State where
   /-- How the server is started. -/
@@ -185,6 +193,15 @@ structure State where
   /-- Whether `initialized` was sent to the current server, and the server's requests that came
   before it (answered right after it: older servers read `initialized` before anything else). -/
   handshake : IO.Ref (Bool × Array RequestID)
+  /-- The server's capabilities from its `initialize` answer (`Json.null` before it); the
+  semantic tokens' legend is read from them. -/
+  caps : IO.Ref Json
+  /-- The methods the server answered with "method not found": the features they serve are off
+  (`Ideil.Engine.External.Nav`), and are not asked again. -/
+  off : IO.Ref (Array String)
+  /-- One-shot notes for the message line (a feature switched off), handed out one at a time by
+  `status`. -/
+  notes : IO.Ref (Array String)
 
 /-- The current document. -/
 def currentDoc? (st : State) : IO (Option DocInfo) := do
@@ -522,7 +539,8 @@ def spawn (st : State) : IO Unit := do
     capabilities := {}
   }
   match ← call st "initialize" params st.cfg.initTimeoutMs with
-  | .ok _ =>
+  | .ok res =>
+    st.caps.set ((res.getObjVal? "capabilities").toOption.getD .null)
     notify st "initialized" InitializedParams.mk
     -- the server's requests that came before `initialized` (Lean 4.8's watchdog registers its
     -- file watcher before it reads `initialized`, and reads nothing else first)
@@ -724,12 +742,13 @@ def status (st : State) : IO EngineStatus := do
     | some c => pure (s!" (pid {c.child.pid})", ← c.alive.get)
     | none => pure ("", false)
   let d? ← currentDoc? st
+  let note? ← st.notes.modifyGet fun ns => (ns[0]?, ns.extract 1 ns.size)
   return { busy := alive && (d?.map (·.busy)).getD false,
            progressLine := d?.bind (·.progressLine),
-           lastError := ← st.lastError.get, label := s!"{st.cfg.label}{pid}" }
+           lastError := ← st.lastError.get, label := s!"{st.cfg.label}{pid}", note? }
 
 /-- The `Engine` over a started state. Further requests are added to this record by the modules
-that implement them (`Ideil.Engine.Beam.extend`). -/
+that implement them (`Ideil.Engine.External.Nav.extend`, `Ideil.Engine.Beam.extend`). -/
 def engineOf (st : State) : Engine := {
   openDoc := openDoc st
   update := fun _ text => updateText st text
@@ -759,6 +778,9 @@ def State.new (cfg : Config) : IO State :=
     recoveries := ← IO.mkRef 0
     rss := ← IO.mkRef (none, 0)
     handshake := ← IO.mkRef (false, #[])
+    caps := ← IO.mkRef .null
+    off := ← IO.mkRef #[]
+    notes := ← IO.mkRef #[]
   }
 
 /-- Starts the server for `cfg` (waiting up to `Config.initTimeoutMs` for the handshake) and
