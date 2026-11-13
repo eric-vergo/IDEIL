@@ -751,8 +751,13 @@ async function scrollObs(o, s, res) {
       scrollAfter: await st(), caretAfter: after.caret, lastAfter: after.last };
     await toTop(s); await wheel(s, at, Math.round(3.5 * v.lineH)); await sleep(300);
     const b2 = await editorView(s); const t2 = await st();
-    await click(s, at.x, b2.viewTop + Math.max(1, (b2.first.top + b2.first.h) / 2));
+    await click(s, at.x, b2.viewTop + Math.max(1, (b2.first.top + b2.first.h) / 2), 1000);
     ob.editorPressTop = { scrollBefore: t2, first: b2.first, scrollAfter: await st(), caretAfter: (await editorView(s)).caret };
+    // the same line pressed again lower in its visible part, 1.5 s after the first press
+    await sleep(1000); await toTop(s); await wheel(s, at, Math.round(3.5 * v.lineH)); await sleep(300);
+    const b3 = await editorView(s);
+    await click(s, at.x, b3.viewTop + Math.max(1, b3.first.top + b3.first.h - 1), 1000);
+    ob.editorPressTop2 = { scrollBefore: await st(), first: b3.first, caretAfter: (await editorView(s)).caret, firstAfter: (await editorView(s)).first };
   });
   const tree = '.explorer-folders-view .monaco-list';
   await tryStep('tree', async () => {
@@ -787,7 +792,8 @@ async function scrollObs(o, s, res) {
     for (const off of [0, 3]) ob.panelSash.push(await sashDrag(s, 'horizontal', p0.y, p0.x + p0.w / 2, off, -40, panelH));
   });
   await tryStep('terminal', async () => {
-    await d.key(s, 'Control+Backquote'); await sleep(3000);
+    await d.key(s, 'Meta+Shift+P'); await sleep(600); await s.page.keyboard.type('Terminal: Create New Terminal', { delay: 10 });
+    await sleep(800); await d.key(s, 'Enter'); await sleep(3500);
     await s.page.keyboard.type('seq 1 600\n', { delay: 10 }); await sleep(1500);
     const t0 = await termView(s);
     if (!t0) return;
@@ -798,8 +804,14 @@ async function scrollObs(o, s, res) {
   });
   await tryStep('output', async () => {
     await d.key(s, 'Meta+Shift+U'); await sleep(1500);
+    await d.key(s, 'Meta+Shift+P'); await sleep(600); await s.page.keyboard.type('Output: Show Output Channels', { delay: 10 });
+    await sleep(800); await d.key(s, 'Enter'); await sleep(800); await s.page.keyboard.type('Main', { delay: 10 });
+    await sleep(600); await d.key(s, 'Enter'); await sleep(1500);
     const outSel = '.part.panel .monaco-editor';
-    ob.outputRest = await editorView(s, outSel);
+    // the panel made short enough for the log to scroll
+    const pp = await rectOf(s, '.part.panel');
+    await sashDrag(s, 'horizontal', pp.y, pp.x + pp.w / 2, 1, 230, async () => 0);
+    ob.outputRest = await editorView(s, outSel); await shot('output-rest');
     if (!ob.outputRest) return;
     const oat = { x: Math.round(ob.outputRest.viewLeft + 200), y: Math.round(ob.outputRest.viewTop + ob.outputRest.viewH / 2) };
     await wheel(s, oat, -2000); await sleep(300); ob.outputTop = await editorView(s, outSel);
@@ -831,7 +843,8 @@ async function scrollObs(o, s, res) {
     await mouse(s, 'mouseMoved', ec.x, ec.y); await mouse(s, 'mousePressed', ec.x, ec.y, 'right', 2);
     await mouse(s, 'mouseReleased', ec.x, ec.y, 'right', 0); await sleep(800);
     ob.contextMenu = await d.inPage(s, () => {
-      const m = document.querySelector('.context-view .monaco-menu') || document.querySelector('.monaco-menu-container');
+      const all = (root) => [root, ...[...root.querySelectorAll('*')].flatMap((e) => (e.shadowRoot ? all(e.shadowRoot) : []))];
+      const m = all(document).map((r) => r.querySelector('.monaco-menu')).find(Boolean);
       if (!m) return null;
       const sc = m.querySelector('.monaco-scrollable-element') || m;
       const b = m.getBoundingClientRect();
@@ -887,7 +900,10 @@ async function main() {
     let args; let file;
     if (session === 'feel' || session === 'large' || session === 'prepare' || session === 'probe' || session === 'scrollobs') {
       o.project = d.fixtures({ ...o, big500k: session === 'large' });
-      if (session === 'scrollobs') obsFixtures(o.project);
+      if (session === 'scrollobs') {
+        obsFixtures(o.project);
+        o.extraSettings = { 'terminal.integrated.gpuAcceleration': 'off', 'window.menuStyle': 'custom' };
+      }
       fs.writeFileSync(path.join(o.project, 'lean-toolchain'), 'leanprover/lean4:v4.35.0\n');
       file = session === 'large' ? null : 'big5k.lean';
       args = [o.project, ...(file ? [path.join(o.project, file)] : [])];
