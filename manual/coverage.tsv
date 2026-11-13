@@ -377,6 +377,11 @@ pending	Structured goals on lean-beam	arch-engine-external
 pending	External engine in the document pool	arch-engine-pool
 pending	A folder in restricted mode starts no external engine	arch-engine-external
 # EN2 end
+# EN3 begin
+pending	Navigation over the external engine, on both routes	engines
+pending	A request the project's server does not answer	arch-engine-external-nav
+pending	lean-beam's own requests on the Beam route	arch-engine-external-nav
+# EN3 end
 # TH3 begin
 command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets

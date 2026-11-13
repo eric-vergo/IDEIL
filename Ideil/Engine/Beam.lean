@@ -224,7 +224,8 @@ def exactActionsAt (st : External.State) (range : Range) : IO (Array CodeAction)
     let inside := range.start == range.stop
     if !inside then
       out := out.push
-        { title := Embedded.tryExactTitle, kind? := some "quickfix", runAt? := some site.range.start }
+        { title := Embedded.tryExactTitle, kind? := some "quickfix",
+          runAt? := some site.range.start }
       continue
     match ← runAt st site.runAt "exact?" (exactTimeoutMs st.cfg.goalTimeoutMs) with
     | .ok j =>

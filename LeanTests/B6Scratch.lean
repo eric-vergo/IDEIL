@@ -253,8 +253,8 @@ def run (check : Check) : IO Unit := do
     !hasJob rc1 (fun | .saveScratchHistory _ => true | _ => false)) r1.message
   let (r2, _) := evs (typed (opened { g0 with engineLabel := "external (pid 1)" }) "#eval 1")
     [.key .enter]
-  check "B6 external engine: refused" (r2.message == RunScratch.needsEngineMsg && !isScratch
-    r2.navReq?) r2.message
+  check "B6 external engine: the commands go to the engine (lean-beam runs them)"
+    (isScratch r2.navReq? && r2.message != RunScratch.engineOffMsg) r2.message
   let ro := g0.modifyDoc fun d => { d with readOnly := true }
   let (r3, _) := evs (typed (opened ro) "#eval 1") [.key .enter]
   check "B6 read-only tab: refused" (r3.message == RunScratch.needsLeanTabMsg && !isScratch

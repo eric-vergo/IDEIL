@@ -24,8 +24,9 @@ every other Ctrl chord the input does not use, so Ctrl-R still restarts the engi
   a row (`Command.scratchFill t`) fills the input; a click on an output row runs its command
   again; a click on the input row focuses the panel.
 
-The engine must hold the active file: with the external engine, no engine (`IDEIL_ENGINE=off`),
-or a tab without one (read-only, not Lean) the run is refused with a message. The engine's own
+The engine must hold the active file: with no engine (`IDEIL_ENGINE=off`) or a tab without one
+(read-only, not Lean) the run is refused with a message; the external engine runs the commands
+through lean-beam's `runAt` and, on a server without Beam, answers what it needs. The engine's own
 answers for a file still elaborating (`scratchNotReadyMsg`) or a runaway `#eval`
 (`scratchTimeoutMsg`: the task keeps running; the supervised worker's stuck rule or Ctrl-R end
 it) arrive as `✗` rows.
@@ -41,9 +42,6 @@ open Ideil.Core Ideil.Term
 
 namespace RunScratch
 
-/-- The refusal with the external engine. -/
-def needsEngineMsg : String :=
-    "Scratchpad needs the embedded or supervised engine (IDEIL_ENGINE=embedded)"
 /-- The refusal with the engine off (`IDEIL_ENGINE=off`). -/
 def engineOffMsg : String :=
     "The engine is off: the scratchpad needs the embedded or supervised engine"
@@ -82,7 +80,6 @@ def scratchBlocked? (s : State) : Option String :=
   if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
     some RunScratch.needsLeanTabMsg
   else if s.engineLabel.startsWith "engine:" then some RunScratch.engineOffMsg
-  else if s.engineLabel.startsWith "external" then some RunScratch.needsEngineMsg
   else none
 
 /-- Show the Scratchpad tab and give it the focus; the history file is read the first time. -/

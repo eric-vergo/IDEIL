@@ -45,8 +45,8 @@ switched off for this server. -/
 def serverLacks (feature server method : String) : String :=
   s!"{feature} is not available: {server} does not answer {method}"
 
-/-- The features only IDEiL's own engine has (it elaborates in IDEiL's own process); the decision
-file `docs/decisions/WP7-EN3-navigation.md` lists why each has no LSP counterpart. -/
+/-- The features only IDEiL's own engine has: each needs the elaborator's environments or info trees
+in IDEiL's own process, which Lean's language server keeps to itself. -/
 def ownEngineOnly : Array String :=
   #["Kernel replay (lean4lean)", "Verify", "Declaration status", "Comparator: Audit",
     "Hover in the goals", "Goal spans"]

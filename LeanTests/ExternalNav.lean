@@ -212,7 +212,8 @@ def switchedOff (check : Check) : IO Unit := do
     let defs ← eng.definitionAt ⟨0, 4⟩
     eng.shutdown
     let hovers := (← LeanTests.R6B3Client.logLines log).filter (· == "textDocument/hover")
-    let want := "Hover is not available: the Lean server of v4.0.0 does not answer textDocument/hover"
+    let want :=
+      "Hover is not available: the Lean server of v4.0.0 does not answer textDocument/hover"
     check "external nav: a request the server lacks switches its feature off, with its message"
       (first == want && second == want) s!"{first} / {second}"
     check "external nav: one note for the message line, and the server is not asked again"

@@ -39,6 +39,8 @@ tag := "api-Ideil.UI.EngineBridge.Requests-defs"
 
 {apiDecl Ideil.UI.EngineBridge.uiLocation}
 
-{apiDecl Ideil.UI.EngineBridge.unavailableAnswer}
+{apiDecl Ideil.UI.EngineBridge.serverRefsOf}
+
+{apiDecl Ideil.UI.EngineBridge.unavailableUpdate}
 
 {apiDecl Ideil.UI.EngineBridge.startNav}

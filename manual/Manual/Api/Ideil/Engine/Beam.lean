@@ -23,6 +23,13 @@ shortTitle := "Engine.Beam"
 
 {apiModule Ideil.Engine.Beam}
 
+# Types
+%%%
+tag := "api-Ideil.Engine.Beam-types"
+%%%
+
+{apiDecl Ideil.Engine.Beam.SorrySite}
+
 # Definitions
 %%%
 tag := "api-Ideil.Engine.Beam-defs"
@@ -53,5 +60,27 @@ tag := "api-Ideil.Engine.Beam-defs"
 {apiDecl Ideil.Engine.Beam.goalsOfJson?}
 
 {apiDecl Ideil.Engine.Beam.goalsPrev}
+
+{apiDecl Ideil.Engine.Beam.markRemoved}
+
+{apiDecl Ideil.Engine.Beam.goalsAfter}
+
+{apiDecl Ideil.Engine.Beam.goalsStructuredAt}
+
+{apiDecl Ideil.Engine.Beam.sorrySitesOfJson}
+
+{apiDecl Ideil.Engine.Beam.sorrySites}
+
+{apiDecl Ideil.Engine.Beam.runAt}
+
+{apiDecl Ideil.Engine.Beam.runMessages}
+
+{apiDecl Ideil.Engine.Beam.suggestionsOf}
+
+{apiDecl Ideil.Engine.Beam.exactActionsAt}
+
+{apiDecl Ideil.Engine.Beam.scratchCommands}
+
+{apiDecl Ideil.Engine.Beam.evalScratch}
 
 {apiDecl Ideil.Engine.Beam.extend}
