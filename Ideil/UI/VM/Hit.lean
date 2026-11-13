@@ -176,6 +176,7 @@ event stands for the row after it. Asked of the surface that answers the point. 
 def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Bool :=
   match h.surfaceAt? x y strict with
   | some .pick => PxPick.nextRow? h.s x y h.l
+  | some .side => PxSide.nextRow? h.s x y h.l
   | _ => false
 
 /-- The grid cell a pointer at (x, y) stands for (`strict`: a press). No cell: `none` in a gap,

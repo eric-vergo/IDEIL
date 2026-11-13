@@ -176,13 +176,21 @@ structure Row where
   input : Bool := false
 deriving Inhabited
 
-/-- The rows the reducer's side bar shows (`FileTree.draw`'s rows and the OUTLINE section). -/
-def rows (s : State) (l : Layout) : Array Row := Id.run do
+/-- The tree's rows in the side bar (those over the OUTLINE section). -/
+def treeRows (s : State) (l : Layout) : Nat :=
+  l.sidebar.h - min l.sidebar.h (Chrome.outlineRect s l).h
+
+/-- The points of the tree's first row scrolled out above it (`FileTree.scrollSub`; 0 while the
+inline name input is open, which shows whole rows). -/
+def treeSub (s : State) : Nat :=
+  if s.pxGeom.isNone || s.treeInline?.isSome then 0 else s.tree.scrollSub
+
+/-- The tree's display rows `r0` to `r0 + count - 1` (0: the first row shown), as
+`FileTree.draw` shows them, with the inline name input on its row. -/
+def treeRowsFrom (s : State) (r0 count : Nat) : Array Row := Id.run do
   let th := s.theme
   let t := s.tree
   let fg := s.theme.fgOr .sidebarFg th.editor.fg
-  let orc := Chrome.outlineRect s l
-  let treeH := l.sidebar.h - orc.h
   let abs := fun (q : System.FilePath) => Ideil.Core.Path.absOf q s.tree.cwd
   let dirty := s.allDocs.filterMap fun d => if d.doc.dirty then some (abs d.doc.path) else none
   let activeP := abs s.doc.path
@@ -191,7 +199,7 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
   -- the inline name input (on its row, or a row inserted under its folder)
   let ti? := s.treeInline?
   let query := match s.overlay with | some (.quickPick q) => q.query | _ => ""
-  for r in [0:treeH] do
+  for r in [r0:r0 + count] do
     let i := t.scroll + r -
       (match ti? with | some ti => if ti.inserted && r > ti.row then 1 else 0 | none => 0)
     if let some ti := ti? then
@@ -237,6 +245,19 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
                           label := n.name, fg := lfg, right, rightFg := rfg,
                           selected := s.focus == Focus.sidebar && i == t.sel,
                             active := !n.isDir && n.path == activeP }
+  return out
+
+/-- The row after the tree's shown rows, shown in part under them while the tree is scrolled by
+part of a row (`treeSub`); `none` at rest. -/
+def treeAfter? (s : State) (l : Layout) : Option Row :=
+  if treeSub s == 0 then none else (treeRowsFrom s (treeRows s l) 1)[0]?
+
+/-- The rows the reducer's side bar shows (`FileTree.draw`'s rows and the OUTLINE section). -/
+def rows (s : State) (l : Layout) : Array Row := Id.run do
+  let th := s.theme
+  let fg := s.theme.fgOr .sidebarFg th.editor.fg
+  let orc := Chrome.outlineRect s l
+  let mut out := treeRowsFrom s 0 (treeRows s l)
   -- the OUTLINE section
   if !orc.isEmpty then
     out := out.push
@@ -269,7 +290,7 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
   return out
 
 /-- Modern UI's pane headers are 28 high (`applyPaneHeaderSize`), list rows 22. -/
-def headerH : Nat := 28
+def headerH : Nat := FileTree.headerPt
 
 /-- The point rectangle of row `k` given the rows' header flags (a header 28 high). -/
 def rowRectH (p : PxLayout) (hdr : Array Bool) (k : Nat) : PxRect := Id.run do
@@ -277,6 +298,24 @@ def rowRectH (p : PxLayout) (hdr : Array Bool) (k : Nat) : PxRect := Id.run do
   for j in [0:k] do y := y + (if hdr.getD j false then headerH else VsM.rowH)
   return ⟨p.sidebar.x + 1, y, p.sidebar.w - min p.sidebar.w 2,
     if hdr.getD k false then headerH else VsM.rowH⟩
+
+/-- The rectangle row `k` of `rows` is drawn at: the tree's `n` rows moved up by `sub` points (the
+part of a row the tree is scrolled by), the OUTLINE section's at their place. -/
+def drawnRect (p : PxLayout) (hdr : Array Bool) (n sub k : Nat) : PxRect :=
+  let r := rowRectH p hdr k
+  if k < n then { r with y := r.y - min r.y sub } else r
+
+/-- The rectangle of the row after the tree's `n` rows (`treeAfter?`, a header when `header`),
+moved up by `sub` points. -/
+def afterRect (p : PxLayout) (hdr : Array Bool) (n sub : Nat) (header : Bool) : PxRect :=
+  let r := rowRectH p hdr n
+  { r with y := r.y - min r.y sub, h := if header then headerH else VsM.rowH }
+
+/-- The tree's whole rows in points: the tree's rows are clipped to it while scrolled. -/
+def treeRect (p : PxLayout) (hdr : Array Bool) (n : Nat) : PxRect :=
+  let top := (rowRectH p hdr 0).y
+  let r := rowRectH p hdr n
+  ⟨p.sidebar.x, top, p.sidebar.w, r.y - min r.y top⟩
 
 /-- The rows' header flags of the frame. -/
 def headerFlags (s : State) (l : Layout := layout s) : Array Bool := (rows s l).map (·.header)
@@ -412,9 +451,21 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
     s.theme.bgOr .listActiveSel th.tabActiveBg else s.theme.bgOr .listInactiveSel th.tabActiveBg
   out := out.push
     (.clip p.sidebar.x (tr.y + tr.h) p.sidebar.w (p.sidebar.h - min p.sidebar.h (tr.h + 2)))
-  for k in [0:rs.size] do
-    let r := rs[k]!
-    let rr := rowRectH p hdr k
+  -- the rows as drawn: the tree's moved up by the part of a row it is scrolled by, with the row
+  -- after them shown in part, all cut at the tree's whole rows; then the OUTLINE section's
+  let n := treeRows s l
+  let sub := treeSub s
+  let after := (treeAfter? s l).map fun r => (r, afterRect p hdr n sub r.header)
+  let drawn : Array (Row × PxRect) :=
+    (rs.extract 0 n).mapIdx (fun k r => (r, drawnRect p hdr n sub k)) ++ after.toArray ++
+      (rs.extract n rs.size).mapIdx fun k r => (r, rowRectH p hdr (n + k))
+  let nt := n + after.toArray.size
+  for k in [0:drawn.size] do
+    let (r, rr) := drawn[k]!
+    if sub > 0 && k == 0 then
+      let tc := treeRect p hdr n
+      out := out.push (.clip tc.x tc.y tc.w tc.h)
+    if sub > 0 && k == nt then out := out.push .unclip
     let rowHov := PxIcons.hovered s rr && !r.label.isEmpty
     -- a header's top line inset 4 each side (`.pane-header:before`), its hover r4
     if r.header && k > 0 then
@@ -473,7 +524,7 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
     -- Code's view messages wrap
     let msg :=
       r.icon.isNone && r.twistie.isNone && !r.header && m.widthPt r.size r.weight r.label > room &&
-      (rs[k + 1]?.any (·.label.isEmpty))
+      (drawn[k + 1]?.any (·.1.label.isEmpty))
     if msg then
       let ws := r.label.splitOn " "
       let mut first := ""
@@ -493,6 +544,7 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
       out := out.push
         (.text (rr.x + rr.w - rightW) (rr.y + (rr.h - min rr.h (m.lineBox 12)) / 2) r.right 12
           r.rightFg)
+  if sub > 0 && nt == drawn.size then out := out.push .unclip
   -- the input's validation message over the rows under it
   if let some k := rs.findIdx? (·.input) then
     let rr := rowRectH p hdr k
@@ -518,6 +570,28 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   | some p => activityOps s p ++ sidebarOps s p l
   | none => #[]
 
+/-- The column of the side bar's cell under point `x`. -/
+def sideCol (l : Layout) (p : PxLayout) (x : Nat) : Nat :=
+  min (l.sidebar.x + l.sidebar.w - min (l.sidebar.x + l.sidebar.w) 3)
+    ((x - min x (p.sidebar.x + 1)) * 100 / max p.geom.cellW 1 + l.sidebar.x)
+
+/-- The tree's drawn row under a point while the tree is scrolled by part of a row (`treeSub`):
+its index from 0 (the first row shown; the tree's row count for the row after them, shown in
+part); `none` at rest or outside the tree's whole rows. -/
+def treeRowAt? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) (x y : Nat) :
+    Option Nat := Id.run do
+  let sub := treeSub s
+  let n := treeRows s l
+  if sub == 0 || !(treeRect p hdr n).contains x y then return none
+  let afterHdr := (treeAfter? s l).any (·.header)
+  let yy := y + sub
+  let mut y0 := (rowRectH p hdr 0).y
+  for k in [0:n + 1] do
+    let h := if (if k < n then hdr.getD k false else afterHdr) then headerH else VsM.rowH
+    if yy < y0 + h then return some k
+    y0 := y0 + h
+  return some n
+
 /-- The cell a point in the side bar card stands for: its row's cell (the column by x; the Open
 Folder button its cell), the title or the empty rows `(cols, rows)`: no cell. `none` outside the
 card. -/
@@ -530,6 +604,10 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool :
     return (l.sidebar.x + 2, l.sidebar.y)
   let top := p.sidebar.y + 1 + VsM.paneTitleH
   if y < top then return nowhere
+  -- the tree scrolled by part of a row: the drawn row under the point (the row shown in part
+  -- under its whole rows stands for the last one's cell, `nextRow?`)
+  if let some k := treeRowAt? s l p hdr x y then
+    return (sideCol l p x, l.sidebar.y + min k (treeRows s l - min (treeRows s l) 1))
   -- the rows' heights (headers 28)
   let mut k := 0
   let mut y0 := top
@@ -539,9 +617,15 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool :
     y0 := y0 + h
     k := k + 1
   if k ≥ l.sidebar.h then return nowhere
-  let col := min (l.sidebar.x + l.sidebar.w - min (l.sidebar.x + l.sidebar.w) 3)
-    ((x - min x (p.sidebar.x + 1)) * 100 / max p.geom.cellW 1 + l.sidebar.x)
-  return (col, l.sidebar.y + k)
+  return (sideCol l p x, l.sidebar.y + k)
+
+/-- Whether a point is on the row after the tree's whole rows, shown in part while the tree is
+scrolled by part of a row (the event stands for the row after the cell `cellAt?` gives). -/
+def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool := headerFlags s l) :
+    Bool :=
+  match l.px with
+  | some p => treeRowAt? s l p hdr x y == some (treeRows s l)
+  | none => false
 
 /-- What a press at a point of the activity bar or the side bar's title does. -/
 inductive Act
@@ -600,7 +684,8 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     out := out.push
       (if kind ==
         "section" then
-        ("section:outline", rowRectH p hdr k) else (s!"{kind}:{n}", rowRectH p hdr k))
+        ("section:outline", rowRectH p hdr k) else
+          (s!"{kind}:{n}", drawnRect p hdr treeH (treeSub s) k))
   if s.tree.root.toString.isEmpty then out := out.push ("side.openFolder", sidebarOps.openButton p)
   return out
 

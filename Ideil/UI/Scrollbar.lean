@@ -170,7 +170,7 @@ def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
     let l := layout s
     let vis := l.sidebar.h - min l.sidebar.h (Chrome.outlineRows s l)
     let n := s.tree.rows.size
-    { s with tree := { s.tree with scroll := min top (n - min n vis) } }
+    { s with tree := { s.tree with scroll := min top (n - min n vis), scrollSub := 0 } }
   | .infoview => s.setInfo (s.infoState.scrollBy s.infoWidth s.infoBodyRows fun _ mx => min top mx)
   | .panel =>
     let body := s.panelBodyRows
