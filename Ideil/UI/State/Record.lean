@@ -155,6 +155,8 @@ structure CodeSiteView where
   revealing : Bool := false
   /-- The waiting open asked for the generated site even if there is a Verso blueprint. -/
   forced : Bool := false
+  /-- Tabs reloaded after a generation whose scroll position is put back on their next load. -/
+  restore : Array Nat := #[]
 deriving Repr, BEq, Inhabited
 -- BP4 end
 

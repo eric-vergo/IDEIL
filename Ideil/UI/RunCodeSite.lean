@@ -176,7 +176,8 @@ def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (me
   | some o => (s.withCode { v with pending? := none, forced := false }).serveCodeSite dir o
   | none =>
     -- generated again in the background: the tabs that show it reload where they were
-    (s, #[.redraw] ++ s.codeSiteTabs.map fun w =>
+    let tabs := s.codeSiteTabs
+    (s.withCode { s.codeSite with restore := tabs.map (·.id) }, #[.redraw] ++ tabs.map fun w =>
       .io (.webTabEval w.id "keep-reload" RunBlueprintFresh.keepReloadJs))
 
 /-- Reveal in Blueprint in the generated site: the node of the declaration at the cursor. -/
@@ -226,6 +227,11 @@ def codeSiteKick (s : State) (e : Ideil.Term.Event) : State × Array Cmd := Id.r
     out := out.push (.io (.codeSiteCheck s.codeRoot))
   if s.codeSite.buildSeen != running then
     s := s.withCode { s.codeView with buildSeen := running }
+  -- a tab reloaded after a generation: back to where it was
+  if let .app (.webEvent "done" id _) := e then
+    if s.codeSite.restore.contains id then
+      s := s.withCode { s.codeSite with restore := s.codeSite.restore.filter (· != id) }
+      out := out.push (.io (.webTabEval id "restore-scroll" RunBlueprintFresh.restoreJs))
   return (s, out)
 
 end State

@@ -155,6 +155,13 @@ private def reducer (check : Check) : IO Unit := do
   let (_, cr) := evs g [.app (.codeSiteDone "/w/proj" true false "done" (some siteDir))]
   check "codesite generated again: the site's tabs reload where they were"
     (hasJob cr fun | .webTabEval _ t _ => t == "keep-reload" | _ => false) s!"{repr cr}"
+  let (r2, _) := evs g [.app (.codeSiteDone "/w/proj" true false "done" (some siteDir))]
+  let tabId := (r2.codeSiteTabs[0]?.map (·.id)).getD 0
+  let (_, cl) := evs r2 [.app (.webEvent "done" tabId "")]
+  check "codesite reloaded tab: its scroll put back; the Verso blueprint's banner is not drawn on it"
+    ((hasJob cl fun | .webTabEval _ t _ => t == "restore-scroll" | _ => false) &&
+      !(hasJob cl fun | .webTabEval _ t _ => t.startsWith "banner-" | _ => false) &&
+      r2.bpTabs.isEmpty) s!"{repr cl}"
   -- a Lake build's end while shown asks whether it is stale
   let building := { shown with build := { shown.build with data := { running := true } } }
   let (b1, _) := evs building [.tick 1]
