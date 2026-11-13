@@ -49,4 +49,6 @@ tag := "api-Ideil.UI.BuildPanel-defs"
 
 {apiDecl Ideil.UI.BuildPanel.firstLine}
 
+{apiDecl Ideil.UI.BuildPanel.subShown}
+
 {apiDecl Ideil.UI.BuildPanel.draw}

@@ -283,6 +283,21 @@ regenerate the Lean file and the goldens); update the version, commit and date h
   (rounded half up, as `Math.round`) instead of floating point; no DOM, sash enablement or Alt-drag.
 - Ships in: `ideil` / `ideil-gui` (compiled).
 <!-- FE8 end -->
+<!-- FE17 begin -->
+- Modules: `Ideil/UI/SmoothScroll.lean`, `Ideil/UI/RunSmooth.lean` (smooth scrolling: the ease of a scroll
+  to its target, which inputs are eased).
+- Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
+  `src/vs/base/common/scrollable.ts` (`SmoothScrollingOperation`, `createEaseOutCubic`, `createComposed`,
+  `setScrollPositionSmooth`'s combine; 125 ms, a composed ease over 2.5 views, its cut at 0.33) and
+  `src/vs/base/browser/ui/scrollbar/scrollableElement.ts` (`mouseWheelSmoothScroll`,
+  `isPhysicalMouseWheel`); checked against the shipped VS Code 1.145.3 (session `smoothobs` of the parity
+  harness: `docs/decisions/WP7-FE17-smooth-scrolling.md`).
+- Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
+  `vendor/vscode-theme/LICENSE`, the same MIT text).
+- Modifications: logic ported, not text; integer positions (whole points from the start), the ease of the
+  surfaces other than the editor posted as wheel events of whole points through each surface's own arm.
+- Ships in: `ideil-gui` (compiled).
+<!-- FE17 end -->
 
 ## Codicons (VS Code icon font)
 

@@ -405,10 +405,26 @@ def scrollPaneBy (s : State) (p : Focus) (f : Nat → Nat → Nat) : State :=
     let v := f cur mx
     -- back at the tail with no selected entry: follow new output again
     { s with
-      build := { s.build with scroll := if v ≥ mx && s.build.sel.isNone then none else some v } }
+      build := { s.build with scroll := if v ≥ mx && s.build.sel.isNone then none else some v,
+                              scrollSub := 0 } }
   | .editor =>
     let mx := s.buf.lineCount - 1
     s.setScrollLine (f s.scrollLine mx)
+
+/-- The build output moved by `d` points (+ down) with pixel chrome, as VS Code's Output view
+scrolls by pixels: its first line and the part of it scrolled out (`BuildPanel.scrollSub`, in
+hundredths of a point over lines of the cell height) moved by `RowScroll.move`, kept between the
+top and the first line of the last page; back there with no selected entry it follows new output
+again. -/
+def buildScrollByPt (s : State) (d : Int) : State :=
+  let (body, cur) := s.panelView
+  let n := s.build.data.lines.size
+  let mx := n - min body n
+  let ch := s.rowHund
+  let (t, sub) := RowScroll.move (fun _ => ch) mx cur (s.build.subShown body) (d * 100)
+  let follow := t ≥ mx && s.build.sel.isNone
+  { s with build := { s.build with scroll := if follow then none else some t,
+                                   scrollSub := if follow then 0 else sub } }
 
 /-- Move by `d` rows (negative = up), clamped to `[0, max]`. -/
 def stepBy (d : Int) (cur mx : Nat) : Nat := min mx (Int.toNat (Int.ofNat cur + d))
@@ -763,6 +779,14 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
       else
         let (d, s) := s.wheelRows sf m s.wheelUnit
         (s.scrollPaneBy .infoview fun cur mx => wheelTo cur d mx, #[])
+    -- the build output with pixel chrome by points (VS Code's Output view)
+    | some (.panel, sf) =>
+      if s.pxGeom.isSome && s.panel.tab == .build then
+        let (d, s) := s.wheelRows sf m Wheel.unitsPerPt
+        (s.buildScrollByPt d, #[])
+      else
+        let (d, s) := s.wheelRows sf m s.wheelUnit
+        (s.scrollPaneBy .panel fun cur mx => wheelTo cur d mx, #[])
     | some (p, sf) =>
       let (d, s) := s.wheelRows sf m s.wheelUnit
       (s.scrollPaneBy p fun cur mx => wheelTo cur d mx, #[])

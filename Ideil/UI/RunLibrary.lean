@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Library
+import Ideil.UI.PxLibrary
 import Ideil.UI.RunHelp
 import Ideil.UI.RunWorkspace
 import Ideil.UI.TrustPrompt
@@ -236,7 +237,11 @@ def libraryMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.cur.kind != .library || s.overlay.isSome || s.mode != .normal then none else
   let l := layout s
   let a := Library.area l
-  if !a.contains m.col m.row then none else
+  -- the wheel anywhere on the pixel page (a point between its rows has no cell), as on Welcome
+  let onPage := match m.kind, m.pt with
+    | .wheelUp, some (x, y) | .wheelDown, some (x, y) => (PxLibrary.area? s l).any (·.contains x y)
+    | _, _ => false
+  if !onPage && !a.contains m.col m.row then none else
   let s := { s with focus := .editor }
   match m.kind with
   | .press =>
@@ -250,10 +255,20 @@ def libraryMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .wheelUp | .wheelDown =>
     let rs := Library.rows s.library
     let mx := rs.size - min rs.size a.h
+    let sel := (Library.selected? s).getD 0
+    -- with pixel chrome by points over the rows' heights (`PxLibrary.scrollH`: the page scrolls
+    -- as one, its top margin with it, down to its last row at the bottom), as the Welcome page
+    match PxLibrary.area? s l with
+    | some r =>
+      let (d, s) := s.wheelRows .library m Wheel.unitsPerPt
+      let hs := PxLibrary.scrollH rs
+      let (mx, mxSub) := RowScroll.maxOf hs rs.size r.h
+      let (t, sub) := RowScroll.move hs mx (Library.top s a.h) (Library.subShown s a.h) d mxSub
+      some ({ s with library := { s.library with top? := some (t, sel), sub } }, #[])
+    | none =>
     let (d, s) := s.wheelRows .library m (s.wheelUnit (some Library.rowPt))
     let t := wheelTo (Library.top s a.h) d mx
-    some ({ s with library := { s.library with
-      top? := some (t, (Library.selected? s).getD 0) } }, #[])
+    some ({ s with library := { s.library with top? := some (t, sel), sub := 0 } }, #[])
   | _ => some (s, #[])
 
 end State

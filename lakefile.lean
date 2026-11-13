@@ -816,6 +816,9 @@ test_libs
   -- FE13 begin
   | PaneScrollTests PaneScroll  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
+  -- FE17 begin
+  | SmoothScrollTests SmoothScroll  -- the smooth-scrolling setting and its eases
+  -- FE17 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio

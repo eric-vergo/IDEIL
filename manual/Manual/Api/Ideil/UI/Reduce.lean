@@ -103,6 +103,8 @@ tag := "api-Ideil.UI.Reduce-defs"
 
 {apiDecl Ideil.UI.State.scrollPaneBy}
 
+{apiDecl Ideil.UI.State.buildScrollByPt}
+
 {apiDecl Ideil.UI.State.stepBy}
 
 {apiDecl Ideil.UI.State.panePage}
