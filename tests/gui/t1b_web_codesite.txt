@@ -4,9 +4,12 @@
 # probe declaration @NODE@ with its file @FILE@ and short name @SHORT@, and keeps the `#FRESH` lines for the project
 # whose freshness is checked (an edit of @FILE@, a Lake build). An APFS clone of the built project, the clone
 # trusted (IDEIL_TRUST), the generator named by IDEIL_BLUEPRINT_GENERATOR.
-# The site is generated, served and opened; it says what it is; the graph has the project's nodes; the probe's node
-# view shows its Lean side alone, its editor link opens the declaration, and the tab is still on the view after
-# going back; after an edit and a build the page gets the out-of-date banner and reloads with the new declaration.
+# The site is generated, served and opened; it says what it is; the graph has the project's nodes, drawn from the
+# layout computed when the site was generated; the probe's node view shows its Lean side alone, its editor link
+# opens the declaration, and the tab is still on the view after going back; the view's Neighbourhood link opens the
+# probe's ego view, whose hop count can be raised; the search box finds the probe by name and opens its module's
+# page, where a constant in the probe's highlighted source excerpt shows its hover; after an edit and a build the
+# graph page gets the out-of-date banner and reloads with the new declaration.
 resize 1440 900 pt
 wait 1500
 @OPEN@
@@ -20,6 +23,7 @@ expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').leng
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
 expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+expect 60000 page 1 attr data-bp-graph-layout-source .bp_graph_canvas = build
 # the probe's graph node and the view that has it, found once (the graph data is large)
 web 1 eval (window.__cs=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})(), window.__cs[0])
 expect 60000 page 1 js Array.isArray(window.__cs) = true
@@ -40,6 +44,30 @@ key C-End
 key C-1
 expect 10000 kind = web 1
 expect page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @NODE@
+# the probe's neighbourhood: its ego view from the node view, then with two hops
+web 1 click .bp_graph_preview .bp_node_view a.bp_node_view_ego
+expect 60000 page 1 js document.querySelector('.bp_graph_view_select').value = ego
+expect 60000 page 1 count .bp_graph_canvas svg g.node.bp_graph_ego_center = 1
+expect page 1 url ~ #ego=
+web 1 eval (()=>{const s=document.querySelector('.bp_graph_ego_hops');s.value='2';s.dispatchEvent(new Event('change',{bubbles:true}));return s.value})()
+expect 60000 page 1 url ~ k=2
+expect 60000 page 1 count .bp_graph_canvas svg g.node.bp_graph_ego_center = 1
+shot codesite_@NAME@_ego.png
+# the search box: the probe by its name; its result opens the probe on its module's page
+web 1 eval (()=>{const b=document.getElementById('cb1-input');b.focus();b.textContent='@NODE@';b.dispatchEvent(new InputEvent('input',{bubbles:true}));return b.textContent})()
+expect 20000 page 1 js [...document.querySelectorAll('#cb1-listbox [role=option]')].some(o=>o.textContent.includes('@NODE@')&&o.textContent.includes('Documentation')) = true
+web 1 click #cb1-listbox [role=option]
+expect 20000 page 1 url ~ @SHORT@
+expect 20000 page 1 js document.querySelectorAll('.bp_plain_decl_source .const.token[data-verso-hover]').length>0 = true
+# a constant in the probe's source excerpt shows its hover (signature and docstring from the build)
+web 1 eval (()=>{let n=document.getElementById(decodeURIComponent(location.hash.slice(1)));while(n&&!(n.querySelector&&n.querySelector('details.bp_plain_decl_source')))n=n.nextElementSibling;const d=n.querySelector('details.bp_plain_decl_source');for(let p=d;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;const c=d.querySelector('.const.token[data-verso-hover]');window.__csHover=c.textContent.trim();c.scrollIntoView({block:'center'});c.dispatchEvent(new MouseEvent('mouseenter'));c.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));return window.__csHover})()
+expect 20000 page 1 js document.querySelectorAll('.tippy-box').length>0 = true
+expect page 1 js document.querySelector('.tippy-box').textContent.includes(window.__csHover) = true
+shot codesite_@NAME@_hover.png
+# back on the graph page
+web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
 #FRESH # an edit and a Lake build: the site is out of date, generated again, and the page reloads with it
 #FRESH key C-2
 #FRESH expect 10000 file ~ @FILE@

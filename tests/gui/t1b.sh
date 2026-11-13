@@ -7,7 +7,7 @@
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview stats fresh
 #        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
 #        recover-nohome bidi books library (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh);
-#        codesite (not in the default: it clones and builds real projects)
+#        codesite (not in the default: it clones real built projects; its row in scripts/accept.sh)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -160,8 +160,10 @@ PY
       done ;;
     # BP13 end
     # BP4 begin
-    codesite)  # the blueprint site generated from a project's build (WebKit): generated, served and opened, the graph,
-      # a node view with Lean alone, its editor link and back; on the Rokicki copy an edit and a Lake build make it
+    codesite)  # the blueprint site generated from a project's build (WebKit): generated, served and opened, the graph
+      # from its build-time layout, a node view with Lean alone, its editor link and back, the probe's ego view and its
+      # hop count, the search box finding the probe, a hover in its source excerpt; on the Rokicki copy an edit and a
+      # Lake build make it
       # stale, regenerate it and reload the page; a restricted folder gets the trust prompt and no site. Each project
       # is an APFS clone of a built one, trusted (IDEIL_TRUST); the generator is IDEIL_BLUEPRINT_GENERATOR (default
       # the clone's own VersoBlueprint build, else the Rokicki project's). T1B_CODESITE_PROJECTS (default /tmp/rok5

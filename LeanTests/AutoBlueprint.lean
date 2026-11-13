@@ -169,6 +169,23 @@ def fixture (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
     (sorryE.any fun e => e.source == "AutoBpFix/Sorry.lean" &&
       e.refs.any fun r => r.name == "open_question" && r.range.start.line == 5 &&
         r.parent == some "uses_open") s!"{repr (sorryE.map (·.refs))}"
+  -- the source excerpts' highlighting: what each declaration's source mentions, and the hovers
+  ck check "autobp occurrences: the declaration's own name and the constants its source mentions"
+    ((node? es "Tree.size_pos").any fun n =>
+      n.occurrences.any (fun o => o.name == `Tree.size_pos && o.isDef) &&
+        n.occurrences.any (fun o => o.name == `Tree.size && !o.isDef) &&
+        n.occurrences.any (fun o => o.name == `Tree) &&
+        n.occurrences.all fun o => n.range.any fun r => r.start.line ≤ o.range.start.line &&
+          o.range.start.line ≤ r.end.line) s!"{repr ((node? es "Tree.size_pos").map (·.occurrences))}"
+  let basicE := es.find? (·.module == `AutoBpFix.Basic)
+  ck check "autobp hovers: each mentioned constant once, with its signature and docstring"
+    (basicE.any fun e =>
+      let hs := e.data.hovers
+      hs.any (fun h => h.name == `Tree.size && (h.signature.splitOn "Tree → Nat").length > 1 &&
+          h.doc.any (·.startsWith "The number of nodes and leaves.")) &&
+        hs.any (fun h => h.name == `Nat) &&
+        (hs.map (·.name.toString)).toList.eraseDups.length == hs.size)
+    s!"{repr (basicE.map (·.data.hovers.map (·.name)))}"
   let pdir := projectDir cache (← ConfigDir.canonical proj.toString)
   let index ← ConfigDir.readText? (pdir / "index.json")
   ck check "autobp cache: index and module files written"
@@ -209,7 +226,8 @@ def fixture (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
       (· < ·)
     ck check s!"autobp script route under {t}: the same declarations and statuses"
       (ok && st.ok && st.route == s!"lean --run ({t})" && namesT == names &&
-        statusOf et "open_question" == "sorry-here" && uses et "first" "two_ne" "proof")
+        statusOf et "open_question" == "sorry-here" && uses et "first" "two_ne" "proof" &&
+        (node? et "Tree.size_pos").any (·.occurrences.any (·.name == `Tree.size)))
       s!"{repr st} {namesT}"
 
 end LeanTests.AutoBlueprint
