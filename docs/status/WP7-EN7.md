@@ -32,7 +32,12 @@ the task brief (owner's decision 55; QA10-EN5b-02).
       (`IDEIL-wt-en7-base` at 378e6eaa, parent-compatible copy): options and threads checks FAIL.
 - [x] 5. `scripts/elab-parity.sh`: leansrv (server options + project options) is the baseline and the
       gate's; plain lean the second column; RSS in the gate; `parity.py` reads `ratio-plain`.
-- [ ] 6. Large-file gate run (wall, RSS) under the lock; memory decision file; docs; quick gate; merge.
+- [x] 6. Large files against lean with the server's and the project's options (load 13-45): wall
+      1.05 / 0.88 / 0.78, RSS 1.00 / 1.00 / 1.00, ZetaAppendix CPU 0.82, diagnostics the same.
+- [x] 7. Precompiled projects start from the record when the engine cannot load plugins (EN5b revisited).
+- [x] 8. Docs: decision file `WP7-EN7-worker-memory.md`, Engine chapter, BUGS (QA10-EN7-01..03,
+      QA10-EN5b-02 fixed in part), FEATURES, PURITY, parity table M11, EN5 and EN5b notes, API pages.
+- [x] 9. Quick gate: QA PASS (quick, 711s) on the merged head (main `f5621a3a`).
+- [x] 10. Copies, scratch, the parent worktree removed.
 
-Scratch: `/tmp/en7-scratch/` (helpers, prototype, logs), `/tmp/pnt7-en7`, `/tmp/rok5-en7`, worktree
-`/Users/eric/Github/IDEIL-wt-en7-base` (parent commit; remove at the end).
+Scratch: all removed.
