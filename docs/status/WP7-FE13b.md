@@ -45,6 +45,13 @@ FE13, LB3 merged). Model: Opus. Spec: the task brief; decisions 78 and 85. Decis
   passed on their retries (load-bound timing checks). An earlier run failed `docs` and `proofs` only because
   the worktree's `manual/.lake` and `proofs/.lake` lacked main's new `leantex` package (fetch refused); they
   were APFS-cloned from the main checkout's.
+- Landing round 1: main `374c30a0` merged (`7f466d44`; TH15's composed designer preview). The hit digests
+  written again on the merged tree (only the theme-editor row differs from this branch's file); TH15's
+  window-frame guard (`tests/th/screen-digests.txt`) re-pinned; `ThCompose`'s embed check re-bases a
+  canvas block of the embedded scene (`PxFrame.rebase`, as the frame does) and does not expect the empty
+  tile of a scene whose views are all canvas blocks. `theme_designer.png` re-baselined (`d6d1f782`: the
+  composed preview shows the panel a third high and the cut row); the ten other goldens 0 px.
+  `ideil-gui-test`: 4258 passed, 1 failed (`large file: Document.load …`, timing under load).
 
 ## State
 
