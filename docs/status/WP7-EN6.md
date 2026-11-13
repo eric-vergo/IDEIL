@@ -30,6 +30,20 @@ the owner's decisions 32, 33, 56.
 - [x] 0. Worktree, symlinks, build directories cloned; build green.
 - [x] 1-4. Pool, bridge, stale diagnostics, memory display (`a2797428`).
 - [x] 5a. `ideil-engine-test --document-pool`: 22 passed, 0 failed.
-- [ ] 5b. Parent-commit run of the bridge part.
-- [ ] 6. Measurements.
-- [ ] 7. Docs, gates, merge.
+- [x] 5b. Parent-commit run (throw-away worktree at `a7cd43c9`, the bridge part adapted to the
+      parent's API): fails as expected: another pid on Back, 3.3-3.4 s with `⟳ L1`, diagnostics
+      `1, 0, 1` across the kill, message only `engine error: worker exited (exit code 137)`.
+- [x] 6a. Jump run (`docs/qa/round8/doc-pool/runs/jump-1.txt`, load 8.9-11.4): Back shows
+      ZetaAppendix's own worker, ✓ with its 25 diagnostics, at the first probe 0.3 s after the
+      tab change; ten tab switches and ten split focus changes all reach kept workers.
+- [x] 6b. Memory with 2 / 5 / 10 tabs (`runs/memory-10*.txt`): status bar = ps exactly at 2 and 5.
+- [ ] 6c. 20-file run (`steps/memory.txt`), switch timing (`steps/switch.txt`), kill
+      (`steps/restart.txt`, runner `/tmp/en6-scratch/killwatch.sh`).
+- [x] 7a. Docs: decision file, FEATURES, BUGS, coverage rows, architecture (Engine, UiShell,
+      UiViews), guide (Lean: A Worker per Open File), command reference, API pages.
+- [x] 7b. `ideil-gui-test` 3567 passed 0 failed (WorkspaceTrust included); `t1b.sh trust` PASS.
+- [ ] 7c. Quick gate, main merged.
+
+Scratch outside the repo: `/tmp/pnt7-en6` (copy), `/tmp/en6-scratch/` (runners), `/tmp/en6-*`
+logs, `/tmp/en6-t1b`. Never hold the timing lock with a loop that can fall through: use
+`/tmp/en6-scratch/locked.sh`.

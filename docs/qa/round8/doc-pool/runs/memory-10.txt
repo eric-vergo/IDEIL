@@ -1,0 +1,35 @@
+   2041 expect ok: tab = Rectangle.lean
+   6354 expect ok: engine ~ supervised ✓
+   6362 expect ok: overlay ~ pick
+   6675 expect ok: file ~ Mathlib/Analysis/Complex/CauchyIntegral.lean
+   8677 probe docs	2
+   9069 expect ok: engine ~ supervised ✓
+  69074 probe engine	supervised ✓ (pid 89975, 2 workers) rss=3024M
+  69074 probe workers	2 engine workers, 3024 MB in total: PrimeNumberTheoremAnd/Rectangle.lean  1492 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean  1532 MB
+  69074 probe message	
+  69083 expect ok: overlay ~ pick
+  69397 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/Log/Basic.lean
+  71405 expect ok: overlay ~ pick
+  71713 expect ok: file ~ Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean
+  73723 expect ok: overlay ~ pick
+  74038 expect ok: file ~ Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean
+  76040 probe docs	5
+  76524 expect ok: engine ~ supervised ✓
+ 136530 probe engine	supervised ✓ (pid 95462, 5 workers) rss=7293M
+ 136530 probe workers	5 engine workers, 7293 MB in total: PrimeNumberTheoremAnd/Rectangle.lean  1492 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean  1532 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean  1227 MB (parked), PrimeNumberTheoremAnd/Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean  1434 MB (parked), PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean  1608 MB
+ 136530 probe message	
+ 136544 expect ok: overlay ~ pick
+ 136862 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/Pow/Real.lean
+ 138875 expect ok: overlay ~ pick
+ 139193 expect ok: file ~ Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean
+ 141208 expect ok: overlay ~ pick
+ 141527 expect ok: file ~ Mathlib/Analysis/Complex/LocallyUniformLimit.lean
+ 143551 expect ok: overlay ~ pick
+ 143913 expect ok: file ~ Mathlib/Analysis/Complex/Norm.lean
+ 145922 expect ok: overlay ~ pick
+ 146235 expect ok: file ~ ZetaConj.lean
+ 148239 probe docs	10
+ 156724 expect ok: engine ~ supervised ✓
+ 216724 probe engine	supervised ✓ (pid 2569, 10 workers) rss=14074M
+ 216724 probe workers	10 engine workers, 14074 MB in total: PrimeNumberTheoremAnd/Rectangle.lean  1492 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean  1532 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean  1227 MB (parked), PrimeNumberTheoremAnd/Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean  1434 MB (parked), PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean  1608 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Pow/Real.lean  1228 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean  1225 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/LocallyUniformLimit.lean  1530 MB (parked), PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/Norm.lean  1022 MB (parked), PrimeNumberTheoremAnd/ZetaConj.lean  1776 MB
+ 216724 probe message	

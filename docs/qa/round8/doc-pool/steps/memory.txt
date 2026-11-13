@@ -1,7 +1,8 @@
-# EN6 (document pool): open project files in turn (Go to File…, 2 s apart) in one editor group,
-# as SCALE-PNT's 20-file script does: one worker per opened file, none replaced. At 2, 5 and 10
-# open tabs, once the shown file is checked and the others have had a minute, the engine label
-# and the worker list (`probe workers`) are logged; the runner samples the same workers with ps.
+# EN6 (document pool): SCALE-PNT's 20-file script: Rectangle.lean, then 19 project files opened in
+# turn (Go to File…, 2 s apart) in one editor group, then Rectangle.lean again (its kept worker, no
+# new one). At 2, 5, 10 and 20 open tabs, once the shown file is checked and the others have had a
+# minute, the engine label and the worker list (`probe workers`) are logged; the runner samples the
+# same workers with ps when it sees `probe workers`.
 resize 1440 900 pt
 expect 30000 tab = Rectangle.lean
 expect 600000 engine ~ supervised ✓
@@ -18,7 +19,7 @@ expect 900000 engine ~ supervised ✓
 wait 60000
 probe engine
 probe workers
-probe message
+wait 3000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean
@@ -46,7 +47,7 @@ expect 900000 engine ~ supervised ✓
 wait 60000
 probe engine
 probe workers
-probe message
+wait 3000
 menu Go Go to File…
 expect 5000 overlay ~ pick
 type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Pow/Real.lean
@@ -88,5 +89,93 @@ expect 900000 engine ~ supervised ✓
 wait 60000
 probe engine
 probe workers
-probe message
+wait 3000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/SincKernelErrorBounds.lean
+wait 300
+key Enter
+expect 10000 file ~ SincKernelErrorBounds.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/HoffsteinLockhart.lean
+wait 300
+key Enter
+expect 10000 file ~ HoffsteinLockhart.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Gamma/IntegralBounds.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Gamma/IntegralBounds.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/DivisorIndex.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/Complex/DivisorIndex.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/RiemannZetaValues.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/NumberTheory/LSeries/RiemannZetaValues.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/Asymptotics/Uniformly.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/Asymptotics/Uniformly.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Fourier.lean
+wait 300
+key Enter
+expect 10000 file ~ Fourier.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/ExpGrowth.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Log/ExpGrowth.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/ValueDistribution/LogCounting/Growth.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/Complex/ValueDistribution/LogCounting/Growth.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/GammaBounds.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/GammaBounds.lean
+wait 2000
+# mark: 20 tabs open
+probe docs
+expect 900000 engine ~ supervised ✓
+wait 60000
+probe engine
+probe workers
+wait 3000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Rectangle.lean
+wait 300
+key Enter
+expect 10000 tab = Rectangle.lean
+wait 3000
+probe docs
+probe engine
+probe workers
+wait 3000
 quit
