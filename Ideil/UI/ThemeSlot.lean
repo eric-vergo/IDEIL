@@ -392,7 +392,8 @@ inductive ThemeSlot where
   /-- The terminal panel's text and background where the program leaves the default colours
   (`terminal.foreground`, `terminal.background`). -/
   | terminal
-  /-- The focused terminal panel's block cursor, in the GUI (`terminalCursor.foreground`). -/
+  /-- The focused terminal panel's block cursor, in the GUI with its pixel chrome
+  (`terminalCursor.foreground`). -/
   | terminalCursor
   /-- The terminal panel's selection (`terminal.selectionBackground`). -/
   | terminalSelectionBg
@@ -1203,7 +1204,7 @@ def info : ThemeSlot → Info
   | .gitTreeConflict => ⟨.statusGit, "Git tree", .text, tree, gct⟩
   -- Terminal
   | .terminal => ⟨.terminal, "Terminal", .textFill, [.terminal], gct⟩
-  | .terminalCursor => ⟨.terminal, "Terminal", .mark, [.terminal], gc⟩
+  | .terminalCursor => ⟨.terminal, "Terminal", .mark, [.terminal], g⟩
   | .terminalSelectionBg => ⟨.terminal, "Terminal", .fill, [], gct⟩
   | .ansiBlack => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩
   | .ansiRed => ⟨.terminal, "ANSI colours", .text, ansi, gc⟩

@@ -135,8 +135,8 @@ private def fitCells (row : Array Cell) (w : Nat) : Array Cell := Id.run do
 the emulator's rows at the scroll offset, the text the program leaves in the default colours in
 `terminal.text`, the selection in `terminal.selectionBg` (else the editor's selection colour),
 the `[-N]` marker on the header when scrolled back, the exit line once the shell ended. With
-`block` (the GUI's focused terminal) the cursor is a block in `terminal.cursor` (else the editor's
-cursor colour) over its glyph in the terminal's background. -/
+`block` (the focused terminal with pixel chrome) the cursor is a block in `terminal.cursor` (else
+the editor's cursor colour) over its glyph in the terminal's background. -/
 def draw (scr : Screen) (t : TerminalState) (rc : Rect) (th : Theme) (block : Bool := false) :
     Screen := Id.run do
   if rc.h < 2 || rc.w == 0 then return scr

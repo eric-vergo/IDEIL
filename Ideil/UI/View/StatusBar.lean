@@ -350,7 +350,10 @@ def drawStatus (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     t bar
   for (col, w, piece) in statusPieces t do
     if let some k := statusItemSlot? piece then
-      let st : Style := { s.theme.get k with bold := bar.bold }
+      -- the slot's colours, unreversed; a theme without them keeps the bar's look
+      let ks := s.theme.get k
+      let st : Style := if ks.fg == .default && ks.bg == .default then bar else
+        { fg := ks.fg, bg := ks.bg, bold := bar.bold }
       for x in [col:min (col + w) l.status.w] do
         scr := scr.modifyStyle l.status.y x fun _ => st
   return scr
