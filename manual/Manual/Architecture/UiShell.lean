@@ -111,7 +111,7 @@ disk check, which stats the open files and feeds the results to the reducer's pu
 pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals]) with the editor's environment, and its
 output is read without blocking on every iteration.
 
-**Recovery copies and hot exit.** A copy is never written on the main thread: `writeCopyLater`
+*Recovery copies and hot exit.* A copy is never written on the main thread: `writeCopyLater`
 hands the buffer to a task, which serializes it, puts the header in front
 ({name}`Ideil.UI.Backup`) and writes the copy durably (`Rt.IO.writeDurable`: a temporary name,
 `fcntl(F_FULLFSYNC)` through `c/ideil_flush.c`, a rename, the folder's entry flushed). The tasks

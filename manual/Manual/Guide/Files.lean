@@ -318,7 +318,7 @@ second after you stop typing (three while you type without a pause) after the la
 is written to the disk itself before IDEiL counts it as written (a temporary file, flushed with the
 drive's own cache, then renamed into place), so a power cut never leaves a half-written copy.
 
-**Where the copies are kept.** In your settings folder, in `~/.config/ideil/recover/`, readable by
+*Where the copies are kept.* In your settings folder, in `~/.config/ideil/recover/`, readable by
 you only, never in the folder of the file, so they cannot end up in a repository or a synced
 folder; they stay until the tab is saved, reverted or closed. When IDEiL runs without a settings
 folder (`IDEIL_HOME=off`, or with no home directory), the copies go to your own temporary folder
@@ -326,12 +326,12 @@ instead (`ideil-recover/` in `$TMPDIR`, or in the per-user temporary folder macO
 the shared `/tmp`): they survive a crash of IDEiL, but macOS empties that folder at a restart, so
 they do not survive a restart or a power cut.
 
-**Opening a copy by hand.** A copy written while another folder was open is restored when that
+*Opening a copy by hand.* A copy written while another folder was open is restored when that
 folder is opened. Opening its file from elsewhere says that a recovery copy is there and where it
 is kept; {cmd}[File: Restore from Recovery Copy] then puts its text into the tab, as one unsaved
 change.
 
-**Switching it off.** `IDEIL_RECOVERY=off` keeps no copies (and restores none); quitting with
+*Switching it off.* `IDEIL_RECOVERY=off` keeps no copies (and restores none); quitting with
 unsaved files then asks as before. A file in a folder you have not trusted is restored like any
 other, in restricted mode ({ref "workspace-trust"}[Workspace Trust]): nothing of the folder runs.
 The terminal editor also writes the copies when it is stopped by a signal.
