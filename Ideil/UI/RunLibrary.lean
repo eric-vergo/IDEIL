@@ -164,8 +164,8 @@ def libraryProgressMsg (id phase : String) (pct : Nat) (s : State) : State × Ar
     ({ s with library := { s.library with busy? := some { b with phase, pct } } }, #[.redraw])
   | none => (s, #[])
 
-/-- `AppMsg.libraryDone`: the row shows the new state; a finished Get asks for the new folder's
-trust, whose answer (`libraryTrustChecked`) opens the trust prompt. -/
+/-- `AppMsg.libraryDone`: the row shows the new state; a finished Get or Update asks for the new
+folder's trust, whose answer (`libraryTrustChecked`) opens the trust prompt. -/
 def libraryDoneMsg (id : String) (op : LibraryOp) (ok : Bool) (message : String)
     (inst? : Option LibraryInstalled) (s : State) : State × Array Cmd :=
   let v : LibraryView := s.library
@@ -177,9 +177,14 @@ def libraryDoneMsg (id : String) (op : LibraryOp) (ok : Bool) (message : String)
     | _, true, some i => others.push i
     | _, _, _ => v.scan.installed
   let v := { v with scan := { v.scan with installed } }
+  let title := ((v.item? id).map (·.title)).getD id
+  let message := match op, ok with
+    | .remove, true => s!"Removed {title} from the Library ({message})"
+    | .remove, false => s!"{title} was not removed: {message}"
+    | _, _ => message
   let s := { s with library := v }.withMessage message
   match op, ok, inst? with
-  | .get, true, some i =>
+  | .get, true, some i | .update, true, some i =>
     if i.trust == .restricted then
       ({ s with library := { s.library with trustAsk := i.path } },
         #[.io (.checkTrust i.path false), .redraw])

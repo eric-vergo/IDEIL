@@ -263,7 +263,8 @@ def check (it : LibraryItem) : LibraryItem × Array String := Id.run do
     let why :=
       if it.licence.isEmpty then some "no licence is stated"
       else if !sourceOk it.source then some s!"its source is not an https:// URL: {it.source}"
-      else if !refOk it.ref || !refOk it.commit || !refOk it.updateTag then
+      else if !refOk it.ref || !refOk it.commit ||
+          !refOk ("0".intercalate (it.updateTag.splitOn "{lean}")) then
         some "a ref git would not take as one"
       else none
     if let some w := why then
@@ -331,8 +332,9 @@ def pctOf? (s : String) : Option Nat :=
     if ds.isEmpty then none else (String.ofList ds).toNat?
   | _ => none
 
-/-- The last `<phase>: <n>%` line of a chunk of `git … --progress` output (lines end in `\r` or
-`\n`; a `remote: ` prefix is dropped): its phase and percentage. -/
+/-- The last `<Phase>: <n>% (` line of a chunk of `git … --progress` output (lines end in `\r` or
+`\n`; a `remote: ` prefix is dropped): its phase (words of letters, starting with a capital) and
+percentage. -/
 def parse (chunk : String) : Option (String × Nat) := Id.run do
   let lines := (chunk.splitOn "\n").flatMap (·.splitOn "\r")
   let mut out := none
@@ -340,8 +342,12 @@ def parse (chunk : String) : Option (String × Nat) := Id.run do
     let l := (if l.startsWith "remote: " then (l.drop 8).toString else l).trimAscii.toString
     match l.splitOn ": " with
     | ph :: rest@(_ :: _) =>
-      if ph.isEmpty || !ph.all (fun c => c.isAlpha || c == ' ') then continue
-      if let some p := pctOf? (": ".intercalate rest) then out := some (ph, min p 100)
+      if ph.isEmpty || !ph.all (fun c => c.isAlpha || c == ' ') ||
+        !(ph.front.isUpper) then continue
+      let r := (": ".intercalate rest).trimAscii.toString
+      let ds := String.ofList (r.toList.takeWhile Char.isDigit)
+      if ds.isEmpty || !r.startsWith (ds ++ "% (") then continue
+      if let some p := pctOf? r then out := some (ph, min p 100)
     | _ => pure ()
   return out
 

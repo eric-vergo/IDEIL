@@ -272,10 +272,12 @@ def failure (what : String) : Ran → String
   | .failed w => w
 
 /-- **Get** (`update = false`) or **Update** of `item` at `ref` into the Library's folder `d`:
-`(ok, message, the download)` (see the module docstring); `emit` gets git's progress. Nothing
-in `d` changes unless the whole fetch succeeded. -/
+`(ok, message, the download)` (see the module docstring); `emit` gets git's progress, `trash` is
+the `IDEIL_TRASH` value Update's old copy goes by (`Ideil.Project.Tree.moveToTrashWith`). Nothing
+in `d` changes unless the whole fetch succeeded. Update also drops the old copy's trust record:
+the new revision is other code, and the user is asked again. -/
 def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
-    (emit : String → Nat → IO Unit := fun _ _ => pure ()) :
+    (trash : Option String) (emit : String → Nat → IO Unit := fun _ _ => pure ()) :
     IO (Bool × String × Option LibraryInstalled) := do
   let dest := d / item.id
   if !Catalogue.idOk item.id || item.kind != .get || !Catalogue.sourceOk item.source ||
@@ -283,6 +285,7 @@ def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
     return (false, s!"{item.title} cannot be fetched: the catalogue's row is not usable", none)
   if !update && (← fileExists dest) then
     return (false, s!"{item.title} is already in the Library ({dest})", none)
+  if ← isCancelled item.id then return (false, "Cancelled", none)
   mkdirAll d
   let tmp ← partialDir d item.id
   let done (r : Bool × String × Option LibraryInstalled) : IO _ := do
@@ -292,8 +295,10 @@ def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
   let r ← runGit d (Ideil.Project.Git.baseArgs ++ #["init", "-q", "--template=", tmp.toString])
     item.id
   unless r matches .exited 0 _ do return ← done (false, failure "git init" r, none)
+  if ← isCancelled item.id then return ← done (false, "Cancelled", none)
   let r ← guardedGit tmp item.source (fetchCmd item.source ref) item.id emit
   unless r matches .exited 0 _ do return ← done (false, failure "The download" r, none)
+  if ← isCancelled item.id then return ← done (false, "Cancelled", none)
   let r ← guardedGit tmp item.source #["checkout", "-q", "--detach", "FETCH_HEAD"] item.id
   unless r matches .exited 0 _ do return ← done (false, failure "The checkout" r, none)
   if ← isCancelled item.id then return ← done (false, "Cancelled", none)
@@ -311,10 +316,12 @@ def fetchInto (d : FilePath) (item : LibraryItem) (ref : String) (update : Bool)
                                    bytes }
   try writeFile (tmp / ".git" / recordName) (recordText inst)
   catch e => return ← done (false, s!"Could not write the Library's record: {e}", none)
-  -- only a whole fetch replaces anything; Update's old copy goes to the Trash first
+  -- only a whole fetch replaces anything; Update's old copy goes to the Trash first, and its
+  -- trust record with it
   if update && (← fileExists dest) then
+    discard <| (try Ideil.Project.Trust.revoke dest catch _ => pure false)
     let old ← try
-        let t ← Ideil.Project.Tree.moveToTrash dest
+        let t ← Ideil.Project.Tree.moveToTrashWith trash dest
         pure (some t)
       catch _ => pure none
     if old.isNone then
@@ -333,22 +340,28 @@ def fetch (item : LibraryItem) (ref : String) (update : Bool)
     IO (Bool × String × Option LibraryInstalled) := do
   let some d ← dir | return (false, "Downloads are off (IDEIL_LIBRARY=off)", none)
   cancelled.modify (·.filter (· != item.id))
-  let r ← try fetchInto d item ref update emit
+  let r ← try fetchInto d item ref update (← IO.getEnv "IDEIL_TRASH") emit
     catch e => pure (false, s!"{item.title}: {e}", none)
   cancelled.modify (·.filter (· != item.id))
   return r
 
-/-- **Remove** item `id`'s folder `path`: to the Trash, and the trust record IDEiL wrote for it
-dropped; `(ok, message)`. Only a folder in the Library's folder is touched. -/
-def remove (id : String) (path : FilePath) : IO (Bool × String) := do
-  let some d ← dir | return (false, "Downloads are off (IDEIL_LIBRARY=off)")
+/-- **Remove** item `id`'s folder `path` from the Library's folder `d`: to the Trash (`trash` as
+for `fetchInto`), and the trust record IDEiL wrote for it dropped; `(ok, what happened or why
+not)`. Only the item's own folder in `d` is touched. -/
+def removeIn (d : FilePath) (trash : Option String) (id : String) (path : FilePath) :
+    IO (Bool × String) := do
   if !Catalogue.idOk id || path != d / id then return (false, s!"{path} is not in the Library")
   if !(← fileExists path) then return (true, s!"{id} was not in the Library")
   -- the trust record first, while the folder still exists (its canonical path)
   discard <| (try Ideil.Project.Trust.revoke path catch _ => pure false)
   try
-    let t ← Ideil.Project.Tree.moveToTrash path
+    let t ← Ideil.Project.Tree.moveToTrashWith trash path
     return (true, if t then "moved to the Trash" else "deleted")
-  catch e => return (false, s!"{e}")
+  catch e => return (false, s!"Could not remove {id}: {e}")
+
+/-- `removeIn` the Library's folder of this process. -/
+def remove (id : String) (path : FilePath) : IO (Bool × String) := do
+  let some d ← dir | return (false, "Downloads are off (IDEIL_LIBRARY=off)")
+  removeIn d (← IO.getEnv "IDEIL_TRASH") id path
 
 end Ideil.Project.Library
