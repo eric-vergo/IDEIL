@@ -26,6 +26,9 @@ Branch `wt-tr5` in `../IDEIL-wt-tr5`, from `e048fb13`. Model: Opus.
       feel-baseline, three pty tests, layer_check.py, style-check.py; run_par's duplicate pin removed)
 - [x] 3. Check + qa stage: on `e048fb13` 18 findings, on the branch PASS; self-test PASS
 - [x] 4. elan-default-check.sh + accept row (`--probe` PASS; FAIL on the parent's env.sh)
-- [ ] 4b. The proof run (qa + engine under the scratch default)
+- [x] 4b. The proof run: `elan-default: PASS (default leanprover/lean4:v4.36.0-rc2 in a scratch ELAN_HOME;
+      qa=ok engine=ok; nothing changed under ~/.elan)`: qa --quick 154 s (pty 254 tests OK, 8 skipped), engine 308
+      passed 0 failed, the 4.34.1 `oldtc` lane ran through its link (load 15-30)
 - [x] 5a. Docs: decision file, QA-GUI, Testing chapter, PURITY + chapter, BUGS QA10-TR501
-- [ ] 5b. Quick gate, main merged
+- [x] 5b. Quick gate before the merge: QA PASS (quick, 820 s; engine-unit ok on its retry; load 15-55)
+- [ ] 5c. Main merged, rebuilt, own checks again
