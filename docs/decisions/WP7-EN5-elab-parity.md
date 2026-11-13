@@ -1,6 +1,6 @@
 # WP7-EN5: elaboration parity with plain `lean`
 
-Status: accepted (round 7, package EN5). Finding SCALE-PNT-1 of `docs/research/round7/SCALE-PNT.md`.
+Status: accepted (round 7, package EN5); the 1.1x target is not reached, see the last section. Finding SCALE-PNT-1 of `docs/research/round7/SCALE-PNT.md`.
 
 Machine: M2 Ultra (`Mac14,14`), 24 cores (16 performance, 8 efficiency), 64 GB, shared with four
 other agents' suites throughout; the one-minute load average is printed beside every timing. Test
@@ -150,3 +150,23 @@ none). Peak RSS after: Wiener 3.09 GB (lean 2.30), ZetaAppendix 4.01 GB (2.86), 
 (4.10): EN7's subject. `lean`'s own system time on ZetaAppendix varied from 51 s to 97 s between the
 two campaigns at similar load, so the 0.99 there is partly a slow `lean`; campaign 1's pair ratio
 (1.15) is the more cautious reading.
+
+Smaller reference files: `ZetaConj.lean` (74 lines) after 4.23 s against `lean` 2.99 s, ratio 1.41
+(pairs 1.46, load 7.7-13.2); SCALE-PNT measured 1.77 before. The rest of a small file's gap is the
+fixed cost of a worker start: the Lake lookup (+0.9 s) and the server-mode import
+(`Elab.inServer`). `StripBounds.lean`, `CH2_part1.lean` and the Rokicki files (`/tmp/rok5`) were not
+re-measured after the power cut: the machine ran at a load of 60-90 on 24 cores from then on (a
+3-second file took 100-145 s), so the end-of-round batch measures them on a quiet machine with
+`scripts/elab-parity.sh`.
+
+## Acceptance against the package's targets
+
+| Target | Result |
+|---|---|
+| Wiener, Erdos392, ZetaAppendix within 1.1x of `lean` | not met: 1.25 / 1.23 / 0.99-1.15 (pair ratios 1.10 / 1.23 / 0.98-1.15) |
+| ZetaConj, StripBounds, CH2_part1 within 1.2x | ZetaConj not met (1.41); the other two not re-measured |
+| user + sys within 1.3x on ZetaAppendix | met (0.91 in campaign 2; 1.52 in campaign 1 at load 25-35) |
+| the same diagnostics at the same positions | met on every file and run (ZetaAppendix 16 errors) |
+| engine and stub suites green | met (engine suite 308/308 three times; unit, stub, pty in `qa.sh`) |
+
+What would close the rest is listed under "What remains"; each needs the owner's decision.

@@ -21,7 +21,7 @@ Branch `wt-en5` in `/Users/eric/Github/IDEIL-wt-en5` (from `ae46c73d`). Test cop
       (`setup-file` 1.9 s vs `lake env` 1.0 s); server-mode elaboration costs about 20 % on Wiener.
       Baseline binary for 'before': worktree `IDEIL-wt-en5-base` at `ae46c73d` (remove when done).
 - [x] Campaign 1 (lost with /tmp in the power cut; medians kept in the decision file).
-- [ ] Campaign 2 running after the reboot: outputs in `.lake/en5-campaign/` (survives /tmp), copies
+- [x] Campaign 2 after the reboot (large files done; small files and rok not re-measured, load 60-90): outputs in `.lake/en5-campaign/` (survives /tmp), copies
       `/tmp/en5-pnt`, `/tmp/en5-rok`; driver `/private/tmp/claude-501/en5/campaign.sh`.
 - [ ] GUI hidden-instance check, typing latency, idle CPU, worker memory.
 - [ ] Docs: decision file, manual (Environment, Engine chapter), FEATURES/PURITY rows.
