@@ -47,7 +47,7 @@ Branch `wt-tr10` in `../IDEIL-wt-tr10`, from `e5c2be6d`. Model: Opus.
 - Second `qa.sh --quick`, after the merge (load average 70–85): fuzz=ok, proofs=ok, every gate ok;
   unit (`50k first frame < 150 ms`), gui-test (`R6M2 … under 9 ms`), engine-unit (`B6 evalScratch`
   timeouts) and pty (stage timeout) failed under load. Run again alone: `ideil-test`,
-  `ideil-gui-test`, `ideil-engine-test` pass with no failed check; the pty suite alone: see the
-  hand-back.
+  `ideil-gui-test`, `ideil-engine-test` pass with no failed check; the
+  pty suite alone (`tests/pty/run_par.py`): OK (8 skipped).
 
 Not run (end-of-round batch, by the rules of this run): `accept.sh`, the golden suite, GUI flows.
