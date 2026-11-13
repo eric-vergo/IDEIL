@@ -19,7 +19,7 @@ panel, as VS Code's `editor.unicodeHighlight` and `editor.renderControlCharacter
 * `marker`, `markerOf`: the glyph a cell shows instead (`⇄` bidirectional, `▯` invisible); one
   cell wide everywhere (`Ideil.Term.charWidth` gives every such character one cell).
 * `describe`: `U+202E RIGHT-TO-LEFT OVERRIDE`, for messages.
-* `Scan`: the per-line hits of a document, brought up to date by rescanning only the lines that
+* `Scan`: the per-line counts of a document, brought up to date by reading only the lines that
   changed (the common prefix and suffix of the old and new line arrays are kept), and the summary
   the Problems row is made of (`Scan.found`).
 
@@ -98,23 +98,16 @@ def describe (c : Char) : String :=
   let nm := name c
   if nm.isEmpty then s!"U+{hex}" else s!"U+{hex} {nm}"
 
-/-- The flagged characters of one line: how many, and the first one's column (in codepoints)
-and character. -/
-structure LineHits where
-  /-- Flagged characters on the line. -/
-  count : Nat := 0
-  /-- The first one's column. -/
-  col : Nat := 0
-  /-- The first one. -/
-  first : Char := ' '
-deriving BEq, Repr, Inhabited
+/-- How many flagged characters `line` holds. -/
+def lineCount (line : String) : Nat := line.foldl (fun n c => if isFlagged c then n + 1 else n) 0
 
-/-- The hits of `line`. -/
-def lineHits (line : String) : LineHits :=
-  (line.foldl (init := (({} : LineHits), 0)) fun (h, i) c =>
-    if !isFlagged c then (h, i + 1)
-    else if h.count == 0 then ({ count := 1, col := i, first := c }, i + 1)
-    else ({ h with count := h.count + 1 }, i + 1)).1
+/-- The column (in codepoints) and the character of the first flagged character of `line`. -/
+def firstIn? (line : String) : Option (Nat × Char) := Id.run do
+  let mut i := 0
+  for c in line.toList do
+    if isFlagged c then return some (i, c)
+    i := i + 1
+  return none
 
 /-- A document's flagged characters: the total, and the first one's line, column and character. -/
 structure Found where
@@ -128,32 +121,35 @@ structure Found where
   first : Char
 deriving BEq, Repr, Inhabited
 
-/-- The per-line hits of a document's lines, kept up to date by `update`. -/
+/-- The flagged characters of each line of a document, kept up to date by `update`. -/
 structure Scan where
-  /-- The lines `hits` describes. -/
+  /-- The lines `counts` describes. -/
   snap : Array String := #[]
-  /-- The hits of each line of `snap`. -/
-  hits : Array LineHits := #[]
-  /-- The summary of `hits`: `none` when no line has a flagged character. -/
+  /-- How many flagged characters each line of `snap` holds. -/
+  counts : Array Nat := #[]
+  /-- The summary: `none` when no line holds a flagged character. -/
   found : Option Found := none
 deriving Inhabited
 
 namespace Scan
 
-/-- The summary of per-line hits. -/
-def summarize (hits : Array LineHits) : Option Found := Id.run do
+/-- The summary of `counts` over `lines` (the first line with a hit is read again for its
+column). -/
+def summarize (lines : Array String) (counts : Array Nat) : Option Found := Id.run do
   let mut total := 0
-  let mut first : Option Found := none
-  for h : i in [0:hits.size] do
-    let x := hits[i]
-    if x.count == 0 then continue
-    total := total + x.count
-    if first.isNone then first := some { count := 0, line := i, col := x.col, first := x.first }
-  return first.map fun f => { f with count := total }
+  let mut firstLine : Option Nat := none
+  for h : i in [0:counts.size] do
+    let n := counts[i]
+    if n == 0 then continue
+    total := total + n
+    if firstLine.isNone then firstLine := some i
+  let some l := firstLine | return none
+  let some (col, first) := firstIn? (lines.getD l "") | return none
+  return some { count := total, line := l, col, first }
 
 /-- `c` brought up to `lines`: the lines before the first changed one and after the last changed
-one keep their hits (equal strings compare by pointer first, so an unchanged document costs one
-comparison per line); the lines between are scanned again. -/
+one keep their counts (equal strings compare by pointer first, so an unchanged document costs one
+comparison per line); the lines between are read again. -/
 def update (c : Scan) (lines : Array String) : Scan := Id.run do
   let old := c.snap
   let on := old.size
@@ -164,9 +160,15 @@ def update (c : Scan) (lines : Array String) : Scan := Id.run do
   if a == on && a == nn then return c
   let mut k := 0
   while a + k < m && old[on - 1 - k]! == lines[nn - 1 - k]! do k := k + 1
-  let mid := (lines.extract a (nn - k)).map lineHits
-  let hits := c.hits.extract 0 a ++ mid ++ c.hits.extract (on - k) on
-  return { snap := lines, hits, found := summarize hits }
+  let counts := if on == nn then Id.run do
+      -- the usual edit: the same number of lines, the changed ones written in place
+      let mut cs := c.counts
+      for i in [a:nn - k] do cs := cs.set! i (lineCount lines[i]!)
+      return cs
+    else
+      c.counts.extract 0 a ++ (lines.extract a (nn - k)).map lineCount ++
+        c.counts.extract (on - k) on
+  return { snap := lines, counts, found := summarize lines counts }
 
 /-- The scan of `lines` from nothing. -/
 def ofLines (lines : Array String) : Scan := ({} : Scan).update lines

@@ -180,18 +180,36 @@ def scanChecks (check : Check) : IO Unit := do
   let sc3 := sc2.update inserted
   check "Scan: an inserted line before the others"
     (sc3.found == some { count := 3, line := 0, col := 0, first := '\u2066' } &&
-      sc3.hits.size == inserted.size) s!"{repr sc3.found}"
+      sc3.counts.size == inserted.size) s!"{repr sc3.found}"
   check "Scan: the same as a scan from nothing"
     (sc3.found == (Invisible.Scan.ofLines inserted).found &&
-      sc3.hits == (Invisible.Scan.ofLines inserted).hits) ""
+      sc3.counts == (Invisible.Scan.ofLines inserted).counts) ""
   let cleaned := #["plain", "plain"]
   check "Scan: a clean document has no summary" ((sc3.update cleaned).found == none) ""
+
+/-- The frame's cost of the scan on a 50,000-line document of Lean text with Unicode notation:
+an unchanged document, one line edited, and the first scan (printed, not checked: the
+numbers depend on the machine's load). -/
+def scanTiming : IO Unit := do
+  let lines : Array String := (Array.range 50000).map fun i =>
+    s!"theorem t{i} (a b : ℕ) : a + b = b + a := by omega -- ∀ x, x ∈ s"
+  let t0 ← IO.monoNanosNow
+  let sc := Invisible.Scan.ofLines lines
+  let t1 ← IO.monoNanosNow
+  let mut n := sc.counts.size
+  for _ in [0:100] do n := n + (sc.update lines).counts.size
+  let t2 ← IO.monoNanosNow
+  for k in [0:100] do n := n + (sc.update (lines.set! (25000 + k) "x")).counts.size
+  let t3 ← IO.monoNanosNow
+  IO.println s!"Invisible scan, 50k lines: first scan {(t1 - t0) / 1000} µs, unchanged \
+    {(t2 - t1) / 100000} µs, one line edited {(t3 - t2) / 100000} µs ({n} lines)"
 
 /-- Part 4. -/
 def afterFix (check : Check) : IO Unit := do
   guiBoxes check
   charChecks check
   scanChecks check
+  scanTiming
 
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
