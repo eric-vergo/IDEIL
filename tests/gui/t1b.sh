@@ -287,6 +287,7 @@ for f in $flows; do
       w="$(mktemp -d /tmp/ideil-t1b-fsmon.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/repo" "$w/marks" "$w/src" "$w/shim"
       printf '#!/bin/sh\necho "$*" >> "%s/fsmonitor"\nexit 1\n' "$w/marks" > "$w/fsmon.sh"; chmod +x "$w/fsmon.sh"
       printf '# Monitor\n\nA repository whose git configuration runs a program.\n' > "$w/src/README.md"; cp "$w/src/README.md" "$w/repo/"
+      # g <args…>: git in the fixture repository, without the user's or the system's configuration
       g() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$w/repo" "$@"; }
       { g -c init.defaultBranch=main init -q && g add . && g -c user.name=t -c user.email=t@example.invalid commit -qm one \
         && g config core.fsmonitor "$w/fsmon.sh"; } || { echo "t1b: FAIL (trust-fsmonitor: fixture)"; fail=1; }
