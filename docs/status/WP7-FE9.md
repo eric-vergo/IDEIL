@@ -1,8 +1,8 @@
 # WP7-FE9 status: point-first GUI layout
 
 Branch `wt-fe9` (worktree `/Users/eric/Github/IDEIL-wt-fe9`), cut from main `7f3de0e3` (FE8, FE14, FE6, LG1
-merged); main `a7cd43c9` (TR7, TR14, EN5b), `e048fb13` (TR8, TH1, BP8, LB1) and `2ed307db` (TH2) merged. Model:
-Opus, then Fable.
+merged); main `a7cd43c9` (TR7, TR14, EN5b), `e048fb13` (TR8, TH1, BP8, LB1), `2ed307db` (TH2) and `aa5ddaaf`
+(EN6, TR5) merged. Model: Opus, then Fable.
 Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file:
 `docs/decisions/WP7-FE9-point-layout.md`. Measurements: `docs/qa/round8/point-layout/README.md`.
 
@@ -50,11 +50,13 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
 | 10 | `0e3c3ce2` | the layout shortcut and its check; the panel's sash in the flow; the chrome's three parts named |
 | 11 | `238ca25f` | main `2ed307db` merged (clean) |
 | 12 | `cb9cd558` | goldens re-baselined, one commit, five of nine |
-| 13 | `f52a6cb4`, `1859c2f2` and the next | BUGS row QA10-FE903 (open, not this package's); docs; traces of the final build; gate; this file |
+| 13 | `f52a6cb4`, `1859c2f2`, `bb6b337b` | BUGS row QA10-FE903 (open, not this package's); docs; traces of the final build |
+| 14 | `019800f1` | main `aa5ddaaf` merged (bug rows, coverage rows and imports of both sides kept) |
+| 15 | the next | the gate on the merged head; this file |
 
 ## Verification
 
-- **Stub suite** (`ideil-gui-test`) on the merged head: 3667 passed, 0 failed; unit 1073 / 0.
+- **Stub suite** (`ideil-gui-test`) on the merged head `019800f1`: 3677 passed, 0 failed; unit 1073 / 0.
 - **Cost**: one `layout` takes 2 µs when every pane keeps its size and 5 µs when panes give way (two groups,
   panel, infoview at 1440 × 900 points; printed by `PointLayout`). The stub frame beside main's binary, run
   alternately at load 15 to 26: composed frame 912 to 967 µs (main 872), named targets 251 to 276 µs (241),
@@ -84,10 +86,12 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
   The share of frames one refresh apart scatters between 68 and 78 % from run to run in these hidden instances,
   before and after; it is at IDEiL's 70 % floor, not above it. Full tables:
   `docs/qa/round8/point-layout/README.md`.
-- **Scripted GUI suites** on the merged head, hidden instances: `scripts/gui-smoke.sh` 72 jobs, 0 failed (the
-  new flow `point_layout` among them); `scripts/gui-regress.sh --no-idle` PASS (six flows and the goldens, the
-  golden flow watched). A restored session with a 702-point side bar comes back at 702 points (the window's
-  size is applied before the first layout).
+- **Scripted GUI suites**, hidden instances: `scripts/gui-smoke.sh` 72 jobs, 0 failed on `1859c2f2` (the new
+  flow `point_layout` among them); on the merged head `019800f1` the flows `point_layout`, `v7_split`,
+  `split_blueprint`, `targets`, `blueprint_build`, `a4_resize`, `split`, `session` pass and
+  `scripts/gui-regress.sh --no-idle` is PASS (six flows and the goldens at 0 px, the golden flow watched). A
+  restored session with a 702-point side bar comes back at 702 points (the window's size is applied before the
+  first layout).
 - **Hit digests**: 27 of 33 scenes identical to main's, compared probe by probe; the six others in the
   decision file, §5.
 - **Goldens**: four of nine identical at 0 px; the five shots with two editor groups differ in one cell
@@ -103,4 +107,30 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
 
 ## Gate
 
-(filled in below when the runs end)
+The round's gate: the build with `--wfail` and the test executables, the package's own tests, `qa.sh --quick`.
+
+- **Build**: `lake build --wfail` and every test executable, on each merged head.
+- **Own tests**: the stub suite (above), the smoke flows `point_layout`, `v7_split`, `split_blueprint`, the
+  golden compare at 0 px, the frame traces.
+- **`bash scripts/qa.sh --quick`, first run** (head `1859c2f2` with the traces and this file uncommitted, main
+  `2ed307db` merged, load average 10 to 25): `QA FAIL (quick, 1023s)`. Every stage ok but two cut off by their
+  time caps: `engine-unit=FAIL(124)` (120 s) and `pty=FAIL(124)` (900 s); `unit`, `gui-test` and
+  `gui-test-home` ok on the retry alone (first runs: `50k first frame < 150 ms`, `R6M2 timing`, the 120 s cap).
+  The two stages run alone inside the gate slot at load average 8:
+  - pty: `Ran 254 tests in 128.274s`, `OK (skipped=8)`: the terminal's scenarios are unchanged;
+  - engine-unit: 400 passed, 1 failed in 44 s: `SpawnClass: an active worker runs above the default class
+    (#[31, 32, 32, 32, 32, 32, 32, 32, 32])`, FE7's check of a worker's scheduling priority, in code this
+    package does not touch. The cause was the way the gate was started (below).
+- **Second run**, the merged head `019800f1` (main `aa5ddaaf`), load average 11 to 14: `QA FAIL (quick, 272s)`,
+  every stage ok (`unit`, `gui-test`, `gui-test-home`, `pty`, `docs` among them, none retried) but
+  `engine-unit=FAIL(124)`: 420 passed, 3 failed, all three checks of a worker's scheduling priority
+  (`SpawnClass: an active worker runs above the default class`, EN6's `pool bridge: the first file's worker is
+  kept, parked, while the second is shown` and `pool bridge: the shown document's worker is active again`, each
+  with priorities `#[31, 32, …]`). Both runs had been started from a shell detached from the tool that ran
+  them; the same binary run directly passes: `engine-unit: 423 passed, 0 failed` in 44 s.
+- **Third run**, the same head, started as an ordinary task, load average 3 to 14:
+  `QA PASS (quick, 151s): build=ok unit-build=ok unit=ok gui-test-build=ok gui-test=ok gui-test-home=ok
+  purity=ok brand-selftest=ok brand=ok crashdump-selftest=ok home-guard-selftest=ok qa-retry-selftest=ok
+  docs-selftest=ok engine-unit-build=ok engine-unit=ok style=ok doc-check=ok abbrev-sync=ok theme-sync=ok
+  icon-sync=ok menu-check-guard=ok feature-coverage=ok pty=ok docs=ok crashdump=ok proofs=ok fuzz-build=ok
+  local-headers=ok layer=ok trust-suites=ok toolchain-suites=ok fuzz=ok api=ok`.
