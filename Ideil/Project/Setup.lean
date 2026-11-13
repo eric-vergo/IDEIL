@@ -58,7 +58,11 @@ structure SetupResult where
   modules and the extern libraries they need), which the engine loads before it elaborates
   (`--dynlib` for the worker). -/
   dynlibs : Array System.FilePath := #[]
-  /-- `setup-file` / `printenv` / `none`. -/
+  /-- The shared libraries of precompiled modules `setup-file` lists as plugins (Lake 5 lists
+  them there, not under `dynlibs`). The engines do not load them; they only mark the project as
+  precompiled (`ProjectRecord.precompiled`). -/
+  plugins : Array System.FilePath := #[]
+  /-- `setup-file` / `printenv` / `project` (the project record) / `none`. -/
   source : String := "none"
   /-- Problem for the user (e.g. "imports not built: run build (F7)"). -/
   warning? : Option String := none
@@ -109,7 +113,13 @@ def parseSetupFile (out : String) : Except String SetupResult := do
   let dynlibs : Array System.FilePath := match j.getObjVal? "dynlibs" with
     | .ok (.arr ds) => ds.filterMap fun | .str s => some s | _ => none
     | _ => #[]
-  return { searchPath := roots, dynlibs, source := "setup-file" }
+  -- `{"path": "<lib>"}` objects (a bare string is taken too)
+  let plugins : Array System.FilePath := match j.getObjVal? "plugins" with
+    | .ok (.arr ps) => ps.filterMap fun
+      | .str s => some s
+      | p => (p.getObjValAs? String "path").toOption.map (·: String → System.FilePath)
+    | _ => #[]
+  return { searchPath := roots, dynlibs, plugins, source := "setup-file" }
 
 private def lastLines (s : String) (n : Nat := 3) : String :=
   let ls := (s.splitOn "\n").filter (!·.trimAscii.isEmpty)
@@ -375,7 +385,7 @@ structure ProjectRecord where
   /-- Lake's `LEAN_SRC_PATH`. -/
   srcPath : Array System.FilePath
   /-- The project has precompiled libraries (`workspacePrecompiles`, or a per-file answer listed
-  shared libraries): a later file does not start from the record. -/
+  shared libraries or plugins): a later file does not start from the record. -/
   precompiled : Bool
   deriving Repr, Inhabited, BEq
 
@@ -392,12 +402,12 @@ def serves (r : ProjectRecord) (root : System.FilePath) (stamp : Array FileStamp
     (file : System.FilePath) : Bool :=
   r.root == root && r.stamp == stamp && Ideil.Core.Path.isUnder file root && !r.precompiled
 
-/-- `r` after a file's own late answer: its roots are added, and shared libraries in it mark the
-project as precompiled. An answer with a warning changes nothing. -/
+/-- `r` after a file's own late answer: its roots are added, and shared libraries or plugins in it
+mark the project as precompiled. An answer with a warning changes nothing. -/
 def merge (r : ProjectRecord) (late : SetupResult) : ProjectRecord :=
   if late.warning?.isSome then r
   else { r with leanPath := appendNew r.leanPath late.searchPath,
-                precompiled := r.precompiled || !late.dynlibs.isEmpty }
+                precompiled := r.precompiled || !late.dynlibs.isEmpty || !late.plugins.isEmpty }
 
 end ProjectRecord
 
@@ -462,7 +472,7 @@ def computeFull (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30
     | some w, some (lp, _) => { searchPath := lp, source := "printenv", warning? := some w }
     | some w, none => { warning? := some w }
   let srcPath := (env?.map (·.2)).getD #[]
-  let precompiled := !r.dynlibs.isEmpty || (← workspacePrecompiles ws)
+  let precompiled := !r.dynlibs.isEmpty || !r.plugins.isEmpty || (← workspacePrecompiles ws)
   let rec? : Option ProjectRecord := env?.map fun (lp, sp) =>
     { root := ws.root, stamp, leanPath := appendNew lp libs, srcPath := sp, precompiled }
   return ({ r with searchPath := appendNew r.searchPath libs, srcPath }, rec?)
@@ -540,7 +550,8 @@ def restartReason (roots libs : Nat) : String :=
   s!"engine restarted: this file needs {what} its quick start did not have"
 
 /-- `lateVerdict started late`: the verdict for an engine that started with `started` (paths
-compared as they are; `judge` makes them canonical first). -/
+compared as they are; `judge` makes them canonical first). Only what the engines use counts: the
+roots and `dynlibs` (not `plugins`, which no engine loads). -/
 def lateVerdict (started late : SetupResult) : LateVerdict :=
   match late.warning? with
   | some w => .warn w

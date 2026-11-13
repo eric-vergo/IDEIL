@@ -108,6 +108,8 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
     (m.leanPath == (fps #["/l/a", "/l/b"]) && !m.precompiled) s!"{m.leanPath}"
   check "EN5b merge: an answer with libraries marks the project precompiled"
     ((r.merge { late with dynlibs := (fps #["/l/x.dylib"]) }).precompiled) ""
+  check "EN5b merge: an answer with plugins marks the project precompiled"
+    ((r.merge { late with plugins := fps #["/l/p.dylib"] }).precompiled) ""
   check "EN5b merge: an answer with a warning changes nothing"
     (r.merge { late with warning? := some notBuiltWarning } == r) ""
   -- verdicts
@@ -126,6 +128,11 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
       "engine restarted: this file needs 2 .olean folders, 1 precompiled library its quick \
         start did not have") (restartReason 2 1)
   -- parsers
+  let sf := "{\"dynlibs\": [], \"plugins\": [{\"path\": \"/p/lib/libV.dylib\"}], \
+    \"importArts\": {\"A.B\": [[\"/p/lib/lean/A/B.olean\"]]}}"
+  check "EN5b parseSetupFile: Lake 5's plugins, and the roots"
+    ((parseSetupFile sf).toOption.map (fun r => (r.plugins, r.searchPath)) ==
+      some (fps #["/p/lib/libV.dylib"], fps #["/p/lib/lean"])) ""
   let sys : System.FilePath := "/tc/lib/lean"
   check "EN5b parseEnvDump: LEAN_PATH without the toolchain's, and LEAN_SRC_PATH"
     (parseEnvDump "HOME=/h\nLEAN_PATH=/p/a:/tc/lib/lean:/p/b\nLEAN_SRC_PATH=/p/s\n" sys ==

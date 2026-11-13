@@ -14,6 +14,7 @@ import LeanTests.Support.Check
 import LeanTests.R6B3Client
 import LeanTests.SpawnClass
 import LeanTests.LakeReuse
+import LeanTests.LakeReuseProbe
 
 /-!
 # Engine unit tests
@@ -1002,8 +1003,10 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   cli.shutdown
   IO.FS.removeFile f
 
-/-- Runs every engine test group and prints the totals; the exit code is 1 on any failure. -/
-def main : IO UInt32 := do
+/-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
+`--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`). -/
+def main (args : List String) : IO UInt32 := do
+  if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
   let env ← importModules #[{ module := `Init }] {} (loadExts := true)
