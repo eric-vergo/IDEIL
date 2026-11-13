@@ -19,4 +19,12 @@ Branch `wt-pv1` in `../IDEIL-wt-pv1`, from `e5c2be6d`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Probe
+- [x] 1. Probe: `lake build +Ideil.Core.Buffer:highlighted` in `manual/` works (2.2 s; JSON in
+      `manual/.lake/build/highlighted/`); a command's code carries the blank lines before it
+- [x] 2-3. `manual/Manual/Meta/{Checks,Roles,Excerpt}.lean` (`4e70c216`)
+- [x] 4. `scripts/docs-build.sh`: `highlight` (facets, wanted list, retry), `checks_stamp` and trace
+      removal for pages with checked roles, `role_checks` (`manual/tests/RoleChecks.lean`) (`4c8906c0`)
+- [x] 5. `scripts/docs-ratchet.py` (gate in `docs-coverage.sh`, self-test in `docs-build.sh --selftest`)
+- [x] 6a. Chapter `manual/Manual/Architecture/Docs.lean` ("The Manual and Its Checks"); decision file
+- [ ] 6b. Full docs build; ratchet file with the chapter listed; end-to-end mutations
+- [ ] 7. Gates, main merged, `qa.sh --quick`
