@@ -499,36 +499,42 @@ structure Cache where
   gen : Nat := 0
   /-- The lines the spans describe. -/
   snap : Array String := #[]
-  /-- The spans of each scanned line, indexed by the line they end on. -/
+  /-- The spans of each scanned line, indexed by the line they end on (entries from `valid` on
+  are left from an earlier text: kept so that a rescan writes only the entries that change). -/
   spans : Array (Array MathSpan) := #[]
-  /-- The scanner state at the start of each scanned line, plus the next one. -/
+  /-- The scanner state at the start of each scanned line, plus the next one (exact up to
+  `valid`, as `spans`). -/
   starts : Array MState := #[{}]
+  /-- Lines `[0, valid)` have their spans in `spans` and their start states in `starts`. -/
+  valid : Nat := 0
   /-- The scanned lines on which display math ends, ascending: the lines whose block rows the
   editor's scrollbar and its row arithmetic add up, without visiting every line. -/
   display : Array Nat := #[]
 deriving Inhabited
 
-/-- Lines with valid spans. -/
-def Cache.valid (c : Cache) : Nat := c.spans.size
-
 /-- The spans that end on line `l` (none when the line is not scanned yet). -/
-def Cache.on (c : Cache) (l : Nat) : Array MathSpan := c.spans.getD l #[]
+def Cache.on (c : Cache) (l : Nat) : Array MathSpan := if l < c.valid then c.spans.getD l #[] else #[]
 
-/-- `xs` without its elements from index `n` on, popped in place (no copy when `xs` is not
-shared, unlike `extract`). -/
+/-- `xs` without its elements from index `n` on. -/
 def dropFrom {α : Type} (xs : Array α) (n : Nat) : Array α := Id.run do
   let mut xs := xs
   while xs.size > n do xs := xs.pop
   return xs
 
-/-- The cache with only lines `[0, a)` scanned (and the start state of line `a` kept). -/
+/-- The cache with only lines `[0, a)` valid (the arrays keep their entries). -/
 def Cache.truncate (c : Cache) (a : Nat) : Cache := Id.run do
-  -- the arrays taken out of `c` first, so that each is unshared while it shrinks
-  let (spans, starts, display) := (c.spans, c.starts, c.display)
-  let c := { c with spans := #[], starts := #[], display := #[] }
+  if c.valid ≤ a then return c
+  let display := c.display
+  let c := { c with display := #[] }
   let mut display := display
   while display.back?.any (· ≥ a) do display := display.pop
-  return { c with spans := dropFrom spans a, starts := dropFrom starts (a + 1), display }
+  return { c with valid := a, display }
+
+/-- `xs` with `x` at index `i` (pushed at its end when `i = xs.size`), written only when the entry
+there differs: the cache's arrays are shared with earlier states in the GUI (so a write copies the
+whole array), and a keystroke rarely changes a line's spans or its end state. -/
+@[inline] def setIfChanged {α : Type} [BEq α] (xs : Array α) (i : Nat) (x : α) : Array α :=
+  if h : i < xs.size then (if xs[i] == x then xs else xs.set i x) else xs.push x
 
 /-- Bring the cache to `lines` (highlight generation `gen`) and scan up to line `upTo`.
 `lexStart l` is the editor scanner's start state of line `l` (exact up to `upTo`). `diff?`, when
@@ -555,14 +561,17 @@ def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
   let mut starts := c.starts
   let mut display := c.display
   c := { c with spans := #[], starts := #[], display := #[] }  -- (the arrays above unshared)
-  let mut i := spans.size
+  -- entries past the text (a shorter text than the last one) go
+  if spans.size > lines.size then
+    spans := dropFrom spans lines.size; starts := dropFrom starts (lines.size + 1)
+  let mut i := c.valid
   while i < stop do
     let st := starts.getD i (MState.init kind)
     let (sp, st') := scanLine kind (lexStart i) st i lines[i]!
     if sp.any (·.display) then display := display.push i
-    spans := spans.push sp
-    starts := starts.push st'
+    spans := setIfChanged spans i sp
+    starts := setIfChanged starts (i + 1) st'
     i := i + 1
-  return { c with spans, starts, display }
+  return { c with spans, starts, display, valid := max c.valid i }
 
 end Ideil.Lang.MathScan

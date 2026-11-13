@@ -134,7 +134,11 @@ def invalidateFrom (c : HighlightCache) (new : Array String) (diff? : Option Lin
     if fresh then nn
     else if c.dirtyEnd > on - k then c.dirtyEnd + nn - on
     else nn - k
-  { c with lex, snap := new, gen := c.gen + 1, dirtyEnd := max dirtyEnd (nn - k),
+  -- the stored chain is consistent from the first line after the splice: the state of line
+  -- `a + 1 + inserted` on (index `a` keeps the prefix's state, which an earlier edit's lower
+  -- `valid` may reach first)
+  let spliced := min nn (a + 1 + (nn - on))
+  { c with lex, snap := new, gen := c.gen + 1, dirtyEnd := max dirtyEnd (max (nn - k) spliced),
            valid := if fresh then 0 else min c.valid a, log := c.log.push c.gen on ⟨a, k⟩ }
 
 /-- The change from the text of version `g` (a `gen` this cache had) to `snap`, when the log
@@ -160,7 +164,9 @@ def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat) : HighlightC
     let e := (Scan.scanLine c.lang starts[i]! lines[i]!).2
     count := count + 1
     let same := starts[i+1]! == e
-    starts := starts.set! (i+1) e
+    -- written only when it changed (the array is shared with earlier states in the GUI, so a
+    -- write copies it; typing rarely changes a line's end state)
+    if !same then starts := starts.set! (i+1) e
     i := i + 1
     if same && i ≥ dirtyEnd then
       valid := n; dirtyEnd := 0; break
