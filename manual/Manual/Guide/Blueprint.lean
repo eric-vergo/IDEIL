@@ -146,25 +146,182 @@ has one: the nodes whose dependencies are all done, so that they can be worked o
 tag := "blueprint-stats"
 %%%
 
-Every blueprint site built with the project's VersoBlueprint has a *Project Stats* page, at the
-end of the site's own table of contents on the left of the page. It is the page to read first in a
-project you do not know: what the project is (its README's title and first paragraph, its
-licence, its Lean version and the packages it requires), its headline result, how far along it
-is (one bar for the whole blueprint and one row per chapter), how big it is (Lean files, lines,
-declarations, nodes), whether it builds (the files the build compiled, the declarations with a
-`sorry` of their own, the files on disk that no build uses) and what its proofs rest on (`sorry`,
-axioms beyond Lean's standard three, proofs that trust compiled code). It ends with a link to the
-*Blueprint Summary* for the detailed breakdown. The page shows no version-control data.
+*Project Stats* is the page to read first in a project you do not know: what the project is, its
+headline result, how far along and how big it is, whether it builds and what its proofs rest on,
+all on one page. Every site that the project's VersoBlueprint generates has it when that
+VersoBlueprint is IDEiL's fork; an upstream VersoBlueprint has no such page. It is the last entry
+of the site's own table of contents, the bar on the left of the page, after the dependency graph
+and the summary. There is no IDEiL menu entry for it: it is part of the site. It ends with a link
+to the *Blueprint Summary*, which has the detailed breakdown.
 
-The headline result comes from the project's Comparator challenge: a module that states the main
-theorems with `sorry` and a solution module that proves them, the convention `lake comparator`
-checks. The card shows each theorem with its statement, whether the solution proves the same
-statement without `sorry`, and the axioms its proof uses. A project without a challenge gets one
-line in place of the card.
+The numbers are computed when the site is built, by the generator, from the project's files and
+from the Lean environment the blueprint is generated from. IDEiL computes none of them; it builds
+and serves the site as it does every other page.
 
-The page's bars use the same status colours as the dependency graph, each status with its own
-pattern and its count written out, and follow the page's light or dark appearance. A project that
-does not want the page turns it off in its generator (`statsPage := false`).
+## What the Page Shows
+%%%
+tag := "blueprint-stats-sections"
+%%%
+
+: Identity
+
+  The project's name and description: the first heading and the first paragraph of prose of its
+  `README.md` (the blueprint's title when the README has no heading). Its licence: the licence
+  file at the project's root, named by its SPDX identifier when the text is one the generator
+  knows (`Apache-2.0` for Rokicki's constant), or *No license file*. The Lean version from
+  `lean-toolchain`. The packages the project requires directly, each with the revision its
+  lakefile asks for and the commit `lake-manifest.json` locks (`mathlib v4.35.0 · 56a0058`). The
+  links of the site's sidebar, such as the repository.
+
+: Headline result
+
+  The main theorems, from the project's Comparator challenge
+  ({ref "blueprint-stats-headline"}[below]). A project without a challenge gets one line in place
+  of the card, saying that a challenge would add one.
+
+: How far along
+
+  The blueprint's nodes by the status the dependency graph fills them with (*fully proved*,
+  *proved, open ancestors*, *Lean code incomplete*, *ready to formalize*, *not ready*): one bar
+  with the count of each, the share fully proved (`58 nodes · 100% fully proved`), a link to
+  *Ready to Prove* with its count when the site has that page, and a table with one row per
+  chapter, in the chapters' order.
+
+: How big
+
+  The Lean files under the project's root (outside `.lake`) and their lines, split into code,
+  comment and blank lines: docstrings and nested block comments count as comment, and a last line
+  without a final newline counts, so the total can be one more than `wc -l` says. The
+  declarations of the project's own modules by kind (theorems, definitions, instances,
+  structures, classes, inductive types, axioms, opaque constants), without the declarations Lean
+  generates. The blueprint's nodes by kind, the chapters that have nodes, and the dependencies
+  between nodes, split into uses in statements and uses in proofs.
+
+: Does it build
+
+  How many of the Lean files are compiled, either imported by the site (their modules are in the
+  environment the blueprint is generated from) or built by another target of the project (Lake
+  has written their `.olean` into the project's build folder); the declarations with a `sorry` of
+  their own; and, by name, the Lean files on disk that are in no build, often files the lakefile
+  forgot. *Compiled* means that the build output is there, not that it is current.
+
+: Trust
+
+  The nodes whose Lean declarations rest on more than Lean's logic: a `sorry` in the proof, a
+  `sorry` through a declaration it uses, an axiom other than Lean's standard three (`propext`,
+  `Classical.choice`, `Quot.sound`), or a proof that trusts compiled code (`native_decide`); then
+  the Lean names that nodes refer to but that do not exist, and the references to labels that no
+  node has. Each row gives its count and links its nodes. The axioms are the ones `#print axioms`
+  reports for each declaration, classified as in the node view
+  ({ref "blueprint-navigation"}[From the dependency graph]).
+
+The bars use the dependency graph's status colours, and each status also has its own pattern and
+its count written out, so colour is never the only signal. The page follows the site's light or
+dark appearance and fits a phone's width. It is plain HTML and CSS and runs no script.
+
+## The Headline and the Comparator Challenge
+%%%
+tag := "blueprint-stats-headline"
+%%%
+
+The headline card shows the theorems of the project's *Comparator challenge*. A challenge is the
+convention `lake comparator` checks: a *challenge module* states each main theorem with `sorry`,
+together with every definition its statement needs, and a *solution module* declares the same
+theorems with the same statements and proves them. A reader then has to read only the
+challenge's few lines to know what was proved. For each theorem the card shows its node, its
+statement and docstring as the challenge writes them, the axioms of the solution's proof, and one
+of these verdicts:
+
+: Proved
+
+  The solution has the same statement, and its proof uses no `sorry`, directly or through what it
+  uses.
+
+: Same statement; the proof uses sorry
+
+  The statement matches; the proof is not finished.
+
+: Statement differs
+
+  The solution's theorem, or a definition of the challenge that its type uses, is not declared
+  the same way; the card names the first declaration that differs.
+
+: Not in the solution
+
+  The solution declares no theorem of that name.
+
+The definitions the challenge introduces are listed under the theorems, each marked as the same
+or not. When no comparison can be made, the card says why and lists the theorems without a
+verdict: the challenge has not been compiled or was compiled from another source, the site's
+environment lacks the solution, or `comparator.json` is not valid. The card is a summary for
+readers; `lake comparator`, which also rechecks the proof with Lean's kernel, stays the
+authority.
+
+A project gets the card when it has three things:
+
+* The two modules. Either a `comparator.json` at the project's root names them (the file
+  `lake comparator` reads: `challenge_module`, `solution_module`, and optionally
+  `theorem_names`, `definition_names` and `permitted_axioms`, which the card then checks the
+  axioms against), or the sources have `Comparator/Challenge.lean`; then the modules are
+  `Comparator.Challenge` and `Comparator.Solution`, and every theorem of the challenge is shown.
+* A library of its own for the challenge in the lakefile. Nothing imports the challenge (it
+  declares the same names as the solution), so no other target builds it; `lake exe vbp build`,
+  and with it every blueprint build in IDEiL, builds it before the site.
+* An import of the solution in the blueprint (a chapter that presents the main theorem can import
+  it), so that the environment the site is generated from has its declarations. The challenge is
+  read from its compiled module without being imported.
+
+The Rokicki project, for example, has `Comparator/Challenge.lean` and `Comparator/Solution.lean`,
+no `comparator.json`, and these libraries in its `lakefile.toml`; its card shows `rho_irrational`,
+*Proved*, on the standard three axioms:
+
+```
+[[lean_lib]]
+name = "Comparator"
+roots = ["Comparator.Solution"]
+
+[[lean_lib]]
+name = "ComparatorChallenge"
+roots = ["Comparator.Challenge"]
+```
+
+## Turning the Page Off or Moving It
+%%%
+tag := "blueprint-stats-off"
+%%%
+
+A project that does not want the page passes `(statsPage := false)` to `blueprintMain` or
+`blueprintMainWithPreviewData` in its generator file (`BlueprintMain.lean` or `VbpMain.lean`).
+The next build leaves the page out of the site and out of its table of contents. A generator run
+by hand, outside `vbp`, also takes the flag `--no-stats-page`, but `lake exe vbp build` does not
+pass flags on to the generator, so for IDEiL's builds the option in the generator file is the way.
+To put the page somewhere else in the document, write `{blueprint_stats}` where it should go; the
+generator then adds no second one. TeX and PDF output never has the page.
+
+## No Version-Control Data
+%%%
+tag := "blueprint-stats-nogit"
+%%%
+
+The page has no git data at all: no commits, contributors, dates or activity. Its paths are
+relative to the project's root, so two builds of the same files give the same page, which IDEiL's
+builds rely on: they run `vbp build --reproducible`, which also leaves the build time and the git
+metadata out of the rest of the site. The revisions in the identity come from
+`lake-manifest.json`, a file of the project, not from git.
+
+## When the Numbers Change
+%%%
+tag := "blueprint-stats-fresh"
+%%%
+
+The page shows the project as it was at the last build. The generator reads the README, the
+licence file and the Lean files on disk every time it runs, so a rebuild picks up edits to them
+even when no Lean module imports them. IDEiL's freshness check
+({ref "blueprint-freshness"}[Keeping the Blueprint Fresh]) looks only at what the blueprint
+imports, the lakefiles, the manifest and the toolchain, however: after an edit to the README, the
+licence, `comparator.json` or the challenge module, or a new Lean file that nothing imports, the
+site is still *fresh* and the page keeps the old numbers. {cmd}[Blueprint: Rebuild (force)] brings
+them up to date.
 
 # Blueprints from Code
 %%%

@@ -309,6 +309,9 @@ pending	Jumps from the page	blueprint-navigation
 pending	Dependency graph node view	blueprint-navigation
 pending	Blueprint sites' status colours	blueprint-navigation
 pending	Blueprint sites' Project Stats page	blueprint-stats
+pending	Blueprint sites' project statistics	blueprint-stats-sections
+pending	Project Stats headline	blueprint-stats-headline
+pending	Project Stats page turned off	blueprint-stats-off
 pending	Web tab location	web-tabs
 pending	Open in Scratchpad from a bundled book	scratchpad
 pending	Status messages about IDEiL's own sites	web-tabs
