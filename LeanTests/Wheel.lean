@@ -78,7 +78,7 @@ def pure (check : Check) : IO Unit := do
   -- a hundred 0.1-step precise events: 10 steps of GLFW = 100 points, not 300 lines
   let (rp, sp, ap) := feed (List.replicate 100 10) lineU
   check "wheel: a hundred 0.1-step precise events travel 10 steps (125 pt), not 300 lines"
-    (rp * lineU + ap == pt 125 && rp == 6 && (through
+    (rp * lineU + ap == pt 125 && rp == 7 && (through
       (List.replicate 100 (wev 0 0 (amount := 10)))).physical == false)
     s!"{rp} {ap} {sp.take 20}"
   check "wheel: … and a slow stream moves at once, never backwards"
@@ -90,7 +90,7 @@ def pure (check : Check) : IO Unit := do
     (· > 0)
   let total := (swipe ++ tail).foldl (· + ·) 0
   let (rt, st, at_) := feed (swipe ++ tail) lineU
-  check "wheel: a trackpad swipe and its momentum tail travel their points exactly, monotone"
+  check "wheel: a trackpad swipe and its momentum tail travel 1.25 × their points, monotone"
     (rt * lineU + at_ == Int.ofNat (total * Wheel.preciseU) && st.all (· ≥ 0) &&
       (through ((swipe ++ tail).map fun a => wev 0 0 (amount := a))).physical == false)
     s!"{rt} {at_} total {total}"
@@ -103,10 +103,10 @@ def pure (check : Check) : IO Unit := do
     (w, rows + n)
   check "wheel: terminal rows: three notches down and one up are six rows (no drift)"
     (w.2 == 6 && w.1.acc == 0) s!"{w.2} {w.1.acc}"
-  -- a small event rounds to one row and carries the overshoot
+  -- a small event rounds to one row and carries the overshoot (2.4 trackpad points: 3 pt at 1.25)
   check "wheel: 3 pt from rest: one row, −15 pt carried; five more: no row; the seventh: one"
     (Wheel.advance 0 (pt 3) lineU == (1, -pt 15) &&
-      (feed (List.replicate 7 30) lineU).2.1 == [1, 0, 0, 0, 0, 0, 1]) ""
+      (feed (List.replicate 7 24) lineU).2.1 == [1, 0, 0, 0, 0, 0, 1]) ""
   let sums := (List.range 40).all fun i =>
     let acc : Int := Int.ofNat (i * 977 % 9000) - 4500
     let d : Int := Int.ofNat (i * 7919 % 31000) - 15500
