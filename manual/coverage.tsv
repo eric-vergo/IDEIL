@@ -378,3 +378,6 @@ pending	Theme recipes: seeds, the 188-slot rule table	arch-ui-themes-recipes
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end
+# TR9 begin
+pending	Two builds of one tree	arch-gui-launch
+# TR9 end
