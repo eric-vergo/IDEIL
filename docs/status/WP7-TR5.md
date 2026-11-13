@@ -21,8 +21,11 @@ Branch `wt-tr5` in `../IDEIL-wt-tr5`, from `e048fb13`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Central toolchain set-up
-- [ ] 2. Sweep
-- [ ] 3. Check + qa stage
-- [ ] 4. elan-default-check.sh + accept row; the proof run
-- [ ] 5. Docs, gate, merge
+- [x] 1. Central toolchain set-up (`env.sh` reads the checkout's file; works sourced from zsh too)
+- [x] 2. Sweep (engine run.sh, gui-smoke, gui-drive, golden, v3-shots, gui-regress, qa2_run, t1b, fuzz-long,
+      feel-baseline, three pty tests, layer_check.py, style-check.py; run_par's duplicate pin removed)
+- [x] 3. Check + qa stage: on `e048fb13` 18 findings, on the branch PASS; self-test PASS
+- [x] 4. elan-default-check.sh + accept row (`--probe` PASS; FAIL on the parent's env.sh)
+- [ ] 4b. The proof run (qa + engine under the scratch default)
+- [x] 5a. Docs: decision file, QA-GUI, Testing chapter, PURITY + chapter, BUGS QA10-TR501
+- [ ] 5b. Quick gate, main merged
