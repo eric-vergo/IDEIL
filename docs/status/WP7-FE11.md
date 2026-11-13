@@ -27,7 +27,10 @@ list, `/Users/eric/Github/LeAnTeX/docs/display-list.md`).
 | 2 | `61733242` | the sample hook `IDEIL_GUI_SUBPT_SAMPLE` (`IdeilGui.Render.subPointSample`), the golden run in `tests/gui/golden.sh`; FEATURES rows; decision file; Term chapter |
 | 3 | `a2b26467` | the new golden `half_tile` (its own commit) |
 | 4 | `5d70da14` | API pages, Non-Lean chapter |
-| 5 | (running) | `qa.sh --quick` in a gate slot; then main merged |
+| 5 | `33f5e6f5`, `…` | status; the two test hooks in the environment guide, manual coverage row (docs gate) |
+| 6 | `2737f2c4` | main (FE9b, BP3, TR9) merged: ledgers keep both blocks |
+| 7 | `aa9bdf54` | `IDEIL_GUI_TILE_SHIFT`, `IDEIL_GUI_SUBPT_SAMPLE` became hooks of TR9's table (`guiTileShift`, `guiSubptSample`): the product binary holds neither name (`product-check.sh static` PASS, 18 hook names) |
+| 8 | (merge) | main (EN2) merged: FEATURES keeps both blocks; the gate on that head |
 
 ## Evidence so far
 
@@ -38,6 +41,15 @@ list, `/Users/eric/Github/LeAnTeX/docs/display-list.md`).
   against its reference. Raw 2x shots: the editor tile is the unshifted one moved by exactly one device pixel
   (3,646,346 of 3,646,928 pixels equal; 67,944 differ at 0 px offset); rules on exact device rows.
 
-## Resume notes
+- Merged head: stub suite `gui stub: 3842 passed, 0 failed`; `scripts/gui-regress.sh --no-idle` PASS (golden flow
+  watched; ten goldens at 0 px, `half_tile` among them).
 
-- Scratch: `/tmp/fe11-*` logs, `/tmp/fe11-regress/` (gui-regress output); remove at the end.
+## Gate
+
+- Build: `lake build --wfail` and `ideil-gui`, `ideil-gui-product`, `ideil-gui-test`, `ideil-test`,
+  `ideil-engine-test` on the final merged head.
+- `bash scripts/qa.sh --quick` on the final merged head (main with EN2), load average 11 to 28:
+  `QA PASS (quick, 663s)`, every stage ok; retried and passed alone: `unit` (2 MB paste timing), `gui-test`
+  (R6M2 keystroke-frame timing), `gui-test-home` (time cap), `engine-unit` (B6 evalScratch). The same stages
+  passed without retry on the first head (`QA PASS (quick, 205s)`).
+- Not run (end batch): `scripts/accept.sh`, the full `gui-smoke.sh`, the product launch check, idle CPU.
