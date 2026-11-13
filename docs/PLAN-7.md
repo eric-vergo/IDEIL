@@ -1161,7 +1161,8 @@ LGPL.
 
 ### 3.11 Small packages
 
-Packages added after the plan was written, each from an owner decision of section 1.
+Packages added after the plan was written and before the run, each from an owner decision of section 1; the
+packages added during the run are in section 3.12.
 
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
@@ -1193,6 +1194,375 @@ gate.
 **DOC3 — Plan upkeep.** The scratch folder of section 5 moved out of the owner's home directory, AGENT-RULES lost its
 exception for named folders, and section 3.5 records the state of TX2 and TX3. Documentation only. Acceptance:
 `brand-check`, `style-check` and the purity ledger.
+
+### 3.12 Additions during the round
+
+The owner added features during the run, and his decisions 52 to 93 created packages the plan did not have.
+They are part of the round. Each block gives the package's state: **merged** (with what it delivered, from its
+status file `docs/status/WP7-<id>.md`), **running**, **queued** or **dropped**; a package that is not merged
+has its spec, what it owns, what must be merged first and its acceptance. The common acceptance of section 2
+applies to every one (build with `--wfail` and the test executables, the package's own tests with each fix
+failing on the parent, `bash scripts/qa.sh --quick`). The owner's requests, in his words:
+
+- "wait, i changed my mind; lets do recovery copies" and "is there a way to cover machine restarts as well
+  (like VSCode)?" (decisions 52 to 54, 80): TR4b, TR15.
+- "for versoblueprint, please add a project stats page with all the canonical things one would like to see
+  when looking at a repo for the first time": the stats packages; design record
+  `docs/research/round7/STATS-PAGE.md`.
+- "let's also punch up the theme design feature. rather than have allt he colors listed in a single blob, lets
+  have dedicated tabs where colors are grouped and decided in a coherent and principled way": the theme
+  packages; design record `docs/research/round7/THEME-DESIGNER.md`.
+- "I'd also like to tweak the logo in two ways: add a gradient to the turnstile, and change the angle of both
+  gradients. (rotate around center)… the background colors are perfect and the plan is to keep the turnstile
+  gold, but go from dark to light": LG1.
+- "can we make this look like it does on other class-a software by having a background and two large
+  icons?" (the disk image's window): DM1 to DM4; design record `docs/research/round7/DMG-WINDOW.md`.
+
+Every package below runs on `ideil-worker` with Opus unless the table says otherwise.
+
+| Id | Package | Size | After | Agent | Sonnet | State |
+|---|---|---|---|---|---|---|
+| TR4b | Recovery copies without a settings folder, in the per-user temp folder | S | TR4 | ideil-worker | no | merged |
+| TR15 | Recovery like VS Code: durable copies, automatic restore, quit without a save prompt | L | TR4b, TR8, FE7, FE10, FX2 | ideil-worker | no | queued |
+| EN5b | Lake search path reused across a project's files | M | EN5, FE7 | ideil-worker | no | merged |
+| EN9 | The engine worker on the toolchain's shared runtime, verified, with fallback | M | EN7, TR9, PV3 | ideil-worker | no | merged |
+| FE9b | Embeds in `PxFrame.screen` | S | FE9 | ideil-worker | no | merged |
+| FE13b | Scrolling and layout details as VS Code (decisions 78, 85) | M | FE9, FE10, FE12, FE13, LB3 | ideil-worker | no | running |
+| FE17 | Smooth scrolling, one setting, off by default (decision 83) | S | FE13b | ideil-worker | no | queued |
+| LG1 | The tuned logo: a turnstile gradient, both angles | S | FE14 | ideil-worker | no | merged |
+| FX1 | The fuzz stage's web-location oracle (decision 64) | S | FU1, TR10 | ideil-worker | no | merged |
+| FX2 | Keystrokes and open time in very large files | M | FE2 | ideil-worker | no | merged |
+| FX3 | Goals after a cursor move (M7), the second read at open, smoke flows without assertions | M | FE2, FX2 | ideil-worker | no | queued |
+| FX4 | The node view's flow: site copies kept fresh | S | BP13 | ideil-worker | no | merged |
+| FX5 | Deletes and tree walks never follow a link out | M | LB3 | ideil-worker | no | merged |
+| FX6 | Gate limits, duplicate scenario numbers, the pool-bridge check | S | TR14, EN6, TH5 | ideil-worker | yes | merged |
+| FX7 | Far jumps in very large files: background lexing, outline off the main thread | L | FX2, FE12, TX9 | ideil-worker | no | merged |
+| FX8 | Links in workspace search, invisible characters in shown names, delete dialogs, bootstrap, the raylib pin's message | M | FX5, TR14, FU1, FX1, PV3 | ideil-worker | no | queued |
+| FX9 | Gate speed: timing checks in their own stage, the stub suite in shards | M | FX6, FX2, TH14, TH6 | ideil-worker | no | running |
+| BP8 | Axioms per declaration; the node view's Axioms row | M | BP2 | ideil-forks | no | merged |
+| BP9 | Project statistics captured with the render model (no git) | L | BP8 | ideil-forks | no | merged |
+| BP10 | The headline from the project's Comparator challenge | S | BP9 | ideil-forks | no | merged |
+| BP11 | One shared set of status tokens; the graph on tokens | S | BP10 | ideil-forks | no | merged |
+| BP13 | The Project Stats page on every site, in the left bar; the pins | M | BP11 | ideil-forks | no | merged |
+| BP16 | Documentation of the Project Stats page | S | BP13 | ideil-docs | no | merged |
+| TH0 | Theme designer: three layouts drawn and judged (read-only design run; TH0b and TH0c its architecture and experiments) | — | — | design run | no | done |
+| TH1 | Colour core: OKLab, OKLCH, gamut mapping, WCAG contrast, the lightness solver | M | — | ideil-worker | no | merged |
+| TH2 | Slot metadata: page, heading, paints, surfaces, where each slot is drawn | M | — | ideil-worker | no | merged |
+| TH3 | Rules, recipe, derive and Fit; IDEiL Dark and IDEiL Light | L | TH1, TH2 | ideil-worker | no | merged |
+| TH4 | The recipe in `theme.conf` (`#@` lines) | S | TH3, TR10 | ideil-worker | no | merged |
+| TH13 | Scene library | M | FE9, TH2 | ideil-worker | no | merged |
+| TH14 | Paint provenance | L | TH1, TH2, TH13 | ideil-worker | no | merged |
+| TH5 | The "Preview first" designer in cells | L | TH3, TH4, TH13, TH14, FU1, FE9b | ideil-worker | no | merged |
+| TH5b | The recipe saved, loaded and prepared in a job; Fix on both sides | M | TH5, TH4, TH3 | ideil-worker | no | merged |
+| TH6 | The designer's pixel chrome | L | TH5, FE12, FE14 | ideil-worker | no | merged |
+| TH15 | The GUI preview compositor | L | TH6, TH14, TH5, FE6, FE9b, FE11, FE12, FE13 | ideil-worker | no | running |
+| TH7 | The Check page | M | TH3, TH5, TH5b, TH6, TH14, FE12 | ideil-worker | no | queued |
+| TH16 | Ask the terminal for its colours (decision 82) | M | TH14, TH5 | ideil-worker | no | queued |
+| TH8 | VS Code theme import and export | L | TH3, TH4, TH5, TH5b, TR10 | ideil-worker | no | queued |
+| TH9 | Light and dark pair; follow the macOS appearance | M | TH5, TH15, FE6 | ideil-worker | no | queued |
+| TH12 | Draw the 41 slots nothing paints | L | TH15 and the Feel pixel chain | ideil-worker | no | queued |
+| TH10 | Theme designer documentation and screenshots | M | TH7, TH8, TH9, TH12, TH15 | ideil-docs | no | queued |
+| TH17 | Colour-blindness matrices | S | — | — | — | dropped (decision 81) |
+| DM1 | The disk image's layout file and an independent reader | M | — | ideil-worker | no | queued |
+| DM2 | The Blueprint disk-image art | S | — (reads LG1's icon settings) | ideil-worker | no | queued |
+| DM3 | A designed HFS+ disk image in `bundle-app.sh` | M | DM1, DM2, EN9, LB2; before TX8 | ideil-worker | no | queued |
+| DM4 | Independent re-check of the image; the owner's hand check | S | DM3 | ideil-worker | no | queued |
+| DOC4 | Design records of the additions; this plan brought up to date | M | DOC3 | ideil-docs | yes | running |
+
+#### Recovery
+
+**TR4b — merged.** With no settings folder, recovery copies go to the per-user temp folder (never the shared
+`/tmp`): folder 0700, files 0600, planted links refused; the test harnesses give such launches their own
+`TMPDIR`. Crash only (decision 54).
+
+**TR15 — Recovery like VS Code (queued).** *Spec* (decisions 53 and 80): (1) durable copies: written to a
+temporary name, flushed to the disk itself (`fcntl(F_FULLFSYNC)` on macOS), renamed into place, the folder entry
+flushed; the flush in a **new plain C file** (not `c/ideil_sys.c`; the 100-line rule) behind one Lean function;
+copies written by the job runner, never on the main thread, soon after an edit and coalesced (the delay chosen by
+measurement and recorded); TR4's safety rules for copies kept; (2) automatic restore on the start after a crash, a
+power cut or a forced restart: every unsaved buffer reopens with its content, in its tab position, marked
+modified, with a notice on the tab saying it was restored and from when; never-saved buffers too; a copy is
+removed when its buffer is saved, reverted or closed; a copy whose file changed on disk restores as the unsaved
+content and says so; a copy read back is untrusted input (header, path, size and encoding validated; a fuzz
+target); (3) quitting (the menu, the key, macOS restarting) writes the copies durably and exits **without a save
+prompt**, as VS Code's `files.hotExit: onExit`; closing a single tab with unsaved changes still asks; one setting
+brings back the question on quit. The restore hook is `State.applySession` (FE10's note). *Owns:* the new C file and
+its ledger row, the recovery paths of `Ideil/UI/App/Files.lean` (after TR9), the restore in
+`Ideil/UI/Session.lean`, the quit path, tests. *Acceptance:* a keystroke's main-thread cost unchanged (FX2's
+large-file check); a killed process and a simulated restart restore every unsaved buffer with its notice;
+quit writes copies and asks nothing by default, and asks with the setting; a single tab still asks; the fuzz
+target; stub, pty and hidden GUI checks written for workspace trust on.
+
+#### Engine
+
+**EN5b — merged.** A later file of a project starts its engine 20–43 ms after the open (before: 5 to 60 s under
+load) from the remembered project-wide search path; the per-file Lake check runs behind at utility class with a
+30 s timeout; a differing late answer restarts that file's engine once with a message; projects with
+precompiled libraries keep the full lookup; trust respected (`LeanTests/LakeReuse.lean`). It found that engines
+never loaded Lake's plugin libraries (QA10-EN5b-02), which EN7 traced and EN9 fixed.
+
+**EN9 — merged** (decision 77). The supervised engine runs IDEiL's engine on the installed 4.35.0 toolchain's
+shared runtime by default and loads Lake's plugins as Lean's server does: a small plain-C launcher
+(`ideil-engine-rt`) loads the toolchain's five runtime libraries by absolute path, then the engine library; their
+sizes and SHA-256 are compiled in and checked before a start (re-checked only when a library's path, size or time
+changes); a missing or different library, or a failed load, falls back to the built-in engine with a one-time
+message. A blueprint chapter (PartialSums, load 9–20): 8.61 s against `lean` with its 14 plugins 7.44 s (1.16×);
+the built-in worker 25.99 s (3.35×); same diagnostics. Engine suite 403/0 on the new worker. Not met under load,
+before or after: the 1.1× wall-time gate of `scripts/elab-parity.sh` (memory 1.00×), for the end batch. Open:
+QA10-EN9-01 (an interpreted elaborator calling a function only compiled code defines aborts the process; contained
+by the supervised default).
+
+#### Feel
+
+**FE9b — merged.** `PxFrame.screen` takes `(embeds : Array Embed := #[])`: host tiles cut around the embed, its
+op runs spliced around the `.tiles` marker in their own clips, its tiles re-based; with no embeds every frame is
+unchanged (33 digests identical); `LeanTests/PxEmbed.lean`.
+
+**FE13b — Scrolling and layout details as VS Code (running).** *Spec* (decisions 78 and 85): first observe the
+pinned VS Code copy through FE3's harness and record each case in `docs/decisions/WP7-FE13b-vscode-scrolling.md`,
+then build what was observed (VS Code wins where it differs from this list): the partly visible row under the
+last whole row shown at rest in the editor and every surface FE13 converted; a press on a partly visible row puts
+the caret or selection there and scrolls it into view; the completion list, the build output and the Library list
+scroll by points (the terminal panel and the menus as VS Code does them); the Welcome page's margin scrolls with
+its rows and the infoview keeps its point position across goal updates; a divider drag is measured from the press
+point for every divider; the bottom panel's automatic height is a third of the window, a height set by hand kept.
+*Owns:* the pixel-scroll code of FE12 and FE13, the three lists, the split views' sash handling, the panel's
+automatic height, the goldens (one re-baseline, in one commit, with the reason), the hit digests. The theme
+designer's list is TH15's. *Acceptance:* each observed case as a stub test; click tests at every part-row offset;
+one golden commit.
+
+**FE17 — Smooth scrolling (queued).** *Spec* (decision 83): one setting, as VS Code's `editor.smoothScrolling`:
+off unless switched on; when on, wheel notches ease (VS Code's 125 ms ease-out, retargeting on a new notch) as a
+pure function on the scroll path FE12, FE13 and FE13b leave; which inputs VS Code eases is observed first and
+matched; the setting is the only scroll setting (decision 48 holds for the rest). *Owns:* the easing module, the
+setting's row, its tests. *Acceptance:* off by default (stub test); with it on, the distance of every M2 row
+unchanged at the end of the ease, the ease's curve and retargeting checked by stub tests; FE2's M2 rows still pass.
+
+#### Logo
+
+**LG1 — merged.** The owner's tuned logo is the shipped icon: `scripts/mac-icon.py` variant `ideil` gains the
+turnstile's own gradient (extent 512, stroke 77, angle 198°, stops `#FFD98A` to `#D9952B`; the background as
+before, at 18°), matching the tuner's drawing to one level inside the tile; `mac/IDEiL.icns`, `mac/logo.png` and
+every place the mark is drawn regenerated; golden `v3_0_empty` re-baselined; new qa stage `icon-sync`
+(`mac-icon.py --check`); the settings importable for other generators (`IDEIL_BACKGROUND`, `IDEIL_TURNSTILE`);
+evidence and a contact sheet in `docs/qa/round8/logo/`. Weakest turnstile-on-background contrast 2.6 : 1, as the
+owner chose (shipped before: 4.6 : 1). The manual's Welcome screenshots still show the old mark (a docs-shots
+run, with TH10's screenshots).
+
+#### Fixes found during the run
+
+**FX1 — merged.** The `fuzz` stage was red on main: TR10's web-location oracle expected raw or fully decoded
+paths, while decision 64 keeps the escapes of `/ ? # %`. The check now carries its own reference decoder of
+decision 64 and a separate safety check; six planted bugs caught; the failing input kept as a regression case;
+the implementation unchanged.
+
+**FX2 — merged.** QA10-FE203 closed: a key at the end of the 500,001-line file costs 4.9–5.1 ms median, p95
+6.3–6.9 ms (parent 34–36 / 131–133; budget 8; VS Code 5 key to swap), opening it 95–115 ms (parent 264; VS Code
+113), load 14–15. Five causes fixed (scroll-bar sums over every line, the outline every 250 ms, per-line caches
+compared and copied whole, the GUI serialising the buffer per edit, the open path splitting the text three
+times); QA10-FX201 fixed (new fuzz target `edit-caches`). Its rules are in section 5.
+
+**FX3 — Goals after a cursor move, the second read at open, smoke flows (queued).** *Spec:* M7: the goals update
+about 197 ms after a cursor move against 91 ms in VS Code on the same file, a constant that looks like a fixed
+delay: find with traces where the time goes, remove what is not needed and reach VS Code's figure or better
+without a request for every intermediate position (a newer position replaces a waiting one; read and state VS
+Code's Lean extension's debounce); QA10-FX204: the engine guard reads and decodes an opened file a second time
+(20–30 ms of the 500,000-line open): hand the engine the text the editor holds, without making the buffer shared
+between threads on every key; give the three GUI smoke flows without assertions (`scratchpad`, `sorry_tracker`,
+`menus` in `scripts/gui-smoke.sh`) a check each. *Owns:* the infoview's goal-request path, the parity runner's M7
+row, tests; not the theme designer's files, the pixel-scrolling code or the engine worker. *Acceptance:* M7 before
+and after under the timing lock with the load; the M7 row a failing-mode gate at a justified tolerance; a stub
+test pinning the request timing (a move, a burst, a held key); no new slow frame in the parity run.
+
+**FX4 — merged.** No product regression: the failing step of `t1b.sh nodeview` came from test data (a pin move
+left `lake-manifest.json` newer than the built shared sites). `tests/gui/site-copy.sh` (copy, fresh stamp, trust
+file) for every flow that copies a built site; `LeanTests/WebJumpTrust.lean` (14 checks). Open: a web tab keeps the
+page declarations it read until it navigates (to BP5/BP6 or a late fix).
+
+**FX5 — merged.** QA10-LB301 (P1) fixed: a permanent delete never follows a symbolic link (lstat on every entry,
+one new C wrapper); the Trash fallback asks as VS Code does, with Cancel selected; four more unsafe walks fixed,
+among them QA10-FX501 (P1: the workspace scan hung on a link cycle and listed, searched and rewrote files outside
+the workspace through links); 14 checks (9 fail on the parent). Since then the workspace scan follows no link;
+FX8 builds decision 84.
+
+**FX6 — merged** (Sonnet). Gate limits raised with measurements (`gui-test`, `gui-test-home` 120 → 300 s;
+`engine-unit` 120 → 360 s; `th-provenance` 300 → 600 s); ten consecutive runs of those stages without a retry;
+`113_bidi_markers` renumbered and the pty stage fails on a duplicate scenario number (two older pairs tolerated);
+the pool-bridge check polls while it waits; the gate's prebuild builds the product executables. `ok(retried)`
+now means a check failed once, not a stage short of time.
+
+**FX7 — merged.** Far jumps in the 500,001-line file take one ordinary frame (load 7–8): the slowest frame of
+C-End 1,163 → 2.6 ms, Go to Line 887 → 2.7 ms, the scroll-bar thumb to the end 1,185 → 3.9 ms (VS Code 12 and
+9 ms); a frame lexes at most 1,000 lines, lines beyond are coloured from a guess and a background task lexes the
+rest (1.2 s at load 6–12), edits during it rebased; the outline merge of files over 10,000 lines runs in a task;
+QA10-FX203 and QA10-FX205 closed. Not fully held: keys typed while the background task runs cost 0.4–0.7 ms more
+in the median (end batch, quiet machine).
+
+**FX8 — Small safety and VS Code parity fixes (queued).** *Spec*, one commit per item: (1) decision 84: the
+workspace scan follows a link whose fully resolved target stays inside the workspace (a linked folder searched,
+a linked file listed once), with loop detection and one visit per real location; nothing outside is listed,
+searched or rewritten; Replace in Files re-checks the real path immediately before it writes; the permanent delete
+keeps FX5's rule; (2) decision 87: the shown site path falls back to raw also on invisible formatting characters
+(the fuzz oracle and its cases updated), and file names and other untrusted texts drawn by the pixel chrome (tabs,
+Explorer, Problems, title bar, breadcrumbs) show TR14's markers through one shared function; (3) decision 90:
+VS Code's wording for the permanent-delete dialogs, Retry on a failed permanent delete, Cancel selected; (4)
+decision 93: `scripts/bootstrap.sh` installs the pinned toolchain, leaves the default alone and prints how to set
+it; (5) decision 92: the raylib pin's mismatch message names what was expected, what was found and how to update
+the pin. *Owns:* the workspace walk, `Ideil/UI/WebPolicy.lean`, the pixel chrome's name drawing, the delete
+dialogs, `scripts/bootstrap.sh`, the pin check's message. *Acceptance:* tests for each item (links in and out, a
+cycle, a chain, a link to an ancestor, a swap before the write, FX5's 14 checks; a file named with U+202E in the
+GUI; the dialogs' wording and default; the bootstrap under a scratch `ELAN_HOME`; the pin message on a fake
+prefix).
+
+**FX9 — Gate speed (running).** *Spec:* measure the stub suite per test module alone and beside another gate,
+which checks wait on tasks or measure time, what `gui-test-home` needs; then restructure without dropping or
+weakening a check: timing and large-file checks in one serial stage under the timing lock that reports "not
+comparable" above a stated load; HOME-dependent checks once in their own stage; the pure checks in shards chosen
+by a selector, so a new test module lands in a shard without a hand-edited list; `scripts/par.py` starts no more
+stages than the machine can run. *Owns:* `scripts/qa.sh` stage structure, `scripts/par.py`, the stub suite's
+entry points (`LeanTests/Gui.lean`'s `main` has reached Lean's recursion limit). *Acceptance:* the same number of
+checks before and after (every moved check listed); the quick gate's wall time alone and beside one other gate,
+before and after, ten runs side by side with no stage retried; a planted failing check in each shard and in the
+timing stage fails the gate with its name; `qa-retry-selftest` green.
+
+#### The Project Stats page
+
+All six packages are merged; `docs/research/round7/STATS-PAGE.md` has their specs and what each delivered. In
+short: axioms per declaration for every node, in four classes, filling the node view's Axioms row (BP8);
+project statistics captured with the render model, no git, with a written JSON schema (BP9); the headline card
+from the project's Comparator challenge, none without one (BP10); fifteen shared status tokens in light and dark,
+the graph on them (BP11); the page appended to every site's table of contents, so it is in the left bar, with an
+opt-out, and the test projects' pins moved to verso-blueprint `2aabae89` (BP13); the guide's and the architecture
+chapter's sections (BP16). The fork work is on `sbs` and pushed to the owner's fork only. The discovery's BP12,
+BP14 and BP15 are dropped (no git on the page, no IDEiL menu entry). Follow-ups go to BP4 (running): the site
+fingerprint leaves out the files the page reads; `vbp build` does not pass `--no-stats-page`; generated sites get
+the page.
+
+#### The theme designer
+
+The design record is `docs/research/round7/THEME-DESIGNER.md`: a preface with the owner's request, the three
+models and the three layouts, his choices and where the code departs, then the architecture record with its
+section numbers unchanged; package briefs cite it by section. The packages' specifications are its section 11 and
+the changes of its section 12, as changed by decisions 81 and 82; the code wins where it departs.
+
+*Merged.* **TH1**: `Ideil/Core/Color.lean`, OKLab and OKLCH (CSS Color 4's published values to 1e-4), gamut
+mapping inside sRGB, WCAG contrast, `solveL` deciding on the rounded 8-bit colour; no colour-blindness matrices.
+**TH2**: `ThemeSlot` metadata (seven real pages, headings, paints, surfaces, where each slot is drawn per front
+end, exactly the 41 known undrawn slots). **TH3**: `Ideil/UI/ThemeRules.lean` and `ThemeRecipe.lean` (seeds, the
+neutral ladder, a 188-row rule table, `derive`, `fit`, `fixPair`, the `#@` printer and parser), IDEiL Dark and
+IDEiL Light (the default stays Dark 2026); Fit then derive reproduces all eight presets exactly. **TH4**: the
+recipe saved as `#@` lines after the unchanged slot lines (`Ideil/Project/ThemeFile.lean`); a hand-edited slot
+line wins as an override; hostile `#@` lines rejected one by one. **TH13**: the ten scenes (`Ideil/UI/Scene/*`),
+re-measured on FE9's layout. **TH14**: paint provenance (`Ideil/UI/Paint/*`, `Ideil/UI/ThemePalette.lean`), qa
+stage `th-provenance`, real render with value probe and decode 3.59 ms median at load 12. **TH5**: the "Preview
+first" designer in cells in every front end (pills with ✗ counts, list and card, the preview of the scenes by the
+app's own code with the selection's reach underlined, probe line, tray, hint row; two background jobs; no toasts);
+a seed nudge 1.21 ms median at load 14 against the 4 ms budget. **TH5b**: the recipe saved and loaded through a
+third background job, edits during the wait queued and applied, Fix on both sides of a surface, `a` bound; every
+designer key and click 1.3–4.7 ms median, worst p95 4.9 ms at load 10.8 (slightly over 4 ms on the slowest key:
+end-batch re-measure). **TH6**: the designer's pixel layer in the GUI (pills with ●N and ✗N, rows, the card with
+OKLCH strips, the tray's chips and ladder, the hint row, hover frames, the `themeslot` probe key and `theme.*`
+targets; the list scrolls by points); seed nudge with re-score of 587 pairs 1.96 / 2.15 ms at load 12. Until TH15
+lands the GUI designer shows the terminal rendition and **must not be released**.
+
+**TH15 — The GUI preview compositor (running).** *Spec* (record section 11, TH15): `Draw.frame` (the whole window
+as a pure function) and `Draw.designerEmbed`; `screenOf := Draw.frame` and `kick` in `liveResize`; the GUI preview
+becomes the scene composed by `render` and `PxFrame.screen` at the preview's point size, resolved with the scene's
+own palette and embedded through FE9b's `embeds`, its ops moved by FE11's `ChromeOp.translate`; pointing by points,
+outlines as 1-point strokes, the "terminal rendition" caption dropped; the pure cap test (under 3,000 ops, 48 KiB
+of text, 48 tiles). There is no colour-blindness view (decision 81): the mechanism is proved instead (a second
+palette changes the preview, never a host pixel). *Owns:* new `Ideil/UI/Draw/{Frame,Embed}.lean`,
+`IdeilGui/Loop.lean` (`screenOf`, `kick` in `liveResize`), the GUI rendition in `ThemePreview`, `PxThemeSample`'s
+outlines, the designer's list scrolling under FE13b's rules, a designer golden, digest row 25,
+`tests/gui/theme_mouse.txt`. *Acceptance:* an embedded scene equals the scene composed alone and translated; guard:
+`Draw.frame` without the designer equals the old `screenOf` on every digest scene; decode, inclusion and reach on
+the composed GUI scenes; the caps; a hidden `gui-drive.sh` run on Dark+ GUI (`move @theme.preview:status`, `expect
+chrome ~ chrome.titleBar`, click, `expect themeslot = chrome.titleBar`); the designer golden in its own commit; the
+compiled timing.
+
+**TH7 — The Check page (queued).** *Spec* (record TH7 with decision 81): measured and declared pairs below target,
+worst first, each with its place, before and after, and Fix (TH5b's `fixPairIn`: lightness of the foreground
+only, never a pin; a `.default` owner becomes an override and the card says so first); `a`, `F`, `q` (depth: the
+terminal rendition at 256 or 16 colours in every front end, the 16-colour border swap labelled); derived pairs as
+information rows; pairs in the terminal's own colours as one summary row, or "measured against your terminal's
+colours" once TH16 has landed; no colour-blindness view, no simulation code, the key says the view is not
+available. *Owns:* new `ThemeEditor/Check.lean`, new `Ideil/UI/ThemeCheck.lean`, `LeanTests/ThCheck.lean`, a theme
+check scenario, the Check page's pixel rows in `PxThemeEd`, the hint rows. *Acceptance:* the Check list equals the
+sorted failing measured pairs plus the declared ones; `a` on a page leaves no failure on Dark 2026 without moving
+pins, except pairs no single lightness can fix, listed with the reason; Fix on a reverse-video pair changes the
+measured pair; a pty scenario at 16 colours sees the fallback labelled; in the GUI `q` shows the terminal rendition
+with its caption; IDEiL Dark and IDEiL Light have no measured failure (blocking); the VS Code presets are reported,
+never changed; a hidden GUI run walks the page by mouse.
+
+**TH16 — Ask the terminal for its colours (queued;** decision 82). *Spec:* at start-up the terminal shell asks
+for the default foreground and background (OSC 10, 11) and the 16 palette entries (OSC 4) with a short time
+limit; replies are parsed by the input parser, bounded in length, the standard `rgb:` forms only, anything else
+dropped; a reply changes nothing but the stored colours; replies never reach the editor, a dialog, the find widget
+or the terminal panel as typed text, also when split or late; nothing is left for the shell to read after exit;
+nothing is sent when the output is not a terminal; multiplexers decided with evidence. `Pair.ratio` takes the
+colours for the `termDefault` and `termAnsi` sides. *Owns:* new `Ideil/Term/ColorQuery.lean`, the terminal shell's
+start-up, the input parser's OSC reply arm, `LeanTests/ThTermColors.lean`, the pair scoring's terminal sides.
+*Acceptance:* a pty test with a fake terminal that answers gives measured ratios for dark16; one that does not
+answer leaves "not measurable" and start-up is not delayed beyond the limit (measured); the typed-text cases; a fuzz
+target for the reply parser; the theme chapter says what is asked and when.
+
+**TH8 — VS Code theme import and export (queued).** *Spec:* "Preferences: Import VS Code Color Theme…" reads a
+VS Code theme file (JSON with comments) as untrusted data: `include` followed only inside the theme's own folder,
+at most four levels, a size cap, no absolute path, no `..`, no link out; `#RRGGBBAA` blended over the slot's
+surface; `tokenColors` matched by scope prefix; keys the theme leaves unset stay `.default`; then Fit, with the
+counts reported; the import is a pure function, so the designer previews the imported theme before Accept;
+"Export Color Theme for VS Code…" writes `colors` and `tokenColors`; both respect `IDEIL_THEME=off`. Parsing in the
+Project layer (`Ideil/Project/ThemeImport.lean`; the UI core may not import `Lean.*`); the key map emitted by
+`scripts/gen-theme-vscode.py` into `Ideil/UI/ThemeVsCode.lean`; fixtures synthetic or from VS Code's vendored MIT
+data. *Owns:* those files, the menu and palette entries, `LeanTests/ThImport.lean`. *Acceptance:* Dark 2026
+exported and imported gives the same theme slot for slot; `theme-sync` passes with the regenerated file; a fuzz
+target for hostile input.
+
+**TH9 — Light and dark pair; follow macOS (queued).** *Spec* (first study, record section 12): the Mode switch
+(Dark, Light) changes the edited and the live mode; the Pair view and the `P` key show two previews of the same
+scene, one per mode, each resolved with its own palette (in the GUI through TH15, in the terminal two cell
+copies); generating the other mode re-solves lightness against that mode's background with the same targets and
+copies pinned colours (`ThemeRecipe.pair`); following the macOS appearance applies the matching mode. No new
+Objective-C: a read of the system appearance, if needed, is new plain C. *Owns:* the designer's Mode, Follow macOS
+and Pair controls, `RunTheme.lean`'s pick entries, the appearance follow in `IdeilGui/Loop.lean`. *Acceptance:* a
+generated light mode meets every target the dark one meets; a GUI script flips the mode and checks the light flag
+and the web tabs' appearance through the app's own path, never by changing macOS settings.
+
+**TH12 — Draw the 41 slots nothing paints (queued, late).** *Spec* (record section 12): after TH15 and the Feel
+pixel chain; each slot it draws changes its reach in `ThemeSlot.info`, loses "Not drawn yet." and leaves the list
+in `docs/THEMES.md` in the same commit (TH2's checks force it), and gains a scene region; a `peek` scene with a
+peek view; the terminal panel's slots in the `terminal` scene. New painters take colours only from `Theme` fields
+and branch on slot identity, never on colour equality, on whether a colour is `.rgb`, or on a light or dark test.
+*Owns:* the painters it changes, `ThemeSlot.lean`'s reach rows, the scenes, `docs/THEMES.md`'s list. *Acceptance:*
+the reach partition test (8.2.1) with every drawn slot moved; the goldens re-baselined by the one-at-a-time rule.
+
+**TH10 — Theme designer documentation (queued).** *Spec:* the current truth in the user guide's themes chapter and
+the architecture chapter: seeds, rule tiers and their targets, overrides, pins and links, Fit, the Check page, the
+pair, import and export, the `#@` format; the outside sources (WCAG 2.2, CSS Color 4, OKLab, VS Code's theme
+colour reference); the screenshots regenerated from the built app with `scripts/docs-shots.sh`, LG1's Welcome
+shots with them; FEATURES rows. *Acceptance:* the docs gate; the brand gate; an independent check of the pages
+against a built app. (The discovery's TH11, the agent refresh, is part of CL3.)
+
+**TH17 — dropped** (decision 81).
+
+#### The disk image
+
+`docs/research/round7/DMG-WINDOW.md` has the request, the technique, the three designs and the chosen one
+(Blueprint), every decision and the four packages' specs, owned files and acceptance. In short: **DM1** writes the
+volume's `.DS_Store` and the background alias with our own Python standard-library writer and reads them back with
+an independent reader (`scripts/dmg-layout.py`); **DM2** draws the Blueprint art from `scripts/mac-icon.py`'s
+settings as LG1 left them, with the version and architecture as arguments, and commits a default render with a
+drift test (`scripts/dmg-art.py`, `mac/dmg-background{,@2x}.png`); **DM3** builds an HFS+ image with the layout in
+`scripts/bundle-app.sh`'s `--dmg` block after EN9 and LB2 and before TX8, and extends the read-only self-check;
+**DM4** is an independent re-check of the built image and the owner's numbered hand check. Finder is never
+scripted.
+
+#### This documentation
+
+**DOC4 — running.** Writes `docs/research/round7/THEME-DESIGNER.md` (with the chosen mock-up beside it),
+`STATS-PAGE.md` and `DMG-WINDOW.md`, and brings this file up to date (decisions 50 to 93, the blocks those
+decisions changed, this section, the graph and the hot files, the round rules, the state). Documentation only.
+Acceptance: `brand-check`, `style-check` and the purity ledger.
 
 ---
 
