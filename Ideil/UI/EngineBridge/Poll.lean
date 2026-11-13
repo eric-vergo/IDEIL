@@ -148,7 +148,7 @@ def openEngineDocs (s : State) : IO (Array String × Array String) := do
     for h : i in [0:docs.size] do
       let d := docs[i]
       if need d then
-        let k := (← Project.absolutize d.doc.path).toString
+        let k := (← docKey d.doc.path).toString
         held := held.push k
         if i == active then shown := shown.push k
   return (held, shown)
@@ -175,11 +175,14 @@ last sent them, at most every `memoryPollMs`; and the total for the engine label
 def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
     IO (Local × Option (Array EngineWorker)) := do
   if now < loc.lastMemMs + memoryPollMs then return (loc, none)
-  let us ← (← br.sh.pool.get).usage
+  let pool ← br.sh.pool.get
+  let us ← pool.usage
   let loc := { loc with lastMemMs := now }
   if us == loc.workersSent then return (loc, none)
+  -- each worker under the path its tab shows (the key is the canonical one)
+  let shown (k : String) := ((pool.find? k).map (·.state.shown)).getD k
   return ({ loc with workersSent := us },
-    some (us.map fun u => { file := u.key, mb? := u.mb?, parked := u.parked }))
+    some (us.map fun u => { file := shown u.key, mb? := u.mb?, parked := u.parked }))
 
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
@@ -226,9 +229,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let epoch ← br.sh.opEpoch.get
     -- the document's kept engine, if the pool has one, and its view state from when it was left
     -- (a per-document key needs no workspace root)
-    let abs ← Project.absolutize loc.path
+    let key ← docKey loc.path
     let pool ← br.sh.pool.get
-    let kept? := (poolKey loc.kind abs none).bind pool.find?
+    let kept? := (poolKey loc.kind key none).bind pool.find?
     let kept? := kept?.filter (·.state.kind == loc.kind)
     match kept?.bind (·.state.snap) with
     | some snap =>

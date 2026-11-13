@@ -191,6 +191,8 @@ structure DocMember where
   info : Project.ProjectInfo := {}
   /-- The text last handed to the engine (`openDoc` or `update`). -/
   text : String := ""
+  /-- The document's absolute path as its tab names it (the key is the canonical one). -/
+  shown : String := ""
   /-- The document's `Local` when its tab was left (`none` before the first switch away). -/
   snap : Option Local := none
 

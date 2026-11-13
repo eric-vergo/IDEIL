@@ -71,9 +71,15 @@ def poolKey (kind : EngineKind) (abs : System.FilePath) (root? : Option System.F
     Option String :=
   (poolSharing kind).map fun sh => Engine.keyFor sh abs root?
 
+/-- The pool key's path for document `path`: absolute, symbolic links resolved, so `/tmp/p` and
+`/private/tmp/p` (a tab opened by name and one reached by Go to Definition) share one engine. -/
+def docKey (path : System.FilePath) : IO System.FilePath := do
+  realOr (← Project.absolutize path)
+
 /-- Records `text` as what the engine of document `abs` holds (its pool member, if any). -/
-def noteText (br : Bridge) (abs : System.FilePath) (text : String) : IO Unit :=
-  br.sh.pool.modify (·.modifyState abs.toString fun m => { m with text })
+def noteText (br : Bridge) (abs : System.FilePath) (text : String) : IO Unit := do
+  let k := (← docKey abs).toString
+  br.sh.pool.modify (·.modifyState k fun m => { m with text })
 
 /-- The active engine is no longer the active document's: its refs are cleared (the engine itself
 stays in the pool, or was shut down by the caller). -/
@@ -107,9 +113,9 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
       -- the workspace of the file's package
       let root := (← Project.engineWorkspace? path).map (·.root)
       br.sh.engineTag.set (some (kind, root))
-      if let some key := poolKey kind abs root then
+      if let some key := poolKey kind (← docKey abs) root then
         let m : Engine.Pool.Member DocMember :=
-          { key, engine := e, state := { kind, root, info, text } }
+          { key, engine := e, state := { kind, root, info, text, shown := abs.toString } }
         let old? ← br.sh.pool.modifyGet fun p => let (p', o?) := p.insert m; (o?, p')
         if let some old := old? then try old.engine.shutdown catch _ => pure ()
       pure e
@@ -142,10 +148,11 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
     if (poolSharing k).isSome then
       if let some d ← br.sh.engineDoc.get then
         if let some info ← br.sh.project.get then
-          br.sh.pool.modify (·.modifyState d.toString fun m => { m with info })
+          let k := (← docKey d).toString
+          br.sh.pool.modify (·.modifyState k fun m => { m with info })
       detach br
   let eng? ← br.sh.engine.get
-  if let some key := poolKey kind abs root then
+  if let some key := poolKey kind (← docKey abs) root then
     if let some m := (← br.sh.pool.get).find? key then
       if m.state.kind == kind then
         -- the document's own engine: it holds the elaborated file
@@ -185,7 +192,8 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
 active engine. Nothing when the pool has no such member. -/
 def closeMember (br : Bridge) (key : String) : IO Unit := do
   let some m ← br.sh.pool.modifyGet (fun p => let (p', m?) := p.erase key; (m?, p')) | return
-  if (← br.sh.engineDoc.get).map (·.toString) == some key then detach br
+  if let some d ← br.sh.engineDoc.get then
+    if (← docKey d).toString == key then detach br
   let _ ← IO.asTask (prio := .dedicated) (try m.engine.shutdown catch _ => pure ())
 
 /-- A bridge for `cfg` whose first document is `path`: no engine yet (`onOpen` creates it), every
@@ -264,10 +272,10 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   let l0 ← br.loc.get
   -- the document left keeps its view state beside its pooled engine, for the return
   if !l0.noEngine && (poolSharing l0.kind).isSome then
-    let key := (← Project.absolutize l0.path).toString
+    let key := (← docKey l0.path).toString
     br.sh.pool.modify (·.modifyState key fun m => { m with snap := some l0 })
   -- a document now in restricted mode loses the engine it had
-  if restricted then closeMember br (← Project.absolutize path).toString
+  if restricted then closeMember br (← docKey path).toString
   let (kind, msg) ← if noEngine then pure (l0.kind, "") else kindFor br.cfg path
   let kind ← effKind br kind
   br.loc.set { l0 with
