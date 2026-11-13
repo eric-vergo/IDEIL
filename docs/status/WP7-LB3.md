@@ -35,4 +35,15 @@ Preconditions: TR8 merged (`/tmp/ideil-merged/TR8`). Scratch `/tmp/lb3-*`.
       `bash tests/gui/t1b.sh /tmp/lb3-t1b library`: PASS, 24 expects.
 - [x] 6. Docs: FEATURES, PURITY, coverage map, guide (Lean, Help menu, caches, environment),
       Sites architecture, decision file, BUGS QA10-LB301 (found, open), API pages.
-- [ ] 7. Quick gate; main merged.
+- [x] 7. Gate: first `qa.sh --quick` failed style (a test line) and docs (`**` emphasis in the
+      guide), fixed. Main (`1a4f5742`: FE12, TH14, BP13) merged; the one conflict, `tests/gui/t1b.sh`'s
+      flow list, keeps both (`stats`, `library`). Build `--wfail` with every test executable; API pages
+      and the Non-Lean chapter regenerated. `qa.sh --quick` on the merged head: one run failed only
+      `gui-test` at its 120 s cap under load (alone: 4050 passed, 0 failed, 53 s); the next run
+      `QA PASS (quick, 168s)`. `t1b.sh library` on the merged head: PASS, 24 expects.
+
+## Not run
+
+`bash scripts/accept.sh` (end batch), the golden suite, the other `t1b.sh` flows, a real fetch of
+Mathematics in Lean (not allowed to this package; LB4's), the product bundle (LB2 bundles the
+catalogue).
