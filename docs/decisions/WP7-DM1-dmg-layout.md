@@ -9,12 +9,12 @@ package's (DM3).
 
 ## Choices
 
-1. **The alias is written as macOS's own Alias Manager writes it, not as the reference projects
-   do.** On a scratch HFS+ image attached under /tmp, `FSNewAliasFromPath` (CoreServices, through
-   ctypes; no Finder) gives the reference record. Where the details were not settled from the
-   format's descriptions, the writer follows macOS: the disk type is 5 (ejectable), the volume attributes are 0x0D02, the header's
-   two dates are local time (the high-resolution tags are UTC), and the Carbon path has a zero byte
-   before the file name (`IDEiL:.background:` NUL `background.tiff`). The test compares the two
+1. **The alias is written as macOS's own Alias Manager writes it.** On a scratch HFS+ image
+   attached under /tmp, `FSNewAliasFromPath` (CoreServices, through ctypes; no Finder) gives the
+   reference record. Where the details were not settled from the format's descriptions, the
+   writer follows macOS: the disk type is 5 (ejectable), the volume attributes are 0x0D02, the
+   header's two dates are local time (the high-resolution tags are UTC), and the Carbon path has a
+   zero byte before the file name (`IDEiL:.background:` NUL `background.tiff`). The test compares the two
    records header byte for byte and tag for tag on every run where `hdiutil` exists. Alternative:
    follow the reference projects (rejected: the record macOS makes on the same volume is the
    stronger evidence of what macOS resolves).
