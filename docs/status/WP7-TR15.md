@@ -43,6 +43,11 @@ Branch `wt-tr15` in `../IDEIL-wt-tr15`, from `3f84b1a8`. Model: Opus. Specificat
       `t1b.sh` flows, fuzz); `qa.sh --quick` on the merged head: `QA PASS (quick, 432s)` (`engine-unit` and
       `th-provenance` on their retry under load)
 
+- [x] 9. Landing round 1: main (05226d45, FE13b) merged; PURITY, `metrics.mjs`, `run.sh` hold both the `scrollobs`
+      and `hotexit` sessions; rebuilt `--wfail` with every executable; `t1b.sh hotexit hotexit-quit recover
+      recover-off recover-nohome` pass; `qa.sh --quick`: `QA PASS (quick, 550s)` (`engine-unit` on its retry).
+      `t1b.sh trust` fails at step 30 (`screen ~ blueprint builds are off`) on main's own build as well.
+
 ## Not run
 
 `bash scripts/accept.sh` (the round's end batch), the golden suite, the full `t1b.sh` list, a real power cut, a real
