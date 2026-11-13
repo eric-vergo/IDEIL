@@ -774,6 +774,9 @@ test_libs
   -- EN6 begin
   | DocumentPoolTests DocumentPool  -- a worker per open tab, kept until the tab closes
   -- EN6 end
+  -- EN7 begin
+  | LakeServerSetupTests LakeServerSetup  -- what Lake's file setup gives the engines
+  -- EN7 end
   -- EN2 begin
   | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
   -- EN2 end
@@ -805,3 +808,6 @@ test_libs
   -- TH14 begin
   | ThProvTests ThProv  -- paint provenance: probes, decode, pairs, reach
   -- TH14 end
+  -- TH5 begin
+  | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
+  -- TH5 end

@@ -86,6 +86,11 @@ root's or a manifest package's) turns `precompileModules` on or declares an `ext
 MD4Lean and lean_vir set `precompileModules := true`), so it gains nothing from this package: its
 math files pay the lookup as before.
 
+Revisited by EN7 (`docs/decisions/WP7-EN7-worker-memory.md`, section 4): the shipped worker
+carries the Lean runtime statically and cannot load plugins at all, so for it a fast start
+elaborates a precompiled project's file exactly as the full lookup does. Such projects now start
+from the record when the engine cannot load plugins; the rule above applies to an engine that can.
+
 Alternative not taken: let such projects start from the record too and rely on (c). Cheaper for
 Rokicki's math files, but wrong for its blueprint chapters as soon as plugins are loaded, and
 paid for by a full restart each time; a finer rule (start fast only when a file's imports cannot

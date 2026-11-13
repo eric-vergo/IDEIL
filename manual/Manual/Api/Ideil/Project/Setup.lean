@@ -49,6 +49,10 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.parseEnvDump}
 
+{apiDecl Ideil.Project.lookupThreads}
+
+{apiDecl Ideil.Project.lookupEnv}
+
 {apiDecl Ideil.Project.lakeEnv}
 
 {apiDecl Ideil.Project.lakePackageDirName}

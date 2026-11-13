@@ -84,44 +84,76 @@ tag := "theme-editor"
 %%%
 
 {cmd}[Preferences: Color Theme Editor] ({menu}[View ▸ Color Theme Editor]) opens the *Color
-Theme* tab. On the left are the colour roles, grouped (editor, syntax tokens, diagnostics, chrome,
-panel, infoview, git, terminal, …), each with its foreground and background colour and its flags
-— *B*old, _I_talic, *U*nderline, *R*everse. On the right is a live sample: a Lean file with a
-docstring, keywords, a string, a comment, a selection, a warning and an error, git marks, a small
-infoview and a status bar, all drawn by the editor's own code, so it looks exactly like the real
-thing. Every change shows at once in the sample and in every other tab.
+Theme* tab, the theme designer. Most of it is a preview of the whole app — explorer, editor with
+diagnostics, infoview, problems and status bar, or one of nine other built-in scenes — drawn by the
+app's own code with the theme you are editing, so it looks exactly like the real thing. On the left
+is a list of the current page; along the bottom the tray shows the theme's seed colours and its
+ladder of surfaces with their contrast against the background. Every change shows at once in the
+preview and in every other tab.
 
-:::shot "theme-editor" "The Color Theme editor: roles and colours, live sample"
-The theme editor: the roles of the theme on the left, the live sample on the right.
+:::shot "theme-editor" "The Color Theme designer: the page's list, the preview, the tray"
+The theme designer: the current page's values on the left, the preview of the app on the right.
 :::
 
-: Choosing a role
+: Pages
 
-  Click its row, or move with {kbd}[Up] and {kbd}[Down]. A click on the sample selects the role
-  that paints the clicked spot (a keyword, the error's underline, the selection…).
+  {kbd}[1] to {kbd}[9] (or the bracket keys `[` and `]`) show the pages: Palette (the seeds),
+  Editor, Syntax, Workbench, Widgets, Status and Git, Info and Panel, Terminal, and Check. Each
+  page's pill shows how many contrast problems it has (`✗3`; `…` while the scenes are being
+  measured) and how many of its values the last edit changed (`●2`).
+
+: Choosing a value
+
+  Move with {kbd}[Up] and {kbd}[Down], or click a row. A click on the preview selects the value
+  that controls what you clicked (a keyword, an identifier, the status bar…), and the line under
+  the preview says what paints it: `token.ident · follows editor.text · on editor.text bg`, the
+  contrast and its target. {kbd}[g] goes to the value it follows. {kbd}[t] and {kbd}[Shift-T] step
+  through the preview's regions in reading order, {kbd}[Enter] selects the one stepped to, {kbd}[b]
+  switches between its text and its background. {kbd}[s] and {kbd}[Shift-S] show the next or
+  previous scene. Where the selection paints, the preview underlines it.
+
+: The card
+
+  {kbd}[Enter] opens the selection's card under its row: its value, where it comes from (a rule of
+  the theme's recipe, an override, a pin, a link), and its contrast against every surface it is
+  drawn on, with a place for each (`on editor.selection · 3.94✗ · editor, line 9`); rows marked
+  `via` are drawn through a value that follows this one. {kbd}[Esc] closes it.
 
 : Changing a colour
 
-  {kbd}[Enter] (or a double click, or a click on a colour chip) opens the colour picker on the
-  foreground, {kbd}[b] on the background. The picker has a hue strip, a saturation and lightness
-  grid, R, G, B and hex fields, and the flags. Click or drag on the strip and the grid, use the
-  arrow keys ({kbd}[Shift] for finer steps), the wheel, the `◂ ▸` buttons of the fields, or type
-  six hex digits. {menu}[OK] ({kbd}[Enter]) keeps the colour, {menu}[Cancel] ({kbd}[Esc]) puts back
-  the one the picker opened with, {menu}[Default] uses the default colour of the terminal or
-  window.
+  {kbd}[Enter] on the card opens the colour picker on the selection. The picker has a hue strip, a
+  saturation and lightness grid, R, G, B and hex fields, and the flags. Click or drag on the strip
+  and the grid, use the arrow keys ({kbd}[Shift] for finer steps), the wheel, the `◂ ▸` buttons of
+  the fields, or type six hex digits. {menu}[OK] ({kbd}[Enter]) keeps the colour, {menu}[Cancel]
+  ({kbd}[Esc]) puts back the one the picker opened with, {menu}[Default] uses the default colour of
+  the terminal or window. On the Palette page the picker changes a seed, and every value made from
+  it follows.
 
-: Flags and defaults
+: Fixing contrast
 
-  {kbd}[i] and {kbd}[u] toggle italic and underline; a click on a flag letter toggles it.
-  {kbd}[d] and {kbd}[D] set the foreground or the background to the default. The row of buttons
-  at the bottom of the list does the same for the selected role.
+  {kbd}[f] fixes the selected value's worst contrast problem by changing its lightness only, until
+  it meets its target (4.5 for text, 3 for marks); a pinned value never moves. A problem never
+  stops you from saving.
 
-: Saving
+: Rules, pins and links
 
-  {menu}[Save] (or {kbd}[Cmd-S] in the tab, or {cmd}[Preferences: Save Theme]) writes the theme
-  to `~/.config/ideil/theme.conf`; nothing is written before. {menu}[Reset]
-  ({cmd}[Preferences: Reset Theme]) returns to the default theme, and {menu}[Light+] starts from
-  Light+. An edited theme is called `<theme> (edited)`.
+  {kbd}[r] resets the value to its rule, {kbd}[p] pins it (Fix leaves it alone), {kbd}[l] links it
+  to the value it follows, or unlinks it. {kbd}[i] and {kbd}[u] toggle italic and underline;
+  {kbd}[d] and {kbd}[Shift-D] set the foreground or the background to the default.
+
+: Undo, Cancel, Save
+
+  {kbd}[z] and {kbd}[Shift-Z] (or {menu}[Undo] and {menu}[Redo]) undo and redo, {menu}[Cancel]
+  returns to the theme you opened the designer with. {menu}[Save] (or {kbd}[Cmd-S] in the tab, or
+  {cmd}[Preferences: Save Theme]) writes the theme to `~/.config/ideil/theme.conf`; nothing is
+  written before. An edited theme is called `<theme> (edited)`. The designer's messages appear on
+  its bottom row.
+
+: The preview's size
+
+  {kbd}[v] hides the list so the preview gets the whole width. When the window is too small for
+  both, the list fills the tab and {kbd}[v] shows the preview instead. In the GUI the preview shows
+  the scene as the terminal draws it for now.
 
 # The Theme File
 %%%

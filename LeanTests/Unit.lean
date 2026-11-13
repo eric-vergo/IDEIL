@@ -2629,27 +2629,35 @@ private def opened : State :=
        rows := 40 } : State).initTheme {}
   (Command.run .openThemeEditor s).1
 
-/-- The theme editor and colour picker checks. -/
+/-- The theme designer and colour picker checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   let s := opened
   check r "U10b: theme tab opened" (s.cur.kind == .themeEditor && s.cur.readOnly &&
     s.docs.size == 2 &&
     s.cur.tabName == "Color Theme" && s.cur.buf.lineCount == ThemeSlot.all.size)
-  check r "U10b: every slot listed" (ThemeSlot.all.size == 188 &&
-    (List.range ThemeSlot.all.size).all (fun i => ThemeEditor.listRows.contains (.slot i)) &&
+  check r "U10b: every slot is on its page" (ThemeSlot.all.size == 188 &&
+    ThemeSlot.all.all (fun k => (ThemeEditor.rows k.tab).contains (.slot k)) &&
     s.cur.buf.lines == ThemeSlot.all.map (·.key))
-  let scr := frame s
-  check r "U10b: page shows slots and sample" ((cellOf? scr 3 "editor.text").isSome &&
-    (cellOf? scr 1 "[Save]").isSome && (cellOf? scr 2 "theorem").isSome)
+  -- the Editor page shows its slots; v shows the preview (120 columns with the side bar: narrow)
+  let (sv, _) := keys s [.char '2', .char 'v']
+  let (sv, _) := ev sv (.focus true)
+  let scr := frame sv
+  let page2 := frame (keys s [.char '2']).1
+  check r "U10b: page shows the toolbar, and v the preview's scene"
+    ((cellOf? scr 1 "[Save]").isSome &&
+      ((List.range page2.rows).any fun i => (cellOf? page2 i "editor.text").isSome) &&
+      ((List.range scr.rows).any fun i => (cellOf? scr i "theorem").isSome))
   -- open twice: switches to the same tab
   let (s2, _) := Command.run .openThemeEditor { s with active := 0 }
   check r "U10b: open again switches" (s2.docs.size == 2 && s2.active == 1)
-  -- Down to token.keyword, Enter, ff0000, Enter
-  let (s, _) := keys s (List.replicate ThemeSlot.tokKeyword.index .down)  -- 24
-  check r "U10b: cursor on token.keyword" (s.selectedSlot == .tokKeyword)
+  -- the Syntax page, token.keyword, Enter (card), Enter (picker), ff0000, Enter
+  let (s, _) := keys s [.char '3']
+  check r "U10b: page 3 selects token.keyword" (s.selectedSlot == .tokKeyword)
   let (s, _) := keys s [.enter]
-  check r "U10b: Enter opens the fg picker" (s.cur.themeEd.picker.any fun p => p.slot == .tokKeyword
-    && p.field == .fg)
+  check r "U10b: Enter opens the card" (s.cur.themeEd.cardOpen && s.cur.themeEd.picker.isNone)
+  let (s, _) := keys s [.enter]
+  check r "U10b: Enter on the card opens the fg picker"
+    (s.cur.themeEd.picker.any fun p => p.slot == .tokKeyword && p.field == .fg)
   let (s, c) := typeStr s "ff0000"
   check r "U10b: 6 hex digits apply live" ((s.themeSpec.get .tokKeyword).fg == .rgb 255 0 0 &&
     c.contains .redraw &&
@@ -2658,9 +2666,13 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U10b: Enter closes the picker"
     (s.cur.themeEd.picker.isNone && (s.themeSpec.get .tokKeyword).fg == .rgb 255 0 0 &&
     (s.themeSpec.get .tokKeyword).bold == (ThemeSpec.dark2026Term.get .tokKeyword).bold)
-  let scr := frame s
-  check r "U10b: sample theorem is red" ((cellOf? scr 2 "theorem" 60).any fun c => c.style.fg ==
-    .rgb 255 0 0)
+  check r "U10b: the keyword's followers follow it (the recipe's rules)"
+    ((s.themeSpec.get .tokHashCommand).fg == .rgb 255 0 0)
+  let (sv, _) := keys s [.char 'v']
+  let (sv, _) := ev sv (.focus true)
+  let scr := frame sv
+  check r "U10b: the preview's theorem is red" ((List.range scr.rows).any fun i =>
+    (cellOf? scr i "theorem").any fun c => c.style.fg == .rgb 255 0 0)
   -- Esc restores
   let (s3, _) := keys s [.enter]
   let (s3, _) := typeStr s3 "00ff00"
@@ -2675,14 +2687,23 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (s4, _) := ev s4 (.key .right {})
   let (s4, _) := ev s4 (.key .right { shift := true })
   check r "U10b: G +1 then +16" ((s4.themeSpec.get .tokKeyword).fg == .rgb 255 17 0)
-  -- d, i, u
+  -- d, i, u; b switches to the background
   let (s5, _) := keys s [.char 'd']
   check r "U10b: d sets default" ((s5.themeSpec.get .tokKeyword).fg == .default)
   let (s5, _) := keys s [.char 'i', .char 'u']
   check r "U10b: i / u toggle" ((s5.themeSpec.get .tokKeyword).italic &&
     (s5.themeSpec.get .tokKeyword).underline)
   let (s5, _) := keys s [.char 'b']
-  check r "U10b: b opens the bg picker" (s5.cur.themeEd.picker.any (·.field == .bg))
+  check r "U10b: b selects the background" (s5.cur.themeEd.sel == .slot .tokKeyword .bg)
+  let (s5, _) := keys s5 [.enter]
+  check r "U10b: Enter on the background's card opens the bg picker"
+    (s5.cur.themeEd.picker.any (·.field == .bg))
+  -- z undoes, Z redoes
+  let (sz, _) := keys s [.char 'z']
+  let (sZ, _) := keys sz [.char 'Z']
+  check r "U10b: z undoes the colour, Z redoes it"
+    ((sz.themeSpec.get .tokKeyword).fg == (ThemeSpec.dark2026Term.get .tokKeyword).fg &&
+      (sZ.themeSpec.get .tokKeyword).fg == .rgb 255 0 0)
   -- Save, Reset
   let (_, c) := keys s [.ctrl 's']
   check r "U10b: Ctrl-S saves" (c == #[.io (.saveThemeHome s.themeSpec)])
@@ -2690,8 +2711,10 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "U10b: saveTheme on the tab saves" (c == #[.io (.saveThemeHome s.themeSpec)])
   let (s6, c) := Command.run .resetTheme s
   check r "U10b: Reset restores Dark+" (s6.themeSpec == s.darkPreset && c.contains .redraw)
-  -- Esc closes
+  -- Esc closes the card, then the tab
   let (s7, _) := keys s [.esc]
+  check r "U10b: Esc closes the card" (s7.docs.size == 2 && !s7.cur.themeEd.cardOpen)
+  let (s7, _) := keys s7 [.esc]
   check r "U10b: Esc closes the tab" (s7.docs.size == 1 && s7.cur.kind == .text &&
     (s7.theme.token .keyword).fg == .rgb 255 0 0)
   -- mouse: a press on hue cell 8 (120°) of the open picker

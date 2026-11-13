@@ -1,0 +1,559 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.ThemeEditor.Tray
+
+/-!
+# The theme designer's keys and mouse
+
+Keys with the designer focused (before the key map, which never sees them):
+
+- `1`–`9`, `[` `]`: pages; `↑` `↓`: rows of the page; `Enter` opens the selection's card, again
+  opens the colour picker on it; `Esc` stops stepping, closes the card, else closes the tab;
+- `v`: hide the list column (wide) or swap the list for the preview (narrow);
+- `t` / `T`: step through the preview's regions in reading order, the probe line following;
+  `Enter` selects what is stepped to; `b`: the probed element's background instead of its
+  foreground (or the selected slot's other channel);
+- `r` reset the slot to its rule, `p` pin or unpin it, `l` link it to the value it follows (or
+  unlink it), `g` go to that value ("go to source"), `f` fix the selected value's worst failing pair
+  (lightness only, never a pin);
+- `z` / `Z` undo / redo, `s` / `S` next / previous scene, `Ctrl-S` save;
+- `c`: the colour-blindness view, not available yet;
+- `i` / `u` toggle italic / underline, `d` / `D` the foreground / background to the default colour.
+
+The mouse: a press on a toolbar button runs it, on a page pill shows the page, on a row selects it
+(twice: opens its card), on the preview selects what paints the element there (twice: its card), on
+a seed chip selects the seed; inside the colour picker it acts there, outside it closes it. The
+wheel scrolls the list and turns the picker's values.
+
+Every message of the designer goes to its hint row; it raises no toast.
+-/
+
+namespace Ideil.UI
+
+namespace ThemeEditor
+
+open Ideil.Core Ideil.Term ThemePreview ThemeRules
+
+/-- A `boxW`-wide box hanging from row `ay` (column `ax`) of the area `a`: below or above the row
+(`Hover.place`); the whole box when 14 rows are free there, else the compact one; when not even
+that fits, inside the area over the row, cut to the area. -/
+def placeBox (a : Rect) (ax ay : Nat) : Rect :=
+  if a.isEmpty || ay < a.y || ay ≥ a.y + a.h then {} else
+  let below := a.y + a.h - (ay + 1)
+  let above := ay - a.y
+  let free := max below above
+  let h := if free ≥ ColorPicker.boxH then ColorPicker.boxH else ColorPicker.compactH
+  if free ≥ h then Hover.place a ax ay ColorPicker.boxW h else
+  let w := min ColorPicker.boxW a.w
+  let x := min (max ax a.x) (a.x + a.w - w)
+  let h := min h a.h
+  let y := if above ≥ below then a.y else a.y + a.h - h
+  ⟨x, y, w, h⟩
+
+/-- The open picker's box: in the list column (and its divider) over the whole height of the
+designer, hanging from the selected row. -/
+def pickerRect (s : State) (l : Layout) : Option Rect :=
+  if s.cur.kind != .themeEditor then none else
+  s.cur.themeEd.picker.map fun _ =>
+    let rg := s.themeRegions l
+    let a := rg.area
+    let x := if rg.list.isEmpty then a.x else rg.list.x
+    let col : Rect := ⟨x, a.y, min a.w (max rg.list.w (listCols + 1)), a.h⟩
+    let y := (selRowY? s rg).getD col.y
+    placeBox col col.x y
+
+end ThemeEditor
+
+namespace State
+
+open Ideil.Core Ideil.Term ThemeEditor ThemeRules
+open ThemePreview (Selection paintSlot? failing)
+
+/-- The selected slot (a seed's anchor slot). -/
+def selectedSlot (s : State) : ThemeSlot := s.cur.themeEd.sel.slotOf
+
+/-- Select slot `sl` (the buffer's cursor line). -/
+def selectSlotOf (s : State) (sl : ThemeSlot) : State :=
+  let i := (ThemeSlot.all.findIdx? (· == sl)).getD 0
+  (s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none
+
+/-- Select `sel`: its page is shown, the wheel's view is dropped, the buffer's cursor follows. -/
+def select (s : State) (sel : Selection) : State :=
+  let te := s.cur.themeEd
+  let page := pageOf sel
+  let s := s.setThemeEd
+    { te with sel, page, wheelTop? := none, cardOpen := te.cardOpen && page == te.page }
+  s.selectSlotOf sel.slotOf
+
+/-- Show page `tb`, selecting its first row unless the selection is on it. -/
+def showPage (s : State) (tb : ThemeSlot.Tab) : State :=
+  let te := s.cur.themeEd
+  let s := s.setThemeEd { te with page := tb, cardOpen := false, wheelTop? := none, hint := "" }
+  if pageOf te.sel == tb then s else
+  match (selectable tb)[0]? >>= fun i => (ThemeEditor.rows tb)[i]? >>= Row.sel? with
+  | some sel => s.select sel
+  | none => s
+
+/-- Move the selection `d` selectable rows on the page. -/
+def moveRow (s : State) (d : Int) : State :=
+  let te := s.cur.themeEd
+  let idx := selectable te.page
+  if idx.isEmpty then s else
+  let cur := ((rowOf? te.page te.sel).bind fun r => idx.findIdx? (· == r)).getD 0
+  let n := Int.ofNat idx.size
+  let j := (max 0 (min (n - 1) (Int.ofNat cur + d))).toNat
+  match (ThemeEditor.rows te.page)[idx[j]!]? >>= Row.sel? with
+  | some sel =>
+    let s := s.select sel
+    s.setThemeEd { s.cur.themeEd with step? := none, probe? := none, hint := "" }
+  | none => s
+
+/-- Step `d` regions through the visible scene, the probe line following. -/
+def stepPreview (s : State) (d : Int) : State :=
+  let te := s.cur.themeEd
+  match te.preview with
+  | none => s.hintMsg "The preview is not shown (v shows it)"
+  | some c =>
+    if c.frame.cols == 0 then s.hintMsg "The preview is not shown (v shows it)" else
+    let steps := c.map.steps
+    if steps.isEmpty then s.hintMsg "Nothing to step through" else
+    let n := steps.size
+    let i := match te.step? with
+      | none => if d ≥ 0 then 0 else n - 1
+      | some i => ((Int.ofNat i + d) % Int.ofNat n).toNat
+    let (b, _) := steps[i]!
+    s.setThemeEd { te with step? := some i, probe? := some (b.x, b.y), probeBg := false,
+                           hint := s!"Region {i + 1} of {n}" }
+
+/-- Select what paints scene cell (`x`, `y`) of the preview (`bgSide`: its background). -/
+def selectAtCell (s : State) (x y : Nat) (bgSide : Bool := false) : State :=
+  let te := s.cur.themeEd
+  let s := s.setThemeEd { te with probe? := some (x, y), probeBg := bgSide, step? := none }
+  match markAt? s x y with
+  | none => s
+  | some mark =>
+    match pick? mark bgSide with
+    | some sel =>
+      let s := s.select sel
+      s.hintMsg s!"{sel.name} — from the preview"
+    | none => s.hintMsg s!"{probeText s x y}: not part of the theme"
+
+/-- The value the selection follows: the value drawn where the probed element is drawn in its
+colour, else the recipe's or the rule's link, else the editor's colour for a default one. -/
+def sourceOfSel? (s : State) : Option Selection :=
+  let te := s.cur.themeEd
+  match te.sel with
+  | .seed _ => none
+  | .slot k ch =>
+    let fromProbe : Option Selection := do
+      let (x, y) ← te.probe?
+      let mark ← markAt? s x y
+      let p := if te.probeBg || mark.fg?.isNone then mark.bg else mark.fg?.getD mark.bg
+      if paintSlot? p != some (k, ch) then none
+      let (k', ch') ← drawnSlot? p.drawn
+      if k' == k && ch' == ch then none
+      some (.slot k' ch')
+    let fromRecipe : Option Selection :=
+      te.recipe?.bind fun r => (r.follows k).head?.map fun t => .slot t ch
+    let st := s.themeSpec.get k
+    let v := if ch == .fg then st.fg else st.bg
+    let fromDefault : Option Selection :=
+      if v == .default && k != .editor then some (.slot .editor ch) else none
+    fromProbe <|> fromRecipe <|> fromDefault
+
+/-- `g`: select the value the selection follows. -/
+def goSource (s : State) : State :=
+  match s.sourceOfSel? with
+  | some sel =>
+    let name := s.cur.themeEd.sel.name
+    (s.select sel).hintMsg s!"{name} follows {sel.name}"
+  | none => s.hintMsg s!"{s.cur.themeEd.sel.name} does not follow another value"
+
+/-- `r`: reset the selected slot to its rule. -/
+def resetSel (s : State) : State × Array Cmd :=
+  match s.cur.themeEd.sel with
+  | .seed _ => (s.hintMsg "r resets a slot to its rule; a seed has no rule", #[])
+  | .slot k _ =>
+    let (s, r) := s.ensureRecipe
+    let (s, c) := s.applyRecipe (r.reset r.mode k) (.slot k)
+    (s.hintMsg s!"{k.key}: reset to its rule ({sourceOf s k})", c)
+
+/-- `p`: pin the selected slot, or unpin it. -/
+def pinSel (s : State) : State × Array Cmd :=
+  match s.cur.themeEd.sel with
+  | .seed _ => (s.hintMsg "p pins a slot", #[])
+  | .slot k _ =>
+    let (s, r) := s.ensureRecipe
+    let pinned := r.isPinned k
+    let (s, c) := s.applyRecipe (if pinned then r.unpin k else r.pin k) (.slot k)
+    let te := s.cur.themeEd
+    -- a pin changes no colour: the recipe is kept even when the theme is the same
+    let s := s.setThemeEd { te with recipe? := some (if pinned then r.unpin k else r.pin k) }
+    (s.hintMsg s!"{k.key}: {if pinned then "unpinned" else "pinned (Fix never moves it)"}", c)
+
+/-- `l`: link the selected slot to the value it follows, or unlink it. -/
+def linkSel (s : State) : State × Array Cmd :=
+  match s.cur.themeEd.sel with
+  | .seed _ => (s.hintMsg "l links a slot", #[])
+  | .slot k _ =>
+    let (s, r) := s.ensureRecipe
+    match r.linkOf? k with
+    | some t =>
+      let (s, c) := s.applyRecipe (r.unlink k) (.slot k)
+      (s.hintMsg s!"{k.key}: no longer linked to {t.key}", c)
+    | none =>
+      match s.sourceOfSel? with
+      | some sel =>
+        let t := sel.slotOf
+        match r.link? k t with
+        | some r' =>
+          let (s, c) := s.applyRecipe r' (.slot k)
+          (s.hintMsg s!"{k.key}: linked to {t.key}", c)
+        | none => (s.hintMsg s!"{k.key}: a link to {t.key} would make a cycle", #[])
+      | none => (s.hintMsg s!"{k.key} follows no other value to link to", #[])
+
+/-- `f`: fix the selected value's worst failing measured pair, in lightness only. -/
+def fixSel (s : State) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  match te.sel, te.preview with
+  | .seed _, _ => (s.hintMsg "f fixes a slot's failing pair", #[])
+  | .slot k ch, some c =>
+    match c.pairs with
+    | none => (s.hintMsg "The scenes are being measured; try again in a moment", #[])
+    | some _ =>
+      let bad := (pairsOf c k ch).filter fun (p, r?) => failing p r?
+      let worstBad := bad.foldl (init := none) fun acc (p, r?) =>
+        match acc, r? with
+        | some (_, a), some r => if r < a then some (p, r) else acc
+        | none, some r => some (p, r)
+        | _, none => acc
+      match worstBad with
+      | none => (s.hintMsg s!"{te.sel.name}: no failing pair", #[])
+      | some (p, _) =>
+        let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
+        -- the surface whose value is drawn there (Fix measures against it)
+        let bgSlot := match p.bg.drawn with
+          | .slot b .bg => b
+          | _ => ((paintSlot? p.bg).map (·.1)).getD .editor
+        let (s, r) := s.ensureRecipe
+        let wasDefault := (s.themeSpec.get fgSlot).fg == .default
+        let r' := r.fixPair fgSlot bgSlot p.role.target
+        if r' == r then
+          (s.hintMsg s!"{fgSlot.key}: pinned, or not an explicit colour Fix can move", #[]) else
+        let (s, cmds) := s.applyRecipe r' (.slot fgSlot)
+        let note := if wasDefault then " (it gets its own colour, an override)" else ""
+        (s.hintMsg s!"Fixed {fgSlot.key} on {bgSlot.key}: lightness only{note}", cmds)
+  | .slot _ _, none => (s.hintMsg "The preview is not ready", #[])
+
+/-- Show scene `d` steps on from the one shown. -/
+def stepScene (s : State) (d : Int) : State :=
+  let te := s.cur.themeEd
+  let ids := Scene.Id.all
+  let i := (ids.findIdx? (· == te.scene)).getD 0
+  let j := ((Int.ofNat i + d) % Int.ofNat ids.size).toNat
+  let sc := ids.getD j .workbench
+  s.setThemeEd { te with scene := sc, probe? := none, step? := none,
+                         hint := s!"Scene {j + 1} of {ids.size}: {sc.key}" }
+
+/-- `b`: the probed element's other side, or the selected slot's other channel. -/
+def toggleSide (s : State) : State :=
+  let te := s.cur.themeEd
+  match te.probe? with
+  | some (x, y) => s.selectAtCell x y (!te.probeBg)
+  | none =>
+    match te.sel with
+    | .slot k ch =>
+      let ch' := if ch == .fg then Paint.Channel.bg else .fg
+      if (ch' == .fg && !k.paints.usesFg) then s.hintMsg s!"{k.key} draws no foreground" else
+      s.select (.slot k ch')
+    | .seed _ => s
+
+/-- Open the picker on the selection (`f`: which colour of a slot). -/
+def openPicker (s : State) (f : PickField) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  let s := s.setThemeEd { te with wheelTop? := none, step? := none }
+  let te := s.cur.themeEd
+  let snap := s.themeSnap
+  let p := match te.sel with
+    | .seed sd =>
+      let rgb := ((s.seedRgb? sd).map fun c => (c.r.toNat, c.g.toNat, c.b.toNat)).getD (0, 0, 0)
+      let sl := sd.anchor.1
+      { Picker.ofColor sl .fg { fg := ColorPicker.colorOf rgb } rgb with
+          label := s!"{sd.label} seed" }
+    | .slot sl _ =>
+      -- a background-only slot has no foreground to pick
+      let f := if sl.bgOnly then .bg else f
+      let dflt := match f with
+        | .fg => ColorPicker.rgbOfColor s.theme.editor.fg (212, 212, 212)
+        | .bg => ColorPicker.rgbOfColor s.theme.editor.bg (30, 30, 30)
+      Picker.ofColor sl f (s.themeSpec.get sl) dflt
+  (s.setThemeEd { te with picker := some p, specAtOpen? := some s.themeSpec,
+                          undo := te.undo.push snap, redo := #[],
+                          hint := s!"{p.slot.key}: pick a colour (Tab next field, Enter applies, \
+                            Esc restores)" }, #[])
+
+/-- Apply one picker step: the colour live, and on closing with the theme as it was, the theme's
+name and history back as they were. -/
+def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  let sel := te.sel
+  let sl := (te.picker.map (·.slot)).getD s.selectedSlot
+  -- the colour first, while the picker is open (its edits share the entry it opened)
+  let (s, c) := match st.style?, sel with
+    | some style, .seed sd =>
+      match ThemeRules.rgbOf? style.fg with
+      | some rgb => s.setSeedColor sd rgb
+      | none => (s, #[])
+    | some style, _ => s.setSlotStyle sl style
+    | none, _ => (s, #[])
+  let s := s.setThemeEd
+    { s.cur.themeEd with picker := st.picker?, flagsCol := st.flagsCol, dragging }
+  if st.picker?.isSome then (s, c) else
+  let te := s.cur.themeEd
+  match te.specAtOpen? with
+  | none => (s, c)
+  | some sp0 =>
+    let s := s.setThemeEd { te with specAtOpen? := none }
+    if s.themeSpec.styles == sp0.styles then
+      -- unchanged: the theme, its recipe and the history as before the picker opened
+      match te.undo.back? with
+      | some sn =>
+        let s := s.restoreSnap sn
+        let te := s.cur.themeEd
+        (s.setThemeEd { te with undo := te.undo.pop, hint := s!"{sl.key}: unchanged" },
+          c.push .redraw)
+      | none => (s, c)
+    else (s.hintMsg "", c)
+
+/-- Toggle flag `j` (the indices of `ColorPicker.flagOf`) of the selected slot, live. -/
+def toggleSlotFlag (s : State) (j : Nat) : State × Array Cmd :=
+  let sl := s.selectedSlot
+  s.setSlotStyle sl (ColorPicker.toggleFlag (s.themeSpec.get sl) j)
+
+/-- Save from the designer (`AppJob.saveThemeHome`). -/
+def saveThemeEd (s : State) : State × Array Cmd :=
+  (s.hintMsg "Saving theme…", #[.io (.saveThemeHome s.themeSpec)])
+
+/-- Open the theme designer tab (or switch to it). -/
+def openThemeEditor (s : State) : State × Array Cmd :=
+  let (s, c0) := s.toGroupWith (·.kind == .themeEditor)  -- in the group that has it
+  match s.docs.findIdx? (·.kind == .themeEditor) with
+  | some i =>
+    let (s, c) := s.switchTab i
+    let s := { s with focus := .editor }
+    (s.setThemeEd { s.cur.themeEd with wheelTop? := none }, c0 ++ c)
+  | none =>
+    let te : ThemeEditorState :=
+      { atOpen? := some s.themeSnap, hint := "Color Theme: 1-9 pages, Enter a card, Esc closes" }
+    let doc : EditorDoc :=
+      { buf := Buffer.ofLines (ThemeSlot.all.map (·.key)),
+        doc := { path := "<Color Theme>", displayName := "Color Theme" },
+        readOnly := true, kind := .themeEditor, gitHunks := some #[], themeEd := te }
+    let s := s.modifyDoc fun x => { x with undo := x.undo.breakGroup }
+    let s := { s with docs := s.docs.push doc, active := s.docs.size, focus := .editor }
+    (s.selectSlotOf (Selection.seed .background).slotOf, #[.docSwitched])
+
+/-- Keys of the theme designer (before the key map). `none`: not the designer, or a key it leaves
+to the usual handling (Ctrl chords, function keys). -/
+def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
+  if s.focus != .editor || s.cur.kind != .themeEditor || s.overlay.isSome || s.mode != .normal then
+    none else
+  let te := s.cur.themeEd
+  match te.picker with
+  | some p =>
+    if k == .ctrl 's' then some s.saveThemeEd else
+    (p.key te.flagsCol k m).map s.pickerStep
+  | none =>
+    let plain := !m.ctrl && !m.alt
+    let s := s.setThemeEd { te with hint := "" }
+    let te := s.cur.themeEd
+    let pure' (s : State) : Option (State × Array Cmd) := some (s, #[])
+    match k with
+    | .ctrl 's' => some s.saveThemeEd
+    | .esc =>
+      if te.step?.isSome then pure' (s.setThemeEd { te with step? := none })
+      else if te.cardOpen then pure' (s.setThemeEd { te with cardOpen := false })
+      else some (s.closeTabNow s.active)
+    | .enter =>
+      match te.step?, te.probe? with
+      | some _, some (x, y) =>
+        let s := s.selectAtCell x y te.probeBg
+        pure' (s.setThemeEd { s.cur.themeEd with step? := none })
+      | _, _ =>
+        if te.cardOpen then some (s.openPicker (match te.sel with
+          | .slot _ .bg => .bg | _ => .fg))
+        else pure' (s.setThemeEd { te with cardOpen := true })
+    | .up | .down =>
+      if m.ctrl || m.alt || m.shift then none else
+      pure' (s.moveRow (if k == .up then -1 else 1))
+    | .char c =>
+      if !plain then none else
+      if '1' ≤ c && c ≤ '9' then
+        pure' (s.showPage (ThemeSlot.Tab.all.getD (c.toNat - '1'.toNat) .palette)) else
+      match c with
+      | '[' | ']' =>
+        let n := ThemeSlot.Tab.all.size
+        let i := pageIndex te.page
+        pure' (s.showPage (ThemeSlot.Tab.all.getD ((i + (if c == ']' then 1 else n - 1)) % n)
+          .palette))
+      | 'v' =>
+        let s := s.setThemeEd { te with swapped := !te.swapped, probe? := none, step? := none }
+        pure' (s.hintMsg (if s.cur.themeEd.swapped then "v: the preview takes the list's place"
+          else "v: the list is back"))
+      | 't' => pure' (s.stepPreview 1)
+      | 'T' => pure' (s.stepPreview (-1))
+      | 'b' => pure' s.toggleSide
+      | 'g' => pure' s.goSource
+      | 'r' => some s.resetSel
+      | 'p' => some s.pinSel
+      | 'l' => some s.linkSel
+      | 'f' => some s.fixSel
+      | 'z' => some s.undoTheme
+      | 'Z' => some s.redoTheme
+      | 's' => pure' (s.stepScene 1)
+      | 'S' => pure' (s.stepScene (-1))
+      | 'c' => pure' (s.hintMsg "c: the colour-blindness view is not available yet")
+      | 'i' => some (s.toggleSlotFlag 1)
+      | 'u' => some (s.toggleSlotFlag 2)
+      | 'd' | 'D' =>
+        let sl := s.selectedSlot
+        let st := s.themeSpec.get sl
+        some (s.setSlotStyle sl (if c == 'd' then { st with fg := .default }
+          else { st with bg := .default }))
+      | _ => none
+    | _ => none
+
+/-- A press on the designer outside the picker (`pre`: the commands of closing it). -/
+def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array Cmd :=
+  let l := layout s
+  let rg := s.themeRegions l
+  let te := s.cur.themeEd
+  -- the preview: select what paints the element
+  match sceneCell? s m.col m.row l with
+  | some (x, y) =>
+    let s := s.selectAtCell x y
+    let s := if m.clicks ≥ 2 then s.setThemeEd { s.cur.themeEd with cardOpen := true } else s
+    (s, pre)
+  | none =>
+  if rg.toolbar.contains m.col m.row then
+    let dx := m.col - rg.toolbar.x
+    match (tools rg.toolbar.w).find? fun (x, label, _) => x ≤ dx && dx < x + label.length with
+    | some (_, _, .undo) => let (s, c) := s.undoTheme; (s, pre ++ c)
+    | some (_, _, .redo) => let (s, c) := s.redoTheme; (s, pre ++ c)
+    | some (_, _, .cancel) => let (s, c) := s.cancelTheme; (s, pre ++ c)
+    | some (_, _, .save) => let (s, c) := s.saveThemeEd; (s, pre ++ c)
+    | none => (s, pre)
+  else if rg.pages.contains m.col m.row then
+    let dx := m.col - rg.pages.x
+    match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
+    | some (_, _, tb) => (s.showPage tb, pre)
+    | none => (s, pre)
+  else if (cardRect? s rg).any (·.contains m.col m.row) then (s, pre)
+  else if rg.list.contains m.col m.row then
+    match rowAt? s rg m.row >>= Row.sel? with
+    | some sel =>
+      let same := sel == te.sel
+      let s := s.select sel
+      let te' := s.cur.themeEd
+      let s := s.setThemeEd
+        { te' with step? := none, probe? := none,
+                   cardOpen := te'.cardOpen || (m.clicks ≥ 2 && same) }
+      (s, pre)
+    | none => (s, pre)
+  else if rg.tray.contains m.col m.row then
+    let dx := m.col - rg.tray.x
+    let row := m.row - rg.tray.y
+    let hit := (chips rg.tray.w).find? fun (r, x, sd) =>
+      r == row && x ≤ dx && dx < x + sd.label.length + 3
+    match hit with
+    | some (_, _, sd) => (s.select (.seed sd), pre)
+    | none => (s, pre)
+  else (s, pre)
+
+/-- The mouse on the theme designer tab; `none` elsewhere. -/
+def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
+  if s.cur.kind != .themeEditor || s.overlay.isSome || s.mode != .normal then none else
+  let l := layout s
+  let a := area l
+  let rg := s.themeRegions l
+  let te := s.cur.themeEd
+  match m.kind with
+  | .wheelUp | .wheelDown =>
+    -- over the picker it adjusts the colour; over the list it scrolls it; the preview is fixed
+    if !a.contains m.col m.row then none else
+    match te.picker, pickerRect s l with
+    | some _, some r =>
+      if r.contains m.col m.row then
+        -- a spinner: one step per notch's worth of travel (`Wheel.notchU`), Option unscaled
+        let (d, s) := s.wheelRows .picker m Wheel.notchU (fast := false)
+        let one (acc : State × Array Cmd) (_ : Nat) : State × Array Cmd :=
+          let (s, c) := acc
+          match s.cur.themeEd.picker with
+          | some p =>
+            match p.wheel s.cur.themeEd.flagsCol (m.col - r.x) (m.row - r.y) (d < 0)
+                m.mods.shift with
+            | some st => let (s, c') := s.pickerStep st; (s, c ++ c')
+            | none => (s, c)
+          | none => (s, c)
+        some ((List.range d.natAbs).foldl one (s, #[]))
+      else some (s, #[])  -- the picker hangs from the selected row: the list stays
+    | _, _ =>
+      if !rg.list.contains m.col m.row then some (s, #[]) else
+      let rs := ThemeEditor.rows te.page
+      let h := max rg.list.h 1
+      let top := listTop s rg
+      let maxTop := rs.size - min rs.size h
+      let (d, s) := s.wheelRows .themeList m (s.wheelUnit (some Wheel.themeRowPt))
+      some (s.setThemeEd { s.cur.themeEd with wheelTop? := some (wheelTo top d maxTop) }, #[])
+  | .release => if te.dragging then some (s.setThemeEd { te with dragging := false }, #[]) else none
+  | .wheelLeft | .wheelRight => if a.contains m.col m.row then some (s, #[]) else none
+  | .drag =>
+    if !te.dragging then none else
+    match te.picker, pickerRect s l with
+    | some p, some r =>
+      -- clamp to the box so a drag past the edge pins the extreme
+      let rx := min (max m.col (r.x + 1)) (r.x + 2 * ColorPicker.gridCols) - r.x
+      let ry := min (max m.row r.y) (r.y + r.h - 1) - r.y
+      let ry := if p.focus == .hueStrip then ColorPicker.hueRow else
+        min (max ry ColorPicker.gridRow) (ColorPicker.gridRow + ColorPicker.gridRows - 1)
+      let rx := if p.focus == .hueStrip then min rx ColorPicker.hueCells else rx
+      some (match p.press te.flagsCol rx ry (drag := true) with
+        | some st => s.pickerStep st (dragging := true)
+        | none => (s, #[]))
+    | _, _ => some (s, #[])
+  | .press =>
+    if m.button != .left || !a.contains m.col m.row then none else
+    let s := { s with focus := .editor }
+    let s := s.setThemeEd { s.cur.themeEd with hint := "" }
+    -- the picker first: a press inside it acts there, outside it closes it (keeping the colour)
+    match te.picker, pickerRect s l with
+    | some p, some r =>
+      if r.contains m.col m.row then
+        match p.press te.flagsCol (m.col - r.x) (m.row - r.y) (shift := m.mods.shift) with
+        | some st =>
+          let drag := st.picker?.any fun q => q.focus == .hueStrip || q.focus == .slGrid
+          some (s.pickerStep st (dragging := drag))
+        | none => some (s, #[])
+      else
+        let (s', c) :=
+          s.pickerStep { picker? := none, flagsCol := te.flagsCol, style? := some p.current }
+        some (s'.themeEditorPress m c)
+    | _, _ => some (s.themeEditorPress m #[])
+
+end State
+
+namespace ThemeEditor
+
+/-- The theme designer's commands; `saveTheme` only while the designer is the active tab. -/
+def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
+  match c with
+  | .openThemeEditor => some s.openThemeEditor
+  | .resetTheme => some (s.applyTheme s.darkPreset)
+  | .saveTheme => if s.cur.kind == .themeEditor then some s.saveThemeEd else none
+  | _ => none
+
+end ThemeEditor
+
+end Ideil.UI

@@ -37,8 +37,13 @@ source path, whether the project has precompiled libraries). `startSetup` lets a
 same project start its engine at once from that record, and `checkFile` then runs the file's own
 `setup-file` behind it at utility class; `lateVerdict` says what its answer means for the running
 engine (nothing, a late warning, or one restart with the file's own setup). A project with
-precompiled libraries does not start from the record: a missing library changes what elaboration
-does (`docs/decisions/WP7-EN5b-lake-reuse.md`).
+precompiled libraries starts from the record only for an engine that cannot load Lake's plugins
+(the static worker, `Ideil.Engine.Embedded.Plugins`): for one that can, a missing library changes
+what elaboration does (`docs/decisions/WP7-EN5b-lake-reuse.md`).
+
+`setup-file`'s `options` (the lakefile's `leanOptions` for the file's package and library) are
+kept (`SetupResult.options`): the engines elaborate with them, as Lean's server does. The lookup's
+Lake runs use `lookupThreads` threads unless `LEAN_NUM_THREADS` is set.
 
 Answers are cached per (workspace root, file) and records per root, in the app's process only,
 together with the stamps (modification time and size) of the `watchedFiles`: `lakefile.lean`,
@@ -60,9 +65,14 @@ structure SetupResult where
   (`--dynlib` for the worker). -/
   dynlibs : Array System.FilePath := #[]
   /-- The shared libraries of precompiled modules `setup-file` lists as plugins (Lake 5 lists
-  them there, not under `dynlibs`). The engines do not load them; they only mark the project as
-  precompiled (`ProjectRecord.precompiled`). -/
+  them there, not under `dynlibs`): the engines hand them to the import, as Lean's server does
+  (`--plugin` for the worker); they also mark the project as precompiled
+  (`ProjectRecord.precompiled`). -/
   plugins : Array System.FilePath := #[]
+  /-- The options `setup-file` reports for the file (the lakefile's `leanOptions` of its package
+  and library), as a compact JSON object (`{}`: none); the engines elaborate with them, as
+  Lean's server does (`--options` for the worker). -/
+  options : String := "{}"
   /-- `setup-file` / `printenv` / `project` (the project record) / `none`. -/
   source : String := "none"
   /-- Problem for the user (e.g. "imports not built: run build (F7)"). -/
@@ -120,7 +130,10 @@ def parseSetupFile (out : String) : Except String SetupResult := do
       | .str s => some s
       | p => (p.getObjValAs? String "path").toOption.map (·: String → System.FilePath)
     | _ => #[]
-  return { searchPath := roots, dynlibs, plugins, source := "setup-file" }
+  let options := match j.getObjVal? "options" with
+    | .ok o@(.obj _) => o.compress
+    | _ => "{}"
+  return { searchPath := roots, dynlibs, plugins, options, source := "setup-file" }
 
 private def lastLines (s : String) (n : Nat := 3) : String :=
   let ls := (s.splitOn "\n").filter (!·.trimAscii.isEmpty)
@@ -145,13 +158,26 @@ def parseEnvDump (out : String) (sysLib : System.FilePath) :
     some ((splitPathList lp).filter (· != sysLib),
       ((val "LEAN_SRC_PATH").map splitPathList).getD #[])
 
+/-- The threads Lake's lookups run with (`LEAN_NUM_THREADS`) unless the user set that
+variable. With one thread per core, Lake's up-to-date check of a large import graph (Mathlib's)
+spends most of its time in the kernel at times (`setup-file`: up to 42 s of system time for 1.5 s
+of user time, on 24 cores); four threads keep its wall time and bound the rest. -/
+def lookupThreads : Nat := 4
+
+/-- The environment overrides of the lookup's Lake runs: `LEAN_NUM_THREADS` = `lookupThreads`
+when the variable is not set. -/
+def lookupEnv : IO (Array (String × Option String)) := do
+  if (← IO.getEnv "LEAN_NUM_THREADS").isSome then return #[]
+  return #[("LEAN_NUM_THREADS", some (toString lookupThreads))]
+
 /-- Lake's view of the whole workspace, from one `lake env printenv`: `LEAN_PATH` (every package's
 library directory, built or not, minus the toolchain's own `lib/lean`) and `LEAN_SRC_PATH` (the
 package and dependency source directories, for go-to-definition). `none` when Lake fails. -/
 def lakeEnv (ws : Workspace) (lake : System.FilePath) (timeoutMs : Nat) :
     IO (Option (Array System.FilePath × Array System.FilePath)) := do
   let some (0, out, _) ← runWithTimeout
-      { cmd := lake.toString, args := #["env", "printenv"], cwd := some ws.root }
+      { cmd := lake.toString, args := #["env", "printenv"], cwd := some ws.root,
+        env := ← lookupEnv }
       timeoutMs
     | return none
   return parseEnvDump out ((← Ideil.Rt.sysroot) / "lib" / "lean")
@@ -313,7 +339,7 @@ def runSetupFile (ws : Workspace) (lake file : System.FilePath) (timeoutMs : Nat
     (qos : Ideil.Rt.IO.SpawnQos := .inherit) : IO SetupResult := do
   let r? ← runWithTimeout
     { cmd := lake.toString, args := #["--no-build", "setup-file", file.toString],
-      cwd := some ws.root, qos }
+      cwd := some ws.root, qos, env := ← lookupEnv }
     timeoutMs
   match r? with
   | some (0, out, _) =>
@@ -388,20 +414,26 @@ structure ProjectRecord where
   /-- The project has precompiled libraries (`workspacePrecompiles`, or a per-file answer listed
   shared libraries or plugins): a later file does not start from the record. -/
   precompiled : Bool
+  /-- The options of the file whose lookup made the record (`SetupResult.options`): a later
+  file starts with them, and its own answer restarts it when its options differ. -/
+  options : String := "{}"
   deriving Repr, Inhabited, BEq
 
 namespace ProjectRecord
 
-/-- The setup a later file starts with: the project-wide roots and source path, no shared
-libraries. -/
+/-- The setup a later file starts with: the project-wide roots, source path and options, no
+shared libraries. -/
 def setup (r : ProjectRecord) : SetupResult :=
-  { searchPath := r.leanPath, srcPath := r.srcPath, source := "project" }
+  { searchPath := r.leanPath, srcPath := r.srcPath, options := r.options, source := "project" }
 
 /-- Whether `r` may serve `file` of the workspace at `root` whose watched files stamp as `stamp`:
-the same root, unchanged files, `file` inside the root, and no precompiled libraries. -/
+the same root, unchanged files, `file` inside the root, and no precompiled libraries unless
+`servePrecompiled` (an engine that cannot load Lake's plugins elaborates such a file the same way
+with or without its own answer). -/
 def serves (r : ProjectRecord) (root : System.FilePath) (stamp : Array FileStamp)
-    (file : System.FilePath) : Bool :=
-  r.root == root && r.stamp == stamp && Ideil.Core.Path.isUnder file root && !r.precompiled
+    (file : System.FilePath) (servePrecompiled : Bool := false) : Bool :=
+  r.root == root && r.stamp == stamp && Ideil.Core.Path.isUnder file root &&
+    (!r.precompiled || servePrecompiled)
 
 /-- `r` after a file's own late answer: its roots are added, and shared libraries or plugins in it
 mark the project as precompiled. An answer with a warning changes nothing. -/
@@ -475,7 +507,8 @@ def computeFull (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30
   let srcPath := (env?.map (·.2)).getD #[]
   let precompiled := !r.dynlibs.isEmpty || !r.plugins.isEmpty || (← workspacePrecompiles ws)
   let rec? : Option ProjectRecord := env?.map fun (lp, sp) =>
-    { root := ws.root, stamp, leanPath := appendNew lp libs, srcPath := sp, precompiled }
+    { root := ws.root, stamp, leanPath := appendNew lp libs, srcPath := sp, precompiled,
+      options := r.options }
   return ({ r with searchPath := appendNew r.searchPath libs, srcPath }, rec?)
 
 /-- The uncached full lookup's result (`computeFull`). -/
@@ -500,14 +533,14 @@ def searchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 300
 /-- The setup an engine for `file` starts with, and whether it came from the project record
 (`true`: the file's own `setup-file` has not run, and `checkFile` must run behind the engine). The
 file's own cached answer when there is one; else the record when it serves the file
-(`ProjectRecord.serves`) and no dependency is missing; else the full lookup (`searchPath`), which
-fills the record. -/
-def startSetup (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000) :
-    IO (SetupResult × Bool) := do
+(`ProjectRecord.serves`, with `servePrecompiled` for an engine that cannot load plugins) and no
+dependency is missing; else the full lookup (`searchPath`), which fills the record. -/
+def startSetup (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat := 30000)
+    (servePrecompiled : Bool := false) : IO (SetupResult × Bool) := do
   let file ← absolutize file
   if let some r ← cached? ws file then return (r, false)
   if let some rec ← record? ws then
-    if rec.serves ws.root rec.stamp file && (← missingDeps ws).isEmpty then
+    if rec.serves ws.root rec.stamp file servePrecompiled && (← missingDeps ws).isEmpty then
       return (rec.setup, true)
   return (← searchPath ws file timeoutMs, false)
 
@@ -541,25 +574,33 @@ inductive LateVerdict where
   | restart (why : String)
   deriving Repr, Inhabited, BEq
 
-/-- The status-line reason for a restart: `roots` folders and `libs` libraries were missing. -/
-def restartReason (roots libs : Nat) : String :=
+/-- The status-line reason for a restart: `roots` folders and `libs` libraries were missing, and
+(`options`) the file's own options differ from those it started with. -/
+def restartReason (roots libs : Nat) (options : Bool := false) : String :=
   let part (n : Nat) (one many : String) : List String :=
     if n == 0 then [] else [s!"{n} {if n == 1 then one else many}"]
   let what := ", ".intercalate
     (part roots ".olean folder" ".olean folders" ++
       part libs "precompiled library" "precompiled libraries")
-  s!"engine restarted: this file needs {what} its quick start did not have"
+  let missing := s!"engine restarted: this file needs {what} its quick start did not have"
+  if !options then missing
+  else if what.isEmpty then
+    "engine restarted: this file's Lake options differ from its quick start's"
+  else s!"{missing}, and other Lake options"
 
 /-- `lateVerdict started late`: the verdict for an engine that started with `started` (paths
 compared as they are; `judge` makes them canonical first). Only what the engines use counts: the
-roots and `dynlibs` (not `plugins`, which no engine loads). -/
+roots, the shared libraries (`dynlibs` and `plugins`) and the options. -/
 def lateVerdict (started late : SetupResult) : LateVerdict :=
   match late.warning? with
   | some w => .warn w
   | none =>
     let roots := late.searchPath.filter (!started.searchPath.contains ·)
-    let libs := late.dynlibs.filter (!started.dynlibs.contains ·)
-    if roots.isEmpty && libs.isEmpty then .same else .restart (restartReason roots.size libs.size)
+    let libs := (late.dynlibs ++ late.plugins).filter
+      (!(started.dynlibs ++ started.plugins).contains ·)
+    let opts := late.options != started.options
+    if roots.isEmpty && libs.isEmpty && !opts then .same
+    else .restart (restartReason roots.size libs.size opts)
 
 /-- `lateVerdict` with every path made canonical (`ConfigDir.canonical` of its normal form), so
 that `/tmp/p` and `/private/tmp/p` are one folder. -/
@@ -568,7 +609,8 @@ def judge (started late : SetupResult) : IO LateVerdict := do
     ps.mapM fun p => do
       return ⟨← ConfigDir.canonical (Ideil.Core.Path.normPathRooted p).toString⟩
   let c (r : SetupResult) : IO SetupResult := do
-    return { r with searchPath := ← canon r.searchPath, dynlibs := ← canon r.dynlibs }
+    return { r with searchPath := ← canon r.searchPath, dynlibs := ← canon r.dynlibs,
+                    plugins := ← canon r.plugins }
   return lateVerdict (← c started) (← c late)
 
 /-- Forget the cached answers and the record of the workspace at `root` (after a build, the next
