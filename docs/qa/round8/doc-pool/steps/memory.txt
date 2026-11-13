@@ -1,0 +1,92 @@
+# EN6 (document pool): open project files in turn (Go to File…, 2 s apart) in one editor group,
+# as SCALE-PNT's 20-file script does: one worker per opened file, none replaced. At 2, 5 and 10
+# open tabs, once the shown file is checked and the others have had a minute, the engine label
+# and the worker list (`probe workers`) are logged; the runner samples the same workers with ps.
+resize 1440 900 pt
+expect 30000 tab = Rectangle.lean
+expect 600000 engine ~ supervised ✓
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/CauchyIntegral.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/Complex/CauchyIntegral.lean
+wait 2000
+# mark: 2 tabs open
+probe docs
+expect 900000 engine ~ supervised ✓
+wait 60000
+probe engine
+probe workers
+probe message
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/Basic.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Log/Basic.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/MeasureTheory/Integral/IntervalIntegral/Basic.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/NumberTheory/LSeries/ZetaFunctionalEquation.lean
+wait 2000
+# mark: 5 tabs open
+probe docs
+expect 900000 engine ~ supervised ✓
+wait 60000
+probe engine
+probe workers
+probe message
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Pow/Real.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Pow/Real.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/SpecialFunctions/Log/PosLog.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/LocallyUniformLimit.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/Complex/LocallyUniformLimit.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/Norm.lean
+wait 300
+key Enter
+expect 10000 file ~ Mathlib/Analysis/Complex/Norm.lean
+wait 2000
+menu Go Go to File…
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/ZetaConj.lean
+wait 300
+key Enter
+expect 10000 file ~ ZetaConj.lean
+wait 2000
+# mark: 10 tabs open
+probe docs
+expect 900000 engine ~ supervised ✓
+wait 60000
+probe engine
+probe workers
+probe message
+quit
