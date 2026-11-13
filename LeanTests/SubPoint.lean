@@ -106,7 +106,7 @@ def stubCalls (check : Check) : IO Unit := do
   check "stub: an unchanged frame sends no chrome"
     (!(IdeilGui.plan (some scr) scr).any (· == .chromeClear)) ""
   check "stub: the sample hook is off by default"
-    (!IdeilGui.subPointSampleOn && (IdeilGui.withSample scr).chrome == scr.chrome &&
+    (!(← IdeilGui.subPointSampleOn) && (IdeilGui.withSample false scr).chrome == scr.chrome &&
       IdeilGui.subPointSample.all (·.bounds.all fun (_, _, x1, y1) => x1 > 0 && y1 > 0)) ""
 
 /-! ## 2. Translate, per constructor -/

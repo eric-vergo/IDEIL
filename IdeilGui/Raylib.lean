@@ -173,6 +173,10 @@ next op moved by (`a`, `b`). Main thread. -/
 /-- Makes glyph face `face` (3 to 31) the font file at `path`, `""`: none (`c/ideil_gui_subpt.c`).
 Main thread. -/
 @[extern "ideil_gui_glyph_face"] opaque rlGlyphFace (face : UInt32) (path : @& String) : IO Unit
+/-- Every canvas tile of `rlTiles` drawn moved by (`dx`, `dy`) hundredths of a point, signed
+words as `subWord` packs them (the test hook `guiTileShift`; `c/ideil_gui_tiles.c`). Sets C state
+only. -/
+@[extern "ideil_gui_tile_shift"] opaque rlTileShift (dx dy : UInt32) : IO Unit
 /-- Appends a text op: `text` in the UI font at (`x`, `y`) points (the line box's top-left), em
 `size` points, `weight` (≥ 600 bold). Main thread. -/
 @[extern "ideil_gui_px_text"]
@@ -540,6 +544,10 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     cellSize.set (w, h)
     if chrome then bandPt.set statusBarPt
     discard <| rlIconsLoad (← codiconPath)
+    -- the test hook `guiTileShift`: `dx,dy` in hundredths of a point
+    if let some v ← Ideil.Rt.TestHooks.get .guiTileShift then
+      if let [a, b] := (v.splitOn ",").map (·.trimAscii.toString.toInt?) then
+        if let (some dx, some dy) := (a, b) then rlTileShift (subWord dx) (subWord dy)
     rlSetCell w.toUInt32 h.toUInt32 cols.toUInt32
         (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
   beginFrame := rlBegin

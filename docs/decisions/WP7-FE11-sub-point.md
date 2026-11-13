@@ -102,7 +102,8 @@ None is visible in the product today: no shipped surface emits the new ops yet (
   without a sample fails the test: planted once, it failed); a LeAnTeX fraction's items as ops; the terminal's
   cell updates unchanged by chrome.
 - The golden `half_tile` (`tests/gui/golden_half_tile_mouse.txt`, 2x): every canvas tile half a point off
-  (`IDEIL_GUI_TILE_SHIFT=50,50`) and `IdeilGui.Render.subPointSample` (`IDEIL_GUI_SUBPT_SAMPLE=1`: rules, glyphs of
+  (`IDEIL_GUI_TILE_SHIFT=50,50`) and `IdeilGui.Render.subPointSample` (`IDEIL_GUI_SUBPT_SAMPLE=1`; both are test
+  hooks of `Ideil.Rt.TestHooks`, read by the test build only, and the product binary holds neither name: rules, glyphs of
   faces 0 to 2, one mirrored, a shifted text and rounded rectangle, a canvas block under a clip, at half points).
   In the raw 2x shot the editor tile equals the unshifted shot's moved by exactly one device pixel right and down
   (3,646,346 of 3,646,928 pixels; the rest are the overlays drawn over the tiles, which do not move); a 0.3-point

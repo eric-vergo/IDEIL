@@ -46,6 +46,8 @@ tag := "api-IdeilGui.Render-defs"
 
 {apiDecl IdeilGui.subPointSample}
 
+{apiDecl IdeilGui.subPointSampleRef}
+
 {apiDecl IdeilGui.subPointSampleOn}
 
 {apiDecl IdeilGui.withSample}

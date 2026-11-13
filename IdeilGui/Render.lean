@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Backend
+import Ideil.Rt.TestHooks
 
 /-!
 # A screen as backend calls
@@ -159,8 +160,9 @@ def drawChrome (b : Backend) (op : ChromeOp) : IO Unit :=
 /-- A sample of the sub-point ops at half points, in the empty lower part of the editor of a
 1440 × 900 point window: rules one and three device pixels thick at 2x, glyphs of the UI font
 (one mirrored), the editor font and the Codicons, a text and a rounded rectangle under a `shift`,
-and a block of the canvas under a clip. The test hook `IDEIL_GUI_SUBPT_SAMPLE=1` adds it to every
-frame's chrome (the sub-point golden, `tests/gui/golden_half_tile_mouse.txt`). -/
+and a block of the canvas under a clip. The test hook `guiSubptSample` (`IDEIL_GUI_SUBPT_SAMPLE=1`,
+test build only) adds it to every frame's chrome (the sub-point golden,
+`tests/gui/golden_half_tile_mouse.txt`). -/
 def subPointSample : Array ChromeOp :=
   let ink : Color := .rgb 255 200 40
   let (ui, ed, icons) := (ChromeOp.faceUi, ChromeOp.faceEditor, ChromeOp.faceIcons)
@@ -170,17 +172,26 @@ def subPointSample : Array ChromeOp :=
     .shift 50 50 (.text 900 740 "shifted" 13 ink), .shift 50 (-50) (.rect 1000 700 40 20 ink 4),
     .clip 1050 700 60 40, .tile 0 0 8 2 105050 70050, .unclip]
 
-/-- Whether the test hook `IDEIL_GUI_SUBPT_SAMPLE=1` is set (`subPointSample`). -/
-initialize subPointSampleOn : Bool ← return (← IO.getEnv "IDEIL_GUI_SUBPT_SAMPLE") == some "1"
+/-- The test hook `guiSubptSample` once read (`none` before the first frame: the test build
+installs its hook table in `main`, after the modules are initialised). -/
+initialize subPointSampleRef : IO.Ref (Option Bool) ← IO.mkRef none
 
-/-- `scr` with `subPointSample` after its chrome when the test hook is on. -/
-def withSample (scr : Screen) : Screen :=
-  if subPointSampleOn then { scr with chrome := scr.chrome ++ subPointSample } else scr
+/-- Whether the test hook `guiSubptSample` is `1` (`subPointSample`); read once. -/
+def subPointSampleOn : IO Bool := do
+  if let some on ← subPointSampleRef.get then return on
+  let on ← Ideil.Rt.TestHooks.flag .guiSubptSample
+  subPointSampleRef.set (some on)
+  return on
+
+/-- `scr` with `subPointSample` after its chrome when `on`. -/
+def withSample (on : Bool) (scr : Screen) : Screen :=
+  if on then { scr with chrome := scr.chrome ++ subPointSample } else scr
 
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. `live` ends it
 with `drawOnly` (a frame drawn from inside a window resize: no pace wait) instead of `endFrame`. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Unit := do
-  let (prev, scr) := (prev.map withSample, withSample scr)
+  let on ← subPointSampleOn
+  let (prev, scr) := (prev.map (withSample on), withSample on scr)
   let lost ← b.beginFrame
   -- a repaint without decorations still has to drop the ones the backend keeps
   if lost && scr.decos.isEmpty && prev.any (!·.decos.isEmpty) then b.decoClear

@@ -62,12 +62,18 @@ inductive Hook where
   | shell
   /-- The terminal panel's arguments. -/
   | shellArgs
+  /-- `dx,dy` in hundredths of a point: every canvas tile drawn that far off its place (the
+  sub-point golden). -/
+  | guiTileShift
+  /-- `1`: a sample of the sub-point ops in every frame's chrome (`IdeilGui.subPointSample`). -/
+  | guiSubptSample
 deriving BEq, Inhabited
 
 /-- Every hook, in declaration order. -/
 def Hook.all : Array Hook :=
   #[.guiScript, .guiDemo, .guiShot, .guiShotMs, .guiShotDir, .guiShotCanvas, .guiQuitMs,
-    .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs]
+    .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
+    .guiSubptSample]
 
 /-- What a build reads its hooks through: the value of each hook and the variable names to keep
 out of the terminal panel's environment. -/

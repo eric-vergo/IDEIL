@@ -785,8 +785,8 @@ and the command row says whether the behaviour is tested.
 | `~/.config/ideil/trust` | file | none | `WorkspaceTrust: TR6 grant: written by the canonical path (the link resolved)`; `WorkspaceTrust: TR6 store: the folder, a file below it and the link are trusted; a sibling is not`; `WorkspaceTrust: TR6 revoke: only the exact record went` | none | none | none |
 <!-- TR6 end -->
 <!-- FE11 begin -->
-| `IDEIL_GUI_TILE_SHIFT` | env | n.a. (GUI only) | n.a. (read by the raylib backend's C) | n.a. (GUI only) | `golden_half_tile_mouse` | test hook (`dx,dy` in hundredths of a point: every canvas tile drawn that far off its place; the sub-point golden `half_tile`) |
-| `IDEIL_GUI_SUBPT_SAMPLE` | env | n.a. (GUI only) | `SubPoint: stub: the sample hook is off by default` | n.a. (GUI only) | `golden_half_tile_mouse` | test hook (`1`: `IdeilGui.Render.subPointSample` added to every frame's chrome; the sub-point golden `half_tile`) |
+| `IDEIL_GUI_TILE_SHIFT` | env | n.a. (GUI only) | n.a. (read by the raylib backend) | n.a. (GUI only) | `golden_half_tile_mouse` | test hook, test build only (`dx,dy` in hundredths of a point: every canvas tile drawn that far off its place; the sub-point golden `half_tile`) |
+| `IDEIL_GUI_SUBPT_SAMPLE` | env | n.a. (GUI only) | `SubPoint: stub: the sample hook is off by default` | n.a. (GUI only) | `golden_half_tile_mouse` | test hook, test build only (`1`: `IdeilGui.Render.subPointSample` added to every frame's chrome; the sub-point golden `half_tile`) |
 <!-- FE11 end -->
 <!-- BP3 begin -->
 | `IDEIL_AUTOBP` | env | none | `AutoBlueprint: autobp dirFor: IDEIL_AUTOBP=<dir> / off`; `AutoBlueprint: autobp dirFor: IDEIL_HOME, IDEIL_CONFIG, the macOS cache folder`; `AutoBlueprint: autobp cache: index and module files written` | none | none | `scripts/home-leak-check.sh` |

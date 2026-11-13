@@ -332,11 +332,11 @@ file := "GUI-shims-C-raylib"
   The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each
   tile a block of cells (canvas pixels) drawn at a window point (Lean's `PxLayout.tiles`); the
   sub-point chrome ops (rules, glyphs of the CoreText atlas and its font-file faces, canvas blocks)
-  placed on device pixels; the test hook `IDEIL_GUI_TILE_SHIFT`. Why not Lean: C: raylib's
-  DrawTexturePro and DrawRectangleV take structs by value. Licence: Apache-2.0. Defines
-  `ideil_gui_tiles`, `ideil_gui_blit_at`, `ideil_gui_blit`, `ideil_gui_rule_sub`,
-  `ideil_gui_glyph_sub`, `ideil_gui_glyph_face`, `ideil_gui_cursor_pt`, `ideil_gui_cursor_px`,
-  `ideil_gui_set_window`.
+  placed on device pixels; every tile moved by the test hook `IDEIL_GUI_TILE_SHIFT` (set from Lean,
+  test build only). Why not Lean: C: raylib's DrawTexturePro and DrawRectangleV take structs by
+  value. Licence: Apache-2.0. Defines `ideil_gui_tiles`, `ideil_gui_blit_at`,
+  `ideil_gui_tile_shift`, `ideil_gui_blit`, `ideil_gui_rule_sub`, `ideil_gui_glyph_sub`,
+  `ideil_gui_glyph_face`, `ideil_gui_cursor_pt`, `ideil_gui_cursor_px`, `ideil_gui_set_window`.
 
 : `c/ideil_gui_ui.c` (code)
 

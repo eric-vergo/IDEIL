@@ -7,13 +7,12 @@
  * pixels. Main thread. C: raylib's DrawTexturePro and DrawRectangleV take structs by value. */
 #ifdef __APPLE__
 #include <math.h>
-#include <stdio.h>
 #include "ideil_gui.h"
 #define NTILES 64
 static uint32_t g_tiles[NTILES][6];
 static int g_ntiles = -1;  /* -1: no tiles, the whole canvas at (0, 0) */
 static float g_cpx = -1, g_cpy = -1;
-static int g_shift = -1; static float g_sx = 0, g_sy = 0;  /* IDEIL_GUI_TILE_SHIFT, read once */
+static float g_sx = 0, g_sy = 0;  /* every tile moved by, points (the test hook guiTileShift) */
 static char g_face[32];  /* glyph faces 3-31 given a font file */
 void ideil_ct_set_font(int fid, const char *path);  /* c/ideil_gui_ct.m */
 /* `a`: 6 words per tile: src col, row, cols, rows (cells), dst x, y (points); empty = none.
@@ -38,16 +37,18 @@ void ideil_gui_blit_at(int col, int row, int cols, int rows, float x, float y, f
   DrawTexturePro(g_canvas.texture, (Rectangle){sx, sy, sw, -sh},
     (Rectangle){roundf(x / k) * k, roundf(y / k) * k, sw * k, sh * k}, (Vector2){0, 0}, 0, WHITE);
 }
-/* Draw the canvas: the stored tiles, each moved by IDEIL_GUI_TILE_SHIFT="dx,dy" (hundredths of a point;
- * a test hook for the sub-point placement), or the whole canvas at the origin. */
+/* Every tile moved by (dx, dy) hundredths of a point, signed (the test hook guiTileShift, set by Lean in the
+ * test build only). */
+LEAN_EXPORT lean_obj_res ideil_gui_tile_shift(uint32_t dx, uint32_t dy, lean_obj_arg w) {
+  g_sx = (int32_t)dx / 100.0f; g_sy = (int32_t)dy / 100.0f; return lean_io_result_mk_ok(lean_box(0));
+}
+/* Draw the canvas: the stored tiles, each moved by the test shift, or the whole canvas at the origin. */
 void ideil_gui_blit(float k) {
   if (g_ntiles < 0) {
     DrawTexturePro(g_canvas.texture, (Rectangle){0, 0, (float)g_w, (float)-g_h},
       (Rectangle){0, 0, g_w * k, g_h * k}, (Vector2){0, 0}, 0, WHITE);
     return;
   }
-  if (g_shift < 0) { const char *e = getenv("IDEIL_GUI_TILE_SHIFT"); int a = 0, b = 0;
-    g_shift = e && sscanf(e, "%d,%d", &a, &b) == 2; g_sx = a / 100.0f; g_sy = b / 100.0f; }
   for (int i = 0; i < g_ntiles; i++) { uint32_t *t = g_tiles[i];
     ideil_gui_blit_at((int)t[0], (int)t[1], (int)t[2], (int)t[3], t[4] + g_sx, t[5] + g_sy, k); }
 }

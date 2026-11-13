@@ -276,7 +276,8 @@ tag := "scripted-runs"
 
 IDEiL's tests drive the real app from scripts and inspect what it draws; these variables are their
 interface. Those that drive the app or run a program in its place — the step script, the demo,
-shots, the timed close, the unfocused look, injected input, background instances, and from other
+shots, the timed close, the unfocused look, injected input, background instances, the two
+sub-point drawing tests (`IDEIL_GUI_TILE_SHIFT`, `IDEIL_GUI_SUBPT_SAMPLE`), and from other
 tables `IDEIL_OPEN_URL`, `IDEIL_SHELL`, `IDEIL_SHELL_ARGS` and `IDEIL_TRUST=off` — are *test hooks*:
 only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
