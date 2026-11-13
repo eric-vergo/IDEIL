@@ -362,6 +362,9 @@ inductive Command where
   | searchToggleRegex
   /-- Turn the inline math preview (the `mathPreview` setting) on or off. -/
   | toggleMathPreview
+  /-- Turn smooth scrolling (the `smoothScrolling` setting, VS Code's `editor.smoothScrolling`) on
+  or off. -/
+  | toggleSmoothScrolling
   -- The Help menu: the IDEiL manual in a web tab (`RunHelp`; the terminal: the standalone viewer,
   -- else the browser), and the product line with the version. The key reference is `help`
   -- (`helpKeys`).
@@ -444,7 +447,7 @@ def all : Array Command := #[
   themeDarkPlus, themeDarkModern, themeLight2026,
   blueprintRebuildForce, blueprintAutoRebuildToggle,
   findToggleWord, findToggleRegex, searchToggleCase, searchToggleWord, searchToggleRegex,
-  toggleMathPreview,
+  toggleMathPreview, toggleSmoothScrolling,
   helpDocs, helpAbout,
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
@@ -461,6 +464,7 @@ def guiOnly : Command → Bool
   | openUrlInWebView | closeWebView => true
   | blueprintOpenWeb => true
   | toggleScrollbars => true  -- the terminal draws no scrollbars
+  | toggleSmoothScrolling => true  -- the terminal scrolls by rows
   | webDetach | webDock => true  -- web tabs are GUI only
   | manageMenu => true  -- the activity bar's gear
   | _ => false
@@ -629,6 +633,7 @@ def title : Command → String
   | searchToggleWord => "Search: Toggle Whole Word"
   | searchToggleRegex => "Search: Toggle Regular Expression"
   | toggleMathPreview => "Lean: Toggle Math Preview"
+  | toggleSmoothScrolling => "View: Toggle Smooth Scrolling"
   | helpDocs => "Help: Documentation"
   | helpAbout => "Help: About IDEiL"
   | copyLineUp => "Copy Line Up"

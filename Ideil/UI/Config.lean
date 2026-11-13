@@ -9,8 +9,9 @@ import Ideil.Core.Num
 
 What the editor remembers between runs in `~/.config/ideil/config` (`Ideil/Project/Config.lean`
 reads and writes the file): the pane widths and the panel height, which panes are shown, the
-split and web window geometry, and three switches (blueprint rebuild on save, the math preview,
-whether a quit asks to save unsaved buffers: `askToSaveOnQuit`, off by default).
+split and web window geometry, and four switches (blueprint rebuild on save, the math preview,
+smooth scrolling: `smoothScrolling`, off by default as VS Code's `editor.smoothScrolling`, whether
+a quit asks to save unsaved buffers: `askToSaveOnQuit`, off by default).
 One `key = value` per line; unknown keys and bad values are skipped, so an old or hand-edited
 file never stops the editor from starting.
 
@@ -103,6 +104,9 @@ structure UIConfig where
   /-- Inline math preview (`none`: the default, `mathPreviewDefault`, which is on; written only
   when it differs from the saved value). -/
   mathPreview : Option Bool := none
+  /-- Smooth scrolling (`none`: off, the default, as VS Code's `editor.smoothScrolling`; written only
+  when it differs from the saved value). -/
+  smoothScrolling : Option Bool := none
   /-- Quit asks to save unsaved buffers, as before hot exit (`askToSaveOnQuit = on`; `none`: off,
   the default: a quit keeps them as recovery copies and the next start restores them). Written
   back as it was read. -/
@@ -124,6 +128,7 @@ def toLines (c : UIConfig) : Array String :=
   (c.webFrame.map fun (x, y, w, h) => #[s!"webFrame = {x} {y} {w} {h}"]).getD #[] ++
   (c.blueprintAutoRebuild.map fun b => #[s!"blueprintAutoRebuild = {boolStr b}"]).getD #[] ++
   (c.mathPreview.map fun b => #[s!"mathPreview = {boolStr b}"]).getD #[] ++
+  (c.smoothScrolling.map fun b => #[s!"smoothScrolling = {boolStr b}"]).getD #[] ++
   (c.askToSaveOnQuit.map fun b => #[s!"askToSaveOnQuit = {boolStr b}"]).getD #[] ++
   c.panePts.toLines
 
@@ -152,6 +157,8 @@ def ofLines (ls : Array String) (base : UIConfig := {}) : UIConfig :=
       | "blueprintAutoRebuild" =>
         { c with blueprintAutoRebuild := (parseBool? v).orElse fun _ => c.blueprintAutoRebuild }
       | "mathPreview" => { c with mathPreview := (parseBool? v).orElse fun _ => c.mathPreview }
+      | "smoothScrolling" =>
+        { c with smoothScrolling := (parseBool? v).orElse fun _ => c.smoothScrolling }
       | "askToSaveOnQuit" =>
         { c with askToSaveOnQuit := (parseBool? v).orElse fun _ => c.askToSaveOnQuit }
       | "sidebarWidthPt" | "infoWidthPt" | "panelHeightPt" | "splitWidthPt" =>
