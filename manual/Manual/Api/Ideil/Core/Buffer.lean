@@ -50,6 +50,10 @@ tag := "api-Ideil.Core.Buffer-defs"
 
 {apiDecl Ideil.Core.Buffer.ofLines}
 
+{apiDecl Ideil.Core.Buffer.splitLines}
+
+{apiDecl Ideil.Core.Buffer.newlines}
+
 {apiDecl Ideil.Core.Buffer.ofString}
 
 {apiDecl Ideil.Core.Buffer.toString}

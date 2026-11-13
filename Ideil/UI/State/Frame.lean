@@ -114,7 +114,7 @@ def prepareFrameGroup (s : State) : State :=
   (s.modifyDoc fun d =>
     let d := d.refreshEnc
     -- a language change starts the cache over
-    let d := if d.hl.lang != d.lang then { d with hl := HighlightCache.forLang d.lang } else d
+    let d := if d.hl.lang != d.lang then { d with hl := d.hl.reset d.lang } else d
     let lines := d.buf.lines
     let n := lines.size
     -- scrolled by part of a row: the row after the text area shows too
@@ -122,7 +122,11 @@ def prepareFrameGroup (s : State) : State :=
     let first := min d.scrollLine n
     let stop := min (d.scrollLine + h) n
     let cur := d.buf.cur
-    let hl := d.hl.ensure lines (max (stop - 1) cur.line)
+    -- the caches taken out of the tab first, so that each is unshared while it is brought up to
+    -- date
+    let (hl, math0) := (d.hl, d.math)
+    let d := { d with hl := {}, math := {} }
+    let hl := hl.ensure lines (max (stop - 1) cur.line)
     let vis := (Array.range (stop - first)).map fun r =>
       let l := first + r
       let text := lines[l]!
@@ -137,8 +141,9 @@ def prepareFrameGroup (s : State) : State :=
     let kind := if s.mathPreview && d.kind == .text then
         Ideil.Lang.MathScan.DocLang.ofLang d.lang
       else .none
-    let math := if kind == .none && d.math.kind == .none then d.math
-      else d.math.ensure kind hl.gen lines hl.startState (max (stop - 1) cur.line)
+    let math := if kind == .none && math0.kind == .none then math0
+      else math0.ensure kind hl.gen lines hl.startState (max (stop - 1) cur.line)
+        (hl.diffSince math0.gen)
     { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey },
              math })
   |> fun s' =>
@@ -154,7 +159,15 @@ def prepareFrameGroup (s : State) : State :=
 (only lines that changed since the last frame are read again). -/
 def refreshInvisible (s : State) : State :=
   s.mapAllDocs fun d =>
-    if d.kind != .text then d else { d with invisible := d.invisible.update d.buf.lines }
+    if d.kind != .text then d else
+    -- the highlight cache describes this text (always, once `prepareFrame` saw the tab): the change
+    -- since the scan's own version comes from its log
+    let known := Ideil.Core.sameLines d.hl.snap d.buf.lines
+    let diff? := if known then d.invisible.tag.bind d.hl.diffSince else none
+    let inv := d.invisible
+    let d := { d with invisible := {} }
+    { d with invisible := { inv.update d.buf.lines diff? with
+                            tag := if known then some d.hl.gen else none } }
 
 /-- `prepareFrameGroup` for the focused group and the other group's visible tab, and every text
 tab's `refreshInvisible`. -/

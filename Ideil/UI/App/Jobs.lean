@@ -70,6 +70,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask do
       return Event.app (.dirLoaded p (← Ideil.Project.Tree.listEntries p))
     sh := { sh with jobs := sh.jobs.push t }
+  -- a large file's syntactic outline, off the frame
+  | .leanOutline p g lines =>
+    -- (`lazyPure`: the scan runs in the task, not while the task is made)
+    let t ← IO.asTask do
+      return Event.app (.leanOutline p g (← IO.lazyPure fun _ => Outline.symbols .lean lines))
+    sh := { sh with jobs := sh.jobs.push t }
   | .scanWorkspace root =>
     let t ← IO.asTask (prio := .dedicated) do
       -- with the root's quick-open ignore rules
@@ -85,6 +91,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
                                jobs := sh.jobs.push t }
   -- "File: Restore from Recovery Copy"
   | .readRecovery p =>
+    waitRecoveryWrites  -- (a copy a task is writing is read once written)
     let text ← match ← Ideil.Project.Recovery.path? p with
       | some rp => if ← Ideil.Rt.IO.fileExists rp then
           (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none

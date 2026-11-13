@@ -287,6 +287,12 @@ the tab; the views only read it.
   the stored chain after it is consistent, so an edit that does not open or close a comment or a
   string re-lexes little more than the lines it touched. A buffer changed outside an edit (undo, a
   reload) is caught by comparing the lines, which for an unchanged line is one pointer comparison.
+  The edit finds its changed lines once ({name}`Ideil.Core.LineDiff`); the cache keeps that change
+  for its last few versions ({name}`Ideil.Core.LineLog`), and the caches that follow it (the math
+  spans, the scan for invisible characters) take the change since their own version from there,
+  so a keystroke at the end of a file of 500,000 lines compares its lines once, not once per
+  cache. A cache writes an entry only when it changes: the GUI's state is shared with other
+  threads, and a write to a shared array copies all of it.
 
 : The visible rows' spans
 
@@ -303,7 +309,9 @@ the tab; the views only read it.
 : The math spans and the enclosing symbols
 
   The formulas of the lines down to the bottom of the screen, and the outline symbols around the
-  caret (the breadcrumbs), each recomputed only when the text or the caret moved.
+  caret (the breadcrumbs), each recomputed only when the text or the caret moved. The math cache
+  also lists the lines that end display math, so the editor's scrollbar adds up the block rows of
+  those lines only, not of every line above the view.
 
 : The bidirectional and invisible characters ({name}`Ideil.Core.Invisible.Scan`)
 

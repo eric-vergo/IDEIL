@@ -255,7 +255,9 @@ namespace A
 The chrome's pure parts are in {api}`Ideil.UI.Chrome`: the breadcrumbs' segments, the outline
 section's rows, the indent guides, the status bar's items. {api}`Ideil.UI.RunChrome` asks for the
 symbols once per text version while the outline or the breadcrumbs are shown, and handles presses on
-those items.
+those items. The syntactic outline of a file over 10,000 lines is computed in a task, at most every
+250 ms while the text changes, and applied when it arrives: a scan of such a file takes longer than
+a frame.
 
 # The Scratchpad
 %%%

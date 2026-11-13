@@ -62,6 +62,9 @@ structure Platform where
   /-- TUI only: crash-recovery copy of a dirty buffer (`"" ""` clears it), written by the
   signal handler. Both shells also write the file themselves (`Shell.recoverDue`). -/
   setRecovery : (path text : String) → IO Unit := fun _ _ => pure ()
+  /-- The platform has that signal handler (`setRecovery` keeps the text): the terminal. Without
+  it the shell never serializes the buffer for it. -/
+  keepsCrashText : Bool := false
   /-- GUI only: reload the font at `px` points; the new grid `(cols, rows)`, `none`
   when the platform has no font (the terminal). -/
   setFontSize : (px : Nat) → IO (Option (Nat × Nat)) := fun _ => pure none
@@ -119,6 +122,12 @@ structure Shell where
   recoveryMs : Nat := 2000
   /-- Recovery files this shell wrote and has not removed yet. -/
   recoverWritten : Array System.FilePath := #[]
+  /-- TUI: a large tab's text for the crash handler being serialized in a task
+  (`Loop.handCrashText`), with the recovery path it is for. -/
+  crashText : Option (Task (Except IO.Error String) × String) := none
+  /-- TUI: the crash handler's text is older than the tab's (an edit came while `crashText` ran);
+  the next is serialized once that one is handed over. -/
+  crashTextStale : Bool := false
   /-- The quit came from a signal (`Loop.signalQuit`): the recovery copies stay. -/
   sigQuit : Bool := false
   /-- GUI: the editor font size in points (`Platform.setFontSize`); 12 is Menlo 12, the

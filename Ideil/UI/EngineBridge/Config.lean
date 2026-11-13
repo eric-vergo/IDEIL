@@ -125,7 +125,8 @@ def guardEngine (name : String) (path : System.FilePath) (gui : Bool := false) :
     if maxI > 0 && n ≥ maxI then return ("external", importGuardMessage n)
   let text ← try Ideil.Rt.IO.readFile path catch _ => pure ""
   let maxLines := ((← IO.getEnv "IDEIL_EMBEDDED_MAX_LINES").bind String.toNat?).getD 10000
-  let lines := (text.splitOn "\n").length - (if text.endsWith "\n" then 1 else 0)
+  -- (counted, not split: a large file is not made into a list of its lines here)
+  let lines := Ideil.Core.Buffer.newlines text + 1 - (if text.endsWith "\n" then 1 else 0)
   if maxLines > 0 && lines > maxLines then
     return ("external",
       s!"{lines} lines > IDEIL_EMBEDDED_MAX_LINES={maxLines}: using the external engine")

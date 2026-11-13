@@ -12,6 +12,7 @@ import Ideil.UI.ThemeSpec
 import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
 import Ideil.UI.LibraryState
+import Ideil.UI.Nav
 
 /-!
 # Async shell answers
@@ -176,6 +177,9 @@ inductive AppMsg where
   or cancelled; nothing changed); `message` is the message line's text, `inst?` the new download. -/
   | libraryDone (id : String) (op : LibraryOp) (ok : Bool) (message : String)
       (inst? : Option LibraryInstalled := none)
+  /-- `AppJob.leanOutline path gen`: the syntactic outline of text version `gen` of the tab of
+  `path`. -/
+  | leanOutline (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
 
 deriving Repr, BEq, Inhabited
 
