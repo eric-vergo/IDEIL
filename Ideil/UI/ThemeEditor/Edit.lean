@@ -128,21 +128,23 @@ def rederive (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec) (t : Touc
 /-! ### The other mode of a pair -/
 
 /-- What mode `m` of recipe `r` is derived from: the recipe shown in `m`, without what only the
-other mode reads (its overrides, its background, its name) and what derives nothing (pins, the
-pair and follow flags); two recipes that give mode `m` the same theme compare equal. -/
+other mode reads (its overrides, its name) and what derives nothing (pins, the pair and follow
+flags); two recipes that give mode `m` the same theme compare equal. Both backgrounds stay: a seed
+keeps in the mode it was not picked in the contrast it has on its own mode's background. -/
 def inputsFor (r : ThemeRecipe) (m : ThemeMode) : ThemeRecipe :=
   let o := m.other
-  let r := ((r.withOverrides o #[]).setName o "").setSeed .background o Rgb.black
+  let r := (r.withOverrides o #[]).setName o ""
   { r with mode := m, pins := #[], paired := false, follow := false }
 
 /-- The slots (by index) whose style in mode `m` can differ between recipes `a` and `b` (as
 `inputsFor m` reduces them): the users of a changed seed, the slots whose override or link
-changed, closed by `rederiveSet`; `none` when a control, the native mode, the radius or the
+changed, closed by `rederiveSet`; `none` when a control, the native mode, the radius or a
 background changed (everything). The flag says whether a seed changed. -/
 def changedIn (a b : ThemeRecipe) (m : ThemeMode) : Option (Array Bool) × Bool := Id.run do
   if a.native != b.native || a.contrast != b.contrast || a.tint != b.tint ||
       a.spread != b.spread || a.radiusPx != b.radiusPx ||
-      a.seeds.get .background m != b.seeds.get .background m then return (none, true)
+      ThemeMode.all.any (fun md => a.seeds.get .background md != b.seeds.get .background md) then
+    return (none, true)
   let mut set := ThemeSlot.all.map fun _ => false
   let mut seeds := false
   for sd in Seed.all do
@@ -261,7 +263,7 @@ generated first when the recipe is not a pair yet (`ThemeRecipe.pairUp`). -/
 def showMode (s : State) (r : ThemeRecipe) (m : ThemeMode) : State × Array Cmd :=
   if r.mode == m then (s, #[]) else
   let r1 := if r.paired then r else r.pairUp r.mode takenNames
-  s.applyRecipe r { r1 with mode := m } .all
+  s.applyRecipe r1 { r1 with mode := m } .all
 
 /-- Apply edit `ed` to the designer's recipe `r` (`applyRecipe`); an edit that changes nothing
 (a link that would make a cycle, a pair Fix leaves alone) leaves the theme as it is. -/
