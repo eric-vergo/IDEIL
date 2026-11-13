@@ -198,21 +198,23 @@ def generate (root : FilePath) (force : Bool := false) : IO Result := do
   let root := s.root
   let some folder := s.dir | return { ok := false, message :=
     "Blueprint: no cache folder for the generated site (IDEIL_AUTOBP is off)" }
-  let some exe ← generator? root | return { ok := false, message :=
-    "Blueprint: no site generator (verso-blueprint's vbp with code-site; \
-      IDEIL_BLUEPRINT_GENERATOR names one)" }
   let data := folder / "code-site.json"
   let g ← CodeSiteStatements.gather root entries
   discard <| ConfigDir.writeText data (dataJson (← toolchainOf root) s entries g).compress
+  let some exe ← generator? root | return { ok := false, counts := g.counts, message :=
+    "Blueprint: no site generator (verso-blueprint's vbp with code-site; \
+      IDEIL_BLUEPRINT_GENERATOR names one)" }
   let inputs ← inputsOf root
   match ← runGenerator exe root data (folder / "site") with
-  | .error e => return { ok := false, message := s!"Blueprint: generating the site failed: {e}" }
+  | .error e => return { ok := false, counts := g.counts,
+                         message := s!"Blueprint: generating the site failed: {e}" }
   | .ok () =>
     let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs }
     discard <| ConfigDir.writeText (folder / "site.json") (toJson rec_).compress
     let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
+    let note := (s.note?.map (· ++ "; ")).getD ""
     return { ok := true, dir? := some (siteDir folder), counts := g.counts,
-             message := s!"Blueprint generated from the code: {s.declarations} declarations in \
+             message := s!"{note}Blueprint generated from the code: {s.declarations} declarations in \
                {entries.size} modules{unbuilt}; {g.counts.line}" }
 
 /-- Freshness of the generated site of the project at `root`: `none` when it is up to date,

@@ -10,6 +10,7 @@ import Ideil.Engine.Embedded.Status
 import Ideil.Core.Version
 import Ideil.Rt.Qos
 import Ideil.Project.AutoBlueprint
+import Ideil.Project.CodeSite
 
 /-!
 # The `ideil-engine` tool
@@ -42,6 +43,7 @@ output.
     ideil-engine [--engine supervised] [--timeout MS] --watch N FILE [--then FILE2]
     ideil-engine --export FILE
     ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]
+    ideil-engine --code-site DIR [--force]
     ideil-engine --runtime-pins
     ideil-engine --runtime-check [DIR]
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
@@ -89,7 +91,7 @@ started for it, or the project's toolchain's `lean --run`; workspace trust appli
 of `IDEIL_AUTOBP`) and prints
 
     root: <root>
-    route: worker | lean --run (<toolchain>) | cache
+    route: worker (shared runtime, N plugins) | worker (built-in) | lean --run (<toolchain>) | cache
     modules: N (extracted E, cached C); documents D; skipped S; unbuilt U
     declarations: X; edges: Y (statement A, proof B); sorry-here K; depends-on-sorry L
     data: <cache folder> | memory
@@ -99,6 +101,17 @@ then one `skipped: <module> (<reason>)` and one `unbuilt: <module>` line each. `
 every module again; `--compat` adds `compat: declarations P; edges Q`, the first research
 experiment's counts over the modules read; `--dump FILE` writes every module's data as one JSON
 array. Exit codes: 0 done, 2 failed, 3 refused by workspace trust (`message:` says why).
+
+`--code-site DIR [--force]` generates the project's blueprint site from its code
+(`Ideil.Project.CodeSite.generate`, the auto-blueprint data above plus the informal statements) and
+prints
+
+    message: <the message line>
+    statements: blueprint M; tex T; attribute A; docstring D; none N
+    site: <the site's pages>
+
+(`site:` only when one was generated). The counts are those of the data, also when no generator is
+found. Exit codes as for `--auto-blueprint`.
 
 ## Output of the queries
 
@@ -224,6 +237,7 @@ def usage : String :=
    [--checker con-leche|leanchecker]\n\
    \x20      ideil-engine --export FILE\n\
    \x20      ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]\n\
+   \x20      ideil-engine --code-site DIR [--force]\n\
    \x20      ideil-engine --runtime-pins | --runtime-check [DIR]\n\
    \x20      ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* \
    [--skip-kernel-tc] [--interp] [--goal-timeout MS]"
@@ -765,9 +779,18 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   return 0
 
 /-- The worker's answer to `Req.autoBlueprint` (`Ideil.Project.AutoBlueprintCore.extract`), the
-request `Worker.serve` hands to its caller; `none` for every other request. -/
-def autoBlueprintHandler : Protocol.Req → Option (IO Protocol.Resp)
+request `Worker.serve` hands to its caller; `none` for every other request. `plugins` (the
+worker's `--plugin` arguments) are loaded first, as the import of Lean's server loads them, when
+this process can host them (`Embedded.takePlugins`: the shared-runtime worker), so the
+precompiled packages' initialisers and elaborators run natively. -/
+def autoBlueprintHandler (plugins : Array System.FilePath := #[]) :
+    Protocol.Req → Option (IO Protocol.Resp)
   | .autoBlueprint modules own out compat => some do
+    let ps ← Ideil.Engine.Embedded.takePlugins plugins
+    unless ps.isEmpty do
+      unsafe Lean.enableInitializersExecution
+      Lean.withImporting do
+        for p in ps do Lean.loadPlugin p
     let req : Ideil.Project.AutoBlueprintCore.Request :=
       { modules, own, out := out.toString, compat }
     let r ← unsafe Ideil.Project.AutoBlueprintCore.extract req
@@ -818,6 +841,23 @@ def autoBlueprint (args : List String) : IO UInt32 := do
     return 2
   return 0
 
+/-- `--code-site DIR [--force]`: the generated blueprint site of the project at `DIR`
+(`Ideil.Project.CodeSite.generate`): the message line, where the data and the site are, and how
+many declarations got an informal statement from each source. Exit 0 when the site was
+generated, 3 when workspace trust refused it, 2 otherwise. -/
+def codeSite (args : List String) : IO UInt32 := do
+  let (dir?, force) := args.foldl (init := (none, false)) fun (d, f) a =>
+    if a == "--force" then (d, true) else if d.isNone && !a.startsWith "--" then (some a, f)
+    else (d, f)
+  let some dir := dir? | IO.eprintln "usage: ideil-engine --code-site DIR [--force]"; return 1
+  let r ← Ideil.Project.CodeSite.generate dir force
+  IO.println s!"message: {r.message}"
+  let c := r.counts
+  IO.println s!"statements: blueprint {c.manifest}; tex {c.tex}; attribute {c.attr}; \
+    docstring {c.docstring}; none {c.none}"
+  if let some d := r.dir? then IO.println s!"site: {d}"
+  return if r.refused then 3 else if r.ok then 0 else 2
+
 /-- `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
 the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). Its threads run
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`). -/
@@ -830,7 +870,7 @@ def serve (args : List String) : IO UInt32 := do
     -- before `hello`: the parent sends the park signals only after it
     Ideil.Rt.Qos.keepWorkerClass
     Ideil.Engine.Worker.serve wa (← IO.Process.getPID).toNat (fun c => IO.Process.exit c)
-      (extra := autoBlueprintHandler)
+      (extra := autoBlueprintHandler wa.plugins)
     return 0
 
 /-- `--runtime-pins`: the runtime libraries IDEiL was built against, one `<name> <bytes>
@@ -865,6 +905,7 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--help"] then IO.println usage; return 0
   if let "--serve" :: rest := args then return ← serve rest
   if let "--auto-blueprint" :: rest := args then return ← autoBlueprint rest
+  if let "--code-site" :: rest := args then return ← codeSite rest
   if args == ["--runtime-pins"] then return ← runtimePins
   if let "--runtime-check" :: rest := args then return ← runtimeCheck rest.head?
   match parseArgs {} args with

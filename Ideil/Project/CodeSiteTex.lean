@@ -410,12 +410,21 @@ def escapeText (t : String) : String :=
   t.foldl (init := "") fun acc c => if specials.contains c then (acc.push '\\').push c else acc.push c
 
 /-- A formula as written, cleaned for KaTeX and the Markdown math span: no blank line in it (it
-would end the paragraph), no `$`, no `\label`. -/
+would end the paragraph), no `\label`, and no `$` (a Markdown math span takes no escapes, so even
+`\$` would end it): a dollar sign, escaped or not, is written `\textdollar{}`. -/
 def cleanMath (m : String) : String := Id.run do
   let (m, _, _, _) := stripMeta m
   let lines := (m.splitOn "\n").filter (!·.trimAscii.isEmpty)
-  let m := " ".intercalate (lines.map (·.trimAscii.toString))
-  return m.foldl (init := "") fun acc c => if c == '$' then acc ++ "\\$" else acc.push c
+  let cs := (" ".intercalate (lines.map (·.trimAscii.toString))).toList.toArray
+  let mut out := ""
+  let mut j := 0
+  while h : j < cs.size do
+    let c := cs[j]
+    if c == '\\' && cs[j + 1]? == some '$' then out := out ++ "\\textdollar{}"; j := j + 2
+    else if c == '\\' && j + 1 < cs.size then out := (out.push c).push cs[j + 1]!; j := j + 2
+    else if c == '$' then out := out ++ "\\textdollar{}"; j := j + 1
+    else out := out.push c; j := j + 1
+  return out
 
 /-- The text styles whose argument becomes emphasis (`*`), strong emphasis (`**`) or code. -/
 def emphCommands : Array String := #["emph", "textit", "textsl", "mathit"]
@@ -438,6 +447,13 @@ def symbolOf? : String → Option String
   | "{" => some "{" | "}" => some "}" | "textbackslash" => some "\\"
   | _ => none
 
+/-- Whether a link target can be written in Markdown as it is: no space and none of the
+characters that end a target or start a formula, a code span or an escape. -/
+def safeUrl (url : String) : Bool :=
+  !url.isEmpty && !url.toList.any fun c =>
+    c.isWhitespace || c == '(' || c == ')' || c == '<' || c == '>' || c == '$' || c == '`' ||
+      c == '[' || c == ']' || c == '\\' || c == '"'
+
 /-- Accent commands: their argument is kept, the accent dropped. -/
 def accents : Array String := #["'", "`", "\"", "^", "~", "=", ".", "c", "v", "u", "H", "k", "r"]
 
@@ -454,9 +470,11 @@ structure Out where
   /-- The conversion stopped at `maxChars`. -/
   full : Bool := false
 
-/-- `o` with `s` appended, unless it is full. -/
+/-- `o` with `s` appended, unless it is full; a space between them when `o` ends with `$` and `s`
+starts with one, so that no two pieces join into a `$$` delimiter. -/
 def Out.add (o : Out) (s : String) : Out := Id.run do
   if o.full then return o
+  let s := if o.text.endsWith "$" && s.startsWith "$" then " " ++ s else s
   let n := s.length
   if o.chars + n > maxChars then return { o with full := true }
   let mut atLineStart := o.atLineStart
@@ -467,6 +485,15 @@ def Out.add (o : Out) (s : String) : Out := Id.run do
     else if c.isDigit then digitsOnly := atLineStart || digitsOnly; atLineStart := false
     else atLineStart := false; digitsOnly := false
   return { o with text := o.text ++ s, chars := o.chars + n, atLineStart, digitsOnly }
+
+/-- `o` with a formula `m` (`display`: `$$…$$`, else `$…$`); nothing for an empty one. -/
+def Out.math (o : Out) (m : String) (display : Bool) : Out :=
+  let m := m.trimAscii.toString
+  if m.isEmpty then o else
+  -- a lone backslash at the end is TeX's control space, not an escape of what follows
+  let trailing := (m.toList.reverse.takeWhile (· == '\\')).length
+  let m := if trailing % 2 == 1 then m ++ " " else m
+  if display then o.add s!" $${m}$$ " else o.add s!"${m}$"
 
 /-- Whether the Markdown ends a paragraph or is empty (a list or a display can start). -/
 def Out.atBreak (o : Out) : Bool := o.text.isEmpty || o.text.endsWith "\n\n"
@@ -488,12 +515,11 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
     if c == '$' then
       if cs[i + 1]? == some '$' then
         let e := findFrom cs (i + 2) "$$" stop
-        o := o.add s!" $${cleanMath (slice cs (i + 2) (min e stop))}$$ "
+        o := o.math (cleanMath (slice cs (i + 2) (min e stop))) true
         i := e + 2
       else
         let e := findFrom cs (i + 1) "$" stop
-        let m := (cleanMath (slice cs (i + 1) (min e stop))).trimAscii.toString
-        if !m.isEmpty then o := o.add s!"${m}$"
+        o := o.math (cleanMath (slice cs (i + 1) (min e stop))) false
         i := e + 1
       continue
     if c == '\\' then
@@ -502,7 +528,7 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
         let close := if name == "[" then "\\]" else "\\)"
         let e := findFrom cs j close stop
         let m := cleanMath (slice cs j (min e stop))
-        o := o.add (if name == "[" then s!" $${m}$$ " else s!"${m.trimAscii}$")
+        o := o.math m (name == "[")
         i := e + 2
         continue
       if name == "begin" then
@@ -515,7 +541,7 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
             let body := cleanMath (slice cs k (min e stop))
             let m := if env == "displaymath" || env == "math" then body
               else s!"\\begin\{{env}}{body}\\end\{{env}}"
-            o := o.add s!" $${m}$$ "
+            o := o.math m true
           else if env == "itemize" || env == "enumerate" || env == "description" then
             o := conv t k (min e stop) (depth + 1) o.para (if env == "enumerate" then "1." else "-")
             o := o.para
@@ -560,7 +586,7 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
           | some (txt, k') =>
             let url := url.trimAscii.toString
             let inner := (conv (Src.of txt) 0 txt.length (depth + 1) {}).text
-            o := if url.any (fun c => c.isWhitespace || c == '(' || c == ')' || c == '<')
+            o := if !safeUrl url
               then o.add inner else o.add s!"[{inner}]({url})"
             i := k'
           | none => i := k
@@ -570,7 +596,7 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
         match argAt t j with
         | some (url, k) =>
           let url := url.trimAscii.toString
-          o := if url.any (fun c => c.isWhitespace || c == '(' || c == ')' || c == '<')
+          o := if !safeUrl url
             then o.add (escapeText url) else o.add s!"[{escapeText url}]({url})"
           i := k
         | none => i := j

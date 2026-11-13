@@ -191,10 +191,13 @@ def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (me
   match v.pending? with
   | some o => (s.withCode { v with pending? := none, forced := false }).serveCodeSite dir o
   | none =>
-    -- generated again in the background: the tabs that show it reload where they were
+    -- generated again in the background: the tabs that show it reload where they were, and
+    -- read their page declarations again
     let tabs := s.codeSiteTabs
-    (s.withCode { s.codeSite with restore := tabs.map (·.id) }, #[.redraw] ++ tabs.map fun w =>
-      .io (.webTabEval w.id "keep-reload" RunBlueprintFresh.keepReloadJs))
+    let (s, decls) := (s.withCode { s.codeSite with restore := tabs.map (·.id) }).webDeclsRefresh
+      (tabs.map (·.id))
+    (s, #[.redraw] ++ tabs.map (fun w =>
+      .io (.webTabEval w.id "keep-reload" RunBlueprintFresh.keepReloadJs)) ++ decls)
 
 /-- Reveal in Blueprint in the generated site: the node of the declaration at the cursor. -/
 def revealCodeSite (s : State) : State × Array Cmd :=

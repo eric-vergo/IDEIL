@@ -363,7 +363,7 @@ def attrValue? (attrs name : String) : Option String := Id.run do
 def safeHref (h : String) : Bool :=
   let l := h.trimAscii.toString.toLower
   (l.startsWith "http://" || l.startsWith "https://" || l.startsWith "mailto:") &&
-    !h.any fun c => c.isWhitespace || c == '(' || c == ')' || c == '<' || c == '>' || c == '"'
+    CodeSiteTex.safeUrl h
 
 /-- The tag at `i` (`cs[i] = '<'`): its lower-case name, whether it closes, its attribute text and
 the index after `>`; `none` when it is not a tag (then `<` is text). -/
@@ -466,7 +466,7 @@ def htmlToMarkdown (html : String) : String := Id.run do
       let words := (cls.splitOn " ").filter (!·.isEmpty)
       if words.contains "math" || words.contains "bp_math" then
         let m := CodeSiteTex.cleanMath inner
-        o := if words.contains "display" then o.add s!" $${m}$$ " else o.add s!"${m.trimAscii}$"
+        o := o.math m (words.contains "display")
       else if !inner.trimAscii.isEmpty then o := o.add (codeSpan inner)
       j := (tagAt cs e).map (·.2.2.2) |>.getD cs.size
       continue
