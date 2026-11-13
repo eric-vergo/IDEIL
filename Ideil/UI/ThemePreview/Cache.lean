@@ -99,7 +99,7 @@ structure Port where
   scene : Scene.Id
   /-- Its size. -/
   size : Scene.Size
-  /-- The front end of the rendition (the terminal's in the GUI until the compositor lands). -/
+  /-- The front end of the rendition. -/
   fe : ThemeSlot.FrontEnd
   /-- The scene themed with a spec and drawn (truecolour caps: probes keep their codes). -/
   frame : ThemeSpec → Screen
@@ -121,11 +121,17 @@ instance : Inhabited Port :=
 structure Cache where
   /-- What the visible frame was made from. -/
   key : Key
-  /-- The visible scene's cells as `render` gives them, palette-relative colours kept (an empty
-  frame while the preview is hidden). -/
+  /-- The visible scene's frame as its front end draws it (an empty frame while the preview is
+  hidden): in the GUI with pixel chrome the scene composed at the preview's size in points
+  (`render` and `PxFrame.screen`), else its cells as `render` gives them; palette-relative colours
+  kept. -/
   frame : Screen
-  /-- Provenance of the visible frame, in cells, valid for `mapKeys`; owners merged from the owner
-  job when it returns. -/
+  /-- In the GUI with pixel chrome, `frame` resolved with the scene's own palette
+  (`Screen.resolve`), as the window frame embeds it (`Draw.designerEmbed`); an empty frame
+  otherwise. -/
+  shown : Screen := Screen.blank 0 0
+  /-- Provenance of the visible frame (in scene points for the composed scene, else in cells),
+  valid for `mapKeys`; owners merged from the owner job when it returns. -/
   map : Paint.SlotMap
   /-- The value-probe and owner-probe keys `map` was decoded for. -/
   mapKeys : UInt64 × UInt64
@@ -150,6 +156,10 @@ structure Cache where
 
 instance : Inhabited Cache :=
   ⟨{ key := default, frame := Screen.blank 0 0, map := default, mapKeys := (0, 0), shape := 0 }⟩
+
+/-- Whether the cache holds the scene composed in points (the GUI with pixel chrome): its map, its
+reach and the probe are in scene points, else in scene cells. -/
+def Cache.inPoints (c : Cache) : Bool := c.key.fe == .gui
 
 /-- Whether the visible frame's map has its owner column. -/
 def Cache.owned (c : Cache) : Bool := c.map.owned

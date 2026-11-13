@@ -1,10 +1,10 @@
 # The theme designer by mouse only (wait, move, mouse, menu, resize, expect, shot, quit) at 1440 x 900
 # points on Dark+ (the GUI's variant). Run by scripts/gui-smoke.sh with IDEIL_CHROME=on on
 # tests/fixtures/theme_sample.lean. Every target is the designer's (`PxThemeEd.targets`); the preview's
-# come from the visible scene's region table. LeanTests/ThPixel.lean checks the `expect themeslot` line
-# against the perturbation oracle (until the GUI compositor lands the preview is the scene's terminal
-# rendition, whose status bar is drawn by chrome.status: its background, and its foreground where the
-# point falls on text).
+# come from the visible scene's region table. LeanTests/ThPixel.lean checks the first `expect themeslot`
+# line against the perturbation oracle. The preview is the scene composed by the app's own pipeline: the
+# status bar's centre at this size falls on its `Ln, Col` item, owned by chrome.status (the text), on the
+# status band, which is the window shell, drawn and owned by chrome.titleBar's background (`b`).
 resize 1440 900 pt
 wait 1500
 menu View Dark+ Theme
@@ -15,10 +15,12 @@ expect 20000 chrome !~ ✗…
 shot tm_open.png
 # pointing: the probe line follows the pointer; a press selects what paints the element
 move @theme.preview:status
-expect chrome ~ chrome.status bg
+expect chrome ~ chrome.titleBar bg
 mouse press @theme.preview:status
 mouse release @theme.preview:status
-expect themeslot ~ chrome.status
+expect themeslot = chrome.status
+key b
+expect themeslot = chrome.titleBar bg
 shot tm_point.png
 # the pages by their pills
 mouse press @theme.tab:3
