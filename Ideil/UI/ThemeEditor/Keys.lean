@@ -412,7 +412,12 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
   | none => (s, c)
   | some sp0 =>
     let s := s.setThemeEd { te with specAtOpen? := none }
-    if s.themeSpec.styles == sp0.styles && s.cur.themeEd.pending.isEmpty then
+    -- unchanged: the same styles and the same design (a seed whose users are all pinned changes
+    -- no style, but it is an edit)
+    let design (r? : Option ThemeRecipe) :=
+      r?.map fun r => { r with nameDark := "", nameLight := "" }
+    if s.themeSpec.styles == sp0.styles && te.pending.isEmpty &&
+        design te.recipe? == design (te.undo.back?.bind (·.recipe?)) then
       -- unchanged: the theme, its recipe and the history as before the picker opened
       match te.undo.back? with
       | some sn =>
