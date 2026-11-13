@@ -290,6 +290,10 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     repeatable screenshots).
 * * `IDEIL_GUI_SCALE`
   * App: `1` draws at 1× even on a Retina display.
+* * `IDEIL_GUI_REFRESH`
+  * App: frames that follow each other (scrolling, a drag, a fade) are paced at this many per
+    second (24 to 480) instead of the refresh rate of the display the window is on; tests use `60`
+    to stand for a 60 Hz display.
 * * `IDEIL_GUI_BACKGROUND`
   * App: `1` runs a test instance in the background: it never becomes the active app and its
     window is never on screen (the test scripts set it, so several scripted runs can go at once).
@@ -309,8 +313,8 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     empty); unset, the app keeps the standard error it inherited (none for a Finder launch).
 * * `IDEIL_GUI_TRACE`
   * App: `1` logs the launch's phases and the frame trace: for every drawn frame its timestamps
-    (the step's start, the end of its work, the swap, the arrival of its first input), the layout
-    as drawn and the wheel events, read by `scripts/trace-stats.py`.
+    (the step's start, its event poll, the end of its work, the swap, the arrival of its first
+    input, the pace), the layout as drawn and the wheel events, read by `scripts/trace-stats.py`.
 * * `IDEIL_GUI_LIVE_LOG`
   * App: `1` logs the frames drawn during a live resize (with the time of each part and the frame
     trace's line for each) and what the title row did with each press on it (a resize left to the
