@@ -50,7 +50,7 @@ at 96 × 28, in the terminal); "(b)" rows are covered by `TH12: the undrawn slot
 | `editor.selHighlightBg` | `editor.selectionHighlightBackground` | the other occurrences of a one-line selection | a | G C T | menu, editor, line 16 | click G T |
 | `editor.wordHighlightBg` | `editor.wordHighlightBackground` | occurrences of the symbol at the cursor, from the language server's document highlights | b | — | — | (b) |
 | `editor.inactiveSelBg` | `editor.inactiveSelectionBackground` | the selection of an editor without the focus | a | G C T | terminal (focus in the terminal), editor, line 5 | click G T |
-| `editor.whitespace` | `editorWhitespace.foreground` | blanks inside the selection as `·` (`renderWhitespace: selection`) | a | G C T | workbench, editor, line 2 | click G T |
+| `editor.whitespace` | `editorWhitespace.foreground` | blanks inside the selection as `·` (`renderWhitespace: selection`) | a | G C | workbench, editor, line 2 | click G |
 | `editor.hoverHighlightBg` | `editor.hoverHighlightBackground` | the range a hover is shown for | a | G C T | hover, editor, line 6 | click G T |
 | `editor.ruler` | `editorRuler.foreground` | nothing (`editor.rulers` empty) | b | — | — | (b) |
 | `editor.codeLens` | `editorCodeLens.foreground` | code lens lines from the language server | b | — | — | (b) |
@@ -136,8 +136,9 @@ presses five of them in the real app's designer: `git.treeModified`, `editor.ind
 
 1. The three modern-layout borders (`chrome.titleBarBorder`, `chrome.statusBorder`,
    `chrome.activityActive`) are group (b): VS Code's default layout does not draw them.
-2. Blanks in the selection are shown as `·` in every front end, the terminal UI included (VS Code's
-   `renderWhitespace: selection`).
+2. Blanks in the selection are shown as `·` in the GUI only (VS Code's `renderWhitespace:
+   selection`); the terminal UI keeps blanks, because the terminal's own selection copies the screen's
+   characters.
 3. The current line's outline is not drawn in the unfocused group of a split (VS Code draws it there
    for themes without a line background).
 4. Folders holding changes take the modified colour (VS Code takes the most important child's).

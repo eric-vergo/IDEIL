@@ -37,7 +37,7 @@ def drawnSlots : Array (ThemeSlot × Paint.Channel × Scene.Id × String × Bool
     (.bracketMatchBorder, .fg, .workbench, "dark2026", false, "editor, line 2"),
     (.selectionHighlightBg, .bg, .menu, "dark2026", true, "editor, line 16"),
     (.inactiveSelectionBg, .bg, .terminal, "dark2026", true, "editor, line 5"),
-    (.whitespace, .fg, .workbench, "dark2026", true, "editor, line 2"),
+    (.whitespace, .fg, .workbench, "dark2026", false, "editor, line 2"),
     (.hoverHighlightBg, .bg, .hover, "dark2026", true, "editor, line 6"),
     (.diffAddedTextBg, .bg, .diff, "dark2026", true, "editor"),
     (.diffRemovedTextBg, .bg, .diff, "dark2026", true, "editor"),

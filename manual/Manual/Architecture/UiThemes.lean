@@ -462,7 +462,7 @@ slots in `docs/decisions/`):
 the current line's outline (in the GUI, while nothing is selected, in the line's own colour where
 the theme gives the line a background, as VS Code's presets do), the active indent guide, the
 bracket pair's outline, the other occurrences of the selected text, the selection of an editor
-without the focus with its blanks shown as `·`, the hovered word, the changed text inside a diff
+without the focus, the selection's blanks shown as `·` in the GUI, the hovered word, the changed text inside a diff
 line, the terminal panel's default colours, selection and block cursor, the file tree's git
 colours, the side bar's section headers, the status bar's error, warning and prominent items, the
 editor's scroll shadow, the context menu's group separators and the quick pick's group labels.

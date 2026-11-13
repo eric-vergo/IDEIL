@@ -156,8 +156,8 @@ then the visible slice of the line, styled as a layered pass (later layers win):
 1. base (`theme.editor`), 2. current line bg, 3. lexer kind (`theme.token`), 4. semantic
 overlay (already merged into the frame spans by `State.prepareFrame`), 5. trailing whitespace
 bg (not on the cursor line), 6. the hovered word and the other occurrences of the selected text,
-7. selection bg (`editor.inactiveSelectionBg` without the focus), with its blanks shown as `·`
-in `editor.whitespace`, 8. find matches (`State.findMatches?`), 9. matching bracket pair (bold +
+7. selection bg (`editor.inactiveSelectionBg` without the focus), in the GUI with its blanks
+shown as `·` in `editor.whitespace`, 8. find matches (`State.findMatches?`), 9. matching bracket pair (bold +
 bg, outlined in the GUI), 10. pending abbreviation underline (`State.pendingAbbrev?`), 11.
 diagnostics: underline, and error/warning set the fg to the `std` severity colour (info keeps a
 token fg), 12. a bidirectional or invisible character (`Ideil.Core.Invisible`): its marker in the
@@ -322,7 +322,8 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
         let mut glyph := ch
         if selFrom ≤ col && col < selTo then
           style := { style with bg := selBg, reverse := th.selection.reverse }
-          if ch == ' ' then
+          -- in the GUI: the terminal's own copy of the screen would carry the `·`
+          if ch == ' ' && s.isGui then
             glyph := '·'
             style := { style with fg := wsFg }
         -- 8

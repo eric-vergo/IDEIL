@@ -221,9 +221,12 @@ def run (check : Check) : IO Unit := do
       [("Dark 2026", d, ThemeVsCode.dark2026Rows),
         ("Dark Modern", ThemeSpec.darkModern, ThemeVsCode.darkModernRows),
       ("Light 2026", ThemeSpec.light2026, ThemeVsCode.light2026Rows)] do
+    -- the current line's border is unset where VS Code does not draw it
     check s!"V2: {n}: complete, named, every slot = its row's style"
         (sp.isComplete && sp.name == n &&
-      rows.all fun r => sp.get r.slot == r.style) ""
+      rows.all fun r => sp.get r.slot == r.style ||
+        (r.slot == .currentLineBorder && !ThemeVsCode.drawsLineBorder rows &&
+          sp.get r.slot == {})) ""
     check s!"V2: {n}: round trip through the text format" (ThemeSpec.ofLines sp.toLines == sp &&
       ThemeSpec.ofTextReport sp.toText == (sp, #[])) ""
   let fg (sl : ThemeSlot) := (d.get sl).fg

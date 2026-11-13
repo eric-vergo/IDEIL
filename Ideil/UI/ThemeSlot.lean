@@ -70,7 +70,7 @@ inductive ThemeSlot where
   | inactiveSelectionBg
   /-- The text cursor in the GUI. -/
   | cursor
-  /-- The blanks inside the selection, shown as `·` (`editorWhitespace.foreground`). -/
+  /-- The blanks inside the selection, shown as `·` in the GUI (`editorWhitespace.foreground`). -/
   | whitespace
   /-- The background of the word a hover is shown for (`editor.hoverHighlightBackground`). -/
   | hoverHighlightBg
@@ -1044,7 +1044,7 @@ def info : ThemeSlot → Info
   | .inactiveSelectionBg => ⟨.editor, "Current line and selection", .fill, [], gct⟩
   | .cursor => ⟨.editor, "Text and gutter", .mark, [.editor, .currentLineBg, .selection], gc⟩
   | .whitespace =>
-    ⟨.editor, "Guides and whitespace", .text, [.selection, .inactiveSelectionBg], gct⟩
+    ⟨.editor, "Guides and whitespace", .text, [.selection, .inactiveSelectionBg], gc⟩
   | .hoverHighlightBg => ⟨.editor, "Highlights", .fill, [], gct⟩
   | .ruler => ⟨.editor, "Guides and whitespace", .mark, [.editor], no⟩
   | .codeLens => ⟨.editor, "Overlays", .text, [.editor], no⟩
