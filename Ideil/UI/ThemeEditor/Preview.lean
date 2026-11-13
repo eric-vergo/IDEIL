@@ -80,6 +80,27 @@ def pick? (mk : Paint.Mark) (bgSide : Bool := false) : Option Selection :=
     | _ => none
   if bgSide then choose mk.bg else (mk.fg?.bind choose).orElse fun _ => choose mk.bg
 
+/-- A place in the map `m` (points with tiles, `inPoints`; cells otherwise) where a click names
+slot channel `k`/`ch`, and whether it takes `b` (the background under a glyph): the places the
+channel owns, their boxes' centres first, then every point of them on a 2-point grid (every cell);
+`none` when no element of the scene is the channel's. -/
+def clickPlace? (m : Paint.SlotMap) (inPoints : Bool) (k : ThemeSlot) (ch : Paint.Channel) :
+    Option ((Nat × Nat) × Bool) := Id.run do
+  let want : Selection := .slot k ch
+  let bs := m.regions k ch
+  let step := if inPoints then 2 else 1
+  let mut places := bs.map (·.centre)
+  for b in bs do
+    for i in [0:(b.h + step - 1) / step] do
+      for j in [0:(b.w + step - 1) / step] do
+        if places.size < 4000 then places := places.push (b.x + j * step, b.y + i * step)
+  for (x, y) in places do
+    let mk? := if inPoints then m.at? x y else m.atCell? x y
+    if let some mk := mk? then
+      if pick? mk false == some want then return some ((x, y), false)
+      if pick? mk true == some want then return some ((x, y), true)
+  return none
+
 /-- The cell rectangle `r` in window points: from its first cell's corner to its last cell's, plus
 one cell's whole points, so that every point of it stands for one of its cells. -/
 def rectPt (px : PxLayout) (r : Rect) : PxRect :=

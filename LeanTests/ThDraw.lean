@@ -65,29 +65,11 @@ def preset (key : String) : ThemeSpec :=
 def probeOf (fe : ThemeSlot.FrontEnd) (id : Scene.Id) (key : String) : ThProv.Probed :=
   ThProv.probe fe id.key id key (preset key) (ThProv.built (Scene.get id) fe)
 
-/-- The places of the probe's map: every point of the boxes the slot channel owns, on a grid
-(points with tiles, cells otherwise), the boxes' centres first. -/
-def places (p : ThProv.Probed) (k : ThemeSlot) (ch : Paint.Channel) : Array (Nat × Nat) := Id.run do
-  let bs := p.map.regions k ch
-  let step := if p.fe == .gui then 2 else 1
-  let mut out := bs.map (·.centre)
-  for b in bs do
-    for i in [0:(b.h + step - 1) / step] do
-      for j in [0:(b.w + step - 1) / step] do
-        if out.size < 4000 then out := out.push (b.x + j * step, b.y + i * step)
-  return out
-
-/-- The first place where a click names slot channel `k`/`ch`, and whether it took `b` (the
-background under a glyph). -/
+/-- The first place where a click names slot channel `k`/`ch` in the probe's map, and whether
+it took `b` (the background under a glyph): the designer's own `ThemeEditor.clickPlace?`. -/
 def clickNames? (p : ThProv.Probed) (k : ThemeSlot) (ch : Paint.Channel) :
-    Option ((Nat × Nat) × Bool) := Id.run do
-  let want : ThemePreview.Selection := .slot k ch
-  let markAt (x y : Nat) := if p.fe == .gui then p.map.at? x y else p.map.atCell? x y
-  for (x, y) in places p k ch do
-    if let some mk := markAt x y then
-      if ThemeEditor.pick? mk false == some want then return some ((x, y), false)
-      if ThemeEditor.pick? mk true == some want then return some ((x, y), true)
-  return none
+    Option ((Nat × Nat) × Bool) :=
+  ThemeEditor.clickPlace? p.map (p.fe == .gui) k ch
 
 /-- The region of the scene a place is in. -/
 def regionOf (p : ThProv.Probed) (x y : Nat) : String :=
