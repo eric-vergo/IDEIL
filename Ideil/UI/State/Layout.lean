@@ -70,6 +70,20 @@ def State.pointInput (s : State) (p : LayoutPrefs) (g : PxGeom) : Layout.Points.
     info := if p.infoPt > 0 then p.infoPt else (p.infoWidth * cw + 99) / 100,
     infoShown := p.infoview, split, panel, panelShown := s.build.visible }
 
+/-- `l` with its editor tiles' cells drawn moved up by the part of a row their tabs are scrolled
+by (`PxTile.dy`): `sub1` for the focused group's tile (`editor`), `sub2` for the other group's
+(`editor2`). -/
+def Layout.scrolledBy (l : Layout) (sub1 sub2 : Nat) : Layout :=
+  if sub1 == 0 && sub2 == 0 then l else
+  { l with px := l.px.map fun p =>
+      { p with tiles := p.tiles.map fun t =>
+          if t.name == "editor" then { t with dy := sub1 }
+          else if t.name == "editor2" then { t with dy := sub2 } else t } }
+
+/-- The part of a row a tab is scrolled by, as drawn: a text tab's `scrollSub`, 0 for the other
+kinds (they scroll by rows). -/
+def EditorDoc.subShown (d : EditorDoc) : Nat := if d.kind == .text then d.scrollSub else 0
+
 /-- Where every pane goes for the state's window size. In the terminal: `Layout.compute` over the
 cells. With pixel chrome: the point layout (`Layout.Points`) over the window's points, and the
 cells derived from it (`Layout.Points.cells`), so the layout is a function of the state and the
@@ -87,6 +101,8 @@ def layout (s : State) : Layout :=
     -- the tree's 22 point rows, then every pane in points
     |>.pxSidebar s.pxGeom
     |>.withPx s.pxGeom
+    -- the editor tiles moved by the part of a row their tabs are scrolled by
+    |>.scrolledBy s.cur.subShown ((s.otherCur?.map (·.subShown)).getD 0)
   | none =>
   -- the gutter follows the line count, of the other group's tab too
   let go (p : LayoutPrefs) :=
@@ -313,7 +329,55 @@ def ensureVisible (s : State) : State :=
       | [] => width := width - 1
       sc := sc + 1
     return sc
-  s.setScroll sl sc
+  -- the caret on the first row, partly scrolled out at the top: the row is shown whole (VS
+  -- Code reveals the caret's line)
+  let s := s.setScroll sl sc
+  if p.line == sl && s.scrollSub > 0 then s.setScrollPos sl 0 else s
+
+/-- Whether the active tab scrolls by points: the GUI with pixel chrome and a text tab. The
+terminal UI and the other tab kinds scroll by whole rows. -/
+def pixelScroll (s : State) : Bool := s.pxGeom.isSome && s.cur.kind == .text
+
+/-- The editor's row height in hundredths of a point (the cell height; 100 without pixel
+geometry). -/
+def rowHund (s : State) : Nat := max ((s.pxGeom.map (·.cellH)).getD 100) 1
+
+/-- The editor's scroll position in hundredths of a point: `scrollLine` rows of `rowHund` and
+`scrollSub` below them. -/
+def scrollPos (s : State) : Nat := s.scrollLine * s.rowHund + s.scrollSub
+
+/-- Scroll the active text tab by `d` whole points (+ down), as VS Code's editor scrolls by
+pixels: the position is kept between the top and the last line's top, the first row shown is the
+position over the row height (`scrollLine`), the rest is `scrollSub`. Without `pixelScroll`, by
+the rows of `d` points (rounded toward zero). -/
+def scrollByPt (s : State) (d : Int) : State :=
+  let rh := s.rowHund
+  let mx := (s.buf.lineCount - min s.buf.lineCount 1) * rh
+  let pos := min mx (Int.toNat (Int.ofNat s.scrollPos + d * 100))
+  if s.pixelScroll then s.setScrollPos (pos / rh) (pos % rh)
+  else s.setScrollLine (pos / rh)
+
+/-- The screen row a GUI mouse event over the focused group's text area stands for: the row drawn
+under its point. In an editor scrolled by part of a row (`PxTile.dy`) the bottom of the text area
+shows part of the row after it, `text.y + text.h` (the hit map gives its last row there, which
+keeps the region right); everywhere else the event's own row (the hit map's cell, a scripted
+cell, the terminal's). -/
+def textRowOf (s : State) (m : Ideil.Term.Mouse) : Nat :=
+  match m.pt, (layout s).px with
+  | some (x, y), some p =>
+    match p.tiles.find? fun t => t.name == "editor" && t.dy > 0 with
+    | some t =>
+      if (p.tileRect t).contains x y then
+        t.src.y + ((y - t.y) * 100 + t.dy) / max p.geom.cellH 1
+      else m.row
+    | none => m.row
+  | _, _ => m.row
+
+/-- Whether screen cell (`col`, `row`) is on the row after the text area that an editor scrolled
+by part of a row shows at its bottom (`textRowOf`), in the text's columns. -/
+def onRowAfterText (s : State) (col row : Nat) : Bool :=
+  let t := (layout s).text
+  s.cur.subShown > 0 && s.pxGeom.isSome && row == t.y + t.h && t.x ≤ col && col < t.x + t.w
 
 /-- Narrowest terminal that shows the goals pane. -/
 def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve
@@ -375,6 +439,8 @@ def clampScroll (s : State) : State :=
   if s.cur.kind != .text then s else
   let sl := min s.scrollLine (s.buf.lineCount - min s.buf.lineCount 1)
   let s := if sl == s.scrollLine then s else s.setScrollLine sl
+  -- the last line's top is the deepest position
+  let s := if sl + 1 ≥ s.buf.lineCount && s.scrollSub > 0 then s.setScrollPos sl 0 else s
   if s.scrollColAllowed s.scrollCol then s else
   s.setScroll s.scrollLine (min s.scrollCol s.maxScrollCol)
 

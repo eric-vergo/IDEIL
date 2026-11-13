@@ -226,12 +226,47 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
     if s.pxGeom.isSome then return { drawNavPopups scr s l with cursor }
     return { drawContextMenu (drawNavPopups scr s l) s m with cursor }
 
+/-- The row after an editor group's text area while its tab is scrolled by part of a row (with
+pixel chrome, `EditorDoc.scrollSub`): `drawEditorAfter`'s gutter and text cells from the gutter's
+column, at the screen row under the text area, with the formula images and the decorations drawn
+on that row; `none` otherwise. `s` draws the group (the other group: `inactiveLook`), `l` is its
+layout. -/
+def afterText? (s : State) (l : Layout) :
+    Option ((Nat × Nat × Array Cell) × Array ImageDraw × Array Deco) := do
+  if s.pxGeom.isNone || s.cur.subShown == 0 || l.text.isEmpty || l.tooSmall then none
+  let y := l.text.y + l.text.h
+  let scr := drawEditorAfter (Screen.blank s.cols (y + 1)) s l
+  let row := (scr.cells.getD y #[]).extract l.gutter.x (l.text.x + l.text.w)
+  let row := (({ cols := row.size, rows := 1, cells := #[row] } : Screen).fillDefaults
+    s.theme.editor).cells.getD 0 row
+  return ((y, l.gutter.x, row), scr.images, scr.decos)
+
+/-- The caret on the row after the text area (`afterText?`), when the focused group's tab is
+scrolled by part of a row and the caret's line is the one shown there: its cell (row, column). -/
+def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
+  if s.pxGeom.isNone || s.cur.subShown == 0 || s.overlay.isSome || s.mode != .normal then none
+  if s.focus == .panel then none
+  let t := l.text
+  let (cx, ry) ← s.editorCellOff? (t.h + 1) s.buf.cur
+  if ry != t.h || cx > t.w then none
+  return (t.y + t.h, t.x + cx)
+
 /-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`; in the
-GUI the screen also carries `decorations`. -/
+GUI the screen also carries `decorations`. An editor group scrolled by part of a row (pixel chrome)
+adds the row after its text (`afterText?`) as `Screen.extra`, its images and decorations, and the
+caret there. -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }
   let l := layout s
   let c := renderCells s cols rows
+  let afters := if s.pxGeom.isNone then #[] else
+    (afterText? s l).toArray ++
+      (if l.splitBorder.isEmpty then #[] else
+        let s2 := s.inactiveLook; (afterText? s2 (layout s2)).toArray)
+  let c := if afters.isEmpty then c else
+    { c with extra := afters.map (·.1), images := c.images ++ afters.flatMap (·.2.1),
+             decos := c.decos ++ afters.flatMap (·.2.2),
+             cursor := c.cursor.orElse fun _ => afterTextCursor? s l }
   -- the cells' own decorations (the pixel indent guides) first, none under the hover
   -- or the completion list (they are cells over the text); pixel popups are drawn over the
   -- guides

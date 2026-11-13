@@ -740,6 +740,9 @@ test_libs
   -- FE9b begin
   | PxEmbedTests PxEmbed  -- composed frames embedded in the composed frame
   -- FE9b end
+  -- FE12 begin
+  | PixelScrollTests PixelScroll  -- pixel scrolling in the editor
+  -- FE12 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio

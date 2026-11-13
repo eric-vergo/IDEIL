@@ -34,11 +34,12 @@ frame, the launch's, is left out):
                   end, after its drawing and the pace's wait; in v2 the poll at its start). Every queued
                   event, a web page's scroll among them, waits this long before AppKit dispatches it.
                   woken_without_input: such frames drawn with no event (v1: the input came a frame later).
-  wheel           per wheel frame: lines moved (the change of ft.sl from the previous frame) per wheel event
-                  the reducer got; distance in points = lines x the cell height; frames per second while
-                  scrolling = rate over the bursts of frames whose sl changed; monotone = every change in a
+  wheel           per wheel frame: lines moved (the change of the scroll position from the previous frame, in
+                  rows: ft.sp over the cell height when the trace has it, else ft.sl) per wheel event the
+                  reducer got; distance in points = lines x the cell height; frames per second while
+                  scrolling = rate over the bursts of frames whose position changed; monotone = every change in a
                   gesture (frames less than 300 ms apart) has the same sign, where only changes within 200 ms
-                  of a frame with wheel events count; fwh: the raw GLFW events. Travel: the change of sl
+                  of a frame with wheel events count; fwh: the raw GLFW events. Travel: the change of the position
                   from the frame before the first wheel event to the last frame, in points, plus the change
                   of the carried remainder (ft.wrem); posted = GLFW scroll events (fwh), delivered = wheel
                   events the reducer got (wv); steps = the reducer's sizes summed (a size of 0, a scripted
@@ -183,6 +184,15 @@ def input_latency(fs):
             "woken_without_input": woken_bare}
 
 
+def position(f, lh):
+    """The editor's scroll position in rows: ft.sp (hundredths of a point) over the row height when the
+    trace has it (pixel scrolling), else the first shown line ft.sl."""
+    sp = f.get("sp", "-")
+    if sp not in ("-", "") and lh:
+        return float(sp) / 100 / lh
+    return num(f, "sl")
+
+
 def wheel(fs, refresh):
     """M2: distance per wheel event, frames per second while scrolling, monotone gestures, raw events."""
     per_event, moving, signs, gestures, raw, last_t, prev = [], [], [], [], [], 0, None
@@ -193,10 +203,10 @@ def wheel(fs, refresh):
         if f.get("k") != "main":
             continue
         t = num(f.get("c", {}), "s") or num(f, "te")
-        sl = num(f, "sl")
         cell = f.get("cell", "-")
         if "x" in cell and lh is None:
             lh = int(cell.split("x")[1]) / 100
+        sl = position(f, lh)
         evs = [w for w in f.get("wv", "-").split(",") if w != "-"]
         raw += [float(w.get("dy", 0)) for w in f.get("fwh", [])]
         if evs:
@@ -224,7 +234,7 @@ def wheel(fs, refresh):
         gestures.append(signs)
     travel = None
     if start is not None and lh:
-        travel = round((num(last, "sl") - num(start, "sl")) * lh + rem(last) - rem(start), 2)
+        travel = round((position(last, lh) - position(start, lh)) * lh + rem(last) - rem(start), 2)
     dy_sum = sum(abs(x) for x in raw)
     per_step = round(travel / dy_sum, 2) if travel is not None and dy_sum else (
         round(travel / steps, 2) if travel is not None and steps else None)
@@ -332,6 +342,18 @@ def selftest():
              (r2["latency"]["input_to_swap_upper"]["median"], 12.23),
              (r2["latency"]["wake_to_poll"]["median"], 0.1), (r2["latency"]["woken_without_input"], 0),
              (r["latency"]["woken_without_input"], 0)]
+    # pixel scrolling: 6 frames, a 50 point notch each from the second on; sl moves by whole rows of 18
+    # points, sp (hundredths of a point) by the 50 points
+    log3 = []
+    for i in range(6):
+        b = t + i * 8_333_333
+        sp = max(0, i) * 5000
+        log3.append(f"ft v=1 n={i + 2} k=main t0={b} tw=0 tl={b + ms} te={b + 8 * ms} win=1000x700 "
+                    f"grid=100x30 cell=722x1800 tx=298 ed=248:700 side=196 info=0 sl={sp // 1800} sc=0 cl=0 "
+                    f"cc=0 ev={1 if i else 0} wv={'+100' if i else '-'} wh=- wrem=+0.00 sp={sp}")
+    r3 = stats(parse(log3))
+    want += [(r3["wheel"]["travel_pt"], 250.0), (r3["wheel"]["travel_per_step"], 50.0),
+             (r3["wheel"]["monotone"], True)]
     bad = [(i, got, exp) for i, (got, exp) in enumerate(want) if got != exp]
     print("trace-stats selftest:", "PASS" if not bad else f"FAIL {bad}")
     return 0 if not bad else 1
