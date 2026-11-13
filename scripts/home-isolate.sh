@@ -8,8 +8,8 @@
 # NSHomeDirectory, the Caches and Application Support folders, WebKit's data store) at a fresh
 # per-run scratch directory /tmp/ideil-home.<random>, so that even a product bug cannot write the
 # real ~/.config/ideil, ~/Library/Caches/ideil or the like (docs/decisions/WP6-F6-home-isolation.md).
-# What still needs the real home is passed explicitly: ELAN_HOME (and its bin on PATH: elan and
-# Lake find the toolchain), PYTHONUSERBASE (pyte lives in the user site), PLAYWRIGHT_BROWSERS_PATH.
+# What still needs the real home is passed explicitly: ELAN_HOME (and on PATH the bin of the
+# toolchain the checkout names, then elan's: scripts/env.sh, sourced below), PYTHONUSERBASE (pyte lives in the user site), PLAYWRIGHT_BROWSERS_PATH.
 # IDEIL_REAL_HOME keeps the real home for the tools that only read it (crashdump-check.sh,
 # home-guard.sh). Nested scripts (IDEIL_REAL_HOME already set) keep the scratch home they got.
 # `open -n` does not pass the shell's environment to the app it starts: IDEIL_OPEN_ISOLATE holds
@@ -42,6 +42,10 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
   unset _hi_h
 fi
 export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"
+# The toolchain every suite runs under (docs/decisions/WP7-TR5-suite-toolchain.md): the one this
+# checkout's lean-toolchain names, its bin first on PATH, never elan's default (scripts/env.sh).
+# shellcheck source=env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 # Workspace trust for the suites (docs/decisions/WP7-TR8-suite-trust.md): unless the caller names its
 # own (a test of trust itself names an empty file), IDEIL_TRUST is a file in the scratch home that
 # trusts the fixture roots: /tmp, $TMPDIR and this checkout, each by its real path. Every launch below

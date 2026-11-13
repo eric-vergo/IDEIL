@@ -72,7 +72,7 @@ class B1BlueprintTest(unittest.TestCase):
         """Start the app on the project's A.lean at `cols` x `rows` cells, with the fake toolchain
         first on PATH, and wait for the editor.
         """
-        prefix = subprocess.run(["lean", "--print-prefix"], capture_output=True, text=True).stdout.strip()
+        prefix = os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")  # the pinned toolchain (home_isolate)
         env = {"IDEIL_ENGINE": "embedded", "ELAN_HOME": os.path.join(self.tmp, "elan"),
                "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"), "IDEIL_B1_TAG": self.tag}
         if prefix:

@@ -47,8 +47,7 @@ if sys.platform == "darwin" and len(tempfile.gettempdir()) > len("/tmp/"):
 # lookups time out); pin it to the repository's toolchain, the one IDEiL is built with, unless the caller
 # chose one. Projects are unaffected: IDEiL runs a project's toolchain by its path (Ideil.Project.binDir).
 if not os.environ.get("ELAN_TOOLCHAIN"):
-    with open(os.path.join(ROOT, "lean-toolchain"), encoding="utf-8") as _f:
-        os.environ["ELAN_TOOLCHAIN"] = _f.read().strip()
+    os.environ["ELAN_TOOLCHAIN"] = home_isolate.toolchain_name()
 BIN = os.path.join(ROOT, ".lake", "build", "bin", "ideil")
 # Seconds an app may take to show its first screen (`App.wait_start`).
 START_TIMEOUT = 30
