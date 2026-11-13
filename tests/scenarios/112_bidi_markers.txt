@@ -7,7 +7,7 @@ copy $FIXTURES/bidi.lean $TMP/bidi.lean
 open $TMP/bidi.lean 100x30
 expect_row 2 ^   3    if user == "admin⇄ ⇄-- check the role⇄ ⇄" then 1 else 0$
 expect_row 3 ^   4  def ok▯ay := 1$
-expect_not [‪-‮⁦-⁩​-‏﻿]
+expect_not [\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]
 expect_cell_re 2 ⇄ fg=brown
 expect_cell_re 3 ▯ fg=brown
 # the cursor steps over a marker as over any character
