@@ -21,8 +21,13 @@ Branch `wt-en1` in `../IDEIL-wt-en1`, from `e5c2be6d`. Model: Opus.
       `~/.elan/settings.toml` unchanged
 - [x] 2. Fixture `tests/fixtures/beam436/` (`066b52df`)
 - [x] 3. Probe: CLI, LSP with the plugin, MCP, a killed worker; evidence committed
-- [x] 4. Decision file drafted (`a61019f6`); timed numbers pending (timing lock held by FE3)
-- [ ] 5. Gate: `qa.sh --quick` running; then main merged, rebuild
+- [x] 4. Decision file `docs/decisions/WP7-EN1-lean-beam.md` with the timed numbers (lock held 21:38–21:41,
+      load 71–101)
+- [x] 5. First `qa.sh --quick` (before the merge): QA FAIL — `style` (a record id in two ledger rows, fixed in
+      `0ae1c483`) and load timeouts (`unit`, `gui-test`, `gui-test-home`, `engine-unit`, `pty`, `api`, `docs`);
+      each re-run alone passed (`unit` on the second try; `pty` in 1740 s, one test passed on its retry)
+- [x] 6. Main (`9bc7c18c`) merged (`0d31d692`), no conflicts; chapter and api coverage unchanged
+- [ ] 7. `qa.sh --quick` after the merge (it changed `docs/PURITY.md` and `manual/Manual/NonLean.lean`)
 
 ## Scratch outside the repository
 
