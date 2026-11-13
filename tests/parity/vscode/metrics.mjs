@@ -444,12 +444,12 @@ async function m7(o, s, res, key = 'M7') {
   const runs = [];
   for (let r = 0; r < o.runs * 2; r++) {
     const want = r % 2 === 0; // Down: hN appears; Up: it goes
-    const before = await within(info.evaluate(() => document.body.innerText.includes('hN :')), 2000);
+    const before = await within(info.evaluate(() => /hN\s*:/.test(document.body.innerText)), 2000);
     if (before === want) { runs.push({ dom: null, skipped: 'already in the target state' }); await d.key(s, want ? 'ArrowDown' : 'ArrowUp'); await sleep(800); continue; }
     const p = within(info.evaluate((want) => new Promise((ok) => {
       // A MutationObserver, not requestAnimationFrame: Chromium throttles animation frames in this
       // cross-origin webview frame, so a rAF loop there can stall for seconds.
-      const has = () => document.body.innerText.includes('hN :');
+      const has = () => /hN\s*:/.test(document.body.innerText);
       const done = () => { mo.disconnect(); clearInterval(iv); ok({ dom: performance.timeOrigin + performance.now() }); };
       const mo = new MutationObserver(() => { if (has() === want) done(); });
       mo.observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -522,7 +522,7 @@ async function m10(o, s, res, log) {
       }
       const f = await infoviewFrame(s);
       const seen = f ? await within(f.evaluate(() => new Promise((ok) => {
-        const has = () => document.body.innerText.includes('hN :');
+        const has = () => /hN\s*:/.test(document.body.innerText);
         if (has()) return ok(performance.timeOrigin + performance.now());
         const done = () => { mo.disconnect(); clearInterval(iv); ok(performance.timeOrigin + performance.now()); };
         const mo = new MutationObserver(() => { if (has()) done(); });
