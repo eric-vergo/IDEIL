@@ -19,11 +19,13 @@ Metrics (VS Code 1.145.2's `gettingStarted` CSS, scaled to the editor card): con
 down; title 26 (`fontSize.heading1`) regular, subtitle 15 dim; headings 18 (`fontSize.heading2`)
 regular, 34 high; rows 24 high with a 16 codicon and 6, labels 13 in `textLink.foreground`.
 
-The logo mark (the app icon, `UiMetrics.logo`, `mac/logo.png`) left of the title and
-its subtitle, `logoPt` square; the icon's tile (it has a transparent margin of `logoPad` for the
-shadow) starts on the rows' left edge and the title moves right by `logoShift`. The rows keep their
-heights, so every row stays where the cell page's rule finds it (`cellAt?`). Without a logo, or on a
-page narrower than `logoMinW`, the title stands alone.
+The logo mark (the app icon, `UiMetrics.logo`, `mac/logo.png`) above the title, `logoPt` square;
+the icon's tile (it has a transparent margin of `logoPad` for the shadow) starts on the rows' left
+edge at the content's top, and the title and every row under it move down by `logoShift`
+(`showsLogo`). The rows keep their heights and `cellAt?` maps a point through the same placement, so
+a press still lands on the row drawn under it. The title stands alone without a logo, on a page
+narrower than `logoMinW`, when the page is scrolled past the title, and when the mark would push a
+row off the page.
 -/
 
 namespace Ideil.UI.PxWelcome
@@ -34,13 +36,12 @@ open Ideil.Term
 def rowH : Nat := 24
 
 /-- The logo mark's size in points (64: the 256 px `mac/logo.png` is exactly 2× and 4×
-its pixels at 2× and 1×, so the mipmapped picture stays sharp), the icon's transparent margin
-(100 of 1024: 6 points), the title's shift (the tile's 52 points and a 16 point gap) and the
-narrowest page that shows it. -/
+its pixels at 2× and 1×, so the mipmapped picture stays sharp). -/
 def logoPt : Nat := 64
-/-- The transparent margin of the logo's icon (points). -/
+/-- The transparent margin of the logo's icon (100 of 1024: 6 points). -/
 def logoPad : Nat := 6
-/-- How far the title moves right of the logo (points). -/
+/-- How far the title and the rows under it move down for the logo (points): the tile's 52 points
+and a 16 point gap. -/
 def logoShift : Nat := 68
 /-- The narrowest page that shows the logo (points). -/
 def logoMinW : Nat := 240
@@ -65,13 +66,14 @@ def area? (s : State) (l : Layout := layout s) : Option PxRect := do
   let bot := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
   return ⟨x, y, right - min right x, bot - min bot y⟩
 
-/-- The rows from the cell page's first shown row, placed while they fit. -/
-def placed (s : State) (r : PxRect) (l : Layout := layout s) : Array Placed := Id.run do
+/-- The rows from the cell page's first shown row, placed while they fit, starting `drop` points
+below the content's top. -/
+def placedFrom (s : State) (r : PxRect) (l : Layout) (drop : Nat) : Array Placed := Id.run do
   let rs := Welcome.rows s
   let t0 := Welcome.top s (Welcome.area l).h
   let x := r.x + 48
   let w := min 560 (r.w - min r.w 96)
-  let mut y := r.y + 40
+  let mut y := r.y + 40 + drop
   let mut out := #[]
   for j in [t0:rs.size] do
     let row := rs[j]!
@@ -84,6 +86,17 @@ def placed (s : State) (r : PxRect) (l : Layout := layout s) : Array Placed := I
     y := y + h
   return out
 
+/-- Whether the page shows the logo mark above the title: a logo file, rows at least `logoMinW`
+wide, the title on the page, and every row placed without the mark still placed with it. -/
+def showsLogo (s : State) (r : PxRect) (l : Layout := layout s) : Bool :=
+  let p0 := placedFrom s r l 0
+  !s.uiMetrics.logo.isEmpty && p0.any (fun pl => pl.row == .title && pl.box.w ≥ logoMinW) &&
+    (placedFrom s r l logoShift).size == p0.size
+
+/-- The rows as drawn: moved down by `logoShift` when the page shows the logo (`showsLogo`). -/
+def placed (s : State) (r : PxRect) (l : Layout := layout s) : Array Placed :=
+  placedFrom s r l (if showsLogo s r l then logoShift else 0)
+
 /-- The code point of the codicon of the action row for `Command` (`new-file` for the other
 commands). -/
 def iconOf : Command → Nat
@@ -91,9 +104,9 @@ def iconOf : Command → Nat
   | .openFileDialog => Codicon.cp "go-to-file"
   | _ => Codicon.cp "new-file"
 
-/-- The painter of the Welcome page in points: the logo, the title and subtitle, the headings,
-and the action and recent rows with their icons and the focused row; empty when the page is not
-shown. -/
+/-- The painter of the Welcome page in points: the logo above the title, the title and subtitle, the
+headings, and the action and recent rows with their icons and the focused row; empty when the page
+is not shown. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some r := area? s l | return #[]
   let m := s.uiMetrics
@@ -105,6 +118,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let sel := Welcome.selected s
   let mut out : Array ChromeOp := #[.rect r.x r.y r.w r.h th.editor.bg]
   let rs := Welcome.rows s
+  let logo := showsLogo s r l
   for pl in placed s r l do
     let b := pl.box
     let k := ((rs.extract 0 pl.j).filter Welcome.selectable).size
@@ -121,11 +135,11 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
             VsM.radiusSmall)
     match pl.row with
     | .title =>
-      let dx := if m.logo.isEmpty || b.w < logoMinW then 0 else logoShift
-      if dx > 0 then
-        out := out.push (.image m.logo (b.x - min b.x logoPad) (b.y - min b.y 5) logoPt logoPt)
-      out := out.push (.text (b.x + dx) b.y "IDEiL" 26 fg)
-      out := out.push (.text (b.x + dx) (b.y + b.h) "an IDE for Lean, in Lean" 15 dim)
+      if logo then
+        let y0 := b.y - min b.y (logoShift + logoPad)
+        out := out.push (.image m.logo (b.x - min b.x logoPad) y0 logoPt logoPt)
+      out := out.push (.text b.x b.y "IDEiL" 26 fg)
+      out := out.push (.text b.x (b.y + b.h) "an IDE for Lean, in Lean" 15 dim)
     | .blank => pure ()
     | .header t =>
       out := out.push (.text b.x (b.y + (b.h - min b.h (m.lineBox 18)) / 2 + 2) t 18 fg)
