@@ -41,6 +41,12 @@ tag := "api-Ideil.UI.Scratch-defs"
 
 {apiDecl Ideil.UI.Scratch.histMax}
 
+{apiDecl Ideil.UI.Scratch.linkPrefix}
+
+{apiDecl Ideil.UI.Scratch.linkMaxBytes}
+
+{apiDecl Ideil.UI.Scratch.shown}
+
 {apiDecl Ideil.UI.ScratchState.prompt}
 
 {apiDecl Ideil.UI.ScratchState.setInput}

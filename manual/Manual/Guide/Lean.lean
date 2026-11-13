@@ -318,6 +318,14 @@ they were written at its end, without changing the file. Type a command after `Œ
 The file must be checked first, and the scratchpad needs the supervised or the embedded engine.
 A command that runs away is stopped by {kbd}[Cmd-R].
 
+: From a book
+
+  In the Lean books IDEiL shows in a web tab, each Lean code block has an *Open in Scratchpad*
+  link under it. A click puts the block's code into the Scratchpad, all of its lines (a line break
+  shows as `‚èé`), and nothing runs yet. With the book beside a Lean file (two editor groups), that
+  file's group becomes active, so {kbd}[Enter] runs the code after its last command; otherwise
+  open a Lean file first. Typed and pasted text stays on one line.
+
 # The Comparator Audit
 %%%
 tag := "comparator"

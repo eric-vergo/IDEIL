@@ -26,7 +26,10 @@ Run from `LeanTests/Gui.lean`'s `main`:
    engine bridge creates no engine (the tab says why) and refuses `lake build` and the blueprint in
    the Build panel, and a Lake project whose lakefile and file write markers when elaborated is
    left without a marker and without `.lake`; `git status` looks inside a submodule only in a
-   trusted folder.
+   trusted folder;
+5. **the default and the suites' trust**: trust is on when `IDEIL_TRUST` is unset, and the test
+   mains' own store (`trustFixtureRoots`) trusts `/tmp`, the temporary folder and the checkout and
+   nothing else.
 
 The same marker project in the real app, restricted and then trusted, is the `trust` flow of
 `tests/gui/t1b.sh`.
@@ -316,6 +319,39 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
   let ok2 ← withMode .off (EngineBridge.engineAllowed file)
   check "TR6 engineAllowed: trusted and unchecked allow the engine" (ok && ok2) ""
 
+/-! ## 5. The default and the suites' trust -/
+
+/-- Trust is on by default; the test mains' store covers the fixture roots and nothing else; a new
+file is under its folder's real path. -/
+def suites (check : Check) : IO Unit := do
+  check "TR8 trust is on by default: an unset IDEIL_TRUST is the settings folder's trust file"
+    (Ideil.Project.Trust.onByDefault &&
+     TrustMode.of none (some "/h") Ideil.Project.Trust.onByDefault == .store (some "/h/trust")) ""
+  let old ← Ideil.Project.Trust.override.get
+  try
+    LeanTests.Support.trustFixtureRoots
+    let lv (p : System.FilePath) := Ideil.Project.Trust.levelOf p
+    let tmp ← Ideil.Rt.IO.createTempDir
+    let got := (← lv "/tmp/tr8-fixture", ← lv tmp, ← lv ((← IO.currentDir) / "tests" / "fixtures"),
+      ← lv "/usr/bin", ← lv "/")
+    check "TR8 test mains: /tmp, the temporary folder and the checkout trusted; other folders not"
+      (got == (.trusted, .trusted, .trusted, .restricted, .restricted)) s!"{repr got}"
+    discard <| (IO.FS.removeDirAll tmp).toBaseIO
+  finally Ideil.Project.Trust.override.set old
+  -- a file not saved yet, opened through a symbolic link (`/tmp` is one on macOS), in a folder
+  -- recorded by its real path
+  withTempDir fun d => do
+    let real ← IO.FS.realPath d
+    let link := d / "link"
+    let _ ← IO.Process.output { cmd := "ln", args := #["-s", real.toString, link.toString] }
+    let f := d / "trust"
+    IO.FS.writeFile f s!"{real / "proj"}\n"
+    IO.FS.createDirAll (real / "proj")
+    let lv ← withMode (.store (some f)) (Ideil.Project.Trust.levelOf (link / "proj" / "new.lean"))
+    let c ← Ideil.Project.Trust.canonical (link / "proj" / "sub" / "new.lean")
+    check "TR8 canonical: a new file through a symbolic link is under its folder's real path"
+      (lv == .trusted && c == (real / "proj" / "sub" / "new.lean").toString) s!"{repr lv} {c}"
+
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
   predicate check
@@ -323,5 +359,6 @@ def run (check : Check) : IO Unit := do
   storeDisk check
   gitJobs check
   bridge check
+  suites check
 
 end LeanTests.WorkspaceTrust

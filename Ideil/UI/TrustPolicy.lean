@@ -14,8 +14,8 @@ bridge's start path), so that properties of them can be stated and proved on the
 
 **The state** (`Trust`, in `Ideil.UI.TrustState`). A folder (or a loose file) is `trusted` when
 the user said so (a record in the trust store), `restricted` when trust is switched on and there
-is no record, and `unchecked` when trust is switched off (`IDEIL_TRUST=off`, or the default before
-it is switched on): everything then runs as it did before trust existed.
+is no record, and `unchecked` when trust is switched off (`IDEIL_TRUST=off`): everything then runs
+as it did before trust existed.
 
 **The effects** (`Effect`, `Cmd.effect`, `AppJob.effect`). Every command the reducer can emit is
 classified by the most a run of it can start. Five effects run code the folder chooses: `git`

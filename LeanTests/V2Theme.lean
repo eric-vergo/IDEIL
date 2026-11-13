@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.Color
 import IdeilGui.Stub
 import IdeilGui.Loop
 import IdeilGui.Palette
@@ -28,24 +29,13 @@ private def tables : List (String × Array ThemeVsCode.Row) :=
    ("light2026", ThemeVsCode.light2026Rows), ("darkPlusVs", ThemeVsCode.darkPlusVsRows),
    ("lightPlusVs", ThemeVsCode.lightPlusVsRows)]
 
-private def rgbOf? (c : Color) : Option (Nat × Nat × Nat) :=
-  match c with | .rgb r g b => some (r.toNat, g.toNat, b.toNat) | _ => none
+private def rgbOf? (c : Color) : Option Ideil.Core.Color.Rgb :=
+  match c with | .rgb r g b => some ⟨r, g, b⟩ | _ => none
 
 private def hexOf (h : String) : Color :=
   match ThemeSpec.hexBytes? h with
   | some #[r, g, b] => .rgb r.toUInt8 g.toUInt8 b.toUInt8
   | _ => .default
-
-/-- WCAG relative luminance. -/
-def lum (c : Nat × Nat × Nat) : Float :=
-  let ch (v : Nat) : Float :=
-    let x := v.toFloat / 255
-    if x ≤ 0.04045 then x / 12.92 else Float.pow ((x + 0.055) / 1.055) 2.4
-  0.2126 * ch c.1 + 0.7152 * ch c.2.1 + 0.0722 * ch c.2.2
-
-private def contrast (a b : Nat × Nat × Nat) : Float :=
-  let (x, y) := (lum a, lum b)
-  (max x y + 0.05) / (min x y + 0.05)
 
 /-- The slots whose foreground is text (lines, borders, guides, shadows are not). -/
 def textSlots : Array ThemeSlot := #[
@@ -200,7 +190,7 @@ def run (check : Check) : IO Unit := do
       let r ← ThemeVsCode.rowOf? rows sl
       let f ← rgbOf? (hexOf r.fgOut)
       let b ← rgbOf? (hexOf (if r.bgOut.isEmpty then r.base else r.bgOut))
-      if contrast f b < 4.5 then some sl else none
+      if Ideil.Core.Color.contrast f b < 4.5 then some sl else none
     check s!"V2: {n}: text roles ≥ 4.5:1 except VS Code's own {exc.map (·.key)}" (low.toList == exc)
       s!"{low.map (·.key)}"
   -- 6. the older presets keep their colours; their V2 slots: VS Code Dark+ / Light+, the GUI's

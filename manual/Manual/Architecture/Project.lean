@@ -262,8 +262,13 @@ Markdown, images, the text outline and the terminal stay.
 neither is trust on with no record). A record covers its path and everything below it. The subject
 of a check is the directory whose code would run: the Lake workspace's root for the engine and
 builds ({name}`Ideil.Project.Trust.workspaceSubject`), the repository's top for git
-({name}`Ideil.Project.Trust.gitSubject`). Trust is off by default
-({name}`Ideil.Project.Trust.onByDefault`) until every test suite names its trust.
+({name}`Ideil.Project.Trust.gitSubject`). Trust is on by default
+({name}`Ideil.Project.Trust.onByDefault`). The test suites name their own store: the scratch home
+of every suite (`scripts/home-isolate.sh`, `scripts/home_isolate.py`) holds a trust file naming the
+fixture roots (`/tmp`, `$TMPDIR` and the checkout), exported as `IDEIL_TRUST` to every launch, and
+the Lean test mains set {name}`Ideil.Project.Trust.override` to such a file; the tests of trust
+itself name an empty file. `scripts/trust-suites-check.py` (a `qa.sh` stage) fails when a script
+starts IDEiL without going through that set-up.
 
 The decision is applied where processes start, in two places. The job interpreter,
 {name}`Ideil.UI.runJob`, checks every job whose effect runs the folder's code before it starts and

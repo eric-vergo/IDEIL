@@ -8,7 +8,8 @@
 # Verso's own control); the view's `lean:` link opens the declaration in the editor; the URL names the node and the
 # toolbar's Lean follows it; a node without prose shows Lean alone at full width, its `lean:` link works too. The
 # blueprint is the first tab (the project is opened as a folder, no file), so C-1 goes back to it. `#PICK` lines
-# stay when the node has several declarations (Lean then offers a pick; its first row is the first declaration).
+# stay when the node has several declarations (Lean then offers a pick; its first row is the first declaration);
+# `#AXIOMS` lines when its view has an Axioms row (each axiom with its class).
 resize 1440 900 pt
 wait 1500
 menu Blueprint Open
@@ -25,6 +26,10 @@ expect page 1 js (()=>{const v=document.querySelector('.bp_graph_preview .bp_nod
 expect page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_formal .hl.lean [data-verso-hover]').length>0 = true
 expect page 1 attr data-theme html = light
 expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_graph_preview .bp_sbs_grid')).backgroundColor.match(/\d+/g).slice(0,3).map(Number);return c[0]+c[1]+c[2]>600?'light':'dark'})() = light
+#AXIOMS # the view's Axioms row lists the axioms its declarations depend on, each with its class
+#AXIOMS expect page 1 count .bp_graph_preview .bp_node_view .bp_node_view_axioms = 1
+#AXIOMS expect page 1 js document.querySelectorAll('.bp_graph_preview .bp_node_view_axioms li[data-bp-axiom-class], .bp_graph_preview .bp_node_view_axioms li.bp_axiom_none').length>0 = true
+#AXIOMS expect page 1 js [...document.querySelectorAll('.bp_graph_preview .bp_node_view_axioms li[data-bp-axiom-class]')].every(l=>['standard','sorry','compiler-trusted','other'].includes(l.dataset.bpAxiomClass)) = true
 # the URL names the node (a same-document navigation IDEiL follows)
 expect 10000 webtabs ~ #@BOTHFRAG@
 shot nodeview_both_light.png

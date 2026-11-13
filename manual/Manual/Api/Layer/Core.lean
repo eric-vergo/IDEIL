@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Manual.Api.Ideil.Core.Buffer
+import Manual.Api.Ideil.Core.Color
 import Manual.Api.Ideil.Core.Document
 import Manual.Api.Ideil.Core.Hex
 import Manual.Api.Ideil.Core.Ident
@@ -34,6 +35,7 @@ The Core layer: text, buffers, undo, regex, small pure helpers. Its modules, wit
 module's docstring:
 
 * {ref "api-Ideil.Core.Buffer"}[`Ideil.Core.Buffer`] — Text buffer
+* {ref "api-Ideil.Core.Color"}[`Ideil.Core.Color`] — Colour science
 * {ref "api-Ideil.Core.Document"}[`Ideil.Core.Document`] — Documents
 * {ref "api-Ideil.Core.Hex"}[`Ideil.Core.Hex`] — Hexadecimal digits
 * {ref "api-Ideil.Core.Ident"}[`Ideil.Core.Ident`] — Identifier characters
@@ -48,6 +50,8 @@ module's docstring:
 * {ref "api-Ideil.Core.Version"}[`Ideil.Core.Version`] — Version
 
 {include 1 Manual.Api.Ideil.Core.Buffer}
+
+{include 1 Manual.Api.Ideil.Core.Color}
 
 {include 1 Manual.Api.Ideil.Core.Document}
 

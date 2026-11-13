@@ -8,7 +8,8 @@ import Ideil.Core.Hex
 # URL text
 
 Percent-decoding, shared by the in-process site server (`Project/Serve.lean`, request paths) and
-the Markdown preview's relative links (`RunMarkdown.followLink`).
+the Markdown preview's relative links (`RunMarkdown.followLink`); percent-encoding, for the
+links a book's build writes (`Project/BookLinks.lean`).
 -/
 
 namespace Ideil.Core.Url
@@ -29,5 +30,18 @@ def percentDecode (s : String) : Option String := Id.run do
       out := out ++ (String.singleton c).toUTF8
       i := i + 1
   return String.fromUTF8? out
+
+/-- Percent-encoding of `s` (its UTF-8 bytes): the unreserved characters of RFC 3986 (ASCII
+letters, digits, `-`, `.`, `_`, `~`) as they are, every other byte as `%HH` (upper-case hex), so
+the result is safe in a URL path, a fragment and an HTML attribute. -/
+def percentEncode (s : String) : String := Id.run do
+  let mut out := ""
+  for b in s.toUTF8 do
+    let c := Char.ofNat b.toNat
+    if c.isAlphanum || c == '-' || c == '.' || c == '_' || c == '~' then
+      out := out.push c
+    else
+      out := out ++ "%" ++ Hex.hexByteUpper b.toNat
+  return out
 
 end Ideil.Core.Url

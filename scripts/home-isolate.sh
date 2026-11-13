@@ -42,5 +42,18 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
   unset _hi_h
 fi
 export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"
+# Workspace trust for the suites (docs/decisions/WP7-TR8-suite-trust.md): unless the caller names its
+# own (a test of trust itself names an empty file), IDEIL_TRUST is a file in the scratch home that
+# trusts the fixture roots: /tmp, $TMPDIR and this checkout, each by its real path. Every launch below
+# inherits it, so a test is trusted without saying so. The Python twin is home_isolate.trust().
+if [ -z "${IDEIL_TRUST:-}" ]; then
+  _hi_t="$HOME/.ideil-suite-trust"
+  { (cd /tmp && pwd -P)
+    [ -n "${TMPDIR:-}" ] && [ -d "$TMPDIR" ] && (cd "$TMPDIR" && pwd -P)
+    (cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P); } >"$_hi_t"
+  export IDEIL_TRUST="$_hi_t"
+  unset _hi_t
+fi
 IDEIL_OPEN_ISOLATE=(--env "HOME=$HOME" --env "CFFIXED_USER_HOME=$CFFIXED_USER_HOME"
-  --env "ELAN_HOME=$ELAN_HOME" --env "IDEIL_REAL_HOME=$IDEIL_REAL_HOME" --env "PATH=$PATH")
+  --env "ELAN_HOME=$ELAN_HOME" --env "IDEIL_REAL_HOME=$IDEIL_REAL_HOME" --env "PATH=$PATH"
+  --env "IDEIL_TRUST=$IDEIL_TRUST")

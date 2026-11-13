@@ -91,6 +91,10 @@ if [ $FAILED -eq 0 ]; then
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
   tstage layer 60 bash scripts/layer-check.sh  # round 6 B6: imports go down scripts/layers.txt; the UI core imports no Lean.*
+  # TR8 begin: every suite that starts IDEiL goes through the suites' workspace trust (scripts/home-isolate.sh,
+  # the Lean test mains' trustFixtureRoots): the self-test on planted launchers, then the count
+  tstage trust-suites 60 bash -c 'python3 -I scripts/trust-suites-check.py --selftest && python3 -I scripts/trust-suites-check.py'
+  # TR8 end
   # round 6 A2: the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
   tstage brand-selftest 60 bash scripts/brand-check.sh --selftest
   tstage brand 60 bash scripts/brand-check.sh

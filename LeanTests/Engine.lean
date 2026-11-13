@@ -1020,6 +1020,7 @@ def main (args : List String) : IO UInt32 := do
   unsafe Lean.enableInitializersExecution
   let env ← importModules #[{ module := `Init }] {} (loadExts := true)
   let r ← IO.mkRef ({} : Result)
+  LeanTests.Support.trustFixtureRoots  -- the engine bridge's trust: the fixture roots trusted
   classifyTests r
   declsTests r env
   tagTests r
