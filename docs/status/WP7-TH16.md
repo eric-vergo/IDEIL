@@ -39,9 +39,21 @@ Spec: the theme designer's architecture record ("TH16", section 6.4), the owner'
       (against a reference reading) and `input-answers`: 100,000 inputs each, pass.
 - [x] 6. Docs: guide (Themes, Environment), architecture (Term "Input Decoding", themes
       "Paint Provenance"), FEATURES rows, decision file, BUGS rows QA10-TH16-01/02, ledger row.
-- [ ] 7. Gate, main merged.
+- [x] 7. Gate: `qa.sh --quick` before the merge failed on `docs` / `proofs` (the `leantex`
+      package of the cloned `manual/.lake` and `proofs/.lake` was empty and its fetch needs
+      credentials: filled by an APFS copy of the main checkout's), then on `gui-test-home`
+      (timed out under load; passed alone). Main (`374c30a0`, TH15, BP4) merged at `6a3b7253`
+      (conflicts in `Kick.lean`, `lakefile.lean`, `manual/coverage.tsv`; both sides kept, the
+      cache's new live-resize path carries `termMeasured`); build `--wfail` and the test
+      executables; `ideil-gui-test` 4291 / 0, `IDEIL_TH_ONLY` 137 / 0, `test_th16.py` 8 / 8, the
+      fuzz targets pass; `qa.sh --quick` QA PASS (1028 s; gui-test, gui-test-home and
+      th-provenance's timing checks passed on their retry).
 
 ## Measurements
 
 - First screen (pty, medians of 3, load average 8.1 / 17.6 / 26.1): query off 0.293 s, silent
-  terminal 0.286 s, answering terminal 0.244 s.
+  terminal 0.286 s, answering terminal 0.244 s. Under the timing lock on the merged head (load
+  20.7): off 0.371 s, silent 0.331 s, answering 0.313 s.
+
+Not run (end-of-round batch): `accept.sh`, the goldens, the GUI scripts, a hand test in a real
+terminal (Terminal.app, iTerm2), tmux (not installed).
