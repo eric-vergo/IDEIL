@@ -41,7 +41,7 @@ VSCODE = {
     "m1_rate": 117.4, "m1_one": 97.8, "m1_tx": 0, "m1_side_ed": 220,
     "m2_notch": 50.0, "m2_precise": 12.8, "m2_rate": 120.0, "m2_lat": 15.8,
     "m3_med": 5.3, "m3_p95": 10.9, "m4": 800.0, "m5_text": 38.0, "m5_diag": 7800.0,
-    "m6_open": 113.0, "m6_key_p95": 11.6, "m7": 91.0, "m8_lean": 5158.0, "m8_feel": 3478.0,
+    "m6_open": 113.0, "m6_key_p95": 11.6, "m6_far_cend": 12.0, "m6_far_goline": 9.0, "m7": 91.0, "m8_lean": 5158.0, "m8_feel": 3478.0,
     "m9_lean": 1.7, "m9_feel": 7.1,
 }
 
