@@ -21,8 +21,17 @@
 #            of big5k): 40 notches 30 ms apart; four bursts of 5 notches in one frame 500 ms apart; 100
 #            precise 1-point deltas 8 ms apart (GLFW: 0.1 step each); a trackpad swipe with its momentum
 #            tail (72 precise deltas, 8 ms apart, 180.7 points in all)
+#   drag     a pointer stream through GLFW's input: a press on the text of big5k, 100 drags 8 ms apart (125 a
+#            second, a 120 Hz mouse's rate) selecting down and right, a release: frames while the view moves
+#            with input, and input to swap under a stream
+#   idle, idle-web   the idle loop's CPU: ok.lean opened, the engine settles, then the GUI process's own CPU
+#            time (ps, the worker excluded) over 10 s while nothing happens, in <out>/<name>.cpu (ms and
+#            percent of a core), with the frames drawn meanwhile in the trace; idle-web the same with
+#            Help > Documentation open on a copy of tests/fixtures/web-site (the app idles on the page)
 #   FEEL_SETTLE=<s>: seconds from launch to the first resize step (default 4; more on a loaded machine,
 #            so the script has placed the caret first); the resize runs' timeouts grow with it.
+#   FEEL_REFRESH=<hz>: pace the frames at that rate instead of the display's (IDEIL_GUI_REFRESH; a 60 Hz
+#            display on this 120 Hz Mac). FEEL_ENV="K=V ...": more settings for the app.
 #   FEEL_PKG=<id>: the package id written into the timing lock's owner file (default FE1).
 # Each run leaves <out>/<name>.trace (the trace lines of its stderr) and <out>/<name>.json
 # (python3 -I scripts/trace-stats.py --json). The machine-wide timing lock /tmp/ideil-timing.lock is held for
@@ -57,7 +66,7 @@ bin="${FEEL_BIN:-$root/.lake/build/bin/ideil-gui}"
 [ -n "${FEEL_BIN:-}" ] || (cd "$root" && lake build ideil-gui >/dev/null) || { echo "feel-baseline: build failed"; exit 1; }
 # the 260-column fixture
 for i in $(seq 1 400); do printf -- '-- line %03d %s\n' "$i" "$(printf 'abcdefghij%.0s' $(seq 1 25))"; done > "$scratch/wide.lean"
-env_base="IDEIL_GUI_TRACE=1 IDEIL_CHROME=on IDEIL_GUI_SCALE=1"
+env_base="IDEIL_GUI_TRACE=1 IDEIL_CHROME=on IDEIL_GUI_SCALE=1${FEEL_REFRESH:+ IDEIL_GUI_REFRESH=$FEEL_REFRESH}"
 
 # drive <name> <script> <file> [inject-lines-producer]: one background run; its trace and figures to $out.
 drive() {
@@ -65,7 +74,7 @@ drive() {
   mkdir -p "$work"; : > "$work/inject.txt"
   [ -n "$producer" ] && { "$producer" "$work/inject.txt" & }
   (cd "$root" && GUI_DRIVE_BIN="$bin" GUI_DRIVE_TIMEOUT="$(( ${TIMEOUT:-40} + ${FEEL_SETTLE:-4} - 4 ))" GUI_DRIVE_WORK="$work" \
-    GUI_DRIVE_ENV="$env_base IDEIL_GUI_INJECT=$work/inject.txt" bash scripts/gui-drive.sh "$script" "$file" \
+    GUI_DRIVE_ENV="$env_base ${FEEL_ENV:-} ${RUN_ENV:-} IDEIL_GUI_INJECT=$work/inject.txt" bash scripts/gui-drive.sh "$script" "$file" \
     >"$work/drive.out" 2>&1)
   wait
   grep -E '^(ft|ftc|fwh|ft-clock) ' "$work/gui.log" > "$out/$name.trace"
@@ -89,6 +98,19 @@ shrink_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim -900 0 90 8" >> "$1"; }
 grow_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim 600 0 60 8" >> "$1"; }
 # bottom_lines <file>: the bottom edge from 900 to 500 points and back, 40 steps each way, 8 ms apart.
 bottom_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim 0 -400 40 8" >> "$1"; sleep 1; echo "anim 0 400 40 8" >> "$1"; }
+# drag_lines <file>: a press on the text, 100 drags 8 ms apart, a release.
+drag_lines() { sleep "${FEEL_SETTLE:-4}"; echo "drag 420 150 400 300 100 8" >> "$1"; }
+# cpu_lines <file>: after the settle, the app's own CPU time over 10 s (ps -o time=, in 10 ms) to <file>.cpu.
+cpu_lines() {
+  sleep "${IDLE_SETTLE:-12}"; local d p; d="$(dirname "$1")"; p="$(pgrep -n -f "$d/ok.lean")"
+  [ -n "$p" ] || { echo "no app" > "$1.cpu"; return; }
+  local c0 c1; c0="$(ps -o time= -p "$p")"; sleep 10; c1="$(ps -o time= -p "$p")"
+  python3 -I -c '
+import sys
+cs = lambda t: sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.strip().split(":"))))
+ms = round((cs(sys.argv[2]) - cs(sys.argv[1])) * 1000)
+print("cpu_ms_in_10s=%d percent=%.2f" % (ms, ms / 100))' "$c0" "$c1" > "$1.cpu"
+}
 # The wheel scenarios' inject lines (GLFW dy > 0 is up; `l` lines, `p` precise points; ms 0: one frame).
 # notch_lines <file>: 40 single notches down, 30 ms apart.
 notch_lines() { sleep "${FEEL_SETTLE:-4}"; for i in $(seq 1 40); do echo "wheel 500 300 l 0 0,-1" >> "$1"; sleep 0.03; done; }
@@ -117,6 +139,13 @@ resize_script 200 0 | sed 's/^resize 1500 900 pt$/resize 900 900 pt/' > "$scratc
 { resize_script 200 0; echo "menu View Split Editor Right"; echo "wait 300"; echo "key C-Home"; echo "key End"
   for i in $(seq 1 60); do echo "key Left"; done; echo "wait 300"; } > "$scratch/rs.txt"
 
+printf 'wait 300\n' > "$scratch/idle-ed.txt"; printf 'wait 1500\nmenu Help Documentation\n' > "$scratch/idle-web.txt"
+cp -R "$root/tests/fixtures/web-site" "$scratch/docs"
+# idle_run <name> <script>: the CPU sample's line joins the figures (<out>/<name>.cpu)
+idle_run() {
+  TIMEOUT=$(( ${IDLE_SETTLE:-12} + 14 )) drive "$1" "$2" "$root/tests/fixtures/ok.lean" cpu_lines
+  cp "$scratch/$1/inject.txt.cpu" "$out/$1.cpu" 2>/dev/null; echo "feel-baseline: $1: $(cat "$out/$1.cpu" 2>/dev/null)"
+}
 take_lock
 uptime | sed 's/^/feel-baseline: load: /'
 for s in $want; do
@@ -134,6 +163,9 @@ for s in $want; do
     wheel-burst) TIMEOUT=14 drive wheel-burst "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" burst_lines ;;
     wheel-precise) TIMEOUT=14 drive wheel-precise "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" precise_lines ;;
     wheel-trackpad) TIMEOUT=14 drive wheel-trackpad "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" trackpad_lines ;;
+    drag) TIMEOUT=10 drive drag "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" drag_lines ;;
+    idle) RUN_ENV="IDEIL_DOCS=off" idle_run idle "$scratch/idle-ed.txt" ;;
+    idle-web) RUN_ENV="IDEIL_DOCS=$scratch/docs" idle_run idle-web "$scratch/idle-web.txt" ;;
     *) echo "feel-baseline: unknown scenario $s"; exit 2 ;;
   esac
 done
