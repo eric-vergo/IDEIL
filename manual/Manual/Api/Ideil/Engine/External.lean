@@ -28,9 +28,13 @@ shortTitle := "Engine.External"
 tag := "api-Ideil.Engine.External-types"
 %%%
 
+{apiDecl Ideil.Engine.External.Config}
+
 {apiDecl Ideil.Engine.External.Conn}
 
 {apiDecl Ideil.Engine.External.DocInfo}
+
+{apiDecl Ideil.Engine.External.Reply}
 
 {apiDecl Ideil.Engine.External.State}
 
@@ -39,7 +43,19 @@ tag := "api-Ideil.Engine.External-types"
 tag := "api-Ideil.Engine.External-defs"
 %%%
 
-{apiDecl Ideil.Engine.External.stdioCfg}
+{apiDecl Ideil.Engine.External.DocInfo.remember}
+
+{apiDecl Ideil.Engine.External.DocInfo.textFor?}
+
+{apiDecl Ideil.Engine.External.Answer}
+
+{apiDecl Ideil.Engine.External.Reply.result?}
+
+{apiDecl Ideil.Engine.External.contentModified}
+
+{apiDecl Ideil.Engine.External.currentDoc?}
+
+{apiDecl Ideil.Engine.External.modifyDoc}
 
 {apiDecl Ideil.Engine.External.send}
 
@@ -49,7 +65,19 @@ tag := "api-Ideil.Engine.External-defs"
 
 {apiDecl Ideil.Engine.External.await}
 
-{apiDecl Ideil.Engine.External.textForVersion}
+{apiDecl Ideil.Engine.External.call}
+
+{apiDecl Ideil.Engine.External.recoverEveryMs}
+
+{apiDecl Ideil.Engine.External.resend}
+
+{apiDecl Ideil.Engine.External.callDoc}
+
+{apiDecl Ideil.Engine.External.docPosParams}
+
+{apiDecl Ideil.Engine.External.docVersionPosParams}
+
+{apiDecl Ideil.Engine.External.DocInfo.withDiagnostics}
 
 {apiDecl Ideil.Engine.External.handleDiagnostics}
 
@@ -62,6 +90,8 @@ tag := "api-Ideil.Engine.External-defs"
 {apiDecl Ideil.Engine.External.fastProgressBytes?}
 
 {apiDecl Ideil.Engine.External.fastProgress?}
+
+{apiDecl Ideil.Engine.External.errorCodeInt}
 
 {apiDecl Ideil.Engine.External.handleMessage}
 
@@ -83,9 +113,13 @@ tag := "api-Ideil.Engine.External-defs"
 
 {apiDecl Ideil.Engine.External.spawn}
 
-{apiDecl Ideil.Engine.External.rememberText}
-
 {apiDecl Ideil.Engine.External.sendOpen}
+
+{apiDecl Ideil.Engine.External.updateText}
+
+{apiDecl Ideil.Engine.External.openDoc}
+
+{apiDecl Ideil.Engine.External.closeDoc}
 
 {apiDecl Ideil.Engine.External.goalsAt}
 
@@ -102,5 +136,21 @@ tag := "api-Ideil.Engine.External-defs"
 {apiDecl Ideil.Engine.External.waitIdle}
 
 {apiDecl Ideil.Engine.External.shutdown}
+
+{apiDecl Ideil.Engine.External.restart}
+
+{apiDecl Ideil.Engine.External.memorySampleMs}
+
+{apiDecl Ideil.Engine.External.sampleRss}
+
+{apiDecl Ideil.Engine.External.memoryMb}
+
+{apiDecl Ideil.Engine.External.status}
+
+{apiDecl Ideil.Engine.External.engineOf}
+
+{apiDecl Ideil.Engine.External.State.new}
+
+{apiDecl Ideil.Engine.External.start}
 
 {apiDecl Ideil.Engine.External.create}

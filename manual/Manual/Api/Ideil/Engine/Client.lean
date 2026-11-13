@@ -28,6 +28,8 @@ shortTitle := "Engine.Client"
 tag := "api-Ideil.Engine.Client-types"
 %%%
 
+{apiDecl Ideil.Engine.Client.FrameReader}
+
 {apiDecl Ideil.Engine.Client.Link}
 
 {apiDecl Ideil.Engine.Client.Client}
@@ -44,6 +46,16 @@ tag := "api-Ideil.Engine.Client-defs"
 {apiDecl Ideil.Engine.Client.maxLspBodyBytes}
 
 {apiDecl Ideil.Engine.Client.readLspBody}
+
+{apiDecl Ideil.Engine.Client.maxHeaderLineBytes}
+
+{apiDecl Ideil.Engine.Client.FrameReader.new}
+
+{apiDecl Ideil.Engine.Client.FrameReader.getLine}
+
+{apiDecl Ideil.Engine.Client.FrameReader.read}
+
+{apiDecl Ideil.Engine.Client.FrameReader.next}
 
 {apiDecl Ideil.Engine.Client.background}
 

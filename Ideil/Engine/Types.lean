@@ -551,7 +551,10 @@ def exactTimeoutMs (goalTimeoutMs : Nat) : Nat := 6 * goalTimeoutMs
 /-- One Lean engine for one document; see the module docstring for the threading contract.
 The first eight fields are required; every later one defaults to "unsupported". -/
 structure Engine where
-  /-- Open (or replace) the single document. Version is 0. Non-blocking. -/
+  /-- Open the document and make it the current one (version 0). Most engines hold one document
+  and replace it; the external engine keeps the documents opened before (Lean's server keeps a
+  worker per open file) until `closeDoc`, and makes one it already holds current again without
+  elaborating it. Non-blocking. -/
   openDoc : System.FilePath → String → IO Unit
   /-- Replace the full text; `version` must increase. Non-blocking. -/
   update : (version : Nat) → (text : String) → IO Unit
@@ -642,6 +645,9 @@ structure Engine where
   first sample and for the engines without a process of their own. Non-blocking: reads state
   only. -/
   memoryMb : IO (Option Nat) := pure none
+  /-- External. Close a document opened before (`openDoc`) that no tab holds any more: the server
+  ends its worker. Nothing for the engines that hold one document. Non-blocking. -/
+  closeDoc : System.FilePath → IO Unit := fun _ => pure ()
 
 /-! ### Scratchpad answers -/
 

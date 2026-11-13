@@ -16,6 +16,8 @@ import LeanTests.SpawnClass
 import LeanTests.LakeReuse
 import LeanTests.DocumentPool
 import LeanTests.LakeReuseProbe
+import LeanTests.ExternalEngine
+import LeanTests.ExternalProbe
 import LeanTests.AutoBlueprint
 
 /-!
@@ -1007,11 +1009,15 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
-`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`);
-`--auto-blueprint` only the auto-blueprint extractor's, with its fixture builds
-(`LeanTests.AutoBlueprint`). -/
+`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--external` only the
+external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
+`--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
+pool membership through the bridge (`LeanTests.ExternalProbe`); `--auto-blueprint` only the
+auto-blueprint extractor's, with its fixture builds (`LeanTests.AutoBlueprint`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
+  if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
+  if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
   if args == ["--auto-blueprint"] then
     -- the extractor's checks alone: they build Lake projects
     let r ← IO.mkRef ({} : Result)
@@ -1027,6 +1033,15 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.DocumentPool.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"document-pool: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  if args == ["--external"] then
+    -- the external engine's quick checks alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
+    LeanTests.R6B3Client.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"external: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
@@ -1057,6 +1072,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
   LeanTests.LakeReuse.run (fun n ok d => check r n ok d)  -- the Lake lookup reused in a project
+  LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)  -- routing, framing, Beam, trust
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
