@@ -24,8 +24,11 @@ Keys with the designer focused (before the key map, which never sees them):
 
 The mouse: a press on a toolbar button runs it, on a page pill shows the page, on a row selects it
 (twice: opens its card), on the preview selects what paints the element there (twice: its card), on
-a seed chip selects the seed; inside the colour picker it acts there, outside it closes it. The
-wheel scrolls the list and turns the picker's values.
+a seed chip selects the seed, on one of the card's controls runs it (and its close button closes
+it); in the GUI a press on one of the card's OKLCH strips sets that component of the colour, its
+`◂ ▸` nudge it. Inside the colour picker a press acts there, outside it closes it. Pointer motion
+over the preview moves the probe line to the element under it. The wheel scrolls the list and turns
+the picker's values.
 
 Every message of the designer goes to its hint row; it raises no toast.
 -/

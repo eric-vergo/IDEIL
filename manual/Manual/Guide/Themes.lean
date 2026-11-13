@@ -104,30 +104,36 @@ The theme designer: the current page's values on the left, the preview of the ap
 
 : Choosing a value
 
-  Move with {kbd}[Up] and {kbd}[Down], or click a row. A click on the preview selects the value
-  that controls what you clicked (a keyword, an identifier, the status bar…), and the line under
-  the preview says what paints it: `token.ident · follows editor.text · on editor.text bg`, the
-  contrast and its target. {kbd}[g] goes to the value it follows. {kbd}[t] and {kbd}[Shift-T] step
-  through the preview's regions in reading order, {kbd}[Enter] selects the one stepped to, {kbd}[b]
-  switches between its text and its background. {kbd}[s] and {kbd}[Shift-S] show the next or
-  previous scene. Where the selection paints, the preview underlines it.
+  Move with {kbd}[Up] and {kbd}[Down], or click a row (click a page's pill to show the page, a
+  seed in the tray to select the seed). The line under the preview says what paints the element
+  under the pointer as you move over it: `token.ident · follows editor.text · on editor.text bg`,
+  the contrast and its target; in the window the element is framed. A click on the preview selects
+  the value that controls what you clicked (a keyword, an identifier, the status bar…). {kbd}[g]
+  goes to the value it follows. {kbd}[t] and {kbd}[Shift-T] step through the preview's regions in
+  reading order, {kbd}[Enter] selects the one stepped to, {kbd}[b] switches between its text and
+  its background. {kbd}[s] and {kbd}[Shift-S] show the next or previous scene. Where the selection
+  paints, the preview underlines it, and in the window outlines it too.
 
 : The card
 
   {kbd}[Enter] opens the selection's card under its row: its value, where it comes from (a rule of
   the theme's recipe, an override, a pin, a link), and its contrast against every surface it is
   drawn on, with a place for each (`on editor.selection · 3.94✗ · editor, line 9`); rows marked
-  `via` are drawn through a value that follows this one. {kbd}[Esc] closes it.
+  `via` are drawn through a value that follows this one. Its last rows hold its controls, which you
+  can click: `Enter colour`, `r reset`, `p pin`, `l link`, `g source`, `f fix`. {kbd}[Esc] (or the
+  card's close button in the window) closes it. In the window the card also shows the colour's
+  OKLCH lightness, chroma and hue as three strips: click a strip to set that value, or its `◂ ▸`
+  to nudge it.
 
 : Changing a colour
 
-  {kbd}[Enter] on the card opens the colour picker on the selection. The picker has a hue strip, a
-  saturation and lightness grid, R, G, B and hex fields, and the flags. Click or drag on the strip
-  and the grid, use the arrow keys ({kbd}[Shift] for finer steps), the wheel, the `◂ ▸` buttons of
-  the fields, or type six hex digits. {menu}[OK] ({kbd}[Enter]) keeps the colour, {menu}[Cancel]
-  ({kbd}[Esc]) puts back the one the picker opened with, {menu}[Default] uses the default colour of
-  the terminal or window. On the Palette page the picker changes a seed, and every value made from
-  it follows.
+  {kbd}[Enter] on the card (or its {menu}[Colour…] button) opens the colour picker on the
+  selection. The picker has a hue strip, a saturation and lightness grid, R, G, B and hex fields,
+  and the flags. Click or drag on the strip and the grid, use the arrow keys ({kbd}[Shift] for
+  finer steps), the wheel, the `◂ ▸` buttons of the fields, or type six hex digits. {menu}[OK]
+  ({kbd}[Enter]) keeps the colour, {menu}[Cancel] ({kbd}[Esc]) puts back the one the picker opened
+  with, {menu}[Default] uses the default colour of the terminal or window. On the Palette page the
+  picker changes a seed, and every value made from it follows.
 
 : Fixing contrast
 
@@ -152,8 +158,10 @@ The theme designer: the current page's values on the left, the preview of the ap
 : The preview's size
 
   {kbd}[v] hides the list so the preview gets the whole width. When the window is too small for
-  both, the list fills the tab and {kbd}[v] shows the preview instead. In the GUI the preview shows
-  the scene as the terminal draws it for now.
+  both, the list fills the tab and {kbd}[v] shows the preview instead. The page pills shorten their
+  names, or show one page between `◂` and `▸`, when the row is too narrow for all of them. In the
+  window the preview still shows the scene as the terminal draws it (the line under it says
+  "terminal rendition"); the designer around it is drawn in the window's own fonts and controls.
 
 # The Theme File
 %%%

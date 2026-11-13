@@ -74,6 +74,12 @@ tag := "api-Ideil.UI.ThemeEditor.Keys-defs"
 
 {apiDecl Ideil.UI.State.themeEditorKey}
 
+{apiDecl Ideil.UI.State.setComp}
+
+{apiDecl Ideil.UI.State.cardPress}
+
+{apiDecl Ideil.UI.State.themeEditorMotion}
+
 {apiDecl Ideil.UI.State.themeEditorPress}
 
 {apiDecl Ideil.UI.State.themeEditorMouse}

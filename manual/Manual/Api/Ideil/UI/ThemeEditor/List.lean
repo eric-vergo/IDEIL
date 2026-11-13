@@ -48,6 +48,10 @@ tag := "api-Ideil.UI.ThemeEditor.List-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.seedColor}
 
+{apiDecl Ideil.UI.ThemeEditor.srcW}
+
+{apiDecl Ideil.UI.ThemeEditor.rowCols}
+
 {apiDecl Ideil.UI.ThemeEditor.drawRow}
 
 {apiDecl Ideil.UI.ThemeEditor.drawList}

@@ -242,7 +242,8 @@ def runElements (ck : Check) : IO Unit := do
     let h7 := (ThemeEditor.selRgb? s7).map (·.toOkLch.h)
     ck "TH6: a press a quarter along the hue strip sets the hue near 90°"
       (h7.any fun hv => hv > 60 && hv < 120) s!"{repr h7}"
-  let some s8 := clickAt? s6 "theme.card.button:Colour" | ck "TH6: the card's Colour" false ""; return
+  let some s8 := clickAt? s6 "theme.card.button:Colour" |
+    ck "TH6: the card's Colour" false ""; return
   ck "TH6: the card's Colour… button opens the picker" ((ted s8).picker.isSome) ""
   let some s9 := clickAt? s6 "theme.card.close" | return
   ck "TH6: the card's close button closes it" (!(ted s9).cardOpen) ""

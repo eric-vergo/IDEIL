@@ -26,3 +26,15 @@ decisions 70 to 74, the mock-up's "Preview first" variant; TH5's notes. Decision
 ## Steps
 
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake`).
+- [x] 1-4. Pixel chrome, strips, preview layer, `themeslot`, the card's controls on two rows, the
+      motion arm (`ef9c3a16`, `ab4ac6cd`).
+- [x] 5. `LeanTests/ThPixel.lean` (29 checks, `IDEIL_TH6_ONLY=1`; part of `IDEIL_TH_ONLY=1`); two
+      defects found and fixed with checks that fail on the parent: the editor scrollbar on the
+      designer's tab took presses at the preview's right edge; the pills overflowed their row.
+      Digest row 25 re-baselined (`600b676d`).
+- [x] 6. Scripts rewritten; hidden runs of `theme_mouse`, `v7_theme` (the wake), `f4_theme`,
+      `v5_pages_mouse`, `docs_theme` pass. Timing (load 12.3): seed nudge 1.96 / 2.15 ms, reach
+      1.62 / 1.80 ms, designer pixel ops per pointer move 0.20 / 0.22 ms (0.52 / 0.57 before the
+      once-per-frame counts), whole frame 1.06 / 1.33 ms.
+- [x] 7. Docs: FEATURES rows, guide, chapter, decision file, BUGS rows, API pages.
+- [ ] 8. Gate.

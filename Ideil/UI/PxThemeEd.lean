@@ -24,6 +24,10 @@ OKLCH strips are `PxPicker`'s); the tray's seed chips and the ladder with each s
 Every part is drawn over exactly the cells it stands for, so presses, the wheel and the pointing
 hand keep the cell rules (`cellAt?` answers `none`: the canvas layer gives the cell under the
 point). The list scrolls by whole rows (`ThemeEditor.listTop`).
+
+## References
+
+* `docs/decisions/WP7-TH6-pixel-chrome.md`: the designer's pixel chrome.
 -/
 
 namespace Ideil.UI.PxThemeEd
@@ -209,8 +213,10 @@ def ratioTable (c : Cache) : Option RatioTable := do
   for (p, r?) in c.scoredPairs do
     let some r := r? | continue
     if p.role == .surface then continue
-    if let some (k, .fg) := paintSlot? p.fg then t := { t with fg := lower t.fg k.index r p.role.target }
-    if let some (k, .bg) := paintSlot? p.bg then t := { t with bg := lower t.bg k.index r p.role.target }
+    if let some (k, .fg) := paintSlot? p.fg then
+      t := { t with fg := lower t.fg k.index r p.role.target }
+    if let some (k, .bg) := paintSlot? p.bg then
+      t := { t with bg := lower t.bg k.index r p.role.target }
   return t
 
 /-- The ratio column of slot `k` from the table: `ratioCol`'s text (`…` while measuring, `—` for a
