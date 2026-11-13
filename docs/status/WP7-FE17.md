@@ -27,6 +27,8 @@ record: `docs/decisions/WP7-FE17-smooth-scrolling.md`; figures `docs/qa/round8/f
 | 6 | (docs commits) | guide, architecture, settings, command reference, FEATURES, BUGS, ledgers, THIRD-PARTY, API pages |
 | 6 | (merge) | main `e9217b50` merged (FX9's `units%` main: the selector line kept beside `thSuites`) |
 | 6 | `ff2a5cce` | goldens v3_3..v3_6 re-baselined (item 3 moves the panel), the seven others 0 px |
+| 6 | `27b2d189` | parity gates on the merged tree (PASS), idle after an ease, the record |
+| 6 | (merge) | main `769f5701` merged (TX6, LB2; both selectors kept in `LeanTests/Gui.lean`) |
 
 ## Evidence
 
@@ -36,8 +38,16 @@ record: `docs/decisions/WP7-FE17-smooth-scrolling.md`; figures `docs/qa/round8/f
   `ideil-test`: 1078 passed, 0 failed (before the merge).
 - Goldens (hidden): before the re-baseline v3_3..v3_6 differed (the panel's top), the seven others 0 px; after,
   all eleven 0 px.
-- Feel runner: `docs/qa/round8/fe17-vscode/README.md`.
+- Feel runner and parity: `docs/qa/round8/fe17-vscode/README.md` (completion, build output, Library: 50 pt a notch,
+  the swipe the same at 120 and 60 Hz; smooth on 12-13 frames a notch, off 1; idle after an ease 0.60 %, no frame
+  after the last moving one; `parity.sh --only feel --gate`: PASS, M1 text x 0 pt, M2 rows pass).
+- Hidden GUI flows: `t1b.sh library` PASS (24 expects); `gui-smoke.sh --flow` welcome, v5_popups, quickpick,
+  v7_tree, split: exit 0. Goldens: all eleven 0 px after the re-baseline.
+- On the last merged head: `lake build --wfail` and `ideil-gui-test ideil-test ideil-gui ideil-gui-product
+  ideil-product`; `IDEIL_FE17_ONLY=1`: 559 passed, 0 failed; `IDEIL_TX6_ONLY=1`: 145 passed, 0 failed; style,
+  brand, purity, layer, local headers, feature-coverage, api-coverage PASS; docs-coverage FAIL only on TX6's two
+  rows (no `manual/coverage.tsv` line on main either).
 
 ## State
 
-In progress: parity run, hidden GUI flows, final checks.
+Done; handed back for landing.
