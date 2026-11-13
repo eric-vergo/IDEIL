@@ -38,3 +38,14 @@ brief (no PLAN-7 block). Precondition LB3 merged (`/tmp/ideil-merged/LB3`). Scra
 - [x] 5. Scenarios `tests/scenarios/FX5_delete_link.txt`, `FX5_delete_link_trash_failed.txt`:
       fail on the parent (sources checked out from `f5621a3a`, `ideil` rebuilt), pass on the
       branch (`858e7196`).
+- [x] 6. Docs: `docs/decisions/WP7-FX5-links.md` (the audit table, the Trash fallback before and
+      after, the defaults pending review), BUGS (QA10-LB301 closed; QA10-FX501 to FX504), FEATURES
+      rows and `manual/coverage.tsv`, the guide (Explorer files), the architecture (Project files),
+      the purity ledger (`ideil_sys_lstat`), API pages.
+- [x] 7. Gate: `qa.sh --quick` QA PASS on `8a3a4565` (654 s; gui-test and engine-unit passed on
+      the stage's retry). Main (`37045a00`) merged without conflicts; build `--wfail` with every
+      test executable; own tests pass (`IDEIL_FX5_ONLY=1` 14/0, `ideil-gui-test` 4036/0,
+      `ideil-rt-test` 18/0, scenarios FX5 and T1_tree_ops_disk). The merge touched shared files, so
+      the quick gate ran again: its only failures were load (the unit timing check `50k first frame
+      < 150 ms` at 160 ms, and gui-test's 120 s limit); both pass alone (unit 1078/0, gui-test
+      4036/0 in 84 s).
