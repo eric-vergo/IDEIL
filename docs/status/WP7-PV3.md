@@ -24,13 +24,20 @@ present).
 
 ## Steps
 
-- [ ] 1. lakefile
-- [ ] 2. build-manifest.py
-- [ ] 3. identity.sh
-- [ ] 4. bundle-app.sh
-- [ ] 5. tests, qa.sh, accept.sh rows
-- [ ] 6. docs, gate, merge
+- [x] 1. lakefile (`2e3260ad`): `raylibPin`/`raylibCheck` in `CFlags.raylib`, target `raylib_pin`;
+      `leancPrefixMap` as `weakLeancArgs` (seen on the leanc command line with `lake build -v`)
+- [x] 2. build-manifest.py (`ad8529b5`), self-test PASS
+- [x] 3. identity.sh: `inputs` in the identity, `dirty` with untracked shipped files, `srclinks`/`links`
+- [x] 4. bundle-app.sh: manifests, path check, links, `--provenance-only`; product bundle with the manual:
+      provenance PASS, 400 pages linked at the commit, `manual/_out` still `blob/main`; test-flavour
+      assembly: provenance PASS (`flavour: test`); a flipped byte in a bundle copy is reported
+- [x] 5. tests/build/provenance.sh (qa.sh stage `provenance`), accept.sh row `provenance` (not run)
+- [x] 6. docs, ledgers; qa.sh --quick QA PASS; main merged (`77b6adf5`), rebuilt with --wfail and every
+      test executable, provenance.sh PASS, bundle PASS, qa.sh --quick QA PASS (207 s)
+
+Not run (end batch): accept.sh (its new row `provenance`), `bundle-app.sh --test` (launches under the GUI
+lock), `--dmg`.
 
 ## Resume notes
 
-- Scratch: `/tmp/pv3-*`.
+- Scratch: `/tmp/pv3-*` logs only (bundles and fake prefixes removed at the end).
