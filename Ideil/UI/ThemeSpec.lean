@@ -249,6 +249,8 @@ def darkExtras : ThemeSlot → Style
   -- the terminal panel keeps the panel's and the editor's colours (in the terminal UI, the
   -- terminal's own)
   | .terminal | .terminalCursor | .terminalSelectionBg => {}
+  -- the side bar's section headers in its own colours (Dark+'s are transparent)
+  | .sectionHeader => {}
   | sl => extraSlotStyle ThemeVsCode.darkPlusVsRows sl
 
 /-- The same for a 16-colour terminal. -/

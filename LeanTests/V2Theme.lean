@@ -96,7 +96,7 @@ def documentedCount (doc : String) : Option Nat := do
 
 /-- The slots no view draws: those waiting for a feature IDEiL does not have (group (b) of
 `docs/decisions/WP7-TH12-undrawn-slots.md`). -/
-def undrawnCount : Nat := 24
+def undrawnCount : Nat := 17
 
 /-- The constructors of `ThemeSlot` whose docstring says "Not drawn yet." in the source `src`. -/
 def notDrawnInSource (src : String) : List String := Id.run do

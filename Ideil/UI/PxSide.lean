@@ -237,8 +237,9 @@ def treeRowsFrom (s : State) (r0 count : Nat) : Array Row := Id.run do
         -- modern UI's pane headers: 12 point semibold, not uppercase (the workspace
         -- folder's name as it is: `.preserve-workspace-name-case`)
         out := out.push
-          { depth := 0, twistie := some n.expanded, label := n.name, fg, weight := 600, size := 12,
-                          header := true, selected := s.focus == Focus.sidebar && i == t.sel }
+          { depth := 0, twistie := some n.expanded, label := n.name,
+            fg := s.theme.fgOr .sectionHeader fg, weight := 600, size := 12, header := true,
+            selected := s.focus == Focus.sidebar && i == t.sel }
       else
         out := out.push
           { depth := row.depth - min row.depth 1,
@@ -270,8 +271,8 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
   -- the OUTLINE section
   if !orc.isEmpty then
     out := out.push
-      { depth := 0, twistie := some s.outlineOpen, label := "Outline", fg, weight := 600,
-        size := 12, header := true }
+      { depth := 0, twistie := some s.outlineOpen, label := "Outline",
+        fg := s.theme.fgOr .sectionHeader fg, weight := 600, size := 12, header := true }
     if s.outlineOpen then
       let ss := s.cur.symbols
       let body := orc.h - 1
@@ -512,7 +513,10 @@ def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
       out := out.push (.clip tc.x tc.y tc.w tc.h)
     if part && k == nt then out := out.push .unclip
     let rowHov := PxIcons.hovered s rr && !r.label.isEmpty
-    -- a header's top line inset 4 each side (`.pane-header:before`), its hover r4
+    -- a header on `sideBarSectionHeader.background`; its top line inset 4 each side
+    -- (`.pane-header:before`), its hover r4
+    if r.header then
+      out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .sectionHeader th.sidebarBg))
     if r.header && k > 0 then
       out := out.push
         (.rect (rr.x + 4) rr.y (rr.w - min rr.w 8) 1

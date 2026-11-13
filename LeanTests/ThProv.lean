@@ -494,6 +494,7 @@ def reachExceptions : Array (ThemeSlot × Array ThemeSlot.FrontEnd × Bool × St
     (.gitTreeDeleted, cells, false, "the explorer's names, hidden at 96 columns"),
     (.gitTreeUntracked, cells, false, "the explorer's names, hidden at 96 columns"),
     (.gitTreeConflict, cells, false, "the explorer's names, hidden at 96 columns"),
+    (.sectionHeader, cells, false, "the explorer's headers, hidden at 96 columns"),
     -- the cell front ends' default chrome shows no indent guides in the editor
     (.indentGuideActive, cells, false, "the editor's indent guides, off in the cells' chrome"),
     (.borderLine, #[.terminal], false, "the explorer's and a split's border, hidden at 96 columns"),

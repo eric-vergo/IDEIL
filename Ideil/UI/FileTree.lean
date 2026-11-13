@@ -321,16 +321,23 @@ def draw (scr : Screen) (t : FileTree) (th : Theme) (rc : Rect) (dirty : Array S
     scr := scr.fill (rc.y + r) rc.x inner { ch := ' ', style := { bg := th.sidebarBg } }
     let i := t.scroll + r
     if let some row := rs[i]? then
+      let hdrRow := row.node.isDir && row.depth == 0
+      if hdrRow then
+        scr := scr.fill (rc.y + r) rc.x inner
+          { ch := ' ', style := { bg := th.bgOr .sectionHeader th.sidebarBg } }
       let n := row.node
       let arrow := if n.isDir then (if n.expanded then "▾ " else "▸ ") else "  "
       let ind := String.ofList (List.replicate (2 * row.depth) ' ')
       let isActive := !n.isDir && active == some n.path
+      -- the root folder's row is a section header (`chrome.sectionHeader`)
+      let header := n.isDir && row.depth == 0
       let base0 : Style :=
-        if n.isDir then (if row.depth == 0 then { bold := true } else {})
+        if n.isDir then (if header then { fg := (th.get .sectionHeader).fg, bold := true } else {})
         -- only plain-text rows dim
         else if Ideil.Lang.Lang.ofPath n.name != .text then { bold := isActive }
         else { th.dim with bold := isActive }
       let base := if th.sidebarBg == .default then base0 else { base0 with bg := th.sidebarBg }
+      let base := if header then { base with bg := th.bgOr .sectionHeader base.bg } else base
       let isSel := focused && i == t.sel
       let st := if isSel then { base with reverse := true } else base
       if isSel then scr := scr.fill (rc.y + r) rc.x inner { ch := ' ', style := st }

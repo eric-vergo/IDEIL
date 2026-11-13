@@ -60,7 +60,7 @@ inductive ThemeSlot where
   | currentLineBorder
   /-- The indent guide of the block around the cursor (`editorIndentGuide.activeBackground1`). -/
   | indentGuideActive
-  /-- The outline of the bracket pair around the cursor, in the GUI (`editorBracketMatch.border`). -/
+  /-- The outline of the bracket pair around the cursor in the GUI (`editorBracketMatch.border`). -/
   | bracketMatchBorder
   /-- The other occurrences of the selected text (`editor.selectionHighlightBackground`). -/
   | selectionHighlightBg
@@ -163,7 +163,7 @@ inductive ThemeSlot where
   | sidebarFg
   /-- The sidebar's title (`Explorer`). -/
   | sidebarTitle
-  /-- The sidebar's section headers (`sideBarSectionHeader.*`). Not drawn yet. -/
+  /-- The side bar's section headers: the folder's row and `Outline` (`sideBarSectionHeader.*`). -/
   | sectionHeader
   /-- The line above a section header in the sidebar, in the GUI. -/
   | sectionHeaderBorder
@@ -197,11 +197,13 @@ inductive ThemeSlot where
   | statusBarBorder
   /-- The background of a status bar item under the pointer, in the GUI. -/
   | statusItemHoverBg
-  /-- A prominent status bar item (`statusBarItem.prominent*`). Not drawn yet. -/
+  /-- A prominent status bar item: a restricted folder's engine label
+  (`statusBarItem.prominent*`). -/
   | statusItemProminent
-  /-- An error status bar item (`statusBarItem.error*`). Not drawn yet. -/
+  /-- An error status bar item: an engine, kernel or check label reporting a failure
+  (`statusBarItem.error*`). -/
   | statusItemError
-  /-- A warning status bar item (`statusBarItem.warning*`). Not drawn yet. -/
+  /-- A warning status bar item: a check that declined (`statusBarItem.warning*`). -/
   | statusItemWarning
   /-- The scrollbar slider at rest, in the GUI. -/
   | scrollbarSliderBg
@@ -209,7 +211,8 @@ inductive ThemeSlot where
   | scrollbarSliderHoverBg
   /-- The scrollbar slider while dragged, in the GUI. -/
   | scrollbarSliderActiveBg
-  /-- The shadow of a scrolled editor (`scrollbar.shadow`). Not drawn yet. -/
+  /-- The shadow under the editor's top edge while it is scrolled down, in the GUI
+  (`scrollbar.shadow`). -/
   | scrollbarShadow
   /-- The border of the focused control (find field, quick pick, dialog), in the GUI. -/
   | focusBorder
@@ -253,7 +256,7 @@ inductive ThemeSlot where
   | menuSel
   /-- The border of a menu, in the GUI. -/
   | menuBorder
-  /-- The separator line between menu groups (`menu.separatorBackground`). Not drawn yet. -/
+  /-- The separator line between context menu groups, in the GUI (`menu.separatorBackground`). -/
   | menuSeparator
   /-- The completion list: text and background, in the GUI. -/
   | suggest
@@ -297,7 +300,7 @@ inductive ThemeSlot where
   | toolbarHoverBg
   /-- The line of a pane divider under the pointer, in the GUI. -/
   | sashHover
-  /-- The group labels in a quick pick (`pickerGroup.foreground`). Not drawn yet. -/
+  /-- The group labels in a quick pick (`recently used`), in the GUI (`pickerGroup.foreground`). -/
   | pickerGroup
   /-- The separator line between the groups of a quick pick, in the GUI. -/
   | pickerGroupBorder
@@ -1085,7 +1088,7 @@ def info : ThemeSlot → Info
   | .sidebar => ⟨.workbench, "Side bar", .fill, [], gct⟩
   | .sidebarFg => ⟨.workbench, "Side bar", .text, [.sidebar], g⟩
   | .sidebarTitle => ⟨.workbench, "Side bar", .text, [.sidebar], g⟩
-  | .sectionHeader => ⟨.workbench, "Side bar", .textFill, [.sectionHeader, .sidebar], no⟩
+  | .sectionHeader => ⟨.workbench, "Side bar", .textFill, [.sectionHeader, .sidebar], gct⟩
   | .sectionHeaderBorder => ⟨.workbench, "Side bar", .mark, [.sidebar], g⟩
   | .activityBar => ⟨.workbench, "Activity bar", .markFill, [.activityBar], g⟩
   | .activityBarInactiveFg => ⟨.workbench, "Activity bar", .mark, [.activityBar], g⟩
@@ -1102,13 +1105,13 @@ def info : ThemeSlot → Info
   | .breadcrumbFocusFg => ⟨.workbench, "Breadcrumbs", .text, [.breadcrumbBg, .editor], g⟩
   | .statusBarBorder => ⟨.statusGit, "Status bar", .mark, [.status], no⟩
   | .statusItemHoverBg => ⟨.statusGit, "Status bar", .fill, [], g⟩
-  | .statusItemProminent => ⟨.statusGit, "Status bar", .textFill, [.statusItemProminent], no⟩
-  | .statusItemError => ⟨.statusGit, "Status bar", .textFill, [.statusItemError], no⟩
-  | .statusItemWarning => ⟨.statusGit, "Status bar", .textFill, [.statusItemWarning], no⟩
+  | .statusItemProminent => ⟨.statusGit, "Status bar", .textFill, [.statusItemProminent], gct⟩
+  | .statusItemError => ⟨.statusGit, "Status bar", .textFill, [.statusItemError], gct⟩
+  | .statusItemWarning => ⟨.statusGit, "Status bar", .textFill, [.statusItemWarning], gct⟩
   | .scrollbarSliderBg => ⟨.workbench, "Scrollbars", .fill, [], g⟩
   | .scrollbarSliderHoverBg => ⟨.workbench, "Scrollbars", .fill, [], g⟩
   | .scrollbarSliderActiveBg => ⟨.workbench, "Scrollbars", .fill, [], g⟩
-  | .scrollbarShadow => ⟨.workbench, "Scrollbars", .mark, [.editor], no⟩
+  | .scrollbarShadow => ⟨.workbench, "Scrollbars", .mark, [.editor], g⟩
   | .focusBorder => ⟨.workbench, "Borders", .mark, [.input, .widget, .popup], g⟩
   | .widget => ⟨.widgets, "Widgets and find", .textFill, [.widget], g⟩
   | .widgetBorder => ⟨.widgets, "Widgets and find", .mark, [.widget, .editor], g⟩
@@ -1130,7 +1133,7 @@ def info : ThemeSlot → Info
   | .menu => ⟨.widgets, "Menus", .textFill, [.menu], g⟩
   | .menuSel => ⟨.widgets, "Menus", .textFill, [.menuSel], g⟩
   | .menuBorder => ⟨.widgets, "Menus", .mark, [.menu], g⟩
-  | .menuSeparator => ⟨.widgets, "Menus", .mark, [.menu], no⟩
+  | .menuSeparator => ⟨.widgets, "Menus", .mark, [.menu], g⟩
   | .suggest => ⟨.widgets, "Completion", .textFill, [.suggest], g⟩
   | .suggestSelBg => ⟨.widgets, "Completion", .fill, [], g⟩
   | .suggestBorder => ⟨.widgets, "Completion", .mark, [.suggest], g⟩
@@ -1153,7 +1156,7 @@ def info : ThemeSlot → Info
   | .iconFg => ⟨.workbench, "Toolbars", .mark, [.editor, .widget, .panel, .sidebar], g⟩
   | .toolbarHoverBg => ⟨.workbench, "Toolbars", .fill, [], g⟩
   | .sashHover => ⟨.workbench, "Borders", .mark, [.titleBar], g⟩
-  | .pickerGroup => ⟨.widgets, "Popups and quick pick", .text, [.popup], no⟩
+  | .pickerGroup => ⟨.widgets, "Popups and quick pick", .text, [.popup], g⟩
   | .pickerGroupBorder => ⟨.widgets, "Popups and quick pick", .mark, [.popup], g⟩
   -- Infoview
   | .infoGoal => ⟨.infoPanel, "Infoview", .text, [.editor], g⟩

@@ -95,7 +95,17 @@ structure MenuItem where
   keys : String := ""
   /-- What choosing the row does. -/
   action : MenuAction
+  /-- The row starts a group of the menu: the GUI draws a separator line above it (VS Code's
+  menu groups). -/
+  groupStart : Bool := false
 deriving Repr, BEq, Inhabited
+
+/-- `items` appended to `out` as a group of their own: the first one starts a group unless `out`
+is empty. -/
+def MenuItem.group (out items : Array MenuItem) : Array MenuItem :=
+  match items[0]? with
+  | some first => out ++ (items.set! 0 { first with groupStart := !out.isEmpty })
+  | none => out
 
 /-- The level a submenu hangs from (the `≡` menu's top level), kept drawn beside it
 with its row selected; Left (or a press on another of its rows) goes back to it. -/
@@ -148,20 +158,20 @@ def forText (hasSel identUnder isGui writable : Bool) (quickFix : Bool := false)
   if hasSel && writable then out := out.push (c .cut)
   if hasSel then out := out.push (c .copy)
   if writable then out := out.push (c .paste)
+  -- the groups after the clipboard's, each set off by a separator in the GUI
   if identUnder then
-    out := out ++ #[c .gotoDefinition, c .hover, c .references]
-    if writable then out := out.push (c .rename)
-    out := out.push (cmdItem isGui .openDocs "Open Documentation")
+    out := MenuItem.group out (#[c .gotoDefinition, c .hover, c .references] ++
+      (if writable then #[c .rename] else #[]) ++ #[cmdItem isGui .openDocs "Open Documentation"])
   -- the cursor line has code actions
-  if quickFix && writable then out := out.push (c .quickFix)
-  if writable then out := out.push (c .toggleComment)
+  out := MenuItem.group out ((if quickFix && writable then #[c .quickFix] else #[]) ++
+    (if writable then #[c .toggleComment] else #[]))
   -- a Markdown tab's preview
   if markdown then
-    out := out ++ #[cmdItem isGui .mdPreview "Open Preview",
+    out := MenuItem.group out #[cmdItem isGui .mdPreview "Open Preview",
       cmdItem isGui .mdPreviewSide "Open Preview to the Side"]
   -- a Lean file in a workspace with a blueprint
-  if reveal then out := out.push (cmdItem isGui .blueprintReveal "Reveal in Blueprint")
-  return out.push (c .selectAll)
+  if reveal then out := MenuItem.group out #[cmdItem isGui .blueprintReveal "Reveal in Blueprint"]
+  return MenuItem.group out #[c .selectAll]
 
 /-- The tree's New File… / New Folder… / Rename… / Delete… rows for `p` (`dir`: the
 directory a new entry goes into: `p` itself for a directory row, its parent for a file). -/

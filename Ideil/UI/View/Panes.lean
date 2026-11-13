@@ -82,7 +82,11 @@ where
         scr.set (rc.y + r) (rc.x + rc.w - 1)
           { ch := borderGlyph s, style := { th.border with bg := th.sidebarBg } }
     let head := (if s.outlineOpen then " ▾ " else " ▸ ") ++ "OUTLINE"
-    scr := scr.putStr rc.y rc.x head { bg with bold := true } inner
+    -- the section header in `chrome.sectionHeader` (VS Code's `sideBarSectionHeader.*`)
+    let hst : Style :=
+      { fg := (th.get .sectionHeader).fg, bg := th.bgOr .sectionHeader th.sidebarBg, bold := true }
+    scr := scr.fill rc.y rc.x inner { ch := ' ', style := hst }
+    scr := scr.putStr rc.y rc.x head hst inner
     if !s.outlineOpen then return scr
     let body := rc.h - 1
     let ss := s.cur.symbols
