@@ -8,8 +8,10 @@ variants `/tmp/dm2-variants/`. Evidence `docs/qa/round8/dm/`.
 
 - [x] 0. Worktree, symlinks, build directories cloned.
 - [x] 1. Reference pictures copied to `docs/qa/round8/dm/reference-blueprint-*.png`.
-- [ ] 2. `scripts/dmg-art.py`: drafting sheet from parameters, font-free stroke lettering, 1x and 2x.
-- [ ] 3. Committed default `mac/dmg-background.png`, `@2x`; `--check` drift test; contrast print and assertion.
-- [ ] 4. Window mock-ups (light, dark) for the stroke lettering and the font alternative; evidence and /tmp.
-- [ ] 5. Ledger (PURITY), FEATURES row, coverage, manual section, decision file, qa stage beside icon-sync.
+- [x] 2. `scripts/dmg-art.py`: drafting sheet from parameters, font-free stroke lettering, 1x and 2x.
+- [x] 3. Committed default `mac/dmg-background.png`, `@2x`; `--check` drift test; contrast print and assertion.
+- [x] 4. Window mock-ups (light, dark) for the stroke lettering and the font alternative; evidence and /tmp.
+- [x] 5. Ledger (PURITY) and NonLean chapter, qa stage `dmg-art-sync` beside icon-sync, Testing chapter, MAC-APP.md,
+      decision `docs/decisions/WP7-DM2-blueprint-art.md`. No FEATURES row: nothing user-visible until the build
+      places the art (DM3 adds the row).
 - [ ] 6. Light gate; main merged; rebuilt; status.

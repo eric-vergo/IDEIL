@@ -1093,6 +1093,16 @@ file := "macOS-app-shell"
   The app icon, bundled as `Contents/Resources/IDEiL.icns`; drawn by `scripts/mac-icon.py`. Why not
   Lean: An image in Apple's icon format. Licence: Apache-2.0.
 
+: `mac/dmg-background.png` (data)
+
+  The disk-image window's background at 1 px per point (640 x 400), the default render for the
+  current version; drawn by `scripts/dmg-art.py`, which the build runs for the version it ships.
+  Why not Lean: An image. Licence: Apache-2.0.
+
+: `mac/dmg-background@2x.png` (data)
+
+  The same background at 2 px per point (1280 x 800). Why not Lean: An image. Licence: Apache-2.0.
+
 : `mac/library/catalogue.txt` (data)
 
   The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences
@@ -1153,6 +1163,17 @@ file := "Generators"
   build needed. Licence: Apache-2.0. Defines `flipped`, `gradient_image`, `shadow_and_tile`,
   `turnstile_boxes`, `turnstile_layer`, `render`, `write_icns`, `same_pixels`, `check`,
   `sizes_sheet`, `describe`, `contact_sheet`, `main`.
+
+: `scripts/dmg-art.py` (code)
+
+  Draw the background of the mounted disk-image window (`mac/dmg-background.png` and @2x, the
+  Blueprint design) in the app icon's colours, with the version and architecture as arguments. Why
+  not Lean: Python because it is image drawing with Pillow and a few standard-library calls, with
+  no build needed, and it imports the icon's settings from `scripts/mac-icon.py`. Licence:
+  Apache-2.0. Defines `load_icon_module`, `lerp`, `at`, `lum`, `contrast`, `with_lum`, `arc`,
+  `stadium`, `build_glyphs`, `glyph_extent`, `missing_glyphs`, `layout`, `Lettering`, `field`,
+  `background`, `default_version`, `write_pair`, `plate_report`, `plates_at_rows`, `check`,
+  `icns_image`, `window`, `main`.
 
 
 # QA and review tools
