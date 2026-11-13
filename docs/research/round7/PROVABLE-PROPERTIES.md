@@ -4,8 +4,9 @@ Research document of round 7, exploration agent C (robustness), 2026-11-12, main
 What can be stated and proved in Lean about the code IDEiL runs, ranked by value and
 tractability; what blocks proofs today (with counts); the refactors that unblock them; where the
 proofs live; how they reach the manual; a first tranche. Calibrated by a proof
-spike: [`c/proofs/IdeilProofs.lean`](c/proofs/IdeilProofs.lean), a separate Lake package that
-`require`s IDEiL by path and proves facts about the unchanged definitions the app runs.
+spike, a separate Lake package that `require`s IDEiL by path and proves facts about the
+unchanged definitions the app runs; its eight theorems now live in the package
+[`proofs/`](../../../proofs/) at the repository root.
 
 ## Summary for the owner
 
@@ -91,7 +92,7 @@ spike), M (several such pieces), L (a project of its own); relative, not a time 
 
 ## 3. Where proofs live, and how they surface
 
-- **Package**: `proofs/` at the repository root (the spike's `docs/research/round7/c/proofs/` is
+- **Package**: `proofs/` at the repository root (the spike was
   its prototype): `lakefile.lean` with `require ideil from ".."`, one library `IdeilProofs` with a
   module per IDEiL module (`IdeilProofs/Core/Undo.lean` proves facts about `Ideil.Core.Undo`).
   The app's `lakefile.lean` does not know it exists; `qa.sh` gets a `proofs` stage (`lake build`
