@@ -1661,31 +1661,71 @@ Two packages that own the same hot file never run at the same time. Beyond the l
 | the shared test sites `/tmp/rok5`, `/tmp/noper5` | read only; a flow that copies a built site uses `tests/gui/site-copy.sh`; a pin move (BP13, BP4…) swaps the rebuilt copies in one step |
 | the LeAnTeX repository | TX1 → TX2 → TX3 → TX5 (TX4, TX6 and TX9 work in IDEiL) |
 
-### 4.3 Scheduling: no slots or lanes
+### 4.3 Scheduling: by dependency, hot files and the cap
 
-Decision 49 removed the slots and lanes of the earlier plan, and with them the cap on agents at one time. A package
-starts as soon as every package in its *After* column is merged and no running package owns a hot file it owns
-(section 4.2); the dependency graph of 4.1 and the hot-file table of 4.2 are the whole schedule. The first wave the
-owner confirmed in decision 35 (FE1, TR1, EN5, BP1, FE3) orders nothing any more.
+A package starts when every package in its *After* column is merged, no running package owns a hot file it owns
+(section 4.2) and fewer than six package agents are running (decision 49's row: the owner's number, 2026-11-13).
+Every agent working in a worktree counts, also one that only waits on its gate or is in rework; landings by the
+integrator and read-only design runs do not. Among the packages that may start, the one on the longest remaining
+chain goes first. The first wave of decision 35 orders nothing any more.
 
 ### 4.4 Checks before each dispatch
 
 The hot-file checks stay, made before each dispatch: the hot-file table above; FE7 not beside TR4; EN6 not beside TR6;
-TR9 not beside a package adding `accept.sh` rows; TX4 only after FE12 is merged; one golden re-baseline at a time; one
-package per fork; timing runs only under the machine-wide timing lock of section 5. CL1 waits until every other code
+TR5 not beside TR8 (both sweep test set-up); TR9 not beside a package adding `accept.sh` rows; TX4 only after FE13 is
+merged; TH5 not beside FE13, EN6, TR6, TR7 or BP3; FX9 not beside a package adding a `qa.sh` stage; one golden
+re-baseline at a time; one package per fork; timing runs only under the machine-wide timing lock of section 5; the notes
+earlier packages left for the package in their hand-backs go into its brief. CL1 waits until every other code
 package and the fix packages are merged and runs alone; CL2 and CL3 follow. The QA, review and fix packages run as the
 batch of section 3.9, not as packages dispatched as milestones close.
 
-When TX5's notices check has passed, the overseer asks the owner whether to make LeAnTeX public (section 3.5, point 3); until he
-says yes, TX7 is developed on local branches only and LB2 does not wait for it.
+The overseer asks the owner whether to make LeAnTeX public after the end-of-round review (decision 28; section 3.5,
+point 3); until he says yes, TX7 is developed on local branches only, and nothing waits for it.
 
 ---
 
 ## 5. Round rules that differ from or add to `docs/AGENT-RULES.md`
 
-- **Budget**: no cap on agents at one time (decision 49); many packages run at once, each agent allowed one subagent
-  at a time, and a package starts when its dependencies are merged and its hot files are free (section 4). Every
-  dispatch names its model (Opus by default, Sonnet where the table says yes or helper).
+- **Budget**: at most six package agents at once (the owner's number, 2026-11-13; decision 49's row); landings by the
+  integrator and read-only design runs do not count. Each agent may run one subagent at a time; a package starts
+  when its dependencies are merged, its hot files are free and a place is open (section 4.3). Every dispatch names
+  its model (Opus by default, Sonnet where the table says yes or helper).
+- **Gate slots**: a heavy gate (`bash scripts/qa.sh --quick`, `scripts/docs-build.sh` or any other full manual
+  build) takes a machine-wide slot first, `python3 -I /tmp/ideil-gate-slot.py take <ID>` (it waits; exit status 3
+  means still waiting: run it again), and gives it back with `python3 -I /tmp/ideil-gate-slot.py free <ID>` when the
+  gate ends, also when it fails. The helper has five slot names; since 2026-11-13 it lets at most two gates run at
+  once (three side by side timed each other out). If the helper is missing (it lives in `/tmp`), the agent says so
+  and goes on without it.
+- **Processes**: never kill processes selected by a name pattern (`pkill`, `killall`, `pgrep -f … | xargs kill`):
+  other agents and the owner run their own `lean`, `lake`, `ideil-engine` and `ideil-gui`. Kill only process ids
+  you started (record `$!`, or match your own worktree or scratch path and check the parent).
+- **Waiting**: prefer a background command's completion notice. A waiting loop is bounded (`for i in $(seq 1 120);
+  do …; sleep 15; done`, never an open `until`), waits on a file or an exit marker and never on `pgrep -f <text>`
+  (the loop's own command line contains the text, so it never ends), one waiter per command; every background
+  shell an agent started is stopped before it returns.
+- **Starting a gate**: `qa.sh` and the test executables run as ordinary commands of the agent's shell (in the
+  background if long), never from a shell detached with `&` or `nohup`: a detached shell runs at a lower scheduling
+  class and the engine suite's scheduling-priority checks (`SpawnClass`, the pool bridge) then fail.
+- **Failures that come from main**: a gate stage that fails every time in code the package did not touch (it came
+  with main) is reported with its exact failure line and does not block the package, which returns done; "blocked"
+  is only for what stops the package's own work. A stage that fails once under load, is unrelated and passes when
+  re-run alone is reported, not chased. In `qa.sh`'s summary `ok(retried)` means a check failed once and passed on
+  its retry, not a stage short of time (FX6).
+- **Gate stages added during the round**: `proofs` (TR11), `fuzz` with `fuzz-build` (TR10; `ideil-fuzz`,
+  `scripts/fuzz-long.sh`, regression cases in `tests/fixtures/fuzz/`, `open-` cases are known defects),
+  `icon-sync` (LG1), `trust-suites` (TR8), `toolchain-suites` (TR5), `auto-blueprint` (BP3), `provenance` (PV3),
+  `th-provenance` (TH14). FX9 restructures the stub suite's stages without dropping a check.
+- **Test set-up facts**: workspace trust is on by default, and every suite gets it from the harness
+  (`scripts/home-isolate.sh`, `home_isolate.py`, the Lean test mains): a test through the existing harnesses needs
+  nothing, a restricted case names its own `IDEIL_TRUST` file, and a test that opens a project's site trusts it first
+  (decision 68). Tests take their toolchain from the checkout's `lean-toolchain` through `scripts/env.sh`; nothing
+  asks elan for its default. A GUI flow that copies a built site uses `tests/gui/site-copy.sh`. A new test hook
+  goes only into the test build (`Ideil.Rt.TestBuild`, `Ideil.Rt.TestHooks`). Scenario numbers in
+  `tests/scenarios/` are unique (the pty stage fails on a duplicate).
+- **Large files** (FX2's rules): no per-frame work linear in the line count; never `==` on line arrays (use
+  `Ideil.Core.sameLines` or `LineDiff`); never write per-line cache arrays unconditionally (GUI state is shared
+  between threads, so a write copies the array); a task captures only what it needs; `sample` stalls a GUI instance
+  for about 700 ms when it attaches.
 - **Gate per package** (decisions 40 and 41): `lake build --wfail` including the test executables, the package's own
   tests and evidence (a fix comes with a test that fails on the parent commit and passes on the branch) and
   `bash scripts/qa.sh --quick` ending `QA PASS`. Nobody runs `bash scripts/accept.sh` per package; the result lists
