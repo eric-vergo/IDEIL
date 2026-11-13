@@ -30,3 +30,15 @@ contract (`docs/decisions/WP7-EN1-lean-beam.md` section 7), EN2's notes.
 - [x] 4a. `LeanTests/ExternalNav.lean`: quick checks (`--external` 80/0) and the probe
       `--external-nav`; engine lanes (EN3 block of `tests/engine/run.sh`): beam436 27/0,
       oldtclsp 28/0, oldtc48 23/0, oldtc43 (new: 4.3.0 lacks rename) 9/0.
+- [x] 4b. Scenario 45 rewritten (navigation over the external engine, IDEiL's own server for a loose
+      file): OK in 8.7 s. `IDEIL_TEST_ENGINES=external tests/pty/test_engine_ui.py` 8 OK.
+      `ideil-gui-test` 3767/0, `ideil-test` 1073/0.
+- [x] 4c. GUI scripts `tests/gui/nav_external_{beam,plain}.txt` (hidden instances, `expect` steps),
+      flow `nav_external` in `scripts/gui-smoke.sh`: both pass; shots read (hover, references in
+      two files, quick fix, completion with types).
+- [x] 5. Docs: `docs/decisions/WP7-EN3-navigation.md`, Engine chapter (Navigation over the Language
+      Server), guide (Engines table), troubleshooting, FEATURES (EN3 block), coverage, PURITY
+      functions, API pages, NonLean chapter.
+- [ ] 6. Quick gate (slot taken), then main merged.
+
+Scratch: `/tmp/en3-scratch/` (runners, fixture copies), `/tmp/en3-lane-*.log`, `/tmp/en3-qa1.log`.
