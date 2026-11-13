@@ -17,4 +17,17 @@ Branch `wt-tr4` in `../IDEIL-wt-tr4`, from `bfbf3a99`. Model: Opus.
 
 ## Steps
 
-- [ ] 1.
+- [x] 1. Fixes (`d1c9dee8`, `839bf94e`): `Ideil.Project.Recovery` (settings folder `recover/`, FNV-1a names,
+      0700 / 0600, `Rt.IO.writePrivate`; `ideil_sys.c` kind 3 and a mkdir mode, in place), `c/ideil_errlog.c`
+      (both stderr logs), `LineReader` cap and linear append (`LineCut.find`), `readLspBody` `maxBody`,
+      `Screen.safeChar` in `putStr` and `Ansi.renderUpdates`, `-ffile-prefix-map` in `cObj`
+- [x] 2. Tests: `LeanTests/LocalHardening.lean` (`behaviour`: old APIs only; `afterFix`), pty `test_crash.py`
+      (`check_signal`, `StderrLogTest`), `test_f6_signals.py`, scenarios with `$RECOVER{…}`, GUI flow
+      `t1b.sh recover` (hidden instance, scratch `IDEIL_HOME`, SIGKILL, offered, restored, nothing in the project)
+- [x] 3. Parent run (throw-away worktree `../IDEIL-wt-tr4-base` at `bfbf3a99`, `behaviour` copied in): every
+      behaviour check fails there (1 GiB line not read in 90 s; 15 MiB line 4.1 s; 1 MiB of a 1 GiB body read;
+      C1 passed through; `a.lean.ideil-recover` in the project folder; `$ELAN_HOME/toolchains/` in the binary);
+      `StderrLogTest` 3 of 4 fail there (the terminal's link test passes: it already used `O_NOFOLLOW`)
+- [x] 4. Docs (`dd49fb56`): SECURITY / HARDENING rows, BUGS, FEATURES, decision file
+      `docs/decisions/WP7-TR4-logs-recovery-caps.md`, guide, architecture, PURITY + chapter, API pages
+- [ ] 5. Gates with main merged: build, test executables, `qa.sh --quick`
