@@ -165,7 +165,8 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
           else portOf key.scene key.size rfe m
       | none => portOf key.scene key.size rfe m
     let frame := port.frame sp
-    let shown := if rfe == .gui then frame.resolve (port.pal sp) else Screen.blank 0 0
+    let realPal := port.pal sp
+    let shown := if rfe == .gui then frame.resolve realPal else Screen.blank 0 0
     let base := old?.getD default
     -- a live resize: the scene at its new size, its map and reach after the resize
     if live then
@@ -180,7 +181,7 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
       | _, _ =>
         let (vsp, vb) := Paint.valueProbe sp
         let shape := Paint.shapeDigest frame
-        let mp := match Paint.decode frame (port.frame vsp) vb (port.pal sp) (port.pal vsp)
+        let mp := match Paint.decode frame (port.frame vsp) vb realPal (port.pal vsp)
             port.placement with
           | .ok mp => mp
           | .error _ => default

@@ -158,6 +158,7 @@ def main : IO UInt32 := do
   if (← IO.getEnv "IDEIL_TH_ONLY").isSome || th15 then
     if th15 then
       ThCompose.runAll ck
+      if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
       let res ← r.get
       IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
       return if res.failed == 0 then 0 else 1
@@ -172,6 +173,7 @@ def main : IO UInt32 := do
     -- TH6 end
     -- TH15 begin
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
     -- TH15 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"

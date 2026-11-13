@@ -317,6 +317,76 @@ def runHand (ck : Check) : IO Unit := do
   ck "TH15 hand: with the list scrolled by part of a row the pointing hand follows the drawn row"
     (sub > 0 && off.isEmpty) s!"sub {sub}; wrong at {off.size} points, first {off[0]?}"
 
+/-! ## Timing -/
+
+/-- The composed preview's costs, under the timing lock with the load (reported, not gated: the
+end-of-round batch measures on a quiet machine), at 1440 × 900 points and in a window of a 5K
+display at 2x (2560 × 1440 points), against the record's budgets (median; p95): a seed nudge with
+the visible scene drawn, composed and resolved (≤ 4 ms added to the step); the probes when the
+value key changes (real and value probe and decode, ≤ 10 ms); the all-scene re-score from
+provenance; the selection's reach (≤ 4 ms); a live resize's frame of the preview (as a colour
+edit); the window frame with the preview embedded, and what the embed adds to it (≤ 0.5 ms). -/
+def runTiming (ck : Check) : IO Unit := do
+  let mut lines : Array String := #[]
+  for (w, h) in #[(1440, 900), (2560, 1440)] do
+    let s0 := openAt w h .ideilDark
+    let (s0, _) := s0.ensureRecipe
+    let s0 := feedG (s0.select (.seed .keyword)) [.focus true]
+    let c0 := cacheOf s0
+    let nudge (i : Nat) : Nat :=
+      let c := ThemeRecipe.ideil.seeds.get .keyword .dark
+      let (s, _) := s0.setSeedColor .keyword ⟨c.r, c.g, c.b - (i % 5).toUInt8 - 1⟩
+      let (s, _) := kick s
+      (cacheOf s).ratios.size + (cacheOf s).shown.cols
+    let probes (i : Nat) : Nat :=
+      let te := ted s0
+      let c := { c0 with mapKeys := ((i + 1).toUInt64, c0.mapKeys.2) }
+      let (s, _) := kick (s0.setThemeEd { te with preview := some c })
+      (cacheOf s).map.paints.size
+    let rescore (i : Nat) : Nat :=
+      match c0.pairs with
+      | some ps => (score ps s0.themeSpec .gui).size + i % 2
+      | none => 0
+    let reach (i : Nat) : Nat :=
+      match (ted s0).port with
+      | some p =>
+        let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
+        (reachOf p s0.themeSpec c0.frame sel).size
+      | none => 0
+    let live (i : Nat) : Nat :=
+      let s := PxFrame.sized s0 (w - 40 - i % 7) h
+      let (s, _) := kick s (live := true)
+      (cacheOf s).shown.cols
+    let pr := (ThemeEditor.previewPt? s0).getD ⟨0, 0, 1, 1⟩
+    let at_ (i : Nat) : State :=
+      { s0 with hoverPt := some (pr.x + (i * 37) % pr.w, pr.y + (i * 23) % pr.h) }
+    let frame (i : Nat) : Nat := (Draw.frame (at_ i)).chrome.size
+    let bare (i : Nat) : Nat :=
+      let s := at_ i
+      (PxFrame.screen s (render s s.cols s.rows)).chrome.size
+    let (load, r) ← ThProv.withTimingLock (owner := "TH15 (LeanTests/ThCompose.lean timing)") do
+      let _ ← ThProv.timeRuns 5 nudge
+      let a ← ThProv.timeRuns 40 nudge
+      let b ← ThProv.timeRuns 30 probes
+      let c ← ThProv.timeRuns 40 rescore
+      let d ← ThProv.timeRuns 40 reach
+      let e ← ThProv.timeRuns 30 live
+      let f ← ThProv.timeRuns 40 frame
+      let g ← ThProv.timeRuns 40 bare
+      return (← ThProv.loadAvg, #[a, b, c, d, e, f, g].map ThProv.stats)
+    let fmt (i : Nat) : String := let (a, b) := r.getD i (0, 0); s!"{a} / {b} ms"
+    let added := (r.getD 5 (0, 0)).1 - (r.getD 6 (0, 0)).1
+    let over (i : Nat) (budget : Float) : String :=
+      if (r.getD i (0, 0)).2 > budget then s!" (p95 over the {budget} ms budget)" else ""
+    lines := lines.push s!"TH15 timing ({w} × {h} pt, scene {pr.w} × {pr.h}, \
+      {(c0.pairs.map (·.size)).getD 0} pairs, median / p95, load {load}): seed nudge {fmt 0}\
+      {over 0 4}; probes on a value-key change {fmt 1}{over 1 10}; all-scene re-score {fmt 2}; \
+      reach {fmt 3}{over 3 4}; live resize of the preview {fmt 4}{over 4 4}; window frame \
+      {fmt 5}, without the embed {fmt 6}, the embed adds {added} ms\
+      {if added > 0.5 then " (over the 0.5 ms budget)" else ""}"
+  for l in lines do IO.println l
+  ck "TH15: composed preview timing reported" true ""
+
 /-- Every check of this module (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`). -/
 def runAll (ck : Check) : IO Unit := do
   runGuard ck
