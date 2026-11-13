@@ -32,7 +32,7 @@ open LeanTests.Support (Check)
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  check "script idle: `idle <ms>` parses; without a number it is an error"
+  check "script idle: idle <ms> parses; without a number it is an error"
     ((Script.parseLine "idle 1500") matches .ok (some (.idle 1500)) &&
       (Script.parseLine "idle") matches .error _ && (Script.parseLine "idle x") matches .error _)
     ""
@@ -45,14 +45,14 @@ def run (check : Check) : IO Unit := do
   let b ← Script.wrap inner steps { now := clk.get }
   let e0 ← b.pollInput
   let w0 ← b.frameWanted
-  check "script idle: a frame is wanted while a plain `wait` runs" (e0.isEmpty && w0) ""
+  check "script idle: a frame is wanted while a plain wait runs" (e0.isEmpty && w0) ""
   clk.set 100
   let e1 ← b.pollInput
   let w1 ← b.frameWanted
   clk.set 600
   let e2 ← b.pollInput
   let w2 ← b.frameWanted
-  check "script idle: no frame is wanted while `idle` runs" (e1.isEmpty && e2.isEmpty && !w1 && !w2)
+  check "script idle: no frame is wanted while an idle step runs" (e1.isEmpty && e2.isEmpty && !w1 && !w2)
     s!"{w1} {w2}"
   clk.set 1100
   let e3 ← b.pollInput
@@ -66,7 +66,7 @@ def run (check : Check) : IO Unit := do
   let b2 ← Script.wrap inner #[.input #[.key (.char 'z') {}], .idle 5000] { now := clk.get }
   clk.set 0
   let _ ← b2.pollInput
-  check "script idle: a script that ends with `idle` asks for no more frames"
+  check "script idle: a script that ends with an idle step asks for no more frames"
     (!(← b2.frameWanted)) ""
   -- the progress probe on a recorded state
   let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
@@ -77,7 +77,7 @@ def run (check : Check) : IO Unit := do
   let busy ← Probe.probe ask "progress"
   Probe.record (st.modifyDoc fun d => { d with progressLine := none }) (Screen.blank 1 1)
   let idle ← Probe.probe ask "progress"
-  check "parity probe: progress is `line <n>` (1-based) while elaborating, `idle` after"
+  check "parity probe: progress is line <n> (1-based) while elaborating, idle after"
     (busy == "line 42" && idle == "idle") s!"{busy} {idle}"
 
 end ParityHarness

@@ -70,8 +70,8 @@ take_lock() {
   done
   held=1; echo "$owner $$ parity $(date +%s)" > "$lock/owner"
 }
-# loadavg <label>: append the 1-minute load average under <label> to the run's load list.
 loads=()
+# loadavg <label>: append the 1-minute load average under <label> to the run's load list.
 loadavg() { loads+=("$1 $(sysctl -n vm.loadavg | awk '{print $2}')"); }
 # meta: write meta.json (commit, binary, date, the load averages so far).
 meta() {

@@ -137,6 +137,23 @@ test cannot click into another application. On a display without Retina density 
 launchers set the 2× offscreen frame ({ref "arch-gui-render-2x"}[The 2× Offscreen Frame]), so the
 golden images compare at the scale they were recorded at.
 
+# Measuring Against VS Code
+%%%
+tag := "arch-gui-testing-parity"
+%%%
+
+The Feel track's metrics (live resize, scrolling, input to swap, launch, file open, the 500,001-line
+file, the infoview after a cursor move, memory, idle CPU, typing beside a busy machine, elaboration)
+are measured on background instances by `scripts/parity.sh` and set beside the numbers the VS Code
+harness of `tests/parity/vscode/` took on the same Mac and files. Every figure comes from the app's own
+frame trace: a scripted step's input enters at the start of the first frame drawn after its marker
+line, and an `expect` is satisfied by the frame drawn before its `expect ok` line, so latencies are
+exact to a frame while the script keeps the loop drawing. Memory and CPU are sampled from outside over
+the app's process tree, inside an `idle` step. `tests/parity/ideil/parity.py` writes one JSON and one
+table per run and gates the rows that are switched to failing; the acceptance runs its quick set (no
+test project) under the machine-wide timing lock. The wheel stream and the taps go through GLFW's own
+input inside the process (`IDEIL_GUI_INJECT`), the wheel at a fixed rate on a grid of absolute times.
+
 # Modules
 %%%
 tag := "arch-gui-testing-modules"
