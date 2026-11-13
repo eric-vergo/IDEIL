@@ -22,3 +22,10 @@ Preconditions LB1, LB3, PV3, EN9, TR9: markers present. Scratch `/tmp/lb2-*` (bo
 
 - [x] 0. Worktree, symlinks, `.lake` clones; Reference rebuilt in `/tmp/lb2-books` (PASS, 163128 KiB,
       1684 links on 132 pages; forks verso `ea2e2ab3`, subverso `7202fb62`).
+- [x] 1-3. Serve mounts, Docs books and listing, Library rows and Open (`7ceeda8f`); stub module
+      `LeanTests/DocsBooks.lean`; LB3's checks follow decision 86.
+- [x] 4-5. bundle-app.sh books block (LB2 begin/end), `books_problems`, `--no-books`; licence texts,
+      THIRD-PARTY, Credits, Licences chapter; flow `t1b_bundle_books` (t1b.sh `bundle-books`), d4 through the
+      listing.
+- [x] 7. Docs, FEATURES, coverage, ledger, decision file, BUGS QA10-LB201/202, API pages (`d1dfe1a5`..`a0db8cd3`).
+- [ ] 6. Test bundle (`/tmp/lb2-dist-test`), the flow on it, product bundle sizes, main merged.
