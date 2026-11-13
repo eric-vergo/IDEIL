@@ -167,6 +167,14 @@ def notDrawn (c : Cache) (k : ThemeSlot) : Bool :=
         | _ => false
     !ps.any fun p => has p.fg || has p.bg
 
+/-- The terminal's reported colours the designer measures with: the state's in the terminal, none
+in the GUI. -/
+def renditionTerm (s : State) : Option (Array UInt32) :=
+  if s.frontEnd == .terminal then s.termColors? else none
+
+/-- What a figure measured with the terminal's own colours is marked with. -/
+def termMark : String := "measured against your terminal's colours"
+
 /-- A ratio as the list shows it: `4.52`. -/
 def ratioText (r : Float) : String :=
   let n := (r * 100 + 0.5).floor.toUInt64.toNat

@@ -276,6 +276,11 @@ structure State where
   themeSpec : ThemeSpec := ThemeSpec.darkPlus
   /-- Colour depth of the shell (`App.run` detects it; the GUI is truecolour). -/
   caps : Ideil.Term.Ansi.Caps := {}
+  /-- The colours the terminal answered at start-up (`Ideil.Term.ColorQuery`): the default
+  foreground, the default background and the 16 palette entries as palette words, an unanswered
+  entry 0; `none` when nothing was answered (and always in the GUI). The theme designer measures
+  the terminal's own colours against them (`Paint.Pair.ratio`'s `term?`). -/
+  termColors? : Option (Array UInt32) := none
   /-- The theme file's spec, when one was read (the "Custom (theme.conf)" entry). -/
   themeCustom? : Option ThemeSpec := none
   /-- The start theme from `IDEIL_THEME` / the file; `none` = the shell's built-in Dark+. -/

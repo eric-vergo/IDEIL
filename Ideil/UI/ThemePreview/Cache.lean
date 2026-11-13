@@ -142,8 +142,11 @@ structure Cache where
   pairsKeys : UInt64 × UInt64 := (0, 0)
   /-- The pairs' ratios under the edited spec (`Paint.Pair.ratio`), in `pairs` order. -/
   ratios : Array (Option Float) := #[]
-  /-- The spec digest the ratios were scored under. -/
+  /-- The spec digest the ratios were scored under (mixed with the terminal's colours when they
+  were used). -/
   scored : UInt64 := 0
+  /-- Whether some ratio is measured only thanks to the terminal's reported colours. -/
+  termMeasured : Bool := false
   /-- Where the selection paints in the visible scene: the merged boxes of the elements that change
   when it alone is nudged (`Paint.diffBoxes`). -/
   reach : Option (ReachKey × Array Paint.Box) := none
