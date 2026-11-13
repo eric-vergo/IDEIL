@@ -93,6 +93,38 @@ def report (label : String) (ps : Array Phases) : String :=
 
 /-- Prints the phase table for the parity file and a small one. -/
 def bench : IO Unit := do
+  if let some f ← IO.getEnv "FX2_OPEN" then
+    for _ in [0:((← IO.getEnv "FX2_N").bind String.toNat?).getD 3] do
+      let t0 ← IO.monoNanosNow
+      let raw ← Ideil.Rt.IO.readFile f
+      let t1 ← IO.monoNanosNow
+      let crlf ← IO.lazyPure fun _ => Document.detectCrlf raw
+      let t2 ← IO.monoNanosNow
+      let (b, nl) ← IO.lazyPure fun _ => Document.parse (Document.toLf crlf raw)
+      let t3 ← IO.monoNanosNow
+      let (doc, buf) ← Document.load f
+      let t4 ← IO.monoNanosNow
+      let s0 := V1Pixel.guiPx 1440 900 (m := { icons := true })
+      let s0 := { (s0.withChrome (some "on")) with mathPreview := true, mathRender := true }
+      let s ← IO.lazyPure fun _ => (s0.openDoc ({ buf, doc } : EditorDoc).withLang).ensureVisible
+      let t5 ← IO.monoNanosNow
+      let s ← IO.lazyPure fun _ => (update s (.tick 1000)).1
+      let t6 ← IO.monoNanosNow
+      let s ← IO.lazyPure fun _ => s.prepareFrame
+      let t7 ← IO.monoNanosNow
+      let h := VM.Hit.Map.of s
+      let scr ← IO.lazyPure fun _ => screenOf s h.l
+      let n := h.lines.size + scr.cells.size
+      let t8 ← IO.monoNanosNow
+      let scr2 ← IO.lazyPure fun _ => screenOf s h.l
+      let t9 ← IO.monoNanosNow
+      let s1 := { s with docs := #[s.cur], active := 0 }
+      let h1 := VM.Hit.Map.of s1
+      let scr3 ← IO.lazyPure fun _ => screenOf s1 h1.l
+      let t10 ← IO.monoNanosNow
+      IO.println s!"again {(t9 - t8) / 1000} µs, one tab {(t10 - t9) / 1000} µs {scr2.cells.size + scr3.cells.size}"
+      IO.println s!"open: read {(t1 - t0) / 1000} µs, crlf {(t2 - t1) / 1000}, parse {(t3 - t2) / 1000}         ({b.lines.size} {nl}), load {(t4 - t3) / 1000}, openDoc {(t5 - t4) / 1000},         update {(t6 - t5) / 1000}, prepare {(t7 - t6) / 1000}, screen {(t8 - t7) / 1000} ({n % 1})"
+    return
   if (← IO.getEnv "FX2_REC") == some "1" then
     let s := bigState 500000
     for _ in [0:3] do
