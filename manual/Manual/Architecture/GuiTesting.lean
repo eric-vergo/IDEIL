@@ -89,10 +89,10 @@ mouse step at a *named target* is resolved, in the frame it runs, to the centre 
 rectangle ({ref "arch-ui-chrome-targets"}[Named Targets]) and sent as a point event, so the point
 travels the same path through the hit map as a real click; a script naming a target the frame does
 not have fails the run, so a script cannot silently click nothing. `@text:` and `@chrome:` targets
-name the first cell or chrome label showing a text. While steps remain the wrapper asks the loop for a
-frame on every tick, so the frames follow each other at the display's rate; an `idle <ms>` step waits
-without asking, so the loop idles exactly as it does without a script, and idle CPU is measured inside
-such a step or after the last one. The driver of the real window
+name the first cell or chrome label showing a text. While steps remain the wrapper asks the loop for
+a frame on every tick, so the frames follow each other at the display's rate; an `idle <ms>` step
+waits without asking, so the loop idles exactly as it does without a script, and idle CPU is
+measured inside such a step or after the last one. The driver of the real window
 ({name}`IdeilGui.Raylib.driver`) saves the screenshots, performs the resizes and writes the
 geometry and targets files a test with real input reads.
 
@@ -145,14 +145,15 @@ tag := "arch-gui-testing-parity"
 The Feel track's metrics (live resize, scrolling, input to swap, launch, file open, the 500,001-line
 file, the infoview after a cursor move, memory, idle CPU, typing beside a busy machine, elaboration)
 are measured on background instances by `scripts/parity.sh` and set beside the numbers the VS Code
-harness of `tests/parity/vscode/` took on the same Mac and files. Every figure comes from the app's own
-frame trace: a scripted step's input enters at the start of the first frame drawn after its marker
-line, and an `expect` is satisfied by the frame drawn before its `expect ok` line, so latencies are
-exact to a frame while the script keeps the loop drawing. Memory and CPU are sampled from outside over
-the app's process tree, inside an `idle` step. `tests/parity/ideil/parity.py` writes one JSON and one
-table per run and gates the rows that are switched to failing; the acceptance runs its quick set (no
-test project) under the machine-wide timing lock. The wheel stream and the taps go through GLFW's own
-input inside the process (`IDEIL_GUI_INJECT`), the wheel at a fixed rate on a grid of absolute times.
+harness of `tests/parity/vscode/` took on the same Mac and files. Every figure comes from the app's
+own frame trace: a scripted step's input enters at the start of the first frame drawn after its
+marker line, and an `expect` is satisfied by the frame drawn before its `expect ok` line, so
+latencies are exact to a frame while the script keeps the loop drawing. Memory and CPU are sampled
+from outside over the app's process tree, inside an `idle` step. `tests/parity/ideil/parity.py`
+writes one JSON and one table per run and gates the rows that are switched to failing; the
+acceptance runs its quick set (no test project) under the machine-wide timing lock. The wheel stream
+and the taps go through GLFW's own input inside the process (`IDEIL_GUI_INJECT`), the wheel at a
+fixed rate on a grid of absolute times.
 
 # Modules
 %%%

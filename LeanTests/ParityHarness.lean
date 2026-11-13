@@ -52,8 +52,8 @@ def run (check : Check) : IO Unit := do
   clk.set 600
   let e2 ← b.pollInput
   let w2 ← b.frameWanted
-  check "script idle: no frame is wanted while an idle step runs" (e1.isEmpty && e2.isEmpty && !w1 && !w2)
-    s!"{w1} {w2}"
+  check "script idle: no frame is wanted while an idle step runs"
+    (e1.isEmpty && e2.isEmpty && !w1 && !w2) s!"{w1} {w2}"
   clk.set 1100
   let e3 ← b.pollInput
   let w3 ← b.frameWanted
@@ -71,7 +71,8 @@ def run (check : Check) : IO Unit := do
   -- the progress probe on a recorded state
   let st := { (V3Chrome.guiDocs 1440 900 #["/w/a.lean"]) with pxGeom := none }
   let ask : Nat → String → String → IO Unit := fun _ _ _ => pure ()
-  let some sh ← IdeilGui.step (Stub.backend r) {} { st } | check "parity probe shell" false ""
+  let some sh ← IdeilGui.step (Stub.backend r) {} { st }
+    | check "parity probe shell" false ""
   let st := sh.st
   Probe.record (st.modifyDoc fun d => { d with progressLine := some 41 }) (Screen.blank 1 1)
   let busy ← Probe.probe ask "progress"
