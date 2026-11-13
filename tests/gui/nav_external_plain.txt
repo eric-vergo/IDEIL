@@ -1,0 +1,43 @@
+# Navigation over the external engine on the plain route (scripts/gui-smoke.sh flow nav_external): gui-drive.sh runs a
+# hidden ideil-gui on Oldtc/Nav.lean of a built copy of tests/fixtures/oldtc (Lean 4.34.1: the editor runs the
+# external engine, that toolchain's plain `lean --server`). Each step is checked by an `expect` on the editor's state:
+# the hover of `Oldtc.Pair`, Go to Definition into Outline.lean and Go Back, Find All References (the uses in
+# Outline.lean too), the quick fixes of `exact?` (Lean's `Try this`), the completion list, and the scratchpad saying
+# what it needs on this route.
+resize 120 36
+expect 180000 engine ~ external ✓
+key C-g
+type 6:15
+key Enter
+expect cursor = 6:15
+key s-k
+key s-i
+expect 20000 hovertext ~ Pair
+shot nav_plain_hover.png
+key Esc
+key F12
+expect 20000 tab = Outline.lean
+expect cursor = 5:11
+key C--
+expect 20000 tab = Nav.lean
+key S-F12
+expect 20000 refs ~ Outline.lean
+expect refs ~ Nav.lean:6:
+shot nav_plain_refs.png
+key Esc
+key C-g
+type 4:9
+key Enter
+key C-.
+expect 30000 chrome ~ Try this: exact
+shot nav_plain_quickfix.png
+key Esc
+key C-End
+key Enter
+key Enter
+type #check Oldtc.pair_
+key C-Space
+expect 20000 chrome ~ { fst := a, snd := b }.fst = a
+shot nav_plain_completion.png
+key Esc
+quit

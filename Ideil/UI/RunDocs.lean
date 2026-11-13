@@ -58,12 +58,9 @@ def urlFor (s : State) (loc : UILocation) (name : String) : Option String :=
   m?.map (DocsUrl.urlOf (baseOf s) · name)
 
 /-- Go: Open Documentation: ask the engine about the identifier at the cursor (a `NavKind.docs`
-request in `navReq?`); refused with the external engine, on a read-only tab and off an
-identifier. -/
+request in `navReq?`); refused on a read-only tab and off an identifier. -/
 def openDocs (s : State) : State × Array Cmd :=
-  if s.engineLabel.startsWith "external" then
-    s.say "Not available with the external engine"
-  else if s.readOnly then s.say "No engine for this file (read-only)"
+  if s.readOnly then s.say "No engine for this file (read-only)"
   else if (wordAt s s.buf.cur).isEmpty then s.say noIdentMsg
   else
     ({ s with navReq? := some

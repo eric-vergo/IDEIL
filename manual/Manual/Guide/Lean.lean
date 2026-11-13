@@ -362,10 +362,15 @@ IDEiL has three ways to run Lean, the *engines*:
 
 : External
 
-  The toolchain's own `lean --server`, spoken to over the language server protocol as other
-  editors do. It gives diagnostics, goals and the outline; hovers, go to definition,
-  references, rename, completion, code actions, the scratchpad and the audit answer `Not
-  available with the external engine`.
+  The project toolchain's own Lean language server (`lean --server`, with lean-beam's plugin on
+  Lean 4.36 and newer), spoken to over the language server protocol as VS Code does. It gives
+  diagnostics, goals, the outline, hovers, go to definition, references across the project's
+  built files, rename in the file, completion, the server's code actions and semantic
+  highlighting; with lean-beam also `Try exact? here` and the scratchpad. When the project's
+  server does not answer one of these (an old Lean version), IDEiL says so once on the message
+  line and leaves that feature off for the project. The declaration marks, the kernel check, the
+  lean4lean replay, the Comparator audit and the hovers inside the goals need IDEiL's own engines
+  (a project on Lean 4.35.0).
 
 What each engine provides:
 
@@ -381,11 +386,11 @@ What each engine provides:
 * * Hovers, go to definition, references, rename, completion
   * yes
   * yes
-  * no
+  * yes
 * * Code actions (`Try this:`, `Try exact? here`, unused variables, Lean's providers)
   * yes
   * yes
-  * no
+  * Lean's providers; `Try exact? here` with lean-beam
 * * Lean's fix for an unknown identifier (add the missing import)
   * no
   * no
@@ -394,7 +399,11 @@ What each engine provides:
   * yes
   * yes
   * no
-* * The scratchpad and the Comparator audit
+* * The scratchpad
+  * yes
+  * yes
+  * with lean-beam (each command on its own)
+* * The Comparator audit
   * yes
   * yes
   * no
@@ -406,8 +415,8 @@ What each engine provides:
 
 Lean's fix for an unknown identifier needs the index of the project's modules that Lean's
 language server keeps for its editors; the supervised and embedded engines run the elaborator
-without that server, so they do not offer it, and the external engine does not pass code actions
-on.
+without that server, so they do not offer it; the external engine passes on the code actions the
+project's server offers.
 
 Choose the engine with `IDEIL_ENGINE=supervised|embedded|external|off` in the environment, or
 `--engine` on the command line (see {ref "environment"}[Environment Variables]); `off` opens files

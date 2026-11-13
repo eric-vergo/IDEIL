@@ -6,6 +6,7 @@ import Ideil.Engine
 import Ideil.Project.Setup
 import Ideil.Engine.SrcPath
 import Ideil.Engine.Beam
+import Ideil.Engine.External.Nav
 
 /-!
 # Project-aware engine creation
@@ -26,7 +27,9 @@ CLI so both resolve a Lake package's imports the same way:
 
   On the `beam` and `plain` routes the server gets Lake's search paths (`LEAN_PATH`,
   `LEAN_SRC_PATH`, from one `lake env printenv`: `lakeEnv`), as `lake serve` gives them to the
-  server under VS Code; its file workers run `lake setup-file` themselves.
+  server under VS Code; its file workers run `lake setup-file` themselves. On every route the
+  engine answers the navigation requests Lean's server has (`Ideil.Engine.External.Nav`), and on
+  `beam` lean-beam's own (`Ideil.Engine.Beam.extend`).
 * **embedded**: `Ideil.Project.startSetup` (Lake subprocess, cached) gives the
   `.olean` roots, passed as `Embedded.create (searchPath := …)`; the sysroot
   stays on the path. Lake's `LEAN_SRC_PATH` (or the root and `.lake/packages/*`)
@@ -155,8 +158,8 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     -- a loose file: IDEiL's own toolchain by full path, never elan's default channel (which
     -- can mean the network); `lean` from PATH only when that toolchain is not found
     let (lean, warning?) ← ownLean
-    return (← Engine.External.create (cwd := some (← fileDir file))
-      (goalTimeoutMs := goalTimeoutMs) (leanCmd := lean), { warning? })
+    let st ← Engine.External.start { cwd := some (← fileDir file), goalTimeoutMs, leanCmd := lean }
+    return (Engine.External.Nav.extend st (Engine.External.engineOf st), { warning? })
   | some ws =>
     let r ← route ws
     let tag := ws.foreignToolchain?.map Workspace.shortToolchain
@@ -184,9 +187,9 @@ def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     let env ← match r with
       | .beam .. | .plain _ => if miss.isEmpty then lakeServerEnv ws else pure #[]
       | _ => pure #[]
-    let st ← Engine.External.start
-      { leanCmd := lean, serverArgs := args, cwd := some cwd, env, goalTimeoutMs, label }
-    let eng := Engine.External.engineOf st
+    let st ← Engine.External.start { leanCmd := lean, serverArgs := args, cwd := some cwd, env,
+                                     goalTimeoutMs, label, toolchain := tag.getD "" }
+    let eng := Engine.External.Nav.extend st (Engine.External.engineOf st)
     let eng := match r with
       | .beam .. => Engine.Beam.extend st eng
       | _ => eng
