@@ -106,8 +106,8 @@ def run (check : Check) : IO Unit := do
       ((← w2.blueprint?).any (·.mainFile == w2.root / "VbpMain.lean")) ""
     let w3 ← mkWs (tmp / "dir")
     IO.FS.createDirAll (w3.root / "blueprint")
-    check "B1 blueprint?: blueprint/ directory"
-      ((← w3.blueprint?).any (·.mainFile == w3.root / "blueprint")) ""
+    check "B1 blueprint?: a blueprint/ directory alone is none (it may be LaTeX)"
+      ((← w3.blueprint?).isNone) ""
     let w4 ← mkWs (tmp / "manifest")
     IO.FS.writeFile (w4.root / "lake-manifest.json")
       "{\"packages\": [{\"name\": \"VersoBlueprint\", \"url\": \"x\"}]}\n"

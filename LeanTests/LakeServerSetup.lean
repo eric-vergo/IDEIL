@@ -6,6 +6,7 @@ import Ideil.Engine.Embedded.Plugins
 import Ideil.Engine.Worker
 import Ideil.Project.Engines
 import LeanTests.LakeReuse
+import LeanTests.NotBuiltImports
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 
@@ -25,6 +26,8 @@ file with what `lake setup-file` reports for it; these checks hold IDEiL's engin
    file whose answer lists a plugin is elaborated without it, cleanly, by a static worker.
 3. **The lookup's threads** (`threads`): Lake's lookups run with `LEAN_NUM_THREADS` at
    `lookupThreads` unless it is set.
+4. **Imports not built** (`LeanTests.NotBuiltImports`): the warning names the first unbuilt module
+   and the command that builds it, early and late.
 -/
 
 namespace LeanTests.LakeServerSetup
@@ -206,5 +209,7 @@ def run (check : Check) : IO Unit := do
   options check
   plugins check
   threads check
+  -- the "imports not built" warning: the module and the command (LeanTests/NotBuiltImports.lean)
+  LeanTests.NotBuiltImports.run check
 
 end LeanTests.LakeServerSetup
