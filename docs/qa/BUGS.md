@@ -750,7 +750,7 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|
-| S-10 | P2 | **fixed (TR14, `38f5a342`)**. Bidirectional controls and invisible characters are shown as they are: text under review can read differently from what Lean reads (Trojan Source); the terminal UI also sends them to the terminal, which gives them no width, so the rest of the row shifts | open `tests/fixtures/bidi.lean` in either UI | each shows as a visible marker in its own cell; the file has a Problems entry (VS Code's `editor.unicodeHighlight`, `editor.renderControlCharacters`) | the controls reorder or vanish; zero-width characters take no cell; no Problems entry | `LeanTests/InvisibleChars.lean` `behaviour` fails on `e5c2be6d`; `tests/scenarios/112_bidi_markers.txt`; `tests/gui/t1b.sh bidi` |
+| S-10 | P2 | **fixed (TR14, `38f5a342`)**. Bidirectional controls and invisible characters are shown as they are: text under review can read differently from what Lean reads (Trojan Source); the terminal UI also sends them to the terminal, which gives them no width, so the rest of the row shifts | open `tests/fixtures/bidi.lean` in either UI | each shows as a visible marker in its own cell; the file has a Problems entry (VS Code's `editor.unicodeHighlight`, `editor.renderControlCharacters`) | the controls reorder or vanish; zero-width characters take no cell; no Problems entry | `LeanTests/InvisibleChars.lean` `behaviour` fails on `e5c2be6d`; `tests/scenarios/113_bidi_markers.txt`; `tests/gui/t1b.sh bidi` |
 <!-- TR14 end -->
 
 ## Round 7: FE1 (QA10-FE1, found by the frame trace)
