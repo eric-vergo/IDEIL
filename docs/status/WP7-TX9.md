@@ -34,4 +34,13 @@ Branch `wt-tx9` in `../IDEIL-wt-tx9`, from `e5c2be6d`. Model: Opus.
       in commented-out code (`GeneralMeromorphic.lean` lines 29, 68, 131, `-- (statement := /--`):
       1,598 + 5 − 3 = 1,600. Per file, the lexer's count equals the count of both forms everywhere but
       `GeneralMeromorphic.lean` (1 against 4, the 3 commented lines)
-- [ ] 5. Docs, gates, quick QA, merge
+- [x] 5. Docs: decision `docs/decisions/WP7-TX9-attribute-comments.md`, Lang chapter, BUGS rows
+      QA10-TX901/902; `api-coverage --update`; style PASS
+- [x] 6. Quick QA before the merge (load 60-70): every stage ok but `engine-unit` (B6 `evalScratch`
+      times out at the 5 s scratch budget: "file still elaborating"); the same binary passed 354/0
+      re-run alone later, and main's binary passed at the same load: load, not this change
+- [x] 7. Main (`84f44692`) merged (no file of this package touched); `lake build --wfail` and the
+      three test executables built; `ideil-gui-test` 20/20 of this module's checks pass
+- [ ] 8. Quick QA after the merge: at load 110-123 the run ended FAIL on timing checks and timeouts
+      only (unit: 50k first frame, 2 MB paste; gui-test: R6M1/R6M2 keystroke frame; engine-unit,
+      pty, docs: timeout 124); pty and docs re-run alone
