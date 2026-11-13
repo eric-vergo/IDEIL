@@ -437,6 +437,9 @@ pending	Generated blueprint site for a project without a Verso blueprint	bluepri
 pending	Generated blueprint site freshness	blueprint-generated-site
 pending	Generated blueprint site behind workspace trust	blueprint-generated-site
 pending	Verso blueprint freshness with the Project Stats page	blueprint-freshness
+pending	leanblueprint folders recognised	blueprint-generated-site
+pending	A failed build or blueprint run whose output has no parsed error	lake-build
+pending	"imports not built" names the first unbuilt import	lake-build
 setting	IDEIL_BLUEPRINT_GENERATOR	blueprint-generated-site
 setting	IDEIL_CODE_SITE_TIMEOUT_MS	blueprint-generated-site
 # BP4 end
