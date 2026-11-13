@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Ideil.UI.App
 import Ideil.UI.Scene
+import Ideil.UI.Paint.Pairs
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -235,8 +236,8 @@ frame preparing it again would. The scene library sits below the reducer's top s
 (`update`): commands go through `Command.run`, so the step that will refresh the
 designer's preview can import it.
 
-The scenes' identities, sizes and a rectangle type ({name}`Ideil.UI.Paint.Box`) live in
-{name}`Ideil.UI.Scene.Id`'s module, which imports no `State`, so the designer's state can hold them;
+The scenes' identities and sizes live in {name}`Ideil.UI.Scene.Id`'s module, which imports no
+`State`, so the designer's state can hold them (and so can the provenance types, below);
 `Screen` has no equality, and {name}`Ideil.UI.Scene.frameDigest` and
 {name}`Ideil.UI.Scene.sameFrame` compare frames. {name}`Ideil.UI.Scene.regionsOf` names the regions
 of a laid-out state, largest first (the cards and panes, every text line of the editor, then the
@@ -254,6 +255,45 @@ are where every region it exists for is present and inside the window, per axis:
 needs 613 points at a height of 900 and 183 at a width of 1440, 100 × 13 cells in the terminal
 (where the explorer needs 100 columns). The point layout hides no pane for lack of room, so in a
 narrower window the panes run past the right edge rather than the explorer closing.
+
+# Paint Provenance
+%%%
+tag := "arch-ui-themes-provenance"
+%%%
+
+What paints each element of a scene is read from the app's own drawing code, never from a second
+copy of its rules: the scene is drawn three times and the frames are compared element by element
+(cells and pixel-chrome ops, never pixels). The *value probe* ({name}`Ideil.UI.Paint.valueProbe`)
+gives every explicit `.rgb` slot channel a unique code colour and keeps every `.default`,
+palette-relative colour and flag; the *owner probe* ({name}`Ideil.UI.Paint.ownerProbe`) codes every
+slot channel. The codes ({name}`Ideil.UI.Paint.codes`) lie on a coarse lattice away from every
+constant the painters draw, no two of them mix to a third under the tab hover tint, and a code of a
+channel the drawing code tests for light or dark ({name}`Ideil.UI.Paint.sideSites`) answers the
+test as the real colour does, so the probe frames have the real frame's shape: the same glyphs,
+flags, op geometry, text and tiles ({name}`Ideil.UI.Paint.shapeError?`).
+
+{name}`Ideil.UI.Paint.decode` names the value that is drawn ({name}`Ideil.UI.Paint.Source`): a code
+decodes to its slot channel and is accepted only if the real value of that channel, resolved as the
+GUI backend resolves it, reproduces the real element (substitution); otherwise the element is a
+known site ({name}`Ideil.UI.Paint.KnownSite`: the tab hover tint, the hover's lightened band, the
+scroll slider's unblend, translucent ops, shadows, constants, the terminal program's colours). In
+the GUI the colours are resolved with the backend's palette, which lives in the UI core for this
+({name}`Ideil.UI.ThemePalette.ofTheme`, {name}`Ideil.Term.Screen.resolve`); the terminal compares
+colours as they are, its own palette unknown. {name}`Ideil.UI.Paint.decodeOwners` names the owner,
+the first slot the drawing code consulted, whose edit takes the element over: on Dark 2026 an
+identifier is drawn as `editor.text` and owned by `token.ident`; in the GUI the status band is the
+window shell, `chrome.titleBar`. The result is a {name}`Ideil.UI.Paint.SlotMap`: what paints a point
+or a cell, the regions a slot owns, and the foreground/background pairs the scene really draws
+({name}`Ideil.UI.Paint.SlotMap.pairs`), whose contrast is computed from their provenance under the
+current spec ({name}`Ideil.UI.Paint.Pair.ratio`), so a colour edit that changes neither probe key
+({name}`Ideil.UI.Paint.valueKey`, {name}`Ideil.UI.Paint.ownerKey`) re-scores every pair without
+drawing. Where an edit of a slot shows is measured, not read from owners: the scene is drawn with
+that slot alone nudged ({name}`Ideil.UI.Paint.nudge`) and diffed ({name}`Ideil.UI.Paint.diffBoxes`).
+
+The editor's information diagnostic recolours the cells whose foreground no earlier layer set (no
+token colour, abbreviation or formula error), by where the colour came from rather than by
+comparing it with the editor text's, so a token coloured exactly as the text keeps its colour and
+the decode's substitution holds on every theme.
 
 # Testing
 %%%
@@ -275,7 +315,17 @@ that each one builds twice to the same frame in both front ends, the reference s
 inside the host rectangle, every minimum size against its neighbour below, that re-theming a
 built scene equals preparing it again for several presets, that the terminal scene draws all
 sixteen ANSI foregrounds, that every scene renders at 80 × 24, and that the import closures of
-the scene identities and of the colour picker hold no `State` module.
+the scene identities and of the colour picker hold no `State` module. For provenance it checks, on
+the ten scenes and the hit-path matrix's whole windows, in the GUI with and without pixel chrome
+and in the terminal: that the probe frames keep the real frame's shape, that every attributed
+element passes substitution and everything else is a known site, that every element drawn in a
+kept default or ANSI colour has an owner, that an element a slot owns changes when that slot alone
+is nudged, that the elements a nudge changes are exactly those the value map gives that slot, that
+the slots measured as drawn are `ThemeSlot.drawnIn`'s (apart from a table of states no scene
+shows), that the terminal at 256 and 16 colours shows the quantised slot colours, that a pair's
+ratio from provenance equals a fresh render's, and that every preset's frames are unchanged by the
+information recolour (`tests/th/frame-digests.txt`). The quick run takes the record's quick-gate
+presets; `scripts/accept.sh` runs every preset.
 
 # Modules
 %%%
@@ -311,6 +361,12 @@ tag := "arch-ui-themes-modules"
   {api}`Ideil.UI.Scene.Markdown`
 
   One builder per scene.
+
+: {api}`Ideil.UI.Paint.Types`, {api}`Ideil.UI.Paint.Probe`, {api}`Ideil.UI.Paint.Decode`,
+  {api}`Ideil.UI.Paint.Pairs`, {api}`Ideil.UI.ThemePalette`
+
+  Paint provenance: the types the designer's state holds (no `State`), the probe specs and their
+  codes, the decode, the owner column and the reach, the pairs and their ratios; the GUI palette.
 
 : {api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`
 

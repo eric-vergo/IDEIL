@@ -136,6 +136,14 @@ def main : IO UInt32 := do
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
+  -- TH14 begin
+  -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (scripts/accept.sh's th-provenance row)
+  if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
+    ThProv.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- TH14 end
   let red : Style := { fg := Color.red }
   -- 1. runs of equal style are merged; eol fills the rest of the row
   let scr := ((Screen.blank 10 2).putStr 0 0 "abc" red).putStr 0 3 "de"

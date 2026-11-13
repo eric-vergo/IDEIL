@@ -237,7 +237,8 @@ def drawnElems (m : Paint.SlotMap) : Array Nat :=
   (Array.range m.paints.size).filter (relevant m)
 
 /-- The probe's frame with slot channels `chs` alone nudged, and its palette. -/
-def Probed.nudged (p : Probed) (chs : Array (ThemeSlot × Paint.Channel)) : Screen × Array UInt32 :=
+def Probed.nudged (p : Probed) (chs : Array (ThemeSlot × Paint.Channel)) :
+    Screen × Array UInt32 :=
   let (_, scr, pal) := renderWith p.fe p.base (Paint.nudgeAll p.sp chs)
   (scr, pal)
 
@@ -357,7 +358,8 @@ def agreementFailures (p : Probed) : Array String := Id.run do
     | .slot k ch, .slot k' ch' =>
       let v := chValue p.sp k' ch'
       let ok := (k, ch) == (k', ch') || !Paint.isRgb v
-      if !ok && out.size < 6 then out := out.push s!"el {i} drawn {chKey (k, ch)} owner {chKey (k', ch')}"
+      if !ok && out.size < 6 then
+        out := out.push s!"el {i} drawn {chKey (k, ch)} owner {chKey (k', ch')}"
     | _, _ => pure ()
   return out
 
@@ -544,7 +546,8 @@ def hexDigit? (c : Char) : Option Nat :=
 /-- A decimal or `0x` hexadecimal literal's value. -/
 def parseNum (t : String) : Option Nat :=
   if t.startsWith "0x" then
-    (t.drop 2).toString.foldl (fun acc c => do let a ← acc; let d ← hexDigit? c; pure (a * 16 + d))
+    (t.drop 2).toString.foldl
+      (fun acc c => do let a ← acc; let d ← hexDigit? c; pure (a * 16 + d))
       (some 0)
   else t.toNat?
 
@@ -563,7 +566,8 @@ def sourceLiterals : IO (Array Nat) := do
         let toks := (part.splitOn " ").take 3 |>.map fun t =>
           (t.takeWhile fun c => c.isAlphanum).toString
         match toks.map parseNum with
-        | [some r, some g, some b] => if r < 256 && g < 256 && b < 256 then out := out.push (Paint.pack r g b)
+        | [some r, some g, some b] =>
+          if r < 256 && g < 256 && b < 256 then out := out.push (Paint.pack r g b)
         | some v :: _ => if (toks.head?.getD "").length == 8 then out := out.push v
         | _ => pure ()
   return out
@@ -587,14 +591,16 @@ def runCodes (ck : Check) : IO Unit := do
   let scr : Screen := { (Screen.blank 2 1) with
     chrome := #[.text 0 0 "x" 12 .default, .rect 0 0 4 4 .default, .icon 1 0 0 8 (.std 1)],
     decos := #[.hline 0 0 1 .bottom .default] }
-  let scr := (scr.set 0 0 { ch := 'a' }).set 0 1 { ch := 'b', style := { fg := .std 2, reverse := true } }
+  let scr :=
+    (scr.set 0 0 { ch := 'a' }).set 0 1 { ch := 'b', style := { fg := .std 2, reverse := true } }
   let r := scr.resolve pal
   let word (c : Color) (d : Nat) := ThemePalette.rgbOf (ThemePalette.wordIn pal c d)
   let rgbC (c : Ideil.Core.Color.Rgb) : Color := .rgb c.r c.g c.b
   ck "TH14: Screen.resolve makes every colour rgb as the backend draws it, reverse swapped"
     ((r.get 0 0).style == { fg := rgbC (word .default 0), bg := rgbC (word .default 1) } &&
       (r.get 0 1).style == { fg := rgbC (word .default 1), bg := rgbC (word (.std 2) 0) } &&
-      r.chrome == #[.text 0 0 "x" 12 (rgbC (word .default 0)), .rect 0 0 4 4 (rgbC (word .default 1)),
+      r.chrome == #[.text 0 0 "x" 12 (rgbC (word .default 0)),
+        .rect 0 0 4 4 (rgbC (word .default 1)),
         .icon 1 0 0 8 (rgbC (word (.std 1) 0))] &&
       r.decos == #[.hline 0 0 1 .bottom (rgbC (word .default 3))]) s!"{repr (r.get 0 1)}"
   let inv := scr.resolve pal fun c => ⟨255 - c.r, 255 - c.g, 255 - c.b⟩
@@ -650,7 +656,8 @@ def runCodes (ck : Check) : IO Unit := do
     (let sp := ThemeSpec.dark2026
      let sp' := sp.set .tokKeyword { sp.get .tokKeyword with fg := .default }
      ownerKey sp {} == ownerKey sp' {} && valueKey sp {} != valueKey sp' {} &&
-       valueKey sp {} == valueKey (sp.set .tokKeyword { sp.get .tokKeyword with fg := .rgb 1 2 3 }) {})
+       valueKey sp {} ==
+         valueKey (sp.set .tokKeyword { sp.get .tokKeyword with fg := .rgb 1 2 3 }) {})
     ""
 
 open Ideil.UI.Paint in
@@ -681,7 +688,8 @@ def runTests (ck : Check) (ps reach : Array Probed) (tag : String) (full : Bool)
     let drawn := measuredReach (reach.filter fun p => p.fe == fe && p.err.isNone)
     let diff := (Array.range ThemeSlot.all.size).filterMap fun i =>
       let sl := ThemeSlot.all[i]!
-      let known := reachExceptions.any fun (k, f, m, _) => k == sl && f.contains fe && m == drawn[i]!
+      let known := reachExceptions.any fun (k, f, m, _) =>
+        k == sl && f.contains fe && m == drawn[i]!
       if sl.drawnIn fe == drawn[i]! || known then none
       else some s!"{sl.key} {if drawn[i]! then "reached" else "not reached"}"
     ckList ck s!"TH14 8.2.1: drawnIn {feName fe} equals the measured reach, apart from the known \
@@ -693,7 +701,9 @@ def runTests (ck : Check) (ps reach : Array Probed) (tag : String) (full : Bool)
   let mut swaps := 0
   for p in deep do
     if p.err.isSome then continue
-    for caps in [({ truecolor := false, colors := 256 } : Ansi.Caps), { truecolor := false, colors := 16 }] do
+    let depths : List Ansi.Caps :=
+      [{ truecolor := false, colors := 256 }, { truecolor := false, colors := 16 }]
+    for caps in depths do
       let (f, n) := depthFailures p caps
       fails := fails ++ f.map (s!"{p.label} {caps.colors}: " ++ ·)
       swaps := swaps + n
@@ -712,7 +722,8 @@ def textAt? (scr : Screen) (t : String) : Option (Nat × Nat) := Id.run do
     let row := scr.cells[r]!
     let cs := t.toList
     for c in [0:row.size] do
-      if c + cs.length ≤ row.size && (List.range cs.length).all fun i => row[c + i]!.ch == cs[i]! then
+      if c + cs.length ≤ row.size &&
+          (List.range cs.length).all fun i => row[c + i]!.ch == cs[i]! then
         return some (r, c)
   return none
 
@@ -741,7 +752,8 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
       (surf.any fun mk => mk.bg.owner == .slot .titleBar .bg && mk.bg.drawn == .slot .titleBar .bg)
       s!"{(surf.map fun mk => paintStr mk.bg).getD "none"}"
     ck "TH14: Dark+ GUI: the status bar's text is owned and drawn by chrome.status.fg"
-      (text.any fun mk => mk.fg?.any fun f => f.owner == .slot .status .fg && f.drawn == .slot .status .fg)
+      (text.any fun mk => mk.fg?.any fun f =>
+        f.owner == .slot .status .fg && f.drawn == .slot .status .fg)
       s!"{(text.bind (·.fg?) |>.map paintStr).getD "none"}"
   -- darkPlus in the terminal: the bar's background
   if let some p := find? ps "workbench" "darkPlus" .terminal then
@@ -758,7 +770,8 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
     let at? := (textAt? p.real "(name :").map fun (r, c) => (r, c + 1)
     let mk := at?.bind fun (r, c) => p.map.atCell? c r
     ck "TH14: Dark 2026: an identifier is owned by token.ident and drawn as editor.text"
-      (mk.any fun mk => mk.fg?.any fun f => f.owner == .slot .tokIdent .fg && f.drawn == .slot .editor .fg)
+      (mk.any fun mk => mk.fg?.any fun f =>
+        f.owner == .slot .tokIdent .fg && f.drawn == .slot .editor .fg)
       s!"{(mk.bind (·.fg?) |>.map paintStr).getD "none"}"
     -- the reach of editor.text
     let (nscr, npal) := p.nudged #[(.editor, .fg)]
@@ -801,7 +814,8 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
     let scored := pairs.filter fun pr => (pr.ratio edit fresh.pal).isSome
     ck s!"TH14: every pair's ratio from provenance equals the fresh render's after a colour edit \
         ({scored.size} of {pairs.size} pairs)"
-      (keys && fresh.err.isNone && bad.isEmpty && scored.size * 2 > pairs.size) s!"{bad.size} differ"
+      (keys && fresh.err.isNone && bad.isEmpty && scored.size * 2 > pairs.size)
+      s!"{bad.size} differ"
   -- the Dark+ tab hover pill
   match windowScenes.find? fun (fe, n, _) => fe == .gui && n == "hover-tab" with
   | some (_, n, st) =>
@@ -912,7 +926,8 @@ def runTiming (ck : Check) : IO Unit := do
     ck "TH14: probe timing (not comparable above load 33)" true ""
   else
     IO.println s!"TH14 timing: {line}"
-    ck "TH14: real + value probe + decode p95 ≤ 10 ms; owner job p95 ≤ 10 ms" (a.2 ≤ 10 && b.2 ≤ 10)
+    ck "TH14: real + value probe + decode p95 ≤ 10 ms; owner job p95 ≤ 10 ms"
+      (a.2 ≤ 10 && b.2 ≤ 10)
       line
 
 /-! ## Running -/

@@ -93,10 +93,12 @@ a small C or Objective-C file:
 tag := "arch-gui-render-palette"
 %%%
 
-Colours are resolved in Lean. {name}`IdeilGui.Palette.ofTheme` takes twenty words from the theme
-(the default text and background, which is also the window's clear colour, the cursor, the
+Colours are resolved in Lean. {name}`Ideil.UI.ThemePalette.ofTheme` takes twenty words from the
+theme (the default text and background, which is also the window's clear colour, the cursor, the
 decoration line, and the sixteen ANSI colours), and `present` sends them when they change; a role
-the theme leaves at the terminal's default falls back to a built-in constant.
+the theme leaves at the terminal's default falls back to a built-in constant. The palette is
+defined in the UI core so that the theme designer resolves a frame as the backend draws it
+({name}`Ideil.Term.Screen.resolve`); `IdeilGui.Palette` re-exports it for the shell.
 
 The window keeps the native macOS title bar, made transparent and full-size, so that IDEiL's own
 32-point title row is drawn under the traffic lights. A press on that row is decided in
@@ -216,7 +218,7 @@ tag := "arch-gui-render-modules"
 
 : {api}`IdeilGui.Palette`
 
-  The backend's colours from the theme.
+  The backend's colours from the theme (re-exported from `Ideil.UI.ThemePalette`).
 
 : {api}`IdeilGui.Keys`, {api}`IdeilGui.Mouse`
 

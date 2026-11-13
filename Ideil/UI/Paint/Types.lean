@@ -46,7 +46,8 @@ def Box.isEmpty (b : Box) : Bool := b.w == 0 || b.h == 0
 def Box.inside (b : Box) (w h : Nat) : Bool := b.x + b.w ≤ w && b.y + b.h ≤ h
 
 /-- Whether the place `(x, y)` is inside the box. -/
-def Box.contains (b : Box) (x y : Nat) : Bool := b.x ≤ x && x < b.x + b.w && b.y ≤ y && y < b.y + b.h
+def Box.contains (b : Box) (x y : Nat) : Bool :=
+  b.x ≤ x && x < b.x + b.w && b.y ≤ y && y < b.y + b.h
 
 /-- Whether `a` covers all of `b`. -/
 def Box.covers (a b : Box) : Bool :=

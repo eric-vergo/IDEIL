@@ -880,6 +880,14 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TH3-01 | P3 | **open (for the slot metadata, `Ideil/UI/ThemeSlot.lean`, and the Check page)**. The two shadows `chrome.scrollbarShadow` and `chrome.widgetShadow` are declared as marks on the editor (3:1), but a shadow lies on the background's dark side, where nothing reaches 3:1 below a dark background: every dark theme, IDEiL Dark included, shows them as contrast failures | `ThemeRules.failures ThemeSpec.ideilDark` | no failure for a shadow (a shadow is not a mark that has to be read), or a declared pair that can be met | `chrome.scrollbarShadow on editor.text 1.12 < 3`, `chrome.widgetShadow on editor.text 1.12 < 3` (IDEiL Light: 1.03) | `LeanTests/ThRecipe.lean` (`shadows`, listed and left out of the zero-failure check) |
 <!-- TH3 end -->
+<!-- TH14 begin -->
+
+## Round 7: paint provenance (TH14)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH14-01 | P2 | **fixed (TH14: `Ideil/UI/View/Editor.lean`, the information recolour by provenance)**. Under an information diagnostic, a token whose colour equals the editor text's (a theme that colours `#eval` or keywords like the text, or an imported VS Code theme that does) lost its colour to the information colour, because the recolour compared the cell's colour with the editor text's instead of asking whether a token had set it | Dark 2026 with `token.hashCommand` set to `editor.text`'s colour; the theme designer's workbench scene; the `#eval` under its information diagnostic | `#eval` keeps the command keyword's colour, as it does with any other colour | `#eval` drawn in the information colour (`#59A4F9`) | `ThProv: TH14: a keyword coloured as the editor text keeps its colour under an information diagnostic` fails on the parent `a48e9fd4`, passes on the branch; every preset's frames unchanged (`tests/th/frame-digests.txt`, 300 frames) |
+<!-- TH14 end -->
 
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)

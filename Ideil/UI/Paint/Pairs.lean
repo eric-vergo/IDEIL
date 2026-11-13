@@ -83,7 +83,8 @@ def SlotMap.pairs (m : SlotMap) (scene : Scene.Id) (names : Array (Box × String
                  elems := if first then (fe, be) else p.elems }
     | none =>
       idx := idx.insert k ((idx.getD k #[]).push out.size)
-      out := out.push { fg, bg, role, scene, place := b, where_ := "", count := 1, elems := (fe, be) }
+      out := out.push
+        { fg, bg, role, scene, place := b, where_ := "", count := 1, elems := (fe, be) }
   return out.map fun p => { p with where_ := regionName names p.place }
 
 /-! ## Contrast from provenance -/
@@ -105,7 +106,9 @@ def colorRgb? (pal : Array UInt32) (term? : Option (Array UInt32)) (c : Color) (
   match c with
   | .rgb r g b => some ⟨r, g, b⟩
   | .idx n =>
-    if n ≥ 16 then let (r, g, b) := Ansi.idxRgb (n % 256); some ⟨r.toUInt8, g.toUInt8, b.toUInt8⟩
+    if n ≥ 16 then
+      let (r, g, b) := Ansi.idxRgb (n % 256)
+      some ⟨r.toUInt8, g.toUInt8, b.toUInt8⟩
     else term?.bind fun t => t[2 + n]?.map ThemePalette.rgbOf
   | .std n => term?.bind fun t => t[2 + n % 8]?.map ThemePalette.rgbOf
   | .bright n => term?.bind fun t => t[10 + n % 8]?.map ThemePalette.rgbOf

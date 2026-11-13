@@ -113,7 +113,8 @@ def sameOpShape (a b : ChromeOp) : Bool :=
     cp == cp' && x == x' && y == y' && sz == sz' && al == al'
   | .shadow x y w h _ r bl al, .shadow x' y' w' h' _ r' bl' al' =>
     x == x' && y == y' && w == w' && h == h' && r == r' && bl == bl' && al == al'
-  | .rule x y w h _ al, .rule x' y' w' h' _ al' => x == x' && y == y' && w == w' && h == h' && al == al'
+  | .rule x y w h _ al, .rule x' y' w' h' _ al' =>
+    x == x' && y == y' && w == w' && h == h' && al == al'
   | .glyph x y ch f sz _ m al, .glyph x' y' ch' f' sz' _ m' al' =>
     x == x' && y == y' && ch == ch' && f == f' && sz == sz' && m == m' && al == al'
   | .shift dx dy o, .shift dx' dy' o' => dx == dx' && dy == dy' && sameOpShape o o'
@@ -122,8 +123,10 @@ def sameOpShape (a b : ChromeOp) : Bool :=
 /-- Whether two decorations agree in everything but their colour. -/
 def sameDecoShape (a b : Deco) : Bool :=
   match a, b with
-  | .hline r c n e _ t, .hline r' c' n' e' _ t' => r == r' && c == c' && n == n' && e == e' && t == t'
-  | .vline c r n e _ t, .vline c' r' n' e' _ t' => r == r' && c == c' && n == n' && e == e' && t == t'
+  | .hline r c n e _ t, .hline r' c' n' e' _ t' =>
+    r == r' && c == c' && n == n' && e == e' && t == t'
+  | .vline c r n e _ t, .vline c' r' n' e' _ t' =>
+    r == r' && c == c' && n == n' && e == e' && t == t'
   | .box x y w h _ rad cs, .box x' y' w' h' _ rad' cs' =>
     x == x' && y == y' && w == w' && h == h' && rad == rad' && cs == cs'
   | .boxFill x y w h _ rad, .boxFill x' y' w' h' _ rad' =>
@@ -179,7 +182,8 @@ def shapeDigest (scr : Screen) : UInt64 := Id.run do
 /-! ## Elements -/
 
 /-- The number of ops of a frame that carry a colour. -/
-def colorOps (scr : Screen) : Nat := scr.chrome.foldl (fun n op => if (opColor op).isSome then n + 1 else n) 0
+def colorOps (scr : Screen) : Nat :=
+  scr.chrome.foldl (fun n op => if (opColor op).isSome then n + 1 else n) 0
 
 /-- Whether a GUI frame shows the text cursor (drawn by the backend in the palette's cursor
 colour). -/
@@ -218,10 +222,12 @@ code's channel). -/
 def hoverMixOfCode (book : CodeBook) (e v : Nat) : Bool := Id.run do
   let (er, eg, eb) := unpack e
   let (r, g, b) := unpack v
-  -- the strip's channel values that mix to the given one (at most two each)
+  -- the strip's channel values that mix to the given one (at most two each; the editor's share
+  -- moves the strip's by at most 17 below `100 t / 94`)
   let cands (ec t : Nat) : Array Nat :=
-    (#[(t * 100 - min (t * 100) (ec * 6 + 50)) / 94, (t * 100 + 99 - min (t * 100 + 99) (ec * 6 + 50)) / 94,
-      (t * 100 - min (t * 100) (ec * 6 + 50)) / 94 + 1]).filter fun x => x ≤ 255 && mixHover ec x == t
+    (Array.range 19).filterMap fun d =>
+      let x := t * 100 / 94 + 1 - min (t * 100 / 94 + 1) d
+      if x ≤ 255 && mixHover ec x == t then some x else none
   for x in cands er r do
     for y in cands eg g do
       for z in cands eb b do
@@ -274,7 +280,8 @@ def classify (x : Ctx) (v r : Color) (dflt alpha : Nat) (shadow : Bool) : Source
     let wv := rgbPart (wordIn x.probePal v dflt)
     let wr := wordIn x.realPal r dflt
     match x.book.decode.get? wv with
-    | some (k, ch, real) => if wordIn x.realPal real dflt == wr then .slot k ch else .derived .branch
+    | some (k, ch, real) =>
+      if wordIn x.realPal real dflt == wr then .slot k ch else .derived .branch
     | none =>
       match v with
       | .default =>
@@ -347,7 +354,8 @@ def opRole (op : ChromeOp) : Role :=
   match (opBase op).2.2 with
   | .text _ _ _ size _ wt _ => .text size (wt ≥ 600)
   | .icon .. => .icon
-  | .glyph _ _ _ face size .. => if face == ChromeOp.faceIcons then .icon else .text (size / 100) false
+  | .glyph _ _ _ face size .. =>
+    if face == ChromeOp.faceIcons then .icon else .text (size / 100) false
   | .line .. | .stroke .. => .line
   | _ => .surface
 

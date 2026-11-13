@@ -13,6 +13,8 @@
 #      bundles, gui-smoke and gui-regress (background GUI instances: never active, off-screen), mac-smoke's
 #      lock-free part (environment, TUI, mathlib-check);
 #   2b. the parity gate (scripts/parity.sh, after the lock-free checks: their load is not in its figures);
+#      th-provenance: the theme designer's paint provenance on every preset (LeanTests/ThProv.lean, its
+#      timing check on the quiet machine);
 #      product-static: the product bundle holds no test hook (scripts/product-check.sh static);
 #   3. the short locked tail under the GUI lock /tmp/ideil-gui.lock (scripts/gui-lock.sh): bundle-app's
 #      two launches of the test bundle, product-launch (the product with every hook set: none honoured,
@@ -95,6 +97,7 @@ summary() {
     parity) pat='^parity( gate)?: (PASS|FAIL)' ;;  # FE2
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
     product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|links the)' ;;  # TR9
+    th-provenance) pat='^(gui stub|TH14 timing): ' ;;  # TH14
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
 }
@@ -184,6 +187,18 @@ if [ "$built" = 1 ] && want parity && ! reused parity; then
   [ "$pr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-parity "$L/parity.log"
 fi
 # FE2 end
+# TH14 begin: paint provenance on every preset of the matrix, the ten sample scenes and the hit-path matrix's
+# whole windows (LeanTests/ThProv.lean with IDEIL_TH_FULL=1, alone), after the lock-free checks so its timing
+# check runs on a quiet machine; it takes the machine-wide timing lock itself, and a `not comparable` line (the
+# load stayed above 33) fails the row
+if [ "$built" = 1 ] && want th-provenance && ! reused th-provenance; then
+  ta=$(now)
+  if IDEIL_TH_FULL=1 IDEIL_TH_ONLY=1 .lake/build/bin/ideil-gui-test >"$L/th-provenance.log" 2>&1 &&
+      ! grep -q 'not comparable' "$L/th-provenance.log"; then thr=PASS; else thr=FAIL; fi
+  row th-provenance "$thr" "$(python3 -c "print(round($(now) - $ta))")" "$(summary th-provenance "$L/th-provenance.log")" "$L/th-provenance.log" "$ta" "$(now)"
+  [ "$thr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-th-provenance "$L/th-provenance.log"
+fi
+# TH14 end
 # the bundle test and mac-smoke's locked part need a bundle of this tree: assembled above, or reused
 for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = docs-bundle ] && [ "${RES[$i]}" = FAIL ] && bundle_bad=1; done
 

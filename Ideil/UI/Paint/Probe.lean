@@ -269,7 +269,8 @@ private def flagsOf (st : Style) : UInt64 :=
 /-- What both probes depend on besides the colours: the flags, the sides of the tested channels,
 the corner radius and the colour depth. -/
 private def baseKey (sp : ThemeSpec) (sts : Array Style) (caps : Ansi.Caps) : UInt64 := Id.run do
-  let mut h : UInt64 := mixHash (hash sp.radiusPx) (mixHash (hash caps.truecolor) (hash caps.colors))
+  let mut h : UInt64 :=
+    mixHash (hash sp.radiusPx) (mixHash (hash caps.truecolor) (hash caps.colors))
   for st in sts do
     h := mixHash h (flagsOf st)
   for (k, ch) in sideChannels do
