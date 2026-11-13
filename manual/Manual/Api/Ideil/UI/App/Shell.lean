@@ -53,3 +53,7 @@ tag := "api-Ideil.UI.App.Shell-defs"
 {apiDecl Ideil.UI.streamed}
 
 {apiDecl Ideil.UI.pushStreamed}
+
+{apiDecl Ideil.UI.drains}
+
+{apiDecl Ideil.UI.pushStreamedShown}
