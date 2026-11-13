@@ -148,14 +148,14 @@ class TermColorsTest(unittest.TestCase):
 
     # -- measured / not measurable ---------------------------------------
     def designer(self, answer):
-        """The theme designer on dark16 (the 16-colour terminal default) at 140 x 40."""
-        a = self.start(cols=140, rows=40, answer=answer)
+        """The theme designer on dark16 (the 16-colour terminal default) at 170 x 40."""
+        a = self.start(cols=170, rows=40, answer=answer)
         if answer != "never":
             self.assertTrue(a.answered.wait(10), "the fake terminal saw no query")
             time.sleep(0.3)
         a.send_keys("<F1>Color Theme Editor<Enter>")
         a.wait_for(r"\[Undo\] \[Redo\] \[Cancel\] \[Save\]", timeout=20)
-        a.wait_for(r"Mode (?:Dark|Light) +\d+ seeds · \d+ overrides · \d+ ✗", timeout=60)
+        a.wait_for(r"Mode Dark\|Light +\d+ seeds · \d+ overrides · \d+ ✗", timeout=60)
         return a
 
     def test_answering_terminal_measures_dark16(self):
