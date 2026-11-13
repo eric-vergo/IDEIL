@@ -4,7 +4,8 @@
 # Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
-#                              [--no-docs] [--no-books] [--out DIR] [--provenance-only]
+#                              [--no-docs] [--no-books] [--no-generator] [--out DIR]
+#                              [--provenance-only]
 #
 # Two flavours of one tree (docs/decisions/WP7-TR9-product-build.md, lakefile.lean "Two builds of one
 # tree"): the product (the default; dist/) is what a user gets: it honours no test hook
@@ -27,6 +28,12 @@
 #                           against the hashes compiled into the app (Ideil.Engine.SharedRuntime;
 #                           docs/decisions/WP7-EN9-shared-runtime-worker.md); libraylib too when
 #                           ideil-gui links the dylib (everything else is a system framework)
+# Contents/Frameworks/libideil_vbp.dylib  the blueprint site generator (verso-blueprint's `vbp`, from
+#                           the owner's forks at the revisions generator/lake-manifest.json pins),
+#                           built by scripts/generator-build.sh offline as a library on the toolchain's
+#                           shared runtime and run by ideil-engine-rt after the same runtime check
+#                           (Ideil.Project.SiteGenerator; docs/decisions/WP7-BP4c-bundled-generator.md);
+#                           its third-party notices are in licenses/ and Credits.html
 # Contents/Resources/       IDEiL.icns (mac/IDEiL.icns) and logo.png (mac/logo.png, the Welcome
 #                           page's mark, found by IdeilGui.Raylib.logoPath); both drawn by
 #                           scripts/mac-icon.py, regenerated when missing;
@@ -98,6 +105,9 @@
 # --no-docs leaves the manual out (Help ▸ Documentation then says it is not built), and the books
 #          with it (they are served with the manual)
 # --no-books leaves the Reference out (the Library then says it is not in this build)
+# --no-generator leaves the blueprint site generator out (a project without a Verso blueprint then
+#          needs IDEIL_BLUEPRINT_GENERATOR or its own VersoBlueprint build for a generated site); without
+#          it a pinned package of the generator missing from this machine stops the build
 # --provenance-only  the provenance checks on the existing bundle in --out (both manifests against
 #          the bundle, no home path in a binary, the manual's Source links); scripts/accept.sh
 # Environment: CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see
@@ -225,15 +235,17 @@ cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
 out=""; test=0; dmg=0; install=0; docs=1; books=1; only=0; flavour=product; prov=0
+gen=1  # BP4c: the blueprint site generator
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) test=1; flavour=test ;; --dmg) dmg=1 ;; --install) install=1 ;; --no-docs) docs=0 ;;
     --no-books) books=0 ;;
+    --no-generator) gen=0 ;;  # BP4c
     --test-only) test=1; only=1; flavour=test ;;
     --provenance-only) prov=1; only=1 ;;
     --flavour) flavour="${2:-}"; shift ;;
     --out) out="$2"; shift ;;
-    *) echo "usage: $0 [--flavour product|test] [--test] [--test-only] [--dmg] [--install] [--no-docs] [--no-books] [--out DIR] [--provenance-only]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--flavour product|test] [--test] [--test-only] [--dmg] [--install] [--no-docs] [--no-books] [--no-generator] [--out DIR] [--provenance-only]" >&2; exit 2 ;;
   esac; shift
 done
 case "$flavour" in
@@ -344,6 +356,20 @@ for b in "$macos/ideil-engine-rt" "$fw/libideil_engine.dylib"; do
   codesign --force --sign "$sign" "$b"
 done
 # EN9 end
+# BP4c begin: the blueprint site generator, a library the shared-runtime launcher runs
+if [ "$gen" = 1 ]; then
+  echo "== generator (scripts/generator-build.sh: the pinned forks, offline)"
+  bash scripts/generator-build.sh 2>&1 | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "bundle-app: the blueprint site generator did not build (--no-generator to bundle without it)" >&2; exit 1; }
+  cp generator/.lake/build/lib/libideil_vbp.dylib "$fw/libideil_vbp.dylib"
+  if otool -L "$fw/libideil_vbp.dylib" | grep -q /opt/homebrew; then
+    echo "bundle-app: libideil_vbp.dylib references Homebrew" >&2; exit 1
+  fi
+  if otool -l "$fw/libideil_vbp.dylib" | grep -q LC_RPATH; then echo "bundle-app: libideil_vbp.dylib has an rpath" >&2; exit 1; fi
+  codesign --force --sign "$sign" "$fw/libideil_vbp.dylib"
+  echo "   Contents/Frameworks/libideil_vbp.dylib: $(stat -f %z "$fw/libideil_vbp.dylib") bytes"
+fi
+# BP4c end
 
 rm -f "$out/ideil"; cp ".lake/build/bin/$tui_exe" "$out/ideil"
 if [ "$flavour" = product ]; then  # no test hook in what ships: checked before anything is signed
@@ -376,6 +402,7 @@ fi
 [ -x "$macos/IDEiL" ] || { echo "bundle-app: no $app to test (run without --test-only first)" >&2; exit 1; }
 if [ "$test" = 1 ] && [ "$only" = 0 ]; then  # round 6 X3: the checks (launches) under the GUI lock
   nd=(); [ "$docs" = 0 ] && nd=(--no-docs); [ "$books" = 0 ] && nd+=(--no-books)
+  [ "$gen" = 0 ] && nd+=(--no-generator)  # BP4c
   bash scripts/gui-lock.sh run --why "bundle-app --test ($root)" bash "$0" --test-only --out "$out" ${nd[@]+"${nd[@]}"}
   test=0
 fi
