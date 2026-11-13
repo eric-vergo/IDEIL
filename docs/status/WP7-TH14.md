@@ -13,7 +13,7 @@ Development runs `LeanTests/ThProv.lean` through an uncommitted executable (`th1
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake`); build clean.
 - [x] 1. Guards on the parent: the palette word table, `tests/th/frame-digests.txt` (300 frames:
       10 presets × 10 scenes × gui, guiCells, terminal), the keyword-as-text check (fails before).
-- [ ] 2. `ThemePalette` (moved from `IdeilGui/Palette.lean`, re-exported), `Screen.resolve`.
+- [x] 2. `ThemePalette` (moved from `IdeilGui/Palette.lean`, re-exported), `Screen.resolve`.
 - [ ] 3. `Paint/Types` (`Box` moved from `Scene/Id`), `presetMatrix`.
 - [ ] 4. `Paint/Probe`: codes, side tests, value and owner probes, nudge, keys.
 - [ ] 5. `Paint/Decode`: shape gate, decode, owner decode, known sites, diffBoxes, SlotMap queries.
