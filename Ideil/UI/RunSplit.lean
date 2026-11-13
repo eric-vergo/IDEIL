@@ -23,9 +23,10 @@ the focused group is on (0 left, 1 right); `Layout.compute` puts the focused gro
   dragged across): the tab becomes the other group's active tab and the focus follows it; a group
   left without tabs closes (the other one is the only one).
 * `openInOtherGroup d`: Markdown's "to the side" and the tab menu's `Open to the Side`.
-* `splitMouse` (hook in `Update.updateCore`): a press or the wheel in the other group focuses it
-  and the same event is handled again there; the border drags (double click: half); a tab pressed
-  and released over the other group moves there.
+* `splitMouse` (hook in `Update.updateCore`): a press in the other group focuses it and the same
+  event is handled again there; the wheel there scrolls it without moving the focus, the caret or
+  the selection (as VS Code); the border drags (double click: half); a tab pressed and released
+  over the other group moves there.
 
 The same file is never open in both groups: opening it focuses the group that has it.
 
@@ -263,8 +264,8 @@ def overDropTarget (s : State) (col row : Nat) : Bool :=
 
 private def dropMessage (name : String) : String := s!"Move {name} to the other group (release)"
 
-/-- The split editor's mouse (`again` handles the event once more, after a press or the wheel in
-the other group focused it); `none`: not ours. -/
+/-- The split editor's mouse (`again` handles the event once more: after a press in the other
+group focused it, or with the groups swapped for a wheel over it); `none`: not ours. -/
 def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array Cmd)) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
@@ -276,6 +277,14 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
     let (s1, c1) := s.focusGroup (1 - s.activeGroup)
     let (s2, c2) := again s1
     some (s2, c1 ++ c2)
+  -- the wheel scrolls the other group where it is, as VS Code: the event is handled on the
+  -- swapped state (the other group's rectangles are then the editor's), and the groups swap back
+  -- with the focus, the popups and the focused group's caret and selection as they were
+  let scrollOther := fun (_ : Unit) => again.bind fun again =>
+    let (s2, c) := again { s.swapped with focus := .editor, hover? := none, completion? := none,
+                                          completionPending? := none }
+    some ({ s2.swapped with focus := s.focus, hover? := s.hover?, completion? := s.completion?,
+                            completionPending? := s.completionPending? }, c)
   match m.kind with
   | .press =>
     match l.hit m.col m.row s.isGui with
@@ -294,7 +303,7 @@ def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array
       | _ => none
     | _ => if other then refocus () else none
   -- the horizontal wheel too
-  | .wheelUp | .wheelDown | .wheelLeft | .wheelRight => if other then refocus () else none
+  | .wheelUp | .wheelDown | .wheelLeft | .wheelRight => if other then scrollOther () else none
   | .drag =>
     match s.drag with
     | some .splitBorder =>

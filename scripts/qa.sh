@@ -106,6 +106,13 @@ if [ $FAILED -eq 0 ]; then
   stage proofs 900 bash scripts/proofs-check.sh
   # proofs stage end
   tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
+  # TR10 begin
+  # the fuzz stage (LeanTests/FuzzMain.lean): the stored cases of tests/fixtures/fuzz replayed, the
+  # harness's self-test on planted bugs, the extreme inputs, every target at a fixed seed and count;
+  # a failing input is shrunk and written under the log folder (fuzz-found/), never into the tree
+  stage fuzz-build 600 lake build --wfail ideil-fuzz
+  tstage fuzz 300 ./.lake/build/bin/ideil-fuzz --seed 7 --count 2000 --found "$LOG_DIR/fuzz-found"
+  # TR10 end
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
   tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'

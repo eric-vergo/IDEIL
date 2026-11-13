@@ -1,0 +1,13 @@
+# The pinned VS Code copy and lean4 extension of the side-by-side harness (fetch.sh reads this file).
+# key value; one per line. Change a pin only together with its SHA-256 (the fetch refuses a mismatch).
+# vscode_url is Microsoft's own download host (from update.code.visualstudio.com/api/versions/<v>/darwin-arm64/stable).
+vscode_version 1.145.3
+vscode_commit dcd3ad6e368fbe19d03f37054a40dbaf40d676f4
+vscode_url https://vscode.download.prss.microsoft.com/dbazure/download/stable/dcd3ad6e368fbe19d03f37054a40dbaf40d676f4/VSCode-darwin-arm64.zip
+vscode_sha256 c81d07705484b6017f34f2b1c106d2817b38e35cbd98adc9dec5c562aa945167
+vscode_bytes 356157412
+# The Open VSX registry publishes no SHA-256 for this version; the value is the one computed at the first fetch.
+lean4_version 0.0.241
+lean4_url https://open-vsx.org/api/leanprover/lean4/0.0.241/file/leanprover.lean4-0.0.241.vsix
+lean4_sha256 874950b4cfa75ef22acbc5aa9f9ea18fc24c638ab751311fda0f1cdc9985f2c0
+lean4_bytes 5571991

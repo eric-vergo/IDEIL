@@ -466,7 +466,9 @@ light / dark switch across pages and a reload, `lean:decl`, Reveal, Ready to Pro
 build, force, rebuild on save with its 2 s debounce, a failed rebuild's banner), `t1b_infoview` (the
 PLAN-3 infoview checklist), `t1b_chrome` (every chrome target by name with its effect), `t1b_search`, `t1b_web_gate` (flow `gate`:
 a page script's `lean:` link and links to other sites refused, pressed ones act, at most three browser
-opens, a real in-process tap recorded as a press).
+opens, a real in-process tap recorded as a press), `tr6_trust_restricted` / `tr6_trust_trusted` (flow `trust`:
+a marker project with an empty trust file, then with its folder trusted; the runner checks the markers, `.lake`,
+a logging `git` shim and the app's descendant processes).
 Limits: patterns lose repeated spaces (`2 goals` for `Tactic state  2 goals`); key routing into a
 focused page (Cmd-F, Cmd-C) is native and stays real-input QA.
 

@@ -71,11 +71,12 @@ open Lean Lean.Language Lean.Server
 -- `DocState`, `ReportState`, `State` and `toEditableDocument` are in
 -- `Ideil.Engine.Embedded.Requests` (shared with the request modules).
 
-/-- The elaboration options: as in the language server (`Elab.inServer`), with
-`Elab.async` only when `IDEIL_ELAB_ASYNC=1`. `skipKernelTC`: do not send declarations
-to the C++ kernel (the kernel routes `lean4lean` and `skip`). -/
+/-- The elaboration options: as in the language server (`Elab.inServer`, `Elab.async`).
+`IDEIL_ELAB_ASYNC=0` turns asynchronous elaboration off (one thread, the old message order).
+`skipKernelTC`: do not send declarations to the C++ kernel (the kernel routes `lean4lean` and
+`skip`). -/
 def elabOpts (skipKernelTC : Bool := false) : IO Options := do
-  let async := (← IO.getEnv "IDEIL_ELAB_ASYNC") == some "1"
+  let async := (← IO.getEnv "IDEIL_ELAB_ASYNC") != some "0"
   let opts : Options := {}
   let opts := Elab.async.set opts async
   -- Same as the language server: affects `#eval`, initializers, etc.
