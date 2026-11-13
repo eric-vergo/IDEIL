@@ -277,6 +277,10 @@ c_objects leanRaylib
   -- a test hook: wheel lines of `IDEIL_GUI_INJECT` through GLFW's scroll input
   | ideil_gui_wheelinj_o "ideil_gui_wheelinj.c"
   -- FE5 end
+  -- FE6 begin
+  -- the frame's pace at the display's refresh rate, and the loop's event poll
+  | ideil_gui_pace_o "ideil_gui_pace.c"
+  -- FE6 end
 
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
@@ -333,17 +337,19 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Twelve of the GUI's objects in one static archive (the math renderer and its in-memory images,
-the web navigation delegate and the web tabs' event queue, the live resize, the cell run queue,
-the frame's end with the frame trace, and the test hooks `blur`, the resize hooks, the wheel
-injection, the background instance and the watched instance). `moreLinkObjs` takes a `#[…]`
+/-- Thirteen of the GUI's objects in one static archive (the math renderer and its in-memory
+images, the web navigation delegate and the web tabs' event queue, the live resize, the cell run
+queue, the frame's end with the frame trace, the frame's pace and event poll, and the test hooks
+`blur`, the resize hooks, the wheel injection, the background instance and the watched
+instance). `moreLinkObjs` takes a `#[…]`
 literal of targets, which stops elaborating past 32 entries; `ideil-gui`'s literal holds 32, so
 further objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
     ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
     ← ideil_gui_bg_o.fetch, ← ideil_gui_watch_o.fetch, ← ideil_gui_runq_o.fetch,
-    ← ideil_gui_trace_o.fetch, ← ideil_gui_webq_o.fetch, ← ideil_gui_wheelinj_o.fetch]
+    ← ideil_gui_trace_o.fetch, ← ideil_gui_webq_o.fetch, ← ideil_gui_wheelinj_o.fetch,
+    ← ideil_gui_pace_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that

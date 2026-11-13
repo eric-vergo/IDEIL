@@ -26,11 +26,12 @@ A thin adapter over the terminal's shared loop (`Ideil.UI.App`: `applyEvents`, `
 `IdeilGui.Render` instead of ANSI, and the `Platform` is the backend's clipboard, font, panels and
 web views.
 
-One iteration (`step`) is one GUI frame: `readInput` gathers the frame's events (keys, mouse,
-menu choices, documents, web events, the close button) and turns pixel positions into cells
-through the frame's hit map (`VM.Hit.Map`); `zoomEvents` takes the zoom keys; the shared loop
-updates the state and runs the commands and the engine hooks (polled every `pollMs`, 100 ms, the
-terminal's tick); `present` draws the frame, or waits in `Backend.idle` when nothing changed. The
+One iteration (`step`) is one GUI frame: the window system's event poll runs first
+(`Backend.gatherInput`), then `readInput` gathers the frame's events (keys, mouse, menu choices,
+documents, web events, the close button) and turns pixel positions into cells through the
+frame's hit map (`VM.Hit.Map`); `zoomEvents` takes the zoom keys; the shared loop updates the
+state and runs the commands and the engine hooks (polled every `pollMs`, 100 ms, the terminal's
+tick); `present` draws the frame, or waits in `Backend.idle` when nothing changed. The
 close button becomes `Event.closeRequest`, which the reducer treats like Ctrl-Q: a dirty buffer
 asks first, and the loop ends only on `Cmd.quit`. The crash-recovery file is the shared loop's
 (`App.syncRecovery`, 2 s after the last dirty edit); only the terminal also has the signal handler
@@ -46,21 +47,28 @@ scripted runs' named targets.
 
 * `run`: the editor in a window of a backend, until quit.
 * `step`, `readInput`, `present`: one frame, its events, its drawing.
+* `tickPlan`: whether a tick draws, waits for input or holds a background frame (pure).
 * `liveResize`: a frame drawn from inside a window resize.
 
 ## Implementation notes
 
 **Threads.** The loop runs on one Lean thread. While a window resize runs inside the event poll
-of `endFrame` (AppKit's live-resize loop, the zoom animation, full screen), that same thread
-draws live frames (`liveResize`, installed with `Backend.setLiveHook`): they lay out the state
-`present` is drawing (`liveShown`) at the new size and keep nothing but the web views' positions
-(`liveAfter`); the next `step` repaints everything and handles the real resize event.
+at the start of a step (`Backend.gatherInput`: AppKit's live-resize loop, the zoom animation,
+full screen), that same thread draws live frames (`liveResize`, installed with
+`Backend.setLiveHook`): they lay out the state last drawn (`liveShown`) at the new size and keep
+nothing but the web views' positions (`liveAfter`); the same step then handles the real resize
+event and draws its frame at the new size, repainting everything.
 
-**Idle.** A frame is drawn only when something changed or the backend wants one; otherwise the
-loop waits for input in `Backend.idle`: 16 ms while input is recent, else `bgIdleMs`. An open web
-tab does not shorten the wait: the wait runs the main run loop, where WebKit's work happens, and
-every event a page sends Lean (`c/ideil_gui_webview.m`) ends it at once (`ideil_gui_wake`). Frames
-for background work alone (engine progress) come at most every `bgFrameMs`.
+**Pace and idle.** `tickPlan` decides each tick. A frame is drawn only when something changed or
+the backend wants one; frames that follow each other are spaced by the display's refresh interval
+(the backend's `endFrame`: 120 per second on a 120 Hz display while the view moves). Otherwise no
+frame is drawn and the loop waits for input in `Backend.idle`: 16 ms while input is recent, else
+`bgIdleMs`. The event that ends the wait is polled at the start of the next step, so it is drawn
+in that step's frame, and an event for a native view (a web page's scroll) is dispatched without
+a frame. An open web tab does not shorten the wait: the wait runs the main run loop, where
+WebKit's work happens, and every event a page sends Lean (`c/ideil_gui_webview.m`) ends it at
+once (`ideil_gui_wake`). Frames for background work alone (engine progress) come at most every
+`bgFrameMs`.
 
 ## References
 
@@ -69,6 +77,7 @@ for background work alone (engine progress) come at most every `bgFrameMs`.
 * `docs/decisions/WP6-M2-renderer.md`: the math renderer the loop feeds (`mathAsk`).
 * `docs/decisions/WP6-F2-launch.md`: the launch phases `launchTrace` logs.
 * `docs/decisions/WP7-FE1-trace.md`: the frame trace (`IdeilGui.FrameTrace`).
+* `docs/decisions/WP7-FE6-pacing.md`: the display-rate pace and the poll at the step's start.
 -/
 
 namespace IdeilGui
@@ -456,6 +465,53 @@ def bgIdleMs : Nat := 200
 ms. -/
 def bgQuietMs : Nat := 300
 
+/-- What `present` does in a tick (`tickPlan`). -/
+inductive Tick where
+  /-- Draw the frame now. -/
+  | draw
+  /-- Nothing to draw: wait up to `ms` for input (`Backend.idle`); the next step polls it. -/
+  | idle (ms : Nat)
+  /-- A frame that only background work wants, held back: wait up to `ms` (input ends the wait
+  early), then draw it. -/
+  | hold (ms : Nat)
+deriving BEq, Repr
+
+/-- What `tickPlan` decides from. -/
+structure TickIn where
+  /-- Something drawn changed (`Shell.needFrame`). -/
+  needFrame : Bool
+  /-- A timed change is due: a stacked toast expired, or the pointer rested for the tooltip. -/
+  due : Bool := false
+  /-- A frame was drawn before (`Shell.prev`); the first frame is always drawn. -/
+  drawn : Bool := true
+  /-- The backend wants a frame (`Backend.frameWanted`: fallback glyphs pending, a script). -/
+  wanted : Bool := false
+  /-- A scrollbar slider or the tab strip's scrollbar is fading out. -/
+  fading : Bool := false
+  /-- The time now, in ms of the monotonic clock. -/
+  now : Nat
+  /-- Short idle waits until then (`Shell.activeUntil`, 500 ms after the last drawn frame). -/
+  activeUntil : Nat := 0
+  /-- The last input's time (`Shell.inputAt`). -/
+  inputAt : Nat := 0
+  /-- The last drawn frame's time (`Shell.frameAt`). -/
+  frameAt : Nat := 0
+
+/-- The pacing decision of one tick, pure. No frame when nothing changed, nothing is due and the
+backend wants none: the loop then waits for input, 16 ms while input is recent (in the last
+second, and a frame drawn in the last 500 ms), else `bgIdleMs`. A frame that only background work
+wants (no input for `bgQuietMs`, nothing fading or due) is held until `bgFrameMs` after the last
+one. Otherwise the frame is drawn now; frames that follow each other are spaced by the display's
+refresh interval in the backend (`Backend.endFrame`), so a moving view draws at the display's
+rate and a still one draws nothing. -/
+def tickPlan (i : TickIn) : Tick :=
+  if !i.needFrame && !i.due && i.drawn && !i.wanted then
+    .idle (if i.now < i.activeUntil && i.now < i.inputAt + 1000 then 16 else bgIdleMs)
+  else if i.drawn && !i.due && !i.wanted && !i.fading && i.now ≥ i.inputAt + bgQuietMs &&
+      i.now < i.frameAt + bgFrameMs then
+    .hold (i.frameAt + bgFrameMs - i.now)
+  else .draw
+
 /-- The frame of `st` as `present` draws it: the cells, with pixel chrome the composed window
 (tiles, cards, chrome at their points) and the tooltip once the pointer rested. -/
 def screenOf (st : State) (l : Layout := layout st) : Screen :=
@@ -466,18 +522,18 @@ def screenOf (st : State) (l : Layout := layout st) : Screen :=
   if st.pxGeom.isSome && st.nowMs ≥ st.hoverSince + PxTargets.tooltipDelay then
     { scr with chrome := scr.chrome ++ PxTargets.tooltipOps st l } else scr
 
-/-- The shell whose frame `present` is drawing, while it draws (a live frame lays it out again). -/
+/-- The shell last drawn, while the step's event poll runs (a live frame lays it out again). -/
 initialize liveShown : IO.Ref (Option Shell) ← IO.mkRef none
 /-- Set by a live frame: the web views as it left them (the loop's next frame starts from them and
 repaints everything). -/
 initialize liveAfter : IO.Ref (Option WebSync) ← IO.mkRef none
 
-/-- Draws the frame when something changed (`needFrame`, as in the terminal), a timed change is
-due (a toast expiring, the tooltip delay) or the backend wants one (the stub, a running script);
-unchanged cells are not redrawn. Before the frame: the title, the appearance, the palette and the
-pointer shape, when they changed. Otherwise no frame at all, and `Backend.idle` waits for input
-(16 ms while input is recent, else `bgIdleMs`; a web page's events end the wait early); input
-that arrives makes the next tick a frame, whose `endFrame` gathers it. -/
+/-- Draws the frame when `tickPlan` says so: something changed (`needFrame`, as in the
+terminal), a timed change is due (a toast expiring, the tooltip delay) or the backend wants one
+(the stub, a running script); unchanged cells are not redrawn. Before the frame: the title, the
+appearance, the palette and the pointer shape, when they changed. Otherwise no frame at all, and
+`Backend.idle` waits for input (a web page's events end the wait early); what woke it is polled
+by the next step's `gatherInput` and drawn in that step's frame if it changed anything. -/
 def present (b : Backend) (sh : Shell) : IO Shell := do
   let now ← IO.monoMsNow
   -- A stacked toast that expired takes one frame (checked every tick, no frame otherwise).
@@ -485,21 +541,19 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   -- The pointer rested for the tooltip delay: one frame (the tooltip, if a control is there).
   let expired := expired || (sh.st.pxGeom.isSome && sh.st.hoverPt.isSome && !sh.st.tooltipShown &&
     sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay)
-  if !sh.needFrame && !expired && sh.prev.isSome && !(← b.frameWanted) then
-    -- The short waits only while input is recent: a frame drawn for background work alone, or
-    -- an open web tab, does not keep the loop at 60 wakeups a second (the wait itself serves
-    -- WebKit's run loop, and a page's events wake it).
-    let woke ←
-      b.idle (if now < sh.activeUntil && now < sh.inputAt + 1000 then 16 else bgIdleMs)
-    FrameTrace.noteWake woke  -- the frame trace's wake time
-    return if woke then { sh with needFrame := true } else sh
-  -- A frame wanted only by background work (no input for `bgQuietMs`, no fade running) waits
-  -- until `bgFrameMs` after the last one: the engine's progress shows at 2 Hz, its messages are
-  -- still applied as they come.
-  if sh.prev.isSome && !expired && now ≥ sh.inputAt + bgQuietMs && now < sh.frameAt + bgFrameMs &&
-      sh.st.sliderFades.isEmpty && sh.st.tabBarFade?.isNone && !(← b.frameWanted) then
-    FrameTrace.noteWake (← b.idle (sh.frameAt + bgFrameMs - now))  -- input wakes it at once
+  let plan := tickPlan
+    { needFrame := sh.needFrame, due := expired, drawn := sh.prev.isSome,
+      wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome,
+      now, activeUntil := sh.activeUntil, inputAt := sh.inputAt, frameAt := sh.frameAt }
+  match plan with
+  | .idle ms | .hold ms =>
+    -- The short idle waits only while input is recent: a frame drawn for background work alone,
+    -- or an open web tab, does not keep the loop at 60 wakeups a second (the wait itself serves
+    -- WebKit's run loop, and a page's events wake it). A held background frame (the engine's
+    -- progress at 2 Hz; its messages are still applied as they come) stays wanted.
+    FrameTrace.noteWake (← b.idle ms)  -- the frame trace's wake time
     return sh
+  | .draw => pure ()
   let mut sh := { sh with activeUntil := now + 500, frameAt := now }
   -- With pixel chrome: the tab strips' scroll as shown (the active tab revealed from there), the
   -- panes' sizes in points,
@@ -540,11 +594,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     let (fc, fr) := PxFrame.fitGrid sh.st g
     b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100))
       (g.winH - min g.winH (fr * g.cellH / 100))
-  -- A resize inside `endFrame` draws this state at the new size (`liveResize`).
-  liveShown.set (some sh)
   let tl ← FrameTrace.stamp  -- (the frame trace: the Lean side's end)
   frame b sh.prev scr
-  liveShown.set none  -- (not held past the frame: the state stays unshared for the next update)
   FrameTrace.emitMain sh.st h.l tl
   Probe.record sh.st scr  -- what a script's `expect` / `probe` steps read
   -- The native web views follow the frame, with holes where the pixel overlays are.
@@ -564,8 +615,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   return { sh with st, prev := some scr, needFrame := fading, webSync }
 
 /-- A frame drawn from inside a window resize (AppKit's live-resize loop, the zoom animation, full
-screen, a display with another scale), while the loop's own frame waits in `endFrame`
-(`Backend.setLiveHook`). The shown state `sh` is laid out at the window's new size as the resize
+screen, a display with another scale), while the loop waits in the step's event poll
+(`Backend.gatherInput`, `Backend.setLiveHook`). The shown state `sh` is laid out at the window's new size as the resize
 event will lay it out (`pxSync`, `fitGrid`, the reducer's pure `closeMenu.resize`,
 `prepareFrame`) and drawn whole, ending in `drawOnly`; no input is read, the reducer, the commands
 and the engine do not run, and nothing is kept but the web views' positions (`liveAfter`): the
@@ -639,6 +690,11 @@ quits. -/
 def step (b : Backend) (hooks : Hooks) (sh : Shell) (pollMs : Nat := 100) : IO (Option Shell) := do
   let t0 ← FrameTrace.stamp
   let pf := platformOf b
+  -- The event poll first, so the input that woke the idle wait is read and drawn in this step;
+  -- a window resize inside it draws the shown state live (`liveResize`).
+  if sh.prev.isSome then liveShown.set (some sh)
+  b.gatherInput
+  liveShown.set none  -- (the state stays unshared for this step's update)
   -- After live frames the canvas and the web views are as they left them: repaint from there.
   let sh := match ← liveAfter.modifyGet (·, none) with
     | some ws => { sh with prev := none, needFrame := true, webSync := ws }
