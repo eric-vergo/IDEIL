@@ -39,8 +39,17 @@ Branch `wt-tr9` in `../IDEIL-wt-tr9`, from `f9f78c30`. Model: Opus.
       bundle (hidden); `launch` PASS on the product, once, under the GUI lock (quit by pid, exit 143)
 - [x] 5. accept.sh (`f6b6369c`): both bundles, rows `product-static`, `product-launch`; not run (end batch)
 - [x] 6a. Tests (`LeanTests/ProductBuild.lean`), docs, ledgers, API pages
-- [ ] 6b. Gate: `qa.sh --quick`; main merged
+- [x] 6b. Gate: first `qa.sh --quick` failed only `docs` (a `{name}` of a module the manual does not import);
+      fixed. Main merged twice (FE9, TH3; then BP3, FE9b; BUGS rows of both sides kept), generated files
+      regenerated, rebuilt with `--wfail` and every test executable and both product executables;
+      `product-check.sh static --selftest` PASS, `static` PASS on `ideil-gui-product`, `ideil-product`,
+      `ideil-engine`; final `qa.sh --quick`: QA PASS (422 s; engine-unit passed on its retry; gui stub
+      3746 passed)
+
+Not run (end-of-round batch): `accept.sh` with its new rows `product-static` and `product-launch` and the
+moved rows (bundle test and menu check on `dist/test/IDEiL.app`); `bundle-app.sh --test`'s two launches on the
+test bundle; `mac-smoke.sh`, the golden suite, `gui-smoke.sh`.
 
 ## Resume notes
 
-- Scratch: `/tmp/tr9-*` (logs, the parent-commit worktree if made).
+- Scratch: `/tmp/tr9-*` logs only (the bundles in `/tmp/tr9-dist*` and the launch folders were removed).
