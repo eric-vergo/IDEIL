@@ -1,0 +1,74 @@
+# Go to File: the query and Enter in one frame (no step between them). The first open races the
+# workspace scan Go to File starts; before each later one F5 (in the picker) rescans, so each races it.
+resize 1440 900 pt
+expect 30000 tab = README.md
+key s-p
+expect 5000 overlay ~ pick
+type PrimeNumberTheoremAnd/ZetaConj.lean
+key Enter
+expect 10000 tab = ZetaConj.lean
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type CONTRIBUTING.md
+key Enter
+expect 10000 tab = CONTRIBUTING.md
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type PULL_REQUEST_STYLE.md
+key Enter
+expect 10000 tab = PULL_REQUEST_STYLE.md
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type CITATION.cff
+key Enter
+expect 10000 tab = CITATION.cff
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type blueprint/src/blueprint.tex
+key Enter
+expect 10000 tab = blueprint.tex
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type blueprint/src/web.tex
+key Enter
+expect 10000 tab = web.tex
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type blueprint/src/print.tex
+key Enter
+expect 10000 tab = print.tex
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type blueprint/src/references.bib
+key Enter
+expect 10000 tab = references.bib
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type lakefile.toml
+key Enter
+expect 10000 tab = lakefile.toml
+expect 5000 overlay = none
+key s-p
+expect 5000 overlay ~ pick
+key F5
+type home_page/_config.yml
+key Enter
+expect 10000 tab = _config.yml
+expect 5000 overlay = none
+quit

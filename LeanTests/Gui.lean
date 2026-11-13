@@ -83,6 +83,7 @@ import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
 import LeanTests.Wheel
 import LeanTests.DocsButton
+import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
 import LeanTests.R6B5aHit
@@ -574,6 +575,7 @@ def main : IO UInt32 := do
   FrameTraceTests.run ck  -- the frame trace's lines
   ResizeScroll.run ck  -- the editor's scroll kept on a resize
   WheelTests.run ck  -- one size-aware wheel path for every surface
+  SearchScaleTests.run ck  -- search box and pickers at scale
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   -- TX9 end

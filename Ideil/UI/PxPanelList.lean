@@ -57,11 +57,16 @@ def drows (s : State) : Array DRow := Id.run do
   -- a collapsed file shows its row only (the selection's file stays open: VS Code
   -- reveals it)
   let selPath := (pn.listPos.map (·.1)).bind (paths[·]?)
+  -- `runs[i]`: how many rows from `i` on share its path (one pass from the end: a 20,000-hit
+  -- search is drawn every frame while it runs)
+  let mut runs : Array Nat := Array.replicate paths.size 1
+  for k in [0:paths.size] do
+    let i := paths.size - 1 - k
+    if i + 1 < paths.size && paths[i + 1]! == paths[i]! then runs := runs.set! i (runs[i + 1]! + 1)
   let mut out := #[]
   for i in [0:paths.size] do
     if grouped && (i == 0 || paths[i - 1]! != paths[i]!) then
-      let n := ((paths.extract i paths.size).toList.takeWhile (· == paths[i]!)).length
-      out := out.push (.file paths[i]! n i)
+      out := out.push (.file paths[i]! runs[i]! i)
     if grouped && s.listCollapsed.contains paths[i]! && selPath != some paths[i]! then continue
     out := out.push (.item i)
   if pn.tab == .search && pn.search.truncated then out := out.push (.more paths.size)
@@ -75,11 +80,11 @@ def itemCount (s : State) : Nat := match s.panel.tab with
     s.panel.refs.size | .sorries => s.panel.sorryRows.size | .audit => s.panel.auditRows.size
   | _ => 0
 
-/-- Whether the current panel tab is drawn as a list (Search unless it is running, References,
-Sorries, Audit). -/
+/-- Whether the current panel tab is drawn as a list (Search once it has a hit, also while it
+runs; References, Sorries, Audit). -/
 def isList (s : State) : Bool :=
   [PanelTab.search, .references, .sorries, .audit].contains s.panel.tab &&
-    !(s.panel.tab == .search && s.panel.search.running.isSome)
+    !(s.panel.tab == .search && s.panel.search.running.isSome && s.panel.search.hits.isEmpty)
 
 /-- The item a display row stands for. -/
 def DRow.item? : DRow → Option Nat
@@ -192,11 +197,10 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push
         (.text (bx + 5) (r.y + 3 + (16 - min 16 (m.lineBox 11)) / 2) badge 11
           (s.theme.fgOr .badge (.rgb 255 255 255)) 600)
-    | .more cnt =>
+    | .more _ =>
       out := out.push
         (.text (r.x + 48) ty
-          (m.ellipsize font 400 s!"{cnt}+ matches: the search was cut (refine the query)"
-            (r.w - min r.w 60)) font th.dim.fg)
+          (m.ellipsize font 400 Search.cutText (r.w - min r.w 60)) font th.dim.fg)
     | .item i =>
       match pn.tab with
       | .search | .references =>
@@ -259,7 +263,8 @@ def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
   let pn := s.panel
   let msg := match pn.tab with
     | .search =>
-      if let some _ := pn.search.running then s!"Searching… ({pn.search.query})"
+      if pn.search.running.isSome && pn.search.hits.isEmpty then
+        s!"Searching… ({pn.search.query})"
       else if pn.search.hits.isEmpty then
         (if pn.search.query.isEmpty then
           s!"No search yet (Find in Files: {KeyMap.keyNames s.isGui .findInFiles})" else
