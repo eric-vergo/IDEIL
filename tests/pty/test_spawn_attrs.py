@@ -1,29 +1,24 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Tests of the scheduling classes IDEiL gives its processes and of the crash ports of its children.
+"""Tests of the crash ports of IDEiL's children.
 
-Priorities are read as each thread's base priority through libproc (`ps` shows the current
-priority, which the scheduler lowers for a thread that used CPU): the supervised worker's threads
-are at user-initiated's priority (37), at utility's (20) once parked with SIGUSR1 and at 37 again
-after SIGUSR2. A child spawned from a
-process that runs under a terminal's crash reporter does not inherit the reporter: a stand-in
-reporter (a Mach port set as this process's task-level EXC_CRASH handler, as VS Code's Crashpad
-does for its terminal) records one "dump" for an aborting direct child (the control) and none
-for the supervised worker that aborts on the deep-recursion fixture.
+A child spawned from a process that runs under a terminal's crash reporter does not inherit the
+reporter: a stand-in reporter (a Mach port set as this process's task-level EXC_CRASH handler, as
+VS Code's Crashpad does for its terminal) records one "dump" for an aborting direct child (the
+control) and none for the supervised worker that aborts on the deep-recursion fixture.
 
     python3 -m unittest discover -s tests/pty -p test_spawn_attrs.py -v
 
-`IDEIL_SPAWN_TEST_BIN_DIR` points the tests at another build's `ideil` / `ideil-engine` (the
-parent commit's, to show that they fail there).
+`IDEIL_SPAWN_TEST_BIN_DIR` points the test at another build's `ideil-engine` (the parent commit's,
+to show that it fails there). The scheduling classes are checked by `LeanTests/SpawnClass.lean`.
 
-Python because the checks read other processes' thread priorities and own a Mach exception port
-through ctypes from outside the processes under test; the pty harness supplies the terminal.
+Python because the check owns a Mach exception port through ctypes from outside the processes
+under test, as `scripts/crashpad_off.py` does for the suites.
 """
 
 import ctypes
 import os
 import platform
-import signal
 import subprocess
 import sys
 import tempfile
@@ -39,41 +34,6 @@ ENGINE = os.path.join(BIN_DIR, "ideil-engine")
 DEEP = os.path.join(ROOT, "tests", "fixtures", "faults", "deep_recursion.lean")
 DARWIN = sys.platform == "darwin"
 LIBC = ctypes.CDLL("/usr/lib/libSystem.B.dylib") if DARWIN else None
-# Base priorities of the classes (xnu): user-initiated, utility.
-UIN, UT = 37, 20
-
-
-class ThreadInfo(ctypes.Structure):
-    """`struct proc_threadinfo` of <sys/proc_info.h>."""
-    _fields_ = [("user_time", ctypes.c_uint64), ("system_time", ctypes.c_uint64),
-                ("cpu_usage", ctypes.c_int32), ("policy", ctypes.c_int32),
-                ("run_state", ctypes.c_int32), ("flags", ctypes.c_int32),
-                ("sleep_time", ctypes.c_int32), ("curpri", ctypes.c_int32),
-                ("priority", ctypes.c_int32), ("maxpriority", ctypes.c_int32),
-                ("name", ctypes.c_char * 64)]
-
-
-def base_priorities(pid):
-    """The base priority of every thread of `pid` (one of ours), via `proc_pidinfo`."""
-    handles = (ctypes.c_uint64 * 512)()
-    n = LIBC.proc_pidinfo(pid, 6, ctypes.c_uint64(0), handles, ctypes.sizeof(handles))  # LISTTHREADS
-    out = []
-    for h in handles[:max(0, n) // 8]:
-        ti = ThreadInfo()
-        if LIBC.proc_pidinfo(pid, 5, ctypes.c_uint64(h), ctypes.byref(ti), ctypes.sizeof(ti)) > 0:
-            out.append(ti.priority)  # THREADINFO
-    return out
-
-
-def wait_priorities(pid, want, timeout=3.0):
-    """Poll until every thread of `pid` has a base priority in the set `want`; the last
-    reading."""
-    deadline = time.monotonic() + timeout
-    while True:
-        p = base_priorities(pid)
-        if (p and set(p) <= want) or time.monotonic() > deadline:
-            return p
-        time.sleep(0.05)
 
 
 class CrashCatcher:
@@ -122,32 +82,7 @@ class CrashCatcher:
 
 
 @unittest.skipUnless(DARWIN, "macOS scheduling classes and Mach exception ports")
-class SpawnAttrsTest(unittest.TestCase):
-    def test_worker_classes_and_park_signals(self):
-        """The worker's threads run at user-initiated's priority, at utility's after SIGUSR1 and
-        at user-initiated's again after SIGUSR2 (`Ideil.Rt.Qos`)."""
-        p = subprocess.Popen([ENGINE, "--serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                             stderr=subprocess.DEVNULL)
-        try:
-            hello = p.stdout.readline().decode()
-            self.assertIn('"hello"', hello)
-            got = wait_priorities(p.pid, {UIN})
-            self.assertTrue(got and set(got) == {UIN}, "active worker: %s" % got)
-            p.send_signal(signal.SIGUSR1)
-            got = wait_priorities(p.pid, {UT})
-            self.assertTrue(got and set(got) == {UT}, "parked worker: %s" % got)
-            p.send_signal(signal.SIGUSR2)
-            got = wait_priorities(p.pid, {UIN})
-            self.assertTrue(got and set(got) == {UIN}, "worker active again: %s" % got)
-            self.assertIsNone(p.poll(), "the park signals ended the worker")
-        finally:
-            p.stdin.close()
-            try:
-                p.wait(10)
-            except subprocess.TimeoutExpired:
-                p.kill()
-                p.wait()
-
+class CrashPortsTest(unittest.TestCase):
     def test_aborting_worker_leaves_no_dump(self):
         """Under a terminal's crash reporter (here a stand-in), the supervised worker that aborts on
         the deep-recursion fixture writes no dump into the reporter's folder; an aborting direct

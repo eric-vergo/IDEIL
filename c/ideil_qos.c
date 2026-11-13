@@ -22,6 +22,10 @@ static const qos_class_t k[] = {QOS_CLASS_DEFAULT, QOS_CLASS_USER_INTERACTIVE, Q
                                 QOS_CLASS_UTILITY, QOS_CLASS_BACKGROUND};
 #endif
 static volatile sig_atomic_t g_parked = 0;
+#ifdef __APPLE__
+static mach_port_t g_main = MACH_PORT_NULL;  /* the process's main thread, which `threads` leaves alone */
+__attribute__((constructor)) static void note_main(void) { g_main = mach_thread_self(); }  /* before main() */
+#endif
 static void on_park(int sig) { g_parked = sig == SIGUSR1; }  /* async-signal-safe: a flag only */
 /* setSelf : UInt32 → IO UInt32 -- the calling thread's class: 0 default, 1 user-interactive,
  * 2 user-initiated, 3 utility, 4 background; 0 on success, else the error number */
@@ -43,8 +47,10 @@ LEAN_EXPORT lean_obj_res ideil_qos_current(lean_obj_arg w) {
   return lean_io_result_mk_ok(lean_box_uint32(0));
 #endif
 }
-/* threads : Int32 → IO UInt32 -- every thread of this process scheduled at the task's base priority plus
- * `importance` (THREAD_PRECEDENCE_POLICY); the number of threads set */
+/* threads : Int32 → IO UInt32 -- every thread of this process but its main thread scheduled at the task's base
+ * priority plus `importance` (THREAD_PRECEDENCE_POLICY); the number of threads set. The main thread of a Lean
+ * program only waits for the thread that runs `main`, and a waiting thread lends its priority to the thread
+ * it waits for: raised once, it would keep that thread up when the others are lowered. */
 LEAN_EXPORT lean_obj_res ideil_qos_threads(int32_t importance, lean_obj_arg w) {
   uint32_t done = 0;
 #ifdef __APPLE__
@@ -52,7 +58,7 @@ LEAN_EXPORT lean_obj_res ideil_qos_threads(int32_t importance, lean_obj_arg w) {
   if (task_threads(mach_task_self(), &th, &n) != KERN_SUCCESS) return lean_io_result_mk_ok(lean_box_uint32(0));
   for (mach_msg_type_number_t i = 0; i < n; i++) {
     thread_precedence_policy_data_t p = {importance};
-    if (thread_policy_set(th[i], THREAD_PRECEDENCE_POLICY, (thread_policy_t)&p,
+    if (th[i] != g_main && thread_policy_set(th[i], THREAD_PRECEDENCE_POLICY, (thread_policy_t)&p,
                           THREAD_PRECEDENCE_POLICY_COUNT) == KERN_SUCCESS) done++;
     mach_port_deallocate(mach_task_self(), th[i]);
   }

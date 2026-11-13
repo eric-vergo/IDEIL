@@ -39,11 +39,12 @@ static void child_attrs(posix_spawnattr_t *at, uint32_t qos) {
     posix_spawnattr_setexceptionports_np(at, EXC_MASK_CRASH | EXC_MASK_RESOURCE | EXC_MASK_GUARD, MACH_PORT_NULL,
                                          EXCEPTION_DEFAULT, THREAD_STATE_NONE);
 }
-/* qos 3: the child's main thread starts at the default class instead of the caller's (a child's main thread
- * inherits the class of the thread that spawns it): the calling thread is at default for the call */
+/* qos 3: the child's main thread starts at utility instead of the caller's class (a child's main thread
+ * inherits the class of the thread that spawns it), with no clamp: the calling thread is at utility for the
+ * call. For the engine worker, whose main thread only waits for the thread that runs Lean's `main`. */
 static qos_class_t enter(uint32_t qos, int *rel) {
   qos_class_t q = qos_class_self(); *rel = 0;
-  if (qos == 3) { pthread_get_qos_class_np(pthread_self(), &q, rel); pthread_set_qos_class_self_np(QOS_CLASS_DEFAULT, 0); }
+  if (qos == 3) { pthread_get_qos_class_np(pthread_self(), &q, rel); pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0); }
   return q;
 }
 static void leave(uint32_t qos, qos_class_t q, int rel) { if (qos == 3) pthread_set_qos_class_self_np(q, rel); }
@@ -54,7 +55,7 @@ static qos_class_t enter(uint32_t qos, int *rel) { (void)qos; *rel = 0; return 0
 static void leave(uint32_t qos, qos_class_t q, int rel) { (void)qos; (void)q; (void)rel; }
 #endif
 /* posix_spawnp: argv (argv[0] looked up on PATH), envp (empty: inherit), cwd ("": inherit), child fds 0/1/2,
- * qos (0 inherit, 1 utility, 2 background, 3 default); the pid */
+ * qos (0 inherit, 1 utility, 2 background, 3 main thread at utility); the pid */
 LEAN_EXPORT lean_obj_res ideil_sys_spawn(b_lean_obj_arg argv, b_lean_obj_arg envp, b_lean_obj_arg cwd,
     uint32_t f0, uint32_t f1, uint32_t f2, uint32_t qos, lean_obj_arg w) {
   size_t n = lean_array_size(argv), m = lean_array_size(envp);

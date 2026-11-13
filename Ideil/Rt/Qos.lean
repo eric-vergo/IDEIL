@@ -30,6 +30,10 @@ at spawn, and the worker sets every one of its threads to a priority relative to
 class (`threads`, Mach's precedence policy: 37 is user-initiated's priority, 20 utility's), again
 every `periodMs` so that the threads the runtime starts later are included. Those threads must
 not be given a class of their own: a thread with one cannot be put below its class's priority.
+The process's main thread is left out: in a Lean program it only waits for the thread that runs
+`main`, and a waiting thread lends its priority to the one it waits for, so a raised main thread
+would hold the worker's reader thread up when it is parked. It starts at utility instead
+(`SpawnQos.ownThreads`).
 
 The parent parks a worker with SIGUSR1 and makes it active again with SIGUSR2 (`park`): a
 signal reaches the worker at once even while its reader thread is busy with a mutation, needs no
