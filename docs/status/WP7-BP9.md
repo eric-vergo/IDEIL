@@ -27,3 +27,27 @@ are not moved here (BP13 moves them).
    (no `lake update`); `lake build VersoBlueprint vbp`, `lake exe vbp build --reproducible`.
    The statistics are read back from the generator's compiled C file
    (`/tmp/bp9-dbg/extract_stats.py`), since no page shows them yet.
+5. Fork `793ce37a` (the generator file run with `lean --run` has no module name; it now counts
+   by file name, so `BlueprintMain.lean` is "imported", not "in no build") and `0324de27` (byte
+   scanner). Results on the copies at `0324de27` (stats read back with
+   `/tmp/bp9-dbg/dump/<copy>.lean`, which captures as the generator does and refreshes):
+   - Rokicki: 18 files, 2,133 lines (378 blank, 402 comment, 1,353 code); 16 imported,
+     `RokickiConstant.lean` compiled, `Comparator/Challenge.lean` in no build (the
+     `ComparatorChallenge` library is not a default target); 16 modules, 95 declarations
+     (73 theorems, 22 definitions); licence `LICENSE` → Apache-2.0; 58 nodes, all formalized
+     with ancestors; 146 edges (62 statement, 84 proof); trust ledger empty.
+   - Noperthedron: 165 files, 13,616 lines (2,420 / 853 / 10,343): `wc -l` says 13,615 because
+     `Noperthedron/Cayley/Soundness/KGapPoly.lean` has no final newline. 61 imported,
+     2 compiled, 102 in no build (Cayley checker and kernel files, which no built target of
+     this copy compiled); 62 modules, 861 declarations; **no licence file** (`license: null`);
+     69 nodes (68 formalized with ancestors, 1 ready); trust ledger empty.
+   - Two `lake exe vbp build --reproducible` runs per copy: sites identical (`diff -r`); two
+     captures: statistics JSON byte-identical.
+   - Cost (timing lock, native code via `lake lean`, load 6.5 → 10.4): whole `captureJson`
+     27–34 ms Rokicki, 69–104 ms Noperthedron; of that the statistics 13–14 ms and 45–51 ms;
+     the generator-time refresh 6 ms and 35–38 ms.
+6. Fork suites on the branch: `lake build`, `lake test` exit 0; `validate-test-blueprints.sh`
+   (the root checkout's browser venv copied in, `UV_OFFLINE=1`): generation and panel checks
+   OK, browser suite 6 failed, 98 passed, 100 skipped (the baseline BP2 and BP8 recorded).
+7. Fork: `feat/project-stats` merged into `sbs` (`24cb6242`, tree equal to the branch); pushed
+   `feat/project-stats` and `sbs` to `origin` only. Pins not moved (BP13).
