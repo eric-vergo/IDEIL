@@ -1,0 +1,10 @@
+idle 1 70.74 load 67.35
+idle 2 61.98 load 57.78
+idle 3 41.18 load 53.18
+idle 4 26.13 load 54.06
+idle 5 37.39 load 45.58
+burn 1 9.75 load 48.22
+burn 2 9.25 load 49.96
+burn 3 8.65 load 51.79
+burn 4 6.73 load 51.24
+burn 5 7.17 load 51.38

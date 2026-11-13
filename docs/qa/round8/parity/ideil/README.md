@@ -1,0 +1,48 @@
+# IDEiL's column of the parity metrics
+
+`bash scripts/parity.sh` on branch `wt-fe2` (main `2c631493` plus this package), hidden background instances,
+every stretch under the machine-wide timing lock, the machine shared with other package agents. VS Code's numbers:
+[`../VSCODE.md`](../VSCODE.md). How the figures are taken: `docs/decisions/WP7-FE2-parity.md`; the aggregator's
+docstring (`tests/parity/ideil/parity.py`).
+
+- `quick-1` … `quick-5`: the quick set (`--only feel,launch,big`), five runs in a row, 1-minute load averages 8–18
+  during the measured stretches (each run's `meta.json`). `series.txt`: every row over the five runs (`+` met the
+  target, `-` missed it, `?` no figure).
+- `full-1`: `--rok /tmp/rok5-fe2 --pfm /tmp/pfm-fe2 --pnt /tmp/pnt7-fe2` (M5, M7, M8, M9 with a checked file,
+  M10, M11), load averages **45–65**: its latency and elaboration figures are the load's, not IDEiL's.
+- `m9-pairs`: idle CPU of the GUI process over 30 s inside an `idle` step and with no script, three pairs.
+
+## The figures
+
+| Metric | Figure | IDEiL (five quick runs, or `full-1`) | VS Code | Gate |
+|---|---|---|---|---|
+| M1 | live frames per second, caret at 5 / 200 | 109–120 / 111–120 | 117.4 | report (FE9) |
+| M1 | live frames one refresh apart | 74–91 % | 97.8 % | report (FE9) |
+| M1 | document column 0 moves while the side bar keeps its width | 0 pt in every run | 0 pt | report (FE9) |
+| M1 | editor width when the side bar first changes | 508 pt in every run (hidden at once) | 220 pt | report (FE9) |
+| M2 | points per notch (single; five in one frame) | 50.0 / 50.0 in every run | 50 | **failing** |
+| M2 | points per precise GLFW step | 12.5 in every run | 12.8 | **failing** |
+| M2 | GLFW events reaching the reducer; monotone offsets | all; yes | all; — | **failing** |
+| M2 | frames per second while a 120 Hz notch stream scrolls | 119.5, 118.4, 73.1, 93.0, 70.4 | 120 | report (load) |
+| M3 | input to swap, exact, p95 (n 40–50) | 6.6, 14.9, 19.1, 27.4, 7.7 ms | 10.9 ms | report (load) |
+| M3 | input to swap, exact, median | 4.1, 5.5, 4.9, 8.0, 4.6 ms | 5.3 ms | report (load) |
+| M4 | exec to the first swap (hidden), median of 3 | 324–536 ms | 800 ms (to first paint) | report |
+| M6 | Go to File Enter to the 500,001-line file drawn | 251–291 ms | 113 ms | report |
+| M6 | keystroke work at its end, p95 (median about 34 ms) | 129–132 ms | — (budget 8 ms) | report; QA10-FE203 |
+| M9 | idle CPU inside an `idle` step / no script, 30 s, pairs | 0.57 / 0.73, 1.13 / 3.50, 3.30 / 2.97 % (load 10–48) | 7.1 % (tree) | report (load) |
+| M9 | the same inside a plain `wait` (before the `idle` step) | 25.3–30.3 % | — | — |
+| M5 | Go to File Enter to the text (`PartialSums.lean`) | 99 ms | 38 ms | report |
+| M5 | Enter to the end of elaboration | 112 s at load 48–64 | 7.8 s | report (load) |
+| M7 | cursor move to the goals drawn, median (n 10) | 254 ms at load ≈ 60 | 91 ms | report (load) |
+| M8 | GUI and workers, `PartialSums.lean` checked, infoview open | 1,891 MB (engine 1,672, GUI 218) | 5,158 MB | report |
+| M9 | idle CPU of the tree with the file checked | 0.6 % | 1.7 % | report |
+| M10 | goal latency beside 24 burners / idle | 0.21 (idle 41.2 s, burners 8.7 s; load 45–65) | not measured validly | report (not readable) |
+| M10 | scripted-key p95 beside 24 burners / without | 0.64 (19.0 → 12.2 ms) | 13.0 → 15.8 ms | report |
+| M11 | `ZetaConj.lean`: engine / lean with the server's options; / plain lean | 1.46; 2.00 (diagnostics the same) | — | report (load) |
+| M12 | re-elaborations after a tab switch | probe missing: EN6 not merged | 0 of 10 | report |
+
+**Reading.** The distance rows of M2 do not depend on the load and held in all five runs: they fail the gate from
+now on. Every row that measures time moved with the other agents' load in these runs (M2's rate fell from 119 to
+70 frames a second between runs at similar load averages; M3's p95 ranged from 6.6 to 27 ms), so each stays
+report-only and is re-measured by the end-of-round batch on a quiet machine. M10's "idle" phase was slower than the
+burner phase, as in FE7's runs: the machine was oversubscribed in both phases, so the ratio says nothing yet.

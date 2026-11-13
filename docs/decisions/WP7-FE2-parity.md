@@ -51,6 +51,11 @@ file; rows whose figure depends on the load (frames per second, input to swap, i
 report-only while other agents load the machine, and are listed for the end-of-round batch on a quiet machine.
 M1 stays report-only until FE9 (point-first layout) lands; M12 until EN6 (kept workers).
 
+Outcome of the five runs (`docs/qa/round8/parity/ideil/series.txt`, load 8–18): the M2 distance rows (50 points a
+notch single and in one frame, 12.5 per precise step, every event delivered, monotone) held in all five and are
+failing rows. M2's frames per second (70–120), M3's p95 (6.6–27 ms) and M9 moved with the load and stay
+report-only; M10 could not be read (both phases oversubscribed). FE9 switches M1 by setting its rows in `MODES`.
+
 ## 6. M11 against `lean` with the language server's options
 
 Decision 55: the elaboration target is `lean` run as the server runs it (`-Dinternal.cmdlineSnapshots=false
