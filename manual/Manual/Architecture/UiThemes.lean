@@ -135,8 +135,10 @@ open Ideil.UI in
   let r := ThemeRecipe.ideil
   for m in [ThemeRules.ThemeMode.dark, .light] do
     let sp := r.derive m
-    IO.println s!"{sp.name}: {ThemeSpec.styleStr (sp.get .tokKeyword)}"
-  IO.println ((ThemeRecipe.ofLines r.toLines).1 == some r)
+    let st := sp.get .tokKeyword
+    IO.println s!"{sp.name}: {ThemeSpec.styleStr st}"
+  let back := (ThemeRecipe.ofLines r.toLines).1
+  IO.println (back == some r)
 ```
 
 ```leanOutput uiThemeRecipeEx
