@@ -1,7 +1,8 @@
 # WP7-FE9 status: point-first GUI layout
 
 Branch `wt-fe9` (worktree `/Users/eric/Github/IDEIL-wt-fe9`), cut from main `7f3de0e3` (FE8, FE14, FE6, LG1
-merged); main `a7cd43c9` (TR7, TR14, EN5b) and `e048fb13` (TR8, TH1, BP8, LB1) merged. Model: Opus, then Fable.
+merged); main `a7cd43c9` (TR7, TR14, EN5b), `e048fb13` (TR8, TH1, BP8, LB1) and `2ed307db` (TH2) merged. Model:
+Opus, then Fable.
 Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file:
 `docs/decisions/WP7-FE9-point-layout.md`. Measurements: `docs/qa/round8/point-layout/README.md`.
 
@@ -25,7 +26,7 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
   opens (the old `scriptGrid` forced a grid on the layout).
 - The trust banner (TR7) is part of the cards' top edge; the side bar's rows are counted from under it
   (QA10-FE902).
-- Tests: `LeanTests/PointLayout.lean` (39 checks through the stub shell's frames and pointer events), the smoke
+- Tests: `LeanTests/PointLayout.lean` (40 checks through the stub shell's frames and pointer events), the smoke
   flow `point_layout` (`tests/gui/point_layout_mouse.txt`), updated expectations in `ResizeScroll`, `F3Round5`,
   `V1Pixel`, `V5Polish`, `V7Polish`, `tests/gui/v7_split.txt`, `split_blueprint` (smoke).
 - Docs: decision file, FEATURES rows (area 19), BUGS rows QA10-FE901 and FE902, the guide's Window chapter
@@ -46,11 +47,17 @@ Spec: `docs/PLAN-7.md` §3.1 FE9; the owner's decisions 25 and 76. Decision file
 | 7 | `e3fe801a` | hit and frame digests re-pinned (six of 33 scenes), on their own |
 | 8 | `998a97e1`, `217035fe` | dead code removed; BUGS rows; manual coverage row |
 | 9 | `5e9989c9` | main `e048fb13` merged (bug rows of both sides kept) |
-| 10 | the next commits | goldens re-baselined in one commit; gate; this file |
+| 10 | `0e3c3ce2` | the layout shortcut and its check; the panel's sash in the flow; the chrome's three parts named |
+| 11 | `238ca25f` | main `2ed307db` merged (clean) |
+| 12 | the next commits | goldens re-baselined in one commit; gate; this file |
 
 ## Verification
 
-- **Stub suite** (`ideil-gui-test`) on the merged head: 3666 passed, 0 failed; unit 1073 / 0.
+- **Stub suite** (`ideil-gui-test`) on the merged head: 3667 passed, 0 failed; unit 1073 / 0.
+- **Cost**: one `layout` takes 2 µs when every pane keeps its size and 5 µs when panes give way (two groups,
+  panel, infoview at 1440 × 900 points; printed by `PointLayout`). The stub frame beside main's binary, run
+  alternately at load 15 to 26: composed frame 912 to 967 µs (main 872), named targets 251 to 276 µs (241),
+  pointer cell 87 to 95 µs (77 to 79), keystroke frame 1277 to 1320 µs (1300).
 - **M1 as stub checks** (`LeanTests/PointLayout.lean`, the shell's own frames): 1500 → 600 points in 10-point
   steps with the caret at column 5 and at column 200: document column 0 at the same x, the scroll and the side
   bar's width unchanged in all 90 frames, and back; two groups and a 300-point side bar: 300 points until the
