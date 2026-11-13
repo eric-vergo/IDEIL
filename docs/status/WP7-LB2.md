@@ -1,0 +1,24 @@
+# WP7-LB2 status: the Lean Language Reference in the bundle, with notices and a place in Help
+
+Branch `wt-lb2` in `/Users/eric/Github/IDEIL-wt-lb2`, from `43945147`. Model: Opus. Spec: `docs/PLAN-7.md`
+§3.6 LB2 with decision 86 (only the Reference is bundled; Theorem Proving in Lean is a Library link).
+Preconditions LB1, LB3, PV3, EN9, TR9: markers present. Scratch `/tmp/lb2-*` (books build copy
+`/tmp/lb2-books`, an APFS copy of LB1's `/tmp/lb1-books`, rebuilt there: the link writer had changed).
+
+## Plan
+
+1. `Serve`: several roots under one token (mounts) with a generated listing at the root.
+2. `Docs`: where the bundled books are (`IDEIL_BOOKS`, the bundle, the source tree); the listing page;
+   the docs job serves the manual and the books together when books are present.
+3. The Library: TPIL a link row with its note; the Reference's Open shows its page.
+4. `bundle-app.sh`: the Reference's site (books-build.sh, no network) and the catalogue; licence texts;
+   the bundle test checks site, catalogue and notices; size before and after.
+5. Notices: THIRD-PARTY, Credits, the manual's licences chapter, vendor/licenses.
+6. Tests: stub module, a hidden GUI flow on the test bundle (offline, a link inside, Open in Scratchpad,
+   the Library rows, the tutorials link to the browser), d4 flow updated.
+7. Docs (guide, Sites chapter, environment), FEATURES, decision file, BUGS; gate; main merged.
+
+## Steps
+
+- [x] 0. Worktree, symlinks, `.lake` clones; Reference rebuilt in `/tmp/lb2-books` (PASS, 163128 KiB,
+      1684 links on 132 pages; forks verso `ea2e2ab3`, subverso `7202fb62`).
