@@ -200,8 +200,6 @@ quiet machine, 10-50 s under load in EN5b's runs). So:
 
 ## 5. Memory against `lean` in server mode
 
-(Large-file table: see "Measurements" below.)
-
 SCALE-PNT measured the worker 34-38 % above plain `lean` (`Wiener.lean` 3.07 against 2.30 GB,
 `ZetaAppendix.lean` 3.83 against 2.87 GB). EN5 found the cause, and these runs confirm it: the
 two options of the language server. `lean -Dinternal.cmdlineSnapshots=false` alone takes
@@ -209,7 +207,8 @@ two options of the language server. `lean -Dinternal.cmdlineSnapshots=false` alo
 size. `internal.cmdlineSnapshots` (on in `lean` only) throws away each command's syntax, parser
 state and full elaboration state after it, and the per-tactic snapshots; the server keeps them,
 because they are what an edit inside a proof re-elaborates from and what goals, hover and
-references are answered from. Against `lean` with the server's options the worker is at 1.00x.
+references are answered from. Against `lean` with the server's options the worker is at 1.00x on
+all three large files (table below): the target of 1.1x is met.
 
 What IDEiL's own state adds on top is below what `/usr/bin/time -l` resolves: the engine's request
 state (`Embedded/Requests.lean`: the in-flight table and the status cache), the reporter's
@@ -224,7 +223,23 @@ and it is VS Code's too.
 `scripts/elab-parity.sh --runs 3 --gate /tmp/pnt7-en7 Wiener.lean IEANTN/Erdos392.lean
 IEANTN/ZetaAppendix.lean`, the baseline `lean` with the server's and the project's options:
 
-LARGE_TABLE
+| File (load) | baseline wall | engine wall | ratio (pairs) | user + sys ratio | baseline RSS | engine RSS | ratio | diagnostics |
+|---|---|---|---|---|---|---|---|---|
+| `Wiener.lean` (13-20) | 12.80 s | 13.46 s | 1.05 (1.07) | 0.98 | 3,095 MB | 3,096 MB | 1.00 | same, 0 errors |
+| `IEANTN/Erdos392.lean` (16-41) | 31.55 s | 27.86 s | 0.88 (0.77) | 1.26 | 4,586 MB | 4,581 MB | 1.00 | same, 0 errors |
+| `IEANTN/ZetaAppendix.lean` (16-45) | 28.06 s | 21.91 s | 0.78 (0.78) | 0.82 | 4,015 MB | 4,017 MB | 1.00 | same, 16 errors |
+
+Every per-file gate check passed (no `GATE FAIL` line: wall within 1.1x, RSS within 1.1x, user +
+sys within 1.3x on `ZetaAppendix.lean`, the same diagnostics). The run's closing `GATE PASS` line
+was not printed because the script was edited while it ran (a `bash` script is read as it runs);
+the end batch re-runs it. The wall and CPU figures moved with the load (a single `lean` run took
+from 22 to 105 s on `Erdos392.lean`); the RSS figures did not. Against plain `lean` (the second
+column) the engine's RSS is 1.34x, 1.12x and 1.40x: the server's snapshots (section 5).
+
+Resident size once the file is checked (the worker's RSS sampled every 0.5 s by `ps` until the
+engine's command line finished, load 11-14): `Wiener.lean` 3,088 MB, `Erdos392.lean` 4,562 MB,
+`ZetaAppendix.lean` 4,008 MB, each equal to its peak: nothing is released after the check (the
+snapshots stay for the requests), and nothing grows after it.
 
 ## Defaults taken, pending the owner's review
 
