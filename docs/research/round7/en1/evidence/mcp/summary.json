@@ -1,0 +1,231 @@
+{
+ "cmd": [
+  "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean-beam-mcp"
+ ],
+ "initialize_ms": 60.0,
+ "initialize": "{\"id\": 1, \"jsonrpc\": \"2.0\", \"result\": {\"capabilities\": {\"logging\": {}, \"tools\": {\"listChanged\": false}}, \"instructions\": \"Use an explicit local workspace descriptor on every workspace-bound Beam tool call. Beam never applies source edits to `.lean` files on disk; the client applies source edits. Edit and save files with your own tools, then call lean_update or lean_sync before version-bound queries. For detailed live updates, clients can pass `tools/call` `_meta.progressToken`; without one, Beam emits at most one `beam.status` notice when setup or a slow call is detected and the request's logging policy admits notice-level events.\", \"protocolVersion\": \"2025-11-25\", \"serverInfo\": {\"name\": \"lean-beam-mcp\", \"version\": \"0.2.0\"}}}",
+ "tools_list_ms": 5.6,
+ "tools": {
+  "beam_version": [],
+  "beam_stats": [],
+  "beam_feedback_report": [
+   "title",
+   "summary",
+   "reproduction",
+   "expected",
+   "actual",
+   "workspace"
+  ],
+  "lean_drop_workspace": [
+   "workspace"
+  ],
+  "lean_run_at": [
+   "path",
+   "version",
+   "line",
+   "character",
+   "text",
+   "workspace"
+  ],
+  "lean_run_at_handle": [
+   "path",
+   "version",
+   "line",
+   "character",
+   "text",
+   "workspace"
+  ],
+  "lean_hover": [
+   "path",
+   "version",
+   "line",
+   "character",
+   "workspace"
+  ],
+  "lean_signature_help": [
+   "path",
+   "version",
+   "line",
+   "character",
+   "workspace"
+  ],
+  "lean_definition": [
+   "path",
+   "version",
+   "line",
+   "character",
+   "workspace"
+  ],
+  "lean_references": [
+   "path",
+   "version",
+   "line",
+   "character",
+   "workspace"
+  ],
+  "lean_document_symbols": [
+   "path",
+   "version",
+   "workspace"
+  ],
+  "lean_workspace_symbols": [
+   "query",
+   "workspace"
+  ],
+  "lean_goals": [
+   "path",
+   "version",
+   "line",
+   "character",
+   "mode",
+   "workspace"
+  ],
+  "lean_todo": [
+   "path",
+   "version",
+   "workspace"
+  ],
+  "lean_code_action_resolve": [
+   "path",
+   "version",
+   "code_action",
+   "workspace"
+  ],
+  "lean_run_with": [
+   "path",
+   "handle",
+   "text",
+   "workspace"
+  ],
+  "lean_run_with_linear": [
+   "path",
+   "handle",
+   "text",
+   "workspace"
+  ],
+  "lean_release": [
+   "path",
+   "handle",
+   "workspace"
+  ],
+  "lean_update": [
+   "path",
+   "workspace"
+  ],
+  "lean_sync": [
+   "path",
+   "workspace"
+  ],
+  "lean_refresh": [
+   "path",
+   "workspace"
+  ],
+  "lean_save": [
+   "path",
+   "workspace"
+  ],
+  "lean_close_save": [
+   "path",
+   "workspace"
+  ],
+  "lean_close": [
+   "path",
+   "workspace"
+  ]
+ },
+ "rss_after_sync_kib": 547184,
+ "procs_after_sync": [
+  {
+   "pid": 91956,
+   "kib": 62016,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean-beam-mcp"
+  },
+  {
+   "pid": 91996,
+   "kib": 82576,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  },
+  {
+   "pid": 92015,
+   "kib": 402592,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  }
+ ],
+ "calls": [
+  {
+   "tool": "lean_sync (cold)",
+   "median_ms": 3930.1,
+   "response": "{\"id\": 3, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"path\\\":\\\"Beam436/Uses.lean\\\",\\\"version\\\":1,\\\"diagnostics\\\":{\\\"counts\\\":{\\\"error\\\":0,\\\"warning\\\":1,\\\"information\\\":0,\\\"hint\\\":0,\\\"unknown\\\":0,\\\"total\\\":1}},\\\"readiness\\\":{\\\"save_ready\\\":true,\\\"reason\\\":\\\"ok\\\",\\\"blocking_error_count\\\":0,\\\"blocking_diagnostics\\\":[],\\\"blocking_messages\\\":[]},\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"diagnostics\": {\"counts\": {\"error\": 0, \"hint\": 0, \"information\": 0, \"total\": 1, \"unknown\": 0, \"warning\": 1}}, \"document_progress\": {\"done\": true, \"range_end_line\": 12, \"updates\": 18}, \"path\": \"Beam436/Uses.lean\", \"readiness\": {\"blocking_diagnostics\": [], \"blocking_error_count\": 0, \"blocking_messages\": [], \"reason\": \"ok\", \"save_ready\": true}, \"version\": 1, \"workspace\": {\"root\": \"/private/tmp/en1-beam436\"}}}}"
+  },
+  {
+   "tool": "lean_sync",
+   "median_ms": 9.9,
+   "response": "{\"id\": 4, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"path\\\":\\\"Beam436/Uses.lean\\\",\\\"version\\\":1,\\\"diagnostics\\\":{\\\"counts\\\":{\\\"error\\\":0,\\\"warning\\\":1,\\\"information\\\":0,\\\"hint\\\":0,\\\"unknown\\\":0,\\\"total\\\":1}},\\\"readiness\\\":{\\\"save_ready\\\":true,\\\"reason\\\":\\\"ok\\\",\\\"blocking_error_count\\\":0,\\\"blocking_diagnostics\\\":[],\\\"blocking_messages\\\":[]},\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"diagnostics\": {\"counts\": {\"error\": 0, \"hint\": 0, \"information\": 0, \"total\": 1, \"unknown\": 0, \"warning\": 1}}, \"document_progress\": {\"done\": true, \"range_end_line\": 12, \"updates\": 18}, \"path\": \"Beam436/Uses.lean\", \"readiness\": {\"blocking_diagnostics\": [], \"blocking_error_count\": 0, \"blocking_messages\": [], \"reason\": \"ok\", \"save_ready\": true}, \"version\": 1, \"workspace\": {\"root\": \"/private/tmp/en1-beam436\"}}}}"
+  },
+  {
+   "tool": "lean_goals",
+   "median_ms": 18.7,
+   "response": "{\"id\": 9, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"goals\\\":[{\\\"goal_prefix\\\":\\\"\\u22a2 \\\",\\\"hyps\\\":[{\\\"names\\\":[\\\"a\\\",\\\"b\\\"],\\\"type\\\":\\\"Nat\\\"}],\\\"target\\\":\\\"a + b + (a + b) = a + a + (b + b)\\\"}],\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"document_progress\": {\"done\": true, \"range_end_line\": 12, \"updates\": 18}, \"goals\": [{\"goal_prefix\": \"\\u22a2 \", \"hyps\": [{\"names\": [\"a\", \"b\"], \"type\": \"Nat\"}], \"target\": \"a + b + (a + b) = a + a + (b + b)\"}], \"workspace\": {\"root\": \"/private/tmp/en1-beam436\"}}}}"
+  },
+  {
+   "tool": "lean_hover",
+   "median_ms": 13.5,
+   "response": "{\"id\": 14, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"range\\\":{\\\"start\\\":{\\\"line\\\":11,\\\"character\\\":33},\\\"end\\\":{\\\"line\\\":11,\\\"character\\\":39}},\\\"contents\\\":{\\\"kind\\\":\\\"markdown\\\",\\\"value\\\":\\\"```lean\\\\ndouble (n : Nat) : Nat\\\\n```\\\\n***\\\\nTwice a natural number.\\\\n***\\\\n*import Beam436.Basic*\\\"},\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"contents\": {\"kind\": \"markdown\", \"value\": \"```lean\\ndouble (n : Nat) : Nat\\n```\\n***\\nTwice a natural number.\\n***\\n*import Beam436.Basic*\"}, \"document_progress\": {\"done\": true, \"range_end_line\": 12, \"updates\": 18}, \"range\": {\"end\": {\"character\": 39, \"line\": 11}, \"start\": {\"character\": 33, \"line\": 11}}, \"workspace\": {\"root\": \"/private/tmp/en1-beam436\"}}}}"
+  },
+  {
+   "tool": "lean_definition",
+   "median_ms": 24.3,
+   "response": "{\"id\": 19, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"value\\\":[{\\\"originSelectionRange\\\":{\\\"start\\\":{\\\"line\\\":11,\\\"character\\\":33},\\\"end\\\":{\\\"line\\\":11,\\\"character\\\":39}},\\\"targetRange\\\":{\\\"start\\\":{\\\"line\\\":5,\\\"character\\\":4},\\\"end\\\":{\\\"line\\\":5,\\\"character\\\":10}},\\\"targetSelectionRange\\\":{\\\"start\\\":{\\\"line\\\":5,\\\"character\\\":4},\\\"end\\\":{\\\"line\\\":5,\\\"character\\\":10}},\\\"targetUri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Basic.lean\\\"}],\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"document_progress\": {\"done\": true, \"range_end_line\": 12, \"updates\": 18}, \"value\": [{\"originSelectionRange\": {\"end\": {\"character\": 39, \"line\": 11}, \"start\": {\"character\": 33, \"line\": 11}}, \"targetRange\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"targetSelectionRange\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"targetUri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}], \"workspace\": {\"root\": \"/private/tmp/en1-beam436\"}}}}"
+  },
+  {
+   "tool": "lean_references",
+   "median_ms": 34.4,
+   "response": "{\"id\": 24, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"value\\\":[{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":5,\\\"character\\\":4},\\\"end\\\":{\\\"line\\\":5,\\\"character\\\":10}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Basic.lean\\\"},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":7,\\\"character\\\":30},\\\"end\\\":{\\\"line\\\":7,\\\"character\\\":36}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Basic.lean\\\"},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":8,\\\"character\\\":9},\\\"end\\\":{\\\"line\\\":8,\\\"character\\\":15}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Basic.lean\\\"},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":4,\\\"character\\\":33},\\\"end\\\":{\\\"line\\\":4,\\\"character\\\":39}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\\\"},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":4,\\\"character\\\":50},\\\"end\\\":{\\\"line\\\":4,\\\"character\\\":56}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\\\"},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":4,\\\"character\\\":61},\\\"end\\\":{\\\"line\\\":4,\\\"character\\\":67}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\\\"},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":5,\\\"character\\\":9},\\\"end\\\":{\\\"line\\\":5,\\\"character\\\":15}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\\\"},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":8,\\\"character\\\":47},\\\"end\\\":{\\\"line\\\":8,\\\"character\\\":53}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\\\"},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":11,\\\"character\\\":33},\\\"end\\\":{\\\"line\\\":11,\\\"character\\\":39}},\\\"uri\\\":\\\"file:///private/..."
+  },
+  {
+   "tool": "lean_document_symbols",
+   "median_ms": 8.6,
+   "response": "{\"id\": 29, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"value\\\":[{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":4,\\\"character\\\":0},\\\"end\\\":{\\\"line\\\":6,\\\"character\\\":7}},\\\"kind\\\":6,\\\"name\\\":\\\"double_add\\\",\\\"selectionRange\\\":{\\\"start\\\":{\\\"line\\\":4,\\\"character\\\":8},\\\"end\\\":{\\\"line\\\":4,\\\"character\\\":18}}},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":8,\\\"character\\\":0},\\\"end\\\":{\\\"line\\\":9,\\\"character\\\":7}},\\\"kind\\\":6,\\\"name\\\":\\\"double_pos\\\",\\\"selectionRange\\\":{\\\"start\\\":{\\\"line\\\":8,\\\"character\\\":8},\\\"end\\\":{\\\"line\\\":8,\\\"character\\\":18}}},{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":11,\\\"character\\\":0},\\\"end\\\":{\\\"line\\\":11,\\\"character\\\":50}},\\\"kind\\\":6,\\\"name\\\":\\\"quadruple\\\",\\\"selectionRange\\\":{\\\"start\\\":{\\\"line\\\":11,\\\"character\\\":4},\\\"end\\\":{\\\"line\\\":11,\\\"character\\\":13}}}],\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"document_progress\": {\"done\": true, \"range_end_line\": 12, \"updates\": 18}, \"value\": [{\"kind\": 6, \"name\": \"double_add\", \"range\": {\"end\": {\"character\": 7, \"line\": 6}, \"start\": {\"character\": 0, \"line\": 4}}, \"selectionRange\": {\"end\": {\"character\": 18, \"line\": 4}, \"start\": {\"character\": 8, \"line\": 4}}}, {\"kind\": 6, \"name\": \"double_pos\", \"range\": {\"end\": {\"character\": 7, \"line\": 9}, \"start\": {\"character\": 0, \"line\": 8}}, \"selectionRange\": {\"end\": {\"character\": 18, \"line\": 8}, \"start\": {\"character\": 8, \"line\": 8}}}, {\"kind\": 6, \"name\": \"quadruple\", \"range\": {\"end\"..."
+  },
+  {
+   "tool": "lean_workspace_symbols",
+   "median_ms": 40.6,
+   "response": "{\"id\": 34, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"value\\\":[{\\\"kind\\\":14,\\\"location\\\":{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":5,\\\"character\\\":4},\\\"end\\\":{\\\"line\\\":5,\\\"character\\\":10}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Basic.lean\\\"},\\\"name\\\":\\\"double\\\",\\\"tags\\\":[]},{\\\"kind\\\":14,\\\"location\\\":{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":7,\\\"character\\\":8},\\\"end\\\":{\\\"line\\\":7,\\\"character\\\":17}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Basic.lean\\\"},\\\"name\\\":\\\"double_eq\\\",\\\"tags\\\":[]},{\\\"kind\\\":14,\\\"location\\\":{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":8,\\\"character\\\":8},\\\"end\\\":{\\\"line\\\":8,\\\"character\\\":18}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\\\"},\\\"name\\\":\\\"double_pos\\\",\\\"tags\\\":[]},{\\\"kind\\\":14,\\\"location\\\":{\\\"range\\\":{\\\"start\\\":{\\\"line\\\":4,\\\"character\\\":8},\\\"end\\\":{\\\"line\\\":4,\\\"character\\\":18}},\\\"uri\\\":\\\"file:///private/tmp/en1-beam436/Beam436/Uses.lean\\\"},\\\"name\\\":\\\"double_add\\\",\\\"tags\\\":[]}],\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"value\": [{\"kind\": 14, \"location\": {\"range\": {\"end\": {\"character\": 10, \"line\": 5}, \"start\": {\"character\": 4, \"line\": 5}}, \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}, \"name\": \"double\", \"tags\": []}, {\"kind\": 14, \"location\": {\"range\": {\"end\": {\"character\": 17, \"line\": 7}, \"start\": {\"character\": 8, \"line\": 7}}, \"uri\": \"file:///private/tmp/en1-beam436/Beam436/Basic.lean\"}, \"name\": \"double_eq\", \"tags\": []}, {\"kind\": 14, \"location\": {..."
+  },
+  {
+   "tool": "lean_todo",
+   "median_ms": 27.9,
+   "response": "{\"id\": 39, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"version\\\":1,\\\"items\\\":[{\\\"proof_state\\\":{\\\"goals\\\":[{\\\"goal_prefix\\\":\\\"\\u22a2 \\\",\\\"hyps\\\":[{\\\"names\\\":[\\\"n\\\"],\\\"type\\\":\\\"Nat\\\"},{\\\"names\\\":[\\\"h\\\"],\\\"type\\\":\\\"0 < n\\\"}],\\\"target\\\":\\\"0 < double n\\\"}]},\\\"message\\\":\\\"syntactic sorry\\\",\\\"range\\\":{\\\"start\\\":{\\\"line\\\":9,\\\"character\\\":2},\\\"end\\\":{\\\"line\\\":9,\\\"character\\\":7}},\\\"kind\\\":\\\"sorry\\\",\\\"run_at_position\\\":{\\\"line\\\":9,\\\"character\\\":2}}],\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"range\\\":{\\\"start\\\":{\\\"line\\\":0,\\\"character\\\":0},\\\"end\\\":{\\\"line\\\":12,\\\"character\\\":0}},\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"document_progress\": {\"done\": true, \"range_end_line\": 12, \"updates\": 18}, \"items\": [{\"kind\": \"sorry\", \"message\": \"syntactic sorry\", \"proof_state\": {\"goals\": [{\"goal_prefix\": \"\\u22a2 \", \"hyps\": [{\"names\": [\"n\"], \"type\": \"Nat\"}, {\"names\": [\"h\"], \"type\": \"0 < n\"}], \"target\": \"0 < double n\"}]}, \"range\": {\"end\": {\"character\": 7, \"line\": 9}, \"start\": {\"character\": 2, \"line\": 9}}, \"run_at_position\": {\"character\": 2, \"line\": 9}}], \"range\": {\"end\": {\"character\": 0, \"line\": 12}, \"start\": {\"character\": 0, \"line\": 0}}, \"version\": 1, \"workspace\": {\"root\": \"/private/tmp/en1-beam436\"}}}}"
+  },
+  {
+   "tool": "lean_run_at",
+   "median_ms": 27.1,
+   "response": "{\"id\": 44, \"jsonrpc\": \"2.0\", \"result\": {\"content\": [{\"text\": \"{\\\"success\\\":false,\\\"messages\\\":[{\\\"severity\\\":\\\"error\\\",\\\"text\\\":\\\"omega could not prove the goal:\\\\na possible counterexample may satisfy the constraints\\\\n  a \\u2265 1\\\\nwhere\\\\n a := \\u2191n\\\"}],\\\"traces\\\":[],\\\"proof_state\\\":{\\\"goals\\\":[{\\\"goal_prefix\\\":\\\"\\u22a2 \\\",\\\"hyps\\\":[{\\\"names\\\":[\\\"n\\\"],\\\"type\\\":\\\"Nat\\\"},{\\\"names\\\":[\\\"h\\\"],\\\"type\\\":\\\"0 < n\\\"}],\\\"target\\\":\\\"0 < double n\\\"}]},\\\"document_progress\\\":{\\\"done\\\":true,\\\"updates\\\":18,\\\"range_end_line\\\":12},\\\"workspace\\\":{\\\"root\\\":\\\"/private/tmp/en1-beam436\\\"}}\", \"type\": \"text\"}], \"isError\": false, \"structuredContent\": {\"document_progress\": {\"done\": true, \"range_end_line\": 12, \"updates\": 18}, \"messages\": [{\"severity\": \"error\", \"text\": \"omega could not prove the goal:\\na possible counterexample may satisfy the constraints\\n  a \\u2265 1\\nwhere\\n a := \\u2191n\"}], \"proof_state\": {\"goals\": [{\"goal_prefix\": \"\\u22a2 \", \"hyps\": [{\"names\": [\"n\"], \"type\": \"Nat\"}, {\"names\": [\"h\"], \"type\": \"0 < n\"}], \"target\": \"0 < double n\"}]}, \"success\": false, \"traces\": [], \"workspace\": {\"root\": \"/private/tmp/en1-beam436\"}}}}"
+  }
+ ],
+ "rss_end_kib": 563616,
+ "procs_end": [
+  {
+   "pid": 91956,
+   "kib": 63600,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean-beam-mcp"
+  },
+  {
+   "pid": 91996,
+   "kib": 95344,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  },
+  {
+   "pid": 92015,
+   "kib": 404672,
+   "cmd": "/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean"
+  }
+ ],
+ "exit_code": 0,
+ "eof_to_exit_ms": 134.0,
+ "load_average": [
+  83.783203125,
+  84.32666015625,
+  77.11474609375
+ ]
+}
