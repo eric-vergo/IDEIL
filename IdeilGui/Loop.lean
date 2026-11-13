@@ -486,7 +486,7 @@ structure TickIn where
   drawn : Bool := true
   /-- The backend wants a frame (`Backend.frameWanted`: fallback glyphs pending, a script). -/
   wanted : Bool := false
-  /-- A scrollbar slider or the tab strip's scrollbar is fading out. -/
+  /-- A scrollbar slider or the tab strip's scrollbar is fading out, or a smooth scroll eases. -/
   fading : Bool := false
   /-- The time now, in ms of the monotonic clock. -/
   now : Nat
@@ -543,7 +543,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
     sh.st.nowMs ≥ sh.st.hoverSince + PxTargets.tooltipDelay)
   let plan := tickPlan
     { needFrame := sh.needFrame, due := expired, drawn := sh.prev.isSome,
-      wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome,
+      wanted := ← b.frameWanted, fading := !sh.st.sliderFades.isEmpty || sh.st.tabBarFade?.isSome ||
+        sh.st.smooth.active,
       now, activeUntil := sh.activeUntil, inputAt := sh.inputAt, frameAt := sh.frameAt }
   match plan with
   | .idle ms | .hold ms =>
@@ -615,6 +616,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   let tabFading := st.tabBarFade?.any fun (_, t0) => now < t0 + Ideil.UI.PxIcons.sliderFadeMs
   let st := if tabFading || st.tabBarFade?.isNone then st else { st with tabBarFade? := none }
   let fading := fading || tabFading
+  -- And while a smooth scroll eases (`Ideil.UI.RunSmooth`; the next tick moves it on).
+  let fading := fading || st.smooth.active
   return { sh with st, prev := some scr, needFrame := fading, webSync }
 
 /-- A frame drawn from inside a window resize (AppKit's live-resize loop, the zoom animation, full

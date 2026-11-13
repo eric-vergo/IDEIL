@@ -13,6 +13,7 @@ import Ideil.UI.State.Doc
 import Ideil.UI.Terminal
 import Ideil.UI.UiText
 import Ideil.UI.Wheel
+import Ideil.UI.SmoothScroll
 import Ideil.UI.RowScroll
 import Ideil.UI.TrustState
 import Ideil.UI.LibraryState
@@ -481,6 +482,11 @@ structure State where
   tabScrollPx? : Option (Nat × Nat) := none
   /-- The cell size (points × 100) the pane sizes were last synced at (`syncPanePts`; 0: never). -/
   paneCell : Nat × Nat := (0, 0)
+  /-- Pixel chrome: the panel's automatic height in points, a third of the window's height taken
+  once, at the first layout with a window geometry (`syncPanePts`), and kept while the window
+  changes, as VS Code's first panel size; 0: not taken yet. A height set by hand (`panelRows`)
+  replaces it; it is not saved. -/
+  panelAutoPt : Nat := 0
   /-- A sash drag of the pixel chrome in progress (the side bar's, the infoview's, the panel's or
   the split's border): the split view's drag (`SplitView.dragStart`) and the sash's position in
   points when it started; set by the drag's first motion, cleared by its release. -/
@@ -556,6 +562,13 @@ structure State where
   row's height, `Welcome.advancePt`), while `welcomeTop?` is the page's first row
   (`Welcome.subShown`). -/
   welcomeSub : Nat := 0
+  -- Smooth scrolling (`Ideil/UI/SmoothScroll.lean`, `RunSmooth.lean`)
+  /-- The `smoothScrolling` setting (VS Code's `editor.smoothScrolling`; Preferences: Toggle
+  Smooth Scrolling): with pixel chrome a wheel notch, and in the editor a key or a jump that
+  scrolls, ease to the target over 125 ms. Off unless switched on. -/
+  smoothScroll : Bool := false
+  /-- The eases in progress (`SmoothScroll.SmoothState`). -/
+  smooth : SmoothScroll.SmoothState := {}
 deriving Inhabited
 
 end Ideil.UI

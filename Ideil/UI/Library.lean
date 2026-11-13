@@ -222,9 +222,17 @@ def top (s : State) (h : Nat) : Nat :=
   let follow := min (if r + 5 > h then r + 5 - h else 0) mx
   match s.library.top? with
   | some (t, i) =>
-    let t := min t mx
+    -- with pixel chrome the wheel keeps the first row within the page's points (`RowScroll`)
+    let t := if s.pxGeom.isSome then min t (rs.size - min rs.size 1) else min t mx
     if some i == selected? s || (t ≤ r && r + 4 ≤ t + h) then t else follow
   | none => follow
+
+/-- The points the pixel page's first row is scrolled out by (`LibraryView.sub`, while the
+wheel's first row is the page's: `top`); 0 otherwise. -/
+def subShown (s : State) (h : Nat) : Nat :=
+  match s.library.top? with
+  | some (t, _) => if s.pxGeom.isSome && top s h == t then s.library.sub else 0
+  | none => 0
 
 /-- The buttons of item `it` on its title row: `(action, first column, width)`, right-aligned to
 the rows' right edge, ` Label ` each, one cell apart. -/

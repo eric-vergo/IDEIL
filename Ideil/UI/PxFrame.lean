@@ -178,8 +178,9 @@ def blitCells (host sub : Screen) (r : Rect) : Screen := Id.run do
 /-- An editor group's tile, whose cells scroll by points (`PxTile.dy`). -/
 def isEditorTile (t : PxTile) : Bool := t.name == "editor" || t.name == "editor2"
 
-/-- A tile whose cells scroll by points: an editor group's or the infoview's. -/
-def scrollsByPt (t : PxTile) : Bool := isEditorTile t || t.name == "infoview"
+/-- A tile whose cells scroll by points: an editor group's, the infoview's or the panel's (the
+build output). -/
+def scrollsByPt (t : PxTile) : Bool := isEditorTile t || t.name == "infoview" || t.name == "panel"
 
 /-- A tile that shows a row in part (`PxTile.inPart`: moved up by part of a row, or a pane taller
 than its whole rows): an editor group's or the infoview's. -/

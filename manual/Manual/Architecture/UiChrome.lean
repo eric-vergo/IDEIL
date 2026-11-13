@@ -147,8 +147,32 @@ A press on a line the editor shows in part scrolls the line whole into view
 ({name}`Ideil.UI.State.revealTextRow`, VS Code's reveal); a press on a list's row acts on it and
 does not scroll, as VS Code's lists. The Welcome page scrolls as one page, its top margin with its
 first row ({name}`Ideil.UI.PxWelcome.scrollH`); a goals update keeps the infoview's position in
-points, only clamped to its end ({name}`Ideil.UI.Infoview.clampRows`). The terminal UI scrolls by
+points, only clamped to its end ({name}`Ideil.UI.Infoview.clampRows`). The build output is the
+panel's tile moved up by the part of a line ({name}`Ideil.UI.BuildPanel.subShown`,
+{name}`Ideil.UI.State.buildScrollByPt`), the line after its body drawn in part
+({name}`Ideil.UI.panelRowsAfter`); the Library page scrolls as one page, as the Welcome page
+({name}`Ideil.UI.PxLibrary.scrollH`, {name}`Ideil.UI.Library.subShown`). The terminal UI scrolls by
 rows and its frames are unchanged.
+
+# Smooth Scrolling
+%%%
+tag := "arch-ui-smooth-scroll"
+%%%
+
+With the `smoothScrolling` setting on (VS Code's `editor.smoothScrolling`, off by default) a wheel
+notch, and in the editor a key or a jump that scrolls, eases to its target over 125 ms on VS Code's
+cubic ease-out ({api}`Ideil.UI.SmoothScroll`: {name}`Ideil.UI.SmoothScroll.Ease.pos`, a jump over
+two and a half views composed of two eases). The reducer's entry {name}`Ideil.UI.State.smoothStep`
+({api}`Ideil.UI.RunSmooth`) wraps the reducer: with the setting off it is the reducer itself, so
+every frame is the one it was. The focused editor eases its position (an
+{name}`Ideil.UI.SmoothScroll.EditorRun`): a notch or a key is handled at the target of the ease in
+progress, VS Code's future position, and the view eases from where it is drawn. The other surfaces
+that scroll by points get their notch's points posted frame by frame through their own wheel arm
+({name}`Ideil.UI.SmoothScroll.WheelRun`, {name}`Ideil.Term.Mouse`'s `easedPt`), so each keeps its
+clamp and its rows, and the posted points add up to the notch's distance exactly. The shell's tick
+advances the eases; while one runs the loop draws every refresh through the frame pacing and idles
+again once it is over. A trackpad's precise deltas, a press on the scroll bar, a resize and the
+terminal are not eased; the observations behind each rule are in the decision record.
 
 # The Chrome as Operations
 %%%

@@ -432,6 +432,25 @@ def panelThird (check : Check) : IO Unit := do
   check "point layout: the panel's automatic height is a third of the window (300 pt of 900, \
       200 pt of 600)" (h900 == 300 && h600 == 200 && sh.st.prefs.panelRows.isNone)
     s!"{h900} {h600}"
+  -- VS Code takes the third once, when the layout is made, and keeps it while the window changes
+  let (rA, bA, shA) ← shellAt 1440 900 g
+  let shA ← run1 rA bA shA .problems
+  let shS ← resizeStep rA bA shA 1440 700
+  let shS ← resizeStep rA bA shS 1440 700
+  let shG ← resizeStep rA bA shS 1440 1100
+  let shG ← resizeStep rA bA shG 1440 1100
+  check "point layout: … taken once: the automatic height stays 300 pt when the window becomes \
+      700 and then 1100 pt high, and it is not saved"
+    ((px shS.st).panel.h == 300 && (px shG.st).panel.h == 300 && shG.st.prefs.panelRows.isNone &&
+      shG.st.uiConfig.panelRows.isNone && shG.st.uiConfig.panePts.panel.isNone)
+    s!"{(px shS.st).panel.h} {(px shG.st).panel.h} {repr shG.st.uiConfig.panelRows}"
+  -- opened only after the window changed: the third of the window the layout was first made in
+  let (r7, b7, sh7) ← shellAt 1440 600 (V3Chrome.guiDocs 1440 600 #["/w/a.lean"] (dpi := 100))
+  let sh7 ← resizeStep r7 b7 sh7 1440 900
+  let sh7 ← resizeStep r7 b7 sh7 1440 900
+  let sh7 ← run1 r7 b7 sh7 .problems
+  check "point layout: … a panel first opened after the window grew from 600 to 900 pt is 200 pt"
+    ((px sh7.st).panel.h == 200) s!"{(px sh7.st).panel.h}"
   let pn := (px sh.st).panel
   let sh1 ← dragFrom r b sh (pn.x + 300) (pn.y + 3) [(pn.x + 300, pn.y + 3 + 60)]
   let sh1 ← release r b sh1 (pn.x + 300) (pn.y + 3 + 60)
