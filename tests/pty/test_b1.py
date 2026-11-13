@@ -123,11 +123,15 @@ class B1BlueprintTest(unittest.TestCase):
         port = re.search(r"\| blueprint :(\d+)", a.text()).group(1)
         # 3. Open in Browser goes to IDEIL_OPEN_URL
         self.palette(a, "Blueprint: Open in Browser")
-        # the site's URL carries the server's path token (Ideil/Project/Serve.lean)
-        a.wait_for(r"Opening http://127\.0\.0\.1:%s/[0-9a-f]{32}/ in the browser" % port)
-        url = re.search(r"Opening (http://127\.0\.0\.1:%s/[0-9a-f]{32}/) in" % port, a.text()).group(1)
+        # the message names the site's page by its path, as a web tab's toolbar does; the browser gets
+        # the site's URL with the server's path token (Ideil/Project/Serve.lean)
+        a.wait_for(r"Opening / in the browser")
+        self.assertNotRegex(a.text(), r"[0-9a-f]{32}")
         opened = os.path.join(self.tmp, "opened.txt")
-        a.wait_until(lambda x: os.path.exists(opened) and url in open(opened).read(), "opened.txt")
+        site = r"http://127\.0\.0\.1:%s/[0-9a-f]{32}/" % port
+        a.wait_until(lambda x: os.path.exists(opened) and re.search(site, open(opened).read()),
+                     "opened.txt")
+        url = re.search(site, open(opened).read()).group(0)
         # the in-process server answers
         body = urllib.request.urlopen(url, timeout=5).read().decode()
         self.assertIn("fake blueprint", body)

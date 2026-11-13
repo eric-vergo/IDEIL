@@ -485,8 +485,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match s.barsMouse Command.run m with
     | some r => r
     | none =>
-    -- the split editor (border, tab drag); a press / wheel in the other group focuses it and
-    -- goes again (once)
+    -- the split editor (border, tab drag); a press in the other group focuses it and goes
+    -- again (once), a wheel there goes again on the swapped groups and the focus stays
     match s.splitMouse m (match fuel with
         | n + 1 => some fun s' => s'.updateCore (.mouse m) n
         | 0 => none) with

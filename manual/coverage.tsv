@@ -308,6 +308,7 @@ pending	Blueprint: Reveal in Blueprint	blueprint-navigation
 pending	Jumps from the page	blueprint-navigation
 pending	Dependency graph node view	blueprint-navigation
 pending	Web tab location	web-tabs
+pending	Status messages about IDEiL's own sites	web-tabs
 pending	Web tab links act only after a press in the page	web-tabs
 pending	Crash-recovery copies in the settings folder	recovery
 pending	Stderr logs	environment

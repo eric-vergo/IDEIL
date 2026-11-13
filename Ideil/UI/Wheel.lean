@@ -13,10 +13,10 @@ tab strip, the key reference, the theme editor's list) turns a wheel event into 
 `WheelState.take`, so a notch scrolls the same distance everywhere and nothing is dropped.
 
 **Distance**, as VS Code's scrollable element computes it: a mouse notch is 50 points
-(`notchU`), a precise (trackpad) delta is its own size in points, Option (Alt) multiplies by 5,
-and only the event's predominant axis scrolls (the C layer delivers both axes of one OS event,
-`IdeilGui.Mouse.decode` keeps the larger and records the other as `Mouse.cross`). Smooth
-scrolling is off, as in VS Code's editor by default.
+(`notchU`), a precise (trackpad) delta scrolls 1.25 points a point (`trackpadPct`), Option (Alt)
+multiplies by 5 (in the terminal too), and only the event's predominant axis scrolls (the C
+layer delivers both axes of one OS event, `IdeilGui.Mouse.decode` keeps the larger and records
+the other as `Mouse.cross`). Smooth scrolling is off, as in VS Code's editor by default.
 
 **Rows.** Until the surfaces scroll by points, the distance is applied in whole rows of the
 surface's row height (`lineU`): the remainder is carried to the next event of the same surface
@@ -35,14 +35,15 @@ multiple of the previous delta: likelier a wheel), averaged with weights ½, ¼,
 most ½ is a physical wheel. A delta of unknown size (`Mouse.amount` 0: a terminal's SGR report, a
 scripted `wheel` step) is one notch.
 
-Units: distances in wheel units of 1/300 point (`unitsPerPt`: a notch, three terminal rows and
-four terminal columns are all whole numbers of them, so nothing drifts); event sizes in
-hundredths of a GLFW step (`Mouse.amount`: a notch 100, a precise delta of p points 10 × p).
+Units: distances in wheel units of 1/600 point (`unitsPerPt`: a notch, three terminal rows,
+four terminal columns and a trackpad's tenth of a point at 1.25 are all whole numbers of them, so
+nothing drifts); event sizes in hundredths of a GLFW step (`Mouse.amount`: a notch 100, a precise
+delta of p points 10 × p).
 
 ## Main definitions
 
-* `unitsPerPt`, `notchU`, `preciseU`, `fastFactor`, `cellRowU`, `cellColU`: the constants; the pixel
-  surfaces' row heights (`pickRowPt` …).
+* `unitsPerPt`, `notchU`, `trackpadPct`, `preciseU`, `fastFactor`, `cellRowU`, `cellColU`: the
+  constants; the pixel surfaces' row heights (`pickRowPt` …).
 * `Surface`: the scrollable surfaces, the key of the carried remainder.
 * `Item`, `scoreOf`, `weighted`, `isPhysical`: the classifier.
 * `distanceU`, `advance`: an event's distance and its rows with the remainder.
@@ -63,15 +64,23 @@ open Ideil.Term
 
 namespace Wheel
 
-/-- Wheel units in a point. -/
-def unitsPerPt : Nat := 300
+/-- Wheel units in a point: 600, so that a notch, a third and a quarter of it and a trackpad's
+tenth of a point at `trackpadPct` are whole numbers. -/
+def unitsPerPt : Nat := 600
 
 /-- One mouse notch: 50 points (VS Code's `SCROLL_WHEEL_SENSITIVITY`), in wheel units. -/
 def notchU : Nat := 50 * unitsPerPt
 
+/-- Points scrolled per point of a precise (trackpad) delta, in percent: 125, VS Code's apparent
+speed. The figure is inferred, not measured: Chromium reports a trackpad's pixels and VS Code's
+scrollable element divides them by 40 (`deltaY / 40`) and scrolls 50 pixels a unit, so 1.25 pixels
+a pixel; no trackpad was measured against VS Code (its harness posts notches only). -/
+def trackpadPct : Nat := 125
+
 /-- Wheel units per hundredth of a GLFW step of a precise delta: GLFW multiplies a precise
-delta of p points by 0.1, so p points arrive as 10 × p hundredths of a step. -/
-def preciseU : Nat := unitsPerPt / 10
+delta of p points by 0.1, so p points arrive as 10 × p hundredths of a step, each a tenth of a
+point times `trackpadPct`. -/
+def preciseU : Nat := unitsPerPt * trackpadPct / 1000
 
 /-- Option (Alt) multiplies the distance (VS Code's `fastScrollSensitivity`). -/
 def fastFactor : Nat := 5
@@ -193,8 +202,8 @@ def isPhysical (ring : List Item) : Bool :=
 
 /-! ### Distance and rows -/
 
-/-- The distance of one event of `amount` hundredths of a step (0: one notch), in hundredths of a
-units: a notch is `notchU` a step, a precise delta its points; `fast` (Option) × 5. -/
+/-- The distance of one event of `amount` hundredths of a step (0: one notch), in wheel units: a
+notch is `notchU` a step, a precise delta 1.25 points a point (`preciseU`); `fast` (Option) × 5. -/
 def distanceU (amount : Nat) (physical fast : Bool) : Nat :=
   let d := if amount == 0 then notchU else
     if physical then amount * notchU / 100 else amount * preciseU

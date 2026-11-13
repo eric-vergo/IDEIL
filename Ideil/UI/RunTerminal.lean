@@ -127,8 +127,8 @@ def termMsg (s : State) (msg : AppMsg) : Option (State × Array Cmd) :=
   | _ => none
 
 /-- Mouse over the terminal body: the wheel scrolls the scrollback by its distance in rows
-(`State.wheelRows`; three a notch in the terminal UI; in the alternate screen it sends that many
-Up / Down keys, as xterm's alternateScroll), a left press focuses it and
+(`State.wheelRows`; three a notch in the terminal UI, Option five times as many; in the alternate
+screen it sends that many Up / Down keys, as xterm's alternateScroll), a left press focuses it and
 starts a selection, which a drag extends (also past the body's edges, clamped)
 and the release ends. A drag that did not start in the body (the header's resize drag) goes on. -/
 def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
@@ -146,10 +146,10 @@ def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   let m := if leftStrip then { m with col := b.x } else m
   let cell : Nat × Nat := if leftStrip then (m.row - b.y, 0) else cell
   if !b.contains m.col m.row then none else
-  -- rows of the terminal's cell height (three a notch in the terminal UI); Option is not
-  -- multiplied here (an open choice: VS Code's terminal multiplies by 5)
+  -- rows of the terminal's cell height (three a notch in the terminal UI); Option multiplies
+  -- by 5, as in the editor (VS Code's `terminal.integrated.fastScrollSensitivity`)
   let wheel : State × Array Cmd :=
-    let (d, s) := s.wheelRows .terminal m s.wheelUnit (fast := false)
+    let (d, s) := s.wheelRows .terminal m s.wheelUnit
     let up := d < 0
     if t.vt.modes.altScreen then
       if !(t.alive || t.spawnRequested) || d == 0 then (s, #[]) else

@@ -112,7 +112,12 @@ one line in the stub's log, so the order above is what the tests pin.
 The toolbar shows a page of IDEiL's own sites by its path in the site (`WebLocation.shown`: the
 tab remembers the base of the site it was opened on, `http://127.0.0.1:<port>/<token>/`), so the
 server's token never appears there; the tab keeps the real address for history, reload and Open in
-Browser, and any other page shows its whole address.
+Browser, and any other page shows its whole address. The path and the fragment are shown
+percent-decoded (`WebLocation.forDisplay`), each part raw when its escapes are malformed, are not
+UTF-8 or would show a control or direction-changing character; the escapes of `/`, `?`, `#` and
+`%` stay, so the text names the same page. The status messages about these pages (opening,
+failed loads, the served blueprint, the terminal's viewer) go through the same function
+(`State.siteShown`, which knows the served blueprint and every tab's site).
 
 The native side reports back as web events — a load finished (with the URL actually shown), the
 page's title, its history (whether back and forward are possible), a load that failed (shown as a
