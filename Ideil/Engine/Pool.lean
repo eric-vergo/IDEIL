@@ -109,17 +109,27 @@ def erase (p : Pool σ) (key : String) : Pool σ × Option (Member σ) :=
 def modifyState (p : Pool σ) (key : String) (f : σ → σ) : Pool σ :=
   { members := p.members.map fun m => if m.key == key then { m with state := f m.state } else m }
 
-/-- The keys of the members that no open document holds: `held` are the keys of every open tab
-that would use an engine (both editor groups). Their engines are shut down. -/
-def unheld (p : Pool σ) (held : Array String) : Array String :=
-  (p.members.filter (!held.contains ·.key)).map (·.key)
+/-- Whether one of `docs` (absolute paths) uses the member under `key`: a per-document key is one
+of them; a per-project key (`keyFor .perProject`) covers its root's documents, the root itself
+included (a loose file's key is the file). -/
+def covers (key : String) (docs : Array String) : Bool :=
+  if key.startsWith "project:" then
+    let root := (key.drop 8).toString
+    docs.any fun d => d == root || d.startsWith (root ++ "/")
+  else docs.contains key
 
-/-- The members whose level must change: a member whose key is in `visible` (the documents shown
-in an editor group) is made active, every other one is parked. Each pair is a key and the level
-to send; members already at their level are left out. -/
+/-- The keys of the members that no open document holds: `held` are the keys of every open tab
+that would use an engine (both editor groups), and a per-project member is held while one of its
+project's documents is (`covers`). Their engines are shut down. -/
+def unheld (p : Pool σ) (held : Array String) : Array String :=
+  (p.members.filter (!covers ·.key held)).map (·.key)
+
+/-- The members whose level must change: a member that covers one of `visible` (the documents
+shown in an editor group; `covers`) is made active, every other one is parked. Each pair is a key
+and the level to send; members already at their level are left out. -/
 def levelChanges (p : Pool σ) (visible : Array String) : Array (String × Bool) :=
   p.members.filterMap fun m =>
-    let parked := !visible.contains m.key
+    let parked := !covers m.key visible
     if parked == m.parked then none else some (m.key, parked)
 
 /-- `p` with the member under `key` recorded at level `parked`. -/

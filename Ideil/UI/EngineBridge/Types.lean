@@ -195,6 +195,9 @@ structure DocMember where
   shown : String := ""
   /-- The document's `Local` when its tab was left (`none` before the first switch away). -/
   snap : Option Local := none
+  /-- The documents a per-project engine holds open (canonical paths, `docKey`): each is closed
+  on the engine (`Engine.closeDoc`) once no tab holds it (`poolUpkeep`). -/
+  docs : Array String := #[]
 
 /-- Refs written by background tasks (and read by the UI thread). -/
 structure Shared where

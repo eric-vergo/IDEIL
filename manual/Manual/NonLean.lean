@@ -1363,7 +1363,8 @@ file := "Test-suites-and-harness"
   `supervised/external` output directly (supervised is the embedded engine in an
   `ideil-engine --serve` worker, so it must agree everywhere). Why not Lean: Shell, not Lean: it is
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
-  `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`.
+  `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`, `suite_rows`,
+  `probe_lane`.
 
 : `tests/build/local_headers.sh` (code)
 

@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Std.Sync.Mutex
 import Std.Data.HashMap
 import Ideil.Engine.Types
+import Ideil.Rt.IO
 
 /-!
 # Engine client core
@@ -15,7 +16,8 @@ line). Each engine keeps its own transport (the child process type, the pipe it 
 message type it decodes) and its own document state; this module holds the rest of the client:
 
 * **Frames**: `lspFrame` / `readLspBody` (`Content-Length` framing, the body as bytes so a
-  caller can look at it before parsing) and `lineFrame` (one line per message).
+  caller can look at it before parsing), `FrameReader` (the buffered byte source `readLspBody`
+  reads a child's pipe through) and `lineFrame` (one line per message).
 * **Request bookkeeping** (`Client`): id allocation, the table of pending requests with one
   promise each, `await` with a timeout, `failPending` when the child goes away, the write lock
   every frame is sent under, the generation counter of spawns and the bounded stderr tail.
@@ -53,16 +55,18 @@ def maxLspBodyBytes : Nat := 256 * 1024 * 1024
 
 /-- The next LSP message's body as bytes from a stream given by its `getLine` (a line with its
 `\n`, empty at the end) and `read` (at most that many bytes, empty at the end); `none` at the end
-of the stream, also when it ends inside a header or a body. Header lines other than
-`Content-Length` are skipped; a header without one, or one announcing more than `maxBody` bytes
-(`maxLspBodyBytes`), throws before anything of the body is read. The body is read in as many
-`read`s as the stream needs. -/
+of the stream, also when it ends inside a header (a last line without its `\n`) or a body. Header
+lines other than `Content-Length` are skipped; a header without one, or one announcing more than
+`maxBody` bytes (`maxLspBodyBytes`), throws before anything of the body is read. The body is read
+in as many `read`s as the stream needs. -/
 partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray)
     (maxBody : Nat := maxLspBodyBytes) : IO (Option ByteArray) := do
   let mut len : Option Nat := none
   repeat
     let line ← getLine
-    if line.isEmpty then return none
+    -- the end of the stream, also inside a header line (it then has no newline): a line of
+    -- blanks cut there is not the blank line that ends the header
+    if line.isEmpty || !line.endsWith "\n" then return none
     let t := line.trimAscii.toString
     if t.isEmpty then break
     if t.startsWith "Content-Length:" then len := (t.drop 15).trimAscii.toString.toNat?
@@ -74,6 +78,69 @@ partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray)
     if chunk.isEmpty then return none
     b := b ++ chunk
   return some b
+
+/-- The longest header line `FrameReader.getLine` accepts: 64 KiB (Lean's server writes one
+`Content-Length` line). -/
+def maxHeaderLineBytes : Nat := 64 * 1024
+
+/-- A buffered byte source for `readLspBody`: `getLine` and `read` over `readSome` (a pipe's
+`Fd.readSome`: at most one read's bytes, empty at the end). -/
+structure FrameReader where
+  /-- The next bytes of the stream, empty at its end. -/
+  readSome : IO ByteArray
+  /-- Bytes read and not consumed yet are `buf[pos:]`. -/
+  buf : IO.Ref ByteArray
+  /-- The offset in `buf` of the first unconsumed byte. -/
+  pos : IO.Ref Nat
+  /-- The longest header line accepted. -/
+  maxLine : Nat := maxHeaderLineBytes
+
+/-- A reader over `readSome` with an empty buffer. -/
+def FrameReader.new (readSome : IO ByteArray) (maxLine : Nat := maxHeaderLineBytes) :
+    IO FrameReader :=
+  return { readSome, buf := ← IO.mkRef .empty, pos := ← IO.mkRef 0, maxLine }
+
+/-- The next line with its `\n` (decoded lossily), what is left without one at the end of the
+stream, `""` at the end. Throws when no newline comes within `maxLine` bytes. -/
+partial def FrameReader.getLine (r : FrameReader) : IO String := do
+  let b ← r.buf.get
+  let p ← r.pos.get
+  let nl? : Option Nat := Id.run do
+    for i in [p:b.size] do
+      if b[i]! == 10 then return some i
+    return none
+  match nl? with
+  | some i =>
+    r.pos.set (i + 1)
+    return Ideil.Rt.IO.decodeLossy (b.extract p (i + 1))
+  | none =>
+    if b.size - p > r.maxLine then
+      throw (IO.userError s!"LSP header line longer than {r.maxLine} bytes")
+    let more ← r.readSome
+    if more.isEmpty then
+      r.buf.set .empty; r.pos.set 0
+      return Ideil.Rt.IO.decodeLossy (b.extract p b.size)
+    r.buf.set (b.extract p b.size ++ more); r.pos.set 0
+    r.getLine
+
+/-- At most `n` bytes: from the buffer when it holds any, else from one `readSome`; empty at the
+end of the stream. -/
+def FrameReader.read (r : FrameReader) (n : USize) : IO ByteArray := do
+  let b ← r.buf.get
+  let p ← r.pos.get
+  if p < b.size then
+    let e := min b.size (p + n.toNat)
+    if e == b.size then r.buf.set .empty; r.pos.set 0 else r.pos.set e
+    return b.extract p e
+  let more ← r.readSome
+  if more.size ≤ n.toNat then return more
+  r.buf.set more; r.pos.set n.toNat
+  return more.extract 0 n.toNat
+
+/-- `readLspBody` over a `FrameReader`. -/
+def FrameReader.next (r : FrameReader) (maxBody : Nat := maxLspBodyBytes) :
+    IO (Option ByteArray) :=
+  readLspBody r.getLine r.read maxBody
 
 /-! ## Tasks -/
 
