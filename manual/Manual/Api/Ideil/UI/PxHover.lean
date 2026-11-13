@@ -112,6 +112,10 @@ tag := "api-Ideil.UI.PxHover-defs"
 
 {apiDecl Ideil.UI.PxHover.boxes}
 
+{apiDecl Ideil.UI.PxHover.suggestRowAt}
+
+{apiDecl Ideil.UI.PxHover.suggestNextRow}
+
 {apiDecl Ideil.UI.PxHover.cellAt?}
 
 {apiDecl Ideil.UI.PxHover.wheelEvents}

@@ -533,15 +533,19 @@ def drawEditor (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
         | none => scr
   return scr
 
-/-- A text tab's row after its text area, drawn at the screen row under it (`l.text.y +
-l.text.h`): what a text area one row taller shows in its last row. An editor scrolled by part of a
-row shows it at its bottom (`View.render`, `Screen.extra`). -/
-def drawEditorAfter (scr : Screen) (s : State) (l : Layout) : Screen :=
-  if s.cur.kind != .text then scr else
+/-- A text tab's `n` rows after its text area (one by default), drawn at the screen rows under it
+(from `l.text.y + l.text.h`): what a text area `n` rows taller shows in its last rows. An editor
+that shows rows in part shows them at its bottom (`View.render`, `Screen.extra`). -/
+def drawEditorAfter (scr : Screen) (s : State) (l : Layout) (n : Nat := 1) : Screen := Id.run do
+  if s.cur.kind != .text then return scr
   let h := l.text.h
-  match (s.viewRows (h + 1)).rowAt h with
-  | some (line, 0) => drawEditorLine scr s l h line
-  | some (line, k) => drawMathBlockRow scr s l h line k
-  | none => scr
+  let rows := s.viewRows (h + n)
+  let mut scr := scr
+  for r in [h:h + n] do
+    scr := match rows.rowAt r with
+      | some (line, 0) => drawEditorLine scr s l r line
+      | some (line, k) => drawMathBlockRow scr s l r line k
+      | none => scr
+  return scr
 
 end Ideil.UI

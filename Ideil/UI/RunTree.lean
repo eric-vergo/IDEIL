@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunCore
+import Ideil.UI.Chrome  -- the OUTLINE section under the tree (the wheel's deepest position)
 
 /-!
 # Sidebar file tree and quick open: the reducer side
@@ -126,8 +127,7 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     | .press =>
       if m.button != .left then none else
       -- the drawn row (the row shown in part under the last whole one: `Mouse.nextRow`)
-      let i := s.tree.scroll + (m.row - l.sidebar.y) +
-        (if m.nextRow && s.tree.scrollSub > 0 then 1 else 0)
+      let i := s.tree.scroll + (m.row - l.sidebar.y) + m.nextRow
       let s := { s with focus := .sidebar }
       -- no folder open: the first row's `[Open Folder…]`
       if s.tree.root.toString.isEmpty && m.row == l.sidebar.y &&
@@ -157,8 +157,18 @@ def treeMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       -- in the terminal by rows
       if s.pxGeom.isSome then
         let (d, s) := s.wheelRows .tree m Wheel.unitsPerPt
+        -- the deepest position: the last row at the bottom of the tree's view (the side bar card
+        -- over the OUTLINE section), as VS Code's tree ends
+        let (mx, mxSub) := match l.px with
+          | some p =>
+            let orc := Chrome.outlineRect s l
+            let outl := if orc.isEmpty then 0 else FileTree.headerPt + (orc.h - 1) * VsM.rowH
+            let top := p.sidebar.y + 1 + VsM.paneTitleH
+            let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
+            RowScroll.maxOf (FileTree.rowPt rs) n (bottom - min bottom (top + outl))
+          | none => (mx, 0)
         let (scroll, scrollSub) :=
-          RowScroll.move (FileTree.rowPt rs) mx s.tree.scroll s.tree.scrollSub d
+          RowScroll.move (FileTree.rowPt rs) mx s.tree.scroll s.tree.scrollSub d mxSub
         some ({ s with tree := { s.tree with scroll, scrollSub } }, #[]) else
       let (d, s) := s.wheelRows .tree m (s.wheelUnit (some VsM.rowH))
       some ({ s with tree := { s.tree with scroll := wheelTo s.tree.scroll d mx } }, #[])

@@ -26,7 +26,9 @@ sizes kept) and through mouse events in window points, as a pointer sends them:
    nothing is hidden; the groups keep their ratio; when the window grows again the editor takes
    the room; with the infoview the side bar gives way first, then the infoview;
 3. **sash drags**: the side bar's (its minimum, its snap, back again in the same drag), the
-   infoview's (no snap), the panel's, the split's (the ratio saved, kept by a resize);
+   infoview's (no snap), the panel's, the split's (the ratio saved, kept by a resize); every sash
+   pressed anywhere on it moves by the pointer's travel from the press (VS Code's); the panel's
+   automatic height is a third of the window, a height set by hand and a session's are kept;
 4. **the cells follow the points**: every pane's cells fit in its points with less than a cell
    to spare, at three cell sizes; a zoom keeps the panes' points;
 5. **narrow windows**: every pane is shown at 640 points, a split is never refused;
@@ -169,12 +171,14 @@ def resizeText (check : Check) (col : Nat) : IO Unit := do
 
 /-! ## 2. Who gives way -/
 
-/-- The side bar's sash dragged so that the card is `pt` wide. -/
+/-- The side bar's sash dragged so that the card is `pt` wide: pressed on the sash and moved by
+the difference (a sash follows the pointer's travel from the press). -/
 def sideBarTo (r : Stub.Rec) (b : Backend) (sh : Shell) (pt : Nat) : IO Shell := do
   let p := px sh.st
   let y := p.sidebar.y + p.sidebar.h / 2
-  let sh ← dragFrom r b sh (p.sidebar.x + p.sidebar.w + 1) y [(act + pt, y)]
-  release r b sh (act + pt) y
+  let x0 := p.sidebar.x + p.sidebar.w + 1
+  let sh ← dragFrom r b sh x0 y [(x0 + pt - p.sidebar.w, y)]
+  release r b sh (x0 + pt - p.sidebar.w) y
 
 /-- Two groups and a 300-point side bar: the side bar keeps its width until the editor part is
 at its two groups' minimum, then gives way to 170; then the panes overflow. -/
@@ -261,23 +265,25 @@ def sashSide (check : Check) : IO Unit := do
   let p := px s0
   let y := p.sidebar.y + p.sidebar.h / 2
   let x0 := p.sidebar.x + p.sidebar.w + 1
-  let sh1 ← dragFrom r b sh x0 y [(act + 300, y)]
+  -- the pointer's x for a side bar `w` points wide: the press's x moved by the difference
+  let to (w : Nat) : Nat := x0 + w - sideW s0
+  let sh1 ← dragFrom r b sh x0 y [(to 300, y)]
   check "point layout: the side bar's sash follows the pointer (300 pt), the editor part gives \
       the room"
     (sh1.st.drag == some .sidebarBorder && sideW sh1.st == 300 &&
       editorW sh1.st + 300 == editorW s0 + sideW s0 && sh1.st.sash?.isSome)
     s!"side {sideW sh1.st} editor {editorW sh1.st} drag {repr sh1.st.drag}"
   -- below the minimum: 170 while the pointer is less than half of it (85 pt) further left
-  let sh2 ← stepWith r b sh1 #[] #[at_ .drag (act + 170 - 80) y]
+  let sh2 ← stepWith r b sh1 #[] #[at_ .drag (to (170 - 80)) y]
   check "point layout: … it stops at 170 pt while the pointer is under 85 pt below that"
     (sideW sh2.st == 170 && sh2.st.prefs.sidebar) s!"{sideW sh2.st}"
-  let sh3 ← stepWith r b sh2 #[] #[at_ .drag (act + 170 - 90) y]
+  let sh3 ← stepWith r b sh2 #[] #[at_ .drag (to (170 - 90)) y]
   check "point layout: … further left it snaps shut: the editor card starts after the activity \
       bar, and the width it had when the drag began is kept for the next time"
     (!sh3.st.prefs.sidebar && sideW sh3.st == 0 && (px sh3.st).editor.x == act + VsM.gap &&
       sh3.st.prefs.sidebarPt == sideW s0)
     s!"shown {sh3.st.prefs.sidebar} pt {sh3.st.prefs.sidebarPt} x {(px sh3.st).editor.x}"
-  let sh4 ← stepWith r b sh3 #[] #[at_ .drag (act + 250) y]
+  let sh4 ← stepWith r b sh3 #[] #[at_ .drag (to 250) y]
   check "point layout: … and dragged back in the same drag it opens under the pointer (250 pt)"
     (sh4.st.prefs.sidebar && sideW sh4.st == 250) s!"{sideW sh4.st}"
   -- far right: the editor part keeps its minimum
@@ -297,7 +303,7 @@ def sashOthers (check : Check) : IO Unit := do
   let s0 := sh.st
   let ix := (px s0).editor.x + editorW s0
   let y := 400
-  let sh1 ← dragFrom r b sh (ix + 1) y [(ix - 100, y)]
+  let sh1 ← dragFrom r b sh (ix + 1) y [(ix + 1 - 100, y)]
   check "point layout: the infoview's sash follows the pointer (100 pt wider), the editor part \
       gives the room, the side bar stays"
     (sh1.st.drag == some .infoBorder && infoW sh1.st == infoW s0 + 100 &&
@@ -313,7 +319,7 @@ def sashOthers (check : Check) : IO Unit := do
   let sh ← run1 r b sh .problems
   let s1 := sh.st
   let pn := (px s1).panel
-  let sh3 ← dragFrom r b sh (pn.x + 300) (pn.y + 3) [(pn.x + 300, pn.y - 120)]
+  let sh3 ← dragFrom r b sh (pn.x + 300) (pn.y + 3) [(pn.x + 300, pn.y + 3 - 120)]
   let pn3 := (px sh3.st).panel
   check "point layout: the panel's sash: its top edge follows the pointer (120 pt higher), the \
       editor card gives the room"
@@ -357,6 +363,91 @@ def sashOthers (check : Check) : IO Unit := do
   let (_, sh) ← dragWidths r b sh (steps 1000 1440) 900
   check "point layout: … and is exact again at the starting width"
     (groups sh.st == groups s8) s!"{groups sh.st} vs {groups s8}"
+
+/-! ## 3b. A drag is measured from the press -/
+
+/-- What `size` gains when a press at `(x, y)` that starts a drag of kind `k` is moved by
+`(dx, dy)` points; `none` when the press does not start that drag. -/
+def travel (r : Stub.Rec) (b : Backend) (sh : Shell) (k : Drag) (x y : Nat) (dx dy : Int)
+    (size : State → Nat) : IO (Option Int) := do
+  let sh1 ← stepWith r b sh #[] #[at_ .press x y]
+  if sh1.st.drag != some k then return none
+  let sh2 ← stepWith r b sh1 #[] #[at_ .drag (x + dx).toNat (y + dy).toNat]
+  discard <| release r b sh2 (x + dx).toNat (y + dy).toNat
+  return some ((size sh2.st : Int) - size sh.st)
+
+/-- Every press within 3 points of `(x, y)` (along `x` when `horiz`) that starts a drag of kind
+`k`, moved by `d` points: what `size` gained, per offset. -/
+def travels (r : Stub.Rec) (b : Backend) (sh : Shell) (k : Drag) (x y : Nat) (horiz : Bool)
+    (d : Int) (size : State → Nat) : IO (List (Int × Int)) := do
+  let mut out := []
+  for i in [0:7] do
+    let o : Int := (i : Int) - 3
+    let (px, py) := if horiz then ((x + o).toNat, y) else (x, (y + o).toNat)
+    let (dx, dy) := if horiz then (d, 0) else (0, d)
+    if let some g ← travel r b sh k px py dx dy size then out := out ++ [(o, g)]
+  return out
+
+/-- The four sashes of the three split views (the root row's side bar and infoview borders, the
+editor column's panel edge, the groups' border), each pressed at every point of its hit area
+within 3 points of its line and moved 40 points: the pane gains exactly the pointer's travel, as
+VS Code's sash measures a drag from where the pointer was pressed. -/
+def sashFromPress (check : Check) : IO Unit := do
+  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean", "/w/b.lean"] (dpi := 100)
+  let (r, b, sh) ← shellAt 1440 900 g
+  let ok (gs : List (Int × Int)) (d : Int) : Bool :=
+    gs.length ≥ 2 && gs.all (·.2 == d) && gs.any (·.1 != 0)
+  let p := px sh.st
+  let y := p.sidebar.y + p.sidebar.h / 2
+  let gs ← travels r b sh .sidebarBorder (p.sidebar.x + p.sidebar.w + 1) y true 40 sideW
+  check "point layout: the side bar's sash pressed anywhere on it and moved 40 pt: the side bar \
+      grows 40 pt" (ok gs 40) s!"{gs}"
+  let sh ← run1 r b sh .toggleInfoview
+  let ix := (px sh.st).editor.x + editorW sh.st
+  let gs ← travels r b sh .infoBorder (ix + 1) 400 true (-40) infoW
+  check "point layout: the infoview's sash pressed anywhere on it and moved 40 pt left: the \
+      infoview grows 40 pt" (ok gs 40) s!"{gs}"
+  let sh ← run1 r b sh .toggleInfoview
+  let sh ← run1 r b sh .problems
+  let pn := (px sh.st).panel
+  let gs ← travels r b sh .panelHeader (pn.x + 300) (pn.y + 3) false (-40) fun s => (px s).panel.h
+  check "point layout: the panel's edge pressed anywhere on it and moved 40 pt up: the panel \
+      grows 40 pt" (ok gs 40) s!"{gs}"
+  let sh ← run1 r b sh .togglePanel
+  let sh ← run1 r b sh .splitEditor
+  let gs ← travels r b sh .splitBorder (px sh.st).splitX 400 true 40 fun s => (groups s).1
+  check "point layout: the groups' sash pressed anywhere on it and moved 40 pt: the left group \
+      grows 40 pt" (ok gs 40) s!"{gs}"
+
+/-- The panel's automatic height is a third of the window (VS Code's first panel size), at every
+window height; a height the user set is kept, and an old session's `panelRows` still loads. -/
+def panelThird (check : Check) : IO Unit := do
+  let g := V3Chrome.guiDocs 1440 900 #["/w/a.lean"] (dpi := 100)
+  let (r, b, sh) ← shellAt 1440 900 g
+  let sh ← run1 r b sh .problems
+  let h900 := (px sh.st).panel.h
+  let (r6, b6, sh6) ← shellAt 1440 600 (V3Chrome.guiDocs 1440 600 #["/w/a.lean"] (dpi := 100))
+  let sh6 ← run1 r6 b6 sh6 .problems
+  let h600 := (px sh6.st).panel.h
+  check "point layout: the panel's automatic height is a third of the window (300 pt of 900, \
+      200 pt of 600)" (h900 == 300 && h600 == 200 && sh.st.prefs.panelRows.isNone)
+    s!"{h900} {h600}"
+  let pn := (px sh.st).panel
+  let sh1 ← dragFrom r b sh (pn.x + 300) (pn.y + 3) [(pn.x + 300, pn.y + 3 + 60)]
+  let sh1 ← release r b sh1 (pn.x + 300) (pn.y + 3 + 60)
+  let sh2 ← resizeStep r b sh1 1440 800
+  let sh2 ← resizeStep r b sh2 1440 800
+  check "point layout: … a height set by a drag (240 pt) is kept when the window changes"
+    ((px sh1.st).panel.h == 240 && (px sh2.st).panel.h == 240)
+    s!"{(px sh1.st).panel.h} {(px sh2.st).panel.h}"
+  -- an older session's height in rows: 8 rows under the header
+  let old := { g with prefs := { g.prefs with panelRows := some 8, panelPt := 0 } }
+  let (r3, b3, sh3) ← shellAt 1440 900 old
+  let sh3 ← run1 r3 b3 sh3 .problems
+  check "point layout: … and a session's height in rows still gives that many rows"
+    ((px sh3.st).panel.h == 2 + VsM.paneTitleH + 7 * (px sh3.st).geom.cellH / 100 &&
+      sh3.st.prefs.panelRows == some 8)
+    s!"{(px sh3.st).panel.h}"
 
 /-! ## 4. The cells follow the points -/
 
@@ -568,6 +659,8 @@ def run (check : Check) : IO Unit := do
   giveWayInfo check
   sashSide check
   sashOthers check
+  sashFromPress check
+  panelThird check
   cells check
   narrow check
   pure_ check

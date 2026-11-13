@@ -114,10 +114,14 @@ def embedFailure? (s : State) : Option String := Id.run do
   for i in [0:a.rows] do
     for j in [0:a.cols] do
       if f.get (e.row + i) (e.col + j) != a.get i j then return some s!"cell {j},{i}"
-  -- ops: each run moved by the preview's origin and clipped to the preview rectangle, the under
-  -- run before the window's tiles marker, the over run straight after it
+  -- ops: each run moved by the preview's origin and clipped to the preview rectangle, its canvas
+  -- blocks (a view showing a row in part) re-based to the host cell rectangle, the under run
+  -- before the window's tiles marker, the over run straight after it
+  let some px := (layout s).px | return some "no pixel layout"
+  let r := PxFrame.hostRect px.geom f.cols f.rows e
   let mv (ops : Array ChromeOp) : Array ChromeOp :=
-    #[.clip e.x e.y e.w e.h] ++ ops.filterMap (ChromeOp.translate e.x e.y) ++ #[.unclip]
+    #[.clip e.x e.y e.w e.h] ++
+      ops.filterMap (fun op => (op.translate e.x e.y).map (PxFrame.rebase r)) ++ #[.unclip]
   let (under, over) := PxFrame.opRuns a
   let some k := f.chrome.findIdx? (· == .tiles) | return some "no tiles marker"
   if !under.isEmpty && !runAt f.chrome (mv under) (k - (mv under).size) then
@@ -125,11 +129,16 @@ def embedFailure? (s : State) : Option String := Id.run do
   if !over.isEmpty && !runAt f.chrome (mv over) (k + 1) then
     return some "the over-tile run is not just after the marker"
   if under.isEmpty && over.isEmpty then return some "the scene has no ops"
-  -- tiles: moved by the origin, re-based to the host cell rectangle
+  -- tiles: moved by the origin, re-based to the host cell rectangle; the empty tile of a scene
+  -- whose views are all drawn by canvas blocks (a view showing a row in part) is not placed, and
+  -- such a scene has its blocks in the under run
   let want := (List.range (a.tiles.size / 6)).foldl (init := #[]) fun acc q =>
     let n (i : Nat) := a.tiles[6 * q + i]!
-    acc ++ #[e.col + n 0, e.row + n 1, n 2, n 3, e.x + n 4, e.y + n 5]
-  if f.tiles.extract (f.tiles.size - want.size) f.tiles.size != want || want.isEmpty then
+    if n 2 == 0 || n 3 == 0 then acc else
+      acc ++ #[e.col + n 0, e.row + n 1, n 2, n 3, e.x + n 4, e.y + n 5]
+  let blocks := under.any fun | .tile .. => true | _ => false
+  if f.tiles.extract (f.tiles.size - want.size) f.tiles.size != want ||
+      (want.isEmpty && !blocks) then
     return some s!"tiles {f.tiles} want {want} at the end"
   return none
 

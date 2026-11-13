@@ -153,10 +153,11 @@ structure Mouse where
   /-- (GUI) Where the pointer is inside its cell, in hundredths of the cell's width (0 from the
   terminal and scripted cells): a text press rounds to the nearest glyph boundary. -/
   frac : Nat := 0
-  /-- (GUI) The point is on the row a list scrolled by part of a row shows in part under its last
-  whole row: `row` is the last whole row's cell, and the event stands for the row after it (the
-  hit map's `nextRow`; false from the terminal and scripted cells). -/
-  nextRow : Bool := false
+  /-- (GUI) The point is on a row a list shows in part under its last whole row (scrolled by part of
+  a row, or its pane taller than its whole rows): `row` is the last whole row's cell, and the event
+  stands for the row this many after it (1 or 2; the hit map's `nextRow`; 0 from the terminal and
+  scripted cells). -/
+  nextRow : Nat := 0
 deriving Repr, BEq, Inhabited
 
 /-- What the terminal's input decoder produces: a key with its modifiers, a mouse report or a
