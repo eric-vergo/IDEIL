@@ -634,3 +634,6 @@ test_libs
   -- TH3 begin
   | ThRecipeTests ThRecipe  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
   -- TH3 end
+  -- TH13 begin
+  | ThScenesTests ThScenes  -- the theme designer's sample scenes
+  -- TH13 end
