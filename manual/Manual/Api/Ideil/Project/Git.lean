@@ -21,6 +21,9 @@ shortTitle := "Project.Git"
 
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-project"}[Project Services]
 
+*Proved properties:* {ref "proved-IdeilProofs.Project.Git"}[Git calls]
+(`guardedArgs_bad_filter`, `guardedArgs_filters`, `guardedArgs_fsmonitor`, `guardedArgs_textconv`)
+
 {apiModule Ideil.Project.Git}
 
 # Definitions

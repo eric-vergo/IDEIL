@@ -21,6 +21,9 @@ shortTitle := "Core.Path"
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
+*Proved properties:* {ref "proved-IdeilProofs.Project.OwnSource"}[Links into IDEiL's own source]
+(`resolve_within`)
+
 {apiModule Ideil.Core.Path}
 
 # Definitions

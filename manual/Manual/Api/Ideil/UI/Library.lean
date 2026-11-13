@@ -21,6 +21,8 @@ shortTitle := "UI.Library"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-sites"}[Blueprints and Sites]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.Library"}[The Library page] (`actions_get_only`)
+
 {apiModule Ideil.UI.Library}
 
 # Types

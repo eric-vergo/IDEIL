@@ -23,7 +23,7 @@ shortTitle := "Project.Serve"
 {ref "arch-sites"}[Blueprints and Sites]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.Serve"}[The static site server]
-(`resolvePath_no_dotdot`)
+(`encodeSegment_wellEncoded`, `resolvePath_no_dotdot`, `resolvePath_nul`, `resolvePath_segments`, `respond_reads_inside`, `respond_unadmitted`, `stripToken_empty`)
 
 {apiModule Ideil.Project.Serve}
 

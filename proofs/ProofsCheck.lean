@@ -115,11 +115,12 @@ partial def modulesUnder (root : System.FilePath) (dir : String) : IO (Array Nam
 /-! ## Reading the environment -/
 
 /-- Whether `n` is a declaration the chapter shows: a theorem written in the source, not private
-and not generated. -/
+and not generated (an equation or a match lemma, or a lemma Lean makes on first use under a
+reserved name, such as a function's `induct` principle or a `congr_simp` lemma). -/
 def isPublicTheorem (env : Environment) (n : Name) : Bool :=
   match env.find? n with
   | some (.thmInfo _) =>
-    !isPrivateName n && !n.isInternalDetail &&
+    !isPrivateName n && !n.isInternalDetail && !isReservedName env n &&
       !n.components.any fun c =>
         let s := c.toString
         s.startsWith "match_" || s.startsWith "proof_" || s.startsWith "eq_"

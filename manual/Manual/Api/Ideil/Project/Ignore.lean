@@ -21,6 +21,9 @@ shortTitle := "Project.Ignore"
 
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-project"}[Project Services]
 
+*Proved properties:* {ref "proved-IdeilProofs.Project.Ignore"}[Glob matching of `.gitignore` names]
+(`globName_eq_ref`, `globStart_length`, `globStep_length`)
+
 {apiModule Ideil.Project.Ignore}
 
 # Types

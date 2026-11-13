@@ -22,6 +22,9 @@ shortTitle := "UI.WebPolicy"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-gui-native"}[Web Tabs and Native Integration]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.WebPolicy"}[The web tabs' gate]
+(`admit_allow_recent`, `admit_opens_bounded`, `admit_uses_press`, `bounded_empty`, `bounded_press`)
+
 {apiModule Ideil.UI.WebPolicy}
 
 # Types

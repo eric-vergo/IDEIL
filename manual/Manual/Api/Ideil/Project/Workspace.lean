@@ -21,6 +21,9 @@ shortTitle := "Project.Workspace"
 
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-project"}[Project Services]
 
+*Proved properties:* {ref "proved-IdeilProofs.Project.Workspace"}[Toolchain names]
+(`parseToolchain_no_dot`, `toolchainDir_one_component`)
+
 {apiModule Ideil.Project.Workspace}
 
 # Types

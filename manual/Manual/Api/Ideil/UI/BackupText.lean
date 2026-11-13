@@ -21,6 +21,9 @@ shortTitle := "UI.BackupText"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.BackupText"}[Reading recovery copies back]
+(`decode_valid`)
+
 {apiModule Ideil.UI.BackupText}
 
 # Types
