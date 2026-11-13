@@ -246,8 +246,20 @@ def drainChecks (check : Check) : IO Unit := do
     | _ => "other"
   let names := evs1.map name
   check "FE15 drainJobs: the batch before the answer" (names == #["batch", "done"]) s!"{names}"
-  let (_, evs2) ← drainJobs sh
+  let (sh, evs2) ← drainJobs sh
   check "FE15 drainJobs: nothing twice" evs2.isEmpty ""
+  -- the first batch waits until the loop has drawn the frame after it: two more drains
+  let t ← IO.asTask (pushStreamedShown (.app (.searchBatch 9 #[] "/w/a" 1 2)) (maxMs := 20000))
+  let t0 ← IO.monoMsNow
+  repeat
+    if !(← streamed.get).isEmpty || (← IO.monoMsNow) > t0 + 10000 then break
+    IO.sleep 1
+  let (sh, es1) ← drainJobs sh
+  let (_, es2) ← drainJobs sh
+  let got := es1.size + es2.size
+  let waited ← IO.wait t
+  check "FE15 first batch: the job goes on after two drains, not the time limit"
+    (waited matches .ok () && got == 1 && (← IO.monoMsNow) < t0 + 10000) s!"{got}"
 
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do

@@ -183,4 +183,19 @@ initialize streamed : IO.Ref (Array Event) ← IO.mkRef #[]
 /-- Hand on `e` from a running job's thread (`streamed`). -/
 def pushStreamed (e : Event) : IO Unit := streamed.modify (·.push e)
 
+/-- How many times the loop has collected the jobs' answers (`drainJobs`, once per iteration). -/
+initialize drains : IO.Ref Nat ← IO.mkRef 0
+
+/-- Hand on `e` (`pushStreamed`) and wait until the loop has collected it and drawn the frame
+after it: two more `drainJobs` (the second starts the iteration after the one whose frame shows
+`e`), at most `maxMs`. A search's first hit uses it, so the hit is on screen before the search goes
+on. -/
+def pushStreamedShown (e : Event) (maxMs : Nat := 100) : IO Unit := do
+  let g ← drains.get
+  pushStreamed e
+  let t0 ← IO.monoMsNow
+  repeat
+    if (← drains.get) ≥ g + 2 || (← IO.monoMsNow) ≥ t0 + maxMs then break
+    IO.sleep 1
+
 end Ideil.UI

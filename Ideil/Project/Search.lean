@@ -119,8 +119,8 @@ def searchFiles (root : System.FilePath) (q : SearchQuery) (cap : Nat := Search.
     if let some f := emit then
       let now ← IO.monoMsNow
       if !out.isEmpty && (!sent || now ≥ lastAt + everyMs) then
-        f { hits := Search.sortHits out, upTo := p, done, total }
         trace traceId "batch" done total count
+        f { hits := Search.sortHits out, upTo := p, done, total }
         out := #[]
         sent := true
         lastAt := now

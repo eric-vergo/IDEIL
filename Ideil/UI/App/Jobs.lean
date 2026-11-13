@@ -128,8 +128,11 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     Ideil.Project.Search.latest.set id
     let t ← IO.asTask (prio := .dedicated) do
       let live : IO Bool := return (← Ideil.Project.Search.latest.get) == id
-      let emit (p : Ideil.Project.Search.Progress) : IO Unit :=
-        pushStreamed (.app (.searchBatch id p.hits p.upTo p.done p.total))
+      -- the first batch waits (at most 100 ms) until a frame shows it, the rest go at once
+      let first ← IO.mkRef true
+      let emit (p : Ideil.Project.Search.Progress) : IO Unit := do
+        let e := Event.app (.searchBatch id p.hits p.upTo p.done p.total)
+        if ← first.modifyGet (fun b => (b, false)) then pushStreamedShown e else pushStreamed e
       let (hits, cut) ←
         Ideil.Project.Search.searchFiles root q (live := live) (emit := some emit) (traceId := id)
       return Event.app (.searchDone id hits cut)

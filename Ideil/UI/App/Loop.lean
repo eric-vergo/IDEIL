@@ -106,6 +106,7 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
 handed on (`streamed`, read after the finished jobs were seen, so a job's batches come before its
 own answer). -/
 def drainJobs (sh : Shell) : IO (Shell × Array Event) := do
+  drains.modify (· + 1)
   if sh.jobs.isEmpty && (← streamed.get).isEmpty then return (sh, #[])
   let mut done : Array Event := #[]
   let mut rest := #[]

@@ -46,6 +46,13 @@ batch chained by the reducer (would walk the tree again per batch, or keep the w
 a polling message from the reducer (needs a timer). The inbox is the smallest change to the shell's
 job model and is generic for other long jobs.
 
+The first batch waits, at most 100 ms, until the loop has collected it and drawn the frame after
+it (`pushStreamedShown`: two more `drainJobs`), so the first hit is on screen before the search goes
+on. Without it the loop takes the batch only at its next idle wake (up to 16 ms after input, 200 ms
+later), and the job, which is faster than a frame, could pass a tenth of its files first (one of
+three runs did). A wake of the loop from a job would do it without pausing the job; that is the
+frame loop's (FE6's) code.
+
 The reducer (`Search.addBatch`) appends each batch: the walk goes in path order, which is the list's
 order, so no re-sort per batch. The open documents' buffers are searched when the search starts;
 their hits wait in `SearchState.pendingOpen` and join the list when a batch passes their path, in
