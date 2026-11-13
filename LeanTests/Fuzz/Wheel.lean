@@ -47,7 +47,7 @@ private def eventsOf (b : ByteArray) : Array (Mouse × Wheel.Surface × Nat) := 
 /-- Rows, remainder and direction over a stream. A surface keeps one row height (the first its
 events give), as a real surface does between two layouts. -/
 private def wheelRows : Target := .pure "wheel-rows"
-  "WheelState.take: rows × row height + remainder = distance per run; |remainder| < row; no reversal"
+  "WheelState.take: rows × height + remainder = distance per run; |remainder| < row; no reversal"
   (Gen.bytesOver allBytes 120) fun b => Id.run do
     let mut w : WheelState := {}
     let mut heights : List (Wheel.Surface × Nat) := []
@@ -87,7 +87,8 @@ private def wheelNotches : Target := .pure "wheel-notches"
       let x := x.toNat
       let kind := if x % 2 == 0 then MouseKind.wheelDown else .wheelUp
       let m : Mouse :=
-        { kind, col := 0, row := 0, amount := #[0, 100][x / 2 % 2]!, mods := { alt := x / 4 % 2 == 1 } }
+        { kind, col := 0, row := 0, amount := #[0, 100][x / 2 % 2]!,
+          mods := { alt := x / 4 % 2 == 1 } }
       w := w.accept m
       k := k + 1
       if k ≥ 2 && !w.physical then

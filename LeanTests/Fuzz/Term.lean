@@ -119,7 +119,8 @@ private def vtShape : Target := .pure "vt-shape"
 /-- Keyboard and paste input: CSI and SS3 keys, modifiers, mouse reports, bracketed pastes,
 UTF-8, a lone ESC. -/
 private def inputToks : Array String := #["\x1b", "\x1b[", "\x1bO", "[", "O", ";", "1", "2", "5",
-  "9", "~", "A", "B", "C", "D", "H", "F", "P", "Q", "R", "S", "u", "<", "M", "m", "\x7f", "\t", "\r",
+  "9", "~", "A", "B", "C", "D", "H", "F", "P", "Q", "R", "S", "u", "<", "M", "m", "\x7f", "\t",
+  "\r",
   " ", "a", "é", "😀", "\x1b[200~", "\x1b[201~", "\x1b[1;5C", "\x1b[3~", "\x1b[<0;10;5M",
   "\x1b[<64;3;4M", "\x1b[M !!", "\x1b[13;2u", "\x1b[I", "\x1b[O", "\x00", "\x1a", "\x1b\x1b"]
 

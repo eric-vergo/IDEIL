@@ -84,7 +84,9 @@ private def Re.read : Nat → StateM Reader Re
   | d + 1 => do
     match ← Reader.below 9 with
     | 0 | 1 => Re.read 0
-    | 2 => return .cls ((← Reader.below 2) == 0) (#[['a'], ['a', 'b'], ['b', 'c']][← Reader.below 3]!)
+    | 2 =>
+      let neg := (← Reader.below 2) == 0
+      return .cls neg (#[['a'], ['a', 'b'], ['b', 'c']][← Reader.below 3]!)
     | 3 | 4 => return .seq (← Re.read d) (← Re.read d)
     | 5 => return .alt (← Re.read d) (← Re.read d)
     | 6 => return .star (← Re.read d)
