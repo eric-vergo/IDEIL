@@ -160,6 +160,7 @@ command	searchToggleCase	find-in-files
 command	searchToggleWord	find-in-files
 command	searchToggleRegex	find-in-files
 command	toggleMathPreview	math-settings
+command	toggleSmoothScrolling	smooth-scrolling
 command	helpDocs	help-menu
 command	helpAbout	help-menu
 

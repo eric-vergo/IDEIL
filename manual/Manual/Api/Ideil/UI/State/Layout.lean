@@ -40,6 +40,10 @@ tag := "api-Ideil.UI.State.Layout-defs"
 
 {apiDecl Ideil.UI.Layout.infoScrolledBy}
 
+{apiDecl Ideil.UI.Layout.panelScrolledBy}
+
+{apiDecl Ideil.UI.State.buildBodyRows}
+
 {apiDecl Ideil.UI.EditorDoc.scrollsByPt}
 
 {apiDecl Ideil.UI.EditorDoc.subShown}
