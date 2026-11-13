@@ -376,7 +376,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     out := { out with message := some s!"Engine: {Engine.Supervised.stalledNote}" }
   loc := { loc with stallShown := creatingStalled }
   -- the replacement of a worker that stopped is idle: its diagnostics are read (step 4)
-  if loc.staleUntilIdle && !busy && err.isNone then loc := { loc with staleUntilIdle := false }
+  if loc.staleUntilIdle && !busy && err.isNone then
+    loc := { loc with staleUntilIdle := false }
+    -- the restart message has done its job: the message line shows the cursor's diagnostic again
+    if s.message == workerRestartedMessage && out.message.isNone then
+      out := { out with message := some "" }
   let staleTag := if loc.staleUntilIdle then " stale" else ""
   let label := s!"{loc.kind.name} {mark}{progressTag}{staleTag}{loc.toolchainTag}{detail}"
   if label != loc.label then
