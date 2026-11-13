@@ -127,12 +127,12 @@ def lineAtRow (s : State) (row : Nat) : Nat := Id.run do
   return v + (row - (r + (v - i)))
 
 /-- The scroll state of pane `p`; `none` when the pane is hidden or has nothing to scroll (the
-Scratchpad tab, an empty list). -/
+Scratchpad tab, an empty list, the theme designer's tab, whose list scrolls itself). -/
 def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
   let l := layout s
   match p with
   | .editor =>
-    if l.text.isEmpty then none else
+    if l.text.isEmpty || s.cur.kind == .themeEditor then none else
     -- math preview: block rows count (those of the lines scanned so far)
     some { total := s.buf.lineCount + s.mathRowsBefore s.buf.lineCount,
            visible := max 1 s.editorRows,

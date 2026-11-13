@@ -12,7 +12,10 @@
 # sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
 # stage, or `gui-test`, `gui-test-home`, `engine-unit`, `th-provenance` (the test binaries' timing checks are load-sensitive),
 # is run once more alone and reported `<stage>=ok(retried)` when it then passes; their stdout and stderr go
-# to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line). The summary line lists the stages in the order of the serial run.
+# to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line).
+# A retry covers a failed check that depends on timing (a wait that ran out under load), not a stage that ran past its limit
+# for lack of headroom: the limits of gui-test, gui-test-home (300 s) and engine-unit (360 s) are at least 1.5 times the
+# longest run seen beside other gates (194 s) (docs/decisions/WP7-FX6-stage-limits.md), so `ok(retried)` means a check failed. The summary line lists the stages in the order of the serial run.
 # IDEIL_QA_LOG_DIR: where the per-stage logs go. Prints one PASS/FAIL summary line; exits 0 when
 # every stage passed, 1 on any failure, 2 on a bad argument.
 # Shell, not Lean: it is the suite runner around lake, the test binaries, pytest and the other
@@ -86,11 +89,11 @@ tstage() { if [ $SERIAL = 1 ]; then stage "$@"; else T+=("$(printf '%q ' "$@")")
 if [ $FAILED -eq 0 ]; then
   tstage unit 120 ./.lake/build/bin/ideil-test
   stage gui-test-build 600 lake build --wfail ideil-gui-test
-  tstage gui-test 120 ./.lake/build/bin/ideil-gui-test
-  tstage gui-test-home 120 bash scripts/home-leak-check.sh ./.lake/build/bin/ideil-gui-test  # F (QA6-506)
+  tstage gui-test 300 ./.lake/build/bin/ideil-gui-test
+  tstage gui-test-home 300 bash scripts/home-leak-check.sh ./.lake/build/bin/ideil-gui-test  # F (QA6-506)
   # TH14 begin: the theme designer's paint provenance on its quick-gate presets (LeanTests/ThProv.lean alone; the
   # stub suite runs its guards only); scripts/accept.sh's th-provenance row runs every preset
-  tstage th-provenance 300 env IDEIL_TH_ONLY=1 ./.lake/build/bin/ideil-gui-test
+  tstage th-provenance 600 env IDEIL_TH_ONLY=1 ./.lake/build/bin/ideil-gui-test
   # TH14 end
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
@@ -122,7 +125,7 @@ if [ $FAILED -eq 0 ]; then
   # its own, not queued: it runs lake on the root package's build as the build stages do.
   stage proofs 900 bash scripts/proofs-check.sh
   # proofs stage end
-  tstage engine-unit 120 ./.lake/build/bin/ideil-engine-test
+  tstage engine-unit 360 ./.lake/build/bin/ideil-engine-test
   # BP3 begin: the auto-blueprint extractor on its fixture (it builds small Lake projects with
   # IDEiL's toolchain and, when installed, 4.34.1 and 4.36.0-rc2; LeanTests/AutoBlueprint.lean)
   tstage auto-blueprint 900 ./.lake/build/bin/ideil-engine-test --auto-blueprint
@@ -137,7 +140,7 @@ if [ $FAILED -eq 0 ]; then
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
   tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
-  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
+  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
   tstage icon-sync 120 python3 -I scripts/mac-icon.py --check  # mac/IDEiL.icns and mac/logo.png match the icon script
@@ -158,14 +161,15 @@ if [ $FAILED -eq 0 ]; then
   else tstage docs 1800 bash scripts/docs-build.sh; fi
 fi
 # round 6 X3: the queued test stages at once; then their results in queue order (as the serial run lists them).
-# The targets some stages build themselves (doc-check, feature-coverage) are built first, so no two lake
+# The targets some stages build themselves (doc-check, feature-coverage) are built first, with the product
+# executables (the doc-check stage reads their modules' build output, so a fresh tree needs them), so no two lake
 # builds run in this workspace at once (a failure here shows again in the stage that needs the target).
 # Every module is built with the same options whichever target asks for it (the lakefile gives the ideil-gui
 # executable the options of the IdeilGui library, which also builds its root module); were they to differ, the
 # api stage's `lake build IdeilGui` would rewrite IdeilGui/Main.olean while doc-check reads it.
 if [ ${#T[@]} -gt 0 ]; then
-  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui"
-  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
+  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product"
+  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
   jobs="$LOG_DIR/stages.tsv"; : >"$jobs"; names=()
   for t in "${T[@]}"; do
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")

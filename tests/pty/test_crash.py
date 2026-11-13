@@ -253,7 +253,7 @@ class CrashTest(unittest.TestCase):
 
     def workers(self, a):
         """PIDs of the app's `ideil-engine` worker processes."""
-        return [p for p, c in a.descendants() if c == "ideil-engine"]
+        return a.engine_workers()
 
     def test_supervised_runaway_eval_stopped_by_restart(self):
         """QA1-06 (E4b): under the default supervised engine a runaway #eval runs in the worker

@@ -121,10 +121,10 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       | none => return Event.app (.themeRead none "")
       | some f => return Event.app (.themeRead (← Ideil.Project.ThemeFile.read? f) f.toString)
     sh := { sh with jobs := sh.jobs.push t }
-  -- the theme editor's Save (the theme file in use; none with IDEIL_THEME=off)
-  | .saveThemeHome sp =>
+  -- the theme designer's Save, with its recipe (the theme file in use; none with IDEIL_THEME=off)
+  | .saveThemeHome sp r? =>
     let t ← IO.asTask do
-      let (ok, f) ← Ideil.Project.ThemeFile.saveHome sp
+      let (ok, f) ← Ideil.Project.ThemeFile.saveHome sp r?
       return Event.app (.themeSaved ok f)
     sh := { sh with jobs := sh.jobs.push t }
   -- the UI config, written at once (small; the save before a quit must land)
@@ -402,6 +402,17 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let t ← IO.asTask (prio := .dedicated) do
       return Event.app (.themePairs keys (ThemePreview.runProbe ids size fe sp caps m))
     sh := { sh with jobs := sh.jobs.push t }
+  -- the theme designer's recipe begin
+  -- the theme designer's recipe: the theme file's (read and reconciled: one derive) or a fit
+  -- (about 150 ms), off the main thread
+  | .themeRecipe sp fromFile key =>
+    let t ← IO.asTask (prio := .dedicated) do
+      let c? ← if fromFile then (try Ideil.Project.ThemeFile.loadContents catch _ => pure none)
+        else pure none
+      let (r, outside) := Ideil.Project.ThemeFile.designerRecipe sp c?
+      return Event.app (.themeRecipe key r outside)
+    sh := { sh with jobs := sh.jobs.push t }
+  -- the theme designer's recipe end
   -- the Library begin: the page's scan, Get / Update with git's progress, Cancel, Remove
   | .libraryScan =>
     let t ← IO.asTask (prio := .dedicated) do

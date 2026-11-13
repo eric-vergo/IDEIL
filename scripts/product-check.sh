@@ -9,7 +9,8 @@
 #        Ideil/Rt/TestBuild.lean and the getenv calls of the C test objects, read from the sources), no
 #        symbol of the Lean module Ideil.Rt.TestBuild, and no symbol that only the C test objects define
 #        (lakefile.lean's ideil_gui_hooks_a, less the stand-ins of c/ideil_gui_nohooks.c, read from the
-#        built archive). For an app: Contents/MacOS/IDEiL and Contents/MacOS/ideil-engine.
+#        built archive). For an app: Contents/MacOS/IDEiL, Contents/MacOS/ideil-engine, the shared-runtime
+#        worker's Contents/MacOS/ideil-engine-rt and Contents/Frameworks/libideil_engine.dylib.
 #   bash scripts/product-check.sh static --selftest
 #        the check finds the hooks in the test build (.lake/build/bin/ideil-gui) and in a planted file,
 #        and passes the product build (.lake/build/bin/ideil-gui-product)
@@ -72,10 +73,13 @@ check_binary() {
   rm -rf "$t"
 }
 
-# binaries_of PATH: the binaries a static check covers for PATH (an app's executables, or PATH itself).
+# binaries_of PATH: the binaries a static check covers for PATH (an app's executables and the
+# shared-runtime worker's launcher and engine library, or PATH itself).
 binaries_of() {
   case "$1" in
-    *.app|*.app/) printf '%s\n' "${1%/}/Contents/MacOS/IDEiL" "${1%/}/Contents/MacOS/ideil-engine" ;;
+    *.app|*.app/)
+      printf '%s\n' "${1%/}/Contents/MacOS/IDEiL" "${1%/}/Contents/MacOS/ideil-engine"
+      printf '%s\n' "${1%/}/Contents/MacOS/ideil-engine-rt" "${1%/}/Contents/Frameworks/libideil_engine.dylib" ;;
     *) printf '%s\n' "$1" ;;
   esac
 }

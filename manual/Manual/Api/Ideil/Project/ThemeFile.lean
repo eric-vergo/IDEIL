@@ -81,8 +81,12 @@ tag := "api-Ideil.Project.ThemeFile-defs"
 
 {apiDecl Ideil.Project.ThemeFile.saveWith}
 
+{apiDecl Ideil.Project.ThemeFile.keptRecipe}
+
 {apiDecl Ideil.Project.ThemeFile.save}
 
 {apiDecl Ideil.Project.ThemeFile.saveRecipe}
 
 {apiDecl Ideil.Project.ThemeFile.saveHome}
+
+{apiDecl Ideil.Project.ThemeFile.designerRecipe}

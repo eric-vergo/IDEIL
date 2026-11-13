@@ -2627,7 +2627,11 @@ private def opened : State :=
   let s :=
     ({ docs := #[{ buf := Buffer.ofLines #["theorem t : True := trivial", ""] }], cols := 120,
        rows := 40 } : State).initTheme {}
-  (Command.run .openThemeEditor s).1
+  -- the recipe as its job answers it a moment after the designer opens
+  let s := (Command.run .openThemeEditor s).1
+  -- the recipe, as its job answers a moment after the designer opens
+  (update s (.app (.themeRecipe (ThemePreview.specHash s.themeSpec) s.themeSpec.designRecipe
+    #[]))).1
 
 /-- The theme designer and colour picker checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
@@ -2706,9 +2710,12 @@ def run (r : IO.Ref Result) : IO Unit := do
       (sZ.themeSpec.get .tokKeyword).fg == .rgb 255 0 0)
   -- Save, Reset
   let (_, c) := keys s [.ctrl 's']
-  check r "U10b: Ctrl-S saves" (c == #[.io (.saveThemeHome s.themeSpec)])
+  let r? := s.cur.themeEd.recipe?
+  check r "U10b: Ctrl-S saves, with the recipe"
+    (r?.isSome && c == #[.io (.saveThemeHome s.themeSpec r?)])
   let (_, c) := Command.run .saveTheme s
-  check r "U10b: saveTheme on the tab saves" (c == #[.io (.saveThemeHome s.themeSpec)])
+  check r "U10b: saveTheme on the tab saves, with the recipe"
+    (c == #[.io (.saveThemeHome s.themeSpec r?)])
   let (s6, c) := Command.run .resetTheme s
   check r "U10b: Reset restores Dark+" (s6.themeSpec == s.darkPreset && c.contains .redraw)
   -- Esc closes the card, then the tab

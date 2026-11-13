@@ -9,6 +9,7 @@ import Ideil.UI.PickKind
 import Ideil.UI.SessionText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
+import Ideil.UI.ThemeRecipe
 import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
 import Ideil.UI.LibraryState
@@ -168,6 +169,11 @@ inductive AppMsg where
       (owners : Paint.OwnerColumn)
   /-- `AppJob.themeProbe`: the measured pairs of every scene, made for the probe keys `keys`. -/
   | themePairs (keys : UInt64 × UInt64) (pairs : Array Paint.Pair)
+  -- the theme designer's recipe begin
+  /-- `AppJob.themeRecipe`: the designer's recipe for the theme of digest `key`, and the slots
+  whose line in the theme file was edited outside the designer (now overrides). -/
+  | themeRecipe (key : UInt64) (recipe : ThemeRecipe) (editedOutside : Array ThemeSlot)
+  -- the theme designer's recipe end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
   | libraryScanned (scan : LibraryScan)

@@ -115,8 +115,7 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
   if let some (g, k) := Chrome.declMark s line then
     let free := numW - min numW (toString (line + 1)).length
     let g := if g.length > free then "✓" else g
-    let pxDecl := s.pxGeom.isSome &&
-      (l.gutter == (layout s).gutter || s.doc.path == ThemeEditor.samplePath) && s.uiMetrics.icons
+    let pxDecl := s.pxGeom.isSome && l.gutter == (layout s).gutter && s.uiMetrics.icons
     if free ≥ 1 && !pxDecl then scr := scr.putStr y gx g (Chrome.markStyle th k) free
   let diags := s.diagsOnLine line
   -- the code-action mark on the cursor line wins over an info marker (`I`, e.g.
@@ -124,10 +123,8 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (r line : Nat
   let bulb := s.lightbulbLine? == some line
   let strong := diags.any (·.severity != .info)
   -- with pixel chrome the severity and the lightbulb are codicons drawn by
-  -- `PxGutter` over the blank cell; in the theme editor's sample too (its own layout;
-  -- `PxThemeSample` draws them), where a letter would be glued to the text (`Wtheorem`)
-  let sample := s.doc.path == ThemeEditor.samplePath && s.uiMetrics.icons
-  let pxMarks := s.pxGeom.isSome && (l.gutter == (layout s).gutter || sample)
+  -- `PxGutter` over the blank cell
+  let pxMarks := s.pxGeom.isSome && l.gutter == (layout s).gutter
   if h : 0 < diags.size ∧ (strong || !bulb) then
     let d := diags[0]
     scr := scr.set y (gx + numW + 1)

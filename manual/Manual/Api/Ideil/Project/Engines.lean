@@ -60,4 +60,6 @@ tag := "api-Ideil.Project.Engines-defs"
 
 {apiDecl Ideil.Project.createEmbedded}
 
+{apiDecl Ideil.Project.startWorker}
+
 {apiDecl Ideil.Project.createSupervised}

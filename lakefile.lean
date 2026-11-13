@@ -265,6 +265,16 @@ c_objects leanInc
   | ideil_qos_o "ideil_qos.c"
 -- FE7 end
 
+-- EN9 begin
+-- the shared-runtime worker's check: a file's sha256, the image holding the Lean runtime
+c_objects leanInc
+  | ideil_rtcheck_o "ideil_rtcheck.c"
+  -- the engine library's exported entry (`libideil_engine.dylib` only)
+  | ideil_engine_entry_o "ideil_engine_entry.c"
+  -- the shared-runtime worker's launcher (`ideil-engine-rt`, no Lean in it)
+  | ideil_engine_rt_o "ideil_engine_rt.c"
+-- EN9 end
+
 /-- The runtime layer's C shims as one static library; Lake links an `extern_lib` into every
 executable of the package. -/
 extern_lib libideil_c pkg := do
@@ -277,7 +287,8 @@ extern_lib libideil_c pkg := do
   let o6 ← ideil_errlog_o.fetch
   let o7 ← ideil_spawn_o.fetch
   let o8 ← ideil_qos_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8]
+  let o9 ← ideil_rtcheck_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9]
 
 /-! ## Lean libraries and executables -/
 
@@ -307,6 +318,46 @@ start. -/
 lean_exe «ideil-engine» where
   root := `EngineMain
   supportInterpreter := true
+
+-- EN9 begin
+/-- The engine library's link arguments after Lake's own for a library against the shared runtime
+(which has every Lean symbol looked up at load time): the toolchain's runtime libraries by name,
+so that the library binds to them, and through them to the copies the launcher loaded, by their
+install names (`@rpath/…`) and fails at load when one lacks a symbol; its own install name; dead
+code stripped. -/
+def sharedRuntimeLinkArgs : Array String :=
+  #["-lleanshared", "-lleanshared_1", "-lleanshared_2", "-lInit_shared", "-lLake_shared",
+    "-Wl,-install_name,@rpath/libideil_engine.dylib", "-Wl,-dead_strip"]
+
+/-- The engine library: the objects of `ideil-engine` (the same modules, extern libraries and
+lean4lean) and `c/ideil_engine_entry.c`, linked against the Lean toolchain's shared runtime
+(`libleanshared.dylib` and its companions, `libInit_shared.dylib`, `libLake_shared.dylib`) as
+Lake links a plugin, instead of carrying the runtime as `ideil-engine` does. Its install name is
+`@rpath/libideil_engine.dylib` and it has no rpath: no builder's path is in it. It is only ever
+loaded by `ideil-engine-rt`, which loads those libraries first. -/
+@[default_target]
+target «ideil-engine-lib» pkg : System.FilePath := do
+  let some exe := pkg.findLeanExe? `«ideil-engine» | error "no `ideil-engine` executable"
+  let info ← exe.root.linkInfoExport.fetch
+  let entry ← ideil_engine_entry_o.fetch
+  let file := pkg.sharedLibDir / nameToSharedLib "ideil_engine"
+  info.bindM (sync := true) fun info => entry.mapM fun e => do
+    addPureTrace sharedRuntimeLinkArgs "sharedRuntimeLinkArgs"
+    addPureTrace info.args "linkArgs"
+    let lib ← buildLeanSharedLibSync "ideil_engine" file (info.objs.push e) #[]
+      (info.args ++ sharedRuntimeLinkArgs)
+    return lib.path
+
+/-- The shared-runtime worker's launcher (`c/ideil_engine_rt.c`): a plain C program, linked
+against the system's libraries only, that loads the toolchain's runtime libraries and then
+`libideil_engine.dylib` by the absolute paths its supervisor passes. -/
+@[default_target]
+target «ideil-engine-rt» pkg : System.FilePath := do
+  let o ← ideil_engine_rt_o.fetch
+  let file := pkg.binDir / "ideil-engine-rt"
+  buildFileAfterDep file o fun o =>
+    compileExe file #[o.toString, "-mmacosx-version-min=26.0"] "cc"
+-- EN9 end
 
 /-- The unit tests of the pure editor, UI, terminal and project modules. -/
 lean_exe «ideil-test» where
@@ -787,6 +838,9 @@ test_libs
   -- EN6 end
   -- EN7 begin
   | LakeServerSetupTests LakeServerSetup  -- what Lake's file setup gives the engines
+  -- EN9 begin
+  | SharedRuntimeTests SharedRuntime  -- the shared-runtime worker (`ideil-engine-test`)
+  -- EN9 end
   -- EN7 end
   -- EN2 begin
   | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
@@ -828,3 +882,9 @@ test_libs
   -- TH5 begin
   | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
   -- TH5 end
+  -- TH5b begin
+  | ThRecipeJobsTests ThRecipeJobs  -- the designer's recipe: its job, the theme file, Fix
+  -- TH5b end
+  -- TH6 begin
+  | ThPixelTests ThPixel  -- the theme designer's pixel chrome
+  -- TH6 end

@@ -512,6 +512,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.themeRead sp? p) => s.themeReadMsg sp? p
   | .app (.themeOwner k sc sh o) => ThemePreview.ownerMsg s k sc sh o  -- the designer's preview
   | .app (.themePairs k ps) => ThemePreview.pairsMsg s k ps
+  | .app (.themeRecipe k r o) => s.recipeMsg k r o  -- the designer's recipe
   -- the sorry scan's answer
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration

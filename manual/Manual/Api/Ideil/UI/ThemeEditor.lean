@@ -34,8 +34,6 @@ tag := "api-Ideil.UI.ThemeEditor-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.sampleGoals}
 
-{apiDecl Ideil.UI.ThemeEditor.samplePath}
-
 {apiDecl Ideil.UI.ThemeEditor.draw}
 
 {apiDecl Ideil.UI.ThemeEditor.decos}

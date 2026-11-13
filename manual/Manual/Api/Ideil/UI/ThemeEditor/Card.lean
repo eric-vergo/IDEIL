@@ -30,12 +30,46 @@ tag := "api-Ideil.UI.ThemeEditor.Card-types"
 
 {apiDecl Ideil.UI.ThemeEditor.CardPair}
 
+{apiDecl Ideil.UI.ThemeEditor.CardAct}
+
+{apiDecl Ideil.UI.ThemeEditor.Comp}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeEditor.Card-defs"
 %%%
 
 {apiDecl Ideil.UI.ThemeEditor.cardPairs}
+
+{apiDecl Ideil.UI.ThemeEditor.CardAct.texts}
+
+{apiDecl Ideil.UI.ThemeEditor.cardRows}
+
+{apiDecl Ideil.UI.ThemeEditor.cardActions}
+
+{apiDecl Ideil.UI.ThemeEditor.cardKeys}
+
+{apiDecl Ideil.UI.ThemeEditor.Comp.all}
+
+{apiDecl Ideil.UI.ThemeEditor.Comp.label}
+
+{apiDecl Ideil.UI.ThemeEditor.Comp.top}
+
+{apiDecl Ideil.UI.ThemeEditor.Comp.step}
+
+{apiDecl Ideil.UI.ThemeEditor.Comp.get}
+
+{apiDecl Ideil.UI.ThemeEditor.Comp.set}
+
+{apiDecl Ideil.UI.ThemeEditor.compText}
+
+{apiDecl Ideil.UI.ThemeEditor.Comp.row}
+
+{apiDecl Ideil.UI.ThemeEditor.stripRows}
+
+{apiDecl Ideil.UI.ThemeEditor.stripCols}
+
+{apiDecl Ideil.UI.ThemeEditor.selRgb?}
 
 {apiDecl Ideil.UI.ThemeEditor.cardLines}
 

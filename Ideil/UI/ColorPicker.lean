@@ -294,6 +294,9 @@ structure ThemeEditorState where
   /-- The first list row set by the wheel (`ThemeEditor.listTop` honours it); a key or a
   press that moves the selection, and opening the picker, clear it. -/
   wheelTop? : Option Nat := none
+  /-- With pixel chrome, the points of the wheel's first list row scrolled out above the list
+  (below a row's height; read only while `wheelTop?` holds a row). -/
+  wheelSub : Nat := 0
   /-- The theme when the picker opened: closing it with the styles unchanged
   (Cancel, Esc, OK on the same colour) gives the theme its name back (no `(edited)`). -/
   specAtOpen? : Option ThemeSpec := none
@@ -313,7 +316,8 @@ structure ThemeEditorState where
   probeBg : Bool := false
   /-- The scene shown (`s`, `S`). -/
   scene : Scene.Id := .workbench
-  /-- The recipe being edited: from the theme's preset, or fitted on the first recipe edit. -/
+  /-- The recipe being edited, for the theme in use (`recipeFor`): the theme file's, a preset's own,
+  or the theme fitted to seeds, prepared by a job (`recipeWant?`). -/
   recipe? : Option ThemeRecipe := none
   /-- The derive environment of `recipe?` in its mode, for the edits that re-derive only the
   slots they reach. -/
@@ -339,6 +343,13 @@ structure ThemeEditorState where
   ownerWant? : Option (UInt64 × Scene.Id × UInt64) := none
   /-- The pair job issued and not answered: its keys. -/
   pairsWant? : Option (UInt64 × UInt64) := none
+  /-- The recipe job issued and not answered (`AppJob.themeRecipe`): the digest of the theme it
+  prepares the recipe for. -/
+  recipeWant? : Option UInt64 := none
+  /-- The edits made before the recipe arrived, oldest first; applied, in order, when it does. -/
+  pending : Array ThemeRecipe.Edit := #[]
+  /-- A Save asked for before the recipe arrived: made, with the recipe, when it does. -/
+  saveWanted : Bool := false
 deriving Inhabited
 
 namespace Picker

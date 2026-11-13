@@ -1,0 +1,62 @@
+# The theme designer's recipe survives a save and a restart (140x40, truecolour, the theme file an
+# explicit IDEIL_THEME path in the scenario's folder): on IDEiL Dark, `p` pins token.keyword, `l`
+# links token.hashCommand to it, `i` gives token.attribute an override, the Keyword seed is picked
+# as #C060E0, Ctrl-S writes the slot lines and the recipe; after a restart the designer shows the
+# pin (◆), the link (=), the override (●) and the seed again. Then token.string's line is edited
+# by hand: after the next restart its line wins and the hint row says so.
+env IDEIL_COLORS=24
+env IDEIL_THEME=$TMP/theme.conf
+write $TMP/te.lean theorem t : True := trivial\n
+open $TMP/te.lean 140x40
+type <F1>IDEiL Dark Theme<Enter>
+expect Color theme: IDEiL Dark
+type <F1>Color Theme Editor<Enter>
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
+type 3
+expect KEYWORDS
+expect Ln 25,
+expect_not preset
+type p
+expect token\.keyword: pinned
+key Down
+expect Ln 26,
+type l
+expect token\.hashCommand: linked to token\.keyword
+key Down
+expect Ln 33,
+type i
+expect ● token\.attribute
+type 1
+expect NEUTRAL
+key Down Down Down Down Down Down
+type <Enter>
+type <Enter>
+expect Keyword seed
+type c060e0
+expect #C060E0
+type <Enter>
+expect_not Tab next field
+key C-s
+expect Theme saved to
+run grep -q '^#@ recipe 1$' theme.conf
+run grep -q '^token.keyword = ' theme.conf
+shot theme_recipe_saved
+# a restart: the file's theme, and in the designer its recipe
+open $TMP/te.lean 140x40
+type <F1>Color Theme Editor<Enter>
+expect \[Save\]
+type 3
+expect ◆ token\.keyword
+expect = token\.hashCommand
+expect ● token\.attribute
+type 1
+expect Keyword +■■ #C060E0
+shot theme_recipe_restarted
+# token.string's line edited by hand: it wins, as an override, and the hint row says so once
+run perl -pi -e 's/^token\.string = .*/token.string = #12AB34/' theme.conf
+open $TMP/te.lean 140x40
+type <F1>Color Theme Editor<Enter>
+expect token\.string was edited outside the designer
+type 3
+expect ● token\.string
+expect ◆ token\.keyword

@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeEditor.Tray
+import Ideil.UI.RowScroll
 
 /-!
 # The theme designer's keys and mouse
@@ -17,15 +18,19 @@ Keys with the designer focused (before the key map, which never sees them):
   foreground (or the selected slot's other channel);
 - `r` reset the slot to its rule, `p` pin or unpin it, `l` link it to the value it follows (or
   unlink it), `g` go to that value ("go to source"), `f` fix the selected value's worst failing pair
-  (lightness only, never a pin);
+  (lightness only, never a pin; on the other side of the surface when its own side cannot reach
+  the target), `a` fix every failing pair on the page the same way;
 - `z` / `Z` undo / redo, `s` / `S` next / previous scene, `Ctrl-S` save;
 - `c`: the colour-blindness view, not available yet;
 - `i` / `u` toggle italic / underline, `d` / `D` the foreground / background to the default colour.
 
 The mouse: a press on a toolbar button runs it, on a page pill shows the page, on a row selects it
 (twice: opens its card), on the preview selects what paints the element there (twice: its card), on
-a seed chip selects the seed; inside the colour picker it acts there, outside it closes it. The
-wheel scrolls the list and turns the picker's values.
+a seed chip selects the seed, on one of the card's controls runs it (and its close button closes
+it); in the GUI a press on one of the card's OKLCH strips sets that component of the colour, its
+`◂ ▸` nudge it. Inside the colour picker a press acts there, outside it closes it. Pointer motion
+over the preview moves the probe line to the element under it. The wheel scrolls the list and turns
+the picker's values.
 
 Every message of the designer goes to its hint row; it raises no toast.
 -/
@@ -63,6 +68,44 @@ def pickerRect (s : State) (l : Layout) : Option Rect :=
     let col : Rect := ⟨x, a.y, min a.w (max rg.list.w (listCols + 1)), a.h⟩
     let y := (selRowY? s rg).getD col.y
     placeBox col col.x y
+
+/-- What Fix works on for measured pair `p` of slot channel `k`/`ch`: the foreground's slot, and
+the slot whose colour is drawn under it (Fix measures against it) with whether that colour is the
+slot's foreground (a cell drawn on a colour swatch). -/
+def fixSlots (p : Paint.Pair) (k : ThemeSlot) (ch : Paint.Channel) : ThemeSlot × ThemeSlot × Bool :=
+  let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
+  let (bgSlot, onFg) := match p.bg.drawn with
+    | .slot b c => (b, c == .fg)
+    | _ => match paintSlot? p.bg with
+      | some (b, c) => (b, c == .fg)
+      | none => (.editor, false)
+  (fgSlot, bgSlot, onFg)
+
+/-- The surfaces Fix all measures slot `fg`'s foreground against: every measured pair it draws
+(failing or not, so that a fix keeps the pairs that meet their targets), once each. -/
+def fixSurfaces (c : Cache) (fg : ThemeSlot) : Array (ThemeSlot × Bool × Float) :=
+  (pairsOf c fg .fg).foldl (init := #[]) fun acc (p, _) =>
+    if p.role == .surface then acc else
+    let (_, b, onFg) := fixSlots p fg .fg
+    let e := (b, onFg, p.role.target)
+    if acc.contains e then acc else acc.push e
+
+/-- The hint row's text for what Fix did to slot `fg` on slot `bg` (`wasDefault`: its foreground
+was the default colour). -/
+def fixNote (fg bg : ThemeSlot) (target : Float) (wasDefault : Bool) :
+    ThemeRecipe.FixResult → String
+  | .fixed _ _ flipped =>
+    let side := if flipped then
+      ", to the other side of the surface (no lightness on its own side reaches the target)"
+      else ""
+    let note := if wasDefault then " (it gets its own colour, an override)" else ""
+    s!"Fixed {fg.key} on {bg.key}: lightness only{side}{note}"
+  | .meets => s!"{fg.key} on {bg.key} already meets {ratioText target}"
+  | .pinned => s!"{fg.key} is pinned: Fix never moves a pin (p unpins it)"
+  | .notExplicit => s!"{fg.key} on {bg.key}: no explicit colour to measure, nothing to fix"
+  | .unreachable w b =>
+    s!"{fg.key} on {bg.key}: no lightness reaches {ratioText target} on that surface \
+      (white gives {ratioText w}, black {ratioText b}); change the surface instead"
 
 end ThemeEditor
 
@@ -176,43 +219,45 @@ def resetSel (s : State) : State × Array Cmd :=
   match s.cur.themeEd.sel with
   | .seed _ => (s.hintMsg "r resets a slot to its rule; a seed has no rule", #[])
   | .slot k _ =>
-    let (s, r) := s.ensureRecipe
-    let (s, c) := s.applyRecipe (r.reset r.mode k) (.slot k)
-    (s.hintMsg s!"{k.key}: reset to its rule ({sourceOf s k})", c)
+    match s.recipeNow? with
+    | none => (s.queueEdit (.reset k) s!"{k.key}: reset", #[])
+    | some r =>
+      let (s, c) := s.applyEdit r (.reset k)
+      (s.hintMsg s!"{k.key}: reset to its rule ({sourceOf s k})", c)
 
 /-- `p`: pin the selected slot, or unpin it. -/
 def pinSel (s : State) : State × Array Cmd :=
   match s.cur.themeEd.sel with
   | .seed _ => (s.hintMsg "p pins a slot", #[])
   | .slot k _ =>
-    let (s, r) := s.ensureRecipe
-    let pinned := r.isPinned k
-    let (s, c) := s.applyRecipe (if pinned then r.unpin k else r.pin k) (.slot k)
-    let te := s.cur.themeEd
-    -- a pin changes no colour: the recipe is kept even when the theme is the same
-    let s := s.setThemeEd { te with recipe? := some (if pinned then r.unpin k else r.pin k) }
-    (s.hintMsg s!"{k.key}: {if pinned then "unpinned" else "pinned (Fix never moves it)"}", c)
+    match s.recipeNow? with
+    | none => (s.queueEdit (.togglePin k) s!"{k.key}: pin", #[])
+    | some r =>
+      let pinned := r.isPinned k
+      let (s, c) := s.applyEdit r (.togglePin k)
+      (s.hintMsg s!"{k.key}: {if pinned then "unpinned" else "pinned (Fix never moves it)"}", c)
 
 /-- `l`: link the selected slot to the value it follows, or unlink it. -/
 def linkSel (s : State) : State × Array Cmd :=
   match s.cur.themeEd.sel with
   | .seed _ => (s.hintMsg "l links a slot", #[])
   | .slot k _ =>
-    let (s, r) := s.ensureRecipe
-    match r.linkOf? k with
-    | some t =>
-      let (s, c) := s.applyRecipe (r.unlink k) (.slot k)
-      (s.hintMsg s!"{k.key}: no longer linked to {t.key}", c)
-    | none =>
-      match s.sourceOfSel? with
-      | some sel =>
-        let t := sel.slotOf
-        match r.link? k t with
-        | some r' =>
-          let (s, c) := s.applyRecipe r' (.slot k)
+    let to? := s.sourceOfSel?.map (·.slotOf)
+    match s.recipeNow? with
+    | none => (s.queueEdit (.toggleLink k to?) s!"{k.key}: link", #[])
+    | some r =>
+      match r.linkOf? k with
+      | some t =>
+        let (s, c) := s.applyEdit r (.toggleLink k none)
+        (s.hintMsg s!"{k.key}: no longer linked to {t.key}", c)
+      | none =>
+        match to? with
+        | some t =>
+          if (r.link? k t).isNone then
+            (s.hintMsg s!"{k.key}: a link to {t.key} would make a cycle", #[]) else
+          let (s, c) := s.applyEdit r (.toggleLink k (some t))
           (s.hintMsg s!"{k.key}: linked to {t.key}", c)
-        | none => (s.hintMsg s!"{k.key}: a link to {t.key} would make a cycle", #[])
-      | none => (s.hintMsg s!"{k.key} follows no other value to link to", #[])
+        | none => (s.hintMsg s!"{k.key} follows no other value to link to", #[])
 
 /-- `f`: fix the selected value's worst failing measured pair, in lightness only. -/
 def fixSel (s : State) : State × Array Cmd :=
@@ -232,20 +277,75 @@ def fixSel (s : State) : State × Array Cmd :=
       match worstBad with
       | none => (s.hintMsg s!"{te.sel.name}: no failing pair", #[])
       | some (p, _) =>
-        let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
-        -- the surface whose value is drawn there (Fix measures against it)
-        let bgSlot := match p.bg.drawn with
-          | .slot b .bg => b
-          | _ => ((paintSlot? p.bg).map (·.1)).getD .editor
-        let (s, r) := s.ensureRecipe
-        let wasDefault := (s.themeSpec.get fgSlot).fg == .default
-        let r' := r.fixPair fgSlot bgSlot p.role.target
-        if r' == r then
-          (s.hintMsg s!"{fgSlot.key}: pinned, or not an explicit colour Fix can move", #[]) else
-        let (s, cmds) := s.applyRecipe r' (.slot fgSlot)
-        let note := if wasDefault then " (it gets its own colour, an override)" else ""
-        (s.hintMsg s!"Fixed {fgSlot.key} on {bgSlot.key}: lightness only{note}", cmds)
+        let (fgSlot, bgSlot, onFg) := fixSlots p k ch
+        let target := p.role.target
+        match s.recipeNow? with
+        | none =>
+          (s.queueEdit (.fix fgSlot bgSlot target onFg) s!"Fix {fgSlot.key} on {bgSlot.key}",
+            #[])
+        | some r =>
+          let wasDefault := (s.themeSpec.get fgSlot).fg == .default
+          let res := r.fixPairIn s.themeSpec fgSlot bgSlot target onFg
+          let (s, cmds) := s.applyEdit r (.fix fgSlot bgSlot target onFg)
+          (s.hintMsg (fixNote fgSlot bgSlot target wasDefault res), cmds)
   | .slot _ _, none => (s.hintMsg "The preview is not ready", #[])
+
+/-- The most passes `fixPage` makes over a page's foregrounds (a fix of one can move the surface
+of another, a colour swatch). -/
+def fixPagePasses : Nat := 3
+
+/-- `a`: fix every failing measured pair on the page as one edit: each failing foreground once,
+against all its measured pairs together (`fixJointIn`: lightness only, never a pin, keeping the
+pairs that already meet their targets). The hint row counts what was fixed and what Fix cannot fix
+(pinned, or no one lightness meets all its surfaces). -/
+def fixPage (s : State) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  match te.preview, te.preview.bind failures with
+  | some c, some fs =>
+    let fgs := (failuresOn fs te.page).foldl (init := #[]) fun acc (p, _) =>
+      match paintSlot? p.fg with
+      | some (k, ch) =>
+        let (fg, _, _) := fixSlots p k ch
+        if acc.contains fg then acc else acc.push fg
+      | none => acc
+    let todo := fgs.map fun fg => (fg, fixSurfaces c fg)
+    if todo.isEmpty then (s.hintMsg s!"{te.page.label}: no failing pair", #[]) else
+    match s.recipeNow? with
+    | none =>
+      let s := todo.foldl (init := s) fun s (fg, sf) =>
+        s.queueEdit (.fixJoint fg sf) s!"Fix all on {te.page.label}"
+      (s, #[])
+    | some r0 => Id.run do
+      -- one re-derive per fix, of what it reaches; the theme set once, as one undo entry
+      let mut r := r0
+      let mut (sp, e) := (s.themeSpec, te.env?.getD (ThemeRecipe.env r0 r0.mode))
+      let mut fixed : Array ThemeSlot := #[]
+      let mut left := 0
+      for _ in [0:fixPagePasses] do
+        let mut moved := false
+        left := 0
+        for (fg, sf) in todo do
+          match r.fixJointIn sp fg sf with
+          | .fixed r' _ _ =>
+            let (sp', e') := rederive r' e sp (.slot fg)
+            r := r'
+            sp := sp'
+            e := e'
+            moved := true
+            unless fixed.contains fg do fixed := fixed.push fg
+          | .meets => pure ()
+          | _ => left := left + 1
+        if !moved then break
+      if fixed.isEmpty then
+        return (s.hintMsg s!"{te.page.label}: Fix can fix none of its {todo.size} failing \
+          {if todo.size == 1 then "value" else "values"} (pinned, or no one lightness meets all \
+          their surfaces)", #[])
+      let (s, c) := s.applyDerived r0 r sp e
+      let tail := if left == 0 then "" else
+        s!"; {left} it cannot fix (pinned, or no one lightness meets all their surfaces)"
+      return (s.hintMsg s!"{te.page.label}: fixed {fixed.size} {if fixed.size == 1 then "value"
+        else "values"}, lightness only{tail}", c)
+  | _, _ => (s.hintMsg "The scenes are being measured; try again in a moment", #[])
 
 /-- Show scene `d` steps on from the one shown. -/
 def stepScene (s : State) (d : Int) : State :=
@@ -316,7 +416,12 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
   | none => (s, c)
   | some sp0 =>
     let s := s.setThemeEd { te with specAtOpen? := none }
-    if s.themeSpec.styles == sp0.styles then
+    -- unchanged: the same styles and the same design (a seed whose users are all pinned changes
+    -- no style, but it is an edit)
+    let design (r? : Option ThemeRecipe) :=
+      r?.map fun r => { r with nameDark := "", nameLight := "" }
+    if s.themeSpec.styles == sp0.styles && te.pending.isEmpty &&
+        design te.recipe? == design (te.undo.back?.bind (·.recipe?)) then
       -- unchanged: the theme, its recipe and the history as before the picker opened
       match te.undo.back? with
       | some sn =>
@@ -331,10 +436,6 @@ def pickerStep (s : State) (st : Picker.Step) (dragging : Bool := false) : State
 def toggleSlotFlag (s : State) (j : Nat) : State × Array Cmd :=
   let sl := s.selectedSlot
   s.setSlotStyle sl (ColorPicker.toggleFlag (s.themeSpec.get sl) j)
-
-/-- Save from the designer (`AppJob.saveThemeHome`). -/
-def saveThemeEd (s : State) : State × Array Cmd :=
-  (s.hintMsg "Saving theme…", #[.io (.saveThemeHome s.themeSpec)])
 
 /-- Open the theme designer tab (or switch to it). -/
 def openThemeEditor (s : State) : State × Array Cmd :=
@@ -410,6 +511,7 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | 'p' => some s.pinSel
       | 'l' => some s.linkSel
       | 'f' => some s.fixSel
+      | 'a' => some s.fixPage
       | 'z' => some s.undoTheme
       | 'Z' => some s.redoTheme
       | 's' => pure' (s.stepScene 1)
@@ -425,11 +527,80 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | _ => none
     | _ => none
 
+/-- Set OKLCH component `k` of the selection's colour to `v`, live (a strip of the card). -/
+def setComp (s : State) (k : Comp) (v : Float) : State × Array Cmd :=
+  match selRgb? s with
+  | none => (s.hintMsg s!"{s.cur.themeEd.sel.name}: not an explicit colour", #[])
+  | some c =>
+    let o := Ideil.Core.Color.Rgb.ofOkLch (k.set c.toOkLch v)
+    let (s, cmds) := match s.cur.themeEd.sel with
+      | .seed sd => s.setSeedColor sd o
+      | .slot sl ch =>
+        let st := s.themeSpec.get sl
+        s.setSlotStyle sl
+          (if ch == Paint.Channel.fg then { st with fg := ofRgb o } else { st with bg := ofRgb o })
+    let hue := k == Comp.h
+    (s.hintMsg s!"{k.label} {compText (k.get o.toOkLch) hue} · {colorText (ofRgb o)}", cmds)
+
+/-- A press on the card at its row `dy` and column `dx` (`frac`: where in the cell, in hundredths):
+the controls of its last row, the close button at the end of its title, and in the GUI the
+strips. -/
+def cardPress (s : State) (r : Rect) (dx dy frac : Nat) : State × Array Cmd :=
+  let te := s.cur.themeEd
+  if dy == 0 && dx + 2 ≥ r.w then (s.setThemeEd { te with cardOpen := false }, #[]) else
+  if dy + (cardRows te.sel).size ≥ r.h then
+    let fromEnd := r.h - 1 - dy
+    match (cardActions te.sel).find? fun (e, x, w, _) => e == fromEnd && x ≤ dx && dx < x + w with
+    | some (_, _, _, a) =>
+      match a with
+      | .colour => s.openPicker (if te.sel matches .slot _ .bg then .bg else .fg)
+      | .reset => s.resetSel
+      | .pin => s.pinSel
+      | .link => s.linkSel
+      | .source => (s.goSource, #[])
+      | .fix => s.fixSel
+      | .close => (s.setThemeEd { te with cardOpen := false }, #[])
+    | none => (s, #[])
+  else
+  match Comp.all.find? (·.row == dy), s.frontEnd == .gui, selRgb? s with
+  | some k, true, some c =>
+    let (x0, n, minus, plus) := stripCols r.w
+    let v := k.get c.toOkLch
+    if dx == minus then s.setComp k (v - k.step)
+    else if dx == plus then s.setComp k (v + k.step)
+    else if x0 ≤ dx && dx < x0 + n && n > 0 then
+      s.setComp k (k.top * ((dx - x0).toFloat + frac.toFloat / 100) / n.toFloat)
+    else (s, #[])
+  | _, _, _ => (s, #[])
+
+/-- Pointer motion over the preview (no button): the probe line follows it. `none` elsewhere. -/
+def themeEditorMotion (s : State) (m : Mouse) : Option (State × Array Cmd) := do
+  let te := s.cur.themeEd
+  if te.dragging || m.button != .none then none
+  let (x, y) ← sceneCell? s m.col m.row
+  if te.probe? == some (x, y) && !te.probeBg && te.step?.isNone then some (s, #[]) else
+  some (s.setThemeEd { te with probe? := some (x, y), probeBg := false, step? := none }, #[])
+
+/-- The screen row a press in the list column stands for: with pixel chrome and the list scrolled
+by part of a row, the drawn row under the event's point (`RowScroll.rowAt`; the row shown in part
+under the last whole row is `list.y + list.h`), else the event's row. -/
+def listPressRow (s : State) (rg : Regions) (m : Mouse) (l : Layout) : Nat :=
+  let sub := listSub s rg
+  match m.pt, l.px with
+  | some (_, y), some px =>
+    if sub == 0 || !rg.list.contains m.col m.row then m.row else
+    let (_, y0) := px.cellPt px.tiles rg.list.x rg.list.y
+    rg.list.y + min rg.list.h (RowScroll.rowAt y0 (listRowPt s) sub y)
+  | _, _ => m.row
+
 /-- A press on the designer outside the picker (`pre`: the commands of closing it). -/
 def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array Cmd :=
   let l := layout s
   let rg := s.themeRegions l
   let te := s.cur.themeEd
+  -- a press in the list column: the drawn row (the list may be scrolled by part of a row)
+  let inList := rg.list.contains m.col m.row
+  let lrow := listPressRow s rg m l
   -- the preview: select what paints the element
   match sceneCell? s m.col m.row l with
   | some (x, y) =>
@@ -450,9 +621,11 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
     | some (_, _, tb) => (s.showPage tb, pre)
     | none => (s, pre)
-  else if (cardRect? s rg).any (·.contains m.col m.row) then (s, pre)
-  else if rg.list.contains m.col m.row then
-    match rowAt? s rg m.row >>= Row.sel? with
+  else if let some cr := (cardRect? s rg).filter fun cr => inList && cr.contains m.col lrow then
+    let (s, c) := s.cardPress cr (m.col - cr.x) (lrow - cr.y) m.frac
+    (s, pre ++ c)
+  else if inList then
+    match (ThemeEditor.rows te.page)[listTop s rg + (lrow - rg.list.y)]? >>= Row.sel? with
     | some sel =>
       let same := sel == te.sel
       let s := s.select sel
@@ -505,12 +678,19 @@ def themeEditorMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
       let h := max rg.list.h 1
       let top := listTop s rg
       let maxTop := rs.size - min rs.size h
+      -- with pixel chrome by points over the rows (VS Code's lists scroll by pixels), in the
+      -- terminal by rows
+      if s.pxGeom.isSome then
+        let sub := listSub s rg
+        let (d, s) := s.wheelRows .themeList m Wheel.unitsPerPt
+        let (t, sub) := RowScroll.move (fun _ => listRowPt s) maxTop top sub d
+        some (s.setThemeEd { s.cur.themeEd with wheelTop? := some t, wheelSub := sub }, #[]) else
       let (d, s) := s.wheelRows .themeList m (s.wheelUnit (some Wheel.themeRowPt))
       some (s.setThemeEd { s.cur.themeEd with wheelTop? := some (wheelTo top d maxTop) }, #[])
   | .release => if te.dragging then some (s.setThemeEd { te with dragging := false }, #[]) else none
   | .wheelLeft | .wheelRight => if a.contains m.col m.row then some (s, #[]) else none
   | .drag =>
-    if !te.dragging then none else
+    if !te.dragging then s.themeEditorMotion m else
     match te.picker, pickerRect s l with
     | some p, some r =>
       -- clamp to the box so a drag past the edge pins the extreme

@@ -152,9 +152,12 @@ true
 The edits the designer offers are functions on recipes: {name}`Ideil.UI.ThemeRecipe.setOverride`,
 {name}`Ideil.UI.ThemeRecipe.reset`, {name}`Ideil.UI.ThemeRecipe.pin` (the present value in both
 modes becomes an override that Fix never moves), {name}`Ideil.UI.ThemeRecipe.link?` (refused when it
-would make a cycle), {name}`Ideil.UI.ThemeRecipe.fixPair` (the one-click Fix: the foreground's
-lightness only) and {name}`Ideil.UI.ThemeRecipe.pair` (the other mode's overrides re-solved from
-this mode's).
+would make a cycle), {name}`Ideil.UI.ThemeRecipe.fixPairIn` (the one-click Fix: the foreground's
+lightness only, the lightness nearest the surface that meets the target on its own side, else on
+the other side; a {name}`Ideil.UI.ThemeRecipe.FixResult` says what it did or why it could not),
+{name}`Ideil.UI.ThemeRecipe.fixJointIn` (every pair of one foreground fixed together: the nearest
+lightness that meets all its surfaces, whichever side of each) and
+{name}`Ideil.UI.ThemeRecipe.pair` (the other mode's overrides re-solved from this mode's).
 The recipe is kept in `theme.conf` as `#@` lines after the slot lines
 ({name}`Ideil.UI.ThemeRecipe.toLines`, {name}`Ideil.UI.ThemeRecipe.ofLines`); a reader that does not
 know them skips them as comments. {name}`Ideil.Project.ThemeFile.toText` writes the slot lines in
@@ -165,6 +168,13 @@ outside ({name}`Ideil.Project.ThemeFile.reconcile`). A `#@` line that is too lon
 direction-changing or invisible character ({name}`Ideil.Project.ThemeFile.hostileChar`), comes past
 the line cap or is not understood is rejected by its number, and the rest of the file still loads;
 without the `#@ recipe 1` line a file has no recipe and its `#@` lines are plain comments.
+What is saved: the designer's Save ({name}`Ideil.Project.ThemeFile.saveHome` with the designer's
+recipe) writes the slot lines and the whole recipe (seeds of both modes, controls, the overrides of
+both modes, pins, links, both names, the radius); *Preferences: Save Theme* outside the designer
+({name}`Ideil.Project.ThemeFile.save`) writes the slot lines and keeps the file's recipe only when
+the file's slot lines are already the theme's ({name}`Ideil.Project.ThemeFile.keptRecipe`), so a
+theme never opened in the designer gets no recipe. Start-up reads the slot lines only, as before;
+the recipe is read when the designer opens.
 {name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared pairs below their target per designer
 page.
 
@@ -231,7 +241,19 @@ rendition until the GUI compositor lands, while the counts measure the composed 
 A click on the preview selects the slot that controls the element (its owner; before the owner job
 answers, the slot whose value is drawn); `g` selects the value it follows. Edits change the theme's
 recipe ({ref "arch-ui-themes-recipes"}[Recipes]) and re-derive only the slots they can reach
-({name}`Ideil.UI.ThemeEditor.rederive`); a VS Code preset is fitted to seeds on its first edit.
+({name}`Ideil.UI.ThemeEditor.rederive`).
+The recipe comes from a third job, `AppJob.themeRecipe`, which `kick` issues when the designer
+shows a theme without a current recipe: the runner reads the theme file's recipe when the theme in
+use is the file's ({name}`Ideil.Project.ThemeFile.designerRecipe`, one derive to reconcile it with
+the slot lines), else takes a recipe-native preset's own or fits the theme
+({name}`Ideil.UI.ThemeSpec.designRecipe`, about 150 ms). Its answer, `AppMsg.themeRecipe`, is kept
+only while the theme it was made for is still the one in use ({name}`Ideil.UI.State.recipeMsg`).
+Until then the list's source column says `preset`, and an edit is kept as data
+({name}`Ideil.UI.ThemeRecipe.Edit`, a picker drag's colours as one) and applied, in order, when the
+recipe arrives; so is a Save. Slots whose line was edited outside the designer are named once on
+the hint row. No designer key derives the whole theme on the main thread: edits re-derive what they
+reach, Fix and undo read the spec the designer holds, and a pin computes its other mode's value for
+that slot alone ({name}`Ideil.UI.ThemeRecipe.styleAt`).
 Every edit re-themes the whole window live; undo, redo and Cancel keep the theme with its recipe.
 The designer raises no toast: its messages go to its hint row.
 
@@ -239,9 +261,36 @@ The colour picker ({name}`Ideil.UI.Picker`) holds a colour as hue, saturation an
 an RGB edit round-trips exactly and a grey keeps its hue: a hue strip, a saturation and lightness
 grid, RGB and hex fields, the style flags and OK, Cancel and Default, by keyboard, mouse and wheel.
 It opens in the list column on the selected value (`Enter` on its card). Saving writes the theme
-file. In the GUI the picker is drawn by the pixel chrome over its cells ({api}`Ideil.UI.PxPicker`);
-the rest of the designer is its cells ({api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxThemeSample` add
-nothing yet).
+file.
+
+In the GUI the designer is laid out and driven in cells as in the terminal, and the pixel chrome
+draws every part over exactly the cells it stands for, so presses, the wheel and the pointing hand
+keep the cell rules ({api}`Ideil.UI.PxThemeEd`'s `cellAt?` answers nothing; the canvas layer of the
+hit map gives the cell under the point). {api}`Ideil.UI.PxThemeEd` draws the toolbar's buttons, the
+page pills with their `●N` and `✗N` counts, the list rows in the UI font, the card as a widget with
+its controls, the tray's seed chips and the ladder with its ratios, and the hint row; the counts and
+the list's ratios are computed once per frame (`RatioTable`: one pass over the measured pairs
+instead of one per row). {api}`Ideil.UI.PxPicker` draws the colour picker and the card's OKLCH
+strips (lightness, chroma and hue, each a band of the colours the component reaches with the
+others kept; a press on a strip sets the component, `◂ ▸` nudge it, in the mouse arm of
+`ThemeEditor/Keys.lean`). {api}`Ideil.UI.PxThemeSample` draws the preview's pixel layer: the probe
+line, which follows `s.hoverPt` (being inside `PxChrome.ops`, a pointer move over the preview
+draws a frame), a 1 point frame around the element under the pointer, and 1 point outlines around
+every box of the selection's reach. Until the GUI compositor lands the preview is the scene's
+terminal rendition and the outlines are cell outlines on it. The page pills measure their row
+with the counts (`pills.form`: full labels, short ones, or the current page alone between `◂`
+and `▸`). The designer's tab has no editor scrollbar: its list scrolls itself, in the GUI by
+points as every list of the app ({api}`Ideil.UI.RowScroll`: the first row and the points of it
+scrolled out, `ThemeEditorState.wheelSub`; the rows and the card drawn moved up by them; a press
+stands for the drawn row under its point, the row shown in part at the foot included), in the
+terminal by rows.
+
+The designer's named targets (`PxThemeEd.targets`) are `theme.button:<label>`, `theme.tab:<n>`,
+`theme.slot:<key>`, `theme.row:seed:<key>`, `theme.card`, `theme.card.close`,
+`theme.card.button:<label>`, `theme.strip:<L|C|h>` (with `.minus`, `.plus`), `theme.seed:<key>`,
+`theme.ladder:<step>`, `theme.probe`, `theme.hint`, and `theme.preview:<region>`, taken from the
+visible scene's region table (`Scene.regionsOf`, never from the decode; `status bar` is
+`theme.preview:status`). The probe key `themeslot` names the selection as the probe line does.
 
 The GUI backend takes its own palette from the theme — the default text and background, the clear
 colour, the cursor and the sixteen ANSI colours ({ref "arch-gui-render-palette"}[The Palette]).
@@ -342,7 +391,12 @@ derive then Fit returns the recipe, that the `#@` lines round-trip, that every d
 IDEiL Dark and IDEiL Light meets its target, that changing one seed changes exactly the slots it
 feeds, and the Fix; for the theme file, that print then parse is the identity on the recipe, that
 a file of today reads as before, that an edited slot line wins and that hostile `#@` lines are
-rejected one by one. The fuzz stage reads random and hostile `#@` lines and whole theme files. The
+rejected one by one; for the designer's recipe, that it comes from its job with stale answers
+dropped and earlier edits and saves applied, that Save and a restart keep the seeds, pins, links and
+overrides (also through the pty harness), that Fix on seeded pairs reaches the target or says it
+cannot, by lightness alone and never on a pin, that `a` leaves no failure on Dark 2026's pages that
+Fix could remove, and the main thread's cost of every designer key and click under the timing
+lock. The fuzz stage reads random and hostile `#@` lines and whole theme files. The
 `theme-sync` gate regenerates the VS Code tables, and GUI scripts check colours in real frames.
 For the sample scenes it checks that each one builds twice to the same frame in both front ends, the
 reference size and the grids inside the host rectangle, every minimum size against its neighbour
@@ -420,5 +474,5 @@ tag := "arch-ui-themes-modules"
 
 : {api}`Ideil.UI.PxThemeEd`, {api}`Ideil.UI.PxPicker`, {api}`Ideil.UI.PxThemeSample`
 
-  The designer in pixels: the shared button style, the picker; the list and the preview add nothing
-  over their cells yet.
+  The designer in pixels over its cells: toolbar, pills with their counts, list, card, tray and hint
+  row; the picker and the card's OKLCH strips; the preview's probe line and outlines.
