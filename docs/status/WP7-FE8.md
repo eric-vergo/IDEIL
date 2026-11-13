@@ -27,7 +27,8 @@ Spec: `docs/PLAN-7.md` §3.1 FE8, decision 3. Decision file: `docs/decisions/WP7
 | 0 | `05bc6de8` | worktree set up; status file |
 | 1 | `cfd7c055` | module and tests (31 checks pass; three planted faults each caught: priority order dropped, rounding to floor, snap limit without the half minimum) |
 | 2 | `6fd2b770` | credit, decision file, architecture section, api pages |
-| 3 | (next) | line lengths; `qa.sh --quick` |
+| 3 | `cb0c4ec5`.. | line lengths; manual example within Verso's 60 columns |
+| 4 | merge | main `09c5a012` merged (clean); `--wfail` build, test executables, doc-check, style, brand, purity, layer, feature-coverage, docs build: pass; gui stub 3278 / 0, unit 1073 / 0, engine 354 / 0 |
 
 ## Verification
 
@@ -36,6 +37,14 @@ Spec: `docs/PLAN-7.md` §3.1 FE8, decision 3. Decision file: `docs/decisions/WP7
   saved proportions and two or more views 1600; `layoutFit` hiding a view 245; drags with all views shown 875.
 - Planted faults (reverted): visiting views without priorities (5 checks fail); `⌊w × s / Σw⌋` instead of
   rounding (1); a snap limit without the half minimum (3).
+
+## The quick gate
+
+First `qa.sh --quick` (load 70–105): QA FAIL with only load-sensitive stages: `unit` (50k first frame < 150 ms,
+2 MB paste), `gui-test` (R6M2 timing; passed on its retry), `gui-test-home` (the same binary), `engine-unit` and
+`pty` (timeouts), `docs` (the new example's line over Verso's 60 columns: fixed). Re-run alone: gui stub, unit,
+engine all pass; the four failing pty tests (`test_responsive_while_busy`, `test_65_progress_lens`,
+`test_resize_storm`, `test_T1_git_stash_refresh`) pass alone; docs build passes.
 
 ## Not run (the round's rule: the full acceptance runs once at the end of the round)
 
