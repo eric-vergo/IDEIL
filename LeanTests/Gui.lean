@@ -74,9 +74,7 @@ import LeanTests.ServeHardening
 import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
--- TR6 begin
 import LeanTests.WorkspaceTrust
--- TR6 end
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes

@@ -18,6 +18,9 @@ import Ideil.Project.Session
 import Ideil.Project.ThemeFile
 import Ideil.Project.ScratchFile
 import Ideil.Project.Recovery
+import Ideil.Project.Trust
+import Ideil.UI.App
+import Ideil.UI.EngineBridge
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
