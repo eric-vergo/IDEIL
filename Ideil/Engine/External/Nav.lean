@@ -122,7 +122,8 @@ files by their real path (`/private/tmp/…` for `/tmp/…`), so a path below th
 def spelled (cwd? : Option System.FilePath) (p : System.FilePath) : IO System.FilePath := do
   let some cwd := cwd? | return p
   if cwd.toString == "/" then return p
-  let real ← try IO.FS.realPath cwd catch _ => pure cwd
+  -- the real path as the server names it (`pathToUri` resolves it)
+  let real := (System.Uri.fileUriToPath? (← pathToUri cwd)).getD cwd
   let r := real.toString
   if real == cwd || !(p.toString.startsWith (r ++ "/")) then return p
   return cwd / (p.toString.drop (r.length + 1)).toString
@@ -142,7 +143,7 @@ def textOf (st : State) (cache : IO.Ref (Std.HashMap String (Option FileMap))) (
   if let some d := (← st.docs.get)[uri]? then return some d.text
   if let some t := (← cache.get)[uri]? then return t
   let t ← try
-      pure (some (← IO.FS.readFile path).crlfToLf.toFileMap)
+      pure (some (← Ideil.Rt.IO.readFile path).crlfToLf.toFileMap)
     catch _ => pure none
   cache.modify (·.insert uri t)
   return t

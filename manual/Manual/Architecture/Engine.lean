@@ -20,6 +20,7 @@ import Ideil.Engine.Embedded.GoalHover
 import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.External
 import Ideil.Engine.Beam
+import Ideil.Engine.External.Nav
 import Ideil.Engine.Supervised
 import Ideil.Engine.Pool
 import Ideil.Engine.Worker
@@ -110,7 +111,8 @@ implements what it can and the editor degrades gracefully: the external engine a
 Lean's language server has a request for ({ref "arch-engine-external-nav"}[Navigation over the
 Language Server]), and the features only IDEiL's own engines have — declaration status, audits,
 kernel checks, verification, goal hovers and goal spans, which need the elaborator's environments
-and info trees in IDEiL's process — say that they need a project on Lean 4.35.0. The answer types — {name}`Ideil.Engine.Diagnostic`,
+and info trees in IDEiL's process — say that they need a project on Lean 4.35.0.
+The answer types — {name}`Ideil.Engine.Diagnostic`,
 {name}`Ideil.Engine.StructuredGoals`, {name}`Ideil.Engine.HoverInfo`,
 {name}`Ideil.Engine.Location`, {name}`Ideil.Engine.Completions`, {name}`Ideil.Engine.Tokens`,
 {name}`Ideil.Engine.Symbol`, {name}`Ideil.Engine.DeclStatuses`, {name}`Ideil.Engine.CodeAction`
@@ -445,7 +447,8 @@ tag := "arch-engine-external-nav"
 %%%
 
 The requests of the engine interface that Lean's server answers are mapped onto the same answer
-types the embedded engine gives, on both routes ({name}`Ideil.Engine.External.Nav.extend`, applied
+types the embedded engine gives, on both routes (`Ideil.Engine.External.Nav`:
+{name}`Ideil.Engine.External.Nav.extend`, applied
 by {name}`Ideil.Project.createExternal` to every external engine), so the editor's hover, Go to
 Definition, Find All References, completion, rename, code actions and semantic highlighting take
 the same paths whichever engine answers:
@@ -489,7 +492,9 @@ feature, the server and the request once, and every later request throws
 {name}`Ideil.Engine.External.Limits.unavailable` with the same message at once, without asking the
 server again. The editor's bridge shows that message in place of an error, and none for an
 automatic request. Every message about what the external engine cannot answer, the features only
-IDEiL's own engines have included, is worded in {name}`Ideil.Engine.External.Limits`.
+IDEiL's own engines have included, is worded in one module, `Ideil.Engine.External.Limits`
+({name}`Ideil.Engine.External.Limits.serverLacks`,
+{name}`Ideil.Engine.External.Limits.needsOwnEngine`).
 
 Further requests are added as functions over the engine's state that build their parameters with
 {name}`Ideil.Engine.External.docPosParams` and send them with
