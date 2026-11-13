@@ -257,9 +257,8 @@ under the last whole row selects that row. -/
 def runScroll (ck : Check) : IO Unit := do
   -- the longest page
   let tabs := ThemeSlot.Tab.all
-  let i := (List.range tabs.size).foldl (init := 0) fun b j =>
-    if (ThemeEditor.rows (tabs.getD j .palette)).size > (ThemeEditor.rows (tabs.getD b .palette)).size
-    then j else b
+  let size (j : Nat) : Nat := (ThemeEditor.rows (tabs.getD j .palette)).size
+  let i := (List.range tabs.size).foldl (init := 0) fun b j => if size j > size b then j else b
   let s := feedG (openAt 1440 900 .dark2026) [.key (.char (Char.ofNat (49 + i)))]
   let some lb := PxTargets.find? s "theme.list" | ck "TH6 scroll: theme.list" false ""; return
   let wheel := IdeilGui.remapMouse (VM.Hit.Map.of s)
@@ -272,7 +271,7 @@ def runScroll (ck : Check) : IO Unit := do
   ck "TH6 scroll: a wheel notch over the list moves it by its points (rows and part of a row)"
     (te.wheelTop?.isSome && sub > 0 && sub < h &&
       ((te.wheelTop?.getD 0) * h + sub) % 50 == 0)
-    s!"{repr te.wheelTop?} {sub} page {i + 1}: {(ThemeEditor.rows te.page).size} rows, {rg.list.h} shown"
+    s!"{repr te.wheelTop?} {sub} page {i + 1}: {size i} rows, {rg.list.h} shown"
   -- the first drawn row starts above the list's top
   let ys := (PxThemeEd.listOps s1 (PxThemeEd.geo? s1).get!).filterMap fun
     | .text _ y .. => some y | _ => none
