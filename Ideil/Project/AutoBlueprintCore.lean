@@ -13,8 +13,9 @@ the project's own modules with its kind, source range, signature, docstring, sta
 the dependency edges between the declarations, statement edges (from the type) apart from proof
 edges (from the value), and the constants its source mentions with their positions (from the
 module's `.ilean` file), with the signature and docstring of each such constant once per module,
-so a generated page can show the source highlighted with hovers. Nothing is elaborated and nothing is written into the project: the
-modules' `.olean` files are imported, read and dropped with the process.
+so a generated page can show the source highlighted with hovers. Nothing is elaborated and
+nothing is written into the project: the modules' `.olean` files are imported, read and dropped
+with the process.
 
 This file is used twice. `ideil-engine --serve` links it and answers the worker request
 `Req.autoBlueprint` with `extract` (a project on IDEiL's own toolchain), and for a project on
@@ -426,7 +427,8 @@ def occurrencesOf (m : Name) : IO (Array Occurrence) := do
     for l in info.usages do
       out := out.push { range := l.range, name }
   let pos (o : Occurrence) : Nat × Nat := (o.range.start.line, o.range.start.character)
-  return out.qsort fun a b => (pos a).1 < (pos b).1 || ((pos a).1 == (pos b).1 && (pos a).2 < (pos b).2)
+  return out.qsort fun a b =>
+    (pos a).1 < (pos b).1 || ((pos a).1 == (pos b).1 && (pos a).2 < (pos b).2)
 
 /-- The hover of each constant of `names` the environment has. Each signature is printed with a
 heartbeat budget of its own; one that runs out (or fails) shows the type as `toString` gives

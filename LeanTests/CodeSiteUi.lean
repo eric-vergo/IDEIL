@@ -96,7 +96,8 @@ private def data (check : Check) : IO Unit := do
     (fun m => ((m.getObjValD "declarations").getArrVal? 0).toOption.getD .null) |>.getD .null
   let hovers := (j2.getObjValAs? (Array Json) "hovers").toOption.getD #[]
   check "codesite data: each declaration's occurrences, the hovers once for the project"
-    (hovers.size == 1 && (hovers[0]!.getObjValAs? String "signature").toOption == some "True : Prop" &&
+    (hovers.size == 1 &&
+      (hovers[0]!.getObjValAs? String "signature").toOption == some "True : Prop" &&
       ((decl2.getObjValAs? (Array Json) "occurrences").toOption.map (·.size)) == some 1 &&
       (((decl2.getObjValD "occurrences").getArrVal? 0).toOption.bind
         (·.getObjValAs? String "name" |>.toOption)) == some "True") j2.compress

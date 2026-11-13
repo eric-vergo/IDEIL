@@ -176,7 +176,8 @@ def fixture (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
         n.occurrences.any (fun o => o.name == `Tree.size && !o.isDef) &&
         n.occurrences.any (fun o => o.name == `Tree) &&
         n.occurrences.all fun o => n.range.any fun r => r.start.line ≤ o.range.start.line &&
-          o.range.start.line ≤ r.end.line) s!"{repr ((node? es "Tree.size_pos").map (·.occurrences))}"
+          o.range.start.line ≤ r.end.line)
+    s!"{repr ((node? es "Tree.size_pos").map (·.occurrences))}"
   let basicE := es.find? (·.module == `AutoBpFix.Basic)
   ck check "autobp hovers: each mentioned constant once, with its signature and docstring"
     (basicE.any fun e =>
