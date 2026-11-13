@@ -17,6 +17,9 @@ Two system calls the engine's shared-runtime worker needs (`Ideil.Engine.SharedR
   linked `ideil-engine` that is the executable; in the shared-runtime worker it is the toolchain's
   `libleanshared.dylib`, which is how the worker knows it may load Lake's plugins
   (`runtimeIsShared`).
+
+Verify This Build (`Ideil.Project.BuildVerify`) hashes the app's files with `sha256File` too, and a
+program's normalised bytes with `sha256Bytes`.
 -/
 
 namespace Ideil.Rt
@@ -24,6 +27,9 @@ namespace Ideil.Rt
 /-- The lowercase hex sha256 of the bytes of the file at `path`; throws when it cannot be opened
 or read. -/
 @[extern "ideil_sha256_file"] opaque sha256File (path : @& String) : IO String
+
+/-- The lowercase hex sha256 of `b` (`""` on a system without CommonCrypto). -/
+@[extern "ideil_sha256_bytes"] opaque sha256Bytes (b : @& ByteArray) : String
 
 /-- The path of the loaded image (executable or library) that defines the Lean runtime; `""` when
 the system does not say. -/

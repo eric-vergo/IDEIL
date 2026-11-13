@@ -3,6 +3,8 @@
  * What the shared-runtime worker's check needs (Ideil.Rt.SharedRuntime): the sha256 of a file, read in
  * 1 MiB blocks (the toolchain's runtime library is 170 MB), and the file of the loaded image that holds
  * the Lean runtime (the executable when it is linked statically, libleanshared.dylib when it is shared).
+ * Verify This Build (Ideil.Project.BuildVerify) uses the same digest, also over bytes in memory (a
+ * program normalised before it is hashed).
  * C: CommonCrypto's digest and dladdr are system C APIs the toolchain does not reach; a Lean sha256 over
  * 170 MB would cost seconds where this costs a tenth of one. */
 #include <errno.h>
@@ -14,6 +16,15 @@
 #ifdef __APPLE__
 #include <CommonCrypto/CommonDigest.h>
 #include <dlfcn.h>
+#endif
+
+/* hex : the lowercase hex of a finished digest, as a Lean string. */
+#ifdef __APPLE__
+static lean_obj_res hex(const unsigned char *d) {
+  char out[2 * CC_SHA256_DIGEST_LENGTH + 1];
+  for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) snprintf(out + 2 * i, 3, "%02x", d[i]);
+  return lean_mk_string(out);
+}
 #endif
 
 /* sha256File : @& String → IO String -- the lowercase hex sha256 of the file's bytes; an IO error
@@ -37,11 +48,28 @@ LEAN_EXPORT lean_obj_res ideil_sha256_file(b_lean_obj_arg path, lean_obj_arg w) 
   if (err) return lean_io_result_mk_error(lean_decode_io_error(err, path));
   unsigned char d[CC_SHA256_DIGEST_LENGTH];
   CC_SHA256_Final(d, &c);
-  char hex[2 * CC_SHA256_DIGEST_LENGTH + 1];
-  for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) snprintf(hex + 2 * i, 3, "%02x", d[i]);
-  return lean_io_result_mk_ok(lean_mk_string(hex));
+  return lean_io_result_mk_ok(hex(d));
 #else
   return lean_io_result_mk_error(lean_decode_io_error(ENOSYS, path));
+#endif
+}
+
+/* sha256Bytes : @& ByteArray → String -- the lowercase hex sha256 of the bytes ("" without
+ * CommonCrypto). */
+LEAN_EXPORT lean_obj_res ideil_sha256_bytes(b_lean_obj_arg b) {
+#ifdef __APPLE__
+  CC_SHA256_CTX c;
+  CC_SHA256_Init(&c);
+  const unsigned char *p = lean_sarray_cptr(b);
+  for (size_t left = lean_sarray_size(b), n; left > 0; left -= n, p += n) {
+    n = left < (1u << 30) ? left : (1u << 30);  /* CC_LONG is 32 bits */
+    CC_SHA256_Update(&c, p, (CC_LONG)n);
+  }
+  unsigned char d[CC_SHA256_DIGEST_LENGTH];
+  CC_SHA256_Final(d, &c);
+  return hex(d);
+#else
+  return lean_mk_string("");
 #endif
 }
 
