@@ -40,3 +40,19 @@ decisions 81 (no colour-blindness view) and 82 (the terminal's colours, TH16). D
 ## Steps
 
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake` and `manual/.lake`); the measurements above.
+- [x] 1-2. `ThemeCheck` (judged pairs, the list, Fix previews lazily for rows in view, Fix all),
+      `ThemeRecipe.fixOn` / `fixJointOn` / `inkIn` / `setInk` (the drawn channel), `Paint.cellRole`;
+      counts, list column, card and Fix all read the same judgement.
+- [x] 3. Check page in cells (`ThemeEditor/Check.lean`, rows in `Pages.lean`), keys `f` `a` `F` `q`
+      `Enter` `c`, mouse; hint rows list `a`, `F`, `q`.
+- [x] 4. Depth job (`AppJob.themeDepth`, `ThemeCheck/Depth.lean`), the depth view and caption, the
+      16-colour fallback summary row.
+- [x] 5. IDEiL Dark / Light: 0 failures in terminal, cells and pixels (five surfaces added to TH2's
+      table; frame digests of the two presets re-recorded in their own commit `7ef7e993`).
+- [x] 6. Pixel rows and targets in `PxThemeEd` (digest row 25 unchanged: the hit digests pass).
+- [x] 7. `LeanTests/ThCheck.lean` (32 checks incl. timing), `tests/scenarios/TH7_check_depth16.txt`,
+      `tests/gui/check_mouse.txt` (hidden run passes, in `gui-smoke.sh`). The reversed-cell check
+      fails on the parent `fa1dcb86` ("no failing pair"), passes here.
+- [x] 8. Docs: guide, themes chapter, decision file, FEATURES, coverage row, BUGS QA10-TH7-01..04,
+      QA10-TH3-01 closed for the Check page, API pages.
+- [ ] 9. Gate (`qa.sh --quick`), main merged.

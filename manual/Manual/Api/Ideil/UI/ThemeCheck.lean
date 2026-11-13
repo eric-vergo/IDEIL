@@ -63,6 +63,8 @@ tag := "api-Ideil.UI.ThemeCheck-defs"
 
 {apiDecl Ideil.UI.ThemeCheck.palFor}
 
+{apiDecl Ideil.UI.ThemeCheck.coloursIn}
+
 {apiDecl Ideil.UI.ThemeCheck.colours?}
 
 {apiDecl Ideil.UI.ThemeCheck.measuredFailures}
@@ -107,8 +109,14 @@ tag := "api-Ideil.UI.ThemeCheck-defs"
 
 {apiDecl Ideil.UI.ThemeCheck.depthFailures}
 
+{apiDecl Ideil.UI.ThemeCheck.Report.preview?}
+
+{apiDecl Ideil.UI.ThemeCheck.Report.apartAt}
+
 {apiDecl Ideil.UI.ThemeCheck.apartOf}
 
 {apiDecl Ideil.UI.ThemeCheck.build}
+
+{apiDecl Ideil.UI.ThemeCheck.fill}
 
 {apiDecl Ideil.UI.ThemeCheck.buildDepth}
