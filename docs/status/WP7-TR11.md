@@ -29,7 +29,17 @@ Branch `wt-tr11` in `../IDEIL-wt-tr11`, from `e5c2be6d`. Model: Opus.
       A `sorry` planted in `proofs/IdeilProofs/` fails the gate at the build (`--wfail`), and the check
       alone names `sorryAx`
 - [x] 4. `qa.sh` stage `proofs` in its own marked block (`d1d0109b`)
-- [x] 5. manual requires `../proofs`; chapter in `Manual.lean`'s list (`a272a6d1`); API line (`bf...`)
+- [x] 5. manual requires `../proofs`; chapter in `Manual.lean`'s list (`a272a6d1`); API line (`e6f74fe6`)
 - [x] 6. STYLE "Pure code" and "Proofs", PURITY rows (TR11 block), style-enforced `proofs/`, Testing
       chapter, decision file `docs/decisions/WP7-TR11-proofs-package.md`
-- [ ] 7. gate (`qa.sh --quick`), merge main
+- [x] 7. Gate. `qa.sh --quick` at `e9594057`+status: every stage ok except `engine-unit` and `pty`,
+      both timeouts (exit 124) at load average 75-84 with 15-20 agents running; this branch changes no
+      app, test or engine code. `engine-unit` re-run alone at load 79: 350 passed, 4 failed, all four
+      `B6 evalScratch` with "file still elaborating, try again" (the worker not done under load).
+      `proofs`, `docs` (chapter and links resolve), `api`, `purity`, `style`, `doc-check`, `brand` ok.
+      Main (`84f44692`) merged without conflicts; `lake build --wfail` and the three test executables
+      built; `proofs-check.sh` PASS; NonLean chapter regenerated (unchanged); `api-coverage.sh`,
+      `docs-build.sh` re-run after the merge: both PASS (370 pages; the chapter's three pages show each
+      statement and docstring; the Undo API page links its section)
+
+Not run: `accept.sh` (end-of-round batch), the golden suite.
