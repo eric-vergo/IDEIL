@@ -22,3 +22,17 @@ Preconditions: TR8 merged (`/tmp/ideil-merged/TR8`). Scratch `/tmp/lb3-*`.
 ## Steps
 
 - [x] 0. Worktree, symlinks, `.lake` clones.
+- [x] 1. Model: `Ideil/UI/LibraryState.lean` (catalogue format and parser, kinds, view, progress
+      lines); `mac/library/catalogue.txt` (the licence table's rows).
+- [x] 2. Project side: `Ideil/Project/CacheDir.lean` (the cache rule, shared with the
+      auto-blueprint), `Ideil/Project/Library.lean` (folder, catalogue, fetch, Update, Remove,
+      `removeTree`); test hook `IDEIL_LIBRARY_CATALOGUE`.
+- [x] 3. Jobs `libraryScan`, `libraryFetch`, `libraryCancel`, `libraryRemove` (one marked block in
+      `App/Jobs.lean`), messages, effects (`tool` for git and the Trash), TR7's table extended.
+- [x] 4. The tab (`Ideil/UI/Library.lean`, `RunLibrary.lean`, `PxLibrary.lean`), Help ▸ Library,
+      keys, mouse, wheel, dialogs, trust on Get and Update, probe `library`.
+- [x] 5. Tests: `LeanTests/Library.lean` (48 checks, `ideil-gui-test` 4011 passed, 0 failed);
+      `bash tests/gui/t1b.sh /tmp/lb3-t1b library`: PASS, 24 expects.
+- [x] 6. Docs: FEATURES, PURITY, coverage map, guide (Lean, Help menu, caches, environment),
+      Sites architecture, decision file, BUGS QA10-LB301 (found, open), API pages.
+- [ ] 7. Quick gate; main merged.
