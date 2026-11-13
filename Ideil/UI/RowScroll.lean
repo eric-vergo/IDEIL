@@ -15,8 +15,10 @@ first row is unchanged, and only the GUI's wheel sets `sub`.
 
 The rows may differ in height (the Explorer's folder header is 28 points, its rows 22); `move`
 walks them, one row at a time, so `sub` always stays below the height of the row it is in. The
-position is kept between the top and the first row of the last page (`mx`, at sub 0), as the cell
-rules keep `top`, so the surface at rest shows whole rows exactly as before.
+position is kept between the top and the deepest position (`mx`, `mxSub`): for a view a whole
+number of rows high the first row of the last page at sub 0, as the cell rules keep `top`; for a
+view taller than its whole rows (`maxOf`) the position at which the last row ends at the view's
+bottom, as VS Code's lists end.
 
 The surfaces draw row `k` (from 0, the first shown) at `rowY`, clip their rows to the surface's
 whole rows, and show the row after the last whole row in part while `sub > 0`; a point stands for
@@ -25,6 +27,7 @@ the drawn row under it (`rowAt`).
 ## Main definitions
 
 * `RowScroll.down`, `RowScroll.up`, `RowScroll.move`: the position moved by points.
+* `RowScroll.maxOf`: the deepest position of a view that is not a whole number of rows.
 * `RowScroll.pos`, `RowScroll.ofPos`: rows of one height and the points within.
 * `RowScroll.rowY`, `RowScroll.rowAt`: where a drawn row is, and the drawn row under a point.
 
@@ -37,13 +40,15 @@ the drawn row under it (`rowAt`).
 namespace Ideil.UI.RowScroll
 
 /-- `(top, sub)` moved down by `d` points over rows of heights `hs` (a height of 0 counts as 1),
-stopping at row `mx` (its top). `fuel` bounds the rows passed (`move` gives enough). -/
-def down (hs : Nat → Nat) (mx : Nat) : (fuel top sub d : Nat) → Nat × Nat
-  | 0, top, sub, _ => if top ≥ mx then (mx, 0) else (top, sub)
+stopping at `(mx, mxSub)` (row `mx`, `mxSub` points into it). `fuel` bounds the rows passed
+(`move` gives enough). -/
+def down (hs : Nat → Nat) (mx : Nat) (mxSub : Nat := 0) : (fuel top sub d : Nat) → Nat × Nat
+  | 0, top, sub, _ => if top ≥ mx then (mx, mxSub) else (top, sub)
   | fuel + 1, top, sub, d =>
-    if top ≥ mx then (mx, 0) else
+    if top > mx || (top == mx && sub + d ≥ mxSub) then (mx, mxSub) else
+    if top == mx then (mx, sub + d) else
     let h := max (hs top) 1
-    if sub + d < h then (top, sub + d) else down hs mx fuel (top + 1) 0 (sub + d - h)
+    if sub + d < h then (top, sub + d) else down hs mx mxSub fuel (top + 1) 0 (sub + d - h)
 
 /-- `(top, sub)` moved up by `d` points over rows of heights `hs`, stopping at the top (0, 0).
 `fuel` bounds the rows passed (`move` gives enough). -/
@@ -54,12 +59,27 @@ def up (hs : Nat → Nat) : (fuel top sub d : Nat) → Nat × Nat
     if top == 0 then (0, 0) else up hs fuel (top - 1) (max (hs (top - 1)) 1) (d - sub)
 
 /-- `(top, sub)` moved by `d` points (+ down) over rows of heights `hs`, kept between `(0, 0)` and
-`(mx, 0)`. -/
-def move (hs : Nat → Nat) (mx top sub : Nat) (d : Int) : Nat × Nat :=
-  if top ≥ mx then
-    if d ≥ 0 then (mx, 0) else up hs (mx + 1) mx 0 d.natAbs
-  else if d ≥ 0 then down hs mx (mx + 1) top sub d.toNat
+`(mx, mxSub)` (by default the top of row `mx`; a surface whose view is not a whole number of rows
+ends with its last row at its bottom, `maxOf`). -/
+def move (hs : Nat → Nat) (mx top sub : Nat) (d : Int) (mxSub : Nat := 0) : Nat × Nat :=
+  let (top, sub) := if top > mx || (top == mx && sub ≥ mxSub) then (mx, mxSub) else (top, sub)
+  if d ≥ 0 then down hs mx mxSub (mx + 1) top sub d.toNat
   else up hs (top + 1) top sub d.natAbs
+
+/-- The deepest position over `n` rows of heights `hs` for a view `view` points high, as `(row,
+points into it)`: the last row ends at the view's bottom (VS Code's `scrollHeight - height`);
+`(0, 0)` when the rows fit. -/
+def maxOf (hs : Nat → Nat) (n view : Nat) : Nat × Nat := Id.run do
+  let total := (List.range n).foldl (fun a j => a + max (hs j) 1) 0
+  if total ≤ view then return (0, 0)
+  let mut rest := total - view
+  let mut k := 0
+  while k < n do
+    let h := max (hs k) 1
+    if rest < h then return (k, rest)
+    rest := rest - h
+    k := k + 1
+  return (n, 0)
 
 /-- The position of `(top, sub)` over rows of `h` points, in points. -/
 def pos (h top sub : Nat) : Nat := top * h + sub

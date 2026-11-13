@@ -7,6 +7,7 @@ import Ideil.UI.SearchHit
 import Ideil.UI.Git
 import Ideil.UI.PickKind
 import Ideil.UI.SessionText
+import Ideil.UI.BackupText
 import Ideil.UI.BlueprintFresh
 import Ideil.UI.ThemeSpec
 import Ideil.UI.ThemeRecipe
@@ -98,6 +99,9 @@ inductive AppMsg where
   /-- `AppJob.loadSession root`: the session saved for `root` (`none`: none, or
   sessions off), with the tabs whose file is gone dropped (`missing` of them). -/
   | sessionLoaded (root : System.FilePath) (sess? : Option Session) (missing : Nat)
+  /-- `AppJob.loadBackups root`: the recovery copies of `root` with their files as on disk now,
+  and the copies refused (`name: reason`), set aside. -/
+  | backupsLoaded (root : System.FilePath) (items : Array RestoreItem) (bad : Array String)
   /-- `AppJob.saveSession` finished (`false`: not written; `path` the file). -/
   | sessionSaved (ok : Bool) (path : String)
   /-- Documents sent to the running GUI (`open -a IDEiL x`, a Dock / Finder drop),
@@ -153,6 +157,9 @@ inductive AppMsg where
   without the unsaved-changes prompt (the dirty tabs' recovery copies are written first); the
   quit writes the settings and the session as a normal quit does. -/
   | signalQuit (sig : Nat)
+  /-- The terminal answered the start-up colour query (`Ideil.Term.ColorQuery`): its default
+  foreground and background and 16 palette entries as palette words, an unanswered entry 0. -/
+  | termColors (words : Array UInt32)
   -- workspace trust (`Ideil/UI/RunTrust.lean`)
   /-- `AppJob.checkTrust`: the subjects of the path asked about and their levels. -/
   | trustChecked (info : TrustInfo)

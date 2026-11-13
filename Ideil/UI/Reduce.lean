@@ -34,9 +34,11 @@ names, so it follows the key map of the shell (the macOS app's own keys included
 def State.keyOf (s : State) (c : Command) : String := KeyMap.keyName s.isGui c
 
 /-- The quit confirmation names the unsaved files (two, then a count) and offers
-Save All (`Ctrl-S` while it is shown). -/
-def State.quitPromptFor (s : State) : String :=
-  let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+Save All (`Ctrl-S` while it is shown); `unsaved := false` (the unsaved buffers are kept for the
+next start) names only the terminal's command. -/
+def State.quitPromptFor (s : State) (unsaved : Bool := true) : String :=
+  let names := if !unsaved then #[] else
+    (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   -- a command running in the terminal panel is named too (quitting ends it)
@@ -49,9 +51,10 @@ def State.quitPromptFor (s : State) : String :=
 
 /-- The quit dialog shown with `Mode.confirmQuit`: `[Save All] [Discard] [Cancel]`
 (`[Quit] [Cancel]` when only the terminal's command is in the way); Ctrl-Q discards and Ctrl-S
-saves all, as the message-line prompt's keys did. -/
-def State.quitDialog (s : State) : Dialog :=
-  let names := (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
+saves all, as the message-line prompt's keys did. `unsaved := false`: as `quitPromptFor`. -/
+def State.quitDialog (s : State) (unsaved : Bool := true) : Dialog :=
+  let names := if !unsaved then #[] else
+    (s.allDocs.filter fun d => d.doc.dirty && !d.readOnly).map (·.tabName)
   let shown := ", ".intercalate (names.toList.take 2)
   let more := if names.size > 2 then s!" (+{names.size - 2})" else ""
   let term := if s.term.busy && s.term.alive then
@@ -232,7 +235,12 @@ def switchTab (s : State) (i : Nat) (record : Bool := true) : State × Array Cmd
   if i ≥ s.docs.size || i == s.active then (s, #[]) else
   let s := if record then s.recordNav else s
   let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
-  ({ s with active := i, focus := .editor }, #[.docSwitched])
+  let s := { s with active := i, focus := .editor }
+  -- a tab restored from its recovery copy says so while it has unsaved changes
+  let s := match s.cur.restored with
+    | some n => if s.cur.doc.dirty then s.withMessage n else s
+    | none => s
+  (s, #[.docSwitched])
 
 /-- The next tab, wrapping to the first (`switchTab`). -/
 def nextTab (s : State) : State × Array Cmd := s.switchTab ((s.active + 1) % s.docs.size)
@@ -587,7 +595,7 @@ def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
   let t := (layout s).text
   -- math preview: a press on a display block's row puts the caret on its formula (revealing it)
   -- (the row after the text area too: an editor scrolled by part of a row shows it)
-  match (s.viewRows (t.h + 1)).rowAt (row - t.y) with
+  match (s.viewRows (t.h + 2)).rowAt (row - t.y) with
   | some (line, k) =>
     if k > 0 then
       match s.displaySpan? line k with
@@ -597,11 +605,17 @@ def placeCursor (s : State) (col row : Nat) (frac : Nat := 0) : State :=
   | none => s.placeCursorOn (min (s.scrollLine + (row - t.y)) (s.buf.lineCount - 1)) col frac
 
 /-- A left press in the text: 1 click places the cursor and starts a selection drag (Shift
-extends the selection instead), 2 select the word, 3 the line. Closes the undo group. -/
+extends the selection instead), 2 select the word, 3 the line. Closes the undo group. The row
+pressed is made whole when it was shown in part (`State.revealTextRow`), as VS Code reveals the
+line a press puts the caret on. -/
 def pressText (s : State) (m : Mouse) (col : Nat) : State :=
-  let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
-  -- the row drawn under the pointer (the partly shown one after the text too)
+  -- the row drawn under the pointer (the partly shown ones after the text too)
   let row := s.textRowOf m
+  (pressTextAt s m col row).revealTextRow (row - min row (layout s).text.y)
+where
+  /-- The press's effect on the caret and the selection at screen row `row`. -/
+  pressTextAt (s : State) (m : Mouse) (col row : Nat) : State :=
+  let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup }
   if m.mods.shift then
     let a := s.anchor.getD s.buf.cur
     (s.placeCursor col row m.frac).setAnchor (some a)
@@ -742,7 +756,10 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some (.infoview, sf) =>
       if s.pxGeom.isSome then
         let (d, s) := s.wheelRows sf m Wheel.unitsPerPt
-        (s.setInfo (s.infoState.scrollByPt s.infoWidth s.infoBodyRows s.rowHund d), #[])
+        -- the points under the body's whole rows (`PxTile.tail`): the last row ends at its bottom
+        let tail := ((layout s).px.bind fun p =>
+          (p.tiles.find? (·.name == "infoview")).map (·.tail)).getD 0
+        (s.setInfo (s.infoState.scrollByPt s.infoWidth s.infoBodyRows s.rowHund d tail), #[])
       else
         let (d, s) := s.wheelRows sf m s.wheelUnit
         (s.scrollPaneBy .infoview fun cur mx => wheelTo cur d mx, #[])
@@ -852,6 +869,7 @@ def markSaved (s : State) (doc : Document) : State :=
     let abs := Path.absOf doc.path s.tree.cwd
     let ro := FileTree.readOnlyUnder s.tree.root abs
     s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
+  let s := s.modifyDoc fun d => { d with restored := none }
   let s := { (s.setDoc doc).setOverwriteArmed false with
     message := s!"Saved {doc.displayName} ({n} line{if n == 1 then "" else "s"})" }
   -- saving lakefile / manifest / toolchain changes the engine's search path

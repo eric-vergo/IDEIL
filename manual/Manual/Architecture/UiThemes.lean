@@ -7,6 +7,7 @@ import Manual.Meta
 import Ideil.UI.App
 import Ideil.UI.Scene
 import Ideil.UI.Paint.Pairs
+import Ideil.UI.Draw.Frame
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -235,8 +236,26 @@ it alone is nudged. Two pure jobs run off the main thread: `AppJob.themeOwner` d
 scene's owner column, merged only into a map of the same shape while its owner key is current, and
 `AppJob.themeProbe` measures the pairs of every scene at the reference size of the front end in
 use, kept while their probe keys are current. A colour edit that changes neither key re-scores every
-pair from its provenance without drawing anything. In the GUI the preview shows the scene's terminal
-rendition until the GUI compositor lands, while the counts measure the composed GUI scenes.
+pair from its provenance without drawing anything.
+
+In the GUI with pixel chrome the preview is the scene composed by the app's own pipeline: `kick`
+lays the scene out at the preview's size in points with the window's cell metrics and UI metrics
+({name}`Ideil.UI.ThemePreview.previewSize`), draws it with `render` and `PxFrame.screen`, decodes
+it in scene points, and keeps it resolved with the scene's own palette (`Cache.shown`).
+{name}`Ideil.UI.Draw.frame`, the window as one pure function (the GUI shell's `screenOf`, in its
+loop and in a live resize), embeds it through `PxFrame.screen`'s `embeds`
+({name}`Ideil.UI.Draw.designerEmbed`: the preview rectangle in points and the host cell rectangle
+from the preview's first cell, so the two corners agree); the scene's ops are moved with
+`ChromeOp.translate`, its cells written with `PxFrame.blitCells`, the designer's cells under it
+left empty. Resolving with the scene's palette keeps the backend's one palette per frame: a scene
+in other colours than the window is drawn in its own while every host pixel keeps the window's. A
+live resize runs `kick`'s live step: the scene is composed again at the new size, and its probes,
+reach and jobs wait for the reducer's next step. Pointing subtracts the preview's origin from the
+event's point and asks `SlotMap.at?`. A designer frame stays far below the GUI's stores
+({name}`Ideil.UI.Draw.opStore`, {name}`Ideil.UI.Draw.textPool`, {name}`Ideil.UI.Draw.tileStore`,
+the sizes of `c/ideil_gui_px.c` and `c/ideil_gui_tiles.c`): a test keeps every scene's below
+3,000 ops, 48 KiB of text and 48 tiles. In the terminal and the GUI drawn in cells the preview is
+the scene's cells, copied with their palette-relative colours.
 
 A click on the preview selects the slot that controls the element (its owner; before the owner job
 answers, the slot whose value is drawn); `g` selects the value it follows. Edits change the theme's
@@ -276,14 +295,14 @@ others kept; a press on a strip sets the component, `◂ ▸` nudge it, in the m
 `ThemeEditor/Keys.lean`). {api}`Ideil.UI.PxThemeSample` draws the preview's pixel layer: the probe
 line, which follows `s.hoverPt` (being inside `PxChrome.ops`, a pointer move over the preview
 draws a frame), a 1 point frame around the element under the pointer, and 1 point outlines around
-every box of the selection's reach. Until the GUI compositor lands the preview is the scene's
-terminal rendition and the outlines are cell outlines on it. The page pills measure their row
+every box of the selection's reach, in scene points over the embedded scene. The page pills
+measure their row
 with the counts (`pills.form`: full labels, short ones, or the current page alone between `◂`
 and `▸`). The designer's tab has no editor scrollbar: its list scrolls itself, in the GUI by
 points as every list of the app ({api}`Ideil.UI.RowScroll`: the first row and the points of it
 scrolled out, `ThemeEditorState.wheelSub`; the rows and the card drawn moved up by them; a press
-stands for the drawn row under its point, the row shown in part at the foot included), in the
-terminal by rows.
+stands for the drawn row under its point, the row shown in part at the foot included, and the
+pointing hand reads the same row from the pointer's point), in the terminal by rows.
 
 The designer's named targets (`PxThemeEd.targets`) are `theme.button:<label>`, `theme.tab:<n>`,
 `theme.slot:<key>`, `theme.row:seed:<key>`, `theme.card`, `theme.card.close`,
@@ -329,7 +348,7 @@ is the preview rectangle the designer's layout gives in a 1440 × 900 window wit
 and the side bar shown: the theme editor tab's area less a 40-cell list column (with its divider)
 and two header, four tray, one hint and one probe row ({name}`Ideil.UI.Scene.refPreview`): 887 ×
 648 points, a host cell rectangle of 122 × 36 cells. Laid out as its own window at that size, a
-scene has a grid of 114 × 33 to 115 × 34 cells, inside the host rectangle. In the terminal and the
+scene has a grid of 114 × 32 to 115 × 34 cells, inside the host rectangle. In the terminal and the
 GUI drawn in cells it is 96 × 28 cells. A scene's minimum sizes ({name}`Ideil.UI.Scene.Scene.fits`)
 are where every region it exists for is present and inside the window, per axis: the workbench
 needs 613 points at a height of 900 and 183 at a width of 1440, 100 × 13 cells in the terminal
@@ -369,6 +388,17 @@ current spec ({name}`Ideil.UI.Paint.Pair.ratio`), so a colour edit that changes 
 ({name}`Ideil.UI.Paint.valueKey`, {name}`Ideil.UI.Paint.ownerKey`) re-scores every pair without
 drawing. Where an edit of a slot shows is measured, not read from owners: the scene is drawn with
 that slot alone nudged ({name}`Ideil.UI.Paint.nudge`) and diffed ({name}`Ideil.UI.Paint.diffBoxes`).
+
+A side the terminal draws in its own colours (`termDefault`, `termAnsi`, and in the terminal a
+slot whose value is the default or one of the 16 entries) has a colour only when the terminal
+answered the start-up query ({ref "arch-term-input"}[Input Decoding]): `State.termColors?` holds
+its default foreground and background and 16 entries as palette words, an unanswered entry 0, and
+the designer passes it to {name}`Ideil.UI.Paint.Pair.ratio` as `term?` in the terminal only
+({name}`Ideil.UI.ThemeEditor.renditionTerm`). The pair scoring in `kick` folds it into the key the
+ratios were scored under, so the answer re-scores every pair when it arrives, and notes whether
+any ratio exists only thanks to it ({name}`Ideil.UI.Paint.Pair.termMeasured`); the card, the probe
+line and the toolbar then mark those figures {name}`Ideil.UI.ThemeEditor.termMark`. Without an
+answer they stay not measurable.
 
 The editor's information diagnostic recolours the cells whose foreground no earlier layer set (no
 token colour, abbreviation or formula error), by where the colour came from rather than by
@@ -476,3 +506,8 @@ tag := "arch-ui-themes-modules"
 
   The designer in pixels over its cells: toolbar, pills with their counts, list, card, tray and hint
   row; the picker and the card's OKLCH strips; the preview's probe line and outlines.
+
+: {api}`Ideil.UI.Draw.Frame`, {api}`Ideil.UI.Draw.Embed`
+
+  The window's frame as one pure function, with the GUI's store sizes; the designer's preview as
+  an embedded frame.

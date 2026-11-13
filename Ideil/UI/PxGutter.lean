@@ -30,10 +30,10 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
   let col := l.gutter.x + numW + 1
   let bulb := st.lightbulbLine?
   let mut out := #[]
-  -- the group's tile: scrolled by part of a row (`PxTile.dy`), its marks move with its rows, the
-  -- row after the text has its marks too, and they are cut at the tile's rectangle
-  let tile? := p.tiles.find? fun t => t.dy > 0 && t.src.contains l.gutter.x l.gutter.y
-  let shownRows := l.gutter.h + (if tile?.isSome then 1 else 0)
+  -- the group's tile: showing a row in part (`PxTile.inPart`), its marks move with its rows, the
+  -- rows after the text have their marks too, and they are cut at the tile's rectangle
+  let tile? := p.tiles.find? fun t => t.inPart && t.src.contains l.gutter.x l.gutter.y
+  let shownRows := l.gutter.h + ((tile?.map (·.rowsAfter p.geom.cellH)).getD 0)
   let ptAt (c r : Nat) : Nat × Nat := match tile? with
     | some t => p.tilePt t c r
     | none => p.cellPt p.tiles c r

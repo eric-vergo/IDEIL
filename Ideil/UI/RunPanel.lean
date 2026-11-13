@@ -552,10 +552,10 @@ def findPanelMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
         if let some g := s.pxGeom then
           let (d, s) := s.wheelRows .panelList m Wheel.unitsPerPt
           -- the body holds fewer (22 point) rows than cells
-          let shown := match (layout s).px with
-            | some p => (PxPanel.bodyRect p).h / VsM.rowH
-            | none => max 1 (body * g.cellH / (VsM.rowH * 100))
-          some ({ s with panel := s.panelWheelPt d shown }, #[]) else
+          let (shown, view) := match (layout s).px with
+            | some p => ((PxPanel.bodyRect p).h / VsM.rowH, (PxPanel.bodyRect p).h)
+            | none => (max 1 (body * g.cellH / (VsM.rowH * 100)), 0)
+          some ({ s with panel := s.panelWheelPt d shown view }, #[]) else
         let (d, s) := s.wheelRows .panelList m (s.wheelUnit (some VsM.rowH))
         some ({ s with panel := s.panel.scrollList d n body }, #[])
       | .press =>

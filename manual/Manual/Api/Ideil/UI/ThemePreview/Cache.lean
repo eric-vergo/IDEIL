@@ -47,6 +47,8 @@ tag := "api-Ideil.UI.ThemePreview.Cache-defs"
 
 {apiDecl Ideil.UI.ThemePreview.specHash}
 
+{apiDecl Ideil.UI.ThemePreview.Cache.inPoints}
+
 {apiDecl Ideil.UI.ThemePreview.Cache.owned}
 
 {apiDecl Ideil.UI.ThemePreview.Cache.scoredPairs}

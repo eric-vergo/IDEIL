@@ -110,8 +110,9 @@ def decos (s : State) (l : Layout) : Array Deco :=
   | none => #[]
 
 /-- Whether the cell is a click target of the designer (the GUI's pointing hand): the picker's
-controls, a toolbar button, a page pill, a selectable row, a preview cell with a slot to select, a
-seed chip. -/
+controls, a toolbar button, a page pill, a selectable row, a place of the preview with a slot to
+select, a seed chip. With pixel chrome the pointer's point (`hoverPt`) decides where the cell does
+not: the place of the composed preview, and the row of the list scrolled by part of a row. -/
 def clickable (s : State) (col row : Nat) : Bool :=
   if s.cur.kind != .themeEditor || s.overlay.isSome then false else
   let l := layout s
@@ -119,9 +120,10 @@ def clickable (s : State) (col row : Nat) : Bool :=
   match pickerRect s l with
   | some r => r.contains col row && Picker.clickable (col - r.x) (row - r.y)
   | none =>
-    match sceneCell? s col row l with
+    match previewAt? s col row s.hoverPt l with
     | some (x, y) => ((markAt? s x y).bind (pick? ·)).isSome
     | none =>
+    let lrow := s.listRowAt rg col row s.hoverPt l
     if rg.toolbar.contains col row then
       let dx := col - rg.toolbar.x
       (tools rg.toolbar.w).any fun (x, label, _) => x ≤ dx && dx < x + label.length
@@ -129,7 +131,8 @@ def clickable (s : State) (col row : Nat) : Bool :=
       let dx := col - rg.pages.x
       (pills s rg.pages.w).any fun (x, w, _) => x ≤ dx && dx < x + w
     else if rg.list.contains col row then
-      !((cardRect? s rg).any (·.contains col row)) && ((rowAt? s rg row).bind (·.sel?)).isSome
+      !((cardRect? s rg).any (·.contains col lrow)) &&
+        ((rows s.cur.themeEd.page)[listTop s rg + (lrow - rg.list.y)]? >>= (·.sel?)).isSome
     else if rg.tray.contains col row then
       let dx := col - rg.tray.x
       (chips rg.tray.w).any fun (r, x, sd) =>

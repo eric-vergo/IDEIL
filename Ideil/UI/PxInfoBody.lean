@@ -65,7 +65,7 @@ def rows? (s : State) (l : Layout := layout s) : Option (InfoviewState × Array 
   -- scrolled by part of a row: the rows follow the tile's offset, and the row after them shows
   -- in part
   let tile? := p.tiles.find? fun t => t.name == "infoview"
-  let extra := if (tile?.any (·.dy > 0)) then 1 else 0
+  let extra := (tile?.map (·.rowsAfter p.geom.cellH)).getD 0
   let ptOf (row : Nat) : Nat × Nat := match tile? with
     | some t => p.tilePt t (rc.x + 1) row
     | none => p.cellPt p.tiles (rc.x + 1) row
@@ -160,7 +160,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
     let ops := rowOps s st rs l
     -- scrolled by part of a row: cut at the tile, as its cells are
     let tile? := l.px.bind fun p =>
-      (p.tiles.find? fun t => t.name == "infoview" && t.dy > 0).map (p, ·)
+      (p.tiles.find? fun t => t.name == "infoview" && t.inPart).map (p, ·)
     match tile? with
     | some (p, t) =>
       if ops.isEmpty then ops else

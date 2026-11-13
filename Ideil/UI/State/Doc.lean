@@ -175,6 +175,9 @@ structure EditorDoc where
   diskNoticed : Option (Nat × Nat) := none
   /-- A File > New File buffer (`untitled-N.lean`): Save asks for a path first. -/
   untitled : Bool := false
+  /-- Restored from a recovery copy at start: the tab's notice (from when, and what changed on
+  disk since); shown on the tab while it has unsaved changes, dropped on save. -/
+  restored : Option String := none
   /-- The workspace rule governs this tab's `readOnly` (`State.setWorkspace`): a clean
   tab outside the root became read-only (writable again inside a later root); a modified one
   stays writable until `markSaved` re-applies the rule. -/

@@ -115,22 +115,40 @@ The other surfaces that scroll by points keep the same pair: the first row shown
 key and press rule already reads, and the points of it scrolled out above the surface
 ({api}`Ideil.UI.RowScroll`: {name}`Ideil.UI.RowScroll.move` walks rows of any height, so the
 Explorer's 28 point folder header and its 22 point rows scroll as one list). The quick pick, the
-Explorer tree, the panel's lists and the Welcome page are drawn in points: their painters move the
-rows up by the part of a row, clip them to the surface's whole rows and draw the row after them in
-part ({name}`Ideil.UI.PxPick.geo?`, {name}`Ideil.UI.PxSide.drawnRect`,
-{name}`Ideil.UI.PxPanel.listRows`, {name}`Ideil.UI.PxWelcome.placed`); the panel lists keep the
+Explorer tree, the panel's lists, the completion list and the Welcome page are drawn in points:
+their painters move the rows up by the part of a row, clip them to the surface's view and draw the
+rows after them in part ({name}`Ideil.UI.PxPick.geo?`, {name}`Ideil.UI.PxSide.drawnRect`,
+{name}`Ideil.UI.PxPanel.listRows`, {name}`Ideil.UI.PxHover.suggestOps`,
+{name}`Ideil.UI.PxWelcome.placed`); the panel lists keep the
 wheel's view on their display rows, file heads included ({api}`Ideil.UI.PanelRows`,
 {name}`Ideil.UI.PxPanelList.view?`), and the cell list's first item follows it. The infoview, a diff
 and a Markdown preview are tiles of the canvas, as the editor is: their tiles carry the offset, and
 a preview's toolbar row is the tile's `fixed` row, which stays in place over the rows moved up under
-it. Their rows after the area are drawn in the frame's one pass ({name}`Ideil.UI.withRowAfter`). A
+it. Their rows after the area are drawn in the frame's one pass ({name}`Ideil.UI.withRowsAfter`). A
 hover scrolls its laid-out contents by points; the GUI shell gives it its scroll range before the
 reducer moves it ({name}`Ideil.UI.PxHover.wheelEvents`). The sliders of the surfaces that scroll by
 points sit at their exact share of the position ({name}`Ideil.UI.PxScroll.thumbY`). A press on the
 row a list shows in part under its last whole row is that row's: the hit map gives the last whole
-row's cell and marks the event ({name}`Ideil.Term.Mouse`'s `nextRow`), and each surface's reducer
-counts one row more. At rest (no part of a row) every frame is the one it always was; the terminal
-UI scrolls by rows.
+row's cell and marks the event with how many rows after it the point is ({name}`Ideil.Term.Mouse`'s
+`nextRow`), and each surface's reducer counts that many rows more.
+
+A view is rarely a whole number of rows high, and VS Code draws the row it cuts at rest too. The
+canvas tiles keep the points of their pane under their whole rows ({name}`Ideil.UI.PxTile`'s
+`tail`); a tile that shows a row in part ({name}`Ideil.UI.PxTile.inPart`: a tail, or an offset) is
+drawn by operations as the scrolled editor is, with one or two rows after its last
+({name}`Ideil.UI.PxTile.rowsAfter`: the second where the offset and the tail reach it), whose
+cells the frame keeps in the canvas rows the pixel window never shows from the grid: the row under
+the area and the status row ({name}`Ideil.UI.afterRows`). The painted lists do the same with their
+own view: the tree's view runs down to the OUTLINE section, which sits at the side bar's bottom
+({name}`Ideil.UI.PxSide.treeTail`), and the panel's lists fill the panel's body
+({name}`Ideil.UI.PxPanel.listAfter`). Each surface ends where VS Code's does, with its last row at
+the bottom of its view ({name}`Ideil.UI.RowScroll.maxOf`); the editor keeps its last line's top.
+A press on a line the editor shows in part scrolls the line whole into view
+({name}`Ideil.UI.State.revealTextRow`, VS Code's reveal); a press on a list's row acts on it and
+does not scroll, as VS Code's lists. The Welcome page scrolls as one page, its top margin with its
+first row ({name}`Ideil.UI.PxWelcome.scrollH`); a goals update keeps the infoview's position in
+points, only clamped to its end ({name}`Ideil.UI.Infoview.clampRows`). The terminal UI scrolls by
+rows and its frames are unchanged.
 
 # The Chrome as Operations
 %%%

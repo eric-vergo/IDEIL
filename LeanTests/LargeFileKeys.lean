@@ -252,7 +252,7 @@ def recoveryChecks (check : Check) (small0 big0 : State) : IO Unit :=
     return (tB ≤ 4 * tS + 2000000, s!"the copy due: 500,001 lines {tB / 1000} µs, \
       5,001 lines {tS / 1000} µs")
   let some rp ← Ideil.Project.Recovery.path? big.doc.path | check "recovery path" false ""; return
-  let text ← Ideil.Rt.IO.readFile rp
+  let text := ((Backup.decode (← Ideil.Rt.IO.readBytes rp)).toOption.map (·.text)).getD ""
   check "large file: its recovery copy is written by a task, with the tab's text"
     (ok && text == docDiskText big.cur) s!"{d}; copy {text.utf8ByteSize} bytes"
   -- a removal waits for a write in flight
@@ -263,7 +263,9 @@ def recoveryChecks (check : Check) (small0 big0 : State) : IO Unit :=
   -- the terminal: a large tab's crash-handler text from a task, a small one's at once
   let handed ← IO.mkRef (#[] : Array (String × Nat))
   let tui : Platform :=
-    { keepsCrashText := true, setRecovery := fun p t => handed.modify (·.push (p, t.utf8ByteSize)) }
+    { keepsCrashText := true, setRecovery := fun p t =>
+        -- the copy's text (the handler gets the whole copy, its header first)
+        handed.modify (·.push (p, ((Backup.ofText t).toOption.map (·.text.utf8ByteSize)).getD 0)) }
   let sh ← afterTick {} tui (editedShell big)
   let at0 ← handed.get
   let waited ← match sh.crashText with

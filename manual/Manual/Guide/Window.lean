@@ -100,7 +100,9 @@ tag := "window-layout"
   wide, an editor group 220 points wide and 70 high, the panel 77 points high. A border stops
   there, with one exception: dragged well past the side bar's smallest width (85 points further
   left), the border closes the side bar, and opens it again when you drag back without letting
-  go. Two editor groups keep their proportion when the window changes size.
+  go. A border moves as far as the pointer does from where you pressed it, wherever on the border
+  you pressed. Two editor groups keep their proportion when the window changes size. In the app
+  the panel opens at a third of the window's height until you set its height by dragging.
   A double click on a border puts it back (the side bar 28 columns, the infoview 40, the panel
   its automatic height, two groups half and half). {cmd}[Sidebar: Wider] and
   {cmd}[Sidebar: Narrower] move the side bar's edge by two columns (from the command palette in the

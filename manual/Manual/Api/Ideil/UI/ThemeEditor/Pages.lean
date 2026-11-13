@@ -75,6 +75,10 @@ tag := "api-Ideil.UI.ThemeEditor.Pages-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.notDrawn}
 
+{apiDecl Ideil.UI.ThemeEditor.renditionTerm}
+
+{apiDecl Ideil.UI.ThemeEditor.termMark}
+
 {apiDecl Ideil.UI.ThemeEditor.ratioText}
 
 {apiDecl Ideil.UI.ThemeEditor.verdict}

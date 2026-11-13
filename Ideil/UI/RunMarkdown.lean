@@ -73,8 +73,8 @@ def buttonAt (l : Layout) (src : System.FilePath) (col row : Nat) : Option Actio
 
 /-- The buffer row (wrapped preview row) on screen row `row`: the body starts below the toolbar. -/
 def rowAt (s : State) (l : Layout) (row : Nat) : Option Nat :=
-  -- scrolled by part of a row, the text area also shows the row after it (`State.textRowOf`)
-  let after := if s.cur.subShown > 0 && s.pxGeom.isSome then 1 else 0
+  -- the text area also shows the rows after it in part (`State.textRowOf`, `textRowsAfter`)
+  let after := s.textRowsAfter l
   if row ≤ l.text.y || row ≥ l.text.y + l.text.h + after then none else
   let i := s.scrollLine + (row - l.text.y - 1)
   if i < s.buf.lineCount then some i else none

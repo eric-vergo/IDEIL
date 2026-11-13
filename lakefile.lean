@@ -16,8 +16,8 @@ e.g. `lake build ideil-gui ideil-test ideil-gui-test`.
 
 * `Ideil` (library): the editor, the runtime layer, the kernel and engine, projects. Its C shims
   (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`,
-  `c/ideil_errlog.c`) form the static library `libideil_c`, which Lake links into every executable
-  of the package.
+  `c/ideil_errlog.c`, `c/ideil_flush.c`) form the static library `libideil_c`, which Lake links
+  into every executable of the package.
 * `ideil`: the terminal editor and command line (`Main.lean`), the test build.
 * `ideil-engine`: the elaboration engine; the editor also starts it as a supervised worker
   (`--serve`).
@@ -251,6 +251,10 @@ c_objects leanInc
   -- the stderr log files of the GUI and of the terminal UI (the per-user temporary folder)
   | ideil_errlog_o "ideil_errlog.c"
   -- TR4 end
+  -- TR15 begin
+  -- a file's data, or a folder's entries, flushed to the disk itself (the recovery copies)
+  | ideil_flush_o "ideil_flush.c"
+  -- TR15 end
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
@@ -288,7 +292,8 @@ extern_lib libideil_c pkg := do
   let o7 ← ideil_spawn_o.fetch
   let o8 ← ideil_qos_o.fetch
   let o9 ← ideil_rtcheck_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9]
+  let o10 ← ideil_flush_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10]
 
 /-! ## Lean libraries and executables -/
 
@@ -762,6 +767,9 @@ test_libs
   -- TR4 begin
   | LocalHardeningTests LocalHardening  -- a child's long line, an LSP header, controls, recovery
   -- TR4 end
+  -- TR15 begin
+  | HotExitTests HotExit  -- durable recovery copies, the restore at start, quit without a prompt
+  -- TR15 end
   -- TR6 begin
   | WorkspaceTrustTests WorkspaceTrust  -- what an opened folder may make IDEiL run
   -- TR6 end
@@ -894,3 +902,9 @@ test_libs
   -- TH6 begin
   | ThPixelTests ThPixel  -- the theme designer's pixel chrome
   -- TH6 end
+  -- TH15 begin
+  | ThComposeTests ThCompose  -- the theme designer's preview composed into the window
+  -- TH15 end
+  -- TH16 begin
+  | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
+  -- TH16 end

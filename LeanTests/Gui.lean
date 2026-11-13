@@ -77,6 +77,7 @@ import LeanTests.ServeHardening
 import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
+import LeanTests.HotExit
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
@@ -111,8 +112,10 @@ import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
 import LeanTests.ThDesigner
+import LeanTests.ThTermColors
 import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
+import LeanTests.ThCompose
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -144,6 +147,56 @@ def runRows (log : Array String) : List Nat :=
 
 private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
+
+/-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
+their exit code, `none` when none is asked for. -/
+private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  -- TH14 begin
+  -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (the th-provenance stage and row of
+  -- scripts/qa.sh and scripts/accept.sh)
+  -- (`IDEIL_TH15_ONLY=1`: the composed preview's checks alone)
+  let th15 := (← IO.getEnv "IDEIL_TH15_ONLY").isSome
+  if (← IO.getEnv "IDEIL_TH_ONLY").isSome || th15 then
+    if th15 then
+      ThCompose.runAll ck
+      if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
+      let res ← r.get
+      IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+      return some (if res.failed == 0 then 0 else 1)
+    ThProv.runAll ck
+    -- TH16 begin
+    ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
+    -- TH16 end
+    -- TH5 begin
+    ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
+    -- TH5 end
+    -- TH5b begin
+    ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThRecipeJobs.runTiming ck
+    -- TH5b end
+    -- TH6 begin
+    ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    -- TH6 end
+    -- TH15 begin
+    ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
+    -- TH15 end
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH14 end
+  -- TH6 begin
+  -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
+  if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
+    ThPixel.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  -- TH6 end
+  return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
 them early, its check failed). -/
@@ -453,6 +506,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "P7: completion popup drawn" ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
     (runs log).any (fun l => (l.splitOn "pred").length > 1)) s!"{runs log}"
 
+-- one `do` block of every module's run: deeper than the default limit
+set_option maxRecDepth 1024 in
 /-- Runs every check of the GUI test binary and prints the totals. Each line `f … ck` or `f … r`
 below is a test unit (`LeanTests/Support/Units.lean`): `IDEIL_TEST_SHARD=k/n` runs one shard of
 them, `IDEIL_TEST_SHARD=timing` the timing units under the timing lock. -/
@@ -463,36 +518,15 @@ def main : IO UInt32 := units% do
   if ← FarJump.benchesAsked then return 0
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
-  -- TH14 begin
-  -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (the th-provenance stage and row of
-  -- scripts/qa.sh and scripts/accept.sh)
-  if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
-    ThProv.runAll ck
-    -- TH5 begin
-    ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
-    -- TH5 end
-    -- TH5b begin
-    ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThRecipeJobs.runTiming ck
-    -- TH5b end
-    -- TH6 begin
-    ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
-    -- TH6 end
+  if let some code ← thSuites r ck then return code
+  -- TR15 begin
+  -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
+  if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
+    LeanTests.HotExit.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- TH14 end
-  -- TH6 begin
-  -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
-  if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
-    ThPixel.runAll ck
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
-    let res ← r.get
-    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  -- TH6 end
+  -- TR15 end
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
@@ -650,6 +684,9 @@ def main : IO UInt32 := units% do
   LocalHardening.run ck  -- a child's long line, an LSP header, controls, recovery copies, the build
   LocalHardening.lineTiming ck  -- a timing unit: a 15 MiB line
   -- TR4 end
+  -- TR15 begin
+  LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
+  -- TR15 end
   -- TR6 begin
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
   -- TR6 end
@@ -739,10 +776,14 @@ def main : IO UInt32 := units% do
   ThDesigner.run ck  -- the preview-first theme designer in cells
   ThDesigner.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH5 end
+  -- TH16 begin
+  ThTermColors.run ck  -- the terminal's colours: query, parser, decoder, scoring
+  -- TH16 end
   -- TH5b begin
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
   ThRecipeJobs.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   ThPixel.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
+  ThCompose.runTiming ck  -- a timing unit (the th-provenance stage leaves it out)
   -- TH5b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed{← notComparableNote}"

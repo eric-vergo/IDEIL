@@ -41,4 +41,8 @@ tag := "api-Ideil.UI.RunCore-defs"
 
 {apiDecl Ideil.UI.State.deleteWord}
 
+{apiDecl Ideil.UI.State.quitAsks}
+
+{apiDecl Ideil.UI.State.quitCommand}
+
 {apiDecl Ideil.UI.RunCore.handle}

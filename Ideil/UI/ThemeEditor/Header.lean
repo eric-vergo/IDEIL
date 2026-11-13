@@ -98,7 +98,8 @@ def pills (s : State) (w : Nat)
   return out
 
 /-- The toolbar's text after the buttons: name, `● edited`, mode and counts (`fs?`: the failing
-pairs, `none` while the scenes are measured). -/
+pairs, `none` while the scenes are measured), then `termMark` when some figure is measured with
+the terminal's answered colours. -/
 def toolbarInfo (s : State) (w : Nat)
     (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) : String :=
   let sp := s.themeSpec
@@ -112,7 +113,9 @@ def toolbarInfo (s : State) (w : Nat)
     | none => "…"
     | some fs => toString fs.size
   let counts := if w ≥ 100 then s!"{seeds} seeds · {overrides} overrides · {bad} ✗" else s!"{bad} ✗"
-  s!"{name}{if edited then " ● edited" else ""}   Mode {mode}   {counts}"
+  let viaTerm := (renditionTerm s).isSome && (cache? s).any (·.termMeasured)
+  s!"{name}{if edited then " ● edited" else ""}   Mode {mode}   {counts}" ++
+    (if viaTerm then s!" · {termMark}" else "")
 
 /-- Draw the two header rows. -/
 def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do

@@ -14,6 +14,7 @@ import IdeilGui.Palette
 import Ideil.UI.PxFrame
 import Ideil.UI.VM.Hit
 import Ideil.UI.PxTargets
+import Ideil.UI.Draw.Frame
 import IdeilGui.Probe
 import IdeilGui.FrameTrace
 import Ideil.UI.MathView
@@ -511,15 +512,10 @@ def tickPlan (i : TickIn) : Tick :=
     .hold (i.frameAt + bgFrameMs - i.now)
   else .draw
 
-/-- The frame of `st` as `present` draws it: the cells, with pixel chrome the composed window
-(tiles, cards, chrome at their points) and the tooltip once the pointer rested. -/
-def screenOf (st : State) (l : Layout := layout st) : Screen :=
-  let scr := render st st.cols st.rows
-  -- With pixel chrome, the composed frame (tiles, cards, pixel chrome, everything at its points).
-  let scr := if st.pxGeom.isSome then PxFrame.screen st scr l else scr
-  -- The tooltip over everything, once the pointer rested.
-  if st.pxGeom.isSome && st.nowMs ≥ st.hoverSince + PxTargets.tooltipDelay then
-    { scr with chrome := scr.chrome ++ PxTargets.tooltipOps st l } else scr
+/-- The frame of `st` as `present` draws it: the window's frame (`Draw.frame`: the cells, with
+pixel chrome the composed window with the theme designer's preview embedded, and the tooltip once
+the pointer rested). -/
+def screenOf (st : State) (l : Layout := layout st) : Screen := Draw.frame st l
 
 /-- The shell last drawn, while the step's event poll runs (a live frame lays it out again). -/
 initialize liveShown : IO.Ref (Option Shell) ← IO.mkRef none
@@ -624,7 +620,8 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
 screen, a display with another scale), while the loop waits in the step's event poll
 (`Backend.gatherInput`, `Backend.setLiveHook`). The shown state `sh` is laid out at the window's
 new size as the resize event will lay it out (`pxSync`, `gridFor`, the reducer's pure
-`closeMenu.resize`, `prepareFrame`) and drawn whole, ending in `drawOnly`; no input is read, the
+`closeMenu.resize`, `prepareFrame`; the theme designer's preview composed again at its new size,
+`ThemePreview.kick`'s live step) and drawn whole, ending in `drawOnly`; no input is read, the
 reducer, the commands and the engine do not run, and nothing is kept but the web views' positions
 (`liveAfter`): the same step, once the poll returns, handles the real resize. -/
 def liveResize (b : Backend) (sh : Shell) : IO Shell := do
@@ -637,6 +634,8 @@ def liveResize (b : Backend) (sh : Shell) : IO Shell := do
     if cols != sh.st.cols || rows != sh.st.rows then (sh.st.closeMenu.resize cols rows) else sh.st
   let st := st.prepareFrame
   let st := if st.pxGeom.isSome then PxDialog.noteMessage st.syncTabScroll.syncPanePts else st
+  -- the theme designer's preview at the new size (its probes wait for the next step)
+  let st := (ThemePreview.kick st (live := true)).1
   let l := layout st
   let scr := screenOf st l
   let tl ← FrameTrace.liveStamp

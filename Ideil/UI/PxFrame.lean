@@ -181,23 +181,25 @@ def isEditorTile (t : PxTile) : Bool := t.name == "editor" || t.name == "editor2
 /-- A tile whose cells scroll by points: an editor group's or the infoview's. -/
 def scrollsByPt (t : PxTile) : Bool := isEditorTile t || t.name == "infoview"
 
-/-- A tile drawn moved up by part of a row (`PxTile.dy > 0`): an editor group's or the
-infoview's. -/
-def scrolled (t : PxTile) : Bool := scrollsByPt t && t.dy > 0
+/-- A tile that shows a row in part (`PxTile.inPart`: moved up by part of a row, or a pane taller
+than its whole rows): an editor group's or the infoview's. -/
+def scrolled (t : PxTile) : Bool := scrollsByPt t && t.inPart
 
-/-- The tiles the frame places cells by: a scrolled editor tile also holds the row after its
-text, which the canvas has in the row under it (`Screen.extra`). -/
-def placeTiles (ts : Array PxTile) : Array PxTile :=
-  ts.map fun t => if scrolled t then { t with src := { t.src with h := t.src.h + 1 } } else t
+/-- The tiles the frame places cells by: a tile that shows rows after its text in part also holds
+them (`PxTile.rowsAfter`; the first is the canvas row under it, the second the status row, both in
+`Screen.extra`). -/
+def placeTiles (ts : Array PxTile) (ch : Nat) : Array PxTile :=
+  ts.map fun t => if scrolled t then { t with src := { t.src with h := t.src.h + t.rowsAfter ch } }
+    else t
 
 /-- The tiles as laid out before scrolling: an editor tile's rectangle is its text area whatever
 its offset (the clip rectangles of the images drawn in it). -/
 def viewTiles (ts : Array PxTile) : Array PxTile := ts.map fun t => { t with dy := 0 }
 
-/-- A scrolled tile (or the pieces of it outside the embeds, `cutTile`) as ops: the tile's
-rectangle as a clip; each piece's cells at their exact sub-point origin (the tile's, moved up by
-`dy`); the row after the text (the canvas row under the tile) under the last row; the tile's
-`fixed` rows at their place over them; the clip's end. -/
+/-- A tile that shows a row in part (or the pieces of it outside the embeds, `cutTile`) as ops: the
+tile's rectangle as a clip; each piece's cells at their exact sub-point origin (the tile's, moved
+up by `dy`); the rows after the text (the canvas row under the tile, then the status row) under
+the last row; the tile's `fixed` rows at their place over them; the clip's end. -/
 def scrolledOps (p : PxLayout) (t : PxTile) (pieces : Array PxTile) : Array ChromeOp :=
   let r := p.tileRect t
   let (cw, ch) := (p.geom.cellW, p.geom.cellH)
@@ -212,18 +214,22 @@ def scrolledOps (p : PxLayout) (t : PxTile) (pieces : Array PxTile) : Array Chro
   -- the rows that stay in place (a Markdown preview's toolbar) over the rows moved up under them
   let fixed := if t.fixed == 0 then #[] else
     #[ChromeOp.tile t.src.x t.src.y t.src.w (min t.fixed t.src.h) x0 (t.y * 100)]
+  -- the second row after the text has its cells in the status row (`View.afterRows`)
+  let second := if t.rowsAfter ch < 2 then #[] else
+    #[ChromeOp.tile t.src.x (p.rowY.size - 1) t.src.w 1 x0 (ya + ch)]
   #[.clip r.x r.y r.w r.h] ++ tiles ++
-    #[.tile t.src.x (t.src.y + t.src.h) t.src.w 1 x0 ya] ++ fixed ++ #[.unclip]
+    #[.tile t.src.x (t.src.y + t.src.h) t.src.w 1 x0 ya] ++ second ++ fixed ++ #[.unclip]
 
 /-- `ops` clipped to the rectangle of the scrolled editor tile that holds cell rectangle `c`
 (placed by `placeTiles`), so nothing of a row moved up by part of it shows outside the text
 area; as they are otherwise. -/
 def clipToScrolled (p : PxLayout) (ts : Array PxTile) (c : Rect) (ops : Array ChromeOp) :
     Array ChromeOp :=
-  match (placeTiles ts).find? fun t => scrolled t && t.src.contains c.x c.y with
+  match ts.find? fun t => scrolled t &&
+      { t.src with h := t.src.h + t.rowsAfter p.geom.cellH }.contains c.x c.y with
   | some t =>
     if ops.isEmpty then ops else
-    let r := p.tileRect { t with src := { t.src with h := t.src.h - 1 } }
+    let r := p.tileRect t
     #[.clip r.x r.y r.w r.h] ++ ops ++ #[.unclip]
   | none => ops
 
@@ -234,25 +240,13 @@ def partCaret? (s : State) (p : PxLayout) (ts : Array PxTile) (cur : Option (Nat
     Option (Array ChromeOp) := do
   let (row, col) ← cur
   let t ← ts.find? fun t => scrolled t && t.src.contains col row ||
-    scrolled t && row == t.src.y + t.src.h && t.src.x ≤ col && col < t.src.x + t.src.w
-  if row != t.src.y && row != t.src.y + t.src.h then none
+    scrolled t && t.src.y + t.src.h ≤ row && row < t.src.y + t.src.h + t.rowsAfter p.geom.cellH &&
+      t.src.x ≤ col && col < t.src.x + t.src.w
+  if !(row == t.src.y && t.dy > 0) && row < t.src.y + t.src.h then none
   let (x, y) := p.tilePt t col row
   let r := p.tileRect t
   let color := match (s.theme.get .cursor).fg with | .default => .rgb 0xFF 0xC8 0x00 | c => c
   return #[.clip r.x r.y r.w r.h, .rect x y 2 (p.geom.cellH / 100) color, .unclip]
-
-/-- An op moved right by `dx` and down by `dy` points. -/
-def moveOp (dx dy : Nat) : ChromeOp → ChromeOp
-  | .tile c r cs rs x y => .tile c r cs rs (x + dx * 100) (y + dy * 100)
-  | .rect x y w h c rad a => .rect (x + dx) (y + dy) w h c rad a
-  | .stroke x y w h c t rad a => .stroke (x + dx) (y + dy) w h c t rad a
-  | .line x0 y0 x1 y1 c t a => .line (x0 + dx) (y0 + dy) (x1 + dx) (y1 + dy) c t a
-  | .text x y s sz c wt a => .text (x + dx) (y + dy) s sz c wt a
-  | .icon cp x y sz c a => .icon cp (x + dx) (y + dy) sz c a
-  | .clip x y w h => .clip (x + dx) (y + dy) w h
-  | .shadow x y w h c rad b a => .shadow (x + dx) (y + dy) w h c rad b a
-  | .image path x y w h => .image path (x + dx) (y + dy) w h
-  | op => op
 
 /-- A frame's ops under its tiles and over them, split at its `.tiles` marker (all over without
 one, as the GUI draws them). -/
@@ -269,13 +263,14 @@ def rebase (r : Rect) : ChromeOp → ChromeOp
     .tile (r.x + c) (r.y + rw) (min cs (r.w - min r.w c)) (min rs (r.h - min r.h rw)) x y
   | op => op
 
-/-- A run of `e`'s ops moved to the preview rectangle's origin and clipped to it (none for an
-empty run); its canvas blocks re-based to the host cell rectangle `r` (`rebase`). The GUI replays
-the ops under and over the tiles as two passes, each with its own clip stack, so a run never spans
-the marker. -/
+/-- A run of `e`'s ops moved to the preview rectangle's origin (`ChromeOp.translate`, every
+constructor) and clipped to it (none for an empty run); its canvas blocks re-based to the host cell
+rectangle `r` (`rebase`). The GUI replays the ops under and over the tiles as two passes, each with
+its own clip stack, so a run never spans the marker. -/
 def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
   if ops.isEmpty then #[] else
-    #[.clip e.x e.y e.w e.h] ++ ops.map (fun op => rebase r (moveOp e.x e.y op)) ++ #[.unclip]
+    #[.clip e.x e.y e.w e.h] ++
+      ops.filterMap (fun op => (op.translate e.x e.y).map (rebase r)) ++ #[.unclip]
 
 /-- `e`'s tiles as `Screen.tiles` numbers of the host: moved by `(e.x, e.y)`, their cells
 re-based to `(r.x, r.y)` and cut to the host cell rectangle `r`. A frame without tiles is one tile
@@ -372,13 +367,17 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   let tileNums := shown.foldl (init := #[]) fun a t =>
     a ++ #[t.src.x, t.src.y, t.src.w, t.src.h, t.x, t.y]
   let tileNums := placed.foldl (fun a (e, r) => a ++ embedTiles e r) tileNums
+  -- an empty tile list means a frame without a pixel layout (the whole grid at the origin): when
+  -- every tile is drawn by ops (an editor showing a row in part, alone), one empty tile says there
+  -- is a layout
+  let tileNums := if tileNums.isEmpty then #[0, 0, 0, 0, 0, 0] else tileNums
   let scrolledRun := ts.flatMap fun t =>
     if scrolled t then scrolledOps p t (cut { t with dy := 0 }) else #[]
   let under := cardOps s p ++ scrolledRun ++
     placed.flatMap fun (e, r) => clipRun e r (opRuns e.frame).1
   -- the cells of the rows after the text are placed by the scrolled tiles too, and what is drawn
   -- on a scrolled tile's rows is cut at its rectangle
-  let pts := placeTiles ts
+  let pts := placeTiles ts p.geom.cellH
   let decoOf (d : Deco) : Array ChromeOp :=
     let c : Rect := match d with
       | .hline r c n _ _ _ => ⟨c, r, n, 1⟩ | .vline c r n _ _ _ => ⟨c, r, 1, n⟩

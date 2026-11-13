@@ -59,10 +59,26 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.canonicalOf}
 
-{apiDecl Ideil.Project.Recovery.lastPath}
+{apiDecl Ideil.Project.Recovery.pathCache}
 
 {apiDecl Ideil.Project.Recovery.path?}
 
 {apiDecl Ideil.Project.Recovery.ensureDir}
 
 {apiDecl Ideil.Project.Recovery.write}
+
+{apiDecl Ideil.Project.Recovery.untitledName}
+
+{apiDecl Ideil.Project.Recovery.scratchName}
+
+{apiDecl Ideil.Project.Recovery.isCopyName}
+
+{apiDecl Ideil.Project.Recovery.scan}
+
+{apiDecl Ideil.Project.Recovery.setAside}
+
+{apiDecl Ideil.Project.Recovery.nowSeconds}
+
+{apiDecl Ideil.Project.Recovery.stampOf}
+
+{apiDecl Ideil.Project.Recovery.loadFor}

@@ -121,6 +121,15 @@ file := "Terminal-and-system-shims-C"
   which Lean's runtime does not offer. Licence: Apache-2.0. Defines `temp_candidate`, `log_dir`,
   `ideil_errlog_open`, `ideil_user_temp_dir`, `ideil_private_dir`.
 
+: `c/ideil_flush.c` (code)
+
+  Flush a file's data, or a folder's entries, to the disk itself for Ideil.Rt.IO.Fd.flushToDisk
+  (the recovery copies of unsaved buffers, which must survive a power cut once written):
+  `fcntl(F_FULLFSYNC)`, which makes the drive write its cache to the medium (on macOS `fsync` only
+  hands the data to the drive), else `fsync` on a file system without it. Why not Lean: C: fcntl
+  and fsync on a descriptor are POSIX and Darwin calls the toolchain does not reach; when to call
+  it is Lean's. Licence: Apache-2.0. Defines `ideil_fd_flush_to_disk`.
+
 : `c/ideil_rtcheck.c` (code)
 
   What the shared-runtime worker's check needs (Ideil.Rt.SharedRuntime): the sha256 of a file, read
@@ -1493,7 +1502,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `half`, `cmp1`.
+  `math`, `half`, `theme`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 
@@ -1634,13 +1643,25 @@ file := "Test-suites-and-harness"
 
   The VS Code side of the parity harness, sessions: prepare, probe, launch (launch time), feel
   (resize, scrolling, typing), large (the 500k-line file), lean (file open, infoview, memory, idle
-  CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy);
-  each writes one JSON with raw samples, medians and spread, and per metric what the method sees
-  and cannot see. Why not Lean: Node, not Lean: the Playwright side of the harness (see drive.mjs).
-  Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`, `farJumps`, `windowSize`,
-  `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`, `toTop`, `wheelTrace`,
-  `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`, `launchRuns`, `m5`,
-  `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `main`.
+  CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy),
+  scrollobs (observations of scrolling and layout details: rows a view cuts, presses on them, sash
+  drags, the panel's first height); each writes one JSON with raw samples, medians and spread, and
+  per metric what the method sees and cannot see. Why not Lean: Node, not Lean: the Playwright side
+  of the harness (see drive.mjs). Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`,
+  `farJumps`, `windowSize`, `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`,
+  `toTop`, `wheelTrace`, `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`,
+  `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `obsFixtures`, `mouse`,
+  `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`, `termView`, `welcomeView`,
+  `click`, `scrollObs`, `main`.
+
+: `tests/parity/vscode/hotexit.mjs` (code)
+
+  The VS Code side of the hot-exit observations (session `hotexit` of metrics.mjs, through run.sh):
+  unsaved buffers after a hard kill, a quit, a file changed or deleted on disk, a damaged backup,
+  twenty buffers, closing one unsaved tab; records the tabs, notifications, dialogs and backup
+  files. Why not Lean: Node, not Lean: it is the Playwright side of the harness, which drives an
+  Electron app over the DevTools protocol (drive.mjs). Licence: Apache-2.0. Defines `tabs`,
+  `shown`, `typeInto`, `kill`, `backups`, `start`, `hotexit`.
 
 : `tests/parity/vscode/run.sh` (code)
 
@@ -1739,7 +1760,8 @@ file := "Test-suites-and-harness"
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
   Licence: Apache-2.0. Defines `App`, `unescape`, `settings_folder`, `no_settings_folder`,
-  `run_tmpdir`, `user_temp_dir`, `recovery_path`, `ScenarioError`, `Scenario`.
+  `run_tmpdir`, `user_temp_dir`, `recovery_path`, `read_copy`, `copy_text`, `make_copy`,
+  `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1776,6 +1798,15 @@ file := "Test-suites-and-harness"
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
   `StderrLogTest`, `NoSettingsRecoveryTest`.
+
+: `tests/pty/test_hot_exit.py` (code)
+
+  Terminal tests of recovery like VS Code's hot exit: copies of every unsaved buffer written after
+  a delay, kept on a quit without a prompt, restored at the next start after SIGKILL; a file
+  changed on disk or gone, a damaged copy, twenty buffers, a folder in restricted mode. Why not
+  Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
+  equivalent in this repository. Licence: Apache-2.0. Defines `HotExitTest`.
 
 : `tests/pty/test_spawn_attrs.py` (code)
 
@@ -1932,6 +1963,16 @@ file := "Test-suites-and-harness"
   equivalent in this repository. Licence: Apache-2.0. Defines `ensure_big50k`, `_Timeout`,
   `_alarm`, `StressTest`.
 
+: `tests/pty/test_th16.py` (code)
+
+  Terminal tests of the colour query: a fake terminal that answers, one that does not, late and
+  split answers in the editor, a dialog, the find widget and the terminal panel, nothing left after
+  exit, nothing sent when the output is not a terminal, the start-up time. Why not Lean: Python
+  because the tests drive the real `ideil` binary through a pseudo-terminal from outside the
+  process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this
+  repository. Licence: Apache-2.0. Defines `answers`, `FakeTerm`, `assert_no_leak`,
+  `TermColorsTest`.
+
 : `tests/pty/test_t1b.py` (code)
 
   Terminal tests of settings whose effect is on the raw output stream, not on the screen. Why not
@@ -2008,6 +2049,13 @@ file := "Test-data"
   chrome and in the terminal, written before the editor's information recolour compared provenance
   and checked by `LeanTests/ThProv.lean`. Why not Lean: A table of digests read by a Lean test.
   Licence: Apache-2.0.
+
+: `tests/th/screen-digests.txt` (fixture)
+
+  The digests of the window frame the GUI shell draws (`IdeilGui.screenOf`) for every `R6B5aHit`
+  state, written before the theme designer's preview was composed into the window and checked by
+  `LeanTests/ThCompose.lean`. Why not Lean: A table of digests read by a Lean test. Licence:
+  Apache-2.0.
 
 : `tests/gui/docs_project/**` (fixture)
 

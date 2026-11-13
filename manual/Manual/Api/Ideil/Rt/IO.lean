@@ -158,6 +158,16 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.rename}
 
+{apiDecl Ideil.Rt.IO.sysFlushToDisk}
+
+{apiDecl Ideil.Rt.IO.Fd.flushToDisk}
+
+{apiDecl Ideil.Rt.IO.flushStep}
+
+{apiDecl Ideil.Rt.IO.durableTemp}
+
+{apiDecl Ideil.Rt.IO.writeDurable}
+
 {apiDecl Ideil.Rt.IO.environ}
 
 {apiDecl Ideil.Rt.IO.getEnv}

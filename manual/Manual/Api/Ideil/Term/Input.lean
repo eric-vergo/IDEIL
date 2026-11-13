@@ -62,11 +62,15 @@ tag := "api-Ideil.Term.Input-defs"
 
 {apiDecl Ideil.Term.Input.decodeOneEv}
 
+{apiDecl Ideil.Term.Input.decodeAllRep}
+
 {apiDecl Ideil.Term.Input.decodeAllEv}
 
 {apiDecl Ideil.Term.Input.decodeOne}
 
 {apiDecl Ideil.Term.Input.decodeAll}
+
+{apiDecl Ideil.Term.Input.Decoder.withReplies}
 
 {apiDecl Ideil.Term.Input.Decoder.feedEvents}
 
