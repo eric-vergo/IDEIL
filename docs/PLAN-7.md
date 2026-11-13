@@ -1888,15 +1888,29 @@ After the round, before any public release: the release-rights audit, then a dec
 | Kept workers exhaust memory (3–4.5 GB each on PrimeNumberTheoremAnd) | accepted by the owner (decisions 32–33): no budget, a worker per open tab until the tab closes, so memory grows with the open tabs; parked workers at utility QoS, EN7 shrinking each worker, per-worker and total memory shown in the status bar (EN6), SC1 reporting memory with 5, 10 and 20 files open, M8 against VS Code |
 | EN6 and TR6 both change the engine start path | never concurrently; the second keeps the chokepoint on the pool's spawn, with TR6's tests in its acceptance |
 | The scale fixture is lost on a reboot, or timings are disturbed by other agents' load | copies only, never the original; recreating it waits for the overseer; the machine-wide timing lock; load average recorded beside every timing; SC1 and the batch re-measure on a quiet machine |
+| Gates slow down and time out when many run side by side (load 60–100) | at most two heavy gates at once through the gate slots; `ok(retried)` reports a check that failed once; a stage that fails under load and passes alone is reported, not chased; FX9 restructures the stub suite; the end batch re-measures timings on a quiet machine |
+| The GUI theme designer on main shows the terminal rendition until TH15 lands | it is not released before TH15; the hand check of the designer waits for TH15 |
+| A wrong byte in the disk image's layout file fails silently (Finder shows a plain window) | DM1's independent reader, DM3's read-back inside the build, DM4's separate re-check, and the owner's look, since no agent opens Finder |
+| Recovery without a save prompt on quit loses work if a copy is not durable | TR15 flushes each copy to the disk before renaming it, restores after a simulated restart in its tests, and keeps the question on quit behind one setting |
+| An engine worker on the toolchain's shared runtime meets a changed or missing library | EN9 checks sizes and hashes before every start and falls back to the built-in engine with a one-time message |
 | Machine and owner safety | AGENT-RULES "Never" unchanged: no restart, shutdown, logout or sleep; no global input; hidden background instances; crash-dump guards; watch mode honoured |
 
 ---
 
 ## 8. Open points for Eric
 
-There are no open points. The owner answered the last three on 2026-11-12 and confirmed the first wave: every open
-tab keeps its worker (decision 32); no memory budget (33); search and picker inputs take text as typed (34); the
-first wave FE1, TR1, EN5, BP1, FE3 as written (35). Decisions 36 to 49, taken later, are in section 1.
+No open point blocks a package. To be put to the owner later:
+
+- **The defaults agents took**: every package lists the product-visible choices it made by the rule of section 5
+  ("Defaults taken, pending the owner's review" in its decision file). The owner said on 2026-11-13: "let's go
+  through the list after the first round of QA", so the overseer brings them to him through the choice UI after the
+  end batch's first QA round, with what QA found.
+- **LeAnTeX's publication**: after the end-of-round review (decision 28).
+- **By eye**: LG1's small icon sizes (the turnstile's stroke, 77 pixels of the 1,024-pixel canvas, is 1.2 and 2.4 pixels
+  wide at 16 and 32 pixels); the
+  disk-image window (DM4's hand check); the dark graph colours of the stats page's shared tokens (BP11).
+- **The hand-test list** at the end of the round; installs only on his request.
+- **After the round**: the release-rights audit.
 
 ---
 
@@ -1904,14 +1918,21 @@ first wave FE1, TR1, EN5, BP1, FE3 as written (35). Decisions 36 to 49, taken la
 
 - `docs/research/round7/SCALE-PNT.md` is on main; section 3.8 uses its ids (SCALE-PNT-1 to -12) and wording, with
   evidence under `docs/research/round7/s1/`.
+- The design records of the additions are on main: `docs/research/round7/THEME-DESIGNER.md` (with the chosen
+  mock-up in `docs/research/round7/theme-designer/`), `STATS-PAGE.md` and `DMG-WINDOW.md`.
 - The Library licence follow-up is in section 3.6 and the LB specs.
 - Every number in the M-table's "today" column comes from the research documents (round 6 R, F-7, PERF-PARITY,
-  SCALE-PNT); none was re-measured for this plan.
-- LeAnTeX: TX2 is done (head `029de81`) and covered the layout scope of TX3 (section 3.5); the notices check of TX3
-  is carried by TX5. The publication question is open; the repository stays private until the owner answers.
-- Merged so far: in IDEiL, FE1, FE4, FE5, TR1, TR2, TR3, TR4, BP1 and BP2; in the LeAnTeX repository, TX1. Each has a
-  status file `docs/status/WP7-<ID>.md` and the marker `/tmp/ideil-merged/<ID>`. FE5 did not apply the wheel choices
-  of decision 48 and TR3 did not apply decision 47's decoding and status messages; FU1 (section 3.11) does, so
-  nothing of FU1 is covered by FE15.
+  SCALE-PNT); the figures measured since are in section 6 with their status files and loads.
+- LeAnTeX: TX1, TX2 and TX5 are merged in its repository (head `370b7f8`), TX3's scope was covered by TX2 and TX5;
+  the repository stays private until the owner decides after the end-of-round review.
+- **Merged on main** (each with `docs/status/WP7-<ID>.md` and the marker `/tmp/ideil-merged/<ID>`; main `985659ae`
+  when this was written): FE1–FE15, FE9b, FU1; TR1–TR11, TR14, TR4b; EN1, EN2, EN3, EN5, EN5b, EN6, EN7, EN8, EN9;
+  BP1, BP2, BP3, BP8, BP9, BP10, BP11, BP13, BP16; TX1, TX2, TX3 (by TX2), TX5, TX9; LB1, LB3; PV1, PV3, PV5; TH1,
+  TH2, TH3, TH4, TH13, TH14, TH5, TH5b, TH6; LG1; FX1, FX2, FX4, FX5, FX6, FX7; DOC1, DOC2, DOC3.
+- **Running**: BP4, TX4, FE13b, TH15, FX9, DOC4.
+- **Queued**, by dependency and the cap: TR15, TH16, TH7, LB2, BP7, TR12, FX3, FX8, PV4, EN4, FE16, DM1, DM2, TR13,
+  TH8, FE17, then TH9, TH12, TH10, BP5, BP6, TX6, TX7, PV2, LB4, DM3, DM4; then the end batch (section 3.9), its
+  fix packages, TX8, CL1, CL2, CL3. Dropped: TH17 (decision 81); the stats discovery's BP12, BP14, BP15.
 - The test projects `/tmp/rok5`, `/tmp/noper5`, `/tmp/pnt7` and `/tmp/ideil-preflight-mathlib` are recreated from
-  `docs/PLAN-6.md` "Test projects" (and `SCALE-PNT.md` §1 for `/tmp/pnt7`); a restart wipes them.
+  `docs/PLAN-6.md` "Test projects" (and `SCALE-PNT.md` §1 for `/tmp/pnt7`); a restart wipes them. The two blueprint
+  sites are at verso-blueprint `2aabae89` since BP13.
