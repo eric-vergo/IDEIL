@@ -111,8 +111,14 @@ def bench : IO Unit := do
     for j in [Jump.cEnd, .goLine, .thumb] do
       IO.println s!"{n} lines, {j.name}: {(← jumpTimes s j 5) / 1000} µs median of 5"
     let (s1, _) ← jumpFrame s .cEnd
-    let (_, _, t) ← catchUp s1
+    let (s2, _, t) ← catchUp s1
     IO.println s!"{n} lines: the catch-up task {t / 1000000} ms"
+    -- keystrokes at the end before the catch-up's answer and after it
+    let p : Pos := ⟨s1.buf.lines.size - 2, 0⟩
+    IO.println (LargeFileKeys.report s!"{n} lines, keys at the end before the catch-up"
+      (← LargeFileKeys.keysOn (s1.setBuf (s1.buf.setCursor p)).prepareFrame 20))
+    IO.println (LargeFileKeys.report s!"{n} lines, keys at the end after the catch-up"
+      (← LargeFileKeys.keysOn (s2.setBuf (s2.buf.setCursor p)).prepareFrame 20))
   if let some dir ← IO.getEnv "IDEIL_FAR_JUMP_CORPUS" then guessStats dir
 
 where

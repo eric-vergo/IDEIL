@@ -56,9 +56,8 @@ def answerDoc (now : Nat) (a : LexAhead.Answer) (d : EditorDoc) : EditorDoc × O
     ({ d with hl := d.hl.adopt a.hl, math := { math with provSpans := #[], provStarts := #[] } },
       none)
   else if !d.hl.wants then (d, none) else
-  match LexAhead.rebase a d.hl d.math.kind with
-  | some seed => ({ d with lexAhead? := some (d.hl.gen, now) }, some (.lexAhead d.doc.path seed))
-  | none => (d, none)
+  ({ d with lexAhead? := some (d.hl.gen, now) },
+    some (.lexAhead d.doc.path (LexAhead.rebase a d.hl d.math.kind)))
 
 /-- The catch-up answer `a` for the tab of `path` arrived (`AppMsg.lexAhead`): applied to that tab
 when it waits for this version (`answerDoc`); an answer nobody waits for is dropped. -/

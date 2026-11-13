@@ -579,7 +579,13 @@ def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
       | some df => if fresh then (Ideil.Core.LineDiff.of old lines).pre else min df.pre m
       | none => (Ideil.Core.LineDiff.of old lines).pre
     let a := if old.size == lines.size && d == m then c.valid else min d c.valid
-    c := { c.truncate a with gen, snap := lines }
+    -- the guessed window keeps the lines above the first changed one (`d`), now for `gen`
+    let keep := if c.provGen == c.gen && !fresh && d ≥ c.provFrom then d - c.provFrom else 0
+    let c' := if keep == 0 then { c with provSpans := #[], provStarts := #[] } else
+      { c with provSpans := c.provSpans.extract 0 (min keep c.provSpans.size),
+               provStarts := c.provStarts.extract 0 (min (keep + 1) c.provStarts.size),
+               provGen := gen }
+    c := { c'.truncate a with gen, snap := lines }
   if c.starts.isEmpty then c := { c with starts := #[MState.init kind] }
   let stop := min (upTo + 1) lines.size
   -- (a frame's `budget`: lines farther down are shown from the guessed window, `Cache.view`)

@@ -68,14 +68,13 @@ instance : Repr Answer := ⟨fun a _ => s!"LexAhead.Answer (gen {a.gen}, {a.hl.v
 /-- The catch-up itself (pure; run in the task): the seed's highlight cache brought to `lines`
 (through `diff?`) and lexed to the end, then the math spans scanned to the end from those states. -/
 def run (s : Seed) : Answer :=
-  let hl0 := match s.diff? with
-    | some d => s.hl.invalidateFrom s.lines (some d)
-    | none => s.hl
+  -- (without a known change and with another text, `invalidateFrom` compares the lines here)
+  let hl0 := s.hl.invalidateFrom s.lines s.diff?
   let hl := hl0.ensure s.lines s.lines.size
   let math := if s.kind == .none then s.math else
     -- the math cache's change since its own generation: the seed's log, then the step above
     let d? := match s.diff? with
-      | none => s.hl.diffSince s.math.gen
+      | none => if Ideil.Core.sameLines s.hl.snap s.lines then s.hl.diffSince s.math.gen else none
       | some d => (s.hl.diffSince s.math.gen).map fun d₀ =>
           d₀.andThen d s.hl.snap.size s.lines.size
     -- (its `gen` is the answer's version number: the reducer compares it with the tab's)
@@ -83,12 +82,11 @@ def run (s : Seed) : Answer :=
   { gen := s.gen, hl, math, work := hl.lastLexed + (math.valid - min math.valid s.math.valid) }
 
 /-- The seed of the next task when the tab's text moved on from the answer's version to the
-cache `cur` describes (version `cur.gen`, `cur.diffSince a.gen` away): none when the log no longer
-holds that change (the next task starts from the tab's own caches). -/
-def rebase (a : Answer) (cur : HighlightCache) (kind : MathScan.DocLang) : Option Seed :=
-  (cur.diffSince a.gen).map fun d =>
-    -- the answer's caches describe version `a.gen`: numbered so, the change above applies to them
-    { hl := { a.hl with gen := a.gen, log := cur.log }, math := a.math, kind, lines := cur.snap,
-      gen := cur.gen, diff? := some d }
+cache `cur` describes (version `cur.gen`): the change is `cur.diffSince a.gen` while the log holds
+it, else found by the task's own comparison of the two texts. -/
+def rebase (a : Answer) (cur : HighlightCache) (kind : MathScan.DocLang) : Seed :=
+  -- the answer's caches describe version `a.gen`: numbered so, the change applies to them
+  { hl := { a.hl with gen := a.gen, log := cur.log }, math := a.math, kind, lines := cur.snap,
+    gen := cur.gen, diff? := cur.diffSince a.gen }
 
 end Ideil.UI.LexAhead

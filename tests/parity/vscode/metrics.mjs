@@ -330,8 +330,8 @@ async function waitLineFrom(s, from, timeoutMs = 20000) {
 }
 
 // Far jumps in the 500,001-line file (M6, FX7): C-End (Cmd-Down), Go to Line 375000 (Ctrl-G),
-// and a press nine tenths down the vertical scroll bar, each from the top; the time from the
-// input to the first frame that shows the lines there.
+// and the vertical scroll bar's slider dragged past the end of its track, each from the top; the
+// time from the input (the drag's move) to the first frame that shows the lines there.
 async function farJumps(o, s, res) {
   step('M6 far jumps');
   const runs = { cEnd: [], goLine: [], thumb: [] };
@@ -347,20 +347,23 @@ async function farJumps(o, s, res) {
     runs.goLine.push(f ? Math.round(f - t) : null);
     await d.key(s, 'Meta+ArrowUp'); await sleep(800);
     const at = await d.inPage(s, () => {
-      const b = document.querySelector('.editor-group-container.active .monaco-editor .scrollbar.vertical')
-        .getBoundingClientRect();
-      return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height * 0.9) };
+      const sb = document.querySelector('.editor-group-container.active .monaco-editor .scrollbar.vertical');
+      const b = sb.getBoundingClientRect(); const sl = sb.querySelector('.slider').getBoundingClientRect();
+      return { x: Math.round(b.left + b.width / 2), y: Math.round(sl.top + sl.height / 2), end: Math.round(b.bottom + 40) };
     });
-    t = now();
+    await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
     await s.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount: 1 });
-    await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount: 1 });
-    f = await waitLineFrom(s, 400000);
+    await sleep(200);
+    t = now();
+    await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.end, button: 'left', buttons: 1 });
+    f = await waitLineFrom(s, 499000);
+    await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.end, button: 'left', clickCount: 1 });
     runs.thumb.push(f ? Math.round(f - t) : null);
   }
   await d.key(s, 'Meta+ArrowUp'); await sleep(500);
   res.M6far = { cEnd: { runs: runs.cEnd, ...stats(runs.cEnd) }, goLine: { runs: runs.goLine, ...stats(runs.goLine) },
     thumb: { runs: runs.thumb, ...stats(runs.thumb) },
-    method: 'CDP keys (Cmd-Down; Ctrl-G 375000 Enter) and a CDP press nine tenths down the vertical scroll bar, each from the top; input to the first requestAnimationFrame whose view lines show the target lines',
+    method: 'CDP keys (Cmd-Down; Ctrl-G 375000 Enter) and a CDP drag of the vertical scroll bar slider past the end of its track, each from the top; input to the first requestAnimationFrame whose view lines show the target lines',
     sees: 'VS Code with its large-file optimisations (no tokenisation over 300k lines): the jump and the first frame of the new lines',
     blind: 'the frame after that one (presentation); colours (VS Code shows the file uncoloured)' };
 }
