@@ -36,6 +36,16 @@ Spec: `docs/PLAN-7.md` §3.3 EN8 (SCALE-PNT-4).
   checked (the wait message shown, then the full list); 0 missing, 0 extra against `scripts/ilean-refs.py`.
 - `.ilean` part: 74–127 ms for these declarations (load 60–80).
 
-## Remaining
+## Gate
 
-- `qa.sh --quick` (running), merge of main.
+- `61c58e6b`: runtime IO through `Ideil.Rt.IO.readBytes` and `ConfigDir.canonical` (the purity gate).
+- `4d502eba`: main `9bc7c18c` merged (conflicts only in the ledgers: both sides kept; `NonLean.lean` and the API
+  pages regenerated).
+- `qa.sh --quick` on the merged tree (load 50–140): every stage ok except `engine-unit` and `pty`, both cut by
+  their stage time limits (124) under load; `engine-unit` alone: 354 passed, 0 failed; `pty` alone: see the
+  hand-back.
+
+## Not run
+
+`bash scripts/accept.sh` (the round's batch runs it), the pty stress test (`--quick` skips it), timing on a quiet
+machine (the `.ilean` numbers are at load 60–80).
