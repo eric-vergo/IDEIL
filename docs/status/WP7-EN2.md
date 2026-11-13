@@ -61,3 +61,17 @@ the owner's decision 75: older toolchains get the LSP engine too).
 
 Scratch: the QA and suite logs `/tmp/en2-qa1.log`, `/tmp/en2-qa2.log`, `/tmp/en2-engine-suite.log`,
 `/tmp/en2-lane2-*.log`; everything else removed (fixture copies, parent worktree).
+
+## Landing round 1
+
+- [x] Main `980cc6b8` (FE9) merged: conflicts in `docs/qa/BUGS.md` and `manual/coverage.tsv`, both
+      append-only; both sides' blocks kept (EN2's, then FE9's). Purity chapter and API pages unchanged
+      after regeneration. `lake build --wfail` with every executable: 949 jobs, ok.
+- [x] Own tests after the merge: lanes beam436 15/0, oldtclsp 18/0, oldtc48 12/0; `ideil-fuzz --target
+      lsp-frames` FUZZ PASS; unit 1073/0; engine-unit 440/0 (`--external` 63/0).
+- [x] `qa.sh --quick` (slot held, load 27-32): every stage ok except `engine-unit=FAIL(124)` (its 120 s
+      limit, also on the alone-retry at that load). Re-run alone inside a slot: 440/0 in 52 s (load 20).
+      The external checks take 9.7 s of the stage.
+
+Scratch: `/tmp/en2-qa3.log`, `/tmp/en2-lane3-*.log`, `/tmp/en2-unit3.log`, `/tmp/en2-eunit{3,4,5}.log`,
+`/tmp/en2-build3.log`.
