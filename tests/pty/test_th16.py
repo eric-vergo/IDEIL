@@ -194,10 +194,9 @@ class TermColorsTest(unittest.TestCase):
         self.assertLess(ms - mo, LIMIT, "silent %s vs off %s" % (silent, off))
 
     # -- never typed text ---------------------------------------------------
-    def inject_everywhere(self, a, cuts_list):
-        """Answers written to IDEiL in the editor, the Go to Line box, the find widget and the
-        terminal panel, cut at each of `cuts_list`, with typing before and after."""
-        data = answers()
+    def inject_everywhere(self, a, cuts_list, data):
+        """Answers `data` written to IDEiL in the editor, the Go to Line box, the find widget and
+        the terminal panel, cut at each of `cuts_list`, with typing before and after."""
         cuts = iter(cuts_list * 4)
         # the editor: typed text around an answer
         a.send_keys("ab")
@@ -232,6 +231,12 @@ class TermColorsTest(unittest.TestCase):
         a.wait_until(lambda x: any(r.rstrip() == "$ echo hi" for r in x.text().split("\n")),
                      "the echo command alone")
         assert_no_leak(self, a, "terminal panel")
+        # and the whole answer at last, the attributes answer included
+        a.send_answer(answers())
+        a.send_keys("echo ok<Enter>")
+        a.wait_until(lambda x: any(r.rstrip() == "$ echo ok" for r in x.text().split("\n")),
+                     "the second echo command alone")
+        assert_no_leak(self, a, "terminal panel, whole answer")
 
     def shell_env(self):
         """An isolated zsh for the terminal panel (as scenario 61)."""
@@ -241,18 +246,20 @@ class TermColorsTest(unittest.TestCase):
 
     def test_never_typed_silent_then_late(self):
         """A terminal that does not answer in time: late answers, whole and in pieces split
-        anywhere (right after ESC ], inside the digits, between ESC and \\), never typed."""
+        anywhere (right after ESC ], inside the digits, between ESC and \\), never typed. The
+        colour answers come first; the attributes answer, which a terminal sends last, at the end.
+        """
         a = self.start(env=self.shell_env(), answer="never")
         time.sleep(LIMIT + 0.2)  # past the window
-        cut_sets = [[], [2], [4, 13, 30], [len(b"\x1b]10;rgb:d0d0/d0d0/d0d0\x1b")]]
-        self.inject_everywhere(a, cut_sets)
+        cut_sets = [[], [2], [4, 13, 30], [len(b"\x1b]10;rgb:d0d0/d0d0/d0d0\x1b"), 27, 52]]
+        self.inject_everywhere(a, cut_sets, answers()[: -len(b"\x1b[?62;22c")])
 
     def test_never_typed_after_answer(self):
         """A terminal that answered in time: more answers later, in pieces, never typed."""
         a = self.start(env=self.shell_env(), answer="now", pieces=5)
         self.assertTrue(a.answered.wait(10))
         cut_sets = [[3], [7, 9], [5, 20, 44], [len(b"\x1b]10;rgb:d0d0/d0d0/d0d0\x1b")]]
-        self.inject_everywhere(a, cut_sets)
+        self.inject_everywhere(a, cut_sets, answers())
 
     def test_answer_split_while_starting(self):
         """An answer in pieces 80 ms apart (longer than the read timeout) right at start-up."""
