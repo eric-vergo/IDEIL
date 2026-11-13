@@ -20,10 +20,25 @@ FE13, LB3 merged). Model: Opus. Spec: the task brief; decisions 78 and 85. Decis
 | Step | Commit | What |
 |---|---|---|
 | 0 | `5f11c857` | the `scrollobs` session, three runs, the observation record |
-| 1 | (this commit) | sash drags from the press point (`State.pressPt?`), panel a third of the window; `PointLayout` checks (`sashFromPress`, `panelThird`); `IDEIL_SCROLL_ONLY` |
+| 1 | `48b324a4` | sash drags from the press point (`State.pressPt?`), panel a third of the window; `PointLayout` checks |
+| 2-3 | `…`, `b98e3d77` | the row a view cuts at rest (editor, diff, preview, infoview tiles' `tail`; tree; panel lists; Welcome), the ends, the editor's reveal on a press, the Welcome page as one page, the infoview's position kept |
+| 4 | (completion commit) | the completion list by points |
+| 5 | `03d68432` | docs, FEATURES, BUGS (QA10-FE13b01), ledger, API pages |
+| 6 | `3a4d2613` | main `985659ae` merged (PURITY row and Non-Lean chapter regenerated) |
+| 7 | `66028ea0` | a frame whose tiles are all drawn by ops keeps one empty tile (found in the golden shots) |
+| 8 | `70a37c4d` | goldens and digests re-baselined once |
 
-## Evidence so far
+## Evidence
 
-- `IDEIL_SCROLL_ONLY=1 ideil-gui-test`: 100 passed, 0 failed. Planted faults (the drag from the sash's
-  position, the old 10-row panel): 12 checks fail, among them all four `pressed anywhere on it` checks and both
-  panel-height checks; restored.
+- `ideil-gui-test` on the merged head: 4154 passed; the two failures were timing checks under load 28-41
+  (`R6M2 timing`, `large file: Document.load …`), unrelated.
+- Planted faults (each reverted): the sash drag from the sash's position and the old 10-row panel (12 checks
+  fail); the tiles' tail 0, the editor's reveal off, the tree's tail 0, the panel lists' rows after, the
+  suggest list's offset in the hit map (10 checks fail); the Welcome margin kept fixed (1 check fails).
+- Goldens: `gui-regress.sh --no-idle --flow golden` after the re-baseline: PASS, all ten at 0 px.
+
+## Not done
+
+The build output and the Library list are still by rows; the feel runner's M2 rows for the completion list,
+the build output and the Library list are not added (the completion list's M2 figures are stub checks). See
+the decision file §6.
