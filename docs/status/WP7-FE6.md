@@ -25,6 +25,16 @@ The pre-change binary for A/B runs: `.lake/build/bin/ideil-gui-before` (built fr
 | 1–2 | `bbd6cdad` | pace, poll at the step's start, `tickPlan` |
 | 3 | `ddfea0c4` | critical kqueue timer on a frame grid (a plain sleep woke 1.3 ms late in a hidden instance: 105 frames/s); `FramePace` tests (all five loop checks fail with the poll after the reads and a wake forcing a frame) |
 
+## Verification so far
+
+- `ideil-gui-test`: 3264 passed, 0 failed (with main `e5c2be6d` merged); the five loop checks of `FramePace`
+  fail with the poll moved after the reads and a wake forcing a frame (mutation run, not committed).
+- Goldens: `bash scripts/gui-regress.sh <out> --no-idle` (watch mode honoured: the golden flow ran hidden
+  because FE3 held the GUI lock): all nine goldens 0 px, the other regress flows PASS.
+- `qa.sh --quick` run 1 at load 80–95: style (4 lines of mine, fixed), and timing / timeout stages under load
+  (unit's `50k first frame < 150 ms` and `2 MB paste < 1 s`, gui-test, engine-unit, pty timeouts); re-run at a
+  lower load pending.
+
 ## Coordination
 
 - `IdeilGui/Backend.lean` (one field, `gatherInput`) and `IdeilGui/Raylib.lean` (one extern, one field): FE11's
