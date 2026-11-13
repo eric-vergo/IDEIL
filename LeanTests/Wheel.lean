@@ -77,8 +77,8 @@ def pure (check : Check) : IO Unit := do
     (r10 * lineU + a10 == pt 500 && r10 == 27) s!"{r10} {a10}"
   -- a hundred 0.1-step precise events: 10 steps of GLFW = 100 points, not 300 lines
   let (rp, sp, ap) := feed (List.replicate 100 10) lineU
-  check "wheel: a hundred 0.1-step precise events travel 10 steps (100 pt), not 300 lines"
-    (rp * lineU + ap == pt 100 && rp == 6 && (through
+  check "wheel: a hundred 0.1-step precise events travel 10 steps (125 pt), not 300 lines"
+    (rp * lineU + ap == pt 125 && rp == 7 && (through
       (List.replicate 100 (wev 0 0 (amount := 10)))).physical == false)
     s!"{rp} {ap} {sp.take 20}"
   check "wheel: … and a slow stream moves at once, never backwards"
@@ -90,7 +90,7 @@ def pure (check : Check) : IO Unit := do
     (· > 0)
   let total := (swipe ++ tail).foldl (· + ·) 0
   let (rt, st, at_) := feed (swipe ++ tail) lineU
-  check "wheel: a trackpad swipe and its momentum tail travel their points exactly, monotone"
+  check "wheel: a trackpad swipe and its momentum tail travel 1.25 × their points, monotone"
     (rt * lineU + at_ == Int.ofNat (total * Wheel.preciseU) && st.all (· ≥ 0) &&
       (through ((swipe ++ tail).map fun a => wev 0 0 (amount := a))).physical == false)
     s!"{rt} {at_} total {total}"
@@ -103,10 +103,10 @@ def pure (check : Check) : IO Unit := do
     (w, rows + n)
   check "wheel: terminal rows: three notches down and one up are six rows (no drift)"
     (w.2 == 6 && w.1.acc == 0) s!"{w.2} {w.1.acc}"
-  -- a small event rounds to one row and carries the overshoot
+  -- a small event rounds to one row and carries the overshoot (2.4 trackpad points: 3 pt at 1.25)
   check "wheel: 3 pt from rest: one row, −15 pt carried; five more: no row; the seventh: one"
     (Wheel.advance 0 (pt 3) lineU == (1, -pt 15) &&
-      (feed (List.replicate 7 30) lineU).2.1 == [1, 0, 0, 0, 0, 0, 1]) ""
+      (feed (List.replicate 7 24) lineU).2.1 == [1, 0, 0, 0, 0, 0, 1]) ""
   let sums := (List.range 40).all fun i =>
     let acc : Int := Int.ofNat (i * 977 % 9000) - 4500
     let d : Int := Int.ofNat (i * 7919 % 31000) - 15500
@@ -285,11 +285,73 @@ def consumers (check : Check) : IO Unit := do
   check "wheel consumer web tab: the reducer leaves the page to the web view"
     (wt'.scrollLine == wt.scrollLine && wt'.scrollCol == wt.scrollCol) ""
 
+/-- Part 5: the owner's choices on the wheel — the group without the focus scrolls without
+taking it, Option is five times faster in the terminal too, a trackpad point is 1.25 points. -/
+def choices (check : Check) : IO Unit := do
+  -- two groups; the focused one (right) has a selection, the other (left) is scrolled by the wheel
+  let e := ResizeScroll.wide 1200 800 5 3
+  let g := (LeanTests.Support.evs e [.app (.command .splitEditor)]).1
+  let g := (g.setBuf ((Buffer.ofString ResizeScroll.wideText).setCursor ⟨5, 3⟩)).setAnchor
+    (some ⟨4, 1⟩)
+  let gl := layout g
+  let (c2, r2) := (gl.text2.x + 3, gl.text2.y + 2)
+  let otherTop (s : State) : Nat := s.swapped.scrollLine
+  let same (a b : State) : Bool :=
+    a.activeGroup == b.activeGroup && a.focus == b.focus && a.buf.cur == b.buf.cur &&
+      a.anchor == b.anchor && a.scrollLine == b.scrollLine &&
+      a.swapped.buf.cur == b.swapped.buf.cur && a.swapped.anchor == b.swapped.anchor
+  let g' := (LeanTests.Support.evs g (notches 3 c2 r2)).1
+  let rows : Int := Int.ofNat (otherTop g') - Int.ofNat (otherTop g)
+  check "wheel over the other group: it scrolls 3 × 50 pt, focus, caret and selection stay"
+    (gl.text2.w > 0 && same g g' && rows > 0 &&
+      g'.wheel.at? == some (.editor (1 - g.activeGroup)) &&
+      rows * g.wheelUnit + g'.wheel.acc == Int.ofNat (3 * Wheel.notchU))
+    s!"rows {rows} group {g.activeGroup}→{g'.activeGroup} focus {repr g'.focus} \
+      caret {caret g}→{caret g'}"
+  -- the focus elsewhere (the Explorer) stays there too
+  let gs := { g with focus := .sidebar }
+  let gs' := (LeanTests.Support.evs gs (notches 2 c2 r2)).1
+  check "wheel over the other group: the focus on another pane stays there"
+    (same gs gs' && otherTop gs' > otherTop gs) s!"{repr gs'.focus} {otherTop gs'}"
+  -- a press there still focuses it
+  let gp := (LeanTests.Support.evs g [.mouse { kind := .press, col := c2, row := r2 }]).1
+  check "a press in the other group still focuses it" (gp.activeGroup != g.activeGroup) ""
+  -- the terminal: Option-wheel five times faster, in the scrollback and the alternate screen
+  let t := (State.ofDoc { buf := Buffer.ofString ResizeScroll.wideText } 100 30).ensureVisible
+  let out : BuildData := { lines := #[] }
+  let b := { t with build := { t.build with visible := true, scroll := some 0, data := out },
+                    panel := { t.panel with tab := .terminal } }
+  let body := Terminal.bodyRect (layout b)
+  let big := String.join ((List.range 300).map fun i => s!"line {i}\r\n")
+  let vt := Vt.VtScreen.new body.w body.h |>.feed big.toUTF8
+  let tm := { b with term := { b.term with vt, alive := true } }
+  let tml := layout tm
+  let (tc, tr) := (tml.panel.x + 3, tml.panel.y + 3)
+  let plain := (LeanTests.Support.evs tm [wev tc tr (-1)]).1
+  let fast := (LeanTests.Support.evs tm [wev tc tr (-1) (alt := true)]).1
+  check "terminal: Option-wheel scrolls the scrollback five times as far (15 rows a notch)"
+    (plain.term.scroll == 3 && fast.term.scroll == 15) s!"{plain.term.scroll} {fast.term.scroll}"
+  let alt := { tm with term := { tm.term with vt := tm.term.vt.feed "\x1b[?1049h".toUTF8 } }
+  let (_, ca) := LeanTests.Support.evs alt [wev tc tr (-1) (alt := true)]
+  let up := Terminal.keyBytes alt.term .up {}
+  let sent := ca.foldl (init := 0) fun n c => match c with
+    | .io (.ptyInput _ k) => n + k.data.size / max up.size 1 | _ => n
+  check "terminal: … and in the alternate screen sends five times the keys (15 Up a notch)"
+    (sent == 15) s!"{sent}"
+  -- the trackpad: 1.25 points a point
+  check "trackpad: a precise delta of 1 point scrolls 1.25 points, 25 points 31.25"
+    (Wheel.distanceU 10 false false * 100 == 125 * Wheel.unitsPerPt &&
+      Wheel.distanceU 250 false false * 100 == 3125 * Wheel.unitsPerPt) ""
+  let (rp, _, ap) := feed (List.replicate 100 10) lineU
+  check "trackpad: a hundred 0.1-step precise events travel 10 steps = 125 pt"
+    (rp * lineU + ap == pt 125) s!"{rp} {ap}"
+
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
   pure check
   classifier check
   words check
   consumers check
+  choices check
 
 end WheelTests

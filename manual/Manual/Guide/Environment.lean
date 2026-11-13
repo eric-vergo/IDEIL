@@ -199,6 +199,11 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
     ({ref "own-source"}[Reading IDEiL's Own Source]).
 * * `IDEIL_GIT`
   * `off`: no git integration.
+* * `IDEIL_TRUST`
+  * Workspace trust: the file of trusted folders (one path per line; default `trust` in the
+    settings folder), or `off`. In a folder no line covers (restricted mode) git, Lake, the Lean
+    engine and blueprint builds do not run; the editor, the tree, search, Markdown, images and the
+    terminal work as always. Trust is off unless this names a file.
 * * `IDEIL_QUICKOPEN_IGNORED`
   * `show`: Go to File lists the files `.gitignore` ignores too.
 * * `IDEIL_SHELL`

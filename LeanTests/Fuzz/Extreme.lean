@@ -1,0 +1,132 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Lang.Lex
+import Ideil.Lang.MathScan
+import Ideil.Lang.TexUnicode
+import Ideil.UI.Markdown
+import Ideil.Core.Regex
+import Ideil.Project.Ignore
+import Ideil.Term.Vt
+import Ideil.Term.Input
+import Ideil.Edit.Diff
+import Ideil.Engine.Protocol
+import LeanTests.Fuzz.Harness
+
+/-!
+# Extreme inputs
+
+Inputs too large for the random targets, each run once and timed: deep nesting (a recursive
+parser's stack), long runs of one delimiter (a quadratic scan), many parameters, many stars.
+A case fails when it panics or takes longer than its limit; a stack overflow ends the process,
+which fails the stage too. The limits are far above the times measured on an idle machine, so
+that a loaded machine does not fail them; they catch a parser that has turned quadratic or
+exponential, not one that got a little slower.
+-/
+
+namespace LeanTests.Fuzz.Extreme
+
+open Ideil
+open LeanTests.Fuzz
+
+/-- `s` repeated `n` times. -/
+private def rep (s : String) (n : Nat) : String := String.join (List.replicate n s)
+
+/-- One extreme input: its name, the limit in ms, and the work (its result's size, so the
+work is not skipped). -/
+private structure Case where
+  /-- What is fed to what. -/
+  name : String
+  /-- The longest it may take (ms). -/
+  limitMs : Nat := 5000
+  /-- A known defect not fixed yet (its row in `docs/qa/BUGS.md`): over the limit, the case is
+  reported and not failed; within it, the run says that it passes now. -/
+  knownOpen : Option String := none
+  /-- The work. -/
+  run : Unit → Nat
+
+/-- The cases. -/
+private def cases : List Case := [
+  { name := "Lean lexer: 100,000 nested `/-`", run := fun _ =>
+      (Lang.Lex.scanLine .normal (rep "/-" 100000)).1.size },
+  { name := "Lean lexer: a 1 MB string literal line", run := fun _ =>
+      (Lang.Lex.scanLine .normal ("\"" ++ rep "a\\\"" 300000)).1.size },
+  { name := "math scanner: 100,000 `$`", run := fun _ =>
+      (Lang.MathScan.scanLines .markdown #[rep "$" 100000]).size },
+  { name := "math scanner: 20,000 lines of `$$`", run := fun _ =>
+      (Lang.MathScan.scanLines .markdown (Array.replicate 20000 "$$")).size },
+  { name := "TeX approximation: 100,000 nested braces", run := fun _ =>
+      (Lang.TexUnicode.approx (rep "{" 100000 ++ "x" ++ rep "}" 100000)).length },
+  { name := "TeX approximation: 8,000 nested `\\frac{`", limitMs := 50,
+    knownOpen := some "QA10-TR10-03", run := fun _ =>
+      (Lang.TexUnicode.approx (rep "\\frac{" 8000)).length },
+  { name := "Markdown: 100,000 nested `>`", run := fun _ =>
+      (UI.Markdown.parse #[rep ">" 100000 ++ " x"]).size },
+  { name := "Markdown: 2,000 list levels", run := fun _ =>
+      (UI.Markdown.parse ((Array.range 2000).map fun i => rep " " i ++ "- x")).size },
+  { name := "Markdown: 100,000 `*`, `_` and backticks inline", run := fun _ =>
+      (UI.Markdown.parse #[rep "*_`a" 25000]).size },
+  { name := "Markdown: 3,000 `[` inline", limitMs := 50, knownOpen := some "QA10-TR10-02",
+    run := fun _ => (UI.Markdown.parse #[rep "[" 3000]).size },
+  { name := "Markdown: 1,000 `<a` inline", limitMs := 50, knownOpen := some "QA10-TR10-02",
+    run := fun _ => (UI.Markdown.parse #[rep "<a" 1000]).size },
+  { name := "entities: 100,000 `&#`", run := fun _ =>
+      (UI.Markdown.decodeEntities (rep "&#" 100000)).length },
+  { name := "regex: nesting 10,000 compiles", run := fun _ =>
+      match Core.Regex.compile (rep "(" 10000 ++ "a" ++ rep ")" 10000) true with
+      | .ok _ => 1 | .error _ => 0 },
+  { name := "regex: nesting 100,000 is refused", run := fun _ =>
+      match Core.Regex.compile (rep "(" 100000 ++ "a" ++ rep ")" 100000) true with
+      | .ok _ => 1 | .error _ => 0 },
+  { name := "regex: `(a*)*b` on 100,000 `a`", run := fun _ =>
+      match Core.Regex.compile "(a*)*b" true with
+      | .ok re => (Core.Regex.allMatches re (rep "a" 100000)).size
+      | .error _ => 0 },
+  { name := "glob: 20 stars against 40 characters", run := fun _ =>
+      if Project.Ignore.globName (rep "*a" 20 ++ "*b").toList (rep "a" 40).toList then 1 else 0 },
+  { name := "terminal: a CSI with 100,000 parameters", run := fun _ =>
+      ((Term.Vt.VtScreen.new 80 24).feed ("\x1b[" ++ rep "1;" 100000 ++ "m").toUTF8).cols },
+  { name := "terminal: an OSC of 1 MB", run := fun _ =>
+      ((Term.Vt.VtScreen.new 80 24).feed ("\x1b]0;" ++ rep "x" 1000000 ++ "\x07").toUTF8).cols },
+  { name := "terminal: 1 MB of wide characters", run := fun _ =>
+      ((Term.Vt.VtScreen.new 80 24).feed (rep "中" 300000).toUTF8).cols },
+  { name := "input decoder: 100,000 ESC", run := fun _ =>
+      (Term.Input.decodeStringEv (rep "\x1b" 100000)).size },
+  { name := "input decoder: an unterminated paste of 1 MB", run := fun _ =>
+      (Term.Input.decodeStringEv ("\x1b[200~" ++ rep "x" 1000000)).size },
+  { name := "diff: 3,000 against 3,000 distinct lines", run := fun _ =>
+      (Edit.Diff.diffWith ((Array.range 3000).map toString)
+        ((Array.range 3000).map (s!"x{·}"))).rows.size },
+  { name := "import key: 100,000 nested `/-`", run := fun _ =>
+      (Engine.Protocol.importKey (rep "/-" 100000)).length }]
+
+/-- Run every case; the number that failed (each printed as `FAIL: extreme …`). -/
+def run : IO Nat := do
+  let mut failed := 0
+  for c in cases do
+    let buf ← IO.mkRef ({} : IO.FS.Stream.Buffer)
+    let old ← IO.setStderr (IO.FS.Stream.ofBuffer buf)
+    let t0 ← IO.monoMsNow
+    let n ← IO.lazyPure c.run
+    let ms := (← IO.monoMsNow) - t0
+    let _ ← IO.setStderr old
+    let err := (← buf.get).data
+    if err.size > 0 then
+      failed := failed + 1
+      IO.println s!"FAIL: extreme {c.name}: panic: {(text (err.extract 0 300)).trimAscii}"
+    else if ms > c.limitMs then
+      match c.knownOpen with
+      | some bug =>
+        IO.println s!"extreme {c.name}: {ms} ms (limit {c.limitMs} ms; known open: {bug})"
+      | none =>
+        failed := failed + 1
+        IO.println s!"FAIL: extreme {c.name}: {ms} ms (limit {c.limitMs} ms)"
+    else
+      let note := match c.knownOpen with
+        | some bug => s!"; {bug} passes now: remove its known-open mark"
+        | none => ""
+      IO.println s!"extreme {c.name}: {ms} ms ({n}){note}"
+  return failed
+
+end LeanTests.Fuzz.Extreme

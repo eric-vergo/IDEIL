@@ -230,6 +230,13 @@ lean_exe «ideil-kernel-test» where
 lean_exe «ideil-rt-test» where
   root := `LeanTests.Rt
 
+-- TR10 begin
+/-- Random inputs for the parsers and pure helpers, with oracles, shrinking and stored regression
+cases (`LeanTests/Fuzz/`); the `fuzz` stage of `scripts/qa.sh`. -/
+lean_exe «ideil-fuzz» where
+  root := `LeanTests.FuzzMain
+
+-- TR10 end
 /-- The Lean IR interpreter, tested differentially against `Environment.evalConst`. -/
 lean_exe «ideil-interp-test» where
   root := `LeanTests.Interp
@@ -472,6 +479,13 @@ macro "test_libs " rows:testLibRow* : command => do
     | _ => Macro.throwUnsupported
   return ⟨mkNullNode cmds⟩
 
+-- TR10 begin
+/-- The fuzz harness and targets, built for `ideil-fuzz`. -/
+lean_lib FuzzTests where
+  roots := #[`LeanTests.FuzzMain]
+  globs := #[.submodules `LeanTests.Fuzz]
+
+-- TR10 end
 -- The test modules that `ideil-gui-test` runs, one library per row; a library's name only has to
 -- be unique.
 test_libs
@@ -540,6 +554,9 @@ test_libs
   -- TR4 begin
   | LocalHardeningTests LocalHardening  -- a child's long line, an LSP header, controls, recovery
   -- TR4 end
+  -- TR6 begin
+  | WorkspaceTrustTests WorkspaceTrust  -- what an opened folder may make IDEiL run
+  -- TR6 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
@@ -547,3 +564,6 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- TX9 begin
+  | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
+  -- TX9 end
