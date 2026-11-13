@@ -934,6 +934,16 @@ def run (ck : Check) : IO Unit := do
   runTests ck ps (ps ++ ws) "" full
   runAcceptance ck ps
   runTests ck ws #[] ", whole windows" full
+  -- the hand-made theme whose keyword colours are the editor text's: substitution and
+  -- perturbation hold on it too (the colour-equality branch failed both)
+  let kw := #[ThemeSlot.FrontEnd.gui, .terminal].map fun fe =>
+    let p := probe fe "workbench" .workbench "keywordAsText" keywordAsText
+      (built (Scene.get .workbench) fe)
+    { p with key := "keywordAsText" }
+  ckList ck "TH14 8.2.4: substitution holds on a theme whose keywords are coloured as the text"
+    (over kw substitutionFailures)
+  ckList ck "TH14 8.2.2: perturbation holds on a theme whose keywords are coloured as the text"
+    (over kw perturbationFailures)
   if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then runTiming ck
 
 end ThProv
