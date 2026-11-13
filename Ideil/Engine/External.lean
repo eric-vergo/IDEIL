@@ -7,6 +7,7 @@ import Std.Data.HashMap
 import Ideil.Engine.Types
 import Ideil.Engine.Client
 import Ideil.Rt.IO
+import Ideil.Engine.External.Limits
 
 /-!
 # External engine
@@ -37,9 +38,12 @@ when the server says the document changed meanwhile (`contentModified`). A dead 
 nothing: its exit is reported through `status.lastError` and pending requests fail at once;
 `restart` respawns it.
 
-A file worker that is killed (by the system, or a crash Lean's watchdog does not see) leaves no
-error and no notification: the server keeps the requests for that document and never answers
-them. A request made with `recover := true` that reaches its deadline therefore re-sends its
+A file worker that crashes is reported by the server with a `fatalError` progress: the document
+is marked `crashed`, one note says so (`Limits.workerCrashed`), and the next edit (or a request
+made with `recover`) sends the document again, which starts a new worker; the server itself keeps
+running, so this is no engine error. A file worker that is killed (by the system, or a crash Lean's
+watchdog does not see) leaves no error and no notification: the server keeps the requests for that
+document and never answers them. A request made with `recover := true` that reaches its deadline therefore re-sends its
 document (`resend`: the same text as a new version), which makes the server start a new worker;
 at most once per `recoverEveryMs`.
 
@@ -202,6 +206,9 @@ structure State where
   /-- One-shot notes for the message line (a feature switched off), handed out one at a time by
   `status`. -/
   notes : IO.Ref (Array String)
+  /-- The methods whose request crashed the server's worker for a file: their features are off
+  until `restart` (`Ideil.Engine.External.Nav`). -/
+  crashOff : IO.Ref (Array String)
 
 /-- The current document. -/
 def currentDoc? (st : State) : IO (Option DocInfo) := do
@@ -326,10 +333,6 @@ def DocInfo.withDiagnostics (d : DocInfo) (p : PublishDiagnosticsParams) : DocIn
 def handleDiagnostics (st : State) (p : PublishDiagnosticsParams) : IO Unit :=
   modifyDoc st p.uri (·.withDiagnostics p)
 
-/-- `lastError` while the server's file worker is crashed (a `fatalError` progress). -/
-def workerCrashedMsg : String :=
-  "Lean worker crashed (likely a stack overflow or a bug)"
-
 /-- A `$/lean/fileProgress` notification by the fields IDEiL reads: the document, its version,
 whether a range has kind `fatalError`, and the first range's start line (`none`: nothing is being
 processed). -/
@@ -338,15 +341,15 @@ def handleProgressOf (st : State) (uri : String) (version? : Option Nat) (fatal 
   let some d := (← st.docs.get)[uri]? | return
   let isCurrent := (← st.current.get) == some uri
   -- The server's watchdog reports a crashed `lean --worker` as one `fatalError` range (and
-  -- restarts the worker only on the next `didChange`). Surface it as an error instead of
-  -- "busy" forever; any version.
+  -- restarts the worker only on the next `didChange`). The server runs on: one note says what
+  -- happened (the server's own diagnostic stays on the file), and the document is no longer
+  -- "busy"; any version.
   if fatal then
-    if isCurrent then st.lastError.set (some workerCrashedMsg)
+    if isCurrent && !d.crashed then
+      st.notes.modify (·.push (Limits.workerCrashed st.cfg.toolchain st.cfg.label))
     modifyDoc st uri fun d => { d with busy := false, progressLine := none, crashed := true }
     return
   if version?.getD d.version != d.version then return
-  -- normal progress after a crash: the respawned worker is running again
-  if isCurrent && (← st.lastError.get) == some workerCrashedMsg then st.lastError.set none
   modifyDoc st uri fun d => { d with busy := first?.isSome, progressLine := first? }
 
 /-- Folds a parsed `$/lean/fileProgress` into the state (`handleProgressOf`). -/
@@ -697,6 +700,8 @@ def shutdown (st : State) : IO Unit := do
 forgotten: the editor re-opens a document when it is shown). -/
 def restart (st : State) : IO Unit := do
   st.lastError.set none
+  -- the features a crash switched off are asked again
+  st.crashOff.set #[]
   spawn st
   let cur? ← currentDoc? st
   st.docs.set {}
@@ -781,6 +786,7 @@ def State.new (cfg : Config) : IO State :=
     caps := ← IO.mkRef .null
     off := ← IO.mkRef #[]
     notes := ← IO.mkRef #[]
+    crashOff := ← IO.mkRef #[]
   }
 
 /-- Starts the server for `cfg` (waiting up to `Config.initTimeoutMs` for the handshake) and
