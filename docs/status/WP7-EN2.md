@@ -48,6 +48,16 @@ the owner's decision 75: older toolchains get the LSP engine too).
       column), BUGS (QA10-TR10-01 fixed, QA10-EN2-01..03), HARDENING, PURITY row + chapter, API pages,
       style-enforced entry. Static gates: style, purity, layer, toolchain-suites, trust-suites,
       doc-check, api-coverage, feature-coverage PASS.
-- [ ] 8. Full engine suite (4.35 rows unchanged), `qa.sh --quick` in a slot, main merged.
+- [x] 8a. Full engine suite: `engine tests: 353 passed, 0 failed` (no lane retried; the 4.35 rows
+      unchanged). First quick gate: every stage ok but `docs` (coverage rows for the new FEATURES
+      rows missing; added, `docs-build.sh` alone PASS) and engine-unit (timeout under load, 440/0 on
+      its retry).
+- [x] 8b. Main (`f9f78c30`: FE2, BP9) merged (`9b85fa15`): one conflict in `scripts/elab-parity.sh`
+      (FE2's `--server` and this package's `--kind` / `--lean-arg` both kept; `leansrv` gets the lean
+      arguments too). Rebuilt with `--wfail` and every test executable; chapter and API pages current.
+      Parity re-measured with `--server` (decision 55's yardstick): Uses 2.21, Broken 2.22, a 900-line
+      module 1.22 (decision file). `qa.sh --quick`: `QA PASS (quick, 170s)`. Lanes after the merge:
+      beam436 15/0, oldtclsp 18/0, oldtc48 12/0.
 
-Scratch: `/tmp/en2-*` (fixture copies, logs), `../IDEIL-wt-en2-base` (parent worktree; remove at end).
+Scratch: the QA and suite logs `/tmp/en2-qa1.log`, `/tmp/en2-qa2.log`, `/tmp/en2-engine-suite.log`,
+`/tmp/en2-lane2-*.log`; everything else removed (fixture copies, parent worktree).
