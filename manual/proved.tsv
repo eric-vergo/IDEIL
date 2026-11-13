@@ -1,4 +1,4 @@
-# IDEIL module, proofs module, its title, theorem: written by `bash scripts/proofs-check.sh --update`; scripts/api-coverage.sh reads it.
+# IDEiL module, proofs module, its title, theorem: written by `bash scripts/proofs-check.sh --update`; scripts/api-coverage.sh reads it.
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_clamp
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_line_lt
 Ideil.Core.Buffer	IdeilProofs.Core.Undo	The undo history	redo_undo

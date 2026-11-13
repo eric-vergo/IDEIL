@@ -291,7 +291,7 @@ def index (r : Report) : String := Id.run do
       for a in t.about do
         let short := t.name.componentsRev.headD .anonymous
         rows := rows.push s!"{a}\t{m.name}\t{m.title}\t{short}"
-  let head := "# IDEIL module, proofs module, its title, theorem: written by \
+  let head := "# IDEiL module, proofs module, its title, theorem: written by \
     `bash scripts/proofs-check.sh --update`; scripts/api-coverage.sh reads it.\n"
   return head ++ "".intercalate ((rows.qsort (· < ·)).toList.map (· ++ "\n"))
 
