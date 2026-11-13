@@ -4,10 +4,11 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Tree
 import Ideil.Project.Search
+import Ideil.UI.WebPolicy
 import LeanTests.Support
 
 /-!
-# Symbolic links in the workspace scan
+# Symbolic links in the workspace scan, invisible characters in shown names
 
 Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FX8_ONLY=1` runs these alone).
 Every tree is built in a fresh temporary directory (`withRtTempDir`, removed without following a
@@ -19,6 +20,9 @@ a linked folder is searched, a linked file is listed once, each real folder is w
 out, a dangling link, a link cycle, a chain of links leading out and a link to an ancestor are
 skipped, and the scan ends. Replace in Files (`Search.replaceOnDisk`) writes through a link inside
 and refuses a file whose link was swapped to point outside after the search.
+
+**A web tab's shown location** (`WebLocation.shown`) stays raw when its decoded text would hold
+an invisible formatting character, as it does for control and bidirectional characters.
 -/
 
 namespace LeanTests.FX8
@@ -126,8 +130,21 @@ def inside (check : Check) : IO Unit := do
   check "FX8 insideReal: the root and below it, not a sibling with the same prefix"
     (i "/w" "/w" && i "/w" "/w/a" && !i "/w" "/wx/a" && !i "/w" "/" && i "/" "/a") ""
 
+/-- The site path of a web tab falls back to its raw form for every invisible formatting
+character, and still decodes ordinary text. -/
+def webShown (check : Check) : IO Unit := do
+  let base := "http://127.0.0.1:5/k/"
+  let raws := #["a%E2%80%8Bb", "a%E2%80%8Cb", "a%E2%80%8Db", "a%E2%81%A0b", "a%E2%81%A1b",
+    "a%E2%81%A4b", "a%EF%BB%BFb", "a%C2%ADb", "x/#a%E2%80%8Bb"]
+  let bad := raws.filter fun r => WebLocation.shown (base ++ r) [base] != "/" ++ r
+  check "FX8 web location: an invisible formatting character keeps the path raw" bad.isEmpty
+    s!"{bad.map fun r => WebLocation.shown (base ++ r) [base]}"
+  check "FX8 web location: ordinary escapes still decode"
+    (WebLocation.shown (base ++ "It%27s%20%C3%BC/") [base] == "/It's ü/") ""
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
+  webShown check
   inside check
   walks check
   replace check

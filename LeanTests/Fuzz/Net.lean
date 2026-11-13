@@ -203,12 +203,15 @@ private def webGate : Target := .pure "web-gate"
     return none
 
 /-- A character the shown location never decodes into: a control character (C0, DEL, C1), the
-line or paragraph separator, or one that changes the text's direction (the Arabic letter mark,
-the left-to-right and right-to-left marks, the embeddings, overrides and isolates). -/
+line or paragraph separator, one that changes the text's direction (the Arabic letter mark, the
+left-to-right and right-to-left marks, the embeddings, overrides and isolates), or an invisible
+formatting character (the soft hyphen, the zero-width space, non-joiner and joiner, the word
+joiner and the invisible mathematical operators, the byte-order mark). -/
 private def unsafeShown (c : Char) : Bool :=
   let n := c.toNat
   n ≤ 0x1f || (0x7f ≤ n && n ≤ 0x9f) || n == 0x2028 || n == 0x2029 || n == 0x061c ||
-    n == 0x200e || n == 0x200f || (0x202a ≤ n && n ≤ 0x202e) || (0x2066 ≤ n && n ≤ 0x2069)
+    n == 0x200e || n == 0x200f || (0x202a ≤ n && n ≤ 0x202e) || (0x2066 ≤ n && n ≤ 0x2069) ||
+    n == 0xad || (0x200b ≤ n && n ≤ 0x200d) || (0x2060 ≤ n && n ≤ 0x2064) || n == 0xfeff
 
 /-- The value of an ASCII hex digit (either case). -/
 private def hexDigit? (x : UInt8) : Option Nat :=
@@ -264,7 +267,8 @@ private def webLocation : Target := .pure "web-location"
   (Gen.withParams 1 (Gen.tokens (chars "/a.#?%" ++ #["http://127.0.0.1:5/k", "http://127.0.0.1:5",
     "/k/", "index.html", "%2F", "%2f", "%3F", "%23", "%25", "https://x/", "%e2%80%ae", "%0a",
     "%20", "%c3%a9", "%c3%90", "%c2%85", "%7f", "%e2%80%a8", "%e2%81%a6", "%d8%9c", "%ff", "%zz",
-    "%e2%82", "\u202e", "\u2028", "\x01", "é"]) 16)) fun b =>
+    "%e2%82", "\u202e", "\u2028", "\x01", "é", "%e2%80%8b", "%e2%80%8d", "%c2%ad", "%ef%bb%bf",
+    "%e2%81%a0", "%e2%81%a4", "\u200b"]) 16)) fun b =>
     Reader.run b do
     -- the first byte picks the base and, three times in four, starts the address on the site
     let p ← Reader.byte
