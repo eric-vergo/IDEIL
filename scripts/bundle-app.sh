@@ -19,8 +19,9 @@
 #                           codicon.ttf (vendor/codicons, CC BY 4.0; the pixel chrome's icons,
 #                           found by IdeilGui.Raylib.codiconPath) and Credits.html (mac/, the About
 #                           panel's credits with the Codicons attribution);
-#                           katex/ (vendor/katex: KaTeX 0.19.1, MIT, and IDEiL's page.html; the
-#                           math renderer's page, found by IdeilGui.Raylib.katexDir);
+#                           katex/ (vendor/katex: KaTeX 0.19.1, code MIT, fonts OFL 1.1, and
+#                           IDEiL's page.html; the math renderer's page, found by
+#                           IdeilGui.Raylib.katexDir);
 #                           licenses/ (vendor/licenses: the licence texts of IDEiL and of every
 #                           third-party component the bundle contains, with its README index);
 #                           docs/html-multi (the IDEiL manual, manual/ built by

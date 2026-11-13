@@ -550,3 +550,6 @@ test_libs
   -- EN8 begin
   | FindReferencesTests FindReferences  -- references wait for the checked file; other modules
   -- EN8 end
+  -- TX9 begin
+  | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
+  -- TX9 end

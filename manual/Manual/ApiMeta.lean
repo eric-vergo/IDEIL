@@ -27,8 +27,10 @@ The block commands the generated pages of the API reference (`manual/Manual/Api/
 A location is a link `ideil:source/<path>:<line>:1`. IDEiL's web tabs hand an `ideil:` link that
 the user clicked to the editor, which opens the file read-only at that line from the source the
 app ships (`Contents/Resources/src`) or, run from a checkout, from the checkout. Outside IDEiL the
-stylesheet hides the link and shows the location as text; with `IDEIL_MANUAL_SOURCE_URL` set when
-the manual is generated (`Main.lean`), a small script makes that text a link into the repository.
+stylesheet hides the link and shows the location as text; a small script makes that text a link
+into the repository, whose address is `IDEIL_MANUAL_SOURCE_URL` when the manual is generated
+(`Main.lean`; by default the private repository's `main` branch, so the links open only for people
+with access to it).
 
 ## Undocumented declarations
 
