@@ -87,7 +87,24 @@ the first launch of the session.
 
 VS Code switches on its large-file mode (no tokenisation and some features off) above 300k lines.
 
-LEANRESULTS
+### M5 — file open (Rokicki `PartialSums.lean`, 295 lines, Mathlib imports)
+
+Quick Open by absolute path, Enter, five times (the tab closed between, which ends the file's worker).
+
+| Figure | Median [range] |
+|---|---|
+| Enter → the file's text in the editor | **38 ms** [30–78] |
+| Enter → the Lean server's `$/lean/fileProgress` with nothing left to process (every diagnostic published before it) | **7.8 s** [7.4–16.0] (the first open 16.0 s, the four later 7.4–8.0 s) |
+
+### M7 — infoview after a cursor move
+
+Cursor Down / Up between lines 60 and 61 (column 3) of `PartialSums.lean`, whose goals differ by the hypothesis
+`hN`; ten moves.
+
+| Figure | Median [range] |
+|---|---|
+| keydown in the workbench → the infoview webview's DOM shows (or drops) `hN` | **91 ms** [69–361] (n 10; one outlier 361) |
+
 
 ### M8 — memory (resident set, sum over the copy's process tree)
 
@@ -95,6 +112,7 @@ LEANRESULTS
 |---|---|---|---|---|---|---|
 | `feel`: big5k + wide, infoview | 3,478 MB | 269 | 1,253 (2) | 597 (5) | 265 (2) | 1,094 (3) |
 | `large`: 500k-line file, infoview | 3,519 MB | 282 | 902 | 536 | 412 | 1,386 |
+| `lean`: `PartialSums.lean`, infoview | 5,158 MB | 249 | 853 (2) | 353 (4) | 268 (2) | 3,435: lake serve 671, watchdog and worker 2,764 (2) |
 MEMROWS
 
 ### M9 — idle CPU (whole tree, % of one core, five 10 s windows after 20 s of quiet)
@@ -103,4 +121,56 @@ MEMROWS
 |---|---|
 | `feel` (big5k, wide, infoview; editor focused) | **7.1 %** [7.0–7.4] |
 | `large` (one window) | 1.5 % |
+| `lean` (`PartialSums.lean` elaborated, infoview) | **1.7 %** [1.5–1.8] |
 CPUROWS
+## Targets for FE2
+
+The gate side of each row is PLAN-7 §3.1's; this table fills in the VS Code numbers it refers to. "Same method"
+says which IDEiL figure (FE1 trace, FE2 probes) to compare with.
+
+| Metric | Gate (PLAN-7) | VS Code number to gate against | Same method on IDEiL |
+|---|---|---|---|
+| M1 rate | ≥ VS Code's rate | **117 frames/s**, **97.8 %** one refresh apart, 0 % stale (programmatic width steps) | FE1 live frames (`k=live`) during an `anim` shrink; IDEiL's floor 90 / 70 % stays |
+| M1 layout | text x 0 pt while the editor is above its minimum; side bar constant until the editor reaches 220 pt | VS Code: text x **0 pt**; side bar **300 pt until the editor group is 220 pt** (window 770–780), then 170 | FE1 `tx`, `side`, `ed` |
+| M2 distance | N notches in a frame = N × 50 pt | **N × 50 px exactly**, N = 1…10; precise deltas × 1.28 | FE5's stub checks; FE1 `wv` and `sl` |
+| M2 rate | ≥ 110 frames/s while moving | **120 frames/s** (wheel events at 120 Hz), 119.2 (precise gesture) | FE1 frames while `sl` changes |
+| M2 latency (report) | — | wheel → swap **15.8 ms** median | FE1 input → swap of wheel frames |
+| M3 | p95 ≤ 12 ms and ≤ VS Code's median and p95 | key → swap **5.3 ms** median, **10.9 ms** p95 | FE1 input → swap (GLFW path, `taps`) |
+| M4 | ≤ VS Code | first contentful paint **800 ms**; editor restored 810 ms; text by 907 ms | `gui-launch` main → first frame (and bundle `open -n` → first frame) |
+| M5 text | ≤ VS Code | **38 ms** (Enter → text) | open command → first frame with the text |
+| M5 diagnostics | within 10 % of VS Code | **7.8 s** to the end of elaboration (warm imports) | open → engine idle with diagnostics, same file |
+| M6 | open ≤ 1 s, keystroke work ≤ 8 ms at 500k lines | open **113 ms**; key → swap 5.0 ms median, 11.6 ms p95 | FE2's generated 500k fixture |
+| M7 | ≤ VS Code | **91 ms** (key → infoview DOM) | `expect goals` arrival timestamps |
+| M8 | ≤ VS Code's sum, same files | **5,158 MB** with `PartialSums.lean` (Lean 3,435 of it); 3,478 MB with big5k + wide; 3,519 MB with the 500k file | `ps` of the GUI, every worker, web content processes |
+| M9 | ≤ 1 % and ≤ VS Code | **1.7 %** with `PartialSums.lean`; 7.1 % with big5k + wide + infoview focused | idle CPU inside an `idle` step |
+| M10 | goal ≤ 1.2 × idle under 24 burners; keystroke p95 unchanged | M10ROW | same file, same burners |
+| M11 | ≤ 1.1 × `lake env lean`; first full diagnostics ≤ VS Code's | M11ROW | EN5's `elab-parity.sh` on the same copy |
+| M12 | ≤ 1 s, no re-elaboration | M12ROW | EN6's tab switch / Back scripts |
+
+## What each method sees and cannot see
+
+- **Traces are app-level.** Every latency starts at the event's creation inside Chromium (CDP injection) and ends
+  at the end of the swap or at the presentation feedback. The OS input path (HID, WindowServer, `NSEvent`) and the
+  display after presentation are in neither app's numbers; the owner's hand check covers them.
+- **CDP wheel events are notches.** Whatever `deltaY`, VS Code takes a CDP `mouseWheel` as one notch (50 px).
+  Precise deltas reach it only through `Input.synthesizeScrollGesture`, which carries no momentum phase. A real
+  trackpad trace (with momentum) cannot be replayed: M2's trace-replay row and momentum are hand checks.
+- **Resizes are programmatic.** `window.resizeTo` relayouts the window one step per call; AppKit's live-resize mode
+  and a dragged edge are not exercised, and the rate is bounded by the 8.3 ms step, not by a drag.
+- **The infoview's frame time is not taken.** Chromium throttles animation frames in the infoview's cross-origin
+  webview frame; M7 and M10 stop at the DOM mutation (MutationObserver), before its paint.
+- **Elaboration end is the server's word.** M5 and M11 end at `$/lean/fileProgress` with an empty list in the
+  extension's message log (polled every 10 ms; the log's own time stamps are whole seconds), not at the last
+  painted squiggle.
+- **Memory is RSS.** Shared pages count once per process; no footprint or compressed memory.
+- **Chromium's sandbox is off** in the copy (the seatbelt fence replaces it); the effect on these numbers is
+  expected to be small (helper start-up), not measured.
+- **The window is visible but not frontmost** (CDP focus emulation); a frontmost window may pace differently.
+
+## Not measured, and why
+
+- Light theme (only the default dark theme was run).
+- The 1,155-line Mathlib file of PERF-PARITY §1 (not in the fixtures; big5k and the Rokicki file were used).
+- Physical input of any kind, momentum, a dragged window edge, photons: no capture tool (decision 29), no real
+  input to the copy; the owner's hand checks.
+NOTMEASURED

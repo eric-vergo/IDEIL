@@ -77,3 +77,17 @@ two downloads 345 MB, run profiles and traces 318 MB, extensions 35 MB, profile 
 `~/ideil-scratch` is left in the home directory** for the owner to remove. Other folders this package made outside
 the repository: `/tmp/rok5-fe3` and `/tmp/pnt7-fe3` (APFS copies of the fixtures; removed at the end of the package),
 `/tmp/ideil-home.*` scratch homes (home-isolate's own clean-up).
+
+## After the power loss (2026-11-12 18:05)
+
+`/tmp` was wiped, so the scratch folder `/tmp/ideil-vscode` was gone (with the first results). `fetch.sh` re-created
+it from the pins at 18:24–18:45: **a second download** of the same two files (356,157,412 + 5,571,991 bytes, both
+SHA-256 matched the pins, Microsoft's signature verified again), the extension unpacked from the vsix (no
+Marketplace access this time). That run is the proof that the folder can be re-created after a reboot. The test
+projects were re-created by another agent (`/tmp/ideil-testprojects.ready`); this package's copies are
+`/tmp/rok5-fe3` and `/tmp/pnt7-fe3`.
+
+| Step | Commit | What |
+|---|---|---|
+| 3 | `a304e0f9`…`fe8293e0` | idle CPU after 20 s of quiet; Quick Open by absolute path; infoview waits by MutationObserver (animation frames are throttled in the webview) and match across no-break spaces; `--project` required; M10 fixed and a `load` session for it; a removed own-named file is a note in the guard |
+| 4 | — | measured: `feel`, `launch`, `large`, `lean` (M5, M7, M8, M9), then `load` (M10) and `pnt` (M11, M12); results in `docs/qa/round8/parity/VSCODE.md` and `vscode/*.json` |
