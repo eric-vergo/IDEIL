@@ -2,18 +2,21 @@
 # `nodeview`; a template: the runner fills in @BOTH@ — a node with an informal statement and Lean —, @BOTHFRAG@ —
 # its `#node=` fragment, percent-encoded — and @BOTHFILE@ / @BOTHNAME@ — its first declaration's file and the last
 # part of its name — from the site's -verso-data/blueprint-node-views.json; @LEAN@ / @LEANFILE@ / @LEANNAME@ for a
-# node without prose,
-# whose steps it drops when the site has none). A copy of the project without .lake, a fake toolchain, engine off,
-# as t1b_web_noper. A click on a node opens its view: the statement beside the Lean source (light, then dark through
-# Verso's own control); the view's `lean:` link opens the declaration in the editor; the URL names the node and the
-# toolbar's Lean follows it; a node without prose shows Lean alone at full width, its `lean:` link works too. The
-# blueprint is the first tab (the project is opened as a folder, no file), so C-1 goes back to it. `#PICK` lines
-# stay when the node has several declarations (Lean then offers a pick; its first row is the first declaration);
-# `#AXIOMS` lines when its view has an Axioms row (each axiom with its class).
+# node without prose, whose steps it drops when the site has none). A copy of the project without .lake, a fake
+# toolchain, engine off, as t1b_web_noper, trusted, its site fresh. A click on a node opens its view: the
+# statement beside the Lean source (light, then dark through Verso's own control); the view's `lean:` link opens
+# the declaration in the editor; the URL names the node and the toolbar's Lean follows it; a node without prose
+# shows Lean alone at full width, its `lean:` link works too. The blueprint is the first tab (the project is
+# opened as a folder, no file), so C-1 goes back to it. `#PICK` lines stay when the node has several declarations
+# (Lean then offers a pick; its first row is the first declaration); `#AXIOMS` lines when its view has an Axioms
+# row (each axiom with its class).
 resize 1440 900 pt
 wait 1500
 menu Blueprint Open
 expect 60000 webtabs ~ 1 http://127.0.0.1:
+# the copy's site counts as built from its sources (tests/gui/site-copy.sh): no rebuild with the fake toolchain,
+# whose stub manifest would leave the toolbar's Lean without the graph's node declarations
+expect 20000 freshness ~ fresh
 expect 20000 page 1 count [data-verso-theme-toggle] = 1
 web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')
 web 1 clicktext Dependency Graph
