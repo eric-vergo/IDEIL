@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.R6B5aHit
 import LeanTests.V5Polish
 import LeanTests.Support
+import IdeilGui.FrameTrace
 
 /-!
 # Pixel scrolling in the panes, the lists and the other tab kinds
@@ -126,6 +127,9 @@ def tree (check : Check) : IO Unit := do
   let s1 := wheel s0 x (r2.y + 5)
   check "pane scroll tree: a notch is 50 points over the 28 point header and 22 point rows"
     (pos s1 == 50 && s1.tree.sel == s0.tree.sel) s!"{s1.tree.scroll} {s1.tree.scrollSub}"
+  check "pane scroll tree: the frame trace's pane position (`lp`) is the tree's"
+    (FrameTrace.paneField s1 == "5000" && FrameTrace.paneField s0 == "-")
+    s!"{FrameTrace.paneField s1}"
   check "pane scroll tree: a hundred 0.1-step precise deltas are 125 points"
     (pos (wheels s0 x (r2.y + 5) 100 10) == 125) s!"{pos (wheels s0 x (r2.y + 5) 100 10)}"
   let mut bad : Array String := #[]

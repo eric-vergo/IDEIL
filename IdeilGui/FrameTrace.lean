@@ -28,7 +28,7 @@ ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> 
    win=<w>x<h> grid=<cols>x<rows> cell=<w>x<h> tx=<text x> ed=<card x>:<card w>
    side=<side bar w> info=<infoview w> sl=<scrollLine> sc=<scrollCol> cl=<caret line>
    cc=<caret col> ev=<events> wv=<vertical wheel events> wh=<horizontal> wrem=<remainder>
-   sp=<scroll position>
+   sp=<scroll position> lp=<pane scroll position>
 ```
 
 `wv` and `wh` list the frame's wheel events as signed hundredths of a step (`+` down / right;
@@ -36,7 +36,10 @@ ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> 
 the wheel's carried remainder in signed points (`WheelState.acc`, `remField`: what the surface
 that took the last event has travelled less than its whole rows); `sp` is the editor's scroll
 position in hundredths of a point (`State.scrollPos`: `sl` rows of the cell height and the part of
-a row below them, which a text tab with pixel chrome scrolls by). A main frame's `ftc` line
+a row below them, which a text tab with pixel chrome scrolls by); `lp` is the scroll position in
+hundredths of a point of the pane or list the last wheel event scrolled (`paneField`: the tree, a
+panel list, the quick pick, the hover, the infoview, Welcome), `-` when that was the editor or
+nothing. A main frame's `ftc` line
 comes right before its `ft` line. A main frame's `t0` is taken right after its step's event poll
 (`Backend.gatherInput`), so the live frames of a resize inside that poll are not counted as the
 frame's work.
@@ -127,13 +130,42 @@ def remField (st : State) : String :=
   let c := n % 100
   s!"{if a < 0 then "-" else "+"}{n / 100}.{if c < 10 then "0" else ""}{c}"
 
+/-- The scroll position in hundredths of a point of the pane or list surface the last wheel event
+scrolled (`WheelState.at?`), as the GUI draws it with pixel chrome (the rows above the first shown,
+by their heights, and the part of a row); `-` for the editor and the other surfaces. -/
+def paneField (st : State) : String :=
+  let pick := match st.overlay with
+    | some (.quickPick q) => some ((q.scroll * Wheel.pickRowPt + q.scrollSub) * 100) | _ => none
+  let pos : Option Nat := match st.wheel.at? with
+    | some .tree =>
+      let rs := st.tree.rows
+      some (((List.range st.tree.scroll).foldl (fun a i => a + FileTree.rowPt rs i) 0 +
+        PxSide.treeSub st) * 100)
+    | some .panelList =>
+      match PxPanelList.view? st, st.panel.listPos with
+      | some (t, sub), _ => some ((t * VsM.rowH + sub) * 100)
+      | none, some (_, sc) => some (sc * VsM.rowH * 100)
+      | none, none => none
+    | some .pick => pick
+    | some .hover => st.hover?.map (·.scrollPt * 100)
+    | some .infoview => some (st.cur.info.scroll * st.rowHund + st.cur.info.subShown)
+    | some .welcome =>
+      let l := layout st
+      let h := (Welcome.area l).h
+      let rs := Welcome.rows st
+      let t := Welcome.top st h
+      some (((rs.extract 0 t).foldl (fun a r => a + Welcome.advancePt r) 0 +
+        Welcome.subShown st h) * 100)
+    | _ => none
+  (pos.map toString).getD "-"
+
 /-- One frame's `ft` line (frame `n`, `live` or main, the gathered `p`, the Lean side's end `tl`,
 the backend's `te`, the layout fields `g`, the wheel's remainder `wrem`, the editor's scroll
-position `sp`). -/
+position `sp`, the pane's `lp`). -/
 def line (n : Nat) (live : Bool) (p : Pending) (tl te : Nat) (g : String) (wrem := "-")
-    (sp := "-") : String :=
+    (sp := "-") (lp := "-") : String :=
   s!"ft v=1 n={n} k={if live then "live" else "main"} t0={p.t0} tw={p.wake} tl={tl} te={te} {g} \
-    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem={wrem} sp={sp}"
+    ev={p.events} wv={listField p.wv} wh={listField p.wh} wrem={wrem} sp={sp} lp={lp}"
 
 /-- The trace clock when main frames are traced, else 0. -/
 def stamp : IO Nat := if mainOn then IO.monoNanosNow else pure 0
@@ -154,14 +186,15 @@ def emitMain (st : State) (l : Layout) (tl : Nat) : IO Unit := do
   let te ← IO.monoNanosNow
   let p ← pending.modifyGet (·, {})
   let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
-  IO.eprintln (line n false p tl te (geom st l) (remField st) (toString st.scrollPos))
+  IO.eprintln (line n false p tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st))
 
 /-- A live frame of `st` (layout `l`) was drawn, started at `t0`, handed over at `tl`. -/
 def emitLive (st : State) (l : Layout) (t0 tl : Nat) : IO Unit := do
   if !liveOn then return
   let te ← IO.monoNanosNow
   let n ← frameNo.modifyGet fun n => (n + 1, n + 1)
-  IO.eprintln (line n true { t0 } tl te (geom st l) (remField st) (toString st.scrollPos))
+  IO.eprintln
+    (line n true { t0 } tl te (geom st l) (remField st) (toString st.scrollPos) (paneField st))
 
 /-- The trace clock when live frames are traced, else 0. -/
 def liveStamp : IO Nat := if liveOn then IO.monoNanosNow else pure 0
