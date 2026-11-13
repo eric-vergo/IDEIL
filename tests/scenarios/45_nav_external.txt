@@ -1,33 +1,70 @@
-# WP2-P7: the navigation features need the embedded engine; with the external one each says so
-# (WP5-O1: except the outline, Ctrl-T).
+# The navigation features over the external engine (Lean's own language server; for this loose
+# file the server of IDEiL's own toolchain), on the same paths as the embedded engine's: F12 jumps
+# to a definition in the file and back; F4 shows the hover; Shift-F12 lists the references and the
+# message says how many; F2 renames in the file; Ctrl-Space completes; F12 on `Nat.succ` opens the
+# toolchain's Prelude.lean read-only; F2 there says it cannot be renamed; Ctrl-T lists the outline
+# (the server's documentSymbol answer).
 env IDEIL_ENGINE=external
-timeout 60
+timeout 90
 copy $FIXTURES/nav.lean $TMP/nav.lean
-open $TMP/nav.lean 100x24
+open $TMP/nav.lean 100x30
 expect_row -1 external ✓
 key C-g
 type 4:29
 key Enter
+expect_row -1 Ln 4, Col 29
 key F12
-expect Not available with the external engine
-key Esc
-expect_not Not available
+expect_row -1 Ln 2, Col 5
+key A-Left
+expect_row -1 Ln 4, Col 29
 key F4
-expect Not available with the external engine
+expect_row 4 double \(n : Nat\) : Nat
+expect_row 5 Doubles a number\.
 key Esc
+expect_row 4 ^.  5$
 key S-F12
-expect Not available with the external engine
+expect References
+expect 5 references in this file \(Enter jumps\)
+expect nav\.lean:2:5 def double
 key Esc
-key C-Space
-expect Not available with the external engine
-# WP5-O1: Ctrl-T lists the outline (syntactic at once, then the server's documentSymbol answer)
+key C-g
+type 4:29
+key Enter
+key F2
+expect Rename in this file to
+type twice
+key Enter
+expect Renamed 5 occurrences in this file only
+expect_row 1 def twice \(n : Nat\)
+expect_row 3 def quad \(n : Nat\) : Nat := twice \(twice n\)
+key C-z
+expect_row 1 def double \(n : Nat\)
+# an imported constant cannot be renamed
+key C-g
+type 8:34
+key Enter
+key F2
+expect > succ
+key Enter
+expect Cannot rename: defined in another file
+# Ctrl-T lists the outline (syntactic at once, then the server's documentSymbol answer)
 key C-t
 expect quad_eq
 expect_not No symbols
-expect_not Not available
 key Esc
-# typing does not auto-trigger anything
-key C-End Enter
-type #check Nat.su
-sleep 1000
+# explicit completion on a new line
+key C-End Enter Enter
+type #check dou
+key C-Space
+expect double\s+Nat → Nat
+key Esc
+expect_not double\s+Nat → Nat
+# into the toolchain's sources, read-only, in a second tab
+key C-g
+type 8:33
+key Enter
+key F12
+expect_row 0 Prelude\.lean
+expect_row -1 Prelude\.lean.*\[read-only\]
+expect succ
 expect_not Not available
