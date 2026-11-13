@@ -21,7 +21,19 @@ LeAnTeX at the pinned `370b7f8` (three manifests, unchanged).
 
 | Step | Commit | What |
 |---|---|---|
-| 0 | (this commit) | worktree, status file; M2 before running |
+| 0 | `1d8df8ac` | worktree, status file; M2 before |
+| 1-4 | `4d2eb4b2` | layout caches (infoview `Lay`, hover `FlowKey`, preview `md.built`); formulas in hovers and messages |
+| 5 | `9e063744` | `LeanTests/PaneMath.lean`; the message line and error lens bounded (QA10-TX601) |
+| 6 | `c2c9a917`, `8c21fc6c` | the pane math golden flow; the golden `pane_math.png` in its own commit |
+| 7 | (docs commit) | decision file, FEATURES, BUGS, chapter, M2 record, ledger, API pages |
+
+## Evidence
+
+- `ideil-gui-test` (whole binary, once): 4404 passed, 0 failed; `IDEIL_TX6_ONLY=1`: 145 passed.
+- `ideil-test`: 1078 passed, 0 failed.
+- Goldens (`gui-regress.sh --no-idle --flow golden`): every existing golden 0 px; `pane_math` 0 px in three
+  runs. The math goldens' scripts twenty times: identical shots (see the decision file §5).
+- M2: `docs/qa/round8/tx6-pane-cache/README.md` (infoview 118.7, preview 119.2 frames a second moving).
 
 ## Resume notes
 

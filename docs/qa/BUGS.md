@@ -1011,6 +1011,10 @@ fix removes those marks and keeps the case as a regression case.
 <!-- TX4 begin -->
 | QA10-TX401 | P2 | **fixed (TX4: `Ideil.Core.PathFill.coverage`, exact non-zero spans on sixteen sample lines a row)**. Found while building the path fill, before it shipped: a signed-area accumulation fill (font rasterisers' method) counted KaTeX's surd vinculum twice at its anti-aliased edges (the surd's outline and a separate bar cover the same 0.04 em), so the vinculum came out two solid device pixels thick instead of 1.16 | `\sqrt{x}` drawn with `IDEIL_MATH_ENGINE=lean` at 2x beside the KaTeX bitmap (`tests/gui/math_parity.sh`) | a vinculum of 1.16 device pixels' ink, as WebKit draws it | two rows at full ink | `TexBackend: fill: overlapping parts count once (non-zero rule), at their anti-aliased edges too`; `docs/decisions/WP7-TX4-lean-math.md` |
 <!-- TX4 end -->
+<!-- TX6 begin -->
+| QA10-TX601 | P2 | **fixed (TX6: `Ideil.Core.Text.prefixOf` in `View.drawMessage` and `View.drawLens`)**. The message line and the error lens read the whole diagnostic on the cursor's line on every frame (the message line wrapped all of it), so with a long `#eval` result every frame cost time linear in the message's length: scrolling the infoview drew 4 frames a second | `#eval (List.range 6000)`, the caret on its line, the wheel over the infoview | a frame's cost independent of the message's length | 1.4 ms for 600 numbers, 10.3 ms for 6,000 (stub frame) | `PaneMath: scroll: a scrolled infoview frame costs about what it costs on a tenth of the content` |
+| QA10-TX602 | P3 | **fixed (TX6: `refreshPreviewsGroup` renders again when the theme object changed)**. A Markdown preview kept the previous theme's heading, code and link colours after a theme change until its source was edited or the window resized | open a preview, switch Dark 2026 → Light 2026 | the preview's colours follow at once | the old theme's colours | `PaneMath: cache: a theme change renders the preview again` |
+<!-- TX6 end -->
 <!-- TH16 begin -->
 
 ## Round 7: the terminal's colours (TH16)

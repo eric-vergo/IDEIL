@@ -32,6 +32,8 @@ tag := "api-Ideil.UI.State.Engine-defs"
 
 {apiDecl Ideil.UI.State.infoBodyRows}
 
+{apiDecl Ideil.UI.State.infoLine}
+
 {apiDecl Ideil.UI.State.infoState}
 
 {apiDecl Ideil.UI.State.goalsAllowed}

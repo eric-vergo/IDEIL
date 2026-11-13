@@ -89,7 +89,13 @@ tag := "api-Ideil.UI.State.Math-defs"
 
 {apiDecl Ideil.UI.State.texSized?}
 
+{apiDecl Ideil.UI.State.mathLook?}
+
+{apiDecl Ideil.UI.State.mathSig}
+
 {apiDecl Ideil.UI.State.texDraw}
+
+{apiDecl Ideil.UI.State.mathOverRow}
 
 {apiDecl Ideil.UI.State.lineMapAt}
 

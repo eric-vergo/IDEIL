@@ -34,6 +34,8 @@ tag := "api-Ideil.UI.MathView-defs"
 
 {apiDecl Ideil.UI.State.mathPreviewTab}
 
+{apiDecl Ideil.UI.State.mathPanes}
+
 {apiDecl Ideil.UI.State.mathRequests}
 
 {apiDecl Ideil.UI.State.mathResults}

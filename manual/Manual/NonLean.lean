@@ -1501,7 +1501,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `half`, `theme`, `cmp1`.
+  `math`, `half`, `theme`, `panes`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 

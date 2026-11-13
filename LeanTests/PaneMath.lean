@@ -220,7 +220,8 @@ private def genInfo (seed : Nat) : Infoview.InfoviewState := Id.run do
   r := lcg r
   let goals := (Array.range ng).map fun i =>
     ({ userName? := if i % 2 == 0 then some s!"c{i}" else none, type := s!"n + {i} = {i} + n",
-       hyps := #[{ names := #["n", "m"], type := "Nat" }, { names := #["h"], type := s!"n = {i}" }] }
+       hyps := #[{ names := #["n", "m"], type := "Nat" },
+         { names := #["h"], type := s!"n = {i}" }] }
       : UIGoal)
   let nm := r % 5
   r := lcg r
