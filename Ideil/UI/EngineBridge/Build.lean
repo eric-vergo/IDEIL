@@ -20,6 +20,10 @@ only one runs at a time. A `vbp build --serve` run has a slot of its own, `Share
 also sits in the build slot while nothing else builds, so its output shows in the panel. Each
 poll sends the panel's data or the blueprint mirror only when it changed (`Local.buildSent`,
 `Local.bpSent`), so an idle tick sends nothing.
+
+Workspace trust: `onBuild` and `onBlueprint` check `Ideil.UI.allowed` for their command against
+the trust of the workspace's root (`Project.Trust.levelOf`) before anything starts; a refused run
+puts `Trust.refusal` in the Build panel instead (`refuse`).
 -/
 
 namespace Ideil.UI
@@ -28,8 +32,16 @@ open Ideil.Core
 
 namespace EngineBridge
 
+/-- A run refused by workspace trust: its reason, as a finished run in the build slot (the Build
+panel shows it). -/
+def refuse (br : Bridge) (root : System.FilePath) (c : Cmd) (kind : Project.BuildKind) :
+    IO Unit := do
+  br.sh.build.set (some (← Project.Run.message root #[Trust.refusal c.effect] kind))
+  br.loc.modify fun l => { l with buildSent := none }
+
 /-- F7: start `lake build` in the workspace root. Only spawns the
-process; output is collected by background tasks and read in `poll`. -/
+process; output is collected by background tasks and read in `poll`. Refused in restricted
+mode (`refuse`). -/
 def onBuild (br : Bridge) (s : State) : IO Unit := do
   if let some r ← br.sh.build.get then
     if ← r.running then return
@@ -44,6 +56,8 @@ def onBuild (br : Bridge) (s : State) : IO Unit := do
       #[s!"{s.doc.displayName} is not in a Lake project (no lakefile.lean/lakefile.toml above it)"]
     br.sh.build.set (some r)
   | some ws =>
+    unless allowed (← Project.Trust.levelOf ws.root) .build do
+      return ← refuse br ws.root .build .lake
     let r ← Project.start ws
     if s.dirty then
       let save := KeyMap.keyName br.cfg.gui .save
@@ -138,6 +152,14 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
   -- a test of the loop's guard: the hook throws as an unforeseen failure would
   if (← IO.getEnv "IDEIL_FAULT") == some "blueprint-throws" then
     throw (IO.userError "IDEIL_FAULT=blueprint-throws")
+  -- workspace trust: a build, a serve run or a file sent to a build session runs the folder's code
+  if (Cmd.blueprint op).effect.runsFolderCode then
+    if let some ws ← blueprintWs s then
+      unless allowed (← Project.Trust.levelOf ws.root) (.blueprint op) do
+        -- a file for a build session is sent on every switch: refused without a word
+        if op matches .prepare _ then return
+        return ← refuse br ws.root (.blueprint op)
+          (if op == .serve then .blueprintServe else .blueprint)
   let noProject (kind : Project.BuildKind) : IO Unit := do
     let r ← Project.Run.message (← Project.fileDir s.doc.path)
       #["no Lake project: open a folder with a lakefile (and a BlueprintMain.lean / blueprint/)"]
