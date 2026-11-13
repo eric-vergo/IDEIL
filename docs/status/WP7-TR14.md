@@ -18,4 +18,12 @@ Branch `wt-tr14` in `../IDEIL-wt-tr14`, from `e5c2be6d`. Model: Opus.
 
 ## Steps
 
-- [x] 1-4. Code (builds with `--wfail`)
+- [x] 1-4. Code (`38f5a342`, scan reworked to unboxed per-line counts in `cae66228`)
+- [x] 5. Tests (`90a5ac33` and after): `LeanTests/InvisibleChars.lean` passes on the branch; on the parent
+      `e5c2be6d` (throw-away worktree, parts 1-3 copied in) all 8 behaviour checks fail (raw U+202E in rows
+      and in the terminal frame, no markers, no Problems row). `112_bidi_markers` passes (the first try timed
+      out opening under load 70+; passed alone). `t1b.sh bidi` PASS (4 expects; shot looked at: boxed markers,
+      one Problems row, status bar ⚠ 1).
+- [x] 6. Docs: SECURITY S-10, BUGS, FEATURES, decision file `docs/decisions/WP7-TR14-markers.md`, guide
+      (Editing), architecture (Term, UiViews), API pages
+- [ ] 7. Gate: `qa.sh --quick`; merge main
