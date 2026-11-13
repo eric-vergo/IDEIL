@@ -61,6 +61,11 @@ test executable including `ideil-fuzz`, gui stub 3353 / 0 (split view 31 / 31; o
 first run, clean on the re-run), doc-check, style, api: pass. FE3's VS Code M1 figures agree with the core
 (decision file §5).
 
+Fourth merge of main (`03f860d5`, main `701e1033`; `LeanTests/Gui.lean` import conflict with the Documentation
+button tests, both kept; lakefile merged cleanly): purity chapter and api pages regenerated (no change);
+`--wfail` build of the library and every executable; gui stub 3365 / 0 (split view 31 / 31; one R6M2 timing
+failure at load 49 on the first run, clean on the re-run at load 59).
+
 ## Not run (the round's rule: the full acceptance runs once at the end of the round)
 
 `bash scripts/accept.sh`, the pty stress test (`--quick` skips it).
