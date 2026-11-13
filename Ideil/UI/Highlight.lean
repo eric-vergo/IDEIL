@@ -121,6 +121,8 @@ def invalidateFrom (c : HighlightCache) (new : Array String) (diff? : Option Lin
   let on := old.size
   let nn := new.size
   let m := min on nn
+  -- (the frame's call hands the text this cache already describes: the same array)
+  if diff?.isNone && sameLines old new then return { c with snap := new }
   let ⟨a, k⟩ := diff?.getD (LineDiff.of old new)
   if a == m && on == nn then return { c with snap := new }
   let lex := if c.lex.starts.size != on + 1 then

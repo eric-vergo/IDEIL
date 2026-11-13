@@ -105,7 +105,8 @@ def bench : IO Unit := do
     return
   if let some k := (← IO.getEnv "FX2_KEYS").bind String.toNat? then
     let s := bigState 500000
-    let ps ← keys s ⟨s.buf.lines.size - 2, 0⟩ k
+    let at_ := if (← IO.getEnv "FX2_AT") == some "start" then ⟨0, 0⟩ else ⟨s.buf.lines.size - 2, 0⟩
+    let ps ← keys s at_ k
     IO.println (report "500000 lines, end" ps)
     IO.println s!"{ps.map (·.total / 1000)}"
     return

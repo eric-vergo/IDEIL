@@ -22,10 +22,11 @@ the log falls back to its own comparison.
 
 namespace Ideil.Core
 
-/-- `a` and `b` are the same array object, or equal (the comparison only runs when they are not the
-same object). -/
+/-- `a` and `b` are the same array object, or equal: compared from the first line on (so two
+versions that differ early are told apart early) only when they are not the same object. -/
 @[inline] def sameLines (a b : Array String) : Bool :=
-  withPtrEq a b (fun _ => a == b) (fun h => by subst h; simp)
+  withPtrEq a b (fun _ => a.size == b.size && Nat.all a.size fun i _ => a[i] == b[i]!)
+    (fun h => by subst h; simp [Nat.all_eq_finRange_all])
 
 /-- What changed from one version of the lines to the next: lines `[0, pre)` are the same strings
 in both, and so are the last `suf` lines of each (never overlapping the prefix: `pre + suf` is at
@@ -39,18 +40,21 @@ deriving Repr, BEq, Inhabited
 
 namespace LineDiff
 
-/-- The diff of `old` to `new`, by comparison (pointer first: one comparison per unchanged
-line; none at all when they are the same array). -/
+/-- The diff of `old` to `new`, by comparison: one comparison per unchanged line, pointer first
+(a caller that may hand two versions that are the same array checks `sameLines` first). -/
 def of (old new : Array String) : LineDiff := Id.run do
   let on := old.size
   let nn := new.size
   let m := min on nn
-  if sameLines old new then return ⟨m, 0⟩
   let mut a := 0
   while a < m && old[a]! == new[a]! do a := a + 1
-  let mut k := 0
-  while k < m - a && old[on - 1 - k]! == new[nn - 1 - k]! do k := k + 1
-  return ⟨a, k⟩
+  -- the suffix: `i` and `j` the ends of the parts of `old` and `new` not matched yet
+  let mut i := on
+  let mut j := nn
+  while i > a && j > a && old[i - 1]! == new[j - 1]! do
+    i := i - 1
+    j := j - 1
+  return ⟨a, on - i⟩
 
 /-- The diff over two steps, `d₁` from a version of `n₀` lines to the next and `d₂` from there to
 one of `n₂` lines: a line both steps kept is kept. -/

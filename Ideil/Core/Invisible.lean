@@ -192,6 +192,7 @@ def update (c : Scan) (lines : Array String) (diff? : Option LineDiff := none) :
   let old := c.snap
   let on := old.size
   let nn := lines.size
+  if diff?.isNone && sameLines old lines then return c
   let ⟨a, k⟩ := diff?.getD (LineDiff.of old lines)
   if a == on && a == nn then return c
   let mid := (lines.extract a (nn - k)).map lineCount
