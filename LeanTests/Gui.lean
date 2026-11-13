@@ -80,6 +80,7 @@ import LeanTests.R6F6Fixes
 import LeanTests.R6F7Resize
 import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
+import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.R6RFixes
 import LeanTests.R6B5aHit
@@ -567,6 +568,7 @@ def main : IO UInt32 := do
   R6B5bVM.run ck
   FrameTraceTests.run ck  -- the frame trace's lines
   ResizeScroll.run ck  -- the editor's scroll kept on a resize
+  FindReferences.run ck  -- references wait for the checked file; the other built modules
   WheelTests.run ck  -- one size-aware wheel path for every surface
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"

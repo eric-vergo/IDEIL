@@ -169,6 +169,11 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let rel := Ideil.Core.Path.relToOr path (if pn.tab == .search then root else s.tree.cwd)
       let name := (System.FilePath.mk rel).fileName.getD rel
       let dir := ((System.FilePath.mk rel).parent.map (·.toString)).getD ""
+      let dir := if dir == "." then "" else dir
+      -- another file changed since its build: its rows' places may have moved
+      let stale := pn.tab == .references && pn.refs.any fun e => e.path == path && e.stale
+      let dir := if !stale then dir
+        else if dir.isEmpty then RefEntry.staleMark else s!"{dir} {RefEntry.staleMark}"
       if m.icons then
         let open_ := ds[start + k + 1]?.any (· matches .item _)
         out := out.push
@@ -184,7 +189,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let badge := toString cnt
       let bw := m.widthPt 11 600 badge + 10
       let bx := r.x + r.w - min (r.x + r.w) (12 + bw)
-      if !dir.isEmpty && dir != "." then
+      if !dir.isEmpty then
         out := out.push
           (.text (r.x + 48 + nw + 8) ty (m.ellipsize 12 400 dir (bx - min bx (r.x + 56 + nw + 8)))
             12 th.dim.fg)

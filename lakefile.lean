@@ -547,3 +547,6 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- EN8 begin
+  | FindReferencesTests FindReferences  -- references wait for the checked file; other modules
+  -- EN8 end
