@@ -347,3 +347,6 @@ pending	Build identity	this-build
 setting	~/.config/ideil/trust	env-files
 pending	Workspace trust	env-files
 # TR6 end
+# EN5b begin
+pending	Lake lookup reused across a project's files	arch-engine-start
+# EN5b end
