@@ -324,3 +324,8 @@ proofs/
 # EN2 begin
 Ideil/Engine/Beam.lean
 # EN2 end
+# FX3 begin
+Ideil/UI/EngineBridge/Goals.lean
+Ideil/UI/EngineBridge/GoalsPace.lean
+LeanTests/GoalTiming.lean
+# FX3 end

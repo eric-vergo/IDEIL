@@ -70,9 +70,12 @@ namespace EngineBridge
 
 /-! ## Engine guards -/
 
+/-- Whether the line `l` starts (after indentation) with `#eval`. -/
+def lineHasEval (l : String) : Bool := (l.trimAsciiStart.copy).startsWith "#eval"
+
 /-- Whether a line of `text` starts (after indentation) with `#eval`. -/
 def hasEval (text : String) : Bool :=
-  (text.splitOn "\n").any fun l => (l.trimAsciiStart.copy).startsWith "#eval"
+  (text.splitOn "\n").any lineHasEval
 
 /-- The `IDEIL_EVAL_GUARD=warn` message (the default), naming Restart Engine's key in the
 terminal (`gui` false) or the GUI (`KeyMap.keyName`). -/
@@ -107,10 +110,11 @@ switch. A project on another toolchain gets the external engine. The embedded en
 `IDEIL_EVAL_GUARD`: `warn` (default) stays embedded and says so once, `external` uses the
 external engine (a deep recursion there aborts only a `lean` child, and Ctrl-R stops a runaway
 loop), `off` says nothing; the supervised engine needs no warning. Returns the engine name to
-use and a message for the message line.
+use and a message for the message line. `lines?` is the file's text as the tab holds it, one
+entry per line (a tab's `Buffer.lines`); without it the file is read from the disk.
 -/
-def guardEngine (name : String) (path : System.FilePath) (gui : Bool := false) :
-    IO (String × String) := do
+def guardEngine (name : String) (path : System.FilePath) (gui : Bool := false)
+    (lines? : Option (Array String) := none) : IO (String × String) := do
   if name != "embedded" && name != "supervised" then return (name, "")
   -- a project on another toolchain has oleans this process (and the supervised worker, built
   -- with the same toolchain) cannot import: only the external engine works there; the
@@ -123,15 +127,21 @@ def guardEngine (name : String) (path : System.FilePath) (gui : Bool := false) :
     let maxI ← maxImports
     let n ← Ideil.Engine.Embedded.importCount.get
     if maxI > 0 && n ≥ maxI then return ("external", importGuardMessage n)
-  let text ← try Ideil.Rt.IO.readFile path catch _ => pure ""
+  -- the tab's own lines when it has them (the file was read and decoded for it already)
+  let text ← if lines?.isSome then pure "" else try Ideil.Rt.IO.readFile path catch _ => pure ""
   let maxLines := ((← IO.getEnv "IDEIL_EMBEDDED_MAX_LINES").bind String.toNat?).getD 10000
   -- (counted, not split: a large file is not made into a list of its lines here)
-  let lines := Ideil.Core.Buffer.newlines text + 1 - (if text.endsWith "\n" then 1 else 0)
+  let lines := match lines? with
+    | some ls => ls.size
+    | none => Ideil.Core.Buffer.newlines text + 1 - (if text.endsWith "\n" then 1 else 0)
   if maxLines > 0 && lines > maxLines then
     return ("external",
       s!"{lines} lines > IDEIL_EMBEDDED_MAX_LINES={maxLines}: using the external engine")
   let guard := (← IO.getEnv "IDEIL_EVAL_GUARD").getD "warn"
-  if guard == "off" || !hasEval text then return (name, "")
+  let eval := match lines? with
+    | some ls => ls.any lineHasEval
+    | none => hasEval text
+  if guard == "off" || !eval then return (name, "")
   if guard == "external" then
     return ("external",
       s!"File has #eval: using the external engine (IDEIL_EVAL_GUARD=off keeps {name})")
@@ -161,9 +171,11 @@ structure Config where
   /-- The GUI shell (its key names in the bridge's messages, `KeyMap.keyName`). -/
   gui : Bool := false
 
-/-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message. -/
-def kindFor (cfg : Config) (path : System.FilePath) : IO (EngineKind × String) := do
-  let (name, msg) ← guardEngine cfg.kind.name path cfg.gui
+/-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message; `lines?`
+is the tab's text (`guardEngine`). -/
+def kindFor (cfg : Config) (path : System.FilePath) (lines? : Option (Array String) := none) :
+    IO (EngineKind × String) := do
+  let (name, msg) ← guardEngine cfg.kind.name path cfg.gui lines?
   return ((EngineKind.parse? name).getD cfg.kind, msg)
 
 /-- Workspace trust at the engine's start path: an engine may elaborate `path` (its Lake

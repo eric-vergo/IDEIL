@@ -17,9 +17,11 @@
 #     the small reference file ZetaConj.lean), --m11-runs each (default 3).
 #     With --rok also M12: a second file (Chi4.lean) checked, four switches between the two, the time to each tab
 #     and whether a progress line (a re-elaboration) shows in the 3 s after it.
+#   --only m7 (with --rok DIR): M7 alone, the rok part's open and moves without the rest (a shorter stretch under
+#     the lock); the bridge's goal trace splits each move (the wait before the request, the engine, the frame).
 # Every measured stretch holds the machine-wide timing lock /tmp/ideil-timing.lock (run.sh and elab-parity.sh take it
 # themselves; the stretches here take it around their launches); the load average is recorded before and after each.
-# Usage: bash scripts/parity.sh [--out DIR] [--gate] [--only feel,launch,big,rok,m10,m11] [--rok DIR] [--pfm DIR]
+# Usage: bash scripts/parity.sh [--out DIR] [--gate] [--only feel,launch,big,rok,m7,m10,m11] [--rok DIR] [--pfm DIR]
 #          [--pnt DIR] [--bin GUI] [--engine ENGINE] [--m10-runs N] [--m11-runs N] [--m11-files "F ..."]
 #        bash scripts/parity.sh --selftest      (the gate on synthetic runs with planted regressions)
 #   --out: the run directory (default .lake/parity/<date-time>; .lake/parity/latest links it).
@@ -146,17 +148,30 @@ with open(sys.argv[1], "w") as f:
 fi
 
 # ---------------------------------------------------------------- M5, M7, M8, M9 with a Lean file
+# m7steps: PartialSums.lean opened and checked, the cursor at 60:3, then ten moves between lines 60 and 61 (whose goals
+# differ by the hypothesis hN), each waited for by its `expect`: the steps M5 and M7 read.
+m7steps() {
+  echo "resize 1440 900 pt"; echo "wait 2000"; echo "menu View Toggle Infoview"; echo "key s-p"
+  echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "key Enter"
+  echo "expect 30000 tab = PartialSums.lean"; echo "expect 300000 progress ~ line"; echo "expect 1800000 progress = idle"
+  echo "probe diags"; echo "menu Go Go to Line…"; echo "type 60:3"; echo "key Enter"
+  echo "expect 60000 goals ~ ⊢"; echo "expect 30000 goals !~ hN :"
+  for _ in 1 2 3 4 5; do
+    echo "probe line"; echo "key Down"; echo "expect 30000 goals ~ hN :"
+    echo "probe line"; echo "key Up"; echo "expect 30000 goals !~ hN :"
+  done
+}
+if want m7 && ! want rok && [ -n "$rok" ]; then
+  [ -f "$rok/RokickiConstant/PartialSums.lean" ] || { echo "parity: $rok has no RokickiConstant/PartialSums.lean" >&2; exit 2; }
+  { m7steps; echo "quit"; } > "$scratch/m7.txt"
+  take_lock; loadavg m7
+  TIMEOUT=1900 GUI_DRIVE_CWD="$rok" GUI_DRIVE_NOFILE=1 drive "$out/m7" m7 "$scratch/m7.txt" "$rok"
+  loadavg m7-end; drop_lock; meta
+fi
 if want rok && [ -n "$rok" ]; then
   [ -f "$rok/RokickiConstant/PartialSums.lean" ] || { echo "parity: $rok has no RokickiConstant/PartialSums.lean" >&2; exit 2; }
-  { echo "resize 1440 900 pt"; echo "wait 2000"; echo "menu View Toggle Infoview"; echo "key s-p"
-    echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "key Enter"
-    echo "expect 30000 tab = PartialSums.lean"; echo "expect 300000 progress ~ line"; echo "expect 1800000 progress = idle"
-    echo "probe diags"; echo "menu Go Go to Line…"; echo "type 60:3"; echo "key Enter"
-    echo "expect 60000 goals ~ ⊢"; echo "expect 30000 goals !~ hN :"
-    for i in 1 2 3 4 5; do
-      echo "probe line"; echo "key Down"; echo "expect 30000 goals ~ hN :"
-      echo "probe line"; echo "key Up"; echo "expect 30000 goals !~ hN :"
-    done
+  m7steps > "$scratch/rok.txt"
+  {
     # M12: a second file checked, then four switches between the two through Go to File, the progress probed
     # six times in the 3 s after each (a kept worker shows no progress line)
     echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/Chi4.lean"; echo "key Enter"
@@ -169,7 +184,7 @@ if want rok && [ -n "$rok" ]; then
     echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "key Enter"
     echo "expect 30000 tab = PartialSums.lean"
     echo "probe tab"; echo "idle 30000"; echo "quit"
-  } > "$scratch/rok.txt"
+  } >> "$scratch/rok.txt"
   mkdir -p "$out/rok"
   # the sampler: once the script reaches its `probe tab` marker, 3 s of quiet, then memory and 10 s of CPU
   ( for _ in $(seq 1 1200); do

@@ -509,3 +509,8 @@ pending	Theme designer's light and dark pair	theme-editor
 pending	Theme designer's Pair view	theme-editor
 pending	Following the macOS appearance	theme-follow
 # TH9 end
+# FX3 begin
+pending	Goals after a caret move	arch-ui-shell-bridge
+# FX3 end
+pending	Math in hovers and the infoview	arch-ui-math-panes
+pending	Layout cache of the infoview	arch-ui-math-panes

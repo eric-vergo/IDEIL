@@ -109,6 +109,7 @@ import LeanTests.CodeSiteUi
 import LeanTests.Library
 import LeanTests.DocsBooks
 import LeanTests.FX5Links
+import LeanTests.GoalTiming
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThFile
@@ -861,6 +862,9 @@ def main : IO UInt32 := units% do
   -- FX5 begin
   LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
+  -- FX3 begin
+  LeanTests.GoalTiming.run ck  -- when the infoview asks for the goals after cursor moves
+  -- FX3 end
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets

@@ -21,8 +21,8 @@ rows, clear, scroll), the history file (parse, render, a temp-file round trip, `
 reducer (open / toggle, Enter → `NavKind.scratch` request, the answer through
 `applyEngineUpdate` → tick → rows, Up, Ctrl-L, Esc, refusals, the `[Run] [Clear] [History]`
 buttons by mouse, the history pick, a click on an output row, the history file jobs, drawing and
-the cursor), commands / menu / panel tab plumbing, the stub, and the cells of
-`tests/gui/scratchpad_mouse.txt`.
+the cursor), commands / menu / panel tab plumbing, the stub, the cell GUI's button cells, and the
+steps of `tests/gui/scratchpad_mouse.txt` (named targets, an `expect` after each).
 
 ## References
 
@@ -433,16 +433,19 @@ def run (check : Check) : IO Unit := do
     (sh.st.panel.tab == .scratch && sh.st.focus == .panel && sh.st.build.visible) ""
   check "B6 shapeAt: a hand over [Run]" (IdeilGui.shapeAt sh.st sc.run.1 sc.run.2 == .pointingHand)
     s!"{repr (IdeilGui.shapeAt sh.st sc.run.1 sc.run.2)}"
-  -- 9. the mouse-only script and its pinned cells
+  -- 9. the mouse-only script: its input is the menu and presses on the pixel chrome's named
+  -- targets (the cells above are the cell GUI's); each step is checked by an `expect`
   let script ← IO.FS.readFile "tests/gui/scratchpad_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "B6 script: mouse-only steps" (steps.size > 6 && (script.splitOn "\n").all fun ln =>
+  check "B6 script: mouse-only steps, checked by expect" (steps.size > 6 &&
+    (script.splitOn "\n").all fun ln =>
     let w := (ln.trimAscii.toString.splitOn " ").head!
     w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-      "quit"].contains w) ""
-  check "B6 script: the menu item and the pinned cells"
+      "quit", "expect", "probe"].contains w) ""
+  check "B6 script: the menu item, the named targets and a check after each"
     ((script.splitOn "menu Lean Scratchpad").length > 1 &&
-    [sc.run, sc.clear, sc.history, sc.histRow].all fun (c, rw) =>
-      (script.splitOn s!"mouse press {c} {rw}").length > 1) ""
+    ["@panel.button:History", "@pick.row:0", "@panel.button:Run", "@panel.button:Clear"].all
+      (fun t => (script.splitOn s!"mouse press {t}").length > 1) &&
+    (script.splitOn "\nexpect ").length > 6) ""
 
 end B6Scratch

@@ -142,7 +142,8 @@ the shared loop per frame:
   button, and the math renderer's answers;
 * {name}`IdeilGui.zoomEvents`: the zoom keys and menu items are the GUI's own — they reload the
   font and become a resize — except in an image tab, whose zoom is the reducer's;
-* the shared `tickOnce`, with the engine polled every 100 ms, the terminal editor's tick;
+* the shared `tickOnce`, with the engine polled every 100 ms, the terminal editor's tick, and the
+  goals at the caret on every tick;
 * {name}`IdeilGui.present`.
 
 `present` draws a frame only when something changed (a state change, a timed change due such as a

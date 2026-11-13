@@ -15,6 +15,8 @@ import Manual.Api.Ideil.UI.EngineBridge
 import Manual.Api.Ideil.UI.EngineBridge.Build
 import Manual.Api.Ideil.UI.EngineBridge.Config
 import Manual.Api.Ideil.UI.EngineBridge.Convert
+import Manual.Api.Ideil.UI.EngineBridge.Goals
+import Manual.Api.Ideil.UI.EngineBridge.GoalsPace
 import Manual.Api.Ideil.UI.EngineBridge.Kernel
 import Manual.Api.Ideil.UI.EngineBridge.Ops
 import Manual.Api.Ideil.UI.EngineBridge.Poll
@@ -50,6 +52,9 @@ the title of each module's docstring:
   configuration and guards
 * {ref "api-Ideil.UI.EngineBridge.Convert"}[`Ideil.UI.EngineBridge.Convert`] — Engine data to UI
   data
+* {ref "api-Ideil.UI.EngineBridge.Goals"}[`Ideil.UI.EngineBridge.Goals`] — Goals at the cursor
+* {ref "api-Ideil.UI.EngineBridge.GoalsPace"}[`Ideil.UI.EngineBridge.GoalsPace`] — When the infoview
+  asks for the goals
 * {ref "api-Ideil.UI.EngineBridge.Kernel"}[`Ideil.UI.EngineBridge.Kernel`] — Kernel checks and
   declaration status
 * {ref "api-Ideil.UI.EngineBridge.Ops"}[`Ideil.UI.EngineBridge.Ops`] — Engine operations
@@ -79,6 +84,10 @@ the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.EngineBridge.Config}
 
 {include 1 Manual.Api.Ideil.UI.EngineBridge.Convert}
+
+{include 1 Manual.Api.Ideil.UI.EngineBridge.Goals}
+
+{include 1 Manual.Api.Ideil.UI.EngineBridge.GoalsPace}
 
 {include 1 Manual.Api.Ideil.UI.EngineBridge.Kernel}
 

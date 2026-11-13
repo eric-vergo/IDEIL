@@ -900,6 +900,9 @@ test_libs
   -- FX7 begin
   | FarJumpTests FarJump  -- far jumps in very large files: the frame, the catch-up, the outline
   -- FX7 end
+  -- FX3 begin
+  | GoalTimingTests GoalTiming  -- when the infoview asks for the goals after cursor moves
+  -- FX3 end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end
