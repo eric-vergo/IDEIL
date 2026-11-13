@@ -897,3 +897,11 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TR901 | P2 | **fixed (TR9: `Ideil.Rt.TestHooks`, the product roots `ProductMain.lean`, `IdeilGui/ProductMain.lean`, `c/ideil_gui_nohooks.c`; SECURITY S-12)**. The shipped app and terminal editor honoured the test hooks: a step script (`IDEIL_GUI_SCRIPT`), injected input (`IDEIL_GUI_INJECT`), the program that receives every URL IDEiL opens (`IDEIL_OPEN_URL`), the terminal panel's program (`IDEIL_SHELL`), shots and a timed close, background instances and `IDEIL_TRUST=off` | `bash scripts/product-check.sh static <the bundle's IDEiL and ideil>` | no hook variable named in the shipped binaries, no test object linked; a launch with every hook set honours none | on `f9f78c30` the binaries `bundle-app.sh` shipped (`.lake/build/bin/ideil-gui`, `ideil`) name 19 hook variables and link the test objects | `product-check.sh static` FAIL on the parent's binaries, PASS on `ideil-product`, `ideil-gui-product` and the product bundle; `product-check.sh launch` PASS on the product bundle, `--control` PASS on the test bundle; `LeanTests/ProductBuild.lean` |
 <!-- TR9 end -->
+
+<!-- TH4 begin -->
+## Round 7: the recipe in theme.conf (TH4)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH4-01 | P3 | **fixed (TH4: `ThemeFile.recipeOf`, `hostileChar`, `cleanName`; `LeanTests/ThFile.lean` "TH4: hostile #@ lines are rejected line by line", fuzz `settings-recipe`)**. The recipe line reader alone (`ThemeRecipe.ofLines`) takes a theme name with control, bidirectional or invisible characters and lines of any length, so a hand-edited or hostile `theme.conf` could put an escape sequence or a direction override into the theme's name | a `theme.conf` with `#@ recipe 1` and `#@ name.light = a<U+200B>` or `#@ name.dark = evil<ESC>[31m` | the line is rejected by number and counted in the launch message; the rest loads | read as the name (the fuzz target, with the file-level filter removed, shrinks it to `#@ recipe 1\n#@name.light=<U+200B>`) | `docs/status/WP7-TH4.md` |
+<!-- TH4 end -->

@@ -126,6 +126,9 @@ tag := "blueprint-navigation"
   hovers and status; a node without a statement shows its Lean side alone, at full width. Its
   links go to the nodes it uses and that use it. The page's address names the open node, so the
   web tab's *Lean* button opens that node's declaration, and its *open in editor* link does too.
+  A node's border shows its statement's status and its fill its proof's; the colours follow the
+  page's light or dark appearance, and the graph's legend and the *Blueprint Summary* page use the
+  same ones.
 
 These links need the project's VersoBlueprint to write them into its pages; with a site from a
 VersoBlueprint that does not, Reveal still finds nodes through the site's manifest.

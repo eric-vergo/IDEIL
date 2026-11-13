@@ -34,10 +34,10 @@ static int newpage(void) {  /* a new empty page; 0 when all four are in use */
   SetTextureFilter(g_page[g_npage], TEXTURE_FILTER_POINT);
   g_npage++; g_sx = g_sy = g_sh = 0; return 1;
 }
-/* The entry of `cp` in font `fid` (0 the UI font, 1 the editor's, 2 the Codicons) at `size` device pixels per em
+/* The entry of `cp` in font `fid` (0 the UI font, 1 the editor's, 2 the Codicons, 3-31 glyph faces) at `size` device pixels per em
  * (`k` per point) and `weight`, rasterised on first use. */
 IdeilGlyph *ideil_gui_glyph(int cp, int size, float k, int weight, int fid) {
-  int key = (size * 4 + (weight >= 650 ? 2 : weight >= 500 ? 1 : 0)) * 3 + fid;
+  int key = (size * 4 + (weight >= 650 ? 2 : weight >= 500 ? 1 : 0)) * 32 + fid;
   unsigned hsh = ((unsigned)cp * 2654435761u ^ (unsigned)key * 40503u) % NENT;
   for (int i = 0; i < NENT; i++, hsh = (hsh + 1) % NENT) {
     if (!g_used[hsh]) break;

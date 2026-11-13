@@ -670,6 +670,9 @@ test_libs
   -- FE9 begin
   | PointLayoutTests PointLayout  -- the GUI's point-first layout: resizes, sashes, derived cells
   -- FE9 end
+  -- FE11 begin
+  | SubPointTests SubPoint  -- the sub-point chrome ops and `ChromeOp.translate`
+  -- FE11 end
   -- FE9b begin
   | PxEmbedTests PxEmbed  -- composed frames embedded in the composed frame
   -- FE9b end
@@ -716,3 +719,9 @@ test_libs
   -- TH3 begin
   | ThRecipeTests ThRecipe  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
   -- TH3 end
+  -- TH4 begin
+  | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
+  -- TH4 end
+  -- TH13 begin
+  | ThScenesTests ThScenes  -- the theme designer's sample scenes
+  -- TH13 end
