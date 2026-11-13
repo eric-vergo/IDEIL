@@ -91,7 +91,8 @@ rate any more there (the column then gives all frames drawn while the stream ran
   d1_help, split, v7_tree, v5_popups — all exit 0.
 - Goldens: no golden script uses the wheel (`tests/gui/golden*_mouse.txt`); none regenerated.
 - Pty scenarios: the terminal UI keeps three rows a notch exactly (one row for menus, popups; four columns
-  sideways), so the scenarios' wheel steps are unchanged (run by `qa.sh --quick`).
+  sideways), so the scenarios' vertical wheel steps are unchanged; one horizontal expectation changed
+  (`92_dialogs_mouse`: nothing overflows, so nothing scrolls sideways — the `maxScrollCol` bound).
 
 ## Questions for the owner (product-visible; not decided here)
 
@@ -156,11 +157,14 @@ hidden instance (no real scroll reaches a WKWebView there); the hand check below
 | 2 | `a8ac892d` | decoder pairs, C injection through `_glfwInputScroll` |
 | 3 | `f7c8ec24` | units of 1/300 pt, `wrem`, tests follow |
 | 4 | `ebc1ce1c` | `LeanTests/Wheel.lean`; the classifier deviation; decode masks the size |
-| 5 | (next) | trace scenarios and before/after traces; ledgers; manual; style and API pages; main merged |
+| 5 | `fee290d9`…`094c205d` | trace scenarios and before/after traces; ledgers; manual; style and API pages; main `bfbf3a99` merged (lakefile, PURITY: both sides kept) |
+| 6 | (this and the commits before) | decision, status, BUGS rows; pty scenario `92_dialogs_mouse`: its lines all fit the view, so with the `maxScrollCol` bound Shift-wheel and the horizontal wheel no longer scroll it (the expectation changed, the comment says why); `qa.sh --quick` PASS |
 
 ## Acceptance
 
-Gate for this round: build, own tests and trace scenarios, `bash scripts/qa.sh --quick` with main merged.
+Gate for this round: build, own tests and trace scenarios, `bash scripts/qa.sh --quick` with main merged:
+**QA PASS (quick, 123 s)** on this branch with main `bfbf3a99` merged (build `--wfail`, unit, gui-test,
+pty, style, doc-check, api, docs, feature-coverage, purity and the rest all ok).
 Not run (the round's batch at the end): `bash scripts/accept.sh` (engine suite, docs bundle, the full GUI
 smoke and regression with goldens, bundle test, menu check, idle CPU, crash dumps, home guard), the pty stress
 test.
