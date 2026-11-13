@@ -78,6 +78,7 @@ import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
+import LeanTests.ProductBuild
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -88,6 +89,7 @@ import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.PointLayout
+import LeanTests.PxEmbed
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
@@ -582,6 +584,9 @@ def main : IO UInt32 := do
   -- TR14 begin
   LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row
   -- TR14 end
+  -- TR9 begin
+  LeanTests.ProductBuild.run ck  -- the product honours no test hook; the test build does
+  -- TR9 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
@@ -601,6 +606,9 @@ def main : IO UInt32 := do
   -- FE9 begin
   PointLayout.run ck  -- the GUI's point-first layout: resizes, sashes, the derived cells
   -- FE9 end
+  -- FE9b begin
+  PxEmbed.run ck  -- composed frames embedded in the composed frame
+  -- FE9b end
   SearchScaleTests.run ck  -- search box and pickers at scale
   FramePace.run ck  -- the frame loop's pace decision and its event poll
   -- FE2 begin

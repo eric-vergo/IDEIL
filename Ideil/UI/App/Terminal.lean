@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Rt.TestHooks
 import Ideil.UI.App.Shell
 
 /-!
@@ -18,27 +19,27 @@ open Ideil.Core Ideil.Term
 
 /-! ## The terminal panel's shell -/
 
-/-- Variables the child must not inherit (the host terminal's identity, the test knobs). -/
-def termEnvDropped (k : String) : Bool :=
+/-- Variables the child must not inherit: the host terminal's identity, and `hooks` (the test
+build's hook variables, `Ideil.Rt.TestHooks.names`; none in the product). -/
+def termEnvDropped (k : String) (hooks : Array String := #[]) : Bool :=
   k == "TERM_PROGRAM" || k == "TERM_PROGRAM_VERSION" || k == "TERM_SESSION_ID" ||
-    k.startsWith "IDEIL_SHELL" || k == "TERM" || k == "COLORTERM" || k == "IDEIL"
+    hooks.contains k || k == "TERM" || k == "COLORTERM" || k == "IDEIL"
 
-/-- The shell's environment: ours minus `termEnvDropped`, plus `TERM=xterm-256color`,
-`COLORTERM=truecolor`, `IDEIL=1`. -/
-def termEnv (env : Array (String × String)) : Array (String × String) :=
-  env.filter (!termEnvDropped ·.1) ++
+/-- The shell's environment: ours minus `termEnvDropped` (with `hooks`), plus
+`TERM=xterm-256color`, `COLORTERM=truecolor`, `IDEIL=1`. -/
+def termEnv (env : Array (String × String)) (hooks : Array String := #[]) :
+    Array (String × String) :=
+  env.filter (!termEnvDropped ·.1 hooks) ++
     #[("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("IDEIL", "1")]
 
-/-- Program and arguments: `IDEIL_SHELL`, else `SHELL`, else `/bin/zsh`; `IDEIL_SHELL_ARGS`
-split on spaces when set (empty: none), else a login shell (`-l`). -/
+/-- Program and arguments: `SHELL`, else `/bin/zsh`, as a login shell (`-l`). In the test build
+the `shell` hook names another program and the `shellArgs` hook its arguments, split on spaces
+(empty: none) (`Ideil.Rt.TestHooks`). -/
 def termCommand : IO (String × Array String) := do
-  let prog := match ← Ideil.Rt.IO.getEnv "IDEIL_SHELL" with
-    | some p => if p.isEmpty then none else some p
-    | none => none
-  let prog ← match prog with
+  let prog ← match (← Ideil.Rt.TestHooks.get .shell).filter (!·.isEmpty) with
     | some p => pure p
     | none => pure (((← Ideil.Rt.IO.getEnv "SHELL").filter (!·.isEmpty)).getD "/bin/zsh")
-  let args := match ← Ideil.Rt.IO.getEnv "IDEIL_SHELL_ARGS" with
+  let args := match ← Ideil.Rt.TestHooks.get .shellArgs with
     | some a => ((a.splitOn " ").filter (!·.isEmpty)).toArray
     | none => #["-l"]
   return (prog, args)
@@ -49,7 +50,8 @@ def spawnTermPty (cwd : System.FilePath) (cols rows : Nat) : IO Ideil.Rt.Pty := 
   let some exe ← Ideil.Rt.Pty.resolveProgram prog | throw (IO.userError s!"{prog}: not found")
   let cwd : System.FilePath ← if cwd.toString.isEmpty then pure cwd
     else if (← cwd.isDir) then pure cwd else pure ""
-  Ideil.Rt.Pty.spawn exe args (termEnv (← Ideil.Rt.IO.environ)) cwd cols rows
+  let env := termEnv (← Ideil.Rt.IO.environ) (← Ideil.Rt.TestHooks.names)
+  Ideil.Rt.Pty.spawn exe args env cwd cols rows
 
 /-- Close the running shell (SIGHUP, 100 ms grace, SIGKILL); its id and exit status. -/
 def closeTerminal (sh : Shell) : IO (Shell × Option (Nat × UInt32)) := do

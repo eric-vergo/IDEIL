@@ -59,11 +59,14 @@ def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) : IO Unit := do
       br.sh.opBusy.set false
 
 /-- How engines of `kind` enter the document pool: the supervised engine one worker per document;
-the embedded engine (one per process: `Lean.initSearchPath` is process-global) and the external
-engine (re-pointed at each file of its workspace) stay outside it (`none`). -/
+the external engine one member per project (Lean's server keeps a worker per open file itself:
+the member is re-pointed at each of the project's documents, which stay open on the server until
+their tabs close); the embedded engine (one per process: `Lean.initSearchPath` is process-global)
+stays outside it (`none`). -/
 def poolSharing : EngineKind → Option Engine.Sharing
   | .supervised => some .perDocument
-  | .embedded | .external => none
+  | .external => some .perProject
+  | .embedded => none
 
 /-- The pool key of `abs` for an engine of `kind` in workspace `root?`; `none` for a kind outside
 the pool. -/
@@ -75,6 +78,13 @@ def poolKey (kind : EngineKind) (abs : System.FilePath) (root? : Option System.F
 `/private/tmp/p` (a tab opened by name and one reached by Go to Definition) share one engine. -/
 def docKey (path : System.FilePath) : IO System.FilePath := do
   realOr (← Project.absolutize path)
+
+/-- The Lake workspace root of `path`'s package as the pool keys it (symbolic links resolved, as
+`docKey` resolves documents); `none` for a loose file. -/
+def poolRoot (path : System.FilePath) : IO (Option System.FilePath) := do
+  match ← Project.engineWorkspace? path with
+  | some ws => return some (← realOr ws.root)
+  | none => return none
 
 /-- Records `text` as what the engine of document `abs` holds (its pool member, if any). -/
 def noteText (br : Bridge) (abs : System.FilePath) (text : String) : IO Unit := do
@@ -111,11 +121,12 @@ def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : St
       br.sh.project.set (some info)
       br.sh.engine.set (some e)
       -- the workspace of the file's package
-      let root := (← Project.engineWorkspace? path).map (·.root)
+      let root ← poolRoot path
       br.sh.engineTag.set (some (kind, root))
       if let some key := poolKey kind (← docKey abs) root then
         let m : Engine.Pool.Member DocMember :=
-          { key, engine := e, state := { kind, root, info, text, shown := abs.toString } }
+          { key, engine := e, state := { kind, root, info, text, shown := abs.toString,
+                                         docs := #[(← docKey abs).toString] } }
         let old? ← br.sh.pool.modifyGet fun p => let (p', o?) := p.insert m; (o?, p')
         if let some old := old? then try old.engine.shutdown catch _ => pure ()
       pure e
@@ -141,7 +152,7 @@ has that document open: `switchKeepsDoc`); else the old engine is shut down and 
 (`Lean.initSearchPath` is process-global, so one embedded engine follows the tab). -/
 def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String)
     (version : Nat := 0) : Option Engine.Engine → IO Unit := fun eng? => do
-  let root := (← Project.engineWorkspace? path).map (·.root)
+  let root ← poolRoot path
   let abs ← Project.absolutize path
   -- the active engine of a pooled kind leaves the front: kept, with its project
   if let (some _, some (k, _)) := (eng?, ← br.sh.engineTag.get) then
@@ -163,7 +174,14 @@ def switchOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : 
         -- shown again: active at once (the poll's upkeep parks what is no longer shown)
         m.engine.setParked false
         br.sh.pool.modify (·.setLevel key false)
-        if m.state.text != text then
+        if poolSharing kind == some .perProject then
+          -- the project's engine: re-pointed at this document, which it keeps elaborated when
+          -- it holds it already (`openDoc`), and which it then holds until its tab closes
+          m.engine.openDoc abs text
+          let d := (← docKey abs).toString
+          br.sh.pool.modify (·.modifyState key fun st =>
+            { st with docs := if st.docs.contains d then st.docs else st.docs.push d })
+        else if m.state.text != text then
           m.engine.update version text
           noteText br abs text
         return

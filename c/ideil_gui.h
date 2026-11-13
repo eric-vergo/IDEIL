@@ -46,9 +46,11 @@ int ideil_gui_hook_mouse(void); int ideil_gui_mouse_hooked(void);
 lean_object *ideil_gui_drain_wheel(lean_object *a, uint32_t m, uint32_t x, uint32_t y);
 lean_object *ideil_gui_push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y);
 void ideil_gui_wheel_inject_start(void);
-/* c/ideil_gui_inject.m, main thread: the window's frame changed since the last call;
+/* c/ideil_gui_pointer.c, main thread: the window's frame changed since the last call;
  * the pointer now (content points from the top-left): 1 inside the content, 0 outside */
 int ideil_gui_frame_changed(void); int ideil_gui_pointer_now(double *x, double *y);
+/* c/ideil_gui_testhooks.c (the product: c/ideil_gui_nohooks.c): 1 when a step script drives the run */
+int ideil_gui_scripted(void);
 lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen);
 void ideil_gui_inject_start(void);  /* c/ideil_gui_inject.m */
 /* Live resize: c/ideil_gui.c's compose; c/ideil_gui_live.m's poll flag, the resize hook,

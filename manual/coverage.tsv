@@ -370,6 +370,13 @@ pending	A worker per open Lean file	engine-workers
 pending	Engine workers' memory	engine-workers
 pending	A worker that stops	engine-workers
 # EN6 end
+# EN2 begin
+pending	External engine for a project on another toolchain	arch-engine-external
+pending	External engine requests	arch-engine-external
+pending	Structured goals on lean-beam	arch-engine-external
+pending	External engine in the document pool	arch-engine-pool
+pending	A folder in restricted mode starts no external engine	arch-engine-external
+# EN2 end
 # TH3 begin
 command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets
@@ -386,3 +393,6 @@ pending	Auto-blueprint cache	caches
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end
+# TR9 begin
+pending	Two builds of one tree	arch-gui-launch
+# TR9 end
