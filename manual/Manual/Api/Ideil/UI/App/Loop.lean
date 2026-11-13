@@ -37,6 +37,8 @@ tag := "api-Ideil.UI.App.Loop-defs"
 
 {apiDecl Ideil.UI.applyEvents}
 
+{apiDecl Ideil.UI.crashHead}
+
 {apiDecl Ideil.UI.handCrashText}
 
 {apiDecl Ideil.UI.crashTextDone}
@@ -44,6 +46,8 @@ tag := "api-Ideil.UI.App.Loop-defs"
 {apiDecl Ideil.UI.afterTick}
 
 {apiDecl Ideil.UI.drainJobs}
+
+{apiDecl Ideil.UI.keepCopies}
 
 {apiDecl Ideil.UI.signalQuit}
 
