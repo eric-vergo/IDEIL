@@ -20,7 +20,12 @@ Branch `wt-fe7` in `../IDEIL-wt-fe7`, from `e5c2be6d`. Model: Opus. Parent binar
 
 ## Steps
 
-- [x] 1–2. Implementation (`c3ea502e`); `lake build --wfail ideil ideil-engine ideil-gui` OK
-- [ ] 3. Tests
-- [ ] 4. M10
-- [ ] 5. Docs, gates, merge
+- [x] 1–2. Implementation (`c3ea502e`, `42c622c0`, `8b433e49`, `c19a14de`); the worker's main
+      thread is left out of the sweep (a joining thread lends its priority), the parked reader
+      stays at 31
+- [x] 3. Tests: `LeanTests/SpawnClass.lean` (engine suite) all pass on the branch;
+      `tests/pty/test_spawn_attrs.py` passes on the branch, fails with `/tmp/fe7-parent` binaries
+      (two dumps); parent run of SpawnClass in `../IDEIL-wt-fe7-base` (in progress)
+- [ ] 4. M10 (`/tmp/fe7-m10.log`, under the timing lock; machine load 60–100 from other agents)
+- [x] 5a. Docs (`42d30233`): decision file, PURITY rows + chapter, FEATURES, BUGS, architecture
+- [ ] 5b. api-coverage, qa --quick, main merged
