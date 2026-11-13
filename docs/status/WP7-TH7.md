@@ -55,4 +55,19 @@ decisions 81 (no colour-blindness view) and 82 (the terminal's colours, TH16). D
       fails on the parent `fa1dcb86` ("no failing pair"), passes here.
 - [x] 8. Docs: guide, themes chapter, decision file, FEATURES, coverage row, BUGS QA10-TH7-01..04,
       QA10-TH3-01 closed for the Check page, API pages.
-- [ ] 9. Gate (`qa.sh --quick`), main merged.
+- [x] 9. Main merged twice: `02abdd80` (TH15, TH16, FE13b: conflicts in the ledgers, `Gui.lean`,
+      `ThemeEditor.lean`, `Preview.lean`, the frame digests; the Check page now measures with the
+      terminal's answered colours, and at a reduced depth nothing is embedded and the preview
+      shows the terminal rendition's cells); the designer golden re-baselined in its own commit
+      `22b2d71c` (the pills' counts). `qa.sh --quick`: `QA PASS (quick, 434s)` (th-provenance
+      passed on its retry: TH5's timing under load); an earlier run failed only in timing checks
+      of code this package does not touch under load (B9, R6M2, large file, a fuzz TeX extreme),
+      which passed alone. Then main `146882ba` merged (ledgers only): build `--wfail` with the
+      test executables, `IDEIL_TH7_ONLY` 32 / 0, the scenario, feature-coverage pass.
+- Timing (load 19.7, `LeanTests/ThCheck.lean`, median / p95 ms): cells ↓ 5.6/6.0, f 8.4/8.7, a
+  (every failure as one edit) 19.5/20.0, q 1.4/1.6, Enter 2.1/2.3, report build 1.3/1.5; pixels
+  ↓ 10.3/11.0 (a move to another scene composes it), f 13.9/14.3, a 25.9/27.2; for comparison f
+  on terminal.black outside the Check page 5.7/6.2.
+
+Not run (end-of-round batch): `accept.sh`, the full `gui-smoke.sh` (the new `check_mouse` walk ran
+alone, hidden), a hand test in a real terminal and in the window.
