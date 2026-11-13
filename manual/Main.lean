@@ -32,11 +32,15 @@ configuration:
   markers (`ideil-identity` and its closing one), which say "development build" here and
   which `scripts/bundle-app.sh` fills in with the identity of the bundle (`scripts/identity.sh
   html`), and a link to the "This Build" page;
-* `IDEIL_MANUAL_SOURCE_URL` (unset by default): the address of the source in a repository
-  browser, e.g. `https://example.org/ideil/blob/<commit>`. When set, the pages name it in a
+* `IDEIL_MANUAL_SOURCE_URL` (default `defaultSourceUrl`, the private repository's `main`
+  branch): the address of the source in a repository browser, e.g.
+  `https://example.org/ideil/blob/<commit>`. The pages name it in a
   `<meta name="ideil-source-url">` tag and a small script turns each source location into a link
   `<url>/<path>#L<line>` when the page is not shown by IDEiL; the table of contents gets a
-  "Source Code" link. Unset, a source location outside IDEiL is plain text.
+  "Source Code" link. Set to the empty string, a source location outside IDEiL is plain text;
+* the footer's "Source" and "Issues" links, which point into the same repository
+  (`repositoryUrl`). The repository is private: the links open for people with access to it, and
+  the footer says so.
 -/
 
 open Verso.Genre.Manual
@@ -49,11 +53,21 @@ def logoPath : IO System.FilePath := do
   throw <| IO.userError
     "ideil-manual: mac/logo.png not found (run in manual/ or set IDEIL_MANUAL_LOGO)"
 
+/-- The private repository that holds IDEiL's source and its issues. -/
+def repositoryUrl : String := "https://github.com/eric-vergo/IDEIL"
+
+/-- The source address used when `IDEIL_MANUAL_SOURCE_URL` is unset: the repository's `main`
+branch. -/
+def defaultSourceUrl : String := repositoryUrl ++ "/blob/main"
+
 /-- The footer of every page (raw HTML; see the module docstring). -/
 def footer : String :=
   "<footer class=\"ideil-build\">IDEiL <span class=\"ideil-identity\"><!--ideil-identity-->" ++
   "development build, not stamped<!--/ideil-identity--></span> · " ++
-  "<a href=\"This-Build/\">This build</a></footer>"
+  "<a href=\"This-Build/\">This build</a> · " ++
+  s!"<a href=\"{repositoryUrl}\">Source</a> · " ++
+  s!"<a href=\"{repositoryUrl}/issues\">Issues</a> " ++
+  "(the repository is private)</footer>"
 
 /-- The script that links source locations into a repository when one is configured and the page
 is not shown by IDEiL (which marks its pages `data-lean-links` and opens `ideil:` links itself). -/
@@ -93,5 +107,7 @@ def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
 
 def main (args : List String) : IO UInt32 := do
   let logo ← IO.FS.readBinFile (← logoPath)
-  let url? := (← IO.getEnv "IDEIL_MANUAL_SOURCE_URL").filter (!·.isEmpty)
+  let url? := match ← IO.getEnv "IDEIL_MANUAL_SOURCE_URL" with
+    | none => some defaultSourceUrl
+    | some u => if u.isEmpty then none else some u
   manualMain (%doc Manual) (options := args) (config := config logo url?)
