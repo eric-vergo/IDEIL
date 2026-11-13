@@ -152,6 +152,7 @@ def drawOp (b : Backend) : ChromeOp → IO Unit
   | .glyph x y ch face size col m a => do
     b.drawGlyphSub x y ch face size m (← b.resolveColor col a true)
   | .tile c r cs rs x y => b.drawTileSub c r cs rs x y
+  | .bitmap k x y _ _ col a => do b.drawBitmapSub k x y (← b.resolveColor col a true)
   | .shift .. => pure ()
 
 /-- One chrome op as backend calls. A `shift` of a whole-point drawing op becomes `shiftPx` before

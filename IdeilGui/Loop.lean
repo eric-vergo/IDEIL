@@ -212,7 +212,7 @@ def pxSync (b : Backend) (sh : Shell) : IO Shell := do
   let g : PxGeom :=
     { winW := w, winH := h, cellW := cw * 10000 / dpi, cellH := ch * 10000 / dpi, dpi,
       statusH := statusBarPt, titleInset := ← b.titleInset, focused := ← b.windowFocused,
-      fontPt := sh.fontPx }
+      fontPt := sh.fontPx, monoBase := (← b.monoBase) * 100 / dpi }
   if sh.st.pxGeom == some g then return sh
   let um ←
     if sh.st.pxGeom.map (·.dpi) == some dpi && !sh.st.uiMetrics.faces.isEmpty then

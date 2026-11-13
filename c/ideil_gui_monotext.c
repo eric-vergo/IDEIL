@@ -21,6 +21,10 @@ float ideil_gui_mono_base(void) {
   if (!ideil_gui_uitext_on() || g_em <= 0) return g_ch * 0.5f + g_fs * 0.35f;
   return (g_ch - g_box) / 2 + g_asc;
 }
+/* The same for Lean (where an inline formula's baseline goes), in hundredths of a canvas pixel. */
+LEAN_EXPORT uint32_t ideil_gui_mono_base_x100(lean_obj_arg w) {
+  __block float b; MAIN(b = ideil_gui_mono_base();); return (uint32_t)(b * 100 + 0.5f);
+}
 /* Draw `cp` in the cell at (x, y) canvas pixels spanning `cells` cells; 0: not drawn (the caller
  * draws it the stb way). */
 int ideil_gui_mono_draw(int cp, float x, float y, Color c, int cells, int bold) {
