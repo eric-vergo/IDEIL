@@ -41,6 +41,8 @@ import Manual.Api.Ideil.UI.Layout.Points
 import Manual.Api.Ideil.UI.Layout.Px
 import Manual.Api.Ideil.UI.Layout.Rect
 import Manual.Api.Ideil.UI.Layout.SplitView
+import Manual.Api.Ideil.UI.Library
+import Manual.Api.Ideil.UI.LibraryState
 import Manual.Api.Ideil.UI.Markdown
 import Manual.Api.Ideil.UI.MarkdownState
 import Manual.Api.Ideil.UI.MathImg
@@ -64,6 +66,7 @@ import Manual.Api.Ideil.UI.PxIcons
 import Manual.Api.Ideil.UI.PxImage
 import Manual.Api.Ideil.UI.PxInfo
 import Manual.Api.Ideil.UI.PxInfoBody
+import Manual.Api.Ideil.UI.PxLibrary
 import Manual.Api.Ideil.UI.PxMenu
 import Manual.Api.Ideil.UI.PxPanel
 import Manual.Api.Ideil.UI.PxPanelList
@@ -98,6 +101,7 @@ import Manual.Api.Ideil.UI.RunHelp
 import Manual.Api.Ideil.UI.RunImage
 import Manual.Api.Ideil.UI.RunInfoview
 import Manual.Api.Ideil.UI.RunLang
+import Manual.Api.Ideil.UI.RunLibrary
 import Manual.Api.Ideil.UI.RunMarkdown
 import Manual.Api.Ideil.UI.RunMenu
 import Manual.Api.Ideil.UI.RunMouse
@@ -239,6 +243,9 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Layout.Rect"}[`Ideil.UI.Layout.Rect`] — Rectangles
 * {ref "api-Ideil.UI.Layout.SplitView"}[`Ideil.UI.Layout.SplitView`] — The split view: VS Code's
   layout of a row or a column of panes
+* {ref "api-Ideil.UI.Library"}[`Ideil.UI.Library`] — The Library tab
+* {ref "api-Ideil.UI.LibraryState"}[`Ideil.UI.LibraryState`] — The Library: its catalogue, what is
+  downloaded, and the reducer's view of them
 * {ref "api-Ideil.UI.Markdown"}[`Ideil.UI.Markdown`] — Markdown rendering
 * {ref "api-Ideil.UI.MarkdownState"}[`Ideil.UI.MarkdownState`] — Markdown preview tab state
 * {ref "api-Ideil.UI.MathImg"}[`Ideil.UI.MathImg`] — Rendered math: the GUI's bitmaps as the reducer
@@ -264,6 +271,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.PxImage"}[`Ideil.UI.PxImage`] — The image tab's chrome in pixels
 * {ref "api-Ideil.UI.PxInfo"}[`Ideil.UI.PxInfo`] — The infoview's header in pixels
 * {ref "api-Ideil.UI.PxInfoBody"}[`Ideil.UI.PxInfoBody`] — The infoview's body in pixels
+* {ref "api-Ideil.UI.PxLibrary"}[`Ideil.UI.PxLibrary`] — The Library tab in pixels
 * {ref "api-Ideil.UI.PxMenu"}[`Ideil.UI.PxMenu`] — Context menus in pixels
 * {ref "api-Ideil.UI.PxPanel"}[`Ideil.UI.PxPanel`] — The panel header and the Problems list in
   pixels
@@ -305,6 +313,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RunImage"}[`Ideil.UI.RunImage`] — Image tabs: open, zoom, keys and mouse
 * {ref "api-Ideil.UI.RunInfoview"}[`Ideil.UI.RunInfoview`] — Infoview commands, mouse and keys
 * {ref "api-Ideil.UI.RunLang"}[`Ideil.UI.RunLang`] — Change Language Mode
+* {ref "api-Ideil.UI.RunLibrary"}[`Ideil.UI.RunLibrary`] — The Library tab: opening it, its buttons,
+  the dialogs and the shell's answers
 * {ref "api-Ideil.UI.RunMarkdown"}[`Ideil.UI.RunMarkdown`] — Markdown preview tabs: open, live
   refresh, keys and mouse
 * {ref "api-Ideil.UI.RunMenu"}[`Ideil.UI.RunMenu`] — Context menus: the reducer side
@@ -475,6 +485,10 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.Layout.SplitView}
 
+{include 1 Manual.Api.Ideil.UI.Library}
+
+{include 1 Manual.Api.Ideil.UI.LibraryState}
+
 {include 1 Manual.Api.Ideil.UI.Markdown}
 
 {include 1 Manual.Api.Ideil.UI.MarkdownState}
@@ -520,6 +534,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.PxInfo}
 
 {include 1 Manual.Api.Ideil.UI.PxInfoBody}
+
+{include 1 Manual.Api.Ideil.UI.PxLibrary}
 
 {include 1 Manual.Api.Ideil.UI.PxMenu}
 
@@ -588,6 +604,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.RunInfoview}
 
 {include 1 Manual.Api.Ideil.UI.RunLang}
+
+{include 1 Manual.Api.Ideil.UI.RunLibrary}
 
 {include 1 Manual.Api.Ideil.UI.RunMarkdown}
 
