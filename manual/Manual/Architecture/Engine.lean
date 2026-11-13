@@ -123,7 +123,11 @@ snapshots of the unchanged prefix — and, when the `import` lines are unchanged
 environment — are reused. Every version gets a *reporter*, a background task that walks the tree
 of elaboration snapshots in order, waits on each, and turns its messages into diagnostics with
 the same toolchain code the language server uses; `status` and `diagnostics` only read what the
-reporter has filled in.
+reporter has filled in. Elaboration is asynchronous (`Elab.async`), as in the language server and
+`lean`: proofs and kernel checks run as tasks on all cores, so the snapshot tree gains children
+whose messages arrive out of source order, and the engine sorts the diagnostics by position
+before anyone reads them; `IDEIL_ELAB_ASYNC=0` gives the single-threaded order back.
+`scripts/elab-parity.sh` measures a file's elaboration against `lake env lean`.
 
 The editor's requests run the toolchain's own request handlers in process
 ({api}`Ideil.Engine.Embedded.Requests`): each gets a fresh request context over the current snapshot

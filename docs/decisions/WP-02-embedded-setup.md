@@ -26,6 +26,8 @@ private names and auxiliary declarations are the same in both engines.
 
 * `Elab.async := false` by default, which gives deterministic snapshot trees and
   message order. `IDEIL_ELAB_ASYNC=1` turns it on, matching the server.
+  *Superseded (round 7, `WP7-EN5-elab-parity.md`): `Elab.async` is on by default, the
+  diagnostics are sorted by position, and `IDEIL_ELAB_ASYNC=0` turns it off.*
 * `Elab.inServer := true`, as in the server. It affects `#eval`/initializer
   behaviour.
 * `internal.cmdlineSnapshots` is left off, so info trees are kept for goals.
