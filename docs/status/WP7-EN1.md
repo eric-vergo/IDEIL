@@ -17,8 +17,15 @@ Branch `wt-en1` in `../IDEIL-wt-en1`, from `e5c2be6d`. Model: Opus.
 
 ## Steps
 
-- [ ] 1. Toolchain
-- [ ] 2. Fixture
-- [ ] 3. Probe
-- [ ] 4. Decision file
-- [ ] 5. Gate and merge
+- [x] 1. Toolchain `leanprover/lean4:v4.36.0-rc2` installed (637,514,990-byte download, 3.0 GiB on disk);
+      `~/.elan/settings.toml` unchanged
+- [x] 2. Fixture `tests/fixtures/beam436/` (`066b52df`)
+- [x] 3. Probe: CLI, LSP with the plugin, MCP, a killed worker; evidence committed
+- [x] 4. Decision file drafted (`a61019f6`); timed numbers pending (timing lock held by FE3)
+- [ ] 5. Gate: `qa.sh --quick` running; then main merged, rebuild
+
+## Scratch outside the repository
+
+`/tmp/en1-beam436` (fixture copy), `/tmp/en1-home` (scratch HOME), `/tmp/en1-new`, `/tmp/en1-web` (fetched Beam
+docs), `/tmp/en1-cli`, `/tmp/en1-lsp*`, `/tmp/en1-mcp1`, `/tmp/en1-elan` (link test), `/tmp/en1-*.log`: removed at
+the end. The toolchain `~/.elan/toolchains/leanprover--lean4---v4.36.0-rc2` stays (EN2, EN3, EN4, TR5 use it).
