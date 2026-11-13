@@ -113,6 +113,7 @@ import LeanTests.ThProv
 import LeanTests.ThDesigner
 import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
+import LeanTests.ThCheck
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -145,6 +146,17 @@ def runRows (log : Array String) : List Nat :=
 private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
+-- TH7 begin
+/-- `IDEIL_TH7_ONLY=1`: the Check page's checks alone, with the exit code; `none` otherwise. -/
+def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_TH7_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_TH7_PX").isSome then ThCheck.explorePx ck else ThCheck.explore ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- TH7 end
+
+set_option maxRecDepth 1024 in
 /-- Runs every check of the GUI test binary and prints the totals. -/
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -183,6 +195,9 @@ def main : IO UInt32 := do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- TH6 end
+  -- TH7 begin
+  if let some code ← th7Only r ck then return code
+  -- TH7 end
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then

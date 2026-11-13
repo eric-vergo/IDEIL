@@ -894,3 +894,6 @@ test_libs
   -- TH6 begin
   | ThPixelTests ThPixel  -- the theme designer's pixel chrome
   -- TH6 end
+  -- TH7 begin
+  | ThCheckTests ThCheck  -- the theme designer's Check page
+  -- TH7 end
