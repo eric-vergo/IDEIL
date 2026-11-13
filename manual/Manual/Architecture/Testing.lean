@@ -256,6 +256,14 @@ tag := "arch-testing-gates"
   variable is described, the generated references are current, and every module outside the user
   interface is described by an Architecture chapter.
 
+: `proofs` — `scripts/proofs-check.sh`
+
+  The theorems about IDEiL's code, in the separate Lake package `proofs/`, build with warnings as
+  errors; every declaration there rests only on `propext`, `Classical.choice` and `Quot.sound`
+  (no `sorry`, no axiom of its own, no `native_decide`), every theorem has a docstring, and the
+  chapter {ref "proved-properties"}[Proved Properties] and the API pages' links to it are current.
+  The check is a Lean program (`proofs/ProofsCheck.lean`) with a self-test on planted faults.
+
 : `abbrev-sync`, `theme-sync`
 
   The generated abbreviation table and the VS Code theme tables are regenerated from their vendored
