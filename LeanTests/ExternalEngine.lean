@@ -69,7 +69,8 @@ def framing (check : Check) : IO Unit := do
   check "external framing: a header line over the cap is refused"
     (got.startsWith "error: LSP header line longer") (got.take 60).toString
   -- two frames in one read, then the second after the first
-  let fr ← Client.FrameReader.new (← source ["Content-Length: 1\r\n\r\naContent-Length: 2\r\n\r\nbc".toUTF8])
+  let two := "Content-Length: 1\r\n\r\naContent-Length: 2\r\n\r\nbc"
+  let fr ← Client.FrameReader.new (← source [two.toUTF8])
   let a ← fr.next
   let b ← fr.next
   let c ← fr.next
@@ -80,7 +81,8 @@ def framing (check : Check) : IO Unit := do
 def routing (check : Check) : IO Unit := do
   check "external route: toolchain versions"
     (Beam.leanVersion? "leanprover/lean4:v4.36.0-rc2" == some (4, 36, 0) &&
-     Beam.leanVersion? "v4.34.1" == some (4, 34, 1) && Beam.leanVersion? "4.8.0" == some (4, 8, 0) &&
+     Beam.leanVersion? "v4.34.1" == some (4, 34, 1) &&
+     Beam.leanVersion? "4.8.0" == some (4, 8, 0) &&
      Beam.leanVersion? "leanprover/lean4:nightly-2026-11-01" == none &&
      Beam.leanVersion? "stable" == none) ""
   check "external route: Beam from 4.36 (and for a toolchain that names no version)"

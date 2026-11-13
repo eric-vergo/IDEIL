@@ -248,7 +248,8 @@ def resend (st : State) (uri : String) : IO Unit := do
   unless due do return
   let some d := (← st.docs.get)[uri]? | return
   let v ← st.nextVersion.modifyGet fun n => (n, n + 1)
-  modifyDoc st uri fun d => { d.remember v d.text with version := v, busy := true, crashed := false }
+  modifyDoc st uri fun d =>
+    { d.remember v d.text with version := v, busy := true, crashed := false }
   st.recoveries.modify (· + 1)
   notify st "textDocument/didChange"
     ({ textDocument := { uri := d.uri, version? := some v },
@@ -474,7 +475,8 @@ def readerLoop (st : State) (c : Conn) (stdout : Fd) : IO Unit := do
       st.client.endOfOutput c.toLink isCurrent exitReportMs
         (fun code tail => do
           st.lastError.set (some (Client.exitReport st.cfg.label code tail))
-          st.docs.modify fun m => m.fold (init := m) fun m u d => m.insert u { d with busy := false })
+          st.docs.modify fun m =>
+            m.fold (init := m) fun m u d => m.insert u { d with busy := false })
         s!"{st.cfg.label} exited")
 
 /-- The server's stderr into the tail, until it ends. -/
@@ -578,7 +580,8 @@ def closeDoc (st : State) (path : System.FilePath) : IO Unit := do
 up to the goal timeout, and a timeout re-sends the document (`callDoc`'s `recover`). -/
 def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
   let t := st.cfg.goalTimeoutMs
-  let some j := (← callDoc st "$/lean/plainGoal" (docPosParams · pos) t (recover := true)).result?
+  let some j :=
+      (← callDoc st "$/lean/plainGoal" (docPosParams · pos) t (recover := true)).result?
     | return none
   if let .ok (g : PlainGoal) := fromJson? j then
     return some { goals := g.goals }

@@ -16,13 +16,13 @@ CLI so both resolve a Lake package's imports the same way:
 * **external**: Lean's own language server over LSP (`Ideil.Engine.External`), with `cwd :=` the
   workspace root. Which server is the workspace's *route* (`route`, from its `lean-toolchain`):
 
-  | Toolchain | Route | Server |
-  |---|---|---|
-  | IDEiL's 4.35.0 | `own` | `lean --server` from `PATH` (IDEiL's engines are the default here) |
-  | no `lean-toolchain` (or an empty one) | `own` | IDEiL's own `lean` by full path, never elan's default |
-  | 4.36 or newer, with Beam's plugin | `beam` | that toolchain's `lean --server` with lean-beam's plugin |
-  | any other installed toolchain | `plain` | that toolchain's `lean --server` |
-  | not installed, or malformed | `missing` | IDEiL's own `lean`, with a warning |
+  * IDEiL's 4.35.0 (`own`): `lean --server` from `PATH` (IDEiL's engines are the default here);
+  * no `lean-toolchain`, or an empty one (`own`): IDEiL's own `lean` by full path, never elan's
+    default;
+  * 4.36 or newer, with Beam's plugin (`beam`): that toolchain's `lean --server` with lean-beam's
+    plugin;
+  * any other installed toolchain (`plain`): that toolchain's `lean --server`;
+  * not installed, or malformed (`missing`): IDEiL's own `lean`, with a warning.
 
   On the `beam` and `plain` routes the server gets Lake's search paths (`LEAN_PATH`,
   `LEAN_SRC_PATH`, from one `lake env printenv`: `lakeEnv`), as `lake serve` gives them to the
@@ -60,7 +60,7 @@ sysroot only).
 
 namespace Ideil.Project
 
-/-- Which server the external engine runs for a workspace (`route`; the table in the module
+/-- Which server the external engine runs for a workspace (`route`; the list in the module
 docstring). -/
 inductive Route where
   /-- IDEiL's own toolchain (4.35.0, or none named): IDEiL's engines; the external engine runs
@@ -146,7 +146,7 @@ def ownLean : IO (String × Option String) := do
   | .error why => return ("lean", some (Ideil.Rt.sysrootMissing why))
 
 /-- An engine that runs Lean's language server for `file` in its project, on the workspace's
-`route` (the table in the module docstring), with the project's info. `goalTimeoutMs` is the time
+`route` (the list in the module docstring), with the project's info. `goalTimeoutMs` is the time
 bound of one goal request, in milliseconds. -/
 def createExternal (file : System.FilePath) (goalTimeoutMs : Nat := 5000) :
     IO (Engine.Engine × ProjectInfo) := do

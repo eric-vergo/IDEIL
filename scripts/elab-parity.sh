@@ -8,12 +8,16 @@
 # and peak RSS, the ratios engine / lean (and the median of the ratios of adjacent runs), and whether both report the same diagnostics at the same
 # positions (start line:column and severity; lean's column is 0-based, the engine's 1-based).
 #
-#   scripts/elab-parity.sh [--runs N] [--engine BIN] [--gate] [--no-lock] PROJECT [FILE ...]
+#   scripts/elab-parity.sh [--runs N] [--engine BIN] [--kind KIND] [--lean-arg ARG]... [--gate] [--no-lock]
+#                          PROJECT [FILE ...]
 #
 # PROJECT is a built Lake project (an APFS copy of /tmp/pnt7, never the original); FILE paths are
 # relative to it. Without files the six reference files of PrimeNumberTheoremAnd are used.
-# --engine defaults to this checkout's .lake/build/bin/ideil-engine. Environment variables the
-# caller sets (IDEIL_ELAB_ASYNC, LEAN_NUM_THREADS, ...) reach the engine unchanged.
+# --engine defaults to this checkout's .lake/build/bin/ideil-engine; --kind is its engine (default
+# supervised; external: Lean's server on the project's route, lean-beam from 4.36). --lean-arg adds an
+# argument to `lean` (the options the language server gives its workers, e.g. Beam's
+# -Dexperimental.module=true). Environment variables the caller sets (IDEIL_ELAB_ASYNC,
+# LEAN_NUM_THREADS, ...) reach the engine unchanged.
 # Timing lock: before each file's runs the script takes the machine-wide lock /tmp/ideil-timing.lock
 # (mkdir; retried every 10 s; owner file "<ELAB_PARITY_OWNER or elab-parity> pid <pid>"), and removes
 # it after that file, also on failure or interrupt. A lock older than 30 minutes whose owner pid is
@@ -27,18 +31,20 @@
 set -u
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-runs=5; eng="$here/.lake/build/bin/ideil-engine"; gate=0; lock=1
+runs=5; eng="$here/.lake/build/bin/ideil-engine"; gate=0; lock=1; kind=supervised; leanargs=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --runs) runs="$2"; shift 2 ;;
     --engine) eng="$2"; shift 2 ;;
+    --kind) kind="$2"; shift 2 ;;
+    --lean-arg) leanargs+=("$2"); shift 2 ;;
     --gate) gate=1; shift ;;
     --no-lock) lock=0; shift ;;
-    -h|--help) sed -n '4,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,30p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
-[ $# -ge 1 ] || { sed -n '4,26p' "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n '4,30p' "$0"; exit 2; }
 proj="$1"; shift
 [ -x "$eng" ] || { echo "elab-parity: no engine at $eng" >&2; exit 2; }
 cd "$proj" || exit 2
@@ -101,7 +107,7 @@ median() { sort -g | awk '{a[NR]=$1} END{if(NR%2) print a[(NR+1)/2]; else printf
 field() { awk -v n="$1" '{for(i=1;i<NF;i++) if($i==n) print $(i+1)}'; }
 
 echo "# elab-parity $(date '+%Y-%m-%d %H:%M:%S') engine $eng ($(git -C "$(dirname "$eng")" rev-parse --short HEAD 2>/dev/null)) project $proj runs $runs"
-echo "# machine $(sysctl -n hw.model) $(sysctl -n hw.ncpu) cores; IDEIL_ELAB_ASYNC=${IDEIL_ELAB_ASYNC:-unset} LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-unset}"
+echo "# machine $(sysctl -n hw.model) $(sysctl -n hw.ncpu) cores; IDEIL_ELAB_ASYNC=${IDEIL_ELAB_ASYNC:-unset} LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-unset}; engine kind $kind; lean args ${leanargs[*]:-none}"
 fail=0
 for f in "$@"; do
   [ -f "$f" ] || { echo "elab-parity: no file $f" >&2; fail=1; continue; }
@@ -109,8 +115,8 @@ for f in "$@"; do
   log="$out/$(basename "$f" .lean).runs"; : >"$log"
   echo "## $f"
   for k in $(seq 1 "$runs"); do
-    one lean "$f" "$k" "$lake" env lean "$f" | tee -a "$log"
-    one ideil "$f" "$k" "$eng" --engine supervised --timeout 1800000 --diags "$f" | tee -a "$log"
+    one lean "$f" "$k" "$lake" env lean ${leanargs[@]+"${leanargs[@]}"} "$f" | tee -a "$log"
+    one ideil "$f" "$k" "$eng" --engine "$kind" --timeout 1800000 --diags "$f" | tee -a "$log"
   done
   drop_lock
   b="$out/$(basename "$f" .lean)"
