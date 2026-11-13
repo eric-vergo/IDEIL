@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme a3_find a3_web d1_help docs_button"
+FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme a3_find a3_web d1_help docs_button point_layout"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -368,6 +368,13 @@ nDB="$(grep -cE "^web [0-9]+ show	1	http://127.0.0.1:[0-9]+/[0-9a-f]*/	" "$wDB/w
 [ "$nDB" = 1 ] || { grep "^web " "$wDB/work/gui.log"; echo "gui-smoke: FAIL (docs_button_mouse: want one load of the manual's front page, got $nDB)"; exit 1; }
 res="$res"$'\n'"docs button: the manual opened and brought forward on its page"; rm -rf "$wDB"
 # FE14 end
+;;
+point_layout)  # the point-first layout by mouse: a narrow window, who gives way, the side bar's sash
+# FE9 begin: tests/gui/point_layout_mouse.txt on ok.lean and nav.lean: each step is checked by `expect` on the cards'
+# and sashes' rectangles (the side bar kept at 600 points; 170 points and an editor card past the window's edge with two
+# groups; the snap of the side bar's sash)
+rPL="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/point_layout_mouse.txt tests/fixtures/ok.lean tests/fixtures/nav.lean)" && ! echo "$rPL" | grep -q "^shot missing" && res="$res"$'\n'"$rPL" || { echo "$rPL"; echo "gui-smoke: FAIL (tests/gui/point_layout_mouse.txt)"; exit 1; }
+# FE9 end
 ;;
 t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)
 rT1b="$(bash tests/gui/t1b.sh "$out" "${1#t1b_}")" && res="$rT1b" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh ${1#t1b_})"; exit 1; }

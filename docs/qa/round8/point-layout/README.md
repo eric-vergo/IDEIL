@@ -1,0 +1,61 @@
+# The point-first layout on a resize: IDEiL's frame traces beside VS Code's figures
+
+The feel baseline's resize scenarios (`docs/qa/round8/feel-baseline/run.sh`: hidden background instances, the
+frame trace, 1 pixel a point, cell 7.00 × 18 points) on `wt-fe9` at `3da1e2ab`, run as
+`FEEL_PKG=FE9 FEEL_SETTLE=9 bash docs/qa/round8/feel-baseline/run.sh docs/qa/round8/point-layout resize-c5
+resize-c200 resize-info resize-split resize-grow-c200 drag` under the timing lock, load average 10 to 21. Each
+scenario shrinks the window by its right edge from 1500 to 600 points in 90 steps 8 ms apart, inside the event
+dispatch as AppKit's own resize does, so every step is a live frame. The traces and their figures
+(`scripts/trace-stats.py --json`) are in this folder.
+
+**Before** is main before this package: FE4's traces of the same scenarios
+(`docs/qa/round8/resize-scroll/after/`, load average 2 to 4). **VS Code** is FE3's measurement
+(`docs/qa/round8/parity/VSCODE.md`, M1: the pinned copy, `window.resizeTo` in 91 steps of 10 points, the side bar
+at 300 points, the lean4 infoview open as a second editor group).
+
+## M1, layout: what moves while the width goes from 1500 to 600 points
+
+| Figure | VS Code | Before | After |
+|---|---|---|---|
+| editor text x, caret at column 5 (`resize-c5`) | moves 0 points | 291 until the window is 750 points wide, then 95: 196 points at once, when the side bar is hidden | **291 in all 90 live frames: 0 points** |
+| editor text x and scroll, caret at column 200 (`resize-c200`) | 0 points, the scroll kept | the scroll kept (`sc` 91); the text 196 points left at 750 | **291 and `sc` 91 in every frame; document column 0 at −346 throughout** |
+| side bar, one group | keeps its width while the editor is above its minimum | 196 → 0 at 750 points | **196 in every frame** (the editor part is still 348 points at 600) |
+| two groups (`resize-split`) | the side bar keeps its width until the left group is 220 points wide (window 770 to 780), then shrinks to 170 | the split yields at about 810 points and the right group's text jumps onto the left group's place | the side bar keeps 196 until the editor part is at its 442 points (window 694), then 192, 182, 172, 170 (window 660); the right group's text moves 5 points for every 10 of the drag and never jumps; below 668 points of window the panes run past its edge |
+| with IDEiL's infoview at 280 points (`resize-info`) | no such part | the side bar hidden at 750 points | both keep their widths until the window is 753 points wide; then the side bar 196 → 170 (window 750 to 720), then the infoview 280 → 170 (to 617); at 600 points the editor card ends 17 points past the window's edge; nothing is hidden |
+| growing, 900 → 1500 (`resize-grow-c200`) | the editor takes the room | text x 291, side bar 196 | the same |
+
+The two-group thresholds are those of the part table: `48 + side bar + 4 + (2 × 220 + 2) + 4`. VS Code's are about
+20 points lower at the same side bar width because its workbench has no margins and gaps between the parts.
+
+## M1, pacing
+
+| Figure | VS Code (caret at column 5 / 200) | Before (`resize-c5` / `resize-c200`) | After (`resize-c5` / `resize-c200`) |
+|---|---|---|---|
+| frames a second while the width changes | 117.5 [114.5–118.7] / 117.4 [116.6–120] | 117.9 / 119.7 | **120.2 / 120.0** |
+| frames one 120 Hz refresh apart | 97.8 % / 97.8 % | 71.9 % / 75.3 % | 70.8 % / 74.2 % |
+| frame interval, median / p95 | 8.3 / 9.3 ms | 7.52 / 14.93 ms, 7.44 / 13.50 ms | 6.75 / 14.09 ms, 6.52 / 14.91 ms |
+| work of a live frame, median / p95 | not measured | 5.06 / 14.08 ms, 5.90 / 12.80 ms | 4.79 / 13.45 ms, 4.77 / 13.90 ms |
+| stale frames (drawn for another window size than the window has) | 0 % | none among the live frames; one main frame at the old size after the drag (FE6 has since removed it) | none: every live frame carries its own window size and grid, and the first main frame after the drag has the last live frame's |
+
+The other scenarios after: `resize-info` 117.7 frames a second, 76.4 % one refresh apart, work 5.23 / 13.66 ms;
+`resize-split` 119.6, 76.4 %, 5.89 / 13.56 ms; `resize-grow-c200` 120.0, 78.0 %, 5.20 / 14.20 ms.
+
+The rate is at VS Code's and above IDEiL's floor (90 frames a second, 70 % one refresh apart). The share of
+frames one refresh apart is what these hidden instances give before and after: the injected steps come every
+8 ms against a refresh of 8.33 ms, so about a quarter of the intervals are two refreshes long. It is not VS
+Code's 97.8 %, which FE2's gate and the end-of-round run on a quiet machine with a visible window have to
+judge. A live frame costs no more than before: the layout is three small split views a frame, and the search for
+a grid that fits (several layouts a frame) is gone.
+
+## The pointer stream (`drag`)
+
+A press on the text, 100 drags 8 ms apart, a release (FE6's scenario): 112 main frames, 86.3 a second while
+the stream lasts, work 3.45 ms median and 4.24 ms p95 (`drag.json`). The layout does not change during it; it is
+here because the package brief names it.
+
+## Not measured here
+
+- A visible window and AppKit's own live resize (`tests/gui/a4_live_check.sh`, under the GUI lock): the
+  end-of-round batch.
+- VS Code below the side bar's 170 points and its sash snap: read from Code-OSS through FE8's port, not measured
+  on the pinned copy.

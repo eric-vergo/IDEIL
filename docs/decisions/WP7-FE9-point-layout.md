@@ -38,11 +38,11 @@ holds (`LayoutPrefs.sidebarPt`, `infoPt`, `panelPt`, `splitProp`) and a window s
 for any `w × h` rectangle, which the theme designer's preview will use.
 
 **Gone from the GUI path**: `PxFrame.fitGrid` and its search for a grid that fits; the rule that a pane's points
-count only while its cells equal the cell preference; `Layout.splitEven`; `PxLayout.fits`; the scripted grid
-(`Backend.scriptGrid`); the hiding rules of the cell layout (side bar under 100 columns, infoview under 57, panel
-under 12 rows, no split under 80 editor columns, the infoview yielding to a split). The terminal keeps all of
-them: `Layout.compute` is unchanged in what it computes, and its placement code is now shared with the point
-layout (`Layout.place`, `Layout.belowTop`).
+count only while its cells equal the cell preference; `Layout.splitEven`; `PxLayout.fits`; a grid forced on the
+layout by a script (`Backend.scriptGrid`); the hiding rules of the cell layout (side bar under 100 columns,
+infoview under 57, panel under 12 rows, no split under 80 editor columns, the infoview yielding to a split). The
+terminal keeps all of them: `Layout.compute` is unchanged in what it computes, and its placement code is now
+shared with the point layout (`Layout.place`, `Layout.belowTop`).
 
 ## 2. Choices between real alternatives
 
@@ -64,9 +64,14 @@ layout (`Layout.place`, `Layout.belowTop`).
    a scripted drag to a point give an exact width.
 4. **The trust banner** is a fixed band above the cards, part of their top edge (`Layout.cardsTop`), as VS Code's
    banner part is a fixed view above the workbench's row. The side bar's rows are counted from the same edge.
-5. **The scripted grid.** A script's `resize <cols> <rows>` used to pin the grid while the window kept that size.
-   With the grid derived from the window, a pinned grid would contradict the layout, so the step now only sizes
-   the window for that grid, and a pane opened later changes the grid as it does for a user.
+5. **The scripted grid.** A script's `resize <cols> <rows>` used to force that grid on the layout while the
+   window kept its size, so the cell scripts of the smoke suite (written against a 140 × 40 grid, their cells
+   pinned by stub tests) stayed valid when a panel opened. A grid derived from the window cannot be forced. The
+   alternatives were to rewrite those scripts' cell steps as named targets, or to turn the rule round: the shell
+   sizes the window again for the script's grid whenever the layout derives another one
+   (`Backend.setGrid`, until a `resize … pt`). The second was taken: every cell script keeps its meaning, the
+   layout drawn is the real one, and only scripted runs are affected. Found by the smoke suite: without it two
+   flows failed and three others clicked one row off without failing.
 
 ## 3. Behaviour against VS Code
 
@@ -108,7 +113,7 @@ Each follows VS Code where VS Code has the behaviour; the alternative is named.
 4. **Nothing is hidden for lack of room, and a split is never refused** (decision 76). In a 640-point window with
    two groups, the infoview and the side bar, every pane is shown at its minimum and the editor card runs past
    the right edge. The messages "Sidebar needs at least 100 columns", "Split needs at least 80 editor columns" and
-   "The panel needs at least 12 rows" no longer appear in the GUI; the terminal is unchanged.
+   "The panel needs at least 12 rows" no longer come up in the GUI for lack of room; the terminal is unchanged.
 5. **The panel's automatic height** (no height chosen yet) is a third of the window counted in 18-point rows, at
    most 10 rows, at every editor font size. Before, it was a third of the grid's rows, so it changed with the
    font. Alternative: VS Code's plain third of the window, without the 10-row cap.
