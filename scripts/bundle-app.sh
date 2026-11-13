@@ -3,9 +3,18 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
 #
-#   bash scripts/bundle-app.sh [--test] [--dmg] [--install] [--no-docs] [--out DIR]
+#   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
+#                              [--no-docs] [--out DIR]
 #
-# Contents/MacOS/IDEiL      lake build ideil-gui, renamed: the only executable (CFBundleExecutable).
+# Two flavours of one tree (docs/decisions/WP7-TR9-product-build.md, lakefile.lean "Two builds of one
+# tree"): the product (the default; dist/) is what a user gets: it honours no test hook
+# (Ideil.Rt.TestHooks) and links none of the C test objects, which scripts/product-check.sh static
+# checks before the bundle is signed; the test build (--flavour test, --test; dist/test/) is the same
+# app with the hooks, for the suites and the bundle's own checks (--test). Only the product goes into a
+# disk image or /Applications.
+#
+# Contents/MacOS/IDEiL      lake build ideil-gui-product (test build: ideil-gui), renamed: the only
+#                           executable (CFBundleExecutable).
 #                           c/ideil_gui_cocoa.m takes the Finder document (Apple Event: a file or
 #                           a folder; none: the Welcome tab) before the Lean thread starts
 #                           (docs/MAC-APP.md). Raylib is linked statically; an older build linked
@@ -32,8 +41,9 @@
 #                           lakefile, toolchain, manifest and LICENSE, with src/MANIFEST, written by
 #                           scripts/identity.sh source; the manual's source links open these files
 #                           read-only, found by Ideil.Project.OwnSource.locate)
-# <out>/ideil               the terminal editor (lake build ideil), stamped with the same identity
-#                           (not part of the app; the terminal editor of this build)
+# <out>/ideil               the terminal editor (lake build ideil-product; test build: ideil), stamped
+#                           with the same identity (not part of the app; the terminal editor of this
+#                           build)
 # The build identity (scripts/identity.sh): `<version> (commit …, source …, Lean …, <date>)`,
 # computed from the shipped source; stamped into Contents/MacOS/IDEiL, ideil-engine and <out>/ideil
 # (`--version` prints it), written into Info.plist (IDEiLBuildIdentity), Credits.html (the About
@@ -42,7 +52,10 @@
 # commit.
 # The Lean toolchain is NOT bundled: the app needs elan with Lean 4.35.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
-# --test   checks that the binaries, Info.plist, Credits.html, the manual and src/MANIFEST carry one
+# --flavour product|test   which build to bundle (default product; test: --out defaults to dist/test)
+# --test   the test build (--flavour test), then checks that the binaries, Info.plist, Credits.html (with
+#          the Codicons, KaTeX and the SIL Open Font License of KaTeX's fonts), the manual and
+#          src/MANIFEST carry one
 #          identity and that the manifest matches the shipped files; then
 #          opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv), then runs
 #          tests/gui/d4_bundle_source.txt on the app's executable (the manual's source link opens the
@@ -50,10 +63,11 @@
 #          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG; round 6 X3: the
 #          assembly runs without the GUI lock, the two launches (they activate the app) under it
 #          (scripts/gui-lock.sh, re-entrant when the caller holds it)
-# --test-only  the --test checks on the existing bundle in --out (no assembly; scripts/accept.sh
+# --test-only  the --test checks on the existing test bundle in --out (no assembly; scripts/accept.sh
 #          assembles in its lock-free phase and tests in its locked tail)
-# --dmg    also writes dist/IDEiL-<version>-arm64.dmg
-# --install copies the app to /Applications (or ~/Applications when that is not writable)
+# --dmg    also writes dist/IDEiL-<version>-arm64.dmg (the product only)
+# --install copies the app to /Applications (or ~/Applications when that is not writable; the product
+#          only)
 # --no-docs leaves the manual out (Help ▸ Documentation then says it is not built)
 # Environment: CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see
 # docs/MAC-APP.md; RAYLIB_PREFIX as in the lakefile.
@@ -104,15 +118,24 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-out=dist; test=0; dmg=0; install=0; docs=1; only=0
+out=""; test=0; dmg=0; install=0; docs=1; only=0; flavour=product
 while [ $# -gt 0 ]; do
   case "$1" in
-    --test) test=1 ;; --dmg) dmg=1 ;; --install) install=1 ;; --no-docs) docs=0 ;;
-    --test-only) test=1; only=1 ;;
+    --test) test=1; flavour=test ;; --dmg) dmg=1 ;; --install) install=1 ;; --no-docs) docs=0 ;;
+    --test-only) test=1; only=1; flavour=test ;;
+    --flavour) flavour="${2:-}"; shift ;;
     --out) out="$2"; shift ;;
-    *) echo "usage: $0 [--test] [--test-only] [--dmg] [--install] [--no-docs] [--out DIR]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--flavour product|test] [--test] [--test-only] [--dmg] [--install] [--no-docs] [--out DIR]" >&2; exit 2 ;;
   esac; shift
 done
+case "$flavour" in
+  product) gui_exe=ideil-gui-product; tui_exe=ideil-product; out="${out:-dist}" ;;
+  test) gui_exe=ideil-gui; tui_exe=ideil; out="${out:-dist/test}" ;;
+  *) echo "bundle-app: --flavour is product or test, not '$flavour'" >&2; exit 2 ;;
+esac
+if [ "$flavour" = test ] && { [ "$dmg" = 1 ] || [ "$install" = 1 ]; }; then
+  echo "bundle-app: the test build honours test hooks; only the product goes into a disk image or /Applications" >&2; exit 2
+fi
 [ "$(uname -s)" = Darwin ] || { echo "bundle-app: macOS only" >&2; exit 2; }
 version="$(sed -n 's/^def version : String := "\(.*\)"/\1/p' Ideil/Core/Version.lean)"
 out="$(mkdir -p "$out" && cd "$out" && pwd)"
@@ -120,19 +143,19 @@ app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
 sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # F-1 (QA6-102): a stable identity keeps the privacy grants
 
 if [ "$only" = 0 ]; then
-echo "== lake build ideil-gui ideil"
-lake build ideil-gui ideil
-dylib="$(otool -L .lake/build/bin/ideil-gui | awk '/libraylib/ { print $1 }')"
+echo "== lake build $gui_exe $tui_exe (the $flavour build)"
+lake build "$gui_exe" "$tui_exe"
+dylib="$(otool -L ".lake/build/bin/$gui_exe" | awk '/libraylib/ { print $1 }')"
 base=""
 if [ -n "$dylib" ]; then
   [ -f "$dylib" ] || { echo "bundle-app: raylib dylib '$dylib' not found" >&2; exit 1; }
   base="$(basename "$dylib")"
 fi
 
-echo "== assemble $app (IDEiL $version)"
+echo "== assemble $app (IDEiL $version, the $flavour build)"
 rm -rf "$app"
 mkdir -p "$macos" "$fw" "$app/Contents/Resources"
-cp .lake/build/bin/ideil-gui "$macos/IDEiL"
+cp ".lake/build/bin/$gui_exe" "$macos/IDEiL"
 if [ -n "$dylib" ]; then
   cp "$dylib" "$fw/$base"; chmod u+w "$fw/$base"
   install_name_tool -id "@rpath/$base" "$fw/$base" 2>/dev/null
@@ -183,13 +206,18 @@ fi
 codesign --force --sign "$sign" "$macos/ideil-engine"
 # --- end E4b
 
+rm -f "$out/ideil"; cp ".lake/build/bin/$tui_exe" "$out/ideil"
+if [ "$flavour" = product ]; then  # no test hook in what ships: checked before anything is signed
+  echo "== product check (scripts/product-check.sh static)"
+  bash scripts/product-check.sh static "$app" "$out/ideil" 2>&1 | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "bundle-app: the product bundle holds test hooks" >&2; exit 1; }
+fi
 echo "== codesign ($sign)"
 if [ -n "$dylib" ]; then codesign --force --sign "$sign" "$fw/$base"; fi
 codesign --force --sign "$sign" "$macos/IDEiL"
 codesign --force --sign "$sign" "$app"
 codesign --verify --deep --strict "$app"
 echo "   $(du -sh "$app" | cut -f1) $app"
-rm -f "$out/ideil"; cp .lake/build/bin/ideil "$out/ideil"
 bash scripts/identity.sh stamp "$out/ideil" "$id"
 codesign --force --sign "$sign" "$out/ideil"
 echo "   $out/ideil (the terminal editor, stamped)"
@@ -246,7 +274,9 @@ if [ "$test" = 1 ]; then
     [ -s "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f missing"; exit 1; }
   done
   grep -q "KaTeX" "$app/Contents/Resources/Credits.html" || { echo "   FAIL: Credits.html lacks KaTeX"; exit 1; }
-  echo "   resources: PASS (katex/ with its MIT licence, Credits.html names KaTeX)"
+  grep -q "SIL Open Font License" "$app/Contents/Resources/Credits.html" \
+    || { echo "   FAIL: Credits.html does not name the SIL Open Font License of KaTeX's fonts"; exit 1; }
+  echo "   resources: PASS (katex/ with its MIT licence, Credits.html names KaTeX and its fonts' SIL Open Font License)"
   lp="$(licence_problems "$app" "$docs")"
   [ -z "$lp" ] || { echo "$lp" | sed 's/^/   FAIL: /'; exit 1; }
   echo "   licences: PASS ($(ls vendor/licenses | wc -l | tr -d ' ') files in Contents/Resources/licenses$([ "$docs" = 1 ] && echo ' and the manual'), every component named in Credits.html)"
@@ -289,7 +319,7 @@ if [ "$test" = 1 ]; then
   if env -u IDEIL_WORKER_EXE "$macos/ideil-engine" --engine supervised --timeout 60000 \
        --goals 3:5 "$work/ok.lean" >"$work/worker.out" 2>&1 && grep -q '⊢' "$work/worker.out"; then
     echo "   worker: PASS (ideil-engine --engine supervised from $macos)"
-    [ "$out" = "$root/dist" ] && IDEIL_STAMP_KEY="$stamp" bash scripts/tree-stamp.sh write bundle-test "$app"
+    [ "$out" = "$root/dist/test" ] && IDEIL_STAMP_KEY="$stamp" bash scripts/tree-stamp.sh write bundle-test "$app"
   else echo "   worker: FAIL"; sed 's/^/     /' "$work/worker.out"; exit 1; fi
 fi
 

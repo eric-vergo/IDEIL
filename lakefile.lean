@@ -18,12 +18,15 @@ e.g. `lake build ideil-gui ideil-test ideil-gui-test`.
   (`c/ideil_term.c`, `c/ideil_pty.c`, `c/ideil_net.c`, `c/ideil_sys.c`, `c/ideil_signal.c`,
   `c/ideil_errlog.c`) form the static library `libideil_c`, which Lake links into every executable
   of the package.
-* `ideil`: the terminal editor and command line (`Main.lean`).
+* `ideil`: the terminal editor and command line (`Main.lean`), the test build.
 * `ideil-engine`: the elaboration engine; the editor also starts it as a supervised worker
   (`--serve`).
-* `IdeilGui` (library) and `ideil-gui`: the macOS GUI shell. The library is Lean only and builds
-  everywhere; the executable links the GUI's C and Objective-C objects, raylib and the Cocoa
-  frameworks, and is not a default target.
+* `IdeilGui` (library) and `ideil-gui`: the macOS GUI shell, the test build. The library is Lean
+  only and builds everywhere; the executable links the GUI's C and Objective-C objects, raylib and
+  the Cocoa frameworks, and is not a default target.
+* `ideil-product`, `ideil-gui-product`: the same two programs as the product, which
+  `scripts/bundle-app.sh` ships: they honour none of the test hooks (`Ideil.Rt.TestHooks`) and
+  the GUI links none of the C test objects (`ideil_gui_hooks_a`), but `c/ideil_gui_nohooks.c`.
 * `ideil-test`, `ideil-gui-test`, `ideil-engine-test`, `ideil-kernel-test`, `ideil-rt-test`,
   `ideil-interp-test`: the test executables (`ideil-gui-test` runs the GUI over the stub backend, no
   raylib). `ideil-features` and `ideil-doc-check` are report tools the QA scripts run.
@@ -44,6 +47,18 @@ Lake tracks a source file but not the headers it includes, so `cObj` adds them i
 `localHeaders` follows the `#include "…"` lines of the source and of its headers, and the hashes
 of those headers' contents join the object's trace. Editing `c/ideil_gui.h` rebuilds exactly the
 objects that include it; touching a file without changing it rebuilds nothing.
+
+## Two builds of one tree
+
+The executables the suites run (`ideil`, `ideil-gui`) are the **test build**: their roots
+(`Main.lean`, `IdeilGui/Main.lean`) install the test hooks before anything else
+(`Ideil.Rt.TestBuild`), and `ideil-gui` links the C test objects (`ideil_gui_hooks_a`: injected
+input, background and watched instances, the page queries of scripts). The **product**
+(`ideil-product`, `ideil-gui-product`) has roots that run the same entry points without them
+(`ProductMain.lean`, `IdeilGui/ProductMain.lean`) and links `c/ideil_gui_nohooks.c` in place of
+the test objects. Both share every other module and object, so the second build costs two links.
+`scripts/product-check.sh static` checks a product binary for the hooks' names and the test
+objects' symbols. See `docs/decisions/WP7-TR9-product-build.md`.
 
 ## The GUI link
 
@@ -211,10 +226,19 @@ lean_lib Ideil where
   -- every public declaration documented (`linter.missingDocs` has `ideil-doc-check`'s exemptions)
   leanOptions := #[⟨`linter.missingDocs, true⟩]
 
+/-- The terminal editor, the test build: the test hooks are honoured (`Ideil.Rt.TestBuild`). -/
 @[default_target]
 lean_exe ideil where
   root := `Main
   supportInterpreter := true
+
+-- TR9 begin
+/-- The terminal editor, the product (`scripts/bundle-app.sh` ships it as `ideil`): no test
+hooks. -/
+lean_exe «ideil-product» where
+  root := `ProductMain
+  supportInterpreter := true
+-- TR9 end
 
 /-- The elaboration engine; also the supervised worker (`--serve`) that the CLI and the editor
 start. -/
@@ -311,6 +335,14 @@ c_objects leanRaylib
   -- the frame's pace at the display's refresh rate, and the loop's event poll
   | ideil_gui_pace_o "ideil_gui_pace.c"
   -- FE6 end
+  -- TR9 begin
+  -- the pointer now and the window's frame changes, through GLFW (both builds)
+  | ideil_gui_pointer_o "ideil_gui_pointer.c"
+  -- a test hook: whether a step script drives the run (the test build only)
+  | ideil_gui_testhooks_o "ideil_gui_testhooks.c"
+  -- the product's inert stand-ins for the test objects of `ideil_gui_hooks_a`
+  | ideil_gui_nohooks_o "ideil_gui_nohooks.c"
+  -- TR9 end
 
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
@@ -367,20 +399,28 @@ c_objects objcDeprToolchain
   -- IDEiL.app's start-up before the Lean thread: the document Apple Event, the toolchain on PATH
   | ideil_gui_cocoa_o "ideil_gui_cocoa.m"
 
-/-- Thirteen of the GUI's objects in one static archive (the math renderer and its in-memory
-images, the web navigation delegate and the web tabs' event queue, the live resize, the cell run
-queue, the frame's end with the frame trace, the frame's pace and event poll, and the test hooks
-`blur`, the resize hooks, the wheel injection, the background instance and the watched
-instance). `moreLinkObjs` takes a `#[…]`
-literal of targets, which stops elaborating past 32 entries; `ideil-gui`'s literal holds 32, so
-further objects go in here. -/
+/-- Nine of the GUI's objects in one static archive, linked into both builds (the math renderer
+and its in-memory images, the web navigation delegate and the web tabs' event queue, the live
+resize, the cell run queue, the frame's end with the frame trace, the frame's pace and event poll,
+the pointer). `moreLinkObjs` takes a `#[…]` literal of targets, which stops elaborating past 32
+entries; the executables' literals hold 32, so further objects go in here. -/
 target ideil_gui_extra_a pkg : System.FilePath := do
   let os := #[← ideil_gui_math_o.fetch, ← ideil_gui_imgmem_o.fetch, ← ideil_gui_webview5_o.fetch,
-    ← ideil_gui_inject2_o.fetch, ← ideil_gui_live_o.fetch, ← ideil_gui_inject3_o.fetch,
-    ← ideil_gui_bg_o.fetch, ← ideil_gui_watch_o.fetch, ← ideil_gui_runq_o.fetch,
-    ← ideil_gui_trace_o.fetch, ← ideil_gui_webq_o.fetch, ← ideil_gui_wheelinj_o.fetch,
-    ← ideil_gui_pace_o.fetch]
+    ← ideil_gui_live_o.fetch, ← ideil_gui_runq_o.fetch, ← ideil_gui_trace_o.fetch,
+    ← ideil_gui_webq_o.fetch, ← ideil_gui_pace_o.fetch, ← ideil_gui_pointer_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
+
+-- TR9 begin
+/-- The GUI's C test objects, linked into the test build `ideil-gui` only (the product links
+`c/ideil_gui_nohooks.c` instead): in-process input (`tap` lines, `blur`, the resize hooks, the
+wheel lines of `IDEIL_GUI_INJECT`), the background and watched instances
+(`IDEIL_GUI_BACKGROUND`), the scripted GUI's page queries, and whether a step script runs. -/
+target ideil_gui_hooks_a pkg : System.FilePath := do
+  let os := #[← ideil_gui_inject_o.fetch, ← ideil_gui_inject2_o.fetch,
+    ← ideil_gui_inject3_o.fetch, ← ideil_gui_wheelinj_o.fetch, ← ideil_gui_bg_o.fetch,
+    ← ideil_gui_watch_o.fetch, ← ideil_gui_webtest_o.fetch, ← ideil_gui_testhooks_o.fetch]
+  buildStaticLib (pkg.buildDir / "c" / "libideil_gui_hooks.a") os
+-- TR9 end
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
 SDK's TAPI stubs name a target Lean 4.35's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
@@ -403,7 +443,31 @@ def macSdkPath : IO String := do
       unless ← unreadable e.path.toString do best := e.path.toString
   return best
 
-/-- The macOS GUI (`IDEiL.app`'s executable). Not a default target: it needs raylib and macOS. -/
+/-- The link arguments of both GUI builds. `-e`: start at the trampoline in `c/ideil_gui_main.c`,
+which keeps the main thread for Cocoa. raylib is linked statically (`libraylib.a`, with the GLFW
+it bundles) so that `c/ideil_gui_keys.c` can call GLFW's public API, which Homebrew's dylib does
+not export. -/
+def guiLinkArgs : IO (Array String) := do
+  let rl ← raylibPrefix
+  -- Lean's bundled clang / lld has no macOS SDK search path for frameworks: ask xcrun (via
+  -- `macSdkPath`).
+  let sdk ← macSdkPath
+  return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks",
+    "-L" ++ sdk ++ "/usr/lib",
+    "-framework", "Cocoa", "-framework", "IOKit",
+    "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
+    "-framework", "CoreGraphics", "-framework", "CoreText", "-framework", "CoreServices",
+    "-framework", "Foundation",
+    "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit",
+    "-lobjc", "-Wl,-e,_ideil_gui_entry",
+    -- The GUI is the bundle's executable, and Lean's linker otherwise stamps minos 99.0, which
+    -- LaunchServices refuses (-10825). 26.0 is what Homebrew's static libraylib.a is built for
+    -- (the toolchain's libuv.a: 15.0); also LSMinimumSystemVersion in mac/Info.plist.
+    "-mmacosx-version-min=26.0"]
+
+/-- The macOS GUI, the test build (`IDEiL.app`'s executable in `bundle-app.sh --flavour test`):
+the test hooks honoured, the C test objects linked. Not a default target: it needs raylib and
+macOS. -/
 lean_exe «ideil-gui» where
   root := `IdeilGui.Main
   supportInterpreter := true
@@ -414,40 +478,46 @@ lean_exe «ideil-gui» where
   -- At most 32 entries (see `ideil_gui_extra_a`); the order is the link order.
   moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o,
     ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
-    ideil_gui_mbtn_o, ideil_gui_inject_o,
+    ideil_gui_mbtn_o,
     ideil_gui_cocoa_o, ideil_gui_idle_o,
     ideil_gui_image_o, ideil_gui_open_o,
     ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
     ideil_gui_webfind_o,
     ideil_gui_webeval_o,
     ideil_gui_webview4_o,
-    ideil_gui_webtest_o,
     ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,
     ideil_gui_tiles_o,
     ideil_gui_scale_o,
     ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
     ideil_gui_titlebar_o,
-    ideil_gui_extra_a]
-  -- `-e`: start at the trampoline in `c/ideil_gui_main.c`, which keeps the main thread for Cocoa.
-  -- raylib is linked statically (`libraylib.a`, with the GLFW it bundles) so that
-  -- `c/ideil_gui_keys.c` can call GLFW's public API, which Homebrew's dylib does not export.
-  moreLinkArgs := run_io do
-    let rl ← raylibPrefix
-    -- Lean's bundled clang / lld has no macOS SDK search path for frameworks: ask xcrun (via
-    -- `macSdkPath`).
-    let sdk ← macSdkPath
-    return #[rl ++ "/lib/libraylib.a", "-F" ++ sdk ++ "/System/Library/Frameworks",
-      "-L" ++ sdk ++ "/usr/lib",
-      "-framework", "Cocoa", "-framework", "IOKit",
-      "-framework", "OpenGL", "-framework", "CoreVideo", "-framework", "QuartzCore",
-      "-framework", "CoreGraphics", "-framework", "CoreText", "-framework", "CoreServices",
-      "-framework", "Foundation",
-      "-framework", "AppKit", "-framework", "UniformTypeIdentifiers", "-framework", "WebKit",
-      "-lobjc", "-Wl,-e,_ideil_gui_entry",
-      -- The GUI is the bundle's executable, and Lean's linker otherwise stamps minos 99.0, which
-      -- LaunchServices refuses (-10825). 26.0 is what Homebrew's static libraylib.a is built for
-      -- (the toolchain's libuv.a: 15.0); also LSMinimumSystemVersion in mac/Info.plist.
-      "-mmacosx-version-min=26.0"]
+    ideil_gui_extra_a, ideil_gui_hooks_a]
+  moreLinkArgs := run_io guiLinkArgs
+
+-- TR9 begin
+/-- The macOS GUI, the product (`IDEiL.app`'s executable in `bundle-app.sh`): no test hooks, and
+`c/ideil_gui_nohooks.c` in place of the C test objects. -/
+lean_exe «ideil-gui-product» where
+  root := `IdeilGui.ProductMain
+  supportInterpreter := true
+  leanOptions := #[⟨`linter.missingDocs, true⟩]
+  -- `ideil-gui`'s objects, with `ideil_gui_nohooks_o` for `ideil_gui_hooks_a`
+  moreLinkObjs := #[ideil_gui_o, ideil_gui_main_o, ideil_gui_input_o, ideil_gui_font_o,
+    ideil_gui_win_o, ideil_gui_keys_o, ideil_gui_glyphs_o, ideil_gui_menu_o,
+    ideil_gui_mbtn_o,
+    ideil_gui_cocoa_o, ideil_gui_idle_o,
+    ideil_gui_image_o, ideil_gui_open_o,
+    ideil_gui_webview_o, ideil_gui_webview2_o, ideil_gui_webview3_o,
+    ideil_gui_webfind_o,
+    ideil_gui_webeval_o,
+    ideil_gui_webview4_o,
+    ideil_gui_ui_o, ideil_gui_px_o, ideil_gui_icons_o,
+    ideil_gui_tiles_o,
+    ideil_gui_scale_o,
+    ideil_gui_shape_o, ideil_gui_uitext_o, ideil_gui_monotext_o, ideil_gui_ct_o,
+    ideil_gui_titlebar_o,
+    ideil_gui_extra_a, ideil_gui_nohooks_o]
+  moreLinkArgs := run_io guiLinkArgs
+-- TR9 end
 
 /-- The GUI's renderer, key map, loop and features over the stub backend (no raylib). -/
 lean_exe «ideil-gui-test» where
@@ -581,6 +651,9 @@ test_libs
   -- TR14 begin
   | InvisibleCharsTests InvisibleChars  -- bidirectional and invisible characters, the Problems row
   -- TR14 end
+  -- TR9 begin
+  | ProductBuildTests ProductBuild  -- the product honours no test hook; the test build does
+  -- TR9 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
@@ -597,6 +670,9 @@ test_libs
   -- FE9 begin
   | PointLayoutTests PointLayout  -- the GUI's point-first layout: resizes, sashes, derived cells
   -- FE9 end
+  -- FE9b begin
+  | PxEmbedTests PxEmbed  -- composed frames embedded in the composed frame
+  -- FE9b end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end

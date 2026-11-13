@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * The pointer seen by AppKit, and in-process test input. With IDEIL_GUI_INJECT=<file> a thread follows the
+ * In-process test input (the test build only). With IDEIL_GUI_INJECT=<file> a thread follows the
  * file (lines appended by `scripts/mac-drive.sh itap`): `tap <x> <y> [ms] [n] [right]` posts n presses and
  * releases `ms` apart at content point (x, y) into this process's own event queue, the path the window
  * server's events take; nothing leaves the process. Other lines: c/ideil_gui_inject3.m. Objective-C (ARC):
@@ -26,20 +26,6 @@ int ideil_gui_event_point(double *x, double *y) {
   NSPoint p = [v convertPoint:e.locationInWindow fromView:nil];
   *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
   return 1; }
-/* For c/ideil_gui_input.c, main thread: whether the window's frame changed since the last call;
- * _pointer_now: the pointer in content points from the top-left, 1 when inside the content. */
-int ideil_gui_frame_changed(void) {
-  static NSRect last; static int seen; NSWindow *w = IDEIL_NSWINDOW();
-  if (!w) return 0;
-  NSRect f = w.frame; int ch = seen && !NSEqualRects(f, last); last = f; seen = 1; return ch;
-}
-int ideil_gui_pointer_now(double *x, double *y) {
-  NSWindow *w = IDEIL_NSWINDOW(); NSView *v = w.contentView;
-  if (!v) return 0;
-  NSPoint p = [v convertPoint:[w convertPointFromScreen:NSEvent.mouseLocation] fromView:nil];
-  *x = p.x; *y = v.isFlipped ? p.y : v.bounds.size.height - p.y;
-  return *x >= 0 && *y >= 0 && *x < v.bounds.size.width && *y < v.bounds.size.height;
-}
 /* Post one mouse event of type t at window point p into the app's queue. Called on the follower thread
  * (postEvent: may be called from any thread): a press on a control starts AppKit's tracking loop on the
  * main thread, which only the posted release ends. */

@@ -331,6 +331,13 @@ tag := "arch-rt-modules"
 
   Loopback listen and accept; a process's memory and CPU time.
 
+: {api}`Ideil.Rt.TestHooks`, {api}`Ideil.Rt.TestBuild`
+
+  The test hooks (step scripts, injected input, the URL program, the terminal panel's shell, shots,
+  background instances, trust switched off), read through a table that only the test build's roots
+  fill; the one module that names their variables, which the product does not link
+  ({ref "arch-gui-launch"}[Launch and the Bundle]).
+
 : {api}`Ideil.Rt.Interp`, {api}`Ideil.Rt.Interp.Env`, {api}`Ideil.Rt.Interp.Eval`,
 {api}`Ideil.Rt.Interp.Prim`,
   {api}`Ideil.Rt.Interp.Value`

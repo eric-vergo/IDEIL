@@ -29,8 +29,7 @@ LEAN_EXPORT lean_obj_res ideil_gui_mouse(lean_obj_arg w) {
     int moved = d.x != 0 || d.y != 0;
     /* the window moved / resized under a still pointer: where it is now (not
      * under a step script: its pointer is the scripted one, the goldens stay deterministic) */
-    static int scripted = -1; if (scripted < 0) scripted = getenv("IDEIL_GUI_SCRIPT") != NULL;
-    double nx, ny; int now = !moved && ideil_gui_frame_changed() && !scripted ? ideil_gui_pointer_now(&nx, &ny) : -1;
+    double nx, ny; int now = !moved && ideil_gui_frame_changed() && !ideil_gui_scripted() ? ideil_gui_pointer_now(&nx, &ny) : -1;
     uint32_t seen = 0;  /* every press / release in order (c/ideil_gui_mbtn.c) */
     if (hk) a = ideil_gui_drain_edges(a, k, &seen);
     for (uint32_t b = 0; b < 3; b++) {

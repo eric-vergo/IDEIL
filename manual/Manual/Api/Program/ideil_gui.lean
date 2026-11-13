@@ -14,7 +14,7 @@ import Manual.ApiMeta
 open Verso.Genre Manual
 open IdeilManual
 
-#doc (Manual) "ideil-gui: the macOS app" =>
+#doc (Manual) "ideil-gui: the macOS app (test build)" =>
 %%%
 tag := "api-IdeilGui.Main"
 shortTitle := "ideil-gui"
@@ -30,14 +30,9 @@ environment: its declarations have no signatures here, only their docstrings.
 {apiSource "IdeilGui/Main.lean" 1}
 
 ```apiMarkdown
-The editor in a raylib window: `IdeilGui.Loop` over `IdeilGui.Raylib.backend`, wrapped by
-`IdeilGui.Script` for scripted runs, with the same engine bridge hooks as the terminal `ideil`.
-Engine, kernel and checker come from `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER` (or
-`--engine`), as in the terminal; the editor font from `IDEIL_GUI_FONT` (a `.ttf` / `.ttc`). With
-`--viewer <url>` it is instead the terminal editor's blueprint viewer (`viewerMain`).
-
-The process starts at the C trampoline of `c/ideil_gui_main.c`, which keeps the main thread for
-Cocoa and runs this `main` on a second thread (`IdeilGui.Raylib`, "Threads").
+The root of the GUI that the suites run (`lake build ideil-gui`): `IdeilGui.Entry.main` with the
+test hooks installed first (`Ideil.Rt.TestBuild`): step scripts, injected input, background
+instances, shots and a timed close. The product is `IdeilGui/ProductMain.lean`.
 ```
 
 # Usage
@@ -54,11 +49,12 @@ env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, IDEIL_EVAL_GU
     (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), IDEIL_GUI_FONT
     (.ttf/.ttc path, default Menlo), IDEIL_PX_CHROME=off (cell status bar), IDEIL_CODICONS (icon
     font or off), IDEIL_LOGO (Welcome mark PNG or off), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),
-IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script), IDEIL_GUI_SHOT
-    (window PNG; IDEIL_GUI_SHOT_CANVAS=1: cells only), IDEIL_GUI_SHOT_MS (default 6000),
-    IDEIL_GUI_QUIT_MS (close after, default never),
 IDEIL_GUI_STDERR=log (stderr to ideil-gui-stderr-<pid>.log in $TMPDIR, else the per-user temporary
     folder; unset: stderr as inherited)
+test build: IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script),
+    IDEIL_GUI_SHOT (window PNG; IDEIL_GUI_SHOT_CANVAS=1: cells only), IDEIL_GUI_SHOT_MS (default
+    6000), IDEIL_GUI_QUIT_MS (close after, default never), IDEIL_GUI_INJECT, IDEIL_GUI_BACKGROUND,
+    IDEIL_OPEN_URL, IDEIL_SHELL, IDEIL_TRUST=off
 ```
 
 # Declarations
@@ -66,42 +62,10 @@ IDEIL_GUI_STDERR=log (stderr to ideil-gui-stderr-<pid>.log in $TMPDIR, else the 
 tag := "api-IdeilGui.Main-defs"
 %%%
 
-{apiSource "IdeilGui/Main.lean" 28}
-
-```apiMarkdown
-**`usage`** (def)
-
-The usage message, with the environment variables `ideil-gui` reads.
-```
-
-{apiSource "IdeilGui/Main.lean" 44}
-
-```apiMarkdown
-**`parseArgs`** (def)
-
-`[--engine e] [<folder>] <path>...`: the engine asked for and the paths, one tab per path; no
-path at all is the Welcome tab (no usage message). `none` for an unknown `--` option.
-```
-
-{apiSource "IdeilGui/Main.lean" 55}
-
-```apiMarkdown
-**`viewerMain`** (def)
-
-`ideil-gui --viewer <url>`: the terminal `ideil`'s blueprint viewer. No editor and no raylib
-window: one native window with the page (`webViewDetach` of tab 1, the same window a detached web
-tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
-`kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
-terminal (`Project.Viewer`); it exits when its window closes. A `lean:` link's jump goes out only
-after a press in the page (`focus`), as in a web tab (`Ideil.UI.WebGate`).
-```
-
-{apiSource "IdeilGui/Main.lean" 88}
+{apiSource "IdeilGui/Main.lean" 17}
 
 ```apiMarkdown
 **`main`** (def)
 
-The GUI's entry point: the arguments and the environment as above, the engine bridge, the
-raylib backend wrapped for scripted runs, then `IdeilGui.run`; exits with its code (2 for bad
-arguments).
+Install the test hooks, then run the GUI.
 ```

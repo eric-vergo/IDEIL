@@ -10,6 +10,7 @@ import Ideil.Term.Ansi
 import IdeilGui.Palette
 import IdeilGui.Probe
 import Ideil.Core.Path
+import Ideil.Rt.TestHooks
 
 /-!
 # The raylib backend
@@ -341,9 +342,16 @@ bar or in full screen (`c/ideil_gui_titlebar.m`). Main thread. -/
 /-- IDEiL's controls in the title row (x y w h points per rectangle): a press there is IDEiL's, a
 press elsewhere on the row drags the window. Main thread. -/
 @[extern "ideil_gui_title_nodrag"] opaque rlTitleNoDrag (rects : @& Array Nat) : IO Unit
-/-- Whether the window is the key window. A scripted run (`IDEIL_GUI_SCRIPT`) counts as focused,
-for deterministic shots, unless `IDEIL_GUI_UNFOCUSED=1`. Main thread. -/
+/-- Whether the window is the key window. Main thread. -/
 @[extern "ideil_gui_window_focused"] opaque rlWindowFocused : IO Bool
+
+/-- Whether the window is drawn focused: `rlWindowFocused`, except in the test build, where a
+scripted run (the `guiScript` hook) counts as focused, for repeatable shots, and the
+`guiUnfocused` hook asks for the inactive look (`Ideil.Rt.TestHooks`). -/
+def windowFocused : IO Bool := do
+  if ← Ideil.Rt.TestHooks.flag .guiUnfocused then return false
+  if ((← Ideil.Rt.TestHooks.get .guiScript).filter (!·.isEmpty)).isSome then return true
+  rlWindowFocused
 /-- The title-row rectangles last sent to `rlTitleNoDrag` (sent again only when they change). -/
 initialize noDragRef : IO.Ref (Array Nat) ← IO.mkRef #[]
 
@@ -699,7 +707,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
       (min a 255).toUInt32
   chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0
   titleInset := return (← rlTitleInset).toNat
-  windowFocused := rlWindowFocused
+  windowFocused := windowFocused
   setWindowPt w h := rlSetWindow w.toUInt32 h.toUInt32
   shadowPx x y w h r bl col :=
     rlPxOp 8 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 bl.toUInt32 col 0
@@ -747,13 +755,13 @@ def geometryLine : IO String := do
   return s!"{cw} {ch} {w.toNat / max cw 1} {rows} {(← rlDpiScale).toNat} {w} {h} {band}"
 
 /-- The `IdeilGui.Script` driver of the real window: full-window PNGs with the shown web pages
-drawn in (or the canvas with `IDEIL_GUI_SHOT_CANVAS=1`; a relative path is taken in
-`IDEIL_GUI_SHOT_DIR` when set), `resize` in cells or points, the geometry file
+drawn in (or the canvas with the test build's `guiShotCanvas` hook; a relative path is taken in
+the `guiShotDir` hook's folder when set), `resize` in cells or points, the geometry file
 `$TMPDIR/ideil-gui-geometry-<pid>.txt` (`geometryLine`), and the page queries of `expect` and
 `web` steps. A failed `expect` exits the process. -/
 def driver : IO Script.Driver := do
-  let canvas := (← IO.getEnv "IDEIL_GUI_SHOT_CANVAS") == some "1"
-  let shotDir := (← IO.getEnv "IDEIL_GUI_SHOT_DIR").getD ""
+  let canvas ← Ideil.Rt.TestHooks.flag .guiShotCanvas
+  let shotDir := (← Ideil.Rt.TestHooks.get .guiShotDir).getD ""
   let place (p : String) : String :=
     if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString
   let shot (p : String) : IO Unit := do

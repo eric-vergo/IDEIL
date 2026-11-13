@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Document
 import Ideil.Project.Recovery
+import Ideil.Rt.TestHooks
 import Ideil.UI.App.Shell
 import Ideil.UI.RunDisk
 
@@ -52,14 +53,12 @@ def probeImage (path : System.FilePath) : IO (Option ImageInfo × Nat) := do
   catch _ => return (none, 0)
 
 /-- Open `url` with the system's handler (`/usr/bin/open` on macOS, `xdg-open`
-elsewhere) through `Ideil.Rt.IO`; the child is reaped by a task. -/
+elsewhere) through `Ideil.Rt.IO`; the child is reaped by a task. In the test build the
+`openUrl` hook names another program (`Ideil.Rt.TestHooks`). -/
 def openUrl (url : String) : IO Unit := do
   try
-    -- `IDEIL_OPEN_URL=<program>` receives the URL instead of the system opener
-    let cmd ← match ← IO.getEnv "IDEIL_OPEN_URL" with
-      | some c => if c.isEmpty then
-        pure (if System.Platform.isOSX then "/usr/bin/open" else "xdg-open") else pure c
-      | none => pure (if System.Platform.isOSX then "/usr/bin/open" else "xdg-open")
+    let system := if System.Platform.isOSX then "/usr/bin/open" else "xdg-open"
+    let cmd := ((← Ideil.Rt.TestHooks.get .openUrl).filter (!·.isEmpty)).getD system
     let c ← Ideil.Rt.IO.spawn { cmd, args := #[url], stdout := .null, stderr := .null }
     discard <| IO.asTask (do discard <| c.wait)
   catch _ => pure ()
