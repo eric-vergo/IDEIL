@@ -30,4 +30,12 @@ Branch `wt-tr14` in `../IDEIL-wt-tr14`, from `e5c2be6d`. Model: Opus.
       without allocation before the character scan. Unit `highlight: 50k lines` row, parent build (refresh
       off) against the branch, same minutes, load 42-47: first frame 127-134 ms wall (130 ms CPU) both;
       frame after a keystroke 0-1 ms both. Ten first scans of 50k lines 70 ms CPU (load 44).
-- [ ] 7. Gate: `qa.sh --quick`; merge main
+- [x] 7. Gate: main merged twice (`668e6d1e`, `ebbb252e`; ledgers, test rows and t1b flows of both sides
+      kept; NonLean chapter and API pages regenerated). Build `--wfail` with the test executables;
+      `ideil-gui-test` 0 failed, `112_bidi_markers` and `t1b.sh bidi` pass on the merged branch.
+      `qa.sh --quick` on `ebbb252e`: every stage ok except `engine-unit` FAIL(124) (the 120 s stage limit
+      under load 25-50; alone afterwards 363 passed in 67 s); `unit` ok on its retry (the load-sensitive
+      `50k first frame < 150 ms`, which the parent build also misses under load, 1 of 5 runs).
+
+Not run (end-of-round batch): `accept.sh`, the golden suite (no golden fixture holds any of the
+characters: `grep` over `tests/` finds them only in `tests/fixtures/bidi.lean`), the other `t1b.sh` flows.
