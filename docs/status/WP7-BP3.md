@@ -48,6 +48,12 @@ Branch `wt-bp3` in `/Users/eric/Github/IDEIL-wt-bp3`, from `aa5ddaaf`. Model: Op
       passed, 0 failed. `qa.sh --quick` twice: every stage ok except `engine-unit=FAIL(124)` (its
       120 s cap, load average 28 to 60, also after the script's lone retry); the same binary run
       directly: `engine-unit: 429 passed, 0 failed` (54 s and 125 s).
+- [x] 8. Landing round 2: main (`a8f42d91`, TH3) merged in `b326d6d3`; conflicts resolved by keeping
+      both sides: `Commands.all` ends `themeIdeilDark, themeIdeilLight, blueprintExtract]`, and
+      `manual/coverage.tsv` keeps the TH3 and BP3 blocks. `lake build --wfail` (default and every
+      executable) built; API pages and the Non-Lean chapter unchanged by their generators;
+      `ideil-engine-test --auto-blueprint` 25 passed, `ideil-gui-test` 3731 passed, 0 failed;
+      `qa.sh --quick`: `QA PASS (quick, 516s)` (engine-unit passed on its retry, load 20 to 45).
 
 ## Not run
 
