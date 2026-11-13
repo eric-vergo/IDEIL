@@ -21,8 +21,8 @@ shortTitle := "UI.RunBlueprintFresh"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-workspace"}[Around the Editor]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.RunBlueprintFresh"}[The script string escaper]
-(`jsStr_no_break`, `jsStr_reads_back`)
+*Proved properties:* {ref "proved-IdeilProofs.UI.RunBlueprintFresh"}[The script string escaper]:
+`jsStr_no_break`, `jsStr_reads_back`
 
 {apiModule Ideil.UI.RunBlueprintFresh}
 

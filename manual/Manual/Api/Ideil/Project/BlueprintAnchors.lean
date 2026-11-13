@@ -23,8 +23,8 @@ shortTitle := "Project.BlueprintAnchors"
 {ref "arch-sites"}[Blueprints and Sites]
 
 *Proved properties:*
-{ref "proved-IdeilProofs.Project.BlueprintAnchors"}[Source links of blueprint pages]
-(`sourceRelOk_join`)
+{ref "proved-IdeilProofs.Project.BlueprintAnchors"}[Source links of blueprint pages]:
+`sourceRelOk_join`
 
 {apiModule Ideil.Project.BlueprintAnchors}
 

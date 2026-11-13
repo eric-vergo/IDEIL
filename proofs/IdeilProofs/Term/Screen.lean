@@ -8,11 +8,11 @@ import Ideil.Term.Screen
 # Characters of the terminal editor's cells
 
 Properties of `Ideil.Term.Screen.safeChar`, the character a cell of the terminal editor shows for
-any character of a buffer, a message or a file name: it is never a control character (C0, DEL,
-C1) and never a bidirectional or invisible format character, so no cell can make the terminal act
-or reorder the text it shows. That every character reaching the terminal passes through
-`safeChar` (`Screen.putStr`, `Ansi.renderUpdates`) is a property of those functions' loops, not
-proved here.
+any character of a buffer, a message or a file name: it is never a control character (below
+U+0020, DEL, U+0080 to U+009F) and never a bidirectional or invisible format character, so no cell
+can make the terminal act or reorder the text it shows. That every character reaching the
+terminal passes through `safeChar` (`Screen.putStr`, `Ansi.renderUpdates`) is a property of those
+functions' loops, not proved here.
 
 ## Main statements
 
@@ -24,8 +24,9 @@ namespace IdeilProofs.Term.Screen
 
 open Ideil.Term
 
-/-- Whatever the character, the one a cell shows for it is not a C0 control, DEL or a C1 control,
-and is not one of the bidirectional or invisible characters `Ideil.Core.Invisible` flags. -/
+/-- Whatever the character, the one a cell shows for it is not a control character (below U+0020,
+DEL, U+0080 to U+009F) and is not one of the bidirectional or invisible characters
+`Ideil.Core.Invisible` flags. -/
 theorem safeChar_safe (ch : Char) :
     let c := Screen.safeChar ch
     0x20 ≤ c.toNat ∧ c.toNat ≠ 0x7f ∧ ¬ (0x80 ≤ c.toNat ∧ c.toNat < 0xa0) ∧

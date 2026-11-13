@@ -45,7 +45,6 @@ private theorem mem_toDigits (n : Nat) : ∀ c ∈ Nat.toDigits 16 n, c ≠ '/' 
       · exact ih (n / 16) (by omega) c hc
       · exact digitChar_ne_slash _ (Nat.mod_lt _ (by decide))
 
-
 /-- The name of a recovery copy is one path component: not empty, not `.` or `..`, without `/`,
 whatever the canonical path it is made from. So `pathIn d canon` (`d / fileName canon`) lies
 directly in `d`. -/
@@ -71,7 +70,6 @@ theorem fileName_one_component (canon : String) :
       split at hc
       · rename_i hn; subst hc; simp [nameChar] at hn
       · exact absurd hc (by decide)
-
 
 /-- The recovery directory is `recover/` in the settings folder when there is one, else
 `ideil-recover/` in the per-user temporary folder when there is one; with neither there is none,

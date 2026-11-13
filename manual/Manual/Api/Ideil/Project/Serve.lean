@@ -22,8 +22,9 @@ shortTitle := "Project.Serve"
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:*
 {ref "arch-sites"}[Blueprints and Sites]
 
-*Proved properties:* {ref "proved-IdeilProofs.Project.Serve"}[The static site server]
-(`encodeSegment_wellEncoded`, `resolvePath_no_dotdot`, `resolvePath_nul`, `resolvePath_segments`, `respond_reads_inside`, `respond_unadmitted`, `stripToken_empty`)
+*Proved properties:* {ref "proved-IdeilProofs.Project.Serve"}[The static site server]:
+`encodeSegment_wellEncoded`, `resolvePath_no_dotdot`, `resolvePath_nul`, `resolvePath_segments`,
+`respond_reads_inside`, `respond_unadmitted`, `stripToken_empty`
 
 {apiModule Ideil.Project.Serve}
 

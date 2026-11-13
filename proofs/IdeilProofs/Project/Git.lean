@@ -37,7 +37,6 @@ private theorem shape (fs args argv : Array String) (full : Bool)
     simp only [Option.some.injEq] at h
     exact ⟨by simpa using hf, _, h.symm⟩
 
-
 /-- Every guarded call starts with `-c core.fsmonitor=false`, before the subcommand, so git never
 starts the repository's file-system monitor. -/
 theorem guardedArgs_fsmonitor (fs args argv : Array String) (full : Bool)

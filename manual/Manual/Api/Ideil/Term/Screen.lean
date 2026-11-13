@@ -24,7 +24,7 @@ shortTitle := "Term.Screen"
 {ref "arch-ui-views"}[Layout and Cell Views]
 
 *Proved properties:*
-{ref "proved-IdeilProofs.Term.Screen"}[Characters of the terminal editor's cells] (`safeChar_safe`)
+{ref "proved-IdeilProofs.Term.Screen"}[Characters of the terminal editor's cells]: `safeChar_safe`
 
 {apiModule Ideil.Term.Screen}
 

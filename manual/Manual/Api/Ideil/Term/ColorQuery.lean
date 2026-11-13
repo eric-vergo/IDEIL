@@ -21,8 +21,8 @@ shortTitle := "Term.ColorQuery"
 
 *Layer:* {ref "api-layer-term"}[Term] · *Architecture:* {ref "arch-term"}[The Terminal Layer]
 
-*Proved properties:* {ref "proved-IdeilProofs.Term.ColorQuery"}[The terminal's colour answers]
-(`reply_color_bounds`)
+*Proved properties:* {ref "proved-IdeilProofs.Term.ColorQuery"}[The terminal's colour answers]:
+`reply_color_bounds`
 
 {apiModule Ideil.Term.ColorQuery}
 

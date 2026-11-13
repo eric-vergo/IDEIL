@@ -21,8 +21,8 @@ shortTitle := "Core.Url"
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
-*Proved properties:* {ref "proved-IdeilProofs.Project.Serve"}[The static site server]
-(`resolvePath_nul`)
+*Proved properties:* {ref "proved-IdeilProofs.Project.Serve"}[The static site server]:
+`resolvePath_nul`
 
 {apiModule Ideil.Core.Url}
 
