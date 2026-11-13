@@ -41,7 +41,7 @@ def setLang (s : State) (l : Lang) : State × Array Cmd :=
   if !(s.cur.kind matches .text) then s.say "Not a text tab" else
   if s.cur.lang == l then s.say s!"Language: {l.name}" else
   let s := s.modifyDoc fun d =>
-    { d with lang := l, hl := HighlightCache.forLang l, semTokens := none, abbrev? := none,
+    { d with lang := l, hl := d.hl.reset l, semTokens := none, abbrev? := none,
              symbols := #[], symbolsAsk := none, symbolsGot := none, diagnostics := #[],
              symbolsSyn := false, symbolsSynAt := none, symbolsSynJob := none,
              declStatus := none, progressLine := none }

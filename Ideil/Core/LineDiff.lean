@@ -1,0 +1,102 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
+/-!
+# What changed between two versions of a document's lines
+
+A document's lines are an `Array String` that every edit replaces by a new array sharing the
+unchanged strings. Several per-line caches (the lexer states, the math spans, the scan for
+invisible characters) bring themselves up to a new version by finding the changed lines: the
+longest common prefix and suffix. Found by comparison that costs one pointer comparison per
+unchanged line, which for a keystroke at the end of a very large file is a pass over the whole
+file, once per cache.
+
+`LineDiff` is that answer, and `LineLog` keeps the answers of the last few versions, each under
+the version number of the text it started from, so a cache that holds an older version (number
+`g`) gets the change since then without a pass of its own (`LineLog.since`). The owner of the log
+(`HighlightCache`) numbers its versions and never reuses a number; a cache whose version is not in
+the log falls back to its own comparison.
+-/
+
+namespace Ideil.Core
+
+/-- `a` and `b` are the same array object, or equal (the comparison only runs when they are not the
+same object). -/
+@[inline] def sameLines (a b : Array String) : Bool :=
+  withPtrEq a b (fun _ => a == b) (fun h => by subst h; simp)
+
+/-- What changed from one version of the lines to the next: lines `[0, pre)` are the same strings
+in both, and so are the last `suf` lines of each (never overlapping the prefix: `pre + suf` is at
+most the shorter version's size). Both versions are the same text when `pre` is both sizes. -/
+structure LineDiff where
+  /-- The common prefix: lines `[0, pre)` of both versions. -/
+  pre : Nat
+  /-- The common suffix: the last `suf` lines of both versions. -/
+  suf : Nat
+deriving Repr, BEq, Inhabited
+
+namespace LineDiff
+
+/-- The diff of `old` to `new`, by comparison (pointer first: one comparison per unchanged
+line; none at all when they are the same array). -/
+def of (old new : Array String) : LineDiff := Id.run do
+  let on := old.size
+  let nn := new.size
+  let m := min on nn
+  if sameLines old new then return ⟨m, 0⟩
+  let mut a := 0
+  while a < m && old[a]! == new[a]! do a := a + 1
+  let mut k := 0
+  while k < m - a && old[on - 1 - k]! == new[nn - 1 - k]! do k := k + 1
+  return ⟨a, k⟩
+
+/-- The diff over two steps, `d₁` from a version of `n₀` lines to the next and `d₂` from there to
+one of `n₂` lines: a line both steps kept is kept. -/
+def andThen (d₁ d₂ : LineDiff) (n₀ n₂ : Nat) : LineDiff :=
+  let pre := min d₁.pre d₂.pre
+  ⟨pre, min (min d₁.suf d₂.suf) (min n₀ n₂ - pre)⟩
+
+end LineDiff
+
+/-- The changes of the last few versions of a document's lines: for each, the number of the
+version it started from, that version's size, and the diff to the next version. -/
+structure LineLog where
+  /-- Oldest first: (version, its size, the diff to version + 1). -/
+  steps : Array (Nat × Nat × LineDiff) := #[]
+deriving Repr, Inhabited
+
+namespace LineLog
+
+/-- How many changes the log keeps (the caches are at most a few edits behind: the keys
+between two frames). -/
+def depth : Nat := 8
+
+/-- The log after version `g` (`n` lines) was followed by version `g + 1`, `d` away from it; the
+oldest change is dropped beyond `depth`. -/
+def push (log : LineLog) (g n : Nat) (d : LineDiff) : LineLog :=
+  let steps := log.steps.push (g, n, d)
+  { steps := if steps.size > depth then steps.extract (steps.size - depth) steps.size else steps }
+
+/-- The diff from version `g` to the current version `cur` (`curSize` lines), when every change
+between them is in the log; `none` otherwise. -/
+def since (log : LineLog) (g cur curSize : Nat) : Option LineDiff := Id.run do
+  if g == cur then return some ⟨curSize, 0⟩
+  let some i := log.steps.findIdx? (·.1 == g) | return none
+  let (_, n₀, d₀) := log.steps[i]!
+  let mut d := d₀
+  let mut v := g + 1
+  for j in [i + 1:log.steps.size] do
+    let (vj, _, dj) := log.steps[j]!
+    if vj != v then return none
+    -- the size after this step: the next step's start, or the current version
+    let after := (log.steps[j + 1]?.map (·.2.1)).getD curSize
+    d := d.andThen dj n₀ after
+    v := v + 1
+  if v != cur then return none
+  return some d
+
+end LineLog
+
+end Ideil.Core

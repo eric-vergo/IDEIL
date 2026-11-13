@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Lang.Lang
 import Ideil.Lang.Scan
+import Ideil.Core.LineDiff
 
 /-!
 # Math spans in comments, Markdown and Verso text
@@ -530,17 +531,22 @@ def Cache.truncate (c : Cache) (a : Nat) : Cache := Id.run do
   return { c with spans := dropFrom spans a, starts := dropFrom starts (a + 1), display }
 
 /-- Bring the cache to `lines` (highlight generation `gen`) and scan up to line `upTo`.
-`lexStart l` is the editor scanner's start state of line `l` (exact up to `upTo`). -/
+`lexStart l` is the editor scanner's start state of line `l` (exact up to `upTo`). `diff?`, when
+given, is the change from the cache's lines to `lines` (`HighlightCache.diffSince` of its `gen`),
+so the first changed line is known without comparing the lines before it. -/
 def Cache.ensure (c : Cache) (kind : DocLang) (gen : Nat) (lines : Array String)
-    (lexStart : Nat → Scan.LineState) (upTo : Nat) : Cache := Id.run do
-  let mut c := if c.kind != kind then { kind } else c
+    (lexStart : Nat → Scan.LineState) (upTo : Nat) (diff? : Option Ideil.Core.LineDiff := none) :
+    Cache := Id.run do
+  let fresh := c.kind != kind
+  let mut c := if fresh then { kind } else c
   if kind == .none then return c
   if c.gen != gen || c.snap.size != lines.size then
     -- the first changed line: everything before it is still exact
     let old := c.snap
     let m := min old.size lines.size
-    let mut d := 0
-    while d < m && old[d]! == lines[d]! do d := d + 1
+    let d := match diff? with
+      | some df => if fresh then (Ideil.Core.LineDiff.of old lines).pre else min df.pre m
+      | none => (Ideil.Core.LineDiff.of old lines).pre
     let a := if old.size == lines.size && d == m then c.valid else min d c.valid
     c := { c.truncate a with gen, snap := lines }
   if c.starts.isEmpty then c := { c with starts := #[MState.init kind] }

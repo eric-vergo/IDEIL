@@ -88,10 +88,20 @@ def readOnlyMessage : String := "Read-only file: edits are disabled"
 current lines are its saved text (recorded here, so the shell's load and save need no hook);
 coming back to them (an edit, undo or redo) makes the document clean again. Unchanged lines
 share pointers, so the comparison is cheap. (The shell drops the recovery copy of a tab that is
-clean again on its next `syncRecovery`, `App.lean`.) -/
-def dirtyAfter (d : EditorDoc) (b : Buffer) : Bool × Option (Array String) :=
+clean again on its next `syncRecovery`, `App.lean`.) With `diff?`, the change from `d.buf` to `b`,
+the changed lines are compared with the saved ones first: the usual edit differs from the saved text
+there, and then no other line is compared. -/
+def dirtyAfter (d : EditorDoc) (b : Buffer) (diff? : Option LineDiff := none) :
+    Bool × Option (Array String) :=
   let saved := if d.doc.dirty then d.savedLines else some d.buf.lines
-  (saved != some b.lines, saved)
+  let differs := match saved, diff? with
+    | some sv, some df =>
+      sv.size != b.lines.size ||
+        (List.range (b.lines.size - min b.lines.size (df.pre + df.suf))).any (fun i =>
+          sv[df.pre + i]! != b.lines[df.pre + i]!) ||
+        sv != b.lines
+    | _, _ => saved != some b.lines
+  (differs, saved)
 
 /-- Apply an edit, recording an undo snapshot (grouped with the previous edit of the same
 `kind`, `Undo.recordGrouped`) and marking the document dirty; the selection is dropped.
@@ -100,7 +110,9 @@ cursor. The comparison is cheap: unchanged lines share pointers. Read-only tabs 
 def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State × Array Cmd :=
   if s.readOnly then s.say readOnlyMessage else
   let b := f s.buf
-  if b.lines == s.buf.lines then
+  -- the changed lines, found once (`LineDiff`): for the dirty mark and the lexer cache
+  let diff := LineDiff.of s.buf.lines b.lines
+  if diff.pre == s.buf.lines.size && diff.pre == b.lines.size then
     (s.modifyDoc fun d => { d with buf := b, anchor := none }, #[]) else
   let o := s.buf.cur
   let delta : Int := Int.ofNat b.lineCount - Int.ofNat s.buf.lineCount
@@ -111,10 +123,12 @@ def edit (s : State) (f : Buffer → Buffer) (kind : EditKind := .other) : State
   let kind := if delta != 0 then .other else kind
   let now := s.nowMs
   (s.modifyDoc fun d =>
-    let (dirty, savedLines) := dirtyAfter d b
+    let (dirty, savedLines) := dirtyAfter d b diff
+    -- the lexer cache (`diff` is its change too when it describes the text before the edit)
+    let hlDiff := if sameLines d.hl.snap d.buf.lines then some diff else none
     { d with buf := b, undo := d.undo.recordGrouped d.buf b.cur kind now,
              doc := { d.doc with dirty }, savedLines, diagnostics, anchor := none,
-             hl := d.hl.invalidateFrom b.lines },  -- lexer cache
+             hl := d.hl.invalidateFrom b.lines hlDiff },
    #[.docChanged])
 
 /-- An inserting edit: replaces the selection first (one undo step). -/

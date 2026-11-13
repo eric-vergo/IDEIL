@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Hex
+import Ideil.Core.LineDiff
 
 /-!
 # Bidirectional and invisible characters
@@ -159,6 +160,9 @@ structure Scan where
   counts : Array Nat := #[]
   /-- The summary: `none` when no line holds a flagged character. -/
   found : Option Found := none
+  /-- The caller's version number of `snap` (the highlight cache's, `State.refreshInvisible`), so
+  that it can hand the next `update` the change since then; `none` when unknown. -/
+  tag : Option Nat := none
 deriving Inhabited
 
 namespace Scan
@@ -182,17 +186,14 @@ one are not read again (equal strings compare by pointer first, so an unchanged 
 one comparison per line); the lines between are. A document without any flagged character (nearly
 every one) keeps no per-line counts, so an edit costs the comparisons and the changed lines. With
 some, the counts of the changed lines are replaced and the summary updated from them, unless the
-first flagged character was among them or after them. -/
-def update (c : Scan) (lines : Array String) : Scan := Id.run do
+first flagged character was among them or after them. `diff?`, when given, is the change from
+`c.snap` to `lines` (`LineDiff`), and then no line is compared at all. -/
+def update (c : Scan) (lines : Array String) (diff? : Option LineDiff := none) : Scan := Id.run do
   let old := c.snap
   let on := old.size
   let nn := lines.size
-  let m := min on nn
-  let mut a := 0
-  while a < m && old[a]! == lines[a]! do a := a + 1
+  let ⟨a, k⟩ := diff?.getD (LineDiff.of old lines)
   if a == on && a == nn then return c
-  let mut k := 0
-  while a + k < m && old[on - 1 - k]! == lines[nn - 1 - k]! do k := k + 1
   let mid := (lines.extract a (nn - k)).map lineCount
   let midTotal := mid.foldl (· + ·) 0
   let some f := c.found
