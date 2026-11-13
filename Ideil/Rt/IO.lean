@@ -9,7 +9,8 @@ import Ideil.Rt.Signal
 
 Every operation here goes through `c/ideil_sys.c`, a set of one-syscall
 wrappers (open/read/write/close/fstat/lseek, stat/mkdir/opendir+readdir/
-unlink/rmdir/rename, pipe/posix_spawnp/waitpid/kill, environ, clock_gettime).
+unlink/rmdir/rename, pipe/waitpid/kill, environ, clock_gettime), and
+`c/ideil_spawn.c`, `posix_spawnp` with the child's spawn attributes.
 All policy is Lean: buffering, whole-file reads, UTF-8 validation, `mkdir -p`,
 recursive removal, environment merging, the timeout loop, line splitting.
 This module uses none of the toolchain's file, process or async modules (the
@@ -31,6 +32,24 @@ This module uses none of the toolchain's file, process or async modules (the
   threads with `prio := .dedicated` (blocking `read` on a dedicated thread);
   the runtime's thread pool and `IO.sleep` stay.
 * **Paths**: `System.FilePath` is plain Lean data and is used as is.
+
+## Spawn attributes
+
+Every child is started with two attributes (`c/ideil_spawn.c`). Its quality-of-service class
+(`SpawnArgs.qos`): `inherit` leaves it to the system (a child's main thread starts at the class of
+the thread that spawned it), `utility` and `background` clamp the child and everything it starts,
+which is how builds stay off the cores the active file's worker and the UI need. And, when this
+process runs under a terminal's crash reporter (a task-level `EXC_CRASH` handler, as VS Code's
+Crashpad sets for every process in its terminal), the child's crash, resource and guard exception
+ports are reset, so a child that aborts gets the system's small crash report instead of a memory
+dump of up to 2 GiB in the reporter's folder; started from Finder or the Dock there is no such
+handler and nothing changes.
+
+## References
+
+* `docs/decisions/WP6-X1-crash-dumps.md`: the dumps a terminal's crash reporter wrote for test
+  children, and the reset the test scripts apply (`scripts/crashpad_off.py`).
+* `docs/decisions/WP7-FE7-qos.md`: the classes IDEiL gives its threads and children.
 -/
 
 namespace Ideil.Rt.IO
@@ -69,10 +88,12 @@ seconds, mtime nanoseconds]`. -/
 @[extern "ideil_sys_list_dir"] opaque sysListDir (path : @& String) : IO (Array String)
 /-- The C binding of `pipe(2)`: `(read end << 32) | write end`, both close-on-exec. -/
 @[extern "ideil_sys_pipe"] opaque sysPipe : IO UInt64
-/-- The C binding of `posix_spawnp`: `argv` (`argv[0]` looked up on `PATH`), `envp` (empty:
-inherit), `cwd` (`""`: inherit) and the descriptors the child gets as 0, 1 and 2; the pid. -/
+/-- The C binding of `posix_spawnp` (`c/ideil_spawn.c`): `argv` (`argv[0]` looked up on `PATH`),
+`envp` (empty: inherit), `cwd` (`""`: inherit), the descriptors the child gets as 0, 1 and 2 and
+its class `qos` (0 inherit, 1 utility, 2 background); the pid. Under a terminal's crash reporter
+the child's crash exception ports are reset (module docstring). -/
 @[extern "ideil_sys_spawn"] opaque sysSpawn (argv envp : @& Array String) (cwd : @& String)
-    (f0 f1 f2 : UInt32) : IO UInt64
+    (f0 f1 f2 qos : UInt32) : IO UInt64
 /-- The C binding of `waitpid`: 0 while the child runs, else 1 plus its exit status (128 + signal
 when killed); `nohang` returns at once instead of waiting. -/
 @[extern "ideil_sys_wait"] opaque sysWait (pid : UInt64) (nohang : Bool) : IO UInt64
@@ -327,6 +348,23 @@ inductive Stdio where
   | piped
   deriving BEq, Inhabited, Repr
 
+/-- The quality-of-service class a child starts with (`SpawnArgs.qos`). -/
+inductive SpawnQos where
+  /-- The system's choice: the child's main thread starts at the spawning thread's class. -/
+  | inherit
+  /-- A clamp at utility for the child and its descendants: builds that run beside the user's
+  work. -/
+  | utility
+  /-- A clamp at background: efficiency cores only and throttled I/O. -/
+  | background
+  deriving BEq, Inhabited, Repr
+
+/-- The number `c/ideil_spawn.c` reads for `q`. -/
+def SpawnQos.code : SpawnQos → UInt32
+  | .inherit => 0
+  | .utility => 1
+  | .background => 2
+
 /-- How to start a child process. -/
 structure SpawnArgs where
   /-- Program; looked up on `PATH` when it has no `/`. -/
@@ -343,6 +381,8 @@ structure SpawnArgs where
   stdout : Stdio := .piped
   /-- What the child's standard error is connected to. -/
   stderr : Stdio := .piped
+  /-- The child's quality-of-service class. -/
+  qos : SpawnQos := .inherit
   deriving Inhabited
 
 /-- A running (or finished) child process. -/
@@ -368,7 +408,8 @@ private def pipe : IO (Fd × Fd) := do
   let p ← sysPipe
   return (⟨p >>> 32⟩, ⟨p &&& 0xFFFFFFFF⟩)
 
-/-- Start a child. For each `.piped` stream the parent's end is in the
+/-- Start a child, with its class `a.qos` and, under a terminal's crash reporter, its crash
+exception ports reset (module docstring). For each `.piped` stream the parent's end is in the
 `Child`; reading it incrementally (`Fd.readSome`, `LineReader`) is how a
 streaming consumer such as the build panel follows the output. -/
 def spawn (a : SpawnArgs) : IO Child := do
@@ -388,7 +429,8 @@ def spawn (a : SpawnArgs) : IO Child := do
       parent := parent.push (some mine)
   let env ← mergedEnv a.env
   let cwd := (a.cwd.map (·.toString)).getD ""
-  let pid ← try sysSpawn (#[a.cmd] ++ a.args) env cwd childFds[0]! childFds[1]! childFds[2]!
+  let pid ← try
+      sysSpawn (#[a.cmd] ++ a.args) env cwd childFds[0]! childFds[1]! childFds[2]! a.qos.code
     catch e =>
       for f in toClose do f.close
       for p in parent do if let some f := p then f.close

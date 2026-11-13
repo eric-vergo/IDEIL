@@ -633,6 +633,10 @@ structure Engine where
   goal timeouts and reported (`scratchTimeoutMsg`); its task keeps running until the engine is
   restarted (Ctrl-R) or the supervised worker's stuck rule replaces the worker. -/
   evalScratch : (text : String) → IO (Array Diagnostic) := fun _ => pure #[]
+  /-- Supervised. `true` parks the engine's worker while its document is not the active one (its
+  threads at utility's priority, `Ideil.Rt.Qos`); `false` makes it active again
+  (user-initiated's priority, how a worker starts). Non-blocking; nothing for the other engines. -/
+  setParked : Bool → IO Unit := fun _ => pure ()
 
 /-! ### Scratchpad answers -/
 
