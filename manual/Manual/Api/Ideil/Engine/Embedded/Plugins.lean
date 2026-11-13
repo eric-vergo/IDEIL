@@ -19,7 +19,7 @@ tag := "api-Ideil.Engine.Embedded.Plugins"
 shortTitle := "Engine.Embedded.Plugins"
 %%%
 
-*Layer:* {ref "api-layer-engine"}[Engine]
+*Layer:* {ref "api-layer-engine"}[Engine] · *Architecture:* {ref "arch-engine"}[The Engines]
 
 {apiModule Ideil.Engine.Embedded.Plugins}
 
