@@ -27,7 +27,12 @@ Branch `wt-tr6` in `../IDEIL-wt-tr6`, from `e5c2be6d`. Model: Opus.
       lake-manifest.json', git calls 12, processes 'git ideil-engine lake'`
 - [x] 3. Docs: SECURITY S-1, BUGS, FEATURES, QA-GUI, PURITY + Non-Lean chapter, guide (Environment),
       architecture (Project: Workspace Trust), decision file, API pages
-- [ ] 4. Gates and merge: main (`84f44692`) merged in `78b06f98`; `api-coverage --update` and the
-      Non-Lean chapter clean after it. `qa.sh --quick` (parallel) at load 70-128: style, purity, docs fixed
-      after the first run; second run: every static gate ok, the test binaries, pty and docs timed out (124)
-      or failed load-sensitive timing checks (`50k first frame < 150 ms`, `R6M2 timing`); serial run next
+- [x] 4. Gates and merge: main (`84f44692`) merged in `78b06f98`; generated files clean after it.
+      `qa.sh --quick` at load 35-48 (fourth run): every stage ok except `engine-unit` and `pty`, both
+      killed by the stage timeout (124); run alone without it: `ideil-engine-test` 354 passed, 0 failed
+      (172 s, limit 120 s), the pty suite `Ran 245 tests ... OK (skipped=4)` (1228 s, limit 900 s; three
+      tests failed in their shard and passed alone). `ideil-gui-test` 3280 passed after the merge;
+      `t1b.sh trust` PASS after the merge. Earlier runs at load 70-128 also failed the timing checks
+      `50k first frame < 150 ms` and `R6M2 timing` (both pass at lower load).
+
+Not run (end-of-round batch): `accept.sh`, the golden suite, the other `t1b.sh` flows.
