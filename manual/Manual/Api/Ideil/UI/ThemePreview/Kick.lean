@@ -60,6 +60,8 @@ tag := "api-Ideil.UI.ThemePreview.Kick-defs"
 
 {apiDecl Ideil.UI.ThemePreview.previewSize}
 
+{apiDecl Ideil.UI.ThemePreview.otherStep}
+
 {apiDecl Ideil.UI.ThemePreview.kick}
 
 {apiDecl Ideil.UI.ThemePreview.ownerMsg}

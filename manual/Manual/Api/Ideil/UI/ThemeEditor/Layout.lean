@@ -53,7 +53,13 @@ tag := "api-Ideil.UI.ThemeEditor.Layout-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.area}
 
+{apiDecl Ideil.UI.ThemeEditor.pairMinW}
+
+{apiDecl Ideil.UI.ThemeEditor.pairRects}
+
 {apiDecl Ideil.UI.ThemeEditor.regions}
+
+{apiDecl Ideil.UI.State.themeEdMode}
 
 {apiDecl Ideil.UI.State.themeRegions}
 

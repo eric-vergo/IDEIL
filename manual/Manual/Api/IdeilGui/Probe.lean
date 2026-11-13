@@ -41,6 +41,8 @@ tag := "api-IdeilGui.Probe-defs"
 
 {apiDecl IdeilGui.Probe.webLines}
 
+{apiDecl IdeilGui.Probe.lastAppearance}
+
 {apiDecl IdeilGui.Probe.record}
 
 {apiDecl IdeilGui.Probe.noteWebLine}

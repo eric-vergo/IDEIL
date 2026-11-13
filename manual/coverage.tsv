@@ -476,3 +476,10 @@ pending	Sessions in points	sessions
 # PV3 begin
 pending	Build manifests in every bundle	arch-gui-launch
 # PV3 end
+# TH9 begin
+command	themeFollowMac	theme-follow
+mouse	15 Polish (V5) | Theme designer's Mode switch, Follow macOS and Pair controls (`theme.mode:dark`, `theme.mode:light`, `theme.follow`, `theme.pair`; the Pair view's second preview `theme.preview.other`)	theme-editor
+pending	Theme designer's light and dark pair	theme-editor
+pending	Theme designer's Pair view	theme-editor
+pending	Following the macOS appearance	theme-follow
+# TH9 end

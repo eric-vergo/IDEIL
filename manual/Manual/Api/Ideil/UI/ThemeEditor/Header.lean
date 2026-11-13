@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.ThemeEditor.Header-types"
 
 {apiDecl Ideil.UI.ThemeEditor.Tool}
 
+{apiDecl Ideil.UI.ThemeEditor.HeaderCtl}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeEditor.Header-defs"
@@ -45,6 +47,14 @@ tag := "api-Ideil.UI.ThemeEditor.Header-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.pills}
 
+{apiDecl Ideil.UI.ThemeEditor.shownMode}
+
+{apiDecl Ideil.UI.ThemeEditor.toolbarParts}
+
 {apiDecl Ideil.UI.ThemeEditor.toolbarInfo}
+
+{apiDecl Ideil.UI.ThemeEditor.infoX}
+
+{apiDecl Ideil.UI.ThemeEditor.headerCtls}
 
 {apiDecl Ideil.UI.ThemeEditor.drawHeader}

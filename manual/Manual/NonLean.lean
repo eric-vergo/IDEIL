@@ -868,6 +868,21 @@ file := "Build-bundle-and-gate-scripts"
   Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`.
 
 
+# GUI shims (C, CoreFoundation)
+%%%
+tag := "non-lean-gui-shims-c-corefoundation"
+file := "GUI-shims-C-CoreFoundation"
+%%%
+
+: `c/ideil_gui_appear.c` (code)
+
+  The system's light or dark appearance for a theme that follows the macOS appearance: the global
+  preferences domain's `AppleInterfaceStyle` read (after dropping the process's cached copy),
+  `Dark` or absent; read only, no system setting is changed. Why not Lean: C: CoreFoundation's
+  preferences API is C; no new Objective-C is wanted. Licence: Apache-2.0. Defines
+  `ideil_gui_system_light`.
+
+
 # GUI shims (Objective-C, AppKit and WebKit)
 %%%
 tag := "non-lean-gui-shims-objective-c-appkit-and-webkit"

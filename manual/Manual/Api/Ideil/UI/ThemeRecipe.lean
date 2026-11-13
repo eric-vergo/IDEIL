@@ -38,6 +38,10 @@ tag := "api-Ideil.UI.ThemeRecipe-types"
 
 {apiDecl Ideil.UI.ThemeRecipe.Edit}
 
+{apiDecl Ideil.UI.ThemeChoice}
+
+{apiDecl Ideil.UI.ThemeFollow}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemeRecipe-defs"
@@ -181,11 +185,19 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 
 {apiDecl Ideil.UI.ThemeRecipe.pair}
 
+{apiDecl Ideil.UI.ThemeRecipe.metPairs}
+
+{apiDecl Ideil.UI.ThemeRecipe.otherName}
+
+{apiDecl Ideil.UI.ThemeRecipe.pairUp}
+
 {apiDecl Ideil.UI.ThemeRecipe.header}
 
 {apiDecl Ideil.UI.ThemeRecipe.toLines}
 
 {apiDecl Ideil.UI.ThemeRecipe.rgb?}
+
+{apiDecl Ideil.UI.ThemeRecipe.onOff?}
 
 {apiDecl Ideil.UI.ThemeRecipe.applyLine}
 
@@ -208,3 +220,15 @@ tag := "api-Ideil.UI.ThemeRecipe-defs"
 {apiDecl Ideil.UI.ThemeSpec.recipe?}
 
 {apiDecl Ideil.UI.ThemeSpec.designRecipe}
+
+{apiDecl Ideil.UI.ThemeChoice.specIn}
+
+{apiDecl Ideil.UI.ThemeFollow.get}
+
+{apiDecl Ideil.UI.ThemeFollow.set}
+
+{apiDecl Ideil.UI.ThemeFollow.ofPair}
+
+{apiDecl Ideil.UI.ThemeFollow.withRecipe}
+
+{apiDecl Ideil.UI.ThemeFollow.ofRecipe}

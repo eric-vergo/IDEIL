@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.ThemePreview.Cache-types"
 
 {apiDecl Ideil.UI.ThemePreview.Cache}
 
+{apiDecl Ideil.UI.ThemePreview.OtherView}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.ThemePreview.Cache-defs"

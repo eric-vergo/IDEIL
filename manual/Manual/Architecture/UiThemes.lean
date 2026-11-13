@@ -158,7 +158,13 @@ lightness only, the lightness nearest the surface that meets the target on its o
 the other side; a {name}`Ideil.UI.ThemeRecipe.FixResult` says what it did or why it could not),
 {name}`Ideil.UI.ThemeRecipe.fixJointIn` (every pair of one foreground fixed together: the nearest
 lightness that meets all its surfaces, whichever side of each) and
-{name}`Ideil.UI.ThemeRecipe.pair` (the other mode's overrides re-solved from this mode's).
+{name}`Ideil.UI.ThemeRecipe.pair` (the other mode's overrides re-solved from this mode's) and
+{name}`Ideil.UI.ThemeRecipe.pairUp` (the other mode generated: `pair`, then, in lightness only and
+never on a pin, every foreground of a declared pair that meets its target in the shown mode moved
+until all its such pairs meet theirs in the other mode too, `fixJointIn`; the recipe becomes a pair,
+`paired`). A seed other than the background belongs to both modes; a background, and an override,
+to one; the hues keep in the mode they were not picked in the contrast they have on the background
+of their own mode, so that background reaches both.
 The recipe is kept in `theme.conf` as `#@` lines after the slot lines
 ({name}`Ideil.UI.ThemeRecipe.toLines`, {name}`Ideil.UI.ThemeRecipe.ofLines`); a reader that does not
 know them skips them as comments. {name}`Ideil.Project.ThemeFile.toText` writes the slot lines in
@@ -176,6 +182,12 @@ both modes, pins, links, both names, the radius); *Preferences: Save Theme* outs
 the file's slot lines are already the theme's ({name}`Ideil.Project.ThemeFile.keptRecipe`), so a
 theme never opened in the designer gets no recipe. Start-up reads the slot lines only, as before;
 the recipe is read when the designer opens.
+Two `#@` lines are new with the pair: `#@ pair = on` (both modes designed) and `#@ follow = on`
+(the pair follows the macOS appearance); a recipe of one mode writes neither, so its file is
+byte for byte as before. When the theme in use is the file's pair in the mode it was not saved in,
+the designer takes the file's recipe in that mode ({name}`Ideil.Project.ThemeFile.designerRecipe`),
+and a file whose pair follows starts following at launch
+({name}`Ideil.Project.ThemeFile.loadFollow`; the file is derived only when its lines say so).
 {name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared pairs below their target per designer
 page.
 
@@ -276,6 +288,38 @@ that slot alone ({name}`Ideil.UI.ThemeRecipe.styleAt`).
 Every edit re-themes the whole window live; undo, redo and Cancel keep the theme with its recipe.
 The designer raises no toast: its messages go to its hint row.
 
+The Mode switch (`m`, the toolbar's `Dark|Light`, {name}`Ideil.UI.State.showMode`) is an edit:
+the recipe shown in the other mode, derived whole and applied live, generated first
+(`pairUp`) when the recipe is not a pair yet; `o` generates the other mode again
+(`ThemeRecipe.Edit.generate`). The Pair view (`P`, the tray's control) splits the preview region in
+two of the same size ({name}`Ideil.UI.ThemeEditor.pairRects`: the dark mode's on the left), the
+shown mode's keeping `Regions.preview` (pointing, the probe line and the reach) and the other's in
+`Regions.other`. `kick`'s {name}`Ideil.UI.ThemePreview.otherStep` draws the same port's scene themed
+with the other mode: {name}`Ideil.UI.ThemeEditor.otherSpec` keeps that mode's spec with the
+recipe's inputs for it ({name}`Ideil.UI.ThemeEditor.inputsFor`) and derives it again only where
+they changed ({name}`Ideil.UI.ThemeEditor.changedIn`, {name}`Ideil.UI.ThemeEditor.rederiveSet`).
+In the GUI with pixel chrome it is resolved with the other mode's palette and embedded as a second
+frame ({name}`Ideil.UI.Draw.designerEmbeds`), at the first preview's size; elsewhere its cells are
+copied into the second region. An embed's tiles are cut to its own points as well as to its host
+cell rectangle ({name}`Ideil.UI.PxFrame.embedTiles`): a scene's grid can be wider than the points it
+is composed at, and a tile of the left scene would otherwise run over the right one.
+
+Following the macOS appearance is state of the app, not of the designer:
+{name}`Ideil.UI.ThemeFollow` (on, and a {name}`Ideil.UI.ThemeChoice` per appearance: a theme, or a
+recipe shown in that appearance's mode) and `State.sysLight?`, the appearance last read. The GUI
+loop reads the system's appearance while following is on, at most twice a second
+(`IdeilGui.appearanceEvents`, `Backend.systemLight`, `c/ideil_gui_appear.c`: the global
+preferences' `AppleInterfaceStyle`, read only), and a change joins the step's events as
+`AppMsg.appearance`; {name}`Ideil.UI.State.followSystem` applies the matching theme: on the
+designer's tab holding the pair through its Mode switch, else the choice's theme, with any designer
+tab that held the pair keeping it in the new mode. The window's appearance (title bar, web views)
+follows the theme as before. As in VS Code, a theme picked by hand while following becomes the
+choice for the present appearance ({name}`Ideil.UI.State.applyTheme`); following turned on from the
+command takes the pair in use (IDEiL Dark or Light, or a designer's pair) and otherwise keeps the
+choices, Dark 2026 and Light 2026 until one is picked. A test script simulates the appearance with
+the step `appearance light|dark` (`IdeilGui.Script`), which answers the loop's read; the system's
+setting is never touched.
+
 The colour picker ({name}`Ideil.UI.Picker`) holds a colour as hue, saturation and lightness, so that
 an RGB edit round-trips exactly and a grey keeps its hue: a hue strip, a saturation and lightness
 grid, RGB and hex fields, the style flags and OK, Cancel and Default, by keyboard, mouse and wheel.
@@ -307,7 +351,9 @@ pointing hand reads the same row from the pointer's point), in the terminal by r
 The designer's named targets (`PxThemeEd.targets`) are `theme.button:<label>`, `theme.tab:<n>`,
 `theme.slot:<key>`, `theme.row:seed:<key>`, `theme.card`, `theme.card.close`,
 `theme.card.button:<label>`, `theme.strip:<L|C|h>` (with `.minus`, `.plus`), `theme.seed:<key>`,
-`theme.ladder:<step>`, `theme.probe`, `theme.hint`, and `theme.preview:<region>`, taken from the
+`theme.ladder:<step>`, `theme.probe`, `theme.hint`, the Mode switch's `theme.mode:dark` and
+`theme.mode:light`, `theme.follow`, the tray's `theme.pair`, the Pair view's
+`theme.preview.other`, and `theme.preview:<region>`, taken from the
 visible scene's region table (`Scene.regionsOf`, never from the decode; `status bar` is
 `theme.preview:status`). The probe key `themeslot` names the selection as the probe line does.
 
@@ -426,7 +472,16 @@ dropped and earlier edits and saves applied, that Save and a restart keep the se
 overrides (also through the pty harness), that Fix on seeded pairs reaches the target or says it
 cannot, by lightness alone and never on a pin, that `a` leaves no failure on Dark 2026's pages that
 Fix could remove, and the main thread's cost of every designer key and click under the timing
-lock. The fuzz stage reads random and hostile `#@` lines and whole theme files. The
+lock. For the pair it checks that a generated mode meets every target the shown mode meets, both
+ways, for the fit of every preset (with a pinned surface, only what no lightness can meet beside
+it is lost), that a pair and its follow flag survive the file and an old file reads as before, that
+the Pair view's previews are one scene themed with each mode, that an edit of what one mode has
+leaves the other preview alone and a shared seed changes it as a whole derive would, that the
+second embed changes no host cell or tile and no embedded tile runs past its embed, that the loop's
+read applies the matching mode and reads nothing while following is off, and a hand pick while
+following (VS Code's rule); `tests/scenarios/TH9_theme_pair.txt` and the hidden
+`tests/gui/th9_pair_follow.txt` (a web page's `prefers-color-scheme` included) drive the same. The
+fuzz stage reads random and hostile `#@` lines and whole theme files. The
 `theme-sync` gate regenerates the VS Code tables, and GUI scripts check colours in real frames.
 For the sample scenes it checks that each one builds twice to the same frame in both front ends, the
 reference size and the grids inside the host rectangle, every minimum size against its neighbour
