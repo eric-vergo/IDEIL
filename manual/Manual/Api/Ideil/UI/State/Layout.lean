@@ -36,7 +36,13 @@ tag := "api-Ideil.UI.State.Layout-defs"
 
 {apiDecl Ideil.UI.Layout.scrolledBy}
 
+{apiDecl Ideil.UI.Layout.infoScrolledBy}
+
+{apiDecl Ideil.UI.EditorDoc.scrollsByPt}
+
 {apiDecl Ideil.UI.EditorDoc.subShown}
+
+{apiDecl Ideil.UI.EditorDoc.fixedRows}
 
 {apiDecl Ideil.UI.layout}
 

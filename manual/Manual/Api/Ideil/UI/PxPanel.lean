@@ -46,8 +46,6 @@ tag := "api-Ideil.UI.PxPanel-defs"
 
 {apiDecl Ideil.UI.PxPanel.splitCount}
 
-{apiDecl Ideil.UI.PxPanel.header}
-
 {apiDecl Ideil.UI.PxPanel.pills}
 
 {apiDecl Ideil.UI.PxPanel.actions}
@@ -56,9 +54,9 @@ tag := "api-Ideil.UI.PxPanel-defs"
 
 {apiDecl Ideil.UI.PxPanel.emptyOps}
 
-{apiDecl Ideil.UI.PxPanel.bodyRect}
-
 {apiDecl Ideil.UI.PxPanel.problemWindow}
+
+{apiDecl Ideil.UI.PxPanel.listRows}
 
 {apiDecl Ideil.UI.PxPanel.problemOps}
 

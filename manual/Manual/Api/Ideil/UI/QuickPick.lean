@@ -92,6 +92,8 @@ tag := "api-Ideil.UI.QuickPick-defs"
 
 {apiDecl Ideil.UI.QuickPickState.scrollBy}
 
+{apiDecl Ideil.UI.QuickPickState.scrollByPt}
+
 {apiDecl Ideil.UI.QuickPickState.drawItem}
 
 {apiDecl Ideil.UI.QuickPickState.drawAnchored}

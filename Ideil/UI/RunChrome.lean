@@ -349,7 +349,7 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | none => none
   | some .infoview =>
     if !c.infoButtons then none else
-    match RunInfoview.rowUnder s m.col m.row with
+    match RunInfoview.rowUnder s m.col m.row m.nextRow with
     | some 0 =>
       match Infoview.titleButtonAt s.infoState (m.col - l.infoview.x - 1) with
       | some Infoview.Toggle.pin => some (RunInfoview.pin s)

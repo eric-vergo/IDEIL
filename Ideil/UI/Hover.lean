@@ -54,6 +54,12 @@ structure HoverState where
   all : Array String := #[]
   /-- The first row of `all` shown (0: `lines` as cut). -/
   scroll : Nat := 0
+  /-- (GUI) The pixel hover's contents scrolled by this many points: the wheel with pixel chrome
+  moves it (`scrollByPt`), as VS Code's hover scrolls by pixels; 0 at rest. -/
+  scrollPt : Nat := 0
+  /-- (GUI) The largest `scrollPt`: the pixel contents' height less the view's, set by the GUI
+  shell before a wheel event over the box (`PxHover.wheelEvents`). -/
+  maxPt : Nat := 0
   /-- The `Go to Definition` link row's target when it is a known location (goal-term
   hovers). -/
   defOf? : Option UILocation := none
@@ -79,6 +85,11 @@ def maxScroll (h : HoverState) : Nat := h.all.size - min h.all.size h.lines.size
 /-- Scroll by `d` rows (the wheel), clamped. -/
 def scrollBy (h : HoverState) (d : Int) : HoverState :=
   { h with scroll := min h.maxScroll (Int.toNat (Int.ofNat h.scroll + d)) }
+
+/-- Scroll the pixel contents by `d` points (the wheel with pixel chrome), clamped to
+`[0, maxPt]`. -/
+def scrollByPt (h : HoverState) (d : Int) : HoverState :=
+  { h with scrollPt := min h.maxPt (Int.toNat (Int.ofNat h.scrollPt + d)) }
 
 /-- The text of the link row. -/
 def linkText : String := "Go to Definition"

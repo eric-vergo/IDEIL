@@ -45,6 +45,8 @@ tag := "api-Ideil.UI.Hover-defs"
 
 {apiDecl Ideil.UI.HoverState.scrollBy}
 
+{apiDecl Ideil.UI.HoverState.scrollByPt}
+
 {apiDecl Ideil.UI.HoverState.linkText}
 
 {apiDecl Ideil.UI.Hover.maxRows}

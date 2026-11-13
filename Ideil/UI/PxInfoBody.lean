@@ -62,15 +62,22 @@ def rows? (s : State) (l : Layout := layout s) : Option (InfoviewState × Array 
   let first := 1 + min st.scroll (body - min body (rc.h - 1))
   let x1 := if l.infoPt > 0 then
     p.editor.x + p.editor.w - min (p.editor.x + p.editor.w) 1 else p.colX (rc.x + rc.w)
+  -- scrolled by part of a row: the rows follow the tile's offset, and the row after them shows
+  -- in part
+  let tile? := p.tiles.find? fun t => t.name == "infoview"
+  let extra := if (tile?.any (·.dy > 0)) then 1 else 0
+  let ptOf (row : Nat) : Nat × Nat := match tile? with
+    | some t => p.tilePt t (rc.x + 1) row
+    | none => p.cellPt p.tiles (rc.x + 1) row
   let mut out := #[]
-  for i in [0:rc.h - 1] do
+  for i in [0:rc.h - 1 + extra] do
     let k := first + i
     if k ≥ b.rows.size then break
-    let (x, y) := p.cellPt p.tiles (rc.x + 1) (rc.y + 1 + i)
+    let (x, y) := ptOf (rc.y + 1 + i)
     -- the infoview is a tile of its own: its rows are the cell height (not the bands of the editor
     -- column beside it, where the breadcrumbs row is 22)
-    let (_, y2) := p.cellPt p.tiles (rc.x + 1) (rc.y + 2 + i)
-    let h := if y2 > y && i + 2 < rc.h then y2 - y else p.geom.cellH / 100
+    let (_, y2) := ptOf (rc.y + 2 + i)
+    let h := if y2 > y && i + 2 < rc.h + extra then y2 - y else p.geom.cellH / 100
     let cells := b.rows.getD k #[]
     let lead := cells.size > 3 && (cells.extract 0 3).all (·.ch == ' ') && cells[3]!.ch != ' '
     out := out.push
@@ -149,7 +156,17 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layo
 chrome or an infoview. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match rows? s l with
-  | some (st, rs) => rowOps s st rs l
+  | some (st, rs) =>
+    let ops := rowOps s st rs l
+    -- scrolled by part of a row: cut at the tile, as its cells are
+    let tile? := l.px.bind fun p =>
+      (p.tiles.find? fun t => t.name == "infoview" && t.dy > 0).map (p, ·)
+    match tile? with
+    | some (p, t) =>
+      if ops.isEmpty then ops else
+      let r := p.tileRect t
+      #[.clip r.x r.y r.w r.h] ++ ops ++ #[.unclip]
+    | none => ops
   | none => #[]
 
 /-- The restart button stands for its row's button cell (also over the blank row above). -/

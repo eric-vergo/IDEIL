@@ -56,6 +56,7 @@ import Manual.Api.Ideil.UI.Paint.Pairs
 import Manual.Api.Ideil.UI.Paint.Probe
 import Manual.Api.Ideil.UI.Paint.Types
 import Manual.Api.Ideil.UI.Panel
+import Manual.Api.Ideil.UI.PanelRows
 import Manual.Api.Ideil.UI.PickKind
 import Manual.Api.Ideil.UI.PxChrome
 import Manual.Api.Ideil.UI.PxCrumbs
@@ -88,6 +89,7 @@ import Manual.Api.Ideil.UI.PxWeb
 import Manual.Api.Ideil.UI.PxWelcome
 import Manual.Api.Ideil.UI.QuickPick
 import Manual.Api.Ideil.UI.Reduce
+import Manual.Api.Ideil.UI.RowScroll
 import Manual.Api.Ideil.UI.Run
 import Manual.Api.Ideil.UI.RunAutoBlueprint
 import Manual.Api.Ideil.UI.RunBlueprint
@@ -276,6 +278,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Paint.Probe"}[`Ideil.UI.Paint.Probe`] — Paint provenance: the probe specs
 * {ref "api-Ideil.UI.Paint.Types"}[`Ideil.UI.Paint.Types`] — Paint provenance: the types
 * {ref "api-Ideil.UI.Panel"}[`Ideil.UI.Panel`] — Bottom panel with tabs
+* {ref "api-Ideil.UI.PanelRows"}[`Ideil.UI.PanelRows`] — The panel lists' display rows
 * {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds (Open Folder, Open File)
 * {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome: the status bar and the frame's
   chrome
@@ -311,6 +314,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.PxWelcome"}[`Ideil.UI.PxWelcome`] — The Welcome tab in pixels
 * {ref "api-Ideil.UI.QuickPick"}[`Ideil.UI.QuickPick`] — QuickPick
 * {ref "api-Ideil.UI.Reduce"}[`Ideil.UI.Reduce`] — Reducer building blocks
+* {ref "api-Ideil.UI.RowScroll"}[`Ideil.UI.RowScroll`] — Scroll positions by points over rows
 * {ref "api-Ideil.UI.Run"}[`Ideil.UI.Run`] — Running a command
 * {ref "api-Ideil.UI.RunAutoBlueprint"}[`Ideil.UI.RunAutoBlueprint`] — Blueprint: Extract from Code
 * {ref "api-Ideil.UI.RunBlueprint"}[`Ideil.UI.RunBlueprint`] — Blueprint build, serve and cancel
@@ -554,6 +558,8 @@ modules, with the title of each module's docstring:
 
 {include 1 Manual.Api.Ideil.UI.Panel}
 
+{include 1 Manual.Api.Ideil.UI.PanelRows}
+
 {include 1 Manual.Api.Ideil.UI.PickKind}
 
 {include 1 Manual.Api.Ideil.UI.PxChrome}
@@ -617,6 +623,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.QuickPick}
 
 {include 1 Manual.Api.Ideil.UI.Reduce}
+
+{include 1 Manual.Api.Ideil.UI.RowScroll}
 
 {include 1 Manual.Api.Ideil.UI.Run}
 

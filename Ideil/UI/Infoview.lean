@@ -7,6 +7,7 @@ import Ideil.UI.Theme
 import Ideil.Term.Screen
 import Ideil.Term.Input
 import Ideil.Core.Text
+import Ideil.UI.RowScroll
 
 /-!
 # Infoview
@@ -231,6 +232,12 @@ structure InfoviewState where
   collapsed : Array Toggle := #[.section .allMessages]
   /-- First body row shown (the title row stays on top). -/
   scroll : Nat := 0
+  /-- (GUI) The hundredths of a point of the first body row shown that the wheel scrolled out
+  above the body (below the cell height), for the first row `subAt`: any other change of `scroll`
+  shows whole rows again (`subShown`). -/
+  scrollSub : Nat := 0
+  /-- The first body row `scrollSub` belongs to. -/
+  subAt : Nat := 0
   /-- Selected row (`render` indexing, ≥ 1 once focused), for Enter. -/
   sel : Nat := 0
   /-- The pane has the keyboard focus (set per frame by `State.infoState`). -/
@@ -700,7 +707,8 @@ def clampSel (st : InfoviewState) (width height : Nat) : InfoviewState :=
   let scroll := min st.scroll (maxScroll st width height)
   let scroll := if sel < scroll + 1 then sel - 1 else if sel ≥ scroll + 1 + h then sel - h else
     scroll
-  { st with sel, scroll }
+  -- the selection on the first row shown, scrolled in part out of view: shown whole
+  { st with sel, scroll, scrollSub := if sel == scroll + 1 then 0 else st.scrollSub }
 
 /-- Keys while the pane has the focus: Up/Down/PgUp/PgDn/Home/End move the selected row (the
 view scrolls with it), Enter toggles the section or goal on it, Left collapses it and Right
@@ -760,6 +768,17 @@ def press (st : InfoviewState) (i width height : Nat) : InfoviewState × Option 
     | none => st
   (clampRows st width height, target)
 
+/-- The hundredths of a point the first body row shown is scrolled out by (`scrollSub` while the
+first row is still `subAt`; 0 otherwise). -/
+def subShown (st : InfoviewState) : Nat := if st.subAt == st.scroll then st.scrollSub else 0
+
+/-- The wheel with pixel chrome: the body moved by `d` points over rows of `rowHund` hundredths of
+a point (`RowScroll.move`), between the top and `maxScroll`; `sel` stays. -/
+def scrollByPt (st : InfoviewState) (width height rowHund : Nat) (d : Int) : InfoviewState :=
+  let (scroll, scrollSub) :=
+    RowScroll.move (fun _ => rowHund) (maxScroll st width height) st.scroll (subShown st) (d * 100)
+  { st with scroll, scrollSub, subAt := scroll }
+
 /-- Scroll by `f cur max` (mouse wheel), keeping `sel` alone. -/
 def scrollBy (st : InfoviewState) (width height : Nat) (f : Nat → Nat → Nat) : InfoviewState :=
   { st with scroll := f st.scroll (maxScroll st width height) }
@@ -793,7 +812,8 @@ def togglePin (st : InfoviewState) (cur : Pos) : InfoviewState :=
 /-! Dot-notation aliases (`st.render`, `s.infoState.update ...`). -/
 namespace InfoviewState
 export Infoview (render rowToggles rowTargets update toggle apply withDiags maxScroll scrollBy
-  togglePin clampSel clampRows isCollapsed rowAt press rowSpans selectedSpan? spanAtCell?)
+  subShown scrollByPt togglePin clampSel clampRows isCollapsed rowAt press rowSpans selectedSpan?
+  spanAtCell?)
 end InfoviewState
 
 end Infoview
