@@ -251,14 +251,19 @@ tag := "lake-build"
 {kbd}[Cmd-Shift-B] ({cmd}[Lean: Build Project (lake build)]; {kbd}[F7] in the terminal) runs `lake
 build` in
 the project's folder with the project's own toolchain. The output streams into the panel's
-*Build* tab, with a summary in its header (`exit 1 in 0.9 s, 1 error`); the errors also go to the
+*Build* tab, with a summary in its header (`exit 1 in 0.9 s, 1 error`; a failure that names no
+file quotes its last error line instead, `exit 1 in 0.4 s: error: package 'p' has no target 'X'`);
+the errors also go to the
 Problems tab, and {kbd}[F8] steps through them. A `file:line:col` in the output is a link: a click
 opens the place (the pointer shows it under the mouse). {menu}[Cancel] in the Build tab (or
 {cmd}[Build: Cancel], {menu}[Lean ▸ Cancel Build]) stops the build and everything it started; the
 {menu}[⟳] button runs it again.
 
 A project whose dependencies were never built cannot be checked file by file yet: the file's
-message says to build first. When a build finishes and the open file had that problem, IDEiL
+message names the first import that is not built and how to build it, `imports not built:
+A.B; run build (F7)` when a plain `lake build` builds it, or `imports not built: A.C is outside
+the default target; run lake build A.C` when it does not (a module that nothing in the project's
+default target imports). When a build finishes and the open file had that problem, IDEiL
 restarts its engine so that Lean picks up the new build.
 
 :::callout "tip"
