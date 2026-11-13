@@ -76,9 +76,9 @@ inductive AppJob where
   | gitRun (root : System.FilePath) (args : Array String) (what : String)
   /-- Read `path` as text for a diff (answer: `AppMsg.fileRead path`). -/
   | readFile (path : System.FilePath)
-  /-- The theme editor's Save: the theme file in use, as `saveTheme` (nothing with
-  `IDEIL_THEME=off`; answer: `AppMsg.themeSaved`). -/
-  | saveThemeHome (spec : ThemeSpec)
+  /-- The theme designer's Save: the theme file in use, as `saveTheme`, with the designer's recipe
+  (`recipe?`) as its `#@` lines (nothing with `IDEIL_THEME=off`; answer: `AppMsg.themeSaved`). -/
+  | saveThemeHome (spec : ThemeSpec) (recipe? : Option ThemeRecipe := none)
   /-- A native Open Folder / Open File dialog starting in `startDir` (synchronous in the
   GUI; answer: `AppMsg.pathPicked`). -/
   | pickPath (kind : PickKind) (startDir : System.FilePath)
@@ -191,6 +191,12 @@ inductive AppJob where
   | themeProbe (ids : Array Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
       (spec : ThemeSpec) (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics)
       (keys : UInt64 × UInt64)
+  -- the theme designer's recipe begin
+  /-- The theme designer's recipe for `spec` (digest `key`): the theme file's recipe when
+  `fromFile` and the file's slot lines are `spec`'s, else `ThemeSpec.designRecipe` (a fit, about
+  150 ms), off the main thread (answer: `AppMsg.themeRecipe`). -/
+  | themeRecipe (spec : ThemeSpec) (fromFile : Bool) (key : UInt64)
+  -- the theme designer's recipe end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
   answer: `AppMsg.libraryScanned`). -/
@@ -208,6 +214,16 @@ inductive AppJob where
   `path`, computed in a task: a large file's scan does not hold up a frame (answer:
   `AppMsg.leanOutline`). -/
   | leanOutline (path : System.FilePath) (gen : Nat) (lines : Array String)
+  /-- The lexer states and math spans of the tab of `path` brought to the end of its text from
+  `seed` (`LexAhead.run`), in a task: the lines a frame showed from a guess (answer:
+  `AppMsg.lexAhead`). -/
+  | lexAhead (path : System.FilePath) (seed : LexAhead.Seed)
+  /-- A large file's engine outline `eng` merged with its syntactic one (`Outline.engineMerge`:
+  the scan of `lines` unless `syn?` is the shown one for this text; `current`: the answer is for
+  this text), text version `gen` of the tab of `path`, in a task (answer:
+  `AppMsg.outlineMerge`). -/
+  | outlineMerge (path : System.FilePath) (gen : Nat) (eng : Array UISymbol)
+      (syn? : Option (Array UISymbol)) (current : Bool) (lines : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

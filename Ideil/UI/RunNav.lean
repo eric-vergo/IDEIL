@@ -57,7 +57,7 @@ def requestCompletion (s : State) (auto : Bool) : State :=
 /-- The character before `p` lies in a comment, docstring, string or char literal (lexer). -/
 def inCommentOrString (s : State) (p : Pos) : Bool :=
   if p.col == 0 then false else
-  let hl := s.cur.hl.ensure s.buf.lines p.line
+  let hl := s.cur.hl.near s.buf.lines p.line
   let (sp, _) := Ideil.Lang.Lex.scanLine (hl.startOfLean p.line) (s.buf.getLine p.line)
   let c := p.col - 1
   sp.any fun x => x.start ≤ c && c < x.stop &&
@@ -76,7 +76,7 @@ where
   /-- A keyword (`def`, `by`) or, with the engine's semantic tokens, a tactic
   (`constructor`, `exact`) is not a symbol: no Go to Definition / Hover / Rename for it. -/
   keywordAt (s : State) (line col : Nat) (text : String) : Bool :=
-    let hl := s.cur.hl.ensure s.buf.lines line
+    let hl := s.cur.hl.near s.buf.lines line
     let sp := (Ideil.Lang.Lex.scanLine (hl.startOfLean line) text).1
     let sp := match s.cur.semTokens with
       | some t => Ideil.Lang.Lex.overlay sp (t.forLine s.buf.lines.size line text)
@@ -119,13 +119,47 @@ rows are the shown syntactic outline when it is for the current text, otherwise 
 An answer to a request for an older text (`symbolsAsk`) is matched by name only. -/
 def engineOutline (d : EditorDoc) (id : Nat) (ss : Array UISymbol) : Array UISymbol :=
   if d.lang != .lean then ss else
-  let syn := if d.symbolsSyn && (d.symbolsSynAt.map (·.1)) == some d.editGen then d.symbols
-    else Outline.symbols .lean d.buf.lines
-  let current := match d.symbolsAsk with
-    | some (i, g, _) => i != id || g == d.editGen
-    | none => true
-  -- an answer for an older text keeps only rows the current text still has
-  if current then Outline.mergeLean ss syn else Outline.reanchorLean ss syn d.buf.lines
+  let (syn?, current) := engineOutlineArgs d id
+  Outline.engineMerge ss syn? current d.buf.lines
+
+where
+  /-- The scanner rows when the shown outline is the syntactic one of this text, and whether answer
+  `id` is for this text (an answer to a request for an older text is matched by name only). -/
+  engineOutlineArgs (d : EditorDoc) (id : Nat) : Option (Array UISymbol) × Bool :=
+    let syn? := if d.symbolsSyn && (d.symbolsSynAt.map (·.1)) == some d.editGen then some d.symbols
+      else none
+    let current := match d.symbolsAsk with
+      | some (i, g, _) => i != id || g == d.editGen
+      | none => true
+    (syn?, current)
+
+/-- The quick pick's outline rows after the outline of the active tab changed to `syms`
+(`ss`: the engine's answer, empty when it had none): an empty answer keeps the syntactic outline
+the box opened with; the same rows again keep the selection (the breadcrumb's preselection). -/
+def outlinePick (s : State) (ss syms : Array UISymbol) : State :=
+  match s.overlay with
+  | some (.quickPick q) =>
+    if q.effMode != .symbols then s else
+    let items := if ss.isEmpty && !q.symbols.isEmpty then
+      q.symbols else symbolItems (if ss.isEmpty then ss else syms)
+    let same := q.symbols.map (·.label) == items.map (·.label)
+    let q' := { q with symbols := items, symbolsLoading := false }.refresh
+    let q' := if same then { q' with sel := q.sel, scroll := q.scroll } else q'
+    { s with overlay := some (.quickPick q') }
+  | _ => s
+
+/-- A large file's merged outline `syms` for text version `g` arrived (`AppMsg.outlineMerge`):
+shown by the tab of `path` that asked for it (an answer for an older text is shown as an older
+engine answer is: the next kick re-anchors it), and by the quick pick when it lists the outline of
+that tab. An answer nobody waits for is dropped. -/
+def outlineMergeAnswer (s : State) (path : System.FilePath) (g : Nat) (syms : Array UISymbol) :
+    State :=
+  let waits (d : EditorDoc) := d.doc.path == path && d.outlineMerge? == some g
+  let active := waits s.cur
+  let s := s.mapAllDocs fun d =>
+    if !waits d then d else
+    { d with symbols := syms, symbolsSyn := false, outlineMerge? := none }
+  if active then s.outlinePick syms syms else s
 
 /-- The open quick pick shows symbols that were not asked for yet: ask. -/
 def kickSymbols (s : State) : State :=
@@ -360,7 +394,17 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
   | .scratch id ds => s.scratchAnswer id ds
   | .symbols id ss =>
     -- cache for the outline section and the breadcrumbs
-    let s := if latest id || s.cur.symbolsAsk.any (·.1 == id) then
+    let mine := latest id || s.cur.symbolsAsk.any (·.1 == id)
+    let d := s.cur
+    -- a large Lean file's merge with the scanner's rows (a scan of the whole file) runs in a task
+    -- (`AppJob.outlineMerge`); the rows shown stay until it answers
+    if mine && !ss.isEmpty && d.lang == .lean && d.buf.lines.size > Outline.bigLines then
+      let (syn?, current) := engineOutline.engineOutlineArgs d id
+      let s := s.modifyDoc fun d =>
+        { d with symbolsGot := some d.editGen, outlineMerge? := some d.editGen }
+      (s, #[.io (.outlineMerge d.doc.path d.editGen ss syn? current d.buf.lines)])
+    else
+    let s := if mine then
         -- none yet (elaborating): asked again; an answer replaces the syntactic outline
         -- (`engineOutline` merges them)
         s.modifyDoc fun d => if ss.isEmpty then
@@ -368,19 +412,8 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
             { d with symbols := engineOutline d id ss, symbolsGot := some d.editGen,
                      symbolsSyn := false } else s
     if !latest id then (s, #[]) else
-    match s.overlay with
-    | some (.quickPick q) =>
-      if q.effMode != .symbols then (s, #[]) else
-      -- an empty answer keeps the syntactic outline the box opened with
-      -- a non-empty one lists the merged outline stored just above
-      let items := if ss.isEmpty && !q.symbols.isEmpty then
-        q.symbols else symbolItems (if ss.isEmpty then ss else s.cur.symbols)
-      -- the same list again keeps the selection (the breadcrumb's preselection)
-      let same := q.symbols.map (·.label) == items.map (·.label)
-      let q' := { q with symbols := items, symbolsLoading := false }.refresh
-      let q' := if same then { q' with sel := q.sel, scroll := q.scroll } else q'
-      ({ s with overlay := some (.quickPick q') }, #[])
-    | _ => (s, #[])
+    -- a non-empty answer lists the merged outline stored just above
+    (s.outlinePick ss s.cur.symbols, #[])
 
 /-! ### Mouse (GUI) -/
 

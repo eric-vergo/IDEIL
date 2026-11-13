@@ -57,6 +57,7 @@ import LeanTests.F3Round5
 import LeanTests.R6M1Math
 import LeanTests.R6M2Math
 import LeanTests.LargeFileKeys
+import LeanTests.FarJump
 import LeanTests.R6F1Fixes
 import LeanTests.R6F5Fixes
 import LeanTests.R6F2Keys
@@ -109,6 +110,8 @@ import LeanTests.ThFile
 import LeanTests.ThScenes
 import LeanTests.ThProv
 import LeanTests.ThDesigner
+import LeanTests.ThRecipeJobs
+import LeanTests.ThPixel
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -144,8 +147,8 @@ private def stateOf (text : String) (cols rows : Nat) : State :=
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
-  -- the large-file phase table only (`LeanTests/LargeFileKeys.lean`)
-  if (← IO.getEnv "IDEIL_LARGE_FILE_BENCH") == some "1" then LargeFileKeys.bench; return 0
+  -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
+  if ← FarJump.benchesAsked then return 0
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   -- TH14 begin
@@ -157,10 +160,27 @@ def main : IO UInt32 := do
     ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
     -- TH5 end
+    -- TH5b begin
+    ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThRecipeJobs.runTiming ck
+    -- TH5b end
+    -- TH6 begin
+    ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    -- TH6 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- TH14 end
+  -- TH6 begin
+  -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
+  if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
+    ThPixel.runAll ck
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- TH6 end
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
@@ -588,7 +608,7 @@ def main : IO UInt32 := do
   R6M1Math.run ck
   -- rendered math (LeanTests/R6M2Math.lean)
   R6M2Math.run ck
-  LargeFileKeys.run ck
+  FarJump.runWithKeys ck
   -- resident blueprint builds (LeanTests/R6S5Resident.lean)
   R6S5Resident.run ck
   -- the scripted-GUI assertion harness (LeanTests/T1bHarness.lean)
@@ -706,6 +726,9 @@ def main : IO UInt32 := do
   -- TH5 begin
   ThDesigner.run ck  -- the preview-first theme designer in cells
   -- TH5 end
+  -- TH5b begin
+  ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
+  -- TH5b end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

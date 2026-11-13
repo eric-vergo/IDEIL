@@ -339,8 +339,9 @@ private def themeAndDiff (check : Check) : IO Unit := do
                                                       true | _ => false).size ≥ 24 + 128 &&
      ops.any (fun | .icon c _ _ 12 _ _ => c == Codicon.cp "chevron-left" | _ => false) &&
      (PxTargets.find? tp "picker.button:OK").isSome) ""
-  check "V6 theme editor: no breadcrumbs row; the designer is its cells (no pixel list)"
-    ((layout te).breadcrumbs.isEmpty && (PxThemeEd.geo? (Command.run .palette te).1).isNone) ""
+  check "V6 theme editor: no breadcrumbs row; the designer drawn in pixels over its cells"
+    ((layout te).breadcrumbs.isEmpty && (PxThemeEd.geo? te).isSome &&
+      !(PxThemeEd.ops te).isEmpty && (PxThemeEd.cellAt? te 700 400).isNone) ""
   -- the diff
   let dd := DiffData.make "a" "b" #["x", "y", "z"] #["x", "Y", "z", "w"]
   let sd := s.modifyDoc fun d => { d with kind := .diff dd }

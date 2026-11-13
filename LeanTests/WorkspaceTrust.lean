@@ -52,7 +52,7 @@ def jobTable : List (AppJob × Effect) :=
    (.searchFiles 1 p {}, .inProcess), (.countMentions p "x" p "", .inProcess),
    (.replaceInFiles 1 #[] "y", .inProcess), (.gitStatus 1 p, .git), (.gitDiff 1 p p, .git),
    (.gitShow p p, .git), (.gitRun p #["commit"] "commit", .git), (.readFile p, .inProcess),
-   (.saveThemeHome default, .inProcess), (.pickPath .folder p, .inProcess),
+   (.saveThemeHome default (some ThemeRecipe.ideil), .inProcess), (.pickPath .folder p, .inProcess),
    (.checkPath .file p, .inProcess), (.recordProject p, .inProcess),
    (.saveRecent #[], .inProcess), (.saveProjects #[], .inProcess),
    (.saveCommandMru #[], .inProcess), (.loadSession p, .inProcess),
@@ -72,7 +72,11 @@ def jobTable : List (AppJob × Effect) :=
    (.libraryScan, .inProcess), (.libraryFetch { id := "mil", kind := .get } "" false, .tool),
    (.libraryCancel "mil", .inProcess), (.libraryRemove "mil" p, .tool),
    (.themeOwner .workbench (.cells 1 1) .terminal {} {} {} 0, .inProcess),
-   (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess)]
+   (.themeProbe #[] (.cells 1 1) .gui {} {} {} (0, 0), .inProcess),
+   -- the theme designer's recipe begin
+   (.themeRecipe {} true 0, .inProcess)
+   -- the theme designer's recipe end
+   ]
 
 /-- A blueprint operation of every `BlueprintOp` constructor with its effect. -/
 def blueprintTable : List (BlueprintOp × Effect) :=

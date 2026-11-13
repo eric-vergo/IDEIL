@@ -43,7 +43,7 @@ private def keys (s : State) (ks : List Key) : State := ks.foldl (fun s k => (up
 private def typeStr (s : State) (t : String) : State := keys s (t.toList.map Key.char)
 /-- The designer opened, its preview filled (the reducer's step). -/
 private def openTE (s : State) : State :=
-  (update (Command.run .openThemeEditor s).1 (.focus true)).1
+  LeanTests.Support.withRecipe (update (Command.run .openThemeEditor s).1 (.focus true)).1
 /-- Select slot `i` of `ThemeSlot.all` on the theme tab (its first channel), the card open. -/
 def selectSlot (s : State) (i : Nat) : State :=
   let k := ThemeSlot.all[i]!

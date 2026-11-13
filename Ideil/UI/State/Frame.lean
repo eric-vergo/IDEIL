@@ -126,7 +126,9 @@ def prepareFrameGroup (s : State) : State :=
     -- date
     let (hl, math0) := (d.hl, d.math)
     let d := { d with hl := {}, math := {} }
-    let hl := hl.ensure lines (max (stop - 1) cur.line)
+    -- at most `far.budget` lines lexed here; visible lines farther down from the guessed window
+    let need := max (stop - 1) cur.line
+    let hl := (hl.ensure lines need hl.far.budget).view lines first stop
     let vis := (Array.range (stop - first)).map fun r =>
       let l := first + r
       let text := lines[l]!
@@ -142,9 +144,14 @@ def prepareFrameGroup (s : State) : State :=
         Ideil.Lang.MathScan.DocLang.ofLang d.lang
       else .none
     let math := if kind == .none && math0.kind == .none then math0
-      else math0.ensure kind hl.gen lines hl.startState (max (stop - 1) cur.line)
-        (hl.diffSince math0.gen)
-    { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey },
+      else math0.ensure kind hl.gen lines hl.startState (min need hl.valid)
+        (hl.diffSince math0.gen) hl.far.budget
+    -- (the math window starts in the lexer's: its lexer states are known from there)
+    let (math, _) := math.view kind hl.gen lines hl.startState first stop hl.far.mathLookback
+      (if hl.prov.isEmpty then 0 else hl.provFrom) hl.far.windowMax (hl.valid, hl.provFrom)
+    -- lines shown from a guess: the shell asks for the catch-up (`LexAhead`)
+    let wants := (stop > 0 && stop - 1 > hl.valid) || (kind != .none && stop > math.valid)
+    { d with hl := { hl with visFrom := first, vis, visGen := hl.gen, bracket?, bracketKey, wants },
              math })
   |> fun s' =>
     -- math preview: an edit can change the block rows above the caret; keep the caret on screen

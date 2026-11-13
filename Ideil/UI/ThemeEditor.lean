@@ -33,6 +33,7 @@ designer raises no toast: its messages are on its hint row.
 * `docs/decisions/WP3-U10b-theme-editor.md`: the theme editor.
 * `docs/decisions/WP4-W5-theme-mouse.md`: the theme editor by mouse.
 * `docs/decisions/WP7-TH5-designer.md`: the designer in cells.
+* `docs/decisions/WP7-TH6-pixel-chrome.md`: the designer in pixels.
 -/
 
 namespace Ideil.UI
@@ -78,10 +79,6 @@ def sampleGoals : UIGoals := { goals := #[{
   typeSpans :=
     #[#[{ start := 0, stop := 1, kind := "local" }, { start := 4, stop := 5, kind := "literal" },
                    { start := 8, stop := 9, kind := "local" }]] }] }
-
-/-- The path the editor's gutter treats as the theme sample's (no document has it any more: the
-preview is a whole-app scene). -/
-def samplePath : System.FilePath := "theme_sample.lean"
 
 /-- Draw the theme designer into the editor's area. `drawRow` (`View.drawEditorRow`) is not used:
 the preview is the scene's own frame from the cache. -/

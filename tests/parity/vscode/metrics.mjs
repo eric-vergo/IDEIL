@@ -314,6 +314,46 @@ async function m3(o, s, res) {
   };
 }
 
+// Waits until the active editor shows a line `-- line <k>` with k at least `from`; returns the
+// wall-clock ms of that animation frame (null after `timeoutMs`).
+async function waitLineFrom(s, from, timeoutMs = 20000) {
+  return d.inPage(s, ({ from, timeoutMs }) => new Promise((res) => {
+    const t0 = performance.now();
+    const tick = () => {
+      const ed = document.querySelector('.editor-group-container.active .monaco-editor .view-lines');
+      const m = ed && [...ed.textContent.replace(/\u00a0/g, ' ').matchAll(/-- line (\d+)/g)].some((x) => +x[1] >= from);
+      if (m) return res(performance.timeOrigin + performance.now());
+      if (performance.now() - t0 > timeoutMs) return res(null);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }), { from, timeoutMs });
+}
+
+// Far jumps in the 500,001-line file (M6, FX7): C-End (Cmd-Down) and Go to Line 375000 (Ctrl-G),
+// each from the top; the time from the input to the first frame that shows the lines there. (A
+// drag of the scroll bar's slider over CDP did not move VS Code's view, so that jump has no figure.)
+async function farJumps(o, s, res) {
+  step('M6 far jumps');
+  const runs = { cEnd: [], goLine: [] };
+  for (let r = 0; r < o.runs; r++) {
+    await d.key(s, 'Meta+ArrowUp'); await sleep(800);
+    let t = now(); await d.key(s, 'Meta+ArrowDown');
+    let f = await waitLineFrom(s, 499000);
+    runs.cEnd.push(f ? Math.round(f - t) : null);
+    await d.key(s, 'Meta+ArrowUp'); await sleep(800);
+    await d.key(s, 'Control+G'); await sleep(250); await s.page.keyboard.type('375000'); await sleep(250);
+    t = now(); await d.key(s, 'Enter');
+    f = await waitLineFrom(s, 374980);
+    runs.goLine.push(f ? Math.round(f - t) : null);
+  }
+  await d.key(s, 'Meta+ArrowUp'); await sleep(500);
+  res.M6far = { cEnd: { runs: runs.cEnd, ...stats(runs.cEnd) }, goLine: { runs: runs.goLine, ...stats(runs.goLine) },
+    method: 'CDP keys (Cmd-Down; Ctrl-G 375000 Enter), each from the top; input to the first requestAnimationFrame whose view lines show the target lines',
+    sees: 'VS Code with its large-file optimisations (no tokenisation over 300k lines): the jump and the first frame of the new lines',
+    blind: 'the frame after that one (presentation); colours (VS Code shows the file uncoloured)' };
+}
+
 // M1: window width steps 1500 -> 600 pt over CDP with the caret at column 5 and at column 200.
 async function m1(o, s, res) {
   step('M1');
@@ -933,6 +973,7 @@ async function main() {
           await sleep(1500);
           if (r < o.runs - 1) { await d.key(s, 'Meta+W'); await sleep(1500); }
         }
+        await farJumps({ ...o, runs: Math.min(o.runs, 3) }, s, res);
         const sub = {}; await m3({ ...o, runs: Math.min(o.runs, 3) }, s, sub);
         res.M6 = { open: { runs, ...stats(runs) }, typing: sub.M3, lines: 500001,
           method: 'Quick Open Enter to the first frame showing the 500k-line file\'s text; 40 keys at its end (EventLatency)',

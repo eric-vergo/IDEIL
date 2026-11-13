@@ -859,6 +859,9 @@ test_libs
   -- FX2 begin
   | LargeFileKeysTests LargeFileKeys  -- keystrokes in a very large file: the frame's phases
   -- FX2 end
+  -- FX7 begin
+  | FarJumpTests FarJump  -- far jumps in very large files: the frame, the catch-up, the outline
+  -- FX7 end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end
@@ -874,3 +877,9 @@ test_libs
   -- TH5 begin
   | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
   -- TH5 end
+  -- TH5b begin
+  | ThRecipeJobsTests ThRecipeJobs  -- the designer's recipe: its job, the theme file, Fix
+  -- TH5b end
+  -- TH6 begin
+  | ThPixelTests ThPixel  -- the theme designer's pixel chrome
+  -- TH6 end

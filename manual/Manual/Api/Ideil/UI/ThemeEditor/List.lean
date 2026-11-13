@@ -32,6 +32,10 @@ tag := "api-Ideil.UI.ThemeEditor.List-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.listTop}
 
+{apiDecl Ideil.UI.ThemeEditor.listSub}
+
+{apiDecl Ideil.UI.ThemeEditor.listRowPt}
+
 {apiDecl Ideil.UI.ThemeEditor.selRowY?}
 
 {apiDecl Ideil.UI.ThemeEditor.rowAt?}
@@ -47,6 +51,10 @@ tag := "api-Ideil.UI.ThemeEditor.List-defs"
 {apiDecl Ideil.UI.ThemeEditor.swatch}
 
 {apiDecl Ideil.UI.ThemeEditor.seedColor}
+
+{apiDecl Ideil.UI.ThemeEditor.srcW}
+
+{apiDecl Ideil.UI.ThemeEditor.rowCols}
 
 {apiDecl Ideil.UI.ThemeEditor.drawRow}
 

@@ -281,7 +281,7 @@ mouse	15 Polish (V5) | Pixel hover (signature, docstring, Go to Definition)	hove
 mouse	15 Polish (V5) | Pixel suggest widget (`suggest`, `suggest.row:<k>`, `suggest.item:<label>`)	completion
 mouse	15 Polish (V5) | Tab strip scrolling by points (wheel, reveal, `@tab:` scroll into view)	tabs
 mouse	15 Polish (V5) | Key reference in pixels (`help`, `help.close`)	help-menu
-mouse	15 Polish (V5) | Theme editor list in pixels (`theme.list`, `theme.slot:<key>`, `theme.button:<label>`, `theme.action:<label>`)	theme-editor
+mouse	15 Polish (V5) | Theme designer in pixels (`theme.list`, `theme.slot:<key>`, `theme.tab:<n>`, `theme.button:<label>`, `theme.card.button:<label>`), drawn over the cells they stand for	theme-editor
 mouse	16 Pages (V6)	window
 mouse	16 Pages (V6) | Infoview body in pixels (`infoview.section:<name>`, `infoview.goal:<n>`, `infoview.restart`)	infoview
 mouse	16 Pages (V6) | Panel list rows in pixels: Search / References as a file tree, Sorries, Audit (`panel.row:<n>`, `panel.file:<name>`)	panel
@@ -407,6 +407,12 @@ pending	Theme designer's paint provenance	arch-ui-themes-provenance
 # TH5 begin
 pending	Theme designer, preview first, in cells	theme-editor
 # TH5 end
+# TH5b begin
+pending	Theme designer's recipe kept	theme-editor
+# TH5b end
+# TH6 begin
+pending	Theme designer in pixels	theme-editor
+# TH6 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp

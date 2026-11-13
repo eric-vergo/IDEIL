@@ -20,7 +20,7 @@ shortTitle := "UI.RowScroll"
 %%%
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
-{ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]
+{ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing], {ref "arch-ui-themes"}[Themes]
 
 {apiModule Ideil.UI.RowScroll}
 
