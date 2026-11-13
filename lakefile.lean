@@ -773,6 +773,9 @@ test_libs
   -- TX9 begin
   | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
   -- TX9 end
+  -- TX4 begin
+  | TexBackendTests TexBackend  -- the math preview drawn by LeAnTeX
+  -- TX4 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end

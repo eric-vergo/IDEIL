@@ -53,15 +53,17 @@ def mathPreviewTab (s : State) : Array (String × Bool) :=
   if s.mathPreview && s.cur.kind.isMarkdown then s.cur.md.math else #[]
 
 /-- The formulas to render now (marked `pending`), with the state that knows they are asked: those
-on screen that LeAnTeX does not draw and whose key is unknown. A formula whose bitmap is drawn is
-remembered as the one to show while a bitmap in another ink is on its way (`mathPrev`). -/
+on screen that LeAnTeX does not draw (none with the engine `lean`) and whose key is unknown. Each
+key asked is remembered by its formula (`mathPrev`), so that the bitmap drawn in the old ink is
+shown while the one in a new ink is on its way. -/
 def mathRequests (s : State) : State × Array MathReq := Id.run do
   if !s.mathBitmaps then return (s, #[])
   let mut want := s.mathVisible ++ s.mathPreviewTab
   if s.isSplit then
     let s2 := s.inactiveLook
     want := want ++ s2.mathVisible ++ s2.mathPreviewTab
-  want := want.filter fun (t, d) => (s.texDrawn? t d).isNone
+  want := if s.mathLeanOn && s.mathEngine == .lean then #[] else
+    want.filter fun (t, d) => (s.texDrawn? t d).isNone
   if want.isEmpty then return (s, #[])
   let size := (s.pxGeom.map (·.fontPt)).getD 12
   let mut imgs := s.mathImgs
@@ -69,18 +71,16 @@ def mathRequests (s : State) : State × Array MathReq := Id.run do
   if imgs.size > mathKeep then
     let keys := want.map fun (t, d) => s.mathKeyOf t d
     imgs := imgs.filter fun k _ => keys.contains k
-    prev := prev.filter fun _ k => keys.contains k
+    prev := prev.filter fun _ ks => ks.any keys.contains
   let mut reqs : Array MathReq := #[]
-  let mut changed := false
   for (tex, display) in want do
     let key := s.mathKeyOf tex display
-    if let some (.ready ..) := imgs[key]? then
-      let ak := s.mathKeyAnyInk tex display
-      if prev[ak]? != some key then prev := prev.insert ak key; changed := true
     if imgs.contains key then continue
     imgs := imgs.insert key (.pending s.nowMs)
+    let ak := s.mathKeyAnyInk tex display
+    prev := prev.insert ak (#[key] ++ ((prev[ak]?.getD #[]).filter (· != key)).extract 0 3)
     reqs := reqs.push { key, tex, display, sizePt := size, color := s.theme.editor.fg }
-  if reqs.isEmpty && !changed && imgs.size == s.mathImgs.size then return (s, #[])
+  if reqs.isEmpty && imgs.size == s.mathImgs.size then return (s, #[])
   return ({ s with mathImgs := imgs, mathPrev := prev }, reqs)
 
 /-- Take the renderer's answers. -/

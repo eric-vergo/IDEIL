@@ -112,6 +112,7 @@ import LeanTests.ThDesigner
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
+import LeanTests.TexBackend
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
 
@@ -665,6 +666,7 @@ def main : IO UInt32 := do
   -- FE2 end
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
+  LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   -- TX9 end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item

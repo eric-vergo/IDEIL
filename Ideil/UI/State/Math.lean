@@ -78,10 +78,14 @@ def mathImgKeyOf? (s : State) (tex : String) (display : Bool) : Option (String �
   match own with
   | some (.ready ..) | some (.failed _) => own.map (k, ·)
   | _ =>
-    match (s.mathPrev[s.mathKeyAnyInk tex display]?).bind fun k' =>
-        (s.mathImgs[k']?).map (k', ·) with
-    | some (k', .ready w h) => some (k', .ready w h)
-    | _ => own.map (k, ·)
+    let older := (s.mathPrev[s.mathKeyAnyInk tex display]?).getD #[]
+    let drawn (k' : String) : Option (String × MathImg) :=
+      match s.mathImgs[k']? with
+      | some (MathImg.ready w h) => some (k', MathImg.ready w h)
+      | _ => none
+    match older.findSome? drawn with
+    | some r => some r
+    | none => own.map (k, ·)
 
 /-- `mathImgKeyOf?` of span `sp`'s formula. -/
 def mathImgKey? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option (String × MathImg) :=

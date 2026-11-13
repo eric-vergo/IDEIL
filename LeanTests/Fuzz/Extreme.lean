@@ -59,7 +59,7 @@ private def cases : List Case := [
   { name := "TeX approximation: 100,000 nested braces", run := fun _ =>
       (Lang.TexUnicode.approx (rep "{" 100000 ++ "x" ++ rep "}" 100000)).length },
   { name := "TeX approximation: 8,000 nested `\\frac{`", limitMs := 50,
-    knownOpen := some "QA10-TR10-03", run := fun _ =>
+    run := fun _ =>
       (Lang.TexUnicode.approx (rep "\\frac{" 8000)).length },
   { name := "Markdown: 100,000 nested `>`", run := fun _ =>
       (UI.Markdown.parse #[rep ">" 100000 ++ " x"]).size },

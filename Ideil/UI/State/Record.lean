@@ -456,9 +456,10 @@ structure State where
   mathRender : Bool := false
   /-- What the reducer knows of each formula's bitmap, by key (`MathImg.key`). -/
   mathImgs : Std.HashMap String MathImg := {}
-  /-- The bitmap last drawn of each formula, by its key without the colour (`State.mathKeyAnyInk`):
-  shown while the bitmap for a new ink colour is on its way. -/
-  mathPrev : Std.HashMap String String := {}
+  /-- The bitmaps last asked for each formula, newest first (at most four), by its key without the
+  colour (`State.mathKeyAnyInk`): the newest drawn one is shown while the bitmap for a new ink
+  colour is on its way. -/
+  mathPrev : Std.HashMap String (Array String) := {}
   /-- Who draws formulas in the GUI (`IDEIL_MATH_ENGINE`; `IdeilGui.Loop` sets it). -/
   mathEngine : MathEngine := .auto
   /-- The formulas LeAnTeX laid out, by `TexMath.key`: filled by `prepareFrame` for the formulas on
