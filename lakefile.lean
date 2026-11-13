@@ -576,6 +576,9 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- FE8 begin
+  | SplitViewTests SplitView  -- VS Code's split-view layout and its properties
+  -- FE8 end
   -- FE15 begin
   | SearchScaleTests SearchScale  -- search box and pickers at scale
   -- FE15 end
