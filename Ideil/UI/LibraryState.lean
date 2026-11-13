@@ -183,8 +183,9 @@ structure LibraryView where
   /-- The folder of a finished **Get** whose trust was asked for (`AppJob.checkTrust`); `""`:
   none. Its answer opens the trust prompt for it. -/
   trustAsk : String := ""
-  /-- The selected item's focused button (an index into its `Library.actions`). -/
-  btn : Nat := 0
+  /-- The focused button: the item it belongs to and its index in the item's `Library.actions`
+  (another item selected: its first button). -/
+  focusBtn? : Option (Nat × Nat) := none
   /-- The first row shown, where the wheel left it, with the item selected then (`none`: follow
   the selection). -/
   top? : Option (Nat × Nat) := none

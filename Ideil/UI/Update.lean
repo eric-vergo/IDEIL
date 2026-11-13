@@ -249,6 +249,9 @@ def commandKey (s : State) (k : Key) (m : Mods) : State × Array Cmd :=
     match s.welcomeKey Command.run k m with  -- Enter / Esc on the Welcome tab
     | some r => r
     | none =>
+    match s.libraryKey k m with  -- Left / Right / Enter / Esc on the Library tab
+    | some r => r
+    | none =>
     match s.macTextKey k m with
     | some r => r
     | none =>
@@ -461,6 +464,9 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
     match s.welcomeMouse Command.run m with
     | some r => r
     | none =>
+    match s.libraryMouse m with  -- the Library tab's buttons, rows and wheel
+    | some r => r
+    | none =>
     match s.navMouse m with
     | some r => r
     | none =>
@@ -507,8 +513,15 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.sorriesScanned root hits) => s.sorriesMsg root hits
   | .app (.declFound n l) => s.declFoundMsg n l  -- a jump's declaration
   -- workspace trust: a check's answer, the prompt's Trust recorded
-  | .app (.trustChecked i) => s.trustCheckedMsg i
-  | .app (.trustGranted ps ok) => s.trustGrantedMsg ps ok
+  | .app (.trustChecked i) =>  -- a finished Library download's check opens the prompt for it
+    match s.libraryTrustChecked i with
+    | some s => (s, #[.redraw])
+    | none => s.trustCheckedMsg i
+  | .app (.trustGranted ps ok) => State.libraryAfterGrant ps (s.trustGrantedMsg ps ok)
+  -- the Library: the catalogue and downloads, a download's progress and end
+  | .app (.libraryScanned sc) => s.libraryScannedMsg sc
+  | .app (.libraryProgress id ph p) => s.libraryProgressMsg id ph p
+  | .app (.libraryDone id op ok msg inst?) => s.libraryDoneMsg id op ok msg inst?
   | .app (.autoBlueprintDone r ok m) => s.autoBlueprintDoneMsg r ok m  -- Extract from Code
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app m =>

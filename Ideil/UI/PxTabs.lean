@@ -264,6 +264,7 @@ def stripOps (s : State) (st : Strip) (l : Layout := layout s) : Array ChromeOp 
       | .diff _ => (PxIcons.cpDiff, PxIcons.orange)
       | .themeEditor => (PxIcons.cpPaint, PxIcons.purple)
       | .welcome => (PxIcons.cpHome, PxIcons.blue)
+      | .library => (Codicon.cp "library", PxIcons.blue)
       | .markdown _ => (PxIcons.cpPreview, PxIcons.blue)
       | _ => PxIcons.ofName t.label
     let x0 := t.x + State.pxTabPadL

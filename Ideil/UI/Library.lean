@@ -1,0 +1,313 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.UI.RunTree
+import Ideil.UI.LibraryState
+
+/-!
+# The Library tab
+
+**Help: Library** opens a read-only tab of kind `DocKind.library` labelled `Library`: the Lean
+books and games of the catalogue (`Ideil.UI.LibraryState`), grouped under their headings, each
+with its title, its authors, its licence and size and where it comes from, what IDEiL has of it,
+and its buttons (`actions`):
+
+* an item IDEiL may download (`LibraryKind.get`): **Get** while it is not in the Library, then
+  **Open Folder**, **Update** and **Remove**; **Cancel** while a download runs;
+* a bundled book (`included`): **Open** (Help: Documentation);
+* every item with a web page: **Website**, or for a link-only item **Open in Browser**.
+
+No item but a `get` one has **Get**, whatever the catalogue's other fields say (`actions`).
+
+The tab's buffer holds one line per item, so Up/Down, PgUp/PgDn move the selection (the Welcome
+tab's idiom); Left/Right move between the selected item's buttons, Enter presses the focused one,
+Esc closes the tab. The cell drawing (`draw`) is the whole editor area; every item is a title row
+(selectable, its buttons at the right) and three dim rows under it. The GUI's pixel page is
+`Ideil/UI/PxLibrary.lean`. The reducer side (opening, keys, mouse, the dialogs, the answers) is
+`Ideil/UI/RunLibrary.lean`.
+-/
+
+namespace Ideil.UI
+
+open Ideil.Core Ideil.Term
+
+namespace Library
+
+/-- A button of an item. -/
+inductive Action where
+  /-- **Get**: the licence dialog, then the download. -/
+  | get
+  /-- **Update**: to the tag of IDEiL's toolchain. -/
+  | update
+  /-- **Remove**: the folder to the Trash. -/
+  | remove
+  /-- **Cancel** the running download. -/
+  | cancel
+  /-- **Open Folder**: the downloaded folder as the workspace. -/
+  | openFolder
+  /-- **Open** a bundled book (Help: Documentation). -/
+  | openBook
+  /-- The item's web page in the browser (**Website**, or **Open in Browser** for a link). -/
+  | openPage
+deriving Repr, BEq, DecidableEq, Inhabited
+
+/-- The label of button `a` of an item of kind `k`. -/
+def Action.label (k : LibraryKind) : Action → String
+  | .get => "Get"
+  | .update => "Update"
+  | .remove => "Remove"
+  | .cancel => "Cancel"
+  | .openFolder => "Open Folder"
+  | .openBook => "Open"
+  | .openPage => if k == .get || k == .included then "Website" else "Open in Browser"
+
+/-- The buttons of item `it` in view `v`, left to right; the first is what Enter presses. A `get`
+item has **Get** only while it is not downloaded and nothing else runs on it; every other kind
+never has it. -/
+def actions (v : LibraryView) (it : LibraryItem) : Array Action :=
+  let page : Array Action := if it.page.isEmpty then #[] else #[.openPage]
+  match it.kind with
+  | .get =>
+    if (v.busy?.map (·.id)) == some it.id then #[.cancel]
+    else match v.installed? it.id with
+      | some _ =>
+        #[.openFolder] ++ (if v.canFetch && !it.updateTag.isEmpty then #[.update] else #[]) ++
+          (if v.canFetch then #[.remove] else #[]) ++ page
+      | none => (if v.canFetch then #[.get] else #[]) ++ page
+  | .included => #[.openBook] ++ page
+  | .link | .waiting => page
+
+/-- No item that is not a `get` item ever offers **Get**. -/
+theorem actions_get_only (v : LibraryView) (it : LibraryItem) (h : it.kind ≠ .get) :
+    Action.get ∉ actions v it := by
+  unfold actions
+  cases hk : it.kind <;> simp_all <;> split <;> simp
+
+/-- One drawn row of the page. -/
+inductive Row where
+  /-- The page's title. -/
+  | title
+  /-- A dimmed note (the subtitle, where downloads go, a catalogue problem, the hint). -/
+  | note (t : String)
+  /-- An empty row. -/
+  | blank
+  /-- A group heading (`Books`, `Games`). -/
+  | header (t : String)
+  /-- Item `i` of the catalogue (selectable): its title and buttons. -/
+  | item (i : Nat)
+  /-- A dim row under item `i`. -/
+  | detail (i : Nat) (t : String)
+deriving Repr, BEq, Inhabited
+
+/-- The pixel page's row height in points (`Ideil.UI.PxLibrary`), the wheel's unit on it. -/
+def rowPt : Nat := 22
+
+/-- The page's title. -/
+def heading : String := "Lean books (community)"
+
+/-- The page's subtitle. -/
+def subtitle : String :=
+  "Books and games from their authors. IDEiL downloads nothing until you press Get."
+
+/-- The host and path of a URL, for the page (`github.com/leanprover/…`). -/
+def shortUrl (u : String) : String :=
+  let u := if u.startsWith "https://" then (u.drop 8).toString
+    else if u.startsWith "http://" then (u.drop 7).toString else u
+  let u := if u.endsWith ".git" then (u.dropEnd 4).toString else u
+  if u.endsWith "/" then (u.dropEnd 1).toString else u
+
+/-- What IDEiL has of item `it` in view `v`, for its third row. -/
+def status (v : LibraryView) (it : LibraryItem) : String :=
+  match it.kind with
+  | .get =>
+    match v.busy? with
+    | some b =>
+      if b.id != it.id then statusOf else
+      if b.op == .remove then "Removing…" else
+      if b.phase.isEmpty then s!"{b.op.doing}: connecting…" else s!"{b.op.doing}: {b.phase} {b.pct}%"
+    | none => statusOf
+  | .included => "Included with IDEiL: Open shows it in Help ▸ Documentation"
+  | .link => s!"A link: it opens in your browser{note}"
+  | .waiting => if it.note.isEmpty then "A link, waiting for its author's licence answer" else
+    it.note
+where
+  /-- The licence note of a link (`: <note>`). -/
+  note : String := if it.licenceNote.isEmpty then "" else s!" ({it.licenceNote})"
+  /-- A `get` item's state when nothing runs on it. -/
+  statusOf : String :=
+    match v.installed? it.id with
+    | some i =>
+      let tc := if i.toolchain.isEmpty then "" else s!" · {i.toolchain}"
+      let tr := match i.trust with
+        | .trusted => " · trusted" | .restricted => " · restricted mode" | .unchecked => ""
+      s!"In the Library: {i.commit.take 7} · {Library.sizeText i.bytes}{tc}{tr}"
+    | none =>
+      if v.canFetch then "Not downloaded" else "Not downloaded; downloads are off (IDEIL_LIBRARY=off)"
+
+/-- The second row of item `it`: licence, size and source. -/
+def facts (it : LibraryItem) : String :=
+  let parts := #[if it.licence.isEmpty then "" else s!"Licence: {it.licence}", it.size,
+    shortUrl (if it.source.isEmpty then it.page else it.source)]
+  " · ".intercalate (parts.filter (!·.isEmpty)).toList
+
+/-- Every row, top to bottom. -/
+def rows (v : LibraryView) : Array Row := Id.run do
+  let mut out : Array Row := #[.title, .note subtitle]
+  if !v.loaded then return out ++ #[.blank, .note "Reading the catalogue…"]
+  out := out.push (.note (if v.canFetch then s!"Downloads go to {v.scan.dir}" else
+    "Downloads are off (IDEIL_LIBRARY=off): the links still open"))
+  for e in v.scan.errors do out := out.push (.note s!"Catalogue: {e}")
+  let items := v.scan.items
+  let mut groups : Array String := #[]
+  for it in items do if !groups.contains it.group then groups := groups.push it.group
+  for g in groups do
+    out := out ++ #[.blank, .header g]
+    for h : i in [0:items.size] do
+      let it := items[i]
+      if it.group != g then continue
+      out := out ++ #[.item i, .detail i (if it.authors.isEmpty then "—" else it.authors),
+        .detail i (facts it), .detail i (status v it)]
+  return out ++
+    #[.blank, .note "Up/Down select, Left/Right choose a button, Enter presses it, Esc closes"]
+
+/-- Whether a row is an item's title row (selectable). -/
+def Row.isItem : Row → Bool
+  | .item _ => true
+  | _ => false
+
+/-- The item a row belongs to. -/
+def Row.item? : Row → Option Nat
+  | .item i | .detail i _ => some i
+  | _ => none
+
+/-- The tab's document: one buffer line per item. -/
+def doc (v : LibraryView) : EditorDoc :=
+  let ls := v.scan.items.map (·.title)
+  { buf := Buffer.ofLines (if ls.isEmpty then #[""] else ls),
+    doc := { path := "<Library>", displayName := "Library" },
+    readOnly := true, kind := .library, gitHunks := some #[] }
+
+/-- The selected item of state `s` (the cursor line, clamped); `none` without items. -/
+def selected? (s : State) : Option Nat :=
+  let n := s.library.scan.items.size
+  if n == 0 || s.cur.kind != .library then none else some (min s.buf.cur.line (n - 1))
+
+/-- The selected item's focused button (an index into its `actions`). -/
+def focusedBtn (s : State) : Nat :=
+  match selected? s, s.library.focusBtn? with
+  | some i, some (j, b) => if i == j then b else 0
+  | _, _ => 0
+
+/-- The page's area: the editor's gutter and text. -/
+def area (l : Layout) : Rect := ⟨l.gutter.x, l.text.y, l.gutter.w + l.text.w, l.text.h⟩
+
+/-- First column of the rows and their width (at most 100 cells). -/
+def cols (a : Rect) : Nat × Nat := (a.x + min a.w 2, min 100 (a.w - min a.w 4))
+
+/-- The row index of item `i`. -/
+def rowOf (rs : Array Row) (i : Nat) : Nat := (rs.findIdx? (· == .item i)).getD 0
+
+/-- The first row shown: where the wheel left it (`LibraryView.top?`) while the item selected then
+stays selected or the selected item's rows are in that view; otherwise 0 while the selected item
+and its rows fit. -/
+def top (s : State) (h : Nat) : Nat :=
+  let rs := rows s.library
+  let r := match selected? s with | some i => rowOf rs i | none => 0
+  let mx := rs.size - min rs.size h
+  let follow := min (if r + 5 > h then r + 5 - h else 0) mx
+  match s.library.top? with
+  | some (t, i) =>
+    let t := min t mx
+    if some i == selected? s || (t ≤ r && r + 4 ≤ t + h) then t else follow
+  | none => follow
+
+/-- The buttons of item `it` on its title row: `(action, first column, width)`, right-aligned to
+the rows' right edge, ` Label ` each, one cell apart. -/
+def buttonCells (v : LibraryView) (it : LibraryItem) (a : Rect) : Array (Action × Nat × Nat) :=
+  Id.run do
+  let (x0, w) := cols a
+  let acts := actions v it
+  let widths := acts.map fun b => listWidth (b.label it.kind).toList + 2
+  let total := widths.foldl (· + ·) 0 + (acts.size - min acts.size 1)
+  let mut x := x0 + w - min (x0 + w) total
+  let mut out := #[]
+  for h : k in [0:acts.size] do
+    let bw := widths.getD k 0
+    out := out.push (acts[k], x, bw)
+    x := x + bw + 1
+  return out
+
+/-- The row (index into `rows`) on screen row `row`. -/
+def rowAt (s : State) (l : Layout) (row : Nat) : Option Row :=
+  let a := area l
+  if row < a.y || row ≥ a.y + a.h then none else (rows s.library)[top s a.h + (row - a.y)]?
+
+/-- The button under cell `(col, row)`: its item and its index among the item's actions. -/
+def buttonAt (s : State) (l : Layout) (col row : Nat) : Option (Nat × Nat) := do
+  let .item i ← rowAt s l row | none
+  let it ← s.library.scan.items[i]?
+  let cs := buttonCells s.library it (area l)
+  let k ← cs.findIdx? fun (_, x, w) => x ≤ col && col < x + w
+  return (i, k)
+
+/-- A click target (the GUI's pointing hand): a button. -/
+def clickable (s : State) (col row : Nat) : Bool :=
+  s.cur.kind == .library && s.overlay.isNone && (buttonAt s (layout s) col row).isSome
+
+/-- Draw the page into the editor's area. -/
+def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
+  let th := s.theme
+  let a := area l
+  if a.w == 0 || a.h == 0 then return scr
+  let bg : Style := th.editor
+  let on (st : Style) : Style := { st with bg := bg.bg }
+  let mut scr := scr
+  for r in [0:a.h] do scr := scr.fill (a.y + r) a.x a.w { ch := ' ', style := bg }
+  let (x0, w) := cols a
+  if w < 8 then return scr
+  let v := s.library
+  let rs := rows v
+  let t0 := top s a.h
+  let sel := selected? s
+  let fb := focusedBtn s
+  for r in [0:a.h] do
+    let y := a.y + r
+    let some row := rs[t0 + r]? | break
+    match row with
+    | .title => scr := scr.putStr y x0 heading { on th.accent with bold := true } w
+    | .note t => scr := scr.putStr y x0 t (on th.dim) w
+    | .blank => pure ()
+    | .header t => scr := scr.putStr y x0 t (on th.header) w
+    | .item i =>
+      let some it := v.scan.items[i]? | continue
+      let isSel := sel == some i
+      let base := if isSel then th.popupSel else bg
+      if isSel then scr := scr.fill y x0 w { ch := ' ', style := base }
+      let cs := buttonCells v it a
+      let room := match cs[0]? with | some (_, x, _) => x - min x (x0 + 3) | none => w - 2
+      scr := scr.putStr y (x0 + 1) (ellipsize it.title room) { base with bold := true } room
+      for h : k in [0:cs.size] do
+        let (b, x, bw) := cs[k]
+        let st : Style := if isSel && k == fb then { th.accent with reverse := true }
+          else { base with underline := true }
+        scr := scr.putStr y x s!" {b.label it.kind} " st bw
+    | .detail _ t => scr := scr.putStr y (x0 + 3) (ellipsize t (w - 3)) (on th.dim) (w - 3)
+  return scr
+
+end Library
+
+namespace State
+
+/-- Rebuild every Library tab's buffer from the catalogue (the selection is kept, clamped). -/
+def refreshLibrary (s : State) : State :=
+  let d := Library.doc s.library
+  { s with docs := s.docs.map fun x =>
+      if x.kind != .library then x else
+      let n := d.buf.lineCount
+      let line := min x.buf.cur.line (n - 1)
+      { x with buf := d.buf.setCursor ⟨line, 0⟩, anchor := none } }
+
+end State
+
+end Ideil.UI
