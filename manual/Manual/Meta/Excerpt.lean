@@ -39,9 +39,9 @@ enclosing name: a structure's field or constructor gives the structure).
 
 ## Why an excerpt cannot go stale
 
-* The element checks, when the page is built, that the command's text is exactly the text at its
-  position in the source file; a JSON older than the source fails the build with a message to run
-  the docs build.
+* The element checks, when the page is built, that the command's text holds the source file's
+  text at the declaration's range (the command also carries the blank lines before it); a JSON
+  older than the source fails the build with a message to run the docs build.
 * The docs build rebuilds the facet of every quoted module first, and when a JSON changed it makes
   Lake rebuild the pages that quote code, so their excerpts are taken again.
 * A module whose JSON does not exist yet fails the page with that message, and leaves its name in

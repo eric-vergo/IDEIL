@@ -31,7 +31,9 @@ docs build instead of leaving a stale name on the page:
 The checks read the repository at elaboration time: `repoRoot` finds it from the working
 directory (`manual/` under `scripts/docs-build.sh`, the repository root in an editor). `{file}`
 asks `git ls-files` with a literal pathspec, so a path counts only once it is committed or staged.
-The roles are elaborated once per page build; nothing is cached between pages.
+Lake re-elaborates a page only when its source or imports change, so `scripts/docs-build.sh` keeps a
+stamp of what these roles read (the registries, the tracked paths, the C sources) and makes Lake
+elaborate the pages that use them again when it changes.
 -/
 
 open Verso Genre Manual Doc Elab ArgParse
