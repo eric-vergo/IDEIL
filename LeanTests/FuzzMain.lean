@@ -10,6 +10,7 @@ import LeanTests.Fuzz.Project
 import LeanTests.Fuzz.Streams
 import LeanTests.Fuzz.Regex
 import LeanTests.Fuzz.Wheel
+import LeanTests.Fuzz.EditCaches
 import LeanTests.Fuzz.Extreme
 
 /-!
@@ -37,7 +38,7 @@ open LeanTests.Fuzz
 
 /-- Every target, in the order they run. -/
 def allTargets : List Target := Text.targets ++ Term.targets ++ Net.targets ++
-  Project.targets ++ Streams.targets ++ Regex.targets ++ Wheel.targets
+  Project.targets ++ Streams.targets ++ Regex.targets ++ Wheel.targets ++ EditCaches.targets
 
 /-- The options of a run. -/
 structure Opts where

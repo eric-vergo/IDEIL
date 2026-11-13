@@ -68,8 +68,12 @@ tag := "api-Ideil.Lang.MathScan-defs"
 
 {apiDecl Ideil.Lang.MathScan.inMathAt}
 
-{apiDecl Ideil.Lang.MathScan.Cache.valid}
-
 {apiDecl Ideil.Lang.MathScan.Cache.on}
+
+{apiDecl Ideil.Lang.MathScan.dropFrom}
+
+{apiDecl Ideil.Lang.MathScan.Cache.truncate}
+
+{apiDecl Ideil.Lang.MathScan.setIfChanged}
 
 {apiDecl Ideil.Lang.MathScan.Cache.ensure}

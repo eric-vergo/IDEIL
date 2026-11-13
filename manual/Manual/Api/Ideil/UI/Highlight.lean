@@ -43,9 +43,13 @@ tag := "api-Ideil.UI.Highlight-defs"
 
 {apiDecl Ideil.UI.HighlightCache.invalidateFrom}
 
+{apiDecl Ideil.UI.HighlightCache.diffSince}
+
 {apiDecl Ideil.UI.HighlightCache.ensure}
 
 {apiDecl Ideil.UI.HighlightCache.forLang}
+
+{apiDecl Ideil.UI.HighlightCache.reset}
 
 {apiDecl Ideil.UI.HighlightCache.startState}
 
