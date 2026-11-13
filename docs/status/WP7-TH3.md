@@ -30,4 +30,19 @@ Branch `wt-th3` in `../IDEIL-wt-th3`, from `2ed307db`. Model: Opus.
       long run, FUZZ PASS)
 - [x] 4. Docs: guide and architecture chapter, THEMES.md, FEATURES rows, coverage map, decision
       file, BUGS row QA10-TH3-01, API pages
-- [ ] 5. Gate and merge
+- [x] 5. Gate and merge. Before the merge: `qa.sh --quick` with every stage ok but `docs` (the
+      generated command reference was stale; regenerated, `docs-build.sh` alone: PASS). Main
+      (`f9f78c30`+) merged: conflicts in `Commands.lean`, `BUGS.md`, `coverage.tsv` (both sides
+      kept); purity chapter, API pages and command reference regenerated. `qa.sh --quick` on the
+      merged branch: every stage ok except `engine-unit` (timeout 124 under load, the failing check
+      EN6's "pool bridge: the first file's worker is kept"); `ideil-engine-test` alone: 423 passed,
+      0 failed.
+
+## Measurements (load average 12 to 40, not under the timing lock)
+
+- `derive` of 188 slots: 6 to 8 ms (compiled); `fit` of a preset: 126 to 166 ms.
+- Fit of the presets: Dark 2026 112 overrides and 49 links, Dark Modern 119/38, Dark+ 140/34,
+  Dark (16 colours) 134/42, Light+ 127/45, Light 2026 110/51, the terminal's Dark 2026 144/29,
+  IDEiL Dark 0/0, IDEiL Light (fitted in the light mode) 53/10.
+- Fidelity of the default seeds (report only): IDEiL Dark against Dark 2026 mean ΔE OK 0.08 (104 of
+  224 colours within 0.02); IDEiL Light against Light 2026 mean 0.14 (44 within 0.02).
