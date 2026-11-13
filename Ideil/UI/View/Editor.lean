@@ -417,11 +417,10 @@ private def drawEditorLine (scr : Screen) (s : State) (l : Layout) (fr : EditorF
       if cell.ch != ' ' then continue
       scr := scr.set y gx { ch := '│', style := { cell.style with fg := guideFg c } }
   -- the GUI's outline of the focused group's cursor line while nothing is selected (VS Code's
-  -- `current-line-exact`): `editor.currentLineBorder` when the theme gives the line no
-  -- background, else in that background, where it does not show
+  -- `current-line-exact`) in `editor.currentLineBorder`; a theme that leaves it unset (VS Code's
+  -- presets that give the line a background) draws it in the line's own background
   if s.isGui && line == cur.line && s.selection?.isNone && !s.drawingOther && w > 0 then
-    let edge := if th.currentLineBg == .default then (th.get .currentLineBorder).fg
-      else th.currentLineBg
+    let edge := th.fgOr .currentLineBorder base.bg
     scr := { scr with decos := scr.decos.push (.box l.text.x y w 1 edge) }
   -- the error lens after the text (never on a `»` row)
   scr := drawLens scr s line y x right base.bg (w > 1 && m.cells > w) w

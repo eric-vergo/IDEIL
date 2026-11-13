@@ -19,3 +19,12 @@ merged). Model: Opus. Spec: the task brief and the theme designer's architecture
 ## Steps
 
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake`, `manual/.lake`, `proofs/.lake`); build clean.
+- [x] 1. Classification: 24 slots drawn (group (a)), 17 wait for a feature (group (b)); VS Code's
+      behaviour read from the test copy's bundle (`/tmp/ideil-vscode`, CSS and theme rules).
+- [x] 2. Drawn: editor (current line outline, active guide, bracket outline, selection highlight,
+      inactive selection, whitespace in the selection, hover word), diff text, terminal panel,
+      tree git colours, section headers, status item kinds, scroll shadow, menu separators,
+      picker group labels (`00c8180a`, `37c8b950`).
+- [x] 3. `LeanTests/ThDraw.lean` (`IDEIL_TH12_ONLY=1`): a click per slot, the presets' look,
+      IDEiL Dark / Light contrast, group (b); reach partition green; pairs skip ink drawn in its
+      own surface's colour.

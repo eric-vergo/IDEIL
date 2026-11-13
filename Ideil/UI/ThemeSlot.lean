@@ -1034,14 +1034,16 @@ def info : ThemeSlot → Info
   | .findCurrentBg => ⟨.editor, "Highlights", .fill, [], gct⟩
   | .abbrevFg => ⟨.syntax, "Plain text", .text, [.currentLineBg, .editor, .hover], gct⟩
   | .indentGuide => ⟨.editor, "Guides and whitespace", .mark, [.editor, .sidebar], gct⟩
-  | .currentLineBorder => ⟨.editor, "Current line and selection", .mark, [.editor], gc⟩
+  | .currentLineBorder =>
+    ⟨.editor, "Current line and selection", .mark, [.currentLineBg, .editor], gc⟩
   | .indentGuideActive => ⟨.editor, "Guides and whitespace", .mark, [.editor], gct⟩
   | .bracketMatchBorder => ⟨.editor, "Highlights", .mark, [.bracketMatchBg, .editor], gc⟩
   | .selectionHighlightBg => ⟨.editor, "Highlights", .fill, [], gct⟩
   | .wordHighlightBg => ⟨.editor, "Highlights", .fill, [], no⟩
   | .inactiveSelectionBg => ⟨.editor, "Current line and selection", .fill, [], gct⟩
   | .cursor => ⟨.editor, "Text and gutter", .mark, [.editor, .currentLineBg, .selection], gc⟩
-  | .whitespace => ⟨.editor, "Guides and whitespace", .mark, [.editor, .currentLineBg], gct⟩
+  | .whitespace =>
+    ⟨.editor, "Guides and whitespace", .text, [.selection, .inactiveSelectionBg], gct⟩
   | .hoverHighlightBg => ⟨.editor, "Highlights", .fill, [], gct⟩
   | .ruler => ⟨.editor, "Guides and whitespace", .mark, [.editor], no⟩
   | .codeLens => ⟨.editor, "Overlays", .text, [.editor], no⟩

@@ -908,3 +908,6 @@ test_libs
   -- TH16 begin
   | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
   -- TH16 end
+  -- TH12 begin
+  | ThDrawTests ThDraw  -- the slots the views started drawing: clicks, looks, contrast, groups
+  -- TH12 end
