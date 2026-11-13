@@ -96,7 +96,7 @@ namespace EngineBridge
 def hooks (br : Bridge) : Hooks where
   onOpen := onOpen br
   poll := poll br
-  pollGoals := pollGoals br
+  pollGoals := fun s => pollGoals br s
   onDocChanged := onDocChanged br
   onSaved := onSaved br
   onRestart := onRestart br

@@ -87,14 +87,17 @@ def goalsStep (br : Bridge) (s : State) (loc : Local) (busy : Bool) (err : Optio
 
 /-- `Hooks.pollGoals`: the goals step (`goalsStep`) on every tick, between the engine polls;
 `busy` and the error are those the last `poll` saw, joined by an op in flight, an unsent edit or
-a tab switch since. -/
-def pollGoals (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
+a tab switch since. `now?` stands for the clock (tests); without it the monotonic clock is read. -/
+def pollGoals (br : Bridge) (s : State) (now? : Option Nat := none) : IO (Array EngineUpdate) := do
   let loc ← br.loc.get
   if loc.noEngine then return #[]
   let switching := loc.switchWanted || (← br.sh.opEpoch.get) < loc.switchEpoch
   let busy := loc.wasBusy || switching || loc.pending || (← br.sh.opBusy.get)
   let err := loc.shownError <|> (← br.sh.opError.get)
-  let (loc', shown) ← goalsStep br s loc busy err (← br.sh.engine.get) (← IO.monoMsNow)
+  let now ← match now? with
+    | some t => pure t
+    | none => IO.monoMsNow
+  let (loc', shown) ← goalsStep br s loc busy err (← br.sh.engine.get) now
   br.loc.set loc'
   return match shown with
     | some g => #[{ goals := some g, path := some loc.path }]

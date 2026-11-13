@@ -273,7 +273,7 @@ def onOpen (br : Bridge) (s : State) : IO Unit := do
   if noEngineFor s || restricted then
     br.loc.modify fun l => { l with path, noEngine := true, noEngineShown := false, restricted }
     return
-  let (kind, _) ← kindFor br.cfg path
+  let (kind, _) ← kindFor br.cfg path (some s.buf.lines)
   let kind ← effKind br kind
   br.loc.modify fun l => { l with busySinceMs := 0, label := "", path, kind, noEngine := false,
                                   restricted := false, sentLines := s.buf.lines }
@@ -294,7 +294,8 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     br.sh.pool.modify (·.modifyState key fun m => { m with snap := some l0 })
   -- a document now in restricted mode loses the engine it had
   if restricted then closeMember br (← docKey path).toString
-  let (kind, msg) ← if noEngine then pure (l0.kind, "") else kindFor br.cfg path
+  let (kind, msg) ← if noEngine then pure (l0.kind, "") else
+    kindFor br.cfg path (some s.buf.lines)
   let kind ← effKind br kind
   br.loc.set { l0 with
     path, kind, noEngine, restricted, noEngineShown := false, switchWanted := !noEngine,
