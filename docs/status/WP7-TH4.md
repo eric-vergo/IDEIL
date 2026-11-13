@@ -29,4 +29,10 @@ Branch `wt-th4` in `../IDEIL-wt-th4`, from `a6c074f2`. Model: Opus.
       --count 2000`: FUZZ PASS, 37 targets
 - [x] 4. Docs: THEMES.md, guide (theme file), architecture chapter (themes), FEATURES row refs,
       decision file, BUGS row QA10-TH4-01, API pages
-- [ ] 5. Gate and merge: build `--wfail` with every test executable ok; `qa.sh --quick` running
+- [x] 5. Gate and merge: first `qa.sh --quick` failed only on `style` (three long lines in the
+      manual's new paragraphs; rewrapped). Main (`64275a53`) merged cleanly at `5d9258e7`; purity
+      chapter and API pages regenerated (unchanged). Build `--wfail` with every test executable:
+      ok; `ideil-gui-test` 3784 passed, 0 failed; `ideil-fuzz --seed 7 --count 2000` FUZZ PASS;
+      `qa.sh --quick` on the merged branch: QA PASS (202 s).
+
+Not run (end-of-round batch, by the rules of this run): `accept.sh`, the golden suite, GUI flows.
