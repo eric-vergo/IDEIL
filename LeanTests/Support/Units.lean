@@ -20,7 +20,9 @@ unit without anyone listing it. What runs is picked by the environment:
   shards of `scripts/qa.sh` together run every untimed unit once whatever each one costs. They take
   the units in the order of their cost in `IDEIL_TEST_COSTS=<file>` (an earlier run's unit lines,
   below; the most expensive first, units the file does not name before all others), and each ends
-  with `units: <c> claimed here of <u> untimed` on stdout.
+  with `units: <c> claimed here of <u> untimed` on stdout. A claim records its shard
+  (`<i>/by`, `k/n`); with `IDEIL_TEST_RERUN` set a shard claims nothing and runs again exactly the
+  units it claimed (the retry of `scripts/qa.sh`).
 * `IDEIL_TEST_SHARD=timing`: the timing units alone, one after the other, each under the
   machine-wide timing lock (`withTimingLock`). A timing unit is one whose function's last name
   component contains `timing` (`V1Pixel.timing`, `ThDesigner.runTiming`): its checks bound a
@@ -37,7 +39,7 @@ unit without anyone listing it. What runs is picked by the environment:
 
 namespace LeanTests.Support
 
-/-- The checks counted so far by `count` and `countPair` (a unit's check count is the difference). -/
+/-- The checks counted so far by `count` and `countPair` (a unit's count is the difference). -/
 initialize checksSeen : IO.Ref Nat ← IO.mkRef 0
 
 /-- The failed checks of timing units that were reported not comparable (the load stayed high). -/
@@ -192,9 +194,17 @@ def runQueued : IO Unit := do
     match costs.lookup u.1 with | some c => c + 1 | none => 1000000000
   let qs ← queued.get
   let order := qs.qsort fun a b => key a > key b || (key a == key b && a.2.1 < b.2.1)
+  let me := match p with | .shard k n => s!"{k + 1}/{n}" | _ => ""
+  let rerun := (← IO.getEnv "IDEIL_TEST_RERUN").isSome
   let mut mine := 0
   for (name, i, act) in order do
-    let claimed ← try IO.FS.createDir (dir / toString i); pure true catch _ => pure false
+    let claimed ← if rerun then
+        (try pure ((← IO.FS.readFile (dir / toString i / "by")).trimAscii.toString == me)
+         catch _ => pure false)
+      else do
+        let got ← try IO.FS.createDir (dir / toString i); pure true catch _ => pure false
+        if got then IO.FS.writeFile (dir / toString i / "by") me
+        pure got
     if claimed then
       mine := mine + 1
       runUnitNow p name i act
