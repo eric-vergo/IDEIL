@@ -241,6 +241,20 @@ def afterText? (s : State) (l : Layout) :
     s.theme.editor).cells.getD 0 row
   return ((y, l.gutter.x, row), scr.images, scr.decos)
 
+/-- The row after the infoview's body while it is scrolled by part of a row (with pixel chrome,
+`InfoviewState.subShown`): what a body one row taller shows in its last row, at the screen row
+under the infoview; `none` otherwise. -/
+def afterInfo? (s : State) (l : Layout) : Option (Nat × Nat × Array Cell) := do
+  let rc := l.infoview
+  if s.pxGeom.isNone || s.cur.info.subShown == 0 || rc.isEmpty || rc.h < 2 || l.tooSmall then none
+  let y := rc.y + rc.h
+  let scr :=
+    drawInfoview (Screen.blank s.cols (y + 1)) s { l with infoview := { rc with h := rc.h + 1 } }
+  let row := (scr.cells.getD y #[]).extract rc.x (rc.x + rc.w)
+  let row := (({ cols := row.size, rows := 1, cells := #[row] } : Screen).fillDefaults
+    s.theme.editor).cells.getD 0 row
+  return (y, rc.x, row)
+
 /-- The caret on the row after the text area (`afterText?`), when the focused group's tab is
 scrolled by part of a row and the caret's line is the one shown there: its cell (row, column). -/
 def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
@@ -263,8 +277,9 @@ def render (s : State) (cols rows : Nat) : Screen :=
     (afterText? s l).toArray ++
       (if l.splitBorder.isEmpty then #[] else
         let s2 := s.inactiveLook; (afterText? s2 (layout s2)).toArray)
-  let c := if afters.isEmpty then c else
-    { c with extra := afters.map (·.1), images := c.images ++ afters.flatMap (·.2.1),
+  let infoAfter := if s.pxGeom.isNone then #[] else (afterInfo? s l).toArray
+  let c := if afters.isEmpty && infoAfter.isEmpty then c else
+    { c with extra := afters.map (·.1) ++ infoAfter, images := c.images ++ afters.flatMap (·.2.1),
              decos := c.decos ++ afters.flatMap (·.2.2),
              cursor := c.cursor.orElse fun _ => afterTextCursor? s l }
   -- the cells' own decorations (the pixel indent guides) first, none under the hover

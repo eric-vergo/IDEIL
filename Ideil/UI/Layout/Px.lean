@@ -253,6 +253,13 @@ def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := fal
     t.src.y + min (t.src.h - min t.src.h 1) (((y - t.y) * 100 + t.dy) / max p.geom.cellH 1))
   | none => if strict then none else some (p.bandCell x y)
 
+/-- Whether a point is on the part of the row after a scrolled tile's last row that the tile
+shows at its bottom (`cellAt?` gives the last row's cell there). -/
+def nextRowAt (p : PxLayout) (ts : Array PxTile) (x y : Nat) : Bool :=
+  match ts.reverse.find? (fun t => (p.tileRect t).contains x y) with
+  | some t => t.dy > 0 && ((y - t.y) * 100 + t.dy) / max p.geom.cellH 1 ≥ t.src.h
+  | none => false
+
 /-- The cell under a point, by the tiles only (`cellAt?` strict, over `tiles`). -/
 def cellAt (p : PxLayout) (x y : Nat) : Option (Nat × Nat) := p.cellAt? p.tiles x y true
 

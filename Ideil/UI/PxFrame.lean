@@ -178,8 +178,12 @@ def blitCells (host sub : Screen) (r : Rect) : Screen := Id.run do
 /-- An editor group's tile, whose cells scroll by points (`PxTile.dy`). -/
 def isEditorTile (t : PxTile) : Bool := t.name == "editor" || t.name == "editor2"
 
-/-- An editor tile drawn moved up by part of a row (`PxTile.dy > 0`). -/
-def scrolled (t : PxTile) : Bool := isEditorTile t && t.dy > 0
+/-- A tile whose cells scroll by points: an editor group's or the infoview's. -/
+def scrollsByPt (t : PxTile) : Bool := isEditorTile t || t.name == "infoview"
+
+/-- A tile drawn moved up by part of a row (`PxTile.dy > 0`): an editor group's or the
+infoview's. -/
+def scrolled (t : PxTile) : Bool := scrollsByPt t && t.dy > 0
 
 /-- The tiles the frame places cells by: a scrolled editor tile also holds the row after its
 text, which the canvas has in the row under it (`Screen.extra`). -/

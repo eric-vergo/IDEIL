@@ -80,6 +80,14 @@ def Layout.scrolledBy (l : Layout) (sub1 sub2 : Nat) : Layout :=
           if t.name == "editor" then { t with dy := sub1 }
           else if t.name == "editor2" then { t with dy := sub2 } else t } }
 
+/-- `l` with its infoview tile's cells drawn moved up by `sub` hundredths of a point (the part of a
+row the infoview's body is scrolled by, `InfoviewState.subShown`). -/
+def Layout.infoScrolledBy (l : Layout) (sub : Nat) : Layout :=
+  if sub == 0 then l else
+  { l with px := l.px.map fun p =>
+      { p with tiles := p.tiles.map fun t =>
+          if t.name == "infoview" then { t with dy := sub } else t } }
+
 /-- The part of a row a tab is scrolled by, as drawn: a text tab's `scrollSub`, 0 for the other
 kinds (they scroll by rows). -/
 def EditorDoc.subShown (d : EditorDoc) : Nat := if d.kind == .text then d.scrollSub else 0
@@ -103,6 +111,8 @@ def layout (s : State) : Layout :=
     |>.withPx s.pxGeom
     -- the editor tiles moved by the part of a row their tabs are scrolled by
     |>.scrolledBy s.cur.subShown ((s.otherCur?.map (·.subShown)).getD 0)
+    -- and the infoview's
+    |>.infoScrolledBy s.cur.info.subShown
   | none =>
   -- the gutter follows the line count, of the other group's tab too
   let go (p : LayoutPrefs) :=
