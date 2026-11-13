@@ -14,13 +14,18 @@ Branch `wt-tr12` in `../IDEIL-wt-tr12`, from `2744d375`. Model: Opus.
 
 - [x] 1. survey (targets below)
 - [x] 2. statements: 16 files under `proofs/IdeilProofs/` (with `sorry`, elaborating), commit `statements`
-- [ ] 3. proofs, file by file (order: TrustPolicy, WebPolicy, Screen, Invisible, Recovery, Git,
-      Workspace, Serve, ColorQuery, BackupText, Library, RunBlueprintFresh, BlueprintAnchors,
-      OwnSource, Tree, ThemeFile, Ignore)
-- [ ] 4. chapter, API pages, SECURITY.md cells, BUGS / decision file if needed
-- [ ] 5. light gate, main merged
+- [x] 3. proofs: 46 new theorems in 18 files (54 in all, 19 modules), no `sorry`, the three axioms
+      only; a proved example or a `#guard` beside each main statement
+- [x] 4. chapter and API pages regenerated; SECURITY.md / HARDENING.md "Proved by" cells; BUGS
+      QA10-TR12-01 (the check counted reserved-name lemmas; fixed in `proofs/ProofsCheck.lean`,
+      fixture `tests/fixtures/proofs/ProofsPlanted/Generated.lean`); the API pages' proved line
+      wraps (`scripts/api-coverage.sh`); decision file `docs/decisions/WP7-TR12-security-proofs.md`
+- [x] 5a. light gate before the merge: `lake build --wfail` (844 jobs); proofs-check PASS (self-test
+      7 ok); style, brand, purity, layer, local_headers, docs-coverage, api-coverage PASS; manual
+      modules `Manual.ProvedProperties` and the 23 changed API pages built
+- [ ] 5b. main merged, rebuilt, checks re-run
 
-## Unproved (reasons)
+## Unproved (reasons; the full table is in the decision file)
 
 - `WebLocation.shown` / `decodePart`: a `while` scanner (`Loop.forIn` is `partial`).
 - `Rt.IO.removeAll`: `partial` (FX5's delete rule).
