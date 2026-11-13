@@ -1116,14 +1116,17 @@ names, per track, the packages it covers and what its pass attacks.
 | Track | Covers | QA | Review | Fix | What QA covers |
 |---|---|---|---|---|---|
 | Feel 1 | FE2, FE3, FE4–FE7, FE14 | QA-FE1 | RV-FE1 | FX-FE1 | M2, M3, M9, M10 on IDEiL against VS Code's numbers; wheel on every surface; hand-check list for Eric (wheel, trackpad, momentum) |
-| Feel 2 | FE8–FE13 | QA-FE2 | RV-FE2 | FX-FE2 | M1 and M2 in full; layout on every resize path; sessions; the whole M-table against VS Code |
+| Feel 2 | FE8–FE13, FE9b, FE13b, FE17, FX2, FX3, FX7 | QA-FE2 | RV-FE2 | FX-FE2 | M1 and M2 in full; layout on every resize path; sessions; the partly visible row, divider drags and panel height as VS Code; smooth scrolling off and on; very large files (keys, open, far jumps); M7; the whole M-table against VS Code |
 | Trust 1 | TR1–TR5 | QA-TR1 | RV-TR1 | FX-TR1 | each fix attacked as its finding describes; regressions on web tabs, git, logs |
-| Trust 2 | TR6–TR10 | QA-TR2 | RV-TR2 | FX-TR2 | restricted and trusted flows in both UIs, recent projects prompting on next open, the product bundle, the fuzz stage |
+| Trust 2 | TR6–TR10, TR4b, TR15, FX5, FX8 | QA-TR2 | RV-TR2 | FX-TR2 | restricted and trusted flows in both UIs, recent projects prompting on next open, sites refused until trusted, the product bundle, the fuzz stage; recovery after a kill and a simulated restart, quit without a prompt; deletes and workspace search around symbolic links; invisible characters in shown names |
 | Proofs | TR11–TR13 | — | RV-PF | FX-PF | statements say what SECURITY / the code claim; axioms; no vacuous hypotheses |
-| Engine | EN2–EN4 | QA-EN | RV-EN | FX-EN | 4.36 fixture journeys; limited-mode messages; 4.35 unchanged |
-| Scale | EN5–EN8, FE15, FE16, BP7, TX9 | SC1 | RV-SC | FX-SC | the PrimeNumberTheoremAnd catalogue re-measured (section 3.8): M11, M12, worker memory, references, search, blueprint detection, attribute math |
+| Engine | EN2–EN4, EN9 | QA-EN | RV-EN | FX-EN | 4.36 fixture journeys; the plain `lean --server` route on the installed older toolchains and its messages; a project without `lean-toolchain` on elan's default; the shared-runtime worker and its fallback; 4.35 unchanged |
+| Scale | EN5–EN8, EN5b, FE15, FE16, BP7, TX9 | SC1 | RV-SC | FX-SC | the PrimeNumberTheoremAnd catalogue re-measured (section 3.8): M11, M12, worker memory, references, search, blueprint detection, attribute math |
 | Blueprint 1 | BP1, BP2 | QA-BP1 | — | FX-BP1 | both sites, both themes, in IDEiL's web view |
 | Blueprint 2 | BP3–BP6 | QA-BP2 | RV-BP | FX-BP2 | auto-blueprint on built projects, trust refusal, freshness, scaffold |
+| Stats | BP8–BP11, BP13, BP16 | QA-BP3 | RV-BP | FX-BP3 | the Project Stats page on both test sites and a generated site, both themes, narrow widths, the headline's verdicts, the opt-out, freshness |
+| Theme | TH1–TH9, TH12–TH16, TH10 | QA-TH | RV-TH | FX-TH | the designer in the terminal and the GUI (preview, pointing, pages, card, tray, Check, Fix, import and export, pair, the terminal query), its timing budgets on a quiet machine, the presets unchanged |
+| Disk image | DM1–DM3, LG1 | DM4 | — | FX-DM | the built image read back independently; the owner's hand check |
 | TeX | TX4, TX6 | QA-TX | RV-TX | FX-TX | math in editor, preview, hovers, infoview; parity report; pixel samples (TX1–TX3 and TX5 are reviewed through RV-TX's reading of the parity reports) |
 | Library | LB1–LB4 | QA-LB | — | FX-LB | books offline, Library flows, licence gating |
 | Provenance | PV1–PV5 | QA-PV | RV-PV | FX-PV | Verify This Build on a fresh bundle; ratchet; excerpt freshness |
@@ -1574,30 +1577,40 @@ Acceptance: `brand-check`, `style-check` and the purity ledger.
 Feel        FE1 ─┬─ FE4 ─────────────┐
                  ├─ FE5 ──────────┐  │
                  ├─ FE6           │  │
-                 └─ FE2           │  │
+                 └─ FE2 ─ FX2 ─┬─ FX7 (also FE12, TX9)
+                               └─ FX3
             FE3 (VS Code numbers → FE2 targets)
-            FE8 ───────────────── FE9 ─ FE10
-                                   └─ FE11 (also TR4) ─ FE12 (also FE5) ─ FE13
-            FE7, FE14 (free-standing) ;  FE5 ─ FE15 ;  EN8 ─ FE16
-Trust       TR1, TR2, TR3, TR4 (free-standing) ;  EN1 ─ TR5
-            TR2 ─ TR6 ─ TR7 ─ TR8 ─ TR9 ─ TR14
-            TR11 ─ TR12 (also TR1, TR2, TR3, TR6) ;  TR11 ─ TR13 (also FE5, FE8) ;  TR10 free-standing
-Engine      EN5 ─┬─ EN7
-                 └─ EN6 (also FE7; never beside TR6)
+            FE8 ───────────────── FE9 ─ FE9b ─ FE10
+                                   └─ FE11 (also TR4) ─ FE12 (also FE5, FE10) ─ FE13
+            FE9, FE10, FE12, FE13, LB3 ─ FE13b ─ FE17
+            FE7, FE14 (free-standing) ;  FE5 ─ FE15 ;  EN8 ─ FE16 ;  FE14 ─ LG1
+Trust       TR1, TR2, TR3, TR4 (free-standing) ;  EN1 ─ TR5 (after TR8: both sweep test set-up)
+            TR2 ─ TR6 ─ TR7 ─ TR8 ─ TR9 ─ TR14 ;  TR4 ─ TR4b
+            TR4b, TR8, FE7, FE10, FX2 ─ TR15
+            TR11 ─ TR12 (also TR1, TR2, TR3, TR6) ─ TR13 (also TR11, FE5, FE8, FX2) ;  TR10 free-standing
+            LB3 ─ FX5 ─ FX8 (also TR14, FU1, FX1, PV3) ;  BP13 ─ FX4
+Engine      EN5 ─┬─ EN7 ─ EN9 (also TR9, PV3)
+                 └─ EN5b (also FE7) ─ EN6 (also FE7, TR7; never beside TR6)
             EN8 free-standing
-            EN1 ─ EN2 ─ EN3 ;  EN2 ─ EN4
-Blueprint   BP1 ─ BP2 ─┐
-            TR8 + FE7 ─ BP3 ─ BP4 ─ BP5 (also BP7) ;  BP4 ─ BP6
-            TR2 ─ BP7
-TeX         TX1 ─ TX2 ─ TX3 ─ (owner: make LeAnTeX public) ─ TX7 pushed
-                        TX3 ─┬─ TX5 ─┐
-                             ├─ TX4 (also FE11, FE12) ─ TX6 ─ QA-TX ─ TX8
-                             └─ TX7 (local branches until public)
+            EN1 ─ EN2 ─ EN3 ─ EN4
+Blueprint   BP1 ─ BP2 ─┬─ BP8 ─ BP9 ─ BP10 ─ BP11 ─ BP13 ─ BP16      (one fork package at a time)
+                       └─ BP4 (also BP3, after the stats chain) ─ BP5 (also BP7) ;  BP4 ─ BP6
+            TR8 + FE7 ─ BP3 ;  TR2, EN9 ─ BP7
+TeX         TX1 ─ TX2 ─ TX3 ─ TX5 ─┬─ TX4 (also FE11, FE12, FE13) ─ TX6 ─ QA-TX ─ TX8 (also DM3)
+                                   └─ TX7 (local branches until the owner makes LeAnTeX public)
             TX9 free-standing
-Library     LB1 ─ LB2 (also PV3) ;  TR8 ─ LB3 ─ LB4
+Library     LB1 ─ LB2 (also LB3, PV3, TR9, EN9) ;  TR8 ─ LB3 ─ LB4
 Provenance  PV1 ─ PV2 ;  TR9 ─ PV3 ─ PV4 ;  PV5 free-standing
-Small       FE5, TR3 ─ FU1 ;  DOC1 free-standing
-Scale       EN5–EN8, FE15, FE16, BP7, TX9 ─ SC1 ─ RV-SC ─ FX-SC
+Theme       TH1 ∥ TH2 ─ TH3 ─ TH4 (also TR10)
+            FE9, TH2 ─ TH13 ─ TH14 (also TH1)
+            TH3, TH4, TH13, TH14, FU1, FE9b ─ TH5 ─ TH5b
+            TH5, FE12, FE14 ─ TH6 ─ TH15 (also TH14, FE6, FE9b, FE11, FE13) ─┬─ TH9 (also FE6)
+                                                                            └─ TH12
+            TH6, TH5b, TH14, FE12 ─ TH7 ;  TH5b, TR10 ─ TH8 ;  TH14, TH5 ─ TH16
+            TH7, TH8, TH9, TH12, TH15 ─ TH10 ;  TH17 dropped
+Disk image  DM1 ∥ DM2 (after LG1) ─ DM3 (also EN9, LB2; before TX8) ─ DM4
+Small       FE5, TR3 ─ FU1 ─ FX1 ;  DOC1 ─ DOC3 ─ DOC4 ;  DOC2 free-standing ;  FX6, FX2, TH14, TH6 ─ FX9
+Scale       EN5–EN8, EN5b, FE15, FE16, BP7, TX9 ─ SC1 ─ RV-SC ─ FX-SC
 Batch       last feature package ─ full acceptance ─ QA per track (SC1 on a quiet machine) ─ reviews ─ fix packages
 Close       batch and fixes ─ TX8 ─ CL1 ─ CL2 ─ CL3
 ```
@@ -1608,34 +1621,44 @@ Two packages that own the same hot file never run at the same time. Beyond the l
 
 | Hot file or area | Packages (in this order) |
 |---|---|
-| `IdeilGui/Loop.lean`, `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_mbtn.c` | FE1 → FE6 (FE2 reads traces only) |
-| `Ideil/UI/State/Layout.lean`, `Ideil/UI/Layout/*`, `Ideil/UI/PxFrame.lean` | FE4 → FE9 → FE10 → FE12 → FE13 → TX4 |
-| `Ideil/UI/Reduce.lean` wheel arm, the `Run*` wheel arms | FE5 → FU1 → FE13 |
+| `IdeilGui/Loop.lean`, `c/ideil_gui.c`, `c/ideil_gui_input.c`, `c/ideil_gui_mbtn.c` | FE1 → FE6 (FE2 reads traces only); `Loop.lean` then TH15 (`screenOf`, `kick` in `liveResize`) → TH9 (appearance follow) |
+| `Ideil/UI/State/Layout.lean`, `Ideil/UI/Layout/*`, `Ideil/UI/PxFrame.lean` (the PxFrame chain) | FE4 → FE9 → FE9b → FE10 → FE12 → FE13, then FE13b and TX4; every later package keeps FE9b's `LeanTests/PxEmbed.lean` green |
+| `Ideil/UI/Reduce.lean` wheel arm, the `Run*` wheel arms | FE5 → FU1 → FE13 → FE13b → FE17; the theme designer's mouse and wheel arms: TH5 and FE13 one at a time, then TH15 (the designer's list under FE13b's rules) |
 | `Ideil/Term/Screen.lean`, `IdeilGui/Backend.lean`, `Raylib.lean`, `Stub.lean` | TR4 (one line) → FE11 → TX4 |
 | `Ideil/Rt/IO.lean` | TR4 (`LineReader`) and FE7 (spawn): never concurrently |
 | `c/ideil_sys.c`, `Engine/Supervised.lean` | FE7 (spawn) → EN6 (document lifecycle) → BP3 |
-| `Ideil/Engine/Embedded.lean`, `Embedded/*`, `Engine/Worker.lean` | EN5 → EN7 |
+| `Ideil/Engine/Embedded.lean`, `Embedded/*`, `Engine/Worker.lean` | EN5 → EN7 → EN9 |
 | `Ideil/UI/RunNav.lean` | FE5 (wheel arm), EN8 (references arm), FE13: one at a time |
 | `Ideil/UI/RunSearch.lean`, `Search.lean`, `RunPick.lean`, `QuickPick.lean` | FE5 (wheel arms) → FE15 → FE13 (pixel lists) |
 | `Ideil/Project/Ilean.lean` (new) | EN8 → FE16; BP3 reads it |
 | `Ideil/Lang/Lex.lean` | TX9 alone (TR10 tests it, does not edit it) |
-| `Ideil/Project/Build.lean`, `Setup.lean` | FE7 (spawn site) and BP7 (status line, warning): one at a time |
+| `Ideil/Project/Setup.lean` | FE7 (spawn site) → EN5b → EN7 → EN9, then BP7 (the import warning) |
+| `Ideil/Project/Build.lean` | FE7 (spawn site) and BP7 (status line): one at a time |
 | `IdeilGui/Script.lean` | FE2 (`idle` step) → TR9 |
 | `Ideil/Project/Serve.lean`, `c/ideil_net.c` | TR1 → LB2 (multi-root listing) |
+| the workspace walk (Go to File, Find and Replace in Files, the sorry scan), `Rt.IO.removeAll` | FX5 → FX8 |
 | `Ideil/Project/Git.lean`, `Workspace.lean`, `Ignore.lean` | TR2 → TR6 and BP7 (`Workspace.lean` blueprint detection), one at a time |
-| `c/ideil_gui_webview*.m`, `RunWebTab.lean`, `RunWebJump.lean`, `WebPolicy.lean` | TR3 → FU1 → BP2's IDEiL side → BP4 |
-| `Ideil/UI/App/Files.lean` | TR4 → TR9 |
-| `Ideil/UI/App/Jobs.lean`, `Ideil/UI/EngineBridge.lean` | EN6 (`EngineBridge.lean`) and TR6, never concurrently (EN6 first if both are ready) → TR7 → BP3 (EN2 uses neither: its routing is in `Engines.lean`) |
-| `Ideil/Engine/Client.lean`, `Ideil/Project/Engines.lean` | EN2 → EN3 → EN4 |
+| `c/ideil_gui_webview*.m`, `RunWebTab.lean`, `RunWebJump.lean`, `WebPolicy.lean` | TR3 → FU1 → BP2's IDEiL side → BP4; `WebPolicy.lean` also FX1 (the fuzz oracle only) → FX8 |
+| `Ideil/UI/App/Files.lean` | TR4 → TR4b → TR9 → FX2 (the `recoveryWrites` task chain) → TR15 |
+| `Ideil/UI/Session.lean`, `Ideil/UI/SessionText.lean` | FE10 → TR15 (the restore hook) |
+| `Ideil/UI/App/Jobs.lean`, `Ideil/UI/EngineBridge.lean` | EN6 (`EngineBridge.lean`) and TR6, never concurrently (EN6 first if both are ready) → TR7 → BP3 (EN2 uses neither: its routing is in `Engines.lean`); `App/Jobs.lean` then LB3 (a marked block) → TH5 (two runner arms; never beside EN6, TR6, TR7 or BP3) → TH5b (the recipe job) → TR15 (recovery writes) |
+| `Ideil/Engine/Client.lean`, `Ideil/Engine/External*`, `Ideil/Project/Engines.lean` | EN2 → EN3 → EN4 |
 | `Ideil/Engine/Protocol.lean`, `EngineMain.lean` | FE7 (QoS message) → BP3 |
 | `Ideil/UI/MathImg.lean`, `DisplayMap.lean` | TX4 → TX6 → TX8 |
 | `PxSide.lean`, `PxWelcome.lean` | FE14 → FE9 |
-| `scripts/bundle-app.sh`, `scripts/identity.sh`, `lakefile.lean` flags and targets | TR9 → PV3 → LB2 → TX8 |
+| `scripts/bundle-app.sh`, `scripts/identity.sh`, `lakefile.lean` flags and targets | TR9 → PV3 → EN9 → LB2 → DM3, then TX8 (after the end batch's QA); each writes `BUILD-OUTPUTS.json` after its last bundle change and before signing (PV3) |
 | `scripts/accept.sh` structure | TR9 alone; others add rows in marked blocks (FE2, TR5, TR8) but not while TR9 runs; no package runs the script (section 2) |
-| golden references | one re-baselining package at a time (FE9, FE14, TX4), each in one commit with the reason |
+| golden references, `tests/b5/hit-digests.txt` | one re-baselining package at a time (FE9, FE14, LG1, FE13b, TX4, TH15, TH12), each in one commit with the reason; when two branches both change them, whoever merges second regenerates them (`IDEIL_B5_HIT_UPDATE=1` for the digests) and states the reason |
 | the copies of `/tmp/pnt7` | one per package (`/tmp/pnt7-<pkg>`); timing runs take the machine-wide timing lock (section 5); EN5, EN6, EN7 and SC1 report the load average, and SC1 and the batch re-measure on a quiet machine |
 | `manual/Manual/Meta.lean`, docs gate scripts | PV1 → PV2; TR11 and EN4 add chapters through the chapter list only |
-| the forks | one fork package at a time per fork (BP1, BP2, LB1, BP4–BP6, TX7) |
+| `proofs/` (the proofs package) | TR11 → TR12 → TR13 |
+| `scripts/qa.sh` stage structure, `scripts/par.py`, the stub suite's entry points (`LeanTests/Gui.lean`) | FX6 → FX9; other packages add stages and test modules in marked blocks, not while FX9 runs |
+| `scripts/mac-icon.py`, `mac/IDEiL.icns`, `mac/logo.png` | LG1 (merged); DM2 imports the settings, never writes these files |
+| the theme designer: `ThemeEditor/*`, `ColorPicker.lean`, `RunTheme.lean`, `ThemePreview/*` | TH5 → TH5b; then TH7, TH8, TH9 and TH16 each own their named parts (the Check page, import and export, the pair, the terminal query) and merge on the shared modules; TH15 owns the GUI rendition in `ThemePreview` |
+| `PxThemeEd.lean`, `PxPicker.lean`, `PxThemeSample.lean`, `PxTargets.lean` (theme targets) | TH6 → TH7 (the Check page's rows) and TH15 (`PxThemeSample`'s outlines), one at a time |
+| `Ideil/UI/ThemeSlot.lean` reach rows, the painters of the 41 undrawn slots | TH12 last, after TH15 and the PxFrame chain |
+| the forks | one fork package at a time per fork (BP1, BP2, LB1, the stats chain BP8 → BP9 → BP10 → BP11 → BP13, BP4, BP5, BP6, TX7); the clean-up of merged fork worktrees (decision 89) runs while no fork package runs, between BP4 and BP5 |
+| the shared test sites `/tmp/rok5`, `/tmp/noper5` | read only; a flow that copies a built site uses `tests/gui/site-copy.sh`; a pin move (BP13, BP4…) swaps the rebuilt copies in one step |
 | the LeAnTeX repository | TX1 → TX2 → TX3 → TX5 (TX4, TX6 and TX9 work in IDEiL) |
 
 ### 4.3 Scheduling: no slots or lanes
