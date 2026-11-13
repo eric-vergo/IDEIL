@@ -248,7 +248,8 @@ from the record only when the engine cannot load plugins: then a file elaborates
 or without its own answer. An engine that loads them takes the full lookup for such a project's
 files: a quick start would lack the plugins and, for a blueprint chapter, the library's own Lake
 options, show wrong diagnostics until its late answer restarts it, and save nothing on the chapters
-it restarts; the measurements are in `docs/decisions/WP7-EN9-shared-runtime-worker.md`.
+it restarts (measured on the Rokicki blueprint: the restart costs each chapter more than the
+quick start saves a math file).
 
 The lookup's Lake runs use four threads ({name}`Ideil.Project.lookupThreads`) unless
 `LEAN_NUM_THREADS` is set: with one thread per core, Lake's up-to-date check of a Mathlib-sized
@@ -324,8 +325,8 @@ are not loaded, so files that import precompiled packages check slower. A shared
 whose launcher exits with {name}`Ideil.Engine.SharedRuntime.launchFailedCode` before it said
 `hello` (a library that passed the check but does not load) is replaced by the built-in engine for
 its document ({name}`Ideil.Engine.Supervised.Fallback`), and the rest of the run uses the built-in
-engine. `IDEIL_WORKER_RUNTIME=builtin` chooses the built-in engine from the start; `IDEIL_WORKER_EXE`
-names a worker program of one's own, as before.
+engine. `IDEIL_WORKER_RUNTIME=builtin` chooses the built-in engine from the start;
+`IDEIL_WORKER_EXE` names a worker program of one's own, as before.
 
 A plugin's code runs inside the worker: a crash in it ends that document's worker only, which the
 supervised engine replaces as it replaces any worker that died (the document keeps its diagnostics,

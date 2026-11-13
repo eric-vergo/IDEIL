@@ -133,13 +133,12 @@ file := "Terminal-and-system-shims-C"
 
 : `c/ideil_engine_rt.c` (code)
 
-  The shared-runtime worker's launcher `ideil-engine-rt`
-  (`docs/decisions/WP7-EN9-shared-runtime-worker.md`): loads the Lean toolchain's runtime libraries
-  by the absolute paths the supervisor passes (after checking them against the hashes compiled into
-  the app), then `libideil_engine.dylib`, and runs the engine; no rpath, no `DYLD_*` variable, no
-  user path in the binary. Why not Lean: C: it runs before any Lean runtime exists in the process
-  (it is what loads that runtime), linked against the system's libraries only. Licence: Apache-2.0.
-  Defines `load`, `main`.
+  The shared-runtime worker's launcher `ideil-engine-rt`: loads the Lean toolchain's runtime
+  libraries by the absolute paths the supervisor passes (after checking them against the hashes
+  compiled into the app), then `libideil_engine.dylib`, and runs the engine; no rpath, no `DYLD_*`
+  variable, no user path in the binary. Why not Lean: C: it runs before any Lean runtime exists in
+  the process (it is what loads that runtime), linked against the system's libraries only. Licence:
+  Apache-2.0. Defines `load`, `main`.
 
 : `c/ideil_engine_entry.c` (code)
 
