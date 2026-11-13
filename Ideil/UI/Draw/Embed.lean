@@ -42,7 +42,7 @@ def designerEmbed (s : State) (l : Layout := layout s) : Option Embed := do
            frame := c.shown }
 
 /-- The Pair view's second embed: the scene in the other mode (`ThemeEditorState.other?`, resolved
-with that mode's own palette) at the second preview's rectangle; `none` without the Pair view,
+with that mode's own palette) at the second preview's corner, the first preview's size; `none` without the Pair view,
 outside the GUI with pixel chrome or before it is drawn. -/
 def otherEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   if s.cur.kind != .themeEditor || s.frontEnd != .gui then none
@@ -52,8 +52,11 @@ def otherEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   let px ← l.px
   let rg := s.themeRegions l
   if rg.other.isEmpty then none
+  -- the size of the first preview, which the scene is composed at (the two cell rectangles' points
+  -- can differ by a point)
+  let p0 ← previewPt? s l
   let p := rectPt px rg.other
-  return { x := p.x, y := p.y, w := p.w, h := p.h, col := rg.other.x, row := rg.other.y,
+  return { x := p.x, y := p.y, w := p0.w, h := p0.h, col := rg.other.x, row := rg.other.y,
            frame := o.shown }
 
 /-- The window frame's embeds of the theme designer: its preview, and in the Pair view the other

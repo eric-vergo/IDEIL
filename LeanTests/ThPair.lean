@@ -6,6 +6,9 @@ import Ideil.Project.ThemeFile
 import LeanTests.Support
 import LeanTests.ThDesigner
 import LeanTests.ThPixel
+import LeanTests.ThProv
+import LeanTests.V3Chrome
+import IdeilGui.Loop
 
 /-!
 # The light and dark pair: tests
@@ -363,10 +366,183 @@ def run (ck : Check) : IO Unit := do
   otherDeriveChecks ck
   followChecks ck
 
-/-- The checks on the scenes (the th-only stage). -/
-def runAll (_ck : Check) : IO Unit := pure ()
+/-! ## The GUI with pixel chrome -/
 
-/-- The timing of the Pair view (the th-only stage). -/
-def runTiming (_ck : Check) : IO Unit := pure ()
+/-- The designer open at `w × h` points on theme `sp`, its recipe ready, with the Pair view. -/
+def pairAt (w h : Nat) (sp : ThemeSpec) : State :=
+  ThPixel.feedG (ThDesigner.withRecipe (ThPixel.openAt w h sp)) [.focus true, k 'P']
+
+/-- The Pair view in the GUI: two embeds, each the scene resolved with its own mode's palette; the
+second leaves every host cell and tile as they are; the stores; the targets and presses. -/
+def guiChecks (ck : Check) : IO Unit := do
+  let s := pairAt 1440 900 .ideilDark
+  let es := Draw.designerEmbeds s
+  let te := ted s
+  let ok := match es[0]?, es[1]?, te.port, te.otherFor? with
+    | some e1, some e2, some p, some (_, osp, _) =>
+      e1.w == e2.w && e1.h == e2.h && e1.x < e2.x && e1.y == e2.y &&
+        dg e2.frame == dg ((p.frame osp).resolve (p.pal osp)) &&
+        osp.styles == ThemeSpec.ideilLight.styles &&
+        dg e1.frame == dg ((p.frame s.themeSpec).resolve (p.pal s.themeSpec))
+    | _, _, _, _ => false
+  let why := match es[0]?, es[1]?, te.port, te.otherFor? with
+    | some e1, some e2, some p, some (_, osp, _) =>
+      s!"{e1.x} {e1.y} {e1.w} {e1.h} / {e2.x} {e2.y} {e2.w} {e2.h}; \
+        {dg e2.frame == dg ((p.frame osp).resolve (p.pal osp))} \
+        {osp.styles == ThemeSpec.ideilLight.styles} \
+        {dg e1.frame == dg ((p.frame s.themeSpec).resolve (p.pal s.themeSpec))}"
+    | _, _, _, _ => "missing"
+  ck "TH9 GUI: the Pair view embeds the scene twice, each resolved with its own mode's palette"
+    (es.size == 2 && ok) s!"{es.size} embeds: {why}"
+  ck "TH9 GUI: the second embed's colours are resolved: no palette-relative colour reaches the host"
+    (es[1]?.any fun e => e.frame.chrome.all fun op =>
+      (Paint.opColor op).all fun (c, _, _) => c matches .rgb ..) ""
+  -- the second embed under another palette: only its own rectangle changes
+  if let (some e1, some e2, some p) := (es[0]?, es[1]?, te.port) then
+    let alt := (p.frame .light2026).resolve (p.pal .light2026)
+    let l := layout s
+    let host := render s s.cols s.rows
+    let f1 := PxFrame.screen s host l #[e1, e2]
+    let f2 := PxFrame.screen s host l #[e1, { e2 with frame := alt }]
+    let r := PxFrame.hostRect (l.px.get!.geom) host.cols host.rows e2
+    let mut out := true
+    let mut inn := false
+    for i in [0:f1.rows] do
+      for j in [0:f1.cols] do
+        if f1.get i j != f2.get i j then
+          if r.contains j i then inn := true else out := false
+    ck "TH9 GUI: the other mode's palette leaves every host cell and tile as it was"
+      (inn && out && f1.tiles == f2.tiles) ""
+  -- the stores, at the two sizes TH15 measured
+  for (w, h) in #[(1440, 900), (2560, 1440)] do
+    let t := pairAt w h .dark2026
+    let pr := (ThemeEditor.previewPt? t).getD {}
+    let t := { t with hoverPt := some (pr.x + pr.w / 2, pr.y + pr.h / 2) }
+    let f := Draw.frame t
+    let (o, b, n) := (f.chrome.size, Draw.poolBytes f, f.tiles.size / 6)
+    IO.println s!"  TH9 caps at {w} × {h} pt with the Pair view: {o} ops, {b} pool bytes, \
+      {n} tiles (stores {Draw.opStore}, {Draw.textPool}, {Draw.tileStore})"
+    ck s!"TH9 GUI: the Pair view's frame fits the GUI's stores at {w} × {h} pt"
+      (o < Draw.opStore && b < Draw.textPool && n < Draw.tileStore &&
+        (Draw.designerEmbeds t).size == 2) s!"{o} ops, {b} bytes, {n} tiles"
+  -- the targets, and presses on them
+  let names := (PxThemeEd.targets s).map (·.1)
+  ck "TH9 GUI: the Mode switch, Follow macOS, Pair and the second preview are targets"
+    (#["theme.mode:dark", "theme.mode:light", "theme.follow", "theme.pair",
+      "theme.preview.other"].all names.contains) ""
+  let s1 := (ThPixel.clickAt? s "theme.pair").getD s
+  let s2 := (ThPixel.clickAt? s1 "theme.mode:light").getD s1
+  ck "TH9 GUI: a press on Pair shows one preview; on the Mode switch's Light side the light mode"
+    (!(ted s1).pairView && (Draw.designerEmbeds s1).size == 1 &&
+      (recipeOf s2).mode == .light && s2.themeSpec.styles == ThemeSpec.ideilLight.styles) ""
+  let s3 := (ThPixel.clickAt? s "theme.follow").getD s
+  ck "TH9 GUI: a press on Follow macOS follows the appearance with the pair"
+    (s3.themeFollow.on && (recipeOf s3).follow) ""
+  -- the pixel layer draws the Mode switch's shown side filled and the Pair control marked
+  let ops := PxThemeEd.ops s
+  ck "TH9 GUI: the header draws the Mode switch and Follow macOS, the tray the Pair control"
+    (["Dark", "Light", "Follow macOS", "Pair  P"].all fun t =>
+      ops.any fun | .text _ _ x .. => x == t | _ => false) ""
+
+/-- The loop's read of the system's appearance: while following it, a change of what the backend
+reads applies the matching mode in the next step; while not following nothing is read. -/
+def loopChecks (ck : Check) : IO Unit := do
+  let s := ThPixel.feedG (ThDesigner.withRecipe (ThPixel.openAt 1440 900 .ideilDark))
+    [.focus true, .app (.appearance false), k 'M']
+  let (_, b) ← V3Chrome.pxShell 1440 900
+  let light ← IO.mkRef false
+  let reads ← IO.mkRef 0
+  let b := { b with systemLight := do reads.modify (· + 1); return some (← light.get) }
+  IdeilGui.appearAt.set 0
+  let some sh ← IdeilGui.step b {} { st := s } | ck "TH9 loop: a shell" false ""; return
+  light.set true
+  IdeilGui.appearAt.set 0
+  let some sh ← IdeilGui.step b {} sh | ck "TH9 loop: a step" false ""; return
+  ck "TH9 loop: the system turning light applies the light mode in the next step"
+    (sh.st.themeSpec.styles == ThemeSpec.ideilLight.styles && sh.st.sysLight? == some true)
+    sh.st.themeSpec.name
+  -- following off: nothing is read, nothing changes
+  let off := ThPixel.feedG sh.st [k 'M']
+  let n0 ← reads.get
+  light.set false
+  IdeilGui.appearAt.set 0
+  let some sh2 ← IdeilGui.step b {} { sh with st := off } | ck "TH9 loop: a step" false ""; return
+  ck "TH9 loop: with following off the appearance is not read and the theme stays"
+    ((← reads.get) == n0 && sh2.st.themeSpec == off.themeSpec) ""
+
+/-- The checks on the scenes (the th-only stage). -/
+def runAll (ck : Check) : IO Unit := do
+  guiChecks ck
+  loopChecks ck
+
+/-- The timing of the Pair view under the timing lock, at 1440 × 900 and 2560 × 1440 points,
+against the record's budgets (section 14): a seed nudge with the Pair view (both previews: the
+other mode derived again and drawn) and with one preview, a nudge of the shown mode's own
+background (the other preview kept) with both and with one preview, the window frame with two
+embeds and with one, the live resize with both, and the parts of the difference (the other mode
+derived again, its scene drawn and resolved). Reported with the load average; no budget fails the check (the end of the
+round re-measures on a quiet machine). -/
+def runTiming (ck : Check) : IO Unit := do
+  let mut lines : Array String := #[]
+  for (w, h) in #[(1440, 900), (2560, 1440)] do
+    let one := ThPixel.feedG (ThDesigner.withRecipe (ThPixel.openAt w h .ideilDark))
+      [.focus true]
+    let two := ThPixel.feedG one [k 'P']
+    let kw := ThemeRecipe.ideil.seeds.get .keyword .dark
+    let nudge (s0 : State) (i : Nat) : Nat :=
+      let (s, _) := s0.setSeedColor .keyword ⟨kw.r, kw.g, kw.b - (i % 5).toUInt8 - 1⟩
+      let (s, _) := kick s
+      (cacheOf s).shown.cols + ((ted s).other?.map (·.shown.cols)).getD 0
+    let lightBg := go two [k 'm']
+    let lightOne := go lightBg [k 'P']
+    let bg := ThemeRecipe.ideil.seeds.get .background .light
+    let own (s0 : State) (i : Nat) : Nat :=
+      let (s, _) := s0.setSeedColor .background ⟨bg.r - (i % 5).toUInt8 - 1, bg.g, bg.b⟩
+      let (s, _) := kick s
+      (cacheOf s).shown.cols + ((ted s).other?.map (·.shown.cols)).getD 0
+    let pr := (ThemeEditor.previewPt? two).getD ⟨0, 0, 1, 1⟩
+    let at_ (s : State) (i : Nat) : State :=
+      { s with hoverPt := some (pr.x + (i * 37) % pr.w, pr.y + (i * 23) % pr.h) }
+    let frame2 (i : Nat) : Nat := (Draw.frame (at_ two i)).chrome.size
+    let frame1 (i : Nat) : Nat := (Draw.frame (at_ one i)).chrome.size
+    let live (i : Nat) : Nat :=
+      let s := PxFrame.sized two (w - 40 - i % 7) h
+      let (s, _) := kick s (live := true)
+      (cacheOf s).shown.cols + ((ted s).other?.map (·.shown.cols)).getD 0
+    let probeOther (i : Nat) : Nat :=
+      let r := recipeOf two
+      let r := r.setSeed .keyword .dark ⟨kw.r, kw.g, kw.b - (i % 5).toUInt8 - 1⟩
+      (ThemeEditor.otherSpec r (ted two).otherFor?).2.1.styles.size
+    let probeFrame (i : Nat) : Nat :=
+      match (ted two).port with
+      | some p => ((p.frame (if i % 2 == 0 then .ideilLight else .light2026)).resolve
+          (p.pal .ideilLight)).cols
+      | none => 0
+    let (load, r) ← ThProv.withTimingLock (owner := "TH9 (LeanTests/ThPair.lean timing)") do
+      let _ ← ThProv.timeRuns 5 (nudge two)
+      let a ← ThProv.timeRuns 30 (nudge two)
+      let b ← ThProv.timeRuns 30 (nudge one)
+      let c ← ThProv.timeRuns 30 (own lightBg)
+      let d ← ThProv.timeRuns 30 frame2
+      let e ← ThProv.timeRuns 30 frame1
+      let f ← ThProv.timeRuns 20 live
+      let g ← ThProv.timeRuns 30 (own lightOne)
+      let x ← ThProv.timeRuns 30 probeOther
+      let y ← ThProv.timeRuns 30 probeFrame
+      return (← ThProv.loadAvg, #[a, b, c, d, e, f, g, x, y].map ThProv.stats)
+    let fmt (i : Nat) : String := let (a, b) := r.getD i (0, 0); s!"{a} / {b} ms"
+    let over (i : Nat) (budget : Float) : String :=
+      if (r.getD i (0, 0)).2 > budget then s!" (p95 over the {budget} ms budget)" else ""
+    let added := (r.getD 3 (0, 0)).1 - (r.getD 4 (0, 0)).1
+    lines := lines.push s!"TH9 timing ({w} × {h} pt, each preview {pr.w} × {pr.h}, median / p95, \
+      load {load}): seed nudge with the Pair view {fmt 0}{over 0 4}, with one preview {fmt 1}\
+      {over 1 4} (of the difference: the other mode derived again {fmt 7}, drawn and resolved \
+      {fmt 8}); the light mode's own background with the Pair view {fmt 2}{over 2 4}, with one \
+      preview {fmt 6}{over 6 4}; window frame with two embeds {fmt 3}, with one {fmt 4}, the \
+      second adds {added} ms\
+      {if added > 0.5 then " (over the 0.5 ms budget)" else ""}; live resize of both previews \
+      {fmt 5}{over 5 4}"
+  for l in lines do IO.println l
+  ck "TH9: the Pair view's timing reported" true ""
 
 end ThPair

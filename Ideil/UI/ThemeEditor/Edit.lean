@@ -129,11 +129,14 @@ def rederive (r' : ThemeRecipe) (e : ThemeRecipe.Env) (sp : ThemeSpec) (t : Touc
 
 /-- What mode `m` of recipe `r` is derived from: the recipe shown in `m`, without what only the
 other mode reads (its overrides, its name) and what derives nothing (pins, the pair and follow
-flags); two recipes that give mode `m` the same theme compare equal. Both backgrounds stay: a seed
-keeps in the mode it was not picked in the contrast it has on its own mode's background. -/
+flags); two recipes that give mode `m` the same theme compare equal. The other mode's background
+stays when `m` is not the mode the seeds were picked in: there a seed keeps the contrast it has on
+the background of its own mode. -/
 def inputsFor (r : ThemeRecipe) (m : ThemeMode) : ThemeRecipe :=
   let o := m.other
   let r := (r.withOverrides o #[]).setName o ""
+  -- the seeds' own mode derives without the other mode's background
+  let r := if m == r.native then r.setSeed .background o Rgb.black else r
   { r with mode := m, pins := #[], paired := false, follow := false }
 
 /-- The slots (by index) whose style in mode `m` can differ between recipes `a` and `b` (as
