@@ -210,6 +210,14 @@ text the backslash starts a TeX command instead, so `$\alpha$` stays as you type
 ({menu}[View ▸ Unicode Abbreviations])
 turns them off and on.
 
+Characters that change how text reads without being seen are shown instead of hidden: a
+bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), which reorders
+the text after it, shows as `⇄`, and an invisible character (U+200B to U+200D, U+2060 to U+2064,
+U+FEFF) as `▯`, each in a cell of its own, in the warning colour and, in the macOS app, boxed. The
+cursor steps over a marker as over any character. A file that holds any gets one warning in the
+Problems tab, at the first of them, with their number and the first one's name: such text can
+read differently from what Lean reads.
+
 # Languages and Highlighting
 %%%
 tag := "languages"

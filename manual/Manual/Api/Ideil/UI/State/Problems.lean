@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.State.Problems-defs"
 
 {apiDecl Ideil.UI.State.problemLabel}
 
+{apiDecl Ideil.UI.State.invisibleMessage}
+
 {apiDecl Ideil.UI.State.problems}
 
 {apiDecl Ideil.UI.State.outlineEmptyText}
