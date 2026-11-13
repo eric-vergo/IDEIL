@@ -247,7 +247,8 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     -- go-to-definition sources: Lake's `LEAN_SRC_PATH`, else root + `.lake/packages/*`
     let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
     let eng ← Engine.Embedded.create goalTimeoutMs skipKernelTC (searchPath := r.searchPath)
-      (dynlibs := r.dynlibs) (srcRoots := srcRoots)
+      (dynlibs := r.dynlibs) (srcRoots := srcRoots) (plugins := r.plugins)
+      (options := ((Lean.Json.parse r.options >>= Lean.fromJson?).toOption).getD {})
     return (eng, ← withCheck { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r }
       ws file fast)
 
@@ -273,7 +274,8 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
       | none => r.warning?
     let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
     let args : Engine.Worker.Args :=
-      { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots }
+      { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots,
+                  plugins := r.plugins, options := r.options }
     let eng ← Engine.Supervised.create exe args.toList goalTimeoutMs
     return (eng, ← withCheck { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r }
       ws file fast)

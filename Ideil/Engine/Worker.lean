@@ -14,8 +14,12 @@ The worker process of the supervised engine (`ideil-engine --serve`): it runs th
 in its own process so that the parent (`Ideil.Engine.Supervised`) can reclaim its memory by
 ending it, since imported environments are never freed inside a process.
 
-    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
-                         [--interp] [--goal-timeout MS]
+    ideil-engine --serve [--search-path P]* [--dynlib D]* [--plugin L]* [--options JSON]
+                         [--src-root R]* [--skip-kernel-tc] [--interp] [--goal-timeout MS]
+
+`--plugin` and `--options` carry what `lake setup-file` reports under `plugins` and `options`
+(the project's plugin libraries and its lakefile's `leanOptions`), which Lean's own file worker
+gives its import and its elaboration.
 
 Requests arrive on fd 0, one `ReqMsg` per line (`Ideil.Engine.Protocol`). Mutations
 (`openDoc`, `update`) run inline on the reader thread, in order; queries run in
@@ -51,6 +55,11 @@ structure Args where
   searchPath : Array System.FilePath := #[]
   /-- Shared libraries to load before elaborating (`--dynlib`, repeatable). -/
   dynlibs : Array System.FilePath := #[]
+  /-- Plugin libraries the import loads (`--plugin`, repeatable; Lake's `plugins`). -/
+  plugins : Array System.FilePath := #[]
+  /-- The project's options as Lake's JSON object (`--options`; Lake's `options`), `{}` for
+  none. -/
+  options : String := "{}"
   /-- Source roots for go to definition (`--src-root`, repeatable; `Ideil.Engine.SrcPath`). -/
   srcRoots : Array System.FilePath := #[]
   /-- Skip the kernel's type check of declarations (`--skip-kernel-tc`). -/
@@ -67,6 +76,11 @@ def parseArgs (a : Args) : List String → Except String Args
   | [] => .ok a
   | "--search-path" :: p :: rest => parseArgs { a with searchPath := a.searchPath.push p } rest
   | "--dynlib" :: p :: rest => parseArgs { a with dynlibs := a.dynlibs.push p } rest
+  | "--plugin" :: p :: rest => parseArgs { a with plugins := a.plugins.push p } rest
+  | "--options" :: j :: rest =>
+    match Lean.Json.parse j >>= Lean.fromJson? (α := Lean.LeanOptions) with
+    | .ok _ => parseArgs { a with options := j } rest
+    | .error e => .error s!"bad --options ({e})"
   | "--src-root" :: p :: rest => parseArgs { a with srcRoots := a.srcRoots.push p } rest
   | "--skip-kernel-tc" :: rest => parseArgs { a with skipKernelTC := true } rest
   | "--interp" :: rest => parseArgs { a with interp := true } rest
@@ -81,6 +95,8 @@ def Args.toList (a : Args) : Array String := Id.run do
   let mut out := #["--serve"]
   for p in a.searchPath do out := out ++ #["--search-path", p.toString]
   for p in a.dynlibs do out := out ++ #["--dynlib", p.toString]
+  for p in a.plugins do out := out ++ #["--plugin", p.toString]
+  if a.options != "{}" then out := out ++ #["--options", a.options]
   for p in a.srcRoots do out := out ++ #["--src-root", p.toString]
   if a.skipKernelTC then out := out.push "--skip-kernel-tc"
   if a.interp then out := out.push "--interp"
@@ -151,6 +167,10 @@ def query (eng : Engine) : Req → IO Resp
   | .evalScratch t => return .scratch (← eng.evalScratch t)
   | r => return .error s!"not a query: {repr r}"
 
+/-- The project's options of `a` (`Args.options`, checked by `parseArgs`). -/
+def Args.leanOptions (a : Args) : Lean.LeanOptions :=
+  ((Lean.Json.parse a.options >>= Lean.fromJson?).toOption).getD {}
+
 /-- The worker's main loop: creates the embedded engine, says `hello` with `pid`, starts the
 50 ms poller and serves requests from stdin until EOF or `shutdown`; then calls `exit 0`. A
 request `extra` answers (`some`) runs on a thread of its own like a query: the caller's handler
@@ -160,7 +180,8 @@ partial def serve (a : Args) (pid : Nat) (exit : UInt8 → IO Unit)
   if (← IO.getEnv "IDEIL_FAULT") == some "worker-hang-hello" then
     IO.sleep (((← IO.getEnv "IDEIL_FAULT_HANG_MS").bind String.toNat?).getD 60000).toUInt32
   let eng ← Embedded.create a.goalTimeoutMs a.skipKernelTC (searchPath := a.searchPath)
-    (dynlibs := a.dynlibs) (srcRoots := a.srcRoots)
+    (dynlibs := a.dynlibs) (srcRoots := a.srcRoots) (options := a.leanOptions)
+    (plugins := a.plugins)
   Embedded.interpDisplay.set a.interp
   let o : Out := {
     lock := ← Std.Mutex.new ()
