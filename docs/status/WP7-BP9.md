@@ -51,3 +51,15 @@ are not moved here (BP13 moves them).
    OK, browser suite 6 failed, 98 passed, 100 skipped (the baseline BP2 and BP8 recorded).
 7. Fork: `feat/project-stats` merged into `sbs` (`24cb6242`, tree equal to the branch); pushed
    `feat/project-stats` and `sbs` to `origin` only. Pins not moved (BP13).
+8. Gate: `lake build --wfail` and the test executables; `bash scripts/qa.sh --quick` → QA PASS
+   (quick, 859 s; `gui-test-home` and `engine-unit` passed on retry under load). Main merged
+   (no conflicts; my package changes only this status file and the decision file); rebuilt with
+   `--wfail` including the test executables. The quick gate was not repeated (the merge touched
+   no file this package changed).
+9. Cleaned up: fork worktree `.worktrees/project-stats` removed (branch merged and pushed),
+   `/tmp/rok5-bp9`, `/tmp/noper5-bp9` removed. Left in `/tmp`: `/tmp/bp9-dbg/` (stats dump
+   scripts, extracted JSON) and `/tmp/bp9-*.log`.
+
+## Not run here (for the end batch)
+
+- `bash scripts/accept.sh`; anything visible on a site (the page is BP13's); the pins (BP13).
