@@ -311,6 +311,7 @@ pending	Web tab location	web-tabs
 pending	Status messages about IDEiL's own sites	web-tabs
 pending	Web tab links act only after a press in the page	web-tabs
 pending	Crash-recovery copies in the settings folder	recovery
+pending	Crash-recovery copies without a settings folder	recovery
 pending	Stderr logs	environment
 pending	A child's line over 16 MiB	arch-rt-proc
 pending	The terminal shows C1 controls	arch-term-ansi
@@ -343,6 +344,10 @@ pending	Math preview movement	math-editing
 pending	Manual source links	own-source-links
 pending	What a manual source link may open	own-source-links
 pending	Build identity	this-build
+pending	Search and picker inputs take the text as typed	find-in-files
+pending	Go to File: a query and Enter that come before the workspace scan	quick-open
+pending	Find in Files streams	find-in-files
+pending	Find in Files lists at most 20,000 hits	find-in-files
 # TR6 begin
 setting	~/.config/ideil/trust	env-files
 pending	Workspace trust	env-files

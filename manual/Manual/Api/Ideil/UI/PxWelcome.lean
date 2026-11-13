@@ -48,6 +48,10 @@ tag := "api-Ideil.UI.PxWelcome-defs"
 
 {apiDecl Ideil.UI.PxWelcome.area?}
 
+{apiDecl Ideil.UI.PxWelcome.placedFrom}
+
+{apiDecl Ideil.UI.PxWelcome.showsLogo}
+
 {apiDecl Ideil.UI.PxWelcome.placed}
 
 {apiDecl Ideil.UI.PxWelcome.iconOf}

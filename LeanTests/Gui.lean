@@ -83,6 +83,8 @@ import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
 import LeanTests.FindReferences
 import LeanTests.Wheel
+import LeanTests.DocsButton
+import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
 import LeanTests.R6B5aHit
@@ -575,9 +577,13 @@ def main : IO UInt32 := do
   ResizeScroll.run ck  -- the editor's scroll kept on a resize
   FindReferences.run ck  -- references wait for the checked file; the other built modules
   WheelTests.run ck  -- one size-aware wheel path for every surface
+  SearchScaleTests.run ck  -- search box and pickers at scale
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   -- TX9 end
+  -- FE14 begin
+  DocsButton.run ck  -- the activity bar's Documentation item
+  -- FE14 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

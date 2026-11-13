@@ -144,12 +144,19 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       let (sh', r) ← closeTerminal sh
       sh := sh'
       if let some (i, code) := r then sh := pushEvent sh (.app (.ptyExited i code))
-  -- find / replace in files on a job thread; a newer search stops the older one
+  -- find / replace in files on a job thread, its hits handed on in batches while it runs; a newer
+  -- search stops the older one
   | .searchFiles id root q =>
     Ideil.Project.Search.latest.set id
     let t ← IO.asTask (prio := .dedicated) do
       let live : IO Bool := return (← Ideil.Project.Search.latest.get) == id
-      let (hits, cut) ← Ideil.Project.Search.searchFiles root q (live := live)
+      -- the first batch waits (at most 100 ms) until a frame shows it, the rest go at once
+      let first ← IO.mkRef true
+      let emit (p : Ideil.Project.Search.Progress) : IO Unit := do
+        let e := Event.app (.searchBatch id p.hits p.upTo p.done p.total)
+        if ← first.modifyGet (fun b => (b, false)) then pushStreamedShown e else pushStreamed e
+      let (hits, cut) ←
+        Ideil.Project.Search.searchFiles root q (live := live) (emit := some emit) (traceId := id)
       return Event.app (.searchDone id hits cut)
     sh := { sh with jobs := sh.jobs.push t }
   | .countMentions root name excl msg =>

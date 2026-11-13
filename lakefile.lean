@@ -576,6 +576,9 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- FE15 begin
+  | SearchScaleTests SearchScale  -- search box and pickers at scale
+  -- FE15 end
   -- FE7 begin
   | SpawnClassTests SpawnClass  -- the classes of builds, workers and threads (`ideil-engine-test`)
   -- FE7 end
@@ -585,3 +588,6 @@ test_libs
   -- TX9 begin
   | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
   -- TX9 end
+  -- FE14 begin
+  | DocsButtonTests DocsButton  -- the activity bar's Documentation item
+  -- FE14 end

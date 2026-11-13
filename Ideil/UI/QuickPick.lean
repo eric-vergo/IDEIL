@@ -159,12 +159,9 @@ structure QuickPickState where
   gui : Bool := false
   /-- A title in place of the mode's (the Color Theme list). -/
   titleOverride? : Option String := none
-  /-- A Lean abbreviation is pending in the query: the codepoint index of its
-  `\` (the editor's `Ideil.Edit.Abbrev` rules; the query cursor is always at the end). -/
-  abbrevAt? : Option Nat := none
-  /-- The query as typed, with every abbreviation left as its `\` sequence, when an abbreviation
-  changed it (Find in Files turns `.*` on with what was typed, `t\d+`, not `t↓+`). -/
-  typed? : Option String := none
+  /-- Enter came in Go to File while the workspace scan was running and nothing matched yet: the
+  scan's answer opens the query's top match (`State.scanArrived`); typing clears it. -/
+  acceptOnScan : Bool := false
   /-- An Open Folder / Open File path prompt (`.input` mode) listing this directory
   (`State.pathPrompt`): its rows are `[Open this folder]` (folder kind), `..`, the entries. -/
   pathDir? : Option System.FilePath := none

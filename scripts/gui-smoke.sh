@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme a3_find a3_web d1_help"
+FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme a3_find a3_web d1_help docs_button"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -356,6 +356,17 @@ sideD1="$(python3 tests/gui/png_probe.py near "$out/d1_help_side.png" 140 40 100
 if pgrep -f "$tagD1" >/dev/null; then pkill -f "$tagD1"; echo "gui-smoke: FAIL (d1_help_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"help: blueprint on :$pD1a, manual on :$pD1b, manual page white $sideD1/1000 in d1_help_side.png"; rm -rf "$wD1"
 # D1 end
+;;
+docs_button)  # the activity bar's Documentation item by mouse
+# FE14 begin: tests/gui/docs_button_mouse.txt on ok.lean with IDEIL_DOCS at a copy of the fixture site standing in for
+# the manual: the item opens it in a web tab; a second press after a link and a switch to the Lean tab brings the
+# same tab forward on the page it showed. The trace must show one manual page load from the server.
+wDB="$(mktemp -d /tmp/ideil-docs-button.XXXXXX)"; cp -R tests/fixtures/web-site "$wDB/docs"
+rDB="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wDB/work" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_WEB_TRACE=1 IDEIL_DOCS=$wDB/docs" bash scripts/gui-drive.sh tests/gui/docs_button_mouse.txt tests/fixtures/ok.lean)" && ! echo "$rDB" | grep -q "^shot missing" && res="$res"$'\n'"$rDB" || { echo "$rDB"; grep -E 'expect failed' "$wDB/work/gui.log" | tail -3; echo "gui-smoke: FAIL (tests/gui/docs_button_mouse.txt)"; exit 1; }
+nDB="$(grep -cE "^web [0-9]+ show	1	http://127.0.0.1:[0-9]+/[0-9a-f]*/	" "$wDB/work/gui.log")"
+[ "$nDB" = 1 ] || { grep "^web " "$wDB/work/gui.log"; echo "gui-smoke: FAIL (docs_button_mouse: want one load of the manual's front page, got $nDB)"; exit 1; }
+res="$res"$'\n'"docs button: the manual opened and brought forward on its page"; rm -rf "$wDB"
+# FE14 end
 ;;
 t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)
 rT1b="$(bash tests/gui/t1b.sh "$out" "${1#t1b_}")" && res="$rT1b" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh ${1#t1b_})"; exit 1; }

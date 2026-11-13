@@ -13,12 +13,13 @@ import Ideil.UI.RunTreeOps  -- the inline name input
 `docs/decisions/WP5-V3-chrome.md`, "Activity bar" and "Side bar".
 
 **Activity bar** (VS Code's floating card, 44 wide): Explorer, Search, Source Control (badge: the
-changed files), Blueprint; the gear at the bottom. Codicons 24 in `activityBar.inactiveForeground`,
-the active view (Explorer while the side bar shows) in `activityBar.foreground` on
-`activityBar.activeBackground` (a rounded 32 square, the modern UI's active item). A press is an
-action (`actionAt?`): Explorer toggles the side bar, Search is Find in Files, Source Control opens
-the git menu (as a press on the status bar's branch), Blueprint is Blueprint: Open, the gear opens
-the `≡` menu (as a press on the command bar's `≡`).
+changed files), Blueprint, Documentation; the gear at the bottom. Codicons 24 in
+`activityBar.inactiveForeground`, the active view (Explorer while the side bar shows) in
+`activityBar.foreground` on `activityBar.activeBackground` (a rounded 32 square, the modern UI's
+active item). A press is an action (`actionAt?`): Explorer toggles the side bar, Search is Find in
+Files, Source Control opens the git menu (as a press on the status bar's branch), Blueprint is
+Blueprint: Open, Documentation is Help: Documentation (the manual's web tab, brought forward as it
+stands when one is open), the gear opens the Manage menu.
 
 **Side bar**: the 35 point title (`EXPLORER`, 11 points; New File / New Folder / Refresh on hover),
 then one 22 point row per row of the reducer's side bar (`Layout.pxSidebar` cut it to them): the
@@ -45,6 +46,9 @@ def cpNamespace : Nat := Codicon.cp "symbol-namespace"
 def cpFunction : Nat := Codicon.cp "symbol-method"
 /-- The code point of the `symbol-structure` codicon (an outline section). -/
 def cpSection : Nat := Codicon.cp "symbol-structure"
+/-- The code point of the `library` codicon (the activity bar's Documentation item; Blueprint has
+`book`). -/
+def cpLibrary : Nat := Codicon.cp "library"
 
 /-! ### Activity bar -/
 
@@ -58,6 +62,8 @@ inductive Item
   | scm
   /-- Blueprint: Blueprint: Open. -/
   | blueprint
+  /-- Documentation: Help: Documentation (the manual's web tab). -/
+  | docs
   /-- The gear at the bottom: the `≡` menu. -/
   | settings
 deriving Repr, BEq, Inhabited
@@ -66,18 +72,19 @@ deriving Repr, BEq, Inhabited
 def Item.key : Item → String
   | .explorer =>
     "explorer"
-      | .search => "search" | .scm => "scm" | .blueprint => "blueprint" | .settings => "settings"
+      | .search => "search" | .scm => "scm" | .blueprint => "blueprint" | .docs => "docs"
+      | .settings => "settings"
 
 /-- The code point of the item's codicon. -/
 def Item.icon : Item → Nat
   | .explorer => Codicon.files | .search => Codicon.search | .scm => Codicon.sourceControl
-  | .blueprint => Codicon.book | .settings => Codicon.gear
+  | .blueprint => Codicon.book | .docs => cpLibrary | .settings => Codicon.gear
 
 /-- The items and their 44 point boxes (the gear at the bottom). -/
 def items (p : PxLayout) : Array (Item × PxRect) :=
   let a := p.activity
   if a.isEmpty then #[] else
-  let top := [Item.explorer, .search, .scm, .blueprint].toArray.mapIdx fun k it =>
+  let top := [Item.explorer, .search, .scm, .blueprint, .docs].toArray.mapIdx fun k it =>
     (it, (⟨a.x, a.y + k * VsM.actItemH, a.w, VsM.actItemH⟩ : PxRect))
   top.push (.settings, ⟨a.x, a.y + a.h - min (a.y + a.h) VsM.actItemH, a.w, VsM.actItemH⟩)
 
@@ -560,10 +567,11 @@ def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout 
   | .explorer => return .cmd .toggleSidebar
   | .search => return .cmd .findInFiles
   | .blueprint => return .cmd .blueprintOpenWeb
+  | .docs => return .cmd .helpDocs
   | .scm => return match gitPt with | some (gx, gy) => .pressPt gx gy | none => .cmd .gitRefresh
   | .settings => return .cmd .manageMenu  -- a Manage menu beside the gear
 
-/-- The named targets: `activity:<explorer|search|scm|blueprint|settings>`, `side.title`,
+/-- The named targets: `activity:<explorer|search|scm|blueprint|docs|settings>`, `side.title`,
 `side.action:<newFile|newFolder|refresh>`, `tree:<row label>` (the shown rows; the root header as
 `tree:<NAME>`), `section:outline`, `outline:<symbol>`. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
