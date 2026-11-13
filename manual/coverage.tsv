@@ -448,6 +448,11 @@ pending	Generated blueprint site's dependency graph laid out when the site is ge
 pending	Generated blueprint site's API entries	blueprint-generated-site
 pending	Generated blueprint site's Project Stats headline	blueprint-generated-site
 # BP4b end
+# BP5 begin
+pending	Generated blueprint site's informal statements	blueprint-generated-site
+pending	Auto-blueprint extraction on the shared-runtime worker	arch-sites-autobp
+pending	Web tab's page declarations read again	blueprint-generated-site
+# BP5 end
 # LB3 begin
 command	libraryOpen	library
 command	libraryAccept	library
