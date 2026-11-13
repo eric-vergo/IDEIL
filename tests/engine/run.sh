@@ -11,8 +11,8 @@
 #   tests/engine/run.sh --serial   # one process, every section in order (the run before round 6 X3)
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the sections are lanes (`lane <name>` blocks: one
 # per fixture of the first loop, one per editor-feature mode, then rename, hovergoal, symbols, tokens,
-# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, and the external engine's beam436,
-# oldtclsp, oldtc48) run at once by scripts/par.py
+# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, plugins, runtime, and the external
+# engine's beam436, oldtclsp, oldtc48) run at once by scripts/par.py
 # (IDEIL_TEST_JOBS workers), each as `ENGINE_LANE=<name> tests/engine/run.sh` writing its own files into
 # .lake/engine-test-out (logs in its par/); then the lane `post` (checks that read other lanes' outputs).
 # The parent prints every lane's lines in lane order and the summed `engine tests: N passed, M failed`.
@@ -33,7 +33,8 @@ update=0; serial=0
 [ "${1:-}" = "--update" ] && update=1
 [ "${1:-}" = "--serial" ] && serial=1
 
-[ -n "${ENGINE_LANE:-}" ] || lake build ideil-engine ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine ideil-engine-test; exit 1; }
+# EN9: the shared-runtime worker too (ideil-engine-lib, ideil-engine-rt: the supervised engine's default)
+[ -n "${ENGINE_LANE:-}" ] || lake build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
 tbin="$root/.lake/build/bin/ideil-engine-test"
 fx="$here/fixtures"
@@ -47,6 +48,7 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # roun
   lanes+=(rename hovergoal symbols tokens status scratch misc lakeproj nested rok oldtc overflow watchdog)
   lanes+=(beam436 oldtclsp oldtc48)  # EN2: the external engine on lean-beam and on older toolchains
   lanes+=(oldtc43)  # EN3: a server that lacks a request (4.3.0 has no rename)
+  lanes+=(plugins runtime)  # EN9: Lake's plugins in the shared-runtime worker; its check and fallback
   for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
   python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,beam436,oldtclsp,oldtc48,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
   lanes+=(post)  # the checks on other lanes' outputs, after them
@@ -696,6 +698,81 @@ else
   sed 's/^/    /' "$hc.err"
 fi
 fi  # lakeproj
+
+# EN9 begin
+if lane plugins; then  # EN9 lane: Lake's plugins in the shared-runtime worker (tests/fixtures/pluginproj)
+# `Plug` is precompiled: `lake setup-file` lists its library as a plugin for Native.lean and Crash.lean. The
+# default worker loads it and runs `#plug_mode` natively ("native 42", as `lean --plugin` does); the built-in
+# engine interprets the library and stops where the C-only function is called (as `lean` without the plugin
+# does). A crash in the plugin ends that file's worker only: the supervisor reports it and exits normally.
+# These two lanes are about the default worker: they clear IDEIL_WORKER_RUNTIME, so a run of the suite on
+# the fallback (IDEIL_WORKER_RUNTIME=builtin) still checks the default here.
+pp="$(cd "$(mktemp -d /tmp/ideil-en9-plug.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/pluginproj/." "$pp/proj"
+(cd "$pp/proj" && lake build && lake setup-file Native.lean) >"$out/pluginproj-build.log" 2>&1
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" >"$out/plugin-native.diags" 2>"$out/plugin-native.err"
+if grep -qx '3:1-3:11 info: native 42' "$out/plugin-native.diags"; then pass=$((pass+1)); else
+  fail=$((fail+1)); echo "FAIL plugins: the default worker runs the plugin natively"
+  sed 's/^/    /' "$out/plugin-native.diags" "$out/plugin-native.err" | head -8; fi
+IDEIL_WORKER_RUNTIME=builtin "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" \
+  >"$out/plugin-builtin.diags" 2>"$out/plugin-builtin.err"
+if grep -q "Could not find native implementation of external declaration 'nativeAnswer'" "$out/plugin-builtin.err"; then
+  pass=$((pass+1)); else
+  fail=$((fail+1)); echo "FAIL plugins: the built-in engine interprets the library"
+  sed 's/^/    /' "$out/plugin-builtin.diags" "$out/plugin-builtin.err" | head -8; fi
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Crash.lean" >"$out/plugin-crash.diags" 2>"$out/plugin-crash.err"
+rc=$?
+if [ $rc -eq 2 ] && grep -q '^engine error: worker exited (exit code 139)' "$out/plugin-crash.err"; then
+  pass=$((pass+1)); else
+  fail=$((fail+1)); echo "FAIL plugins: a crash in a plugin ends the worker, not the supervisor (exit $rc)"
+  sed 's/^/    /' "$out/plugin-crash.err" | head -5; fi
+rm -rf "$pp"
+fi  # plugins
+
+if lane runtime; then  # EN9 lane: the runtime check against stand-in toolchain folders
+# A stand-in toolchain is a folder of links to the suite's toolchain (which is only read), with one runtime
+# library left out (`missing`) or another library in its place (`swapped`). With LEAN_SYSROOT at it, the
+# supervised engine falls back to the built-in engine, says so once (`engine note:`: the toolchain, what is
+# wrong, what is lost) and reports the same diagnostics; `--runtime-check` names the problem and exits 1.
+real="${IDEIL_SUITE_TOOLCHAIN_DIR:-$(lean --print-prefix)}"
+st="$(cd "$(mktemp -d /tmp/ideil-en9-rt.XXXXXX)" && pwd -P)"
+# standin DIR MODE: the stand-in toolchain at DIR (MODE missing or swapped).
+standin() {
+  mkdir -p "$1/lib/lean"
+  for e in "$real"/*; do [ "$(basename "$e")" = lib ] || ln -s "$e" "$1/"; done
+  for e in "$real"/lib/*; do [ "$(basename "$e")" = lean ] || ln -s "$e" "$1/lib/"; done
+  for e in "$real"/lib/lean/*; do ln -s "$e" "$1/lib/lean/"; done
+  case "$2" in
+    missing) rm "$1/lib/lean/libleanshared_2.dylib" ;;
+    swapped) rm "$1/lib/lean/libLake_shared.dylib"; ln -s "$real/lib/lean/libInit_shared.dylib" "$1/lib/lean/libLake_shared.dylib" ;;
+  esac
+}
+mkdir -p "$st/loose"; cp "$root/tests/fixtures/type_error.lean" "$st/loose/"
+env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" >"$out/rt-default.diags" 2>"$out/rt-default.err"
+"$bin" --runtime-check >"$out/rt-check.out" 2>&1; rc=$?
+if [ $rc -eq 0 ] && head -1 "$out/rt-check.out" | grep -q '^verdict=ok hashed=true' \
+    && sed -n 2p "$out/rt-check.out" | grep -q '^verdict=ok hashed=false' && ! grep -q 'engine note' "$out/rt-default.err"; then
+  pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL runtime: the installed toolchain passes, once"; sed 's/^/    /' "$out/rt-check.out" "$out/rt-default.err"; fi
+for mode in missing swapped; do
+  standin "$st/$mode" "$mode"
+  case "$mode" in
+    missing) want="the runtime library libleanshared_2.dylib is missing" ;;
+    swapped) want="the runtime library libLake_shared.dylib is not the one IDEiL was built with" ;;
+  esac
+  env -u IDEIL_WORKER_RUNTIME LEAN_SYSROOT="$st/$mode" "$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" \
+    >"$out/rt-$mode.diags" 2>"$out/rt-$mode.err"
+  if grep -qF "engine note: leanprover/lean4:v4.35.0 ($st/$mode/lib/lean): $want" "$out/rt-$mode.err" \
+      && grep -qF "using IDEiL's built-in engine: Lake's plugins are not loaded" "$out/rt-$mode.err" \
+      && [ -s "$out/rt-$mode.diags" ] && cmp -s "$out/rt-default.diags" "$out/rt-$mode.diags"; then
+    pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL runtime $mode: the built-in engine, the message, the same diagnostics"
+    sed 's/^/    /' "$out/rt-$mode.err" | head -5; fi
+  "$bin" --runtime-check "$st/$mode/lib/lean" >"$out/rt-check-$mode.out" 2>&1; rc=$?
+  if [ $rc -eq 1 ] && grep -qF "$want" "$out/rt-check-$mode.out"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL runtime --runtime-check $mode (exit $rc)"; sed 's/^/    /' "$out/rt-check-$mode.out"; fi
+done
+rm -rf "$st"
+fi  # runtime
+# EN9 end
 
 if lane overflow; then  # round 6 X3 lane
 # F-2 (QA6-215): a stack overflow in the worker is named as such (not by a backtrace frame)

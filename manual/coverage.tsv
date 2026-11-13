@@ -371,6 +371,9 @@ pending	Lake lookup reused across a project's files	arch-engine-start
 # EN5b end
 # EN7 begin
 pending	The engines elaborate a project file with what `lake setup-file` reports	arch-engine-start
+pending	The supervised engine's worker runs on the installed Lean toolchain's shared runtime	arch-engine-shared-runtime
+pending	Before the first shared-runtime worker starts	arch-engine-shared-runtime
+pending	A crash in a plugin ends that file's worker only	arch-engine-shared-runtime
 # EN7 end
 # EN6 begin
 command	showEngineWorkers	engine-workers

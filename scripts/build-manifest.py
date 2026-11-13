@@ -9,7 +9,8 @@ docs/research/round7/DOCS-CODE-PROVENANCE-BUILDS.md):
 
   * BUILD-INPUTS.json: the flavour (product or test), the source (commit, tree, dirty flag, the
     hash of src/MANIFEST's entry lines, where the manual's Source links point), the Lean toolchain
-    with the hashes of its key files, the vendored dependencies, raylib (version and hashes, as
+    with the hashes of its key files (among them the runtime libraries the shared-runtime worker
+    loads, `RUNTIME_LIBS`), the vendored dependencies, raylib (version and hashes, as
     pinned in lakefile.lean `raylibPin`), the C compiler, the linkers and the SDK, the build
     settings, and the host (for information). The build identity names its hash
     (`inputs <12 hex>`, scripts/identity.sh).
@@ -59,6 +60,11 @@ SKIP_PREFIXES = ("Contents/_CodeSignature/", "Contents/Resources/docs/html-multi
 OUTPUTS_NAME = "Contents/Resources/BUILD-OUTPUTS.json"
 INPUTS_NAME = "Contents/Resources/BUILD-INPUTS.json"
 MANUAL = "Contents/Resources/docs/html-multi"
+# The toolchain's runtime libraries the shared-runtime worker loads (Ideil.Engine.RuntimePins.libNames,
+# whose hashes are compiled into the app): recorded with the toolchain's key files.
+RUNTIME_LIBS = tuple("lib/lean/" + n for n in ("libleanshared.dylib", "libleanshared_1.dylib",
+                                               "libleanshared_2.dylib", "libInit_shared.dylib",
+                                               "libLake_shared.dylib"))
 NORMALISATION = ("Mach-O files: the bytes before the code signature, with LC_CODE_SIGNATURE's "
                  "dataoff and datasize and __LINKEDIT's vmsize and filesize set to zero, and the "
                  "240 bytes after @ideil-identity@ set to '#'; other files as shipped")
@@ -205,7 +211,7 @@ def inputs(args):
     toolchain = open(os.path.join(ROOT, "lean-toolchain"), encoding="utf-8").read().strip()
     tc_files = {f: sha256_file(os.path.join(tc, f)) for f in
                 ("bin/lean", "bin/lake", "bin/clang", "bin/ld64.lld", "lib/lean/libleanrt.a",
-                 "include/lean/lean.h") if tc and os.path.exists(os.path.join(tc, f))}
+                 "include/lean/lean.h") + RUNTIME_LIBS if tc and os.path.exists(os.path.join(tc, f))}
     vendored = {}
     l4l = os.path.join(ROOT, "vendor", "lean4lean")
     vendored["lean4lean"] = {"commit": run(["git", "-C", l4l, "rev-parse", "HEAD"]),
