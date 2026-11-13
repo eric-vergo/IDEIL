@@ -176,6 +176,15 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   FramePace.run ck
   FrameTraceTests.run ck
   SmoothScrollTests.run ck
+  -- the code those touch: the hit path and frame digests, resizes, menus, sessions, pane sizes
+  R6B5aHit.run ck
+  ResizeScroll.run ck
+  PxEmbed.run ck
+  M3Menus.run ck
+  W2Session.run ck
+  SessionPoints.run ck
+  V5Polish.run ck
+  V7Polish.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
