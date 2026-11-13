@@ -1387,10 +1387,11 @@ file := "Test-suites-and-harness"
 : `tests/gui/nodeview_flow.py` (code)
 
   Fill in `tests/gui/t1b_web_nodeview.txt` for one built blueprint site (`tests/gui/t1b.sh` flow
-  `nodeview`): picks a node with both columns and a Lean-only node from the site's node views. Why
-  not Lean: Python because it reads the site's JSON and rewrites a text template with the standard
-  library, from the shell runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`,
-  `declaring_files`, `layout`, `main`.
+  `nodeview`): picks a node with both columns and a Lean-only node from the site's node views, and
+  keeps the Axioms-row steps when the chosen view has that row. Why not Lean: Python because it
+  reads the site's JSON and rewrites a text template with the standard library, from the shell
+  runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`, `declaring_files`, `layout`,
+  `main`.
 
 : `tests/gui/t1b.sh` (code)
 
