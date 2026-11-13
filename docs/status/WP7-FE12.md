@@ -40,7 +40,9 @@ Model: Opus. Spec: `docs/PLAN-7.md` §3.1 FE12, `docs/research/round7/VSCODE-PAR
 The feel runner (`docs/qa/round8/feel-baseline/run.sh`, this branch's copy, under the timing lock) on big5k, 18 point
 rows, at 1 pixel a point; "before" is main `378e6eaa` built in a scratch worktree, "after" this branch. Load average
 14 to 27 (about twenty agents; this package's own `qa.sh --quick` was running beside the "after" run), so the frame
-rates are only indicative; the end batch measures on a quiet machine.
+rates are only indicative; the end batch measures on a quiet machine. Traces and figures:
+`docs/qa/round8/pixel-scroll/before/`, `docs/qa/round8/pixel-scroll/after/` ("frames that moved the text": main
+frames whose scroll position, `sp` or `sl` × the row height, changed from the frame before).
 
 | Scenario | | events posted / delivered | travel pt | pt per step | frames that moved the text | largest step |
 |---|---|---|---|---|---|---|
