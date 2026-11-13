@@ -49,6 +49,10 @@ import Manual.Api.Ideil.UI.MenuTree
 import Manual.Api.Ideil.UI.Nav
 import Manual.Api.Ideil.UI.Outline
 import Manual.Api.Ideil.UI.OutlineLean
+import Manual.Api.Ideil.UI.Paint.Decode
+import Manual.Api.Ideil.UI.Paint.Pairs
+import Manual.Api.Ideil.UI.Paint.Probe
+import Manual.Api.Ideil.UI.Paint.Types
 import Manual.Api.Ideil.UI.Panel
 import Manual.Api.Ideil.UI.PickKind
 import Manual.Api.Ideil.UI.PxChrome
@@ -155,6 +159,7 @@ import Manual.Api.Ideil.UI.State.TabStrip
 import Manual.Api.Ideil.UI.Terminal
 import Manual.Api.Ideil.UI.Theme
 import Manual.Api.Ideil.UI.ThemeEditor
+import Manual.Api.Ideil.UI.ThemePalette
 import Manual.Api.Ideil.UI.ThemeRecipe
 import Manual.Api.Ideil.UI.ThemeRules
 import Manual.Api.Ideil.UI.ThemeSlot
@@ -248,6 +253,10 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Nav"}[`Ideil.UI.Nav`] — Navigation stack and navigation answers
 * {ref "api-Ideil.UI.Outline"}[`Ideil.UI.Outline`] — Outline of a file without an engine
 * {ref "api-Ideil.UI.OutlineLean"}[`Ideil.UI.OutlineLean`] — Syntactic Lean outline
+* {ref "api-Ideil.UI.Paint.Decode"}[`Ideil.UI.Paint.Decode`] — Paint provenance: the decode
+* {ref "api-Ideil.UI.Paint.Pairs"}[`Ideil.UI.Paint.Pairs`] — Paint provenance: the pairs
+* {ref "api-Ideil.UI.Paint.Probe"}[`Ideil.UI.Paint.Probe`] — Paint provenance: the probe specs
+* {ref "api-Ideil.UI.Paint.Types"}[`Ideil.UI.Paint.Types`] — Paint provenance: the types
 * {ref "api-Ideil.UI.Panel"}[`Ideil.UI.Panel`] — Bottom panel with tabs
 * {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds (Open Folder, Open File)
 * {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome: the status bar and the frame's
@@ -371,6 +380,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Terminal"}[`Ideil.UI.Terminal`] — Integrated terminal: state and drawing
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
 * {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme editor tab
+* {ref "api-Ideil.UI.ThemePalette"}[`Ideil.UI.ThemePalette`] — The GUI's palette from the theme
 * {ref "api-Ideil.UI.ThemeRecipe"}[`Ideil.UI.ThemeRecipe`] — Theme recipes
 * {ref "api-Ideil.UI.ThemeRules"}[`Ideil.UI.ThemeRules`] — Theme rules
 * {ref "api-Ideil.UI.ThemeSlot"}[`Ideil.UI.ThemeSlot`] — Theme slots
@@ -490,6 +500,14 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Outline}
 
 {include 1 Manual.Api.Ideil.UI.OutlineLean}
+
+{include 1 Manual.Api.Ideil.UI.Paint.Decode}
+
+{include 1 Manual.Api.Ideil.UI.Paint.Pairs}
+
+{include 1 Manual.Api.Ideil.UI.Paint.Probe}
+
+{include 1 Manual.Api.Ideil.UI.Paint.Types}
 
 {include 1 Manual.Api.Ideil.UI.Panel}
 
@@ -702,6 +720,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Theme}
 
 {include 1 Manual.Api.Ideil.UI.ThemeEditor}
+
+{include 1 Manual.Api.Ideil.UI.ThemePalette}
 
 {include 1 Manual.Api.Ideil.UI.ThemeRecipe}
 

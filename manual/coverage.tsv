@@ -308,6 +308,7 @@ pending	Blueprint: Reveal in Blueprint	blueprint-navigation
 pending	Jumps from the page	blueprint-navigation
 pending	Dependency graph node view	blueprint-navigation
 pending	Blueprint sites' status colours	blueprint-navigation
+pending	Blueprint sites' Project Stats page	blueprint-stats
 pending	Web tab location	web-tabs
 pending	Open in Scratchpad from a bundled book	scratchpad
 pending	Status messages about IDEiL's own sites	web-tabs
@@ -391,6 +392,9 @@ pending	Theme recipes: seeds, the 188-slot rule table	arch-ui-themes-recipes
 # TH13 begin
 pending	Theme designer's sample scenes	arch-ui-themes-scenes
 # TH13 end
+# TH14 begin
+pending	Theme designer's paint provenance	arch-ui-themes-provenance
+# TH14 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp
@@ -412,3 +416,6 @@ pending	Two builds of one tree	arch-gui-launch
 pending	Terminal layout on the GUI's split views	arch-ui-views-layout
 pending	Sessions in points	sessions
 # FE10 end
+# PV3 begin
+pending	Build manifests in every bundle	arch-gui-launch
+# PV3 end

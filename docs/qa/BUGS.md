@@ -880,6 +880,14 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TH3-01 | P3 | **open (for the slot metadata, `Ideil/UI/ThemeSlot.lean`, and the Check page)**. The two shadows `chrome.scrollbarShadow` and `chrome.widgetShadow` are declared as marks on the editor (3:1), but a shadow lies on the background's dark side, where nothing reaches 3:1 below a dark background: every dark theme, IDEiL Dark included, shows them as contrast failures | `ThemeRules.failures ThemeSpec.ideilDark` | no failure for a shadow (a shadow is not a mark that has to be read), or a declared pair that can be met | `chrome.scrollbarShadow on editor.text 1.12 < 3`, `chrome.widgetShadow on editor.text 1.12 < 3` (IDEiL Light: 1.03) | `LeanTests/ThRecipe.lean` (`shadows`, listed and left out of the zero-failure check) |
 <!-- TH3 end -->
+<!-- TH14 begin -->
+
+## Round 7: paint provenance (TH14)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH14-01 | P2 | **fixed (TH14: `Ideil/UI/View/Editor.lean`, the information recolour by provenance)**. Under an information diagnostic, a token whose colour equals the editor text's (a theme that colours `#eval` or keywords like the text, or an imported VS Code theme that does) lost its colour to the information colour, because the recolour compared the cell's colour with the editor text's instead of asking whether a token had set it | Dark 2026 with `token.hashCommand` set to `editor.text`'s colour; the theme designer's workbench scene; the `#eval` under its information diagnostic | `#eval` keeps the command keyword's colour, as it does with any other colour | `#eval` drawn in the information colour (`#59A4F9`) | `ThProv: TH14: a keyword coloured as the editor text keeps its colour under an information diagnostic` fails on the parent `a48e9fd4`, passes on the branch; every preset's frames unchanged (`tests/th/frame-digests.txt`, 300 frames) |
+<!-- TH14 end -->
 
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)
@@ -897,6 +905,13 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TR901 | P2 | **fixed (TR9: `Ideil.Rt.TestHooks`, the product roots `ProductMain.lean`, `IdeilGui/ProductMain.lean`, `c/ideil_gui_nohooks.c`; SECURITY S-12)**. The shipped app and terminal editor honoured the test hooks: a step script (`IDEIL_GUI_SCRIPT`), injected input (`IDEIL_GUI_INJECT`), the program that receives every URL IDEiL opens (`IDEIL_OPEN_URL`), the terminal panel's program (`IDEIL_SHELL`), shots and a timed close, background instances and `IDEIL_TRUST=off` | `bash scripts/product-check.sh static <the bundle's IDEiL and ideil>` | no hook variable named in the shipped binaries, no test object linked; a launch with every hook set honours none | on `f9f78c30` the binaries `bundle-app.sh` shipped (`.lake/build/bin/ideil-gui`, `ideil`) name 19 hook variables and link the test objects | `product-check.sh static` FAIL on the parent's binaries, PASS on `ideil-product`, `ideil-gui-product` and the product bundle; `product-check.sh launch` PASS on the product bundle, `--control` PASS on the test bundle; `LeanTests/ProductBuild.lean` |
 <!-- TR9 end -->
+<!-- PV3 begin -->
+## Round 7: PV3 (build manifests)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-PV301 | P3 | **fixed (PV3: `scripts/identity.sh` `dirty`)**. A bundle built with an untracked file among the shipped source (a new `Ideil/*.lean` not yet added) named a clean commit in its identity, though no commit holds that file | in a clone, add `Ideil/Planted.lean` untracked, then `bash scripts/identity.sh source <dir>` | `commit <c>-dirty` (the file ships, so the tree is not the commit's) | `commit <c>`, no `-dirty`: only tracked changes counted | `tests/build/provenance.sh` "an untracked shipped file: the identity says -dirty" (fails on `b4b995e6`'s `identity.sh`) |
+<!-- PV3 end -->
 
 <!-- TH4 begin -->
 ## Round 7: the recipe in theme.conf (TH4)
