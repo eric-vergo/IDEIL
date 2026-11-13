@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Manual.Api.Ideil.UI.AppMsg
+import Manual.Api.Ideil.UI.BackupText
 import Manual.Api.Ideil.UI.BlueprintFresh
 import Manual.Api.Ideil.UI.BuildPanel
 import Manual.Api.Ideil.UI.CellFind
@@ -95,6 +96,7 @@ import Manual.Api.Ideil.UI.Reduce
 import Manual.Api.Ideil.UI.RowScroll
 import Manual.Api.Ideil.UI.Run
 import Manual.Api.Ideil.UI.RunAutoBlueprint
+import Manual.Api.Ideil.UI.RunBackup
 import Manual.Api.Ideil.UI.RunBlueprint
 import Manual.Api.Ideil.UI.RunBlueprintFresh
 import Manual.Api.Ideil.UI.RunBounds
@@ -227,6 +229,7 @@ The UI layer: the UI core: state, reducer, commands, key maps, views, pixel chro
 modules, with the title of each module's docstring:
 
 * {ref "api-Ideil.UI.AppMsg"}[`Ideil.UI.AppMsg`] — Async shell answers
+* {ref "api-Ideil.UI.BackupText"}[`Ideil.UI.BackupText`] — Recovery copy text
 * {ref "api-Ideil.UI.BlueprintFresh"}[`Ideil.UI.BlueprintFresh`] — Blueprint freshness: the
   reducer's data
 * {ref "api-Ideil.UI.BuildPanel"}[`Ideil.UI.BuildPanel`] — Build panel
@@ -330,6 +333,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.RowScroll"}[`Ideil.UI.RowScroll`] — Scroll positions by points over rows
 * {ref "api-Ideil.UI.Run"}[`Ideil.UI.Run`] — Running a command
 * {ref "api-Ideil.UI.RunAutoBlueprint"}[`Ideil.UI.RunAutoBlueprint`] — Blueprint: Extract from Code
+* {ref "api-Ideil.UI.RunBackup"}[`Ideil.UI.RunBackup`] — Restoring unsaved buffers, and quitting
+  without the save prompt
 * {ref "api-Ideil.UI.RunBlueprint"}[`Ideil.UI.RunBlueprint`] — Blueprint build, serve and cancel
 * {ref "api-Ideil.UI.RunBlueprintFresh"}[`Ideil.UI.RunBlueprintFresh`] — Blueprint freshness in the
   reducer
@@ -478,6 +483,8 @@ modules, with the title of each module's docstring:
   distance
 
 {include 1 Manual.Api.Ideil.UI.AppMsg}
+
+{include 1 Manual.Api.Ideil.UI.BackupText}
 
 {include 1 Manual.Api.Ideil.UI.BlueprintFresh}
 
@@ -658,6 +665,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Run}
 
 {include 1 Manual.Api.Ideil.UI.RunAutoBlueprint}
+
+{include 1 Manual.Api.Ideil.UI.RunBackup}
 
 {include 1 Manual.Api.Ideil.UI.RunBlueprint}
 

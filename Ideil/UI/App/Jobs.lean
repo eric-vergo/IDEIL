@@ -114,9 +114,11 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- "File: Restore from Recovery Copy"
   | .readRecovery p =>
     waitRecoveryWrites  -- (a copy a task is writing is read once written)
+    -- the copy's text, when it reads as a copy (`Backup.decode`)
     let text ← match ← Ideil.Project.Recovery.path? p with
       | some rp => if ← Ideil.Rt.IO.fileExists rp then
-          (try some <$> Ideil.Rt.IO.readFile rp catch _ => pure none) else pure none
+          (try pure ((Backup.decode (← Ideil.Rt.IO.readBytes rp)).toOption.map (·.text))
+           catch _ => pure none) else pure none
       | none => pure none
     let t : Task (Except IO.Error Event) := .pure (.ok (Event.app (.recoveryLoaded p text)))
     sh := { sh with jobs := sh.jobs.push t }
@@ -325,6 +327,15 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let why ← Ideil.Project.Session.takeIgnored
     unless why.isEmpty do sh := pushEvent sh (.app (.sessionIgnored why))
     sh := pushEvent sh (.app (.sessionLoaded root sess? n))
+  -- the recovery copies of a new root (read in a task: there may be many and large ones)
+  | .loadBackups root =>
+    unless ← recoveryOff do
+      let t ← IO.asTask do
+        let canon ← if root.toString.isEmpty then pure ""
+          else Ideil.Project.ConfigDir.canonical root.toString
+        let (items, bad) ← Ideil.Project.Recovery.loadFor canon
+        return Event.app (.backupsLoaded root items bad)
+      sh := { sh with jobs := sh.jobs.push t }
   | .saveSession sess =>
     let (ok, f) ← Ideil.Project.Session.save sess
     sh := pushEvent sh (.app (.sessionSaved ok f))

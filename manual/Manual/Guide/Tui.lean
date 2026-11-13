@@ -138,7 +138,8 @@ after another program wrote to the terminal, say — {kbd}[Ctrl-L] ({cmd}[Redraw
 again from scratch.
 
 If IDEiL is stopped by a signal (a closed terminal window, `kill`), it restores the terminal's modes
-and writes the recovery copies of unsaved files first (see {ref "recovery"}[Crash Recovery]).
+and writes the recovery copies of unsaved files first (see
+{ref "recovery"}[Recovery of Unsaved Changes]).
 
 # The Terminal's Menus
 %%%

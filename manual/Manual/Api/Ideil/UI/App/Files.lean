@@ -24,6 +24,15 @@ shortTitle := "UI.App.Files"
 
 {apiModule Ideil.UI.App.Files}
 
+# Types
+%%%
+tag := "api-Ideil.UI.App.Files-types"
+%%%
+
+{apiDecl Ideil.UI.CopySource}
+
+{apiDecl Ideil.UI.WantedCopy}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.App.Files-defs"
@@ -37,6 +46,8 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.waitRecoveryWrites}
 
+{apiDecl Ideil.UI.writeCopyLater}
+
 {apiDecl Ideil.UI.writeRecoveryLater}
 
 {apiDecl Ideil.UI.dropRecoveryOf}
@@ -49,9 +60,19 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.openMessage}
 
+{apiDecl Ideil.UI.recoveryOff}
+
+{apiDecl Ideil.UI.copyRoot}
+
+{apiDecl Ideil.UI.wantedCopies}
+
+{apiDecl Ideil.UI.unsavedKey}
+
 {apiDecl Ideil.UI.clearRecovery}
 
 {apiDecl Ideil.UI.syncRecovery}
+
+{apiDecl Ideil.UI.scheduleRecovery}
 
 {apiDecl Ideil.UI.checkDisk}
 

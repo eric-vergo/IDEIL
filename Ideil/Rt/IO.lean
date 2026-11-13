@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Rt.Signal
+import Ideil.Rt.TestHooks
 
 /-!
 # `Ideil.Rt.IO`: files, directories, processes and the clock over POSIX
@@ -331,6 +332,43 @@ partial def removeAll (p : System.FilePath) : IO Unit := do
 /-- Rename `src` to `dst`. -/
 def rename (src dst : System.FilePath) : IO Unit :=
   discard <| sysRename src.toString dst.toString
+
+/-- `c/ideil_flush.c`: flush the file of descriptor `fd` to the disk itself (`fcntl(F_FULLFSYNC)` on
+macOS, where `fsync` alone leaves the data in the drive's cache; `fsync` on a file system without
+it). On a folder's descriptor this flushes its entries (a rename into it). -/
+@[extern "ideil_fd_flush_to_disk"] opaque sysFlushToDisk (fd : UInt64) : IO Unit
+
+/-- Flush `f`'s file (or, for a folder, its entries) to the disk itself (`sysFlushToDisk`). -/
+def Fd.flushToDisk (f : Fd) : IO Unit := sysFlushToDisk f.fd
+
+/-- `flushToDisk`, or the test's stand-in (`TestHooks.durableStandIn`) called first with the step's
+name (`"data"`: the file, `"dir"`: the folder's entry), which may throw to stand for a failure
+there. -/
+def flushStep (f : Fd) (step : String) : IO Unit := do
+  if let some k ← TestHooks.durableStandIn.get then k step
+  f.flushToDisk
+
+/-- The temporary name `writeDurable` writes `p`'s new contents under, beside it. -/
+def durableTemp (p : System.FilePath) : System.FilePath := p.toString ++ ".tmp"
+
+/-- Write `b` to `p` for this user only so that, once this returns, `p` holds either its old
+contents or all of `b`, also after a power cut: `b` is written to `durableTemp p` (created with
+mode 0600, never through a symbolic link), flushed to the disk itself (`flushToDisk`), renamed over
+`p`, and the folder's entry flushed. On a failure the temporary file is removed and `p` keeps its
+old contents. -/
+def writeDurable (p : System.FilePath) (b : ByteArray) : IO Unit := do
+  let tmp := durableTemp p
+  try
+    withFd (Fd.openPrivate tmp) fun f => do
+      f.writeAll b
+      flushStep f "data"
+    if let some k ← TestHooks.durableStandIn.get then k "rename"
+    rename tmp p
+  catch e =>
+    try discard <| sysUnlink tmp.toString catch _ => pure ()
+    throw e
+  let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
+  withFd (Fd.openRead dir) (flushStep · "dir")
 
 /-! ## Environment and temp dirs -/
 

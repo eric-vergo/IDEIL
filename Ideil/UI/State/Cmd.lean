@@ -99,6 +99,9 @@ inductive AppJob where
   /-- Read the session of `root` and drop its missing files (synchronous; answer:
   `AppMsg.sessionLoaded`, after `AppMsg.sessionIgnored` when the file was not used). -/
   | loadSession (root : System.FilePath)
+  /-- Read the recovery copies of `root` and their files as on disk now (answer:
+  `AppMsg.backupsLoaded`). -/
+  | loadBackups (root : System.FilePath)
   /-- Write the session file of `sess.root` (synchronous, so the save before a
   quit lands; answer: `AppMsg.sessionSaved`). -/
   | saveSession (sess : Session)

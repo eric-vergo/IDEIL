@@ -597,6 +597,46 @@ def recovery_path(path, env=None):
     return os.path.join(d, "%016x-%s" % (h, name))
 
 
+COPY_MAGIC = "IDEiL recovery copy 1"
+
+
+def read_copy(copy):
+    """A recovery copy's header (a dict of its `key = value` lines) and text (Ideil.UI.Backup), or
+    None when `copy` is missing or is not a copy."""
+    try:
+        with open(copy, "rb") as f:
+            raw = f.read()
+    except OSError:
+        return None
+    end = raw.find(b"\n\n")
+    if end < 0:
+        return None
+    lines = raw[:end].decode("utf-8").split("\n")
+    if lines[0] != COPY_MAGIC:
+        return None
+    head = dict(l.split(" = ", 1) if " = " in l else (l.rstrip(" ="), "") for l in lines[1:])
+    return head, raw[end + 2:].decode("utf-8")
+
+
+def copy_text(copy):
+    """The text of the recovery copy `copy` (`read_copy`), or None."""
+    r = read_copy(copy)
+    return r[1] if r else None
+
+
+def make_copy(kind, path, root, text, time_s=None, mtime=None, tab=(0, 0), cursor=(0, 0)):
+    """The bytes of a recovery copy as IDEiL writes one (Ideil.UI.Backup.encode)."""
+    head = [COPY_MAGIC, "kind = %s" % kind]
+    if path:
+        head.append("path = %s" % path)
+    m = "none" if mtime is None else "%d %d" % mtime
+    data = text.encode("utf-8")
+    head += ["root = %s" % root, "time = %d" % int(time_s if time_s is not None else time.time()),
+             "mtime = %s" % m, "tab = %d %d" % tab, "cursor = %d %d" % cursor,
+             "bytes = %d" % len(data)]
+    return ("\n".join(head) + "\n\n").encode("utf-8") + data
+
+
 class ScenarioError(AssertionError):
     pass
 

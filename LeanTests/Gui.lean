@@ -77,6 +77,7 @@ import LeanTests.ServeHardening
 import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
+import LeanTests.HotExit
 import LeanTests.WorkspaceTrust
 import LeanTests.WebJumpTrust
 import LeanTests.TrustPrompt
@@ -217,6 +218,8 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TH7 end
   return none
 
+-- one `do` block of every module's run: deeper than the default limit
+set_option maxRecDepth 1024 in
 /-- Runs every check of the GUI test binary and prints the totals. -/
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
@@ -226,6 +229,14 @@ def main : IO UInt32 := do
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
+  -- TR15 begin
+  -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
+  if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
+    LeanTests.HotExit.run ck
+    let res ← r.get
+    IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  -- TR15 end
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
@@ -676,6 +687,9 @@ def main : IO UInt32 := do
   -- TR4 begin
   LocalHardening.run ck  -- a child's long line, an LSP header, controls, recovery copies, the build
   -- TR4 end
+  -- TR15 begin
+  LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
+  -- TR15 end
   -- TR6 begin
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
   -- TR6 end

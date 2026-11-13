@@ -33,7 +33,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness_py import App, ROOT, SCRATCH_HOME, recovery_path  # noqa: E402
+from harness_py import App, ROOT, SCRATCH_HOME, copy_text, recovery_path  # noqa: E402
 
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 LEAVE_ALT = b"\x1b[?1049l"
@@ -110,7 +110,7 @@ class CrashTest(unittest.TestCase):
     def check_signal(self, sig):
         """Edit a file without saving, send the app `sig`, and check that it dies with the tty
         restored, the recovery copy written in the settings folder (0600, nothing beside the
-        file), the file untouched and the copy reported on the next open.
+        file), the file untouched and the unsaved text restored by the next start.
         """
         proj = os.path.join(self.tmp, "proj")
         os.makedirs(proj)
@@ -129,16 +129,16 @@ class CrashTest(unittest.TestCase):
         self.wait_dead(a)
         self.assert_restored(a)
         copy = recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})
-        with open(copy) as f:
-            self.assertEqual(f.read(), "-- unsaveddef a := 1\n")
+        self.assertEqual(copy_text(copy), "-- unsaveddef a := 1\n")
         self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(os.path.dirname(copy)).st_mode & 0o777, 0o700)
         self.assertEqual(sorted(os.listdir(proj)), ["s.lean"], "nothing beside the file")
         with open(path) as f:
             self.assertEqual(f.read(), "def a := 1\n")
-        # reported on the next open
+        # restored by the next start
         b = self.open(path, {"IDEIL_ENGINE": "off"})
-        b.wait_for(r"Recovery copy from a crash: File: Restore from Recovery Copy")
+        b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        b.wait_for(r"-- unsaveddef a := 1")
 
     def test_sigterm_restores_tty_and_recovers(self):
         """SIGTERM restores the tty and writes a recovery copy of the dirty buffer."""
@@ -181,8 +181,7 @@ class CrashTest(unittest.TestCase):
         self.assertLess(len(raw), 1000000)
         copy = recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})
         self.assertIn(copy.encode(), raw, "the notice names the recovery copy")
-        with open(copy) as f:
-            self.assertTrue(f.read().startswith("-- mine\n-- Fault fixture"))
+        self.assertTrue((copy_text(copy) or "").startswith("-- mine\n-- Fault fixture"))
 
     def test_eval_guard_uses_external(self):
         """With IDEIL_EVAL_GUARD=external, a file containing `#eval` switches the embedded engine to
@@ -544,25 +543,23 @@ class NoSettingsRecoveryTest(unittest.TestCase):
 
     def check_case(self, env):
         """Edit, wait for the copy, SIGKILL; the copy is in `<TMPDIR>/ideil-recover/` (0700 /
-        0600) and nowhere else; opened again the file offers it, naming where it is; Restore from
-        Recovery Copy brings the text back; a save removes the copy."""
+        0600) and nowhere else; the next start brings the text back, saying the copy was in the
+        temporary folder; a save removes the copy."""
         a, copy = self.edit_until_copied(env)
         self.assertEqual(os.path.dirname(copy),
                          os.path.join(os.path.realpath(self.tdir), "ideil-recover"))
         a.signal(signal.SIGKILL)
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
-        with open(copy) as f:
-            self.assertEqual(f.read(), "-- unsaveddef a := 1\n")
+        self.assertEqual(copy_text(copy), "-- unsaveddef a := 1\n")
         self.assertEqual(os.stat(copy).st_mode & 0o777, 0o600)
         self.assertEqual(os.stat(os.path.dirname(copy)).st_mode & 0o777, 0o700)
         self.assert_nowhere_else(copy)
         with open(self.path) as f:
             self.assertEqual(f.read(), "def a := 1\n")
         b = self.open(env, cols=320)
-        b.wait_for(r"Recovery copy from a crash: File: Restore from Recovery Copy")
-        b.wait_for(re.escape("(the copy: %s, in the temporary folder until a restart)" % copy))
-        b.send_keys("<F1>Restore from Recovery Copy<Enter>")
-        b.wait_for(r"Restored n\.lean")
+        b.wait_for(r"Restored 1 unsaved buffer from recovery copies")
+        b.wait_for(re.escape("(the copy was in the temporary folder)"))
+        b.wait_for(r"-- unsaveddef a := 1")
         b.send_keys("<C-s>")
         b.wait_for(r"Saved")
         b.wait_until(lambda x: not os.path.exists(copy), "the copy removed on save", 5)
@@ -578,15 +575,16 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         """HOME unset: the copy in the per-user temporary folder, offered and restored."""
         self.check_case({"HOME": None, "IDEIL_HOME": None, "TMPDIR": self.tdir})
 
-    def test_clean_quit_removes_copy(self):
-        """Quitting and discarding the edit removes the copy in the temporary folder."""
+    def test_quit_keeps_copy(self):
+        """A quit with the edit unsaved keeps its copy in the temporary folder (no prompt), and the
+        next start restores it."""
         env = {"IDEIL_HOME": "off", "TMPDIR": self.tdir}
         a, copy = self.edit_until_copied(env)
         a.send_keys("<C-q>")
-        a.wait_for(r"Unsaved changes in n\.lean")
-        a.send_keys("<C-q>")
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)
-        self.assertFalse(os.path.exists(copy), "the copy removed on a clean quit")
+        self.assertTrue(os.path.exists(copy), "the copy kept on quit")
+        b = self.open(env, cols=320)
+        b.wait_for(r"-- unsaveddef a := 1")
 
     def test_shared_tmp_not_used(self):
         """TMPDIR=/tmp (shared, other users may write it): the copy goes to the per-user folder

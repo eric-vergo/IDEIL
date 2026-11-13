@@ -100,6 +100,23 @@ selection. -/
 def deleteWord (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
   s.editDelete fun b => b.deleteRange (f b).cur b.cur
 
+/-- Whether a quit asks first: a command runs in the terminal panel, or there are unsaved buffers
+and either no copies are kept (`backupsOn` off) or the setting `askToSaveOnQuit` is on. -/
+def quitAsks (s : State) : Bool :=
+  (s.term.busy && s.term.alive) ||
+    (s.anyDirty && (!s.backupsOn || s.configSaved.askToSaveOnQuit.getD false))
+
+/-- The quit command (`Command.quit`, the menu, the key): ask first when `quitAsks`, else quit,
+keeping the unsaved buffers' copies when copies are kept. -/
+def quitCommand (s : State) : State × Array Cmd :=
+  -- the unsaved buffers are kept for the next start: a dialog (for the terminal's command) only
+  -- names that command, and its Quit keeps them
+  let keeps := s.backupsOn && !s.configSaved.askToSaveOnQuit.getD false
+  if s.quitAsks then
+    ({ s with mode := .confirmQuit, message := s.quitPromptFor (unsaved := !keeps),
+              quitKeeps := keeps }.openDialog (s.quitDialog (unsaved := !keeps)), #[])
+  else ({ s with quitKeeps := s.backupsOn }, #[.quit])
+
 end State
 
 namespace RunCore
@@ -109,11 +126,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .save => some (if s.readOnly then s.say State.readOnlyMessage else (s, #[.save]))
   | .saveAll => some (s, #[.saveAll])
-  | .quit =>
-    some (if s.anyDirty || (s.term.busy && s.term.alive) then
-      -- unsaved changes or a running shell: ask first, in the quit dialog
-      ({ s with mode := .confirmQuit, message := s.quitPromptFor }.openDialog s.quitDialog, #[])
-    else (s, #[.quit]))
+  | .quit => some s.quitCommand  -- asks first only when `quitAsks` (`Ideil/UI/RunBackup.lean`)
   | .undo => some s.doUndo
   | .redo => some s.doRedo
   | .redraw => some (s, #[.redraw])

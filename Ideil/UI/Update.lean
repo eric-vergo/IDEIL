@@ -405,7 +405,8 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   -- CSI Z
   | .key .tab m => if m.shift && !s.termCaptures then (s, #[]) else s.keyEvent .tab m
   | .key k m => s.keyEvent k m
-  | .closeRequest => s.updateKey (.ctrl 'q')
+  -- with recovery copies kept: quit at once, never held up by a dialog (`closeRequestQuit`)
+  | .closeRequest => s.closeRequestQuit.getD (s.updateKey (.ctrl 'q'))
   | .resize cols rows => (s.closeMenu.resize cols rows, #[.redraw])  -- the menu closes
   | .tick now =>
     let s := s.dragAutoScroll  -- a selection drag held past the text's edge keeps scrolling
@@ -496,6 +497,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.termColors ws) => ({ s with termColors? := some ws }, #[.redraw])
   | .app (.configSaved ok f) => s.configSavedMsg ok f
   | .app (.sessionLoaded r ss n) => s.sessionLoadedMsg r ss n
+  | .app (.backupsLoaded r items bad) => s.backupsLoadedMsg r items bad
   | .app (.sessionIgnored why) => s.say s!"session file ignored: {why}"
   | .app (.sessionSaved ok f) => s.sessionSavedMsg ok f
   | .app (.webEvent k i u) =>  -- web tabs (id > 0) and the terminal's viewer

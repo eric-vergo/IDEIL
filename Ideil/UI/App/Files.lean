@@ -24,12 +24,18 @@ namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-! ### Recovery copies of large tabs, written by a task
+/-! ### Recovery copies, written by a task
 
-A tab over `recoveryTaskLines` lines takes longer to serialize and write than a frame (about 12 ms
-for 500,000 lines, 7 MB), so its copy is written by a task: the copy on disk is the previous one
-until the task ends. The writes form one chain (`recoveryWrites`): each starts when the one before
-it ended, so copies land in the order they were made, and every removal of a copy, and the read of
+Every unsaved buffer has a recovery copy (`Ideil.Project.Recovery`; the format is
+`Ideil.UI.Backup`): a file's tab, a File ▸ New File tab never saved, the scratchpad's input line
+(`wantedCopies`). The copies are written `recoveryMs` (1 s) after the last change of an unsaved
+buffer, and at most `recoveryMaxMs` (3 s) after the first change not copied yet while changes keep
+coming; a copy is written again only when what it is written from changed (`WantedCopy.sig`).
+
+The writes never run on the main thread: each is a task (`writeCopyLater`) that serializes the
+buffer and writes the copy durably (`Recovery.write`: a temporary name, flushed to the disk, renamed
+into place). The writes form one chain (`recoveryWrites`): each starts when the one before it
+ended, so copies land in the order they were made, and every removal of a copy, and the read of
 File ▸ Restore from Recovery Copy, waits for the chain first (`waitRecoveryWrites`), so a write
 never lands after the removal of its copy. A quit waits for it too. -/
 
@@ -37,8 +43,8 @@ never lands after the removal of its copy. A quit waits for it too. -/
 def docDiskText (d : EditorDoc) : String :=
   Document.fromLf d.doc.crlf (Document.serialize d.buf d.doc.finalNewline)
 
-/-- Above this many lines a tab's text for the recovery copy and the crash handler is serialized
-in a task, not in the frame. -/
+/-- Above this many lines a tab's text for the terminal's crash handler is serialized in a task,
+not in the frame. -/
 def recoveryTaskLines : Nat := 10000
 
 /-- The last recovery-copy write still running in a task, if any (the chain's end). -/
@@ -50,20 +56,50 @@ def waitRecoveryWrites : IO Unit := do
     discard <| IO.wait t
     recoveryWrites.set none
 
-/-- Write the recovery copy `p` of tab `d` in a task, after the writes before it. -/
-def writeRecoveryLater (p : System.FilePath) (d : EditorDoc) : IO Unit := do
+/-- What a copy's text comes from: a tab's buffer (serialized by the writing task) or a text. -/
+inductive CopySource where
+  /-- A tab's lines, its line endings and final newline. -/
+  | buffer (buf : Buffer) (crlf finalNewline : Bool)
+  /-- A text (the scratchpad's input). -/
+  | text (t : String)
+
+/-- A copy that should exist now: where it is kept, its header (the text comes from `src`), and
+what it is written from (`sig`: the tab's text version and place, or the input's hash). -/
+structure WantedCopy where
+  /-- Where the copy is kept. -/
+  path : System.FilePath
+  /-- The header (`Backup.text` empty). -/
+  head : Backup
+  /-- The text's source. -/
+  src : CopySource
+  /-- What the copy is written from. -/
+  sig : UInt64
+
+/-- Write the copy `w` in a task, after the writes before it (a text over `Backup.maxTextBytes`
+bytes is not written). -/
+def writeCopyLater (w : WantedCopy) : IO Unit := do
   -- the task holds only the text it writes (what it holds is made shareable between threads when
   -- the task starts, a pass over all of it), and serializes it itself (`lazyPure`)
-  let (buf, crlf, nl) := (d.buf, d.doc.crlf, d.doc.finalNewline)
+  let (p, head, src) := (w.path, w.head, w.src)
   let act : IO Unit := do
     try
-      Ideil.Project.Recovery.write p
-        (← IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl))
+      let text ← match src with
+        | .buffer buf crlf nl =>
+          IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl)
+        | .text t => pure t
+      if text.utf8ByteSize ≤ Backup.maxTextBytes then
+        let time ← Ideil.Project.Recovery.nowSeconds
+        Ideil.Project.Recovery.write p ({ head with text, time }).encode
     catch _ => pure ()
   let t ← match ← recoveryWrites.get with
     | some prev => IO.bindTask prev fun _ => IO.asTask act
     | none => IO.asTask act
   recoveryWrites.set (some t)
+
+/-- Write the recovery copy `p` of tab `d` (its header `head`) in a task (`writeCopyLater`). -/
+def writeRecoveryLater (p : System.FilePath) (d : EditorDoc) (head : Backup := { kind := .file }) :
+    IO Unit :=
+  writeCopyLater { path := p, head, src := .buffer d.buf d.doc.crlf d.doc.finalNewline, sig := 0 }
 
 /-- After `p` was saved: its recovery copy goes, whoever wrote it (this session's, or an earlier
 session's that File ▸ Restore from Recovery Copy brought back): the saved file is newer, and a
@@ -105,14 +141,15 @@ def openUrl (url : String) : IO Unit := do
     discard <| IO.asTask (do discard <| c.wait)
   catch _ => pure ()
 
-/-- Message shown on open: load error, leftover recovery copy (with the copy's path), then
-`extra`. -/
-def openMessage (doc : Document) (extra : String) : IO String := do
+/-- Message shown on open: load error, leftover recovery copy (with the copy's path; not one of
+`restoring`, the copies a start restores by itself), then `extra`. -/
+def openMessage (doc : Document) (extra : String) (restoring : Array String := #[]) :
+    IO String := do
   let mut parts : Array String := #[]
   if let some e := doc.loadError then
     parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
   if let some rp ← Ideil.Project.Recovery.path? doc.path then
-    if ← Ideil.Rt.IO.fileExists rp then
+    if !restoring.contains rp.toString && (← Ideil.Rt.IO.fileExists rp) then
       let temp ← match rp.parent with
         | some d => Ideil.Project.Recovery.inTemp d
         | none => pure false
@@ -123,44 +160,102 @@ def openMessage (doc : Document) (extra : String) : IO String := do
   unless extra.isEmpty do parts := parts.push extra
   return "; ".intercalate parts.toList
 
-/-- Remove the recovery files this shell wrote whose tab is clean now (`all`: every
-one, on quit). -/
+/-- Whether recovery copies are switched off for this run (`IDEIL_RECOVERY=off`: the test
+harnesses, which kill apps on the repository's own files). -/
+def recoveryOff : IO Bool := return (← IO.getEnv "IDEIL_RECOVERY") == some "off"
+
+/-- The workspace root as a copy's header names it: its canonical spelling (`""`: no folder). -/
+def copyRoot (st : State) : IO String := do
+  let r := st.tree.root.toString
+  if r.isEmpty then return "" else Ideil.Project.ConfigDir.canonical r
+
+/-- The copies the unsaved buffers of `st` should have now (module doc): every unsaved text tab of
+both editor groups that is writable and was loaded (a file's by its path, an untitled one's by its
+name), and the scratchpad's input line when it is not empty. -/
+def wantedCopies (st : State) : IO (Array WantedCopy) := do
+  let some dir ← Ideil.Project.Recovery.dir | return #[]
+  let root ← copyRoot st
+  let mut out := #[]
+  let groups : Array (Nat × Array EditorDoc) :=
+    #[(if st.isSplit then st.activeGroup else 0, st.docs)] ++
+      ((st.other?.map fun g => #[(1 - st.activeGroup, g.docs)]).getD #[])
+  for (group, docs) in groups do
+    for h : index in [0:docs.size] do
+      let d := docs[index]
+      unless d.doc.dirty && !d.readOnly && d.kind == .text && d.doc.loadError.isNone do continue
+      let c := d.buf.cur
+      let src := CopySource.buffer d.buf d.doc.crlf d.doc.finalNewline
+      let sig := hash (d.editGen, group, index, root, d.doc.path.toString)
+      let head : Backup := { kind := .file, root, group, index, line := c.line, col := c.col }
+      if d.isUntitled then
+        let name := d.doc.path.toString
+        -- an empty new tab holds nothing to keep
+        if d.buf.lines == #[""] || !Backup.goodTabName name then continue
+        out := out.push { path := dir / Ideil.Project.Recovery.untitledName root name,
+                          head := { head with kind := .untitled, path := name }, src, sig }
+      else
+        let path := (Path.normPath (st.absPath d.doc.path)).toString
+        unless Backup.goodAbsPath path do continue
+        let some p ← Ideil.Project.Recovery.path? d.doc.path | continue
+        out := out.push { path := p, head := { head with path, mtime := d.doc.mtime }, src, sig }
+  let input := st.scratch.input
+  unless input.isEmpty do
+    out := out.push { path := dir / Ideil.Project.Recovery.scratchName root,
+                      head := { kind := .scratch, root }, src := .text input,
+                      sig := hash (input, root) }
+  return out
+
+/-- A fingerprint of the unsaved buffers of `st` (which tabs are unsaved, and the scratchpad's
+input): `afterTick` schedules the copies when it changes. -/
+def unsavedKey (st : State) : UInt64 :=
+  st.allDocs.foldl (init := hash st.scratch.input) fun h d =>
+    if d.doc.dirty then mixHash h (hash d.doc.path.toString) else h
+
+/-- Remove the recovery copies this shell owns (it wrote them, or restored them:
+`State.restoredCopies`) that no unsaved buffer wants any more (`all`: every one, on a quit that
+discards the unsaved buffers). -/
 def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
+  let restored := sh.st.restoredCopies
+  let sh := if restored.isEmpty then sh else
+    { sh with st := { sh.st with restoredCopies := #[] },
+              recoverWritten := sh.recoverWritten ++
+                ((restored.map System.FilePath.mk).filter (!sh.recoverWritten.contains ·)) }
   if sh.recoverWritten.isEmpty then return sh
-  let mut dirtyCopies := #[]
-  for d in sh.st.allDocs do
-    if d.doc.dirty then
-      if let some rp ← Ideil.Project.Recovery.path? d.doc.path then
-        dirtyCopies := dirtyCopies.push rp
-  let (keep, gone) := sh.recoverWritten.partition fun p => dirtyCopies.contains p && !all
+  let keep ← if all then pure #[] else do pure ((← wantedCopies sh.st).map (·.path))
+  let (kept, gone) := sh.recoverWritten.partition keep.contains
   -- a copy a task is still writing is removed once written
   unless gone.isEmpty do waitRecoveryWrites
   for p in gone do
     try Ideil.Rt.IO.remove p catch _ => pure ()
-  return { sh with recoverWritten := keep }
+  return { sh with recoverWritten := kept,
+                   recoverSigs := sh.recoverSigs.filter fun (p, _) => kept.contains p }
 
-/-- When due, write the recovery copy (`Ideil.Project.Recovery`) of every dirty tab with a path
-(both shells; covers SIGKILL, which the terminal's signal handler cannot), and drop the ones of
-tabs that are clean again. A tab over `recoveryTaskLines` lines gets its copy from a task
-(`writeRecoveryLater`). -/
-def syncRecovery (sh : Shell) (now : Nat) : IO Shell := do
+/-- When due (`force`: now), write the recovery copy of every unsaved buffer (`wantedCopies`)
+whose source changed since its last copy, by tasks (`writeCopyLater`; both shells; covers SIGKILL
+and a power cut, which no signal handler sees), and remove the copies nothing wants any more
+(`clearRecovery`). -/
+def syncRecovery (sh : Shell) (now : Nat) (force : Bool := false) : IO Shell := do
   let some due := sh.recoverDue | return sh
-  if now < due then return sh
-  let mut sh := { sh with recoverDue := none }
-  if (← IO.getEnv "IDEIL_RECOVERY") == some "off" then return sh
-  for d in sh.st.allDocs do  -- both editor groups
-    -- never for a read-only tab (library sources under `.lake/`, outside the root)
-    unless d.doc.dirty && !d.readOnly && !d.untitled && !d.doc.path.toString.isEmpty &&
-      d.doc.loadError.isNone do continue
-    let some p ← Ideil.Project.Recovery.path? d.doc.path | continue
+  if now < due && !force then return sh
+  let mut sh := { sh with recoverDue := none, recoverSince := none }
+  if ← recoveryOff then return sh
+  for w in ← wantedCopies sh.st do
+    if sh.recoverSigs.contains (w.path, w.sig) then continue
     try
-      if d.buf.lines.size > recoveryTaskLines then writeRecoveryLater p d
-      else Ideil.Project.Recovery.write p (docDiskText d)
-      unless sh.recoverWritten.contains p do
-        sh :=
-          { sh with recoverWritten := sh.recoverWritten.push p }
+      writeCopyLater w
+      sh := { sh with recoverSigs := (sh.recoverSigs.filter (·.1 != w.path)).push (w.path, w.sig),
+                      recoverWritten :=
+                        if sh.recoverWritten.contains w.path then sh.recoverWritten
+                        else sh.recoverWritten.push w.path }
     catch _ => pure ()
   clearRecovery sh
+
+/-- Schedule the copies after a change of an unsaved buffer at `now` (ms): `recoveryMs` after it,
+at most `recoveryMaxMs` after the first change not copied yet. -/
+def scheduleRecovery (sh : Shell) (now : Nat) : Shell :=
+  let since := sh.recoverSince.getD now
+  { sh with recoverSince := some since,
+            recoverDue := some (min (now + sh.recoveryMs) (since + sh.recoveryMaxMs)) }
 
 /-- Compare the open tabs (`all`) or the active one with their files on disk
 (`RunDisk.decide`): reload unmodified tabs whose file changed, show the notice once for a

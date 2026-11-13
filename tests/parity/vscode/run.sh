@@ -5,7 +5,7 @@
 #   bash tests/parity/vscode/run.sh <session> [--runs N] [--project DIR] [--out DIR]
 # Sessions (metrics.mjs): prepare, probe, launch (M4), feel (M1 M2 M3), large (M6), lean (M5 M7 M8
 # M9 M10; --project an APFS copy of /tmp/rok5), load (M10 alone; same), pnt (M11 M12; --project a
-# copy of /tmp/pnt7).
+# copy of /tmp/pnt7), hotexit (no measurement, no timing lock: VS Code's hot exit observed, hotexit.mjs).
 # Order of what it does:
 #   1. crashpad-off, a scratch HOME (scripts/home-isolate.sh), the owner's VS Code environment removed
 #      (isolate.sh); refuses when the pinned copy is missing (run fetch.sh) or HOME is the real one;
@@ -81,7 +81,7 @@ forget_copy() {
 
 if [ "$inner" = 1 ]; then
   # Inside the GUI lock: the timing lock for measuring sessions, then the driver.
-  case "$session" in prepare|probe|scrollobs) ;; *) take_lock ;; esac
+  case "$session" in prepare|probe|hotexit|scrollobs) ;; *) take_lock ;; esac
   trap 'drop_lock' EXIT
   trap 'drop_lock; exit 143' TERM INT
   node "$here/metrics.mjs" "$session" --exe "$exe" --scratch "$scratch" --out "$out" ${args[@]+"${args[@]}"}
