@@ -129,3 +129,9 @@ The declarations {cmd}[Blueprint: Extract from Code] reads are kept in
 `~/Library/Caches/ideil/autobp/`, one folder per project; `IDEIL_AUTOBP` moves them, `off` keeps
 them in memory, and with `IDEIL_HOME` or `IDEIL_CONFIG` set they are kept in `autobp/` of that
 folder.
+
+What {cmd}[Help: Library] downloads is kept in `~/Library/Caches/ideil/library/`, one folder per
+item ({ref "library"}[The Library]); `IDEIL_LIBRARY` moves it, `off` turns downloads off, and with
+`IDEIL_HOME` or `IDEIL_CONFIG` set it is `library/` of that folder. Unlike the other caches it
+holds your copies of the books, with any changes you made in them: remove an item with its
+**Remove** button.

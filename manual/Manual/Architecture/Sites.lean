@@ -15,6 +15,9 @@ import Ideil.Project.Viewer
 import Ideil.Project.BookLinks
 import Ideil.Project.AutoBlueprint
 import Ideil.UI.RunAutoBlueprint
+import Ideil.Project.Library
+import Ideil.UI.RunLibrary
+import Ideil.UI.PxLibrary
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -406,6 +409,51 @@ input with its newlines, and Enter runs it after the last command of the Lean fi
      manual/.lake/packages (forks of verso, subverso)
 ```
 
+# The Library
+%%%
+tag := "arch-sites-library"
+%%%
+
+The Library page lists the books and games of a catalogue that ships with IDEiL
+(`mac/library/catalogue.txt`, read by {api}`Ideil.Project.Library` from the bundle's resources or
+the source tree; the test build may name another file, so that a test's book is a local `file://`
+repository). Its format and rules are pure ({api}`Ideil.UI.LibraryState`): one `[id]` per item,
+`key = value` lines with the title, the authors, the licence as the item's files state it, the
+source, the revision Get fetches and the commit it must arrive at, the toolchain, Update's tag
+(`v{lean}`) and the size. The kind follows the licence table of the release-rights audit: `get`
+(downloadable: Mathematics in Lean), `included` (built and bundled: the two books above), `link`
+and `waiting` (opened in the browser only). The parser turns a `get` row without a stated licence,
+or with a source that is not `https://`, into a link, and the buttons of a row
+({name}`Ideil.UI.Library.actions`) never include Get for any other kind, which
+{name}`Ideil.UI.Library.actions_get_only` proves.
+
+Get and Update run git as a call of IDEiL's own in IDEiL's own folder, so workspace trust classes
+them as a program IDEiL chooses ({name}`Ideil.UI.Effect.tool`): an empty repository made with no
+template (so no hook) in a partial folder, one shallow `git fetch` of the revision, a checkout.
+Each call has the guarded arguments of IDEiL's own git calls
+({name}`Ideil.Project.Git.guardedArgs`) and more ({name}`Ideil.Project.Library.fetchGuards`): only
+the source's protocol, no hooks, no submodules, symbolic links checked out as plain files, and the
+source and the ref after `--end-of-options`. The processes start at utility class, their progress
+lines go to the item's row, and Cancel ends git and every process it started. Only a complete
+fetch replaces anything: the partial folder is renamed into place; Update first moves the old copy
+to the Trash and drops its trust record. Remove moves the folder to the Trash and drops the
+record.
+
+The downloaded folder is someone else's code, so the reducer ({api}`Ideil.UI.RunLibrary`) asks for
+its trust when a download ends and opens the trust prompt for exactly its subjects
+({name}`Ideil.UI.State.openTrustPromptFor`); the user's answer records it or leaves it restricted.
+
+```
+  catalogue ─▶ page ─▶ Get ─▶ licence dialog ─▶ git init / fetch / checkout ─▶ rename into place
+                                   │ Cancel: nothing                              │
+                                   ▼                                              ▼
+                              nothing fetched                     trust check ─▶ trust prompt
+```
+
+The folder is `IDEIL_LIBRARY`, else the rule of IDEiL's caches ({api}`Ideil.Project.CacheDir`);
+the test harnesses set `IDEIL_LIBRARY=off` and the test executables switch it off, so no suite
+writes a user's Library.
+
 # Modules
 %%%
 tag := "arch-sites-modules"
@@ -435,6 +483,12 @@ tag := "arch-sites-modules"
 : {api}`Ideil.Project.BookLinks`
 
   The Open in Scratchpad links after the code blocks of the bundled books.
+
+: {api}`Ideil.Project.Library`, {api}`Ideil.Project.CacheDir`, {api}`Ideil.UI.LibraryState`,
+  {api}`Ideil.UI.Library`, {api}`Ideil.UI.RunLibrary`, {api}`Ideil.UI.PxLibrary`
+
+  The Library: the catalogue, the folder, Get, Update and Remove; the page, its reducer and its
+  pixels.
 
 : {api}`Ideil.Project.AutoBlueprint`, {api}`Ideil.Project.AutoBlueprintCore`,
   {api}`Ideil.Project.AutoBlueprintCache`, {api}`Ideil.UI.RunAutoBlueprint`

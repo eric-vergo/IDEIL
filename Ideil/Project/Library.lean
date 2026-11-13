@@ -32,15 +32,16 @@ folder's `.git`) says what was fetched.
 **Get and Update** (`fetch`) run `git` as IDEiL's own call in IDEiL's own folder: a new repository
 (`git init` with no template, so no hook) in a partial folder beside the item's, then one
 shallow `git fetch` of the ref from the catalogue's source, then a checkout of what was fetched.
-Every call has TR2's guarded arguments (`Ideil.Project.Git.guardedArgs`: no file system monitor,
-the repository's own filters switched off) and more for a fetch: only the source's protocol
-(`https`, or `file` for a test's local repository), no hooks, no submodules, symbolic links
-checked out as plain files (`core.symlinks=false`), and `--end-of-options` before the source and
-the ref. The processes start at utility class (`Ideil.Rt.IO.SpawnQos.utility`), report git's
-progress lines (`Ideil.UI.Progress.parse`) and end at once on Cancel (`cancel`: the process and
-its descendants). Only a whole fetch replaces anything: the partial folder becomes the item's
-folder by a rename; for Update the old copy first goes to the Trash. A refused, cancelled or failed
-fetch leaves only what was there before.
+Every call has the guarded arguments of IDEiL's own git calls (`Ideil.Project.Git.guardedArgs`:
+no file system monitor, the repository's own filters switched off) and more for a fetch: only the
+source's protocol (`https`, or `file` for a test's local repository), no hooks, no submodules,
+symbolic links checked out as plain files (`core.symlinks=false`), and `--end-of-options` before
+the source and the ref. The processes start at utility class (`Ideil.Rt.IO.SpawnQos.utility`),
+report git's progress lines (`Ideil.UI.Progress.parse`) and end at once on Cancel (`cancel`: the
+process and its descendants). Only a whole fetch replaces anything: the partial folder becomes
+the item's folder by a rename; for Update the old copy first goes to the Trash, and its trust
+record is dropped (the new revision is other code). A refused, cancelled or failed fetch leaves
+only what was there before.
 
 **Remove** moves the folder to the Trash (`Ideil.Project.Tree.moveToTrash`) and drops the trust
 record IDEiL wrote for it on **Trust** (`Ideil.Project.Trust.revoke`).
@@ -145,7 +146,7 @@ def scan : IO LibraryScan := do
 
 /-- The options that keep a fetch from starting anything but git itself: only the protocol of
 `source` (`file` for a `file://` source, else `https`), no hooks, no submodules, symbolic links as
-plain files. They go before TR2's guarded arguments. -/
+plain files. They go before the guarded arguments of IDEiL's own git calls. -/
 def fetchGuards (source : String) : Array String :=
   let proto := if source.startsWith "file://" then "file" else "https"
   #["-c", "protocol.allow=never", "-c", s!"protocol.{proto}.allow=always",
@@ -232,8 +233,9 @@ def runGit (cwd : FilePath) (argv : Array String) (id : String)
   | some s => return .exited s.toNat (errTail (← err.get))
   | none => return .cancelled
 
-/-- Run a git call of a fetch with TR2's guarded arguments and the fetch's guards for `source`:
-the repository's own filters are read first (configuration only) and switched off. -/
+/-- Run a git call of a fetch with the guarded arguments of IDEiL's own git calls and the fetch's
+guards for `source`: the repository's own filters are read first (configuration only) and
+switched off. -/
 def guardedGit (repo : FilePath) (source : String) (args : Array String) (id : String)
     (emit : String → Nat → IO Unit := fun _ _ => pure ()) : IO Ran := do
   let filters ← do
