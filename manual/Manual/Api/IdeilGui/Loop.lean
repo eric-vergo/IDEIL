@@ -23,6 +23,15 @@ shortTitle := "IdeilGui.Loop"
 
 {apiModule IdeilGui.Loop}
 
+# Types
+%%%
+tag := "api-IdeilGui.Loop-types"
+%%%
+
+{apiDecl IdeilGui.Tick}
+
+{apiDecl IdeilGui.TickIn}
+
 # Definitions
 %%%
 tag := "api-IdeilGui.Loop-defs"
@@ -75,6 +84,8 @@ tag := "api-IdeilGui.Loop-defs"
 {apiDecl IdeilGui.bgIdleMs}
 
 {apiDecl IdeilGui.bgQuietMs}
+
+{apiDecl IdeilGui.tickPlan}
 
 {apiDecl IdeilGui.screenOf}
 
