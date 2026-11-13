@@ -513,8 +513,13 @@ async function m10(o, s, res, log) {
       step(`M10 reopen ${r}`);
       const t = await d.quickOpen(s, path.join(o.project, 'RokickiConstant', 'PartialSums.lean'));
       await d.waitText(s, 'Partial sums of eventually periodic', 30000);
+      await sleep(800); // the editor restores its view state just after the text shows
       const tg = now();
-      await d.gotoLine(s, 61, 3);
+      for (let a = 0; a < 3; a++) {
+        await d.gotoLine(s, 61, 3);
+        const at = await d.inPage(s, () => [...document.querySelectorAll('.statusbar-item')].map((n) => n.innerText).find((x) => /^Ln /.test(x)));
+        if (at && at.startsWith('Ln 61, Col 3')) break;
+      }
       const f = await infoviewFrame(s);
       const seen = f ? await within(f.evaluate(() => new Promise((ok) => {
         const has = () => document.body.innerText.includes('hN :');
@@ -523,17 +528,22 @@ async function m10(o, s, res, log) {
         const mo = new MutationObserver(() => { if (has()) done(); });
         mo.observe(document.body, { subtree: true, childList: true, characterData: true });
         const iv = setInterval(() => { if (has()) done(); }, 20);
-        setTimeout(() => { mo.disconnect(); clearInterval(iv); ok(null); }, 120000);
-      })), 125000) : null;
+        setTimeout(() => { mo.disconnect(); clearInterval(iv); ok(null); }, 60000);
+      })), 62000) : null;
+      if (!seen && f) step(`M10 no goal: ${JSON.stringify(await within(f.evaluate(() => document.body.innerText.slice(0, 120)), 2000))}`);
       goals.push(seen ? Math.round(seen - t) : null);
       fromGoto.push(seen ? Math.round(seen - tg) : null);
       await log.done('PartialSums.lean', 0, 1);
     }
+    // Keys on a new last line (a comment), then the file reverted, so no later close asks to save.
+    await d.key(s, 'Meta+ArrowDown'); await d.key(s, 'End'); await d.key(s, 'Enter');
+    await s.page.keyboard.type('-- ', { delay: 20 });
     await d.traceStart(s);
     for (let i = 0; i < 20; i++) { await s.page.keyboard.press('x'); await sleep(60); }
     await sleep(300);
     const tr = d.traceStats(await d.traceStop(s));
-    for (let i = 0; i < 20; i++) await s.page.keyboard.press('Backspace');
+    await d.key(s, 'Meta+Shift+P'); await sleep(400);
+    await s.page.keyboard.type('File: Revert File', { delay: 5 }); await sleep(600); await d.key(s, 'Enter'); await sleep(800);
     return { goals, goal: stats(goals), fromGoto: stats(fromGoto), keys: stats((tr.lat.KEY_PRESSED || []).map((x) => x.ms)) };
   };
   await d.gotoLine(s, 61, 3);
@@ -542,7 +552,7 @@ async function m10(o, s, res, log) {
   let loaded;
   try { await sleep(1000); await d.gotoLine(s, 61, 3); loaded = await phase(); } finally { for (const b of burners) b.kill('SIGKILL'); }
   res.M10 = { idle, loaded, goalRatio: idle.goal && loaded.goal ? Math.round(loaded.goal.median / idle.goal.median * 100) / 100 : null,
-    method: 'close and reopen PartialSums.lean, Go to Line 61:3 as soon as its text shows: Quick Open Enter (goal) and the Go to Line (fromGoto) to the infoview showing hN (elaboration up to the cursor; the Go to Line keys add about 0.5 s); then 20 keys 60 ms apart (trace EventLatency); idle, then beside 24 /usr/bin/yes at default QoS',
+    method: 'close and reopen PartialSums.lean, Go to Line 61:3 as soon as its text shows: Quick Open Enter (goal) and the Go to Line (fromGoto) to the infoview showing hN (elaboration up to the cursor; the Go to Line keys add about 0.5 s); then 20 keys 60 ms apart on a new comment line at the end (trace EventLatency; the file is reverted after); idle, then beside 24 /usr/bin/yes at default QoS',
     sees: 'how much a saturated machine slows the Lean server and the editor under VS Code', blind: 'QoS of VS Code\'s own threads is VS Code\'s; nothing is changed' };
 }
 
@@ -624,6 +634,7 @@ async function main() {
       file = session === 'large' ? null : 'big5k.lean';
       args = [o.project, ...(file ? [path.join(o.project, file)] : [])];
     } else {
+      if (!o.project || !fs.existsSync(o.project)) throw new Error(`${session}: --project <copy of the fixture> is required`);
       args = [o.project];
     }
     const s = await d.launch(o, session, args);
