@@ -59,7 +59,7 @@ namespace Ideil.Project.AutoBlueprintCore
 open Lean Meta
 
 /-- The format tag of `Result`; a reader refuses another. -/
-def formatTag : String := "ideil-autobp-1"
+def formatTag : String := "ideil-autobp-2"
 
 /-- The class of an axiom, from its name: `sorry` (`sorryAx`), `standard` (`propext`,
 `Classical.choice`, `Quot.sound`), `compiler-trusted` (a name with a `_native` component, as
@@ -108,6 +108,27 @@ structure Use where
   kind : String
   deriving ToJson, FromJson, BEq, Inhabited, Repr
 
+/-- An occurrence of a constant (of any package) in a declaration's source, as the module's
+`.ilean` file records it. -/
+structure Occurrence where
+  /-- Where (LSP: 0-based lines, UTF-16 columns). -/
+  range : Lsp.Range
+  /-- The constant. -/
+  name : Name
+  /-- The occurrence is the constant's own declaration (its name where it is declared). -/
+  isDef : Bool := false
+  deriving ToJson, FromJson, BEq, Inhabited, Repr
+
+/-- What a reader sees on pointing at a constant: its signature and its docstring. -/
+structure Hover where
+  /-- The constant. -/
+  name : Name
+  /-- Its pretty-printed signature (`signatureOf`). -/
+  signature : String
+  /-- Its docstring, if any (at most `maxHoverDoc` characters). -/
+  doc : Option String := none
+  deriving ToJson, FromJson, BEq, Inhabited, Repr
+
 /-- An axiom a declaration depends on, with its class (`axiomClass`). -/
 structure AxiomUse where
   /-- The axiom. -/
@@ -145,6 +166,8 @@ structure Node where
   uses : Array Use := #[]
   /-- The constants of other packages it uses, sorted by name. -/
   external : Array Name := #[]
+  /-- The constants its source mentions, where (from the `.ilean` file), by position. -/
+  occurrences : Array Occurrence := #[]
   deriving ToJson, FromJson, Inhabited, Repr
 
 /-- The first research experiment's view of a module, for comparison: every constant that is not an
@@ -163,6 +186,8 @@ structure ModuleOut where
   module : Name
   /-- Its declarations, by source position. -/
   nodes : Array Node
+  /-- The hover of each constant the declarations' sources mention (`Node.occurrences`). -/
+  hovers : Array Hover := #[]
   /-- The research experiment's view, when asked for. -/
   compat : Option Compat := none
   deriving ToJson, FromJson, Inhabited, Repr
@@ -352,10 +377,67 @@ def nodeOf (cx : WalkCtx) (n : Name) (ci : ConstantInfo) (memo : NameMap Walk) :
   let node : Node := {
     name := n, display := userName n, kind, isPrivate := (privateToUserName? n).isSome
     range := rng.map (lspRange ·.range), selection := rng.map (lspRange ·.selectionRange)
-    signature := ← withEnv (env.setMainModule (moduleOf env n)) (signatureOf n ci), doc, status
+    signature := ← tryCatchRuntimeEx
+      (withCurrHeartbeats (withEnv (env.setMainModule (moduleOf env n)) (signatureOf n ci)))
+      fun _ => pure (toString ci.type), doc, status
     axioms := axioms.map fun a => { name := a, «class» := axiomClass a }
     attrs := attrsOf env n, uses, external }
   return (node, memo)
+
+/-! ### Occurrences and hovers -/
+
+/-- The longest docstring a hover carries; a longer one is cut at a paragraph. -/
+def maxHoverDoc : Nat := 4000
+
+/-- `doc` cut to at most `maxHoverDoc` characters, at the last paragraph break before it. -/
+def shortDoc (doc : String) : String :=
+  if doc.length ≤ maxHoverDoc then doc else
+  let head := (doc.take maxHoverDoc).toString
+  let paras := head.splitOn "\n\n"
+  let kept := if paras.length > 1 then "\n\n".intercalate paras.dropLast else head
+  kept ++ " …"
+
+/-- Whether position `a` comes before `b` or is `b` (both LSP). -/
+def posLE (a b : Lsp.Position) : Bool :=
+  a.line < b.line || (a.line == b.line && a.character ≤ b.character)
+
+/-- Whether position `p` is inside `r` (both LSP). -/
+def rangeContains (r : Lsp.Range) (p : Lsp.Position) : Bool :=
+  posLE r.start p && posLE p r.end
+
+/-- The constant occurrences module `m`'s `.ilean` file records (none when it cannot be read). -/
+def occurrencesOf (m : Name) : IO (Array Occurrence) := do
+  let ilean ← try
+      let olean ← findOLean m
+      some <$> Server.Ilean.load (olean.withExtension "ilean")
+    catch _ => pure none
+  let some ilean := ilean | return #[]
+  let mut out := #[]
+  for (id, info) in ilean.references do
+    let .const _ n := id | continue
+    let name := n.toName
+    if name.isAnonymous then continue
+    if let some d := info.definition? then
+      out := out.push { range := d.range, name, isDef := true }
+    for l in info.usages do
+      out := out.push { range := l.range, name }
+  let pos (o : Occurrence) : Nat × Nat := (o.range.start.line, o.range.start.character)
+  return out.qsort fun a b => (pos a).1 < (pos b).1 || ((pos a).1 == (pos b).1 && (pos a).2 < (pos b).2)
+
+/-- The hover of each constant of `names` the environment has. Each signature is printed with a
+heartbeat budget of its own; one that runs out (or fails) shows the type as `toString` gives
+it. -/
+def hoversOf (names : Array Name) : MetaM (Array Hover) := do
+  let env ← getEnv
+  let mut out := #[]
+  for n in names do
+    let some ci := env.find? n | continue
+    let signature ← tryCatchRuntimeEx
+      (withCurrHeartbeats (withEnv (env.setMainModule (moduleOf env n)) (signatureOf n ci)))
+      fun _ => pure (toString ci.type)
+    let doc := (← findDocString? env n).map shortDoc
+    out := out.push { name := n, signature, doc }
+  return out
 
 /-- The research experiment's view of one module (`Compat`). -/
 def compatOf (cx : WalkCtx) (names : Array Name) : Compat := Id.run do
@@ -398,12 +480,18 @@ def extractFrom (env : Environment) (modules own : Array Name) (compat : Bool) :
   let mut memo : NameMap Walk := {}
   let mut out := #[]
   for (m, ns) in perModule do
+    let occs ← occurrencesOf m
     let mut ms := #[]
+    let mut mentioned : NameSet := {}
     for n in ns do
       let some ci := env.find? n | continue
       let (node, memo') ← nodeOf cx n ci memo
       memo := memo'
-      ms := ms.push node
+      let mine := match node.range with
+        | some r => occs.filter fun o => rangeContains r o.range.start
+        | none => #[]
+      mentioned := mine.foldl (·.insert ·.name) mentioned
+      ms := ms.push { node with occurrences := mine }
     let pos (x : Node) : Nat × Nat :=
       match x.selection with
       | some r => (r.start.line, r.start.character)
@@ -416,7 +504,8 @@ def extractFrom (env : Environment) (modules own : Array Name) (compat : Bool) :
           | none => #[]
         some (compatOf cx names)
       else none
-    out := out.push { module := m, nodes := sorted, compat := c? }
+    let hovers ← hoversOf (mentioned.toArray.qsort (·.toString < ·.toString))
+    out := out.push { module := m, nodes := sorted, hovers, compat := c? }
   return out
 
 /-- Imports `req.modules` (running their initialisers: only for a folder the user trusts) and

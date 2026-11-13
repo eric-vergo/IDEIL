@@ -20,3 +20,16 @@ FX4 in `/tmp/ideil-merged/`.
 3. Fork `229a0186` graph views laid out at build time (`GraphRenderVariant.layout`, drawn with
    Graphviz's `nop2` engine; `vbp code-site --graphviz` / `--no-graph-layout`); `bb5a0298` the
    ego view (`#ego=<label>&k=<k>`, hops 1–3 in the page, the node view's "Neighbourhood" link).
+4. IDEiL extractor (`AutoBlueprintCore`, format `ideil-autobp-2`): each declaration's constant
+   occurrences from the module's `.ilean` (`Node.occurrences`), the hover of every mentioned
+   constant per module (`ModuleOut.hovers`: signature and docstring, each printed with its own
+   heartbeat budget); `CodeSite.dataJson` passes them on (`hovers` once per project). Script
+   route on the copies: Rokicki 87 declarations, 1,519 occurrences, 433 hovers; Noperthedron
+   805 / 15,466 / 1,630; PNT 2,866 / 77,219 / 7,330 (data 23 MB).
+5. Fork: `018b99ff` `renderCodeDecl`, `f9e86b07` lexer/highlighter from recorded positions,
+   `0f46d4bd` search entries (`Block.declSearch`), `f35d766e` generated sites' API entries
+   (highlighted signature and source with hovers, Markdown docstrings, module docstrings,
+   GitHub source link, neighbourhood link), `97b09407` layouts as raw text beside the graph
+   data and the first view prerendered as SVG, `f6c9fd63` sidebar names wrap after dots.
+   Search on the generated Rokicki site: `chi4_ne` → the declaration, `Chi4` → module and
+   declarations, `nontrivial character` → docstring text (before: 0 results).

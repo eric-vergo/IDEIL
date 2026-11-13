@@ -16,7 +16,10 @@ Nothing is written into the project: the data and the site live in the auto-blue
 folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
 
 * **The data** (`dataJson`): BP3's per-module entries in the fork's input format
-  `verso-blueprint-code-1` (`code-site.json`): the same fields, axioms as names.
+  `verso-blueprint-code-1` (`code-site.json`): the same fields, axioms as names; each
+  declaration's constant occurrences (from the `.ilean` file) and, once for the project, the
+  hover of every constant they mention (signature and docstring), so the generated pages show
+  the source excerpts highlighted, with hovers.
 * **The generator** (`generator?`): `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else a `vbp` beside
   IDEiL's own executable (a bundle that ships one); else the project's own
   `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site` (the fork's
@@ -41,6 +44,17 @@ def formatTag : String := "verso-blueprint-code-1"
 /-- The format tag of the record. -/
 def recordTag : String := "ideil-code-site-1"
 
+/-- The hovers of `entries`, each constant once (the first module's). -/
+def hoversOf (entries : Array Entry) : Array AutoBlueprintCore.Hover := Id.run do
+  let mut seen : NameSet := {}
+  let mut out := #[]
+  for e in entries do
+    for h in e.data.hovers do
+      unless seen.contains h.name do
+        seen := seen.insert h.name
+        out := out.push h
+  return out
+
 /-- The data of `entries` in the fork's input format. -/
 def dataJson (toolchain : String) (s : Summary) (entries : Array Entry) : Json :=
   let node (n : AutoBlueprintCore.Node) : Json :=
@@ -48,6 +62,7 @@ def dataJson (toolchain : String) (s : Summary) (entries : Array Entry) : Json :
     | .obj kvs => .obj (kvs.insert "axioms" (toJson (n.axioms.map (·.name))))
     | j => j
   Json.mkObj [
+    ("hovers", toJson (hoversOf entries)),
     ("format", formatTag), ("toolchain", toolchain),
     ("modules", .arr (entries.map fun e => Json.mkObj [
       ("module", toJson e.module), ("source", e.source),
