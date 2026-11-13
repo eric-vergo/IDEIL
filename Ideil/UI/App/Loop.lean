@@ -149,6 +149,10 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
     sh := { sh with lastPoll := now }
     for u in ← hooks.poll sh.st do
       sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
+  -- the goals at the cursor on every tick: a move is asked for in its own tick, an answer
+  -- shown in the first tick after it came
+  for u in ← hooks.pollGoals sh.st do
+    sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }
   return sh
 
 /-- The answers of the finished `Cmd.io` jobs (the shared loop's inbox), after what running jobs

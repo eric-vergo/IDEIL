@@ -10,6 +10,8 @@ import Ideil.UI.EngineBridge.Ops
 import Ideil.UI.EngineBridge.Kernel
 import Ideil.UI.EngineBridge.Build
 import Ideil.UI.EngineBridge.Requests
+import Ideil.UI.EngineBridge.GoalsPace
+import Ideil.UI.EngineBridge.Goals
 import Ideil.UI.EngineBridge.Poll
 
 /-!
@@ -28,16 +30,18 @@ Those run in `IO.asTask (prio := .dedicated)` tasks:
   UI thread starts the next one from `poll` only when the previous one has
   finished, so engine mutations stay serialised as the engine contract asks.
 * **goals** (`goalsAt`): at most one in flight, tagged with a request id and the
-  key (cursor, op epoch) it was asked for; an answer whose key no longer
-  matches the editor is dropped and a fresh request goes out on the next tick.
+  key (cursor, op epoch, width) it was asked for; an answer whose key no longer
+  matches the editor is dropped and a fresh request goes out on the next tick
+  (`pollGoals` runs every tick; a moving cursor is asked for once it rests,
+  `GoalsPace`).
 
 `status` and `diagnostics` only read refs, so `poll` calls them directly.
 
 ## Cursor moves
 
-The reducer emits no command for cursor moves. `Hooks.poll` receives the
-`State` instead, and the bridge compares `s.buf.cur` with the position of the
-last goals request (`docs/decisions/WP-03-hooks.md`).
+The reducer emits no command for cursor moves. `Hooks.pollGoals` (every tick) and
+`Hooks.poll` receive the `State` instead, and the bridge compares `s.buf.cur` with
+the position of the last goals request (`docs/decisions/WP-03-hooks.md`).
 
 ## Kernel checks
 
@@ -74,6 +78,8 @@ stays in the namespace `Ideil.UI.EngineBridge`. Bottom first:
 * `EngineBridge/Kernel.lean`: kernel checks and declaration status.
 * `EngineBridge/Build.lean`: `lake build` and the blueprint.
 * `EngineBridge/Requests.lean`: goals, semantic tokens and navigation requests.
+* `EngineBridge/GoalsPace.lean`, `EngineBridge/Goals.lean`: when the goals at the cursor are asked
+  for, on every tick (`pollGoals`).
 * `EngineBridge/Poll.lean`: `poll`, the per-tick work.
 
 This module assembles them into the editor's `Hooks` (`hooks`, and `offHooks` for
@@ -90,6 +96,7 @@ namespace EngineBridge
 def hooks (br : Bridge) : Hooks where
   onOpen := onOpen br
   poll := poll br
+  pollGoals := fun s => pollGoals br s
   onDocChanged := onDocChanged br
   onSaved := onSaved br
   onRestart := onRestart br

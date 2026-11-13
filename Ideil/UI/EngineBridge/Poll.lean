@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.EngineBridge.Build
 import Ideil.UI.EngineBridge.Ops
-import Ideil.UI.EngineBridge.Requests
+import Ideil.UI.EngineBridge.Goals
 import Ideil.UI.State.Engine
 
 /-!
@@ -243,12 +243,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let kept? := kept?.filter (·.state.kind == loc.kind)
     match kept?.bind (·.state.snap) with
     | some snap =>
-      loc := { restoreDoc loc snap with switchWanted := false, pending := none,
+      loc := { restoreDoc loc snap with switchWanted := false, pending := false,
                                         version := snap.version + 1, switchEpoch := epoch + 1,
                                         sentLines := s.buf.lines }
     | none =>
       loc :=
-        { loc with switchWanted := false, pending := none, version := 0, switchEpoch := epoch + 1,
+        { loc with switchWanted := false, pending := false, version := 0, switchEpoch := epoch + 1,
                         sentLines := s.buf.lines }
     if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
     runOp br (switchOp br loc.kind loc.path (stateText s) (version := loc.version))
@@ -258,7 +258,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if let some t := loc.restartAt then
     if now ≥ t && !(← br.sh.opBusy.get) && !switching then
       -- unsent edits ride along with the restart
-      let edited := loc.pending.isSome
+      let edited := loc.pending
       let v := loc.version + 1
       -- a supervised worker that died is replaced for this document only; its last diagnostics
       -- stay, marked stale, until the new worker has checked the file
@@ -266,7 +266,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if died then out := { out with message := some workerRestartedMessage }
       -- `shownError` stays: the old error is still in the refs until the restart
       -- op clears it, and must not be re-announced as a new one
-      loc := { loc with restartAt := none, pending := none, version := v, sentLines := s.buf.lines,
+      loc := { loc with restartAt := none, pending := false, version := v, sentLines := s.buf.lines,
                         staleUntilIdle := loc.staleUntilIdle || died }
       let text := stateText s
       runOp br fun eng? => do
@@ -290,7 +290,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           -- dropped like a switch's
           out := { out with message := some s!"project: {why}" }
           let epoch ← br.sh.opEpoch.get
-          loc := { loc with pending := none, version := 0, switchEpoch := epoch + 1,
+          loc := { loc with pending := false, version := 0, switchEpoch := epoch + 1,
                             sentLines := s.buf.lines }
           let text := stateText s
           runOp br fun eng? => do
@@ -299,12 +299,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
             openOp br loc.kind loc.path text none
   -- 2. debounced edit
   let eng? ← br.sh.engine.get
-  if let some (buf, fnl) := loc.pending then
+  if loc.pending then
     if let some eng := eng? then
       if now - loc.lastEditMs ≥ cfg.debounceMs && !(← br.sh.opBusy.get) && !switching then
         let v := loc.version + 1
-        loc := { loc with pending := none, version := v, sentLines := buf.lines }
-        let text := textOf buf fnl
+        loc := { loc with pending := false, version := v, sentLines := s.buf.lines }
+        let text := stateText s
         runOp br fun _ => eng.update v text
   -- the supervised engine could not be started; this tab runs embedded
   if let some (some m) ← br.sh.supervisedFailed.get then
@@ -320,7 +320,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- the watchdog replaced the worker (memory, a loop that did not stop): the same stale rule
     if n.startsWith "worker restarted" then loc := { loc with staleUntilIdle := true }
   let err := (st?.bind (·.lastError)) <|> (← br.sh.opError.get)
-  let busy := opBusy || switching || loc.pending.isSome || (st?.map (·.busy)).getD false
+  let busy := opBusy || switching || loc.pending || (st?.map (·.busy)).getD false
   if busy && !loc.wasBusy then
     loc := { loc with busySinceMs := now }
     -- the infoview shows `(updating…)` until fresh goals arrive
@@ -438,7 +438,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if ← br.sh.routeLost.swap false then
       if loc.kernelRetries < 2 then
         loc := { loc with routeWanted := true, kernelRetries := loc.kernelRetries + 1 }
-    let quiet := !busy && err.isNone && loc.pending.isNone
+    let quiet := !busy && err.isNone && !loc.pending
     if quiet && loc.checkWanted && !(← br.sh.checkBusy.get) then
       loc := { loc with checkWanted := false }
       out := { out with checkLabel := some "check: running" }
@@ -515,31 +515,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let (loc', bp?) ← pollBlueprint br s loc
   loc := loc'
   if bp?.isSome then out := { out with blueprint := bp? }
-  -- 5. goals: accept a fresh answer, then ask again if the key moved. The position is
-  -- the pinned one when the infoview is pinned; the width is the infoview's text width (the
-  -- engine prints each part at that width less its row's lead).
-  -- While the pane is hidden goals are still asked for until the document's auto-show fired.
-  let gpos := s.cur.info.pinned.getD s.buf.cur
+  -- 5. goals: accept a fresh answer, then ask again if the key moved (`goalsStep`, which
+  -- `pollGoals` also runs on every tick between the polls)
+  let (loc', goals?) ← goalsStep br s loc busy err eng? now
+  loc := loc'
+  if goals?.isSome then out := { out with goals := goals? }
   let gwidth := max 28 s.infoWidth
-  let key := (gpos, ← br.sh.opEpoch.get, gwidth)
-  if let some (id, g) ← br.sh.goalsAnswer.swap none then
-    if id == loc.goalsReq && loc.goalsKey == some key && !busy then
-      out := { out with goals := some (g, gpos) }
-  let autoShow ← match loc.autoShow? with
-    | some b => pure b
-    | none => do
-      let b := (← IO.getEnv "IDEIL_INFOVIEW_AUTO") != some "off"
-      loc := { loc with autoShow? := some b }
-      pure b
-  let wanted := (s.showGoals ||
-    -- not while the infoview is paused (‖)
-    (autoShow && !s.cur.info.autoShown && Layout.infoFits s.prefs s.cols)) && s.goalsAllowed
-  if let some eng := eng? then
-    if wanted && !busy && err.isNone && loc.goalsKey != some key
-        && !(← br.sh.goalsBusy.get) then
-      let id := loc.goalsReq + 1
-      loc := { loc with goalsReq := id, goalsKey := some key }
-      startGoals br eng id gpos gwidth
   -- the references request's waiting message
   let mut navOut0 : Array EngineUpdate := #[]
   -- 6. navigation requests: start the latest one once the engine holds the current text
@@ -555,7 +536,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
           | none => now
         loc := { loc with navFirstSeen := some (r.id, first) }
         let waited := r.kind != .completion || now ≥ first + 150
-        let ready := waited && !(← br.sh.opBusy.get) && loc.pending.isNone && err.isNone
+        let ready := waited && !(← br.sh.opBusy.get) && !loc.pending && err.isNone
         if r.kind == .references && busy then
           -- references wait until the file is checked: the engine's answer covers only the
           -- finished prefix until then, and an empty one would read as "no references"; the
@@ -577,7 +558,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let mut navOut : Array EngineUpdate := navOut0.map ({ · with path := some loc.path })
   for (epoch, u) in ← br.sh.navAnswers.swap #[] do
     -- rename edits are positions in the text they were computed for
-    if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending.isSome) then
+    if u.renameEdits.isSome && (epoch != (← br.sh.opEpoch.get) || loc.pending) then
       navOut := navOut.push { path := u.path, message := some "Rename cancelled: the file changed" }
     else navOut := navOut.push u
   -- the labels this document shows, kept with it for a return (`restoreDoc`)

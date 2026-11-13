@@ -273,7 +273,7 @@ def onOpen (br : Bridge) (s : State) : IO Unit := do
   if noEngineFor s || restricted then
     br.loc.modify fun l => { l with path, noEngine := true, noEngineShown := false, restricted }
     return
-  let (kind, _) ← kindFor br.cfg path
+  let (kind, _) ← kindFor br.cfg path (some s.buf.lines)
   let kind ← effKind br kind
   br.loc.modify fun l => { l with busySinceMs := 0, label := "", path, kind, noEngine := false,
                                   restricted := false, sentLines := s.buf.lines }
@@ -294,12 +294,13 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     br.sh.pool.modify (·.modifyState key fun m => { m with snap := some l0 })
   -- a document now in restricted mode loses the engine it had
   if restricted then closeMember br (← docKey path).toString
-  let (kind, msg) ← if noEngine then pure (l0.kind, "") else kindFor br.cfg path
+  let (kind, msg) ← if noEngine then pure (l0.kind, "") else
+    kindFor br.cfg path (some s.buf.lines)
   let kind ← effKind br kind
   br.loc.set { l0 with
     path, kind, noEngine, restricted, noEngineShown := false, switchWanted := !noEngine,
     switchMsg := msg,
-    pending := none, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
+    pending := false, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelRetries := 0,
     kernelDiags := #[], wasBusy := true, label := "", checkWanted := false,
     routeWanted := false,
@@ -312,11 +313,12 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     -- document's back)
     lastKernelLabel := none, lastCheckLabel := none, staleUntilIdle := false }
 
-/-- `Hooks.onDocChanged`: remember the buffer and the time; `poll` sends it after the
-debounce. -/
-def onDocChanged (br : Bridge) (s : State) : IO Unit := do
+/-- `Hooks.onDocChanged`: mark the text as edited and remember the time; `poll` sends the
+state's text after the debounce. The buffer itself is not kept here: a record shared with the
+background tasks would hold the tab's lines, and every next edit would copy the whole array. -/
+def onDocChanged (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
-  br.loc.modify fun l => { l with pending := some (s.buf, s.doc.finalNewline), lastEditMs := now }
+  br.loc.modify fun l => { l with pending := true, lastEditMs := now }
 
 /-- The kernel badge before any lean4lean result. -/
 def initialKernelLabel (cfg : Config) (kind : EngineKind := cfg.kind) : String :=

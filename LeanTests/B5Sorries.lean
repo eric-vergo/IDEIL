@@ -20,8 +20,8 @@ tree (`.lake` and non-Lean files skipped, declaration names), `declBefore`, `mer
 buffer wins over its stale disk hits, the engine's sorry declarations), the status item (text,
 hidden until a scan, both bars, the hit, the click), the reducer (list + scan job, the answer,
 Enter jumps, save / F5 / `[Refresh]` re-scan), the panel plumbing (labels, nextTab, session names,
-buttons, drawing under the button row), the commands and the Blueprint menu, and the cells
-`tests/gui/sorry_tracker_mouse.txt` clicks.
+buttons, drawing under the button row), the commands and the Blueprint menu, the cell GUI's cells,
+and the steps of `tests/gui/sorry_tracker_mouse.txt` (named targets, an `expect` after each).
 
 ## References
 
@@ -352,18 +352,20 @@ def run (check : Check) : IO Unit := do
   let scx : ScriptCells := {}
   check "B5 script cells pinned: sorry tracker" (soRef == scx.soRefresh && rows 2 == scx.soRow2 &&
     sc == scx.soStatus) s!"refresh {soRef} row2 {rows 2} status {sc}"
-  let scripts : List (String × List (Nat × Nat) × String) := [
-    ("tests/gui/sorry_tracker_mouse.txt", [scx.soRefresh, scx.soRow2, scx.soStatus],
-      "menu Blueprint Sorry Tracker")]
-  for (file, cs, m) in scripts do
-    let script ← IO.FS.readFile file
-    let steps := (Script.parse script).toOption.getD #[]
-    check s!"B5 script {file}: mouse-only steps"
-      (steps.size > 5 && (script.splitOn "\n").all fun ln =>
-      let w := (ln.trimAscii.toString.splitOn " ").head!
-      w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
-        "quit"].contains w) ""
-    check s!"B5 script {file}: the menu item and the pinned cells" ((script.splitOn m).length > 1 &&
-      cs.all fun (c, rw) => (script.splitOn s!"mouse press {c} {rw}").length > 1) s!"{cs}"
+  -- the GUI script presses the pixel chrome's named targets (the cells above are the cell GUI's)
+  -- and checks each step with an `expect`
+  let file := "tests/gui/sorry_tracker_mouse.txt"
+  let script ← IO.FS.readFile file
+  let steps := (Script.parse script).toOption.getD #[]
+  check s!"B5 script {file}: mouse-only steps, checked by expect"
+    (steps.size > 5 && (script.splitOn "\n").all fun ln =>
+    let w := (ln.trimAscii.toString.splitOn " ").head!
+    w.isEmpty || w.startsWith "#" || ["wait", "move", "mouse", "menu", "resize", "shot",
+      "quit", "expect", "probe"].contains w) ""
+  let targets := ["@panel.row:2", "@panel.button:Refresh", "@status:sorries"]
+  check s!"B5 script {file}: the menu item, the named targets and a check after each"
+    ((script.splitOn "menu Blueprint Sorry Tracker").length > 1 &&
+    targets.all (fun t => (script.splitOn s!"mouse press {t}").length > 1) &&
+    (script.splitOn "\nexpect ").length > 6) s!"{targets}"
 
 end B5Sorries
