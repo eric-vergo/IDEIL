@@ -50,7 +50,7 @@ def run (check : Check) : IO Unit := do
           b.any (fun b => x + PxWelcome.logoPad == b.x &&
             y + PxWelcome.logoPad + PxWelcome.logoShift == b.y)
         && y + h ≤ ty1) s!"{p} {x} {y} {w} {h} title {t1} {ty1}"
-    check "FE14 welcome: the title keeps its column and moves down by logoShift, the subtitle with it"
+    check "FE14 welcome: the title keeps its column, moves down by logoShift, the subtitle with it"
       (t1 == t0 && ty1 == ty0 + PxWelcome.logoShift &&
         o1.any fun | .text x _ "an IDE for Lean, in Lean" 15 _ _ _ => x == t1 | _ => false)
         s!"{t0} {ty0} {t1} {ty1}"

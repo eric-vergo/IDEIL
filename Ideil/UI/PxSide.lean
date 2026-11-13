@@ -13,13 +13,13 @@ import Ideil.UI.RunTreeOps  -- the inline name input
 `docs/decisions/WP5-V3-chrome.md`, "Activity bar" and "Side bar".
 
 **Activity bar** (VS Code's floating card, 44 wide): Explorer, Search, Source Control (badge: the
-changed files), Blueprint, Documentation; the gear at the bottom. Codicons 24 in `activityBar.inactiveForeground`,
-the active view (Explorer while the side bar shows) in `activityBar.foreground` on
-`activityBar.activeBackground` (a rounded 32 square, the modern UI's active item). A press is an
-action (`actionAt?`): Explorer toggles the side bar, Search is Find in Files, Source Control opens
-the git menu (as a press on the status bar's branch), Blueprint is Blueprint: Open, Documentation is
-Help: Documentation (the manual's web tab, brought forward as it stands when one is open), the gear
-opens the Manage menu.
+changed files), Blueprint, Documentation; the gear at the bottom. Codicons 24 in
+`activityBar.inactiveForeground`, the active view (Explorer while the side bar shows) in
+`activityBar.foreground` on `activityBar.activeBackground` (a rounded 32 square, the modern UI's
+active item). A press is an action (`actionAt?`): Explorer toggles the side bar, Search is Find in
+Files, Source Control opens the git menu (as a press on the status bar's branch), Blueprint is
+Blueprint: Open, Documentation is Help: Documentation (the manual's web tab, brought forward as it
+stands when one is open), the gear opens the Manage menu.
 
 **Side bar**: the 35 point title (`EXPLORER`, 11 points; New File / New Folder / Refresh on hover),
 then one 22 point row per row of the reducer's side bar (`Layout.pxSidebar` cut it to them): the

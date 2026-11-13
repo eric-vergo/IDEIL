@@ -19,9 +19,9 @@ Metrics (VS Code 1.145.2's `gettingStarted` CSS, scaled to the editor card): con
 down; title 26 (`fontSize.heading1`) regular, subtitle 15 dim; headings 18 (`fontSize.heading2`)
 regular, 34 high; rows 24 high with a 16 codicon and 6, labels 13 in `textLink.foreground`.
 
-The logo mark (the app icon, `UiMetrics.logo`, `mac/logo.png`) above the title, `logoPt`
-square; the icon's tile (it has a transparent margin of `logoPad` for the shadow) starts on the rows'
-left edge at the content's top, and the title and every row under it move down by `logoShift`
+The logo mark (the app icon, `UiMetrics.logo`, `mac/logo.png`) above the title, `logoPt` square;
+the icon's tile (it has a transparent margin of `logoPad` for the shadow) starts on the rows' left
+edge at the content's top, and the title and every row under it move down by `logoShift`
 (`showsLogo`). The rows keep their heights and `cellAt?` maps a point through the same placement, so
 a press still lands on the row drawn under it. The title stands alone without a logo, on a page
 narrower than `logoMinW`, when the page is scrolled past the title, and when the mark would push a
