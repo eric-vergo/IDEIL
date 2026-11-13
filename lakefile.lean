@@ -627,6 +627,10 @@ test_libs
   -- EN2 begin
   | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
   -- EN2 end
+  -- BP3 begin
+  | AutoBlueprintTests AutoBlueprint  -- the auto-blueprint extractor (`ideil-engine-test`)
+  | AutoBlueprintUiTests AutoBlueprintUi  -- Blueprint: Extract from Code (`ideil-gui-test`)
+  -- BP3 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end

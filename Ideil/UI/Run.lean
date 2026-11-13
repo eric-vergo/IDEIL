@@ -99,6 +99,7 @@ def handlers : List CommandHandler := [
   RunSorries.handle,  -- Lean: Sorry Tracker
   RunHelp.handle,  -- Help: Documentation, About IDEiL
   RunTrust.handle,  -- Workspace: Manage Trust…, the trust prompt's Trust
+  RunAutoBlueprint.handle,  -- Blueprint: Extract from Code
   RunCore.handle]
 
 /-- The state after command `c` and the effects to run: the first handler that implements it, or
