@@ -210,8 +210,8 @@ def side (check : Check) : IO Unit := do
   let l := layout s
   let p := l.px.get!
   let its := PxSide.items p
-  check "V3 activity: 5 items 44 apart from the card's top, the gear at the bottom"
-    (its.size == 5 && its[0]!.2 == ⟨4, 32, 44, 44⟩ && its[1]!.2.y == 76 && its[4]!.2.y + 44 ==
+  check "V3 activity: 6 items 44 apart from the card's top, the gear at the bottom"
+    (its.size == 6 && its[0]!.2 == ⟨4, 32, 44, 44⟩ && its[1]!.2.y == 76 && its[5]!.2.y + 44 ==
         p.activity.y + p.activity.h) ""
   let aops := PxSide.activityOps s p
   check "V3 activity: Explorer active (side bar shown): its rounded background, 24 point icons"
@@ -227,7 +227,7 @@ def side (check : Check) : IO Unit := do
             menu (F-3 QA8-304)"
     (PxSide.actionAt? s 20 50 none == some (.cmd .toggleSidebar) && PxSide.actionAt? s 20 95 none ==
         some (.cmd .findInFiles) &&
-     PxSide.actionAt? s 20 (its[4]!.2.y + 5) none == some (.cmd .manageMenu)) ""
+     PxSide.actionAt? s 20 (its[5]!.2.y + 5) none == some (.cmd .manageMenu)) ""
   -- the side bar: 22 point rows under the 35 title, each the cell of its row
   check "V3 side bar: the reducer's rows cut to the 22 point rows of the card"
     (l.sidebar.h == Layout.sidebarRowsPx l p.geom || l.sidebar.h < Layout.sidebarRowsPx l p.geom)

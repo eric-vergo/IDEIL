@@ -90,8 +90,9 @@ tag := "help-menu"
 
   Opens this manual in a web tab beside your code. It is part of the app and served from your
   machine, so it works offline; the search box at the top of every page finds pages and
-  declarations by name. In the terminal editor the manual opens in the viewer window or your
-  browser.
+  declarations by name. While the manual's tab is open, the command (and the *Documentation*
+  button of the activity bar) brings that tab forward on the page it shows. In the terminal editor
+  the manual opens in the viewer window or your browser.
 
 : {menu}[Help ▸ Key Reference] — {cmd}[Help: Key Reference]
 

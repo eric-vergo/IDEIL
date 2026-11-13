@@ -184,7 +184,7 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
   * The scratchpad's history (default `~/.config/ideil/scratch`).
 * * `IDEIL_RECOVERY`
   * `off`: no crash-recovery copies (by default they are kept in the settings folder's
-    `recover/`).
+    `recover/`, or with no settings folder in `ideil-recover/` of the temporary folder).
 * * `IDEIL_BLUEPRINT_CACHE`
   * The blueprint freshness records (default `~/Library/Caches/ideil/blueprint` on macOS); `off`
     keeps them in memory.
