@@ -31,4 +31,11 @@ Branch `wt-tr7` in `../IDEIL-wt-tr7`, from `f948af8f`. Model: Opus.
 - [x] 5. Docs: FEATURES, coverage map, guide (Files: Workspace Trust; Environment), architecture
       (Project), SECURITY S-1, BUGS, QA-GUI, TR6 decision default 1, decision file, API pages,
       Command Reference. `feature-coverage` PASS, `docs-coverage` PASS, style PASS.
-- [ ] 6. Gate and merge
+- [x] 6. Gate and merge: main merged three times (last `9d3a6883`); build `--wfail` with every test
+      executable; `qa.sh --quick` QA PASS (1036 s; engine-unit passed on its retry alone, under
+      load). An earlier run failed only the `fuzz` stage's web-location target, a main issue that
+      FX1 fixed (passes on main `9d3a6883` and after the merge). After the merge: `ideil-gui-test`
+      3385 passed, scenario 112 OK, `t1b.sh trust` PASS.
+
+Not run (end-of-round batch): `accept.sh`, the golden suite, the other `t1b.sh` flows, the full pty
+suite beyond the quick gate's.
