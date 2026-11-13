@@ -8,6 +8,9 @@ import LeanTests.Fuzz.Term
 import LeanTests.Fuzz.Net
 import LeanTests.Fuzz.Project
 import LeanTests.Fuzz.Streams
+import LeanTests.Fuzz.Regex
+import LeanTests.Fuzz.Wheel
+import LeanTests.Fuzz.Extreme
 
 /-!
 # `ideil-fuzz`: random inputs for IDEiL's parsers
@@ -34,7 +37,7 @@ open LeanTests.Fuzz
 
 /-- Every target, in the order they run. -/
 def allTargets : List Target := Text.targets ++ Term.targets ++ Net.targets ++
-  Project.targets ++ Streams.targets
+  Project.targets ++ Streams.targets ++ Regex.targets ++ Wheel.targets
 
 /-- The options of a run. -/
 structure Opts where
@@ -54,6 +57,8 @@ structure Opts where
   long? : Option Nat := none
   /-- `--list`: print the targets and stop. -/
   list : Bool := false
+  /-- Run the extreme inputs (not with `--target`). -/
+  extreme : Bool := true
 
 /-- The options of `args`, or what is wrong with them. -/
 def parseArgs : List String → Opts → Except String Opts
@@ -68,6 +73,7 @@ def parseArgs : List String → Opts → Except String Opts
   | "--no-write" :: r, o => parseArgs r { o with cfg.write := false }
   | "--no-replay" :: r, o => parseArgs r { o with replay := false }
   | "--no-selftest" :: r, o => parseArgs r { o with selftest := false }
+  | "--no-extreme" :: r, o => parseArgs r { o with extreme := false }
   | "--list" :: r, o => parseArgs r { o with list := true }
   | a :: _, _ => .error s!"unknown argument {a}"
 where
@@ -114,6 +120,10 @@ def main (args : List String) : IO UInt32 := do
     IO.FS.removeDirAll scratch
     failed := failed + f
     summary := summary ++ [if f == 0 then "selftest ok" else s!"selftest {f} failed"]
+  if o.extreme && o.only.isEmpty then
+    let f ← Extreme.run
+    failed := failed + f
+    summary := summary ++ [if f == 0 then "extremes ok" else s!"extremes {f} failed"]
   match o.long? with
   | none =>
     let (f, n) ← runAll o.cfg targets
