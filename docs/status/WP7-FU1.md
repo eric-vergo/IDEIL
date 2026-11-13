@@ -8,7 +8,7 @@ Preconditions FE5 and TR3 merged on main (`/tmp/ideil-merged/`). Decision file:
 ## Steps
 
 - [x] 0. Worktree, status file
-- [x] 1. Tests first (`9c…` "tests first" commit): on the parent code `ideil-gui-test` gave
+- [x] 1. Tests first (`b2123959`): on the parent code `ideil-gui-test` gave
       3249 passed, **20 failed** — exactly the new and changed checks (the five changes)
 - [x] 2. Wheel over the unfocused group scrolls it in place (`RunSplit.splitMouse`: swapped groups)
 - [x] 3. Option-wheel × 5 in the terminal (scrollback and alternate-screen keys)
