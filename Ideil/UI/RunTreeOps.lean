@@ -12,8 +12,11 @@ The tree's context menu rows (`ContextMenu.treeOps`) and the commands `Explorer:
 `New Folder…` / `Rename…` / `Delete…` (on the selected tree row, else the active file). The name
 comes from a quick-pick input prompt with a clickable accept row (`[Create]` / `[Rename]`, as the
 path prompt's rows and the URL prompt), whose Enter is the hidden command `treeOpAccept`
-(`State.treeOp?` remembers what it is for). Delete asks with the dialog `[Delete] [Cancel]`
-(`DialogAction.deletePath`, wired in `RunDialog.dialogRun`).
+(`State.treeOp?` remembers what it is for). Delete asks with VS Code's dialog, `[Move to Trash]
+[Cancel]` or, without a Trash, `[Delete] [Cancel]` (`DialogAction.deletePath`, wired in
+`RunDialog.dialogRun`); a failed move to the Trash asks whether to delete permanently instead, a
+failed permanent delete offers `[Retry]`. Every one of these dialogs starts on Cancel, so Enter
+and Esc delete nothing.
 
 The file system work is the shell's (`AppJob.createFile` / `createDir` / `renamePath` /
 `deletePath`, `Ideil/UI/App.lean`, through `Ideil.Rt.IO`); the answers (`AppMsg.pathCreated` /
@@ -209,7 +212,10 @@ def treeNewPrompt (s : State) (dir : System.FilePath) (isDir : Bool) : State :=
 def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
   s.treeOpPrompt { kind := .rename, path := p } (p.fileName.getD "")
 
-/-- `Delete…` of `p`: the shared dialog, `[Delete] [Cancel]` with Cancel selected. -/
+/-- `Delete…` of `p`: VS Code's question, `[Move to Trash] [Cancel]` with a Trash, else the
+permanent delete's `[Delete] [Cancel]`; Cancel selected (VS Code selects the delete). The
+permanent delete's detail is always "This action is irreversible!" (VS Code's for a folder; for a
+file VS Code offers its Undo, which IDEiL does not have). -/
 def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
   let name := p.fileName.getD p.toString
   -- with a Trash (`trashOn`), VS Code's wording and the item goes there
@@ -227,9 +233,10 @@ def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
   s.openDialog
     { title := "Delete",
       body :=
-        #[s!"Delete {name}{if isDir then " and everything in it" else ""}?",
-          "This cannot be undone."],
-                 buttons := #[("Delete", .deletePath p false), ("Cancel", .cancel)], sel := 1 }
+        #[s!"Are you sure you want to permanently delete '{name}'\
+            {if isDir then " and its contents" else ""}?",
+          "This action is irreversible!"],
+      buttons := #[("Delete", .deletePath p false), ("Cancel", .cancel)], sel := 1 }
 
 /-- The move of `p` to the Trash failed (`err`): VS Code's question, whether to delete it for
 good instead, `[Delete Permanently] [Cancel]` with Cancel selected; nothing is deleted without
@@ -241,6 +248,14 @@ def treeTrashFailedDialog (s : State) (p : System.FilePath) (err : String) : Sta
       body := #["Failed to delete using the Trash. Do you want to permanently delete instead?",
                 "This action is irreversible!"],
       buttons := #[("Delete Permanently", .deletePath p false), ("Cancel", .cancel)], sel := 1 }
+
+/-- The permanent delete of `p` failed (`err`): VS Code's answer, the error and `[Retry]
+[Cancel]`, Cancel selected; Retry runs the permanent delete again. -/
+def treeDeleteFailedDialog (s : State) (p : System.FilePath) (err : String) : State :=
+  let name := p.fileName.getD p.toString
+  (s.withMessage s!"Could not delete {name}: {err}").openDialog
+    { title := "Delete", body := #[s!"Could not delete '{name}': {err}"],
+      buttons := #[("Retry", .deletePath p false), ("Cancel", .cancel)], sel := 1 }
 
 /-- Enter (or the accept row) in the name prompt: the job for the shell. -/
 def treeOpAccept (s : State) : State × Array Cmd :=
@@ -319,7 +334,7 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     some (s.withMessage s!"Renamed to {dst.fileName.getD dst.toString}", c ++ c2 ++ #[.docSwitched])
   | .pathTrashFailed p err => some (s.treeTrashFailedDialog p err, #[])
   | .pathDeleted p ok err =>
-    if !ok then some (s.say s!"Could not delete {p.fileName.getD p.toString}: {err}") else
+    if !ok then some (s.treeDeleteFailedDialog p err, #[]) else
     let cwd := s.tree.cwd
     -- the focused group's tabs of the path (one by one; the last tab leaves an untitled one)
     let rec closeAll (s : State) (cs : Array Cmd) (fuel : Nat) : State × Array Cmd :=

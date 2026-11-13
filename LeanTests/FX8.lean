@@ -10,7 +10,7 @@ import IdeilGui.Loop
 import LeanTests.Support
 
 /-!
-# Symbolic links in the workspace scan, invisible characters in shown names
+# Symbolic links in the workspace scan, invisible characters in shown names, delete dialogs
 
 Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FX8_ONLY=1` runs these alone).
 Every tree is built in a fresh temporary directory (`withRtTempDir`, removed without following a
@@ -28,13 +28,18 @@ and the window title): a file whose name holds U+202E shows the marker `⇄` in 
 Explorer, the Problems panel, the breadcrumbs and the title, and the character itself is never
 drawn; a name without such characters is drawn as it is.
 
+**The Explorer's delete dialogs** speak VS Code's words (the permanent delete's "Are you sure you
+want to permanently delete 'x'?" / "This action is irreversible!", its folder form), a failed
+permanent delete offers VS Code's Retry, and every one of them starts on Cancel. The shell's side
+runs in the terminal scenario `tests/scenarios/FX8_delete_retry.txt`.
+
 **A web tab's shown location** (`WebLocation.shown`) stays raw when its decoded text would hold
 an invisible formatting character, as it does for control and bidirectional characters.
 -/
 
 namespace LeanTests.FX8
 
-open LeanTests.Support (Check withRtTempDir guiDoc)
+open LeanTests.Support (Check withRtTempDir guiDoc keys hasJob)
 open Ideil.UI
 
 /-- Run `sh -c script` in `cwd` (links are made with `ln -s`: the toolchain has no call for it). -/
@@ -194,8 +199,38 @@ def shownNames (check : Check) : IO Unit := do
       Ideil.Term.Screen.safeText "plain é ⊢" == "plain é ⊢" &&
       m.width 13 400 "a\u202Eb" == m.width 13 400 "a⇄b") ""
 
+/-- The delete dialogs: wording, buttons, Cancel selected, Retry. -/
+def dialogs (check : Check) : IO Unit := do
+  let s := guiDoc "/w/a.lean" "def a := 1\n"
+  let shape (s : State) := s.dialog?.map fun d => (d.body, d.buttons.map (·.1), d.sel)
+  let noTrash := { s with trashOn := false }
+  check "FX8 Delete without a Trash: VS Code's words for a file, [Delete] [Cancel], Cancel selected"
+    (shape (noTrash.treeDeleteDialog "/w/f.lean" false) ==
+      some (#["Are you sure you want to permanently delete 'f.lean'?",
+        "This action is irreversible!"], #["Delete", "Cancel"], 1)) ""
+  check "FX8 Delete without a Trash: the folder form"
+    (shape (noTrash.treeDeleteDialog "/w/d" true) ==
+      some (#["Are you sure you want to permanently delete 'd' and its contents?",
+        "This action is irreversible!"], #["Delete", "Cancel"], 1)) ""
+  check "FX8 Delete to the Trash: Cancel selected too"
+    ((shape ({ s with trashOn := true }.treeDeleteDialog "/w/d" true)).map (·.2.2) == some 1) ""
+  let (f, c) := LeanTests.Support.evs noTrash [.app (.pathDeleted "/w/d" false "permission denied")]
+  check "FX8 a failed permanent delete: the error and [Retry] [Cancel], Cancel selected"
+    (!hasJob c (· matches .deletePath ..) && shape f ==
+      some (#["Could not delete 'd': permission denied"], #["Retry", "Cancel"], 1) &&
+      f.message == "Could not delete d: permission denied") s!"{repr (shape f)}"
+  let (fe, ce) := keys f [.enter]
+  let (fx, cx) := keys f [.esc]
+  check "FX8 a failed permanent delete: Enter (Cancel selected) and Esc delete nothing"
+    (!hasJob ce (· matches .deletePath ..) && !hasJob cx (· matches .deletePath ..) &&
+      fe.dialog?.isNone && fx.dialog?.isNone) s!"{repr ce}"
+  let (fr, cr) := keys f [.left, .enter]
+  check "FX8 a failed permanent delete: Retry runs the permanent delete again"
+    (cr == #[.io (.deletePath "/w/d" false)] && fr.dialog?.isNone) s!"{repr cr}"
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
+  dialogs check
   shownNames check
   webShown check
   inside check
