@@ -32,6 +32,10 @@ full as before and stay authoritative:
 
 * `toText sp (some r)` writes `sp`'s slot lines, then `r`'s `#@` lines; `toText sp none` is the
   file of today.
+* A recipe made in both modes (a light and dark pair, `ThemeRecipe.paired`) keeps both modes'
+  overrides and says so with `#@ pair = on`; `#@ follow = on` when the theme follows the macOS
+  appearance. A recipe of one mode writes neither line, so its file is as before; the slot lines
+  are the shown mode's.
 * `ofText` reads both (`Contents`). Without the `#@ recipe 1` line the file has no recipe and its
   `#@` lines are comments, exactly as before. A slot line that disagrees with what the recipe
   derives becomes an override (`ThemeRecipe.exactify`, seeds kept) and its slot is listed as
@@ -266,14 +270,18 @@ def saveHome (sp : ThemeSpec) (r? : Option ThemeRecipe := none) : IO (Bool × St
 
 /-- The recipe the theme designer edits for the theme in use `sp`, and the slots edited outside
 it: the theme file's (its contents `c?`) when the file has a recipe and its slot lines are `sp`'s,
-with the slots whose line disagreed with it (`Contents.editedOutside`); else
-`ThemeSpec.designRecipe sp` (a recipe-native preset's own, or a fit) and none. -/
+with the slots whose line disagreed with it (`Contents.editedOutside`); the file's recipe shown in
+its other mode when it is a pair and `sp` is that mode (the theme follows the macOS appearance, or
+the mode was switched); else `ThemeSpec.designRecipe sp` (a recipe-native preset's own, or a fit)
+and none. -/
 def designerRecipe (sp : ThemeSpec) (c? : Option Contents) : ThemeRecipe × Array ThemeSlot :=
   match c? with
   | some c =>
     match c.recipe with
     | some r =>
       if c.spec.complete.styles == sp.complete.styles then (r, c.editedOutside)
+      else if r.paired && (r.derive r.mode.other).styles == sp.complete.styles then
+        ({ r with mode := r.mode.other }, #[])
       else (sp.designRecipe, #[])
     | none => (sp.designRecipe, #[])
   | none => (sp.designRecipe, #[])

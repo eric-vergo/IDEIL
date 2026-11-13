@@ -15,7 +15,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`run`). Checks of the recipe's pair:
    recipe with overrides and pins, dark to light and light to dark; pinned slots are copied as they
    are and stay pinned;
 2. the `#@` lines: a pair and the follow flag print and read back; a recipe of one mode prints
-   exactly as before (no new line), and a file without the new lines reads as before.
+   exactly as before (no new line), and a file without the new lines reads as before;
+3. the theme file: a pair saved and read again has both modes, and the designer takes it in its
+   other mode for that mode's theme; a file of one mode is written and read as before.
 -/
 
 namespace ThPair
@@ -93,10 +95,37 @@ def lineChecks (ck : Check) : IO Unit := do
     (ThemeRecipe.otherName "Dark 2026" .dark == "Light 2026" &&
       ThemeRecipe.otherName "Mine" .light == "Mine Dark") ""
 
+/-- A theme file with a pair: saved, read again, both modes; a file of one mode as before. -/
+def fileChecks (ck : Check) : IO Unit := do
+  let r := ThemeSpec.dark2026.designRecipe
+  let p := { r.pairUp .dark with follow := true }
+  let sp := p.derive .dark
+  let c := ThemeFile.ofText (ThemeFile.toText sp (some p))
+  let both := c.recipe.any fun q => q.paired && q.follow &&
+    q.overrides .dark == p.overrides .dark && q.overrides .light == p.overrides .light &&
+    (q.derive .light).styles == (p.derive .light).styles
+  ck "TH9: a theme file saved with a pair and read again has both modes"
+    (both && c.bad.isEmpty && c.editedOutside.isEmpty && c.spec.styles == sp.styles) s!"{c.bad}"
+  let light := p.derive .light
+  let (dr, outside) := ThemeFile.designerRecipe light (some c)
+  ck "TH9: the designer takes the file's pair in its other mode for that mode's theme"
+    (dr.mode == .light && dr.paired && outside.isEmpty && (dr.derive).styles == light.styles) ""
+  let (dr1, _) := ThemeFile.designerRecipe light
+    (some (ThemeFile.ofText (ThemeFile.toText (r.derive .dark) (some r))))
+  ck "TH9: a recipe of one mode is not taken for a theme of its other mode"
+    (dr1 == light.designRecipe) ""
+  let t1 := ThemeFile.toText (r.derive .dark) (some r)
+  let c1 := ThemeFile.ofText t1
+  ck "TH9: a theme file of one mode is written and read as before"
+    (!(t1.splitOn "#@ pair").length > 1 && !(t1.splitOn "#@ follow").length > 1 &&
+      c1.recipe.any (fun q => !q.paired && !q.follow && q.overrides .light == r.overrides .light) &&
+      c1.bad.isEmpty) ""
+
 /-- Every check of this module that runs in the stub suite. -/
 def run (ck : Check) : IO Unit := do
   contrastChecks ck
   lineChecks ck
+  fileChecks ck
 
 /-- The checks on the scenes (the th-only stage). -/
 def runAll (_ck : Check) : IO Unit := pure ()
