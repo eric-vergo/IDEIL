@@ -7,6 +7,7 @@ import Ideil.Project.Engines
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.R6B3Client
+import LeanTests.DocumentPool
 
 /-!
 # External engine: routing, framing, Beam's answers, trust
@@ -26,6 +27,8 @@ The quick checks of the LSP client that serves lean-beam and plain `lean --serve
   after it (Lean 4.8's watchdog reads nothing else first and exits otherwise); a document already
   open is made current again without a `didOpen` (a `didChange` only for a changed text);
   `closeDoc` closes one;
+* the pool: a per-project member (`Pool.covers`) is held and shown while one of its project's
+  documents is;
 * trust: a restricted folder gets no server, and nothing is started.
 
 The engine suite's lanes (`tests/engine/run.sh`, `LeanTests.ExternalProbe`) run the real servers.
@@ -245,12 +248,27 @@ def trust (check : Check) : IO Unit := do
     Ideil.Project.Trust.override.set old
     discard <| (IO.FS.removeDirAll tmp).toBaseIO
 
+/-- The pool's decisions for a per-project member (the external engine's). -/
+def pool (check : Check) : IO Unit := do
+  let c := Pool.covers
+  check "external pool: a project's member covers its root's documents, nothing else"
+    (c "project:/w" #["/w/A.lean"] && c "project:/w" #["/x.lean", "/w/sub/B.lean"] &&
+     !c "project:/w" #["/wx/A.lean"] && !c "project:/w" #[] && c "/w/A.lean" #["/w/A.lean"] &&
+     !c "/w/A.lean" #["/w/B.lean"] && c "project:/x/L.lean" #["/x/L.lean"]) ""
+  let m (k : String) : Pool.Member Unit :=
+    { key := k, engine := LeanTests.DocumentPool.nullEngine, state := () }
+  let p : Pool Unit := { members := #[m "project:/w", m "/v/C.lean"] }
+  check "external pool: a project's member is held while one of its files is open"
+    (p.unheld #["/w/A.lean", "/v/C.lean"] == #[] && p.unheld #["/v/C.lean"] == #["project:/w"] &&
+     p.levelChanges #["/w/B.lean"] == #[("/v/C.lean", true)]) ""
+
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   framing check
   routing check
   beamGoals check
   wire check
+  pool check
   trust check
 
 end LeanTests.ExternalEngine

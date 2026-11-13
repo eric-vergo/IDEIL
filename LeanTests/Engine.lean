@@ -1010,10 +1010,12 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
 `--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--external` only the
 external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
-`--external-suite FILE …` the external engine against a real server (`LeanTests.ExternalProbe`). -/
+`--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
+pool membership through the bridge (`LeanTests.ExternalProbe`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
   if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
+  if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
   if args == ["--document-pool"] then
     -- the document pool's checks alone
     let r ← IO.mkRef ({} : Result)

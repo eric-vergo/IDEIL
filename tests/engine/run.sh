@@ -574,6 +574,12 @@ if lane beam436; then
 fi
 if lane oldtclsp; then
   probe_lane oldtclsp oldtc Oldtc/Probe.lean --route plain --diag "6:25 error failed to synthesize" --goal 3:2 --want "0 < n + n"
+  # the pool join through the editor's bridge: one server for the project, a worker per open file
+  if ideil_toolchain_dir "$(cat "$root/tests/fixtures/oldtc/lean-toolchain")" >/dev/null; then
+    pdir="$out/oldtcpool-proj"; rm -rf "$pdir"; cp -R "$root/tests/fixtures/oldtc" "$pdir"
+    "$tbin" --external-pool "$pdir" >"$out/oldtcpool.suite" 2>&1
+    suite_rows oldtcpool "$out/oldtcpool.suite"
+  fi
 fi
 if lane oldtc48; then
   probe_lane oldtc48 oldtc48 Oldtc48/Basic.lean --route plain --diag "9:20 error type mismatch" --goal 5:2 --want "0 < double n"

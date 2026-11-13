@@ -3,7 +3,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Engines
+import Ideil.Project.Document
+import Ideil.Project.Trust
 import Ideil.Rt.IO
+import Ideil.UI.EngineBridge
 
 /-!
 # External engine against a real server
@@ -24,6 +27,12 @@ a project copy, against the server its route starts (lean-beam on 4.36 and newer
 5. restart after a kill: the server is killed; its exit is reported, `restart` starts a new
    one (another pid), the diagnostics and the goal come back;
 6. shutdown: the server is gone.
+
+`ideil-engine-test --external-pool DIR` (`runPool`): the editor's engine bridge with the external
+engine on two files of the project at `DIR` (a copy of the 4.34.1 fixture): one server for the
+project (one pool member), a worker per open file; Back on the first file shows its diagnostics
+again without elaborating it; closing the second tab closes its document on the server (its worker
+ends) and keeps the server; the quit ends it.
 -/
 
 namespace LeanTests.ExternalProbe
@@ -180,6 +189,97 @@ def run (args : List String) : IO UInt32 := do
     | some p => waitFor 5000 (return !(← running p))
     | none => pure true
   check s!"{tag} shutdown ends the server" gone ""
+  let p ← passed.get
+  let f ← failed.get
+  IO.println s!"external-suite: {p} passed, {f} failed"
+  return if f == 0 then 0 else 1
+
+/-! ## The pool join, through the editor's bridge -/
+
+open Ideil.UI in
+/-- Polls `hk` with `s` every 50 ms until the engine label of `s`'s document starts with `mark`
+and it shows at least `n` diagnostics, or `ms` passed; the labels and diagnostics updates seen. -/
+partial def pollDoc (hk : Hooks) (s : State) (mark : String) (n : Nat) (ms : Nat) :
+    IO (Bool × Array String × Array Nat) := do
+  let stop := (← IO.monoMsNow) + ms
+  let mut labels := #[]
+  let mut diags := #[]
+  let mut last := ""
+  let mut lastN : Option Nat := none
+  repeat
+    for u in ← hk.poll s do
+      if u.path.any (· != s.doc.path) then continue
+      if let some l := u.engineLabel then labels := labels.push l; last := l
+      if let some d := u.diagnostics then diags := diags.push d.size; lastN := some d.size
+    if last.startsWith mark && lastN.any (· ≥ n) then return (true, labels, diags)
+    if (← IO.monoMsNow) ≥ stop then return (false, labels, diags)
+    IO.sleep 50
+  return (false, labels, diags)
+
+open Ideil.UI in
+/-- The pool join through the bridge (module docstring); the exit code is 1 when a check failed. -/
+def runPool (args : List String) : IO UInt32 := do
+  let [dir] := args | IO.eprintln "external-pool: DIR"; return 2
+  let dir ← IO.FS.realPath dir
+  let passed ← IO.mkRef 0
+  let failed ← IO.mkRef 0
+  let check (name : String) (ok : Bool) (detail : String := "") : IO Unit := do
+    if ok then passed.modify (· + 1); IO.println s!"PASS {name}"
+    else failed.modify (· + 1); IO.println s!"FAIL {name}: {detail}"
+  let a := dir / "Oldtc" / "PoolA.lean"
+  let b := dir / "Oldtc" / "PoolB.lean"
+  IO.FS.writeFile a "theorem ta : 1 = 2 := rfl\n"
+  IO.FS.writeFile b "def tb : Nat := \"b\"\n"
+  let load (f : System.FilePath) : IO EditorDoc := do
+    let (doc, buf) ← Ideil.Core.Document.load f
+    return ({ doc, buf } : EditorDoc).withLang
+  let da ← load a
+  let db ← load b
+  let sA : State := { docs := #[da, db], active := 0, cols := 120, rows := 30,
+                      tree := { root := dir } }
+  let sB : State := { sA with active := 1 }
+  -- trust is not what this checks: the copy is a folder this suite creates
+  Ideil.Project.Trust.override.set (some .off)
+  let br ← EngineBridge.new { kind := .external, checker := .off } a
+  let hk := EngineBridge.hooks br
+  let serverPid : IO (Option Nat) := do
+    let some e ← br.sh.engine.get | return none
+    return pidOf (← e.status).label
+  try
+    hk.onOpen sA
+    let (okA, labA, _) ← pollDoc hk sA "external ✓" 1 300000
+    let pidA ← serverPid
+    check "pool: the first file is checked by the project's server" (okA && pidA.isSome)
+      s!"{labA}"
+    hk.onDocSwitched sB
+    let (okB, labB, _) ← pollDoc hk sB "external ✓" 1 300000
+    let pidB ← serverPid
+    let keys := (← br.sh.pool.get).keys
+    check "pool: the second file of the project uses the same server, one member per project"
+      (okB && pidB == pidA && keys == #[s!"project:{dir}"]) s!"{labB} {pidA} {pidB} {keys}"
+    let w2 ← workersOf (pidA.getD 0)
+    check "pool: the server keeps a worker per open file" (w2.size == 2) s!"{w2}"
+    let t0 ← IO.monoMsNow
+    hk.onDocSwitched sA
+    let (back, labBack, dBack) ← pollDoc hk sA "external ✓" 1 10000
+    let backMs := (← IO.monoMsNow) - t0
+    check "pool: Back shows the first file's diagnostics again, without elaborating it"
+      (back && backMs ≤ 1500 && !labBack.any (·.contains " L") && !dBack.contains 0 &&
+        (← serverPid) == pidA) s!"{backMs} ms {labBack} {dBack}"
+    -- the second tab closes: its document is closed on the server, the server is kept
+    let sOne : State := { sA with docs := #[da], active := 0 }
+    let closed ← waitFor 10000 do
+      discard <| hk.poll sOne
+      return (← workersOf (pidA.getD 0)).size == 1
+    check "pool: closing a tab closes its document on the server, which is kept"
+      (closed && (← running (pidA.getD 0)) && (← br.sh.pool.get).size == 1)
+      s!"{← workersOf (pidA.getD 0)}"
+    hk.onQuit
+    let gone ← waitFor 5000 (return !(← running (pidA.getD 0)))
+    check "pool: the quit ends the server" gone ""
+  catch e =>
+    hk.onQuit
+    check "pool: no exception" false (toString e)
   let p ← passed.get
   let f ← failed.get
   IO.println s!"external-suite: {p} passed, {f} failed"
