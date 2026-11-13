@@ -36,10 +36,16 @@ of the row shifted. VS Code shows bidirectional controls as `[U+202E]`-style pla
    zero-width before.
 5. **One Problems warning per open text tab** holding any, at the first of them, with the count
    and the first one's name (`State.problems`, `State.invisibleMessage`). The status bar's warning
-   count includes it, as it counts every Problems row. The per-line scan is cached in the tab
+   count includes it, as it counts every Problems row. The scan is cached in the tab
    (`EditorDoc.invisible`) and brought up to date by `prepareFrame` for every text tab, rereading
    only the lines between the common prefix and suffix of the old and new line arrays (unchanged
-   lines compare by pointer); `problems` reads the cache, as the views read the other frame caches.
+   lines compare by pointer); a document without any keeps no per-line counts, and a byte check
+   with no allocation passes over a line before any character is decoded. `problems` reads the
+   cache, as the views read the other frame caches. Alternatives: scanning in `problems` (every
+   frame, since the status bar's counts call it; rejected) or only the visible rows (VS Code's
+   decorations; no Problems row then). Measured (the unit suite's `highlight: 50k lines` row,
+   the parent build against the branch, same minutes, load average 42–47): first frame of a
+   50,000-line file 127–134 ms wall on both, the frame after a keystroke 0–1 ms on both.
 
 ## Defaults taken, pending the owner's review
 

@@ -207,10 +207,19 @@ def scanTiming : IO Unit := do
     s!"theorem t{i} (a b : ℕ) : a + b = b + a := by omega -- ∀ x, x ∈ s"
   let (sc, first, _) ← LeanTests.Support.timedPure fun _ =>
     (List.range 10).foldl (fun _ k => Invisible.Scan.ofLines (lines.set! k "")) {}
+  -- the unit suite's 50k-line document (`highlight: 50k lines`): eight lines repeated
+  let tmpl : Array String := #["theorem foo_bar (h h' : Nat) : h + h' = h' + h := by",
+    "  simp [Nat.add_comm] -- done", "/-- A doc comment for the next definition. -/",
+    "def value (n : Nat) : String := s!\"value {n} and {{esc}}\" ++ \"str\\n\"",
+    "@[simp] lemma t₁ : (0x1F : Nat) = 31 := rfl", "",
+    "example : ∀ x : Nat, x = x := fun x => rfl", "  have h : 1 + 1 = 2 := by decide"]
+  let big := (Array.range 50000).map fun i => tmpl[i % tmpl.size]!
+  let (_, unitDoc, _) ← LeanTests.Support.timedPure fun _ =>
+    (List.range 10).foldl (fun _ k => Invisible.Scan.ofLines (big.set! k "")) {}
   let (n1, same, _) ← LeanTests.Support.timedPure fun _ =>
     (List.range 100).foldl (fun n _ => n + (sc.update lines).snap.size) 0
-  IO.println s!"Invisible scan, 50k lines (CPU): ten first scans {first} ms; 100 frames unchanged \
-    {same} ms ({n1} lines)"
+  IO.println s!"Invisible scan, 50k lines (CPU): ten first scans {first} ms (the unit suite's \
+    document: {unitDoc} ms); 100 frames unchanged {same} ms ({n1} lines)"
 
 /-- Part 4. -/
 def afterFix (check : Check) : IO Unit := do
