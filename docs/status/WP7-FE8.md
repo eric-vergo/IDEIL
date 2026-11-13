@@ -46,6 +46,10 @@ First `qa.sh --quick` (load 70–105): QA FAIL with only load-sensitive stages: 
 engine all pass; the four failing pty tests (`test_responsive_while_busy`, `test_65_progress_lens`,
 `test_resize_storm`, `test_T1_git_stash_refresh`) pass alone; docs build passes.
 
+Second `qa.sh --quick`, on the merged head `a16105d2` (load 45–55): every stage ok except `engine-unit` and
+`pty`, both exit 124 (the stage timeouts, 120 s and 900 s). Alone on the same head: `ideil-engine-test`
+354 / 0 (it needs more than 120 s at this load); the pty suite `Ran 245 tests in 921.778s OK (skipped=4)`.
+
 ## Not run (the round's rule: the full acceptance runs once at the end of the round)
 
 `bash scripts/accept.sh`, the pty stress test (`--quick` skips it).
