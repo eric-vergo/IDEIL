@@ -41,15 +41,25 @@ tag := "api-Ideil.UI.Search-defs"
 
 {apiDecl Ideil.UI.Search.cap}
 
+{apiDecl Ideil.UI.Search.grouped}
+
+{apiDecl Ideil.UI.Search.cutText}
+
 {apiDecl Ideil.UI.Search.mentionsWord}
 
 {apiDecl Ideil.UI.Search.inLinesCut}
 
 {apiDecl Ideil.UI.Search.inLines}
 
+{apiDecl Ideil.UI.Search.hitLt}
+
 {apiDecl Ideil.UI.Search.sortHits}
 
+{apiDecl Ideil.UI.Search.mergeSorted}
+
 {apiDecl Ideil.UI.Search.merge}
+
+{apiDecl Ideil.UI.Search.addBatch}
 
 {apiDecl Ideil.UI.Search.fileCount}
 
