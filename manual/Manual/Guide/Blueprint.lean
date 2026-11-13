@@ -155,7 +155,7 @@ project's modules have not been built yet.
   ({cmd}[Lean: Build Project (lake build)]); modules without build output are listed as not built.
 - Reading the build loads the project's modules, which runs the project's code, so it works only
   in a folder you trust ({ref "workspace-trust"}[Workspace Trust]). In restricted mode the command
-  opens the trust prompt instead, and runs once you choose **Trust**.
+  opens the trust prompt instead, and runs once you choose *Trust*.
 - A project on another Lean version is read with that version's own `lean`, which must be
   installed (through elan).
 - The data is kept in the cache folder ({ref "caches"}[Caches]), one file per module, so a second

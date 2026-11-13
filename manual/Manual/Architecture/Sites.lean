@@ -288,7 +288,8 @@ tag := "arch-sites-autobp"
 A project without a blueprint still has the data a blueprint is drawn from: its declarations, what
 they depend on and how far they are proved. {api}`Ideil.Project.AutoBlueprint` reads it from the
 project's build, without elaborating anything and without writing into the project
-(`docs/research/round7/AUTO-BLUEPRINT.md` §2, `docs/decisions/WP7-BP3-auto-blueprint.md`).
+(`docs/research/round7/AUTO-BLUEPRINT.md` §2; the choices and the data's schema are in the
+decision records).
 
 *Where it runs.* Reading the declarations means importing the project's modules, which runs the
 project's `initialize` code, so it happens only for a folder the user trusts
@@ -300,7 +301,8 @@ engine's executable and the same spawn: the request `Req.autoBlueprint` is the o
 that is not an `Engine` field, answered through the handler `EngineMain` passes to
 {name}`Ideil.Engine.Worker.serve`, and the worker is shut down after the answer, so the imported
 environment (2–3 GB with Mathlib) never stays in a document's worker. For another toolchain the
-extractor's own source, compiled into IDEiL as text ({name}`Ideil.Project.AutoBlueprint.coreSource`),
+extractor's own source, compiled into IDEiL as text
+({name}`Ideil.Project.AutoBlueprint.coreSource`),
 runs under that toolchain's `lean --run` at utility class.
 
 *What it reads.* {api}`Ideil.Project.AutoBlueprintCore` imports only `Lean`, so the same file is
@@ -361,8 +363,8 @@ and the GUI suites open sites in real web views. On real blueprints, the measure
 project's decision records: an unchanged open is `fresh` in about a millisecond, and a one-chapter
 edit rebuilds through the resident session in a few seconds.
 
-The auto-blueprint is tested on a fixture project (`tests/fixtures/autobp`: a `sorry`, a theorem that
-depends on it, an axiom, `native_decide`, a private theorem, an edge only through an auxiliary
+The auto-blueprint is tested on a fixture project (`tests/fixtures/autobp`: a `sorry`, a theorem
+that depends on it, an axiom, `native_decide`, a private theorem, an edge only through an auxiliary
 lemma, a `module` file, two modules that declare one name), built in a temporary directory by
 `ideil-engine-test --auto-blueprint` (`LeanTests/AutoBlueprint.lean`): restricted mode starts
 nothing; the worker's data is checked declaration by declaration; a second run reads no module and a
