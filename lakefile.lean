@@ -547,6 +547,9 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- TX9 begin
+  | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
+  -- TX9 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
