@@ -194,22 +194,22 @@ def lsp_probe(root, out, cmd):
     res = {"cmd": cmd}
     ch = Child(cmd, root, out, "lsp")
     uri = lambda p: (root / p).resolve().as_uri()
-    ms, init = ch.request("initialize", {"processId": os.getpid(), "rootUri": root.resolve().as_uri(),
+    ms, init = ch.request("initialize", {"processId": os.getpid(),
+                                         "rootUri": root.resolve().as_uri(),
                                          "capabilities": {}, "initializationOptions": {}})
     res["initialize_ms"] = ms
     res["server_info"] = (init or {}).get("result", {}).get("serverInfo")
     res["capabilities"] = (init or {}).get("result", {}).get("capabilities")
     ch.notify("initialized", {})
     files = {p: (root / p).read_text() for p in ["Beam436/Uses.lean", "Beam436/Broken.lean"]}
-    texts = dict(files)
     t_open = time.monotonic()
     for p, text in files.items():
         ch.notify("textDocument/didOpen", {"textDocument": {"uri": uri(p), "languageId": "lean4",
                                                              "version": 1, "text": text}})
     for p in files:
-        ms, r = ch.request("textDocument/waitForDiagnostics",
-                           {"textDocument": {"uri": uri(p)}, "version": 1}, 300)
+        ms, r = ch.request("textDocument/waitForDiagnostics", {"uri": uri(p), "version": 1}, 300)
         res[f"diagnostics_ready_ms[{p}]"] = round((time.monotonic() - t_open) * 1000, 1)
+    res["spawn_to_diagnostics_ms"] = ch.ms()
     res["rss_after_open_kib"], res["procs_after_open"] = tree_rss(ch.proc.pid)
     diags = {}
     for _, n in ch.notes:
@@ -221,9 +221,9 @@ def lsp_probe(root, out, cmd):
     u, t = uri("Beam436/Uses.lean"), files["Beam436/Uses.lean"]
     doc = {"uri": u}
     vdoc = {"uri": u, "version": 1}
-    use_pos = find(t, "double", 1, 1)
+    use_pos = find(t, "double (double n)", 1)
     tac_pos = find(t, "omega")
-    sorry_pos = find(t, "sorry")
+    sorry_pos = find(t, "  sorry", 2)
     reqs = [
         ("$/lean/plainGoal", {"textDocument": doc, "position": tac_pos}),
         ("$/lean/plainTermGoal", {"textDocument": doc, "position": use_pos}),
@@ -234,8 +234,10 @@ def lsp_probe(root, out, cmd):
         ("textDocument/references", {"textDocument": doc, "position": use_pos,
                                      "context": {"includeDeclaration": True}}),
         ("textDocument/documentHighlight", {"textDocument": doc, "position": use_pos}),
-        ("textDocument/completion", {"textDocument": doc, "position": find(t, "double", 3, 1)}),
-        ("textDocument/signatureHelp", {"textDocument": doc, "position": find(t, "double", 7, 1)}),
+        ("textDocument/completion", {"textDocument": doc,
+                                     "position": find(t, "double (double n)", 3)}),
+        ("textDocument/signatureHelp", {"textDocument": doc,
+                                        "position": find(t, "double (double n)", 7)}),
         ("textDocument/documentSymbol", {"textDocument": doc}),
         ("workspace/symbol", {"query": "double"}),
         ("textDocument/semanticTokens/full", {"textDocument": doc}),
@@ -249,17 +251,17 @@ def lsp_probe(root, out, cmd):
         ("$/lean/goalsPrev", {"textDocument": vdoc, "position": tac_pos}),
         ("$/lean/goalsAfter", {"textDocument": vdoc, "position": tac_pos}),
         ("$/lean/runAt", {"textDocument": vdoc, "position": sorry_pos, "text": "omega"}),
-        ("$/lean/runAt", {"textDocument": vdoc, "position": sorry_pos, "text": "exact rfl"}),
+        ("$/lean/runAt", {"textDocument": vdoc, "position": sorry_pos,
+                          "text": "unfold double; omega"}),
         ("$/lean/todo", {"textDocument": vdoc}),
-        ("$/beam/waitForDiagnostics", {"textDocument": doc, "version": 1}),
+        ("$/beam/waitForDiagnostics", {"uri": u, "version": 1}),
     ]
     res["requests"] = [timed(ch, m, p, reps=5) for m, p in reqs]
     # an unsaved edit: the server works on the text it is sent, not the file on disk
-    new = t.replace("sorry", "omega", 1)
-    texts["Beam436/Uses.lean"] = new
+    new = t.replace("  sorry", "  unfold double\n  omega", 1)
     ch.notify("textDocument/didChange", {"textDocument": {"uri": u, "version": 2},
                                          "contentChanges": [{"text": new}]})
-    ms, _ = ch.request("textDocument/waitForDiagnostics", {"textDocument": doc, "version": 2}, 300)
+    ms, _ = ch.request("textDocument/waitForDiagnostics", {"uri": u, "version": 2}, 300)
     res["edit_rediagnose_ms"] = ms
     last = [n for _, n in ch.notes if n.get("method") == "textDocument/publishDiagnostics"
             and n["params"]["uri"] == u]
@@ -309,7 +311,8 @@ def mcp_probe(root, out, cmd):
     res["rss_after_sync_kib"], res["procs_after_sync"] = tree_rss(ch.proc.pid)
     ver = (((r or {}).get("result") or {}).get("structuredContent") or {}).get("version", 1)
     pos = lambda p: {"line": p["line"], "character": p["character"]}
-    use_pos, tac_pos, sorry_pos = find(t, "double", 1, 1), find(t, "omega"), find(t, "sorry")
+    use_pos = find(t, "double (double n)", 1)
+    tac_pos, sorry_pos = find(t, "omega"), find(t, "  sorry", 2)
     plan = [
         ("lean_sync", {"workspace": ws, "path": path}),
         ("lean_goals", {"workspace": ws, "path": path, "version": ver, **pos(tac_pos),
