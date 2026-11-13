@@ -18,6 +18,12 @@ Branch `wt-tr6` in `../IDEIL-wt-tr6`, from `e5c2be6d`. Model: Opus.
 ## Steps
 
 - [x] 1. Model, store, chokepoint (builds)
-- [ ] 2. Tests
+- [x] 2. Tests: `LeanTests/WorkspaceTrust.lean` (in `ideil-gui-test`: 33 checks, all pass; the
+      predicate over a sample of every `Cmd` / `AppJob` / `BlueprintOp` constructor, the store,
+      the chokepoint in process); GUI flow `t1b.sh trust` (hidden instance, marker project, git shim,
+      the app's descendants sampled every 50 ms): PASS on the branch (restricted: nothing; trusted:
+      git, ideil-engine, lake, both markers). Parent run (throw-away worktree at `e5c2be6d`, the flow
+      with the restricted script's `expect` lines removed): FAIL, `left 'lakefile .lake
+      lake-manifest.json', git calls 12, processes 'git ideil-engine lake'`
 - [ ] 3. Docs
 - [ ] 4. Gates and merge
