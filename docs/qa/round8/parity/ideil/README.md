@@ -10,6 +10,8 @@ docstring (`tests/parity/ideil/parity.py`).
   target, `-` missed it, `?` no figure).
 - `full-1`: `--rok /tmp/rok5-fe2 --pfm /tmp/pfm-fe2 --pnt /tmp/pnt7-fe2` (M5, M7, M8, M9 with a checked file,
   M10, M11), load averages **45–65**: its latency and elaboration figures are the load's, not IDEiL's.
+- `rok-2`: `--only rok` after main was merged (EN6's kept workers included), load averages **8–9**: M5, M7, M8, M9
+  with a checked file, M12.
 - `m9-pairs`: idle CPU of the GUI process over 30 s inside an `idle` step and with no script, three pairs.
 
 ## The figures
@@ -31,18 +33,20 @@ docstring (`tests/parity/ideil/parity.py`).
 | M6 | keystroke work at its end, p95 (median about 34 ms) | 129–132 ms | — (budget 8 ms) | report; QA10-FE203 |
 | M9 | idle CPU inside an `idle` step / no script, 30 s, pairs | 0.57 / 0.73, 1.13 / 3.50, 3.30 / 2.97 % (load 10–48) | 7.1 % (tree) | report (load) |
 | M9 | the same inside a plain `wait` (before the `idle` step) | 25.3–30.3 % | — | — |
-| M5 | Go to File Enter to the text (`PartialSums.lean`) | 99 ms | 38 ms | report |
-| M5 | Enter to the end of elaboration | 112 s at load 48–64 | 7.8 s | report (load) |
-| M7 | cursor move to the goals drawn, median (n 10) | 254 ms at load ≈ 60 | 91 ms | report (load) |
-| M8 | GUI and workers, `PartialSums.lean` checked, infoview open | 1,891 MB (engine 1,672, GUI 218) | 5,158 MB | report |
-| M9 | idle CPU of the tree with the file checked | 0.6 % | 1.7 % | report |
+| M5 | Go to File Enter to the text (`PartialSums.lean`) | 42.5 ms (`rok-2`); 99 ms at load ≈ 50 | 38 ms | report |
+| M5 | Enter to the end of elaboration | 13.0 s (`rok-2`); 112 s at load 48–64 | 7.8 s (warm opens) | report (load) |
+| M7 | cursor move to the goals drawn, median (n 10) | 197 ms, p95 198 (`rok-2`); 254 ms at load ≈ 60 | 91 ms | report |
+| M8 | GUI and workers, infoview open | 3,495 MB with `PartialSums.lean` and `Chi4.lean` checked (two kept workers, `rok-2`); 1,891 MB with one file | 5,158 MB (one file) | report |
+| M9 | idle CPU of the tree with the file checked | 0.9 % (`rok-2`), 0.6 % | 1.7 % | report |
 | M10 | goal latency beside 24 burners / idle | 0.21 (idle 41.2 s, burners 8.7 s; load 45–65) | not measured validly | report (not readable) |
 | M10 | scripted-key p95 beside 24 burners / without | 0.64 (19.0 → 12.2 ms) | 13.0 → 15.8 ms | report |
 | M11 | `ZetaConj.lean`: engine / lean with the server's options; / plain lean | 1.46; 2.00 (diagnostics the same) | — | report (load) |
-| M12 | re-elaborations after a tab switch | probe missing: EN6 not merged | 0 of 10 | report |
+| M12 | switches that re-elaborated (a progress line within 3 s); Enter to the tab drawn | 0 of 4; 9.3 ms median, 10.9 max (`rok-2`) | 0 of 10 | report |
 
 **Reading.** The distance rows of M2 do not depend on the load and held in all five runs: they fail the gate from
 now on. Every row that measures time moved with the other agents' load in these runs (M2's rate fell from 119 to
 70 frames a second between runs at similar load averages; M3's p95 ranged from 6.6 to 27 ms), so each stays
 report-only and is re-measured by the end-of-round batch on a quiet machine. M10's "idle" phase was slower than the
 burner phase, as in FE7's runs: the machine was oversubscribed in both phases, so the ratio says nothing yet.
+M7 came out at 197 ms in all ten moves at load 8, nearly constant: a fixed delay between the cursor move and the
+goal request or its drawing, not the load (noted for the overseer; not analysed here).
