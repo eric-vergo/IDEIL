@@ -500,9 +500,10 @@ def matchPositions (label pre : String) : Array Nat :=
   if pre.isEmpty then #[] else
   if label.toLower.startsWith pre.toLower then Array.range pre.length else PxPick.matchIdx pre label
 
-/-- The box in points of row `i` of the suggest list `sg`. -/
-def rowRect (sg : SuggestGeo) (i : Nat) : PxRect :=
-  ⟨sg.box.x + 1, sg.box.y + 1 + i * sg.itemH, sg.box.w - min sg.box.w 2, sg.itemH⟩
+/-- The box in points of row `i` of the suggest list `sg`, the rows moved up by `sub` points (the
+part of a row the wheel scrolled out, `CompletionState.scrollSub`). -/
+def rowRect (sg : SuggestGeo) (i : Nat) (sub : Nat := 0) : PxRect :=
+  ⟨sg.box.x + 1, RowScroll.rowY (sg.box.y + 1) sg.itemH sub i, sg.box.w - min sg.box.w 2, sg.itemH⟩
 
 /-- The details panel's contents: the type in the editor font, wrapped (`suggest-details`:
 padded 4 / 8 inside a 1 point border). -/
@@ -535,10 +536,12 @@ def suggestOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
   let ep := ePt g
   let adv := monoAdv g ep
   out := out.push (.clip (b.x + 1) (b.y + 1) (b.w - min b.w 2) (b.h - min b.h 2))
-  for i in [0:sg.rows] do
+  -- scrolled by part of a row: the rows moved up by it, the row after them shown in part
+  let sub := c.scrollSub
+  for i in [0:sg.rows + (if sub > 0 then 1 else 0)] do
     let k := c.scroll + i
     let some it := c.filtered[k]? >>= (c.items[·]?) | continue
-    let r := rowRect sg i
+    let r := rowRect sg i sub
     let focused := k == c.sel
     let hov := s.hoverPt.any fun (x, y) => r.contains x y
     if focused then
@@ -621,6 +624,19 @@ def boxes (s : State) (l : Layout := layout s) : Array PxRect :=
   (hoverGeo? s l).toArray.map (·.box) ++ (suggestGeo? s l).toArray.flatMap fun sg =>
     #[sg.box] ++ (sg.details?.map fun d => { d with h := max d.h sg.box.h }).toArray
 
+/-- The suggest list's drawn row under point `y` (from 0, the first shown; the rows moved up by the
+part of a row the wheel scrolled out; `sg.rows` for the row shown in part under them). -/
+def suggestRowAt (s : State) (sg : SuggestGeo) (y : Nat) : Nat :=
+  let sub := (s.completion?.map (·.scrollSub)).getD 0
+  RowScroll.rowAt (sg.box.y + 1) sg.itemH sub y
+
+/-- Whether a point is on the suggest list's row shown in part under its whole rows while it is
+scrolled by part of a row (the event stands for the row after the cell `cellAt?` gives). -/
+def suggestNextRow (s : State) (x y : Nat) (l : Layout := layout s) : Nat :=
+  match suggestGeo? s l with
+  | some sg => if sg.box.contains x y && suggestRowAt s sg y ≥ sg.rows then 1 else 0
+  | none => 0
+
 /-- The cell a point stands for while a popup is shown: in the suggest widget its row's cell of
 the reducer's box, in the hover the reducer's box (its last row on the status row); outside the
 boxes a point whose cell is under the reducer's box stands for no cell. -/
@@ -630,7 +646,7 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
   if sg?.isNone && hg?.isNone then none
   if let some sg := sg? then
     if sg.box.contains x y then
-      let i := min ((y - min y (sg.box.y + 1)) / max 1 sg.itemH) (sg.rows - min sg.rows 1)
+      let i := min (suggestRowAt s sg y) (sg.rows - min sg.rows 1)
       return (sg.cells.x + 1, sg.cells.y + min i (sg.cells.h - min sg.cells.h 1))
     if (sg.details?.map fun d => { d with h := max d.h sg.box.h }).any (·.contains x y) then
       return (sg.cells.x + 1, sg.cells.y)

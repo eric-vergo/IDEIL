@@ -178,6 +178,7 @@ def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Nat :=
   match h.surfaceAt? x y strict with
   | some .pick => if PxPick.nextRow? h.s x y h.l then 1 else 0
   | some .side => PxSide.nextRow? h.s x y h.l
+  | some .hover => PxHover.suggestNextRow h.s x y h.l
   | some .canvas => (h.l.px.map fun p => p.nextRowAt (PxFrame.tiles h.s (l := h.l)) x y).getD 0
   | _ => 0
 

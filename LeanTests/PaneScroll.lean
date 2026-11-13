@@ -423,6 +423,74 @@ def welcome (check : Check) : IO Unit := do
   check "pane scroll welcome: at its end the last row ends at the page's bottom"
     (pos sEnd + r.h == total) s!"{pos sEnd} {r.h} {total}"
 
+/-- The scene with the completion list open on sixty items (`w000` …), more than its rows. -/
+def complScene : State :=
+  let s := base.setBuf ((Buffer.ofString "w").setCursor ⟨0, 1⟩)
+  let items : Array UICompletionItem := (Array.range 60).map fun i =>
+    { label := s!"w{if i < 10 then "0" else ""}{i}", kind := "function" }
+  match CompletionState.make items ⟨0, 0⟩ s.buf with
+  | some c => R6B5aHit.settle { s with completion? := some c }
+  | none => s
+
+/-- `s` after the wheel events of `amounts` (hundredths of a step), `per` of them in each pass of
+the shell's point events (one a frame at 120 Hz, two at 60 Hz), settled after each pass. -/
+def swipe (s : State) (x y : Nat) (amounts : List Nat) (per : Nat) : State := Id.run do
+  let mut s := s
+  let mut rest := amounts
+  while !rest.isEmpty do
+    let now := rest.take per
+    rest := rest.drop per
+    let (s', ms) := pxEvents s (now.toArray.map fun a => at_ s .wheelDown x y a)
+    s := R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
+  return s
+
+/-- A recorded trackpad swipe with its momentum tail (hundredths of a step), as FE12's. -/
+def swipeTrace : List Nat := [30, 60, 90, 120, 150, 150, 120, 100, 80, 64, 51, 41, 33, 26, 21, 17,
+  13, 11, 9, 7, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1]
+
+/-- The completion list (VS Code's suggest widget scrolls by pixels). -/
+def completion (check : Check) : IO Unit := do
+  let s0 := complScene
+  let some sg := PxHover.suggestGeo? s0 | check "pane scroll completion: geometry" false ""; return
+  let x := sg.box.x + 60
+  let y := sg.box.y + 10
+  let ih := sg.itemH
+  let pos (s : State) : Nat := (s.completion?.map fun c => c.scroll * ih + c.scrollSub).getD 0
+  let s1 := wheel s0 x y
+  check "pane scroll completion: a notch is 50 points, the selection stays"
+    (pos s1 == 50 && s1.completion?.map (·.sel) == s0.completion?.map (·.sel)) s!"{pos s1}"
+  check "pane scroll completion: a hundred 0.1-step precise deltas are 125 points"
+    (pos (wheels s0 x y 100 10) == 125) s!"{pos (wheels s0 x y 100 10)}"
+  -- one direction: a stream of notches never moves back
+  let ps := (List.range 30).foldl (fun (acc : List Nat × State) _ =>
+    let s := wheel acc.2 x y; (acc.1 ++ [pos s], s)) ([], s0)
+  check "pane scroll completion: a stream of notches moves one way, to the list's end"
+    (monotone (ps.1.map some) && ps.1.getLast? == some ((60 - sg.rows) * ih)) s!"{ps.1}"
+  let s120 := swipe s0 x y swipeTrace 1
+  let s60 := swipe s0 x y swipeTrace 2
+  -- the editor's travel for the same swipe (FE12's measured path) is the reference
+  let some (ep, et) := ((layout base).px.bind fun p =>
+      (p.tiles.find? (·.name == "editor")).map (p, ·)) | check "pane scroll: editor" false ""
+  let er := ep.tileRect et
+  let ed := (swipe base (er.x + 200) (er.y + 200) swipeTrace 1).scrollPos / 100
+  check "pane scroll completion: a trackpad swipe travels the same distance at 120 and 60 Hz, \
+      the editor's distance" (pos s120 == pos s60 && pos s120 == ed) s!"{pos s120} {pos s60} {ed}"
+  -- a press on the drawn row accepts it, at every offset of a row
+  let mut bad : Array String := #[]
+  let mut presses := 0
+  for k in [0:ih] do
+    let s := R6B5aHit.settle { s0 with completion? := s0.completion?.map fun c =>
+      { c with scroll := 3, scrollSub := k } }
+    for r in rowsAt k ih sg.rows do
+      for yy in heights (sg.box.y + 1) (sg.rows * ih) ih k r do
+        let s' := press s x yy
+        presses := presses + 1
+        let want := s!"w{if 3 + r < 10 then "0" else ""}{3 + r}"
+        if s'.buf.getLine 0 != want then
+          bad := bad.push s!"offset {k} row {r} y {yy}: {s'.buf.getLine 0}"
+  check s!"pane scroll completion: a press accepts the drawn row at every offset ({presses} \
+      presses)" (bad.isEmpty && presses > sg.rows + 16 * 4) s!"{bad.extract 0 6}"
+
 /-- The terminal UI scrolls these surfaces by rows. -/
 def terminal (check : Check) : IO Unit := do
   let s0 := LeanTests.Support.guiDoc "/w/a.lean" "def a := 1" 120 40
@@ -444,6 +512,7 @@ def run (check : Check) : IO Unit := do
   hover check
   tabs check
   welcome check
+  completion check
   terminal check
 
 end PaneScroll
