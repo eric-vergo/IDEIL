@@ -30,13 +30,13 @@ def guiDocs (docs : Array EditorDoc) (cols := 140) (rows := 40)
 def guiDoc (path : System.FilePath) (text : String) (cols := 140) (rows := 40) : State :=
   guiDocs #[{ doc := { path }, buf := Buffer.ofString text }] cols rows
 
-/-- Whether every tile of the composed layout `p` lies inside its card (none was cut) and the
-editor card has a height. -/
+/-- Whether every tile of the composed layout `p` ends inside its card, and the editor card has
+a height. -/
 def tilesFit (p : PxLayout) : Bool :=
   let inside (t : PxTile) : Bool :=
     let r := p.tileRect t
     let card := if t.name.startsWith "panel" then p.panel else p.editor
     r.y + r.h ≤ card.y + card.h
-  !p.overflow && p.tiles.all inside && p.editor.h > 0
+  p.tiles.all inside && p.editor.h > 0
 
 end LeanTests.Support

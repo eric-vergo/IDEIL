@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Ideil.UI.App
+import Ideil.UI.PxFrame
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean

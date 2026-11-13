@@ -11,9 +11,11 @@ import Ideil.UI.Layout.Px
 # Layout
 
 Where every pane goes, as rectangles in screen cells. `Layout.compute` is pure geometry over
-the preferences, the window size, the number of open documents and the build panel;
-`Ideil.UI.layout (s : State)` (in `State/Layout.lean`) feeds it the state; with pixel chrome
-`Layout.compose` turns the result into a `PxLayout` in window points.
+the preferences, the window size, the number of open documents and the build panel: the
+terminal's layout. `Ideil.UI.layout (s : State)` (in `State/Layout.lean`) feeds it the state.
+With pixel chrome the cell layout is derived from the panes' points instead
+(`Layout/Points.lean`, on the placement code shared here: `Layout.place`, `Layout.belowTop`), and
+`Layout.compose` places the cards and the tiles in window points (`PxLayout`).
 
 ```
 | sidebar | tab bar (only with 2+ documents)            | infoview |
@@ -540,7 +542,6 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
   let pH := l.panel.h
   let edBottom := top + l.editorHPt
   let pTop := if pH > 0 then edBottom + VsM.gap else edBottom
-  let pBottom := if pH > 0 then pTop + l.panelPt else pTop
   if pH > 0 then
     rowY := rowY.set! l.panel.y (pTop + 1, VsM.paneTitleH)
     let bTop := pTop + 1 + VsM.paneTitleH
@@ -587,16 +588,7 @@ def compose (l : Layout) (g : PxGeom) : PxLayout := Id.run do
       tiles :=
         tiles.push { src := ⟨pr.x, pr.y + 1, pr.w, pH - 1⟩, x := x pr.x + VsM.panelPad,
                      y := pTop + 1 + VsM.paneTitleH, name := "panel" }
-  -- rows under a card's edge are not drawn (the tiles are cut to their cards)
-  let cut (t : PxTile) : PxTile :=
-    let bot := if t.name.startsWith "panel" then pBottom - min pBottom 1 else
-      edBottom - min edBottom 1
-    let room := (bot - min bot t.y) * 100 / max ch 1
-    if t.src.h ≤ room then t else { t with src := { t.src with h := room } }
-  let cutAny := tiles.any fun t => cut t != t
-  tiles := tiles.map cut
   return { p0 with
-    overflow := cutAny
     title := if cmd then ⟨0, 0, W, VsM.titleH⟩ else {}
     banner := if banH > 0 then ⟨0, banY, W, banH⟩ else {}
     activity := ⟨VsM.actX, top, VsM.actW, bottom - min bottom top⟩
