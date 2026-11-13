@@ -136,7 +136,7 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let rg := G.rg
   -- the failing pairs once for the counts of every pill
-  let fs? := (cache? s).bind failures
+  let fs? := failuresNow? s
   let mut out : Array ChromeOp := #[]
   let t := rg.toolbar
   if !t.isEmpty then
@@ -223,7 +223,7 @@ def ratioTable (c : Cache) : Option RatioTable := do
     | none => a.setIfInBounds i (some (r, target))
   for (p, r?) in c.scoredPairs do
     let some r := r? | continue
-    if p.role == .surface then continue
+    if p.role == .surface || ThemeCheck.kindOf p r? != .judged then continue
     if let some (k, .fg) := paintSlot? p.fg then
       t := { t with fg := lower t.fg k.index r p.role.target }
     if let some (k, .bg) := paintSlot? p.bg then
@@ -249,7 +249,9 @@ def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable 
   let lr := G.rg.list
   let r := G.ptL ⟨lr.x, y, lr.w, 1⟩
   let te := s.cur.themeEd
-  let sel := row.holds te.sel
+  let sel := row.holds te.sel || match row with
+    | .check i | .checkOn i => i == te.checkSel
+    | _ => false
   let focused := s.focus == .editor
   let mut out : Array ChromeOp := #[]
   if sel then
@@ -261,7 +263,7 @@ def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable 
       out := out.push
         (.stroke rr.x rr.y rr.w rr.h (s.theme.fgOr .listFocusOutline th.accent.fg) 1
           VsM.radiusSmall)
-  else if hovered s r && (row.sel?).isSome then
+  else if hovered s r && ((row.sel?).isSome || row matches .check _ | .checkOn _) then
     let rr := inset r 2 0
     out := out.push (.rect rr.x rr.y rr.w rr.h (s.theme.bgOr .listHover th.tabActiveBg)
       VsM.radiusSmall)
@@ -301,6 +303,28 @@ def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable 
     if sd != .background then
       if let (some a, some b) := (s.seedRgb? sd, s.seedRgb? .background) then
         out := out.push (ratio (ratioText (Ideil.Core.Color.contrast a b)) th.dim.fg 400)
+  | .check i =>
+    -- the ratio now in the error colour, then after Fix and the ink
+    out := out.push (text lr.x 2 "✗" 12 (errFg s) 700)
+    let line := checkLine te i
+    let now := (line.splitOn " ").headD ""
+    let nowW := m.widthPt 12 600 now
+    let q := at_ (lr.x + 2) (lr.w - min lr.w 3)
+    out := out.push (.text q.x (mid s q 12 600) now 12 (errFg s) 600)
+    let rest := (line.drop now.length).toString
+    out := out.push (.text (q.x + nowW) (mid s q 12) (m.ellipsize 12 400 rest (q.w - min q.w nowW))
+      12 fg)
+  | .checkOn i =>
+    let (bw, bx) := fixButton lr.w
+    out := out.push (text (lr.x + 2) (bx - min bx 3) (checkOnLine te i) 11 th.dim.fg)
+    if fixable te i then
+      out := out ++ button s (inset (at_ (lr.x + bx) bw) 0 2) "Fix" true 11
+  | .note t => out := out.push (text (lr.x + 1) (lr.w - min lr.w 2) t 11 th.dim.fg)
+  | .controls =>
+    for (x, label, c) in controls te do
+      let on := c == .depth && te.depthCaps?.isSome
+      out := out ++ button s (inset (at_ (lr.x + x) label.length) 0 2)
+        ((label.drop 1).dropEnd 1).toString false 11 (on := on)
   return out
 
 /-- The list column: its rows from `listTop`, and the divider. -/
@@ -310,7 +334,7 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   if lr.isEmpty then return #[]
   let b := G.pt lr
   let mut out : Array ChromeOp := #[.rect b.x b.y b.w b.h (s.theme.bgOr .sidebar th.editor.bg)]
-  let rs := rows s.cur.themeEd.page
+  let rs := pageRows s.cur.themeEd s.cur.themeEd.page
   let top := listTop s G.rg
   let rt? := (cache? s).bind ratioTable
   -- scrolled by part of a row: the rows moved up and clipped, the next row shown in part
@@ -489,7 +513,7 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
     for (x, label, _) in tools rg.toolbar.w do
       out := out.push (s!"theme.button:{((label.drop 1).dropEnd 1).toString}",
         G.pt ⟨rg.toolbar.x + x, rg.toolbar.y, label.length, 1⟩)
-  let fs? := (cache? s).bind failures
+  let fs? := failuresNow? s
   let narrow := (pills.form s rg.pages.w fs?).isNone
   if !rg.pages.isEmpty then
     for (x, w, tb) in pills s rg.pages.w fs? do
@@ -498,13 +522,24 @@ def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := I
       out := out.push (s!"theme.tab:{n}", G.pt ⟨rg.pages.x + x, rg.pages.y, w, 1⟩)
   if !rg.list.isEmpty then
     out := out.push ("theme.list", G.pt rg.list)
-    let rs := rows s.cur.themeEd.page
+    let te := s.cur.themeEd
+    let rs := pageRows te te.page
     let top := listTop s rg
     for i in [0:rg.list.h] do
-      let r := G.ptL ⟨rg.list.x, rg.list.y + i, rg.list.w, 1⟩
+      let y := rg.list.y + i
+      let r := G.ptL ⟨rg.list.x, y, rg.list.w, 1⟩
       match rs[top + i]? with
       | some (.slot k) => out := out.push (s!"theme.slot:{k.key}", r)
       | some (.seed sd) => out := out.push (s!"theme.row:seed:{sd.key}", r)
+      | some (.check j) => out := out.push (s!"theme.check:{j}", r)
+      | some (.checkOn j) =>
+        let (bw, bx) := fixButton rg.list.w
+        if fixable te j then
+          out := out.push (s!"theme.check.fix:{j}", G.ptL ⟨rg.list.x + bx, y, bw, 1⟩)
+      | some .controls =>
+        for (x, label, _) in controls te do
+          out := out.push (s!"theme.check.button:{((label.drop 1).dropEnd 1).toString}",
+            G.ptL ⟨rg.list.x + x, y, label.length, 1⟩)
       | _ => pure ()
   if let some cr := cardRect? s rg then
     out := out.push ("theme.card", G.ptL cr)

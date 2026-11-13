@@ -36,51 +36,26 @@ def paintStr (p : Paint.Paint) : String :=
     | .none => "none"
   s!"{srcStr p.drawn}/{o}"
 
-/-- Exploration: what the measured pairs of each preset are. -/
-def explore (_ck : Check) : IO Unit := do
-  for gui in [false, true] do
-    for (sp, k) in Paint.presetMatrix.zip Paint.presetKeys do
-      let (s, cs) := openD (base 140 40 sp (gui := gui))
-      let s := runJobs s cs
-      let c := cacheOf s
-      let sc := c.scoredPairs
-      let fs := (ThemeEditor.failures c).getD #[]
-      let unm := sc.filter fun (p, r?) => r?.isNone && p.role != .surface
-      let prog := fs.filter fun (p, _) => p.bg.site? == some .program || p.fg.site? == some .program
-      let rev := sc.filter fun (p, _) => p.fg.drawn matches .slot _ .bg
-      IO.println s!"{k} gui={gui}: pairs {sc.size} failing {fs.size} unmeasurable {unm.size} \
-        program-failing {prog.size} reverse {rev.size}"
-      if k == "dark2026" || k == "ideilDark" || k == "ideilLight" then
-        for (p, r) in fs.toList.take 40 do
-          IO.println s!"   {ThemeEditor.ratioText r} {paintStr p.fg} on {paintStr p.bg} \
-            {reprStr p.role} {p.scene.key} {p.where_}"
-      for (p, r?) in rev.toList.take 6 do
-        IO.println s!"   rev {r?.map ThemeEditor.ratioText} {paintStr p.fg} on {paintStr p.bg} \
-          {p.scene.key} {p.where_}"
+/-- A failure in words. -/
+def failStr (f : ThemeCheck.Failure) : String :=
+  s!"{ThemeEditor.ratioText f.ratio}<{ThemeEditor.ratioText f.target} {f.inkName} on \
+    {f.surfaceName} · {f.place}"
 
-/-- Exploration: the pixel GUI's failing pairs of each preset. -/
-def explorePx (_ck : Check) : IO Unit := do
-  for (sp, k) in Paint.presetMatrix.zip Paint.presetKeys do
-    let s := ThPixel.openAt 1440 900 sp
-    let c := cacheOf s
-    let sc := c.scoredPairs
-    let fs := (ThemeEditor.failures c).getD #[]
-    let unm := sc.filter fun (p, r?) => r?.isNone && p.role != .surface
-    let prog := fs.filter fun (p, _) => p.bg.site? == some .program || p.fg.site? == some .program
-    let rev := sc.filter fun (p, _) => p.fg.drawn matches .slot _ .bg
-    let der := sc.filter fun (p, _) => p.fg.site?.isSome || p.bg.site?.isSome
-    IO.println s!"{k} px: pairs {sc.size} failing {fs.size} unmeasurable {unm.size} \
-      program-failing {prog.size} reverse {rev.size} site {der.size}"
-    if k == "dark2026" || k == "ideilDark" || k == "ideilLight" then
-      for (p, r) in fs do
-        IO.println s!"   {ThemeEditor.ratioText r} {paintStr p.fg} on {paintStr p.bg} \
-          {reprStr p.role} {p.scene.key} {p.where_}"
-    for (p, r?) in rev.toList.take 6 do
-      IO.println s!"   rev {r?.map ThemeEditor.ratioText} {paintStr p.fg} on {paintStr p.bg} \
-        {p.scene.key} {p.where_}"
-    if k == "dark2026" then
-      for (p, r?) in der.toList.take 30 do
-        IO.println s!"   site {r?.map ThemeEditor.ratioText} {paintStr p.fg} on {paintStr p.bg} \
-          {p.scene.key} {p.where_}"
+/-- The designer opened on `sp` in front end `fe` (`px`: the pixel GUI at 1440 × 900), its jobs
+answered. -/
+def openIn (sp : ThemeSpec) (fe : String) : State :=
+  if fe == "px" then ThPixel.openAt 1440 900 sp else
+  let (s, cs) := openD (base 140 40 sp (gui := fe == "cells"))
+  runJobs s cs
+
+/-- Exploration: the Check list of each preset in each front end. -/
+def explore (_ck : Check) : IO Unit := do
+  for fe in ["term", "cells", "px"] do
+    for (sp, k) in Paint.presetMatrix.zip Paint.presetKeys do
+      let s := openIn sp fe
+      let fs := (ThemeEditor.failuresNow? s).getD #[]
+      IO.println s!"{k} {fe}: {fs.size} failures"
+      if k == "dark2026" || k == "ideilDark" || k == "ideilLight" then
+        for f in fs do IO.println s!"   {failStr f}"
 
 end ThCheck

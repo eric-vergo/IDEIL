@@ -21,6 +21,7 @@ import Ideil.UI.App.Files
 import Ideil.UI.App.Terminal
 import Ideil.UI.RunWebJump
 import Ideil.UI.ThemePreview.Kick
+import Ideil.UI.ThemeCheck.Depth
 
 /-!
 # Shell jobs
@@ -458,6 +459,13 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       return Event.app (.themeRecipe key r outside)
     sh := { sh with jobs := sh.jobs.push t }
   -- the theme designer's recipe end
+  -- the theme designer's Check page begin
+  -- every scene at a reduced colour depth: pure work, the scenes rebuilt from the job's plain data
+  | .themeDepth ids size sp caps m key =>
+    let t ← IO.asTask (prio := .dedicated) do
+      return Event.app (.themeDepth key (ThemeCheck.runDepth ids size sp caps m))
+    sh := { sh with jobs := sh.jobs.push t }
+  -- the theme designer's Check page end
   -- the Library begin: the page's scan, Get / Update with git's progress, Cancel, Remove
   | .libraryScan =>
     let t ← IO.asTask (prio := .dedicated) do

@@ -9,7 +9,9 @@ import Ideil.UI.ThemeEditor.Pages
 
 The preview copies the visible scene's cells from the cache (`ThemePreview.Cache.frame`, drawn by
 the app's own `render` from a built-in scene, never by the designer) into the preview region, with
-their palette-relative colours kept, so the terminal's own palette draws them. Where the selection
+their palette-relative colours kept, so the terminal's own palette draws them. At a reduced colour
+depth (`q`) it copies the scene's terminal rendition at that depth instead
+(`ThemeEditorState.depthFrame?`), captioned "as a 256-colour terminal shows it". Where the selection
 paints (its reach, `Cache.reach`) the cells are underlined, which changes no colour being judged.
 In the GUI the preview shows this cell rendition until the GUI compositor lands, and the probe line
 says so.
@@ -122,10 +124,13 @@ def probeText (s : State) (x y : Nat) : String :=
       s!"{paintText fg}{rev}{on}{r} · {region}"
   | _, _ => ""
 
-/-- The caption the probe line starts with: in the GUI, which shows the terminal's cells of the
-scene until the compositor lands, "terminal rendition". -/
+/-- The caption the probe line starts with: at a reduced colour depth (`q`) "as a 256-colour
+terminal shows it"; in the GUI, which shows the terminal's cells of the scene until the compositor
+lands, "terminal rendition". -/
 def caption (s : State) : String :=
-  if s.frontEnd == .gui then "terminal rendition · " else ""
+  match s.cur.themeEd.depthCaps? with
+  | some c => s!"as a {if c.has256 then "256" else "16"}-colour terminal shows it · "
+  | none => if s.frontEnd == .gui then "terminal rendition · " else ""
 
 /-- The preview's cells copied into `scr` at the preview region, the reach underlined. -/
 def drawPreview (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
@@ -139,7 +144,10 @@ def drawPreview (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
     scr := scr.putStr r.y r.x "…" th.dim r.w
     return scr
   | some c =>
-    let fr := c.frame
+    -- at a reduced colour depth, the scene's terminal rendition at that depth (same shape)
+    let fr := match s.cur.themeEd.depthCaps?, s.cur.themeEd.depthFrame? with
+      | some _, some (_, f) => if f.cols == c.frame.cols && f.rows == c.frame.rows then f else c.frame
+      | _, _ => c.frame
     let w := min fr.cols r.w
     let h := min fr.rows r.h
     -- the reach as a grid of underlined cells

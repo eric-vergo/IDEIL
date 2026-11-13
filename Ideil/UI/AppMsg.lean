@@ -12,6 +12,7 @@ import Ideil.UI.ThemeSpec
 import Ideil.UI.ThemeRecipe
 import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
+import Ideil.UI.ThemeCheck
 import Ideil.UI.LibraryState
 import Ideil.UI.Nav
 import Ideil.UI.LexAhead
@@ -186,6 +187,11 @@ inductive AppMsg where
   whose line in the theme file was edited outside the designer (now overrides). -/
   | themeRecipe (key : UInt64) (recipe : ThemeRecipe) (editedOutside : Array ThemeSlot)
   -- the theme designer's recipe end
+  -- the theme designer's Check page begin
+  /-- `AppJob.themeDepth`: every scene's pairs at a reduced colour depth, made for `key`
+  (`ThemeCheck.depthKey`). -/
+  | themeDepth (key : UInt64) (pairs : Array ThemeCheck.DepthPair)
+  -- the theme designer's Check page end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- `AppJob.libraryScan`: the catalogue, the downloads and the Library's folder. -/
   | libraryScanned (scan : LibraryScan)

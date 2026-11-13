@@ -129,7 +129,9 @@ def clickable (s : State) (col row : Nat) : Bool :=
       let dx := col - rg.pages.x
       (pills s rg.pages.w).any fun (x, w, _) => x ≤ dx && dx < x + w
     else if rg.list.contains col row then
-      !((cardRect? s rg).any (·.contains col row)) && ((rowAt? s rg row).bind (·.sel?)).isSome
+      !((cardRect? s rg).any (·.contains col row)) && match rowAt? s rg row with
+        | some (.check _) | some (.checkOn _) | some .controls => true
+        | r? => (r?.bind (·.sel?)).isSome
     else if rg.tray.contains col row then
       let dx := col - rg.tray.x
       (chips rg.tray.w).any fun (r, x, sd) =>

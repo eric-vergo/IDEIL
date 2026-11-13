@@ -193,7 +193,7 @@ def runElements (ck : Check) : IO Unit := do
     missing.isEmpty s!"{missing}"
   let ops := PxThemeEd.ops s
   let tx := texts ops
-  match ThemeEditor.failures (cacheOf s) with
+  match ThemeEditor.failuresNow? s with
   | none => ck "TH6: the pairs arrived" false ""
   | some fs =>
     let bad := (ThemeEditor.failuresOn fs .syntax).size

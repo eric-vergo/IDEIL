@@ -10,7 +10,8 @@ import Ideil.Core.Color
 
 The foreground/background pairs a scene really draws, from its decoded map (`SlotMap.pairs`):
 
-- a shown cell with ink pairs its foreground with its background (the role `glyph`);
+- a shown cell with ink pairs its foreground with its background (the role `glyph`, or `line`
+  for a mark slot's ink: `cellRole`);
 - a text, icon, glyph, line or outline op pairs its colour with the surface the decode found under
   its centre: the topmost earlier rect of the same pass, else the cell's background there, else
   the under-tile rect;
@@ -64,7 +65,7 @@ def SlotMap.pairs (m : SlotMap) (scene : Scene.Id) (names : Array (Box × String
   for j in [0:m.cols * m.rows] do
     if !m.shown.getD j false || !m.ink.getD j false then continue
     if let some b := m.cellBox? (j / m.cols) (j % m.cols) then
-      cands := cands.push (2 * j + 1, 2 * j, .glyph, b)
+      cands := cands.push (2 * j + 1, 2 * j, cellRole (m.paints.getD (2 * j + 1) default), b)
   for o in m.ops do
     if o.role == .surface || o.box.isEmpty then continue
     cands := cands.push (o.elem, o.bgElem, o.role, o.box)

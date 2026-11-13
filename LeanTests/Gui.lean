@@ -150,7 +150,7 @@ private def stateOf (text : String) (cols rows : Nat) : State :=
 /-- `IDEIL_TH7_ONLY=1`: the Check page's checks alone, with the exit code; `none` otherwise. -/
 def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_TH7_ONLY").isNone then return none
-  if (← IO.getEnv "IDEIL_TH7_PX").isSome then ThCheck.explorePx ck else ThCheck.explore ck
+  ThCheck.explore ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)

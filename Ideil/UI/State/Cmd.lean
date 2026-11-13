@@ -212,6 +212,12 @@ inductive AppJob where
   150 ms), off the main thread (answer: `AppMsg.themeRecipe`). -/
   | themeRecipe (spec : ThemeSpec) (fromFile : Bool) (key : UInt64)
   -- the theme designer's recipe end
+  -- the theme designer's Check page begin
+  /-- The pairs of scenes `ids` built for the terminal at `size` under `spec`, as a terminal of
+  colour depth `caps` draws them (`ThemeCheck.runDepth`; answer: `AppMsg.themeDepth`). -/
+  | themeDepth (ids : Array Scene.Id) (size : Scene.Size) (spec : ThemeSpec)
+      (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (key : UInt64)
+  -- the theme designer's Check page end
   -- the Library (`Ideil/UI/RunLibrary.lean`)
   /-- Read the Library's catalogue, its folder and the downloads in it (`Project.Library.scan`;
   answer: `AppMsg.libraryScanned`). -/
