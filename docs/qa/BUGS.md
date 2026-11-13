@@ -723,6 +723,14 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | H2 | P2 | **fixed (TR4, `d1c9dee8`)**. `LineReader.next` has no maximum line and re-appends its buffer on every read; `readLspBody` trusts any `Content-Length` | a child that prints 1 GiB without a newline (`#eval IO.println (String.replicate 10^9 'x')` reaches it); an LSP header announcing 1 GiB | the first 16 MiB and ` [line truncated at 16 MiB]`, the next line whole, in linear time; the header refused before the body is read | the 1 GiB line not read in 90 s; a 15 MiB line 4.1 s; the 1 GiB body read | `LeanTests/LocalHardening.lean` `lineCap`, `lineLinear`, `lspCap` (fail on `bfbf3a99`; 1.8 s, 84 ms and refused after), `lineChecks` |
 <!-- TR4 end -->
 
+<!-- TR4b begin -->
+## Round 7: TR4b (recovery copies without a settings folder)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| TR4b-1 | P3 | **fixed (TR4b)**. With no settings folder (`IDEIL_HOME=off`, or no `HOME`) no crash-recovery copy is written, so unsaved text is lost in a crash | `IDEIL_HOME=off`, `IDEIL_RECOVERY=on`; modify a file without saving, wait two seconds, `kill -9` the app, open the file again | the copy in `ideil-recover/` of the per-user temporary folder (never `/tmp`), offered on the next open | no copy anywhere; nothing offered | `tests/pty/test_crash.py` `NoSettingsRecoveryTest` (5 of 6 fail on `797f579b`: no copy within 10 s; the planted-link test passes there, since nothing is written); `tests/gui/t1b.sh recover-off`, `recover-nohome` (both fail on `797f579b`: no copy) |
+<!-- TR4b end -->
+
 ## Round 7: FE1 (QA10-FE1, found by the frame trace)
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |

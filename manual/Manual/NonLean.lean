@@ -87,12 +87,16 @@ file := "Terminal-and-system-shims-C"
 
 : `c/ideil_errlog.c` (code)
 
-  The stderr log files of the GUI (a Finder launch) and of the terminal UI (while the screen is
-  raw): `<name>-<pid>.log` in \$TMPDIR, else the per-user temporary folder, never the shared
-  `/tmp`; opened appending, created 0600, never through a symbolic link, kept only when it is a
-  regular file of this user. Why not Lean: C: it runs before any Lean code (the GUI's entry,
-  `c/ideil_gui_main.c`) and from the tty layer's C (`c/ideil_term.c`). Licence: Apache-2.0. Defines
-  `log_dir`, `ideil_errlog_open`.
+  The per-user temporary folder and what lives there. The stderr log files of the GUI (a Finder
+  launch) and of the terminal UI (while the screen is raw): `<name>-<pid>.log` in \$TMPDIR, else
+  the per-user temporary folder, never the shared `/tmp`; opened appending, created 0600, never
+  through a symbolic link, kept only when it is a regular file of this user. For
+  `Ideil.Project.Recovery` (the recovery copies when there is no settings folder): the folder (only
+  when it is this user's alone), and a directory made private to this user (0700, not a link). Why
+  not Lean: C: it runs before any Lean code (the GUI's entry, `c/ideil_gui_main.c`) and from the
+  tty layer's C (`c/ideil_term.c`), and needs confstr, opens that do not follow a link and fchmod,
+  which Lean's runtime does not offer. Licence: Apache-2.0. Defines `temp_candidate`, `log_dir`,
+  `ideil_errlog_open`, `ideil_user_temp_dir`, `ideil_private_dir`.
 
 
 # Test-only native code (C)
@@ -1134,7 +1138,8 @@ file := "Test-suites-and-harness"
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `App`, `unescape`, `recovery_path`, `ScenarioError`, `Scenario`.
+  Licence: Apache-2.0. Defines `App`, `unescape`, `settings_folder`, `no_settings_folder`,
+  `run_tmpdir`, `user_temp_dir`, `recovery_path`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1171,7 +1176,7 @@ file := "Test-suites-and-harness"
   Lean: Python because the test drives the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
-  `StderrLogTest`.
+  `StderrLogTest`, `NoSettingsRecoveryTest`.
 
 : `tests/pty/test_editor.py` (code)
 

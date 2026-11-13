@@ -31,6 +31,10 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.dirIn}
 
+{apiDecl Ideil.Project.Recovery.tempDirIn}
+
+{apiDecl Ideil.Project.Recovery.dirFrom}
+
 {apiDecl Ideil.Project.Recovery.fnv1a64}
 
 {apiDecl Ideil.Project.Recovery.nameChar}
@@ -43,7 +47,15 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.dirOverride}
 
+{apiDecl Ideil.Project.Recovery.userTempDir}
+
+{apiDecl Ideil.Project.Recovery.privateDir}
+
+{apiDecl Ideil.Project.Recovery.tempDir}
+
 {apiDecl Ideil.Project.Recovery.dir}
+
+{apiDecl Ideil.Project.Recovery.inTemp}
 
 {apiDecl Ideil.Project.Recovery.canonicalOf}
 
