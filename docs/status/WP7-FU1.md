@@ -17,8 +17,28 @@ Preconditions FE5 and TR3 merged on main (`/tmp/ideil-merged/`). Decision file:
 - [x] 6. Status messages show the site path (`State.siteShown`); `f5_web_interrupt.txt` repaired
 - [x] 7. Docs (guide: Files, Window, Blueprint; architecture: Gui, GuiWeb), FEATURES rows, BUGS
       rows QA10-FU101…103, decision file, API pages
-- [ ] 8. Gate: `qa.sh --quick`
-- [ ] 9. Main merged, rebuild, own tests
+- [x] 8. Gate: `qa.sh --quick` (see Gate below)
+- [x] 9. Main `84f44692`+ merged (`1d2c0497`), `lake build --wfail` and the test executables
+      rebuilt, own tests re-run (`ideil-gui-test` 3269 passed, 0 failed)
+
+## Gate
+
+Two `qa.sh --quick` runs at load averages 80–105 (15–20 agents): every gate stage ok (build,
+gui-test, purity, brand, style, doc-check, api, layer, feature-coverage, theme-sync, crashdump,
+local-headers …). The first run's docs stage failed on a missing `manual/coverage.tsv` row for
+the new FEATURES row (fixed, `FU1: manual coverage row`). The other failures were timeouts
+(124) or timing checks under load, re-run alone (below): `unit` "50k first frame < 150 ms"
+(timing), `gui-test-home` "R6M2 timing" (timing; passes on the second run), `engine-unit`
+"B6 evalScratch … file still elaborating" (load), `pty` and `docs` (timeouts).
+
+Re-run alone: `docs-build.sh` PASS (coverage 733/733); `ideil-engine-test` 354 passed, 0 failed
+and `ideil-test` 1073 passed, 0 failed (load 37); `ideil-gui-test` under a scratch home 3269
+passed. The full pty suite alone found two real regressions of this package: `test_b1`
+(`Opening http://…/<token>/ in the browser`) and `test_b8` (`Blueprint viewer open: http://…`)
+waited for the old full-address messages. Both now expect the site path (`Opening / in the
+browser`, the token absent from the screen, the real URL read from the opener's log;
+`Blueprint viewer open: /`) and pass. Its two other failures (`test_qa6_a10_big_paste_is_fast`,
+`test_98_ready_to_prove`) passed when retried alone by the runner.
 
 ## Evidence
 
