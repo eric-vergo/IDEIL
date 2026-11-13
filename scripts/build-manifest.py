@@ -1,0 +1,560 @@
+#!/usr/bin/env python3
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""The build manifests of an IDEiL bundle: what went into the build, and what came out of it.
+
+`scripts/bundle-app.sh` writes both into `IDEiL.app/Contents/Resources/` (decision file
+docs/decisions/WP7-PV3-build-manifests.md; the research in
+docs/research/round7/DOCS-CODE-PROVENANCE-BUILDS.md):
+
+  * BUILD-INPUTS.json: the flavour (product or test), the source (commit, tree, dirty flag, the
+    hash of src/MANIFEST's entry lines, where the manual's Source links point), the Lean toolchain
+    with the hashes of its key files, the vendored dependencies, raylib (version and hashes, as
+    pinned in lakefile.lean `raylibPin`), the C compiler, the linkers and the SDK, the build
+    settings, and the host (for information). The build identity names its hash
+    (`inputs <12 hex>`, scripts/identity.sh).
+  * BUILD-OUTPUTS.json: the sha256 and size of every file of the bundle (and of the terminal editor
+    built with it), the manual as one tree hash; a Mach-O file is hashed normalised (`normal_macho`:
+    its code signature cut off and the identity slot reset), so the hash is the same before and
+    after stamping and signing, and a rebuild from the same inputs gives it again.
+
+No value names the builder's home or account: a path under the repository is written relative to
+it, one under the home directory as `~/...`, and `check` refuses a manifest holding `/Users/`.
+
+    build-manifest.py inputs OUT --flavour F --source-hash H --commit C --dirty 0|1 --links REF
+                             [--rsp FILE] [--docs-fingerprint FP]
+    build-manifest.py outputs APP OUT [--extra NAME=PATH ...]
+    build-manifest.py check APP [--extra NAME=PATH ...] [--same REL=PATH ...]
+    build-manifest.py paths [--toolchain DIR] FILE...
+    build-manifest.py normal FILE          print the normalised sha256 of one file
+    build-manifest.py selftest
+
+`check` re-hashes the bundle against BUILD-OUTPUTS.json, checks both manifests' form, that the
+outputs name the inputs' hash, that the Info.plist identity names it too, and (`--same`) that a
+bundle file and a build file have the same normalised hash. `paths` finds `/Users/` strings in
+binaries; one is allowed only when the toolchain's own libraries (lib/lean/*.a) hold the same
+string (the Lean release's build paths). Exit status: 0 when all is well, 1 on a problem (each is
+printed), 2 on bad usage.
+
+Python, not Lean: it runs while scripts/bundle-app.sh assembles the bundle, before any IDEiL binary
+of the build may be run, and it reads git, the compilers and the bytes of the binaries.
+"""
+import hashlib
+import json
+import os
+import plistlib
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HOME = os.environ.get("IDEIL_REAL_HOME") or os.path.expanduser("~")
+MARKER, SLOT = b"@ideil-identity@", 240
+INPUTS_SCHEMA, OUTPUTS_SCHEMA = "ideil-build-inputs/1", "ideil-build-outputs/1"
+# Not hashed in BUILD-OUTPUTS.json: the signature's own files and the manifest itself; the manual is
+# one tree hash.
+SKIP_PREFIXES = ("Contents/_CodeSignature/", "Contents/Resources/docs/html-multi/")
+OUTPUTS_NAME = "Contents/Resources/BUILD-OUTPUTS.json"
+INPUTS_NAME = "Contents/Resources/BUILD-INPUTS.json"
+MANUAL = "Contents/Resources/docs/html-multi"
+NORMALISATION = ("Mach-O files: the bytes before the code signature, with LC_CODE_SIGNATURE's "
+                 "dataoff and datasize and __LINKEDIT's vmsize and filesize set to zero, and the "
+                 "240 bytes after @ideil-identity@ set to '#'; other files as shipped")
+
+
+def sha256_bytes(data):
+    """The sha256 of bytes, as hex."""
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path):
+    """The sha256 of a file's bytes, as hex."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def mapped(path):
+    """A path as a manifest records it: relative under the repository, `~/...` under the home."""
+    p = os.path.realpath(path) if os.path.exists(path) else path
+    for base, name in ((ROOT, "."), (os.path.realpath(ROOT), "."), (HOME, "~"), (os.path.realpath(HOME), "~")):
+        if p == base:
+            return name
+        if p.startswith(base + "/"):
+            return name + p[len(base):]
+    return p
+
+
+def run(cmd, cwd=None):
+    """The first line of a command's output (stdout, else stderr), or '' when it cannot run."""
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    out = (r.stdout.strip() or r.stderr.strip()).splitlines()
+    return out[0].strip() if out else ""
+
+
+def tree_hash(top, skip=()):
+    """(file count, sha256 of the sorted `<sha256>  <path>` lines of the files under top)."""
+    lines = []
+    for d, _, fs in os.walk(top):
+        for f in fs:
+            p = os.path.join(d, f)
+            rel = os.path.relpath(p, top)
+            if any(rel.startswith(s) for s in skip) or os.path.islink(p):
+                continue
+            lines.append(f"{sha256_file(p)}  {rel}")
+    lines.sort(key=lambda l: l.split("  ", 1)[1].encode())
+    return len(lines), sha256_bytes(("\n".join(lines) + "\n").encode())
+
+
+def macho_load_commands(data):
+    """The offsets of __LINKEDIT's and LC_CODE_SIGNATURE's load commands in a thin 64-bit Mach-O
+    (None for each that is absent), or None when data is no such file."""
+    if len(data) < 32 or struct.unpack_from("<I", data, 0)[0] != 0xFEEDFACF:
+        return None
+    ncmds = struct.unpack_from("<I", data, 16)[0]
+    off, linkedit, sig = 32, None, None
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, off)
+        if cmd == 0x19 and data[off + 8:off + 24].rstrip(b"\0") == b"__LINKEDIT":
+            linkedit = off
+        elif cmd == 0x1D:
+            sig = off
+        off += size
+    return linkedit, sig
+
+
+def reset_slot(data):
+    """data with the identity slot's 240 bytes set to '#' (unchanged without a slot); two slots are
+    an error."""
+    at = data.find(MARKER)
+    if at < 0:
+        return data
+    if data.find(MARKER, at + 1) >= 0:
+        raise ValueError("two identity slots")
+    s = at + len(MARKER)
+    data[s:s + SLOT] = b"#" * SLOT
+    return data
+
+
+def normal_macho(data):
+    """The normalised bytes of a file (NORMALISATION): for a signed Mach-O, everything before the
+    signature with the fields that describe the signature zeroed; the identity slot reset."""
+    data = bytearray(data)
+    cmds = macho_load_commands(data)
+    if cmds and cmds[1] is not None:
+        linkedit, sig = cmds
+        dataoff = struct.unpack_from("<I", data, sig + 8)[0]
+        data = data[:dataoff]
+        data[sig + 8:sig + 16] = bytes(8)
+        if linkedit is not None:
+            data[linkedit + 32:linkedit + 40] = bytes(8)
+            data[linkedit + 48:linkedit + 56] = bytes(8)
+    return reset_slot(data)
+
+
+def file_entry(path):
+    """The outputs entry of one file: its normalised sha256, its size, whether it is Mach-O."""
+    with open(path, "rb") as f:
+        data = f.read()
+    macho = macho_load_commands(data) is not None
+    return {"sha256": sha256_bytes(normal_macho(data)) if macho or MARKER in data else sha256_bytes(data),
+            "bytes": len(data), "macho": macho}
+
+
+def raylib_pin():
+    """(version, {file: sha256}) of lakefile.lean's `raylibPin`."""
+    text = open(os.path.join(ROOT, "lakefile.lean"), encoding="utf-8").read()
+    m = re.search(r'def raylibPin[^\n]*\n\s*\("([^"]+)", #\[(.*?)\]\)', text, re.S)
+    if not m:
+        raise ValueError("lakefile.lean has no raylibPin")
+    return m.group(1), dict(re.findall(r'\("([^"]+)", "([0-9a-f]{64})"\)', m.group(2)))
+
+
+def toolchain_dir():
+    """The Lean toolchain folder the build uses (`lean --print-prefix`, as scripts/env.sh puts it on
+    PATH)."""
+    return run(["lean", "--print-prefix"]) or os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")
+
+
+def sdk_of(rsp):
+    """The SDK folder a link response file names (`-F<sdk>/System/Library/Frameworks`), or ''."""
+    try:
+        text = open(rsp, encoding="utf-8").read()
+    except OSError:
+        return ""
+    m = re.search(r'-F([^"\s]+?)/System/Library/Frameworks', text)
+    return os.path.realpath(m.group(1)) if m else ""
+
+
+def inputs(args):
+    """Write BUILD-INPUTS.json (see the module docstring) to args.out."""
+    tc = toolchain_dir()
+    toolchain = open(os.path.join(ROOT, "lean-toolchain"), encoding="utf-8").read().strip()
+    tc_files = {f: sha256_file(os.path.join(tc, f)) for f in
+                ("bin/lean", "bin/lake", "bin/clang", "bin/ld64.lld", "lib/lean/libleanrt.a",
+                 "include/lean/lean.h") if tc and os.path.exists(os.path.join(tc, f))}
+    vendored = {}
+    l4l = os.path.join(ROOT, "vendor", "lean4lean")
+    vendored["lean4lean"] = {"commit": run(["git", "-C", l4l, "rev-parse", "HEAD"]),
+                             "patch_sha256": sha256_file(os.path.join(ROOT, "vendor/patches/lean4lean.patch"))}
+    for name in ("katex", "codicons", "vscode-theme", "licenses"):
+        n, h = tree_hash(os.path.join(ROOT, "vendor", name))
+        vendored[name] = {"files": n, "tree_sha256": h}
+    version, pin = raylib_pin()
+    prefix = os.environ.get("RAYLIB_PREFIX", "/opt/homebrew/opt/raylib")
+    found = {f: sha256_file(os.path.join(prefix, f)) for f in pin if os.path.exists(os.path.join(prefix, f))}
+    sdk = sdk_of(args.rsp) if args.rsp else ""
+    sdk_settings = os.path.join(sdk, "SDKSettings.json")
+    sdk_version = ""
+    if os.path.exists(sdk_settings):
+        sdk_version = json.load(open(sdk_settings, encoding="utf-8")).get("Version", "")
+    sign = os.environ.get("CODESIGN_IDENTITY") or os.environ.get("IDEIL_SIGN_IDENTITY") or "-"
+    manual = None
+    if args.docs_fingerprint:
+        manual = {"fingerprint": args.docs_fingerprint,
+                  "lake_manifest_sha256": sha256_file(os.path.join(ROOT, "manual/lake-manifest.json"))}
+    doc = {
+        "schema": INPUTS_SCHEMA,
+        "version": re.search(r'def version : String := "([^"]+)"',
+                             open(os.path.join(ROOT, "Ideil/Core/Version.lean"), encoding="utf-8").read()).group(1),
+        "flavour": args.flavour,
+        "source": {"commit": args.commit, "tree": run(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT),
+                   "dirty": args.dirty == "1", "manifest_sha256": args.source_hash,
+                   "manual_source_links": args.links},
+        "toolchain": {"name": toolchain, "lean": run([os.path.join(tc, "bin/lean"), "--version"]) if tc else "",
+                      "files": tc_files},
+        "lake_manifest_sha256": sha256_file(os.path.join(ROOT, "lake-manifest.json")),
+        "vendored": vendored,
+        "raylib": {"prefix": mapped(prefix), "version": version, "pinned": found == pin, "files": found},
+        "compiler": {"cc": run(["cc", "--version"]),
+                     "lean_clang": run([os.path.join(tc, "bin/clang"), "--version"]) if tc else "",
+                     "lean_lld": run([os.path.join(tc, "bin/ld64.lld"), "--version"]) if tc else "",
+                     "ld": run(["ld", "-v"])},
+        "sdk": {"path": mapped(sdk), "version": sdk_version,
+                "settings_sha256": sha256_file(sdk_settings) if os.path.exists(sdk_settings) else ""},
+        "manual": manual,
+        "settings": {"SOURCE_DATE_EPOCH": os.environ.get("SOURCE_DATE_EPOCH", ""),
+                     "signing": "ad-hoc" if sign == "-" else "named identity",
+                     "MACOSX_DEPLOYMENT_TARGET": os.environ.get("MACOSX_DEPLOYMENT_TARGET", ""),
+                     "SDKROOT": mapped(os.environ["SDKROOT"]) if os.environ.get("SDKROOT") else "",
+                     "RAYLIB_PREFIX": mapped(os.environ["RAYLIB_PREFIX"]) if os.environ.get("RAYLIB_PREFIX") else ""},
+        "host": {"macos": run(["sw_vers", "-productVersion"]), "macos_build": run(["sw_vers", "-buildVersion"]),
+                 "cpu": run(["sysctl", "-n", "machdep.cpu.brand_string"]), "arch": run(["uname", "-m"])},
+    }
+    problems = value_problems(doc)
+    if problems:
+        print("\n".join(f"build-manifest: inputs: {p}" for p in problems), file=sys.stderr)
+        return 1
+    write_json(args.out, doc)
+    return 0
+
+
+def write_json(path, doc):
+    """Write doc as sorted, indented JSON with a final newline (the same bytes for the same doc)."""
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=True) + "\n")
+
+
+def value_problems(doc):
+    """The manifest's values that name the builder's home or account (none for a clean doc)."""
+    text = json.dumps(doc)
+    out = []
+    user = os.path.basename(HOME.rstrip("/"))
+    if "/Users/" in text:
+        out.append("a value holds /Users/: " + ", ".join(sorted(set(re.findall(r'/Users/[^"]*', text)))[:3]))
+    if HOME and HOME != "/" and HOME in text:
+        out.append("a value holds the home directory")
+    if user and re.search(r'(^|[/"])' + re.escape(user) + r'([/"]|$)', text):
+        out.append("a value holds the account name as a path part")
+    return out
+
+
+def extras(pairs):
+    """`NAME=PATH` arguments as a dict."""
+    out = {}
+    for p in pairs or []:
+        name, _, path = p.partition("=")
+        out[name] = path
+    return out
+
+
+def bundle_files(app):
+    """The bundle's files BUILD-OUTPUTS.json lists, relative to app, sorted."""
+    out = []
+    for d, _, fs in os.walk(app):
+        for f in fs:
+            rel = os.path.relpath(os.path.join(d, f), app)
+            if rel == OUTPUTS_NAME or any(rel.startswith(s) for s in SKIP_PREFIXES):
+                continue
+            out.append(rel)
+    return sorted(out, key=str.encode)
+
+
+def outputs_doc(app, extra):
+    """The BUILD-OUTPUTS.json document of app (and of the extra files) as it is now."""
+    manual = None
+    if os.path.isdir(os.path.join(app, MANUAL)):
+        n, h = tree_hash(os.path.join(app, MANUAL))
+        manual = {"path": MANUAL, "files": n, "tree_sha256": h}
+    inp = os.path.join(app, INPUTS_NAME)
+    return {"schema": OUTPUTS_SCHEMA, "normalisation": NORMALISATION,
+            "inputs_sha256": sha256_file(inp) if os.path.exists(inp) else "",
+            "files": {rel: file_entry(os.path.join(app, rel)) for rel in bundle_files(app)},
+            "manual": manual,
+            "extra": {name: file_entry(path) for name, path in sorted(extra.items())}}
+
+
+def outputs(args):
+    """Write BUILD-OUTPUTS.json for the bundle args.app to args.out."""
+    write_json(args.out, outputs_doc(args.app, extras(args.extra)))
+    return 0
+
+
+def identity_of(app):
+    """The IDEiLBuildIdentity of app's Info.plist, or ''."""
+    try:
+        with open(os.path.join(app, "Contents/Info.plist"), "rb") as f:
+            return plistlib.load(f).get("IDEiLBuildIdentity", "")
+    except (OSError, plistlib.InvalidFileException):
+        return ""
+
+
+def check(args):
+    """Check the bundle args.app against its manifests (see the module docstring)."""
+    app, problems = args.app, []
+    docs = {}
+    for name, schema in ((INPUTS_NAME, INPUTS_SCHEMA), (OUTPUTS_NAME, OUTPUTS_SCHEMA)):
+        try:
+            docs[name] = json.load(open(os.path.join(app, name), encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            problems.append(f"{name}: {e}")
+            continue
+        if docs[name].get("schema") != schema:
+            problems.append(f"{name}: schema is {docs[name].get('schema')!r}, not {schema}")
+        problems += [f"{name}: {p}" for p in value_problems(docs[name])]
+    if problems:
+        return report(problems)
+    inp, outp = docs[INPUTS_NAME], docs[OUTPUTS_NAME]
+    for key in ("flavour", "source", "toolchain", "vendored", "raylib", "compiler", "sdk", "settings"):
+        if key not in inp:
+            problems.append(f"{INPUTS_NAME}: no {key}")
+    if inp.get("flavour") not in ("product", "test"):
+        problems.append(f"{INPUTS_NAME}: flavour {inp.get('flavour')!r}")
+    if not inp.get("raylib", {}).get("pinned"):
+        problems.append(f"{INPUTS_NAME}: raylib is not the pinned build")
+    h = sha256_file(os.path.join(app, INPUTS_NAME))
+    if outp.get("inputs_sha256") != h:
+        problems.append(f"{OUTPUTS_NAME}: inputs_sha256 is not the hash of {INPUTS_NAME}")
+    ident = identity_of(app)
+    if f"inputs {h[:12]}," not in ident:
+        problems.append(f"Info.plist identity {ident!r} does not name inputs {h[:12]}")
+    now = outputs_doc(app, extras(args.extra))
+    for rel in sorted(set(now["files"]) | set(outp.get("files", {})), key=str.encode):
+        a, b = outp.get("files", {}).get(rel), now["files"].get(rel)
+        if a is None:
+            problems.append(f"{rel}: in the bundle, not in {OUTPUTS_NAME}")
+        elif b is None:
+            problems.append(f"{rel}: in {OUTPUTS_NAME}, not in the bundle")
+        elif a != b:
+            problems.append(f"{rel}: differs from {OUTPUTS_NAME}")
+    if now["manual"] != outp.get("manual"):
+        problems.append(f"{MANUAL}: the manual differs from {OUTPUTS_NAME}")
+    for name, entry in now["extra"].items():
+        if outp.get("extra", {}).get(name) != entry:
+            problems.append(f"{name}: differs from {OUTPUTS_NAME}")
+    for rel, path in extras(args.same).items():
+        a = now["files"].get(rel) or now["extra"].get(rel)
+        if a is None or a["sha256"] != file_entry(path)["sha256"]:
+            problems.append(f"{rel}: its normalised hash is not the one of {mapped(path)}")
+    if not problems:
+        print(f"build-manifest: {app}: {len(now['files'])} files, the manual "
+              f"{'(' + str(now['manual']['files']) + ' files)' if now['manual'] else 'absent'}, "
+              f"{len(now['extra'])} extra; inputs {h[:12]} ({inp['flavour']})")
+    return report(problems)
+
+
+def report(problems):
+    """Print each problem; the exit status (1 when there is one)."""
+    for p in problems:
+        print(f"build-manifest: {p}")
+    return 1 if problems else 0
+
+
+def user_strings(data):
+    """The printable strings of data that contain /Users/, each once."""
+    out, at = set(), data.find(b"/Users/")
+    while at >= 0:
+        s = at
+        while s > 0 and 0x20 <= data[s - 1] < 0x7F:
+            s -= 1
+        e = at
+        while e < len(data) and 0x20 <= data[e] < 0x7F:
+            e += 1
+        out.add(data[s:e].decode("ascii"))
+        at = data.find(b"/Users/", e)
+    return out
+
+
+def allowed_strings(tc):
+    """The /Users/ strings of the toolchain's own libraries (lib/lean/*.a)."""
+    out = set()
+    lib = os.path.join(tc, "lib", "lean")
+    if os.path.isdir(lib):
+        for f in sorted(os.listdir(lib)):
+            if f.endswith(".a"):
+                with open(os.path.join(lib, f), "rb") as fh:
+                    out |= user_strings(fh.read())
+    return out
+
+
+def paths(args):
+    """Fail when a file holds a /Users/ string the toolchain's libraries do not (see the docstring)."""
+    allowed = allowed_strings(args.toolchain or toolchain_dir())
+    problems, seen = [], 0
+    for f in args.files:
+        with open(f, "rb") as fh:
+            found = user_strings(fh.read())
+        seen += len(found)
+        problems += [f"{mapped(f)}: {s!r}" for s in sorted(found - allowed)]
+    if not problems:
+        print(f"build-manifest: no /Users/ path of this build in {len(args.files)} files "
+              f"({seen} strings from the toolchain's own libraries)")
+    return report(problems)
+
+
+def selftest(_args):
+    """Planted inputs: a home path caught, a toolchain string allowed, the slot and the signature
+    normalised away, a flipped byte, a leaking manifest value and a broken manifest caught."""
+    ok = True
+
+    def expect(name, cond):
+        nonlocal ok
+        print(("  ok   " if cond else "  FAIL ") + name)
+        ok = ok and cond
+    with tempfile.TemporaryDirectory(prefix="pv3-manifest-") as d:
+        tc = os.path.join(d, "tc")
+        os.makedirs(os.path.join(tc, "lib", "lean"))
+        with open(os.path.join(tc, "lib", "lean", "libx.a"), "wb") as f:
+            f.write(b"\0/Users/runner/work/x.cpp\0")
+        good, bad = os.path.join(d, "good"), os.path.join(d, "bad")
+        with open(good, "wb") as f:
+            f.write(b"\x01/Users/runner/work/x.cpp\x00text")
+        with open(bad, "wb") as f:
+            f.write(b"\x01/Users/someone/.elan/lean.h\x00")
+        ns = argparse_ns(toolchain=tc, files=[good])
+        expect("a toolchain string is allowed", quiet(paths, ns) == 0)
+        expect("a home path is caught", quiet(paths, argparse_ns(toolchain=tc, files=[good, bad])) == 1)
+        slot = MARKER + b"#" * SLOT
+        a = b"head" + slot + b"tail"
+        b = b"head" + MARKER + b"0.0.1 (commit x)".ljust(SLOT, b"#") + b"tail"
+        expect("a stamped slot hashes as an unstamped one", normal_macho(a) == normal_macho(b))
+        expect("a flipped byte is not normalised away", normal_macho(a) != normal_macho(a.replace(b"tail", b"tbil")))
+        expect("two slots are refused", raises(lambda: normal_macho(slot + slot)))
+        expect("a manifest naming the home is caught", value_problems({"p": HOME + "/x"}) != [])
+        expect("a manifest naming /Users/ is caught", value_problems({"p": "/Users/x/y"}) != [])
+        expect("a mapped manifest passes", value_problems({"p": mapped(os.path.join(HOME, "x"))}) == [])
+        signed1, signed2 = fake_macho(b"code" + slot, 40), fake_macho(b"code" + slot, 72)
+        expect("two signatures of one binary normalise to the same bytes",
+               normal_macho(signed1) == normal_macho(signed2) and len(signed1) != len(signed2))
+        expect("a signed binary's code is kept", normal_macho(fake_macho(b"cod2" + slot, 40)) != normal_macho(signed1))
+        app = os.path.join(d, "X.app")
+        os.makedirs(os.path.join(app, "Contents/Resources"))
+        with open(os.path.join(app, "Contents/Resources/f.txt"), "w") as f:
+            f.write("one\n")
+        with open(os.path.join(app, INPUTS_NAME), "w") as f:
+            f.write("{}\n")
+        doc = outputs_doc(app, {})
+        expect("the outputs list every file but themselves", sorted(doc["files"]) == [INPUTS_NAME, "Contents/Resources/f.txt"])
+        write_json(os.path.join(app, OUTPUTS_NAME), doc)
+        expect("an unchanged bundle hashes the same", outputs_doc(app, {})["files"] == doc["files"])
+        with open(os.path.join(app, "Contents/Resources/f.txt"), "w") as f:
+            f.write("two\n")
+        expect("a changed file is caught", outputs_doc(app, {})["files"] != doc["files"])
+        expect("an empty inputs manifest fails the check",
+               quiet(check, argparse_ns(app=app, extra=[], same=[])) == 1)
+    print("build-manifest selftest: " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
+def fake_macho(code, sig_size):
+    """A minimal thin 64-bit Mach-O: a header, a __LINKEDIT segment and LC_CODE_SIGNATURE, then
+    code and a signature blob of sig_size bytes (the segment's sizes follow the blob's)."""
+    hdr, seg, sig = 32, 72, 16
+    dataoff = hdr + seg + sig + len(code)
+    out = bytearray(struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 2, seg + sig, 0, 0))
+    out += struct.pack("<II16sQQQQiiII", 0x19, seg, b"__LINKEDIT", 0, 0x4000 + sig_size, 0,
+                       len(code) + sig_size, 1, 1, 0, 0)
+    out += struct.pack("<IIII", 0x1D, sig, dataoff, sig_size)
+    return bytes(out + code + b"S" * sig_size)
+
+
+def argparse_ns(**kw):
+    """A namespace with the given attributes (the self-test's arguments)."""
+    import argparse
+    return argparse.Namespace(**kw)
+
+
+def quiet(fn, ns):
+    """fn(ns) with its output discarded; its exit status."""
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        return fn(ns)
+
+
+def raises(fn):
+    """Whether fn() raises ValueError."""
+    try:
+        fn()
+    except ValueError:
+        return True
+    return False
+
+
+def main(argv):
+    """Parse the command line and run the subcommand; the exit status."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="build-manifest.py")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("inputs")
+    p.add_argument("out")
+    p.add_argument("--flavour", required=True, choices=("product", "test"))
+    p.add_argument("--source-hash", required=True)
+    p.add_argument("--commit", required=True)
+    p.add_argument("--dirty", required=True, choices=("0", "1"))
+    p.add_argument("--links", required=True)
+    p.add_argument("--rsp")
+    p.add_argument("--docs-fingerprint")
+    p = sub.add_parser("outputs")
+    p.add_argument("app")
+    p.add_argument("out")
+    p.add_argument("--extra", action="append")
+    p = sub.add_parser("check")
+    p.add_argument("app")
+    p.add_argument("--extra", action="append")
+    p.add_argument("--same", action="append")
+    p = sub.add_parser("paths")
+    p.add_argument("--toolchain")
+    p.add_argument("files", nargs="+")
+    p = sub.add_parser("normal")
+    p.add_argument("file")
+    sub.add_parser("selftest")
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as e:
+        return 2 if e.code else 0
+    if args.cmd == "normal":
+        print(file_entry(args.file)["sha256"])
+        return 0
+    return {"inputs": inputs, "outputs": outputs, "check": check, "paths": paths, "selftest": selftest}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
