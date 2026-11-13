@@ -81,6 +81,16 @@ def Layout.scrolledBy (l : Layout) (sub1 sub2 : Nat) (fixed1 fixed2 : Nat := 0) 
           if t.name == "editor" then { t with dy := sub1, fixed := fixed1 }
           else if t.name == "editor2" then { t with dy := sub2, fixed := fixed2 } else t } }
 
+/-- `l` with the `tail` under its editor tiles' whole rows (`PxTile.tail`) kept only for a group
+whose tab scrolls by points (`ed1` the focused group's, `ed2` the other's): the other tab kinds
+draw their own page and show no row in part. -/
+def Layout.tailsFor (l : Layout) (ed1 ed2 : Bool) : Layout :=
+  if ed1 && ed2 then l else
+  { l with px := l.px.map fun p =>
+      { p with tiles := p.tiles.map fun t =>
+          if (t.name == "editor" && !ed1) || (t.name == "editor2" && !ed2) then { t with tail := 0 }
+          else t } }
+
 /-- `l` with its infoview tile's cells drawn moved up by `sub` hundredths of a point (the part of a
 row the infoview's body is scrolled by, `InfoviewState.subShown`). -/
 def Layout.infoScrolledBy (l : Layout) (sub : Nat) : Layout :=
@@ -124,6 +134,8 @@ def layout (s : State) : Layout :=
       ((s.otherCur?.map (·.fixedRows)).getD 0)
     -- and the infoview's
     |>.infoScrolledBy s.cur.info.subShown
+    -- the row in part under the whole rows for the tabs that scroll by points
+    |>.tailsFor s.cur.scrollsByPt ((s.otherCur?.map (·.scrollsByPt)).getD true)
   | none =>
   -- the gutter follows the line count, of the other group's tab too
   let go (p : LayoutPrefs) :=
@@ -384,6 +396,32 @@ def scrollByPt (s : State) (d : Int) : State :=
   if s.pixelScroll then s.setScrollPos (pos / rh) (pos % rh)
   else s.setScrollLine (pos / rh)
 
+/-- The rows after the focused group's text area that its tile shows in part (`PxTile.rowsAfter`:
+moved up by part of a row, or the pane's points under its whole rows): 0 in the terminal. -/
+def textRowsAfter (s : State) (l : Layout := layout s) : Nat :=
+  match l.px with
+  | some p => ((p.tiles.find? (·.name == "editor")).map (·.rowsAfter p.geom.cellH)).getD 0
+  | none => 0
+
+/-- The editor's view height in hundredths of a point: its text area's whole rows and the points
+under them (`PxTile.tail`); the rows times `rowHund` without pixel geometry. -/
+def textViewHund (s : State) (l : Layout := layout s) : Nat :=
+  let tail := match l.px with
+    | some p => ((p.tiles.find? (·.name == "editor")).map (·.tail)).getD 0
+    | none => 0
+  l.text.h * s.rowHund + tail
+
+/-- `s` with the row drawn at text area row `k` (from 0) made whole, as VS Code reveals the line a
+press puts the caret on: a first row moved up under the top is shown from its top, a row cut by
+the bottom (the rows after the whole ones) scrolled up to end at the bottom. Other rows, and the
+terminal, unchanged. -/
+def revealTextRow (s : State) (k : Nat) : State :=
+  if !s.pixelScroll then s else
+  if k == 0 && s.scrollSub > 0 then s.setScrollPos s.scrollLine 0 else
+  let bottom := (k + 1) * s.rowHund
+  let view := s.textViewHund + s.scrollSub
+  if bottom ≤ view then s else s.scrollByPt (Int.ofNat ((bottom - view + 99) / 100))
+
 /-- The screen row a GUI mouse event over the focused group's text area stands for: the row drawn
 under its point. In an editor scrolled by part of a row (`PxTile.dy`) the bottom of the text area
 shows part of the row after it, `text.y + text.h` (the hit map gives its last row there, which
@@ -392,7 +430,7 @@ cell, the terminal's). -/
 def textRowOf (s : State) (m : Ideil.Term.Mouse) : Nat :=
   match m.pt, (layout s).px with
   | some (x, y), some p =>
-    match p.tiles.find? fun t => t.name == "editor" && t.dy > 0 with
+    match p.tiles.find? fun t => t.name == "editor" && t.inPart with
     | some t =>
       if (p.tileRect t).contains x y then
         t.src.y + p.tileRowAt t y
@@ -403,8 +441,10 @@ def textRowOf (s : State) (m : Ideil.Term.Mouse) : Nat :=
 /-- Whether screen cell (`col`, `row`) is on the row after the text area that an editor scrolled
 by part of a row shows at its bottom (`textRowOf`), in the text's columns. -/
 def onRowAfterText (s : State) (col row : Nat) : Bool :=
-  let t := (layout s).text
-  s.cur.subShown > 0 && s.pxGeom.isSome && row == t.y + t.h && t.x ≤ col && col < t.x + t.w
+  let l := layout s
+  let t := l.text
+  s.textRowsAfter l > 0 && row ≥ t.y + t.h && row < t.y + t.h + s.textRowsAfter l &&
+    t.x ≤ col && col < t.x + t.w
 
 /-- Narrowest terminal that shows the goals pane. -/
 def goalsMinCols (s : State) : Nat := s.prefs.infoWidth + Layout.infoReserve

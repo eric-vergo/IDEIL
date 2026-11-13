@@ -118,7 +118,20 @@ structure PxTile where
   /-- The tile's first rows that stay in place while its cells are moved up by `dy` (a Markdown
   preview's toolbar row); the rows under them are drawn moved up. -/
   fixed : Nat := 0
+  /-- The hundredths of a point of its pane under its whole rows (less than a row): the row after
+  the last is drawn there in part, at rest too, as VS Code draws the line under the last whole
+  one cut by the view. -/
+  tail : Nat := 0
 deriving Repr, BEq, Inhabited
+
+/-- Whether a tile shows a row in part: moved up by part of a row (`dy`) or with a pane taller
+than its whole rows (`tail`). -/
+def PxTile.inPart (t : PxTile) : Bool := t.dy > 0 || t.tail > 0
+
+/-- The rows after a tile's last that it shows in part, for rows `ch` hundredths of a point high:
+none at rest without a `tail`, else one or two (the cells moved up by `dy` and the `tail` under
+them can reach into the second). -/
+def PxTile.rowsAfter (t : PxTile) (ch : Nat) : Nat := (t.dy + t.tail + max ch 1 - 1) / max ch 1
 
 /-- Every region in window points. The reducer's grid stays a uniform cell grid (the canvas); the
 window is composed of VS Code's cards: the title bar (the command bar row), the activity bar, the
@@ -203,10 +216,10 @@ def spanW (p : PxLayout) (c w : Nat) : Nat :=
 /-- The band of row `r` (`(0, 0)` past the grid). -/
 def rowBand (p : PxLayout) (r : Nat) : Nat × Nat := p.rowY.getD r (0, 0)
 
-/-- A tile's rectangle in points: the part of the window it shows (its cells moved up by `dy`
-are cut there). -/
+/-- A tile's rectangle in points: the part of the window it shows, its whole rows and the `tail`
+under them (its cells moved up by `dy` are cut there). -/
 def tileRect (p : PxLayout) (t : PxTile) : PxRect :=
-  ⟨t.x, t.y, t.src.w * p.geom.cellW / 100, t.src.h * p.geom.cellH / 100⟩
+  ⟨t.x, t.y, t.src.w * p.geom.cellW / 100, (t.src.h * p.geom.cellH + t.tail) / 100⟩
 
 /-- The point of a cell's top-left corner inside tile `t` (moved up by its `dy`, to the whole
 point at or above; a row past the tile's last continues its rows). -/
@@ -265,11 +278,11 @@ def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := fal
     t.src.y + min (t.src.h - min t.src.h 1) (p.tileRowAt t y))
   | none => if strict then none else some (p.bandCell x y)
 
-/-- Whether a point is on the part of the row after a scrolled tile's last row that the tile
-shows at its bottom (`cellAt?` gives the last row's cell there). -/
+/-- Whether a point is on a row after a tile's last row that the tile shows in part at its bottom
+(`cellAt?` gives the last row's cell there). -/
 def nextRowAt (p : PxLayout) (ts : Array PxTile) (x y : Nat) : Bool :=
   match ts.reverse.find? (fun t => (p.tileRect t).contains x y) with
-  | some t => t.dy > 0 && p.tileRowAt t y ≥ t.src.h
+  | some t => t.inPart && p.tileRowAt t y ≥ t.src.h
   | none => false
 
 /-- The cell under a point, by the tiles only (`cellAt?` strict, over `tiles`). -/
