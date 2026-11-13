@@ -26,11 +26,11 @@ tag := "welcome"
 %%%
 
 When IDEiL starts without a file, and after {menu}[File ▸ Close Folder], it shows the *Welcome*
-tab: the actions {menu}[Open Folder…], {menu}[Open File…] and {menu}[New File] under *Start*,
-then your recent folders and recent files. Click a row, or move to it with {kbd}[Up] and
-{kbd}[Down] and press {kbd}[Enter]. The {kbd}[×] at the end of a recent row removes it from the
-list. {menu}[View ▸ Welcome] brings the tab back at any time; {kbd}[Esc] closes it when another
-tab is open.
+tab: the IDEiL logo above the title, the actions {menu}[Open Folder…], {menu}[Open File…] and
+{menu}[New File] under *Start*, then your recent folders and recent files. Click a row, or move to
+it with {kbd}[Up] and {kbd}[Down] and press {kbd}[Enter]. The {kbd}[×] at the end of a recent row
+removes it from the list. {menu}[View ▸ Welcome] brings the tab back at any time; {kbd}[Esc]
+closes it when another tab is open.
 
 :::shot "welcome" "The Welcome tab: Open Folder, Open File, New File, recent lists"
 The Welcome tab.
