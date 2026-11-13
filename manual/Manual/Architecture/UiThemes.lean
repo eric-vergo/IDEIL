@@ -258,7 +258,7 @@ every box of the selection's reach. Until the GUI compositor lands the preview i
 terminal rendition and the outlines are cell outlines on it. The page pills measure their row
 with the counts (`pills.form`: full labels, short ones, or the current page alone between `◂`
 and `▸`). The designer's tab has no editor scrollbar: its list scrolls itself, in the GUI by
-points as every list of the app ({name}`Ideil.UI.RowScroll`: the first row and the points of it
+points as every list of the app ({api}`Ideil.UI.RowScroll`: the first row and the points of it
 scrolled out, `ThemeEditorState.wheelSub`; the rows and the card drawn moved up by them; a press
 stands for the drawn row under its point, the row shown in part at the foot included), in the
 terminal by rows.
