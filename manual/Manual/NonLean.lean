@@ -643,9 +643,23 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/docs-build.sh` (code)
 
-  Build the IDEiL manual and check it (the docs gate). Why not Lean: Shell, not Lean: it
-  orchestrates lake, shasum and grep over the generated site, and must run without a built IDEiL.
-  Licence: Apache-2.0. Defines `fingerprint`, `generator_problems`, `example_messages`, `selftest`.
+  Build the IDEiL manual and check it (the docs gate): the highlighted sources of the quoted
+  modules, the pages that use checked roles elaborated again when what they read changed, the
+  manual, the role checks, the site. Why not Lean: Shell, not Lean: it orchestrates lake, shasum
+  and grep over the generated site, and must run without a built IDEiL. Licence: Apache-2.0.
+  Defines `generator_problems`, `example_messages`, `selftest`, `fingerprint`, `hl_modules`,
+  `hl_stamp`, `checking_pages`, `checks_stamp`, `highlight`, `role_checks`.
+
+: `scripts/docs-ratchet.py` (code)
+
+  The manual's ratchet on plain names: per chapter, the spans in backticks that could be a checked
+  role (\{file\}, \{env\}, \{cfun\}, \{api\}, \{name\}); the chapters of `manual/ratchet.tsv` may
+  not gain any; with a self-test. Why not Lean: Python, not Lean: a gate over the manual's sources,
+  git and two Markdown tables, run without a build (the repository's tooling is Python and shell).
+  Licence: Apache-2.0. Defines `read`, `table_cells`, `unquote`, `env_registry`,
+  `ledger_functions`, `tracked_paths`, `api_modules`, `declarations`, `suffix_index`, `Registries`,
+  `prose_spans`, `chapters`, `count`, `load_ratchet`, `save_ratchet`, `run`, `selftest`,
+  `update_rows`, `main`.
 
 : `scripts/docs-coverage.sh` (code)
 
@@ -1887,6 +1901,12 @@ file := "Manual"
 
   Which manual section documents each `docs/FEATURES.md` row (`scripts/docs-coverage.sh`). Why not
   Lean: A table read by a shell gate. Licence: Apache-2.0.
+
+: `manual/ratchet.tsv` (data)
+
+  The ratchet's committed counts: per gated chapter, the plain spans that could be checked roles,
+  by kind (`scripts/docs-ratchet.py`). Why not Lean: A table read by a Python gate. Licence:
+  Apache-2.0.
 
 : `manual/static/**` (data)
 

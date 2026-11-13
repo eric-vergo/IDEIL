@@ -5,12 +5,16 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 module
 public import VersoManual
 public meta import VersoManual
+public import Manual.Meta.Roles
+public meta import Manual.Meta.Roles
+public import Manual.Meta.Excerpt
+public meta import Manual.Meta.Excerpt
 
 /-!
 # The manual's markup extensions
 
 The few elements the IDEiL manual adds to Verso's Manual genre, so that every page writes keys,
-menus and commands the same way and the stylesheet (`Manual.Meta.Style`) gives them one look:
+menus and commands the same way and the stylesheet (`Manual.Style`) gives them one look:
 
 * `{kbd}[Cmd-Shift-P]` — a key or key chord, drawn as key caps (`Cmd-K Cmd-P` is two chords);
 * `{menu}[Help ▸ Documentation]` — a menu path, as the menu bar shows it;
@@ -25,7 +29,15 @@ menus and commands the same way and the stylesheet (`Manual.Meta.Style`) gives t
 * `{buildIdentity}` — the build identity of the app showing the page (filled in when the app is
   bundled);
 * `{moduleDoc Ideil.Project.Serve}` — a module's docstring (`/-! … -/`), rendered as Markdown
-  the way `{docstring}` renders a declaration's; the API reference opens each module's page with it.
+  the way `{docstring}` renders a declaration's; the API reference opens each module's page with it;
+* `{declSource N}` and `{declSig N}` (also `{declSig}` with the name in backticks) — a
+  declaration's source or signature, highlighted with hovers, from the code the docs build
+  compiles (`Manual.Meta.Excerpt`);
+* `{file}`, `{env}` and `{cfun}` with a path, an `IDEIL_*` variable or a C function's name in
+  backticks — names checked against the repository when the page is built (`Manual.Meta.Roles`).
+
+Prefer these to plain backticks: a renamed declaration, file, variable or C function then fails
+the docs build, and `scripts/docs-ratchet.py` counts the plain spans that could be one of them.
 
 Each is an inline or block extension with an HTML rendering and a plain TeX one, so the manual
 still builds for print.
