@@ -70,6 +70,8 @@ tag := "api-Ideil.Project.Build-defs"
 
 {apiDecl Ideil.Project.Run.cancel}
 
+{apiDecl Ideil.Project.buildQos}
+
 {apiDecl Ideil.Project.startWith}
 
 {apiDecl Ideil.Project.start}

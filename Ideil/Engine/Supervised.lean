@@ -8,6 +8,7 @@ import Ideil.Engine.Types
 import Ideil.Engine.Protocol
 import Ideil.Engine.Client
 import Ideil.Rt.IO
+import Ideil.Rt.Qos
 import Ideil.Rt.Proc
 
 /-!
@@ -48,12 +49,18 @@ tail>`); pending requests answer their defaults, and a request to a dead worker 
 once; `restart` starts a new one. A worker that has not said `hello` within `helloMs` (on macOS,
 one blocked behind a permission prompt) is labelled `[no answer]` and noted once.
 
+Scheduling: the worker runs its threads at user-initiated's priority; `Engine.setParked true`
+lowers them to utility's (SIGUSR1 to the worker, `Ideil.Rt.Qos.park`) and `false` raises them
+again. The choice is kept in `State.parked` and sent once the worker has said `hello` (before
+that the signal would end it), so a respawned worker gets it too.
+
 Locking: `mutLock` serialises every mutation and respawn (the UI thread and the watchdog both
 respawn); every line to the worker is written under the client's write lock.
 
 ## References
 
 * `docs/decisions/WP2-F1a-memory.md`: why an imported environment is never freed in-process.
+* `docs/decisions/WP7-FE7-qos.md`: the worker's scheduling classes.
 -/
 
 namespace Ideil.Engine.Supervised
@@ -104,6 +111,8 @@ structure State where
   client : Client.Client Nat Resp
   /-- Serialises mutations: the UI thread and the RSS watchdog both respawn. -/
   mutLock : Std.Mutex Unit
+  /-- The worker is parked (`Engine.setParked`): its threads at utility's priority. -/
+  parked : IO.Ref Bool
   /-- The document as the editor last gave it: path, version and text (what a respawn replays). -/
   current : IO.Ref (Option (System.FilePath × Nat × String))
   /-- `Protocol.importKey` of the current text. -/
@@ -189,6 +198,15 @@ def call (st : State) (req : Req) (timeoutMs : Nat) : IO (Option Resp) := do
 processor hand-off), plus the round trip. -/
 def queryTimeout (st : State) : Nat := 2 * st.goalTimeoutMs + 2000
 
+/-- Sends worker `c` its level (`State.parked`, `Ideil.Rt.Qos.park`) once it has said `hello`;
+nothing for a worker that has not, or that ended. -/
+def sendLevel (st : State) (c : Conn) : IO Unit := do
+  unless (← c.hello.get) && (← c.alive.get) do return
+  if (← c.child.status.get).isSome then return
+  -- the pid `hello` reported: the worker itself, also behind a wrapper (`IDEIL_WORKER_EXE`)
+  let sig := Ideil.Rt.Qos.parkSignal (← st.parked.get)
+  try discard <| sysKill (← c.pid.get).toUInt64 sig catch _ => pure ()
+
 /-- Folds one message of worker `c` into the state: an answer resolves its request; a push older
 than `c`'s last mutation is dropped. -/
 def handleMsg (st : State) (c : Conn) : Msg → IO Unit
@@ -204,6 +222,7 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
   | .notify (.hello pid) => do
     c.pid.set pid
     c.hello.set true
+    if ← st.parked.get then sendLevel st c
 
 /-- How long the reader waits, once the worker's output ended, for its exit code and the rest of
 its stderr (the crash report) before reporting the exit (ms). -/
@@ -574,6 +593,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     conn := ← IO.mkRef none
     client := ← Client.Client.new 1
     mutLock := ← Std.Mutex.new ()
+    parked := ← IO.mkRef false
     current := ← IO.mkRef none
     headerKey := ← IO.mkRef ""
     busy := ← IO.mkRef false
@@ -725,6 +745,9 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     -- While the answer is pending the worker's RSS is sampled every `scratchPollMs`; growth
     -- beyond `scratchRssCapMb` over the RSS at the start replaces the worker at once (a runaway
     -- reached 44 GB inside the 10 s window), with its own answer.
+    setParked := fun p => do
+      st.parked.set p
+      if let some c ← st.conn.get then sendLevel st c
     evalScratch := fun t => do
       let restart (why : String) : IO Unit := do
         if ← st.stopped.get then return  -- a scratch pending at shutdown must not spawn a worker

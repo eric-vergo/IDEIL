@@ -51,6 +51,8 @@ def main (args : List String) : IO UInt32 := do
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
   if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
   if args == ["--help"] then IO.println usage; return 0
+  -- this thread runs the editor's loop: it draws and answers input (`Ideil.Rt.Qos`)
+  discard <| Ideil.Rt.Qos.setSelf .userInteractive
   -- the blueprint's freshness (fingerprint, record, verdict) without the editor
   if let ["--blueprint-status", dir] := args then
     let (text, code) ← Ideil.Project.BlueprintCache.statusReport dir

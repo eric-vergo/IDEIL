@@ -753,6 +753,15 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | QA10-FU102 | P3 | **fixed (FU1, `WebGate` "messages: …")**. Status messages about IDEiL's own sites ("Opening …", "Cannot load …", "Blueprint served at …", Open in Browser, the terminal's viewers) show the whole address with the server's token while the toolbar shows the site path | Help ▸ Documentation, or Blueprint: Open | the message names the page as the toolbar does (`/`, `/Chapter-One/`) | `Opening http://127.0.0.1:<port>/<token>/` | `LeanTests/WebGate.lean` part 5 |
 | QA10-FU103 | P3 | **fixed (FU1)**. The scripted flow `tests/gui/f5_web_interrupt.txt` navigated with root-absolute addresses (`location.href='/Chapter-One/'`), which leave the site under the server's token and load the server's 404 text; the flow still passed because it only checked that no load failed | `bash tests/gui/t1b.sh <out> interrupt` with the old script and an added `expect page 1 count .node != 0` | each navigation reaches a page of the site | step 18: `page 1 count .node` is 0 (the 404 text) | the repaired flow checks `.node` after every navigation |
 <!-- FU1 end -->
+<!-- FE7 begin -->
+
+## Round 7: FE7 (scheduling classes and spawn attributes)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-FE701 | P1 | **fixed (FE7, `c/ideil_spawn.c`; `tests/pty/test_spawn_attrs.py`)**. IDEiL started from a terminal with a crash reporter (VS Code's Crashpad) passes the reporter on to its children, so an engine worker that aborts (a runaway recursion in `#eval`) writes a dump of up to 2 GiB into the reporter's folder; the test suites detached themselves (`scripts/crashpad_off.py`), the product did not (`docs/decisions/WP6-X1-crash-dumps.md`, "Open") | `ideil-engine --engine supervised --diags tests/fixtures/faults/deep_recursion.lean` from a process with a task-level `EXC_CRASH` handler | the worker's crash reaches the system's handler only (a small report) | the handler receives the worker's crash (a dump) | `CrashPortsTest.test_aborting_worker_leaves_no_dump`: on `e5c2be6d` the stand-in reporter records the worker's crash (two dumps: the control's and the worker's), on the branch only the control's |
+| QA10-FE702 | P2 | **fixed (FE7, `Ideil.Rt.Qos`, `Project.buildQos`; `LeanTests/SpawnClass.lean`)**. Nothing IDEiL starts has a scheduling class: a build of another project at the default class takes the cores from the active file's worker (goal latency +25–55 % next to 24 default-class processes, `docs/research/round7/SCALE-TESTING.md` §2), and IDEiL's own builds compete with it the same way | a blueprint build, or the worker next to 24 CPU-bound processes | builds clamped at utility, the worker above the default class | every process at the inherited class | `SpawnClass: a blueprint build runs at utility` fails on `e5c2be6d` (priority 31), passes after; M10 in `docs/decisions/WP7-FE7-qos.md` |
+<!-- FE7 end -->
 <!-- TX9 begin -->
 
 ## Round 7: TX9 (comments inside attributes, SCALE-PNT-5)

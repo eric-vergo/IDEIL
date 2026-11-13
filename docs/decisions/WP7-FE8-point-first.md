@@ -79,10 +79,13 @@ Choices between real alternatives:
 3. **Half-speed movement of the right group is kept**, as in VS Code (§3.2); a non-proportional editor split
    (the right group fixed, the left one taking the drag) would be a departure from VS Code.
 
-## 5. Not verified
+## 5. Checked against VS Code, and not verified
 
-- Code-OSS's behaviour was read from the source at `ba311972` (and the research's line references), not
-  observed in a running VS Code; FE3's harness can confirm §3 (the side bar width during a right-edge drag; the
-  right group's left edge with two groups).
+- FE3's measurement (`docs/qa/round8/parity/VSCODE.md`, M1: 1500 → 600 points with the lean4 infoview open as a
+  second editor group) agrees with §3: editor text x moved 0 points; the side bar kept its 300 points until the
+  left editor group reached 220 points (window 770–780: the editor part's minimum is its two groups'), then
+  shrank to 170. That is the nested minimum of §3.2 and the priority order of §3.1.
+- Not observed: the right group's movement during a drag, and VS Code below the side bar's 170 (clipping, §4.1),
+  were read from the source at `ba311972`, not measured.
 - Floating-point rounding at exact halves (Code-OSS) against exact rounding (here) was not compared on real
   numbers.

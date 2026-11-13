@@ -295,10 +295,16 @@ def computeSearchPath (ws : Workspace) (file : System.FilePath) (timeoutMs : Nat
   -- no Lake of another toolchain than the project's
   if let some why ← ws.toolchainProblem? then return { warning? := some why }
   let lake := (← binDir (some ws)) / "lake"
+  -- the two Lake runs are independent: side by side, the lookup takes as long as the slower one
+  -- (each about a second on a Mathlib project)
+  let src ← IO.asTask (prio := .dedicated) (printenvSrcPath ws lake timeoutMs)
   let r ← computeOleanPath ws lake file timeoutMs
   -- the whole project's libraries, not only this file's imports
   let searchPath := appendNew r.searchPath (← projectLibDirs ws)
-  return { r with searchPath, srcPath := ← printenvSrcPath ws lake timeoutMs }
+  let srcPath := match ← IO.wait src with
+    | .ok ps => ps
+    | .error _ => #[]
+  return { r with searchPath, srcPath }
 
 private def mtime (p : System.FilePath) : IO (Option (Nat × Nat)) :=
   Ideil.Rt.IO.mtime? p

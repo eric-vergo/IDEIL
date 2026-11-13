@@ -1,0 +1,61 @@
+/* Released under Apache 2.0 license as described in the file LICENSE.
+ * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+ * posix_spawnp for Ideil/Rt/IO.lean, with the child's spawn attributes: its quality-of-service clamp (the
+ * class a build runs at) and, under a terminal's crash reporter, crash exception ports reset so that a child
+ * that aborts leaves the host's small report instead of the reporter's memory dump. Policy (which class for
+ * which child) is Lean's; errno -> IO.Error as in c/ideil_sys.c.
+ * C: posix_spawnattr_set_qos_class_np, posix_spawnattr_setexceptionports_np and task_get_exception_ports are
+ * Darwin C APIs the toolchain's IO.Process does not reach. */
+#include <lean/lean.h>
+#include <errno.h>
+#include <spawn.h>
+#include <stdlib.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <pthread/spawn.h>
+#endif
+extern char **environ;
+#define S(o) lean_string_cstr(o)
+#ifdef __APPLE__
+/* Whether this task has a task-level EXC_CRASH handler. A terminal's crash reporter (VS Code's Crashpad)
+ * sets one, and children inherit it across fork and exec; launchd (Finder, the Dock) sets none, so a
+ * process started from there sees 0 and its children's ports are left as they are. */
+static int foreign_crash_handler(void) {
+  exception_mask_t m[EXC_TYPES_COUNT]; exception_handler_t p[EXC_TYPES_COUNT];
+  exception_behavior_t b[EXC_TYPES_COUNT]; thread_state_flavor_t f[EXC_TYPES_COUNT];
+  mach_msg_type_number_t n = EXC_TYPES_COUNT; int any = 0;
+  if (task_get_exception_ports(mach_task_self(), EXC_MASK_CRASH, m, &n, p, b, f) != KERN_SUCCESS) return 0;
+  for (mach_msg_type_number_t i = 0; i < n; i++)
+    if (MACH_PORT_VALID(p[i])) { any = 1; mach_port_deallocate(mach_task_self(), p[i]); }
+  return any;
+}
+/* The child's attributes: qos 1 utility, 2 background (a clamp its descendants inherit), else none; the
+ * crash, resource and guard exception ports set to no port when a foreign crash handler is inherited (the
+ * mask of scripts/crashpad_off.py), so crashes fall through to the host's handler (ReportCrash). */
+static void child_attrs(posix_spawnattr_t *at, uint32_t qos) {
+  if (qos == 1 || qos == 2) posix_spawnattr_set_qos_class_np(at, qos == 1 ? QOS_CLASS_UTILITY : QOS_CLASS_BACKGROUND);
+  if (foreign_crash_handler())
+    posix_spawnattr_setexceptionports_np(at, EXC_MASK_CRASH | EXC_MASK_RESOURCE | EXC_MASK_GUARD, MACH_PORT_NULL,
+                                         EXCEPTION_DEFAULT, THREAD_STATE_NONE);
+}
+#else
+static void child_attrs(posix_spawnattr_t *at, uint32_t qos) { (void)at; (void)qos; }  /* no classes here */
+#endif
+/* posix_spawnp: argv (argv[0] looked up on PATH), envp (empty: inherit), cwd ("": inherit), child fds 0/1/2,
+ * qos (0 inherit, 1 utility, 2 background); the pid */
+LEAN_EXPORT lean_obj_res ideil_sys_spawn(b_lean_obj_arg argv, b_lean_obj_arg envp, b_lean_obj_arg cwd,
+    uint32_t f0, uint32_t f1, uint32_t f2, uint32_t qos, lean_obj_arg w) {
+  size_t n = lean_array_size(argv), m = lean_array_size(envp);
+  char **av = calloc(n + 1, sizeof(char *)), **ev = calloc(m + 1, sizeof(char *));
+  for (size_t i = 0; i < n; i++) av[i] = (char *)S(lean_array_get_core(argv, i));
+  for (size_t i = 0; i < m; i++) ev[i] = (char *)S(lean_array_get_core(envp, i));
+  posix_spawn_file_actions_t fa; posix_spawn_file_actions_init(&fa);
+  posix_spawn_file_actions_adddup2(&fa, f0, 0); posix_spawn_file_actions_adddup2(&fa, f1, 1);
+  posix_spawn_file_actions_adddup2(&fa, f2, 2);
+  if (lean_string_size(cwd) > 1) posix_spawn_file_actions_addchdir_np(&fa, S(cwd));
+  posix_spawnattr_t at; posix_spawnattr_init(&at); child_attrs(&at, qos);
+  pid_t pid; int e = n ? posix_spawnp(&pid, av[0], &fa, &at, av, m ? ev : environ) : EINVAL;
+  posix_spawnattr_destroy(&at); posix_spawn_file_actions_destroy(&fa); free(av); free(ev);
+  if (e) { errno = e; return lean_io_result_mk_error(lean_decode_io_error(errno, n ? lean_array_get_core(argv, 0) : NULL)); }
+  return lean_io_result_mk_ok(lean_box_uint64((uint64_t)pid));
+}
