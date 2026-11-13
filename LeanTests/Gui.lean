@@ -81,6 +81,7 @@ import LeanTests.R6F7Resize
 import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
 import LeanTests.Wheel
+import LeanTests.SplitView
 import LeanTests.R6RFixes
 import LeanTests.R6B5aHit
 import LeanTests.R6B5bVM
@@ -568,6 +569,7 @@ def main : IO UInt32 := do
   FrameTraceTests.run ck  -- the frame trace's lines
   ResizeScroll.run ck  -- the editor's scroll kept on a resize
   WheelTests.run ck  -- one size-aware wheel path for every surface
+  SplitViewTests.run ck  -- VS Code's split-view layout, its properties
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
