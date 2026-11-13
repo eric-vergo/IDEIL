@@ -14,8 +14,8 @@
 # is run once more alone and reported `<stage>=ok(retried)` when it then passes; their stdout and stderr go
 # to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line).
 # A retry covers a failed check that depends on timing (a wait that ran out under load), not a stage that ran past its limit
-# for lack of headroom: the limits of gui-test, gui-test-home (300 s) and engine-unit (240 s) are about three times the
-# longest of their runs beside other gates (docs/decisions/WP7-FX6-stage-limits.md), so `ok(retried)` means a check failed. The summary line lists the stages in the order of the serial run.
+# for lack of headroom: the limits of gui-test, gui-test-home (300 s) and engine-unit (360 s) are at least 1.5 times the
+# longest run seen beside other gates (194 s) (docs/decisions/WP7-FX6-stage-limits.md), so `ok(retried)` means a check failed. The summary line lists the stages in the order of the serial run.
 # IDEIL_QA_LOG_DIR: where the per-stage logs go. Prints one PASS/FAIL summary line; exits 0 when
 # every stage passed, 1 on any failure, 2 on a bad argument.
 # Shell, not Lean: it is the suite runner around lake, the test binaries, pytest and the other
@@ -125,7 +125,7 @@ if [ $FAILED -eq 0 ]; then
   # its own, not queued: it runs lake on the root package's build as the build stages do.
   stage proofs 900 bash scripts/proofs-check.sh
   # proofs stage end
-  tstage engine-unit 240 ./.lake/build/bin/ideil-engine-test
+  tstage engine-unit 360 ./.lake/build/bin/ideil-engine-test
   # BP3 begin: the auto-blueprint extractor on its fixture (it builds small Lake projects with
   # IDEiL's toolchain and, when installed, 4.34.1 and 4.36.0-rc2; LeanTests/AutoBlueprint.lean)
   tstage auto-blueprint 900 ./.lake/build/bin/ideil-engine-test --auto-blueprint
