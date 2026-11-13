@@ -65,14 +65,26 @@ def pickerRect (s : State) (l : Layout) : Option Rect :=
     let y := (selRowY? s rg).getD col.y
     placeBox col col.x y
 
-/-- The slots Fix works on for measured pair `p` of slot channel `k`/`ch`: the foreground's slot
-and the slot whose background is drawn under it (Fix measures against it). -/
-def fixSlots (p : Paint.Pair) (k : ThemeSlot) (ch : Paint.Channel) : ThemeSlot × ThemeSlot :=
+/-- What Fix works on for measured pair `p` of slot channel `k`/`ch`: the foreground's slot, and
+the slot whose colour is drawn under it (Fix measures against it) with whether that colour is the
+slot's foreground (a cell drawn on a colour swatch). -/
+def fixSlots (p : Paint.Pair) (k : ThemeSlot) (ch : Paint.Channel) : ThemeSlot × ThemeSlot × Bool :=
   let fgSlot := if ch == .fg then k else ((paintSlot? p.fg).map (·.1)).getD k
-  let bgSlot := match p.bg.drawn with
-    | .slot b .bg => b
-    | _ => ((paintSlot? p.bg).map (·.1)).getD .editor
-  (fgSlot, bgSlot)
+  let (bgSlot, onFg) := match p.bg.drawn with
+    | .slot b c => (b, c == .fg)
+    | _ => match paintSlot? p.bg with
+      | some (b, c) => (b, c == .fg)
+      | none => (.editor, false)
+  (fgSlot, bgSlot, onFg)
+
+/-- The surfaces Fix all measures slot `fg`'s foreground against: every measured pair it draws
+(failing or not, so that a fix keeps the pairs that meet their targets), once each. -/
+def fixSurfaces (c : Cache) (fg : ThemeSlot) : Array (ThemeSlot × Bool × Float) :=
+  (pairsOf c fg .fg).foldl (init := #[]) fun acc (p, _) =>
+    if p.role == .surface then acc else
+    let (_, b, onFg) := fixSlots p fg .fg
+    let e := (b, onFg, p.role.target)
+    if acc.contains e then acc else acc.push e
 
 /-- The hint row's text for what Fix did to slot `fg` on slot `bg` (`wasDefault`: its foreground
 was the default colour). -/
@@ -261,37 +273,43 @@ def fixSel (s : State) : State × Array Cmd :=
       match worstBad with
       | none => (s.hintMsg s!"{te.sel.name}: no failing pair", #[])
       | some (p, _) =>
-        let (fgSlot, bgSlot) := fixSlots p k ch
+        let (fgSlot, bgSlot, onFg) := fixSlots p k ch
         let target := p.role.target
         match s.recipeNow? with
         | none =>
-          (s.queueEdit (.fix fgSlot bgSlot target) s!"Fix {fgSlot.key} on {bgSlot.key}", #[])
+          (s.queueEdit (.fix fgSlot bgSlot target onFg) s!"Fix {fgSlot.key} on {bgSlot.key}",
+            #[])
         | some r =>
           let wasDefault := (s.themeSpec.get fgSlot).fg == .default
-          let res := r.fixPairIn s.themeSpec fgSlot bgSlot target
-          let (s, cmds) := s.applyEdit r (.fix fgSlot bgSlot target)
+          let res := r.fixPairIn s.themeSpec fgSlot bgSlot target onFg
+          let (s, cmds) := s.applyEdit r (.fix fgSlot bgSlot target onFg)
           (s.hintMsg (fixNote fgSlot bgSlot target wasDefault res), cmds)
   | .slot _ _, none => (s.hintMsg "The preview is not ready", #[])
 
-/-- The most passes `fixPage` makes over a page's failing pairs (a fix on one surface can undo
-one on another). -/
-def fixPagePasses : Nat := 4
+/-- The most passes `fixPage` makes over a page's foregrounds (a fix of one can move the surface
+of another, a colour swatch). -/
+def fixPagePasses : Nat := 3
 
-/-- `a`: fix every failing measured pair on the page, each as `f` would (lightness of the
-foreground only, never a pin), as one edit; the hint row counts what was fixed and what Fix cannot
-fix (pinned, or out of reach on that surface). -/
+/-- `a`: fix every failing measured pair on the page as one edit: each failing foreground once,
+against all its measured pairs together (`fixJointIn`: lightness only, never a pin, keeping the
+pairs that already meet their targets). The hint row counts what was fixed and what Fix cannot fix
+(pinned, or no one lightness meets all its surfaces). -/
 def fixPage (s : State) : State × Array Cmd :=
   let te := s.cur.themeEd
-  match te.preview.bind failures with
-  | none => (s.hintMsg "The scenes are being measured; try again in a moment", #[])
-  | some fs =>
-    let todo := (failuresOn fs te.page).filterMap fun (p, _) =>
-      (paintSlot? p.fg).map fun (k, ch) => (fixSlots p k ch, p.role.target)
+  match te.preview, te.preview.bind failures with
+  | some c, some fs =>
+    let fgs := (failuresOn fs te.page).foldl (init := #[]) fun acc (p, _) =>
+      match paintSlot? p.fg with
+      | some (k, ch) =>
+        let (fg, _, _) := fixSlots p k ch
+        if acc.contains fg then acc else acc.push fg
+      | none => acc
+    let todo := fgs.map fun fg => (fg, fixSurfaces c fg)
     if todo.isEmpty then (s.hintMsg s!"{te.page.label}: no failing pair", #[]) else
     match s.recipeNow? with
     | none =>
-      let s := todo.foldl (init := s) fun s ((fg, bg), t) =>
-        s.queueEdit (.fix fg bg t) s!"Fix all on {te.page.label}"
+      let s := todo.foldl (init := s) fun s (fg, sf) =>
+        s.queueEdit (.fixJoint fg sf) s!"Fix all on {te.page.label}"
       (s, #[])
     | some r0 => Id.run do
       -- one re-derive per fix, of what it reaches; the theme set once, as one undo entry
@@ -302,8 +320,8 @@ def fixPage (s : State) : State × Array Cmd :=
       for _ in [0:fixPagePasses] do
         let mut moved := false
         left := 0
-        for ((fg, bg), t) in todo do
-          match r.fixPairIn sp fg bg t with
+        for (fg, sf) in todo do
+          match r.fixJointIn sp fg sf with
           | .fixed r' _ _ =>
             let (sp', e') := rederive r' e sp (.slot fg)
             r := r'
@@ -315,12 +333,15 @@ def fixPage (s : State) : State × Array Cmd :=
           | _ => left := left + 1
         if !moved then break
       if fixed.isEmpty then
-        return (s.hintMsg s!"{te.page.label}: Fix can move none of the {todo.size} failing \
-          pairs (pinned, or out of reach on their surface)", #[])
+        return (s.hintMsg s!"{te.page.label}: Fix can fix none of its {todo.size} failing \
+          {if todo.size == 1 then "value" else "values"} (pinned, or no one lightness meets all \
+          their surfaces)", #[])
       let (s, c) := s.applyDerived r0 r sp e
-      let tail := if left == 0 then "" else s!"; {left} Fix cannot fix (pinned, or out of reach)"
+      let tail := if left == 0 then "" else
+        s!"; {left} it cannot fix (pinned, or no one lightness meets all their surfaces)"
       return (s.hintMsg s!"{te.page.label}: fixed {fixed.size} {if fixed.size == 1 then "value"
         else "values"}, lightness only{tail}", c)
+  | _, _ => (s.hintMsg "The scenes are being measured; try again in a moment", #[])
 
 /-- Show scene `d` steps on from the one shown. -/
 def stepScene (s : State) (d : Int) : State :=

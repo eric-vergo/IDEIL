@@ -349,11 +349,15 @@ def runScenes (ck : Check) : IO Unit := do
   -- a on every page: no failure Fix could still remove; pins never move
   let mut left : Array String := #[]
   let mut moved : Array String := #[]
-  for tb in ThemeSlot.Tab.all do
+  let mut summary : Array String := #[]
+  let mut fewer := false
+  -- each page twice: as it is, then with the foreground of its mildest failure pinned (`a` must
+  -- leave that one alone)
+  for (tb, withPin) in ThemeSlot.Tab.all.flatMap fun tb => #[(tb, false), (tb, true)] do
     let sp := s.showPage tb
-    -- pin the page's first failing foreground: `a` must leave it alone
-    let fs := ((cacheOf sp).pairs.bind fun _ => ThemeEditor.failures (cacheOf sp)).getD #[]
-    let pinned? := (ThemeEditor.failuresOn fs tb)[0]?.bind fun (p, _) => (paintSlot? p.fg).map (·.1)
+    let fs := (ThemeEditor.failures (cacheOf sp)).getD #[]
+    let pinned? := if !withPin then none else
+      (ThemeEditor.failuresOn fs tb).back?.bind fun (p, _) => (paintSlot? p.fg).map (·.1)
     let sp := match pinned?, (ted sp).recipe? with
       | some k, some r => (sp.applyRecipe r (r.pinWith sp.themeSpec k) (.slot k)).1
       | _, _ => sp
@@ -362,17 +366,22 @@ def runScenes (ck : Check) : IO Unit := do
     let sa := runJobs sa ca
     if pinned?.map sa.themeSpec.get != pinnedStyle then moved := moved.push tb.label
     match ThemeEditor.failures (cacheOf sa), (ted sa).recipe? with
-    | some fs, some r =>
-      for (p, _) in ThemeEditor.failuresOn fs tb do
+    | some fs', some r =>
+      let (n0, n1) := ((ThemeEditor.failuresOn fs tb).size, (ThemeEditor.failuresOn fs' tb).size)
+      if withPin then continue
+      if n0 > 0 then summary := summary.push s!"{tb.label} {n0}→{n1}"
+      if n1 < n0 then fewer := true
+      for (p, _) in ThemeEditor.failuresOn fs' tb do
         match paintSlot? p.fg with
         | some (k, ch) =>
-          let (fg, bg) := ThemeEditor.fixSlots p k ch
-          if let .fixed .. := r.fixPairIn sa.themeSpec fg bg p.role.target then
-            left := left.push s!"{tb.label}: {fg.key} on {bg.key}"
+          let (fg, bg, _) := ThemeEditor.fixSlots p k ch
+          if let .fixed .. := r.fixJointIn sa.themeSpec fg (ThemeEditor.fixSurfaces (cacheOf sa) fg)
+          then left := left.push s!"{tb.label}: {fg.key} on {bg.key}"
         | none => pure ()
     | _, _ => left := left.push s!"{tb.label}: no pairs or recipe"
+  IO.println s!"  TH5b: a on Dark 2026, failing pairs per page before → after: {summary}"
   ck "TH5b: a on every page of Dark 2026 leaves no failure Fix could remove, and moves no pin"
-    (left.isEmpty && moved.isEmpty) s!"{left.toList.take 6} moved {moved}"
+    (left.isEmpty && moved.isEmpty && fewer) s!"{left.toList.take 6} moved {moved} {summary}"
 
 /-- The stub suite's checks: the job, the file, Fix on recipes. -/
 def run (ck : Check) : IO Unit := do
