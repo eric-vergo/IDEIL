@@ -1291,6 +1291,13 @@ file := "QA-and-review-tools"
   outside (`qa2_run.sh`) and compares its log with an independent count. Licence: Apache-2.0.
   Defines `decl`.
 
+: `docs/qa/round8/autobp/compare.py` (code)
+
+  Compares the auto-blueprint's declarations and edges on a test project with the first research
+  experiment's view of the same modules and sorts every difference by its cause. Why not Lean:
+  Python, not Lean: an analysis of the extractor's JSON from outside the app. Licence: Apache-2.0.
+  Defines `cause`, `main`, `ecause`.
+
 
 # Test suites and harness
 %%%
