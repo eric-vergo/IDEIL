@@ -1,0 +1,14 @@
+# elab-parity 2026-11-12 18:58:58 engine /Users/eric/Github/IDEIL-wt-en5-base/.lake/build/bin/ideil-engine (ae46c73d) project /tmp/en5-pnt runs 5
+# machine Mac14,14 24 cores; IDEIL_ELAB_ASYNC=unset LEAN_NUM_THREADS=unset
+## PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean
+run lean 1 wall 18.34 user 97.77 sys 47.72 rss 2862 exit 1 load 7.30
+run ideil 1 wall 59.72 user 55.65 sys 7.89 rss 3830 exit 0 load 8.27
+run lean 2 wall 21.93 user 102.73 sys 104.10 rss 2900 exit 1 load 5.26
+run ideil 2 wall 57.42 user 54.46 sys 5.54 rss 3827 exit 0 load 6.97
+run lean 3 wall 17.95 user 93.92 sys 48.96 rss 2871 exit 1 load 4.70
+run ideil 3 wall 57.77 user 54.95 sys 5.27 rss 3829 exit 0 load 6.33
+run lean 4 wall 24.59 user 119.53 sys 85.07 rss 2878 exit 1 load 3.94
+run ideil 4 wall 102.18 user 72.79 sys 9.38 rss 3832 exit 0 load 9.33
+run lean 5 wall 18.44 user 97.48 sys 50.82 rss 2864 exit 1 load 23.18
+run ideil 5 wall 58.16 user 54.78 sys 11.25 rss 3830 exit 0 load 21.17
+median ZetaAppendix.lean lean wall 18.44 (17.95-24.59) ideil wall 58.16 (57.42-102.18) ratio 3.15 (pairs 3.22) | user+sys lean 148.3 ideil 63.54 ratio 0.43 | sys lean 50.82 ideil 7.89 | rss MB lean 2871 ideil 3830 | diagnostics same=yes errors=16

@@ -737,6 +737,14 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | S-1 (decision 68) | P2 | **fixed (TR7)**. Restricted mode served and showed a blueprint site built inside the untrusted folder (serving was classified as work in IDEiL's own process), so the folder's pages ran their scripts in IDEiL's web view | `IDEIL_TRUST` naming an empty file; a project with a built blueprint site; Blueprint: Open | no server, no web tab; the trust prompt, and the site after Trust | on `f948af8f`: `allowed .restricted (.io (.serveSite d))` is `true`; the site is served and shown | a `lake env lean --run` check of `allowed .restricted (.io (.serveSite d))`: `true` (exit 1) on `f948af8f`, `false` (exit 0) on the branch; `LeanTests/TrustPrompt.lean`; `tests/gui/t1b.sh trust` (`tr7_trust_site`) |
 <!-- TR7 end -->
 
+<!-- TR4b begin -->
+## Round 7: TR4b (recovery copies without a settings folder)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| TR4b-1 | P3 | **fixed (TR4b)**. With no settings folder (`IDEIL_HOME=off`, or no `HOME`) no crash-recovery copy is written, so unsaved text is lost in a crash | `IDEIL_HOME=off`, `IDEIL_RECOVERY=on`; modify a file without saving, wait two seconds, `kill -9` the app, open the file again | the copy in `ideil-recover/` of the per-user temporary folder (never `/tmp`), offered on the next open | no copy anywhere; nothing offered | `tests/pty/test_crash.py` `NoSettingsRecoveryTest` (5 of 6 fail on `797f579b`: no copy within 10 s; the planted-link test passes there, since nothing is written); `tests/gui/t1b.sh recover-off`, `recover-nohome` (both fail on `797f579b`: no copy) |
+<!-- TR4b end -->
+
 ## Round 7: FE1 (QA10-FE1, found by the frame trace)
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
@@ -760,6 +768,15 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | QA10-FU102 | P3 | **fixed (FU1, `WebGate` "messages: …")**. Status messages about IDEiL's own sites ("Opening …", "Cannot load …", "Blueprint served at …", Open in Browser, the terminal's viewers) show the whole address with the server's token while the toolbar shows the site path | Help ▸ Documentation, or Blueprint: Open | the message names the page as the toolbar does (`/`, `/Chapter-One/`) | `Opening http://127.0.0.1:<port>/<token>/` | `LeanTests/WebGate.lean` part 5 |
 | QA10-FU103 | P3 | **fixed (FU1)**. The scripted flow `tests/gui/f5_web_interrupt.txt` navigated with root-absolute addresses (`location.href='/Chapter-One/'`), which leave the site under the server's token and load the server's 404 text; the flow still passed because it only checked that no load failed | `bash tests/gui/t1b.sh <out> interrupt` with the old script and an added `expect page 1 count .node != 0` | each navigation reaches a page of the site | step 18: `page 1 count .node` is 0 (the 404 text) | the repaired flow checks `.node` after every navigation |
 <!-- FU1 end -->
+<!-- FE7 begin -->
+
+## Round 7: FE7 (scheduling classes and spawn attributes)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-FE701 | P1 | **fixed (FE7, `c/ideil_spawn.c`; `tests/pty/test_spawn_attrs.py`)**. IDEiL started from a terminal with a crash reporter (VS Code's Crashpad) passes the reporter on to its children, so an engine worker that aborts (a runaway recursion in `#eval`) writes a dump of up to 2 GiB into the reporter's folder; the test suites detached themselves (`scripts/crashpad_off.py`), the product did not (`docs/decisions/WP6-X1-crash-dumps.md`, "Open") | `ideil-engine --engine supervised --diags tests/fixtures/faults/deep_recursion.lean` from a process with a task-level `EXC_CRASH` handler | the worker's crash reaches the system's handler only (a small report) | the handler receives the worker's crash (a dump) | `CrashPortsTest.test_aborting_worker_leaves_no_dump`: on `e5c2be6d` the stand-in reporter records the worker's crash (two dumps: the control's and the worker's), on the branch only the control's |
+| QA10-FE702 | P2 | **fixed (FE7, `Ideil.Rt.Qos`, `Project.buildQos`; `LeanTests/SpawnClass.lean`)**. Nothing IDEiL starts has a scheduling class: a build of another project at the default class takes the cores from the active file's worker (goal latency +25–55 % next to 24 default-class processes, `docs/research/round7/SCALE-TESTING.md` §2), and IDEiL's own builds compete with it the same way | a blueprint build, or the worker next to 24 CPU-bound processes | builds clamped at utility, the worker above the default class | every process at the inherited class | `SpawnClass: a blueprint build runs at utility` fails on `e5c2be6d` (priority 31), passes after; M10 in `docs/decisions/WP7-FE7-qos.md` |
+<!-- FE7 end -->
 <!-- TX9 begin -->
 
 ## Round 7: TX9 (comments inside attributes, SCALE-PNT-5)
@@ -783,3 +800,7 @@ fix removes those marks and keeps the case as a regression case.
 | QA10-TR10-02 | P2 | **open (`Ideil/Lang/MarkdownLex.lean`, not owned by a running package)**. The Markdown inline tokenizer takes time quadratic in the unmatched `[`, `![` and `<` of a line: each scans to the line's end for its closer (`linkAt?`, `findSeq`). `inlineToks` runs for the preview and for the editor's highlighting of a Markdown line, so one long line of such characters in an opened `.md` file stalls the editor on each change of that line | `UI.Markdown.parse #[String.ofList (List.replicate n '[')]`, or a `.md` file with that line; extreme cases "Markdown: 3,000 `[` inline" and "1,000 `<a` inline" of `ideil-fuzz` | linear time (a closer search that remembers it found none) | 10,000 `[`: 1.9 s, 20,000: 7.3 s, 40,000: 32 s; 10,000 `<a`: 3.0 s, 20,000: 13.9 s (load average about 60 at the time; the ratios are the finding). Unmatched `*`, `_` and backticks are linear | `LeanTests/Fuzz/Extreme.lean` |
 | QA10-TR10-03 | P3 | **open (`Ideil/Lang/TexUnicode.lean`, not owned by a running package)**. The TeX approximation takes time quadratic in the depth of unclosed `\frac{` / `\sqrt{` groups | `Lang.TexUnicode.approx` of `\frac{` repeated n times; extreme case "TeX approximation: 8,000 nested `\frac{`" | linear time | 10,000: 0.15 s, 20,000: 0.62 s, 50,000: 8.2 s (same load); plain nested braces are linear (100,000 in 13 ms) | `LeanTests/Fuzz/Extreme.lean` |
 <!-- TR10 end -->
+<!-- FE14 begin -->
+| QA10-FE1401 | P3 | **fixed (FE14: `PxWelcome.showsLogo`, `placed`; `LeanTests/R6A1bLogo.lean` "FE14 welcome: …"; golden `v3_0_empty`)**. The Welcome page's logo mark sits left of the title; the owner asked for it above the title | Launch `ideil-gui` without a file (chrome on, the bundled or source-tree `logo.png`) | The mark above the title, the title and the rows below it | The mark left of the title, the title moved right by 68 points | `docs/decisions/WP6-A1b-logo-applied.md`; `docs/NIGHT-REPORT-6.md` (g) 6 |
+| QA10-FE1402 | P3 | **fixed (FE14: `State.docsTab?`, `helpDocs`; `LeanTests/DocsButton.lean` "FE14 docs: with the manual open …"; flow `docs_button`)**. Help: Documentation with the manual already open in a web tab reloads the manual's front page in it, so the reader loses the page they were on | Help ▸ Documentation; follow a link in the manual; switch to a Lean tab; Help ▸ Documentation again | The manual's tab comes forward on the page it shows | The tab comes forward and loads the front page again | `tests/gui/docs_button_mouse.txt` |
+<!-- FE14 end -->

@@ -8,6 +8,7 @@ import Ideil.Kernel.Verify
 import Ideil.Kernel.Route
 import Ideil.Engine.Embedded.Status
 import Ideil.Core.Version
+import Ideil.Rt.Qos
 
 /-!
 # The `ideil-engine` tool
@@ -734,13 +735,16 @@ def run (a : Args) (file : System.FilePath) : IO UInt32 := do
   return 0
 
 /-- `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
-the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). -/
+the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). Its threads run
+at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`). -/
 def serve (args : List String) : IO UInt32 := do
   match Ideil.Engine.Worker.parseArgs {} args with
   | .error e =>
     IO.eprintln e
     return 1
   | .ok wa =>
+    -- before `hello`: the parent sends the park signals only after it
+    Ideil.Rt.Qos.keepWorkerClass
     Ideil.Engine.Worker.serve wa (← IO.Process.getPID).toNat (fun c => IO.Process.exit c)
     return 0
 

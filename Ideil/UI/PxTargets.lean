@@ -178,7 +178,7 @@ def tooltipText (name : String) : Option String :=
   match name with
   | "activity:explorer" => some "Explorer" | "activity:search" => some "Search"
   | "activity:scm" => some "Source Control" | "activity:blueprint" => some "Blueprint"
-  | "activity:settings" => some "Manage"
+  | "activity:docs" => some "Documentation" | "activity:settings" => some "Manage"
   | "title.menu" =>
     some "Application Menu" | "title.back" => some "Go Back" | "title.forward" => some "Go Forward"
   | "title.sidebar" => some "Toggle Primary Side Bar" | "title.panel" => some "Toggle Panel"

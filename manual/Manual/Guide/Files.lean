@@ -26,11 +26,11 @@ tag := "welcome"
 %%%
 
 When IDEiL starts without a file, and after {menu}[File ▸ Close Folder], it shows the *Welcome*
-tab: the actions {menu}[Open Folder…], {menu}[Open File…] and {menu}[New File] under *Start*,
-then your recent folders and recent files. Click a row, or move to it with {kbd}[Up] and
-{kbd}[Down] and press {kbd}[Enter]. The {kbd}[×] at the end of a recent row removes it from the
-list. {menu}[View ▸ Welcome] brings the tab back at any time; {kbd}[Esc] closes it when another
-tab is open.
+tab: the IDEiL logo above the title, the actions {menu}[Open Folder…], {menu}[Open File…] and
+{menu}[New File] under *Start*, then your recent folders and recent files. Click a row, or move to
+it with {kbd}[Up] and {kbd}[Down] and press {kbd}[Enter]. The {kbd}[×] at the end of a recent row
+removes it from the list. {menu}[View ▸ Welcome] brings the tab back at any time; {kbd}[Esc]
+closes it when another tab is open.
 
 :::shot "welcome" "The Welcome tab: Open Folder, Open File, New File, recent lists"
 The Welcome tab.
@@ -277,8 +277,12 @@ tag := "recovery"
 While a file has unsaved changes, IDEiL writes a recovery copy of it two seconds after you stop
 typing; once the tab is saved (or its changes undone) the copy is removed. The copies are kept in
 your settings folder, in `~/.config/ideil/recover/` (readable by you only), never in the folder of
-the file, so they cannot end up in a repository or a synced folder. If IDEiL (or the machine) stops
-before you saved, open the file again: the message line says that a recovery copy is there. Run
+the file, so they cannot end up in a repository or a synced folder. When IDEiL runs without a
+settings folder (`IDEIL_HOME=off`, or with no home directory), the copies go to your own temporary
+folder instead (`ideil-recover/` in `$TMPDIR`, or in the per-user temporary folder macOS gives you;
+never the shared `/tmp`), readable by you only; they survive a crash of IDEiL but not a restart of
+the machine. If IDEiL (or the machine) stops before you saved, open the file again: the message line
+says that a recovery copy is there and where it is kept. Run
 {cmd}[File: Restore from Recovery Copy] and the tab's text becomes the recovery copy's, as one
 unsaved change: {kbd}[Cmd-S] keeps it (and removes the copy), {kbd}[Cmd-Z] undoes it. The terminal
 editor also writes the copies when it is killed by a signal.

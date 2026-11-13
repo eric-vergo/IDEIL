@@ -73,8 +73,31 @@ file := "Terminal-and-system-shims-C"
   `IO.Process`. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`, `ideil_sys_read`,
   `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_fstat`,
   `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
-  `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_spawn`, `ideil_sys_wait`, `ideil_sys_kill`,
-  `ideil_sys_environ`, `ideil_sys_mono_ns`.
+  `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_wait`, `ideil_sys_kill`, `ideil_sys_environ`,
+  `ideil_sys_mono_ns`.
+
+: `c/ideil_spawn.c` (code)
+
+  `posix_spawnp` for `Ideil/Rt/IO.lean` with the child's spawn attributes: its quality-of-service
+  clamp (utility or background, inherited by everything it starts: builds) and, when this process
+  runs under a terminal's crash reporter (a task-level `EXC_CRASH` handler, as VS Code's Crashpad
+  sets), the crash, resource and guard exception ports reset, so an aborting child gets the
+  system's small report instead of a dump of up to 2 GiB. Why not Lean: C:
+  `posix_spawnattr_set_qos_class_np`, `posix_spawnattr_setexceptionports_np` and
+  `task_get_exception_ports` are Darwin C APIs the toolchain's IO.Process does not reach;
+  `c/ideil_sys.c` had no room under the 100-line rule. Licence: Apache-2.0. Defines
+  `foreign_crash_handler`, `child_attrs`, `ideil_sys_spawn`.
+
+: `c/ideil_qos.c` (code)
+
+  Scheduling classes of the process's threads (Ideil.Rt.Qos): the calling thread's
+  quality-of-service class (the editor's loop: user-interactive), every thread but the main one at
+  a priority offset from the default class (the engine worker: user-initiated's priority, utility's
+  when parked), and the park signals (SIGUSR1 / SIGUSR2 set a flag Lean reads). Why not Lean: C:
+  `pthread_set_qos_class_self_np`, `qos_class_self`, `task_threads` with `thread_policy_set`, and
+  sigaction are Darwin and POSIX C APIs the toolchain does not reach. Licence: Apache-2.0. Defines
+  `on_park`, `note_main`, `ideil_qos_self`, `ideil_qos_current`, `ideil_qos_threads`,
+  `ideil_qos_install_park`, `ideil_qos_parked`.
 
 : `c/ideil_term.c` (code)
 
@@ -87,12 +110,16 @@ file := "Terminal-and-system-shims-C"
 
 : `c/ideil_errlog.c` (code)
 
-  The stderr log files of the GUI (a Finder launch) and of the terminal UI (while the screen is
-  raw): `<name>-<pid>.log` in \$TMPDIR, else the per-user temporary folder, never the shared
-  `/tmp`; opened appending, created 0600, never through a symbolic link, kept only when it is a
-  regular file of this user. Why not Lean: C: it runs before any Lean code (the GUI's entry,
-  `c/ideil_gui_main.c`) and from the tty layer's C (`c/ideil_term.c`). Licence: Apache-2.0. Defines
-  `log_dir`, `ideil_errlog_open`.
+  The per-user temporary folder and what lives there. The stderr log files of the GUI (a Finder
+  launch) and of the terminal UI (while the screen is raw): `<name>-<pid>.log` in \$TMPDIR, else
+  the per-user temporary folder, never the shared `/tmp`; opened appending, created 0600, never
+  through a symbolic link, kept only when it is a regular file of this user. For
+  `Ideil.Project.Recovery` (the recovery copies when there is no settings folder): the folder (only
+  when it is this user's alone), and a directory made private to this user (0700, not a link). Why
+  not Lean: C: it runs before any Lean code (the GUI's entry, `c/ideil_gui_main.c`) and from the
+  tty layer's C (`c/ideil_term.c`), and needs confstr, opens that do not follow a link and fchmod,
+  which Lean's runtime does not offer. Licence: Apache-2.0. Defines `temp_candidate`, `log_dir`,
+  `ideil_errlog_open`, `ideil_user_temp_dir`, `ideil_private_dir`.
 
 
 # Test-only native code (C)
@@ -944,6 +971,227 @@ file := "Build-bundle-and-gate-scripts"
   Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`.
 
 
+# QA and review tools
+%%%
+tag := "non-lean-qa-and-review-tools"
+file := "QA-and-review-tools"
+%%%
+
+: `scripts/elab-parity.sh` (code)
+
+  Elaboration parity with plain `lean`: interleaved runs of `lake env lean <file>` and
+  `ideil-engine --engine supervised --diags <file>` under `/usr/bin/time` -l and the machine-wide
+  timing lock; medians, spread, user + sys, RSS, diagnostic positions, an optional gate. Why not
+  Lean: Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence:
+  Apache-2.0. Defines `take_lock`, `drop_lock`, `one`, `positions`, `median`, `field`.
+
+: `docs/qa/round7/tools/q.sh` (code)
+
+  Test helper: keeps one pinned IDEiL test instance alive at a time and drives it only through the
+  guarded `scripts/mac-drive.sh` (`docs/QA-GUI.md` "Safety"). Why not Lean: Shell, not Lean: it
+  launches and signals processes (open, kill) and calls mac-drive.sh, from outside the app and
+  without anything of IDEiL running. Licence: Apache-2.0.
+
+: `docs/qa/round7/tools/tui_find.py` (code)
+
+  QA driver for find, replace and project search in the terminal `ideil`. Why not Lean: Python
+  because it drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from
+  outside the process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines
+  `rows`, `fresh`, `find_cases`, `replace_cases`, `project_search`, `project_regex`.
+
+: `docs/qa/round7/tools/tui_math.py` (code)
+
+  QA driver for the math preview in the terminal `ideil`. Why not Lean: Python because it drives
+  the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from outside the process
+  under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `show`, `settle`,
+  `typing`, `fixtures`, `approx`, `long_doc`, `toggle`, `abbrev`, `mouse`, `verso_and_config`,
+  `diag`.
+
+: `docs/qa/round7/tools/qa3_site.mjs` (code)
+
+  QA tool for built static sites (the manual, blueprint sites): links and anchors, offline
+  requests, overflow at three widths in light and dark, the search box. Why not Lean: Node, not
+  Lean: it drives a headless browser (Playwright) over built static sites from outside IDEiL.
+  Licence: Apache-2.0. Defines `parseArgs`, `walk`, `startServer`, `relOf`, `urlOf`, `slugOf`,
+  `staticScan`, `decodeEnt`, `resolveFile`, `modeLinks`, `modeOffline`, `modeRender`, `modeSearch`,
+  `main`.
+
+: `docs/qa/round7/tools/qa3_tui_docs.py` (code)
+
+  QA driver: the terminal `ideil` opening the documentation (browser fallback, viewer). Why not
+  Lean: Python because it drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and
+  pyte) from outside the process under test, and there is no Lean equivalent. Licence: Apache-2.0.
+  Defines `logger`, `run`.
+
+: `docs/qa/round7/tools/qa2_ab.sh` (code)
+
+  Regression QA: `A/B` screenshots of an earlier build against this one on the same files, compared
+  pixel by pixel. Why not Lean: Shell, not Lean: it runs two builds of the app from outside and
+  compares their PNGs. Licence: Apache-2.0. Defines `files`.
+
+: `docs/qa/round7/tools/qa2_atomic.sh` (code)
+
+  Regression QA: settings files are written whole: an instance killed at random moments while it
+  rewrites them, then the files checked. Why not Lean: Shell, not Lean: it starts and kills the app
+  from outside and reads the files it left. Licence: Apache-2.0. Defines `check`.
+
+: `docs/qa/round7/tools/qa2_cpu.sh` (code)
+
+  Regression QA: CPU of an idle background instance, sampled with ps over a fixed time. Why not
+  Lean: Shell, not Lean: it samples another process from outside with ps. Licence: Apache-2.0.
+  Defines `cpums`.
+
+: `docs/qa/round8/feel-baseline/run.sh` (code)
+
+  The feel baseline: hidden background instances with the frame trace on, one scenario per run
+  (typing, wheel, taps through the GLFW path, live shrink with the caret near and far; a grow, a
+  bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
+  Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
+  into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
+  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
+  `precise_lines`, `trackpad_lines`, `resize_script`.
+
+: `docs/qa/round7/tools/r_keys.sh` (code)
+
+  Final regression (R): every changed binding of the macOS app's key table by guarded real input on
+  the bundled app, judged by an in-app probe clock. Why not Lean: Shell, not Lean: it drives a
+  running app from outside through mac-drive.sh and reads its log. Licence: Apache-2.0. Defines
+  `last`, `tick`, `rec`, `k`.
+
+: `docs/qa/round7/tools/r_keys2.sh` (code)
+
+  Final regression (R): the key checks the first run found wrong or could not judge, each from a
+  fresh state, and F1 after the native Open panel. Why not Lean: Shell, not Lean: it drives a
+  running app from outside through mac-drive.sh and reads its log. Licence: Apache-2.0. Defines
+  `last`, `tick`, `rec`, `k`.
+
+: `docs/qa/round7/tools/r_signals.sh` (code)
+
+  Final regression (R): settings written on change and on SIGTERM, and no process left after a
+  quit, a SIGTERM and a SIGKILL of the app. Why not Lean: Shell, not Lean: it signals and inspects
+  processes from outside the app. Licence: Apache-2.0. Defines `kids`, `alive`, `start`, `waitlog`.
+
+: `docs/qa/round7/tools/qa2_gui_monkey.py` (code)
+
+  Regression QA: writes a randomised `IDEIL_GUI_SCRIPT` for a soak of the GUI on a real project.
+  Why not Lean: Python, not Lean: it only writes a text file for the scripted GUI driver, from
+  outside the app. Licence: Apache-2.0. Defines `step`, `main`.
+
+: `docs/qa/round7/tools/qa2_mem.sh` (code)
+
+  Regression QA: memory over a long scripted session, the app's and its children's RSS sampled
+  every 5 s. Why not Lean: Shell, not Lean: it samples other processes from outside with ps.
+  Licence: Apache-2.0.
+
+: `docs/qa/round7/tools/qa2_openurl.sh` (code)
+
+  Regression QA: the URL opener for test instances (`IDEIL_OPEN_URL`): logs each URL instead of
+  opening it. Why not Lean: Shell, not Lean: the app runs it as an external program in place of
+  `open`. Licence: Apache-2.0.
+
+: `docs/qa/round7/tools/qa2_run.sh` (code)
+
+  Regression QA: run one GUI step script on a background instance of a given IDEiL executable with
+  the QA isolation settings, its stderr stamped with the milliseconds since the launch. Why not
+  Lean: Shell, not Lean: it starts the built app from outside and stamps its output (perl).
+  Licence: Apache-2.0. Defines `start`.
+
+: `docs/review/tools/leandefs.py` (code)
+
+  Review helper: declaration index, dead-code candidates and clone finder for IDEiL's Lean sources.
+  Why not Lean: Python because it is text and regular-expression processing over the tracked
+  `.lean` files with the standard library, with no build needed. Licence: Apache-2.0. Defines
+  `files`, `kind`, `blank`, `Decl`, `parse`, `main`, `mod_file`, `closure`, `dead`, `dupnames`,
+  `norm_body`, `dupbodies`, `clones`.
+
+: `docs/review/tools/leantok.py` (code)
+
+  Proof helper for layout-only edits of Lean files: a token reduction (comments dropped, whitespace
+  collapsed, string gaps resolved, `s!` holes reduced as code) that two layouts of the same program
+  share, with `--compare` and `--compare-rev REV FILE...`. Why not Lean: Python because it is plain
+  text processing that must run without building anything. Licence: Apache-2.0. Defines `reduce`,
+  `read`, `at_rev`, `main`.
+
+: `docs/research/round7/b/blackbox/probe.mjs` (code)
+
+  A research experiment, throwaway: loads a blueprint site's Dependency-Graph page in headless
+  Chromium (light / dark, two sizes), lists the visible elements at the bottom-right corner with
+  their colours and takes screenshots (`docs/research/round7/AUTO-BLUEPRINT.md` §7). Why not Lean:
+  Node, not Lean: it drives a headless browser (Playwright) over a built static site from outside
+  IDEiL. Licence: Apache-2.0.
+
+: `docs/research/round7/b/blackbox/probe2.mjs` (code)
+
+  A research experiment, throwaway: the Dependency-Graph page opened as from the site search
+  (`?terms=`), the search-highlight bar's and the graph canvas's boxes and colours, screenshots.
+  Why not Lean: Node, not Lean: it drives a headless browser (Playwright) over a built static site
+  from outside IDEiL. Licence: Apache-2.0.
+
+: `docs/research/round7/b/texspike/diff.mjs` (code)
+
+  A research experiment, throwaway: the TeX spike's differential test: renders each corpus formula
+  with the vendored KaTeX in headless Chromium and compares its height, depth and width with the
+  Lean spike's output (`docs/research/round7/TEX-RENDERER.md` §4). Why not Lean: Node, not Lean:
+  KaTeX is JavaScript and the reference rendering needs a browser (Playwright). Licence:
+  Apache-2.0.
+
+: `docs/research/round7/b/texspike/gen_metrics.py` (code)
+
+  A research experiment, throwaway: writes the spike's Metrics.lean, a slice of KaTeX 0.19.1's
+  fontMetricsData.js (Main-Regular and Math-Italic). Why not Lean: Python because it is a one-off
+  text conversion of a third-party JS data file with the standard library, with no build step.
+  Licence: Apache-2.0.
+
+: `docs/research/round7/c/sched/sched.sh` (code)
+
+  Research probe of the robustness study: elaboration time of one file through the engine, idle and
+  next to CPU load at different QoS classes. Why not Lean: Shell, not Lean: it starts the engine
+  and load processes from outside under macOS's taskpolicy. Licence: Apache-2.0. Defines `burn`,
+  `stopburn`, `run`.
+
+: `docs/research/round7/c/sched/sched2.sh` (code)
+
+  Research probe of the robustness study: the engine on efficiency cores, under twice the cores'
+  load, and its worker's thread count. Why not Lean: Shell, not Lean: it starts the engine and load
+  processes from outside under macOS's taskpolicy. Licence: Apache-2.0. Defines `t`, `run`, `burn`,
+  `stopburn`.
+
+: `docs/research/round7/s1/gui.sh` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: one hidden background GUI run under a
+  step script, with the app's process tree sampled every second
+  (`docs/research/round7/SCALE-PNT.md`). Why not Lean: Shell, not Lean: it starts the built app
+  from outside and samples it with ps. Licence: Apache-2.0.
+
+: `docs/research/round7/s1/psmon.sh` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: samples a process and all its descendants
+  (RSS, CPU) with ps until it ends. Why not Lean: Shell, not Lean: it samples other processes from
+  outside with ps. Licence: Apache-2.0. Defines `tree`.
+
+: `docs/research/round7/s1/ref.sh` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: the command-line reference
+  (`lake env lean`) and one engine query per file, timed with `/usr/bin/time` -l. Why not Lean:
+  Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence: Apache-2.0.
+  Defines `one`.
+
+: `docs/research/round7/s1/search_truth.py` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: the ground truth for Find in Files (the
+  same walk and file rules, Python's re, smart case). Why not Lean: Python, not Lean: an
+  independent implementation is the point of a ground truth, run by hand from outside the app.
+  Licence: Apache-2.0. Defines `walk`, `lines_of`, `pattern`, `main`.
+
+: `docs/research/round7/s1/tui_pnt.py` (code)
+
+  Research probe of the PrimeNumberTheoremAnd scale test: the terminal `ideil` on one file of a
+  large project (open to idle, keystroke echo, Find in Files). Why not Lean: Python because it
+  drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from outside the
+  process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `status`,
+  `dump`, `until`, `main`.
+
+
 # Test suites and harness
 %%%
 tag := "non-lean-test-suites-and-harness"
@@ -1211,7 +1459,8 @@ file := "Test-suites-and-harness"
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `App`, `unescape`, `recovery_path`, `ScenarioError`, `Scenario`.
+  Licence: Apache-2.0. Defines `App`, `unescape`, `settings_folder`, `no_settings_folder`,
+  `run_tmpdir`, `user_temp_dir`, `recovery_path`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1248,7 +1497,15 @@ file := "Test-suites-and-harness"
   Lean: Python because the test drives the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
-  `StderrLogTest`.
+  `StderrLogTest`, `NoSettingsRecoveryTest`.
+
+: `tests/pty/test_spawn_attrs.py` (code)
+
+  Under a terminal's crash reporter (a stand-in: a Mach port set as this process's `EXC_CRASH`
+  handler), IDEiL's supervised worker that aborts leaves no dump, while an aborting direct child
+  does (the control). Why not Lean: Python because the check owns a Mach exception port through
+  ctypes from outside the processes under test, as `scripts/crashpad_off.py` does for the suites.
+  Licence: Apache-2.0. Defines `CrashCatcher`, `CrashPortsTest`.
 
 : `tests/pty/test_editor.py` (code)
 
@@ -1471,219 +1728,6 @@ file := "Test-data"
 
   A small Lean project the manual's screenshots are taken on. Why not Lean: Test input. Licence:
   Apache-2.0.
-
-
-# QA and review tools
-%%%
-tag := "non-lean-qa-and-review-tools"
-file := "QA-and-review-tools"
-%%%
-
-: `docs/qa/round7/tools/q.sh` (code)
-
-  Test helper: keeps one pinned IDEiL test instance alive at a time and drives it only through the
-  guarded `scripts/mac-drive.sh` (`docs/QA-GUI.md` "Safety"). Why not Lean: Shell, not Lean: it
-  launches and signals processes (open, kill) and calls mac-drive.sh, from outside the app and
-  without anything of IDEiL running. Licence: Apache-2.0.
-
-: `docs/qa/round7/tools/tui_find.py` (code)
-
-  QA driver for find, replace and project search in the terminal `ideil`. Why not Lean: Python
-  because it drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from
-  outside the process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines
-  `rows`, `fresh`, `find_cases`, `replace_cases`, `project_search`, `project_regex`.
-
-: `docs/qa/round7/tools/tui_math.py` (code)
-
-  QA driver for the math preview in the terminal `ideil`. Why not Lean: Python because it drives
-  the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from outside the process
-  under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `show`, `settle`,
-  `typing`, `fixtures`, `approx`, `long_doc`, `toggle`, `abbrev`, `mouse`, `verso_and_config`,
-  `diag`.
-
-: `docs/qa/round7/tools/qa3_site.mjs` (code)
-
-  QA tool for built static sites (the manual, blueprint sites): links and anchors, offline
-  requests, overflow at three widths in light and dark, the search box. Why not Lean: Node, not
-  Lean: it drives a headless browser (Playwright) over built static sites from outside IDEiL.
-  Licence: Apache-2.0. Defines `parseArgs`, `walk`, `startServer`, `relOf`, `urlOf`, `slugOf`,
-  `staticScan`, `decodeEnt`, `resolveFile`, `modeLinks`, `modeOffline`, `modeRender`, `modeSearch`,
-  `main`.
-
-: `docs/qa/round7/tools/qa3_tui_docs.py` (code)
-
-  QA driver: the terminal `ideil` opening the documentation (browser fallback, viewer). Why not
-  Lean: Python because it drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and
-  pyte) from outside the process under test, and there is no Lean equivalent. Licence: Apache-2.0.
-  Defines `logger`, `run`.
-
-: `docs/qa/round7/tools/qa2_ab.sh` (code)
-
-  Regression QA: `A/B` screenshots of an earlier build against this one on the same files, compared
-  pixel by pixel. Why not Lean: Shell, not Lean: it runs two builds of the app from outside and
-  compares their PNGs. Licence: Apache-2.0. Defines `files`.
-
-: `docs/qa/round7/tools/qa2_atomic.sh` (code)
-
-  Regression QA: settings files are written whole: an instance killed at random moments while it
-  rewrites them, then the files checked. Why not Lean: Shell, not Lean: it starts and kills the app
-  from outside and reads the files it left. Licence: Apache-2.0. Defines `check`.
-
-: `docs/qa/round7/tools/qa2_cpu.sh` (code)
-
-  Regression QA: CPU of an idle background instance, sampled with ps over a fixed time. Why not
-  Lean: Shell, not Lean: it samples another process from outside with ps. Licence: Apache-2.0.
-  Defines `cpums`.
-
-: `docs/qa/round8/feel-baseline/run.sh` (code)
-
-  The feel baseline: hidden background instances with the frame trace on, one scenario per run
-  (typing, wheel, taps through the GLFW path, live shrink with the caret near and far; a grow, a
-  bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
-  Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
-  into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
-  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
-  `precise_lines`, `trackpad_lines`, `resize_script`.
-
-: `docs/qa/round7/tools/r_keys.sh` (code)
-
-  Final regression (R): every changed binding of the macOS app's key table by guarded real input on
-  the bundled app, judged by an in-app probe clock. Why not Lean: Shell, not Lean: it drives a
-  running app from outside through mac-drive.sh and reads its log. Licence: Apache-2.0. Defines
-  `last`, `tick`, `rec`, `k`.
-
-: `docs/qa/round7/tools/r_keys2.sh` (code)
-
-  Final regression (R): the key checks the first run found wrong or could not judge, each from a
-  fresh state, and F1 after the native Open panel. Why not Lean: Shell, not Lean: it drives a
-  running app from outside through mac-drive.sh and reads its log. Licence: Apache-2.0. Defines
-  `last`, `tick`, `rec`, `k`.
-
-: `docs/qa/round7/tools/r_signals.sh` (code)
-
-  Final regression (R): settings written on change and on SIGTERM, and no process left after a
-  quit, a SIGTERM and a SIGKILL of the app. Why not Lean: Shell, not Lean: it signals and inspects
-  processes from outside the app. Licence: Apache-2.0. Defines `kids`, `alive`, `start`, `waitlog`.
-
-: `docs/qa/round7/tools/qa2_gui_monkey.py` (code)
-
-  Regression QA: writes a randomised `IDEIL_GUI_SCRIPT` for a soak of the GUI on a real project.
-  Why not Lean: Python, not Lean: it only writes a text file for the scripted GUI driver, from
-  outside the app. Licence: Apache-2.0. Defines `step`, `main`.
-
-: `docs/qa/round7/tools/qa2_mem.sh` (code)
-
-  Regression QA: memory over a long scripted session, the app's and its children's RSS sampled
-  every 5 s. Why not Lean: Shell, not Lean: it samples other processes from outside with ps.
-  Licence: Apache-2.0.
-
-: `docs/qa/round7/tools/qa2_openurl.sh` (code)
-
-  Regression QA: the URL opener for test instances (`IDEIL_OPEN_URL`): logs each URL instead of
-  opening it. Why not Lean: Shell, not Lean: the app runs it as an external program in place of
-  `open`. Licence: Apache-2.0.
-
-: `docs/qa/round7/tools/qa2_run.sh` (code)
-
-  Regression QA: run one GUI step script on a background instance of a given IDEiL executable with
-  the QA isolation settings, its stderr stamped with the milliseconds since the launch. Why not
-  Lean: Shell, not Lean: it starts the built app from outside and stamps its output (perl).
-  Licence: Apache-2.0. Defines `start`.
-
-: `docs/review/tools/leandefs.py` (code)
-
-  Review helper: declaration index, dead-code candidates and clone finder for IDEiL's Lean sources.
-  Why not Lean: Python because it is text and regular-expression processing over the tracked
-  `.lean` files with the standard library, with no build needed. Licence: Apache-2.0. Defines
-  `files`, `kind`, `blank`, `Decl`, `parse`, `main`, `mod_file`, `closure`, `dead`, `dupnames`,
-  `norm_body`, `dupbodies`, `clones`.
-
-: `docs/review/tools/leantok.py` (code)
-
-  Proof helper for layout-only edits of Lean files: a token reduction (comments dropped, whitespace
-  collapsed, string gaps resolved, `s!` holes reduced as code) that two layouts of the same program
-  share, with `--compare` and `--compare-rev REV FILE...`. Why not Lean: Python because it is plain
-  text processing that must run without building anything. Licence: Apache-2.0. Defines `reduce`,
-  `read`, `at_rev`, `main`.
-
-: `docs/research/round7/b/blackbox/probe.mjs` (code)
-
-  A research experiment, throwaway: loads a blueprint site's Dependency-Graph page in headless
-  Chromium (light / dark, two sizes), lists the visible elements at the bottom-right corner with
-  their colours and takes screenshots (`docs/research/round7/AUTO-BLUEPRINT.md` §7). Why not Lean:
-  Node, not Lean: it drives a headless browser (Playwright) over a built static site from outside
-  IDEiL. Licence: Apache-2.0.
-
-: `docs/research/round7/b/blackbox/probe2.mjs` (code)
-
-  A research experiment, throwaway: the Dependency-Graph page opened as from the site search
-  (`?terms=`), the search-highlight bar's and the graph canvas's boxes and colours, screenshots.
-  Why not Lean: Node, not Lean: it drives a headless browser (Playwright) over a built static site
-  from outside IDEiL. Licence: Apache-2.0.
-
-: `docs/research/round7/b/texspike/diff.mjs` (code)
-
-  A research experiment, throwaway: the TeX spike's differential test: renders each corpus formula
-  with the vendored KaTeX in headless Chromium and compares its height, depth and width with the
-  Lean spike's output (`docs/research/round7/TEX-RENDERER.md` §4). Why not Lean: Node, not Lean:
-  KaTeX is JavaScript and the reference rendering needs a browser (Playwright). Licence:
-  Apache-2.0.
-
-: `docs/research/round7/b/texspike/gen_metrics.py` (code)
-
-  A research experiment, throwaway: writes the spike's Metrics.lean, a slice of KaTeX 0.19.1's
-  fontMetricsData.js (Main-Regular and Math-Italic). Why not Lean: Python because it is a one-off
-  text conversion of a third-party JS data file with the standard library, with no build step.
-  Licence: Apache-2.0.
-
-: `docs/research/round7/c/sched/sched.sh` (code)
-
-  Research probe of the robustness study: elaboration time of one file through the engine, idle and
-  next to CPU load at different QoS classes. Why not Lean: Shell, not Lean: it starts the engine
-  and load processes from outside under macOS's taskpolicy. Licence: Apache-2.0. Defines `burn`,
-  `stopburn`, `run`.
-
-: `docs/research/round7/c/sched/sched2.sh` (code)
-
-  Research probe of the robustness study: the engine on efficiency cores, under twice the cores'
-  load, and its worker's thread count. Why not Lean: Shell, not Lean: it starts the engine and load
-  processes from outside under macOS's taskpolicy. Licence: Apache-2.0. Defines `t`, `run`, `burn`,
-  `stopburn`.
-
-: `docs/research/round7/s1/gui.sh` (code)
-
-  Research probe of the PrimeNumberTheoremAnd scale test: one hidden background GUI run under a
-  step script, with the app's process tree sampled every second
-  (`docs/research/round7/SCALE-PNT.md`). Why not Lean: Shell, not Lean: it starts the built app
-  from outside and samples it with ps. Licence: Apache-2.0.
-
-: `docs/research/round7/s1/psmon.sh` (code)
-
-  Research probe of the PrimeNumberTheoremAnd scale test: samples a process and all its descendants
-  (RSS, CPU) with ps until it ends. Why not Lean: Shell, not Lean: it samples other processes from
-  outside with ps. Licence: Apache-2.0. Defines `tree`.
-
-: `docs/research/round7/s1/ref.sh` (code)
-
-  Research probe of the PrimeNumberTheoremAnd scale test: the command-line reference
-  (`lake env lean`) and one engine query per file, timed with `/usr/bin/time` -l. Why not Lean:
-  Shell, not Lean: it times other programs from outside with `/usr/bin/time`. Licence: Apache-2.0.
-  Defines `one`.
-
-: `docs/research/round7/s1/search_truth.py` (code)
-
-  Research probe of the PrimeNumberTheoremAnd scale test: the ground truth for Find in Files (the
-  same walk and file rules, Python's re, smart case). Why not Lean: Python, not Lean: an
-  independent implementation is the point of a ground truth, run by hand from outside the app.
-  Licence: Apache-2.0. Defines `walk`, `lines_of`, `pattern`, `main`.
-
-: `docs/research/round7/s1/tui_pnt.py` (code)
-
-  Research probe of the PrimeNumberTheoremAnd scale test: the terminal `ideil` on one file of a
-  large project (open to idle, keystroke echo, Find in Files). Why not Lean: Python because it
-  drives the real `ideil` through `tests/pty/harness_py.py` (pexpect and pyte) from outside the
-  process under test, and there is no Lean equivalent. Licence: Apache-2.0. Defines `status`,
-  `dump`, `until`, `main`.
 
 
 # Vendored third-party

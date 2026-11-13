@@ -117,6 +117,9 @@ structure SiteState where
   /-- A blueprint open refused in restricted mode, run again once the folder is trusted
   (`Ideil/UI/RunTrust.lean`). -/
   afterTrust? : Option SiteOpen := none
+  /-- The manual's URL once Help: Documentation served it; its web tab is the one whose `site` is
+  this URL. -/
+  docsUrl? : Option String := none
 deriving Repr, BEq, Inhabited
 
 /-- A tree operation that asks for a name first (`Explorer: New File… / New Folder… /

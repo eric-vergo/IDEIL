@@ -311,9 +311,12 @@ pending	Web tab location	web-tabs
 pending	Status messages about IDEiL's own sites	web-tabs
 pending	Web tab links act only after a press in the page	web-tabs
 pending	Crash-recovery copies in the settings folder	recovery
+pending	Crash-recovery copies without a settings folder	recovery
 pending	Stderr logs	environment
 pending	A child's line over 16 MiB	arch-rt-proc
 pending	The terminal shows C1 controls	arch-term-ansi
+pending	Scheduling classes	arch-rt-qos
+pending	Children started from a terminal with a crash reporter	arch-rt-qos
 pending	In-process static server	blueprint-open
 pending	Menu keys with the web view focused	web-tabs
 pending	Web-view content in scripted shots	scripted-runs

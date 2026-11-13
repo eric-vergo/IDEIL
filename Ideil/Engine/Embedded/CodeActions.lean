@@ -101,6 +101,16 @@ def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range :
       isPreferred := true, edits := #[{ range := ⟨d.range.start, d.range.start⟩, newText := "_" }] }
   return out
 
+/-- Whether the toolchain's action `ca` makes the same change as one of IDEiL's unused-variable
+fixes `uv`: one edit that replaces the name by `_name`. With asynchronous elaboration the
+linter's hint (`[apply] _m`) reaches the toolchain's `Try this` provider as well, and the menu
+lists the fix once, under IDEiL's title. -/
+def sameAsUnusedFix (text : FileMap) (uv : Array CodeAction) (ca : CodeAction) : Bool :=
+  match ca.edits with
+  | #[e] => uv.any fun u => u.edits.any fun ue =>
+      ue.range.start == e.range.start && e.newText == "_" ++ rangeText text e.range
+  | _ => false
+
 /-! ### `Try exact? here`
 
 Every `sorry` (tactic or term, written in the source, not from a macro) whose range meets the
@@ -283,8 +293,10 @@ def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
           else out := out.push ca
         return out
   let some d ← st.doc.get | return #[]
-  let lsp := (r.getD #[]).map (normalise d.dmeta.uri d.dmeta.text)
+  let uv := unusedVariableActionsOf d.dmeta.text diags range
+  let lsp := ((r.getD #[]).map (normalise d.dmeta.uri d.dmeta.text)).filter
+    (!sameAsUnusedFix d.dmeta.text uv ·)
   let exact ← exactActionsAt st range
-  return lsp ++ unusedVariableActionsOf d.dmeta.text diags range ++ exact
+  return lsp ++ uv ++ exact
 
 end Ideil.Engine.Embedded
