@@ -114,6 +114,16 @@ median() { sort -g | awk '{a[NR]=$1} END{if(NR%2) print a[(NR+1)/2]; else printf
 # field NAME: the value after NAME on each stdin line.
 field() { awk -v n="$1" '{for(i=1;i<NF;i++) if($i==n) print $(i+1)}'; }
 
+# med LAB FIELD: the median of FIELD over LAB's runs of the current file ($b.LAB.rows).
+med() { field "$2" <"$b.$1.rows" | median; }
+# cpu LAB: the median of user + sys over LAB's runs of the current file.
+cpu() { awk '{for(i=1;i<NF;i++){if($i=="user")u=$(i+1); if($i=="sys")s=$(i+1)} print u+s}' "$b.$1.rows" | median; }
+# spread LAB: the fastest and the slowest wall time of LAB's runs, as "min-max".
+spread() { field wall <"$b.$1.rows" | sort -g | awk 'NR==1{a=$1} {b=$1} END{print a "-" b}'; }
+# div A B: A / B with two decimals (0 when B is 0).
+div() { awk -v a="$1" -v b="$2" 'BEGIN{printf "%.2f", (b > 0 ? a / b : 0)}'; }
+# pairs LAB: the median of the ratios of adjacent runs (LAB k, engine k): steadier on a loaded machine.
+pairs() { paste <(field wall <"$b.$1.rows") <(field wall <"$b.ideil.rows") | awk '{printf "%.4f\n", $2/$1}' | median; }
 # projopts FILE: the project's options for FILE as -D arguments, one per line (`lake --no-build
 # setup-file`'s `options`; nothing when Lake gives none).
 projopts() {
@@ -148,13 +158,6 @@ for f in "$@"; do
   for lab in lean leansrv ideil; do
     grep "^run $lab " "$log" >"$b.$lab.rows"
   done
-  # med LAB FIELD: the median of FIELD over LAB's runs; cpu LAB: the median of user + sys
-  med() { field "$2" <"$b.$1.rows" | median; }
-  cpu() { awk '{for(i=1;i<NF;i++){if($i=="user")u=$(i+1); if($i=="sys")s=$(i+1)} print u+s}' "$b.$1.rows" | median; }
-  spread() { field wall <"$b.$1.rows" | sort -g | awk 'NR==1{a=$1} {b=$1} END{print a "-" b}'; }
-  div() { awk -v a="$1" -v b="$2" 'BEGIN{printf "%.2f", (b > 0 ? a / b : 0)}'; }
-  # the median of the ratios of adjacent runs (baseline k, engine k): steadier on a loaded machine
-  pairs() { paste <(field wall <"$b.$1.rows") <(field wall <"$b.ideil.rows") | awk '{printf "%.4f\n", $2/$1}' | median; }
   ws=$(med leansrv wall); wl=$(med lean wall); wi=$(med ideil wall)
   cs=$(cpu leansrv); cl=$(cpu lean); ci=$(cpu ideil)
   ss=$(med leansrv sys); sl=$(med lean sys); si=$(med ideil sys)

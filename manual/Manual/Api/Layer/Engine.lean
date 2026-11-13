@@ -13,6 +13,7 @@ import Manual.Api.Ideil.Engine.Embedded.Completion
 import Manual.Api.Ideil.Engine.Embedded.GoTo
 import Manual.Api.Ideil.Engine.Embedded.GoalHover
 import Manual.Api.Ideil.Engine.Embedded.Goals
+import Manual.Api.Ideil.Engine.Embedded.Plugins
 import Manual.Api.Ideil.Engine.Embedded.Requests
 import Manual.Api.Ideil.Engine.Embedded.Spans
 import Manual.Api.Ideil.Engine.Embedded.Status
@@ -56,6 +57,8 @@ module's docstring:
   hover inside goals
 * {ref "api-Ideil.Engine.Embedded.Goals"}[`Ideil.Engine.Embedded.Goals`] — Embedded engine:
   structured goals
+* {ref "api-Ideil.Engine.Embedded.Plugins"}[`Ideil.Engine.Embedded.Plugins`] — Embedded engine:
+  Lake's plugin libraries
 * {ref "api-Ideil.Engine.Embedded.Requests"}[`Ideil.Engine.Embedded.Requests`] — Embedded engine:
   shared state and request plumbing
 * {ref "api-Ideil.Engine.Embedded.Spans"}[`Ideil.Engine.Embedded.Spans`] — Embedded engine: tagged
@@ -93,6 +96,8 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Engine.Embedded.GoalHover}
 
 {include 1 Manual.Api.Ideil.Engine.Embedded.Goals}
+
+{include 1 Manual.Api.Ideil.Engine.Embedded.Plugins}
 
 {include 1 Manual.Api.Ideil.Engine.Embedded.Requests}
 
