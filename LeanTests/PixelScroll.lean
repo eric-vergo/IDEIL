@@ -226,11 +226,17 @@ def follow (check : Check) : IO Unit := do
   let s' := R6B5aHit.runE s [.key .right {}]
   check "pixel scroll: a key with the caret on a whole row keeps the offset"
     (s'.scrollSub == 700 && s'.scrollLine == first) s!"{s'.scrollSub}"
-  -- the sliders keep the text area's track
+  -- the sliders keep the text area's track; the editor's thumb follows the part of a row (its
+  -- exact share of the position, as VS Code's slider), monotonically, at its size
   let sl0 := PxScroll.sliders s0
   let sl7 := PxScroll.sliders (by_ s0 7)
-  check "pixel scroll: the sliders do not move with the part of a row"
-    (sl0.map (·.band) == sl7.map (·.band) && sl0.map (·.thumb) == sl7.map (·.thumb)) ""
+  let ys := (List.range 37).map fun (k : Nat) =>
+    ((PxScroll.sliders (by_ s0 (Int.ofNat k))).find? (·.pane == .editor)).map (·.thumb)
+  let mono := (ys.zip ys.tail).all fun (a, b) => match a, b with
+    | some a, some b => a.y ≤ b.y && a.h == b.h | _, _ => false
+  check "pixel scroll: the sliders keep their tracks; the editor's thumb follows the part of a row"
+    (sl0.map (·.band) == sl7.map (·.band) && mono &&
+      (ys.head?.join.map (·.y)) != (ys.getLast?.join.map (·.y))) s!"{ys.map (·.map (·.y))}"
   -- the formula images follow, their clip stays the text area
   let m0 := R6B5aHit.mathScene 1440 900
   let m7 := by_ m0 7

@@ -743,6 +743,9 @@ test_libs
   -- FE12 begin
   | PixelScrollTests PixelScroll  -- pixel scrolling in the editor
   -- FE12 end
+  -- FE13 begin
+  | PaneScrollTests PaneScroll  -- pixel scrolling in the panes, the lists and the other tab kinds
+  -- FE13 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio

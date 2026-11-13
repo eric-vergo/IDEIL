@@ -1,0 +1,374 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import LeanTests.R6B5aHit
+import LeanTests.V5Polish
+import LeanTests.Support
+
+/-!
+# Pixel scrolling in the panes, the lists and the other tab kinds
+
+Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE13-pane-scroll.md`). With pixel chrome
+the quick pick, the Explorer tree, the panel's lists (Problems, Search, References …), the hover,
+the infoview, the diff and Markdown preview tabs and the Welcome page scroll by points, as VS Code's
+lists, trees, hovers and editors do: a position is the first row shown and the points of it scrolled
+out above the surface; the rows are drawn moved up by those points and the row after the last whole
+row shows in part. Checked on a 1440 × 900 point scene with 18 point cells:
+
+1. **distance**: on every surface a notch is 50 points and a hundred 0.1-step precise deltas 125
+   (FE5's wheel, FU1's trackpad factor), the selection stays where it is;
+2. **hit**: at every sub-row offset of a row, a press at three heights of the visible part of every
+   drawn row (the one shown in part under the last whole row included) lands on the row drawn
+   there, through the shell's hit map (`remapMouse`) and the reducer;
+3. **frame**: the Markdown preview's toolbar stays in place over the rows moved up under it; the
+   sliders of the infoview and the tree follow the part of a row;
+4. **terminal**: the terminal UI still scrolls these surfaces by rows (`scrollSub` stays 0).
+-/
+
+namespace PaneScroll
+
+open Ideil.Core Ideil.Term Ideil.UI IdeilGui
+open LeanTests.Support (Check)
+
+/-- The scene: one Lean tab of three hundred lines, 1440 × 900 points, 18 point cells. -/
+def base : State :=
+  R6B5aHit.scene 1440 900 #["/w/a.lean"]
+    (text := "\n".intercalate ((List.range 300).map fun i => s!"def v{i} : Nat := {i}"))
+
+/-- A mouse event of `kind` at window point (`x`, `y`), as the GUI shell hands it to the reducer
+(the hit map's cell, `Mouse.nextRow`). -/
+def at_ (s : State) (kind : MouseKind) (x y : Nat) (amount : Nat := 0) : Mouse :=
+  remapMouse (VM.Hit.Map.of s)
+    { kind, button := if kind == .press then .left else .none, col := 0, row := 0,
+      pt := some (x, y), amount }
+
+/-- `s` after a wheel event down at (`x`, `y`) (`amount`: hundredths of a step, 0 a notch), through
+the shell's point events (`pxEvents`) and the reducer, settled. -/
+def wheel (s : State) (x y : Nat) (amount : Nat := 0) : State :=
+  let (s, ms) := pxEvents s #[at_ s .wheelDown x y amount]
+  R6B5aHit.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s)
+
+/-- `s` after `n` wheel events. -/
+def wheels (s : State) (x y n : Nat) (amount : Nat := 0) : State :=
+  (List.range n).foldl (fun s _ => wheel s x y amount) s
+
+/-- `s` after a left press at (`x`, `y`), settled. -/
+def press (s : State) (x y : Nat) : State := R6B5aHit.settle (update s (.mouse (at_ s .press x y))).1
+
+/-- Three heights inside the visible part of drawn row `r` of rows `h` high from `top`, the first
+moved up by `sub`, cut to `[top, top + vis)`; none when nothing of it shows. -/
+def heights (top vis h sub r : Nat) : List Nat :=
+  let a := top + r * h - sub
+  let y0 := max top a
+  let y1 := min (top + vis) (a + h)
+  if y1 ≤ y0 then [] else [y0, (y0 + y1) / 2, y1 - 1]
+
+/-- Whether every value is there and none is below the one before. -/
+def monotone (ys : List (Option Nat)) : Bool :=
+  ys.all (·.isSome) && (ys.zip ys.tail).all fun (a, b) => a.getD 0 ≤ b.getD 0
+
+/-- The open quick pick of `s`. -/
+def pickOf (s : State) : Option QuickPickState :=
+  match s.overlay with | some (.quickPick q) => some q | _ => none
+
+/-- The quick pick (the command palette's rows). -/
+def pick (check : Check) : IO Unit := do
+  let s0 := R6B5aHit.run1 base .palette
+  let some G := PxPick.geo? s0 | check "pane scroll pick: geometry" false ""; return
+  let (x, y) := (G.list.x + 40, G.list.y + 30)
+  let pos (s : State) : Nat := ((pickOf s).map fun q => q.scroll * 22 + q.scrollSub).getD 0
+  let s1 := wheel s0 x y
+  check "pane scroll pick: a notch is 50 points, the selection stays"
+    (pos s1 == 50 && (pickOf s1).map (·.sel) == some G.q.sel) s!"{pos s1}"
+  check "pane scroll pick: a hundred 0.1-step precise deltas are 125 points"
+    (pos (wheels s0 x y 100 10) == 125) s!"{pos (wheels s0 x y 100 10)}"
+  -- a key brings whole rows back
+  let s2 := R6B5aHit.runE s1 [.key .down {}]
+  check "pane scroll pick: a key shows whole rows" ((pickOf s2).any (·.scrollSub == 0)) ""
+  let mut bad : Array String := #[]
+  let mut presses := 0
+  for k in [0:22] do
+    let q := { G.q with scroll := 3, scrollSub := k }
+    let s := R6B5aHit.settle { s0 with overlay := some (.quickPick q) }
+    let some G := PxPick.geo? s | bad := bad.push s!"{k}: no geometry"; continue
+    for r in [0:G.g.nRows + (if k > 0 then 1 else 0)] do
+      for yy in heights G.list.y G.list.h 22 k r do
+        let m := at_ s .press x yy
+        presses := presses + 1
+        match q.rowAt G.g m.col m.row m.nextRow with
+        | some (i, _) => if i != 3 + r then bad := bad.push s!"offset {k} row {r} y {yy}: {i}"
+        | none => bad := bad.push s!"offset {k} row {r} y {yy}: none"
+  check s!"pane scroll pick: a press lands on the drawn row at every offset ({presses} presses)"
+    (bad.isEmpty && presses > 22 * G.g.nRows) s!"{bad.extract 0 6}"
+
+/-- The scene with a workspace of eighty files in the Explorer. -/
+def treeScene : State :=
+  let files := (Array.range 80).map fun i =>
+    ({ name := s!"f{i}.lean", path := s!"/w/f{i}.lean", isDir := false } : TreeNode)
+  let t := { base.tree with
+    root := "/w", cwd := "/w", scroll := 0,
+    rootNode := { name := "w", path := "/w", isDir := true, expanded := true,
+                  children := some files } }
+  R6B5aHit.settle { base with tree := t }
+
+/-- The Explorer tree. -/
+def tree (check : Check) : IO Unit := do
+  let s0 := treeScene
+  let l := layout s0
+  let some p := l.px | check "pane scroll tree: geometry" false ""; return
+  let hdr := PxSide.headerFlags s0 l
+  let x := p.sidebar.x + 60
+  let r2 := PxSide.rowRectH p hdr 2
+  -- the folder's header is 28 points, its rows 22
+  let pos (s : State) : Nat :=
+    (if s.tree.scroll > 0 then 28 + (s.tree.scroll - 1) * 22 else 0) + s.tree.scrollSub
+  let s1 := wheel s0 x (r2.y + 5)
+  check "pane scroll tree: a notch is 50 points over the 28 point header and 22 point rows"
+    (pos s1 == 50 && s1.tree.sel == s0.tree.sel) s!"{s1.tree.scroll} {s1.tree.scrollSub}"
+  check "pane scroll tree: a hundred 0.1-step precise deltas are 125 points"
+    (pos (wheels s0 x (r2.y + 5) 100 10) == 125) s!"{pos (wheels s0 x (r2.y + 5) 100 10)}"
+  let mut bad : Array String := #[]
+  let mut presses := 0
+  let n := PxSide.treeRows s0 l
+  for k in [0:22] do
+    let s := R6B5aHit.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
+    let tc := PxSide.treeRect p (PxSide.headerFlags s l) n
+    for r in [0:n + (if k > 0 then 1 else 0)] do
+      for yy in heights tc.y tc.h 22 k r do
+        let s' := press s x yy
+        presses := presses + 1
+        if s'.tree.sel != 3 + r then bad := bad.push s!"offset {k} row {r} y {yy}: {s'.tree.sel}"
+  check s!"pane scroll tree: a press lands on the drawn row at every offset ({presses} presses)"
+    (bad.isEmpty && presses > 22 * n) s!"{bad.extract 0 6}"
+  -- the slider follows the part of a row
+  let at3 (k : Nat) : State :=
+    R6B5aHit.settle { s0 with tree := { s0.tree with scroll := 3, scrollSub := k } }
+  let thumb (k : Nat) : Option Nat :=
+    ((PxScroll.sliders (at3 k)).find? (·.pane == .tree)).map (·.thumb.y)
+  let ts := (List.range 22).map thumb
+  check "pane scroll tree: the slider's thumb follows the part of a row"
+    (monotone ts && thumb 0 != thumb 21) s!"{ts}"
+
+/-- The scene with the panel shown on list tab `tab`: eighty problems in a.lean, and sixty search
+hits in ten files. -/
+def panelScene (tab : PanelTab) : State :=
+  let diags := (Array.range 80).map fun i =>
+    ({ start := ⟨i, 0⟩, stop := ⟨i, 3⟩, severity := .error, message := s!"problem {i}" } : Diag)
+  let hits := (Array.range 60).map fun i =>
+    ({ path := s!"/w/f{i / 6}.lean", pos := ⟨i % 6, 0⟩, len := 3, text := s!"def v{i} := 1" } :
+      SearchHit)
+  let s := base.modifyDoc fun d => { d with diagnostics := diags }
+  let s := { s with build := { s.build with visible := true },
+                    panel := { s.panel with tab, search := { s.panel.search with hits } } }
+  R6B5aHit.settle s
+
+/-- The panel's Problems and Search lists. -/
+def panel (check : Check) : IO Unit := do
+  for tab in [PanelTab.problems, .search] do
+    let s0 := panelScene tab
+    let some p := (layout s0).px | check "pane scroll panel: geometry" false ""; continue
+    let b := PxPanel.bodyRect p
+    let n := b.h / VsM.rowH
+    let x := b.x + 120
+    let view (s : State) : Nat := ((PxPanelList.view? s).map fun (st, sub) => st * 22 + sub).getD 0
+    let s1 := wheel s0 x (b.y + 30)
+    check s!"pane scroll panel {repr tab}: a notch is 50 points, the selection stays"
+      (view s1 == 50 && s1.panel.listPos.map (·.1) == s0.panel.listPos.map (·.1))
+      s!"{view s1}"
+    check s!"pane scroll panel {repr tab}: a hundred 0.1-step precise deltas are 125 points"
+      (view (wheels s0 x (b.y + 30) 100 10) == 125) ""
+    let ds := PxPanelList.drows s0
+    let mut bad : Array String := #[]
+    let mut presses := 0
+    for k in [0:22] do
+      let s := R6B5aHit.settle { s0 with panel := s0.panelWheelPt (Int.ofNat (5 * 22 + k)) n }
+      for r in [0:n + (if k > 0 then 1 else 0)] do
+        let want := if tab == .problems then some (5 + r) else ds[5 + r]?.bind (·.item?)
+        for yy in heights b.y (n * 22) 22 k r do
+          let s' := press s x yy
+          presses := presses + 1
+          let got := if tab == .problems then s'.panel.probSel else s'.panel.searchSel
+          if some got != want then
+            bad := bad.push s!"offset {k} row {r} y {yy}: {got} want {want}"
+    check s!"pane scroll panel {repr tab}: a press lands on the drawn row at every offset \
+      ({presses} presses)" (bad.isEmpty && presses > 22 * n) s!"{bad.extract 0 6}"
+
+/-- The scene with the infoview shown on 150 messages at the caret's line. -/
+def infoScene : State :=
+  let diags := (Array.range 150).map fun i =>
+    ({ start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .warning, message := s!"message {i}" } : Diag)
+  R6B5aHit.run1 (base.modifyDoc fun d => { d with diagnostics := diags }) .toggleInfoview
+
+/-- The infoview. -/
+def infoview (check : Check) : IO Unit := do
+  let s0 := infoScene
+  let some p := (layout s0).px | check "pane scroll infoview: geometry" false ""; return
+  let some t := p.tiles.find? (·.name == "infoview") | check "pane scroll infoview: tile" false ""
+  let r := p.tileRect t
+  let x := r.x + 60
+  let pos (s : State) : Nat := s.infoState.scroll * 1800 + s.infoState.subShown
+  let s1 := wheel s0 x (r.y + 40)
+  check "pane scroll infoview: a notch is 50 points" (pos s1 == 5000) s!"{pos s1}"
+  check "pane scroll infoview: a hundred 0.1-step precise deltas are 125 points"
+    (pos (wheels s0 x (r.y + 40) 100 10) == 12500) ""
+  let some t1 := ((layout s1).px.bind fun p => p.tiles.find? (·.name == "infoview"))
+    | check "pane scroll infoview: tile" false ""
+  let f1 := PxFrame.screen s1 (render s1 s1.cols s1.rows)
+  check "pane scroll infoview: the tile is drawn moved up, the row after it in the canvas"
+    (t1.dy == 1400 && f1.chrome.any (· == .clip r.x r.y r.w r.h) &&
+      f1.extra.any fun (row, col, _) => row == t1.src.y + t1.src.h && col == t1.src.x) ""
+  let h := t.src.h
+  let mut bad : Array String := #[]
+  let mut presses := 0
+  for k in [0:18] do
+    let s := s0.setInfo (s0.infoState.scrollByPt s0.infoWidth s0.infoBodyRows 1800
+      (Int.ofNat (2 * 18 + k)))
+    let s := R6B5aHit.settle s
+    for row in [0:h + (if k > 0 then 1 else 0)] do
+      for yy in heights r.y r.h 18 k row do
+        let s' := press s x yy
+        presses := presses + 1
+        if s'.infoState.sel != 3 + row then
+          bad := bad.push s!"offset {k} row {row} y {yy}: {s'.infoState.sel}"
+  check s!"pane scroll infoview: a press lands on the drawn row at every offset \
+    ({presses} presses)" (bad.isEmpty && presses > 18 * h) s!"{bad.extract 0 6}"
+  let thumb (k : Nat) : Option Nat :=
+    ((PxScroll.sliders (R6B5aHit.settle (s0.setInfo
+      (s0.infoState.scrollByPt s0.infoWidth s0.infoBodyRows 1800 (Int.ofNat (36 + k))))))).find?
+        (·.pane == .infoview) |>.map (·.thumb.y)
+  let ts := (List.range 18).map thumb
+  check "pane scroll infoview: the slider's thumb follows the part of a row"
+    (monotone ts && thumb 0 != thumb 17) s!"{ts}"
+
+/-- The hover over a long docstring. -/
+def hover (check : Check) : IO Unit := do
+  let doc := "\n\n".intercalate ((List.range 30).map fun i =>
+    s!"Paragraph {i} of the docstring, long enough to take a row of the box.")
+  let h := Hover.ofAnswer { signature := "double (n : Nat) : Nat", doc } ⟨0, 4⟩
+  let s0 := R6B5aHit.settle { base with hover? := some h }
+  let some hg := PxHover.hoverGeo? s0 | check "pane scroll hover: geometry" false ""; return
+  let (x, y) := hg.box.centre
+  let s1 := wheel s0 x y
+  let off (s : State) : Nat := ((PxHover.hoverGeo? s).map (·.off)).getD 0
+  check "pane scroll hover: a notch is 50 points of its contents"
+    (s1.hover?.any (·.scrollPt == 50) && off s1 == 50) s!"{off s1}"
+  let s2 := wheels s0 x y 60
+  let mx := hg.flow.y - min hg.flow.y hg.view.h
+  check "pane scroll hover: the contents stop at their end"
+    (s2.hover?.any (·.scrollPt == mx) && off s2 == mx) s!"{off s2} {mx}"
+  let s3 := R6B5aHit.settle (update s2 (.mouse (at_ s2 .wheelUp x y))).1
+  check "pane scroll hover: back up from the end at once" (off s3 == mx - 50) s!"{off s3}"
+
+/-- A diff tab of two hundred rows. -/
+def diffScene : State :=
+  let ls := (Array.range 200).map fun i => s!"line {i}"
+  let dd := DiffData.make "a" "b" ls (ls.set! 7 "changed")
+  R6B5aHit.settle (base.modifyDoc fun d =>
+    { d with kind := .diff dd, buf := Buffer.ofString ("\n".intercalate ls.toList) })
+
+/-- A Markdown preview of a list of two hundred items (a row each). -/
+def mdScene : State :=
+  let txt := "\n".intercalate ((List.range 200).map fun i => s!"- plain line {i}")
+  R6B5aHit.run1 (R6B5aHit.scene 1440 900 #["/w/b.md"] (text := txt)) .mdPreview
+
+/-- The diff and Markdown preview tabs. -/
+def tabs (check : Check) : IO Unit := do
+  for (name, s0) in [("diff", diffScene), ("markdown", mdScene)] do
+    let l := layout s0
+    let some p := l.px | check s!"pane scroll {name}: geometry" false ""; continue
+    let some t := p.tiles.find? (·.name == "editor") | check s!"pane scroll {name}: tile" false ""
+    let r := p.tileRect t
+    let x := (p.tilePt t (l.text.x + 3) l.text.y).1 + 2
+    let s1 := wheel s0 x (r.y + 60)
+    check s!"pane scroll {name}: a notch is 50 points" (s1.scrollPos == 5000) s!"{s1.scrollPos}"
+    let fixed := if name == "markdown" then 1 else 0
+    let f1 := PxFrame.screen s1 (render s1 s1.cols s1.rows)
+    let some t1 := ((layout s1).px.bind fun p => p.tiles.find? (·.name == "editor"))
+      | check s!"pane scroll {name}: tile" false ""
+    check s!"pane scroll {name}: the tile is drawn moved up{if fixed > 0 then
+        ", the toolbar row in place" else ""}"
+      (t1.dy == 1400 && t1.fixed == fixed &&
+        (fixed == 0 || f1.chrome.any (· == .tile t1.src.x t1.src.y t1.src.w 1 (t1.x * 100)
+          (t1.y * 100)))) ""
+    let h := l.text.h
+    let mut bad : Array String := #[]
+    let mut presses := 0
+    for k in [0:18] do
+      let s := R6B5aHit.settle (s0.scrollByPt (Int.ofNat (18 * 3 + k)))
+      for row in [fixed:h + (if k > 0 then 1 else 0)] do
+        let top := r.y + fixed * 18
+        for yy in heights top (r.h - fixed * 18) 18 k (row - fixed) do
+          let s' := press s x yy
+          presses := presses + 1
+          if s'.buf.cur.line != 3 + (row - fixed) then
+            bad := bad.push s!"offset {k} row {row} y {yy}: {s'.buf.cur.line}"
+    check s!"pane scroll {name}: a press lands on the drawn row at every offset \
+      ({presses} presses)" (bad.isEmpty && presses > 18 * (h - fixed)) s!"{bad.extract 0 6}"
+
+/-- The Welcome page with thirty recent files. -/
+def welcomeScene : State :=
+  let s := { base with recent := (Array.range 30).map fun i => s!"/w/r{i}.lean" }
+  R6B5aHit.run1 s .showWelcome
+
+/-- The Welcome page. -/
+def welcome (check : Check) : IO Unit := do
+  let s0 := welcomeScene
+  let l := layout s0
+  let some r := PxWelcome.area? s0 l | check "pane scroll welcome: geometry" false ""; return
+  let rs := Welcome.rows s0
+  let h := (Welcome.area l).h
+  let pos (s : State) : Nat :=
+    let t := Welcome.top s h
+    ((rs.extract 0 t).foldl (fun a row => a + Welcome.advancePt row) 0) + Welcome.subShown s h
+  let s1 := wheel s0 (r.x + 100) (r.y + 200)
+  check "pane scroll welcome: a notch is 50 points over the page's rows"
+    (pos s1 == 50 && Welcome.selected s1 == Welcome.selected s0) s!"{pos s1}"
+  -- every point on a drawn selectable row stands for that row's cell, under the top margin
+  let mut bad : Array String := #[]
+  let mut presses := 0
+  for d in [0:24] do
+    -- `d` points: 0.08 of a step is 0.8 points, 1 point at the trackpad's 1.25
+    let s := if d == 0 then s0 else wheels s0 (r.x + 100) (r.y + 200) 1 (d * 8)
+    let t := Welcome.top s h
+    let sub := Welcome.subShown s h
+    let mut y := r.y + 40 - sub
+    for j in [t:rs.size] do
+      let row := rs[j]!
+      let bh := match row with | .title => 36 | .blank => 12 | .header _ => 34 | _ => 24
+      if y ≥ r.y + r.h then break
+      if Welcome.selectable row && y ≥ r.y + 40 then
+        let yy := y + bh / 2
+        if yy < r.y + r.h then
+          let m := at_ s .press (r.x + 100) yy
+          presses := presses + 1
+          if m.row != (Welcome.area l).y + (j - t) then
+            bad := bad.push s!"sub {sub} row {j} y {yy}: {m.row}"
+      y := y + Welcome.advancePt row
+  check s!"pane scroll welcome: a press stands for the drawn row ({presses} presses)"
+    (bad.isEmpty && presses > 24) s!"{bad.extract 0 6}"
+
+/-- The terminal UI scrolls these surfaces by rows. -/
+def terminal (check : Check) : IO Unit := do
+  let s0 := LeanTests.Support.guiDoc "/w/a.lean" "def a := 1" 120 40
+  let s0 := (Command.palette.run s0).1
+  match s0.pickGeo? with
+  | some (q, g) =>
+    let m : Mouse := { kind := .wheelDown, col := g.box.x + 4, row := g.firstItem + 1 }
+    let s1 := (update s0 (.mouse m)).1
+    check "pane scroll terminal: the pick scrolls three rows a notch, no part of a row"
+      ((pickOf s1).any fun q' => q'.scroll == q.scroll + 3 && q'.scrollSub == 0) ""
+  | none => check "pane scroll terminal: a pick" false ""
+
+/-- Every check. -/
+def run (check : Check) : IO Unit := do
+  pick check
+  tree check
+  panel check
+  infoview check
+  hover check
+  tabs check
+  welcome check
+  terminal check
+
+end PaneScroll
