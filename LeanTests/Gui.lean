@@ -98,6 +98,7 @@ import LeanTests.AutoBlueprintUi
 import LeanTests.ThColor
 import LeanTests.ThRecipe
 import LeanTests.ThScenes
+import LeanTests.ThProv
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -634,6 +635,9 @@ def main : IO UInt32 := do
   -- TH13 begin
   ThScenes.run ck  -- the theme designer's sample scenes
   -- TH13 end
+  -- TH14 begin
+  ThProv.run ck  -- paint provenance: probes, decode, pairs, reach
+  -- TH14 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

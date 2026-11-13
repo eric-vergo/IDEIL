@@ -719,3 +719,6 @@ test_libs
   -- TH13 begin
   | ThScenesTests ThScenes  -- the theme designer's sample scenes
   -- TH13 end
+  -- TH14 begin
+  | ThProvTests ThProv  -- paint provenance: probes, decode, pairs, reach
+  -- TH14 end
