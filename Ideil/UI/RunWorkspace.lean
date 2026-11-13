@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Welcome
+import Ideil.UI.PxWelcome  -- the page's heights in points (the wheel's range)
 import Ideil.UI.Session
 import Ideil.Core.Path
 
@@ -369,8 +370,15 @@ def welcomeMouse (run : Command → State → State × Array Cmd) (s : State) (m
     if s.pxGeom.isSome then
       let rs := Welcome.rows s
       let (d, s) := s.wheelRows .welcome m Wheel.unitsPerPt
-      let (t, sub) := RowScroll.move (fun j => Welcome.advancePt (rs.getD j .blank)) mx
-        (Welcome.top s h) (Welcome.subShown s h) d
+      -- the page scrolls as one, its top margin with it, down to its last row at the bottom
+      let drop := match PxWelcome.area? s l with
+        | some r => if PxWelcome.showsLogo s r l then PxWelcome.logoShift else 0
+        | none => 0
+      let hs := PxWelcome.scrollH rs drop
+      let (mx, mxSub) := match PxWelcome.area? s l with
+        | some r => RowScroll.maxOf hs rs.size r.h
+        | none => (mx, 0)
+      let (t, sub) := RowScroll.move hs mx (Welcome.top s h) (Welcome.subShown s h) d mxSub
       some ({ s with welcomeTop? := some (t, Welcome.selected s), welcomeSub := sub }, #[]) else
     let (d, s) := s.wheelRows .welcome m (s.wheelUnit (some Wheel.welcomeRowPt))
     some ({ s with welcomeTop? := some (wheelTo (Welcome.top s h) d mx, Welcome.selected s) }, #[])

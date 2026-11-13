@@ -48,9 +48,11 @@ def run (check : Check) : IO Unit := do
   let p := l.px.get!
   let scr := PxFrame.screen s (render s s.cols s.rows)
   check
-      "V3 frame: tiles = the layout's (6 numbers each), a tiles marker after the cards, no cell \
-            decorations"
-    (scr.tiles.size == 6 * (PxFrame.tiles s).size && scr.decos.isEmpty &&
+      "V3 frame: tiles = the layout's but those drawn by ops (6 numbers each), a tiles marker \
+            after the cards, no cell decorations"
+    -- the editor tiles that show a row in part are drawn by ops (`PxFrame.scrolledOps`)
+    (scr.tiles.size == 6 * ((PxFrame.tiles s).filter (!PxFrame.scrolled ·)).size &&
+     scr.decos.isEmpty &&
      (scr.chrome.findIdx? (· == .tiles)).any (· ≥ 2) && scr.chrome[0]? ==
      some (.rect 0 0 1440 900 (s.theme.get .titleBar).bg)) ""
   check "V3 frame: the cursor at its cell's point in the text tile"

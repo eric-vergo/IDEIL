@@ -744,7 +744,10 @@ private def mouseIn (s : State) (m : Mouse) : State × Array Cmd :=
     | some (.infoview, sf) =>
       if s.pxGeom.isSome then
         let (d, s) := s.wheelRows sf m Wheel.unitsPerPt
-        (s.setInfo (s.infoState.scrollByPt s.infoWidth s.infoBodyRows s.rowHund d), #[])
+        -- the points under the body's whole rows (`PxTile.tail`): the last row ends at its bottom
+        let tail := ((layout s).px.bind fun p =>
+          (p.tiles.find? (·.name == "infoview")).map (·.tail)).getD 0
+        (s.setInfo (s.infoState.scrollByPt s.infoWidth s.infoBodyRows s.rowHund d tail), #[])
       else
         let (d, s) := s.wheelRows sf m s.wheelUnit
         (s.scrollPaneBy .infoview fun cur mx => wheelTo cur d mx, #[])

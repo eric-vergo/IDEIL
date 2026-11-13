@@ -57,22 +57,21 @@ def pin (s : State) : State × Array Cmd :=
 
 /-- The infoview row (`render` indexing, 0 = title) under screen cell `(col, row)`;
 `none` outside the pane's text (its border column is `.infoBorder`). -/
-def rowUnder (s : State) (col row : Nat) (next : Bool := false) : Option Nat :=
+def rowUnder (s : State) (col row : Nat) (next : Nat := 0) : Option Nat :=
   let l := layout s
   match l.hit col row with
   | some .infoview =>
     let rc := l.infoview
     if row == rc.y then some 0 else
-    -- the row shown in part under the last whole one (`Mouse.nextRow`) stands for the next
-    let up := if next && s.infoState.subShown > 0 then 1 else 0
-    some (s.infoState.rowAt s.infoWidth s.infoBodyRows (row - rc.y - 1 + up))
+    -- a row shown in part under the last whole one (`Mouse.nextRow`) stands for that one
+    some (s.infoState.rowAt s.infoWidth s.infoBodyRows (row - rc.y - 1 + next))
   | _ => none
 
 /-! ### Hover inside the goals -/
 
 /-- The hoverable goal span under screen cell `(col, row)`: its row (`render` indexing) and
 `[c0, c1)` cell columns in the pane, and what it refers to. -/
-def spanUnder (s : State) (col row : Nat) (next : Bool := false) :
+def spanUnder (s : State) (col row : Nat) (next : Nat := 0) :
     Option (Nat × Nat × Nat × SpanRef) := do
   let i ← rowUnder s col row next
   guard (i > 0)

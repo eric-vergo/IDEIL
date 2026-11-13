@@ -173,13 +173,13 @@ def surfaceAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option Surface :
 
 /-- Whether a pointer at (x, y) is on the row a list scrolled by part of a row shows in part under
 its last whole row (`Mouse.nextRow`): the cell `cellAt?` gives is the last whole row's, and the
-event stands for the row after it. Asked of the surface that answers the point. -/
-def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Bool :=
+event stands for the row that many after it (0: none). Asked of the surface that answers the point. -/
+def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Nat :=
   match h.surfaceAt? x y strict with
-  | some .pick => PxPick.nextRow? h.s x y h.l
+  | some .pick => if PxPick.nextRow? h.s x y h.l then 1 else 0
   | some .side => PxSide.nextRow? h.s x y h.l
-  | some .canvas => (h.l.px.map fun p => p.nextRowAt (PxFrame.tiles h.s (l := h.l)) x y).getD false
-  | _ => false
+  | some .canvas => (h.l.px.map fun p => p.nextRowAt (PxFrame.tiles h.s (l := h.l)) x y).getD 0
+  | _ => 0
 
 /-- The grid cell a pointer at (x, y) stands for (`strict`: a press). No cell: `none` in a gap,
 the cell just outside the grid on a surface (where the reducer ignores the event). -/

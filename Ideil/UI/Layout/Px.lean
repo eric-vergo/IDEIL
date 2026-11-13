@@ -278,12 +278,14 @@ def cellAt? (p : PxLayout) (ts : Array PxTile) (x y : Nat) (strict : Bool := fal
     t.src.y + min (t.src.h - min t.src.h 1) (p.tileRowAt t y))
   | none => if strict then none else some (p.bandCell x y)
 
-/-- Whether a point is on a row after a tile's last row that the tile shows in part at its bottom
-(`cellAt?` gives the last row's cell there). -/
-def nextRowAt (p : PxLayout) (ts : Array PxTile) (x y : Nat) : Bool :=
+/-- Which row after a tile's last row (1 the first, 2 the second; 0: none) a point is on, of those
+the tile shows in part at its bottom (`cellAt?` gives the last row's cell there). -/
+def nextRowAt (p : PxLayout) (ts : Array PxTile) (x y : Nat) : Nat :=
   match ts.reverse.find? (fun t => (p.tileRect t).contains x y) with
-  | some t => t.inPart && p.tileRowAt t y ≥ t.src.h
-  | none => false
+  | some t =>
+    let k := p.tileRowAt t y
+    if t.inPart && k ≥ t.src.h then k + 1 - t.src.h else 0
+  | none => 0
 
 /-- The cell under a point, by the tiles only (`cellAt?` strict, over `tiles`). -/
 def cellAt (p : PxLayout) (x y : Nat) : Option (Nat × Nat) := p.cellAt? p.tiles x y true

@@ -42,7 +42,7 @@ def logoPt : Nat := 64
 def logoPad : Nat := 6
 /-- How far the title and the rows under it move down for the logo (points): the tile's 52 points
 and a 16 point gap. -/
-def logoShift : Nat := 68
+def logoShift : Nat := Welcome.logoShiftPt
 /-- The narrowest page that shows the logo (points). -/
 def logoMinW : Nat := 240
 
@@ -66,26 +66,38 @@ def area? (s : State) (l : Layout := layout s) : Option PxRect := do
   let bot := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
   return ⟨x, y, right - min right x, bot - min bot y⟩
 
-/-- The rows from the cell page's first shown row, placed while they fit, starting `drop` points
-below the content's top. -/
+/-- The points a placed row takes down to the next row's top (`Welcome.advancePt`: the title
+with its subtitle). -/
+def advanceOf (row : Welcome.Row) : Nat := Welcome.advancePt row
+
+/-- The heights the page scrolls over, row `j` from 0: `Welcome.advancePt`, the first row with the
+page's top margin above it (40 points, and `drop` for the logo), as VS Code's Welcome page
+scrolls as one. -/
+def scrollH (rs : Array Welcome.Row) (drop j : Nat) : Nat :=
+  Welcome.advancePt (rs.getD j .blank) + (if j == 0 then 40 + drop else 0)
+
+/-- The rows from the cell page's first shown row, placed while their top is on the page (the
+last one in part, as VS Code's page is cut by the editor), starting `drop` points below the
+content's top. The page scrolls as one, as VS Code's Welcome page: the 40 point top margin (and
+`drop`) is above the first row only and moves up with it; from any later first row the rows start
+at the page's top. Rows wholly above the page are left out. -/
 def placedFrom (s : State) (r : PxRect) (l : Layout) (drop : Nat) : Array Placed := Id.run do
   let rs := Welcome.rows s
   let t0 := Welcome.top s (Welcome.area l).h
-  -- scrolled by part of a row: the rows moved up by it, the last one placed even in part
+  -- scrolled by part of a row: the rows moved up by it
   let sub := Welcome.subShown s (Welcome.area l).h
   let x := r.x + 48
   let w := min 560 (r.w - min r.w 96)
-  let mut y := r.y + 40 + drop - min (r.y + 40 + drop) sub
+  let mut y : Int := Int.ofNat (r.y + (if t0 == 0 then 40 + drop else 0)) - sub
   let mut out := #[]
   for j in [t0:rs.size] do
     let row := rs[j]!
     let h := match row with
       | .title => 36 | .blank => 12 | .header _ => 34 | _ => rowH
-    if (if sub > 0 then y ≥ r.y + r.h else y + h > r.y + r.h) then break
-    out := out.push { j, box := ⟨x, y, w, h⟩, row }
-    -- the subtitle under the title
-    if row == .title then y := y + 28
-    y := y + h
+    if y ≥ Int.ofNat (r.y + r.h) then break
+    if y + Int.ofNat (advanceOf row) > Int.ofNat r.y then
+      out := out.push { j, box := ⟨x, y.toNat, w, h⟩, row }
+    y := y + Int.ofNat (advanceOf row)
   return out
 
 /-- Whether the page shows the logo mark above the title: a logo file, rows at least `logoMinW`
@@ -121,11 +133,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let mut out : Array ChromeOp := #[.rect r.x r.y r.w r.h th.editor.bg]
   let rs := Welcome.rows s
   let logo := showsLogo s r l
-  -- scrolled by part of a row: the rows pass under the page's top margin (the logo's top with the
-  -- logo shown) and are cut at the page's bottom
-  let sub := Welcome.subShown s (Welcome.area l).h
-  let top := r.y + 40 - (if logo then logoPad else 0)
-  if sub > 0 then out := out.push (.clip r.x top r.w (r.y + r.h - min (r.y + r.h) top))
+  -- the page scrolls as one (its top margin too): the rows pass under its top edge and are cut
+  -- at its bottom, the last one shown in part
+  out := out.push (.clip r.x r.y r.w r.h)
   for pl in placed s r l do
     let b := pl.box
     let k := ((rs.extract 0 pl.j).filter Welcome.selectable).size
@@ -167,7 +177,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         out := out.push
           (.icon (Codicon.cp "close") (b.x + b.w - min (b.x + b.w) 20) (b.y + (b.h - 16) / 2) 16
             dim)
-  if sub > 0 then out := out.push .unclip
+  out := out.push .unclip
   return out
 
 /-- The cell a point on the page stands for: a row's cell (its `×` cell over the close icon),
@@ -179,11 +189,9 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (r? : Option PxRect
   let a := Welcome.area l
   let t0 := Welcome.top s a.h
   let (x0, _) := Welcome.cols a
-  -- the rows as drawn (moved up by the part of a row the page is scrolled by), under its top margin
-  let top := if Welcome.subShown s a.h > 0 then r.y + 40 - (if showsLogo s r l then logoPad else 0)
-    else 0
+  -- the rows as drawn (moved up by the part of a row the page is scrolled by)
   match (placed s r l).find? fun pl =>
-    pl.box.y ≤ y && y < pl.box.y + pl.box.h && top ≤ y && Welcome.selectable pl.row with
+    pl.box.y ≤ y && y < pl.box.y + pl.box.h && Welcome.selectable pl.row with
   | some pl =>
     let row := a.y + (pl.j - t0)
     let onX := x + 24 ≥ pl.box.x + pl.box.w &&

@@ -111,7 +111,7 @@ def pick (check : Check) : IO Unit := do
       for yy in heights G.list.y G.list.h 22 k r do
         let m := at_ s .press x yy
         presses := presses + 1
-        match q.rowAt G.g m.col m.row m.nextRow with
+        match q.rowAt G.g m.col m.row (m.nextRow > 0) with
         | some (i, _) => if i != 3 + r then bad := bad.push s!"offset {k} row {r} y {yy}: {i}"
         | none => bad := bad.push s!"offset {k} row {r} y {yy}: none"
   check s!"pane scroll pick: a press lands on the drawn row at every offset ({presses} presses)"
