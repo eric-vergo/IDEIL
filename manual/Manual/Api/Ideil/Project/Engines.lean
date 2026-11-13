@@ -29,6 +29,8 @@ shortTitle := "Project.Engines"
 tag := "api-Ideil.Project.Engines-types"
 %%%
 
+{apiDecl Ideil.Project.Route}
+
 {apiDecl Ideil.Project.ProjectInfo}
 
 # Definitions
@@ -36,7 +38,17 @@ tag := "api-Ideil.Project.Engines-types"
 tag := "api-Ideil.Project.Engines-defs"
 %%%
 
+{apiDecl Ideil.Project.Route.name}
+
+{apiDecl Ideil.Project.routeOf}
+
+{apiDecl Ideil.Project.route}
+
 {apiDecl Ideil.Project.fileDir}
+
+{apiDecl Ideil.Project.lakeServerEnv}
+
+{apiDecl Ideil.Project.ownLean}
 
 {apiDecl Ideil.Project.createExternal}
 

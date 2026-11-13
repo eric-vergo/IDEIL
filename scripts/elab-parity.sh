@@ -107,7 +107,7 @@ median() { sort -g | awk '{a[NR]=$1} END{if(NR%2) print a[(NR+1)/2]; else printf
 field() { awk -v n="$1" '{for(i=1;i<NF;i++) if($i==n) print $(i+1)}'; }
 
 echo "# elab-parity $(date '+%Y-%m-%d %H:%M:%S') engine $eng ($(git -C "$(dirname "$eng")" rev-parse --short HEAD 2>/dev/null)) project $proj runs $runs"
-echo "# machine $(sysctl -n hw.model) $(sysctl -n hw.ncpu) cores; IDEIL_ELAB_ASYNC=${IDEIL_ELAB_ASYNC:-unset} LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-unset}; engine kind $kind; lean args ${leanargs[*]:-none}"
+echo "# machine $(sysctl -n hw.model) $(sysctl -n hw.ncpu) cores; IDEIL_ELAB_ASYNC=${IDEIL_ELAB_ASYNC:-unset} LEAN_NUM_THREADS=${LEAN_NUM_THREADS:-unset}, engine kind $kind, arguments to lean: ${leanargs[*]:-none}"
 fail=0
 for f in "$@"; do
   [ -f "$f" ] || { echo "elab-parity: no file $f" >&2; fail=1; continue; }

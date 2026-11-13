@@ -16,8 +16,8 @@ The quick checks of the LSP client that serves lean-beam and plain `lean --serve
 `ideil-engine-test`:
 
 * framing: `readLspBody` ends (`none`) when the stream ends inside a header line, a line of blanks
-  included (the row QA10-TR10-01 of `docs/qa/BUGS.md`); `FrameReader` refuses a header line over
-  its cap and reads frames split across reads;
+  included (it threw); `FrameReader` refuses a header line over its cap and reads frames split
+  across reads;
 * routing: `Beam.leanVersion?`, `Beam.wants` and `Project.routeOf` over the table of
   `Ideil.Project.Engines` (own, Beam, plain, missing), and `Project.route` of a copy of the
   `beam436` fixture when its toolchain is installed;
@@ -56,7 +56,7 @@ private def readOne (chunks : List String) : IO String := do
 
 /-- Framing checks. -/
 def framing (check : Check) : IO Unit := do
-  -- QA10-TR10-01: the stream ends on a line of blanks without its newline
+  -- the stream ends on a line of blanks without its newline (taken for the header's end, it threw)
   check "external framing: a stream ending in blanks inside a header ends the reading"
     ((← readOne ["  "]) == "none") (← readOne ["  "])
   check "external framing: a stream ending after a header line and blanks ends the reading"
