@@ -255,7 +255,8 @@ end State
 namespace RunCodeSite
 
 /-- Blueprint: Open / Open in Web View / Open in Browser, Build, Rebuild (force), Build and Serve
-and Reveal on a project without a Verso blueprint; `none` otherwise (the Verso blueprint's handlers take them). -/
+and Reveal on a project without a Verso blueprint; `none` otherwise (the Verso blueprint's
+handlers take them). -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   if c == .blueprintCodeSite then
     some <| if s.tree.root.toString.isEmpty then

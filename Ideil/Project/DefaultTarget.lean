@@ -126,7 +126,8 @@ def parseToml (text : String) : Option (Array Pat) := Id.run do
     if let some c := cur then
       if let some v := valueOf? t "name" "=" then cur := some { c with name := unquote v }
       else if let some v := valueOf? t "roots" "=" then
-        cur := some { c with pats? := some ((c.pats?.getD #[]) ++ (arrayItems v).map (.one ∘ unquote)) }
+        let ps := (c.pats?.getD #[]) ++ (arrayItems v).map (.one ∘ unquote)
+        cur := some { c with pats? := some ps }
       else if let some v := valueOf? t "root" "=" then
         cur := some { c with pats? := some ((c.pats?.getD #[]).push (.one (unquote v))) }
       else if let some v := valueOf? t "globs" "=" then
@@ -181,7 +182,8 @@ def parseLean (text : String) : Option (Array Pat) := Id.run do
             else if let some v := valueOf? b "root" ":=" then
               tgt := { tgt with pats? := some ((tgt.pats?.getD #[]).push (.one (unquote v))) }
             else if let some v := valueOf? b "globs" ":=" then
-              tgt := { tgt with pats? := some ((tgt.pats?.getD #[]) ++ (arrayItems v).map leanGlob) }
+              let ps := (tgt.pats?.getD #[]) ++ (arrayItems v).map leanGlob
+              tgt := { tgt with pats? := some ps }
             k := k + 1
           out := out ++ tgt.pats
           i := k

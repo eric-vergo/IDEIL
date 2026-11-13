@@ -69,7 +69,8 @@ tag := "trouble-blueprint"
   IDEiL looks for a `BlueprintMain.lean` or `VbpMain.lean`, or VersoBlueprint in the project's
   dependencies; a `blueprint/` folder alone is not a Verso blueprint. A project without one gets a
   site generated from its build ({ref "blueprint-generated-site"}[A Site for Any Project]), also
-  when its `blueprint/` folder is a LaTeX (leanblueprint) blueprint, which IDEiL does not build. The build itself is `lake exe vbp build`; run it in the Terminal
+  when its `blueprint/` folder is a LaTeX (leanblueprint) blueprint, which IDEiL does not build.
+  The build itself is `lake exe vbp build`; run it in the Terminal
   panel to see whether the project builds its blueprint.
 
 : The blueprint build fails.

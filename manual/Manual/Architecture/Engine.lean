@@ -217,7 +217,8 @@ every import is up to date. IDEiL pays it once per project:
   ({name}`Ideil.Project.checkFile`, kept in {name}`Ideil.Project.ProjectInfo.check?`). When it
   answers, {name}`Ideil.Project.lateVerdict` decides: the same roots and no library the engine
   lacks — nothing visible happens; imports not built — the usual warning (the module named and
-  the command that builds it) appears, late; other roots or a shared library — the bridge replaces the engine once with the file's own setup (now
+  the command that builds it) appears, late; other roots or a shared library — the bridge
+  replaces the engine once with the file's own setup (now
   cached) and the message line says why. The answers of the replaced engine are dropped as on a
   tab switch, so no diagnostic from the quick start stays on the screen.
 

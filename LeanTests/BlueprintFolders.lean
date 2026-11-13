@@ -36,7 +36,8 @@ def mkWs (root : System.FilePath) : IO Workspace := do
   IO.FS.createDirAll root
   IO.FS.writeFile (root / "lakefile.toml") "name = \"p\"\n"
   IO.FS.writeFile (root / "lean-toolchain") s!"{ideilToolchain}\n"
-  return { root, lakefile := root / "lakefile.toml", name := "p", toolchain? := some ideilToolchain }
+  return { root, lakefile := root / "lakefile.toml", name := "p",
+           toolchain? := some ideilToolchain }
 
 /-- `root/blueprint/<rel>` with `text`. -/
 def bp (root : System.FilePath) (rel : String) (text : String := "") : IO Unit := do

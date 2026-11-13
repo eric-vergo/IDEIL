@@ -54,7 +54,8 @@ def defaults (check : Check) : IO Unit := do
      (parseToml "name = \"p\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"A\"\n").isNone) ""
   let lf := "import Lake\nopen Lake DSL\n\npackage «p» where\n  leanOptions := #[]\n\n\
     require mathlib from git \"x\"\n\n@[default_target]\nlean_lib «P» where\n\
-    -- the roots\n  roots := #[`P, `P.Main]\n  globs := #[.submodules `P.Gen, .andSubmodules `P.T]\n\n\
+    -- the roots\n  roots := #[`P, `P.Main]\n\
+    globs := #[.submodules `P.Gen, .andSubmodules `P.T]\n\n\
     lean_lib Q where\n  roots := #[`Q]\n\n@[default_target] lean_exe tool where\n\
     root := `Tool.Main\n"
   check "BP7 lakefile.lean: @[default_target] libraries and executables, roots, globs, root"
@@ -134,7 +135,8 @@ def project (check : Check) : IO Unit := withTempDir fun tmp => do
   -- built: the olean is there; Lake's own report names the next one
   IO.FS.createDirAll (root / ".lake" / "build" / "lib" / "lean" / "P")
   IO.FS.writeFile (root / ".lake" / "build" / "lib" / "lean" / "P" / "In.olean") ""
-  let g2 ← notBuiltFor ws (root / "G.lean") "✖ [3/4] Building P.Deep\nerror: target is out-of-date"
+  let g2 ← notBuiltFor ws (root / "G.lean")
+    "✖ [3/4] Building P.Deep\nerror: target is out-of-date"
   check "BP7 not built: imports all have .olean files: the module Lake reports"
     (g2 == "imports not built: P.Deep; run lake build P.Deep") g2
 
