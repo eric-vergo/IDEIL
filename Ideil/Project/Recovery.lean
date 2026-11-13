@@ -24,12 +24,18 @@ hash keeps two files of the same name apart; the name is there for a person look
 folder. Opening the file again computes the same name, so the open message and File ▸ Restore
 from Recovery Copy find the copy; a save of the file removes it.
 
-With no settings directory (`IDEIL_HOME=off`, or no `HOME`) there are no recovery copies. The test
-mains point `dirOverride` at a scratch folder.
+With no settings directory (`IDEIL_HOME=off`, or no `HOME`) the copies go to the per-user
+temporary folder instead (`tempDir`): `<folder>/ideil-recover/`, where the folder is `$TMPDIR` when
+that is a directory of this user that nobody else may write, else the per-user folder the system
+names (`confstr`), never the shared `/tmp` (`userTempDir`, in `c/ideil_errlog.c`). There the
+directory is also checked to be this user's own and not a symbolic link (`privateDir`) before it is
+used, and a directory that fails the check means no copies. Such copies survive a crash, not a
+restart of the machine. The test mains point `dirOverride` at a scratch folder; the terminal test
+harness gives each launch without a settings folder its own `TMPDIR`.
 
 ## The pure parts
 
-`dirIn`, `fileName` and `pathIn` are pure: every path `pathIn d canon` is `d / n` for a single
+`dirIn`, `tempDirIn`, `dirFrom`, `fileName` and `pathIn` are pure: every path `pathIn d canon` is `d / n` for a single
 component `n` that starts with a hex digit and holds no `/` (so it is never `.` or `..`).
 -/
 
@@ -39,6 +45,17 @@ namespace Ideil.Project.Recovery
 so no recovery copies). -/
 def dirIn (home : Option System.FilePath) : Option System.FilePath :=
   home.map (· / "recover")
+
+/-- The recovery directory inside the per-user temporary folder `base`. -/
+def tempDirIn (base : System.FilePath) : System.FilePath :=
+  base / "ideil-recover"
+
+/-- The recovery directory for the settings directory `home` and the per-user temporary folder
+`temp`: the settings directory's (`dirIn`), else the temporary folder's (`tempDirIn`), else none. -/
+def dirFrom (home temp : Option System.FilePath) : Option System.FilePath :=
+  match dirIn home with
+  | some d => some d
+  | none => temp.map tempDirIn
 
 /-- The 64-bit FNV-1a hash of `s`'s UTF-8 bytes. -/
 def fnv1a64 (s : String) : UInt64 :=
@@ -67,10 +84,46 @@ def pathIn (d : System.FilePath) (canon : String) : System.FilePath :=
 /-- Set by the test mains: the recovery directory instead of the settings directory's. -/
 initialize dirOverride : IO.Ref (Option System.FilePath) ← IO.mkRef none
 
-/-- This process's recovery directory: `dirOverride` when set, else `dirIn` of `ConfigDir.dir`. -/
+/-- `c/ideil_errlog.c`: the per-user temporary folder's real path, `""` when there is none. -/
+@[extern "ideil_user_temp_dir"] private opaque userTempDirRaw : IO String
+
+/-- The per-user temporary folder, resolved to its real path: `$TMPDIR` when it is a directory of
+this user that neither its group nor others may write, else the per-user folder `confstr` names;
+`none` when neither is (the shared `/tmp` never is). -/
+def userTempDir : IO (Option System.FilePath) := do
+  let d ← userTempDirRaw
+  return if d.isEmpty then none else some d
+
+/-- `c/ideil_errlog.c`: make `p` a private directory of this user (see `privateDir`). -/
+@[extern "ideil_private_dir"] private opaque privateDirRaw (p : @& String) (create : Bool) : IO Bool
+
+/-- Whether `d` is a private directory of this user: opened without following a link at `d`, a
+directory owned by this user, its mode then set to 0700. With `create`, a missing `d` is created
+first (mode 0700). -/
+def privateDir (d : System.FilePath) (create : Bool := false) : IO Bool :=
+  privateDirRaw d.toString create
+
+/-- The recovery directory in the per-user temporary folder (`tempDirIn` of `userTempDir`), or
+`none` when there is no such folder or something other than a private directory of this user
+(`privateDir`) is at its name. -/
+def tempDir : IO (Option System.FilePath) := do
+  let some base ← userTempDir | return none
+  let d := tempDirIn base
+  if (← Ideil.Rt.IO.fileExists d) && !(← privateDir d) then return none
+  return some d
+
+/-- This process's recovery directory: `dirOverride` when set, else `dirFrom` the settings
+directory (`ConfigDir.dir`) and, when there is none, the per-user temporary folder (`tempDir`). -/
 def dir : IO (Option System.FilePath) := do
   if let some d := ← dirOverride.get then return some d
-  return dirIn (← ConfigDir.dir)
+  let home ← ConfigDir.dir
+  if home.isSome then return dirIn home
+  tempDir
+
+/-- Whether `d` is the recovery directory in the per-user temporary folder (`tempDirIn` of
+`userTempDir`). -/
+def inTemp (d : System.FilePath) : IO Bool := do
+  return (← userTempDir).map tempDirIn == some d
 
 /-- The canonical spelling of `p` that names its copy: absolute (a relative `p` taken against the
 current directory), normalised, then its real path when it has one (`ConfigDir.canonical`). -/
@@ -82,7 +135,7 @@ def canonicalOf (p : System.FilePath) : IO String := do
 signal handler on every edit, and this keeps that from resolving the same path each time. -/
 initialize lastPath : IO.Ref (Option (System.FilePath × System.FilePath)) ← IO.mkRef none
 
-/-- Where the recovery copy of the file `p` is kept (`none`: no settings directory). -/
+/-- Where the recovery copy of the file `p` is kept (`none`: no recovery directory). -/
 def path? (p : System.FilePath) : IO (Option System.FilePath) := do
   let some d ← dir | return none
   if let some (q, r) := ← lastPath.get then
@@ -91,8 +144,14 @@ def path? (p : System.FilePath) : IO (Option System.FilePath) := do
   lastPath.set (some (p, r))
   return some r
 
-/-- Create the recovery directory `d` (and its parents) for this user only: mode 0700. -/
+/-- Create the recovery directory `d` (and its parents) for this user only: mode 0700. The one in
+the per-user temporary folder (`inTemp`) must also be a directory of this user and not a link
+(`privateDir`); otherwise this fails. -/
 def ensureDir (d : System.FilePath) : IO Unit := do
+  if ← inTemp d then
+    unless ← privateDir d (create := true) do
+      throw <| IO.userError s!"{d}: not a private directory of this user"
+    return
   if let some parent := d.parent then Ideil.Rt.IO.mkdirAll parent
   unless ← Ideil.Rt.IO.isDir d do
     try Ideil.Rt.IO.mkdir d 0o700 catch e => unless ← Ideil.Rt.IO.isDir d do throw e
