@@ -547,3 +547,6 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- FE15 begin
+  | SearchScaleTests SearchScale  -- search box and pickers at scale
+  -- FE15 end
