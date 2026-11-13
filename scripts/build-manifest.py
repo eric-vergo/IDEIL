@@ -441,6 +441,7 @@ def selftest(_args):
     ok = True
 
     def expect(name, cond):
+        """Print one result line; remember a failure."""
         nonlocal ok
         print(("  ok   " if cond else "  FAIL ") + name)
         ok = ok and cond

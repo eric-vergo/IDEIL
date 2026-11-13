@@ -897,3 +897,10 @@ fix removes those marks and keeps the case as a regression case.
 |---|---|---|---|---|---|---|
 | QA10-TR901 | P2 | **fixed (TR9: `Ideil.Rt.TestHooks`, the product roots `ProductMain.lean`, `IdeilGui/ProductMain.lean`, `c/ideil_gui_nohooks.c`; SECURITY S-12)**. The shipped app and terminal editor honoured the test hooks: a step script (`IDEIL_GUI_SCRIPT`), injected input (`IDEIL_GUI_INJECT`), the program that receives every URL IDEiL opens (`IDEIL_OPEN_URL`), the terminal panel's program (`IDEIL_SHELL`), shots and a timed close, background instances and `IDEIL_TRUST=off` | `bash scripts/product-check.sh static <the bundle's IDEiL and ideil>` | no hook variable named in the shipped binaries, no test object linked; a launch with every hook set honours none | on `f9f78c30` the binaries `bundle-app.sh` shipped (`.lake/build/bin/ideil-gui`, `ideil`) name 19 hook variables and link the test objects | `product-check.sh static` FAIL on the parent's binaries, PASS on `ideil-product`, `ideil-gui-product` and the product bundle; `product-check.sh launch` PASS on the product bundle, `--control` PASS on the test bundle; `LeanTests/ProductBuild.lean` |
 <!-- TR9 end -->
+<!-- PV3 begin -->
+## Round 7: PV3 (build manifests)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-PV301 | P3 | **fixed (PV3: `scripts/identity.sh` `dirty`)**. A bundle built with an untracked file among the shipped source (a new `Ideil/*.lean` not yet added) named a clean commit in its identity, though no commit holds that file | in a clone, add `Ideil/Planted.lean` untracked, then `bash scripts/identity.sh source <dir>` | `commit <c>-dirty` (the file ships, so the tree is not the commit's) | `commit <c>`, no `-dirty`: only tracked changes counted | `tests/build/provenance.sh` "an untracked shipped file: the identity says -dirty" (fails on `b4b995e6`'s `identity.sh`) |
+<!-- PV3 end -->

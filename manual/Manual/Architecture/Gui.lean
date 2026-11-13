@@ -262,6 +262,18 @@ page's logo, the Codicons font, the Credits, KaTeX for the math renderer, the bu
 Credits and the manual's pages, and the script checks that every resource is in place and that a
 product bundle holds no test hook (`scripts/product-check.sh`).
 
+Every bundle carries two build manifests in `Contents/Resources` (`scripts/build-manifest.py`):
+`BUILD-INPUTS.json` names what went into the build (the flavour, product or test; the commit,
+tree and dirty flag; the hash of the shipped source; the Lean toolchain and hashes of its key
+files; the vendored dependencies; raylib; the C compiler, the linkers and the SDK; the build
+settings) and the identity line names its hash (`inputs …`); `BUILD-OUTPUTS.json` holds the hash
+of every file of the bundle, the executables normalised (the code signature cut off, the identity
+slot reset) so that the hashes hold before and after stamping and signing, and the manual as one
+tree hash. The script refuses a bundle whose binaries hold a `/Users/` path other than the Lean
+toolchain's own, and points the bundled manual's *Source* links at the commit the app was built
+from (`main` when the tree had uncommitted changes). The GUI builds only against the raylib that
+`lakefile.lean` pins by version and hash (`raylibPin`).
+
 # Modules
 %%%
 tag := "arch-gui-modules"
