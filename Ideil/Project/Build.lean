@@ -20,6 +20,8 @@ blocks.
 * `Run.cancel`: ends a run and its descendants.
 * `parseLocation`, `parseOutput`: the `file:line:col` diagnostics of the output.
 * `startBlueprint`: a blueprint build, one-shot or through a resident session.
+* `finishedSummary`, `lastErrorLine?`: the status line of a finished run; a failure without a
+  parsed error quotes its last error line.
 
 ## Implementation notes
 
@@ -158,6 +160,39 @@ def isBlueprintProgress (line : String) : Bool :=
 def parseOutputFor (kind : BuildKind) (lines : Array String) : Array BuildError :=
   if kind == .lake then parseOutput lines
   else (parseOutput lines).filter fun e => !isBlueprintProgress (lines.getD e.outLine "")
+
+/-! ## The status line -/
+
+/-- The longest error line `finishedSummary` quotes (longer ones are cut with `…`). -/
+def summaryLineMax : Nat := 120
+
+/-- The line a failed run's summary quotes when its output has no parsed error: the last line
+that starts with `error:` (Lake's and `lean`'s form), Lake's closing `error: build failed` only
+when there is no other; else the last non-empty line that is neither the command (`$ …`) nor a
+blueprint progress line. Cut to `summaryLineMax` characters. -/
+def lastErrorLine? (lines : Array String) : Option String := Id.run do
+  let ls : Array String := lines.map (fun l => (cleanLine l).trimAscii.toString)
+  let errs := ls.filter (·.startsWith "error:")
+  let pick : Option String := match (errs.filter (· != "error: build failed")).back? with
+    | some l => some l
+    | none => errs.back?.orElse fun _ =>
+      (ls.filter fun (l : String) => !l.isEmpty && !l.startsWith "$ " &&
+        !isBlueprintProgress l).back?
+  return pick.map fun (l : String) =>
+    if l.length ≤ summaryLineMax then l else (l.take (summaryLineMax - 1)).toString ++ "…"
+
+/-- The summary of a finished run (the Build panel's header and the message line when it ends):
+`exit 0 in 2.1 s, 0 errors`; a failing run whose output has no parsed error quotes its last
+error line (`lastErrorLine?`) in place of `0 errors`: `exit 1 in 0.4 s: error: unknown
+executable vbp`. -/
+def finishedSummary (exit : UInt32) (secs : String) (nErr : Nat) (lines : Array String) :
+    String :=
+  let head := s!"exit {exit} in {secs}"
+  if exit != 0 && nErr == 0 then
+    match lastErrorLine? lines with
+    | some l => s!"{head}: {l}"
+    | none => s!"{head}, 0 errors"
+  else s!"{head}, {if nErr == 1 then "1 error" else s!"{nErr} errors"}"
 
 /-- The state of a `Run` at one moment, as `Run.snapshot` reads it. -/
 structure Snapshot where

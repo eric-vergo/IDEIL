@@ -32,6 +32,8 @@ tag := "api-Ideil.Project.Workspace-types"
 
 {apiDecl Ideil.Project.BlueprintInfo}
 
+{apiDecl Ideil.Project.LatexBlueprint}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.Workspace-defs"
@@ -69,4 +71,22 @@ tag := "api-Ideil.Project.Workspace-defs"
 
 {apiDecl Ideil.Project.blueprintOutDir}
 
+{apiDecl Ideil.Project.versoMarker?}
+
 {apiDecl Ideil.Project.Workspace.blueprint?}
+
+{apiDecl Ideil.Project.latexMarkers}
+
+{apiDecl Ideil.Project.latexScanFiles}
+
+{apiDecl Ideil.Project.latexScanBytes}
+
+{apiDecl Ideil.Project.texFilesIn}
+
+{apiDecl Ideil.Project.hasLeanMacro}
+
+{apiDecl Ideil.Project.latexBlueprintAt?}
+
+{apiDecl Ideil.Project.Workspace.latexBlueprint?}
+
+{apiDecl Ideil.Project.LatexBlueprint.texFiles}

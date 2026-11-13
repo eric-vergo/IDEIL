@@ -62,6 +62,12 @@ tag := "api-Ideil.Project.Build-defs"
 
 {apiDecl Ideil.Project.parseOutputFor}
 
+{apiDecl Ideil.Project.summaryLineMax}
+
+{apiDecl Ideil.Project.lastErrorLine?}
+
+{apiDecl Ideil.Project.finishedSummary}
+
 {apiDecl Ideil.Project.Run.snapshot}
 
 {apiDecl Ideil.Project.Run.running}

@@ -33,6 +33,10 @@ tag := "api-Ideil.Project.AutoBlueprintCore-types"
 
 {apiDecl Ideil.Project.AutoBlueprintCore.Use}
 
+{apiDecl Ideil.Project.AutoBlueprintCore.Occurrence}
+
+{apiDecl Ideil.Project.AutoBlueprintCore.Hover}
+
 {apiDecl Ideil.Project.AutoBlueprintCore.AxiomUse}
 
 {apiDecl Ideil.Project.AutoBlueprintCore.Node}
@@ -85,6 +89,18 @@ tag := "api-Ideil.Project.AutoBlueprintCore-defs"
 {apiDecl Ideil.Project.AutoBlueprintCore.signatureOf}
 
 {apiDecl Ideil.Project.AutoBlueprintCore.nodeOf}
+
+{apiDecl Ideil.Project.AutoBlueprintCore.maxHoverDoc}
+
+{apiDecl Ideil.Project.AutoBlueprintCore.shortDoc}
+
+{apiDecl Ideil.Project.AutoBlueprintCore.posLE}
+
+{apiDecl Ideil.Project.AutoBlueprintCore.rangeContains}
+
+{apiDecl Ideil.Project.AutoBlueprintCore.occurrencesOf}
+
+{apiDecl Ideil.Project.AutoBlueprintCore.hoversOf}
 
 {apiDecl Ideil.Project.AutoBlueprintCore.compatOf}
 

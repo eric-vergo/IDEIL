@@ -15,8 +15,12 @@ generating it first when there is none; **Blueprint: Build** generates it again 
 whose build changed, **Blueprint: Rebuild (force)** from every module; **Reveal in Blueprint**
 finds the declaration's node in it. The handler comes before `RunWebJump.handle`, and it takes
 these commands only when the workspace has no Verso blueprint: no blueprint was detected, or the
-shell answered that the detected `blueprint/` folder is not a Verso one (a LaTeX blueprint; the
-check `AppJob.codeSiteCheck` is sent once per root while no site of the detected blueprint exists).
+shell answered that the detected one is not a Verso blueprint (`AppJob.codeSiteCheck`, sent once
+per root while no site of the detected blueprint exists). A LaTeX blueprint (leanblueprint's
+`blueprint/` folder, `Ideil.Project.Workspace.latexBlueprint?`) is not a Verso blueprint: its
+workspace takes these commands, and they say first that IDEiL does not build it
+(`BlueprintState.latexMsg`, `codeSiteSay`), also in the trust prompt of a restricted folder.
+**Build and Serve** serves the generated site in process (generated first when there is none).
 
 * **Open**: the shell is asked first (`codeSiteCheck`): a site generated before is served at once
   (`AppJob.serveCodeSite`, the in-process server; `AppMsg.siteServed` opens it as for any site) and,
@@ -47,6 +51,11 @@ def noVersoBlueprint (s : State) : Bool :=
     (!s.blueprint.detected ||
       (s.codeSite.root == s.codeRoot.toString && s.codeSite.verso? == some false &&
         !s.blueprint.outExists))
+
+/-- `msg` led by what a LaTeX blueprint is to IDEiL (`BlueprintState.latexMsg`), when the workspace
+has one: the Blueprint commands then say why they take the generated site. -/
+def codeSiteSay (s : State) (msg : String) : String :=
+  if s.blueprint.latex then s!"{BlueprintState.latexMsg}. {msg}" else msg
 
 /-- The generated site is refused by workspace trust: the Lake project is known to be restricted. -/
 def codeSiteRefused (s : State) : Bool :=
@@ -81,13 +90,16 @@ def codeSiteBanner (s : State) (kind text : String) : Array Cmd :=
   s.codeSiteTabs.map fun w =>
     .io (.webTabEval w.id s!"banner-{kind}" (RunBlueprintFresh.bannerJs kind text))
 
-/-- A refused open: it waits for the folder's trust and the prompt opens. -/
+/-- A refused open: it waits for the folder's trust and the prompt opens (on a workspace with a
+LaTeX blueprint, the prompt's first line says that IDEiL does not build it). -/
 def codeSiteTrustRefused (s : State) (o : SiteOpen) : State × Array Cmd :=
   let s := s.withCode
     { s.codeView with pending? := none, afterTrust? := some o, generating := false }
-  match s.openTrustPrompt? codeSiteWhy with
+  let why := if s.blueprint.latex then BlueprintState.latexWhy ++ codeSiteWhy
+    else codeSiteWhy
+  match s.openTrustPrompt? why with
   | some s => (s, #[])
-  | none => s.say (Trust.refusal .blueprint)
+  | none => s.say (s.codeSiteSay (Trust.refusal .blueprint))
 
 /-- Serve the generated site `dir` and open it then (`o`). -/
 def serveCodeSite (s : State) (dir : String) (o : SiteOpen) : State × Array Cmd :=
@@ -122,7 +134,9 @@ def openCodeSite (s : State) (o : SiteOpen) (forced : Bool := false) : State × 
       cs.push (.io (.codeSiteCheck s.codeRoot)))
   else
     ((s.withCode { v with pending? := some o, checking := true }).withMessage
-        "No Verso blueprint: looking for a site generated from the compiled code…",
+        (if s.blueprint.latex then
+          s.codeSiteSay "Looking for the site generated from the compiled code…"
+        else "No Verso blueprint: looking for a site generated from the compiled code…"),
       #[.io (.codeSiteCheck s.codeRoot), .redraw])
 
 /-- `AppMsg.codeSiteChecked`. -/
@@ -140,6 +154,8 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
     else if v.dir.isEmpty then
       s.generateCodeSite false (if v.forced then
           "Generating the blueprint site from the compiled code…"
+        else if s.blueprint.latex then
+          s.codeSiteSay "Generating a blueprint site from the compiled code…"
         else "No Verso blueprint: generating a blueprint site from the compiled code…")
     else
       let (s, cs) := (s.withCode { v with pending? := none }).serveCodeSite v.dir o
@@ -238,8 +254,9 @@ end State
 
 namespace RunCodeSite
 
-/-- Blueprint: Open / Open in Web View / Open in Browser, Build, Rebuild (force) and Reveal on a
-project without a Verso blueprint; `none` otherwise (the Verso blueprint's handlers take them). -/
+/-- Blueprint: Open / Open in Web View / Open in Browser, Build, Rebuild (force), Build and Serve
+and Reveal on a project without a Verso blueprint; `none` otherwise (the Verso blueprint's
+handlers take them). -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   if c == .blueprintCodeSite then
     some <| if s.tree.root.toString.isEmpty then
@@ -250,12 +267,15 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .blueprintOpen | .blueprintOpenWeb => some (s.openCodeSite {})
   | .blueprintOpenBrowser => some (s.openCodeSite { browser := true })
+  -- Build and Serve: the generated site, generated first when there is none, served in process
+  | .blueprintServe => some (s.openCodeSite { serveOnly := true })
   | .blueprintBuild =>
     some <| if s.codeSiteRefused then s.codeSiteTrustRefused { serveOnly := true } else
-      s.generateCodeSite false "Generating the blueprint site from the compiled code…"
+      s.generateCodeSite false
+        (s.codeSiteSay "Generating the blueprint site from the compiled code…")
   | .blueprintRebuildForce =>
     some <| if s.codeSiteRefused then s.codeSiteTrustRefused { serveOnly := true } else
-      s.generateCodeSite true "Generating the blueprint site from every module…"
+      s.generateCodeSite true (s.codeSiteSay "Generating the blueprint site from every module…")
   | .blueprintReveal => some s.revealCodeSite
   | _ => none
 

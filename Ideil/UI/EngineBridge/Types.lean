@@ -156,10 +156,13 @@ structure Local where
   /-- Last progress line sent (`none`: nothing sent yet for this document). -/
   lastProgress : Option (Option Nat) := none
   /-- The last blueprint mirror sent: (detected, outDir, url?, serving, building, exit?,
-  outExists). -/
-  bpSent : Option (Bool × String × Option String × Bool × Bool × Option UInt32 × Bool) := none
+  outExists, latex). -/
+  bpSent : Option (Bool × String × Option String × Bool × Bool × Option UInt32 × Bool × Bool) :=
+    none
   /-- `<outDir>/index.html` exists (checked on detection and when a blueprint run ends). -/
   bpOutExists : Bool := false
+  /-- The workspace has a LaTeX blueprint and no Verso one (checked on detection). -/
+  bpLatex : Bool := false
   /-- The build slot's blueprint run was seen building (to refresh `bpOutExists` when it
   ends). -/
   bpWasBuilding : Bool := false

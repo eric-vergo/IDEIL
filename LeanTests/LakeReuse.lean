@@ -151,7 +151,9 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
 /-- A logging stand-in `lake` in `dir`: every run appends `start …` and `end …` lines to
 `dir/lake.log`; `env printenv` prints `LEAN_PATH` (`leanPath` and the toolchain's `lib/lean`) and
 `LEAN_SRC_PATH`; `setup-file F` waits (at most 20 s) for `dir/release-<name of F>`, then prints
-`dir/answer-<name>` (else an answer with no imports). Returns its path. -/
+`dir/answer-<name>` (else an answer with no imports), or, when `dir/unbuilt-<name>` exists, prints
+that file to its error output and exits 3 as Lake does for imports that are not built. Returns
+its path. -/
 def standIn (dir : System.FilePath) (leanPath : Array System.FilePath) : IO System.FilePath := do
   let sysLib := (← Ideil.Rt.sysroot) / "lib" / "lean"
   let lp := ":".intercalate ((leanPath.push sysLib).map (·.toString)).toList
@@ -168,6 +170,11 @@ case \"$1 $2\" in
     echo \"start setup-file $f\" >> '{log}'
     i=0
     while [ ! -e \"{dir}/release-$f\" ] && [ $i -lt 400 ]; do sleep 0.05; i=$((i+1)); done
+    if [ -e \"{dir}/unbuilt-$f\" ]; then
+      cat \"{dir}/unbuilt-$f\" >&2
+      echo \"end setup-file $f\" >> '{log}'
+      exit 3
+    fi
     if [ -e \"{dir}/answer-$f\" ]; then cat \"{dir}/answer-$f\"
     else echo '\{\"importArts\": \{}, \"dynlibs\": []}'; fi
     echo \"end setup-file $f\" >> '{log}' ;;

@@ -32,6 +32,8 @@ tag := "api-Ideil.UI.RunCodeSite-defs"
 
 {apiDecl Ideil.UI.State.noVersoBlueprint}
 
+{apiDecl Ideil.UI.State.codeSiteSay}
+
 {apiDecl Ideil.UI.State.codeSiteRefused}
 
 {apiDecl Ideil.UI.State.codeSiteWhy}
