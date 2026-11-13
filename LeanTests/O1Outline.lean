@@ -359,8 +359,10 @@ def run (check : Check) : IO Unit := do
     | some (p, g, ls) => (update s (.app (.leanOutline p g (Outline.symbols .lean ls)))).1
     | none => s
   let (b0, c0) := RunChrome.kick bigS
-  check "O1 state: a file over 10000 lines asks for its outline in a task, none computed in the kick"
-    ((job c0).map (·.2.1) == some 0 && b0.cur.symbols.isEmpty && b0.cur.symbolsSynJob == some (0, 1000))
+  check "O1 state: a file over 10000 lines asks for its outline in a task, none computed in the \
+      kick"
+    ((job c0).map (·.2.1) == some 0 && b0.cur.symbols.isEmpty &&
+      b0.cur.symbolsSynJob == some (0, 1000))
     s!"{c0.size} {b0.cur.symbolsSynJob}"
   let b1 := answer b0 c0
   let (b2, c2) := RunChrome.kick

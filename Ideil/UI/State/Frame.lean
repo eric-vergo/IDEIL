@@ -121,7 +121,8 @@ def prepareFrameGroup (s : State) : State :=
     let first := min d.scrollLine n
     let stop := min (d.scrollLine + h) n
     let cur := d.buf.cur
-    -- the caches taken out of the tab first, so that each is unshared while it is brought up to date
+    -- the caches taken out of the tab first, so that each is unshared while it is brought up to
+    -- date
     let (hl, math0) := (d.hl, d.math)
     let d := { d with hl := {}, math := {} }
     let hl := hl.ensure lines (max (stop - 1) cur.line)

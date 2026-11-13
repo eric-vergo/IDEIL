@@ -513,7 +513,8 @@ structure Cache where
 deriving Inhabited
 
 /-- The spans that end on line `l` (none when the line is not scanned yet). -/
-def Cache.on (c : Cache) (l : Nat) : Array MathSpan := if l < c.valid then c.spans.getD l #[] else #[]
+def Cache.on (c : Cache) (l : Nat) : Array MathSpan :=
+  if l < c.valid then c.spans.getD l #[] else #[]
 
 /-- `xs` without its elements from index `n` on. -/
 def dropFrom {α : Type} (xs : Array α) (n : Nat) : Array α := Id.run do

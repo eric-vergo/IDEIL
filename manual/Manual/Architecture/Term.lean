@@ -277,6 +277,9 @@ the terminal editor's main loop uses that as its clock tick. The shim also insta
 handlers that restore the terminal and write a crash-recovery copy of a modified buffer
 ({name}`Ideil.Term.Raw.setRecovery`, at the path {name}`Ideil.Project.Recovery.path?` chose) if
 the process is killed — the one place where a signal handler, which cannot run Lean code, needs C.
+The shell hands the handler the text after every edit; the text of a tab over 10,000 lines is
+serialized by a task and handed over when ready, so the handler may hold the text of an edit a
+few milliseconds older.
 While raw, standard error goes to `ideil-stderr-<pid>.log` in `$TMPDIR` or the per-user temporary
 folder, opened by `c/ideil_errlog.c` (mode 0600, never through a link, never in the shared `/tmp`).
 

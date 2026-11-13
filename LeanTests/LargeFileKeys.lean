@@ -175,7 +175,8 @@ def frameChecks (check : Check) : IO Unit := do
     IO.println s!"large file keystrokes, {w}: {r.detail}"
     rs := rs.push (w, r)
   let misses (f : FrameResult → Bool) : String :=
-    "; ".intercalate (rs.toList.filterMap fun (w, r) => if f r then none else some s!"{w}: {r.detail}")
+    "; ".intercalate (rs.toList.filterMap fun (w, r) =>
+      if f r then none else some s!"{w}: {r.detail}")
   check "large file: a keystroke frame in 500,001 lines (end, start, middle) at most 4 × one in \
     5,001 lines" (rs.all (·.2.median)) (misses (·.median))
   check "large file: no keystroke frame in 500,001 lines over 8 × a 5,001-line one (the outline \
@@ -217,7 +218,8 @@ def recoveryChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir 
     ok d
   -- the recovery copy of a large tab is written by a task, with the tab's text
   let (ok, d) ← twice do
-    let tS ← medianTime 3 (discard <| syncRecovery { editedShell small with recoverDue := some 0 } 1)
+    let tS ← medianTime 3
+      (discard <| syncRecovery { editedShell small with recoverDue := some 0 } 1)
     waitRecoveryWrites
     -- (the second time: in the GUI the text is already shareable between threads, as the
     -- first task leaves it)

@@ -185,7 +185,8 @@ def forLang (lang : Lang) : HighlightCache := { lang, lex := { starts := #[Scan.
 
 /-- `c` started over for `lang` (`forLang`), its `gen` carried on: a version number is never used
 for two texts, so a cache that follows this one (`diffSince`) is never handed a wrong change. -/
-def reset (c : HighlightCache) (lang : Lang) : HighlightCache := { forLang lang with gen := c.gen + 1 }
+def reset (c : HighlightCache) (lang : Lang) : HighlightCache :=
+  { forLang lang with gen := c.gen + 1 }
 
 /-- Scanner state at the start of line `l` (exact for `l ≤ valid`). -/
 def startState (c : HighlightCache) (l : Nat) : Scan.LineState :=
