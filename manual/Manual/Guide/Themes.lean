@@ -173,8 +173,10 @@ The theme designer: the current page's values on the left, the preview of the ap
   {kbd}[v] hides the list so the preview gets the whole width. When the window is too small for
   both, the list fills the tab and {kbd}[v] shows the preview instead. The page pills shorten their
   names, or show one page between `◂` and `▸`, when the row is too narrow for all of them. In the
-  window the preview still shows the scene as the terminal draws it (the line under it says
-  "terminal rendition"); the designer around it is drawn in the window's own fonts and controls.
+  window the preview is the app itself, drawn at the preview's size by the same code that draws
+  the window, in its fonts, icons and controls; pointing names exactly what you point at, and the
+  places an edit of the selection would change are outlined. Resizing the window lays the preview
+  out again as you drag.
 
 # The Theme File
 %%%

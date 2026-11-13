@@ -28,8 +28,6 @@ shortTitle := "UI.ThemePreview.Kick"
 tag := "api-Ideil.UI.ThemePreview.Kick-defs"
 %%%
 
-{apiDecl Ideil.UI.ThemePreview.renditionOf}
-
 {apiDecl Ideil.UI.ThemePreview.buildFor}
 
 {apiDecl Ideil.UI.ThemePreview.frameOf}
@@ -57,6 +55,8 @@ tag := "api-Ideil.UI.ThemePreview.Kick-defs"
 {apiDecl Ideil.UI.ThemePreview.reachOf}
 
 {apiDecl Ideil.UI.ThemePreview.refresh}
+
+{apiDecl Ideil.UI.ThemePreview.previewSize}
 
 {apiDecl Ideil.UI.ThemePreview.kick}
 

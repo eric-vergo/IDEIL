@@ -61,12 +61,7 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
 
 /-- The cell rectangle `r` in points: from its first cell's corner to its last cell's, plus one
 cell's whole points, so that every point of it stands for one of its cells. -/
-def Geo.pt (G : Geo) (r : Rect) : PxRect :=
-  let (x, y) := G.px.cellPt G.px.tiles r.x r.y
-  if r.w == 0 || r.h == 0 then ⟨x, y, 0, 0⟩ else
-  let (x1, y1) := G.px.cellPt G.px.tiles (r.x + r.w - 1) (r.y + r.h - 1)
-  ⟨x, y, x1 + G.px.geom.cellW / 100 - min (x1 + G.px.geom.cellW / 100) x,
-    y1 + G.px.geom.cellH / 100 - min (y1 + G.px.geom.cellH / 100) y⟩
+def Geo.pt (G : Geo) (r : Rect) : PxRect := ThemeEditor.rectPt G.px r
 
 /-- The cell rectangle `r` of the list column in points, moved up as its rows are drawn. -/
 def Geo.ptL (G : Geo) (r : Rect) : PxRect :=
@@ -459,12 +454,21 @@ def regionSlug (n : String) : String :=
   (n.replace ", " " ").map fun c => if c == ' ' || c == ',' then '-' else c.toLower
 
 /-- The preview's regions as targets, `theme.preview:<region>` (the visible scene's region table,
-`Scene.regionsOf`, never the decode), each cut to the part of the scene the preview shows. -/
+`Scene.regionsOf`, never the decode), each cut to the part of the scene the preview shows: in
+scene points moved to the preview's origin for the composed scene, else in scene cells. -/
 def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
   let pr := G.rg.preview
   let some c := cache? s | return #[]
   let some port := s.cur.themeEd.port | return #[]
   if pr.isEmpty then return #[]
+  if c.inPoints then
+    let p := G.pt pr
+    let mut out := #[("theme.preview", p)]
+    for (bx, n) in port.regions do
+      if bx.x ≥ p.w || bx.y ≥ p.h || bx.isEmpty then continue
+      out := out.push (s!"theme.preview:{regionSlug n}",
+        ⟨p.x + bx.x, p.y + bx.y, min bx.w (p.w - bx.x), min bx.h (p.h - bx.y)⟩)
+    return out
   let w := min c.frame.cols pr.w
   let h := min c.frame.rows pr.h
   let mut out := #[("theme.preview", G.pt ⟨pr.x, pr.y, w, h⟩)]

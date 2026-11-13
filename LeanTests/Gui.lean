@@ -113,6 +113,7 @@ import LeanTests.ThProv
 import LeanTests.ThDesigner
 import LeanTests.ThRecipeJobs
 import LeanTests.ThPixel
+import LeanTests.ThCompose
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -145,18 +146,21 @@ def runRows (log : Array String) : List Nat :=
 private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
-/-- Runs every check of the GUI test binary and prints the totals. -/
-def main : IO UInt32 := do
-  let r ← IO.mkRef ({} : Result)
-  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
-  -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
-  if ← FarJump.benchesAsked then return 0
-  -- what each test module's `run` gets
-  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
+/-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
+their exit code, `none` when none is asked for. -/
+private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   -- TH14 begin
   -- `IDEIL_TH_ONLY=1`: the paint provenance checks alone (the th-provenance stage and row of
   -- scripts/qa.sh and scripts/accept.sh)
-  if (← IO.getEnv "IDEIL_TH_ONLY").isSome then
+  -- (`IDEIL_TH15_ONLY=1`: the composed preview's checks alone)
+  let th15 := (← IO.getEnv "IDEIL_TH15_ONLY").isSome
+  if (← IO.getEnv "IDEIL_TH_ONLY").isSome || th15 then
+    if th15 then
+      ThCompose.runAll ck
+      if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
+      let res ← r.get
+      IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+      return some (if res.failed == 0 then 0 else 1)
     ThProv.runAll ck
     -- TH5 begin
     ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
@@ -170,9 +174,13 @@ def main : IO UInt32 := do
     ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
     -- TH6 end
+    -- TH15 begin
+    ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
+    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
+    -- TH15 end
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
+    return some (if res.failed == 0 then 0 else 1)
   -- TH14 end
   -- TH6 begin
   -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
@@ -181,8 +189,19 @@ def main : IO UInt32 := do
     if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
+    return some (if res.failed == 0 then 0 else 1)
   -- TH6 end
+  return none
+
+/-- Runs every check of the GUI test binary and prints the totals. -/
+def main : IO UInt32 := do
+  let r ← IO.mkRef ({} : Result)
+  disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
+  -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
+  if ← FarJump.benchesAsked then return 0
+  -- what each test module's `run` gets
+  let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
+  if let some code ← thSuites r ck then return code
   -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
