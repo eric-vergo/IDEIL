@@ -440,6 +440,11 @@ pending	Verso blueprint freshness with the Project Stats page	blueprint-freshnes
 setting	IDEIL_BLUEPRINT_GENERATOR	blueprint-generated-site
 setting	IDEIL_CODE_SITE_TIMEOUT_MS	blueprint-generated-site
 # BP4 end
+# BP4b begin
+pending	Generated blueprint site's dependency graph laid out when the site is generated	blueprint-generated-site
+pending	Generated blueprint site's API entries	blueprint-generated-site
+pending	Generated blueprint site's Project Stats headline	blueprint-generated-site
+# BP4b end
 # LB3 begin
 command	libraryOpen	library
 command	libraryAccept	library

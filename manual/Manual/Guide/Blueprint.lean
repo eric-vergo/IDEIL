@@ -361,16 +361,23 @@ once. {cmd}[Blueprint: Open Site Generated from Code] opens the generated site i
 with a Verso blueprint too.
 
 - *Home* says what the site covers and lists the modules that are not built yet.
-- One chapter per module, one node per declaration: theorems are numbered as theorems, everything
-  else as definitions. Each node shows its Lean side: the signature, the docstring, the source
-  (folded) and whether it is proved. There is no informal statement, so the cards and the graph's
-  node views show Lean at full width.
-- *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint; a click opens
-  the node view with the declarations it uses and is used by and the axioms it rests on. With more
-  than 300 declarations it opens on the module view.
+- One chapter per module, starting with the module's docstrings, one node per declaration:
+  theorems are numbered as theorems, everything else as definitions. Each node shows its Lean side:
+  the signature, the docstring (as Markdown), the source (folded) highlighted with a hover on each
+  constant (its signature and docstring), where it is defined (a link to GitHub when the project is
+  a GitHub checkout), a *Neighbourhood* link and whether it is proved. There is no informal
+  statement, so the cards and the graph's node views show Lean at full width. Local variables have
+  no hover and there are no tactic states: those need the file elaborated again.
+- *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint, laid out when the
+  site is generated so the graph is drawn at once; a click opens the node view with the
+  declarations it uses and is used by and the axioms it rests on. With more than 300 declarations it
+  opens on the module view. *Neighbourhood* (in the node view and on each declaration's card) shows
+  just the declaration, what it uses and what uses it, one to three hops (the *Hops* list).
+- The search box finds declarations by name, modules by name and words of the docstrings.
 - *Blueprint Summary* and *Project Stats* ({ref "blueprint-stats"}[Project Stats]) as on a Verso
-  blueprint. The headline card needs the solution's environment, which the generator does not load:
-  a project with a Comparator challenge shows it as not compared.
+  blueprint. A project with a Comparator challenge gets the headline card compared as on a Verso
+  blueprint (generating then takes longer: the solution is loaded from the build); without a
+  challenge there is no card, and when the comparison cannot be made the card says why.
 - The `lean:` links open the declaration in the editor, the toolbar's `Lean` button lists the
   page's declarations, and {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
 
