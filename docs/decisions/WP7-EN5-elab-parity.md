@@ -133,3 +133,20 @@ uneven (one-minute average in brackets); the pair ratio is the median of lean k 
 
 Diagnostics: the same positions as `lean` in every run (ZetaAppendix 16 errors). Worker RSS after:
 Wiener 3.09 GB (lean 2.30), ZetaAppendix 4.00 GB (lean 2.87), Erdos392 4.58 GB (lean 4.10).
+
+## Campaign 2 (2026-11-12, after the reboot; raw runs in `docs/research/round7/en5/`)
+
+Same method; "before" `ae46c73d`, "after" this branch at `3f8877e4` (main `bfbf3a99` merged). Load
+range over the ten runs of each file in the last column.
+
+| File | lean | engine before | ratio (pairs) | lean | engine after | ratio (pairs) | user + sys after | load |
+|---|---|---|---|---|---|---|---|---|
+| Wiener | 9.46 s | 28.27 s | 2.99 (2.94) | 9.85 s | 12.31 s | 1.25 (1.10) | 1.17 | 3.2-8.9 |
+| ZetaAppendix | 18.44 s | 58.16 s | 3.15 (3.22) | 21.49 s | 21.31 s | 0.99 (0.98) | 0.91 | 2.5-9.3 |
+| Erdos392 | 22.13 s | 49.94 s | 2.26 (2.24) | 21.84 s | 26.95 s | 1.23 (1.23) | 1.17 | 8.5-20.9 |
+
+Diagnostics at the same positions as `lean` in every run (ZetaAppendix 16 errors, the others
+none). Peak RSS after: Wiener 3.09 GB (lean 2.30), ZetaAppendix 4.01 GB (2.86), Erdos392 4.58 GB
+(4.10): EN7's subject. `lean`'s own system time on ZetaAppendix varied from 51 s to 97 s between the
+two campaigns at similar load, so the 0.99 there is partly a slow `lean`; campaign 1's pair ratio
+(1.15) is the more cautious reading.
