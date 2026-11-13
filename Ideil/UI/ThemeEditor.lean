@@ -94,6 +94,7 @@ def draw (scr : Screen) (s : State) (l : Layout)
   scr := drawList scr s rg
   scr := drawCard scr s rg
   scr := drawPreview scr s rg
+  scr := drawOther scr s rg
   scr := drawProbe scr s rg
   scr := drawTray scr s rg
   scr := drawHint scr s rg
@@ -126,7 +127,9 @@ def clickable (s : State) (col row : Nat) : Bool :=
     let lrow := s.listRowAt rg col row s.hoverPt l
     if rg.toolbar.contains col row then
       let dx := col - rg.toolbar.x
-      (tools rg.toolbar.w).any fun (x, label, _) => x ≤ dx && dx < x + label.length
+      (tools rg.toolbar.w).any (fun (x, label, _) => x ≤ dx && dx < x + label.length) ||
+        (headerCtls s rg.toolbar.w).any fun (x, w, c) =>
+          x ≤ dx && dx < x + w && c != .mode (shownMode s)
     else if rg.pages.contains col row then
       let dx := col - rg.pages.x
       (pills s rg.pages.w).any fun (x, w, _) => x ≤ dx && dx < x + w
@@ -135,8 +138,10 @@ def clickable (s : State) (col row : Nat) : Bool :=
         ((rows s.cur.themeEd.page)[listTop s rg + (lrow - rg.list.y)]? >>= (·.sel?)).isSome
     else if rg.tray.contains col row then
       let dx := col - rg.tray.x
-      (chips rg.tray.w).any fun (r, x, sd) =>
-        r == row - rg.tray.y && x ≤ dx && dx < x + sd.label.length + 3
+      (chips rg.tray.w).any (fun (r, x, sd) =>
+        r == row - rg.tray.y && x ≤ dx && dx < x + sd.label.length + 3) ||
+      (pairCtl rg.tray.w).any fun (x, label) =>
+        row - rg.tray.y == 2 && x ≤ dx && dx < x + label.length
     else false
 
 end ThemeEditor

@@ -7,9 +7,10 @@ import Ideil.UI.ThemeEditor.Card
 /-!
 # The theme designer's header
 
-Two rows. The toolbar: Undo, Redo, Cancel, Save, the theme's name with `● edited`, its mode, and
-"N seeds · N overrides · N ✗"; below 100 columns Undo, Redo and Cancel go (their keys `z`, `Z`
-stay) and the counts shorten. The page pills: `1 Palette` … `9 Check`, each with `●N` (slots the
+Two rows. The toolbar: Undo, Redo, Cancel, Save, the theme's name with `● edited`, the Mode switch
+`Dark|Light` (the shown mode marked; a press on the other side switches, `m`), Follow macOS (the
+GUI; `M`) and "N seeds · N overrides · N ✗"; below 100 columns Undo, Redo, Cancel and Follow macOS
+go (their keys `z`, `Z`, `M` stay) and the counts shorten. The page pills: `1 Palette` … `9 Check`, each with `●N` (slots the
 last edit changed on that page) and `✗N` (contrast problems on that page; `…` while the scenes are
 measured): full labels from 94 columns, short ones from 70, and `◂ Syntax 3/9 ▸` below.
 -/
@@ -97,15 +98,28 @@ def pills (s : State) (w : Nat)
     x := x + t.length + 1
   return out
 
-/-- The toolbar's text after the buttons: name, `● edited`, mode and counts (`fs?`: the failing
-pairs, `none` while the scenes are measured), then `termMark` when some figure is measured with
-the terminal's answered colours. -/
-def toolbarInfo (s : State) (w : Nat)
-    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) : String :=
+/-- A control of the toolbar's text: the Mode switch's two sides, Follow macOS. -/
+inductive HeaderCtl
+  /-- The Mode switch's side for mode `m`. -/
+  | mode (m : ThemeMode)
+  /-- Follow macOS (the GUI only). -/
+  | follow
+deriving BEq, Repr, Inhabited
+
+/-- The mode the designer shows (`State.themeEdMode`). -/
+def shownMode (s : State) : ThemeMode := s.themeEdMode
+
+/-- The toolbar's text after the buttons, in parts, each with the control it is (`none`: text):
+name and `● edited`, the Mode switch `Dark|Light`, Follow macOS (`●` when on; from 100 columns,
+in the GUI, which reads the system's appearance), and the counts (`fs?`: the failing pairs,
+`none` while the scenes are measured), then `termMark` when some figure is measured with the
+terminal's answered colours. -/
+def toolbarParts (s : State) (w : Nat)
+    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) :
+    Array (String × Option HeaderCtl) :=
   let sp := s.themeSpec
   let edited := s.cur.themeEd.undo.size > 0 || sp.name.endsWith " (edited)"
   let name := if sp.name.endsWith " (edited)" then (sp.name.dropEnd 9).toString else sp.name
-  let mode := if modeOf sp == .light then "Light" else "Dark"
   let r? := s.cur.themeEd.recipe?
   let seeds := Seed.all.size
   let overrides := (r?.map fun r => r.overrideCount r.mode).getD 0
@@ -114,8 +128,31 @@ def toolbarInfo (s : State) (w : Nat)
     | some fs => toString fs.size
   let counts := if w ≥ 100 then s!"{seeds} seeds · {overrides} overrides · {bad} ✗" else s!"{bad} ✗"
   let viaTerm := (renditionTerm s).isSome && (cache? s).any (·.termMeasured)
-  s!"{name}{if edited then " ● edited" else ""}   Mode {mode}   {counts}" ++
-    (if viaTerm then s!" · {termMark}" else "")
+  let follow := if s.isGui && w ≥ 100 then
+    #[("   ", none), (s!"{if s.themeFollow.on then "●" else "○"} Follow macOS", some .follow)]
+    else #[]
+  #[(s!"{name}{if edited then " ● edited" else ""}   Mode ", none), ("Dark", some (.mode .dark)),
+    ("|", none), ("Light", some (.mode .light))] ++ follow ++
+  #[(s!"   {counts}" ++ (if viaTerm then s!" · {termMark}" else ""), none)]
+
+/-- The toolbar's text after the buttons (`toolbarParts` joined). -/
+def toolbarInfo (s : State) (w : Nat)
+    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) : String :=
+  String.join ((toolbarParts s w fs?).toList.map (·.1))
+
+/-- Where the toolbar's text starts in the toolbar row of `w` cells: after the buttons. -/
+def infoX (w : Nat) : Nat := ((tools w).back?.map fun (x, l, _) => x + l.length + 2).getD 1
+
+/-- The toolbar's controls in a row of `w` cells: (x offset, width, control). -/
+def headerCtls (s : State) (w : Nat)
+    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) :
+    Array (Nat × Nat × HeaderCtl) := Id.run do
+  let mut x := infoX w
+  let mut out := #[]
+  for (t, c?) in toolbarParts s w fs? do
+    if let some c := c? then out := out.push (x, t.length, c)
+    x := x + t.length
+  return out
 
 /-- Draw the two header rows. -/
 def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
@@ -130,9 +167,16 @@ def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
     for (x, label, _) in ts do
       scr := scr.putStr t.y (t.x + x) label { th.accent with bg := th.editor.bg, bold := true }
         (t.w - min t.w x)
-    let ix := ((ts.back?.map fun (x, l, _) => x + l.length + 2)).getD 1
-    scr := scr.putStr t.y (t.x + ix) (toolbarInfo s t.w fs?) { th.dim with bg := th.editor.bg }
-      (t.w - min t.w ix)
+    let mut ix := infoX t.w
+    let mode := shownMode s
+    for (txt, c?) in toolbarParts s t.w fs? do
+      let st : Style := match c? with
+        | some (.mode m) => if m == mode then th.popupSel else { th.dim with bg := th.editor.bg }
+        | some .follow => if s.themeFollow.on then { th.accent with bg := th.editor.bg, bold := true }
+          else { th.dim with bg := th.editor.bg }
+        | none => { th.dim with bg := th.editor.bg }
+      scr := scr.putStr t.y (t.x + ix) txt st (t.w - min t.w ix)
+      ix := ix + txt.length
   let p := rg.pages
   if !p.isEmpty then
     scr := scr.fill p.y p.x p.w { ch := ' ', style := th.editor }

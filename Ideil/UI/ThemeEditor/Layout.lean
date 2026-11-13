@@ -17,6 +17,11 @@ underneath, the tray (seeds and the ladder) along the bottom and the hint row un
 - **Narrow**: the preview is hidden and the list fills the body; `v` swaps the list for the preview
   at the whole width, keeping the probe line and the tray.
 
+- **Pair** (`P`): the preview splits into two of the same size, the dark mode's on the left and
+  the light mode's on the right; `preview` is the shown mode's (pointing, the probe line and the
+  reach stay on it), `other` the other mode's. A preview narrower than twice `pairMinW` shows one
+  mode.
+
 The row counts are the ones `Scene.DesignerFrame` derives the GUI's reference preview from (a test
 keeps the two equal).
 -/
@@ -67,46 +72,79 @@ structure Regions where
   hint : Rect
   /-- Whether list and preview are side by side. -/
   wide : Bool
+  /-- The Pair view's second preview (the other mode's), beside `preview`; empty without it. -/
+  other : Rect := {}
 deriving Repr, BEq, Inhabited
+
+/-- The smallest preview of the Pair view, in cells per mode; a narrower preview shows one mode. -/
+def pairMinW : Nat := 24
+
+/-- The Pair view's two previews in the preview rectangle `r`: the dark mode's on the left, the
+light mode's on the right, one cell apart, of the same size; `none` when `r` is too narrow. -/
+def pairRects (r : Rect) : Option (Rect × Rect) :=
+  let hw := (r.w - min r.w 1) / 2
+  if hw < pairMinW then none else
+  some (⟨r.x, r.y, hw, r.h⟩, ⟨r.x + hw + 1, r.y, hw, r.h⟩)
 
 /-- The regions of the area `a`. `cellW?` is the GUI's cell width in hundredths of a point (the
 points rule of the wide arrangement); `swapped` is `v`. -/
-def regions (a : Rect) (cellW? : Option Nat) (swapped : Bool) : Regions :=
-  let frame := headerRows + trayRows + hintRows + probeRows
-  let side := listCols + 1
-  let pw := a.w - min a.w side
-  let ph := a.h - min a.h frame
-  let ptOk := match cellW? with
-    | some cw => pw * cw / 100 ≥ previewMinPt
-    | none => true
-  let wide := pw ≥ previewMinW && ph ≥ previewMinH && ptOk
-  let base : Regions :=
-    { area := a, toolbar := {}, pages := {}, list := {}, divider := {}, preview := {}, probe := {},
-      tray := {}, hint := {}, wide }
-  -- too short for the frame: the list alone
-  if a.h < frame + 1 then { base with list := a } else
-  let toolbar : Rect := ⟨a.x, a.y, a.w, 1⟩
-  let pages : Rect := ⟨a.x, a.y + 1, a.w, 1⟩
-  let bodyY := a.y + headerRows
-  let tray : Rect := ⟨a.x, a.y + a.h - hintRows - trayRows, a.w, trayRows⟩
-  let hint : Rect := ⟨a.x, a.y + a.h - 1, a.w, 1⟩
-  let bodyH := a.h - headerRows - trayRows - hintRows
-  let full : Regions :=
-    { base with toolbar, pages, tray, hint, preview := ⟨a.x, bodyY, a.w, bodyH - 1⟩,
-                probe := ⟨a.x, bodyY + bodyH - 1, a.w, 1⟩ }
-  if swapped then full else
-  if !wide then { full with list := ⟨a.x, bodyY, a.w, bodyH⟩, preview := {}, probe := {} } else
-  { full with list := ⟨a.x, bodyY, listCols, bodyH⟩, divider := ⟨a.x + listCols, bodyY, 1, bodyH⟩,
-              preview := ⟨a.x + side, bodyY, pw, bodyH - 1⟩,
-              probe := ⟨a.x + side, bodyY + bodyH - 1, pw, 1⟩ }
+def regions (a : Rect) (cellW? : Option Nat) (swapped : Bool) (pair? : Option ThemeRules.ThemeMode := none) :
+    Regions :=
+  let rg := regions.single a cellW? swapped
+  match pair?, pairRects rg.preview with
+  | some m, some (d, l) =>
+    if m == .dark then { rg with preview := d, other := l } else { rg with preview := l, other := d }
+  | _, _ => rg
+where
+  /-- The regions with one preview. -/
+  single (a : Rect) (cellW? : Option Nat) (swapped : Bool) : Regions :=
+    let frame := headerRows + trayRows + hintRows + probeRows
+    let side := listCols + 1
+    let pw := a.w - min a.w side
+    let ph := a.h - min a.h frame
+    let ptOk := match cellW? with
+      | some cw => pw * cw / 100 ≥ previewMinPt
+      | none => true
+    let wide := pw ≥ previewMinW && ph ≥ previewMinH && ptOk
+    let base : Regions :=
+      { area := a, toolbar := {}, pages := {}, list := {}, divider := {}, preview := {}, probe := {},
+        tray := {}, hint := {}, wide }
+    -- too short for the frame: the list alone
+    if a.h < frame + 1 then { base with list := a } else
+    let toolbar : Rect := ⟨a.x, a.y, a.w, 1⟩
+    let pages : Rect := ⟨a.x, a.y + 1, a.w, 1⟩
+    let bodyY := a.y + headerRows
+    let tray : Rect := ⟨a.x, a.y + a.h - hintRows - trayRows, a.w, trayRows⟩
+    let hint : Rect := ⟨a.x, a.y + a.h - 1, a.w, 1⟩
+    let bodyH := a.h - headerRows - trayRows - hintRows
+    let full : Regions :=
+      { base with toolbar, pages, tray, hint, preview := ⟨a.x, bodyY, a.w, bodyH - 1⟩,
+                  probe := ⟨a.x, bodyY + bodyH - 1, a.w, 1⟩ }
+    if swapped then full else
+    if !wide then { full with list := ⟨a.x, bodyY, a.w, bodyH⟩, preview := {}, probe := {} } else
+    { full with list := ⟨a.x, bodyY, listCols, bodyH⟩, divider := ⟨a.x + listCols, bodyY, 1, bodyH⟩,
+                preview := ⟨a.x + side, bodyY, pw, bodyH - 1⟩,
+                probe := ⟨a.x + side, bodyY + bodyH - 1, pw, 1⟩ }
 
 end ThemeEditor
 
 namespace State
 
-/-- The theme designer's regions on the active tab (its area, the GUI's cell width, `v`). -/
+/-- The mode the theme designer shows, for its layout: its recipe's while that is the theme in
+use's, else the theme's by its editor background. -/
+def themeEdMode (s : State) : ThemeRules.ThemeMode :=
+  let te := s.cur.themeEd
+  match te.recipe? with
+  | some r => if te.recipeFor == ThemePreview.specHash s.themeSpec then r.mode
+    else ThemeRecipe.modeOfSpec s.themeSpec
+  | none => ThemeRecipe.modeOfSpec s.themeSpec
+
+/-- The theme designer's regions on the active tab (its area, the GUI's cell width, `v`, the Pair
+view in the shown mode). -/
 def themeRegions (s : State) (l : Layout := layout s) : ThemeEditor.Regions :=
-  ThemeEditor.regions (ThemeEditor.area l) (s.pxGeom.map (·.cellW)) s.cur.themeEd.swapped
+  let te := s.cur.themeEd
+  ThemeEditor.regions (ThemeEditor.area l) (s.pxGeom.map (·.cellW)) te.swapped
+    (if te.pairView then some s.themeEdMode else none)
 
 /-- The front end the state runs in: the GUI with its pixel chrome, the GUI drawn in cells, or the
 terminal. -/

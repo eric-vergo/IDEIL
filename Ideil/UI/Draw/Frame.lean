@@ -41,7 +41,7 @@ rested. -/
 def frame (s : State) (l : Layout := layout s) : Screen :=
   let scr := render s s.cols s.rows
   if s.pxGeom.isNone then scr else
-  let scr := PxFrame.screen s scr l (designerEmbed s l).toArray
+  let scr := PxFrame.screen s scr l (designerEmbeds s l)
   if s.nowMs ≥ s.hoverSince + PxTargets.tooltipDelay then
     { scr with chrome := scr.chrome ++ PxTargets.tooltipOps s l } else scr
 

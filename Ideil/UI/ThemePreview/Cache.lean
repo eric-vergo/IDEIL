@@ -161,9 +161,9 @@ structure Cache where
 /-- The Pair view's second preview: the visible scene themed with the other mode, drawn at the
 same size. -/
 structure OtherView where
-  /-- What it was made from: the other mode's spec digest mixed with the scene, size and front
-  end. -/
-  key : UInt64
+  /-- What it was made from: the other mode's spec digest (`Key.spec`), the scene, its size and
+  the front end. -/
+  key : Key
   /-- Its mode. -/
   mode : ThemeRules.ThemeMode
   /-- The frame as its front end draws it (palette-relative colours kept). -/

@@ -22,6 +22,9 @@ Keys with the designer focused (before the key map, which never sees them):
   the target), `a` fix every failing pair on the page the same way;
 - `z` / `Z` undo / redo, `s` / `S` next / previous scene, `Ctrl-S` save;
 - `c`: the colour-blindness view, not available yet;
+- `m`: the Mode switch, the other mode shown and edited, live (generated from this one the first
+  time); `o` generates the other mode again from this one; `M` follows the macOS appearance with
+  this pair, or stops; `P` the Pair view, the scene in both modes side by side;
 - `i` / `u` toggle italic / underline, `d` / `D` the foreground / background to the default colour.
 
 The mouse: a press on a toolbar button runs it, on a page pill shows the page, on a row selects it
@@ -517,6 +520,10 @@ def themeEditorKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd
       | 's' => pure' (s.stepScene 1)
       | 'S' => pure' (s.stepScene (-1))
       | 'c' => pure' (s.hintMsg "c: the colour-blindness view is not available yet")
+      | 'm' => some s.switchMode
+      | 'M' => some s.toggleFollow
+      | 'o' => some s.generateOther
+      | 'P' => some s.togglePair
       | 'i' => some (s.toggleSlotFlag 1)
       | 'u' => some (s.toggleSlotFlag 2)
       | 'd' | 'D' =>
@@ -621,7 +628,12 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
     | some (_, _, .redo) => let (s, c) := s.redoTheme; (s, pre ++ c)
     | some (_, _, .cancel) => let (s, c) := s.cancelTheme; (s, pre ++ c)
     | some (_, _, .save) => let (s, c) := s.saveThemeEd; (s, pre ++ c)
-    | none => (s, pre)
+    | none =>
+      match (headerCtls s rg.toolbar.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
+      | some (_, _, .mode md) =>
+        if md == shownMode s then (s, pre) else let (s, c) := s.switchMode; (s, pre ++ c)
+      | some (_, _, .follow) => let (s, c) := s.toggleFollow; (s, pre ++ c)
+      | none => (s, pre)
   else if rg.pages.contains m.col m.row then
     let dx := m.col - rg.pages.x
     match (pills s rg.pages.w).find? fun (x, w, _) => x ≤ dx && dx < x + w with
@@ -648,7 +660,12 @@ def themeEditorPress (s : State) (m : Mouse) (pre : Array Cmd) : State × Array 
       r == row && x ≤ dx && dx < x + sd.label.length + 3
     match hit with
     | some (_, _, sd) => (s.select (.seed sd), pre)
-    | none => (s, pre)
+    | none =>
+      match pairCtl rg.tray.w with
+      | some (px, label) =>
+        if row == 2 && px ≤ dx && dx < px + label.length then
+          let (s, c) := s.togglePair; (s, pre ++ c) else (s, pre)
+      | none => (s, pre)
   else (s, pre)
 
 /-- The mouse on the theme designer tab; `none` elsewhere. -/

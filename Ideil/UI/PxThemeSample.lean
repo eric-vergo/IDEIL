@@ -89,10 +89,17 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   -- the probe line
   if !rg.probe.isEmpty then
     let b := G.pt rg.probe
-    let t := probeText s l
+    let (pr, o?) := probeRects rg
+    let pb := G.pt pr
+    let t := probeLineIn s rg (probeText s l)
     out := out ++ #[.rect b.x b.y b.w b.h th.editor.bg,
-      .text (b.x + 6) (PxThemeEd.mid s b 12) (m.ellipsize 12 400 t (b.w - min b.w 12)) 12
+      .text (pb.x + 6) (PxThemeEd.mid s pb 12) (m.ellipsize 12 400 t (pb.w - min pb.w 12)) 12
         (s.theme.fgOr .sidebarFg th.editor.fg)]
+    -- the Pair view: the other preview's caption under it
+    if let some o := o? then
+      let ob := G.pt o
+      out := out.push (.text (ob.x + 6) (PxThemeEd.mid s ob 12)
+        (m.ellipsize 12 400 (otherCaption s) (ob.w - min ob.w 12)) 12 th.dim.fg)
   let some c := cache? s | return out
   let some p := previewPt? s l | return out
   if !c.inPoints || c.frame.cols == 0 then return out
