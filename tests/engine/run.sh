@@ -46,6 +46,7 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # roun
   for m in hover goals2 goals2spans def refs complete actions; do lanes+=("feat:$m"); done
   lanes+=(rename hovergoal symbols tokens status scratch misc lakeproj nested rok oldtc overflow watchdog)
   lanes+=(beam436 oldtclsp oldtc48)  # EN2: the external engine on lean-beam and on older toolchains
+  lanes+=(oldtc43)  # EN3: a server that lacks a request (4.3.0 has no rename)
   for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
   python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,beam436,oldtclsp,oldtc48,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
   lanes+=(post)  # the checks on other lanes' outputs, after them
@@ -585,6 +586,61 @@ if lane oldtc48; then
   probe_lane oldtc48 oldtc48 Oldtc48/Basic.lean --route plain --diag "9:20 error type mismatch" --goal 5:2 --want "0 < double n"
 fi
 # EN2 end
+# EN3 begin
+# The external engine's navigation requests against real servers (LeanTests/ExternalNav.lean), on both
+# routes: lean-beam on the 4.36 fixture, plain `lean --server` on 4.34.1 and 4.8.0, and 4.3.0 (made from
+# the 4.8.0 fixture), whose server has no rename: hover, definition, references (other files included:
+# the copy is built first, as the server reads the other files' uses from their `.ilean`), completion,
+# rename, semantic tokens, code actions; on Beam also the removed goals, `Try exact? here` through
+# `runAt` and the scratchpad; on the plain route the scratchpad's and the goals' fallbacks. A fixture
+# whose toolchain is not installed is skipped with its name.
+# nav_rows <name> <file>: count the probe's PASS / FAIL lines; print the failures.
+nav_rows() {
+  local p f; p=$(grep -c '^PASS ' "$2"); f=$(grep -c '^FAIL ' "$2")
+  pass=$((pass + p)); fail=$((fail + f)); grep '^FAIL ' "$2"
+  if ! grep -q '^external-nav: ' "$2"; then fail=$((fail + 1)); echo "FAIL $1: no result line"; tail -5 "$2" | sed 's/^/    /'; fi
+}
+# nav_copy <lane> <fixture dir> [toolchain]: a built copy of the fixture in $out/<lane>-nav (its own
+# toolchain's lake, by full path; a module with errors may fail to build); prints the copy's path, or
+# nothing when the toolchain is not installed.
+nav_copy() {
+  local d="$out/$1-nav" tc
+  rm -rf "$d"; cp -R "$2" "$d"; [ -n "${3:-}" ] && printf '%s\n' "$3" >"$d/lean-toolchain"
+  tc="$(ideil_toolchain_dir "$(cat "$d/lean-toolchain")")" || { echo "SKIP $1 ($(cat "$d/lean-toolchain") not installed)" >&2; return 1; }
+  (cd "$d" && "$tc/bin/lake" build >"$out/$1-nav-build.log" 2>&1) || true
+  echo "$d"
+}
+if lane beam436 && d="$(nav_copy beam436 "$root/tests/fixtures/beam436")"; then
+  printf 'import Beam436.Basic\n\ntheorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  sorry\n' >"$d/Beam436/Nav.lean"
+  "$tbin" --external-nav "$d/Beam436/Uses.lean" --hover 11:34 "Twice a natural number" --def 11:34 Basic.lean:5 \
+    --refs 11:34 3 Basic.lean --complete "#check dou" double --rename 11:5 quad 1 --tokens \
+    --actions 9:7 "Try exact? here" --goals-removed 6:2 --scratch "#eval double 2" 4 >"$out/beam436.nav" 2>&1
+  nav_rows beam436-nav "$out/beam436.nav"
+  "$tbin" --external-nav "$d/Beam436/Nav.lean" --exact 3:2 "Try this: exact" >"$out/beam436-exact.nav" 2>&1
+  nav_rows beam436-exact "$out/beam436-exact.nav"
+fi
+if lane oldtclsp && d="$(nav_copy oldtclsp "$root/tests/fixtures/oldtc")"; then
+  printf 'import Oldtc.Outline\n\ntheorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n\ndef p : Oldtc.Pair := ⟨1, 2⟩\n\ndef q : Nat := p.fst\n' >"$d/Oldtc/Nav.lean"
+  "$tbin" --external-nav "$d/Oldtc/Nav.lean" --hover 5:14 "Pair" --def 5:14 Outline.lean:4 --refs 5:14 2 Outline.lean \
+    --complete "#check Oldtc.pair_" pair_fst --rename 5:4 p2 2 --tokens --actions 3:8 "Try this" \
+    --no-goals 3:2 --no-scratch >"$out/oldtclsp.nav" 2>&1
+  nav_rows oldtclsp-nav "$out/oldtclsp.nav"
+fi
+for l in oldtc48 oldtc43; do
+  lane "$l" || continue
+  tc=""; [ "$l" = oldtc43 ] && tc="leanprover/lean4:v4.3.0"
+  d="$(nav_copy "$l" "$root/tests/fixtures/oldtc48" $tc)" || continue
+  printf 'theorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n' >"$d/Oldtc48/Nav.lean"
+  ren=(--rename 2:5 twice 3); [ "$l" = oldtc43 ] && ren=(--lacks-rename 2:5)
+  "$tbin" --external-nav "$d/Oldtc48/Basic.lean" --hover 4:48 "double" --def 4:48 Basic.lean:2 --refs 4:48 2 Basic.lean \
+    --complete "#check dou" double "${ren[@]}" --tokens --no-goals 5:2 --no-scratch >"$out/$l.nav" 2>&1
+  nav_rows "$l-nav" "$out/$l.nav"
+  if [ "$l" = oldtc48 ]; then
+    "$tbin" --external-nav "$d/Oldtc48/Nav.lean" --actions 1:8 "Try this" >"$out/$l-actions.nav" 2>&1
+    nav_rows "$l-actions" "$out/$l-actions.nav"
+  fi
+done
+# EN3 end
 if lane lakeproj; then
 # control: the same file outside the package cannot import Lakeproj.A
 mkdir -p "$out/noproj"; cp "$proj/Lakeproj/B.lean" "$out/noproj/B.lean"

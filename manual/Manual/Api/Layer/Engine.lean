@@ -18,6 +18,8 @@ import Manual.Api.Ideil.Engine.Embedded.Spans
 import Manual.Api.Ideil.Engine.Embedded.Status
 import Manual.Api.Ideil.Engine.Embedded.Tokens
 import Manual.Api.Ideil.Engine.External
+import Manual.Api.Ideil.Engine.External.Limits
+import Manual.Api.Ideil.Engine.External.Nav
 import Manual.Api.Ideil.Engine.Pool
 import Manual.Api.Ideil.Engine.Protocol
 import Manual.Api.Ideil.Engine.SrcPath
@@ -63,6 +65,10 @@ module's docstring:
 * {ref "api-Ideil.Engine.Embedded.Tokens"}[`Ideil.Engine.Embedded.Tokens`] — Embedded engine:
   semantic tokens
 * {ref "api-Ideil.Engine.External"}[`Ideil.Engine.External`] — External engine
+* {ref "api-Ideil.Engine.External.Limits"}[`Ideil.Engine.External.Limits`] — What the external
+  engine cannot answer, and how it says so
+* {ref "api-Ideil.Engine.External.Nav"}[`Ideil.Engine.External.Nav`] — Navigation and completion
+  over Lean's language server
 * {ref "api-Ideil.Engine.Pool"}[`Ideil.Engine.Pool`] — Document pool
 * {ref "api-Ideil.Engine.Protocol"}[`Ideil.Engine.Protocol`] — Worker protocol
 * {ref "api-Ideil.Engine.SrcPath"}[`Ideil.Engine.SrcPath`] — Module → source file
@@ -97,6 +103,10 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Engine.Embedded.Tokens}
 
 {include 1 Manual.Api.Ideil.Engine.External}
+
+{include 1 Manual.Api.Ideil.Engine.External.Limits}
+
+{include 1 Manual.Api.Ideil.Engine.External.Nav}
 
 {include 1 Manual.Api.Ideil.Engine.Pool}
 

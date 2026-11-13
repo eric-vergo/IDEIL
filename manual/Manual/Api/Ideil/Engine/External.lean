@@ -53,6 +53,8 @@ tag := "api-Ideil.Engine.External-defs"
 
 {apiDecl Ideil.Engine.External.contentModified}
 
+{apiDecl Ideil.Engine.External.methodNotFound}
+
 {apiDecl Ideil.Engine.External.currentDoc?}
 
 {apiDecl Ideil.Engine.External.modifyDoc}

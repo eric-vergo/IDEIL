@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme a3_find a3_web d1_help docs_button point_layout"
+FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme a3_find a3_web d1_help docs_button point_layout nav_external"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -375,6 +375,27 @@ point_layout)  # the point-first layout by mouse: a narrow window, who gives way
 # groups; the snap of the side bar's sash)
 rPL="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_INFOVIEW_AUTO=off" bash scripts/gui-drive.sh tests/gui/point_layout_mouse.txt tests/fixtures/ok.lean tests/fixtures/nav.lean)" && ! echo "$rPL" | grep -q "^shot missing" && res="$res"$'\n'"$rPL" || { echo "$rPL"; echo "gui-smoke: FAIL (tests/gui/point_layout_mouse.txt)"; exit 1; }
 # FE9 end
+;;
+nav_external)  # navigation over the external engine, on both routes
+# EN3 begin: tests/gui/nav_external_beam.txt on a built copy of tests/fixtures/beam436 (lean-beam's server) and
+# tests/gui/nav_external_plain.txt on one of tests/fixtures/oldtc (4.34.1's plain `lean --server`), each step checked by
+# `expect`: hover, Go to Definition and Back, Find All References with the other file's uses, quick fixes, completion;
+# a fixture whose toolchain is not installed is skipped with its name
+for nv in beam plain; do
+  if [ "$nv" = beam ]; then nfx=beam436; nsub=Beam436; else nfx=oldtc; nsub=Oldtc; fi
+  ntc="$(cat "tests/fixtures/$nfx/lean-toolchain")"
+  ntd="$(ideil_toolchain_dir "$ntc")" || { echo "gui-smoke: nav_external_$nv SKIP ($ntc not installed)"; continue; }
+  wNv="$(mktemp -d /tmp/ideil-nav-external.XXXXXX)"; cp -R "tests/fixtures/$nfx" "$wNv/proj"
+  nfile="tests/fixtures/beam436/Beam436/Uses.lean"
+  if [ "$nv" = plain ]; then
+    nfile="$wNv/Nav.lean"
+    printf 'import Oldtc.Outline\n\ntheorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n\ndef p : Oldtc.Pair := ⟨1, 2⟩\n\ndef q : Nat := p.fst\n' >"$nfile"
+  fi
+  (cd "$wNv/proj" && "$ntd/bin/lake" build >"$wNv/build.log" 2>&1) || true  # the other files' uses come from their .ilean
+  rNv="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wNv/proj/$nsub" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh "tests/gui/nav_external_$nv.txt" "$nfile")" && ! echo "$rNv" | grep -q "^shot missing" && res="$res"$'\n'"$rNv" || { echo "$rNv"; echo "gui-smoke: FAIL (tests/gui/nav_external_$nv.txt)"; rm -rf "$wNv"; exit 1; }
+  rm -rf "$wNv"
+done
+# EN3 end
 ;;
 t1b_*)  # WP5-T1b: one behaviour-asserting flow of tests/gui/t1b.sh (each check is an `expect` step)
 rT1b="$(bash tests/gui/t1b.sh "$out" "${1#t1b_}")" && res="$rT1b" || { echo "$rT1b" | tail -20; echo "gui-smoke: FAIL (tests/gui/t1b.sh ${1#t1b_})"; exit 1; }

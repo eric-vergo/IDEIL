@@ -39,7 +39,8 @@ cards at the points.
 ## Main definitions
 
 * `Points.Input`, `Points.Panes`, `Points.Split`: the sizes in, the panes out.
-* `Points.row`, `Points.groups`, `Points.column`: the three split views, laid out (`laidOut`).
+* `Points.row`, `Points.groups`, `Points.column`: the three split views, laid out
+  (`SplitView.laidOut`).
 * `Points.panes`: every pane in points; `Points.cells`: the cell `Layout` of the panes.
 * `Points.sideSash`, `Points.infoSash`, `Points.splitSash`: the sash indexes of a drag.
 
@@ -137,15 +138,6 @@ def editorMin (i : Input) : Nat :=
   let groups := if i.split == .one then 1 else 2
   max Part.editorMinW (groups * Part.editorMinW + borders i.infoShown)
 
-/-- A fixed view of `w` points, shown or not (an activity bar, a gap). -/
-def fixedItem (w : Nat) (shown : Bool := true) : Item :=
-  if shown then { view := Part.activityBar w, size := w }
-  else { view := Part.activityBar w, visible := false, cachedSize := some w }
-
-/-- A view of `size` points, or hidden with `size` as the size it comes back at. -/
-def item (v : View) (size : Nat) (shown : Bool) : Item :=
-  if shown then { view := v, size } else { view := v, visible := false, cachedSize := some size }
-
 /-- The root row as the last layout left it (the editor part takes what the others leave, at
 least its minimum), before it is laid out at `i.winW`. -/
 def rowOf (i : Input) : SplitView :=
@@ -159,20 +151,6 @@ def rowOf (i : Input) : SplitView :=
     fixedItem VsM.gap]
   { items, size := (items.map (·.size)).sum }
 
-/-- `sv` laid out in a container of `size` (Code-OSS `layout`: no view is hidden; below the
-minimums the views overflow). When `sv` is that size already, its views add up to it, each shown
-view is within its limits and the saved proportions are the sizes, `SplitView.layout` has nothing
-to hand out and clamps nothing, so `sv` is the answer as it stands. That is every layout in which
-no pane has to give way, and `layout` is run many times a frame. -/
-def laidOut (sv : SplitView) (size : Nat) : SplitView :=
-  let within (it : Item) : Bool :=
-    !it.visible || (it.view.minimumSize ≤ it.size && it.view.maximumSize.all (it.size ≤ ·))
-  let saved := match sv.proportions with
-    | none => true
-    | some ps => ps == sv.items.map fun it => some it.size
-  if sv.size == size && sv.contentSize == size && saved && sv.items.all within then sv
-  else sv.layout size
-
 /-- The root row laid out at the window's width. -/
 def row (i : Input) : SplitView := laidOut (rowOf i) i.winW
 
@@ -184,8 +162,7 @@ def groupRoom (i : Input) (editor : Nat) : Nat := editor - min editor (borders i
 
 /-- The editor groups' split view with saved proportions `(l, r)`, before it is laid out. -/
 def groupsOf (l r : Nat) : SplitView :=
-  { items := [{ view := Part.editorGroup, size := l }, { view := Part.editorGroup, size := r }],
-    size := l + r, proportionalLayout := true, proportions := some [some l, some r] }
+  proportionalOf [(Part.editorGroup, l), (Part.editorGroup, r)]
 
 /-- The saved proportions of `sp` in a room of `room` points (`none`: one group). -/
 def proportionsOf (sp : Split) (room : Nat) : Option (Nat × Nat) :=

@@ -6,6 +6,7 @@ import Ideil.UI.BuildPanel
 import Ideil.Term.Width
 import Ideil.Core.Text
 import Ideil.UI.Layout.Px
+import Ideil.UI.Layout.SplitView
 
 /-!
 # Layout
@@ -28,7 +29,9 @@ With pixel chrome the cell layout is derived from the panes' points instead
 At 80x24 with one document and the sidebar and infoview off the geometry is
 `text = ⟨6, 0, 74, 22⟩`, message row 22, status row 23, which the terminal tests pin.
 When space runs out the panes collapse in the order panel (fewer than 12 rows), sidebar
-(fewer than 100 columns), infoview (fewer than `infoWidth + 17` columns).
+(fewer than 100 columns), infoview (fewer than `infoWidth + 17` columns). The panes that are shown
+are laid out by the same split views as the GUI's, in cells (`cellRow`, `cellGroups`,
+`cellColumn`; `Ideil/UI/Layout/SplitView.lean`).
 
 ## References
 
@@ -275,11 +278,6 @@ def splitMinCols : Nat := 80
 /-- Each group keeps at least this many columns. -/
 def splitMinGroup : Nat := 30
 
-/-- The right group's width (border column included) in an editor `ew` wide for the
-preference `want` (0: half), clamped to `[30, ew - 30]`. -/
-def splitRightWidth (want ew : Nat) : Nat :=
-  if want == 0 then ew / 2 else max splitMinGroup (min want (ew - min ew splitMinGroup))
-
 /-- Whether the infoview fits next to the editor in `cols` columns. -/
 def infoFits (p : LayoutPrefs) (cols : Nat) : Bool := cols ≥ p.infoWidth + infoReserve
 
@@ -356,32 +354,81 @@ def place (cols rows sideW infoW : Nat) (split : Option (Nat × Bool))
                 tabBar2 := t2, breadcrumbs2 := b2, gutter2 := g2, text2 := x2,
                 splitBorder := ⟨bx, 0, 1, paneH⟩ }
 
-/-- `findRows`: rows of the find bar (0 closed, 1, or 2 with the replace row); it takes
-the rows right above the message line, and is dropped when the editor would keep fewer than
-2 rows. -/
+/-! The terminal's split views. The terminal lays its panes out with the GUI's `SplitView`, in
+cells: a row (the side bar, the editor, the infoview), the editor groups (proportional) and a
+column (the editor over the panel). What differs is the narrow window: the GUI lets the panes run
+past the window's edge, where the window clips them; a terminal has no edge to clip at, so it
+decides first which panes it shows (the side bar under 100 columns or beside a too narrow editor,
+the infoview under `infoWidth + infoReserve` columns, the split under `splitMinCols` editor
+columns and the panel under 12 rows are hidden) and lays out only those, the editor giving up what
+the others' minimums leave over. -/
+
+/-- The editor columns the terminal keeps beside the infoview: the infoview gives way (down to
+`minInfoWidth`) before the editor gets fewer. -/
+def editorMinCols : Nat := 30
+
+/-- The terminal's row in cells laid out in `cols` (`SplitView.laidOut`): the side bar fixed at
+`sideW` (0: hidden), the editor (High, at least `edMin`) taking what the others leave, the
+infoview (Low, at least `minInfoWidth`) at `infoW` (0: hidden), which gives way first when the
+editor is at its minimum. Where even the minimums do not fit, the editor has what is left. The
+editor's and the infoview's widths. -/
+def cellRow (cols sideW edMin infoW : Nat) : Nat × Nat :=
+  let ed := max edMin (cols - min cols (sideW + infoW))
+  let items := [SplitView.fixedItem sideW (sideW > 0),
+    { view := { minimumSize := edMin, priority := .high }, size := ed },
+    SplitView.item { minimumSize := minInfoWidth, priority := .low } infoW (infoW > 0)]
+  let sv := SplitView.laidOut { items, size := (items.map (·.size)).sum } cols
+  let inf := (SplitView.itemAt sv.items 2).size
+  (cols - min cols (sideW + inf), inf)
+
+/-- The terminal's editor column in rows: the editor (High, at least `edMin`) over the panel
+(Normal, at least 2) at `panelH` (0: hidden), laid out in `h` rows; the panel's height. The panel
+is hidden when fewer than 2 rows are left under the editor's minimum. -/
+def cellColumn (h edMin panelH : Nat) : Nat :=
+  if panelH == 0 || h - min h edMin < 2 then 0 else
+  let ed : SplitView.Item :=
+    { view := { minimumSize := edMin, priority := .high }, size := max edMin (h - min h panelH) }
+  let items := [ed, { view := { minimumSize := 2 }, size := panelH }]
+  (SplitView.itemAt (SplitView.laidOut { items, size := (items.map (·.size)).sum } h).items 1).size
+
+/-- The right editor group's width in cells (its border column included) in an editor `ew` wide,
+for the preference `want` (0: half): the groups' proportional split view (each group at least
+`splitMinGroup`) with the proportions `(ew - want, want)`, laid out in `ew`. -/
+def cellGroups (want ew : Nat) : Nat :=
+  let g : SplitView.View := { minimumSize := splitMinGroup }
+  let (l, r) := if want == 0 then (1, 1) else
+    let r := max 1 (min want ew)
+    (max 1 (ew - min ew r), r)
+  SplitView.sizes (SplitView.laidOut (SplitView.proportionalOf [(g, l), (g, r)]) ew) |>.getD 1 0
+
+/-- The terminal's layout of a `cols × rows` grid. `findRows`: rows of the find bar (0 closed, 1,
+or 2 with the replace row); it takes the rows right above the message line, and is dropped when
+the editor would keep fewer than 2 rows. First the panes that fit are chosen (the module's
+section on the terminal's split views), then the row, the editor groups and the column are laid
+out by their split views (`cellRow`, `cellGroups`, `cellColumn`), then `place`. -/
 def computeBase (p : LayoutPrefs) (cols rows docCount : Nat) (b : BuildPanel) (findRows : Nat := 0)
     (lineCount : Nat := 0) (split : Option (Nat × Bool) := none) (lineCount2 : Nat := 0) : Layout :=
   let gutterCols := gutterColsFor lineCount
   if rows < 3 || cols < gutterCols + 2 then { tooSmall := true } else
-  -- the infoview yields width (down to `minInfoWidth`) before the editor gets
-  -- fewer than 30 columns
-  let infoW := if p.infoview && infoFits p cols then
-    max minInfoWidth (min p.infoWidth (cols - min cols 30)) else 0
-  let sideW := if p.sidebar && sidebarFits p cols infoW then sidebarWidthFor p cols else 0
+  -- the panes shown: the infoview where it fits, the side bar where it fits beside the infoview
+  -- at its width (the terminal hides the side bar rather than narrow it)
+  let info0 := if p.infoview && infoFits p cols then max minInfoWidth p.infoWidth else 0
+  let sideW := if p.sidebar && sidebarFits p cols info0 then sidebarWidthFor p cols else 0
+  -- with the side bar shown the editor keeps the `Layout.gutterCols + 20` that `sidebarFits` asks
+  let edMin := if sideW > 0 then Layout.gutterCols + 20 else editorMinCols
+  let (ew, infoW) := cellRow cols sideW edMin info0
   -- a split shows both tab bars (dropped below `splitMinCols` editor columns)
-  let split := split.filter fun _ => cols - sideW - infoW ≥ splitMinCols
+  let split := split.filter fun _ => ew ≥ splitMinCols
   let tabH := if docCount > 1 || split.isSome || p.tabsAlways then 1 else 0
   let panelH0 := panelHeight p b rows
   let findH := if rows ≥ 2 + panelH0 + findRows + tabH + 2 then findRows else 0
-  -- a panel taller than the room left (the tab bar and 3 editor rows; `⤢` with
-  -- 2+ tabs) is cut to that room instead of hidden; hidden only when under 2 rows remain
-  let room := rows - min rows (2 + findH + tabH + 3)
-  let panelH := if panelH0 > 0 && room < 2 then 0 else min panelH0 room
+  -- a panel taller than the room left (the tab bar and 3 editor rows; `⤢` with 2+ tabs) is cut
+  -- to that room instead of hidden; hidden only when under 2 rows remain
+  let panelH := cellColumn (rows - min rows (2 + findH)) (tabH + 3) panelH0
   let paneH := rows - 2 - findH - panelH
-  let ew := cols - sideW - infoW
   -- the breadcrumbs row under the tab bar, when the editor keeps 3 rows
   let bcH := if p.chrome.breadcrumbs && paneH ≥ tabH + 4 then 1 else 0
-  place cols rows sideW infoW (split.map fun (want, r) => (splitRightWidth want ew, r))
+  place cols rows sideW infoW (split.map fun (want, r) => (cellGroups want ew, r))
     tabH bcH panelH findH gutterCols (gutterColsFor lineCount2)
 
 /-- `r` one row lower. -/

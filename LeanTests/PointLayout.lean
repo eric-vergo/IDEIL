@@ -34,7 +34,7 @@ sizes kept) and through mouse events in window points, as a pointer sends them:
    whatever grid the state carries;
 7. **the trust banner**: the cards start under it and their rows fit;
 8. **the shortcut**: a split view that is laid out already is not laid out again
-   (`Layout.Points.laidOut`), and that gives what `SplitView.layout` gives.
+   (`SplitView.laidOut`), and that gives what `SplitView.layout` gives.
 
 It also prints what one layout costs (`timing`).
 -/
@@ -508,7 +508,7 @@ def banner (check : Check) : IO Unit := do
 
 /-! ## 8. The shortcut -/
 
-/-- `Layout.Points.laidOut` skips `SplitView.layout` for a split view that is laid out already;
+/-- `SplitView.laidOut` skips `SplitView.layout` for a split view that is laid out already;
 over a grid of inputs the three split views it gives are the ones `SplitView.layout` gives. -/
 def shortcut (check : Check) : IO Unit := do
   let mut n := 0

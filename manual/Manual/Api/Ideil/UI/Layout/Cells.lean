@@ -77,8 +77,6 @@ tag := "api-Ideil.UI.Layout.Cells-defs"
 
 {apiDecl Ideil.UI.Layout.splitMinGroup}
 
-{apiDecl Ideil.UI.Layout.splitRightWidth}
-
 {apiDecl Ideil.UI.Layout.infoFits}
 
 {apiDecl Ideil.UI.Layout.autoInfoMinEditor}
@@ -94,6 +92,14 @@ tag := "api-Ideil.UI.Layout.Cells-defs"
 {apiDecl Ideil.UI.Layout.panelHeight}
 
 {apiDecl Ideil.UI.Layout.place}
+
+{apiDecl Ideil.UI.Layout.editorMinCols}
+
+{apiDecl Ideil.UI.Layout.cellRow}
+
+{apiDecl Ideil.UI.Layout.cellColumn}
+
+{apiDecl Ideil.UI.Layout.cellGroups}
 
 {apiDecl Ideil.UI.Layout.computeBase}
 

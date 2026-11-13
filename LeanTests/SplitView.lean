@@ -14,8 +14,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE8-point-first.md`)
    (`docs/qa/round8/resize-scroll/README.md`, "What still moves"): from 1500 to 400 points in
    10-point steps the side bar keeps its 196 points and the editor's left edge stays put until
    the editor is at its 220-point minimum; then the side bar shrinks to 170; below that the
-   views overflow (`layout`, as Code-OSS) or the side bar is hidden and comes back
-   (`layoutFit`). With the infoview shown, both Low views keep their widths.
+   views overflow (`layout`, as Code-OSS). With the infoview shown, both Low views keep their
+   widths.
 2. Two editor groups (a proportional split nested in the row): the right group's left edge moves
    at half the drag (the split's ratio is kept), never jumps, and never falls onto the left
    group's place; the row's editor minimum is the groups' (440), so the side bar gives way
@@ -57,9 +57,9 @@ def steps (a b : Nat) : List Nat :=
   else (List.range ((b - a) / 10 + 1)).map (a + 10 * ·)
 
 /-- Lay `sv` out at each width in turn (a live resize); every intermediate split view. -/
-def drag (sv : SplitView) (ws : List Nat) (fit := false) : List (Nat × SplitView) :=
+def drag (sv : SplitView) (ws : List Nat) : List (Nat × SplitView) :=
   (ws.foldl (init := (sv, [])) fun (cur, acc) w =>
-    let nxt := if fit then cur.layoutFit w else cur.layout w
+    let nxt := cur.layout w
     (nxt, acc ++ [(w, nxt)])).2
 
 /-- The size of view `i`. -/
@@ -92,26 +92,6 @@ def rowResize (check : Check) : IO Unit := do
   check "split view: … to 400 pt: the side bar keeps 196 until the editor is at 220, then 170; \
       then the views overflow (Code-OSS's layout never hides)"
     (low.all fun (w, sv) => ok2 w sv) (firstBad low ok2)
-  -- the same run with `layoutFit`: under 438 the side bar is hidden, then comes back
-  let fitDown := drag r0 (steps 1500 400) (fit := true)
-  let ok3 (w : Nat) (sv : SplitView) : Bool :=
-    if w ≥ 438 then ok2 w sv && (sv.items.getD 1 default).visible
-    else !(sv.items.getD 1 default).visible && (sv.items.getD 1 default).fitHidden &&
-      sz sv 2 == w - actW && sv.contentSize == w
-  check "split view: layoutFit: under 438 pt the side bar is hidden and the editor takes its room"
-    (fitDown.all fun (w, sv) => ok3 w sv) (firstBad fitDown ok3)
-  let fitUp := drag (fitDown.getLast?.map (·.2) |>.getD r0) (steps 410 1500) (fit := true)
-  let side (sv : SplitView) := sv.items.getD 1 default
-  let ok4 (w : Nat) (sv : SplitView) : Bool :=
-    if w < 438 then !(side sv).visible && sz sv 2 == w - actW
-    else (side sv).visible && sz sv 1 ≥ 170 && sz sv 2 ≥ 220 && sv.contentSize == w &&
-      off sv 2 == actW + sz sv 1
-  let back := fitUp.find? (fun (w, _) => w == 440) |>.map (·.2)
-  check "split view: layoutFit: growing back, the side bar returns at 438 pt with the width it \
-      had, and keeps it (the editor takes the growth)"
-    (fitUp.all (fun (w, sv) => ok4 w sv) && (back.map (sz · 1)) == some 172 &&
-      (fitUp.getLast?.map (sz ·.2 1)) == some 172)
-    (firstBad fitUp ok4 ++ s!" back {back.map (·.sizes)}")
   -- the infoview shown: both Low views keep their widths while the editor is above 220
   let ri := drag (row 1500 196 280) (steps 1500 800)
   let ok5 (w : Nat) (sv : SplitView) : Bool :=
@@ -288,12 +268,6 @@ def properties (check : Check) : IO Unit := do
       let a := sv.layout (s1 r)
       (!feasible sv (s1 r) || a.contentSize == s1 r) &&
         (!feasible sv (s2 r) || (a.layout (s2 r)).contentSize == s2 r)
-  report "split view: property: layoutFit keeps the limits; it overflows only with every snap view \
-      hidden, and leaves room only when the maximums do" <| forAll 2000 fun r =>
-      let sv := gen r false false false false
-      let a := sv.layoutFit (s1 r)
-      inLimits a && (a.contentSize == s1 r || (a.contentSize < s1 r && !feasible a (s1 r)) ||
-        (a.contentSize > s1 r && a.items.all fun it => !(it.visible && it.view.snap)))
   -- one High view (view 0), shown, that stays within its limits: only it changes
   let highCase (r : List Nat) : Option SplitView :=
     let sv := gen r false false false true
