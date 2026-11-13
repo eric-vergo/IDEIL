@@ -39,3 +39,21 @@ here (BP13 moves them).
 6. Fork: `feat/status-tokens` merged into `sbs` (`887c5f1f`, tree equal to the branch); pushed
    `feat/status-tokens` and `sbs` to `origin` only. Pins not moved (BP13). Decision file
    `docs/decisions/WP7-BP11-status-tokens.md`; FEATURES row added.
+7. IDEiL gate: `lake build --wfail`, the test and product executables; `qa.sh --quick` first
+   run QA FAIL on `docs` (the new FEATURES row had no `manual/coverage.tsv` line) and
+   `doc-check` (`IdeilGui/ProductMain.lean` not built); fixed (a sentence in the guide's "From
+   the dependency graph", the coverage line; product executables built), then QA PASS (quick,
+   173 s).
+8. Main merged (`58655c66`; no conflicts; the merge touched `docs/FEATURES.md` and
+   `manual/coverage.tsv`, which this package also changed); rebuilt with `--wfail` including the
+   test and product executables; `purity-doc.py chapter --check` ok; `qa.sh --quick` → QA PASS
+   (quick, 368 s).
+9. Cleaned up: fork worktree `.worktrees/status-tokens` and `_out/status-tokens` removed (branch
+   merged and pushed); `/tmp/rok5-bp11`, `/tmp/noper5-bp11` removed. Left in `/tmp`:
+   `/tmp/bp11-scratch/` (capture and contrast scripts, PNG captures, baseline failure lists) and
+   `/tmp/bp11-*.log`.
+
+## Not run here (for the end batch)
+
+- `bash scripts/accept.sh`; the graph in IDEiL's own web view (WebKit) — the captures are
+  Playwright Chromium; the pins (BP13); the group-overview view in dark (no test site has groups).
