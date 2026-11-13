@@ -46,3 +46,16 @@ Worktree `../IDEIL-wt-bp8`, branch `wt-bp8` (from `7f3de0e3`). Fork work: verso-
    until BP13 moves the pins. Captures `docs/qa/round8/bp8/`.
 7. Fork: `feat/declaration-axioms` merged into `sbs` (`1bb4bd56`, tree equal to the branch);
    pushed `feat/declaration-axioms` and `sbs` to `origin` only. Pins not moved (BP13).
+8. Gate: `lake build --wfail` and the test executables; `bash scripts/qa.sh --quick` → QA PASS
+   (590 s). Main (`claude/ideil-research-scope-az6yia`) merged; rebuilt with `--wfail` including the
+   test executables; `nodeview` flow PASS again (22 expects each); quick gate repeated (the merge
+   touched `docs/FEATURES.md`) → QA PASS (323 s; `unit` passed on retry after the timing check
+   "50k first frame < 150 ms" failed under load).
+9. Cleaned up: the fork worktree `.worktrees/declaration-axioms` and its `_out/declaration-axioms`
+   removed (the branch stays, merged and pushed); `/tmp/rok5-bp8`, `/tmp/noper5-bp8` removed.
+
+## Not run here (for the end batch)
+
+- `bash scripts/accept.sh`; the node view's tags ("sorry", "extra axiom", "trusts compiled code")
+  in a real browser (the real sites have the standard axioms only; the fixture covers the
+  markup); the shared sites and pins (BP13).
