@@ -185,7 +185,8 @@ Panes and Lists]), and a padding in the others. A sash drag is measured from the
 pointer was pressed ({name}`Ideil.UI.State.sashDragTo`, VS Code's sash), and the panel's automatic
 height is a third of the window ({name}`Ideil.UI.State.pointInput`). The reducer's grid is the sum
 of the panes' cells, so it is a result of the layout, and the state's `cols` and `rows` only cache
-it. {name}`Ideil.UI.Layout.compose` then places the cards at the panes' points ({ref "arch-ui-chrome-layout"}[Units and the Composed Layout]).
+it. {name}`Ideil.UI.Layout.compose` then places the cards at the panes' points
+({ref "arch-ui-chrome-layout"}[Units and the Composed Layout]).
 
 The split views are not kept in the state. Each layout rebuilds them from the panes' sizes in
 points (the layout preferences) and the window's size, which gives what VS Code's long-lived split
