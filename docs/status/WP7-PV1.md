@@ -26,5 +26,23 @@ Branch `wt-pv1` in `../IDEIL-wt-pv1`, from `e5c2be6d`. Model: Opus.
       removal for pages with checked roles, `role_checks` (`manual/tests/RoleChecks.lean`) (`4c8906c0`)
 - [x] 5. `scripts/docs-ratchet.py` (gate in `docs-coverage.sh`, self-test in `docs-build.sh --selftest`)
 - [x] 6a. Chapter `manual/Manual/Architecture/Docs.lean` ("The Manual and Its Checks"); decision file
-- [ ] 6b. Full docs build; ratchet file with the chapter listed; end-to-end mutations
-- [ ] 7. Gates, main merged, `qa.sh --quick`
+- [x] 6b. Full docs build PASS; `manual/ratchet.tsv` lists the new chapter (0 of every kind);
+      evidence: the first build without `manual/ratchet.tsv` tracked failed on `{file}` in the chapter
+      ("not tracked by git"); `manual/tests/RoleChecks.lean`: 6 broken uses (file, variable, C
+      function, declaration for declSource and declSig, field), 6 errors, each as expected;
+      freshness: a comment added on a quoted line of `Ideil/Core/Buffer.lean` showed in the built page,
+      and removing it alone (no page changed) removed it from the page on the next docs build
+- [x] 7. First `qa.sh --quick`: build, docs, docs-selftest ok; brand (a word in the ratchet's
+      docstring) and api (Buffer's page links the new chapter) fixed; pty timed out under load (load
+      average 50-130): `test_qa6_a10_big_paste_is_fast` (723 s wall) and
+      `test_QA1_07_external_change_not_overwritten` pass alone. Main merged (36 commits, no conflict);
+      `lake build --wfail` ok, API pages current. Second `qa.sh --quick`: QA FAIL with every stage ok but
+      `engine-unit` and `pty`, both timeouts (124) at load average 40-100. `engine-unit` alone, twice:
+      350 passed, 4 failed, all "B6 evalScratch" answering "file still elaborating, try again" (the test
+      gives the embedded engine 5 s; the run took 8 min). `pty`: `test_engine_off_blueprint_open_viewer_off`
+      passes alone; `test_qa6_a10_big_paste_is_fast` failed alone at load about 40 (509 s), where before the
+      merge it passed alone in 1.8 s at load 28. The merge's only change to IDEiL's code is
+      `Ideil/Lang/Lex.lean` (TX9); whether that or the load is the cause was not determined. PV1 changes no
+      IDEiL code (only `manual/`, `scripts/docs-*`, ledgers).
+
+Not run (end-of-round batch): `accept.sh`, the golden suite, the independent QA and review passes.
