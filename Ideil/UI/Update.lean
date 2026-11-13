@@ -579,7 +579,7 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   -- a blueprint open after its build
   let (s', cmds) := let (s'', c) := s'.siteKick; (s'', cmds ++ c)
   -- the generated blueprint site: a Verso blueprint or not, stale after a Lake build
-  let (s', cmds) := let (s'', c) := s'.codeSiteKick; (s'', cmds ++ c)
+  let (s', cmds) := let (s'', c) := s'.codeSiteKick e; (s'', cmds ++ c)
   -- workspace trust: a new root or Lean file is checked; the prompt when nothing else is up
   let (s', cmds) := let (s'', c) := s'.trustKick; (s'', cmds ++ c)
   -- build end, rebuild on save, page loads

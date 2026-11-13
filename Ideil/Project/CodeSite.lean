@@ -176,9 +176,10 @@ def generate (root : FilePath) (force : Bool := false) : IO Result := do
 
 /-- Freshness of the generated site of the project at `root`: `none` when it is up to date,
 else why not (no site yet, a module built again, a module built or gone, the files of the
-stats page). -/
-def check (root : FilePath) : IO (Option String) := do
-  let some folder ← folder? root | return some "no cache folder"
+stats page). `folder?` replaces the cache folder (`folder?`, the tests). -/
+def check (root : FilePath) (folder? : Option FilePath := none) : IO (Option String) := do
+  let some folder ← (match folder? with | some f => pure (some f) | none => CodeSite.folder? root)
+    | return some "no cache folder"
   unless ← fileExists (siteDir folder / "index.html") do return some "not generated yet"
   let some r ← loadRecord folder | return some "no record of the last generation"
   let now ← keysOf root
@@ -201,8 +202,9 @@ def versoBlueprint (root : FilePath) : IO Bool := do
   return (manifest.splitOn "\"VersoBlueprint\"").length > 1
 
 /-- The generated site of the project at `root`, when one was generated. -/
-def existing? (root : FilePath) : IO (Option FilePath) := do
-  let some folder ← folder? root | return none
+def existing? (root : FilePath) (folder? : Option FilePath := none) : IO (Option FilePath) := do
+  let some folder ← (match folder? with | some f => pure (some f) | none => CodeSite.folder? root)
+    | return none
   let d := siteDir folder
   return if ← fileExists (d / "index.html") then some d else none
 

@@ -98,6 +98,7 @@ import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
+import LeanTests.CodeSiteUi
 import LeanTests.Library
 import LeanTests.ThColor
 import LeanTests.ThRecipe
@@ -648,6 +649,7 @@ def main : IO UInt32 := do
   -- FE14 end
   -- BP3 begin
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
+  LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   -- BP3 end
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get

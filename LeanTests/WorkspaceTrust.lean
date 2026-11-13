@@ -110,9 +110,10 @@ def predicate (check : Check) : IO Unit := do
   check "TR6 allowed: trusted and unchecked allow every command"
     (cmdTable.all fun (c, _) => allowed .trusted c && allowed .unchecked c) ""
   let refused := cmdTable.filter fun (c, _) => !allowed .restricted c
-  check "TR6 allowed: restricted refuses 12 of the table's commands (4 git jobs, build, restart, \
-    4 blueprint operations, serving the folder's site, reading its declarations)"
-    (refused.length == 12)
+  check "TR6 allowed: restricted refuses 14 of the table's commands (4 git jobs, build, restart, \
+    4 blueprint operations, serving the folder's site, reading its declarations, generating and \
+    serving its generated site)"
+    (refused.length == 14)
     s!"{refused.map (repr ·.1)}"
   check "TR6 refusedAnswer: every refused job answers (the reducer never waits for it)"
     (jobTable.all fun (j, _) => allowed .restricted (.io j) || j.refusedAnswer.isSome) ""

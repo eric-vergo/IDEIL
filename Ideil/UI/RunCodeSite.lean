@@ -200,16 +200,17 @@ def codeSiteAfterTrust (s : State) : State × Array Cmd :=
   | none => (s, #[])
 
 /-- Update hook: a root with a detected blueprint but no site is asked whether it is a Verso
-one (once); the end of a Lake build while the generated site is shown asks whether it is stale. -/
-def codeSiteKick (s : State) : State × Array Cmd := Id.run do
+one (once, on a tick: the blueprint mirror is applied there); the end of a Lake build while the
+generated site is shown asks whether it is stale. -/
+def codeSiteKick (s : State) (e : Ideil.Term.Event) : State × Array Cmd := Id.run do
   let running := s.build.data.running && s.build.data.kind == .lake
   let v := s.codeView
   let mut s := s
   let mut out : Array Cmd := #[]
   if s.tree.root.toString.isEmpty then return (s, out)
   -- is the detected blueprint a Verso one?
-  if s.blueprint.detected && !s.blueprint.outExists && v.verso?.isNone && !v.checking &&
-      s.codeSite.root != s.codeRoot.toString then
+  if e matches .tick _ && s.blueprint.detected && !s.blueprint.outExists && v.verso?.isNone &&
+      !v.checking && s.codeSite.root != s.codeRoot.toString then
     s := s.withCode { v with checking := true }
     out := out.push (.io (.codeSiteCheck s.codeRoot))
   let v := s.codeView
