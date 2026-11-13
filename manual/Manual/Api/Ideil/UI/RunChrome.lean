@@ -41,7 +41,13 @@ tag := "api-Ideil.UI.RunChrome-defs"
 
 {apiDecl Ideil.UI.RunChrome.synThrottleMs}
 
+{apiDecl Ideil.UI.RunChrome.synJobLostMs}
+
+{apiDecl Ideil.UI.RunChrome.synJob}
+
 {apiDecl Ideil.UI.RunChrome.synKick}
+
+{apiDecl Ideil.UI.RunChrome.outlineAnswer}
 
 {apiDecl Ideil.UI.RunChrome.kick}
 

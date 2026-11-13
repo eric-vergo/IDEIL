@@ -20,11 +20,12 @@ answers back as `Event.app`.
 
 ## Main definitions
 
-* `listEntries`, `walk`, `walkCapped`, `quickOpenRules`: the tree and quick open.
+* `listEntries`, `walk`, `walkCapped`, `walkEntry`, `quickOpenRules`: the tree and quick open.
 * `rootFor`, `rootOfDir`: the tree root of a file or folder.
 * `readRecent`, `addRecent`, `readProjects`, `addProject`: the recent lists, saved under
   `~/.config/ideil/` (`recent`, `projects`).
-* `moveToTrash`: delete to the Trash when there is one.
+* `trash`, `trashWith`: the Explorer's delete to the Trash, which never deletes for good;
+  `moveToTrashWith`: to the Trash when there is one, else for good.
 -/
 
 namespace Ideil.Project.Tree
@@ -44,14 +45,33 @@ def listEntries (dir : System.FilePath) : IO (Array (String × Bool)) := do
     out := out.push (n, d)
   return FileTree.sortEntries out
 
+/-- What a walk does with the entry `p` of a listed directory: `some true` descend (a real
+directory), `some false` list it (a file, or a symbolic link to a file whose real path is inside
+`rootReal`), `none` leave it out (a link to a directory, which is not followed, so a link cycle
+cannot trap a walk and a link out of the workspace lists nothing; a link to a file outside the
+workspace; a dangling link; anything else). -/
+def walkEntry (rootReal : String) (p : System.FilePath) : IO (Option Bool) := do
+  let st ← try Ideil.Rt.IO.lstat p catch _ => return none
+  match st.kind with
+  | .dir => return some true
+  | .file => return some false
+  | .other => return none
+  | .link =>
+    let some t ← (try some <$> Ideil.Rt.IO.stat p catch _ => pure none) | return none
+    if t.kind != .file then return none
+    let real ← ConfigDir.canonical p.toString
+    return if real.startsWith (rootReal ++ "/") then some false else none
+
 /-- Files under `root` as paths relative to it, depth-first in listing order, skipping
-`ignore` names; at most `cap` files and `depthCap` directory levels (symlink loops end
-there). The second component says whether the cap was hit. -/
+`ignore` names; at most `cap` files and `depthCap` directory levels. A symbolic link is listed
+only when it names a file inside the workspace, and never descended into (`walkEntry`). The
+second component says whether the cap was hit. -/
 partial def walkCapped (root : System.FilePath) (ignore : List String := FileTree.ignored)
     (cap : Nat := 20000) (depthCap : Nat := 12) (rules : Array Ignore.Rule := #[]) :
     IO (Array String × Bool) := do
   let acc ← IO.mkRef (#[] : Array String)
   let truncated ← IO.mkRef false
+  let rootReal ← ConfigDir.canonical root.toString
   let rec go (dir : System.FilePath) (rel : String) (depth : Nat) : IO Unit := do
     if depth > depthCap || (← truncated.get) then return
     let names ← try Ideil.Rt.IO.listDir dir catch _ => pure #[]
@@ -59,7 +79,7 @@ partial def walkCapped (root : System.FilePath) (ignore : List String := FileTre
     for n in names do
       if ignore.contains n then continue
       let r := if rel.isEmpty then n else rel ++ "/" ++ n
-      let isDir ← Ideil.Rt.IO.isDir (dir / n)
+      let some isDir ← walkEntry rootReal (dir / n) | continue
       if !rules.isEmpty && Ignore.ignored rules r isDir then continue
       if isDir then dirs := dirs.push n
       else if FileTree.hiddenFile n then continue  -- quick open skips hidden files too
@@ -227,21 +247,29 @@ def trashAvailableWith (t : Option String) : IO Bool := do
 /-- `trashAvailableWith` for the process environment's `IDEIL_TRASH`. -/
 def trashAvailable : IO Bool := do trashAvailableWith (← IO.getEnv "IDEIL_TRASH")
 
-/-- Move `p` to the Trash (`trashAvailable`; `t`: the `IDEIL_TRASH` value), else delete it for
-good. `true`: it went to a Trash. -/
-def moveToTrashWith (t : Option String) (p : System.FilePath) : IO Bool := do
-  if !(← trashAvailableWith t) then Ideil.Rt.IO.removeAll p; return false
+/-- Move `p` to the Trash (`t`: the `IDEIL_TRASH` value): into that directory, else with
+macOS's `/usr/bin/trash`. Never deletes anything for good: without a Trash
+(`trashAvailableWith`), or when the move fails, this throws and `p` stays where it was. -/
+def trashWith (t : Option String) (p : System.FilePath) : IO Unit := do
+  if !(← trashAvailableWith t) then throw (IO.userError "there is no Trash")
   if let some d := t.filter (!·.isEmpty) then
     Ideil.Rt.IO.rename p ((d : System.FilePath) / (p.fileName.getD "item"))
-    return true
+    return
   let some o ← Ideil.Rt.IO.run { cmd := "/usr/bin/trash", args := #[p.toString], stdin := .null }
       (timeoutMs? := some 30000) (pollMs := 20)
     | throw (IO.userError "trash timed out")
   if o.exitCode != 0 then throw (IO.userError s!"trash: {(o.stdout ++ o.stderr).trimAscii}")
-  return true
 
-/-- `moveToTrashWith` for the process environment's `IDEIL_TRASH`. -/
-def moveToTrash (p : System.FilePath) : IO Bool := do
-  moveToTrashWith (← IO.getEnv "IDEIL_TRASH") p
+/-- `trashWith` for the process environment's `IDEIL_TRASH`. -/
+def trash (p : System.FilePath) : IO Unit := do trashWith (← IO.getEnv "IDEIL_TRASH") p
+
+/-- Move `p` to the Trash when there is one (`trashAvailableWith`; `t`: the `IDEIL_TRASH`
+value), else delete it for good with `Ideil.Rt.IO.removeAll`, which never follows a symbolic
+link out of it. `true`: it went to a Trash. For callers that asked the user for either; the
+Explorer's Delete asks again before a permanent delete when the Trash fails (`trashWith`). -/
+def moveToTrashWith (t : Option String) (p : System.FilePath) : IO Bool := do
+  if !(← trashAvailableWith t) then Ideil.Rt.IO.removeAll p; return false
+  trashWith t p
+  return true
 
 end Ideil.Project.Tree

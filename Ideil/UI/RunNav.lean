@@ -492,7 +492,12 @@ def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     | .press, _ =>
       if m.button == .left && h.hasLink && m.row == r.y + r.h - 1 then some (s.hoverLinkRun h)
       else some (s, #[])
-    | _, some (d, s) => some ({ s with hover? := some (h.scrollBy d) }, #[])
+    | _, some (d, s') =>
+      -- with pixel chrome by points (`HoverState.scrollByPt`), in the terminal by rows
+      if s.pxGeom.isSome then
+        let (d, s) := s.wheelRows .hover m Wheel.unitsPerPt
+        some ({ s with hover? := some (h.scrollByPt d) }, #[])
+      else some ({ s' with hover? := some (h.scrollBy d) }, #[])
     -- the pointer may rest on the box
     | .drag, _ => if m.button == .none then some (s, #[]) else none
     | _, _ => some (s, #[])

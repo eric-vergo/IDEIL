@@ -352,12 +352,43 @@ def run (check : Check) : IO Unit := do
   let bigS := { (bigS.withBar none).withChrome none with
                  prefs := { bigS.prefs with sidebar := true } }
   let bigS := { bigS with prefs := { bigS.prefs with chrome := ChromePrefs.all true } }
-  let b1 := RunChrome.kick bigS
-  let b2 := RunChrome.kick
+  -- (in a task: the kick asks for it, the answer brings it)
+  let job (cs : Array Cmd) : Option (System.FilePath × Nat × Array String) :=
+    cs.findSome? fun | .io (.leanOutline p g ls) => some (p, g, ls) | _ => none
+  let answer (s : State) (cs : Array Cmd) : State := match job cs with
+    | some (p, g, ls) => (update s (.app (.leanOutline p g (Outline.symbols .lean ls)))).1
+    | none => s
+  let (b0, c0) := RunChrome.kick bigS
+  check "O1 state: a file over 10000 lines asks for its outline in a task, none computed in the \
+      kick"
+    ((job c0).map (·.2.1) == some 0 && b0.cur.symbols.isEmpty &&
+      b0.cur.symbolsSynJob == some (0, 1000))
+    s!"{c0.size} {b0.cur.symbolsSynJob}"
+  let b1 := answer b0 c0
+  let (b2, c2) := RunChrome.kick
       ({ b1 with nowMs := 1100 }.modifyDoc fun d => { d with editGen := d.editGen + 1 })
-  let b3 := RunChrome.kick { b2 with nowMs := 1300 }
+  let (b3', c3) := RunChrome.kick { b2 with nowMs := 1300 }
+  let b3 := answer b3' c3
   check "O1 state: a file over 10000 lines is re-scanned at most every 250 ms"
-    (b1.cur.symbols.size == 12000 && b2.cur.symbolsSynAt == some (0, 1000) && b3.cur.symbolsSynAt ==
-        some (1, 1300)) s!"{b2.cur.symbolsSynAt} {b3.cur.symbolsSynAt}"
+    (b1.cur.symbols.size == 12000 && b1.cur.symbolsSyn && b1.cur.symbolsSynJob.isNone &&
+      (job c2).isNone && b2.cur.symbolsSynAt == some (0, 1000) &&
+      (job c3).map (·.2.1) == some 1 && b3.cur.symbolsSynAt == some (1, 1300))
+    s!"{b2.cur.symbolsSynAt} {b3.cur.symbolsSynAt}"
+  -- one task at a time; an answer for another text version or another file is dropped
+  let (b4, c4) := RunChrome.kick
+      ({ b3' with nowMs := 1600 }.modifyDoc fun d => { d with editGen := d.editGen + 1 })
+  let stale := (update b3' (.app (.leanOutline "/w/Big.lean" 7 #[]))).1
+  let other := (update b3' (.app (.leanOutline "/w/Other.lean" 1 #[]))).1
+  check "O1 state: one outline task at a time; answers nobody waits for are dropped"
+    ((job c4).isNone && b4.cur.symbolsSynJob == some (1, 1300) &&
+      stale.cur.symbolsSynJob == some (1, 1300) && other.cur.symbolsSynJob == some (1, 1300) &&
+      other.cur.symbols.size == 12000)
+    s!"{c4.size} {b4.cur.symbolsSynJob} {stale.cur.symbolsSynJob}"
+  -- a task whose answer never came is given up after `synJobLostMs`
+  let (_, c5) := RunChrome.kick
+      ({ b3' with nowMs := 1300 + RunChrome.synJobLostMs }.modifyDoc fun d =>
+        { d with editGen := d.editGen + 1 })
+  check "O1 state: an outline task never answered is given up" ((job c5).map (·.2.1) == some 2)
+    s!"{c5.size}"
 
 end O1Outline

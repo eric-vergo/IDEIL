@@ -794,6 +794,9 @@ test_libs
   -- FE12 begin
   | PixelScrollTests PixelScroll  -- pixel scrolling in the editor
   -- FE12 end
+  -- FE13 begin
+  | PaneScrollTests PaneScroll  -- pixel scrolling in the panes, the lists and the other tab kinds
+  -- FE13 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
@@ -844,12 +847,18 @@ test_libs
   -- LB3 begin
   | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- FX5 begin
+  | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
+  -- FX5 end
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
   -- TH3 begin
   | ThRecipeTests ThRecipe  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
   -- TH3 end
+  -- FX2 begin
+  | LargeFileKeysTests LargeFileKeys  -- keystrokes in a very large file: the frame's phases
+  -- FX2 end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end
@@ -859,6 +868,9 @@ test_libs
   -- TH14 begin
   | ThProvTests ThProv  -- paint provenance: probes, decode, pairs, reach
   -- TH14 end
+  -- FX4 begin
+  | WebJumpTrustTests WebJumpTrust  -- jumps out of web tabs into files, trusted and restricted
+  -- FX4 end
   -- TH5 begin
   | ThDesignerTests ThDesigner  -- the preview-first theme designer in cells
   -- TH5 end

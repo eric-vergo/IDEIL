@@ -21,7 +21,7 @@ Branch `wt-tr14` in `../IDEIL-wt-tr14`, from `e5c2be6d`. Model: Opus.
 - [x] 1-4. Code (`38f5a342`, scan reworked to unboxed per-line counts in `cae66228`)
 - [x] 5. Tests (`90a5ac33` and after): `LeanTests/InvisibleChars.lean` passes on the branch; on the parent
       `e5c2be6d` (throw-away worktree, parts 1-3 copied in) all 8 behaviour checks fail (raw U+202E in rows
-      and in the terminal frame, no markers, no Problems row). `112_bidi_markers` passes (the first try timed
+      and in the terminal frame, no markers, no Problems row). `113_bidi_markers` passes (the first try timed
       out opening under load 70+; passed alone). `t1b.sh bidi` PASS (4 expects; shot looked at: boxed markers,
       one Problems row, status bar ⚠ 1).
 - [x] 6. Docs: SECURITY S-10, BUGS, FEATURES, decision file `docs/decisions/WP7-TR14-markers.md`, guide
@@ -32,7 +32,7 @@ Branch `wt-tr14` in `../IDEIL-wt-tr14`, from `e5c2be6d`. Model: Opus.
       frame after a keystroke 0-1 ms both. Ten first scans of 50k lines 70 ms CPU (load 44).
 - [x] 7. Gate: main merged twice (`668e6d1e`, `ebbb252e`; ledgers, test rows and t1b flows of both sides
       kept; NonLean chapter and API pages regenerated). Build `--wfail` with the test executables;
-      `ideil-gui-test` 0 failed, `112_bidi_markers` and `t1b.sh bidi` pass on the merged branch.
+      `ideil-gui-test` 0 failed, `113_bidi_markers` and `t1b.sh bidi` pass on the merged branch.
       `qa.sh --quick` on `ebbb252e`: every stage ok except `engine-unit` FAIL(124) (the 120 s stage limit
       under load 25-50; alone afterwards 363 passed in 67 s); `unit` ok on its retry (the load-sensitive
       `50k first frame < 150 ms`, which the parent build also misses under load, 1 of 5 runs).

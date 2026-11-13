@@ -38,6 +38,8 @@ tag := "api-Ideil.UI.PxScroll-defs"
 
 {apiDecl Ideil.UI.PxScroll.rowY}
 
+{apiDecl Ideil.UI.PxScroll.thumbY}
+
 {apiDecl Ideil.UI.PxScroll.sliders}
 
 {apiDecl Ideil.UI.PxScroll.sideSash}

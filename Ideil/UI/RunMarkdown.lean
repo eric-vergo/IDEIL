@@ -73,7 +73,9 @@ def buttonAt (l : Layout) (src : System.FilePath) (col row : Nat) : Option Actio
 
 /-- The buffer row (wrapped preview row) on screen row `row`: the body starts below the toolbar. -/
 def rowAt (s : State) (l : Layout) (row : Nat) : Option Nat :=
-  if row ≤ l.text.y || row ≥ l.text.y + l.text.h then none else
+  -- scrolled by part of a row, the text area also shows the row after it (`State.textRowOf`)
+  let after := if s.cur.subShown > 0 && s.pxGeom.isSome then 1 else 0
+  if row ≤ l.text.y || row ≥ l.text.y + l.text.h + after then none else
   let i := s.scrollLine + (row - l.text.y - 1)
   if i < s.buf.lineCount then some i else none
 
@@ -295,7 +297,8 @@ def mdMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     match RunMarkdown.buttonAt l src m.col m.row with
     | some a => some (s.mdButton src a)
     | none =>
-      match RunMarkdown.rowAt s l m.row with
+      -- the row drawn under the point (the preview scrolls by points)
+      match RunMarkdown.rowAt s l (s.textRowOf m) with
       | none => some (s, #[])
       | some i =>
         let s := s.setBuf (s.buf.setCursor ⟨i, 0⟩)

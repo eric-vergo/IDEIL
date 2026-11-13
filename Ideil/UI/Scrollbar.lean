@@ -96,21 +96,35 @@ private def panelBodyRows (s : State) : Nat := s.panelBody
 screen rows, not lines. -/
 def mathRowsBefore (s : State) (l : Nat) : Nat := Id.run do
   if !s.mathActive then return 0
+  let m := s.cur.math
+  let stop := min l m.valid
   let mut n := 0
-  for i in [0:min l s.cur.math.valid] do n := n + s.mathExtraRows i
+  -- only the lines that end display math add rows (`Cache.display`, ascending)
+  for i in m.display do
+    if i ≥ stop then break
+    n := n + s.mathExtraRows i
   return n
 
 /-- The first line whose rows reach screen row `row` (counted from the document's top, blocks
 included; past the scanned lines one row per line). -/
 def lineAtRow (s : State) (row : Nat) : Nat := Id.run do
   if !s.mathActive then return row
-  let v := s.cur.math.valid
+  let m := s.cur.math
+  let v := m.valid
+  -- `r`: the screen row of line `i`'s first row; lines between two display lines take one row
   let mut r := 0
-  for i in [0:v] do
-    let h := 1 + s.mathExtraRows i
-    if r + h > row then return i
+  let mut i := 0
+  for j in m.display do
+    if j ≥ v then break
+    -- lines `[i, j]` take one row each, then line `j`'s block rows
+    if row < r + (j + 1 - i) then return i + (row - r)
+    r := r + (j + 1 - i)
+    let h := s.mathExtraRows j
+    if row < r + h then return j
     r := r + h
-  return v + (row - r)
+    i := j + 1
+  if row < r + (v - i) then return i + (row - r)
+  return v + (row - (r + (v - i)))
 
 /-- The scroll state of pane `p`; `none` when the pane is hidden or has nothing to scroll (the
 Scratchpad tab, an empty list). -/
@@ -170,7 +184,7 @@ def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
     let l := layout s
     let vis := l.sidebar.h - min l.sidebar.h (Chrome.outlineRows s l)
     let n := s.tree.rows.size
-    { s with tree := { s.tree with scroll := min top (n - min n vis) } }
+    { s with tree := { s.tree with scroll := min top (n - min n vis), scrollSub := 0 } }
   | .infoview => s.setInfo (s.infoState.scrollBy s.infoWidth s.infoBodyRows fun _ mx => min top mx)
   | .panel =>
     let body := s.panelBodyRows

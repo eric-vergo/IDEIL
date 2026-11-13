@@ -157,14 +157,14 @@ def outlineStale (check : Check) : IO Unit := do
                      symbols := #[sym "a" 0, sym "b" 1, sym "zzz_tmp" 2], symbolsGot := some 3,
                      symbolsSyn := false }
   let s := { g0 with docs := #[d], active := 0 }
-  let s1 := RunChrome.kick s
+  let s1 := (RunChrome.kick s).1
   check "QA8-101 kick after an undo: the removed declaration leaves the outline at once"
     ((s1.cur.symbols.map (·.name)) == #["a", "b"]) s!"{s1.cur.symbols.map (·.name)}"
   -- a line inserted above: the engine rows re-anchor to the scan's lines
   let d2 :=
     { d with buf := Buffer.ofString "\ndef a : Nat := 1\ndef b : Nat := 2\ndef c : Nat := 3\n",
              symbols := #[sym "a" 0, sym "b" 1] }
-  let s2 := RunChrome.kick { g0 with docs := #[d2], active := 0 }
+  let s2 := (RunChrome.kick { g0 with docs := #[d2], active := 0 }).1
   check "QA8-101 kick after an insert above: rows re-anchored, the typed `c` listed"
     ((s2.cur.symbols.map fun x => (x.name, x.selection.1.line)) == #[("a", 1), ("b", 2), ("c", 3)])
     s!"{s2.cur.symbols.map fun x => (x.name, x.selection.1.line)}"

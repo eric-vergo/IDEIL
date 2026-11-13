@@ -162,6 +162,25 @@ def pointAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option PointHit :=
     | .hit ph => return some ph
   return none
 
+/-- The surface whose layer answers a pointer at (x, y) (`strict`: a press); `none` when no layer
+does. -/
+def surfaceAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option Surface := Id.run do
+  for ly in h.layers do
+    match ly.answer x y strict with
+    | .pass => continue
+    | _ => return some ly.surface
+  return none
+
+/-- Whether a pointer at (x, y) is on the row a list scrolled by part of a row shows in part under
+its last whole row (`Mouse.nextRow`): the cell `cellAt?` gives is the last whole row's, and the
+event stands for the row after it. Asked of the surface that answers the point. -/
+def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Bool :=
+  match h.surfaceAt? x y strict with
+  | some .pick => PxPick.nextRow? h.s x y h.l
+  | some .side => PxSide.nextRow? h.s x y h.l
+  | some .canvas => (h.l.px.map fun p => p.nextRowAt (PxFrame.tiles h.s (l := h.l)) x y).getD false
+  | _ => false
+
 /-- The grid cell a pointer at (x, y) stands for (`strict`: a press). No cell: `none` in a gap,
 the cell just outside the grid on a surface (where the reducer ignores the event). -/
 def cellAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat) :=

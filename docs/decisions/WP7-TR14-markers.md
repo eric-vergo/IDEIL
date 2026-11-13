@@ -60,5 +60,5 @@ of the row shifted. VS Code shows bidirectional controls as `[U+202E]`-style pla
 ## Evidence
 
 `LeanTests/InvisibleChars.lean` (`behaviour` fails on the parent `e5c2be6d`),
-`tests/scenarios/112_bidi_markers.txt` (the real `ideil` in a pty), `tests/gui/t1b.sh bidi` (a
+`tests/scenarios/113_bidi_markers.txt` (the real `ideil` in a pty), `tests/gui/t1b.sh bidi` (a
 hidden `IDEiL` instance).

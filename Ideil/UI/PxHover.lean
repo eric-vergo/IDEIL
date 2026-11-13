@@ -375,7 +375,9 @@ def hoverGeo? (s : State) (l : Layout := layout s) : Option HoverGeo := do
   let viewH := box.h - min box.h (2 + 2 * padY + statusH)
   let view : PxRect := ⟨box.x + 1 + padX, box.y + 1 + padY, box.w - min box.w (2 + 2 * padX), viewH⟩
   let maxOff := f.y - min f.y viewH
-  let off := if h.maxScroll == 0 then 0 else min maxOff (h.scroll * maxOff / h.maxScroll)
+  -- the wheel's points (`HoverState.scrollPt`); a row scroll as its share of the contents
+  let off := if h.scrollPt > 0 then min maxOff h.scrollPt
+    else if h.maxScroll == 0 then 0 else min maxOff (h.scroll * maxOff / h.maxScroll)
   let status? := if h.hasLink then
     some
       ⟨box.x + 1, box.y + box.h - min (box.y + box.h) (statusRowH + 1), box.w - min box.w 2,
@@ -642,6 +644,19 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
   match other with
   | some c => if under c then return (s.cols, s.rows) else none
   | none => none
+
+/-- The wheel over the pixel hover's box: the hover's largest scroll in points
+(`HoverState.maxPt`: its contents' height less the view's) is set before the reducer scrolls it.
+Taken in the GUI shell (`IdeilGui.Loop.pxEvents`); the events are kept. -/
+def wheelEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
+  let s := ms.foldl (init := s) fun s m =>
+    if m.kind != .wheelUp && m.kind != .wheelDown then s else
+    match m.pt, s.hover?, hoverGeo? s with
+    | some (x, y), some h, some hg =>
+      if !hg.box.contains x y then s else
+      { s with hover? := some { h with maxPt := hg.flow.y - min hg.flow.y hg.view.h } }
+    | _, _, _ => s
+  (s, ms)
 
 /-- The named targets in points: `hover`, `hover.link`, `suggest`, `suggest.details`, and
 `suggest.row:<i>` and `suggest.item:<label>` per visible row. -/

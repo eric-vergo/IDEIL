@@ -71,8 +71,8 @@ file := "Terminal-and-system-shims-C"
   policy; the Rt layer (the plan's step 2, syscall-shim IO) keeps one syscall per C wrapper and
   every decision in Lean, and `scripts/purity-check.sh` keeps `Ideil/Rt/` off `IO.FS` /
   `IO.Process`. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`, `ideil_sys_read`,
-  `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_fstat`,
-  `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
+  `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_lstat`,
+  `ideil_sys_fstat`, `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
   `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_wait`, `ideil_sys_kill`, `ideil_sys_environ`,
   `ideil_sys_mono_ns`.
 
@@ -717,7 +717,8 @@ file := "Build-bundle-and-gate-scripts"
   wake to the event's dispatch, frame work), for both versions of the C line, with a self-test. Why
   not Lean: Python, not Lean: a test tool reading logs from outside the app, run without a build;
   nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`, `pct`, `summary`,
-  `bursts`, `pacing`, `input_latency`, `position`, `wheel`, `resize`, `stats`, `selftest`, `main`.
+  `bursts`, `pacing`, `input_latency`, `position`, `has_pane`, `wheel`, `resize`, `stats`,
+  `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -1217,7 +1218,9 @@ file := "QA-and-review-tools"
   lines into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
   `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
   `precise_lines`, `trackpad_lines`, `trackpad_60_lines`, `trackpad_at`, `drag_lines`, `cpu_lines`,
-  `idle_run`, `resize_script`, `stream_lines`, `taps_long_lines`.
+  `idle_run`, `resize_script`, `stream_lines`, `taps_long_lines`, `stream_at`, `pane_tree_lines`,
+  `pane_pick_lines`, `pane_panel_lines`, `pane_info_lines`, `pane_md_lines`, `pane_trackpad_lines`,
+  `pane_trackpad_60_lines`, `pane_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1541,6 +1544,13 @@ file := "Test-suites-and-harness"
   not Lean: Python because it reads the site's JSON and rewrites a text template with the standard
   library, from the shell runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`,
   `declaring_files`, `layout`, `main`.
+
+: `tests/gui/site-copy.sh` (code)
+
+  Copy a built blueprint project for a GUI flow on a real site (`tests/gui/t1b.sh` flows `nodeview`
+  and `stats`), so that IDEiL takes the copy's site as the one built from the copy's sources. Why
+  not Lean: Shell, not Lean: it prepares a directory tree for the shell runner t1b.sh before the
+  app starts. Licence: Apache-2.0.
 
 : `tests/gui/t1b.sh` (code)
 
@@ -1894,7 +1904,7 @@ file := "Test-suites-and-harness"
   not Lean: Python because the scenarios drive the real `ideil` binary through a pseudo-terminal
   from outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `_Timeout`, `_alarm`, `ScenarioTest`,
-  `_make`, `ScenarioInventory`.
+  `_make`, `duplicate_numbers`, `ScenarioInventory`.
 
 : `tests/pty/test_stress.py` (code)
 

@@ -63,11 +63,13 @@ def serialize (b : Buffer) (finalNewline : Bool) : String :=
   let s := b.toString
   if finalNewline then s ++ "\n" else s
 
-/-- Whether the first line ending of `text` is `\r\n`. -/
-def detectCrlf (text : String) : Bool :=
-  match text.splitOn "\n" with
-  | first :: _ :: _ => first.endsWith "\r"
-  | _ => false
+/-- Whether the first line ending of `text` is `\r\n` (only the bytes up to it are read). -/
+def detectCrlf (text : String) : Bool := Id.run do
+  let byte (i : Nat) : UInt8 :=
+    if h : (⟨i⟩ : String.Pos.Raw) < text.rawEndPos then text.getUTF8Byte ⟨i⟩ h else 0
+  for i in [0:text.utf8ByteSize] do
+    if byte i == 10 then return i > 0 && byte (i - 1) == 13
+  return false
 
 /-- File text as the buffer sees it (`\r\n` → `\n` when `crlf`). -/
 def toLf (crlf : Bool) (text : String) : String :=

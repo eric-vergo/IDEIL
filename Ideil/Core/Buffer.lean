@@ -60,9 +60,29 @@ def getLine (b : Buffer) (i : Nat) : String := b.lines.getD i ""
 def ofLines (ls : Array String) : Buffer :=
   { lines := if ls.isEmpty then #[""] else ls }
 
+/-- The lines of `s` split on `\n`, as `s.splitOn "\n"` gives them, in one pass over its bytes
+straight into an array (a large file's text is not first turned into a list of lines). -/
+def splitLines (s : String) : Array String := Id.run do
+  let n := s.utf8ByteSize
+  let mut out : Array String := #[]
+  let mut start := 0
+  for h : i in [0:n] do
+    if s.getUTF8Byte ⟨i⟩ (by simp [String.Pos.Raw.lt_iff]; exact h.2.1) == 10 then
+      out := out.push (String.Pos.Raw.extract s ⟨start⟩ ⟨i⟩)
+      start := i + 1
+  return out.push (String.Pos.Raw.extract s ⟨start⟩ ⟨n⟩)
+
+/-- How many `\n` bytes `s` holds (one less than `(s.splitOn "\n").length`), counted without
+splitting it. -/
+def newlines (s : String) : Nat := Id.run do
+  let mut n := 0
+  for h : i in [0:s.utf8ByteSize] do
+    if s.getUTF8Byte ⟨i⟩ (by simp [String.Pos.Raw.lt_iff]; exact h.2.1) == 10 then n := n + 1
+  return n
+
 /-- Split text on `\n`. `"a\nb"` gives two lines; `"a\n"` gives `["a", ""]`. -/
 def ofString (s : String) : Buffer :=
-  ofLines (s.splitOn "\n").toArray
+  ofLines (splitLines s)
 
 /-- Join lines with `\n` (inverse of `ofString`). -/
 def toString (b : Buffer) : String :=

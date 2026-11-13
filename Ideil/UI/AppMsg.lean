@@ -12,6 +12,7 @@ import Ideil.UI.ThemeSpec
 import Ideil.UI.TrustState
 import Ideil.UI.Paint.Types
 import Ideil.UI.LibraryState
+import Ideil.UI.Nav
 
 /-!
 # Async shell answers
@@ -126,6 +127,8 @@ inductive AppMsg where
   | pathRenamed (src dst : System.FilePath) (ok : Bool) (err : String := "")
   /-- `AppJob.deletePath` finished. -/
   | pathDeleted (path : System.FilePath) (ok : Bool) (err : String := "")
+  /-- `AppJob.deletePath` to the Trash failed (`err`); nothing was deleted. -/
+  | pathTrashFailed (path : System.FilePath) (err : String)
   /-- `AppJob.findDecl`: where declaration `name` is (`(path, 0-based line)`). -/
   | declFound (name : String) (loc? : Option (System.FilePath × Nat))
   /-- `AppJob.scanSorries root`: every `sorry` on disk under `root` (an answer for
@@ -174,6 +177,9 @@ inductive AppMsg where
   or cancelled; nothing changed); `message` is the message line's text, `inst?` the new download. -/
   | libraryDone (id : String) (op : LibraryOp) (ok : Bool) (message : String)
       (inst? : Option LibraryInstalled := none)
+  /-- `AppJob.leanOutline path gen`: the syntactic outline of text version `gen` of the tab of
+  `path`. -/
+  | leanOutline (path : System.FilePath) (gen : Nat) (symbols : Array UISymbol)
 
 deriving Repr, BEq, Inhabited
 

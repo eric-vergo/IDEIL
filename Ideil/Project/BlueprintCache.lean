@@ -561,7 +561,8 @@ def commit (ws : Workspace) (info : BlueprintInfo) (fp : Fingerprint) (flags : A
 
 /-! ## Site pages (what a rebuild changed) -/
 
-/-- Every `.html` file under `outDir` (relative paths) with its content hash. -/
+/-- Every `.html` file under `outDir` (relative paths) with its content hash; a symbolic link to a
+directory is not followed (`Ideil.Rt.IO.isRealDir`), so a link cycle cannot trap the walk. -/
 partial def pageHashes (outDir : System.FilePath) : IO (Array (String × UInt64)) := do
   let out ← IO.mkRef #[]
   let rec walk (rel : String) : IO Unit := do
@@ -569,7 +570,7 @@ partial def pageHashes (outDir : System.FilePath) : IO (Array (String × UInt64)
     for n in ← (try Ideil.Rt.IO.listDir d catch _ => pure #[]) do
       let r := if rel.isEmpty then n else s!"{rel}/{n}"
       let p := outDir / r
-      if ← Ideil.Rt.IO.isDir p then walk r
+      if ← Ideil.Rt.IO.isRealDir p then walk r
       else if n.endsWith ".html" then
         if let some b ← (try some <$> Ideil.Rt.IO.readBytes p catch _ => pure none) then
           out.modify (·.push (r, b.hash))

@@ -114,9 +114,10 @@ inductive AppJob where
   | createDir (path : System.FilePath)
   /-- Rename or move `src` to `dst` (fails when `dst` exists; answer: `AppMsg.pathRenamed`). -/
   | renamePath (src dst : System.FilePath)
-  /-- Move a file or a directory tree to the Trash, or delete it where there is none (answer:
-  `AppMsg.pathDeleted`). -/
-  | deletePath (path : System.FilePath)
+  /-- Move a file or a directory tree to the Trash (`toTrash`; a failure is answered with
+  `AppMsg.pathTrashFailed` and nothing is deleted), or delete it for good, never following a
+  symbolic link out of it (`Ideil.Rt.IO.removeAll`; answer: `AppMsg.pathDeleted`). -/
+  | deletePath (path : System.FilePath) (toTrash : Bool)
   /-- Find declaration `name` in the `.lean` files under `root`
   (`Project.Search.findDecl`; answer: `AppMsg.declFound`). -/
   | findDecl (root : System.FilePath) (name : String)
@@ -203,6 +204,10 @@ inductive AppJob where
   /-- **Remove** item `id`'s folder `path` to the Trash and drop its trust record
   (`Project.Library.remove`; answer: `AppMsg.libraryDone`). -/
   | libraryRemove (id : String) (path : System.FilePath)
+  /-- The syntactic outline (`Outline.symbols .lean`) of `lines`, text version `gen` of the tab of
+  `path`, computed in a task: a large file's scan does not hold up a frame (answer:
+  `AppMsg.leanOutline`). -/
+  | leanOutline (path : System.FilePath) (gen : Nat) (lines : Array String)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/

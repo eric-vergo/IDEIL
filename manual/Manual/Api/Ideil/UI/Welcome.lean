@@ -61,7 +61,13 @@ tag := "api-Ideil.UI.Welcome-defs"
 
 {apiDecl Ideil.UI.Welcome.rowOfItem}
 
+{apiDecl Ideil.UI.Welcome.advancePt}
+
+{apiDecl Ideil.UI.Welcome.maxTop}
+
 {apiDecl Ideil.UI.Welcome.top}
+
+{apiDecl Ideil.UI.Welcome.subShown}
 
 {apiDecl Ideil.UI.Welcome.closeCol}
 

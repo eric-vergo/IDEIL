@@ -29,6 +29,16 @@ shortTitle := "UI.App.Files"
 tag := "api-Ideil.UI.App.Files-defs"
 %%%
 
+{apiDecl Ideil.UI.docDiskText}
+
+{apiDecl Ideil.UI.recoveryTaskLines}
+
+{apiDecl Ideil.UI.recoveryWrites}
+
+{apiDecl Ideil.UI.waitRecoveryWrites}
+
+{apiDecl Ideil.UI.writeRecoveryLater}
+
 {apiDecl Ideil.UI.dropRecoveryOf}
 
 {apiDecl Ideil.UI.diskText}
@@ -38,8 +48,6 @@ tag := "api-Ideil.UI.App.Files-defs"
 {apiDecl Ideil.UI.openUrl}
 
 {apiDecl Ideil.UI.openMessage}
-
-{apiDecl Ideil.UI.docDiskText}
 
 {apiDecl Ideil.UI.clearRecovery}
 

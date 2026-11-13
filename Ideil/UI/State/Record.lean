@@ -11,6 +11,7 @@ import Ideil.UI.State.Doc
 import Ideil.UI.Terminal
 import Ideil.UI.UiText
 import Ideil.UI.Wheel
+import Ideil.UI.RowScroll
 import Ideil.UI.TrustState
 import Ideil.UI.LibraryState
 
@@ -470,6 +471,10 @@ structure State where
   (`Welcome.top`): kept while that item stays selected or the selected row is in view; `none`:
   the page follows the selection. -/
   welcomeTop? : Option (Nat × Nat) := none
+  /-- (GUI) The points of the Welcome page's first row shown that the wheel scrolled out (below the
+  row's height, `Welcome.advancePt`), while `welcomeTop?` is the page's first row
+  (`Welcome.subShown`). -/
+  welcomeSub : Nat := 0
 deriving Inhabited
 
 end Ideil.UI
