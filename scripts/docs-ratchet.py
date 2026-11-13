@@ -15,7 +15,8 @@ A span counts when it is plain (not the argument of a role such as {name}, {api}
 block or a %%% block) and its text is, in this order:
   env     an IDEIL_* variable of the registry (docs/FEATURES.md, "Settings and environment", kind env): {env};
   file    a path git tracks (a file, or a directory written with a trailing /): {file};
-  cfun    a C or Objective-C function of the purity ledger (docs/PURITY.md): {cfun};
+  cfun    a C or Objective-C function of the purity ledger (docs/PURITY.md) whose name has a `_` (the
+          ledger also lists file-local helpers such as `where` or `find`, which are mostly English): {cfun};
   module  a module with an API page (`{apiModule M}` in manual/Manual/Api/): {api};
   name    a constant IDEiL defines (Ideil…, IdeilGui…, from the build's .ilean files), written in full or as a
           dotted suffix of exactly one such name (`Serve.stop`): {name}. A single word is never counted
@@ -174,7 +175,7 @@ class Registries:
             return "env" if text in self.env else None
         if text in self.paths:
             return "file"
-        if text in self.cfuns:
+        if text in self.cfuns and "_" in text:
             return "cfun"
         if text in self.mods:
             return "module"
@@ -300,11 +301,11 @@ def run(reg, texts, ratchet, listing=False, out=print):
 def selftest():
     """The gate on planted chapters: counts each kind, skips roles, fences and %%% blocks, gates only the
     listed chapters, fails on a rise and passes a fall; --update never raises."""
-    reg = Registries({"IDEIL_HOME"}, {"c/a.c", "c/", "docs/x.md"}, {"ideil_a"}, {"Ideil.A"},
+    reg = Registries({"IDEIL_HOME"}, {"c/a.c", "c/", "docs/x.md"}, {"ideil_a", "where"}, {"Ideil.A"},
                      {"Ideil.A.Thing.go", "Ideil.A.top"})
     chapter = ("/- header with `c/a.c` -/\n#doc (Manual) \"T\" =>\n%%%\ntag := \"`c/a.c`\"\n%%%\n"
                "`IDEIL_HOME`, `IDEIL_NOPE`, `c/a.c`, `c/`, `docs/x.md`, `ideil_a`, `Ideil.A`,\n"
-               "`Thing.go`, `go`, `Ideil.A.top`, ``A.top``, {env}`IDEIL_HOME`, {name}`Thing.go`.\n"
+               "`Thing.go`, `go`, `where`, `Ideil.A.top`, ``A.top``, {env}`IDEIL_HOME`, {name}`Thing.go`.\n"
                "```\n`c/a.c` in a fence\n```\n")
     ok = True
 

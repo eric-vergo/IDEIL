@@ -2,4 +2,4 @@
 # in backticks that could be a checked role, by kind. A count may fall, never rise; lower it with
 # `python3 -I scripts/docs-ratchet.py --update`, list a migrated chapter with `--add <file>`.
 # chapter	env	file	cfun	module	name
-manual/Manual/Architecture/Docs.lean	0	0	1	0	0
+manual/Manual/Architecture/Docs.lean	0	0	0	0	0

@@ -44,10 +44,11 @@ where
     .token ⟨if w.startsWith "/--" then .docComment else .unknown, w⟩
 
 -- the registries
-#guard envRegistry "## Settings and environment\n| `IDEIL_A` | env | x |\n| `b` | config | x |\n\
-  ## Pending\n| `IDEIL_C` | env | x |\n" == #["IDEIL_A"]
-#guard ledgerFunctions "| `x.c` | code | f, g |\n<!-- ledger:begin -->\n| Path | Kind | Functions |\n\
-  |---|---|---|\n| `c/a.c` | code | f, g |\n<!-- ledger:end -->\n" == #[("c/a.c", "f"), ("c/a.c", "g")]
+#guard envRegistry "## Settings and environment\n| `IDEIL_A` | env | x |\n\
+  | `b` | config | x |\n## Pending\n| `IDEIL_C` | env | x |\n" == #["IDEIL_A"]
+#guard ledgerFunctions "| `x.c` | code | f, g |\n<!-- ledger:begin -->\n\
+  | Path | Kind | Functions |\n|---|---|---|\n| `c/a.c` | code | f, g |\n<!-- ledger:end -->\n" ==
+  #[("c/a.c", "f"), ("c/a.c", "g")]
 #guard cDefinitionLine "static int f(void);\n// f(\nint f(void) {\n" "f" == some 3
 #guard cDefinitionLine "int ff(void) {\n" "f" == none
 
@@ -61,6 +62,7 @@ where
 #guard ((keepFields (hlOf "structure S where\n  a : Nat\n  b : Nat\n  c : Nat\nderiving Repr")
   #["b"]).toOption.map (·.toString)) == some "structure S where\n  …\n  b : Nat\n  …\nderiving Repr"
 #guard (keepFields (hlOf "structure S where\n  a : Nat\n") #["z"]).toOption.isNone
+#guard (withoutDocstring (hlOf "\n\n/--doc-/\ndef f := 1")).toString == "def f := 1"
 
 #doc (Manual) "Broken roles" =>
 

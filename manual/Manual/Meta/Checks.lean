@@ -45,7 +45,8 @@ locations do (`Manual.ApiMeta`): the stylesheet shows one of the two. -/
 def srcLinkHtml (path : String) (line : Nat) (label : Verso.Output.Html) : Verso.Output.Html :=
   open Verso.Output.Html in
   let href := s!"ideil:source/{path}:{line}:1"
-  {{<a class="ideil-src-app" href={{href}} title="Open the source in IDEiL (read-only)">{{label}}</a><span
+  {{<a class="ideil-src-app" href={{href}}
+      title="Open the source in IDEiL (read-only)">{{label}}</a><span
       class="ideil-src-text" data-path={{path}} data-line={{toString line}}>{{label}}</span>}}
 
 inline_extension Inline.srcLink (path : String) (line : Nat) where
@@ -380,13 +381,15 @@ def keepFields (hl : Highlighted) (keep : Array String) : Except String Highligh
   out := out ++ lines.extract trailer lines.size
   return trimLines out
 
-/-- The leading doc comment of a command left out (the first line, when it holds nothing else). -/
+/-- The leading doc comment of a command left out (its first line that is not blank, when it holds
+nothing else). -/
 def withoutDocstring (hl : Highlighted) : Highlighted :=
   let lines := hl.lines
+  let lines := lines.extract (lines.findIdx (!·.toString.trimAscii.isEmpty)) lines.size
   match lines[0]? with
   | some l =>
     let ls := (leaves l).filter (!isBlank ·)
-    if ls.size == 1 && ls.all isDocComment then .seq (lines.extract 1 lines.size) else hl
+    if ls.size == 1 && ls.all isDocComment then .seq (lines.extract 1 lines.size) else .seq lines
   | none => hl
 
 /-- The configuration excerpts are shown with: proof states in hovers; names are not link targets

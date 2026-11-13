@@ -113,14 +113,14 @@ tag := "arch-docs-ratchet"
 
 {file}`scripts/docs-ratchet.py` reads every hand-written page (not the API reference, the
 generated chapters or the Non-Lean chapter) and counts the plain spans in backticks that could be
-a checked form: a variable of the registry, a tracked path, a function of the ledger, a module with
-an API page, or a constant IDEiL defines, written in full or as a dotted suffix of exactly one
-(a single word such as `update` is never counted). The docs gate prints the totals and fails when
-a chapter listed in {file}`manual/ratchet.tsv` has more of a kind than its committed count. Only
-the work that moves a chapter to checked forms lists it (`--add`) or lowers its counts
-(`--update`, which never raises one); a chapter that is not listed is reported and not gated, so
-an addition to such a chapter never fails the gate. `--list` prints each countable span with its
-place.
+a checked form: a variable of the registry, a tracked path, a function of the ledger with an
+underscore in its name, a module with an API page, or a constant IDEiL defines, written in full or
+as a dotted suffix of exactly one (a single word such as `update` is never counted). The docs gate
+prints the totals and fails when a chapter listed in {file}`manual/ratchet.tsv` has more of a kind
+than its committed count. Only the work that moves a chapter to checked forms lists it (`--add`)
+or lowers its counts (`--update`, which never raises one); a chapter that is not listed is
+reported and not gated, so an addition to such a chapter never fails the gate. `--list` prints
+each countable span with its place.
 
 # Testing
 %%%
