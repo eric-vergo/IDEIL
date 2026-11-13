@@ -66,6 +66,17 @@ inside the editor card, with gaps and headers between them that no cell occupies
 tiles, the pixel elements over them, and the decorations, images, web views and the cursor moved
 from their cells to the points of the tiles that show those cells.
 
+A composed frame can carry other composed frames, an {name}`Ideil.UI.Embed` each (the theme
+designer's preview of the app is one): a rectangle in window points and the host cells it covers
+({name}`Ideil.UI.PxFrame.hostRect`). The embed's cells are written into the host's grid there, the
+host's tiles are cut around those cells ({name}`Ideil.UI.PxFrame.cutTile`, at most four pieces a
+tile), and the embed's tiles follow the host's, moved to the rectangle. Its operations under its
+own tiles go just before the host's tile marker and the rest just after it, each run clipped to
+the rectangle ({name}`Ideil.UI.PxFrame.clipRun`): the GUI replays the two sides of the marker as
+two passes, each with its own clip stack, so a clip never spans the marker. The host's pixel
+elements, borders, overlays and caret stay over the embed. Without embeds the frame is what it
+was.
+
 # The Chrome as Operations
 %%%
 tag := "arch-ui-chrome-ops"

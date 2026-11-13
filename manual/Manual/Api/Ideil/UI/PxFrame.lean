@@ -24,6 +24,13 @@ shortTitle := "UI.PxFrame"
 
 {apiModule Ideil.UI.PxFrame}
 
+# Types
+%%%
+tag := "api-Ideil.UI.PxFrame-types"
+%%%
+
+{apiDecl Ideil.UI.Embed}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxFrame-defs"
@@ -42,6 +49,20 @@ tag := "api-Ideil.UI.PxFrame-defs"
 {apiDecl Ideil.UI.PxFrame.cardOps}
 
 {apiDecl Ideil.UI.PxFrame.borderOps}
+
+{apiDecl Ideil.UI.PxFrame.hostRect}
+
+{apiDecl Ideil.UI.PxFrame.cutTile}
+
+{apiDecl Ideil.UI.PxFrame.blitCells}
+
+{apiDecl Ideil.UI.PxFrame.moveOp}
+
+{apiDecl Ideil.UI.PxFrame.opRuns}
+
+{apiDecl Ideil.UI.PxFrame.clipRun}
+
+{apiDecl Ideil.UI.PxFrame.embedTiles}
 
 {apiDecl Ideil.UI.PxFrame.screen}
 
