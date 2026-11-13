@@ -455,6 +455,22 @@ def runTiming (ck : Check) : IO Unit := do
   let firstKept (i : Nat) : Nat := step pk (nudge i) i
   let firstReady (i : Nat) : Nat := step pr (nudge i) i
   let firstFlag (i : Nat) : Nat := step ready (.key (.char (if i % 2 == 0 then 'i' else 'u'))) i
+  -- Fix that moves something: terminal.black (f) and the Terminal page (a), in the GUI drawn in
+  -- cells (the terminal's own colours are not measured in the terminal)
+  let (g0, gc) := openD (base 140 40 .dark2026 (gui := true))
+  let onBlack := (runJobs g0 gc).select (.slot .ansiBlack .fg)
+  let fixes := ((feed onBlack [key (.char 'f')]).1, (feed onBlack [key (.char 'a')]).1)
+  ck "TH5b: the timed f and a move terminal.black"
+    ((fixes.1.themeSpec.get .ansiBlack).fg != (onBlack.themeSpec.get .ansiBlack).fg &&
+      (fixes.2.themeSpec.get .ansiBlack).fg != (onBlack.themeSpec.get .ansiBlack).fg)
+    s!"{(ted fixes.1).hint} / {(ted fixes.2).hint}"
+  let fixOne (i : Nat) : Nat := step onBlack (.key (.char 'f')) i
+  let fixAll (i : Nat) : Nat := step onBlack (.key (.char 'a')) i
+  -- what the first edit of a VS Code preset cost the main thread before it moved to the job:
+  -- the fit and a whole derive (`ThemeSpec.designRecipe`, `ThemeEditor.deriveAll`)
+  let before (i : Nat) : Nat :=
+    let sp := if i == 1000000 then ThemeSpec.dark2026 else ThemeSpec.dark2026Term
+    (ThemeEditor.deriveAll sp.designRecipe).1.styles.size
   -- the answer's own cost (not a key): the recipe taken and a kept edit applied
   let kept := (update fresh (.key (.char 'i'))).1
   let r := ThemeSpec.dark2026Term.designRecipe
@@ -487,6 +503,9 @@ def runTiming (ck : Check) : IO Unit := do
       rows := rows.push ("first edit (colour), recipe being prepared", ThProv.stats a)
       rows := rows.push ("first edit (colour), recipe ready", ThProv.stats b)
       rows := rows.push ("first flag edit", ThProv.stats f)
+      rows := rows.push ("f fixing terminal.black", ThProv.stats (← ThProv.timeRuns 30 fixOne))
+      rows := rows.push ("a fixing the Terminal page", ThProv.stats (← ThProv.timeRuns 30 fixAll))
+      let old := ThProv.stats (← ThProv.timeRuns 5 before)
       let c ← ThProv.timeRuns 10 arrive
       let mut plain : Array Float := #[]
       let mut withR : Array Float := #[]
@@ -494,7 +513,7 @@ def runTiming (ck : Check) : IO Unit := do
         plain := plain.push (← readOnce plainF)
         withR := withR.push (← readOnce recipeF)
       let load ← ThProv.loadAvg
-      return (load, rows, #[ThProv.stats c, ThProv.stats plain, ThProv.stats withR])
+      return (load, rows, #[ThProv.stats c, ThProv.stats plain, ThProv.stats withR, old])
   let first ← measure
   let (load, rows, extra) ← if first.1 > 33 then measure else pure first
   try Ideil.Rt.IO.removeAll dir catch _ => pure ()
@@ -502,7 +521,8 @@ def runTiming (ck : Check) : IO Unit := do
   let over := rows.filter fun (_, _, p) => p > 10
   let line := ", ".intercalate (rows.toList.map fun (n, m, p) => s!"{n} {m}/{p}")
   let ex := s!"recipe arrival with a kept edit {extra[0]!.1}/{extra[0]!.2} ms; start-up read \
-    {extra[1]!.1}/{extra[1]!.2} ms (slot lines only), {extra[2]!.1}/{extra[2]!.2} ms (with a recipe)"
+    {extra[1]!.1}/{extra[1]!.2} ms (slot lines only), {extra[2]!.1}/{extra[2]!.2} ms (with a recipe); \
+    before the job, the first edit's fit and derive on the main thread {extra[3]!.1}/{extra[3]!.2} ms"
   IO.println s!"TH5b timing (median/p95 ms, load {load}): {line}; {ex}"
   if load > 33 then
     IO.println s!"TH5b timing: not comparable (load {load})"
