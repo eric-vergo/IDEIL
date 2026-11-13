@@ -138,7 +138,7 @@ def sidebarBesidePanel (check : Check) : IO Unit := do
     let s :=
       { base with build := { base.build with visible := true },
                   prefs := { base.prefs with panelRows := some n } }
-    let (cols, rows) := PxFrame.fitGrid s s.pxGeom.get!
+    let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
     let s := { s with cols, rows }
     let l := layout s
     check
@@ -407,18 +407,25 @@ def trash (check : Check) : IO Unit := do
       (t1 && (← (tmp / "trash" / "x.lean").pathExists) && !(← (tmp / "x.lean").pathExists) &&
        !t2 && !(← (tmp / "y.lean").pathExists)) ""
 
-/-- FINDINGS-3 visual: the side bar's minimum is 170 points (a drag far left stops there); Go
+/-- FINDINGS-3 visual: the side bar's minimum is 170 points (a drag left stops there, and snaps
+the side bar shut more than half the minimum below it, as VS Code's split view); Go
 Forward is dimmed and takes no hover pill without a place to go. -/
 def visualS3 (check : Check) : IO Unit := do
   let s := V3Chrome.guiDocs 1440 900 #["/w/a.lean"]
   let l := layout s
   let d := { s with drag := some .sidebarBorder }
-  let (d1, _) :=
-    update d
-    (.mouse { kind := .drag, button := .left, col := l.sidebar.x + 1, row := 5,
-              pt := some (60, 300) })
-  check "V-7 the side bar's minimum: 170 points" (d1.prefs.sidebarPt == 170)
+  let dragTo (x : Nat) : State :=
+    (update d (.mouse { kind := .drag, button := .left, col := l.sidebar.x + 1, row := 5,
+                        pt := some (x, 300) })).1
+  -- up to half its minimum below it (85 points) the sash stops at 170; further it snaps shut
+  -- (VS Code's split view)
+  let d1 := dragTo 140
+  check "V-7 the side bar's minimum: 170 points" (d1.prefs.sidebarPt == 170 && d1.prefs.sidebar)
     s!"{d1.prefs.sidebarPt}"
+  let d2 := dragTo 60
+  check "V-7 a drag far below the minimum snaps the side bar shut, its width kept"
+    (!d2.prefs.sidebar && l.sidePt > 170 && d2.prefs.sidebarPt == l.sidePt)
+    s!"{d2.prefs.sidebar} {d2.prefs.sidebarPt} {l.sidePt}"
   let some (_, _, b, _) := (PxTitle.items s).find?
     (·.1 == PxTitle.Target.forward) | check "V-4 forward" false ""; return
   let ops := PxTitle.ops { s with hoverPt := some (b.x + 3, b.y + 3) }
