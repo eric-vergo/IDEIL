@@ -70,8 +70,9 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     sh := { sh with jobs := sh.jobs.push t }
   -- a large file's syntactic outline, off the frame
   | .leanOutline p g lines =>
+    -- (`lazyPure`: the scan runs in the task, not while the task is made)
     let t ← IO.asTask do
-      return Event.app (.leanOutline p g (Outline.symbols .lean lines))
+      return Event.app (.leanOutline p g (← IO.lazyPure fun _ => Outline.symbols .lean lines))
     sh := { sh with jobs := sh.jobs.push t }
   | .scanWorkspace root =>
     let t ← IO.asTask (prio := .dedicated) do
