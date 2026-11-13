@@ -9,9 +9,11 @@ import Lean
 
 The data of a generated blueprint, read from a project's compiled modules: every declaration of
 the project's own modules with its kind, source range, signature, docstring, status (proved, a
-`sorry` in it, depending on a `sorry`, an axiom, opaque, unverified), the axioms it depends on and
+`sorry` in it, depending on a `sorry`, an axiom, opaque, unverified), the axioms it depends on,
 the dependency edges between the declarations, statement edges (from the type) apart from proof
-edges (from the value). Nothing is elaborated and nothing is written into the project: the
+edges (from the value), and the constants its source mentions with their positions (from the
+module's `.ilean` file), with the signature and docstring of each such constant once per module,
+so a generated page can show the source highlighted with hovers. Nothing is elaborated and nothing is written into the project: the
 modules' `.olean` files are imported, read and dropped with the process.
 
 This file is used twice. `ideil-engine --serve` links it and answers the worker request
@@ -25,6 +27,8 @@ IDEiL module.
 * `Request`: the modules to read and the file to write.
 * `Node`, `ModuleOut`, `Result`: the data written, one `ModuleOut` per module. The schema is
   described in `docs/decisions/WP7-BP3-auto-blueprint.md`.
+* `Occurrence`, `Hover`, `occurrencesOf`, `hoversOf`: the constants a declaration's source
+  mentions and what a reader sees on them.
 * `axiomClass`, `sortAxioms`: the classes and the display order of the axioms, the same as the
   verso-blueprint fork's `Informal.Data.AxiomClass` so that generated sites and blueprint sites
   agree.

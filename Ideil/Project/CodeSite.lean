@@ -27,7 +27,10 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
 * **Generation** (`generate`): trust first (the extraction runs the project's code, so
   `AutoBlueprint.run` refuses in restricted mode), the data, the generator under the project's
   root at utility class, then the record (`site.json`): the module keys the data was read with and
-  the fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`).
+  the fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The
+  generator gets the project's Lean installation as `LEAN_SYSROOT`: for a project with a
+  Comparator challenge it imports the solution from the project's build to compare it, as a
+  Verso blueprint site does.
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import) and
   the stats inputs against the record: fresh, or stale with the reason. The site follows the
   build: an edit is seen once it is built.
@@ -135,13 +138,21 @@ structure Result where
 def timeoutMs : IO Nat := do
   return ((← IO.getEnv "IDEIL_CODE_SITE_TIMEOUT_MS").bind String.toNat?).getD 600000
 
+/-- The Lean installation of the project at `root` (its toolchain under elan), when installed. -/
+def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
+  let ws? : Option Workspace ← (try find? root catch _ => pure none)
+  let some ws := ws? | return none
+  return (← toolchainBin? ws).bind (·.parent)
+
 /-- Run `exe code-site` for the data `data` of the project at `root` into `out`; the error text on
 failure. -/
 def runGenerator (exe root data out : FilePath) : IO (Except String Unit) := do
+  let sysroot? ← sysrootOf? root
   let child ← spawn {
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
     args := #["code-site", "--data", data.toString, "--root", root.toString,
               "--output", out.toString, "--reproducible"]
+    env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[]
     qos := .utility }
   let (some stdout, some stderr) := (child.stdout?, child.stderr?)
     | child.kill; return .error "the generator: missing pipe"
