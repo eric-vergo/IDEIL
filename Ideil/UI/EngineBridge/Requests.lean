@@ -140,7 +140,8 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           -- the other built modules' uses, from their `.ilean` files, through the definition
           let others ← if rs.isEmpty then pure {} else do
             let loc? := (← eng.definitionAt ep)[0]?
-            try Ideil.Project.IleanRefs.find docPath (← br.loc.get).sentLines loc? catch _ => pure {}
+            let lines := (← br.loc.get).sentLines
+            try Ideil.Project.IleanRefs.find docPath lines loc? catch _ => pure {}
           pure { references := some (r.id, rs.map uiRange),
                  referencesElsewhere := some (r.id, others) }
         | .symbols => do

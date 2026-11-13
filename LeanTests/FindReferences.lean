@@ -164,7 +164,8 @@ def findTests (ck : Check) (root : System.FilePath) : IO Unit := do
      rowsOf r2 == #[("B.lean", 2, 10), ("B.lean", 3, 18), ("B.lean", 3, 26)])
     s!"{rowsOf r2}"
   -- a local variable (no declaration of that name on its line) is not looked up
-  let r3 ← IleanRefs.find docA linesA (some { fooLoc with module? := none, selection := at_ 0 3 0 4 })
+  let r3 ← IleanRefs.find docA linesA
+    (some { fooLoc with module? := none, selection := at_ 0 3 0 4 })
   ck "find: a name with no declaration is not indexed" (!r3.indexed && r3.rows.isEmpty) ""
   ck "find: no definition, no lookup" (!(← IleanRefs.find docA linesA none).indexed) ""
   -- a package's declaration: the package's modules (read-only) and the workspace's
@@ -273,7 +274,8 @@ def bridgeTests (ck : Check) : IO Unit := withTempDir fun dir => do
       if u.references.isSome then answer? := some u
     if answer?.isSome then break
     IO.sleep 10
-  let waitMsgs := whileBusy.filter (·.message == some "Finding references when the file is checked…")
+  let waitMsgs :=
+    whileBusy.filter (·.message == some "Finding references when the file is checked…")
   ck "references while checking: no answer until the file is checked"
     (whileBusy.all (·.references.isNone) && askedWhileBusy == 0)
     s!"asked {askedWhileBusy} times while checking"

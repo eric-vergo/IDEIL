@@ -182,22 +182,24 @@ Lake writes an `.ilean` file next to each `.olean` it builds: the module's decla
 ranges, and every identifier the module mentions with its definition and use sites. Lean's language
 server answers Find All References across a project from these files, without elaborating it, and
 IDEiL does the same. {api}`Ideil.Project.Ilean` is the reader, in Lean's own format
-(`Lean.Server.Ilean`, parsed by the toolchain's code): {name}`Ideil.Project.Ilean.modules` lists the
-built modules of the workspace and of each package in `.lake/packages`,
-{name}`Ideil.Project.Ilean.decls` a module's declarations, and {name}`Ideil.Project.Ilean.usesOf` the
-uses of one identifier. A search reads each candidate file's bytes and parses only the files whose
-text contains the identifier's key ({name}`Ideil.Project.Ilean.bytesContain`), so a search over
-Mathlib's nine thousand modules parses a handful; the packages' module lists are kept until their
-build directories change. Positions stay as the file has them — 0-based lines, UTF-16 columns — until
-a caller converts them with the line's text ({name}`Ideil.Project.Ilean.colOfUtf16`).
+(`Lean.Server.Ilean`, parsed by the toolchain's code): {name}`Ideil.Project.Ilean.modules` lists
+the built modules of the workspace and of each package in `.lake/packages`,
+{name}`Ideil.Project.Ilean.decls` a module's declarations, and
+{name}`Ideil.Project.Ilean.usesOf` the uses of one identifier. A search reads each candidate file's
+bytes and parses only the files whose text contains the identifier's key
+({name}`Ideil.Project.Ilean.bytesContain`), so a search over Mathlib's nine thousand modules parses
+a handful; the packages' module lists are kept until their build directories change. Positions stay
+as the file has them — 0-based lines, UTF-16 columns — until a caller converts them with the line's
+text ({name}`Ideil.Project.Ilean.colOfUtf16`).
 {name}`Ideil.Project.Ilean.isStale` tells a module whose source changed after its build, and
 {name}`Ideil.Project.Ilean.unbuilt` the workspace's modules that have no `.ilean` yet.
 
 {api}`Ideil.Project.IleanRefs` turns the engine's Go to Definition answer at the cursor into the
 `.ilean` identifier (the declaration of the defining module whose name starts on the definition's
-line) and returns the other files' uses as the References tab's rows. The engine bridge runs it after
-the engine's own answer for the open file, which it asks for only once the file is checked: until
-then the engine knows only the finished prefix, and an empty answer would read as "no references".
+line) and returns the other files' uses as the References tab's rows. The engine bridge runs it
+after the engine's own answer for the open file, which it asks for only once the file is checked:
+until then the engine knows only the finished prefix, and an empty answer would read as "no
+references".
 
 # Git
 %%%
