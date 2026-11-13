@@ -19,6 +19,9 @@
 #    described by an Architecture chapter: its name, in backticks (`Ideil.Core.Buffer`, also as
 #    {api}`Ideil.Core.Buffer`), appears in a file under manual/Manual/Architecture/ (in practice the
 #    chapter's "Modules" section). --list prints each module with the chapter file that names it.
+# 5. scripts/docs-ratchet.py: the chapters listed in manual/ratchet.tsv have no more plain spans that
+#    could be checked roles ({file}, {env}, {cfun}, {api}, {name}) than their committed counts; every
+#    other chapter is counted and reported only.
 # scripts/qa.sh runs it in the `docs` stage, after scripts/docs-build.sh.
 # Exit status: 0 on PASS, 1 on a gap, 2 when the repository root cannot be entered.
 # Shell, not Lean: it is a gate that chains python3 and scripts/docs-reference.sh over the sources
@@ -157,4 +160,7 @@ for m in missing:
     print(f"   {m}: no Architecture chapter names it (`{m}` in manual/Manual/Architecture/*.lean)")
 sys.exit(1 if missing else 0)
 PY
+# 5. the ratchet on plain names (scripts/docs-ratchet.py): no chapter of manual/ratchet.tsv has more
+#    plain spans that could be checked roles than its committed counts
+python3 -I scripts/docs-ratchet.py || fail=1
 if [ "$fail" = 0 ]; then echo "docs-coverage: PASS"; else echo "docs-coverage: FAIL"; exit 1; fi
