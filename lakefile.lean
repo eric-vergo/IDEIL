@@ -915,3 +915,6 @@ test_libs
   -- TH16 begin
   | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
   -- TH16 end
+  -- BP5 begin
+  | CodeSiteStatementsTests CodeSiteStatements  -- generated sites' statements; page declarations
+  -- BP5 end

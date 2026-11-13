@@ -854,7 +854,7 @@ def codeSite (args : List String) : IO UInt32 := do
   IO.println s!"message: {r.message}"
   let c := r.counts
   IO.println s!"statements: blueprint {c.manifest}; tex {c.tex}; attribute {c.attr}; \
-    docstring {c.docstring}; none {c.none}"
+    docstring {c.docstring}; none {c.missing}"
   if let some d := r.dir? then IO.println s!"site: {d}"
   return if r.refused then 3 else if r.ok then 0 else 2
 

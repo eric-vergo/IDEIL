@@ -447,10 +447,12 @@ def symbolOf? : String → Option String
   | "{" => some "{" | "}" => some "}" | "textbackslash" => some "\\"
   | _ => none
 
-/-- Whether a link target can be written in Markdown as it is: no space and none of the
+/-- Whether a link target is kept: a web or mail address, without spaces and without the
 characters that end a target or start a formula, a code span or an escape. -/
 def safeUrl (url : String) : Bool :=
-  !url.isEmpty && !url.toList.any fun c =>
+  let l := url.toLower
+  (l.startsWith "http://" || l.startsWith "https://" || l.startsWith "mailto:") &&
+  !url.toList.any fun c =>
     c.isWhitespace || c == '(' || c == ')' || c == '<' || c == '>' || c == '$' || c == '`' ||
       c == '[' || c == ']' || c == '\\' || c == '"'
 

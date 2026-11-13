@@ -88,7 +88,7 @@ structure Counts where
   /-- From a docstring with math. -/
   docstring : Nat := 0
   /-- Without one. -/
-  none : Nat := 0
+  missing : Nat := 0
   deriving BEq, Repr, Inhabited
 
 /-- `c` with one more declaration from `s?` (`none`: without a statement). -/
@@ -97,7 +97,7 @@ def Counts.add (c : Counts) : Option Source → Counts
   | some .tex => { c with tex := c.tex + 1 }
   | some .attr => { c with attr := c.attr + 1 }
   | some .docstring => { c with docstring := c.docstring + 1 }
-  | none => { c with none := c.none + 1 }
+  | none => { c with missing := c.missing + 1 }
 
 /-- The counts for the message line. -/
 def Counts.line (c : Counts) : String :=
@@ -105,7 +105,7 @@ def Counts.line (c : Counts) : String :=
     (c.attr, "from attributes"), (c.docstring, "from docstrings")].filter (·.1 > 0)
   let found := if parts.isEmpty then "no informal statements"
     else "statements " ++ ", ".intercalate (parts.map fun (n, w) => s!"{n} {w}")
-  s!"{found}, {c.none} without"
+  s!"{found}, {c.missing} without"
 
 /-- The longest text read from one place (an HTML fragment, a docstring). -/
 def maxText : Nat := 256 * 1024
