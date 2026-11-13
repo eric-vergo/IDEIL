@@ -7,6 +7,7 @@ import Manual.Meta
 import Manual.Guide
 import Manual.Architecture
 import Manual.Api
+import Manual.ProvedProperties
 import Manual.NonLean
 import Manual.ThisBuild
 import Manual.Licences
@@ -78,6 +79,8 @@ declarations by name.
 {include 1 Manual.Architecture}
 
 {include 1 Manual.Api}
+
+{include 1 Manual.ProvedProperties}
 
 {include 1 Manual.NonLean}
 

@@ -400,6 +400,44 @@ literals) keep their ids; and most test helpers are used in their own file only,
 is the usual fix for an undocumented test helper. Each test module's entry point (`run`, `tests`,
 `main`) gets a docstring saying what it covers.
 
+## Pure code
+
+New pure code (everything outside `Ideil/Rt/`, the engine's IO and the shells' loops: buffers,
+lexers, parsers, layout, reducers, the request handling of `Ideil/Project/Serve.lean`) is written
+so that theorems can be stated and proved about the definition the app runs:
+
+* loops are `for` over a range or a collection, or structural recursion (or well-founded
+  recursion with a `termination_by`); no `while` and no `repeat`, whose loop Lean cannot unfold
+  in a proof;
+* no `partial def`: a partial function is opaque to proofs; give it fuel or a measure instead;
+* the IO is passed in rather than called (a record of functions, as `Serve.FS` is), so a model
+  can stand in for the disk or the clock.
+
+Code that already uses `while` or `partial` is changed when a proof needs it, not in passing.
+
+## Proofs (`proofs/`)
+
+Theorems about IDEiL's code live in the Lake package `proofs/` (`require ideil from ".."`; IDEiL
+never imports it). Its library builds every file under `proofs/IdeilProofs/`, so a new group of
+theorems is one new file and nothing else:
+
+* one module per IDEiL module it is about, at the same path under `IdeilProofs/`, its namespace
+  the module's name (`IdeilProofs.Core.Undo.undo_record` in `proofs/IdeilProofs/Core/Undo.lean`,
+  about `Ideil.Core.Undo`); a theorem about several modules goes with the one it is mainly about;
+* the module docstring opens with a `# Title` (the section title of the manual's chapter "Proved
+  Properties"), says what the theorems are about and lists them under `## Main statements`;
+* every theorem has a docstring that says in words what the statement proves and where the
+  property stops (what it does not cover);
+* only Lean's three standard axioms: no `sorry`, no `axiom`, no `native_decide` or `bv_decide`
+  (each trusts compiled code); widening the allow-list in `proofs/ProofsCheck.lean` needs a
+  decision file.
+
+`bash scripts/proofs-check.sh` is the gate (the `proofs` stage of `scripts/qa.sh`);
+`bash scripts/proofs-check.sh --update` rewrites the chapter (`manual/Manual/ProvedProperties.lean`)
+and the index the API pages link from (`manual/proved.tsv`), then `bash scripts/api-coverage.sh
+--update` rewrites the API pages. The files follow every rule of this guide; the style gate
+enforces them (`scripts/style-enforced.txt`).
+
 ## The manual (`manual/`)
 
 Verso documents follow D1's conventions (`docs/decisions/WP6-D1-manual.md` §8): the header, lines of
