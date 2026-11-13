@@ -41,6 +41,13 @@ Branch `wt-bp3` in `/Users/eric/Github/IDEIL-wt-bp3`, from `aa5ddaaf`. Model: Op
 - [x] 5d. `qa.sh --quick` on the merged tree: `QA PASS (quick, 180s)` (unit passed on its retry:
       the load-sensitive `50k first frame < 150 ms`).
 - [x] 6. `/tmp/rok5-bp3`, `/tmp/noper5-bp3`, scratch and logs removed.
+- [x] 7. Landing round 1: main (`980cc6b8`) merged in `5661abc4`; the one conflict,
+      `manual/coverage.tsv`, resolved by keeping both blocks (BP3's and FE9's rows). `lake build
+      --wfail` and every test executable built; API pages and the Non-Lean chapter unchanged by
+      their generators; `ideil-engine-test --auto-blueprint` 25 passed, `ideil-gui-test` 3692
+      passed, 0 failed. `qa.sh --quick` twice: every stage ok except `engine-unit=FAIL(124)` (its
+      120 s cap, load average 28 to 60, also after the script's lone retry); the same binary run
+      directly: `engine-unit: 429 passed, 0 failed` (54 s and 125 s).
 
 ## Not run
 
