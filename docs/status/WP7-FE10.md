@@ -47,7 +47,6 @@ Model: Opus. Spec: `docs/PLAN-7.md` §3.1 FE10. Decision file: `docs/decisions/W
   row passes); rate 114.7 to 120.5 frames a second; one refresh 73 to 79.8 %; the side bar row "never
   changed (met)" except run 1's `resize-c5`, whose window ran 970 → 80 points (not 1500 → 600) and so reached
   the side bar's limit (editor 228 → 222 points in the frame the side bar first shrank). `--selftest`: PASS.
-
 - **pty suite, screen by screen**: the whole suite on the parent's binaries (a scratch copy) and on the
   branch: 254 OK and 255 OK (4 skipped each); of the 227 last screens both wrote, after normalising the
   scratch folders' names, pids, durations and the engine's progress and check marks, 15 differ, every one
@@ -59,9 +58,9 @@ Model: Opus. Spec: `docs/PLAN-7.md` §3.1 FE10. Decision file: `docs/decisions/W
 
 ## Gate
 
-- `bash scripts/qa.sh --quick` on `ba13d6af` (before the merge), load 13 to 26: first `QA FAIL` with
-  `docs=FAIL(1)` only (the two new FEATURES rows had no `manual/coverage.tsv` section; fixed), then
-  `QA PASS (quick, 432s)`, `gui-test-home` and `engine-unit` passed on their retry (the first attempts ran
+- `bash scripts/qa.sh --quick` before the merge, load 13 to 26: on `ffa54a81` `QA FAIL (quick, 365s)` with
+  `docs=FAIL(1)` only (the two new FEATURES rows had no `manual/coverage.tsv` section; fixed in `ba13d6af`),
+  then on `ba13d6af` `QA PASS (quick, 432s)`, `gui-test-home` and `engine-unit` passed on their retry (the first attempts ran
   into the 120 s stage cap under load; their first logs are empty).
 - On the merged head `c72e2736`: `lake build --wfail` and all 14 executables (product ones included);
   `ideil-gui-test` 3964 / 0, `ideil-test` 1073 / 0, `ideil-fuzz` PASS, the new pty test OK; then
