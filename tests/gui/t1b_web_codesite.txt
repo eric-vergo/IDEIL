@@ -20,12 +20,14 @@ expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').leng
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
 expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
-expect 60000 page 1 js JSON.parse(document.querySelector('script.bp-graph-data').textContent).nodes.some(n=>n.label==='@NODE@') = true
+# the probe's graph node and the view that has it, found once (the graph data is large)
+web 1 eval (window.__cs=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})(), window.__cs[0])
+expect 60000 page 1 js Array.isArray(window.__cs) = true
 shot codesite_@NAME@_graph.png
 # the probe's node view: Lean alone, full width (in its module's view when the graph is large)
-web 1 eval (()=>{const [k]=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})();const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===k));if(s&&s.value!==k){s.value=k;s.dispatchEvent(new Event('change',{bubbles:true}))}return k})()
-expect 120000 page 1 js (()=>{const [,id]=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})();return !!document.getElementById(id)})() = true
-web 1 eval (()=>{const [,id]=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})();document.getElementById(id).dispatchEvent(new MouseEvent('click',{bubbles:true}));return id})()
+web 1 eval (()=>{const [k]=window.__cs;const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===k));if(s&&s.value!==k){s.value=k;s.dispatchEvent(new Event('change',{bubbles:true}))}return k})()
+expect 120000 page 1 js (()=>{const [,id]=window.__cs;return !!document.getElementById(id)})() = true
+web 1 eval (()=>{const [,id]=window.__cs;document.getElementById(id).dispatchEvent(new MouseEvent('click',{bubbles:true}));return id})()
 expect 60000 page 1 attr data-bp-node-view-layout .bp_graph_preview .bp_node_view = lean
 expect page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @NODE@
 expect page 1 js document.querySelector('.bp_graph_preview .bp_node_view').textContent.includes('@SHORT@') = true
