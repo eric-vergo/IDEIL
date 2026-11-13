@@ -37,5 +37,8 @@ Branch `wt-tr14` in `../IDEIL-wt-tr14`, from `e5c2be6d`. Model: Opus.
       under load 25-50; alone afterwards 363 passed in 67 s); `unit` ok on its retry (the load-sensitive
       `50k first frame < 150 ms`, which the parent build also misses under load, 1 of 5 runs).
 
+- [x] 8. Main merged again (`1435eb46`, TR7; test rows of both sides kept); build `--wfail` with every test
+      executable; own tests pass; `qa.sh --quick` → QA PASS (quick, 631s) (`engine-unit` ok on its retry).
+
 Not run (end-of-round batch): `accept.sh`, the golden suite (no golden fixture holds any of the
 characters: `grep` over `tests/` finds them only in `tests/fixtures/bidi.lean`), the other `t1b.sh` flows.
