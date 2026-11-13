@@ -36,6 +36,7 @@ def envName : Hook → String
   | .shellArgs => "IDEIL_SHELL_ARGS"
   | .guiTileShift => "IDEIL_GUI_TILE_SHIFT"
   | .guiSubptSample => "IDEIL_GUI_SUBPT_SAMPLE"
+  | .libraryCatalogue => "IDEIL_LIBRARY_CATALOGUE"
 
 /-- The table that reads the real variables. -/
 def table : Table where
