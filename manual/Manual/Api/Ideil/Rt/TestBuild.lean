@@ -19,7 +19,8 @@ tag := "api-Ideil.Rt.TestBuild"
 shortTitle := "Rt.TestBuild"
 %%%
 
-*Layer:* {ref "api-layer-rt"}[Rt] · *Architecture:* {ref "arch-gui"}[The GUI Shell]
+*Layer:* {ref "api-layer-rt"}[Rt] · *Architecture:* {ref "arch-gui"}[The GUI Shell],
+{ref "arch-rt"}[The Runtime Layer]
 
 {apiModule Ideil.Rt.TestBuild}
 

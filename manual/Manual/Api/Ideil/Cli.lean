@@ -19,7 +19,7 @@ tag := "api-Ideil.Cli"
 shortTitle := "Cli"
 %%%
 
-*Layer:* {ref "api-layer-app"}[App]
+*Layer:* {ref "api-layer-app"}[App] · *Architecture:* {ref "arch-overview"}[The Overall Picture]
 
 {apiModule Ideil.Cli}
 

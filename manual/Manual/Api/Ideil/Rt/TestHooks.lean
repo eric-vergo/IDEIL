@@ -19,7 +19,7 @@ tag := "api-Ideil.Rt.TestHooks"
 shortTitle := "Rt.TestHooks"
 %%%
 
-*Layer:* {ref "api-layer-rt"}[Rt]
+*Layer:* {ref "api-layer-rt"}[Rt] · *Architecture:* {ref "arch-rt"}[The Runtime Layer]
 
 {apiModule Ideil.Rt.TestHooks}
 
