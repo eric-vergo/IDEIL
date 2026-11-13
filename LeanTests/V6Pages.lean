@@ -385,7 +385,8 @@ private def pressNoMove (check : Check) : IO Unit := do
                    (ok st') s!"{st'.message}"
     | none => check s!"V6 press without a prior move: {what}" false "no shell"
 
-/-- The infoview's redraw cost with 200 hypotheses (printed; the brief's measure). -/
+/-- The infoview's redraw cost with 200 hypotheses (printed; the brief's measure; a timing unit:
+the timing stage of `scripts/qa.sh` runs it). -/
 def infoTiming (check : Check) : IO Unit := do
   let hs : Array UIHyp := (Array.range 200).map fun i =>
       { names := #[s!"h{i}"], type := s!"x{i} = x{i}" }
@@ -412,7 +413,7 @@ def infoTiming (check : Check) : IO Unit := do
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  pressNoMove check; infoTiming check
+  pressNoMove check
   infoview check; panel check; hoverAbove check; tabThumb check; infoExact check; toasts check;
       tooltips check; scriptedHover check; image check
   themeAndDiff check

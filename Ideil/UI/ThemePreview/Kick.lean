@@ -115,15 +115,21 @@ def runProbe (ids : Array Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp 
   ids.flatMap fun id => scenePairs id size fe sp caps m
 
 /-- The pairs' ratios under `sp` from their provenance (`Paint.Pair.ratio` with the styles and the
-palette computed once): the GUI palette of `sp` unless the front end is the terminal. -/
-def score (ps : Array Paint.Pair) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd) :
-    Array (Option Float) :=
+palette computed once): the GUI palette of `sp` unless the front end is the terminal, where the
+terminal's own colours come from `term?` (what it answered at start-up; `none`: not measurable). -/
+def score (ps : Array Paint.Pair) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd)
+    (term? : Option (Array UInt32) := none) : Array (Option Float) :=
   let sts := Paint.stylesOf sp
   let pal := if fe == .terminal then #[] else ThemePalette.ofTheme (Theme.ofSpec sp {})
   ps.map fun p =>
-    match p.fg.drawn.rgb? sts pal none .fg, p.bg.drawn.rgb? sts pal none .bg with
+    match p.fg.drawn.rgb? sts pal term? .fg, p.bg.drawn.rgb? sts pal term? .bg with
     | some a, some b => some (Ideil.Core.Color.contrast a b)
     | _, _ => none
+
+/-- The terminal's answered colours the designer measures with on front end `fe`: the state's in
+the terminal, none in the GUI (which resolves every colour with its own palette). -/
+def termFor (s : State) (fe : ThemeSlot.FrontEnd) : Option (Array UInt32) :=
+  if fe == .terminal then s.termColors? else none
 
 /-- The slot channels a seed's colour is carried by (`ThemeRules.carries`): what its reach
 nudges. -/
@@ -156,7 +162,7 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
   let keep (c : Cache) : Cache :=
     { key, frame := Screen.blank 0 0, map := default, mapKeys := (vk, ok), shape := 0,
       owners := c.owners, pairs := c.pairs, pairsKeys := c.pairsKeys, ratios := c.ratios,
-      scored := c.scored, reach := none }
+      scored := c.scored, termMeasured := c.termMeasured, reach := none }
   match key.size with
   | .cells 0 _ | .cells _ 0 => (te, keep (old?.getD default))
   | _ =>
@@ -173,7 +179,7 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
       ({ te with port := some port },
         { key, frame, shown, map := default, mapKeys := (0, ok), shape := 0, owners := base.owners,
           pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
-          scored := base.scored, reach := none }) else
+          scored := base.scored, termMeasured := base.termMeasured, reach := none }) else
     let same := old?.any fun c => c.key.scene == key.scene && c.key.size == key.size &&
       c.key.fe == key.fe && c.mapKeys.1 == vk && c.frame.cols > 0
     let (map, shape) := match old?, same with
@@ -192,7 +198,7 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
     ({ te with port := some port },
       { key, frame, shown, map, mapKeys := (vk, ok), shape, owners := base.owners,
         pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
-        scored := base.scored,
+        scored := base.scored, termMeasured := base.termMeasured,
         reach := if same then base.reach else none })
 
 /-- The size the visible scene is laid out at: in the GUI with pixel chrome the preview's points
@@ -244,7 +250,8 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
       te := { te with pending := #[], saveWanted := false,
                       hint := "The theme changed: the edits waiting for its recipe were dropped" }
     te := { te with recipeWant? := some key.spec }
-    cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp) key.spec))
+    -- (`F` asks for a fit of the theme as it is, never the theme file's recipe)
+    cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp && !te.fitAsked) key.spec))
   -- the theme designer's recipe end
   -- the reach of the selection
   if c.frame.cols > 0 then
@@ -262,7 +269,14 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
     let ref := Scene.refSize (if fe == .gui then s.pxGeom else none)
     cmds := cmds.push (.io (.themeProbe Scene.Id.all ref fe sp {} s.uiMetrics (vk, ok)))
   if let some ps := c.pairs then
-    if c.scored != key.spec then c := { c with ratios := score ps sp fe, scored := key.spec }
+    -- the terminal's colours are part of what the ratios were scored under
+    let term? := termFor s fe
+    let scoreKey := if term?.isSome then mixHash key.spec (hash term?) else key.spec
+    if c.scored != scoreKey then
+      let ratios := score ps sp fe term?
+      let viaTerm := term?.isSome &&
+        ((score ps sp fe).zip ratios).any fun (a, b) => a.isNone && b.isSome
+      c := { c with ratios, scored := scoreKey, termMeasured := viaTerm }
   return (s.setThemeEd { te with preview := some c }, cmds)
 
 /-- `AppMsg.themeOwner`: merge the owner column into the visible map when its owner key, scene and

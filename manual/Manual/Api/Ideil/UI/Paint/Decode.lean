@@ -95,6 +95,8 @@ tag := "api-Ideil.UI.Paint.Decode-defs"
 
 {apiDecl Ideil.UI.Paint.decoColor}
 
+{apiDecl Ideil.UI.Paint.frameTiles}
+
 {apiDecl Ideil.UI.Paint.shownCells}
 
 {apiDecl Ideil.UI.Paint.SlotMap.cellBox?}

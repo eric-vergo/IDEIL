@@ -204,6 +204,11 @@ def cardLines (s : State) : Array String := Id.run do
             let via := if p.via.isEmpty then "" else s!"via {p.via} "
             out := out.push
               s!"  {via}{side} {p.other} · {verdict p.ratio p.target} · {p.place}"
+          -- a figure that only the terminal's answered colours make measurable says so
+          let term? := renditionTerm s
+          if c.termMeasured && !ps.isEmpty &&
+              (pairsOf c k ch).any fun (p, _) => p.termMeasured s.themeSpec #[] term? then
+            out := out.push s!"  {termMark}"
     return out ++ cardKeys te.sel
 
 /-- The card's rectangle: under the selected row in the list column, over the rows below it

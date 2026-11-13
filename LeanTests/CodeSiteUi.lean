@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.TrustPrompt
 import Ideil.Project.CodeSite
+import LeanTests.BlueprintFolders
 
 /-!
 # The generated blueprint site, in the reducer and the shell
@@ -24,6 +25,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
    opens the trust prompt and **Trust** runs the open; the shell's refusal leads to the prompt.
 5. **The shell's jobs** (`runJob`, the real trust store): refused in a restricted folder with
    their answers; the check of a folder without a build answers that there is no site.
+6. **Blueprint folders** (`LeanTests.BlueprintFolders`): Verso and LaTeX blueprints told apart,
+   the LaTeX one named in the Blueprint commands, failed runs that quote their error line.
 -/
 
 namespace LeanTests.CodeSiteUi
@@ -270,5 +273,7 @@ def run (check : Check) : IO Unit := do
   helpers check
   reducer check
   shell check
+  -- Verso and LaTeX blueprint folders, honest build messages (LeanTests/BlueprintFolders.lean)
+  LeanTests.BlueprintFolders.run check
 
 end LeanTests.CodeSiteUi

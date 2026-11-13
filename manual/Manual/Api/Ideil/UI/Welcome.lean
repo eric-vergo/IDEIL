@@ -63,6 +63,8 @@ tag := "api-Ideil.UI.Welcome-defs"
 
 {apiDecl Ideil.UI.Welcome.advancePt}
 
+{apiDecl Ideil.UI.Welcome.logoShiftPt}
+
 {apiDecl Ideil.UI.Welcome.maxTop}
 
 {apiDecl Ideil.UI.Welcome.top}

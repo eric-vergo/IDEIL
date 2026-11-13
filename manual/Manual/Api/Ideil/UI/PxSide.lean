@@ -76,6 +76,8 @@ tag := "api-Ideil.UI.PxSide-defs"
 
 {apiDecl Ideil.UI.PxSide.treeAfter?}
 
+{apiDecl Ideil.UI.PxSide.treeAfters}
+
 {apiDecl Ideil.UI.PxSide.rows}
 
 {apiDecl Ideil.UI.PxSide.headerH}
@@ -87,6 +89,10 @@ tag := "api-Ideil.UI.PxSide-defs"
 {apiDecl Ideil.UI.PxSide.afterRect}
 
 {apiDecl Ideil.UI.PxSide.treeRect}
+
+{apiDecl Ideil.UI.PxSide.treeTail}
+
+{apiDecl Ideil.UI.PxSide.treeAfterCount}
 
 {apiDecl Ideil.UI.PxSide.headerFlags}
 

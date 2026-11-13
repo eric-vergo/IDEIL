@@ -1,0 +1,46 @@
+# The theme designer's Check page by mouse only (wait, move, mouse, menu, resize, expect, shot, quit)
+# at 1440 x 900 points on Dark 2026. Run by scripts/gui-smoke.sh with IDEIL_CHROME=on on
+# tests/fixtures/theme_sample.lean. Every target is the designer's (`PxThemeEd.targets`):
+# `theme.check:<i>` a failure's first line, `theme.check.fix:<i>` its Fix button,
+# `theme.check.button:<depth|fixall|fit>` the page's controls. LeanTests/ThCheck.lean runs the same
+# walk on the reducer ("the Check page by mouse in the pixel GUI").
+resize 1440 900 pt
+wait 1500
+menu View Color Theme Editor
+expect kind = themeEditor
+# the scenes measured: every pill shows its count
+expect 20000 chrome !~ ✗…
+# the Check page by its pill: the failures, worst first, each with its Fix
+mouse press @theme.tab:9
+mouse release @theme.tab:9
+expect chrome ~ BELOW TARGET
+expect targets ~ theme.check.fix:0
+shot ck_open.png
+# a failure's row selects it (its ink's slot)
+mouse press @theme.check:1
+mouse release @theme.check:1
+expect themeslot ~ .
+# its Fix: lightness only, on the hint row
+mouse press @theme.check.fix:0
+mouse release @theme.check.fix:0
+expect chrome ~ Fixed
+expect chrome ~ ● edited
+shot ck_fix.png
+# Fix all on the page
+mouse press @theme.check.button:fixall
+mouse release @theme.check.button:fixall
+expect chrome ~ lightness only
+shot ck_fixall.png
+# the depth control: the preview as a 256-colour terminal shows it, and the pairs there
+mouse press @theme.check.button:depth
+mouse release @theme.check.button:depth
+expect chrome ~ as a 256-colour terminal shows it
+expect 20000 chrome ~ 256 COLOURS ·
+shot ck_depth.png
+mouse press @theme.check.button:depth
+mouse release @theme.check.button:depth
+expect chrome ~ as a 16-colour terminal shows it
+mouse press @theme.check.button:depth
+mouse release @theme.check.button:depth
+expect chrome !~ colour terminal shows it
+quit

@@ -54,10 +54,14 @@ tag := "api-Ideil.UI.ThemeEditor.Preview-defs"
 
 {apiDecl Ideil.UI.ThemeEditor.renditionPal}
 
+{apiDecl Ideil.UI.ThemeEditor.markPair?}
+
 {apiDecl Ideil.UI.ThemeEditor.markRatio?}
 
 {apiDecl Ideil.UI.ThemeEditor.probeText}
 
 {apiDecl Ideil.UI.ThemeEditor.drawPreview}
+
+{apiDecl Ideil.UI.ThemeEditor.caption}
 
 {apiDecl Ideil.UI.ThemeEditor.probeLine}

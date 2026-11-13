@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
-import Ideil.UI.ThemeEditor.Preview
+import Ideil.UI.ThemeEditor.Check
 
 /-!
 # The theme designer's list column
@@ -30,14 +30,16 @@ def cardH : Nat := 10
 (and the open card under it) is in view. -/
 def listTop (s : State) (rg : Regions) : Nat :=
   let te := s.cur.themeEd
-  let rs := rows te.page
+  let rs := pageRows te te.page
   let h := max rg.list.h 1
   let maxTop := rs.size - min rs.size h
   match te.wheelTop? with
   | some t => min t maxTop
   | none =>
-    let sel := (rowOf? te.page te.sel).getD 0
-    let need := if te.cardOpen then min (cardH + 1) h else 1
+    let sel := (selRow? te te.page).getD 0
+    -- on the Check page a failure's lines (two, and the one saying why Fix leaves it)
+    let need := if te.page == .check then min 3 h
+      else if te.cardOpen then min (cardH + 1) h else 1
     let top := if sel + need > h then sel + need - h else 0
     -- a heading right above the first row stays in view
     let top := if top > 0 && (rs[top - 1]? matches some (.heading _)) && sel + need + 1 ≤ h + top
@@ -48,7 +50,7 @@ def listTop (s : State) (rg : Regions) : Nat :=
 the wheel holds the list, and 0 at the last page (`RowScroll` keeps the position there). -/
 def listSub (s : State) (rg : Regions) : Nat :=
   let te := s.cur.themeEd
-  let rs := rows te.page
+  let rs := pageRows te te.page
   let maxTop := rs.size - min rs.size (max rg.list.h 1)
   match te.wheelTop? with
   | some t => if s.pxGeom.isSome && t < maxTop then te.wheelSub else 0
@@ -60,7 +62,7 @@ def listRowPt (s : State) : Nat := ((s.pxGeom.map (·.cellH)).getD 1800) / 100
 /-- The screen row of the selected row (`none`: not in view). -/
 def selRowY? (s : State) (rg : Regions) : Option Nat :=
   let te := s.cur.themeEd
-  match rowOf? te.page te.sel with
+  match selRow? te te.page with
   | none => none
   | some i =>
     let top := listTop s rg
@@ -69,7 +71,7 @@ def selRowY? (s : State) (rg : Regions) : Option Nat :=
 /-- The page row at screen row `row` of the list. -/
 def rowAt? (s : State) (rg : Regions) (row : Nat) : Option Row :=
   if row < rg.list.y || row ≥ rg.list.y + rg.list.h then none else
-  (rows s.cur.themeEd.page)[listTop s rg + (row - rg.list.y)]?
+  (pageRows s.cur.themeEd s.cur.themeEd.page)[listTop s rg + (row - rg.list.y)]?
 
 /-- A colour as a short text: `#RRGGBB`, `default`, `brightN`, else the theme file's form. -/
 def colorText (c : Color) : String :=
@@ -133,6 +135,11 @@ def rowCols (r : Rect) : Nat × Nat × Nat × Nat :=
 def drawRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) : Screen := Id.run do
   let th := s.theme
   let te := s.cur.themeEd
+  let checkSel := match row with
+    | .check i | .checkOn i => i == te.checkSel
+    | _ => false
+  if te.page == .check && !(row matches .heading _) then
+    return drawCheckRow scr s r y row checkSel
   let sel := row.holds te.sel
   let base : Style := if sel then th.popupSel else th.editor
   let mut scr := scr.fill y r.x r.w { ch := ' ', style := base }
@@ -165,6 +172,7 @@ def drawRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) : Screen
         let rt := Ideil.Core.Color.contrast a b
         scr := scr.putStr y ratioX (ratioText rt) { th.dim with bg := base.bg }
           (r.x + r.w - min (r.x + r.w) ratioX)
+  | _ => pure ()
   return scr
 
 /-- Draw the list column: the page's rows from `listTop`. -/
@@ -172,7 +180,7 @@ def drawList (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let r := rg.list
   if r.isEmpty then return scr
   let th := s.theme
-  let rs := rows s.cur.themeEd.page
+  let rs := pageRows s.cur.themeEd s.cur.themeEd.page
   let top := listTop s rg
   let mut scr := scr
   for i in [0:r.h] do

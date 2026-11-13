@@ -179,10 +179,14 @@ open Ideil.UI Layout.Points in
 
 The cells follow ({name}`Ideil.UI.Layout.Points.cells`): each pane gets the columns that fit in
 its points, the editor the rows that fit in its card under the tab strip and the breadcrumbs, the
-panel the rows under its header; what is left over, less than one cell, is a padding inside the
-pane. The reducer's grid is the sum of the panes' cells, so it is a result of the layout, and the
-state's `cols` and `rows` only cache it. {name}`Ideil.UI.Layout.compose` then places the cards at
-the panes' points ({ref "arch-ui-chrome-layout"}[Units and the Composed Layout]).
+panel the rows under its header; what is left over, less than one cell, is the part of the next
+row a pane that scrolls by points shows there ({ref "arch-ui-pane-scroll"}[Pixel Scrolling in the
+Panes and Lists]), and a padding in the others. A sash drag is measured from the point where the
+pointer was pressed ({name}`Ideil.UI.State.sashDragTo`, VS Code's sash), and the panel's automatic
+height is a third of the window ({name}`Ideil.UI.State.pointInput`). The reducer's grid is the sum
+of the panes' cells, so it is a result of the layout, and the state's `cols` and `rows` only cache
+it. {name}`Ideil.UI.Layout.compose` then places the cards at the panes' points
+({ref "arch-ui-chrome-layout"}[Units and the Composed Layout]).
 
 The split views are not kept in the state. Each layout rebuilds them from the panes' sizes in
 points (the layout preferences) and the window's size, which gives what VS Code's long-lived split

@@ -58,8 +58,8 @@ infoWidthPt = 280
   * the side bar's and the infoview's width in columns (in the terminal; the app writes the same
     value for its default font)
 * * `panelRows`
-  * the panel's height in rows, or `auto` for its own rule (a third of the window, at most ten
-    rows)
+  * the panel's height in rows, or `auto` for its own rule (in the terminal a third of the
+    window, at most ten rows; in the app a third of the window)
 * * `sidebar`, `infoview`
   * `on` or `off`: whether the side bar and the infoview are shown
 * * `chrome`
@@ -73,6 +73,10 @@ infoWidthPt = 280
   * `on` or `off`: {ref "math"}[the math preview] (on unless set)
 * * `blueprintAutoRebuild`
   * `on` or `off`: {ref "blueprint-freshness"}[rebuilding the blueprint on save] (on unless set)
+* * `askToSaveOnQuit`
+  * `on` or `off`: whether quitting asks about files with unsaved changes
+    ({ref "quitting"}[Quitting]; off unless set: they are kept as recovery copies and restored at
+    the next start)
 * * `webFrame`
   * kept from older versions of IDEiL, which had a separate web window; no longer used
 :::
@@ -101,13 +105,13 @@ tag := "config-dir"
 * * `~/.config/ideil/scratch`
   * the scratchpad's history, the last 200 commands
 * * `~/.config/ideil/recover/`
-  * the crash-recovery copies of files with unsaved changes, one per file, readable by you only
-    ({ref "recovery"}[Crash Recovery])
+  * the recovery copies of tabs with unsaved changes, one per tab, readable by you only
+    ({ref "recovery"}[Recovery of Unsaved Changes])
 :::
 
 The folder itself moves with `IDEIL_HOME=<folder>`: every file of the table is then kept there, and
 so is the blueprint cache (below); `IDEIL_HOME=off` keeps none of them, except that the
-crash-recovery copies then go to your temporary folder ({ref "recovery"}[Crash Recovery]).
+recovery copies then go to your temporary folder ({ref "recovery"}[Recovery of Unsaved Changes]).
 `IDEIL_CONFIG=<folder>/config` moves the folder the same way: the other files go next to that config
 file. Each file can still be moved or turned off on its own with an environment variable
 (`IDEIL_RECENT`, `IDEIL_SESSION`, `IDEIL_SCRATCH_HISTORY`, `IDEIL_THEME`, `IDEIL_RECOVERY`); see

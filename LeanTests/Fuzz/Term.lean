@@ -18,6 +18,12 @@ input decoder reads the keyboard and pastes; both get their bytes in reads of an
   cursor is inside it.
 * `input-chunks`: the input decoder gives the same events for a stream decoded whole or fed in
   reads of any size (then a timeout).
+* `color-reply`: the strict parser of the terminal's colour answers takes only the standard forms
+  (an entry 10, 11 or 4;0..15, `rgb:`, three channels of 1 to 4 hex digits), gives a known
+  palette word for a valid entry, and every prefix of an answer may still become one.
+* `input-answers`: typed text around a terminal's colour answer, in reads of any size with read
+  timeouts between, arrives as typed and the answer never does (only an Esc key when a read ends
+  right after the answer's `ESC`), and the colour is stored.
 -/
 
 namespace LeanTests.Fuzz.Term
@@ -138,7 +144,138 @@ private def inputChunks : Target := .pure "input-chunks"
     let parts := evs ++ last
     return expect (whole == parts) fun _ => s!"whole {repr whole} vs chunked {repr parts}"
 
+/-- Bytes of colour answers and their near misses. -/
+private def replyToks : Array String := #["10;", "11;", "4;", "12;", "1", "15;", "16;", "0;",
+  "rgb:",
+  "rgba:", "RGB:", "#", "/", ";", "?", "0", "7", "9", "a", "f", "F", "g", "ff", "ffff", "fffff",
+  "d0d0", " ", "\x07", "\x1b"]
+
+/-- A reference reading of a colour answer by string splitting: the entry and the word, or
+`none`. -/
+private def refReply (s : String) : Option (Nat × UInt32) := do
+  let parts := s.splitOn ";"
+  let (i, rgb) ← match parts with
+    | ["10", r] => some (0, r)
+    | ["11", r] => some (1, r)
+    | ["4", n, r] =>
+      if (List.range 16).any (toString · == n) then some (2 + n.toNat!, r) else none
+    | _ => none
+  if !rgb.startsWith "rgb:" then none
+  let chans := (rgb.drop 4).toString.splitOn "/"
+  if chans.length != 3 then none
+  let vals ← chans.mapM fun c => do
+    if c.length < 1 || c.length > 4 || !c.all Char.isHexDigit then none
+    let v := c.foldl (fun v ch => v * 16 + (if ch.isDigit then ch.toNat - 48
+      else (ch.toLower.toNat - 87))) 0
+    let m := 16 ^ c.length - 1
+    some ((v * 255 + m / 2) / m).toUInt32
+  match vals with
+  | [r, g, b] => some (i, (r <<< 24) ||| (g <<< 16) ||| (b <<< 8) ||| 0xFF)
+  | _ => none
+
+/-- Answers built from parts, many of them valid, and raw token soup. -/
+private def replyGen : Gen ByteArray := do
+  if (← Gen.below 2) == 0 then Gen.tokens replyToks 14 else
+  let head ← Gen.pick #["10;", "11;", "4;0;", "4;15;", "4;9;", "4;10;", "4;16;", "4;01;", "12;",
+    "1;", "4;", "10"]
+  let lit ← Gen.pick #["rgb:", "rgb:", "rgb:", "rgba:", "RGB:", "rgb", ""]
+  let chan : Gen String :=
+    Gen.pick #["0", "7f", "fff", "ffff", "FfFf", "a5", "fffff", "", "g", "d0d0"]
+  let sep : Gen String := Gen.pick #["/", "/", "/", "/", ";", ""]
+  let tail ← Gen.pick #["", "", "", "/", " ", "/0"]
+  return s!"{head}{lit}{← chan}{← sep}{← chan}{← sep}{← chan}{tail}".toUTF8
+
+/-- The parser against the reference reading; every prefix of an answer is kept. -/
+private def colorReply : Target := .pure "color-reply"
+  "the terminal's colour answers: the strict parser agrees with a reference reading"
+  replyGen fun b =>
+    let bs := b.toList
+    let s := text b
+    let want := if bs.length ≤ ColorQuery.maxBody then refReply s else none
+    match ColorQuery.reply bs, want with
+    | .color i w, some (i', w') =>
+      firstFail [
+        fun _ => expect (i == i' && w == w') fun _ => s!"entry {i} word {w}, reference {i'} {w'}",
+        fun _ => expect ((List.range bs.length).all fun k => ColorQuery.isPrefix (bs.take k))
+          fun _ => "a prefix of an answer is not kept"]
+    | .dropped, none => none
+    | r, w => some s!"parser {repr r}, reference {w}"
+
+/-- Printable text a user types, `[` and `]` and digits included. -/
+private def typedBytes : Array UInt8 :=
+  (" abcxyz019[];:/?rgb".toList.map (·.toNat.toUInt8)).toArray
+
+/-- A valid colour answer from parameter bytes: its entry, channel widths and values, terminator;
+with its body's palette word and entry. -/
+private def answerOf (r : Reader) : (List UInt8 × Nat × UInt32) × Reader := Id.run do
+  let ((e, ds, vs, bel), r) := (do
+    let e ← Reader.below 18
+    let d1 ← Reader.below 4
+    let d2 ← Reader.below 4
+    let d3 ← Reader.below 4
+    let v1 ← Reader.byte
+    let v2 ← Reader.byte
+    let v3 ← Reader.byte
+    let bel ← Reader.below 2
+    return (e, #[d1 + 1, d2 + 1, d3 + 1], #[v1, v2, v3], bel == 1) : StateM Reader _).run r
+  let hexOf (d v : Nat) : String :=
+    let full := v * (16 ^ d - 1) / 255
+    let h := String.ofList (Nat.toDigits 16 full)
+    String.ofList (List.replicate (d - min d h.length) '0') ++ h
+  let head := if e == 0 then "10" else if e == 1 then "11" else s!"4;{e - 2}"
+  let chans := (List.range 3).map fun k => hexOf ds[k]! vs[k]!
+  let body := s!"{head};rgb:{"/".intercalate chans}"
+  let w := match ColorQuery.reply body.toUTF8.toList with
+    | .color _ w => w
+    | _ => 0
+  let bytes := "\x1b]".toUTF8.toList ++ body.toUTF8.toList ++
+    (if bel then [0x07] else "\x1b\\".toUTF8.toList)
+  return ((bytes, e, w), r)
+
+/-- Typed text, an answer and more text, in reads with a timeout after each. -/
+private def inputAnswers : Target := .pure "input-answers"
+  "the input decoder: a colour answer around typed text, in any reads, is never typed"
+  (Gen.withParams 12 (Gen.bytesOver typedBytes 30)) fun b => Reader.run b do
+    let r ← get
+    let ((ans, e, w), r) := answerOf r
+    set r
+    let seed ← Reader.byte
+    let maxRead := 1 + (← Reader.below 12)
+    let cut ← Reader.byte
+    let _ ← Reader.byte
+    -- any byte stands for one of the typed characters (a shrunk input may hold any byte)
+    let typed : ByteArray :=
+      ⟨(← Reader.rest).data.map fun x => typedBytes[x.toNat % typedBytes.size]!⟩
+    let at_ := cut * typed.size / 256
+    let input := typed.extract 0 at_ ++ ⟨ans.toArray⟩ ++ typed.extract at_ typed.size
+    let rs := reads input seed maxRead
+    -- the documented exception: the answer's `ESC` read last, a timeout, then a one-byte read
+    let mut pos := 0
+    let mut escAlone := false
+    for c in rs do
+      if pos + c.size == at_ + 1 then
+        escAlone := (rs.toList.dropWhile (· != c)).drop 1 |>.head?.any (·.size == 1)
+      pos := pos + c.size
+    if escAlone then return none
+    let (d, evs) := rs.foldl (init := (({ accept := true, hold := true } : Input.Decoder), #[]))
+      fun (d, acc) c =>
+        let (d, es) := d.feedEvents c
+        let (d, es2) := d.feedEvents .empty
+        (d, acc ++ es ++ es2)
+    let chars := String.ofList (evs.toList.filterMap fun ev => match ev with
+      | .key (.char c) _ => some c
+      | _ => none)
+    let others := evs.filter fun ev => match ev with
+      | .key (.char _) _ => false
+      | ev => ev != .key .esc
+    return firstFail [
+      fun _ => expect (chars == text typed) fun _ =>
+        s!"typed {repr (text typed)}, got {repr chars}",
+      fun _ => expect others.isEmpty fun _ => s!"other events {repr others}",
+      fun _ => expect (d.colors.words[e]! == w && w != 0) fun _ =>
+        s!"entry {e}: stored {d.colors.words[e]!}, answer {w}"]
+
 /-- This module's targets. -/
-def targets : List Target := [vtChunks, vtShape, inputChunks]
+def targets : List Target := [vtChunks, vtShape, inputChunks, colorReply, inputAnswers]
 
 end LeanTests.Fuzz.Term

@@ -55,6 +55,10 @@ structure CompletionState where
   sel : Nat := 0
   /-- The first row shown, an index into `filtered`. -/
   scroll : Nat := 0
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the list (below a
+  row's height), as VS Code's suggest widget scrolls by pixels; a key or a new filter shows whole
+  rows again. -/
+  scrollSub : Nat := 0
   /-- Start of the identifier component being completed (the popup's anchor). -/
   prefixStart : Pos
   /-- Up/Down moved the selection (Enter then always accepts). -/
@@ -121,7 +125,7 @@ def refilter (c : CompletionState) (b : Buffer) : Option CompletionState :=
     let filtered := Completion.filter c.items pre
     if filtered.isEmpty then none
     else if filtered == c.filtered then some c
-    else some { c with filtered, sel := 0, scroll := 0, navigated := false }
+    else some { c with filtered, sel := 0, scroll := 0, scrollSub := 0, navigated := false }
 
 /-- The selected item; `none` when nothing matches. -/
 def selected? (c : CompletionState) : Option UICompletionItem :=
@@ -137,7 +141,7 @@ def move (c : CompletionState) (d : Int) : CompletionState :=
   let sel := Int.toNat ((Int.ofNat c.sel + d) % Int.ofNat n)
   let r := max c.rows 1
   let scroll := if sel < c.scroll then sel else if sel ≥ c.scroll + r then sel + 1 - r else c.scroll
-  { c with sel, scroll, navigated := true }
+  { c with sel, scroll, scrollSub := 0, navigated := true }
 
 /-- Accept the selected item: the buffer with the replacement made (cursor after it). -/
 def accept (c : CompletionState) (b : Buffer) : Option Buffer :=

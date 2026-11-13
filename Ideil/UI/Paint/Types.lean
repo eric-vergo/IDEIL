@@ -272,10 +272,22 @@ structure SlotMap where
   owned : Bool := false
 deriving Inhabited
 
+/-- What a cell's ink is for, from the slot whose colour it is (its owner, else the slot whose
+value is drawn): a mark slot's foreground (a border, a guide, a box-drawing line) is a line, judged
+at 3:1 as WCAG 1.4.11 asks; everything else in a cell is a glyph of text. -/
+def cellRole (fg : Paint) : Role :=
+  let slot? : Option (ThemeSlot × Channel) := fg.owner?.orElse fun _ =>
+    match fg.drawn with
+    | .slot k ch | .viaDefault k ch => some (k, ch)
+    | _ => Option.none
+  match slot? with
+  | some (k, .fg) => if k.paints.usesFg && !k.paints.isText then .line else .glyph
+  | _ => .glyph
+
 /-- The mark of cell `i` (row by row). -/
 def SlotMap.cellMark (m : SlotMap) (i : Nat) : Mark :=
-  { fg? := if m.ink.getD i false then some (m.paints.getD (2 * i + 1) default) else none,
-    bg := m.paints.getD (2 * i) default, role := .glyph }
+  let fg? := if m.ink.getD i false then some (m.paints.getD (2 * i + 1) default) else none
+  { fg?, bg := m.paints.getD (2 * i) default, role := (fg?.map cellRole).getD .glyph }
 
 /-- The mark of a drawn op. -/
 def SlotMap.opMark (m : SlotMap) (o : OpMark) : Mark :=

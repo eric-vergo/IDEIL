@@ -3,18 +3,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.ThemeEditor.Edit
-import Ideil.UI.Paint.Pairs
+import Ideil.UI.ThemeCheck
 
 /-!
 # The theme designer's pages
 
 The pages are TH2's tabs (`ThemeSlot.Tab`, keys `1`–`9`): Palette lists the seeds by group, the
 seven slot pages list their slots under their headings (`ThemeSlot.headings`, `onTab`), and Check
-holds the contrast audit. A row is a heading, a slot or a seed.
+lists the contrast failures (`ThemeEditor/Check.lean`, from `ThemeEditorState.check?`). A row is a
+heading, a slot or a seed; on the Check page a failure's two lines, a line of information or the
+page's controls.
 
-The counts come from the measured pairs of every scene (`ThemePreview.Cache.pairs`, re-scored under
-the edited theme): a page's `✗` count is the number of distinct failing pairs whose foreground
-belongs to a slot on that page (where Fix acts); `none` while the pair job runs (shown `…`).
+The counts come from the Check list (`ThemeCheck.failuresOf`: the judged measured pairs of every
+scene below their target, re-scored under the edited theme, and the declared pairs of the slots no
+scene draws): a page's `✗` count is the number of those whose ink belongs to a slot on that page
+(where Fix acts); `none` while the pair job runs (shown `…`).
 -/
 
 namespace Ideil.UI
@@ -31,6 +34,14 @@ inductive Row
   | slot (k : ThemeSlot)
   /-- A seed (the Palette page). -/
   | seed (s : Seed)
+  /-- The first line of failure `i` of the Check list: its ratio, Fix's result and the ink. -/
+  | check (i : Nat)
+  /-- The second line of failure `i`: the surface, the place and the Fix button. -/
+  | checkOn (i : Nat)
+  /-- A line of information on the Check page. -/
+  | note (t : String)
+  /-- The Check page's controls: the colour depth, Fix all and Fit to theme. -/
+  | controls
 deriving BEq, Inhabited
 
 /-- The seeds by group, in the Palette page's order. -/
@@ -42,7 +53,7 @@ def seedGroups : Array (String × Array Seed) :=
 /-- The rows of page `tb`. -/
 def rowsOf : ThemeSlot.Tab → Array Row
   | .palette => seedGroups.flatMap fun (h, ss) => #[Row.heading h] ++ ss.map .seed
-  | .check => #[.heading "Contrast check", .heading "the audit comes with the Check page"]
+  | .check => #[.heading "Contrast check", .controls]
   | tb => (ThemeSlot.headings tb).toArray.flatMap fun h =>
       let ks := (ThemeSlot.onTab tb).filter (·.heading == h)
       if ks.isEmpty then #[] else #[Row.heading h] ++ ks.map .slot
@@ -65,11 +76,12 @@ def shortLabel : ThemeSlot.Tab → String
 background. -/
 def firstChannel (k : ThemeSlot) : Paint.Channel := if k.paints.usesFg then .fg else .bg
 
-/-- What selecting a row selects (`none` for a heading). -/
+/-- What selecting a row selects (`none` for a heading and for the Check page's rows, which select
+a failure: `ThemeEditorState.checkSel`). -/
 def Row.sel? : Row → Option Selection
   | .slot k => some (.slot k (firstChannel k))
   | .seed s => some (.seed s)
-  | .heading _ => none
+  | _ => none
 
 /-- Whether a row shows the selection (a slot's row for either channel). -/
 def Row.holds (r : Row) (sel : Selection) : Bool :=
@@ -115,27 +127,22 @@ open ThemeRules ThemePreview
 
 /-! ### Counts from the measured pairs -/
 
-/-- A pair's identity across scenes: its paints and role. -/
-def pairId (p : Paint.Pair) : UInt64 := mixHash (mixHash p.fg.key p.bg.key) (hash p.role)
+/-- The Check list (`ThemeCheck.failuresOf`): the judged measured pairs below their target, worst
+first, then the declared pairs of the slots no scene draws, under spec `sp` resolved as front end
+`fe` draws it; `none` while the pair job runs. -/
+def failures (c : Cache) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd)
+    (term? : Option (Array UInt32) := none) : Option (Array ThemeCheck.Failure) := do
+  let ps ← c.pairs
+  return ThemeCheck.failuresOf ps c.scoredPairs sp (ThemeCheck.palFor fe sp) term?
 
-/-- The distinct failing measured pairs, worst first, with their ratios; `none` while the pair
-job runs. -/
-def failures (c : Cache) : Option (Array (Paint.Pair × Float)) := do
-  let _ ← c.pairs
-  let mut seen : Std.HashMap UInt64 Unit := {}
-  let mut out : Array (Paint.Pair × Float) := #[]
-  for (p, r?) in c.scoredPairs do
-    if !failing p r? then continue
-    let k := pairId p
-    if seen.contains k then continue
-    seen := seen.insert k ()
-    out := out.push (p, r?.getD 0)
-  return out.qsort fun a b => a.2 < b.2
+/-- The Check list of the designer on the active tab (`none` while the pair job runs). -/
+def failuresNow? (s : State) : Option (Array ThemeCheck.Failure) :=
+  let term? := if s.frontEnd == .terminal then s.termColors? else none
+  s.cur.themeEd.preview.bind (failures · s.themeSpec s.frontEnd term?)
 
-/-- The failing pairs on page `tb`: those whose foreground's slot is on it. -/
-def failuresOn (fs : Array (Paint.Pair × Float)) (tb : ThemeSlot.Tab) :
-    Array (Paint.Pair × Float) :=
-  fs.filter fun (p, _) => (paintSlot? p.fg).any (·.1.tab == tb)
+/-- The failures on page `tb`: those whose ink belongs to a slot on it (the Check page: all). -/
+def failuresOn (fs : Array ThemeCheck.Failure) (tb : ThemeSlot.Tab) : Array ThemeCheck.Failure :=
+  ThemeCheck.failuresOn fs tb
 
 /-- The scored pairs a slot channel draws: as the foreground's slot (`fg`) or the background's
 (`bg`). -/
@@ -144,13 +151,13 @@ def pairsOf (c : Cache) (k : ThemeSlot) (ch : Paint.Channel) :
   c.scoredPairs.filter fun (p, _) =>
     if ch == .fg then paintSlot? p.fg == some (k, .fg) else paintSlot? p.bg == some (k, .bg)
 
-/-- The worst ratio among pairs (measurable ones only) and its target. -/
+/-- The worst ratio among the judged pairs (`ThemeCheck.kindOf`) and its target. -/
 def worst (ps : Array (Paint.Pair × Option Float)) : Option (Float × Float) :=
   ps.foldl (init := none) fun acc (p, r?) =>
     match r? with
     | none => acc
     | some r =>
-      if p.role == .surface then acc else
+      if p.role == .surface || ThemeCheck.kindOf p r? != .judged then acc else
       match acc with
       | some (a, _) => if r < a then some (r, p.role.target) else acc
       | none => some (r, p.role.target)
@@ -167,13 +174,100 @@ def notDrawn (c : Cache) (k : ThemeSlot) : Bool :=
         | _ => false
     !ps.any fun p => has p.fg || has p.bg
 
+/-- The terminal's reported colours the designer measures with: the state's in the terminal, none
+in the GUI. -/
+def renditionTerm (s : State) : Option (Array UInt32) :=
+  if s.frontEnd == .terminal then s.termColors? else none
+
+/-- What a figure measured with the terminal's own colours is marked with. -/
+def termMark : String := "measured against your terminal's colours"
+
 /-- A ratio as the list shows it: `4.52`. -/
-def ratioText (r : Float) : String :=
-  let n := (r * 100 + 0.5).floor.toUInt64.toNat
-  s!"{n / 100}.{if n % 100 < 10 then "0" else ""}{n % 100}"
+def ratioText (r : Float) : String := ThemeCheck.ratioStr r
 
 /-- A ratio with its verdict against a target: `4.52✓`, `3.94✗`. -/
 def verdict (r target : Float) : String := s!"{ratioText r}{if r < target then "✗" else "✓"}"
+
+/-! ### The Check page's rows -/
+
+/-- The Check page's information lines from its report. -/
+def noteRows (rp : ThemeCheck.Report) : Array Row := Id.run do
+  let n := rp.notes
+  let plural (k : Nat) (one many : String) : String := if k == 1 then one else many
+  let mut out : Array Row := #[]
+  if n.terminal > 0 then
+    out := out.push (.note (if rp.termKnown then
+      s!"{n.terminal} {plural n.terminal "pair is" "pairs are"} measured against your \
+        terminal's colours"
+      else s!"{n.terminal} {plural n.terminal "pair uses" "pairs use"} your terminal's own \
+        colours: not measurable"))
+  if n.program > 0 then
+    out := out.push (.note s!"{n.program} {plural n.program "pair is" "pairs are"} the \
+      terminal program's own colours: the program chooses them")
+  if n.ownColour > 0 then
+    out := out.push (.note s!"{n.ownColour} {plural n.ownColour "outline is" "outlines are"} \
+      drawn in {plural n.ownColour "its" "their"} own fill's colour")
+  if n.constant > 0 then
+    out := out.push (.note s!"{n.constant} {plural n.constant "pair has" "pairs have"} a fixed \
+      colour that is not part of the theme")
+  for p in n.computed do
+    out := out.push (.note s!"{ThemeCheck.paintName p.fg} on {ThemeCheck.paintName p.bg}: \
+      computed, not judged")
+  return out
+
+/-- The rows of the Check page for report `rp?` (`none` while the scenes are measured): the
+heading and the controls, each failure's two lines (the declared ones under their own heading),
+then the information. -/
+def checkRows (rp? : Option ThemeCheck.Report) : Array Row :=
+  match rp? with
+  | none => #[.heading "Contrast check", .controls, .note "The scenes are being measured…"]
+  | some rp =>
+    let name := match rp.depth? with
+      | some c => if c.has256 then "256 colours" else "16 colours"
+      | none => "Contrast check"
+    if rp.measuring then
+      #[.heading name, .controls, .note "Measuring the scenes at this colour depth…"] else
+    let fs := rp.failures
+    -- at a reduced depth, the values the 16-colour border swap draws in another colour
+    let swapped := rp.fallbacks.foldl (init := #[]) fun acc (p, _) =>
+      let n := ThemeCheck.paintName p.fg
+      if acc.contains n then acc else acc.push n
+    let fallback : Array Row := if swapped.isEmpty then #[] else
+      #[.note s!"16-colour fallback: {", ".intercalate swapped.toList} \
+        ({rp.fallbacks.size} {if rp.fallbacks.size == 1 then "pair" else "pairs"})"]
+    let top : Array Row := #[.heading s!"{name} · {fs.size} below target", .controls] ++ fallback
+    let measured := (Array.range fs.size).filter fun i => !(fs[i]!).declared
+    let declared := (Array.range fs.size).filter fun i => (fs[i]!).declared
+    -- each failure's two lines, and a third saying why Fix leaves it, or that Fix gives a default
+    -- colour its own colour
+    let why (i : Nat) : Option String :=
+      let pv? := rp.preview? i
+      match pv?.bind fun pv => ThemeCheck.reason? pv.result with
+      | some w => some s!"↳ {w}"
+      | none =>
+        if rp.apartAt i then
+          some "↳ Fix all leaves it: no one lightness meets all its surfaces"
+        else if pv?.any (·.makesOverride) then
+          some "↳ Fix gives it its own colour (an override)"
+        else none
+    let two (i : Nat) : Array Row :=
+      #[.check i, .checkOn i] ++ ((why i).map fun w => #[Row.note w]).getD #[]
+    let body := if fs.isEmpty then #[Row.note "No pair below its target"] else
+      measured.flatMap two ++
+      (if declared.isEmpty then #[] else #[Row.heading "Declared, not drawn by any scene"] ++
+        declared.flatMap two)
+    let notes := noteRows rp
+    top ++ body ++ (if notes.isEmpty then #[] else #[Row.heading "Not judged"] ++ notes)
+
+/-- The rows of page `tb` in the designer state `te` (the Check page's from its report). -/
+def pageRows (te : ThemeEditorState) (tb : ThemeSlot.Tab) : Array Row :=
+  if tb == .check then checkRows te.check? else rows tb
+
+/-- The row index the selection is shown at on page `tb` (on the Check page, the first line of the
+selected failure). -/
+def selRow? (te : ThemeEditorState) (tb : ThemeSlot.Tab) : Option Nat :=
+  if tb == .check then (pageRows te tb).findIdx? (· == .check te.checkSel)
+  else rowOf? tb te.sel
 
 end ThemeEditor
 

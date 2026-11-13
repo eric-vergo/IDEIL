@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Ideil.Project.Workspace
 import Ideil.Project.Setup
+import Ideil.Project.DefaultTarget
 import Ideil.Project.Engines
 import Ideil.Project.Build
 import Ideil.Project.Tree
@@ -90,6 +91,27 @@ take the editor down with it.
   whose dependencies are not downloaded runs no Lake at all ({name}`Ideil.Project.missingDeps`):
   Lake would start downloading, and that is Build's job.
 
+: Imports that are not built
+
+  When `setup-file` exits with Lake's "out of date" code, the warning names the module and the
+  command that builds it ({name}`Ideil.Project.notBuiltFor`): the first of the file's direct imports
+  (read with Lean's own header parser, `Lean.parseImports'`) without an `.olean` in the project's
+  or the toolchain's library directories, else the first that Lake's `✖ … Building M` lines
+  report. {api}`Ideil.Project.DefaultTarget` reads the lakefile, without running it, for what a
+  plain `lake build` builds (the default targets' roots and globs and the root package's modules
+  they import); Build (F7) is offered only for a module in that set, `lake build <Module>` for any
+  other. The late answer of a file that started from the project record carries the same text.
+
+: Blueprint folders
+
+  {name}`Ideil.Project.Workspace.blueprint?` finds a Verso blueprint by its generator file at the
+  root (`BlueprintMain.lean`, `VbpMain.lean`) or `VersoBlueprint` in the manifest
+  ({name}`Ideil.Project.versoMarker?`); a `blueprint/` folder alone is not one.
+  {name}`Ideil.Project.latexBlueprintAt?` recognises leanblueprint's layout in `blueprint/` (one of
+  {name}`Ideil.Project.latexMarkers` in `src/`, or a TeX file with a `\lean{…}` macro): IDEiL never
+  builds it, and {name}`Ideil.Project.LatexBlueprint.texFiles` lists its TeX for a generated site's
+  LaTeX column. Both only read files, so they run in a restricted folder too.
+
 : Sources of other modules
 
   The engine's {api}`Ideil.Engine.SrcPath` resolves a module name to its `.lean` file for go to
@@ -116,7 +138,9 @@ lines as they arrive, a third waits for the exit code, and the editor reads a
 {name}`Ideil.Project.Snapshot` each tick, which only reads references.
 {name}`Ideil.Project.parseLocation` recognises both of the forms in which Lean reports a problem in
 build output (`error: Path/File.lean:6:8: msg` from Lake and `Path/File.lean:6:8: error: msg` from
-`lean`), so build errors appear in the Problems list and in files that are not open.
+`lean`), so build errors appear in the Problems list and in files that are not open. A failed run
+whose output has none says so honestly: {name}`Ideil.Project.finishedSummary` quotes its last error
+line ({name}`Ideil.Project.lastErrorLine?`) instead of `0 errors`.
 
 ```lean (name := projectBuildEx)
 open Ideil.Project in
@@ -357,11 +381,19 @@ every change that matters and synchronously right before a quit, the scratchpad 
 command. The file names on disk are fixed by their owners (a session file is named by a hash of the
 workspace root's real path) and must not change, since they name existing users' files.
 
-*Crash-recovery copies* live in the settings folder too, in `recover/`, never beside the user's
-file: {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit FNV-1a hash of its
-canonical path and its file name (a fixed function, so a later IDEiL finds the copies of an earlier
-one, and the next open of the file finds its copy), and {name}`Ideil.Project.Recovery.write` creates
-the folder with mode 0700 and the copy with mode 0600, never through a symbolic link. Without a
+*Recovery copies* of unsaved buffers live in the settings folder too, in `recover/`, never beside
+the user's file: {name}`Ideil.Project.Recovery.path?` names the copy of a file by the 64-bit FNV-1a
+hash of its canonical path and its file name (a fixed function, so a later IDEiL finds the copies of
+an earlier one, and the next open of the file finds its copy); a never-saved tab's copy and the
+scratchpad's are named after the workspace root and the tab's name
+({name}`Ideil.Project.Recovery.untitledName`, {name}`Ideil.Project.Recovery.scratchName`), never
+after the text. {name}`Ideil.Project.Recovery.write` creates the folder with mode 0700 and writes
+the copy durably with mode 0600 (`Rt.IO.writeDurable`: a temporary name opened without following a
+link, flushed to the disk itself with `fcntl(F_FULLFSYNC)`, renamed into place, the folder's entry
+flushed), so once a write returns the copy survives a power cut. A copy is a header and the text
+({name}`Ideil.UI.Backup`); read back it is untrusted input: {name}`Ideil.Project.Recovery.scan`
+takes regular files only, of bounded size, and {name}`Ideil.UI.Backup.decode` refuses a damaged
+header, path or text, which {name}`Ideil.Project.Recovery.loadFor` sets aside as `.bad`. Without a
 settings folder (`IDEIL_HOME=off`, no `HOME`) the folder is `ideil-recover/` in the per-user
 temporary folder ({name}`Ideil.Project.Recovery.tempDir`):
 {name}`Ideil.Project.Recovery.userTempDir` takes `$TMPDIR` when it is a directory of this user
@@ -397,8 +429,13 @@ tag := "arch-project-modules"
 
 : {api}`Ideil.Project.Workspace`, {api}`Ideil.Project.Setup`
 
-  The workspace and its toolchain; the search path from Lake (and the source path the engine's
-  {api}`Ideil.Engine.SrcPath` searches).
+  The workspace and its toolchain, its Verso or LaTeX blueprint; the search path from Lake (and
+  the source path the engine's {api}`Ideil.Engine.SrcPath` searches) and the "imports not built"
+  warning.
+
+: {api}`Ideil.Project.DefaultTarget`
+
+  What a plain `lake build` builds, read from the lakefile.
 
 : {api}`Ideil.Project.Engines`
 
@@ -430,4 +467,4 @@ tag := "arch-project-modules"
 
 : {api}`Ideil.Project.Recovery`
 
-  Where the crash-recovery copies live and how a copy is found again.
+  Where the recovery copies live, how they are written durably, found and read back.

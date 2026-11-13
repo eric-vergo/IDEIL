@@ -83,6 +83,8 @@ tag := "api-Ideil.UI.Paint.Types-defs"
 
 {apiDecl Ideil.UI.Paint.OwnerColumn}
 
+{apiDecl Ideil.UI.Paint.cellRole}
+
 {apiDecl Ideil.UI.Paint.SlotMap.cellMark}
 
 {apiDecl Ideil.UI.Paint.SlotMap.opMark}

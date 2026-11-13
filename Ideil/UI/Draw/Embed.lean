@@ -30,11 +30,13 @@ open Ideil.Term ThemeEditor
 
 /-- The theme designer's embed: the visible scene's composed frame from the cache at the preview
 rectangle; `none` when the active tab is not the designer, outside the GUI with pixel chrome,
-while the preview is hidden or before the cache holds the composed scene. -/
+while the preview is hidden, before the cache holds the composed scene, or at a reduced colour
+depth (`q`: the terminal rendition, drawn in the preview's cells). -/
 def designerEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   if s.cur.kind != .themeEditor || s.frontEnd != .gui then none
   let c ← s.cur.themeEd.preview
-  if !c.inPoints || c.shown.cols == 0 then none
+  -- (at a reduced colour depth the preview shows the terminal rendition's cells instead)
+  if !c.inPoints || c.shown.cols == 0 || s.cur.themeEd.depthCaps?.isSome then none
   let p ← previewPt? s l
   let rg := s.themeRegions l
   return { x := p.x, y := p.y, w := p.w, h := p.h, col := rg.preview.x, row := rg.preview.y,

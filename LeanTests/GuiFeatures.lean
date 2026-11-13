@@ -55,8 +55,11 @@ def run (check : Check) : IO Unit := do
     let rp := (← Ideil.Project.Recovery.path? file).getD (file.toString ++ ".none")
     let some sh ← step tb {} { sh with recoveryMs := 0, changed := true }
       | check "recovery step" false ""; return
+    waitRecoveryWrites  -- (written by a task)
     let written ← rp.pathExists
-    let text ← if written then IO.FS.readFile rp else pure ""
+    let text ← if written then
+        pure (((Backup.decode (← Ideil.Rt.IO.readBytes rp)).toOption.map (·.text)).getD "")
+      else pure ""
     check "recovery: written after the dirty edit" (written && text == "xdef a := 1\n")
         s!"{written} {repr text}"
     tr.keys.set #[.ctrl 's']
@@ -66,10 +69,13 @@ def run (check : Check) : IO Unit := do
     -- recovery on quit: written, then a clean quit removes it
     tr.keys.set #[.char 'y']
     let some sh ← step tb {} { sh with recoveryMs := 0 } | check "recovery 2" false ""; return
+    waitRecoveryWrites
     check "recovery: written again" (← rp.pathExists) ""
-    -- 3. close button on a dirty buffer asks; Ctrl-Q confirms (and removes the copy)
+    -- 3. close button on a dirty buffer asks when no copies are kept (with copies it quits at
+    -- once: LeanTests/HotExit.lean); Ctrl-Q confirms (and removes the copy)
     tr.closeRef.set true
-    let some sh ← step tb {} sh | check "close asks" false ""; return
+    let some sh ← step tb {} { sh with st := { sh.st with backupsOn := false } }
+      | check "close asks" false ""; return
     check "close: dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
         sh.st.message
     tr.keys.set #[.ctrl 'q']
@@ -272,7 +278,9 @@ def run (check : Check) : IO Unit := do
     let db ← Script.wrap (Stub.backend dr) (demoSteps.push .quit)
       { now := clock.modifyGet fun t => (t, t + 100) }
     let st ← initialState #[dfile] "" 120 30
-    let mut dsh : Shell := { st := { st with prefs := { st.prefs with sidebar := true } } }
+    -- (no recovery copies kept: the close button asks, which the demo's close + confirm needs)
+    let mut dsh : Shell :=
+      { st := { st with prefs := { st.prefs with sidebar := true }, backupsOn := false } }
     let mut frames := 0
     let mut asked := false
     let mut seen : Array String := #[]

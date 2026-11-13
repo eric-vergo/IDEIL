@@ -162,23 +162,37 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
           (if op == .serve then .blueprintServe else .blueprint)
   let noProject (kind : Project.BuildKind) : IO Unit := do
     let r ← Project.Run.message (← Project.fileDir s.doc.path)
-      #["no Lake project: open a folder with a lakefile (and a BlueprintMain.lean / blueprint/)"]
+      #["no Lake project: open a folder with a lakefile (and a Verso blueprint)"]
         kind
     br.sh.build.set (some r)
     br.loc.modify fun l => { l with buildSent := none }
+  -- no `lake exe vbp` without a Verso blueprint (a LaTeX one is recognised, never built)
+  let noVerso (ws : Project.Workspace) (kind : Project.BuildKind) : IO Bool := do
+    if (← try ws.blueprint? catch _ => pure none).isSome then return false
+    let latex := (← try ws.latexBlueprint? catch _ => pure none).isSome
+    let r ← Project.Run.message ws.root
+      #[if latex then BlueprintState.latexMsg
+        else "No Verso blueprint in this workspace (BlueprintMain.lean, VbpMain.lean or \
+          VersoBlueprint in lake-manifest.json): nothing to build"] kind
+    br.sh.build.set (some r)
+    br.loc.modify fun l => { l with buildSent := none }
+    return true
   match op with
   | .build | .buildForce =>
     if let some r ← br.sh.build.get then
       if (← r.running) && r.kind != .blueprintServe then return
     match ← blueprintWs s with
     | none => noProject .blueprint
-    | some ws => startBlueprintBuild br ws (force := op == .buildForce)
+    | some ws =>
+      if ← noVerso ws .blueprint then return
+      startBlueprintBuild br ws (force := op == .buildForce)
   | .serve =>
     if let some r ← br.sh.serve.get then
       if ← r.running then return
     match ← blueprintWs s with
     | none => noProject .blueprintServe
     | some ws =>
+      if ← noVerso ws .blueprintServe then return
       let r ← Project.startWith ws .blueprintServe (Project.vbpArgs .blueprintServe)
       br.sh.serve.set (some r)
       let free ← match ← br.sh.build.get with
@@ -234,9 +248,7 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
     | none => match r.kind, snap.url? with
       | .blueprintServe, some u => s!"{pfx}serving :{(Project.previewPort? u).getD 0}"
       | _, _ => s!"{pfx}running {secs snap.elapsedMs}"
-    | some c =>
-      let errs := if nErr == 1 then "1 error" else s!"{nErr} errors"
-      s!"{pfx}exit {c} in {secs snap.elapsedMs}, {errs}"
+    | some c => pfx ++ Project.finishedSummary c (secs snap.elapsedMs) nErr snap.lines
   return { lines := snap.lines, entries, running := snap.exitCode?.isNone, summary, kind }
 
 /-- The build slot's output as panel data when it changed since the last poll
@@ -262,14 +274,18 @@ def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option 
   let rootKey := if s.tree.root.toString.isEmpty then none else some s.tree.root.toString
   if (← br.sh.blueprintRoot.get) != rootKey || (← br.sh.blueprintInfo.get).isNone then
     br.sh.blueprintRoot.set rootKey
-    let info? ← match rootKey with
-      | some r => do
-        match ← (try Project.find? (System.FilePath.mk r) catch _ => pure none) with
-        | some ws => try ws.blueprint? catch _ => pure none
-        | none => pure none
+    let ws? ← match rootKey with
+      | some r => try Project.find? (System.FilePath.mk r) catch _ => pure none
+      | none => pure none
+    let info? ← match ws? with
+      | some ws => try ws.blueprint? catch _ => pure none
       | none => pure none
     br.sh.blueprintInfo.set (some info?)
-    loc := { loc with bpOutExists := ← match info? with
+    -- a LaTeX blueprint (leanblueprint) is recognised, never built
+    let latex ← match ws?, info? with
+      | some ws, none => (·.isSome) <$> (try ws.latexBlueprint? catch _ => pure none)
+      | _, _ => pure false
+    loc := { loc with bpLatex := latex, bpOutExists := ← match info? with
       | some i => Ideil.Rt.IO.fileExists (i.outDir / "index.html")
       | none => pure false }
   let info? := (← br.sh.blueprintInfo.get).getD none
@@ -295,14 +311,14 @@ def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option 
   loc := { loc with bpWasBuilding := building }
   let outDir := (info?.map (·.outDir.toString)).getD ""
   let fin? ← if building then pure none else bpFinished br
-  let key := (info?.isSome, outDir, url?, serving, building, exit?, loc.bpOutExists)
+  let key := (info?.isSome, outDir, url?, serving, building, exit?, loc.bpOutExists, loc.bpLatex)
   let finSeq := (fin?.map (·.seq)).getD 0
   if loc.bpSent == some key && loc.bpFinSent == finSeq then return (loc, none)
   loc := { loc with bpSent := some key, bpFinSent := finSeq }
   return (loc,
     some { detected? := some info?.isSome, outDir? := some outDir, url? := some url?,
            serving? := some serving, building? := some building, exit? := some exit?,
-           outExists? := some loc.bpOutExists, finished? := fin? })
+           outExists? := some loc.bpOutExists, finished? := fin?, latex? := some loc.bpLatex })
 
 end EngineBridge
 

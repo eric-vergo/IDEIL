@@ -329,3 +329,9 @@ tag := "arch-ui-state-modules"
   {api}`Ideil.UI.Debounce`
 
   The settings; the session's reducer side and its file format; the debounced-save rule.
+
+: {api}`Ideil.UI.BackupText`, {api}`Ideil.UI.RunBackup`
+
+  A recovery copy's text (the header, `decode`'s checks) and the reducer's side of hot exit: the
+  restore of the unsaved buffers at the start (`State.applyBackups`), the close request that never
+  waits on a dialog.

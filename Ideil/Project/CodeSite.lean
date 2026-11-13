@@ -220,14 +220,11 @@ def check (root : FilePath) (folder? : Option FilePath := none) : IO (Option Str
   if (← inputsOf root) != r.inputs then return some "the README, licence or Lean files changed"
   return none
 
-/-- Whether the project at `root` has a Verso blueprint: a generator file at the root
-(`BlueprintMain.lean`, `VbpMain.lean`) or `VersoBlueprint` in its Lake manifest. A `blueprint/`
-folder alone is not one (a LaTeX blueprint has one too). -/
-def versoBlueprint (root : FilePath) : IO Bool := do
-  for f in ["BlueprintMain.lean", "VbpMain.lean"] do
-    if ← fileExists (root / f) then return true
-  let manifest ← try readFile (root / "lake-manifest.json") catch _ => pure ""
-  return (manifest.splitOn "\"VersoBlueprint\"").length > 1
+/-- Whether the project at `root` has a Verso blueprint (`Ideil.Project.versoMarker?`: a
+generator file at the root or `VersoBlueprint` in its Lake manifest; a `blueprint/` folder alone
+is not one, a LaTeX blueprint has one too). -/
+def versoBlueprint (root : FilePath) : IO Bool :=
+  return (← versoMarker? root).isSome
 
 /-- The generated site of the project at `root`, when one was generated. -/
 def existing? (root : FilePath) (folder? : Option FilePath := none) : IO (Option FilePath) := do

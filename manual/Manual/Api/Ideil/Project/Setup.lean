@@ -83,6 +83,14 @@ tag := "api-Ideil.Project.Setup-defs"
 
 {apiDecl Ideil.Project.notBuiltWarning}
 
+{apiDecl Ideil.Project.notBuiltMessage}
+
+{apiDecl Ideil.Project.lakeUnbuilt}
+
+{apiDecl Ideil.Project.firstUnbuilt?}
+
+{apiDecl Ideil.Project.notBuiltFor}
+
 {apiDecl Ideil.Project.runSetupFile}
 
 {apiDecl Ideil.Project.lakefilePrecompiles}

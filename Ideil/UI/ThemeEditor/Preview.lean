@@ -18,6 +18,10 @@ The preview shows a built-in scene drawn by the app's own code from the cache
   their palette-relative colours kept, so the terminal's own palette draws them. Where the
   selection paints (its reach, `Cache.reach`) the cells are underlined, which changes no colour
   being judged. Pointing is by scene cell (`SlotMap.atCell?`).
+- **At a reduced colour depth** (`q`, every front end): the scene's terminal rendition at that
+  depth (`ThemeEditorState.depthFrame?`) in cells, captioned "as a 256-colour terminal shows it"; in
+  the GUI with pixel chrome nothing is embedded then, and the preview takes no pointing (its map is
+  the composed scene's, in points).
 
 The probe line names what paints the element under the probe: its owner (the slot whose edit
 takes it over), the value drawn when another slot's value is drawn there ("token.ident · follows
@@ -113,6 +117,7 @@ def previewAt? (s : State) (col row : Nat) (pt? : Option (Nat × Nat))
     (l : Layout := layout s) : Option (Nat × Nat) := do
   let c ← cache? s
   if !c.inPoints then sceneCell? s col row l else
+  if s.cur.themeEd.depthCaps?.isSome then none
   let (x, y) ← pt?
   let p ← previewPt? s l
   if p.x ≤ x && x < p.x + p.w && p.y ≤ y && y < p.y + p.h then some (x - p.x, y - p.y) else none
@@ -135,13 +140,15 @@ GUI drawn in cells, none for the terminal's (which never resolves). -/
 def renditionPal (s : State) : Array UInt32 :=
   if s.frontEnd == .terminal then #[] else ThemePalette.ofTheme s.theme
 
+/-- A mark's ink on its surface as a pair. -/
+def markPair? (s : State) (mk : Paint.Mark) : Option Paint.Pair := do
+  let fg ← mk.fg?
+  return { fg, bg := mk.bg, role := mk.role, scene := s.cur.themeEd.scene, place := ⟨0, 0, 0, 0⟩,
+           where_ := "", count := 1 }
+
 /-- The ratio of a mark's ink on its surface under the edited theme (`none`: not measurable). -/
 def markRatio? (s : State) (mk : Paint.Mark) : Option Float := do
-  let fg ← mk.fg?
-  let p : Paint.Pair :=
-    { fg, bg := mk.bg, role := mk.role, scene := s.cur.themeEd.scene, place := ⟨0, 0, 0, 0⟩,
-      where_ := "", count := 1 }
-  p.ratio s.themeSpec (renditionPal s)
+  (← markPair? s mk).ratio s.themeSpec (renditionPal s) (renditionTerm s)
 
 /-- The probe line's text for scene cell (`x`, `y`): what paints it, the surface, the ratio and
 its target; `b` (`probeBg`) describes the background. -/
@@ -159,8 +166,12 @@ def probeText (s : State) (x y : Nat) : String :=
       let fg := mk.fg?.getD mk.bg
       let on := s!" · on {paintText mk.bg}"
       let rev := if reversed then " · reversed" else ""
+      let viaTerm := (markPair? s mk).any fun p =>
+        p.termMeasured s.themeSpec (renditionPal s) (renditionTerm s)
       let r := match markRatio? s mk with
-        | some r => s!" · {verdict r mk.role.target} target {ratioText mk.role.target}"
+        | some r =>
+          s!" · {verdict r mk.role.target} target {ratioText mk.role.target}" ++
+            (if viaTerm then s!" · {termMark}" else "")
         | none => " · not measurable"
       s!"{paintText fg}{rev}{on}{r} · {region}"
   | _, _ => ""
@@ -178,15 +189,20 @@ def drawPreview (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
     scr := scr.putStr r.y r.x "…" th.dim r.w
     return scr
   | some c =>
-    if c.inPoints then
+    -- at a reduced colour depth, the scene's terminal rendition at that depth (in every front end)
+    let depth := match s.cur.themeEd.depthCaps?, s.cur.themeEd.depthFrame? with
+      | some _, some (_, f) => some f
+      | _, _ => none
+    if c.inPoints && depth.isNone then
       for i in [0:r.h] do scr := scr.fill (r.y + i) r.x r.w { ch := ' ', style := th.editor }
       return scr
-    let fr := c.frame
+    let fr := depth.getD c.frame
     let w := min fr.cols r.w
     let h := min fr.rows r.h
     -- the reach as a grid of underlined cells
     let mut under : Array Bool := Array.replicate (w * h) false
-    if let some (_, bs) := c.reach then
+    -- (the reach of the composed scene is in points: not on the cells of the depth view)
+    if let (some (_, bs), false) := (c.reach, c.inPoints) then
       for b in bs do
         for y in [b.y:min (b.y + b.h) h] do
           for x in [b.x:min (b.x + b.w) w] do
@@ -200,14 +216,21 @@ def drawPreview (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
         scr := scr.set (r.y + y) (r.x + x) cell
     return scr
 
+/-- The caption the probe line starts with at a reduced colour depth (`q`): "as a 256-colour
+terminal shows it". -/
+def caption (s : State) : String :=
+  match s.cur.themeEd.depthCaps? with
+  | some c => s!"as a {if c.has256 then "256" else "16"}-colour terminal shows it · "
+  | none => ""
+
 /-- The probe line's text: the probed element, else the selection and what to do. -/
 def probeLine (s : State) : String :=
   let te := s.cur.themeEd
   let body := match te.probe? with
     | some (x, y) => probeText s x y
     | none => ""
-  if body.isEmpty then
-    s!"{te.sel.name} · click the preview, or step with t, to see what paints it" else body
+  caption s ++ (if body.isEmpty then
+    s!"{te.sel.name} · click the preview, or step with t, to see what paints it" else body)
 
 end ThemeEditor
 

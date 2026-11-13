@@ -41,7 +41,7 @@ def tools (w : Nat) : Array (Nat × String × Tool) :=
 /-- A pill's parts: its number, its label, `●N` (empty: none changed) and `✗N` or `✗…` (empty:
 no problem); `fs?` the failing pairs, `none` while the scenes are measured. -/
 def pills.pillParts (s : State) (tb : ThemeSlot.Tab) (full : Bool)
-    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) :
+    (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Nat × String × String × String :=
   let n := pageIndex tb + 1
   let label := if full then tb.label else shortLabel tb
@@ -57,7 +57,7 @@ def pills.pillParts (s : State) (tb : ThemeSlot.Tab) (full : Bool)
 
 /-- A pill's text: `3 Syntax ●2 ✗1`. -/
 def pills.pillText (s : State) (tb : ThemeSlot.Tab) (full : Bool)
-    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) : String :=
+    (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) : String :=
   let (n, label, dot, bad) := pills.pillParts s tb full fs?
   let dot := if dot.isEmpty then "" else " " ++ dot
   let bad := if bad.isEmpty then "" else " " ++ bad
@@ -67,7 +67,7 @@ def pills.pillText (s : State) (tb : ThemeSlot.Tab) (full : Bool)
 (from 94 columns, when they fit), `some false` with short ones, `none` the current page alone
 between `◂` and `▸` (below 70 columns, or when the short labels do not fit either). -/
 def pills.form (s : State) (w : Nat)
-    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) : Option Bool :=
+    (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) : Option Bool :=
   let len (full : Bool) : Nat :=
     ThemeSlot.Tab.all.foldl (fun a tb => a + (pills.pillText s tb full fs?).length + 1) 0
   if w < 70 then none
@@ -79,7 +79,7 @@ def pills.form (s : State) (w : Nat)
 in the narrow form the current page alone between `◂` and `▸`, which step to the previous and
 next page. -/
 def pills (s : State) (w : Nat)
-    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) :
+    (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Array (Nat × Nat × ThemeSlot.Tab) := Id.run do
   let te := s.cur.themeEd
   let some full := pills.form s w fs? |
@@ -98,9 +98,10 @@ def pills (s : State) (w : Nat)
   return out
 
 /-- The toolbar's text after the buttons: name, `● edited`, mode and counts (`fs?`: the failing
-pairs, `none` while the scenes are measured). -/
+pairs, `none` while the scenes are measured), then `termMark` when some figure is measured with
+the terminal's answered colours. -/
 def toolbarInfo (s : State) (w : Nat)
-    (fs? : Option (Array (Paint.Pair × Float)) := (cache? s).bind failures) : String :=
+    (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) : String :=
   let sp := s.themeSpec
   let edited := s.cur.themeEd.undo.size > 0 || sp.name.endsWith " (edited)"
   let name := if sp.name.endsWith " (edited)" then (sp.name.dropEnd 9).toString else sp.name
@@ -112,13 +113,15 @@ def toolbarInfo (s : State) (w : Nat)
     | none => "…"
     | some fs => toString fs.size
   let counts := if w ≥ 100 then s!"{seeds} seeds · {overrides} overrides · {bad} ✗" else s!"{bad} ✗"
-  s!"{name}{if edited then " ● edited" else ""}   Mode {mode}   {counts}"
+  let viaTerm := (renditionTerm s).isSome && (cache? s).any (·.termMeasured)
+  s!"{name}{if edited then " ● edited" else ""}   Mode {mode}   {counts}" ++
+    (if viaTerm then s!" · {termMark}" else "")
 
 /-- Draw the two header rows. -/
 def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let th := s.theme
   -- the failing pairs once for every count
-  let fs? := (cache? s).bind failures
+  let fs? := failuresNow? s
   let mut scr := scr
   let t := rg.toolbar
   if !t.isEmpty then

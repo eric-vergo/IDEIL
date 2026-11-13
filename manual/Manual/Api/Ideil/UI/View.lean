@@ -32,7 +32,11 @@ tag := "api-Ideil.UI.View-defs"
 
 {apiDecl Ideil.UI.decorations}
 
-{apiDecl Ideil.UI.withRowAfter}
+{apiDecl Ideil.UI.afterRows}
+
+{apiDecl Ideil.UI.withRowsAfter}
+
+{apiDecl Ideil.UI.infoRowsAfter}
 
 {apiDecl Ideil.UI.afterText?}
 

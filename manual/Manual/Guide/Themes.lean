@@ -143,7 +143,40 @@ The theme designer: the current page's values on the left, the preview of the ap
   moves it to the other side and says so; when no lightness reaches the target on that surface,
   the bottom row says so and what white and black would reach. {kbd}[a] fixes every problem on the
   page at once, each value against all the surfaces it is drawn on, so that a fix keeps the pairs
-  that were fine. A problem never stops you from saving.
+  that were fine. A problem never stops you from saving. For a value drawn reversed (its
+  background is the text's colour, as in a reversed status bar), Fix changes the colour that is
+  actually drawn. When the value has no colour of its own (it shows the editor's text, say), Fix
+  gives it one, an override, and the Check page says so before you press it.
+
+: The Check page
+
+  Page 9 lists every contrast problem of the theme, worst first: each pair of a colour drawn on a
+  surface in the scenes that is below its target, then, marked `declared`, the pairs of values no
+  scene draws yet. Each problem has two lines: the contrast now and after Fix (`2.34 → 4.54`) with
+  the value, then the surface, where in which scene it is seen, and a {menu}[Fix] button; a third
+  line says why Fix would leave it alone (pinned, no lightness reaches the target on that surface,
+  or no single lightness meets all its surfaces). {kbd}[Up] and {kbd}[Down] move through the
+  problems (the preview shows the problem's scene, and outlines where its value paints), {kbd}[f]
+  or {menu}[Fix] fixes the selected one, {kbd}[a] or {menu}[a Fix all] fixes them all, and
+  {kbd}[Enter] shows the value on its own page with its card. {kbd}[Shift-F] or {menu}[F Fit]
+  turns the theme into seeds and overrides again from its colours as they are now (the colours do
+  not change; {kbd}[z] takes the old design back). Below the problems the page lists what it does
+  not judge: colours the terminal's program chose for its output, outlines drawn in their own
+  fill's colour, fixed colours that are not part of the theme, colours the app blends, and, in a
+  terminal, the pairs drawn in the terminal's own colours ("12 pairs use your terminal's own
+  colours"), which IDEiL cannot measure. IDEiL Dark and IDEiL Light have no problem on this page.
+  There is no colour-blindness view; {kbd}[c] says so.
+
+: Colour depth
+
+  {kbd}[q] (or the {menu}[q 24-bit] control on the Check page) shows the preview as a terminal
+  with 256 colours draws it, then with 16, then back to full colour; the line under the preview
+  says "as a 256-colour terminal shows it". The Check page then lists the problems at that depth,
+  measured on the colours such a terminal draws (the theme's own ANSI colours for the first
+  sixteen), and names the values a 16-colour terminal draws in another colour (the borders, which
+  become grey: "16-colour fallback"). This is always the terminal's picture, in the window too,
+  since only a terminal draws with fewer colours. Fix works on the full colours: {kbd}[q] back to
+  them first.
 
 : Rules, pins and links
 
@@ -177,6 +210,19 @@ The theme designer: the current page's values on the left, the preview of the ap
   the window, in its fonts, icons and controls; pointing names exactly what you point at, and the
   places an edit of the selection would change are outlined. Resizing the window lays the preview
   out again as you drag.
+
+: The terminal's own colours
+
+  In the terminal, some themes (Dark (16 colours), and the terminal's default foreground and
+  background under any theme) draw with the terminal's own colours, which only the terminal
+  knows. When `ideil` starts it asks the terminal for them, once: its default foreground and
+  background and its 16 palette colours. It does not wait for the answer; the answer arrives
+  within half a second or is ignored. Contrast figures that could only be computed with those
+  colours then say "measured against your terminal's colours" (on the card, on the line under the
+  preview, and after the counts in the toolbar), and the page counts include them. A terminal
+  that does not answer leaves those figures "not measurable". Nothing is asked when the output is
+  not a terminal, inside tmux or GNU screen (which answer for themselves, or not at all), or with
+  `IDEIL_TERM_COLORS=off`; the window app never asks.
 
 # The Theme File
 %%%

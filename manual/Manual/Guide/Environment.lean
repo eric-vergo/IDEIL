@@ -195,8 +195,9 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
 * * `IDEIL_SCRATCH_HISTORY`
   * The scratchpad's history (default `~/.config/ideil/scratch`).
 * * `IDEIL_RECOVERY`
-  * `off`: no crash-recovery copies (by default they are kept in the settings folder's
-    `recover/`, or with no settings folder in `ideil-recover/` of the temporary folder).
+  * `off`: no recovery copies of unsaved changes, and none restored at the start; quitting with
+    unsaved files then asks (by default the copies are kept in the settings folder's `recover/`, or
+    with no settings folder in `ideil-recover/` of the temporary folder).
 * * `IDEIL_BLUEPRINT_CACHE`
   * The blueprint freshness records (default `~/Library/Caches/ideil/blueprint` on macOS); `off`
     keeps them in memory.
@@ -269,6 +270,9 @@ tag := "env-terminal"
   * `1`: leave the mouse to the terminal (its own selection), no mouse in IDEiL.
 * * `IDEIL_NO_ALT_SCREEN`
   * `1`: draw on the normal screen instead of the alternate one.
+* * `IDEIL_TERM_COLORS`
+  * `off`: do not ask the terminal for its colours at start-up (the theme designer then reports
+    contrast against the terminal's own colours as not measurable).
 :::
 
 # Blueprints
