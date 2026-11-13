@@ -396,3 +396,6 @@ pending	Sub-point drawing (GUI)	arch-term-layers
 # TR9 begin
 pending	Two builds of one tree	arch-gui-launch
 # TR9 end
+# PV3 begin
+pending	Build manifests in every bundle	arch-gui-launch
+# PV3 end
