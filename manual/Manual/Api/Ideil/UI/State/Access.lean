@@ -62,9 +62,13 @@ tag := "api-Ideil.UI.State.Access-defs"
 
 {apiDecl Ideil.UI.State.setDoc}
 
+{apiDecl Ideil.UI.State.scrollSub}
+
 {apiDecl Ideil.UI.State.setScroll}
 
 {apiDecl Ideil.UI.State.setScrollLine}
+
+{apiDecl Ideil.UI.State.setScrollPos}
 
 {apiDecl Ideil.UI.State.setAnchor}
 
