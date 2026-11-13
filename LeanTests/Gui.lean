@@ -82,6 +82,7 @@ import LeanTests.R6F7Resize
 import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
 import LeanTests.Wheel
+import LeanTests.DocsButton
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
 import LeanTests.R6B5aHit
@@ -576,6 +577,9 @@ def main : IO UInt32 := do
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   -- TX9 end
+  -- FE14 begin
+  DocsButton.run ck  -- the activity bar's Documentation item
+  -- FE14 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

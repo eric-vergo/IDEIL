@@ -1,0 +1,242 @@
+{
+ "session": "large",
+ "started": "2026-11-13T00:13:06.698Z",
+ "runs": 5,
+ "exe": "/tmp/ideil-vscode/app/VSCode-1.145.3.app/Contents/MacOS/Code",
+ "pin": "vscode_version 1.145.3; lean4_version 0.0.241",
+ "load": "{ 32.18 18.52 12.93 }",
+ "ended": "2026-11-13T00:14:31.119Z",
+ "metrics": {
+  "window": {
+   "ok": true,
+   "outer": [
+    1440,
+    900
+   ]
+  },
+  "geometry": {
+   "textX": null,
+   "sidebarW": 300,
+   "groups": [
+    1082
+   ],
+   "scrollTop": null,
+   "lineH": null,
+   "winW": 1440,
+   "winH": 900,
+   "dpr": 1,
+   "visibility": "visible"
+  },
+  "M6": {
+   "open": {
+    "runs": [
+     199,
+     114,
+     113,
+     101,
+     101
+    ],
+    "n": 5,
+    "median": 113,
+    "p90": 199,
+    "p95": 199,
+    "min": 101,
+    "max": 199
+   },
+   "typing": {
+    "runs": [
+     {
+      "keyToPresented": {
+       "n": 40,
+       "median": 20.734,
+       "p90": 25.156,
+       "p95": 25.99,
+       "min": 15.406,
+       "max": 26.903
+      },
+      "keyToSwap": {
+       "n": 40,
+       "median": 4.949,
+       "p90": 9.406,
+       "p95": 10.437,
+       "min": 3.856,
+       "max": 11.546
+      },
+      "keyToDrawnFrame": {
+       "n": 40,
+       "median": 6.2,
+       "p90": 14.5,
+       "p95": 15.6,
+       "min": 0.5,
+       "max": 16.1
+      },
+      "n": 40,
+      "latencyTypes": {
+       "KEY_RELEASED": 40,
+       "KEY_PRESSED": 40
+      }
+     },
+     {
+      "keyToPresented": {
+       "n": 40,
+       "median": 19.364,
+       "p90": 23.307,
+       "p95": 24.321,
+       "min": 15.018,
+       "max": 26.475
+      },
+      "keyToSwap": {
+       "n": 40,
+       "median": 5.001,
+       "p90": 10.404,
+       "p95": 11.646,
+       "min": 3.758,
+       "max": 16.141
+      },
+      "keyToDrawnFrame": {
+       "n": 44,
+       "median": 6,
+       "p90": 15.7,
+       "p95": 412.6,
+       "min": 0.5,
+       "max": 449.2
+      },
+      "n": 44,
+      "latencyTypes": {
+       "KEY_RELEASED": 40,
+       "KEY_PRESSED": 40
+      }
+     },
+     {
+      "keyToPresented": {
+       "n": 40,
+       "median": 21.528,
+       "p90": 26.449,
+       "p95": 31.193,
+       "min": 15.47,
+       "max": 35.361
+      },
+      "keyToSwap": {
+       "n": 40,
+       "median": 5.561,
+       "p90": 14.371,
+       "p95": 15.801,
+       "min": 4.29,
+       "max": 17.41
+      },
+      "keyToDrawnFrame": {
+       "n": 44,
+       "median": 8.2,
+       "p90": 17,
+       "p95": 363.3,
+       "min": 0.498,
+       "max": 387.5
+      },
+      "n": 44,
+      "latencyTypes": {
+       "KEY_RELEASED": 40,
+       "KEY_PRESSED": 40
+      }
+     }
+    ],
+    "keyToPresentedMedian": {
+     "n": 3,
+     "median": 20.734,
+     "p90": 21.528,
+     "p95": 21.528,
+     "min": 19.364,
+     "max": 21.528
+    },
+    "keyToPresentedP95": {
+     "n": 3,
+     "median": 25.99,
+     "p90": 31.193,
+     "p95": 31.193,
+     "min": 24.321,
+     "max": 31.193
+    },
+    "keyToSwapMedian": {
+     "n": 3,
+     "median": 5.001,
+     "p90": 5.561,
+     "p95": 5.561,
+     "min": 4.949,
+     "max": 5.561
+    },
+    "keyToSwapP95": {
+     "n": 3,
+     "median": 11.646,
+     "p90": 15.801,
+     "p95": 15.801,
+     "min": 10.437,
+     "max": 15.801
+    },
+    "keyToDrawnFrameMedian": {
+     "n": 3,
+     "median": 6.2,
+     "p90": 8.2,
+     "p95": 8.2,
+     "min": 6,
+     "max": 8.2
+    },
+    "method": "CDP Input.dispatchKeyEvent (Playwright keyboard) into the focused editor; Chromium trace EventLatency (event creation to presentation feedback) and, in the page, keydown timeStamp to the requestAnimationFrame of the frame whose DOM holds the character",
+    "sees": "app-level latency from the injected key to the presented frame, including the renderer, compositor and GPU process up to the swap acknowledgement",
+    "blind": "the OS input path before Chromium (HID, WindowServer, NSEvent) and the display after the swap (no capture tool); a key injected over CDP skips the native menu-key handling"
+   },
+   "lines": 500001,
+   "method": "Quick Open Enter to the first frame showing the 500k-line file's text; 40 keys at its end (EventLatency)",
+   "sees": "VS Code with its large-file optimisations (over 300k lines: no tokenisation, some features off)",
+   "blind": "as M3 and M5"
+  },
+  "M8large": {
+   "totalRssMiB": 3519,
+   "cpuS": 66.83000000000001,
+   "byRole": {
+    "main": {
+     "n": 1,
+     "rssMiB": 282.03125,
+     "cpuS": 6.66
+    },
+    "helper": {
+     "n": 5,
+     "rssMiB": 536.4375,
+     "cpuS": 8.42
+    },
+    "renderer": {
+     "n": 2,
+     "rssMiB": 902.4375,
+     "cpuS": 12.309999999999999
+    },
+    "plugin": {
+     "n": 2,
+     "rssMiB": 411.828125,
+     "cpuS": 4.67
+    },
+    "lean": {
+     "n": 2,
+     "rssMiB": 1385.984375,
+     "cpuS": 34.769999999999996
+    }
+   },
+   "procs": 12,
+   "method": "ps rss of the copy's whole process tree (main, renderer, GPU, utility and plugin helpers, extension host, lake serve, the Lean watchdog and file workers), summed and per role",
+   "sees": "resident memory per process, as for IDEiL",
+   "blind": "shared pages are counted once per process (RSS); no footprint / compressed memory"
+  },
+  "M9large": {
+   "runs": [
+    1.5
+   ],
+   "n": 1,
+   "median": 1.5,
+   "p90": 1.5,
+   "p95": 1.5,
+   "min": 1.5,
+   "max": 1.5,
+   "unit": "% of one core",
+   "method": "cpu time of the whole tree (ps time) over 10 s windows, 20 s after the last action, with the file open, elaboration finished, the editor focused (focus emulation: the caret blinks)",
+   "sees": "CPU of every process the copy runs",
+   "blind": "the window server's and the GPU driver's share outside the tree"
+  }
+ }
+}

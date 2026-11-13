@@ -37,6 +37,8 @@ tag := "api-Ideil.Rt.IO-types"
 
 {apiDecl Ideil.Rt.IO.Stdio}
 
+{apiDecl Ideil.Rt.IO.SpawnQos}
+
 {apiDecl Ideil.Rt.IO.SpawnArgs}
 
 {apiDecl Ideil.Rt.IO.Child}
@@ -153,6 +155,8 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.getEnv}
 
 {apiDecl Ideil.Rt.IO.createTempDir}
+
+{apiDecl Ideil.Rt.IO.SpawnQos.code}
 
 {apiDecl Ideil.Rt.IO.spawn}
 

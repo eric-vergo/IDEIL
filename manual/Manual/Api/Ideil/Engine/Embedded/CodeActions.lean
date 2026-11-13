@@ -43,6 +43,8 @@ tag := "api-Ideil.Engine.Embedded.CodeActions-defs"
 
 {apiDecl Ideil.Engine.Embedded.unusedVariableActionsOf}
 
+{apiDecl Ideil.Engine.Embedded.sameAsUnusedFix}
+
 {apiDecl Ideil.Engine.Embedded.tryExactTitle}
 
 {apiDecl Ideil.Engine.Embedded.sorrySites}

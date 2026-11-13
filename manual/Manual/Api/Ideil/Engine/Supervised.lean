@@ -61,6 +61,8 @@ tag := "api-Ideil.Engine.Supervised-defs"
 
 {apiDecl Ideil.Engine.Supervised.queryTimeout}
 
+{apiDecl Ideil.Engine.Supervised.sendLevel}
+
 {apiDecl Ideil.Engine.Supervised.handleMsg}
 
 {apiDecl Ideil.Engine.Supervised.exitReportMs}
