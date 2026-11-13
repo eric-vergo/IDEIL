@@ -22,7 +22,7 @@ the 500 MB stop.
 3. The Reference built on the forks: `lake build generate-manual` (992 jobs) and the site; then
    through `scripts/books-build.sh reference` (setup kept the `.lake`, incremental): PASS, 235 pages,
    1888 Open in Scratchpad links on 132 pages, nothing from the network, no root-absolute asset
-   path. Size: 163154 KiB apparent (1.0 MB of it the links).
+   path.
 4. IDEiL side (`57f3fe35`, `2b5537a3`): `Ideil.Project.BookLinks` (the link writer, pure),
    `Url.percentEncode`, `manual/BookLinks.lean` (`ideil-book-links`), `Jump.scratch`
    (`lean:scratch/<code>`: fills the Scratchpad, runs nothing, other group when split), the
@@ -32,3 +32,40 @@ the 500 MB stop.
    PASS on the fixture, 18 expects (the code from the page into the Scratchpad, Enter → `✓ 42`).
 5. Docs (`0ccab2e3`): Sites chapter "The Bundled Books", FEATURES row, PURITY rows, decision file
    `docs/decisions/WP7-LB1-books.md`, API pages.
+6. TPIL: all examples on 4.35.0 built except Type Classes (Lean 4.35.0 changed `Decidable`, three
+   examples no longer elaborate); the examples project now runs on the installed Lean 4.34.0, the
+   book on 4.35.0 and the forks (decision file). `books-build.sh tpil`: PASS.
+7. One link per example: TPIL writes each command as its own block, its output after it and its
+   setup lines in hidden divisions; runs of these are one example. TPIL 565 links for its 565
+   examples; the Reference 1684. The GUI flow on TPIL's first example runs it whole in the
+   Scratchpad with the book's outputs.
+8. Main merged twice (`74cb9194`, `ee2ced8e`, `7cff2de1`); quick QA on `7cff2de1`: QA PASS.
+
+## Results
+
+| Book | Pages | Files | Size (apparent) | Open in Scratchpad links |
+|---|---|---|---|---|
+| Lean Language Reference (4.35.0) | 235 | 864 | 163128 KiB | 1684 on 132 pages |
+| Theorem Proving in Lean 4 | 15 | 476 | 56030 KiB | 565 (one per example) on 12 pages |
+
+Both offline (no script or stylesheet from the network, no root-absolute asset path); the links add
+about 1 MB. Build at load 30-90 on this machine: the Reference's first build about 12 minutes,
+TPIL's about 78 minutes (its examples are extracted one at a time); a fresh rebuild of either
+after a change to the link writer takes under two minutes.
+
+GUI flow `bash tests/gui/t1b.sh <out> books` (with `IDEIL_BOOKS_DIR=/tmp/lb1-books`): PASS,
+fixture 18 expects, TPIL 18 expects.
+
+## Forks
+
+No fork change was needed: verso `ea2e2ab3`, subverso `7202fb62`, verso-blueprint unchanged; no
+push; no pin moved.
+
+## Not run / not verified
+
+- `scripts/accept.sh` (end-of-round batch); the books are not in the bundle yet (LB2).
+- Under load the quick QA timed out several stages (pty, engine-unit, api, docs) and two timing
+  checks failed (`50k first frame < 150 ms`, `R6M2 timing`, `test_qa6_a10_big_paste_is_fast`);
+  each passed alone, and the final run passed whole.
+- By hand: a real press on a link in the installed app; Safari; the Reference's links in the
+  GUI flow (only TPIL's and the fixture's are driven).
