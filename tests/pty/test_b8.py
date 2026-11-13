@@ -87,7 +87,8 @@ class B8ViewerTest(unittest.TestCase):
         a.wait_for(r"Blueprint: Open")
         time.sleep(0.15)
         a.send_keys("<Enter>")
-        a.wait_for(r"Blueprint viewer open: http://127\.0\.0\.1:\d+/", timeout=15)
+        # the message names the page by its path in the site, as a web tab's toolbar does
+        a.wait_for(r"Blueprint viewer open: /", timeout=15)
         args = os.path.join(self.tmp, "viewer-args.txt")
         # 30 s: in the first seconds of three accept runs at once the viewer's shell took over the
         # default 10 s to start (all three copies); the condition, not a sleep, ends the wait

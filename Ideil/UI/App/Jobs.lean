@@ -12,6 +12,7 @@ import Ideil.Project.ScratchFile
 import Ideil.Project.Search
 import Ideil.Project.Serve
 import Ideil.Project.ThemeFile
+import Ideil.Project.Trust
 import Ideil.Project.Viewer
 import Ideil.UI.App.Files
 import Ideil.UI.App.Terminal
@@ -24,6 +25,15 @@ import Ideil.UI.RunWebJump
 workspace scan, theme and config files, searches, git, the terminal's pty, file operations,
 sessions, sites and the blueprint, web tabs). Long work runs in a task whose answer comes back to
 the reducer as an `Event.app` through `drainJobs`.
+
+## Workspace trust
+
+`runJob` is one of the two places where workspace trust is applied (the other is the engine
+bridge's start path): a job whose effect runs the folder's code (`AppJob.effect`, today the git
+jobs) is first checked with `Ideil.UI.allowed` against the trust of the directory git would read
+(`Ideil.Project.Trust.forGit`); a refused job starts nothing and answers at once with
+`AppJob.refusedAnswer`. `git status` in a trusted folder also looks inside submodules
+(`Trust.fullSubmodules`).
 -/
 
 namespace Ideil.UI
@@ -34,6 +44,18 @@ open Ideil.Core Ideil.Term
 whose answer `drainJobs` hands to the reducer as an `Event.app`; the rest act at once. -/
 def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   let mut sh := sh
+  -- workspace trust: a job that would run the folder's code is checked before it starts
+  let trust ← match job with
+    | .gitStatus _ root | .gitDiff _ root _ | .gitShow root _ | .gitRun root .. =>
+      Ideil.Project.Trust.forGit root
+    -- a job of another kind that ran the folder's code would need its own subject: until it has
+    -- one, it runs only with trust switched off
+    | _ =>
+      if !job.effect.runsFolderCode then pure .unchecked
+      else do pure (if (← Ideil.Project.Trust.mode) == .off then .unchecked else .restricted)
+  if !allowed trust (.io job) then
+    if let some m := job.refusedAnswer then sh := pushEvent sh (.app m)
+    return sh
   match job with
   -- directory listings and the workspace scan run as tasks; `tickOnce` feeds the answers
   | .listDir p =>
@@ -149,7 +171,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   -- git on job threads (5 s timeout each)
   | .gitStatus id root =>
     let t ← IO.asTask (prio := .dedicated) do
-      let r ← Ideil.Project.Git.status root
+      let r ← Ideil.Project.Git.status root (fullSubmodules := trust.fullSubmodules)
       let ans : GitAnswer := match r with
         | some (branch, entries) => { ok := true, branch, entries }
         | none => {}

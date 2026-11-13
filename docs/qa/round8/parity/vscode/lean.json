@@ -1,0 +1,251 @@
+{
+ "session": "lean",
+ "started": "2026-11-13T00:44:04.748Z",
+ "runs": 5,
+ "exe": "/tmp/ideil-vscode/app/VSCode-1.145.3.app/Contents/MacOS/Code",
+ "pin": "vscode_version 1.145.3; lean4_version 0.0.241",
+ "load": "{ 48.44 32.22 21.61 }",
+ "ended": "2026-11-13T00:55:40.115Z",
+ "metrics": {
+  "window": {
+   "ok": true,
+   "outer": [
+    1440,
+    900
+   ]
+  },
+  "geometry": {
+   "textX": null,
+   "sidebarW": 300,
+   "groups": [
+    1082
+   ],
+   "scrollTop": null,
+   "lineH": null,
+   "winW": 1440,
+   "winH": 900,
+   "dpr": 1,
+   "visibility": "visible"
+  },
+  "M5": {
+   "file": "PartialSums.lean",
+   "runs": [
+    {
+     "text": 78,
+     "diagnostics": 16042
+    },
+    {
+     "text": 30,
+     "diagnostics": 7807
+    },
+    {
+     "text": 35,
+     "diagnostics": 7373
+    },
+    {
+     "text": 40,
+     "diagnostics": 7694
+    },
+    {
+     "text": 38,
+     "diagnostics": 8018
+    }
+   ],
+   "text": {
+    "n": 5,
+    "median": 38,
+    "p90": 78,
+    "p95": 78,
+    "min": 30,
+    "max": 78
+   },
+   "diagnostics": {
+    "n": 5,
+    "median": 7807,
+    "p90": 16042,
+    "p95": 16042,
+    "min": 7373,
+    "max": 16042
+   },
+   "method": "Enter of Quick Open (Cmd-P) to the first animation frame whose editor DOM holds the file's first line; and to the Lean server's $/lean/fileProgress with an empty processing list (server log, LEAN_SERVER_LOG_DIR, polled every 10 ms)",
+   "sees": "the editor's time to show the text, and the full elaboration as the server reports it (all diagnostics are published before it)",
+   "blind": "when the squiggles are painted (the decorations follow the diagnostics within a frame or so; not traced); the log poll adds up to 10 ms"
+  },
+  "M7": {
+   "runs": [
+    {
+     "dom": 77
+    },
+    {
+     "dom": 69
+    },
+    {
+     "dom": 91
+    },
+    {
+     "dom": 123
+    },
+    {
+     "dom": 114
+    },
+    {
+     "dom": 75
+    },
+    {
+     "dom": 77
+    },
+    {
+     "dom": 78
+    },
+    {
+     "dom": 361
+    },
+    {
+     "dom": 113
+    }
+   ],
+   "dom": {
+    "n": 10,
+    "median": 91,
+    "p90": 123,
+    "p95": 361,
+    "min": 69,
+    "max": 361
+   },
+   "method": "cursor Down / Up (CDP key) between PartialSums.lean lines 60 and 61 (column 3), which differ by the hypothesis hN; keydown timeStamp in the workbench to the infoview webview's DOM mutation that shows (or removes) hN (MutationObserver; epoch clocks of the two processes)",
+   "sees": "the round trip editor -> extension host -> Lean server -> infoview webview -> its DOM and the next frame",
+   "blind": "the painting of the webview frame and its compositing into the window (animation frames in the webview are throttled by Chromium, so no frame time is taken there) and the display"
+  },
+  "M8": {
+   "totalRssMiB": 5158,
+   "cpuS": 66.53,
+   "byRole": {
+    "main": {
+     "n": 1,
+     "rssMiB": 249.46875,
+     "cpuS": 2.35
+    },
+    "helper": {
+     "n": 4,
+     "rssMiB": 352.5625,
+     "cpuS": 3.9799999999999995
+    },
+    "renderer": {
+     "n": 2,
+     "rssMiB": 852.625,
+     "cpuS": 12.24
+    },
+    "plugin": {
+     "n": 2,
+     "rssMiB": 268.203125,
+     "cpuS": 2.4699999999999998
+    },
+    "lake": {
+     "n": 1,
+     "rssMiB": 671.421875,
+     "cpuS": 1.23
+    },
+    "lean": {
+     "n": 2,
+     "rssMiB": 2763.875,
+     "cpuS": 44.260000000000005
+    }
+   },
+   "procs": 12,
+   "method": "ps rss of the copy's whole process tree (main, renderer, GPU, utility and plugin helpers, extension host, lake serve, the Lean watchdog and file workers), summed and per role",
+   "sees": "resident memory per process, as for IDEiL",
+   "blind": "shared pages are counted once per process (RSS); no footprint / compressed memory"
+  },
+  "M9": {
+   "runs": [
+    1.8,
+    1.7,
+    1.8,
+    1.7,
+    1.5
+   ],
+   "n": 5,
+   "median": 1.7,
+   "p90": 1.8,
+   "p95": 1.8,
+   "min": 1.5,
+   "max": 1.8,
+   "unit": "% of one core",
+   "method": "cpu time of the whole tree (ps time) over 10 s windows, 20 s after the last action, with the file open, elaboration finished, the editor focused (focus emulation: the caret blinks)",
+   "sees": "CPU of every process the copy runs",
+   "blind": "the window server's and the GPU driver's share outside the tree"
+  },
+  "M10": {
+   "idle": {
+    "goals": [
+     34041,
+     70814,
+     86487,
+     50547,
+     84684
+    ],
+    "goal": {
+     "n": 5,
+     "median": 70814,
+     "p90": 86487,
+     "p95": 86487,
+     "min": 34041,
+     "max": 86487
+    },
+    "fromGoto": {
+     "n": 5,
+     "median": 39527,
+     "p90": 55584,
+     "p95": 55584,
+     "min": 3188,
+     "max": 55584
+    },
+    "keys": {
+     "n": 20,
+     "median": 21.685,
+     "p90": 26.608,
+     "p95": 27.532,
+     "min": 1.378,
+     "max": 28.543
+    }
+   },
+   "loaded": {
+    "goals": [
+     37046,
+     31417,
+     31443,
+     31380,
+     31538
+    ],
+    "goal": {
+     "n": 5,
+     "median": 31443,
+     "p90": 37046,
+     "p95": 37046,
+     "min": 31380,
+     "max": 37046
+    },
+    "fromGoto": {
+     "n": 5,
+     "median": 576,
+     "p90": 6142,
+     "p95": 6142,
+     "min": 563,
+     "max": 6142
+    },
+    "keys": {
+     "n": 20,
+     "median": 23.749,
+     "p90": 27.902,
+     "p95": 28.068,
+     "min": 15.482,
+     "max": 28.183
+    }
+   },
+   "goalRatio": 0.44,
+   "method": "close and reopen PartialSums.lean, Go to Line 61:3 as soon as its text shows: Quick Open Enter (goal) and the Go to Line (fromGoto) to the infoview showing hN (elaboration up to the cursor; the Go to Line keys add about 0.5 s); then 20 keys 60 ms apart on a new comment line at the end (trace EventLatency; the file is reverted after); idle, then beside 24 /usr/bin/yes at default QoS",
+   "sees": "how much a saturated machine slows the Lean server and the editor under VS Code",
+   "blind": "QoS of VS Code's own threads is VS Code's; nothing is changed"
+  }
+ }
+}

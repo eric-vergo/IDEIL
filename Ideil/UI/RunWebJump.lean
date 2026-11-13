@@ -256,9 +256,10 @@ def openSiteAt (s : State) (base : String) (o : SiteOpen) : State × Array Cmd :
   let url := match o.reveal? with
     | some (p, a) => RunWebJump.nodeUrl base p a
     | none => base
-  if o.browser then (s.withMessage s!"Opening {url} in the browser", #[.openUrl url]) else
+  let shown := s.siteShown url [base]
+  if o.browser then (s.withMessage s!"Opening {shown} in the browser", #[.openUrl url]) else
   if s.isGui then s.openWebTab url "Blueprint" (reuse := (·.url.startsWith base)) (site := base)
-  else (s.withMessage s!"Opening the blueprint viewer: {url}", #[.io (.viewerOpen url)])
+  else (s.withMessage s!"Opening the blueprint viewer: {shown}", #[.io (.viewerOpen url)])
 
 /-- Serve the built site (or build it first) and open it then. -/
 def askSite (s : State) (o : SiteOpen) : State × Array Cmd :=
@@ -299,9 +300,9 @@ def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (er
     | some o =>
       if o.serveOnly then
         ({ s with site := { s.site with pending? := none },
-                  message := s!"Blueprint served at {u}" }, #[])
+                  message := s!"Blueprint served at {s.siteShown u}" }, #[])
       else { s with site := { s.site with pending? := none } }.openSiteAt u o
-    | none => s.say s!"Blueprint served at {u}"
+    | none => s.say s!"Blueprint served at {s.siteShown u}"
   | none =>
     ({ s with site := { s.site with pending? := none },
               message := s!"Could not serve the blueprint: {err}" }, #[])
@@ -425,9 +426,10 @@ def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State ×
     match kind with
     -- the viewer also shows the manual (Help: Documentation in the terminal): it says which
     | "viewerOpened" =>
-      let what := if s.message.startsWith "Opening the documentation viewer" then
-        "Documentation" else "Blueprint"
-      (s.withMessage s!"{what} viewer open: {arg}", next)
+      let docs := s.message.startsWith "Opening the documentation viewer"
+      let what := if docs then "Documentation" else "Blueprint"
+      -- the address as the toolbar would show it: the manual's viewer opens at its site's base
+      (s.withMessage s!"{what} viewer open: {s.siteShown arg (if docs then [arg] else [])}", next)
     | "viewerEnded" => (s, #[])
     | "viewerOff" => (s.withMessage RunWeb.viewerOffMsg, #[.openUrl arg])
     | "viewer-jump" => let (s, c) := s.webJump arg; (s, c ++ next)
