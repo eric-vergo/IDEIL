@@ -51,7 +51,8 @@ FE13, LB3 merged). Model: Opus. Spec: the task brief; decisions 78 and 85. Decis
   canvas block of the embedded scene (`PxFrame.rebase`, as the frame does) and does not expect the empty
   tile of a scene whose views are all canvas blocks. `theme_designer.png` re-baselined (`d6d1f782`: the
   composed preview shows the panel a third high and the cut row); the ten other goldens 0 px.
-  `ideil-gui-test`: 4258 passed, 1 failed (`large file: Document.load …`, timing under load).
+  `ideil-gui-test`: 4258 passed, 1 failed (`large file: Document.load …`, timing under load). `qa.sh --quick`
+  on the merged head: QA PASS (quick, 284s).
 
 ## State
 
