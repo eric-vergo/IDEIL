@@ -30,7 +30,7 @@ The Lean books IDEiL bundles (`books`; today the Lean Language Reference alone) 
 `scripts/books-build.sh` and copied into the bundle as `Contents/Resources/books/<id>`. Help:
 Documentation serves them with the manual, under one token (`sites`, `Serve.Site.mounts`):
 `/<token>/` is a page listing what is there (`indexPage`), `/<token>/manual/` the manual,
-`/<token>/<id>/` each book. Without a book the manual is served alone, at `/<token>/`, as before.
+`/<token>/<id>/` each book. Without a book the manual is served alone, at `/<token>/`.
 `booksDir` finds them:
 
 1. `IDEIL_BOOKS`: `off` leaves them out, any other value is a directory of book sites

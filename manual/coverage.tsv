@@ -443,6 +443,9 @@ pending	"imports not built" names the first unbuilt import	lake-build
 setting	IDEIL_BLUEPRINT_GENERATOR	blueprint-generated-site
 setting	IDEIL_CODE_SITE_TIMEOUT_MS	blueprint-generated-site
 # BP4 end
+# LB2 begin
+pending	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
+# LB2 end
 # LB3 begin
 command	libraryOpen	library
 command	libraryAccept	library

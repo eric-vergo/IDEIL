@@ -110,7 +110,8 @@ def server (check : Check) : IO Unit := withTempDir fun t => do
   let found := (Ideil.Project.Docs.candidates exe).head!
   check "LB2 books: beside the bundle's manual, Contents/Resources/books"
     ((Ideil.Project.Docs.booksBeside found).map (·.normalize) ==
-      some (exe.parent.get! / ".." / "Resources" / "books")) s!"{Ideil.Project.Docs.booksBeside found}"
+      some (exe.parent.get! / ".." / "Resources" / "books"))
+    s!"{Ideil.Project.Docs.booksBeside found}"
   check "LB2 books: beside the source tree's manual, .lake/books/site"
     (Ideil.Project.Docs.booksBeside "/r/manual/_out/html-multi" == some "/r/.lake/books/site" &&
       Ideil.Project.Docs.booksBeside "/r/site" == none) ""

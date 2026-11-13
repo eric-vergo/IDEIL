@@ -451,7 +451,8 @@ file := "Build-bundle-and-gate-scripts"
   product by default, the test build (with the test hooks) in `dist/test`/ with --flavour test or
   --test. Why not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign,
   hdiutil, open and cp to assemble a bundle, and must work before any IDEiL binary exists. Licence:
-  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `provenance_check`, `manifest_field`.
+  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `books_problems`, `provenance_check`,
+  `manifest_field`.
 
 : `scripts/crashdump-check.sh` (code)
 
