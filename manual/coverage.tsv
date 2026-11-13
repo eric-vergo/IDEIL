@@ -409,3 +409,6 @@ pending	Two builds of one tree	arch-gui-launch
 pending	Terminal layout on the GUI's split views	arch-ui-views-layout
 pending	Sessions in points	sessions
 # FE10 end
+# PV3 begin
+pending	Build manifests in every bundle	arch-gui-launch
+# PV3 end

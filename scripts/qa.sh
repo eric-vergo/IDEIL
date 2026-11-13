@@ -99,6 +99,11 @@ if [ $FAILED -eq 0 ]; then
   # toolchain for every suite): the self-test on planted cases, then the scan and the probe of the set-up
   tstage toolchain-suites 60 bash -c 'python3 -I scripts/toolchain-suites-check.py --selftest && python3 -I scripts/toolchain-suites-check.py'
   # TR5 end
+  # PV3 begin: a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
+  # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
+  # in the built binaries
+  tstage provenance 300 bash tests/build/provenance.sh
+  # PV3 end
   # round 6 A2: the product is IDEiL in every tracked text file (historical documents on scripts/brand-allow.txt)
   tstage brand-selftest 60 bash scripts/brand-check.sh --selftest
   tstage brand 60 bash scripts/brand-check.sh
