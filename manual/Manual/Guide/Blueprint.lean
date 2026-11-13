@@ -141,6 +141,31 @@ tag := "blueprint-ready"
 {cmd}[Blueprint: Ready to Prove] opens the blueprint's own *Ready to Prove* page, when the site
 has one: the nodes whose dependencies are all done, so that they can be worked on next.
 
+# Project Stats
+%%%
+tag := "blueprint-stats"
+%%%
+
+Every blueprint site built with the project's VersoBlueprint has a *Project Stats* page, at the
+end of the site's own table of contents on the left of the page. It is the page to read first in a
+project you do not know: what the project is (its README's title and first paragraph, its
+licence, its Lean version and the packages it requires), its headline result, how far along it
+is (one bar for the whole blueprint and one row per chapter), how big it is (Lean files, lines,
+declarations, nodes), whether it builds (the files the build compiled, the declarations with a
+`sorry` of their own, the files on disk that no build uses) and what its proofs rest on (`sorry`,
+axioms beyond Lean's standard three, proofs that trust compiled code). It ends with a link to the
+*Blueprint Summary* for the detailed breakdown. The page shows no version-control data.
+
+The headline result comes from the project's Comparator challenge: a module that states the main
+theorems with `sorry` and a solution module that proves them, the convention `lake comparator`
+checks. The card shows each theorem with its statement, whether the solution proves the same
+statement without `sorry`, and the axioms its proof uses. A project without a challenge gets one
+line in place of the card.
+
+The page's bars use the same status colours as the dependency graph, each status with its own
+pattern and its count written out, and follow the page's light or dark appearance. A project that
+does not want the page turns it off in its generator (`statsPage := false`).
+
 # Blueprints from Code
 %%%
 tag := "blueprint-from-code"
