@@ -71,15 +71,17 @@ below the content's top. -/
 def placedFrom (s : State) (r : PxRect) (l : Layout) (drop : Nat) : Array Placed := Id.run do
   let rs := Welcome.rows s
   let t0 := Welcome.top s (Welcome.area l).h
+  -- scrolled by part of a row: the rows moved up by it, the last one placed even in part
+  let sub := Welcome.subShown s (Welcome.area l).h
   let x := r.x + 48
   let w := min 560 (r.w - min r.w 96)
-  let mut y := r.y + 40 + drop
+  let mut y := r.y + 40 + drop - min (r.y + 40 + drop) sub
   let mut out := #[]
   for j in [t0:rs.size] do
     let row := rs[j]!
     let h := match row with
       | .title => 36 | .blank => 12 | .header _ => 34 | _ => rowH
-    if y + h > r.y + r.h then break
+    if (if sub > 0 then y ≥ r.y + r.h else y + h > r.y + r.h) then break
     out := out.push { j, box := ⟨x, y, w, h⟩, row }
     -- the subtitle under the title
     if row == .title then y := y + 28
@@ -119,6 +121,11 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let mut out : Array ChromeOp := #[.rect r.x r.y r.w r.h th.editor.bg]
   let rs := Welcome.rows s
   let logo := showsLogo s r l
+  -- scrolled by part of a row: the rows pass under the page's top margin (the logo's top with the
+  -- logo shown) and are cut at the page's bottom
+  let sub := Welcome.subShown s (Welcome.area l).h
+  let top := r.y + 40 - (if logo then logoPad else 0)
+  if sub > 0 then out := out.push (.clip r.x top r.w (r.y + r.h - min (r.y + r.h) top))
   for pl in placed s r l do
     let b := pl.box
     let k := ((rs.extract 0 pl.j).filter Welcome.selectable).size
@@ -160,6 +167,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         out := out.push
           (.icon (Codicon.cp "close") (b.x + b.w - min (b.x + b.w) 20) (b.y + (b.h - 16) / 2) 16
             dim)
+  if sub > 0 then out := out.push .unclip
   return out
 
 /-- The cell a point on the page stands for: a row's cell (its `×` cell over the close icon),
@@ -171,8 +179,11 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (r? : Option PxRect
   let a := Welcome.area l
   let t0 := Welcome.top s a.h
   let (x0, _) := Welcome.cols a
+  -- the rows as drawn (moved up by the part of a row the page is scrolled by), under its top margin
+  let top := if Welcome.subShown s a.h > 0 then r.y + 40 - (if showsLogo s r l then logoPad else 0)
+    else 0
   match (placed s r l).find? fun pl =>
-    pl.box.y ≤ y && y < pl.box.y + pl.box.h && Welcome.selectable pl.row with
+    pl.box.y ≤ y && y < pl.box.y + pl.box.h && top ≤ y && Welcome.selectable pl.row with
   | some pl =>
     let row := a.y + (pl.j - t0)
     let onX := x + 24 ≥ pl.box.x + pl.box.w &&

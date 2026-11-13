@@ -132,6 +132,21 @@ def top (s : State) (h : Nat) : Nat :=
     min (if r + 2 > h then r + 2 - h else 0) mx
   | none => min (if r + 2 > h then r + 2 - h else 0) mx
 
+/-- The points a row takes on the pixel page, down to the next row's top: the title 36 and its
+subtitle 28, a blank 12, a heading 34, the other rows 24 (`PxWelcome.placed`). -/
+def advancePt : Row → Nat
+  | .title => 64
+  | .blank => 12
+  | .header _ => 34
+  | _ => 24
+
+/-- The points the pixel page's first row is scrolled out by (`State.welcomeSub`, while the wheel's
+first row is the page's: `top`); 0 otherwise. -/
+def subShown (s : State) (h : Nat) : Nat :=
+  match s.welcomeTop? with
+  | some (t, _) => if s.pxGeom.isSome && top s h == t then s.welcomeSub else 0
+  | none => 0
+
 /-- The `×` cell of a recent row. -/
 def closeCol (a : Rect) : Nat := let (x0, w) := cols a; x0 + w - 1
 
