@@ -530,7 +530,7 @@ bundled book needs the network. The books are found beside the manual
 ({name}`Ideil.Project.Docs.booksBeside`: the bundle's `books/`, the source tree's
 `.lake/books/site`) or in `IDEIL_BOOKS`; a stand-in manual (`IDEIL_DOCS`) comes alone, and without
 a book the manual is served alone, at the root. The Library's scan records which books are
-served ({name}`Ideil.UI.LibraryScan.books`), so the Reference's **Open** shows its page in the
+served ({name}`Ideil.UI.LibraryScan.books`), so the Reference's *Open* shows its page in the
 documentation's tab ({name}`Ideil.UI.State.helpDocsAt`) and a build without it says so.
 
 ```
