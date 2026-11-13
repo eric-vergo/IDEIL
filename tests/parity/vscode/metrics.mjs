@@ -503,41 +503,40 @@ async function m8m9(o, s, res, label) {
     sees: 'CPU of every process the copy runs', blind: 'the window server\'s and the GPU driver\'s share outside the tree' };
 }
 
-// M10: goal after reopening a file and keystroke latency, idle and beside 24 default-QoS burners.
+// M10: the goal after "Lean 4: Server: Restart File" (the file re-elaborated from its imports, the
+// caret kept at 61:3) and keystroke latency, idle and beside 24 default-QoS burners.
 async function m10(o, s, res, log) {
   step('M10');
-  const phase = async () => {
-    const goals = []; const fromGoto = [];
+  await d.gotoLine(s, 61, 3); await sleep(1500);
+  const phase = async (label) => {
+    const goals = [];
     for (let r = 0; r < o.runs; r++) {
-      await d.key(s, 'Meta+W'); await sleep(2000);
-      step(`M10 reopen ${r}`);
-      const t = await d.quickOpen(s, path.join(o.project, 'RokickiConstant', 'PartialSums.lean'));
-      // A reopened file comes back at its old scroll position (line 61), so wait for a word on
-      // both the first screen and that one.
-      await d.waitText(s, 'EventuallyPeriodic', 30000);
-      await sleep(800); // the editor restores its view state just after the text shows
-      const tg = now();
-      for (let a = 0; a < 3; a++) {
-        await d.gotoLine(s, 61, 3);
-        const at = await d.inPage(s, () => [...document.querySelectorAll('.statusbar-item')].map((n) => n.innerText).find((x) => /^Ln /.test(x)));
-        if (at && at.startsWith('Ln 61, Col 3')) break;
-      }
-      const f = await infoviewFrame(s);
-      const seen = f ? await within(f.evaluate(() => new Promise((ok) => {
+      step(`M10 ${label} restart ${r}`);
+      const info = await infoviewFrame(s);
+      if (!info) { goals.push(null); continue; }
+      // Arm the observer first: the goal must go (the restart clears it), then come back.
+      const seen = within(info.evaluate(() => new Promise((ok) => {
         const has = () => /hN\s*:/.test(document.body.innerText);
-        if (has()) return ok(performance.timeOrigin + performance.now());
-        const done = () => { mo.disconnect(); clearInterval(iv); ok(performance.timeOrigin + performance.now()); };
-        const mo = new MutationObserver(() => { if (has()) done(); });
+        let gone = !has();
+        const check = () => {
+          if (!gone) { gone = !has(); return; }
+          if (has()) { mo.disconnect(); clearInterval(iv); ok(performance.timeOrigin + performance.now()); }
+        };
+        const mo = new MutationObserver(check);
         mo.observe(document.body, { subtree: true, childList: true, characterData: true });
-        const iv = setInterval(() => { if (has()) done(); }, 20);
-        setTimeout(() => { mo.disconnect(); clearInterval(iv); ok(null); }, 60000);
-      })), 62000) : null;
-      if (!seen && f) step(`M10 no goal: ${JSON.stringify(await within(f.evaluate(() => document.body.innerText.slice(0, 120)), 2000))}`);
-      goals.push(seen ? Math.round(seen - t) : null);
-      fromGoto.push(seen ? Math.round(seen - tg) : null);
-      await log.done('PartialSums.lean', 0, 1);
+        const iv = setInterval(check, 20);
+        setTimeout(() => { mo.disconnect(); clearInterval(iv); ok(null); }, 120000);
+      })), 122000);
+      await d.key(s, 'Meta+Shift+P'); await sleep(400);
+      await s.page.keyboard.type('Lean 4: Server: Restart File', { delay: 5 }); await sleep(700);
+      const t = performance.timeOrigin + performance.now();
+      await d.key(s, 'Enter');
+      const at = await seen;
+      goals.push(at ? Math.round(at - t) : null);
+      if (!at) step(`M10 no goal: ${JSON.stringify(await within(info.evaluate(() => document.body.innerText.slice(0, 120)), 2000))}`);
+      await sleep(1500);
     }
-    // Keys on a new last line (a comment), then the file reverted, so no later close asks to save.
+    // Keys on a new last line (a comment), then the file reverted; the caret goes back to 61:3.
     await d.key(s, 'Meta+ArrowDown'); await d.key(s, 'End'); await d.key(s, 'Enter');
     await s.page.keyboard.type('-- ', { delay: 20 });
     await d.traceStart(s);
@@ -545,17 +544,18 @@ async function m10(o, s, res, log) {
     await sleep(300);
     const tr = d.traceStats(await d.traceStop(s));
     await d.key(s, 'Meta+Shift+P'); await sleep(400);
-    await s.page.keyboard.type('File: Revert File', { delay: 5 }); await sleep(600); await d.key(s, 'Enter'); await sleep(800);
-    return { goals, goal: stats(goals), fromGoto: stats(fromGoto), keys: stats((tr.lat.KEY_PRESSED || []).map((x) => x.ms)) };
+    await s.page.keyboard.type('File: Revert File', { delay: 5 }); await sleep(600); await d.key(s, 'Enter'); await sleep(1500);
+    await d.gotoLine(s, 61, 3); await sleep(1500);
+    const keys = tr.lat.KEY_PRESSED || [];
+    return { goals, goal: stats(goals), keys: stats(keys.map((x) => x.ms)), keysToSwap: stats(keys.map((x) => x.toSwap)) };
   };
-  await d.gotoLine(s, 61, 3);
-  const idle = await phase();
+  const idle = await phase('idle');
   const burners = Array.from({ length: 24 }, () => spawn('/usr/bin/yes', [], { stdio: 'ignore' }));
   let loaded;
-  try { await sleep(1000); await d.gotoLine(s, 61, 3); loaded = await phase(); } finally { for (const b of burners) b.kill('SIGKILL'); }
+  try { await sleep(1000); loaded = await phase('loaded'); } finally { for (const b of burners) b.kill('SIGKILL'); }
   res.M10 = { idle, loaded, goalRatio: idle.goal && loaded.goal ? Math.round(loaded.goal.median / idle.goal.median * 100) / 100 : null,
-    method: 'close and reopen PartialSums.lean, Go to Line 61:3 as soon as its text shows: Quick Open Enter (goal) and the Go to Line (fromGoto) to the infoview showing hN (elaboration up to the cursor; the Go to Line keys add about 0.5 s); then 20 keys 60 ms apart on a new comment line at the end (trace EventLatency; the file is reverted after); idle, then beside 24 /usr/bin/yes at default QoS',
-    sees: 'how much a saturated machine slows the Lean server and the editor under VS Code', blind: 'QoS of VS Code\'s own threads is VS Code\'s; nothing is changed' };
+    method: 'caret at PartialSums.lean 61:3; "Lean 4: Server: Restart File" from the command palette: its Enter (performance clock of the page) to the infoview showing hN again after the restart cleared it (MutationObserver in the webview; epoch clocks); then 20 keys 60 ms apart on a new comment line (EventLatency; the file reverted after); idle, then beside 24 /usr/bin/yes at default QoS',
+    sees: 'how much a saturated machine slows the Lean server (a full re-elaboration from the imports) and the editor under VS Code', blind: 'QoS of VS Code\'s own threads is VS Code\'s; nothing is changed; the machine\'s other load adds to both phases' };
 }
 
 // M11 and M12 on a PrimeNumberTheoremAnd copy: elaboration to done; return to an elaborated tab.
