@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.Json
 import Ideil.Project.Workspace
+import Ideil.Project.ConfigDir
 import Ideil.Rt.IO
 import Ideil.Core.Path
 
@@ -560,11 +561,12 @@ def lateVerdict (started late : SetupResult) : LateVerdict :=
     let libs := late.dynlibs.filter (!started.dynlibs.contains ·)
     if roots.isEmpty && libs.isEmpty then .same else .restart (restartReason roots.size libs.size)
 
-/-- `lateVerdict` with every path made canonical (`realPath`, else `normPathRooted`), so that
-`/tmp/p` and `/private/tmp/p` are one folder. -/
+/-- `lateVerdict` with every path made canonical (`ConfigDir.canonical` of its normal form), so
+that `/tmp/p` and `/private/tmp/p` are one folder. -/
 def judge (started late : SetupResult) : IO LateVerdict := do
   let canon (ps : Array System.FilePath) : IO (Array System.FilePath) :=
-    ps.mapM fun p => try IO.FS.realPath p catch _ => pure (Ideil.Core.Path.normPathRooted p)
+    ps.mapM fun p => do
+      return ⟨← ConfigDir.canonical (Ideil.Core.Path.normPathRooted p).toString⟩
   let c (r : SetupResult) : IO SetupResult := do
     return { r with searchPath := ← canon r.searchPath, dynlibs := ← canon r.dynlibs }
   return lateVerdict (← c started) (← c late)
