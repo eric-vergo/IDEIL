@@ -23,12 +23,15 @@ expect kind = web 1
 web 1 click a[href="reference/"]
 expect 20000 page 1 title = The Lean Language Reference
 expect page 1 url ~ /reference/
-expect chrome ~ /reference/
+# the toolbar shows the page's path (cut short in the narrow group), never the server's address
+expect chrome ~ Detach | /ref
+expect chrome !~ 127.0.0.1
 web 1 click a[href="Basic-Types/#basic-types"]
 expect 20000 page 1 url ~ /reference/Basic-Types/
 web 1 click a[href="Basic-Types/Characters/#Char"]
 expect 20000 page 1 title = Characters
-expect chrome ~ /reference/Basic-Types/Characters/
+expect chrome ~ Detach | /ref
+expect chrome !~ 127.0.0.1
 expect page 1 js performance.getEntriesByType('resource').filter(e => !e.name.startsWith(location.origin)).map(e => e.name).join(' ') || 'none' = none
 expect page 1 js document.querySelectorAll('link[rel=stylesheet],script[src]').length > 3 = true
 shot bundle_books_characters.png
@@ -54,7 +57,9 @@ expect 5000 filecount $BOOKS_OPENED https://lean-lang.org/doc/tutorials/4.35.0/ 
 wait 1000
 expect page 1 title ~ grind
 expect webtabs !~ lean-lang.org
-# the Library's rows
+# the Library's rows (a wider window: the Library opens in the narrow group)
+resize 300 40
+wait 800
 menu Help Library
 expect tab = Library
 expect 10000 library ~ reference included [Open, Website]
