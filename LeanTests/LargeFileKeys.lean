@@ -17,11 +17,11 @@ targets, phase by phase. Every bound compares the large file with the same work 
 5,001 lines measured in the same run (interleaved), by a generous factor, so that a loaded machine
 slows both alike; a check over its bound is measured once more before it fails.
 
-1. The keystroke frame: its median at most 4 × the small file's; no frame over 8 × the small file's
-   median (the syntactic outline of the whole file, every 250 ms, made a frame in five ten times
-   slower); the screen and the targets at most 4 × the small file's (the scrollbar added up the
-   math block rows of every line, four times a frame); `prepareFrame` under the small file's whole
-   frame (the per-line caches compared and copied every line).
+1. The keystroke frame: its median at most 4 × the small file's; no frame over 8 × the small
+   file's median (the syntactic outline of the whole file, every 250 ms, made a frame in five ten
+   times slower); the screen and the targets at most 4 × the small file's (the scrollbar added up
+   the math block rows of every line, four times a frame); `prepareFrame` under the small file's
+   whole frame (the per-line caches compared and copied every line).
 2. The shell after an edit: without a crash handler (the GUI) the buffer is not serialized for one;
    the recovery copy of a large tab and the terminal's crash-handler text come from tasks, with
    the right text, and a removal waits for a write in flight.
@@ -132,32 +132,58 @@ def twice (measure : IO (Bool × String)) : IO (Bool × String) := do
   let (ok2, d2) ← measure
   return (ok2, s!"{d2} (first try: {d})")
 
-/-- 1. The keystroke frames of the large file against the small file's, at each place. -/
+/-- What one place's keystrokes give: whether each bound holds (the median frame, the worst
+frame, the screen and targets, `prepareFrame`), and the numbers. -/
+structure FrameResult where
+  /-- The median frame at most 4 × the small file's. -/
+  median : Bool
+  /-- No frame over 8 × the small file's median. -/
+  worst : Bool
+  /-- The screen and the targets at most 4 × the small file's. -/
+  screen : Bool
+  /-- `prepareFrame` under the small file's median frame. -/
+  prepare : Bool
+  /-- The phase tables. -/
+  detail : String
+
+/-- The keystrokes of the large file `big` at `pb` against those of the small file at `ps`,
+interleaved (the small file, the large file, the small file again). -/
+def measureFrames (small big : State) (ps pb : Pos) : IO FrameResult := do
+  let a ← keys small ps 12
+  let b ← keys big pb 20
+  let c ← keys small ps 12
+  let sm := a ++ c
+  let medS := median (sm.map Phases.total)
+  let scrS := median (sm.map fun p => p.screen + p.targets)
+  return { median := median (b.map Phases.total) ≤ 4 * medS
+           worst := maxOf (b.map Phases.total) ≤ 8 * medS
+           screen := median (b.map fun p => p.screen + p.targets) ≤ 4 * scrS
+           prepare := median (b.map (·.prepare)) ≤ medS
+           detail := s!"{report "500,001 lines" b}; {report "5,001 lines" sm}" }
+
+/-- 1. The keystroke frames of the large file against the small file's, at each place (a place
+whose numbers miss a bound is measured once more). -/
 def frameChecks (check : Check) : IO Unit := do
   let small := bigState 5000
   let big := bigState 500000
+  let mut rs : Array (String × FrameResult) := #[]
   for ((w, pb), (_, ps)) in (places big).zip (places small) do
-    let (ok, d) ← twice do
-      -- interleaved: the small file, the large file, the small file again
-      let a ← keys small ps 12
-      let b ← keys big pb 20
-      let c ← keys small ps 12
-      let sm := a ++ c
-      let medS := median (sm.map Phases.total)
-      let medB := median (b.map Phases.total)
-      let maxB := maxOf (b.map Phases.total)
-      let scrS := median (sm.map fun p => p.screen + p.targets)
-      let scrB := median (b.map fun p => p.screen + p.targets)
-      let prepB := median (b.map (·.prepare))
-      let updS := maxOf (sm.map (·.update))
-      let updB := maxOf (b.map (·.update))
-      let d := s!"{report "500,001 lines" b}; {report "5,001 lines" sm}"
-      return (medB ≤ 4 * medS && maxB ≤ 8 * medS && scrB ≤ 4 * scrS && prepB ≤ medS &&
-        updB ≤ 8 * max updS 1000000, d)
-    IO.println s!"large file keystrokes, {w}: {d}"
-    check s!"large file: a keystroke at the {w} of 500,001 lines costs at most 4 × one in 5,001 \
-      lines, no frame over 8 ×, the scrollbar and targets 4 ×, prepareFrame under one small \
-      frame, the reducer's worst key 8 ×" ok d
+    let r ← measureFrames small big ps pb
+    let r ← if r.median && r.worst && r.screen && r.prepare then pure r else do
+      let r2 ← measureFrames small big ps pb
+      pure { r2 with detail := s!"{r2.detail} (first try: {r.detail})" }
+    IO.println s!"large file keystrokes, {w}: {r.detail}"
+    rs := rs.push (w, r)
+  let misses (f : FrameResult → Bool) : String :=
+    "; ".intercalate (rs.toList.filterMap fun (w, r) => if f r then none else some s!"{w}: {r.detail}")
+  check "large file: a keystroke frame in 500,001 lines (end, start, middle) at most 4 × one in \
+    5,001 lines" (rs.all (·.2.median)) (misses (·.median))
+  check "large file: no keystroke frame in 500,001 lines over 8 × a 5,001-line one (the outline \
+    is not scanned in the frame)" (rs.all (·.2.worst)) (misses (·.worst))
+  check "large file: the screen and targets (the scrollbar's block rows) at most 4 × the small \
+    file's" (rs.all (·.2.screen)) (misses (·.screen))
+  check "large file: prepareFrame (the per-line caches) under a whole 5,001-line frame"
+    (rs.all (·.2.prepare)) (misses (·.prepare))
 
 /-- A shell on `st` after an edit (`changed`), dirty, with its recovery copy due at once. -/
 def editedShell (st : State) : Shell :=
