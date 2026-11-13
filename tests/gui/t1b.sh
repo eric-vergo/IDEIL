@@ -6,7 +6,8 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview stats fresh
 #        infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome bidi books library (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
+#        recover-nohome hotexit hotexit-quit bidi books library (default: all); trust-fsmonitor (not in the default: its
+#        row in scripts/accept.sh)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -17,7 +18,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books library}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview stats fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome hotexit hotexit-quit bidi books library}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -224,7 +225,7 @@ PY
       fi
       pkill -f "ideil-b1-$(basename "$w")" 2>/dev/null ;;
     # TR4 begin
-    recover)  # SECURITY S-11: edit, SIGKILL, open again: the copy is offered and restored; it lived only in
+    recover)  # SECURITY S-11: edit, SIGKILL, open again: the next start restores the copy; it lived only in
       # the scratch settings folder (mode 0700 / 0600), never in the project folder, and a save removed it
       w="$(mktemp -d /tmp/ideil-t1b-recover.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
       GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
@@ -275,7 +276,7 @@ PY
     # TR4b begin
     recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
       # per-user temporary folder (a private TMPDIR here) under ideil-recover/ (0700 / 0600), never in the project
-      # folder, the home directory or /tmp itself; offered with its place, restored, and a save removed it
+      # folder, the home directory or /tmp itself; restored by the next start (saying where it was), and a save removed it
       w="$(mktemp -d /tmp/ideil-t1b-recover.XXXXXX)"; mkdir -p "$w/proj" "$w/T"; chmod 700 "$w/T"
       rdir="$(cd "$w/T" && pwd -P)/ideil-recover"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on TMPDIR=$w/T"; unset_=""
       if [ "$f" = recover-off ]; then renv="$renv IDEIL_HOME=off"; else unset_=HOME; fi
@@ -306,6 +307,28 @@ PY
         unset GUI_DRIVE_UNSET
       fi ;;
     # TR4b end
+    # TR15 begin
+    hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
+      # copies are written (hotexit) or the close button at once (hotexit-quit: no dialog, the copies written before the
+      # app ends); the next start restores all three with their notices, and the file on disk is untouched
+      w="$(mktemp -d /tmp/ideil-t1b-hotexit.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
+      edit=tr15_hotexit_edit; [ "$f" = hotexit-quit ] && edit=tr15_hotexit_quit
+      GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/proj" GUI_DRIVE_TIMEOUT=150 GUI_DRIVE_ENV="IDEIL_CHROME=on $renv" \
+        bash scripts/gui-drive.sh "tests/gui/$edit.txt" tests/fixtures/ok.lean >/dev/null 2>&1 &
+      drive=$!; n=0; pid="(quit)"
+      # copies: the recovery folder's files but a write's temporary file and a refused copy
+      copies() { ls "$w/home/recover/" 2>/dev/null | grep -cv -e '\.tmp$' -e '\.bad$'; }
+      if [ "$f" = hotexit ]; then
+        for _ in $(seq 1 300); do n="$(copies)"; [ "$n" -ge 3 ] && break; sleep 0.1; done
+        sleep 0.5; pid="$(pgrep -f "$w/proj/ok.lean" | head -1)"; [ -n "$pid" ] && kill -9 "$pid"
+      fi
+      wait "$drive" 2>/dev/null; n="$(copies)"
+      if [ "$n" != 3 ] || [ -z "$pid" ] || grep -q "kept by hot exit" "$w/proj/ok.lean"; then
+        echo "t1b: FAIL ($f: $n copies, pid '$pid', file '$(head -1 "$w/proj/ok.lean")', log $w/proj/gui.log)"; fail=1
+      elif run tr15_hotexit_restore "$w/proj" "$renv" tests/fixtures/ok.lean; then
+        summary="$summary $f:ok"; rm -rf "$w"
+      fi ;;
+    # TR15 end
     # TR6 begin
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
       # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
