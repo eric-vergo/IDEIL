@@ -43,6 +43,8 @@ tag := "api-Ideil.UI.Paint.Pairs-defs"
 
 {apiDecl Ideil.UI.Paint.SlotMap.pairs}
 
+{apiDecl Ideil.UI.Paint.termRgb?}
+
 {apiDecl Ideil.UI.Paint.colorRgb?}
 
 {apiDecl Ideil.UI.Paint.Source.rgb?}
@@ -50,3 +52,5 @@ tag := "api-Ideil.UI.Paint.Pairs-defs"
 {apiDecl Ideil.UI.Paint.Pair.ratio}
 
 {apiDecl Ideil.UI.Paint.Pair.measurable}
+
+{apiDecl Ideil.UI.Paint.Pair.termMeasured}
