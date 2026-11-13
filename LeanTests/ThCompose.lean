@@ -313,7 +313,8 @@ def runHand (ck : Check) : IO Unit := do
     let k := RowScroll.rowAt lb.y h sub y
     let want := ((rs[top + k]? >>= ThemeEditor.Row.sel?).isSome) &&
       !((ThemeEditor.cardRect? s rg).any (·.contains col (rg.list.y + k)))
-    if ThemeEditor.clickable { s with hoverPt := some (x, y) } col row != want then off := off.push y
+    if ThemeEditor.clickable { s with hoverPt := some (x, y) } col row != want then
+      off := off.push y
   ck "TH15 hand: with the list scrolled by part of a row the pointing hand follows the drawn row"
     (sub > 0 && off.isEmpty) s!"sub {sub}; wrong at {off.size} points, first {off[0]?}"
 

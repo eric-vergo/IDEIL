@@ -190,8 +190,9 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
           | none => mp
         (mp, shape)
     ({ te with port := some port },
-      { key, frame, shown, map, mapKeys := (vk, ok), shape, owners := base.owners, pairs := base.pairs,
-        pairsKeys := base.pairsKeys, ratios := base.ratios, scored := base.scored,
+      { key, frame, shown, map, mapKeys := (vk, ok), shape, owners := base.owners,
+        pairs := base.pairs, pairsKeys := base.pairsKeys, ratios := base.ratios,
+        scored := base.scored,
         reach := if same then base.reach else none })
 
 /-- The size the visible scene is laid out at: in the GUI with pixel chrome the preview's points

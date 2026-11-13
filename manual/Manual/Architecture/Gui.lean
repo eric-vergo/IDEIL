@@ -157,9 +157,10 @@ idle editor costs. Frames that only follow background work, such as the
 engine's progress, come at most twice a second once the user has not typed for 300 ms, so a long
 elaboration does not keep the app drawing at the display's rate. Before a frame, `present` sends
 what changed of the window's title, appearance (light or dark, from the theme), palette and pointer
-shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.screenOf`: the
-cells, the pixel chrome, a tooltip), draws it, records it for the scripted runs' probes, and makes
-the native web views follow ({ref "arch-gui-web"}[Web Tabs]).
+shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.screenOf`, the
+window's pure frame `Draw.frame`: the cells, the pixel chrome with the theme designer's preview
+embedded, a tooltip), draws it, records it for the scripted runs' probes, and makes the native web
+views follow ({ref "arch-gui-web"}[Web Tabs]).
 
 The frame ends in `c/ideil_gui_trace.c`, which does raylib's `EndDrawing` in its steps, less the
 event poll (the next step's first call): flush the GL batch, swap, then wait to the display's pace

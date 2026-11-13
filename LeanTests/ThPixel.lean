@@ -91,7 +91,8 @@ def changes (s : State) (sel : Selection) (x y : Nat) (fg : Bool) : Bool :=
   | .slot k ch, some p =>
     let c := cacheOf s
     let n := Paint.nudge s.themeSpec k ch
-    match Paint.diffElems c.frame (p.frame n) (p.pal s.themeSpec) (p.pal n), elemAt? c.map x y fg with
+    let d := Paint.diffElems c.frame (p.frame n) (p.pal s.themeSpec) (p.pal n)
+    match d, elemAt? c.map x y fg with
     | .ok es, some e => es.contains e
     | _, _ => false
   | _, _ => false

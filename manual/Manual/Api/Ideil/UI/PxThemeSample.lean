@@ -28,11 +28,13 @@ shortTitle := "UI.PxThemeSample"
 tag := "api-Ideil.UI.PxThemeSample-defs"
 %%%
 
-{apiDecl Ideil.UI.PxThemeSample.sceneCellAt?}
+{apiDecl Ideil.UI.PxThemeSample.scenePtAt?}
 
-{apiDecl Ideil.UI.PxThemeSample.hoverCell?}
+{apiDecl Ideil.UI.PxThemeSample.hoverAt?}
 
 {apiDecl Ideil.UI.PxThemeSample.runAt}
+
+{apiDecl Ideil.UI.PxThemeSample.elemBox?}
 
 {apiDecl Ideil.UI.PxThemeSample.probeText}
 

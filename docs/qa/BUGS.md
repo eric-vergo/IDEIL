@@ -924,6 +924,15 @@ fix removes those marks and keeps the case as a regression case.
 | QA10-TH6-03 | P3 | **fixed (TH6: `ThemeEditor.cardRows`, two control rows)**. The card's last row listed six controls in 58 cells, cut to the 39-cell list column, so `l link`, `g source` and `f fix` were not shown | Open the card of a slot | Every control shown and clickable | The row ended at `l…` | `LeanTests/ThPixel.lean` "TH6: the card draws its title, strips and controls" |
 <!-- TH6 end -->
 
+<!-- TH15 begin -->
+## Round 7: the theme designer's composed preview (TH15)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH15-01 | P3 | **fixed (TH15: `ThemeEditor.clickable` reads the list's drawn row from the pointer's point, `State.listRowAt`)**. With the designer's list scrolled by part of a row, the pointing hand read the cell under the pointer while the rows are drawn moved up by the points scrolled out, so it could answer for the row above or below the one drawn there (a hand over a heading, an arrow over a row) | GUI; the theme designer on its longest page; one wheel notch over the list; move the pointer down the list | The hand over every selectable row drawn under the pointer, the arrow over headings | The hand one row off over the part of each row scrolled out | `LeanTests/ThCompose.lean` "TH15 hand: with the list scrolled by part of a row the pointing hand follows the drawn row" (fails with the cell's row) |
+| QA10-TH15-02 | P2 | **fixed (TH15: `ChromeOp.translate` in `PxFrame.clipRun`)**. An embedded frame's ops were moved by a local helper that left the sub-point ops (`rule`, `glyph`) and `shift` where they were, so they would have been drawn at the embedded frame's own origin, outside the preview | An embedded frame with a sub-point op | The op moved with the rest of the frame | The op left at its own place (clipped away) | `LeanTests/ThCompose.lean` "TH15: every scene embedded equals the scene composed alone, translated (cells, ops, tiles)"; `LeanTests/SubPoint.lean` covers every constructor of `translate` |
+<!-- TH15 end -->
+
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)
 
