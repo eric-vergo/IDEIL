@@ -3,7 +3,8 @@
  * The GUI's process entry and main-thread job queue. Cocoa (so raylib/GLFW) needs the process main thread,
  * but Lean's runtime runs the Lean `main` on a new thread; ideil-gui is linked with `-e _ideil_gui_entry`,
  * which starts Lean's C `main` on a second thread and serves its jobs (ideil_gui_on_main) on the main one.
- * C: this runs before any Lean code. With IDEIL_GUI_STDERR=log stderr goes to $TMPDIR/ideil-gui-stderr-<pid>.log. */
+ * C: this runs before any Lean code. With IDEIL_GUI_STDERR=log stderr goes to ideil-gui-stderr-<pid>.log in the
+ * per-user temporary folder (c/ideil_errlog.c). */
 #ifdef __APPLE__
 #include <pthread.h>
 #include <stdio.h>
@@ -17,12 +18,11 @@ static void drop_empty_log(void) {  /* atexit: remove the stderr log if nothing 
   struct stat st; fflush(stderr);
   if (g_log[0] && stat(g_log, &st) == 0 && st.st_size == 0) unlink(g_log);
 }
+int ideil_errlog_open(const char *name, char *out, size_t n);  /* c/ideil_errlog.c */
 /* Before any Lean code, when asked (IDEIL_GUI_STDERR=log): a Finder launch's stderr otherwise goes nowhere. */
 static void ideil_gui_log_stderr(void) {
-  const char *t = getenv("TMPDIR"), *d = t && *t ? t : "/tmp/";
-  snprintf(g_log, sizeof g_log, "%s%sideil-gui-stderr-%d.log", d, d[strlen(d) - 1] == '/' ? "" : "/", (int)getpid());
-  if (freopen(g_log, "a", stderr) == NULL) { g_log[0] = 0; return; }
-  setvbuf(stderr, NULL, _IONBF, 0); atexit(drop_empty_log);
+  int fd = ideil_errlog_open("ideil-gui-stderr", g_log, sizeof g_log); if (fd < 0) return;
+  dup2(fd, STDERR_FILENO); close(fd); setvbuf(stderr, NULL, _IONBF, 0); atexit(drop_empty_log);
 }
 extern int main(int argc, char **argv);
 char **ideil_gui_cocoa_prelaunch(int *argc, char **argv);  /* c/ideil_gui_cocoa.m */

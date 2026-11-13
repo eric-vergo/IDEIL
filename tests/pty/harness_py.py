@@ -158,8 +158,8 @@ class App:
         self.cols, self.rows = cols, rows
         e = dict(os.environ)
         e.update({"TERM": "xterm-256color", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
-        # Tests kill apps with dirty buffers on repo fixtures; no <file>.ideil-recover litter
-        # (WP-08). tests/pty/test_crash.py turns it back on.
+        # Tests kill apps with dirty buffers on repo fixtures; no recovery copies piling up in the
+        # scratch home (WP-08). tests/pty/test_crash.py turns it back on.
         e.setdefault("IDEIL_RECOVERY", "off")
         # The infoview shows itself the first time a document has goals (WP2-P5); most tests
         # assume the 80-column layout without it. Scenario 35 turns it back on.
@@ -494,6 +494,32 @@ def unescape(s):
     return re.sub(r"\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", rep, s)
 
 
+def recovery_path(path, env=None):
+    """Where the app keeps the crash-recovery copy of the file `path` (Ideil.Project.Recovery):
+    `<settings folder>/recover/<16 hex digits of the FNV-1a hash of the real path>-<the file's name,
+    ASCII letters, digits, `.`, `_`, `-` kept, the rest `_`, at most 64>`. The settings folder is
+    IDEIL_HOME's, else IDEIL_CONFIG's folder, else ~/.config/ideil, read from `env` over this
+    process's environment (a value of None counts as unset)."""
+    e = dict(os.environ)
+    e.update(env or {})
+    home, cfg = e.get("IDEIL_HOME"), e.get("IDEIL_CONFIG")
+    if home:
+        d = None if home == "off" else home
+    elif cfg and cfg != "off":
+        d = os.path.dirname(cfg) or "."
+    else:
+        d = os.path.join(e.get("HOME") or "", ".config", "ideil")
+    if d is None:
+        return None
+    canon = os.path.realpath(os.path.abspath(path))
+    h = 0xcbf29ce484222325
+    for b in canon.encode("utf-8"):
+        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
+    keep = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+    name = "".join(c if c in keep else "_" for c in os.path.basename(canon)[:64])
+    return os.path.join(d, "recover", "%016x-%s" % (h, name))
+
+
 class ScenarioError(AssertionError):
     pass
 
@@ -519,9 +545,12 @@ class Scenario:
             self.lines = f.read().split("\n")
 
     def subst(self, s):
-        """Substitute $TMP, $FIXTURES and $ROOT in `s`."""
-        return (s.replace("$TMP", self.tmp).replace("$FIXTURES", FIXTURES)
-                .replace("$ROOT", ROOT))
+        """Substitute $TMP, $FIXTURES and $ROOT in `s`, then `$RECOVER{<path>}` by the place of
+        that file's crash-recovery copy under the scenario's environment (`recovery_path`)."""
+        s = (s.replace("$TMP", self.tmp).replace("$FIXTURES", FIXTURES)
+             .replace("$ROOT", ROOT))
+        return re.sub(r"\$RECOVER\{([^}]*)\}",
+                      lambda m: recovery_path(m.group(1), self.env) or "/nonexistent", s)
 
     def need_app(self):
         """The running app, or ScenarioError if no `open` step has started one."""

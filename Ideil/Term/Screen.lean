@@ -270,10 +270,16 @@ def set (s : Screen) (r c : Nat) (cell : Cell) : Screen := Id.run do
     row := row.set! (c + 1) { ch := ' ', style := row[c + 1]!.style }
   return { s with cells := cells.set! r (row.set! c cell) }
 
+/-- The character a cell shows for `ch`: a C0 control or DEL as a space, a C1 control
+(U+0080–U+009F) as U+FFFD, anything else as itself. No character it returns is a control. -/
+def safeChar (ch : Char) : Char :=
+  if ch.toNat < 0x20 || ch.toNat == 0x7f then ' '
+  else if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 then '\uFFFD' else ch
+
 /-- Write `text` at (r, c) with `style`, clipped to `maxCols` cells and the screen edge.
-Control characters are shown as spaces. Each character advances by `charWidth`: a wide
-glyph is followed by a continuation cell, zero-width characters are dropped, and a wide
-glyph that would not fit before the limit is written as a space. -/
+Characters go through `safeChar` (controls are shown as spaces or U+FFFD). Each character
+advances by `charWidth`: a wide glyph is followed by a continuation cell, zero-width characters
+are dropped, and a wide glyph that would not fit before the limit is written as a space. -/
 def putStr (s : Screen) (r c : Nat) (text : String) (style : Style := {})
     (maxCols : Nat := 100000) : Screen := Id.run do
   let mut s := s
@@ -281,7 +287,7 @@ def putStr (s : Screen) (r c : Nat) (text : String) (style : Style := {})
   let limit := min (c + maxCols) s.cols
   for ch in text.toList do
     if col ≥ limit then break
-    let ch := if ch.toNat < 0x20 || ch.toNat == 0x7f then ' ' else ch
+    let ch := safeChar ch
     let w := charWidth ch
     if w == 0 then continue
     if w == 2 then

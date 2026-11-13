@@ -43,6 +43,8 @@ tag := "api-Ideil.Rt.IO-types"
 
 {apiDecl Ideil.Rt.IO.LineReader}
 
+{apiDecl Ideil.Rt.IO.LineCut}
+
 {apiDecl Ideil.Rt.IO.Output}
 
 # Definitions
@@ -94,6 +96,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.Fd.openWrite}
 
+{apiDecl Ideil.Rt.IO.Fd.openPrivate}
+
 {apiDecl Ideil.Rt.IO.Fd.close}
 
 {apiDecl Ideil.Rt.IO.Fd.readSome}
@@ -130,6 +134,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.writeFile}
 
+{apiDecl Ideil.Rt.IO.writePrivate}
+
 {apiDecl Ideil.Rt.IO.listDir}
 
 {apiDecl Ideil.Rt.IO.mkdir}
@@ -156,7 +162,13 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.Child.kill}
 
+{apiDecl Ideil.Rt.IO.maxLineBytes}
+
+{apiDecl Ideil.Rt.IO.truncationMarker}
+
 {apiDecl Ideil.Rt.IO.LineReader.new}
+
+{apiDecl Ideil.Rt.IO.LineCut.find}
 
 {apiDecl Ideil.Rt.IO.LineReader.next}
 

@@ -25,10 +25,10 @@ extern char **environ;
 #define OKU(e, p) ({ long v_ = (e); v_ < 0 ? ERR(p) : OK(lean_box_uint64((uint64_t)v_)); }) /* e once */
 #define S(o) lean_string_cstr(o)
 #define RETRY(e) ({ long r_; do r_ = (e); while (r_ < 0 && errno == EINTR); r_; })
-/* open(2) close-on-exec; kind: 0 read, 1 write (create, truncate), 2 append (create); the descriptor */
+/* open(2) close-on-exec; kind: 0 read, 1 write (create, truncate), 2 append (create), 3 as 1 but 0600 and never through a symlink */
 LEAN_EXPORT lean_obj_res ideil_sys_open(b_lean_obj_arg p, uint32_t kind, lean_obj_arg w) {
-  int f = kind == 0 ? O_RDONLY : O_WRONLY | O_CREAT | (kind == 1 ? O_TRUNC : O_APPEND);
-  return OKU(RETRY(open(S(p), f | O_CLOEXEC, 0644)), p);
+  int f = kind == 0 ? O_RDONLY : O_WRONLY | O_CREAT | (kind == 2 ? O_APPEND : O_TRUNC) | (kind == 3 ? O_NOFOLLOW : 0);
+  return OKU(RETRY(open(S(p), f | O_CLOEXEC, kind == 3 ? 0600 : 0644)), p);
 }
 LEAN_EXPORT lean_obj_res ideil_sys_close(uint64_t fd, lean_obj_arg w) { return OKU(close((int)fd), NULL); }  /* close(2) of fd */
 LEAN_EXPORT lean_obj_res ideil_sys_read(uint64_t fd, uint64_t n, lean_obj_arg w) {  /* read(2) of up to n bytes, a fresh ByteArray */
@@ -52,7 +52,7 @@ static lean_obj_res stat4(int r, struct stat *s, b_lean_obj_arg p) {
   return OK(a); }
 LEAN_EXPORT lean_obj_res ideil_sys_stat(b_lean_obj_arg p, lean_obj_arg w) { struct stat s; return stat4(stat(S(p), &s), &s, p); }
 LEAN_EXPORT lean_obj_res ideil_sys_fstat(uint64_t fd, lean_obj_arg w) { struct stat s; return stat4(fstat((int)fd, &s), &s, NULL); }
-LEAN_EXPORT lean_obj_res ideil_sys_mkdir(b_lean_obj_arg p, lean_obj_arg w) { return OKU(mkdir(S(p), 0755), p); }  /* mkdir(2) with mode 0755 */
+LEAN_EXPORT lean_obj_res ideil_sys_mkdir(b_lean_obj_arg p, uint32_t mode, lean_obj_arg w) { return OKU(mkdir(S(p), (mode_t)mode), p); }  /* mkdir(2) with mode */
 LEAN_EXPORT lean_obj_res ideil_sys_unlink(b_lean_obj_arg p, lean_obj_arg w) { return OKU(unlink(S(p)), p); }  /* unlink(2) of a file */
 LEAN_EXPORT lean_obj_res ideil_sys_rmdir(b_lean_obj_arg p, lean_obj_arg w) { return OKU(rmdir(S(p)), p); }  /* rmdir(2) of an empty directory */
 LEAN_EXPORT lean_obj_res ideil_sys_rename(b_lean_obj_arg a, b_lean_obj_arg b, lean_obj_arg w) { return OKU(rename(S(a), S(b)), a); }  /* rename(2) a to b */

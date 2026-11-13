@@ -142,7 +142,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .prevTab => some s.prevTab
   | .sidebarNarrower => some (s.sidebarWidthBy (-2) (·.wordLeft))
   | .sidebarWider => some (s.sidebarWidthBy 2 (·.wordRight))
-  -- the shell reads `<file>.ideil-recover` and answers `AppMsg.recoveryLoaded`
+  -- the shell reads the file's recovery copy and answers `AppMsg.recoveryLoaded`
   | .restoreRecovery =>
     some (if s.readOnly || s.doc.path.toString.isEmpty then
         s.say "No recovery copy for this tab"

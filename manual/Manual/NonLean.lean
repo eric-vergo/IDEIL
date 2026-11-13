@@ -85,6 +85,15 @@ file := "Terminal-and-system-shims-C"
   `ideil_term_winched`, `ideil_term_set_recovery`, `ideil_term_enable_raw`,
   `ideil_term_disable_raw`, `ideil_term_win_size`.
 
+: `c/ideil_errlog.c` (code)
+
+  The stderr log files of the GUI (a Finder launch) and of the terminal UI (while the screen is
+  raw): `<name>-<pid>.log` in \$TMPDIR, else the per-user temporary folder, never the shared
+  `/tmp`; opened appending, created 0600, never through a symbolic link, kept only when it is a
+  regular file of this user. Why not Lean: C: it runs before any Lean code (the GUI's entry,
+  `c/ideil_gui_main.c`) and from the tty layer's C (`c/ideil_term.c`). Licence: Apache-2.0. Defines
+  `log_dir`, `ideil_errlog_open`.
+
 
 # Test-only native code (C)
 %%%
@@ -1136,7 +1145,7 @@ file := "Test-suites-and-harness"
   Shared harness for the pseudo-terminal tests: drives the real `ideil` binary and models its
   screen. Why not Lean: Python because the tests are black-box and run outside the process under
   test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `App`, `unescape`, `ScenarioError`, `Scenario`.
+  Licence: Apache-2.0. Defines `App`, `unescape`, `recovery_path`, `ScenarioError`, `Scenario`.
 
 : `tests/pty/run_par.py` (code)
 
@@ -1172,7 +1181,8 @@ file := "Test-suites-and-harness"
   Terminal tests of crash safety: fatal signals, stack overflows and runaway evaluations. Why not
   Lean: Python because the test drives the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
-  equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`.
+  equivalent in this repository. Licence: Apache-2.0. Defines `RawLog`, `CrashTest`,
+  `StderrLogTest`.
 
 : `tests/pty/test_editor.py` (code)
 

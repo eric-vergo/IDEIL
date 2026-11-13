@@ -182,7 +182,8 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
 * * `IDEIL_SCRATCH_HISTORY`
   * The scratchpad's history (default `~/.config/ideil/scratch`).
 * * `IDEIL_RECOVERY`
-  * `off`: no crash-recovery copies.
+  * `off`: no crash-recovery copies (by default they are kept in the settings folder's
+    `recover/`).
 * * `IDEIL_BLUEPRINT_CACHE`
   * The blueprint freshness records (default `~/Library/Caches/ideil/blueprint` on macOS); `off`
     keeps them in memory.
@@ -309,8 +310,10 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     tests); `wheel <x> <y> l|p <ms> <dx>,<dy> …` lines hand scroll events to the windowing
     library's own scroll input (`l` notches, `p` trackpad points; `ms` apart, 0 for one frame).
 * * `IDEIL_GUI_STDERR`
-  * App: `log` writes the standard error to `$TMPDIR/ideil-gui-stderr-<pid>.log` (removed when
-    empty); unset, the app keeps the standard error it inherited (none for a Finder launch).
+  * App: `log` writes the standard error to `ideil-gui-stderr-<pid>.log` in `$TMPDIR`, or in your
+    own temporary folder when `TMPDIR` is not set, never the shared `/tmp` (readable by you only;
+    removed when empty); unset, the app keeps the standard error it inherited (none for a Finder
+    launch).
 * * `IDEIL_GUI_TRACE`
   * App: `1` logs the launch's phases and the frame trace: for every drawn frame its timestamps
     (the step's start, its event poll, the end of its work, the swap, the arrival of its first

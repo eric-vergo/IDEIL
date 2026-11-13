@@ -16,6 +16,6 @@ expect_row -1 k\.lean\*
 key C-z
 expect_row -1 ^IDEiL  \S*k\.lean  Ln 1, Col 1
 sleep 2500
-assert_no_file $TMP/k.lean.ideil-recover
+assert_no_file $RECOVER{$TMP/k.lean}
 key C-q
 wait_exit 0

@@ -16,6 +16,7 @@ import Manual.Api.Ideil.Project.Engines
 import Manual.Api.Ideil.Project.Git
 import Manual.Api.Ideil.Project.Ignore
 import Manual.Api.Ideil.Project.OwnSource
+import Manual.Api.Ideil.Project.Recovery
 import Manual.Api.Ideil.Project.ScratchFile
 import Manual.Api.Ideil.Project.Search
 import Manual.Api.Ideil.Project.Serve
@@ -56,6 +57,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Git"}[`Ideil.Project.Git`] — Git: the process side
 * {ref "api-Ideil.Project.Ignore"}[`Ideil.Project.Ignore`] — Git ignore rules for quick open
 * {ref "api-Ideil.Project.OwnSource"}[`Ideil.Project.OwnSource`] — IDEiL's own source
+* {ref "api-Ideil.Project.Recovery"}[`Ideil.Project.Recovery`] — Where crash-recovery copies live
 * {ref "api-Ideil.Project.ScratchFile"}[`Ideil.Project.ScratchFile`] — Scratchpad history file
 * {ref "api-Ideil.Project.Search"}[`Ideil.Project.Search`] — Project-wide search and replace: the
   file system side
@@ -92,6 +94,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Ignore}
 
 {include 1 Manual.Api.Ideil.Project.OwnSource}
+
+{include 1 Manual.Api.Ideil.Project.Recovery}
 
 {include 1 Manual.Api.Ideil.Project.ScratchFile}
 

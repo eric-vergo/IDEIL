@@ -136,7 +136,7 @@ inductive Command where
   | sidebarNarrower
   /-- Sidebar: Wider. -/
   | sidebarWider
-  /-- Replace the buffer with its crash-recovery copy `<file>.ideil-recover`. -/
+  /-- Replace the buffer with its crash-recovery copy (`Ideil.Project.Recovery`). -/
   | restoreRecovery
   -- The context menu at the cursor (Shift-F10), close the other tabs, copy the active file's path.
   /-- Show Context Menu. -/

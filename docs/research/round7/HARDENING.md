@@ -31,6 +31,13 @@ probes against this worktree's library, the app build is untouched).
   length and re-appends its buffer per read (quadratic on a long line); `Engine/Client.lean:56`
   trusts `Content-Length` with no cap. Inputs come from `lean`, `lake`, `git` — trusted programs,
   but run on untrusted projects (a `#eval IO.println (String.replicate 10^9 'x')` reaches it).
+  **Fixed in `d1c9dee8`** (TR4): `LineReader` returns a line of more than `maxLine` bytes (16 MiB
+  by default) as its first 16 MiB and ` [line truncated at 16 MiB]`, drops the rest of it, and
+  appends each read in place, searching each byte once (`LineCut.find`); `readLspBody` refuses a
+  `Content-Length` over `maxLspBodyBytes` (256 MiB) before reading the body. A 1 GiB line: 1.8 s
+  (not read in 90 s before); a 15 MiB line: 84 ms (4.1 s before). Test:
+  `LeanTests/LocalHardening.lean` `lineCap`, `lineLinear`, `lspCap`, `lineChecks`. Not capped: the
+  length of an LSP header line (`getLine` of the external engine's stream). Proved by: — (TR12).
 - **The static server starts one OS thread per connection with no cap** (measured: 500 idle
   connections → 504 threads; they go after the 10 s timeout). See `SECURITY.md` S-3.
 - **Nothing is fuzzed or property-tested today** (`LeanTests/`, `tests/`: only the pty "monkey"
@@ -71,10 +78,10 @@ output read back.
 
 | # | Module (entry) | Input, source | Trust | Guards today | Tests today | Fuzz / property design (oracle) |
 |---|---|---|---|---|---|---|
-| 1 | `Engine/Client.lean` `lspFrame`, `readLspBody` :56, `readLoop` :82 | `lean --server` stdout (external engine) | P | none on header length or `Content-Length` | `R6B3Client` (46 checks, python fake server) | frame generator (random header sets, split points, bodies); oracle: parse∘frame = id, any chunking gives the same messages; caps reject over-long |
+| 1 | `Engine/Client.lean` `lspFrame`, `readLspBody` :56, `readLoop` :82 | `lean --server` stdout (external engine) | P | none on header length; `Content-Length` ≤ 256 MiB (TR4) | `R6B3Client` (46 checks, python fake server) | frame generator (random header sets, split points, bodies); oracle: parse∘frame = id, any chunking gives the same messages; caps reject over-long |
 | 2 | `Engine/External.lean` `fastProgressBytes?` :215, `handleBody` :272 | server message bodies | P | guarded `[i]!`; non-UTF-8 caught | `R6A3Find` | differential: fast path vs `Json.parse` on random progress bodies (must agree or fall back) |
 | 3 | `Engine/Protocol.lean` `decodeLine` :217, `importKey` :263 (3 partial) | worker NDJSON (I); header of the opened `.lean` (U) | I / U | — | `Engine.lean` (23 hits) | `decodeLine ∘ encodeLine = id` on generated messages; `importKey` total on random headers (`/-` nesting) |
-| 4 | `Rt/IO.lean` `LineReader.next` :439 | stdout of every child (worker, build, lake) | P | **no max line; quadratic re-append** | none by name | long-line and no-newline cases; oracle: lines = `splitOn "\n"` of the concatenation |
+| 4 | `Rt/IO.lean` `LineReader.next` :439 | stdout of every child (worker, build, lake) | P | max line 16 MiB with a marker, linear append (TR4) | none by name | long-line and no-newline cases; oracle: lines = `splitOn "\n"` of the concatenation |
 | 5 | `Lang/Lex.lean` `scanLine` :286 | buffer text | U | — | `Unit` (23), `R6F1Fixes` | **run in the probe**: spans in bounds, ordered, non-overlapping; add: incremental `rescanN` = full rescan after a random edit |
 | 6 | `Lang/{Json,Markdown,Python,Shell,Toml,Yaml}Lex`, `Scan`, `ScanUtil` | buffer text | U | — | `C1Lang` (one sample file per language) | same oracle as 5 (**run in the probe**, 7 languages, 0 failures) |
 | 7 | `Lang/MathScan.lean` `scanLines` :407 | comments, docstrings, Markdown | U | — | `R6M1Math`, `R6M2Math` | **run in the probe**; add: spans disjoint and inside their lines; scan is line-local up to the carried state |

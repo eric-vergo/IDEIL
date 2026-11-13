@@ -101,8 +101,8 @@ tag := "trouble-app"
 : Where are the app's error messages?
 
   Started from a shell, the app writes them to the shell. For a Finder launch, start it with
-  `open --env IDEIL_GUI_STDERR=log -a IDEiL`: it then writes them to
-  `$TMPDIR/ideil-gui-stderr-<pid>.log` (removed when empty). The app removes its other files in
+  `open --env IDEIL_GUI_STDERR=log -a IDEiL`: it then writes them to `ideil-gui-stderr-<pid>.log`
+  in `$TMPDIR`, your own temporary folder (removed when empty). The app removes its other files in
   `$TMPDIR` when it exits, and those of an app that was killed a day later.
 
 : I want to start from a clean slate.

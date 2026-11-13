@@ -41,6 +41,8 @@ tag := "api-Ideil.Engine.Client-defs"
 
 {apiDecl Ideil.Engine.Client.lineFrame}
 
+{apiDecl Ideil.Engine.Client.maxLspBodyBytes}
+
 {apiDecl Ideil.Engine.Client.readLspBody}
 
 {apiDecl Ideil.Engine.Client.background}
