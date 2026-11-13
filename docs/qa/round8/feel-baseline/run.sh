@@ -90,9 +90,13 @@ grow_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim 600 0 60 8" >> "$1"; }
 # bottom_lines <file>: the bottom edge from 900 to 500 points and back, 40 steps each way, 8 ms apart.
 bottom_lines() { sleep "${FEEL_SETTLE:-4}"; echo "anim 0 -400 40 8" >> "$1"; sleep 1; echo "anim 0 400 40 8" >> "$1"; }
 # The wheel scenarios' inject lines (GLFW dy > 0 is up; `l` lines, `p` precise points; ms 0: one frame).
+# notch_lines <file>: 40 single notches down, 30 ms apart.
 notch_lines() { sleep "${FEEL_SETTLE:-4}"; for i in $(seq 1 40); do echo "wheel 500 300 l 0 0,-1" >> "$1"; sleep 0.03; done; }
+# burst_lines <file>: four bursts of five notches, each burst in one frame, 500 ms apart.
 burst_lines() { sleep "${FEEL_SETTLE:-4}"; for i in 1 2 3 4; do echo "wheel 500 300 l 0 0,-1 0,-1 0,-1 0,-1 0,-1" >> "$1"; sleep 0.5; done; }
+# precise_lines <file>: 100 precise 1-point deltas, 8 ms apart.
 precise_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(for i in $(seq 1 100); do printf '0,-1 '; done)" >> "$1"; }
+# trackpad_lines <file>: a trackpad swipe and its momentum tail, precise points 8 ms apart.
 trackpad_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(python3 -I -c '
 sw = [0.5, 1.5, 3, 6, 9.5, 14, 18, 22, 20, 16, 12, 8, 4.5, 2, 1]
 tl = [d for d in ((300 * 93 ** k // 100 ** k + 5) // 10 / 10 for k in range(60)) if d > 0]

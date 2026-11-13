@@ -1405,7 +1405,8 @@ file := "QA-and-review-tools"
   bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
   Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
   into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
-  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `resize_script`.
+  `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
+  `precise_lines`, `trackpad_lines`, `resize_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 

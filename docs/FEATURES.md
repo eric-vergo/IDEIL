@@ -454,7 +454,7 @@ and the command row says whether the behaviour is tested.
 | Area | Target | Action | unit | stub | pty | gui script | real QA |
 |---|---|---|---|---|---|---|---|
 | 1 Overlays | Quick pick | click a row accepts | none | `P1PickMouse: P1 press: a row runs its command`; `P1PickMouse: P1 stub: a press on a row runs it; the palette is gone, the frame shows its effect` | `78_quickpick_mouse` | `quickpick_mouse` | PASS-3 t07-t11 |
-| 1 Overlays | Quick pick | wheel scrolls | none | `P1PickMouse: P1 wheel: down scrolls by a notch's rows, the selection stays (tui)` | `78_quickpick_mouse` | `quickpick_mouse` | PASS-3 t08 |
+| 1 Overlays | Quick pick | wheel scrolls | none | `P1PickMouse: P1 wheel: down scrolls by a notch's rows, the selection stays` | `78_quickpick_mouse` | `quickpick_mouse` | PASS-3 t08 |
 | 1 Overlays | Quick pick | press outside cancels | none | `P1PickMouse: P1 press outside: closes and places the cursor` | `78_quickpick_mouse` | `quickpick_mouse` | PASS-3 t09 |
 | 1 Overlays | Quick pick (palette) | `×` on a recently-used row; right-press menu | none | `W3Mru: W3 ×: forgets the row's key, keeps the pick open, saves`; `W3Mru: W3 right press on an MRU row: Clear recently used` | none | `palette_mru_mouse` | none |
 | 1 Overlays | Quick pick `.input` modes | an accept button | none | `F3Round4: F3 QA7-304 [Search] row cell`; `F3Round4: F3 QA7-304 [Rename] row cell`; `F3Round4: F3 QA7-304 [Save] row cell` | none | `input_picks_mouse` | PASS-3 t73-t75 |
