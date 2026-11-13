@@ -87,6 +87,17 @@ def documentedUndrawn (doc : String) : Option (List ThemeSlot) := do
     if i % 2 == 1 then some s else none
   return keys.filterMap ThemeSlot.ofKey?
 
+/-- The number `docs/THEMES.md` gives for the slots drawn by no view ("N slots are in the theme
+file"). -/
+def documentedCount (doc : String) : Option Nat := do
+  let pre ← (doc.splitOn " slots are in the theme file")[0]?
+  let word ← (pre.splitOn "- ").getLast?
+  word.trimAscii.toString.toNat?
+
+/-- The slots no view draws: those waiting for a feature IDEiL does not have (group (b) of the
+decision record on the undrawn slots, `LeanTests/ThDraw.lean`'s `groupB`). -/
+def undrawnCount : Nat := 17
+
 /-- The constructors of `ThemeSlot` whose docstring says "Not drawn yet." in the source `src`. -/
 def notDrawnInSource (src : String) : List String := Id.run do
   let body := ((src.splitOn "inductive ThemeSlot where")[1]?.getD "").splitOn "deriving"
@@ -144,9 +155,10 @@ def designerChecks (check : Check) (doc : String) : IO Unit := do
   check "TH2: the contrast test's text slots all use their foreground" fgless.isEmpty
     s!"{fgless.map (·.key)}"
   let undrawn := (all.filter (!·.drawn)).toList
-  check "TH2: the undrawn slots = the 41 of docs/THEMES.md"
-    (undrawn.length == 41 && documentedUndrawn doc == some undrawn)
-    s!"{undrawn.length} {(documentedUndrawn doc).map (·.map (·.key))}"
+  check s!"TH2: the undrawn slots = the {undrawnCount} of docs/THEMES.md (its count and its list)"
+    (undrawn.length == undrawnCount && documentedCount doc == some undrawnCount &&
+      documentedUndrawn doc == some undrawn)
+    s!"{undrawn.length} {documentedCount doc} {(documentedUndrawn doc).map (·.map (·.key))}"
   let src ← IO.FS.readFile "Ideil/UI/ThemeSlot.lean"
   check "TH2: the undrawn slots = the constructors documented \"Not drawn yet.\""
     (notDrawnInSource src == undrawn.map fun sl => ((reprStr sl).splitOn ".").getLast!)
@@ -209,9 +221,12 @@ def run (check : Check) : IO Unit := do
       [("Dark 2026", d, ThemeVsCode.dark2026Rows),
         ("Dark Modern", ThemeSpec.darkModern, ThemeVsCode.darkModernRows),
       ("Light 2026", ThemeSpec.light2026, ThemeVsCode.light2026Rows)] do
+    -- the current line's border is unset where VS Code does not draw it
     check s!"V2: {n}: complete, named, every slot = its row's style"
         (sp.isComplete && sp.name == n &&
-      rows.all fun r => sp.get r.slot == r.style) ""
+      rows.all fun r => sp.get r.slot == r.style ||
+        (r.slot == .currentLineBorder && !ThemeVsCode.drawsLineBorder rows &&
+          sp.get r.slot == {})) ""
     check s!"V2: {n}: round trip through the text format" (ThemeSpec.ofLines sp.toLines == sp &&
       ThemeSpec.ofTextReport sp.toText == (sp, #[])) ""
   let fg (sl : ThemeSlot) := (d.get sl).fg

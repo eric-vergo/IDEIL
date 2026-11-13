@@ -1191,7 +1191,8 @@ file := "QA-and-review-tools"
   under the machine-wide timing lock, then the table and the gate of
   `tests/parity/ideil/parity.py`. Why not Lean: Shell, not Lean: it launches the built app and
   engine as black boxes from outside, around the locks. Licence: Apache-2.0. Defines
-  `stop_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`, `gui_pid`.
+  `stop_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`, `gui_pid`,
+  `m7steps`.
 
 : `docs/qa/round7/tools/q.sh` (code)
 
@@ -1261,7 +1262,10 @@ file := "QA-and-review-tools"
   `precise_lines`, `trackpad_lines`, `trackpad_60_lines`, `trackpad_at`, `drag_lines`, `cpu_lines`,
   `idle_run`, `resize_script`, `stream_lines`, `taps_long_lines`, `stream_at`, `pane_tree_lines`,
   `pane_pick_lines`, `pane_panel_lines`, `pane_info_lines`, `pane_md_lines`, `pane_trackpad_lines`,
-  `pane_trackpad_60_lines`, `pane_script`.
+  `pane_trackpad_60_lines`, `pane_script`, `notches_at`, `cursor_at`, `pane_completion_lines`,
+  `pane_completion_tp_lines`, `pane_completion_tp60_lines`, `pane_build_lines`,
+  `pane_build_tp_lines`, `pane_build_tp60_lines`, `pane_library_lines`, `pane_library_tp_lines`,
+  `pane_library_tp60_lines`, `smooth_lines`, `smooth_idle_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
@@ -1681,14 +1685,15 @@ file := "Test-suites-and-harness"
   (resize, scrolling, typing), large (the 500k-line file), lean (file open, infoview, memory, idle
   CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy),
   scrollobs (observations of scrolling and layout details: rows a view cuts, presses on them, sash
-  drags, the panel's first height); each writes one JSON with raw samples, medians and spread, and
-  per metric what the method sees and cannot see. Why not Lean: Node, not Lean: the Playwright side
-  of the harness (see drive.mjs). Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`,
-  `farJumps`, `windowSize`, `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`,
-  `toTop`, `wheelTrace`, `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`,
-  `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `obsFixtures`, `mouse`,
-  `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`, `termView`, `welcomeView`,
-  `click`, `scrollObs`, `main`.
+  drags, the panel's first height), smoothobs (editor.smoothScrolling on: which inputs ease, the
+  duration, the curve, a notch during an ease); each writes one JSON with raw samples, medians and
+  spread, and per metric what the method sees and cannot see. Why not Lean: Node, not Lean: the
+  Playwright side of the harness (see drive.mjs). Licence: Apache-2.0. Defines `within`, `step`,
+  `waitLineFrom`, `farJumps`, `windowSize`, `resizeTo`, `settle`, `editorCentre`, `wheel`,
+  `scrollTopAfter`, `toTop`, `wheelTrace`, `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`,
+  `m2`, `m3`, `m1`, `launchRuns`, `m5`, `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`,
+  `obsFixtures`, `mouse`, `dragBy`, `listRows`, `editorView`, `rectOf`, `sashNear`, `sashDrag`,
+  `termView`, `welcomeView`, `click`, `scrollObs`, `sampleDuring`, `easeOf`, `smoothObs`, `main`.
 
 : `tests/parity/vscode/hotexit.mjs` (code)
 
@@ -1742,8 +1747,8 @@ file := "Test-suites-and-harness"
   `scripts/trace-stats.py`; none of it ships. Licence: Apache-2.0. Defines `load`, `get`, `pct`,
   `kv`, `num`, `read_log`, `far_jump_frame`, `far_jumps`, `find_line`, `frame_after`,
   `frame_before`, `step_latency`, `stats`, `cpu_percent`, `row`, `m1`, `m2`, `m3`, `m4`, `m6`,
-  `m5m7m8`, `m9`, `m10`, `m11`, `m12`, `collect`, `fmt`, `verdict`, `markdown`, `gate`, `write`,
-  `selftest`, `ps_table`, `tree`, `sample_tree`, `series`, `main`.
+  `goal_parts`, `m7`, `m5m7m8`, `m9`, `m10`, `m11`, `m12`, `collect`, `fmt`, `verdict`, `markdown`,
+  `gate`, `write`, `m7_log`, `selftest`, `ps_table`, `tree`, `sample_tree`, `series`, `main`.
 
 : `tests/parity/ideil/launch_stamp.py` (code)
 

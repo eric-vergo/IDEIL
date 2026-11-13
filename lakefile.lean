@@ -816,6 +816,9 @@ test_libs
   -- FE13 begin
   | PaneScrollTests PaneScroll  -- pixel scrolling in the panes, the lists and the other tab kinds
   -- FE13 end
+  -- FE17 begin
+  | SmoothScrollTests SmoothScroll  -- the smooth-scrolling setting and its eases
+  -- FE17 end
   -- FE10 begin
   | CellLayoutTests CellLayout  -- the terminal's layout on the split views, in cells
   | SessionPointsTests SessionPoints  -- sessions in points: the old form, the split's ratio
@@ -900,6 +903,9 @@ test_libs
   -- FX7 begin
   | FarJumpTests FarJump  -- far jumps in very large files: the frame, the catch-up, the outline
   -- FX7 end
+  -- FX3 begin
+  | GoalTimingTests GoalTiming  -- when the infoview asks for the goals after cursor moves
+  -- FX3 end
   -- TH4 begin
   | ThFileTests ThFile  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH4 end
@@ -933,3 +939,6 @@ test_libs
   -- TH16 begin
   | ThTermColorsTests ThTermColors  -- the terminal's colours: query, parser, decoder, scoring
   -- TH16 end
+  -- TH12 begin
+  | ThDrawTests ThDraw  -- the slots the views started drawing: clicks, looks, contrast, groups
+  -- TH12 end

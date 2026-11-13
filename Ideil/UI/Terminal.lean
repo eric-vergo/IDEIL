@@ -132,21 +132,41 @@ private def fitCells (row : Array Cell) (w : Nat) : Array Cell := Id.run do
   return r
 
 /-- Draw the terminal into the panel rectangle `rc` (its header row was drawn by `Panel.draw`):
-the emulator's rows at the scroll offset, the `[-N]` marker on the header when scrolled back,
-the exit line once the shell ended. -/
-def draw (scr : Screen) (t : TerminalState) (rc : Rect) (th : Theme) : Screen := Id.run do
+the emulator's rows at the scroll offset, the text the program leaves in the default colours in
+`terminal.text`, the selection in `terminal.selectionBg` (else the editor's selection colour),
+the `[-N]` marker on the header when scrolled back, the exit line once the shell ended. With
+`block` (the focused terminal with pixel chrome) the cursor is a block in `terminal.cursor` (else
+the editor's cursor colour) over its glyph in the terminal's background. -/
+def draw (scr : Screen) (t : TerminalState) (rc : Rect) (th : Theme) (block : Bool := false) :
+    Screen := Id.run do
   if rc.h < 2 || rc.w == 0 then return scr
   let body : Rect := ⟨rc.x, rc.y + 1, rc.w, rc.h - 1⟩
   let rows := t.vt.render t.scroll
   let sel := selRange t
+  let term := th.get .terminal
+  let selBg := th.bgOr .terminalSelectionBg th.selection.bg
+  let cur? := if !block || !(t.alive || t.spawnRequested) then none else
+    (t.vt.cursorPos? t.scroll).filter fun (r, c) => r < body.h && c < body.w
   let mut scr := scr
   for i in [0:body.h] do
     let y := body.y + i
     let cells := fitCells (rows.getD i #[]) body.w
-    -- the selection in the editor's selection colour
+    -- the program's default colours are the terminal's
+    let cells := cells.map fun cell =>
+      let st := cell.style
+      { cell with style := { st with fg := if st.fg == .default then term.fg else st.fg,
+                                     bg := if st.bg == .default then term.bg else st.bg } }
+    -- the selection
     let cells := if sel.isNone then cells else
       cells.mapIdx fun c cell => if inSel sel i c then
-        { cell with style := { cell.style with bg := th.selection.bg, reverse := false } } else cell
+        { cell with style := { cell.style with bg := selBg, reverse := false } } else cell
+    -- the block cursor
+    let cells := match cur? with
+      | some (r, c) => if r != i then cells else cells.modify c fun cell =>
+        { cell with style := { cell.style with
+            fg := th.bgOr .terminal th.panelHeader.bg,
+            bg := th.fgOr .terminalCursor (th.get .cursor).fg, reverse := false } }
+      | none => cells
     let splice (line : Array Cell) : Array Cell :=
       if body.x + body.w > line.size then line else
       line.extract 0 body.x ++ cells ++ line.extract (body.x + body.w) line.size

@@ -21,6 +21,10 @@ shortTitle := "UI.TrustPolicy"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-project"}[Project Services]
 
+*Proved properties:* {ref "proved-IdeilProofs.UI.TrustPolicy"}[Workspace trust]:
+`allowed_restricted_iff`, `allowed_restricted_serveSite`, `coversOne_iff`, `decide_store`,
+`mode_off_iff`, `mode_product_ne_off`, `permits_unchecked`, `runsFolderCode_iff`
+
 {apiModule Ideil.UI.TrustPolicy}
 
 # Types

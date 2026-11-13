@@ -127,9 +127,10 @@ private def tableChecks (ck : Check) : IO Unit := do
   let unruled := ThemeSlot.all.filter fun sl =>
     let r := rule sl
     (sl.paints.usesFg && r.fg == .none &&
-      ![ThemeSlot.tokSymbol, .tokIdent, .tokText].contains sl) ||
+      ![ThemeSlot.tokSymbol, .tokIdent, .tokText, .currentLineBorder].contains sl) ||
     (sl.paints.usesBg && r.bg == .none)
-  ck "TH3: every slot has a rule for each colour it draws (the plain-text tokens keep the default)"
+  ck "TH3: every slot has a rule for each colour it draws (the plain-text tokens keep the default; \
+      so does the current line's border, as VS Code's presets with a line background do)"
     unruled.isEmpty (keys unruled)
   let anchorsOk := Seed.all.all fun s =>
     match s.anchor, s with

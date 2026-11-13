@@ -66,7 +66,8 @@ paint text, a mark (a line, a border, an icon, a caret) or a surface
 drawn on, the usual one first; and the front ends that draw it
 ({name}`Ideil.UI.ThemeSlot.FrontEnd`: the GUI with its pixel chrome, the GUI in cells, the
 terminal). A slot counts as drawn in a front end when one of its painters reads it, also as the
-fallback of another slot a theme leaves `default`; 41 slots are drawn nowhere yet. Slots are
+fallback of another slot a theme leaves `default`; 17 slots are drawn nowhere yet
+({ref "arch-ui-themes-drawn"}[Slots Waiting for a Feature]). Slots are
 indexed by their position in {name}`Ideil.UI.ThemeSlot.all`; the metadata adds no index.
 
 A spec has a text format ({name}`Ideil.UI.ThemeSpec.toLines`, {name}`Ideil.UI.ThemeSpec.ofLines`):
@@ -493,6 +494,34 @@ The editor's information diagnostic recolours the cells whose foreground no earl
 token colour, abbreviation or formula error), by where the colour came from rather than by
 comparing it with the editor text's, so a token coloured exactly as the text keeps its colour and
 the decode's substitution holds on every theme.
+
+# Slots Waiting for a Feature
+%%%
+tag := "arch-ui-themes-drawn"
+%%%
+
+The theme file, the designer and the VS Code mapping know every VS Code colour role IDEiL maps, also
+those of elements IDEiL does not have. A slot is drawn where the element exists, with VS Code's
+default behaviour as the reference for when it shows (the decision record on the undrawn slots in
+`docs/decisions/`): the current line's outline (in the GUI, while nothing is selected, in the line's
+own colour where the theme gives the line a background, as VS Code's presets do), the active indent
+guide, the bracket pair's outline, the other occurrences of the selected text, the selection of an
+editor without the focus, the selection's blanks shown as `·` in the GUI, the hovered word, the
+changed text inside a diff line, the terminal panel's default colours, selection and block cursor,
+the file tree's git colours, the side bar's section headers, the status bar's error, warning and
+prominent items, the editor's scroll shadow, the context menu's group separators and the quick
+pick's group labels. Every one is in a built-in scene, so the designer's preview shows it and a
+click there names it. Painters take these colours from the theme by slot, never by comparing
+colours; an outline a theme leaves unset is drawn in the colour of the surface under it, so the
+frame's shape does not depend on the theme, and the pairs skip ink drawn in its own surface's
+colour.
+
+Seventeen slots wait for a feature IDEiL does not have, and stay undrawn rather than paint a
+half-feature: the peek view (five slots), sticky scroll, code lens, rulers, the language server's
+symbol-occurrence highlight, dropdown controls (two), the notification centre's header, hint
+diagnostics, ignored files in the explorer, and the borders VS Code draws only in its classic layout
+(the title bar's, the status bar's and the active activity bar item's; IDEiL follows the modern
+layout, where VS Code hides them).
 
 # Testing
 %%%

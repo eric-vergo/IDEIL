@@ -13,7 +13,8 @@ scripts/parity.sh and turns it into one JSON and one Markdown table, each figure
 
 The run directory (scripts/parity.sh): feel/<scenario>.json (scripts/trace-stats.py on the frame trace of
 docs/qa/round8/feel-baseline/run.sh's scenarios) and feel/idle-*.cpu; launch/launch-<k>.log (M4); big/big.log
-(M6); rok/rok.log and rok.mem (M5, M7, M8, M9 with a Lean file); m10/goals.txt and m10/type-{idle,burn}.json
+(M6); rok/rok.log and rok.mem (M5, M7, M8, M9 with a Lean file); m7/m7.log (M7 alone, when rok/rok.log is not
+there); m10/goals.txt and m10/type-{idle,burn}.json
 (M10); m11/elab.txt (scripts/elab-parity.sh --server, M11); meta.json (commit, binary, load averages).
 
 Each row has a mode: `fail` rows fail the gate when IDEiL misses the target or the probe produced nothing;
@@ -52,6 +53,9 @@ MODES = {
     "M1 text x": "fail",
     "M2 notch": "fail", "M2 burst": "fail", "M2 precise": "fail", "M2 posted": "fail", "M2 monotone": "fail",
     "M2 trace": "fail",
+    # M7 since the goals are asked for on every tick (docs/decisions/WP7-FX3-goal-request.md): at most VS Code's
+    # median; failing only in a run that opened the project (`--rok`, `--only m7`), reported "not run" otherwise
+    "M7 goals": "fail",
 }
 
 
@@ -335,14 +339,65 @@ def far_jumps(rows, items):
             if swap is not None else "probe missing: no far-jump frame in big/big.log")
 
 
+def goal_parts(items, a, b):
+    """The parts of one cursor move between line items a and b, from the bridge's `fgo` lines (IDEIL_GUI_TRACE=1):
+    (move to the request, the engine's answer, the answer to the swap) in ms, or None when the trace has none."""
+    fa, fb = frame_after(items, a), frame_before(items, b)
+    req = ans = None
+    for x in items[a + 1:b]:
+        if x[0] == "line" and x[1].startswith("fgo "):
+            d = kv(x[1].split()[1:])
+            if d.get("k") == "req" and req is None:
+                req = num(d, "t")
+            elif d.get("k") == "ans" and req is not None:
+                ans = num(d, "t")
+    if not fa or not fb or req is None or ans is None:
+        return None
+    t0 = num(fa[1], "t0")
+    return ((req - t0) / 1e6, (ans - req) / 1e6, (fb[2] - ans) / 1e6)
+
+
+def m7(rows, items):
+    """M7: the cursor moves (a `probe line` and its key) to the frame drawn before the next `expect ok: goals`;
+    the note splits them into the wait before the request, the engine and the way to the screen."""
+    lat, parts, i = [], [], 0
+    while True:
+        ms, b = step_latency(items, "probe line", "expect ok: goals", i)
+        if b is None:
+            break
+        if ms is not None:
+            lat.append(ms)
+            p = goal_parts(items, find_line(items, "probe line", i), b)
+            if p:
+                parts.append(p)
+        i = b + 1
+    s = stats(lat)
+    note = "n %d, p95 %s" % (len(lat), get(s, "p95")) if lat else ""
+    if parts:
+        wait = [p[0] for p in parts]
+        med = [round(statistics.median([p[k] for p in parts]), 1) for k in (1, 2)]
+        note += "; move to request %.1f-%.1f ms, engine median %s ms, answer to swap median %s ms" % (
+            min(wait), max(wait), med[0], med[1])
+    row(rows, "M7", "goals: cursor move to the goals drawn, median", get(s, "median"), VSCODE["m7"], VSCODE["m7"],
+        "<=", "ms", note)
+
+
 def m5m7m8(rows, d):
-    """M5, M7, M8 and M9 with a Lean file (a copy of the Rokicki project, PartialSums.lean)."""
+    """M5, M7, M8 and M9 with a Lean file (a copy of the Rokicki project, PartialSums.lean); M7 alone from
+    m7/m7.log when the rok part did not run."""
     items = read_log(os.path.join(d, "rok", "rok.log"))
     why = "probe missing: no project copy (parity.sh --rok)"
     if items is None:
-        for m, f in (("M5", "text: Go to File Enter to the text drawn"), ("M5", "elaboration: Enter to the end"),
-                     ("M7", "goals: cursor move to the goals drawn, median"), ("M8", "memory: GUI and workers"),
-                     ("M9", "idle CPU with the file checked")):
+        for m, f in (("M5", "text: Go to File Enter to the text drawn"), ("M5", "elaboration: Enter to the end")):
+            row(rows, m, f, None, note=why)
+        alone = read_log(os.path.join(d, "m7", "m7.log"))
+        if alone is not None:
+            m7(rows, alone)
+        else:
+            row(rows, "M7", "goals: cursor move to the goals drawn, median", None,
+                note="not run (no project: parity.sh --rok or --only m7)")
+            rows[-1]["mode"] = "report"  # the gate fails a missing figure only where the probe ran
+        for m, f in (("M8", "memory: GUI and workers"), ("M9", "idle CPU with the file checked")):
             row(rows, m, f, None, note=why)
         return
     ms, _ = step_latency(items, "expect ok: overlay ~ pick", "expect ok: tab = PartialSums.lean")
@@ -350,17 +405,7 @@ def m5m7m8(rows, d):
     ms, _ = step_latency(items, "expect ok: overlay ~ pick", "expect ok: progress = idle")
     row(rows, "M5", "elaboration: Enter to the end of elaboration (no progress line)", ms, VSCODE["m5_diag"],
         round(VSCODE["m5_diag"] * 1.1), "<=", "ms", "within 10 % of VS Code")
-    lat, i = [], 0
-    while True:
-        ms, b = step_latency(items, "probe line", "expect ok: goals", i)
-        if b is None:
-            break
-        if ms is not None:
-            lat.append(ms)
-        i = b + 1
-    s = stats(lat)
-    row(rows, "M7", "goals: cursor move to the goals drawn, median", get(s, "median"), VSCODE["m7"], VSCODE["m7"],
-        "<=", "ms", "n %d, p95 %s" % (len(lat), get(s, "p95")) if lat else "")
+    m7(rows, items)
     mem = load(os.path.join(d, "rok", "rok.mem"))
     row(rows, "M8", "memory: GUI and workers, PartialSums.lean checked, infoview open (RSS sum)", get(mem, "total_mb"),
         VSCODE["m8_lean"], VSCODE["m8_lean"], "<=", "MB",
@@ -496,6 +541,21 @@ def write(path, obj):
         f.write(obj if isinstance(obj, str) else json.dumps(obj, indent=1) + "\n")
 
 
+def m7_log(ms):
+    """A synthetic GUI log of ten cursor moves whose goals are drawn `ms` after each move (None: no move is
+    answered, so the log has no figure)."""
+    out, t = [], 10 ** 9
+    for _ in range(10):
+        out += ["probe line", "ftc s=%d" % (t + 6 * 10 ** 6), "ft v=1 n=1 k=main t0=%d te=%d" % (t, t + 5 * 10 ** 6)]
+        if ms is None:
+            break
+        sw = t + ms * 10 ** 6
+        out += ["ftc s=%d" % sw, "ft v=1 n=2 k=main t0=%d te=%d" % (sw - 6 * 10 ** 6, sw - 10 ** 6),
+                "expect ok: goals ~ hN :"]
+        t = sw + 10 ** 8
+    return "\n".join(out) + "\n"
+
+
 def selftest():
     """A synthetic run that passes the gate, then planted regressions that must each fail it."""
     good = {
@@ -554,6 +614,17 @@ def selftest():
             if not any(x.startswith(key.split()[0]) and key.split()[1] in x for x in f):
                 errs.append("planted %s=%s in %s did not fail %s (failed: %s)" % (path, val, sc, key, f))
             put(good)
+        # M7: a run with the project's moves passes at 40 ms, fails at 197 ms (a goal request held for the engine
+        # poll) and fails when its moves left no figure; a run without the project only reports it
+        if [r for r in res["rows"] if r["key"] == "M7 goals" and r["mode"] != "report"]:
+            errs.append("M7 without the project's run is not reported only")
+        os.makedirs(os.path.join(t, "m7"))
+        for ms, want in ((40, False), (197, True), (None, True)):
+            write(os.path.join(t, "m7", "m7.log"), m7_log(ms))
+            f = [x for x in gate(collect(t)) if x.startswith("M7 goals")]
+            if bool(f) != want:
+                errs.append("M7 at %s ms: the gate %s" % (ms, "passed" if want else "failed: %s" % f))
+        os.remove(os.path.join(t, "m7", "m7.log"))
         # a report row never fails the gate, however far it misses
         bad = json.loads(json.dumps(good))
         bad["taps-long"]["latency"]["input_to_swap_woken"]["p95"] = 500.0

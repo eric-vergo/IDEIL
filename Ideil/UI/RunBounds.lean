@@ -51,7 +51,10 @@ def uiConfig (s : State) : UIConfig :=
     -- `IDEIL_MATH_PREVIEW` is for the run: the stored value stays
     mathPreview :=
       if s.mathOverride || s.mathPreview == s.configSaved.mathPreview.getD mathPreviewDefault
-      then s.configSaved.mathPreview else some s.mathPreview }
+      then s.configSaved.mathPreview else some s.mathPreview
+    -- smooth scrolling: written once toggled away from what the file said (default off)
+    smoothScrolling := if s.smoothScroll == s.configSaved.smoothScrolling.getD false
+      then s.configSaved.smoothScrolling else some s.smoothScroll }
 
 /-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
 `some none`: no file yet). -/
@@ -74,7 +77,8 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
       panelPt := c.panePts.panel.getD 0, splitPt := c.panePts.split.getD 0 } }
     { s with configOn := true, configSaved := raw, web := { s.web with frame? := raw.webFrame },
              bpAuto := { s.bpAuto with enabled := raw.blueprintAutoRebuild.getD true },
-             mathPreview := raw.mathPreview.getD mathPreviewDefault }
+             mathPreview := raw.mathPreview.getD mathPreviewDefault,
+             smoothScroll := raw.smoothScrolling.getD false }
 
 /-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
 shell: on in the GUI; in the terminal on in windows of 100 columns or more (whatever

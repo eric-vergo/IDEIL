@@ -113,19 +113,14 @@ editor.text = default
   being dragged, terminal), `chrome.commandBar` (the command bar's centre box) and `chrome.accent`
   (the bar's active layout glyphs; the GUI's thick line on a dragged border); `radius` is the corner
   radius of the GUI's rounded boxes (tabs, hover, completion, quick pick, context menu, bar; 0 = square).
-- 41 slots are in the theme file, the theme editor and the VS Code snapshot mapping but no view
-  draws them yet (their docstrings in `Ideil/UI/ThemeSlot.lean` say "Not drawn yet."):
-  `editor.currentLineBorder`, `editor.indentGuideActive`, `editor.bracketBorder`,
-  `editor.selHighlightBg`, `editor.wordHighlightBg`, `editor.inactiveSelBg`, `editor.whitespace`,
-  `editor.hoverHighlightBg`, `editor.ruler`, `editor.codeLens`, `editor.stickyScrollBg`,
-  `chrome.sectionHeader`, `chrome.activityActive`, `chrome.statusBorder`, `chrome.statusProminent`,
-  `chrome.statusError`, `chrome.statusWarning`, `chrome.scrollbarShadow`, `chrome.dropdown`,
-  `chrome.dropdownBorder`, `chrome.menuSeparator`, `chrome.notifyHeader`, `chrome.peekBorder`,
-  `chrome.peekTitle`, `chrome.peekEditorBg`, `chrome.peekResult`, `chrome.peekMatchBg`,
-  `chrome.titleBarBorder`, `chrome.pickerGroup`, `diag.hint`, `git.diffAddedTextBg`,
-  `git.diffRemovedTextBg`, `git.treeAdded`, `git.treeModified`, `git.treeDeleted`,
-  `git.treeUntracked`, `git.treeIgnored`, `git.treeConflict`, `terminal.text`, `terminal.cursor`,
-  `terminal.selectionBg`. Every other slot is drawn.
+- 17 slots are in the theme file, the theme editor and the VS Code snapshot mapping but no view
+  draws them: they wait for features IDEiL does not have (`docs/decisions/WP7-TH12-undrawn-slots.md`;
+  their docstrings in `Ideil/UI/ThemeSlot.lean` say "Not drawn yet."):
+  `editor.wordHighlightBg`, `editor.ruler`, `editor.codeLens`, `editor.stickyScrollBg`,
+  `chrome.activityActive`, `chrome.statusBorder`, `chrome.dropdown`, `chrome.dropdownBorder`,
+  `chrome.notifyHeader`, `chrome.peekBorder`, `chrome.peekTitle`, `chrome.peekEditorBg`,
+  `chrome.peekResult`, `chrome.peekMatchBg`, `chrome.titleBarBorder`, `diag.hint`,
+  `git.treeIgnored`. Every other slot is drawn.
 - Which front end draws a slot is part of its metadata (`ThemeSlot.drawnIn`, see "The theme
   designer's metadata" below). Drawn by the terminal only: `chrome.border`, `chrome.borderActive`,
   `chrome.helpBorder` (cell borders the GUI leaves blank). Drawn only by the GUI in cells

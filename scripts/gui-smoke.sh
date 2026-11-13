@@ -50,7 +50,7 @@ done
 out="${out:-/tmp/ideil-gui-smoke.$(basename "$root")}"
 mkdir -p "$out"
 # the flows in report order (the serial run's order); FIRST: the longest, started first
-FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair a3_find a3_web d1_help docs_button point_layout nav_external"
+FLOWS="qa_smoke quickpick image lang m1_math m2_math m2_markdown m2_verso m2_error a4_resize welcome palette_mru markdown session theme th12_slots split chrome_v3 web_view blueprint_build open_docs scratchpad dialogs targets menus input_picks sorry_tracker outline_external web_tab split_blueprint web_fail blueprint_fresh v5_popups v5_tabs v5_zoom v5_pages v6_infoview v6_pages v6_1x v7_tree v7_split v7_image v7_theme th9_pair a3_find a3_web d1_help docs_button point_layout nav_external"
 T1B="$(sed -n 's/^flows="\${\*:-\(.*\)}"$/\1/p' tests/gui/t1b.sh)"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
@@ -112,6 +112,9 @@ r7="$(GUI_SMOKE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" bash scripts/gui-session-chec
 theme)  # round 4 W5: the theme editor
 r9="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/theme_mouse.txt tests/fixtures/theme_sample.lean)" && ! echo "$r9" | grep -q "^shot missing" && res="$res"$'\n'"$r9" || { echo "$r9"; echo "gui-smoke: FAIL (tests/gui/theme_mouse.txt)"; exit 1; }  # round 4 W5
 r9b="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/check_mouse.txt tests/fixtures/theme_sample.lean)" && ! echo "$r9b" | grep -q "^shot missing" && res="$res"$'\n'"$r9b" || { echo "$r9b"; echo "gui-smoke: FAIL (tests/gui/check_mouse.txt)"; exit 1; }  # the theme designer's Check page by mouse
+;;
+th12_slots)  # round 7 TH12: five newly drawn slots named by a press in the theme designer's preview
+rT12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/th12_slots_mouse.txt tests/fixtures/theme_sample.lean)" && ! echo "$rT12" | grep -q "^shot missing" && res="$res"$'\n'"$rT12" || { echo "$rT12"; echo "gui-smoke: FAIL (tests/gui/th12_slots_mouse.txt)"; exit 1; }  # round 7 TH12
 ;;
 split)  # round 4 C4: the split editor
 r8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/split_mouse.txt tests/fixtures/split/a.lean tests/fixtures/split/b.lean tests/fixtures/split/c.lean)" && ! echo "$r8" | grep -q "^shot missing" && res="$res"$'\n'"$r8" || { echo "$r8"; echo "gui-smoke: FAIL (tests/gui/split_mouse.txt)"; exit 1; }  # round 4 C4

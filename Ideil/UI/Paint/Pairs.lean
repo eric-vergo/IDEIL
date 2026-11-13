@@ -73,6 +73,9 @@ def SlotMap.pairs (m : SlotMap) (scene : Scene.Id) (names : Array (Box × String
   for (fe, be, role, b) in cands do
     let fg := m.paints.getD fe default
     let bg := m.paints.getD be default
+    -- ink drawn in the very colour of the surface under it (an outline a theme leaves unset,
+    -- drawn in the surface's own colour) shows nothing: no pair
+    if (match fg.drawn with | .slot .. => fg.drawn == bg.drawn | _ => false) then continue
     let k := mixHash (mixHash fg.key bg.key) (hash role)
     let hit := ((idx.getD k #[]).find? fun i =>
       let p := out[i]!

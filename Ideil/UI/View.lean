@@ -196,6 +196,13 @@ def infoRowsAfter (l : Layout) : Nat :=
   | some p => ((p.tiles.find? (·.name == "infoview")).map (·.rowsAfter p.geom.cellH)).getD 0
   | none => 0
 
+/-- The rows after the panel's body that its tile shows in part (`PxTile.rowsAfter`: the build
+output scrolled by part of a line). -/
+def panelRowsAfter (l : Layout) : Nat :=
+  match l.px with
+  | some p => ((p.tiles.find? (·.name == "panel")).map (·.rowsAfter p.geom.cellH)).getD 0
+  | none => 0
+
 /-- The cells of `render` (`s` already has `cols`/`rows`). -/
 private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let l := layout s
@@ -239,7 +246,13 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
         images := scr'.images.mapIdx fun i d =>
           if i < n1 then d else { d with clip := cut d.clip } }
     else drawInfoview scr s l
-  scr := drawPanel scr s l
+  -- the build output scrolled by part of a line shows the line after its body too
+  let rp := l.panel
+  let np := panelRowsAfter l
+  scr := if px && np > 0 && !rp.isEmpty && s.panel.tab == .build then
+    withRowsAfter scr (rp.y + rp.h) np rp.x (rp.x + rp.w) fun scr =>
+      drawPanel scr s { l with panel := { rp with h := rp.h + np } }
+    else drawPanel scr s l
   let (scrF, findCursor) := drawFind scr s l
   scr := scrF
   scr := drawMessage scr s l

@@ -22,6 +22,9 @@ shortTitle := "Project.OwnSource"
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:*
 {ref "arch-sites"}[Blueprints and Sites]
 
+*Proved properties:* {ref "proved-IdeilProofs.Project.OwnSource"}[Links into IDEiL's own source]:
+`relOk_join`, `resolve_within`
+
 {apiModule Ideil.Project.OwnSource}
 
 # Definitions

@@ -285,7 +285,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       rx := rx - min rx tw
       out := out.push
         (.text rx (r.y + (rowH - min rowH (m.lineBox 11)) / 2) tag 11
-          (if isSel then selFg else dim))
+          (if isSel then selFg else s.theme.fgOr .pickerGroup dim))
       rx := rx - min rx 8
     if !keys.isEmpty then
       let cs := (caps keys).reverse

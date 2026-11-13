@@ -26,7 +26,9 @@ probes against this worktree's library, the app build is untouched).
   positions (at most (|p|+1)·(|s|+1) steps; a star-free pattern compared place by place, a name
   refused at once by the pattern's last literal); the old definition kept as `globNameRef` with
   fuel. 20 stars: 1.5–8.5 µs. Test: `LeanTests/RepoHardening.lean` `globTiming`, `globAgrees`.
-  Proved by: — (TR12).
+  Proved by: `IdeilProofs.Project.Ignore.globName_eq_ref` (agrees with the old definition on every
+  pattern and name), `globStart_length`, `globStep_length` (one state of `p.length + 1` cells per
+  character).
 - **Unbounded reads from subprocesses**: `Rt/IO.lean:439` `LineReader.next` has no maximum line
   length and re-appends its buffer per read (quadratic on a long line); `Engine/Client.lean:56`
   trusts `Content-Length` with no cap. Inputs come from `lean`, `lake`, `git` — trusted programs,
@@ -37,7 +39,8 @@ probes against this worktree's library, the app build is untouched).
   `Content-Length` over `maxLspBodyBytes` (256 MiB) before reading the body. A 1 GiB line: 1.8 s
   (not read in 90 s before); a 15 MiB line: 84 ms (4.1 s before). Test:
   `LeanTests/LocalHardening.lean` `lineCap`, `lineLinear`, `lspCap`, `lineChecks`. Not capped: the
-  length of an LSP header line (`getLine` of the external engine's stream). Proved by: — (TR12).
+  length of an LSP header line (`getLine` of the external engine's stream). Proved by: — (the
+  readers run in `IO` with `while` loops).
 - **The static server starts one OS thread per connection with no cap** (measured: 500 idle
   connections → 504 threads; they go after the 10 s timeout). See `SECURITY.md` S-3.
 - **Nothing was fuzzed or property-tested** (`LeanTests/`, `tests/`: only the pty "monkey"
