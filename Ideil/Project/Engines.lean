@@ -257,8 +257,9 @@ def createEmbedded (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     let eng ← Engine.Embedded.create goalTimeoutMs skipKernelTC (searchPath := r.searchPath)
       (dynlibs := r.dynlibs) (srcRoots := srcRoots) (plugins := r.plugins)
       (options := ((Lean.Json.parse r.options >>= Lean.fromJson?).toOption).getD {})
-    return (eng, ← withCheck
-      { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins } ws file fast)
+    let info : ProjectInfo :=
+      { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
+    return (eng, ← withCheck info ws file fast)
 
 /-- The embedded engine in an `ideil-engine --serve` worker (`Engine.Supervised`). The
 project is resolved here as in `createEmbedded`; the worker gets the result as
@@ -286,7 +287,8 @@ def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
       { base with searchPath := r.searchPath, dynlibs := r.dynlibs, srcRoots,
                   plugins := r.plugins, options := r.options }
     let eng ← Engine.Supervised.create exe args.toList goalTimeoutMs
-    return (eng, ← withCheck
-      { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins } ws file fast)
+    let info : ProjectInfo :=
+      { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
+    return (eng, ← withCheck info ws file fast)
 
 end Ideil.Project

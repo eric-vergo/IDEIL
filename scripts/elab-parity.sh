@@ -7,7 +7,7 @@
 #   leansrv  `lake env lean` with the language server's options (-Dinternal.cmdlineSnapshots=false
 #            -DElab.inServer=true) and the project's own options (the `options` `lake setup-file` reports
 #            for the file: the lakefile's leanOptions, which Lean's server and the engine apply), the baseline;
-#   lean     plain `lake env lean` with the project's options, the second column (the command line);
+#   plain    plain `lake env lean` with the project's options, the second column (the command line);
 #   ideil    `ideil-engine --engine KIND --diags <file>`.
 # Per file it prints one line per run, then the medians and spread (min-max) of wall, user + sys and peak
 # RSS, the ratios engine / leansrv and engine / lean (and the median of the ratios of adjacent runs), and
@@ -147,7 +147,7 @@ for f in "$@"; do
   echo "# project options: ${popts[*]:-none}"
   for k in $(seq 1 "$runs"); do
     one leansrv "$f" "$k" "$lake" env lean -Dinternal.cmdlineSnapshots=false -DElab.inServer=true ${popts[@]+"${popts[@]}"} ${leanargs[@]+"${leanargs[@]}"} "$f" | tee -a "$log"
-    one lean "$f" "$k" "$lake" env lean ${popts[@]+"${popts[@]}"} ${leanargs[@]+"${leanargs[@]}"} "$f" | tee -a "$log"
+    one plain "$f" "$k" "$lake" env lean ${popts[@]+"${popts[@]}"} ${leanargs[@]+"${leanargs[@]}"} "$f" | tee -a "$log"
     one ideil "$f" "$k" "$eng" --engine "$kind" --timeout 1800000 --diags "$f" | tee -a "$log"
   done
   drop_lock
@@ -155,19 +155,19 @@ for f in "$@"; do
   positions lean "$f" "$b.leansrv.1.out" >"$b.leansrv.pos"; positions ideil "$f" "$b.ideil.1.out" >"$b.ideil.pos"
   nerr=$(grep -c ' error$' "$b.leansrv.pos"); same=yes
   cmp -s "$b.leansrv.pos" "$b.ideil.pos" || same=no
-  for lab in lean leansrv ideil; do
+  for lab in plain leansrv ideil; do
     grep "^run $lab " "$log" >"$b.$lab.rows"
   done
-  ws=$(med leansrv wall); wl=$(med lean wall); wi=$(med ideil wall)
-  cs=$(cpu leansrv); cl=$(cpu lean); ci=$(cpu ideil)
-  ss=$(med leansrv sys); sl=$(med lean sys); si=$(med ideil sys)
-  rs=$(med leansrv rss); rl=$(med lean rss); ri=$(med ideil rss)
+  ws=$(med leansrv wall); wl=$(med plain wall); wi=$(med ideil wall)
+  cs=$(cpu leansrv); cl=$(cpu plain); ci=$(cpu ideil)
+  ss=$(med leansrv sys); sl=$(med plain sys); si=$(med ideil sys)
+  rs=$(med leansrv rss); rl=$(med plain rss); ri=$(med ideil rss)
   ratio=$(div "$wi" "$ws"); cratio=$(div "$ci" "$cs"); rratio=$(div "$ri" "$rs")
   echo "median $(basename "$f") leansrv wall $ws ($(spread leansrv)) ideil wall $wi ($(spread ideil))" \
     "ratio-server $ratio (pairs $(printf '%.2f' "$(pairs leansrv)")) |" \
     "user+sys leansrv $cs ideil $ci ratio $cratio | sys leansrv $ss ideil $si |" \
     "rss MB leansrv $rs ideil $ri ratio $rratio | diagnostics same=$same errors=$nerr" \
-    "| plain lean wall $wl ($(spread lean)) ratio-plain $(div "$wi" "$wl") (pairs $(printf '%.2f' "$(pairs lean)"))" \
+    "| plain lean wall $wl ($(spread plain)) ratio-plain $(div "$wi" "$wl") (pairs $(printf '%.2f' "$(pairs plain)"))" \
     "user+sys $cl ratio $(div "$ci" "$cl") sys $sl rss $rl ratio $(div "$ri" "$rl")"
   [ $same = yes ] || diff "$b.leansrv.pos" "$b.ideil.pos" | head -10 | sed 's/^/  diag /'
   if [ $gate = 1 ]; then

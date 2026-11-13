@@ -225,21 +225,20 @@ every import is up to date. IDEiL pays it once per project:
   setup is the first file's. {name}`Ideil.Project.ProjectInfo.recheck` judges the new file's own
   answer the same way, at once when it is cached.
 
-What else `setup-file` reports goes to the engine as Lean's file worker uses it. Its `options`
-(the lakefile's `leanOptions` for the file's package and library: `autoImplicit`, `warn.sorry`,
+What else `setup-file` reports goes to the engine as Lean's file worker uses it. Its `options` (the
+lakefile's `leanOptions` for the file's package and library: `autoImplicit`, `warn.sorry`,
 Mathlib's linter set) become the elaboration's options, under `Elab.async` and `Elab.inServer`
-({name}`Ideil.Engine.Embedded.elabOpts`); a later file starts with the record's options, and a
-late answer with other options restarts its engine. Its `plugins` — the shared libraries of
-precompiled packages, which a Verso blueprint chapter imports fourteen of — are handed to the
-import, each once per process, when the process can load them
-({name}`Ideil.Engine.Embedded.hostsPlugins`). A plugin is linked against the toolchain's shared
-Lean runtime, `libleanshared.dylib`; the engine executable carries the runtime statically, as every
-Lake executable on macOS does, and cannot load it (the library is not found, and if it were, the
-plugin would run on a second copy of the runtime). The static worker therefore elaborates such a
-file with those packages interpreted from their `.olean` files, with the same diagnostics as
-Lean's server and more time: a blueprint chapter that Lean's server checks in about 7 s takes
-about 25 s (measured in `docs/decisions/WP7-EN7-worker-memory.md`).
-A worker linked against the shared runtime loads them and checks the chapter in the server's time.
+({name}`Ideil.Engine.Embedded.elabOpts`); a later file starts with the record's options, and a late
+answer with other options restarts its engine. Its `plugins` — the shared libraries of precompiled
+packages, which a Verso blueprint chapter imports fourteen of — are handed to the import, each once
+per process, when the process can load them ({name}`Ideil.Engine.Embedded.hostsPlugins`, in
+`Ideil.Engine.Embedded.Plugins`). A plugin is linked against the toolchain's shared Lean runtime,
+`libleanshared.dylib`; the engine executable carries the runtime statically, as every Lake
+executable on macOS does, and cannot load it (the library is not found, and if it were, the plugin
+would run on a second copy of the runtime). The static worker therefore elaborates such a file with
+those packages interpreted from their `.olean` files, with the same diagnostics as Lean's server
+and more time: a blueprint chapter that Lean's server checks in about 7 s takes about 25 s. A
+worker linked against the shared runtime loads them and checks the chapter in the server's time.
 
 A project with precompiled libraries (a lakefile of the workspace turns `precompileModules` on or
 declares an `extern_lib`, or a file's answer listed shared libraries or plugins) starts from the

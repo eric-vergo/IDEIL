@@ -39,8 +39,7 @@ same project start its engine at once from that record, and `checkFile` then run
 engine (nothing, a late warning, or one restart with the file's own setup). A project with
 precompiled libraries starts from the record only for an engine that cannot load Lake's plugins
 (the static worker, `Ideil.Engine.Embedded.Plugins`): for one that can, a missing library changes
-what elaboration does (`docs/decisions/WP7-EN5b-lake-reuse.md`,
-`docs/decisions/WP7-EN7-worker-memory.md`).
+what elaboration does (`docs/decisions/WP7-EN5b-lake-reuse.md`).
 
 `setup-file`'s `options` (the lakefile's `leanOptions` for the file's package and library) are
 kept (`SetupResult.options`): the engines elaborate with them, as Lean's server does. The lookup's
@@ -162,8 +161,7 @@ def parseEnvDump (out : String) (sysLib : System.FilePath) :
 /-- The threads Lake's lookups run with (`LEAN_NUM_THREADS`) unless the user set that
 variable. With one thread per core, Lake's up-to-date check of a large import graph (Mathlib's)
 spends most of its time in the kernel at times (`setup-file`: up to 42 s of system time for 1.5 s
-of user time, on 24 cores); four threads keep its wall time and bound the rest
-(`docs/decisions/WP7-EN7-worker-memory.md`). -/
+of user time, on 24 cores); four threads keep its wall time and bound the rest. -/
 def lookupThreads : Nat := 4
 
 /-- The environment overrides of the lookup's Lake runs: `LEAN_NUM_THREADS` = `lookupThreads`
