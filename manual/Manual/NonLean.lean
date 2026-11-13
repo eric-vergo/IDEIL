@@ -1586,7 +1586,7 @@ file := "Vendored-third-party"
 
 : `vendor/katex/fonts/**` (third-party)
 
-  KaTeX's 20 woff2 fonts. Why not Lean: Fonts. Licence: MIT.
+  KaTeX's 20 woff2 fonts. Why not Lean: Fonts. Licence: OFL-1.1.
 
 : `vendor/katex/LICENSE` (third-party)
 
