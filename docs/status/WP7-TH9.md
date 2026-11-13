@@ -23,3 +23,23 @@ TH15 and FE6, decision 81 (no colour-blindness view).
 
 - [x] 0. Worktree set up (symlinks, APFS-cloned `.lake`, `manual/.lake`; leantex for `proofs/`
       cloned from the main checkout at the pinned revision); build current.
+- [x] 1. Recipe: `paired`, `follow`, `pairUp` (re-solve, then a lightness fix pass so every met
+      target stays met), `#@ pair = on`, `#@ follow = on`; fuzz keys; the theme file's pair
+      (`designerRecipe` takes the other mode); `ThPair` checks (a planted fault, no fix pass,
+      fails 10 of them).
+- [x] 2. Designer: `m` / Mode switch (generates the other mode the first time), `o` generate again,
+      `M` / Follow macOS, `P` / Pair control; header parts and controls in cells and pixels;
+      targets `theme.mode:<m>`, `theme.follow`, `theme.pair`, `theme.preview.other`.
+- [x] 3. Pair view: `Regions.other`, `ThemePreview.otherStep` (the other mode derived again where
+      the recipe changed, `ThemeEditor.otherSpec`), `drawOther`, `Draw.designerEmbeds` (two).
+- [x] 4. Following: `ThemeFollow` / `ThemeChoice`, `State.followSystem`, `followMacCmd`, the pick's
+      entry and title, a hand pick while following (VS Code), `AppMsg.appearance`,
+      `c/ideil_gui_appear.c`, `Backend.systemLight`, `Loop.appearanceEvents`, the script step
+      `appearance light|dark`, probe keys `theme`, `follow`, `appearance`, `themepair`; launch
+      from the file's `#@ follow = on`.
+- [x] 5a. Stub checks (`IDEIL_TH9_ONLY=1`: 72 / 0).
+
+## Resume notes
+
+- Next: GUI checks and timing in `ThPair.runAll` / `runTiming`; the hidden GUI script
+  (`tests/gui/th9_pair_follow.txt`); the pty scenario; docs; gate.
