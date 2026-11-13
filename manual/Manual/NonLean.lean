@@ -1251,7 +1251,7 @@ file := "QA-and-review-tools"
   `pane_trackpad_60_lines`, `pane_script`, `notches_at`, `cursor_at`, `pane_completion_lines`,
   `pane_completion_tp_lines`, `pane_completion_tp60_lines`, `pane_build_lines`,
   `pane_build_tp_lines`, `pane_build_tp60_lines`, `pane_library_lines`, `pane_library_tp_lines`,
-  `pane_library_tp60_lines`, `smooth_lines`.
+  `pane_library_tp60_lines`, `smooth_lines`, `smooth_idle_lines`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 

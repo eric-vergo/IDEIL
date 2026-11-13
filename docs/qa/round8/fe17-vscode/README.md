@@ -55,3 +55,15 @@ config file, `wheel-smooth-off` without), the frames that moved the text per not
 The first notch's positions with the setting on: 6, 21, 25, 31, 37, 40, 42, 45, 47, 48, 49, 50 points (VS Code's: 10,
 17, 24, 29, 34, 38, 41, 43, 46, 47, 48, 49, 49, 49, 49, 50). At this load IDEiL drew 12-13 frames in the 125 ms
 where VS Code drew 15-16, one of them late (6 → 21); the end time and the end position are the same.
+
+Nothing keeps the app awake after an ease (`idle-smooth`: big5k, the setting on, 5 eased notches 300 ms apart, then
+the CPU sample of `idle`): 0.60 % of a core over 10 s (`ideil/idle-smooth.cpu`; plain `idle` on ok.lean in the same
+stretch 1.00 %), and no frame drawn after the last moving one.
+
+## The parity gates on the merged tree (`parity/`)
+
+`bash scripts/parity.sh --only feel --gate` on this branch with main `e9217b50` merged, load average 21.5 at the start:
+**parity: PASS (8 failing rows checked, 25 reported)**. M1 text x: 0 pt with the caret at column 5 and at column 200;
+M2 notch 50 pt, burst 50 pt, precise 12.5 pt a GLFW step, every event delivered, monotone, the trackpad trace at
+60 Hz 0 % off the 120 Hz one; the report rows: M2 rate 119.8 frames/s, M1 live 119.3 and 120.2 frames/s. Nothing to
+fix.

@@ -37,6 +37,7 @@
 #            page of a catalogue of 60 items
 #   wheel-smooth, wheel-smooth-off   10 notches 400 ms apart over the editor of big5k with the smoothScrolling
 #            setting on (a scratch config file through IDEIL_CONFIG) and off: the frames each notch eases over
+#   idle-smooth   as idle, on big5k with the setting on, after 5 eased notches: nothing keeps the app awake after
 #   taps-long        40 taps 400 ms apart (as taps; enough woken samples for an input-to-swap p95, M3)
 #   idle-step, idle-wait, idle-none   as idle, on a script that is still running: inside an `idle` step (no
 #            frames asked for), inside a plain `wait` (a frame every refresh), and with no steps at all (M9)
@@ -126,7 +127,7 @@ drag_lines() { sleep "${FEEL_SETTLE:-4}"; echo "drag 420 150 400 300 100 8" >> "
 # cpu_lines <file>: after the settle, the app's own CPU time over 10 s (ps -o time=, in 10 ms) to <file>.cpu.
 cpu_lines() {
   sleep "${IDLE_SETTLE:-12}"; local d p; d="$(dirname "$1")"
-  p="$(pgrep -f "$d/ok.lean" | while read -r q; do [ "$(ps -o comm= -p "$q" | xargs basename)" = "$(basename "$bin")" ] && echo "$q"; done | head -1)"
+  p="$(pgrep -f "$d/${IDLE_FILE:-ok.lean}" | while read -r q; do [ "$(ps -o comm= -p "$q" | xargs basename)" = "$(basename "$bin")" ] && echo "$q"; done | head -1)"
   [ -n "$p" ] || { echo "no app" > "$1.cpu"; return; }
   local c0 c1 w="${IDLE_SECS:-10}"; c0="$(ps -o time= -p "$p")"; sleep "$w"; c1="$(ps -o time= -p "$p")"
   python3 -I -c '
@@ -179,6 +180,12 @@ pane_build_tp60_lines() { PANE_UP=1 PANE_AT="700 780" trackpad_at 16.667 "$1"; }
 pane_library_lines() { notches_at 800 450 -1 "$1"; }
 pane_library_tp_lines() { PANE_AT="800 450" trackpad_at 8 "$1"; }
 pane_library_tp60_lines() { PANE_AT="800 450" trackpad_at 16.667 "$1"; }
+# smooth_idle_lines <file>: 5 notches over the editor 300 ms apart, then the idle CPU sample (cpu_lines) after the
+# rest of the settle (the run's time as idle's).
+smooth_idle_lines() {
+  sleep 4; for i in 1 2 3 4 5; do echo "wheel 500 300 l 0 0,-1" >> "$1"; sleep 0.3; done
+  IDLE_SETTLE=$(( ${IDLE_SETTLE:-12} - 6 )) cpu_lines "$1"
+}
 # smooth_lines <file>: 10 single notches down over the editor, 400 ms apart (each eases alone).
 smooth_lines() { sleep "${FEEL_SETTLE:-4}"; for i in $(seq 1 10); do echo "wheel 500 300 l 0 0,-1" >> "$1"; sleep 0.4; done; }
 # taps_long_lines <file>: 40 taps on text rows, 400 ms apart.
@@ -242,7 +249,8 @@ printf 'wait 300\n' > "$scratch/idle-ed.txt"; printf 'wait 1500\nmenu Help Docum
 cp -R "$root/tests/fixtures/web-site" "$scratch/docs"
 # idle_run <name> <script>: the CPU sample's line joins the figures (<out>/<name>.cpu)
 idle_run() {
-  TIMEOUT=$(( ${IDLE_SETTLE:-12} + ${IDLE_SECS:-10} + 4 )) drive "$1" "$2" "$root/tests/fixtures/ok.lean" cpu_lines
+  TIMEOUT=$(( ${IDLE_SETTLE:-12} + ${IDLE_SECS:-10} + 4 )) drive "$1" "$2" "$root/tests/fixtures/${IDLE_FILE:-ok.lean}" \
+    "${IDLE_PRODUCER:-cpu_lines}"
   cp "$scratch/$1/inject.txt.cpu" "$out/$1.cpu" 2>/dev/null; echo "feel-baseline: $1: $(cat "$out/$1.cpu" 2>/dev/null)"
 }
 take_lock
@@ -304,6 +312,8 @@ for s in $want; do
     idle) RUN_ENV="IDEIL_DOCS=off" idle_run idle "$scratch/idle-ed.txt" ;;
     idle-step|idle-wait|idle-none) RUN_ENV="IDEIL_DOCS=off" idle_run "$s" "$scratch/$s.txt" ;;
     idle-web) RUN_ENV="IDEIL_DOCS=$scratch/docs" idle_run idle-web "$scratch/idle-web.txt" ;;
+    idle-smooth) RUN_ENV="IDEIL_DOCS=off IDEIL_CONFIG=$scratch/smooth.conf" IDLE_FILE=big5k.lean \
+      IDLE_PRODUCER=smooth_idle_lines idle_run idle-smooth "$scratch/idle-ed.txt" ;;
     *) echo "feel-baseline: unknown scenario $s"; exit 2 ;;
   esac
 done
