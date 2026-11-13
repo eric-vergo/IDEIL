@@ -85,10 +85,13 @@ def sortAxioms (axioms : Array Name) : Array Name :=
     let rb := axiomRank (axiomClass b)
     ra < rb || (ra == rb && a.toString < b.toString)
 
-/-- What to extract: the project's own modules, imported together, and the file the `Result` is
-written to. -/
+/-- What to extract: the modules to read, imported together, the project's own modules, and the
+file the `Result` is written to. -/
 structure Request where
-  /-- The project's own modules; their declarations are the nodes. -/
+  /-- The modules to read (imported together). -/
+  modules : Array Name
+  /-- Every module of the project: their declarations are the nodes an edge may reach, and their
+  other constants are walked through. Those not imported by `modules` are ignored. -/
   own : Array Name
   /-- The file the `Result` is written to (JSON). -/
   out : String
@@ -144,13 +147,14 @@ structure Node where
   external : Array Name := #[]
   deriving ToJson, FromJson, Inhabited, Repr
 
-/-- The counts of the first research experiment (every constant of a module that is not an
-internal detail, and the uses among them), for comparison. -/
+/-- The first research experiment's view of a module, for comparison: every constant that is not an
+internal detail, and its uses of such constants of any own module. -/
 structure Compat where
   /-- Constants of the module that are not internal details. -/
-  declarations : Nat
-  /-- Their uses of such constants of any own module. -/
-  edges : Nat
+  declarations : Array Name
+  /-- Their uses of such constants of any own module, as (user, used); type and value together,
+  each used constant once. -/
+  edges : Array (Name × Name)
   deriving ToJson, FromJson, Inhabited, Repr
 
 /-- The declarations of one module. -/
@@ -159,7 +163,7 @@ structure ModuleOut where
   module : Name
   /-- Its declarations, by source position. -/
   nodes : Array Node
-  /-- The research experiment's counts, when asked for. -/
+  /-- The research experiment's view, when asked for. -/
   compat : Option Compat := none
   deriving ToJson, FromJson, Inhabited, Repr
 
@@ -346,27 +350,25 @@ def nodeOf (cx : WalkCtx) (n : Name) (ci : ConstantInfo) (memo : NameMap Walk) :
     attrs := attrsOf env n, uses, external }
   return (node, memo)
 
-/-- The research experiment's counts for one module: its constants that are not internal
-details, and their uses of such constants of any own module (type and value, each used constant
-once). -/
+/-- The research experiment's view of one module (`Compat`). -/
 def compatOf (cx : WalkCtx) (names : Array Name) : Compat := Id.run do
   let isDecl (c : Name) : Bool :=
     !c.isInternalDetail && match cx.env.getModuleIdxFor? c with
       | some i => cx.own.contains i.toNat
       | none => false
   let decls := names.filter isDecl
-  let mut edges := 0
+  let mut edges := #[]
   for n in decls do
     let some ci := cx.env.find? n | continue
     let used := ci.type.getUsedConstantsAsSet
     let used := match ci.value? (allowOpaque := true) with
       | some v => v.getUsedConstants.foldl (fun (s : NameSet) c => s.insert c) used
       | none => used
-    edges := edges + (used.toArray.filter isDecl).size
-  return { declarations := decls.size, edges }
+    edges := edges ++ (used.toArray.filter isDecl).map (n, ·)
+  return { declarations := decls, edges }
 
-/-- The `Result` for `own` in `env` (imported already). -/
-def extractFrom (env : Environment) (own : Array Name) (compat : Bool) :
+/-- The data of `modules` in `env` (imported already), `own` being the project's modules. -/
+def extractFrom (env : Environment) (modules own : Array Name) (compat : Bool) :
     MetaM (Array ModuleOut) := do
   let ownIdx : Std.HashSet Nat := own.foldl (init := {}) fun s m =>
     match env.getModuleIdx? m with
@@ -384,7 +386,7 @@ def extractFrom (env : Environment) (own : Array Name) (compat : Bool) :
       if ← isNodeName n ci then
         ns := ns.push n
         nodes := nodes.insert n
-    perModule := perModule.push (m, ns)
+    if modules.contains m then perModule := perModule.push (m, ns)
   let cx : WalkCtx := { env, nodes, own := ownIdx }
   let mut memo : NameMap Walk := {}
   let mut out := #[]
@@ -410,15 +412,15 @@ def extractFrom (env : Environment) (own : Array Name) (compat : Bool) :
     out := out.push { module := m, nodes := sorted, compat := c? }
   return out
 
-/-- Imports `req.own` (running their initialisers: only for a folder the user trusts) and writes
-the `Result` to `req.out`. The search path must already name the project's `.olean`
+/-- Imports `req.modules` (running their initialisers: only for a folder the user trusts) and
+writes the `Result` to `req.out`. The search path must already name the project's `.olean`
 directories. Returns the result. -/
 unsafe def extract (req : Request) : IO Result := do
   enableInitializersExecution
   let t0 ← IO.monoMsNow
-  let env ← importModules (req.own.map fun m => { module := m }) {} (loadExts := true)
+  let env ← importModules (req.modules.map fun m => { module := m }) {} (loadExts := true)
   let t1 ← IO.monoMsNow
-  let x : MetaM (Array ModuleOut) := extractFrom env req.own req.compat
+  let x : MetaM (Array ModuleOut) := extractFrom env req.modules req.own req.compat
   let (mods, _) ← (x.run' {} {}).toIO { fileName := "", fileMap := default } { env }
   let t2 ← IO.monoMsNow
   let r : Result := { toolchain := Lean.versionString, constants := env.constants.map₁.size,
