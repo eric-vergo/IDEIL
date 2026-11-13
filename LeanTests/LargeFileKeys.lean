@@ -3,16 +3,32 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import IdeilGui.Loop
+import Ideil.UI.EngineBridge.Config
 import LeanTests.V1Pixel
 import LeanTests.Support
 
 /-!
 # Keystrokes in a very large file
 
-The Lean side of a keystroke frame (the reducer, `prepareFrame`, the composed screen and the
-named targets) in a file of `n` comment lines, at its end, its start and its middle, measured
-phase by phase on the pixel GUI state with the VS Code chrome on (the parity runner's M6 file,
-`scripts/parity.sh`).
+The Lean side of a keystroke in a file of 500,001 lines (the parity runner's M6 file,
+`scripts/parity.sh`), at its end, its start and its middle, on the pixel GUI state with the VS Code
+chrome and the math preview on: the reducer, `prepareFrame`, the composed screen and the named
+targets, phase by phase. Every bound compares the large file with the same work on a file of
+5,001 lines measured in the same run (interleaved), by a generous factor, so that a loaded machine
+slows both alike; a check over its bound is measured once more before it fails.
+
+1. The keystroke frame: its median at most 4 × the small file's; no frame over 8 × the small file's
+   median (the syntactic outline of the whole file, every 250 ms, made a frame in five ten times
+   slower); the screen and the targets at most 4 × the small file's (the scrollbar added up the
+   math block rows of every line, four times a frame); `prepareFrame` under the small file's whole
+   frame (the per-line caches compared and copied every line).
+2. The shell after an edit: without a crash handler (the GUI) the buffer is not serialized for one;
+   the recovery copy of a large tab and the terminal's crash-handler text come from tasks, with
+   the right text, and a removal waits for a write in flight.
+3. The open: `Document.load` at most 4 × reading the file, the engine guard at most 4 × reading it.
+4. A large file's syntactic outline is computed in its task, not while the task is made.
+
+`IDEIL_LARGE_FILE_BENCH=1 ideil-gui-test` prints the phase table only (`bench`).
 -/
 
 namespace LargeFileKeys
@@ -24,7 +40,8 @@ open LeanTests.Support (Check)
 def bigLines (n : Nat) : Array String :=
   (Array.range n).map (fun i => s!"-- line {i + 1}") ++ #["theorem t : 1 + 1 = 2 := rfl", ""]
 
-/-- The pixel GUI state (1440 × 900 pt, chrome on) on one Lean tab of `n` lines, drawn once. -/
+/-- The pixel GUI state (1440 × 900 pt, chrome and math preview on) on one Lean tab of `n` lines,
+drawn once. -/
 def bigState (n : Nat) : State :=
   let s := V1Pixel.guiPx 1440 900 (m := { icons := true })
   let d : EditorDoc :=
@@ -50,7 +67,8 @@ deriving Inhabited
 /-- The sum of the phases. -/
 def Phases.total (p : Phases) : Nat := p.update + p.prepare + p.screen + p.targets
 
-/-- One keystroke frame of the GUI loop on `s` at clock `now`: the phases' times. -/
+/-- One keystroke frame of the GUI loop on `s` at clock `now` (its commands are not run: a task
+the reducer asks for runs elsewhere): the new state and the phases' times. -/
 def keyFrame (s : State) (now : Nat) (c : Char := 'x') : IO (State × Phases) := do
   let t0 ← IO.monoNanosNow
   let s ← IO.lazyPure fun _ => (update (update s (.tick now)).1 (.key (.char c) {})).1
@@ -72,6 +90,9 @@ def median (xs : Array Nat) : Nat :=
   let ys := xs.qsort (· < ·)
   ys.getD (ys.size / 2) 0
 
+/-- The largest of `xs`. -/
+def maxOf (xs : Array Nat) : Nat := xs.foldl max 0
+
 /-- `k` keystrokes at `p`, 60 ms apart on the state's clock: each frame's phases. -/
 def keys (s : State) (p : Pos) (k : Nat) : IO (Array Phases) := do
   let mut s := (s.setBuf (s.buf.setCursor p)).ensureVisible.prepareFrame
@@ -87,70 +108,167 @@ def keys (s : State) (p : Pos) (k : Nat) : IO (Array Phases) := do
 /-- A line of phase medians and the worst total (µs). -/
 def report (label : String) (ps : Array Phases) : String :=
   let m (f : Phases → Nat) := median (ps.map f) / 1000
-  let worst := (ps.map Phases.total).foldl max 0 / 1000
-  s!"{label}: total median {m Phases.total} µs, max {worst} µs (update {m (·.update)}, \
-    prepare {m (·.prepare)}, screen {m (·.screen)}, targets {m (·.targets)})"
+  s!"{label}: total median {m Phases.total} µs, max {maxOf (ps.map Phases.total) / 1000} µs \
+    (update {m (·.update)}, prepare {m (·.prepare)}, screen {m (·.screen)}, \
+    targets {m (·.targets)})"
+
+/-- The positions of the checks: the line before the last, the first, the middle. -/
+def places (s : State) : List (String × Pos) :=
+  let last := s.buf.lines.size - 1
+  [("end", ⟨last - 1, 0⟩), ("start", ⟨0, 0⟩), ("middle", ⟨last / 2, 3⟩)]
 
 /-- Prints the phase table for the parity file and a small one. -/
 def bench : IO Unit := do
-  if let some f ← IO.getEnv "FX2_OPEN" then
-    for _ in [0:((← IO.getEnv "FX2_N").bind String.toNat?).getD 3] do
-      let t0 ← IO.monoNanosNow
-      let raw ← Ideil.Rt.IO.readFile f
-      let t1 ← IO.monoNanosNow
-      let crlf ← IO.lazyPure fun _ => Document.detectCrlf raw
-      let t2 ← IO.monoNanosNow
-      let (b, nl) ← IO.lazyPure fun _ => Document.parse (Document.toLf crlf raw)
-      let t3 ← IO.monoNanosNow
-      let (doc, buf) ← Document.load f
-      let t4 ← IO.monoNanosNow
-      let s0 := V1Pixel.guiPx 1440 900 (m := { icons := true })
-      let s0 := { (s0.withChrome (some "on")) with mathPreview := true, mathRender := true }
-      let s ← IO.lazyPure fun _ => (s0.openDoc ({ buf, doc } : EditorDoc).withLang).ensureVisible
-      let t5 ← IO.monoNanosNow
-      let s ← IO.lazyPure fun _ => (update s (.tick 1000)).1
-      let t6 ← IO.monoNanosNow
-      let s ← IO.lazyPure fun _ => s.prepareFrame
-      let t7 ← IO.monoNanosNow
-      let h := VM.Hit.Map.of s
-      let scr ← IO.lazyPure fun _ => screenOf s h.l
-      let n := h.lines.size + scr.cells.size
-      let t8 ← IO.monoNanosNow
-      let scr2 ← IO.lazyPure fun _ => screenOf s h.l
-      let t9 ← IO.monoNanosNow
-      let s1 := { s with docs := #[s.cur], active := 0 }
-      let h1 := VM.Hit.Map.of s1
-      let scr3 ← IO.lazyPure fun _ => screenOf s1 h1.l
-      let t10 ← IO.monoNanosNow
-      IO.println s!"again {(t9 - t8) / 1000} µs, one tab {(t10 - t9) / 1000} µs {scr2.cells.size + scr3.cells.size}"
-      IO.println s!"open: read {(t1 - t0) / 1000} µs, crlf {(t2 - t1) / 1000}, parse {(t3 - t2) / 1000}         ({b.lines.size} {nl}), load {(t4 - t3) / 1000}, openDoc {(t5 - t4) / 1000},         update {(t6 - t5) / 1000}, prepare {(t7 - t6) / 1000}, screen {(t8 - t7) / 1000} ({n % 1})"
-    return
-  if (← IO.getEnv "FX2_REC") == some "1" then
-    let s := bigState 500000
-    for _ in [0:3] do
-      let t0 ← IO.monoNanosNow
-      let txt ← IO.lazyPure fun _ => docDiskText s.cur
-      let t1 ← IO.monoNanosNow
-      Ideil.Project.Recovery.write "/tmp/fx2-prof/rec/copy.lean" txt
-      let t2 ← IO.monoNanosNow
-      IO.println s!"diskText {(t1 - t0) / 1000} µs ({txt.utf8ByteSize} bytes), write {(t2 - t1) / 1000} µs"
-    return
-  if let some k := (← IO.getEnv "FX2_KEYS").bind String.toNat? then
-    let s := bigState 500000
-    let at_ := if (← IO.getEnv "FX2_AT") == some "start" then ⟨0, 0⟩ else ⟨s.buf.lines.size - 2, 0⟩
-    let ps ← keys s at_ k
-    IO.println (report "500000 lines, end" ps)
-    IO.println s!"{ps.map (·.total / 1000)}"
-    return
   for n in [5000, 500000] do
     let s := bigState n
-    let last := s.buf.lines.size - 1
-    IO.println (report s!"{n} lines, end" (← keys s ⟨last - 1, 0⟩ 20))
-    IO.println (report s!"{n} lines, start" (← keys s ⟨0, 0⟩ 20))
-    IO.println (report s!"{n} lines, middle" (← keys s ⟨last / 2, 3⟩ 20))
+    for (w, p) in places s do
+      IO.println (report s!"{n} lines, {w}" (← keys s p 20))
+
+/-- `ok` of two tries of `measure` (the second only when the first is over its bound), with the
+detail of the last. -/
+def twice (measure : IO (Bool × String)) : IO (Bool × String) := do
+  let (ok, d) ← measure
+  if ok then return (ok, d)
+  let (ok2, d2) ← measure
+  return (ok2, s!"{d2} (first try: {d})")
+
+/-- 1. The keystroke frames of the large file against the small file's, at each place. -/
+def frameChecks (check : Check) : IO Unit := do
+  let small := bigState 5000
+  let big := bigState 500000
+  for ((w, pb), (_, ps)) in (places big).zip (places small) do
+    let (ok, d) ← twice do
+      -- interleaved: the small file, the large file, the small file again
+      let a ← keys small ps 12
+      let b ← keys big pb 20
+      let c ← keys small ps 12
+      let sm := a ++ c
+      let medS := median (sm.map Phases.total)
+      let medB := median (b.map Phases.total)
+      let maxB := maxOf (b.map Phases.total)
+      let scrS := median (sm.map fun p => p.screen + p.targets)
+      let scrB := median (b.map fun p => p.screen + p.targets)
+      let prepB := median (b.map (·.prepare))
+      let updS := maxOf (sm.map (·.update))
+      let updB := maxOf (b.map (·.update))
+      let d := s!"{report "500,001 lines" b}; {report "5,001 lines" sm}"
+      return (medB ≤ 4 * medS && maxB ≤ 8 * medS && scrB ≤ 4 * scrS && prepB ≤ medS &&
+        updB ≤ 8 * max updS 1000000, d)
+    IO.println s!"large file keystrokes, {w}: {d}"
+    check s!"large file: a keystroke at the {w} of 500,001 lines costs at most 4 × one in 5,001 \
+      lines, no frame over 8 ×, the scrollbar and targets 4 ×, prepareFrame under one small \
+      frame, the reducer's worst key 8 ×" ok d
+
+/-- A shell on `st` after an edit (`changed`), dirty, with its recovery copy due at once. -/
+def editedShell (st : State) : Shell :=
+  { st := st.modifyDoc (fun d => { d with doc := { d.doc with dirty := true } }), changed := true }
+
+/-- The median time (ns) of `act` over `n` runs. -/
+def medianTime (n : Nat) (act : IO Unit) : IO Nat := do
+  let mut ts := #[]
+  for _ in [0:n] do
+    let t0 ← IO.monoNanosNow
+    act
+    ts := ts.push ((← IO.monoNanosNow) - t0)
+  return median ts
+
+/-- 2. The shell's recovery work after an edit of a large tab. -/
+def recoveryChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun tmp => do
+  let mk (n : Nat) : IO State := do
+    let p := tmp / s!"big{n}.lean"
+    IO.FS.writeFile p ""
+    let s := bigState n
+    return s.modifyDoc fun d => { d with doc := { d.doc with path := p } }
+  let small ← mk 5000
+  let big ← mk 500000
+  -- the GUI's platform has no crash handler: nothing is serialized for one
+  let (ok, d) ← twice do
+    let tS ← medianTime 5 (discard <| afterTick {} {} (editedShell small))
+    let tB ← medianTime 5 (discard <| afterTick {} {} (editedShell big))
+    return (tB ≤ 4 * tS + 2000000, s!"after an edit: 500,001 lines {tB / 1000} µs, \
+      5,001 lines {tS / 1000} µs")
+  check "large file: after an edit the GUI shell does not serialize the buffer for a crash handler"
+    ok d
+  -- the recovery copy of a large tab is written by a task, with the tab's text
+  let (ok, d) ← twice do
+    let tS ← medianTime 3 (discard <| syncRecovery { editedShell small with recoverDue := some 0 } 1)
+    waitRecoveryWrites
+    -- (the second time: in the GUI the text is already shareable between threads, as the
+    -- first task leaves it)
+    discard <| syncRecovery { editedShell big with recoverDue := some 0 } 1
+    waitRecoveryWrites
+    let t0 ← IO.monoNanosNow
+    discard <| syncRecovery { editedShell big with recoverDue := some 0 } 1
+    let tB := (← IO.monoNanosNow) - t0
+    waitRecoveryWrites
+    return (tB ≤ 4 * tS + 2000000, s!"the copy due: 500,001 lines {tB / 1000} µs, \
+      5,001 lines {tS / 1000} µs")
+  let some rp ← Ideil.Project.Recovery.path? big.doc.path | check "recovery path" false ""; return
+  let text ← Ideil.Rt.IO.readFile rp
+  check "large file: its recovery copy is written by a task, with the tab's text"
+    (ok && text == docDiskText big.cur) s!"{d}; copy {text.utf8ByteSize} bytes"
+  -- a removal waits for a write in flight
+  discard <| syncRecovery { editedShell big with recoverDue := some 0 } 1
+  dropRecoveryOf big.doc.path
+  let left ← Ideil.Rt.IO.fileExists rp
+  check "large file: a removal of the copy waits for its write" (!left) ""
+  -- the terminal: a large tab's crash-handler text from a task, a small one's at once
+  let handed ← IO.mkRef (#[] : Array (String × Nat))
+  let tui : Platform :=
+    { keepsCrashText := true, setRecovery := fun p t => handed.modify (·.push (p, t.utf8ByteSize)) }
+  let sh ← afterTick {} tui (editedShell big)
+  let at0 ← handed.get
+  let waited ← match sh.crashText with
+    | some (t, _) => do discard <| IO.wait t; pure true
+    | none => pure false
+  let sh ← afterTick {} tui { sh with changed := false }
+  let at1 ← handed.get
+  let sh2 ← afterTick {} tui (editedShell small)
+  let at2 ← handed.get
+  check "large file: the terminal's crash-handler text of a large tab comes from a task"
+    (at0.isEmpty && waited && at1.size == 1 &&
+      at1[0]!.2 == (diskText big).utf8ByteSize && sh.crashText.isNone &&
+      at2.size == 2 && at2[1]!.2 == (diskText small).utf8ByteSize && sh2.crashText.isNone)
+    s!"{at0} {waited} {at1} {at2}"
+
+/-- 3. Opening the large file: the load and the engine guard against reading the file. -/
+def openChecks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fun tmp => do
+  let p := tmp / "big500k.lean"
+  IO.FS.writeFile p ("\n".intercalate (bigLines 500000).toList)
+  let (ok, d) ← twice do
+    let tR ← medianTime 3 (discard <| Ideil.Rt.IO.readFile p)
+    let tL ← medianTime 3 (discard <| Document.load p)
+    let tG ← medianTime 3 (discard <| EngineBridge.guardEngine "embedded" p)
+    return (tL ≤ 4 * tR && tG ≤ 4 * tR, s!"read {tR / 1000} µs, load {tL / 1000} µs, \
+      engine guard {tG / 1000} µs")
+  IO.println s!"large file open: {d}"
+  let (_, b) ← Document.load p
+  check "large file: Document.load and the engine guard cost at most 4 × reading the file"
+    (ok && b.lines.size == 500001) d
+
+/-- 4. The outline task: `runJob` hands the scan to the task. -/
+def outlineChecks (check : Check) : IO Unit := do
+  let lines := bigLines 500000
+  let (ok, d) ← twice do
+    let t0 ← IO.monoNanosNow
+    let syms ← IO.lazyPure fun _ => Outline.symbols .lean lines
+    let t1 ← IO.monoNanosNow
+    let sh ← runJob {} { st := State.ofDoc {} } (.leanOutline "/w/big.lean" 3 lines)
+    let t2 ← IO.monoNanosNow
+    let got ← match sh.jobs.back? with
+      | some t => pure (match t.get with
+          | .ok (.app (.leanOutline _ 3 ss)) => ss.size == syms.size
+          | _ => false)
+      | none => pure false
+    return (got && 4 * (t2 - t1) ≤ t1 - t0, s!"scan {(t1 - t0) / 1000} µs, runJob \
+      {(t2 - t1) / 1000} µs, {syms.size} symbols")
+  check "large file: the outline task scans in the task, not while it is made" ok d
 
 /-- Runs the checks of this module, reporting each through `check`. -/
-def run (_check : Check) : IO Unit := do
-  if (← IO.getEnv "FX2_BENCH") == some "1" then bench
+def run (check : Check) : IO Unit := do
+  frameChecks check
+  recoveryChecks check
+  openChecks check
+  outlineChecks check
 
 end LargeFileKeys

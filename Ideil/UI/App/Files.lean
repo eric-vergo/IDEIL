@@ -52,9 +52,14 @@ def waitRecoveryWrites : IO Unit := do
 
 /-- Write the recovery copy `p` of tab `d` in a task, after the writes before it. -/
 def writeRecoveryLater (p : System.FilePath) (d : EditorDoc) : IO Unit := do
-  -- (`lazyPure`: the text is serialized in the task)
+  -- the task holds only the text it writes (what it holds is made shareable between threads when
+  -- the task starts, a pass over all of it), and serializes it itself (`lazyPure`)
+  let (buf, crlf, nl) := (d.buf, d.doc.crlf, d.doc.finalNewline)
   let act : IO Unit := do
-    try Ideil.Project.Recovery.write p (← IO.lazyPure fun _ => docDiskText d) catch _ => pure ()
+    try
+      Ideil.Project.Recovery.write p
+        (← IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl))
+    catch _ => pure ()
   let t ← match ← recoveryWrites.get with
     | some prev => IO.bindTask prev fun _ => IO.asTask act
     | none => IO.asTask act
@@ -122,17 +127,16 @@ def openMessage (doc : Document) (extra : String) : IO String := do
 one, on quit). -/
 def clearRecovery (sh : Shell) (all : Bool := false) : IO Shell := do
   if sh.recoverWritten.isEmpty then return sh
-  waitRecoveryWrites
   let mut dirtyCopies := #[]
   for d in sh.st.allDocs do
     if d.doc.dirty then
       if let some rp ← Ideil.Project.Recovery.path? d.doc.path then
         dirtyCopies := dirtyCopies.push rp
-  let mut keep := #[]
-  for p in sh.recoverWritten do
-    let dirty := dirtyCopies.contains p
-    if dirty && !all then keep := keep.push p
-    else try Ideil.Rt.IO.remove p catch _ => pure ()
+  let (keep, gone) := sh.recoverWritten.partition fun p => dirtyCopies.contains p && !all
+  -- a copy a task is still writing is removed once written
+  unless gone.isEmpty do waitRecoveryWrites
+  for p in gone do
+    try Ideil.Rt.IO.remove p catch _ => pure ()
   return { sh with recoverWritten := keep }
 
 /-- When due, write the recovery copy (`Ideil.Project.Recovery`) of every dirty tab with a path

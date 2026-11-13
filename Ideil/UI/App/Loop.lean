@@ -81,9 +81,9 @@ def handCrashText (pf : Platform) (sh : Shell) (rp : String) : IO Shell := do
     pf.setRecovery rp (diskText sh.st)
     return { sh with crashText := none, crashTextStale := false }
   if sh.crashText.isSome then return { sh with crashTextStale := true }
-  let st := sh.st
-  -- (`lazyPure`: the text is serialized in the task)
-  let t ← IO.asTask (IO.lazyPure fun _ => diskText st)
+  -- the task holds only the text (see `writeRecoveryLater`) and serializes it itself
+  let (buf, crlf, nl) := (sh.st.buf, sh.st.doc.crlf, sh.st.doc.finalNewline)
+  let t ← IO.asTask (IO.lazyPure fun _ => Document.fromLf crlf (Document.serialize buf nl))
   return { sh with crashText := some (t, rp), crashTextStale := false }
 
 /-- A crash-handler text serialized by a task, handed over once ready while the active tab is

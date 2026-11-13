@@ -135,7 +135,8 @@ private def stateOf (text : String) (cols rows : Nat) : State :=
 def main : IO UInt32 := do
   let r ← IO.mkRef ({} : Result)
   disableHomeFiles  -- never the user's ~/.config/ideil/ files (Support.Check)
-  if (← IO.getEnv "FX2_BENCH") == some "1" then LargeFileKeys.bench; return 0
+  -- the large-file phase table only (`LeanTests/LargeFileKeys.lean`)
+  if (← IO.getEnv "IDEIL_LARGE_FILE_BENCH") == some "1" then LargeFileKeys.bench; return 0
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   let red : Style := { fg := Color.red }
