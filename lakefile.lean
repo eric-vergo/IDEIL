@@ -707,6 +707,9 @@ test_libs
   -- EN6 begin
   | DocumentPoolTests DocumentPool  -- a worker per open tab, kept until the tab closes
   -- EN6 end
+  -- EN7 begin
+  | LakeServerSetupTests LakeServerSetup  -- what Lake's file setup gives the engines
+  -- EN7 end
   -- EN2 begin
   | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
   -- EN2 end
