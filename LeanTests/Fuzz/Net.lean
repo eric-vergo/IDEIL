@@ -27,9 +27,12 @@ and events: these parsers read untrusted text.
 * `web-gate`: over any sequence of presses and page requests, every allowed action follows an
   unused press of the last 2 s, a press allows one action, external opens are at most 3 in any
   10 s, and a jump right after a press is allowed.
-* `web-location`: the toolbar's location of a page on IDEiL's own site is its path in the site,
-  as it is or percent-decoded (never decoded into a control or direction-changing character);
-  any other page shows its address.
+* `web-location`: the toolbar's location of a page on IDEiL's own site is its path in the site
+  decoded by the decided rule, restated here as a reference decoder (`refShown`): the path and
+  the fragment percent-decoded except the escapes of `/ ? # %`, the query raw, a part raw when
+  its decoding fails or would show a control, line-separator, paragraph-separator or
+  direction-changing character. Separately, nothing shown holds such a character more often than
+  the address held it as it is. Any other page shows its address.
 -/
 
 namespace LeanTests.Fuzz.Net
@@ -199,31 +202,84 @@ private def webGate : Target := .pure "web-gate"
         if v == .tooMany then used := true
     return none
 
-/-- A control character or one that changes the direction of text (the bidirectional marks,
-embeddings, overrides and isolates). -/
+/-- A character the shown location never decodes into: a control character (C0, DEL, C1), the
+line or paragraph separator, or one that changes the text's direction (the Arabic letter mark,
+the left-to-right and right-to-left marks, the embeddings, overrides and isolates). -/
 private def unsafeShown (c : Char) : Bool :=
-  c.toNat < 0x20 || (0x7f ≤ c.toNat && c.toNat < 0xa0) || c == '\u061c' ||
-    (0x200e ≤ c.toNat && c.toNat ≤ 0x200f) || (0x202a ≤ c.toNat && c.toNat ≤ 0x202e) ||
-    (0x2066 ≤ c.toNat && c.toNat ≤ 0x2069)
+  let n := c.toNat
+  n ≤ 0x1f || (0x7f ≤ n && n ≤ 0x9f) || n == 0x2028 || n == 0x2029 || n == 0x061c ||
+    n == 0x200e || n == 0x200f || (0x202a ≤ n && n ≤ 0x202e) || (0x2066 ≤ n && n ≤ 0x2069)
 
-/-- The toolbar's location: the site path on IDEiL's sites, the address elsewhere. The site path
-is the address's rest as it is, or percent-decoded for display; a decoded path never shows a
-control or direction-changing character that the address did not hold as it is. -/
+/-- The value of an ASCII hex digit (either case). -/
+private def hexDigit? (x : UInt8) : Option Nat :=
+  let n := x.toNat
+  if 0x30 ≤ n && n ≤ 0x39 then some (n - 0x30)
+  else if 0x41 ≤ n && n ≤ 0x46 then some (n - 0x41 + 10)
+  else if 0x61 ≤ n && n ≤ 0x66 then some (n - 0x61 + 10)
+  else none
+
+/-- The reference decoding of one part (a path or a fragment), byte by byte: every `%XX` becomes
+its byte except those of `/ ? # %`, which stay as written; `none` when an escape is malformed,
+the bytes are not UTF-8, or the text holds an `unsafeShown` character. -/
+private def refPart (part : String) : Option String := Id.run do
+  let bs := part.toUTF8
+  let at? (j : Nat) : Option UInt8 := if j < bs.size then some bs[j]! else none
+  let mut out := ByteArray.empty
+  let mut i := 0
+  while i < bs.size do
+    if bs[i]! != 0x25 then
+      out := out.push bs[i]!
+      i := i + 1
+    else
+      match (at? (i + 1)).bind hexDigit?, (at? (i + 2)).bind hexDigit? with
+      | some h, some l =>
+        let v := h * 16 + l
+        out := if [0x2f, 0x3f, 0x23, 0x25].contains v then out ++ bs.extract i (i + 3)
+          else out.push v.toUInt8
+        i := i + 3
+      | _, _ => return none
+  match String.fromUTF8? out with
+  | some t => if t.any unsafeShown then none else some t
+  | none => none
+
+/-- The reference location of a page whose address within the site is `rest`: `/`, then the path
+(up to the first `?` or `#`) and the fragment (after the first `#`) each decoded by `refPart` or
+raw, the query (from the first `?` before the fragment) raw. -/
+private def refShown (rest : String) : String :=
+  let dec (p : List Char) : String := let t := String.ofList p; (refPart t).getD t
+  let (pq, frag) := rest.toList.span (· != '#')
+  let (path, query) := pq.span (· != '?')
+  "/" ++ dec path ++ String.ofList query ++ match frag with
+    | [] => ""
+    | _ :: f => "#" ++ dec f
+
+/-- Whether `shown` holds no `unsafeShown` character more often than `raw` does. -/
+private def noNewUnsafe (shown raw : String) : Bool :=
+  (shown.toList.filter unsafeShown).all fun c => shown.toList.count c ≤ raw.toList.count c
+
+/-- The toolbar's location: on IDEiL's sites the site path as `refShown` decodes it, and never an
+unsafe character the address did not hold as it is; elsewhere the address. -/
 private def webLocation : Target := .pure "web-location"
-  "WebLocation.shown: on IDEiL's site its path in the site (raw or decoded), else the URL"
+  "WebLocation.shown: on IDEiL's site the reference decoding of its site path, else the URL"
   (Gen.withParams 1 (Gen.tokens (chars "/a.#?%" ++ #["http://127.0.0.1:5/k", "http://127.0.0.1:5",
-    "/k/", "index.html", "%2F", "https://x/", "%e2%80%ae", "%0a", "%20", "%c3%a9"]) 12)) fun b =>
+    "/k/", "index.html", "%2F", "%2f", "%3F", "%23", "%25", "https://x/", "%e2%80%ae", "%0a",
+    "%20", "%c3%a9", "%c3%90", "%c2%85", "%7f", "%e2%80%a8", "%e2%81%a6", "%d8%9c", "%ff", "%zz",
+    "%e2%82", "\u202e", "\u2028", "\x01", "é"]) 16)) fun b =>
     Reader.run b do
-    let which ← Reader.below 3
-    let url := text (← Reader.rest)
+    -- the first byte picks the base and, three times in four, starts the address on the site
+    let p ← Reader.byte
+    let which := p % 3
+    let url := (if (p / 3) % 4 == 0 then "" else "http://127.0.0.1:5/k/") ++ text (← Reader.rest)
     let base := #["http://127.0.0.1:5/k/", "http://127.0.0.1:5/k", ""][which]!
     let s := WebLocation.shown url [base]
     let b := Ideil.Core.Path.withSlash base
     return if !base.isEmpty && (url ++ "/").startsWith b then
-      let raw := if url.length < b.length then "/" else "/" ++ (url.drop b.length).toString
-      expect (s == raw || (Ideil.Core.Url.percentDecode raw == some s &&
-          !(s.any unsafeShown && !raw.any unsafeShown))) fun _ =>
-        s!"shown {s.quote} for the site path {raw.quote}"
+      let rest := (url.drop b.length).toString
+      let want := refShown rest
+      firstFail [
+        fun _ => expect (s == want) fun _ => s!"shown {s.quote}, the rule gives {want.quote}",
+        fun _ => expect (noNewUnsafe s ("/" ++ rest)) fun _ =>
+          s!"shown {s.quote} holds a character the address {("/" ++ rest).quote} did not"]
     else expect (s == url) fun _ => s!"shown {s.quote} for a foreign page"
 
 /-- This module's targets. -/
