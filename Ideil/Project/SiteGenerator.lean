@@ -112,8 +112,8 @@ def appGenerator (dir libDir : FilePath) : IO (Option (Except String Generator))
 `IDEIL_BLUEPRINT_GENERATOR` is `var?`, or the message saying why there is none. `appDir?` and
 `libDir?` replace IDEiL's executable's folder and its toolchain's runtime folder
 (`Ideil.Rt.sysroot`'s `lib/lean`; the tests). -/
-def locateWith (var? : Option String) (root : FilePath) (appDir? libDir? : Option FilePath := none) :
-    IO (Except String Generator) := do
+def locateWith (var? : Option String) (root : FilePath)
+    (appDir? libDir? : Option FilePath := none) : IO (Except String Generator) := do
   if let some g := var? then
     if g.isEmpty || g == "off" then return .error (missingMessage none)
     return .ok { cmd := g, origin := .variable }

@@ -87,7 +87,8 @@ private def lookup (check : Check) : IO Unit := withTempDir fun tmp => do
   if let some libDir := real then
     if System.Platform.isOSX && !Ideil.Engine.SharedRuntime.buildPins.isEmpty then
       let r ← locateWith none proj (app / "MacOS") libDir
-      check "generator: the app's, on the installed toolchain's checked runtime, before the project's"
+      check "generator: the app's, on the installed toolchain's checked runtime, before the \
+        project's"
         (match r with
           | .ok g => g.origin == .app && g.cmd == app / "MacOS" / "ideil-engine-rt" &&
               g.pre == #[libDir.toString, (app / "Frameworks" / libName).toString]
@@ -108,7 +109,9 @@ private def lookup (check : Check) : IO Unit := withTempDir fun tmp => do
   put (bare / "vbp") "#!/bin/sh\n" (exec := true)
   let r ← locateWith none proj bare noLibs
   check "generator: a vbp beside the program"
-    (match r with | .ok g => g.origin == .app && g.cmd == bare / "vbp" && g.pre.isEmpty | _ => false)
+    (match r with
+      | .ok g => g.origin == .app && g.cmd == bare / "vbp" && g.pre.isEmpty
+      | _ => false)
     (describe r)
 
 private def graphviz (check : Check) : IO Unit := withTempDir fun tmp => do
@@ -168,7 +171,8 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let r ← Ideil.Project.CodeSite.runGenerator g proj data (tmp / "out")
     (path? := some s!"/usr/bin:/bin:{tmp / "noexec"}")
   check "run: a dot the generator cannot run: the page, after its warning"
-    (shown r == "ok: " ++ s!"the graph is laid out in the page (Graphviz at {tmp / "noexec" / "dot"} did \
+    (shown r == "ok: " ++ s!"the graph is laid out in the page (Graphviz at \
+      {tmp / "noexec" / "dot"} did \
       not run)") (shown r)
   -- the launcher's two paths come before the generator's own arguments
   let launched : Generator := { cmd := "/bin/sh", pre := #[gen.toString], origin := .app }
