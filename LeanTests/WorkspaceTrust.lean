@@ -101,8 +101,8 @@ private def coversCtors (xs : List Nat) (n : Nat) : Bool := (List.range n).all x
 
 /-- The predicate and the classification against the tables. -/
 def predicate (check : Check) : IO Unit := do
-  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 56, BlueprintOp 6)"
-    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 56 &&
+  check "TR6 tables: a sample of every constructor (Cmd 16, AppJob 59, BlueprintOp 6)"
+    (coversCtors (cmdTable.map (·.1.ctorIdx)) 16 && coversCtors (jobTable.map (·.1.ctorIdx)) 59 &&
      coversCtors (blueprintTable.map (·.1.ctorIdx)) 6) ""
   let wrong := cmdTable.filter fun (c, e) => c.effect != e
   check "TR6 Cmd.effect: every command classified as the table says" wrong.isEmpty
