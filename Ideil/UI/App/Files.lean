@@ -64,15 +64,21 @@ def openUrl (url : String) : IO Unit := do
     discard <| IO.asTask (do discard <| c.wait)
   catch _ => pure ()
 
-/-- Message shown on open: load error, leftover recovery copy, then `extra`. -/
+/-- Message shown on open: load error, leftover recovery copy (with the copy's path), then
+`extra`. -/
 def openMessage (doc : Document) (extra : String) : IO String := do
   let mut parts : Array String := #[]
   if let some e := doc.loadError then
     parts := parts.push s!"Cannot open {doc.displayName}: {e}. Empty buffer; saving is disabled"
   if let some rp ← Ideil.Project.Recovery.path? doc.path then
     if ← Ideil.Rt.IO.fileExists rp then
+      let temp ← match rp.parent with
+        | some d => Ideil.Project.Recovery.inTemp d
+        | none => pure false
+      let place := if temp then s!"{rp}, in the temporary folder until a restart" else rp.toString
       parts := parts.push
-        "Recovery copy from a crash: File: Restore from Recovery Copy loads it, a save drops it"
+        ("Recovery copy from a crash: File: Restore from Recovery Copy loads it, a save drops it" ++
+          s!" (the copy: {place})")
   unless extra.isEmpty do parts := parts.push extra
   return "; ".intercalate parts.toList
 

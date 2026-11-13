@@ -9,6 +9,9 @@
 #   GUI_DRIVE_OUT: where relative shot paths land (default /tmp/ideil-gui-drive.<checkout name>).
 #   GUI_DRIVE_TIMEOUT: seconds before the app is killed (default 120).
 #   GUI_DRIVE_ENV: extra "K=V K=V" settings for the app (e.g. IDEIL_GUI_SHOT_CANVAS=1).
+#   GUI_DRIVE_UNSET="K …": variables removed from the app's environment (e.g. HOME: no settings folder).
+#     With no settings folder (IDEIL_HOME=off in GUI_DRIVE_ENV, or HOME unset) and no TMPDIR in GUI_DRIVE_ENV, the
+#     app's TMPDIR is the scratch home's tmp/ (one per run), where its crash-recovery copies then go.
 #   GUI_DRIVE_NOFILE=1: launch with no file argument (no scratch.lean either).
 #   GUI_DRIVE_CWD=<dir>: the app's working directory (with GUI_DRIVE_NOFILE, the Welcome tab's
 #     workspace root; default: the repository)
@@ -65,9 +68,16 @@ log="$work/gui.log"
 # Round 6 X3: a background instance unless GUI_FOREGROUND=1 (GUI_DRIVE_ENV can still override it).
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
 [ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }  # round 6 W1
+# no settings folder: the crash-recovery copies in this run's own temporary folder, never another run's
+tmpenv=""
+case " ${GUI_DRIVE_ENV:-} ${GUI_DRIVE_UNSET:-} " in
+  *" IDEIL_HOME=off "*|*" HOME "*)
+    case " ${GUI_DRIVE_ENV:-} " in *" TMPDIR="*) ;; *) mkdir -p -m 700 "$HOME/tmp"; tmpenv="TMPDIR=$HOME/tmp" ;; esac ;;
+esac
+unset_args=(); for k in ${GUI_DRIVE_UNSET:-}; do unset_args+=(-u "$k"); done
 # shellcheck disable=SC2086
-env IDEIL_GUI_BACKGROUND=$bg IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
-  IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" ${GUI_DRIVE_ENV:-} "$bin" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
+env ${unset_args[@]+"${unset_args[@]}"} IDEIL_GUI_BACKGROUND=$bg IDEIL_TRASH=off IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG=off IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE=off IDEIL_GUI_STDERR=1 IDEIL_GUI_SCRIPT="$script" \
+  IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" $tmpenv ${GUI_DRIVE_ENV:-} "$bin" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
 # WP5-T1b: the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
 # took GUI_DRIVE_TIMEOUT seconds), and its sleep killed with it

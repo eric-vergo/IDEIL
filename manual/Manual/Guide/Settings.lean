@@ -106,7 +106,8 @@ tag := "config-dir"
 :::
 
 The folder itself moves with `IDEIL_HOME=<folder>`: every file of the table is then kept there, and
-so is the blueprint cache (below); `IDEIL_HOME=off` keeps none of them.
+so is the blueprint cache (below); `IDEIL_HOME=off` keeps none of them, except that the
+crash-recovery copies then go to your temporary folder ({ref "recovery"}[Crash Recovery]).
 `IDEIL_CONFIG=<folder>/config` moves the folder the same way: the other files go next to that config
 file. Each file can still be moved or turned off on its own with an environment variable
 (`IDEIL_RECENT`, `IDEIL_SESSION`, `IDEIL_SCRATCH_HISTORY`, `IDEIL_THEME`, `IDEIL_RECOVERY`); see

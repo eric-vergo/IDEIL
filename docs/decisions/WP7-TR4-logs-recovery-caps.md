@@ -21,10 +21,12 @@ Alternatives considered:
 - *The platform cache folder* (`~/Library/Caches/ideil`): the system may empty it, and unsaved work
   is not a cache. Rejected.
 - *The per-user temporary folder*: emptied by a restart, which is exactly when a copy is needed.
-  Rejected.
+  Rejected as the place when there is a settings folder.
 
-With no settings folder (`IDEIL_HOME=off`, or no `HOME`) there are no recovery copies: nothing is
-written anywhere else instead.
+With no settings folder (`IDEIL_HOME=off`, or no `HOME`) the copies go to the per-user temporary
+folder (`<folder>/ideil-recover/`; the owner's decision of 2026-11-12, which replaced "no copies at
+all"): a copy that survives a crash but not a restart is better than none. How that folder is found
+and checked is in `docs/decisions/WP7-TR4b-recovery-temp-folder.md`.
 
 **How a copy is found again.** By its name alone, computed from the file: the 64-bit FNV-1a hash of
 the file's canonical path (absolute, normalised, then its real path) as 16 hex digits, `-`, and the
