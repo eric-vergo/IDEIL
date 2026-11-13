@@ -31,5 +31,14 @@ Branch `wt-en5b` in `/Users/eric/Github/IDEIL-wt-en5b` (from `6718e57a`). Test c
       (`ideil-engine-test --lake-reuse-probe`); parent worktree `IDEIL-wt-en5b-base` (remove at end).
 - [x] Precompiled evidence on rok5 (plugins, not dynlibs, in Lake 5) -> decision written.
 - [x] Docs: decision file, Engine + Project chapters, FEATURES row, BUGS rows.
-- [ ] Measurements (script `/tmp/en5b-measure.sh`, output `/tmp/en5b-measure.txt`).
-- [ ] api-coverage, purity chapter, qa.sh --quick, main merged.
+- [x] Measurements under the timing lock (load 18-60): later pnt7 files start their engine in
+      20-43 ms with the record (5-60 s before); first file unchanged within noise (the changed Lake
+      run: medians 11.9 s before, 11.8 s after, five pairs); rok5 precompiled, full lookups both
+      sides. Tables in the decision file. Copies and the parent worktree removed.
+- [x] First quick gate (before the merge): purity (a direct `IO.FS.realPath`) and feature-coverage
+      (`LakeReuse` not counted as a unit file) fixed and re-run alone: PASS; fuzz `web-location`
+      failed as on the parent (fixed on main by FX1).
+- [x] Main (`7f3de0e3` and later) merged: conflicts in BUGS, lakefile, coverage.tsv (both sides kept);
+      `lake build --wfail` and every test executable built; engine-unit 401/0; API pages and the
+      Non-Lean chapter current.
+- [ ] Quick gate after the merge.
