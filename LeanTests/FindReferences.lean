@@ -168,6 +168,10 @@ def findTests (ck : Check) (root : System.FilePath) : IO Unit := do
     (some { fooLoc with module? := none, selection := at_ 0 3 0 4 })
   ck "find: a name with no declaration is not indexed" (!r3.indexed && r3.rows.isEmpty) ""
   ck "find: no definition, no lookup" (!(← IleanRefs.find docA linesA none).indexed) ""
+  -- Go to Definition answers nothing on a declaration's own name: the in-file ranges find it
+  let r2b ← IleanRefs.find docA linesA none #[at_ 0 3 0 4, at_ 1 4 1 9]
+  ck "find: no definition answer, the open file's declaration among the in-file references"
+    (r2b.indexed && r2b.name == "W.foo" && r2b.rows.size == 3) s!"{rowsOf r2b}"
   -- a package's declaration: the package's modules (read-only) and the workspace's
   let pkg := root / ".lake" / "packages" / "P"
   let barLoc : Ideil.Engine.Location :=

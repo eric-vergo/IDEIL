@@ -130,19 +130,45 @@ def rowsOf (uses : Array Ilean.Use) : IO (Array UIRefRow) := do
           stale, readOnly := !f.package.isEmpty }
   return out
 
+/-- The identifier a declaration of the open file stands for, found from the engine's in-file
+references `inFile` (one of them is the declaration's name when it is defined there): the first
+range whose text names a declaration of the file's `.ilean` on its line (any line when the file
+changed since its build). Go to Definition answers nothing on a declaration's own name, so this is
+how the declaration under the cursor is found. -/
+def identInFile? (doc : Ilean.ModuleFile) (docLines : Array String) (inFile : Array Engine.Range) :
+    IO (Option (RefIdent × Ilean.ModuleFile)) := do
+  let i ← try Ilean.load doc catch _ => return none
+  let moved ← Ilean.isStale doc
+  for r in inFile do
+    if r.start.line != r.stop.line then continue
+    let text := docLines[r.start.line]?.getD ""
+    let short := String.ofList ((text.toList.drop r.start.col).take (r.stop.col - min r.stop.col
+      r.start.col))
+    if let some d := localDecl? i short r.start.line moved then
+      return some (.const doc.module.toString d.name, doc)
+  return none
+
 /-- The references outside the open file `docPath` (current text `docLines`) of the identifier
-whose definition is `loc?` (the engine's Go to Definition answer at the cursor), read from the
-built modules of the workspace around `docPath`. `indexed = false` when there is no workspace,
-no built module of it, or no `.ilean` identifier for the definition. -/
-def find (docPath : FilePath) (docLines : Array String) (loc? : Option Engine.Location) :
-    IO UIProjectRefs := do
-  let some loc := loc? | return {}
+whose definition is `loc?` (the engine's Go to Definition answer at the cursor), else of the
+declaration of the open file among `inFile` (the engine's in-file references), read from the
+built modules of the workspace around `docPath`. `indexed = false` when there is no workspace, no
+built module of it, or no `.ilean` identifier. -/
+def find (docPath : FilePath) (docLines : Array String) (loc? : Option Engine.Location)
+    (inFile : Array Engine.Range := #[]) : IO UIProjectRefs := do
+  if loc?.isNone && inFile.isEmpty then return {}
   let some ws ← Project.find? docPath | return {}
   let own ← Ilean.modules ws.root (withPackages := false)
   if own.isEmpty then return {}
   let abs ← Project.absolutize docPath
   let doc? ← moduleOfSource? own abs
-  let some (id, home) ← identOf? ws.root doc? docLines loc | return {}
+  let viaDef ← match loc? with
+    | some loc => identOf? ws.root doc? docLines loc
+    | none => pure none
+  let found ← match viaDef, doc? with
+    | some x, _ => pure (some x)
+    | none, some d => identInFile? d docLines inFile
+    | none, none => pure none
+  let some (id, home) := found | return {}
   -- no package imports the workspace: a declaration of its own is used in its modules only
   let scope ← if home.package.isEmpty then pure own else Ilean.modules ws.root
   let scope := match doc? with

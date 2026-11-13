@@ -141,7 +141,7 @@ def startNav (br : Bridge) (eng : Engine.Engine) (r : NavRequest) (epoch : Nat)
           let others ← if rs.isEmpty then pure {} else do
             let loc? := (← eng.definitionAt ep)[0]?
             let lines := (← br.loc.get).sentLines
-            try Ideil.Project.IleanRefs.find docPath lines loc? catch _ => pure {}
+            try Ideil.Project.IleanRefs.find docPath lines loc? rs catch _ => pure {}
           pure { references := some (r.id, rs.map uiRange),
                  referencesElsewhere := some (r.id, others) }
         | .symbols => do
