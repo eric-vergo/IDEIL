@@ -41,7 +41,7 @@ VSCODE = {
     "m1_rate": 117.4, "m1_one": 97.8, "m1_tx": 0, "m1_side_ed": 220,
     "m2_notch": 50.0, "m2_precise": 12.8, "m2_rate": 120.0, "m2_lat": 15.8,
     "m3_med": 5.3, "m3_p95": 10.9, "m4": 800.0, "m5_text": 38.0, "m5_diag": 7800.0,
-    "m6_open": 113.0, "m6_key_p95": 11.6, "m7": 91.0, "m8_lean": 5158.0, "m8_feel": 3478.0,
+    "m6_open": 113.0, "m6_key_p95": 11.6, "m6_far_cend": 12.0, "m6_far_goline": 9.0, "m7": 91.0, "m8_lean": 5158.0, "m8_feel": 3478.0,
     "m9_lean": 1.7, "m9_feel": 7.1,
 }
 
@@ -289,12 +289,50 @@ def m6(rows, d):
     work = []
     if b is not None:
         start = find_line(items, "probe cursor", b)
-        for x in items[(start or len(items)):]:
+        # up to the far jumps' Go to File (their opens are not keystrokes)
+        stop = find_line(items, "expect ok: overlay ~ pick", start) if start is not None else None
+        for x in items[(start or len(items)):(stop or len(items))]:
             if x[0] == "ft" and num(x[1], "ev") > 0 and x[1].get("k") == "main":
                 work.append((num(x[1], "tl") - num(x[1], "t0")) / 1e6)
     s = stats(work)
     row(rows, "M6", "key work: step start to the frame handed to the backend, p95", get(s, "p95"), None, 8, "<=",
         "ms", "n %d; VS Code key to swap p95 %s ms" % (len(work), VSCODE["m6_key_p95"]) if work else "")
+    far_jumps(rows, items)
+
+
+def far_jump_frame(items, start_pat, end_pat, nth=1):
+    """(work ms, input to swap ms) of the slowest main frame with input between the nth line containing `start_pat`
+    and the next line containing `end_pat` (the log's end when `end_pat` is None): the jump's frame, wherever the
+    step's input lands (Go to Line moves the view while its number is typed); (None, None) when there is none."""
+    i, at = None, 0
+    for _ in range(nth):
+        i = find_line(items, start_pat, at)
+        if i is None:
+            return None, None
+        at = i + 1
+    j = find_line(items, end_pat, i + 1) if end_pat else None
+    best = None
+    for x in items[i + 1:(j if j is not None else len(items))]:
+        if x[0] == "ft" and num(x[1], "ev") > 0 and x[1].get("k") == "main":
+            w = (num(x[1], "tl") - num(x[1], "t0")) / 1e6
+            if best is None or w > best[0]:
+                best = (w, (x[2] - num(x[1], "t0")) / 1e6)
+    return best if best else (None, None)
+
+
+def far_jumps(rows, items):
+    """M6's far jumps in fresh copies of the 500,001-line file (FX7): C-End, Go to Line, the scroll bar's thumb
+    dragged to the end; the slowest frame's work (step start to the frame handed to the backend) against one refresh
+    at 120 Hz."""
+    for label, a, z, nth, vs in (
+            ("C-End", "probe lines", "probe cursor", 1, "m6_far_cend"),
+            ("Go to Line", "expect ok: tab = big500k-b.lean", "expect ok: cursor = 375000:1", 1, "m6_far_goline"),
+            ("scroll-bar thumb to the end", "probe tab", None, 2, "m6_far_thumb")):
+        work, swap = far_jump_frame(items, a, z, nth)
+        row(rows, "M6", "far jump, %s: the slowest frame's work" % label, None if work is None else round(work, 2),
+            VSCODE.get(vs), 8.3, "<=", "ms",
+            ("its input to swap %.1f ms; VS Code: input to the first frame showing the lines" % swap)
+            if swap is not None else "probe missing: no far-jump frame in big/big.log")
 
 
 def m5m7m8(rows, d):

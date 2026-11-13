@@ -199,6 +199,12 @@ structure EditorDoc where
   /-- A large file's syntactic outline being computed in a task (`AppJob.leanOutline`): the
   `editGen` it is for, and when it was asked for (ms). -/
   symbolsSynJob : Option (Nat × Nat) := none
+  /-- The lexer's catch-up being computed in a task (`AppJob.lexAhead`): the highlight `gen` it
+  is for, and when it was asked for (ms). -/
+  lexAhead? : Option (Nat × Nat) := none
+  /-- A large file's engine outline being merged with the syntactic one in a task
+  (`AppJob.outlineMerge`): the `editGen` it is for. -/
+  outlineMerge? : Option Nat := none
   /-- The symbols around the cursor (`enclosingSyms`), for (cursor, a fingerprint of `symbols`):
   refreshed once per frame by `prepareFrame` instead of a scan of every symbol each time the
   breadcrumbs, the outline section and the targets ask. -/

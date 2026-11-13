@@ -407,6 +407,9 @@ pending	Theme designer's paint provenance	arch-ui-themes-provenance
 # TH5 begin
 pending	Theme designer, preview first, in cells	theme-editor
 # TH5 end
+# TH5b begin
+pending	Theme designer's recipe kept	theme-editor
+# TH5b end
 # TH6 begin
 pending	Theme designer in pixels	theme-editor
 # TH6 end

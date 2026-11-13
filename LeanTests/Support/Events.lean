@@ -7,13 +7,20 @@ import Ideil.UI.App
 /-!
 # Reducer-driving helpers for tests
 
-Helpers for driving the reducer from a test: `evs`, `cmd`, `hasJob`, `frame`, `keys`, `typed` and
-`typeStr`. Test files whose own copy differs keep it.
+Helpers for driving the reducer from a test: `evs`, `cmd`, `hasJob`, `frame`, `keys`, `typed`,
+`typeStr` and `withRecipe`. Test files whose own copy differs keep it.
 -/
 
 namespace LeanTests.Support
 
 open Ideil.Core Ideil.Term Ideil.UI
+
+/-- The theme designer's recipe for the theme in use, as `AppJob.themeRecipe` answers it for a
+theme that is not the theme file's (`ThemeSpec.designRecipe`), fed back through `update`: what the
+shell's job runner does a moment after the designer opens. -/
+def withRecipe (s : State) : State :=
+  (update s (.app (.themeRecipe (ThemePreview.specHash s.themeSpec) s.themeSpec.designRecipe
+    #[]))).1
 
 /-- Fold events through `update`, collecting the commands. -/
 def evs (s : State) (es : List Event) : State × Array Cmd :=

@@ -1619,10 +1619,10 @@ file := "Test-suites-and-harness"
   CPU, load; a Rokicki copy), pnt (elaboration and return to a tab; a PrimeNumberTheoremAnd copy);
   each writes one JSON with raw samples, medians and spread, and per metric what the method sees
   and cannot see. Why not Lean: Node, not Lean: the Playwright side of the harness (see drive.mjs).
-  Licence: Apache-2.0. Defines `within`, `step`, `windowSize`, `resizeTo`, `settle`,
-  `editorCentre`, `wheel`, `scrollTopAfter`, `toTop`, `wheelTrace`, `rafRate`, `tracedRate`,
-  `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`, `launchRuns`, `m5`, `m7`, `infoviewFrame`,
-  `m8m9`, `m10`, `pnt`, `probe`, `main`.
+  Licence: Apache-2.0. Defines `within`, `step`, `waitLineFrom`, `farJumps`, `windowSize`,
+  `resizeTo`, `settle`, `editorCentre`, `wheel`, `scrollTopAfter`, `toTop`, `wheelTrace`,
+  `rafRate`, `tracedRate`, `gestures`, `restoreSidebar`, `m2`, `m3`, `m1`, `launchRuns`, `m5`,
+  `m7`, `infoviewFrame`, `m8m9`, `m10`, `pnt`, `probe`, `main`.
 
 : `tests/parity/vscode/run.sh` (code)
 
@@ -1665,10 +1665,10 @@ file := "Test-suites-and-harness"
   failing; samples a process tree's memory and CPU; self-test with planted regressions. Why not
   Lean: Python, not Lean: a test tool that reads logs from outside the app, like
   `scripts/trace-stats.py`; none of it ships. Licence: Apache-2.0. Defines `load`, `get`, `pct`,
-  `kv`, `num`, `read_log`, `find_line`, `frame_after`, `frame_before`, `step_latency`, `stats`,
-  `cpu_percent`, `row`, `m1`, `m2`, `m3`, `m4`, `m6`, `m5m7m8`, `m9`, `m10`, `m11`, `m12`,
-  `collect`, `fmt`, `verdict`, `markdown`, `gate`, `write`, `selftest`, `ps_table`, `tree`,
-  `sample_tree`, `series`, `main`.
+  `kv`, `num`, `read_log`, `far_jump_frame`, `far_jumps`, `find_line`, `frame_after`,
+  `frame_before`, `step_latency`, `stats`, `cpu_percent`, `row`, `m1`, `m2`, `m3`, `m4`, `m6`,
+  `m5m7m8`, `m9`, `m10`, `m11`, `m12`, `collect`, `fmt`, `verdict`, `markdown`, `gate`, `write`,
+  `selftest`, `ps_table`, `tree`, `sample_tree`, `series`, `main`.
 
 : `tests/parity/ideil/launch_stamp.py` (code)
 
