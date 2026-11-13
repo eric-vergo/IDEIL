@@ -161,6 +161,24 @@ def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   return some (if res.failed == 0 then 0 else 1)
 -- TH7 end
 
+-- FE17 begin
+/-- `IDEIL_FE17_ONLY=1`: the scrolling checks alone (the wheel, the point layout, the editor's and
+the panes' pixel scrolling, the Library, the frame pace, smooth scrolling), with the exit code;
+`none` otherwise. -/
+def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_FE17_ONLY").isNone then return none
+  WheelTests.run ck
+  PointLayout.run ck
+  PixelScroll.run ck
+  PaneScroll.run ck
+  LeanTests.Library.run ck
+  FramePace.run ck
+  FrameTraceTests.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- FE17 end
+
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -229,6 +247,7 @@ def main : IO UInt32 := do
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
+  if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
   -- TR15 begin
   -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
   if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then

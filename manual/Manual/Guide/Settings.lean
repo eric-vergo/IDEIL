@@ -59,7 +59,8 @@ infoWidthPt = 280
     value for its default font)
 * * `panelRows`
   * the panel's height in rows, or `auto` for its own rule (in the terminal a third of the
-    window, at most ten rows; in the app a third of the window)
+    window, at most ten rows; in the app a third of the window when it opened, kept when the
+    window changes size)
 * * `sidebar`, `infoview`
   * `on` or `off`: whether the side bar and the infoview are shown
 * * `chrome`

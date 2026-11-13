@@ -471,6 +471,11 @@ structure State where
   tabScrollPx? : Option (Nat × Nat) := none
   /-- The cell size (points × 100) the pane sizes were last synced at (`syncPanePts`; 0: never). -/
   paneCell : Nat × Nat := (0, 0)
+  /-- Pixel chrome: the panel's automatic height in points, a third of the window's height taken
+  once, at the first layout with a window geometry (`syncPanePts`), and kept while the window
+  changes, as VS Code's first panel size; 0: not taken yet. A height set by hand (`panelRows`)
+  replaces it; it is not saved. -/
+  panelAutoPt : Nat := 0
   /-- A sash drag of the pixel chrome in progress (the side bar's, the infoview's, the panel's or
   the split's border): the split view's drag (`SplitView.dragStart`) and the sash's position in
   points when it started; set by the drag's first motion, cleared by its release. -/
