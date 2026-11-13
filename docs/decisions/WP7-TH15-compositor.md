@@ -63,6 +63,12 @@ the GUI from here on.
    of `tests/b5/hit-digests.txt` compose with `PxFrame.screen` directly and do not see the shell's
    frame function.
 
+5. **An outline paints only its line when pointed at.** `SlotMap.at?` took an op's box as the
+   place it paints; a stroke's box is the whole rectangle it frames, and the cards' borders are
+   drawn over the cells, so every point inside a card named its border. The map now records a
+   stroke's thickness (`OpMark.edge`) and `OpMark.hits` asks for the line only; the decode, the
+   pairs and the reach are unchanged (the frame digests and the provenance checks hold).
+
 ## 3. Defaults taken, pending the owner's review
 
 1. Over an empty part of the preview the hover outline frames the scene's window shell (the

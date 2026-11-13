@@ -146,6 +146,17 @@ def runEmbed (ck : Check) : IO Unit := do
     ck "TH15: the host cell rectangle's corner is the preview's origin"
       (px.cellPt px.tiles e.col e.row == (e.x, e.y)) s!"{e.x},{e.y}"
   | _, _ => ck "TH15: the designer embeds its preview" false ""
+  -- inside a card's outline the cells answer for themselves: a point on an editor line's text
+  let c := cacheOf s
+  let inText := match PxTargets.find? s "theme.preview:editor-line-6", ThemeEditor.previewPt? s with
+    | some r, some p =>
+      let (x, y) := (r.x + 40 - p.x, r.y + r.h / 2 - p.y)
+      match c.map.cellAt? x y with
+      | some (cc, rr) => ThemeEditor.markAt? s x y == c.map.atCell? cc rr
+      | none => false
+    | _, _ => false
+  ck "TH15: a point inside the scene's editor card names the cell there, not the card's outline"
+    inText ""
   ck "TH15: no 'terminal rendition' caption: the probe line names the element"
     (!(ThemeEditor.probeLine s).startsWith "terminal rendition") (ThemeEditor.probeLine s)
 

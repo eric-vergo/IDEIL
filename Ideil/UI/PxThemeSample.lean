@@ -55,7 +55,7 @@ def elemBox? (m : Paint.SlotMap) (x y : Nat) : Option Paint.Box := Id.run do
   while i > 0 do
     i := i - 1
     let o := m.ops[band[i]!]!
-    if o.over && o.box.contains x y then return some o.box
+    if o.over && o.hits x y then return some o.box
   if let some (c, r) := m.cellAt? x y then
     if m.shown.getD (r * m.cols + c) false then
       let (a, n) := runAt m c r
@@ -68,7 +68,7 @@ def elemBox? (m : Paint.SlotMap) (x y : Nat) : Option Paint.Box := Id.run do
   while i > 0 do
     i := i - 1
     let o := m.ops[band[i]!]!
-    if !o.over && o.box.contains x y then return some o.box
+    if !o.over && o.hits x y then return some o.box
   return none
 
 /-- The probe line's text in the GUI: the element under the pointer when it is over the

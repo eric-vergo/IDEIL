@@ -76,12 +76,12 @@ def sceneAt? (s : State) (x y : Nat) : Option (Nat × Nat) := PxThemeSample.scen
 topmost op over the cells, else the cell (its background, or with `fg` its glyph), else the
 topmost op under the cells. -/
 def elemAt? (m : Paint.SlotMap) (x y : Nat) (fg : Bool) : Option Nat := Id.run do
-  let over := m.ops.filter fun o => o.over && o.box.contains x y
+  let over := m.ops.filter fun o => o.over && o.hits x y
   if let some o := over.back? then return some o.elem
   if let some (c, r) := m.cellAt? x y then
     if m.shown.getD (r * m.cols + c) false then
       return some (2 * (r * m.cols + c) + (if fg then 1 else 0))
-  let under := m.ops.filter fun o => !o.over && o.box.contains x y
+  let under := m.ops.filter fun o => !o.over && o.hits x y
   return under.back?.map (·.elem)
 
 /-- Whether slot channel `sel`, nudged alone, changes the element that paints scene point
