@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
 # Usage: bash tests/gui/t1b.sh [out-dir] [flow…]   flows: web lean gesture gate ownsrc noper nodeview fresh infoview
 #        chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off
-#        recover-nohome bidi (default: all)
+#        recover-nohome bidi books (default: all); trust-fsmonitor (not in the default: its row in scripts/accept.sh)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow.
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
@@ -17,7 +17,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-t1b}"; shift 2>/dev/null
-flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi}"
+flows="${*:-web lean gesture gate ownsrc noper nodeview fresh infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust recover-off recover-nohome bidi books}"
 fail=0; summary=""
 # run <name> <work dir> <env> <args…>: tests/gui/<name>.txt in gui-drive; PASS = exit 0
 run() {
@@ -41,6 +41,27 @@ bpproj() {
 # bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
 # embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
 bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_B1_TAG=ideil-b1-$(basename "$1")"; }
+# books_page <tag> <page> <result>: the flow t1b_books on <page> (a file), its first Open in Scratchpad link;
+# <result>: text of an output row after Enter. The template gets the page's title and the start of its code.
+books_page() {
+  local w; w="$(mktemp -d "/tmp/ideil-t1b-books-$1.XXXXXX")"
+  python3 -I - tests/gui/t1b_books.txt "$2" "$3" "$1" >"$w/t1b_books.txt" <<'PY' || { echo "t1b: FAIL (books $1: no link on $2)"; fail=1; return 1; }
+import re, sys, urllib.parse
+"""Fill in the books flow's template from the page: its title, the start of its first link's code."""
+tpl, page, result, tag = sys.argv[1:5]
+html = open(page, encoding="utf-8").read()
+title = re.search(r"<title>([^<]*)</title>", html).group(1)
+code = urllib.parse.unquote(re.search(r'href="lean:scratch/([^"]*)"', html).group(1))
+shown = code.replace("\n", "⏎").replace("\t", " ")[:30]
+out = open(tpl, encoding="utf-8").read()
+for k, v in (("@TITLE@", title), ("@CODE@", shown), ("@RESULT@", result), ("@TAG@", tag)):
+    out = out.replace(k, v)
+sys.stdout.write(out)
+PY
+  if run t1b_books "$w" "IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=off IDEIL_WEB_TEST_URL=file://$2" tests/fixtures/ok.lean; then
+    summary="$summary($1)"; rm -rf "$w"
+  fi
+}
 for f in $flows; do
   case "$f" in
     web)  # open, navigation, lean:decl, Reveal, history, find bar, detach / dock / close
@@ -181,6 +202,14 @@ for f in $flows; do
         else summary="$summary recover:ok"; rm -rf "$w"; fi
       fi ;;
     # TR4 end
+    # LB1 begin
+    books)  # Open in Scratchpad: a book page's code block into the Scratchpad beside a Lean file, then Enter runs
+      # it; on tests/fixtures/web/book-page.html, and on a page of the built Theorem Proving in Lean when
+      # scripts/books-build.sh has built it (IDEIL_BOOKS_DIR, default .lake/books)
+      tpil="${IDEIL_BOOKS_DIR:-$root/.lake/books}/site/tpil/Dependent-Type-Theory/index.html"
+      books_page "fixture" "$root/tests/fixtures/web/book-page.html" "42"
+      if [ -s "$tpil" ]; then books_page "tpil" "$tpil" "ok: "; else summary="$summary books-tpil:skipped(not built)"; fi ;;
+    # LB1 end
     # TR4b begin
     recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
       # per-user temporary folder (a private TMPDIR here) under ideil-recover/ (0700 / 0600), never in the project
@@ -279,6 +308,37 @@ for f in $flows; do
       # TR7 end
       ;;
     # TR6 end
+    # TR8 begin
+    trust-fsmonitor)  # workspace trust and a repository's own configuration: a repository whose core.fsmonitor names a
+      # program that writes a marker (a plain `git status` there writes it: the fixture is live). Restricted (an empty
+      # trust file): the prompt names the repository, git is never called, the monitor never runs. Trusted (the folder
+      # in the file): git runs, and the monitor still does not (IDEiL passes -c core.fsmonitor=false to every call).
+      w="$(mktemp -d /tmp/ideil-t1b-fsmon.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/repo" "$w/marks" "$w/src" "$w/shim"
+      printf '#!/bin/sh\necho "$*" >> "%s/fsmonitor"\nexit 1\n' "$w/marks" > "$w/fsmon.sh"; chmod +x "$w/fsmon.sh"
+      printf '# Monitor\n\nA repository whose git configuration runs a program.\n' > "$w/src/README.md"; cp "$w/src/README.md" "$w/repo/"
+      # g <args…>: git in the fixture repository, without the user's or the system's configuration
+      g() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$w/repo" "$@"; }
+      { g -c init.defaultBranch=main init -q && g add . && g -c user.name=t -c user.email=t@example.invalid commit -qm one \
+        && g config core.fsmonitor "$w/fsmon.sh"; } || { echo "t1b: FAIL (trust-fsmonitor: fixture)"; fail=1; }
+      g status >/dev/null 2>&1
+      if [ ! -s "$w/marks/fsmonitor" ]; then echo "t1b: FAIL (trust-fsmonitor: a plain git status did not run the monitor)"; fail=1
+      else
+        rm -f "$w/marks/fsmonitor"
+        printf '#!/bin/sh\necho "$*" >> "%s/git.log"\nexec %s "$@"\n' "$w" "$(command -v git)" > "$w/shim/git"; chmod +x "$w/shim/git"
+        : > "$w/trust-empty"; printf '%s\n' "$w/repo" > "$w/trust"
+        fenv="IDEIL_ENGINE=off IDEIL_GIT=on PATH=$w/shim:$ELAN_HOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # no spaces: GUI_DRIVE_ENV is split at them
+        if run tr8_trust_fsmonitor_restricted "$w/repo" "$fenv IDEIL_TRUST=$w/trust-empty" "$w/repo" "$w/src/README.md"; then
+          gitcalls="$([ -f "$w/git.log" ] && wc -l < "$w/git.log" | tr -d ' ' || echo 0)"
+          if [ "$gitcalls" != 0 ] || [ -e "$w/marks/fsmonitor" ]; then
+            echo "t1b: FAIL (trust-fsmonitor restricted: git calls $gitcalls, monitor '$(cat "$w/marks/fsmonitor" 2>/dev/null)')"; fail=1
+          elif run tr8_trust_fsmonitor_trusted "$w/repo" "$fenv IDEIL_TRUST=$w/trust" "$w/repo" "$w/src/README.md"; then
+            if [ -s "$w/git.log" ] && [ ! -e "$w/marks/fsmonitor" ]; then
+              summary="$summary trust-fsmonitor:restricted-no-git,trusted-git($(wc -l < "$w/git.log" | tr -d ' '))-no-monitor"; rm -rf "$w"
+            else echo "t1b: FAIL (trust-fsmonitor trusted: git calls $(wc -l < "$w/git.log" 2>/dev/null), monitor '$(cat "$w/marks/fsmonitor" 2>/dev/null)')"; fail=1; fi
+          fi
+        fi
+      fi ;;
+    # TR8 end
     # TR14 begin
     bidi)  # SECURITY S-10: bidirectional and invisible characters shown as markers, one Problems row
       w="$(mktemp -d /tmp/ideil-t1b-bidi.XXXXXX)"

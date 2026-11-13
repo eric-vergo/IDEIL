@@ -419,3 +419,20 @@ check the class names `page.html` measures (`.katex-html`, `.katex-base`: 0.19 r
   `Contents/Resources/docs/html-multi/`. IDEiL's own pieces of the site (its stylesheet as a Lean string,
   `ideil-logo.png`) are IDEiL's.
 
+
+<!-- TH1 begin -->
+## Colour-science constants
+
+- File: `Ideil/Core/Color.lean` (IDEiL's own code; the constants below are written into it).
+- OKLab: the two conversion matrices between linear sRGB and OKLab, from Björn Ottosson's post
+  <https://bottosson.github.io/posts/oklab/> (read 2026-11-13). The post says its code "is available in
+  public domain" and also under MIT. No licence text is required; the module docstring names the source.
+- CSS Color 4 (<https://www.w3.org/TR/css-color-4/>): the gamut-mapping procedure and its constants (JND
+  0.02, ε 0.0001), reimplemented from the specification's prose, no code copied.
+- WCAG 2 (<https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html>): the relative-luminance
+  coefficients and the contrast-ratio formula.
+- Not included: the colour-vision-deficiency matrices of Machado, Oliveira and Fernandes (2009). The
+  authors' page publishes them without any statement of terms (checked 2026-11-13) and the paper is
+  published by IEEE; `Ideil.Core.Color.cvdMatrix?` answers `none` until the owner clears their use.
+- Ships in: the compiled `ideil` / `ideil-gui` (no file is bundled).
+<!-- TH1 end -->

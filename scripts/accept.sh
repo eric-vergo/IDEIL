@@ -83,6 +83,7 @@ summary() {
     gui-regress) pat='^gui-regress: (PASS|FAIL)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; build) pat='Build completed|error' ;;
+    trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;  # TR8
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
 }
@@ -118,6 +119,13 @@ if [ "$built" = 1 ]; then
   job gui-smoke "bash scripts/gui-smoke.sh $(printf %q "$L/gui-smoke")$ser"
   job gui-regress "bash scripts/gui-regress.sh $(printf %q "$L/gui-regress") --no-idle$ser"
   job mac-free "MAC_SMOKE_LOG=$(printf %q "$L/mac-free") bash scripts/mac-smoke.sh --part free"
+  # TR8 begin: workspace trust on its fixtures (tests/gui/t1b.sh, hidden instances): the marker project restricted
+  # (nothing of it runs: no marker, no .lake, no git call, no lake, git or worker process) and trusted (both markers
+  # written); the core.fsmonitor repository restricted (no git call, the monitor never runs) and trusted (git runs,
+  # its monitor still does not)
+  job trust-marker "bash tests/gui/t1b.sh $(printf %q "$L/trust-marker") trust"
+  job trust-fsmonitor "bash tests/gui/t1b.sh $(printf %q "$L/trust-fsmonitor") trust-fsmonitor"
+  # TR8 end
   if [ ${#free[@]} -gt 0 ]; then
     echo "accept: lock-free checks at once: ${free[*]}"
     # the suites are coordinators: their own jobs take the machine-wide test slots (scripts/par.py)

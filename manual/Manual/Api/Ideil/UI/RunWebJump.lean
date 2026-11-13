@@ -43,6 +43,8 @@ tag := "api-Ideil.UI.RunWebJump-defs"
 
 {apiDecl Ideil.UI.RunWebJump.sitePage?}
 
+{apiDecl Ideil.UI.RunWebJump.scratchFilledMsg}
+
 {apiDecl Ideil.UI.RunWebJump.noDeclMsg}
 
 {apiDecl Ideil.UI.RunWebJump.pickTitle}

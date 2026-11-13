@@ -200,6 +200,26 @@ owner's real `~/.config/ideil/theme.conf` despite `IDEIL_THEME=off` and an isola
    the guard is what catches a write there. Never "restore" or delete a file the guard names:
    report it.
 
+### Workspace trust in the suites (TR8)
+
+Trust is on by default, and an app with no trust record for its project stops at the trust dialog (modal) on
+the first open: in a hidden instance that is a timeout. The suites are opted in where the scratch home is made
+(`docs/decisions/WP7-TR8-suite-trust.md`):
+
+- `scripts/home-isolate.sh` and `scripts/home_isolate.py` export `IDEIL_TRUST` naming
+  `<scratch home>/.ideil-suite-trust`, which trusts `/tmp`, `$TMPDIR` and the checkout (real paths). Every launch
+  from such a script inherits it (`open -n`: through `IDEIL_OPEN_ISOLATE`); the Lean test mains set the same
+  through `trustFixtureRoots` (`LeanTests/Support/Check.lean`). **A new test needs nothing** as long as its
+  fixtures live under `/tmp`, `$TMPDIR` or the checkout and its script sources `home-isolate.sh` (or runs through
+  `gui-drive.sh`, the pty harness or another launcher that does).
+- **A restricted folder**: name your own trust file, empty (`: > "$w/trust-empty"`) or listing only some folders:
+  `IDEIL_TRUST=$w/trust-empty` in `GUI_DRIVE_ENV`, `env={"IDEIL_TRUST": path}` for a pty `App`,
+  `env IDEIL_TRUST=$TMP/trust` in a scenario, `Ideil.Project.Trust.override` (`withMode`) in process. The
+  examples: `t1b.sh` flows `trust` and `trust-fsmonitor`, scenario `112_trust_prompt`.
+- `IDEIL_TRUST=off` switches trust off (nothing is checked, nothing prompts); no suite uses it as a default.
+- The gate `scripts/trust-suites-check.py` (`qa.sh` stage `trust-suites`) fails when a script starts `ideil`,
+  `ideil-gui` or the bundle without going through this set-up, or a Lean test main does not set it up.
+
 ## Disk and crash dumps (round 6 X1)
 
 On 2026-11-11 the disk filled: `~/Library/Application Support/Code/Crashpad` held 589 GiB in 465 dumps
@@ -474,7 +494,10 @@ a marker project with an empty trust file, then with its folder trusted; the run
 a logging `git` shim and the app's descendant processes; the trust prompt answered Stay restricted by mouse first),
 `tr7_trust_answer` (the same flow: the prompt answered by mouse, Stay restricted, the banner's Trust…, then Trust;
 the runner checks the record and the worker) and `tr7_trust_site` (a built blueprint in restricted mode: Blueprint:
-Open serves nothing and opens no web tab, only the prompt; after Trust the site is served and shown).
+Open serves nothing and opens no web tab, only the prompt; after Trust the site is served and shown);
+`tr8_trust_fsmonitor_restricted` / `tr8_trust_fsmonitor_trusted` (flow `trust-fsmonitor`, an `accept.sh` row, not in
+the default list: a repository whose `core.fsmonitor` program writes a marker; restricted, no git call and no
+marker; trusted, git runs and the marker is still not written).
 Limits: patterns lose repeated spaces (`2 goals` for `Tactic state  2 goals`); key routing into a
 focused page (Cmd-F, Cmd-C) is native and stays real-input QA.
 

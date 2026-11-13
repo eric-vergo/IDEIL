@@ -9,6 +9,7 @@ import Ideil.Project.Session
 import Ideil.Project.ScratchFile
 import Ideil.Project.BlueprintCache
 import Ideil.Project.Recovery
+import Ideil.Project.Trust
 
 /-!
 # Shared checking helpers
@@ -22,6 +23,9 @@ What every test module and test main shares for checking.
   trees can be compared check by check (`… | grep '^PASS: ' | sort | diff`). Unset (the default),
   only the counts and failures are printed.
 * `disableHomeFiles`: the test mains never read or write the user's files under `~/.config/ideil/`.
+* `trustFixtureRoots`: the test mains' workspace trust, a scratch trust file naming the fixture
+  roots (`/tmp`, `$TMPDIR`, the working directory), as `scripts/home-isolate.sh` names them for
+  the suites it starts; a test of trust itself sets its own mode (`Ideil.Project.Trust.override`).
 -/
 
 namespace LeanTests.Support
@@ -64,8 +68,24 @@ format). -/
 def failIndented (name detail : String) : String :=
   s!"FAIL: {name}{if detail.isEmpty then "" else "\n  " ++ detail}"
 
+/-- Workspace trust for a test main: `Ideil.Project.Trust.override` set to a trust file in a fresh
+scratch folder that names the fixture roots (`/tmp`, `$TMPDIR` and the working directory, the
+checkout, each by its real path), so a test that opens a fixture runs its engine and git as before
+and no check reads or writes the user's `~/.config/ideil/trust`. -/
+def trustFixtureRoots : IO Unit := do
+  let tmp? := (← IO.getEnv "TMPDIR").filter (!·.isEmpty)
+  let roots := #["/tmp"] ++ tmp?.toArray ++ #[(← IO.currentDir).toString]
+  let mut text := ""
+  for r in roots do
+    let c ← Ideil.Project.ConfigDir.canonical r
+    text := Ideil.UI.TrustStore.add text c
+  let f := (← Ideil.Rt.IO.createTempDir) / "trust"
+  IO.FS.writeFile f text
+  Ideil.Project.Trust.override.set (some (.store (some f)))
+
 /-- The test mains never touch the user's settings files: config, recent list, theme, sessions,
-scratch history, blueprint fingerprints; crash-recovery copies go to a fresh scratch folder. -/
+scratch history, blueprint fingerprints, trust records (`trustFixtureRoots`); crash-recovery
+copies go to a fresh scratch folder. -/
 def disableHomeFiles : IO Unit := do
   Ideil.Project.Config.disabled.set true  -- never the user's ~/.config/ideil/config
   Ideil.Project.Tree.recentDisabled.set true  -- nor its recent list
@@ -75,5 +95,6 @@ def disableHomeFiles : IO Unit := do
   Ideil.Project.BlueprintCache.disabled.set true  -- nor blueprint fingerprint records
   -- nor its recover/ folder
   Ideil.Project.Recovery.dirOverride.set (some ((← Ideil.Rt.IO.createTempDir) / "recover"))
+  trustFixtureRoots  -- nor its trust file: the fixture roots are trusted
 
 end LeanTests.Support
