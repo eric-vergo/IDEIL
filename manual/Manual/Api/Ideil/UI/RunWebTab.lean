@@ -60,6 +60,8 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 
 {apiDecl Ideil.UI.State.webLocation}
 
+{apiDecl Ideil.UI.State.siteShown}
+
 {apiDecl Ideil.UI.State.curWeb?}
 
 {apiDecl Ideil.UI.State.setWebTab}

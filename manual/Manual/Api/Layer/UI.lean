@@ -139,6 +139,7 @@ import Manual.Api.Ideil.UI.ThemeEditor
 import Manual.Api.Ideil.UI.ThemeSlot
 import Manual.Api.Ideil.UI.ThemeSpec
 import Manual.Api.Ideil.UI.ThemeVsCode
+import Manual.Api.Ideil.UI.TrustPolicy
 import Manual.Api.Ideil.UI.UiText
 import Manual.Api.Ideil.UI.Update
 import Manual.Api.Ideil.UI.VM.CellHit
@@ -328,6 +329,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.ThemeSlot"}[`Ideil.UI.ThemeSlot`] — Theme slots
 * {ref "api-Ideil.UI.ThemeSpec"}[`Ideil.UI.ThemeSpec`] — Theme specs
 * {ref "api-Ideil.UI.ThemeVsCode"}[`Ideil.UI.ThemeVsCode`] — VS Code colours of the theme slots
+* {ref "api-Ideil.UI.TrustPolicy"}[`Ideil.UI.TrustPolicy`] — Workspace trust: what an opened folder
+  may make IDEiL run
 * {ref "api-Ideil.UI.UiText"}[`Ideil.UI.UiText`] — UI font metrics
 * {ref "api-Ideil.UI.Update"}[`Ideil.UI.Update`] — Reducer
 * {ref "api-Ideil.UI.VM.CellHit"}[`Ideil.UI.VM.CellHit`] — The cell front end's hit map
@@ -616,6 +619,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.ThemeSpec}
 
 {include 1 Manual.Api.Ideil.UI.ThemeVsCode}
+
+{include 1 Manual.Api.Ideil.UI.TrustPolicy}
 
 {include 1 Manual.Api.Ideil.UI.UiText}
 
