@@ -184,25 +184,28 @@ def scanChecks (check : Check) : IO Unit := do
   check "Scan: the same as a scan from nothing"
     (sc3.found == (Invisible.Scan.ofLines inserted).found &&
       sc3.counts == (Invisible.Scan.ofLines inserted).counts) ""
+  check "Scan: the byte check passes over notation and finds exactly the flagged characters"
+    (!Invisible.mayHold "theorem t (a : ℕ) : ∀ x ∈ s, a ≤ a ⟨⟩ — “x” …" &&
+      ([0x061C, 0x200B, 0x200F, 0x202A, 0x202E, 0x2060, 0x2064, 0x2066, 0x2069, 0xFEFF].all
+        fun n => Invisible.lineCount s!"ab{Char.ofNat n}c" == 1) &&
+      ((List.range 0x10000).all fun n =>
+        Invisible.mayHold (Char.ofNat n).toString == Invisible.isFlagged (Char.ofNat n))) ""
   let cleaned := #["plain", "plain"]
   check "Scan: a clean document has no summary" ((sc3.update cleaned).found == none) ""
 
 /-- The frame's cost of the scan on a 50,000-line document of Lean text with Unicode notation:
-an unchanged document, one line edited, and the first scan (printed, not checked: the
-numbers depend on the machine's load). -/
+the first scan, then 100 frames of an unchanged document and 100 of a document with one line
+edited (CPU milliseconds, printed, not checked: the numbers depend on the machine's load). -/
 def scanTiming : IO Unit := do
   let lines : Array String := (Array.range 50000).map fun i =>
     s!"theorem t{i} (a b : ℕ) : a + b = b + a := by omega -- ∀ x, x ∈ s"
-  let t0 ← IO.monoNanosNow
-  let sc := Invisible.Scan.ofLines lines
-  let t1 ← IO.monoNanosNow
-  let mut n := sc.counts.size
-  for _ in [0:100] do n := n + (sc.update lines).counts.size
-  let t2 ← IO.monoNanosNow
-  for k in [0:100] do n := n + (sc.update (lines.set! (25000 + k) "x")).counts.size
-  let t3 ← IO.monoNanosNow
-  IO.println s!"Invisible scan, 50k lines: first scan {(t1 - t0) / 1000} µs, unchanged \
-    {(t2 - t1) / 100000} µs, one line edited {(t3 - t2) / 100000} µs ({n} lines)"
+  let (sc, first, _) ← LeanTests.Support.timedPure fun _ => Invisible.Scan.ofLines lines
+  let (n1, same, _) ← LeanTests.Support.timedPure fun _ =>
+    (List.range 100).foldl (fun n _ => n + (sc.update lines).counts.size) 0
+  let (n2, edited, _) ← LeanTests.Support.timedPure fun _ =>
+    (List.range 100).foldl (fun n k => n + (sc.update (lines.set! (25000 + k) "x")).counts.size) 0
+  IO.println s!"Invisible scan, 50k lines (CPU): first scan {first} ms; 100 frames unchanged \
+    {same} ms; 100 frames with one line edited {edited} ms ({sc.counts.size + n1 + n2} lines)"
 
 /-- Part 4. -/
 def afterFix (check : Check) : IO Unit := do

@@ -98,8 +98,30 @@ def describe (c : Char) : String :=
   let nm := name c
   if nm.isEmpty then s!"U+{hex}" else s!"U+{hex} {nm}"
 
+/-- Whether a flagged character's encoding starts at byte `i` of `bs`. -/
+@[inline] private def startsAt (bs : ByteArray) (i : Nat) : Bool :=
+  let b := bs.get! i
+  if b < 0xD8 then false else
+  let c := bs.get! (i + 1)
+  let d := if i + 2 < bs.size then bs.get! (i + 2) else 0
+  (b == 0xD8 && c == 0x9C) || (b == 0xEF && c == 0xBB && d == 0xBF) ||
+    (b == 0xE2 && c == 0x80 && ((0x8B ≤ d && d ≤ 0x8F) || (0xAA ≤ d && d ≤ 0xAE))) ||
+    (b == 0xE2 && c == 0x81 && ((0xA0 ≤ d && d ≤ 0xA4) || (0xA6 ≤ d && d ≤ 0xA9)))
+
+/-- Whether a flagged character starts at a byte of `bs` from `i` on. -/
+private def holdsFrom (bs : ByteArray) (i : Nat) : Bool :=
+  if i + 1 < bs.size then startsAt bs i || holdsFrom bs (i + 1) else false
+termination_by bs.size - i
+
+/-- Whether `line` holds a flagged character, read from its UTF-8 bytes (`D8 9C` U+061C;
+`E2 80 8B`–`8F`, `E2 80 AA`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`A9`; `EF BB BF` U+FEFF): one copy
+of the bytes and a tight loop over them, so a line without any (nearly every line, Unicode
+notation included) costs little more than a memory copy. -/
+def mayHold (line : String) : Bool := holdsFrom line.toUTF8 0
+
 /-- How many flagged characters `line` holds. -/
-def lineCount (line : String) : Nat := line.foldl (fun n c => if isFlagged c then n + 1 else n) 0
+def lineCount (line : String) : Nat :=
+  if !mayHold line then 0 else line.foldl (fun n c => if isFlagged c then n + 1 else n) 0
 
 /-- The column (in codepoints) and the character of the first flagged character of `line`. -/
 def firstIn? (line : String) : Option (Nat × Char) := Id.run do

@@ -541,7 +541,7 @@ test_libs
   | LocalHardeningTests LocalHardening  -- a child's long line, an LSP header, controls, recovery
   -- TR4 end
   -- TR14 begin
-  | InvisibleCharsTests InvisibleChars  -- bidirectional and invisible characters shown, Problems row
+  | InvisibleCharsTests InvisibleChars  -- bidirectional and invisible characters, the Problems row
   -- TR14 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin

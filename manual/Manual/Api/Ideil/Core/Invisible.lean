@@ -30,8 +30,6 @@ tag := "api-Ideil.Core.Invisible-types"
 
 {apiDecl Ideil.Core.Invisible.Kind}
 
-{apiDecl Ideil.Core.Invisible.LineHits}
-
 {apiDecl Ideil.Core.Invisible.Found}
 
 {apiDecl Ideil.Core.Invisible.Scan}
@@ -53,7 +51,11 @@ tag := "api-Ideil.Core.Invisible-defs"
 
 {apiDecl Ideil.Core.Invisible.describe}
 
-{apiDecl Ideil.Core.Invisible.lineHits}
+{apiDecl Ideil.Core.Invisible.mayHold}
+
+{apiDecl Ideil.Core.Invisible.lineCount}
+
+{apiDecl Ideil.Core.Invisible.firstIn?}
 
 {apiDecl Ideil.Core.Invisible.Scan.summarize}
 
