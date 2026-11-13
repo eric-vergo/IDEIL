@@ -593,9 +593,9 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
   if let some g := sh.st.pxGeom then
     b.setTargets h.lines
     b.setTitleNoDrag (PxTitle.noDrag sh.st h.l)  -- the unified title bar's controls
-    -- the extras of the grid this window fits (not the state's: a resize may still be on its way)
+    -- the grid of this window and its extras (not the state's: a resize may still be on its way)
     let (fc, fr) := PxFrame.gridFor sh.st g
-    b.setGridExtra (g.winW - min g.winW (fc * g.cellW / 100))
+    b.setGrid fc fr (g.winW - min g.winW (fc * g.cellW / 100))
       (g.winH - min g.winH (fr * g.cellH / 100))
   let tl ← FrameTrace.stamp  -- (the frame trace: the Lean side's end)
   frame b sh.prev scr

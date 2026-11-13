@@ -328,7 +328,9 @@ menu <Menu> <Item>           a menu-bar item by its titles (`IdeilGui.Menu.menus
                              `menu View Command Palette…`: the event the macOS menu bar sends for
                              a mouse choice (`AppMsg.command`); unknown or native items are a
                              parse error (WP4-P1)
-resize <cols> <rows>         resize the window to that many cells (at the current cell size)
+resize <cols> <rows>         resize the window to that many cells (at the current cell size); the
+                             window is sized again for that grid whenever a pane opens or closes,
+                             until a `resize … pt`, so the script's cells keep their places
 shot <png>                   PNG of the window content, taken at the end of a frame
 quit                         press the close button; a dirty buffer asks and the driver confirms
                              with Ctrl-Q five frames later, as a user would
@@ -416,7 +418,8 @@ The GUI's chrome is drawn in window points between VS Code's floating cards
 
 - in a step script: `mouse press @tab:ok.lean`, `mouse press @status:gotoLine right`, `move @tree:a.lean`
   (the names: the decision file's "Named targets"; a missing name makes the app exit with an error);
-  `resize 1440 900 pt` sizes the window in points (`resize <cols> <rows>` still gives that grid);
+  `resize 1440 900 pt` sizes the window in points (`resize <cols> <rows>` gives that grid and
+  keeps it: the grid follows the window, so the window follows the script's grid);
 - with real input: `scripts/mac-drive.sh targets` lists the names, `target <name>` prints the
   screen point, `clicktarget <name> [n]` clicks it; `cell <col> <row>` maps through the tile that
   shows the cell (the targets file `$TMPDIR/ideil-gui-targets-<pid>.txt`);
