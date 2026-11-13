@@ -303,7 +303,7 @@ the tab; the views only read it.
   gave the exact start state at every one of 25,276 lines sampled across Mathlib (with 200 lines,
   31 were wrong). The window is cut at every
   change above its lines, so it never holds a state of an earlier text. After such a frame the
-  shell asks for the catch-up ({name}`Ideil.UI.LexAhead`, {name}`Ideil.UI.RunLexAhead`): a task
+  shell asks for the catch-up ({api}`Ideil.UI.LexAhead`, {api}`Ideil.UI.RunLexAhead`): a task
   lexes and scans the rest of the text, and the reducer adopts its answer when it is for the tab's
   current text, or, when edits came in meanwhile, starts the next task from it through the change
   since its version, so typing during the catch-up costs the task only the lines that changed.
