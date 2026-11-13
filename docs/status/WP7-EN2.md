@@ -102,3 +102,9 @@ Scratch: `/tmp/en2-qa3.log`, `/tmp/en2-lane3-*.log`, `/tmp/en2-unit3.log`, `/tmp
 
 Scratch: `/tmp/en2-qa5.log`, `/tmp/en2-lane4-*.log`, `/tmp/en2-build4.log`, `/tmp/en2-pty-retry.log`,
 `/tmp/en2-pty-stage.log`, `/tmp/en2-pty-shards/`.
+- [x] Main moved during the gate; `35828f73` (FE9b, TR9) merged cleanly. Overlap with this package's
+      files: only shared ledgers (FEATURES, PURITY, BUGS, lakefile, coverage, NonLean chapter);
+      generated files unchanged after regeneration. `lake build --wfail` with every executable (now
+      including `ideil-product`, `ideil-gui-product`): 989 jobs, ok. Lanes beam436 15/0, oldtclsp
+      18/0, oldtc48 12/0; fuzz lsp-frames PASS; `--external` 63/0; purity, feature-coverage,
+      trust-suites, toolchain-suites PASS. Quick gate not repeated (no code overlap).
