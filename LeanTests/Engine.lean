@@ -1037,6 +1037,8 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.Support.disableHomeFiles
     LeanTests.AutoBlueprint.pure' (fun n ok d => check r n ok d)
     LeanTests.AutoBlueprint.fixture (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.plugins (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.statements (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"auto-blueprint: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1

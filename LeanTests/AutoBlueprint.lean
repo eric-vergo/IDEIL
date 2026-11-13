@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.AutoBlueprint
+import Ideil.Project.CodeSite
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 
@@ -25,6 +26,16 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
      source module without build output is reported;
    - the script route under the other installed toolchains (4.34.1, 4.36.0-rc2), each skipped,
      named, when it is not installed.
+3. **Plugins** (`plugins`, in the same lane): a copy of `tests/fixtures/autobp-plugin`, whose
+   precompiled library's initialiser runs only natively: the extraction runs on the
+   shared-runtime worker with the library as a plugin, and the built-in engine (an
+   `ideil-engine --auto-blueprint` child with `IDEIL_WORKER_RUNTIME=builtin`) fails on it.
+4. **Statements** (`statements`, in the same lane): a copy of `tests/fixtures/codesite-stmt`, the
+   informal statements of the generated site (`CodeSiteStatements.gather`): the leanblueprint
+   TeX wins over an attribute and a docstring, an attribute over a docstring, a docstring only
+   with math; the TeX macros as the prelude; TeX outside the blueprint folder (an `\input` and a
+   symbolic link) never read; a hostile statement's HTML escaped; the data's `statement` and
+   `texPrelude` fields.
 -/
 
 namespace LeanTests.AutoBlueprint
@@ -87,10 +98,10 @@ def build (t : String) (dir : System.FilePath) : IO Bool := do
   if o.exitCode != 0 then IO.eprintln s!"lake build ({t}) in {dir}:\n{o.stdout}\n{o.stderr}"
   return o.exitCode == 0
 
-/-- A copy of the fixture in `dir` with toolchain `t`. -/
-def copyFixture (dir : System.FilePath) (t : String) : IO Unit := do
+/-- A copy of the fixture `name` (`tests/fixtures/<name>`) in `dir` with toolchain `t`. -/
+def copyFixture (dir : System.FilePath) (t : String) (name : String := "autobp") : IO Unit := do
   let o ← IO.Process.output
-    { cmd := "cp", args := #["-R", "tests/fixtures/autobp/.", dir.toString] }
+    { cmd := "cp", args := #["-R", s!"tests/fixtures/{name}/.", dir.toString] }
   if o.exitCode != 0 then throw (IO.userError s!"cp: {o.stderr}")
   IO.FS.writeFile (dir / "lean-toolchain") (t ++ "\n")
 
@@ -127,7 +138,7 @@ def fixture (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
   -- trusted: through a worker
   let (s, es) ← run proj {} (some (some cache))
   ck check "autobp worker run: ok, every module read by the worker"
-    (s.ok && s.route == "worker" && s.extracted == 4 && s.cached == 0 && s.unbuilt.isEmpty)
+    (s.ok && s.route.startsWith "worker (" && s.extracted == 4 && s.cached == 0 && s.unbuilt.isEmpty)
     s!"{repr s}"
   ck check "autobp counts: 19 declarations, 8 statement and 6 proof edges"
     (s.declarations == 19 && s.statementEdges == 8 && s.proofEdges == 6 && s.sorryHere == 1 &&
@@ -204,7 +215,7 @@ def fixture (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
   let rebuilt ← build ideilToolchain proj
   let (s3, es3) ← run proj {} (some (some cache))
   ck check "autobp cache: the rebuilt module read again, the unchanged ones kept"
-    (rebuilt && s3.ok && s3.route == "worker" && s3.extracted ≥ 1 && s3.cached ≥ 2 &&
+    (rebuilt && s3.ok && s3.route.startsWith "worker (" && s3.extracted ≥ 1 && s3.cached ≥ 2 &&
       statusOf es3 "open_question" == "proved" && statusOf es3 "uses_open" == "proved")
     s!"{repr s3}"
   IO.FS.writeFile (proj / "AutoBpFix" / "Later.lean") "theorem later : True := trivial\n"
@@ -230,5 +241,77 @@ def fixture (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp =
         statusOf et "open_question" == "sorry-here" && uses et "first" "two_ne" "proof" &&
         (node? et "Tree.size_pos").any (·.occurrences.any (·.name == `Tree.size)))
       s!"{repr st} {namesT}"
+
+/-! ## 3. Plugins -/
+
+/-- The checks on a built copy of the plugin fixture (see the module docstring). -/
+def plugins (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do
+  let proj := tmp / "plug"
+  IO.FS.createDirAll proj
+  copyFixture proj ideilToolchain "autobp-plugin"
+  let built ← build ideilToolchain proj
+  ck check "autobp plugins: the fixture built (a precompiled library)" built
+  unless built do return
+  let (s, es) ← run proj {} (some none)
+  let shared := s.route.startsWith "worker (shared runtime, " && !s.route.endsWith " 0 plugins)"
+  ck check "autobp plugins: the shared-runtime worker imports with the project's plugins"
+    (s.ok && shared && (node? es "answer_pos").isSome && (node? es "answer_ne_zero").isSome &&
+      uses es "answer_ne_zero" "answer_pos" "proof") s!"{repr s}"
+  -- the built-in engine interprets the initialiser, which needs the library's compiled code
+  let real ← ConfigDir.canonical proj.toString
+  IO.FS.writeFile (tmp / "trust") (Ideil.UI.TrustStore.add "" real)
+  let exe ← Ideil.Engine.Supervised.findWorker
+  let env := #[("IDEIL_WORKER_RUNTIME", some "builtin"),
+    ("IDEIL_TRUST", some (tmp / "trust").toString), ("IDEIL_AUTOBP", some "off")]
+  let o ← IO.Process.output
+    { cmd := exe, args := #["--auto-blueprint", proj.toString, "--force"], env }
+  ck check "autobp plugins: the built-in engine cannot run the initialiser (what plugins give)"
+    (o.exitCode == 2 && (o.stdout.splitOn "route: worker (built-in)").length == 2 &&
+      (o.stdout.splitOn "native implementation").length > 1) s!"{o.exitCode} {o.stdout}"
+
+/-! ## 4. Statements -/
+
+/-- The checks on a built copy of the statements fixture (see the module docstring). -/
+def statements (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do
+  let proj := tmp / "stmt"
+  IO.FS.createDirAll proj
+  copyFixture proj ideilToolchain "codesite-stmt"
+  let built ← build ideilToolchain proj
+  ck check "statements: the fixture built" built
+  unless built do return
+  -- a TeX file reached through a link out of the blueprint folder is not read either
+  discard <| IO.Process.output { cmd := "ln", args := #["-s", (proj / "outside.tex").toString,
+    (proj / "blueprint" / "src" / "chapters" / "link.tex").toString] }
+  let (s, es) ← run proj {} (some none)
+  ck check "statements: extracted" s.ok s!"{repr s}"
+  let g ← Ideil.Project.CodeSiteStatements.gather proj es
+  let st (n : String) := g.statements.get? s!"StmtFix.{n}"
+  let src (n : String) : String := ((st n).map (·.source.name)).getD "none"
+  ck check "statements: the TeX blueprint wins over an attribute and a docstring"
+    ((st "tex_thm").any fun x => x.source.name == "tex" && x.title == some "One and one" &&
+      (x.text.splitOn "$\\R$").length == 2 && (x.text.splitOn "*everyone*").length == 2 &&
+      x.proof == some "By computation.") s!"{repr (st "tex_thm")}"
+  ck check "statements: an attribute's statement, title and proof win over a docstring"
+    ((st "attr_def").any fun x => x.source.name == "attribute" && x.title == some "Doubling" &&
+      (x.text.splitOn "$$d(x) = 2x.$$").length == 2 && x.proof == some "Immediate.")
+    s!"{repr (st "attr_def")}"
+  ck check "statements: a docstring with math is a statement, one without is not"
+    (src "doc_thm" == "docstring" && src "plain_thm" == "none") s!"{src "plain_thm"}"
+  ck check "statements: TeX outside the blueprint folder (an input, a link) is never read"
+    ((st "plain_thm").isNone && !g.statements.contains "StmtFix.not_a_declaration") ""
+  ck check "statements: a hostile statement's HTML is escaped, its script link dropped"
+    ((st "hostile").any fun x => (x.text.splitOn "\\<script\\>").length == 2 &&
+      (x.text.splitOn "javascript").length == 1 && (x.text.splitOn "\\textdollar{}").length == 2)
+    s!"{repr (st "hostile")}"
+  ck check "statements: the counts per source"
+    (g.counts.tex == 1 && g.counts.attr == 2 && g.counts.docstring == 1 && g.counts.manifest == 0)
+    s!"{repr g.counts}"
+  ck check "statements: the TeX macros as KaTeX definitions"
+    ((g.prelude.splitOn "\\def\\R{\\mathbb{R}}").length == 2 &&
+      (g.prelude.splitOn "\\def\\twice{\\operatorname{twice}}").length == 2) g.prelude
+  let data := (Ideil.Project.CodeSite.dataJson "t" s es g).compress
+  ck check "statements: the generator's data has the statement and the prelude"
+    ((data.splitOn "\"source\":\"tex\"").length == 2 &&
+      (data.splitOn "\"texPrelude\":\"\\\\def\\\\R").length == 2) ""
 
 end LeanTests.AutoBlueprint
