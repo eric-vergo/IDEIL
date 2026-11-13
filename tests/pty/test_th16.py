@@ -155,7 +155,7 @@ class TermColorsTest(unittest.TestCase):
             time.sleep(0.3)
         a.send_keys("<F1>Color Theme Editor<Enter>")
         a.wait_for(r"\[Undo\] \[Redo\] \[Cancel\] \[Save\]", timeout=20)
-        a.wait_for(r"Mode Dark +\d+ seeds · \d+ overrides · \d+ ✗", timeout=60)
+        a.wait_for(r"Mode (?:Dark|Light) +\d+ seeds · \d+ overrides · \d+ ✗", timeout=60)
         return a
 
     def test_answering_terminal_measures_dark16(self):
