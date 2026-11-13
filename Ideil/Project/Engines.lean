@@ -280,12 +280,16 @@ worker gets the result as arguments, so it never runs Lake itself. `interp`: the
 `#eval` results through `Ideil.Rt.Interp` (the editor's setting; the CLI passes `false`).
 `servePrecompiled?`: whether a later file of a project with precompiled libraries may start from
 the project record (default: only for a worker that cannot load plugins; see `startSetup`).
-Throws when the worker executable is missing (`Supervised.findWorker`). -/
+`worker?`: the worker to run instead of `workerCommand`'s choice. Throws when the worker
+executable is missing (`Supervised.findWorker`). -/
 def createSupervised (file : System.FilePath) (goalTimeoutMs : Nat := 5000)
     (skipKernelTC : Bool := false) (interp : Bool := true)
-    (servePrecompiled? : Option Bool := none) :
+    (servePrecompiled? : Option Bool := none)
+    (worker? : Option Engine.SharedRuntime.WorkerCmd := none) :
     IO (Engine.Engine × ProjectInfo) := do
-  let cmd ← Engine.SharedRuntime.workerCommand
+  let cmd ← match worker? with
+    | some w => pure w
+    | none => Engine.SharedRuntime.workerCommand
   let base : Engine.Worker.Args := { skipKernelTC, interp, goalTimeoutMs }
   match ← engineWorkspace? file with
   | none =>

@@ -196,8 +196,10 @@ def noteLaunchFailure (tail : String) : IO String := do
   return fallbackMessage Ideil.Rt.ownToolchain dir why
 
 /-- The worker for the next supervised engine (the rules of the module docstring). `static`
-finds the built-in engine (default `Supervised.findWorker`). -/
-def workerCommand (static : IO String := Supervised.findWorker) : IO WorkerCmd := do
+finds the built-in engine (default `Supervised.findWorker`); `libDir?` is the folder of the
+toolchain's runtime libraries (default: IDEiL's toolchain's `lib/lean`, `Ideil.Rt.sysroot`). -/
+def workerCommand (static : IO String := Supervised.findWorker)
+    (libDir? : Option System.FilePath := none) : IO WorkerCmd := do
   if let some e ← IO.getEnv "IDEIL_WORKER_EXE" then
     if !e.isEmpty then return { exe := e, shared := ← Embedded.linksSharedLean ⟨e⟩ }
   let builtin (note? : Option String) : IO WorkerCmd := do
@@ -205,8 +207,9 @@ def workerCommand (static : IO String := Supervised.findWorker) : IO WorkerCmd :
   if (← IO.getEnv "IDEIL_WORKER_RUNTIME") == some "builtin" then return ← builtin none
   if !System.Platform.isOSX || buildPins.isEmpty then return ← builtin none
   let some dir := (← IO.appPath).parent | builtin none
-  let root ← try Ideil.Rt.sysroot catch _ => return ← builtin none
-  let libDir := root / "lib" / "lean"
+  let libDir ← match libDir? with
+    | some d => pure d
+    | none => try pure ((← Ideil.Rt.sysroot) / "lib" / "lean") catch _ => return ← builtin none
   let msg (why : String) := fallbackMessage Ideil.Rt.ownToolchain libDir why
   if let some why ← broken.get then return ← builtin (← noteOnce (msg why))
   let some (launcher, lib) ← findShared dir

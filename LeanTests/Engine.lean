@@ -17,6 +17,7 @@ import LeanTests.LakeReuse
 import LeanTests.DocumentPool
 import LeanTests.LakeReuseProbe
 import LeanTests.LakeServerSetup
+import LeanTests.SharedRuntime
 import LeanTests.ExternalEngine
 import LeanTests.ExternalProbe
 import LeanTests.ExternalNav
@@ -1011,7 +1012,8 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
-`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--lake-setup` only
+`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`); `--shared-runtime`
+only the shared-runtime worker's (`LeanTests.SharedRuntime`); `--lake-setup` only
 the checks of what Lake's file setup gives the engines (`LeanTests.LakeServerSetup`); `--external`
 only the external engine's and the client's (`LeanTests.ExternalEngine`, `LeanTests.R6B3Client`);
 `--external-suite FILE …` the external engine against a real server and `--external-pool DIR` its
@@ -1041,6 +1043,13 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.LakeServerSetup.run (fun n ok d => check r n ok d)
     let res ← r.get
     IO.println s!"lake-setup: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
+  if args == ["--shared-runtime"] then
+    -- the shared-runtime worker, its check and its fallback, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"shared-runtime: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   if args == ["--document-pool"] then
     -- the document pool's checks alone
@@ -1092,6 +1101,8 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)  -- routing, framing, Beam, trust
   LeanTests.ExternalNav.run (fun n ok d => check r n ok d)  -- navigation over the LSP client
   LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
+  -- the shared-runtime worker (last: it switches the run's worker choice and restores it)
+  LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

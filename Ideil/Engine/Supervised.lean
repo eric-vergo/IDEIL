@@ -113,6 +113,11 @@ structure State where
   cmd : IO.Ref (String × Array String)
   /-- The worker to switch to when the launch fails (`Fallback`); `none` once used. -/
   fallback : IO.Ref (Option Fallback)
+  /-- Set from the switch to the fallback until its worker is started (`waitIdle` waits). -/
+  switching : IO.Ref Bool
+  /-- The worker whose end switched to the fallback (its generation) and the message: its
+  reader starts the fallback's worker once it has failed the requests it had. -/
+  relaunch : IO.Ref (Option (Nat × Option String))
   /-- The goal timeout (ms); queries wait `queryTimeout`, which is derived from it. -/
   goalTimeoutMs : Nat
   /-- Replace the worker when an `update` changes the import header
@@ -236,6 +241,8 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
   | .notify (.hello pid) => do
     c.pid.set pid
     c.hello.set true
+    -- the worker started: its launch can no longer fail over to the fallback
+    st.fallback.set none
     if ← st.parked.get then sendLevel st c
 
 /-- How long the reader waits, once the worker's output ended, for its exit code and the rest of
@@ -332,22 +339,35 @@ partial def respawn (st : State) : IO Unit := do
     st.lastError.set (some s!"worker spawn failed: {e}")
 
 /-- When worker `c` ended with the fallback's launch-failure status before it said `hello`: the
-fallback becomes the worker command, a new worker is started with the current document, and the
-message is the one-shot note; `true` then (the exit is not reported as a crash). -/
+fallback becomes the worker command and `c`'s reader is to start its worker (`relaunch`); `true`
+then (the exit is not reported as a crash). -/
 partial def switchToFallback (st : State) (c : Conn) (code? : Option UInt32) (tail : String) :
     IO Bool := do
+  -- a worker already replaced (by an `openDoc` that found it ended) is not the one to judge
+  unless ← isCurrent st c do return false
   let some fb ← st.fallback.get | return false
+  -- any other end of the first worker: the fallback no longer applies
+  st.fallback.set none
   unless code? == some fb.code && !(← c.hello.get) do return false
   if ← st.stopped.get then return false
-  st.fallback.set none
+  st.switching.set true
   st.cmd.set (fb.exe, fb.args)
-  let note? ← fb.onSwitch tail
-  Client.background do
+  st.relaunch.set (some (c.gen, ← fb.onSwitch tail))
+  return true
+
+/-- After worker `c`'s end was reported and its requests failed: the fallback's worker with the
+current document, when `c`'s end switched to it (`switchToFallback`), and the message as the
+one-shot note. Started only now, so that no request to the new worker is failed with `c`'s. -/
+partial def relaunchAfter (st : State) (c : Conn) : IO Unit := do
+  let some (g, note?) ← st.relaunch.get | return
+  unless g == c.gen do return
+  st.relaunch.set none
+  try
     st.mutLock.atomically (m := IO) do
       if (← st.stopped.get) then return
       respawn st
       if let some n := note? then st.note.set (some n)
-  return true
+  finally st.switching.set false
 
 /-- The worker's stdout, one message per line, until it ends; then the exit report (Lean's
 stack overflow report is followed by a backtrace that would fill the tail, so it is reported by
@@ -371,7 +391,8 @@ partial def readerLoop (st : State) (c : Conn) (rd : LineReader) (fd : Fd) : IO 
             st.lastError.set (some (Client.exitReport "worker" code tail))
           st.busy.set false
           st.progressLine.set none)
-        "worker exited")
+        "worker exited"
+      relaunchAfter st c)
 
 end
 
@@ -633,6 +654,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     helloMs, env, helloWarned := ← IO.mkRef false
     scratchRssCapMb, scratchPollMs := max 50 scratchPollMs
     cmd := ← IO.mkRef (exe.toString, args), fallback := ← IO.mkRef fallback?, goalTimeoutMs
+    switching := ← IO.mkRef false, relaunch := ← IO.mkRef none
     respawnOnHeader := (← IO.getEnv "IDEIL_WORKER_RESPAWN_ON_HEADER") != some "0"
     conn := ← IO.mkRef none
     client := ← Client.Client.new 1
@@ -717,9 +739,18 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       | some (.goals g) => return g
       | _ => return none
     waitIdle := fun t => do
-      match ← call st (.waitIdle t) (t + 2000) with
-      | some (.bool b) => return b
-      | _ => return false
+      -- while a launch may still fail over to the fallback (no worker said `hello` yet) or the
+      -- switch is under way, a failed answer is not the end: ask the next worker
+      let t0 ← IO.monoMsNow
+      repeat
+        let left := t - min t ((← IO.monoMsNow) - t0)
+        match ← call st (.waitIdle left) (left + 2000) with
+        | some (.bool b) => return b
+        | _ =>
+          let launching := (← st.fallback.get).isSome || (← st.switching.get)
+          if !launching || left == 0 then return false
+          IO.sleep 50
+      return false
     restart := st.mutLock.atomically (m := IO) (respawn st)
     shutdown := st.mutLock.atomically (m := IO) (shutdown st)
     elabResult := pure none

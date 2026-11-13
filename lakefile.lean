@@ -827,6 +827,9 @@ test_libs
   -- EN6 end
   -- EN7 begin
   | LakeServerSetupTests LakeServerSetup  -- what Lake's file setup gives the engines
+  -- EN9 begin
+  | SharedRuntimeTests SharedRuntime  -- the shared-runtime worker (`ideil-engine-test`)
+  -- EN9 end
   -- EN7 end
   -- EN2 begin
   | ExternalEngineTests ExternalEngine ExternalProbe  -- the LSP client: Beam, older toolchains
