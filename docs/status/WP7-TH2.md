@@ -20,4 +20,6 @@ Branch `wt-th2` in `../IDEIL-wt-th2`, from `fb7a1574`. Model: Opus.
 - [x] 3. Tests: 9 `TH2:` checks in `LeanTests/V2Theme.lean`; `ideil-gui-test` 3611 passed, 0
       failed; a mutation (one drawn slot marked undrawn) fails 4 of them
 - [x] 4. Docs: THEMES.md, the themes chapter, decision file, API pages
-- [ ] 5. Gate and merge
+- [x] 5. Gate and merge: `qa.sh --quick` QA PASS (second run; the first failed only on a long line
+      in the themes chapter, fixed); main (`e048fb13`) merged without conflicts; `lake build --wfail`
+      and every test executable built; `ideil-gui-test` 3636 passed, 0 failed
