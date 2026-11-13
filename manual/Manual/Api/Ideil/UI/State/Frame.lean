@@ -46,4 +46,6 @@ tag := "api-Ideil.UI.State.Frame-defs"
 
 {apiDecl Ideil.UI.State.prepareFrameGroup}
 
+{apiDecl Ideil.UI.State.refreshInvisible}
+
 {apiDecl Ideil.UI.State.prepareFrame}

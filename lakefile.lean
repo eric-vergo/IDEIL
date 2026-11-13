@@ -578,6 +578,9 @@ test_libs
   -- TR7 begin
   | TrustPromptTests TrustPrompt  -- the trust prompt and the restricted-mode banner
   -- TR7 end
+  -- TR14 begin
+  | InvisibleCharsTests InvisibleChars  -- bidirectional and invisible characters, the Problems row
+  -- TR14 end
   | FrameTraceTests FrameTrace  -- the frame trace's lines
   -- FE4 begin
   | ResizeScrollTests ResizeScroll  -- the editor's scroll kept on a resize
