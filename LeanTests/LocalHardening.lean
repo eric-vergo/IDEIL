@@ -41,7 +41,8 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 /-! ## 1. A child's line -/
 
 /-- Read every line of `sh -c script` with a `LineReader`, within `ms` milliseconds; `none` when
-the reader did not finish in time (the child is killed then). Also the time it took. -/
+the reader did not finish in time (the shell and its children are killed then). Also the time it
+took. -/
 private def readLines (script : String) (ms : Nat) : IO (Option (Array String) × Nat) := do
   let c ← Ideil.Rt.IO.spawn { cmd := "sh", args := #["-c", script], stderr := .null }
   let some out := c.stdout? | return (none, 0)
@@ -61,7 +62,8 @@ private def readLines (script : String) (ms : Nat) : IO (Option (Array String) �
     IO.sleep 20
   let dt := (← IO.monoMsNow) - t0
   unless ← IO.hasFinished task do
-    c.kill
+    Ideil.Rt.IO.killAll ((← Ideil.Rt.IO.descendants c.pid.toNat) ++ #[c.pid.toNat])
+    discard <| c.wait
     return (none, dt)
   discard <| c.wait
   out.close
