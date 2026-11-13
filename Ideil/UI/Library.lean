@@ -75,7 +75,7 @@ def actions (v : LibraryView) (it : LibraryItem) : Array Action :=
         #[.openFolder] ++ (if v.canFetch && !it.updateTag.isEmpty then #[.update] else #[]) ++
           (if v.canFetch then #[.remove] else #[]) ++ page
       | none => (if v.canFetch then #[.get] else #[]) ++ page
-  | .included => #[.openBook] ++ page
+  | .included => (if v.scan.books.contains it.id then #[.openBook] else #[]) ++ page
   | .link | .waiting => page
 
 /-- No item that is not a `get` item ever offers **Get**. -/
@@ -128,8 +128,10 @@ def status (v : LibraryView) (it : LibraryItem) : String :=
       if b.phase.isEmpty then s!"{b.op.doing}: connecting…" else
       s!"{b.op.doing}: {b.phase} {b.pct}%"
     | none => statusOf
-  | .included => "Included with IDEiL: Open shows it in Help ▸ Documentation"
-  | .link => s!"A link: it opens in your browser{note}"
+  | .included =>
+    if v.scan.books.contains it.id then "Included with IDEiL: Open shows it in Help ▸ Documentation"
+    else "Included with IDEiL, but not in this build"
+  | .link => if it.note.isEmpty then s!"A link: it opens in your browser{note}" else it.note
   | .waiting => if it.note.isEmpty then "A link, waiting for its author's licence answer" else
     it.note
 where

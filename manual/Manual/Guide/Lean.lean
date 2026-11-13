@@ -307,8 +307,9 @@ ask.
   revision for IDEiL's Lean version: it goes into a fresh folder, the old copy with any changes
   you made goes to the Trash, and the prompt asks about the new one) and *Remove* (to the Trash;
   IDEiL forgets that you trusted it). Both ask first.
-- *Theorem Proving in Lean* and *The Lean Language Reference* come with IDEiL: *Open* shows
-  them in {menu}[Help ▸ Documentation].
+- *The Lean Language Reference* comes with IDEiL: *Open* shows it in
+  {menu}[Help ▸ Documentation], where it reads offline. *Theorem Proving in Lean* is a link for
+  now: it will be bundled when a revision of it for IDEiL's Lean version exists.
 - The other books, among them *Functional Programming in Lean* (waiting for its author's answer
   about its licence), and the games are links: *Open in Browser* opens their pages. IDEiL
   downloads and runs no game.

@@ -79,12 +79,19 @@ def rowAt (s : State) (l : Layout) (row : Nat) : Option Nat :=
   let i := s.scrollLine + (row - l.text.y - 1)
   if i < s.buf.lineCount then some i else none
 
+/-- The wrapped rows of a preview tab at `width` cells: the ones its render made (`md.built`, the
+preview's per-document layout cache) when they are for these lines and this width, else laid out
+now. -/
+def layoutAt (d : EditorDoc) (width : Nat) : Infoview.Built :=
+  if width == d.md.width && samePtr d.md.layFor d.md.rows then d.md.built
+  else Infoview.layoutLines d.md.rows width
+
 /-- The wrapped rows of a preview tab (as laid out for its `md.width`). -/
-def layoutOf (d : EditorDoc) : Infoview.Built := Infoview.layoutLines d.md.rows d.md.width
+def layoutOf (d : EditorDoc) : Infoview.Built := layoutAt d d.md.width
 
 /-- The logical line of wrapped row `i`. -/
 def lineAt? (d : EditorDoc) (i : Nat) : Option Infoview.Line :=
-  (Markdown.rowLines d.md.rows d.md.width)[i]?.bind (d.md.rows[·]?)
+  (layoutOf d).lines[i]?.bind (d.md.rows[·]?)
 
 /-- The heading (block index) on row `i`. -/
 def headingAt? (d : EditorDoc) (i : Nat) : Option Nat :=
@@ -129,12 +136,13 @@ namespace State
 def mdRender (th : Theme) (d : EditorDoc) (width : Nat) (look : Option Markdown.MathLook := none)
     (mathGen : Nat := 0) : EditorDoc :=
   let rows := Markdown.render d.md.text width th d.md.collapsed look
-  let buf := Buffer.ofLines (Infoview.rowStrings (Infoview.layoutLines rows width).rows)
+  let built := Infoview.layoutLines rows width
+  let buf := Buffer.ofLines (Infoview.rowStrings built.rows)
   -- the formulas to ask the GUI for
   let math := if look.isNone then #[] else
     (Markdown.formulas (d.md.text.splitOn "\n").toArray).map fun sp => (sp.tex, sp.display)
   { d with md := { d.md with rows, width, dueAt := none, math, mathOn := look.isSome, mathGen,
-                             texWarm := false },
+                             texWarm := false, built, layFor := rows, theme := th },
            buf := buf.setCursor ⟨min d.buf.cur.line (buf.lineCount - 1), 0⟩,
            scrollLine := min d.scrollLine (buf.lineCount - 1), anchor := none }
 
@@ -161,6 +169,8 @@ def refreshPreviewsGroup (s : State) : State := Id.run do
     -- the math preview toggled, or bitmaps arrived for a preview with formulas
     redo :=
       redo || d.md.mathOn != s.mathPreview || (!d.md.math.isEmpty && d.md.mathGen != s.mathGen)
+    -- a theme change: the rows' styles come from the theme
+    redo := redo || (d.md.srcGen.isSome && !samePtr d.md.theme s.theme)
     -- the source tab may be in the other editor group
     if let some sd := s.allDocs.find? (fun d => !d.kind.isMarkdown && d.doc.path == src) then
       if d.md.srcGen != some sd.editGen then

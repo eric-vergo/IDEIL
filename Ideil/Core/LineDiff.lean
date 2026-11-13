@@ -28,6 +28,20 @@ versions that differ early are told apart early) only when they are not the same
   withPtrEq a b (fun _ => a.size == b.size && Nat.all a.size fun i _ => a[i] == b[i]!)
     (fun h => by subst h; simp [Nat.all_eq_finRange_all])
 
+/-- `a` and `b` are the same object, or equal: one pointer comparison when they are the same object
+(a cache keyed by a document's parts that a frame does not replace), a full comparison otherwise. -/
+@[inline] def sameOrEq {α : Type} [DecidableEq α] (a b : α) : Bool :=
+  withPtrEq a b (fun _ => decide (a = b)) (fun h => by subst h; simp)
+
+/-- The pointer comparison behind `samePtr`. -/
+private unsafe def samePtrImpl {α : Type} (a b : α) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
+
+/-- Whether `a` and `b` are the same object in memory: in the logic never, at run time a pointer
+comparison. Only for a cache that hands back what it computed from the very object it is asked
+about (so its answer is the one computed afresh whatever this says): a value without decidable
+equality, such as a theme with styles chosen by functions. -/
+@[implemented_by samePtrImpl] def samePtr {α : Type} (_a _b : α) : Bool := false
+
 /-- What changed from one version of the lines to the next: lines `[0, pre)` are the same strings
 in both, and so are the last `suf` lines of each (never overlapping the prefix: `pre + suf` is at
 most the shorter version's size). Both versions are the same text when `pre` is both sizes. -/

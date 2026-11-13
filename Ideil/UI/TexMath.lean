@@ -264,6 +264,21 @@ def Laid.extent (l : Laid) (em : Nat) : Nat :=
 /-- The width of `l` at an em of `em`, in hundredths of a point. -/
 def Laid.widthAt (l : Laid) (em : Nat) : Nat := (scale em l.dl.width).toNat
 
+/-- `op` in the ink `ink` when it is drawn in `Color.default` (a formula's material without a
+colour of its own). -/
+def inked (ink : Color) : ChromeOp → ChromeOp
+  | .glyph x y ch f size .default m a => .glyph x y ch f size ink m a
+  | .rule x y w h .default a => .rule x y w h ink a
+  | .bitmap k x y w h .default a => .bitmap k x y w h ink a
+  | op => op
+
+/-- `v` hundredths of a point on the nearest device pixel at `dpi` percent. -/
+def snapPt (dpi : Nat) (v : Int) : Int :=
+  let d : Int := max 1 dpi
+  -- round (v · dpi / 10000) device pixels, back in hundredths of a point
+  let px := (2 * v * d + 10000) / 20000
+  px * 10000 / d
+
 end TexMath
 
 end Ideil.UI

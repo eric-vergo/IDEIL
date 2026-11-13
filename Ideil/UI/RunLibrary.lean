@@ -120,8 +120,8 @@ def libraryPress (i k : Nat) (s : State) : State × Array Cmd :=
     | some inst => s.setWorkspace inst.path
     | none => (s, #[])
   | some .openBook =>
-    let (s, cs) := s.helpDocs
-    ({ s with message := s!"{it.title} is in Help ▸ Documentation" }, cs)
+    let (s, cs) := s.helpDocsAt s!"{it.id}/"
+    ({ s with message := s!"Opening {it.title} (Help ▸ Documentation)" }, cs)
   | some .openPage => (s.withMessage s!"Opening {it.page} in the browser", #[.openUrl it.page])
 
 /-- The Library dialog's accept (**Accept and Get**, **Update**, **Remove**): start what the

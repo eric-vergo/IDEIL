@@ -234,7 +234,17 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
   let ni := infoRowsAfter l
   scr := if px && ni > 0 && !rc.isEmpty && rc.h ≥ 2 then
     withRowsAfter scr (rc.y + rc.h) ni rc.x (rc.x + rc.w) fun scr =>
-      drawInfoview scr s { l with infoview := { rc with h := rc.h + ni } }
+      let n0 := scr.formulas.size
+      let n1 := scr.images.size
+      let scr' := drawInfoview scr s { l with infoview := { rc with h := rc.h + ni } }
+      -- the messages' formulas' clip stays the pane
+      let cut (c : Option (Nat × Nat × Nat × Nat)) := c.map fun (x, y, w, h) =>
+        (x, y, w, if y + h > rc.y + rc.h then h - min h ni else h)
+      { scr' with
+        formulas := scr'.formulas.mapIdx fun i d =>
+          if i < n0 then d else { d with clip := cut d.clip }
+        images := scr'.images.mapIdx fun i d =>
+          if i < n1 then d else { d with clip := cut d.clip } }
     else drawInfoview scr s l
   -- the build output scrolled by part of a line shows the line after its body too
   let rp := l.panel

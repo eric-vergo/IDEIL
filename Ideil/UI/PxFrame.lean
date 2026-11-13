@@ -299,18 +299,10 @@ def embedTiles (e : Embed) (r : Rect) (cellW cellH : Nat := 0) : Array Nat := Id
 
 /-- `op` in the ink `ink` when it is drawn in `Color.default` (a formula's material without a
 colour of its own). -/
-def inked (ink : Color) : ChromeOp → ChromeOp
-  | .glyph x y ch f size .default m a => .glyph x y ch f size ink m a
-  | .rule x y w h .default a => .rule x y w h ink a
-  | .bitmap k x y w h .default a => .bitmap k x y w h ink a
-  | op => op
+def inked (ink : Color) : ChromeOp → ChromeOp := TexMath.inked ink
 
 /-- `v` hundredths of a point on the nearest device pixel at `dpi` percent. -/
-def snapPt (dpi : Nat) (v : Int) : Int :=
-  let d : Int := max 1 dpi
-  -- round (v · dpi / 10000) device pixels, back in hundredths of a point
-  let px := (2 * v * d + 10000) / 20000
-  px * 10000 / d
+def snapPt (dpi : Nat) (v : Int) : Int := TexMath.snapPt dpi v
 
 /-- The baseline origin of formula `d` in the window, in hundredths of a point, its cell rectangle
 at `a` (points): a display block (`place` 2) at the rectangle's left, centred vertically; an
@@ -415,8 +407,9 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   -- no text cursor over an open menu's boxes
   let cursorPt := cursorPt.filter fun (x, y) => !(PxMenu.boxes s l).any (·.box.contains x y)
   -- the formulas stay for their masks (the shell fills them before the frame is drawn), with the
-  -- embedded frames' own
-  let formulas := scr.formulas ++ placed.flatMap fun (e, _) => e.frame.formulas
+  -- embedded frames' own and the hover's
+  let formulas := scr.formulas ++ placed.flatMap (fun (e, _) => e.frame.formulas) ++
+    PxHover.formulaMasks s l
   return { scr with tiles := tileNums, chrome, decos := #[], images, cursorPt, formulas }
 
 /-- A web view's rectangle in points (the tile showing its top-left cell). -/

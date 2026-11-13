@@ -4,7 +4,7 @@
 # Build dist/IDEiL.app (macOS, Apple Silicon): the raylib editor as a double-clickable app.
 #
 #   bash scripts/bundle-app.sh [--flavour product|test] [--test] [--test-only] [--dmg] [--install]
-#                              [--no-docs] [--out DIR] [--provenance-only]
+#                              [--no-docs] [--no-books] [--out DIR] [--provenance-only]
 #
 # Two flavours of one tree (docs/decisions/WP7-TR9-product-build.md, lakefile.lean "Two builds of one
 # tree"): the product (the default; dist/) is what a user gets: it honours no test hook
@@ -42,6 +42,13 @@
 #                           scripts/docs-build.sh, which skips the build when manual/_out is
 #                           fresh; Help ▸ Documentation serves it, found by
 #                           Ideil.Project.Docs.locate);
+#                           books/reference (the Lean Language Reference 4.35.0, the one bundled
+#                           book, decision 86: scripts/books-build.sh builds it offline from its
+#                           pinned source into IDEIL_BOOKS_DIR, default .lake/books, and skips the
+#                           build when the site is fresh; Help ▸ Documentation serves it with the
+#                           manual, Ideil.Project.Docs.sites; its licence texts are in licenses/);
+#                           library/catalogue.txt (mac/library/catalogue.txt: the Library's rows,
+#                           found by Ideil.Project.Library.locateCatalogue);
 #                           src/ (the production source: the Lean, C and Objective-C files, the
 #                           lakefile, toolchain, manifest and LICENSE, with src/MANIFEST, written by
 #                           scripts/identity.sh source; the manual's source links open these files
@@ -77,7 +84,9 @@
 #          identity and that the manifest matches the shipped files; then
 #          opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv), then runs
 #          tests/gui/d4_bundle_source.txt on the app's executable (the manual's source link opens the
-#          shipped file read-only),
+#          shipped file read-only), and with the Reference bundled checks its site, the catalogue and
+#          the notices (books_problems) and runs tests/gui/t1b.sh bundle-books on the app (the Reference
+#          offline, a link inside it, Open in Scratchpad, the tutorials in the browser, the Library),
 #          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG; round 6 X3: the
 #          assembly runs without the GUI lock, the two launches (they activate the app) under it
 #          (scripts/gui-lock.sh, re-entrant when the caller holds it)
@@ -86,7 +95,9 @@
 # --dmg    also writes dist/IDEiL-<version>-arm64.dmg (the product only)
 # --install copies the app to /Applications (or ~/Applications when that is not writable; the product
 #          only)
-# --no-docs leaves the manual out (Help ▸ Documentation then says it is not built)
+# --no-docs leaves the manual out (Help ▸ Documentation then says it is not built), and the books
+#          with it (they are served with the manual)
+# --no-books leaves the Reference out (the Library then says it is not in this build)
 # --provenance-only  the provenance checks on the existing bundle in --out (both manifests against
 #          the bundle, no home path in a binary, the manual's Source links); scripts/accept.sh
 # Environment: CODESIGN_IDENTITY (or IDEIL_SIGN_IDENTITY) overrides the ad-hoc signature ("-"), see
@@ -127,11 +138,45 @@ KaTeX-MIT.txt vendor/katex/LICENSE
 VS-Code-MIT.txt vendor/vscode-theme/LICENSE
 COPIES
   for n in "Lean 4" mimalloc libuv GMP lean4lean raylib GLFW stb QOI sdefl sinfl rprand Codicons \
-      KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort; do
+      KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort \
+      "Lean Language Reference" "Source Sans 3" "Source Serif" "Source Code Pro" "Noto Sans Mono"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
   done
   grep -qF -- "Contents/Resources/licenses" "$r/Credits.html" || echo "Credits.html does not say where the licence texts are"
 }
+# LB2 begin
+# books_problems APP: prints what is wrong with the bundled Reference in bundle APP (nothing when all
+# is well): the site missing, incomplete or different from the build's (IDEIL_BOOKS_DIR), a script or
+# stylesheet from the network, a book other than the Reference (decision 86), a font licence text that
+# differs from the site's own, Credits.html or the catalogue not naming what ships.
+books_problems() {
+  local r="$1/Contents/Resources" b="$1/Contents/Resources/books" site n f
+  site="${IDEIL_BOOKS_DIR:-$root/.lake/books}/site/reference"
+  [ -s "$b/reference/index.html" ] || { echo "books/reference/index.html missing"; return; }
+  [ "$(ls -A "$b")" = reference ] || echo "books/ holds more than the Reference: $(ls -A "$b" | paste -sd' ' -)"
+  n="$(find "$b/reference" -name index.html | wc -l | tr -d ' ')"
+  [ "$n" -ge 200 ] || echo "books/reference has $n pages, not the Reference's 235"
+  if [ -d "$site" ]; then diff -rq "$site" "$b/reference" >/dev/null || echo "books/reference differs from $site"; fi
+  if grep -rlE --include='*.html' -- '<(script|link)[^>]*(src|href)="(https?:)?//' "$b/reference" | grep -q .; then
+    echo "books/reference loads a script or stylesheet from the network"
+  fi
+  for f in source-sans/LICENSE.md=Source-Sans-3-OFL-1.1.txt source-serif/LICENSE.md=Source-Serif-OFL-1.1.txt \
+      source-code-pro/LICENSE.md=Source-Code-Pro-OFL-1.1.txt noto-sans-mono/OFL.txt=Noto-Sans-Mono-OFL-1.1.txt; do
+    cmp -s "$b/reference/static/fonts/${f%%=*}" "$r/licenses/${f#*=}" || echo "licenses/${f#*=} differs from the Reference's static/fonts/${f%%=*}"
+  done
+  [ -s "$r/licenses/Lean-Language-Reference-Apache-2.0.txt" ] || echo "licenses/Lean-Language-Reference-Apache-2.0.txt missing"
+  grep -qF -- "The Lean Language Reference (4.35.0)" "$r/Credits.html" || echo "Credits.html does not name the Lean Language Reference"
+  grep -qF -- "Apache 2.0 at repository level (the prose is not licensed separately)" "$r/Credits.html" \
+    || echo "Credits.html does not give the Reference's licence"
+  ! grep -qF -- "Theorem Proving" "$r/Credits.html" || echo "Credits.html names Theorem Proving in Lean, which is not bundled"
+  cmp -s mac/library/catalogue.txt "$r/library/catalogue.txt" || echo "library/catalogue.txt missing or different"
+  python3 -I -c 'import re, sys
+t = open(sys.argv[1], encoding="utf-8").read()
+kind = lambda i: (re.search(r"^\[" + i + r"\]\n(?:[^\[].*\n)*?kind = (\w+)", t, re.M) or [None, ""])[1]
+if kind("reference") != "included": print("the catalogue does not list the Reference as included")
+if kind("tpil") != "link": print("the catalogue does not list Theorem Proving in Lean as a link")' "$r/library/catalogue.txt" 2>/dev/null
+}
+# LB2 end
 # PV3 begin
 # provenance_check APP OUT DOCS GUI TUI: the bundle's manifests and binaries (see the header): both
 # manifests valid and matching the bundle (scripts/build-manifest.py check, the executables against
@@ -179,15 +224,16 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
-out=""; test=0; dmg=0; install=0; docs=1; only=0; flavour=product; prov=0
+out=""; test=0; dmg=0; install=0; docs=1; books=1; only=0; flavour=product; prov=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) test=1; flavour=test ;; --dmg) dmg=1 ;; --install) install=1 ;; --no-docs) docs=0 ;;
+    --no-books) books=0 ;;
     --test-only) test=1; only=1; flavour=test ;;
     --provenance-only) prov=1; only=1 ;;
     --flavour) flavour="${2:-}"; shift ;;
     --out) out="$2"; shift ;;
-    *) echo "usage: $0 [--flavour product|test] [--test] [--test-only] [--dmg] [--install] [--no-docs] [--out DIR] [--provenance-only]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--flavour product|test] [--test] [--test-only] [--dmg] [--install] [--no-docs] [--no-books] [--out DIR] [--provenance-only]" >&2; exit 2 ;;
   esac; shift
 done
 case "$flavour" in
@@ -248,6 +294,19 @@ if [ "$docs" = 1 ]; then  # round 6 D1: the manual (built only when its inputs c
   mkdir -p "$app/Contents/Resources/docs"
   cp -R manual/_out/html-multi "$app/Contents/Resources/docs/html-multi"
 fi
+# LB2 begin: the Lean Language Reference (served with the manual) and the Library's catalogue
+[ "$docs" = 1 ] || books=0
+if [ "$books" = 1 ]; then
+  echo "== books (scripts/books-build.sh reference: offline, skipped when the site is fresh)"
+  bash scripts/books-build.sh reference 2>&1 | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { echo "bundle-app: the Reference did not build (IDEIL_BOOKS_DIR, scripts/books-build.sh --fetch once; --no-books to bundle without it)" >&2; exit 1; }
+  mkdir -p "$app/Contents/Resources/books"
+  cp -R "${IDEIL_BOOKS_DIR:-$root/.lake/books}/site/reference" "$app/Contents/Resources/books/reference"
+  echo "   books/reference: $(find "$app/Contents/Resources/books/reference" -type f | wc -l | tr -d ' ') files, $(du -sk "$app/Contents/Resources/books" | cut -f1) KiB"
+fi
+mkdir -p "$app/Contents/Resources/library"
+cp mac/library/catalogue.txt "$app/Contents/Resources/library/catalogue.txt"
+# LB2 end
 bash scripts/identity.sh html "$app/Contents/Resources" "$id"  # Credits.html, the manual's pages
 if [ "$docs" = 1 ]; then  # the owner's decision 60: Source links at the build's commit
   echo "   the manual's Source links: $(bash scripts/identity.sh srclinks "$app/Contents/Resources/docs/html-multi")"
@@ -316,7 +375,7 @@ if [ "$prov" = 1 ]; then  # --provenance-only
 fi
 [ -x "$macos/IDEiL" ] || { echo "bundle-app: no $app to test (run without --test-only first)" >&2; exit 1; }
 if [ "$test" = 1 ] && [ "$only" = 0 ]; then  # round 6 X3: the checks (launches) under the GUI lock
-  nd=(); [ "$docs" = 0 ] && nd=(--no-docs)
+  nd=(); [ "$docs" = 0 ] && nd=(--no-docs); [ "$books" = 0 ] && nd+=(--no-books)
   bash scripts/gui-lock.sh run --why "bundle-app --test ($root)" bash "$0" --test-only --out "$out" ${nd[@]+"${nd[@]}"}
   test=0
 fi
@@ -386,6 +445,16 @@ if [ "$test" = 1 ]; then
     done
     echo "   resources: PASS (docs/html-multi: the manual, $(du -sh "$app/Contents/Resources/docs" | cut -f1))"
   fi
+  # LB2: the Reference, the catalogue and the notices
+  [ "$docs" = 1 ] || books=0
+  if [ "$books" = 1 ]; then
+    bp="$(books_problems "$app")"
+    [ -z "$bp" ] || { echo "$bp" | sed 's/^/   FAIL: /'; exit 1; }
+    echo "   books: PASS (books/reference: $(find "$app/Contents/Resources/books/reference" -name index.html | wc -l | tr -d ' ') pages, nothing from the network; its licence and font notices; library/catalogue.txt: the Reference included, Theorem Proving in Lean a link)"
+  else
+    cmp -s mac/library/catalogue.txt "$app/Contents/Resources/library/catalogue.txt" || { echo "   FAIL: library/catalogue.txt missing or different"; exit 1; }
+    echo "   books: none (--no-books or --no-docs); library/catalogue.txt: PASS"
+  fi
   echo "== test: open the app on ok.lean (document event, then argv)"
   work="$(mktemp -d /tmp/ideil-app.XXXXXX)"
   cp tests/fixtures/ok.lean "$work/ok.lean"
@@ -408,6 +477,12 @@ if [ "$test" = 1 ]; then
          bash scripts/gui-drive.sh tests/gui/d4_bundle_source.txt >"$dw/drive.out" 2>&1; then
       echo "   source link: PASS ($(grep -c '^expect ok' "$dw/gui.log") expects; shots in $dw)"
     else echo "   source link: FAIL"; tail -15 "$dw/drive.out"; grep 'expect failed' "$dw/gui.log" | tail -3; exit 1; fi
+  fi
+  if [ "$books" = 1 ]; then  # LB2: the bundled Reference offline (a background instance, scripted)
+    echo "== test: the bundled Reference offline (tests/gui/t1b.sh bundle-books)"
+    if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=240 bash tests/gui/t1b.sh "$work/books" bundle-books >"$work/books.out" 2>&1; then
+      echo "   $(tail -1 "$work/books.out") (shots in $work/books)"
+    else echo "   books: FAIL"; tail -15 "$work/books.out"; exit 1; fi
   fi
 fi
 

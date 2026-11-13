@@ -34,6 +34,8 @@ import Manual.Api.Ideil.UI.Fuzzy
 import Manual.Api.Ideil.UI.Git
 import Manual.Api.Ideil.UI.Highlight
 import Manual.Api.Ideil.UI.Hover
+import Manual.Api.Ideil.UI.HoverFlow
+import Manual.Api.Ideil.UI.HoverItems
 import Manual.Api.Ideil.UI.IconGap
 import Manual.Api.Ideil.UI.Image
 import Manual.Api.Ideil.UI.Infoview
@@ -267,6 +269,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Git"}[`Ideil.UI.Git`] — Git marks: the pure side
 * {ref "api-Ideil.UI.Highlight"}[`Ideil.UI.Highlight`] — Syntax-highlight cache
 * {ref "api-Ideil.UI.Hover"}[`Ideil.UI.Hover`] — Hover peek
+* {ref "api-Ideil.UI.HoverFlow"}[`Ideil.UI.HoverFlow`] — The pixel hover's contents laid out
+* {ref "api-Ideil.UI.HoverItems"}[`Ideil.UI.HoverItems`] — The pixel hover's laid-out contents
 * {ref "api-Ideil.UI.IconGap"}[`Ideil.UI.IconGap`] — Icon–label gaps
 * {ref "api-Ideil.UI.Image"}[`Ideil.UI.Image`] — Images: header probing and the zoom state
 * {ref "api-Ideil.UI.Infoview"}[`Ideil.UI.Infoview`] — Infoview
@@ -546,6 +550,10 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Highlight}
 
 {include 1 Manual.Api.Ideil.UI.Hover}
+
+{include 1 Manual.Api.Ideil.UI.HoverFlow}
+
+{include 1 Manual.Api.Ideil.UI.HoverItems}
 
 {include 1 Manual.Api.Ideil.UI.IconGap}
 

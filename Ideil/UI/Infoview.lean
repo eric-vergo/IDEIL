@@ -8,6 +8,8 @@ import Ideil.Term.Screen
 import Ideil.Term.Input
 import Ideil.Core.Text
 import Ideil.UI.RowScroll
+import Ideil.Core.LineDiff
+import Ideil.Lang.MathScan
 
 /-!
 # Infoview
@@ -45,7 +47,7 @@ structure Diag where
   severity : Severity
   /-- The message, possibly several lines. -/
   message : String
-deriving Repr, BEq, Inhabited
+deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- Split `cs` into pieces of at most `w` items, preferring to break at `isSpace` items.
 Continuation pieces start with 4 `pad`s. The algorithm behind `wrapLine`, generic so the
@@ -88,7 +90,7 @@ structure UISpan where
   kind : String
   /-- The constant's full name, for a `const` span. -/
   name? : Option String := none
-deriving Repr, BEq, Inhabited
+deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- Which part of a goal (`Ideil.Engine.GoalPart`): the target, hypothesis bundle `i`'s type,
 or its `let` value. -/
@@ -99,7 +101,7 @@ inductive UIGoalPart where
   | hyp (i : Nat)
   /-- The `let` value of hypothesis bundle `i`. -/
   | value (i : Nat)
-deriving Repr, BEq, Inhabited
+deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- A hoverable span as the infoview shows it: goal, part, and the span's start `(line, col)`
 in the part's printed text (what `NavKind.goalHover` sends). -/
@@ -139,7 +141,7 @@ structure UIHyp where
   typeSpans : Array (Array UISpan) := #[]
   /-- Spans per line of `value?`. -/
   valueSpans : Array (Array UISpan) := #[]
-deriving Repr, BEq, Inhabited
+deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- One goal (`Ideil.Engine.Goal`). `goalPrefix = ""` marks a plain pseudo-goal from the
 external engine's `goalsAt` text: its lines are shown as they are. -/
@@ -158,7 +160,7 @@ structure UIGoal where
   isRemoved : Bool := false
   /-- Spans per line of `type`. -/
   typeSpans : Array (Array UISpan) := #[]
-deriving Repr, BEq, Inhabited
+deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- Goals at a position (`Ideil.Engine.StructuredGoals`). `note?` replaces "No goals" when
 there is nothing to show for another reason (nothing at the cursor, no engine). -/
@@ -171,7 +173,7 @@ structure UIGoals where
   note? : Option String := none
   /-- No goals and the enclosing declaration is done (`Goals accomplished ✓`). -/
   accomplished : Bool := false
-deriving Repr, BEq, Inhabited
+deriving Repr, BEq, DecidableEq, Inhabited
 
 /-- Plain-text projection (`EditorDoc.goalsText`): goals separated by a blank line. -/
 def UIGoals.toLines (g : UIGoals) : Array String :=
@@ -197,7 +199,7 @@ inductive Section
   | messages
   /-- Every message of the file (collapsed by default). -/
   | allMessages
-deriving BEq, Repr, Inhabited
+deriving BEq, DecidableEq, Repr, Inhabited
 
 /-- Something a click or Enter on a row toggles (or presses). -/
 inductive Toggle where
@@ -213,8 +215,97 @@ inductive Toggle where
   | restart
   /-- A Markdown preview heading (block index `i`; `Ideil.UI.Markdown.render`). -/
   | mdHeading (i : Nat)
+deriving BEq, DecidableEq, Repr, Inhabited
+
+/-- A line's part in the infoview (the pixel GUI draws section heads in the UI font with a
+twistie, goal heads with a twistie, message heads with their severity icon, the restart row as a
+button). -/
+inductive LineRole
+  /-- An ordinary row. -/
+  | plain
+  /-- A section head. -/
+  | section
+  /-- A goal's head (its case name). -/
+  | goalHead
+  /-- A message's head, with its severity. -/
+  | message (sev : Severity)
+  /-- The restart button row. -/
+  | restart
 deriving BEq, Repr, Inhabited
 
+/-- Everything `render` and the pane's keys need, one entry per row. -/
+structure Built where
+  /-- The rows' cells. -/
+  rows : Array (Array Cell) := #[]
+  /-- Each row's toggle (the first row of its line). -/
+  toggles : Array (Option Toggle) := #[]
+  /-- Each row's jump target (every row of its line). -/
+  targets : Array (Option Pos) := #[]
+  /-- Hoverable spans per row, `[c0, c1)` cell columns. -/
+  spans : Array (Array (Nat × Nat × SpanRef)) := #[]
+  /-- Each row's line role (`LineRole`; every row of the line). -/
+  roles : Array LineRole := #[]
+  /-- Each row's logical line (its index among the lines laid out). -/
+  lines : Array Nat := #[]
+deriving BEq, Inhabited
+
+/-! ## Formulas and the layout cache -/
+
+/-- A formula's drawing when the GUI draws it, for its TeX and whether it is display math: (key,
+cells, rows); `none` shows its source. -/
+abbrev MathLook := String → Bool → Option (String × Nat × Nat)
+
+/-- What the rows of an infoview depend on besides the theme: its contents, the title's fields,
+the width, and the formulas' drawing (`mathSig`, which changes whenever a formula's drawing may).
+The arrays are compared by pointer first (`Ideil.Core.sameOrEq`): the same object costs one
+comparison, which is what an unchanged infoview hands to every frame. -/
+structure LayKey where
+  /-- The goals. -/
+  goals : UIGoals := {}
+  /-- The messages of the cursor's line. -/
+  messagesAt : Array Diag := #[]
+  /-- Every message of the file. -/
+  allMessages : Array Diag := #[]
+  /-- The collapsed sections and goals. -/
+  collapsed : Array Toggle := #[]
+  /-- The position the goals are for. -/
+  pos : Pos := ⟨0, 0⟩
+  /-- The pinned position. -/
+  pinned : Option Pos := none
+  /-- The title's flags: stale, paused, buttons, restart, pixel GUI. -/
+  flags : Nat := 0
+  /-- The file name for the title. -/
+  file : String := ""
+  /-- The width in cells. -/
+  width : Nat := 0
+  /-- The formulas' drawing (`InfoviewState.mathSig`; 0 without formulas drawn). -/
+  mathSig : UInt64 := 0
+deriving Inhabited
+
+/-- Whether two keys describe the same rows (pointers first, then contents). -/
+def LayKey.fits (a b : LayKey) : Bool :=
+  a.width == b.width && a.flags == b.flags && a.pos == b.pos && a.pinned == b.pinned &&
+    a.mathSig == b.mathSig && a.file == b.file && sameOrEq a.collapsed b.collapsed &&
+    sameOrEq a.goals b.goals && sameOrEq a.messagesAt b.messagesAt &&
+    sameOrEq a.allMessages b.allMessages
+
+/-- A laid-out infoview: its rows (`built`) for `key` in `theme` (the very theme object: a theme
+change makes a new one), and the diagnostics and line its messages were taken from (so the next
+frame takes the same message arrays, `State.infoState`). -/
+structure Lay where
+  /-- What the rows were laid out for. -/
+  key : LayKey
+  /-- The theme the rows' styles come from. -/
+  theme : Theme
+  /-- The rows. -/
+  built : Built
+  /-- The document's diagnostics the messages were taken from. -/
+  diags : Array Diag := #[]
+  /-- The line the messages are for. -/
+  line : Nat := 0
+  /-- The messages' formulas (TeX, display), as the shell asks for their bitmaps. -/
+  formulas : Array (String × Bool) := #[]
+deriving Inhabited
 /-- One document's infoview: its goals and messages, what is pinned, collapsed, scrolled and
 selected. Kept per tab (`EditorDoc.info`); `State.infoState` adds the per-frame fields. -/
 structure InfoviewState where
@@ -261,6 +352,13 @@ structure InfoviewState where
   labels in the theme's infoview slots (the Lean 4 extension's `lean4.infoView.*` colours), the
   goal text in `infoview.goal`; the terminal keeps its styles (`false`). -/
   gui : Bool := false
+  /-- (GUI, the math preview on) The formulas of the messages as they are drawn (`State.infoState`);
+  `none`: the messages' text as it is. -/
+  look? : Option MathLook := none
+  /-- A fingerprint of what `look?` answers (the engine, the geometry, the drawings known). -/
+  mathSig : UInt64 := 0
+  /-- The last layout (`State.prepareFrame`), used while it fits (`buildAll`). -/
+  lay? : Option Lay := none
 deriving Inhabited
 
 /-! ## Styles (local, so `Theme` needs no fields of its own for them) -/
@@ -292,22 +390,6 @@ def caseStyle (th : Theme) : Style := { slotFg th .infoCase th.header with bold 
 def goalStyle (th : Theme) : Style := slotFg th .infoGoal {}
 
 /-! ## The row builder -/
-
-/-- A line's part in the infoview (the pixel GUI draws section heads in the UI font with a
-twistie, goal heads with a twistie, message heads with their severity icon, the restart row as a
-button). -/
-inductive LineRole
-  /-- An ordinary row. -/
-  | plain
-  /-- A section head. -/
-  | section
-  /-- A goal's head (its case name). -/
-  | goalHead
-  /-- A message's head, with its severity. -/
-  | message (sev : Severity)
-  /-- The restart button row. -/
-  | restart
-deriving BEq, Repr, Inhabited
 
 /-- One logical line before wrapping: styled segments, the fill style for the rest of the
 row, the toggle on its first row, and the diagnostic start a click or Enter on any of
@@ -490,12 +572,74 @@ def goalLines (st : InfoviewState) (th : Theme) (i : Nat) (g : UIGoal) (single :
 
 /-- A message: `   error: first line` (head coloured), the further lines at indent 5. Every
 line jumps to the diagnostic's start. -/
-def messageLines (th : Theme) (d : Diag) : Array Line :=
+def messageLines (th : Theme) (d : Diag) (look? : Option MathLook := none) : Array Line :=
   let ls := (d.message.splitOn "\n").toArray
-  (#[{ ln #[("   " ++ d.severity.word ++ ":", severityStyle th d.severity),
-         (" " ++ ls.getD 0 "", {})] with role := .message d.severity }] ++
-    (ls.extract 1 ls.size).map fun l => ln #[("     " ++ l, {})]).map
-    fun (l : Line) => { l with target := some d.start }
+  let out := match look? with
+    | some look => mathMessage th d ls look
+    | none =>
+      #[{ ln #[("   " ++ d.severity.word ++ ":", severityStyle th d.severity),
+          (" " ++ ls.getD 0 "", {})] with role := .message d.severity }] ++
+        (ls.extract 1 ls.size).map fun l => ln #[("     " ++ l, {})]
+  out.map fun (l : Line) => { l with target := some d.start }
+where
+  /-- The lines of message `d` (text lines `ls`) with the formulas `look` draws: an inline one as
+  no-break spaces under a `math` span (the GUI draws it over them), a display one as a block of its
+  rows under a `mathBlock` span; a formula `look` does not draw keeps its source. -/
+  mathMessage (th : Theme) (d : Diag) (ls : Array String) (look : MathLook) : Array Line :=
+    Id.run do
+    let fs := (Ideil.Lang.MathScan.scanLines .markdown ls).flatten
+    let mut out : Array Line := #[]
+    let mut cur : Array (String × Style) :=
+      #[("   " ++ d.severity.word ++ ":", severityStyle th d.severity), (" ", {})]
+    let mut spans : Array (Nat × Nat × SpanRef) := #[]
+    let mut k := 0
+    let mut i := 0
+    let mut col := 0
+    let mathRef (kind key : String) (rows : Nat) : SpanRef :=
+      { goal := 0, part := default, line := rows, col := 0, kind, name? := some key }
+    while i < ls.size do
+      let cs := ls[i]!.toList.toArray
+      let next? := fs[k]?.filter fun sp => sp.line == i && sp.start ≥ col
+      match next? with
+      | some sp =>
+        k := k + 1
+        match look sp.tex sp.display with
+        | some (key, n, rows) =>
+          let before := String.ofList (cs.extract col sp.start).toList
+          if !before.isEmpty then cur := cur.push (before, {})
+          if sp.display then
+            -- the text before on its own line, then the block's rows, then the rest of the line
+            let blank := cur.all (·.1.trimAscii.isEmpty) && spans.isEmpty
+            if !(blank && !out.isEmpty) then
+              out := out.push { ln cur with spans, role := if out.isEmpty then .message d.severity
+                else .plain }
+            let lead := "     "
+            out := out.push { ln #[(lead, {}), (String.ofList (List.replicate n '\u00A0'), {})] with
+              spans := #[(lead.length, lead.length + n, mathRef "mathBlock" key rows)] }
+            out := out ++ Array.replicate (rows - min rows 1) (ln #[("", {})])
+            cur := #[("     ", {})]
+            spans := #[]
+          else
+            let a := segsLen cur
+            cur := cur.push (String.ofList (List.replicate n '\u00A0'), {})
+            spans := spans.push (a, a + n, mathRef "math" key rows)
+          if sp.stopLine != i then i := sp.stopLine
+          col := sp.stop
+        | none => pure ()
+      | none =>
+        -- a formula that started before `col` (inside one shown) is skipped
+        if fs[k]?.any (fun sp => sp.line == i && sp.start < col) then k := k + 1; continue
+        let rest := String.ofList (cs.extract col cs.size).toList
+        if !rest.isEmpty then cur := cur.push (rest, {})
+        let blank := cur.all (·.1.trimAscii.isEmpty) && spans.isEmpty
+        if !(blank && !out.isEmpty && col > 0) then
+          out := out.push { ln cur with spans, role := if out.isEmpty then .message d.severity
+            else .plain }
+        cur := #[("     ", {})]
+        spans := #[]
+        col := 0
+        i := i + 1
+    return out
 
 /-- Every logical line, title first. -/
 def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
@@ -528,7 +672,7 @@ def lines (st : InfoviewState) (th : Theme) : Array Line := Id.run do
       out.push { ln #[(" " ++ arrow st t, {}),
       (s!"Messages ({st.messagesAt.size})", th.header)] {} (some t) with role := .section }
     if !isCollapsed st t then
-      for d in st.messagesAt do out := out ++ messageLines th d
+      for d in st.messagesAt do out := out ++ messageLines th d st.look?
   if !st.allMessages.isEmpty then
     let t := Toggle.section .allMessages
     out :=
@@ -598,34 +742,74 @@ def wrapLineCellsSpans (l : Line) (width : Nat) :
     spans := spans.push here
   return (rows, spans)
 
-/-- Everything `render` and the pane's keys need, one entry per row. -/
-structure Built where
-  /-- The rows' cells. -/
-  rows : Array (Array Cell) := #[]
-  /-- Each row's toggle (the first row of its line). -/
-  toggles : Array (Option Toggle) := #[]
-  /-- Each row's jump target (every row of its line). -/
-  targets : Array (Option Pos) := #[]
-  /-- Hoverable spans per row, `[c0, c1)` cell columns. -/
-  spans : Array (Array (Nat × Nat × SpanRef)) := #[]
-  /-- Each row's line role (`LineRole`; every row of the line). -/
-  roles : Array LineRole := #[]
-
 /-- The rows of logical lines `ls` wrapped at `width` (the body of `buildAll`;
 the Markdown preview and the hover box lay out `Markdown.render`'s lines with it). -/
-def layoutLines (ls : Array Line) (width : Nat) : Built :=
-  ls.foldl (init := {}) fun b l =>
+def layoutLines (ls : Array Line) (width : Nat) : Built := Id.run do
+  let mut b : Built := {}
+  for h : i in [0:ls.size] do
+    let l := ls[i]
     let (rows, sps) := wrapLineCellsSpans l width
-    { rows := b.rows ++ rows
-      toggles := b.toggles ++
-        (Array.range rows.size).map (fun j => if j == 0 then l.toggle else none)
-      targets := b.targets ++ Array.replicate rows.size l.target
-      spans := b.spans ++ sps
-      roles := b.roles ++ Array.replicate rows.size l.role }
+    b := { rows := b.rows ++ rows
+           toggles := b.toggles ++
+             (Array.range rows.size).map (fun j => if j == 0 then l.toggle else none)
+           targets := b.targets ++ Array.replicate rows.size l.target
+           spans := b.spans ++ sps
+           roles := b.roles ++ Array.replicate rows.size l.role
+           lines := b.lines ++ Array.replicate rows.size i }
+  return b
 
-/-- Every row of the infoview `st` at `width` cells, with its toggle, target, spans and role. -/
-def buildAll (st : InfoviewState) (th : Theme) (width : Nat) : Built :=
+/-- Bit flags of the title's fields for `LayKey.flags`. -/
+def flagsOf (st : InfoviewState) : Nat :=
+  (if st.stale then 1 else 0) + (if st.paused then 2 else 0) + (if st.buttons then 4 else 0) +
+    (if st.restart then 8 else 0) + (if st.gui then 16 else 0)
+
+/-- What the rows of `st` at `width` cells depend on (`LayKey`). -/
+def LayKey.of (st : InfoviewState) (width : Nat) : LayKey :=
+  { goals := st.goals, messagesAt := st.messagesAt, allMessages := st.allMessages,
+    collapsed := st.collapsed, pos := st.pos, pinned := st.pinned, flags := flagsOf st,
+    file := st.file, width, mathSig := if st.look?.isSome then st.mathSig else 0 }
+
+/-- The rows of `st` at `width` cells laid out now (no cache). -/
+def buildFresh (st : InfoviewState) (th : Theme) (width : Nat) : Built :=
   layoutLines (lines st th) width
+
+/-- Every row of the infoview `st` at `width` cells, with its toggle, target, spans and role: the
+last layout (`lay?`) while it was laid out for the same contents, width and theme, else laid out
+now. -/
+def buildAll (st : InfoviewState) (th : Theme) (width : Nat) : Built :=
+  match st.lay? with
+  | some c => if c.key.fits (LayKey.of st width) && samePtr c.theme th then c.built
+    else buildFresh st th width
+  | none => buildFresh st th width
+
+/-- The rows' toggles, targets, spans and roles (which do not depend on the theme): the last
+layout's while it was laid out for the same contents and width, in any theme. -/
+def buildShape (st : InfoviewState) (width : Nat) : Built :=
+  match st.lay? with
+  | some c => if c.key.fits (LayKey.of st width) then c.built else buildFresh st {} width
+  | none => buildFresh st {} width
+
+/-- Whether `st`'s last layout (`lay?`) is the one for `width` cells in `th`, its messages taken
+from `diags` at `line` (no layout is needed for the next frame). -/
+def layFits (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag) (line : Nat) :
+    Bool :=
+  match st.lay? with
+  | some c => c.key.fits (LayKey.of st width) && samePtr c.theme th && c.line == line &&
+    sameOrEq c.diags diags
+  | none => false
+
+/-- The layout of `st` at `width` cells in `th`, laid out now, its messages taken from `diags` at
+`line` (the infoview's per-document layout cache, `State.prepareFrame`). -/
+def Lay.make (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag) (line : Nat)
+    (formulas : Array (String × Bool) := #[]) : Lay :=
+  { key := LayKey.of st width, theme := th, built := buildFresh st th width, diags, line, formulas }
+
+/-- The formulas of the messages `ds` (TeX, display), by `MathScan`'s Markdown rules. -/
+def messageFormulas (ds : Array Diag) : Array (String × Bool) :=
+  ds.foldl (init := #[]) fun acc d =>
+    if !(d.message.contains '$' || d.message.contains '\\') then acc else
+    acc ++ ((Ideil.Lang.MathScan.scanLines .markdown (d.message.splitOn "\n").toArray).flatten.map
+      fun sp => (sp.tex, sp.display))
 
 /-- The outputs of the builder: rows, the toggle of each row (first row of its line) and the
 jump target of each row (every row of its line). -/
@@ -634,54 +818,68 @@ def build (st : InfoviewState) (th : Theme) (width : Nat) :
   let b := buildAll st th width
   (b.rows, b.toggles, b.targets)
 
-/-- The hoverable spans of each row (`render` indexing), as cell column ranges. -/
+/-- The spans of each row (`render` indexing), as cell column ranges: the hoverable spans of goal
+text and the formulas of messages (`hoverSpans` keeps the hoverable ones). -/
 def rowSpans (st : InfoviewState) (width : Nat) : Array (Array (Nat × Nat × SpanRef)) :=
-  (buildAll st {} width).spans
+  (buildShape st width).spans
+
+/-- Whether a span is a formula's (`math`, `mathBlock`), drawn over its cells, not hovered. -/
+def _root_.Ideil.UI.SpanRef.isMath (r : SpanRef) : Bool := r.kind == "math" || r.kind == "mathBlock"
+
+/-- The hoverable spans of row `i` (its goal text's; not the formulas'). -/
+def hoverSpans (st : InfoviewState) (width i : Nat) : Array (Nat × Nat × SpanRef) :=
+  ((rowSpans st width).getD i #[]).filter (!·.2.2.isMath)
 
 /-- The span under the span cursor (`sel`, `spanSel`). -/
 def selectedSpan? (st : InfoviewState) (width : Nat) : Option (Nat × Nat × SpanRef) := do
   let j ← st.spanSel
-  ((rowSpans st width).getD st.sel #[])[j]?
+  (hoverSpans st width st.sel)[j]?
 
 /-- The span at cell column `c` of row `i`. -/
 def spanAtCell? (st : InfoviewState) (width i c : Nat) : Option (Nat × Nat × SpanRef) :=
-  ((rowSpans st width).getD i #[]).find? fun (a, b, _) => a ≤ c && c < b
+  (hoverSpans st width i).find? fun (a, b, _) => a ≤ c && c < b
+
+/-- Row `i` of the layout `b` as `render` shows it: the selected row in the selection colour while
+the pane has the focus (one background across the row), the span under the span cursor in
+`popupSel` (underlined, not reversed when `popupSel` is the reverse video). -/
+def styledRow (st : InfoviewState) (theme : Theme) (b : Built) (i : Nat) (row : Array Cell) :
+    Array Cell :=
+  if !(st.focused && st.sel > 0 && i == st.sel) then row else
+  let span? := st.spanSel.bind fun j => ((b.spans.getD i #[]).filter (!·.2.2.isMath))[j]?
+  let hl (c : Cell) : Cell :=
+    let ps := theme.popupSel
+    { c with style := if ps.reverse then { c.style with underline := true, bold := true }
+                      else { ps with underline := true } }
+  -- one selection background across the row; coloured spans keep their fg
+  -- (a reverse-video selection reverses the default colours, not each span's)
+  let selCell (c : Cell) : Cell :=
+    let sel := theme.selection
+    if sel.reverse then
+      { c with style := { c.style with fg := .default, bg := .default, reverse := true } }
+    else { c with style := { c.style with bg := sel.bg, reverse := false } }
+  row.zipIdx.map fun (c, x) =>
+    match span? with
+    | some (c0, c1, _) => if c0 ≤ x && x < c1 then hl c else selCell c
+    | none => selCell c
 
 /-- Pure. One `Array Cell` per row, each exactly `width` cells (wrapped with `wrapLine`,
-continuation indent 4). Row 0 is the title. Callers clip with `scroll`. The selected row is
-drawn in the selection colour while the pane has the focus (one background across the row); the
-span under the span cursor is drawn in `popupSel` (underlined, not reversed when `popupSel` is
-the reverse video). -/
+continuation indent 4). Row 0 is the title. Callers clip with `scroll`. The selected row is styled
+by `styledRow`. -/
 def render (st : InfoviewState) (theme : Theme) (width : Nat) : Array (Array Cell) :=
   let b := buildAll st theme width
   let rows := b.rows
   if st.focused && st.sel > 0 && st.sel < rows.size then
-    let span? := st.spanSel.bind fun j => (b.spans.getD st.sel #[])[j]?
-    let hl (c : Cell) : Cell :=
-      let ps := theme.popupSel
-      { c with style := if ps.reverse then { c.style with underline := true, bold := true }
-                        else { ps with underline := true } }
-    -- one selection background across the row; coloured spans keep their fg
-    -- (a reverse-video selection reverses the default colours, not each span's)
-    let selCell (c : Cell) : Cell :=
-      let sel := theme.selection
-      if sel.reverse then
-        { c with style := { c.style with fg := .default, bg := .default, reverse := true } }
-      else { c with style := { c.style with bg := sel.bg, reverse := false } }
-    rows.modify st.sel fun r => (r.zipIdx.map fun (c, x) =>
-      match span? with
-      | some (c0, c1, _) => if c0 ≤ x && x < c1 then hl c else selCell c
-      | none => selCell c)
+    rows.modify st.sel (styledRow st theme b st.sel)
   else rows
 
 /-- Which rows are toggles (same row indexing as `render`), for Enter/click. -/
 def rowToggles (st : InfoviewState) (width : Nat) : Array (Option Toggle) :=
-  (build st {} width).2.1
+  (buildShape st width).toggles
 
 /-- The diagnostic start each row jumps to (rows of `Messages` / `All messages`), same
 row indexing as `render`. -/
 def rowTargets (st : InfoviewState) (width : Nat) : Array (Option Pos) :=
-  (build st {} width).2.2
+  (buildShape st width).targets
 
 /-- Rows as plain strings (tests, the golden render). -/
 def rowStrings (rows : Array (Array Cell)) : Array String :=
@@ -734,7 +932,7 @@ def update (st : InfoviewState) (k : Key) (width height : Nat) : InfoviewState :
       | some t => if isCollapsed st t == (k == .right) then toggle st t else st
       | none =>
         -- on a goal / hypothesis row, move the span cursor
-        let n := ((rowSpans st width).getD st.sel #[]).size
+        let n := (hoverSpans st width st.sel).size
         if n == 0 then st else
         let spanSel := if k == .right then
           some (match st.spanSel with | none => 0 | some j => min (j + 1) (n - 1))
@@ -830,7 +1028,7 @@ def togglePin (st : InfoviewState) (cur : Pos) : InfoviewState :=
 namespace InfoviewState
 export Infoview (render rowToggles rowTargets update toggle apply withDiags maxScroll scrollBy
   subShown scrollByPt togglePin clampSel clampRows isCollapsed rowAt press rowSpans selectedSpan?
-  spanAtCell?)
+  spanAtCell? hoverSpans layFits buildAll buildShape)
 end InfoviewState
 
 end Infoview

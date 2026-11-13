@@ -100,12 +100,14 @@ import LeanTests.PxEmbed
 import LeanTests.PixelScroll
 import LeanTests.PaneScroll
 import LeanTests.SmoothScroll
+import LeanTests.PaneMath
 import LeanTests.FramePace
 import LeanTests.ParityHarness
 import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.CodeSiteUi
 import LeanTests.Library
+import LeanTests.DocsBooks
 import LeanTests.FX5Links
 import LeanTests.ThColor
 import LeanTests.ThRecipe
@@ -191,6 +193,20 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   return some (if res.failed == 0 then 0 else 1)
 -- FE17 end
 
+-- TX6 begin
+/-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
+and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
+def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
+  if (← IO.getEnv "IDEIL_TX6_ONLY").isNone then return none
+  LeanTests.PaneMath.run ck
+  LeanTests.PaneMath.scrollTiming ck
+  PaneScroll.run ck
+  LeanTests.TexBackend.run ck
+  let res ← r.get
+  IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
+  return some (if res.failed == 0 then 0 else 1)
+-- TX6 end
+
 /-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -260,6 +276,9 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
   -- TH7 begin
   if let some code ← th7Only r ck then return some code
   -- TH7 end
+  -- TX6 begin
+  if let some code ← tx6Only r ck then return some code
+  -- TX6 end
   return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
@@ -810,6 +829,10 @@ def main : IO UInt32 := units% do
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   -- TX9 end
+  -- TX6 begin
+  LeanTests.PaneMath.run ck  -- formulas in hovers and the infoview, the panes' layout cache
+  LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
+  -- TX6 end
   -- FE14 begin
   DocsButton.run ck  -- the activity bar's Documentation item
   -- FE14 end
@@ -820,6 +843,9 @@ def main : IO UInt32 := units% do
   -- LB3 begin
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- LB2 begin
+  LeanTests.DocsBooks.run ck  -- the bundled books in Help: Documentation and the Library
+  -- LB2 end
   -- FX5 begin
   LeanTests.FX5Links.run ck  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end

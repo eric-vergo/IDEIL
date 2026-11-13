@@ -451,7 +451,8 @@ file := "Build-bundle-and-gate-scripts"
   product by default, the test build (with the test hooks) in `dist/test`/ with --flavour test or
   --test. Why not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign,
   hdiutil, open and cp to assemble a bundle, and must work before any IDEiL binary exists. Licence:
-  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `provenance_check`, `manifest_field`.
+  Apache-2.0. Defines `unstamped_pages`, `licence_problems`, `books_problems`, `provenance_check`,
+  `manifest_field`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -1520,7 +1521,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `half`, `theme`, `cmp1`.
+  `math`, `half`, `theme`, `panes`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 

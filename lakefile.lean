@@ -844,6 +844,9 @@ test_libs
   -- TX4 begin
   | TexBackendTests TexBackend  -- the math preview drawn by LeAnTeX
   -- TX4 end
+  -- TX6 begin
+  | PaneMathTests PaneMath  -- formulas in hovers and the infoview, the panes' layout cache
+  -- TX6 end
   -- FE14 begin
   | DocsButtonTests DocsButton  -- the activity bar's Documentation item
   -- FE14 end
@@ -879,6 +882,9 @@ test_libs
   -- LB3 begin
   | LibraryTests Library  -- the Library: catalogue, page, Get / Update / Remove, trust on Get
   -- LB3 end
+  -- LB2 begin
+  | DocsBooksTests DocsBooks  -- the bundled books in Help: Documentation and the Library
+  -- LB2 end
   -- FX5 begin
   | FX5LinksTests FX5Links  -- symbolic links in removal, the Trash fallback and the tree walks
   -- FX5 end
