@@ -39,6 +39,17 @@ contract (`docs/decisions/WP7-EN1-lean-beam.md` section 7), EN2's notes.
 - [x] 5. Docs: `docs/decisions/WP7-EN3-navigation.md`, Engine chapter (Navigation over the Language
       Server), guide (Engines table), troubleshooting, FEATURES (EN3 block), coverage, PURITY
       functions, API pages, NonLean chapter.
-- [ ] 6. Quick gate (slot taken), then main merged.
+- [x] 6a. Quick gate (slot held, load 11-21): first run failed in this package's files (purity:
+      raw `IO.FS` in Nav; style: two manual lines; docs: a `{name}` on a namespace and the new
+      modules unnamed in the chapter), fixed; second run only `api` (pages stale after the fix);
+      third: `QA PASS (quick, 247s)`. engine-unit timed out once under load in the second run and
+      passed alone (463/0).
+- [x] 6b. Main `77b6adf5` merged (`2443a1d1`), no conflicts; overlap with this package only in
+      `docs/FEATURES.md` (ledger). Purity chapter and API pages regenerated (unchanged). Build
+      `--wfail` with every executable: ok. Own tests after the merge: `--external` 80/0, lanes
+      beam436 27/0, oldtclsp 28/0, oldtc48 23/0, oldtc43 9/0, scenario 45 OK, gui-smoke flow
+      `nav_external` exit 0, `ideil-gui-test` 3947/0, `ideil-test` 1073/0 (one check failed once
+      under load, passed on the re-run). Quick gate not repeated (no code overlap).
 
-Scratch: `/tmp/en3-scratch/` (runners, fixture copies), `/tmp/en3-lane-*.log`, `/tmp/en3-qa1.log`.
+Scratch removed at the end except the logs `/tmp/en3-qa{1,2,3}.log`, `/tmp/en3-lane*-*.log`,
+`/tmp/en3-docs.log`.
