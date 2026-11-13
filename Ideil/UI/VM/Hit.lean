@@ -85,6 +85,7 @@ def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTa
   -- the key reference is modal
   if let some (vm, hs) := help then out := out.push (PxHelp.layer vm s hs)
   if let some t := PxTitle.layer s l then out := out.push t
+  if let some t := PxTrust.layer s l then out := out.push t
   -- an open menu, then an open quick pick, take every point (outside their boxes the cell under the
   -- point unless their own cells are there)
   if !menu.isEmpty then

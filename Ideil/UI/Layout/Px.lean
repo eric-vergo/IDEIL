@@ -56,6 +56,8 @@ reference capture of this Mac's VS Code (Dark 2026) and read from its workbench 
 namespace VsM
 /-- The title bar (IDEiL: the command bar row). -/
 def titleH : Nat := 32
+/-- The banner under the title bar (`BannerPart`'s height): IDEiL's workspace-trust banner. -/
+def bannerH : Nat := 26
 /-- The floating card margin (`--modern-ui-floating-card-margin`, `spacing.size40`). -/
 def gap : Nat := 4
 /-- The activity bar card: from x 4, 44 wide (`FLOATING_ACTIVITYBAR_WIDTH` 36 + the 8 lane).
@@ -127,6 +129,8 @@ structure PxLayout where
   window : PxRect
   /-- The title bar (the command bar row). -/
   title : PxRect := {}
+  /-- The workspace-trust banner under the title bar (the banner row). -/
+  banner : PxRect := {}
   /-- The activity bar card. -/
   activity : PxRect := {}
   /-- The side bar card. -/

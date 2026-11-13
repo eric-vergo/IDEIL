@@ -142,7 +142,7 @@ def drawChrome (b : Backend) : ChromeOp → IO Unit
   | .image p x y w h => b.drawImagePx p x y w h
 
 /-- Draw one frame of `scr` on `b`, given the previously presented frame. `live` ends it
-with `drawOnly` (a frame drawn from inside a window resize: no event poll) instead of `endFrame`. -/
+with `drawOnly` (a frame drawn from inside a window resize: no pace wait) instead of `endFrame`. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Unit := do
   let lost ← b.beginFrame
   -- a repaint without decorations still has to drop the ones the backend keeps

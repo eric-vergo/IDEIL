@@ -11,6 +11,7 @@ import Ideil.UI.State.Doc
 import Ideil.UI.Terminal
 import Ideil.UI.UiText
 import Ideil.UI.Wheel
+import Ideil.UI.TrustState
 
 /-!
 # Editor state record
@@ -113,6 +114,9 @@ structure SiteState where
   url? : Option String := none
   /-- A blueprint open waiting for the build or the server (`Ideil/UI/RunWebJump.lean`). -/
   pending? : Option SiteOpen := none
+  /-- A blueprint open refused in restricted mode, run again once the folder is trusted
+  (`Ideil/UI/RunTrust.lean`). -/
+  afterTrust? : Option SiteOpen := none
   /-- The manual's URL once Help: Documentation served it; its web tab is the one whose `site` is
   this URL. -/
   docsUrl? : Option String := none
@@ -382,6 +386,9 @@ structure State where
   webTabs : Array WebTab := #[]
   /-- The next web tab id (ids are never reused within a run). -/
   webNext : Nat := 1
+  -- Workspace trust (`Ideil/UI/RunTrust.lean`)
+  /-- The trust of the workspace root and the active Lean file, as the shell last answered. -/
+  trust : TrustView := {}
   -- Pixel chrome
   /-- The window's pixel geometry (the GUI shell sets it every frame); `none`: cells
   only (the terminal, the stub tests that do not ask for pixel chrome). -/

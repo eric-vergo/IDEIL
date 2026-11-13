@@ -38,6 +38,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlEnd}
 
+{apiDecl IdeilGui.Raylib.rlPollEvents}
+
 {apiDecl IdeilGui.Raylib.rlPresentOnly}
 
 {apiDecl IdeilGui.Raylib.rlLiveSet}

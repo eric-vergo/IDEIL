@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Live resize. While the user drags the window's edge, AppKit's live-resize loop runs inside raylib's event
- * poll (EndDrawing in ideil_gui_end) on the main thread, and no Lean frame runs. GLFW reports each new size
+ * poll (ideil_gui_poll_events, c/ideil_gui_pace.c) on the main thread, and no Lean frame runs. GLFW reports each new size
  * from that loop; chained after raylib's callbacks, ideil_gui_live_frame asks the Lean thread (waiting in
  * ideil_gui_on_main, c/ideil_gui_main.c) for a live frame: `IdeilGui.Loop.liveResize` lays the shown state
  * out at the new size and draws it, its raylib calls run here as jobs, and ideil_gui_present_only swaps
@@ -23,7 +23,7 @@ typedef void (*ScaleFn)(GLFWwindow *, float, float);
 GLFWwindow *glfwGetCurrentContext(void);
 SizeFn glfwSetWindowSizeCallback(GLFWwindow *, SizeFn);
 ScaleFn glfwSetWindowContentScaleCallback(GLFWwindow *, ScaleFn);
-int ideil_gui_in_poll = 0;  /* set by ideil_gui_end around EndDrawing */
+int ideil_gui_in_poll = 0;  /* set by ideil_gui_poll_events around the poll */
 static int g_drawing = 0, g_taken = 0, g_log = -1; static double g_t1, g_t2, g_t3;
 static SizeFn g_size; static ScaleFn g_scale;
 static lean_object *g_fn;  /* the Lean closure (IO Unit), called on the Lean thread only */
@@ -54,7 +54,7 @@ void ideil_gui_live_hook(void) {
   g_size = glfwSetWindowSizeCallback(w, on_size);
   g_scale = glfwSetWindowContentScaleCallback(w, on_scale);
 }
-/* The live frame's end: the canvas composed and swapped, without EndDrawing's event poll and frame
+/* The live frame's end: the canvas composed and swapped, without the pace's
  * wait; the next frame repaints the whole canvas (ideil_gui_live_taken, in ideil_gui_begin). */
 LEAN_EXPORT lean_obj_res ideil_gui_present_only(lean_obj_arg w) {
   ideil_gui_on_main(^{ g_t1 = CACurrentMediaTime(); ideil_gui_compose(); rlDrawRenderBatchActive(); g_t2 = CACurrentMediaTime();

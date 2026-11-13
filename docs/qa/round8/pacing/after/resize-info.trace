@@ -1,0 +1,106 @@
+ft-clock v=1 src=c t=17021335126041
+ft-clock v=1 src=lean t=17021420904583
+ftc v=2 n=1 b=17021659308125 w=17021743380875 s=17021746403666 p=17021748069583 in=0 ni=0 nw=0 q=17021442990375 qp=0 r=8333333
+ft v=1 n=1 k=main t0=17021442921083 tw=0 tl=17021658954541 te=17021854844541 win=980x724 grid=131x38 cell=700x1800 tx=291 ed=248:728 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 wv=- wh=- wrem=+0.00
+ft v=1 n=2 k=live t0=17021859788541 tw=0 tl=17021874493750 te=17021912512250 win=970x724 grid=130x38 cell=700x1800 tx=291 ed=248:718 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=3 k=live t0=17021922187625 tw=0 tl=17021930654708 te=17021984371708 win=960x724 grid=128x38 cell=700x1800 tx=291 ed=248:708 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=4 k=live t0=17021987998291 tw=0 tl=17021996838708 te=17022015179750 win=950x724 grid=127x38 cell=700x1800 tx=291 ed=248:698 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=5 k=live t0=17022019288416 tw=0 tl=17022036173708 te=17022082124041 win=940x724 grid=126x38 cell=700x1800 tx=291 ed=248:688 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=6 k=live t0=17022087911083 tw=0 tl=17022115685916 te=17022163355208 win=930x724 grid=124x38 cell=700x1800 tx=291 ed=248:678 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=7 k=live t0=17022165611750 tw=0 tl=17022174535125 te=17022214519083 win=920x724 grid=123x38 cell=700x1800 tx=291 ed=248:668 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=8 k=live t0=17022218425500 tw=0 tl=17022232799500 te=17022240952916 win=910x724 grid=121x38 cell=700x1800 tx=291 ed=248:658 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=9 k=live t0=17022247880250 tw=0 tl=17022357909041 te=17022394015458 win=900x724 grid=120x38 cell=700x1800 tx=291 ed=248:648 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=10 k=live t0=17022406164541 tw=0 tl=17022408955958 te=17022469438250 win=890x724 grid=118x38 cell=700x1800 tx=291 ed=248:638 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=11 k=live t0=17022474995041 tw=0 tl=17022482143041 te=17022514896708 win=880x724 grid=117x38 cell=700x1800 tx=291 ed=248:628 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=12 k=live t0=17022518792250 tw=0 tl=17022534886208 te=17022568961500 win=870x724 grid=116x38 cell=700x1800 tx=291 ed=248:618 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=13 k=live t0=17022570530708 tw=0 tl=17022580234541 te=17022610478375 win=860x724 grid=114x38 cell=700x1800 tx=291 ed=248:608 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=14 k=live t0=17022612702000 tw=0 tl=17022618082958 te=17022674486958 win=850x724 grid=113x38 cell=700x1800 tx=291 ed=248:598 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=15 k=live t0=17022678787458 tw=0 tl=17022731655708 te=17022822405416 win=840x724 grid=111x38 cell=700x1800 tx=291 ed=248:588 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=16 k=live t0=17022825525000 tw=0 tl=17022838809291 te=17022854696375 win=830x724 grid=110x38 cell=700x1800 tx=291 ed=248:578 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=17 k=live t0=17022858472916 tw=0 tl=17022861763250 te=17022880384583 win=820x724 grid=108x38 cell=700x1800 tx=291 ed=248:568 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=18 k=live t0=17022884063208 tw=0 tl=17022888365416 te=17022905630875 win=810x724 grid=107x38 cell=700x1800 tx=291 ed=248:558 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=19 k=live t0=17022906804583 tw=0 tl=17022911807416 te=17022917524625 win=800x724 grid=106x38 cell=700x1800 tx=291 ed=248:548 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=20 k=live t0=17022920731000 tw=0 tl=17022926715541 te=17022965247833 win=790x724 grid=104x38 cell=700x1800 tx=291 ed=248:538 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=21 k=live t0=17022973001458 tw=0 tl=17023016877333 te=17023033813708 win=780x724 grid=103x38 cell=700x1800 tx=291 ed=248:528 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=22 k=live t0=17023037244583 tw=0 tl=17023054245708 te=17023118846458 win=770x724 grid=101x38 cell=700x1800 tx=291 ed=248:518 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=23 k=live t0=17023124777000 tw=0 tl=17023135157791 te=17023172348000 win=760x724 grid=100x38 cell=700x1800 tx=291 ed=248:508 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=24 k=live t0=17023174864583 tw=0 tl=17023245938791 te=17023299330875 win=750x724 grid=98x38 cell=700x1800 tx=95 ed=52:694 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=25 k=live t0=17023303707208 tw=0 tl=17023308952833 te=17023335137666 win=740x724 grid=97x38 cell=700x1800 tx=95 ed=52:684 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=26 k=live t0=17023338952125 tw=0 tl=17023378336916 te=17023439270166 win=730x724 grid=96x38 cell=700x1800 tx=95 ed=52:674 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=27 k=live t0=17023441465625 tw=0 tl=17023475139875 te=17023499558041 win=720x724 grid=94x38 cell=700x1800 tx=95 ed=52:664 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=28 k=live t0=17023503283958 tw=0 tl=17023515036625 te=17023543090166 win=710x724 grid=93x38 cell=700x1800 tx=95 ed=52:654 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=29 k=live t0=17023547265625 tw=0 tl=17023549859666 te=17023598085208 win=700x724 grid=91x38 cell=700x1800 tx=95 ed=52:644 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=30 k=live t0=17023603013791 tw=0 tl=17023649908250 te=17023675200541 win=690x724 grid=90x38 cell=700x1800 tx=95 ed=52:634 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=31 k=live t0=17023679924333 tw=0 tl=17023686370333 te=17023734162666 win=680x724 grid=88x38 cell=700x1800 tx=95 ed=52:624 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=32 k=live t0=17023737250625 tw=0 tl=17023739477250 te=17023744793166 win=670x724 grid=87x38 cell=700x1800 tx=95 ed=52:614 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=33 k=live t0=17023745758000 tw=0 tl=17023751881875 te=17023767401625 win=660x724 grid=86x38 cell=700x1800 tx=95 ed=52:604 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=34 k=live t0=17023771219208 tw=0 tl=17023779212416 te=17023802618000 win=650x724 grid=84x38 cell=700x1800 tx=95 ed=52:594 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=35 k=live t0=17023806001416 tw=0 tl=17023828658250 te=17023854021958 win=640x724 grid=83x38 cell=700x1800 tx=95 ed=52:584 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=36 k=live t0=17023858260791 tw=0 tl=17023860614625 te=17023903285583 win=630x724 grid=81x38 cell=700x1800 tx=95 ed=52:574 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=37 k=live t0=17023906141166 tw=0 tl=17023926838000 te=17023955445958 win=620x724 grid=80x38 cell=700x1800 tx=95 ed=52:564 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=38 k=live t0=17023958525916 tw=0 tl=17023966691916 te=17023988775041 win=610x724 grid=78x38 cell=700x1800 tx=95 ed=52:554 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=39 k=live t0=17023994000208 tw=0 tl=17024029476208 te=17024056238083 win=600x724 grid=77x38 cell=700x1800 tx=95 ed=52:544 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=40 k=live t0=17024059172458 tw=0 tl=17024068806166 te=17024118692833 win=590x724 grid=76x38 cell=700x1800 tx=95 ed=52:534 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=41 k=live t0=17024120443458 tw=0 tl=17024129638833 te=17024177260458 win=580x724 grid=74x38 cell=700x1800 tx=95 ed=52:524 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=42 k=live t0=17024179488416 tw=0 tl=17024232208208 te=17024261278500 win=570x724 grid=73x38 cell=700x1800 tx=95 ed=52:514 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=43 k=live t0=17024262811625 tw=0 tl=17024280924583 te=17024365284708 win=560x724 grid=71x38 cell=700x1800 tx=95 ed=52:504 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=44 k=live t0=17024371067250 tw=0 tl=17024403282791 te=17024420812416 win=550x724 grid=70x38 cell=700x1800 tx=95 ed=52:494 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=45 k=live t0=17024422272000 tw=0 tl=17024430663166 te=17024488517916 win=540x724 grid=68x38 cell=700x1800 tx=95 ed=52:484 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=46 k=live t0=17024492877333 tw=0 tl=17024510329041 te=17024529669791 win=530x724 grid=67x38 cell=700x1800 tx=95 ed=52:474 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=47 k=live t0=17024533708208 tw=0 tl=17024551209375 te=17024599427583 win=520x724 grid=66x38 cell=700x1800 tx=95 ed=52:464 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=48 k=live t0=17024605660791 tw=0 tl=17024613997041 te=17024639606625 win=510x724 grid=64x38 cell=700x1800 tx=95 ed=52:454 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=49 k=live t0=17024642627708 tw=0 tl=17024649990625 te=17024672670375 win=500x724 grid=63x38 cell=700x1800 tx=95 ed=52:444 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=50 k=live t0=17024674310916 tw=0 tl=17024680954750 te=17024698019458 win=490x724 grid=61x38 cell=700x1800 tx=95 ed=52:434 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=51 k=live t0=17024699515791 tw=0 tl=17024713459958 te=17024734506333 win=480x724 grid=60x38 cell=700x1800 tx=95 ed=52:424 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=52 k=live t0=17024739919875 tw=0 tl=17024750187375 te=17024903173125 win=470x724 grid=58x38 cell=700x1800 tx=95 ed=52:414 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=53 k=live t0=17024908000208 tw=0 tl=17024914883875 te=17024942148416 win=460x724 grid=57x38 cell=700x1800 tx=95 ed=52:404 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=54 k=live t0=17024946529333 tw=0 tl=17024952302250 te=17024985984291 win=450x724 grid=56x38 cell=700x1800 tx=95 ed=52:394 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=55 k=live t0=17024987283375 tw=0 tl=17025009714875 te=17025086343916 win=440x724 grid=54x38 cell=700x1800 tx=95 ed=52:384 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=56 k=live t0=17025098014500 tw=0 tl=17025108138291 te=17025125014041 win=430x724 grid=53x38 cell=700x1800 tx=95 ed=52:374 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=57 k=live t0=17025130608250 tw=0 tl=17025143724416 te=17025173778500 win=420x724 grid=51x38 cell=700x1800 tx=95 ed=52:364 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=58 k=live t0=17025177663375 tw=0 tl=17025186065666 te=17025215021958 win=410x724 grid=50x38 cell=700x1800 tx=95 ed=52:354 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=59 k=live t0=17025218607916 tw=0 tl=17025223472666 te=17025275962708 win=400x724 grid=48x38 cell=700x1800 tx=95 ed=52:344 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=60 k=live t0=17025277790083 tw=0 tl=17025280044291 te=17025372764083 win=390x724 grid=47x38 cell=700x1800 tx=95 ed=52:334 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=61 k=live t0=17025373995750 tw=0 tl=17025379076666 te=17025384878041 win=380x724 grid=46x38 cell=700x1800 tx=95 ed=52:324 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=62 k=live t0=17025386585208 tw=0 tl=17025392839166 te=17025401711333 win=370x724 grid=44x38 cell=700x1800 tx=95 ed=52:314 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=63 k=live t0=17025405463208 tw=0 tl=17025408790666 te=17025429676125 win=360x724 grid=43x38 cell=700x1800 tx=95 ed=52:304 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=64 k=live t0=17025433497666 tw=0 tl=17025444133625 te=17025490611000 win=350x724 grid=41x38 cell=700x1800 tx=95 ed=52:294 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=65 k=live t0=17025494309833 tw=0 tl=17025499229958 te=17025541952041 win=340x724 grid=40x38 cell=700x1800 tx=95 ed=52:284 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=66 k=live t0=17025546507333 tw=0 tl=17025555496625 te=17025577713125 win=330x724 grid=38x38 cell=700x1800 tx=95 ed=52:274 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=67 k=live t0=17025579105458 tw=0 tl=17025587014916 te=17025654678041 win=320x724 grid=37x38 cell=700x1800 tx=95 ed=52:264 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=68 k=live t0=17025656528375 tw=0 tl=17025736729916 te=17025764669625 win=310x724 grid=36x36 cell=700x1800 tx=95 ed=52:254 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=69 k=live t0=17025768736833 tw=0 tl=17025784375125 te=17025802517833 win=300x724 grid=34x35 cell=700x1800 tx=95 ed=52:244 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=70 k=live t0=17025803949291 tw=0 tl=17025810271166 te=17025846001333 win=290x724 grid=33x33 cell=700x1800 tx=95 ed=52:234 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=71 k=live t0=17025851826125 tw=0 tl=17025872704666 te=17025905657416 win=280x724 grid=31x32 cell=700x1800 tx=95 ed=52:224 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=72 k=live t0=17025931088500 tw=0 tl=17025983144541 te=17026003355708 win=270x724 grid=30x31 cell=700x1800 tx=95 ed=52:214 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=73 k=live t0=17026006413125 tw=0 tl=17026016377083 te=17026033490916 win=260x724 grid=28x29 cell=700x1800 tx=95 ed=52:204 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=74 k=live t0=17026036379208 tw=0 tl=17026050490000 te=17026067729125 win=250x724 grid=27x28 cell=700x1800 tx=95 ed=52:194 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=75 k=live t0=17026071266708 tw=0 tl=17026075213708 te=17026089814458 win=240x724 grid=26x26 cell=700x1800 tx=95 ed=52:184 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=76 k=live t0=17026093726833 tw=0 tl=17026096127166 te=17026102213625 win=230x724 grid=24x25 cell=700x1800 tx=95 ed=52:174 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=77 k=live t0=17026103368458 tw=0 tl=17026109384375 te=17026128542666 win=220x724 grid=23x23 cell=700x1800 tx=95 ed=52:164 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=78 k=live t0=17026132302250 tw=0 tl=17026177101083 te=17026193836833 win=210x724 grid=21x22 cell=700x1800 tx=95 ed=52:154 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=79 k=live t0=17026199212666 tw=0 tl=17026212787458 te=17026236264333 win=200x724 grid=20x21 cell=700x1800 tx=95 ed=52:144 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=80 k=live t0=17026245316083 tw=0 tl=17026393345083 te=17026422174041 win=190x724 grid=18x19 cell=700x1800 tx=95 ed=52:134 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=81 k=live t0=17026425617625 tw=0 tl=17026437145583 te=17026472850750 win=180x724 grid=17x18 cell=700x1800 tx=95 ed=52:124 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=82 k=live t0=17026477898375 tw=0 tl=17026481368125 te=17026488740500 win=170x724 grid=16x16 cell=700x1800 tx=95 ed=52:114 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=83 k=live t0=17026490993541 tw=0 tl=17026494301958 te=17026501962125 win=160x724 grid=14x15 cell=700x1800 tx=95 ed=52:104 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=84 k=live t0=17026514025708 tw=0 tl=17026518789791 te=17026577602333 win=150x724 grid=13x13 cell=700x1800 tx=95 ed=52:94 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=85 k=live t0=17026581690208 tw=0 tl=17026587297125 te=17026607191416 win=140x724 grid=11x12 cell=700x1800 tx=95 ed=52:84 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=86 k=live t0=17026610680208 tw=0 tl=17026619627583 te=17026628459416 win=130x724 grid=10x11 cell=700x1800 tx=95 ed=52:74 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=87 k=live t0=17026636278125 tw=0 tl=17026702179125 te=17026735914791 win=120x724 grid=8x9 cell=700x1800 tx=95 ed=52:64 side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=88 k=live t0=17026740380958 tw=0 tl=17026744440541 te=17026749181291 win=- grid=7x3 cell=700x1800 tx=0 ed=- side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=89 k=live t0=17026752990000 tw=0 tl=17026757140000 te=17026764447583 win=- grid=6x3 cell=700x1800 tx=0 ed=- side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=90 k=live t0=17026768101583 tw=0 tl=17026786446083 te=17026821411958 win=- grid=4x3 cell=700x1800 tx=0 ed=- side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ft v=1 n=91 k=live t0=17026826363583 tw=0 tl=17026827170625 te=17026831969791 win=- grid=3x3 cell=700x1800 tx=0 ed=- side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ftc v=2 n=2 b=17026885939958 w=17026892004416 s=17026893212666 p=17026893219291 in=0 ni=0 nw=0 q=17021855469083 qp=17021442990375 r=8333333
+ft v=1 n=92 k=main t0=17021855452958 tw=0 tl=17026885787083 te=17026904705000 win=- grid=3x3 cell=700x1800 tx=0 ed=- side=0 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 wv=- wh=- wrem=+0.00
+ftc v=2 n=3 b=17026973900791 w=17026984279416 s=17026984771958 p=17026984772208 in=0 ni=0 nw=0 q=17026904970125 qp=17021855469083 r=8333333
+ft v=1 n=93 k=main t0=17026904924958 tw=0 tl=17026971889708 te=17027079169666 win=1500x900 grid=206x48 cell=700x1800 tx=291 ed=248:1248 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=1 wv=- wh=- wrem=+0.00
+ftc v=2 n=4 b=17027254620125 w=17027266189791 s=17027273151541 p=17027273151833 in=0 ni=0 nw=0 q=17027079729916 qp=17026904970125 r=8333333
+ft v=1 n=94 k=main t0=17027079568958 tw=0 tl=17027254330708 te=17027346250000 win=1500x900 grid=206x48 cell=700x1800 tx=291 ed=248:1248 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ftc v=2 n=5 b=17027399394583 w=17027410306291 s=17027413074333 p=17027413085958 in=0 ni=0 nw=0 q=17027348184625 qp=17027079729916 r=8333333
+ft v=1 n=95 k=main t0=17027347881375 tw=0 tl=17027398608833 te=17027414550166 win=1500x900 grid=206x48 cell=700x1800 tx=291 ed=248:1248 side=196 info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=+0.00
+ftc v=2 n=6 b=17027474980375 w=17027608967208 s=17027625704916 p=17027625705166 in=0 ni=0 nw=0 q=17027415487541 qp=17027348184625 r=8333333
+ft v=1 n=96 k=main t0=17027415404208 tw=0 tl=17027474916000 te=17027698729291 win=1500x900 grid=206x48 cell=700x1800 tx=291 ed=248:1248 side=196 info=280 sl=0 sc=0 cl=0 cc=5 ev=7 wv=- wh=- wrem=+0.00
+ftc v=2 n=7 b=17028225158500 w=17028229446958 s=17028230452458 p=17028230463500 in=0 ni=0 nw=0 q=17028183761208 qp=17027957671125 r=8333333
+ft v=1 n=97 k=main t0=17028183678708 tw=0 tl=17028224944666 te=17028230935541 win=1500x900 grid=206x48 cell=700x1800 tx=291 ed=248:1248 side=196 info=280 sl=0 sc=0 cl=0 cc=5 ev=0 wv=- wh=- wrem=+0.00

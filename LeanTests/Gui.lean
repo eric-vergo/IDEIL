@@ -75,6 +75,7 @@ import LeanTests.RepoHardening
 import LeanTests.WebGate
 import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
+import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
@@ -85,6 +86,7 @@ import LeanTests.ResizeScroll
 import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.SplitView
+import LeanTests.FramePace
 import LeanTests.DocsButton
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
@@ -566,6 +568,9 @@ def main : IO UInt32 := do
   -- TR6 begin
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)
   -- TR6 end
+  -- TR7 begin
+  LeanTests.TrustPrompt.run ck  -- the trust prompt and the restricted-mode banner
+  -- TR7 end
   -- TR14 begin
   LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row
   -- TR14 end
@@ -586,6 +591,7 @@ def main : IO UInt32 := do
   SplitViewTests.run ck  -- VS Code's split-view layout, its properties
   -- FE8 end
   SearchScaleTests.run ck  -- search box and pickers at scale
+  FramePace.run ck  -- the frame loop's pace decision and its event poll
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview
   -- TX9 end

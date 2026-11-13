@@ -80,21 +80,27 @@ opaque rlRun (col row : UInt32) (text : @& String) (fg bg flags : UInt32) : IO U
 /-- The text cursor of this frame at cell (`col`, `row`), drawn when the frame is composed. Sets C
 state only. -/
 @[extern "ideil_gui_cursor"] opaque rlCursor (col row : UInt32) : IO Unit
-/-- Ends the frame: composes the canvas and the stored layers onto the window, swaps, and polls
-the window's events (raylib's `EndDrawing`). A live resize runs inside this poll. Main thread. -/
+/-- Ends the frame: composes the canvas and the stored layers onto the window, swaps, and waits
+until one refresh interval of the window's display has passed since the previous frame
+(`c/ideil_gui_pace.c`; raylib's `EndDrawing` without its event poll). Main thread. -/
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
-/-- Ends a live frame: composes and swaps like `rlEnd`, without polling events or waiting for the
-frame time (`c/ideil_gui_live.m`); the next frame repaints the whole canvas. Main thread. -/
+/-- The window's event poll (raylib's `PollInputEvents`, `c/ideil_gui_pace.c`): GLFW's callbacks
+fill the key, button and scroll queues, AppKit dispatches the queued events (to the web views
+too), and a live resize runs inside it. Main thread. -/
+@[extern "ideil_gui_poll_events"] opaque rlPollEvents : IO Unit
+/-- Ends a live frame: composes and swaps like `rlEnd`, without waiting for the pace
+(`c/ideil_gui_live.m`); the next frame repaints the whole canvas. Main thread. -/
 @[extern "ideil_gui_present_only"] opaque rlPresentOnly : IO Unit
 /-- Installs `f` as the live frame (`c/ideil_gui_live.m`): while a window resize runs inside the
-event poll of `rlEnd`, the main thread asks the Lean thread, which is waiting for that poll, to
-run `f`; its own raylib calls then run on the main thread as usual. Called from the Lean thread
-that runs the loop; the closure is kept. -/
+event poll of `rlPollEvents`, the main thread asks the Lean thread, which is waiting for that
+poll, to run `f`; its own raylib calls then run on the main thread as usual. Called from the
+Lean thread that runs the loop; the closure is kept. -/
 @[extern "ideil_gui_live_set"] opaque rlLiveSet (f : IO Unit) : IO Unit
 /-- Waits up to `ms` milliseconds for a Cocoa event without taking it from the queue
-(`c/ideil_gui_idle.m`), so the next frame's poll still sees it; `true` when one is waiting. The
-wait runs on the main thread (`ideil_gui_on_main`); another thread's main-thread call, a web view's
-or the math renderer's event and a live-resize request (`ideil_gui_wake`) end it early. -/
+(`c/ideil_gui_idle.m`), so the next step's poll (`rlPollEvents`) still sees it; `true` when one
+is waiting. The wait runs on the main thread (`ideil_gui_on_main`); another thread's main-thread
+call, a web view's or the math renderer's event and a live-resize request (`ideil_gui_wake`) end
+it early. -/
 @[extern "ideil_gui_idle"] opaque rlIdle (ms : UInt32) : IO Bool
 /-- The application's appearance, light (Aqua) or dark (Dark Aqua), so the title bar follows the
 theme (`c/ideil_gui_idle.m`). Main thread. -/
@@ -559,6 +565,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   setLiveHook := rlLiveSet
   frameWanted := rlDynPending
   idle ms := rlIdle ms.toUInt32
+  gatherInput := rlPollEvents
   setAppearance := rlSetAppearance
   pollEvents := return Keys.decode (← rlPoll)
   shouldClose := rlShouldClose

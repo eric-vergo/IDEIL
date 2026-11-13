@@ -71,7 +71,8 @@ structure Backend where
   drawRun : (col row : Nat) → (text : String) → (style : Style) → IO Unit
   /-- Show the cursor at (col, row) this frame; not calling it hides the cursor. -/
   drawCursor : (col row : Nat) → IO Unit
-  /-- Finish the frame and present it. Input is gathered here. -/
+  /-- Finish the frame and present it (raylib: swap, then wait until one refresh interval of the
+  window's display has passed since the previous frame). -/
   endFrame : IO Unit
   /-- Keys since the last call, in the terminal UI's `Key` vocabulary. -/
   pollEvents : IO (Array Key)
@@ -113,9 +114,14 @@ structure Backend where
   /-- `false` lets the loop skip a frame in which nothing changed (raylib, when no fallback glyphs
   are pending); the stub and a running script say `true`, so every tick is a frame. -/
   frameWanted : IO Bool := pure true
-  /-- Wait at most `ms` for input without consuming it; `true` when some arrived (the loop then
-  runs a full frame, which gathers it). -/
+  /-- Wait at most `ms` for input without consuming it; `true` when some arrived (the next
+  step's `gatherInput` takes it). -/
   idle : (ms : Nat) → IO Bool := fun _ => pure false
+  /-- The window system's event poll, the first call of every loop step: the input since the
+  last poll reaches the queues `pollInput` and `pollMouse` drain, events for native views (a web
+  page's scroll) are dispatched, and a window resize inside it draws live frames
+  (`setLiveHook`). -/
+  gatherInput : IO Unit := pure ()
   /-- The window's light / dark appearance (the macOS title bar follows the theme). -/
   setAppearance : (light : Bool) → IO Unit := fun _ => pure ()
   /-- The native Open Folder (`folder`) / Open File panel starting in `startDir` (modal); the
@@ -279,7 +285,7 @@ structure Backend where
   drawOnly : IO Unit := pure ()
   /-- Install the live frame: the backend runs it from inside a window resize (AppKit's live-resize
   loop, the zoom animation, full screen, a display with another scale) while the loop's own frame
-  waits in `endFrame`. -/
+  waits in `gatherInput`. -/
   setLiveHook : IO Unit → IO Unit := fun _ => pure ()
 
 /-- The editor font's default em size in points (VS Code on macOS: Menlo 12). -/

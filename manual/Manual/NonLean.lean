@@ -268,13 +268,14 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui_trace.c` (code)
 
-  The frame's end (raylib's EndDrawing in its steps: batch flush, swap, the 60 Hz wait, the event
-  poll) and the frame trace's C side: the stamps of the work's end, the swap, the poll and the
-  first input's GLFW callback, the `ftc` / `fwh` / `ft-clock` lines (`IDEIL_GUI_TRACE`=1). Why not
-  Lean: C: raylib's frame-control calls and GLFW's callbacks are C API, on the main thread.
-  Licence: Apache-2.0. Defines `ideil_gui_now_ns`, `ideil_gui_trace_on`, `ideil_gui_stamp_input`,
-  `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`, `ideil_gui_stamp_begin`, `on_char`, `on_key`,
-  `ideil_gui_trace_hook`, `ideil_gui_end_frame`.
+  The frame's end (raylib's EndDrawing in its steps less the event poll: batch flush, swap, the
+  wait to the display's pace) and the frame trace's C side: the stamps of the work's end, the swap,
+  the step's poll and the first input's GLFW callback, the `ftc` / `fwh` / `ft-clock` lines
+  (`IDEIL_GUI_TRACE`=1). Why not Lean: C: raylib's frame-control calls and GLFW's callbacks are C
+  API, on the main thread. Licence: Apache-2.0. Defines `ideil_gui_now_ns`, `ideil_gui_trace_on`,
+  `ideil_gui_stamp_input`, `ideil_gui_trace_wheel`, `ideil_gui_stamp_take`,
+  `ideil_gui_stamp_begin`, `ideil_gui_stamp_poll`, `on_char`, `on_key`, `ideil_gui_trace_hook`,
+  `ideil_gui_end_frame`.
 
 : `c/ideil_gui_wheelinj.c` (code)
 
@@ -284,6 +285,16 @@ file := "GUI-shims-C-raylib"
   deltas in one frame. Why not Lean: C: GLFW's input functions are C, and no new Objective-C is
   wanted. Licence: Apache-2.0. Defines `parse`, `deliver`, `follow`,
   `ideil_gui_wheel_inject_start`.
+
+: `c/ideil_gui_pace.c` (code)
+
+  The frame's pace and the loop's event poll: frames that follow each other end on a grid one
+  refresh interval of the window's display apart (the rate from GLFW, asked again every half second
+  of drawing; `IDEIL_GUI_REFRESH` fixes it), the wait on a critical kqueue timer;
+  `ideil_gui_poll_events`, raylib's PollInputEvents at the start of every loop step. Why not Lean:
+  C: raylib's and GLFW's calls are C API, the timer is the kernel's; no new Objective-C is wanted.
+  Licence: Apache-2.0. Defines `now_ns`, `refresh_hz`, `ideil_gui_pace_interval`, `wait_until`,
+  `ideil_gui_pace_wait`, `ideil_gui_poll_events`.
 
 : `c/ideil_gui_webq.c` (code)
 
@@ -872,11 +883,11 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/trace-stats.py` (code)
 
   The frame trace's reader: an `IDEIL_GUI_TRACE`=1 log turned into the parity metrics' figures
-  (live-resize pacing and layout, scroll distance and rate, input to swap, frame work), with a
-  self-test. Why not Lean: Python, not Lean: a test tool reading logs from outside the app, run
-  without a build; nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`,
-  `pct`, `summary`, `bursts`, `pacing`, `input_latency`, `wheel`, `resize`, `stats`, `selftest`,
-  `main`.
+  (live-resize pacing and layout, scroll distance and rate, input to swap, the wait from an idle
+  wake to the event's dispatch, frame work), for both versions of the C line, with a self-test. Why
+  not Lean: Python, not Lean: a test tool reading logs from outside the app, run without a build;
+  nothing of it ships. Licence: Apache-2.0. Defines `parse`, `num`, `frames`, `pct`, `summary`,
+  `bursts`, `pacing`, `input_latency`, `wheel`, `resize`, `stats`, `selftest`, `main`.
 
 : `scripts/preflight.sh` (code)
 
@@ -1059,11 +1070,12 @@ file := "QA-and-review-tools"
 
   The feel baseline: hidden background instances with the frame trace on, one scenario per run
   (typing, wheel, taps through the GLFW path, live shrink with the caret near and far; a grow, a
-  bottom-edge shrink and grow, two editor groups), each run's trace and figures. Why not Lean:
-  Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines
-  into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
+  bottom-edge shrink and grow, two editor groups; scroll events through GLFW; a 125 Hz pointer
+  drag; the idle loop's CPU with and without a web tab), each run's trace and figures. Why not
+  Lean: Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts
+  lines into its inject file from outside. Licence: Apache-2.0. Defines `take_lock`, `drive`,
   `taps_lines`, `shrink_lines`, `grow_lines`, `bottom_lines`, `notch_lines`, `burst_lines`,
-  `precise_lines`, `trackpad_lines`, `resize_script`.
+  `precise_lines`, `trackpad_lines`, `drag_lines`, `cpu_lines`, `idle_run`, `resize_script`.
 
 : `docs/qa/round7/tools/r_keys.sh` (code)
 
