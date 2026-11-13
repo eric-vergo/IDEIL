@@ -616,11 +616,11 @@ def present (b : Backend) (sh : Shell) : IO Shell := do
 
 /-- A frame drawn from inside a window resize (AppKit's live-resize loop, the zoom animation, full
 screen, a display with another scale), while the loop waits in the step's event poll
-(`Backend.gatherInput`, `Backend.setLiveHook`). The shown state `sh` is laid out at the window's new size as the resize
-event will lay it out (`pxSync`, `fitGrid`, the reducer's pure `closeMenu.resize`,
-`prepareFrame`) and drawn whole, ending in `drawOnly`; no input is read, the reducer, the commands
-and the engine do not run, and nothing is kept but the web views' positions (`liveAfter`): the
-loop's next frame handles the real resize. -/
+(`Backend.gatherInput`, `Backend.setLiveHook`). The shown state `sh` is laid out at the window's
+new size as the resize event will lay it out (`pxSync`, `fitGrid`, the reducer's pure
+`closeMenu.resize`, `prepareFrame`) and drawn whole, ending in `drawOnly`; no input is read, the
+reducer, the commands and the engine do not run, and nothing is kept but the web views' positions
+(`liveAfter`): the same step, once the poll returns, handles the real resize. -/
 def liveResize (b : Backend) (sh : Shell) : IO Shell := do
   let t0 ← FrameTrace.liveStamp
   let sh ← pxSync b sh

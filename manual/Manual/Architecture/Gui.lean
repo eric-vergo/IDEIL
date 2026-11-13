@@ -154,8 +154,8 @@ tab changes nothing: the wait itself runs the main run loop, where WebKit does i
 event a page sends (a navigation, a title, a click) ends the wait, so an idle page costs what an
 idle editor costs. Frames that only follow background work, such as the
 engine's progress, come at most twice a second once the user has not typed for 300 ms, so a long
-elaboration does not keep the app drawing at the display's rate. Before a frame, `present` sends what
-changed of the window's title, appearance (light or dark, from the theme), palette and pointer
+elaboration does not keep the app drawing at the display's rate. Before a frame, `present` sends
+what changed of the window's title, appearance (light or dark, from the theme), palette and pointer
 shape; it builds the frame's hit map, composes the screen ({name}`IdeilGui.screenOf`: the
 cells, the pixel chrome, a tooltip), draws it, records it for the scripted runs' probes, and makes
 the native web views follow ({ref "arch-gui-web"}[Web Tabs]).
@@ -210,8 +210,9 @@ A live frame lays out the state last drawn at the new size, exactly as the resiz
 composed grid, the reducer's pure resize, `prepareFrame`), draws it whole and moves the web views;
 it reads no input, runs no reducer step, no command and no engine poll, and keeps nothing but the
 web views' positions, so the same step, once the poll returns, handles the real resize and draws
-its frame at the new size, repainting everything. A nested resize during a live frame is ignored. The same path serves
-the green button's zoom animation. `IDEIL_GUI_LIVE=off` restores the old behaviour.
+its frame at the new size, repainting everything. A nested resize during a live frame is ignored.
+The same path serves the green button's zoom animation. `IDEIL_GUI_LIVE=off` restores the old
+behaviour.
 
 AppKit sets the next size only when the live frame returns, so the frame's cost is the resize's
 pace: to follow the pointer at the display's refresh (8.3 ms at 120 Hz) a live frame must fit in
