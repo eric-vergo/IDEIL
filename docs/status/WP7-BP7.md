@@ -22,3 +22,25 @@ Preconditions BP4, EN5b, EN7, EN9, FE7, TR6: all in `/tmp/ideil-merged/`.
 
 - [x] 0. Worktree, symlinks, build directories cloned (`proofs/.lake/packages/leantex` cloned from
       the main checkout at the pinned `370b7f88`).
+- [x] 1. Detection (`Workspace.lean`: `versoMarker?`, `latexBlueprintAt?`, `LatexBlueprint`,
+      `texFiles`); `CodeSite.versoBlueprint` uses the same rule; the bridge mirrors `latex`, and
+      `onBlueprint` runs no `lake exe vbp` without a Verso blueprint; RunCodeSite's Build, Rebuild,
+      Open, Build and Serve say the leanblueprint message first; the trust prompt names it.
+- [x] 2. `Build.lean`: `finishedSummary`, `lastErrorLine?` (the bridge's `buildData` uses them).
+- [x] 3. `Setup.lean`: `notBuiltMessage`, `lakeUnbuilt`, `firstUnbuilt?`, `notBuiltFor` in
+      `runSetupFile` (early and late paths); new `Ideil/Project/DefaultTarget.lean`.
+- [x] 4. Tests: `LeanTests/BlueprintFolders.lean` (from CodeSiteUi, `ideil-gui-test`: 4313/0),
+      `LeanTests/NotBuiltImports.lean` (from LakeServerSetup, `ideil-engine-test`: 522/0); the
+      stand-in `lake` of LakeReuse can exit 3. On the parent `97554e9f` (throw-away worktree, removed)
+      the parent-compatible checks fail: B1 bare `blueprint/`, detection, the bridge ran
+      `lake exe vbp` (`error: unknown executable vbp`), the summary `0 errors`, Build and Serve sent
+      `.blueprint .build`, the warning `imports not built: run build (F7)`.
+- [x] 5. Evidence on `/tmp/pnt7-bp7` (scratch probe executable, not committed; load 26-37):
+      Verso none, LaTeX `blueprint/src/web.tex` (3 TeX files); default target 104 modules
+      (closure 33 ms); `BP7Scratch.lean` (imports `IEANTN.PrimarySummary`), `IEANTN/FKS2Cor24.lean`,
+      `IEANTN/CH2/CH2_part1.lean` each get "… is outside the default target; run lake build …"
+      naming their unbuilt direct import; `Wiener.lean` no warning. Hidden GUI runs: Blueprint ▸
+      Build shows the leanblueprint message (trusted copy); restricted copy: the trust prompt with
+      the two LaTeX lines first, nothing extracted. `/tmp/rok5`, `/tmp/noper5` still Verso.
+- [x] 6. Docs: guide (Blueprint, Lean, Troubleshooting), architecture (Project, Sites, Engine),
+      FEATURES rows, BUGS QA10-BP7-01..04, decision file.

@@ -95,7 +95,7 @@ LaTeX blueprint, the prompt's first line says that IDEiL does not build it). -/
 def codeSiteTrustRefused (s : State) (o : SiteOpen) : State × Array Cmd :=
   let s := s.withCode
     { s.codeView with pending? := none, afterTrust? := some o, generating := false }
-  let why := if s.blueprint.latex then #[BlueprintState.latexMsg ++ "."] ++ codeSiteWhy
+  let why := if s.blueprint.latex then BlueprintState.latexWhy ++ codeSiteWhy
     else codeSiteWhy
   match s.openTrustPrompt? why with
   | some s => (s, #[])

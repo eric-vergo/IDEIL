@@ -181,8 +181,8 @@ def reducer (check : Check) : IO Unit := do
   let (r, cr) := cmd r .blueprintBuild
   check "BP7 Build, LaTeX blueprint, restricted: nothing runs; the prompt names the blueprint"
     (!hasJob cr (· matches .codeSite .. | .codeSiteCheck .. | .serveCodeSite ..) && noVbp cr &&
-     r.dialog?.any (fun d => d.body[0]? == some (lead ++ ".") &&
-       d.body.extract 1 4 == State.codeSiteWhy)) s!"{repr (r.dialog?.map (·.body))}"
+     r.dialog?.any (fun d => d.body.extract 0 2 == BlueprintState.latexWhy &&
+       d.body.extract 2 5 == State.codeSiteWhy)) s!"{repr (r.dialog?.map (·.body))}"
   let (r2, cs1) := pressButton r "Trust"
   let (_, cs2) := evs r2 [.app (.trustGranted #["/w/proj"] true)]
   check "BP7 Build, restricted, Trust: the kept command runs on the generated site"

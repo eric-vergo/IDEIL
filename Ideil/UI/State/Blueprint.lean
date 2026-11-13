@@ -80,6 +80,10 @@ def apply (b : BlueprintState) (u : BlueprintUpdate) : BlueprintState :=
 def latexMsg : String :=
   "This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it"
 
+/-- `latexMsg` as the trust prompt's first lines (a dialog line holds about 55 characters). -/
+def latexWhy : Array String :=
+  #["This project has a LaTeX blueprint (leanblueprint);", "IDEiL does not build it."]
+
 /-- The server's port (`8123` for `http://localhost:8123/`), read from its URL. -/
 def port? (b : BlueprintState) : Option Nat := b.url?.bind fun u =>
   match u.splitOn "://" with
