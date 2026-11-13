@@ -74,7 +74,8 @@ IDEiL, a text tab in the GUI with pixel chrome:
 1. **A key reveals a caret on the row moved up under the top** (VS Code reveals the caret's line on a cursor move;
    IDEiL's `ensureVisible` runs after every key, so a key that does not move the caret reveals it too).
 2. **A press on a partly shown row** puts the caret there; the next key scrolls that row whole (the reveal above);
-   whether the press itself scrolls follows IDEiL's existing press rule (see the status file's evidence).
+   the press itself does not scroll (a press at the bottom of an 18 point row text area scrolled by 7 points puts
+   the caret on the partly shown line and leaves the position at 3 rows and 7 points).
 3. **The space under the last whole row stays empty** (§2, 5).
 4. **Diff tabs, Markdown previews and the other tab kinds scroll by rows** as before; FE13 takes the panes and lists.
 
