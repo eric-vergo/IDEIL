@@ -159,7 +159,10 @@ def plugins (check : Check) : IO Unit := do
     IO.FS.writeFile (tmp / "release-A.lean") ""
     let lake ← standIn tmp #[]
     withLake lake do
-      let (eng, info) ← createSupervised (root / "A.lean") (interp := false)
+      -- the built-in engine, whatever `workerCommand` would choose
+      let static : Ideil.Engine.SharedRuntime.WorkerCmd :=
+        { exe := ← Ideil.Engine.Supervised.findWorker }
+      let (eng, info) ← createSupervised (root / "A.lean") (interp := false) (worker? := static)
       try
         eng.openDoc (root / "A.lean") (← IO.FS.readFile (root / "A.lean"))
         let idle ← eng.waitIdle 120000

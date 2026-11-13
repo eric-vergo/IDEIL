@@ -30,6 +30,8 @@ tag := "api-Ideil.Engine.Supervised-types"
 
 {apiDecl Ideil.Engine.Supervised.Conn}
 
+{apiDecl Ideil.Engine.Supervised.Fallback}
+
 {apiDecl Ideil.Engine.Supervised.State}
 
 {apiDecl Ideil.Engine.Supervised.WatchCfg}
@@ -67,19 +69,23 @@ tag := "api-Ideil.Engine.Supervised-defs"
 
 {apiDecl Ideil.Engine.Supervised.exitReportMs}
 
-{apiDecl Ideil.Engine.Supervised.readerLoop}
-
-{apiDecl Ideil.Engine.Supervised.stderrLoop}
-
 {apiDecl Ideil.Engine.Supervised.kill}
 
-{apiDecl Ideil.Engine.Supervised.spawn}
+{apiDecl Ideil.Engine.Supervised.stderrLoop}
 
 {apiDecl Ideil.Engine.Supervised.mutate}
 
 {apiDecl Ideil.Engine.Supervised.replay}
 
+{apiDecl Ideil.Engine.Supervised.spawn}
+
 {apiDecl Ideil.Engine.Supervised.respawn}
+
+{apiDecl Ideil.Engine.Supervised.switchToFallback}
+
+{apiDecl Ideil.Engine.Supervised.relaunchAfter}
+
+{apiDecl Ideil.Engine.Supervised.readerLoop}
 
 {apiDecl Ideil.Engine.Supervised.shutdown}
 

@@ -23,6 +23,8 @@ import Manual.Api.Ideil.Engine.External.Limits
 import Manual.Api.Ideil.Engine.External.Nav
 import Manual.Api.Ideil.Engine.Pool
 import Manual.Api.Ideil.Engine.Protocol
+import Manual.Api.Ideil.Engine.RuntimePins
+import Manual.Api.Ideil.Engine.SharedRuntime
 import Manual.Api.Ideil.Engine.SrcPath
 import Manual.Api.Ideil.Engine.Supervised
 import Manual.Api.Ideil.Engine.Types
@@ -74,6 +76,10 @@ module's docstring:
   over Lean's language server
 * {ref "api-Ideil.Engine.Pool"}[`Ideil.Engine.Pool`] — Document pool
 * {ref "api-Ideil.Engine.Protocol"}[`Ideil.Engine.Protocol`] — Worker protocol
+* {ref "api-Ideil.Engine.RuntimePins"}[`Ideil.Engine.RuntimePins`] — The runtime libraries IDEiL was
+  built against, pinned
+* {ref "api-Ideil.Engine.SharedRuntime"}[`Ideil.Engine.SharedRuntime`] — The shared-runtime worker:
+  which worker a supervised engine runs
 * {ref "api-Ideil.Engine.SrcPath"}[`Ideil.Engine.SrcPath`] — Module → source file
 * {ref "api-Ideil.Engine.Supervised"}[`Ideil.Engine.Supervised`] — Supervised engine
 * {ref "api-Ideil.Engine.Types"}[`Ideil.Engine.Types`] — Engine interface
@@ -116,6 +122,10 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Engine.Pool}
 
 {include 1 Manual.Api.Ideil.Engine.Protocol}
+
+{include 1 Manual.Api.Ideil.Engine.RuntimePins}
+
+{include 1 Manual.Api.Ideil.Engine.SharedRuntime}
 
 {include 1 Manual.Api.Ideil.Engine.SrcPath}
 
