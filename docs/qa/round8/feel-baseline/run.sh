@@ -21,6 +21,11 @@
 #            of big5k): 40 notches 30 ms apart; four bursts of 5 notches in one frame 500 ms apart; 100
 #            precise 1-point deltas 8 ms apart (GLFW: 0.1 step each); a trackpad swipe with its momentum
 #            tail (72 precise deltas, 8 ms apart, 180.7 points in all)
+#   wheel-stream   240 notches at the display's rate (8.333 ms apart: 120 Hz) through GLFW's input: the frames
+#            per second while the view moves (M2)
+#   taps-long        40 taps 400 ms apart (as taps; enough woken samples for an input-to-swap p95, M3)
+#   idle-step, idle-wait, idle-none   as idle, on a script that is still running: inside an `idle` step (no
+#            frames asked for), inside a plain `wait` (a frame every refresh), and with no steps at all (M9)
 #   drag     a pointer stream through GLFW's input: a press on the text of big5k, 100 drags 8 ms apart (125 a
 #            second, a 120 Hz mouse's rate) selecting down and right, a release: frames while the view moves
 #            with input, and input to swap under a stream
@@ -120,6 +125,10 @@ burst_lines() { sleep "${FEEL_SETTLE:-4}"; for i in 1 2 3 4; do echo "wheel 500 
 # precise_lines <file>: 100 precise 1-point deltas, 8 ms apart.
 precise_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(for i in $(seq 1 100); do printf '0,-1 '; done)" >> "$1"; }
 # trackpad_lines <file>: a trackpad swipe and its momentum tail, precise points 8 ms apart.
+# stream_lines <file>: 240 notches down at 120 Hz.
+stream_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 l 8.333 $(for i in $(seq 1 240); do printf '0,-1 '; done)" >> "$1"; }
+# taps_long_lines <file>: 40 taps on text rows, 400 ms apart.
+taps_long_lines() { sleep 3; for i in $(seq 1 40); do echo "tap 420 $((150 + i % 12 * 20)) 8 1" >> "$1"; sleep 0.4; done; }
 trackpad_lines() { sleep "${FEEL_SETTLE:-4}"; echo "wheel 500 300 p 8 $(python3 -I -c '
 sw = [0.5, 1.5, 3, 6, 9.5, 14, 18, 22, 20, 16, 12, 8, 4.5, 2, 1]
 tl = [d for d in ((300 * 93 ** k // 100 ** k + 5) // 10 / 10 for k in range(60)) if d > 0]
@@ -140,6 +149,8 @@ resize_script 200 0 | sed 's/^resize 1500 900 pt$/resize 900 900 pt/' > "$scratc
 { resize_script 200 0; echo "menu View Split Editor Right"; echo "wait 300"; echo "key C-Home"; echo "key End"
   for i in $(seq 1 60); do echo "key Left"; done; echo "wait 300"; } > "$scratch/rs.txt"
 
+printf 'wait 300\nidle 60000\nquit\n' > "$scratch/idle-step.txt"; printf 'wait 300\nwait 60000\nquit\n' > "$scratch/idle-wait.txt"
+: > "$scratch/idle-none.txt"
 printf 'wait 300\n' > "$scratch/idle-ed.txt"; printf 'wait 1500\nmenu Help Documentation\n' > "$scratch/idle-web.txt"
 cp -R "$root/tests/fixtures/web-site" "$scratch/docs"
 # idle_run <name> <script>: the CPU sample's line joins the figures (<out>/<name>.cpu)
@@ -154,6 +165,8 @@ for s in $want; do
     type) drive type "$scratch/type.txt" "$root/tests/fixtures/big5k.lean" ;;
     wheel) drive wheel "$scratch/wheel.txt" "$root/tests/fixtures/big5k.lean" ;;
     taps) TIMEOUT=14 drive taps "$scratch/idle.txt" "$root/tests/fixtures/big5k.lean" taps_lines ;;
+    taps-long) TIMEOUT=24 drive taps-long "$scratch/idle.txt" "$root/tests/fixtures/big5k.lean" taps_long_lines ;;
+    wheel-stream) TIMEOUT=12 drive wheel-stream "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" stream_lines ;;
     resize-c5) TIMEOUT=9 drive resize-c5 "$scratch/r5.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-c200) TIMEOUT=9 drive resize-c200 "$scratch/r200.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-info) TIMEOUT=9 drive resize-info "$scratch/ri.txt" "$scratch/wide.lean" shrink_lines ;;
@@ -166,6 +179,7 @@ for s in $want; do
     wheel-trackpad) TIMEOUT=14 drive wheel-trackpad "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" trackpad_lines ;;
     drag) TIMEOUT=10 drive drag "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" drag_lines ;;
     idle) RUN_ENV="IDEIL_DOCS=off" idle_run idle "$scratch/idle-ed.txt" ;;
+    idle-step|idle-wait|idle-none) RUN_ENV="IDEIL_DOCS=off" idle_run "$s" "$scratch/$s.txt" ;;
     idle-web) RUN_ENV="IDEIL_DOCS=$scratch/docs" idle_run idle-web "$scratch/idle-web.txt" ;;
     *) echo "feel-baseline: unknown scenario $s"; exit 2 ;;
   esac
