@@ -10,7 +10,9 @@
 resize 1440 900 pt
 wait 1500
 @OPEN@
-expect 600000 webtabs ~ 1 http://127.0.0.1:
+# the generation reads the build (a worker imports the project) and runs the generator
+expect 900000 site ~ http://
+expect 120000 webtabs ~ http://127.0.0.1:
 expect 20000 page 1 count [data-verso-theme-toggle] = 1
 expect 20000 page 1 js document.body.innerText.includes('generated from the compiled Lean code') = true
 web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')

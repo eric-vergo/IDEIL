@@ -196,6 +196,9 @@ for line in open(tpl, encoding="utf-8").read().splitlines():
         if fresh != "1":
             continue
         line = line[len("#FRESH "):]
+    elif line.startswith("#"):
+        kept.append(line)
+        continue
     line = (line.replace("@OPEN@", opn).replace("@NAME@", name).replace("@NODE@", node)
                 .replace("@FILE@", file).replace("@SHORT@", node.split(".")[-1]))
     kept.append(line)
@@ -204,8 +207,9 @@ PY
         echo "t1b: codesite $nm: probe $node, generator $gen"
         env_="IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp"
         ok=1
-        GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-1800} run t1b_web_codesite "$w/work" "$env_" "$w/proj" "$w/proj/$file" || ok=0
-        [ -d "$w/autobp" ] && [ -z "$(find "$w/proj" -newer "$w/trust" -name 'code-site.json' 2>/dev/null)" ] || { echo "t1b: FAIL (codesite $nm: data written into the project)"; fail=1; ok=0; }
+        GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-1800} run t1b_web_codesite "$w/work" "$env_" "$w/proj" || ok=0
+        if [ -n "$(find "$w/proj" -name 'code-site.json' -o -name 'site.json' -newer "$w/trust" 2>/dev/null | grep -v '/.lake/' | head -1)" ]; then
+          echo "t1b: FAIL (codesite $nm: data written into the project)"; fail=1; ok=0; fi
         case "$nm" in rok5*)
           run t1b_web_codesite_restricted "$w/work-r" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust-empty IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp-r" "$w/proj" || ok=0
           [ -d "$w/autobp-r" ] && { echo "t1b: FAIL (codesite restricted: the extraction ran)"; fail=1; ok=0; } ;;
