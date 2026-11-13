@@ -11,6 +11,7 @@ import Ideil.Rt.Proc
 import Ideil.Rt.Interp
 import Ideil.Rt.Signal
 import Ideil.Rt.Sysroot
+import Ideil.Rt.Qos
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -156,6 +157,51 @@ test tool reads the same numbers in its memory checks. It is a subprocess rather
 call because the numbers are needed every few seconds, not every frame, and `ps` gives them the
 same way on every Unix.
 
+# Scheduling Classes and Crash Ports
+%%%
+tag := "arch-rt-qos"
+%%%
+
+macOS schedules by quality-of-service class, and under load the higher classes keep the
+performance cores. {api}`Ideil.Rt.Qos` gives IDEiL's threads and children the class of what they
+do; the system's rules decide how:
+
+: The editor's loop
+
+  The Lean thread that runs the terminal's or the GUI's loop asks for user-interactive
+  ({name}`Ideil.Rt.Qos.setSelf`) at start-up. (AppKit already gives the GUI's main thread that
+  class.)
+
+: Builds
+
+  `lake build`, blueprint builds and the resident blueprint session are spawned with a utility
+  clamp ({name}`Ideil.Rt.IO.SpawnQos`, `Ideil.Project.buildQos`), which every process they start
+  inherits. A clamp is the only class a spawn can set: it can lower a child, never raise it.
+
+: The engine worker
+
+  A thread's class can be set only by the thread itself, the threads the Lean runtime starts for
+  tasks (where elaboration runs) begin without one, and a process that is not an application in
+  front is capped at the default class. So the worker cannot ask for user-initiated; instead it
+  sets every one of its threads to a priority relative to the default class
+  ({name}`Ideil.Rt.Qos.threads`, Mach's precedence policy): user-initiated's priority while its
+  file is active, utility's while it is parked, re-applied every
+  {name}`Ideil.Rt.Qos.periodMs` milliseconds so that the runtime's later threads follow
+  ({name}`Ideil.Rt.Qos.keepWorkerClass`). The parent parks and unparks it with SIGUSR1 and SIGUSR2
+  ({name}`Ideil.Rt.Qos.parkSignal`; `Engine.setParked`), which reach it at once even while its
+  reader thread is busy. The process's main thread, which in a Lean program only waits for the
+  thread that runs `main`, is left alone: a waiting thread lends its priority to the one it waits
+  for, so the reader thread of a parked worker stays at the default class's priority.
+
+Every child is also started clear of a terminal's crash reporter. A process inside VS Code's
+terminal has a task-level `EXC_CRASH` handler (Crashpad), which children inherit across fork and
+exec, so a child that aborts — a worker on a runaway recursion — would leave a memory dump of up
+to 2 GiB. When {name}`Ideil.Rt.IO.spawn` finds such a handler on its own task (`c/ideil_spawn.c`),
+it resets the child's crash, resource and guard exception ports, and the crash falls through to
+the system's small report; started from Finder or the Dock there is no such handler and nothing
+changes. The test suites do the same for their whole process tree with
+`scripts/crashpad_off.py`.
+
 # Pseudo-Terminals
 %%%
 tag := "arch-rt-pty"
@@ -258,7 +304,10 @@ directory, an environment, a timeout and a missing program, and line-by-line rea
 output. The unit suite runs real programs on pseudo-terminals (and closes and reaps every one),
 and the engine suite tests the `ps` time parser. `ideil-interp-test` (`LeanTests/Interp.lean`)
 elaborates the fifty programs of `tests/interp/corpus.lean`, evaluates each with Lean's own
-evaluator and with the interpreter, and fails when fewer than 45 agree.
+evaluator and with the interpreter, and fails when fewer than 45 agree. `LeanTests/SpawnClass.lean`
+(in the engine suite) reads the priorities of a build, a parked and an active worker and of
+clamped children with `ps`; `tests/pty/test_spawn_attrs.py` installs a stand-in crash reporter
+and checks that an aborting worker reaches it no more.
 
 # Modules
 %%%
@@ -273,6 +322,10 @@ tag := "arch-rt-modules"
 : {api}`Ideil.Rt.Pty`
 
   Pseudo-terminals and `poll(2)`.
+
+: {api}`Ideil.Rt.Qos`
+
+  The threads' scheduling classes and the worker's park signals.
 
 : {api}`Ideil.Rt.Net`, {api}`Ideil.Rt.Proc`
 

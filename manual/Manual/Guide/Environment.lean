@@ -60,7 +60,8 @@ How Lean is run. `--engine`, `--kernel` and `--checker` on the command line win 
     that a runaway `#eval` affects the editor, `external` checks such files with the external
     engine, `off` does nothing.
 * * `IDEIL_ELAB_ASYNC`
-  * `1` turns on Lean's asynchronous elaboration in the embedded engine (off by default).
+  * `0` turns off Lean's asynchronous elaboration in the embedded and supervised engines (on by
+    default, as in Lean's language server and `lean`): one thread per file, slower on large files.
 * * `IDEIL_INTERP`
   * `off` turns off IDEiL's display of `#eval` values in the messages of the embedded and supervised
     engines.
@@ -183,7 +184,7 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
   * The scratchpad's history (default `~/.config/ideil/scratch`).
 * * `IDEIL_RECOVERY`
   * `off`: no crash-recovery copies (by default they are kept in the settings folder's
-    `recover/`).
+    `recover/`, or with no settings folder in `ideil-recover/` of the temporary folder).
 * * `IDEIL_BLUEPRINT_CACHE`
   * The blueprint freshness records (default `~/Library/Caches/ideil/blueprint` on macOS); `off`
     keeps them in memory.
@@ -199,6 +200,11 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
     ({ref "own-source"}[Reading IDEiL's Own Source]).
 * * `IDEIL_GIT`
   * `off`: no git integration.
+* * `IDEIL_TRUST`
+  * Workspace trust: the file of trusted folders (one path per line; default `trust` in the
+    settings folder), or `off`. In a folder no line covers (restricted mode) git, Lake, the Lean
+    engine and blueprint builds do not run; the editor, the tree, search, Markdown, images and the
+    terminal work as always. Trust is off unless this names a file.
 * * `IDEIL_QUICKOPEN_IGNORED`
   * `show`: Go to File lists the files `.gitignore` ignores too.
 * * `IDEIL_SHELL`

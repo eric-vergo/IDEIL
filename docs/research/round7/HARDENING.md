@@ -40,9 +40,13 @@ probes against this worktree's library, the app build is untouched).
   length of an LSP header line (`getLine` of the external engine's stream). Proved by: — (TR12).
 - **The static server starts one OS thread per connection with no cap** (measured: 500 idle
   connections → 504 threads; they go after the 10 s timeout). See `SECURITY.md` S-3.
-- **Nothing is fuzzed or property-tested today** (`LeanTests/`, `tests/`: only the pty "monkey"
+- **Nothing was fuzzed or property-tested** (`LeanTests/`, `tests/`: only the pty "monkey"
   and the deterministic VT chunk-split check). The recommended first step is a `LeanTests/Fuzz`
   library run by `qa.sh` with a fixed seed budget (≤ 20 s) and a nightly long run.
+  **Done (TR10, H3)**: `ideil-fuzz` (`LeanTests/FuzzMain.lean`, `LeanTests/Fuzz/`), 35 targets with
+  oracles over the rows of §1 and the parsers TR2, TR3, TR4 and FE5 added, shrinking, regression
+  cases in `tests/fixtures/fuzz/`, 21 extreme inputs, the `fuzz` stage of `qa.sh` (seed 7, 2,000
+  inputs a target) and `scripts/fuzz-long.sh`; the design in §3 as built, the findings in §2.1.
 - **The C / Objective-C layer has never been built with sanitizers.** It is small (48 files, each
   < 100 lines, `docs/PURITY.md`) and mostly forwards to AppKit / raylib; the parts that index
   buffers are few (listed below). An ASan + UBSan build of `libideil_c` and the GUI objects is a
@@ -149,6 +153,21 @@ Pathological inputs, timed one by one:
 
 Caveats: the alphabets are small and the inputs short (≤ 400 bytes); a coverage-guided fuzzer
 would go deeper. No timeouts other than the glob were seen at these sizes.
+
+### 2.1 What the fuzz stage found (TR10)
+
+Three defects, none a crash; each is marked known-open in the harness so the stage stays green
+until it is fixed (rows in `docs/qa/BUGS.md`):
+
+| Id | Where | Finding |
+|---|---|---|
+| QA10-TR10-01 | `Engine/Client.lean` `readLspBody` | a stream that ends on a header line of blanks without its newline throws instead of ending (`none`) |
+| QA10-TR10-02 | `Lang/MarkdownLex.lean` `inlineToks` | quadratic in unmatched `[`, `![`, `<` on a line (20,000 `[`: 7.3 s); runs for the editor's Markdown highlighting too |
+| QA10-TR10-03 | `Lang/TexUnicode.lean` `approx` | quadratic in the depth of unclosed `\frac{` / `\sqrt{` (50,000: 8.2 s) |
+
+No target found a panic or a property failure elsewhere: at the stage's seed, in a run of
+2,000 inputs a target, and in a long run of 21 rounds at random seeds with inputs four times as
+long (2.28 million inputs).
 
 ## 3. A fuzz / property framework in Lean
 

@@ -60,8 +60,8 @@ private def markCmd (marks : System.FilePath) (what : String) : String :=
 
 /-- The fixture in `tmp`: `repo/` (one committed `a.txt`, then changed; a submodule `sub/`) whose
 configuration names four marking programs, and the submodule's configuration a fifth. Returns the
-repository and the marker directory. -/
-private def gitFixture (tmp : System.FilePath) : IO (System.FilePath × System.FilePath) := do
+repository and the marker directory. Also used by `LeanTests/WorkspaceTrust.lean`. -/
+def gitFixture (tmp : System.FilePath) : IO (System.FilePath × System.FilePath) := do
   let marks := tmp / "marks"
   IO.FS.createDirAll marks
   let src := tmp / "subsrc"
@@ -96,7 +96,7 @@ private def gitFixture (tmp : System.FilePath) : IO (System.FilePath × System.F
   return (repo, marks)
 
 /-- The marker files present in `marks`. -/
-private def markers (marks : System.FilePath) : IO (Array String) := do
+def markers (marks : System.FilePath) : IO (Array String) := do
   let es ← marks.readDir
   return (es.map (·.fileName)).qsort (· < ·)
 

@@ -132,8 +132,8 @@ hidden instance (no real scroll reaches a WKWebView there); the hand check below
   isolated; instead, from a checkout: `source scripts/home-isolate.sh && IDEIL_GUI_TRACE=1
   .lake/build/bin/ideil-gui tests/fixtures/big5k.lean 2> /tmp/wheel.log`, scroll with the mouse (single
   notches, a fast spin), then the trackpad (a slow drag, a fling), quit, and run
-  `python3 -I scripts/trace-stats.py /tmp/wheel.log`: `travel_per_step` near 50 for the mouse part and 10 for
-  the trackpad part, `posted` = `delivered`; and by feel: no missed notches, no jumps at the end of a fling.
+  `python3 -I scripts/trace-stats.py /tmp/wheel.log`: `travel_per_step` near 50 for the mouse part and 12.5 for
+  the trackpad part (1.25 points a point since FU1), `posted` = `delivered`; and by feel: no missed notches, no jumps at the end of a fling.
 - **Web tabs**: the same run, open Help ▸ Documentation, scroll a page with the trackpad: the log should show
   no `fwh` lines while the pointer is over the page, and `ftc` frames with `ni=0` at about 60 a second — the
   pump of QA10-FE504.

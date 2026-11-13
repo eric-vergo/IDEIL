@@ -254,7 +254,11 @@ private def pumpFd (fd? : Option Ideil.Rt.IO.Fd) (lines : IO.Ref (Array String))
   let some fd := fd? | return
   try pump (← Ideil.Rt.IO.LineReader.new fd) lines url finally fd.close
 
-/-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`. -/
+/-- The class every build runs at, with all it starts: utility, so that the active file's worker
+and the editor keep the performance cores while a build fills the others (`Ideil.Rt.Qos`). -/
+def buildQos : Ideil.Rt.IO.SpawnQos := .utility
+
+/-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos`. -/
 def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run := do
   -- a malformed or missing toolchain: the reason, and no build with another toolchain
   if let some why ← ws.toolchainProblem? then
@@ -270,7 +274,7 @@ def startWith (ws : Workspace) (kind : BuildKind) (sub : Array String) : IO Run 
   let child? ← try
       some <$> Ideil.Rt.IO.spawn {
         cmd := lake.toString, args := sub, cwd := some ws.root
-        stdin := .null, stdout := .piped, stderr := .piped }
+        stdin := .null, stdout := .piped, stderr := .piped, qos := buildQos }
     catch e =>
       lines.modify (·.push s!"cannot run {lake}: {e}")
       endMs.set (← Ideil.Rt.IO.monoMs)
@@ -455,13 +459,13 @@ private partial def residentWatch (s : ResidentSession) (idle : Nat) : IO Unit :
     return
   residentWatch s idle
 
-/-- Start a session whose first build is `r`'s. -/
+/-- Start a session whose first build is `r`'s, at `buildQos`. -/
 partial def spawnResident (root lake : System.FilePath) (args : Array String) (r : Run) :
     IO (Option ResidentSession) := do
   let child ← try
       some <$> Ideil.Rt.IO.spawn {
         cmd := lake.toString, args, cwd := some root
-        stdin := .piped, stdout := .piped, stderr := .piped }
+        stdin := .piped, stdout := .piped, stderr := .piped, qos := buildQos }
     catch e =>
       finishRun r 127 s!"cannot run {lake}: {e}"
       pure none

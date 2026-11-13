@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.Engines
+import Ideil.Project.Trust
 import Ideil.UI.KeyMap
 
 /-!
@@ -12,6 +13,11 @@ Which engine a tab gets and how it is created: `EngineKind` (embedded, external,
 the bridge's `Config`, the guards that move a file to another engine (`#eval`, the embedded
 engine's import limit, a foreign toolchain: `guardEngine`, `kindFor`), `createEngine`, and
 `realOr`, the path resolution the build and navigation answers share.
+
+`createEngine` is where every engine starts, so it is where workspace trust is applied to the
+engine (`engineAllowed`): in restricted mode it throws `Trust.refusal .engine` before anything
+runs. The document hooks (`onOpen`, `onDocSwitched`) ask the same question first, so a restricted
+tab is shown as having no engine instead of failing.
 
 The bottom of the `EngineBridge` modules: it needs none of the others.
 
@@ -159,10 +165,17 @@ def kindFor (cfg : Config) (path : System.FilePath) : IO (EngineKind × String) 
   let (name, msg) ← guardEngine cfg.kind.name path cfg.gui
   return ((EngineKind.parse? name).getD cfg.kind, msg)
 
-/-- Create the engine of `kind` for `path`, Lake-project aware. `.supervised` throws
-when the worker cannot be started (`openOp` then falls back to embedded). -/
+/-- Workspace trust at the engine's start path: an engine may elaborate `path` (its Lake
+workspace's root, else the loose file, is not in restricted mode: `Project.Trust.forWorkspace`). -/
+def engineAllowed (path : System.FilePath) : IO Bool := do
+  return (← Project.Trust.forWorkspace path).permits .engine
+
+/-- Create the engine of `kind` for `path`, Lake-project aware. Throws `Trust.refusal .engine`,
+before anything runs, when `engineAllowed` says no. `.supervised` throws when the worker cannot
+be started (`openOp` then falls back to embedded). -/
 def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
+  unless ← engineAllowed path do throw (IO.userError (Trust.refusal .engine))
   match kind with
   | .embedded =>
     -- show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)

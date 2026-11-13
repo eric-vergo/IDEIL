@@ -113,6 +113,9 @@ structure SiteState where
   url? : Option String := none
   /-- A blueprint open waiting for the build or the server (`Ideil/UI/RunWebJump.lean`). -/
   pending? : Option SiteOpen := none
+  /-- The manual's URL once Help: Documentation served it; its web tab is the one whose `site` is
+  this URL. -/
+  docsUrl? : Option String := none
 deriving Repr, BEq, Inhabited
 
 /-- A tree operation that asks for a name first (`Explorer: New File… / New Folder… /

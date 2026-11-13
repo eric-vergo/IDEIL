@@ -1,0 +1,15 @@
+# Recovery copies with no settings folder, end to end (tests/gui/t1b.sh flows recover-off and
+# recover-nohome): after the crash the file opened again offers its copy and says it is in the
+# temporary folder; File > Restore from Recovery Copy brings the unsaved text back, and a save drops the
+# copy (the runner checks the folders afterwards).
+resize 140 40
+wait 500
+expect message ~ Recovery copy from a crash
+expect message ~ in the temporary folder until a restart
+menu File Restore from Recovery Copy
+expect message ~ Restored ok.lean from its recovery copy
+expect dirty = true
+expect line ~ unsaved by the recovery flow
+key s-s
+expect dirty = false
+quit

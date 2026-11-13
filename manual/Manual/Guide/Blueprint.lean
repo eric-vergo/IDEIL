@@ -155,9 +155,13 @@ documentation page ({cmd}[Go: Open Documentation]), or any address you give
 : The address
 
   Where the page is. A page of IDEiL's own sites (this manual, a blueprint) shows just its path in
-  the site: `/` for the first page, `/Chapter-One/`, `/Dependency-Graph/#node=…`. Any other page
-  shows its whole address (`https://…`, `file:///…`). After a failed load it is shown with a warning
-  sign, and reload tries again. *Open in Browser* always uses the page's full address.
+  the site: `/` for the first page, `/Chapter-One/`, `/Dependency-Graph/#node=…`, with its escapes
+  decoded (`/It's ü dir/` rather than `/It%27s%20%C3%BC%20dir/`; the query after `?` is left as it
+  is, and so is a part that would decode to an invisible control character or one that reverses
+  the text's direction). The messages in the status bar (*Opening …*, *Cannot load …*, *Blueprint
+  served at /*) name these pages the same way. Any other page shows its whole address (`https://…`,
+  `file:///…`). After a failed load it is shown with a warning sign, and reload tries again. *Open
+  in Browser* always uses the page's full address.
 
 : Lean
 
