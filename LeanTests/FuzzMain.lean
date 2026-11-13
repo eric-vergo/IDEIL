@@ -5,6 +5,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.Fuzz.Runner
 import LeanTests.Fuzz.Text
 import LeanTests.Fuzz.Term
+import LeanTests.Fuzz.Net
+import LeanTests.Fuzz.Project
 
 /-!
 # `ideil-fuzz`: random inputs for IDEiL's parsers
@@ -30,7 +32,8 @@ code is 0 or 1 (2 for a bad argument).
 open LeanTests.Fuzz
 
 /-- Every target, in the order they run. -/
-def allTargets : List Target := Text.targets ++ Term.targets
+def allTargets : List Target := Text.targets ++ Term.targets ++ Net.targets ++
+  Project.targets
 
 /-- The options of a run. -/
 structure Opts where
