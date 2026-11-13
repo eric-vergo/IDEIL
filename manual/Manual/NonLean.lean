@@ -1507,6 +1507,13 @@ file := "Test-suites-and-harness"
   library, from the shell runner. Licence: Apache-2.0. Defines `first_source`, `decl_count`,
   `declaring_files`, `layout`, `main`.
 
+: `tests/gui/site-copy.sh` (code)
+
+  Copy a built blueprint project for a GUI flow on a real site (`tests/gui/t1b.sh` flows `nodeview`
+  and `stats`), so that IDEiL takes the copy's site as the one built from the copy's sources. Why
+  not Lean: Shell, not Lean: it prepares a directory tree for the shell runner t1b.sh before the
+  app starts. Licence: Apache-2.0.
+
 : `tests/gui/t1b.sh` (code)
 
   Scripted GUI flows that assert on behaviour: every check is an `expect` step in the script (the
