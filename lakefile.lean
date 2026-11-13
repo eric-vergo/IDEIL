@@ -101,6 +101,11 @@ package ideil where
 the clone that `scripts/bootstrap.sh` makes and patches with `vendor/patches/lean4lean.patch`. -/
 require lean4lean from "vendor/lean4lean"
 
+/-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list): the math
+preview lays formulas out with it. A git dependency at a pinned revision of its private repository;
+Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
+require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "370b7f8885f2ab4d1ec28fc0c2bb1fd558d4df18"
+
 /-! ## C and Objective-C objects -/
 
 /-- The raylib installation the GUI compiles and links against: `$RAYLIB_PREFIX`, else Homebrew's
