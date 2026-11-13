@@ -786,11 +786,12 @@ file := "Build-bundle-and-gate-scripts"
   Toolchain gate: no suite can pick up the toolchain `elan default` names: bare `lean` / `lake`
   outside the toolchain set-up (env.sh, home-isolate.sh, `home_isolate.py`), bare `elan`, elan's
   proxies ahead of the pinned toolchain on PATH, a fixture or a script-made project without a
-  lean-toolchain, and a probe of the set-up under a fake elan whose default is another toolchain.
-  Why not Lean: Python, not Lean: a gate over plain source text and two shell probes that must run
-  without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
-  `scripts`, `script_findings`, `fixture_findings`, `write`, `setup_findings`, `check`, `selftest`,
-  `main`.
+  lean-toolchain, a probe of the set-up under a fake elan whose default is another toolchain, and
+  `elan default` in any script (the bootstrap's toolchain step run under a scratch `ELAN_HOME`).
+  Why not Lean: Python, not Lean: a gate over plain source text and three shell probes that must
+  run without a build. Licence: Apache-2.0. Defines `strip_comment`, `code_lines`, `bare_calls`,
+  `scripts`, `script_findings`, `fixture_findings`, `default_findings`, `write`, `setup_findings`,
+  `check`, `selftest`, `main`.
 
 : `scripts/elan-default-check.sh` (code)
 
