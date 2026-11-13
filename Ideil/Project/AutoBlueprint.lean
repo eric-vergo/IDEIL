@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Project.AutoBlueprintCore
+import Ideil.Project.AutoBlueprintCache
 import Ideil.Project.Ilean
 import Ideil.Project.Trust
 import Ideil.Engine.Supervised
@@ -36,19 +37,14 @@ root:
    worker; for another toolchain the extractor's own source (`coreSource`) under that toolchain's
    `lean --run`, at utility class.
 
-## The cache directory
-
-`IDEIL_AUTOBP=<dir>` or `off` (no files: the data stays in memory); unset: `IDEIL_HOME=<dir>` →
-`<dir>/autobp/` (`off` → off), else `IDEIL_CONFIG=off` → off, `IDEIL_CONFIG=<file>` →
-`<its directory>/autobp/`, else `~/Library/Caches/ideil/autobp/` on macOS
-(`$XDG_CACHE_HOME/ideil/autobp/` elsewhere). The test executables set `disabled`, and the
-harnesses set `IDEIL_AUTOBP=off`.
+The cache directory's rules (`IDEIL_AUTOBP`, `IDEIL_HOME`, `IDEIL_CONFIG`, the platform's cache
+folder) are in `Ideil.Project.AutoBlueprintCache`; the test executables set `disabled`, and the pty
+harness sets `IDEIL_AUTOBP=off`.
 
 ## Main definitions
 
 * `run`: the whole request; `Summary` its answer, `Entry` one module's data.
 * `plan`: the modules, the documents, the skipped and the unbuilt ones.
-* `dir`, `dirFor`: the cache directory.
 * `coreSource`: the extractor's text, for the script route.
 -/
 
@@ -71,58 +67,6 @@ def indexTag : String := "ideil-autobp-index-1"
 
 /-- The format tag of a module's file. -/
 def moduleTag : String := "ideil-autobp-module-1"
-
-/-! ### The cache directory -/
-
-/-- Set by the test executables: nothing is read from or written to a cache directory. -/
-initialize disabled : IO.Ref Bool ← IO.mkRef false
-
-/-- The cache directory (`none`: memory only); see the module docstring. `env` is
-`IDEIL_AUTOBP`, `ideilHome` `IDEIL_HOME`, `config` `IDEIL_CONFIG`, `xdg` `XDG_CACHE_HOME`. -/
-def dirFor (env config home xdg : Option String) (mac : Bool) (ideilHome : Option String := none) :
-    Option FilePath :=
-  match env with
-  | some "off" => none
-  | some d => if d.isEmpty then fallback else some d
-  | none => fallback
-where
-  /-- Without `IDEIL_AUTOBP`: `IDEIL_HOME`'s, else `fromConfig`. -/
-  fallback : Option FilePath :=
-    match ideilHome with
-    | some "off" => none
-    | some h => if h.isEmpty then fromConfig else some ((h : FilePath) / "autobp")
-    | none => fromConfig
-  /-- Without `IDEIL_HOME`: next to `IDEIL_CONFIG`'s file, else `platform`. -/
-  fromConfig : Option FilePath :=
-    match config with
-    | some "off" => none
-    | some c => if c.isEmpty then platform else some (((c : FilePath).parent.getD ".") / "autobp")
-    | none => platform
-  /-- The platform's cache folder. -/
-  platform : Option FilePath :=
-    if mac then home.map fun h => (h : FilePath) / "Library" / "Caches" / "ideil" / "autobp"
-    else match xdg with
-      | some x =>
-        if x.isEmpty then home.map fun h => (h : FilePath) / ".cache" / "ideil" / "autobp"
-        else some ((x : FilePath) / "ideil" / "autobp")
-      | none => home.map fun h => (h : FilePath) / ".cache" / "ideil" / "autobp"
-
-/-- The cache directory of this process (`none`: memory only, also when `disabled` is set). -/
-def dir : IO (Option FilePath) := do
-  if ← disabled.get then return none
-  return dirFor (← IO.getEnv "IDEIL_AUTOBP") (← IO.getEnv "IDEIL_CONFIG") (← IO.getEnv "HOME")
-    (← IO.getEnv "XDG_CACHE_HOME") System.Platform.isOSX (← IO.getEnv "IDEIL_HOME")
-
-/-- 16 hex digits of `h`. -/
-def hex (h : UInt64) : String :=
-  let s := String.ofList (Nat.toDigits 16 h.toNat)
-  "".pushn '0' (16 - s.length) ++ s
-
-/-- The folder of the project with canonical root `canon` in cache directory `d`. -/
-def projectDir (d : FilePath) (canon : String) : FilePath := d / hex (hash canon)
-
-/-- A module's file name in the project folder's `modules/`. -/
-def moduleFileName (m : Name) : String := m.toString (escape := false) ++ ".json"
 
 /-! ### The modules -/
 
@@ -228,7 +172,8 @@ def plan (root : FilePath) : IO Plan := do
   let code := code.filter fun m => !dropped.contains m.file.module
   let mut unbuilt := #[]
   for p in pkgs do
-    let built := (code.filter (·.package == p.name)).map fun m => { m.file with package := "" }
+    let built := (mods.filter fun m => m.package == p.name && !docs.contains m.file.module).map
+      fun m => { m.file with package := "" }
     unbuilt := unbuilt ++ (← Ilean.unbuilt p.dir built)
   let mut searchPath := #[]
   for (_, d) in ← Ilean.packages root do searchPath := searchPath.push (Ilean.libDir d)
@@ -483,8 +428,9 @@ def Summary.line (s : Summary) : String :=
     dependencies in {s.extracted + s.cached} modules{unbuilt}"
 
 /-- The auto-blueprint data of the project at `root` (see the module docstring): the summary
-and one `Entry` per module. -/
-def run (root : FilePath) (opts : Options := {}) : IO (Summary × Array Entry) := do
+and one `Entry` per module. `cacheDir?` replaces `dir` (`some none`: memory only). -/
+def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option FilePath) := none) :
+    IO (Summary × Array Entry) := do
   let t0 ← IO.monoMsNow
   let root ← match ← (try engineWorkspace? root catch _ => pure none) with
     | some ws => pure ws.root
@@ -501,7 +447,9 @@ def run (root : FilePath) (opts : Options := {}) : IO (Summary × Array Entry) :
     return ({ base with message := "Auto-blueprint: no built module of this project; build it \
       first" }, #[])
   let canon ← ConfigDir.canonical root.toString
-  let cache? := (← dir).map (projectDir · canon)
+  let cache? := (← match cacheDir? with
+    | some d => pure d
+    | none => dir).map (projectDir · canon)
   -- the modules whose cached data is current
   let mut keys : Std.HashMap Name String := {}
   let mut entries : Std.HashMap Name Entry := {}

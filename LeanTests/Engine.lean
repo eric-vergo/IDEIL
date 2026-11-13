@@ -16,6 +16,7 @@ import LeanTests.SpawnClass
 import LeanTests.LakeReuse
 import LeanTests.DocumentPool
 import LeanTests.LakeReuseProbe
+import LeanTests.AutoBlueprint
 
 /-!
 # Engine unit tests
@@ -1006,9 +1007,20 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
-`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`). -/
+`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`);
+`--auto-blueprint` only the auto-blueprint extractor's, with its fixture builds
+(`LeanTests.AutoBlueprint`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
+  if args == ["--auto-blueprint"] then
+    -- the extractor's checks alone: they build Lake projects
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.disableHomeFiles
+    LeanTests.AutoBlueprint.pure' (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.fixture (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"auto-blueprint: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
   if args == ["--document-pool"] then
     -- the document pool's checks alone
     let r ← IO.mkRef ({} : Result)
@@ -1021,6 +1033,7 @@ def main (args : List String) : IO UInt32 := do
   let env ← importModules #[{ module := `Init }] {} (loadExts := true)
   let r ← IO.mkRef ({} : Result)
   LeanTests.Support.trustFixtureRoots  -- the engine bridge's trust: the fixture roots trusted
+  LeanTests.AutoBlueprint.pure' (fun n ok d => check r n ok d)
   classifyTests r
   declsTests r env
   tagTests r

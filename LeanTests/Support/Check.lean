@@ -8,6 +8,7 @@ import Ideil.Project.ThemeFile
 import Ideil.Project.Session
 import Ideil.Project.ScratchFile
 import Ideil.Project.BlueprintCache
+import Ideil.Project.AutoBlueprintCache
 import Ideil.Project.Recovery
 import Ideil.Project.Trust
 
@@ -93,6 +94,7 @@ def disableHomeFiles : IO Unit := do
   Ideil.Project.Session.disabled.set true  -- nor its sessions/
   Ideil.Project.ScratchFile.disabled.set true  -- nor its scratch history
   Ideil.Project.BlueprintCache.disabled.set true  -- nor blueprint fingerprint records
+  Ideil.Project.AutoBlueprint.disabled.set true  -- nor auto-blueprint data
   -- nor its recover/ folder
   Ideil.Project.Recovery.dirOverride.set (some ((← Ideil.Rt.IO.createTempDir) / "recover"))
   trustFixtureRoots  -- nor its trust file: the fixture roots are trusted

@@ -303,7 +303,14 @@ def attrsOf (env : Environment) (n : Name) : Array String := Id.run do
   if isExtern env n then out := out.push "extern"
   return out
 
-/-- The pretty-printed signature of `n` at width 100; the type alone when the signature cannot
+/-- The module that declares `n` (`.anonymous` when none does). -/
+def moduleOf (env : Environment) (n : Name) : Name :=
+  match env.getModuleIdxFor? n with
+  | some i => (env.header.moduleNames[i.toNat]?).getD .anonymous
+  | none => .anonymous
+
+/-- The pretty-printed signature of `n` at width 100 (printed as from `n`'s own module, so a
+private name shows as written); the type alone when the signature cannot
 be printed. -/
 def signatureOf (n : Name) (ci : ConstantInfo) : MetaM String := do
   try
@@ -345,7 +352,7 @@ def nodeOf (cx : WalkCtx) (n : Name) (ci : ConstantInfo) (memo : NameMap Walk) :
   let node : Node := {
     name := n, display := userName n, kind, isPrivate := (privateToUserName? n).isSome
     range := rng.map (lspRange ·.range), selection := rng.map (lspRange ·.selectionRange)
-    signature := ← signatureOf n ci, doc, status
+    signature := ← withEnv (env.setMainModule (moduleOf env n)) (signatureOf n ci), doc, status
     axioms := axioms.map fun a => { name := a, «class» := axiomClass a }
     attrs := attrsOf env n, uses, external }
   return (node, memo)
