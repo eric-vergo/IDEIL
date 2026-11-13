@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.AppMsg
 import Ideil.UI.Find
+import Ideil.UI.UiText
 
 /-!
 # Shell commands
@@ -179,6 +180,16 @@ inductive AppJob where
   (`Project.AutoBlueprint.run`: a worker started for it, which imports the project's modules and
   so runs its code; refused in restricted mode; answer: `AppMsg.autoBlueprintDone`). -/
   | autoBlueprint (root : System.FilePath)
+  -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`): pure work on plain data
+  /-- The owner column of scene `scene` built for front end `fe` at `size` under `spec`
+  (`ThemePreview.runOwner`; answer: `AppMsg.themeOwner`). -/
+  | themeOwner (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd) (spec : ThemeSpec)
+      (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (ownerKey : UInt64)
+  /-- The measured pairs of scenes `ids` built for front end `fe` at `size` under `spec`
+  (`ThemePreview.runProbe`; answer: `AppMsg.themePairs`). -/
+  | themeProbe (ids : Array Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
+      (spec : ThemeSpec) (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics)
+      (keys : UInt64 × UInt64)
 deriving Repr, BEq, Inhabited
 
 /-- What `Cmd.blueprint` asks the engine bridge to do (`Hooks.onBlueprint`). -/
