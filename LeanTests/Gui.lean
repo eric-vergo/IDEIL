@@ -78,6 +78,7 @@ import LeanTests.LocalHardening
 import LeanTests.WorkspaceTrust
 import LeanTests.TrustPrompt
 import LeanTests.InvisibleChars
+import LeanTests.ProductBuild
 import LeanTests.R6B2Helpers
 import LeanTests.R6F6Home
 import LeanTests.R6F6Fixes
@@ -88,6 +89,7 @@ import LeanTests.FindReferences
 import LeanTests.Wheel
 import LeanTests.SplitView
 import LeanTests.PointLayout
+import LeanTests.SubPoint
 import LeanTests.CellLayout
 import LeanTests.SessionPoints
 import LeanTests.PxEmbed
@@ -97,6 +99,8 @@ import LeanTests.DocsButton
 import LeanTests.AutoBlueprintUi
 import LeanTests.ThColor
 import LeanTests.ThRecipe
+import LeanTests.ThFile
+import LeanTests.ThScenes
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
 import LeanTests.AttrMath
@@ -584,6 +588,9 @@ def main : IO UInt32 := do
   -- TR14 begin
   LeanTests.InvisibleChars.run ck  -- bidirectional and invisible characters shown, Problems row
   -- TR14 end
+  -- TR9 begin
+  LeanTests.ProductBuild.run ck  -- the product honours no test hook; the test build does
+  -- TR9 end
   R6B2Helpers.run ck  -- the shared production helpers
   R6F6Home.run ck  -- one settings directory for every per-user file
   R6F6Fixes.run ck  -- the second QA pass's fixes
@@ -603,6 +610,9 @@ def main : IO UInt32 := do
   -- FE9 begin
   PointLayout.run ck  -- the GUI's point-first layout: resizes, sashes, the derived cells
   -- FE9 end
+  -- FE11 begin
+  LeanTests.SubPoint.run ck  -- the sub-point chrome ops and `ChromeOp.translate`
+  -- FE11 end
   -- FE9b begin
   PxEmbed.run ck  -- composed frames embedded in the composed frame
   -- FE9b end
@@ -627,7 +637,11 @@ def main : IO UInt32 := do
   -- TH1 begin
   ThColor.run ck  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   ThRecipe.run ck  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
+  ThFile.run ck  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   -- TH1 end
+  -- TH13 begin
+  ThScenes.run ck  -- the theme designer's sample scenes
+  -- TH13 end
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1

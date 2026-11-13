@@ -154,7 +154,8 @@ def openEngineDocs (s : State) : IO (Array String × Array String) := do
   return (held, shown)
 
 /-- The pool against the open tabs, at most every `upkeepMs`: the engine of a document no tab
-holds any more is shut down (closing a tab stops its worker), and each kept engine gets its level:
+holds any more is shut down (closing a tab stops its worker; a per-project engine closes that
+document, and is shut down with its project's last tab), and each kept engine gets its level:
 active while its document is shown in an editor group, parked otherwise (`Engine.setParked`).
 Nothing while an op is in flight, so the active engine is never taken from under it. -/
 def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local := do
@@ -164,6 +165,13 @@ def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local :=
   if pool.size == 0 then return loc
   let (held, shown) ← openEngineDocs s
   for key in pool.unheld held do closeMember br key
+  -- a per-project engine closes the documents of its project no tab holds any more
+  for m in (← br.sh.pool.get).members do
+    let gone := m.state.docs.filter (!held.contains ·)
+    if gone.isEmpty then continue
+    for d in gone do m.engine.closeDoc d
+    br.sh.pool.modify (·.modifyState m.key fun st =>
+      { st with docs := st.docs.filter (held.contains ·) })
   for (key, parked) in (← br.sh.pool.get).levelChanges shown do
     if let some m := (← br.sh.pool.get).find? key then
       m.engine.setParked parked

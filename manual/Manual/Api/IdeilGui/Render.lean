@@ -40,6 +40,16 @@ tag := "api-IdeilGui.Render-defs"
 
 {apiDecl IdeilGui.plan}
 
+{apiDecl IdeilGui.drawOp}
+
 {apiDecl IdeilGui.drawChrome}
+
+{apiDecl IdeilGui.subPointSample}
+
+{apiDecl IdeilGui.subPointSampleRef}
+
+{apiDecl IdeilGui.subPointSampleOn}
+
+{apiDecl IdeilGui.withSample}
 
 {apiDecl IdeilGui.frame}

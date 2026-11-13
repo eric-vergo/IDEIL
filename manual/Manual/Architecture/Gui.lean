@@ -233,10 +233,18 @@ removed for that: every cell write of the layout copied its whole row (a shared 
 tag := "arch-gui-launch"
 %%%
 
-{api}`IdeilGui.Main` is the executable: the engine, kernel route and checker chosen as in the
-terminal editor, the editor font from `IDEIL_GUI_FONT`, the loop over the raylib backend wrapped by
-the script runner. Started as `ideil-gui --viewer <url>` it is only a web view, which the terminal
-editor uses to show a site ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
+{api}`IdeilGui.Entry` is the executable's body: the engine, kernel route and checker chosen as in
+the terminal editor, the editor font from `IDEIL_GUI_FONT`, the loop over the raylib backend wrapped
+by the script runner. Two roots run it. {api}`IdeilGui.ProductMain` is the product, the app as
+shipped (`ideil-gui-product`): it honours no test hook and links none of the C test objects, but
+`c/ideil_gui_nohooks.c` in their place. {api}`IdeilGui.Main` is the test build the suites run
+(`ideil-gui`): it installs the test hooks first (`install` of {api}`Ideil.Rt.TestBuild`), so step
+scripts, injected input, shots, a timed close and background instances work, and its title ends
+with "test mode" while one is set. Every hook is read through {name}`Ideil.Rt.TestHooks.get`,
+whose table only the test build fills, and only that module names the variables,
+so the product's binary does not contain them. Started as `ideil-gui --viewer <url>` it is only a
+web view, which the terminal editor uses to show a site
+({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
 
 Before any Lean code, the app's start-up code (`c/ideil_gui_cocoa.m`) receives the documents
 macOS opens it with and puts the real toolchain's `bin` on `PATH` (so the bundled kernel checkers
@@ -246,20 +254,23 @@ two seconds. Documents sent to the running app later (`open -a IDEiL x`, a drop 
 *Open With*) are queued by the native side and arrive as `AppMsg.openPaths`. With
 `IDEIL_GUI_TRACE=1` the launch logs its phases, from `main` to the first frame.
 
-`IDEiL.app` is assembled by `scripts/bundle-app.sh`: the executable, the icon and the Welcome
+`IDEiL.app` is assembled by `scripts/bundle-app.sh` (the product by default; `--flavour test` the
+test build, into `dist/test/`): the executable, the icon and the Welcome
 page's logo, the Codicons font, the Credits, KaTeX for the math renderer, the built manual for
 *Help: Documentation*, and the app's own Lean source with a manifest
 ({ref "own-source"}[Reading IDEiL's Own Source]). The bundle's identity is stamped into the
-Credits and the manual's pages, and the script checks that every resource is in place.
+Credits and the manual's pages, and the script checks that every resource is in place and that a
+product bundle holds no test hook (`scripts/product-check.sh`).
 
 # Modules
 %%%
 tag := "arch-gui-modules"
 %%%
 
-: {api}`IdeilGui`, {api}`IdeilGui.Main`
+: {api}`IdeilGui`, {api}`IdeilGui.Entry`, {api}`IdeilGui.Main`, {api}`IdeilGui.ProductMain`
 
-  The library's root; the `ideil-gui` executable.
+  The library's root; the executable's body; its roots in the test build (`ideil-gui`) and in the
+  product (`ideil-gui-product`).
 
 : {api}`IdeilGui.Backend`
 

@@ -307,6 +307,7 @@ pending	Detach a web tab	web-tabs
 pending	Blueprint: Reveal in Blueprint	blueprint-navigation
 pending	Jumps from the page	blueprint-navigation
 pending	Dependency graph node view	blueprint-navigation
+pending	Blueprint sites' status colours	blueprint-navigation
 pending	Web tab location	web-tabs
 pending	Open in Scratchpad from a bundled book	scratchpad
 pending	Status messages about IDEiL's own sites	web-tabs
@@ -370,11 +371,21 @@ pending	A worker per open Lean file	engine-workers
 pending	Engine workers' memory	engine-workers
 pending	A worker that stops	engine-workers
 # EN6 end
+# EN2 begin
+pending	External engine for a project on another toolchain	arch-engine-external
+pending	External engine requests	arch-engine-external
+pending	Structured goals on lean-beam	arch-engine-external
+pending	External engine in the document pool	arch-engine-pool
+pending	A folder in restricted mode starts no external engine	arch-engine-external
+# EN2 end
 # TH3 begin
 command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets
 pending	Theme recipes: seeds, the 188-slot rule table	arch-ui-themes-recipes
 # TH3 end
+# TH13 begin
+pending	Theme designer's sample scenes	arch-ui-themes-scenes
+# TH13 end
 # BP3 begin
 command	blueprintExtract	blueprint-from-code
 pending	Auto-blueprint data from a project's build	arch-sites-autobp
@@ -383,6 +394,12 @@ pending	Auto-blueprint cache	caches
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end
+# FE11 begin
+pending	Sub-point drawing (GUI)	arch-term-layers
+# FE11 end
+# TR9 begin
+pending	Two builds of one tree	arch-gui-launch
+# TR9 end
 # FE10 begin
 pending	Terminal layout on the GUI's split views	arch-ui-views-layout
 pending	Sessions in points	sessions

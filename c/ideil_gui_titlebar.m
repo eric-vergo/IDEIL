@@ -74,13 +74,10 @@ LEAN_EXPORT lean_obj_res ideil_gui_title_inset(lean_obj_arg w) {
   ideil_gui_on_main(^{ if (g_on && !(g_win.styleMask & NSWindowStyleMaskFullScreen)) r = 80; });
   return lean_io_result_mk_ok(lean_box_uint32(r));
 }
-/* Whether the window is the key window (VS Code's inactive title bar colours when it is not). A
- * scripted run (IDEIL_GUI_SCRIPT) counts as focused, for deterministic shots, unless
- * IDEIL_GUI_UNFOCUSED=1 asks for the inactive look. */
+/* Whether the window is the key window (VS Code's inactive title bar colours when it is not; a
+ * scripted run's look is decided in Lean: IdeilGui.Raylib.windowFocused). */
 LEAN_EXPORT lean_obj_res ideil_gui_window_focused(lean_obj_arg w) {
-  __block int r = 1; const char *sc = getenv("IDEIL_GUI_SCRIPT"), *uf = getenv("IDEIL_GUI_UNFOCUSED");
-  if (uf && uf[0] == '1') return lean_io_result_mk_ok(lean_box(0));
-  if (sc && sc[0]) return lean_io_result_mk_ok(lean_box(1));
+  __block int r = 1;
   ideil_gui_on_main(^{ NSWindow *x = IDEIL_NSWINDOW(); if (x) r = x.isKeyWindow; });
   return lean_io_result_mk_ok(lean_box(r));
 }

@@ -1,0 +1,124 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+
+/-!
+# Test hooks, honoured by the test build only
+
+IDEiL's suites drive the real app through environment variables: a step script for the GUI, a
+file of injected input, a program that receives the URLs IDEiL opens, the terminal panel's shell,
+a screenshot and a timed close, and workspace trust switched off. In a shipped app those same
+variables would let any process of the user that can set the environment of a later launch
+(`launchctl setenv`) run a program of its choice whenever IDEiL opens a link, or drive the UI
+from a file. So IDEiL is built in two flavours from one tree:
+
+* the **product** (`ideil-product`, `ideil-gui-product`; what `scripts/bundle-app.sh` ships)
+  honours none of them: every `get` below is `none`, `trustOffAllowed` is false, and the
+  variables' names are not even in the binary;
+* the **test build** (`ideil`, `ideil-gui`: the executables every suite and harness runs) has
+  its root module call `Ideil.Rt.TestBuild.install` before anything else, which fills `table`
+  with the reads of the real variables. Its window and terminal titles then say "test mode"
+  whenever one of them is set (`titleMark`).
+
+A hook is a constructor of `Hook`; the variable it stands for is named in `Ideil.Rt.TestBuild`
+only, so a new hook is one constructor here and one line there, and exists in the test build
+only. The C side of the same split is the link: the product links `c/ideil_gui_nohooks.c` in
+place of the injection, background and page-query objects (`lakefile.lean`).
+
+## References
+
+* `docs/decisions/WP7-TR9-product-build.md`: the two flavours and the alternatives.
+* `docs/research/round7/SECURITY.md`, S-12.
+-/
+
+namespace Ideil.Rt.TestHooks
+
+/-- A test hook: an environment variable that only the test build reads. -/
+inductive Hook where
+  /-- A file of GUI steps (`IdeilGui.Script`). -/
+  | guiScript
+  /-- The built-in demonstration script (`1`). -/
+  | guiDemo
+  /-- One window PNG, written after `guiShotMs`. -/
+  | guiShot
+  /-- The delay of `guiShot` in milliseconds. -/
+  | guiShotMs
+  /-- The folder for a script's relative `shot` paths. -/
+  | guiShotDir
+  /-- `1`: shots hold the drawn canvas only. -/
+  | guiShotCanvas
+  /-- Close the window after this many milliseconds. -/
+  | guiQuitMs
+  /-- `1`: a scripted run's window is drawn inactive. -/
+  | guiUnfocused
+  /-- A file of input lines the app replays as its own events (read by the C side). -/
+  | guiInject
+  /-- `1` or `watch`: a never-active test instance (read by the C side). -/
+  | guiBackground
+  /-- The program that receives the URLs IDEiL opens, in place of the system's opener. -/
+  | openUrl
+  /-- The terminal panel's program. -/
+  | shell
+  /-- The terminal panel's arguments. -/
+  | shellArgs
+  /-- `dx,dy` in hundredths of a point: every canvas tile drawn that far off its place (the
+  sub-point golden). -/
+  | guiTileShift
+  /-- `1`: a sample of the sub-point ops in every frame's chrome (`IdeilGui.subPointSample`). -/
+  | guiSubptSample
+deriving BEq, Inhabited
+
+/-- Every hook, in declaration order. -/
+def Hook.all : Array Hook :=
+  #[.guiScript, .guiDemo, .guiShot, .guiShotMs, .guiShotDir, .guiShotCanvas, .guiQuitMs,
+    .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
+    .guiSubptSample]
+
+/-- What a build reads its hooks through: the value of each hook and the variable names to keep
+out of the terminal panel's environment. -/
+structure Table where
+  /-- The hook's value; `none` when it is not set. -/
+  read : Hook → IO (Option String)
+  /-- The variables of the hooks, which the terminal panel's shell does not inherit. -/
+  names : Array String
+
+/-- The table of this process: `none` in the product (no hook is read); set once, before
+anything else runs, by the test build's root (`Ideil.Rt.TestBuild.install`). -/
+initialize table : IO.Ref (Option Table) ← IO.mkRef none
+
+/-- Whether this process is the test build (a table is installed). -/
+def isTestBuild : IO Bool := return (← table.get).isSome
+
+/-- The value of hook `h`: always `none` in the product. -/
+def get (h : Hook) : IO (Option String) := do
+  match ← table.get with
+  | some t => t.read h
+  | none => return none
+
+/-- Whether hook `h` is `1`. -/
+def flag (h : Hook) : IO Bool := return (← get h) == some "1"
+
+/-- Hook `h` as a number, else `default` (unset, not a number, or the product). -/
+def nat (h : Hook) (default : Nat) : IO Nat := return ((← get h).bind String.toNat?).getD default
+
+/-- Whether `IDEIL_TRUST=off` (workspace trust switched off, every folder runs everything) is
+honoured: in the test build only. The product treats `off` as unset: the records in the settings
+folder decide. -/
+def trustOffAllowed : IO Bool := isTestBuild
+
+/-- The variables the terminal panel's shell must not inherit (none in the product, which reads
+none of them). -/
+def names : IO (Array String) := return ((← table.get).map (·.names)).getD #[]
+
+/-- Whether a test build has a hook set, or trust switched off: the run is a test, not a user's. -/
+def active : IO Bool := do
+  unless ← isTestBuild do return false
+  if (← IO.getEnv "IDEIL_TRUST") == some "off" then return true
+  Hook.all.anyM fun h => return (← get h).isSome
+
+/-- What a test build's window and terminal titles end with while `active`: ` — test mode`
+(else nothing). -/
+def titleMark : IO String := return if ← active then " — test mode" else ""
+
+end Ideil.Rt.TestHooks

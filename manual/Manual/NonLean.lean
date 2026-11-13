@@ -205,6 +205,28 @@ file := "GUI-shims-C-raylib"
   Defines `ideil_gui_push3`, `ideil_gui_mouse`, `ideil_gui_clipboard_get`,
   `ideil_gui_clipboard_set`, `ideil_gui_set_title`, `ideil_gui_set_cursor`, `ideil_gui_dpi_scale`.
 
+: `c/ideil_gui_pointer.c` (code)
+
+  The pointer now and the window's frame changes, for the hover that follows a window moved or
+  resized under a still pointer; through GLFW. Both builds. Why not Lean: C: GLFW's window and
+  cursor functions are C. Licence: Apache-2.0. Defines `ideil_gui_frame_changed`,
+  `ideil_gui_pointer_now`.
+
+: `c/ideil_gui_testhooks.c` (code)
+
+  A test hook of the C side, the test build only: whether a step script (`IDEIL_GUI_SCRIPT`) drives
+  the run. Why not Lean: C: `c/ideil_gui_input.c` asks it from C. Licence: Apache-2.0. Defines
+  `ideil_gui_scripted`.
+
+: `c/ideil_gui_nohooks.c` (code)
+
+  The product's inert stand-ins for the GUI's C test objects (injected input, background instances,
+  page queries, the size probe, the step-script flag), so IDEiL.app links none of them and reads
+  none of their variables. Why not Lean: C: they replace C and Objective-C entry points at the
+  link. Licence: Apache-2.0. Defines `ideil_gui_inject_start`, `ideil_gui_wheel_inject_start`,
+  `ideil_gui_event_point`, `ideil_gui_background`, `ideil_gui_live_mark`, `ideil_gui_scripted`,
+  `ideil_gui_webview_query`.
+
 : `c/ideil_gui_keys.c` (code)
 
   Keyboard hooks on GLFW (reachable because ideil-gui links raylib statically): raylib's char queue
@@ -237,10 +259,11 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_px.c` (code)
 
   Pixel chrome: a store of drawing ops in window points (Lean's `ChromeOp`): rectangles, lines, UI
-  text, icons, images and clip rectangles, replayed every frame. Why not Lean: C: raylib's
-  Rectangle, Vector2 and Color pass by value. Licence: Apache-2.0. Defines `ideil_gui_px_clear`,
-  `ideil_gui_px_op`, `ideil_gui_px_text`, `ideil_gui_px_image`, `meet`, `scissor`, `marker`,
-  `replay`, `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
+  text, icons, images and clip rectangles, and the sub-point ops in signed hundredths of a point
+  (rules, glyphs, canvas blocks, the next op moved), replayed every frame. Why not Lean: C:
+  raylib's Rectangle, Vector2 and Color pass by value. Licence: Apache-2.0. Defines
+  `ideil_gui_px_clear`, `ideil_gui_px_op`, `ideil_gui_px_text`, `ideil_gui_px_image`, `meet`,
+  `scissor`, `marker`, `replay`, `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
 
 : `c/ideil_gui_scale.c` (code)
 
@@ -307,10 +330,13 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_tiles.c` (code)
 
   The composed window: the canvas holds a uniform cell grid; the window shows it tile by tile, each
-  tile a block of cells (canvas pixels) drawn at a window point (Lean's `PxLayout.tiles`). Why not
-  Lean: C: raylib's DrawTexturePro and DrawRectangleV take structs by value. Licence: Apache-2.0.
-  Defines `ideil_gui_tiles`, `ideil_gui_blit`, `ideil_gui_cursor_pt`, `ideil_gui_cursor_px`,
-  `ideil_gui_set_window`.
+  tile a block of cells (canvas pixels) drawn at a window point (Lean's `PxLayout.tiles`); the
+  sub-point chrome ops (rules, glyphs of the CoreText atlas and its font-file faces, canvas blocks)
+  placed on device pixels; every tile moved by the test hook `IDEIL_GUI_TILE_SHIFT` (set from Lean,
+  test build only). Why not Lean: C: raylib's DrawTexturePro and DrawRectangleV take structs by
+  value. Licence: Apache-2.0. Defines `ideil_gui_tiles`, `ideil_gui_blit_at`,
+  `ideil_gui_tile_shift`, `ideil_gui_blit`, `ideil_gui_rule_sub`, `ideil_gui_glyph_sub`,
+  `ideil_gui_glyph_face`, `ideil_gui_cursor_pt`, `ideil_gui_cursor_px`, `ideil_gui_set_window`.
 
 : `c/ideil_gui_ui.c` (code)
 
@@ -384,10 +410,11 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/bundle-app.sh` (code)
 
-  Build `dist/IDEiL.app` (macOS, Apple Silicon): the raylib editor as a double-clickable app. Why
-  not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign, hdiutil, open and
-  cp to assemble a bundle, and must work before any IDEiL binary exists. Licence: Apache-2.0.
-  Defines `unstamped_pages`, `licence_problems`.
+  Build `dist/IDEiL.app` (macOS, Apple Silicon): the raylib editor as a double-clickable app; the
+  product by default, the test build (with the test hooks) in `dist/test`/ with --flavour test or
+  --test. Why not Lean: Shell, not Lean: it orchestrates lake, `install_name_tool`, codesign,
+  hdiutil, open and cp to assemble a bundle, and must work before any IDEiL binary exists. Licence:
+  Apache-2.0. Defines `unstamped_pages`, `licence_problems`.
 
 : `scripts/crashdump-check.sh` (code)
 
@@ -687,6 +714,17 @@ file := "Build-bundle-and-gate-scripts"
   Lean: a gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
   `code_lines`, `launchers`, `through`, `test_mains`, `main_ok`, `check`, `selftest`, `main`.
 
+: `scripts/product-check.sh` (code)
+
+  The product build honours no test hook (SECURITY S-12): `static` finds no hook variable's name,
+  no symbol of Ideil.Rt.TestBuild and none only the C test objects define in a product bundle or
+  binary (with a self-test on the test build); `launch` starts the product once under the GUI lock
+  with every hook set, expects none honoured, and quits it by its pid; `--control` runs the same on
+  a test bundle, hidden, and expects them honoured. Why not Lean: Shell, not Lean: it inspects
+  built binaries with strings and nm and launches the bundle as a black box. Licence: Apache-2.0.
+  Defines `hook_names`, `hook_sources`, `hook_symbols`, `check_binary`, `binaries_of`,
+  `static_check`, `static_selftest`, `launch_probe`.
+
 : `scripts/toolchain-suites-check.py` (code)
 
   Toolchain gate: no suite can pick up the toolchain `elan default` names: bare `lean` / `lake`
@@ -801,8 +839,9 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_ct.m` (code)
 
-  One glyph at a time through CoreText, for the UI and editor text atlas (`c/ideil_gui_uitext.c`).
-  Why not Lean: Objective-C: CoreText and NSFont have no Lean binding. Licence: Apache-2.0. Defines
+  One glyph at a time through CoreText, for the UI and editor text atlas (`c/ideil_gui_uitext.c`),
+  and for the glyph faces of the sub-point glyph op (font files 3 to 31). Why not Lean:
+  Objective-C: CoreText and NSFont have no Lean binding. Licence: Apache-2.0. Defines
   `ideil_ct_set_font`, `base`, `ideil_ct_glyph`, `ideil_ct_metrics`.
 
 : `c/ideil_gui_idle.m` (code)
@@ -831,10 +870,11 @@ file := "GUI-shims-Objective-C-AppKit-and-WebKit"
 
 : `c/ideil_gui_inject.m` (code)
 
-  The pointer seen by AppKit, and in-process test input. Why not Lean: Objective-C (ARC): NSEvent
-  and NSApp are AppKit API, and GLFW exposes neither the dispatched event nor an injection hook.
-  Licence: Apache-2.0. Defines `ideil_gui_event_point`, `ideil_gui_frame_changed`,
-  `ideil_gui_pointer_now`, `post1`, `where`, `follow`, `ideil_gui_inject_start`.
+  In-process test input (the test build only): the `tap` lines of `IDEIL_GUI_INJECT` posted into
+  the app's own event queue, and the point of the dispatched mouse event they bring. Why not Lean:
+  Objective-C (ARC): NSEvent and NSApp are AppKit API, and GLFW exposes neither the dispatched
+  event nor an injection hook. Licence: Apache-2.0. Defines `ideil_gui_event_point`, `post1`,
+  `where`, `follow`, `ideil_gui_inject_start`.
 
 : `c/ideil_gui_inject2.m` (code)
 
@@ -1323,7 +1363,8 @@ file := "Test-suites-and-harness"
   `supervised/external` output directly (supervised is the embedded engine in an
   `ideil-engine --serve` worker, so it must agree everywhere). Why not Lean: Shell, not Lean: it is
   the suite runner around the built `ideil-engine` binary and diff. Licence: Apache-2.0. Defines
-  `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`.
+  `lane`, `norm`, `check`, `run_one`, `expect_line`, `expect_proj`, `feature_flag`, `suite_rows`,
+  `probe_lane`.
 
 : `tests/build/local_headers.sh` (code)
 
@@ -1387,7 +1428,7 @@ file := "Test-suites-and-harness"
   The golden-image comparison of the chrome's stable states (`scripts/gui-regress.sh`;
   `docs/QA-GUI.md` "Golden images"). Why not Lean: Shell, not Lean: it runs the built app from
   outside and compares pictures with the Python probes. Licence: Apache-2.0. Defines `base`, `run`,
-  `math`, `cmp1`.
+  `math`, `half`, `cmp1`.
 
 : `tests/gui/golden_cmp.py` (code)
 

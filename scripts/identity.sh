@@ -21,9 +21,11 @@
 #   Lean       the version in lean-toolchain (`leanprover/lean4:v4.35.0` → `4.35.0`)
 #   date       the build date, UTC, from SOURCE_DATE_EPOCH when set, else today (date only)
 # The shipped source (`source`): the tracked and the untracked, not ignored files among the Lean
-# sources of Ideil/ and IdeilGui/, the roots (Ideil.lean, IdeilGui.lean, Main.lean,
-# EngineMain.lean), lakefile.lean, lean-toolchain, lake-manifest.json, LICENSE, and the C and
-# Objective-C under c/ and mac/ (*.c, *.m, *.h); not the tests, the docs or the manual. MANIFEST is
+# sources of Ideil/ and IdeilGui/, the roots (Ideil.lean, IdeilGui.lean, Main.lean, ProductMain.lean,
+# EngineMain.lean), lakefile.lean, lean-toolchain, lake-manifest.json, LICENSE, the C and
+# Objective-C under c/ and mac/ (*.c, *.m, *.h), and the proofs package (proofs/: its Lean files,
+# lakefile, toolchain and manifest, which the manual's "Proved Properties" chapter links into); not
+# the tests, the docs or the manual. MANIFEST is
 # `# identity: <ID>`, then one `<sha256>  <bytes>  <path>` line per file, sorted by path.
 # The slot (`stamp`, `read`): Ideil.identitySlot, the marker `@ideil-identity@` and 240 bytes of
 # `#`, compiled into every IDEiL executable exactly once; `stamp` overwrites those bytes in place
@@ -42,9 +44,10 @@ usage() { sed -n '6,15p' "$0" >&2; exit 2; }
 
 # shipped_files: the shipped source's paths, one per line, sorted (see the header)
 shipped_files() {
-  git ls-files --cached --others --exclude-standard -- Ideil.lean IdeilGui.lean Main.lean EngineMain.lean \
-    lakefile.lean lean-toolchain lake-manifest.json LICENSE 'Ideil/**.lean' 'IdeilGui/**.lean' \
+  git ls-files --cached --others --exclude-standard -- Ideil.lean IdeilGui.lean Main.lean ProductMain.lean \
+    EngineMain.lean lakefile.lean lean-toolchain lake-manifest.json LICENSE 'Ideil/**.lean' 'IdeilGui/**.lean' \
     'c/*.c' 'c/*.m' 'c/*.h' 'mac/*.c' 'mac/*.m' 'mac/*.h' \
+    'proofs/*.lean' 'proofs/**.lean' proofs/lean-toolchain proofs/lake-manifest.json \
     | while read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | LC_ALL=C sort -u
 }
 

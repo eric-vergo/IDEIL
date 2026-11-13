@@ -46,9 +46,11 @@ int ideil_gui_hook_mouse(void); int ideil_gui_mouse_hooked(void);
 lean_object *ideil_gui_drain_wheel(lean_object *a, uint32_t m, uint32_t x, uint32_t y);
 lean_object *ideil_gui_push3(lean_object *a, uint32_t hdr, uint32_t x, uint32_t y);
 void ideil_gui_wheel_inject_start(void);
-/* c/ideil_gui_inject.m, main thread: the window's frame changed since the last call;
+/* c/ideil_gui_pointer.c, main thread: the window's frame changed since the last call;
  * the pointer now (content points from the top-left): 1 inside the content, 0 outside */
 int ideil_gui_frame_changed(void); int ideil_gui_pointer_now(double *x, double *y);
+/* c/ideil_gui_testhooks.c (the product: c/ideil_gui_nohooks.c): 1 when a step script drives the run */
+int ideil_gui_scripted(void);
 lean_object *ideil_gui_drain_edges(lean_object *a, float k, uint32_t *seen);
 void ideil_gui_inject_start(void);  /* c/ideil_gui_inject.m */
 /* Live resize: c/ideil_gui.c's compose; c/ideil_gui_live.m's poll flag, the resize hook,
@@ -67,6 +69,9 @@ int ideil_gui_icon_draw(int cp, float x, float y, int size, Color c, float kp);
 void ideil_gui_image_px(const char *path, Rectangle r);  /* c/ideil_gui_image.c, chrome op 9 */
 /* c/ideil_gui_tiles.c (the canvas tile by tile, the cursor at a point); _px.c's under layer */
 void ideil_gui_blit(float k); void ideil_gui_cursor_px(float k); void ideil_gui_replay_px_under(float k);
+void ideil_gui_blit_at(int col, int row, int cols, int rows, float x, float y, float k);  /* the sub-point ops */
+void ideil_gui_rule_sub(float x, float y, float w, float h, Color c, float kp);
+void ideil_gui_glyph_sub(int cp, float x, float y, float size, int face, int mirror, Color c, float kp);
 /* c/ideil_gui_shape.c (anti-aliased rounded rectangles) */
 void ideil_gui_shape(Rectangle r, float rad, float thick, Color c, float kp); void ideil_gui_shape_unload(void);
 void ideil_gui_batch_init(void);  /* rlgl's multi-buffered batch */

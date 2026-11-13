@@ -100,8 +100,10 @@ take the editor down with it.
 
 {api}`Ideil.Project.Engines` puts these together to create an engine for a file
 ({ref "arch-engine-tool"}[The `ideil-engine` Tool]): the external engine runs in the workspace root
-with the project's `lean`; the embedded and supervised engines get the search path, the dynamic
-libraries and the source roots as arguments, so the worker never runs Lake itself.
+with the project's `lean` on the workspace's route ({name}`Ideil.Project.route`: lean-beam's plugin
+from Lean 4.36, the plain server on older toolchains) and Lake's search paths; the embedded and
+supervised engines get the search path, the dynamic libraries and the source roots as arguments,
+so the worker never runs Lake itself.
 
 # Builds
 %%%

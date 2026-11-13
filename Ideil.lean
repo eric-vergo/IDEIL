@@ -7,6 +7,7 @@ import Ideil.Lang.Lex
 import Ideil.Lang.AbbrevTable
 import Ideil.Edit.Abbrev
 import Ideil.UI.App
+import Ideil.UI.Scene
 import Ideil.Engine
 import Ideil.Engine.Embedded.Requests
 import Ideil.Engine.Embedded.Goals

@@ -9,7 +9,7 @@
 # Steps, each timed: environment check (elan, Lean 4.35.0, node, python deps, raylib),
 # `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
 # scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
-# (dist/IDEiL.app opened on a file twice; it must also ship the supervised engine's worker
+# (the test bundle dist/test/IDEiL.app opened on a file twice; it must also ship the supervised engine's worker
 # `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
 #
@@ -168,10 +168,10 @@ TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights
 TAIL=8 KEY='^pacing: (OK|FAIL)' step "live-resize (8 zones, pacing)" "$LOG/live-resize.log" "${lock[@]}" bash tests/gui/a4_live_check.sh 8
 # E4b: the supervised engine (the default) needs its worker inside the bundle
 section "bundle ships ideil-engine"
-if [ -x dist/IDEiL.app/Contents/MacOS/ideil-engine ] && [ "$bundled" = 1 ]; then
+if [ -x dist/test/IDEiL.app/Contents/MacOS/ideil-engine ] && [ "$bundled" = 1 ]; then
   record "bundle ships ideil-engine" PASS 0 "Contents/MacOS/ideil-engine"
 else
-  record "bundle ships ideil-engine" FAIL 0 "no worker in dist/IDEiL.app/Contents/MacOS (or its test failed)"
+  record "bundle ships ideil-engine" FAIL 0 "no worker in dist/test/IDEiL.app/Contents/MacOS (or its test failed)"
 fi
 
 fi  # locked

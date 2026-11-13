@@ -3,14 +3,20 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The whole acceptance of a package for this checkout, in the fastest valid order (round 6 X3,
 # docs/decisions/WP6-X3-parallel-tests.md); what agents run before handing a package back:
-#   1. build: every target once (lake build --wfail, the three test executables, ideil-gui, ideil-engine);
+# Two builds of one tree (docs/decisions/WP7-TR9-product-build.md): every suite runs on the test build
+# (ideil, ideil-gui, the test bundle dist/test/IDEiL.app), which honours the test hooks; the product
+# (ideil-product, ideil-gui-product, dist/IDEiL.app) is checked statically and with one launch.
+#   1. build: every target once (lake build --wfail, the three test executables, ideil-gui, ideil-engine,
+#      the product's ideil-product and ideil-gui-product);
 #   2. lock-free, all at once (scripts/par.py): qa.sh (all stages but pty and docs), the pty suite
-#      (tests/pty/run_par.py), the engine suite (tests/engine/run.sh), docs-build + the bundle's assembly,
-#      gui-smoke and gui-regress (background GUI instances: never active, off-screen), mac-smoke's
+#      (tests/pty/run_par.py), the engine suite (tests/engine/run.sh), docs-build + the assembly of both
+#      bundles, gui-smoke and gui-regress (background GUI instances: never active, off-screen), mac-smoke's
 #      lock-free part (environment, TUI, mathlib-check);
 #   2b. the parity gate (scripts/parity.sh, after the lock-free checks: their load is not in its figures);
+#      product-static: the product bundle holds no test hook (scripts/product-check.sh static);
 #   3. the short locked tail under the GUI lock /tmp/ideil-gui.lock (scripts/gui-lock.sh): bundle-app's
-#      two launches, mac-menu-check, mac-smoke's locked part (lights-check; gui-smoke and the bundle test
+#      two launches of the test bundle, product-launch (the product with every hook set: none honoured,
+#      quit by pid), mac-menu-check, mac-smoke's locked part (lights-check; gui-smoke and the bundle test
 #      are reused from 2), idle-cpu: the checks that activate an app or need its visible window;
 #   4. the crash-dump check of the whole run, and the home guard (scripts/home_guard.py): the real
 #      ~/.config/ideil and ~/Library/*/*ideil* must be exactly as before the run (names, sizes, mtimes,
@@ -23,7 +29,8 @@
 # binaries) is not run again: its row says `PASS (reused <time>)`; --force runs everything.
 # Usage: bash scripts/accept.sh [--force] [--serial] [--no-mac] [--no-engine] [--only CHECK,...]
 #   --serial  every check one after the other, each suite serial (the run before X3, for debugging)
-#   --no-mac  leave out the bundle, mac-menu-check, mac-smoke and idle-cpu (non-GUI packages)
+#   --no-mac  leave out the bundles, the product checks, mac-menu-check, mac-smoke and idle-cpu (non-GUI
+#             packages)
 #   --no-engine  leave out tests/engine/run.sh
 #   --only    run just these checks (names as in the table)
 # Environment: IDEIL_TEST_JOBS (workers per suite; default min(8, cores / 3)), IDEIL_MATHLIB_DIR (default
@@ -44,7 +51,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --force) force=1 ;; --serial) serial=1 ;; --no-mac) mac=0 ;; --no-engine) engine=0 ;;
     --only) only=",$2,"; shift ;;
-    -h|--help) sed -n '5,29p' "$0"; exit 0 ;;
+    -h|--help) sed -n '5,36p' "$0"; exit 0 ;;
     *) echo "accept: unknown argument $1 (--help)" >&2; exit 2 ;;
   esac
   shift
@@ -67,7 +74,7 @@ row() { NAMES+=("$1"); RES+=("$2"); SECS+=("$3"); NOTE+=("$4"); LOGS+=("$5"); T_
 # want <check>: succeed when the check is part of this run (--only, --no-mac, --no-engine).
 want() {
   [ -n "$only" ] && { case "$only" in *",$1,"*) ;; *) return 1 ;; esac; }
-  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|parity) [ "$mac" = 1 ] ;; *) return 0 ;; esac
+  case "$1" in engine) [ "$engine" = 1 ] ;; bundle|bundle-test|menu-check|mac-free|mac-locked|idle-cpu|parity|product-static|product-launch) [ "$mac" = 1 ] ;; *) return 0 ;; esac
 }
 # reused <check>: succeed (and add its row) when <check> passed on this tree state and --force is off.
 reused() {
@@ -87,6 +94,7 @@ summary() {
     trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;  # TR8
     parity) pat='^parity( gate)?: (PASS|FAIL)' ;;  # FE2
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
+    product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|links the)' ;;  # TR9
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
 }
@@ -100,7 +108,7 @@ watchnote() {
 
 # ------------------------------------------------------------------ 1. build
 ta=$(now)
-if lake build --wfail >"$L/build.log" 2>&1 && lake build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test >>"$L/build.log" 2>&1; then
+if lake build --wfail >"$L/build.log" 2>&1 && lake build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product >>"$L/build.log" 2>&1; then
   row build PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary build "$L/build.log")" "$L/build.log" "$ta" "$(now)"; built=1
 else
   row build FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(grep -m3 -E 'error' "$L/build.log" | tr '\n' ' ' | cut -c1-150)" "$L/build.log" "$ta" "$(now)"; built=0
@@ -117,7 +125,8 @@ if [ "$built" = 1 ]; then
   if [ "$serial" = 1 ]; then job pty "python3 -m unittest discover -s tests/pty -v"
   else job pty "python3 tests/pty/run_par.py --log-dir $(printf %q "$L/pty")"; fi
   job engine "bash tests/engine/run.sh$ser"
-  if [ "$mac" = 1 ]; then job docs-bundle "bash scripts/docs-build.sh && bash scripts/bundle-app.sh"
+  # the product bundle (dist/) and the test bundle (dist/test/), which the bundle test and the menu check use
+  if [ "$mac" = 1 ]; then job docs-bundle "bash scripts/docs-build.sh && bash scripts/bundle-app.sh && bash scripts/bundle-app.sh --flavour test"
   else job docs-bundle "bash scripts/docs-build.sh"; fi
   job gui-smoke "bash scripts/gui-smoke.sh $(printf %q "$L/gui-smoke")$ser"
   job gui-regress "bash scripts/gui-regress.sh $(printf %q "$L/gui-regress") --no-idle$ser"
@@ -178,6 +187,20 @@ fi
 # the bundle test and mac-smoke's locked part need a bundle of this tree: assembled above, or reused
 for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = docs-bundle ] && [ "${RES[$i]}" = FAIL ] && bundle_bad=1; done
 
+# TR9 begin: the product bundle holds no test hook: no hook variable's name in its binaries, no symbol of the
+# test build's Lean module or of the C test objects (scripts/product-check.sh static, with its self-test on the
+# test build); its launch is in the locked tail (product-launch)
+if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ] && want product-static && ! reused product-static; then
+  ta=$(now)
+  if { bash scripts/product-check.sh static --selftest && bash scripts/product-check.sh static dist/IDEiL.app dist/ideil; } >"$L/product-static.log" 2>&1; then
+    row product-static PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary product-static "$L/product-static.log")" "$L/product-static.log" "$ta" "$(now)"
+    IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-product-static "$L/product-static.log"
+  else
+    row product-static FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(summary product-static "$L/product-static.log")" "$L/product-static.log" "$ta" "$(now)"
+  fi
+fi
+# TR9 end
+
 # TR5 begin: the suites under a scratch ELAN_HOME whose default is another toolchain than the checkout's
 # (scripts/elan-default-check.sh: qa.sh --quick, which runs the pty suite, and the engine suite; the real
 # ELAN_HOME only read). After the lock-free checks and alone: it runs the same suites in this checkout (their
@@ -198,8 +221,11 @@ TL="$L/tail"; mkdir -p "$TL"; TJ="$TL/jobs.tsv"; : >"$TJ"; tail=()
 # tjob <check> <cmd>: queue a check of the locked tail.
 tjob() { want "$1" || return 0; reused "$1" && return 0; printf '%s\tcd %q && %s\n' "$1" "$root" "$2" >>"$TJ"; tail+=("$1"); }
 if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ]; then
-  tjob bundle-test "bash scripts/bundle-app.sh --test-only"
-  tjob menu-check "bash scripts/mac-menu-check.sh dist/IDEiL.app $(printf %q "$L/menu-shots")"
+  tjob bundle-test "bash scripts/bundle-app.sh --test-only"  # the test bundle, dist/test/IDEiL.app
+  # TR9 begin: the product with every test hook set in its environment: none honoured; quit by its pid
+  tjob product-launch "bash scripts/product-check.sh launch dist/IDEiL.app"
+  # TR9 end
+  tjob menu-check "bash scripts/mac-menu-check.sh dist/test/IDEiL.app $(printf %q "$L/menu-shots")"
   # mac-smoke's gui-smoke and bundle test are this run's (phase 2 above, the tail's bundle-test before it)
   given=""; for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = gui-smoke ] && given="MAC_SMOKE_GIVEN_gui_smoke=$(printf %q "${RES[$i]} ${LOGS[$i]}") "; done
   bl="$L/tail/bundle-test.log"; bt="if grep -q 'worker: PASS' $(printf %q "$bl"); then bt=PASS; else bt=FAIL; fi;"

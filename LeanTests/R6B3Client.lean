@@ -439,6 +439,7 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
   check "engine client: external label names the pid"
     (st.label.startsWith "lean --server (pid " && (pidOf st.label).isSome) st.label
   let (g, ms) ← timed (eng.goalsAt ⟨0, 0⟩)
+  -- the timeout re-sends the document (a killed file worker leaves the server silent)
   check "engine client: external goal request times out after the goal timeout"
     (g.isNone && ms ≥ 280 && ms < 3000) s!"{ms} ms"
   let (_, ms) ← timed eng.shutdown
@@ -447,7 +448,7 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
   check "engine client: external messages, ids and their order"
     (lines == ["initialize 0", "initialized", "textDocument/didOpen",
       "textDocument/waitForDiagnostics 1", "response r1 null", "$/lean/plainGoal \
-            2", "$/cancelRequest",
+            2", "$/cancelRequest", "textDocument/didChange",
       "shutdown 3", "exit", "bye"]) s!"{lines}"
   check "engine client: external orderly shutdown needs no kill" (ms < 1500) s!"{ms} ms"
   -- a server that ignores `exit`: killed once the exit wait is over
@@ -471,8 +472,8 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
      !st.busy) s!"{st.lastError}"
   eng3.openDoc doc "theorem t : True := trivial\n"
   let (g, ms) ← timed (eng3.goalsAt ⟨0, 0⟩)
-  check "engine client: external request to a dead server waits for its timeout"
-    (g.isNone && ms ≥ 280) s!"{ms} ms"
+  check "engine client: external request to a dead server answers at once"
+    (g.isNone && ms < 280) s!"{ms} ms"
   eng3.shutdown
 
 /-! ## Supervised (the worker) -/

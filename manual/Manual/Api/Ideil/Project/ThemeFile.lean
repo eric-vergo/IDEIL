@@ -23,6 +23,13 @@ shortTitle := "Project.ThemeFile"
 
 {apiModule Ideil.Project.ThemeFile}
 
+# Types
+%%%
+tag := "api-Ideil.Project.ThemeFile-types"
+%%%
+
+{apiDecl Ideil.Project.ThemeFile.Contents}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.ThemeFile-defs"
@@ -38,7 +45,31 @@ tag := "api-Ideil.Project.ThemeFile-defs"
 
 {apiDecl Ideil.Project.ThemeFile.path}
 
+{apiDecl Ideil.Project.ThemeFile.maxRecipeLine}
+
+{apiDecl Ideil.Project.ThemeFile.maxRecipeLines}
+
+{apiDecl Ideil.Project.ThemeFile.maxName}
+
+{apiDecl Ideil.Project.ThemeFile.hostileChar}
+
+{apiDecl Ideil.Project.ThemeFile.cleanName}
+
+{apiDecl Ideil.Project.ThemeFile.cleanRecipe}
+
+{apiDecl Ideil.Project.ThemeFile.recipeOf}
+
+{apiDecl Ideil.Project.ThemeFile.reconcile}
+
+{apiDecl Ideil.Project.ThemeFile.scan}
+
+{apiDecl Ideil.Project.ThemeFile.ofText}
+
+{apiDecl Ideil.Project.ThemeFile.toText}
+
 {apiDecl Ideil.Project.ThemeFile.read?}
+
+{apiDecl Ideil.Project.ThemeFile.readContents?}
 
 {apiDecl Ideil.Project.ThemeFile.badLinesReport}
 
@@ -46,6 +77,12 @@ tag := "api-Ideil.Project.ThemeFile-defs"
 
 {apiDecl Ideil.Project.ThemeFile.load}
 
+{apiDecl Ideil.Project.ThemeFile.loadContents}
+
+{apiDecl Ideil.Project.ThemeFile.saveWith}
+
 {apiDecl Ideil.Project.ThemeFile.save}
+
+{apiDecl Ideil.Project.ThemeFile.saveRecipe}
 
 {apiDecl Ideil.Project.ThemeFile.saveHome}

@@ -19,6 +19,7 @@ import Ideil.Engine.Embedded.Spans
 import Ideil.Engine.Embedded.GoalHover
 import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.External
+import Ideil.Engine.Beam
 import Ideil.Engine.Supervised
 import Ideil.Engine.Pool
 import Ideil.Engine.Worker
@@ -53,9 +54,10 @@ only. The three differ in where Lean runs:
   protocol. The same answers as embedded, but its memory can be reclaimed by ending the process.
   This is IDEiL's default.
 
-: External ({api}`Ideil.Engine.External`)
+: External ({api}`Ideil.Engine.External`, {api}`Ideil.Engine.Beam`)
 
-  The toolchain's own language server, `lean --server`, driven over LSP. It implements only
+  The project toolchain's own language server, `lean --server`, driven over LSP as VS Code drives
+  it: with lean-beam's plugin from Lean 4.36 on, plain on older toolchains. It implements
   diagnostics, goals and the outline today, but it runs any toolchain, so it is the engine for
   projects on a Lean version other than IDEiL's.
 
@@ -376,8 +378,12 @@ sampled by its watchdog (`Engine.memoryMb`), the engine label's tail becomes
 `(pid N, K workers) rss=TM` with the total of all workers, and the item's hover (and the command
 *Lean: Show Engine Workers*) lists each worker's file and size, parked ones marked.
 
-The embedded engine stays outside the pool (one per process: the search path is process-global),
-and so does the external one (re-pointed at each file of its workspace).
+The embedded engine stays outside the pool (one per process: the search path is process-global).
+The external engine is one member per project (its key is the workspace root): Lean's server keeps
+a worker per open file itself, so the member is re-pointed at each document of its project, a
+document it already holds is shown again without being elaborated, and a document is closed on the
+server (`Engine.closeDoc`, its worker ends) when its last tab closes; the member is shut down with
+the project's last tab ({name}`Ideil.Engine.Pool.covers`).
 
 When a document's worker dies, its supervised engine is restarted for that document only. The
 document keeps the diagnostics it showed, the engine label says `stale`, and the message line says
@@ -389,25 +395,62 @@ them. The same holds when the watchdog replaces a worker.
 tag := "arch-engine-external"
 %%%
 
-The external engine drives `lean --server` over standard input and output, as `Lean.Lsp.Ipc` does,
-but with a background reader, so the UI thread never waits on the pipe. On spawn it sends
-`initialize` (without widgets) and `initialized`; the document goes out as `didOpen` and full-text
-`didChange`; `publishDiagnostics` and `$/lean/fileProgress` are folded into the state `status` and
-`diagnostics` read; `waitIdle` is `textDocument/waitForDiagnostics`; goals are
-`$/lean/plainGoal`, falling back to `$/lean/plainTermGoal`; the outline is
-`textDocument/documentSymbol`. A request that times out is cancelled with `$/cancelRequest`.
+The external engine is IDEiL's LSP client for Lean's own language server, the way VS Code's Lean
+extension talks to it. It drives `lean --server` over standard input and output, as `Lean.Lsp.Ipc`
+does, but with a background reader, so the UI thread never waits on the pipe.
+
+Which server it starts is the workspace's *route* ({name}`Ideil.Project.route`), from the project's
+`lean-toolchain`:
+
+* IDEiL's 4.35.0 (route `own`): IDEiL's engines by default; the external engine runs
+  `lean --server`.
+* No toolchain named (`own`): IDEiL's own `lean`, by full path, never elan's default.
+* 4.36 or newer, with lean-beam's plugin in the toolchain (`beam`): that toolchain's
+  `lean --server --plugin=…/libbeam_Beam_LSP.dylib -Dexperimental.module=true`.
+* Any other installed toolchain (`plain`): that toolchain's `lean --server`.
+* A toolchain that is not installed (`missing`): IDEiL's own `lean`, with a warning.
+
+On the `beam` and `plain` routes the server starts by full path in the project root with Lake's
+search paths (`LEAN_PATH`, `LEAN_SRC_PATH` from one `lake env printenv`), as `lake serve` gives them
+to the server under VS Code; its file workers run `lake setup-file` themselves. Every start goes
+through `Ideil.Rt.IO.spawn` (the crash-port reset of IDEiL's children) and through the engine
+bridge's single start path, so a folder in restricted mode starts no server: the server runs the
+project's code, and Beam's `$/lean/runAt` runs any Lean, IO included.
+
+The two routes share all of the client. On spawn it sends `initialize` (without widgets) and
+`initialized`, and answers the server's own requests (`client/registerCapability`,
+`workspace/*/refresh`) with `null` — those that arrive before `initialized` is sent right after
+it, since an older server reads nothing else first. Documents go out as `didOpen` and full-text
+`didChange`; the server keeps a worker per open document, so the engine keeps several open and
+`openDoc` of one it holds only makes it current again; `closeDoc` closes one. `publishDiagnostics`
+and `$/lean/fileProgress` are folded into each document's state, which `status` and `diagnostics`
+read for the current one; `waitIdle` is `textDocument/waitForDiagnostics` (`{uri, version}`);
+goals are `$/lean/plainGoal`, falling back to `$/lean/plainTermGoal`, and on the Beam route also
+structured, from Beam's `$/lean/goalsPrev`; the outline is `textDocument/documentSymbol`.
+
+Every request has a deadline ({name}`Ideil.Engine.External.call`): when it passes the request is
+cancelled with `$/cancelRequest`. The server's error answers keep their LSP code: an answer saying
+the document changed meanwhile (`contentModified`) is retried once on the current version. A file
+worker that is killed leaves the server silent — no error, no notification, its requests never
+answered — so a goal request that reaches its deadline re-sends its document as a new version with
+the same text, and the server starts a new worker for it. A server that exits is reported through
+`status.lastError`, its pending requests fail at once, and `restart` starts a new one. Versions on
+the wire are the engine's own counter, so such a re-send never collides with the editor's next
+version.
+
+Further requests are added as functions over the engine's state that build their parameters with
+{name}`Ideil.Engine.External.docPosParams` and send them with
+{name}`Ideil.Engine.External.callDoc`, and as fields of the record
+{name}`Ideil.Engine.External.engineOf` returns, as {name}`Ideil.Engine.Beam.extend` adds Beam's
+goals.
 
 Two details make it hold up on large files. The server's positions are UTF-16 and refer to the
-version they were computed for, so the engine keeps the texts of the last few versions and converts
-each late message against its own version's text. And the server sends a progress notification for
-every command it elaborates — thousands a second on a long file of short declarations — so the
-reader recognises a progress message from its bytes without parsing the JSON and drops busy ones
-that arrive within 100 ms of the last one it handled, while always reading the final one.
-
-For a project on another toolchain the engine runs that toolchain's `lean` by full path
-({ref "arch-project-workspace"}[Workspaces and Lake]); the server's own file worker then runs
-`lake setup-file`. It is the only engine that can, since the embedded and supervised engines can
-load only `.olean` files of IDEiL's own Lean version.
+version they were computed for, so each document keeps the texts of its last few versions and each
+late message is converted against its own version's text. And the server sends a progress
+notification for every command it elaborates — thousands a second on a long file of short
+declarations — so the reader recognises a progress message from its bytes without parsing the JSON
+and drops busy ones that arrive within 100 ms of the last one it handled, while always reading the
+final one.
 
 # The Shared Client Core
 %%%
@@ -422,7 +465,9 @@ document state).
 
   {name}`Ideil.Engine.Client.lspFrame` and {name}`Ideil.Engine.Client.readLspBody`
   (`Content-Length` framing, the body returned as bytes so the caller can look at it before
-  parsing), and {name}`Ideil.Engine.Client.lineFrame` (one line per message).
+  parsing; a body over 256 MiB is refused before it is read, a stream that ends inside a header
+  ends the reading), {name}`Ideil.Engine.Client.FrameReader` (the buffered reader of a pipe, header
+  lines capped at 64 KiB), and {name}`Ideil.Engine.Client.lineFrame` (one line per message).
 
 : Requests
 
@@ -446,10 +491,9 @@ shared is an `IO.Ref` or behind the write lock, and nothing blocks except `await
 exit and `stop`, each bounded by a deadline. Generations make replacement safe: the output of an
 older child is ignored, and an orderly shutdown detaches the child first, so its expected end is
 not reported as a crash. The engines differ only where the module leaves them a parameter: how ids
-look on the wire, whether a request to a dead child is refused at once (the worker's) or sent into
-nothing and timed out (the server's), what a timed-out request does (`$/cancelRequest` for the
-server; nothing for the worker, which has no cancellation), how the kill is sent, and the texts of
-the exit report.
+look on the wire, what a timed-out request does (`$/cancelRequest` for the server, and a re-sent
+document; nothing for the worker, which has no cancellation), how the kill is sent, and the texts
+of the exit report. A request to a dead child is refused at once by both.
 
 ```lean (name := engineClientEx)
 open Ideil.Engine.Client in
@@ -505,7 +549,15 @@ it and none again within the gap; a runaway `#eval` deleted by an update is stop
 the worker. `ideil-engine-test` (`LeanTests/Engine.lean`) covers the pure pieces that need `Lean.*`:
 message tags, declaration classification, the protocol's JSON round trips, `WireTokens`,
 `importKey`, goal spans, and the watchdog's decisions. `LeanTests/R6B3Client.lean` tests the client
-core and what each out-of-process engine puts on the wire against scripted fake children. The
+core and what each out-of-process engine puts on the wire against scripted fake children.
+`LeanTests/ExternalEngine.lean` checks the external engine's routing table, framing, Beam's
+structured goals, the handshake order and the documents it keeps open against a fake server, and
+that a restricted folder starts no server; the engine suite's lanes `beam436`, `oldtclsp` and
+`oldtc48` run `ideil-engine-test --external-suite` (`LeanTests/ExternalProbe.lean`) against the
+real servers of Lean 4.36 with Beam, 4.34.1 and 4.8.0: diagnostics, goals at a position, a killed
+file worker (the request ends at its deadline, the document is re-sent and checked again), the
+server killed and restarted, and shutdown; `--external-pool` drives the bridge with one server for
+two files of a project. The
 `LeanTests/DocumentPool.lean` checks the pool's decisions and drives the bridge with real workers
 on two files: the first file's worker is kept and parked while the second is shown, Back reaches
 it within a second without elaborating again, closing a tab stops its worker, and a killed worker's
@@ -552,9 +604,10 @@ tag := "arch-engine-modules"
 
   The engines kept for the open documents, their levels and their memory.
 
-: {api}`Ideil.Engine.External`, {api}`Ideil.Engine.Client`
+: {api}`Ideil.Engine.External`, {api}`Ideil.Engine.Beam`, {api}`Ideil.Engine.Client`
 
-  The `lean --server` engine; the client core both out-of-process engines share.
+  The LSP engine over Lean's server, with lean-beam's plugin and its requests; the client core
+  both out-of-process engines share.
 
 : {api}`EngineMain`
 

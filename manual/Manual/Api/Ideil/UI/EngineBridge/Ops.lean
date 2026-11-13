@@ -41,6 +41,8 @@ tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 
 {apiDecl Ideil.UI.EngineBridge.docKey}
 
+{apiDecl Ideil.UI.EngineBridge.poolRoot}
+
 {apiDecl Ideil.UI.EngineBridge.noteText}
 
 {apiDecl Ideil.UI.EngineBridge.detach}

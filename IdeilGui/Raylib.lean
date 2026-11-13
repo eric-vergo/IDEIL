@@ -10,6 +10,7 @@ import Ideil.Term.Ansi
 import IdeilGui.Palette
 import IdeilGui.Probe
 import Ideil.Core.Path
+import Ideil.Rt.TestHooks
 
 /-!
 # The raylib backend
@@ -164,8 +165,18 @@ The chrome is a store of drawing ops in window points, replayed over every frame
 = x y w h, `e` the corner radius), 1 its outline (`f` the thickness), 2 a line from (`a`, `b`) to
 (`c`, `d`) `e` thick, 4 Codicon `s` at (`a`, `b`) `c` points square, 5 clip to `a b c d`, 6 the
 clip removed, 7 the place of the cell tiles among the ops, 8 a soft shadow (`e` radius, `f`
-blur). Points throughout. Main thread. -/
+blur), all in points; in hundredths of a point, each word a signed 32-bit number (`subWord`): 10 a
+rule (`a b c d`), 11 the glyph of code point `s` with its baseline origin at (`a`, `b`), em `c`,
+face `d`, mirrored when `e` is 1, 12 the canvas cells (`a`, `b`, `c`, `d`) at (`e`, `f`), 13 the
+next op moved by (`a`, `b`). Main thread. -/
 @[extern "ideil_gui_px_op"] opaque rlPxOp (kind a b c d e f color s : UInt32) : IO Unit
+/-- Makes glyph face `face` (3 to 31) the font file at `path`, `""`: none (`c/ideil_gui_subpt.c`).
+Main thread. -/
+@[extern "ideil_gui_glyph_face"] opaque rlGlyphFace (face : UInt32) (path : @& String) : IO Unit
+/-- Every canvas tile of `rlTiles` drawn moved by (`dx`, `dy`) hundredths of a point, signed
+words as `subWord` packs them (the test hook `guiTileShift`; `c/ideil_gui_tiles.c`). Sets C state
+only. -/
+@[extern "ideil_gui_tile_shift"] opaque rlTileShift (dx dy : UInt32) : IO Unit
 /-- Appends a text op: `text` in the UI font at (`x`, `y`) points (the line box's top-left), em
 `size` points, `weight` (≥ 600 bold). Main thread. -/
 @[extern "ideil_gui_px_text"]
@@ -341,9 +352,16 @@ bar or in full screen (`c/ideil_gui_titlebar.m`). Main thread. -/
 /-- IDEiL's controls in the title row (x y w h points per rectangle): a press there is IDEiL's, a
 press elsewhere on the row drags the window. Main thread. -/
 @[extern "ideil_gui_title_nodrag"] opaque rlTitleNoDrag (rects : @& Array Nat) : IO Unit
-/-- Whether the window is the key window. A scripted run (`IDEIL_GUI_SCRIPT`) counts as focused,
-for deterministic shots, unless `IDEIL_GUI_UNFOCUSED=1`. Main thread. -/
+/-- Whether the window is the key window. Main thread. -/
 @[extern "ideil_gui_window_focused"] opaque rlWindowFocused : IO Bool
+
+/-- Whether the window is drawn focused: `rlWindowFocused`, except in the test build, where a
+scripted run (the `guiScript` hook) counts as focused, for repeatable shots, and the
+`guiUnfocused` hook asks for the inactive look (`Ideil.Rt.TestHooks`). -/
+def windowFocused : IO Bool := do
+  if ← Ideil.Rt.TestHooks.flag .guiUnfocused then return false
+  if ((← Ideil.Rt.TestHooks.get .guiScript).filter (!·.isEmpty)).isSome then return true
+  rlWindowFocused
 /-- The title-row rectangles last sent to `rlTitleNoDrag` (sent again only when they change). -/
 initialize noDragRef : IO.Ref (Array Nat) ← IO.mkRef #[]
 
@@ -526,6 +544,10 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
     cellSize.set (w, h)
     if chrome then bandPt.set statusBarPt
     discard <| rlIconsLoad (← codiconPath)
+    -- the test hook `guiTileShift`: `dx,dy` in hundredths of a point
+    if let some v ← Ideil.Rt.TestHooks.get .guiTileShift then
+      if let [a, b] := (v.splitOn ",").map (·.trimAscii.toString.toInt?) then
+        if let (some dx, some dy) := (a, b) then rlTileShift (subWord dx) (subWord dy)
     rlSetCell w.toUInt32 h.toUInt32 cols.toUInt32
         (← gridRowsOf rows).toUInt32 (← bandPt.get).toUInt32
   beginFrame := rlBegin
@@ -684,6 +706,14 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   unclipPx := rlPxOp 6 0 0 0 0 0 0 0 0
   iconsAvailable := return !(← codiconPath).isEmpty
   drawImagePx p x y w h := rlPxImage p x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
+  drawRuleSub x y w h col := rlPxOp 10 (subWord x) (subWord y) w.toUInt32 h.toUInt32 0 0 col 0
+  drawGlyphSub x y ch face size m col :=
+    rlPxOp 11 (subWord x) (subWord y) size.toUInt32 face.toUInt32 (if m then 1 else 0) 0 col
+      ch.toNat.toUInt32
+  drawTileSub c r cs rs x y :=
+    rlPxOp 12 c.toUInt32 r.toUInt32 cs.toUInt32 rs.toUInt32 (subWord x) (subWord y) 0 0
+  shiftPx dx dy := rlPxOp 13 (subWord dx) (subWord dy) 0 0 0 0 0 0
+  glyphFace f p := rlGlyphFace f.toUInt32 p
   logoPath := logoPath
   windowPt := do
     let (w, h) ← rlRenderSize
@@ -699,7 +729,7 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
       (min a 255).toUInt32
   chromeTilesMark := rlPxOp 7 0 0 0 0 0 0 0 0
   titleInset := return (← rlTitleInset).toNat
-  windowFocused := rlWindowFocused
+  windowFocused := windowFocused
   setWindowPt w h := rlSetWindow w.toUInt32 h.toUInt32
   shadowPx x y w h r bl col :=
     rlPxOp 8 x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32 r.toUInt32 bl.toUInt32 col 0
@@ -747,13 +777,13 @@ def geometryLine : IO String := do
   return s!"{cw} {ch} {w.toNat / max cw 1} {rows} {(← rlDpiScale).toNat} {w} {h} {band}"
 
 /-- The `IdeilGui.Script` driver of the real window: full-window PNGs with the shown web pages
-drawn in (or the canvas with `IDEIL_GUI_SHOT_CANVAS=1`; a relative path is taken in
-`IDEIL_GUI_SHOT_DIR` when set), `resize` in cells or points, the geometry file
+drawn in (or the canvas with the test build's `guiShotCanvas` hook; a relative path is taken in
+the `guiShotDir` hook's folder when set), `resize` in cells or points, the geometry file
 `$TMPDIR/ideil-gui-geometry-<pid>.txt` (`geometryLine`), and the page queries of `expect` and
 `web` steps. A failed `expect` exits the process. -/
 def driver : IO Script.Driver := do
-  let canvas := (← IO.getEnv "IDEIL_GUI_SHOT_CANVAS") == some "1"
-  let shotDir := (← IO.getEnv "IDEIL_GUI_SHOT_DIR").getD ""
+  let canvas ← Ideil.Rt.TestHooks.flag .guiShotCanvas
+  let shotDir := (← Ideil.Rt.TestHooks.get .guiShotDir).getD ""
   let place (p : String) : String :=
     if shotDir.isEmpty || p.startsWith "/" then p else (System.FilePath.mk shotDir / p).toString
   let shot (p : String) : IO Unit := do
