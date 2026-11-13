@@ -23,3 +23,5 @@ Status: notices corrected; gate run in progress (see the end of this file for th
 `vendor/licenses/KaTeX-fonts-OFL-1.1.txt` (new), `docs/THIRD-PARTY.md`, `mac/Credits.html`,
 `vendor/README.md`, `vendor/licenses/README.md`, `manual/Manual/Licences.lean`, `docs/PURITY.md` row
 (fonts: OFL-1.1) and the regenerated `manual/Manual/NonLean.lean`, a comment in `scripts/bundle-app.sh`.
+
+Gate: QA PASS (quick) at cae75061.
