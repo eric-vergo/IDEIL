@@ -877,3 +877,6 @@ test_libs
   -- TH6 begin
   | ThPixelTests ThPixel  -- the theme designer's pixel chrome
   -- TH6 end
+  -- TH15 begin
+  | ThComposeTests ThCompose  -- the theme designer's preview composed into the window
+  -- TH15 end
