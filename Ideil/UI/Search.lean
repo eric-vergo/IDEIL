@@ -69,9 +69,6 @@ structure SearchState where
   wholeWord : Bool := false
   /-- The Search tab's `.*`: regular expression. -/
   regex : Bool := false
-  /-- The query as typed in the prompt when abbreviations changed it (`QuickPickState.typed?`):
-  turning `.*` on searches for it instead (an abbreviation would otherwise eat a regex's `\`). -/
-  typed? : Option String := none
 deriving Repr, Inhabited
 
 /-- The search's query with the tab's options. -/
