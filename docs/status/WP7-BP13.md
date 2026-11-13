@@ -21,3 +21,26 @@ Worktree `../IDEIL-wt-bp13`, branch `wt-bp13` (from `77b6adf5`). Fork work: vers
    other tests in parallel (seen once as a failing byte comparison).
 3. IDEiL: flow `stats` in `tests/gui/t1b.sh` with template `tests/gui/t1b_web_stats.txt` (the copy
    trusted through `IDEIL_TRUST`), FEATURES row, coverage line, the guide's "Project Stats".
+4. Test copies `/tmp/rok5-bp13`, `/tmp/noper5-bp13` (APFS clones; VersoBlueprint commit fetched from
+   the local clone, manifest `rev` edited, no `lake update`), `lake build VersoBlueprint vbp`,
+   `lake exe vbp build --reproducible`. Rokicki's page: 58 nodes, 100% fully proved, 18 Lean
+   files, 2,133 lines, 95 declarations, 6 chapters, headline `rho_irrational` (Theorem 7.2,
+   Proved, the standard three axioms). Noperthedron's: 69 nodes, 98% fully proved, 165 files,
+   13,616 lines, 876 declarations (BP9 recorded 861 at an earlier fork revision), "No license
+   file", no headline card, the hint. `t1b.sh stats` PASS on both copies (28 and 27 expects).
+5. Fork: `d5a6a8fe` chapters in their numbers' order, `3816c614` chip alignment. Fork suites at
+   `3816c614`: `lake build`, `lake test` exit 0; `validate-test-blueprints.sh` (root checkout's
+   browser venv copied in, `UV_OFFLINE=1`, at `8f5e9b40`): generation and panel checks OK, browser
+   suite 6 failed, 106 passed, 108 skipped — the six baseline failures of BP2/BP8–BP11, plus the
+   six new stats checks passing; after the last two commits the stats and dark-theme browser files
+   again: 12 passed, 12 skipped. Merged into `sbs` (`2aabae89`, tree equal to the branch); pushed
+   `feat/project-stats-page` and `sbs` to `origin` only.
+6. Pins moved: `/tmp/rok5` and `/tmp/noper5` VersoBlueprint `fad89488` → `2aabae89` (the copies
+   rebuilt at `2aabae89`, then their `.lake`, `_out` and `lake-manifest.json` swapped into the
+   shared projects in one step at 07:09; `lake build VersoBlueprint vbp` in place is a no-op);
+   verso `ea2e2ab3`, subverso `7202fb62` unchanged; the manual pins nothing of verso-blueprint.
+   `docs/PLAN-6.md` "Test projects" updated. `t1b.sh stats` PASS on the shared sites (28 / 27
+   expects); captures `docs/qa/round8/bp13/`. `t1b.sh nodeview` fails on both shared sites at the
+   step where the view's `lean:` link should open the declaration (the jump is requested, no
+   file opens); it fails the same way on a copy of the site built at the old pin, so it does not
+   come from this package.
