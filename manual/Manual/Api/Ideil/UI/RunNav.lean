@@ -60,6 +60,10 @@ tag := "api-Ideil.UI.RunNav-defs"
 
 {apiDecl Ideil.UI.State.mentionsText}
 
+{apiDecl Ideil.UI.State.countOf}
+
+{apiDecl Ideil.UI.State.projectRefsText}
+
 {apiDecl Ideil.UI.State.renameCmd}
 
 {apiDecl Ideil.UI.State.gotoLocation}

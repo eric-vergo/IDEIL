@@ -208,6 +208,9 @@ structure Local where
   navSeen : Nat := 0
   /-- When the bridge first saw the pending request (id, ms): completion waits 150 ms. -/
   navFirstSeen : Option (Nat × Nat) := none
+  /-- A references request taken while the file was being checked: it starts once the file is
+  checked (automatic requests may take `State.navReq?` meanwhile). -/
+  refsWaiting : Option NavRequest := none
   /-- When the last `declStatus` request went out (ms). -/
   lastDeclMs : Nat := 0
   /-- Last declaration statuses (op epoch, line texts) before the kernel merge. -/

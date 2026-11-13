@@ -38,6 +38,7 @@ import Manual.Api.Ideil.UI.Layout
 import Manual.Api.Ideil.UI.Layout.Cells
 import Manual.Api.Ideil.UI.Layout.Px
 import Manual.Api.Ideil.UI.Layout.Rect
+import Manual.Api.Ideil.UI.Layout.SplitView
 import Manual.Api.Ideil.UI.Markdown
 import Manual.Api.Ideil.UI.MarkdownState
 import Manual.Api.Ideil.UI.MathImg
@@ -211,6 +212,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Layout.Cells"}[`Ideil.UI.Layout.Cells`] — Layout
 * {ref "api-Ideil.UI.Layout.Px"}[`Ideil.UI.Layout.Px`] — The pixel layout's types
 * {ref "api-Ideil.UI.Layout.Rect"}[`Ideil.UI.Layout.Rect`] — Rectangles
+* {ref "api-Ideil.UI.Layout.SplitView"}[`Ideil.UI.Layout.SplitView`] — The split view: VS Code's
+  layout of a row or a column of panes
 * {ref "api-Ideil.UI.Markdown"}[`Ideil.UI.Markdown`] — Markdown rendering
 * {ref "api-Ideil.UI.MarkdownState"}[`Ideil.UI.MarkdownState`] — Markdown preview tab state
 * {ref "api-Ideil.UI.MathImg"}[`Ideil.UI.MathImg`] — Rendered math: the GUI's bitmaps as the reducer
@@ -417,6 +420,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Layout.Px}
 
 {include 1 Manual.Api.Ideil.UI.Layout.Rect}
+
+{include 1 Manual.Api.Ideil.UI.Layout.SplitView}
 
 {include 1 Manual.Api.Ideil.UI.Markdown}
 

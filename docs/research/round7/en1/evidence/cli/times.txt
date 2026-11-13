@@ -1,0 +1,21 @@
+20:24  up  2:17, 1 user, load averages: 82.22 83.01 75.36
+sync1 rc=0 ms=9227 :: lean-beam sync Beam436/Uses.lean
+sync2 rc=0 ms=322 :: lean-beam sync Beam436/Uses.lean
+goals_before rc=0 ms=419 :: lean-beam goals before Beam436/Uses.lean 1 5 2
+goals_after rc=0 ms=427 :: lean-beam goals after Beam436/Uses.lean 1 5 2
+hover rc=0 ms=327 :: lean-beam hover Beam436/Uses.lean 1 11 34
+definition rc=0 ms=352 :: lean-beam definition Beam436/Uses.lean 1 11 34
+references rc=0 ms=436 :: lean-beam references Beam436/Uses.lean 1 11 34
+sighelp rc=0 ms=431 :: lean-beam signature-help Beam436/Uses.lean 1 11 42
+docsyms rc=0 ms=294 :: lean-beam document-symbols Beam436/Uses.lean 1
+wssyms rc=0 ms=667 :: lean-beam workspace-symbols double
+todo rc=0 ms=236 :: lean-beam todo Beam436/Uses.lean 1
+runat_omega rc=0 ms=167 :: lean-beam run-at Beam436/Uses.lean 1 9 2 omega
+runat_ok rc=0 ms=468 :: lean-beam run-at Beam436/Uses.lean 1 9 2 unfold double; omega
+runat_badver rc=1 ms=403 :: lean-beam run-at Beam436/Uses.lean 7 9 2 omega
+runat_badpos rc=1 ms=286 :: lean-beam run-at Beam436/Uses.lean 1 99 0 omega
+sync_broken rc=0 ms=3679 :: lean-beam sync Beam436/Broken.lean
+sync_broken_all rc=0 ms=165 :: lean-beam sync Beam436/Broken.lean +all-diagnostics
+openfiles rc=0 ms=160 :: lean-beam open-files
+stats rc=0 ms=213 :: lean-beam stats
+stop rc=0 ms=378 :: lean-beam --root /private/tmp/en1-beam436 stop

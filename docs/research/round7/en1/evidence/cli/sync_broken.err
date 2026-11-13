@@ -1,0 +1,2 @@
+beam: diagnostic error Beam436/Broken.lean:5:20: Type mismatch / "not a number" / has type / String / but is expected to have type / Nat
+beam: diagnostic error Beam436/Broken.lean:8:3: Tactic `decide` proved that the proposition / double 2 = 5 / is false

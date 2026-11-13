@@ -81,7 +81,9 @@ import LeanTests.R6F6Fixes
 import LeanTests.R6F7Resize
 import LeanTests.FrameTrace
 import LeanTests.ResizeScroll
+import LeanTests.FindReferences
 import LeanTests.Wheel
+import LeanTests.SplitView
 import LeanTests.DocsButton
 import LeanTests.SearchScale
 import LeanTests.R6RFixes
@@ -574,7 +576,11 @@ def main : IO UInt32 := do
   R6B5bVM.run ck
   FrameTraceTests.run ck  -- the frame trace's lines
   ResizeScroll.run ck  -- the editor's scroll kept on a resize
+  FindReferences.run ck  -- references wait for the checked file; the other built modules
   WheelTests.run ck  -- one size-aware wheel path for every surface
+  -- FE8 begin
+  SplitViewTests.run ck  -- VS Code's split-view layout, its properties
+  -- FE8 end
   SearchScaleTests.run ck  -- search box and pickers at scale
   -- TX9 begin
   AttrMath.run ck  -- comments inside attributes: colour and the math preview

@@ -1,0 +1,6 @@
+name = "beam436"
+version = "0.1.0"
+defaultTargets = ["Beam436"]
+
+[[lean_lib]]
+name = "Beam436"
