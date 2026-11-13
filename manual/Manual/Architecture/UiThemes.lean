@@ -162,8 +162,9 @@ that disagrees with what the recipe derives becomes an override and its slot is 
 outside ({name}`Ideil.Project.ThemeFile.reconcile`). A `#@` line that is too long, holds a control,
 direction-changing or invisible character ({name}`Ideil.Project.ThemeFile.hostileChar`), comes past
 the line cap or is not understood is rejected by its number, and the rest of the file still loads;
-without the `#@ recipe 1` line a file has no recipe and its `#@` lines are plain comments. {name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared
-pairs below their target per designer page.
+without the `#@ recipe 1` line a file has no recipe and its `#@` lines are plain comments.
+{name}`Ideil.UI.ThemeRules.failuresOnTab` counts the declared pairs below their target per designer
+page.
 
 # Generated from VS Code
 %%%
@@ -227,17 +228,17 @@ tag := "arch-ui-themes-tests"
 
 The unit suite checks the round trip of every preset through the text format, that the projected
 Dark+ equals the hand-written record, the quantisation for small terminals, the blending, the
-picker's colour conversions and its keys, and the generated Markdown table against
-`docs/THEMES.md`; the GUI suite checks that the designer's tabs partition the slots, that every
-foreground has a surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that
-every slot a pixel painter reads counts as drawn by the GUI. For recipes it checks that every slot
-has a rule and the links make no cycle, that Fit then derive reproduces every preset exactly and
-derive then Fit returns the recipe, that the `#@` lines round-trip, that every declared pair of
-IDEiL Dark and IDEiL Light meets its target, that changing one seed changes exactly the slots it
-feeds, and the Fix; for the theme file, that print then parse is the identity on the recipe, that a
-file of today reads as before, that an edited slot line wins and that hostile `#@` lines are
-rejected one by one. The fuzz stage reads random and hostile `#@` lines and whole theme files. The `theme-sync` gate regenerates the
-VS Code tables, and GUI scripts check colours in real frames.
+picker's colour conversions and its keys, and the generated Markdown table against `docs/THEMES.md`;
+the GUI suite checks that the designer's tabs partition the slots, that every foreground has a
+surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that every slot a pixel
+painter reads counts as drawn by the GUI. For recipes it checks that every slot has a rule and the
+links make no cycle, that Fit then derive reproduces every preset exactly and derive then Fit
+returns the recipe, that the `#@` lines round-trip, that every declared pair of IDEiL Dark and IDEiL
+Light meets its target, that changing one seed changes exactly the slots it feeds, and the Fix; for
+the theme file, that print then parse is the identity on the recipe, that a file of today reads as
+before, that an edited slot line wins and that hostile `#@` lines are rejected one by one. The fuzz
+stage reads random and hostile `#@` lines and whole theme files. The `theme-sync` gate regenerates
+the VS Code tables, and GUI scripts check colours in real frames.
 
 # Modules
 %%%

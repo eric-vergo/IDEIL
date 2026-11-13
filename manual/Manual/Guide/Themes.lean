@@ -148,11 +148,11 @@ not mention keep Dark+'s colours; a line IDEiL cannot read is skipped, and IDEiL
 start which line was the first one skipped.
 
 A theme file can also hold the theme's recipe (the seeds, controls, overrides and pins it was made
-from, for both the light and the dark mode), as lines that start with `#@` after the colour lines. Older versions of IDEiL skip them as comments and still
-read every colour. The colour lines win: if you edit one by hand, IDEiL keeps your value as an
-override of the recipe and marks the role as edited outside the designer. A `#@` line that is
-damaged, too long or holds control characters is skipped and counted in the start-up message; the
-rest of the theme still loads.
+from, for both the light and the dark mode), as lines that start with `#@` after the colour lines.
+Older versions of IDEiL skip them as comments and still read every colour. The colour lines win: if
+you edit one by hand, IDEiL keeps your value as an override of the recipe and marks the role as
+edited outside the designer. A `#@` line that is damaged, too long or holds control characters is
+skipped and counted in the start-up message; the rest of the theme still loads.
 
 `IDEIL_THEME` chooses the theme at start: unset, the theme file if there is one; `light` for
 Light+; `dark` for the default dark theme; a path for another theme file (read at start, written
