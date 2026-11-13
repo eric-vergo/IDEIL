@@ -631,3 +631,6 @@ test_libs
   -- TH1 begin
   | ThColorTests ThColor  -- the colour core: OKLab, gamut mapping, WCAG contrast, the solver
   -- TH1 end
+  -- TH3 begin
+  | ThRecipeTests ThRecipe  -- theme rules and recipes: derive, Fit, the #@ lines, the IDEiL presets
+  -- TH3 end

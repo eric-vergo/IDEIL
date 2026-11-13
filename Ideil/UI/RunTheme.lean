@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.RunCore
+import Ideil.UI.ThemeRecipe
 
 /-!
 # Theme commands
@@ -20,7 +21,8 @@ what the shells call once at launch, after `initialState` read `IDEIL_THEME` / `
 Commands: `colorTheme` (a quick pick of the presets, plus "Custom (theme.conf)" when the file
 was read), `saveTheme` (`Cmd.io (.saveTheme spec)`, answered by `AppMsg.themeSaved`),
 `resetThemeDark`, `themeLight`, `themeDark16`, `themeCustom`, `themeDarkPlus`, `themeDarkModern`,
-`themeLight2026`.
+`themeLight2026`, and IDEiL's own presets `themeIdeilDark`, `themeIdeilLight` (derived from
+`ThemeRecipe.ideil`, listed after VS Code's).
 -/
 
 namespace Ideil.UI
@@ -57,7 +59,8 @@ def themePickItems (s : State) : Array PickItem :=
   let dark := s.darkPreset
   -- an edited theme (no preset, not the file) is listed first, as current
   let dplus := s.darkPlusPreset
-  let listed := [dark, .darkModern, dplus, .dark16, .light, .light2026] ++ s.themeCustom?.toList
+  let listed := [dark, .darkModern, dplus, .dark16, .light, .light2026, .ideilDark, .ideilLight] ++
+    s.themeCustom?.toList
   (if listed.contains s.themeSpec then #[] else
     #[{ label := s.themeSpec.name, detail := "current", action := .none }]) ++
   -- Dark 2026 (the default) first, then Dark Modern, Dark+, …, Light 2026
@@ -66,7 +69,9 @@ def themePickItems (s : State) : Array PickItem :=
     { label := "Dark+", detail := cur dplus, action := .command .themeDarkPlus },
     { label := "Dark (16 colours)", detail := cur .dark16, action := .command .themeDark16 },
     { label := "Light+", detail := cur .light, action := .command .themeLight },
-    { label := "Light 2026", detail := cur .light2026, action := .command .themeLight2026 }] ++
+    { label := "Light 2026", detail := cur .light2026, action := .command .themeLight2026 },
+    { label := "IDEiL Dark", detail := cur .ideilDark, action := .command .themeIdeilDark },
+    { label := "IDEiL Light", detail := cur .ideilLight, action := .command .themeIdeilLight }] ++
   (match s.themeCustom? with
    | some sp =>
      #[{ label := "Custom (theme.conf)", detail := cur sp, action := .command .themeCustom }]
@@ -122,6 +127,8 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .themeDarkPlus => some (s.applyTheme s.darkPlusPreset)
   | .themeDarkModern => some (s.applyTheme .darkModern)
   | .themeLight2026 => some (s.applyTheme .light2026)
+  | .themeIdeilDark => some (s.applyTheme .ideilDark)
+  | .themeIdeilLight => some (s.applyTheme .ideilLight)
   -- the file is read again each time (an edit made outside IDEiL applies)
   | .themeCustom => some (s, #[.io .readThemeFile])
   | _ => none

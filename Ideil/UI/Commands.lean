@@ -380,6 +380,11 @@ inductive Command where
   /-- Lean: Show Engine Workers: the workers kept for the open documents and their memory, on the
   message line (the engine item's hover in the GUI). -/
   | showEngineWorkers
+  -- IDEiL's own presets, derived from its theme recipe (`ThemeRecipe.ideil`).
+  /-- Preferences: IDEiL Dark Theme. -/
+  | themeIdeilDark
+  /-- Preferences: IDEiL Light Theme. -/
+  | themeIdeilLight
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -434,6 +439,7 @@ def all : Array Command := #[
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
   showEngineWorkers,
+  themeIdeilDark, themeIdeilLight,
   blueprintExtract]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
@@ -615,6 +621,8 @@ def title : Command → String
   | trustManage => "Workspace: Manage Trust…"
   | trustGrant => "Workspace: Trust"
   | showEngineWorkers => "Lean: Show Engine Workers"
+  | themeIdeilDark => "Preferences: IDEiL Dark Theme"
+  | themeIdeilLight => "Preferences: IDEiL Light Theme"
 
 /-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments

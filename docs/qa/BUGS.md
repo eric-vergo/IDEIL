@@ -863,6 +863,14 @@ fix removes those marks and keeps the case as a regression case.
 | QA10-EN6-01 | P1 | **fixed (EN6: `Ideil.Engine.Pool`, `EngineBridge.switchOp`, `restoreDoc`; `LeanTests/DocumentPool.lean`)**. Any switch to another project file re-elaborated from scratch: one engine for the whole app, and the supervised engine started a new worker for every `openDoc` after the first (scale test: 24 s for a jump target, then 60 s again for the file on Back; 20 files opened in turn started 23 workers, never more than one live; focus back to the first group ended the second group's worker) | open `A.lean`, let it be checked, switch to `B.lean` and back | A shown checked at once, by the worker that checked it | A elaborated again from its imports by a new worker | `DocumentPool: pool bridge: Back reaches the same worker`; on the parent commit the same check fails (another pid, 3.3 s, `⟳ L1`) |
 | QA10-EN6-02 | P3 | **fixed (EN6: `Local.staleUntilIdle`, `workerRestartedMessage`; `LeanTests/DocumentPool.lean`)**. While a worker that died was replaced, the document showed 0 errors / 0 warnings for the whole re-elaboration, and nothing said the worker had died | kill the worker during an elaboration of a file with errors | the last diagnostics kept, marked stale, and a message that the worker was restarted | `0 / 0` until the new worker finished; the message line cleared | `DocumentPool: pool bridge: its diagnostics stay, marked stale`; on the parent commit the diagnostics went `1, 0, 1` and the message was only `engine error: worker exited (exit code 137)` |
 <!-- EN6 end -->
+<!-- TH3 begin -->
+
+## Round 7: theme rules and recipes (TH3)
+
+| ID | Severity | Title | Repro | Expected | Actual | Evidence |
+|---|---|---|---|---|---|---|
+| QA10-TH3-01 | P3 | **open (for the slot metadata, `Ideil/UI/ThemeSlot.lean`, and the Check page)**. The two shadows `chrome.scrollbarShadow` and `chrome.widgetShadow` are declared as marks on the editor (3:1), but a shadow lies on the background's dark side, where nothing reaches 3:1 below a dark background: every dark theme, IDEiL Dark included, shows them as contrast failures | `ThemeRules.failures ThemeSpec.ideilDark` | no failure for a shadow (a shadow is not a mark that has to be read), or a declared pair that can be met | `chrome.scrollbarShadow on editor.text 1.12 < 3`, `chrome.widgetShadow on editor.text 1.12 < 3` (IDEiL Light: 1.03) | `LeanTests/ThRecipe.lean` (`shadows`, listed and left out of the zero-failure check) |
+<!-- TH3 end -->
 
 <!-- FE9 begin -->
 ## Round 7: FE9 (the GUI's layout on a resize)
