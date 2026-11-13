@@ -2,9 +2,12 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Std.Time
 import Ideil.Core.Hex
 import Ideil.Core.Path
+import Ideil.Project.Document
 import Ideil.Project.ConfigDir
+import Ideil.UI.BackupText
 
 /-!
 # Where crash-recovery copies live
@@ -157,10 +160,107 @@ def ensureDir (d : System.FilePath) : IO Unit := do
   unless ← Ideil.Rt.IO.isDir d do
     try Ideil.Rt.IO.mkdir d 0o700 catch e => unless ← Ideil.Rt.IO.isDir d do throw e
 
-/-- Write `text` as the recovery copy `rp`: its directory created for this user only, the file
-with mode 0600 and never through a symbolic link (`Rt.IO.writePrivate`). -/
+/-- Write `text` as the recovery copy `rp` so that it survives a power cut once this returns: its
+directory created for this user only, the file with mode 0600, never through a symbolic link, and
+written to a temporary name, flushed to the disk and renamed into place (`Rt.IO.writeDurable`). -/
 def write (rp : System.FilePath) (text : String) : IO Unit := do
   if let some d := rp.parent then ensureDir d
-  Ideil.Rt.IO.writePrivate rp text
+  Ideil.Rt.IO.writeDurable rp text.toUTF8
+
+/-! ## Untitled tabs and the scratchpad
+
+A tab that was never saved has no file to name its copy after: its copy is named after the
+workspace root and the tab's name (`untitledName`), the scratchpad's after the root
+(`scratchName`), through the same `fileName` (so they are single components starting with a hex
+digit too, and never built from the buffer's text). -/
+
+/-- The copy's name of the untitled tab `name` in the workspace root `root`. -/
+def untitledName (root name : String) : String :=
+  fileName s!"untitled:{root}\x00/{name}"
+
+/-- The copy's name of the scratchpad's input line in the workspace root `root`. -/
+def scratchName (root : String) : String :=
+  fileName s!"scratchpad:{root}\x00/scratchpad"
+
+/-! ## Reading copies back -/
+
+/-- Whether `n` names a copy in the recovery directory (not a write's temporary file, nor a copy
+set aside as unreadable). -/
+def isCopyName (n : String) : Bool :=
+  !n.startsWith "." && !n.endsWith ".tmp" && !n.endsWith ".bad"
+
+/-- The copies in `d`, each read and decoded (`Backup.decode`), or the reason it is refused: a
+link, something that is not a regular file, a file larger than a copy can be, a read error, or a
+text `decode` refuses. Never throws. -/
+def scan (d : System.FilePath) : IO (Array (System.FilePath × Except String Ideil.UI.Backup)) := do
+  let names ← try Ideil.Rt.IO.listDir d catch _ => return #[]
+  let mut out := #[]
+  for n in names do
+    unless isCopyName n do continue
+    let p := d / n
+    let r ← try
+        let st ← Ideil.Rt.IO.lstat p
+        if st.kind != .file then pure (.error "not a regular file")
+        else if st.size > Ideil.UI.Backup.maxHeaderBytes + Ideil.UI.Backup.maxTextBytes then
+          pure (.error "larger than a recovery copy can be")
+        else pure (Ideil.UI.Backup.decode (← Ideil.Rt.IO.readBytes p))
+      catch e => pure (.error s!"cannot be read: {e}")
+    out := out.push (p, r)
+  return out
+
+/-- Set the copy `p` aside as `<p>.bad` (it is kept for the user to look at, and not read
+again). -/
+def setAside (p : System.FilePath) : IO Unit := do
+  try Ideil.Rt.IO.rename p (p.toString ++ ".bad") catch _ =>
+    try Ideil.Rt.IO.remove p catch _ => pure ()
+
+/-- Seconds since 1970, now. -/
+def nowSeconds : IO Nat := do
+  return (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val.toNat
+
+/-- The local time `t` (seconds since 1970) as the restore notice says it: `14:32` when it is the
+day of `now`, else `12 Nov 14:32`. -/
+def stampOf (t now : Nat) : IO String := do
+  try
+    let rules ← Std.Time.Database.defaultGetLocalZoneRules
+    let wall (x : Nat) :=
+      let ts := Std.Time.Timestamp.ofSecondsSinceUnixEpoch ⟨Int.ofNat x⟩
+      let off := (rules.findLocalTimeTypeForTimestamp ts).getTimeZone.offset
+      Std.Time.PlainDateTime.ofWallTime (Std.Time.WallTime.ofTimestamp ts off)
+    let d := wall t
+    let n := wall now
+    let two (k : Nat) : String := if k < 10 then s!"0{k}" else toString k
+    let hm := s!"{two d.hour.val.toNat}:{two d.minute.val.toNat}"
+    if d.year == n.year && d.month.val == n.month.val && d.day.val == n.day.val then return hm
+    let months := #["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+      "Dec"]
+    return s!"{d.day.val} {months[d.month.val.toNat - 1]!} {hm}"
+  catch _ => return "an earlier session"
+
+/-- The copies of the workspace root `root` (canonical; `""`: no folder) in this process's recovery
+directory, ready to restore (`State.applyBackups`): each with its file as it is on disk now, and
+the copies refused (`scan`), set aside (`setAside`), with their reasons. -/
+def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) := do
+  let some d ← dir | return (#[], #[])
+  let temp ← inTemp d
+  let now ← nowSeconds
+  let mut items := #[]
+  let mut refused := #[]
+  for (p, r) in ← scan d do
+    match r with
+    | .error why =>
+      setAside p
+      refused := refused.push s!"{p.fileName.getD ""}: {why}"
+    | .ok b =>
+      if b.root != root then continue
+      let (disk, diskMtime) ← if b.kind != .file then pure (none, none) else
+        try
+          if !(← Ideil.Rt.IO.fileExists b.path) then pure (none, none) else
+          let m ← Ideil.Core.Document.mtimeOf b.path
+          pure (some (← Ideil.Rt.IO.readFile b.path), m)
+        catch _ => pure (none, ← try Ideil.Core.Document.mtimeOf b.path catch _ => pure none)
+      items := items.push
+        { backup := b, copy := p.toString, disk, diskMtime, stamp := ← stampOf b.time now, temp }
+  return (items, refused)
 
 end Ideil.Project.Recovery
