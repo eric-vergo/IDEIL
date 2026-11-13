@@ -14,6 +14,7 @@ import LeanTests.Support.Check
 import LeanTests.R6B3Client
 import LeanTests.SpawnClass
 import LeanTests.LakeReuse
+import LeanTests.DocumentPool
 import LeanTests.LakeReuseProbe
 
 /-!
@@ -1004,9 +1005,17 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   IO.FS.removeFile f
 
 /-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
-`--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`). -/
+`--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
+`--document-pool` only the document pool's checks (`LeanTests.DocumentPool`). -/
 def main (args : List String) : IO UInt32 := do
   if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
+  if args == ["--document-pool"] then
+    -- the document pool's checks alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.DocumentPool.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"document-pool: {res.passed} passed, {res.failed} failed"
+    return if res.failed == 0 then 0 else 1
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
   let env ← importModules #[{ module := `Init }] {} (loadExts := true)
@@ -1034,6 +1043,7 @@ def main (args : List String) : IO UInt32 := do
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
   LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
   LeanTests.LakeReuse.run (fun n ok d => check r n ok d)  -- the Lake lookup reused in a project
+  LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
