@@ -38,12 +38,13 @@ open LeanTests.Support (Check)
 
 /-! ## Driving the designer -/
 
-/-- A terminal (or GUI drawn in cells) state on a Lean file, `w × h`, the side bar on, theme `sp`. -/
+/-- A terminal (or GUI drawn in cells) state on a Lean file, `w × h`, theme `sp`; no side bar, as
+the pty scenarios open a single file. -/
 def base (w h : Nat) (sp : ThemeSpec) (gui : Bool := false) : State :=
   let d : EditorDoc :=
     { buf := Buffer.ofString ThemeEditor.sampleText, doc := { path := "/tmp/th5/a.lean" } }
   let s : State := { State.ofDoc d w h with isGui := gui }
-  let s := { s with prefs := { s.prefs with sidebar := true } }.initTheme {}
+  let s := { s with prefs := { s.prefs with sidebar := false } }.initTheme {}
   let s := s.setTheme sp
   (update s (.resize w h)).1
 
@@ -392,7 +393,8 @@ def runTiming (ck : Check) : IO Unit := do
       let sel : Selection := if i % 2 == 0 then .slot .editor .fg else .slot .tokKeyword .fg
       (reachOf p s0.themeSpec (cacheOf s0).frame sel).size
     | none => 0
-  let measure : IO (Float × (Float × Float) × (Float × Float)) := ThProv.withTimingLock do
+  let measure : IO (Float × (Float × Float) × (Float × Float)) := ThProv.withTimingLock (owner :=
+      "TH5 (LeanTests/ThDesigner.lean timing)") do
     let _ ← ThProv.timeRuns 5 nudge
     let a ← ThProv.timeRuns 40 nudge
     let b ← ThProv.timeRuns 40 reach

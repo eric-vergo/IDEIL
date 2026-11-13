@@ -1,28 +1,31 @@
-# WP3-U10b: the theme editor tab. Palette "Color Theme Editor" opens it (slot list left, live
-# sample right); Down to token.keyword (24 Downs: round 5 V2 added 12 Editor slots), Enter opens
-# the picker on its foreground, typing ff0000
-# applies it, Enter closes the picker. The sample's `theorem` and the real tab's keyword are red;
-# Esc closes the tab. No file is written (no Save).
+# The theme designer tab. Palette "Color Theme Editor" opens it (header, page pills, the list of
+# the current page, the preview of the workbench scene, the tray); `3` shows the Syntax page with
+# token.keyword selected, Enter opens its card, Enter again the picker on its foreground, typing
+# ff0000 applies it live, Enter closes the picker. The preview's `theorem` and the real tab's
+# keyword are red; Esc closes the card, Esc again the tab. No file is written (no Save).
 env IDEIL_COLORS=24
 env IDEIL_THEME=off
 write $TMP/te.lean theorem t : True := trivial\n
-open $TMP/te.lean 120x40
+open $TMP/te.lean 140x40
 type <F1>Color Theme Editor<Enter>
 expect Color Theme
-expect \[Save\] \[Reset\] \[Light\+\]
-expect editor\.text
+expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
+expect 1 Palette
 shot theme_editor_open
-key Down Down Down Down Down Down Down Down Down Down Down Down
-key Down Down Down Down Down Down Down Down Down Down Down Down
+type 3
+expect KEYWORDS
 expect Ln 25,
 type <Enter>
 expect token\.keyword · foreground
+type <Enter>
+expect #FF7B72
 type ff0000
 expect #FF0000
 type <Enter>
-expect_not foreground
+expect_not Tab next field
 shot theme_editor_red
-expect_cell_re 2 theorem fg=ff0000
+expect_cell_re 6 theorem fg=ff0000
+key Esc
 key Esc
 expect_not \[Save\]
 expect_cell_re 0 theorem fg=ff0000

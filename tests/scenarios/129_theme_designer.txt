@@ -11,7 +11,7 @@ expect \[Undo\] \[Redo\] \[Cancel\] \[Save\]
 expect 1 Palette
 expect SEEDS
 expect LADDER
-click 83 6
+click 83 7
 expect token\.keyword · foreground — from the preview
 expect TOKEN\.KEYWORD|KEYWORDS
 shot theme_designer_click
