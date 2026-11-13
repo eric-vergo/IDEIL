@@ -20,7 +20,6 @@ QA2="${QA2:-/tmp/qa2}"; d="$QA2/runs/$name"
 bin="${BIN:-$root/dist/IDEiL.app/Contents/MacOS/IDEiL}"
 [ "${KEEPCFG:-0}" = 1 ] || rm -rf "$d"
 mkdir -p "$d/shots" "$d/cfg" "$d/bpcache" "$d/trash"
-export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 # start(): the app in the background with the isolation settings; its stderr stamped into gui.log,
 # its pid in $d/pid, its exit status in $d/exit
 start() {

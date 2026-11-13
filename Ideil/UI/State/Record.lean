@@ -188,6 +188,8 @@ structure State where
   theme : Theme := Theme.dark
   /-- The status bar's engine item (`EngineUpdate.engineLabel`). -/
   engineLabel : String := "engine: off"
+  /-- The engine workers kept for the open documents (`EngineUpdate.workers`). -/
+  engineWorkers : Array EngineWorker := #[]
   /-- The status bar's kernel item (`EngineUpdate.kernelLabel`). -/
   kernelLabel : String := "kernel: -"
   /-- The status bar's verified re-check item (`EngineUpdate.checkLabel`). -/

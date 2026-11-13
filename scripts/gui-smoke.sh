@@ -199,7 +199,7 @@ outline_external)  # WP5-O1: the outline under the external engine
 # WP5-O1: the OUTLINE under the external engine (tests/fixtures/oldtc, pinned to 4.34.1, copied to a path with a space
 # and an apostrophe; the default engine falls back to external): the syntactic outline while the server is busy, then the
 # server's documentSymbol answer (shots outline_external_syntactic.png / outline_external_engine.png)
-if elan toolchain list 2>/dev/null | grep -q 'v4.34.1'; then
+if ideil_toolchain_dir "$(cat tests/fixtures/oldtc/lean-toolchain)" >/dev/null; then  # its own toolchain, installed
   wO1="$(mktemp -d /tmp/ideil-o1-outline.XXXXXX)"; pO1="$wO1/ideil o1's proj"; cp -R tests/fixtures/oldtc "$pO1"; rm -rf "$pO1/.lake" "$pO1/Oldtc/Slow.lean"
   rO1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$pO1/Oldtc" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/outline_external_mouse.txt tests/fixtures/oldtc/Oldtc/Slow.lean)" && ! echo "$rO1" | grep -q "^shot missing" && res="$res"$'\n'"$rO1" || { echo "$rO1"; echo "gui-smoke: FAIL (tests/gui/outline_external_mouse.txt)"; exit 1; }  # WP5-O1
   rm -rf "$wO1"
@@ -390,7 +390,6 @@ if [ "$list" = 1 ]; then echo "$all" | tr ' ' '\n'; exit 0; fi
 if [ "$fg" = 1 ] && [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
   exec bash scripts/gui-lock.sh run --why "gui-smoke --foreground ($root)" bash "$0" "$out" --foreground
 fi
-export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
 lake build ideil-gui >/dev/null || { echo "gui-smoke: FAIL (build)"; exit 1; }
 stamp="$(bash scripts/tree-stamp.sh key)"  # round 6 X3: a pass is stamped for this tree state (mac-smoke reuses it)
 export GUI_DRIVE_NOBUILD=1

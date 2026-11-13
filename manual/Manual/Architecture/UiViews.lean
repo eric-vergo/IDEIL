@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Ideil.UI.App
 import Ideil.UI.PxFrame
+import Ideil.UI.EngineWorkers
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -362,6 +363,12 @@ tag := "arch-ui-views-modules"
 
   `render` and the decorations; the status bar and message line; the editor area per tab kind; the
   tab bar, breadcrumbs and command bar; the infoview, side bar, panel and split; the overlays.
+
+: {api}`Ideil.UI.EngineWorkers`
+
+  The engine workers kept for the open documents, as the status bar's engine item lists them in
+  its hover and *Lean: Show Engine Workers* on the message line
+  ({ref "arch-engine-pool"}[A Worker per Open Document]).
 
 : {api}`Ideil.UI.Highlight`, {api}`Ideil.UI.Scrollbar`
 

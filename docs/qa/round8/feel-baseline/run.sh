@@ -63,6 +63,8 @@ take_lock() {
 held=0
 trap '[ "$held" = 1 ] && rm -rf "$lock"; rm -rf "$scratch"' EXIT
 bin="${FEEL_BIN:-$root/.lake/build/bin/ideil-gui}"
+# shellcheck source=/dev/null
+source "$root/scripts/env.sh"  # the checkout's toolchain first on PATH, never elan's default
 [ -n "${FEEL_BIN:-}" ] || (cd "$root" && lake build ideil-gui >/dev/null) || { echo "feel-baseline: build failed"; exit 1; }
 # the 260-column fixture
 for i in $(seq 1 400); do printf -- '-- line %03d %s\n' "$i" "$(printf 'abcdefghij%.0s' $(seq 1 25))"; done > "$scratch/wide.lean"

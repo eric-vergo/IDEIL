@@ -364,6 +364,12 @@ pending	Restricted mode serves and shows no site	workspace-trust
 # EN5b begin
 pending	Lake lookup reused across a project's files	arch-engine-start
 # EN5b end
+# EN6 begin
+command	showEngineWorkers	engine-workers
+pending	A worker per open Lean file	engine-workers
+pending	Engine workers' memory	engine-workers
+pending	A worker that stops	engine-workers
+# EN6 end
 # FE9 begin
 mouse	19 Point layout (FE9)	window-layout
 # FE9 end

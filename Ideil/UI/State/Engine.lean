@@ -140,6 +140,7 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
     else s
   { s with
     engineLabel := u.engineLabel.getD s.engineLabel
+    engineWorkers := u.workers.getD s.engineWorkers
     kernelLabel := u.kernelLabel.getD s.kernelLabel
     checkLabel := u.checkLabel.getD s.checkLabel
     message := u.message.getD s.message

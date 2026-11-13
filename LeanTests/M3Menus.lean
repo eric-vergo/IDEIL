@@ -100,8 +100,11 @@ def exempt : Array (Command × String) := #[
   (.toggleMathPreview, "palette (an experimental setting until the QA pass)"),
   -- TR7 begin
   (.trustManage, "palette; the restricted-mode banner's Trust…"),
-  (.trustGrant, "hidden: the trust prompt's Trust button")]
+  (.trustGrant, "hidden: the trust prompt's Trust button"),
   -- TR7 end
+  -- EN6 begin
+  (.showEngineWorkers, "palette; the engine status item's hover shows the same list")]
+  -- EN6 end
 
 private def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree

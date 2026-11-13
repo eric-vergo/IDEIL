@@ -71,7 +71,7 @@ class B8ViewerTest(unittest.TestCase):
         """Blueprint: Open starts the fake viewer with `--viewer <URL>`, jumps to the declaration it
         reports (Ln 3) and reports the viewer closed, with no browser fallback.
         """
-        prefix = subprocess.run(["lean", "--print-prefix"], capture_output=True, text=True).stdout.strip()
+        prefix = os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")  # the pinned toolchain (home_isolate)
         env = {"IDEIL_ENGINE": "embedded", "ELAN_HOME": os.path.join(self.tmp, "elan"),
                "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"), "IDEIL_VIEWER": "force",
                "IDEIL_GUI_BIN": self.viewer}

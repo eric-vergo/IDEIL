@@ -27,6 +27,8 @@ the text on screen, the named targets) instead of on pixels.
 * `focus`, `mode`, `overlay`: `editor` / `sidebar` / …; the mode; `none`,
   `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]`, `popup`.
 * `message`, `clipboard`: the message (the toast's text), the internal clipboard.
+* `engine`, `workers`: the status bar's engine label, and the engine workers kept for the open
+  documents with their memory (`EngineWorkers.message`).
 * `refs`, `refcount`: the References tab's rows as `<path>:<line>:<col>` (1-based; `!` after a
   row of a file edited since its build), `; `-joined; their number.
 * `panel`, `sidebar`, `infoview`, `prefs`: the panel's tab and height (`hidden`), the side bar /
@@ -149,6 +151,8 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["mode"] => (reprStr s.mode).replace "Ideil.UI.Mode." ""
   | ["overlay"] => overlayText s
   | ["message"] => s.message
+  | ["engine"] => s.engineLabel
+  | ["workers"] => EngineWorkers.message s
   | ["clipboard"] => s.clipboard
   -- the References tab's rows: `<file>:<line>:<col>` (1-based), `!` after a stale file's
   | ["refs"] => "; ".intercalate (s.panel.refs.toList.map fun e =>

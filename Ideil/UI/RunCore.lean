@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.UI.Reduce
 import Ideil.UI.KeyMap
+import Ideil.UI.EngineWorkers
 
 /-!
 # Core command handlers
@@ -117,6 +118,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   | .redo => some s.doRedo
   | .redraw => some (s, #[.redraw])
   | .restartEngine => some (s.withMessage "Restarting engine", #[.restartEngine])
+  | .showEngineWorkers => some (s.withMessage (EngineWorkers.message s), #[])
   | .build => some (s.withMessage "Building (lake build)", #[.build])
   | .cut => some (s.copySel true)
   | .copy => some (s.copySel false)

@@ -28,9 +28,13 @@ it writes nothing, so several worktrees can run it at once.
 import fnmatch
 import json
 import os
-import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import home_isolate  # noqa: E402  (the suites' toolchain: home_isolate.toolchain_dir)
+
+sys.path.pop(0)
 
 HEADER_MODIFIERS = {"public", "meta", "private"}
 
@@ -207,10 +211,12 @@ def read_graph(root, files):
 
 def lean_graph(root, files):
     """Module -> its imports as `lean --deps-json` parses them (without `Init`), or None when
-    `lean` is not on PATH; raises on a parse error."""
-    lean = shutil.which("lean")
-    if lean is None:
+    the checkout's toolchain is not installed; raises on a parse error. The `lean` is that
+    toolchain's by full path (home_isolate.toolchain_dir), never elan's choice."""
+    tc = home_isolate.toolchain_dir()
+    if tc is None:
         return None
+    lean = os.path.join(tc, "bin", "lean")
     paths = [rel for _, rel in files]
     res = subprocess.run([lean, "--deps-json", *paths], cwd=root, capture_output=True, text=True, check=False)
     data = json.loads(res.stdout)

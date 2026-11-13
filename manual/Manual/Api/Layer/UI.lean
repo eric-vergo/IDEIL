@@ -23,6 +23,7 @@ import Manual.Api.Ideil.UI.Dialog
 import Manual.Api.Ideil.UI.Diff
 import Manual.Api.Ideil.UI.DisplayMap
 import Manual.Api.Ideil.UI.DocsUrl
+import Manual.Api.Ideil.UI.EngineWorkers
 import Manual.Api.Ideil.UI.Event
 import Manual.Api.Ideil.UI.FileTree
 import Manual.Api.Ideil.UI.Find
@@ -202,6 +203,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.DisplayMap"}[`Ideil.UI.DisplayMap`] — The editor's display map
   (inline math preview)
 * {ref "api-Ideil.UI.DocsUrl"}[`Ideil.UI.DocsUrl`] — Hosted documentation URLs
+* {ref "api-Ideil.UI.EngineWorkers"}[`Ideil.UI.EngineWorkers`] — Engine workers, as the user sees
+  them
 * {ref "api-Ideil.UI.Event"}[`Ideil.UI.Event`] — Events
 * {ref "api-Ideil.UI.FileTree"}[`Ideil.UI.FileTree`] — File tree
 * {ref "api-Ideil.UI.Find"}[`Ideil.UI.Find`] — Find / replace bar
@@ -403,6 +406,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.DisplayMap}
 
 {include 1 Manual.Api.Ideil.UI.DocsUrl}
+
+{include 1 Manual.Api.Ideil.UI.EngineWorkers}
 
 {include 1 Manual.Api.Ideil.UI.Event}
 

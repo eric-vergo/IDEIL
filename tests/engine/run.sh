@@ -381,7 +381,7 @@ done
 fi  # misc
 if lane post; then
 # WP-E2: the toolchain target of `Nat.add_comm` is a real file under the sysroot
-sysroot="$(lean --print-prefix)"
+sysroot="${IDEIL_SUITE_TOOLCHAIN_DIR:-}"  # the pinned toolchain (scripts/env.sh)
 defo="$out/features.def.15_61.embedded"
 deffile="$(awk 'NR==1 {print $1}' "$defo" 2>/dev/null)"; deffile="${deffile/\$SYSROOT/$sysroot}"
 if grep -q '^\$SYSROOT/src/lean/Init/' "$defo" 2>/dev/null && [ -f "$deffile" ]; then
@@ -474,7 +474,7 @@ if lane nested; then  # round 6 X3 lane
 # supervised: `Project.binDir`) and LAKE (the external server's `lake setup-file`).
 np="$(cd "$(mktemp -d /tmp/ideil-f12-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
 (cd "$np/proj" && lake build >"$out/nestedpkg-build.log" 2>&1)
-realbin="$(lean --print-prefix)/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.35.0/bin"; mkdir -p "$tcb"
+realbin="${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.35.0/bin"; mkdir -p "$tcb"
 ln -s "$realbin/lean" "$tcb/lean"
 printf '#!/bin/sh\necho "$PWD|$*" >>"%s/lake.log"\nexec "%s/lake" "$@"\n' "$np" "$realbin" >"$tcb/lake"; chmod +x "$tcb/lake"
 for e in embedded supervised external; do
@@ -526,7 +526,7 @@ if lane oldtc; then  # round 6 X3 lane
 # WP5-O1: a project on another toolchain (tests/fixtures/oldtc, pinned to 4.34.1: the editor uses
 # the external engine there) copied to a path with a space and an apostrophe: symbols, diagnostics
 # and an import of the package through that toolchain's `lean --server` / `lake setup-file`
-if elan toolchain list 2>/dev/null | grep -q 'v4.34.1'; then
+if ideil_toolchain_dir "$(cat "$root/tests/fixtures/oldtc/lean-toolchain")" >/dev/null; then  # its own toolchain, installed
   odir="$out/ideil o1's proj"; rm -rf "$odir"; cp -R "$root/tests/fixtures/oldtc" "$odir"
   printf 'import Oldtc.Outline\n\ndef q : Oldtc.Pair := default\n#check (q.fst : Nat)\n' >"$odir/Oldtc/Imp.lean"
   "$bin" --engine external --verbose --timeout 180000 --symbols "$odir/Oldtc/Outline.lean" >"$out/oldtc.symbols" 2>"$out/oldtc.symbols.err"

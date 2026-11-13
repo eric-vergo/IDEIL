@@ -1,0 +1,50 @@
+    426 expect ok: tab = ZetaAppendix.lean
+  24772 expect ok: engine ~ supervised ✓
+  24772 probe engine	supervised ✓ (pid 71610) rss=3935M
+  24772 probe diags	25
+  25026 expect ok: tab = ZetaBounds.lean
+  25093 expect ok: engine ~ ⟳
+  36729 expect ok: engine ~ supervised ✓
+  36729 probe engine	supervised ✓ (pid 72229, 2 workers) rss=6671M
+  36729 probe diags	0
+  39728 probe message	
+  39742 expect ok: tab = ZetaAppendix.lean
+  39742 probe engine	supervised ✓ (pid 72229, 2 workers) rss=6838M
+  40042 probe engine	supervised ✓ (pid 71610, 2 workers) rss=6838M
+  40042 probe diags	25
+  40744 probe engine	supervised ✓ (pid 71610, 2 workers) rss=6894M
+  44747 probe engine	supervised ✓ (pid 71610, 2 workers) rss=6895M
+  44747 probe diags	25
+  44747 probe workers	2 engine workers, 6895 MB in total: PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean  4015 MB, ZetaBounds.lean  2880 MB (parked)
+  44760 expect ok: tab = ZetaBounds.lean
+  45762 probe engine	supervised ✓ (pid 72229, 2 workers) rss=6895M
+  45762 probe diags	0
+  46769 probe engine	supervised ✓ (pid 71610, 2 workers) rss=6895M
+  47770 probe engine	supervised ✓ (pid 72229, 2 workers) rss=6895M
+  48778 probe engine	supervised ✓ (pid 71610, 2 workers) rss=6896M
+  49779 probe engine	supervised ✓ (pid 72229, 2 workers) rss=6896M
+  50778 probe engine	supervised ✓ (pid 71610, 2 workers) rss=6898M
+  51781 probe engine	supervised ✓ (pid 72229, 2 workers) rss=6898M
+  52786 probe engine	supervised ✓ (pid 71610, 2 workers) rss=6898M
+  53789 probe engine	supervised ✓ (pid 72229, 2 workers) rss=6898M
+  54793 probe engine	supervised ✓ (pid 71610, 2 workers) rss=6898M
+  55795 probe engine	supervised ✓ (pid 72229, 2 workers) rss=6898M
+  55795 probe diags	0
+  55795 probe workers	2 engine workers, 6898 MB in total: PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean  4016 MB, ZetaBounds.lean  2882 MB (parked)
+  56804 expect ok: overlay ~ pick
+  57122 expect ok: file ~ Wiener.lean
+  57132 expect ok: engine ~ ⟳
+  69398 expect ok: engine ~ supervised ✓
+  69398 probe engine	supervised ✓ (pid 74652, 3 workers) rss=9812M
+  69398 probe group	1
+  70400 probe engine	supervised ✓ (pid 72229, 3 workers) rss=9812M
+  71406 probe engine	supervised ✓ (pid 74652, 3 workers) rss=10040M
+  72409 probe engine	supervised ✓ (pid 72229, 3 workers) rss=10040M
+  73414 probe engine	supervised ✓ (pid 74652, 3 workers) rss=10040M
+  74416 probe engine	supervised ✓ (pid 72229, 3 workers) rss=10040M
+  75422 probe engine	supervised ✓ (pid 74652, 3 workers) rss=10088M
+  76424 probe engine	supervised ✓ (pid 72229, 3 workers) rss=10088M
+  77432 probe engine	supervised ✓ (pid 74652, 3 workers) rss=10089M
+  78434 probe engine	supervised ✓ (pid 72229, 3 workers) rss=10089M
+  79434 probe engine	supervised ✓ (pid 74652, 3 workers) rss=10089M
+  79434 probe workers	3 engine workers, 10089 MB in total: PrimeNumberTheoremAnd/IEANTN/ZetaAppendix.lean  4016 MB (parked), ZetaBounds.lean  2882 MB, PrimeNumberTheoremAnd/Wiener.lean  3191 MB
