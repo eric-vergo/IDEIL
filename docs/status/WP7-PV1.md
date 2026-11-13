@@ -45,4 +45,18 @@ Branch `wt-pv1` in `../IDEIL-wt-pv1`, from `e5c2be6d`. Model: Opus.
       `Ideil/Lang/Lex.lean` (TX9); whether that or the load is the cause was not determined. PV1 changes no
       IDEiL code (only `manual/`, `scripts/docs-*`, ledgers).
 
+- [ ] 8. Continuation: main merged three more times (to FE8/EN1; no conflict, none of the merges touched
+      a PV1 file); `lake build --wfail` and every test executable built; generated files current.
+      Third `qa.sh --quick` (`/tmp/pv1-qa3.log`, load 50): FAIL on `engine-unit` (timeout; 3 failures in
+      the run alone) and `fuzz`. Fourth (`/tmp/pv1-qa4.log`, load about 60): every stage ok
+      (`engine-unit` passed 363/363 when re-run alone) except `fuzz=FAIL(1)`, and that failure is on main:
+      `web-location: shown "/Ð%2F" for the site path "/%c3%90%2F"`. `WebPolicy.decodePart` leaves the
+      `%2F`, `%3F`, `%23` and `%25` escapes as they are on purpose, but the fuzz oracle in
+      `LeanTests/Fuzz/Net.lean` (`webLocation`) accepts only the raw path or its full percent-decoding.
+      The failure is deterministic (seed 7) and reproduces alone. PV1's branch has no code diff from main
+      (`Ideil`, `IdeilGui`, `LeanTests`, `c`, `tests`, lakefile), so main fails the same way. The file
+      belongs to TR10 and FU1, so PV1 left it as it is. On the final head: `docs-build.sh --selftest`
+      PASS (ratchet self-test included); `docs-build.sh` PASS (377 pages; ratchet and coverage PASS;
+      343 plain spans in 51 chapters, 0 in the 1 gated); `ideil-fuzz --seed 7` still fails as above.
+
 Not run (end-of-round batch): `accept.sh`, the golden suite, the independent QA and review passes.
