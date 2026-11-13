@@ -57,8 +57,12 @@ input is drawn at once.
 2. A poll at both ends. Rejected: raylib's per-poll state (the pointer's previous position, from which
    `GetMouseDelta` comes) would advance twice between two reads, and a delta would be lost.
 3. **Chosen**: one poll per loop step, its first call (`Backend.gatherInput`, raylib's `PollInputEvents` with
-   the trace's stamp, `ideil_gui_poll_events`); the frame's end is flush, swap and the pace's wait only. Every
-   read of input (`readInput`) follows exactly one poll. The idle wait (`c/ideil_gui_idle.m`) is unchanged: it
+   the trace's stamp, `ideil_gui_poll_events`); the frame's end is flush, swap and the pace's wait only. A
+   step polls after a drawn frame, a held background frame or an idle wait that an event ended; after an idle
+   wait that timed out it skips the poll (`Loop.pollDue`): the wait saw an empty queue, and an event that comes
+   later ends the next wait at once. So an idle editor makes the trips to the main thread it made before (a
+   first version polled at every idle step, five a second, and read about one point of a core higher in the
+   idle runs, within their scatter). The idle wait (`c/ideil_gui_idle.m`) is unchanged: it
    still only peeks, and the next step's poll takes the event.
 
 **Consequences.**

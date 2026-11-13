@@ -131,7 +131,8 @@ the shared loop per frame:
   `c/ideil_gui_pace.c`): GLFW's callbacks fill the input queues, AppKit dispatches every queued
   event (a web page's scroll goes to its view here) and a window resize draws live frames
   ({ref "arch-gui-resize"}[Live Resize]); the poll comes first so that the input that woke the
-  idle wait is read, and drawn, in this step;
+  idle wait is read, and drawn, in this step (after an idle wait that timed out the queue was
+  empty, and the step skips the poll);
 * the shell's own events: a restored session's window size, once;
 * {name}`IdeilGui.readInput`: the geometry first (the window and cell sizes into the state,
   and the grid that the composed layout fits, which may be a resize), then the mouse events with
