@@ -178,6 +178,16 @@ c_objects leanInc
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
+  -- FE7 begin
+  -- posix_spawnp with the child's class and crash ports (`Ideil.Rt.IO.spawn`)
+  | ideil_spawn_o "ideil_spawn.c"
+  -- FE7 end
+
+-- FE7 begin
+-- the threads' scheduling classes and the worker's park signals (`Ideil.Rt.Qos`)
+c_objects leanInc
+  | ideil_qos_o "ideil_qos.c"
+-- FE7 end
 
 /-- The runtime layer's C shims as one static library; Lake links an `extern_lib` into every
 executable of the package. -/
@@ -189,7 +199,9 @@ extern_lib libideil_c pkg := do
   let o4 ← ideil_net_o.fetch
   let o5 ← ideil_signal_o.fetch
   let o6 ← ideil_errlog_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6]
+  let o7 ← ideil_spawn_o.fetch
+  let o8 ← ideil_qos_o.fetch
+  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8]
 
 /-! ## Lean libraries and executables -/
 
@@ -564,6 +576,9 @@ test_libs
   -- FE5 begin
   | WheelTests Wheel  -- one size-aware wheel path for every surface
   -- FE5 end
+  -- FE7 begin
+  | SpawnClassTests SpawnClass  -- the classes of builds, workers and threads (`ideil-engine-test`)
+  -- FE7 end
   -- TX9 begin
   | AttrMathTests AttrMath  -- comments inside attributes: colour and the math preview
   -- TX9 end

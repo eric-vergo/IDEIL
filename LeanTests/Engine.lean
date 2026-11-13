@@ -12,6 +12,7 @@ import Ideil.Engine.Embedded.CodeActions
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
 import LeanTests.R6B3Client
+import LeanTests.SpawnClass
 
 /-!
 # Engine unit tests
@@ -1027,6 +1028,7 @@ def main : IO UInt32 := do
   importSerialTests r
   goalWidthTests r
   LeanTests.R6B3Client.run (fun n ok d => check r n ok d)  -- the engine client
+  LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
   let res ← r.get
   IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed"
   return if res.failed == 0 then 0 else 1
