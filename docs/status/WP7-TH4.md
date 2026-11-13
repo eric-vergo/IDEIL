@@ -36,3 +36,13 @@ Branch `wt-th4` in `../IDEIL-wt-th4`, from `a6c074f2`. Model: Opus.
       `qa.sh --quick` on the merged branch: QA PASS (202 s).
 
 Not run (end-of-round batch, by the rules of this run): `accept.sh`, the golden suite, GUI flows.
+
+## Landing round 1
+
+The first landing stopped on conflicts. Main (`e4f689ea`, with TH13 and FE11) merged at `0547c2f3`:
+`LeanTests/Gui.lean` and `lakefile.lean` keep both registry rows (TH4 and TH13); the tests
+paragraph of `manual/Manual/Architecture/UiThemes.lean` keeps both sides' sentences (theme-file
+checks, then the sample-scene checks). Purity chapter and API pages regenerated (unchanged).
+Build `--wfail` with every test executable: ok; `ideil-gui-test` 3947 passed, 0 failed; home-leak
+check clean; `ideil-fuzz --seed 7 --count 2000` FUZZ PASS (37 targets); `qa.sh --quick` on the
+merged branch: QA PASS (230 s).
