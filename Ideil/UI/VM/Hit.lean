@@ -173,7 +173,8 @@ def surfaceAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option Surface :
 
 /-- Whether a pointer at (x, y) is on the row a list scrolled by part of a row shows in part under
 its last whole row (`Mouse.nextRow`): the cell `cellAt?` gives is the last whole row's, and the
-event stands for the row that many after it (0: none). Asked of the surface that answers the point. -/
+event stands for the row that many after it (0: none). Asked of the surface that answers the
+point. -/
 def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Nat :=
   match h.surfaceAt? x y strict with
   | some .pick => if PxPick.nextRow? h.s x y h.l then 1 else 0

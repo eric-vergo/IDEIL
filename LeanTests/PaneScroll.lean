@@ -389,7 +389,8 @@ def welcome (check : Check) : IO Unit := do
     ((PxWelcome.placed s r l).find? (·.row == .title)).map (·.box.y)
   check "pane scroll welcome: the top margin scrolls with the page (the title 30 points higher)"
     (titleY s0 == some (r.y + 40 + drop) && titleY (wheels s0 (r.x + 100) (r.y + 200) 1 240) ==
-      some (r.y + 40 + drop - 30)) s!"{titleY s0} {titleY (wheels s0 (r.x + 100) (r.y + 200) 1 240)}"
+      some (r.y + 40 + drop - 30))
+    s!"{titleY s0} {titleY (wheels s0 (r.x + 100) (r.y + 200) 1 240)}"
   -- every point on a drawn selectable row stands for that row's cell, the row the page's bottom
   -- cuts too
   let mut bad : Array String := #[]
