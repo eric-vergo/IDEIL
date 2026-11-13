@@ -12,6 +12,7 @@ import Ideil.Project.Serve
 import Ideil.Project.Docs
 import Ideil.Project.OwnSource
 import Ideil.Project.Viewer
+import Ideil.Project.BookLinks
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -317,6 +318,40 @@ and the GUI suites open sites in real web views. On real blueprints, the measure
 project's decision records: an unchanged open is `fresh` in about a millisecond, and a one-chapter
 edit rebuilds through the resident session in a few seconds.
 
+# The Bundled Books
+%%%
+tag := "arch-sites-books"
+%%%
+
+Two Lean books are built with the same pipeline as the manual: the Lean Language Reference
+(its `v4.35.0` tag) and Theorem Proving in Lean (its newest revision, written for Lean 4.33 and
+4.34: the document is built on IDEiL's 4.35.0 toolchain, its examples on Lean 4.34.0, whose
+definitions match the text). Both are Apache-2.0 at repository level. `scripts/books-build.sh`
+fetches each pinned source once (a shallow clone, `--fetch`), builds a patched copy against the
+forks of verso and subverso that the manual pins, with their packages cloned from the manual's own
+build so that Lake fetches nothing, and generates the site. The patches make a site work offline
+and under a path prefix: no analytics script, relative asset paths, no remote cross-reference data
+(the Reference's few links into the separate tutorials site become plain links). A fingerprint of
+the pin, the script, the forks' pins and the link writer decides whether a built site is still
+fresh, as for the manual.
+
+After generating, the executable `ideil-book-links` (in the manual's package) runs
+{api}`Ideil.Project.BookLinks` over every page: after each Lean example (a run of code blocks with
+only white space, their outputs and hidden setup lines between them) it adds a small link,
+{name}`Ideil.Project.BookLinks.linkLabel`, to `lean:scratch/<the block's code, percent-encoded>`.
+The code is the block's text without what Verso puts inside a block that is not code
+({name}`Ideil.Project.BookLinks.hiddenClasses`: an example's messages, the tactic states). The links
+show only in IDEiL's web view: the page's style hides them unless the root element has
+`data-lean-links`, which the web view sets. A press on one puts the code into the Scratchpad's
+input with its newlines, and Enter runs it after the last command of the Lean file beside the book
+(`RunWebJump`, `Jump.scratch`); a page cannot run code by itself.
+
+```
+  pinned source ─▶ patched copy ─▶ lake build ─▶ generate ─▶ ideil-book-links ─▶ checks ─▶ site
+                        ▲
+     manual/.lake/packages (forks of verso, subverso)
+```
+
 # Modules
 %%%
 tag := "arch-sites-modules"
@@ -342,6 +377,10 @@ tag := "arch-sites-modules"
 : {api}`Ideil.Project.Viewer`
 
   The standalone web viewer for the terminal editor.
+
+: {api}`Ideil.Project.BookLinks`
+
+  The Open in Scratchpad links after the code blocks of the bundled books.
 
 The blueprint builds themselves, one-shot and resident, are in {api}`Ideil.Project.Build`
 ({ref "arch-project-build"}[Builds]).

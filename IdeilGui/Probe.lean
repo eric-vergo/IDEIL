@@ -29,11 +29,15 @@ the text on screen, the named targets) instead of on pixels.
 * `focus`, `mode`, `overlay`: `editor` / `sidebar` / …; the mode; `none`,
   `pick <mode> <query>`, `menu <rows>`, `dialog <title> [<buttons>]`, `popup`.
 * `message`, `clipboard`: the message (the toast's text), the internal clipboard.
+* `engine`, `workers`: the status bar's engine label, and the engine workers kept for the open
+  documents with their memory (`EngineWorkers.message`).
 * `refs`, `refcount`: the References tab's rows as `<path>:<line>:<col>` (1-based; `!` after a
   row of a file edited since its build), `; `-joined; their number.
 * `panel`, `sidebar`, `infoview`, `prefs`: the panel's tab and height (`hidden`), the side bar /
   infoview shown, the layout preferences.
 * `pinned`, `paused`, `goals`: the infoview's pin and pause, the goal lines.
+* `scratch`, `scratchrows`: the Scratchpad's input (a newline as `⏎`), its output rows
+  (`cmd|ok|err|info: text`, ` / `-joined).
 * `webtabs`: `id url [detached] [failed]` of each web tab, `; `-joined.
 * `freshness`: the blueprint's freshness (`fresh`, `stale [chapters]`, `building`, `unknown`),
   its status label, ` building` while a build runs.
@@ -151,6 +155,8 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["mode"] => (reprStr s.mode).replace "Ideil.UI.Mode." ""
   | ["overlay"] => overlayText s
   | ["message"] => s.message
+  | ["engine"] => s.engineLabel
+  | ["workers"] => EngineWorkers.message s
   | ["clipboard"] => s.clipboard
   -- the References tab's rows: `<file>:<line>:<col>` (1-based), `!` after a stale file's
   | ["refs"] => "; ".intercalate (s.panel.refs.toList.map fun e =>
@@ -165,6 +171,9 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["pinned"] => b2s s.infoState.pinned.isSome
   | ["paused"] => b2s s.infoState.paused
   | ["goals"] => " / ".intercalate s.cur.goalsText.toList
+  | ["scratch"] => Scratch.shown s.scratch.input
+  | ["scratchrows"] => " / ".intercalate (s.scratch.rows.toList.map fun r =>
+      s!"{(reprStr r.kind).replace "Ideil.UI.ScratchKind." ""}: {Scratch.shown r.text}")
   | ["webtabs"] => "; ".intercalate (s.webTabs.toList.map fun w =>
       s!"{w.id} \
         {w.url}{if w.detached then " detached" else ""}{if w.failed then " failed" else ""}")

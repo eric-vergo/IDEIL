@@ -31,6 +31,16 @@ namespace Ideil.UI
 
 open Ideil.Core
 
+/-- One engine worker kept for an open document, as the status bar's engine item lists it. -/
+structure EngineWorker where
+  /-- The document's path (absolute). -/
+  file : String
+  /-- Its resident memory in MB (`none`: not sampled yet). -/
+  mb? : Option Nat
+  /-- The document is not shown in an editor group: the worker is parked (lower priority). -/
+  parked : Bool
+deriving BEq, Repr, Inhabited
+
 /-- Partial update from the engine; `none` fields are left unchanged. -/
 structure EngineUpdate where
   /-- The document the doc-level fields (`diagnostics`, `goalsText`) are for; they are dropped
@@ -38,6 +48,9 @@ structure EngineUpdate where
   path : Option System.FilePath := none
   /-- The status bar's engine item (`engine: supervised`, …). -/
   engineLabel : Option String := none
+  /-- The engine workers kept for the open documents, with their memory (the engine item's
+  hover; `Lean: Show Engine Workers`). -/
+  workers : Option (Array EngineWorker) := none
   /-- The status bar's kernel item: who type-checks declarations, and a replay's progress. -/
   kernelLabel : Option String := none
   /-- The status bar's item for the on-save verified re-check (`check: pending`, …). -/

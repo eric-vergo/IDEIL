@@ -28,6 +28,8 @@ shortTitle := "UI.State.Doc"
 tag := "api-Ideil.UI.State.Doc-types"
 %%%
 
+{apiDecl Ideil.UI.EngineWorker}
+
 {apiDecl Ideil.UI.EngineUpdate}
 
 {apiDecl Ideil.UI.EditorDoc}

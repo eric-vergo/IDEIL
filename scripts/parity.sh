@@ -15,7 +15,8 @@
 #     --m10-runs each (default 5); scripted keys with and without the burners.
 #   --pnt DIR   M11: scripts/elab-parity.sh --server on DIR (an APFS copy of /tmp/pnt7) for --m11-files (default
 #     the small reference file ZetaConj.lean), --m11-runs each (default 3).
-#   M12 is reported missing until EN6 (kept workers) lands.
+#     With --rok also M12: a second file (Chi4.lean) checked, four switches between the two, the time to each tab
+#     and whether a progress line (a re-elaboration) shows in the 3 s after it.
 # Every measured stretch holds the machine-wide timing lock /tmp/ideil-timing.lock (run.sh and elab-parity.sh take it
 # themselves; the stretches here take it around their launches); the load average is recorded before and after each.
 # Usage: bash scripts/parity.sh [--out DIR] [--gate] [--only feel,launch,big,rok,m10,m11] [--rok DIR] [--pfm DIR]
@@ -144,6 +145,17 @@ if want rok && [ -n "$rok" ]; then
       echo "probe line"; echo "key Down"; echo "expect 30000 goals ~ hN :"
       echo "probe line"; echo "key Up"; echo "expect 30000 goals !~ hN :"
     done
+    # M12: a second file checked, then four switches between the two through Go to File, the progress probed
+    # six times in the 3 s after each (a kept worker shows no progress line)
+    echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/Chi4.lean"; echo "key Enter"
+    echo "expect 30000 tab = Chi4.lean"; echo "expect 300000 progress ~ line"; echo "expect 1800000 progress = idle"
+    for f in PartialSums Chi4 PartialSums Chi4; do
+      echo "probe docs"; echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/$f.lean"
+      echo "key Enter"; echo "expect 30000 tab = $f.lean"
+      for _ in 1 2 3 4 5 6; do echo "wait 500"; echo "probe progress"; done
+    done
+    echo "key s-p"; echo "expect 10000 overlay ~ pick"; echo "type RokickiConstant/PartialSums.lean"; echo "key Enter"
+    echo "expect 30000 tab = PartialSums.lean"
     echo "probe tab"; echo "idle 30000"; echo "quit"
   } > "$scratch/rok.txt"
   mkdir -p "$out/rok"

@@ -46,7 +46,7 @@ VSCODE = {
 }
 
 # Which rows fail the gate (`fail`) and which are reported only (`report`); a row not named is `report`.
-# M1 belongs to FE9 (point-first layout, still running); M12 to EN6. See the decision file for each choice.
+# M1 belongs to FE9 (point-first layout, still running). See the decision file for each choice.
 MODES = {
     "M2 notch": "fail", "M2 burst": "fail", "M2 precise": "fail", "M2 posted": "fail", "M2 monotone": "fail",
 }
@@ -371,9 +371,27 @@ def m11(rows, d):
 
 
 def m12(rows, d):
-    """M12: return to an elaborated file; the workers are kept by EN6, not merged yet."""
-    row(rows, "M12", "return: re-elaborations after a tab switch", None, 0, 0, "<=", "",
-        "probe missing: EN6 (kept workers) not merged")
+    """M12: return to an elaborated file (EN6's kept workers): four Go to File switches between two checked files
+    of the Rokicki copy; Enter to the tab drawn, and switches after which a progress line showed within 3 s."""
+    items = read_log(os.path.join(d, "rok", "rok.log"))
+    marks = [i for i, x in enumerate(items or []) if x[0] == "line" and x[1].startswith("probe docs")]
+    if not marks:
+        row(rows, "M12", "return: switches that re-elaborated", None, 0, 0, "<=", "",
+            "probe missing: no project copy (parity.sh --rok)")
+        row(rows, "M12", "switch: Go to File Enter to the tab drawn, max", None, None, 1000, "<=", "ms")
+        return
+    lat, again = [], 0
+    for k, m in enumerate(marks):
+        end = marks[k + 1] if k + 1 < len(marks) else len(items)
+        ms, _ = step_latency(items, "expect ok: overlay ~ pick", "expect ok: tab =", m)
+        if ms is not None:
+            lat.append(ms)
+        if any(x[0] == "line" and x[1].startswith("probe progress") and "line " in x[1] for x in items[m:end]):
+            again += 1
+    row(rows, "M12", "return: switches that re-elaborated", again, 0, 0, "<=", "",
+        "of %d switches (a progress line within 3 s)" % len(marks))
+    row(rows, "M12", "switch: Go to File Enter to the tab drawn, max", max(lat) if lat else None, None, 1000, "<=",
+        "ms", "median %s" % (get(stats(lat), "median")))
 
 
 def collect(d):

@@ -375,6 +375,9 @@ inductive Command where
   | trustManage
   /-- Workspace: Trust (the prompt's button). -/
   | trustGrant
+  /-- Lean: Show Engine Workers: the workers kept for the open documents and their memory, on the
+  message line (the engine item's hover in the GUI). -/
+  | showEngineWorkers
 deriving Repr, BEq, Inhabited
 
 namespace Command
@@ -427,7 +430,8 @@ def all : Array Command := #[
   toggleMathPreview,
   helpDocs, helpAbout,
   copyLineUp, indentLines, outdentLines,
-  trustManage, trustGrant]
+  trustManage, trustGrant,
+  showEngineWorkers]
 
 /-- Commands only the GUI shell can carry out (the palette hides them in the
 terminal). -/
@@ -606,6 +610,7 @@ def title : Command → String
   | outdentLines => "Outdent Line"
   | trustManage => "Workspace: Manage Trust…"
   | trustGrant => "Workspace: Trust"
+  | showEngineWorkers => "Lean: Show Engine Workers"
 
 /-- The command's stable name for `~/.config/ideil/commands`: its constructor name
 (`save`, `openThemeEditor`), from `Repr` (`Ideil.UI.Command.save`); a command with arguments

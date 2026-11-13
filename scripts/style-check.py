@@ -29,6 +29,11 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import home_isolate  # noqa: E402  (the suites' toolchain: home_isolate.toolchain_dir)
+
+sys.path.pop(0)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENFORCED = os.path.join("scripts", "style-enforced.txt")
 MAX_COLS = 100
@@ -549,7 +554,11 @@ def read(root, path):
 def doc_rows(root):
     """The `doc` violations from `lake exe ideil-doc-check --tsv` (empty, with a note on stderr,
     when it cannot run: it needs a build)."""
-    lake = shutil.which("lake") or os.path.expanduser("~/.elan/bin/lake")
+    tc = home_isolate.toolchain_dir()  # the checkout's toolchain by full path, never elan's choice
+    if tc is None:
+        print(f"style-check: --doc: {home_isolate.toolchain_name()} is not installed", file=sys.stderr)
+        return []
+    lake = os.path.join(tc, "bin", "lake")
     try:
         p = subprocess.run([lake, "exe", "ideil-doc-check", "--tsv"], cwd=root,
                            capture_output=True, text=True, timeout=600)

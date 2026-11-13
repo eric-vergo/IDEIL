@@ -748,6 +748,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     setParked := fun p => do
       st.parked.set p
       if let some c ← st.conn.get then sendLevel st c
+    memoryMb := st.rssMb.get
     evalScratch := fun t => do
       let restart (why : String) : IO Unit := do
         if ← st.stopped.get then return  -- a scratch pending at shutdown must not spawn a worker

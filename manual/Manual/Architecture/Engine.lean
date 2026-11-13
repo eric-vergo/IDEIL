@@ -20,6 +20,7 @@ import Ideil.Engine.Embedded.GoalHover
 import Ideil.Engine.Embedded.CodeActions
 import Ideil.Engine.External
 import Ideil.Engine.Supervised
+import Ideil.Engine.Pool
 import Ideil.Engine.Worker
 import Ideil.Engine.SrcPath
 import Ideil.Project.Engines
@@ -237,7 +238,7 @@ Lean never frees an imported environment inside a process. Each re-import — a 
 lines, a restart, a second file — therefore adds the whole environment again (for Mathlib,
 gigabytes), and an embedded engine in a long editing session grows without bound. The supervised
 engine solves this by running the embedded engine in a child process and *replacing the process*
-whenever it would import again: on restart, on an `openDoc` after the first (a tab switch), and on
+whenever it would import again: on restart, on an `openDoc` after the first, and on
 an `update` whose import header differs ({name}`Ideil.Engine.Protocol.importKey`: the header's
 words, with comments and layout ignored). A new worker is given the current document at its current
 version, so to the editor a respawn looks like a slow update.
@@ -342,6 +343,46 @@ of its stderr>`); its pending requests answer their defaults at once, a request 
 refused without waiting for its timeout, and Restart starts a new one. A worker that never says
 `hello` within ten seconds — on macOS, one blocked behind a permission prompt — is shown as not
 responding, with a note saying what may be the cause.
+
+## A Worker per Open Document
+%%%
+tag := "arch-engine-pool"
+%%%
+
+The editor keeps one supervised engine, and so one worker process, per open document, as Lean's
+server does under VS Code: every open tab keeps its worker until the tab is closed, and nothing
+stops or evicts a worker to save memory. {api}`Ideil.Engine.Pool` holds them: each member is an
+engine under a key ({name}`Ideil.Engine.keyFor`: the document's absolute path, or for an engine
+that keeps its files' workers itself, such as Lean's server, its workspace root) with the caller's
+state beside it. The pool only decides; the engine bridge carries its decisions out
+({ref "arch-ui-shell-bridge"}[the engine bridge]):
+
+* A tab's first visit creates its engine (through the bridge's single engine start path, where
+  workspace trust and the Lake lookup apply) and adds it to the pool.
+* A switch to a tab whose document has a member, a jump into another file of the project and
+  Back, or focus moving to the other editor group, makes that member the active engine again. The
+  file is not elaborated again: only a text that changed since the tab was left is sent, and the
+  document's view state (its diagnostics, labels, versions, project) comes back with it.
+* A member whose document is not shown in an editor group is parked
+  ({ref "arch-engine-qos"}[Scheduling]), and active again when it is shown
+  ({name}`Ideil.Engine.Pool.levelChanges`).
+* A member whose document no open tab holds any more is shut down
+  ({name}`Ideil.Engine.Pool.unheld`); the quit shuts all of them down side by side
+  ({name}`Ideil.Engine.shutdownAll`).
+
+Memory therefore grows with the open tabs (a worker on a large Mathlib file takes several
+gigabytes). The status bar shows it: each engine reports its process's resident size as last
+sampled by its watchdog (`Engine.memoryMb`), the engine label's tail becomes
+`(pid N, K workers) rss=TM` with the total of all workers, and the item's hover (and the command
+*Lean: Show Engine Workers*) lists each worker's file and size, parked ones marked.
+
+The embedded engine stays outside the pool (one per process: the search path is process-global),
+and so does the external one (re-pointed at each file of its workspace).
+
+When a document's worker dies, its supervised engine is restarted for that document only. The
+document keeps the diagnostics it showed, the engine label says `stale`, and the message line says
+the worker was restarted, until the new worker has checked the file; then its diagnostics replace
+them. The same holds when the watchdog replaces a worker.
 
 # The External Engine
 %%%
@@ -465,6 +506,10 @@ the worker. `ideil-engine-test` (`LeanTests/Engine.lean`) covers the pure pieces
 message tags, declaration classification, the protocol's JSON round trips, `WireTokens`,
 `importKey`, goal spans, and the watchdog's decisions. `LeanTests/R6B3Client.lean` tests the client
 core and what each out-of-process engine puts on the wire against scripted fake children. The
+`LeanTests/DocumentPool.lean` checks the pool's decisions and drives the bridge with real workers
+on two files: the first file's worker is kept and parked while the second is shown, Back reaches
+it within a second without elaborating again, closing a tab stops its worker, and a killed worker's
+document keeps its diagnostics, marked stale, until the replacement has checked it. The
 `IDEIL_FAULT` hooks of the worker (exit on the first goal request, hang before `hello`) let these
 suites produce crashes and stalls on demand.
 
@@ -502,6 +547,10 @@ tag := "arch-engine-modules"
 : {api}`Ideil.Engine.Supervised`, {api}`Ideil.Engine.Worker`, {api}`Ideil.Engine.Protocol`
 
   The supervised engine and its watchdog; the worker process; the wire format.
+
+: {api}`Ideil.Engine.Pool`
+
+  The engines kept for the open documents, their levels and their memory.
 
 : {api}`Ideil.Engine.External`, {api}`Ideil.Engine.Client`
 

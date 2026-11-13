@@ -136,7 +136,9 @@ unreadable path opens with no engine.
 tag := "arch-ui-shell-bridge"
 %%%
 
-The bridge owns one {name}`Ideil.Engine.Engine` and implements the loop's
+The bridge keeps the engines of the open documents (with the supervised engine, one per document:
+{ref "arch-engine-pool"}[A Worker per Open Document]), talks to the active tab's, and implements
+the loop's
 {name}`Ideil.UI.Hooks`: called on open, on every change, save, switch and restart, on a build or
 blueprint command, and once per tick to *poll*. Its rule is that no hook blocks. An engine call that
 can wait — opening a document, sending an edit, a restart, asking for goals, any request — runs on a
@@ -167,9 +169,13 @@ task of its own, and the hooks only record what is wanted and look at what the t
 : Following the active tab
 
   A tab switch resets the bridge's per-document state and starts a switch operation; until it has
-  run, every answer is held back, since the engine still describes the previous tab. Updates carry
-  the path they are about, and the reducer drops document fields meant for another tab
-  ({ref "arch-ui-state-engine"}[Engine Updates]).
+  run, every answer is held back, since the engine still describes the previous tab. With the
+  supervised engine the document left keeps its engine and its per-document state in the pool;
+  the switch operation makes the new tab's own engine the active one when it has one (nothing is
+  elaborated again, its state comes back), else creates it. Every tick also checks the pool
+  against the open tabs: the engine of a closed tab is stopped, and an engine whose document is
+  not shown is parked. Updates carry the path they are about, and the reducer drops document
+  fields meant for another tab ({ref "arch-ui-state-engine"}[Engine Updates]).
 
 `poll` does its steps in a fixed order, numbered in the code: open the active tab, a scheduled
 restart, the debounced edit, the status and the engine's label, the diagnostics, tokens,
