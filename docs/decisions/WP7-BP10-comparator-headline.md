@@ -36,11 +36,16 @@ challenge), the MANUAL section "The headline: a Comparator challenge". BP13 draw
    at the first failure without per-theorem detail); import the challenge in a second environment
    (rejected: it re-reads every import, Mathlib included, into memory); compare the source text
    (rejected: equal text can mean different things, the definition fixture shows it).
-3. **Which compiled challenge is trusted.** The `.olean` must be newer than the challenge's source
-   and than the compiled modules it imports directly; otherwise `challengeOutOfDate`. `vbp build`
-   builds the challenge module through Lake before running the generator (and a resident session
-   whenever it goes through Lake), since nothing imports it and building the generator does not
-   build it. A challenge that fails to build is reported and the site is still generated.
+3. **Which compiled challenge is trusted.** Freshness is Lake's: `vbp build` builds the
+   challenge module through Lake before running the generator (and a resident session whenever
+   it goes through Lake), since nothing imports it and building the generator does not build it.
+   A challenge that fails to build is reported and the site is still generated. The generator
+   itself only checks that the compiled module matches the source as far as its declaration
+   ranges tell (the text at each theorem's name range spells its name), else
+   `challengeOutOfDate`. Alternatives: compare modification times (rejected: a checkout or a
+   stash touches files without changing them, Lake then rightly does not rebuild, and the
+   headline would stay "out of date" for good); recompute Lake's content hash from its trace file
+   (rejected: Lake internals, and the core library does not depend on Lake).
 4. **What is reported when no comparison can be made** (`Headline.unavailable` and a detail):
    `configInvalid`, `challengeNotBuilt`, `challengeOutOfDate`, `challengeUnreadable`,
    `solutionNotImported`, `importsNotAvailable`. Where the challenge could be read, its theorems
