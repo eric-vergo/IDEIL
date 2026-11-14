@@ -63,8 +63,8 @@ def dirtyLine (dirty : Array String) (removing : Bool := false) : Option String 
   if dirty.isEmpty then none else
   let shown := ", ".intercalate (dirty.extract 0 dirtyShown).toList
   let more := if dirty.size > dirtyShown then s!" and {dirty.size - dirtyShown} more" else ""
-  let (tabs, keep, files) :=
-    if dirty.size == 1 then ("tab", "keeps", "its file goes") else ("tabs", "keep", "their files go")
+  let (tabs, keep, files) := if dirty.size == 1 then ("tab", "keeps", "its file goes")
+    else ("tabs", "keep", "their files go")
   if removing then
     some s!"Unsaved changes in {shown}{more}: the {tabs} {keep} them, but {files} with the folder."
   else

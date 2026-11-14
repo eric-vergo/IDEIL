@@ -189,6 +189,30 @@ private theorem extract_set_right {α : Type} (a : Array α) (L : Nat) (v : α) 
     simp only [Array.getElem_extract, Array.set!_eq_setIfInBounds]
     rw [Array.getElem_setIfInBounds_ne _ (by omega)]
 
+/-- A join of two lines as the buffer computes it (an element erased, then one set) has one
+element fewer. -/
+private theorem size_join (a : Array String) (i j : Nat) (s : String) (h : i < a.size) :
+    ((a.eraseIdxIfInBounds i).set! j s).size = a.size - 1 := by
+  simp [Array.set!_eq_setIfInBounds, Array.eraseIdxIfInBounds_eq, h]
+
+/-- Splitting element `L` in two and joining the two again, as the buffer's join computes it
+(element `L + 1` erased, element `L` set to the whole), gives the array back. -/
+private theorem join_split (a : Array String) (L : Nat) (l r : String) (hl : L < a.size) :
+    ((a.extract 0 L ++ #[l, r] ++ a.extract (L + 1) a.size).eraseIdxIfInBounds (L + 1)).set! L
+      a[L] = a := by
+  apply Array.toList_inj.mp
+  have htake : (a.toList.take L).length = L := by simp; omega
+  simp only [Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds,
+    Array.toList_eraseIdxIfInBounds, Array.toList_append, Array.toList_extract,
+    List.extract_eq_take_drop, List.drop_zero, Nat.sub_zero, List.append_assoc]
+  rw [List.take_of_length_le (l := List.drop (L + 1) a.toList) (by simp)]
+  rw [List.eraseIdx_append_of_length_le (by omega), htake, Nat.add_sub_cancel_left]
+  rw [List.set_append_right _ _ (by omega), htake, Nat.sub_self]
+  simp only [List.cons_append, List.eraseIdx_cons_succ, List.eraseIdx_cons_zero, List.set_cons_zero,
+    List.nil_append]
+  rw [show a[L] = a.toList[L]'(by simpa using hl) from (Array.getElem_toList ..).symm,
+    ← List.drop_eq_getElem_cons, List.take_append_drop]
+
 /-- The buffer's invariant: it has a line, and its stored cursor is in range (clamping it changes
 nothing), so the cursor the app draws is the one it stores. -/
 def Valid (b : Buffer) : Prop := 1 ≤ b.lines.size ∧ b.cur = b.cursor
@@ -247,6 +271,7 @@ theorem valid_insertText (b : Buffer) (t : String) (h : Valid b) :
 
 /-- Backspace keeps the buffer valid, also when it joins two lines. -/
 theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.backspace := by
+  have hl := (cur_bounds b h).1
   unfold Buffer.backspace
   dsimp only
   split
@@ -254,8 +279,7 @@ theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.backspac
     simpa using h
   · split
     · apply valid_setCursor
-      simp only [Array.size_append, List.size_toArray, List.length_cons, List.length_nil,
-        Array.size_extract]
+      rw [size_join _ _ _ _ hl]
       omega
     · exact valid_setCursor b _ h
 
@@ -267,9 +291,10 @@ theorem valid_delete (b : Buffer) (h : 1 ≤ b.lines.size) : Valid b.delete := b
   · apply valid_setCursor
     simpa using h
   · split
-    · apply valid_setCursor
-      simp only [Array.size_append, List.size_toArray, List.length_cons, List.length_nil,
-        Array.size_extract]
+    · rename_i hn
+      apply valid_setCursor
+      rw [size_join _ _ _ _ (by simpa [Buffer.lineCount] using hn)]
+      simp only [Buffer.lineCount] at hn
       omega
     · exact valid_setCursor b _ h
 
@@ -464,23 +489,6 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size) :
   have hL1b : L1.getD (p.line + 1) "" = r := by
     simp [L1, Array.getD, hm]
     intro; omega
-  have htake : (b.lines.toList.take p.line).length = p.line := by simp; omega
-  have hL1l :
-      L1.toList = b.lines.toList.take p.line ++ [l, r] ++ b.lines.toList.drop (p.line + 1) := by
-    simp only [L1, Array.toList_append, Array.toList_extract, List.extract_eq_take_drop,
-      List.drop_zero, Nat.sub_zero, List.append_assoc]
-    rw [List.take_of_length_le (l := List.drop (p.line + 1) b.lines.toList) (by simp)]
-  have hbefore : L1.extract 0 p.line = b.lines.extract 0 p.line := by
-    apply Array.toList_inj.mp
-    simp only [Array.toList_extract, List.extract_eq_take_drop, List.drop_zero, Nat.sub_zero, hL1l,
-      List.append_assoc]
-    rw [List.take_left' htake]
-  have hafter : L1.extract (p.line + 2) L1.size = b.lines.extract (p.line + 1) b.lines.size := by
-    apply Array.toList_inj.mp
-    simp only [Array.toList_extract, List.extract_eq_take_drop]
-    rw [List.take_of_length_le (by simp), List.take_of_length_le (by simp), hL1l,
-      List.drop_append]
-    simp [htake]
   have hB : b.insertNewline = ({ b with lines := L1 } : Buffer).setCursor ⟨p.line + 1, 0⟩ := by
     rw [insertNewline_def, hp, hL]
   have hBcur : b.insertNewline.cur = ⟨p.line + 1, 0⟩ := by
@@ -494,11 +502,9 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size) :
   dsimp only
   rw [hBcur]
   simp only [Nat.lt_irrefl, ↓reduceIte, show p.line + 1 > 0 from Nat.succ_pos _,
-    Nat.add_sub_cancel, Buffer.getLine, hBl, hL1a, hL1b, hlr, hbefore,
-    show p.line + 1 + 1 = p.line + 2 from rfl, hafter, Buffer.lineLen, hll]
-  have hlines : b.lines.extract 0 p.line ++ #[line] ++ b.lines.extract (p.line + 1) b.lines.size =
-      b.lines := by
-    rw [← hget]; exact extract_split b.lines p.line hl
+    Nat.add_sub_cancel, Buffer.getLine, hBl, hL1a, hL1b, hlr, Buffer.lineLen, hll]
+  have hlines : (L1.eraseIdxIfInBounds (p.line + 1)).set! p.line line = b.lines := by
+    rw [← hget]; exact join_split b.lines p.line l r hl
   rw [hlines]
   refine ⟨rfl, ?_⟩
   let B2 : Buffer := { b.insertNewline with lines := b.lines }

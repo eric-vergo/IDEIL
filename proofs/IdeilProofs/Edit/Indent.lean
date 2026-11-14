@@ -41,16 +41,43 @@ namespace IdeilProofs.Edit.Indent
 open Ideil.Core Ideil.Edit IdeilProofs.Core.Buffer
 open Ideil.Core.Text (leadingSpaces)
 
-/-- A list whose run of leading spaces is empty does not start with a space. -/
-private theorem head_ne_space (s : String) (h : leadingSpaces s = 0) :
-    s.toList.head? ≠ some ' ' := by
-  simp only [leadingSpaces] at h
-  rcases hc : s.toList with _ | ⟨x, t⟩
-  · simp
-  · rw [hc] at h
-    by_cases hx : x = ' '
-    · subst hx; simp at h
-    · simp [hx]
+/-- A line has no leading spaces exactly when it does not start with a space. -/
+private theorem leadingSpaces_eq_zero (s : String) :
+    leadingSpaces s = 0 ↔ s.toList.head? ≠ some ' ' := by
+  have h1 : leadingSpaces s = 0 ↔ (s.takeWhile (· == ' ')).isEmpty = true := by
+    rw [String.Slice.isEmpty_eq]; simp [leadingSpaces]
+  rw [h1, String.isEmpty_takeWhile, String.startsWith_bool_eq_head?]
+  rcases s.toList.head? with _ | c <;> simp
+
+/-- Inserting into a list at an index within it puts the element between the part before and
+the part after. -/
+private theorem insertIdx_eq_take_drop {α : Type} : ∀ (l : List α) (i : Nat) (x : α), i ≤ l.length →
+    l.insertIdx i x = l.take i ++ x :: l.drop i
+  | l, 0, x, _ => by simp [List.insertIdx_zero]
+  | [], _ + 1, _, h => by simp at h
+  | a :: l, i + 1, x, h => by
+    rw [List.insertIdx_succ_cons, insertIdx_eq_take_drop l i x (by simp at h; omega)]
+    simp
+
+/-- The editor's Enter builds its lines by inserting the new line after line `L` and setting
+line `L`: that is the array split at `L`. -/
+private theorem insert_set_eq_split (a : Array String) (L : Nat) (l r : String) (hl : L < a.size) :
+    (a.insertIdxIfInBounds (L + 1) r).set! L l =
+      a.extract 0 L ++ #[l, r] ++ a.extract (L + 1) a.size := by
+  apply Array.toList_inj.mp
+  have htake : (a.toList.take L).length = L := by simp; omega
+  have hins : a.insertIdxIfInBounds (L + 1) r = a.insertIdx (L + 1) r (by omega) := by
+    simp [Array.insertIdxIfInBounds, show L + 1 ≤ a.size by omega]
+  rw [hins]
+  simp only [Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds, Array.toList_insertIdx,
+    Array.toList_append, Array.toList_extract, List.extract_eq_take_drop, List.drop_zero,
+    Nat.sub_zero, List.append_assoc]
+  rw [insertIdx_eq_take_drop _ _ _ (by simp; omega),
+    List.take_of_length_le (l := List.drop (L + 1) a.toList) (by simp),
+    List.take_add_one, List.append_assoc]
+  rw [List.set_append_right _ _ (by omega), htake, Nat.sub_self,
+    List.getElem?_eq_getElem (by simpa using hl)]
+  simp
 
 /-- The first `k` characters of a list that does not start with a space are all spaces only when
 there are none. -/
@@ -80,10 +107,13 @@ private theorem backspace_of_col_zero (b : Buffer) (h : b.cur.col = 0) :
   unfold Indent.backspace
   simp [h]
 
-/-- The editor's Enter leaves a valid buffer, whatever the buffer: it always has a line, and the
-cursor is put on the new line at its indentation. -/
-theorem valid_insertNewline (b : Buffer) : Valid (Indent.insertNewline b) := by
+/-- The editor's Enter leaves a valid buffer, from a buffer that has a line: the cursor is put on
+the new line at its indentation. -/
+theorem valid_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
+    Valid (Indent.insertNewline b) := by
   unfold Indent.insertNewline
+  dsimp only
+  rw [insert_set_eq_split _ _ _ _ (cur_bounds b h).1]
   apply valid_setCursor
   simp only [Array.size_append, List.size_toArray, List.length_cons, List.length_nil,
     Array.size_extract]
@@ -93,8 +123,11 @@ theorem valid_insertNewline (b : Buffer) : Valid (Indent.insertNewline b) := by
 theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     (Indent.insertNewline b).lineCount = b.lineCount + 1 := by
   have := (cur_bounds b h).1
-  simp only [Indent.insertNewline, Buffer.lineCount, Buffer.setCursor, Array.size_append,
-    List.size_toArray, List.length_cons, List.length_nil, Array.size_extract]
+  unfold Indent.insertNewline
+  dsimp only
+  rw [insert_set_eq_split _ _ _ _ this]
+  simp only [Buffer.lineCount, Buffer.setCursor, Array.size_append, List.size_toArray,
+    List.length_cons, List.length_nil, Array.size_extract]
   omega
 
 /-- The editor's Backspace keeps the buffer valid, also when it deletes to a 2-column stop or
@@ -106,19 +139,20 @@ theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid (Indent.ba
   · exact valid_deleteRange b _ _ h
   · exact IdeilProofs.Core.Buffer.valid_backspace b h
 
-/-- When the line has no indentation, the text before the cursor opens no block and no space
-follows the cursor, the editor's Enter is the buffer's plain split at the cursor
-(`Buffer.insertNewline`): no indentation is added and nothing is dropped. -/
-theorem insertNewline_eq (b : Buffer) (hind : leadingSpaces (b.getLine b.cur.line) = 0)
+/-- In a buffer that has a line, when the cursor's line has no indentation, the text before the
+cursor opens no block and no space follows the cursor, the editor's Enter is the buffer's plain
+split at the cursor (`Buffer.insertNewline`): no indentation is added and nothing is dropped. -/
+theorem insertNewline_eq (b : Buffer) (h : 1 ≤ b.lines.size)
+    (hind : leadingSpaces (b.getLine b.cur.line) = 0)
     (hopen : Indent.opensBlock (String.ofList ((b.getLine b.cur.line).toList.take b.cur.col)) =
       false)
     (hsp : ((b.getLine b.cur.line).toList.drop b.cur.col).head? ≠ some ' ') :
     Indent.insertNewline b = b.insertNewline := by
-  have h0 : (b.getLine b.cur.line).toList.head? ≠ some ' ' := head_ne_space _ hind
+  have h0 : (b.getLine b.cur.line).toList.head? ≠ some ' ' := (leadingSpaces_eq_zero _).mp hind
   unfold Indent.insertNewline
   rw [insertNewline_def]
   dsimp only
-  rw [dropWhile_space _ hsp]
+  rw [insert_set_eq_split _ _ _ _ (cur_bounds b h).1, dropWhile_space _ hsp]
   by_cases hb : ((b.getLine b.cur.line).toList.take b.cur.col).all (· == ' ') = true
   · have ht := take_space_nil _ _ h0 hb
     rw [ht] at hb ⊢
@@ -138,7 +172,7 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size)
     (hsp : ((b.getLine b.cur.line).toList.drop b.cur.col).head? ≠ some ' ') :
     (Indent.backspace (Indent.insertNewline b)).lines = b.lines ∧
       (Indent.backspace (Indent.insertNewline b)).cur = b.cur := by
-  rw [insertNewline_eq b hind hopen hsp, backspace_of_col_zero _ (by rw [cur_insertNewline b h])]
+  rw [insertNewline_eq b h hind hopen hsp, backspace_of_col_zero _ (by rw [cur_insertNewline b h])]
   exact IdeilProofs.Core.Buffer.insertNewline_backspace b h
 
 /-- Typing a character as the editor does (`Buffer.insertChar`) then the editor's Backspace gives
