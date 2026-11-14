@@ -32,7 +32,8 @@ here, through the reducer's `.resize` event (the path the GUI's main and live fr
    view where the wheel put it (`State.revealAfterKey`): Toggle Panel, Toggle Sidebar, Toggle
    Infoview and Problems from the menu, Ctrl-J, Esc, the palette and Esc, Copy without a
    selection, a divider drag in cells; at the document's end Toggle Panel keeps the scroll too; a
-   typed character and Down still bring the caret back into view;
+   typed character, Down and Enter in the find bar (its only match under the caret) still bring
+   the caret back into view;
 9. the sweep, from the command table (`Command.all`, so a new command is covered): every menu
    command and every palette command that leaves the caret, the text, the tab and the group as
    they were leaves the scroll as it was, with pixel chrome and in cells.
@@ -260,6 +261,15 @@ def runKept (check : Check) : IO Unit := do
     let (dn, _) := update w (.key .down {})
     check s!"scroll kept ({shell}): Down still brings the caret into view"
       (dn.buf.cur.line == 1 && dn.scrollLine ≤ 1) s!"{scrollOf dn}"
+    -- the find bar's Enter on its only match, the caret on it already: the match is revealed
+    let f := LeanTests.Support.typed (update (wheeled px 0 0) (.key (.ctrl 'f') {})).1 "theorem t0 "
+    let t := (layout f).text
+    let f := (List.range 40).foldl (fun s _ =>
+      (update s (.mouse { kind := .wheelDown, col := t.x + 5, row := t.y + 5 })).1) f
+    let (f1, _) := update f (.key .enter {})
+    check s!"scroll kept ({shell}): Enter in the find bar reveals its match (the caret on it)"
+      (f.scrollLine > 50 && f.buf.cur == ⟨0, 0⟩ && f1.buf.cur == ⟨0, 0⟩ && f1.scrollLine == 0)
+      s!"{scrollOf f} → {scrollOf f1} {repr f1.buf.cur}"
     -- at the document's end: the panel opening keeps the scroll (it does not follow the caret)
     let e := wheeled px 4999 0
     let e := e.setScrollLine (e.scrollLine - 30)

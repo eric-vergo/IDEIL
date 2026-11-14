@@ -67,7 +67,10 @@ def run (check : Check) : IO Unit := do
     settle br
     check "workspace symbols: a typed query starts in the tick of its key (no engine poll)"
       ((← asked.get) == #["f"]) s!"{← asked.get}"
-    -- 2. the wake, once, with the search already marked finished
+    -- 2. the wake, once, with the search already marked finished (it follows the `finally`)
+    for _ in [0:5000] do
+      if !(← wakes.get).isEmpty then break
+      IO.sleep 1
     check "workspace symbols: the finished search wakes the frame loop once, when free again"
       ((← wakes.get) == #[true]) s!"{← wakes.get}"
     -- 3. the next tick applies the answer, again without an engine poll; the frame is an answer's
@@ -79,6 +82,10 @@ def run (check : Check) : IO Unit := do
     gate.set false
     let (sa, _) := sh2.st.update (.key (.char 'o'))
     let sh3 ← afterTick (EngineBridge.hooks br) {} { sh2 with st := sa } (pollMs := 100000)
+    -- the task has reached the engine (it waits there for the gate)
+    for _ in [0:5000] do
+      if (← asked.get).size ≥ 2 then break
+      IO.sleep 1
     let (sb, _) := sh3.st.update (.key (.char 'x'))
     let sh4 ← afterTick (EngineBridge.hooks br) {} { sh3 with st := sb } (pollMs := 100000)
     let during := (← asked.get)
