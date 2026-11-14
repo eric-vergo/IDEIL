@@ -18,11 +18,12 @@ htmlSplit := .never
 %%%
 
 Some parts of the macOS app are native AppKit and WebKit objects that the cell grid cannot draw:
-the menu bar, the Open dialogs, the web views that show blueprints, the manual and other pages, and
-the offscreen web view that typesets math. For each, the reducer keeps the data and says what
-should be there; the shell tells the native side what changed; and what the native side has to say
-comes back as an event. This chapter describes the four, and the rules IDEiL applies to the links in
-its web pages.
+the menu bar, the Open dialogs and the web views that show blueprints, the manual, the books and
+other pages. Web tabs are the app's only web views: formulas are laid out and drawn by IDEiL's own
+code ({ref "arch-ui-math-lean"}[Math Laid Out in Lean]). For each, the reducer keeps the data and
+says what should be there; the shell tells the native side what changed; and what the native side
+has to say comes back as an event. This chapter describes the three, and the rules IDEiL applies to
+the links in its web pages.
 
 # Native Menus
 %%%
@@ -170,30 +171,6 @@ A link to another site opens in the system's browser rather than in the tab
 IDEiL shows is marked
 with a `data-lean-links` attribute, which the blueprint's and the manual's pages use to show their
 links into the editor only inside IDEiL.
-
-# The Math Renderer
-%%%
-tag := "arch-gui-math"
-%%%
-
-Formulas are typeset by KaTeX in one `WKWebView` that is in no window at all: nothing the app's
-window lists could meet it, nothing can give it the keyboard or a click, and its snapshots work
-without a screen. It loads the bundled KaTeX page once, with a non-persistent data store and a
-content-security policy that allows only the page's own script, style sheet and fonts, so the
-renderer is offline by construction (KaTeX's commands that would load a URL are off).
-
-The frame loop hands it the formulas the reducer asks for ({ref "arch-ui-math-bitmaps"}[Bitmaps])
-and never waits. The native side takes up to sixteen at a time: one asynchronous script call
-typesets the batch, waits until the fonts have loaded (measured before, a formula would be too
-narrow), and returns each formula's rectangle and baseline; then all their snapshots are taken at
-once, at the display's pixel density, each cropped to its ink and stored in the in-memory image
-store under its key. The answers wake the idle wait, the loop polls them into the state, and the
-next frame lays the formulas out at their real size. A key the store still holds is answered at
-once without typesetting, and a bitmap the store evicted is reported lost and asked for again.
-`IDEIL_KATEX=off` keeps the Unicode approximation. Since math is laid out in Lean
-({ref "arch-ui-math-lean"}[Math Laid Out in Lean]) the web view draws only the formulas LeAnTeX
-does not: those with a character KaTeX has no metrics for, and those it rejects (with
-`IDEIL_MATH_ENGINE=katex`, all of them).
 
 # Testing
 %%%

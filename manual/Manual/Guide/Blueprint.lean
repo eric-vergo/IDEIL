@@ -384,7 +384,12 @@ with a Verso blueprint too.
 - The search box finds declarations by name, modules by name and words of the docstrings.
 - *Blueprint Summary* and *Project Stats* ({ref "blueprint-stats"}[Project Stats]) as on a Verso
   blueprint. A project with a Comparator challenge gets the headline card compared as on a Verso
-  blueprint (generating then takes longer: the solution is loaded from the build); without a
+  blueprint (generating then takes longer: the solution is loaded from the build). Before it
+  generates, IDEiL builds the challenge module (`lake build` of the module `comparator.json` names,
+  else `Comparator.Challenge`, when its source exists), so the card always compares a challenge
+  built from its current source. When that build fails or cannot run, the card reads "Not
+  compared: the challenge module could not be built." with the module and the reason, and the
+  message line after generating ends with "; the headline was not compared (…)". Without a
   challenge there is no card, and when the comparison cannot be made the card says why.
 - The `lean:` links open the declaration in the editor, the toolbar's `Lean` button lists the
   page's declarations (read again whenever the site is rebuilt), and
@@ -393,9 +398,21 @@ with a Verso blueprint too.
 The site follows the build: when a Lake build ends while it is shown, IDEiL checks it, and when a
 module was built again (or the README, the licence or a Lean file the Project Stats page counts
 changed) the page gets the *out of date* banner, the site is generated again from the changed
-modules, and the open pages reload where they were. {cmd}[Blueprint: Build] generates it again from
-the changed modules, {cmd}[Blueprint: Rebuild (force)] from every module, and
-{cmd}[Blueprint: Build and Serve] serves it (generated first when there is none).
+modules, and the open pages reload where they were. The site is also out of date when a file its
+informal statements were read from changes (a leanblueprint TeX file, as soon as it is saved; a
+Verso blueprint's manifest, HTML cache or front page) or when the generator changes (an update of
+the app, the project's VersoBlueprint rebuilt); the banner then says "the informal statements'
+source changed: <file>" or "the site generator changed". A stale site opened with
+{cmd}[Blueprint: Open] shows the regenerating banner on its pages. A check's answer generates the
+site again in the background only while it is shown.
+
+{cmd}[Blueprint: Build] generates it again from the changed modules,
+{cmd}[Blueprint: Rebuild (force)] from every module, and {cmd}[Blueprint: Build and Serve] serves it
+(generated first when there is none). Two generations of one project never run at once: the second
+waits for the first. A Rebuild (force) while a generation runs says "Blueprint: Rebuild (force) runs
+once the running generation ends" and then runs forced, also when the running one failed. A folder
+that is a path package of a Lake workspace (such as a project's library kept in its own folder)
+shows the workspace's generated site.
 
 A project with a LaTeX blueprint (leanblueprint) gets the same generated site: its Blueprint
 commands first say `This project has a LaTeX blueprint (leanblueprint); IDEiL does not build it`,

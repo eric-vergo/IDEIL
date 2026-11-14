@@ -88,6 +88,14 @@ tag := "api-Ideil.UI.PxFrame-defs"
 
 {apiDecl Ideil.UI.PxFrame.formulaOps}
 
+{apiDecl Ideil.UI.PxFrame.opMax}
+
+{apiDecl Ideil.UI.PxFrame.poolMax}
+
+{apiDecl Ideil.UI.PxFrame.storeUse}
+
+{apiDecl Ideil.UI.PxFrame.formulaRun}
+
 {apiDecl Ideil.UI.PxFrame.screen}
 
 {apiDecl Ideil.UI.PxFrame.webRect}

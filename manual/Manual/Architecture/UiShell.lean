@@ -111,17 +111,26 @@ disk check, which stats the open files and feeds the results to the reducer's pu
 pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals]) with the editor's environment, and its
 output is read without blocking on every iteration.
 
-*Recovery copies and hot exit.* A copy is never written on the main thread: `writeCopyLater`
-hands the buffer to a task, which serializes it, puts the header in front
-({name}`Ideil.UI.Backup`) and writes the copy durably (`Rt.IO.writeDurable`: a temporary name,
-`fcntl(F_FULLFSYNC)` through `c/ideil_flush.c`, a rename, the folder's entry flushed). The tasks
-form one chain, so copies land in the order they were made; a removal of a copy, and the read of
-File ▸ Restore from Recovery Copy, wait for the chain. The shell removes the copies it owns (it
-wrote them, or the state restored them: `State.restoredCopies`) once no unsaved buffer wants them.
-A quit that keeps the unsaved buffers (`State.quitKeeps`: the quit key with copies kept, the close
-button, a quit request from the system, a quit signal) writes every copy that is not current yet
-and waits for the chain before the process ends; a quit through the dialog's {menu}[Discard]
-removes them. At the start, `initialState` reads the copies of the workspace root
+*Recovery copies and hot exit.* A copy is never written on the main thread: `writeCopyLater` hands
+the buffer to a task, which serializes it, puts the header in front ({name}`Ideil.UI.Backup`) and
+writes the copy durably (`Rt.IO.writeDurable`: a temporary name, `fcntl(F_FULLFSYNC)` through
+`c/ideil_flush.c`, a rename, the folder's entry flushed). The tasks form one chain, so copies land
+in the order they were made; a removal of a copy, and the read of File ▸ Restore from Recovery Copy,
+wait for the chain. The shell removes the copies it owns (it wrote them, or the state restored them:
+`State.restoredCopies`) once no unsaved buffer wants them. Every write reads its copy back
+(`Recovery.writeChecked`) and records how it ended (`Files.copyOutcomes` by the copy's path,
+`Files.copyReports` by the tab, each a `CopyResult`). `State.recoveryOn` says whether copies are
+kept at all (they are restored at the start and on Open Folder); `State.backupsOn` whether they can
+be written now: a probe of the folder at the start (`Recovery.probe`), then the outcome of each
+write (`noteCopyResults`), so a folder that becomes unwritable or a full disk turns it off with one
+message. A quit that keeps the unsaved buffers (`State.quitKeeps`: the quit key with copies kept,
+the close button, a quit request from the system, a quit signal) runs `Files.quitKeeping`: it writes
+every copy that is not current yet, waits for the chain, and asks `Files.uncopied` which unsaved
+tabs have no copy of their current text (a tab that can have none, or whose last write failed). When
+there are none the process ends; otherwise the state's `uncopiedQuit` shows the quit dialog for
+those tabs (`State.quitUncopiedAsked`), so the close button and a quit from the system wait on a
+dialog only then. A quit through the dialog's {menu}[Discard] removes the copies of the tabs it
+names and keeps the others'. At the start, `initialState` reads the copies of the workspace root
 (`Recovery.loadFor`; a copy that does not decode is set aside as `.bad`) and the pure
 `State.applyBackups` puts them in their tabs; an Open Folder asks for the new root's copies with
 `AppJob.loadBackups`.

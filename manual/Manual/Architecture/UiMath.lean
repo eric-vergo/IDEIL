@@ -18,8 +18,8 @@ htmlSplit := .never
 
 With the math preview on (the default), the TeX in Lean comments and docstrings, in Markdown and in
 Verso documents is shown as rendered math: in the GUI typeset in Lean by LeAnTeX and drawn as
-glyphs, rules and filled paths (KaTeX's bitmaps from a web view for the few formulas it does not lay
-out), in the terminal as a Unicode approximation. The editor was a grid in which one buffer line is
+glyphs, rules and filled paths, in the frame that first shows them; in the terminal as a Unicode
+approximation. The editor was a grid in which one buffer line is
 one screen row and a buffer column is a cell; rendered math breaks both, since a formula's picture
 is not as wide as its source and a display formula wants rows of its own. This chapter describes how
 the editor keeps the buffer as the truth and the screen a function of it: the scanner finds the
@@ -32,13 +32,12 @@ formulas only ever change how many cells a formula takes.
   LineMap per visible line      text segments, concealed spans
   ViewRows for the editor       (line, sub-row) per screen row
         │
-  cells per span: ⌈laid-out width / cell width⌉ for a formula
-                  LeAnTeX lays out (the GUI, at once); the
-                  Unicode approximation in the terminal, or
-                  until a KaTeX bitmap is drawn
+  cells per span: ⌈laid-out width / cell width⌉ in the GUI;
+                  the source for a formula LeAnTeX rejects;
+                  the Unicode approximation in the terminal
         │
-  GUI: prepareFrame ─▶ LeAnTeX ─▶ glyph, rule and path ops
-       (the rest: mathRequests ─▶ KaTeX ─▶ mathResults)
+  GUI: prepareFrame ─▶ LeAnTeX (texCache) ─▶ Screen.formulas
+       ─▶ PxFrame: glyph, rule and path ops in the ink
 ```
 
 # Finding the Formulas
@@ -120,62 +119,6 @@ Moving the caret up or down across a formula keeps the column the user sees: the
 kept in display cells, and on a line where the goal falls inside a concealed span the caret lands
 at the matching column of the revealed source.
 
-# Bitmaps
-%%%
-tag := "arch-ui-math-bitmaps"
-%%%
-
-A formula LeAnTeX does not draw ({ref "arch-ui-math-lean"}[Math Laid Out in Lean]; all of them
-with `IDEIL_MATH_ENGINE=katex`, as in the example below) is rendered by KaTeX into a bitmap that
-the backend keeps under a
-*key* ({name}`Ideil.UI.MathImg.key`): a hash of everything that changes the pixels — the TeX,
-display or inline, the font size, the ink colour and the backing scale — so a theme change or a zoom
-asks for new bitmaps (the old one is shown until the new one arrives) and the old ones age out of
-the backend's cache. The state keeps only what the
-layout needs, per key: on its way, ready at a size in points, or failed with KaTeX's message
-({name}`Ideil.UI.MathImg`).
-
-Before each frame the GUI shell asks {name}`Ideil.UI.State.mathRequests` for the formulas on
-screen whose key is unknown, marks them pending and hands them to the renderer, never waiting for
-it; the answers come back through {name}`Ideil.UI.State.mathResults` on a later frame
-({ref "arch-gui-math"}[The Math Renderer]). A drawn formula then takes `⌈width / cell width⌉`
-cells and a display block `⌈height / cell height⌉` rows. The arrival of a bitmap is the only
-moment the layout of a line changes by itself, and only the formula's line and the rows below it
-move.
-
-```lean (name := uiMathBitmapEx)
-open Ideil.Core Ideil.Term Ideil.UI in
-#eval do
-  let d : EditorDoc :=
-    { buf := .ofString "a $x^2$ b",
-      doc := { path := "a.md" }, lang := .markdown }
-  let g : PxGeom := { winW := 900, winH := 600,
-                      cellW := 722, cellH := 1800 }
-  let s := { State.ofDoc d with
-    pxGeom := some g, mathRender := true,
-    mathPreview := true, mathEngine := .katex }
-  let (s, reqs) := s.prepareFrame.mathRequests
-  for (q : MathReq) in reqs do
-    IO.println s!"render {q.tex}, display {q.display}"
-  IO.println s!"cells before: {(s.lineMap 0).cells}"
-  let r : MathResult :=
-    { key := reqs[0]!.key, ok := true, w := 20, h := 14 }
-  let s := (s.mathResults #[r]).prepareFrame
-  IO.println s!"cells after: {(s.lineMap 0).cells}"
-```
-
-```leanOutput uiMathBitmapEx
-render x^2, display false
-cells before: 6
-cells after: 7
-```
-
-Until the bitmap arrives the formula takes the two cells of `x²`; the 20-point bitmap needs three
-cells of 7.22 points. A formula KaTeX rejects is shown as its source with an error squiggle while
-the caret is outside it, and a hover over it shows KaTeX's message; a bitmap the backend evicted
-is forgotten and asked for again when it is next on screen. A resting pointer over a rendered
-formula opens a hover with its source, answered by the reducer, not the engine.
-
 # Math Laid Out in Lean
 %%%
 tag := "arch-ui-math-lean"
@@ -192,12 +135,49 @@ render. A formula is laid out once per source and display mode
 length, and a new formula is drawn in the frame that shows it: no pending state, no placeholder,
 no late re-layout.
 
+A formula on screen is either laid out ({name}`Ideil.UI.State.texDrawn?`) or rejected
+({name}`Ideil.UI.State.texError?`, with KaTeX's message: LeAnTeX rejects exactly the formulas
+KaTeX rejects). A laid-out formula takes `⌈width / cell width⌉` cells and a display block
+`⌈height / cell height⌉` rows ({name}`Ideil.UI.State.mathShown?`, the layout and the em it is
+drawn at); a rejected one shows its source, squiggled while the caret is outside it, and a display
+block shows the message on its row.
+
+```lean (name := uiMathFirstEx)
+open Ideil.Core Ideil.Term Ideil.UI in
+#eval do
+  let d : EditorDoc :=
+    { buf := .ofString "a $x^2$ b $\\frac{1$",
+      doc := { path := "a.md" }, lang := .markdown }
+  let g : PxGeom := { winW := 900, winH := 600,
+                      cellW := 722, cellH := 1800 }
+  let s := { State.ofDoc d with
+    pxGeom := some g, mathPreview := true }.prepareFrame
+  IO.println s!"cells: {(s.lineMap 0).cells}"
+  IO.println s!"laid out, rejected: {s.mathCounts}"
+```
+
+```leanOutput uiMathFirstEx
+cells: 16
+laid out, rejected: (1, 1)
+```
+
+The first frame already knows both: `$x^2$` takes the two cells of its laid-out width, and the
+formula with the missing brace keeps its nine cells of source.
+
+A formula cut by the right edge of the editor starts at its own cells and stops before the `»`
+overflow mark; the partly shown row under the last whole row shows its formulas too. On a display
+at 1×, an inline formula that would have to shrink below 70 % to fit its row
+({name}`Ideil.UI.State.mathTooTall`) keeps the approximation, since a fraction would be six pixels
+high.
+
 LeAnTeX's display list becomes chrome operations from the formula's baseline origin, in
 hundredths of a point at an em of the editor font's size × 1.21:
 
 * a glyph of one of KaTeX's twenty fonts: a sub-point glyph in its face (KaTeX's own font files,
   given to the backend as glyph faces at start-up), at a size rounded to a quarter of a device
-  pixel; mirrored material (`\reflectbox`) reflected;
+  pixel; mirrored material (`\reflectbox`) reflected; a character those fonts lack (`‖`, `•`,
+  another script inside `\text`, an emoji) is drawn from the font the system picks for it, at that
+  font's advance (below);
 * a rule (fraction bars, borders, backgrounds, dashes): a sub-point rule;
 * a path (the surd of a root, stacked and stretchy delimiters, stretchy accents and arrows, braces,
   the strokes of `\cancel`): a mask filled in Lean at device pixels
@@ -214,11 +194,13 @@ text baseline, kept within a quarter row above and below (scaled down to fit whe
 display formula at the line's indent plus two cells, centred in its rows; the origin is put on a
 whole device pixel, so a mask's pixels fall on the screen's.
 
-`IDEIL_MATH_ENGINE` chooses: `auto` (the default) draws with LeAnTeX every formula it lays out with
-KaTeX's own metrics for each glyph and hands the rest to KaTeX's web view (a formula it rejects
-too, where KaTeX gives the same message); `lean` draws every formula with LeAnTeX and shows its
-messages; `katex` keeps the web view for all. A formula still drawn by the web view keeps showing
-its previous picture while the one for a new ink colour is on its way, never its source.
+KaTeX has metrics only for its own fonts. A browser lays a character they lack out at the advance
+of the fallback font that draws it, and IDEiL does the same
+({name}`Ideil.UI.TexMath.Advances`): a formula is first laid out with the characters whose advance
+is still unknown, the frame lists them ({name}`Ideil.UI.State.texWants`), the GUI shell measures
+each once in the font that draws it (`Backend.glyphAdvance`, in hundred-thousandths of an em) and
+{name}`Ideil.UI.State.texMeasured` lays those formulas out again before the frame is drawn. The
+measured advances are kept for the run; the terminal never needs them.
 
 # Hovers and the Infoview
 %%%
@@ -226,15 +208,23 @@ tag := "arch-ui-math-panes"
 %%%
 
 With the math preview on, the GUI draws the formulas of hovers and of the infoview's messages with
-the same engine switch, cache and path fill. The pixel hover ({api}`Ideil.UI.HoverFlow`) takes the
+the same layout, cache and path fill. The pixel hover ({api}`Ideil.UI.HoverFlow`) takes the
 docstring's formulas out before its Markdown is parsed (as the preview does) and lays each out at
 the prose's size × 1.21 as an inline box: a line is as high as the prose line or its tallest
 formula, the formulas on the text's baseline; a display formula is a centred block. The infoview
 ({name}`Ideil.UI.Infoview.messageLines`) shows a message's inline formula over no-break cells under
 a math span and a display formula as a block of rows, drawn over them like the preview's
-({name}`Ideil.UI.State.mathOverRow`). A formula LeAnTeX does not draw is KaTeX's bitmap once drawn
-and its source until then, or when KaTeX rejects it too. The terminal shows hovers and messages as
-written.
+({name}`Ideil.UI.State.mathOverRow`). A pane asks how each formula is drawn through
+{name}`Ideil.UI.State.mathLook?`, which answers with an {name}`Ideil.UI.Infoview.MathAns`: drawn,
+with its cells, its rows and the cells after which an inline formula may break; failed, with
+KaTeX's message; or pending, which only the terminal answers (it shows the approximation). A
+failed formula shows its source, delimiters included, in the error colour and underlined
+({name}`Ideil.UI.Infoview.mathFailStyle`). The terminal shows hovers and messages as written.
+
+An inline formula wider than its pane breaks between its parts, after a relation or a binary
+operator at its top level, as a browser breaks KaTeX's output: the line wrapping keeps the cells of
+one piece together, and each piece is drawn from its own first cell. A display formula wider than
+the pane is drawn once, flush left, and cut at the pane's edge.
 
 The three panes keep their layout across frames, keyed by what it depends on and laid out again only
 when that changes: the infoview's in the tab ({name}`Ideil.UI.Infoview.Lay`: the goals, the
@@ -265,13 +255,11 @@ tag := "arch-ui-math-terminal"
 The terminal draws the same map with the approximation as text
 ({ref "arch-lang-tex"}[TeX as Unicode]), in the editor's foreground colour so that it stands out
 from the comment around it, and a display block as one row of the approximation. The Markdown
-preview uses the same scanner, keys and renderer: its formulas are taken out before the Markdown is
+preview uses the same scanner, keys and layout: its formulas are taken out before the Markdown is
 parsed, so `*`, `_` and backslashes inside TeX are not Markdown, and put back as runs of cells under
-a math span over which the GUI lays the bitmap.
+a math span over which the GUI draws the formula.
 
-`IDEIL_MATH_PREVIEW=on|off` overrides the saved setting for one run without changing it,
-`IDEIL_KATEX=off` turns the web view off, and `IDEIL_MATH_ENGINE=katex` with it keeps the
-approximation in the GUI.
+`IDEIL_MATH_PREVIEW=on|off` overrides the saved setting for one run without changing it.
 
 # Testing
 %%%
@@ -279,12 +267,15 @@ tag := "arch-ui-math-tests"
 %%%
 
 The display map is unit-tested on its conversions, the identity property (every existing suite
-runs with the preview on and off), the reveal rule and the rows; the reducer side on requests,
-answers, evictions, failures and the caret's vertical moves; the GUI scripts render real formulas
-and compare them with golden images; the probe `math` reports how many formulas are ready, pending,
-failed and drawn. `tests/gui/math_parity.sh` draws formulas of every path kind with both engines
-at 1x and 2x and compares their pixels; `LeanTests/TexBackend.lean` checks the fill, the
-operations, the engines, recolouring and the cost of a frame.
+runs with the preview on and off), the reveal rule and the rows; the reducer side on laid-out and
+rejected formulas and the caret's vertical moves; the GUI scripts render real formulas and compare
+them with golden images; the probe `math` prints `ready R failed F drawn D` (the formulas laid out
+and rejected, and the ones drawn in the frame). `tests/gui/math_parity.sh` draws formulas of every
+path kind at 1x and 2x and compares their pixels with stored shots of KaTeX in a browser
+(`tests/fixtures/math/katex-ref/`; new references need KaTeX 0.19.1 in a browser, so `--regen`
+refuses); `LeanTests/TexBackend.lean` checks the fill, the operations, recolouring and the cost of
+a frame, and `LeanTests/MathEdges.lean` the wide formulas in the panes, the rejected ones, the
+fallback advances and the operation store (`IDEIL_MATH_EDGES_ONLY=1` runs only it).
 
 # Modules
 %%%
@@ -297,8 +288,8 @@ tag := "arch-ui-math-modules"
 
 : {api}`Ideil.UI.State.Math`
 
-  The preview's view of the active tab: whether it applies, the revealed spans, the bitmaps, the
-  line maps and rows of the editor.
+  The preview's view of the active tab: whether it applies, the revealed spans, the laid-out
+  formulas, the line maps and rows of the editor.
 
 : {api}`Ideil.UI.TexMath`, {api}`Ideil.Core.PathFill`, {api}`Ideil.Core.CssColor`
 
@@ -308,7 +299,7 @@ tag := "arch-ui-math-modules"
 
   The pixel hover's laid-out contents, formulas included, and their cache.
 
-: {api}`Ideil.UI.MathImg`, {api}`Ideil.UI.MathView`
+: {api}`Ideil.UI.MathView`
 
-  The bitmaps as the reducer sees them, the requests and answers; collecting the formulas on screen,
-  applying answers, the hover over a formula.
+  The formula under a cell and its hover, the drawn formulas' rectangles (the scripted GUI's
+  `math:<i>` targets) and the counts of the `math` probe.

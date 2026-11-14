@@ -33,6 +33,12 @@ tag := "api-Ideil.UI.App.Files-types"
 
 {apiDecl Ideil.UI.WantedCopy}
 
+{apiDecl Ideil.UI.CopyResult}
+
+{apiDecl Ideil.UI.Uncopied}
+
+{apiDecl Ideil.UI.CopyPlan}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.App.Files-defs"
@@ -45,6 +51,12 @@ tag := "api-Ideil.UI.App.Files-defs"
 {apiDecl Ideil.UI.recoveryWrites}
 
 {apiDecl Ideil.UI.waitRecoveryWrites}
+
+{apiDecl Ideil.UI.CopyResult.why}
+
+{apiDecl Ideil.UI.copyOutcomes}
+
+{apiDecl Ideil.UI.copyReports}
 
 {apiDecl Ideil.UI.writeCopyLater}
 
@@ -64,13 +76,33 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.copyRoot}
 
+{apiDecl Ideil.UI.CopyPlan.skip}
+
+{apiDecl Ideil.UI.unsavedDoc}
+
+{apiDecl Ideil.UI.copyPlan}
+
 {apiDecl Ideil.UI.wantedCopies}
+
+{apiDecl Ideil.UI.copyCurrent}
+
+{apiDecl Ideil.UI.uncopied}
 
 {apiDecl Ideil.UI.unsavedKey}
 
 {apiDecl Ideil.UI.clearRecovery}
 
+{apiDecl Ideil.UI.copyWarning}
+
+{apiDecl Ideil.UI.warnUncopiable}
+
+{apiDecl Ideil.UI.noteCopyResults}
+
 {apiDecl Ideil.UI.syncRecovery}
+
+{apiDecl Ideil.UI.keepCopies}
+
+{apiDecl Ideil.UI.quitKeeping}
 
 {apiDecl Ideil.UI.scheduleRecovery}
 

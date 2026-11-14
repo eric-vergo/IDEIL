@@ -20,9 +20,9 @@ blueprint. IDEiL shows those formulas typeset, in place, while you edit: you rea
 `$\sum_{i<n} a_i \le C$` as mathematics, and the moment the cursor enters the formula its TeX
 source is back, ready to edit.
 
-The app renders each formula with KaTeX, which is built into IDEiL (no network is used); the
-terminal editor shows a Unicode approximation instead (`∑_(i<n) aᵢ ≤ C`). The preview is on by
-default.
+The app typesets each formula itself, in KaTeX's fonts and with KaTeX's layout, in the same frame
+that shows it: there is nothing to wait for and no network is used. The terminal editor shows a
+Unicode approximation instead (`∑_(i<n) aᵢ ≤ C`). The preview is on by default.
 
 # Where Math Is Recognised
 %%%
@@ -91,6 +91,9 @@ While you type inside a formula, the backslash starts a TeX command, not a Unico
 
 Rest the mouse on a rendered formula to see its source in a hover.
 
+A formula cut by the right edge of the editor is drawn up to the `»` mark that shows the line goes
+on; the partly shown row at the bottom of the editor shows its formulas too.
+
 :::shot "math-source" "The cursor in the display formula: its TeX source shown"
 With the cursor in the display formula, its TeX source is back on the line, ready to edit.
 :::
@@ -100,15 +103,19 @@ With the cursor in the display formula, its TeX source is back on the line, read
 tag := "math-errors"
 %%%
 
-A formula KaTeX cannot typeset — a missing brace, an unknown command — is shown as its source with
-a red wavy underline, and the hover over it gives KaTeX's message. A display formula with an error
-shows the message on its block row, as `KaTeX: …`. Fix the source and the formula renders as soon
-as the cursor leaves it.
+IDEiL accepts exactly the formulas KaTeX accepts. A formula it cannot typeset — a missing brace,
+an unknown command — is shown in the editor as its source with a red wavy underline, and the hover
+over it gives KaTeX's message. A display formula with an error shows the message on its block row,
+as `KaTeX: …`. In the Markdown preview, hovers and the infoview, such a formula shows its source,
+delimiters included, in the error colour and underlined. Fix the source and the formula renders as
+soon as the cursor leaves it.
 
-KaTeX implements most of LaTeX's mathematics (the AMS symbols and environments such as `aligned`,
-`cases` and `pmatrix` included) but not text-mode LaTeX; for the details see
+The supported mathematics is KaTeX's: most of LaTeX's (the AMS symbols and environments such as
+`aligned`, `cases` and `pmatrix` included) but not text-mode LaTeX; for the details see
 [KaTeX's list of supported functions](https://katex.org/docs/supported). Commands that would load
-something (`\href`, `\includegraphics`) are not allowed.
+something (`\href`, `\includegraphics`) are not allowed. A character KaTeX's fonts do not have
+(`‖`, `•`, another script inside `\text{…}`, an emoji) is drawn from the font macOS picks for it,
+as a browser would.
 
 # The Markdown Preview
 %%%
@@ -116,8 +123,10 @@ tag := "markdown-math"
 %%%
 
 The Markdown preview ({ref "markdown"}[Markdown]) typesets the same formulas: inline math in the
-text, and a paragraph that is one display formula as a block. In the terminal it shows the
-Unicode approximation.
+text, and a paragraph that is one display formula as a block. An inline formula wider than the
+preview breaks between its parts (after a relation such as `=` or an operator such as `+`), as in a
+browser; a display formula wider than the preview starts at the left edge and is cut at the right
+one. In the terminal the preview shows the Unicode approximation.
 
 # Turning It On and Off
 %%%
@@ -129,12 +138,15 @@ in the settings file ({ref "config-file"}[The Settings File]). For a single run,
 `IDEIL_MATH_PREVIEW=on` or `off` in the environment overrides the saved choice without changing
 it.
 
-The bitmaps follow the theme and the zoom: after a theme change or {kbd}[Cmd-=] the formulas are
-drawn again in the new colours and size. IDEiL keeps the bitmaps it has drawn, so scrolling back to
-a formula is instant. On a display at 1× (no Retina), an inline formula too tall to stay legible in
-one line — a fraction, stacked scripts — keeps the Unicode approximation instead of a bitmap.
+The formulas follow the theme and the zoom: a theme change or {kbd}[Cmd-=] draws them in the new
+colours and size in the same frame. On a display at 1× (no Retina), an inline formula too tall to
+stay legible in one line — a fraction, stacked scripts — keeps the Unicode approximation.
 
-:::callout "note"
-Math in hovers and in the infoview (Lean's own messages and goals) is not typeset; the preview is
-for the text you write.
-:::
+# Hovers and the Infoview
+%%%
+tag := "math-panes"
+%%%
+
+With the preview on, the app also typesets the formulas in hovers (a docstring's TeX) and in the
+infoview's messages. An inline formula wider than the pane breaks between its parts, as in the
+Markdown preview. The terminal shows them as written.

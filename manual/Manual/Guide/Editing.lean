@@ -131,7 +131,9 @@ clean again.
 
 In the terminal editor, Cut and Copy also send the text to your terminal's clipboard (with the
 OSC 52 escape sequence, where the terminal allows it), and a paste from the terminal (its own
-paste key) is inserted as one edit, without auto-indentation or abbreviations.
+paste key) is inserted as one edit, without auto-indentation or abbreviations. A paste stays one
+paste when the terminal pauses in the middle of sending it; after five seconds of silence the text
+received so far is pasted.
 
 # Lines and Comments
 %%%
@@ -213,14 +215,19 @@ turns them off and on.
 Characters that change how text reads without being seen are shown instead of hidden: a
 bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), which reorders
 the text after it, shows as `⇄`, and an invisible character (U+200B to U+200D, U+2060 to U+2064,
-U+FEFF) as `▯`, each in a cell of its own, in the warning colour and, in the macOS app, boxed. The
-cursor steps over a marker as over any character. A file that holds any gets one warning in the
-Problems tab, at the first of them, with their number and the first one's name: such text can
+U+FEFF, the soft hyphen U+00AD, U+034F, the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0,
+U+17B4, U+17B5, U+180E, the line and paragraph separators U+2028 and U+2029, and the tag characters
+U+E0000 to U+E007F) as `▯`, each in a cell of its own, in the warning colour and, in the macOS app,
+boxed. The cursor steps over a marker as over any character. A file that holds any gets one warning
+in the Problems tab, at the first of them, with their number and the first one's name: such text can
 read differently from what Lean reads. The same markers stand in for these characters wherever the
 app shows a file name or another text it did not write: the tabs, the Explorer, the Problems tab,
 the breadcrumbs, the title bar and the window's title, so a name holding U+202E cannot pass for
-another name. A web tab's page path is shown percent-decoded only when the decoded text holds none
-of these characters, nor a control character or a soft hyphen; otherwise it is shown as encoded.
+another name. A control character (U+0000 to U+001F, and DEL) shows as its picture from Unicode's
+Control Pictures (`␇` for BEL, `␛` for ESC, `␡` for DEL), as VS Code draws them, in names, titles,
+the editor and the terminal editor's cells; a tab character is a blank. A web tab's page path is
+shown percent-decoded only when the decoded text holds none of these characters, nor a control
+character or a soft hyphen; otherwise it is shown as encoded.
 
 # Languages and Highlighting
 %%%

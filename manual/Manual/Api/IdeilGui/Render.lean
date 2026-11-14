@@ -56,4 +56,12 @@ tag := "api-IdeilGui.Render-defs"
 
 {apiDecl IdeilGui.fillMasks}
 
+{apiDecl IdeilGui.poolUse}
+
+{apiDecl IdeilGui.storeLast}
+
+{apiDecl IdeilGui.storeDropped}
+
+{apiDecl IdeilGui.noteStore}
+
 {apiDecl IdeilGui.frame}

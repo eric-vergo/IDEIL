@@ -93,7 +93,8 @@ def routing (check : Check) : IO Unit := do
   let plug : System.FilePath := "/e/toolchains/x/lib/lean-beam/libbeam_Beam_LSP.dylib"
   let r := Ideil.Project.routeOf
   check "external route: the table (own, beam, plain, missing)"
-    (r none none none == .own && r (some "") none none == .own &&
+    (r none none none == .own && r (some "") none none == .missing "" &&
+     r (some "not a toolchain!") none none == .missing "not a toolchain!" &&
      r (some Ideil.Project.ideilToolchain) (some bin) (some plug) == .own &&
      r (some "leanprover/lean4:v4.36.0-rc2") (some bin) (some plug) == .beam bin plug &&
      r (some "leanprover/lean4:v4.36.0-rc2") (some bin) none == .plain bin &&

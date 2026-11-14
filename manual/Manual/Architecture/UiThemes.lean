@@ -267,11 +267,30 @@ tag := "arch-ui-themes-editor"
 *Preferences: Color Theme Editor* opens the theme designer, "preview first": a read-only tab whose
 buffer holds one line per slot (the caret's line and `Ln N` are the selected slot), drawn in cells
 in every front end ({api}`Ideil.UI.ThemeEditor`). Its regions ({name}`Ideil.UI.ThemeEditor.regions`)
-are two header rows (toolbar; page pills with their `●` and `✗` counts), a 39-cell list column with
-the current page's rows and the selection's card under its row, the preview beside it with a probe
-line under it, a tray of seeds and the ladder, and a hint row. When the preview would be smaller
-than 60 × 16 cells (640 points in the GUI) the list fills the body and `v` swaps it for the
-preview.
+are two header rows (the toolbar; the filter field and the page pills with their `●` and `✗`
+counts), a 39-cell list column with the current page's rows and the selection's card under its
+row, the preview beside it with a probe line under it, a tray of seeds and the ladder, and a hint
+row. When the preview would be smaller than 60 × 16 cells (640 points in the GUI) the list fills
+the body and `v` swaps it for the preview.
+
+The toolbar keeps one row at every width ({api}`Ideil.UI.ThemeEditor.Header`): it takes the steps
+of {name}`Ideil.UI.ThemeEditor.squeezes` in a fixed order until it fits, each shortening an item or
+dropping the least important one, and never cuts a word: the seeds and overrides counts go; the
+terminal note shortens; Undo, Redo, Cancel and Follow macOS go (their keys stay); the Contrast
+control goes (`C` stays); the word Mode goes; the note shortens again; `● edited` becomes `●`; the
+theme's name loses whole words from its end (a parenthesised group as one), with `…`; then the
+note and the name go. In the GUI each part is measured in the UI font and given at least that many
+cells, so no text is ellipsised or runs into the next. An imported theme's line loses whole items
+of its summary from the end, then the file, then the name.
+
+The filter (`/`, the field at the start of the pills row; `ThemeEditorState.filter`) keeps, on every
+page, the rows whose slot key, heading, group or VS Code key, whose seed's name or group, or on the
+Check page whose failure's ink, surface or place contains the typed text
+({name}`Ideil.UI.ThemeEditor.pageRows`); the pills count what it keeps, while the toolbar's total
+stays the theme's. While it takes typing, text goes to it; Enter or an arrow ends the typing and
+Esc or the field's `×` clears it. The Contrast control (`C`, {name}`Ideil.UI.State.stepContrast`)
+is the recipe's level: the rules solve for its targets and the counts, the Check page, `f`, `a` and
+the card judge against them; Fit keeps it (`ThemeRecipe.fit`'s `keepContrast`).
 
 The preview is never drawn by the designer. {name}`Ideil.UI.ThemePreview.kick` runs at the end of
 the reducer's step (it does nothing unless the designer is the active tab): it builds the visible
@@ -287,6 +306,21 @@ scene's owner column, merged only into a map of the same shape while its owner k
 use, kept while their probe keys are current. A colour edit that changes neither key re-scores every
 pair from its provenance without drawing anything.
 
+Three things keep a designer step inside its budget (4 ms for an edit, 10 ms for the probes of a new
+value key, at 2560 × 1440 points as at 1440 × 900). The selection's reach is drawn in place when
+only the selection changed; when the same step already drew the frame again (another scene, a map
+decoded again, a colour edit with a new value key) it is asked of a fourth job,
+`AppJob.themeReach` ({name}`Ideil.UI.ThemePreview.runReach`), and the outlines stay pending until
+the answer comes back ({name}`Ideil.UI.ThemePreview.reachMsg` keeps it only for the selection,
+scene and key it was made for). The scenes shown before at the visible size are *parked* with their
+port and cache ({name}`Ideil.UI.ThemePreview.park`, at most the ten scenes), so showing one again,
+as the Check page does when it moves between failures, draws it under the theme of the moment and
+keeps its map while the keys hold. The failing pairs are computed once per step and kept with the
+digest of their inputs (`ThemeEditorState.failsMemo`, {name}`Ideil.UI.ThemeEditor.failuresKey`).
+A derive solves each distinct rule and surface once ({name}`Ideil.UI.ThemeRecipe.memoOf`) and
+shares the solves out over {name}`Ideil.UI.ThemeRecipe.memoTasks` tasks; the result is the same as
+solving them one by one.
+
 In the GUI with pixel chrome the preview is the scene composed by the app's own pipeline: `kick`
 lays the scene out at the preview's size in points with the window's cell metrics and UI metrics
 ({name}`Ideil.UI.ThemePreview.previewSize`), draws it with `render` and `PxFrame.screen`, decodes
@@ -300,11 +334,12 @@ left empty. Resolving with the scene's palette keeps the backend's one palette p
 in other colours than the window is drawn in its own while every host pixel keeps the window's. A
 live resize runs `kick`'s live step: the scene is composed again at the new size, and its probes,
 reach and jobs wait for the reducer's next step. Pointing subtracts the preview's origin from the
-event's point and asks `SlotMap.at?`. A designer frame stays far below the GUI's stores
-({name}`Ideil.UI.Draw.opStore`, {name}`Ideil.UI.Draw.textPool`, {name}`Ideil.UI.Draw.tileStore`,
-the sizes of `c/ideil_gui_px.c` and `c/ideil_gui_tiles.c`): a test keeps every scene's below
-3,000 ops, 48 KiB of text and 48 tiles. In the terminal and the GUI drawn in cells the preview is
-the scene's cells, copied with their palette-relative colours.
+event's point and asks `SlotMap.at?`. A designer frame stays far below the GUI's stores (the op
+store and its text pool start at {name}`Ideil.UI.Draw.opStore` ops and
+{name}`Ideil.UI.Draw.textPool` bytes and grow to {name}`Ideil.UI.PxFrame.opMax` and
+{name}`Ideil.UI.PxFrame.poolMax`; the tiles are {name}`Ideil.UI.Draw.tileStore`): a test keeps
+every scene's below 3,000 ops, 48 KiB of text and 48 tiles. In the terminal and the GUI drawn in
+cells the preview is the scene's cells, copied with their palette-relative colours.
 
 A click on the preview selects the slot that controls the element (its owner; before the owner job
 answers, the slot whose value is drawn); `g` selects the value it follows. Edits change the theme's
@@ -350,7 +385,7 @@ preferences' `AppleInterfaceStyle`, read only), and a change joins the step's ev
 `AppMsg.appearance`; {name}`Ideil.UI.State.followSystem` applies the matching theme: on the
 designer's tab holding the pair through its Mode switch, else the choice's theme, with any designer
 tab that held the pair keeping it in the new mode. The window's appearance (title bar, web views)
-follows the theme as before. As in VS Code, a theme picked by hand while following becomes the
+follows the theme. As in VS Code, a theme picked by hand while following becomes the
 choice for the present appearance ({name}`Ideil.UI.State.applyTheme`); following turned on from the
 command takes the pair in use (IDEiL Dark or Light, or a designer's pair) and otherwise keeps the
 choices, Dark 2026 and Light 2026 until one is picked. A test script simulates the appearance with
@@ -410,8 +445,8 @@ border or a guide, is a line at 3:1, `Paint.cellRole`) unless the theme does not
 (`ThemeCheck.kindOf`): a side the terminal's program chose (its output's colours, and a surface in
 an ANSI colour, the background swatches it writes), ink drawn in its own surface's colour, a colour
 the drawing code computes, a fixed colour outside the theme, or the terminal's own colours, which
-IDEiL does not know (TH16 will ask the terminal; `ThemeCheck.termColours?` is where its answer goes,
-and `Pair.ratio` and `ThemeCheck.colours?` take it as `term?`). The Check list
+IDEiL knows only when the terminal answered its start-up query (`ThemeCheck.termColours?` holds the
+answer, and `Pair.ratio` and `ThemeCheck.colours?` take it as `term?`). The Check list
 (`ThemeCheck.failuresOf`) is the judged pairs below their target, distinct by paints and role,
 worst first, then the declared pairs (`ThemeRules.failures`) of the slots no front end draws,
 shadows apart. The page pills' `✗N` count the list's failures whose ink belongs to a slot of the
@@ -566,62 +601,66 @@ tag := "arch-ui-themes-tests"
 
 The unit suite checks the round trip of every preset through the text format, that the projected
 Dark+ equals the hand-written record, the quantisation for small terminals, the blending, the
-picker's colour conversions and its keys, and the generated Markdown table against
-`docs/THEMES.md`; the GUI suite checks that the designer's tabs partition the slots, that every
-foreground has a surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that
-every slot a pixel painter reads counts as drawn by the GUI. For recipes it checks that every slot
-has a rule and the links make no cycle, that Fit then derive reproduces every preset exactly and
-derive then Fit returns the recipe, that the `#@` lines round-trip, that every declared pair of
-IDEiL Dark and IDEiL Light meets its target, that changing one seed changes exactly the slots it
-feeds, and the Fix; for the theme file, that print then parse is the identity on the recipe, that
-a file of today reads as before, that an edited slot line wins and that hostile `#@` lines are
-rejected one by one; for the designer's recipe, that it comes from its job with stale answers
-dropped and earlier edits and saves applied, that Save and a restart keep the seeds, pins, links and
-overrides (also through the pty harness), that Fix on seeded pairs reaches the target or says it
-cannot, by lightness alone and never on a pin, that `a` leaves no failure on Dark 2026's pages that
-Fix could remove, and the main thread's cost of every designer key and click under the timing
-lock. For the Check page it checks that the list is the judged failing measured pairs worst
-first and then the declared ones, that `a` leaves nothing on Dark 2026's pages that Fix all could
-fix and says why for what it leaves, Fix on a default colour and on a reversed cell, the 16-colour
-fallback label, the depth view in the pixel GUI, that IDEiL Dark and IDEiL Light have no failure
-in any front end, and the page by mouse. For the pair it checks that a generated mode meets every
-target the shown mode meets, both ways, for the fit of every preset (with a pinned surface, only
-what no lightness can meet beside it is lost), that a pair and its follow flag survive the file
-and an old file reads as before, that the Pair view's previews are one scene themed with each
-mode, that an edit of what one mode has leaves the other preview alone and a shared seed changes
-it as a whole derive would, that the second embed changes no host cell or tile and no embedded tile
-runs past its embed, that the loop's read applies the matching mode and reads nothing while
-following is off, and a hand pick while following (VS Code's rule);
-`tests/scenarios/TH9_theme_pair.txt` and the hidden `tests/gui/th9_pair_follow.txt` (a web page's
-`prefers-color-scheme` included) drive the same. For VS Code theme files it checks the comment and
-trailing-comma reader, a synthetic fixture's counts and colours worked out by hand (an include in a
-subfolder, alpha blending, token rules by prefix and through the fallbacks, `.default` where unset),
-that every preset survives export and import slot for slot and a second export is the same bytes,
-that hostile includes, links, big files and deep nesting are refused, the export's refusals, the
-commands and their path picks, and the preview: shown before it is accepted, no recipe job
-meanwhile, Cancel, closing the tab and a theme picked elsewhere leaving everything as it was, Accept
-with the fitted recipe exact; `tests/scenarios/TH8_theme_import.txt` and the hidden
-`tests/gui/th8_import.txt` (with `th8_import_restart.txt`) drive the same, and the fuzz target
-`theme-import` checks the import on hostile files (no panic, nothing asked for outside the folder,
-export then import the identity). The fuzz stage reads random and hostile `#@` lines
-and whole theme files. The
-`theme-sync` gate regenerates the VS Code tables, and GUI scripts check colours in real frames.
-For the sample scenes it checks that each one builds twice to the same frame in both front ends, the
-reference size and the grids inside the host rectangle, every minimum size against its neighbour
-below, that re-theming a built scene equals preparing it again for several presets, that the
-terminal scene draws all sixteen ANSI foregrounds, that every scene renders at 80 × 24, and that the
-import closures of the scene identities and of the colour picker hold no `State` module. For
-provenance it checks, on the ten scenes and the hit-path matrix's whole windows, in the GUI with and
-without pixel chrome and in the terminal: that the probe frames keep the real frame's shape, that
-every attributed element passes substitution and everything else is a known site, that every element
-drawn in a kept default or ANSI colour has an owner, that an element a slot owns changes when that
-slot alone is nudged, that the elements a nudge changes are exactly those the value map gives that
-slot, that the slots measured as drawn are `ThemeSlot.drawnIn`'s (apart from a table of states no
-scene shows), that the terminal at 256 and 16 colours shows the quantised slot colours, that a
-pair's ratio from provenance equals a fresh render's, and that every preset's frames are unchanged
-by the information recolour (`tests/th/frame-digests.txt`). The stub suite runs the guards; the
-`th-provenance` stage of `scripts/qa.sh` runs the rest on each test's quick-gate presets, and the
-`th-provenance` row of `scripts/accept.sh` on every preset.
+picker's colour conversions and its keys, and the generated Markdown table against `docs/THEMES.md`;
+the GUI suite checks that the designer's tabs partition the slots, that every foreground has a
+surface, that the undrawn slots are the ones `docs/THEMES.md` lists, and that every slot a pixel
+painter reads counts as drawn by the GUI. For recipes it checks that every slot has a rule and the
+links make no cycle, that Fit then derive reproduces every preset exactly and derive then Fit
+returns the recipe, that the `#@` lines round-trip, that every declared pair of IDEiL Dark and IDEiL
+Light meets its target, that changing one seed changes exactly the slots it feeds, and the Fix; for
+the theme file, that print then parse is the identity on the recipe, that a file without recipe
+lines reads unchanged, that an edited slot line wins and that hostile `#@` lines are rejected one by
+one; for the designer's recipe, that it comes from its job with stale answers dropped and earlier
+edits and saves applied, that Save and a restart keep the seeds, pins, links and overrides (also
+through the pty harness), that Fix on seeded pairs reaches the target or says it cannot, by
+lightness alone and never on a pin, that `a` leaves no failure on Dark 2026's pages that Fix could
+remove, and the main thread's cost of every designer key and click under the timing lock. For the
+Check page it checks that the list is the judged failing measured pairs worst first and then the
+declared ones, that `a` leaves nothing on Dark 2026's pages that Fix all could fix and says why for
+what it leaves, Fix on a default colour and on a reversed cell, the 16-colour fallback label, the
+depth view in the pixel GUI, that IDEiL Dark and IDEiL Light have no failure in any front end, and
+the page by mouse. For the pair it checks that a generated mode meets every target the shown mode
+meets, both ways, for the fit of every preset (with a pinned surface, only what no lightness can
+meet beside it is lost), that a pair and its follow flag survive the file and a file without them
+reads as one mode, that the Pair view's previews are one scene themed with each mode, that an edit
+of what one mode has leaves the other preview alone and a shared seed changes it as a whole derive
+would, that the second embed changes no host cell or tile and no embedded tile runs past its embed,
+that the loop's read applies the matching mode and reads nothing while following is off, and a hand
+pick while following (VS Code's rule); `tests/scenarios/TH9_theme_pair.txt` and the hidden
+`tests/gui/th9_pair_follow.txt` (a web page's `prefers-color-scheme` included) drive the same. For
+VS Code theme files it checks the comment and trailing-comma reader, a synthetic fixture's counts
+and colours worked out by hand (an include in a subfolder, alpha blending, token rules by prefix and
+through the fallbacks, `.default` where unset), that every preset survives export and import slot
+for slot and a second export is the same bytes, that hostile includes, links, big files and deep
+nesting are refused, the export's refusals, the commands and their path picks, and the preview:
+shown before it is accepted, no recipe job meanwhile, Cancel, closing the tab and a theme picked
+elsewhere leaving everything as it was, Accept with the fitted recipe exact;
+`tests/scenarios/TH8_theme_import.txt` and the hidden `tests/gui/th8_import.txt` (with
+`th8_import_restart.txt`) drive the same, and the fuzz target `theme-import` checks the import on
+hostile files (no panic, nothing asked for outside the folder, export then import the identity). The
+fuzz stage reads random and hostile `#@` lines and whole theme files. The `theme-sync` gate
+regenerates the VS Code tables, and GUI scripts check colours in real frames. For the sample scenes
+it checks that each one builds twice to the same frame in both front ends, the reference size and
+the grids inside the host rectangle, every minimum size against its neighbour below, that re-theming
+a built scene equals preparing it again for several presets, that the terminal scene draws all
+sixteen ANSI foregrounds, that every scene renders at 80 × 24, and that the import closures of the
+scene identities and of the colour picker hold no `State` module. For provenance it checks, on the
+ten scenes and the hit-path matrix's whole windows, in the GUI with and without pixel chrome and in
+the terminal: that the probe frames keep the real frame's shape, that every attributed element
+passes substitution and everything else is a known site, that every element drawn in a kept default
+or ANSI colour has an owner, that an element a slot owns changes when that slot alone is nudged,
+that the elements a nudge changes are exactly those the value map gives that slot, that the slots
+measured as drawn are `ThemeSlot.drawnIn`'s (apart from a table of states no scene shows), that the
+terminal at 256 and 16 colours shows the quantised slot colours, that a pair's ratio from provenance
+equals a fresh render's, and that every preset's frames are unchanged by the information recolour
+(`tests/th/frame-digests.txt`). The stub suite runs the guards and, as units of its shards, the
+provenance checks on each test's quick-gate presets (`ThProv.runAll` and the designer's suites in
+`LeanTests/Gui.lean`; `IDEIL_TH_ONLY=1` runs them alone); the `th-provenance` row of
+`scripts/accept.sh` runs them on every preset. For the header it checks that from 80 to 200 columns,
+and in the GUI from 640 to 2560 points, every toolbar item is drawn whole and a wider window never
+shows less; the filter and the Contrast control by keys and presses (`LeanTests/ThHeader.lean`,
+`tests/scenarios/TH18_theme_header.txt`, the hidden `tests/gui/th18_header.txt`); and every budget
+at both sizes under the timing lock (`LeanTests/ThBudget.lean`).
 
 # Modules
 %%%

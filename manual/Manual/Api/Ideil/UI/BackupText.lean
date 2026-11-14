@@ -62,9 +62,13 @@ tag := "api-Ideil.UI.BackupText-defs"
 
 {apiDecl Ideil.UI.Backup.goodAbsPath}
 
+{apiDecl Ideil.UI.Backup.pathTrouble}
+
 {apiDecl Ideil.UI.Backup.goodTabName}
 
 {apiDecl Ideil.UI.Backup.valid}
+
+{apiDecl Ideil.UI.Backup.fits}
 
 {apiDecl Ideil.UI.Backup.headerLines}
 
@@ -81,5 +85,7 @@ tag := "api-Ideil.UI.BackupText-defs"
 {apiDecl Ideil.UI.Backup.readLine}
 
 {apiDecl Ideil.UI.Backup.decode}
+
+{apiDecl Ideil.UI.Backup.headerRoot}
 
 {apiDecl Ideil.UI.Backup.ofText}

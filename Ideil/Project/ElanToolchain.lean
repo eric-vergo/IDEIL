@@ -23,16 +23,25 @@ elan's order, for a folder `d` (`forDir`):
    then a `lean-toolchain` file in it;
 3. `default_toolchain` in `$ELAN_HOME/settings.toml`.
 
-A name without an origin (`v4.8.0`, `stable`) is `leanprover/lean4`'s. A channel (`stable`, `beta`,
+A name without an origin (`v4.8.0`, `stable`) is `leanprover/lean4`'s, unless a toolchain folder of
+that exact name exists (a toolchain linked with `elan toolchain link`). A channel (`stable`, `beta`,
 `nightly`) names no fixed version: online, elan asks for the newest release and installs it;
-IDEiL takes the newest one installed (`resolveChannel`), what elan uses when it cannot ask. A
-toolchain elan names but that is not installed is reported by the caller; so is a folder for which
-elan names none.
+IDEiL takes the newest one installed (`resolveChannel`), what elan uses when it cannot ask. The
+same resolution (`resolve`, `resolveName`) serves a project's own `lean-toolchain`. A toolchain elan
+names but that is not installed is reported by the caller; so is a folder for which elan names none.
+
+elan walks up from the folder's real path (the working directory it is given has every symbolic
+link resolved), and records its overrides by real path: `forDirIn` does the same, so a project
+opened through a link gets the toolchain `lake build` in a terminal gets.
+
+Every file is read with `Ideil.Rt.IO.readControl` (a regular file, never through a link, without
+blocking, bounded): this runs before the folder is trusted, on the UI thread.
 
 ## Main definitions
 
 * `ElanSettings`, `parseSettings`: the two keys of elan's `settings.toml` IDEiL reads.
-* `normalise`, `resolveChannel`: a toolchain name as its folder under `toolchains/` spells it.
+* `normalise`, `resolveChannel`, `resolve`, `resolveName`: a toolchain name as its folder under
+  `toolchains/` spells it.
 * `Pick`, `pickFor`, `forDirIn`, `forDir`: elan's choice for a folder, and why.
 -/
 
@@ -150,6 +159,28 @@ def resolveChannel (spec : String) (installed : Array String) : Option String :=
     | none => some x) none
   return s!"{origin}:{best.1}"
 
+/-- The toolchain a name `spec` (as written in a `lean-toolchain` file or elan's settings) means
+among the installed folders `installed`: the name itself when a folder of that exact name exists (a
+linked toolchain), else `normalise` and `resolveChannel`. `none` for a channel with nothing
+installed. -/
+def resolve (spec : String) (installed : Array String) : Option String :=
+  let t := spec.trimAscii.toString
+  if installed.contains (Ideil.Rt.elanDirName t) then some t
+  else resolveChannel (normalise t) installed
+
+/-- The folders under elan's `toolchains/` in `home` (none when it cannot be listed). -/
+def installedIn (home : System.FilePath) : IO (Array String) :=
+  try Ideil.Rt.IO.listDir (home / "toolchains") catch _ => pure #[]
+
+/-- The toolchain the name `spec` of a project's own `lean-toolchain` means (`resolve` among elan's
+installed toolchains, `Ideil.Rt.elanHome?`); a name that resolves to nothing installed is returned
+normalised, for the caller to report as not installed. -/
+def resolveName (spec : String) : IO String := do
+  let installed ← match ← Ideil.Rt.elanHome? with
+    | some home => installedIn home
+    | none => pure #[]
+  return (resolve spec installed).getD (normalise spec)
+
 /-- elan's choice for a folder: the toolchain (normalised, a channel resolved) and the reason, as
 the messages say it (`elan's default`, `elan's override for /x`, `ELAN_TOOLCHAIN`,
 `the lean-toolchain of /x`); or why there is none. -/
@@ -157,25 +188,29 @@ abbrev Pick := Except String (String × String)
 
 /-- The pick from a toolchain name `spec` found for `reason`, among `installed`. -/
 def pickOf (spec reason : String) (installed : Array String) : Pick :=
-  let n := normalise spec
-  match resolveChannel n installed with
+  match resolve spec installed with
   | some t => .ok (t, reason)
   | none => .error s!"{reason} is `{spec}`, a channel with no release of it installed"
 
-/-- elan's choice for folder `dir` (absolute), from the settings `s`, the installed folders
+/-- elan's choice for folder `dir` (absolute, real), from the settings `s`, the installed folders
 `installed`, `ELAN_TOOLCHAIN`'s value `env?` and `toolchainFile`, which reads the `lean-toolchain`
-of a folder (`none`: there is none). The module docstring has the order. -/
+of a folder (`none`: there is none; an error: one is there that is not read, and the pick fails
+with it, as elan would fail on it). The module docstring has the order. -/
 def pickFor (dir : System.FilePath) (s : ElanSettings) (installed : Array String)
-    (env? : Option String) (toolchainFile : System.FilePath → IO (Option String)) : IO Pick := do
+    (env? : Option String) (toolchainFile : System.FilePath → IO (Option (Except String String))) :
+    IO Pick := do
   if let some e := env? then
     if !e.trimAscii.isEmpty then return pickOf e "ELAN_TOOLCHAIN" installed
   let mut d := dir
   for _ in [0:64] do
     if let some (_, t) := s.overrides.find? (fun (k, _) => k == d.toString) then
       return pickOf t s!"elan's override for {d}" installed
-    if let some t ← toolchainFile d then
+    match ← toolchainFile d with
+    | some (.ok t) =>
       let t := t.trimAscii.toString
       if !t.isEmpty then return pickOf t s!"the lean-toolchain of {d}" installed
+    | some (.error why) => return .error s!"the lean-toolchain of {d} is not read ({why})"
+    | none => pure ()
     match d.parent with
     | some p => if p == d then break else d := p
     | none => break
@@ -185,27 +220,32 @@ def pickFor (dir : System.FilePath) (s : ElanSettings) (installed : Array String
     return pickOf t "elan's default" installed
   | none => return .error "elan has no default toolchain"
 
+/-- The size limit of elan's `settings.toml` (`forDirIn`), in bytes: room for many overrides. -/
+def settingsMax : Nat := 64 * 1024
+
+/-- The `lean-toolchain` of folder `d` as `pickFor` reads it (`Ideil.Rt.IO.readControl`): `none`
+when there is none, an error when one is there that is not read. -/
+def readToolchainFile (d : System.FilePath) : IO (Option (Except String String)) := do
+  match ← Ideil.Rt.IO.readControl (d / "lean-toolchain") with
+  | .absent => return none
+  | .refused why => return some (.error why)
+  | .ok b => return some (.ok (Ideil.Rt.IO.decodeLossy b))
+
 /-- elan's choice for folder `dir` with elan's home at `home` and `ELAN_TOOLCHAIN` set to `env?`:
-its settings, its installed toolchains, the `lean-toolchain` files above `dir` (`pickFor`); the
-folder is tried as given and, when it differs, as its real path (elan records overrides by real
-path). A home with neither settings nor toolchains: `elan is not installed`. -/
+its settings, its installed toolchains, the `lean-toolchain` files above `dir` (`pickFor`), along
+`dir`'s real path as elan walks it (its overrides are recorded by real path). A home with neither
+settings nor toolchains: `elan is not installed`. -/
 def forDirIn (home : System.FilePath) (env? : Option String) (dir : System.FilePath) :
     IO Pick := do
-  let settingsFile := home / "settings.toml"
-  let installed ← try Ideil.Rt.IO.listDir (home / "toolchains") catch _ => pure #[]
-  if !(← Ideil.Rt.IO.fileExists settingsFile) && installed.isEmpty then
+  let installed ← installedIn home
+  let settings ← Ideil.Rt.IO.readControl (home / "settings.toml") settingsMax
+  if (match settings with | .absent => true | _ => false) && installed.isEmpty then
     return .error "elan is not installed"
-  let s := parseSettings (← try Ideil.Rt.IO.readFile settingsFile catch _ => pure "")
-  let read (d : System.FilePath) : IO (Option String) := do
-    let f := d / "lean-toolchain"
-    if ← Ideil.Rt.IO.fileExists f then
-      return some (← try Ideil.Rt.IO.readFile f catch _ => pure "")
-    return none
+  let s := parseSettings (match settings with
+    | .ok b => Ideil.Rt.IO.decodeLossy b
+    | _ => "")
   let real : System.FilePath ← Ideil.Project.ConfigDir.canonical dir.toString
-  let s' := if real == dir then s else
-    { s with overrides := s.overrides.map fun (k, t) => (if k == real.toString then dir.toString
-                                                         else k, t) }
-  pickFor dir s' installed env? read
+  pickFor real s installed env? readToolchainFile
 
 /-- elan's choice for folder `dir`, from elan's home (`Ideil.Rt.elanHome?`: `ELAN_HOME`, else
 `~/.elan`) and `ELAN_TOOLCHAIN` (`forDirIn`). Without a home: `elan is not installed`. -/

@@ -148,7 +148,7 @@ The code is a stack of layers, one directory each (the user interface's director
 
   The macOS shell: the backend over raylib and AppKit, the threads and the frame loop
   ({ref "arch-gui"}[The GUI Shell]), rendering and input ({ref "arch-gui-render"}[GUI Rendering
-  and Input]), menus, web views and the math renderer ({ref "arch-gui-native"}[Web Tabs and Native
+  and Input]), menus and web views ({ref "arch-gui-native"}[Web Tabs and Native
   Integration]), and the stub backend and scripted runs ({ref "arch-gui-testing"}[Testing the
   GUI]).
 

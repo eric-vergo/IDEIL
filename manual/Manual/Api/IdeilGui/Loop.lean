@@ -101,8 +101,6 @@ tag := "api-IdeilGui.Loop-defs"
 
 {apiDecl IdeilGui.zoomEvents}
 
-{apiDecl IdeilGui.mathAsk}
-
 {apiDecl IdeilGui.presentTraced}
 
 {apiDecl IdeilGui.appearAt}

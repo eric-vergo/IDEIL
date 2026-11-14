@@ -122,6 +122,27 @@ file. Each file can still be moved or turned off on its own with an environment 
 {ref "environment"}[Environment Variables]. With `IDEIL_THEME=off` the theme editor's {menu}[Save]
 writes nothing and says so. Deleting a file resets what it held.
 
+# Without a Settings Folder
+%%%
+tag := "no-settings-folder"
+%%%
+
+IDEiL has no settings folder when `IDEIL_HOME=off`, or when `HOME` is unset, empty or not an
+absolute path (it never makes a `.config/ideil/` under the folder it was started in). It then
+writes nothing outside the files you edit, and each feature that would keep something says so
+once, with the reason (`HOME is not set`, `HOME is empty`, `HOME is not an absolute path` or
+`IDEIL_HOME=off`):
+
+* the first setting you switch: "Settings are kept only until IDEiL quits: no settings folder
+  (…)";
+* {menu}[Trust] in the workspace trust prompt trusts the folder for this run and says "Trust is
+  kept only until IDEiL quits: no settings folder (…)";
+* {cmd}[Preferences: Save Theme] says "Theme not saved: no settings folder (…)";
+* the Library page says "Downloads are off (no settings folder: …): the links still open".
+
+Recovery copies of unsaved changes still protect against a crash: they go to your own temporary
+folder ({ref "recovery"}[Recovery of Unsaved Changes]).
+
 # Caches
 %%%
 tag := "caches"

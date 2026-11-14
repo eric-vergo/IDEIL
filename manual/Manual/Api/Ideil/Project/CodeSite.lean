@@ -33,6 +33,8 @@ tag := "api-Ideil.Project.CodeSite-types"
 
 {apiDecl Ideil.Project.CodeSite.Result}
 
+{apiDecl Ideil.Project.CodeSite.Challenge}
+
 # Definitions
 %%%
 tag := "api-Ideil.Project.CodeSite-defs"
@@ -46,11 +48,15 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.dataJson}
 
+{apiDecl Ideil.Project.CodeSite.folderIn}
+
 {apiDecl Ideil.Project.CodeSite.folder?}
 
 {apiDecl Ideil.Project.CodeSite.siteDir}
 
 {apiDecl Ideil.Project.CodeSite.inputsOf}
+
+{apiDecl Ideil.Project.CodeSite.stampOf}
 
 {apiDecl Ideil.Project.CodeSite.toolchainOf}
 
@@ -58,13 +64,37 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.generator?}
 
+{apiDecl Ideil.Project.CodeSite.generatorId}
+
+{apiDecl Ideil.Project.CodeSite.currentGenerator}
+
 {apiDecl Ideil.Project.CodeSite.timeoutMs}
 
 {apiDecl Ideil.Project.CodeSite.sysrootOf?}
 
 {apiDecl Ideil.Project.CodeSite.runGenerator}
 
+{apiDecl Ideil.Project.CodeSite.challengeModuleOf}
+
+{apiDecl Ideil.Project.CodeSite.challengeModule?}
+
+{apiDecl Ideil.Project.CodeSite.buildChallenge}
+
+{apiDecl Ideil.Project.CodeSite.replaceElement}
+
+{apiDecl Ideil.Project.CodeSite.notComparedHtml}
+
+{apiDecl Ideil.Project.CodeSite.statsPage}
+
 {apiDecl Ideil.Project.CodeSite.loadRecord}
+
+{apiDecl Ideil.Project.CodeSite.lockName}
+
+{apiDecl Ideil.Project.CodeSite.ageMsOf?}
+
+{apiDecl Ideil.Project.CodeSite.lockLimitMs}
+
+{apiDecl Ideil.Project.CodeSite.withGenerationLock}
 
 {apiDecl Ideil.Project.CodeSite.generate}
 

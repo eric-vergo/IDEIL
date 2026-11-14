@@ -11,7 +11,7 @@
 #   tests/engine/run.sh --serial   # one process, every section in order (the run before round 6 X3)
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): the sections are lanes (`lane <name>` blocks: one
 # per fixture of the first loop, one per editor-feature mode, then rename, hovergoal, symbols, tokens,
-# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, plugins, runtime, and the external
+# status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, plugins, runtime, lakerule, and the external
 # engine's beam436, oldtclsp, oldtc48) run at once by scripts/par.py
 # (IDEIL_TEST_JOBS workers), each as `ENGINE_LANE=<name> tests/engine/run.sh` writing its own files into
 # .lake/engine-test-out (logs in its par/); then the lane `post` (checks that read other lanes' outputs).
@@ -28,13 +28,20 @@ root="$(cd "$here/../.." && pwd)"
 cd "$root" || exit 1
 # shellcheck source=/dev/null
 source scripts/env.sh
+# Every lane names the suite's toolchain by full path: a bare `lean` or `lake` would be elan's proxy
+# when that toolchain is not installed, and the proxy would download it.
+if [ -z "${IDEIL_SUITE_TOOLCHAIN_DIR:-}" ]; then
+  echo "engine tests: the suite's toolchain ${IDEIL_SUITE_TOOLCHAIN:-} is not installed"
+  echo "engine tests: 0 passed, 1 failed"; exit 1
+fi
+lake="$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake"
 
 update=0; serial=0
 [ "${1:-}" = "--update" ] && update=1
 [ "${1:-}" = "--serial" ] && serial=1
 
 # EN9: the shared-runtime worker too (ideil-engine-lib, ideil-engine-rt: the supervised engine's default)
-[ -n "${ENGINE_LANE:-}" ] || lake build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; lake build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
+[ -n "${ENGINE_LANE:-}" ] || "$lake" build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; "$lake" build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
 tbin="$root/.lake/build/bin/ideil-engine-test"
 fx="$here/fixtures"
@@ -50,6 +57,7 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # roun
   lanes+=(oldtc43)  # EN3: a server that lacks a request (4.3.0 has no rename)
   lanes+=(elandefault oldtcstop)  # EN4: no lean-toolchain (elan's choice); a worker that stops
   lanes+=(plugins runtime)  # EN9: Lake's plugins in the shared-runtime worker; its check and fallback
+  lanes+=(lakerule)  # Lake only under the project's toolchain; the environment of servers and workers
   for l in "${lanes[@]}"; do printf '%s\tENGINE_LANE=%s bash %q\n' "${l/:/_}" "$l" "$here/run.sh" >>"$jobs"; done
   python3 -I "$root/scripts/par.py" --logs "$out/par" --title engine --first rok,beam436,oldtclsp,oldtc48,misc,watchdog,lakeproj,status,feat_complete,feat_actions "$jobs" >"$out/par/par.out" 2>&1
   lanes+=(post)  # the checks on other lanes' outputs, after them
@@ -450,7 +458,7 @@ if lane lakeproj; then  # round 6 X3 lane: the Lake package fixture and what bui
 # WP-05: imports of a Lake package resolve in both engines (tests/fixtures/lakeproj).
 # `lake build` exits 1 there on purpose (Lakeproj/Bad.lean), but A and B get built.
 proj="$root/tests/fixtures/lakeproj"
-(cd "$proj" && lake build >"$out/lakeproj-build.log" 2>&1)
+(cd "$proj" && "$lake" build >"$out/lakeproj-build.log" 2>&1)
 for e in embedded supervised external; do
   run_one "$e" diags "" "$proj/Lakeproj/B.lean" "$out/lakeproj-B.diags.$e"
   expect_proj "lakeproj B.diags [$e]" "" "$out/lakeproj-B.diags.$e"
@@ -480,16 +488,17 @@ if lane nested; then  # round 6 X3 lane
 # like Noperthedron's `Noperthedron/`) uses the ROOT workspace: Lake runs in the root, never with the nested cwd
 # (which would resolve the package's own manifest and download into Sub/.lake/packages). `Other/` is a nested project
 # the root does not require whose manifest names a package never downloaded: no Lake runs at all (the "dependencies
-# not downloaded" warning instead of a fetch; external: its server's `lake` runs from `/`, outside any workspace). Every `lake` is a logging wrapper: ELAN_HOME's toolchain bin (embedded,
-# supervised: `Project.binDir`) and LAKE (the external server's `lake setup-file`).
+# not downloaded" warning instead of a fetch; external: its server's `lake` runs from `/`, outside any workspace). Every `lake` is a logging wrapper: the
+# bin of ELAN_HOME's stand-in IDEiL toolchain (embedded, supervised: `Project.binDir`; external: the server runs that toolchain's
+# `lean` with LEAN_SYSROOT at it, so its workers' `lake setup-file` is the wrapper too; an inherited LAKE is not passed on).
 np="$(cd "$(mktemp -d /tmp/ideil-f12-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
-(cd "$np/proj" && lake build >"$out/nestedpkg-build.log" 2>&1)
+(cd "$np/proj" && "$lake" build >"$out/nestedpkg-build.log" 2>&1)
 realbin="${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.35.0/bin"; mkdir -p "$tcb"
-ln -s "$realbin/lean" "$tcb/lean"
+ln -s "$realbin/lean" "$tcb/lean"; ln -s "$realbin/../lib" "$tcb/../lib"
 printf '#!/bin/sh\necho "$PWD|$*" >>"%s/lake.log"\nexec "%s/lake" "$@"\n' "$np" "$realbin" >"$tcb/lake"; chmod +x "$tcb/lake"
 for e in embedded supervised external; do
   : >"$np/lake.log"
-  ELAN_HOME="$np/elan" LAKE="$tcb/lake" "$bin" --engine "$e" --timeout 60000 --diags "$np/proj/Sub/Sub/B.lean" \
+  ELAN_HOME="$np/elan" "$bin" --engine "$e" --timeout 60000 --diags "$np/proj/Sub/Sub/B.lean" \
     >"$out/nestedpkg-B.diags.$e" 2>"$out/nestedpkg-B.diags.$e.err"
   if [ ! -s "$out/nestedpkg-B.diags.$e" ] && grep -q "^$np/proj|" "$np/lake.log" && ! grep -q "^$np/proj/Sub|" "$np/lake.log" \
       && [ ! -e "$np/proj/Sub/.lake/packages" ]; then
@@ -499,7 +508,7 @@ for e in embedded supervised external; do
     sed 's/^/    /' "$out/nestedpkg-B.diags.$e" "$out/nestedpkg-B.diags.$e.err" "$np/lake.log"
   fi
   : >"$np/lake.log"
-  ELAN_HOME="$np/elan" LAKE="$tcb/lake" "$bin" --engine "$e" --timeout 60000 --diags "$np/proj/Other/Other.lean" \
+  ELAN_HOME="$np/elan" "$bin" --engine "$e" --timeout 60000 --diags "$np/proj/Other/Other.lean" \
     >"$out/nestedpkg-Other.diags.$e" 2>"$out/nestedpkg-Other.diags.$e.err"
   # (the external server still runs `lake setup-file` from `/`, where no lakefile is: Lake exits 2, nothing fetched)
   if ! grep -qv "^/|" "$np/lake.log" && grep -q "dependencies not downloaded in Other (ghost)" "$out/nestedpkg-Other.diags.$e.err" \
@@ -741,7 +750,7 @@ printf 'def double (n : Nat) : Nat := n + n\n' >"$cmp/Cmp.lean"
 cp "$fx/comparator/Challenge.lean" "$cmp/Comparator/Challenge.lean"
 printf 'import Cmp\n\ntheorem double_eq (n : Nat) : double n = 2 * n := by\n  unfold double; omega\n' \
   >"$cmp/Comparator/Solution.lean"
-(cd "$cmp" && lake build >"$out/cmpproj-build.log" 2>&1) || { echo "cmpproj build failed"; cat "$out/cmpproj-build.log"; }
+(cd "$cmp" && "$lake" build >"$out/cmpproj-build.log" 2>&1) || { echo "cmpproj build failed"; cat "$out/cmpproj-build.log"; }
 cmplink="$(mktemp -d /tmp/ideil-f3-cmp.XXXXXX)"
 cp -R "$cmp/lakefile.toml" "$cmp/lean-toolchain" "$cmp/Cmp.lean" "$cmp/Comparator" "$cmplink/"
 [ -f "$cmp/lake-manifest.json" ] && cp "$cmp/lake-manifest.json" "$cmplink/"
@@ -788,7 +797,7 @@ if lane plugins; then  # EN9 lane: Lake's plugins in the shared-runtime worker (
 # These two lanes are about the default worker: they clear IDEIL_WORKER_RUNTIME, so a run of the suite on
 # the fallback (IDEIL_WORKER_RUNTIME=builtin) still checks the default here.
 pp="$(cd "$(mktemp -d /tmp/ideil-en9-plug.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/pluginproj/." "$pp/proj"
-(cd "$pp/proj" && lake build && lake setup-file Native.lean) >"$out/pluginproj-build.log" 2>&1
+(cd "$pp/proj" && "$lake" build && "$lake" setup-file Native.lean) >"$out/pluginproj-build.log" 2>&1
 env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" >"$out/plugin-native.diags" 2>"$out/plugin-native.err"
 if grep -qx '3:1-3:11 info: native 42' "$out/plugin-native.diags"; then pass=$((pass+1)); else
   fail=$((fail+1)); echo "FAIL plugins: the default worker runs the plugin natively"
@@ -813,7 +822,7 @@ if lane runtime; then  # EN9 lane: the runtime check against stand-in toolchain 
 # library left out (`missing`) or another library in its place (`swapped`). With LEAN_SYSROOT at it, the
 # supervised engine falls back to the built-in engine, says so once (`engine note:`: the toolchain, what is
 # wrong, what is lost) and reports the same diagnostics; `--runtime-check` names the problem and exits 1.
-real="${IDEIL_SUITE_TOOLCHAIN_DIR:-$(lean --print-prefix)}"
+real="$IDEIL_SUITE_TOOLCHAIN_DIR"
 st="$(cd "$(mktemp -d /tmp/ideil-en9-rt.XXXXXX)" && pwd -P)"
 # standin DIR MODE: the stand-in toolchain at DIR (MODE missing or swapped).
 standin() {
@@ -853,6 +862,87 @@ done
 rm -rf "$st"
 fi  # runtime
 # EN9 end
+
+# Lake runs only under the project's own toolchain, whichever engine starts it, and nothing inherited from
+# IDEiL's environment changes which toolchain a project's server, worker or Lake is (LeanTests/ProjectToolchain.lean
+# has the unit checks). 1: a lean-toolchain naming a toolchain that is not installed (v4.99.0; nothing is ever
+# fetched): every engine leaves .lake as it was (a built copy and a fresh one), the external engine reports the
+# import error and what to do. 2: LEAN_SYSROOT, LAKE and LEAN_WORKER_PATH pointing at IDEiL's toolchain: the 4.34.1
+# project still gets its own worker (its type error, not a header error) and its own Lake (the .olean it writes is
+# 4.34.1's). 3: IDEiL's own toolchain (a project, one with a dependency not downloaded, a loose file): its `lean` by
+# full path, never a `lean` or `lake` first on PATH. 4: the shared-runtime worker starts without the inherited
+# DYLD_LIBRARY_PATH (a decoy runtime library there), and the launcher refuses to run with one set.
+# snapshot <dir>: every file under <dir>/.lake with its size and modification time, sorted (nothing without .lake).
+snapshot() { if [ -d "$1/.lake" ]; then find "$1/.lake" -type f -exec stat -f '%N %z %m' {} + | sort; fi; }
+# olean_version <file>: the Lean version in an .olean's header (`olean <format> <version> <githash>`).
+olean_version() { head -c 64 "$1" 2>/dev/null | LC_ALL=C tr -c '[:alnum:].' ' ' | awk '{print $2}'; }
+if lane lakerule; then
+  lr="$(cd "$(mktemp -d /tmp/ideil-lakerule.XXXXXX)" && pwd -P)"
+  old="$(ideil_toolchain_dir v4.34.1)" || old=""
+  uses='import Oldtc.Outline\nopen Oldtc\nexample : Nat := "x"\n'
+  for c in built fresh; do
+    cp -R "$root/tests/fixtures/oldtc" "$lr/$c"; printf "$uses" >"$lr/$c/Oldtc/Uses.lean"
+    if [ "$c" = built ] && [ -n "$old" ]; then (cd "$lr/$c" && "$old/bin/lake" build >"$lr/$c.build.log" 2>&1) || true; fi
+    printf 'leanprover/lean4:v4.99.0\n' >"$lr/$c/lean-toolchain"
+    snapshot "$lr/$c" >"$lr/$c.before"
+    for e in external embedded supervised; do
+      "$bin" --engine "$e" --timeout 120000 --diags "$lr/$c/Oldtc/Uses.lean" >"$out/lakerule-$c.$e" 2>"$out/lakerule-$c.$e.err"
+      cat "$out/lakerule-$c.$e" "$out/lakerule-$c.$e.err" >"$out/lakerule-$c.$e.all"
+    done
+    snapshot "$lr/$c" >"$lr/$c.after"
+    # the built copy has its .lake (when 4.34.1 is installed), the fresh one none
+    if cmp -s "$lr/$c.before" "$lr/$c.after" && { [ "$c" = fresh ] || [ -z "$old" ] || [ -s "$lr/$c.before" ]; } \
+        && { [ "$c" = built ] || [ ! -e "$lr/$c/.lake" ]; }; then pass=$((pass+1)); else
+      fail=$((fail+1)); echo "FAIL lakerule: a toolchain that is not installed ($c copy): nothing under .lake changes"
+      diff "$lr/$c.before" "$lr/$c.after" | head -10 | sed 's/^/    /'; ls -R "$lr/$c/.lake" 2>/dev/null | head -10 | sed 's/^/    /'; fi
+  done
+  expect_line "lakerule: not installed: the import error [external]" "^1:.* error: unknown module prefix 'Oldtc'" "$out/lakerule-fresh.external.all"
+  expect_line "lakerule: not installed: what happened and what to do [external]" \
+    'toolchain v4\.99\.0 is not installed .*elan toolchain install v4\.99\.0.*IDEiL does not install toolchains.*outside the project' "$out/lakerule-fresh.external.all"
+  if [ -n "$old" ]; then
+    cp -R "$root/tests/fixtures/oldtc" "$lr/env"; printf "$uses" >"$lr/env/Oldtc/Uses.lean"
+    own="$IDEIL_SUITE_TOOLCHAIN_DIR"
+    LEAN_SYSROOT="$own" LAKE="$own/bin/lake" LEAN_WORKER_PATH="$own/bin/lean" "$bin" --engine external --timeout 120000 \
+      --diags "$lr/env/Oldtc/Uses.lean" >"$out/lakerule-env" 2>"$out/lakerule-env.err"
+    expect_line "lakerule: an inherited LEAN_SYSROOT, LAKE, LEAN_WORKER_PATH: the 4.34.1 worker checks the file" \
+      '^3:18-3:21 error: Type mismatch' "$out/lakerule-env"
+    v="$(olean_version "$lr/env/.lake/build/lib/lean/Oldtc/Outline.olean")"
+    if [ "$v" = 4.34.1 ]; then pass=$((pass+1)); else
+      fail=$((fail+1)); echo "FAIL lakerule: an inherited environment: the import is built by Lean 4.34.1 (got '$v')"; sed 's/^/    /' "$out/lakerule-env.err" | head -5; fi
+  else
+    echo "SKIP lakerule environment and built copy (leanprover/lean4:v4.34.1 not installed)"
+  fi
+  stub="$lr/stub"; mkdir -p "$stub"; : >"$lr/path.log"
+  for p in lean lake elan; do printf '#!/bin/sh\necho "%s $*" >>"%s/path.log"\nexit 1\n' "$p" "$lr" >"$stub/$p"; chmod +x "$stub/$p"; done
+  for d in own owndep; do
+    mkdir -p "$lr/$d/P"; cp "$root/lean-toolchain" "$lr/$d/lean-toolchain"; printf 'def wrong : Nat := "x"\n' >"$lr/$d/P/Basic.lean"
+  done
+  printf 'name = "p"\n\n[[lean_lib]]\nname = "P"\n' >"$lr/own/lakefile.toml"
+  printf 'name = "q"\n\n[[require]]\nname = "ghost"\ngit = "https://example.invalid/ghost"\n\n[[lean_lib]]\nname = "P"\n' >"$lr/owndep/lakefile.toml"
+  printf 'def wrong : Nat := "x"\n' >"$lr/loose.lean"
+  for f in own/P/Basic.lean owndep/P/Basic.lean loose.lean; do
+    n="${f%%/*}"; n="${n%.lean}"
+    PATH="$stub:$PATH" "$bin" --engine external --timeout 120000 --diags "$lr/$f" >"$out/lakerule-own.$n" 2>"$out/lakerule-own.$n.err"
+    expect_line "lakerule: IDEiL's toolchain ($n): its server checks the file" '^1:20-1:23 error: Type mismatch' "$out/lakerule-own.$n"
+  done
+  if [ ! -s "$lr/path.log" ]; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL lakerule: IDEiL's toolchain: a lean, lake or elan on PATH was run"; sed 's/^/    /' "$lr/path.log"; fi
+  rt="$root/.lake/build/bin/ideil-engine-rt"; mkdir -p "$lr/decoy"
+  cp -c "$IDEIL_SUITE_TOOLCHAIN_DIR/lib/lean/libleanshared.dylib" "$lr/decoy/" 2>/dev/null \
+    || ln -s "$IDEIL_SUITE_TOOLCHAIN_DIR/lib/lean/libleanshared.dylib" "$lr/decoy/libleanshared.dylib"
+  DYLD_LIBRARY_PATH="$lr/decoy" "$rt" "$IDEIL_SUITE_TOOLCHAIN_DIR/lib/lean" "$lr/none.dylib" --serve >"$out/lakerule-rt" 2>&1; rc=$?
+  if [ $rc -eq 70 ] && grep -q 'refusing to run with DYLD_LIBRARY_PATH set' "$out/lakerule-rt"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL lakerule: the launcher refuses DYLD_LIBRARY_PATH (exit $rc)"; sed 's/^/    /' "$out/lakerule-rt"; fi
+  cp "$root/tests/fixtures/type_error.lean" "$lr/te.lean"
+  env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 60000 --diags "$lr/te.lean" >"$out/lakerule-dyld0" 2>"$out/lakerule-dyld0.err"
+  env -u IDEIL_WORKER_RUNTIME DYLD_LIBRARY_PATH="$lr/decoy" "$bin" --engine supervised --timeout 60000 --diags "$lr/te.lean" \
+    >"$out/lakerule-dyld" 2>"$out/lakerule-dyld.err"
+  if [ -s "$out/lakerule-dyld" ] && cmp -s "$out/lakerule-dyld0" "$out/lakerule-dyld" \
+      && ! grep -q 'engine note' "$out/lakerule-dyld0.err" "$out/lakerule-dyld.err"; then pass=$((pass+1)); else
+    fail=$((fail+1)); echo "FAIL lakerule: DYLD_LIBRARY_PATH in IDEiL's environment: the shared-runtime worker starts without it"
+    sed 's/^/    /' "$out/lakerule-dyld.err" | head -5; fi
+  rm -rf "$lr"
+fi  # lakerule
 
 if lane overflow; then  # round 6 X3 lane
 # F-2 (QA6-215): a stack overflow in the worker is named as such (not by a backtrace frame)

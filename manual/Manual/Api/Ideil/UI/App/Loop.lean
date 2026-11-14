@@ -47,8 +47,6 @@ tag := "api-Ideil.UI.App.Loop-defs"
 
 {apiDecl Ideil.UI.drainJobs}
 
-{apiDecl Ideil.UI.keepCopies}
-
 {apiDecl Ideil.UI.signalQuit}
 
 {apiDecl Ideil.UI.tickOnce}

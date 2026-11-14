@@ -151,8 +151,28 @@ points, only clamped to its end ({name}`Ideil.UI.Infoview.clampRows`). The build
 panel's tile moved up by the part of a line ({name}`Ideil.UI.BuildPanel.subShown`,
 {name}`Ideil.UI.State.buildScrollByPt`), the line after its body drawn in part
 ({name}`Ideil.UI.panelRowsAfter`); the Library page scrolls as one page, as the Welcome page
-({name}`Ideil.UI.PxLibrary.scrollH`, {name}`Ideil.UI.Library.subShown`). The terminal UI scrolls by
-rows and its frames are unchanged.
+({name}`Ideil.UI.PxLibrary.scrollH`, {name}`Ideil.UI.Library.subShown`).
+
+Three more lists scroll by points with the same pair. The OUTLINE section keeps its first symbol row
+and the points of it scrolled out (`State.outlineSub`, read through
+{name}`Ideil.UI.Chrome.outlineSub` and {name}`Ideil.UI.PxSide.outlineSub`, rows of 22 points moved
+by `RowScroll.move`); {name}`Ideil.UI.PxSide.sidebarOps` draws the symbol rows moved up and the row
+after them in part ({name}`Ideil.UI.PxSide.outlineAfter?`), clipped to
+{name}`Ideil.UI.PxSide.outlineBody`, and a press on that row is marked with `nextRow`
+({name}`Ideil.UI.PxSide.outlineRowAt?`); its slider ({name}`Ideil.UI.PxSide.outlineThumb?`) is drawn
+while the pointer is over the section. The Key Reference keeps `State.helpSub` beside its first row,
+its end at {name}`Ideil.UI.VM.Help.pxMax` (rows of 22 points under a heading of its own height), and
+{name}`Ideil.UI.PxHelp.offsets` and {name}`Ideil.UI.PxHelp.rowAt?` give the drawn and the hovered
+row. The scratchpad keeps `ScratchState.scrollSub` (hundredths of a point up from its position,
+{name}`Ideil.UI.ScratchState.subShown`, {name}`Ideil.UI.ScratchState.scrollByHund`); while it is
+scrolled by part of a row its cells are drawn one row taller ({name}`Ideil.UI.scratchSub`: the
+window over the body one row longer and the input line in the row under the panel), and
+{name}`Ideil.UI.PxPanel.scratchOps` draws the window moved and the input line in place over the
+panel's tile at rest; {name}`Ideil.UI.PxPanel.scratchNextRow` feeds the hit map's `nextRow`. The GUI
+shell keeps the point pass's state when only a hover's scroll range changed (`IdeilGui.pxEvents`,
+`IdeilGui.pxSame`), so a wheel over a hover scrolls it. The terminal UI scrolls by rows and its
+frames are unchanged; the terminal panel, the menus, an image tab (where the wheel zooms) and the
+theme designer's lists in the terminal keep their own rules.
 
 # Smooth Scrolling
 %%%
@@ -168,11 +188,13 @@ every frame is the one it was. The focused editor eases its position (an
 {name}`Ideil.UI.SmoothScroll.EditorRun`): a notch or a key is handled at the target of the ease in
 progress, VS Code's future position, and the view eases from where it is drawn. The other surfaces
 that scroll by points get their notch's points posted frame by frame through their own wheel arm
-({name}`Ideil.UI.SmoothScroll.WheelRun`, {name}`Ideil.Term.Mouse`'s `easedPt`), so each keeps its
-clamp and its rows, and the posted points add up to the notch's distance exactly. The shell's tick
-advances the eases; while one runs the loop draws every refresh through the frame pacing and idles
-again once it is over. A trackpad's precise deltas, a press on the scroll bar, a resize and the
-terminal are not eased; the observations behind each rule are in the decision record.
+({name}`Ideil.UI.SmoothScroll.WheelRun`, {name}`Ideil.Term.Mouse`'s `easedPt`;
+{name}`Ideil.UI.State.easedSurface` names them, the OUTLINE section, the Key Reference and the
+scratchpad included), so each keeps its clamp and its rows, and the posted points add up to the
+notch's distance exactly. The shell's tick advances the eases; while one runs the loop draws every
+refresh through the frame pacing and idles again once it is over. A trackpad's precise deltas, a
+press on the scroll bar, a resize and the terminal are not eased; the observations behind each rule
+are in the decision record.
 
 # The Chrome as Operations
 %%%
@@ -197,7 +219,10 @@ theme colours (the theme's slots name VS Code's keys, {ref "arch-ui-themes"}[The
 
 : The panes and pages
 
-  {api}`Ideil.UI.PxPanel` and {api}`Ideil.UI.PxPanelList` (the panel's title and its list tabs),
+  {api}`Ideil.UI.PxPanel` and {api}`Ideil.UI.PxPanelList` (the panel's title and its list tabs;
+  the tabs that would reach the toolbar's buttons are left out, the active one kept:
+  {name}`Ideil.UI.PxPanel.allPills`, {name}`Ideil.UI.PxPanel.pills`,
+  {name}`Ideil.UI.PxPanel.toolbarLeft`),
   {api}`Ideil.UI.PxInfo` and {api}`Ideil.UI.PxInfoBody` (the infoview's strip and the prose rows of
   its body), {api}`Ideil.UI.PxWelcome`, {api}`Ideil.UI.PxWeb` (a web tab's toolbar),
   {api}`Ideil.UI.PxImage` and {api}`Ideil.UI.PxDiff` (the image and diff tabs' chrome).

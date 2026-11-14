@@ -88,13 +88,18 @@ workspace trust is on, IDEiL asks before any of that happens.
 The first time you open a folder (or a Lean file outside any project) that you have not trusted, a
 dialog asks *Trust this folder?*. It names the folders whose code would run: the *Lake project*
 (the folder with the `lakefile.lean` or `lakefile.toml`, which can be above the folder you opened)
-and the *Git repository* (the folder with `.git`), or the *Lean file* itself. In the terminal
-editor the message line asks the same question.
+and the *Git repository* (the folder with `.git`), or the *Lean file* itself; for a folder it adds
+"Trusting a folder also trusts every folder inside it." In the terminal editor the message line
+asks the same question.
 
 : {menu}[Trust]
 
   IDEiL records those folders as trusted and starts Lean, Lake and git at once. A trusted folder
-  covers every folder and file below it.
+  covers every folder and file below it. When the trust cannot be recorded (the trust file cannot
+  be written, or the folder's name holds a line break, a control character or a blank at its end)
+  nothing is trusted and the message line says "Could not record the trust: …". With no settings
+  folder the folder is trusted until IDEiL quits ({ref "no-settings-folder"}[Without a Settings
+  Folder]).
 
 : {menu}[Stay restricted]
 
@@ -103,15 +108,30 @@ editor the message line asks the same question.
   {menu}[Trust…] asks again, its {kbd}[×] hides it for this session. IDEiL asks again the next
   time you start it.
 
-{cmd}[Workspace: Manage Trust…] asks again at any time. In restricted mode IDEiL serves and shows
+{cmd}[Workspace: Manage Trust…] on a restricted folder asks again. On a trusted one it opens the
+*Workspace Trust* dialog: what is on for the folder, the trusted folders that cover it (a parent
+folder's record included), and {menu}[Stop Trusting] and {menu}[Close] (Close is selected).
+{menu}[Stop Trusting] removes those records and says "Stopped trusting <name>: restricted mode":
+the folder's engines stop, a running build is cancelled, its site stops, and the banner shows
+(without the prompt). If the trust file cannot be written the message line says "Could not remove
+the trust: no trust file is set, or it cannot be written".
+
+Trust is checked again whenever an engine starts, restarts (by {cmd}[Lean: Restart Engine] or by
+itself) and is given a text to check, by the folder's real path at that moment: a trusted folder
+that is replaced by a link to an untrusted one is in restricted mode from then on, and the prompt
+names the link's target. {menu}[Blueprint ▸ Build] in restricted mode, on a project whose site is
+generated from its build, opens the trust prompt. The banner takes VS Code's banner colours (the
+list selection's), readable in every theme. In restricted mode IDEiL serves and shows
 no blueprint site built inside the folder: {menu}[Blueprint ▸ Open], Reveal in Blueprint and the
 other ways to the site lead to the trust dialog, and the site opens once you trust the folder.
 IDEiL's own manual is not the folder's and opens in any mode. Deleting to the Trash, opening a link
 in the browser and the terminal panel keep working.
 
 Folders you opened before trust existed are not trusted automatically: each asks on its next
-open. The trusted folders are listed, one per line, in the `trust` file of the settings folder;
-`IDEIL_TRUST` names another file or switches trust off ({ref "env-files"}[Files, State and Tools]).
+open. The trusted folders are listed, one per line, in the `trust` file of the settings folder.
+In the test build `IDEIL_TRUST` names another file or switches trust off
+({ref "env-files"}[Files, State and Tools]); {cmd}[Workspace: Manage Trust…] then says "Workspace
+trust is off (a test run): everything runs". The app as shipped ignores the variable.
 
 # The Explorer
 %%%
@@ -159,9 +179,16 @@ unless you choose {menu}[Delete Permanently]. Where there is no Trash, the dialo
 "Are you sure you want to permanently delete 'x'?" (with "and its contents" for a folder) and says
 "This action is irreversible!". When a permanent delete fails (a file the folder holds cannot be
 removed, for instance), IDEiL shows the error with {menu}[Retry], as VS Code does; Retry deletes
-again once the cause is fixed. In every one of these dialogs {menu}[Cancel] is the selected
+again once the cause is fixed. A permanent delete refuses a folder nested more than 100 levels
+deep, and the error names the folder. In every one of these dialogs {menu}[Cancel] is the selected
 button, so {kbd}[Enter] and {kbd}[Esc] delete nothing. This is a deliberate difference from VS
 Code, which selects the delete button.
+
+When a tab with unsaved changes shows the file, or a file inside the folder, the dialog asks VS
+Code's question instead: "You are deleting a.lean with unsaved changes. Do you want to continue?"
+(for a folder: "You are deleting a folder d with unsaved changes in 2 files. Do you want to
+continue?"), with "Your changes will be lost if you don't save them.", {menu}[Move to Trash] (or
+{menu}[Delete]) and {menu}[Cancel], Cancel selected. It is the only question.
 
 A symbolic link is never followed by a delete: deleting a folder that holds a link removes the link
 and leaves what it names alone, even when that is a folder outside the project. Go to File, Find
@@ -169,8 +196,9 @@ in Files, Replace in Files and the Sorries list follow a link only when what it 
 link along the way resolved, lies inside the folder: a linked folder inside is searched and a
 linked file inside is listed, each real folder once. A link to anything outside the folder, a
 dangling link, a link loop and a link to a folder above are skipped, so nothing outside the folder
-is listed, searched or changed, and a loop cannot stall the search. VS Code follows every link
-(`search.followSymlinks`), outside the folder too.
+is listed, searched or changed, and a loop cannot stall the search. They never list, search or
+change a file in the repository's `.git`, also when a link leads there; links into `.lake` are
+followed. VS Code follows every link (`search.followSymlinks`), outside the folder too.
 
 # Going to a File by Name
 %%%
@@ -268,20 +296,30 @@ time.
 tag := "quitting"
 %%%
 
-{kbd}[Cmd-Q] (or the window's close button) quits at once, as VS Code does: files with unsaved
-changes are not saved and you are not asked; their changes are kept as recovery copies and come
-back, still unsaved, the next time you open IDEiL ({ref "recovery"}[Recovery of Unsaved Changes]).
-The same happens when macOS asks IDEiL to quit, at log-out or at a restart: nothing waits for a
-dialog. Closing a single tab with unsaved changes still asks whether to {menu}[Save] or
-{menu}[Discard] them. If a command is still running in the terminal panel, {kbd}[Cmd-Q] asks first,
-since quitting ends it. Before quitting, IDEiL saves the window's layout and the project's
-session.
+{kbd}[Cmd-Q] (or the window's close button, or {kbd}[Ctrl-Q] in the terminal) quits at once, as
+VS Code does: files with unsaved changes are not saved and you are not asked; their changes are
+kept as recovery copies and come back, still unsaved, the next time you open IDEiL
+({ref "recovery"}[Recovery of Unsaved Changes]). The same happens when macOS asks IDEiL to quit, at
+log-out or at a restart. Closing a single tab with unsaved changes still asks whether to
+{menu}[Save] or {menu}[Discard] them.
 
-To be asked about unsaved files on quit instead, as before, set `askToSaveOnQuit = on` in the
+A quit skips the question only for the tabs whose current text is in a recovery copy that was
+written and read back. For any other tab with unsaved changes it asks: "No recovery copy could be
+written for a.lean.", the reason, and "Your changes will be lost if you don't save them.", with
+{menu}[Save All], {menu}[Discard] and {menu}[Cancel] ({kbd}[Cmd-Q] again discards, {kbd}[Cmd-S]
+saves them all). Discard keeps the other tabs' copies. When no copy can be written at all (the
+folder cannot be written, the disk is full), the quit asks about every unsaved tab. The
+scratchpad's input line is never asked about.
+
+If a command is still running in the terminal panel, {kbd}[Cmd-Q] asks first, since quitting ends
+it. Before quitting, IDEiL saves the window's layout and the project's session.
+
+To be asked about every unsaved file on quit instead, set `askToSaveOnQuit = on` in the
 settings file ({ref "settings"}[Settings]): {kbd}[Cmd-Q] then shows a dialog that names the files
 and offers {menu}[Save All], {menu}[Discard] (which also drops their recovery copies) and
-{menu}[Cancel]. The window's close button and a quit from macOS still never wait for it. When
-IDEiL keeps no recovery copies (`IDEIL_RECOVERY=off`), quitting with unsaved files always asks.
+{menu}[Cancel]. When IDEiL keeps no recovery copies (`IDEIL_RECOVERY=off`), quitting with unsaved
+files always asks; the window's close button then closes a dialog that is open (the trust prompt, a
+delete question) unanswered and quits, asking first only about unsaved files.
 
 # When a File Changes on Disk
 %%%
@@ -320,6 +358,17 @@ written (`Restored unsaved changes from 14:32`). The text comes back as one chan
   again.
 * A copy that cannot be read (damaged, or not written by IDEiL) is not opened: the message line
   says so once, and the copy is set aside with `.bad` added to its name.
+* If the file on disk can no longer be read as text, the tab comes back with your text and the
+  notice "the file on disk can no longer be read as text (a save asks before overwriting it)";
+  saving asks {menu}[Overwrite], {menu}[Revert] or {menu}[Cancel]. Opened by hand later, the copy of
+  such a file is kept and named, not restored, and {cmd}[File: Restore from Recovery Copy] refuses
+  that tab.
+
+When the copies cannot be written (the folder is not writable, the disk is full), the message line
+says once "Recovery copies cannot be written (…); a quit asks before discarding unsaved changes".
+When one tab cannot have a copy (a name or path that cannot name one, a text over 128 MiB, a file
+that could not be read), it says "No recovery copy of a.lean: …; a quit asks before discarding its
+changes".
 
 A copy is removed when you save the tab, revert it, undo back to the saved text, or close the tab
 without saving. What is kept is what was typed up to the last copy: a crash comes at most about a
@@ -335,13 +384,14 @@ instead (`ideil-recover/` in `$TMPDIR`, or in the per-user temporary folder macO
 the shared `/tmp`): they survive a crash of IDEiL, but macOS empties that folder at a restart, so
 they do not survive a restart or a power cut.
 
-*Opening a copy by hand.* A copy written while another folder was open is restored when that
-folder is opened. Opening its file from elsewhere says that a recovery copy is there and where it
-is kept; {cmd}[File: Restore from Recovery Copy] then puts its text into the tab, as one unsaved
-change.
+*Opening a copy by hand.* A copy written while another folder was open is restored when that folder
+is opened. When that folder no longer exists, the copies of its files come back when IDEiL starts
+without a folder (from the Dock or the Finder), with the usual notice. Opening its file from
+elsewhere says that a recovery copy is there and where it is kept;
+{cmd}[File: Restore from Recovery Copy] then puts its text into the tab, as one unsaved change.
 
 *Switching it off.* `IDEIL_RECOVERY=off` keeps no copies (and restores none); quitting with
-unsaved files then asks as before. A file in a folder you have not trusted is restored like any
+unsaved files then asks. A file in a folder you have not trusted is restored like any
 other, in restricted mode ({ref "workspace-trust"}[Workspace Trust]): nothing of the folder runs.
 The terminal editor also writes the copies when it is stopped by a signal.
 

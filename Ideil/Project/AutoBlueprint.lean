@@ -290,11 +290,12 @@ structure WorkerRun where
   tail : String := ""
 
 /-- One extraction in `exe pre… <worker arguments>`: `Req.autoBlueprint` to the worker serving
-with `args`; the worker is shut down after the answer (killed on a timeout). -/
+with `args`, started with the environment overrides `env` (`WorkerCmd.env`); the worker is shut
+down after the answer (killed on a timeout). -/
 def runWorker (exe : System.FilePath) (pre : Array String) (args : Ideil.Engine.Worker.Args)
-    (req : Request) : IO WorkerRun := do
+    (req : Request) (env : Array (String × Option String) := #[]) : IO WorkerRun := do
   let child ← spawn { cmd := exe.toString, args := pre ++ args.toList, stdin := .piped,
-                      stdout := .piped, stderr := .piped }
+                      stdout := .piped, stderr := .piped, env }
   let (some stdin, some stdout, some stderr) := (child.stdin?, child.stdout?, child.stderr?)
     | child.kill; return { result := .error "worker spawn: missing pipe" }
   let tail ← IO.mkRef #[]
@@ -336,7 +337,9 @@ def pluginsFor (ws : Workspace) (modules : Array Name) (work : FilePath) :
   unless ← workspacePrecompiles ws do return #[]
   let header := work / "AutoBlueprintPlugins.lean"
   writeFile header (String.join (modules.toList.map fun m => s!"import {m}\n"))
-  let r ← runSetupFile ws (← lakeFor ws) header (← timeoutMs) (qos := .utility)
+  -- a toolchain that cannot be used runs no Lake (`lakeFor` refuses): no plugins
+  let some lake ← (try some <$> lakeFor ws catch _ => pure none) | return #[]
+  let r ← runSetupFile ws lake header (← timeoutMs) (qos := .utility)
   return r.plugins
 
 /-- The extraction in a worker started for it (see the module docstring, point 4), with the
@@ -349,7 +352,7 @@ def viaWorker (searchPath : Array FilePath) (req : Request) (plugins : Array Fil
     { searchPath, plugins := if cmd.shared then plugins else #[] }
   let route := if cmd.shared then s!"worker (shared runtime, {args.plugins.size} plugins)"
     else "worker (built-in)"
-  let r ← runWorker cmd.exe cmd.pre args req
+  let r ← runWorker cmd.exe cmd.pre args req cmd.env
   -- the shared runtime did not load: once more on the built-in engine, without plugins
   if let (some fb, some c) := (cmd.fallback?, r.exit?) then
     if c == Ideil.Engine.SharedRuntime.launchFailedCode then

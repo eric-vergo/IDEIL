@@ -45,4 +45,6 @@ tag := "api-Ideil.UI.RunCore-defs"
 
 {apiDecl Ideil.UI.State.quitCommand}
 
+{apiDecl Ideil.UI.State.uncopiedQuit}
+
 {apiDecl Ideil.UI.RunCore.handle}

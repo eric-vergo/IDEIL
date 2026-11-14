@@ -46,6 +46,8 @@ tag := "api-Ideil.Project.CodeSiteTex-defs"
 
 {apiDecl Ideil.Project.CodeSiteTex.maxMacros}
 
+{apiDecl Ideil.Project.CodeSiteTex.maxDefParams}
+
 {apiDecl Ideil.Project.CodeSiteTex.theoremEnvs}
 
 {apiDecl Ideil.Project.CodeSiteTex.mathEnvs}
@@ -67,6 +69,8 @@ tag := "api-Ideil.Project.CodeSiteTex-defs"
 {apiDecl Ideil.Project.CodeSiteTex.Src.of}
 
 {apiDecl Ideil.Project.CodeSiteTex.maxOpt}
+
+{apiDecl Ideil.Project.CodeSiteTex.chAt}
 
 {apiDecl Ideil.Project.CodeSiteTex.slice}
 

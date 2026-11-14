@@ -23,11 +23,12 @@ covers what is particular to it; {ref "install"}[Getting Started] explains how t
 tag := "mac-install"
 %%%
 
-The app contains IDEiL itself (the editor, the engine worker, its fonts and icons, KaTeX for the
-math preview, and this manual) but not Lean: like `lake`, it uses the toolchains elan manages in
-`~/.elan`, and it needs Lean 4.35.0 installed there. If elan is missing, the app says so in a
-dialog and quits. When it starts it puts the toolchain's `bin` and `~/.elan/bin` first on its
-`PATH`, so the `lake` and `git` it runs are the ones your shell would find.
+The app contains IDEiL itself (the editor, the engine worker, its fonts and icons, KaTeX's fonts
+for the math preview, and this manual) but not Lean: like `lake`, it uses the toolchains elan
+manages in `~/.elan`, and it needs Lean 4.35.0 installed there. If elan is missing, the app says so
+in a dialog and quits. When it starts it puts IDEiL's own toolchain's `bin`, `~/.elan/bin` and
+Homebrew's `bin` first on its `PATH`, so the `lake` and `git` it runs are the ones your shell would
+find; it runs nothing to work this out.
 
 The app is signed ad hoc and not notarised: the first time you open a copy downloaded or built on
 another Mac, allow it as {ref "install"}[Install the App] describes

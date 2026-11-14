@@ -52,7 +52,6 @@ import Manual.Api.Ideil.UI.Library
 import Manual.Api.Ideil.UI.LibraryState
 import Manual.Api.Ideil.UI.Markdown
 import Manual.Api.Ideil.UI.MarkdownState
-import Manual.Api.Ideil.UI.MathImg
 import Manual.Api.Ideil.UI.MathView
 import Manual.Api.Ideil.UI.MenuTree
 import Manual.Api.Ideil.UI.Nav
@@ -297,9 +296,7 @@ modules, with the title of each module's docstring:
   downloaded, and the reducer's view of them
 * {ref "api-Ideil.UI.Markdown"}[`Ideil.UI.Markdown`] — Markdown rendering
 * {ref "api-Ideil.UI.MarkdownState"}[`Ideil.UI.MarkdownState`] — Markdown preview tab state
-* {ref "api-Ideil.UI.MathImg"}[`Ideil.UI.MathImg`] — Rendered math: the GUI's bitmaps as the reducer
-  sees them
-* {ref "api-Ideil.UI.MathView"}[`Ideil.UI.MathView`] — Rendered math: requests, answers, hovers
+* {ref "api-Ideil.UI.MathView"}[`Ideil.UI.MathView`] — Rendered math: hovers, targets and counts
 * {ref "api-Ideil.UI.MenuTree"}[`Ideil.UI.MenuTree`] — The menu tree
 * {ref "api-Ideil.UI.Nav"}[`Ideil.UI.Nav`] — Navigation stack and navigation answers
 * {ref "api-Ideil.UI.Outline"}[`Ideil.UI.Outline`] — Outline of a file without an engine
@@ -606,8 +603,6 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.Markdown}
 
 {include 1 Manual.Api.Ideil.UI.MarkdownState}
-
-{include 1 Manual.Api.Ideil.UI.MathImg}
 
 {include 1 Manual.Api.Ideil.UI.MathView}
 

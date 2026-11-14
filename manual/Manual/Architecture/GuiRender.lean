@@ -73,7 +73,14 @@ a small C or Objective-C file:
 * *Cell glyphs* come from a CoreText atlas of the editor font with CoreText's own font cascade, so
   a character Menlo lacks (`∀`, `⟨`, CJK) is drawn from a fallback font, centred in its cell; a
   code point no loaded font has is remembered and loaded on demand at the next frame.
-* *The pixel chrome* is a store of operations in window points, replayed every frame. Rounded
+* *The pixel chrome* is a store of operations in window points (`c/ideil_gui_px.c`), replayed every
+  frame (`c/ideil_gui_pxplay.c`). The store starts at {name}`Ideil.UI.Draw.opStore` operations and
+  {name}`Ideil.UI.Draw.textPool` bytes of text and doubles as a frame needs, up to
+  {name}`Ideil.UI.PxFrame.opMax` operations and {name}`Ideil.UI.PxFrame.poolMax` bytes; a
+  composed frame always fits. Should an operation find no room it is counted, never drawn half
+  (`Backend.chromeStats`, the scripted GUI's probe key `store`: `ops N pool B dropped D cut C`),
+  and {name}`Ideil.UI.PxFrame.screen` leaves out whole formulas past the store's room (counted in
+  `Screen.formulasCut`), never the chrome. Rounded
   rectangles, strokes and soft shadows are drawn by a fragment shader that evaluates the rounded
   box's signed distance per device pixel, so corners are anti-aliased at any radius. Each shape
   (and each clip) flushes raylib's vertex batch; raylib's own batch has one vertex buffer, which
@@ -83,10 +90,11 @@ a small C or Objective-C file:
   from a second CoreText atlas, drawn glyph by glyph on whole device pixels with exactly the
   advances that were measured for the layout ({ref "arch-ui-chrome-ops"}[The Chrome as
   Operations]). Icons are glyphs of the Codicons font.
-* *Images* are of two kinds: files (an image tab), kept as textures in a small cache; and bitmaps
-  held in memory under a key (the rendered formulas), uploaded as textures on their first draw and
-  evicted, least recently used, past 64 MB or 2048 entries. A formula's bitmap is drawn at its own
-  pixel size, its baseline on the editor row's text baseline.
+* *Images* are of two kinds: files (an image tab), kept as textures in a small cache; and the masks
+  of the formulas' paths, filled in Lean and held in memory under a key (`c/ideil_gui_imgmem.c`),
+  uploaded as textures on their first draw and evicted, least recently used, past 64 MB or 2048
+  entries. A mask is drawn tinted in operation order (chrome op 14, `ChromeOp.bitmap`) at its own
+  pixel size, its top-left corner on the nearest device pixel.
 
 # The Palette and the Title Bar
 %%%
@@ -120,8 +128,8 @@ rasterised at one pixel per point does not match text rendered at two. For scrip
 display, `IDEIL_GUI_SCALE=2` makes the backend behave as on a Retina display: the fonts, the glyph
 atlases and the cell size are made at twice the scale, the frame is composed into a render target
 of twice the window's points, a pending screenshot is read from that target, and the target is
-drawn onto the window at half size. The math renderer is told the same scale, so formula bitmaps
-match too. The scripted launchers set it; a real launch never does.
+drawn onto the window at half size; formulas, whose masks are filled at the backing scale, follow
+it. The scripted launchers set it; a real launch never does.
 
 # Keys and Characters
 %%%

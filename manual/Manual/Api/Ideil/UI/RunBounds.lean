@@ -45,6 +45,8 @@ tag := "api-Ideil.UI.RunBounds-defs"
 
 {apiDecl Ideil.UI.State.withChrome}
 
+{apiDecl Ideil.UI.State.switched}
+
 {apiDecl Ideil.UI.State.configDebounceMs}
 
 {apiDecl Ideil.UI.State.configKick}

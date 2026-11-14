@@ -108,9 +108,9 @@ equals or differs from the pattern; a run whose condition never holds exits with
 cover the behaviour a feature is about: the active tab and its path, the cursor, the dirty flag,
 the tabs of both groups, the focus, the overlay, the message, the panel, the infoview's pin and
 goals, the web tabs, the blueprint's freshness, the screen's text, the named targets and their
-rectangles, the hover's text, the math bitmaps' counts, the find bar and the Search view, the site
-server's URL. Waiting for a condition instead of sleeping for a fixed time is what keeps the
-scripts both fast and stable on a loaded machine.
+rectangles, the hover's text, the formulas' counts (`math`: laid out, rejected, drawn), the find
+bar and the Search view, the site server's URL. Waiting for a condition instead of sleeping for a
+fixed time is what keeps the scripts both fast and stable on a loaded machine.
 
 Web pages are tested the same way: `web <id> <verb> [arg]` acts inside a tab's page — click an
 element or a link by its text, type into a field, press a key, scroll, evaluate an expression, open

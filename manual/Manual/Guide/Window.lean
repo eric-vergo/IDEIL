@@ -175,8 +175,10 @@ The panel below the editor has a tab for each tool:
 Click a tab to show it. In a list tab, {kbd}[Up] and {kbd}[Down] move the selection and
 {kbd}[Enter] (or a click on a row) jumps to the place it names. The buttons at the right of the
 panel's header maximise the panel (the editor gets out of the way) and close it; a tab's own
-buttons, such as the Terminal's {menu}[+] and the Build tab's {menu}[⟳], sit there too. A right
-click on the status bar lists every tab of the panel.
+buttons, such as the Terminal's {menu}[+] and the Build tab's {menu}[⟳], sit there too. In a
+narrow window the tabs that would run into those buttons are not shown (the active one always is);
+a right click on the status bar lists every tab of the panel. VS Code puts the hidden tabs in an
+overflow menu, which IDEiL does not have.
 
 {kbd}[Cmd-J] hides the panel, or shows it again on the tab it showed last.
 
@@ -388,10 +390,12 @@ the editor also scrolls sideways. As in VS Code, a wheel notch scrolls 50 points
 and {kbd}[Option] with the wheel scrolls five times as far, in the terminal panel too. A file in
 the editor scrolls point by point, not a line at a time, so the top and the bottom line can show
 in part; a key brings the line with the cursor back in whole. So do the file tree, the panel's
-lists, the quick pick, a hover, the infoview, a diff, a Markdown preview (its toolbar stays put)
-and the Welcome page, and their sliders move with them; a click on a row shown in part acts on
-that row. The build output and the Library page scroll point by point too; the terminal panel
-scrolls a line at a time. The wheel
+lists, the quick pick, a hover, the infoview, a diff, a Markdown preview (its toolbar stays put),
+the Welcome page, the OUTLINE section, the Key Reference and the scratchpad, and their sliders move
+with them; a click on a row shown in part acts on that row. The OUTLINE section shows its slider
+while the pointer is over it. Their keys still move by whole rows (the Key Reference's arrows and
+pages, the scratchpad's {kbd}[Page Up] and {kbd}[Page Down]). The build output and the Library
+page scroll point by point too; the terminal panel scrolls a line at a time. The wheel
 scrolls the part of the window under the pointer, also the editor group without the focus, and
 leaves the focus where it is. In a list (the
 panel's, the quick pick's, the Welcome page) the wheel moves the view and leaves the selected row

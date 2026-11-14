@@ -105,11 +105,19 @@ tag := "api-Ideil.Core.Color-defs"
 
 {apiDecl Ideil.Core.Color.gamutSteps}
 
+{apiDecl Ideil.Core.Color.OkLch.toLabWith}
+
+{apiDecl Ideil.Core.Color.clipOfWith}
+
 {apiDecl Ideil.Core.Color.clipOf}
+
+{apiDecl Ideil.Core.Color.gamutMapWith}
 
 {apiDecl Ideil.Core.Color.gamutMap}
 
 {apiDecl Ideil.Core.Color.Rgb.ofOkLch}
+
+{apiDecl Ideil.Core.Color.decodeTable}
 
 {apiDecl Ideil.Core.Color.relLum}
 

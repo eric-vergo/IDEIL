@@ -21,8 +21,10 @@ project on Lean 4.35.0 (IDEiL's own engine) or lean-beam (Lean 4.36 and newer).
   printed goals): `ownEngineOnly`, `needsOwnEngine`; the ones that need lean-beam's requests:
   `needsBeam`.
 * The status bar's tag of the engine item (`routeTag`), the kernel and check items (`kernelLabel`,
-  `checkLabel`), the message on the first open of such a project (`banner`), and the toolchain
-  problems of a project without a `lean-toolchain` file (`noToolchain`, `elanNotInstalled`).
+  `checkLabel`), the message on the first open of such a project (`banner`), the toolchain
+  problems of a project without a `lean-toolchain` file (`noToolchain`, `elanNotInstalled`), and
+  the warning when the project's toolchain cannot be used and the file is checked outside the
+  project (`notInstalled`, `outsideProject`).
 
 A request to a feature that is off throws `unavailable` with its message; the editor's bridge
 recognises it (`unavailableText?`) and shows the message instead of an error. The UI core cannot
@@ -155,11 +157,18 @@ def banner (route toolchain : String) (elanReason : String := "") : Option Strin
       and the audit need Lean {ownVersion}; the scratchpad needs lean-beam ({beamVersion}+)."
   | _ => none
 
-/-- The warning for a project whose `lean-toolchain` names `toolchain`, which is not installed: the
-external engine runs IDEiL's own Lean instead. -/
+/-- The warning for a project whose toolchain cannot be used (`why`): the external engine checks
+the file with IDEiL's own Lean outside the project, where Lake does not run, so imports from the
+project are not found and nothing of the project is built. -/
+def outsideProject (why : String) : String :=
+  s!"{why}: IDEiL checks this file with its own Lean {ownVersion} outside the project, so imports \
+    from the project are not found and nothing of the project is built"
+
+/-- The warning for a project whose `lean-toolchain` names `toolchain`, which is not installed
+(`outsideProject`): how to install it, and that IDEiL does not. -/
 def notInstalled (toolchain : String) : String :=
-  s!"toolchain {toolchain} not installed; using Lean {ownVersion} \
-    (elan toolchain install {toolchain})"
+  outsideProject s!"toolchain {toolchain} is not installed (install it with \
+    `elan toolchain install {toolchain}`; IDEiL does not install toolchains)"
 
 /-- The message for a Lake project with no `lean-toolchain` file for which elan names no
 toolchain (`why`: elan is not installed, has no default, …): IDEiL starts no engine and no build
