@@ -181,6 +181,10 @@ structure Local where
   /-- The build slot's blueprint run was seen building (to refresh `bpOutExists` when it
   ends). -/
   bpWasBuilding : Bool := false
+  /-- A blueprint build was being started off the UI loop (`Shared.bpStarting`) at the last poll,
+  or was just asked for: the poll that sees the start finished sends the build slot's run afresh
+  (`buildSent` reset on the UI thread, never by the starting thread). -/
+  bpWasStarting : Bool := false
   /-- The `seq` of the last finished blueprint build sent. -/
   bpFinSent : Nat := 0
   /-- The worker of this document was replaced after it died: its last diagnostics stay (the

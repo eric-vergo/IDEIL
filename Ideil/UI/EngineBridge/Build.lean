@@ -122,7 +122,6 @@ def startBlueprintBuild (br : Bridge) (ws : Project.Workspace) (force : Bool) : 
         {" ".intercalate (Project.vbpArgs .blueprint ++ flags).toList} \
         ({(← Ideil.Rt.IO.monoMs) - t0} ms before the spawn, {pages.size} pages) \
         mode {mode}"
-  br.loc.modify fun l => { l with buildSent := none }
 
 /-- The last blueprint build's report once it ended (computed once: the commit of its
 fingerprint on exit 0, the pages whose bytes changed). -/
@@ -189,6 +188,8 @@ def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
       if ← noVerso ws .blueprint then return
       -- the fingerprint reads and hashes the project's files: off the UI loop, one at a time
       if ← br.sh.bpStarting.modifyGet fun b => (b, true) then return
+      -- the poll that sees the start finished sends the new run (`Local.bpWasStarting`)
+      br.loc.modify fun l => { l with bpWasStarting := true }
       discard <| IO.asTask (prio := .dedicated) do
         try startBlueprintBuild br ws (force := op == .buildForce)
         catch e => Project.BlueprintCache.trace s!"build start failed: {e}"
@@ -262,6 +263,10 @@ def buildData (s : State) (r : Project.Run) (snap : Project.Snapshot) : IO Build
 (`buildSent`); `firstDone` on the poll that sees the run end. A serving run with its URL known
 no longer changes with the clock (no repaint every tick). -/
 def pollBuild (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BuildData × Bool) := do
+  -- a blueprint build started off the UI loop since the last poll: its run is sent afresh
+  let starting ← br.sh.bpStarting.get
+  let loc := if loc.bpWasStarting && !starting then { loc with buildSent := none } else loc
+  let loc := { loc with bpWasStarting := starting }
   let some r ← br.sh.build.get | return (loc, none, false)
   let snap ← r.snapshot
   let done := snap.exitCode?.isSome
