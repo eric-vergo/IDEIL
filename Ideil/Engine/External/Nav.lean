@@ -390,7 +390,8 @@ def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     let lp := pos.toLsp d.text
     let (replace?, insertText?) := match e? with
       | some (r, t) =>
-        if completionEditFits d.raw lp r then (some (Range.ofLsp d.text r), if t != i.label then some t else none)
+        if completionEditFits d.raw lp r then
+          (some (Range.ofLsp d.text r), if t != i.label then some t else none)
         else (some fallback, if t != i.label then some t else none)
       | none => (some fallback, none)
     items := items.push { label := i.label, kind := Embedded.completionKindOf i, detail?,

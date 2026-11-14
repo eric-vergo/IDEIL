@@ -1526,7 +1526,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "rename of an imported name" (r5.message == "Cannot rename: defined in another file" &&
     r5.buf.lines == sr.buf.lines)
   -- an engine that cannot rename answers empty with its reason: the reason stays
-  let why := "Rename is not available on Lean v4.3.0: its server does not answer textDocument/rename"
+  let why :=
+    "Rename is not available on Lean v4.3.0: its server does not answer textDocument/rename"
   let (r6, _) := answer r2 { message := some why, renameEdits := some (r2.navReqId, some #[]) }
   check r "rename refused by the server: its reason, not \"Nothing to rename\""
     (r6.message == why && r6.buf.lines == sr.buf.lines)

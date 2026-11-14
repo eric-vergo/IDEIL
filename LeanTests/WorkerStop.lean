@@ -288,7 +288,7 @@ def deafServer (check : Check) : IO Unit := do
     let f := dir / "Big.lean"
     let (_, openMs) ← timed (eng.openDoc f big)
     let s1 ← eng.status
-    check "deaf server: a frame it never takes is given up at the write deadline, the server stopped"
+    check "deaf server: a frame it never takes is given up at its deadline, the server stopped"
       (openMs < 4000 && (s1.lastError.any (has · "stopped reading its input")))
       s!"{openMs} ms {s1.lastError}"
     let (_, hms) ← timed (eng.hoverAt ⟨0, 4⟩)
@@ -313,7 +313,8 @@ def deafServer (check : Check) : IO Unit := do
 /-- The server's memory from one process table: the server, its workers and their children,
 nothing else. -/
 def treeRss (check : Check) : IO Unit := do
-  let table := "  1     0  100\n 50     1  1000\n 51    50  2000\n 52    51  300\n 60     1  9999\n" ++
+  let table := "  1     0  100\n 50     1  1000\n 51    50  2000\n 52    51  300\n" ++
+    " 60     1  9999\n" ++
     " 53    50  4000\n"
   check "memory: the server's tree from one process table"
     (External.treeRssKb 50 table == 7300 && External.treeRssKb 52 table == 300 &&

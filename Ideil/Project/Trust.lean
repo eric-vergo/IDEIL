@@ -92,8 +92,7 @@ resolves: one installed under elan's home (`Ideil.Rt.elanHome?`, `toolchains/<na
 IDEiL's own (`Ideil.Rt.findSysroot`, `src/`). Such a file is a toolchain's own source, opened
 read-only by Go to Definition; a path that cannot be resolved is not one. -/
 def toolchainSource (path : System.FilePath) : IO Bool := do
-  let real (p : System.FilePath) : IO (Option String) := do
-    try return some (← IO.FS.realPath p).toString catch _ => return none
+  let real (p : System.FilePath) : IO (Option String) := ConfigDir.realPath? p.toString
   let some f ← real path | return false
   let under (dir : String) : Bool := f.startsWith (dir ++ "/")
   if let some h ← Ideil.Rt.elanHome? then

@@ -36,7 +36,8 @@ deadline: when it passes the request is cancelled with `$/cancelRequest` and the
 `Reply.timeout`. Every write has one too (`Client.Link.watchWrites`): a frame the server has not
 taken within `Client.writeDeadlineMs` (it stopped reading its input) kills the server, which is
 then reported as exited; the blocked write fails at once, so neither the other writers nor a
-restart or the quit wait for it. The server's error answers keep their code (`Reply.error`): `callDoc` retries once
+restart or the quit wait for it. The server's error answers keep their code (`Reply.error`):
+`callDoc` retries once
 when the server says the document changed meanwhile (`contentModified`). A dead server answers
 nothing: its exit is reported through `status.lastError` and pending requests fail at once;
 `restart` respawns it.
@@ -56,7 +57,8 @@ worker answers, and the document is `Stop.stopped` until its next edit (one note
 and the document is sent again as a new version (`sendAgain`), which starts a new worker that checks
 it afresh: once per text within `crashLoopMs`, so a file that crashes its worker every time stops
 after the second crash with `Limits.workerCrashLoop` (with `Limits.workerCrashed` when the file's
-imports failed: Lean 4.8's worker exits after reporting them). A stopped or probing document is never
+imports failed: Lean 4.8's worker exits after reporting them). A stopped or probing document is
+never
 reported idle and clean: `status` says `busy` while the engine probes and `stopped` after.
 
 A report for an older version than the one last sent is late and ignored (the newer version has

@@ -350,11 +350,13 @@ def runRoutes (args : List String) : IO UInt32 := do
     let (ok1, l1, k1, m1) ← pollLabels hk sP "external ✓" plainTag 300000
     check "routes: the plain project's tab: its tag and kernel item"
       (ok1 && k1 == "kernel: cpp (Lean v4.34.1)") s!"{l1} / {k1}"
-    check "routes: the plain project's banner" (m1.any (·.startsWith "Lean v4.34.1 project")) s!"{m1}"
+    check "routes: the plain project's banner" (m1.any (·.startsWith "Lean v4.34.1 project"))
+      s!"{m1}"
     hk.onDocSwitched sB
     let (ok2, l2, k2, m2) ← pollLabels hk sB "external ✓" beamTag 300000
-    check "routes: switched to the lean-beam project: its own tag and kernel item, not the previous \
-      project's" (ok2 && k2 == "kernel: cpp (Lean v4.36.0-rc2)" && (l2.splitOn plainTag).length == 1)
+    check "routes: switched to the lean-beam project: its own tag and kernel item, not the \
+      previous project's"
+      (ok2 && k2 == "kernel: cpp (Lean v4.36.0-rc2)" && (l2.splitOn plainTag).length == 1)
       s!"{l2} / {k2}"
     check "routes: the lean-beam project's banner"
       (m2.any (·.startsWith "Lean v4.36.0-rc2 project") && !m2.any (·.startsWith "Lean v4.34.1"))
