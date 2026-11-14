@@ -41,7 +41,7 @@ theorem place_split_columns (cols rows sideW infoW rw tabH bcH panelH findH gc g
     let right := if ar then l.tabBar else l.tabBar2
     left.x = sideW ∧ left.x + left.w = l.splitBorder.x ∧ l.splitBorder.w = 1 ∧
       right.x = l.splitBorder.x + 1 ∧ right.x + right.w = sideW + (cols - sideW - infoW) := by
-  sorry
+  cases ar <;> simp [place] <;> omega
 
 /-- In each group of the split editor, the gutter starts at the group's left edge, the text area
 starts where the gutter ends, and when the gutter fits in the group the text area ends at the
@@ -55,7 +55,7 @@ theorem place_split_gutter (cols rows sideW infoW rw tabH bcH panelH findH gc gc
       (l.gutter2.w ≤ l.tabBar2.w → l.text2.x + l.text2.w = l.tabBar2.x + l.tabBar2.w) ∧
       l.gutter.y = tabH + bcH ∧ l.text.y = tabH + bcH ∧ l.gutter2.y = tabH + bcH ∧
       l.text2.y = tabH + bcH := by
-  sorry
+  cases ar <;> simp [place] <;> omega
 
 /-- No cell is in both groups' text areas, and no cell of a text area is on the border column:
 a press in a text area is in one group only. -/
@@ -64,7 +64,7 @@ theorem place_split_text_disjoint (cols rows sideW infoW rw tabH bcH panelH find
     let l := place cols rows sideW infoW (some (rw, ar)) tabH bcH panelH findH gc gc2
     l.text.contains col row = true →
       l.text2.contains col row = false ∧ l.splitBorder.contains col row = false := by
-  sorry
+  cases ar <;> simp [place, Rect.contains] <;> omega
 
 -- The statements are not vacuous: a 120-column grid with a 20-column side bar, split with a
 -- right group of 41 columns, has the border at column 79 (evaluated).

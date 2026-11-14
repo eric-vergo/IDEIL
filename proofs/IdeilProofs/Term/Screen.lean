@@ -64,7 +64,10 @@ example : Screen.safeChar 'a' = 'a' := by
 outside the window (such an op is dropped). -/
 theorem translate_zero (op : ChromeOp) (ho : op.outside = false)
     (hs : ∀ a b o, op ≠ .shift a b o) : op.translate 0 0 = some op := by
-  sorry
+  cases op <;>
+    simp_all [ChromeOp.translate, ChromeOp.translateSub, ChromeOp.translateSub.keep,
+      ChromeOp.translateSub.place, ChromeOp.floorPt, ChromeOp.ceilPt]
+  omega
 
 -- The statement is not vacuous: a rectangle, a clip and a sub-point rule come back unchanged.
 example : (ChromeOp.rect 3 4 5 6 .default).translate 0 0 = some (.rect 3 4 5 6 .default) :=
