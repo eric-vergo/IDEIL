@@ -399,13 +399,15 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       -- op clears it, and must not be re-announced as a new one
       loc := { loc with restartAt := none, pending := false, version := v, sentLines := s.buf.lines,
                         staleUntilIdle := loc.staleUntilIdle || died }
-      let text := stateText s
+      -- the text made in the op's task (`stateTextLater`)
+      let later := stateTextLater s
       let gen := some s.cur.editGen
       -- after Lake's lookup took longer than its limit, a restart looks the file up again: a new
       -- engine (a pooled one replaces the document's member, which is shut down)
       let relookup := (← br.sh.project.get).any (·.warning?.any Project.isLookupTimeout)
       if relookup then loc := { loc with projectShown := false, projectWarning := false }
       runOp br fun eng? => do
+        let text ← later
         match eng? with
         | some e =>
           -- a pooled engine that is no longer in the pool was stopped: a new one takes its place
@@ -449,12 +451,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                             kernelLabelSent := false, lastKernelLabel := none,
                             lastCheckLabel := none, lastVerdict? := none, lastRoute? := none,
                             kernelDiags := #[], lastDecl? := none, kernelRetries := 0 }
-          let text := stateText s
+          let later := stateTextLater s
           let gen := some s.cur.editGen
           runOp br fun eng? => do
             if let some e := eng? then e.shutdown
             br.sh.engine.set none
-            openOp br loc.kind loc.path text gen none
+            openOp br loc.kind loc.path (← later) gen none
   -- 2. debounced edit
   let eng? ← br.sh.engine.get
   if loc.pending then
@@ -462,9 +464,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if now - loc.lastEditMs ≥ cfg.debounceMs && !(← br.sh.opBusy.get) && !switching then
         let v := loc.version + 1
         loc := { loc with pending := false, version := v, sentLines := s.buf.lines }
-        let text := stateText s
+        -- the text made in the op's task (`stateTextLater`), not in this frame
+        let later := stateTextLater s
         let gen := some s.cur.editGen
         runOp br fun _ => do
+          let text ← later
           eng.update v text
           -- what the engine holds now, for a return to this tab
           noteActive br text gen
