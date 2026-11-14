@@ -19,7 +19,8 @@ tag := "api-Ideil.Project.JsonCap"
 shortTitle := "Project.JsonCap"
 %%%
 
-*Layer:* {ref "api-layer-project"}[Project]
+*Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-core"}[The Text Core],
+{ref "arch-project"}[Project Services]
 
 {apiModule Ideil.Project.JsonCap}
 

@@ -19,7 +19,8 @@ tag := "api-IdeilGui.MaskStore"
 shortTitle := "IdeilGui.MaskStore"
 %%%
 
-*Layer:* {ref "api-layer-gui"}[Gui]
+*Layer:* {ref "api-layer-gui"}[Gui] · *Architecture:*
+{ref "arch-gui-render"}[GUI Rendering and Input]
 
 {apiModule IdeilGui.MaskStore}
 
