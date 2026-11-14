@@ -499,13 +499,16 @@ does, but with a background reader, so the UI thread never waits on the pipe.
 Which server it starts is the workspace's *route* ({name}`Ideil.Project.route`), from the project's
 `lean-toolchain`:
 
-* IDEiL's 4.35.0 (route `own`): IDEiL's engines by default; the external engine runs
-  `lean --server`.
+* IDEiL's 4.35.0 (route `own`): IDEiL's engines by default; the external engine runs IDEiL's own
+  `lean --server` by full path ({name}`Ideil.Project.ownLean`), never a `lean` found on `PATH`.
 * 4.36 or newer, with lean-beam's plugin in the toolchain (`beam`): that toolchain's
   `lean --server --plugin=…/libbeam_Beam_LSP.dylib -Dexperimental.module=true`.
 * Any other installed toolchain (`plain`): that toolchain's `lean --server`.
-* A toolchain the project's `lean-toolchain` names but that is not installed (`missing`): IDEiL's
-  own `lean`, with a warning.
+* A toolchain the project's `lean-toolchain` names but that is not installed, or a `lean-toolchain`
+  that is empty, malformed or not read (`missing`): IDEiL's own `lean`, started in `/` outside the
+  project ({name}`Ideil.Project.serverCwd`), with a warning
+  ({name}`Ideil.Project.missingWarning`): imports from the project are not found and nothing of
+  the project is built.
 * No `lean-toolchain`, and elan names no toolchain for the folder or one that is not installed
   (`unresolved`): nothing starts, and no build runs ({name}`Ideil.Project.noEngineWhy?`).
 

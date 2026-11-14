@@ -570,8 +570,9 @@ The code is the block's text without what Verso puts inside a block that is not 
 ({name}`Ideil.Project.BookLinks.hiddenClasses`: an example's messages, the tactic states). The links
 show only in IDEiL's web view: the page's style hides them unless the root element has
 `data-lean-links`, which the web view sets. A press on one puts the code into the Scratchpad's
-input with its newlines, and Enter runs it after the last command of the Lean file beside the book
-(`RunWebJump`, `Jump.scratch`); a page cannot run code by itself.
+input with its newlines and keeps the focus where it was (`RunWebJump`, `Jump.scratch`); the
+Scratchpad's Run button runs it after the last command of the Lean file beside the book, and Enter
+does not; a page cannot run code by itself.
 
 ```
   pinned source ─▶ patched copy ─▶ lake build ─▶ generate ─▶ ideil-book-links ─▶ checks ─▶ site
