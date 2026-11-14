@@ -438,7 +438,6 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         catch e => pure ({ ok := false, message := s!"Auto-blueprint failed: {e}", root }, #[])
       return Event.app (.autoBlueprintDone root s.ok s.message)
     sh := { sh with jobs := sh.jobs.push t }
-  -- BP4 begin
   -- the generated blueprint site: generate (extract, then the generator), check, serve
   | .codeSite root force =>
     let t ← IO.asTask (prio := .dedicated) do
@@ -461,7 +460,6 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         pure (Event.app (.siteServed dir (some srv.url) ""))
       catch e => pure (Event.app (.siteServed dir none s!"{e}"))
     sh := pushEvent sh ev
-  -- BP4 end
   -- the theme designer's preview: pure work, the scenes rebuilt from the job's plain data
   | .themeOwner sc size fe sp caps m key =>
     let t ← IO.asTask (prio := .dedicated) do

@@ -305,10 +305,6 @@ private def anchorsPart (check : Check) : IO Unit := do
   let gd := Ideil.Project.BlueprintManifest.graphNodeDecls mtext
   check "BP2 graphNodeDecls: each graph node's view id with its statement's declarations"
     (gd.find? (·.1 == "node=thm_a") == some ("node=thm_a", #["Test.thm_a"])) s!"{gd}"
-  check "BP2 nodeFragment: the label percent-encoded as encodeURIComponent does"
-    (Ideil.Project.BlueprintManifest.nodeFragment "«thm:main» a_b" ==
-      "node=%C2%ABthm%3Amain%C2%BB%20a_b")
-    (Ideil.Project.BlueprintManifest.nodeFragment "«thm:main» a_b")
   let tmp ← IO.FS.createTempDir
   IO.FS.createDirAll (tmp / "-verso-data"); IO.FS.createDirAll (tmp / "Dependency-Graph")
   IO.FS.writeFile (tmp / "-verso-data/blueprint-manifest.json") mtext

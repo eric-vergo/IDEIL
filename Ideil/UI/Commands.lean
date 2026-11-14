@@ -276,11 +276,9 @@ inductive Command where
   | blueprintOpenBrowser
   /-- Blueprint: Extract from Code (`RunAutoBlueprint`): the declarations from the build. -/
   | blueprintExtract
-  -- BP4 begin
   /-- Blueprint: Open Site Generated from Code (`RunCodeSite`): the site generated from the
   project's build, also for a project that has a Verso blueprint. -/
   | blueprintCodeSite
-  -- BP4 end
   /-- Build: Cancel. -/
   | buildCancel
   /-- The hosted documentation page of the identifier at the cursor (`RunDocs`). -/

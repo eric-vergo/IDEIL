@@ -134,18 +134,19 @@ VersoBlueprint, …). -/
 def isVersoModule (m : Name) : Bool := (m.getRoot.toString (escape := false)).startsWith "Verso"
 
 /-- The modules whose imports reach a module `seed` holds, through `mods`, plus `seed`'s own
-(a fixpoint over the direct imports). -/
+(a fixpoint over the direct imports: each pass adds a module or ends it, so `mods.size + 1`
+passes reach it). -/
 def closeOver (mods : Array Mod) (seed : Name → Bool) : NameSet := Id.run do
   let mut out : NameSet := {}
-  let mut changed := true
-  while changed do
-    changed := false
+  for _ in [0:mods.size + 1] do
+    let mut changed := false
     for m in mods do
       let n := m.file.module
       if out.contains n then continue
       if seed n || m.imports.any fun i => out.contains i || seed i then
         out := out.insert n
         changed := true
+    if !changed then break
   return out
 
 /-- The modules of the project at `root` (see the module docstring). -/

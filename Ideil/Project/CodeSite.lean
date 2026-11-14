@@ -19,7 +19,7 @@ module, a node per declaration, the dependency graph, the summary and the Projec
 Nothing is written into the project: the data and the site live in the auto-blueprint's cache
 folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
 
-* **The data** (`dataJson`): BP3's per-module entries in the fork's input format
+* **The data** (`dataJson`): the auto-blueprint's per-module entries in the fork's input format
   `verso-blueprint-code-1` (`code-site.json`): the same fields, axioms as names; each
   declaration's constant occurrences (from the `.ilean` file) and, once for the project, the
   hover of every constant they mention (signature and docstring), so the generated pages show
@@ -343,15 +343,15 @@ def loadRecord (folder : FilePath) : IO (Option Record) := do
 /-- The lock a generation holds in its project's cache folder: a folder, created atomically. -/
 def lockName : String := "generating.lock"
 
-/-- The age in seconds of the file or folder `p`, measured against a file written beside it now
-(the file system's own clock); `none` when `p` is gone. -/
-def ageOf? (p : FilePath) : IO (Option Nat) := do
-  let some (s, _) ← mtime? p | return none
+/-- The age in milliseconds of the file or folder `p`, measured against a file written beside it
+now (the file system's own clock); `none` when `p` is gone. -/
+def ageMsOf? (p : FilePath) : IO (Option Nat) := do
+  let some (s, ns) ← mtime? p | return none
   let probe := (p.parent.getD ".") / s!"{lockName}.now"
   try writeFile probe "" catch _ => return none
   let now? ← mtime? probe
   try remove probe catch _ => pure ()
-  return now?.map fun (n, _) => n - s
+  return now?.map fun (n, nn) => (n * 1000 + nn / 1000000) - (s * 1000 + ns / 1000000)
 
 /-- How long a generation may hold its lock (ms): the challenge's build and the generator, each
 within `timeoutMs`, and the extraction within `AutoBlueprint.timeoutMs`, with a minute to spare.
@@ -361,17 +361,19 @@ def lockLimitMs : IO Nat := return 2 * (← timeoutMs) + (← AutoBlueprint.time
 /-- Run `act` holding the generation lock of the cache folder `folder` (`lockName`), so that two
 generations of one project (two jobs of this process, another window, `ideil-engine --code-site`)
 never write its site at once: while another generation holds it, wait; a lock older than
-`limitMs` (default `lockLimitMs`) is taken over; after waiting that long, give up with a message. -/
-def withGenerationLock (folder : FilePath) (act : IO Result) (limitMs? : Option Nat := none) :
-    IO Result := do
+`staleMs?` is taken over; after waiting `limitMs?`, give up with a message (both default to
+`lockLimitMs`; the tests shorten them). -/
+def withGenerationLock (folder : FilePath) (act : IO Result) (limitMs? : Option Nat := none)
+    (staleMs? : Option Nat := none) : IO Result := do
   let limit ← match limitMs? with | some l => pure l | none => lockLimitMs
+  let stale ← match staleMs? with | some l => pure l | none => lockLimitMs
   let lock := folder / lockName
   try mkdirAll folder catch _ => pure ()
   let t0 ← IO.monoMsNow
   repeat
     if ← (try mkdir lock; pure true catch _ => pure false) then break
-    if let some age ← ageOf? lock then
-      if age * 1000 > limit then
+    if let some age ← ageMsOf? lock then
+      if age > stale then
         try removeAll lock catch _ => pure ()
         continue
     if (← IO.monoMsNow) - t0 > limit then

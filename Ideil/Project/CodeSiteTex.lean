@@ -27,8 +27,13 @@ module reads that TeX; it is pure, every input is the project's text and therefo
 
 Nothing here runs or includes anything: `\input` is the caller's business
 (`CodeSiteStatements`, which follows it only inside the blueprint folder). The scans are linear
-with bounded nesting (`maxDepth`) and bounded output (`maxChars`); comments (`%` to the end of the
-line, not `\%`) are dropped first.
+with bounded nesting (`maxDepth`, and `conv`'s fuel) and bounded output (`maxChars`); a search
+that could run to the end of the text from every position is bounded (`maxDefParams`); comments
+(`%` to the end of the line, not `\%`) are dropped first. Indexing is checked (`a[i]?`).
+
+The scanners are `while` loops over an index that every pass advances, so each ends within its
+input's length; they are not in the structural form `docs/STYLE.md` ("Pure code") asks of new
+pure code, which a proof about them would need first.
 -/
 
 namespace Ideil.Project.CodeSiteTex
@@ -149,7 +154,7 @@ def groupR (t : Src) (i : Nat) (bracket := false) : Option (Nat × Nat) := Id.ru
   let some c := t.cs[i]? | return none
   if !bracket then
     if c != '{' then return none
-    let e := t.close[i]!
+    let e := (t.close[i]?.getD default)
     return if e < t.cs.size then some (i + 1, e) else none
   if c != '[' then return none
   let mut depth := 0
@@ -183,7 +188,7 @@ def hasAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
   let ps := pat.toList.toArray
   if i + ps.size > cs.size then return false
   for k in [0:ps.size] do
-    if cs[i + k]! != ps[k]! then return false
+    if (cs[i + k]?.getD default) != (ps[k]?.getD default) then return false
   return true
 
 /-- The index of `pat` at or after `i` and before `stop` (a backslash escapes the character
@@ -193,7 +198,7 @@ def findFrom (cs : Array Char) (i : Nat) (pat : String) (stop : Nat := cs.size) 
   let mut j := i
   while j < stop do
     if hasAt cs j pat then return j
-    if cs[j]! == '\\' && !pat.startsWith "\\" then j := j + 2 else j := j + 1
+    if (cs[j]?.getD default) == '\\' && !pat.startsWith "\\" then j := j + 2 else j := j + 1
   return stop
 
 /-- The index of the `\end{env}` that closes the `\begin{env}` whose body starts at `i`
@@ -264,7 +269,7 @@ def stripMeta (body : String) : String × Option String × Array String × Array
       out := out ++ slice cs i j
       i := j
       continue
-    out := out.push cs[i]!
+    out := out.push (cs[i]?.getD default)
     i := i + 1
   return (out, label, lean, uses)
 
@@ -327,7 +332,7 @@ def nodes (text : String) (extra : Array String := #[]) : Array Node := Id.run d
 def paramsOk (p : String) : Bool :=
   let cs := p.toList.toArray
   cs.size % 2 == 0 && (List.range (cs.size / 2)).all fun k =>
-    cs[2 * k]! == '#' && cs[2 * k + 1]!.isDigit
+    (cs[2 * k]?.getD default) == '#' && (cs[2 * k + 1]?.getD default).isDigit
 
 /-- The mac definitions of `text` as KaTeX definitions, one per line, at most `maxMacros`:
 `\newcommand{\X}[n]{body}` (and `\renewcommand`, `\providecommand`, starred or not) as
@@ -427,7 +432,7 @@ def cleanMath (m : String) : String := Id.run do
   while h : j < cs.size do
     let c := cs[j]
     if c == '\\' && cs[j + 1]? == some '$' then out := out ++ "\\textdollar{}"; j := j + 2
-    else if c == '\\' && j + 1 < cs.size then out := (out.push c).push cs[j + 1]!; j := j + 2
+    else if c == '\\' && j + 1 < cs.size then out := (out.push c).push (cs[j + 1]?.getD default); j := j + 2
     else if c == '$' then out := out ++ "\\textdollar{}"; j := j + 1
     else out := out.push c; j := j + 1
   return out
@@ -511,15 +516,18 @@ def Out.para (o : Out) : Out :=
   if o.atBreak then o else if o.text.endsWith "\n" then o.add "\n" else o.add "\n\n"
 
 /-- The Markdown of TeX prose `cs` from `i` to `stop` at nesting `depth` (see the module
-docstring); `list` is the marker of the list being read (`-` or `1.`), `""` outside one. -/
-partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String := "") :
-    Out := Id.run do
+docstring); `list` is the marker of the list being read (`-` or `1.`), `""` outside one. Every
+nested call takes one unit of `fuel`: text nested deeper than that (lists, links and footnotes
+inside each other) is kept as escaped text. -/
+def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String := "")
+    (fuel : Nat := 2 * maxDepth) : Out := Id.run do
+  let fuel + 1 := fuel | return o.add (escapeText (slice t.cs i (min stop t.cs.size)))
   let cs := t.cs
   let mut o := o
   let mut i := i
   while i < stop do
     if o.full then return o
-    let c := cs[i]!
+    let c := (cs[i]?.getD default)
     if c == '$' then
       if cs[i + 1]? == some '$' then
         let e := findFrom cs (i + 2) "$$" stop
@@ -551,11 +559,12 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
               else s!"\\begin\{{env}}{body}\\end\{{env}}"
             o := o.math m true
           else if env == "itemize" || env == "enumerate" || env == "description" then
-            o := conv t k (min e stop) (depth + 1) o.para (if env == "enumerate" then "1." else "-")
+            o := conv t k (min e stop) (depth + 1) o.para
+              (if env == "enumerate" then "1." else "-") (fuel := fuel)
             o := o.para
           else
             let (_, k) := optAt t k
-            o := if depth < maxDepth then conv t k (min e stop) (depth + 1) o list
+            o := if depth < maxDepth then conv t k (min e stop) (depth + 1) o list (fuel := fuel)
               else o.add (escapeText (slice cs k (min e stop)))
           i := after
         | none => i := j
@@ -593,7 +602,7 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
           match argAt t k with
           | some (txt, k') =>
             let url := url.trimAscii.toString
-            let inner := (conv (Src.of txt) 0 txt.length (depth + 1) {}).text
+            let inner := (conv (Src.of txt) 0 txt.length (depth + 1) {} (fuel := fuel)).text
             o := if !safeUrl url
               then o.add inner else o.add s!"[{inner}]({url})"
             i := k'
@@ -612,7 +621,7 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
       if name == "footnote" then
         match argAt t j with
         | some (txt, k) =>
-          o := (conv (Src.of txt) 0 txt.length (depth + 1) (o.add " (")).add ")"
+          o := (conv (Src.of txt) 0 txt.length (depth + 1) (o.add " (") (fuel := fuel)).add ")"
           i := k
         | none => i := j
         continue
@@ -630,14 +639,14 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
       -- accents, styles and unknown commands: their arguments' text
       let mut k := j
       if accents.contains name && cs[j]? != some '{' && j < stop then
-        o := o.add (escapeText (String.singleton cs[j]!))
+        o := o.add (escapeText (String.singleton (cs[j]?.getD default)))
         k := j + 1
       let mut first := true
       while k < stop do
         match argAt t k with
         | some (txt, k') =>
           if depth < maxDepth then
-            let inner := conv (Src.of txt) 0 txt.length (depth + 1) {}
+            let inner := conv (Src.of txt) 0 txt.length (depth + 1) {} (fuel := fuel)
             let t := inner.text.trimAscii.toString
             if !t.isEmpty then
               o := o.add (if first && !wrap.isEmpty then wrap ++ t ++ wrap else t)
@@ -652,7 +661,8 @@ partial def conv (t : Src) (i stop : Nat) (depth : Nat) (o : Out) (list : String
     if c == '{' then
       match groupAt t i with
       | some (txt, k) =>
-        o := if depth < maxDepth then conv (Src.of txt) 0 txt.length (depth + 1) o list
+        o := if depth < maxDepth then
+            conv (Src.of txt) 0 txt.length (depth + 1) o list (fuel := fuel)
           else o.add (escapeText txt)
         i := min stop k
       | none => i := i + 1
