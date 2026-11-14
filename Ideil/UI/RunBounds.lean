@@ -113,9 +113,16 @@ def configDebounceMs : Nat := 2000
 
 /-- The debounced save of the UI config: a changed config is remembered with the time it was
 first seen in that shape; once it stayed so for `configDebounceMs` (or the app quits) it is
-saved. -/
+saved. With no config file because there is no settings folder, the first change says once
+that settings are kept only until IDEiL quits. -/
 def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
-  if !s.configOn then (s, #[]) else
+  if !s.configOn then
+    -- no settings folder: the first change of a setting says, once, that it lasts for this run
+    if s.settingsNote.isEmpty || s.uiConfig == s.configSaved then (s, #[]) else
+    match s.noSettingsNote "Settings are" with
+    | some (m, s) => (s.withMessage m, #[])
+    | none => (s, #[])
+  else
   let cfg := s.uiConfig
   match Debounce.decide (cfg == s.configSaved) s.configPending? cfg s.nowMs configDebounceMs
     quitting with
@@ -127,7 +134,13 @@ def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
 /-- `AppMsg.configSaved`: quiet when it worked. -/
 def configSavedMsg (s : State) (ok : Bool) (path : String := "~/.config/ideil/config") :
     State × Array Cmd :=
-  if ok then (s, #[]) else s.say s!"Could not write the UI config ({path})"
+  if ok then (s, #[]) else
+  -- no file: no settings folder (said once), or the config switched off (`IDEIL_CONFIG=off`)
+  if path.isEmpty then
+    match s.noSettingsNote "Settings are" with
+    | some (m, s) => s.say m
+    | none => (s, #[])
+  else s.say s!"Could not write the UI config ({path})"
 
 /-- A drag on a border is in progress. -/
 def resizing (s : State) : Bool :=

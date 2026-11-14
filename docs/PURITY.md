@@ -421,6 +421,9 @@ cells.
 | `generator/lean-toolchain` | config | Configuration | The generator package's Lean version, the same as IDEiL's (the runtime the shipped generator binds to). | elan's format. | Apache-2.0 | — |
 | `manual/proved.tsv` | data | Manual | The index of the theorems about each IDEiL module, written by scripts/proofs-check.sh --update; scripts/api-coverage.sh adds a line from it to each such module's API page. | A table read by a shell gate. | Apache-2.0 | — |
 <!-- TR11 end -->
+<!-- FX14 begin -->
+| `tests/pty/test_nohome.py` | code | Test suites and harness | Terminal tests of a launch without a settings folder (an empty, relative or unset `HOME`, `IDEIL_HOME=off`): nothing written outside the edited file's folder and the run's temporary folder, and the settings and trust notes said once. | Python because the tests drive the real `ideil` binary through a pseudo-terminal from outside the process under test, and Python's pty/pexpect/pyte/unittest stack has no Lean equivalent in this repository. | Apache-2.0 | files_under, NoSettingsFolderTest |
+<!-- FX14 end -->
 <!-- ledger:end -->
 
 ## Built or shipped, but not tracked

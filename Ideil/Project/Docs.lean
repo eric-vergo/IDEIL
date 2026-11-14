@@ -88,7 +88,7 @@ def locate : IO (Except Missing System.FilePath) := do
     if v == "off" then return .error .off
     return if ← isSite v then .ok v else .error (.badEnv v)
   let exe ← try IO.appPath catch _ => pure "."
-  for c in candidates exe (← getEnv "HOME") do
+  for c in candidates exe (← homeDir?) do
     if ← isSite c then return .ok c
   return .error .notBuilt
 

@@ -137,7 +137,9 @@ def themeSavedMsg (s : State) (ok : Bool) (path : String := "theme.conf") : Stat
   if ok then
     ({ s with themeCustom? := some s.themeSpec }.themeSay s!"Theme saved to {path}", #[])
   else if path.isEmpty then
-    (s.themeSay "Theme not saved (no theme file: IDEIL_THEME=off)", #[])
+    if s.settingsNote.isEmpty then
+      (s.themeSay "Theme not saved (no theme file: IDEIL_THEME=off)", #[])
+    else (s.themeSay s!"Theme not saved: no settings folder ({s.settingsNote})", #[])
   else (s.themeSay s!"Theme not saved: could not write {path}", #[])
 
 end State

@@ -379,6 +379,11 @@ structure State where
   pathPickKind : PickKind := .folder
   /-- `$HOME` at launch, for a `~` typed in the path prompt (`""`: none). -/
   homeDir : System.FilePath := ""
+  /-- Why there is no settings folder (`Project.ConfigDir.noDirWhy`: `HOME is not set`, …); `""`
+  when there is one. The features that keep something there say so (`noSettingsNote`). -/
+  settingsNote : String := ""
+  /-- The features that said once that they keep nothing past the run (`noSettingsNote`). -/
+  settingsSaid : Array String := #[]
   -- The palette's recently used commands (`Ideil/UI/RunMru.lean`)
   /-- The recently used command keys (`Command.key`), newest first, at most 10. -/
   commandMru : Array String := #[]

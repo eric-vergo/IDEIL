@@ -1879,6 +1879,15 @@ file := "Test-suites-and-harness"
 
   How to run the Node harness. Why not Lean: Documentation. Licence: Apache-2.0.
 
+: `tests/pty/test_nohome.py` (code)
+
+  Terminal tests of a launch without a settings folder (an empty, relative or unset `HOME`,
+  `IDEIL_HOME=off`): nothing written outside the edited file's folder and the run's temporary
+  folder, and the settings and trust notes said once. Why not Lean: Python because the tests drive
+  the real `ideil` binary through a pseudo-terminal from outside the process under test, and
+  Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence:
+  Apache-2.0. Defines `files_under`, `NoSettingsFolderTest`.
+
 
 # QA and review tools
 %%%

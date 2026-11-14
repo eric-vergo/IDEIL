@@ -910,6 +910,7 @@ test_libs
   -- FX14 begin
   | MessageCaretTests MessageCaret  -- the message and the caret drawn once
   | EngineStartMessagesTests EngineStartMessages  -- what an engine says while it starts
+  | NoSettingsFolderTests NoSettingsFolder  -- a launch without a settings folder
   | HeaderDiagsTests HeaderDiags  -- the header's diagnostics across edits (`ideil-engine-test`)
   -- FX14 end
   -- TH1 begin

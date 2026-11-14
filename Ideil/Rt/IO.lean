@@ -383,6 +383,11 @@ def environ : IO (Array (String × String)) := do
 def getEnv (k : String) : IO (Option String) := do
   return (← environ).find? (·.1 == k) |>.map (·.2)
 
+/-- `$HOME` when it names a folder: set and absolute. An empty or relative `HOME` is no home
+directory: every per-user path built on it would land under the working directory. -/
+def homeDir? : IO (Option String) := do
+  return (← getEnv "HOME").filter (·.startsWith "/")
+
 private builtin_initialize tempCounter : IO.Ref Nat ← IO.mkRef 0
 
 /-- A fresh directory under `$TMPDIR` (or `/tmp`). -/

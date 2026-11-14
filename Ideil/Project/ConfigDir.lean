@@ -19,7 +19,8 @@ parts live here.
    its own variable names a path);
 2. else `IDEIL_CONFIG=<file>` (a path): that file's directory, so an isolated config takes every
    other file with it (`IDEIL_CONFIG=/tmp/x/config` → `/tmp/x/theme.conf`, `/tmp/x/sessions/`, …);
-3. else `~/.config/ideil` (`$HOME`; no `HOME`: none).
+3. else `~/.config/ideil` (`$HOME`; no `HOME`, or an empty or relative one: none, so nothing is
+   written under the working directory; `noDirWhy` says which).
 
 Each file's own variable still overrides its path (a path) or switches it off (`off`):
 
@@ -80,7 +81,17 @@ where
 
 /-- The settings directory of this process (`dirFor` of the environment). -/
 def dir : IO (Option System.FilePath) := do
-  return dirFor (← IO.getEnv "IDEIL_HOME") (← IO.getEnv "IDEIL_CONFIG") (← IO.getEnv "HOME")
+  return dirFor (← IO.getEnv "IDEIL_HOME") (← IO.getEnv "IDEIL_CONFIG") (← Ideil.Rt.IO.homeDir?)
+
+/-- Why this process has no settings directory (`dir` is `none`), as the messages of the features
+that need one say it; `none` when it has one. -/
+def noDirWhy : IO (Option String) := do
+  if (← dir).isSome then return none
+  if (← IO.getEnv "IDEIL_HOME") == some "off" then return some "IDEIL_HOME=off"
+  return some <| match ← IO.getEnv "HOME" with
+    | none => "HOME is not set"
+    | some "" => "HOME is empty"
+    | some _ => "HOME is not an absolute path"
 
 /-- The settings file `name` for an override value `env` in the settings directory `dir`
 (`none`: off, or no directory): `off` is off; an empty value is `dir / name` (`emptyIsOff`: off

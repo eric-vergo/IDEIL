@@ -200,9 +200,14 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   -- on or off (`IDEIL_TRUST`), so the reducer checks each new root and Lean file
   let st :=
     { st with
-      sessionOn, homeDir := (← IO.getEnv "HOME").getD "",
+      sessionOn, homeDir := (← Ideil.Rt.IO.homeDir?).getD "",
+      settingsNote := (← Ideil.Project.ConfigDir.noDirWhy).getD "",
       trashOn := ← Ideil.Project.Tree.trashAvailable,
       trust := { enabled := (← Ideil.Project.Trust.mode) != .off } }
+  -- with no settings folder the settings of the launch are the baseline a change is measured
+  -- against (`configKick` says once that settings are this run's)
+  let st := if st.configOn || st.settingsNote.isEmpty then st else
+    { st with configSaved := st.uiConfig }
   -- the session's right group again (the active tab's group focused)
   let st := State.splitRestored st rightPaths
   -- no file: the Welcome tab, and the folder's tree in the sidebar
