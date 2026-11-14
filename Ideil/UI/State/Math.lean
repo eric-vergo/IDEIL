@@ -127,22 +127,24 @@ def mathEm (s : State) : Nat := (s.pxGeom.map (·.fontPt)).getD 12 * 121
 /-- The backing scale, percent. -/
 def mathDpi (s : State) : Nat := (s.pxGeom.map (·.dpi)).getD 100
 
-/-- Formula `tex` as LeAnTeX lays it out: from `texCache`, else laid out now. -/
+/-- Formula `tex` as LeAnTeX lays it out: from `texCache`, else laid out now (with the measured
+advances, `texAdv`). -/
 def texLook (s : State) (tex : String) (display : Bool) : TexMath.Entry :=
-  (s.texCache[TexMath.key tex display]?).getD (TexMath.layout tex display)
+  (s.texCache[TexMath.key tex display]?).getD (TexMath.layout tex display s.texAdv)
 
 /-- The layout of formula `tex` when LeAnTeX draws it: it is laid out, and with the engine `auto`
-every glyph has KaTeX's own metrics (else the KaTeX bitmap draws it). -/
+and the bitmaps there, every glyph has KaTeX's own metrics (else the KaTeX bitmap draws it; with
+no bitmaps LeAnTeX draws it, its other glyphs at the advance of the font that draws them). -/
 def texDrawn? (s : State) (tex : String) (display : Bool) : Option TexMath.Laid :=
   if !s.mathLeanOn then none else
   match s.texLook tex display with
-  | .ok l => if s.mathEngine == .lean || l.exact then some l else none
+  | .ok l => if s.mathEngine == .lean || l.exact || !s.mathBitmaps then some l else none
   | .error _ => none
 
-/-- LeAnTeX's message for formula `tex` with the engine `lean` (with `auto` a formula it rejects
-goes to KaTeX, whose message is the same). -/
+/-- LeAnTeX's message for formula `tex` with the engine `lean`, and with `auto` when there are no
+bitmaps (with them a formula LeAnTeX rejects goes to KaTeX, whose message is the same). -/
 def texError? (s : State) (tex : String) (display : Bool) : Option String :=
-  if !s.mathLeanOn || s.mathEngine != .lean then none else
+  if !s.mathLeanOn || (s.mathEngine != .lean && s.mathBitmaps) then none else
   match s.texLook tex display with
   | .error m => some m
   | .ok _ => none
@@ -228,25 +230,38 @@ def mathSized? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option TexMath.
 def texSized? (s : State) (tex : String) (display : Bool) : Option TexMath.Sized :=
   (s.texDrawn? tex display).map fun l => l.sizedAt (s.texEmFor l display) s.mathDpi
 
+/-- The cells after which formula `z` may break in a pane of cells `cellW` wide (points × 100): its
+`breaks`, each in the cell it falls in (a piece ending there may reach into the next cell, which
+is the end of its row). -/
+def breakCells (z : TexMath.Sized) (cellW : Nat) : Array Nat :=
+  z.breaks.map (· / max cellW 1)
+
 /-- The drawing of a formula in a pane of cells (the Markdown preview, the infoview's messages):
-`none` with the math preview off; else a formula's (key, cells, rows), none in the terminal: at
-once for one LeAnTeX draws, once its bitmap is drawn for the others (until then, and when it
-failed, `none`: the caller shows its source or its approximation). -/
+`none` with the math preview off; else, with pixel geometry, a formula's key, cells, rows and the
+cells after which it may break (`breakCells`), at once for one LeAnTeX draws and once its bitmap is
+drawn for the others; `failed` with the message for one both engines reject (`mathError?`'s
+rule); `pending` otherwise and in the terminal (the caller shows its source or its
+approximation). -/
 def mathLook? (s : State) : Option Infoview.MathLook :=
   if !s.mathPreview then none else some fun tex display =>
     match s.pxGeom with
-    | none => none
+    | none => .pending
     | some g =>
       match s.texDrawn? tex display with
       | some l =>
         let em := s.texEmFor l display
-        some (TexMath.key tex display, cellsOfPt100 (l.widthAt em) g.cellW,
-          cellsOfPt100 (l.extent em) g.cellH)
+        let br := if display then #[] else breakCells (l.sizedAt em s.mathDpi) g.cellW
+        .drawn (TexMath.key tex display) (cellsOfPt100 (l.widthAt em) g.cellW)
+          (cellsOfPt100 (l.extent em) g.cellH) br
       | none =>
-        match s.mathImgKeyOf? tex display with
-        | some (key, .ready w h) =>
-          some (key, MathImg.cellsFor w g.cellW, MathImg.rowsFor h g.cellH)
-        | _ => none
+        match s.texError? tex display with
+        | some e => .failed e
+        | none =>
+          match s.mathImgKeyOf? tex display with
+          | some (key, .ready w h) =>
+            .drawn key (MathImg.cellsFor w g.cellW) (MathImg.rowsFor h g.cellH)
+          | some (_, .failed e) => if e.isEmpty then .pending else .failed e
+          | _ => .pending
 
 /-- A fingerprint of what `mathLook?` answers: the engine, the geometry and the bitmaps known
 (`mathGen`); a pane laid out with formulas is laid out again when it changes. -/
@@ -261,29 +276,77 @@ def mathSig (s : State) : UInt64 :=
 def texDraw (s : State) (z : TexMath.Sized) (x y w h place : Nat)
     (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.FormulaDraw :=
   { x, y, w, h, place, clip, width := z.width, ascent := z.ascent, descent := z.descent,
-    ops := z.ops, masks := z.masks, color := s.theme.editor.fg }
+    ops := z.ops, masks := z.masks, color := s.theme.editor.fg, wants := z.missing }
 
 /-- `scr` with the formulas of one row of a pane of cells (its `math` and `mathBlock` spans,
 `Markdown.LB.math`, `Infoview.messageLines`): the row on screen row `y`, its cell 0 at column `x0`,
-`w` cells wide, cut at `clip`; each drawn by LeAnTeX over its no-break spaces, else as its
-bitmap. -/
+`w` cells wide, cut at `clip`; each drawn once, by LeAnTeX over its no-break spaces, else as its
+bitmap. An inline formula broken over rows draws on each row the piece between its breaks
+(`TexMath.Sized.piece`; the span's `col` is the piece's first cell in the formula), flush left;
+a formula wider than what the row shows of it starts at its first cell (flush left), cut at the
+row's end and at `clip`. -/
 def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat × SpanRef))
     (x0 y w : Nat) (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.Screen := Id.run do
   let mut scr := scr
+  let cellW := (s.pxGeom.map (·.cellW)).getD 1
   for (c0, c1, ref) in spans do
     if let some key := ref.name? then
       if ref.isMath && c0 < w then
         let inl := ref.kind == "math"
         let (dx, dw) := (x0 + c0, min c1 w - c0)
-        let (dh, place) := (if inl then 1 else max ref.line 1, if inl then 1 else 2)
+        let dh := if inl then 1 else max ref.line 1
+        -- the row's end and the pane: what a formula wider than its cells there is cut at
+        let rowClip := clip.map fun (cx, cy, cw, ch) =>
+          (cx, cy, min cw (x0 + w - min (x0 + w) cx), ch)
         match (TexMath.ofKey? key).bind fun (t, d) => s.texSized? t d with
         | some z =>
-          scr := { scr with formulas := scr.formulas.push (s.texDraw z dx y dw dh place clip) }
+          -- the piece this row shows: from the break at its first cell to the break at its end
+          let bs := z.breaks
+          let atCell (c : Nat) : Option Nat := bs.find? (· / max cellW 1 == c)
+          let xa := if !inl || ref.col == 0 then some 0 else atCell ref.col
+          let xb := if inl then (atCell (ref.col + (c1 - c0))).getD z.width else z.width
+          match xa with
+          | some xa =>
+            let whole := xa == 0 && xb == z.width
+            let wide : Bool := decide (z.width > dw * cellW)
+            let place := if !inl then 2 else if whole && !wide then 1 else 9
+            let z := if whole then z else
+              { z with ops := z.piece xa xb, width := xb - min xb xa }
+            let d := s.texDraw z dx y dw dh place (if wide || !whole then rowClip else clip)
+            scr := { scr with formulas := scr.formulas.push d }
+          | none => pure ()
         | none =>
-          let d : Ideil.Term.ImageDraw :=
-            { src := .mem key, x := dx, y, w := dw, h := dh, place, clip }
-          scr := { scr with images := scr.images.push d }
+          -- a bitmap is not broken: its first piece shows it, cut at the row's end when wider
+          if ref.col == 0 then
+            let wide : Bool := match s.mathImgs[key]? with
+              | some (MathImg.ready bw _) => decide (MathImg.cellsFor bw cellW > dw)
+              | _ => false
+            let place := if !inl then 2 else if wide then 9 else 1
+            let d : Ideil.Term.ImageDraw :=
+              { src := .mem key, x := dx, y, w := dw, h := dh, place,
+                clip := if wide then rowClip else clip }
+            scr := { scr with images := scr.images.push d }
   return scr
+
+/-! ### Advances of other fonts' glyphs -/
+
+/-- The characters of the formulas of frame `scr` whose advance in the font that draws them is
+still to be measured (`FormulaDraw.wants`), once each. -/
+def texWants (s : State) (scr : Ideil.Term.Screen) : Array (String × Char) :=
+  scr.formulas.foldl (init := #[]) fun acc d =>
+    d.wants.foldl (init := acc) fun acc k =>
+      if s.texAdv.contains k || acc.contains k then acc else acc.push k
+
+/-- `s` with the advances `got` measured (`texAdv`): the formulas laid out without one of them
+are laid out again (dropped from `texCache`; the panes' and the hover's layouts follow
+`mathGen`). The caller prepares the frame again. -/
+def texMeasured (s : State) (got : Array ((String × Char) × Option Nat)) : State :=
+  if got.isEmpty then s else
+  let adv := got.foldl (fun m (k, v) => m.insert k v) s.texAdv
+  let cache := s.texCache.filter fun _ e => match e with
+    | .ok l => l.missing.isEmpty
+    | .error _ => true
+  { s with texAdv := adv, texCache := cache, mathGen := s.mathGen + 1, hoverFlow := none }
 
 /-! ### The display map -/
 

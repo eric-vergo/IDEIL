@@ -249,7 +249,7 @@ private def markdownChecks (check : Check) : IO Unit := do
   let th := Theme.gui
   let md := "Inline $e^{i\\pi}$ here.\n\n$$\n\\sum_k k\n$$\n\nCode `$x$` stays.\n"
   let look : Markdown.MathLook := fun tex d =>
-      some (s!"k{tex.length}", if d then 9 else 4, if d then 3 else 1)
+      .drawn s!"k{tex.length}" (if d then 9 else 4) (if d then 3 else 1)
   let ls := Markdown.render md 60 th {} (some look)
   let b := Infoview.layoutLines ls 60
   let spans := b.spans.flatMap id
@@ -260,7 +260,7 @@ private def markdownChecks (check : Check) : IO Unit := do
     (spans.any (fun (_, _, r) => r.kind == "mathBlock" && r.line == 3)) ""
   check "R6M2 preview: code spans keep their `$`"
       (has ("\n".intercalate (Infoview.rowStrings b.rows).toList) "$x$") ""
-  let ls0 := Markdown.render md 60 th {} (some fun _ _ => none)
+  let ls0 := Markdown.render md 60 th {} (some fun _ _ => .pending)
   check "R6M2 preview: the approximation before the bitmaps"
       (has ("\n".intercalate (Infoview.rowStrings (Infoview.layoutLines ls0 60).rows).toList) "∑")
       ""

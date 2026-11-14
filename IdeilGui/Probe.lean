@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.State
 import Ideil.UI.PxTargets
 import IdeilGui.WebTest
+import IdeilGui.Render
 import Ideil.UI.MathView
 
 /-!
@@ -59,6 +60,10 @@ the text on screen, the named targets) instead of on pixels.
   `token.keyword`, `seed keyword`; `none` on another tab).
 * `math`: `ready R pending P failed F drawn D` (formulas known: bitmaps and LeAnTeX's layouts;
   drawn this frame: bitmaps and formulas LeAnTeX laid out).
+* `store`: `ops N pool B dropped D cut C`: the GUI's op store after the last frame that sent its
+  chrome (its entries, its pool bytes, the ops it dropped for want of room: always 0 unless memory
+  ran out) and the formulas that frame left out so that its chrome fits (0 unless it held hundreds
+  of thousands of formula ops).
 * `find`, `search`: the find bar (query, count, the case / word / regex toggles; `closed`) and the
   Search view (query, hits, ` running`, the toggles).
 * `library`: the Library page's items as `<id> <state> [<buttons>]` (`; `-joined; state `in
@@ -337,6 +342,11 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
   | "log" :: words =>
     let t := " ".intercalate words
     return b2s ((← webLines.get).any (·.contains t))
+  | ["store"] =>
+    -- the op store after the last frame that sent the chrome, and the formulas the frame left out
+    let (n, b, d) ← IdeilGui.storeLast.get
+    let cut := ((← lastScreen.get).map (·.formulasCut)).getD 0
+    return s!"ops {n} pool {b} dropped {d} cut {cut}"
   | ["appearance"] =>
     return match ← lastAppearance.get with
       | some l => if l then "light" else "dark"

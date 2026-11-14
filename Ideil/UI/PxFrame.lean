@@ -340,12 +340,42 @@ def formulaOps (p : PxLayout) (pts vts : Array PxTile) (d : FormulaDraw) : Array
       ox + d.width ≤ (c.x + c.w) * 100 && oy + d.descent ≤ (c.y + c.h) * 100
     if inside || ops.isEmpty then ops else #[.clip c.x c.y c.w c.h] ++ ops ++ #[.unclip]
 
+/-! ## The op store -/
+
+/-- The most ops the GUI's op store holds in a frame (`MAXOPS` in `c/ideil_gui_px.c`; the store
+starts smaller and grows as a frame needs). A composed frame stays within it (`screen`). -/
+def opMax : Nat := 262144
+
+/-- The bytes of text and keys the op store's pool holds in a frame (`MAXPOOL` in
+`c/ideil_gui_px.c`): a frame within `opMax` ops stays far below it. -/
+def poolMax : Nat := 16777216
+
+/-- The entries `ops` take in the op store (`ChromeOp.storeEntries`). -/
+def storeUse (ops : Array ChromeOp) : Nat := ops.foldl (fun n op => n + op.storeEntries) 0
+
+/-- The formulas' ops in order, each formula's whole, while they fit in `room` entries of the op
+store, and the number of formulas left out: content gives way, so the chrome drawn after the
+formulas always reaches the store. -/
+def formulaRun (ofs : Array (Array ChromeOp)) (room : Nat) : Array ChromeOp × Nat := Id.run do
+  let mut out : Array ChromeOp := #[]
+  let mut left := room
+  let mut cut := 0
+  for ops in ofs do
+    let n := storeUse ops
+    if n ≤ left then
+      out := out ++ ops
+      left := left - n
+    else cut := cut + 1
+  return (out, cut)
+
 /-! ## The frame -/
 
 /-- The composed frame of `scr` (`render s`): the tiles, the chrome in three parts (the ops under
 the tiles: the cards; the `.tiles` marker, where the canvas's tiles are drawn; the ops over them:
 the pixel elements, the decorations in points, the cards' borders, the overlays, the caret), and
-the images and the cursor at their points. `scr` unchanged without pixel geometry.
+the images and the cursor at their points. `scr` unchanged without pixel geometry. The frame fits
+the GUI's op store (`opMax`): were the formulas' ops to fill it, the formulas past the room left by
+everything else are left out (`formulaRun`, counted in `Screen.formulasCut`), never the chrome.
 
 Each of `embeds` (none by default, which leaves the frame as it is) is placed in it: its cells
 written into the grid at its host cell rectangle (`hostRect`), the host's tiles cut around that
@@ -388,11 +418,15 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   -- the formulas LeAnTeX laid out first, under everything else drawn over the tiles (where the
   -- formulas' bitmaps are drawn)
   let vts := viewTiles ts
-  let over := scr.formulas.flatMap (formulaOps p pts vts) ++
-    placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
+  let rest := placed.flatMap (fun (e, r) => clipRun e r (opRuns e.frame).2) ++
     PxChrome.ops s l ++ scr.decos.flatMap decoOf ++ borderOps s p ++
     PxChrome.overlayOps s l ++ PxChrome.caretOps s l ++ part.getD #[]
-  let chrome := under ++ #[ChromeOp.tiles] ++ over
+  let ofs := scr.formulas.map (formulaOps p pts vts)
+  -- an op takes at most two entries: only a frame that might not fit is counted entry by entry
+  let most := 2 * (under.size + 1 + rest.size + ofs.foldl (· + ·.size) 0)
+  let (fops, cut) := if most ≤ opMax then (ofs.flatten, 0) else
+    formulaRun ofs (opMax - min opMax (storeUse under + 1 + storeUse rest))
+  let chrome := under ++ #[ChromeOp.tiles] ++ fops ++ rest
   let scr := placed.foldl (fun h (e, r) => blitCells h e.frame r) scr
   let images := scr.images.map fun d =>
     let q := rectPt p pts ⟨d.x, d.y, d.w, d.h⟩
@@ -416,7 +450,8 @@ def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array E
   -- cursor at its canvas cell, where the tiles no longer are (a UI input's caret, the partly
   -- shown row's caret, the terminal's block and a cursor under a menu have no point)
   let cursor := if cursorPt.isNone then none else scr.cursor
-  return { scr with tiles := tileNums, chrome, decos := #[], images, cursor, cursorPt, formulas }
+  return { scr with tiles := tileNums, chrome, decos := #[], images, cursor, cursorPt, formulas,
+                    formulasCut := cut }
 
 /-- A web view's rectangle in points (the tile showing its top-left cell). -/
 def webRect (s : State) (d : WebDraw) (l : Layout := layout s) : Option (Nat × Nat × Nat × Nat) :=

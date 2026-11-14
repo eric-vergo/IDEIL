@@ -15,7 +15,7 @@
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
 #   tests/gui/idle_cpu.sh         the idle GUI sleeps (a visible, frontmost window: under the GUI lock)
 #   tests/gui/golden.sh           the golden images of the chrome's stable states
-#   tests/gui/math_parity.sh      formulas of every path kind: LeAnTeX's pixels against KaTeX's in WebKit
+#   tests/gui/math_parity.sh      formulas of every path kind: LeAnTeX's pixels against stored shots of KaTeX in WebKit
 # Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): each check is a flow (the arms of `flow`) run by
 # scripts/par.py on IDEIL_TEST_JOBS workers; the scripted ones are background instances
 # (IDEIL_GUI_BACKGROUND=1: never active, off-screen) without the GUI lock; idle_cpu takes the lock
@@ -85,7 +85,7 @@ if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
 fi
 ;;
 # TX4 begin
-math_parity)  # formulas of every path kind, LeAnTeX against KaTeX in WebKit, at 1x and 2x
+math_parity)  # formulas of every path kind, LeAnTeX against stored shots of KaTeX in WebKit, at 1x and 2x
 bash tests/gui/math_parity.sh "$out/math_parity" || fail=1
 ;;
 # TX4 end

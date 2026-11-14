@@ -160,6 +160,10 @@ def stubMath (key tex : String) (display : Bool) : Ideil.UI.MathResult :=
     { key, ok := false, err := "KaTeX parse error: Expected '}', got 'EOF' at end of input" }
   else { key, ok := true, w := 5 * tex.length + 4, h := if display then 36 else 14 }
 
+/-- The stub's advance of a character a glyph face lacks, in hundred-thousandths of an em: an em
+for a wide character, 0.6 em otherwise (`glyphAdvance`, logged `glyph advance <face> <hex>`). -/
+def stubAdvance (ch : Char) : Nat := if Ideil.Term.charWidth ch == 2 then 100000 else 60000
+
 /-- The recording backend over `r`. -/
 def backend (r : Rec) : Backend where
   init cols rows cw ch title := r.log.modify (·.push s!"init {cols} {rows} {cw} {ch} {title}")
@@ -253,6 +257,9 @@ def backend (r : Rec) : Backend where
   drawTileSub c row cs rs x y := r.log.modify (·.push s!"ui tile {c} {row} {cs} {rs} {x} {y}")
   shiftPx dx dy := r.log.modify (·.push s!"ui shift {dx} {dy}")
   glyphFace f p := r.log.modify (·.push s!"glyph face {f} {p}")
+  glyphAdvance f ch := do
+    r.log.modify (·.push s!"glyph advance {f} {String.ofList (Nat.toDigits 16 ch.toNat)}")
+    return some (stubAdvance ch)
   drawBitmapSub k x y col := r.log.modify (·.push s!"ui bitmap {x} {y} {k} {hex8 col}")
   memPut k _ w h dpi := do
     r.memRef.modify (·.insert k)
