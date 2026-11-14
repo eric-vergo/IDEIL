@@ -266,7 +266,9 @@ def resize(fs, refresh):
     widths = [int(f["win"].split("x")[0]) for f in lv if "x" in f.get("win", "")]
     side_changes, last, last_ed = [], None, "-"
     for f in lv:
-        s, ed = num(f, "side"), f.get("ed", "-").split(":")[-1]
+        # the editor groups' width (`gw`, Code-OSS's editor part); a trace without it: the editor card's
+        s, gw = num(f, "side"), f.get("gw", "-")
+        ed = gw if gw != "-" else f.get("ed", "-").split(":")[-1]
         if last is not None and s != last:
             side_changes.append({"win": f.get("win"), "side": [last, s], "editor_w": [last_ed, ed]})
         last, last_ed = s, ed
@@ -326,7 +328,8 @@ def selftest():
     for i in range(10):  # 10 live frames; the side bar narrows at the 7th
         log.append(f"ft v=1 n={20 + i} k=live t0={t + 500 * ms + i * 8_333_333} tw=0 tl=0 "
                    f"te={t + 501 * ms + i * 8_333_333} win={1500 - 100 * i}x900 grid=1x1 cell=722x1800 tx=298 "
-                   f"ed=248:1000 side={196 if i < 6 else 170} info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=-")
+                   f"ed=248:1000 side={196 if i < 6 else 170} info=0 sl=0 sc=0 cl=0 cc=0 ev=0 wv=- wh=- wrem=- "
+                   f"sp=0 lp=- gw=998")
     r = stats(parse(log))
     want = [(r["clock_lean_minus_c_ms"], 2.0), (r["work"]["median"], 3.0), (r["swap"]["median"], 1.0),
             (r["main_pacing"]["one_refresh"], 100.0), (r["wheel"]["lines_per_event"], [3.0]),
@@ -335,7 +338,8 @@ def selftest():
             (r["latency"]["input_to_swap_upper"]["median"], 12.33), (r["latency"]["input_to_swap_woken"]["n"], 1),
             (r["latency"]["input_to_swap_lower"]["median"], 5.33), (r["latency"]["callback_to_swap"]["median"], 6.0),
             (r["resize"]["live_frames"], 10), (r["resize"]["side"], [170, 196]),
-            (r["resize"]["side_changes"][0]["win"], "900x900"), (r["frames"]["main_without_input"], 4)]
+            (r["resize"]["side_changes"][0]["win"], "900x900"), (r["frames"]["main_without_input"], 4),
+            (r["resize"]["side_changes"][0]["editor_w"], ["998", "998"])]
     # ftc v=2: the poll at the step's start; 6 frames 8.33 ms apart, a woken one (frame 2) with its input
     log2 = []
     for i in range(6):

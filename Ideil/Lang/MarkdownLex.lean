@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Lang.ScanUtil
+import Std.Data.HashMap
 
 /-!
 # Markdown line scanner
@@ -79,57 +80,139 @@ def isAutolink (t : String) : Bool :=
 private def isPunct (c : Char) : Bool :=
   "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".contains c
 
-/-- `[ … ]( … )` starting at `i` (the `[`): (`]` column, `)` column). -/
-private def linkAt? (cs : Array Char) (i : Nat) : Option (Nat × Nat) := Id.run do
+/-- The closers of a line's brackets, found in one pass each, so that looking up every `[` of a
+line costs time linear in the line (a scan per `[` to the line's end would be quadratic in the
+unmatched ones). Both arrays have one entry per column; `cs.size` means "no closer". -/
+structure Closers where
+  /-- For a `[` at column `i`: the `]` that a scan from `i + 1` reaches at depth zero, where the
+  scan counts `[` and `]` and skips the character after each backslash. -/
+  bracket : Array Nat
+  /-- For a `(` at column `i`: the `)` that closes it, counting parentheses (no escapes). -/
+  paren : Array Nat
+
+/-- The `Closers` of `cs[from_:]`.
+
+A scan that skips the character after each backslash visits every column that follows a column
+other than a backslash, so the scans from all the `[` of the line run along one chain of
+columns: one pass over that chain finds every closer. A `[` the chain skips (an escaped one)
+still has its own scan from the next column; it waits on the same stack for the depth below the
+current one. The stack's targets never decrease towards its top, so a `]` resolves its openers
+from the top. -/
+def closers (cs : Array Char) (from_ : Nat := 0) : Closers := Id.run do
   let n := cs.size
-  let mut j := i + 1
-  let mut d := 1
+  let mut bracket := Array.replicate n n
+  let mut paren := Array.replicate n n
+  -- openers not closed yet, each with the depth whose return closes it
+  let mut wait : Array (Nat × Int) := #[]
+  let mut d : Int := 0
+  let mut j := from_
   while j < n do
     let c := cs[j]!
-    if c == '\\' then j := j + 2; continue
-    if c == '[' then d := d + 1
+    if c == '\\' then
+      if at? cs (j+1) == '[' then wait := wait.push (j + 1, d - 1)
+      j := j + 2; continue
+    if c == '[' then wait := wait.push (j, d); d := d + 1
     else if c == ']' then
       d := d - 1
-      if d == 0 then break
+      let mut more := true
+      while more do
+        match wait.back? with
+        | some (o, t) =>
+          if t == d then bracket := bracket.set! o j; wait := wait.pop else more := false
+        | none => more := false
     j := j + 1
-  if j ≥ n || at? cs (j+1) != '(' then return none
-  let mut k := j + 2
-  let mut p := 1
-  while k < n do
+  let mut open_ : Array Nat := #[]
+  for k in [from_:n] do
     let c := cs[k]!
-    if c == '(' then p := p + 1
+    if c == '(' then open_ := open_.push k
     else if c == ')' then
-      p := p - 1
-      if p == 0 then return some (j, k)
-    k := k + 1
-  return none
+      if let some o := open_.back? then paren := paren.set! o k; open_ := open_.pop
+  return { bracket, paren }
 
-/-- Closing delimiter `d` (1 or 2 copies of `c`) for emphasis opened at `i`. -/
-private def emphClose? (cs : Array Char) (i : Nat) (c : Char) (k : Nat) : Option Nat := Id.run do
+/-- `[ … ]( … )` starting at `i` (the `[`): (`]` column, `)` column). -/
+def linkAt? (cl : Closers) (i : Nat) : Option (Nat × Nat) :=
+  let j := cl.bracket.getD i cl.bracket.size
+  let k := cl.paren.getD (j + 1) cl.paren.size
+  if j + 1 < cl.paren.size && k < cl.paren.size then some (j, k) else none
+
+/-- Whether `k` copies of `c` at column `j` (`j ≥ 1`) close emphasis: not after a blank, not
+followed by a third `c` when `k` is 1, and `_` not followed by a letter or digit. -/
+def emphCloses (cs : Array Char) (j : Nat) (c : Char) (k : Nat) : Bool :=
+  (List.range k).all (fun t => at? cs (j+t) == c) && !isWs (at? cs (j-1)) &&
+    (k == 2 || at? cs (j+1) != c) && !(c == '_' && (at? cs (j+k)).isAlphanum)
+
+/-- For emphasis of `k` copies of `c`: at each column `j`, the first column of a closer
+(`emphCloses`) that a scan from `j` reaches (`cs.size` when none). The scan skips the character
+after a backslash and a `` `…` `` span. Each column's step goes forward, so the table is
+filled from the line's end in one pass, which keeps emphasis linear in the line (a scan per
+opener would be quadratic in the openers that have no closer). -/
+def emphClosers (cs : Array Char) (c : Char) (k : Nat) : Array Nat := Id.run do
   let n := cs.size
-  let s := i + k
-  if s ≥ n || isWs cs[s]! || cs[s]! == c then return none
-  let mut j := s + 1
-  while j + k ≤ n do
-    if cs[j]! == '\\' then j := j + 2; continue
-    if cs[j]! == '`' then
-      -- do not close inside a code span
-      let (e, ok) := quotedEnd cs j '`' false
-      if ok then j := e; continue
-    let hit := (List.range k).all fun t => at? cs (j+t) == c
-    if hit && !isWs cs[j-1]! && (k == 2 || at? cs (j+1) != c) then
-      if c == '_' && (at? cs (j+k)).isAlphanum then j := j + 1; continue
-      return some (j + k)
-    j := j + 1
-  return none
+  -- column `n` and `n + 1` stand for "past the end"
+  let mut ans := Array.replicate (n + 2) n
+  let mut nextTick := n
+  let mut j := n
+  while j > 0 do
+    j := j - 1
+    let x := cs[j]!
+    let v :=
+      if x == '\\' then ans[j + 2]!
+      else if x == '`' && nextTick < n then ans[nextTick + 1]!
+      else if j ≥ 1 && j + k ≤ n && emphCloses cs j c k then j
+      else ans[j + 1]!
+    ans := ans.set! j v
+    if x == '`' then nextTick := j
+  return ans
 
-/-- Tokenize inline Markdown in `cs[from:]`. Text runs are merged. -/
+/-- The end of the closer for emphasis of `k` copies of `c` opened at `i`, given
+`emphClosers cs c k`. -/
+def emphCloseIn (cs : Array Char) (tbl : Array Nat) (i : Nat) (c : Char) (k : Nat) :
+    Option Nat :=
+  let s := i + k
+  if s ≥ cs.size || isWs cs[s]! || cs[s]! == c then none
+  else
+    let j := tbl.getD (s + 1) cs.size
+    if j < cs.size then some (j + k) else none
+
+/-- The whole runs of backticks of a line by their length: for each length, the columns where
+the runs of that length start, in order. A code span's closer is the first run of its opener's
+length after the opener, so one table serves every opener of the line. -/
+def tickRuns (cs : Array Char) : Std.HashMap Nat (Array Nat) := Id.run do
+  let n := cs.size
+  let mut out : Std.HashMap Nat (Array Nat) := {}
+  let mut j := 0
+  while j < n do
+    if cs[j]! == '`' then
+      let mut e := j
+      while e < n && cs[e]! == '`' do e := e + 1
+      -- taken out of the map first, so that the push does not copy the array
+      let starts := out.getD (e - j) #[]
+      out := (out.erase (e - j)).insert (e - j) (starts.push j)
+      j := e
+    else j := j + 1
+  return out
+
+/-- Tokenize inline Markdown in `cs[from:]`. Text runs are merged. Linear in the line: every
+search for a closer goes through a table made once for the line (`closers`, `emphClosers`,
+`tickRuns`), so a line of openers without closers costs no more than any other line. -/
 def inlineToks (cs : Array Char) (from_ : Nat := 0) : Array Tok := Id.run do
   let n := cs.size
   let mut out : Array Tok := #[]
   let mut txtStart := from_
   let mut txt := ""
   let mut i := from_
+  -- the line's bracket closers, found at the first `[`
+  let mut cl : Option Closers := none
+  -- the first `>` at or after `gtFrom` (`n` when none): every `<` after it but not past it
+  -- shares the answer, so the line is searched for `>` once in all
+  let mut gtFrom := n + 1
+  let mut gt := n
+  -- the emphasis closer tables (`*`, `**`, `_`, `__`), each made at its first opener
+  let mut emph : Array (Option (Array Nat)) := #[none, none, none, none]
+  -- the backtick runs by length (made at the first backtick), and for each length the index
+  -- of the first run that a later search can still use: the searches move forward only
+  let mut ticks : Option (Std.HashMap Nat (Array Nat)) := none
+  let mut tickAt : Std.HashMap Nat Nat := {}
   -- flush pending text before a token at `i`
   let flush (out : Array Tok) (a b : Nat) (t : String) : Array Tok :=
     if t.isEmpty then out else out.push { start := a, stop := b, inl := .text t }
@@ -142,17 +225,19 @@ def inlineToks (cs : Array Char) (from_ : Nat := 0) : Array Tok := Id.run do
       let mut k := i
       while k < n && cs[k]! == '`' do k := k + 1
       let run := k - i
-      -- find a closing run of exactly `run` backticks
-      let mut j := k
-      let mut found : Option Nat := none
-      while j < n do
-        if cs[j]! == '`' then
-          let mut e := j
-          while e < n && cs[e]! == '`' do e := e + 1
-          if e - j == run then found := some j; break
-          j := e
-        else j := j + 1
-      match found with
+      -- find a closing run of exactly `run` backticks: the first such run that starts at or
+      -- after `k` (`cs[k]` is not a backtick, so every run after it is a whole run)
+      let tk ← match ticks with
+        | some t => pure t
+        | none => pure (tickRuns cs)
+      let starts := tk.getD run #[]
+      let mut at_ := tickAt.getD run 0
+      while h : at_ < starts.size do
+        if starts[at_] ≥ k then break
+        at_ := at_ + 1
+      ticks := some tk
+      tickAt := tickAt.insert run at_
+      match starts[at_]? with
       | some jc =>
         out := flush out txtStart i txt; txt := ""
         let body := strOf cs k jc
@@ -165,7 +250,11 @@ def inlineToks (cs : Array Char) (from_ : Nat := 0) : Array Tok := Id.run do
         txt := txt ++ strOf cs i k; i := k; continue
     if (c == '[') || (c == '!' && at? cs (i+1) == '[') then
       let b := if c == '!' then i + 1 else i
-      if let some (rb, rp) := linkAt? cs b then
+      let cl' ← match cl with
+        | some x => pure x
+        | none => pure (closers cs from_)
+      cl := some cl'
+      if let some (rb, rp) := linkAt? cl' b then
         out := flush out txtStart i txt; txt := ""
         let t := strOf cs (b+1) rb
         let u := (strOf cs (rb+2) rp).trimAscii.toString
@@ -176,7 +265,12 @@ def inlineToks (cs : Array Char) (from_ : Nat := 0) : Array Tok := Id.run do
       let left := if i == 0 then ' ' else cs[i-1]!
       let k := if at? cs (i+1) == c then 2 else 1
       if !(c == '_' && left.isAlphanum) then
-        if let some e := emphClose? cs i c k then
+        let slot := (if c == '*' then 0 else 2) + (k - 1)
+        let tbl ← match emph[slot]! with
+          | some t => pure t
+          | none => pure (emphClosers cs c k)
+        emph := emph.set! slot (some tbl)
+        if let some e := emphCloseIn cs tbl i c k then
           out := flush out txtStart i txt; txt := ""
           let body := strOf cs (i+k) (e-k)
           out := out.push { start := i, stop := e, inl := if k == 2 then .bold body else .em body }
@@ -184,7 +278,10 @@ def inlineToks (cs : Array Char) (from_ : Nat := 0) : Array Tok := Id.run do
     if c == '<' then
       let d := at? cs (i+1)
       if d.isAlpha || d == '/' || d == '!' then
-        if let some e := findSeq cs (i+1) ">" then
+        if !(gtFrom ≤ i + 1 && i + 1 ≤ gt) then
+          gtFrom := i + 1; gt := (findSeq cs (i+1) ">").getD n
+        if gt < n then
+          let e := gt
           out := flush out txtStart i txt; txt := ""
           -- an autolink `<https://…>` / `<a@b.c>` is a link, not HTML
           let inner := strOf cs (i+1) e

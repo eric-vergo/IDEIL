@@ -35,10 +35,11 @@ block is `MarkdownLex.inlines` (the highlighter's tokenizer, which also drops ba
 
 Math: with a `MathLook` (the math preview on) the formulas `MathScan` finds (outside code spans
 and fences) are taken out before parsing, each replaced by one private-use character
-(`markMath`), and drawn back as `MathInl`s: a drawn bitmap as that many no-break spaces with a
-`math` span (key, the GUI lays the bitmap over them), else the Unicode approximation
-(`TexUnicode.approx`); a paragraph that is one display formula is a block of the bitmap's rows
-(`mathBlock`).
+(`markMath`), and drawn back as `MathInl`s: a drawn formula as that many no-break spaces with a
+`math` span (key, the GUI lays the formula over them) and the places it may break
+(`Infoview.Line.breaks`), a rejected one as its source in the error colour, underlined, else the
+Unicode approximation (`TexUnicode.approx`); a paragraph that is one display formula is a block of
+its rows (`mathBlock`).
 
 Blocks are separated by one blank row. `renderPlain` is the text of the wrapped rows (tests,
 the preview tab's buffer, the hover box).
@@ -365,14 +366,17 @@ def parse (lines : Array String) : Array Block := Id.run do
 /-- A formula's bitmap when the GUI has drawn it: (key, cells, rows). -/
 abbrev MathLook := Infoview.MathLook
 
-/-- One formula taken out of the text: its TeX, display or inline, and its bitmap when drawn. -/
+/-- One formula taken out of the text: its TeX, display or inline, its source with its delimiters,
+and how the GUI draws it. -/
 structure MathInl where
   /-- The TeX source, without delimiters. -/
   tex : String
   /-- Display math (`true`) or inline. -/
   display : Bool
-  /-- The bitmap's (key, cells, rows) once the GUI has drawn it. -/
-  ready : Option (String × Nat × Nat) := none
+  /-- The source as written, delimiters included (a rejected formula shows it). -/
+  src : String := ""
+  /-- How the GUI draws it (`pending`: not drawn, its approximation shows). -/
+  ans : Infoview.MathAns := .pending
 deriving Inhabited
 
 /-- The first private-use code point marking formula 0 (formula `i` is `U+E000 + i`). -/
@@ -386,6 +390,17 @@ def mathIdx? (c : Char) : Option Nat :=
 def formulas (lines : Array String) : Array Ideil.Lang.MathScan.MathSpan :=
   (Ideil.Lang.MathScan.scanLines .markdown lines).flatten.qsort fun a b =>
     a.line < b.line || (a.line == b.line && a.start < b.start)
+
+/-- Formula `sp`'s source in `lines` as written, delimiters included (the lines it spans joined
+by spaces). -/
+def sourceOf (lines : Array String) (sp : Ideil.Lang.MathScan.MathSpan) : String :=
+  let cs (i : Nat) : Array Char := (lines.getD i "").toList.toArray
+  if sp.stopLine == sp.line then String.ofList ((cs sp.line).extract sp.start sp.stop).toList
+  else
+    let first := String.ofList ((cs sp.line).extract sp.start (cs sp.line).size).toList
+    let mid := (List.range (sp.stopLine - sp.line - 1)).map fun k => lines.getD (sp.line + 1 + k) ""
+    let last := String.ofList ((cs sp.stopLine).extract 0 sp.stop).toList
+    " ".intercalate (first :: mid ++ [last])
 
 /-- `lines` with formula `i` of `fs` replaced by the mark `U+E000 + i` (a formula over lines joins
 them: its first line keeps the text after its end). -/
@@ -428,6 +443,8 @@ structure LB where
   spans : Array (Nat × Nat × SpanRef) := #[]
   /-- The codepoints so far. -/
   off : Nat := 0
+  /-- The places inside formula spans before which a formula may break (`Infoview.Line.breaks`). -/
+  breaks : Array Nat := #[]
 deriving Inhabited
 
 /-- `b` with text `t` in style `st` appended. -/
@@ -444,20 +461,25 @@ private def imgAlt? (h : String) : Option String :=
   | _ :: rest :: _ => some ((rest.splitOn "\"").headD "")
   | _ => some ""
 
-/-- Formula `m` inline: its bitmap's cells as no-break spaces under a `math` span, else its
+/-- Formula `m` inline: its cells as no-break spaces under a `math` span once drawn (with the
+places it may break), its source in `fail`'s colour, underlined, when it was rejected, else its
 approximation. -/
-def LB.math (b : LB) (m : MathInl) (base : Style) : LB :=
-  match m.ready with
-  | some (key, n, _) =>
+def LB.math (b : LB) (m : MathInl) (base fail : Style) : LB :=
+  match m.ans with
+  | .drawn key n _ br =>
     let a := b.off
-    let b' := b.add (String.ofList (List.replicate n '\u00A0')) base
+    let b' := b.add (Infoview.mathCells n) base
     let ref : SpanRef :=
       { goal := 0, part := default, line := 0, col := 0, kind := "math", name? := some key }
-    { b' with spans := b'.spans.push (a, b'.off, ref) }
-  | none => b.add (Ideil.Lang.TexUnicode.approx m.tex) { base with italic := false }
+    { b' with spans := b'.spans.push (a, b'.off, ref),
+              breaks := b'.breaks ++ Infoview.mathBreaksAt a n br }
+  | .failed _ => b.add m.src { base with fg := fail.fg, underline := true }
+  | .pending => b.add (Ideil.Lang.TexUnicode.approx m.tex) { base with italic := false }
 
-/-- Text that may hold formula marks (`markMath`). -/
-def LB.textMath (b : LB) (s : String) (base : Style) (fm : Array MathInl) : LB := Id.run do
+/-- Text that may hold formula marks (`markMath`); a rejected formula's source in `fail`'s colour,
+underlined. -/
+def LB.textMath (b : LB) (s : String) (base : Style) (fm : Array MathInl) (fail : Style := {}) :
+    LB := Id.run do
   if fm.isEmpty || !s.any (mathIdx? · |>.isSome) then return b.add (decodeEntities s) base
   let mut b := b
   let mut run := ""
@@ -466,7 +488,7 @@ def LB.textMath (b : LB) (s : String) (base : Style) (fm : Array MathInl) : LB :
     | some m =>
       b := b.add (decodeEntities run) base
       run := ""
-      b := b.math m base
+      b := b.math m base fail
     | none => run := run.push c
   return b.add (decodeEntities run) base
 
@@ -476,7 +498,7 @@ partial def LB.inl (b : LB) (th : Theme) (base : Style) (blk : Nat) (xs : Array 
     (fm : Array MathInl := #[]) : LB :=
   xs.foldl (init := b) fun b x =>
     match x with
-    | .text s => b.textMath s base fm
+    | .text s => b.textMath s base fm (Infoview.mathFailStyle th)
     | .code s =>
       b.add s { th.mdCode with bold := th.mdCode.bold || base.bold, underline := base.underline }
     | .bold s => b.inl th { base with bold := true } blk (MarkdownLex.inlines s) fm
@@ -511,7 +533,8 @@ def slug (t : String) : String :=
 
 private def lineOf (b : LB) (indent : Nat := 0) (toggle : Option Infoview.Toggle := none) :
     Infoview.Line :=
-  { segs := if b.segs.isEmpty then #[("", {})] else b.segs, indent, toggle, spans := b.spans }
+  { segs := if b.segs.isEmpty then #[("", {})] else b.segs, indent, toggle, spans := b.spans,
+    breaks := b.breaks }
 
 private def blank : Infoview.Line := { segs := #[("", {})], indent := 0 }
 
@@ -551,13 +574,15 @@ def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)
         | _ => none
       | _ => none
     match lone with
-    | some { ready := some (key, n, rows), .. } =>
+    | some { ans := .drawn key n rows _, .. } =>
       let lb := (LB.add {} "  " {}).add (String.ofList (List.replicate n '\u00A0')) {}
       let ref : SpanRef :=
         { goal := 0, part := default, line := rows, col := 0, kind := "mathBlock",
           name? := some key }
       let lb := { lb with spans := #[(2, 2 + n, ref)] }
       #[lineOf lb] ++ (Array.replicate (rows - 1) blank)
+    | some { ans := .failed _, src, .. } =>
+      #[lineOf ((LB.add {} "  " {}).add src (Infoview.mathFailStyle th))]
     | some m => #[lineOf (LB.add {} ("  " ++ Ideil.Lang.TexUnicode.approx m.tex) {})]
     | none =>
     let lb := LB.inl {} th {} bi inl fm
@@ -616,7 +641,8 @@ def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)
         lb := lb.add (pad l) {}
         lb := { lb with segs := lb.segs ++ x.segs, off := lb.off + x.off,
                         spans := lb.spans ++
-                          x.spans.map fun (a, z, r) => (a + lb.off, z + lb.off, r) }
+                          x.spans.map fun (a, z, r) => (a + lb.off, z + lb.off, r),
+                        breaks := lb.breaks ++ x.breaks.map (· + lb.off) }
         lb := lb.add (pad r) {}
       return if wide then lineOf lb lastX else lineOf (lb.add " │" th.mdRule)
     let sep := "├" ++
@@ -635,7 +661,8 @@ def render (text : String) (width : Nat) (th : Theme) (collapsed : Array Nat := 
     | some f =>
       let fs := formulas lines
       (markMath lines fs, fs.map fun sp =>
-        ({ tex := sp.tex, display := sp.display, ready := f sp.tex sp.display } : MathInl))
+        ({ tex := sp.tex, display := sp.display, src := sourceOf lines sp,
+           ans := f sp.tex sp.display } : MathInl))
   let blocks := parse lines
   let mut out : Array Infoview.Line := #[]
   let mut hide : Option Nat := none

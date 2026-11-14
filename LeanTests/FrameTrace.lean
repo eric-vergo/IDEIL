@@ -47,10 +47,10 @@ def run (check : Check) : IO Unit := do
   -- 2. the line
   let l := line 7 false p 11 13 "win=1x2"
   check "frame trace: the line's head" (l.startsWith "ft v=1 n=7 k=main t0=9 tw=0 tl=11 te=13 ") l
-  check "frame trace: the line's wheel fields, then the scroll positions, at its end"
-    (l.endsWith "ev=4 wv=+300,-0 wh=+50 wrem=- sp=- lp=-" &&
-      (line 7 false p 11 13 "win=1x2" (sp := "4250") (lp := "5000")).endsWith
-        "wrem=- sp=4250 lp=5000") l
+  check "frame trace: the line's wheel fields, then the scroll positions and the groups' width"
+    (l.endsWith "ev=4 wv=+300,-0 wh=+50 wrem=- sp=- lp=- gw=-" &&
+      (line 7 false p 11 13 "win=1x2" (sp := "4250") (lp := "5000") (gw := "220")).endsWith
+        "wrem=- sp=4250 lp=5000 gw=220") l
   check "frame trace: every word after the tag is key=value"
     (((l.splitOn " ").drop 1).all fun w => (w.splitOn "=").length == 2) l
   check "frame trace: a live frame, no wheel events" ((line 1 true {} 0 0 "").startsWith
@@ -66,5 +66,14 @@ def run (check : Check) : IO Unit := do
     n "tx" > n "side") g
   check "frame trace: no infoview, scroll at the top, the caret" (n "info" == 0 && n "sl" == 0 &&
     n "sc" == 0 && n "cl" == 1 && n "cc" == 3) g
+  -- the editor groups' width: the editor card less its two border points (Code-OSS's editor part,
+  -- which the side bar starts to shrink for at 220)
+  let ed := ((field? g "ed").bind fun e => ((e.splitOn ":").getD 1 "").toNat?).getD 0
+  check "frame trace: the groups' width is the editor card's less its two border points"
+    (groupsField s == toString (ed - 2) && ed > 2) s!"{groupsField s} {g}"
+  let narrow := V3Chrome.guiDocs 480 900 #["/w/a.lean"] (dpi := 100)
+  check "frame trace: in a narrow window the groups keep their 220 points (Code-OSS's minimum)"
+    (groupsField narrow == "220") (groupsField narrow)
+  check "frame trace: no groups' width without pixel chrome" (groupsField ({} : State) == "-") ""
 
 end FrameTraceTests

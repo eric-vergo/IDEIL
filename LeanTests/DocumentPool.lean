@@ -288,11 +288,111 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     hk.onQuit
     check "pool bridge: no exception" false (toString e)
 
+/-! ## 3. Returns after a build and with kernel results -/
+
+/-- A kept document's view state with `diags` and a checker verdict of op epoch `ep`. -/
+def keptSnap (path : System.FilePath) (diags : Array Diagnostic) (ep : Nat := 0) :
+    EngineBridge.Local :=
+  { path, kind := .supervised, version := 1, lastDiags := diags, label := "supervised ✓",
+    wasBusy := false, lastVerdict? := some (ep, { outcome := .accepted, accepted := 1 }) }
+
+/-- The import error a worker shows when an import is not built (an error on the first line). -/
+def importError : Diagnostic :=
+  { range := ⟨⟨0, 0⟩, ⟨0, 12⟩⟩, severity := .error, message := "object file of B does not exist" }
+
+/-- The pure rules of a return: the restart a build marked, the kernel results moved to the
+switch's epoch when the kept engine holds the same text. -/
+def returnRules (check : Check) : IO Unit := do
+  let snap := { keptSnap "/w/A.lean" #[importError] with restartAt := some 0 }
+  let cur : EngineBridge.Local := { path := "/w/A.lean", wasBusy := true }
+  check "return: a restart marked in the view state is carried into the shown document"
+    ((EngineBridge.restoreDoc cur snap).restartAt == some 0) ""
+  let r := EngineBridge.restoreKernel cur snap 7 true
+  let r' := EngineBridge.restoreKernel cur snap 7 false
+  check "return: the kernel verdict comes back at the switch's epoch when the text is the same"
+    ((r.lastVerdict?.map (·.1)) == some 7 && r'.lastVerdict?.isNone) ""
+  check "after a build: an import error or an import warning asks for a restart, others not"
+    (EngineBridge.needsRestartAfterBuild snap &&
+     EngineBridge.needsRestartAfterBuild { cur with projectWarning := true } &&
+     !EngineBridge.needsRestartAfterBuild
+       (keptSnap "/w/A.lean" #[{ importError with range := ⟨⟨3, 0⟩, ⟨3, 4⟩⟩ }])) ""
+
+/-- A build of a workspace marks a restart in every kept document of it whose imports failed,
+not in the shown one, not in a healthy one, not in another workspace's. -/
+def buildMarks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let other := tmp / "other"
+  IO.FS.createDirAll other
+  let br ← EngineBridge.new { kind := .supervised, checker := .off } (tmp / "A.lean")
+  let add (name : String) (root : System.FilePath) (diags : Array Diagnostic) : IO Unit :=
+    let st : EngineBridge.DocMember :=
+      { kind := .supervised, root := some root, snap := some (keptSnap (root / name) diags) }
+    br.sh.pool.modify fun p =>
+      (p.insert { key := (root / name).toString, engine := nullEngine, state := st }).1
+  add "Broken.lean" tmp #[importError]
+  add "Shown.lean" tmp #[importError]
+  add "Fine.lean" tmp #[]
+  add "Far.lean" other #[importError]
+  EngineBridge.markRestartAfterBuild br tmp (tmp / "Shown.lean").toString
+  let marked (k : System.FilePath) : IO Bool := do
+    return ((← br.sh.pool.get).find? k.toString).any fun m =>
+      m.state.snap.any (·.restartAt.isSome)
+  check "after a build: a hidden kept worker with an import error of that workspace restarts \
+      when shown"
+    ((← marked (tmp / "Broken.lean")) && !(← marked (tmp / "Shown.lean")) &&
+     !(← marked (tmp / "Fine.lean")) && !(← marked (other / "Far.lean"))) ""
+
+/-- Back on a kept document whose check had finished: the declaration statuses asked for after
+the return carry its kernel marks, without a new check (stand-in engines, nothing runs). -/
+def kernelReturn (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let a := tmp / "A.lean"
+  let b := tmp / "B.md"
+  IO.FS.writeFile a "theorem t : True := trivial\n"
+  IO.FS.writeFile b "notes\n"
+  let load (f : System.FilePath) : IO EditorDoc := do
+    let (doc, buf) ← Ideil.Core.Document.load f
+    return ({ doc, buf } : EditorDoc).withLang
+  let sA : State := { docs := #[← load a, ← load b], active := 0, cols := 120, rows := 30,
+                      tree := { root := tmp } }
+  let sB : State := { sA with active := 1 }
+  let ds : DeclStatuses :=
+    { decls := #[{ name := "t", constants := #[`t], kind := .theorem,
+                   range := ⟨⟨0, 0⟩, ⟨0, 27⟩⟩, selection := ⟨⟨0, 8⟩, ⟨0, 9⟩⟩,
+                   status := .accomplished }],
+      version := 1, coveredThroughLine := 1, complete := true }
+  let br ← EngineBridge.new { kind := .supervised, checker := .off } b
+  let hk := EngineBridge.hooks br
+  -- A's kept engine, holding the text of its tab, with the view state of when it was left
+  let st : EngineBridge.DocMember :=
+    { kind := .supervised, root := none, text := EngineBridge.stateText sA,
+      snap := some (keptSnap a #[]) }
+  let eng : Engine := { nullEngine with declStatus := pure (some ds) }
+  br.sh.pool.modify fun p => (p.insert { key := a.toString, engine := eng, state := st }).1
+  try
+    hk.onOpen sB
+    discard <| hk.poll sB
+    hk.onDocSwitched sA
+    let stop := (← IO.monoMsNow) + 5000
+    let mut kernels : Array UIKernelState := #[]
+    while kernels.isEmpty && (← IO.monoMsNow) < stop do
+      for u in ← hk.poll sA do
+        if let some d := u.declStatus then kernels := d.decls.map (·.kernel)
+      IO.sleep 20
+    check "return: the kept document's kernel marks are back in its declaration statuses"
+      (kernels == #[.verified]) s!"{repr kernels}"
+  finally hk.onQuit
+
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do
   pure' check
+  returnRules check
+  buildMarks check
   let old ← Ideil.Project.Trust.override.get
   Ideil.Project.Trust.override.set (some .off)
-  try bridge check finally Ideil.Project.Trust.override.set old
+  try
+    kernelReturn check
+    bridge check
+  finally Ideil.Project.Trust.override.set old
 
 end LeanTests.DocumentPool

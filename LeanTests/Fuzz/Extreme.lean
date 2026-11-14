@@ -68,10 +68,21 @@ private def cases : List Case := [
       (UI.Markdown.parse ((Array.range 2000).map fun i => rep " " i ++ "- x")).size },
   { name := "Markdown: 100,000 `*`, `_` and backticks inline", run := fun _ =>
       (UI.Markdown.parse #[rep "*_`a" 25000]).size },
-  { name := "Markdown: 3,000 `[` inline", limitMs := 50, knownOpen := some "QA10-TR10-02",
+  { name := "Markdown: 3,000 `[` inline", limitMs := 50,
     run := fun _ => (UI.Markdown.parse #[rep "[" 3000]).size },
-  { name := "Markdown: 1,000 `<a` inline", limitMs := 50, knownOpen := some "QA10-TR10-02",
+  { name := "Markdown: 1,000 `<a` inline", limitMs := 50,
     run := fun _ => (UI.Markdown.parse #[rep "<a" 1000]).size },
+  -- the editor's highlighting of the same lines, which runs on every edit of the line
+  { name := "Markdown highlighting: 100,000 `[`, `![`, `<a` and `\\[` on one line", limitMs := 50,
+    run := fun _ =>
+      (Lang.MarkdownLex.scanLine .text (rep "[![<a\\[" 20000)).1.size },
+  { name := "Markdown highlighting: 20,000 `[a]` without a link", limitMs := 50,
+    run := fun _ => (Lang.MarkdownLex.scanLine .text (rep "[a]" 20000)).1.size },
+  { name := "Markdown highlighting: 10,000 `*a ` and `__a ` without a closer", limitMs := 50,
+    run := fun _ => (Lang.MarkdownLex.scanLine .text (rep "*a __a " 10000)).1.size },
+  { name := "Markdown highlighting: 400 backtick runs of distinct lengths", limitMs := 50,
+    run := fun _ => (Lang.MarkdownLex.scanLine .text
+      (String.join ((List.range 400).map fun k => rep "`" (k+1) ++ "a"))).1.size },
   { name := "entities: 100,000 `&#`", run := fun _ =>
       (UI.Markdown.decodeEntities (rep "&#" 100000)).length },
   { name := "regex: nesting 10,000 compiles", run := fun _ =>

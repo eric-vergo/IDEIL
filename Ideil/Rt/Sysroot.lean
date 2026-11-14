@@ -44,7 +44,7 @@ initialize sysrootCache : IO.Ref (Option System.FilePath) ← IO.mkRef none
 def elanHome? : IO (Option System.FilePath) := do
   if let some h ← Ideil.Rt.IO.getEnv "ELAN_HOME" then
     if !h.isEmpty then return some h
-  return (← Ideil.Rt.IO.getEnv "HOME").map fun h => (h : System.FilePath) / ".elan"
+  return (← Ideil.Rt.IO.homeDir?).map fun h => (h : System.FilePath) / ".elan"
 
 /-- The error when no root is found, naming what was tried. -/
 def sysrootMissing (why : String) : String :=

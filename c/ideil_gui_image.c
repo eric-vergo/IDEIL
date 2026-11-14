@@ -66,7 +66,7 @@ void ideil_gui_replay_images(float k) {
   }
   ideil_gui_replay_mem(k);  /* the keyed bitmaps (c/ideil_gui_imgmem.c) */
 }
-/* Chrome op kind 9 (c/ideil_gui_px.c): `path` stretched into `r` (window points), mipmapped
+/* Chrome op kind 9 (c/ideil_gui_pxplay.c): `path` stretched into `r` (window points), mipmapped
  * once and drawn trilinear, so a picture 2^n times the rect's pixels (the 256 px Welcome logo at 64 pt,
  * 1x and 2x) is box-filtered to exactly its size; no transparency grid. A file that fails is skipped. */
 void ideil_gui_image_px(const char *path, Rectangle r) {

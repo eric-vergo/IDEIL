@@ -387,6 +387,15 @@ structure State where
   pathPickKind : PickKind := .folder
   /-- `$HOME` at launch, for a `~` typed in the path prompt (`""`: none). -/
   homeDir : System.FilePath := ""
+  /-- Why there is no settings folder (`Project.ConfigDir.noDirWhy`: `HOME is not set`, …); `""`
+  when there is one. The features that keep something there say so (`noSettingsNote`). -/
+  settingsNote : String := ""
+  /-- The features that said once that they keep nothing past the run (`noSettingsNote`). -/
+  settingsSaid : Array String := #[]
+  /-- With no settings folder: the settings as the first event found them (each shell adjusts its
+  defaults after the start state is made), which a change of a setting is measured against
+  (`configKick`); `none` before it. -/
+  settingsBase? : Option UIConfig := none
   -- The palette's recently used commands (`Ideil/UI/RunMru.lean`)
   /-- The recently used command keys (`Command.key`), newest first, at most 10. -/
   commandMru : Array String := #[]
@@ -557,6 +566,9 @@ structure State where
   /-- The formulas LeAnTeX laid out, by `TexMath.key`: filled by `prepareFrame` for the formulas on
   screen and the Markdown previews', at most `State.texKeep` of them. -/
   texCache : Std.HashMap String TexMath.Entry := {}
+  /-- The advances of characters KaTeX's faces do not have, measured by the shell in the font
+  that draws them (`State.texMeasured`); the formulas are laid out with them. -/
+  texAdv : TexMath.Advances := {}
   /-- Bumped when bitmaps arrive (a Markdown preview lays its rows out again). -/
   mathGen : Nat := 0
   -- The hover's layout cache (`Ideil/UI/HoverFlow.lean`)

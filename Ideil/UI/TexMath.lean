@@ -22,7 +22,10 @@ source and display mode; its ops are made once per size and backing scale.
   when it lays the formula out with KaTeX's own metrics for every glyph and KaTeX otherwise
   (`auto`, the default; `IDEIL_MATH_ENGINE`).
 * `Entry`, `layout`: a formula laid out (`Laid`: the display list, whether every glyph has
-  KaTeX's metrics, the ops at a size), or KaTeX's error message.
+  KaTeX's metrics, the characters whose fallback advance is still unknown, the ops at a size), or
+  KaTeX's error message.
+* `Advances`: the advances of characters KaTeX's faces do not have, measured in the font that
+  draws them in their place (as a browser lays them out with its fallback font).
 * `Sized`, `Laid.at`: the display list as ops from the baseline origin at an em of `em`
   hundredths of a point and a backing scale: glyph items as `ChromeOp.glyph` in face
   `faceOf name`, rules as `ChromeOp.rule`, paths as `ChromeOp.bitmap` with their `MaskSpec`;
@@ -83,6 +86,12 @@ def faces : Array (Nat × String) :=
 def faceOf (name : String) : Nat :=
   ChromeOp.faceFile + ((LeAnTeX.Face.katexFaces.idxOf? name).getD 8)
 
+/-- The advances of characters KaTeX's faces do not have, by face name (`Main-Regular`) and
+character, in hundred-thousandths of an em of the glyph's size, as the font that draws them in the
+face's place gives them (`IdeilGui.Backend.glyphAdvance`); `none`: measured, and no font has the
+character (KaTeX's stand-in stays). A pair not here is not measured yet. -/
+abbrev Advances := Std.HashMap (String × Char) (Option Nat)
+
 /-- A formula's ops at one size: from its baseline origin, in hundredths of a point. -/
 structure Sized where
   /-- The em, in hundredths of a point (the surrounding text's size × 1.21). -/
@@ -99,6 +108,12 @@ structure Sized where
   ops : Array ChromeOp
   /-- The masks of the `bitmap` ops. -/
   masks : Array MaskSpec
+  /-- Where a formula of one line may break: the left end of each of its parts after the first
+  (KaTeX's `katex-base` spans, which a browser breaks between), increasing, inside
+  `(0, width)`; none for a formula of several lines. -/
+  breaks : Array Nat := #[]
+  /-- The characters its faces do not have whose advance is not measured yet (`Laid.missing`). -/
+  missing : Array (String × Char) := #[]
 deriving Inhabited
 
 /-- A formula laid out. -/
@@ -107,6 +122,9 @@ structure Laid where
   dl : LeAnTeX.DisplayList
   /-- Every glyph has KaTeX's own metrics in its font (none falls back to another font). -/
   exact : Bool
+  /-- The (face name, character) of the glyphs its faces do not have whose advance was not in the
+  `Advances` it was laid out with (KaTeX's stand-in was used); once each. -/
+  missing : Array (String × Char) := #[]
   /-- The ops at the size they were last made for. -/
   sized : Option Sized := none
 deriving Inhabited
@@ -130,13 +148,21 @@ def ofKey? (k : String) : Option (String × Bool) :=
   else none
 
 /-- Lay out `tex` as KaTeX does (its default settings: errors raised, `strict` warnings, no
-macros, not trusted). -/
-def layout (tex : String) (display : Bool) : Entry :=
+macros, not trusted), a character KaTeX's faces do not have at its advance in `adv` (the font that
+draws it), as a browser lays it out. -/
+def layout (tex : String) (display : Bool) (adv : Advances := {}) : Entry :=
   match (LeAnTeX.layout tex { displayMode := display }).result with
   | .ok b =>
-    let dl := LeAnTeX.DisplayList.ofBox b
+    let fallbackAdvance (face : String) (c : Char) : Option LeAnTeX.Em :=
+      (adv[(face, c)]?).bind (·.map fun n => LeAnTeX.Em.ofRatio n 100000)
+    let dl := LeAnTeX.DisplayList.ofBox b { fallbackAdvance }
     let exact := dl.items.all fun | .glyph _ _ _ _ _ e .. => e | _ => true
-    .ok { dl, exact }
+    let missing := if exact then #[] else
+      dl.items.foldl (init := #[]) fun acc it => match it with
+        | .glyph f c _ _ _ false .. =>
+          if adv.contains (f.name, c) || acc.contains (f.name, c) then acc else acc.push (f.name, c)
+        | _ => acc
+    .ok { dl, exact, missing }
   | .error (.katex e) => .error e.message
   | .error (.unsupported w) => .error s!"KaTeX parse error: {w} is not supported"
 
@@ -237,7 +263,26 @@ def Laid.at (l : Laid) (em dpi : Nat) : Sized := Id.run do
   let width := (scale em dl.width).toNat
   let ascent := (scale em (lines[0]!.height)).toNat
   let descent := (scale em (dy + lastDepth)).toNat
-  return { em, dpi, width, ascent, descent, ops, masks }
+  let breaks := if lines.size > 1 then #[] else
+    (dl.parts.filterMap fun p =>
+      let x := (scale em p.x).toNat
+      if p.line == 0 && !p.tag && 0 < x && x < width then some x else none)
+  return { em, dpi, width, ascent, descent, ops, masks, breaks, missing := l.missing }
+
+/-- The part of a formula's ops (`z`) from `x0` to `x1` hundredths of a point (two of its
+`breaks`, or its ends): the ops placed in that stretch (a glyph or a mask by its left end, a rule by
+its middle), moved left by `x0`. -/
+def Sized.piece (z : Sized) (x0 x1 : Nat) : Array ChromeOp :=
+  let x0 : Int := x0
+  let x1 : Int := x1
+  let inside (x : Int) : Bool := x0 ≤ x && x < x1
+  z.ops.filterMap fun
+    | .glyph x y ch f size c m a =>
+      if inside x then some (.glyph (x - x0) y ch f size c m a) else none
+    | .rule x y w h c a =>
+      if inside (x + (w : Int) / 2) then some (.rule (x - x0) y w h c a) else none
+    | .bitmap k x y w h c a => if inside x then some (.bitmap k (x - x0) y w h c a) else none
+    | _ => none
 
 /-- `l` with its ops made for an em of `em` hundredths of a point at `dpi` (kept when they are). -/
 def Laid.ensure (l : Laid) (em dpi : Nat) : Laid :=

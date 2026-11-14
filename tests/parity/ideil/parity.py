@@ -212,7 +212,7 @@ def m1(rows, d):
             (max(xs) - min(xs)) if xs else None, VSCODE["m1_tx"], 0, "<=", "pt")
         ch = get(j, "resize", "side_changes") or []
         edw = int(ch[0]["editor_w"][0]) if ch else None
-        row(rows, "M1", "side bar: editor width when the side bar first changes, " + cap, edw,
+        row(rows, "M1", "side bar: editor groups' width when the side bar first changes, " + cap, edw,
             VSCODE["m1_side_ed"], 220, "<=", "pt", "none: it never changed (met)" if j and not ch else "")
         if j and not ch:
             # the side bar kept its width through the whole shrink: the target (it changes only once the

@@ -93,7 +93,11 @@ def trustGrantedMsg (s : State) (ps : Array String) (ok : Bool) : State × Array
   let v := s.trust
   let s := { s with trust := { v with root? := v.root?.map up, doc? := v.doc?.map up,
                                       rootAsked := "", docAsked := "" } }
-  let s := s.withMessage s!"Trusted {names}: Lean, Lake, Git and the blueprint site are on"
+  let msg := s!"Trusted {names}: Lean, Lake, Git and the blueprint site are on"
+  -- with no settings folder the trust is this run's (`Project.Trust.sessionGrants`), said once
+  let s := match s.noSettingsNote "Trust is" with
+    | some (note, s) => s.withMessage s!"{msg}. {note}"
+    | none => s.withMessage msg
   let cs : Array Cmd := #[.docSwitched, .redraw]
   -- Blueprint: Extract from Code, kept by its refusal
   let (s, cs) := if s.site.extractAfterTrust && !s.tree.root.toString.isEmpty then

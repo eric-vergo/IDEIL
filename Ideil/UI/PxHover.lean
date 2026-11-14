@@ -193,15 +193,17 @@ def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   return out
 
-/-- The masks the hover's formulas draw (`ChromeOp.bitmap`), as one `FormulaDraw` without ops for
-the shell to fill (`IdeilGui.Render.fillMasks`); none without formulas. -/
+/-- The masks the hover's formulas draw (`ChromeOp.bitmap`) and the characters whose advance they
+still want measured, as one `FormulaDraw` without ops for the shell (`IdeilGui.Render.fillMasks`,
+`State.texWants`); none without formulas. -/
 def formulaMasks (s : State) (l : Layout := layout s) : Array FormulaDraw :=
   match hoverGeo? s l with
   | some hg =>
-    let ms := hg.flow.items.foldl (init := #[]) fun a it => match it with
-      | .formula _ _ z _ => a ++ z.masks
-      | _ => a
-    if ms.isEmpty then #[] else #[{ x := 0, y := 0, w := 0, h := 0, masks := ms }]
+    let (ms, ws) := hg.flow.items.foldl (init := (#[], #[])) fun (a, w) it => match it with
+      | .formula _ _ z _ => (a ++ z.masks, w ++ z.missing)
+      | _ => (a, w)
+    if ms.isEmpty && ws.isEmpty then #[]
+    else #[{ x := 0, y := 0, w := 0, h := 0, masks := ms, wants := ws }]
   | none => #[]
 
 /-! ### The suggest widget -/

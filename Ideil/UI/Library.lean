@@ -147,7 +147,7 @@ where
       s!"In the Library: {i.commit.take 7} · {Library.sizeText i.bytes}{tc}{tr}"
     | none =>
       if v.canFetch then "Not downloaded" else
-        "Not downloaded; downloads are off (IDEIL_LIBRARY=off)"
+        s!"Not downloaded; downloads are off ({v.scan.offWhy})"
 
 /-- The second row of item `it`: licence, size and source. -/
 def facts (it : LibraryItem) : String :=
@@ -160,7 +160,7 @@ def rows (v : LibraryView) : Array Row := Id.run do
   let mut out : Array Row := #[.title, .note subtitle]
   if !v.loaded then return out ++ #[.blank, .note "Reading the catalogue…"]
   out := out.push (.note (if v.canFetch then s!"Downloads go to {v.scan.dir}" else
-    "Downloads are off (IDEIL_LIBRARY=off): the links still open"))
+    s!"Downloads are off ({v.scan.offWhy}): the links still open"))
   for e in v.scan.errors do out := out.push (.note s!"Catalogue: {e}")
   let items := v.scan.items
   let mut groups : Array String := #[]

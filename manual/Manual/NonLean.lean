@@ -297,12 +297,20 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui_px.c` (code)
 
-  Pixel chrome: a store of drawing ops in window points (Lean's `ChromeOp`): rectangles, lines, UI
-  text, icons, images and clip rectangles, and the sub-point ops in signed hundredths of a point
-  (rules, glyphs, canvas blocks, the next op moved), replayed every frame. Why not Lean: C:
-  raylib's Rectangle, Vector2 and Color pass by value. Licence: Apache-2.0. Defines
-  `ideil_gui_px_clear`, `ideil_gui_px_op`, `ideil_gui_px_text`, `ideil_gui_px_image`, `meet`,
-  `scissor`, `marker`, `replay`, `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
+  Pixel chrome: the store of drawing ops in window points (Lean's `ChromeOp`) and its text pool,
+  growing as a frame needs up to a fixed maximum, an op that finds no room dropped and counted (the
+  probe's `store`). Why not Lean: C: the store is filled from Lean through the FFI and read by the
+  C replay. Licence: Apache-2.0. Defines `ideil_gui_px_clear`, `room`, `ideil_gui_px_store`,
+  `ideil_gui_px_stats`, `ideil_gui_px_op`, `named`, `ideil_gui_px_text`, `ideil_gui_px_image`.
+
+: `c/ideil_gui_pxplay.c` (code)
+
+  The pixel chrome's op store replayed every frame: rectangles, lines, UI text, icons, images and
+  clip rectangles, and the sub-point ops in signed hundredths of a point (rules, glyphs, canvas
+  blocks, the next op moved, masks); the advance of a glyph op's character in the font that draws
+  it. Why not Lean: C: raylib's Rectangle, Vector2 and Color pass by value. Licence: Apache-2.0.
+  Defines `meet`, `scissor`, `marker`, `replay`, `ideil_gui_glyph_advance`,
+  `ideil_gui_replay_px_under`, `ideil_gui_replay_px`.
 
 : `c/ideil_gui_scale.c` (code)
 
@@ -1442,9 +1450,11 @@ file := "Test-suites-and-harness"
 
 : `tests/gui/math_parity.sh` (code)
 
-  The pixel comparison of the math preview's two engines on every kind of path of the display list,
-  at 1x and 2x, as hidden background instances. Why not Lean: Shell, not Lean: it runs the built
-  app from outside and compares its shots with a Python probe. Licence: Apache-2.0. Defines `shot`.
+  The pixel comparison of formulas drawn by LeAnTeX with stored shots of KaTeX in WebKit (`--regen`
+  makes them while the web view exists) on every kind of path of the display list and on characters
+  KaTeX's fonts lack, at 1x and 2x, as hidden background instances. Why not Lean: Shell, not Lean:
+  it runs the built app from outside and compares its shots with a Python probe. Licence:
+  Apache-2.0. Defines `shot`.
 
 : `tests/gui/nodeview_flow.py` (code)
 
@@ -1888,6 +1898,15 @@ file := "Test-suites-and-harness"
 : `tests/harness/README.md` (docs)
 
   How to run the Node harness. Why not Lean: Documentation. Licence: Apache-2.0.
+
+: `tests/pty/test_nohome.py` (code)
+
+  Terminal tests of a launch without a settings folder (an empty, relative or unset `HOME`,
+  `IDEIL_HOME=off`): nothing written outside the edited file's folder and the run's temporary
+  folder, and the settings and trust notes said once. Why not Lean: Python because the tests drive
+  the real `ideil` binary through a pseudo-terminal from outside the process under test, and
+  Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence:
+  Apache-2.0. Defines `files_under`, `NoSettingsFolderTest`.
 
 
 # QA and review tools
